@@ -1,0 +1,760 @@
+{
+  "source_data": "/root/autodl-tmp/vla_shared/exp_d3_conformal/data/goal_t8_r10.json",
+  "suite": "libero_goal",
+  "total_episodes": 80,
+  "total_successes": 60,
+  "total_failures": 20,
+  "timings_ms_mean": {
+    "vlm_prefill_ms": 41.96702769391616,
+    "main_denoise_ms": 299.9796365546888,
+    "probe_vel1_ms": 33.283585116644446,
+    "probe_ode_ms": 275.1070698281113,
+    "vanilla_equiv_ms": 341.9466642486049,
+    "total_ms": 651.9818994676388
+  },
+  "args": {
+    "data_json": "/root/autodl-tmp/vla_shared/exp_d3_conformal/data/goal_t8_r10.json",
+    "feats_npz": "",
+    "n_splits": 20,
+    "cal_frac": 0.5,
+    "n_bins": 5,
+    "ema_beta": 0.35,
+    "min_k": 3,
+    "seed": 42,
+    "cal_ep_idx_lt": 4,
+    "out_json": "",
+    "export_cal_json": "/root/autodl-tmp/vla_shared/exp_d3_conformal/data/cal_goal.json",
+    "export_0ms_cal_json": "/root/autodl-tmp/vla_shared/exp_d3_conformal/data/cal_goal_0ms.json"
+  },
+  "results": [
+    {
+      "name": "Static: VLM-OOD (SAFE-style)",
+      "keys": [
+        "vlm_ood"
+      ],
+      "weights": [
+        1.0
+      ],
+      "mode": "static_global",
+      "auroc_mean": 0.9784821428571429,
+      "auroc_std": 0.01570489776393055,
+      "auprc_mean": 0.9642133394599112,
+      "fpr_at_90tpr_mean": 0.0642857142857143,
+      "tpr_at_10fpr_mean": 0.9025000000000001,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.007142857142857143,
+          "emp_fpr_std": 0.02142857142857143,
+          "emp_tpr_mean": 0.1575,
+          "emp_tpr_std": 0.23306383245797707,
+          "f1_mean": 0.21473837206102653,
+          "lead_steps_mean": 59.74553571428571,
+          "lead_frac_mean": 0.19915178571428568
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.023214285714285708,
+          "emp_fpr_std": 0.032488223926179026,
+          "emp_tpr_mean": 0.68,
+          "emp_tpr_std": 0.18867962264113208,
+          "f1_mean": 0.7774871613341493,
+          "lead_steps_mean": 150.7347232832527,
+          "lead_frac_mean": 0.5024490776108422
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.03928571428571428,
+          "emp_fpr_std": 0.05038119992737816,
+          "emp_tpr_mean": 0.8375,
+          "emp_tpr_std": 0.08496322733983215,
+          "f1_mean": 0.8837668228714222,
+          "lead_steps_mean": 162.8784372082166,
+          "lead_frac_mean": 0.5429281240273888
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.0732142857142857,
+          "emp_fpr_std": 0.054719833735873434,
+          "emp_tpr_mean": 0.9075000000000001,
+          "emp_tpr_std": 0.09653367288153909,
+          "f1_mean": 0.9013928002591168,
+          "lead_steps_mean": 169.37098168214658,
+          "lead_frac_mean": 0.5645699389404885
+        }
+      }
+    },
+    {
+      "name": "Static: Vel1-Dispersion",
+      "keys": [
+        "vel1_pos"
+      ],
+      "weights": [
+        1.0
+      ],
+      "mode": "static_global",
+      "auroc_mean": 0.9244642857142857,
+      "auroc_std": 0.011038256757518294,
+      "auprc_mean": 0.9095027243068439,
+      "fpr_at_90tpr_mean": 0.18928571428571422,
+      "tpr_at_10fpr_mean": 0.7024999999999999,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.023214285714285708,
+          "emp_fpr_std": 0.030462003766485682,
+          "emp_tpr_mean": 0.5775,
+          "emp_tpr_std": 0.03699662146737183,
+          "f1_mean": 0.7169304719589349,
+          "lead_steps_mean": 160.4880952380952,
+          "lead_frac_mean": 0.5349603174603175
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.11607142857142858,
+          "emp_fpr_std": 0.06475522987310267,
+          "emp_tpr_mean": 0.6949999999999998,
+          "emp_tpr_std": 0.021794494717703363,
+          "f1_mean": 0.7497804067027432,
+          "lead_steps_mean": 182.52976190476193,
+          "lead_frac_mean": 0.6084325396825396
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.1482142857142857,
+          "emp_fpr_std": 0.06611967350562006,
+          "emp_tpr_mean": 0.7149999999999999,
+          "emp_tpr_std": 0.045000000000000005,
+          "f1_mean": 0.7446847952111109,
+          "lead_steps_mean": 188.218487394958,
+          "lead_frac_mean": 0.6273949579831933
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.18392857142857139,
+          "emp_fpr_std": 0.055644415896010296,
+          "emp_tpr_mean": 0.8324999999999999,
+          "emp_tpr_std": 0.07949056547792326,
+          "f1_mean": 0.7953999578942371,
+          "lead_steps_mean": 191.40359477124184,
+          "lead_frac_mean": 0.638011982570806
+        }
+      }
+    },
+    {
+      "name": "Static: FullODE-Dispersion",
+      "keys": [
+        "ode_pos"
+      ],
+      "weights": [
+        1.0
+      ],
+      "mode": "static_global",
+      "auroc_mean": 0.9374107142857142,
+      "auroc_std": 0.015906645303014638,
+      "auprc_mean": 0.9128432240363393,
+      "fpr_at_90tpr_mean": 0.16249999999999998,
+      "tpr_at_10fpr_mean": 0.6999999999999998,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.04642857142857142,
+          "emp_fpr_std": 0.049358124861018766,
+          "emp_tpr_mean": 0.5225,
+          "emp_tpr_std": 0.1520485119953497,
+          "f1_mean": 0.6442579092250145,
+          "lead_steps_mean": 154.19480519480516,
+          "lead_frac_mean": 0.513982683982684
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.11964285714285716,
+          "emp_fpr_std": 0.06987141980897804,
+          "emp_tpr_mean": 0.7424999999999999,
+          "emp_tpr_std": 0.07462405778299651,
+          "f1_mean": 0.7770718968107581,
+          "lead_steps_mean": 194.7665732959851,
+          "lead_frac_mean": 0.6492219109866169
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.15,
+          "emp_fpr_std": 0.06039833759031344,
+          "emp_tpr_mean": 0.8024999999999999,
+          "emp_tpr_std": 0.08728545125048048,
+          "f1_mean": 0.7959391887135789,
+          "lead_steps_mean": 200.55399528232346,
+          "lead_frac_mean": 0.6685133176077448
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.20535714285714285,
+          "emp_fpr_std": 0.08665775398964949,
+          "emp_tpr_mean": 0.9175000000000001,
+          "emp_tpr_std": 0.04815340071064555,
+          "f1_mean": 0.8337387230491162,
+          "lead_steps_mean": 199.75920192638463,
+          "lead_frac_mean": 0.6658640064212819
+        }
+      }
+    },
+    {
+      "name": "Static: Flow-Curvature (0ms)",
+      "keys": [
+        "curv_pos"
+      ],
+      "weights": [
+        1.0
+      ],
+      "mode": "static_global",
+      "auroc_mean": 0.9541964285714286,
+      "auroc_std": 0.014825462015721196,
+      "auprc_mean": 0.8966801510301721,
+      "fpr_at_90tpr_mean": 0.07678571428571429,
+      "tpr_at_10fpr_mean": 0.9024999999999999,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.03749999999999999,
+          "emp_fpr_std": 0.041457809879442496,
+          "emp_tpr_mean": 0.5125,
+          "emp_tpr_std": 0.41859138787127476,
+          "f1_mean": 0.5281945247734721,
+          "lead_steps_mean": 111.56535947712419,
+          "lead_frac_mean": 0.3718845315904139
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.10535714285714284,
+          "emp_fpr_std": 0.06726717214941914,
+          "emp_tpr_mean": 0.9125,
+          "emp_tpr_std": 0.04437059837324711,
+          "f1_mean": 0.8870234670152184,
+          "lead_steps_mean": 184.71775025799795,
+          "lead_frac_mean": 0.6157258341933265
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.12857142857142856,
+          "emp_fpr_std": 0.06226998490772391,
+          "emp_tpr_mean": 0.9399999999999998,
+          "emp_tpr_std": 0.019999999999999976,
+          "f1_mean": 0.8881337083565253,
+          "lead_steps_mean": 185.81871345029242,
+          "lead_frac_mean": 0.6193957115009747
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.1857142857142857,
+          "emp_fpr_std": 0.04738035414793428,
+          "emp_tpr_mean": 0.9499999999999998,
+          "emp_tpr_std": 1.1102230246251565e-16,
+          "f1_mean": 0.8605140425750584,
+          "lead_steps_mean": 197.50000000000006,
+          "lead_frac_mean": 0.6583333333333334
+        }
+      }
+    },
+    {
+      "name": "Static: Inter-Chunk (0ms)",
+      "keys": [
+        "chunk_pos"
+      ],
+      "weights": [
+        1.0
+      ],
+      "mode": "static_global",
+      "auroc_mean": 0.917142857142857,
+      "auroc_std": 0.013403567146282274,
+      "auprc_mean": 0.902321524013151,
+      "fpr_at_90tpr_mean": 0.3017857142857142,
+      "tpr_at_10fpr_mean": 0.75,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.03214285714285714,
+          "emp_fpr_std": 0.03895968612369898,
+          "emp_tpr_mean": 0.53,
+          "emp_tpr_std": 0.18330302779823363,
+          "f1_mean": 0.6533646768940887,
+          "lead_steps_mean": 164.68644688644684,
+          "lead_frac_mean": 0.5489548229548229
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.10892857142857142,
+          "emp_fpr_std": 0.08258807914176555,
+          "emp_tpr_mean": 0.7525000000000001,
+          "emp_tpr_std": 0.010897247358851692,
+          "f1_mean": 0.7927034564293871,
+          "lead_steps_mean": 190.79166666666669,
+          "lead_frac_mean": 0.6359722222222223
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.15535714285714283,
+          "emp_fpr_std": 0.07927847457293968,
+          "emp_tpr_mean": 0.7525000000000001,
+          "emp_tpr_std": 0.010897247358851692,
+          "f1_mean": 0.7663116678585227,
+          "lead_steps_mean": 200.425,
+          "lead_frac_mean": 0.6680833333333334
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.2410714285714286,
+          "emp_fpr_std": 0.05518406121558016,
+          "emp_tpr_mean": 0.7925000000000001,
+          "emp_tpr_std": 0.02384848003542365,
+          "f1_mean": 0.7447566742043487,
+          "lead_steps_mean": 212.83946078431373,
+          "lead_frac_mean": 0.7094648692810458
+        }
+      }
+    },
+    {
+      "name": "Static: Kinematics-Stagnation",
+      "keys": [
+        "stagnation"
+      ],
+      "weights": [
+        1.0
+      ],
+      "mode": "static_global",
+      "auroc_mean": 0.9154464285714287,
+      "auroc_std": 0.013137748910242263,
+      "auprc_mean": 0.8948573843043596,
+      "fpr_at_90tpr_mean": 0.18214285714285713,
+      "tpr_at_10fpr_mean": 0.7,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.03214285714285714,
+          "emp_fpr_std": 0.031743551490412816,
+          "emp_tpr_mean": 0.45999999999999996,
+          "emp_tpr_std": 0.04358898943540673,
+          "f1_mean": 0.6105160054381412,
+          "lead_steps_mean": 123.2094017094017,
+          "lead_frac_mean": 0.41069800569800563
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.09464285714285714,
+          "emp_fpr_std": 0.050853681663921936,
+          "emp_tpr_mean": 0.6849999999999998,
+          "emp_tpr_std": 0.061441028637222526,
+          "f1_mean": 0.7527424523381072,
+          "lead_steps_mean": 128.7090354090354,
+          "lead_frac_mean": 0.429030118030118
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.1125,
+          "emp_fpr_std": 0.06611967350562006,
+          "emp_tpr_mean": 0.7299999999999999,
+          "emp_tpr_std": 0.05567764362830023,
+          "f1_mean": 0.7737678921399851,
+          "lead_steps_mean": 129.48297780650722,
+          "lead_frac_mean": 0.4316099260216906
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.1660714285714286,
+          "emp_fpr_std": 0.08695163445671324,
+          "emp_tpr_mean": 0.835,
+          "emp_tpr_std": 0.07088723439378915,
+          "f1_mean": 0.8083542864652153,
+          "lead_steps_mean": 144.57096171802056,
+          "lead_frac_mean": 0.48190320572673506
+        }
+      }
+    },
+    {
+      "name": "Frame-Conformal: Flow+Vis+Kin",
+      "keys": [
+        "vel1_pos",
+        "curv_pos",
+        "chunk_pos",
+        "vlm_ood",
+        "stagnation"
+      ],
+      "weights": [
+        1.0,
+        0.6,
+        0.8,
+        1.0,
+        1.2
+      ],
+      "mode": "frame_conformal",
+      "auroc_mean": 0.985,
+      "auroc_std": 0.007771448266781738,
+      "auprc_mean": 0.9765263726996295,
+      "fpr_at_90tpr_mean": 0.024999999999999998,
+      "tpr_at_10fpr_mean": 0.9674999999999999,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.23392857142857143,
+          "emp_fpr_std": 0.08855054477298172,
+          "emp_tpr_mean": 1.0,
+          "emp_tpr_std": 0.0,
+          "f1_mean": 0.8617065759042243,
+          "lead_steps_mean": 209.9,
+          "lead_frac_mean": 0.6996666666666667
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.33571428571428563,
+          "emp_fpr_std": 0.07609741340236613,
+          "emp_tpr_mean": 1.0,
+          "emp_tpr_std": 0.0,
+          "f1_mean": 0.8112009913854268,
+          "lead_steps_mean": 217.15,
+          "lead_frac_mean": 0.7238333333333334
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.4553571428571427,
+          "emp_fpr_std": 0.07565614344398164,
+          "emp_tpr_mean": 1.0,
+          "emp_tpr_std": 0.0,
+          "f1_mean": 0.7595066585324696,
+          "lead_steps_mean": 231.225,
+          "lead_frac_mean": 0.7707499999999998
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.607142857142857,
+          "emp_fpr_std": 0.0889278542713481,
+          "emp_tpr_mean": 1.0,
+          "emp_tpr_std": 0.0,
+          "f1_mean": 0.7031445801905712,
+          "lead_steps_mean": 240.55,
+          "lead_frac_mean": 0.8018333333333333
+        }
+      }
+    },
+    {
+      "name": "Static-Sup: Flow+Vis+Kin",
+      "keys": [
+        "vel1_pos",
+        "curv_pos",
+        "chunk_pos",
+        "vlm_ood",
+        "stagnation"
+      ],
+      "weights": [
+        1.0,
+        0.6,
+        0.8,
+        1.0,
+        1.2
+      ],
+      "mode": "static_global",
+      "auroc_mean": 0.985,
+      "auroc_std": 0.007771448266781738,
+      "auprc_mean": 0.9765263726996295,
+      "fpr_at_90tpr_mean": 0.024999999999999998,
+      "tpr_at_10fpr_mean": 0.9674999999999999,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.026785714285714284,
+          "emp_fpr_std": 0.024936142935301678,
+          "emp_tpr_mean": 0.7,
+          "emp_tpr_std": 0.24494897427831777,
+          "f1_mean": 0.7778040765702781,
+          "lead_steps_mean": 158.76388118245706,
+          "lead_frac_mean": 0.5292129372748567
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.09107142857142857,
+          "emp_fpr_std": 0.04984030620340307,
+          "emp_tpr_mean": 0.9574999999999998,
+          "emp_tpr_std": 0.017853571071357138,
+          "f1_mean": 0.9194090301832786,
+          "lead_steps_mean": 179.18552631578945,
+          "lead_frac_mean": 0.5972850877192981
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.11428571428571428,
+          "emp_fpr_std": 0.04870779177494949,
+          "emp_tpr_mean": 0.9799999999999999,
+          "emp_tpr_std": 0.024494897427831803,
+          "f1_mean": 0.9166480574497419,
+          "lead_steps_mean": 191.7236842105263,
+          "lead_frac_mean": 0.6390789473684209
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.2,
+          "emp_fpr_std": 0.08329931278350429,
+          "emp_tpr_mean": 0.9974999999999999,
+          "emp_tpr_std": 0.010897247358851694,
+          "f1_mean": 0.8782606056834744,
+          "lead_steps_mean": 204.04868421052632,
+          "lead_frac_mean": 0.6801622807017544
+        }
+      }
+    },
+    {
+      "name": "TV-SCP: VLM-OOD Only",
+      "keys": [
+        "vlm_ood"
+      ],
+      "weights": [
+        1.0
+      ],
+      "mode": "tv_scp",
+      "auroc_mean": 0.9740178571428573,
+      "auroc_std": 0.0168792511652016,
+      "auprc_mean": 0.9595972955244056,
+      "fpr_at_90tpr_mean": 0.046428571428571416,
+      "tpr_at_10fpr_mean": 0.9374999999999998,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.007142857142857143,
+          "emp_fpr_std": 0.02142857142857143,
+          "emp_tpr_mean": 0.1725,
+          "emp_tpr_std": 0.18673175948402562,
+          "f1_mean": 0.25025567782601027,
+          "lead_steps_mean": 47.587500000000006,
+          "lead_frac_mean": 0.15862500000000002
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.012499999999999999,
+          "emp_fpr_std": 0.025938998297024913,
+          "emp_tpr_mean": 0.4875000000000001,
+          "emp_tpr_std": 0.1967708057614239,
+          "f1_mean": 0.6250862223791209,
+          "lead_steps_mean": 123.47463092463093,
+          "lead_frac_mean": 0.4115821030821031
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.017857142857142856,
+          "emp_fpr_std": 0.028793777672494816,
+          "emp_tpr_mean": 0.5525,
+          "emp_tpr_std": 0.18538810641462414,
+          "f1_mean": 0.6821029862765691,
+          "lead_steps_mean": 136.01711601307193,
+          "lead_frac_mean": 0.45339038671023957
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.046428571428571416,
+          "emp_fpr_std": 0.03406925719346235,
+          "emp_tpr_mean": 0.7825,
+          "emp_tpr_std": 0.1353467768363916,
+          "f1_mean": 0.8407910868018703,
+          "lead_steps_mean": 154.31679756432078,
+          "lead_frac_mean": 0.5143893252144027
+        }
+      }
+    },
+    {
+      "name": "TV-SCP: Flow-Only (Vel1+Curv+Chunk)",
+      "keys": [
+        "vel1_pos",
+        "curv_pos",
+        "chunk_pos"
+      ],
+      "weights": [
+        1.0,
+        0.6,
+        0.8
+      ],
+      "mode": "tv_scp",
+      "auroc_mean": 0.9303571428571429,
+      "auroc_std": 0.01205853072581008,
+      "auprc_mean": 0.9183969491274364,
+      "fpr_at_90tpr_mean": 0.21964285714285717,
+      "tpr_at_10fpr_mean": 0.7575000000000001,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.04285714285714286,
+          "emp_fpr_std": 0.05,
+          "emp_tpr_mean": 0.6599999999999999,
+          "emp_tpr_std": 0.11467344941179712,
+          "f1_mean": 0.7618946270152289,
+          "lead_steps_mean": 187.59040404040402,
+          "lead_frac_mean": 0.6253013468013469
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.0875,
+          "emp_fpr_std": 0.0691373595807355,
+          "emp_tpr_mean": 0.74,
+          "emp_tpr_std": 0.020000000000000018,
+          "f1_mean": 0.7964497621070905,
+          "lead_steps_mean": 199.32380952380956,
+          "lead_frac_mean": 0.6644126984126986
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.11249999999999998,
+          "emp_fpr_std": 0.07514866218750291,
+          "emp_tpr_mean": 0.7474999999999999,
+          "emp_tpr_std": 0.01920286436967154,
+          "f1_mean": 0.7868976453528582,
+          "lead_steps_mean": 201.82380952380953,
+          "lead_frac_mean": 0.6727460317460318
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.16249999999999998,
+          "emp_fpr_std": 0.07095827316537688,
+          "emp_tpr_mean": 0.8150000000000001,
+          "emp_tpr_std": 0.07921489758877429,
+          "f1_mean": 0.7976711862738072,
+          "lead_steps_mean": 201.98682275541796,
+          "lead_frac_mean": 0.6732894091847265
+        }
+      }
+    },
+    {
+      "name": "TV-SCP: Flow+VLM-OOD",
+      "keys": [
+        "vel1_pos",
+        "curv_pos",
+        "chunk_pos",
+        "vlm_ood"
+      ],
+      "weights": [
+        1.0,
+        0.6,
+        0.8,
+        1.0
+      ],
+      "mode": "tv_scp",
+      "auroc_mean": 0.9772321428571429,
+      "auroc_std": 0.01039517340413522,
+      "auprc_mean": 0.97154031576483,
+      "fpr_at_90tpr_mean": 0.05714285714285715,
+      "tpr_at_10fpr_mean": 0.9225,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.02142857142857143,
+          "emp_fpr_std": 0.034626284695830914,
+          "emp_tpr_mean": 0.6299999999999999,
+          "emp_tpr_std": 0.17916472867168917,
+          "f1_mean": 0.7424138423524508,
+          "lead_steps_mean": 176.6550432024116,
+          "lead_frac_mean": 0.5888501440080386
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.05178571428571429,
+          "emp_fpr_std": 0.05354165839487481,
+          "emp_tpr_mean": 0.82,
+          "emp_tpr_std": 0.12884098726725127,
+          "f1_mean": 0.8618000767843741,
+          "lead_steps_mean": 180.0315071602804,
+          "lead_frac_mean": 0.6001050238676013
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.0625,
+          "emp_fpr_std": 0.06475522987310267,
+          "emp_tpr_mean": 0.865,
+          "emp_tpr_std": 0.10735455276791943,
+          "f1_mean": 0.8838030961602085,
+          "lead_steps_mean": 183.14935070519434,
+          "lead_frac_mean": 0.6104978356839813
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.08928571428571429,
+          "emp_fpr_std": 0.06823204705193857,
+          "emp_tpr_mean": 0.9324999999999998,
+          "emp_tpr_std": 0.0711951543294907,
+          "f1_mean": 0.9066404955702996,
+          "lead_steps_mean": 189.09135309994443,
+          "lead_frac_mean": 0.630304510333148
+        }
+      }
+    },
+    {
+      "name": "TV-SCP (Ours): Flow+Vis+Kin",
+      "keys": [
+        "vel1_pos",
+        "curv_pos",
+        "chunk_pos",
+        "vlm_ood",
+        "stagnation"
+      ],
+      "weights": [
+        1.0,
+        0.6,
+        0.8,
+        1.0,
+        1.2
+      ],
+      "mode": "tv_scp",
+      "auroc_mean": 0.9873214285714287,
+      "auroc_std": 0.008524798758771384,
+      "auprc_mean": 0.978501883458893,
+      "fpr_at_90tpr_mean": 0.021428571428571425,
+      "tpr_at_10fpr_mean": 0.9925,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.026785714285714284,
+          "emp_fpr_std": 0.031693284552319366,
+          "emp_tpr_mean": 0.7849999999999999,
+          "emp_tpr_std": 0.22588713996153031,
+          "f1_mean": 0.8418803525936791,
+          "lead_steps_mean": 183.29724829264302,
+          "lead_frac_mean": 0.6109908276421434
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.05535714285714287,
+          "emp_fpr_std": 0.058111214625974926,
+          "emp_tpr_mean": 0.9475,
+          "emp_tpr_std": 0.06796138609534094,
+          "f1_mean": 0.9358498558110918,
+          "lead_steps_mean": 203.84931200550395,
+          "lead_frac_mean": 0.6794977066850132
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.06607142857142859,
+          "emp_fpr_std": 0.055644415896010296,
+          "emp_tpr_mean": 0.9799999999999999,
+          "emp_tpr_std": 0.029154759474226515,
+          "f1_mean": 0.9467621565968887,
+          "lead_steps_mean": 212.9020467836257,
+          "lead_frac_mean": 0.7096734892787524
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.09285714285714287,
+          "emp_fpr_std": 0.0662401321106836,
+          "emp_tpr_mean": 0.9875,
+          "emp_tpr_std": 0.021650635094610987,
+          "f1_mean": 0.9343358550798933,
+          "lead_steps_mean": 223.8723684210526,
+          "lead_frac_mean": 0.7462412280701755
+        }
+      }
+    },
+    {
+      "name": "TV-SCP (Ours, 0ms-only): Curv+Chunk+Vis+Kin",
+      "keys": [
+        "curv_pos",
+        "chunk_pos",
+        "vlm_ood",
+        "stagnation"
+      ],
+      "weights": [
+        0.8,
+        0.8,
+        1.0,
+        1.2
+      ],
+      "mode": "tv_scp",
+      "auroc_mean": 0.9907142857142857,
+      "auroc_std": 0.007775550377527518,
+      "auprc_mean": 0.9843500280679074,
+      "fpr_at_90tpr_mean": 0.021428571428571425,
+      "tpr_at_10fpr_mean": 1.0,
+      "calibration": {
+        "0.05": {
+          "emp_fpr_mean": 0.024999999999999998,
+          "emp_fpr_std": 0.02550510153051018,
+          "emp_tpr_mean": 0.8125,
+          "emp_tpr_std": 0.2126470079733077,
+          "f1_mean": 0.8630059444959105,
+          "lead_steps_mean": 187.18778677462888,
+          "lead_frac_mean": 0.623959289248763
+        },
+        "0.10": {
+          "emp_fpr_mean": 0.03749999999999999,
+          "emp_fpr_std": 0.04145780987944249,
+          "emp_tpr_mean": 0.9574999999999999,
+          "emp_tpr_std": 0.09390819985496476,
+          "f1_mean": 0.9507134991749286,
+          "lead_steps_mean": 218.69769736842105,
+          "lead_frac_mean": 0.7289923245614035
+        },
+        "0.15": {
+          "emp_fpr_mean": 0.0625,
+          "emp_fpr_std": 0.07220559506841331,
+          "emp_tpr_mean": 0.99,
+          "emp_tpr_std": 0.020000000000000018,
+          "f1_mean": 0.9551028740318243,
+          "lead_steps_mean": 226.1894736842105,
+          "lead_frac_mean": 0.7539649122807017
+        },
+        "0.20": {
+          "emp_fpr_mean": 0.13214285714285715,
+          "emp_fpr_std": 0.08899954138840795,
+          "emp_tpr_mean": 0.9974999999999999,
+          "emp_tpr_std": 0.010897247358851692,
+          "f1_mean": 0.9169590509057024,
+          "lead_steps_mean": 237.9855263157895,
+          "lead_frac_mean": 0.7932850877192982
+        }
+      }
+    }
+  ]
+}
