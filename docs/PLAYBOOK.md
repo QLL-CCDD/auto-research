@@ -126,3 +126,16 @@ Stage 3: 跨基准扩展（标准 3D 具身仿真 / 真实机器人数据 / 开�
   - **规则**：证明现有方法“理论上限锁死”可以用 Oracle；但对比“安全/高效探索干预方法”时，**必须使用带噪 Verifier 或真实无 Oracle 在线 RL（PPO/SAC）**，才能真实暴露粗暴动作噪声对流形先验的破坏！
 - **经验 7（VAL-01 首轮 Pilot 洞察：生成式策略正则必须在速度场层对齐）**：
   - 在 `VAL-01` Pilot 中，5 行 `CTRC` 把 MLP 扰动闭环成功率从 `21.6%` 暴拉到 `99.2%`（+77.6%），但在 Flow Matching 终态（穿过 4 步 ODE 反传）仅涨 +3.1%。说明对 Flow/Diffusion 策略施加结构正则时，不应只惩罚多步采样终态，而应直接作用于**单步速度场 $v_\theta(x_t, t, s)$** 避免梯度稀释与中间时间步捷径残留；同时离线选模跨不同 chunk 长度 $k$ 时必须计入开环执行视域 $k$ 的误差放大。
+
+### [2026-12-09] Stage 2 深度实验与原文精读实战经验
+- **经验 8（黄金 Motivation 挖矿法：直读最新顶会原文的 Limitations / Discussion 段）**：
+  - 精读下载到本地的 3 篇核心 PDF 原文后，直接挖出原作者亲口承认的头号未解盲区，作为论文开篇动机无懈可击：
+    - `RACE` (*arXiv:2611.05838*, Sec. 5, p.11) 亲口承认 on-manifold 动作方差 *"cannot establish whether a candidate policy would recover from an error or predict its behavior at unseen states induced by its own actions"* → 完美锚定 `VAL-01`。
+    - `DSRL` (*CoRL 2025 Oral, arXiv:2506.15799*, Sec. 6 & Limitations p.18) 亲口承认 *"A highly concentrated action distribution might not provide enough 'options' ... our approach does not currently offer a clear way to quantify in advance how much improvement is possible"* → 完美锚定 `VAL-02`。
+- **经验 9（切勿想当然做“对称中点差分”：先核验 OT Flow 边界微分恒等式）**：
+  - 在 `VAL-01 Stage 2` 中，原直觉以为在共享中点 $\bar{x}_t$ 上强迫 $v_\theta(\bar{x}_t,t,s_j) - v_\theta(\bar{x}_t,t,s_i) = \Delta a^*$ 可杜绝 $x_t$ 泄露；结果实证全线崩盘（`0.0%–6.5%`）。第一性原理推导立破谜团：OT 直线流精确速度差在共享点处是 $\frac{1}{1-t}\Delta a^*$ 而非 $\Delta a^*$！乘上 $(1-t)$ 可修好 Clean（`98.4%`）但受 $(1-t)^2$ 末段梯度衰减限制；唯有**耦合噪声沿各自路径 $x_t^k=(1-t)z+t a_k$ 的 `v-CTRC`** 同时满足无偏 OT 恒等式 + 全时间等权梯度，一举把 6-DoF Flow Matching 从 `24.2% → 90.6%`（且比 ODE 反传快 `2.2×`）！
+  - **启示**：意外的负面消融结果只要立刻回溯第一性原理证明并补一组定向消融，往往能直接升华为整篇论文最吸睛的 **Proposition + 消融阶梯**！
+- **经验 10（Action-Chunking 的“双重零空间”陷阱与自校准阈值）**：
+  - 在 `VAL-02` 中，对展开的 $H \times d_a$ 动作块直接做协方差特征分解，会把“所有相位都存在的时间平滑冗余零空间”和“仅接触瓶颈才出现的物理坍缩零空间”混为一谈；必须在物理控制空间 $\mathbb{R}^{d_a}$ 上做协方差分解并沿时间轴光滑广播，且阈值 $\tau$ 须匹配真实特征值谱的对数中点 $\sqrt{\mathrm{median}(\sigma_{\max})\cdot q_{20}(\sigma_{\min})}$，绝不能凭直觉拍大于切向标准差的常数。
+- **经验 11（警惕历史观测引入的 Causal Inertia Shortcut / 速度方差泄露）**：
+  - 在 `VAL-02 Stage 2b` 中尝试把上一步速度 `prev_vel` 塞进观测以减少分叉点横跳，结果立刻触发了经典惯性捷径（Causal Confusion）：Flow 策略偷懒复制 `prev_vel`、切向速度方差被 `prev_vel` 泄露归零，标称 SR 反而从 `82.8%` 暴跌至 `28.9%`！发现后 10 秒果断止损，改用**纯位姿观测 + 标准 Action-Chunking (`H=6, k=4`)** 彻底治本。**教训：看首分钟日志发现基础模型标称指标异常时，立刻 `kill` 止损排查根因，绝不硬等 10 分钟跑完废数据！**

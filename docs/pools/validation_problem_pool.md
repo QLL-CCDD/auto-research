@@ -7,42 +7,51 @@
 > - `PILOT_RUNNING`：正在 GPU 上运行先导现象实验
 > - `PHENOMENON_VERIFIED`：门禁 `G1` 通过（核心反直觉现象强、稳、多 seed 复现）
 > - `INTERVENTION_VERIFIED`：门禁 `G2` 通过（极简干预稳定击败强基线）
-> - `SCALING_TO_BENCHMARK`：正在向标准 3D 具身基准（LIBERO / ManiSkill3 / RoboMimic / `a2r` / 真实数据）扩展并准备写作
+> - `SCALING_TO_BENCHMARK`：已强势打穿 `G2`，准备/正在向标准 3D 具身基准（RoboMimic / LIBERO / ManiSkill3 / `a2r`）扩展并成文投稿
 > - `STOPPED_FALSIFIED`：先导实验证伪或效应量过弱，已止损归档经验
 
 ---
 
-## 活跃推进看板（更新：2026-12-08）
+## 活跃推进看板（更新：2026-12-09 Stage 2 完成）
 
-| 验证ID | 来源 | 课题名称 | 当前状态 | 核心实测亮点 | 实验报告 | 下一步推进 |
+| 验证ID | 来源 | 课题名称 | 当前状态 | Stage 2 核心实测亮点（`4090-A`, 3 seeds） | 详细报告 | Stage 3 推荐优先级 |
 |---|---|---|---|---|---|---|
-| **VAL-01** | `REF-01` | **流形法向恢复力盲区**：零仿真跨轨迹恢复审计 (TRS) + 5 行差分恢复正则 (CTRC) | **`INTERVENTION_VERIFIED` (`G1+G2` 首轮通过，待扩 Flow 速度场级 & Horizon-TRS)** | Shortcut 下 5 行 CTRC 把扰动闭环 SR 从 **`21.6% → 99.2%` (+77.6%)**；证实压小 $\|\nabla_s\pi\|_F$ 与闭环成 **`-0.89`** 强负相关；TRS Top-3 选模均值 **`95.3%` vs MSE/RACE `69.8%` (+25.5%)** | [summary.md](file:///C:/Users/33539/Desktop/auto/auto-research/experiments/exp01_restoring_field_blindspot/results/summary.md) | Stage 2：Flow 速度场级 CTRC + Horizon-Aware TRS + 迁移至 RoboMimic/PushT/`a2r` |
-| **VAL-02** | `REF-02` | **潜噪声雅可比的瓶颈零空间坍缩**：揭穿 Best-of-N / DSRL 接触瓶颈天花板 + NSCS 破局 | **`PHENOMENON_VERIFIED` (`G1` 强通过，`G2` 待在真实 Online RL / 带噪 Verifier 下收口)** | 窄缝瓶颈处横向可控能 `Ctrl_Y` 骤降 **`15.5×`**、各向异性比 `X/Y` 反转 **`12.3×`**；偏移下 Oracle Best-of-512 与 DSRL 上界全为 **`0.0%`**；NSCS 破局至 **`88.3%`** | [summary.md](file:///C:/Users/33539/Desktop/auto/auto-research/experiments/exp02_latent_bottleneck_collapse/results/summary.md) | Stage 2：校准自适应零空间门控 $\tau$ + 真实在线 RL（DSRL vs 全空间残差 vs NSCS-RL）+ 真实 6-DoF 轨迹 SVD 复现 |
+| **VAL-01** | `REF-01` | **流形法向恢复力盲区**：零仿真切空间恢复审计 (`TRS`) + 5 行跨架构速度场正则 (`v-CTRC`) | **`SCALING_TO_BENCHMARK`（✅ `G1+G2` 全票强势打穿！）** | 6-DoF 捷径下 5 行离线正则救活全三大架构：**MLP `54.9%→100.0%`**、**Chunk `9.1%→97.4%` (+88.3%)**、**Flow `v-CTRC` `24.2%→90.6%` (+66.4%, 比 ODE 快 2.2×)**；证实 OT 速度场中点缩放恒等式三阶消融（`0% → 35.4% → 77.9%–90.6%`）；324 ckpts 跨架构 Top-1 选模 **`TRS` 99.3% vs Exact RACE 82.7% (+16.6%, nRegret ↓112×)** | [Stage 1](file:///C:/Users/33539/Desktop/auto/auto-research/experiments/exp01_restoring_field_blindspot/results/summary.md) \| [**Stage 2**](file:///C:/Users/33539/Desktop/auto/auto-research/experiments/exp01_restoring_field_blindspot/results_stage2/summary_stage2.md) | **🥇 第一优先主攻成稿**（现象+定理+消融+跨架构无懈可击，最快出 RSS/CoRL 高分大作） |
+| **VAL-02** | `REF-02` | **潜噪声雅可比的瓶颈零空间坍缩**：揭穿 `Best-of-N` / `DSRL` 接触瓶颈天花板 + 空间自校准 `NSCS` 破局 | **`SCALING_TO_BENCHMARK`（✅ `G1+G2` 通过！）** | 去掉完美 Oracle 后：带噪 Verifier TTS 全 4 噪声档 **`NSCS` 全面击败 `Iso-Noise` (+7.8%–49.7%)** 与 **`Best-of-64` (0.0%)**，自由空间注入降 `3.6×`；真实无 Oracle 在线 PPO 中 **`DSRL` 90 轮锁死 `0.0%`**、**`NSCS-RL` 仅 10 轮冲至 `89.8%` (Seed0 `98.4%`) 且 100% 保留 `49.2%` 双模态先验**（`ResiP` 坍缩至 `0.0%`）；6-DoF 36D 证实 YZ (`↓2.90×`) 与 3D 旋转 (`↓2.94×`) 全 5 约束轴同步坍缩 | [Stage 1](file:///C:/Users/33539/Desktop/auto/auto-research/experiments/exp02_latent_bottleneck_collapse/results/summary.md) \| [**Stage 2**](file:///C:/Users/33539/Desktop/auto/auto-research/experiments/exp02_latent_bottleneck_collapse/results_stage2/summary_stage2.md) | **🥈 第二优先强力双轨推进**（直击 CoRL'25 Oral `DSRL` 头号局限，接真实 RoboMimic + `DSRL` 官方代码即可冲 Oral） |
 
 ---
 
-## VAL-01 详细推进卡片（来源：`REF-01`）
+## VAL-01 详细推进卡片（来源：`REF-01`，`G2` 强势通过 → 晋级 Stage 3）
 
-- **目标会议 / 定位**：CoRL / RSS / ICLR（实证发现 + 控制论离线诊断指标 + 极简离线正则化）
-- **Stage 1 Pilot 实测核验结果（`4090-A`, 3 seeds, 192 checkpoints）**：
-  - ✅ **H2（强证伪传统平滑假设 + 捷径崩盘）**：`mlp_standard` 和 `chunk_h6_k4` 在 Shortcut 设定下验证集 MSE 仅 `0.0006` 且标称闭环 `100%`，但扰动闭环暴跌至 **`21.6%` / `8.6%`**；施加传统各向同性 Jacobian 惩罚 $\|\nabla_s\pi\|_F$ 反而直接把闭环干崩到 **`0.0%`**，`-JacNorm` 与闭环 SR 呈 **`-0.891`（Clean）/ `-0.696`（Shortcut）强负相关**！
-  - ✅ **H3（5 行离线干预炸裂见效）**：`mlp_ctrc_ours` 仅加 5 行离线跨轨迹差分恢复损失（零仿真、零新数据），扰动闭环 SR 从 **`21.6 ± 25.2%` 飙升至 `99.2 ± 1.1%`（+77.6%）**！
-  - ✅/⚠️ **H1（离线选模明显领先，跨 Chunk 需升级）**：Shortcut 扰动场景下 `TRS` 的 Top-3 选模均值高达 **`95.3%`**（碾压 `Val MSE` 与 `RACE-Proxy` 的 `69.8%`，+25.5%）；但跨架构 `chunk_h6_k4` 因开环 $k=4$ 步误差放大，单步 `TRS` 高估了它，且 `flow_ctrc_ours` 加在 4-step ODE 终态上仅涨 +3.1%。
-- **Stage 2 精准攻关清单**：
-  1. 将 CTRC 从 ODE 终态前移到 **OT 速度场层** $\Delta v_\theta(x_t, t; s_j, s_i) \approx \Delta a^*$，验证 Flow Matching 也能从 ~24% 拉升至 90%+；
-  2. 将 `TRS` 升级为 **Horizon-Aware TRS**（按策略真实开环执行步长 $k$ 计算多步恢复对齐），并完整实现 `RACE (2611.05838)` 原始状态近邻分母公式作公平强基线；
-  3. 迁移到标准 3D/高维具身操作基准（PushT / RoboMimic / `a2r` 真实接触操作数据集）验证跨平台普适性。
+- **目标会议 / 定位**：RSS / CoRL / ICLR（控制论第一性原理发现 + 零仿真离线选模指标 + 5 行跨架构离线正则 + OT 微分恒等式定理）
+- **原文锚点**：直击 **`RACE`** (*arXiv:2611.05838*, Sec. 5 p.11) 原作者亲口承认的盲区（*“cannot establish whether a candidate policy would recover from an error or predict its behavior at unseen states induced by its own actions”*）及 2026 真机研究 (*arXiv:2611.00283*)。
+- **Stage 2 完整实证成果（`4090-A`, `642s + 205s`, 3 seeds, 324 checkpoints）**：
+  - ✅ **三大主流架构全维度救活（2D + 6-DoF 42D obs）**：
+    - `peg_6dof_shortcut24`：`mlp_standard 54.9% → mlp_ctrc_ours 100.0%`，`chunk_standard 9.1% → chunk_ctrc_ours 97.4%`，`flow_standard 24.2% → flow_ode_ctrc 6.5% → flow_vctrc_sep 90.6%`（速度比 ODE 反传快 `2.2×`、效果高 `+84.1%`）；
+    - `slot_2d_shortcut16`：`mlp 19.0% → 79.2%`，`chunk 18.2% → 98.7%`，`flow 15.6% → flow_vctrc_sep 81.2%`；
+    - Clean 套件零损伤（全 `99.7%–100.0%`），而传统各向同性 Jacobian 惩罚 `mlp_iso_jac` 全 4 套归零（`0.0%`）。
+  - ✅ **意外收获 Proposition 1（OT 速度场中点缩放恒等式）与三阶定向消融**：
+    - 数学证明共享中点 $\bar{x}_t$ 处真实 OT 速度差为 $\frac{1}{1-t}\Delta a^*$，Naive 中点匹配违反边界导致全崩（`0.0%–6.5%`）；补乘 $(1-t)$ 的 `flow_vctrc_x1` 修复 Clean（`98.4%`）但受 $(1-t)^2$ 末段梯度衰减所限（`21.4%–35.4%`）；唯路径耦合噪声 `flow_vctrc_sep` 严格无偏且全 $t\in[0,1]$ 等权梯度，实测飙至 `77.9%–90.6%`！
+  - ✅ **直面 Exact RACE 全套官方指标全面胜出**：
+    - 全 4 套 × 3 种子（12 runs）宏平均 Top-1 SR：**`TRS` `99.7%`** vs `Exact RACE` `91.3%` vs `Val MSE` `88.7%` vs `OMN` `83.1%`；
+    - 2 套捷径宏平均 Top-1 SR：**`TRS` `99.3%`** vs `Exact RACE` `82.7%`（`+16.6%`），平均 `nRegret` 从 `0.169` 暴降至 **`0.0015`（↓112×）**！
+- **Stage 3 落地清单（对接顶会标准基准与成稿）**：
+  1. 在 **RoboMimic（Square / Can / ToolHang）** 或 **LIBERO / `a2r` 接触密集插入任务** 上，对标准 Diffusion Policy / Flow Policy / ACT 检查点池跑 `TRS` vs `Exact RACE` / `OMN` / `Val MSE` 的真实 3D 离线选模曲线；
+  2. 在同等 3D 基准上仅插入 5 行离线 `v-CTRC`（零仿真、零新数据），测扰动/观测混淆下的真 3D 闭环成功率提升；
+  3. 跑完 2 轮 `PLAYBOOK §5` 模拟 AI 审稿压力测试后直接撰写论文初稿。
 
 ---
 
-## VAL-02 详细推进卡片（来源：`REF-02`）
+## VAL-02 详细推进卡片（来源：`REF-02`，`G2` 通过 → 晋级 Stage 3）
 
-- **目标会议 / 定位**：CoRL / RSS / ICLR（直击 CoRL 2025 Oral `DSRL` 与 `RoboMonkey` 隐性天花板的几何发现 + 零重训破局算法）
-- **Stage 1 Pilot 实测核验结果（`4090-A`, 3 seeds, 48s）**：
-  - ✅ **H1（极其震撼的 15.5× 坍缩与 12.3× 反转）**：高精度 Flow Matching 基座策略（标称 SR **`82.8%`**，完美 50%-50% 多模态绕障）从自由多模态区进入狭窄插槽瓶颈时，切向可控能 `Ctrl_X` 微升（`0.017 → 0.021`），但横向纠偏可控能 `Ctrl_Y` 断崖式暴跌 **`15.5×`（`0.0603 → 0.0039`）**，各向异性比 `X/Y` 从 `0.45` 反转至 `5.55`（**`12.3×`**），动作横向标准差跌至 **`0.0035`**！
-  - ✅ **H2（Best-of-512 与 DSRL 天花板彻底坐实）**：施加微小标定偏移（`shift = 0.075–0.095`）后，即使配备 **完美 Oracle Verifier**，Best-of-N 从 $N=1$ 扩到 **$N=512$** 成功率全程 **`0.0%`**（98%+ 撞死狭缝）；Bounded Latent Steering (`DSRL` 上界) 同样 **`0.0%`** 且潜范数撞墙（`‖z‖/√d = 1.98, max 2.45`）；Unbounded 放开范数立刻引发 OOD 速度场崩坏（83%–98% 在障碍区飞出撞毁）。
-  - ⚠️ **H3（破局 0% → 88.3%，但揭示出重要对照设计缺陷）**：初版 NSCS 虽一举打破 0% 天花板至 **`88.3%`**，但在完美 Oracle 下略低于粗暴的 `iso_action_noise`（`91.4%`），根因是 $\tau^2=0.008$ 设过大未在自由空间关门，且完美 Oracle 帮各向同性噪声兜底筛掉了所有撞障坏样本。
-- **Stage 2 精准攻关清单**：
-  1. 将 NSCS 的零空间门控阈值 $\tau$ 改为**匹配特征值谱尺度的相对/自适应门控**，确认自由空间 `inject_free ≈ 0`、仅在瓶颈零空间精准开启；
-  2. **去掉上帝视角 Oracle**，改为真实场景对比：（a）**带噪/不完美 Verifier** 下的 Best-of-N 有效安全采样率与成功率；（b）**真实在线 RL 微调（SAC/PPO）** 对比 `DSRL (纯潜空间)` vs `Action-Residual RL (全动作空间)` vs **`NSCS-RL (潜空间 + 仅瓶颈零空间残差)`** 的样本效率与最终成功率；
-  3. 用 `4090-A` 已缓存的真实 6-DoF/7-DoF 机械臂演示数据（`a2r-e10-demos`）或标准 RoboMimic 接触任务，画出真实机械臂全相位 $J_z(s)$ 奇异值坍缩谱！
+- **目标会议 / 定位**：CoRL / RSS / ICLR（直击 CoRL 2025 Oral `DSRL` 与 `RoboMonkey` 头号局限的几何谱理论 + 零重训空间零空间破局算法）
+- **原文锚点**：直击 **`DSRL`** (*CoRL 2025 Oral, arXiv:2506.15799*, Sec. 6 & Limitations p.18) 原作者明确提出的头号未解难题（*“our approach does not currently offer a clear way to quantify in advance how much improvement is possible with a given diffusion policy”*）。
+- **Stage 2 + 2b 完整实证成果（`4090-A`, `306s + 295s`, 3 seeds）**：
+  - ✅ **战场 A（去 Oracle，带噪不完美 Verifier + 障碍物盲区 TTS）**：升级为物理空间分解 + 零手调几何均值自校准 $\tau_{\text{auto}}=0.0076$ + 6 阶门控后，自由空间注入比 `Iso-Action Noise` 骤降 **`3.6×`**，在 $\sigma_v \in \{0.0, 0.35, 0.70, 1.10\}$ 全 4 档位全面领先 **`+49.7% / +20.6% / +10.4% / +7.8%`**（`Best-of-64` 全程 `0.0%`）。
+  - ✅ **战场 B（彻底无 Oracle 真实在线 PPO，直面 `DSRL` & `ResiP`）**：
+    - `DSRL`（Bounded 与 Unbounded）在全部 6 组运行（Stage 2 & 2b）中 **90 轮全程锁死 `0.0%`**；
+    - **`NSCS-RL` (Ours)** 在 `Stage 2b` (`H=6, k=4`) 上 **仅 10 轮迭代即达 `89.8%`（Seed 0 `98.4%`）**，且完整保留 **`49.2%`** 双模态安全先验（对比 `ResiP` 全空间残差把双模态摧毁至 **`0.0%`**）；在更难的 `Stage 2` (`H=4, k=2`) 长视域探索中，`NSCS-RL` 以 **`80.7 ± 11.0%`（iter 20 = `51.6%`）** 全面碾压 `ResiP` (`66.4 ± 47.0%`, iter 20 仅 `1.6%`, Seed 2 学崩 0%)！
+  - ✅ **战场 C（高维 6-DoF 24D & 36D 全 5 约束轴坍缩谱）**：证实切向 `Ctrl_X` 稳定，而横向平移 `Ctrl_YZ` (`↓2.90×–6.18×`) 与 3D 旋转 `Ctrl_Rot` (`↓2.94×`) 同步坍缩，各向异性比全面反转 `2.3×–5.5×`。
+- **Stage 3 落地清单**：
+  1. 引入**各向异性比联合门控**（将自由空间单支区残余注入从 `0.084` 进一步压至 `<0.01`）；
+  2. 直接对接 **RoboMimic（Square / Transport）或 `a2r` 真实接触插入任务的预训练 Diffusion/Flow 策略**，实测全相位 $J_z(s)$ 坍缩谱，并与官方 `DSRL` + `ResiP` 同台跑 3D 在线 RL 微调曲线（同时检验微调后在自由空间动态新障碍/多模态保持上的压倒性优势）。
