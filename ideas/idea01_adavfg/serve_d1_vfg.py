@@ -75,7 +75,7 @@ class Args:
     rot_scale: float = 1.0
     # Adaptive conflict gating parameters (for ada_vfg)
     use_dual_prefix_in_ada: bool = False
-    conflict_mode: Literal["cos", "rel_l2"] = "cos"
+    conflict_mode: Literal["cos", "rel_l2", "x1_cos", "x1_rel_l2"] = "cos"
     conflict_tau: float = 0.15
     conflict_temp: float = 0.15
     # Unconditional prompt strategy for dual-prefix / tf_cag modes
@@ -177,12 +177,25 @@ class _BaseFlowGuidedPolicy(_base_policy.BasePolicy):
             dtype=torch.float32,
         )
 
-    def _combine_velocity(self, mode: str, v_c: torch.Tensor, v_u: torch.Tensor, alpha_t: float) -> torch.Tensor:
+    def _combine_velocity(
+        self,
+        mode: str,
+        v_c: torch.Tensor,
+        v_u: torch.Tensor,
+        alpha_t: float,
+        x_t: torch.Tensor | None = None,
+        t_val: float | None = None,
+    ) -> torch.Tensor:
         delta = v_c - v_u
         if mode == "ada_vfg":
-            vc_pos = v_c[:, :10, 0:3].reshape(-1)
-            vu_pos = v_u[:, :10, 0:3].reshape(-1)
-            if self.args.conflict_mode == "cos":
+            if self.args.conflict_mode in ("x1_cos", "x1_rel_l2") and x_t is not None and t_val is not None:
+                # Tweedie clean-action prediction x1_hat = x_t - t * v cancels shared Gaussian noise x_0
+                vc_pos = (x_t - float(t_val) * v_c)[:, :10, 0:3].reshape(-1)
+                vu_pos = (x_t - float(t_val) * v_u)[:, :10, 0:3].reshape(-1)
+            else:
+                vc_pos = v_c[:, :10, 0:3].reshape(-1)
+                vu_pos = v_u[:, :10, 0:3].reshape(-1)
+            if self.args.conflict_mode in ("cos", "x1_cos"):
                 cos_sim = torch.nn.functional.cosine_similarity(
                     vc_pos.unsqueeze(0), vu_pos.unsqueeze(0), eps=1e-6
                 ).item()
@@ -427,7 +440,7 @@ class SmolVLAFlowGuidedPolicy(_BaseFlowGuidedPolicy):
                         state,
                     )
                 kv_u = self._prefill_kv(prefix_embs_u, pad_u, att_u)
-                rope_u = pad_u
+                rope_u = pad_c if (self.args.preserve_rope_pos and self.args.uncond_mode == "mask_lang") else pad_u
             else:
                 pad_u = pad_c.clone()
                 pad_u[:, lang_start:lang_end] = False
@@ -447,7 +460,7 @@ class SmolVLAFlowGuidedPolicy(_BaseFlowGuidedPolicy):
                     v_t = v_c
                 else:
                     v_u = self._denoise_step(pad_u, kv_u, x_t, t_tensor, rope_pad_masks=rope_u)
-                    v_t = self._combine_velocity(mode, v_c, v_u, alpha_t)
+                    v_t = self._combine_velocity(mode, v_c, v_u, alpha_t, x_t=x_t, t_val=t_val)
                 x_t = x_t + dt * v_t
             actions = x_t
 
@@ -774,7 +787,7 @@ class PI05FlowGuidedPolicy(_BaseFlowGuidedPolicy):
                         batch_u[OBS_LANGUAGE_ATTENTION_MASK],
                     )
                 kv_u = self._prefill_kv(prefix_embs_u, pad_u, att_u)
-                rope_u = pad_u
+                rope_u = pad_c if (self.args.preserve_rope_pos and self.args.uncond_mode == "mask_lang") else pad_u
             else:
                 # Single VLM prefill + proprioception-preserving task-span KV masking
                 pad_u = pad_c.clone()
@@ -795,7 +808,7 @@ class PI05FlowGuidedPolicy(_BaseFlowGuidedPolicy):
                     v_t = v_c
                 else:
                     v_u = self._denoise_step(pad_u, kv_u, x_t, t_tensor, rope_pad_masks=rope_u)
-                    v_t = self._combine_velocity(mode, v_c, v_u, alpha_t)
+                    v_t = self._combine_velocity(mode, v_c, v_u, alpha_t, x_t=x_t, t_val=t_val)
                 x_t = x_t + dt * v_t
             actions = x_t
 
