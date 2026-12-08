@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 PAPERS = [
     ("2611.00283", "val_loss_predict_real_robot_2026", "Does Validation Loss Predict Real-Robot Success?"),
-    ("2611.02324", "race_checkpoint_selection_2026", "RACE: Calibrated Cumulative Scoring for Rollout-Free Checkpoint Selection"),
+    ("2611.05838", "race_checkpoint_selection_2026", "RACE: Calibrated Cumulative Scoring for Rollout-Free Checkpoint Selection"),
     ("2506.15799", "dsrl_corl2025", "DSRL: Steering Your Diffusion Policy with Latent Space RL (CoRL 2025 Oral)"),
     ("2506.17811", "robomonkey_corl2025", "RoboMonkey: Scaling Test-Time Sampling and Verification for VLAs (CoRL 2025)"),
     ("2503.08558", "fail_detect_rss2025", "FAIL-Detect: Uncertainty-Aware Runtime Failure Detection (RSS 2025)"),
@@ -21,6 +21,11 @@ PAPERS = [
     ("2506.07339", "real_time_chunking_2025", "Real-Time Execution of Action Chunking Flow Policies (RTC)"),
     ("2602.02481", "flow_policy_gradients_corl2026", "Flow Policy Gradients for Robot Control (CoRL 2026 Oral)"),
     ("2609.35454", "manifold_stable_flow_matching_2026", "Manifold-Stable Flow Matching"),
+    ("2506.05064", "demospeedup_corl2025", "DemoSpeedup: Accelerating Visuomotor Policies via Entropy-Guided Acceleration (CoRL 2025 Oral)"),
+    ("2506.05168", "fabrica_corl2025_best", "Fabrica: Dual-Arm Assembly via Integrated Planning and Learning (CoRL 2025 Best Paper)"),
+    ("2505.22094", "reinflow_2025", "ReinFlow: Fine-tuning Flow Matching Policy with Online RL"),
+    ("2509.01819", "maniflow_2025", "ManiFlow: A General Robot Manipulation Policy via Consistency Flow Training"),
+    ("2602.07322", "a2a_flow_rss2026", "Action-to-Action Flow Matching (RSS 2026)"),
 ]
 
 OUT_DIR = pathlib.Path(__file__).resolve().parent / "pdfs"

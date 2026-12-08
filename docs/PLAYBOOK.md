@@ -116,3 +116,13 @@ Stage 3: 跨基准扩展（标准 3D 具身仿真 / 真实机器人数据 / 开�
   - 同理，`DSRL` / `RoboMonkey`（CoRL 2025）已非常火，但它们默认潜噪声 $z \mapsto a$ 在全任务相位都同样可控——**尚未有人系统量化并揭示精细接触瓶颈处 $J_z G_\theta(z; s)$ 的「相位依赖各向异性零空间坍缩」**，直接解释了 Test-Time Scaling 与 Latent RL 在精细任务上失效的根本原因。
 - **经验 3（工具链避坑）**：
   - 本地 `gh` 登录在 `QLL-CCDD` 而默认 SSH 密钥可能绑定其他账号时，直接使用 `gh repo clone` / `gh auth setup-git` 走 token，避免 `git clone git@github.com:...` 卡住或报权限错。
+- **经验 4（致命引用防幻觉铁律：arXiv Official API 标题反查）**：
+  - 实测发现搜索引擎/LLM 摘要会拼错近期论文的 arXiv 编号（本次把 `RACE` 误报为 `2611.02324`，经官方 API 反查那是生命科学细胞染色论文，真正编号为 `2611.05838`）。
+  - **硬规则**：所有进入论文引用池与本地 PDF 库的文献，**必须先跑 `papers/verify_arxiv.py` 经 arXiv 官方 API 按标题校验真实编号与摘要**，严禁直接照抄搜索摘要里的 ID！
+- **经验 5（Windows PowerShell → Linux SSH 避坑）**：
+  - PowerShell 会把双引号内的 `$HOME`、`$$` 和内置只读变量 `$pid` 提前在本地展开或报错。远程跑实验统一将执行命令写成独立 `.sh` 脚本 `scp` 上传后 `sed -i 's/\r$//'` 再执行，并用 `$rpid` 代替 `$pid`。
+- **经验 6（VAL-02 首轮 Pilot 教训：警惕完美 Oracle 掩盖基线副作用）**：
+  - 在 `VAL-02` Pilot 中，我们用完美无噪 Oracle Verifier 测试 `Best-of-N` 和 `DSRL`，这极其有力地证伪了它们（哪怕有上帝视角照样 `0.0%`）；但同一个完美 Oracle 却帮粗暴的 `iso_action_noise` 兜了底（完美筛掉了它在自由空间产生的所有撞障废样本），导致初版 `NSCS` 在自由空间保护先验的优势没被测出来。
+  - **规则**：证明现有方法“理论上限锁死”可以用 Oracle；但对比“安全/高效探索干预方法”时，**必须使用带噪 Verifier 或真实无 Oracle 在线 RL（PPO/SAC）**，才能真实暴露粗暴动作噪声对流形先验的破坏！
+- **经验 7（VAL-01 首轮 Pilot 洞察：生成式策略正则必须在速度场层对齐）**：
+  - 在 `VAL-01` Pilot 中，5 行 `CTRC` 把 MLP 扰动闭环成功率从 `21.6%` 暴拉到 `99.2%`（+77.6%），但在 Flow Matching 终态（穿过 4 步 ODE 反传）仅涨 +3.1%。说明对 Flow/Diffusion 策略施加结构正则时，不应只惩罚多步采样终态，而应直接作用于**单步速度场 $v_\theta(x_t, t, s)$** 避免梯度稀释与中间时间步捷径残留；同时离线选模跨不同 chunk 长度 $k$ 时必须计入开环执行视域 $k$ 的误差放大。

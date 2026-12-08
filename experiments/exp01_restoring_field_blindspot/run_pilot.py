@@ -340,7 +340,6 @@ class MLPPolicy(nn.Module):
     def forward(self, obs: torch.Tensor) -> torch.Tensor:
         return self.net(obs)
 
-    @torch.no_grad()
     def act_deterministic(self, obs: torch.Tensor) -> torch.Tensor:
         return self.forward(obs)
 
@@ -436,7 +435,7 @@ def compute_offline_metrics(
         pred_val = predict_action(val_data["obs"])
         val_mse = F.mse_loss(pred_val, val_data["actions"]).item()
 
-        # (2) RACE-Proxy (arXiv:2611.02324 思想：在验证专家轨上计算状态条件阈值归一化的累积存活得分)
+        # (2) RACE-Proxy (arXiv:2611.05838 思想：在验证专家轨上计算状态条件阈值归一化的累积存活得分)
         # 用全局验证集每步动作误差相对专家局部动作变化尺度的指数衰减累乘
         race_scores = []
         for s_ep, obs_ep, a_ep in zip(val_data["trajs_s"], val_data["trajs_obs"], val_data["trajs_a"]):
