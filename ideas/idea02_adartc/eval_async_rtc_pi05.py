@@ -103,6 +103,8 @@ class Args:
     # Output
     tag: str = "pi05_exp"
     out_json: str = ""
+    # Optional batch-run comma-separated methods reusing one loaded Pi0.5 model (format: method:tag:out_json;...)
+    batch_specs: str = ""
     device: str = "cuda"
 
 
@@ -727,17 +729,10 @@ def run_episode(
     }
 
 
-def main(args: Args) -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s", force=True)
+def _run_single_config(args: Args, engine: AsyncPI05Engine, suite, task_id_list: list[int]) -> None:
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
     torch.cuda.reset_peak_memory_stats()
-
-    task_id_list = [int(x.strip()) for x in args.task_ids.split(",") if x.strip() != ""]
-    bench_dict = benchmark.get_benchmark_dict()
-    suite = bench_dict[args.suite]()
-
-    engine = AsyncPI05Engine(args)
 
     t_all = time.monotonic()
     all_eps: list[dict[str, Any]] = []
@@ -859,6 +854,27 @@ def main(args: Args) -> None:
     with open(out_path, "w") as f:
         json.dump(summary, f, indent=2)
     logging.info(f"Saved results to {out_path}")
+
+
+def main(args: Args) -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s", force=True)
+    task_id_list = [int(x.strip()) for x in args.task_ids.split(",") if x.strip() != ""]
+    bench_dict = benchmark.get_benchmark_dict()
+    suite = bench_dict[args.suite]()
+
+    engine = AsyncPI05Engine(args)
+    if args.batch_specs.strip():
+        specs = [s.strip() for s in args.batch_specs.split(";") if s.strip()]
+        for idx, spec in enumerate(specs, 1):
+            parts = spec.split(":")
+            m_name, m_tag, m_out = parts[0], parts[1], parts[2]
+            sub_args = dataclasses.replace(args, method=m_name, tag=m_tag, out_json=m_out)  # type: ignore[arg-type]
+            engine.args = sub_args
+            logging.info(f">>> [Batch {idx}/{len(specs)}] Running method={m_name} tag={m_tag} <<<")
+            _run_single_config(sub_args, engine, suite, task_id_list)
+            torch.cuda.empty_cache()
+    else:
+        _run_single_config(args, engine, suite, task_id_list)
 
 
 if __name__ == "__main__":

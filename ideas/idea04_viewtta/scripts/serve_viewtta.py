@@ -51,6 +51,7 @@ if str(_THIS_DIR) not in sys.path:
 from view_tta_modules import HomographyRectifier, VisualTokenAdapter  # noqa: E402
 from asift_rectifier import ASIFTProjectiveRectifier  # noqa: E402
 from asift_rectifier_v2 import ASIFTProjectiveRectifierV2  # noqa: E402
+from asift_rectifier_v3 import ASIFTProjectiveRectifierV3  # noqa: E402
 
 
 ModeType = Literal[
@@ -66,6 +67,8 @@ ModeType = Literal[
     "asift_vtta",
     "asift_v2_homog",
     "asift_v2_vtta",
+    "asift_v3_homog",
+    "asift_v3_vtta",
     "pure_online_vtta",
     "geoanchor_vtta",
     "naive_tent_tta",
@@ -181,7 +184,7 @@ class SmolVLAViewTTAPolicy(_base_policy.BasePolicy):
             )
 
         # Load ASIFT-RootSIFT + Table-Focused USAC_MAGSAC Rectifier (zero extra neural weights!)
-        self.asift_rect: ASIFTProjectiveRectifier | ASIFTProjectiveRectifierV2 | None = None
+        self.asift_rect: ASIFTProjectiveRectifier | ASIFTProjectiveRectifierV2 | ASIFTProjectiveRectifierV3 | None = None
         self._ep_asift_telem: dict[str, float] = {}
         if args.mode in ("asift_homog", "asift_vtta"):
             self.asift_rect = ASIFTProjectiveRectifier(
@@ -208,6 +211,21 @@ class SmolVLAViewTTAPolicy(_base_policy.BasePolicy):
             )
             logging.info(
                 f"Initialized ASIFTProjectiveRectifierV2 (ref_kps={len(self.asift_rect.pts_ref)}, "
+                f"alt_kps={len(self.asift_rect.pts_ref_alt) if self.asift_rect.pts_ref_alt is not None else 0}, "
+                f"ood_thresh={args.asift_ood_disp_px}px, static_extras={len(extra_paths)})"
+            )
+        elif args.mode in ("asift_v3_homog", "asift_v3_vtta"):
+            extra_paths = [p.strip() for p in args.asift_v2_static_extras.split(",") if p.strip()]
+            self.asift_rect = ASIFTProjectiveRectifierV3(
+                ref_primary_img_path=args.asift_ref_primary,
+                ref_alt_img_path=args.asift_ref_alt,
+                ref_static_extra_paths=extra_paths or None,
+                ood_disp_thresh=args.asift_ood_disp_px,
+                y_min_px=args.asift_y_min_px,
+                use_warm_reuse=True,
+            )
+            logging.info(
+                f"Initialized ASIFTProjectiveRectifierV3 (ref_kps={len(self.asift_rect.pts_ref)}, "
                 f"alt_kps={len(self.asift_rect.pts_ref_alt) if self.asift_rect.pts_ref_alt is not None else 0}, "
                 f"ood_thresh={args.asift_ood_disp_px}px, static_extras={len(extra_paths)})"
             )
@@ -246,8 +264,8 @@ class SmolVLAViewTTAPolicy(_base_policy.BasePolicy):
         self._total_infer_ms = 0.0
 
         total_backbone = sum(p.numel() for p in self.policy.parameters())
-        tta_params = (8 if args.mode in ("pwpr_homog", "siglip_ransac_homog", "siglip_ransac_vtta", "asift_homog", "asift_vtta", "asift_v2_homog", "asift_v2_vtta", "pure_online_vtta", "geoanchor_vtta") else 0) + (
-            self.token_adapter.param_count() if (args.mode in ("siglip_ransac_vtta", "asift_vtta", "asift_v2_vtta", "pure_online_vtta", "geoanchor_vtta") and args.use_token_adapter) else 0
+        tta_params = (8 if args.mode in ("pwpr_homog", "siglip_ransac_homog", "siglip_ransac_vtta", "asift_homog", "asift_vtta", "asift_v2_homog", "asift_v2_vtta", "asift_v3_homog", "asift_v3_vtta", "pure_online_vtta", "geoanchor_vtta") else 0) + (
+            self.token_adapter.param_count() if (args.mode in ("siglip_ransac_vtta", "asift_vtta", "asift_v2_vtta", "asift_v3_vtta", "pure_online_vtta", "geoanchor_vtta") and args.use_token_adapter) else 0
         )
         self._metadata = {
             "model_path": args.model_path,
@@ -686,7 +704,7 @@ class SmolVLAViewTTAPolicy(_base_policy.BasePolicy):
                     actions = x_t
                     telemetry["gate_alpha"] = alpha_sum / self.num_steps
 
-        elif mode in ("asift_homog", "asift_vtta", "asift_v2_homog", "asift_v2_vtta"):
+        elif mode in ("asift_homog", "asift_vtta", "asift_v2_homog", "asift_v2_vtta", "asift_v3_homog", "asift_v3_vtta"):
             # Zero-Forgetting ASIFT-RootSIFT + Table-Plane USAC_MAGSAC 2-Pass Rectification
             # (+ optional <0.03% VisualTokenAdapter & height-aware near-table cross-view refinement)
             assert self.asift_rect is not None
@@ -697,19 +715,23 @@ class SmolVLAViewTTAPolicy(_base_policy.BasePolicy):
                 self._ep_is_shifted = is_shifted
                 self._ep_asift_telem = {k: float(v) for k, v in st.items()}
                 telemetry.update(self._ep_asift_telem)
-                if mode in ("asift_vtta", "asift_v2_vtta"):
+                if mode in ("asift_vtta", "asift_v2_vtta", "asift_v3_vtta"):
                     self.token_adapter.reset_identity()
                     self._adapter_opt = torch.optim.Adam(self.token_adapter.parameters(), lr=self.args.adapter_lr)
 
             telemetry["is_shifted"] = 1.0 if self._ep_is_shifted else 0.0
-            if "asift_disp_px" in self._ep_asift_telem:
-                telemetry["asift_disp_px"] = self._ep_asift_telem["asift_disp_px"]
-            if "asift_res_px" in self._ep_asift_telem:
-                telemetry["asift_res_px"] = self._ep_asift_telem["asift_res_px"]
-            if "asift_tier" in self._ep_asift_telem:
-                telemetry["asift_tier"] = self._ep_asift_telem["asift_tier"]
-            if "asift_warm_hold" in self._ep_asift_telem:
-                telemetry["asift_warm_hold"] = self._ep_asift_telem["asift_warm_hold"]
+            for _tk in (
+                "asift_disp_px",
+                "asift_res_px",
+                "asift_tier",
+                "asift_warm_hold",
+                "asift_valid_px",
+                "asift_tbl_valid",
+                "asift_arm_valid",
+                "asift_damped",
+            ):
+                if _tk in self._ep_asift_telem:
+                    telemetry[_tk] = self._ep_asift_telem[_tk]
 
             if not self._ep_is_shifted:
                 # Exact Zero-Forgetting path on clean view: bit-identical to vanilla SmolVLA!
@@ -722,7 +744,7 @@ class SmolVLAViewTTAPolicy(_base_policy.BasePolicy):
                 batch_r = self._obs_to_lerobot_batch(obs_rect)
                 images_r, img_masks_r = self.policy.prepare_images(batch_r)
 
-                if mode in ("asift_homog", "asift_v2_homog"):
+                if mode in ("asift_homog", "asift_v2_homog", "asift_v3_homog"):
                     with torch.no_grad():
                         actions = model.sample_actions(images_r, img_masks_r, lang_tokens, lang_masks, state, noise=noise)
                 else:
