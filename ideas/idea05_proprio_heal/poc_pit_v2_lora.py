@@ -90,6 +90,14 @@ class LoRALinear(nn.Module):
         self.lora_B = nn.Parameter(torch.zeros(base.out_features, r, dtype=torch.float32, device=base.weight.device))
         nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
 
+    @property
+    def weight(self) -> torch.Tensor:
+        return self.base.weight
+
+    @property
+    def bias(self):
+        return self.base.bias
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.base(x) + F.linear(F.linear(x, self.lora_A), self.lora_B) * self.scale
 
@@ -332,50 +340,58 @@ def main():
     # STAGE 1: Multi-Suite Zero-Demo Self-Rollout Collection
     # Strictly Spatial T0..4 (3 eps) + Goal T0..4 (2 eps) -> BOTH Spatial T5..9 & LIBERO-Object 100% UNSEEN!
     # ================================================================
-    print("=== [Stage 1] Collecting multi-suite zero-demo self-rollouts (Spatial T0-4 + Goal T0-4) ===", flush=True)
-    cache = []
-    sens_frames = []
-    t0 = time.time()
-    sources = [("libero_spatial", [0, 1, 2, 3, 4], 3, 240), ("libero_goal", [0, 1, 2, 3, 4], 2, 240)]
-    for sname, tids, n_tr, msteps in sources:
-        bench = bdict[sname]()
-        for tid in tids:
-            task = bench.get_task(tid)
-            inits = bench.get_task_init_states(tid)
-            bddl = os.path.join(get_libero_path("bddl_files"), task.problem_folder, task.bddl_file)
-            env = OffScreenRenderEnv(bddl_file_name=bddl, camera_heights=256, camera_widths=256)
-            try:
-                for ep in range(n_tr):
-                    ep_seed = 70000 + tid * 100 + ep
-                    env.seed(ep_seed); env.reset()
-                    obs = env.set_init_state(inits[ep % len(inits)])
-                    for _ in range(10):
-                        obs, _, _, _ = env.step([0.0] * 6 + [-1.0])
-                    q, ci = [], 0
-                    for t in range(msteps):
-                        if not q:
-                            s_true = np.concatenate([obs["robot0_eef_pos"], quat2axisangle(obs["robot0_eef_quat"].copy()), obs["robot0_gripper_qpos"]]).astype(np.float32)
-                            i1 = np.ascontiguousarray(obs["agentview_image"][::-1, ::-1]).copy()
-                            i2 = np.ascontiguousarray(obs["robot0_eye_in_hand_image"][::-1, ::-1]).copy()
-                            vl_emb, vl_pad, vl_att, s_norm, b, imgs, imasks = extract_cached_vis_lang(teacher, pre, i1, i2, s_true, str(task.language), device)
-                            with torch.no_grad():
-                                g = torch.Generator(device=device).manual_seed(ep_seed * 100 + ci)
-                                noise = torch.randn((1, teacher.config.chunk_size, teacher.config.max_action_dim), generator=g, device=device, dtype=torch.float32)
-                                act_raw = teacher.model.sample_actions(imgs, imasks, b["observation.language.tokens"], b["observation.language.attention_mask"], s_norm, noise=noise)
-                                chunk = post(act_raw[0, :, :act_dim]).cpu().numpy()
-                            cache.append({
-                                "vl_emb": vl_emb[0].cpu(), "vl_pad": vl_pad[0].cpu(), "vl_att": vl_att[0].cpu(),
-                                "s_clean_8d": s_true, "s_clean_norm": s_norm[0].cpu(), "a_teacher": act_raw[0].cpu(),
-                            })
-                            if sname == "libero_spatial" and ep == 0 and ci < 3:
-                                sens_frames.append((i1, i2, s_true, str(task.language), ep_seed * 100 + ci))
-                            ci += 1; q = list(chunk[:10])
-                        obs, _, done, _ = env.step(q.pop(0).tolist())
-                        if done:
-                            break
-            finally:
-                env.close()
-    print(f"[Stage 1] Collected {len(cache)} frames across 10 diverse tasks in {time.time()-t0:.1f}s", flush=True)
+    cache_file = "/root/autodl-tmp/vla_shared/exp_d5_proprio/pit_v2_cache_504.pt"
+    if os.path.exists(cache_file):
+        print(f"=== [Stage 1] Loading cached multi-suite rollouts from {cache_file} ===", flush=True)
+        blob = torch.load(cache_file, map_location="cpu")
+        cache, sens_frames = blob["cache"], blob["sens_frames"]
+        print(f"[Stage 1] Loaded {len(cache)} cached frames instantly!", flush=True)
+    else:
+        print("=== [Stage 1] Collecting multi-suite zero-demo self-rollouts (Spatial T0-4 + Goal T0-4) ===", flush=True)
+        cache = []
+        sens_frames = []
+        t0 = time.time()
+        sources = [("libero_spatial", [0, 1, 2, 3, 4], 3, 240), ("libero_goal", [0, 1, 2, 3, 4], 2, 240)]
+        for sname, tids, n_tr, msteps in sources:
+            bench = bdict[sname]()
+            for tid in tids:
+                task = bench.get_task(tid)
+                inits = bench.get_task_init_states(tid)
+                bddl = os.path.join(get_libero_path("bddl_files"), task.problem_folder, task.bddl_file)
+                env = OffScreenRenderEnv(bddl_file_name=bddl, camera_heights=256, camera_widths=256)
+                try:
+                    for ep in range(n_tr):
+                        ep_seed = 70000 + tid * 100 + ep
+                        env.seed(ep_seed); env.reset()
+                        obs = env.set_init_state(inits[ep % len(inits)])
+                        for _ in range(10):
+                            obs, _, _, _ = env.step([0.0] * 6 + [-1.0])
+                        q, ci = [], 0
+                        for t in range(msteps):
+                            if not q:
+                                s_true = np.concatenate([obs["robot0_eef_pos"], quat2axisangle(obs["robot0_eef_quat"].copy()), obs["robot0_gripper_qpos"]]).astype(np.float32)
+                                i1 = np.ascontiguousarray(obs["agentview_image"][::-1, ::-1]).copy()
+                                i2 = np.ascontiguousarray(obs["robot0_eye_in_hand_image"][::-1, ::-1]).copy()
+                                vl_emb, vl_pad, vl_att, s_norm, b, imgs, imasks = extract_cached_vis_lang(teacher, pre, i1, i2, s_true, str(task.language), device)
+                                with torch.no_grad():
+                                    g = torch.Generator(device=device).manual_seed(ep_seed * 100 + ci)
+                                    noise = torch.randn((1, teacher.config.chunk_size, teacher.config.max_action_dim), generator=g, device=device, dtype=torch.float32)
+                                    act_raw = teacher.model.sample_actions(imgs, imasks, b["observation.language.tokens"], b["observation.language.attention_mask"], s_norm, noise=noise)
+                                    chunk = post(act_raw[0, :, :act_dim]).cpu().numpy()
+                                cache.append({
+                                    "vl_emb": vl_emb[0].cpu(), "vl_pad": vl_pad[0].cpu(), "vl_att": vl_att[0].cpu(),
+                                    "s_clean_8d": s_true, "s_clean_norm": s_norm[0].cpu(), "a_teacher": act_raw[0].cpu(),
+                                })
+                                if sname == "libero_spatial" and ep == 0 and ci < 3:
+                                    sens_frames.append((i1, i2, s_true, str(task.language), ep_seed * 100 + ci))
+                                ci += 1; q = list(chunk[:10])
+                            obs, _, done, _ = env.step(q.pop(0).tolist())
+                            if done:
+                                break
+                finally:
+                    env.close()
+        torch.save({"cache": cache, "sens_frames": sens_frames}, cache_file)
+        print(f"[Stage 1] Collected & cached {len(cache)} frames across 10 diverse tasks in {time.time()-t0:.1f}s -> {cache_file}", flush=True)
 
     # Exact linear state normalizer from cache
     S_raw = np.stack([c["s_clean_8d"] for c in cache], axis=0)
