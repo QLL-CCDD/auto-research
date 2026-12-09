@@ -572,7 +572,7 @@ def generate_latex_tables(stats: dict):
     u = gs["unified_n280"]
     lines.append(r"\midrule")
     lines.append(
-        f"\\multicolumn{{9}}{{l}}{{\\footnotesize \\textbf{{Unified Paired McNemar ($n=280$):}} "
+        f"\\multicolumn{{9}}{{p{{0.96\\textwidth}}}}{{\\footnotesize \\textbf{{Unified Paired McNemar ($n=280$):}} "
         f"Ours $76.43\\%$ vs. PI-RTC $50.71\\%$ ($+25.71$\\,pp, 91W/19L, $p={fmt_p(u['pi_rtc']['mcnemar_p']).strip('$')}$); "
         f"vs. TE $51.79\\%$ ($+24.64$\\,pp, 84W/15L, $p={fmt_p(u['te']['mcnemar_p']).strip('$')}$).}} \\\\"
     )
@@ -585,7 +585,7 @@ def generate_latex_tables(stats: dict):
     lines.append(r"""
 \begin{table*}[t]
 \centering
-\caption{\textbf{High-Frequency 20 Hz Wall-Clock Stress Test ($\Delta t_{\mathrm{ctrl}}=50$\,ms, Spatial, $n=30$) and 3-Seed Stability ($\mathrm{seeds}\in\{7,42,123\}$, 10 Hz Spatial, $n=90$ paired CRN).} At 20 Hz, Exact PI-RTC completely collapses ($d>H$), while our methods preserve high SR and cut boundary jerk by $63\%$--$77\%$.}
+\caption{\textbf{High-Frequency 20 Hz Wall-Clock Stress Test ($\Delta t_{\mathrm{ctrl}}=50$\,ms, Spatial, $n=30$) and 3-Seed Stability ($\mathrm{seeds}\in\{7,42,123\}$, 10 Hz Spatial, $n=90$ paired CRN).} At 20 Hz, Exact PI-RTC completely collapses ($d>H$), while our methods preserve high SR and cut boundary jerk by $61\%$--$77\%$.}
 \label{tab:20hz_multiseed}
 \small
 \setlength{\tabcolsep}{4.5pt}

@@ -253,7 +253,7 @@ def generate_latex_tables(stats: dict):
     lines.append(r"""
 \begin{table*}[t]
 \centering
-\caption{\textbf{4-Suite LIBERO Online Closed-Loop Recovery under Bit-Exact Paired CRN ($n=160$, $0/149$ untriggered bit-exact diff).} Static Frame-Conformal significantly degrades closed-loop SR across all 4 suites ($-11.25$\,pp, $p=0.0021$), and Early-Stop harms SR ($-8.75$\,pp, $p=0.0001$). Our 0\,ms Two-Tier framework outperforms Static by $+15.00$\,pp ($p=0.00054$) and saves $63.8\%$ BoN calls vs.\ Always-BoN while beating Always-BoN on LIBERO-Goal ($85.0\%$ vs.\ $77.5\%$).}
+\caption{\textbf{4-Suite LIBERO Online Closed-Loop Recovery under Bit-Exact Paired CRN ($n=160$, $0/149$ untriggered bit-exact diff).} Static Frame-Conformal significantly degrades closed-loop SR on 3/4 suites and overall (pooled $-11.25$\,pp, $p=0.0021$), and Early-Stop harms SR ($-8.75$\,pp, $p=0.0001$). Our 0\,ms Two-Tier framework outperforms Static by $+15.00$\,pp ($p=0.00054$) and saves $63.8\%$ BoN calls vs.\ Always-BoN while beating Always-BoN on LIBERO-Goal ($85.0\%$ vs.\ $77.5\%$).}
 \label{tab:online_4suites}
 \small
 \setlength{\tabcolsep}{4.5pt}
