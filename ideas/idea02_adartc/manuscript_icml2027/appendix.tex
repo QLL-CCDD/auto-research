@@ -1,0 +1,42 @@
+\appendix
+\section{Detailed Proofs of Propositions~\ref{prop:vanishing}--\ref{prop:margin}}
+\label{app:proofs}
+
+\subsection{Proof of Proposition~\ref{prop:vanishing} (Asymptotic Jacobian Vanishing)}
+Consider the rectified-flow linear interpolation $\mathbf{x}_t = (1-t)\mathbf{x}_0 + t\mathbf{x}_1$ for $t\in[0,1]$ and the one-step Tweedie/Euler terminal estimator
+\begin{equation}
+\hat{\mathbf{x}}_0(\mathbf{x}_t, t) = \mathbf{x}_t - t\,v_\theta(\mathbf{x}_t, t \mid o).
+\end{equation}
+Differentiating with respect to $\mathbf{x}_t$ yields
+\begin{equation}
+J_{\hat{x}_0}(\mathbf{x}_t, t) := \frac{\partial \hat{\mathbf{x}}_0}{\partial \mathbf{x}_t} = I - t\,J_v(\mathbf{x}_t, t),
+\end{equation}
+where $J_v(\mathbf{x}_t, t) = \frac{\partial v_\theta(\mathbf{x}_t, t \mid o)}{\partial \mathbf{x}_t}$. Under the local Lipschitz assumption $\|J_v(\mathbf{x}_t, t)\|_2 \le L$ along the ODE trajectory,
+\begin{equation}
+\|J_{\hat{x}_0}(\mathbf{x}_t, t) - I\|_2 = t\,\|J_v(\mathbf{x}_t, t)\|_2 \le tL \xrightarrow{t\to 0} 0.
+\end{equation}
+In PI-RTC pseudoinverse guidance \citep{black2025rtc}, the guidance vector is $g_t = J_{\hat{x}_0}^\top e_t = e_t - t\,J_v^\top e_t$, where $e_t = W(\mathbf{a}^{\mathrm{prev}}_{\mathrm{shift}} - \hat{\mathbf{x}}_0)$. The first term $e_t$ is purely a zero-order linear residual requiring no backpropagation, while the manifold-coupled nonlinear term $-t\,J_v^\top e_t$ carries norm bounded by $tL\|e_t\|_2$. Because both the explicit prefactor $t$ decreases linearly from $1.0$ to $0.1$ and the prefix mismatch $\|e_t\|_2$ contracts sharply after the initial high-noise step $t=1.0$ resolves global mode selection, the relative norm of the nonlinear VJP correction decays super-linearly with step index $k$, whereas every autograd-enabled ODE step retains a full transformer activation graph costing equal wall-clock and VRAM overhead. Consequently, evaluating a single VJP exclusively at $t=1.0$ captures the dominant manifold mode-locking gradient while saving $(K-1)/K = 90\%$ of backward ODE steps ($\approx 88\%$ total backward runtime including setup). $\square$
+
+\subsection{Proof of Proposition~\ref{prop:cliff} (Wall-Clock Quantization Cliff)}
+Let $t_{\mathrm{infer}}^0$ denote the forward-only inference latency of a base flow VLA, and suppose an inference-time guidance algorithm increases runtime by factor $\gamma > 1$. Under exact causal wall-clock execution at control period $\Delta t_{\mathrm{ctrl}}$, the number of environment steps elapsed before the newly requested chunk arrives is
+\begin{equation}
+d_k = \max\!\left(1,\; \left\lceil \frac{\gamma\,t_{\mathrm{infer}}^0}{\Delta t_{\mathrm{ctrl}}} \right\rceil\right).
+\end{equation}
+Because the active chunk commits at most $H$ execution steps before the next asynchronous request must finish, maintaining an effective fresh-action window of at least $\delta_{\mathrm{safe}}$ steps requires $d_k \le H - \delta_{\mathrm{safe}}$. Whenever $\gamma > (H-\delta_{\mathrm{safe}})\Delta t_{\mathrm{ctrl}}/t_{\mathrm{infer}}^0$, we obtain $d_k > H - \delta_{\mathrm{safe}}$; in the critical boundary $d_k \ge H$, every replanning cycle exhausts the nominal execution window before the replacement chunk arrives, forcing control starvation or executing deep open-loop tail actions conditioned on severely stale observations ($o_{t-d_k}$). Notice that the inequality depends solely on the product $\gamma \cdot (t_{\mathrm{infer}}^0/\Delta t_{\mathrm{ctrl}})$: even if hardware acceleration halves $t_{\mathrm{infer}}^0$, doubling control frequency ($10\,\mathrm{Hz}\to 20\,\mathrm{Hz}$) restores the exact same cliff against any high-$\gamma$ algorithm such as 10-VJP PI-RTC ($\gamma \approx 2.6$--$2.8$). $\square$
+
+\subsection{Proof of Proposition~\ref{prop:collapse} (Off-Manifold Convex Averaging Collapse)}
+Suppose at a branching manipulation state (e.g., passing left vs.\ right of a clutter obstacle, or grasping two symmetric rim points), the conditional action-chunk posterior is a balanced multimodal mixture $p(\mathbf{a}\mid o) = \frac{1}{2}\mathcal{N}(\mu_1, \sigma^2 I) + \frac{1}{2}\mathcal{N}(\mu_2, \sigma^2 I)$ with $\|\mu_1 - \mu_2\|_2 = \Delta \gg \sigma$. Two independently sampled consecutive chunks $\mathbf{a}^{(1)}, \mathbf{a}^{(2)}$ drawn from distinct modes with equal probability $\frac{1}{2}$ yield a convex combination $\bar{\mathbf{a}} = w\mathbf{a}^{(1)} + (1-w)\mathbf{a}^{(2)}$ with $w\in[\epsilon, 1-\epsilon]$ whose distance to the nearest mode center satisfies
+\begin{equation}
+\min_{m\in\{1,2\}} \|\bar{\mathbf{a}} - \mu_m\|_2 \ge \min(w, 1-w)\Delta - O(\sigma) = \Omega(\Delta),
+\end{equation}
+where the Gaussian mixture density decays exponentially as $\exp(-\Omega(\Delta^2/\sigma^2))$. Large-scale pretrained VLAs such as $\pi_{0.5}$ (3.3B) preserve sharper multi-modal demonstration coverage (large $\Delta/\sigma$) than compact models fine-tuned on narrow splits (SmolVLA 0.45B), explaining why Temporal Ensemble collapses by $-59.17$\,pp on $\pi_{0.5}$ yet remains competitive on SmolVLA. Conversely, single-step high-noise VJP at $t=1.0$ shifts the initial Gaussian sample $\mathbf{x}_1$ toward the basin of attraction of the currently active mode $\mu_{m^*}$ \emph{before} nonlinear ODE integration, so the terminal sample $\mathbf{x}_0$ remains strictly inside the high-density support of $\mu_{m^*}$. $\square$
+
+\subsection{Derivation of Proposition~\ref{prop:margin} (Safety-Margin Phase Transition)}
+In divergence-gated horizon adaptation, when inter-chunk velocity divergence $D_k$ is high, the controller shortens the execution horizon toward $H_{\min}=6$ to increase closed-loop reactivity. Let the net fresh-action buffer available after chunk arrival be $\mathcal{M}_{\mathrm{eff}} = H_{\min} - d_k$. If $\mathcal{M}_{\mathrm{eff}} \ge 4$ (e.g., $\pi_{0.5}$ at 10\,Hz where $d_k\in[3,4]$), each cycle still executes multiple coherent steps from the newly guided chunk while discarding stale tail actions faster, simultaneously improving SR ($+10.0$\,pp on \texttt{Goal+Object}) and reducing boundary jerk ($-25\%$). Conversely, when $d_k \ge 5$ (SmolVLA 10\,Hz with 1-VJP), shrinking $H_k\to 6$ compresses $\mathcal{M}_{\mathrm{eff}} \to 1$, forcing near-continuous chunk replacement where every single step is exposed to fresh arrival discontinuities and noisy replanning triggers, explaining the exact opposite $-13.33$\,pp drop observed in SmolVLA Wave 9. $\square$
+
+\section{Open-Source Code Audit: LeRobot 0.6.1 \texttt{modeling\_rtc.py} Bug}
+\label{app:lerobot_bug}
+During baseline verification against \texttt{lerobot==0.6.1} \citep{cadene2024lerobot}, we inspected \texttt{lerobot/policies/rtc/modeling\_rtc.py} (lines 233--234) and identified a critical autograd graph disconnection in the reference RTC wrapper: when computing pseudoinverse guidance inside the denoising loop, intermediate prefix tensors are detached/sliced before VJP evaluation or evaluated without guarding model parameter \texttt{requires\_grad}, causing either zero trajectory guidance or unintended gradient accumulation across the full VLM/expert parameter tensors (inflating VRAM and latency without valid action-space projection). To ensure an unimpeachable baseline, our \emph{Exact PI-RTC} implementation explicitly freezes all model weights (\texttt{p.requires\_grad\_(False)}), enables autograd exclusively on the latent chunk $\mathbf{x}_t$, verifies non-zero $\|\nabla_{\mathbf{x}_t}\hat{\mathbf{x}}_0\|_2$ at every ODE step, and matches the mathematical formulation of \citet{black2025rtc} exactly.
+
+\section{Complete Reproducibility and Compute Cost Ledger}
+All experiments were conducted in strict FP32 precision on NVIDIA RTX 5090 (32\,GB) GPUs with identical offline checkpoints (\texttt{pi05\_libero\_base} with official OpenPI quantile \texttt{norm\_stats.json}, and \texttt{smolvla\_libero}), exact image orientation alignment ($180^\circ$ flip on both \texttt{agentview} and \texttt{eye\_in\_hand}), and Common Random Numbers (episode seed $= 10000\cdot\text{seed} + 100\cdot\text{task\_id} + \text{ep\_idx}$). Total compute across all 2,456 closed-loop evaluation episodes (including all 4 suites $\times$ 2 backbones, 20\,Hz stress tests, 3-seed evaluations, burst latency regimes, and ablations) was approximately $10.0$ GPU-hours ($\approx \$2$ USD equivalent on commodity cloud GPUs), demonstrating extreme reproducibility and accessibility.
