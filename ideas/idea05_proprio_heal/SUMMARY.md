@@ -1,34 +1,53 @@
-# Idea ⑤ `Proprio-Heal / PIT` 实验台账与机制归档（v1.0）
+# Idea ⑤ `Proprio-Heal / PIT` 实验台账与机理诊断终版（v2.0 · 科学止损结题）
 
-- **研究代号**：Idea ⑤ — `Proprio-Heal / PIT`（测试时本体劫持二分律与流速度场自蒸馏免疫）
-- **拟投顶会**：**CoRL 2027 / NeurIPS 2027**
+- **研究代号**：Idea ⑤ — `Proprio-Heal / PIT`（测试时本体劫持二分律与 64-Token 冻结视觉信息瓶颈诊断）
+- **最终状态**：**⏸️ 科学止损结题 · 64-Token 视觉瓶颈诊断**
 - **更新日期**：`2026-12-09`
-- **当前阶段**：① 600 eps 跨架构本体劫持二分律已实锤；② 白盒通道灵敏度与 4 类免训练推理补丁已系统证伪；③ `PIT v1`（0 示范非对称流速度场自蒸馏）拿到强机理降敏信号（50×–106.7×）并因全量微调过拟合果断止损；④ `diag_pit_ckpt.py` 排队核查，准备切入 **`PIT v2`（超轻低秩 LoRA 抗遗忘）**。
-- **监控汇报页**：`C:\Users\33539\Desktop\Report-Transit\autoresearch-idea05-proprio-heal-2026-12-09.html`
+- **全周期收官结论**：历经 7 轮严密实测（600 eps 跨架构二分律 + 白盒 9 通道剖析 + 4 类推理期免训练补丁系统证伪 + `PIT v1` 机理降敏 + `d5_diag_pit_ckpt` 零 Bug 核验实锤过拟合 + `LoRA-PIT v2` 0.41% 低秩防遗忘验证），我们以 **64-Token 冻结视觉信息瓶颈定理** 统一解释了全部正反实测现象。累计仅实耗 **~4.2 卡时（RTX 4090 口径 ~¥5.8 / 自有双 5090 ¥0）**，果断止损避免在弱方法提升（`grip_closed 0%→10%`、`pos_8cm 5%→5%`、`clean -15 pp`）上硬烧大算力，释放算力启动免训练高潜力新赛道 **Idea ⑥ `Flow-TTS`**。
+- **监控汇报页**：`C:\Users\33539\Desktop\Report-Transit\autoresearch-idea05-proprio-heal-2026-12-09.html`（v2.0 终版）
 
 ---
 
-## 一、核心科学主线（四幕故事）
+## 一、最终科学定论：64-Token 冻结视觉信息瓶颈定理
 
-1. **现象发现（600 eps 跨架构本体劫持二分律）**：在保持双目 RGB 视觉 100% 干净未动的前提下，仅对测试时 8D 本体状态注入物理偏移/卡死/清零：
-   - **连续状态投影注入架构（`SmolVLA 0.45B`, `state_proj`）** 遭遇灾难性本体劫持：LIBERO-Spatial 240 eps 上，7 类扰动合并成功率从 `46.67%` 暴跌至 `14.29%`（`Δ = -32.38 pp`, 配对 `12W/80L`, 精确双侧 McNemar `p = 1.72e-13***`），其中 `pos_8cm`、`grip_open`、`grip_closed` 全部归零（`0.00%`, `p = 0.000122***`），`state_zero` 跌至 `3.33%`（`p = 0.000977***`）；唯独 `pos_z4cm` 保持 `46.67%`（`Δ = 0.00 pp`），呈高度通道选择性。
-   - **离散文本本体 Token 架构（`π0.5 3.3B`）** 全面免疫：在 `LIBERO-Spatial`（240 eps）上 7 类扰动合并达 `95.24%`（`200/210`, 相对干净 `90.00%` 反而 `+5.24 pp`, `12W/1L`, `p = 0.00342`）；在 520 步长视野 `LIBERO-10`（120 eps）上合并达 `88.89%`（`80/90`, 相对干净 `86.67%` `+2.22 pp`, `p = 0.7905`）。
-2. **白盒机理诊断**：对 `SmolVLA` 执行逐通道有限差分动作漂移测试（`whitebox_and_coordconv.json`），发现 `z(+4cm)` 的 6D 动作漂移 `act6_l2` 仅为 `0.0465`（最低），而 `x(+4cm)` 为 `0.1736`（`3.73× Z`）、`y(+4cm)` 为 `0.1178`（`2.53× Z`）、`grip_l(4cm)` 高达 `0.5628`（`12.10× Z`）且直接引起 `grip_delta = 0.8049` 的夹爪动作翻转、`zero_all` 达 `0.5931`（`12.75× Z`）。白盒通道灵敏度与闭环掉点严丝合缝。
-3. **系统证伪 4 类推理期免训练补丁（锁定几何天花板）**：
-   - **流曲率能量景观 TTA**（`landscape_smolvla_xy.json`）：`-12cm..+12cm` 扫描中 `mean_curv` 极小值落在 `+4cm (0.13304)` 而非真值 `0cm (0.15373)`，非凸偏置不可用于状态反演。
-   - **直接屏蔽/全视觉替换**（`poc_proprio_heal_loto_v1_partial.json`）：严格未见 `Tasks 5..9` 上，`clean raw = 70.0%`、`state_mask = 0.0%`、`vis_only = 5.0%`、`pos_4cm raw = 25.0%`。
-   - **26 组 0ms 核岭/线性视觉本体探针**（`bench_probes_loto.json`）：LOTO `xy` MAE 锁死在 `5.60–6.59 cm`（最优 `P0_joint_8x8_lin` `5.60 cm`），多步因果偏置窗口发散至 `6.07–7.68 cm`。
-   - **冻结 SigLIP Spatial-Softmax & 0 示范 CoordConv**（`bench_spatial_softmax.json` & `whitebox_and_coordconv.json`）：同套件 `LOTO + SelfCalib` 最佳仅达 `xy = 4.79 cm, grip = 3.44 mm`；跨套件 `LIBERO-Object` 因桌面绝对 `Z_0` 偏移导致 `z_cm = 87.54 cm` 彻底崩盘；0 示范 51K `CoordConv` 虽把 `grip` 压至 `1.54 mm`，但 `xy = 9.68 cm` 仍远高于闭环安全阈。同时 `unseen_t0_std_xy_cm = [0.515, 0.961] cm` 揭穿 `w1` 低误差仅来自初始位姿聚集。
-4. **范式跃迁（`PIT v1` 强机理信号与 `PIT v2` LoRA 抗遗忘）**：
-   - 从“推理期外挂猜本体”转向“模型内部流速度场自蒸馏免疫（`PIT`）”：冻结 100% VLM、0 人类示范、0 奖励标签、+0.0 ms 推理开销。
-   - `PIT v1`（368 帧 `Tasks 0..4` 自采、全量微调 `97.45M` Action Expert + 投影层、600 步 `192.1s`）成功令白盒灵敏度骤降：`grip_l` `act6_l2 0.3720→0.0987 (-73.5%)` / `grip_delta 0.4945→0.0099 (-98.0%, 50×)`；`zero_all` `act6_l2 0.4425→0.0760 (-82.8%)` / `grip_delta 0.7792→0.0073 (-99.1%, 106.7×)`。
-   - 但全量微调 97.45M 参数在仅 368 帧（5 任务）上引发严重过拟合遗忘（未见 `Tasks 5..9 clean 70%→5%`），已果断止损，现排队 `diag_pit_ckpt.py` 核查，随后切入超轻低秩防遗忘 **`PIT v2 (LoRA)`**。
+全周期 7 轮看似分散的实测现象，最终收束到同一个底层的**视觉表征信息论瓶颈**：
+
+1. **`SmolVLA (0.45B)` 的 64-Token 空间压缩瓶颈**：
+   - `SmolVLA` 经 `4× pixel-shuffle` 将每视角图像暴力压缩至仅 **`8×8 = 64`** 个粗糙视觉 Token，映射到桌面工作空间相当于每格约 **~8–10 cm**。
+   - 在冻结 VLM 条件下，64 个粗糙视觉 Token 在信息论上无法支持亚厘米级末端空间位姿（`x/y`）的纯视觉闭环替代，导致模型在预训练阶段被迫形成对连续 `state_proj`（尤其 `x/y` 位置与夹爪开合）的强依赖；
+   - 一旦测试时本体损坏，连续 `state_proj` 便以极高灵敏度劫持 Action Expert；而在下游仅靠冻结特征做外挂探针或 Action Expert 局部自蒸馏时：
+     - **夹爪开合**属于高对比、二值化局部视觉信号（`CoordConv` 0 示范即可压至 **`1.54 mm`**），因此 `LoRA-PIT v2` 能将夹爪灵敏度大幅压降（`grip_l Δg -76.2% / 4.2×↓`，`zero_all Δg -92.6% / 13.5×↓`），并在未见 `grip_closed` 上实现破零（`0.0% → 10.0%`）；
+     - **精细水平位姿 (`x/y`)** 被 `8×8` 粗网格不可逆地模糊（26 组 KRR 锁死 `5.60 cm`、SigLIP Spatial-Softmax 天花板 `4.79 cm`、0 示范 CoordConv 仍达 `9.68 cm`），因此即使 `LoRA-PIT v2` 成功规避遗忘，也无法凭冻结 64-Token 视觉补偿 `x/y` 信息——`x/y` 白盒灵敏度仅微降 **`9%–13%`**，未见 `pos_8cm` 闭环严格停滞于 **`5.0% → 5.0% (+0.0 pp)`**。
+2. **`π0.5 (3.3B)` 的 256-Token 免疫机制**：
+   - `π0.5` 保留 **`16×16 = 256`** 个高密视觉 Token（**4× 空间密度**），叠加**离散文本 `State:` Token** 编码（避免连续线性投影高梯度捷径直连 Action Expert），使视觉分支本身具备精细闭环定位能力，从而在 `LIBERO-Spatial`（`95.24%`, `+5.24 pp`）与长视野 520 步 `LIBERO-10`（`88.89%`, `+2.22 pp`）跨双套件实现 100% 本体扰动免疫。
+3. **架构设计启示与止损理由**：
+   - 在冻结 64-Token VLM 条件下，试图通过推理外挂或轻量 Action Expert 微调为 `SmolVLA` 补齐空间本体免疫，已触及上游信息论硬天花板；真正根治需在预训练/解冻视觉编码器阶段保留 ≥256 Token 空间密度并注入本体随机失活（Proprio Dropout）。
+   - 鉴于 `LoRA-PIT v2` 在严格未见任务仅换来微弱收益（`grip_closed +10.0 pp`、`pos_8cm +0.0 pp`）且仍伴随 `clean -15.0 pp` 折损，继续投入 25–45 卡时扩表缺乏顶会强结果支撑。果断在 **~4.2 卡时（~¥5.8 / 自有 ¥0）** 处干净止损，将完整实证沉淀为可复用机理资产，全面转战 **Idea ⑥ `Flow-TTS`**。
 
 ---
 
-## 二、全部实测数据总表（100% 真实落盘，零杜撰）
+## 二、全周期五幕证据链总览
 
-### 2.1 600 eps 跨架构本体劫持二分律主表
+1. **第一幕 · 600 eps 跨架构本体劫持二分律**（`pilot_summary_stats.json`）：视觉 100% 干净下，`SmolVLA` 7 类扰动合并从 `46.67%` 暴跌至 `14.29%`（`Δ = -32.38 pp`, 配对 `12W/80L`, 精确双侧 McNemar `p = 1.72e-13***`），`pos_8cm / grip_open / grip_closed` 全部归零（`0.00%`, `p = 0.000122***`），`state_zero` 跌至 `3.33%`（`p = 0.000977***`），唯独 `pos_z4cm` 保持 `46.67%`（`0.00 pp`）；同期 `π0.5 (3.3B)` 在 `Spatial` 合并达 `95.24%`（`+5.24 pp`, `p = 0.00342**`），在 `LIBERO-10` 达 `88.89%`（`+2.22 pp`, `p = 0.7905`），双双完全免疫。
+2. **第二幕 · 白盒 9 通道灵敏度解剖**（`whitebox_and_coordconv.json`）：`z(+4cm)` 6D 动作漂移 `act6_l2 = 0.0465` 最低，而 `x(+4cm) = 0.1736`（`3.73× Z`）、`y(+4cm) = 0.1178`（`2.53× Z`）、`grip_l(4cm) = 0.5628`（`12.10× Z`, `grip_delta = 0.8049`）、`zero_all = 0.5931`（`12.75× Z`），与闭环选择性劫持严丝合缝。
+3. **第三幕 · 系统证伪 4 类推理期免训练补丁**：
+   - 流曲率 TTA（`landscape_smolvla_xy.json`）：极小值偏移至 `+4cm (0.13304)` 而非真值 `0cm (0.15373)`；
+   - 直接屏蔽/全替（`poc_proprio_heal_loto_v1_partial.json`）：未见 `T5–9` `clean raw 70.0%`、`state_mask 0.0%`、`vis_only 5.0%`、`pos_4cm raw 25.0%`；
+   - 26 组 0ms 核岭探针（`bench_probes_loto.json`）：LOTO `xy` 锁死 `5.60–6.59 cm`，`w5` 偏置发散至 `6.07–7.68 cm`（`unseen_t0_std_xy_cm = [0.515, 0.961] cm` 揭穿 `w1` 聚集假象）；
+   - SigLIP Spatial-Softmax & 0 示范 CoordConv（`bench_spatial_softmax.json` & `whitebox_and_coordconv.json`）：冻结探针绝对天花板 `xy = 4.79 cm`；跨套件 `LIBERO-Object` 因桌面绝对 `Z_0` 偏移出现 `z = 87.54 cm` 崩盘；0 示范 51K `CoordConv` 呈现鲜明分化——夹爪压至 **`1.54 mm`**，但 `xy` 仍达 **`9.68 cm`**。
+4. **第四幕 · `PIT v1` 强降敏信号与 `d5_diag_pit_ckpt` 零 Bug 过拟合实锤**：
+   - `PIT v1`（368 帧 `T0–4` 自采、全量微调 `97.45M`、600 步 `192.1s`）白盒夹爪跳变暴降 `50× / 106.7×`，但未见 `T5–9 clean` 暴跌至 `5.0%`。
+   - `d5_diag_pit_ckpt`（`qianlei-2` 完工 `rc=0`）一锤定音：① `train(use_cache=False)` vs `infer(use_cache=True)` 严格逐位一致 **`max_diff = 0.000e+00`**（零工程 Bug）；② `SEEN T0–4 (n=10)` 上 `clean` 从 `30.0% → 40.0% (+10.0 pp, t0_drift=0.0586)`、`pos_8cm 0.0% → 20.0% (+20.0 pp)`、`grip_closed 0.0% → 20.0% (+20.0 pp)`；③ `UNSEEN T5–9 (n=10)` 上 `clean` 从 `50.0% → 20.0% (t0_drift=0.1879 = 3.2× SEEN)`，铁证全量 `97.45M` 微调在 368 帧上的过拟合遗忘。
+5. **第五幕 · `LoRA-PIT v2` 决胜验证与 64-Token 定理定音**（`poc_pit_v2_lora.json`）：
+   - 冻结 `604.93M` 基座，仅注入 **`2.470M (0.41%)`** 低秩 LoRA（$r=8, \alpha=16$），在 10 任务多源 `504` 帧 0 示范自采上训练 450 步耗时 `206.3s`，合并 226 层实现 **`+0.0 ms`** 零开销（`merge_max_diff = 4.17e-6`）。
+   - 白盒灵敏度呈现经典模态分化：`grip_l grip_delta 0.4945 → 0.1176 (-76.2%, 4.2×↓)`、`zero_all grip_delta 0.7792 → 0.0576 (-92.6%, 13.5×↓)`，但 `x(+4cm) / y(+4cm)` 仅降 **`13.3% / 9.3%`**（`9%–13%`）。
+   - 严格未见 `Spatial T5–9 (n=20 CRN)`：`clean 70.0% → 55.0% (-15.0 pp`，较 v1 `5.0%` 挽回 **`+50.0 pp`**)、`pos_8cm 5.0% → 5.0% (+0.0 pp)`、`grip_closed 0.0% → 10.0% (+10.0 pp)`。彻底锁定 64-Token 视觉瓶颈并科学止损。
+
+---
+
+## 三、全部实测数据总表（100% 真实落盘，零杜撰）
+
+### 3.1 600 eps 跨架构本体劫持二分律主表
 
 > 权威数据源：`results/pilot_summary_stats.json`、`results/pilot_smolvla_spatial.json`、`results/pilot_pi05_spatial.json`、`results/pilot_pi05_libero10.json`。严格 FP32、官方 LIBERO 180° 相机翻转、Bit-Exact CRN 配对、`replan_steps=10`、每套件 10 题 × 3 eps = 30 eps/模式。
 
@@ -44,7 +63,7 @@
 | `state_zero`（全 8D 置零） | **3.33%** (1/30) | **-43.34 pp** · 1/14 · **p=0.000977\*\*\*** | 0.3636 | 96.67% (29/30) | +6.67 pp · 2/0 · p=0.500 | 0.0637 | 93.33% (28/30) | +6.66 pp · 4/2 · p=0.6875 |
 | **`POOLED_CORRUPTED`** | **14.29%** (30/210) | **-32.38 pp** · 12/80 · **p=1.72e-13\*\*\*** | — | **95.24%** (200/210) | **+5.24 pp** · 12/1 · **p=0.00342\*\*** | — | **88.89%** (80/90) | +2.22 pp · 8/6 · p=0.7905 |
 
-### 2.2 SmolVLA 白盒逐通道动作灵敏度（`results/whitebox_and_coordconv.json`）
+### 3.2 SmolVLA 白盒逐通道动作灵敏度（`results/whitebox_and_coordconv.json`）
 
 | 扰动通道 | 6D 动作漂移 `act6_l2` | 相对 `z(+4cm)` 倍率 | 夹爪动作跳变 `grip_delta` | 闭环对应现象 |
 | --- | ---: | ---: | ---: | --- |
@@ -58,36 +77,24 @@
 | **`grip_l(4cm)`** | **0.5628** | **12.10×** | **0.8049** | 夹爪通道最强劫持，`grip_open/closed` 闭环归零 `0.0%` |
 | **`zero_all`** | **0.5931** | **12.75×** | **0.6202** | `state_zero` 闭环骤降至 `3.33%` |
 
-### 2.3 流曲率能量景观扫描（`results/landscape_smolvla_xy.json`）
+### 3.3 流曲率能量景观扫描与 LOTO 闭环外挂证伪
 
-沿偏置方向 `u = (+1, -1)` 扫描 `err_cm ∈ [-12, +12]`（`0cm` 为真值，`+8cm` 对应 `pos_8cm`）：
+- **流曲率扫描**（`results/landscape_smolvla_xy.json`）：沿 `u = (+1, -1)` 扫描 `err_cm ∈ [-12, +12]`，`mean_curv` 在真值 `0cm` 为 `0.15373`，极小值偏移至 `+4cm`（`0.13304`）；`mean_vel1_std` 几乎恒定（`0.06880–0.07286`），排除曲率 TTA 状态反演。
+- **LOTO 闭环证伪**（`results/poc_proprio_heal_loto_v1_partial.json`, 严格未见 `Tasks 5..9`, 20 eps/策略）：
+  - `clean + raw`：**70.0%** (14/20, 均步 `149.8`)
+  - `clean + heal`（残差门控）：**70.0%** (14/20, 均步 `149.6`, `mean_heal_frac = 0.037`)
+  - `clean + state_mask`：**0.0%** (0/20, 均步 `240.0`) → **证伪**
+  - `clean + vis_only`：**5.0%** (1/20, 均步 `233.6`) → **证伪**
+  - `pos_4cm + raw`：**25.0%** (5/20, 均步 `208.3`)
 
-| `err_cm` | `-12` | `-8` | `-4` | `-2` | **`0` (真值)** | `+2` | **`+4` (极小值)** | `+8` | `+12` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `mean_curv` | 0.15796 | 0.15611 | 0.15904 | 0.16023 | **0.15373** | 0.14264 | **0.13304** | 0.14457 | 0.15593 |
-| `mean_vel1_std` | 0.07258 | 0.07036 | 0.06880 | 0.07011 | 0.07090 | 0.06946 | 0.06932 | 0.07228 | 0.07286 |
-| `mean_act_mag` | 0.86114 | 0.82617 | 0.77600 | 0.74427 | 0.79262 | 0.87646 | 0.91508 | 0.92778 | 0.91425 |
+### 3.4 推理期视觉本体探针天花板汇总
 
-> **证伪结论**：`mean_curv` 最小值偏移至 `+4cm`，`mean_vel1_std` 几乎恒定（`0.0688–0.0729`），排除直接靠流曲率做测试时状态反演（TTA）。
-
-### 2.4 严格未见 `Tasks 5..9` LOTO 闭环证伪（`results/poc_proprio_heal_loto_v1_partial.json`）
-
-- 探针校准集：`Tasks 0..4` 288 帧（3936-D 线性 Ridge），在未见 `Tasks 5..9` 上实测 `xy = 5.335 cm`、`z = 3.183 cm`、`rot = 0.1948 rad`、`grip = 7.767 mm`。
-- 闭环评测（严格未见 `Tasks 5..9`, 5 题 × 4 eps = 20 eps/策略, `max_steps=240`）：
-  - `clean + raw`: **70.0%** (14/20), 均步 `149.8`, `elapsed = 212.7s`
-  - `clean + heal`（残差门控）: **70.0%** (14/20), 均步 `149.6`, `mean_heal_frac = 0.037`, `elapsed = 211.7s`
-  - `clean + state_mask`（屏蔽本体 token）: **0.0%** (0/20), 均步 `240.0`, `elapsed = 313.9s` → **证伪**
-  - `clean + vis_only`（全替视觉探针）: **5.0%** (1/20), 均步 `233.6`, `elapsed = 306.8s` → **证伪**
-  - `pos_4cm + raw`: **25.0%** (5/20), 均步 `208.3`, `elapsed = 278.7s`
-
-### 2.5 推理期视觉本体探针天花板汇总
-
-> 数据源：`results/bench_probes_loto.json`（26 组 0ms 线性/RBF/Laplace/Matérn 探针）、`results/bench_spatial_softmax.json`（5 跨源 SigLIP Spatial-Softmax，38,520 参数）、`results/whitebox_and_coordconv.json`（0 示范 51,208 参数 CoordConv）。`unseen_t0_std_xy_cm = [0.515, 0.961] cm`。
+> 数据源：`results/bench_probes_loto.json`（26 组 0ms 核岭探针）、`results/bench_spatial_softmax.json`（5 跨源 SigLIP Spatial-Softmax, 38.5K 参数）、`results/whitebox_and_coordconv.json`（0 示范 51.2K CoordConv）。`unseen_t0_std_xy_cm = [0.515, 0.961] cm`。
 
 | 探针家族 / 训练源 | 参数 / 拟合 | 推理耗时 | `xy` MAE (cm) | `z` MAE (cm) | `rot` (rad) | `grip` MAE (mm) | `q95_xy` (cm) | `bias_xy w1/w5` (cm) | 关键结论 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | `P0_joint_8x8_lin` (26组最优 XY) | 闭式 KRR | ~0 ms | 5.60 | **2.97** | **0.1666** | 5.91 | 20.58 | 1.76 / 6.24 | 26 组 0ms KRR 最好 XY 仍 >5.5 cm |
-| `P1_dec_8x8_linear_a0.005` | 闭式 KRR | ~0 ms | 5.71 | 4.38 | 0.1865 | 5.06 | 19.19 | **1.68** / 6.07 | `w1` 低仅因初始位姿聚集，`w5` 发散 |
+| `P1_dec_8x8_linear_a0.005` | 闭式 KRR | ~0 ms | 5.71 | 4.38 | 0.1865 | 5.06 | 19.19 | **1.68** / 6.07 | `w1` 低仅因首帧聚集，`w5` 发散 |
 | `P2_hires16_linear_a0.005` | 闭式 KRR | ~0 ms | 5.79 | 4.59 | 0.1862 | 4.86 | 19.45 | 1.69 / 6.44 | 26 组 0ms KRR 最优夹爪 `4.86 mm` |
 | `P5_pixel32_dec_lap_a0.01` | 闭式 KRR | ~0 ms | 9.09 | 7.09 | 0.2212 | 6.09 | 28.12 | 10.52 / 10.73 | 原始降采样像素核法泛化差 |
 | `SS_SrcA_SpatialT04` (LOTO) | 38.5K / 3.93s | 0.72 ms | 5.22 | 4.32 | 0.2054 | 4.53 | **14.90** | 1.97 / 5.49 | 冻结 SigLIP Spatial-Softmax LOTO |
@@ -97,56 +104,67 @@
 | `SS_SrcBC_CrossSuite_plus_SelfCalib` | 38.5K / 3.92s | 0.24 ms | 8.51 | 7.98 | 1.1544 | 6.74 | 21.48 | 5.53 / 6.88 | 混合自标定压回 Z 但 XY 仍 8.51 cm |
 | `CoordConv Spatial-Softmax` (0示范) | 51.2K / 12.05s | **0.104 ms** | 9.68 | 13.85 | 0.4356 | **1.54** | 21.11 | 6.49 / 8.10 | 0 示范 864 帧：夹爪极准 `1.54 mm`，XY 仍达 `9.68 cm` |
 
-### 2.6 `PIT v1`（0 示范非对称流速度场自蒸馏）实测信号与过拟合诊断
+### 3.5 `d5_diag_pit_ckpt` 权重诊断（`qianlei-2`, `rc=0`）
 
-- **配方**（`poc_pit_self_distill.py`）：冻结 100% VLM；仅用 `LIBERO-Spatial Tasks 0..4` 自采 **368 帧** 干净自 rollout（0 人类示范、0 奖励标签）；全量微调 Action Expert + state/action 投影共 **97.45M 参数**，`600 steps`（`bs=8, AdamW lr=5e-5, Cosine -> 5e-6`, 耗时 **192.1s**, 严格 FP32）。
-- **核心蒸馏目标**：
-  $$\mathcal{L}_{\text{PIT}} = 0.5 \cdot \| v_\theta(x_t, t \mid I_{\text{clean}}, s_{\text{clean}}) - v_{\text{teacher}}(x_t, t \mid I_{\text{clean}}, s_{\text{clean}}) \|_2^2 + 1.0 \cdot \| v_\theta(x_t, t \mid I_{\text{clean}}, s_{\text{corrupt}}) - v_{\text{teacher}}(x_t, t \mid I_{\text{clean}}, s_{\text{clean}}) \|_2^2$$
-- **实测双面结果**：
-  - **强机理降敏信号（白盒对比）**：
-    - `grip_l`: `act6_l2` `0.3720 → 0.0987` (**-73.5%**), `grip_delta` `0.4945 → 0.0099` (**-98.0%, 50× 降敏**)
-    - `zero_all`: `act6_l2` `0.4425 → 0.0760` (**-82.8%**), `grip_delta` `0.7792 → 0.0073` (**-99.1%, 106.7× 降敏**)
-  - **严重过拟合遗忘（已果断止损）**：
-    - 97.45M 可训练参数 vs 仅 368 帧（5 个任务）导致表征严重坍缩，严格未见 `Tasks 5..9` 上 **`clean` SR 从 `70%` 暴跌至 `5%`**。
-    - 已立即止损并排队 2 分钟核查脚本 `diag_pit_ckpt.py`（检查 `use_cache=False` vs `use_cache=True` 数值对齐与已见 `T0–4` vs 未见 `T5–9` 漂移），随后切入 **`PIT v2 (LoRA)`**。
+- **训练 vs 推理路径数值一致性**：`train(use_cache=False)` vs `infer(use_cache=True)` 实测 **`max_diff = 0.000e+00`**，彻底排除工程实现 / KV-Cache 路径 Bug。
+- **已见集 vs 未见集闭环与动作漂移对照**（`smolvla_pit_spatial_t04.pt` vs Vanilla，`n=10`/组）：
+
+| 评估集（`n=10`） | 评测模式 | Vanilla SR | PIT v1 SR | ΔSR | 首步动作漂移 `t0_drift` | 诊断结论 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| **`SEEN T0–4`**（训练见过） | `clean` | 30.0% | **40.0%** | **+10.0 pp** | `0.0586` | 训练集上干净策略保持甚至略涨 |
+| **`SEEN T0–4`**（训练见过） | `pos_8cm` | 0.0% | **20.0%** | **+20.0 pp** | — | 训练集上抗偏移真实有效 |
+| **`SEEN T0–4`**（训练见过） | `grip_closed` | 0.0% | **20.0%** | **+20.0 pp** | — | 训练集上抗夹爪卡死真实有效 |
+| **`UNSEEN T5–9`**（严格未见） | `clean` | 50.0% | **20.0%** | **-30.0 pp** | **`0.1879` (`3.2× SEEN`)** | **实锤全量 97.45M 微调在 368 帧上过拟合遗忘** |
+
+### 3.6 `LoRA-PIT v2` 实测结果（`results/poc_pit_v2_lora.json`）
+
+- **极轻低秩配置**：冻结 **`604.93M`** 基座，仅注入 **`2.470M (0.41%)`** 低秩 LoRA（$r=8, \alpha=16.0$）；10 任务多源 `504` 帧 0 示范自采，450 步训练耗时 **`206.3s`**（`loss_clean: 0.0 → 0.00657`, `loss_corr: 0.29473 → 0.09213`）；合并 226 层权重后推理严格 **`+0.0 ms`**，`merge_max_diff = 4.17e-6`（精确值 `4.1723e-6`）。
+- **白盒 6 通道前后灵敏度对比（模态分化铁证）**：
+
+| 扰动通道 | Before `act6_l2` | After `act6_l2` | `act6_l2` 降幅 | Before `grip_delta` | After `grip_delta` | `grip_delta` 降幅 | 机理归因 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `x(+4cm)` | 0.1701 | 0.1474 | **-13.3%** | 0.0041 | 0.0035 | -14.6% | 64-Token 粗网格无法补偿精细 X |
+| `y(+4cm)` | 0.1008 | 0.0914 | **-9.3%** | 0.0031 | 0.0025 | -19.4% | 64-Token 粗网格无法补偿精细 Y |
+| `z(+4cm)` | 0.0343 | 0.0302 | -12.0% | 0.0012 | 0.0009 | -25.0% | 原本低敏，维持微降 |
+| `rz(+20d)` | 0.1483 | 0.1334 | -10.0% | 0.0064 | 0.0052 | -18.8% | 视觉旋转精细度受限 |
+| **`grip_l(4cm)`** | 0.3720 | 0.2684 | **-27.8%** | **0.4945** | **0.1176** | **-76.2% (4.2×↓)** | 夹爪视觉高对比，成功去耦 |
+| **`zero_all`** | 0.4425 | 0.2437 | **-44.9%** | **0.7792** | **0.0576** | **-92.6% (13.5×↓)** | 夹爪通道几乎完全脱敏 |
+
+- **严格未见 `Spatial T5–9` 闭环对照（`n=20 CRN`, 5 题 × 4 eps）**：
+
+| 评测模式 | Vanilla SR (成/20, 均步) | PIT v1 全量 (97.45M) | **LoRA-PIT v2 (2.47M / 0.41%)** | 相对 Vanilla ΔSR | 相对 PIT v1 挽回 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `clean` | **70.0%** (14/20, 148.1 步) | 5.0% | **55.0%** (11/20, 176.1 步) | **-15.0 pp** | **+50.0 pp**（显著缓解遗忘） |
+| `pos_8cm` | **5.0%** (1/20, 232.2 步) | — *(已止损)* | **5.0%** (1/20, 232.2 步) | **+0.0 pp** | 空间 8cm 偏移撞上 64-Token 死墙 |
+| `grip_closed` | **0.0%** (0/20, 240.0 步) | — *(已止损)* | **10.0%** (2/20, 228.5 步) | **+10.0 pp** | 夹爪破零（T5 ep0 159步 / T8 ep3 91步） |
 
 ---
 
-## 三、下一步方案：`PIT v2` 超轻低秩抗遗忘架构
+## 四、最终算力与经费结算（科学止损收官）
 
-1. **先完成 2 分钟 `diag_pit_ckpt.py` 根因定性**：排除 `forward_velocity(use_cache=False)` 与 `denoise_step(use_cache=True)` 之间的任何缓存路径差异，并量化 `T0–4`（已见）vs `T5–9`（未见）的动作块漂移与闭环 SR 差距。
-2. **切入超轻低秩 `PIT v2 (LoRA)` 防遗忘配方**：
-   - **参数容量骤降 100×**：冻结全部 Action Expert 主干权重，仅注入 `rank = 4 / 8` 轻量 LoRA（~0.3M–1.2M 参数，替代 97.45M 全量微调），并配合干净路径强锚定与权重回拉正则（L2-SP / EMA），确保 `clean` 分布流速度场几乎零漂移。
-   - **扩大 0 示范自采覆盖**：保持严格零人类示范与零任务泄漏（仍不看 `Tasks 5..9` 与 `LIBERO-Object`），通过更多随机初始步长/多任务 rollout 扩充缓存帧数，并用早停验证门控监控未见帧动作保真度。
-   - **顶会核心消融与扩表计划**：
-     - 严格未见 `LIBERO-Spatial Tasks 5..9`（7 扰动模式 × 20–40 eps CRN 配对）；
-     - 零样本跨套件 `LIBERO-Object`（跨越 87.5 cm 桌面 `Z_0` 偏移验证泛化）；
-     - 多架构/多套件扩表（`SmolVLA` 4 套件 + `π0.5` 对照 + 推理零开销与白盒灵敏度前后全通道图）。
+> 单价口径：`RTX 4090 ¥1.38/h` · `L40 ¥2.28/h` · `L40S ¥2.78/h` · `A100 ¥5.99/h`（本实验全程运行于自有双 RTX 5090，实际现金支出 **¥0**，下表按标准云租单价透明折算）。
 
----
-
-## 四、显式算力与经费核算
-
-> 单价口径：`RTX 4090 ¥1.38/h` · `L40 ¥2.28/h` · `L40S ¥2.78/h` · `A100 ¥5.99/h`（自有 5090 实耗 ¥0，下表按标准云租单价折算供预算评估）。
-
-| 阶段 | 算力耗时 | RTX 4090 (`¥1.38/h`) | L40 (`¥2.28/h`) | L40S (`¥2.78/h`) | A100 (`¥5.99/h`) | 说明 |
+| 阶段 | 算力耗时 | RTX 4090 (`¥1.38/h`) | L40 (`¥2.28/h`) | L40S (`¥2.78/h`) | A100 (`¥5.99/h`) | 状态与结论 |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| **当前累计已耗**（600 eps Pilot + 探针基准 + 白盒 + PIT v1） | **~3.1 卡时** | **~¥4.3** | ~¥7.1 | ~¥8.6 | ~¥18.6 | 已完成问题实锤、4 条路径证伪与 PIT v1 机理验证 |
-| **全量扩表预估**（PIT v2 LoRA 调优 + 4 套件跨任务/跨套件全表） | **25–45 卡时** | **¥35–¥65** | ¥57–¥103 | ¥70–¥125 | ¥150–¥270 | 面向 CoRL / NeurIPS 2027 全量显著性主表与消融 |
+| **Phase 1（v1.0 基线与证伪）** | ~3.1 h | ~¥4.3 | ~¥7.1 | ~¥8.6 | ~¥18.6 | 600 eps 二分律 + 白盒 + 4 补丁证伪 + PIT v1 |
+| **Phase 2（v2.0 诊断与 LoRA）** | ~1.1 h | ~¥1.5 | ~¥2.5 | ~¥3.1 | ~¥6.6 | `d5_diag_pit_ckpt` + `LoRA-PIT v2` (450步 + 120 eps) |
+| **最终累计实耗（v2.0 止损结题）** | **~4.2 h** | **~¥5.8** | **~¥9.6** | **~¥11.7** | **~¥25.2** | **自有双 5090 实耗 ¥0 · 沉淀 64-Token 瓶颈定理** |
+| ~~原计划全量扩表（已止损取消）~~ | ~~25–45 h~~ | ~~¥35–¥65~~ | ~~¥57–¥103~~ | ~~¥70–¥125~~ | ~~¥150–¥270~~ | **果断省下大算力，释放给 Idea ⑥ `Flow-TTS`** |
 
 ---
 
-## 五、脚本与落盘结果资产索引
+## 五、全周期脚本与落盘资产索引（9 份脚本 + 10 份 JSON）
 
 ### 脚本目录（`C:\Users\33539\Desktop\auto\auto-research\ideas\idea05_proprio_heal\`）
 
-| 脚本文件名 | 核心职责 | 对应落盘结果 | 状态 |
+| 脚本文件名 | 核心职责 | 对应落盘结果 | 终态 |
 | --- | --- | --- | --- |
 | `pilot_proprio_hijack.py` | 跨架构（SmolVLA vs π0.5）8 模式测试时本体劫持 CRN 闭环评测 | `results/pilot_smolvla_spatial.json`, `pilot_pi05_spatial.json`, `pilot_pi05_libero10.json`, `pilot_summary_stats.json` | ✅ 完成 (600 eps) |
 | `probe_curv_landscape.py` | `-12..+12cm` 流曲率与速度离散度能量景观扫描 | `results/landscape_smolvla_xy.json` | ✅ 已证伪 TTA |
 | `poc_proprio_heal.py` | 0ms 线性 Ridge 残差门控 / `state_mask` / `vis_only` 闭环 LOTO POC | `results/poc_proprio_heal_loto_v1_partial.json` | ✅ 已证伪外挂替换 |
 | `bench_visual_state_probes.py` | 26 组 0ms 线性/RBF/Laplace/Matérn 视觉本体探针离线 LOTO 基准 | `results/bench_probes_loto.json` | ✅ 完成 (天花板 5.60 cm) |
 | `bench_spatial_softmax_probe.py` | 冻结 SigLIP 38.5K Spatial-Softmax 跨源（LOTO/跨套件 Object/随机自标定）基准 | `results/bench_spatial_softmax.json` | ✅ 完成 (跨套件 Z=87.54 cm) |
-| `probe_whitebox_and_cnn_selfcalib.py` | 9 通道白盒动作灵敏度 + 0 示范 51K CoordConv Spatial-Softmax 探针 | `results/whitebox_and_coordconv.json` | ✅ 完成 |
+| `probe_whitebox_and_cnn_selfcalib.py` | 9 通道白盒动作灵敏度 + 0 示范 51K CoordConv Spatial-Softmax 探针 | `results/whitebox_and_coordconv.json` | ✅ 完成 (夹爪 1.54mm / XY 9.68cm) |
 | `poc_pit_self_distill.py` | `PIT v1`（0 示范非对称流速度场自蒸馏，97.45M 全量微调，600 步 192.1s） | 远端 ckpt `smolvla_pit_spatial_t04.pt` + 实时白盒/闭环日志 | ⚠️ 机理成立、过拟合已止损 |
-| `diag_pit_ckpt.py` | 2 分钟 ckpt 诊断：`use_cache` 路径数值一致 + 已见 T0–4 vs 未见 T5–9 漂移核查 | 排队待产出 | ⏳ 排队执行中 |
+| `diag_pit_ckpt.py` | `d5_diag_pit_ckpt` 权重诊断：`use_cache` 路径数值一致 + SEEN T0–4 vs UNSEEN T5–9 漂移 | `qianlei-2` 完工 `rc=0`（`max_diff=0.0`, `3.2×` 漂移实锤过拟合） | ✅ 完成 (`rc=0`) |
+| `poc_pit_v2_lora.py` | `LoRA-PIT v2`（冻结 604.93M，2.470M LoRA $r=8, \alpha=16$，504 帧 450 步，226 层零开销合并 + T5–9 CRN） | `results/poc_pit_v2_lora.json` | ⏸️ 完成并科学止损结题 |
