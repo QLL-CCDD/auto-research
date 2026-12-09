@@ -129,7 +129,20 @@ Table~\ref{tab:online_4suites} and Figure~\ref{fig:online} demonstrate why theor
 \end{itemize}
 
 \subsection{Cross-Backbone Validation on 3.3B $\pi_{0.5}$ (Long-Horizon LIBERO-10)}
-\emph{[Cross-backbone validation results on $\pi_{0.5}$ (3.3B) LIBERO-10—80-trajectory 0\,ms TV-SCP, LOTO, and $6\times 40$ bit-exact CRN online recovery—are currently running on RTX 5090 and will be inserted verbatim upon completion.]}
+To validate architecture-agnostic generalization, we run the identical 0\,ms TV-SCP pipeline on the $7.3\times$ larger \textbf{$\pi_{0.5}$ (3.3B)} backbone on long-horizon \texttt{LIBERO-10} (80 offline trajectories, 20-fold CV, 5-fold LOTO, and $6\times 40$ paired CRN closed-loop episodes). Despite extreme class imbalance due to $\pi_{0.5}$'s high baseline proficiency ($76/80 = 95.0\%$ offline SR, only 4 failure trajectories), four findings generalize cleanly across scale:
+\begin{enumerate}
+    \item \textbf{0\,ms Offline Superiority \& 4/4 FWER Compliance:} \textbf{0\,ms TV-SCP} achieves \textbf{0.9599 AUROC} and \textbf{0.8777 AUPRC}, outperforming SAFE-style VLM-OOD ($0.9497$ AUROC / $0.7484$ AUPRC, $+12.93$\,pp AUPRC) while strictly obeying $\mathrm{Emp\;FPR}\le\alpha$ across \emph{all four} nominal levels ($\alpha=5\%$: $1.8\%$ FPR / $78.8\%$ TPR vs.\ SAFE $27.5\%$ TPR [$+51.3$\,pp]; $\alpha=10\%$: $7.5\%$ FPR / $85.0\%$ TPR vs.\ SAFE $55.0\%$ TPR [$+30.0$\,pp]; $\alpha=15\%$: $12.2\%$; $\alpha=20\%$: $15.5\%$).
+    \item \textbf{Unseen-Task LOTO False-Alarm Barrier:} On unseen tasks, SAFE-style VLM-OOD again suffers \textbf{100.0\% FPR} at both $\alpha=5\%$ and $\alpha=10\%$, whereas our intrinsic \textbf{Task-Agnostic 0\,ms TV-SCP} locks unseen-task FPR at \textbf{7.2\% $\le 10\%$} (and $3.8\% \le 5\%$ with velocity probe).
+    \item \textbf{Zero-Harm Early-Stop vs.\ Frame-Conformal FWER Blowup:} In closed-loop CRN evaluation ($n=40$, Vanilla $92.5\%$, $296.0$ steps), \textbf{TV-SCP Early-Stop ($\alpha=0.05$)} preserves \textbf{92.5\% (37/40)} with \textbf{0 harmed episodes}, triggering selectively on just $5.0\%$ of episodes (true failures) and cutting mean episode length by $-4.2\%$ ($283.5$ steps, $+1.6$\,ms). In stark contrast, \texttt{Static Frame-Conformal ($\alpha=0.10$)} triggers on \textbf{87.5\%} of episodes (80 spurious recoveries), inflating mean episode length by \textbf{$+21.9\%$ ($360.9$ steps)} and lowering SR to $90.0\%$.
+    \item \textbf{Indiscriminate Best-of-$N$ Hurts High-Proficiency Multimodal VLAs:} Blindly applying $8\times$ \texttt{Always-BoN} on $\pi_{0.5}$ inflates inference latency by $1.69\times$ ($423.1$\,ms vs.\ $249.8$\,ms) and \emph{degrades} SR by \textbf{$-7.5$\,pp} ($92.5\%\to 85.0\%$, $1$ saved / $4$ harmed) due to medoid over-smoothing of multimodal trajectories, whereas selective \textbf{Two-Tier 0\,ms} cuts total BoN calls by $-67.2\%$ ($417$ vs.\ $1{,}270$) and outperforms Always-BoN by $+5.0$\,pp ($90.0\%$).
+\end{enumerate}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig3_pi05_cross_backbone.pdf}
+    \caption{\textbf{Cross-Backbone Validation on 3.3B $\pi_{0.5}$ (LIBERO-10).} (a) 0\,ms TV-SCP obeys $\mathrm{Emp\;FPR}\le\alpha$ across all four nominal levels ($5\%$--$20\%$) while outperforming SAFE-style VLM-OOD by $+30.0$ to $+51.3$\,pp in TPR. (b) In closed-loop CRN ($n=40$), TV-SCP Early-Stop maintains $92.5\%$ SR with zero harmed episodes ($5\%$ trigger), Static Frame-CP suffers FWER blowup ($87.5\%$ triggers, $+21.9\%$ steps), and indiscriminate $8\times$ Always-BoN drops SR to $85.0\%$.}
+    \label{fig:pi05_cross}
+\end{figure*}
 
 \section{Related Work and Conclusion}
 Prior runtime safety work spans conformal LLM task planners \citep{ren2023knowno}, VLM hidden-state failure probes \citep{gu2025safe}, RND + multi-sample entropy detectors \citep{romer2025fiper}, and action-conditioned world-model detectors \citep{zhang2026foresight}. To our knowledge, our framework is the first to combine strictly 0\,ms intrinsic flow-curvature signals, whole-trajectory phase-supremum conformal FWER guarantees, and zero-training two-tier physical recovery—verified end-to-end under bit-exact CRN across all four LIBERO benchmarks.

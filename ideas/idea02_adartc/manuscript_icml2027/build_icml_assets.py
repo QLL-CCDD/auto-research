@@ -325,8 +325,8 @@ def make_figures(stats: dict):
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(slabels)
     axes[0].set_ylabel("Success Rate (%)")
-    axes[0].set_ylim(0, 108)
-    axes[0].legend(frameon=False, loc="lower left", ncol=2, fontsize=7.5)
+    axes[0].set_ylim(0, 118)
+    axes[0].legend(frameon=False, loc="upper center", ncol=2, fontsize=7.4)
 
     # Panel B: SmolVLA 4 suites SR
     for idx, (mk, lbl, col) in enumerate([
@@ -340,25 +340,25 @@ def make_figures(stats: dict):
     axes[1].set_title("(b) SmolVLA (0.45B) 10 Hz Wall-Clock (4/4)")
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(slabels)
-    axes[1].set_ylim(0, 108)
-    axes[1].legend(frameon=False, loc="upper right", ncol=2, fontsize=7.5)
+    axes[1].set_ylim(0, 118)
+    axes[1].legend(frameon=False, loc="upper center", ncol=2, fontsize=7.4)
 
     # Panel C: Pareto (Boundary Jerk vs Pooled SR, marker size ~ latency)
     ax = axes[2]
     pts_pi = [
-        ("Vanilla", gs["pi05_4suites"]["pooled"]["vanilla"], COLORS["vanilla"], "o", (8, -12)),
+        ("Vanilla", gs["pi05_4suites"]["pooled"]["vanilla"], COLORS["vanilla"], "o", (8, -4)),
         ("TE", gs["pi05_4suites"]["pooled"]["te"], COLORS["te"], "o", (8, -4)),
-        ("PI-RTC", gs["pi05_4suites"]["pooled"]["pi_rtc"], COLORS["pi_rtc"], "o", (-46, 8)),
-        ("Sparse-VJP-1", gs["pi05_4suites"]["pooled"]["sparse_vjp1"], COLORS["sparse_vjp1"], "*", (8, -10)),
+        ("PI-RTC", gs["pi05_4suites"]["pooled"]["pi_rtc"], COLORS["pi_rtc"], "o", (8, -4)),
+        ("Sparse-VJP-1", gs["pi05_4suites"]["pooled"]["sparse_vjp1"], COLORS["sparse_vjp1"], "*", (-76, -16)),
     ]
     pts_sm = [
-        ("Vanilla", gs["smolvla_4suites"]["pooled"]["vanilla"], COLORS["vanilla"], "s", (-44, -14)),
-        ("TE", gs["smolvla_4suites"]["pooled"]["te"], COLORS["te"], "s", (6, 6)),
-        ("PI-RTC", gs["smolvla_4suites"]["pooled"]["pi_rtc"], COLORS["pi_rtc"], "s", (-44, -14)),
-        ("Ada-Blend", gs["smolvla_4suites"]["pooled"]["ada_blend"], COLORS["ada_blend"], "D", (6, -12)),
+        ("Vanilla", gs["smolvla_4suites"]["pooled"]["vanilla"], COLORS["vanilla"], "s", (8, 4)),
+        ("TE", gs["smolvla_4suites"]["pooled"]["te"], COLORS["te"], "s", (8, 5)),
+        ("PI-RTC", gs["smolvla_4suites"]["pooled"]["pi_rtc"], COLORS["pi_rtc"], "s", (8, -11)),
+        ("Ada-Blend", gs["smolvla_4suites"]["pooled"]["ada_blend"], COLORS["ada_blend"], "D", (-68, -16)),
     ]
     for lbl, d, col, mk, ofs in pts_pi:
-        sz = 180 if mk == "*" else 85
+        sz = 190 if mk == "*" else 85
         ax.scatter(d["bnd_jerk6"], d["pooled_sr_pct"], s=sz, c=col, marker=mk, edgecolors="black", linewidths=0.7, zorder=4)
         ax.annotate(f"$\\pi_{{0.5}}$ {lbl}", (d["bnd_jerk6"], d["pooled_sr_pct"]), xytext=ofs, textcoords="offset points", fontsize=7.5, color=col, fontweight="bold" if mk == "*" else "normal")
     for lbl, d, col, mk, ofs in pts_sm:
@@ -368,10 +368,10 @@ def make_figures(stats: dict):
     ax.set_title("(c) SR vs. Boundary Jerk Pareto")
     ax.set_xlabel("Boundary Jerk6 (lower is smoother)")
     ax.set_ylabel("Pooled 4-Suite SR (%)")
-    ax.set_xlim(0.02, 0.42)
-    ax.set_ylim(18, 98)
+    ax.set_xlim(0.01, 0.43)
+    ax.set_ylim(18, 99)
     ax.invert_xaxis()
-    ax.text(0.05, 93, "Better (High SR, Low Jerk)", fontsize=7.5, color="#0F766E", fontweight="bold", ha="right")
+    ax.text(0.03, 94, "Better (High SR, Low Jerk)", fontsize=7.5, color="#0F766E", fontweight="bold", ha="right")
 
     fig.tight_layout()
     for ext in ("pdf", "png"):
@@ -453,9 +453,9 @@ def make_figures(stats: dict):
 
     # Panel A: Adaptive-H vs Fixed-H=10 (Symmetric Opposite Sign)
     cats = [
-        r"$\pi_{0.5}$ Goal" + "\n" + r"($d=3.5$, $H_{\min}-d \approx 2.5$)",
-        r"$\pi_{0.5}$ Object" + "\n" + r"($d=3.6$, $H_{\min}-d \approx 2.4$)",
-        r"SmolVLA Spatial" + "\n" + r"($d=5.0$, $H_{\min}-d \approx 1.0$)",
+        r"$\pi_{0.5}$ Goal" + "\n" + r"($d=3.5$, wide margin)",
+        r"$\pi_{0.5}$ Object" + "\n" + r"($d=3.6$, wide margin)",
+        r"SmolVLA Spatial" + "\n" + r"($d=5.0$, tight margin)",
     ]
     ad_vals = [
         sym.get("pi05_goal_adaph", {}).get("sr_pct", 0),
@@ -472,14 +472,14 @@ def make_figures(stats: dict):
     axes[0].bar(xc + 0.18, fx_vals, 0.34, label="Fixed-H = 10", color=COLORS["fixh"])
     for i, (a, f) in enumerate(zip(ad_vals, fx_vals)):
         diff = a - f
-        axes[0].text(xc[i], max(a, f) + 3.0, f"{diff:+.1f} pp", ha="center", fontsize=8, fontweight="bold",
+        axes[0].text(xc[i], max(a, f) + 2.5, f"{diff:+.1f} pp", ha="center", fontsize=8.2, fontweight="bold",
                      color=COLORS["ours"] if diff > 0 else COLORS["pi_rtc"])
     axes[0].set_title(r"(a) Cross-Backbone Symmetric Ablation ($H - d$ Margin)")
     axes[0].set_xticks(xc)
-    axes[0].set_xticklabels(cats, fontsize=8)
+    axes[0].set_xticklabels(cats, fontsize=7.8)
     axes[0].set_ylabel("Success Rate (%)")
-    axes[0].set_ylim(0, 105)
-    axes[0].legend(frameon=False, loc="lower right", fontsize=8)
+    axes[0].set_ylim(0, 114)
+    axes[0].legend(frameon=False, loc="upper center", ncol=2, fontsize=8)
 
     # Panel B: Burst Regime VJP Step Trade-off (0, 1, 2, 10 VJP)
     b = stats["burst_and_vjp_steps"]
@@ -496,17 +496,21 @@ def make_figures(stats: dict):
     ax2 = ax1.twinx()
     ax2.spines["right"].set_visible(True)
     ax1.bar(xv, vsr, 0.48, color=[COLORS["ada_blend"], COLORS["ours"], "#0284C7", COLORS["pi_rtc"]], alpha=0.88, label="SR (%)")
-    ax2.plot(xv, vms, color="#111827", marker="o", linewidth=2.0, markersize=6, label="Infer Latency (ms)")
+    ax2.plot(xv, vms, color="#111827", marker="o", linewidth=2.0, markersize=6, label="Infer Latency (ms)", zorder=5)
     for i, (s, ms_v) in enumerate(zip(vsr, vms)):
-        ax1.text(xv[i], s + 1.8, f"{s:.1f}%", ha="center", fontsize=8, fontweight="bold")
-        ax2.text(xv[i], ms_v + 38, f"{ms_v:.0f} ms", ha="center", fontsize=7.5, color="#111827")
+        if i == 3:
+            ax1.text(xv[i], s - 6.5, f"{s:.1f}%", ha="center", fontsize=8.2, fontweight="bold", color="white")
+            ax2.text(xv[i], ms_v + 48, f"{ms_v:.0f} ms", ha="center", fontsize=7.8, fontweight="bold", color="#111827")
+        else:
+            ax1.text(xv[i], s + 1.8, f"{s:.1f}%", ha="center", fontsize=8.2, fontweight="bold")
+            ax2.text(xv[i], ms_v + 45, f"{ms_v:.0f} ms", ha="center", fontsize=7.6, color="#111827")
     ax1.set_title("(b) Backprop Step Scaling under Burst Latency")
     ax1.set_xticks(xv)
     ax1.set_xticklabels([l for _, l in vjp_keys], fontsize=8)
     ax1.set_ylabel("Success Rate (%)")
     ax2.set_ylabel("Inference Latency (ms)")
     ax1.set_ylim(0, 82)
-    ax2.set_ylim(0, 1250)
+    ax2.set_ylim(0, 1300)
     ax2.grid(False)
 
     fig.tight_layout()

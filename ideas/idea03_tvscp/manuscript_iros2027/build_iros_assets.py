@@ -84,8 +84,8 @@ def make_figures(stats: dict):
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(slabels)
     axes[0].set_ylabel("AUROC")
-    axes[0].set_ylim(0.85, 1.015)
-    axes[0].legend(frameon=False, loc="lower left", ncol=2, fontsize=7.6)
+    axes[0].set_ylim(0.85, 1.035)
+    axes[0].legend(frameon=False, loc="upper center", ncol=2, fontsize=7.6)
 
     for idx, (dk, lbl, col) in enumerate(dets):
         fprs = [100.0 * stats["offline_4suites"][s]["detectors"][dk]["cal10"]["emp_fpr_mean"] for s in suites]
@@ -120,8 +120,8 @@ def make_figures(stats: dict):
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(slabels)
     axes[0].set_ylabel("Success Rate (%)")
-    axes[0].set_ylim(0, 108)
-    axes[0].legend(frameon=False, loc="upper right", ncol=2, fontsize=7.5)
+    axes[0].set_ylim(0, 118)
+    axes[0].legend(frameon=False, loc="upper center", ncol=3, fontsize=7.3)
 
     # Panel B: Compute-Accuracy Pareto (BoN Calls vs Pooled SR)
     ax = axes[1]
@@ -149,6 +149,63 @@ def make_figures(stats: dict):
     for ext in ("pdf", "png"):
         fig.savefig(FIG_DIR / f"fig2_online_recovery_pareto.{ext}", bbox_inches="tight")
     plt.close(fig)
+
+    # --- FIG 3: Cross-Backbone pi0.5 (3.3B) LIBERO-10 Verification ---
+    pi05_dir = ROOT / "results_pi05"
+    p_eval = pi05_dir / "pi05_l10_t8_r10_conformal_eval.json"
+    p_comp = pi05_dir / "pi05_l10_v2_paired_comparison.json"
+    if p_eval.exists() and p_comp.exists():
+        ev = json.load(open(p_eval, encoding="utf-8"))
+        co = json.load(open(p_comp, encoding="utf-8"))
+        by_name = {r["name"]: r for r in ev["results"]}
+        tv0 = by_name["TV-SCP (Ours, 0ms-only): Curv+Chunk+Vis+Kin"]
+        safe = by_name["Static: VLM-OOD (SAFE-style)"]
+
+        fig, axes = plt.subplots(1, 2, figsize=(11.0, 3.6))
+        alphas = [5, 10, 15, 20]
+        akeys = ["0.05", "0.10", "0.15", "0.20"]
+        tv_fpr = [100.0 * tv0["calibration"][k]["emp_fpr_mean"] for k in akeys]
+        tv_tpr = [100.0 * tv0["calibration"][k]["emp_tpr_mean"] for k in akeys]
+        sf_tpr = [100.0 * safe["calibration"][k]["emp_tpr_mean"] for k in akeys]
+
+        axes[0].plot(alphas, alphas, "k--", linewidth=1.3, label=r"FWER Bound ($\mathrm{FPR}=\alpha$)")
+        axes[0].plot(alphas, tv_fpr, color=C["tvscp0"], marker="o", linewidth=2.0, label="TV-SCP (0ms) Emp. FPR")
+        axes[0].plot(alphas, tv_tpr, color=C["tvscp"], marker="s", linewidth=2.2, label="TV-SCP (0ms) TPR")
+        axes[0].plot(alphas, sf_tpr, color=C["safe"], marker="^", linestyle=":", linewidth=2.0, label="SAFE (VLM-OOD) TPR")
+        for a, t in zip(alphas, tv_tpr):
+            axes[0].text(a, t + 2.8, f"{t:.1f}%", ha="center", fontsize=7.6, color=C["tvscp"], fontweight="bold")
+        axes[0].set_title(r"(a) $\pi_{0.5}$ (3.3B) LIBERO-10: FWER Compliance & TPR")
+        axes[0].set_xlabel(r"Target FWER Level $\alpha$ (%)")
+        axes[0].set_ylabel("Rate (%)")
+        axes[0].set_xticks(alphas)
+        axes[0].set_ylim(0, 106)
+        axes[0].legend(frameon=False, loc="lower right", bbox_to_anchor=(0.99, 0.21), fontsize=7.5)
+
+        comp_map = {c["mode"]: c for c in co["comparisons"]}
+        bars = [
+            ("Vanilla", 100.0 * co["vanilla_sr"], 0.0, C["vanilla"]),
+            ("Early-Stop\n(TV-SCP)", 100.0 * comp_map["conformal_early_stop"]["sr"], 100.0 * comp_map["conformal_early_stop"]["triggered_ep_rate"], C["early"]),
+            ("Static\nFrame-CP", 100.0 * comp_map["static_recovery"]["sr"], 100.0 * comp_map["static_recovery"]["triggered_ep_rate"], C["static"]),
+            ("Two-Tier\n0ms (Ours)", 100.0 * comp_map["conformal_twotier"]["sr"], 100.0 * comp_map["conformal_twotier"]["triggered_ep_rate"], C["twotier"]),
+            ("Always-BoN\n(8x)", 100.0 * comp_map["always_bon"]["sr"], 100.0, C["always"]),
+        ]
+        xb = np.arange(len(bars))
+        axes[1].bar(xb - 0.18, [b[1] for b in bars], 0.34, color=[b[3] for b in bars], label="Success Rate (%)")
+        axes[1].bar(xb + 0.18, [b[2] for b in bars], 0.34, color="#CBD5E1", edgecolor="#475569", hatch="//", label="Intervention / Trigger Rate (%)")
+        for i, (_, sr_v, tr_v, _) in enumerate(bars):
+            axes[1].text(xb[i] - 0.18, sr_v + 1.8, f"{sr_v:.1f}", ha="center", fontsize=7.6, fontweight="bold")
+            axes[1].text(xb[i] + 0.18, tr_v + 1.8, f"{tr_v:.0f}%", ha="center", fontsize=7.2, color="#334155")
+        axes[1].set_title(r"(b) $\pi_{0.5}$ (3.3B) Closed-Loop SR vs. Trigger Rate ($n=40$)")
+        axes[1].set_xticks(xb)
+        axes[1].set_xticklabels([b[0] for b in bars], fontsize=7.8)
+        axes[1].set_ylabel("Percentage (%)")
+        axes[1].set_ylim(0, 118)
+        axes[1].legend(frameon=False, loc="upper center", ncol=2, fontsize=7.5)
+
+        fig.tight_layout()
+        for ext in ("pdf", "png"):
+            fig.savefig(FIG_DIR / f"fig3_pi05_cross_backbone.{ext}", bbox_inches="tight")
+        plt.close(fig)
 
 
 def generate_latex_tables(stats: dict):
