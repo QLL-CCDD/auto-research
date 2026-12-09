@@ -130,6 +130,25 @@ def pi05_flow_tts_infer(
         chunk = cands[int(np.argmin(dists))]
     elif method == "ot_energy_min":
         chunk = cands[int(np.argmin(ot_excess))]
+    elif method == "ot_basin_mean":
+        i_star = int(np.argmin(ot_excess))
+        flat = cands[:, :replan_steps, :].reshape(n_samples, -1)
+        d_star = np.linalg.norm(flat - flat[i_star : i_star + 1], axis=-1)
+        diam = float(d_star.max())
+        if diam < 1e-8:
+            chunk = cands[i_star]
+        else:
+            in_b = d_star <= (0.5 * diam)
+            in_b[i_star] = True
+            e_sub = ot_excess[in_b]
+            e_scale = float(np.std(ot_excess)) + 1e-6
+            w = np.exp(np.clip(-(e_sub - float(e_sub.min())) / e_scale, -20.0, 0.0))
+            w = w / (w.sum() + 1e-12)
+            chunk = np.tensordot(w, cands[in_b], axes=(0, 0)).astype(np.float32)
+            diag["basin_size"] = float(in_b.sum())
+            diag["action_diam"] = diam
+    elif method == "ot_energy_max":
+        chunk = cands[int(np.argmax(ot_excess))]
     elif method == "straight_min":
         chunk = cands[int(np.argmin(curv))]
     elif method == "straight_max":
@@ -159,8 +178,9 @@ def main(args: Args):
     methods = [
         "vanilla",
         "ot_energy_min",
+        "ot_basin_mean",
         "straight_min",
-        "straight_max",
+        "ot_energy_max",
         "medoid_bon",
         "mean_bon",
         "bid_coh",
