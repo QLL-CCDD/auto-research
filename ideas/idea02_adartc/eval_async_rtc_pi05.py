@@ -868,9 +868,11 @@ def main(args: Args) -> None:
         for idx, spec in enumerate(specs, 1):
             parts = spec.split(":")
             m_name, m_tag, m_out = parts[0], parts[1], parts[2]
-            sub_args = dataclasses.replace(args, method=m_name, tag=m_tag, out_json=m_out)  # type: ignore[arg-type]
+            m_dt = float(parts[3]) if len(parts) >= 4 and parts[3] else args.ctrl_dt_ms
+            m_seed = int(parts[4]) if len(parts) >= 5 and parts[4] else args.seed
+            sub_args = dataclasses.replace(args, method=m_name, tag=m_tag, out_json=m_out, ctrl_dt_ms=m_dt, seed=m_seed)  # type: ignore[arg-type]
             engine.args = sub_args
-            logging.info(f">>> [Batch {idx}/{len(specs)}] Running method={m_name} tag={m_tag} <<<")
+            logging.info(f">>> [Batch {idx}/{len(specs)}] Running method={m_name} dt={m_dt}ms seed={m_seed} tag={m_tag} <<<")
             _run_single_config(sub_args, engine, suite, task_id_list)
             torch.cuda.empty_cache()
     else:
