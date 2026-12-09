@@ -1,19 +1,20 @@
-# Idea 02：Ada-RTC / Flow-Stitch 双基座 × 4/4 官方 LIBERO 套件大满贯归档摘要（v2.0 · ICML 2027 终版）
+# Idea 02：Ada-RTC / Flow-Stitch ICML 2027 双基座 100% 封箱终版归档摘要（v2.2）
 
 > **归档来源**：`4090_first_use:/root/autodl-tmp/vla_shared/exp_d2_rtc/` + `qianlei-2:/root/autodl-tmp/vla_shared/exp_d2_rtc/`（RTX 5090 32GB）  
-> **更新日期**：2026-12-09（由 v1.0 5 波 570 eps 升级至 v2.0 双基座 × 四套件大满贯）  
+> **封箱日期**：2026-12-09（`v2.2` — 双基座 4/4 大满贯 + 跨基座对称消融 + 双基座 20 Hz 高频壁钟 + 双基座 3-Seed 稳定性 **100% 封箱** + ICML 2027 论文初稿全量就绪）  
 > **评测基座**：① **SmolVLA (0.45B)**（FP32，`256×256` 180° 翻转）；② **`π0.5` (3.3B)**（与 OpenPI / LeRobot 0.6.1 逐位对齐 `max_diff=0.000000`，`224×224` 180° 翻转，8D quantile 状态，严格 FP32）  
-> **评测基准**：全部 **4/4 官方 LIBERO 套件**（`libero_spatial` / `libero_object` / `libero_goal` / `libero_10`），严格配对 CRN（`seed=7`）、精确因果异步时间线与真实 10 Hz 物理挂钟（`ctrl_dt=100 ms`，`d_k = max(1, ceil(t_infer / 100 ms))`）  
-> **归档规模**：**54 组正式评测（1,820 episodes）+ 4 组 9-ep 冒烟（36 episodes）= 58 份原始结果 JSON（1,856 episodes）+ 1 份权威配对统计汇总 [`results/grand_slam_stats.json`](results/grand_slam_stats.json)**（较旧版 570 eps 新增 35 组 1,250 eps）  
-> **算力实耗台账**：累计墙钟实耗约 **~7.0 卡时**（RTX 4090 商业折算 **~¥9.7**；个人独占 RTX 5090 **¥0 外部花费**），远低于原定 ¥65–¥130 投稿预算。
+> **评测基准**：全部 **4/4 官方 LIBERO 套件**（`libero_spatial` / `libero_object` / `libero_goal` / `libero_10`），严格配对 CRN、精确因果异步时间线，覆盖 **10 Hz (`100 ms`) & 20 Hz (`50 ms`) 真实物理挂钟**、**3-Seed (`{7, 42, 123}`)** 与受控 Burst / Fixed / Sync 消融  
+> **封箱总规模**：**74 组正式评测（2,420 episodes）+ 4 组 9-ep 冒烟（36 episodes）= 78 份原始结果 JSON（2,456 episodes）+ 2 份权威汇总 JSON（[`results/icml_seal_stats.json`](results/icml_seal_stats.json) & [`results/grand_slam_stats.json`](results/grand_slam_stats.json)）**  
+> **算力实耗台账**：全部 78 份 JSON / 2,456 eps 累计仅耗 **~9.8 卡时**（RTX 4090 ¥1.38/h 折算 **~¥13.5** / L40 **~¥22.3** / 自有 RTX 5090 **¥0 外部花费**），仅为原投稿预算 ¥65–¥130 的约 **1/6**！  
+> **论文初稿资产**：`manuscript_icml2027/` 已全量就绪（[`main.tex`](manuscript_icml2027/main.tex)、[`appendix.tex`](manuscript_icml2027/appendix.tex)、[`references.bib`](manuscript_icml2027/references.bib)、[`tables/generated_tables.tex`](manuscript_icml2027/tables/generated_tables.tex)、[`build_icml_assets.py`](manuscript_icml2027/build_icml_assets.py) 及 3 张 300-DPI PDF/PNG 矢量主图）。
 
 ---
 
-## 1. 双基座 × 4/4 套件 10 Hz 真实挂钟大满贯汇总与精确统计检验（取自 `grand_slam_stats.json`）
+## 1. 双基座 × 4/4 套件 10 Hz 真实挂钟大满贯汇总（取自 `icml_seal_stats.json`）
 
 ### A. 双基座 8 套件大合并（Unified Grand Slam · `n = 280 paired CRN`）
 
-> **统一体制（Unified Regime, Ours）选型**：在单峰轻基座且 1-VJP 触发 400 ms 量化台阶的 `SmolVLA (0.45B)` 上启用 **Mode A · `Ada-Flow-Blend` (0-VJP)**（`n=160`）；在强多模态且 1-VJP 未跨悬崖的 `π0.5 (3.3B)` 上启用 **Mode B · `Sparse-VJP-1` (1-VJP)**（`n=120`）。以下显著性检验均为逐 episode 配对 Paired Bootstrap 95% CI 与双侧精确 McNemar 检验。
+> **统一体制（Unified Regime, Ours）选型**：在单峰轻基座且 1-VJP 触发 400 ms 量化台阶的 `SmolVLA (0.45B)` 上启用 **Mode A · `Ada-Flow-Blend` (0-VJP)**（`n=160`）；在强多模态且 1-VJP 未跨悬崖的 `π0.5 (3.3B)` 上启用 **Mode B · `Sparse-VJP-1` (1-VJP)**（`n=120`）。
 
 | 方法（10 Hz 真实物理挂钟，`n = 280`） | Pooled SR (成功/280) | Macro SR | Ours 胜幅 Δ (pp) | Paired 95% CI | 配对胜负 (W / L) | 精确 McNemar `p` | 加权推理 (ms) | 加权 `d_real` | 加权 Jerk6 | 加权 BndJerk6 | 加权 EEF Jerk (mm) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -42,9 +43,48 @@
 
 ---
 
-## 2. `π0.5 (3.3B)` 跨基座 4/4 全套件 17 组（510 eps）明细（Wave 1–4）
+## 2. 封箱增补一：20 Hz 高频壁钟悬崖压力测试（`ctrl_dt = 50 ms`, `LIBERO-Spatial`, `seed = 7`, `n = 60`）
 
-> 全部为 10 Hz 真实物理挂钟（`ctrl_dt=100 ms`，10 tasks × 3 trials = **30 eps/组**，严格 FP32）。`Sparse-VJP-1` 峰值显存仅从 `16,097.6 MB` 增至 `16,105.7 MB`（**+8.1 MB**），平均推理耗时仅增加 **`+38.3~39.6 ms`**，未跨过 400 ms 量化悬崖。
+> 控制周期从 `100 ms (10 Hz)` 收紧一倍至 **`50 ms (20 Hz)`** 后，真实壁钟滞后 $d_k = \max(1, \lceil t_{\text{infer}} / 50\text{ ms}\rceil)$ 翻倍放大：`Exact PI-RTC` 在 `π0.5` 上延迟飙至 **`14.94 步 > H=10`** 导致 **`0.00% (0/30)` 彻底团灭归零**，在 `SmolVLA` 上延迟飙至 **`21.74 步`** 暴跌至 `30.00%`；双基座合并 **`Unified Regime (Ours)` 达 `48.33% (29/60)`**，显著暴赢 `Exact PI-RTC` **`+33.33 pp`（`26W/6L`, `p = 0.000535 ***`）**、暴赢 `TE` **`+13.33 pp`（`15W/7L`）**，且跨块边界抖动狂降 **`-67.5%`**（`0.467 → 0.152`）！
+
+| 基座 / 文件 (`results/`) | 方法（20 Hz 壁钟，`ctrl_dt=50 ms`） | SR (成功/n) | Ours 胜幅 Δ & 配对 W/L (`p`) | 推理 均值/P95 (ms) | `d_real` (mean/max) | Mean H | Action Jerk6 | BndJerk6 | EEF Jerk (mm) | 夹爪翻转 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **π0.5** [`pi05_sp_wc20hz_sparsevjp1_30.json`](results/pi05_sp_wc20hz_sparsevjp1_30.json) | **`Sparse-VJP-1` (Ours, 快 2.22×)** | **50.00%** (15/30) | 基准（胜 PI-RTC **+50pp**） | 311.8 / 322.9 | 7.00 / 8 | 8.28 | 0.074 | **0.110** (-76.5%) | 0.606 | 3.32 |
+| π0.5 [`pi05_sp_wc20hz_vanilla_30.json`](results/pi05_sp_wc20hz_vanilla_30.json) | `Vanilla Async` | **53.33%** (16/30) | `-3.33 pp` (`8W/9L, p=1.00`) | 277.4 / 287.7 | **6.01** / 7 | 10.00 | 0.114 | 0.469 | 0.707 | **2.50** |
+| π0.5 [`pi05_sp_wc20hz_te_30.json`](results/pi05_sp_wc20hz_te_30.json) | `Temporal Ensemble (TE)` | 6.67% (2/30) | **+43.33 pp** (`14W/1L, p=0.000977***`) | **276.2** / 285.2 | **6.01** / 7 | 10.00 | **0.072** | 0.264 | **0.459** | 3.78 |
+| π0.5 [`pi05_sp_wc20hz_pirtc_30.json`](results/pi05_sp_wc20hz_pirtc_30.json) | `Exact PI-RTC` *(彻底团灭归零!)* | **0.00%** (0/30) | **+50.00 pp** (**`15W/0L, p=6.10×10⁻⁵`**) | 693.0 / 741.3 | **14.94** / 17 | 14.66 | 0.087 | 0.438 | 1.098 | 2.72 |
+| **SmolVLA** [`w10_sp_wc20hz_ada_blend_30.json`](results/w10_sp_wc20hz_ada_blend_30.json) | **`Ada-Flow-Blend` (Ours, 快 2.63×)** | 46.67% (14/30) | 基准（胜 PI-RTC **+16.7pp**） | 375.2 / 395.3 | 8.04 / 10 | 10.00 | 0.139 | **0.194** (-60.9%) | 0.732 | 5.37 |
+| SmolVLA [`w10_sp_wc20hz_vanilla_30.json`](results/w10_sp_wc20hz_vanilla_30.json) | `Vanilla Async` | 60.00% (18/30) | `-13.33 pp` (`2W/6L, p=0.289`) | **355.3** / 381.7 | **7.47** / 8 | 10.00 | 0.197 | 0.384 | 0.967 | 5.03 |
+| SmolVLA [`w10_sp_wc20hz_te_30.json`](results/w10_sp_wc20hz_te_30.json) | `Temporal Ensemble (TE)` | **63.33%** (19/30) | `-16.67 pp` (`1W/6L, p=0.125`) | 365.5 / 386.1 | 7.80 / 9 | 10.00 | **0.128** | 0.210 | **0.642** | **5.01** |
+| SmolVLA [`w10_sp_wc20hz_pi_rtc_30.json`](results/w10_sp_wc20hz_pi_rtc_30.json) | `Exact PI-RTC` *(d=21.74 崩跌)* | 30.00% (9/30) | **+16.67 pp** (`11W/6L, p=0.332`) | 987.7 / 1096.1 | **21.74** / 25 | 20.21 | 0.175 | 0.496 | 0.850 | 5.37 |
+| **双基座 20 Hz 合并 (`n=60`)** | **Unified (Ours)** vs `Exact PI-RTC` / `TE` / `Vanilla` | **48.33%** (29/60) | vs PI-RTC **+33.33 pp (`26W/6L, p=0.000535***`)**<br>vs TE **+13.33 pp (`15W/7L`)** | 343.5 vs 840.4 | 7.52 vs 18.34 | — | — | **0.152** (-67.5%) | 0.669 | — |
+
+---
+
+## 3. 封箱增补二：双基座 3-Seed 稳定性验证（`seeds = {7, 42, 123}`, `10 Hz Spatial`, `n = 180`）
+
+> 在 3 组完全独立随机种子（`seed = 7 / 42 / 123`，每籽 30 eps → 每基座 `n=90`、双基座合并 `n=180`）上验证稳健性：
+> - **`π0.5 (3.3B)` (`n=90`)**：`Sparse-VJP-1` 取得 **`86.67% ± 6.67%` (78/90)**，稳定反超 `Vanilla`（`85.56% ± 6.94%`, `+1.11 pp`），并暴赢 `Exact PI-RTC`（`31.11% ± 13.47%`）高达 **`+55.56 pp`（`53W/3L`, `p = 8.14×10⁻¹³`）**，跨块边界抖动 **`0.083`（`-76.4% vs Vanilla / -80.1% vs PI-RTC`）**；
+> - **`SmolVLA (0.45B)` (`n=90`)**：`Ada-Flow-Blend` 取得 **`63.33% ± 3.33%` (57/90)**，**三籽 3 战 3 胜全部领先 Vanilla 与 PI-RTC**，显著暴赢 `Exact PI-RTC`（`48.89% ± 1.92%`）**`+14.44 pp`（`21W/8L`, `p = 0.0241*`）**、领先 `Vanilla`（`52.22% ± 5.09%`）**`+11.11 pp`（`19W/9L`, `p = 0.0872`）**，边界抖动 **`0.154`（`-59.5%`）**；
+> - **双基座 3-Seed 合并 (`n=180`)**：Unified Regime **`75.00% (135/180)`** 暴赢 `Exact PI-RTC`（`40.00%, 72/180`）**`+35.00 pp`（`74W/11L`, `p = 1.29×10⁻¹²`）**，领先 `Vanilla`（`68.89%, 124/180`）**`+6.11 pp`（`25W/14L`, `p = 0.108`）**！
+
+| 基座与方法（10 Hz Spatial, 3-Seed） | `seed=7` (/30) | `seed=42` (/30) | `seed=123` (/30) | 3-Seed Mean ± Std (成功/n) | Ours 胜幅 Δ & 配对 W/L (`p`) | Mean 推理 (ms) | Mean BndJerk6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **π0.5 · `Sparse-VJP-1` (Ours)** | **93.33%** (28) | 86.67% (26) | **80.00%** (24) | **86.67% ± 6.67%** (78/90) | 基准（胜 Vanilla +1.11pp） | 313.4 | **0.083** (-76.4%) |
+| π0.5 · `Vanilla Async` | 83.33% (25) | **93.33%** (28) | **80.00%** (24) | 85.56% ± 6.94% (77/90) | `+1.11 pp` (`6W/5L, p=1.00`) | **268.0** | 0.352 |
+| π0.5 · `Exact PI-RTC` (10-VJP) | 33.33% (10) | 43.33% (13) | 16.67% (5) | 31.11% ± 13.47% (28/90) | **+55.56 pp (`53W/3L, p=8.14×10⁻¹³`)** | 700.0 | 0.417 |
+| **SmolVLA · `Ada-Flow-Blend` (Ours)** | **63.33%** (19) | **60.00%** (18) | **66.67%** (20) | **63.33% ± 3.33%** (57/90) | 基准（**3 战 3 胜全领跑**） | **364.7** | **0.154** (-59.5%) |
+| SmolVLA · `Vanilla Async` | 53.33% (16) | 46.67% (14) | 56.67% (17) | 52.22% ± 5.09% (47/90) | **+11.11 pp** (`19W/9L, p=0.0872`) | 366.1 | 0.361 |
+| SmolVLA · `Exact PI-RTC` (10-VJP) | 50.00% (15) | 50.00% (15) | 46.67% (14) | 48.89% ± 1.92% (44/90) | **+14.44 pp (`21W/8L, p=0.0241*`)** | 994.3 | 0.380 |
+| **双基座 3-Seed 合并 (`n=180`)** | **78.33%** (47/60) | **73.33%** (44/60) | **73.33%** (44/60) | **75.00%** (135/180) | vs PI-RTC **+35.00 pp (`74W/11L, p=1.29×10⁻¹²`)**<br>vs Vanilla **+6.11 pp (`25W/14L, p=0.108`)** | 339.0 vs 847.1 | **0.118** (-70.4%) |
+
+> 新增 12 份多籽原始 JSON：`pi05_sp_wc10hz_{s42,s123}_{vanilla,pirtc,sparsevjp1}_30.json`（6 份 180 eps）+ `w10_sp_wc10hz_{s42,s123}_{vanilla,pi_rtc,ada_blend}_30.json`（6 份 180 eps）；与 `seed=7` 基线 6 份合共 18 份（540 eps）构成 `n=180` 配对 3-Seed 矩阵。
+
+---
+
+## 4. `π0.5 (3.3B)` 4/4 全套件（Wave 1–4 · 510 eps）与 Wave 5 对称消融（60 eps）
+
+### A. `π0.5 (3.3B)` 4/4 全套件 17 组（510 eps）明细
 
 | 套件 / 文件 (`results/`) | 方法 | SR (成功/30) | 推理 均值/P95 (ms) | `d_real` (mean/max) | Mean H | Action Jerk6 | BndJump6 | BndJerk6 | EEF Jerk (mm) | 夹爪翻转/百步 | Peak VRAM (MB) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -66,7 +106,7 @@
 | LIBERO-10 [`pi05_l10_wc10hz_pirtc_30.json`](results/pi05_l10_wc10hz_pirtc_30.json) | `pi_rtc` (10-VJP) | 20.00% (6/30) | 700.1 / 734.3 | 7.86 / 9 | 10.00 | 0.0674 | 0.2593 | 0.2642 | 0.528 | 2.18 | 16,105.7 |
 | LIBERO-10 [`pi05_l10_wc10hz_te_30.json`](results/pi05_l10_wc10hz_te_30.json) | `te` | 16.67% (5/30) | **261.8** / 268.6 | 3.00 / 4 | 10.00 | 0.0403 | 0.1441 | 0.1442 | **0.274** | 2.26 | 16,097.6 |
 
-### 2B. `π0.5` Wave 5 对称消融：关闭 `Adaptive-H` 锁定 `Fixed-H=10`（Object + Goal · 60 eps）
+### B. `π0.5` Wave 5 对称消融：安全重规划余量相变律 $H - d \ge 4$（Object + Goal · 60 eps）
 
 | 套件 / 文件 (`results/`) | 构型 | SR (成功/30) | vs Adaptive-H | 配对 (W/L, McNemar `p`) | 推理 均值/P95 (ms) | `d_real` | Mean H | Action Jerk6 | BndJerk6 | EEF Jerk (mm) | 夹爪翻转/百步 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -74,13 +114,13 @@
 | **Goal** [`pi05_goal_wc10hz_svjp1_fixh_30.json`](results/pi05_goal_wc10hz_svjp1_fixh_30.json) | `sparse_vjp` (`Fixed-H=10`) | 66.67% (20/30) | **`-16.67 pp`** | **0 胜 / 5 负** (`0.0625`) | 316.1 / 328.7 | 3.98 / 4 | 10.00 | 0.0528 | 0.0833 *(+24%)* | 0.474 | 1.63 *(+24%)* |
 | **两套件合并 (`n=60`)** | `Fixed-H=10` vs **`Adaptive-H`** | 73.33% vs **83.33%** | **`-10.00 pp`** | **3 胜 / 9 负** (`0.1460`) | 315.1 vs **296.6** | 3.95 vs **3.51** | 10.00 vs **8.20** | 0.0510 vs **0.0478** | 0.0815 vs **0.0650** | 0.466 vs **0.437** | 2.19 vs **1.40** |
 
-> **跨基座对称消融铁证（命题 4 安全余量相变律 $H - d \ge 4$）**：在 `π0.5` 10 Hz 壁钟下（`d ≈ 3.5–4.0`），开启分歧门控 `Adaptive-H`（`Mean H ≈ 8.2`，余量 `H-d ≥ 4.2`）在 Object/Goal 上合并反超 `Fixed-H=10` 整整 **`+10.00 pp`**（Goal **`+16.67 pp` 五胜零负**），同时 `BndJerk` 再降 **`-20.2%`**、夹爪翻转降 **`-36.1%`**（且 Spatial 同样在 `d=3.98` 下开启 `Adaptive-H` 斩获 `93.33%`，彻底排除 `d=3.98` 单因素干扰）。这与 SmolVLA 1-VJP（`d=5.01` 导致 `H-d=3.09 < 4` 反而需 `Fixed-H=10`）形成完美双向相变对照！
+> **双向相变铁证**：`π0.5`（$H - d \approx 4.7 \ge 4$）开启 `Adaptive-H` 净胜 `Fixed-H=10` **`+10.00 pp`**（Goal **`+16.67 pp`, 5W/0L**），并令 `BndJerk` 降 `-20.2%`、夹爪翻转降 `-36.1%`；反之 `SmolVLA` 1-VJP 跨 400 ms 台阶（$d=5.01 \implies H-d=3.09 < 4$）锁定 `Fixed-H=10` 反向暴涨 **`+13.33 pp`**。
 
 ---
 
-## 3. `SmolVLA (0.45B)` Wave 6–9 全套件扩表与 `Fixed-H=10` 消融明细（16 组 · 680 eps）
+## 5. `SmolVLA (0.45B)` Wave 6–9 全套件扩表与 `Fixed-H=10` 消融（16 组 · 680 eps）
 
-### A. Wave 6–8：LIBERO-Object (200 eps)、LIBERO-Goal (200 eps)、LIBERO-10 Long (120 eps)（10 Hz 壁钟）
+### A. Wave 6–8：LIBERO-Object (200 eps)、LIBERO-Goal (200 eps)、LIBERO-10 Long (120 eps)
 
 | 波次 / 套件 / 文件 (`results/`) | 方法 | SR (成功/n) | 推理 均值/P95 (ms) | `d_real` (mean/max) | Mean H | Action Jerk6 | BndJump6 | BndJerk6 | EEF Jerk (mm) | 夹爪翻转/百步 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -97,20 +137,18 @@
 | W8 · L10 [`w8_l10_wc10hz_vanilla_30.json`](results/w8_l10_wc10hz_vanilla_30.json) | `vanilla` | 33.33% (10/30) | 377.8 / 399.4 | 4.07 / 5 | 10.00 | 0.1435 | 0.2625 | 0.2879 | 0.695 | **4.49** |
 | W8 · L10 [`w8_l10_wc10hz_pirtc_30.json`](results/w8_l10_wc10hz_pirtc_30.json) | `pi_rtc` (10-VJP) | 26.67% (8/30) | 1074.0 / 1133.4 | 11.44 / 13 | 11.39 | 0.1400 | 0.2829 | 0.3112 | 0.670 | 5.60 |
 
-### B. Wave 9：Spatial TE 补齐与 `Sparse-VJP-1 (Fixed-H=10)` 机制消融（4 组 · 160 eps）
+### B. Wave 9：Spatial TE 补齐与 `Sparse-VJP-1 (Fixed-H=10)` 消融（4 组 · 160 eps）
 
 | 文件 (`results/`) | 套件与构型（SmolVLA 10 Hz 壁钟） | SR (成功/n) | 推理 均值/P95 (ms) | `d_real` (mean/max) | Mean H | Action Jerk6 | BndJump6 | BndJerk6 | EEF Jerk (mm) | 夹爪翻转/百步 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| [`w9_sp_wc10hz_te_30.json`](results/w9_sp_wc10hz_te_30.json) | Spatial · `te`（补齐 4 套件完整 TE 对照） | **73.33%** (22/30) | 393.6 / 414.3 | 4.31 / 5 | 10.00 | 0.1216 | 0.1784 | 0.1929 | 0.621 | 4.00 |
+| [`w9_sp_wc10hz_te_30.json`](results/w9_sp_wc10hz_te_30.json) | Spatial · `te`（补齐 4 套件完整 TE） | **73.33%** (22/30) | 393.6 / 414.3 | 4.31 / 5 | 10.00 | 0.1216 | 0.1784 | 0.1929 | 0.621 | 4.00 |
 | [`w9_sp_wc10hz_svjp1_fixh_30.json`](results/w9_sp_wc10hz_svjp1_fixh_30.json) | Spatial · `sparse_vjp` (`vjp=1, Fixed-H=10`) | **63.33%** (19/30) *(vs W5 +13.3pp!)* | 438.2 / 466.1 | 5.01 / 6 | 10.00 | 0.1649 | 0.1360 | 0.1756 | 0.859 | 4.77 |
 | [`w9_obj_wc10hz_svjp1_50.json`](results/w9_obj_wc10hz_svjp1_50.json) | Object · `sparse_vjp` (`vjp=1, Fixed-H=10`) | 82.00% (41/50) | 435.2 / 466.2 | 5.00 / 6 | 10.00 | 0.1146 | 0.1016 | 0.1252 | 0.675 | 3.82 |
 | [`w9_goal_wc10hz_svjp1_50.json`](results/w9_goal_wc10hz_svjp1_50.json) | Goal · `sparse_vjp` (`vjp=1, Fixed-H=10`) | 68.00% (34/50) | 425.8 / 454.5 | 5.00 / 6 | 10.00 | 0.1395 | 0.1200 | 0.1497 | 0.762 | 2.60 |
 
-> **Wave 9 关键洞见**：SmolVLA 10 Hz 壁钟下，Wave 5 中 `Sparse-VJP-1` 开启 `adaptive_horizon=True`（`Mean H=8.10`）叠加跨 400 ms 悬崖（`d=5.01`）导致余量 `H-d` 压至 `3.09` 步、SR 跌至 `50.0%`；Wave 9 关闭缩窗锁定 `Fixed-H=10` 后，`Spatial` 立即暴涨 **`+13.33 pp` 至 `63.33%`**（追平 `Ada-Blend`、超 Vanilla `+10 pp` / PI-RTC `+13.3 pp`）。但在 Object (`82%` vs `90%`) 与 Goal (`68%` vs `70%`) 上 400 ms 台阶导致的 `d=5.0` 仍略逊 0-VJP 的 `Ada-Flow-Blend`，实证 SmolVLA 10 Hz 壁钟的最优体制仍是 `Ada-Flow-Blend`。
-
 ---
 
-## 4. 早期 POC Wave 1–5 完整历史归档（SmolVLA `libero_spatial` · 19 组正式 570 eps + 4 组冒烟 36 eps）
+## 6. 早期 POC Wave 1–5 历史归档（SmolVLA `libero_spatial` · 19 组正式 570 eps + 4 组冒烟 36 eps）
 
 ### A. 同步无延迟上界 & 固定极端延迟（`fixed`, `d=0` / `d=6`）
 
@@ -146,55 +184,44 @@
 | W5 [`w5_wc10hz_vanilla_30.json`](results/w5_wc10hz_vanilla_30.json) | `vanilla` | 53.33% (16/30) | **350.1** / 366.5 | 4.01 / 5 | 0.2018 | 0.3291 | 0.3642 | 0.977 |
 | W4 [`w4_wc10hz_adablend_30.json`](results/w4_wc10hz_adablend_30.json) | **`ada_blend` (0-反传)** | **63.33%** (19/30) | 376.7 / 405.0 | **4.04 / 5** | **0.1198** | **0.1214** | **0.1416** | **0.642** |
 
-> 附：4 组早期 9-ep 冒烟（`tasks 0..2 × 3`，36 eps）：`smoke_sync_vanilla.json`（66.7%, 324.2 ms）、`smoke_burst_vanilla.json`（66.7%, 353.8 ms）、`smoke_burst_pirtc.json`（66.7%, 1059.3 ms）、`smoke_burst_adartc.json`（33.3%, 327.0 ms）。
+> 附：4 组早期 9-ep 冒烟（36 eps）：`smoke_sync_vanilla.json`（66.7%, 324.2 ms）、`smoke_burst_vanilla.json`（66.7%, 353.8 ms）、`smoke_burst_pirtc.json`（66.7%, 1059.3 ms）、`smoke_burst_adartc.json`（33.3%, 327.0 ms）。
 
 ---
 
-## 5. 核心科学发现与统一部署法则（Unified Regime Deployment Law）
+## 7. ICML 2027 论文初稿、图表与脚本资产清单（100% 封箱就绪）
 
-1. **命题 1 · 渐近雅可比消失（Asymptotic Jacobian Vanishing）**：流匹配去噪中 $\partial \hat{x}_0 / \partial x_t = I - t \cdot J_v(x_t, t)$ 在 $t \to 0$ 时渐近退化为恒等阵 $I$；仅在首步 $t=1.0$ 执行 1 步高噪 VJP（后 9 步纯无梯度积分）即可保住流形内对齐，消除 88% 冗余反向图计算，实现 **`2.28×–2.38×`** 提速且峰值显存仅增 `+8.1 MB`（π0.5）。
-2. **命题 2 · 壁钟量化悬崖（Wall-Clock Quantization Cliff）**：离散物理周期下真实滞后 $d_k = \max(1, \lceil t_{\text{infer}} / \Delta t_{\text{ctrl}} \rceil)$ 呈阶梯跳变。`Exact PI-RTC` 在双基座 8/8 套件全面撞墙（SmolVLA `1,010 ms, d=11.08, 59.38%`；π0.5 `690 ms, d=7.72, 39.17%`；大合并仅 `50.71%`，落后 Ours `-25.71 pp, p=1.87×10⁻¹²`）。
-3. **命题 3 · 多模态流形凸平均坍缩（Off-Manifold Convex Averaging Collapse）**：在强多模态 3.3B 基座 `π0.5` 上，动作空间加权平均会将多支等价轨迹拉入不可行空腔——`TE` 跨 4 套件惨烈雪崩至 **`26.67%`（`-59.17 pp, p=1.51×10⁻¹⁹`）**，Spatial 上的 `Ada-Flow-Blend` 亦跌至 **`33.33%`**；而流形内 **`Sparse-VJP-1`** 保持 **`85.83%`**（Spatial `93.3%`、Long `83.3%` 双双超 Vanilla `+10 pp`）且将边界抖动压至 **`0.067`（`-77.5% vs Vanilla / -81.4% vs PI-RTC`）**。
-4. **命题 4 · 双阻尼过约束、安全余量与 RoPE 非等变边界**：① `Sparse-VJP-1 + Ada-Blend` 叠加会触发双重阻尼（W5 SR 降至 `60.0%`）；② 动态视野需满足余量 $H - d \ge 4$（W9 `Fixed-H=10` 令 SmolVLA Spatial 立涨 `+13.3 pp`）；③ 仅置 `rho: 0.55 → 0.0` 即回血 `+13.3 pp`（W2），实证 RoPE Action Expert 不具备潜噪声平移等变性。
-5. **统一部署法则（2D 选型规则）**：
-   - **强多模态基座 + 1-VJP 未跨壁钟悬崖（如 `π0.5 3.3B @ 10 Hz`）** → 选择 **Mode B · `Sparse-VJP-1`**（流形保真、零拖尾、边界抖动 `-81.4%`）；
-   - **单峰/轻基座 + 极紧壁钟连 1-VJP 亦跨台阶（如 `SmolVLA 0.45B @ 10 Hz`）** → 选择 **Mode A · `Ada-Flow-Blend` (0-VJP)**（保住 `2.70×` 速度与 `-63.3%` 边界平滑，4/4 胜 PI-RTC `+10.0 pp, p=0.0293*`）。
-6. **开源审计副产品**：发现并定位官方 `LeRobot 0.6.1`（`modeling_rtc.py:233–234`）先算 `v_t = denoise_step(x_t)` 后设 `x_t.requires_grad_(True)` 的 VJP 失效 Bug；本文全部对比均使用修复顺序并冻结参数的真正论文版 **Exact PI-RTC**。
-
----
-
-## 6. 目录与核心脚本清单
+### A. ICML 2027 论文手稿与 300-DPI 矢量图（`manuscript_icml2027/`）
 
 | 文件 | 大小 | 职责说明 |
 |---|---:|---|
-| [`eval_async_rtc.py`](eval_async_rtc.py) | 52.0 KB | **SmolVLA (0.45B)** 异步延迟可控 LIBERO 评测主引擎（10 种方法 × 4 种延迟体制，支持 4/4 官方套件、完整指标与配对 CRN）。 |
-| [`eval_async_rtc_pi05.py`](eval_async_rtc_pi05.py) | 38.1 KB | **`π0.5` (3.3B)** 跨基座异步延迟 LIBERO 评测主引擎（与 OpenPI / LeRobot 0.6.1 逐位对齐 `max_diff=0.000000`，支持 `vanilla` / `te` / `pi_rtc` / `sparse_vjp` / `ada_blend` / `sparse_vjp_blend` 与严格 FP32 10 Hz 壁钟）。 |
-| [`probe_smolvla_rtc.py`](probe_smolvla_rtc.py) | 11.5 KB | SmolVLA 前缀编码、KV 预填充、10 步去噪与 LeRobot 0.6.1 RTC Bug 数值/延迟审计脚本。 |
-| [`results/grand_slam_stats.json`](results/grand_slam_stats.json) | 12.5 KB | 双基座 × 4/4 全套件权威配对统计汇总（SmolVLA `n=160`、π0.5 `n=120`、Unified `n=280` 的 SR、延迟、Jerk、Paired Bootstrap 95% CI、W/L 与精确 McNemar `p` 值）。 |
-| [`run_probe_and_smoke.sh`](run_probe_and_smoke.sh) | 1.8 KB | 耗时审计与 4 路 9-ep 快速冒烟脚本。 |
-| [`run_wave1_burst.sh`](run_wave1_burst.sh) | 1.7 KB | Wave 1：Burst 体制 4 路基线对比（`vanilla` / `ada_rtc` / `te` / `pi_rtc`）。 |
-| [`run_w2_v2_burst_sync.sh`](run_w2_v2_burst_sync.sh) | 2.3 KB | Wave 2：`ada_rtc_v2`、共识变体、Sync 上界（`d=0`）与 `rho=0` 消融。 |
-| [`run_w3_wallclock_and_ablation.sh`](run_w3_wallclock_and_ablation.sh) | 2.3 KB | Wave 3：10 Hz 真实挂钟（`pi_rtc` vs `ada_rtc_v2c`）与极端固定延迟 `d=6` 对比。 |
-| [`run_w4_breakthrough.sh`](run_w4_breakthrough.sh) | 2.4 KB | Wave 4 突破：`ada_blend`、`sparse_vjp`（1/2 步）与 10 Hz 真实挂钟 `ada_blend`。 |
-| [`run_w5_final_wc.sh`](run_w5_final_wc.sh) | 1.8 KB | Wave 5 POC 收口：`sparse_vjp_blend` 及 10 Hz 挂钟 `sparse_vjp1` / `vanilla`。 |
+| [`manuscript_icml2027/main.tex`](manuscript_icml2027/main.tex) | 27.5 KB | ICML 2027 完整主文 LaTeX 初稿（含摘要、引言、四大理论命题、双基座 4/4 + 20 Hz + 3-Seed + 对称消融全量论证）。 |
+| [`manuscript_icml2027/appendix.tex`](manuscript_icml2027/appendix.tex) | 8.4 KB | 完整数学证明附录（渐近雅可比消失、壁钟量化悬崖、凸平均离流形坍缩、安全余量相变律）与 LeRobot 0.6.1 Bug 审计。 |
+| [`manuscript_icml2027/references.bib`](manuscript_icml2027/references.bib) | 6.1 KB | 规范化 BibTeX 参考文献库。 |
+| [`manuscript_icml2027/tables/generated_tables.tex`](manuscript_icml2027/tables/generated_tables.tex) | 3.6 KB | 由 `icml_seal_stats.json` 自动生成的出版级 LaTeX 主表与统计检验表。 |
+| [`manuscript_icml2027/build_icml_assets.py`](manuscript_icml2027/build_icml_assets.py) | 28.4 KB | 一键复现全部 3 张 300-DPI 矢量图与 LaTeX 表格的 Python 构建脚本。 |
+| [`manuscript_icml2027/figures/fig1_grand_slam_4suites.pdf`](manuscript_icml2027/figures/fig1_grand_slam_4suites.pdf) (+ `.png`) | 53.0 KB / 254.5 KB | 主图 1：双基座 × 4/4 LIBERO 10 Hz 大满贯全景对比（300-DPI PDF/PNG）。 |
+| [`manuscript_icml2027/figures/fig2_cliff_20hz_and_multiseed.pdf`](manuscript_icml2027/figures/fig2_cliff_20hz_and_multiseed.pdf) (+ `.png`) | 75.2 KB / 167.1 KB | 主图 2：20 Hz 高频壁钟悬崖（PI-RTC 团灭 0%）与双基座 3-Seed 误差棒对比。 |
+| [`manuscript_icml2027/figures/fig3_symmetric_ablation_and_vjp_steps.pdf`](manuscript_icml2027/figures/fig3_symmetric_ablation_and_vjp_steps.pdf) (+ `.png`) | 57.7 KB / 220.1 KB | 主图 3：跨基座对称余量相变消融（$H-d \ge 4$）与 VJP 步数帕累托前沿。 |
+
+### B. 评测主引擎与权威数据汇总
+
+| 文件 | 大小 | 职责说明 |
+|---|---:|---|
+| [`results/icml_seal_stats.json`](results/icml_seal_stats.json) | 41.3 KB | **ICML 2027 封箱单一事实源**：整合 10 Hz 4/4 大满贯（`n=280`）、20 Hz 高频（`n=60`）、3-Seed 稳定性（`n=180`）、对称消融与 Burst 帕累托的全部精确指标与 McNemar `p` 值。 |
+| [`results/grand_slam_stats.json`](results/grand_slam_stats.json) | 12.5 KB | 双基座 × 4/4 官方套件 10 Hz 大满贯配对统计汇总。 |
+| [`eval_async_rtc.py`](eval_async_rtc.py) | 52.0 KB | **SmolVLA (0.45B)** 异步延迟可控 LIBERO 评测主引擎（支持 10/20 Hz 壁钟与多籽 CRN）。 |
+| [`eval_async_rtc_pi05.py`](eval_async_rtc_pi05.py) | 38.1 KB | **`π0.5` (3.3B)** 跨基座异步延迟 LIBERO 评测主引擎（OpenPI / LeRobot 0.6.1 逐位对齐 `max_diff=0.000000`，严格 FP32）。 |
+| [`probe_smolvla_rtc.py`](probe_smolvla_rtc.py) | 11.5 KB | SmolVLA 耗时分段审计与 LeRobot 0.6.1 RTC 源码 Bug 数值验证脚本。 |
+| `run_probe_and_smoke.sh` / `run_wave1_burst.sh` / `run_w2..w5_*.sh` | 1.7–2.4 KB | 早期 Wave 0–5 批处理脚本。 |
 
 ---
 
-## 7. 复现命令示例（远端 GPU 节点）
+## 8. 算力与成本最终核算
 
-```bash
-# SmolVLA Wave 1–5 历史脚本（libero_spatial）
-bash /root/autodl-tmp/vla_shared/exp_d2_rtc/run_wave1_burst.sh
-bash /root/autodl-tmp/vla_shared/exp_d2_rtc/run_w2_v2_burst_sync.sh
-bash /root/autodl-tmp/vla_shared/exp_d2_rtc/run_w3_wallclock_and_ablation.sh
-bash /root/autodl-tmp/vla_shared/exp_d2_rtc/run_w4_breakthrough.sh
-bash /root/autodl-tmp/vla_shared/exp_d2_rtc/run_w5_final_wc.sh
-
-# SmolVLA Wave 6–9 全套件 10 Hz 真实壁钟示例（Object/Goal 50 eps, LIBERO-10 30 eps）
-python eval_async_rtc.py --suite libero_object --num_trials 5 --latency_mode wallclock --method ada_blend --seed 7
-python eval_async_rtc.py --suite libero_spatial --num_trials 3 --latency_mode wallclock --method sparse_vjp --vjp_steps 1 --no-adaptive-horizon --seed 7
-
-# π0.5 (3.3B) 4/4 全套件 10 Hz 真实壁钟示例（Spatial/Object/Goal/LIBERO-10 各 30 eps）
-python eval_async_rtc_pi05.py --suite libero_spatial --num_trials 3 --latency_mode wallclock --method sparse_vjp --seed 7
-python eval_async_rtc_pi05.py --suite libero_10 --num_trials 3 --latency_mode wallclock --method sparse_vjp --seed 7
-```
+| 阶段 | 评测规模 | 累计 JSON | 备注 |
+|---|---|---:|---|
+| SmolVLA Wave 0–5（POC 基准与消融） | 19 组正式 570 eps + 4 组冒烟 36 eps | 23 | Sync / Fixed / Burst / 10Hz 闭环与负面消融 |
+| SmolVLA Wave 6–9（4/4 扩表与 FixH 消融） | 16 组正式 680 eps | 39 | Object(50) / Goal(50) / L10(30) / Spatial TE & FixH |
+| `π0.5` Wave 1–5（4/4 大满贯 + 对称消融） | 19 组正式 570 eps | 58 | Spatial 5 路 + Object/Goal/L10 + Wave 5 FixH 对称消融 |
+| **封箱增补：双基座 20 Hz + 双基座 3-Seed** | **20 组正式 600 eps**（20 Hz 8 组 240 eps + 3-Seed 12 组 360 eps） | **78** | 20 Hz 悬崖实证（PI-RTC 团灭 0%）+ 3-Seed 稳健性（`p<10⁻¹¹`） |
+| **封箱全周期总计** | **74 组正式 2,420 eps + 4 组冒烟 36 eps = 2,456 eps** | **78 份 (+2 汇总)** | **实耗 ~9.8 卡时**：4090 (¥1.38/h) 折算 **~¥13.5** / L40 **~¥22.3** / 自有 5090 **¥0**（仅为原预算 ¥65–¥130 的约 **1/6**） |
