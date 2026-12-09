@@ -140,8 +140,14 @@ def apply_camera_shift(
         sim.forward()
         return orig_pos.copy(), orig_quat.copy()
 
-    # Compute workspace pivot along original camera optical axis at height pivot_z
-    t_hit = (pivot_z - float(orig_pos[2])) / min(-1e-3, float(orig_look_dir[2]))
+    # Compute workspace pivot along original camera optical axis at height pivot_z.
+    # For floor-level scenes (e.g. libero_object where orig_pos[2] ~ 0.65m < 0.92m),
+    # fall back to the actual workspace height (~0.65m below camera, clamped >= 0.02m)
+    # so t_hit stays strictly positive while tabletop scenes (orig_pos[2] ~ 1.61m) keep exact 0.92m.
+    eff_pivot_z = float(pivot_z)
+    if float(orig_pos[2]) <= eff_pivot_z + 0.15:
+        eff_pivot_z = max(0.02, float(orig_pos[2]) - 0.63)
+    t_hit = (eff_pivot_z - float(orig_pos[2])) / min(-1e-3, float(orig_look_dir[2]))
     pivot = orig_pos + t_hit * orig_look_dir
 
     # Spherical coordinates of orig_pos around pivot
