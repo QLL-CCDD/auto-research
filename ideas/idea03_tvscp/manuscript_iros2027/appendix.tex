@@ -1,5 +1,5 @@
 \appendix
-\section{Detailed Proof of Theorem~\ref{thm:fwer} and Sequential FWER Analysis}
+\section{Detailed Proof of Theorem 1 and Sequential FWER Analysis}
 \label{app:fwer_proof}
 
 \subsection{Why Frame-Level Conformal Prediction Suffers FWER Explosion}
@@ -8,9 +8,10 @@ Suppose a controller invokes a flow-matching VLA $T$ times during a manipulation
 \mathbb{P}\!\left(s_t^{\mathrm{test}} > \tilde{q}_{1-\alpha}\right) \le \alpha.
 \end{equation}
 Even under positive temporal autocorrelation with effective number of independent phases $T_{\mathrm{eff}} \in [4, 15]$, the episode-level family-wise error rate (FWER)—the probability that \emph{at least one} false alarm disrupts a healthy trajectory—inflates to
-\begin{equation}
-\mathrm{FWER}_{\mathrm{frame}} = \mathbb{P}\!\left(\max_{1\le t \le T} s_t^{\mathrm{test}} > \tilde{q}_{1-\alpha}\right) \approx 1 - (1-\alpha)^{T_{\mathrm{eff}}} \gg \alpha.
-\end{equation}
+\begin{align}
+\mathrm{FWER}_{\mathrm{frame}} &= \mathbb{P}\!\left(\max_{1\le t \le T} s_t^{\mathrm{test}} > \tilde{q}_{1-\alpha}\right) \nonumber \\
+&\approx 1 - (1-\alpha)^{T_{\mathrm{eff}}} \gg \alpha.
+\end{align}
 For $\alpha=0.10$ and $T_{\mathrm{eff}} \approx 5$--$8$, this predicts $41\%$--$57\%$ empirical trajectory FPR—matching our exact LIBERO measurements ($29.6\%$--$56.5\%$ across all 4 suites on SmolVLA, mean $38.24\%$; and $87.5\%$ online trigger rate on $\pi_{0.5}$ LIBERO-10).
 
 \subsection{Finite-Sample Proof of Theorem~\ref{thm:fwer} (TV-SCP)}
@@ -20,20 +21,22 @@ Define $M^{(i)} = \Phi(\tau^{(i)})$ for $i=1,\dots,n_{\mathrm{cal}}$ and $M^{\ma
 k = \lceil (n_{\mathrm{cal}}+1)(1-\alpha) \rceil, \qquad q_{1-\alpha} = \begin{cases} M_{(k)}, & k \le n_{\mathrm{cal}}, \\ +\infty, & k > n_{\mathrm{cal}}. \end{cases}
 \end{equation}
 By the standard rank lemma for exchangeable variables \citep{vovk2005algorithmic,angelopoulos2023conformal},
-\begin{equation}
-\mathbb{P}\!\left(M^{\mathrm{test}} > q_{1-\alpha}\right) = \mathbb{P}\!\left(\mathrm{rank}(M^{\mathrm{test}}) > k\right) \le \frac{n_{\mathrm{cal}}+1 - k}{n_{\mathrm{cal}}+1} \le \alpha.
-\end{equation}
+\begin{align}
+\mathbb{P}\!\left(M^{\mathrm{test}} > q_{1-\alpha}\right) &= \mathbb{P}\!\left(\mathrm{rank}(M^{\mathrm{test}}) > k\right) \nonumber \\
+&\le \frac{n_{\mathrm{cal}}+1 - k}{n_{\mathrm{cal}}+1} \le \alpha.
+\end{align}
 Since the online alarm triggers on $\tau^{\mathrm{test}}$ if and only if $\exists t\in[1, |\tau^{\mathrm{test}}|]$ such that $s_t^{\mathrm{test}} > q_{1-\alpha}$, which is logically equivalent to $M^{\mathrm{test}} > q_{1-\alpha}$, TV-SCP guarantees whole-episode $\mathrm{FWER} \le \alpha$ for arbitrary episode lengths $T$ and arbitrary intra-episode temporal dependence, without requiring any failure labels. $\square$
 
-\section{0\,ms Intrinsic Flow Curvature Derivation}
+\section{0 ms Intrinsic Flow Curvature Derivation}
 For a rectified flow \citep{lipman2023flowmatching} integrating $\mathrm{d}\mathbf{x}_\tau / \mathrm{d}\tau = v_\theta(\mathbf{x}_\tau, \tau \mid o_t)$ from $\tau=1$ to $\tau=0$ via $K$ uniform Euler steps ($\Delta \tau = 1/K$), the executed clean action chunk is
 \begin{equation}
 \mathbf{x}_0 = \mathbf{x}_1 - \frac{1}{K}\sum_{j=0}^{K-1} v_\theta(\mathbf{x}_{\tau_j}, \tau_j \mid o_t), \qquad \tau_j = 1 - \frac{j}{K}.
 \end{equation}
 Comparing $\mathbf{x}_0$ against the single-step linear extrapolation $\hat{\mathbf{x}}_0^{(1)} = \mathbf{x}_1 - v_\theta(\mathbf{x}_1, 1 \mid o_t)$ gives
-\begin{equation}
-c_{\mathrm{curv}}(t) = \left\|\hat{\mathbf{x}}_0^{(1)} - \mathbf{x}_0\right\|_2 = \left\|\frac{1}{K}\sum_{j=0}^{K-1}\!\big(v_\theta(\mathbf{x}_{\tau_j}, \tau_j \mid o_t) - v_\theta(\mathbf{x}_1, 1 \mid o_t)\big)\right\|_2.
-\end{equation}
+\begin{align}
+c_{\mathrm{curv}}(t) &= \left\|\hat{\mathbf{x}}_0^{(1)} - \mathbf{x}_0\right\|_2 \nonumber \\
+&= \left\|\frac{1}{K}\sum_{j=0}^{K-1}\!\big(v_\theta(\mathbf{x}_{\tau_j}, \tau_j \mid o_t) - v_\theta(\mathbf{x}_1, 1 \mid o_t)\big)\right\|_2.
+\end{align}
 Thus $c_{\mathrm{curv}}(t)$ directly measures the path-averaged velocity drift (second-order flow curvature) incurred during denoising. It uses only the already computed initial velocity $v_\theta(\mathbf{x}_1, 1 \mid o_t)$ and final chunk $\mathbf{x}_0$, costing strictly \textbf{0\,ms} extra inference time and zero extra VRAM.
 
 \section{Bit-Exact Non-Interference Audit and Compute Ledger}

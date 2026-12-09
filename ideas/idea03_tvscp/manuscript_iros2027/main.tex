@@ -43,7 +43,7 @@ We resolve all three gaps simultaneously through two synergistic insights: (1) e
 \section{Methodology}
 \label{sec:method}
 
-\subsection{0\,ms Intrinsic Flow Curvature Signal}
+\subsection{0 ms Intrinsic Flow Curvature Signal}
 During standard inference of a flow-matching VLA \citep{lipman2023flowmatching}, the action expert integrates $v_\theta(\mathbf{x}_\tau, \tau \mid o_t)$ from $\tau=1$ down to $\tau=0$ over $K$ Euler steps, yielding the executed action chunk $\mathbf{a}_t = \mathbf{x}_0$. On the very first integration step ($\tau=1$), the one-step linear Tweedie/Euler projection is $\hat{\mathbf{a}}_t^{(1)} = \mathbf{x}_1 - v_\theta(\mathbf{x}_1, 1 \mid o_t)$, which requires zero additional forward passes because $v_\theta(\mathbf{x}_1, 1 \mid o_t)$ is already computed. We define the \textbf{0\,ms flow curvature score}:
 \begin{equation}
 c_{\mathrm{curv}}(t) = \left\| \hat{\mathbf{a}}_t^{(1)} - \mathbf{a}_t \right\|_2.
@@ -53,10 +53,12 @@ On confident, well-supported demonstrations, rectified flow trajectories are nea
 
 \subsection{Time-Varying Sequential Conformal Prediction (TV-SCP)}
 To control false alarms over an entire episode of horizon $T$ using only $n_{\mathrm{cal}}$ held-out \emph{successful} calibration trajectories $\{\tau^{(1)}, \dots, \tau^{(n_{\mathrm{cal}})}\}$, we partition normalized episode progress $u = t / T_{\max} \in [0, 1]$ into $B$ phase bins. For each bin $b$ and signal channel $m$, we compute robust standardization statistics $(\mu_{b,m}, \sigma_{b,m})$ strictly on the calibration fold (zero test leakage) and form the standardized step score $s_t = \max_m (z_{t,m})$ (or L2-aggregated phase-normalized score). Each calibration trajectory $i$ is then summarized by its \textbf{whole-trajectory supremum}:
-\begin{equation}
-M^{(i)} = \max_{1 \le t \le T_i} s_t^{(i)}, \qquad q_{1-\alpha} = \mathrm{Quantile}\!\left(\{M^{(i)}\}_{i=1}^{n_{\mathrm{cal}}} \cup \{\infty\},\; \frac{\lceil (n_{\mathrm{cal}}+1)(1-\alpha) \rceil}{n_{\mathrm{cal}}+1}\right).
+\begin{align}
+M^{(i)} &= \max_{1 \le t \le T_i} s_t^{(i)}, \nonumber \\
+q_{1-\alpha} &= \mathrm{Quantile}\!\left(\{M^{(i)}\}_{i=1}^{n_{\mathrm{cal}}} \cup \{\infty\},\; \hat{p}_\alpha\right), \nonumber \\
+\hat{p}_\alpha &= \frac{\lceil (n_{\mathrm{cal}}+1)(1-\alpha) \rceil}{n_{\mathrm{cal}}+1}.
 \label{eq:tvscp_q}
-\end{equation}
+\end{align}
 At test time, an episode-level alarm fires at the first step $t$ where $s_t > q_{1-\alpha}$.
 
 \begin{theorem}[Finite-Sample Whole-Trajectory FWER Control]
@@ -120,7 +122,7 @@ We evaluate across all four official LIBERO suites \citep{liu2023libero} (\textt
 \subsection{4-Suite Offline Detection, FWER Control, and Unseen-Task LOTO}
 As shown in Table~\ref{tab:offline_4suites} and Figure~\ref{fig:offline}, \textbf{0\,ms TV-SCP} reaches a 4-suite mean AUROC of \textbf{0.9940} (\texttt{Spatial} $0.9964$, \texttt{Object} \textbf{$1.0000\pm 0.0000$}, \texttt{Goal} $0.9907$, \texttt{Long-10} $0.9890$) and satisfies $\mathrm{Emp\;FPR}\le 10\%$ on \textbf{4/4 suites} (mean $4.75\%$). By contrast, Frame-Conformal breaches the $\alpha=10\%$ bound on every single suite ($33.3\%$, $29.6\%$, $33.6\%$, $56.5\%$; mean $38.24\%$). Under \textbf{5-fold unseen-task LOTO}, visual OOD (SAFE-style) suffers catastrophic false alarms ($72\%$--$100\%$ FPR), whereas our purely intrinsic \textbf{Task-Agnostic 0\,ms TV-SCP} sustains \textbf{0.974 mean LOTO AUROC} (\texttt{Spatial} $1.000$, \texttt{Goal} $0.993$, \texttt{Object} $0.978$, \texttt{Long-10} $0.925$). Equal-length prefix truncation ($t\le 100/140$) further rules out episode-length confounding (e.g., \texttt{Object} reaches $0.966$ AUROC by $t=100$).
 
-\subsection{4-Suite Online Closed-Loop Recovery ($n=160$ Bit-Exact CRN)}
+\subsection{4-Suite Online Closed-Loop Recovery (\texorpdfstring{$n=160$}{n=160} Bit-Exact CRN)}
 Table~\ref{tab:online_4suites} and Figure~\ref{fig:online} demonstrate why theoretical FWER control translates directly into physical manipulation performance:
 \begin{itemize}
     \item \textbf{FWER Violation Hurts in Closed Loop:} \texttt{Static Frame-Conformal} degrades SR across all 4 suites, dropping pooled SR from $70.62\%$ to \textbf{59.38\% ($-11.25$\,pp, $7$W/$25$L, $p=0.0021$)}, including a $-27.5$\,pp crash on \texttt{LIBERO-Object} ($p=0.0034$). \texttt{Early-Stop} drops SR to $61.88\%$ ($-8.75$\,pp, $0$W/$14$L, $p=0.00012$).
@@ -128,7 +130,7 @@ Table~\ref{tab:online_4suites} and Figure~\ref{fig:online} demonstrate why theor
     \item \textbf{Beating the $8\times$ Compute Ceiling on Precision Tasks:} On \texttt{LIBERO-Goal}, indiscriminate \texttt{Always-BoN} ($1.92\times$ latency) actually drops below Vanilla ($77.5\%$ vs.\ $82.5\%$), whereas our selective \textbf{Two-Tier 0\,ms} ($1.19\times$) achieves the highest SR of \textbf{85.0\%} ($+7.5$\,pp over Always-BoN).
 \end{itemize}
 
-\subsection{Cross-Backbone Validation on 3.3B $\pi_{0.5}$ (Long-Horizon LIBERO-10)}
+\subsection{Cross-Backbone Validation on 3.3B \texorpdfstring{$\pi_{0.5}$}{pi0.5} (Long-Horizon LIBERO-10)}
 To validate architecture-agnostic generalization, we run the identical 0\,ms TV-SCP pipeline on the $7.3\times$ larger \textbf{$\pi_{0.5}$ (3.3B)} backbone on long-horizon \texttt{LIBERO-10} (80 offline trajectories, 20-fold CV, 5-fold LOTO, and $6\times 40$ paired CRN closed-loop episodes). Despite extreme class imbalance due to $\pi_{0.5}$'s high baseline proficiency ($76/80 = 95.0\%$ offline SR, only 4 failure trajectories), four findings generalize cleanly across scale:
 \begin{enumerate}
     \item \textbf{0\,ms Offline Superiority \& 4/4 FWER Compliance:} \textbf{0\,ms TV-SCP} achieves \textbf{0.9599 AUROC} and \textbf{0.8777 AUPRC}, outperforming SAFE-style VLM-OOD ($0.9497$ AUROC / $0.7484$ AUPRC, $+12.93$\,pp AUPRC) while strictly obeying $\mathrm{Emp\;FPR}\le\alpha$ across \emph{all four} nominal levels ($\alpha=5\%$: $1.8\%$ FPR / $78.8\%$ TPR vs.\ SAFE $27.5\%$ TPR [$+51.3$\,pp]; $\alpha=10\%$: $7.5\%$ FPR / $85.0\%$ TPR vs.\ SAFE $55.0\%$ TPR [$+30.0$\,pp]; $\alpha=15\%$: $12.2\%$; $\alpha=20\%$: $15.5\%$).
@@ -149,5 +151,8 @@ Prior runtime safety work spans conformal LLM task planners \citep{ren2023knowno
 
 \bibliographystyle{plainnat}
 \bibliography{references}
+
+\clearpage
+\input{appendix.tex}
 
 \end{document}

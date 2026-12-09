@@ -56,10 +56,11 @@ In addition, our open-source code audit uncovers an unreported implementation bu
 \section{Preliminaries and Causal Wall-Clock Execution}
 \label{sec:prelim}
 Let $\mathbf{a} = [a_0, \dots, a_{C-1}] \in \mathbb{R}^{C \times d_a}$ denote an action chunk of horizon $C$ (here $C=50$, $d_a=7$). A flow-matching VLA \citep{lipman2023flowmatching,liu2023rectifiedflow} transports Gaussian noise $\mathbf{x}_1 \sim \mathcal{N}(0, I)$ to a clean action chunk $\mathbf{x}_0$ by integrating the learned velocity field $v_\theta(\mathbf{x}_t, t \mid o)$ from $t=1$ down to $t=0$ over $K=10$ Euler steps with $\Delta t = 1/K$:
-\begin{equation}
-\mathbf{x}_{t-\Delta t} = \mathbf{x}_t - \Delta t \, v_\theta(\mathbf{x}_t, t \mid o), \qquad \hat{\mathbf{x}}_0(\mathbf{x}_t, t) = \mathbf{x}_t - t \, v_\theta(\mathbf{x}_t, t \mid o).
+\begin{align}
+\mathbf{x}_{t-\Delta t} &= \mathbf{x}_t - \Delta t \, v_\theta(\mathbf{x}_t, t \mid o), \nonumber \\
+\hat{\mathbf{x}}_0(\mathbf{x}_t, t) &= \mathbf{x}_t - t \, v_\theta(\mathbf{x}_t, t \mid o).
 \label{eq:flow_euler}
-\end{equation}
+\end{align}
 In asynchronous execution, while the robot executes actions from the active chunk $\mathbf{a}^{\mathrm{prev}}$ starting at step $k$, a new inference call is dispatched on observation $o_k$ and completes after physical duration $t_{\mathrm{infer}}$. Under exact causal wall-clock scheduling, the robot continues executing committed actions from $\mathbf{a}^{\mathrm{prev}}$ for $d_k = \max(1, \lceil t_{\mathrm{infer}}/\Delta t_{\mathrm{ctrl}}\rceil)$ steps; if the active buffer is exhausted before the new chunk arrives, the robot holds its last valid pose (\emph{control starvation}). Upon arrival at step $k+d_k$, the first $d_k$ entries of the newly predicted chunk overlap with already executed actions (the \emph{frozen prefix}), and indices $[d_k, d_k+H)$ become the next execution window.
 
 Exact PI-RTC \citep{black2025rtc} steers every denoising step $t\in\{1, 0.9, \dots, 0.1\}$ toward the frozen prefix $\mathbf{a}^{\mathrm{prev}}_{[s:s+d]}$ using pseudoinverse guidance \citep{chung2023dps}:
@@ -161,7 +162,7 @@ We evaluate on all four official LIBERO suites \citep{liu2023libero} (\texttt{Sp
     \label{fig:grand_slam}
 \end{figure*}
 
-\subsection{Main Results: Dual-Backbone 4/4 LIBERO Grand Slam (10\,Hz)}
+\subsection{Main Results: Dual-Backbone 4/4 LIBERO Grand Slam (10 Hz)}
 Table~\ref{tab:grand_slam} and Figure~\ref{fig:grand_slam} summarize our primary 280-episode paired CRN evaluation under 10\,Hz real wall-clock execution ($\Delta t_{\mathrm{ctrl}}=100$\,ms):
 \begin{itemize}
     \item \textbf{Unified Regime Dominance ($n=280$):} Our unified protocol achieves \textbf{76.43\% (214/280)} pooled SR, surpassing Exact PI-RTC ($50.71\%$) by \textbf{$+25.71$\,pp} ($91$W/$19$L, $p=1.87\times 10^{-12}$) and Temporal Ensemble ($51.79\%$) by \textbf{$+24.64$\,pp} ($84$W/$15$L, $p=8.22\times 10^{-13}$), while outperforming Vanilla Async ($73.21\%$) by $+3.21$\,pp with $63.3\%$--$81.4\%$ lower boundary jerk.
@@ -169,7 +170,7 @@ Table~\ref{tab:grand_slam} and Figure~\ref{fig:grand_slam} summarize our primary
     \item \textbf{SmolVLA (0.45B) ($n=160$):} \textbf{Ada-Flow-Blend} (0-VJP, $374.1$\,ms, $2.70\times$ faster than PI-RTC) beats Exact PI-RTC on \textbf{4/4 suites} ($69.38\%$ vs.\ $59.38\%$, $+10.00$\,pp, $32$W/$16$L, $p=0.0293$) and reduces boundary jerk by \textbf{$-63.3\%$} ($0.119$ vs.\ $0.324$).
 \end{itemize}
 
-\subsection{20\,Hz High-Frequency Wall-Clock Cliff and Multi-Seed Stability}
+\subsection{20 Hz High-Frequency Wall-Clock Cliff and Multi-Seed Stability}
 \label{sec:20hz_ms}
 To test whether our conclusions hold under tighter physical control frequencies and across random seeds, Table~\ref{tab:20hz_multiseed} and Figure~\ref{fig:cliff_ms} evaluate both backbones at \textbf{20\,Hz ($\Delta t_{\mathrm{ctrl}}=50$\,ms)} and across \textbf{3 independent seeds ($\{7, 42, 123\}$, $n=90$ paired CRN episodes per backbone; $n=180$ pooled)}.
 At 20\,Hz on $\pi_{0.5}$ Spatial, Exact PI-RTC's latency ($693.0$\,ms) pushes delay to $d_{\mathrm{real}}=14.94 > H=10$, driving success rate to \textbf{0.0\% (0/30)}—exact confirmation of Proposition~\ref{prop:cliff}—while TE collapses to $6.7\%$ (2/30). \textbf{Sparse-VJP-1} sustains \textbf{50.0\% (15/30)} ($+50.0$\,pp over PI-RTC, $15$W/$0$L, $p=6.10\times 10^{-5}$; $+43.3$\,pp over TE, $14$W/$1$L, $p=0.00098$) at $2.22\times$ lower latency ($311.8$\,ms, $d=7.00$) while reducing boundary jerk by $-76.5\%$ vs.\ Vanilla ($0.110$ vs.\ $0.469$). On SmolVLA at 20\,Hz, Exact PI-RTC similarly collapses to $30.0\%$ ($987.7$\,ms, $d=21.74$, \texttt{BndJerk} $0.496$), while \textbf{Ada-Flow-Blend} achieves $46.7\%$ ($+16.7$\,pp over PI-RTC, $2.63\times$ faster) with the lowest boundary jerk across all controllers ($0.194$, $-60.9\%$ vs.\ PI-RTC). Pooled across both backbones at 20\,Hz ($n=60$), our unified regime reaches \textbf{48.33\% (29/60)}, beating Exact PI-RTC ($15.00\%$) by \textbf{$+33.33$\,pp ($26$W/$6$L, $p=0.00054$)} and TE ($35.00\%$) by $+13.33$\,pp.
@@ -207,5 +208,8 @@ We demonstrated that physical wall-clock coupling exposes a fundamental double f
 
 \bibliographystyle{plainnat}
 \bibliography{references}
+
+\clearpage
+\input{appendix.tex}
 
 \end{document}
