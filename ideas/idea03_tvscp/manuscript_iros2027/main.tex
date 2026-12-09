@@ -1,0 +1,140 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.8in]{geometry}
+\usepackage{times}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{natbib}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\title{\textbf{Zero-Overhead Sequential Conformal Failure Detection and Two-Tier Recovery for Flow-Matching Vision-Language-Action Policies}}
+
+\author{Anonymous IROS / NeurIPS 2027 Submission}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Deploying generalist Vision-Language-Action (VLA) policies reliably in long-horizon manipulation requires detecting execution failures early and intervening without degrading nominal trajectories. Yet existing runtime monitors suffer from three structural bottlenecks: (i) training auxiliary failure classifiers, random network distillation modules, or world models incurs extra training data (often failure labels) and inference latency; (ii) frame-level conformal alarms suffer severe family-wise error rate (FWER) inflation over long trajectories ($29.6\%$--$56.5\%$ empirical FPR at target $\alpha=10\%$), causing closed-loop interventions to significantly \emph{harm} success rates across all 4 LIBERO suites ($-11.25$\,pp, $p=0.0021$); and (iii) visual out-of-distribution (OOD) detectors (e.g., SAFE-style VLM features) collapse on unseen tasks ($72\%$--$100\%$ FPR under Leave-Two-Tasks-Out evaluation).
+We introduce \textbf{Time-Varying Sequential Conformal Prediction (TV-SCP)} paired with \textbf{Two-Tier Zero-Training Recovery}. First, we extract a strictly \textbf{0\,ms} intrinsic uncertainty signal directly from a single flow-matching ODE denoising pass—the \emph{flow curvature / straightness residual} combined with inter-chunk divergence and kinematic stall—requiring zero failure trajectories, zero auxiliary networks, and zero extra forward passes. Second, we calibrate phase-conditioned trajectory suprema on successful rollouts alone, guaranteeing finite-sample whole-trajectory $\mathrm{FWER}\le\alpha$. Third, we couple a lightweight step-level curvature-gated KV-reused Medoid Best-of-$N$ (Tier-1) with strict $\alpha=0.05$ TV-SCP Safe-Anchor Retract (Tier-2). Across all 4 official LIBERO suites (320 offline trajectories + 160 bit-exact CRN closed-loop episodes, $0/149$ untriggered bit-exact diff), 0\,ms TV-SCP achieves \textbf{0.9940 mean AUROC} ($1.0000$ on LIBERO-Object), strictly controls trajectory FPR $\le 10\%$ on 4/4 suites (mean $4.75\%$ vs.\ Frame-Conformal $38.24\%$), generalizes zero-shot to unseen tasks ($0.974$ mean LOTO AUROC), and improves closed-loop SR by \textbf{$+15.00$\,pp} over Static Frame-Conformal ($p=0.00054$) and \textbf{$+12.50$\,pp} over Early-Stop ($p=0.0022$) while saving $63.8\%$ Best-of-$N$ calls relative to Always-BoN—even beating Always-BoN ($1.92\times$) by $+7.5$\,pp on LIBERO-Goal at $1.19\times$ cost.
+\end{abstract}
+
+\section{Introduction}
+Flow-matching Vision-Language-Action (VLA) models \citep{shukor2025smolvla,pi05_2025} excel at multi-task visuomotor manipulation, yet remain susceptible to silent execution failures such as missed grasps, contact deadlocks, and subtle object slips. Recent runtime failure detection frameworks rely on either supervised failure probes over VLM hidden states \citep{gu2025safe}, auxiliary out-of-distribution random network distillation (RND) modules with multi-sample action entropy \citep{romer2025fiper}, or learned action-conditioned world models \citep{zhang2026foresight}. While promising, these approaches leave three critical deployment gaps unresolved:
+\begin{enumerate}
+    \item \textbf{Inference and training overhead:} Running extra world models or $N$-sample entropy rollouts at every decision step adds prohibitive latency on top of already expensive VLA forward passes, and training supervised failure classifiers requires collecting failure data that rarely transfers across novel tasks.
+    \item \textbf{Sequential FWER explosion kills closed-loop recovery:} Applying static frame-level conformal thresholds \citep{vovk2005algorithmic,angelopoulos2023conformal} sequentially across $T=20$--$50$ replanning chunks per episode violates exchangeability across time and inflates episode-level false positive rates far above $\alpha$ ($38.24\%$ average FPR at $\alpha=10\%$). As we prove empirically in closed-loop bit-exact Common Random Numbers (CRN) rollouts, false alarms disrupt healthy trajectories and make Static Frame-Conformal \emph{significantly worse} than doing nothing ($-11.25$\,pp across 4 LIBERO suites, $p=0.0021$).
+    \item \textbf{Visual OOD collapses on unseen tasks:} Detectors anchored to task-specific visual embeddings (SAFE-style VLM features) mistake novel task visuals for anomalies under Leave-Two-Tasks-Out (LOTO) evaluation ($72\%$--$100\%$ FPR).
+\end{enumerate}
+
+We resolve all three gaps simultaneously through two synergistic insights: (1) every flow-matching VLA already reveals its internal epistemic stress \emph{for free (0\,ms)} inside its single standard ODE denoising rollout via \emph{flow straightness/curvature deviation}; and (2) calibrating phase-normalized trajectory suprema over successful rollouts alone provides rigorous whole-episode FWER control, unlocking a safe, compute-frugal Two-Tier closed-loop recovery protocol.
+
+\section{Methodology}
+\label{sec:method}
+
+\subsection{0\,ms Intrinsic Flow Curvature Signal}
+During standard inference of a flow-matching VLA \citep{lipman2023flowmatching}, the action expert integrates $v_\theta(\mathbf{x}_\tau, \tau \mid o_t)$ from $\tau=1$ down to $\tau=0$ over $K$ Euler steps, yielding the executed action chunk $\mathbf{a}_t = \mathbf{x}_0$. On the very first integration step ($\tau=1$), the one-step linear Tweedie/Euler projection is $\hat{\mathbf{a}}_t^{(1)} = \mathbf{x}_1 - v_\theta(\mathbf{x}_1, 1 \mid o_t)$, which requires zero additional forward passes because $v_\theta(\mathbf{x}_1, 1 \mid o_t)$ is already computed. We define the \textbf{0\,ms flow curvature score}:
+\begin{equation}
+c_{\mathrm{curv}}(t) = \left\| \hat{\mathbf{a}}_t^{(1)} - \mathbf{a}_t \right\|_2.
+\label{eq:flow_curv}
+\end{equation}
+On confident, well-supported demonstrations, rectified flow trajectories are nearly straight ($c_{\mathrm{curv}}(t)$ small); near ambiguous contacts, out-of-distribution contacts, or mode conflicts, the learned velocity field curves sharply across denoising time, causing $c_{\mathrm{curv}}(t)$ to spike at \emph{strictly 0\,ms extra latency}. We augment $c_{\mathrm{curv}}(t)$ with two equally 0\,ms task-agnostic signals: inter-chunk action boundary divergence $c_{\mathrm{div}}(t)$ and low-pass kinematic stall $c_{\mathrm{kin}}(t)$ (measuring sustained lack of end-effector progress).
+
+\subsection{Time-Varying Sequential Conformal Prediction (TV-SCP)}
+To control false alarms over an entire episode of horizon $T$ using only $n_{\mathrm{cal}}$ held-out \emph{successful} calibration trajectories $\{\tau^{(1)}, \dots, \tau^{(n_{\mathrm{cal}})}\}$, we partition normalized episode progress $u = t / T_{\max} \in [0, 1]$ into $B$ phase bins. For each bin $b$ and signal channel $m$, we compute robust standardization statistics $(\mu_{b,m}, \sigma_{b,m})$ strictly on the calibration fold (zero test leakage) and form the standardized step score $s_t = \max_m (z_{t,m})$ (or L2-aggregated phase-normalized score). Each calibration trajectory $i$ is then summarized by its \textbf{whole-trajectory supremum}:
+\begin{equation}
+M^{(i)} = \max_{1 \le t \le T_i} s_t^{(i)}, \qquad q_{1-\alpha} = \mathrm{Quantile}\!\left(\{M^{(i)}\}_{i=1}^{n_{\mathrm{cal}}} \cup \{\infty\},\; \frac{\lceil (n_{\mathrm{cal}}+1)(1-\alpha) \rceil}{n_{\mathrm{cal}}+1}\right).
+\label{eq:tvscp_q}
+\end{equation}
+At test time, an episode-level alarm fires at the first step $t$ where $s_t > q_{1-\alpha}$.
+
+\begin{theorem}[Finite-Sample Whole-Trajectory FWER Control]
+\label{thm:fwer}
+If a test successful trajectory $\tau^{\mathrm{test}}$ is exchangeable with the calibration set $\{\tau^{(i)}\}_{i=1}^{n_{\mathrm{cal}}}$, then the whole-episode false alarm probability of TV-SCP satisfies
+\begin{equation}
+\mathbb{P}\!\left(\exists\, t \in [1, T_{\mathrm{test}}] :\; s_t^{\mathrm{test}} > q_{1-\alpha}\right) = \mathbb{P}\!\left(M^{\mathrm{test}} > q_{1-\alpha}\right) \le \alpha.
+\end{equation}
+\end{theorem}
+\begin{proof}
+Because $M^{\mathrm{test}}$ is a symmetric function of the full trajectory $\tau^{\mathrm{test}}$, exchangeability of trajectories implies exchangeability of the scalar suprema $\{M^{(1)}, \dots, M^{(n_{\mathrm{cal}})}, M^{\mathrm{test}}\}$. By standard split conformal rank coverage \citep{vovk2005algorithmic,angelopoulos2023conformal}, the probability that $M^{\mathrm{test}}$ strictly exceeds the $\lceil (n_{\mathrm{cal}}+1)(1-\alpha)\rceil$-th order statistic of the $n_{\mathrm{cal}}$ calibration suprema is bounded above by $\alpha$. Crucially, taking the supremum \emph{before} quantile calibration absorbs all within-trajectory temporal correlation and eliminates the $O(T)$ multiple-testing FWER blowup of frame-level conformal prediction.
+\end{proof}
+
+\subsection{Two-Tier Zero-Training Closed-Loop Recovery}
+Simply stopping on alarm (\texttt{Early-Stop}) cannot salvage failures and strictly lowers task completion rate whenever any false alarm occurs. Conversely, triggering heavy $N$-sample Best-of-$N$ (BoN) at every step (\texttt{Always-BoN}) doubles inference cost and can even hurt precision tasks by over-smoothing fine local trajectories. We design a hierarchical, zero-training \textbf{Two-Tier Recovery} controller (Algorithm~\ref{alg:twotier}):
+\begin{itemize}
+    \item \textbf{Tier-1 (Early Soft Steering — Curvature-Gated KV-Reused Medoid BoN):} Whenever step-level 0\,ms flow curvature exceeds a gentle phase quantile ($g_{30}$), we reuse the already computed VLM prefix KV-cache (avoiding redundant vision-language encoding), batch-sample $N=8$ action chunks in parallel, and execute the geometric medoid consensus chunk.
+    \item \textbf{Tier-2 (Hard Deadlock Escape — Strict $\alpha=0.05$ TV-SCP Safe-Anchor Retract):} Whenever the strict whole-trajectory TV-SCP alarm fires ($s_t > q_{0.95}$), the robot executes a brief deterministic 4-step physical safe-anchor retract along its recent collision-free history before re-querying the policy, breaking persistent contact deadlocks that local resampling cannot escape.
+\end{itemize}
+
+\begin{algorithm}[t]
+\caption{0\,ms TV-SCP and Two-Tier Conformal Recovery}
+\label{alg:twotier}
+\begin{algorithmic}[1]
+\STATE \textbf{Offline:} Calibrate phase stats $(\mu_b, \sigma_b)$, Tier-1 curvature gate $\tau_{\mathrm{curv}}$, and Tier-2 supremum threshold $q_{0.95}$ using \emph{successful} rollouts only.
+\WHILE{episode not done}
+    \STATE Run 1 standard VLA forward pass (caching VLM prefix KV); extract 0\,ms $(c_{\mathrm{curv}}, c_{\mathrm{div}}, c_{\mathrm{kin}})$ and phase score $s_t$.
+    \IF{$s_t > q_{0.95}$ \COMMENT{Tier-2: Strict FWER-Controlled Alarm}}
+        \STATE Execute 4-step Safe-Anchor Retract to break contact deadlock; replan.
+    \ELSIF{$c_{\mathrm{curv}}(t) > \tau_{\mathrm{curv}}$ \COMMENT{Tier-1: Early Soft Curvature Gate}}
+        \STATE Reuse prefix KV-cache; batch-sample $N=8$ chunks; select geometric Medoid chunk.
+    \ELSE
+        \STATE Execute nominal chunk $\mathbf{a}_t$ (bit-exact with Vanilla policy).
+    \ENDIF
+\ENDWHILE
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experiments}
+\label{sec:exp}
+
+\subsection{Setup and Bit-Exact Paired CRN Protocol}
+We evaluate across all four official LIBERO suites \citep{liu2023libero} (\texttt{Spatial}, \texttt{Object}, \texttt{Goal}, \texttt{Long-10}) in strict FP32 precision. Offline detection uses 80 trajectories per suite (320 total) with 20-fold zero-leakage cross-validation using \emph{only successful rollouts} for calibration. Zero-shot unseen-task transfer uses 5-fold Leave-Two-Tasks-Out (LOTO). Online closed-loop recovery evaluates 6 controllers across 40 episodes per suite ($n=160$ paired CRN episodes) and verifies \textbf{bit-exact non-interference} ($0/149$ trajectory differences on all untriggered episodes).
+
+\input{tables/generated_tables.tex}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig1_offline_fwer_4suites.pdf}
+    \caption{\textbf{4-Suite LIBERO Zero-Overhead (0\,ms) Offline Detection.} (a) 0\,ms TV-SCP achieves $0.9940$ mean AUROC across all 4 suites ($1.0000$ on Object). (b) Frame-Conformal severely violates the $\alpha=10\%$ guarantee on 4/4 suites ($29.6\%$--$56.5\%$), whereas TV-SCP strictly satisfies $\mathrm{FPR}\le 10\%$ on every suite (mean $4.75\%$).}
+    \label{fig:offline}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig2_online_recovery_pareto.pdf}
+    \caption{\textbf{4-Suite Online Closed-Loop Recovery ($n=160$ Bit-Exact Paired CRN).} (a) Per-suite SR showing Static Frame-Conformal harms 4/4 suites, while Two-Tier 0\,ms improves SR and even outperforms Always-BoN on LIBERO-Goal ($85.0\%$ vs.\ $77.5\%$). (b) Compute-accuracy Pareto frontier: Two-Tier cuts BoN calls by $-63.8\%$ vs.\ Always-BoN while dominating Static ($+15.0$\,pp, $p=0.00054$) and Early-Stop ($+12.5$\,pp, $p=0.0022$).}
+    \label{fig:online}
+\end{figure*}
+
+\subsection{4-Suite Offline Detection, FWER Control, and Unseen-Task LOTO}
+As shown in Table~\ref{tab:offline_4suites} and Figure~\ref{fig:offline}, \textbf{0\,ms TV-SCP} reaches a 4-suite mean AUROC of \textbf{0.9940} (\texttt{Spatial} $0.9964$, \texttt{Object} \textbf{$1.0000\pm 0.0000$}, \texttt{Goal} $0.9907$, \texttt{Long-10} $0.9890$) and satisfies $\mathrm{Emp\;FPR}\le 10\%$ on \textbf{4/4 suites} (mean $4.75\%$). By contrast, Frame-Conformal breaches the $\alpha=10\%$ bound on every single suite ($33.3\%$, $29.6\%$, $33.6\%$, $56.5\%$; mean $38.24\%$). Under \textbf{5-fold unseen-task LOTO}, visual OOD (SAFE-style) suffers catastrophic false alarms ($72\%$--$100\%$ FPR), whereas our purely intrinsic \textbf{Task-Agnostic 0\,ms TV-SCP} sustains \textbf{0.974 mean LOTO AUROC} (\texttt{Spatial} $1.000$, \texttt{Goal} $0.993$, \texttt{Object} $0.978$, \texttt{Long-10} $0.925$). Equal-length prefix truncation ($t\le 100/140$) further rules out episode-length confounding (e.g., \texttt{Object} reaches $0.966$ AUROC by $t=100$).
+
+\subsection{4-Suite Online Closed-Loop Recovery ($n=160$ Bit-Exact CRN)}
+Table~\ref{tab:online_4suites} and Figure~\ref{fig:online} demonstrate why theoretical FWER control translates directly into physical manipulation performance:
+\begin{itemize}
+    \item \textbf{FWER Violation Hurts in Closed Loop:} \texttt{Static Frame-Conformal} degrades SR across all 4 suites, dropping pooled SR from $70.62\%$ to \textbf{59.38\% ($-11.25$\,pp, $7$W/$25$L, $p=0.0021$)}, including a $-27.5$\,pp crash on \texttt{LIBERO-Object} ($p=0.0034$). \texttt{Early-Stop} drops SR to $61.88\%$ ($-8.75$\,pp, $0$W/$14$L, $p=0.00012$).
+    \item \textbf{Two-Tier 0\,ms Recovery Dominates:} Our full \texttt{Two-Tier 0ms} controller reaches \textbf{74.38\% (119/160)}, beating Static Frame-Conformal by \textbf{$+15.00$\,pp ($35$W/$11$L, $p=0.000536$)} and Early-Stop by \textbf{$+12.50$\,pp ($30$W/$10$L, $p=0.00222$)}, while reducing mean episode length ($214.5\to 205.9$ steps). Notably, adding Tier-2 Safe-Anchor Retract not only raises SR over Tier-1 alone ($72.50\%\to 74.38\%$) but \emph{reduces} total BoN calls ($1{,}379\to 1{,}145$, saving \textbf{63.8\%} vs.\ Always-BoN's $3{,}164$) by breaking stuck loops early.
+    \item \textbf{Beating the $8\times$ Compute Ceiling on Precision Tasks:} On \texttt{LIBERO-Goal}, indiscriminate \texttt{Always-BoN} ($1.92\times$ latency) actually drops below Vanilla ($77.5\%$ vs.\ $82.5\%$), whereas our selective \textbf{Two-Tier 0\,ms} ($1.19\times$) achieves the highest SR of \textbf{85.0\%} ($+7.5$\,pp over Always-BoN).
+\end{itemize}
+
+\subsection{Cross-Backbone Validation on 3.3B $\pi_{0.5}$ (Long-Horizon LIBERO-10)}
+\emph{[Cross-backbone validation results on $\pi_{0.5}$ (3.3B) LIBERO-10—80-trajectory 0\,ms TV-SCP, LOTO, and $6\times 40$ bit-exact CRN online recovery—are currently running on RTX 5090 and will be inserted verbatim upon completion.]}
+
+\section{Related Work and Conclusion}
+Prior runtime safety work spans conformal LLM task planners \citep{ren2023knowno}, VLM hidden-state failure probes \citep{gu2025safe}, RND + multi-sample entropy detectors \citep{romer2025fiper}, and action-conditioned world-model detectors \citep{zhang2026foresight}. To our knowledge, our framework is the first to combine strictly 0\,ms intrinsic flow-curvature signals, whole-trajectory phase-supremum conformal FWER guarantees, and zero-training two-tier physical recovery—verified end-to-end under bit-exact CRN across all four LIBERO benchmarks.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
