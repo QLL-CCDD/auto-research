@@ -1,7 +1,20 @@
-# arXiv 顶会未解问题分块调研提示词手册（v1.0 · 2026-12）
+# arXiv 具身相关全 A 会未解问题分块调研提示词手册（v1.1 · 2026-12）
 
-> **设计目标**：面向 RSS / CoRL / ICLR / NeurIPS / ICML 等顶会，供用户开启多个独立对话窗口**重复、并行、系统化挖掘 arXiv 上真正未解决且具备高分潜力的整篇论文级“想法链条（Idea Chain）”**。
-> **核心反碎片约束**：严禁产出 10 个互不沾边的零散点子！每轮调研强制只筛出 **2–3 条完整成链、可借现成仿真 Bench / 开源权重“搭便车”落地、在 AI 审稿 + 人类 AC 视角均能拿高分** 的研究链条。
+> **设计目标**：面向**全部具身智能相关顶会 / CCF-A 会**（**ML/AI**：ICML / NeurIPS / ICLR / AAAI / IJCAI；**CV/多模态**：CVPR / ICCV / ECCV；**Robotics**：RSS / CoRL / ICRA / IROS；**NLP/Agent**：ACL / EMNLP；**Graphics/仿真**：SIGGRAPH），供用户开启多个独立对话窗口**重复、并行、系统化挖掘 arXiv 上真正未解决且具备高分潜力的整篇论文级“想法链条（Idea Chain）”**。
+> **核心反碎片约束**：严禁产出 10 个互不沾边的零散点子！每轮调研强制只筛出 **2–3 条完整成链、可借现成仿真 Bench / 开源权重“搭便车”落地、并自动匹配最易中稿对口 A 会**的研究链条。
+
+---
+
+## 0.5、选题类型 → 最易中稿 A 会精准匹配速查表（不同赛道打不同主场！）
+
+放开到全具身相关 A 会后，**绝不要拿所有点子去硬卷同一个会**，按切口选最占便宜的主场：
+
+| 想法链条的核心切口 | 最对口、最容易拿高分的 A 会 | 为什么选这个主场更占便宜？ |
+|---|---|---|
+| **RUA 代码代理 / 工具调用误差 / 跨回合技能记忆 / 多轮反思自愈 / 细粒度指令忠实度** | **`ACL` / `EMNLP` / `AAAI` / `IJCAI` / `NeurIPS` / `ICLR`** | NLP/AI/Agent 审稿人极其买账“Agent 机制剖析 + 形式化校验 + 低 Token 提分”，且**不强制要求昂贵真机硬件**，在 `RoboDojo / LIBERO-PRO / CaP-Bench / e2RUA` 上即可拿满实验分！ |
+| **3D 视觉感知工具接口 / 多视角几何 / 渲染与物理保真度（`VISER`） / 视频世界模型物理幻觉 / VLM 空间推理** | **`CVPR` / `ICCV` / `ECCV` / `SIGGRAPH`** | CV 顶会极喜欢“视觉表征/3D 感知/生成模型在物理世界中的反直觉失效 + 几何/视觉一致性修复”，可视化对比图极易打动审稿人与 AI 审稿！ |
+| **生成式分布几何 / 离线选模与统计偏置 / 强化学习后训练 / 负迁移与理论误差界** | **`ICML` / `NeurIPS` / `ICLR`** | 看重普适 ML 理论洞见（1–2 条干净命题 + 相变/误差界）与跨架构/跨任务普适性，仿真多-seed 统计显著性（$p$-value / CI）比炫酷真机更吃香！ |
+| **接触密集操作 / 双臂紧耦合协同 / 动作块与阻抗控制动力学 / 物理安全护栏** | **`RSS` / `CoRL` / `ICRA` / `IROS`** | 机器人主场最认物理机理、动力学稳定性与接触操作实测（配合团队现成 `a2r` / IsaacLab / MuJoCo 接触操作资产极其顺手）。 |
 
 ---
 
@@ -32,16 +45,16 @@
 
 ---
 
-## 二、7 大分块可复制调研提示词（Copy-Paste Ready）
+## 二、8 大分块可复制调研提示词（Copy-Paste Ready · 全具身 A 会通用）
 
-> **使用方式**：把下面任意一个代码块完整复制到新窗口即可开始独立深度调研；不同窗口跑不同 Pack，互不串台，且结果可直接沉淀回 `docs/pools/reference_problem_pool.md`！
+> **使用方式**：把下面任意一个代码块完整复制到新窗口即可开始独立深度调研；每块均已内置“自动推荐最对口 A 会（CVPR/ICCV/ECCV/ICML/NeurIPS/ICLR/AAAI/ACL/EMNLP/RSS/CoRL/ICRA/IROS）”要求，不同窗口跑不同 Pack 互不串台！
 
 ---
 
 ### 🔥 Pack 1（首推）：RUA（Robot-Use Agents）前沿未解痛点与“搭便车”想法链条调研
 
 ```markdown
-你是一位专攻 RSS / CoRL / ICLR 具身智能方向的顶级论文审稿人与研究规划专家。请围绕 2026 年 Q3–Q4 爆发的新兴范式 **Robot-Use Agents (RUA，如 OpenRUA 2610.02459、JustRUA 2611.16009、Fast-RUA 2612.06021、e2RUA 2612.10501、CaP-X / CaP-Bench 2603.22435 及最新 arXiv 相关工作)** 开展深度文献调研，挖掘**真正尚未解决、适合低成本“搭便车”做实证、且能撑起一整篇顶会正文**的完整研究链条。
+你是一位熟悉全具身相关顶会与 CCF-A 会（涵盖 ML/AI: ICML/NeurIPS/ICLR/AAAI/IJCAI，CV: CVPR/ICCV/ECCV，Robotics: RSS/CoRL/ICRA/IROS，Agent/NLP: ACL/EMNLP）审稿偏好的顶级研究规划专家。请围绕 2026 年 Q3–Q4 爆发的新兴范式 **Robot-Use Agents (RUA，如 OpenRUA 2610.02459、JustRUA 2611.16009、Fast-RUA 2612.06021、e2RUA 2612.10501、CaP-X / CaP-Bench 2603.22435 及最新 arXiv 相关工作)** 开展深度文献调研，挖掘**真正尚未解决、适合低成本“搭便车”做实证、且能撑起一整篇 A 会正文**的完整研究链条。
 
 ### 一、强制调研动作（先查后说，严禁编造论文）
 1. 联网检索 2026 年 6 月至今 arXiv 上关于 Robot-Use Agents / Coding Agents for Robotics / Tool-Use Manipulation 的最新论文（含上述代表作及最新续作），**逐篇核实真实标题与 arXiv 编号**，重点精读它们的 **Failure Cases、Limitations、Discussion 与评测表格掉点项**。
@@ -67,7 +80,7 @@
    - ④ **如何“搭便车”出完整顶会实验**（明确复用哪 2 个现成 Bench 如 `RoboDojo / LIBERO-PRO / CaP-Bench / e2RUA` + 哪 2 个现成开源权重/Agent，单卡或少量 API 额度即可跑完 4 张主表）
    - ⑤ 论文 4 张主表 + 2 个必杀消融表骨架
 4. **1 小时最小可证伪先导实验（Pilot）**：写清假说 H1/H2、精确对照组与明确 Pass/Fail 止损线。
-5. **AI 审稿人 6 维预评分（满分 30）与最大潜在质疑提前反驳**。
+5. **AI 审稿人 6 维预评分（满分 30）、最推荐投稿的目标 A 会（从 CVPR/ICCV/ECCV/ICML/NeurIPS/ICLR/AAAI/ACL/EMNLP/RSS/CoRL/ICRA 中选最占便宜的 1–2 个并说明理由）与最大潜在质疑提前反驳**。
 ```
 
 ---
@@ -75,7 +88,7 @@
 ### 🔥 Pack 2（首推）：2025–2026 最新仿真 Bench「搭便车」审计与跨 Bench 统一痛点调研
 
 ```markdown
-你是一位深谙 CoRL / RSS / ICLR 顶会中稿规律的具身智能研究专家。请广泛检索 2025–2026 年 arXiv 上最新发布的**具身操作仿真 Benchmark 与评测审计论文**（重点涵盖 `RoboDojo (2607.04434)`、`LIBERO-PRO (2510.03827)` / `LIBERO-Pro2.0 (2610.24587)`、`CaP-Bench (2603.22435)`、`RoboTwin 2.0`、`VISER`、`RoboEval`、`RMBench`、`RoboInF`、`ManiLadder`、`What Are We Actually Benchmarking in Robot Manipulation?` 及近 6 个月 arXiv 新 Bench），专门挖掘**能直接“搭这些新 Bench 便车”成一篇完整顶会论文**的未解问题链条。
+你是一位深谙具身智能全 A 会（CVPR / ICCV / ECCV / ICML / NeurIPS / ICLR / AAAI / ACL / RSS / CoRL / ICRA）中稿规律的顶级研究专家。请广泛检索 2025–2026 年 arXiv 上最新发布的**具身操作仿真 Benchmark 与评测审计论文**（重点涵盖 `RoboDojo (2607.04434)`、`LIBERO-PRO (2510.03827)` / `LIBERO-Pro2.0 (2610.24587)`、`CaP-Bench (2603.22435)`、`RoboTwin 2.0`、`VISER`、`RoboEval`、`RMBench`、`RoboInF`、`ManiLadder`、`What Are We Actually Benchmarking in Robot Manipulation?` 及近 6 个月 arXiv 新 Bench），专门挖掘**能直接“搭这些新 Bench 便车”成一篇完整 A 会论文**的未解问题链条。
 
 ### 一、什么是高质量“仿真 Bench 搭便车”研究？（参考顶会高分中稿类型）
 1. **Bench 间隐性能力鸿沟 / 评测失真型**：新 Bench 已经建好了多维度扰动/长程记忆/双臂/细粒度指标，但没人系统解释为什么同一个开源 VLA（如 `π0.5` / `SmolVLA` / `OpenVLA`）或 RUA 在老 Bench 拿 90%+，一到 `LIBERO-PRO` / `RoboDojo` / `RoboEval` 就断崖崩盘——到底崩在表征、控制、还是评测协议本身？
@@ -91,7 +104,24 @@
 1. **搭便车对象**：具体复用哪 2–3 个 2025–2026 现成开源 Bench（核实真实 arXiv ID 与代码是否开源）+ 哪 2 个现成开源策略权重。
 2. **完整想法链条（现象 → 机理/命题 → 极简方法 → 跨 Bench 主表）**，确保前后逻辑咬合紧密，绝非散装 trick 拼盘。
 3. **为何审稿人会觉得“新鲜又有理”**（与被搭便车的原 Bench 论文之间的本质增量是什么，防止被拒为“Benchmark 附庸报告”）。
-4. **低算力快速验证路线（单卡 4090/5090 1–2 天内如何拿到第一手反直觉硬现象）** 与 **清晰止损判据**。
+4. **低算力快速验证路线（单卡 4090/5090 1–2 天内如何拿到第一手反直觉硬现象）**、**最推荐投稿的对口 A 会（含理由）** 与 **清晰止损判据**。
+```
+
+---
+
+### 🔥 Pack 8（新增 · CV & 多模态 A 会高分专场）：具身 3D 视觉-空间感知接口与渲染-物理对齐（瞄准 `CVPR / ICCV / ECCV / SIGGRAPH / AAAI`）
+
+```markdown
+你是一位专攻 CVPR / ICCV / ECCV / SIGGRAPH / AAAI 具身视觉与空间智能方向的顶会 Area Chair。请深度检索 2025–2026 arXiv 最新论文（覆盖 3D Vision Tools for RUA/VLA、Spatial VLM、Real-to-Sim Visual Gap 如 VISER、3D Gaussian Splatting / PBR Asset Simulation for Manipulation、Affordance & Contact Geometry from RGB-D/RGB），挖掘**“3D 视觉感知 / 渲染表征与机器人真实物理操作之间的未解断层”**，专门构造最容易在 CV / 多模态 A 会拿高分的完整论文链条。
+
+### 调研聚焦
+1. **3D 视觉工具给 RUA / VLA 供数时的“物理不可行空间幻觉”**：深度估计、开放词分割、6D 位姿估计（如 FoundationPose / SAM3D / DepthAnything 系）在桌面反光、透明/细长物体、自遮挡下的几何误差，如何把上游高分视觉输出变成下游抓取/插入灾难？
+2. **渲染逼真度 vs 物理保真度的 Sim-to-Real 解耦（搭 `VISER` / `RoboTwin 2.0` / `RoboDojo` 便车）**：光照、材质、相机标定与物理接触参数究竟哪一项主导 VLA/RUA 跨场景掉点？能否提出轻量测试时视觉-几何对齐层而非重做 PBR 资产？
+3. **VLM 空间推理高分 vs 3D 动作落地失败的“视角-坐标系失配”**：为何 VLM 在 2D 空间问答 Benchmark 拿高分，一旦转为 3D 末端轨迹或手眼相机视角就左右/深度颠倒？
+
+### 排雷与输出要求
+- 避开已证伪的纯 2D 单应性图像变换（`Idea ④`）及本团队已做方向（CTRC/TRS、NSCS、异步流拼接、共形检测、Flow OT TTS）；核实全部引文真实 arXiv ID。
+- 只输出 **2–3 条完整 A 会级想法链条**（反直觉视觉-操作脱节现象 → 几何/信息论机理 → 极简零重训/轻量通用方法 → 搭 2–3 个现成 Bench 与开源 3D 视觉/VLA/RUA 权重的 4 张主表 + 1 小时 Pilot 止损线 + 最推荐投稿 CV/AI A 会）。
 ```
 
 ---
@@ -109,7 +139,7 @@
 ### 排雷与输出要求
 - 避开本团队已做方向（法向恢复 CTRC/TRS、零空间坍缩 NSCS、异步 chunk 拼接、共形检测自救、Flow OT TTS）及泛泛的“加个 VLM planner 做高层规划”老套路。
 - 严格核实所有引用论文的真实标题与 arXiv ID。
-- 只输出 **2–3 条整篇论文级的严密想法链条**（锚定痛点 → 量化现象 → 机理/理论 → 极简统一机制 → 搭 `RoboDojo / LIBERO-PRO / RoboMimic` 现成 Bench 便车的完整主表设计 + 1 小时 Pilot 止损线）。
+- 只输出 **2–3 条整篇论文级的严密想法链条**（锚定痛点 → 量化现象 → 机理/理论 → 极简统一机制 → 搭 `RoboDojo / LIBERO-PRO / RoboMimic` 现成 Bench 便车的完整主表设计 + 1 小时 Pilot 止损线 + 最推荐投稿对口 A 会）。
 ```
 
 ---
@@ -126,7 +156,7 @@
 
 ### 排雷与输出要求
 - 核实全部 2025–2026 arXiv 真实文献与 ID，明确说明与 `PolaRiS (RSS 2025)`、`WoMAP (CoRL 2025)` 等近期工作的本质边界区别。
-- 只输出 **2–3 条完整论文级想法链条**（拒绝稀碎），每条写清：现象指标 → 机理解释 → 极简算法 → 现成 Bench 搭便车实验设计 → 1 小时 Pilot 止损判据。
+- 只输出 **2–3 条完整论文级想法链条**（拒绝稀碎），每条写清：现象指标 → 机理解释 → 极简算法 → 现成 Bench 搭便车实验设计 → 1 小时 Pilot 止损判据 → 最推荐投稿对口 A 会（如 CVPR / ICCV / ECCV / NeurIPS / ICLR / CoRL / RSS）。
 ```
 
 ---
@@ -144,7 +174,7 @@
 
 ### 排雷与输出要求
 - 严禁与我们已做的 `VAL-01`（法向恢复 CTRC/TRS）、`VAL-02`（零空间坍缩 NSCS）、`Idea ②`（异步流拼接）撞车；核实所有引文真实 arXiv ID。
-- 只输出 **2–3 条可独立撑起一篇 RSS / CoRL 正文的完整想法链条**（物理现象 → 简洁动力学命题/相图 → 极简干预 → 搭 `RoboTwin 2.0 / RoboEval / RoboMimic / IsaacLab` 便车的完整主表 + 1 小时 Pilot 方案）。
+- 只输出 **2–3 条可独立撑起一篇具身 A 会（RSS / CoRL / ICRA / IROS / NeurIPS / ICML）正文的完整想法链条**（物理现象 → 简洁动力学命题/相图 → 极简干预 → 搭 `RoboTwin 2.0 / RoboEval / RoboMimic / IsaacLab` 便车的完整主表 + 1 小时 Pilot 方案 + 最推荐投稿对口 A 会）。
 ```
 
 ---
@@ -162,7 +192,7 @@
 
 ### 排雷与输出要求
 - 避开我们已在研的 `VAL-02`（潜噪声雅可比瓶颈零空间坍缩 NSCS）与 `VAL-01`（法向恢复 CTRC/TRS）；强制核实全部引文真实 arXiv ID。
-- 只输出 **2–3 条完整论文级想法链条**，强调**搭现成开源 VLA/Flow 权重 + 现成 Bench（RoboMimic / LIBERO-PRO / RoboDojo）便车**的可行性与低算力 1 小时 Pilot 止损设计。
+- 只输出 **2–3 条完整论文级想法链条**，强调**搭现成开源 VLA/Flow 权重 + 现成 Bench（RoboMimic / LIBERO-PRO / RoboDojo）便车**的可行性、1 小时 Pilot 止损设计与最推荐投稿对口 A 会（ICML / NeurIPS / ICLR / AAAI / CoRL / RSS）。
 ```
 
 ---
@@ -179,7 +209,7 @@
 
 ### 排雷与输出要求
 - 严禁与本仓库已止损的 `Idea ①`（简单 CFG 视觉-语言纠偏）和 `Idea ⑤`（本体通道劫持 LoRA）重复；核实全部引用论文真实 arXiv ID。
-- 只输出 **2–3 条完整论文级想法链条**，每条绑定现成新 Bench（`RMBench / RoboInF / LIBERO-PRO 2.0 / RoboDojo`）搭便车实验方案、1 小时 Pilot 与 AI 审稿防线。
+- 只输出 **2–3 条完整论文级想法链条**，每条绑定现成新 Bench（`RMBench / RoboInF / LIBERO-PRO 2.0 / RoboDojo`）搭便车实验方案、1 小时 Pilot、最推荐投稿对口 A 会（ACL / EMNLP / CVPR / AAAI / NeurIPS / ICLR / CoRL）与 AI 审稿防线。
 ```
 
 ---
@@ -192,7 +222,7 @@
 下面是我刚在 arXiv 上看到的一篇近期具身智能论文 / 新仿真 Bench：
 【在此粘贴论文标题、arXiv 链接、或直接上传 PDF】
 
-请你扮演 RSS / CoRL / ICLR 顶会 Area Chair，帮我做一次**“深度搭便车科研拆解”**，判断能否顺着这篇工作的风口做出一篇独立、成体系、能拿 AI 审稿高分的顶会正文。请严格按以下 5 步输出（拒绝泛泛而谈和稀碎小点）：
+请你扮演具身智能全 A 会（涵盖 CVPR/ICCV/ECCV、ICML/NeurIPS/ICLR/AAAI、ACL/EMNLP、RSS/CoRL/ICRA）资深 Area Chair，帮我做一次**“深度搭便车科研拆解”**，判断能否顺着这篇工作的风口做出一篇独立、成体系、能拿 AI 审稿高分的 A 会正文，并指出**最占便宜的对口投稿 A 会**。请严格按以下 5 步输出（拒绝泛泛而谈和稀碎小点）：
 
 1. **扒皮原文隐藏假设（找裂缝）**：
    - 这篇工作最依赖哪 2–3 个“默认成立、但实际极其脆弱”的隐含假设？
