@@ -27,8 +27,9 @@ from l40s_kstep_tweedie_discovery import (
 
 SUITES = ["libero_10", "libero_spatial", "libero_goal", "libero_object"]
 CORE_CONFIGS: List[Tuple[str, str, int]] = [
-    ("K1_zero", "euler_1step_zero", 1),
     ("K1_rand", "kstep", 1),
+    ("K1_zero", "euler_1step_zero", 1),
+    ("K1_mean8", "euler_1step_mean8", 1),
     ("K10_rand", "kstep", 10),
 ]
 
