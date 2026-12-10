@@ -1,0 +1,41 @@
+【前置系统加载：经验复用（含最新增量）、全对话规范与机器端口对照】
+在推进下方具体任务前，请先动态扫描并加载远端经验分支 `origin/ql-2arm-experience` 中的实战资料、最新增量经验与全局规范（只读读取或临时导出到被 `.gitignore` 忽略的 `runs/ql-exp/`，严禁合入或提交到任务分支）：
+
+1. **按四层正交唯一事实源（SSOT）读全 + 阶段前 2 秒实时同步哨兵（防漏实验经验、防长对话漂移）**：
+   - 开局及每次跨入新大阶段前（**建库前 / 开训前 / 1500 步诊断前 / 提 PR 前**），用 2 秒拉取并枚举最新提交：
+     `git fetch origin ql-2arm-experience && git ls-tree -r --name-only origin/ql-2arm-experience -- docs/ql-2arm-experience/ && git log -n 8 --oneline origin/ql-2arm-experience`
+   - **层 A · 实验方法论与排障经验（必读，不可省略）**：`skills/bimanual-task-authoring/SKILL.md`（+ `references/six-tasks-lessons.md`，覆盖 Gate 1–4 物理体检/判据/专家/平滑合爪桥/**分段加噪原理与四层实现**/两段式冲线/双遍录屏）、`EXPERIENCE_LOG.md`、`experiences/*.md`（深度复盘与量化证据）；历史 6 题原貌见 `01-bimanual-six-tasks-playbook.md`；
+   - **层 B · 数值超参与硬件预设（必读）**：`presets/bimanual_ppo_recipes.yaml`（分物理族纯稀疏 PPO 配方）、`presets/hardware_gpu_presets.yaml`（5090/A100/4090 36 组实测参数）；
+   - **层 C · 流程红线与算力规则（必读）**：`rules/*.md`（审批双关/并发/选机/路径/执行纪律/汇报）；交付/汇报按类型读 `skills/a2r-e10-delivery` / `skills/report-brief` / `skills/html-visualization`；
+   - **层 D · 脚本与「通用模块贡献」分界（必查）**：`scripts/`（`qll_gpu_queue.py`、`check_bank_health.py`、`bimanual_fast_train_patch.py`、`bench_gpu_util.py`）与 `code/reusable_code_catalog.md`；**严格区分公用任务经验 vs `a2r` 通用模块贡献（如弹性体/柔体/切割物理求解器、框架级分段噪声/零同步提速/体检工具等）——模块贡献不混进任务经验，有新通用模块改动单独通知我评估提通用 PR 合入 `main`**。
+
+2. **算力选机、统一排班队列与分机型最优配置（严禁在无 GPU 中转机跑重计算，严禁同机重复全盘搜环境）**：
+   - **统一队列与并发红线**：**每个任务最多同时跑 2 个实验**（1 主力 + 1 对照，胜出即停旧线清孤儿释卡）；`autodl-ql` / `autodl-ql-2` / `a100-ql` 所有长作业一律经 **`qll_gpu_queue.py submit --mode mps`** 排班（5 秒自动接力，禁裸启无 MPS 多进程；每卡硬上限 2 个重 PPO；`num_envs>1024` 必自动扩 PhysX 缓冲且 `gpu_max_num_partitions=1`；必设 `OMP_NUM_THREADS=1`）。
+   - **分机型差异（详见 `presets/hardware_gpu_presets.yaml`）**：
+     - **RTX 5090 32G（首选 ①② `autodl-ql` / `autodl-ql-2`，`usc-jhy` 免密禁弹密码卡，仅限 `qlei34151@gmail.com` 对话）**：保 `mb_size=4096` + 2 路 MPS，**禁 `mb=64`、禁 `torch.compile`**（独跑 `2048/16` 7.67k 或 `4096/32` 10.3k；2 路 MPS `2×1024/16` 7.98k / `2×2048/16` 11.4k+ / `2×4096/32` 16.7k FPS 仅 18.4G）。
+     - **4×A100-80G（`a100-ql`，无头大算力扩容，无 RT 核禁 RTX 渲染）**：强推 `2048/16` 或 `4096/32` + `bimanual_fast_train_patch.py` + `torch.compile`（单卡 10.5k，2 路 MPS `2×4096` 14.0k FPS / 95.3% / 24.7G）；每卡 MPS 客户端必设 `CUDA_VISIBLE_DEVICES=0`（队列自动注入），`HOME=.../fakehome` 仅软链 `piperx_pads_camera075_box_v1`，无出网 GitHub 经 `usc-jhy` scp 中转，git 清代理并指定钱磊作者。
+     - **实验室共用节点（`4090-A/B/C/D/E`、`5090-A`）**：4090 首选 RTX 视频渲染（就地导小 `traces.pt` 过来 30–70s 出片），完整路径见 `rules/node-env-registry.md`；AutoDL 开关机 Key 与 A100 登录 token 均存个人密钥库。
+   - **主力机快捷路径**：`autodl-ql`（`westc:35593`）与 `autodl-ql-2`（`westd:27046`）均为 sim `/root/miniconda3/envs/sim311/bin/python`、队列 `/root/autodl-tmp/qll/qll_gpu_queue.py`、体检 `.../check_bank_health.py`、MPS `/root/contact_rl/qll/mps`（非登录 SSH 写绝对路径）；`a100-ql`（`钱磊@100.107.218.101:2222`）为 sim `/home/ma-user/work/a2r-m4-hongru/venv-sim/bin/python`、队列/体检在 `/home/ma-user/work/qll/`。
+   - ⛔ **禁碰节点**：`haoran`/`haoran-2`/`zonghua`/`hushuyuan创建` 4090/`48571`/`4090_youxian1`/`4090_youxian2`/`featurize-3`；Linux 调度机自动跳过 Windows 本地台账（`gpu-manager`/`pr-tracker`）。
+
+3. **核心执行红线（建库 / RL / 汇报 / 代码边界）**：
+   - **全局红线**：简体中文回复；纯稀疏奖励禁 shaping/hack；双臂严禁改单臂 `contact_rl`、禁手改 `roster.yaml`；新题必守 **C14（`#873`，统一双臂工作站 `BASE_SPACING_Y=0.56 m`）**与 **C15（`#894`，松手后 TCP 向上/斜上撤离 `>10 cm` 且条件仍成立，半封闭空间沿开口轴完全退出）**；专家宽域 ~90% 收口；SSH 防挂死与回复前清零后台任务；换机/中继拥塞走 GitHub（≤50 MB，隔离 `GH_CONFIG_DIR`/`GH_TOKEN`，禁 `gh auth switch`）或 HF（大权重/库，`HF_ENDPOINT=https://hf-mirror.com`）中转；开训即报 ETA 并设 30 min 巡检；未授权禁建 Issue；新 PR 默认 Draft + `[WIP / 完善中，暂勿合并或拆分]`；**日常规则/经验变更只改 `origin/ql-2arm-experience`，未经我明确要求严禁自动更新对外经验 PR `#868`**（`#868/#881/#869/#883` 均已转 Ready 等审，旧 `#783` 已关）。
+   - **建库前两道人工硬关卡（严禁越权自动开建）**：① **看报告确认资产前禁建库**（先出专家视频更新报告推 `QLL-CCDD/Report-Transit` 等确认）；② **看秒级「预计建库初始化范围分布预览图」前禁开建**（纯 CPU/1 轮秒级出图，两项可合并一次提交确认）。
+   - **建库与 RL 训练硬纪律**：
+     - 双臂排坑用 `3k` 快库（中短轨 100 轨分层 `formal_3k_stratified` 可 3.3× SGS 周转），正式首建默认 **`8k–10k` 干净库 + `--augment_held_frac 0.0`**（柔体/耦合切割/纯摩擦翻转强制 `0.0`，形封闭刚体按需可开 `0.15–0.30`；长轨按 `ppg>=ceil(traj_len/80)` 控 `step_diff<=6–10` 步，宽域保 `100–500` 条独立轨迹）；建库完、开训前**必跑 2 秒 `check_bank_health.py` v2**（原始行真步距静帧 `<=50` 步 + `step_diff` + 轨长双峰 + 双向闭合/张爪自适应 `8 mm` 分箱/`<=10 mm` 空隙 + `home_200.pt` XY 与 `J4–J6` 关节分支）；
+     - **早停与止损硬红线**：**最后一档（`D0` 完整起点档）成功率 `> 90%` 直接结束训练转 Gate ④ 验收**；**连续 2 次检测/巡检只在平台期摆动无净提升立即停止续训**（达标转验收、未达标进诊断）；1500 步总结（未达 90% 且稳涨才可续至 2500 步），相邻分位连续 2 次停滞先跑 **3 分钟边界 X 光**，严禁盲目续训；细柄/窄槽/薄布精抓禁反向拉高 `pregrasp/min_grip_std`（高阻拨扣类如 T2 例外）；**修库断层必用 `--resume` 跨库热接力，仅改物理/判据且探针证实老权重陷作弊盆地时才冷启动**；
+     - **冷启动点火、分段加噪与分阶段续训**：紧失败任务显式设 `init_std=0.35, grip_std=0.35, grip_bias=0.0` 防塌缩；**终态需双爪张开释放的任务严禁沿用默认 `--grip_bias -0.25 --max_grip_std 0.24`（双爪同开概率仅 `1e-34` 致 D9 锁死），破壁期必设 `--grip_bias 0.0 --grip_std 0.45 --max_grip_std 0.45`**；长回合（`>600` 步）`D0` 未解锁前设 `--eval_every 100`（省 ~50% 全超时评测时间），收口段再改 `50`；开 `--per_type_std` + `min_std_type` + 12D/2D 解耦截断 + `--bound_coef 0.08–0.35` + 默认纯白噪（极小远距目标确认无 `step_diff` 断层后再抽 `#702/#883` 门控 AR）；严禁把含空中持握/举升的 `pregrasp` 塞入 `train_no_fail_types`；**中段重启 `resume_mid_chain`**（`Fixed-200<20%`、D1/D2 刚开、LR 耗尽）保留原探索 `max_std` 仅回温 `--override_lr --lr 1.8e-4~2.2e-4`，**末段收口 `resume_polish`**（`Fixed-200>=65%–75%`）才收紧 `max_std=0.30/max_grip_std=0.24` + 低 LR `1.2e-4` 并按需撤销 `train_no_fail_types` 冲 `90%+`；跨题迁判据必扣专家基线偏移。
+     - **柔体/刚柔耦合与多资产物理避坑（`#674` 实证）**：XPBD 迭代内严禁改 `prev_pos`；锐边穿模用速度更新后多点重心 SDF 封口 + 悬空外翻保护，搬运抖动用勾股柔顺 LRA + 零显存拉普拉斯平滑，**柔体兜刚体落桌必做三件套（衰减向上耦合力交还桌面 + 跳夹缝横向硬推 + 关 LRA 切静置阻尼）**；`permanent_wrench_composer` 耦合刚体必批禁 PhysX sleep（`sleepThreshold=0`）并每子步 `quat_apply_inv` 转实时局部系（`is_global=False`）；异构多资产任务评测/建库必按 `instance` 对齐防 50% 错槽假失败（详见通用 PR `#890` / `#891`）。
+   - **精炼微信任务报告、高清视频硬标准与极简巡检汇报（2026-12-08 升级）**：
+     - **微信单任务报告硬精简（`a2r-e10-delivery` §5）**：正文 **`≤ 1,500–2,500` 字**、**最多 1 张 4–5 行核心结果表**、**高清实拍视频精选 2–3 段置顶**（1 专家 + 1–2 RL，每段 1 句白话看点，不堆 5–6 段）+ 同源高清三联热力图/1:1 占地图，仅纯 RL 成功率曲线与精简起点库图折入 `<details>`；**严禁塞入无关工程信息**（逐文件 git diff/代码行号/函数名/CLI 长串、SHA-256/`frozen_hash` 列表、已修历史 Bug 排查流水账与淘汰 A/B 明细、10 项起点库明细、机器/端口/队列耗时、4 宫格 KL/EV/LR/Std 调试图与 2×2 建库杂图——全部留在 GitHub PR / `O-nnn`）；推 `QLL-CCDD/Report-Transit` `main` 根目录（`<中文短句>-YYYY-MM-DD.html`），**汇报链接统一给 GitHub 仓库链接（`https://github.com/QLL-CCDD/Report-Transit/blob/main/<中文短句>-YYYY-MM-DD.html`），不给 `github.io` 网站链接**；单文件离线版精选 2–3 段控 **`≤ 8–10 MB`**（高清合集偏大可放同级 `<中文短名>-media/` 一并推仓，主 HTML `< 100 KB`）；
+     - **求解器/通用模块审查报告硬聚焦**：删冗长逐行代码审计清单，已闭环修复项最多折成文末 2–3 行 `<details>` 索引；只重点展示 **① 新求解器物理效果、② 性能前后差异（含占完整 PPO 迭代比例）、③ 对任务的影响（高清实拍视频 + Gate ④ 结果 + 未启用任务 0% 回归）**；通俗省流总结用 `report-brief`（`audit_report_brief.py` 验 `jargon_hits=0`）；**每次生成/交付报告后固定附两行「Issue 编号 / PR 编号」**；
+     - **报告视频高清渲染与构图硬标准（`4090`/`5090` 原生，禁糊图远景）**：单视角分辨率提至 **`960×720`**（双拼 **`1920×960`**，像素 `3.5×`；三视角同步保清，**禁用 `512×384`**）、拉近机位 **`--view-scale 0.65`**（禁偏远默认 `1.0`）、开启 **RTX PathTracing（`24 spp + OptiX` 降噪）**、**严禁 `crf 24`（`~347 kb/s`）或 `crf 30` 二次低码率重压**（保留单遍高质量 H.264 `yuv420p +faststart`，推荐 `crf 16–18`）；主/侧机位正对关键交互部位、防浅物浅底混色，交付前抽帧目检清晰度/角度/对比度；
+     - **训练定时巡检严格极简**：只列最新与上次的解锁进度百分比对照，仅更新报告时附 1 个地址，禁写显存/GPU/FPS/LR/点评/job ID（仅异常附一句）。
+   - **语法与未合入优化 PR 叠加复用（开发全速跑 + 收口干净交 PR）**：
+     - **开发/建库/训练阶段直接本地叠加 `#869`（Ready）+ `#883`（Ready）+ `#890`（Draft）**（`#720` 已将 `--fail_penalty` 与 `env.py` `>1024` PhysX 自动扩容合入 `main`，`#869`/`#883` 均已去重；按 `code/reusable_code_catalog.md` §三顺序合入并保留相邻双侧代码，禁盲用 `-X theirs`，合后 `py_compile` 校验），吃满双臂建库 `1.41×`/MPS 分片、2048-env `25×` 启动提速、多资产对齐、零同步 PPO、分阶段探索与 Gate ④ `--freeze_arm`；`#869` 保存权重已自动剥离 `--compile` `_orig_mod.` 前缀，训出的 `best.pt` 与起点库在纯 `origin/main` 上可直接加载；
+     - **收口提任务 PR 时切回基于最新 `origin/main` 的干净分支**：只保留本任务文件（绝不混入 `#869/#883/#890` 或经验分支目录），用训好的 `best.pt` 在干净分支上复核一遍 Gate ④ 过线后再提 PR；特定物理族模块（`#891`/`#820`/`#702` 玻璃渲染）按 `code/reusable_code_catalog.md` 按需抽取最小文件；
+     - 续训改学习率必写 **`--override_lr --lr <值>`**（`--out` 须新目录）；RL 必开 `--bound_coef 0.05–0.35`、`sgs_window_size=5–16`、默认纯白噪；Gate ④ 双遍录屏核验 `min_camera_rgb_std > 10.0` + 清晰度/对比度目检，并**肉眼复核 RL 策略接触条/视频防卡判据边缘提前松手**。
+   - **直接按下方《任务交接说明》的已完成产物路径与下一步推进**，不重复重做已完成阶段。
+
+---
+【以下为本次需要你直接接手推进的任务交接说明】
