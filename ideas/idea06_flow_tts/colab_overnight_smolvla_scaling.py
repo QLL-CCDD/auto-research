@@ -230,22 +230,22 @@ class SmolVLAFlowTTSEngine:
         dt = -1.0 / self.num_steps
         diag: Dict[str, float] = {}
 
+        if method == "euler_1step":
+            # Direct 1-step Tweedie expectation execution x0^(1) = x1 - v(x1, 1) (check BEFORE n_samples==1!)
+            x1 = noise_bank[:1].clone()
+            t1 = torch.full((1,), 1.0, dtype=torch.float32, device=self.device)
+            v1 = self.model.denoise_step(pp, pkv_1, x1, t1)
+            x0_hat = x1 - v1
+            chunk = self.post(x0_hat[0, :, :self.act_dim]).cpu().numpy().astype(np.float32)
+            torch.cuda.synchronize()
+            return chunk, (time.perf_counter() - t0) * 1000.0, diag
+
         if method == "vanilla" or n_samples == 1:
             x = noise_bank[:1].clone()
             for s in range(self.num_steps):
                 t_val = torch.full((1,), 1.0 + s * dt, dtype=torch.float32, device=self.device)
                 x = x + dt * self.model.denoise_step(pp, pkv_1, x, t_val)
             chunk = self.post(x[0, :, :self.act_dim]).cpu().numpy().astype(np.float32)
-            torch.cuda.synchronize()
-            return chunk, (time.perf_counter() - t0) * 1000.0, diag
-
-        if method == "euler_1step":
-            # Direct 1-step Tweedie expectation execution x0^(1) = x1 - v(x1, 1) (key ablation!)
-            x1 = noise_bank[:1].clone()
-            t1 = torch.full((1,), 1.0, dtype=torch.float32, device=self.device)
-            v1 = self.model.denoise_step(pp, pkv_1, x1, t1)
-            x0_hat = x1 - v1
-            chunk = self.post(x0_hat[0, :, :self.act_dim]).cpu().numpy().astype(np.float32)
             torch.cuda.synchronize()
             return chunk, (time.perf_counter() - t0) * 1000.0, diag
 
