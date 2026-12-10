@@ -1,10 +1,16 @@
 # auto-research
 
-面向具身智能（RSS / CoRL / ICLR / NeurIPS）的自动化科研（Auto-Research）中转仓库，沉淀顶会文献洞察、本地校验论文库、**双问题池（参考池 + 验证池）**、实战防走偏经验手册、GPU 深度实验代码、真实 3D 基准实证与顶会论文骨架。
+> **🎯 统一投稿目标**：后续所有在研与新立项项目统一冲刺 **ICML 2027**（摘要截稿 `2027-01-14` / 全文截稿 `2027-01-22`），优先聚焦具备普适 ML 理论洞察、清晰相变/误差界、极简算法与开源标准基准强实证的方向。
+
+面向具身智能与机器学习顶会（**统一主攻 ICML 2027**）的自动化科研（Auto-Research）中转仓库，沉淀顶会文献洞察、本地校验论文库、**双问题池（参考池 + 验证池）**、剑走偏锋备选池、实战防走偏经验手册、GPU 深度实验代码、真实 3D 基准实证与顶会论文骨架。
 
 ## 核心导航
 
-- **实战经验手册（已沉淀 15 条实战与真实 3D 避坑铁律）**：[`docs/PLAYBOOK.md`](docs/PLAYBOOK.md)
+- **实战经验手册（含 ICML 2027 适配铁律、极端波动 6 项排雷与证伪收口）**：[`docs/PLAYBOOK.md`](docs/PLAYBOOK.md)
+- **已证伪课题与误判核心复盘库（立项防误判必读）**：[`docs/FALSIFICATION_LESSONS.md`](docs/FALSIFICATION_LESSONS.md)
+- **跨界发散、2026 顶会查新改判与剑走偏锋备选池（`WILD-01~09`）**：[`docs/IDEATION_DIVERGENCE_AND_CONTRARIAN_POOL.md`](docs/IDEATION_DIVERGENCE_AND_CONTRARIAN_POOL.md)
+- **2026 文献调研足迹台账（71 篇建账 · 84.5% 为 2026 新文）**：[`docs/literature/SURVEY_LEDGER_2026.md`](docs/literature/SURVEY_LEDGER_2026.md)
+- **本地可视化总控与 Idea 审核台**：运行 [`start_dashboard.cmd`](start_dashboard.cmd)（默认 `http://127.0.0.1:8768`）
 - **顶会论文投稿级骨架与模拟 AI 审稿自检**：
   - **`VAL-01` 论文 Blueprint（RSS / CoRL / ICLR）**：[`docs/manuscripts/val01_paper_blueprint.md`](docs/manuscripts/val01_paper_blueprint.md)
 - **双问题池（科研推进中枢）**：
