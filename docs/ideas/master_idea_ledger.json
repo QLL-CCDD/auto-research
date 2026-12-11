@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "updated_at": "2026-12-12 03:20 CST",
+  "updated_at": "2026-12-12 03:25 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -137,10 +137,10 @@
         "ideas/idea02_adartc/eval_async_rtc.py",
         "Report-Transit/autoresearch-idea02-ada-rtc-2026-12-08.html"
       ],
-      "status": "OFFICIAL_8P_PDF_SUBMITTED_TO_SAC",
-      "verdict": "🚀 ICML 2027 冲刺绿灯 #3 (双基座n=240双频全胜 + 官方8页PDF已送SAC终审)",
-      "sac_status": "FINAL_BLIND_AUDIT_IN_PROGRESS",
-      "latest_metrics": "L40S FP32全4/4套件等权n=240(2010局, 0饥饿): 真20Hz 72.1% vs Fair PI-RTC 30.8%(+41.3pp, p=1.08e-22, 80-task CI[+33.3,+49.2]) & vs Vanilla 62.1%(+10.0pp, p=3.16e-3, CI[+4.2,+16.3]); 10Hz 79.2% vs Fair PI-RTC 60.4%(+18.8pp, p=3.74e-8) & vs Vanilla 72.1%(+7.1pp, p=0.024); 官方icml2026.sty 7.7页PDF(0 Error/0 Overfull)已送SAC终审"
+      "status": "SAC_GREEN_LIT_SEALED",
+      "verdict": "🏆 ICML 2027 SAC 终审绿灯 #3 (0 P0/0 P1, 100% 可投稿封箱)",
+      "sac_status": "GREEN_LIGHT",
+      "latest_metrics": "L40S FP32全4/4套件等权n=240(2,010局, starv=0): 真20Hz 72.1% vs Fair PI-RTC 30.8%(+41.3pp, p=1.08e-22, CI[+33.3,+49.2]) & vs Vanilla 62.1%(+10.0pp, p=3.16e-3); 10Hz 79.2% vs PI-RTC 60.4%(+18.8pp, p=3.74e-8) & vs Vanilla 72.1%(+7.1pp, p=0.024); 官方icml2026.sty 7.5页正文PDF已获SAC绿灯锁版(commit 77d7f31, SHA256 9c8066e7...)"
     },
     {
       "id": "VLA-03",
@@ -358,9 +358,9 @@
         "experiments/rua02_phytype_runtime/results/rua02_qwen3_4b_fp32_pilot.json",
         "docs/RUA_RESEARCH_PLAN.md"
       ],
-      "status": "SAC_CODE_GREEN_QUEUED_AFTER_VLA02",
-      "sac_status": "CODE_APPROVED_WAITING_GPU",
-      "latest_metrics": "Stage 3 Clean v2(零特权真MuJoCo RGB-D+诚实no_prop+预算对等2-try上界)获SAC代码绿灯; 预订p78/p79在VLA-02封箱后顺排4B+8B(~18m)"
+      "status": "P78_DONE_P79_RUNNING",
+      "sac_status": "CODE_APPROVED_RUNNING",
+      "latest_metrics": "Stage 3 Clean v2(SAC代码绿灯): P78 (Qwen3-4B) 已于03:13完赛(4m12s), P79 (Qwen3-8B) 正满载跑尾段预计03:24出双JSON"
     },
     {
       "id": "RUA-03",
@@ -434,7 +434,11 @@
       "artifacts": [
         "docs/MASTER_IDEA_LEDGER.md",
         "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
-      ]
+      ],
+      "status": "FALSIFIED_STOPPED",
+      "verdict": "⛔ P74 诚实证伪止损 (不再耗卡)",
+      "sac_status": "STOPPED_CLEANLY",
+      "latest_metrics": "Qwen3-4B 216局CRN: cei_ours 22.22% vs full_history 19.44%(+2.78pp < +12pp门槛), stateless 36.11%反超; 已归档summary_falsified.md并冻结"
     },
     {
       "id": "FRONTIER-02",
@@ -459,9 +463,10 @@
         "docs/MASTER_IDEA_LEDGER.md",
         "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
       ],
-      "status": "P77_CLEAN_QUEUED",
-      "sac_status": "PRE_RUN_PRIVILEGE_REMOVED",
-      "latest_metrics": "P77(GEO-01 Stage 2)已原位清除enable_segmentation_rendering改纯本体qpos FK投影并0-GPU干跑全绿, 排在P76+P74后自动接棒"
+      "status": "STRONG_GO_P80_APPROVED",
+      "sac_status": "PRE_REGISTERED_STAGE2_PASSED",
+      "latest_metrics": "100%零特权qpos FK凸包投影(0分割)在公开7-DoF LIBERO上: DAv2-Metric-Indoor-Base 137.90mm->4.07mm(-97.3%/37x, Peak J_self 20.81->0.70<1.0); DAv2-Base 183.84mm->4.36mm(-98.1%/52x, J_self 41.54->0.67); 已批P80夜间跑跨架构+光影反事实+零特权闭环抓取",
+      "verdict": "🔥 下一周期核弹强 GO (P77 公开LIBERO 37x-52x 零特权大捷，已批P80主表)"
     },
     {
       "id": "FRONTIER-03",
@@ -929,5 +934,5 @@
       ]
     }
   ],
-  "summary_note": "2篇ICML 2027已获SAC绿灯(VLA-06 5dcf711 + BENCH-01 Position 7a67d0a 0-GPU); 主力#3 VLA-02双基座全4/4套件n=240公平Online-d PI-RTC(2010局L40S FP32, 0饥饿)完赛(fea2b62): 真实20Hz 72.1% vs PI-RTC 30.8%(+41.3pp, p=1.08e-22) & vs Vanilla 62.1%(+10.0pp, p=3.16e-3), 10Hz 79.2% vs PI-RTC 60.4%(+18.8pp, p=3.74e-8) & vs Vanilla 72.1%(+7.1pp, p=0.024); 官方icml2026.sty 7.7页正文PDF已零报错编译送SAC终审冲刺三连绿灯!"
+  "summary_note": "🏆 ICML 2027 三连 SAC 终审绿灯大满贯正式封箱！(#1 VLA-06 5dcf711 + #2 BENCH-01 Position 7a67d0a [0-GPU] + #3 VLA-02 77d7f31 [2,010局L40S FP32, 0 P0/0 P1])；同时下一周期王牌 FRONTIER-02 (GEO-01) 在公开7-DoF LIBERO上零特权FK投影对DAv2-Metric-Indoor实测137.90mm->4.07mm(-97.3%/37x)强GO已批P80夜间冲刺，FRONTIER-01 (RUA-04 P74) 已诚实止损，RUA-02 P78完工/P79跑尾段！"
 }

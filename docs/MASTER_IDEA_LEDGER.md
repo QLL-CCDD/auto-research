@@ -1,3 +1,11 @@
+<!-- SEAL_BANNER_START -->
+> **🏆 2026-12-12 03:25 CST 里程碑封箱公告：ICML 2027 三连 SAC 终审绿灯大满贯正式锁定！**
+> 1. **🥇 绿灯 #1 · `VLA-06`** (*One Step Is Better Than Ten*, Main Track)：`K2_zero 86.94%` (`+6.39 pp`, $p=1.64\times 10^{-5}$, `6,320` 局 FP32)，官方 `icml2026.sty` 7.0 页正文 PDF 封版（commit `5dcf711`，`ideas/idea06_flow_tts/manuscript_icml2027/main.pdf`）。
+> 2. **🥈 绿灯 #2 · `BENCH-01`** (*Modern Robot Manipulation Benchmarks Measure Everything Except Policy Selection*, Position Track · **0-GPU**)：8 套官方 arXiv `.tex` 源码法医审计，官方 `icml2026.sty` 7.08 页正文 PDF 封版（commit `7a67d0a`，`experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf`）。
+> 3. **🥉 绿灯 #3 · `VLA-02`** (*Breaking the Wall-Clock Reactivity Cliff*, Main Track)：`2,010` 局 L40S FP32 严格零饥饿 (`starv=0`)，真实物理 20 Hz 双基座等权 $n=240$ **`72.1%` 胜 Fair `Online-d PI-RTC +41.3 pp` ($p=1.08\times 10^{-22}$) & 胜 `Vanilla +10.0 pp` ($p=3.16\times 10^{-3}$)**，模拟 10 Hz `79.2%` 胜 `PI-RTC +18.8 pp` & 胜 `Vanilla +7.1 pp`，官方 `icml2026.sty` 7.50 页正文 PDF 封版（commit `77d7f31`，SHA256 `9c8066e7...`，`ideas/idea02_adartc/manuscript_icml2027_official/main.pdf`）。
+> 4. **🔥 下一波（CoRL / ICCV / NeurIPS 2027）接棒核弹**：`FRONTIER-02 (GEO-01)` P77 公开 7-DoF LIBERO 零特权 FK 投影在绝对米制深度 `DAv2-Metric-Indoor-Base` 实测 `137.90 mm -> 4.07 mm (-97.3% / 37x, Peak J_self 0.70 < 1.0)`，已批 `P80` 夜间主表冲刺；`RUA-02` P78(4B) 已完赛、P79(8B) 冲刺收尾；`FRONTIER-01 (RUA-04, P74)` 已诚实止损。
+<!-- SEAL_BANNER_END -->
+
 # Auto-Research 全对话统一 Idea 总台账与防抢卡指挥中心（35 项具身选题全收口）
 
 > **更新时间**：`2026-12-11T21:32:00+08:00`  
