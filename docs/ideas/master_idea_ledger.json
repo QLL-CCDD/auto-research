@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-12 05:47 CST",
+  "updated_at": "2026-12-12 07:16 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -165,11 +165,11 @@
         "ideas/idea03_tvscp/manuscript_iros2027/main.pdf",
         "Report-Transit/autoresearch-idea03-conformal-recovery-2026-12-08.html"
       ],
-      "evidence_level": "L3",
-      "status": "L3_REWORK_REQUIRED_FROZEN_GPU",
-      "verdict": "⚠️ L3 待返工整改（SAC 预审拦截 4 项 P0/P1，禁止盲目耗卡）",
-      "sac_status": "REJECTED_OVERCLAIMING_REWORK_NEEDED",
-      "latest_metrics": "SAC 法医实查 4 项硬伤: (1) 非官方 IEEEtran 模板（误用 article+geometry + 单栏附录）; (2) 闭环 Two-Tier 74.38% vs Vanilla 70.62% 仅 +3.75 pp (p=0.3915 n.s.) 且 π0.5 90.0% < Vanilla 92.5%; (3) π0.5 纯流通道 Flow-Only AUROC=0.2214 严重反向、正表隐去 VLM-OOD Only=0.9987; (4) Early-Stop (α=5%) 闭环误杀 14/113 = 12.39% 违背定理 1"
+      "evidence_level": "L0_FALSIFIED",
+      "status": "FALSIFIED_STOPPED",
+      "verdict": "⛔ P82 v2 正式证伪止损 (FALS-20: 扰动集 vs Vanilla 仅 +2.0 pp, p=1.000)",
+      "sac_status": "STOP_FALSIFIED_L0",
+      "latest_metrics": "P82 v2 (490局 π0.5 FP32, 对称单步+精确M-1可交换kNN): 干净集(n=50) FWER 4.0%<=12.56%(vs Static 38% / Gripper-Kin 76%), Clean SR 94% vs Vanilla 98%; 真实物理扰动集(n=50) TV-SCP 60.0% 胜 Periodic 30%(+30pp, p=7.29e-4)与Gripper-Kin 32%(+28pp, p=2.58e-3), 但对不折腾 Vanilla 58.0%(原生自愈72%滑移)仅+2.0pp(5W/4L, p=1.000)。触犯Veto2+Veto4彻底止损归档(FALS-20)"
     },
     {
       "id": "VLA-01",
@@ -1022,7 +1022,7 @@
       "status": "FROZEN_RESERVE"
     }
   ],
-  "summary_note": "🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31, L40S FP32 公平 Online-d n=240); ⚠️ L3 待返工整改: VLA-03 (已摘除虚假 Ready 标签, 冻结 GPU); ⛔ L0 止损/无效冻结 (21/35): FRONTIER-01/02/03 三条前沿线全部诚实排雷清零、RUA-01/02、WILD-01~09 全员、VAL-02、BENCH-02、VLA-01/04/05、REF-02/06（L4=0）。",
+  "summary_note": "🏆 35题全盘颗粒归仓（0个悬而未决L3/L4）：L5 终审封箱 3 篇 ICML 2027 SAC 绿灯终稿（VLA-06 5dcf711 + BENCH-01 Position 7a67d0a [0-GPU] + VLA-02 77d7f31）；全仓最后一个 L3 VLA-03 经 P82 v2（490局 π0.5 FP32 受控物理扰动）正式裁定 STOP_FALSIFIED_L0（FALS-20：Clean FWER 4.0%达标，但扰动集 TV-SCP 60.0% 相对不折腾 Vanilla 58.0% 仅 +2.0pp, 5W/4L, p=1.000，触发 Veto2+Veto4），l40s-1 全清零空闲待命！",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
