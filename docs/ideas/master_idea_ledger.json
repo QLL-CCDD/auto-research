@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "updated_at": "2026-12-11T13:45:00+08:00",
+  "updated_at": "2026-12-11T15:23:00+08:00",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -284,16 +284,17 @@
       "target_venue": "ICML Position Track / NeurIPS 2027",
       "icml_fit": 4,
       "icml_5wk": 2,
-      "live_status": "跨5大基准0-GPU审计完工 + P48 480eps完工；热升N=20零参数版P69排队中(15:00起跑)",
-      "sac_verdict": "③本轮冻结主文(可冲Position/等P69)",
+      "live_status": "⛔ 方法线(DAFC P69 N=20)科学止损结题；保留0-GPU跨5大基准评测审计作Position Paper储备",
+      "sac_verdict": "④方法线止损(保留0-GPU审计作Position储备)",
       "core_thesis": "揭露5大具身基准地板虚撑与接触宽容补贴导致的Sim-Real排序反转，提出零参数去补贴探针DAFC",
-      "key_metrics": "跨5大基准(RoboDojo/SimplerEnv/VISER/Sim-Real Recipe 125x/Meta); P48 LIBERO smolvla_k1_mean8 +35pp去补贴瞬间归零(60% vs 60%)",
+      "key_metrics": "P69 20策略零参数严苛检验: Lift/Can/Square DAFC-0p MMRV 43.91/42.66/22.03(p=0.99/0.89/0.42全不显著)输原始仿真；跨5基准0-GPU审计完好保留",
       "sac_flags": "Part A仅n=10策略选轴在LOO外(嵌套LOO -2%, p=0.111)且2D MMRV 6.11输零参数Sim-Avg 4.47/Sim-Gen 3.53; P69已热升至N=20策略+纯零参数主对比修复",
-      "minimal_fix": "跑完P69(20min)验真N=20零参数DAFC，若强过可评估ICML Position Track或NeurIPS主文",
-      "budget_cny": "已耗¥3 + P69 ¥1(L40S)",
+      "minimal_fix": "DAFC方法线已止损释放全部GPU，零投入；未来仅在需投Position Track时复用0-GPU五基准审计",
+      "budget_cny": "已结清 ¥7 (2.47 L40S卡时, 增量¥0)",
       "artifacts": [
         "experiments/bench01_rank_inversion_dafc/results/summary_stage2_five_bench.md",
-        "experiments/bench01_rank_inversion_dafc/results/summary_partB_libero_dafc.md"
+        "experiments/bench01_rank_inversion_dafc/results/summary_partB_libero_dafc.md",
+        "experiments/bench01_rank_inversion_dafc/results/summary_stage3_p69_falsified.md"
       ]
     },
     {
