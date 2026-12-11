@@ -44,7 +44,19 @@ from lerobot.policies.pi05.modeling_pi05 import (  # noqa: E402
 from lerobot.policies.rtc.configuration_rtc import RTCConfig  # noqa: E402
 from lerobot.policies.rtc.modeling_rtc import RTCProcessor  # noqa: E402
 from lerobot.utils.constants import OBS_LANGUAGE_ATTENTION_MASK, OBS_LANGUAGE_TOKENS  # noqa: E402
-import main_cf as _orig  # noqa: E402
+class _orig:
+    @staticmethod
+    def _quat2axisangle(quat):
+        q = np.asarray(quat, dtype=np.float64).copy()
+        if q[3] > 1.0:
+            q[3] = 1.0
+        elif q[3] < -1.0:
+            q[3] = -1.0
+        den = math.sqrt(max(0.0, 1.0 - q[3] * q[3]))
+        if math.isclose(den, 0.0):
+            return np.zeros(3, dtype=np.float32)
+        return ((q[:3] * 2.0 * math.acos(q[3])) / den).astype(np.float32)
+
 
 
 MethodType = Literal[

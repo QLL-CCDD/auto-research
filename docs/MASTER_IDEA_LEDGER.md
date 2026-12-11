@@ -1,6 +1,6 @@
 # Auto-Research 全对话统一 Idea 总台账与防抢卡指挥中心（35 项具身选题全收口）
 
-> **更新时间**：`2026-12-11T15:23:00+08:00`  
+> **更新时间**：`2026-12-11T16:20:00+08:00`  
 > **总控对话**：`55bbb9d7-f12d-4458-a209-58e7e912deb6` ｜ **SAC 法医审计**：`97fcb750-705f-4d74-b723-2451f36a5157`  
 > **唯一头号死线**：**ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)**  
 > **机读数据源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（供桌面审核台 `http://127.0.0.1:8768` 直接挂载）
@@ -45,7 +45,7 @@
 
 | ID | 选题名称 | 来源对话 / 池 | 主大类 | SAC 裁决 | 实时状态与核心实测指标 | SAC 法医红灯与最小修复 | 算力/预算 |
 |---|---|---|---|---|---|---|---|
-| **`VLA-06`** | One Step Is Better Than Ten (Tweedie Flow-VLA) | `55bbb9d7` / VLA核心 | 🌀噪声与流场 | **①必投主力(#1头号王牌)** | 12页0警告PDF封箱(846386c)，待切ICML 8页+补K2_zero s42/123(P70) — 720对3-Seed: K1_mean8 86.53%±0.52% (+5.97pp vs K10 80.56%, p=1.92e-4); SmolVLA +10.28pp (p=3.4e-4); π0.5 96.11% vs 94.44% (无损10x步数压缩); 白盒r=0.75双U谷 | [P0] 切icml2027.sty并从~10页裁至≤8页; 披露Table3 240/280复用seed=7(独立局数5840非6320); π0.5单基座p=0.327须改口饱和无损提速; Thm2按绝对偏移0.465 vs 0.235解释; 补引MIP/MeanFlow/Shortcut/A2A **→ 修复**：排P70补K2_zero s42/123(~35min L40S) + 6天切模板清零P0/P1 | 已耗¥60.3 + 补测~¥2(L40S) |
+| **`VLA-06`** | One Step Is Better Than Ten (Tweedie Flow-VLA) | `55bbb9d7` / VLA核心 | 🌀噪声与流场 | **①必投主力(#1头号王牌)** | 🔥 P70完赛！720对5方法3-Seed全部封箱(K2_zero 86.94%全场第一)；icml2026.sty已就位待切8页 — 720对3-Seed(5方法全齐): K2_zero 86.94%(626/720, +6.39pp vs K10 80.56%, p=1.64e-5)双基座均第一! K1_mean8 86.53%(p=1.92e-4), K1_rand 86.25%(p=3.87e-4); SmolVLA K2_zero 77.50% vs K1_zero 71.11%(+6.39pp实证2步脱壳); π0.5 K2_zero 96.39%(347/360)无损5×步数压缩 | [P0] 切icml2027.sty并从~10页裁至≤8页; 披露Table3 240/280复用seed=7(独立局数5840非6320); π0.5单基座p=0.327须改口饱和无损提速; Thm2按绝对偏移0.465 vs 0.235解释; 补引MIP/MeanFlow/Shortcut/A2A **→ 修复**：0实验剩余！直接换官方icml2026.sty压进8页并清零4项SAC P0口径 | 已耗¥60.3 + 补测~¥2(L40S) |
 | **`VLA-02`** | Ada-RTC / Flow-Stitch (1-VJP异步流分块) | `55bbb9d7` / VLA核心 | ⚡性能与系统 | **①必投主力(#2·须过公平基线关)** | 9页PDF已成稿，排P71重跑公平PI-RTC生死验真 — 原表10Hz 4/4(n=280) 76.43% vs PI-RTC 50.71%(+25.71pp) vs Vanilla 73.21%(+3.21pp,p=0.289); 边界抖动-62%..-81% | [核弹P0-1] eval_async_rtc.py:760-766与pi05:591-597只给自家开在线延迟d_hi，把PI-RTC锁死prior_d=3/4(实测8-22步)! [P0-2] 5-call标定代码不存在; [P0-3] 20Hz双基座输Vanilla(48.3% vs 56.7%); [P0-4] Sparse-VJP暗开feather_steps=2; [P0-5] 非icml2027.sty; [P0-6] 核查control_freq **→ 修复**：立即排P71跑公平Online-d PI-RTC + 去feather消融 + Identity-Jacobian + 真5-call标定JSON(~75min L40S) | 已耗¥5 + 验真~¥15(L40S/Colab) |
 | **`VLA-03`** | TV-SCP / Conformal-Recovery (0ms共形预警自救) | `55bbb9d7` / VLA核心 | 🛡️安全与评测 | **③本轮冻结(不投ICML/留IROS)** | 8页IROS PDF已成稿，ICML冻结，留IROS修P0 — SmolVLA AUROC 0.994 / FPR 4.75%; π0.5 AUROC 0.9599; 两级省63.8% BoN | Early-Stop(α=5%)闭环误杀12.4%(L10 36.8%)违背FWER定理; π0.5纯流通道AUROC 0.221反向; 隐藏Static-Sup强基线; Two-Tier vs Vanilla +3.75pp(p=0.39); 残留4-step误写与漏引FAIL-Detect/Rewind-IL **→ 修复**：本轮0投入，ICML后再为IROS 2027修清P0并重写定位 | 已结清(¥0增量) |
 | **`VLA-01`** | Ada-VFG (反事实视觉-语言CFG纠偏) | `55bbb9d7` / VLA核心 | 👁️视觉与感知 | **④彻底止损** | ⛔ 科学止损结题 (FALS-02) — 990 eps实锤双向VLM KV泄漏98.2%(25.5x)且π0.5 RAMEKIN零支撑180/180全0% | FALS-02 数学无解区，供VLA-06 Related Work引用 **→ 修复**：无，严禁重启 | ¥0 |
