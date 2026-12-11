@@ -1401,6 +1401,47 @@ def parse_bench_rua_pool(repo_root: Path, papers: list[dict[str, Any]]) -> list[
                 ("Stage 1 Pilot 实测报告", "results/summary.md"),
             ],
         },
+        {
+            "id": "FRONTIER-01",
+            "exp_dir": "experiments/rua04_cei_dangling",
+            "title": "RUA-04 CEI-RUA：物理悬垂指针与接触纪元失效锁",
+            "status_label": "⛔ L0 · P74 诚实证伪止损",
+            "stage_code": "stopped",
+            "one_liner": "P74 Qwen3-4B 216 局 CRN：cei_ours 22.22% vs full_history 19.44% (+2.78 pp < +12 pp 门禁)，且被无历史 stateless 36.11% 反超。",
+            "highlights": "已归档 FALS-13 诚实止损，严禁重启。",
+            "source_file": "docs/MASTER_IDEA_LEDGER.md",
+            "report_candidates": [
+                ("P74 证伪止损报告", "results/summary_falsified.md"),
+                ("Pilot 报告", "results/summary.md"),
+            ],
+        },
+        {
+            "id": "FRONTIER-02",
+            "exp_dir": "experiments/geo01_kms_gl",
+            "title": "GEO-01 (KMS-GL)：前馈 3D 模型自诱导目标漂移抑制",
+            "status_label": "⛔ L0 · P80 双指标+Veto 1 诚实自证伪止损",
+            "stage_code": "stopped",
+            "one_liner": "P80 公开 LIBERO × 6 架构实测：静态绝对深度误差 289–505mm 压倒漂移，回填 t=0 触犯 Veto 1，shadow 差 <0.03mm，闭环 5.56% vs 16.67%。",
+            "highlights": "已归档 summary_stage3_falsified.md 与 FALS-18，不补跑 P81。",
+            "source_file": "docs/MASTER_IDEA_LEDGER.md",
+            "report_candidates": [
+                ("P80 Stage 3 自证伪报告", "results/summary_stage3_falsified.md"),
+                ("Stage 2 报告", "results/summary_stage2.md"),
+            ],
+        },
+        {
+            "id": "FRONTIER-03",
+            "exp_dir": "experiments/vlarl01_cikl_semantic",
+            "title": "VLA-RL 奖励诱导语义剥离与跨指令互信息锚定 (CI-KL)",
+            "status_label": "🟠 L1 · 获批 30min 零训练排雷",
+            "stage_code": "pilot",
+            "one_liner": "检验 SimpleVLA-RL 开源 SFT vs RL 权重在 LIBERO-CF 反事实语言套件上是否存在语义剥离。",
+            "highlights": "已获总控批准 30 分钟零训练排雷；若反事实无掉点立即止损。",
+            "source_file": "docs/MASTER_IDEA_LEDGER.md",
+            "report_candidates": [
+                ("Pilot 实测报告", "results/summary.md"),
+            ],
+        },
     ]
 
     rua_plan_md = _read_text(repo_root / "docs" / "RUA_RESEARCH_PLAN.md")
@@ -1408,7 +1449,7 @@ def parse_bench_rua_pool(repo_root: Path, papers: list[dict[str, Any]]) -> list[
     for sp in specs:
         exp_rel = sp["exp_dir"]
         exp_dir = repo_root / exp_rel
-        if not exp_dir.exists():
+        if not exp_dir.exists() and not sp["id"].startswith("FRONTIER-"):
             continue
         reports: list[dict[str, Any]] = []
         for lbl, sub in sp["report_candidates"]:

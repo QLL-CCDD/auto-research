@@ -4,18 +4,18 @@
 > 1. **绿灯 #1 · `VLA-06`** (*One Step Is Better Than Ten (Tweedie Flow-VLA)*, ICML 2027 Main Track)：`commit 5dcf711` · `ideas/idea06_flow_tts/manuscript_icml2027/main.pdf` · SHA256 `99cd4c76c0d843594beec4a6f649c0726b797a72945685d592580a07347a6b46` — K2_zero 86.94% (626/720, +6.39 pp vs K10 80.56%, p=1.64e-5, 80-task CI [+2.78, +10.14] pp); 官方 icml2026.sty 7.0 页正文 PDF 封版。
 > 2. **绿灯 #2 · `BENCH-01`** (*Modern Robot Manipulation Benchmarks Measure Everything Except Policy Selection*, ICML 2027 Position Track (0-GPU))：`commit 7a67d0a` · `experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf` · SHA256 `5a2060478e622591645b6a1aee4f8e404986cb3a5ec0991a7c2af15e84ebe4c1` — 8 套官方 arXiv 源码法医审计 (2024-2026); 0-GPU Position Track 论文封版（DAFC 探针方法线与不显著 n=10 OLS w_Prec 已正式止损移除）。
 > 3. **绿灯 #3 · `VLA-02`** (*Breaking the Wall-Clock Reactivity Cliff (Ada-RTC / Flow-Stitch)*, ICML 2027 Main Track)：`commit 77d7f31` · `ideas/idea02_adartc/manuscript_icml2027_official/main.pdf` · SHA256 `9c8066e78a5b22f05d7336695cf693001877c77a4fb722ea961d49946b2464be` — L40S FP32 全 4/4 套件等权 n=240 (2,010 局, starv=0): 真 20Hz 72.1% vs Fair Online-d PI-RTC 30.8% (+41.3 pp, p=1.08e-22) & vs Vanilla 62.1% (+10.0 pp, p=3.16e-3); 10Hz 79.2% vs PI-RTC 60.4% (+18.8 pp) & vs Vanilla 72.1% (+7.1 pp)。
-> - **🔥 L4 唯一高优 GPU 主攻**：`FRONTIER-02 (GEO-01)`（P77 公开 7-DoF LIBERO 零特权 FK 投影实测 `37×–52×` 漂移压制，已批 `P80` 按零特权红线推进）。
+> - **🟠 L1 待验前沿（30min 零训练排雷）**：`FRONTIER-03`（`SimpleVLA-RL SFT vs RL × LIBERO-CF`；当前 `L4=0`）。
 > - **⚠️ L3 待返工整改（冻结 GPU）**：`VLA-03`（已摘除虚假 Ready 标签：非 `IEEEtran` 模板、`Two-Tier vs Vanilla +3.75 pp (p=0.3915 n.s.)`、`π0.5 Flow-Only AUROC=0.2214` 反向、`Early-Stop` 闭环误杀 `12.39%`）。
-> - **⛔ L0 诚实止损 / 无效实验冻结（全员沉底标红）**：`WILD-01~09` 全员、`RUA-02 (P78/P79)`、`FRONTIER-01 (P74)`、`VAL-02`、`RUA-01`、`BENCH-02`、`VLA-01/04/05`；`VAL-01` 真 RGB 外力 `+0.84 pp` 触发熔断暂停。
+> - **⛔ L0 诚实止损 / 无效实验冻结（20/35 全员沉底标红）**：`FRONTIER-02 (GEO-01 P80)`、`FRONTIER-01 (P74)`、`RUA-01/02`、`WILD-01~09` 全员、`VAL-02`、`BENCH-02`、`VLA-01/04/05`、`REF-02/06`；`VAL-01` 触发熔断暂停。
 <!-- SEAL_BANNER_END -->
 
 # Auto-Research 全对话统一 Idea 总台账与 SAC 法医终审索引（35 项全收口）
 
-> **更新时间**：`2026-12-12 03:36 CST`  
+> **更新时间**：`2026-12-12 04:04 CST`  
 > **总控对话**：`55bbb9d7-f12d-4458-a209-58e7e912deb6` ｜ **SAC 法医审计**：`97fcb750-705f-4d74-b723-2451f36a5157`  
 > **投稿死线**：**ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)**  
 > **唯一机读事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（直接驱动桌面看板 `http://127.0.0.1:8768`）  
-> **推进门禁规范**：[`docs/PLAYBOOK.md §11`](PLAYBOOK.md)（SAC 五道硬门禁） ｜ **证伪复盘库**：[`docs/FALSIFICATION_LESSONS.md`](FALSIFICATION_LESSONS.md)
+> **推进门禁规范**：[`docs/PLAYBOOK.md §11`](PLAYBOOK.md)（SAC 五道硬门禁） ｜ **筛选硬槛**：[`docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md`](IDEA_TAXONOMY_AND_AUDIT_INDEX.md)（Veto 1–4） ｜ **证伪复盘库**：[`docs/FALSIFICATION_LESSONS.md`](FALSIFICATION_LESSONS.md)
 
 ---
 
@@ -36,12 +36,12 @@
 
 | 对话 ID | 职责与产出池 | 当前状态 |
 |---|---|---|
-| `55bbb9d7` | 总控协调 + 核心 VLA 实证线 (VLA-01..06) | 活跃总控（3 篇 ICML 2027 封版交付，督战 GEO-01 P80） |
+| `55bbb9d7` | 总控协调 + 核心 VLA 实证线 (VLA-01..06) | 活跃总控（3 篇 ICML 2027 封版交付，跟进 FRONTIER-03 30min 排雷） |
 | `97fcb750` | ICML 2027 SAC 法医级只读审计员 | SAC 法医终审完成（3 篇绿灯封版 / 拦截 VLA-03 / 推进五道硬门禁） |
 | `490aa131` | 桌面看板(8768) + VAL-01/02 & WILD-01..09 | 仓库公共治理 + 桌面看板(8768) + 30min 持续巡检清理（VAL-01 熔断 / WILD 全冻结） |
 | `69d30667` | 代码代理 RUA 实证线 (RUA-01..03) | RUA-01/02 诚实证伪止损，RUA-03 冻结储备 |
 | `30a49362` | Benchmark 搭便车审计 (BENCH-01/02) | BENCH-01 Position 绿灯封版 (7a67d0a) / DAFC 方法线与 BENCH-02 已止损 |
-| `ce9e3987` | 2026 全A会反直觉前沿调研 (FRONTIER-01..03) | FRONTIER-01 (RUA-04) 止损 / FRONTIER-02 (GEO-01) 强 GO 筹备 P80 |
+| `ce9e3987` | 2026 全A会反直觉前沿调研 (FRONTIER-01..03) | FRONTIER-01/02 均已诚实自证伪止损 / FRONTIER-03 获批 30min 零训练排雷 |
 | `2b5cd446` | 7大方向分类打标 & 收口初检 | 已完成归档 |
 | `f0685bf4` | 初始调研与参考问题池 (REF-01..10) | 源头池已并入主仓 |
 
@@ -54,11 +54,10 @@
 | `L5` | **`BENCH-01`** | 具身基准评测排序反转与源码审计 (ICML Position Track) | `30a49362` / Benchmark审计 | 🛡️安全与评测 | **L5 · SAC 终审绿灯封版 (#2 · Position Track)** | 🔒 Position Track SAC 终审绿灯封版（commit 7a67d0a · 只读保护区）；DAFC 探针方法线已止损 — 8 套官方 arXiv 源码法医审计 (2024-2026): LIBERO-Pro2.0 11/19 严格易主 + 2/19 并列 (τ=0.000), RoboInF TR 虚高 +35.5 pp (61.8× 倒挂), 分层 Wald 8/9 与 10/12 不可区分; 官方 icml2026.sty 7.1 页 PDF 封版 (commit 7a67d0a, SHA256 5a2060478e62...) | 已清除旧版不显著 n=10 OLS w_Prec=-0.779 宣传并剥离已证伪的 DAFC 探针线；Position 稿 0 P0/0 P1 通过 SAC 终审，目录列为只读冻结保护区 **→ 处置**：保持只读冻结，严禁误改，仅待 OpenReview 提交 | 已结清 ¥7 (2.47 L40S卡时, 增量¥0) |
 | `L5` | **`VLA-02`** | Ada-RTC / Flow-Stitch (1-VJP异步流分块) | `55bbb9d7` / VLA核心 | ⚡性能与系统 | **L5 · SAC 终审绿灯封版 (#3)** | 🔒 SAC 终审绿灯封版（commit 77d7f31 · 只读保护区） — L40S FP32 全 4/4 套件等权 n=240 (2,010 局, starv=0): 真 20Hz 72.1% vs Fair Online-d PI-RTC 30.8% (+41.3 pp, p=1.08e-22) & vs Vanilla 62.1% (+10.0 pp, p=3.16e-3); 10Hz 79.2% vs PI-RTC 60.4% (+18.8 pp) & vs Vanilla 72.1% (+7.1 pp); 官方 icml2026.sty 7.5 页正文 PDF 封版 (commit 77d7f31, SHA256 9c8066e78a5b...) | 已彻底废弃旧版 Static-d / n=280 口径与旧 M-路由声明，全面替换为公平 Online-d PI-RTC 等权 n=240 实测，0 P0/0 P1 通过 SAC 终审，目录列为只读冻结保护区 **→ 处置**：保持只读冻结，严禁误改，仅待 OpenReview 提交 | 已耗¥5 + 验真~¥15(L40S/Colab) |
 | `L5` | **`VLA-06`** | One Step Is Better Than Ten (Tweedie Flow-VLA) | `55bbb9d7` / VLA核心 | 🌀噪声与流场 | **L5 · SAC 终审绿灯封版 (#1)** | 🔒 SAC 终审绿灯封版（commit 5dcf711 · 只读保护区） — K2_zero 86.94% (626/720, +6.39 pp vs K10 80.56%, p=1.64e-5, 80-task CI [+2.78, +10.14] pp); 官方 icml2026.sty 7.0 页正文 PDF 封版 (commit 5dcf711, SHA256 99cd4c76c0d8...) | 全部 4 P0 + 5 P1 + 3 P2 已清零并通过 SAC 终审，目录列为只读冻结保护区 **→ 处置**：保持只读冻结，严禁误改，仅待 OpenReview 提交 | 已耗¥60.3 + 补测~¥2(L40S) |
-| `L4` | **`FRONTIER-02`** | 前馈3D模型自诱导目标漂移 (J_self & KMS-GL) | `ce9e3987` / 2026前沿调研 | 👁️视觉与感知 | **L4 · 唯一高优 GPU 主攻（已批 P80）** | 🔥 L4 高优主攻（P77 公开 7-DoF LIBERO 零特权 37×–52× 通过 Stage 2，待入队 P80） — 100%零特权qpos FK凸包投影(0分割)在公开7-DoF LIBERO上: DAv2-Metric-Indoor-Base 137.90mm->4.07mm(-97.3%/37x, Peak J_self 20.81->0.70<1.0); DAv2-Base 183.84mm->4.36mm(-98.1%/52x, J_self 41.54->0.67); 已批P80夜间跑跨架构+光影反事实+零特权闭环抓取 | 须严守 3 条零特权红线（禁 xpos/分割/噪声真值），P80 补齐跨架构 + 光影反事实 + 零特权闭环抓取 **→ 处置**：按预注册协议在 L40S 排队跑 P80 跨架构与闭环抓取主表 | Pilot ~¥2 / 全文 ~¥100(L40S+Colab) |
 | `L3` | **`VLA-03`** | TV-SCP / Conformal-Recovery (0ms共形预警自救) | `55bbb9d7` / VLA核心 | 🛡️安全与评测 | **⚠️ L3 待返工整改（冻结 GPU）** | ⚠️ L3 待返工整改（SAC 预审抓出 4 项硬伤，已摘除虚假 Ready 标签，本轮冻结 GPU） — SAC 法医实查 4 项硬伤: (1) 非官方 IEEEtran 模板（误用 article+geometry + 单栏附录）; (2) 闭环 Two-Tier 74.38% vs Vanilla 70.62% 仅 +3.75 pp (p=0.3915 n.s.) 且 π0.5 90.0% < Vanilla 92.5%; (3) π0.5 纯流通道 Flow-Only AUROC=0.2214 严重反向、正表隐去 VLM-OOD Only=0.9987; (4) Early-Stop (α=5%) 闭环误杀 14/113 = 12.39% 违背定理 1 | 已摘除旧版虚假 Ready 标签：模板不合规 + 闭环未显著胜过 Vanilla + π0.5 纯流信号反向 + 闭环误杀率超 5% 定理界 **→ 处置**：本轮 0 GPU 投入；ICML 截稿后再切换真 IEEEtran 官方模板，重构为受控物理外力扰动 + Wrapper 定位并补齐诚实消融后重审 | 已结清(¥0增量) |
-| `L1` | **`FRONTIER-03`** | VLA-RL 奖励诱导语义剥离与跨指令互信息锚定 (CI-KL) | `ce9e3987` / 2026前沿调研 | 🌀噪声与流场 | **🟠 L1 待验前沿（30m 零训练权重验真待排）** | 🆕 完整论文链条+30min零训练权重验真设计就绪 — 信息论定理3 + 待跑30min零训练验真(下载SimpleVLA-RL开源SFT vs RL权重直测LIBERO-CF) | 若开源SimpleVLA-RL权重在LIBERO-CF上反而高于SFT则1h内直接止损 **→ 处置**：30min零训练Pilot：拉取SimpleVLA-RL公开SFT与RL checkpoint在已有LIBERO-CF套件零样本对决(优先走Colab L4或P73) | Pilot ~¥2 / 全文 ~¥140(L40S) |
 | `L2` | **`RUA-03`** | ContractRUA (AST物理契约后向切片微创修补) | `69d30667` / 代码代理RUA | 🤖代码代理RUA | **🟡 L2 冻结储备（待修清基线键名 Bug）** | P57 908s完赛(Shift 68.06% vs 0.0%)；暂留后浪 — P57 96对CRN: ID 100%(0 tok), 朝向/尺度Shift双100%(仅20 tok微创修补), 零动作拦截100% | zero_memory_scratch因键名Bug全0%不可比，shift_clearance仅4.2%(verdict=REVIEW_OR_STOP)，属自建搁板玩具 **→ 处置**：下周期修复基线键名+架下净空+对接复杂控制流技能库与Zero-AST强基线 | 已耗¥0.7 + 后续暂缓 |
 | `L2` | **`VAL-01`** | 流形法向恢复力盲区 (OT边界恒等式 + v-CTRC) | `490aa131` / 验证池 | 🌀噪声与流场 | **🟡 L2 熔断暂停（停卡观察）** | 🟡 L2 熔断暂停（P72 Can 真 RGB 外力脉冲 +0.84 pp 远未达 +7 pp 门禁，已停卡） — 低维状态 H2 5-Seed flow_vctrc_x1 PertSR 62.5% → 69.0% (+6.5 pp, p=0.0155, 但单任务 Holm 未过 <0.05 且 mid_bad 超 sep); 真 RGB 视觉 P72 Can Seed0 ext_force_mean 89.17% vs 88.33% (+0.84 pp, EEF40N -10 pp) 触顶熔断 | DRG 选模靠崩溃稻草人 mlp_iso_jac 虚撑已彻底砍除；真视觉 Can 150-demo 触顶且 EEF40N 反跌 -10 pp，已触发熔断停止耗卡 **→ 处置**：暂停全部 L40S 算力；仅保留 Prop.1 理论与低维消融记录，不列入本轮 ICML 投稿 | ~¥95 (L40S ~34h) |
+| `L1` | **`FRONTIER-03`** | VLA-RL 奖励诱导语义剥离与跨指令互信息锚定 (CI-KL) | `ce9e3987` / 2026前沿调研 | 🌀噪声与流场 | **🟠 L1 待验前沿（已批 30min 零训练排雷）** | 🟠 L1 获批 30min 零训练排雷（SimpleVLA-RL SFT vs RL × LIBERO-CF） — 信息论定理3 + 待跑30min零训练验真(下载SimpleVLA-RL开源SFT vs RL权重直测LIBERO-CF) | 若开源SimpleVLA-RL权重在LIBERO-CF上反而高于SFT则1h内直接止损 **→ 处置**：30min零训练Pilot：拉取SimpleVLA-RL公开SFT与RL checkpoint在已有LIBERO-CF套件零样本对决(优先走Colab L4或P73) | Pilot ~¥2 / 全文 ~¥140(L40S) |
 | `L1_RESERVE` | **`REF-01`** | 离线评估流形法向恢复力盲区 (源头→VAL-01) | `f0685bf4` / 参考池 | 🌀噪声与流场 | **③合并→VAL-01** | ✅ 已晋级 VAL-01 — 见 VAL-01 | 与VAL-01去重 **→ 处置**：合并审核 | ¥0 |
 | `L1_RESERVE` | **`REF-03`** | Flow Matching少步离散夹爪-连续位姿频谱失步 | `f0685bf4` / 参考池 | 🌀噪声与流场 | **③冻结(吸收进VLA-06)** | 🔁 查新撞FAFM降级 — 0代码0数据 | FAFM/TP-Flow已切入，单开易撞Incremental **→ 处置**：并入VLA-06讨论 | ¥0 |
 | `L1_RESERVE` | **`REF-04`** | 物理非对称不可逆悬崖与风险中性BC | `f0685bf4` / 参考池 | 🤏接触与控制 | **③冻结(吸收进VAL-01)** | 🟢 理论储备 — 0代码0数据(派生WILD-03已证伪无向排斥) | 暂无Pilot **→ 处置**：写入VAL-01讨论 | ¥0 |
@@ -69,6 +68,7 @@
 | `L1_RESERVE` | **`REF-10`** | 历史动作初始化流匹配(A2A)接触回撤惰性死锁 | `f0685bf4` / 参考池 | 🌀噪声与流场 | **③本轮冻结(吸收进VLA-06)** | 🟢 高潜储备 — 0代码0数据 | 切口极准但距ICML仅34天来不及双基座 **→ 处置**：先写进VLA-06 Related Work对比 | ¥0 |
 | `L0_FALSIFIED` | **`BENCH-02`** | VPA-PDAR 运行时掉物相位路由 | `30a49362` / Benchmark审计 | 👁️视觉与感知 | **⛔ L0 彻底止损** | ⛔ P49 实测双项止损结题 — P49 162eps: π0.5原生Overshoot=0%且Vanilla=Rewrite=PDAR=77.78%(+0pp); SmolVLA DropSR 0.0% | 强基座无现象、弱基座救不活、源码依赖特权qpos Oracle **→ 处置**：已止损归档 | ¥0 |
 | `L0_FALSIFIED` | **`FRONTIER-01`** | RUA 物理悬垂指针 (Physical Use-After-Free & CEI) | `ce9e3987` / 2026前沿调研 | 🤖代码代理RUA | **⛔ L0 彻底止损（已停卡）** | ⛔ L0 已诚实证伪止损（P74 +2.78 pp 未过 +12 pp 门禁，且输 stateless 36.11%） — Qwen3-4B 216局CRN: cei_ours 22.22% vs full_history 19.44%(+2.78pp < +12pp门槛), stateless 36.11%反超; 已归档summary_falsified.md并冻结 | 接触纪元失效锁增量微弱且不如直接无历史 stateless 重规划，已按门禁立即止损 **→ 处置**：已归档 summary_falsified.md 并入 FALSIFICATION_LESSONS.md，严禁重启 | Pilot ~¥3 / 全文 ~¥120(L40S) |
+| `L0_FALSIFIED` | **`FRONTIER-02`** | 前馈3D模型自诱导目标漂移 (J_self & KMS-GL) | `ce9e3987` / 2026前沿调研 | 👁️视觉与感知 | **⛔ L0 彻底止损（已停卡）** | ⛔ L0 P80 双指标+Veto 1 诚实自证伪止损（不补跑 P81） — P80 (16公开LIBERO×6架构): 虽压低自漂移至0.01-1.24mm，但6模型静态绝对深度误差高达292-505mm(DAv2-Metric-B raw 289.3mm < halo14 300.7mm)，且回填t=0像素触犯Veto1(败给0ms直接复用z(0))，shadow_on/off差<0.02mm，零特权闭环抬升5.56% vs raw 16.67%(p=0.50)。已彻底止损归档 | Veto 1 缓存 z(0) 同义反复 + 6 模型静态绝对深度误差 289–505 mm 压倒漂移 + LIBERO shadow_on/off <0.03 mm 证伪阴影假说 + 闭环 5.56% vs 16.67% **→ 处置**：已归档 summary_stage3_falsified.md 与 FALS-18，严禁补跑 P81 | Pilot ~¥2 / 全文 ~¥100(L40S+Colab) |
 | `L0_FALSIFIED` | **`REF-02`** | 潜噪声雅可比瓶颈坍缩 (源头→VAL-02) | `f0685bf4` / 参考池 | 🌀噪声与流场 | **⛔ L0 随 VAL-02 止损** | ⛔ 随 VAL-02 止损 — 见 VAL-02 | 真3D SAC已证伪 **→ 处置**：无 | ¥0 |
 | `L0_FALSIFIED` | **`REF-06`** | 视频/潜空间世界模型接触物理幻觉 | `f0685bf4` / 参考池 | 🛡️安全与评测 | **⛔ L0 红海淘汰** | ⛔ 红海淘汰 — 0代码0数据 | WorldPhy/WorldEval/World Models Dream of Success(2610.09134)已扎堆 **→ 处置**：果断放弃 | ¥0 |
 | `L0_FALSIFIED` | **`RUA-01`** | PhaseBudget-RUA (接触相变思考预算对偶调节) | `69d30667` / 代码代理RUA | 🤖代码代理RUA | **⛔ L0 彻底止损** | ⛔ P58 12/7mm 实测证伪提前止损 — P58 7mm: Ours开思考 25.0%(867 tok) 惨输 FastRUA无思考 66.7%(434 tok) 及 phase_h_only 41.7% | 4B模型接触区开<think>消耗预算挤占物理试探轮数；且为无重力方孔玩具 **→ 处置**：已按PLAYBOOK§3.6止损落盘 | ¥0 |

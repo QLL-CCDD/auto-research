@@ -1,6 +1,6 @@
 {
-  "version": "1.0",
-  "updated_at": "2026-12-10",
+  "version": "1.2",
+  "updated_at": "2026-12-12",
   "categories": [
     {
       "id": "noise_flow",
@@ -62,163 +62,423 @@
   "assignments": {
     "VAL-01": {
       "primary": "noise_flow",
-      "secondary": ["eval_safety", "contact_ctrl"],
-      "keywords": ["流形法向恢复力", "CTRC/v-CTRC", "零仿真选模 TRS"]
+      "secondary": [
+        "eval_safety",
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "流形法向恢复力",
+        "CTRC/v-CTRC",
+        "零仿真选模 TRS"
+      ],
+      "evidence_tier": "L2"
     },
     "VAL-02": {
       "primary": "noise_flow",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["潜噪声雅可比", "零空间坍缩 NSCS", "瓶颈探索"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "潜噪声雅可比",
+        "零空间坍缩 NSCS",
+        "瓶颈探索"
+      ],
+      "evidence_tier": "L0"
     },
     "VLA-01": {
       "primary": "vision",
-      "secondary": ["noise_flow"],
-      "keywords": ["反事实CFG", "VLM KV泄漏", "已止损"]
+      "secondary": [
+        "noise_flow"
+      ],
+      "keywords": [
+        "反事实CFG",
+        "VLM KV泄漏",
+        "已止损"
+      ],
+      "evidence_tier": "L0"
     },
     "VLA-02": {
       "primary": "perf_sys",
-      "secondary": ["noise_flow"],
-      "keywords": ["异步流分块", "0-VJP/1-VJP", "ICML绿灯封版"]
+      "secondary": [
+        "noise_flow"
+      ],
+      "keywords": [
+        "异步流分块",
+        "0-VJP/1-VJP",
+        "ICML绿灯封版"
+      ],
+      "evidence_tier": "L5"
     },
     "VLA-03": {
       "primary": "eval_safety",
-      "secondary": ["noise_flow", "perf_sys"],
-      "keywords": ["0ms共形检测", "L3待返工整改", "冻结GPU"]
+      "secondary": [
+        "noise_flow",
+        "perf_sys"
+      ],
+      "keywords": [
+        "0ms共形检测",
+        "L3待返工整改",
+        "冻结GPU"
+      ],
+      "evidence_tier": "L3"
     },
     "VLA-04": {
       "primary": "vision",
       "secondary": [],
-      "keywords": ["2D单应性", "视角偏移TTA", "已止损"]
+      "keywords": [
+        "2D单应性",
+        "视角偏移TTA",
+        "已止损"
+      ],
+      "evidence_tier": "L0"
     },
     "VLA-05": {
       "primary": "vision",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["本体-视觉冲突", "64-Token瓶颈", "已止损"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "本体-视觉冲突",
+        "64-Token瓶颈",
+        "已止损"
+      ],
+      "evidence_tier": "L0"
     },
     "VLA-06": {
       "primary": "noise_flow",
-      "secondary": ["perf_sys"],
-      "keywords": ["1步Tweedie", "高维壳层几何", "多模态相变"]
+      "secondary": [
+        "perf_sys"
+      ],
+      "keywords": [
+        "1步Tweedie",
+        "高维壳层几何",
+        "多模态相变"
+      ],
+      "evidence_tier": "L5"
     },
     "WILD-01": {
       "primary": "perf_sys",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["半显存流式卸载", "弹速减速", "VRAM-时间帕累托"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "半显存流式卸载",
+        "弹速减速",
+        "VRAM-时间帕累托"
+      ],
+      "evidence_tier": "L0"
     },
     "WILD-02": {
       "primary": "perf_sys",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["任务前JIT编译", "100KB微控制", "高频零延迟"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "任务前JIT编译",
+        "100KB微控制",
+        "高频零延迟"
+      ],
+      "evidence_tier": "L0"
     },
     "WILD-03": {
       "primary": "contact_ctrl",
-      "secondary": ["noise_flow"],
-      "keywords": ["Anti-Demo", "贴边失败教学", "已止损"]
+      "secondary": [
+        "noise_flow"
+      ],
+      "keywords": [
+        "Anti-Demo",
+        "贴边失败教学",
+        "已止损"
+      ],
+      "evidence_tier": "L0"
     },
     "WILD-04": {
       "primary": "contact_ctrl",
-      "secondary": ["vision"],
-      "keywords": ["1-Bit微脉冲", "零触觉传感器", "破遮挡死锁"]
+      "secondary": [
+        "vision"
+      ],
+      "keywords": [
+        "1-Bit微脉冲",
+        "零触觉传感器",
+        "破遮挡死锁"
+      ],
+      "evidence_tier": "L0"
     },
     "WILD-05": {
       "primary": "vision",
-      "secondary": ["perf_sys"],
-      "keywords": ["低带宽降质", "盲脉冲", "抗捷径倒U相变"]
+      "secondary": [
+        "perf_sys"
+      ],
+      "keywords": [
+        "低带宽降质",
+        "盲脉冲",
+        "抗捷径倒U相变"
+      ],
+      "evidence_tier": "L0"
     },
     "WILD-06": {
       "primary": "memory",
-      "secondary": ["perf_sys"],
-      "keywords": ["桌面即显存", "物理外部记忆", "零上下文"]
+      "secondary": [
+        "perf_sys"
+      ],
+      "keywords": [
+        "桌面即显存",
+        "物理外部记忆",
+        "零上下文"
+      ],
+      "evidence_tier": "L0"
     },
     "WILD-07": {
       "primary": "vision",
-      "secondary": ["contact_ctrl", "noise_flow"],
-      "keywords": ["气象数据同化", "遮挡固定滞后平滑", "ForcingDAS"]
+      "secondary": [
+        "contact_ctrl",
+        "noise_flow"
+      ],
+      "keywords": [
+        "气象数据同化",
+        "遮挡固定滞后平滑",
+        "ForcingDAS"
+      ],
+      "evidence_tier": "L0"
     },
     "WILD-08": {
       "primary": "perf_sys",
-      "secondary": ["memory", "vision"],
-      "keywords": ["FlexiCache", "稳定头KV卸载", "Query-Fetch"]
+      "secondary": [
+        "memory",
+        "vision"
+      ],
+      "keywords": [
+        "FlexiCache",
+        "稳定头KV卸载",
+        "Query-Fetch"
+      ],
+      "evidence_tier": "L0"
     },
     "WILD-09": {
       "primary": "noise_flow",
-      "secondary": ["perf_sys"],
-      "keywords": ["CTMC离散流", "Prophet早停", "已止损"]
+      "secondary": [
+        "perf_sys"
+      ],
+      "keywords": [
+        "CTMC离散流",
+        "Prophet早停",
+        "已止损"
+      ],
+      "evidence_tier": "L0"
     },
     "REF-01": {
       "primary": "noise_flow",
-      "secondary": ["eval_safety"],
-      "keywords": ["离线选模盲区", "已晋级VAL-01"]
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "离线选模盲区",
+        "已晋级VAL-01"
+      ],
+      "evidence_tier": "L1"
     },
     "REF-02": {
       "primary": "noise_flow",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["潜噪声秩坍缩", "已晋级VAL-02"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "潜噪声秩坍缩",
+        "已晋级VAL-02"
+      ],
+      "evidence_tier": "L0"
     },
     "REF-03": {
       "primary": "noise_flow",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["少步流刚性奇点", "夹爪-位姿失步"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "少步流刚性奇点",
+        "夹爪-位姿失步"
+      ],
+      "evidence_tier": "L1"
     },
     "REF-04": {
       "primary": "contact_ctrl",
-      "secondary": ["eval_safety"],
-      "keywords": ["非对称不可逆悬崖", "风险敏感BC"]
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "非对称不可逆悬崖",
+        "风险敏感BC"
+      ],
+      "evidence_tier": "L1"
     },
     "REF-05": {
       "primary": "contact_ctrl",
-      "secondary": ["perf_sys"],
-      "keywords": ["分块-PD刚度共振", "接触力尖峰"]
+      "secondary": [
+        "perf_sys"
+      ],
+      "keywords": [
+        "分块-PD刚度共振",
+        "接触力尖峰"
+      ],
+      "evidence_tier": "L1"
     },
     "REF-06": {
       "primary": "eval_safety",
-      "secondary": ["vision", "contact_ctrl"],
-      "keywords": ["世界模型评估", "乐观接触幻觉", "红海预警"]
+      "secondary": [
+        "vision",
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "世界模型评估",
+        "乐观接触幻觉",
+        "红海预警"
+      ],
+      "evidence_tier": "L0"
     },
     "REF-07": {
       "primary": "contact_ctrl",
-      "secondary": ["memory"],
-      "keywords": ["双臂非对称相位", "单臂堵转顺应"]
+      "secondary": [
+        "memory"
+      ],
+      "keywords": [
+        "双臂非对称相位",
+        "单臂堵转顺应"
+      ],
+      "evidence_tier": "L1"
     },
     "REF-08": {
       "primary": "noise_flow",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["RL切向过探索", "法向零探索", "联动VAL-02"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "RL切向过探索",
+        "法向零探索",
+        "联动VAL-02"
+      ],
+      "evidence_tier": "L1"
     },
     "REF-09": {
       "primary": "vision",
-      "secondary": ["memory"],
-      "keywords": ["跨任务前缀干涉", "负迁移矩阵"]
+      "secondary": [
+        "memory"
+      ],
+      "keywords": [
+        "跨任务前缀干涉",
+        "负迁移矩阵"
+      ],
+      "evidence_tier": "L1"
     },
     "REF-10": {
       "primary": "noise_flow",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["A2A历史动作起点", "惯性卡滞回撤陷阱"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "A2A历史动作起点",
+        "惯性卡滞回撤陷阱"
+      ],
+      "evidence_tier": "L1"
     },
     "BENCH-01": {
       "primary": "eval_safety",
-      "secondary": ["contact_ctrl"],
-      "keywords": ["Sim-vs-Real反转", "接触宽容补贴", "DAFC双轴探针"]
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "Sim-vs-Real反转",
+        "ICML Position绿灯封版",
+        "8基准源码法医审计"
+      ],
+      "evidence_tier": "L5"
     },
     "BENCH-02": {
       "primary": "vision",
-      "secondary": ["memory"],
-      "keywords": ["视觉相位混叠VPA", "Prefill路由PDAR", "掉物恢复"]
+      "secondary": [
+        "memory"
+      ],
+      "keywords": [
+        "视觉相位混叠VPA",
+        "Prefill路由PDAR",
+        "掉物恢复"
+      ],
+      "evidence_tier": "L0"
     },
     "RUA-01": {
       "primary": "rua_agent",
-      "secondary": ["perf_sys", "contact_ctrl"],
-      "keywords": ["接触相变对偶律", "动态思维预算", "PhaseBudget"]
+      "secondary": [
+        "perf_sys",
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "接触相变对偶律",
+        "动态思维预算",
+        "PhaseBudget"
+      ],
+      "evidence_tier": "L0"
     },
     "RUA-02": {
       "primary": "rua_agent",
-      "secondary": ["vision", "eval_safety"],
-      "keywords": ["物理精度类型系统", "UncertainArray", "主动三角化"]
+      "secondary": [
+        "vision",
+        "eval_safety"
+      ],
+      "keywords": [
+        "物理精度类型系统",
+        "UncertainArray",
+        "主动三角化"
+      ],
+      "evidence_tier": "L0"
     },
     "RUA-03": {
       "primary": "rua_agent",
-      "secondary": ["memory", "eval_safety"],
-      "keywords": ["AST物理契约", "@requires切片", "微创修补"]
+      "secondary": [
+        "memory",
+        "eval_safety"
+      ],
+      "keywords": [
+        "AST物理契约",
+        "@requires切片",
+        "微创修补"
+      ],
+      "evidence_tier": "L2"
+    },
+    "FRONTIER-01": {
+      "primary": "rua_agent",
+      "secondary": [
+        "memory",
+        "eval_safety"
+      ],
+      "keywords": [
+        "物理悬垂指针",
+        "接触纪元失效CEI",
+        "P74已止损"
+      ],
+      "evidence_tier": "L0"
+    },
+    "FRONTIER-02": {
+      "primary": "vision",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "前馈3D自诱导漂移",
+        "KMS-GL",
+        "P80已自证伪止损"
+      ],
+      "evidence_tier": "L0"
+    },
+    "FRONTIER-03": {
+      "primary": "noise_flow",
+      "secondary": [
+        "vision",
+        "eval_safety"
+      ],
+      "keywords": [
+        "VLA-RL语义剥离",
+        "跨指令互信息CI-KL",
+        "30min零训练排雷"
+      ],
+      "evidence_tier": "L1"
     }
   }
 }

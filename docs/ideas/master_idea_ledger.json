@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-12 04:02 CST",
+  "updated_at": "2026-12-12 04:04 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -29,7 +29,7 @@
     {
       "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
       "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
-      "status": "活跃总控（3 篇 ICML 2027 封版交付，督战 GEO-01 P80）"
+      "status": "活跃总控（3 篇 ICML 2027 封版交付，跟进 FRONTIER-03 30min 排雷）"
     },
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -54,7 +54,7 @@
     {
       "id": "ce9e3987-1684-45fd-aa01-a1ac31b8697b",
       "role": "2026 全A会反直觉前沿调研 (FRONTIER-01..03)",
-      "status": "FRONTIER-01 (RUA-04) 止损 / FRONTIER-02 (GEO-01) 强 GO 筹备 P80"
+      "status": "FRONTIER-01/02 均已诚实自证伪止损 / FRONTIER-03 获批 30min 零训练排雷"
     },
     {
       "id": "2b5cd446-609f-465f-81b5-24f4044004b1",
@@ -482,24 +482,24 @@
         "🤏接触与控制"
       ],
       "source_conv": "ce9e3987",
-      "target_venue": "CoRL / ICCV / RSS 2027（Wave 2 唯一高优 GPU 主攻）",
+      "target_venue": "已诚实自证伪止损归档",
       "icml_fit": 4,
       "icml_5wk": 2,
-      "live_status": "🔥 L4 高优主攻（P77 公开 7-DoF LIBERO 零特权 37×–52× 通过 Stage 2，待入队 P80）",
-      "sac_verdict": "L4 · 唯一高优 GPU 主攻（已批 P80）",
+      "live_status": "⛔ L0 P80 双指标+Veto 1 诚实自证伪止损（不补跑 P81）",
+      "sac_verdict": "⛔ L0 彻底止损（已停卡）",
       "core_thesis": "VGGT/DA3全局自注意力与仿射归一化令机械臂逼近时静止目标反向漂移(J_self=∂p_obj/∂x_ee使反馈增益变号)；8行FK背景回填+静景规范锁(KMS-GL)零训练清零漂移",
-      "key_metrics": "100% 零特权 qpos FK 凸包投影 (0 分割) 在公开 7-DoF LIBERO: DAv2-Metric-Indoor-Base 137.90mm → 4.07mm (-97.3% / 37×, Peak J_self 20.81 → 0.70 < 1.0); DAv2-Base 183.84mm → 4.36mm (-98.1% / 52×, J_self 41.54 → 0.67)",
-      "sac_flags": "须严守 3 条零特权红线（禁 xpos/分割/噪声真值），P80 补齐跨架构 + 光影反事实 + 零特权闭环抓取",
-      "minimal_fix": "按预注册协议在 L40S 排队跑 P80 跨架构与闭环抓取主表",
+      "key_metrics": "P80 (16 公开 LIBERO × 6 架构): 静态绝对深度误差 289–505 mm 压倒时间漂移 (DAv2-Metric-B raw 289.3mm < halo14 300.7mm); 回填 t=0 触犯 Veto 1 (败给 0ms 缓存 z(0)); shadow_on/off 差 <0.03 mm 证伪阴影假说; 零特权闭环抓取 5.56% vs raw 16.67% (p=0.50)",
+      "sac_flags": "Veto 1 缓存 z(0) 同义反复 + 6 模型静态绝对深度误差 289–505 mm 压倒漂移 + LIBERO shadow_on/off <0.03 mm 证伪阴影假说 + 闭环 5.56% vs 16.67%",
+      "minimal_fix": "已归档 summary_stage3_falsified.md 与 FALS-18，严禁补跑 P81",
       "budget_cny": "Pilot ~¥2 / 全文 ~¥100(L40S+Colab)",
       "artifacts": [
-        "docs/MASTER_IDEA_LEDGER.md",
-        "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
+        "experiments/geo01_kms_gl/results/geo01_stage3_libero_main.json",
+        "experiments/geo01_kms_gl/results/summary_stage3_falsified.md"
       ],
       "status": "FALSIFIED_STOPPED",
       "sac_status": "SELF_FALSIFIED_BY_SAC_REDLINES",
       "latest_metrics": "P80 (16公开LIBERO×6架构): 虽压低自漂移至0.01-1.24mm，但6模型静态绝对深度误差高达292-505mm(DAv2-Metric-B raw 289.3mm < halo14 300.7mm)，且回填t=0像素触犯Veto1(败给0ms直接复用z(0))，shadow_on/off差<0.02mm，零特权闭环抬升5.56% vs raw 16.67%(p=0.50)。已彻底止损归档",
-      "verdict": "⛔ P80 双指标+Veto1 诚实自证伪止损 (不补跑 P81)",
+      "verdict": "⛔ L0 P80 双指标+Veto 1 诚实自证伪止损（不补跑 P81）",
       "evidence_level": "L0_FALSIFIED"
     },
     {
@@ -515,8 +515,8 @@
       "target_venue": "ICML(若30m秒出铁证) / NeurIPS / ICLR 2027",
       "icml_fit": 5,
       "icml_5wk": 2,
-      "live_status": "🆕 完整论文链条+30min零训练权重验真设计就绪",
-      "sac_verdict": "🟠 L1 待验前沿（30m 零训练权重验真待排）",
+      "live_status": "🟠 L1 获批 30min 零训练排雷（SimpleVLA-RL SFT vs RL × LIBERO-CF）",
+      "sac_verdict": "🟠 L1 待验前沿（已批 30min 零训练排雷）",
       "core_thesis": "证明低条件熵H(L|O)环境中标准同指令对角KL对条件互信息I(A;L|O)存在零代价盲区，在线RL刷高标准成功率却令反事实语言遵循暴跌；5行Batch内跨指令JS锚定(CI-KL)零额外rollout零推理开销修复",
       "key_metrics": "信息论定理3 + 待跑30min零训练验真(下载SimpleVLA-RL开源SFT vs RL权重直测LIBERO-CF)",
       "sac_flags": "若开源SimpleVLA-RL权重在LIBERO-CF上反而高于SFT则1h内直接止损",
@@ -526,7 +526,7 @@
         "docs/MASTER_IDEA_LEDGER.md",
         "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
       ],
-      "evidence_level": "L1_PILOT_APPROVED",
+      "evidence_level": "L1",
       "status": "PILOT_30M_APPROVED",
       "sac_status": "PRE_REGISTERED_PENDING_RUN",
       "verdict": "🧪 批准 30min 零训练验真（SimpleVLA-RL 官方 SFT vs RL × LIBERO-CF）"
@@ -1021,7 +1021,7 @@
       "status": "FROZEN_RESERVE"
     }
   ],
-  "summary_note": "🏆 L5 终审封箱 (3篇 ICML 2027 绿灯不动一字节): VLA-06(5dcf711) + BENCH-01 Position(7a67d0a, 0-GPU) + VLA-02(77d7f31); 🧪 夜间 30min 零训练排雷: FRONTIER-03 (SimpleVLA-RL 官方SFT vs RL权重在LIBERO vs LIBERO-CF反事实退化验真); ⛔ FRONTIER-02 (GEO-01 P80) 经SAC双指标+Veto1复核已诚实自证伪止损(静态绝对误差292-505mm压倒时间漂移 & 平凡复用z(0)同义反复); ⛔ RUA-02(P78/79)与FRONTIER-01(P74)已止损; ⚠️ VLA-03为L3待返工。",
+  "summary_note": "🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31, L40S FP32 公平 Online-d n=240); 🟠 L1 获批 30min 零训练排雷: FRONTIER-03 (SimpleVLA-RL SFT vs RL × LIBERO-CF); ⚠️ L3 待返工整改: VLA-03 (已摘除虚假 Ready 标签, 冻结 GPU); ⛔ L0 止损/无效冻结 (20/35): FRONTIER-02 (GEO-01 P80 自证伪)、FRONTIER-01 (P74)、RUA-01/02、WILD-01~09 全员、VAL-02、BENCH-02、VLA-01/04/05、REF-02/06（L4=0）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
