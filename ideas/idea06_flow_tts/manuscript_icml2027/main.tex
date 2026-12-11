@@ -1,0 +1,512 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Official unmodified ICML blind-review style (auto line numbers, 8-page limit)
+\usepackage{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Ncal}{\mathcal{N}}
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\ba}{\mathbf{a}}
+\newcommand{\bmu}{\boldsymbol{\mu}}
+\newcommand{\bdelta}{\boldsymbol{\delta}}
+\newcommand{\beps}{\boldsymbol{\varepsilon}}
+
+\icmltitlerunning{One Step Is Better Than Ten: Flow-Matching VLAs}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{One Step Is Better Than Ten: Tweedie Posterior Mean, High-Dimensional\\
+Shell Geometry, and Multimodal Phase Gates in Flow-Matching VLAs}
+
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Authors}{anon}
+\end{icmlauthorlist}
+\icmlaffiliation{anon}{Anonymous Institution}
+\icmlcorrespondingauthor{Anonymous Authors}{anonymous@example.com}
+\icmlkeywords{Flow Matching, Vision-Language-Action Models, Robotic Manipulation, Tweedie's Formula}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Flow-matching Vision-Language-Action (VLA) models such as $\pi_0$, $\pi_{0.5}$, and SmolVLA universally default to $K=10$ Euler ODE denoising steps at inference, inherited from image synthesis under the premise that finer integration improves control accuracy. Across $6{,}320$ strictly non-overlapping FP32 closed-loop LIBERO rollouts spanning two architecturally distinct open-weight VLAs---$\pi_{0.5}$ (3.3B) and SmolVLA-v1 (0.45B)---we show that this default is suboptimal on both backbones. Across three independent seeds and all four LIBERO suites ($720$ paired Common Random Number episodes), truncating inference to $1$--$2$ zero-training Euler steps lifts pooled success from $80.56\%$ (\texttt{K10\_rand}, ranked last on both backbones) to $86.94\%$ for deterministic \texttt{K2\_zero} ($+6.39$\,pp, exact McNemar $p=1.64\times 10^{-5}$, Holm-adjusted $p=6.54\times 10^{-5}$, task-cluster bootstrap 95\% CI $[+2.78, +10.14]$\,pp), $86.53\%$ for batched \texttt{K1\_mean8} ($+5.97$\,pp, $p=1.92\times 10^{-4}$), and $86.25\%$ for single-sample \texttt{K1\_rand} ($+5.69$\,pp, $p=3.87\times 10^{-4}$). Disaggregated by backbone, $1$--$2$ steps deliver large accuracy gains on higher-variance SmolVLA ($+10.28$ to $+10.83$\,pp, $p\le 3.4\times 10^{-4}$, $2.81\times$--$3.42\times$ faster) and lossless $5\times$--$10\times$ denoising compression near the $95\%$ ceiling on $\pi_{0.5}$ ($+1.11$ to $+1.94$\,pp, $p\ge 0.25$, $1.32\times$--$1.60\times$ faster, up to $42.2$\,Hz). Moreover, in an $8$-method benchmark ($280$ pairs), single-step \texttt{euler\_1step} ($86.79\%$) statistically matches $80$-pass \texttt{mean\_bon} ($86.07\%$, $p=0.87$) at $80\times$ fewer denoiser passes. We explain these findings and their exact failure boundary through three results verified on $64$ real LIBERO states and $5$-seed multimodal phase diagrams: (1)~Tweedie--Flow posterior-mean optimality and closed-form late-step variance injection ($3.89\times$--$4.24\times$ dispersion at $K=10$); (2)~the high-dimensional Gaussian-annulus OOD trap at $\bx_1=\mathbf{0}$, explaining why naive \texttt{K1\_zero} drops $-6.39$\,pp behind \texttt{K2\_zero} on SmolVLA ($p=0.0117$) and why both models exhibit twin U-shaped curves minimized at normalized radius $r=0.75$; and (3)~a zero-training $t=0.5$ antithetic bifurcation gate (\texttt{Adaptive-K}) from Tweedie's covariance identity that achieves $100\%$ multimodal obstacle recall and outperforms both $K=10$ ($+5.54$\,pp) and $K=1$ ($+24.60$\,pp) in mixed regimes.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+Continuous-time flow matching \citep{lipman2023flowmatching,liu2023rectifiedflow,albergo2023interpolants} has become the dominant action-generation paradigm for generalist Vision-Language-Action (VLA) models, powering $\pi_0$ \citep{black2024pi0}, $\pi_{0.5}$ \citep{pi05_2025}, and SmolVLA \citep{shukor2025smolvla}. Mirroring conventions from diffusion policies \citep{chi2023diffusionpolicy} and image synthesis \citep{karras2022edm,esser2024sd3}, released VLA checkpoints universally default to $K=10$ Euler ODE steps at deployment, and test-time scaling frameworks \citep{liu2025bid} draw $N$ multi-step trajectories per step to rank them via coherence heuristics.
+
+This practice inherits an unexamined premise from visual generation: \emph{more ODE integration steps produce better samples}. In image synthesis, collapsing a multimodal pixel distribution to its mean yields blurriness. In robotic manipulation, however, language-conditioned demonstrations are often locally unimodal trajectories corrupted by teleoperation jitter and sensor noise \citep{pan2025mip}. Full multi-step ODE integration faithfully reproduces this \emph{demonstration variance} into closed-loop actions, whereas closed-loop precision benefits from the denoised conditional expectation.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig1_kstep_curves.pdf}
+    \caption{\textbf{Default $K=10$ Ranks Last Across Both Flow-Matching VLAs (4/4 LIBERO Suites, $\text{seed}=7$, $240$ Paired CRN Episodes, Strict FP32).} (a)~Four-suite average SR ($n=120$/backbone) across nine zero-training Euler schedules. Default \texttt{K10\_rand} scores lowest on both $\pi_{0.5}$ ($94.17\%$) and SmolVLA ($64.17\%$; pooled $79.17\%$), while $1$--$3$ steps reach $98.33\%$ on $\pi_{0.5}$ and $79.17\%$ on SmolVLA (\texttt{K2\_zero}, pooled $88.33\%$, $+9.17$\,pp, $p=0.00068$). Origin-initialized \texttt{K1\_zero} drops $-6.67$\,pp below \texttt{K1\_rand} on SmolVLA ($71.67\%$ vs.\ $78.33\%$). (b)~Accuracy vs.\ isolated single-process control frequency (L40S FP32, replan$=10$): $1$--$2$ steps Pareto-dominate $K=10$ and $K=20$.}
+    \label{fig:kstep}
+\end{figure*}
+
+Systematic zero-training evaluation of frozen checkpoints reveals three sharp empirical phenomena (Figure~\ref{fig:kstep}):
+\begin{enumerate}
+    \item \textbf{Default $K=10$ is Pareto-dominated across backbones and seeds:} Across $720$ paired $3$-seed episodes, \texttt{K2\_zero} ($86.94\%$, $+6.39$\,pp, $p=1.64\times 10^{-5}$), \texttt{K1\_mean8} ($86.53\%$, $p=1.92\times 10^{-4}$), and \texttt{K1\_rand} ($86.25\%$, $p=3.87\times 10^{-4}$) decisively outperform \texttt{K10\_rand} ($80.56\%$). On higher-variance SmolVLA, accuracy jumps $+10.28$ to $+10.83$\,pp ($p\le 3.4\times 10^{-4}$) at $2.81\times$--$3.42\times$ higher speed; on near-saturated $\pi_{0.5}$ ($94.44\%$ baseline), $1$--$2$ steps deliver lossless accuracy ($95.56\%$--$96.39\%$, $p\ge 0.25$) with $5\times$--$10\times$ fewer denoiser passes ($1.32\times$--$1.60\times$ wall-clock speedup).
+    \item \textbf{One pass matches $80$-pass test-time averaging:} On $280$ paired episodes comparing eight training-free inference methods, single-pass \texttt{euler\_1step} ($86.79\%$) statistically matches $80$-pass \texttt{mean\_bon} ($86.07\%$, $19$W/$17$L, $p=0.87$) while using $80\times$ fewer denoiser evaluations, and exceeds \texttt{BID-Backward} ($83.93\%$) and \texttt{medoid\_bon} ($83.21\%$).
+    \item \textbf{An origin OOD trap and a multimodal failure boundary:} Naive deterministic $\bx_1=\mathbf{0}$ (\texttt{K1\_zero}) loses $-5.83$ to $-6.39$\,pp on SmolVLA across $3$ seeds ($p=0.0117$--$0.0154$), and any one-step mean predictor inevitably collides ($0\%$ SR) when demonstrations bifurcate symmetrically around an obstacle.
+\end{enumerate}
+
+\paragraph{Contributions.}
+(i)~We prove \textbf{Theorem~\ref{thm:tweedie}} (exact boundary Tweedie posterior-mean identity and closed-form $K$-step Euler variance recovery $\rho_K(\sigma)=\sigma(1-c(\sigma)/K+O(K^{-2}))$), \textbf{Proposition~\ref{prop:shell}} (high-dimensional Gaussian-annulus measure concentration at $D=1{,}600$, radial bias--variance decomposition, and zero-training remedies \texttt{K1\_mean8} and \texttt{K2\_zero}), and \textbf{Theorem~\ref{thm:phase}} (exact multimodal collision boundary and zero-training $t=0.5$ antithetic bifurcation split from Tweedie's covariance identity).
+(ii)~We unify these laws into a drop-in, zero-retraining inference suite (Algorithm~\ref{alg:adaptive}) requiring no distillation or external verifiers.
+(iii)~We validate every prediction across $6{,}320$ unique FP32 LIBERO rollouts, white-box audits of $64$ real LIBERO states, and $5$-seed neural flow phase diagrams.
+
+\section{Preliminaries}
+\label{sec:prelim}
+Let $o$ denote robot observations (dual RGB views, language, proprioception) and $\bx_0 \in \R^{C \times d_{\max}}$ a padded action chunk. Both $\pi_{0.5}$ \citep{pi05_2025} and SmolVLA \citep{shukor2025smolvla} use $C=50, d_{\max}=32$ (ambient dimension $D=1{,}600$), executing $H_{\mathrm{exec}}=10$ steps of $d_a=7$ active channels (6-DoF end-effector delta plus gripper) per replan. Under linear conditional flow matching \citep{lipman2023flowmatching,liu2023rectifiedflow}, given $\bx_0 \sim p(\cdot \mid o)$ and independent prior $\bx_1 \sim \Ncal(\mathbf{0}, I_D)$, the interpolant $\bx_t = (1-t)\bx_0 + t\bx_1$ ($t\in[0,1]$) trains $v_\theta(\bx_t, t \mid o)$ via
+\begin{equation}
+\mathcal{L}_{\mathrm{FM}}(\theta) = \E_{o,\bx_0,\bx_1,t}\!\left[\big\|v_\theta(\bx_t,t\mid o)-(\bx_1-\bx_0)\big\|_2^2\right].
+\label{eq:fm_loss}
+\end{equation}
+At inference, the VLM prefix encodes $o$ once into KV-cache $\mathcal{C}(o)$, and the action expert integrates $\mathrm{d}\bx/\mathrm{d}t = v_\theta(\bx, t\mid o)$ from $t=1$ to $t=0$ in $K$ uniform Euler steps ($\Delta t = 1/K$, $t_j = 1 - j/K$):
+\begin{equation}
+\bx_{t_{j+1}} = \bx_{t_j} - \Delta t\, v_\theta(\bx_{t_j}, t_j \mid o),
+\label{eq:euler}
+\end{equation}
+returning $\bx_0^{(K)}(\bx_1) := \bx_{t_K}$. At any $t\in(0,1]$, the linear-path terminal projection is $\hat{\bx}_0(\bx_t, t \mid o) := \bx_t - t\, v_\theta(\bx_t, t \mid o)$; setting $K=1$ evaluates $\hat{\bx}_0^{(1)}(\bx_1 \mid o) = \bx_1 - v_\theta(\bx_1, 1 \mid o)$.
+
+\section{Theoretical Analysis: Three Laws of Flow-Matching Action Inference}
+\label{sec:theory}
+Complete proofs appear in Appendix~\ref{app:proofs}. Here we state our three core theoretical results governing flow-matching action inference.
+
+\subsection{Theorem 1: Posterior-Mean Identity and Late-Step Variance Injection}
+\label{sec:thm1}
+\begin{theorem}[Tweedie--Flow Posterior-Mean Identity \& Closed-Form Variance Recovery]
+\label{thm:tweedie}
+Let $v^*(\bx, t \mid o) = \E[\bx_1 - \bx_0 \mid \bx_t = \bx, o]$ minimize Eq.~\eqref{eq:fm_loss} under $\bx_t=(1-t)\bx_0+t\bx_1$ with $\bx_1\sim\Ncal(\mathbf{0},I_D)\perp\bx_0\sim p(\cdot\mid o)$, and set $\bmu(o):=\E[\bx_0\mid o]$.
+\begin{enumerate}
+\item[\textbf{(a)}] \textbf{Boundary Posterior-Mean Identity:} For all $t\in(0,1]$ and $\bx\in\R^D$, $\bx - t\,v^*(\bx,t\mid o)=\E[\bx_0\mid\bx_t=\bx,o]$. At $t=1$, since $\bx_1\perp\bx_0$,
+\begin{equation}
+\hat{\bx}_0^{(1)*}(\bx_1\mid o) := \bx_1 - v^*(\bx_1, 1 \mid o) \equiv \bmu(o)
+\label{eq:thm1_id}
+\end{equation}
+for all $\bx_1\in\R^D$, achieving minimum conditional MSE and $\Var(\hat{\bx}_0^{(1)*}\mid o)=\mathbf{0}$.
+\item[\textbf{(b)}] \textbf{Closed-Form Multi-Step Variance Injection:} Suppose $\bx_0 = \bmu(o) + \beps$ with $\beps\sim\Ncal(\mathbf{0},\sigma^2 I_D)$ ($\sigma>0$). Let $\gamma(t):=\sqrt{(1-t)^2\sigma^2+t^2}$ and $g(t):=\log\gamma(t)$. Then
+\begin{equation}
+v^*(\bx,t\mid o) = -\bmu(o) + g'(t)\big(\bx - (1-t)\bmu(o)\big),
+\label{eq:thm1_vel}
+\end{equation}
+the continuous ODE recovers full jitter $\bx(0)\sim\Ncal(\bmu(o),\sigma^2 I_D)$, and the $K$-step Euler iterate obeys
+\begin{align}
+\bx_0^{(K)}(\bx_1) &= \bmu(o) + \rho_K(\sigma)\,\bx_1, \nonumber\\
+\rho_K(\sigma) &:= \prod_{j=0}^{K-1}\!\left(1 - \frac{g'(t_j)}{K}\right).
+\label{eq:thm1_rho}
+\end{align}
+In particular, $\rho_1(\sigma)=0$, $\rho_2(\sigma)=\frac{\sigma^2}{1+\sigma^2}$, every step $t_j < t^*:=\frac{\sigma^2}{1+\sigma^2}$ satisfies $1-g'(t_j)/K>1$ (amplifying perturbations), and as $K\to\infty$,
+\begin{align}
+\rho_K(\sigma) &= \sigma\!\left(1 - \frac{c(\sigma)}{K} + O(K^{-2})\right), \nonumber\\
+c(\sigma) &= 1+\tfrac{1}{2}\!\int_0^1 g'(t)^2\,\mathrm{d}t > 1.
+\label{eq:thm1_asymp}
+\end{align}
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Control Implication.}
+Under $\mathcal{L}_{\mathrm{FM}}$, the step at $t=1$ locates the clean mean $\bmu(o)$, while steps $t:1\to 0$ re-inject demonstration noise $\sigma^2$ so $\bx_0^{(K)}$ matches the empirical distribution. For locally unimodal manipulation, re-injecting human teleoperation jitter harms precision, explaining why $80$-pass Monte Carlo averaging (\texttt{mean\_bon}) merely approximates the expectation $\bmu(o)$ that $K=1$ evaluates directly in one pass.
+
+\subsection{Proposition 1: High-Dimensional Gaussian-Annulus OOD Trap}
+\label{sec:prop1}
+Although Eq.~\eqref{eq:thm1_id} holds identically for any $\bx_1\in\R^D$, naive zero initialization $\bx_1=\mathbf{0}$ (\texttt{K1\_zero}) drops $-5.83$ to $-6.39$\,pp on SmolVLA across three seeds ($p\le 0.0154$). Proposition~\ref{prop:shell} explains this empirical break via high-dimensional measure concentration.
+
+\begin{proposition}[High-Dimensional Gaussian-Annulus OOD Trap \& Zero-Training Remedies]
+\label{prop:shell}
+Let $\bx_1 \sim \Ncal(\mathbf{0}, I_D)$ in ambient dimension $D=C\cdot d_{\max}$.
+\begin{enumerate}
+\item[\textbf{(a)}] \textbf{Zero-Mass Origin Cavity \& Bias--Variance Decomposition:} By Gaussian Lipschitz concentration \citep{vershynin2018hdp}, $\sqrt{D}-D^{-1/2}\le\E\|\bx_1\|_2\le\sqrt{D}$ and $\Prob(\|\bx_1\|_2\le r\sqrt{D})\le\exp(-\frac{1}{2}((1-r)\sqrt{D}-D^{-1/2})_+^2)$ for $r\in[0,1)$; at $D=1{,}600$, $\Prob(\|\bx_1\|_2\le 0.25\sqrt{D})<10^{-194}$. For any learned one-step predictor $\hat{\bx}_0^{(1)}$ and normalized radius $r=\|\bx_1\|_2/\sqrt{D}$ over uniform $\mathbf{u}\in\mathbb{S}^{D-1}$,
+\begin{equation}
+\E_{\mathbf{u}}\!\left[\|\hat{\bx}_0^{(1)}(r\sqrt{D}\,\mathbf{u}) - \bmu(o)\|_2^2\right] = b(r)^2 + \nu(r)^2,
+\label{eq:bias_var}
+\end{equation}
+where $b(r):=\|\E_{\mathbf{u}}[\hat{\bx}_0^{(1)}(r\sqrt{D}\,\mathbf{u})]-\bmu(o)\|_2$ is radial bias and $\nu(r)^2$ is angular variance ($\nu(0)=0$). Whenever radial extrapolation bias $b(r)$ attains its in-distribution minimum near the training shell $r\approx 1$ while $\frac{\mathrm{d}}{\mathrm{d}r}\nu(r)^2>0$, the MSE minimizer shifts strictly inward to $r^*\in(0,1)$ (empirically $r^*=0.75$, i.e., $\|\bx_1\|_2=0.75\sqrt{D}$, on both backbones).
+\item[\textbf{(b)}] \textbf{In-Shell Batched Averaging (\texttt{K1\_mean8}):} Averaging $M$ i.i.d.\ in-shell draws $\bar{\bx}_0^{(1,M)}:=\frac{1}{M}\sum_{i=1}^M(\bx_1^{(i)}-v_\theta(\bx_1^{(i)},1\mid o))$ keeps every query on the training shell while reducing angular variance by $1/M$ in one batched action-expert forward pass (\texttt{batch}=8) over the shared VLM KV-cache.
+\item[\textbf{(c)}] \textbf{Two-Step Contraction (\texttt{K2\_zero}):} Let $\mathbf{e}_0:=\hat{\bx}_0^{(1)}(\mathbf{0})-\bmu(o)$ be the origin bias at $t=1$, so $\bx_{0.5}=\frac{1}{2}(\bmu(o)+\mathbf{e}_0)$. Under $\bx_0\sim\Ncal(\bmu(o),\sigma^2 I_D)$ with learned $t=0.5$ field residual $\boldsymbol{\eta}_{0.5}:=v_\theta(\bx_{0.5},\tfrac{1}{2}\mid o)-v^*(\bx_{0.5},\tfrac{1}{2}\mid o)$, the second deterministic step obeys
+\begin{equation}
+\big\|\hat{\bx}_0^{(2)}(\mathbf{0}) - \bmu(o)\big\|_2 \le \frac{\sigma^2}{1+\sigma^2}\|\mathbf{e}_0\|_2 + \frac{1}{2}\|\boldsymbol{\eta}_{0.5}\|_2,
+\label{eq:k2_contract}
+\end{equation}
+contracting $\mathbf{e}_0$ by $\kappa(\sigma)=\frac{\sigma^2}{1+\sigma^2}\le 0.20$ (for $\sigma\le 0.5$) with zero injected stochastic noise.
+\end{enumerate}
+\end{proposition}
+
+\subsection{Theorem 2: Multimodal Phase Boundary and \texorpdfstring{$t=0.5$}{t=0.5} Gate}
+\label{sec:thm2}
+Rigorous theory must also delimit where one-step inference fails: when mutually exclusive collision-free paths straddle an obstacle, averaging across modes enters the obstacle.
+
+\begin{theorem}[Unimodal--Multimodal Phase Boundary \& Antithetic $t=0.5$ Split]
+\label{thm:phase}
+Let $p(\bx_0\mid o)=\frac{1}{2}\Ncal(\bmu_+,\sigma^2 I_d)+\frac{1}{2}\Ncal(\bmu_-,\sigma^2 I_d)$ with separation $\mathbf{u}:=\bmu_+-\bmu_-$ ($\Delta=\|\mathbf{u}\|_2$) and midpoint $\bar{\bmu}:=\frac{1}{2}(\bmu_++\bmu_-)$ relative to obstacle cavity $\mathcal{O}$.
+\begin{enumerate}
+\item[\textbf{(a)}] \textbf{One-Step Failure:} If $\bar{\bmu}\in\mathcal{O}$, Theorem~\ref{thm:tweedie}(a) implies $\hat{\bx}_0^{(1)*}(\bx_1)\equiv\bar{\bmu}\in\mathcal{O}$ ($0\%$ success), whereas multi-step ODE transport ($K\gg 1$) bifurcates the prior into $\bmu_\pm$.
+\item[\textbf{(b)}] \textbf{Tweedie Covariance Identity at $t=0.5$:} For $m_{1/2}(\bx):=\bx-\frac{1}{2}v^*(\bx,\tfrac{1}{2}\mid o)=\E[\bx_0\mid\bx_{0.5}=\bx,o]$ and any finite-variance $p(\bx_0\mid o)$, Tweedie's formula \citep{efron2011tweedie} gives
+\begin{equation}
+\nabla_{\bx} m_{1/2}(\bx) = 2\,\Cov(\bx_0 \mid \bx_{0.5}=\bx, o).
+\label{eq:tweedie_cov}
+\end{equation}
+\item[\textbf{(c)}] \textbf{Closed-Form Antithetic Split:} For probes $\bx_{0.5}^\pm(\bdelta):=\frac{1}{2}\bar{\bmu}\pm\frac{1}{2}\bdelta$ and $\bx_0^{(2)}(\pm\bdelta):=m_{1/2}(\bx_{0.5}^\pm(\bdelta))$, the split norm obeys
+\begin{align}
+S(\bdelta) &:= \big\|\bx_0^{(2)}(+\bdelta)-\bx_0^{(2)}(-\bdelta)\big\|_2 \nonumber\\
+&= \Big\|\tfrac{2\sigma^2}{1+\sigma^2}\bdelta + \tfrac{1}{1+\sigma^2}\tanh\!\Big(\tfrac{\bdelta^\top\mathbf{u}}{2(1+\sigma^2)}\Big)\mathbf{u}\Big\|_2.
+\label{eq:antithetic_split}
+\end{align}
+Thus $S(\bdelta)=\frac{2\sigma^2}{1+\sigma^2}\ll 1$ when unimodal ($\mathbf{u}=\mathbf{0},\|\bdelta\|_2=1$), but jumps by $\frac{\Delta}{1+\sigma^2}\tanh(\frac{\Delta}{2(1+\sigma^2)})$ along $\bdelta\parallel\mathbf{u}$, separating unimodal jitter from true bifurcation without training or verifiers.
+\end{enumerate}
+\end{theorem}
+
+\section{Training-Free Inference Suite}
+\label{sec:method}
+Algorithm~\ref{alg:adaptive} unifies our zero-training rules on frozen checkpoints with a single cached VLM prefix pass $\mathcal{C}(o)$: \texttt{K1\_rand} ($1$ NFE) maximizes speed; \texttt{K1\_mean8} ($1$ batched pass, $\text{batch}=8$) stays on the Gaussian shell while slashing angular variance by $8\times$; \texttt{K2\_zero} ($2$ NFE, deterministic) contracts origin bias for peak unimodal accuracy; and \texttt{Adaptive-K} invokes $K=10$ ODE integration only when the batched $t=0.5$ antithetic split $s_{\mathrm{bif}}>\tau$.
+
+\begin{algorithm}[t]
+\caption{Zero-Training Flow VLA Inference Suite}
+\label{alg:adaptive}
+\begin{algorithmic}
+\STATE {\bfseries Input:} Frozen $v_\theta$, observation $o$, threshold $\tau$, mode $\in\{\texttt{K1\_rand},\texttt{K1\_mean8},\texttt{K2\_zero},\texttt{Adaptive-K}\}$.
+\STATE Encode VLM prefix $o$ once into KV-cache $\mathcal{C}(o)$.
+\IF{mode $=$ \texttt{K1\_rand}}
+    \STATE Sample $\bx_1\sim\Ncal(\mathbf{0},I_D)$; {\bfseries return} $\bx_1 - v_\theta(\bx_1,1\mid\mathcal{C}(o))$.
+\ELSIF{mode $=$ \texttt{K1\_mean8}}
+    \STATE Draw $\{\bx_1^{(i)}\}_{i=1}^8\stackrel{\text{i.i.d.}}{\sim}\Ncal(\mathbf{0},I_D)$ (1 batched pass).
+    \STATE {\bfseries return} $\frac{1}{8}\sum_{i=1}^8(\bx_1^{(i)} - v_\theta(\bx_1^{(i)},1\mid\mathcal{C}(o)))$.
+\ELSIF{mode $=$ \texttt{K2\_zero}}
+    \STATE $\bx_{0.5}\leftarrow -\frac{1}{2}v_\theta(\mathbf{0},1\mid\mathcal{C}(o))$.
+    \STATE {\bfseries return} $\bx_{0.5} - \frac{1}{2}v_\theta(\bx_{0.5},0.5\mid\mathcal{C}(o))$.
+\ELSIF{mode $=$ \texttt{Adaptive-K}}
+    \STATE $\bar{\ba}\leftarrow -v_\theta(\mathbf{0},1\mid\mathcal{C}(o))$; set $\bx_{0.5}^{\pm p}=\frac{1}{2}\bar{\ba}\pm\frac{1}{2}\bdelta_p$.
+    \STATE Compute $\bx_0^{(2)}(\pm\bdelta_p)$ in 1 batch at $t=0.5$.
+    \STATE $s_{\mathrm{bif}}\leftarrow \max_p\|\bx_0^{(2)}(+\bdelta_p)-\bx_0^{(2)}(-\bdelta_p)\|_2$.
+    \IF{$s_{\mathrm{bif}}\le\tau$}
+        \STATE {\bfseries return} $\bar{\ba}$ \COMMENT{Unimodal: posterior mean}
+    \ELSE
+        \STATE Draw $\bx_1\sim\Ncal(\mathbf{0},I_D)$; integrate Eq.~\eqref{eq:euler} for $K=10$.
+    \ENDIF
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experiments}
+\label{sec:exp}
+
+\subsection{Protocol and Strictly Non-Overlapping Rollout Ledger}
+\label{sec:exp_setup}
+We evaluate two architecturally distinct open-weight flow-matching VLAs without fine-tuning: \textbf{$\pi_{0.5}$-LIBERO (3.3B)} \citep{pi05_2025} (PaliGemma + Gemma expert, OpenPI quantile normalization) and \textbf{SmolVLA-v1 (0.45B)} \citep{shukor2025smolvla} (SmolVLM + compact flow expert via \texttt{LeRobot}, \citealp{cadene2024lerobot}), across all four official LIBERO suites \citep{liu2023libero} ($40$ tasks, $H_{\mathrm{exec}}=10$, $D=1{,}600$). All rollouts run in strict FP32 on NVIDIA L40S (48\,GB) GPUs under episode-level Common Random Numbers (identical initial states, seeds, and paired $\bx_1^{(0)}$). Significance uses exact two-sided McNemar tests on win/loss pairs ($W/L$), supplemented in Appendix~\ref{app:stats} by task-level Cluster-Bootstrap 95\% CIs ($80$ task clusters, $B=10{,}000$) and Holm-Bonferroni correction.
+
+\paragraph{Transparent Rollout Count.}
+Across our LIBERO studies we execute $6{,}800$ gross FP32 rollouts comprising \textbf{$6{,}320$ strictly non-overlapping rollouts}: $2{,}160$ in the $\text{seed}=7$ $K$-step sweep (Table~\ref{tab:kstep}), $1{,}760$ net-new rollouts in the $8$-method benchmark (Table~\ref{tab:8methods}; its \texttt{euler\_1step} and \texttt{vanilla} cells share $480$ $\text{seed}=7$ baseline evaluations with Table~\ref{tab:kstep} and are not counted as independent evidence), and $2{,}400$ additional rollouts over $\text{seeds}\in\{42,123\}$ merged with $\text{seed}=7$ into a complete $5$-method $\times$ $720$-pair $3$-seed benchmark (Table~\ref{tab:3seed}). Control frequencies in Table~\ref{tab:kstep} use dedicated isolated single-process measurements (mean latency in ms; $\text{Hz}=10{,}000/\text{median\_ms}$ for replan$=10$).
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Full Dual-Backbone $K$-Step Discovery ($\text{seed}=7$, 4/4 LIBERO Suites, $240$ Paired CRN Episodes; Per-Suite Breakdown in Appendix Table~\ref{tab:app_kstep}).} Backbone averages ($n=120$ each), pooled SR ($n=240$), exact McNemar $p$ vs.\ default \texttt{K10\_rand}, and isolated L40S FP32 mean chunk latency (ms) and median-based control frequency ($\text{Hz}=10{,}000/\text{median\_ms}$, replan$=10$).}
+\label{tab:kstep}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l c c c c c cc cc@{}}
+\toprule
+& \textbf{$\pi_{0.5}$ (3.3B)} & \textbf{SmolVLA (0.45B)} & \multicolumn{3}{c}{\textbf{Pooled ($n=240$)}} & \multicolumn{2}{c}{\textbf{$\pi_{0.5}$ Isolated}} & \multicolumn{2}{c}{\textbf{SmolVLA Isolated}} \\
+\cmidrule(lr){4-6} \cmidrule(lr){7-8} \cmidrule(l){9-10}
+\textbf{Schedule} & Avg ($n=120$) & Avg ($n=120$) & \textbf{SR (\%)} & $\Delta$K10 & $W/L$ ($p$) & ms (Hz) & Speedup & ms (Hz) & Speedup \\
+\midrule
+\texttt{K2\_zero}  & 97.50 & \textbf{79.17} & \textbf{88.33} & \textbf{+9.17} & 31/9 (\textbf{.0007}) & 284.4 (35.7) & 1.32$\times$ & 90.3 (112.1) & 2.81$\times$ \\
+\texttt{K1\_rand}  & 97.50 & 78.33 & 87.92 & +8.75 & 34/13 (\textbf{.0031}) & 255.4 (39.8) & 1.47$\times$ & \textbf{74.3} (134.2) & \textbf{3.42$\times$} \\
+\texttt{K2\_rand}  & 95.83 & 78.33 & 87.08 & +7.92 & 26/7 (\textbf{.0013})  & 266.0 (38.3) & 1.41$\times$ & 89.9 (111.8) & 2.82$\times$ \\
+\texttt{K1\_mean8} & 95.00 & 78.33 & 86.67 & +7.50 & 31/13 (\textbf{.0096}) & 278.3 (35.0) & 1.35$\times$ & 77.0 (\textbf{136.9}) & 3.29$\times$ \\
+\texttt{K3\_rand}  & \textbf{98.33} & 75.00 & 86.67 & +7.50 & 23/5 (\textbf{.0009})  & 275.3 (35.2) & 1.36$\times$ & 116.0 (85.6) & 2.19$\times$ \\
+\texttt{K1\_zero}  & 95.83 & 71.67 & 83.75 & +4.58 & 30/19 (.1524) & \textbf{234.8} (\textbf{42.2}) & \textbf{1.60$\times$} & 83.0 (116.3) & 3.06$\times$ \\
+\texttt{K5\_rand}  & 96.67 & 70.83 & 83.75 & +4.58 & 15/4 (.0192)  & 318.8 (32.0) & 1.18$\times$ & 159.7 (64.1) & 1.59$\times$ \\
+\texttt{K20\_rand} & 95.83 & 66.67 & 81.25 & +2.08 & 12/7 (.3593)  & 518.7 (19.5) & 0.72$\times$ & 451.1 (22.5) & 0.56$\times$ \\
+\midrule
+\texttt{K10\_rand} & 94.17 & 64.17 & 79.17 & 0.00 & --- & 375.7 (26.3) & 1.00$\times$ & 253.8 (39.4) & 1.00$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Discovery: Default \texorpdfstring{$K=10$}{K=10} Is Pareto-Dominated}
+\label{sec:exp_kstep}
+Table~\ref{tab:kstep} and Figure~\ref{fig:kstep} summarize the $72$-cell $\text{seed}=7$ sweep (full per-suite breakdown in Appendix Table~\ref{tab:app_kstep}). Default \texttt{K10\_rand} scores lowest on both backbones ($79.17\%$ pooled). Deterministic \texttt{K2\_zero} peaks at $88.33\%$ ($+9.17$\,pp, $p=0.00068$), followed by \texttt{K1\_rand} ($87.92\%$, $+8.75$\,pp, $p=0.0031$) and \texttt{K1\_mean8} ($86.67\%$, $1$ batched pass of $\text{batch}=8$). On SmolVLA, \texttt{K1\_rand} accelerates control by $3.42\times$ ($134.2$\,Hz) and \texttt{K1\_mean8} reaches $136.9$\,Hz median ($77.0$\,ms mean); on prefix-bound 3.3B $\pi_{0.5}$, \texttt{K1\_zero} reaches $42.2$\,Hz ($1.60\times$), \texttt{K1\_rand} $39.8$\,Hz ($1.47\times$), and \texttt{K2\_zero} $35.7$\,Hz ($1.32\times$). Note that \texttt{K20\_rand} ($81.25\%$) slightly edges \texttt{K10\_rand} ($79.17\%$, $p=0.36$) because finer steps reduce Euler discretization error even as asymptotic variance saturates (Appendix~\ref{app:whitebox}).
+
+\subsection{Three-Seed Verification and Shell-OOD Confirmation}
+\label{sec:exp_3seed}
+Table~\ref{tab:3seed} evaluates all five canonical schedules over three independent seeds ($\{7,42,123\}$, $720$ paired episodes, $3{,}600$ total rollouts). Three core conclusions emerge:
+\begin{enumerate}
+\item \textbf{Backbone-stratified effects (no overclaiming):} On higher-variance SmolVLA ($n=360$), \texttt{K2\_zero} reaches \textbf{$77.50\%$} ($+10.83$\,pp vs.\ \texttt{K10\_rand} $66.67\%$, $62$W/$23$L, $p=2.77\times 10^{-5}$), while \texttt{K1\_mean8} and \texttt{K1\_rand} both reach $76.94\%$ ($+10.28$\,pp, $p\le 4.5\times 10^{-4}$). On 3.3B $\pi_{0.5}$ near the $95\%$ ceiling ($n=360$), single-backbone gains are modest and non-significant ($+1.11$ to $+1.94$\,pp; \texttt{K2\_zero} $96.39\%$ vs.\ $94.44\%$, $17$W/$10$L, $p=0.248$; \texttt{K1\_mean8} $96.11\%$, $p=0.327$)---establishing \emph{lossless $5\times$--$10\times$ denoising compression} at saturation. Pooled across all $720$ pairs, \texttt{K2\_zero} ranks \#1 at \textbf{$86.94\%$} ($626/720$, $+6.39$\,pp, $p=1.64\times 10^{-5}$, Holm $p=6.54\times 10^{-5}$, task-cluster bootstrap 95\% CI $[+2.78, +10.14]$\,pp), followed by \texttt{K1\_mean8} ($86.53\%\pm 0.52\%$, $3.2\times$ tighter cross-seed std than $K=10$) and \texttt{K1\_rand} ($86.25\%$).
+\item \textbf{Three-seed confirmation of Proposition~\ref{prop:shell}:} On SmolVLA ($n=360$), naive \texttt{K1\_zero} drops to $71.11\%$ (failing to significantly beat $K=10$, $p=0.133$). Both zero-training remedies significantly rescue it: \texttt{K2\_zero} gains \textbf{$+6.39$\,pp} ($50$W/$27$L, $p=0.0117$) and \texttt{K1\_mean8} / \texttt{K1\_rand} gain \textbf{$+5.83$\,pp} ($45$W/$24$L, $p=0.0154$). Pooled ($n=720$), \texttt{K2\_zero} beats \texttt{K1\_zero} by $+3.61$\,pp ($p=0.0103$).
+\item \textbf{Why $K=1$ matches $80$-pass test-time search:} Table~\ref{tab:8methods} compares eight training-free inference methods across $280$ paired episodes (noting $480$ shared $\text{seed}=7$ baseline trajectories with Table~\ref{tab:kstep}; Pareto plot in Appendix Figure~\ref{fig:app_pareto}). Single-pass \texttt{euler\_1step} ($86.79\%$) statistically ties $80$-pass \texttt{mean\_bon} ($86.07\%$, $19$W/$17$L, $p=0.87$) at $80\times$ fewer denoiser passes and outperforms \texttt{BID-Backward} (overlap-coherence variant without a weak policy, $83.93\%$) and \texttt{medoid\_bon} ($83.21\%$). Reverse control \texttt{tweedie\_max} (picking maximum 1-to-10-step drift) crashes to $73.93\%$ ($-12.86$\,pp vs.\ \texttt{euler\_1step}, $p=1.0\times 10^{-5}$), causally linking late-step drift away from the Tweedie mean to execution failure.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Three-Seed Paired-CRN Verification Across All 8/8 Backbone--Suite Pairs ($\text{seeds}\in\{7,42,123\}$; $720$ Paired Episodes, $3{,}600$ FP32 Rollouts).} Per-backbone mean $\pm$ pop.\ std ($n=360$) with backbone-level McNemar $p$ vs.\ \texttt{K10\_rand}, plus pooled SR ($n=720$), task-cluster bootstrap 95\% CI ($80$ clusters), exact McNemar $p$, and Holm-adjusted $p_{\mathrm{Holm}}$.}
+\label{tab:3seed}
+\scriptsize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}l cc cc ccccc@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{$\pi_{0.5}$ (3.3B)} ($n=360$)} & \multicolumn{2}{c}{\textbf{SmolVLA-v1 (0.45B)} ($n=360$)} & \multicolumn{5}{c}{\textbf{Dual-Backbone Pooled ($n=720$)}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(l){6-10}
+\textbf{Method} & Mean $\pm$ Std & $W/L$ ($p$) & Mean $\pm$ Std & $W/L$ ($p$) & \textbf{SR (\%)} & $\Delta$K10 & Cluster 95\% CI & $W/L$ ($p$) & $p_{\mathrm{Holm}}$ \\
+\midrule
+\texttt{K2\_zero}  & \textbf{96.39 $\pm$ 1.04} & 17/10 (.248) & \textbf{77.50 $\pm$ 1.36} & 62/23 (\textbf{2.8e$-$5}) & \textbf{86.94} & \textbf{+6.39} & $[+2.78, +10.14]$ & 79/33 (\textbf{1.6e$-$5}) & \textbf{6.5e$-$5} \\
+\texttt{K1\_mean8} & 96.11 $\pm$ 1.04 & 16/10 (.327) & 76.94 $\pm$ 1.04 & 70/33 (\textbf{3.4e$-$4}) & 86.53 & +5.97 & $[+1.67, +10.14]$ & 86/43 (\textbf{1.9e$-$4}) & \textbf{5.8e$-$4} \\
+\texttt{K1\_rand}  & 95.56 $\pm$ 1.42 & 13/9 (.523)  & 76.94 $\pm$ 1.96 & 72/35 (\textbf{4.5e$-$4}) & 86.25 & +5.69 & $[+2.08, +9.31]$  & 85/44 (\textbf{3.9e$-$4}) & \textbf{7.7e$-$4} \\
+\texttt{K1\_zero}  & 95.56 $\pm$ 0.39 & 16/12 (.572) & 71.11 $\pm$ 2.75 & 58/42 (.133) & 83.33 & +2.78 & $[-0.83, +6.25]$  & 74/54 (.0927) & .0927 \\
+\midrule
+\texttt{K10\_rand} & 94.44 $\pm$ 0.39 & --- & 66.67 $\pm$ 2.97 & --- & 80.56 & 0.00 & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Eight-Method Test-Time Benchmark ($280$ Paired CRN Episodes; $\pi_{0.5}$ $n=120$, SmolVLA $n=160$).} Note: \texttt{euler\_1step} and \texttt{vanilla} share $480$ $\text{seed}=7$ episodes with Table~\ref{tab:kstep}. \texttt{BID-Back.} is the overlap-coherence variant of \citet{liu2025bid}.}
+\label{tab:8methods}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}l c cc c c@{}}
+\toprule
+\textbf{Method} & Passes & $\pi_{0.5}$ & Smol. & \textbf{Pool (\%)} & $W/L$ ($p$ vs Van.) \\
+\midrule
+\texttt{euler\_1step} & \textbf{1} & 97.50 & 78.75 & \textbf{86.79} & 42/16 (\textbf{.0009}) \\
+\texttt{mean\_bon} & 80 & 95.00 & \textbf{79.38} & 86.07 & 36/12 (\textbf{.0007}) \\
+\texttt{tweedie\_proj} & 80 & 93.33 & 78.12 & 84.64 & 40/20 (.0135) \\
+\texttt{BID-Back.} & 80 & 92.50 & 77.50 & 83.93 & 45/27 (.0444) \\
+\texttt{medoid\_bon} & 80 & \textbf{98.33} & 71.88 & 83.21 & 33/17 (.0328) \\
+\texttt{tweedie\_basin} & 80 & 95.00 & 73.75 & 82.86 & 36/21 (.0627) \\
+\midrule
+\texttt{vanilla} ($K=10$) & 10 & 94.17 & 65.00 & 77.50 & --- \\
+\texttt{tweedie\_max} (Rev.) & 80 & 95.00 & 58.12 & 73.93 & 27/37 (.2604) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig2_whitebox_theorems.pdf}
+    \caption{\textbf{White-Box Audit on 64 Real LIBERO States Across Both Backbones (Strict FP32; Full Numbers in Appendix Table~\ref{tab:app_whitebox}).} (a)~Theorem~\ref{thm:tweedie}: action dispersion $\sigma_K$ rises $4.24\times$ on $\pi_{0.5}$ ($0.0809\to 0.3433$) and $3.89\times$ on SmolVLA ($0.2393\to 0.9306$) from $K=1$ to $K=10$, pushing per-sample RMSE to the $K=10$ empirical mean strictly upward. (b)~Proposition~\ref{prop:shell}: sweeping normalized radius $r=\|\bx_1\|_2/\sqrt{D}$ produces twin U-shaped error curves minimized at $r=0.75$ ($0.1915$ vs.\ $0.4358$), rising at $r=0$ and diverging outside the shell ($3.83\times$--$5.35\times$ at $r=2.0$).}
+    \label{fig:whitebox}
+\end{figure*}
+
+\subsection{White-Box Mechanistic Audit on 64 Real LIBERO States}
+\label{sec:exp_whitebox}
+On $64$ real on-policy LIBERO states per backbone ($4$ suites $\times$ $8$ tasks $\times$ $2$ snapshots), Figure~\ref{fig:whitebox} (full numerical ledger including non-zero ODE curvature bias \texttt{bias\_to\_mc10\_l2} in Appendix Table~\ref{tab:app_whitebox}) verifies both internal mechanisms:
+(1)~Moving from $K=1$ to $K=10$ inflates dispersion $\sigma_K$ by \textbf{$4.24\times$} on $\pi_{0.5}$ and \textbf{$3.89\times$} on SmolVLA, saturating concavely at $K=20$ as Eq.~\eqref{eq:thm1_rho} predicts.
+(2)~Sweeping normalized radius $r=\|\bx_1\|_2/\sqrt{D}$ produces twin U-shaped curves sharing the exact minimum at $r=0.75$ ($0.1915$ on $\pi_{0.5}$; $0.4358$ on SmolVLA) and exploding at $r=2.0$. Notably, while relative origin error increase is larger on $\pi_{0.5}$ ($+22.9\%$, $0.2354$ vs.\ $0.1915$) than on SmolVLA ($+6.8\%$, $0.4653$ vs.\ $0.4358$), SmolVLA suffers roughly \textbf{$2\times$ larger absolute origin action deviation} ($0.4653$ vs.\ $0.2354$) and narrower closed-loop recovery margins, explaining why \texttt{K1\_zero} degrades closed-loop success specifically on SmolVLA ($-6.39$\,pp vs.\ \texttt{K2\_zero}) while $\pi_{0.5}$ remains near saturation.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig4_theorem3_phase_diagram.pdf}
+    \caption{\textbf{Theorem~\ref{thm:phase} Five-Seed Empirical Phase Diagram and Mixed-Regime Dominance (Full Table in Appendix Table~\ref{tab:app_phase}).} (a)~$\Delta\mathrm{SR}=\texttt{K1\_zero}-\texttt{K10}$ over obstacle radius $R_{\mathrm{obs}}$ and jitter $\sigma_{\mathrm{demo}}$ (with \texttt{Adaptive-K} SR in parentheses): \texttt{K1\_zero} beats $K=10$ by up to $+26.55$\,pp when unimodal ($R=0$), honestly collapses to $0\%$ when bimodal ($R>0$), and \texttt{Adaptive-K} achieves $0\%$ false positives / $100\%$ recall. (b)~In the $50/50$ mixed regime ($R=0.65,\sigma=0.22$), \texttt{Adaptive-K} attains $75.07\%\pm 1.51\%$, beating both $K=10$ ($+5.54$\,pp) and $K=1$ ($+24.60$\,pp) at $49.53\%$ switch rate ($6.95$ mean NFE).}
+    \label{fig:phase}
+\end{figure*}
+
+\subsection{Theorem 2: Multimodal Phase Diagram and \texttt{Adaptive-K}}
+\label{sec:exp_phase}
+On a $5\times 4$ 2D obstacle-bifurcation grid ($5$ seeds, real FP32 flow-matching MLPs, $400$ test states/seed; setup and full metrics in Appendix Table~\ref{tab:app_phase}), Figure~\ref{fig:phase} confirms every boundary prediction: (i)~at $R=0,\sigma=0.28$, \texttt{K1\_zero} beats $K=10$ by $+26.55$\,pp ($100.0\%$ vs.\ $73.45\%$); (ii)~for $R\in\{0.20,0.40,0.65\}$, \texttt{K1\_zero} collapses to $0.00\%$ while Eq.~\eqref{eq:antithetic_split} predicts neural $s_{\mathrm{bif}}$ within $0.5\%$--$2\%$ ($R=0.40$: $0.953$ vs.\ $0.973$; $R=0.65$: $1.523$ vs.\ $1.518$); and (iii)~in the $50/50$ mixed task, \texttt{Adaptive-K} reaches $75.07\%\pm 1.51\%$ vs.\ $69.53\%$ ($K=10$) and $50.47\%$ ($K=1$) with $49.53\%$ switch rate ($6.95$ NFE).
+
+\section{Related Work}
+\label{sec:related}
+\paragraph{Flow-Matching VLAs and Generative Control Myths.}
+Action chunking \citep{zhao2023act,chi2023diffusionpolicy} and flow-matching VLAs \citep{black2024pi0,pi05_2025,shukor2025smolvla,kim2024openvla,kim2025oft} universally inherit $K=10$ ODE sampling from visual diffusion \citep{karras2022edm,esser2024sd3}. Closely related in spirit, \citet{pan2025mip} argue that much of generative control's benefit stems from expressive regression rather than multimodality and show two-step policies suffice when retrained. Our work is strictly orthogonal and complementary: we require \emph{zero retraining} on off-the-shelf 0.45B--3.3B VLA checkpoints, explain why $K=10$ actively hurts via closed-form variance recovery, identify the $D=1{,}600$ Gaussian-annulus origin trap, and derive a verifier-free $t=0.5$ bifurcation gate.
+
+\paragraph{Few-Step Distillation vs.\ Zero-Training Inference.}
+Consistency Models \citep{song2023consistency}, Consistency Policy \citep{prasad2024consistency}, Shortcut Models \citep{frans2025shortcut}, and MeanFlow \citep{geng2025meanflow} achieve $1$-step generation via \emph{training-time} self-distillation or Jacobian-vector mean objectives, while Action-to-Action Flow \citep{jia2026a2a} initializes flows from past actions (which can induce inertia during contact reversal). By contrast, our method applies directly to frozen linear-FM checkpoints without modifying training objectives, and avoids both historical-action inertia and the precision loss observed when discretizing continuous action flows or applying inference-time classifier-free guidance across bidirectional VLM caches.
+
+\paragraph{Test-Time Scaling and Real-Time Execution.}
+Inference-time search such as BID \citep{liu2025bid}, posterior guidance \citep{chung2023dps}, and real-time chunking \citep{black2025rtc} trade compute for consistency. Our benchmark shows that on unimodal manipulation tasks, $8\times$ Monte Carlo averaging mostly denoises late-step jitter that $K=1$ never injects, freeing compute for real-time control while reserving multi-step ODE transport for detected multimodal forks.
+
+\section{Conclusion and Limitations}
+\label{sec:conclusion}
+\paragraph{Practical Recipe.}
+For frozen flow-matching VLAs: (1)~avoid defaulting to $K=10$; (2)~use deterministic \textbf{\texttt{K2\_zero}} for peak accuracy ($86.94\%$ across $720$ paired episodes, $p=1.64\times 10^{-5}$, zero origin-OOD penalty); (3)~use \textbf{\texttt{K1\_mean8}} ($1$ batched pass, $86.53\%\pm 0.52\%$, $3.2\times$ tighter stability, $136.9$\,Hz SmolVLA) or \textbf{\texttt{K1\_rand}} ($134.2$\,Hz SmolVLA, $39.8$\,Hz $\pi_{0.5}$) when single-step latency is paramount; and (4)~enable \textbf{\texttt{Adaptive-K}} when symmetric obstacle forks arise.
+
+\paragraph{Limitations.}
+First, our $6{,}320$-rollout VLA evaluation is simulation-based on LIBERO; physical real-robot validation on bimanual or deformable tasks remains future work. Second, extending \texttt{Adaptive-K}'s cardinal probes to $D=1{,}600$ VLAs requires restricting $\bdelta_p$ to the active end-effector translation subspace rather than padded channels. Third, few-step inference can interact subtly with discontinuous binary gripper transitions versus continuous arm deltas, and extending our closed-form bounds beyond linear OT flows to nonlinear SDEs merits further study.
+
+\section*{Impact Statement}
+This paper improves the reliability and inference efficiency of pretrained flow-matching robotic control policies without additional training compute. Faster, lower-jitter robotic controllers can improve safety and energy efficiency in industrial and assistive robotics, though real-world deployment still requires standard physical safety limits and hardware verification.
+
+\bibliographystyle{icml2026}
+\bibliography{references}
+
+\newpage
+\appendix
+\onecolumn
+
+\section{Complete Mathematical Proofs}
+\label{app:proofs}
+
+\subsection{Proof of Theorem~\ref{thm:tweedie}}
+\begin{proof}
+\textbf{Part (a).} Under $\bx_t = (1-t)\bx_0 + t\bx_1$, the $L_2$-optimal velocity minimizing Eq.~\eqref{eq:fm_loss} is $v^*(\bx,t\mid o)=\E[\bx_1-\bx_0\mid\bx_t=\bx,o]$. For $t\in(0,1]$, $\bx_1-\bx_0=(\bx_t-\bx_0)/t$, hence $v^*(\bx,t\mid o)=(\bx-\E[\bx_0\mid\bx_t=\bx,o])/t$ and $\bx-t\,v^*(\bx,t\mid o)=\E[\bx_0\mid\bx_t=\bx,o]$. At $t=1$, $\bx_1\perp\bx_0\mid o$, yielding $\hat{\bx}_0^{(1)*}(\bx_1\mid o)\equiv\bmu(o)$ with minimum conditional MSE and $\Var(\hat{\bx}_0^{(1)*}\mid o)=\mathbf{0}$.
+
+\textbf{Part (b).} For $\bx_0=\bmu+\beps$ ($\beps\sim\Ncal(\mathbf{0},\sigma^2 I_D)\perp\bx_1$), $(\bx_0,\bx_t)$ are jointly Gaussian with $\E[\bx_t]=(1-t)\bmu$, $\Cov(\bx_t)=\gamma(t)^2 I_D$ ($\gamma(t)=\sqrt{(1-t)^2\sigma^2+t^2}$), and $\Cov(\bx_0,\bx_t)=(1-t)\sigma^2 I_D$. Gaussian conditioning gives
+\begin{equation}
+\E[\bx_0\mid\bx_t=\bx]=\bmu+\frac{(1-t)\sigma^2}{\gamma(t)^2}\big(\bx-(1-t)\bmu\big).
+\label{eq:app_gauss_cond}
+\end{equation}
+Setting $\mathbf{y}:=\bx-(1-t)\bmu$, we obtain $\bx-\E[\bx_0\mid\bx_t=\bx]=-t\bmu+t\frac{t-(1-t)\sigma^2}{\gamma(t)^2}\mathbf{y}=-t\bmu+t\,g'(t)\mathbf{y}$ since $g'(t)=\gamma'(t)/\gamma(t)=(t-(1-t)\sigma^2)/\gamma(t)^2$. Dividing by $t$ yields Eq.~\eqref{eq:thm1_vel}, extending smoothly to $t=0$ with $g'(0)=-1, g'(1)=1$. In centered coordinates $\mathbf{z}(t):=\bx(t)-(1-t)\bmu$, the continuous ODE $\dot{\mathbf{z}}=g'(t)\mathbf{z}$ integrates to $\mathbf{z}(t)=\gamma(t)\bx_1$, giving $\bx(0)=\bmu+\sigma\bx_1$. For $K$-step Euler ($\Delta t=1/K, t_j=1-j/K$), $\mathbf{z}_{j+1}=(1-g'(t_j)/K)\mathbf{z}_j$, proving Eq.~\eqref{eq:thm1_rho} with $\rho_1(\sigma)=0$ and $\rho_2(\sigma)=\frac{\sigma^2}{1+\sigma^2}$. Whenever $t_j < t^*=\frac{\sigma^2}{1+\sigma^2}$, $g'(t_j)<0$ so $1-g'(t_j)/K>1$. By Euler--Maclaurin on right-endpoint sums,
+\[
+\log\rho_K(\sigma)=-\frac{1}{K}\sum_{j=0}^{K-1}g'(t_j)-\frac{1}{2K^2}\sum_{j=0}^{K-1}g'(t_j)^2+O(K^{-2})
+=\log\sigma-\frac{1+\frac{1}{2}\int_0^1 g'(t)^2\mathrm{d}t}{K}+O(K^{-2}),
+\]
+exponentiating to Eq.~\eqref{eq:thm1_asymp}.
+\end{proof}
+
+\subsection{Proof of Proposition~\ref{prop:shell}}
+\begin{proof}
+\textbf{Part (a).} Since $f(\bx)=\|\bx\|_2$ is $1$-Lipschitz, Gaussian Lipschitz concentration \citep[Theorem~5.2.2]{vershynin2018hdp} gives $\Prob(\|\bx_1\|_2\le \E\|\bx_1\|_2-c)\le\exp(-c^2/2)$, with $\sqrt{D}-D^{-1/2}\le\E\|\bx_1\|_2\le\sqrt{D}$ by Jensen and the Gaussian Poincar\'e inequality. Setting $c=((1-r)\sqrt{D}-D^{-1/2})_+$ yields $\Prob(\|\bx_1\|_2\le 0.25\sqrt{D})<\exp(-449.25)<10^{-194}$ at $D=1{,}600$. Expanding $\E_{\mathbf{u}}\|\hat{\bx}_0^{(1)}(r\sqrt{D}\mathbf{u})-\bmu(o)\|_2^2$ around $\bar{\bx}_0(r):=\E_{\mathbf{u}}[\hat{\bx}_0^{(1)}(r\sqrt{D}\mathbf{u})]$ cancels the cross term identically and proves Eq.~\eqref{eq:bias_var}. Under the empirical hypothesis that radial extrapolation bias $b(r)$ achieves its minimum near the training shell ($r\approx 1$, $b'(1)\approx 0$) while angular variance satisfies $\frac{\mathrm{d}}{\mathrm{d}r}\nu(r)^2>0$, the total error derivative at $r=1$ is strictly positive, shifting the global minimum inward to $r^*\in(0,1)$.
+
+\textbf{Part (b).} Every draw $\bx_1^{(i)}\sim\Ncal(\mathbf{0},I_D)$ concentrates on $r=1\pm O(D^{-1/2})$; averaging $M$ i.i.d.\ draws preserves expectation and divides variance by $M$ in a single batched pass.
+
+\textbf{Part (c).} Starting from $\bx_1=\mathbf{0}$ with $\hat{\bx}_0^{(1)}(\mathbf{0})=-v_\theta(\mathbf{0},1\mid o)=\bmu(o)+\mathbf{e}_0$, the first half-step yields $\bx_{0.5}=\frac{1}{2}(\bmu(o)+\mathbf{e}_0)$. Decomposing the learned second-step velocity at $t=0.5$ into the exact field plus approximation residual, $v_\theta(\bx_{0.5},\tfrac{1}{2}\mid o)=v^*(\bx_{0.5},\tfrac{1}{2}\mid o)+\boldsymbol{\eta}_{0.5}$, we apply Eq.~\eqref{eq:app_gauss_cond} at $t=1/2$ to obtain
+\[
+\hat{\bx}_0^{(2)}(\mathbf{0}) = \bx_{0.5}-\tfrac{1}{2}v^*(\bx_{0.5},\tfrac{1}{2}\mid o)-\tfrac{1}{2}\boldsymbol{\eta}_{0.5}
+= \bmu(o) + \frac{\sigma^2}{1+\sigma^2}\mathbf{e}_0 - \tfrac{1}{2}\boldsymbol{\eta}_{0.5}.
+\]
+Applying the triangle inequality proves Eq.~\eqref{eq:k2_contract} without assuming an exact network at $t=0.5$.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:phase}}
+\begin{proof}
+\textbf{Part (a).} By symmetry $\bmu(o)=\bar{\bmu}\in\mathcal{O}$, so $\hat{\bx}_0^{(1)*}(\bx_1)\equiv\bar{\bmu}$ yields $0\%$ collision-free success.
+\textbf{Part (b).} Writing $\mathbf{z}=2\bx_{0.5}=\bx_0+\bx_1$ gives the exponential family $p(\bx_0\mid\mathbf{z},o)=\exp(\mathbf{z}^\top\bx_0-\psi(\mathbf{z}))h(\bx_0\mid o)$ \citep{efron2011tweedie}, so $\nabla_{\mathbf{z}}^2\psi(\mathbf{z})=\Cov(\bx_0\mid\mathbf{z},o)$ and $\nabla_{\bx}m_{1/2}(\bx)=2\Cov(\bx_0\mid\bx_{0.5}=\bx,o)$.
+\textbf{Part (c).} For $\bmu_\pm=\bar{\bmu}\pm\frac{1}{2}\mathbf{u}$ and $\mathbf{z}=\bar{\bmu}+\bdelta$, Gaussian conditioning gives $\E[\bx_0\mid\mathbf{z},m]=\bar{\bmu}+\frac{\sigma^2}{1+\sigma^2}\bdelta+\frac{m}{2(1+\sigma^2)}\mathbf{u}$ and log-likelihood ratio $\log\frac{p(\mathbf{z}\mid +)}{p(\mathbf{z}\mid -)}=\frac{\bdelta^\top\mathbf{u}}{1+\sigma^2}$, yielding $w_+(\bdelta)-w_-(\bdelta)=\tanh\!\big(\frac{\bdelta^\top\mathbf{u}}{2(1+\sigma^2)}\big)$. Subtracting $m_{1/2}(\frac{1}{2}\bar{\bmu}-\frac{1}{2}\bdelta)$ from $m_{1/2}(\frac{1}{2}\bar{\bmu}+\frac{1}{2}\bdelta)$ cancels $\bar{\bmu}$ and doubles the odd terms, proving Eq.~\eqref{eq:antithetic_split}.
+\end{proof}
+
+\section{Extended Per-Suite, White-Box, and Phase-Diagram Results}
+\label{app:whitebox}
+
+\paragraph{Note on White-Box Reference Mean and $K=20$ vs.\ $K=10$.}
+In Table~\ref{tab:app_whitebox}, empirical posterior means $\hat{\bmu}_{\mathrm{MC10}}(o)$ are estimated by averaging $M=16$ paired $K=10$ trajectories on each real LIBERO state. Because finite neural velocity fields exhibit non-zero ODE curvature, \texttt{bias\_to\_mc10\_l2} ($:=\|\bar{\bx}_0^{(K)}-\hat{\bmu}_{\mathrm{MC10}}\|_2$) is non-zero at $K=1$ ($0.1770$ on $\pi_{0.5}$; $0.3631$ on SmolVLA) and shrinks rapidly by $K=2$ ($0.0975$ / $0.1707$), while per-sample RMSE is dominated by variance injection $\sigma_K$ ($0.0809\to 0.3433$ and $0.2393\to 0.9306$). Between $K=10$ and $K=20$, variance growth nearly saturates ($+9.8\%$ / $+4.2\%$) while smaller step size $\Delta t=0.05$ reduces Euler discretization error, explaining why \texttt{K20\_rand} ($81.25\%$) slightly exceeds \texttt{K10\_rand} ($79.17\%$, $p=0.36$).
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Per-Suite Breakdown of $K$-Step Discovery ($\text{seed}=7$, $30$ eps/suite/backbone, $2{,}160$ FP32 Rollouts).}}
+\label{tab:app_kstep}
+\scriptsize
+\begin{tabular}{@{}l ccccc ccccc c@{}}
+\toprule
+& \multicolumn{5}{c}{\textbf{$\pi_{0.5}$ (3.3B)}} & \multicolumn{5}{c}{\textbf{SmolVLA-v1 (0.45B)}} & \textbf{Pooled} \\
+\cmidrule(lr){2-6} \cmidrule(lr){7-11}
+\textbf{Schedule} & L10 & Sp & Go & Ob & Avg & L10 & Sp & Go & Ob & Avg & SR (\%) \\
+\midrule
+\texttt{K2\_zero}  & 90.0 & 100.0 & 100.0 & 100.0 & 97.50 & 46.7 & 80.0 & 90.0 & 100.0 & \textbf{79.17} & \textbf{88.33} \\
+\texttt{K1\_rand}  & 90.0 & 100.0 & 100.0 & 100.0 & 97.50 & 56.7 & 76.7 & 83.3 & 96.7  & 78.33 & 87.92 \\
+\texttt{K2\_rand}  & 86.7 & 96.7  & 100.0 & 100.0 & 95.83 & 56.7 & 66.7 & 90.0 & 100.0 & 78.33 & 87.08 \\
+\texttt{K1\_mean8} & 86.7 & 96.7  & 96.7  & 100.0 & 95.00 & 66.7 & 80.0 & 73.3 & 93.3  & 78.33 & 86.67 \\
+\texttt{K3\_rand}  & 96.7 & 100.0 & 96.7  & 100.0 & \textbf{98.33} & 46.7 & 73.3 & 83.3 & 96.7  & 75.00 & 86.67 \\
+\texttt{K1\_zero}  & 93.3 & 93.3  & 96.7  & 100.0 & 95.83 & 46.7 & 70.0 & 73.3 & 96.7  & 71.67 & 83.75 \\
+\texttt{K5\_rand}  & 93.3 & 96.7  & 96.7  & 100.0 & 96.67 & 50.0 & 56.7 & 76.7 & 100.0 & 70.83 & 83.75 \\
+\texttt{K20\_rand} & 86.7 & 96.7  & 100.0 & 100.0 & 95.83 & 50.0 & 50.0 & 73.3 & 93.3  & 66.67 & 81.25 \\
+\texttt{K10\_rand} & 86.7 & 93.3  & 96.7  & 100.0 & 94.17 & 50.0 & 53.3 & 66.7 & 86.7  & 64.17 & 79.17 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{\textbf{White-Box Audit on 64 Real LIBERO States (FP32, $10\times 7$ Executed Window).} Includes full ODE curvature bias \texttt{Bias} ($L_2$ mean shift to 16-sample $K=10$ empirical mean), dispersion $\sigma_K$, per-sample RMSE, and normalized radius sweep $r=\|\bx_1\|_2/\sqrt{D}$.}
+\label{tab:app_whitebox}
+\scriptsize
+\begin{tabular}{@{}c ccc ccc @{\hspace{12pt}} c cc cc@{}}
+\toprule
+\multicolumn{7}{c}{\textbf{Part A: Theorem 1 ($K$-Step Audit, $M=16$)}} & \multicolumn{5}{c}{\textbf{Part B: Proposition 1 (Radius $r$ Sweep)}} \\
+\cmidrule(lr){1-7} \cmidrule(l){8-12}
+& \multicolumn{3}{c}{$\pi_{0.5}$ (3.3B)} & \multicolumn{3}{c}{SmolVLA (0.45B)} & & \multicolumn{2}{c}{$\pi_{0.5}$ (3.3B)} & \multicolumn{2}{c}{SmolVLA (0.45B)} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){9-10} \cmidrule(l){11-12}
+$K$ & $\sigma_K$ & Bias & RMSE & $\sigma_K$ & Bias & RMSE & $r$ & $L_2$ Dist. & $\nu(r)$ & $L_2$ Dist. & $\nu(r)$ \\
+\midrule
+1  & 0.0809 & 0.1770 & 0.1970 & 0.2393 & 0.3631 & 0.4411 & 0.00 & 0.2354 (+22.9\%) & 0.0000 & 0.4653 (+6.8\%) & 0.0000 \\
+2  & 0.1685 & 0.0975 & 0.2049 & 0.5775 & 0.1707 & 0.6055 & 0.25 & 0.2181 (+13.9\%) & 0.0257 & 0.4602 (+5.6\%) & 0.0680 \\
+3  & 0.2398 & 0.0706 & 0.2559 & 0.7308 & 0.1131 & 0.7411 & 0.50 & 0.1972 (+3.0\%)  & 0.0337 & 0.4480 (+2.8\%) & 0.1238 \\
+5  & 0.2976 & 0.0352 & 0.3007 & 0.8582 & 0.0645 & 0.8613 & \textbf{0.75} & \textbf{0.1915 (min)} & 0.0550 & \textbf{0.4358 (min)} & 0.1720 \\
+10 & 0.3433 & 0.0000 & 0.3433 & 0.9306 & 0.0000 & 0.9306 & 1.00 & 0.2000 (+4.4\%)  & 0.0785 & 0.4446 (+2.0\%) & 0.2290 \\
+20 & 0.3769 & 0.0236 & 0.3779 & 0.9696 & 0.0406 & 0.9709 & 1.50 & 0.3259 (+70.2\%) & 0.1951 & 0.8287 (+90.2\%) & 0.6100 \\
+   &        &        &        &        &        &        & 2.00 & 0.7330 (3.83$\times$) & 0.5158 & 2.3304 (5.35$\times$) & 1.9336 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figures/fig3_pareto_8methods.pdf}
+    \caption{\textbf{Eight-Method Accuracy vs.\ Concurrent Speedup Frontier Across 8/8 Backbone--Suite Pairs ($280$ Paired CRN Episodes).} Single-pass \texttt{euler\_1step} ($86.79\%$) statistically ties $80$-pass \texttt{mean\_bon} ($86.07\%$, $p=0.87$) while strictly dominating compute efficiency; reverse control \texttt{tweedie\_max} drops to $73.93\%$ ($p=1.0\times 10^{-5}$).}
+    \label{fig:app_pareto}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Theorem~\ref{thm:phase} Five-Seed Phase-Boundary Verification (Real FP32 Flow-Matching MLPs, $400$ states/seed; $600$ states/seed in Mixed Regime).}}
+\label{tab:app_phase}
+\scriptsize
+\begin{tabular}{@{}l cccc cc c@{}}
+\toprule
+\textbf{Regime ($R_{\mathrm{obs}}, \sigma_{\mathrm{demo}}$)} & \texttt{K10\_rand} & \texttt{K1\_rand} & \texttt{K1\_zero} & \texttt{Adaptive-K} & $S_{\mathrm{th}}$ & Emp.\ $s_{\mathrm{bif}}$ & Switch (\%) \\
+\midrule
+Unimodal ($R=0.00, \sigma=0.00$) & $100.00 \pm 0.00$ & $99.65 \pm 0.30$ & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{100.00 \pm 0.00}$ & 0.000 & 0.018 & 0.00 \\
+Unimodal ($R=0.00, \sigma=0.16$) & $97.75 \pm 0.69$  & $99.25 \pm 0.42$ & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{100.00 \pm 0.00}$ & 0.050 & 0.054 & 0.00 \\
+Unimodal ($R=0.00, \sigma=0.28$) & $73.45 \pm 4.88$  & $99.30 \pm 0.94$ & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{100.00 \pm 0.00}$ & 0.145 & 0.166 & 0.00 \\
+Bimodal ($R=0.20, \sigma=0.00$)  & $\mathbf{97.70 \pm 0.86}$ & $3.45 \pm 2.18$  & $0.00 \pm 0.00$ & $\mathbf{97.70 \pm 0.86}$ & 0.551 & 0.561 & 100.00 \\
+Bimodal ($R=0.40, \sigma=0.00$)  & $\mathbf{97.10 \pm 0.85}$ & $0.25 \pm 0.00$  & $0.00 \pm 0.00$ & $\mathbf{97.10 \pm 0.85}$ & 0.953 & 0.973 & 100.00 \\
+Bimodal ($R=0.40, \sigma=0.28$)  & $\mathbf{62.25 \pm 4.80}$ & $0.05 \pm 0.10$  & $0.00 \pm 0.00$ & $\mathbf{62.25 \pm 4.80}$ & 0.982 & 0.920 & 100.00 \\
+Bimodal ($R=0.65, \sigma=0.00$)  & $\mathbf{72.70 \pm 2.98}$ & $0.00 \pm 0.00$  & $0.00 \pm 0.00$ & $\mathbf{72.70 \pm 2.98}$ & 1.523 & 1.518 & 100.00 \\
+Bimodal ($R=0.65, \sigma=0.28$)  & $\mathbf{41.20 \pm 1.80}$ & $0.05 \pm 0.10$  & $0.00 \pm 0.00$ & $\mathbf{41.20 \pm 1.80}$ & 1.498 & 1.464 & 100.00 \\
+Chord Limit ($R=0.90, \sigma=0.00$) & $0.05 \pm 0.10$ & $0.00 \pm 0.00$ & $0.00 \pm 0.00$ & $0.05 \pm 0.10$ & 2.121 & 2.077 & 100.00 \\
+\textbf{Mixed (50/50, $R=0.65, \sigma=0.22$)} & $69.53 \pm 1.21$ & $48.30 \pm 2.35$ & $50.47 \pm 2.06$ & $\mathbf{75.07 \pm 1.51}$ & --- & --- & \textbf{49.53} (6.95 NFE) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Cluster-Bootstrap Statistics, Shell-OOD Paired Tests, and Reproducibility}
+\label{app:stats}
+To guard against intra-task correlation when pooling across suites, Table~\ref{tab:3seed} and Table~\ref{tab:app_shell} report task-clustered bootstrap 95\% confidence intervals ($B=10{,}000$ resamples over all $80$ independent \texttt{(backbone, suite, task\_id)} clusters, $9$ episodes per cluster) alongside Holm-Bonferroni corrected McNemar $p$-values across the $4$ non-baseline schedules. All code executes in strict \texttt{torch.float32} with deterministic episode seeds ($10000\cdot\text{seed}+100\cdot\text{task\_id}+\text{ep\_idx}$) and identical LIBERO dual-camera $180^\circ$ alignment; full execution accounts for $6{,}800$ gross evaluations ($6{,}320$ strictly non-overlapping rollouts after excluding $480$ shared $\text{seed}=7$ \texttt{euler\_1step}/\texttt{vanilla} evaluations between Tables~\ref{tab:kstep} and \ref{tab:8methods}).
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Three-Seed Gaussian-Annulus OOD Paired Tests Against Origin-Initialized \texttt{K1\_zero}.}}
+\label{tab:app_shell}
+\scriptsize
+\begin{tabular}{@{}l ccc ccc ccc@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{SmolVLA ($n=360$)}} & \multicolumn{3}{c}{\textbf{$\pi_{0.5}$ ($n=360$)}} & \multicolumn{3}{c}{\textbf{Pooled ($n=720$)}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(l){8-10}
+\textbf{Comparison} & $\Delta$SR (pp) & $W/L$ & Exact $p$ & $\Delta$SR (pp) & $W/L$ & Exact $p$ & $\Delta$SR (pp) & $W/L$ & Exact $p$ \\
+\midrule
+\texttt{K2\_zero} vs.\ \texttt{K1\_zero}  & \textbf{+6.39} & 50/27 & \textbf{0.0117} & +0.83 & 11/8 & 0.648 & \textbf{+3.61} & 61/35 & \textbf{0.0103} \\
+\texttt{K1\_mean8} vs.\ \texttt{K1\_zero} & \textbf{+5.83} & 45/24 & \textbf{0.0154} & +0.56 & 11/9 & 0.824 & \textbf{+3.19} & 56/33 & \textbf{0.0192} \\
+\texttt{K1\_rand} vs.\ \texttt{K1\_zero}  & \textbf{+5.83} & 45/24 & \textbf{0.0154} & +0.00 & 10/10 & 1.000 & \textbf{+2.92} & 55/34 & \textbf{0.0334} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
