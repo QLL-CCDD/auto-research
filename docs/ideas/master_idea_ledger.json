@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-12 03:36 CST",
+  "updated_at": "2026-12-12 04:02 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -496,11 +496,11 @@
         "docs/MASTER_IDEA_LEDGER.md",
         "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
       ],
-      "status": "STRONG_GO_P80_APPROVED",
-      "sac_status": "PRE_REGISTERED_STAGE2_PASSED",
-      "latest_metrics": "100%零特权qpos FK凸包投影(0分割)在公开7-DoF LIBERO上: DAv2-Metric-Indoor-Base 137.90mm->4.07mm(-97.3%/37x, Peak J_self 20.81->0.70<1.0); DAv2-Base 183.84mm->4.36mm(-98.1%/52x, J_self 41.54->0.67); 已批P80夜间跑跨架构+光影反事实+零特权闭环抓取",
-      "verdict": "🔥 L4 Wave 2 高优主攻（P77 公开 LIBERO 零特权 37×–52×，已批 P80）",
-      "evidence_level": "L4"
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "SELF_FALSIFIED_BY_SAC_REDLINES",
+      "latest_metrics": "P80 (16公开LIBERO×6架构): 虽压低自漂移至0.01-1.24mm，但6模型静态绝对深度误差高达292-505mm(DAv2-Metric-B raw 289.3mm < halo14 300.7mm)，且回填t=0像素触犯Veto1(败给0ms直接复用z(0))，shadow_on/off差<0.02mm，零特权闭环抬升5.56% vs raw 16.67%(p=0.50)。已彻底止损归档",
+      "verdict": "⛔ P80 双指标+Veto1 诚实自证伪止损 (不补跑 P81)",
+      "evidence_level": "L0_FALSIFIED"
     },
     {
       "id": "FRONTIER-03",
@@ -526,9 +526,10 @@
         "docs/MASTER_IDEA_LEDGER.md",
         "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
       ],
-      "evidence_level": "L1",
-      "status": "PENDING_PILOT",
-      "sac_status": "PENDING_PILOT"
+      "evidence_level": "L1_PILOT_APPROVED",
+      "status": "PILOT_30M_APPROVED",
+      "sac_status": "PRE_REGISTERED_PENDING_RUN",
+      "verdict": "🧪 批准 30min 零训练验真（SimpleVLA-RL 官方 SFT vs RL × LIBERO-CF）"
     },
     {
       "id": "WILD-01",
@@ -1020,7 +1021,7 @@
       "status": "FROZEN_RESERVE"
     }
   ],
-  "summary_note": "🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31, L40S FP32 公平 Online-d n=240); 🔥 L4 唯一高优 GPU 主攻: FRONTIER-02 GEO-01 (P77 公开 7-DoF LIBERO 零特权 37×–52×, 待排 P80); ⚠️ L3 待返工整改: VLA-03 (已摘除虚假 Ready 标签, 4 项硬伤冻结 GPU); ⛔ L0 止损/无效冻结: WILD-01~09 全员、RUA-01/02、FRONTIER-01、VAL-02、BENCH-02、VLA-01/04/05（VAL-01 熔断暂停）。",
+  "summary_note": "🏆 L5 终审封箱 (3篇 ICML 2027 绿灯不动一字节): VLA-06(5dcf711) + BENCH-01 Position(7a67d0a, 0-GPU) + VLA-02(77d7f31); 🧪 夜间 30min 零训练排雷: FRONTIER-03 (SimpleVLA-RL 官方SFT vs RL权重在LIBERO vs LIBERO-CF反事实退化验真); ⛔ FRONTIER-02 (GEO-01 P80) 经SAC双指标+Veto1复核已诚实自证伪止损(静态绝对误差292-505mm压倒时间漂移 & 平凡复用z(0)同义反复); ⛔ RUA-02(P78/79)与FRONTIER-01(P74)已止损; ⚠️ VLA-03为L3待返工。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
