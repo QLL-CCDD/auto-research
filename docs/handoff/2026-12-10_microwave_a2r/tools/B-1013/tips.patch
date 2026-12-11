@@ -1,0 +1,54 @@
+diff --git a/a2r/benchmark/bimanual_rl/factory/schema.py b/a2r/benchmark/bimanual_rl/factory/schema.py
+index 358b47549..61a461e77 100644
+--- a/a2r/benchmark/bimanual_rl/factory/schema.py
++++ b/a2r/benchmark/bimanual_rl/factory/schema.py
+@@ -143,6 +143,7 @@ KNOWN_PREDICATES = frozenset({
+     "arm_gripper_open",
+     "arm_tcp_clear",
+     "arm_tcp_in_box",
++    "arm_tips_in_box",
+     "relative_pose",
+     "upright",
+     "tilt_below",
+diff --git a/a2r/benchmark/bimanual_rl/factory/spec_env.py b/a2r/benchmark/bimanual_rl/factory/spec_env.py
+index 8bb6f6098..3b426b36c 100644
+--- a/a2r/benchmark/bimanual_rl/factory/spec_env.py
++++ b/a2r/benchmark/bimanual_rl/factory/spec_env.py
+@@ -630,6 +630,29 @@ class _ArmTcpInBox(_Node):
+         return hl | hr
+ 
+ 
++class _ArmTipsInBox(_ArmTcpInBox):
++    """``arm_tcp_in_box`` for the whole hand end: the TCP and both fingertips (TCP +/- half the opening along the
++    TCP closing axis +X) must be inside the box. A retreat judged at the TCP alone passes with the hand lying flat
++    and one spread finger still on the object (rice cooker lid, #1022)."""
++
++    def _hand(self, c, pose, grip_w):
++        pos, quat = pose
++        axis = quat_apply(quat, torch.tensor([1.0, 0.0, 0.0], device=pos.device).expand_as(pos))
++        half = 0.5 * grip_w[:, None] * axis
++        return self._hit(c, pos, grip_w) & self._hit(c, pos + half, grip_w) & self._hit(c, pos - half, grip_w)
++
++    def value(self, c):
++        hl = self._hand(c, c.env.left_tcp_pose(), c.env.left_grip_width())
++        hr = self._hand(c, c.env.right_tcp_pose(), c.env.right_grip_width())
++        if self.arm == "left":
++            return hl
++        if self.arm == "right":
++            return hr
++        if self.arm == "both":
++            return hl & hr
++        return hl | hr
++
++
+ class _RelativePose(_Node):
+     """Relative SE(3) alignment between ``object`` and ``frame`` (T5 connector mate, T3/T4/T6 place)."""
+ 
+@@ -1274,6 +1297,7 @@ PREDICATE_MAP: dict[str, type[_Node]] = {
+     "tcp_clear": _ArmTcpClear,
+     "arm_tcp_clear": _ArmTcpClear,
+     "arm_tcp_in_box": _ArmTcpInBox,
++    "arm_tips_in_box": _ArmTipsInBox,
+     "relative_pose": _RelativePose,
+     "pair_aligned": _RelativePose,
+     "joint": _JointAngle,

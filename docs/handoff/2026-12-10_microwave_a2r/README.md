@@ -1,7 +1,7 @@
 # 接力提示词：a2r 微波炉同组四题（#1010 开门 / #1011 放碗 / #1013 关门 / #1015 按启动键）
 
 > 给任何 Agent（Antigravity、Codex、Claude Code 等）用的接力提示词，不依赖 still.fail。整份复制给新会话即可。
-> 状态截至 2026-12-10 12:40 UTC。本目录下 `chats/` 是原来 5 个对话的完整收发记录（主管 + A/B/C/D），`notes/` 是主管下发给各子任务的规矩文件。
+> **最终状态截至 2026-12-11 17:30 UTC**（原 still.fail station 关闭前）。本目录下 `chats/` 是 6 个对话（主管 + A/B/C/D + C2）全程的消息导出，`chats/early-with-letters/` 是 12-10 12:40 前带主管与子对话往来信件的版本；`notes/` 是主管下发的规矩文件和决策账本 `ledger.md`；`tools/` 是各子对话写的扫描、探针、渲染、建库预览脚本（原在 station 本地，没入 a2r 仓库）。
 
 ## 你的角色
 你接手钱磊（GitHub `QLL-CCDD`，提交作者 `Lei Qian <qianlei2024@shanghaitech.edu.cn>`）在 `Shiki42/a2r` 上的微波炉系列四道双臂新题，全程用简体中文。原来是 1 个主管对话加 4 个子对话（A/B/C/D）分头做；你可以一个人串行做，也可以照样分给几个会话。
@@ -19,27 +19,37 @@
 3. 建库 8k–10k 行，`aug=0.0`，跑 `check_bank_health.py` → PPO 单主线，D0 > 90% 立即停，转关卡 ④；连续 2 次检测摆动、没有净提升也立即停。
 4. Draft PR 标题加前缀 `[WIP / 完善中，暂勿合并或拆分]`，四道关卡材料齐了再转 Ready；报告末尾两行写「Issue 编号 / PR 编号」。不建未经授权的 Issue，不 merge，不改 `contact_rl`，不手改 `roster.yaml`。
 
-## 代码在哪（都已推到 `Shiki42/a2r`）
+## 代码与 PR（都已推到 `Shiki42/a2r`，2026-12-11 核对过本地无未推提交）
 | 题 | 分支 | 头提交 | PR |
 |---|---|---|---|
 | 共用：资产、门锁 `latch_interlock`、撤离判据 `arm_hand_above` | `qll-ccdd/e20-microwave-shared` | `79f7fb5e7` | #1102（Draft） |
-| `switch_state` 按键状态量（#1024 / #1015 共用） | `qll-ccdd/e20-r1024-switch-state` | `d0981f001` | #1074（Draft） |
-| #1010 开门（A） | `qll-ccdd/e20-r1010-open-microwave-door` | `31fba448b` | **还没开 PR**，按 `docs/new-task.md` 开 Draft |
-| #1013 关门（B） | `qll-ccdd/e20-r1013-close-microwave-door` | `57edf670a` | **还没开 PR** |
-| #1011 放碗（C） | `qll-ccdd/e20-r1011-bowl-in-microwave` | `792b5da03` | #1107（Draft） |
-| #1015 按启动键（D） | `qll-ccdd/e20-r1015-press-microwave-start` | `c4c6cd71e` | #1105（Draft） |
+| `switch_state` 按键状态量（#1024 / #1015 共用） | `qll-ccdd/e20-r1024-switch-state` | `d0981f001` | #1074（**已合入**） |
+| #1010 开门（A） | `qll-ccdd/e20-r1010-open-microwave-door` | `846dcd387` | #1126（Draft） |
+| #1013 关门（B） | `qll-ccdd/e20-r1013-close-microwave-door` | `076aa238c` | #1124（Draft） |
+| #1011 放碗（C） | `qll-ccdd/e20-r1011-bowl-in-microwave` | `3faa3f5fd` | #1107（Draft） |
+| #1015 按启动键（D） | `qll-ccdd/e20-r1015-press-microwave-start` | `a3af9c9a1` | #1105（Draft） |
 
-远端工作目录：`autodl-ql:/root/autodl-tmp/qll/issue10{10,11,13,15}/`（各有 `a2r/` 代码副本和 `runs/`）；A100 上是 `/home/ma-user/work/qll/issue10xx/`。扫描脚本在 `autodl-ql:/root/autodl-tmp/qll/issue1010/mw_scan.py`。Python 用 `/root/miniconda3/envs/sim311/bin/python`（那台机器没有 `python3`）。
+各 PR 正文已在 2026-12-11 更新到最终状态：验收数据、报告链接、「豁免与偏离」、证据路径、下一步。
 
-## 截至 12:40 各题状态（都在「扩大随机化范围」这一步）
-- **#1010 开门**：新框 x 0.56–0.80、y −0.56…−0.20、偏航 −142°…−112°，xy 面积是 v2 的 14 倍，CPU 扫描 97% 可行。128 env 宽域探针 `1010_wide1` 已从 A100 改投 `autodl-ql`（A100 内存不够）。v2 下的基线是 379/384。还要做：探针 ≥85% → 完整 `validate` → 视频与预览。
-- **#1013 关门**：分支最新一版框是 x 0.78–0.90、y −0.56…−0.08、偏航 −108°…−60°（`57edf670a`）。之前的探针 `1013_wide_probe` 测的是 x 0.64–0.84、y −0.24…−0.12、偏航 −126°…−72°。v2 下的基线是 98.7%。还要做：确认结果 → 完整 `validate`。
-- **#1011 放碗**：炉 x 0.64–0.77、y −0.44…−0.12、偏航 −129°…−90°（6.9 倍）；碗朝向全周，最新提交把碗的范围收到 x 0.20–0.40、y −0.54…−0.18（右臂够得着的范围）。128 env 在 `autodl-ql` 上跑。v2 下的基线是 97.4%。
-- **#1015 按启动键**：`c4c6cd71e` 的框 x 0.50–0.74、y −0.42…−0.02、偏航 −135°…−60°，`validate3` PASS，97.4%，覆盖 4.2%（v2 约 0.1%）。更大的框 x 0.46–0.82、y −0.52…+0.04、偏航 −142.5°…−52.5°（`validate4`，提交 `2e9eb765b`，已被本地回退，GitHub 上没有）FAIL，91.1%，覆盖 8.0%。**主管已打回「整框回退」**，失败分两类：
-  1. 22 个 `timeout/done`：集中在 x<0.66、偏航 <−114°，专家走到 done 但 success 不成立（`validate3` 的 10 个失败也全是这一类）。这是专家或判据的问题，要查清是哪一项条件没满足再修。
-  2. 12 个 `approach_key`/`press_key`：集中在远右角（x>0.71、y<−0.34、偏航 >−72°），是真的够不着，可以切掉。
-  修完第 1 类后，试 **x 0.50–0.82、y −0.50…+0.04、偏航 −135°…−60°**（在 v4 样本里是 95.8%，面积是现框的 1.8 倍）。PASS 就用它；还是 FAIL 才退回 `c4c6cd71e`，并附上失败分布作为理由。
-  证据：`autodl-ql:/root/autodl-tmp/qll/issue1015/runs/validate{3,4}/`。
+## 最终状态：四题都停在关卡 ①②，等钱磊确认（确认前不建库）
+| 题 | 摆放框（已按「扩大再建」扩过） | 专家验收 | 关卡 ② 材料 |
+|---|---|---|---|
+| #1010 开门 | x 0.56–0.80、y −0.56…−0.20、偏航 −142°…−112°；面积约 v2 的 14 倍 | `validate_wide3` **PASS**：宽域 367/384 = 95.6%，未完成 4.43%（线 5%，只剩 2 个余量），p95 27.0 s | 报告 [微波炉开门-1010.html](https://github.com/QLL-CCDD/Report-Transit/blob/main/微波炉开门-1010.html)：2 段高清视频、热力图、建库预览 |
+| #1013 关门 | x 0.78–0.90、y −0.56…−0.08、偏航 −108°…−72°，门起始 45–100°；面积 9.6 倍 | `val6` **PASS**：宽域 377/384 = 98.2%，p95 24.4 s | 报告 [微波炉关门-1013-2026-12-10.html](https://github.com/QLL-CCDD/Report-Transit/blob/main/微波炉关门-1013-2026-12-10.html)：3 段视频、三联图、摆放图。工具口径 C13 覆盖 0%（框在参考区外，往近处拉过两次都不行，原因写在 PR） |
+| #1015 按启动键 | x 0.50–0.82、y −0.50…+0.04、偏航 −135°…−60°；面积约 13 倍，偏航跨度 19°→75° | `validate5b` **PASS**：宽域 380/384 = 99.0%，p95 14.4 s；C13 覆盖 0.1%→5.2% | 报告 [按微波炉启动键-建库前确认-2026-12-10.html](https://github.com/QLL-CCDD/Report-Transit/blob/main/按微波炉启动键-建库前确认-2026-12-10.html)：3 段视频、建库预览 |
+| #1011 放碗 | 炉偏航 −120°…−90°；碗框远端收到 y −0.64，碗心离炉前沿约 2 cm | `validate_v11` 判 FAIL：宽域成功/可行 90.3%（232/257），只有「未完成 ≤ 5%」没过（实际 9.7%）。主管已按「宽域 ≥ 85% 收口、两次摆动即停」收口，FAIL 和三处收窄的数据写在 PR #1107「豁免与偏离」 | **还没做**：高清视频、建库预览、C13 覆盖、单题报告（做法见 PR #1107「未解决项」） |
+
+证据位置：
+- #1010：`autodl-ql-2:/root/autodl-tmp/qll/issue1010/runs/validate_wide3/`、`hd3/`
+- #1013：`autodl-ql:/root/autodl-tmp/qll/issue1013/runs/val6/`、`val7/`；渲染在 `autodl-ql-2:/root/autodl-tmp/qll/issue1013/runs/render2/`
+- #1015：`autodl-ql:/root/autodl-tmp/qll/issue1015/runs/validate5b/`；渲染在 `autodl-ql-2:/root/autodl-tmp/qll/issue1015/runs/render_v5/`
+- #1011：`a100-ql:/home/ma-user/work/qll/issue1011/runs/validate_v11/`（含 `gate2_traces.pt`）。`autodl-ql` / `autodl-ql-2` 上的 `issue1011/a2r` 只是空壳，要先放上 `3faa3f5fd` 的代码。A100 的 GPU2 报过 CUDA bad state，别往上投。
+- 2026-12-11 17:30 核对：`autodl-ql` 队列里没有微波炉组的作业在跑。
+
+要钱磊定的事（一次问完）：
+1. 四题关卡 ①②：资产（#1102 共用资产，#1015 补的 START 按键）、专家视频、建库分布（8000 行，`aug=0.0`）。
+2. C13 覆盖偏窄的决定号：门要扫得开，机身原点就得离底座约 0.6 m，四题都受影响，#1013 为 0%。
+3. #1011 带 FAIL 收口，以及 `validate.py` 的 incomplete 判据（等价于成功/可行 ≥ 95%）与 `docs/new-task.md` T12（≥ 90%）口径不一致。
 
 ## 已定的事（不要再问钱磊）
 - 资产：ForgeCAD/simready-assets `microwave_oven`（CC-BY-4.0）。门 0–100°，按开门键弹开（按钮弹门式）。门锁复用 `latch_interlock`（#1075 电饭煲那套），不用 `snap_latch`。#1015 在面板 START 贴图的位置补了一个带弹簧的移动关节按键，行程 3 mm，照 #1024。
@@ -56,7 +66,7 @@
 - 机器之间搬大文件走 HF（`hf-mirror.com`，校验 SHA-256）。≤50 MB 可以走 GitHub。
 
 ## 接下来按顺序做
-1. 查 `qll_gpu_queue.py status`，收 `1010_wide1`、#1011 的 128 env 作业，以及 #1013 探针的结果。
-2. 按上面 #1015 的打回意见修专家，跑新框的 `validate`。
-3. 四题的框都定下后，各自重出高清专家视频和建库分布预览，做成一份四题合并的关卡 ①② 报告，推 Report-Transit，交给钱磊确认。
-4. 钱磊确认后：建库 → 体检 → PPO → 关卡 ④ → PR 转 Ready → 更新报告（同一题只保留一份报告，原位更新）。
+1. 补完 #1011 的关卡 ② 材料（见 PR #1107「未解决项」），推 Report-Transit 的 `微波炉放碗-1011.html`，登记 README。
+2. 把四份报告一起交给钱磊，过关卡 ①②（含 C13 决定号）。**他确认之前禁止建库。**
+3. 确认后，每题各自：建库 8000 行（`aug=0.0`）→ `check_bank_health.py` 体检 → PPO 单主线（双臂冷启必显式加 `--fail_penalty 0.0 --train_no_fail_types reach`），D0 > 90% 立即停；连续 2 次检测摆动、没有净提升也立即停 → 关卡 ④ → PR 转 Ready → 原位更新同一份报告。
+4. 共用 PR #1102 与各题 PR 的合入顺序由维护者定；不 merge，不建未经授权的 Issue。

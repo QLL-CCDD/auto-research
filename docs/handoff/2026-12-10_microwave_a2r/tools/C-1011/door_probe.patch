@@ -1,0 +1,106 @@
+diff --git a/a2r/benchmark/bimanual_rl/experts/carry/place_bowl_in_microwave.py b/a2r/benchmark/bimanual_rl/experts/carry/place_bowl_in_microwave.py
+index a67784a28..5f148e111 100644
+--- a/a2r/benchmark/bimanual_rl/experts/carry/place_bowl_in_microwave.py
++++ b/a2r/benchmark/bimanual_rl/experts/carry/place_bowl_in_microwave.py
+@@ -32,6 +32,51 @@ MIN_MARGIN_RAD = 0.15
+ UP = np.array([0.0, 0.0, 1.0])
+ 
+ 
++# 炉门（起点开约 90°）：铰链在机身系 (-0.232, -0.162)，门宽 0.37 m，开 90° 后门板沿机身 -y 伸向机器人；资产常量。
++DOOR_HINGE_BODY = np.array([-0.232, -0.162])
++DOOR_WIDTH_M = 0.37
++DOOR_CLEAR_M = 0.09          # 门板半厚 + 手宽 + 余量
++BODY_FRAME_LOCAL = np.array([-0.0615, -0.1505])   # cavity_mouth 框在机身系的 xy
++
++
++def _door_segment(h):
++    """开 90° 的门板在世界系 xy 里的线段 (端点 a, 端点 b)。"""
++    pos, rot = h.frame_pose("cavity_mouth")
++    r2 = rot[:2, :2]
++    origin = pos[:2] - r2 @ BODY_FRAME_LOCAL
++    a = origin + r2 @ DOOR_HINGE_BODY
++    b = origin + r2 @ (DOOR_HINGE_BODY + np.array([0.0, -DOOR_WIDTH_M]))
++    return a, b
++
++
++def _seg_dist(p0, p1, q0, q1):
++    """两线段的最近距离（二维，采样足够）。"""
++    t = np.linspace(0.0, 1.0, 40)[:, None]
++    p = p0 + t * (p1 - p0)
++    q = q0 + t * (q1 - q0)
++    return float(np.min(np.linalg.norm(p[:, None, :] - q[None, :, :], axis=2)))
++
++
++BODY_BOX = (np.array([-0.30, -0.20]), np.array([0.18, 0.20]))   # 机身外廓（机身系 xy，高约 0.28 m）
++BODY_CLEAR_M = 0.10          # 手（含腕部相机）的半宽 + 余量
++
++
++def _door_blocks(h, p0, p1):
++    """低位（炉体 / 门板高度以下）从 p0 到 p1 的水平路径是否会撞炉体或开着的炉门。"""
++    pos, rot = h.frame_pose("cavity_mouth")
++    r2 = rot[:2, :2]
++    origin = pos[:2] - r2 @ BODY_FRAME_LOCAL
++    t = np.linspace(0.0, 1.0, 40)[:, None]
++    p0, p1 = np.asarray(p0, float)[:2], np.asarray(p1, float)[:2]
++    pts = (p0 + t * (p1 - p0) - origin) @ r2                      # 路径点转到机身系
++    lo, hi = BODY_BOX
++    gap = np.maximum(np.maximum(lo - pts, pts - hi), 0.0)
++    if float(np.min(np.linalg.norm(gap, axis=1))) < BODY_CLEAR_M:
++        return True
++    a, b = _door_segment(h)
++    return _seg_dist(p0, p1, a, b) < DOOR_CLEAR_M
++
++
+ def _pose_on_bowl(pos, rb, dpsi):
+     """碗在 (pos, rb) 时的抓点 TCP 位置和姿态（TCP +X 闭合、+Z 接近）；dpsi 为抓点绕碗轴的转角。"""
+     c, s = np.cos(dpsi), np.sin(dpsi)
+@@ -122,6 +167,16 @@ def _move(h, stage, pos, rot, speed):
+     return res
+ 
+ 
++def _jmove(h, stage, pos, rot):
++    """关节空间直达（比直线闭环快）；没到位再改走直线。"""
++    res = h.right.move_to_pose(pos, rot, speed=1.0)
++    if res.get("tcp_pos_err_m", np.inf) > 0.01:
++        res = _move(h, stage, pos, rot, 1.0)
++    else:
++        h.log(stage, "joint", True)
++    return res
++
++
+ def approach_bowl(h):
+     """选抓取朝向，从 Home 到抓点上方高处，再竖直降到预备位，夹爪半开。"""
+     if _holding(h):
+@@ -132,7 +187,10 @@ def approach_bowl(h):
+     h.log("approach_bowl bowl", np.round(bowl, 3).tolist(), "dpsi_deg", round(float(np.degrees(dpsi))), "margin",
+           round(float(margin), 3))
+     h.right.set_gripper_target(PRE_OPEN_M)
+-    for extra in (VIA_UP_M, 0.36 - PRE_UP_M - pos[2]):     # 先走低位（快）；被开着的炉门挡住（停滞）时改走抓点上方 0.36 m 的高位越过炉门
++    high = 0.36 - PRE_UP_M - pos[2]
++    ladder = (high, VIA_UP_M) if _door_blocks(h, h.right.tcp_pose()[0], pos) else (VIA_UP_M, high)
++    h.log("approach_bowl door_blocks", ladder[0] == high)
++    for extra in ladder:     # 先走低位（快）；被开着的炉门挡住（停滞）时改走抓点上方 0.36 m 的高位越过炉门
+         via = pos + (PRE_UP_M + extra) * UP
+         ik = h.right.solve_ik(via, rot, q_seed=None)   # 与朝向选择用同一个逆解分支（以当前关节为种子会翻腕、顶 J4 限位）
+         res = {}
+@@ -194,14 +252,16 @@ def carry_to_mouth(h):
+     insert_rot = _pose_on_bowl(goal, ref, 0.0)[1]
+     via = _mouth_via(h)
+     if float((bowl - via) @ axis) < -0.01 or np.linalg.norm((bowl - goal)[:2]) > VIA_OUT_M + 0.03:
+-        res = _move(h, "carry_to_mouth/via", via + offset, insert_rot, 1.0)
+-        if res.get("tcp_pos_err_m", 0.0) > 0.02:       # 被开着的炉门挡住：抬高越过，再在门口外上方降下
++        blocked = _door_blocks(h, bowl, via)
++        h.log("carry_to_mouth door_blocks", blocked)
++        res = {} if blocked else _move(h, "carry_to_mouth/via", via + offset, insert_rot, 1.0)
++        if blocked or res.get("tcp_pos_err_m", 0.0) > 0.02:   # 被开着的炉门挡住：抬高越过，再在门口外上方降下
+             tcp, rot = h.right.tcp_pose()
+             bowl, _ = h.get_pose(BOWL)
+-            _move(h, "carry_to_mouth/high", tcp + (CARRY_HIGH_M - bowl[2]) * UP, rot, 1.0)
++            _jmove(h, "carry_to_mouth/high", tcp + (CARRY_HIGH_M - bowl[2]) * UP, rot)
+             top = via + offset
+             top[2] += CARRY_HIGH_M - via[2]
+-            _move(h, "carry_to_mouth/over", top, insert_rot, 1.0)
++            _jmove(h, "carry_to_mouth/over", top, insert_rot)
+             _move(h, "carry_to_mouth/via", via + offset, insert_rot, 1.0)
+     _move(h, "carry_to_mouth/carry", goal + offset, insert_rot, 1.0)
+     if not _holding(h):
