@@ -1,0 +1,911 @@
+{
+  "schema_version": "1.1",
+  "updated_at": "2026-12-11T13:45:00+08:00",
+  "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
+  "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
+  "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
+  "gpu_policy": {
+    "allowed_compute": [
+      "l40s-1 (NVIDIA L40S 48GB, /workspace/auto_queue exclusive single-job daemon PID 515936 + external_gpu_busy anti-contention guard)",
+      "Google Colab Pro+ (NVIDIA L4 22.5GB, 2498.67 CU free)"
+    ],
+    "forbidden_compute": [
+      "4090_first_use",
+      "qianlei-2 (SSH jump only)",
+      "4090-A/B/C/D/E",
+      "4090_youxian1/2",
+      "featurize-3",
+      "48571"
+    ],
+    "precision": "strict FP32 (no silent bf16/fp16 downgrade or library swap)",
+    "pricing_ref_cny_per_hr": {
+      "RTX_4090_24G": 1.38,
+      "L40_48G": 2.28,
+      "L40S_48G": 2.78,
+      "A100_80G": 5.99
+    }
+  },
+  "conversations": [
+    {
+      "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
+      "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
+      "status": "活跃总控"
+    },
+    {
+      "id": "97fcb750-705f-4d74-b723-2451f36a5157",
+      "role": "ICML 2027 SAC 法医级只读审计员",
+      "status": "已完成全仓 32 题终审"
+    },
+    {
+      "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
+      "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
+      "status": "已停 WILD / 聚焦 VAL-01 真视觉"
+    },
+    {
+      "id": "69d30667-5fb0-4b66-8668-a611990721d2",
+      "role": "代码代理 RUA 实证线 (RUA-01..03)",
+      "status": "三线 Pilot 收官 / RUA-02 备战 Stage 2"
+    },
+    {
+      "id": "30a49362-0445-437f-9cf2-000558f807b0",
+      "role": "Benchmark 搭便车审计 (BENCH-01/02)",
+      "status": "Bench02 止损 / Bench01 热升 N=20 排队 P69"
+    },
+    {
+      "id": "ce9e3987-1684-45fd-aa01-a1ac31b8697b",
+      "role": "2026 全A会反直觉前沿调研 (FRONTIER-01..03)",
+      "status": "3 链条已入总台账 / 筹备 Pilot"
+    },
+    {
+      "id": "2b5cd446-609f-465f-81b5-24f4044004b1",
+      "role": "7大方向分类打标 & 收口初检",
+      "status": "已完成归档"
+    },
+    {
+      "id": "f0685bf4-6f2f-401b-a913-a776aee1fffe",
+      "role": "初始调研与参考问题池 (REF-01..10)",
+      "status": "源头池已并入主仓"
+    }
+  ],
+  "excluded_non_embodied_conversations": [
+    {
+      "id": "8356a38d-d4dd-4cd0-9881-33879b8fb8a4",
+      "note": "CS182 课程项目，非具身智能 AutoResearch"
+    },
+    {
+      "id": "3d432c12/a571d661/b221372b/68d27d0d",
+      "note": "a2r 仿真任务（布料/液体/番茄酱/电饭煲），使用独立 4090/5090 池"
+    },
+    {
+      "id": "ff4f199a-f37b-4981-b4c3-efed4e42ca77",
+      "note": "L40S 离线队列脚本支持会话"
+    }
+  ],
+  "ideas": [
+    {
+      "id": "VLA-06",
+      "name": "One Step Is Better Than Ten (Tweedie Flow-VLA)",
+      "pool": "VLA核心",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "55bbb9d7",
+      "target_venue": "ICML 2027 (主力#1)",
+      "icml_fit": 5,
+      "icml_5wk": 5,
+      "live_status": "12页0警告PDF封箱(846386c)，待切ICML 8页+补K2_zero s42/123(P70)",
+      "sac_verdict": "①必投主力(#1头号王牌)",
+      "core_thesis": "零训练1步Tweedie期望在高维薄壳OOD下胜过10步默认Euler并提速1.47x-3.42x，配t=0.5对偶多模态门控",
+      "key_metrics": "720对3-Seed: K1_mean8 86.53%±0.52% (+5.97pp vs K10 80.56%, p=1.92e-4); SmolVLA +10.28pp (p=3.4e-4); π0.5 96.11% vs 94.44% (无损10x步数压缩); 白盒r=0.75双U谷",
+      "sac_flags": "[P0] 切icml2027.sty并从~10页裁至≤8页; 披露Table3 240/280复用seed=7(独立局数5840非6320); π0.5单基座p=0.327须改口饱和无损提速; Thm2按绝对偏移0.465 vs 0.235解释; 补引MIP/MeanFlow/Shortcut/A2A",
+      "minimal_fix": "排P70补K2_zero s42/123(~35min L40S) + 6天切模板清零P0/P1",
+      "budget_cny": "已耗¥60.3 + 补测~¥2(L40S)",
+      "artifacts": [
+        "ideas/idea06_flow_tts/manuscript_neurips2027/main.pdf",
+        "ideas/idea06_flow_tts/results/",
+        "Report-Transit/autoresearch-idea06-onestep-flow-vla-2026-12-10.html"
+      ]
+    },
+    {
+      "id": "VLA-02",
+      "name": "Ada-RTC / Flow-Stitch (1-VJP异步流分块)",
+      "pool": "VLA核心",
+      "category": "⚡性能与系统",
+      "sub_categories": [
+        "🌀噪声与流场"
+      ],
+      "source_conv": "55bbb9d7",
+      "target_venue": "ICML 2027 (主力#2·待验真)",
+      "icml_fit": 4,
+      "icml_5wk": 4,
+      "live_status": "9页PDF已成稿，排P71重跑公平PI-RTC生死验真",
+      "sac_verdict": "①必投主力(#2·须过公平基线关)",
+      "core_thesis": "揭示渐近雅可比消失与壁钟延迟悬崖，用0/1-VJP异步拼接消除63-81%边界抖动且快2.3-2.6x",
+      "key_metrics": "原表10Hz 4/4(n=280) 76.43% vs PI-RTC 50.71%(+25.71pp) vs Vanilla 73.21%(+3.21pp,p=0.289); 边界抖动-62%..-81%",
+      "sac_flags": "[核弹P0-1] eval_async_rtc.py:760-766与pi05:591-597只给自家开在线延迟d_hi，把PI-RTC锁死prior_d=3/4(实测8-22步)! [P0-2] 5-call标定代码不存在; [P0-3] 20Hz双基座输Vanilla(48.3% vs 56.7%); [P0-4] Sparse-VJP暗开feather_steps=2; [P0-5] 非icml2027.sty; [P0-6] 核查control_freq",
+      "minimal_fix": "立即排P71跑公平Online-d PI-RTC + 去feather消融 + Identity-Jacobian + 真5-call标定JSON(~75min L40S)",
+      "budget_cny": "已耗¥5 + 验真~¥15(L40S/Colab)",
+      "artifacts": [
+        "ideas/idea02_adartc/manuscript_icml2027/main.pdf",
+        "ideas/idea02_adartc/eval_async_rtc.py",
+        "Report-Transit/autoresearch-idea02-ada-rtc-2026-12-08.html"
+      ]
+    },
+    {
+      "id": "VLA-03",
+      "name": "TV-SCP / Conformal-Recovery (0ms共形预警自救)",
+      "pool": "VLA核心",
+      "category": "🛡️安全与评测",
+      "sub_categories": [
+        "🌀噪声与流场",
+        "⚡性能与系统"
+      ],
+      "source_conv": "55bbb9d7",
+      "target_venue": "IROS 2027 (3月1日·严禁转ICML)",
+      "icml_fit": 2,
+      "icml_5wk": 2,
+      "live_status": "8页IROS PDF已成稿，ICML冻结，留IROS修P0",
+      "sac_verdict": "③本轮冻结(不投ICML/留IROS)",
+      "core_thesis": "0ms内禀流曲率序列共形检测与两级按需自救",
+      "key_metrics": "SmolVLA AUROC 0.994 / FPR 4.75%; π0.5 AUROC 0.9599; 两级省63.8% BoN",
+      "sac_flags": "Early-Stop(α=5%)闭环误杀12.4%(L10 36.8%)违背FWER定理; π0.5纯流通道AUROC 0.221反向; 隐藏Static-Sup强基线; Two-Tier vs Vanilla +3.75pp(p=0.39); 残留4-step误写与漏引FAIL-Detect/Rewind-IL",
+      "minimal_fix": "本轮0投入，ICML后再为IROS 2027修清P0并重写定位",
+      "budget_cny": "已结清(¥0增量)",
+      "artifacts": [
+        "ideas/idea03_tvscp/manuscript_iros2027/main.pdf",
+        "Report-Transit/autoresearch-idea03-conformal-recovery-2026-12-08.html"
+      ]
+    },
+    {
+      "id": "VLA-01",
+      "name": "Ada-VFG (反事实视觉-语言CFG纠偏)",
+      "pool": "VLA核心",
+      "category": "👁️视觉与感知",
+      "sub_categories": [
+        "🌀噪声与流场"
+      ],
+      "source_conv": "55bbb9d7",
+      "target_venue": "已止损归档(供VLA-06引用)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ 科学止损结题 (FALS-02)",
+      "sac_verdict": "④彻底止损",
+      "core_thesis": "推理期反事实CFG纠偏",
+      "key_metrics": "990 eps实锤双向VLM KV泄漏98.2%(25.5x)且π0.5 RAMEKIN零支撑180/180全0%",
+      "sac_flags": "FALS-02 数学无解区，供VLA-06 Related Work引用",
+      "minimal_fix": "无，严禁重启",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "ideas/idea01_adavfg/SUMMARY.md"
+      ]
+    },
+    {
+      "id": "VLA-04",
+      "name": "GeoAnchor-VTTA (2D单应性视角偏移自适应)",
+      "pool": "VLA核心",
+      "category": "👁️视觉与感知",
+      "sub_categories": [],
+      "source_conv": "55bbb9d7",
+      "target_venue": "已止损归档",
+      "icml_fit": 1,
+      "icml_5wk": 1,
+      "live_status": "⛔ 科学止损结题 (FALS-01/03)",
+      "sac_verdict": "④彻底止损",
+      "core_thesis": "零训练2D单应性纠正视角偏移",
+      "key_metrics": "1,850 eps实锤双边界失效：π0.5反跌-20.83pp，高耸3D物体视差剪切反跌-32.22pp",
+      "sac_flags": "FALS-01/03 经典弱基座假阳性反例",
+      "minimal_fix": "无，严禁重启",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "ideas/idea04_viewtta/SUMMARY.md"
+      ]
+    },
+    {
+      "id": "VLA-05",
+      "name": "Proprio-Heal / PIT (本体劫持自愈)",
+      "pool": "VLA核心",
+      "category": "👁️视觉与感知",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "55bbb9d7",
+      "target_venue": "已止损归档(供VAL-01讨论)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ 科学止损结题",
+      "sac_verdict": "④彻底止损",
+      "core_thesis": "推理期检测并修复本体通道劫持",
+      "key_metrics": "600 eps实锤仅弱基座SmolVLA被劫持(-32.38pp)，π0.5原生免疫，64-Token瓶颈封顶",
+      "sac_flags": "无强基座迁移价值，仅可作讨论小节",
+      "minimal_fix": "无，严禁重启",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "ideas/idea05_proprio_heal/SUMMARY.md"
+      ]
+    },
+    {
+      "id": "VAL-01",
+      "name": "流形法向恢复力盲区 (OT边界恒等式 + v-CTRC)",
+      "pool": "验证池",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🤏接触与控制",
+        "🛡️安全与评测"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "ICML 2027 (唯一备选黑马·12-24熔断)",
+      "icml_fit": 4,
+      "icml_5wk": 3,
+      "live_status": "P60-P66已完，P67运行中；H2 5-Seed flow_vctrc_x1 3/3胜(+6.5pp,p=0.0155)；正筹备真视觉",
+      "sac_verdict": "②补漏冲刺(12-24硬熔断)",
+      "core_thesis": "OT直线流1/(1-t)边界微分恒等式(Prop.1)与耦合路径速度场法向恢复正则v-CTRC",
+      "key_metrics": "真3D RoboMimic H2 3任务×5种子(37,440回合): flow_vctrc_x1 PertSR 62.5→69.0%(+6.5pp, p=0.0155); H1 5-Seed收尾中",
+      "sac_flags": "DRG选模靠崩溃稻草人mlp_iso_jac撑场(剔除后相关转负-0.37~-0.20)且seed0缺drg键; 64D仅冻结MLP非真图像; 物理微扰仅动作高斯噪声",
+      "minimal_fix": "砍掉DRG选模半边、聚焦Prop.1+v-CTRC+吸收WILD-03反事实消融; 12-24前补RoboMimic真RGB图像(ResNet-18)5-Seed+真外力脉冲(xfrc_applied)，未达+7pp/p<0.02立刻熔断",
+      "budget_cny": "~¥95 (L40S ~34h)",
+      "artifacts": [
+        "experiments/exp01_restoring_field_blindspot/",
+        "docs/manuscripts/val01_paper_blueprint.md"
+      ]
+    },
+    {
+      "id": "VAL-02",
+      "name": "潜噪声雅可比瓶颈零空间坍缩 (NSCS)",
+      "pool": "验证池",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "本轮出局止损",
+      "icml_fit": 4,
+      "icml_5wk": 1,
+      "live_status": "🚨 真3D SAC落败已止损",
+      "sac_verdict": "④彻底止损",
+      "core_thesis": "瓶颈零空间坍缩与自适应门控残差RL",
+      "key_metrics": "真3D SAC Can/Square: nscs 55.2%/34.4% 全场垫底，输dsrl 60.4%/36.5%、resip 72.9%/38.5%及冻结基座64.6%",
+      "sac_flags": "真3D核心指标倒退-9.4pp，条件数+51%复跑缩水至+19.8%",
+      "minimal_fix": "移出ICML，暂不投入",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/exp02_latent_bottleneck_collapse/results_stage3/"
+      ]
+    },
+    {
+      "id": "BENCH-01",
+      "name": "DAFC 仿真接触宽容补贴与Sim-Real排序反转审计",
+      "pool": "Benchmark审计",
+      "category": "🛡️安全与评测",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "30a49362",
+      "target_venue": "ICML Position Track / NeurIPS 2027",
+      "icml_fit": 4,
+      "icml_5wk": 2,
+      "live_status": "跨5大基准0-GPU审计完工 + P48 480eps完工；热升N=20零参数版P69排队中(15:00起跑)",
+      "sac_verdict": "③本轮冻结主文(可冲Position/等P69)",
+      "core_thesis": "揭露5大具身基准地板虚撑与接触宽容补贴导致的Sim-Real排序反转，提出零参数去补贴探针DAFC",
+      "key_metrics": "跨5大基准(RoboDojo/SimplerEnv/VISER/Sim-Real Recipe 125x/Meta); P48 LIBERO smolvla_k1_mean8 +35pp去补贴瞬间归零(60% vs 60%)",
+      "sac_flags": "Part A仅n=10策略选轴在LOO外(嵌套LOO -2%, p=0.111)且2D MMRV 6.11输零参数Sim-Avg 4.47/Sim-Gen 3.53; P69已热升至N=20策略+纯零参数主对比修复",
+      "minimal_fix": "跑完P69(20min)验真N=20零参数DAFC，若强过可评估ICML Position Track或NeurIPS主文",
+      "budget_cny": "已耗¥3 + P69 ¥1(L40S)",
+      "artifacts": [
+        "experiments/bench01_rank_inversion_dafc/results/summary_stage2_five_bench.md",
+        "experiments/bench01_rank_inversion_dafc/results/summary_partB_libero_dafc.md"
+      ]
+    },
+    {
+      "id": "BENCH-02",
+      "name": "VPA-PDAR 运行时掉物相位路由",
+      "pool": "Benchmark审计",
+      "category": "👁️视觉与感知",
+      "sub_categories": [
+        "🧠记忆与长程"
+      ],
+      "source_conv": "30a49362",
+      "target_venue": "已止损归档",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ P49 实测双项止损结题",
+      "sac_verdict": "④彻底止损",
+      "core_thesis": "Prefill软相位掩码解决长程掉物相位超前",
+      "key_metrics": "P49 162eps: π0.5原生Overshoot=0%且Vanilla=Rewrite=PDAR=77.78%(+0pp); SmolVLA DropSR 0.0%",
+      "sac_flags": "强基座无现象、弱基座救不活、源码依赖特权qpos Oracle",
+      "minimal_fix": "已止损归档",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/bench02_vpa_pdar/results/summary_falsified.md"
+      ]
+    },
+    {
+      "id": "RUA-02",
+      "name": "PhyType-RUA (物理精度类型系统 UncertainArray)",
+      "pool": "代码代理RUA",
+      "category": "🤖代码代理RUA",
+      "sub_categories": [
+        "👁️视觉与感知",
+        "🛡️安全与评测"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "CoRL / NeurIPS 2027 (后浪头号新星)",
+      "icml_fit": 4,
+      "icml_5wk": 1,
+      "live_status": "P56 179s完赛(96.67% vs 34.44%)；按SAC反馈筹备Stage 2",
+      "sac_verdict": "③本轮冻结ICML(下周期头号新星)",
+      "core_thesis": "透明重载UncertainArray做一阶协方差传播，超精度边界抛PrecisionTypeError附Fisher最优腕部相机视角触发主动三角化",
+      "key_metrics": "P56 Qwen3-4B FP32 90对CRN: Ours 96.67% vs Vanilla 34.44%(+62.23pp), 空抓59→3(-94.9%), 4B 100%自主生成有效主动视角代码",
+      "sac_flags": "[SAC复核] P56 JSON中phytype_msg_only与phytype_ours逐档100%全同(96.67% vs 96.67%, Fisher方向增益=0.00pp)，且输零LLM基线always_2_view(100%)；当前为自建圆柱玩具",
+      "minimal_fix": "Stage 2加安全球约束+拉开Fisher正交轴vs msg_only差异+引入视角成本打赢always_2_view+迁入公开3D基准与9B模型(顺排P72)",
+      "budget_cny": "已耗¥0.2 + Stage 2 ~¥15(L40S)",
+      "artifacts": [
+        "experiments/rua02_phytype_runtime/results/rua02_qwen3_4b_fp32_pilot.json",
+        "docs/RUA_RESEARCH_PLAN.md"
+      ]
+    },
+    {
+      "id": "RUA-03",
+      "name": "ContractRUA (AST物理契约后向切片微创修补)",
+      "pool": "代码代理RUA",
+      "category": "🤖代码代理RUA",
+      "sub_categories": [
+        "🧠记忆与长程",
+        "🛡️安全与评测"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "CoRL / NeurIPS 2027 (二号储备)",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "P57 908s完赛(Shift 68.06% vs 0.0%)；暂留后浪",
+      "sac_verdict": "③本轮冻结ICML(后浪储备)",
+      "core_thesis": "对技能库AST后向切片提取@requires物理契约，零动作拦截并定位1-2行常量供LLM微创修补消除负迁移",
+      "key_metrics": "P57 96对CRN: ID 100%(0 tok), 朝向/尺度Shift双100%(仅20 tok微创修补), 零动作拦截100%",
+      "sac_flags": "zero_memory_scratch因键名Bug全0%不可比，shift_clearance仅4.2%(verdict=REVIEW_OR_STOP)，属自建搁板玩具",
+      "minimal_fix": "下周期修复基线键名+架下净空+对接复杂控制流技能库与Zero-AST强基线",
+      "budget_cny": "已耗¥0.7 + 后续暂缓",
+      "artifacts": [
+        "experiments/rua03_contract_memory/",
+        "docs/RUA_RESEARCH_PLAN.md"
+      ]
+    },
+    {
+      "id": "RUA-01",
+      "name": "PhaseBudget-RUA (接触相变思考预算对偶调节)",
+      "pool": "代码代理RUA",
+      "category": "🤖代码代理RUA",
+      "sub_categories": [
+        "⚡性能与系统",
+        "🤏接触与控制"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "已止损归档",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "⛔ P58 12/7mm 实测证伪提前止损",
+      "sac_verdict": "④彻底止损",
+      "core_thesis": "按接触刚度相变对偶调节执行步长与LLM思考Token预算",
+      "key_metrics": "P58 7mm: Ours开思考 25.0%(867 tok) 惨输 FastRUA无思考 66.7%(434 tok) 及 phase_h_only 41.7%",
+      "sac_flags": "4B模型接触区开<think>消耗预算挤占物理试探轮数；且为无重力方孔玩具",
+      "minimal_fix": "已按PLAYBOOK§3.6止损落盘",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/rua01_phase_budget/results/rua01_falsification_summary.json"
+      ]
+    },
+    {
+      "id": "FRONTIER-01",
+      "name": "RUA 物理悬垂指针 (Physical Use-After-Free & CEI)",
+      "pool": "2026前沿调研",
+      "category": "🤖代码代理RUA",
+      "sub_categories": [
+        "🧠记忆与长程",
+        "🛡️安全与评测"
+      ],
+      "source_conv": "ce9e3987",
+      "target_venue": "NeurIPS / ICLR / CoRL 2027",
+      "icml_fit": 4,
+      "icml_5wk": 1,
+      "live_status": "🆕 完整论文链条+1h Pilot设计就绪(待编码验真)",
+      "sac_verdict": "🆕新前沿Pilot待验真(后浪重点)",
+      "core_thesis": "翻转JustRUA(2611.16009)保留全历史铁律：接触引发物体隐式位移后，上下文过期坐标成悬垂指针劫持复制头；10行接触纪元失效锁(CEI)保因果文本吊销过期数值",
+      "key_metrics": "理论下界+待跑1h Pilot(目标PCRR +15-35%且省30-50% Token)",
+      "sac_flags": "尚未出代码与JSON，须防玩具化(必须直接跑RoboDojo/RoboTwin 2.0 + 开源uni-robot-agent)",
+      "minimal_fix": "1h Pilot: 5个RoboDojo精细任务注入3cm滑移，验证幽灵坐标重访率≥40%与等长<STALE>恢复≥60%缺口(顺排P73/Colab)",
+      "budget_cny": "Pilot ~¥3 / 全文 ~¥120(L40S)",
+      "artifacts": [
+        "docs/MASTER_IDEA_LEDGER.md",
+        "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
+      ]
+    },
+    {
+      "id": "FRONTIER-02",
+      "name": "前馈3D模型自诱导目标漂移 (J_self & KMS-GL)",
+      "pool": "2026前沿调研",
+      "category": "👁️视觉与感知",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "ce9e3987",
+      "target_venue": "ICCV / CVPR / RSS 2027",
+      "icml_fit": 4,
+      "icml_5wk": 2,
+      "live_status": "🆕 完整论文链条+1h零训练Pilot设计就绪(最快验真)",
+      "sac_verdict": "🆕新前沿Pilot待验真(视觉控制跨界王牌)",
+      "core_thesis": "VGGT/DA3全局自注意力与仿射归一化令机械臂逼近时静止目标反向漂移(J_self=∂p_obj/∂x_ee使反馈增益变号)；8行FK背景回填+静景规范锁(KMS-GL)零训练清零漂移",
+      "key_metrics": "控制论稳定性相变定理 + 待跑1h零训练Pilot(直接对现成LIBERO/RoboTwin rollout视频跑VGGT/DA3测静止目标漂移)",
+      "sac_flags": "视觉类高危板块须严格用真3D开源权重(VGGT-1B / DA3)验真，若接触前静止目标漂移<4mm立即止损",
+      "minimal_fix": "1h零训练Pilot：对10条现有LIBERO抓取视频跑VGGT/DA3测接触前漂移(可走Colab L4零冲突!)",
+      "budget_cny": "Pilot ~¥2 / 全文 ~¥100(L40S+Colab)",
+      "artifacts": [
+        "docs/MASTER_IDEA_LEDGER.md",
+        "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
+      ]
+    },
+    {
+      "id": "FRONTIER-03",
+      "name": "VLA-RL 奖励诱导语义剥离与跨指令互信息锚定 (CI-KL)",
+      "pool": "2026前沿调研",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "👁️视觉与感知",
+        "🛡️安全与评测"
+      ],
+      "source_conv": "ce9e3987",
+      "target_venue": "ICML(若30m秒出铁证) / NeurIPS / ICLR 2027",
+      "icml_fit": 5,
+      "icml_5wk": 2,
+      "live_status": "🆕 完整论文链条+30min零训练权重验真设计就绪",
+      "sac_verdict": "🆕新前沿Pilot待验真(最高ML理论味)",
+      "core_thesis": "证明低条件熵H(L|O)环境中标准同指令对角KL对条件互信息I(A;L|O)存在零代价盲区，在线RL刷高标准成功率却令反事实语言遵循暴跌；5行Batch内跨指令JS锚定(CI-KL)零额外rollout零推理开销修复",
+      "key_metrics": "信息论定理3 + 待跑30min零训练验真(下载SimpleVLA-RL开源SFT vs RL权重直测LIBERO-CF)",
+      "sac_flags": "若开源SimpleVLA-RL权重在LIBERO-CF上反而高于SFT则1h内直接止损",
+      "minimal_fix": "30min零训练Pilot：拉取SimpleVLA-RL公开SFT与RL checkpoint在已有LIBERO-CF套件零样本对决(优先走Colab L4或P73)",
+      "budget_cny": "Pilot ~¥2 / 全文 ~¥140(L40S)",
+      "artifacts": [
+        "docs/MASTER_IDEA_LEDGER.md",
+        "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
+      ]
+    },
+    {
+      "id": "WILD-01",
+      "name": "弹速卸载 VLA (Elastic Offload)",
+      "pool": "剑走偏锋",
+      "category": "⚡性能与系统",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已冻结止损",
+      "icml_fit": 1,
+      "icml_5wk": 1,
+      "live_status": "⛔ P55实测3B压至3GB 0漂移，但SAC已判出局冻结",
+      "sac_verdict": "④彻底止损(已停投卡)",
+      "core_thesis": "半显存流式卸载满血模型换慢速高精度",
+      "key_metrics": "P55 Qwen2.5-3B 10%常驻 3.0GB(-74.6%) 2.56Hz 0.0漂移",
+      "sac_flags": "所谓±1mm精密坐标实为24道纯文本整数加法Prompt+手写假RTN INT4，无真实VLA闭环，v_crit=δ/τ公式平凡",
+      "minimal_fix": "已冻结停卡",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/wild01_elastic_offload/results/"
+      ]
+    },
+    {
+      "id": "WILD-02",
+      "name": "睡眠编译策略 (Task-JIT)",
+      "pool": "剑走偏锋",
+      "category": "⚡性能与系统",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已冻结止损",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ SAC已判出局冻结",
+      "sac_verdict": "④彻底止损(已停投卡)",
+      "core_thesis": "任务前将策略JIT编译为微控制函数",
+      "key_metrics": "全仓0脚本0 JSON，仅4份MD",
+      "sac_flags": "无代码无JSON，同16mm扰动两表写85.6% vs 57.3%矛盾，所谓Adaptive 100%是100%唤醒原教师模型",
+      "minimal_fix": "已冻结停卡",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/wild02_sleep_jit/results/"
+      ]
+    },
+    {
+      "id": "WILD-03",
+      "name": "Anti-Demo 故意搞砸教学",
+      "pool": "剑走偏锋",
+      "category": "🤏接触与控制",
+      "sub_categories": [
+        "🌀噪声与流场"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已止损(供VAL-01反事实消融引用)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ 科学止损 (FALS-08)",
+      "sac_verdict": "④彻底止损(吸收进VAL-01)",
+      "core_thesis": "混入反面失败示范提升鲁棒性",
+      "key_metrics": "真3D Square 50-Demo: 40专家+10失败 31.2% 惨输 50专家 43.8%(-12.6pp)",
+      "sac_flags": "高维无符号排斥推入死区，完美佐证VAL-01需有向恢复导数",
+      "minimal_fix": "直接作为VAL-01反事实消融引用",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/wild03_anti_demo/results/summary_square_3d.md"
+      ]
+    },
+    {
+      "id": "WILD-04",
+      "name": "1-Bit 物理回声探针 (Micro-Poke)",
+      "pool": "剑走偏锋",
+      "category": "🤏接触与控制",
+      "sub_categories": [
+        "👁️视觉与感知"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已冻结止损",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ SAC已判出局冻结",
+      "sac_verdict": "④彻底止损(已停投卡)",
+      "core_thesis": "零力传感轻抖1mm读1-bit堵转回声破遮挡",
+      "key_metrics": "5-Seed主表实为Ours/force_bc比值包装",
+      "sac_flags": "无机械臂gravity=0 0 0浮块玩具，源码L262/L316给自家偷喂近真值槽位与私有occ_std，3/4域仍输force_bc_passive",
+      "minimal_fix": "已冻结停卡",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/wild04_micro_poke/results/"
+      ]
+    },
+    {
+      "id": "WILD-05",
+      "name": "刻意闭眼与降质控制 (Blind-Pulse)",
+      "pool": "剑走偏锋",
+      "category": "👁️视觉与感知",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已冻结止损",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ SAC已判出局冻结",
+      "sac_verdict": "④彻底止损",
+      "core_thesis": "低分辨率脉冲看图抗纹理捷径",
+      "key_metrics": "玩具到达任务 5%→27.3%，0 JSON",
+      "sac_flags": "高危FALS-01弱玩具假阳性，0 JSON",
+      "minimal_fix": "已冻结停卡",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/wild05_blind_pulse/results/summary.md"
+      ]
+    },
+    {
+      "id": "WILD-06",
+      "name": "桌面即显存 (Workspace-as-RAM)",
+      "pool": "剑走偏锋",
+      "category": "🧠记忆与长程",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已冻结止损",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ SAC已判出局冻结",
+      "sac_verdict": "④彻底止损(已停投卡)",
+      "core_thesis": "0记忆策略借桌面物理摆放记录进度",
+      "key_metrics": "72.2%/65.6%主表无生成脚本，吸盘版N=12仅13.3%",
+      "sac_flags": "源码L467硬编码do_physical_write=(arch=='workspace_ram')，公然只准自家搬方块改题",
+      "minimal_fix": "已冻结停卡",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/wild06_workspace_ram/results/"
+      ]
+    },
+    {
+      "id": "WILD-07",
+      "name": "气象同化遮挡-触觉闭环 (ForcingDAS)",
+      "pool": "剑走偏锋",
+      "category": "👁️视觉与感知",
+      "sub_categories": [
+        "🤏接触与控制",
+        "🌀噪声与流场"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已冻结止损",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "⛔ SAC已判出局冻结",
+      "sac_verdict": "④彻底止损",
+      "core_thesis": "遮挡瞬间免重训切固定滞后平滑",
+      "key_metrics": "occ=0.90强遮挡 44.8% 惨输 EKF 69.2%，过力违规36.3% vs EKF 0%",
+      "sac_flags": "最需发力的强遮挡区大败经典EKF",
+      "minimal_fix": "已冻结停卡",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/wild07_forcing_das/results_v2/metrics.json"
+      ]
+    },
+    {
+      "id": "WILD-08",
+      "name": "FlexiCache VLA (稳定性画像KV卸载)",
+      "pool": "剑走偏锋",
+      "category": "⚡性能与系统",
+      "sub_categories": [
+        "🧠记忆与长程",
+        "👁️视觉与感知"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已冻结(已取消P68)",
+      "icml_fit": 2,
+      "icml_5wk": 2,
+      "live_status": "⛔ P59完工(静态57.5% vs 随机30.8%，但+QFetch全100%)；已取消P68冻结",
+      "sac_verdict": "③本轮冻结(已停投卡)",
+      "core_thesis": "稳定层KV卸载主机+波动层常驻与QFetch拉页",
+      "key_metrics": "P59 3B@9.1K: 静态波动层57.5% vs 随机30.8%(+26.7pp)，但+QFetch后随机=最稳=波动=100%",
+      "sac_flags": "与MLSys'26 FlexiCache零方法增量；开QFetch后选层零增量；4K/8K覆写0.0%；无真实具身闭环",
+      "minimal_fix": "已取消P68彻底停卡",
+      "budget_cny": "¥0增量",
+      "artifacts": [
+        "experiments/wild08_flexicache_seka/results/summary_3b_layer_selection_l40s.md"
+      ]
+    },
+    {
+      "id": "WILD-09",
+      "name": "CTMC 离散流 × Prophet 变步频",
+      "pool": "剑走偏锋",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "490aa131",
+      "target_venue": "已止损(供VLA-06引用)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ 19s极速证伪 (FALS-06)",
+      "sac_verdict": "④彻底止损(吸收进VLA-06)",
+      "core_thesis": "离散CTMC流与边际不确定度早停",
+      "key_metrics": "离散32.4%腰斩于连续66.3%，自由空间4.11 NFE > 接触区2.29 NFE倒挂",
+      "sac_flags": "FALS-06 反面实证",
+      "minimal_fix": "一句写入VLA-06 Related Work",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "experiments/wild09_ctmc_prophet/results/summary.md"
+      ]
+    },
+    {
+      "id": "REF-01",
+      "name": "离线评估流形法向恢复力盲区 (源头→VAL-01)",
+      "pool": "参考池",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🛡️安全与评测"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "已晋级→VAL-01(勿重计)",
+      "icml_fit": 4,
+      "icml_5wk": 0,
+      "live_status": "✅ 已晋级 VAL-01",
+      "sac_verdict": "③合并→VAL-01",
+      "core_thesis": "MSE评估与法向恢复力排序反转",
+      "key_metrics": "见 VAL-01",
+      "sac_flags": "与VAL-01去重",
+      "minimal_fix": "合并审核",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-02",
+      "name": "潜噪声雅可比瓶颈坍缩 (源头→VAL-02)",
+      "pool": "参考池",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "已晋级→VAL-02(随止损)",
+      "icml_fit": 4,
+      "icml_5wk": 0,
+      "live_status": "⛔ 随 VAL-02 止损",
+      "sac_verdict": "④随VAL-02止损",
+      "core_thesis": "潜噪声映射零空间坍缩",
+      "key_metrics": "见 VAL-02",
+      "sac_flags": "真3D SAC已证伪",
+      "minimal_fix": "无",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-03",
+      "name": "Flow Matching少步离散夹爪-连续位姿频谱失步",
+      "pool": "参考池",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "吸收进VLA-06 Limitations",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "🔁 查新撞FAFM降级",
+      "sac_verdict": "③冻结(吸收进VLA-06)",
+      "core_thesis": "少步去噪夹爪二值与连续位姿刚性失步",
+      "key_metrics": "0代码0数据",
+      "sac_flags": "FAFM/TP-Flow已切入，单开易撞Incremental",
+      "minimal_fix": "并入VLA-06讨论",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-04",
+      "name": "物理非对称不可逆悬崖与风险中性BC",
+      "pool": "参考池",
+      "category": "🤏接触与控制",
+      "sub_categories": [
+        "🛡️安全与评测"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "吸收进VAL-01 Limitations",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "🟢 理论储备",
+      "sac_verdict": "③冻结(吸收进VAL-01)",
+      "core_thesis": "等权BC忽略单边不可逆坠落风险",
+      "key_metrics": "0代码0数据(派生WILD-03已证伪无向排斥)",
+      "sac_flags": "暂无Pilot",
+      "minimal_fix": "写入VAL-01讨论",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-05",
+      "name": "动作分块与底层PD/阻抗刚度-视域共振",
+      "pool": "参考池",
+      "category": "🤏接触与控制",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "吸收进VLA-02 Limitations",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "🟡 工程储备",
+      "sac_verdict": "③冻结(吸收进VLA-02)",
+      "core_thesis": "高层分块与底层PD阻抗滞后共振",
+      "key_metrics": "0代码0数据",
+      "sac_flags": "偏真机底层工程",
+      "minimal_fix": "写入VLA-02 Future Work",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-06",
+      "name": "视频/潜空间世界模型接触物理幻觉",
+      "pool": "参考池",
+      "category": "🛡️安全与评测",
+      "sub_categories": [
+        "👁️视觉与感知",
+        "🤏接触与控制"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "红海淘汰",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "⛔ 红海淘汰",
+      "sac_verdict": "④彻底止损(红海)",
+      "core_thesis": "世界模型评测器视觉乐观偏置",
+      "key_metrics": "0代码0数据",
+      "sac_flags": "WorldPhy/WorldEval/World Models Dream of Success(2610.09134)已扎堆",
+      "minimal_fix": "果断放弃",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-07",
+      "name": "双臂协同非对称相位漂移与单臂锁死",
+      "pool": "参考池",
+      "category": "🤏接触与控制",
+      "sub_categories": [
+        "🧠记忆与长程"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "吸收进VLA-02 Future Work",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "🔁 查新撞PACE需改口",
+      "sac_verdict": "③冻结(吸收进VLA-02)",
+      "core_thesis": "双臂长程操作相位漂移",
+      "key_metrics": "0代码0数据",
+      "sac_flags": "PACE已占运动学相位",
+      "minimal_fix": "写入VLA-02 Future Work",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-08",
+      "name": "稀疏RL切向过探索与法向零探索错位",
+      "pool": "参考池",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "冻结(原依附VAL-02)",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "🟡 储备冻结",
+      "sac_verdict": "③本轮冻结",
+      "core_thesis": "潜探索方向错位",
+      "key_metrics": "0代码0数据",
+      "sac_flags": "宿主VAL-02 3D已败",
+      "minimal_fix": "搁置",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-09",
+      "name": "跨任务混合训练隐性视觉前缀相位干涉",
+      "pool": "参考池",
+      "category": "👁️视觉与感知",
+      "sub_categories": [
+        "🧠记忆与长程"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "冻结(待查新)",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "⚪ 储备未启动",
+      "sac_verdict": "③本轮冻结",
+      "core_thesis": "多任务负迁移矩阵",
+      "key_metrics": "0代码0数据",
+      "sac_flags": "未完成查新且属高危视觉板块",
+      "minimal_fix": "本轮不动",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    },
+    {
+      "id": "REF-10",
+      "name": "历史动作初始化流匹配(A2A)接触回撤惰性死锁",
+      "pool": "参考池",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "吸收进VLA-06 Related Work / 下轮种子",
+      "icml_fit": 4,
+      "icml_5wk": 2,
+      "live_status": "🟢 高潜储备",
+      "sac_verdict": "③本轮冻结(吸收进VLA-06)",
+      "core_thesis": "RSS'26 A2A历史动作起点在接触回撤瞬间copycat死锁",
+      "key_metrics": "0代码0数据",
+      "sac_flags": "切口极准但距ICML仅34天来不及双基座",
+      "minimal_fix": "先写进VLA-06 Related Work对比",
+      "budget_cny": "¥0",
+      "artifacts": [
+        "docs/pools/reference_problem_pool.md"
+      ]
+    }
+  ]
+}
