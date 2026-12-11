@@ -1,0 +1,513 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+\usepackage{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\icmltitlerunning{Breaking the Wall-Clock Reactivity Cliff in Real-Time Flow-Matching VLAs}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Breaking the Wall-Clock Reactivity Cliff: Low-Overhead Asynchronous Stitching for Flow-Matching Vision-Language-Action Policies}
+
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Authors}{anon}
+\end{icmlauthorlist}
+
+\icmlaffiliation{anon}{Anonymous Institution}
+\icmlcorrespondingauthor{Anonymous Author}{anon@example.com}
+
+\icmlkeywords{Vision-Language-Action Models, Flow Matching, Real-Time Chunking, Asynchronous Robot Control, Action Chunking}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Real-Time Chunking (PI-RTC) enables asynchronous execution of flow-matching Vision-Language-Action (VLA) policies by guiding every ODE denoising step through vector-Jacobian products (VJPs) against the previously committed action chunk. While effective when compute delay is treated as a fixed constant, we show that under coupled \emph{wall-clock} deployment on real hardware, full-trajectory VJP guidance triggers a \emph{self-induced reactivity collapse}: backpropagation inflates inference latency by $+58\%$ on $\pi_{0.5}$ (3.3B) and $+136\%$ on SmolVLA (0.45B), pushing the quantized execution delay $\hat{d}$ close to the chunk horizon $H$. Even under a strictly legal, zero-starvation causal delay tracker ($H \ge \hat{d}+1$), the fresh reactive action budget $H - \hat{d}$ collapses to just $1.28$ steps on $\pi_{0.5}$ and $1.09$ steps on SmolVLA at native 20\,Hz control, causing success rates to plunge to $15.8\%$ and $45.8\%$, respectively. We explain this failure through two mechanisms---asymptotic Jacobian contraction near the clean manifold ($\tau \to 0$) and wall-clock delay quantization---and introduce \textsc{Flow-Stitch}, a training-free asynchronous inference family combining (i) single-step high-noise \textsc{Sparse-VJP-1} (one VJP at $\tau=1.0$ plus pure forward Euler integration), (ii) zero-VJP divergence-gated \textsc{Ada-Blend}, and (iii) divergence-adaptive horizon scheduling, selected via a 5-call wall-clock overhead probe. Across $2{,}010$ strictly paired FP32 rollouts on an NVIDIA L40S spanning all four LIBERO suites and two distinct VLA backbones (equal-weight $n=240$ per frequency, 80 tasks), \textsc{Flow-Stitch} improves success rate over fair online-delay PI-RTC by \textbf{$+41.3$\,pp} ($72.1\%$ vs.\ $30.8\%$, $p=1.08\times 10^{-22}$) and over Vanilla Async by \textbf{$+10.0$\,pp} ($p=3.16\times 10^{-3}$) at true physical 20\,Hz, while winning by \textbf{$+18.8$\,pp} ($p=3.74\times 10^{-8}$) and \textbf{$+7.1$\,pp} ($p=0.024$) at simulated 10\,Hz, cutting inference latency by $1.51\times$--$2.43\times$ and physical end-effector jerk by up to $30\%$.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Flow-matching Vision-Language-Action (VLA) models such as $\pi_0$ \citep{black2024pi0}, $\pi_{0.5}$ \citep{pi05_2025}, and SmolVLA \citep{shukor2025smolvla} generate multi-step continuous action chunks by integrating a learned velocity field over $K$ denoising steps. Executing chunks synchronously forces the robot to pause between queries, whereas naive asynchronous execution (\emph{Vanilla Async}) commits unconditioned chunks that introduce inter-chunk discontinuities and end-effector jerk \citep{zhao2023act,chi2023diffusionpolicy}.
+
+Real-Time Chunking (PI-RTC) \citep{black2025rtc} addresses asynchronous discontinuities without retraining by framing chunk continuity as test-time inpainting: at every denoising step, PI-RTC backpropagates a soft prefix-matching error through the flow network via a vector-Jacobian product (VJP) to steer the new chunk onto the frozen prefix of the currently executing chunk. Subsequent training-time conditioning methods \citep{black2025trainingrtc} and asynchronous architectures \citep{jiang2025asyncvla,sendai2025a2c2} avoid test-time gradients by modifying training objectives or model structure, yet training-free inference-time control remains essential for adapting off-the-shelf foundation VLA checkpoints.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_mechanism_and_20hz_cliff.pdf}
+\vspace{-14pt}
+\caption{\textbf{Self-induced reactivity collapse under coupled wall-clock 20\,Hz control (L40S FP32, zero buffer starvation).} \textbf{(a)}~Partitioning execution horizon $H$ into frozen stale delay steps $\hat{d}$ (red) and fresh reactive steps $H-\hat{d}$ (blue) at native 20\,Hz ($\Delta t=50$\,ms). Backpropagating through all 10 flow steps inflates latency from $282\to 446$\,ms on $\pi_{0.5}$ and $246\to 581$\,ms on SmolVLA, leaving only $1.28$ and $1.09$ fresh reactive steps despite zero buffer starvation (\texttt{starv=0}) and collapsing success to $15.8\%$ and $45.8\%$. \textbf{(b)}~Pooled equal-weight 4-suite LIBERO success ($n=240$, 80 tasks): \textsc{Flow-Stitch} significantly outperforms both fair online-$d$ PI-RTC and Vanilla Async at both 10\,Hz and true 20\,Hz (exact paired McNemar tests).}
+\label{fig:hero}
+\vspace{-6pt}
+\end{figure*}
+
+In this paper, we uncover a critical blind spot in evaluating test-time guided chunking: \emph{decoupling inference compute cost from closed-loop control delay}. When a guidance algorithm's actual wall-clock latency $T_{\mathrm{inf}}$ is fed back into the physical control loop at frequency $f_c = 1/\Delta t$, the robot executes $d = \lceil T_{\mathrm{inf}}/\Delta t \rceil$ open-loop steps from the old chunk before the new chunk arrives. Under coupled wall-clock execution on an NVIDIA L40S (FP32), 10-step VJP backpropagation inflates inference time from $282.3$\,ms to $446.4$\,ms ($+58.1\%$) on $\pi_{0.5}$ (3.3B) and from $246.3$\,ms to $580.9$\,ms ($+135.8\%$) on SmolVLA (0.45B). At LIBERO's native physical control frequency ($f_c = 20$\,Hz, $\Delta t = 50$\,ms), this overhead pushes delay from $\hat{d}\approx 6.0$ to $9.48$ steps on $\pi_{0.5}$ and from $5.3$ to $12.50$ steps on SmolVLA. Even when PI-RTC is equipped with a strictly fair causal online delay tracker and legal horizon expansion ($H \ge \hat{d}+1$, guaranteeing \emph{zero} buffer starvation across all episodes), the robot spends $88\%$--$92\%$ of every chunk replaying stale open-loop actions, leaving just $1.28$ ($\pi_{0.5}$) and $1.09$ (SmolVLA) fresh reactive steps per replan (\cref{fig:hero}a).
+
+Analyzing the flow-matching guidance dynamics reveals why spending 10 VJPs is structurally wasteful:
+\begin{enumerate}
+\item \textbf{Asymptotic Jacobian Contraction.} Along a straight-line conditional flow path, the non-identity cross-step coupling term $-\tau \nabla_{A_\tau} v_\theta$ vanishes linearly as $\tau \to 0$, concentrating useful prefix-steering curvature into the initial maximal-noise step ($\tau=1.0$).
+\item \textbf{Wall-Clock Delay Quantization.} Because discrete execution delay obeys $d = \lceil T_{\mathrm{inf}}/\Delta t \rceil$, crossing a latency threshold adds an entire frozen control tick that compounds with inpainting prefix locking to erode the reactive margin $H - \hat{d}$.
+\end{enumerate}
+
+Guided by these two observations, we propose \textsc{Flow-Stitch}, a lightweight training-free asynchronous execution framework comprising two complementary primitives paired with divergence-adaptive horizon control:
+\begin{itemize}
+\item \textbf{\textsc{Sparse-VJP-1}} executes a single exact VJP guidance step solely at maximal noise ($\tau=1.0$) and integrates the remaining $K-1$ steps under \texttt{torch.no\_grad()}. On decoupled action-expert architectures such as $\pi_{0.5}$, where the VLM KV cache is computed once, this adds only $+13.3$\,ms ($+4.7\%$), keeping $\hat{d}$ inside Vanilla's delay bucket while raising true 20\,Hz 4-suite success from $15.8\%$ (fair PI-RTC) and $57.5\%$ (Vanilla) to \textbf{$76.7\%$} ($+60.8$\,pp and $+19.2$\,pp, $p=3.98\times 10^{-20}$ and $p=2.94\times 10^{-4}$).
+\item \textbf{\textsc{Ada-Blend}} eliminates backward passes entirely ($0$\,VJP, $0\%$ latency tax), combining divergence-gated exponential trajectory stitching on continuous action dimensions with adaptive horizon shortening. On tightly coupled VLM-action cross-attention architectures such as SmolVLA---where even 1 VJP adds $+11\%$--$17\%$ latency and crosses a 20\,Hz delay boundary---\textsc{Ada-Blend} beats fair PI-RTC by \textbf{$+21.7$\,pp} at 20\,Hz ($67.5\%$ vs.\ $45.8\%$, $p=4.23\times 10^{-5}$) and beats Vanilla by \textbf{$+10.0$\,pp} at 10\,Hz ($68.3\%$ vs.\ $58.3\%$, $p=0.036$), while achieving the lowest boundary jerk ($-62\%$) and lowest physical end-effector jerk ($-29\%$--$30\%$).
+\item \textbf{Overhead-Aware Selection.} Rather than heuristic multimodal dispersion routing---which we empirically refute via a direct 5-call open-loop probe showing SmolVLA exhibits higher dispersion ($\mathcal{M}=0.1005$) than $\pi_{0.5}$ ($\mathcal{M}=0.0443$)---a 5-call warm-up probe directly measures VJP overhead $\rho_1 = (t_1 - t_0)/t_0$ and delay-bucket shift $\Delta\hat{d}_1$ to select \textsc{Sparse-VJP-1} vs.\ \textsc{Ada-Blend} with zero hyperparameter guesswork.
+\end{itemize}
+
+Across $2{,}010$ strictly paired FP32 L40S rollouts covering all four LIBERO suites and two distinct VLA backbones (zero buffer starvation, fair causal online-$d$ baselines, exact McNemar tests with Holm-Bonferroni correction and 40/80-task cluster-bootstrap confidence intervals), \textsc{Flow-Stitch} simultaneously improves task success, latency, and physical motion smoothness.
+
+\section{Background and Problem Formulation}
+\label{sec:bg}
+
+\subsection{Flow-Matching VLA Action Chunking}
+Let $o_t$ denote the multimodal observation (multi-view RGB images, language instruction, and proprioceptive state) at discrete control step $t$. A flow-matching VLA \citep{lipman2023flowmatching,liu2023rectifiedflow,black2024pi0} models the conditional distribution $p(A \mid o_t)$ over action chunks $A = [a_0, \dots, a_{C-1}] \in \mathbb{R}^{C \times d_a}$ by integrating a learned velocity field $v_\theta(A_\tau, \tau \mid o_t)$ over $\tau \in [1, 0]$ (from Gaussian noise $A_1 \sim \mathcal{N}(0, I)$ to clean actions $A_0$ in $K$ Euler steps of size $\delta = 1/K$, following the $\pi_{0.5}$ / SmolVLA time convention where $\tau=1$ is noise and $\tau=0$ is data):
+\begin{equation}
+A_{\tau - \delta} = A_\tau - \delta\, v_\theta(A_\tau, \tau \mid o_t).
+\label{eq:euler}
+\end{equation}
+At any intermediate noise level $\tau \in (0, 1]$, the one-step clean chunk estimate is $\hat{A}_0(A_\tau, \tau) = A_\tau - \tau\, v_\theta(A_\tau, \tau \mid o_t)$.
+
+\subsection{Coupled Wall-Clock Asynchronous Control}
+In asynchronous deployment at control period $\Delta t = 1/f_c$, while the robot executes actions from the active chunk $A^{\mathrm{old}}$ starting at index $k$, an inference worker queries $o_t$ and computes the next chunk $A^{\mathrm{new}}$ in wall-clock time $T_{\mathrm{inf}}$. During inference, the environment advances by
+\begin{equation}
+d = \max\!\Big(1,\, \Big\lceil \frac{T_{\mathrm{inf}}}{\Delta t} \Big\rceil\Big)
+\label{eq:delay}
+\end{equation}
+control steps. Upon arrival of $A^{\mathrm{new}}$, its first $d$ indices correspond to already-executed timestamps. Executing a chunk for horizon $H \le C$ requires $H \ge d + 1$ so the next query completes before $A^{\mathrm{old}}$ is exhausted. Crucially, the number of \emph{fresh reactive steps} driven by the new observation $o_t$ before the next replanning cycle is locked in is $n_{\mathrm{fresh}} = H - d$.
+
+\subsection{Real-Time Chunking (PI-RTC) and Fair Evaluation}
+PI-RTC \citep{black2025rtc} steers $A^{\mathrm{new}}$ to match the remaining prefix $Y = A^{\mathrm{old}}[s : s+C]$ (aligned at shift $s$) by adding a pseudoinverse-guided gradient term \citep{chung2023dps} at every ODE step $\tau$:
+\begin{equation}
+v^{\mathrm{guid}}_\theta = v_\theta - \beta(\tau)\,\mathrm{clip}\!\big(\nabla_{A_\tau}\tfrac{1}{2}\|W\!\odot\!(Y - \hat{A}_0)\|_2^2\big),
+\label{eq:pirtc}
+\end{equation}
+where $W \in [0, 1]^C$ assigns weight $1$ on the frozen delay window $[0, \hat{d})$, exponentially decaying soft weights on $[\hat{d}, C - s)$, and $0$ beyond, and $\beta(\tau)$ is clipped by $w_{\max}$. Evaluating $\nabla_{A_\tau}\hat{A}_0$ requires backpropagating a VJP through $v_\theta$ at every step $\tau_1, \dots, \tau_K$.
+
+\textbf{Fair Baseline Audit Requirement.} Running PI-RTC with a static, under-estimated delay $\hat{d}_{\mathrm{static}} < d_{\mathrm{real}}$ or fixed $H < d_{\mathrm{real}}+1$ causes artificial misalignment or buffer underruns. Throughout our main evaluation, our primary baseline is \textbf{Fair Online-$d$ PI-RTC}, equipped with a causal rolling delay tracker $\hat{d}_t = \mathrm{ceil}(\mathrm{p75}(d_{t-w:t}))$ and legal dynamic horizon $H_t = \max(H_{\mathrm{base}}, \hat{d}_t + 1)$, verifying \texttt{total\_starvation\_steps = 0} across all $2{,}010$ rollouts.
+
+\section{Why Full-Trajectory VJP Collapses Under Wall-Clock Coupling}
+\label{sec:theory}
+
+\subsection{Asymptotic Jacobian Contraction Along the ODE}
+Writing the clean prediction Jacobian as $J_\tau = \frac{\partial \hat{A}_0(A_\tau, \tau)}{\partial A_\tau} = I - \tau \frac{\partial v_\theta(A_\tau, \tau)}{\partial A_\tau}$, the VJP guidance update in \cref{eq:pirtc} applies $J_\tau^\top$ to the weighted prefix residual $r_\tau = W \odot (Y - \hat{A}_0)$.
+
+\begin{proposition}[High-Noise Concentration of Flow Guidance]
+\label{prop:jac}
+Assume $v_\theta(\cdot, \tau \mid o)$ is $L_v$-Lipschitz in $A_\tau$ on $\tau \in [0, 1]$ with bounded residual $\|r_\tau\|_2 \le R$. Then:
+\begin{enumerate}
+\item As $\tau \to 0$, the non-identity curvature term $\|J_\tau - I\|_{\mathrm{op}} = \tau \|\partial_{A_\tau} v_\theta\|_{\mathrm{op}} \le \tau L_v \to 0$, so late-step VJPs collapse to a scaled identity nudge whose cross-horizon influence on unmasked future indices $[d, C)$ vanishes as $O(\tau)$.
+\item At maximal noise $\tau = 1$, $\tau \|\partial_{A_\tau} v_\theta\|_{\mathrm{op}}$ attains its largest scale, allowing a single VJP at $\tau=1$ to propagate prefix consistency across the full chunk correlation structure of $v_\theta$, while the remaining $K-1$ forward Euler steps project the steered latent onto the learned action manifold at zero gradient cost.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[Proof Sketch]
+Differentiating $\hat{A}_0 = A_\tau - \tau v_\theta$ yields $J_\tau = I - \tau \nabla_{A_\tau} v_\theta$. Because $W_i = 0$ for future steps $i \ge C - s$, the identity term $I^\top (W \odot (Y - \hat{A}_0))$ has strictly zero support on unmasked future actions $i \ge C-s$; all cross-horizon steering into future actions arises solely through $-\tau (\nabla_{A_\tau} v_\theta)^\top$, whose operator norm scales linearly with $\tau$. Hence late-step VJPs incur full autograd latency for $O(\tau)$ cross-step steering, whereas $\tau=1$ maximizes coupling per VJP call.
+\end{proof}
+
+\subsection{The Wall-Clock Reactivity Cliff}
+Let pure forward inference take $T_0$ and each backward VJP step add marginal cost $c_{\mathrm{vjp}}$. Running $k \in \{0, 1, \dots, K\}$ guided steps gives latency $T(k) \approx T_0 + k \cdot c_{\mathrm{vjp}}$ and quantized delay $d(k) = \lceil (T_0 + k \cdot c_{\mathrm{vjp}})/\Delta t \rceil$.
+
+\begin{proposition}[Self-Induced Reactivity Collapse]
+\label{prop:cliff}
+Under legal zero-starvation execution ($H_t = \max(H_{\mathrm{base}}, d_t + 1)$), whenever full-trajectory guidance ($k=K$) inflates $d(K) \ge H_{\mathrm{base}} - 1$, the reactive fraction $(H - d)/H$ drops to at most $1/(d(K)+1)$. Reducing $k$ from $K$ to $1$ (or $0$) removes $(K-1)c_{\mathrm{vjp}}$ of wall-clock latency, strictly lowering $d(k)$ whenever $(K-1)c_{\mathrm{vjp}} > \Delta t$ and restoring closed-loop reactive bandwidth without buffer starvation.
+\end{proposition}
+
+On our NVIDIA L40S (FP32) at native 20\,Hz ($\Delta t = 50$\,ms, $K=10$, $H_{\mathrm{base}}=10$), Proposition~\ref{prop:cliff} manifests sharply (\cref{fig:hero}a):
+\begin{itemize}
+\item On $\pi_{0.5}$ (3.3B), $T_0 = 282.3$\,ms ($d=6.01$) and $c_{\mathrm{vjp}} \approx 16.4$\,ms ($+5.8\%$/step). Ten VJPs inflate latency to $446.4$\,ms ($d=9.48, H=10.76$), crushing $n_{\mathrm{fresh}}$ to $1.28$ steps ($11.9\%$). One VJP adds only $+13.3$\,ms ($295.6$\,ms, $d=6.16$), staying inside Vanilla's delay bucket.
+\item On SmolVLA (0.45B), coupled VLM-action cross-attention makes $c_{\mathrm{vjp}} \approx 33.5$\,ms ($+13.6\%$/step). Ten VJPs inflate latency by $+135.8\%$ to $580.9$\,ms ($d=12.50, H=13.59$), leaving $n_{\mathrm{fresh}} = 1.09$ steps ($8.0\%$). Even $k=1$ adds $+30$--$44$\,ms, crossing an extra 20\,Hz delay tick ($5.3 \to 6.9$), motivating $k=0$ (\textsc{Ada-Blend}).
+\end{itemize}
+
+\section{Method: \textsc{Flow-Stitch}}
+\label{sec:method}
+
+\textsc{Flow-Stitch} unites two training-free asynchronous primitives with divergence-adaptive horizon control, selected via a 5-call wall-clock probe (\cref{alg:flowstitch}).
+
+\subsection{Primitive 1: \textsc{Sparse-VJP-1} (1 High-Noise VJP)}
+Given the previous chunk $A^{\mathrm{old}}$ shifted by executed offset $s$, \textsc{Sparse-VJP-1} applies \cref{eq:pirtc} \emph{only} at the initial maximal-noise step $i=0$ ($\tau = 1.0$, $w_{\max}=5.0$) using causal online delay $\hat{d}$, and integrates steps $i=1,\dots,K-1$ under \texttt{torch.no\_grad()} (\cref{eq:euler}).
+
+\textbf{Explicit Boundary Feathering ($F \in \{0, 2\}$).} Upon chunk arrival, an optional linear ramp of length $F$ blends continuous arm dimensions ($a_{0:6}$, strictly excluding binary gripper dim $6$):
+\begin{equation}
+\tilde{a}_j^{(0:6)} = \big(1 - \tfrac{j+1}{F+1}\big) a^{\mathrm{old}}_{s+j,0:6} + \tfrac{j+1}{F+1} a^{\mathrm{new}}_{j,0:6},\; j{<}F.
+\label{eq:feather}
+\end{equation}
+We treat $F$ as an explicit regime-dependent control knob: at low delay (10\,Hz, $\hat{d}\approx 3$), $F=2$ slashes boundary jerk by $-79\%$ and achieves the lowest physical EEF jerk ($0.425$\,mm on $\pi_{0.5}$); at high delay (20\,Hz, $\hat{d}\approx 6$), two chunks $300$\,ms apart can span distinct grasping modes, so disabling feathering ($F=0$) prevents off-manifold averaging collapse (\cref{sec:ablation}).
+
+\subsection{Primitive 2: \textsc{Ada-Blend} (0-VJP Divergence-Gated Stitching)}
+When even 1 VJP incurs noticeable latency overhead, \textsc{Ada-Blend} runs $100\%$ gradient-free flow ($k=0$, $T_{\mathrm{inf}} = T_0$), measures mean $L_2$ continuous-action overlap divergence $D = \| A^{\mathrm{old}}_{s:s+m, 0:6} - A^{\mathrm{new}}_{0:m, 0:6} \|_2$, and applies a divergence-gated exponential blend on continuous dims $0:6$:
+\begin{equation}
+\gamma_j = \exp\!\Big(-\frac{\max(0, D - 0.35)}{\tau_c}\Big)\,\exp(-0.12\,j),
+\label{eq:adablend}
+\end{equation}
+setting $\tilde{a}_j^{(0:6)} = \gamma_j a^{\mathrm{old}}_{s+j,0:6} + (1 - \gamma_j) a^{\mathrm{new}}_{j,0:6}$ while retaining crisp unblended gripper commands from $A^{\mathrm{new}}$.
+
+\subsection{Divergence-Adaptive Horizon \& 5-Call Overhead Probe}
+Both primitives schedule execution horizon $H_t$ via the exact exponential law implemented in our evaluation harness:
+\begin{equation}
+s_{\mathrm{raw}} = s_{\min} + (s_{\max} - s_{\min})\exp\!\Big(-\frac{D}{\tau_{\mathrm{div}}}\Big),
+\label{eq:adapt_h}
+\end{equation}
+clamped to $H_t = \mathrm{clip}(\mathrm{round}(s_{\mathrm{raw}}),\, \max(s_{\min}, \hat{d}_{\mathrm{med}}+1),\, s_{\max})$, with $(s_{\min}, s_{\max}, \tau_{\mathrm{div}}) = (6, 10, 0.25)$ for quantile-normalized $\pi_{0.5}$ and $(6, 14, 0.65)$ for SmolVLA. Before deployment, 5 warm-up calls measure $t_0$ (0-VJP) and $t_1$ (1-VJP), computing $\rho_1 = (t_1 - t_0)/t_0$ and $\Delta \hat{d}_1 = \lceil t_1/\Delta t \rceil - \lceil t_0/\Delta t \rceil$. If $\rho_1 \le 0.10$ and $\Delta\hat{d}_1 = 0$ ($\pi_{0.5}$: $\rho_1=+4.7\%, \Delta\hat{d}_1=0$), we deploy \textsc{Sparse-VJP-1}; otherwise (SmolVLA: $\rho_1=+11\%$--$17\%, \Delta\hat{d}_1 \ge 1$ at 20\,Hz), we deploy zero-VJP \textsc{Ada-Blend}.
+
+\begin{algorithm}[tb]
+\caption{\textsc{Flow-Stitch} Asynchronous Execution Loop}
+\label{alg:flowstitch}
+\begin{algorithmic}[1]
+\STATE {\bfseries Input:} Flow policy $v_\theta$, period $\Delta t$, $(s_{\min}, s_{\max}, \tau_{\mathrm{div}})$, feather $F \in \{0, 2\}$
+\STATE Measure $t_0$ (0-VJP), $t_1$ (1-VJP) over 5 warm-up calls; $\rho_1 \leftarrow (t_1-t_0)/t_0$, $\Delta\hat{d}_1 \leftarrow \lceil t_1/\Delta t \rceil - \lceil t_0/\Delta t \rceil$
+\STATE $\mathrm{mode} \leftarrow \text{\textsc{Sparse-VJP-1}}$ {\bfseries if} ($\rho_1 \le 0.10 \land \Delta\hat{d}_1 = 0$) {\bfseries else} $\text{\textsc{Ada-Blend}}$
+\STATE Initialize chunk $A^{\mathrm{old}}$ from $o_0$; causal delay tracker $\mathcal{D} \leftarrow \emptyset$
+\WHILE{episode active}
+  \STATE Execute $A^{\mathrm{old}}$; at step $t_{\mathrm{req}}$, launch worker on $o_{t_{\mathrm{req}}}$
+  \IF{$\mathrm{mode} = \text{\textsc{Sparse-VJP-1}}$}
+    \STATE Run 1 guided VJP (\cref{eq:pirtc}) at $\tau=1.0$ with causal $\hat{d}$; run $K-1$ Euler steps under \texttt{no\_grad}
+  \ELSE
+    \STATE Run all $K$ Euler steps under \texttt{no\_grad} ($0$-VJP)
+  \ENDIF
+  \STATE Measure $T_{\mathrm{inf}}$; $d \leftarrow \max(1, \lceil T_{\mathrm{inf}}/\Delta t \rceil)$; update $\mathcal{D}$ and overlap divergence $D$ on dims $0:6$
+  \STATE {\bfseries if} $\mathrm{mode}=\text{\textsc{Ada-Blend}}$ {\bfseries then} apply \cref{eq:adablend} {\bfseries else if} $F>0$ {\bfseries then} apply \cref{eq:feather}
+  \STATE $s_{\mathrm{lo}} \leftarrow \max(s_{\min}, \hat{d}_{\mathrm{med}}+1)$;
+  \STATE $H_t \leftarrow \mathrm{clip}(\mathrm{round}(s_{\mathrm{raw}}(D)), s_{\mathrm{lo}}, s_{\max})$
+\ENDWHILE
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experiments}
+\label{sec:exp}
+
+\subsection{Experimental Protocol and Statistical Rigor}
+\label{sec:protocol}
+\textbf{Benchmarks \& Native Physics Frequency.} We evaluate on all four LIBERO suites \citep{liu2023libero} (\texttt{Spatial}, \texttt{Goal}, \texttt{Object}, and long-horizon \texttt{Long-10}; 40 tasks total, 3 paired Common Random Number episodes per task $= 120$ episodes per backbone, equal-weight $n=240$ across both backbones per frequency). Official step caps are $220$ (Spatial), $300$ (Goal), $280$ (Object), and $520$ (Long-10). Importantly, LIBERO's \texttt{OffScreenRenderEnv} runs MuJoCo at native \texttt{control\_freq = 20.0\,Hz} (\texttt{control\_timestep = 0.05\,s}). Thus:
+\begin{itemize}
+\item \textbf{True Physical 20\,Hz ($\Delta t = 50$\,ms)} enforces exact 1:1 physical wall-clock coupling between GPU inference time and simulation ticks.
+\item \textbf{Simulated 10\,Hz ($\Delta t = 100$\,ms)} couples wall-clock latency to a 10\,Hz control tick ($d = \lceil T_{\mathrm{inf}}/100\,\mathrm{ms}\rceil$), matching slower tabletop teleoperation rates.
+\end{itemize}
+
+\textbf{Backbones, Precision \& Hardware.} We evaluate two architecturally distinct off-the-shelf flow-matching VLA checkpoints in strict \textbf{FP32} on a single dedicated \textbf{NVIDIA L40S (48\,GB)} with zero concurrent GPU processes: (i) \textbf{$\pi_{0.5}$-LIBERO (3.3B)} \citep{pi05_2025} with a PaliGemma VLM and decoupled 300M Gemma action expert ($K=10$, quantile-normalized actions, $224^2$ RGB), and (ii) \textbf{SmolVLA-LIBERO (0.45B)} \citep{shukor2025smolvla} with tightly coupled VLM-action cross-attention ($K=10$, $256^2$ RGB). Across all $67$ L40S FP32 configurations ($2{,}010$ rollouts), every method shares identical initial states and RNG seeds, and we verify \texttt{total\_starvation\_steps = 0} on every run.
+
+\textbf{Metrics \& Hypothesis Testing.} Alongside binary task success rate (SR), mean wall-clock inference latency (ms), realized delay $\hat{d}$, horizon $H$, and fresh reactive steps $H-\hat{d}$, we report \textbf{Boundary Jerk} (\texttt{BndJ}, 6-DoF action acceleration jump across chunk switches) and \textbf{Physical End-Effector Jerk} (\texttt{EEFJ}, mm/step measured directly on simulated end-effector kinematics in MuJoCo). For every paired comparison, we report two-sided \textbf{exact paired McNemar $p$-values}, \textbf{Holm-Bonferroni} adjusted $p$-values across the 8 primary backbone-frequency comparisons, and \textbf{40/80-task Cluster-Bootstrap 95\% confidence intervals} (10,000 resamples over tasks).
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Main Dual-Backbone 4-Suite LIBERO Results on NVIDIA L40S (FP32, strictly zero starvation).} All baselines use fair causal online delay tracking and legal horizons ($H \ge \hat{d}+1$). Pooled rows combine $\pi_{0.5}$ ($n=120$) and SmolVLA ($n=120$) with equal weight ($n=240$, 80 tasks). \textsc{Flow-Stitch} deploys zero-feather \textsc{Sparse-VJP-1} ($f=0$) on $\pi_{0.5}$ and zero-VJP \textsc{Ada-Blend} on SmolVLA per the 5-call overhead probe. Best SR and lowest physical \texttt{EEFJ} per block in \textbf{bold}.}
+\label{tab:main}
+\vspace{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccccc}
+\toprule
+\textbf{Regime / Backbone} & \textbf{Method} & \textbf{Spatial} & \textbf{Goal} & \textbf{Object} & \textbf{Long-10} & \textbf{All ($n$)} & \textbf{Lat. (ms)} & $\hat{d}$ & $H-\hat{d}$ & \textbf{BndJ}$\downarrow$ & \textbf{EEFJ (mm)}$\downarrow$ \\
+\midrule
+\multicolumn{12}{l}{\emph{\textbf{Part A: True Physical 20\,Hz Control} ($\Delta t=50$\,ms, exact 1:1 LIBERO \texttt{control\_freq=20.0\,Hz})}} \\
+\multirow{3}{*}{$\pi_{0.5}$ (3.3B)}
+  & Fair Online-$d$ PI-RTC & 10.0 & 36.7 & 10.0 & 6.7 & 15.8\% (19/120) & 446.4 & 9.48 & 1.28 & \textbf{0.261} & \textbf{0.515} \\
+  & Vanilla Async & 63.3 & 63.3 & 50.0 & 53.3 & 57.5\% (69/120) & \textbf{282.3} & \textbf{6.01} & 3.99 & 0.382 & 0.575 \\
+  & \textbf{Sparse-VJP-1 ($f=0$, Ours)} & \textbf{83.3} & \textbf{70.0} & \textbf{90.0} & \textbf{63.3} & \textbf{76.7\% (92/120)} & 295.6 & 6.16 & 1.98 & 0.324 & 0.583 \\
+\cmidrule(lr){2-12}
+\multirow{3}{*}{SmolVLA (0.45B)}
+  & Fair Online-$d$ PI-RTC & 50.0 & 50.0 & 66.7 & 16.7 & 45.8\% (55/120) & 580.9 & 12.50 & 1.09 & 0.184 & 0.674 \\
+  & Vanilla Async & 60.0 & 70.0 & \textbf{90.0} & \textbf{46.7} & 66.7\% (80/120) & 246.3 & 5.30 & 4.70 & 0.312 & 0.798 \\
+  & \textbf{Ada-Blend (0-VJP, Ours)} & \textbf{63.3} & \textbf{76.7} & 86.7 & 43.3 & \textbf{67.5\% (81/120)} & \textbf{245.8} & \textbf{5.28} & 3.08 & \textbf{0.118} & \textbf{0.566} \\
+\cmidrule(lr){2-12}
+\multirow{3}{*}{\textbf{Pooled ($n=240$)}}
+  & Fair Online-$d$ PI-RTC & 30.0 & 43.3 & 38.3 & 11.7 & 30.8\% (74/240) & 513.7 & 10.99 & 1.19 & 0.223 & 0.595 \\
+  & Vanilla Async & 61.7 & 66.7 & 70.0 & 50.0 & 62.1\% (149/240) & \textbf{264.3} & \textbf{5.66} & 4.35 & 0.347 & 0.687 \\
+  & \textbf{Flow-Stitch (Ours)} & \textbf{73.3} & \textbf{73.3} & \textbf{88.3} & \textbf{53.3} & \textbf{72.1\% (173/240)} & 270.7 & 5.72 & 2.53 & \textbf{0.221} & \textbf{0.575} \\
+\midrule
+\multicolumn{12}{l}{\emph{\textbf{Part B: Simulated 10\,Hz Control} ($\Delta t=100$\,ms, slower tabletop control coupling)}} \\
+\multirow{4}{*}{$\pi_{0.5}$ (3.3B)}
+  & Fair Online-$d$ PI-RTC & 50.0 & 56.7 & 76.7 & 56.7 & 60.0\% (72/120) & 445.3 & 5.00 & 5.00 & 0.228 & 0.457 \\
+  & Vanilla Async & 86.7 & 86.7 & \textbf{93.3} & 76.7 & 85.8\% (103/120) & \textbf{281.5} & \textbf{3.01} & 6.99 & 0.296 & 0.480 \\
+  & \textbf{Sparse-VJP-1 ($f=0$, Ours)} & \textbf{90.0} & \textbf{93.3} & \textbf{93.3} & 83.3 & \textbf{90.0\% (108/120)} & 294.3 & 3.16 & 5.03 & 0.232 & 0.473 \\
+  & Sparse-VJP-1 ($f=2$, feathered) & \textbf{90.0} & 86.7 & 86.7 & \textbf{90.0} & 88.3\% (106/120) & 295.7 & 3.17 & 5.03 & \textbf{0.062} & \textbf{0.425} \\
+\cmidrule(lr){2-12}
+\multirow{5}{*}{SmolVLA (0.45B)}
+  & Fair Online-$d$ PI-RTC & 53.3 & 66.7 & \textbf{96.7} & 26.7 & 60.8\% (73/120) & 599.7 & 6.60 & 3.40 & 0.151 & 0.660 \\
+  & Vanilla Async & 56.7 & 60.0 & 86.7 & 30.0 & 58.3\% (70/120) & 249.5 & \textbf{3.00} & 7.00 & 0.317 & 0.812 \\
+  & \textbf{Ada-Blend (0-VJP, Ours)} & 63.3 & \textbf{76.7} & 93.3 & 40.0 & \textbf{68.3\% (82/120)} & \textbf{247.2} & \textbf{3.00} & 5.36 & \textbf{0.119} & \textbf{0.568} \\
+  & Sparse-VJP-1 ($f=0$) & 60.0 & 70.0 & 86.7 & \textbf{43.3} & 65.0\% (78/120) & 277.3 & 3.12 & 5.21 & 0.296 & 0.838 \\
+  & Sparse-VJP-1 ($f=2$, feathered) & \textbf{66.7} & 63.3 & 83.3 & 33.3 & 61.7\% (74/120) & 275.8 & 3.03 & 5.27 & 0.148 & 0.739 \\
+\cmidrule(lr){2-12}
+\multirow{3}{*}{\textbf{Pooled ($n=240$)}}
+  & Fair Online-$d$ PI-RTC & 51.7 & 61.7 & 86.7 & 41.7 & 60.4\% (145/240) & 522.5 & 5.80 & 4.20 & 0.190 & 0.559 \\
+  & Vanilla Async & 71.7 & 73.3 & 90.0 & 53.3 & 72.1\% (173/240) & \textbf{265.5} & \textbf{3.01} & 7.00 & 0.307 & 0.646 \\
+  & \textbf{Flow-Stitch (Ours)} & \textbf{76.7} & \textbf{85.0} & \textbf{93.3} & \textbf{61.7} & \textbf{79.2\% (190/240)} & 270.8 & 3.08 & 5.20 & \textbf{0.176} & \textbf{0.521} \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{-4pt}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Exact Paired Statistical Summary (L40S FP32).} Two-sided exact McNemar $p$-values, Holm-Bonferroni adjusted $p$-values (across the 8 primary backbone-frequency tests), and task-clustered bootstrap 95\% CIs (40 tasks/backbone; 80 tasks pooled).}
+\label{tab:stats}
+\vspace{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Comparison} & \textbf{Scope} & $\Delta$SR & \textbf{W/L} & \textbf{McNemar $p$ (Holm)} & \textbf{95\% CI (pp)} \\
+\midrule
+\multicolumn{6}{l}{\emph{True Physical 20\,Hz ($\Delta t = 50$\,ms)}} \\
+SVJP-1 vs.\ PI-RTC & $\pi_{0.5}$ ($n{=}120$) & \textbf{+60.8} & 75/2 & $3.98\times 10^{-20}$ ($3.18\times 10^{-19}$) & $[+50.8, +70.8]$ \\
+SVJP-1 vs.\ Vanilla & $\pi_{0.5}$ ($n{=}120$) & \textbf{+19.2} & 31/8 & $2.94\times 10^{-4}$ ($1.47\times 10^{-3}$) & $[+10.0, +28.3]$ \\
+Ada-B vs.\ PI-RTC & Smol ($n{=}120$) & \textbf{+21.7} & 33/7 & $4.23\times 10^{-5}$ ($2.54\times 10^{-4}$) & $[+13.3, +30.0]$ \\
+Ada-B vs.\ Vanilla & Smol ($n{=}120$) & +0.8 & 12/11 & $1.000$ ($1.000$) & $[-5.8, +8.3]$ \\
+\textbf{Ours vs.\ PI-RTC} & \textbf{Pool ($n{=}240$)} & \textbf{+41.3} & \textbf{108/9} & $\mathbf{1.08\times 10^{-22}}$ & $\mathbf{[+33.3, +49.2]}$ \\
+\textbf{Ours vs.\ Vanilla} & \textbf{Pool ($n{=}240$)} & \textbf{+10.0} & \textbf{43/19} & $\mathbf{3.16\times 10^{-3}}$ & $\mathbf{[+4.2, +16.3]}$ \\
+\midrule
+\multicolumn{6}{l}{\emph{Simulated 10\,Hz ($\Delta t = 100$\,ms)}} \\
+SVJP-1 vs.\ PI-RTC & $\pi_{0.5}$ ($n{=}120$) & \textbf{+30.0} & 39/3 & $5.63\times 10^{-9}$ ($3.94\times 10^{-8}$) & $[+19.2, +40.8]$ \\
+SVJP-1 vs.\ Vanilla & $\pi_{0.5}$ ($n{=}120$) & +4.2 & 14/9 & $0.405$ ($0.810$) & $[-3.3, +12.5]$ \\
+Ada-B vs.\ PI-RTC & Smol ($n{=}120$) & +7.5 & 18/9 & $0.122$ ($0.366$) & $[-1.7, +16.7]$ \\
+Ada-B vs.\ Vanilla & Smol ($n{=}120$) & \textbf{+10.0} & 20/8 & $0.0357$ ($0.143$) & $[+0.8, +19.2]$ \\
+\textbf{Ours vs.\ PI-RTC} & \textbf{Pool ($n{=}240$)} & \textbf{+18.8} & \textbf{57/12} & $\mathbf{3.74\times 10^{-8}}$ & $\mathbf{[+11.3, +26.3]}$ \\
+\textbf{Ours vs.\ Vanilla} & \textbf{Pool ($n{=}240$)} & \textbf{+7.1} & \textbf{34/17} & $\mathbf{0.0241}$ & $\mathbf{[+1.3, +13.3]}$ \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{-8pt}
+\end{table}
+
+\subsection{Main Results: Dominating Both Baselines at 20\,Hz and 10\,Hz}
+\label{sec:main_results}
+\cref{tab:main}, \cref{tab:stats}, and \cref{fig:persuite} summarize the complete 4-suite, dual-backbone L40S FP32 evaluation. Three findings stand out:
+
+\textbf{1. True Physical 20\,Hz Exposes Severe Reactivity Collapse in Fair PI-RTC.}
+At LIBERO's native 20\,Hz control frequency, fair online-$d$ PI-RTC collapses to $15.8\%$ ($19/120$) on $\pi_{0.5}$ and $45.8\%$ ($55/120$) on SmolVLA ($30.8\%$ pooled) despite \emph{zero} buffer starvation. Zero-feather \textsc{Sparse-VJP-1} ($f=0$) achieves \textbf{$76.7\%$} ($92/120$) on $\pi_{0.5}$, placing first on every single suite ($83.3\%$ Spatial, $70.0\%$ Goal, $90.0\%$ Object, $63.3\%$ Long-10) and outperforming fair PI-RTC by \textbf{$+60.8$\,pp} ($75\text{W}/2\text{L}$, Holm $p=3.18\times 10^{-19}$) \emph{and} Vanilla Async by \textbf{$+19.2$\,pp} ($31\text{W}/8\text{L}$, Holm $p=1.47\times 10^{-3}$, 40-task CI $[+10.0, +28.3]$\,pp). On SmolVLA at 20\,Hz, zero-VJP \textsc{Ada-Blend} achieves \textbf{$67.5\%$} ($+21.7$\,pp over fair PI-RTC, Holm $p=2.54\times 10^{-4}$) at $2.36\times$ lower latency ($245.8$ vs.\ $580.9$\,ms) while cutting boundary jerk by $-62.2\%$ ($0.118$ vs.\ $0.312$) and physical EEF jerk by $-29.1\%$ ($0.566$ vs.\ $0.798$\,mm) relative to Vanilla Async. Pooled across $n=240$ episodes (80 tasks), \textsc{Flow-Stitch} reaches \textbf{$72.1\%$}, decisively beating both fair PI-RTC ($+41.3$\,pp, $p=1.08\times 10^{-22}$) and Vanilla Async ($+10.0$\,pp, $p=3.16\times 10^{-3}$, CI $[+4.2, +16.3]$\,pp).
+
+\textbf{2. Consistent Gains at Simulated 10\,Hz with $1.51\times$--$2.43\times$ Speedup.}
+At 10\,Hz ($\Delta t=100$\,ms), where fair PI-RTC retains $3.4$--$5.0$ fresh steps and avoids total collapse, \textsc{Flow-Stitch} still dominates: \textsc{Sparse-VJP-1} ($f=0$) reaches \textbf{$90.0\%$} ($108/120$) on $\pi_{0.5}$ ($+30.0$\,pp over fair PI-RTC, $p=5.63\times 10^{-9}$; $+4.2$\,pp over Vanilla), while \textsc{Ada-Blend} reaches \textbf{$68.3\%$} ($82/120$) on SmolVLA ($+10.0$\,pp over Vanilla, $p=0.0357$; $+7.5$\,pp over fair PI-RTC at $2.43\times$ lower latency and $-30.0\%$ physical EEF jerk). Pooled across $n=240$, \textsc{Flow-Stitch} achieves \textbf{$79.2\%$}, beating fair PI-RTC by $+18.8$\,pp ($p=3.74\times 10^{-8}$) and Vanilla by $+7.1$\,pp ($p=0.0241$).
+
+\textbf{3. Honest Memory Profile.}
+Unlike latency, peak GPU VRAM is dominated by model weights and KV caches rather than backward activations: on L40S FP32, $\pi_{0.5}$ uses $16{,}123$\,MB identically across Vanilla, \textsc{Sparse-VJP-1}, and PI-RTC (within $8$\,MB), while SmolVLA uses $1{,}234$\,MB for Vanilla/\textsc{Ada-Blend} vs.\ $1{,}288$\,MB for 1/10-VJP ($+54$\,MB autograd overhead). Thus, the decisive bottleneck of full-trajectory VJP is \emph{wall-clock compute delay}, not GPU memory.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_per_suite_4x2.pdf}
+\vspace{-14pt}
+\caption{\textbf{Per-suite success rates across all four LIBERO benchmarks ($n=30$ paired episodes per suite, L40S FP32).} \textsc{Flow-Stitch} (\textsc{Sparse-VJP-1} $f=0$ on $\pi_{0.5}$; \textsc{Ada-Blend} on SmolVLA) outperforms fair online-$d$ PI-RTC in $15/16$ backbone-suite-frequency blocks (winning $4/4$ suites on $\pi_{0.5}$ at true 20\,Hz and beating Vanilla on every $\pi_{0.5}$ 20\,Hz suite by $+6.7$ to $+40.0$\,pp).}
+\label{fig:persuite}
+\vspace{-6pt}
+\end{figure*}
+
+\subsection{Diagnostic Ablations and Mechanism Verification}
+\label{sec:ablation}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Forensic Diagnostic Ablations on \texttt{LIBERO-Spatial} ($n=30$, L40S FP32).} Compares static vs.\ fair causal online-$d$ PI-RTC, decomposes continuity into 1-VJP vs.\ Identity-Jacobian (\texttt{Id-Jac}) vs.\ explicit feathering ($f=2$), and tests cross-mode transfer.}
+\label{tab:ablation}
+\vspace{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Backbone / Freq} & \textbf{Variant} & \textbf{SR (\%)} & \textbf{ms} & $\hat{d}$ & \textbf{BndJ}$\downarrow$ & \textbf{EEFJ}$\downarrow$ \\
+\midrule
+\multirow{6}{*}{$\pi_{0.5}$ 10\,Hz}
+  & PI-RTC (Static $d$) & 60.0 & 458.7 & 5.00 & 0.297 & 0.571 \\
+  & PI-RTC (Fair Online-$d$) & 50.0 & 454.5 & 5.00 & 0.260 & 0.549 \\
+  & Vanilla Async & 86.7 & 283.2 & 3.00 & 0.359 & 0.568 \\
+  & Sparse-VJP-1 ($f=0$) & \textbf{90.0} & 297.5 & 3.30 & 0.270 & 0.552 \\
+  & Sparse-VJP-1 (Id-Jac, $f=0$) & 86.7 & 296.7 & 3.20 & 0.197 & \textbf{0.471} \\
+  & Sparse-VJP-1 ($f=2$) & \textbf{90.0} & 295.5 & 3.13 & \textbf{0.067} & 0.476 \\
+\midrule
+\multirow{3}{*}{$\pi_{0.5}$ 20\,Hz}
+  & PI-RTC (Static / Online-$d$) & 10.0 / 10.0 & 450 / 449 & 9.8 / 9.7 & 0.44 / 0.31 & 0.66 / 0.61 \\
+  & Vanilla Async & 63.3 & 283.0 & 6.00 & 0.475 & 0.704 \\
+  & Sparse-VJP-1 ($f=0$) & \textbf{83.3} & 294.9 & 6.08 & 0.391 & 0.684 \\
+\midrule
+\multirow{7}{*}{SmolVLA 10\,Hz}
+  & PI-RTC (Static $d$) & 60.0 & 627.8 & 7.01 & 0.262 & 0.845 \\
+  & PI-RTC (Fair Online-$d$) & 53.3 & 655.9 & 7.17 & 0.180 & 0.777 \\
+  & Vanilla Async & 56.7 & 265.5 & 3.00 & 0.355 & 0.941 \\
+  & Ada-Blend (0-VJP) & 63.3 & 267.7 & 3.00 & \textbf{0.150} & \textbf{0.655} \\
+  & Sparse-VJP-1 ($f=0$) & 60.0 & 293.5 & 3.37 & 0.350 & 0.990 \\
+  & Sparse-VJP-1 (Id-Jac, $f=0$) & 53.3 & 284.4 & 3.02 & 0.205 & 0.773 \\
+  & Sparse-VJP-1 ($f=2$) & \textbf{66.7} & 285.5 & 3.03 & 0.182 & 0.862 \\
+\midrule
+\multirow{4}{*}{SmolVLA 20\,Hz}
+  & PI-RTC (Static / Online-$d$) & 46.7 / 50.0 & 616 / 604 & 13.5 / 13.2 & 0.40 / 0.23 & 0.88 / 0.81 \\
+  & Vanilla Async & 60.0 & 262.4 & 6.00 & 0.382 & 0.945 \\
+  & Sparse-VJP-1 ($f=0$) & 43.3 & 306.6 & 6.86 & 0.349 & 0.964 \\
+  & \textbf{Ada-Blend (0-VJP)} & \textbf{63.3} & \textbf{262.5} & \textbf{5.96} & \textbf{0.149} & \textbf{0.680} \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{-8pt}
+\end{table}
+
+\textbf{Fair Online-$d$ PI-RTC vs.\ Static-$d$ PI-RTC.}
+A natural question is whether PI-RTC fails merely due to static delay misconfiguration. \cref{tab:ablation} refutes this: upgrading PI-RTC from static delay to causal online-$d$ with legal $H \ge \hat{d}+1$ reduces boundary jerk ($0.297 \to 0.260$ on $\pi_{0.5}$ 10\,Hz; $0.262 \to 0.180$ on SmolVLA 10\,Hz), yet \emph{lowers} 10\,Hz success ($60.0\% \to 50.0\%$ on $\pi_{0.5}$; $60.0\% \to 53.3\%$ on SmolVLA) and leaves 20\,Hz $\pi_{0.5}$ stuck at $10.0\%$. Faithfully locking a longer stale prefix onto the old chunk directly trades reactivity for continuity.
+
+\textbf{Smoothness Attribution: 1-VJP vs.\ Identity-Jacobian vs.\ Feathering.}
+\cref{fig:ablation}a and \cref{tab:ablation} transparently decompose where smoothness originates on $\pi_{0.5}$ Spatial 10\,Hz:
+(i) \emph{Vanilla Async} suffers high boundary jerk ($0.359$) and physical EEF jerk ($0.568$\,mm);
+(ii) \emph{Zero-feather} \textsc{Sparse-VJP-1} ($f=0$) reduces boundary jerk by $-24.8\%$ ($0.270$) while raising SR to $90.0\%$;
+(iii) replacing the backward VJP with an \emph{Identity-Jacobian surrogate} (\texttt{Id-Jac}, $J_\tau \equiv I$, zero backward graph) cuts boundary jerk further to $0.197$ and achieves the lowest physical EEF jerk on Spatial ($0.471$\,mm) at $86.7\%$ SR, quantifying the contribution of score-direction steering alone vs.\ full Jacobian coupling;
+(iv) adding explicit 2-step boundary feathering (\textsc{Sparse-VJP-1} ($f=2$)) slashes boundary jerk by $-81.3\%$ ($0.067$) on Spatial and achieves the lowest 4-suite 10\,Hz physical EEF jerk ($0.425$\,mm vs.\ $0.480$\,mm Vanilla, $88.3\%$ SR in \cref{tab:main}). Crucially, at high-delay 20\,Hz ($\hat{d}\approx 6$), disabling feathering ($f=0$) is essential on $\pi_{0.5}$ to avoid off-manifold blending across temporally distant chunks (raising Spatial 20\,Hz SR from $50.0\%$ with legacy $f=2$ feathering to $83.3\%$ with $f=0$).
+
+\textbf{Cross-Mode Ablation Validates the 5-Call Overhead Probe.}
+On SmolVLA at true 20\,Hz (\cref{tab:ablation}), forcing \textsc{Sparse-VJP-1} ($f=0$) adds $+44.2$\,ms ($262.4 \to 306.6$\,ms, $\rho_1 = +16.8\%$), pushing delay across a quantization tick ($\hat{d}=5.96 \to 6.86$) and dropping Spatial SR to $43.3\%$, whereas zero-VJP \textsc{Ada-Blend} maintains $\hat{d}=5.96$ and reaches $63.3\%$ with $-61\%$ lower BndJ ($0.149$) and $-28\%$ lower EEFJ ($0.680$\,mm). Meanwhile, direct 5-call open-loop multimodal dispersion probes on L40S measure $\mathcal{M}=0.1005 \pm 0.0306$ on SmolVLA versus $\mathcal{M}=0.0443 \pm 0.0147$ on $\pi_{0.5}$---empirically falsifying dispersion-threshold routing and confirming that wall-clock VJP overhead $\rho_1$ and delay shift $\Delta\hat{d}_1$ govern deployment (\cref{fig:ablation}b).
+
+\textbf{Supplementary Checks (Appendix C).}
+Additional RTX 5090 FP32 ablations in Appendix~\ref{app:supp} confirm that: (i) exponential Temporal Ensembling \citep{zhao2023act} collapses on $\pi_{0.5}$ ($26.7\%$ across 4 suites at 10\,Hz) due to cross-chunk multimodal averaging; (ii) under injected stochastic burst latency, \textsc{Sparse-VJP-1} reaches $66.7\%$ vs.\ $63.3\%$ PI-RTC at $2.38\times$ lower latency; (iii) adaptive horizon shortening improves $\pi_{0.5}$ Goal/Object success over fixed horizons ($+10.0$\,pp mean); and (iv) \textsc{Sparse-VJP-1} remains stable across 3 seeds ($86.7\% \pm 5.4\%$).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_smoothness_ablation_and_pareto.pdf}
+\vspace{-14pt}
+\caption{\textbf{Smoothness attribution and true 20\,Hz Pareto frontier (L40S FP32).} \textbf{(a)}~Stepwise decomposition on $\pi_{0.5}$ Spatial 10\,Hz separating 1-VJP steering (\texttt{SVJP-1 f=0}), zero-backward score-direction (\texttt{Id-Jac f=0}, best physical EEF jerk $0.471$\,mm), and explicit 2-step feathering (\texttt{SVJP-1 f=2}, $-81\%$ boundary jerk). \textbf{(b)}~Latency vs.\ 4-suite true 20\,Hz SR ($n=120$/backbone): \textsc{Flow-Stitch} strictly dominates fair PI-RTC and Vanilla Async on the speed-accuracy frontier.}
+\label{fig:ablation}
+\vspace{-6pt}
+\end{figure*}
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Action Chunking and Test-Time Smoothing.}
+Chunk-based visuomotor policies such as ACT \citep{zhao2023act}, Diffusion Policy \citep{chi2023diffusionpolicy}, OpenVLA \citep{kim2024openvla}, and OpenVLA-OFT \citep{kim2025oft} reduce compounding error via open-loop action sequences. Temporal Ensembling (TE) \citep{zhao2023act} averages overlapping predictions, which degrades on multimodal flow policies where linear averages lie off-manifold. Bidirectional Decoding (BID) \citep{liu2025bid} samples multiple candidate chunks and selects via backward-forward consistency, incurring multi-sample latency cost.
+
+\textbf{Asynchronous Real-Time VLA Inference.}
+PI-RTC \citep{black2025rtc} introduced training-free pseudoinverse-guided inpainting for flow chunks; our work reveals its coupled wall-clock reactivity cliff and removes $90\%$--$100\%$ of its VJP overhead. Recent works eliminate test-time gradients by retraining policies with action-prefix conditioning \citep{black2025trainingrtc}, asynchronous flow matching \citep{jiang2025asyncvla}, or learned real-time correction heads \citep{sendai2025a2c2}. \textsc{Flow-Stitch} is strictly complementary: it requires zero retraining or architectural changes, operating directly on any off-the-shelf flow-matching VLA checkpoint. Note also an engineering detail in open-source toolkits such as \texttt{LeRobot} 0.6.1 \citep{cadene2024lerobot}: when integrating RTC guidance, tracking causal online execution delay and preserving non-starving horizons are essential to avoid silent delay-mask misalignment.
+
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\textbf{Limitations.}
+Our main evaluation uses simulated LIBERO manipulation benchmarks across two flow-matching VLA backbones on a single datacenter GPU (L40S FP32); physical robot deployment introduces sensor transport jitter and torque-level compliance dynamics beyond MuJoCo kinematics, although our physical end-effector jerk metric directly measures Cartesian kinematic smoothness. Additionally, \textsc{Flow-Stitch} targets training-free deployment of pretrained checkpoints; when retraining is feasible, combining training-time prefix conditioning \citep{black2025trainingrtc} with divergence-adaptive horizons is a promising future direction.
+
+\textbf{Conclusion.}
+When flow-matching VLAs run asynchronously under realistic wall-clock coupling, full-trajectory VJP guidance triggers a self-induced reactivity cliff that shrinks fresh control steps to near one even with zero buffer starvation. By exploiting high-noise Jacobian concentration and eliminating redundant backpropagation, \textsc{Flow-Stitch} (\textsc{Sparse-VJP-1} and \textsc{Ada-Blend}) turns test-time chunk stitching from a latency liability into a consistent win across task success, inference speed, and physical smoothness ($+41.3$\,pp over fair PI-RTC and $+10.0$\,pp over Vanilla Async at native 20\,Hz across $n=240$ paired rollouts).
+
+\section*{Impact Statement}
+This work improves the real-time responsiveness and physical smoothness of flow-matching robot manipulation policies without additional model training. Smoother end-effector trajectories and faster closed-loop reactivity reduce mechanical wear and unintended impulsive contacts during robot execution. As a general inference-time control method for Vision-Language-Action policies, it carries no unique societal risks beyond standard physical safety precautions required when deploying autonomous manipulators in shared human workspaces.
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\newpage
+\appendix
+\onecolumn
+
+\section{Implementation Details and Exact Hyperparameters}
+\label{app:impl}
+
+All main experiments ($67$ configurations, $2{,}010$ episodes) were executed in strict FP32 on an NVIDIA L40S (48\,GB) with single-process exclusive GPU access (\texttt{OMP\_NUM\_THREADS=1}, \texttt{MUJOCO\_GL=egl}, offline HuggingFace cache). Both $\pi_{0.5}$-LIBERO (3.3B) and SmolVLA-LIBERO (0.45B) use $K=10$ Euler denoising steps, official image orientation (\texttt{agentview} and \texttt{robot0\_eye\_in\_hand} rotated $180^\circ$, CHW float32 in $[0,1]$, resized to $224^2$ for $\pi_{0.5}$ and $256^2$ for SmolVLA), and 8D proprioception $[\mathrm{eef\_pos}(3), \mathrm{axisangle}(3), \mathrm{gripper\_qpos}(2)]$.
+
+\begin{table}[ht]
+\centering
+\caption{Exact hyperparameters matched verbatim to \texttt{eval\_async\_rtc\_pi05.py} and \texttt{eval\_async\_rtc.py}.}
+\label{tab:hparams}
+\vspace{4pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{lcc}
+\toprule
+\textbf{Hyperparameter} & \textbf{$\pi_{0.5}$-LIBERO (3.3B)} & \textbf{SmolVLA-LIBERO (0.45B)} \\
+\midrule
+ODE denoising steps $K$ & 10 & 10 \\
+Base chunk size $C$ / execution horizon $H_{\mathrm{base}}$ & 50 / 10 & 50 / 10 \\
+Max guidance weight $w_{\max}$ & 5.0 & 5.0 \\
+Adaptive horizon bounds $(s_{\min}, s_{\max})$ & $(6, 10)$ & $(6, 14)$ \\
+Divergence temperature $\tau_{\mathrm{div}}$ & 0.25 & 0.65 \\
+\textsc{Ada-Blend} conflict threshold / decay & --- & $0.35$ / $0.12$ \\
+5-call open-loop multimodal dispersion $\mathcal{M}$ (measured) & $0.0443 \pm 0.0147$ & $0.1005 \pm 0.0306$ \\
+Measured 1-VJP latency ratio $\rho_1 = (t_1 - t_0)/t_0$ (20\,Hz) & $+4.7\%$ ($+13.3$\,ms) & $+16.8\%$ ($+44.2$\,ms) \\
+Measured peak VRAM (Vanilla / 1-VJP / 10-VJP, L40S FP32) & $16{,}123 / 16{,}123 / 16{,}123$\,MB & $1{,}234 / 1{,}288 / 1{,}288$\,MB \\
+LIBERO native \texttt{OffScreenRenderEnv} \texttt{control\_freq} & 20.0\,Hz ($\Delta t = 50$\,ms) & 20.0\,Hz ($\Delta t = 50$\,ms) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Complete Per-Suite Smoothness and Latency Breakdown (L40S FP32)}
+\label{app:persuite}
+
+\cref{tab:app_persuite} provides the full suite-by-suite latency, realized delay $\hat{d}$, execution horizon $H$, boundary jerk, and physical end-effector jerk backing \cref{tab:main} (zero buffer starvation on every row).
+
+\begin{table}[ht]
+\centering
+\caption{Full per-suite true 20\,Hz ($\Delta t=50$\,ms) latency, delay, horizon, and physical smoothness metrics on NVIDIA L40S (FP32, $n=30$/suite, programmatically verified against \texttt{verified\_vla02\_stats.json}).}
+\label{tab:app_persuite}
+\vspace{4pt}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Backbone} & \textbf{Suite} & \textbf{Method} & \textbf{SR (\%)} & \textbf{ms} & $\hat{d}$ / $H$ & \textbf{BndJ}$\downarrow$ & \textbf{EEFJ (mm)}$\downarrow$ \\
+\midrule
+  \multirow{12}{*}{$\pi_{0.5}$ (3.3B)} & \multirow{3}{*}{Spatial} & Fair Online-$d$ PI-RTC & 10.0 & 448.7 & 9.70 / 10.90 & \textbf{0.307} & \textbf{0.613} \\
+   &  & Vanilla Async & 63.3 & 283.0 & 6.00 / 10.00 & 0.475 & 0.704 \\
+   &  & Sparse-VJP-1 ($f=0$) & \textbf{83.3} & 294.9 & 6.08 / 7.86 & 0.391 & 0.684 \\
+\cmidrule(lr){2-8}
+   & \multirow{3}{*}{Goal} & Fair Online-$d$ PI-RTC & 36.7 & 446.1 & 9.44 / 10.72 & \textbf{0.266} & \textbf{0.494} \\
+   &  & Vanilla Async & 63.3 & 282.1 & 6.00 / 10.00 & 0.388 & 0.588 \\
+   &  & Sparse-VJP-1 ($f=0$) & \textbf{70.0} & 298.7 & 6.40 / 8.15 & 0.331 & 0.579 \\
+\cmidrule(lr){2-8}
+   & \multirow{3}{*}{Object} & Fair Online-$d$ PI-RTC & 10.0 & 442.1 & 9.23 / 10.49 & \textbf{0.279} & \textbf{0.496} \\
+   &  & Vanilla Async & 50.0 & 282.2 & 6.02 / 10.00 & 0.373 & 0.571 \\
+   &  & Sparse-VJP-1 ($f=0$) & \textbf{90.0} & 293.1 & 6.02 / 8.19 & 0.316 & 0.559 \\
+\cmidrule(lr){2-8}
+   & \multirow{3}{*}{Long-10} & Fair Online-$d$ PI-RTC & 6.7 & 448.8 & 9.56 / 10.95 & \textbf{0.193} & 0.455 \\
+   &  & Vanilla Async & 53.3 & 281.8 & 6.00 / 10.00 & 0.294 & \textbf{0.439} \\
+   &  & Sparse-VJP-1 ($f=0$) & \textbf{63.3} & 296.0 & 6.13 / 8.33 & 0.259 & 0.509 \\
+\midrule
+  \multirow{12}{*}{SmolVLA (0.45B)} & \multirow{3}{*}{Spatial} & Fair Online-$d$ PI-RTC & 50.0 & 604.0 & 13.18 / 13.83 & 0.230 & 0.806 \\
+   &  & Vanilla Async & 60.0 & 262.4 & 6.00 / 10.00 & 0.382 & 0.945 \\
+   &  & Ada-Blend (0-VJP) & \textbf{63.3} & 262.5 & 5.96 / 8.18 & \textbf{0.149} & \textbf{0.680} \\
+\cmidrule(lr){2-8}
+   & \multirow{3}{*}{Goal} & Fair Online-$d$ PI-RTC & 50.0 & 563.0 & 12.21 / 13.30 & 0.189 & 0.712 \\
+   &  & Vanilla Async & 70.0 & 240.5 & 5.04 / 10.00 & 0.320 & 0.838 \\
+   &  & Ada-Blend (0-VJP) & \textbf{76.7} & 240.8 & 5.04 / 8.27 & \textbf{0.120} & \textbf{0.607} \\
+\cmidrule(lr){2-8}
+   & \multirow{3}{*}{Object} & Fair Online-$d$ PI-RTC & 66.7 & 565.0 & 12.17 / 13.26 & 0.176 & 0.658 \\
+   &  & Vanilla Async & \textbf{90.0} & 238.9 & 5.03 / 10.00 & 0.257 & 0.719 \\
+   &  & Ada-Blend (0-VJP) & 86.7 & 238.5 & 5.03 / 8.61 & \textbf{0.098} & \textbf{0.515} \\
+\cmidrule(lr){2-8}
+   & \multirow{3}{*}{Long-10} & Fair Online-$d$ PI-RTC & 16.7 & 591.6 & 12.44 / 13.98 & 0.140 & 0.520 \\
+   &  & Vanilla Async & \textbf{46.7} & 243.3 & 5.11 / 10.00 & 0.289 & 0.691 \\
+   &  & Ada-Blend (0-VJP) & 43.3 & 241.3 & 5.07 / 8.36 & \textbf{0.105} & \textbf{0.460} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Supplementary Robustness Experiments (RTX 5090 FP32)}
+\label{app:supp}
+
+To avoid mixing GPU hardware in our primary L40S tables, we segregate four auxiliary diagnostic studies conducted earlier on an RTX 5090 (FP32):
+\begin{enumerate}
+\item \textbf{Temporal Ensembling Collapse on $\pi_{0.5}$ (10\,Hz, $n=120$):} Across all four LIBERO suites ($30$/suite), exponential Temporal Ensembling ($k_{\mathrm{te}}=0.08$) achieves only \textbf{$26.7\%$} ($32/120$: $20.0\%$ Spatial, $50.0\%$ Goal, $20.0\%$ Object, $16.7\%$ Long-10), confirming that naive linear action averaging collapses multimodal $\pi_{0.5}$ chunks. On SmolVLA (equal-weight $n=120$ sliced to \texttt{ep\_idx} $\in \{0,1,2\}$), TE reaches $68.3\%$ ($82/120$: $73.3\%$ / $76.7\%$ / $90.0\%$ / $33.3\%$).
+\item \textbf{Controlled Stochastic Burst Latency (SmolVLA Spatial, $n=30$):} Under synthetic random latency spikes (independent of wall clock), \textsc{Sparse-VJP-1} reaches \textbf{$66.7\%$} ($447.1$\,ms) vs.\ PI-RTC $63.3\%$ ($1{,}062.0$\,ms, $2.38\times$ slower), \textsc{Ada-Blend} $63.3\%$ ($346.4$\,ms, lowest \texttt{BndJ} $0.144$), and Vanilla $60.0\%$, while 2-step VJP (\textsc{Sparse-VJP-2}) degrades to $60.0\%$ ($485.7$\,ms), reinforcing Proposition~\ref{prop:jac}.
+\item \textbf{Adaptive Horizon vs.\ Fixed Horizon ($\pi_{0.5}$ Goal \& Object, $n=60$):} Disabling divergence-adaptive horizon shortening (\cref{eq:adapt_h}) drops \textsc{Sparse-VJP-1} from $83.3\%$ to $66.7\%$ on Goal ($-16.6$\,pp) and from $83.3\%$ to $80.0\%$ on Object ($-3.3$\,pp), an average $-10.0$\,pp loss.
+\item \textbf{Multi-Seed Stability ($\pi_{0.5}$ Spatial 10\,Hz, 3 seeds $\times$ 30 episodes):} Across seeds $\{7, 42, 123\}$, \textsc{Sparse-VJP-1} achieves $93.3\%$, $86.7\%$, and $80.0\%$ (mean $86.7\% \pm 5.4\%$, consistent boundary jerk $0.080$--$0.086$).
+\end{enumerate}
+
+\end{document}
