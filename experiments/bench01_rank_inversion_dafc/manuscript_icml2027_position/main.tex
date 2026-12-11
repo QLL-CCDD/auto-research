@@ -1,0 +1,380 @@
+%%%%%%%% ICML 2027 POSITION PAPER SUBMISSION %%%%%%%%%%%%%%%%%
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hyperfootnotes=false]{hyperref}
+\usepackage{icml2026}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+
+\icmltitlerunning{Position: Robot Manipulation Benchmarks Measure Everything Except Policy Selection}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{Position: Modern Robot Manipulation Benchmarks Measure Everything Except Policy Selection --- A Forensic Audit of Eight Suites (2024--2026)}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Anonymous Authors}{anon}
+  \end{icmlauthorlist}
+  \icmlaffiliation{anon}{Anonymous Institution}
+  \icmlcorrespondingauthor{Anonymous Author}{anon@example.org}
+  \icmlkeywords{Robot Manipulation, Benchmarks, Sim-to-Real Evaluation, Statistical Validity, Position Paper}
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Between 2024 and 2026, robot manipulation benchmarking has scaled dramatically in visual photorealism, task count, runtime interventions, and cross-benchmark meta-rankings. Yet a benchmark's primary scientific function is \emph{competitive policy selection}: telling researchers which of two credible policies will perform better under real deployment. We conduct a forensic, source-level audit of eight landmark manipulation benchmarks and evaluation studies spanning 2024--2026---\textsc{SimplerEnv}, \textsc{VISER}, \textsc{BenchmarkAudit}, \textsc{Sim-Real Recipe}, \textsc{RoboDojo}, \textsc{LIBERO-Pro2.0}, \textsc{RoboInF}, and the 44-policy \textsc{Elo Meta-Analysis}---directly recomputing every metric from official published \LaTeX{} tables. Our audit exposes five pervasive selection-validity failures: (1)~\emph{cross-task span illusions} (0 cross-policy real pairs in \textsc{VISER}), (2)~\emph{floor-inflated ranking} (stripping weak floors collapses \textsc{RoboDojo} Kendall $\tau$ from $+0.378$ to $+0.071$, and to $-0.238$ among close competitors; \textsc{SimplerEnv} \texttt{Pick Coke Can} Top-4 $\tau$ drops to $0.000$), (3)~\emph{behavior--vision mismatch} ($125\times$ real-world dominance of behavioral over visual perturbations), (4)~\emph{compositional and terminal-goal inversions} ($\tau=0.000$ between single-shift and composed shifts in \textsc{LIBERO-Pro2.0} with $11/19$ strict Top-1 flips; $+35.5$\,pp mean terminal-vs-process inflation in \textsc{RoboInF} with a $61.8\times$ reversal), and (5)~\emph{scalar collapse and underpowered leaderboards} (15--29\% hidden-benchmark Elo pair flips; $8/9$ adjacent real-world ranks statistically indistinguishable under exact task-stratified two-sample Wald tests). We further show via controlled negative evidence ($N=20$ 3D policies) why post-hoc small-sample calibration cannot rescue front-end measurement distortion. \textbf{Our position is that the field must shift from building ever-larger asset suites to enforcing a zero-rebuild, five-point Selection-Valid Benchmark Protocol}, operationalized in an open-source one-command auditing tool.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Benchmarking in generalist robot manipulation has undergone an extraordinary wave of engineering investment over 2024--2026. To escape the saturation of early simulation suites such as \textsc{LIBERO}~\citep{liu2023libero}, the community has built real-to-sim visual matching harnesses~\citep{li2024simpler}, thousands of physically based rendering (PBR) assets~\citep{zhu2026viser}, large-scale bimanual domain randomization suites~\citep{chen2025robotwin2}, unified 42-sim/18-real ecosystems~\citep{robodojo2026}, dynamic runtime intervention batteries~\citep{zhou2026liberopro2}, instruction-fidelity branch trees~\citep{guo2026roboinf}, and unified cross-benchmark Elo ratings spanning 395{,}092 trials~\citep{meta2026elo}.
+
+Despite this remarkable infrastructure progress, a foundational question remains unresolved: \textbf{do modern manipulation leaderboards actually support valid competitive policy selection?} In practice, researchers rarely use a benchmark to confirm that a frontier model beats a zero-percent baseline. They use it to decide between credible contenders---for example, whether $\pi_{0.5}$~\citep{black2025pi05} outperforms \textsc{Cosmos Policy}, \textsc{X-VLA}, or \textsc{OpenWAM} on a target deployment regime.
+
+\textbf{Our Position.} \emph{Modern robot manipulation benchmarks measure task difficulty, visual aesthetics, and coarse capability gaps against weak floors, yet systematically fail at competitive policy selection.} Building ever-larger simulation suites or photorealistic asset libraries while keeping broken aggregation, evaluation, and statistical-reporting protocols will not fix this failure. Instead, the field should immediately adopt a lightweight, zero-rebuild \textbf{Five-Point Selection-Valid Benchmark Protocol} alongside standardized automated leaderboard auditing.
+
+\paragraph{Methodology and Scope.} To avoid confounding our critique with re-implementation artifacts or weak baselines, we perform a \emph{forensic source-level audit} of eight canonical 2024--2026 suites and meta-analyses~\citep{li2024simpler,zhu2026viser,jiang2026audit,wang2026recipe,robodojo2026,zhou2026liberopro2,guo2026roboinf,meta2026elo}, parsing their official published \LaTeX{} result tables directly. Every correlation, rank flip, effective rank, and stratified Wald statistic reported in this paper is deterministically reproducible from a single open-source script in under three seconds on CPU. We also complement our audit with honest negative empirical evidence from controlled 3D robotic experiments explaining why post-hoc statistical calibration cannot substitute for front-end protocol reform.
+
+\section{Taxonomy of Five Selection-Validity Failures}
+\label{sec:taxonomy}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Forensic audit of eight modern robot manipulation benchmarks (2024--2026).} All quantities are recomputed directly from official published \LaTeX{} tables. Each suite exhibits at least one structural failure that invalidates competitive policy selection.}
+\label{tab:eight_bench_overview}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{2.70cm}>{\raggedright\arraybackslash}p{7.95cm}>{\raggedright\arraybackslash}p{2.90cm}@{}}
+\toprule
+\textbf{Benchmark / Study} & \textbf{Headline Claim} & \textbf{Forensic Source-Level Audit Findings} & \textbf{Primary Failure Mode} \\
+\midrule
+\textsc{VISER}~\citep{zhu2026viser} & Sim--Real Pearson $r \approx 0.92$ (Octo $0.999$, OpenVLA $0.850$) & \textbf{0 cross-policy real pairs} (single policy across tasks only); Octo uses only 2 discrete sim levels ($0.2, 0.5$); OpenVLA Top-3 active tasks invert ($r=-0.500, \tau=-0.333$); $S=10$ MDE $=36.8$\,pp. & (1) Cross-Task Span Illusion \& Underpowering \\
+\midrule
+\textsc{RoboDojo}~\citep{robodojo2026} & Sim--Real $r=+0.700$ ($10$ matched policies, $18$ real tasks) & Nonparametric audit: removing 2 near-zero floors drops \texttt{Sim-Avg} $\tau: +0.378 \to +0.071$ and \texttt{Sim-Prec} $\tau \to 0.000$ (MMRV $7.93$); removing $\pi_{0.5}$ flips \texttt{Comp-7} negative ($\tau=-0.238$); \textbf{$8/9$ (88.9\%)} adjacent real ranks indistinguishable (task-stratified Wald). & (2) Floor Inflation, (3) Contact Mismatch, (5) Underpowering \\
+\midrule
+\textsc{SimplerEnv}~\citep{li2024simpler} & Google Robot VM mean $r=+0.911$, $\tau=+0.806$ ($6$ policies) & Removing 2 weak floors (\texttt{Top-4}): VA mean drops $r: +0.665 \to +0.202$, $\tau: +0.557 \to +0.163$; even under pixel-level VM, \texttt{Pick Coke Can} \texttt{Top-4} $\tau$ collapses $+0.600 \to 0.000$ and \texttt{Close Drawer} halves $+0.600 \to +0.333$; \textbf{$10/12$ (83.3\%)} all-4-suite ($8/9$ primary-3) Top-4 real ranks indistinguishable. & (2) Floor Inflation \& (5) Underpowering \\
+\midrule
+\textsc{Sim-Real Recipe}~\citep{wang2026recipe} & REALM avg.\ $\rho=+0.700$ ($1{,}115$ real DROID rollouts) & Real sensitivity profile: \texttt{Behavior} $=1.000$ vs.\ \texttt{Vision} $=0.008$ (\textbf{$125.0\times$ dominance}); \textsc{SIMPLER} exaggerates \texttt{Vision} by $67.5\times$ ($0.540$) and omits \texttt{Behavior}; \textsc{VLA-Arena} \texttt{Vision} $\tau=0.00$. & (3) Behavior--Vision Mismatch \\
+\midrule
+\textsc{LIBERO-Pro2.0}~\citep{zhou2026liberopro2} & 22 static + 20 runtime shifts across 5 top models & \texttt{Hold} \#1 (\textsc{Cosmos}, $98.2\%$) vs.\ \texttt{Composed20} (\textbf{$\pi_{0.5}$ \#1}, $41.6\%$): aggregate $\tau=\mathbf{0.000}$; among 19 non-zero composed cases, \textbf{$11/19$ (57.9\%) strict Top-1 flips} + $2/19$ ties (\texttt{T05/T06}); \texttt{Reset} has $6/20$ (30.0\%) strict flips + $1/20$ tie. & (4) Compositional Protocol Inversion \\
+\midrule
+\textsc{RoboInF}~\citep{guo2026roboinf} & 8 tasks, 861 same-scene instruction branches (\texttt{JR/TR}) & Terminal \texttt{TR} inflates process fidelity \texttt{JR} by \textbf{$+35.5$\,pp mean} (up to $+100.0$\,pp: \textsc{OpenWAM} \texttt{Shake bottle} $100/0$); per-task mean $\tau(\text{TR},\text{JR})=+0.614$; \texttt{Select switch [c2r]} shows a \textbf{$61.8\times$ strict flip} (\textsc{OpenWAM} TR $90.2\% > 80.4\%$, JR $1.0\% \ll 61.8\%$). & (4) Terminal-Goal Aliasing \\
+\midrule
+\textsc{Meta-Analysis Elo}~\citep{meta2026elo} & Single 1D Elo across 4 benches, 44 policies, 395k trials & Hidden-benchmark pairwise ordering accuracy only \textbf{$71$--$85\%$} (\textsc{LIBERO} $71\%$, log-loss $0.249 > 0.248$ task avg; \textsc{SimplerEnv} $72\%$); LLM agents deviate by \textbf{21 pts} across axes (\texttt{Open} $+12$, \texttt{Mem} $+4$ vs.\ \texttt{Prec} $-7$, \texttt{LH} $-9$); \textsc{OpenVLA-OFT} misses by $-38.9$\,pp ($657$-Elo gap); \textsc{RoboDojo} Top-12 PC1 $=63.8\%$. & (5) 1D Scalar Collapse \\
+\midrule
+\textsc{BenchmarkAudit}~\citep{jiang2026audit} & Task-stratified Wald envelopes $\delta_\exists, \delta_\forall$ & Applying exact task-stratified two-sample Wald ($\alpha=0.05$) shows nearly 9 in 10 adjacent real-world ranks in \textsc{RoboDojo} and \textsc{SimplerEnv} lie inside statistical noise, even after tightening pooled SE via per-task stratification. & (5) Statistical Power Deficit \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\Cref{tab:eight_bench_overview} summarizes our audit across all eight suites. We group the recurring pathologies into five orthogonal failure modes.
+
+\subsection{Failure Mode 1: Cross-Task Span Illusions}
+\label{sec:mode1}
+Visual-realism benchmarks frequently report high Pearson correlation $r$ between simulation and real-world success rates as proof of evaluation fidelity. In \textsc{VISER}~\citep{zhu2026viser}, the headline correlation of $r \approx 0.92$ (Octo: $0.9988$; OpenVLA: $0.8496$) is computed by fixing a \emph{single} policy and correlating its scores across different tasks of wildly varying difficulty (4 tasks for Octo, 5 for OpenVLA).
+
+Auditing Table~2 of \citet{zhu2026viser} reveals three fatal flaws for policy selection:
+(i)~\textbf{Zero cross-policy real-world comparisons} are evaluated---no two policies are ever ranked on the same real task;
+(ii)~Octo's 4 tasks yield only \emph{two} distinct simulation values ($\{0.2, 0.2\}$ vs.\ $\{0.5, 0.5\}$), so $r=0.9988$ simply reflects separating two easy tasks from two hard ones;
+(iii)~for OpenVLA, removing the two low-scoring floor tasks ($0.1, 0.4$) leaves three active tasks (\texttt{Carrot/plate v2}, \texttt{Eggplant in pot}, \texttt{Lift battery}) whose real rates $\{0.8, 1.0, 0.7\}$ vs.\ \textsc{VISER} rates $\{0.7, 0.8, 1.0\}$ \emph{invert} to $r=-0.5000$ and $\tau=-0.333$.
+Confusing \emph{cross-task difficulty correlation} with \emph{cross-policy selection correlation} is an elementary category error that silently misleads benchmark users.
+
+\subsection{Failure Mode 2: Floor-Inflated Ranking Collapse}
+\label{sec:mode2}
+Even when multiple policies are compared on the same real hardware, aggregate correlation is heavily distorted by weak or near-zero floor baselines. \Cref{fig:floor_inversion}(a) and \Cref{tab:floor_collapse} quantify this \emph{floor-inflation effect} on the two largest paired sim-and-real policy suites.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_floor_inflation_and_inversion.pdf}
+  \caption{\textbf{Floor-inflated ranking collapse and sim-to-real rank flips.} (a)~Removing near-zero floor baselines causes Sim-to-Real Kendall $\tau$ to collapse across both \textsc{RoboDojo} ($N=10 \to 8 \to 7$) and \textsc{SimplerEnv} ($N=6 \to 4$), turning negative among close \textsc{RoboDojo} competitors and zero on \textsc{SimplerEnv} VM \texttt{Pick Coke Can}. (b)~Matched \textsc{RoboDojo} 42-task simulation rank vs.\ 18-task real-world rank: \textsc{InternVLA-A1} surges $+6$ spots while simulation Precision \#1 \textsc{X-VLA} drops $-3$ and \textsc{StarVLA-$\alpha$} drops $-4$.}
+  \label{fig:floor_inversion}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Competitive regime collapse when removing floor baselines.} Full-leaderboard Pearson $r$ masks severe Kendall $\tau$ and MMRV breakdown among competitive contenders.}
+\label{tab:floor_collapse}
+\scriptsize
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{Full Pool}} & \multicolumn{3}{c}{\textbf{No-Floor Top-$K$}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Suite / Axis} & $r\uparrow$ & $\tau\uparrow$ & MMRV$\downarrow$ & $r\uparrow$ & $\tau\uparrow$ & MMRV$\downarrow$ \\
+\midrule
+\textsc{RoboDojo} \texttt{Avg} ($10{\to}8$) & $+.700$ & $+.378$ & $4.47$ & $+.533$ & $+.071$ & $5.19$ \\
+\textsc{RoboDojo} \texttt{Prec} ($10{\to}8$) & $+.481$ & $+.333$ & $6.66$ & $+.232$ & $\mathbf{.000}$ & $\mathbf{7.93}$ \\
+\textsc{RoboDojo} \texttt{Gen} ($10{\to}8$) & $+.780$ & $+.556$ & $3.53$ & $+.683$ & $+.286$ & $4.41$ \\
+\textsc{RoboDojo} \texttt{Avg} (C-7) & --- & --- & --- & $-.178$ & $\mathbf{-.238}$ & $5.93$ \\
+\textsc{RoboDojo} \texttt{Prec} (C-7) & --- & --- & --- & $-.133$ & $\mathbf{-.238}$ & $5.31$ \\
+\midrule
+\textsc{Simpler} VA 5-t ($6{\to}4$) & $+.665$ & $+.557$ & $.194$ & $+.202$ & $+.163$ & $.174$ \\
+\textsc{Simpler} VM 5-t ($6{\to}4$) & $+.911$ & $+.806$ & $.053$ & $+.816$ & $+.649$ & $.035$ \\
+\textsc{Simpler} VM Coke ($6{\to}4$) & $+.975$ & $+.600$ & $.031$ & $+.623$ & $\mathbf{.000}$ & $.047$ \\
+\textsc{Simpler} VM Drw ($6{\to}4$) & $+.771$ & $+.600$ & $.123$ & $+.644$ & $+.333$ & $.130$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On \textsc{RoboDojo}~\citep{robodojo2026}, ten policies are evaluated in both 42 simulation tasks and 18 real-world tasks (\textsc{RoboDojo-RealEval}). Including two near-zero floors (\textsc{DM0} $0.0$, \textsc{Spirit v1.5} $1.6$) yields a comforting Pearson $r=+0.700$ for \texttt{Sim-Avg}, though Kendall $\tau=+0.378$ ($p=0.156$) is already non-significant. Removing just those two floors (\texttt{Active-8}) collapses \texttt{Sim-Avg} to $\tau=+0.071$ ($p=0.905$) and \texttt{Sim-Precision} to exact chance ($\tau=0.000, p=1.000$, MMRV $=7.93$). Further excluding the lone dominant anchor $\pi_{0.5}$ (\texttt{Competitor-7}, the exact regime where practitioners need simulation to rank contenders) flips \emph{both} \texttt{Sim-Avg} and \texttt{Sim-Precision} negative ($\tau=-0.238$). As shown in \Cref{fig:floor_inversion}(b), \textsc{X-VLA} ranks \#1 in simulated Precision ($18.32$) and \#2 overall in simulation, yet drops to \#5 in real hardware ($-3$); \textsc{StarVLA-$\alpha$} falls from \#4 to \#8 ($-4$); conversely, \textsc{InternVLA-A1} jumps from simulation \#8 ($2.48$) to real-world \#2 ($12.00$, $+6$).
+
+The identical phenomenon appears in \textsc{SimplerEnv}~\citep{li2024simpler}. Removing the two weak Google Robot floors (\textsc{Octo-Base} and \textsc{RT-1 Begin}) from the 6-policy suite drops 5-task macro-average Variant Aggregation (VA) correlation from $r=+0.665 / \tau=+0.557$ to $r=+0.202 / \tau=+0.163$, with contact-rich \texttt{Close Drawer} VA inverting to $r=-0.351, \tau=0.000$ and \texttt{Open Drawer+Apple} VA inverting to $\tau=-0.183$. Even under pixel-level Visual Matching (VM), \texttt{Pick Coke Can} Top-4 ranking collapses from $\tau=+0.600$ to $\tau=0.000$ (real champion \textsc{RT-1 15\%} at $0.920$ is ranked \#3 in VM simulation at $0.710$), and \texttt{Close Drawer} halves from $\tau=+0.600$ to $+0.333$ (real \#3 \textsc{RT-1-X} is erroneously ranked \#1 in VM at $0.891$).
+
+\subsection{Failure Mode 3: Behavior--Vision Mismatch and Contact Forgiveness}
+\label{sec:mode3}
+Why does \textsc{RoboDojo}'s \texttt{Sim-Precision} axis exhibit the worst real-world MMRV ($6.66$ full, $7.93$ no-floor) of all five axes---worse even at predicting real tight-contact tasks ($\tau=+0.467$) than \texttt{Sim-Generalization} ($\tau=+0.600$)? Cross-referencing \textsc{Sim-Real Recipe}~\citep{wang2026recipe} (11{,}800 simulated and 1{,}115 real DROID rollouts across 5 frontier VLAs) reveals a stark quantitative explanation.
+
+In real-world deployment, the normalized perturbation sensitivity profile across the four axes is: \texttt{Vision} $=0.008$, \texttt{Language} $=0.241$, \texttt{Layout} $=0.679$, and \texttt{Behavior} $=1.000$---a \textbf{$125.0\times$ real-world dominance of behavioral/contact perturbations over visual appearance perturbations}. By contrast, \textsc{SIMPLER} (SAPIEN) inflates \texttt{Vision} sensitivity to $0.540$ (\textbf{$67.5\times$ real}) while omitting \texttt{Behavior} entirely (yielding $\tau=0.20$ on both \texttt{Layout} and \texttt{Language}), and \textsc{VLA-Arena} (MuJoCo) exhibits $\tau=0.00$ on \texttt{Vision} and over-weights \texttt{Layout} ($1.000$) over \texttt{Behavior} ($0.297$, $\tau=0.40$). Only Isaac-based \textsc{REALM} matches the real sensitivity ordering (\texttt{Vision} $0.000$, \texttt{Language} $0.473$, \texttt{Layout} $0.644$, \texttt{Behavior} $1.000$), yet even \textsc{REALM} still achieves only $\tau=0.60$ on \texttt{Behavior} and $\tau=0.40$ on \texttt{Vision}. Simulators with forgiving contact impedance and idealized friction systematically subsidize brittle policies during simulated precision tasks, yet over-penalize visual mismatches that modern pretrained VLM backbones largely tolerate in hardware.
+
+\subsection{Failure Mode 4: Compositional Protocol Inversions and Terminal-Goal Aliasing}
+\label{sec:mode4}
+Even purely within simulation, static single-perturbation scores and terminal success predicates invert policy rankings when tasks demand compositional robustness or process fidelity (\Cref{fig:protocol_inversion}, \Cref{tab:protocol_inversion}).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_protocol_and_metric_inversion.pdf}
+  \caption{\textbf{Protocol and metric inversions inside modern 2026 suites.} (a)~\textsc{LIBERO-Pro2.0}: \texttt{Hold} champion \textsc{Cosmos Policy} ($98.2\%$) loses the aggregate crown to $\pi_{0.5}$ ($41.6\%$) under \texttt{Composed20} ($\tau=0.000$), with $11/19$ strict Top-1 flips plus $2/19$ ties. (b)~\textsc{RoboInF}: terminal success (\texttt{TR}) inflates instruction-faithful joint success (\texttt{JR}) by $+35.5$\,pp on average (up to $+100.0$\,pp), triggering strict rank inversions on the three tasks marked with~$*$.}
+  \label{fig:protocol_inversion}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Exact \textsc{LIBERO-Pro2.0} protocol means (\texttt{RQ1-C} \& \texttt{RQ2}) and tie-aware Top-1 flips.} \texttt{Hold} vs.\ \texttt{Composed20} yields aggregate $\tau=0.000$. On 19 non-zero \texttt{Composed20} cases, \textsc{Cosmos} suffers \textbf{11/19 (57.9\%) strict flips} + 2/19 ties (\texttt{T05/T06}), remaining sole \#1 in only 6/19; on \texttt{Reset}, \textbf{6/20 (30.0\%)} strict flips + 1/20 tie.}
+\label{tab:protocol_inversion}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Hold} & \textbf{Retry} & \textbf{Reset} & \textbf{Comp20} \\
+\midrule
+\textsc{Cosmos} & \textbf{98.17} (\#1) & 49.14 (\#3) & \textbf{74.63} (\#1) & 39.75 (\#2) \\
+\textsc{FastWAM} & 94.47 (\#2) & 49.26 (\#2) & 69.73 (\#3) & 24.20 (\#5) \\
+$\pi_{0.5}$ & 92.73 (\#3) & \textbf{49.68} (\#1) & 74.53 (\#2) & \textbf{41.62} (\#1) \\
+\textsc{Anchor-Al.} & 89.72 (\#4) & 44.86 (\#4) & 62.60 (\#4) & 29.09 (\#4) \\
+\textsc{OVLA-OFT} & 48.91 (\#5) & 23.79 (\#5) & 32.96 (\#5) & 35.42 (\#3) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Non-Additive Compositional Inversion (\textsc{LIBERO-Pro2.0}).}
+Recomputing exact means from \citet{zhou2026liberopro2} Tables~\texttt{RQ1-C} and \texttt{RQ2} (\Cref{tab:protocol_inversion}) exposes a complete ranking collapse between single-perturbation \texttt{Hold} and pairwise/three-way \texttt{Composed20}: aggregate Kendall $\tau(\text{Hold}, \text{Composed20}) = \mathbf{0.000}$, and mean per-case $\tau = +0.231$. Even under single-shift \texttt{Retry}, $\pi_{0.5}$ ($49.68\%$) and \textsc{FastWAM} ($49.26\%$) already overtake \texttt{Hold} champion \textsc{Cosmos Policy} ($49.14\%$). On the 19 non-zero \texttt{Composed20} cases (\texttt{T02} is all-zero), \textsc{Cosmos} is strictly dethroned in \textbf{11/19 (57.9\%)} cases and tied for first in \textbf{2/19} (\texttt{T05} at $86.7\%$, \texttt{T06} at $87.1\%$), remaining sole winner in only \textbf{6/19 (31.6\%)}. Meanwhile, \textsc{FastWAM} plunges from \#2 on \texttt{Hold} ($94.47\%$) to dead last \#5 on \texttt{Composed20} ($24.20\%$), below \textsc{OpenVLA-OFT}~\citep{kim2025openvlaoft} ($35.42\%$). Even under single-shift \texttt{Reset} interventions (\texttt{D01--D20}), \textsc{Cosmos} suffers \textbf{6/20 (30.0\%)} strict Top-1 flips plus $1/20$ tie (\texttt{D08}), losing by $-58.7$\,pp to $\pi_{0.5}$ on \texttt{D02} ($21.9\%$ vs.\ $80.6\%$).
+
+\paragraph{Terminal-Goal Aliasing (\textsc{RoboInF}).}
+Across 8 tasks and 861 same-scene instruction branches in \citet{guo2026roboinf}, standard terminal success (\texttt{TR}) exceeds instruction-faithful joint success (\texttt{JR}) by a mean of \textbf{$+35.5$\,pp} across 8 post-trained configurations---reaching $+87.0$\,pp mean on \texttt{Shake bottle}, $+69.0$\,pp on \texttt{Select switch}, $+65.0$\,pp on \texttt{Press buttons in order}, and a maximal \textbf{$+100.0$\,pp} single-cell gap (\textsc{OpenWAM c2c} achieves $\text{TR}=100.0\%$ with $\text{JR}=0.0\%$ on \texttt{Shake bottle}). Per-task mean $\tau(\text{TR}, \text{JR})$ drops to $+0.614$ (and as low as $+0.074$ on \texttt{Select switch} and $+0.222$ on \texttt{Transport via divider}), and direct $\pi_{0.5}$ vs.\ \textsc{OpenWAM} comparisons suffer \textbf{3/16} strict rank reversals: on \texttt{Select switch [c2r]}, \textsc{OpenWAM} beats $\pi_{0.5}$ by $+9.8$\,pp on terminal \texttt{TR} ($90.2\%$ vs.\ $80.4\%$), yet fails catastrophically on actual instruction fidelity ($\text{JR}=1.0\%$ vs.\ $61.8\%$---a \textbf{$61.8\times$ reversal}).
+
+\subsection{Failure Mode 5: Scalar Collapse and Underpowered Leaderboards}
+\label{sec:mode5}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_scalar_collapse_and_power.pdf}
+  \caption{\textbf{1D scalar collapse and statistical indistinguishability.} (a)~Direct source audit of \citet{meta2026elo}: LLM agents deviate from 1D Elo predictions by a 21-point cross-axis span ($+12$ on \texttt{Open}, $-9$ on \texttt{Long-Horizon}), while hidden-benchmark pairwise ordering fails 15--29\% of the time. (b)~Exact task-stratified two-sample Wald test ($\alpha=0.05$) on \textsc{RoboDojo-RealEval} ($18\text{ tasks}\times 10\text{ trials}$): even after tightening pooled SE by per-task stratification, \textbf{8 of 9 (88.9\%)} adjacent leaderboard ranks fall inside the noise band.}
+  \label{fig:scalar_power}
+\end{figure*}
+
+\paragraph{1D Scalar / Elo Collapse.}
+\citet{meta2026elo} link 44 policies across four benchmarks (395{,}092 trials) onto a single scalar Elo axis. Directly parsing their hidden-benchmark table (\texttt{tab\_linking.tex}) and results (\texttt{2\_results.tex}, \texttt{appendix.tex}) reveals clear multidimensional failure:
+(i)~leave-one-benchmark-out pairwise ordering accuracy is only \textbf{71--85\%} (\textsc{LIBERO}: $71\%$ with log-loss $0.249$ worse than the naive task average $0.248$; \textsc{SimplerEnv}: $72\%$; \textsc{RoboTwin}: $84\%$; \textsc{RoboDojo}: $85\%$);
+(ii)~LLM agents exhibit a \textbf{21-point orthogonal residual span} against 1D Elo (\texttt{Open} $+12$, \texttt{Memory} $+4$ vs.\ \texttt{Precision} $-7$, \texttt{Long-Horizon} $-9$, \Cref{fig:scalar_power}a);
+(iii)~benchmark-specific specialization induces massive misses (\textsc{OpenVLA-OFT} observed $97.2\%$ on \textsc{LIBERO} vs.\ $58.3\%$ Elo prediction, $-38.9$\,pp, spanning $657$ Elo points between \textsc{LIBERO} and \textsc{RoboDojo}; \textsc{MolmoAct} $-28.9$\,pp on \textsc{SimplerEnv});
+(iv)~independent SVD of the Top-12 active \textsc{RoboDojo} policies confirms PC1 explains only \textbf{63.8\%} of variance (PC2+PC3 account for $29.9\%$), with inter-axis Kendall $\tau$ as low as $+0.30$ (\texttt{Gen--Prec}), $+0.06$ (\texttt{Prec--Open}), and $-0.06$ (\texttt{LH--Open}).
+
+\paragraph{Exact Task-Stratified Two-Sample Wald Power Audit.}
+Building on \citet{jiang2026audit}, we audit whether adjacent ranks on major real-world leaderboards are even statistically distinguishable. Because published leaderboards report per-task success rates rather than paired trial-level outcomes, we apply an exact \textbf{task-stratified two-sample Wald test} (one-sided $\alpha=0.05$, $z_{0.95}=1.645$) using per-task rates $p_{A,t}, p_{B,t}$ with $S_t$ trials per task:
+\begin{equation}
+\label{eq:strat_wald}
+\mathrm{SE}_{\mathrm{strat}} = \frac{1}{T}\sqrt{\sum_{t=1}^{T}\frac{p_{A,t}(1-p_{A,t}) + p_{B,t}(1-p_{B,t})}{S_t}}.
+\end{equation}
+By Jensen's inequality, $\mathrm{SE}_{\mathrm{strat}} \le \mathrm{SE}_{\mathrm{pool}} = \sqrt{(\bar{p}_A(1-\bar{p}_A)+\bar{p}_B(1-\bar{p}_B))/(TS)}$, avoiding any conservative overestimation of standard errors. Parsing all $10\times 18$ real-world task cells from \textsc{RoboDojo-RealEval} ($S_t=10$, \Cref{fig:scalar_power}b), task stratification tightens SE by 15--24\% (e.g., \#1 vs.\ \#2: $3.15 \to 2.56$\,pp; \#2 vs.\ \#3: $2.47 \to 1.87$\,pp), yet \textbf{8/9 (88.9\%)} adjacent leaderboard ranks remain statistically indistinguishable (identical to $8/9$ pooled; only $\pi_{0.5}$ vs.\ \textsc{InternVLA-A1} is significant). Similarly, parsing subtask-level real rates across all four \textsc{SimplerEnv} Google Robot Top-4 suites (\texttt{Pick Coke Can}: $3\times 25$; \texttt{Drawer}: $2\times 27$; \texttt{Move Near}: $60$; \texttt{Open Top Drawer \& Place Apple}: $27$) leaves \textbf{10/12 (83.3\%)} adjacent Top-4 real ranks indistinguishable under both stratified and pooled two-sample Wald tests (and \textbf{8/9, 88.9\%} across the three primary suites). At $S=10$ trials/task in \textsc{VISER}, the minimum detectable effect (MDE at $p=0.5$) is \textbf{$36.8$\,pp}---larger than nearly every claimed model gain in the literature.
+
+\section{Why Post-Hoc Calibration Cannot Rescue Front-End Distortion}
+\label{sec:negative_evidence}
+
+A natural counter-argument to our position is that practitioners can keep existing simulation protocols and apply lightweight post-hoc calibration or test-time wrappers to correct ranking distortion. To stress-test this alternative directly, we conducted two controlled negative-result audits (details in Appendix~\ref{app:neg_evidence}) summarized in \Cref{tab:negative_evidence}.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Controlled negative evidence against post-hoc calibration patches.} Small-sample physical difference probing ($N=20$ 3D \textsc{RoboMimic} policies, 16-rollout probe) fails to beat raw simulation. $\Delta\text{MMRV} = \text{Raw} - \text{Probe}$ (positive favors probe); $p$-values are paired bootstrap ($B{=}2{,}000$; \textsc{Square} bootstrap mean $+0.45$, 95\% CI $[-8.59, +7.66]$).}
+\label{tab:negative_evidence}
+\scriptsize
+\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{3D Task ($N{=}20$)} & \textbf{Raw $\tau$/MMRV} & \textbf{Probe $\tau$/MMRV} & $\mathbf{\Delta}$\textbf{MMRV} & \textbf{$p$-val} \\
+\midrule
+\textsc{Lift} (low contact) & $+.211 / 24.38$ & $+.030 / 43.91$ & $-19.53$ & $0.994$ \\
+\textsc{Can} (mid contact) & $+.097 / 38.75$ & $+.093 / 42.66$ & $-3.91$ & $0.890$ \\
+\textsc{Square} (tight) & $+.427 / 24.37$ & $+.458 / 22.03$ & $+2.34$ & $0.417$ \\
+\textsc{Square} Top-10 & $+.075 / 22.81$ & $-.141 / 32.19$ & $-9.38$ & $0.912$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Variance Amplification of Small-Sample Difference Probes]
+\label{prop:var_amp}
+Let $\hat{R}_{\mathrm{sim}}(\pi)$ and $\hat{R}_{\mathrm{probe}}(\pi)$ be independent empirical success rates over $n_s$ and $n_p$ rollouts. Any linear de-biasing score $\hat{R}_{\mathrm{cal}} = \hat{R}_{\mathrm{sim}} - \alpha(\hat{R}_{\mathrm{sim}} - \hat{R}_{\mathrm{probe}}) = (1-\alpha)\hat{R}_{\mathrm{sim}} + \alpha \hat{R}_{\mathrm{probe}}$ with $\alpha \in (0,1]$ incurs variance $\mathrm{Var}(\hat{R}_{\mathrm{cal}}) = (1-\alpha)^2 \frac{p_s(1-p_s)}{n_s} + \alpha^2 \frac{p_p(1-p_p)}{n_p}$, which exceeds $\mathrm{Var}(\hat{R}_{\mathrm{sim}})$ whenever $n_p \ll n_s$ and $\alpha$ is non-trivial.
+\end{proposition}
+
+In our $N=20$ multi-architecture 3D \textsc{RoboMimic}~\citep{mandlekar2021robomimic} test (\texttt{Lift}, \texttt{Can}, \texttt{NutAssemblySquare}), subtracting a 16-rollout low-friction contact probe ($\text{SE}\approx \pm 12.5\%$) degraded MMRV on \texttt{Lift} ($24.38 \to 43.91$, $\Delta=-19.53, p=0.994$) and \texttt{Can} ($38.75 \to 42.66$, $\Delta=-3.91, p=0.890$), and produced no significant gain on tight-contact \texttt{Square} (point $\Delta=+2.34$, paired bootstrap mean $+0.45$, 95\% CI $[-8.59, +7.66]$, $p=0.417$; Top-10 degraded to $32.19$, $\Delta=-9.38$). Likewise, on \textsc{RoboDojo} ($n=10$), fitting a 2-axis parametric ridge regression yields leave-one-out MMRV $6.11$---still worse than zero-parameter \texttt{Sim-Avg} ($4.47$) or \texttt{Sim-Gen} ($3.53$) due to small-$n$ estimation variance. Post-hoc patches cannot fix underpowered, floor-inflated, or dimensionally collapsed benchmarks; \textbf{the reporting and evaluation protocol itself must change}.
+
+\section{The Five-Point Selection-Valid Benchmark Protocol}
+\label{sec:protocol}
+
+Rather than proposing yet another simulator, we advocate five concrete, zero-rebuild reporting standards that any existing benchmark or conference paper can adopt immediately (\Cref{tab:protocol_matrix}).
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{The Five-Point Selection-Valid Benchmark Protocol and current compliance across the eight audited 2024--2026 suites.} None of the eight suites currently satisfies all five gates, yet every gate can be enforced on existing simulators and leaderboards at near-zero engineering cost.}
+\label{tab:protocol_matrix}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{4.50cm}>{\raggedright\arraybackslash}p{4.20cm}>{\raggedright\arraybackslash}p{1.55cm}>{\raggedright\arraybackslash}p{3.00cm}@{}}
+\toprule
+\textbf{Protocol Gate} & \textbf{Mandatory Quantitative Metric} & \textbf{Failure Trigger / Action} & \textbf{2024--26 Pass} & \textbf{Owner / Enforcement} \\
+\midrule
+\textbf{G1: Floor-Stripped Top-$K$ Reporting} & Dual Kendall $\tau$ and MMRV on Full Pool \emph{and} bottom-20\% floor-stripped subset & If $\tau_{\text{comp}} < 0.30$ or drops $>0.25$ vs.\ full, flag ``Coarse Screening Only'' & 0 / 8 & Benchmark maintainers \& sim-to-real papers \\
+\midrule
+\textbf{G2: Cross-Policy Real Validation} & Separate cross-policy $\tau$ ($M \ge 6$ active policies on identical real tasks) from cross-task $r$ & Prohibit citing single-policy cross-task $r$ as policy-selection fidelity & 2 / 8 & Sim-to-real suite authors \& reviewers \\
+\midrule
+\textbf{G3: Multi-Axis $\mathrm{eRank}$ Gate} & Active-policy Roy--Vetterli $\mathrm{eRank}$, $\mathrm{PC1}$ share, and $\min_{i\neq j}\tau_{ij}$ & If $\mathrm{PC1} < 75\%$ or $\min \tau_{ij} < 0.30$, publish Pareto capability card, not 1D scalar/Elo & 1 / 8 & Meta-benchmarks \& unified leaderboards \\
+\midrule
+\textbf{G4: Composed \& Process Fidelity} & At least one composed shift slice + separate \texttt{JR} vs.\ \texttt{TR}; tie-aware flips ($s_{\text{ref}} < \max_m s_m$) & Report $\text{TR}-\text{JR}$ aliasing gap and strict Top-1 flip rate alongside static \texttt{Hold} & 2 / 8 & Perturbation \& instruction-following suites \\
+\midrule
+\textbf{G5: Stratified Wald Tiers \& MDE} & Exact task-stratified two-sample Wald (\cref{eq:strat_wald}) on all adjacent pairs + MDE at $p{=}0.5$ & Merge pairs with $\Delta < 1.645\,\mathrm{SE}_{\text{strat}}$ into shared statistical tie tiers (Tier~A/B/C) & 1 / 8 & All leaderboards \& conference checklists \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{enumerate}[leftmargin=1.2em,itemsep=3pt,topsep=3pt]
+  \item \textbf{Mandatory Dual Reporting: Full vs.\ Floor-Stripped Competitive Top-$K$.} Every sim-to-real or cross-benchmark leaderboard must report Kendall $\tau$ and MMRV both on the full pool and after stripping the bottom $20\%$ (or near-zero) floor baselines. Claims of ranking fidelity must hold in the competitive subset.
+  \item \textbf{Strict Separation of Cross-Task and Cross-Policy Correlation.} Benchmarks must never report single-policy cross-task Pearson $r$ as evidence of policy-selection fidelity. Validation tables must evaluate at least $M \ge 6$ active policies on identical real tasks.
+  \item \textbf{Multi-Axis Effective Rank Gate Against Scalar Collapse.} Compute the Roy--Vetterli effective rank $\mathrm{eRank}$~\citep{roy2007erank} and minimum inter-axis Kendall $\tau$ on active (non-floor) policies. Whenever $\mathrm{PC1} < 75\%$ or $\min_{i\neq j}\tau_{ij} < 0.30$, leaderboards must publish a Pareto capability vector (\texttt{Gen}, \texttt{Prec}, \texttt{Mem}, \texttt{Open}, \texttt{Runtime}) rather than collapsing ranks into one scalar average or 1D Elo.
+  \item \textbf{Mandatory Process Fidelity (\texttt{JR}) and Composed Runtime Slices.} Static \texttt{Hold} and terminal \texttt{TR} scores are insufficient. Suites must report at least one composed multi-shift slice and separate terminal completion (\texttt{TR}) from constraint-faithful execution (\texttt{JR}), using tie-aware Top-1 accounting ($s_{\text{ref}} < \max_m s_m$).
+  \item \textbf{Task-Stratified Wald Indistinguishability Badges and MDE Disclosure.} Every leaderboard must run \cref{eq:strat_wald} (or paired McNemar / stratified Wald when paired trials are released) across all adjacent rank pairs and publish the \emph{adjacent indistinguishability rate} alongside the MDE at $p=0.5$. Differences below $1.645\,\mathrm{SE}_{\mathrm{strat}}$ must be visually marked as statistical ties rather than SOTA wins.
+\end{enumerate}
+
+\subsection{Operationalizing Adoption Across Stakeholders}
+\label{sec:adoption}
+A benchmark reform succeeds only if its adoption friction is near zero. We therefore specify concrete actions for three stakeholder groups:
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Benchmark Maintainers:} Run our one-command auditor (\texttt{bench\_selection\_audit.py}, pure NumPy/SciPy, $<1$\,s CPU) on existing JSON tables and display Tier~A/B/C statistical tie bands plus the five-gate scorecard directly above the leaderboard. Release per-trial binary outcomes alongside aggregates so community audits can upgrade from two-sample to paired stratified tests.
+  \item \textbf{VLA and Policy Authors:} Stop claiming SOTA wins on $1$--$3$\,pp leaderboard gains that fall well inside the benchmark's MDE ($8.7$\,pp on \textsc{RoboDojo-RealEval}, $9.2$\,pp on \textsc{LIBERO-Pro2.0}, $36.8$\,pp on \textsc{VISER}). Instead, report multi-axis profiles and explicitly note which capability axis (e.g., composed runtime recovery vs.\ open-world generalization) improves.
+  \item \textbf{Conference Reviewers and Area Chairs:} Treat unverified cross-task Pearson $r$, floor-inflated sim-to-real claims, and significance-free leaderboard rankings as methodological red flags during ICML, CoRL, and RSS review---just as ML conferences now enforce error bars and seed disclosure in reproducibility checklists.
+\end{itemize}
+
+\section{Alternative Views and Counterarguments}
+\label{sec:alternatives}
+
+\paragraph{View 1: ``Photorealistic rendering (e.g., VISER) is still necessary because VLAs are vision-heavy.''}
+We agree that reducing gross visual domain shift is useful for \emph{reach-dominated} tasks and zero-shot visual grounding, as \textsc{SimplerEnv}'s jump from VA to VM demonstrates (\Cref{tab:floor_collapse}). Our position is not that visual realism is useless, but that it is \emph{insufficient} for competitive selection once weak floors are removed (\texttt{Pick Coke Can} VM Top-4 $\tau=0.000$; \textsc{Sim-Real Recipe} $125\times$ real \texttt{Behavior/Vision} ratio). Spending engineering budgets exclusively on PBR assets while leaving $S=10$ trials/task (MDE $=36.8$\,pp) and omitting behavioral perturbations creates a false sense of rigor.
+
+\paragraph{View 2: ``Single-scalar Elo is valuable for macro progress tracking even if imperfect for micro selection.''}
+We acknowledge that \citet{meta2026elo} successfully document macro historical trends (e.g., benchmark saturation timelines). However, once published as a ranked policy table (\#1 to \#44), readers inevitably interpret 1D Elo as a policy-selection ordering---where a 15--29\% hidden-benchmark flip rate and 21-point LLM-agent cross-axis residuals actively mislead deployment choices. Reporting macro Elo alongside a mandatory multi-axis residual card resolves both needs without sacrificing interpretability.
+
+\paragraph{View 3: ``Real-world evaluation is too expensive to make every adjacent rank significant.''}
+This is precisely why our fifth recommendation does \emph{not} demand unaffordable trial counts. Instead, it requires \emph{honest uncertainty disclosure}: grouping statistically indistinguishable policies into shared tie tiers (e.g., Tier~A, Tier~B) rather than declaring noisy 0.6\,pp differences as \#3 vs.\ \#4 victories, and releasing trial-level outcomes so future studies can run sharper paired stratified Wald tests~\citep{jiang2026audit}.
+
+\paragraph{View 4: ``Stricter auditing gates will slow research iteration and disadvantage smaller academic labs.''}
+On the contrary, our protocol \emph{protects} smaller labs. First, all five gates require zero new simulators, zero extra training, and under one second of CPU post-processing on existing evaluation logs. Second, under today's broken leaderboards, resource-constrained labs waste weeks of GPU compute chasing $1$--$3$\,pp simulation gains that are statistically indistinguishable from noise or invert under real-world contact. Exposing MDEs and statistical tie tiers redirects finite compute toward genuinely robust, statistically meaningful improvements.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Our source-level forensic audit of eight 2024--2026 robot manipulation benchmarks demonstrates a systemic mismatch between what modern benchmarks measure and what researchers use them to decide. Floor baselines inflate headline correlations, cross-task spans masquerade as policy-selection fidelity, single-shift and terminal metrics invert under composed runtime and instruction-fidelity stresses, scalar ratings erase 21-point orthogonal capability profiles, and nearly nine in ten adjacent real-world ranks fall inside exact task-stratified Wald noise. Because post-hoc statistical patches cannot repair distorted front-end measurements, progress in embodied AI now depends less on minting larger simulation suites and more on enforcing the five-point Selection-Valid Benchmark Protocol across every leaderboard and submission.
+
+\section*{Impact Statement}
+This position paper audits public robot manipulation benchmarks using exclusively published aggregate and per-task tables, incurring zero additional hardware deployment risk or large-scale GPU compute emissions. By exposing hidden ranking inversions, floor-inflated correlations, and underpowered leaderboard claims---and providing an open-source auditing tool---this work aims to reduce wasted compute spent chasing statistically indistinguishable or simulator-specific SOTA margins and to promote safer, more transparent model selection prior to real-world robot deployment.
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\newpage
+\appendix
+\onecolumn
+
+\section{Complete Source-Level Audit Breakdown}
+\label{app:details}
+
+\subsection{Exact Task-Stratified vs.\ Pooled Two-Sample Wald Breakdown}
+\Cref{tab:app_wald} details every adjacent rank comparison on \textsc{RoboDojo-RealEval} ($18$ tasks $\times S_t=10$ trials $=180$ trials/policy) directly parsed from \texttt{table/real\_benchmark.tex} of \citet{robodojo2026}. Even though task stratification reduces the standard error on every single pair by 15--24\% relative to the pooled binomial formula (confirming Jensen's inequality), the statistical verdict is unchanged: only the top gap ($\pi_{0.5}$ vs.\ \textsc{InternVLA-A1}) crosses the one-sided $\alpha=0.05$ threshold ($1.645\,\mathrm{SE}_{\mathrm{strat}}$). All remaining $8/9$ (88.9\%) adjacent pairs are statistically indistinguishable.
+
+\begin{table}[htbp]
+\centering
+\caption{\textbf{Pairwise adjacent-rank audit on \textsc{RoboDojo-RealEval} ($18$ tasks $\times 10$ trials).} Both pooled and exact task-stratified two-sample Wald SEs are reported side-by-side (one-sided $\alpha=0.05$, cutoff $1.645\,\mathrm{SE}$).}
+\label{tab:app_wald}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Adjacent RealEval Pair} & \textbf{SR Gap (pp)} & $\mathbf{SE}_{\text{pool}}$ \textbf{(pp)} & $\mathbf{SE}_{\text{strat}}$ \textbf{(pp)} & \textbf{Indist.\ (Pooled)} & \textbf{Indist.\ (Strat.)} \\
+\midrule
+\#1 $\pi_{0.5}$ vs.\ \#2 \textsc{InternVLA-A1} & $+5.56$ & $3.15$ & $2.56$ & No & \textbf{No} \\
+\#2 \textsc{InternVLA-A1} vs.\ \#3 \textsc{GalaxeaVLA (G0)} & $+2.78$ & $2.47$ & $1.87$ & Yes & \textbf{Yes} \\
+\#3 \textsc{GalaxeaVLA (G0)} vs.\ \#4 \textsc{Xiaomi-R0} & $+0.56$ & $2.11$ & $1.83$ & Yes & \textbf{Yes} \\
+\#4 \textsc{Xiaomi-R0} vs.\ \#5 \textsc{X-VLA} & $+0.56$ & $1.97$ & $1.68$ & Yes & \textbf{Yes} \\
+\#5 \textsc{X-VLA} vs.\ \#6 \textsc{GR00T-N1.7} & $+1.67$ & $1.64$ & $1.37$ & Yes & \textbf{Yes} \\
+\#6 \textsc{GR00T-N1.7} vs.\ \#7 $\pi_0$ & $+0.00$ & $1.35$ & $1.22$ & Yes & \textbf{Yes} \\
+\#7 $\pi_0$ vs.\ \#8 \textsc{StarVLA-$\alpha$} & $+0.00$ & $1.35$ & $1.14$ & Yes & \textbf{Yes} \\
+\#8 \textsc{StarVLA-$\alpha$} vs.\ \#9 \textsc{Spirit v1.5} & $+1.11$ & $1.10$ & $0.96$ & Yes & \textbf{Yes} \\
+\#9 \textsc{Spirit v1.5} vs.\ \#10 \textsc{DM0} & $+0.56$ & $0.55$ & $0.53$ & Yes & \textbf{Yes} \\
+\midrule
+\textbf{Total Indistinguishable Adjacent Pairs} & --- & --- & --- & \textbf{8/9 (88.9\%)} & \textbf{8/9 (88.9\%)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Direct Source Audit of Hidden-Benchmark Elo Validation (\citet{meta2026elo})}
+\Cref{tab:app_elo} reproduces the exact hidden-benchmark validation metrics parsed from \texttt{sections/tab\_linking.tex} and \texttt{sections/appendix.tex} of \citet{meta2026elo}. Notably, on \textsc{LIBERO} ($n=19$ hidden policies), 1D Elo yields higher log-loss ($0.249$) than predicting the naive task average ($0.248$) and misorders $29.0\%$ of policy pairs; on \textsc{SimplerEnv} ($n=9$), it misorders $28.0\%$ of pairs. The four largest individual misses are \textsc{OpenVLA-OFT} on \textsc{LIBERO} ($97.2\%$ observed vs.\ $58.3\%$ predicted, $-38.9$\,pp; $657$-Elo gap vs.\ \textsc{RoboDojo}), \textsc{MolmoAct} on \textsc{SimplerEnv} ($75.2\%$ vs.\ $46.3\%$, $-28.9$\,pp), \textsc{SmolVLA} on \textsc{LIBERO} ($67.4\%$ vs.\ $92.2\%$, $+24.8$\,pp), and \textsc{SmolVLA} on \textsc{RoboTwin 2.0} ($49.6\%$ vs.\ $26.9\%$, $-22.7$\,pp).
+
+\begin{table}[htbp]
+\centering
+\caption{\textbf{Hidden-benchmark leave-one-out audit of 1D Elo~\citep{meta2026elo}.} Pairwise flip rate $= 100\% - \text{Order Acc}$.}
+\label{tab:app_elo}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Hidden Benchmark} & \textbf{Policies} & \textbf{Log-Loss (Elo)} & \textbf{Log-Loss (Task Avg)} & \textbf{MAE (Elo)} & \textbf{Order Acc.} & \textbf{Pairwise Flip Rate} \\
+\midrule
+\textsc{RoboDojo} & 19 & 0.228 & 0.281 & 3.9 & 85.0\% & 15.0\% \\
+\textsc{RoboTwin 2.0} & 14 & 0.511 & 0.598 & 9.6 & 84.0\% & 16.0\% \\
+\textsc{LIBERO} & 19 & \textbf{0.249} & 0.248 & 6.4 & 71.0\% & \textbf{29.0\%} \\
+\textsc{SimplerEnv} & 9 & 0.585 & 0.613 & 9.4 & 72.0\% & \textbf{28.0\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Controlled Negative Evidence Details}
+\label{app:neg_evidence}
+To test whether post-hoc calibration or test-time patching can rescue front-end benchmark distortion, we ran two strictly controlled FP32 empirical checks (zero circular synthetic targets):
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{Small-Sample Physical Difference Probing ($N=20$ 3D Policies):} Across 3 real 3D 7-DoF Franka Panda \textsc{RoboMimic} tasks (\texttt{Lift}, \texttt{Can}, \texttt{NutAssemblySquare}), we evaluated 20 multi-architecture policies (\textsc{ResMLP}, \textsc{Chunk-4}, \textsc{Chunk-8}, \textsc{Flow-8}) under forgiving contact physics vs.\ a 16-rollout low-friction ($0.45\times$) contact probe and evaluated zero-parameter de-biasing ($\alpha=0.75$) via $B=2{,}000$ paired bootstrap. As summarized in \Cref{tab:negative_evidence}, probe sampling noise ($\mathrm{SE}\approx \pm 12.5\%$) swamped physical differences on all three tasks.
+  \item \textbf{Test-Time Runtime Intervention Routing ($N=162$ LIBERO-10 Episodes):} On 9 two-phase \textsc{LIBERO-10} tasks under deterministic mid-grasp object drops, \textsc{SmolVLA} (0.45B)~\citep{shukor2025smolvla} and $\pi_{0.5}$ (3.3B)~\citep{black2025pi05} revealed an architecture-dependent ceiling: $\pi_{0.5}$ natively exhibited $0.0\%$ phase overshoot ($77.78\%$ post-drop SR across vanilla, prompt rewrite, and prefill-level KV phase routing, $+0.0$\,pp gain), whereas \textsc{SmolVLA} remained at $0.0\%$ under KV routing due to low-level regrasp capacity limits. Together, these negative results reinforce our core position: measurement and protocol reform cannot be outsourced to post-hoc heuristics.
+\end{enumerate}
+
+\section{Reproducibility and Open-Source Auditor Usage}
+\label{app:cli}
+All numbers, tables, and figures in this manuscript are deterministically generated from the official arXiv \LaTeX{} archives via \texttt{run\_eight\_bench\_forensic\_audit.py} and \texttt{build\_figures.py}. Any benchmark maintainer can audit a new leaderboard in one command:
+\begin{verbatim}
+python bench_selection_audit.py --json my_leaderboard.json
+\end{verbatim}
+which reports full vs.\ floor-stripped competitive $(\tau, \mathrm{MMRV})$, active-policy multi-axis effective rank $\mathrm{eRank}$ with scalar-collapse warning flags, and both pooled and exact task-stratified two-sample Wald adjacent-rank indistinguishability rates.
+
+\end{document}

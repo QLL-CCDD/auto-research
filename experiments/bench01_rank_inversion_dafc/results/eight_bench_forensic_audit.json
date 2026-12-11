@@ -1,0 +1,926 @@
+{
+  "benchmarks_audited": 8,
+  "sac_fixes_verified": [
+    "P0-1_tie_aware_flips",
+    "P0-2_exact_RQ1_RQ2_means",
+    "P0-3_nonparametric_robodojo",
+    "P1-1_meta_elo_direct_parse",
+    "P1-2_task_stratified_two_sample_wald"
+  ],
+  "five_bench_core": {
+    "robodojo_2607_04434": {
+      "n_sim_policies": 30,
+      "n_real_matched": 10,
+      "sim_avg_all10": {
+        "pearson_r": 0.7003545933479765,
+        "spearman_rho": 0.5757575757575757,
+        "kendall_tau": 0.37777777777777777,
+        "kendall_p": 0.1557418430335097,
+        "mmrv": 4.470000000000001,
+        "tau_tight_real": 0.5111111111111111,
+        "tau_coarse_real": 0.4222222222222222
+      },
+      "sim_prec_all10": {
+        "pearson_r": 0.48148778581588847,
+        "spearman_rho": 0.5272727272727272,
+        "kendall_tau": 0.3333333333333333,
+        "kendall_p": 0.21637345679012346,
+        "mmrv": 6.659999999999999,
+        "tau_tight_real": 0.4666666666666666,
+        "tau_coarse_real": 0.37777777777777777
+      },
+      "sim_gen_all10": {
+        "pearson_r": 0.7804610386321847,
+        "spearman_rho": 0.709090909090909,
+        "kendall_tau": 0.5555555555555555,
+        "kendall_p": 0.02860945767195767,
+        "mmrv": 3.5300000000000002,
+        "tau_tight_real": 0.6,
+        "tau_coarse_real": 0.6
+      },
+      "competitive_regime": {
+        "Active-8 (no floor)": {
+          "Average": {
+            "r": 0.5333495527238404,
+            "tau": 0.07142857142857142,
+            "p": 0.9048611111111111,
+            "mmrv": 5.1875
+          },
+          "Generalization": {
+            "r": 0.6826715899541214,
+            "tau": 0.2857142857142857,
+            "p": 0.39875992063492066,
+            "mmrv": 4.4125000000000005
+          },
+          "Precision": {
+            "r": 0.23224897561150948,
+            "tau": 0.0,
+            "p": 1.0,
+            "mmrv": 7.925000000000001
+          },
+          "LongHorizon": {
+            "r": 0.5876653371429913,
+            "tau": 0.07142857142857142,
+            "p": 0.9048611111111111,
+            "mmrv": 5.1875
+          },
+          "Memory": {
+            "r": 0.44839369748403446,
+            "tau": 0.21428571428571427,
+            "p": 0.5484126984126985,
+            "mmrv": 4.65
+          },
+          "Open": {
+            "r": 0.8126469844962185,
+            "tau": 0.07142857142857142,
+            "p": 0.9048611111111111,
+            "mmrv": 4.95
+          }
+        },
+        "Competitor-7 (no pi0.5/floor)": {
+          "Average": {
+            "r": -0.1776593663760864,
+            "tau": -0.23809523809523814,
+            "p": 0.5619047619047619,
+            "mmrv": 5.928571428571429
+          },
+          "Generalization": {
+            "r": 0.02720162761808123,
+            "tau": 0.04761904761904762,
+            "p": 1.0,
+            "mmrv": 5.042857142857143
+          },
+          "Precision": {
+            "r": -0.13322548671727916,
+            "tau": -0.23809523809523814,
+            "p": 0.5619047619047619,
+            "mmrv": 5.314285714285714
+          },
+          "LongHorizon": {
+            "r": -0.32454382404486926,
+            "tau": -0.23809523809523814,
+            "p": 0.5619047619047619,
+            "mmrv": 5.928571428571429
+          },
+          "Memory": {
+            "r": -0.17201449991577542,
+            "tau": -0.04761904761904762,
+            "p": 1.0,
+            "mmrv": 5.314285714285714
+          },
+          "Open": {
+            "r": -0.2664937147100779,
+            "tau": -0.23809523809523814,
+            "p": 0.5619047619047619,
+            "mmrv": 5.6571428571428575
+          }
+        }
+      },
+      "svd_top12_var_ratio": [
+        0.6375519749061745,
+        0.20033393275540853,
+        0.09844739830304572,
+        0.04358353227696188,
+        0.02008316175840938
+      ]
+    },
+    "simplerenv_2405_05941": {
+      "Pick Coke Can (Coarse)": {
+        "va": {
+          "full6": {
+            "r": 0.96,
+            "tau": 0.467,
+            "mmrv": 0.085
+          },
+          "top4": {
+            "r": 0.813,
+            "tau": 0.0,
+            "mmrv": 0.047
+          }
+        },
+        "vm": {
+          "full6": {
+            "r": 0.975,
+            "tau": 0.6,
+            "mmrv": 0.031
+          },
+          "top4": {
+            "r": 0.623,
+            "tau": 0.0,
+            "mmrv": 0.047
+          }
+        }
+      },
+      "Move Near (Coarse)": {
+        "va": {
+          "full6": {
+            "r": 0.886,
+            "tau": 0.867,
+            "mmrv": 0.111
+          },
+          "top4": {
+            "r": 0.945,
+            "tau": 1.0,
+            "mmrv": 0.0
+          }
+        },
+        "vm": {
+          "full6": {
+            "r": 0.856,
+            "tau": 0.867,
+            "mmrv": 0.111
+          },
+          "top4": {
+            "r": 0.875,
+            "tau": 1.0,
+            "mmrv": 0.0
+          }
+        }
+      },
+      "Open Drawer (Contact)": {
+        "va": {
+          "full6": {
+            "r": 0.63,
+            "tau": 0.467,
+            "mmrv": 0.303
+          },
+          "top4": {
+            "r": -0.112,
+            "tau": 0.0,
+            "mmrv": 0.38
+          }
+        },
+        "vm": {
+          "full6": {
+            "r": 0.983,
+            "tau": 1.0,
+            "mmrv": 0.0
+          },
+          "top4": {
+            "r": 0.995,
+            "tau": 1.0,
+            "mmrv": 0.0
+          }
+        }
+      },
+      "Close Drawer (Contact)": {
+        "va": {
+          "full6": {
+            "r": 0.613,
+            "tau": 0.467,
+            "mmrv": 0.321
+          },
+          "top4": {
+            "r": -0.351,
+            "tau": 0.0,
+            "mmrv": 0.222
+          }
+        },
+        "vm": {
+          "full6": {
+            "r": 0.771,
+            "tau": 0.6,
+            "mmrv": 0.123
+          },
+          "top4": {
+            "r": 0.644,
+            "tau": 0.333,
+            "mmrv": 0.13
+          }
+        }
+      },
+      "Open Drawer + Apple (Contact-LH)": {
+        "va": {
+          "full6": {
+            "r": 0.237,
+            "tau": 0.519,
+            "mmrv": 0.148
+          },
+          "top4": {
+            "r": -0.283,
+            "tau": -0.183,
+            "mmrv": 0.222
+          }
+        },
+        "vm": {
+          "full6": {
+            "r": 0.969,
+            "tau": 0.964,
+            "mmrv": 0.0
+          },
+          "top4": {
+            "r": 0.941,
+            "tau": 0.913,
+            "mmrv": 0.0
+          }
+        }
+      }
+    },
+    "viser_2605_06311": {
+      "octo_n4": {
+        "r": 0.9988,
+        "tau": 0.816,
+        "unique_sim_levels": 2
+      },
+      "openvla_n5": {
+        "r": 0.8496,
+        "tau": 0.6
+      },
+      "openvla_top3_active": {
+        "r": -0.5,
+        "tau": -0.333
+      },
+      "multi_policy_real_pairs": 0
+    },
+    "recipe_2606_10366": {
+      "sensitivity_profiles": {
+        "Real World": {
+          "Vision": 0.008,
+          "Layout": 0.679,
+          "Language": 0.241,
+          "Behavior": 1.0
+        },
+        "REALM (Isaac)": {
+          "Vision": 0.0,
+          "Layout": 0.644,
+          "Language": 0.473,
+          "Behavior": 1.0
+        },
+        "VLA-Arena (MuJoCo)": {
+          "Vision": 0.095,
+          "Layout": 1.0,
+          "Language": 0.031,
+          "Behavior": 0.297
+        },
+        "SIMPLER (Sapien)": {
+          "Vision": 0.54,
+          "Layout": 0.67,
+          "Language": 0.34,
+          "Behavior": null
+        }
+      },
+      "behavior_to_vision_ratio_real": 125.0,
+      "kendall_tau_vs_real": {
+        "VLA-Arena": {
+          "Vision": 0.0,
+          "Layout": 0.6,
+          "Language": 1.0,
+          "Behavior": 0.4
+        },
+        "SIMPLER": {
+          "Vision": 0.6,
+          "Layout": 0.2,
+          "Language": 0.2,
+          "Behavior": null
+        },
+        "REALM": {
+          "Vision": 0.4,
+          "Layout": 0.8,
+          "Language": 0.4,
+          "Behavior": 0.6
+        }
+      }
+    },
+    "p48_libero_dual_probe": {
+      "smolvla_k10": {
+        "libero_spatial": {
+          "R_clean": 45.0,
+          "R_vis": 50.0,
+          "R_phys": 60.0,
+          "s_v": -5.0,
+          "s_c": -15.0
+        },
+        "libero_object": {
+          "R_clean": 90.0,
+          "R_vis": 85.0,
+          "R_phys": 85.0,
+          "s_v": 5.0,
+          "s_c": 5.0
+        }
+      },
+      "smolvla_k1_mean8": {
+        "libero_spatial": {
+          "R_clean": 80.0,
+          "R_vis": 65.0,
+          "R_phys": 60.0,
+          "s_v": 15.0,
+          "s_c": 20.0
+        },
+        "libero_object": {
+          "R_clean": 95.0,
+          "R_vis": 80.0,
+          "R_phys": 90.0,
+          "s_v": 15.0,
+          "s_c": 5.0
+        }
+      },
+      "pi05_k10": {
+        "libero_spatial": {
+          "R_clean": 90.0,
+          "R_vis": 100.0,
+          "R_phys": 85.0,
+          "s_v": -10.0,
+          "s_c": 5.0
+        },
+        "libero_object": {
+          "R_clean": 100.0,
+          "R_vis": 100.0,
+          "R_phys": 95.0,
+          "s_v": 0.0,
+          "s_c": 5.0
+        }
+      },
+      "pi05_k1_zero": {
+        "libero_spatial": {
+          "R_clean": 90.0,
+          "R_vis": 95.0,
+          "R_phys": 90.0,
+          "s_v": -5.0,
+          "s_c": 0.0
+        },
+        "libero_object": {
+          "R_clean": 100.0,
+          "R_vis": 100.0,
+          "R_phys": 95.0,
+          "s_v": 0.0,
+          "s_c": 5.0
+        }
+      }
+    }
+  },
+  "meta_elo_2611_37509": {
+    "hidden_benchmark_table": {
+      "RoboDojo": {
+        "n_policies": 19,
+        "logloss_elo": 0.228,
+        "logloss_task_avg": 0.281,
+        "mae_elo": 3.9,
+        "mae_rosetta": 4.4,
+        "mae_task_avg": 9.8,
+        "pairwise_order_acc_pct": 85.0,
+        "pairwise_flip_rate_pct": 15.0
+      },
+      "RoboTwin": {
+        "n_policies": 14,
+        "logloss_elo": 0.511,
+        "logloss_task_avg": 0.598,
+        "mae_elo": 9.6,
+        "mae_rosetta": 8.0,
+        "mae_task_avg": 18.5,
+        "pairwise_order_acc_pct": 84.0,
+        "pairwise_flip_rate_pct": 16.0
+      },
+      "LIBERO": {
+        "n_policies": 19,
+        "logloss_elo": 0.249,
+        "logloss_task_avg": 0.248,
+        "mae_elo": 6.4,
+        "mae_rosetta": 5.5,
+        "mae_task_avg": 7.5,
+        "pairwise_order_acc_pct": 71.0,
+        "pairwise_flip_rate_pct": 29.0
+      },
+      "SimplerEnv": {
+        "n_policies": 9,
+        "logloss_elo": 0.585,
+        "logloss_task_avg": 0.613,
+        "mae_elo": 9.4,
+        "mae_rosetta": 10.1,
+        "mae_task_avg": 15.5,
+        "pairwise_order_acc_pct": 72.0,
+        "pairwise_flip_rate_pct": 28.0
+      }
+    },
+    "hidden_order_acc_range_pct": [
+      71.0,
+      85.0
+    ],
+    "hidden_flip_rate_range_pct": [
+      15.0,
+      29.0
+    ],
+    "llm_agent_residuals_vs_1d_elo": {
+      "Open": 12,
+      "Memory": 4,
+      "Precision": -7,
+      "LongHorizon": -9,
+      "cross_axis_span_pts": 21
+    },
+    "largest_misses": [
+      {
+        "policy": "OpenVLA-OFT",
+        "hidden_bench": "LIBERO",
+        "observed": 97.2,
+        "elo_pred": 58.3,
+        "err_pp": -38.9
+      },
+      {
+        "policy": "MolmoAct",
+        "hidden_bench": "SimplerEnv",
+        "observed": 75.2,
+        "elo_pred": 46.3,
+        "err_pp": -28.9
+      },
+      {
+        "policy": "SmolVLA",
+        "hidden_bench": "LIBERO",
+        "observed": 67.4,
+        "elo_pred": 92.2,
+        "err_pp": 24.8
+      },
+      {
+        "policy": "SmolVLA",
+        "hidden_bench": "RoboTwin 2.0",
+        "observed": 49.6,
+        "elo_pred": 26.9,
+        "err_pp": -22.7
+      }
+    ],
+    "openvla_oft_libero_vs_robodojo_elo_gap": 657,
+    "robodojo_top12_svd_pc1_pct": 63.8,
+    "robodojo_top12_svd_pc23_pct": 29.9
+  },
+  "liberopro2_2610_24587": {
+    "models": [
+      "OpenVLA-OFT",
+      "pi0.5",
+      "Anchor-Align",
+      "FastWAM",
+      "Cosmos Policy"
+    ],
+    "hold_winner": "Cosmos Policy",
+    "means": {
+      "Hold": {
+        "OpenVLA-OFT": 48.91,
+        "pi0.5": 92.73,
+        "Anchor-Align": 89.72,
+        "FastWAM": 94.47,
+        "Cosmos Policy": 98.17
+      },
+      "Retry": {
+        "OpenVLA-OFT": 23.79,
+        "pi0.5": 49.68,
+        "Anchor-Align": 44.86,
+        "FastWAM": 49.26,
+        "Cosmos Policy": 49.14
+      },
+      "Reset": {
+        "OpenVLA-OFT": 32.96,
+        "pi0.5": 74.53,
+        "Anchor-Align": 62.6,
+        "FastWAM": 69.73,
+        "Cosmos Policy": 74.63
+      },
+      "Composed20": {
+        "OpenVLA-OFT": 35.42,
+        "pi0.5": 41.62,
+        "Anchor-Align": 29.09,
+        "FastWAM": 24.2,
+        "Cosmos Policy": 39.75
+      },
+      "ComposedDyn16": {
+        "OpenVLA-OFT": 31.26,
+        "pi0.5": 40.79,
+        "Anchor-Align": 25.97,
+        "FastWAM": 24.23,
+        "Cosmos Policy": 35.35
+      }
+    },
+    "tau_hold_vs_reset_avg": 0.8,
+    "tau_hold_vs_composed20_avg": 0.0,
+    "tau_hold_vs_composed_dyn16": 0.0,
+    "mean_per_case_tau_composed": 0.231,
+    "composed_nonzero_n": 19,
+    "composed_strict_top1_flips": {
+      "count": 11,
+      "pct": 57.9,
+      "cases": [
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P08",
+        "P10",
+        "T01",
+        "T03",
+        "T04",
+        "T09",
+        "T10"
+      ]
+    },
+    "composed_tied_for_first": {
+      "count": 2,
+      "cases": [
+        "T05",
+        "T06"
+      ]
+    },
+    "composed_hold_winner_sole": {
+      "count": 6,
+      "pct": 31.6,
+      "cases": [
+        "P01",
+        "P02",
+        "P07",
+        "P09",
+        "T07",
+        "T08"
+      ]
+    },
+    "composed_pi05_strictly_beats_cosmos": 11,
+    "reset_strict_top1_flips": {
+      "count": 6,
+      "pct": 30.0,
+      "cases": [
+        "D01",
+        "D02",
+        "D05",
+        "D13",
+        "D14",
+        "D18"
+      ]
+    },
+    "reset_tied_for_first": {
+      "count": 1,
+      "cases": [
+        "D08"
+      ]
+    },
+    "reset_hold_winner_sole": {
+      "count": 13,
+      "cases": [
+        "D03",
+        "D04",
+        "D06",
+        "D07",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D15",
+        "D16",
+        "D17",
+        "D19",
+        "D20"
+      ]
+    },
+    "mean_per_case_tau_reset": 0.744,
+    "composed20_winner": "pi0.5",
+    "composed_dyn16_winner": "pi0.5"
+  },
+  "roboinf_2611_30555": {
+    "n_tasks": 8,
+    "mean_tr_minus_jr_pp": 35.47,
+    "max_tr_minus_jr_pp": 100.0,
+    "strict_pi05_vs_openwam_flips": 3,
+    "flip_details": [
+      [
+        "Shake bottle",
+        "c2c",
+        1.9,
+        99.0,
+        0.0,
+        100.0
+      ],
+      [
+        "Select switch",
+        "c2r",
+        61.8,
+        80.4,
+        1.0,
+        90.2
+      ],
+      [
+        "Transport via divider",
+        "c2c",
+        45.6,
+        100.0,
+        62.3,
+        92.1
+      ]
+    ],
+    "global_8cfg_tau_tr_vs_jr": 0.929,
+    "mean_per_task_tau_tr_vs_jr": 0.614,
+    "per_task": {
+      "Place bottle": {
+        "mean_tr_minus_jr": 3.4,
+        "max_tr_minus_jr": 10.6,
+        "tau_tr_vs_jr_8cfg": 1.0,
+        "strict_flips": []
+      },
+      "Shake bottle": {
+        "mean_tr_minus_jr": 87.0,
+        "max_tr_minus_jr": 100.0,
+        "tau_tr_vs_jr_8cfg": 0.278,
+        "strict_flips": [
+          {
+            "split": "c2c",
+            "pi05": [
+              1.9,
+              99.0
+            ],
+            "openwam": [
+              0.0,
+              100.0
+            ]
+          }
+        ]
+      },
+      "Orient fan": {
+        "mean_tr_minus_jr": 0.0,
+        "max_tr_minus_jr": 0.0,
+        "tau_tr_vs_jr_8cfg": 1.0,
+        "strict_flips": []
+      },
+      "Select switch": {
+        "mean_tr_minus_jr": 69.0,
+        "max_tr_minus_jr": 91.2,
+        "tau_tr_vs_jr_8cfg": 0.074,
+        "strict_flips": [
+          {
+            "split": "c2r",
+            "pi05": [
+              61.8,
+              80.4
+            ],
+            "openwam": [
+              1.0,
+              90.2
+            ]
+          }
+        ]
+      },
+      "Transport via divider": {
+        "mean_tr_minus_jr": 46.6,
+        "max_tr_minus_jr": 59.6,
+        "tau_tr_vs_jr_8cfg": 0.222,
+        "strict_flips": [
+          {
+            "split": "c2c",
+            "pi05": [
+              45.6,
+              100.0
+            ],
+            "openwam": [
+              62.3,
+              92.1
+            ]
+          }
+        ]
+      },
+      "Open laptop": {
+        "mean_tr_minus_jr": 3.4,
+        "max_tr_minus_jr": 6.0,
+        "tau_tr_vs_jr_8cfg": 0.691,
+        "strict_flips": []
+      },
+      "Sort blocks in order": {
+        "mean_tr_minus_jr": 9.4,
+        "max_tr_minus_jr": 13.9,
+        "tau_tr_vs_jr_8cfg": 0.909,
+        "strict_flips": []
+      },
+      "Press buttons in order": {
+        "mean_tr_minus_jr": 65.0,
+        "max_tr_minus_jr": 79.6,
+        "tau_tr_vs_jr_8cfg": 0.741,
+        "strict_flips": []
+      }
+    }
+  },
+  "statistical_power_2606_04233": {
+    "test_type": "task-stratified two-sample Wald test (one-sided alpha=0.05)",
+    "robodojo_real_pooled": "8/9 (88.9%)",
+    "robodojo_real_stratified": "8/9 (88.9%)",
+    "robodojo_pairs": [
+      {
+        "pair": "pi0.5 vs InternVLA-A1",
+        "diff_pp": 5.56,
+        "se_pool_pp": 3.15,
+        "se_strat_pp": 2.56,
+        "indist_pool": false,
+        "indist_strat": false
+      },
+      {
+        "pair": "InternVLA-A1 vs GalaxeaVLA (G0)",
+        "diff_pp": 2.78,
+        "se_pool_pp": 2.47,
+        "se_strat_pp": 1.87,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "pair": "GalaxeaVLA (G0) vs Xiaomi-Robotics-0",
+        "diff_pp": 0.56,
+        "se_pool_pp": 2.11,
+        "se_strat_pp": 1.83,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "pair": "Xiaomi-Robotics-0 vs X-VLA",
+        "diff_pp": 0.56,
+        "se_pool_pp": 1.97,
+        "se_strat_pp": 1.68,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "pair": "X-VLA vs GR00T-N1.7",
+        "diff_pp": 1.67,
+        "se_pool_pp": 1.64,
+        "se_strat_pp": 1.37,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "pair": "GR00T-N1.7 vs pi0",
+        "diff_pp": 0.0,
+        "se_pool_pp": 1.35,
+        "se_strat_pp": 1.22,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "pair": "pi0 vs StarVLA-alpha",
+        "diff_pp": 0.0,
+        "se_pool_pp": 1.35,
+        "se_strat_pp": 1.14,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "pair": "StarVLA-alpha vs Spirit v1.5",
+        "diff_pp": 1.11,
+        "se_pool_pp": 1.1,
+        "se_strat_pp": 0.96,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "pair": "Spirit v1.5 vs DM0",
+        "diff_pp": 0.56,
+        "se_pool_pp": 0.55,
+        "se_strat_pp": 0.53,
+        "indist_pool": true,
+        "indist_strat": true
+      }
+    ],
+    "simplerenv_top4_all4_pooled": "10/12 (83.3%)",
+    "simplerenv_top4_all4_stratified": "10/12 (83.3%)",
+    "simplerenv_top4_primary3_pooled": "8/9 (88.9%)",
+    "simplerenv_top4_primary3_stratified": "8/9 (88.9%)",
+    "simplerenv_pairs": [
+      {
+        "suite": "Pick Coke Can Top-4 (3 subtasks x S=25)",
+        "pair": "RT-1 (15%) vs RT-2-X",
+        "diff_pp": 1.33,
+        "se_pool_pp": 4.59,
+        "se_strat_pp": 4.38,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Pick Coke Can Top-4 (3 subtasks x S=25)",
+        "pair": "RT-2-X vs RT-1 (Conv)",
+        "diff_pp": 5.33,
+        "se_pool_pp": 5.29,
+        "se_strat_pp": 5.07,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Pick Coke Can Top-4 (3 subtasks x S=25)",
+        "pair": "RT-1 (Conv) vs RT-1-X",
+        "diff_pp": 9.33,
+        "se_pool_pp": 6.4,
+        "se_strat_pp": 6.08,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Drawer Open/Close Top-4 (2 subtasks x S=27)",
+        "pair": "RT-1 (Conv) vs RT-1 (15%)",
+        "diff_pp": 7.4,
+        "se_pool_pp": 7.13,
+        "se_strat_pp": 6.98,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Drawer Open/Close Top-4 (2 subtasks x S=27)",
+        "pair": "RT-1 (15%) vs RT-1-X",
+        "diff_pp": 16.65,
+        "se_pool_pp": 8.55,
+        "se_strat_pp": 8.33,
+        "indist_pool": false,
+        "indist_strat": false
+      },
+      {
+        "suite": "Drawer Open/Close Top-4 (2 subtasks x S=27)",
+        "pair": "RT-1-X vs RT-2-X",
+        "diff_pp": 14.85,
+        "se_pool_pp": 9.46,
+        "se_strat_pp": 9.11,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Move Near Top-4 (1 task x S=60)",
+        "pair": "RT-2-X vs RT-1 (Conv)",
+        "diff_pp": 10.0,
+        "se_pool_pp": 8.45,
+        "se_strat_pp": 8.45,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Move Near Top-4 (1 task x S=60)",
+        "pair": "RT-1 (Conv) vs RT-1 (15%)",
+        "diff_pp": 5.0,
+        "se_pool_pp": 8.9,
+        "se_strat_pp": 8.9,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Move Near Top-4 (1 task x S=60)",
+        "pair": "RT-1 (15%) vs RT-1-X",
+        "diff_pp": 13.3,
+        "se_pool_pp": 9.04,
+        "se_strat_pp": 9.04,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Open Top Drawer & Place Apple Top-4 (1 task x S=27)",
+        "pair": "RT-1-X vs RT-1 (Conv)",
+        "diff_pp": 22.2,
+        "se_pool_pp": 12.05,
+        "se_strat_pp": 12.05,
+        "indist_pool": false,
+        "indist_strat": false
+      },
+      {
+        "suite": "Open Top Drawer & Place Apple Top-4 (1 task x S=27)",
+        "pair": "RT-1 (Conv) vs RT-1 (15%)",
+        "diff_pp": 0.0,
+        "se_pool_pp": 10.57,
+        "se_strat_pp": 10.57,
+        "indist_pool": true,
+        "indist_strat": true
+      },
+      {
+        "suite": "Open Top Drawer & Place Apple Top-4 (1 task x S=27)",
+        "pair": "RT-1 (15%) vs RT-2-X",
+        "diff_pp": 11.1,
+        "se_pool_pp": 9.01,
+        "se_strat_pp": 9.01,
+        "indist_pool": true,
+        "indist_strat": true
+      }
+    ],
+    "viser_n10_mde_pp": 36.8,
+    "liberopro2_n160_mde_pp": 9.2
+  }
+}
