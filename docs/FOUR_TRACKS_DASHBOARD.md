@@ -13,7 +13,7 @@
 | **第一波（1 月 · Main）** | **ICML 2027 Main Track** | 摘要 2027-01-14 / 全文 2027-01-22 | **🔒 SAC 终审绿灯封版（2 篇 Main 只读保护区）**：<br>① **Idea ⑥ `One Step Is Better Than Ten`**（`commit 5dcf711`，`ideas/idea06_flow_tts/manuscript_icml2027/main.pdf`，720 对 3-Seed `K2_zero 86.94%` vs `K10 80.56%`, `+6.39 pp, p=1.64×10⁻⁵`）；<br>② **Idea ② `Ada-RTC / Flow-Stitch`**（`commit 77d7f31`，`ideas/idea02_adartc/manuscript_icml2027_official/main.pdf`，L40S FP32 公平 `Online-d PI-RTC` `starv=0` 等权 `n=240`：`20Hz 72.1%` vs `PI-RTC 30.8% (+41.3 pp)` & `Vanilla 62.1% (+10.0 pp)`；`10Hz 79.2%` vs `PI-RTC 60.4% (+18.8 pp)` & `Vanilla 72.1% (+7.1 pp)`）。 |
 | **第一波（1 月 · Position）** | **ICML 2027 Position Track** | 摘要 2027-01-14 / 全文 2027-01-22 | **🔒 SAC 终审绿灯封版（0-GPU 只读保护区）**：**`BENCH-01 Position`**（`commit 7a67d0a`，`experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf`，8 套官方 arXiv 源码法医审计；已剥离证伪的 DAFC 探针方法线与不显著 `n=10 OLS w_Prec`）。 |
 | **第二波（3 月）** | **IROS 2027** | 2027-03-01 *(PaperPlaza)* | **⚠️ `L3 待返工整改`（冻结 GPU，已摘除旧版虚假 Ready 标签）**：Idea ③ `TV-SCP / Conformal-Recovery` 经 SAC 法医预审检出 4 项硬伤（非官方 `IEEEtran` 模板、闭环 `vs Vanilla +3.75 pp, p=0.3915 n.s.`、`π0.5 Flow-Only AUROC=0.2214` 反向、`Early-Stop` 闭环误杀 `12.39%`），本轮 0 GPU 投入，ICML 后按整改方案重做。 |
-| **第三波（Wave 2）** | **CoRL / ICCV / RSS 2027** | 2027 Q2 | **🟠 `L1` 30 分钟零训练排雷**：`FRONTIER-03`（`SimpleVLA-RL SFT vs RL × LIBERO-CF` 获批快速排雷；原 `FRONTIER-02 GEO-01` 已于 `P80` 诚实自证伪止损降级 `⛔ L0`，当前 `L4=0`）。 |
+| **第三波（Wave 2）** | **CoRL / ICCV / RSS 2027** | 2027 Q2 | **⛔ 前沿三线全部排雷清零（`L4=0`）**：`FRONTIER-01 (P74)`、`FRONTIER-02 (P80)`、`FRONTIER-03 (P81)` 均已通过低成本预注册实测诚实证伪止损（零续训算力浪费），后续新题严格经 `Veto 1–4` 筛选后再开卡。 |
 
 ---
 
@@ -33,9 +33,9 @@
 ## 三、同期并行探索线真实收口记录（去夸大、全透明）
 
 - **🔒 ICML 2027 Position Track 绿灯封版**：`BENCH-01 Position`（`commit 7a67d0a`，0-GPU 8 套官方源码审计）；同步记录其 DAFC 低摩擦探针方法线已在 `P69 (N=20)` 实测证伪止损。
-- **🟠 待验前沿（30 分钟零训练排雷）**：`FRONTIER-03`（`SimpleVLA-RL SFT vs RL × LIBERO-CF` 获批 30min 零训练验真；当前 `L4=0`）。
 - **🟡 熔断暂停 / 冻结储备**：`VAL-01`（P72 `Can` 真 RGB 外力脉冲 `+0.84 pp` 未达 `+7 pp` 门禁且 `EEF40N -10 pp`，已熔断停卡并砍除 `DRG` 选模线）、`RUA-03`（冻结储备，待修清基线键名 Bug）。
-- **⛔ 诚实证伪 / 无效实验冻结（20/35 全员停卡沉底）**：
+- **⛔ 诚实证伪 / 无效实验冻结（21/35 全员停卡沉底）**：
+  - `FRONTIER-03 (VLARL-01)`（`P81` 44 分钟零训练排雷：`RLinf-Pi05-PPO` 在官方 `LIBERO-CF` 上 `F.Succ 43.3% → 50.0% (+6.67 pp, p=0.289)` 方向与语义剥离假说相反，零续训浪费，详见 `FALS-19`）；
   - `FRONTIER-02 (GEO-01)`（`P80` 公开 16 项 LIBERO × 6 架构自证伪：Veto 1 缓存 $z(0)$ 同义反复、静态绝对误差 `289–505 mm` 压倒时间漂移、`shadow_on/off < 0.03 mm` 证伪阴影假说、零特权闭环 `5.56% vs 16.67%`，详见 `FALS-18`）；
   - `RUA-02`（`P78/P79` 零特权真 RGB-D 双基座终检：`Qwen3-4B 40.7%` / `Qwen3-8B 63.9%` 显著落后于 0-LLM `analytic_orth_oracle 89.8%` 与 `fixed_orth_2_view 83.3%`）；
   - `FRONTIER-01 (RUA-04)`（`P74` `cei_ours 22.22%` vs `full_history 19.44% (+2.78 pp < +12 pp)`，且被 `stateless 36.11%` 反超）；
