@@ -1,0 +1,561 @@
+{
+  "updated_at": "2026-12-09 18:45 CST",
+  "summary": {
+    "description": "auto-research 2025–2026 全量文献调研台账（含本地校验 PDF 精读库 + 2026 顶会中稿 + OpenReview 2026 未中/撤稿宝藏 + arXiv 2607–2612 新预印本 + 2026 跨界源论文）",
+    "local_pdf_verified": 17,
+    "new_2026_scanned": 50
+  },
+  "search_traces": [
+    {
+      "id": "TRACE-01",
+      "date": "2026-12-08",
+      "scope": "2025–2026 RSS / CoRL 基础痛点建库（首批精读库）",
+      "queries": [
+        "RSS 2025 / CoRL 2025 / arXiv 2026 robot policy evaluation, DSRL, RoboMonkey, FAST, RTC, FAIL-Detect, Fabrica, ReinFlow, A2A, RACE"
+      ],
+      "hit_count": 17,
+      "conclusion": "下载并经 arXiv Official API 校验 17 篇核心 PDF（2025 占 11 篇、2026 占 6 篇），产出 REF-01~10 与 VAL-01/02。"
+    },
+    {
+      "id": "TRACE-02",
+      "date": "2026-12-09",
+      "scope": "ICLR 2026 & NeurIPS 2026 具身/VLA/RL 中稿 + OpenReview 2026 未中/撤稿/Desk-Reject 宝藏",
+      "queries": [
+        "site:openreview.net ICLR 2026 robot manipulation VLA / reinforcement learning / Oral / Spotlight",
+        "site:openreview.net ICLR 2026 Withdrawn / Reject / Desk Rejected VLA / diffusion policy / flow matching",
+        "site:openreview.net NeurIPS 2026 robot manipulation VLA / flow policy / GeCO / MapPolicy"
+      ],
+      "hit_count": 15,
+      "conclusion": "捕获 8 篇 2026 中稿（含 VAL-01/02 必引近邻 Contractive Diffusion Policies & FINO）+ 7 篇 OpenReview 未中/撤稿宝藏（DFMP Desk Reject、Discrete Diffusion VLA Reject、GateFlow、UAOR/AWARE 等）。"
+    },
+    {
+      "id": "TRACE-03",
+      "date": "2026-12-09",
+      "scope": "RSS 2026 (悉尼 210 篇) & CoRL 2026 (奥斯汀 687 篇) 最新前沿与红海排查",
+      "queries": [
+        "RSS 2026 accepted papers / best paper / oral / spotlight manipulation VLA tactile bimanual",
+        "CoRL 2026 accepted papers / oral / spotlight real-world RL / VLA / tactile / dexterous / WAM"
+      ],
+      "hit_count": 15,
+      "conclusion": "锁定 RSS'26 三大最佳论文（FlashSAC, NeuralActuator, Muninn）与 CoRL'26 Oral（π0.7, RoboTTT, DreamZero, Play2Perfect, FPO++, PACE, CompVLA, EXPO-FT）；确认 Naive VLA Scaling 与纯视觉桌面抓放已成绝对红海。"
+    },
+    {
+      "id": "TRACE-04",
+      "date": "2026-12-09",
+      "scope": "arXiv 2026 下半年（2607–2612）最新预印本：系统权衡 / 非传统范式 / 基准批判",
+      "queries": [
+        "site:arxiv.org 2607..2612 vision-language-action quantization offloading edge latency frequency",
+        "site:arxiv.org 2607..2612 sensorless motor current active probing TTT program synthesis memory robot",
+        "site:arxiv.org 2607..2612 LIBERO SimplerEnv benchmark flaw critique illusion shortcut freezing VLA"
+      ],
+      "hit_count": 15,
+      "conclusion": "挖出 15 篇 2026 下半年新预印本，含 4 篇强力基准批判（Faster and Better? 22 个 Bug、VLALagBench、One Look Is All You Need、The Illusion of Success 冻结陷阱）及端边/无传感器触觉新脉络。"
+    },
+    {
+      "id": "TRACE-05",
+      "date": "2026-12-09",
+      "scope": "2026 跨学科降维打击（MLSys / ICLR / ICML / NeurIPS 2026 LLM系统、扩散理论、气象数据同化、共形子图、能量计算）",
+      "queries": [
+        "ICLR/MLSys/ICML/NeurIPS 2026 speculative flow matching, KV cache head stability, spectral attention steering",
+        "2026 diffusion forcing data assimilation, Koopman Kalman, compact conformal subgraphs, equilibrium propagation",
+        "跨界撞车核验：RNE / ForcingDAS / SEKA / FlexiCache / Prophet / FlowCast / RAM in robot manipulation"
+      ],
+      "hit_count": 10,
+      "conclusion": "确认 ForcingDAS、RNE、FlexiCache、SEKA、Prophet、FlowCast、RAM 等 10 项 2026 跨界机制在机器人操作界近乎空白，直接催生 WILD-07 / WILD-08 / WILD-09。"
+    }
+  ],
+  "next_unexplored_gaps": [
+    "CVPR 2026 & ECCV 2026：3D 几何/动态重建/手物交互（HOI）与零样本可供性迁移到操作策略的未中与中稿文",
+    "ICRA 2026 / IROS 2026：硬件控制、低成本舵机系统、柔性体/线缆/布料操作的物理约束与安全控制",
+    "OpenReview CoRL 2026 & NeurIPS 2026 Rejected/Withdrawn 专项深挖（目前主要深挖了 ICLR 2026 OpenReview）",
+    "LLM/推理系统 2026 边缘显存压缩专题：极低比特 KV、异步 CPU-GPU 流水线、硬件级弹性降频与机器人动力学结合"
+  ],
+  "entries": [
+    {
+      "id": "2604.04539",
+      "year": 2026,
+      "venue": "RSS 2026 Best Paper",
+      "category": "venue_2026",
+      "title": "FlashSAC: Fast and Stable Off-Policy Reinforcement Learning for High-Dimensional Robot Control",
+      "tldr": "RSS 2026 最佳论文：权重/特征/梯度范数约束 + 低更新比，首次让 Off-Policy SAC 在高维灵巧手/人形控制上比 PPO 更快更稳。",
+      "gap_or_insight": "高维连续控制仍依赖超参稳 Critic，在真机观测噪声与异步延迟下缺乏显式安全捕获保障。"
+    },
+    {
+      "id": "2607.11734",
+      "year": 2026,
+      "venue": "RSS 2026 Best Systems Paper",
+      "category": "venue_2026",
+      "title": "NeuralActuator: Neural Actuation Modeling for Robot Dynamics and External Force Perception",
+      "tldr": "RSS 2026 最佳系统论文：用低成本舵机位置/电流/电压/温度遥测经可微仿真反推三维外力与堵转，零物理力传感器。",
+      "gap_or_insight": "黏滑摩擦跃变与个体热漂移下精度退化；与 WILD-04 形成直接近邻，需差异化切口。"
+    },
+    {
+      "id": "RSS26-Muninn",
+      "year": 2026,
+      "venue": "RSS 2026 Best Student Paper",
+      "category": "venue_2026",
+      "title": "Muninn: Your Trajectory Diffusion Model But Faster",
+      "tldr": "RSS 2026 最佳学生论文：免重训轨迹扩散动态缓存包装器，在严格概率偏差界内提速高达 4.6×。",
+      "gap_or_insight": "理论界只保贴近原扩散教师，不保证任务级绝对物理安全，OOD 下校准界失效。"
+    },
+    {
+      "id": "2512.15692",
+      "year": 2026,
+      "venue": "RSS 2026 Plenary Oral",
+      "category": "venue_2026",
+      "title": "mimic-video: Video-Action Models for Generalizable Robot Control Beyond VLAs",
+      "tldr": "用视频生成模型替代静态图文 VLM 作物理动力学先验再接流匹配逆动力学，样本效率超传统 VLA 10 倍。",
+      "gap_or_insight": "单视角视频先验存在严重遮挡与 3D 深度盲区。"
+    },
+    {
+      "id": "2602.01067",
+      "year": 2026,
+      "venue": "RSS 2026 Accepted",
+      "category": "venue_2026",
+      "title": "A Systematic Study of Data Modalities and Strategies for Co-training Large Behavior Models for Robot Manipulation",
+      "tldr": "TRI+清华 4,000 小时数据 89 策略大实证：纯机器人微调破坏 VLM 空间推理，离散动作 token 与标准 CoT 无统计收益。",
+      "gap_or_insight": "实锤“Naive VLA Scaling”已成红海，必须转向物理动力学/闭环反馈/系统权衡新切口。"
+    },
+    {
+      "id": "2603.05687",
+      "year": 2026,
+      "venue": "RSS 2026 Accepted",
+      "category": "venue_2026",
+      "title": "Contact-Grounded Policy: Dexterous Visuotactile Policy with Generative Contact Grounding (CGP)",
+      "tldr": "联合生成状态与期望触觉的耦合轨迹，通过接触一致性映射驱动底层柔顺控制器。",
+      "gap_or_insight": "强绑定特定触觉硬件型号，换皮肤或磨损后无法零样本迁移。"
+    },
+    {
+      "id": "2604.15483",
+      "year": 2026,
+      "venue": "CoRL 2026 Oral",
+      "category": "venue_2026",
+      "title": "pi0.7: A Steerable Generalist Robotic Foundation Model with Emergent Capabilities",
+      "tldr": "Physical Intelligence CoRL'26 Oral：多样上下文条件化避免异构数据平均退化，涌现自然语言实时纠偏与吃失败数据涨点。",
+      "gap_or_insight": "重度依赖闭源数据规模，高频强接触闭环仍偏视觉语义而非力矩闭环。"
+    },
+    {
+      "id": "2607.15275",
+      "year": 2026,
+      "venue": "CoRL 2026 Oral",
+      "category": "venue_2026",
+      "title": "RoboTTT: Context Scaling for Robot Policies",
+      "tldr": "NVIDIA & Stanford CoRL'26 Oral：推理期 TTT 快权重将策略上下文扩至 8,000 步（5 分钟）而延迟恒定。",
+      "gap_or_insight": "8K 预训练极贵、仍无法根除 OOD 崩坏；反向启发 WILD-06「桌面即显存」零长上下文思路。"
+    },
+    {
+      "id": "2602.15922",
+      "year": 2026,
+      "venue": "CoRL 2026 Oral",
+      "category": "venue_2026",
+      "title": "World Action Models are Zero-shot Policies (DreamZero)",
+      "tldr": "14B 视频扩散联合建模未来视频与动作块，7Hz 闭环真机零样本泛化超 VLA 2 倍以上。",
+      "gap_or_insight": "视频先验易出现夹爪形态幻觉（morphing），且 7Hz 对强动态接触偏慢。"
+    },
+    {
+      "id": "2606.26428",
+      "year": 2026,
+      "venue": "CoRL 2026 Oral / Best Paper Finalist",
+      "category": "venue_2026",
+      "title": "Play2Perfect: What Matters in Dexterous Play Pretraining for Precise Assembly?",
+      "tldr": "无任务多指“把玩（Play）”RL 预训练打破 0.5mm 精密装配稀疏奖励冷启动僵局，零样本 Sim-to-Real。",
+      "gap_or_insight": "仅限短程原子装配，缺少多件长程顺序与异常恢复记忆。"
+    },
+    {
+      "id": "2610.16308",
+      "year": 2026,
+      "venue": "CoRL 2026 Oral",
+      "category": "venue_2026",
+      "title": "PACE: Temporal-Role Tactile Conditioning for Chunk-Based Insertion Policies",
+      "tldr": "将触觉按“时间角色”拆分为持久状态、突发事件快速纠偏与后果预测三路协同，打破 Chunk 开环碰撞滞后。",
+      "gap_or_insight": "仅测离线模仿插入，且物体在手累积滑移倾角仍可导致局部事件纠偏失效。"
+    },
+    {
+      "id": "2604.06589",
+      "year": 2026,
+      "venue": "CoRL 2026 Spotlight",
+      "category": "venue_2026",
+      "title": "BiDexGrasp: Coordinated Bimanual Dexterous Grasps across Object Geometries and Sizes",
+      "tldr": "6,351 物体 950 万组双臂灵巧抓姿库与尺寸自适应协同生成框架。",
+      "gap_or_insight": "聚焦静态抓起，未覆盖抓后双臂动态交接、工具使用与滑移重抓。"
+    },
+    {
+      "id": "2609.23614",
+      "year": 2026,
+      "venue": "CoRL 2026 Accepted",
+      "category": "venue_2026",
+      "title": "CompVLA: A Variable Compliance Vision-Language-Action Model for Contact-rich Manipulation",
+      "tldr": "为 VLA 增加并行柔顺专家输出时变对角刚度与虚拟位移，实现语言条件下的方向性变阻抗控制。",
+      "gap_or_insight": "视觉参考位姿若初始偏大，变刚度专家无法弥补几何未对准。"
+    },
+    {
+      "id": "2605.25477",
+      "year": 2026,
+      "venue": "CoRL 2026 Accepted",
+      "category": "venue_2026",
+      "title": "EXPO-FT: Sample-Efficient Reinforcement Learning Finetuning for Vision-Language-Action Models",
+      "tldr": "冻结 VLA + 轻量 Edit Actor 残差 + Q 值优选动作块，真机 19 分钟交互推至 30/30 全成功。",
+      "gap_or_insight": "重度依赖人工任务成功检测与手动复位，且大 VLA 在线延迟需额外异步补偿。"
+    },
+    {
+      "id": "2609.06009",
+      "year": 2026,
+      "venue": "CoRL 2026 Accepted",
+      "category": "venue_2026",
+      "title": "WHIRL: Intervention-Aware World Models with Real-World RL",
+      "tldr": "用人类接管信号训练世界模型风险惩罚头，实现 16-DoF 真机安全在线 RL。",
+      "gap_or_insight": "可与低成本无传感器触觉风险信号结合减少人类保姆式接管。"
+    },
+    {
+      "id": "2603.15789",
+      "year": 2026,
+      "venue": "ICLR 2026 Accepted",
+      "category": "venue_2026",
+      "title": "OmniReset: Emergent Dexterity via Diverse Resets and Large-Scale Reinforcement Learning",
+      "tldr": "成功态邻域多样化复位 + 64K 并行 PPO，免复杂 reward shaping 自然涌现灵巧操作与失败自救。",
+      "gap_or_insight": "依赖大规模仿真复位，真机/跨任务场景难以直接暴力复位 64K 环境。"
+    },
+    {
+      "id": "2602.18117",
+      "year": 2026,
+      "venue": "ICLR 2026 Accepted",
+      "category": "venue_2026",
+      "title": "FINO: Flow Matching with Injected Noise for Offline-to-Online Reinforcement Learning",
+      "tldr": "离线阶段向流匹配注入可控噪声 + 熵引导采样，缓解离线转在线 RL 探索受限。",
+      "gap_or_insight": "VAL-02 必引近邻护城河：FINO 注入各向同性噪声，未刻画瓶颈雅可比零空间坍缩与方向性补齐。"
+    },
+    {
+      "id": "2601.00898",
+      "year": 2026,
+      "venue": "ICLR 2026 Accepted",
+      "category": "venue_2026",
+      "title": "DIPOLE: Dichotomous Diffusion Policy Optimization",
+      "tldr": "提出二分扩散策略结构，在不毁坏多模态表达力前提下解决扩散策略 RL 梯度不稳定。",
+      "gap_or_insight": "针对优化稳定性，未针对瓶颈方向性零空间或离线选模。"
+    },
+    {
+      "id": "2601.01003",
+      "year": 2026,
+      "venue": "ICLR 2026 Accepted",
+      "category": "venue_2026",
+      "title": "Contractive Diffusion Policies: Robust Action Diffusion via Contractive Score-Based Sampling with Differential Equations",
+      "tldr": "向动作扩散采样 ODE 引入收缩性约束，抑制少步离散化与 score 估计误差累积。",
+      "gap_or_insight": "VAL-01 必引近邻护城河：约束的是动作生成 ODE 采样收缩，而非环境物理状态空间的法向恢复导数 ∂π/∂s 与零仿真选模 TRS。"
+    },
+    {
+      "id": "2601.21251",
+      "year": 2026,
+      "venue": "ICLR 2026 Accepted",
+      "category": "venue_2026",
+      "title": "SMP: Abstracting Robot Manipulation Skills via Mixture-of-Experts Diffusion Policies",
+      "tldr": "扩散策略结合粘性稀疏 MoE 路由，将多任务动作分解为正交技能基并降推理开销。",
+      "gap_or_insight": "可与离散流匹配组合用于双臂阶段角色锁定。"
+    },
+    {
+      "id": "2510.01068",
+      "year": 2026,
+      "venue": "ICLR 2026 Accepted",
+      "category": "venue_2026",
+      "title": "GPC: Compose Your Policies! Improving Diffusion-based or Flow-based Robot Policies via Test-time Distribution-level Composition",
+      "tldr": "免训练测试时对多异构扩散/流策略的 score 做凸组合与搜索，跨架构取长补短。",
+      "gap_or_insight": "凸组合多策略在瓶颈零空间外仍无法覆盖共缺方向。"
+    },
+    {
+      "id": "2602.12063",
+      "year": 2026,
+      "venue": "ICLR 2026 Accepted",
+      "category": "venue_2026",
+      "title": "VLAW: Iterative Co-Improvement of Vision-Language-Action Policy and World Model",
+      "tldr": "VLA 策略与动作条件视频世界模型双向共生迭代，用真机 rollout 精修世界模型再合成数据反哺。",
+      "gap_or_insight": "受限于视频世界模型接触物理幻觉与真机迭代周期。"
+    },
+    {
+      "id": "2603.17834",
+      "year": 2026,
+      "venue": "NeurIPS 2026 Accepted",
+      "category": "venue_2026",
+      "title": "GeCO: Generative Control as Optimization: Time Unconditional Flow Matching for Adaptive and Robust Robotic Control",
+      "tldr": "将流匹配改写为时间无关稳态优化场，简单状态早停加速、复杂接触自动多步精修并自带 OOD 检测。",
+      "gap_or_insight": "极具启发！与 Prophet 最优停时思路形成连续/离散镜像。"
+    },
+    {
+      "id": "2508.20072",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Rejected)",
+      "category": "rejected_2026",
+      "title": "Discrete Diffusion VLA: Bringing Discrete Diffusion to Action Decoding in Vision-Language-Action Policies",
+      "tldr": "统一 Transformer 内将离散动作块做离散扩散，实现“先解高置信维度 + 迭代纠错”。",
+      "gap_or_insight": "【已核实拒稿原因】AC 指出 LIBERO 表 1 漏比最强基线 OpenVLA-OFT (97.2%) 致公平性争议；核心思路干净，直接启发 WILD-09！"
+    },
+    {
+      "id": "OR26-DFMP",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Desk Rejected)",
+      "category": "rejected_2026",
+      "title": "From Tokens to Actions: Discrete Flow Matching for Visuomotor Policy Learning (DFMP)",
+      "tldr": "Deepak Pathak 团队用连续时间马尔可夫链（CTMC）构建离散流匹配动作策略，兼顾多模态、少步采样与离散结构。",
+      "gap_or_insight": "【未中原因】形式 Desk Rejected（非学术否决）！在离散-连续混杂动作与双臂模态切换上尚未形成竞争壁垒，直接启发 WILD-09。"
+    },
+    {
+      "id": "OR26-GateFlow",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Withdrawn)",
+      "category": "rejected_2026",
+      "title": "GateFlow: Mitigating Shortcut Learning in VLA Models via Gated Flow Matching",
+      "tldr": "用观测-动作表征间的 Wasserstein 传输距离做梯度门控，抑制流匹配 VLA 的视觉捷径学习。",
+      "gap_or_insight": "【撤稿启发】批内 Wasserstein 距离对尺度敏感；但把“传输差异”改作在线 RL 探索/安全接管信号极具潜力。"
+    },
+    {
+      "id": "2602.18020",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Withdrawn → AWARE)",
+      "category": "rejected_2026",
+      "title": "UAOR / AWARE: Uncertainty-aware Observation Reinjection for Vision-Language-Action Models",
+      "tldr": "免训练按动作熵（Action Entropy）检测 VLA 深层视觉接地衰减，动态把关键观测重注入 FFN。",
+      "gap_or_insight": "【撤稿启发】纯推理启发式缺深层机理消融；动作熵可作为快/慢分层或弹性卸载唤醒触发器。"
+    },
+    {
+      "id": "2602.03793",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Withdrawn)",
+      "category": "rejected_2026",
+      "title": "BridgeV2W: Bridging Video Generation Models to Embodied World Models via Embodiment Masks",
+      "tldr": "通过 URDF 与相机标定渲染像素对齐的具身掩码注入视频模型，解决跨单/双臂构型错位。",
+      "gap_or_insight": "【撤稿启发】依赖精确标定且柔体难渲染；但极适合做跨视角/跨构型离线反事实视频扩增。"
+    },
+    {
+      "id": "2507.01424",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Withdrawn)",
+      "category": "rejected_2026",
+      "title": "TriVLA: Triple-System Unified VLA with Episodic World Modeling",
+      "tldr": "在快慢双系统外叠加 System 3 视频扩散情景世界模型提供时空演化先验。",
+      "gap_or_insight": "【撤稿启发】三系统叠加延迟过高；若蒸馏为只预测接触事件跳变的轻量隐预测器可大降开销。"
+    },
+    {
+      "id": "OR26-ReLAM",
+      "year": 2026,
+      "venue": "ICLR 2026 Withdrawn → ICML 2026 Accepted",
+      "category": "rejected_2026",
+      "title": "ReLAM: Learning Anticipation Model for Rewarding Visual Robotic Manipulation",
+      "tldr": "用图像关键点空间距离训练预期模型，从无动作视频自动产出稠密视觉进度奖励与子目标。",
+      "gap_or_insight": "【逆袭案例】ICLR 撤稿补强遮挡与 VLM 奖励对照后中稿 ICML 2026，印证 OpenReview 撤稿池的高含金量。"
+    },
+    {
+      "id": "2608.15502",
+      "year": 2026,
+      "venue": "arXiv 2026.08 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "EcoVLA: Energy-Efficient Device-Edge Co-Inference for VLAs under Real-Time Constraints",
+      "tldr": "20Hz 实时约束下毫秒级动态选择 VLA 端-边协同切分卸载方案，能效最高提升 236%。",
+      "gap_or_insight": "可与 WILD-01 弹性物理减速结合，放宽刚性 20Hz 约束换取更高无损精度。"
+    },
+    {
+      "id": "2609.12075",
+      "year": 2026,
+      "venue": "arXiv 2026.09 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "Robion: Efficient Vision-Language-Action Management and Serving for Robot Factories",
+      "tldr": "单卡双 CUDA Stream + 动态 SM 配额隔离解耦 VLM 与 ADiT，多机器人 SLO 达标率 98%+。",
+      "gap_or_insight": "按计算截止时间调度，尚未耦合“物理碰撞危险度/接触刚度”抢占权重。"
+    },
+    {
+      "id": "2610.02666",
+      "year": 2026,
+      "venue": "arXiv 2026.10 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "CHASE-VLA: Post-Training Quantization with Chunk-Aware Scale Estimation",
+      "tldr": "复用上一轮 Action Chunk 未来后缀动态估计扩散动作头激活尺度，实现全 W4A4 量化且 π0.5 LIBERO 97.3%。",
+      "gap_or_insight": "非平滑接触突变时历史 Chunk 尺度估计可能滞后；是 WILD-01 必比的强量化基线！"
+    },
+    {
+      "id": "2610.21389",
+      "year": 2026,
+      "venue": "arXiv 2026.10 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "Fast-VLA: You Only Think Once for Robot Manipulation",
+      "tldr": "每回合仅首帧跑一次 4B VLM 生成静态 KV 任务记忆，后续纯轻量 Actor 高频查表提速 10–17×。",
+      "gap_or_insight": "环境中途动态变动会令静态首帧 KV 失效，需事件触发唤醒；启发 WILD-02。"
+    },
+    {
+      "id": "2610.25961",
+      "year": 2026,
+      "venue": "arXiv 2026.10 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "PaceVLA: Adaptive Temporal Action Quantization in Vision-Language-Action Models",
+      "tldr": "多时间粒度动作解码器 + 上下文路由，自由空间粗步快移、接触处细步精操。",
+      "gap_or_insight": "印证“动作时间弹性”极具顶会潜力，也是 WILD-01 的绝佳搭档/对照基线。"
+    },
+    {
+      "id": "2607.03529",
+      "year": 2026,
+      "venue": "arXiv 2026.07 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "Current as Touch: Proprioceptive Contact Feedback for Compliant Dexterous Manipulation",
+      "tldr": "零外接触觉/力传感，直接用电机电流与关节误差序列感知接触力并输出 PD 柔顺位置。",
+      "gap_or_insight": "与 NeuralActuator 一同提醒 WILD-04 需聚焦“1-Bit 极简事件主动微脉冲”差异化。"
+    },
+    {
+      "id": "2607.18231",
+      "year": 2026,
+      "venue": "arXiv 2026.07 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "FM-VLA: Force-based Memory for Vision-Language-Action Models in Contact-Rich Manipulation",
+      "tldr": "用 VAE 把高频力/力矩历史压成紧凑记忆 Token 注入动作专家，突破纯视觉接触盲区。",
+      "gap_or_insight": "依赖力传感器；若换用电机电流估计即可零硬件落地。"
+    },
+    {
+      "id": "2609.12541",
+      "year": 2026,
+      "venue": "arXiv 2026.09 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "AGP: Agent as Policy for Robotic Manipulation",
+      "tldr": "零权重训练，让多模态代码代理在线写并改控制代码，靠物理反馈闭环自纠。",
+      "gap_or_insight": "代码原语在高频强接触柔顺任务上显刚性，适合作为外环架构师。"
+    },
+    {
+      "id": "2611.28308",
+      "year": 2026,
+      "venue": "arXiv 2026.11 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "PEA: Probing Invisible Actuation Shifts for Test-Time Calibration of Visuomotor Policies",
+      "tldr": "开局极短单轴主动探测动作，闭式辨识首帧图像不可见的增益/延迟/负载偏移并实时补偿冻结 VLA。",
+      "gap_or_insight": "直击“首帧不可见物理偏移”，证明主动探测是极佳反常识工具！"
+    },
+    {
+      "id": "2612.07122",
+      "year": 2026,
+      "venue": "arXiv 2026.12 Preprint",
+      "category": "preprint_2026_h2",
+      "title": "Same Look, Different Physics: Active Online Physical Identification (AP-SysID)",
+      "tldr": "面对外观完全相同但质量/摩擦不同的物体，通过主动物理试探在线辨识隐含动力学参数。",
+      "gap_or_insight": "从信息论打破“看图就能预测一切动作”的纯视觉教条。"
+    },
+    {
+      "id": "2609.37771",
+      "year": 2026,
+      "venue": "arXiv 2026.09 Critique",
+      "category": "preprint_2026_h2",
+      "title": "Faster and Better? Benchmark Bugs and Design Limitations Distort the Evaluation of VLA Acceleration",
+      "tldr": "审计 7 大主流 VLA 基准揪出 22 个 Bug，实锤“加速版反超原版”多为基准漏洞假象，修完排名彻底反转！",
+      "gap_or_insight": "重磅印证 PLAYBOOK §8「90%-10% 极端波动先查实验/数据设置」铁律！"
+    },
+    {
+      "id": "2611.03103",
+      "year": 2026,
+      "venue": "arXiv 2026.11 Critique",
+      "category": "preprint_2026_h2",
+      "title": "VLALagBench: Understanding When and Why VLA Inference Latency Matters",
+      "tldr": "首个 VLA 延迟因果基准：动态目标中仅 100ms 延迟即令成功率接近腰斩，揭露静态基准盲区。",
+      "gap_or_insight": "同时定义了 WILD-01「准静态慢 5 倍无损 vs 动态临界频率悬崖」的理论边界！"
+    },
+    {
+      "id": "2612.08663",
+      "year": 2026,
+      "venue": "arXiv 2026.12 Critique",
+      "category": "preprint_2026_h2",
+      "title": "One Look Is All You Need: Robot Manipulation Without Memorization, 93.8% on LIBERO-PRO",
+      "tldr": "在抗记忆扰动基准 LIBERO-PRO 上，零运动训练的首帧 3D 接地架构 K9D-v2 拿 93.8%，正面打脸死记硬背的 VLA。",
+      "gap_or_insight": "提醒我们选题必须聚焦“非刚体/重遮挡/强接触”这些真正离不开闭环神经策略的任务。"
+    },
+    {
+      "id": "2612.10781",
+      "year": 2026,
+      "venue": "arXiv 2026.12 Critique",
+      "category": "preprint_2026_h2",
+      "title": "The Illusion of Success: Why Valid Demonstrations Break Visuomotor Policies",
+      "tldr": "揭露 100% 成功的示教若混入静默停顿或边缘视角裁切，会教会闭环策略在推理时原地死锁（Freezing Trap）。",
+      "gap_or_insight": "直接关联 VAL-01 Rest-Pose 盲区与建库清洗规范！"
+    },
+    {
+      "id": "2602.01329",
+      "year": 2026,
+      "venue": "arXiv 2026.02 (跨界: 生成加速)",
+      "category": "cross_domain_2026",
+      "title": "FlowCast: Trajectory Forecasting for Scalable Zero-Cost Speculative Flow Matching",
+      "tldr": "零训练利用流匹配 ODE 局部常速度外推未来步 + 并行投机验证，无损跳过冗余积分步。",
+      "gap_or_insight": "机器人流策略尚未引入；跨界可结合闭环物理连续性把 VLA 去噪步砍半且零精度损失。"
+    },
+    {
+      "id": "2508.19982",
+      "year": 2026,
+      "venue": "ICLR 2026 Oral (跨界: 离散扩散LLM)",
+      "category": "cross_domain_2026",
+      "title": "Prophet: Diffusion Language Models Know the Answer Before Decoding",
+      "tldr": "揭示离散扩散前 25%–50% 步已早收敛，重铸为最优停时问题，按 Top-2 边际差早停提速 3.4×。",
+      "gap_or_insight": "机器人界空白！跨界迁移至离散/混杂动作流，实现“自由空间 2 步发车、接触瓶颈自动跑满精修”（WILD-09）。"
+    },
+    {
+      "id": "2506.05668",
+      "year": 2026,
+      "venue": "ICLR 2026 Oral (跨界: 扩散能量控制)",
+      "category": "cross_domain_2026",
+      "title": "RNE: Plug-and-Play Diffusion Inference-Time Control and Energy-Based Training",
+      "tldr": "Radon-Nikodym 路径密度比统一连续与离散扩散的免训练退火引导与多模型组合，数学严格无偏。",
+      "gap_or_insight": "机器人界空白！可替代易拉离流形的启发式 Classifier Guidance，联合控制离散子指令与连续轨迹（WILD-07）。"
+    },
+    {
+      "id": "2605.10759",
+      "year": 2026,
+      "venue": "NeurIPS 2026 (跨界: 生成模型RL)",
+      "category": "cross_domain_2026",
+      "title": "Reinforce Adjoint Matching (RAM): Scaling RL Post-Training of Diffusion and Flow-Matching Models",
+      "tldr": "把 KL 正则化 RL 伴随控制化简为纯一致性回归损失，无需逆时间反传、无需可微奖励。",
+      "gap_or_insight": "机器人界空白！极适合稀疏 0/1 奖励下大底座 VLA 流策略的低显存在线 RL 后训练。"
+    },
+    {
+      "id": "2511.00868",
+      "year": 2026,
+      "venue": "MLSys 2026 (跨界: LLM KV系统)",
+      "category": "cross_domain_2026",
+      "title": "FlexiCache: Leveraging Temporal Stability of Attention Heads for Efficient KV Cache Management",
+      "tldr": "按注意力头的时间稳定性分化调度：不稳定头全留 GPU、稳定头仅留 Top-K 页其余卸载主机内存。",
+      "gap_or_insight": "机器人界空白！完美契合“静态桌面背景稳定 vs 机械爪高速变化”，直接催生 WILD-08！"
+    },
+    {
+      "id": "2603.01281",
+      "year": 2026,
+      "venue": "ICLR 2026 (跨界: 注意力几何引导)",
+      "category": "cross_domain_2026",
+      "title": "SEKA: Spectral Attention Steering for Prompt Highlighting",
+      "tldr": "在注意力计算前对 Key 做谱分解定向放大目标语义，100% 兼容 FlashAttention、零额外显存实时高亮。",
+      "gap_or_insight": "机器人界空白！用于执行中途人类语音急停/触觉告警的毫秒级注意焦点劫持（WILD-08）。"
+    },
+    {
+      "id": "2605.14285",
+      "year": 2026,
+      "venue": "arXiv 2026.05 (跨界: 气象数据同化)",
+      "category": "cross_domain_2026",
+      "title": "ForcingDAS: Unified and Robust Data Assimilation via Diffusion Forcing",
+      "tldr": "单一 Diffusion Forcing 模型免重训切换噪声调度，无缝兼任前向滤波与固定滞后平滑，专克稀疏缺损观测。",
+      "gap_or_insight": "机器人界空白！手眼遮挡+触觉瞬间回写过去被遮挡物体姿态，直接催生 WILD-07！"
+    },
+    {
+      "id": "2609.17815",
+      "year": 2026,
+      "venue": "arXiv 2026.09 (跨界: 动力系统Koopman)",
+      "category": "cross_domain_2026",
+      "title": "Principled Koopman Representations with Kalman Inference (K2SVD)",
+      "tldr": "学习极低秩 Koopman 前导奇异函数（维度 <10%）+ 隐空间卡尔曼滤波消噪，根治线性化发散。",
+      "gap_or_insight": "机器人操作世界模型尚未引入，适合柔体/接触冲击下的毫秒级低维潜空间 MPC。"
+    },
+    {
+      "id": "2602.07530",
+      "year": 2026,
+      "venue": "ICML 2026 (跨界: 图共形规划)",
+      "category": "cross_domain_2026",
+      "title": "Compact Conformal Subgraphs",
+      "tldr": "用最小割与超图最密子图把庞大共形预测集压缩为极紧凑子图，同时严守有限样本覆盖保证。",
+      "gap_or_insight": "可为长程机器人技能图/接触模态图做带统计覆盖保证的安全剪枝。"
+    },
+    {
+      "id": "NIPS26-CircEP",
+      "year": 2026,
+      "venue": "NeurIPS 2026 (跨界: 神经形态能量计算)",
+      "category": "cross_domain_2026",
+      "title": "Circular Models Trained with Equilibrium Propagation Unlock Test-Time Computations",
+      "tldr": "环形能量电路 + 平衡传播，固定参数网络在测试期只需延长能量松弛时间即可动态加深计算深度。",
+      "gap_or_insight": "机器人界空白！“固定超小显存电路 + 难处延长松弛时间精算”，与 WILD-01 时间换算力哲学高度共鸣。"
+    }
+  ]
+}

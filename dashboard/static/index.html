@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto-Research 科研总控与 Idea 审核台</title>
+  <link rel="stylesheet" href="/static/style.css?v=7" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 左侧导航栏 -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-rule"></div>
+        <div class="brand-title">Auto-Research</div>
+        <div class="brand-sub">🎯 ICML 2027 统一冲刺 · 审核 · 监督</div>
+      </div>
+
+      <nav class="nav-list" id="navList" aria-label="主导航">
+        <button class="nav-item active" data-view="overview">
+          <span class="nav-ico">◈</span>
+          <span class="nav-label">总览驾驶舱</span>
+        </button>
+        <button class="nav-item" data-view="master">
+          <span class="nav-ico">🏛</span>
+          <span class="nav-label">35题总台账 · SAC</span>
+          <span class="nav-badge teal" id="badgeMaster">35</span>
+        </button>
+        <button class="nav-item" data-view="ideas">
+          <span class="nav-ico">✦</span>
+          <span class="nav-label">Idea 池与审核</span>
+          <span class="nav-badge" id="badgePending">0</span>
+        </button>
+        <button class="nav-item" data-view="experiments">
+          <span class="nav-ico">▤</span>
+          <span class="nav-label">实验报告与图表</span>
+          <span class="nav-badge neutral" id="badgeExp">0</span>
+        </button>
+        <button class="nav-item" data-view="papers">
+          <span class="nav-ico">❖</span>
+          <span class="nav-label">论文文献库</span>
+          <span class="nav-badge neutral" id="badgePapers">0</span>
+        </button>
+        <button class="nav-item" data-view="docs">
+          <span class="nav-ico">§</span>
+          <span class="nav-label">公共规范与交接</span>
+        </button>
+        <button class="nav-item" data-view="reviews">
+          <span class="nav-ico">✓</span>
+          <span class="nav-label">审核汇总与指令</span>
+          <span class="nav-badge teal" id="badgeApproved">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="footer-section-title">本地联动控制台</div>
+        <div class="service-links" id="serviceLinks">
+          <a class="service-pill" href="http://127.0.0.1:8765" target="_blank" rel="noopener">
+            <span class="dot" id="dotGpu"></span>
+            <span>GPU 管理台</span>
+            <span class="mono small">:8765</span>
+          </a>
+          <a class="service-pill" href="http://127.0.0.1:8766" target="_blank" rel="noopener">
+            <span class="dot" id="dotPr"></span>
+            <span>PR 记录器</span>
+            <span class="mono small">:8766</span>
+          </a>
+          <a class="service-pill" href="http://127.0.0.1:8767" target="_blank" rel="noopener">
+            <span class="dot" id="dotTransit"></span>
+            <span>报告中转台</span>
+            <span class="mono small">:8767</span>
+          </a>
+        </div>
+        <div class="sync-meta">
+          <div>分支：<span class="mono" id="gitBranch">—</span></div>
+          <div>同步：<span class="mono" id="lastSyncTime">—</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="btnToggleMenu" aria-label="展开菜单">☰</button>
+          <div>
+            <h1 class="page-heading" id="pageHeading">总览驾驶舱</h1>
+            <div class="page-sub" id="pageSub">实时读取 auto-research 仓库 · 零侵入并行实验 · 本地审核持久化</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="search-box">
+            <span class="search-ico">⌕</span>
+            <input type="search" id="globalSearch" placeholder="搜索 Idea、论文、arXiv ID、实验指标..." autocomplete="off" />
+          </div>
+          <button class="btn btn-ghost" id="btnExportReviews" title="一键复制所有审核结论与批注指令">
+            📋 导出审核指令
+          </button>
+          <button class="btn btn-primary" id="btnRefresh" title="立即重新扫描仓库最新文件">
+            ↻ 刷新仓库
+          </button>
+        </div>
+      </header>
+
+      <main class="content-area" id="contentArea">
+        <div class="loading-state">正在扫描 auto-research 仓库数据与实验报告...</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 右侧抽屉：Idea 详情与审核面板 / 论文详情 / 文件预览 -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+  <aside class="drawer hidden" id="detailDrawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-head-info" id="drawerHeadInfo"></div>
+      <button class="icon-btn" id="btnCloseDrawer" aria-label="关闭抽屉">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <!-- 图片灯箱 -->
+  <div class="lightbox hidden" id="lightbox">
+    <div class="lightbox-bar">
+      <div class="lightbox-title" id="lightboxTitle"></div>
+      <div class="lightbox-actions">
+        <a class="btn btn-ghost small" id="lightboxPdfLink" target="_blank" rel="noopener" style="display:none;">打开矢量 PDF</a>
+        <button class="btn btn-ghost small" id="btnCloseLightbox">关闭 (ESC)</button>
+      </div>
+    </div>
+    <div class="lightbox-stage">
+      <img id="lightboxImg" src="" alt="图表预览" />
+    </div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/static/app.js?v=9"></script>
+</body>
+</html>
