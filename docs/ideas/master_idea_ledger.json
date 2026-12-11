@@ -29,12 +29,12 @@
     {
       "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
       "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
-      "status": "活跃总控（3 篇 ICML 2027 封版交付，三条前沿线已全部排雷收口）"
+      "status": "全仓 35 题终局清盘完成（3 篇 ICML 2027 封版交付，L4=0 / L3=0 / L0=22）"
     },
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 法医终审完成（3 篇绿灯封版 / 拦截 VLA-03 / 推进五道硬门禁）"
+      "status": "SAC 全仓 35 题终局盲核清盘完成（3 篇绿灯封版 / 22 项止损归档）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
@@ -151,25 +151,25 @@
         "⚡性能与系统"
       ],
       "source_conv": "55bbb9d7",
-      "target_venue": "IROS 2027（已摘除 Ready 标签 · 待返工整改，严禁投 ICML）",
+      "target_venue": "已诚实证伪止损归档（P82 v2 触犯 Veto 2 & Veto 4）",
       "icml_fit": 2,
       "icml_5wk": 2,
-      "live_status": "⚠️ L3 待返工整改（SAC 预审抓出 4 项硬伤，已摘除虚假 Ready 标签，本轮冻结 GPU）",
-      "sac_verdict": "⚠️ L3 待返工整改（冻结 GPU）",
+      "live_status": "⛔ L0 P82 v2 完赛证伪止损（490 局 π0.5：扰动集 vs Vanilla +2.0 pp, p=1.000；干净集 -4.0 pp）",
+      "sac_verdict": "⛔ L0 彻底止损（P82 v2 触犯 Veto 2/4）",
       "core_thesis": "0ms内禀流曲率序列共形检测与两级按需自救",
-      "key_metrics": "SmolVLA 闭环 Two-Tier 74.38% vs Vanilla 70.62% 仅 +3.75 pp (p=0.3915 n.s.); π0.5 闭环 90.0% < Vanilla 92.5% (-2.5 pp); π0.5 纯流信号 Flow-Only AUROC=0.2214 严重反向 (VLM-OOD Only=0.9987 未在正表披露); Early-Stop (α=5%) 闭环实际误杀 14/113 = 12.39% 违背定理 1",
-      "sac_flags": "已摘除旧版虚假 Ready 标签：模板不合规 + 闭环未显著胜过 Vanilla + π0.5 纯流信号反向 + 闭环误杀率超 5% 定理界",
-      "minimal_fix": "本轮 0 GPU 投入；ICML 截稿后再切换真 IEEEtran 官方模板，重构为受控物理外力扰动 + Wrapper 定位并补齐诚实消融后重审",
+      "key_metrics": "P82 v2 (490 局 π0.5 FP32): 留出干净集 (n=50) TV-SCP FWER 4.0% <= 12.56% 但 SR 94.0% < Vanilla 98.0% (-4.0 pp); 留出物理扰动集 (n=50) TV-SCP 60.0% vs Vanilla 58.0% (pre 44.0%, post 72.0%) 仅 +2.0 pp (5W/4L, exact McNemar p=1.000)，虽胜误报自残基线 Static 52.0% / Periodic 30.0% / Gripper-Kin 32.0%",
+      "sac_flags": "错把“击败高频误报警自残基线 Static/Periodic/Gripper-Kin”当系统净增益，忽略 3.3B π0.5 原生视觉闭环已自愈 72% 滑脱；加前期 4 项硬伤（非 IEEEtran 模板、π0.5 Flow-Only AUROC=0.2214 反向、旧版闭环 p=0.3915、Early-Stop 误杀 12.39%），正式止损归档 FALS-20",
+      "minimal_fix": "已归档 FALS-20 与 p82_tvscp_disturb_pi05.json，全仓 L3 悬案归零，严禁再耗 GPU",
       "budget_cny": "已结清(¥0增量)",
       "artifacts": [
-        "ideas/idea03_tvscp/manuscript_iros2027/main.pdf",
-        "Report-Transit/autoresearch-idea03-conformal-recovery-2026-12-08.html"
+        "ideas/idea03_tvscp/results_p82/p82_tvscp_disturb_pi05.json",
+        "ideas/idea03_tvscp/SUMMARY.md"
       ],
       "evidence_level": "L0_FALSIFIED",
       "status": "FALSIFIED_STOPPED",
-      "verdict": "⛔ P82 v2 正式证伪止损 (FALS-20: 扰动集 vs Vanilla 仅 +2.0 pp, p=1.000)",
+      "verdict": "⛔ L0 P82 v2 完赛证伪止损（扰动集 60.0% vs Vanilla 58.0%, +2.0 pp, p=1.000; 干净集 94.0% < 98.0%）",
       "sac_status": "STOP_FALSIFIED_L0",
-      "latest_metrics": "P82 v2 (490局 π0.5 FP32, 对称单步+精确M-1可交换kNN): 干净集(n=50) FWER 4.0%<=12.56%(vs Static 38% / Gripper-Kin 76%), Clean SR 94% vs Vanilla 98%; 真实物理扰动集(n=50) TV-SCP 60.0% 胜 Periodic 30%(+30pp, p=7.29e-4)与Gripper-Kin 32%(+28pp, p=2.58e-3), 但对不折腾 Vanilla 58.0%(原生自愈72%滑移)仅+2.0pp(5W/4L, p=1.000)。触犯Veto2+Veto4彻底止损归档(FALS-20)"
+      "latest_metrics": "P82 v2 (490 局 π0.5 FP32, SAC 逐局盲核): 干净集 SR 94.0% < Vanilla 98.0% (-4.0 pp, FWER 4.0%); 物理扰动集 TV-SCP 60.0% vs Vanilla 58.0% (+2.0 pp, 5W/4L, exact McNemar p=1.000), 3.3B π0.5 原生 10 步闭环已自愈 72% 滑脱, 触犯 Veto 2 & Veto 4 正式止损"
     },
     {
       "id": "VLA-01",
@@ -1022,7 +1022,7 @@
       "status": "FROZEN_RESERVE"
     }
   ],
-  "summary_note": "🏆 35题全盘颗粒归仓（0个悬而未决L3/L4）：L5 终审封箱 3 篇 ICML 2027 SAC 绿灯终稿（VLA-06 5dcf711 + BENCH-01 Position 7a67d0a [0-GPU] + VLA-02 77d7f31）；全仓最后一个 L3 VLA-03 经 P82 v2（490局 π0.5 FP32 受控物理扰动）正式裁定 STOP_FALSIFIED_L0（FALS-20：Clean FWER 4.0%达标，但扰动集 TV-SCP 60.0% 相对不折腾 Vanilla 58.0% 仅 +2.0pp, 5W/4L, p=1.000，触发 Veto2+Veto4），l40s-1 全清零空闲待命！",
+  "summary_note": "🏁 全仓 35 题终局清盘完成！🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31, L40S FP32 公平 Online-d n=240); L4=0、L3=0（悬案归零）；L2/L1=10 项静态储备；⛔ L0=22 项诚实止损/无效冻结（含刚完赛证伪的 VLA-03 P82 v2 +2.0pp p=1.000 与 FRONTIER-01/02/03 全清零）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
