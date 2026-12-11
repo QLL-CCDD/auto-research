@@ -39,7 +39,7 @@ import numpy as np
 import torch
 import tyro
 
-SHARED = pathlib.Path("/root/autodl-tmp/vla_shared")
+SHARED = pathlib.Path(os.environ.get("VLA_SHARED_ROOT", "/root/autodl-tmp/vla_shared"))
 if str(SHARED / "VLA-CF") not in sys.path:
     sys.path.insert(0, str(SHARED / "VLA-CF"))
 if str(SHARED / "VLA-CF/eval") not in sys.path:
@@ -96,6 +96,7 @@ class Args:
     delay_max: int = 6            # for uniform mode
     ctrl_dt_ms: float = 50.0      # 20 Hz control period (50 ms/step) for wallclock mode
     assumed_delay: int = -1       # if >= 0, override fixed assumed d_hat passed to pi_rtc / flow_stitch
+    pi_rtc_online_delay: bool = False  # SAC P0-1 fair baseline: enable causal OnlineDelayTracker + legal H>=d_hat+1 for pi_rtc
 
     # PI-RTC & Sparse-VJP parameters
     rtc_schedule: Literal["exp", "linear"] = "exp"
@@ -757,7 +758,7 @@ def run_episode(
                 delta_k = 0
 
             # Causal delay estimate BEFORE inference finishes
-            if args.method in ("ada_rtc", "ada_rtc_v2", "sparse_vjp", "ada_blend", "sparse_vjp_blend"):
+            if args.method in ("ada_rtc", "ada_rtc_v2", "sparse_vjp", "ada_blend", "sparse_vjp_blend") or (args.method == "pi_rtc" and args.pi_rtc_online_delay):
                 d_lo, d_hi, _ = tracker.estimate_bounds()
                 d_fixed_hat = d_hi
             else:
@@ -852,11 +853,13 @@ def run_episode(
             if args.method in ("te", "ada_blend", "sparse_vjp_blend"):
                 te_chunks.append((req_t, t, arr_out["actions_exec"], float(arr_out.get("divergence", 0.0))))
 
-            s_chosen = (
-                arr_out["adaptive_s"]
-                if args.method in ("ada_rtc", "ada_rtc_v2", "sparse_vjp", "ada_blend", "sparse_vjp_blend")
-                else args.exec_horizon
-            )
+            if args.method in ("ada_rtc", "ada_rtc_v2", "sparse_vjp", "ada_blend", "sparse_vjp_blend"):
+                s_chosen = arr_out["adaptive_s"]
+            elif args.method == "pi_rtc" and args.pi_rtc_online_delay:
+                _, d_hi_now, _ = tracker.estimate_bounds()
+                s_chosen = max(args.exec_horizon, int(d_hi_now) + 1)
+            else:
+                s_chosen = args.exec_horizon
             # Guarantee causal non-overlapping requests: next request >= max(req_t + s_chosen, arr_t)
             next_req_t = max(req_t + s_chosen, t)
             horizons_used.append(next_req_t - req_t)
@@ -1026,6 +1029,7 @@ def main(args: Args) -> None:
 
     summary = {
         "tag": args.tag,
+        "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         "method": args.method,
         "suite": args.suite,
         "latency_mode": args.latency_mode,
