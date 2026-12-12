@@ -1,3 +1,5 @@
+> 📌 **[历史过程文档声明 (2026-12-12)]**：本文件为早期探索/规划过程稿；全仓所有 35 题实时权威结论请一律以唯一事实源 [`docs/ideas/master_idea_ledger.json`](../ideas/master_idea_ledger.json) 与 [`docs/MASTER_IDEA_LEDGER.md`](../MASTER_IDEA_LEDGER.md) 为准。
+
 # 验证问题池（Validation & Active Idea Pool）
 
 > **定位**：从 [参考问题池 (reference_problem_pool.md)](file:///C:/Users/33539/Desktop/auto/auto-research/docs/pools/reference_problem_pool.md) 中通过门禁 `G0` 晋级而来的活跃 Idea 推进看板。
@@ -15,7 +17,7 @@
 
 ---
 
-## VAL-01 Stage 3 推进卡片（🥇 主攻成稿，瞄准 RSS / CoRL / ICLR Strong Accept+）
+## VAL-01 Stage 3 推进卡片（🥇 主攻成稿，瞄准 RSS / CoRL / ICLR 高分目标(待审)+）
 
 - **已打穿证据链（Stage 1 + 2 + 3）**：
   1. **受控 2D + 6-DoF（3 seeds, 324 ckpts）**：5 行离线正则全面救活 MLP (`54.9→100%`) / Chunk (`9.1→97.4%`) / Flow `v-CTRC` (`24.2→90.6%`, 比 ODE 快 2.2×)；`TRS` 选模 Top-1 SR `99.3%` vs Exact RACE `82.7%`（nRegret ↓112×）；证实 Proposition 1 三阶消融。
@@ -32,6 +34,6 @@
 ## VAL-02 Stage 3 推进卡片（🥈 第二篇独立顶会论文，瞄准 CoRL / RSS Oral）
 
 - **已打穿证据链（Stage 1 + 2 + 3 Part A）**：
-  1. **受控 2D + 6-DoF（3 seeds）**：2D 瓶颈横向可控能暴跌 `15.5×`，6-DoF 全 5 约束轴同步坍缩；去 Oracle 带噪 Verifier TTS 全 4 档噪声 `NSCS` 碾压 `Iso-Noise` (+7.8%–49.7%) 与 `Best-of-64` (0%)；真实无 Oracle 在线 PPO `DSRL` 全锁死 `0%`，`NSCS-RL` 10 轮冲至 `89.8%` (Seed0 `98.4%`) 且 100% 保护 `49.2%` 双模态先验（`ResiP` 坍缩至 `0%`）。
+  1. **受控 2D + 6-DoF（3 seeds）**：2D 瓶颈横向可控能暴跌 `15.5×`，6-DoF 全 5 约束轴同步坍缩；去 Oracle 带噪 Verifier TTS 全 4 档噪声 `NSCS` 高于 `Iso-Noise` (+7.8%–49.7%) 与 `Best-of-64` (0%)；真实无 Oracle 在线 PPO `DSRL` 全锁死 `0%`，`NSCS-RL` 10 轮冲至 `89.8%` (Seed0 `98.4%`) 且 100% 保护 `49.2%` 双模态先验（`ResiP` 坍缩至 `0%`）。
   2. **真实 3D MuJoCo Franka Panda RoboMimic（`Can` 87.5% & `Square` 83.3%, 5,426 步真实成功轨迹）**：首次实测真实 3D 7-DoF 机械臂全相位 $J_z(s)$ 坍缩谱——`Can` 窄抓取瓶颈 `Ctrl_XY ↓1.76×`、`Ctrl_R ↓1.70×`、`Z/XY → 1.37`；`Square` 窄方柱插入瓶颈 `eRank 3.17 → 2.82`、6D 条件数 **`svMax/svMin 14.4 → 21.69 (+51%)`**！真实 3D 外参偏移下 `DSRL` 25 轮卡死 `9.4%`。
 - **Stage 3b 攻坚清单**：将真实 3D 在线 RL 升级为对标官方 `DSRL` 的 **Off-Policy SAC（高 UTD=10–20 + 回放池）** + 全轨迹校准各向异性比联合门控，打穿真实 3D 7-DoF 在线适应曲线。

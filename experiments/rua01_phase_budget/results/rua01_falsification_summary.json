@@ -1,0 +1,35 @@
+{
+  "experiment": "RUA-01 PhaseBudget-RUA Pilot v2 (Early Scientific Falsification)",
+  "model": "/root/gpufree-data/ms_cache/models/Qwen--Qwen3-4B/snapshots/master",
+  "precision": "FP32",
+  "status": "STOPPED_FALSIFIED",
+  "reason": "Across 24 paired CRN episodes (12mm & 7mm clearances), unlocking Qwen3-4B enable_thinking in contact phase burned token budget on verbose non-actionable CoT, cutting physical trial turns and losing -29.2 pp to non-thinking fast iteration (fastrua_uniform_short: 79.2% vs phase_dual_ours: 50.0%; phase_h_only non-thinking 58.3% also beat phase_dual_ours 50.0%). Stopped early to yield L40S cleanly to P59.",
+  "by_clearance": {
+    "12mm": {
+      "n_eps": 12,
+      "openrua_uniform_long": {"sr": 0.0, "avg_tokens": 1124},
+      "justrua_fixed20": {"sr": 0.667, "avg_tokens": 1078},
+      "phase_b_only": {"sr": 0.667, "avg_tokens": 504},
+      "phase_dual_ours": {"sr": 0.75, "avg_tokens": 352},
+      "phase_h_only": {"sr": 0.75, "avg_tokens": 260},
+      "fastrua_uniform_short": {"sr": 0.917, "avg_tokens": 178}
+    },
+    "7mm": {
+      "n_eps": 12,
+      "openrua_uniform_long": {"sr": 0.0, "avg_tokens": 1124},
+      "justrua_fixed20": {"sr": 0.167, "avg_tokens": 1100},
+      "phase_b_only": {"sr": 0.25, "avg_tokens": 942},
+      "phase_dual_ours": {"sr": 0.25, "avg_tokens": 867},
+      "phase_h_only": {"sr": 0.417, "avg_tokens": 504},
+      "fastrua_uniform_short": {"sr": 0.667, "avg_tokens": 434}
+    }
+  },
+  "merged_24_pairs": {
+    "openrua_uniform_long": 0.0,
+    "justrua_fixed20": 0.417,
+    "phase_b_only": 0.458,
+    "phase_dual_ours": 0.5,
+    "phase_h_only": 0.583,
+    "fastrua_uniform_short": 0.792
+  }
+}

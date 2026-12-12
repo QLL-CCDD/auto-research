@@ -1,3 +1,5 @@
+> ⛔ **[SAC 终审证伪归档 (FALS-20, 2026-12-12)]**：经 `P82 v2` 490 局零特权 $\pi_{0.5}$ FP32 终测，`TV-SCP` 对不折腾 `Vanilla` 闭环仅 `+2.0 pp (60.0% vs 58.0%, p=1.000)`、干净集 `-4.0 pp`，且旧版含非 `IEEEtran` 模板与 `Flow-Only AUROC=0.2214` 反向等硬伤，已正式判定 **`⛔ L0` 止损结题**。以下旧摘要仅作历史留档，严禁引用旧版乐观结论。
+
 # Idea ③（TV-SCP / Conformal-Recovery）IROS / NeurIPS 2027 投稿逐数字交叉审计与 Rebuttal 攻防手册
 
 > **审计对象**：`ideas/idea03_tvscp/manuscript_iros2027/`（`main.tex`、`appendix.tex`、`tables/generated_tables.tex`、`references.bib`、`build_iros_assets.py`）  
@@ -79,7 +81,7 @@
 - **命中要害**：审稿人最容易拿 `Two-Tier vs Vanilla` 的 $p=0.392$ 攻击「没比不干预显著更好」。
 - **核心防线与实测铁证**：
   1. **核心科学贡献在于「安全-增益边界」而非暴力烧算力**：在 $n=160$ 严格配对 CRN 下，连每步 $8\times$ 暴力采样（`1.93×` 耗时、3,164 次 BoN）的 `Always-BoN` 天花板对 Vanilla 都仅为边缘显著（`+8.12 pp`, $p=0.053$），而在强多模态 `LIBERO-Goal` 和 `π0.5 LIBERO-10` 上甚至**反跌 `-5.0 pp` 和 `-7.5 pp`**！
-  2. **与所有现有运行时监控框架（Frame-Conformal / Early-Stop）对比具备压倒性统计显著性**：我们首次在位级一致闭环中证明，无 FWER 控制的 `Static Frame-Conformal` 会显著**伤害**系统（`-11.25 pp, p=0.0021`），`Early-Stop` 亦显著降分（`-8.75 pp, p=0.00012`）；而 `Two-Tier 0ms` 显著碾压 `Static` **`+15.00 pp (35W/11L, p=0.00054)`**、碾压 `Early-Stop` **`+12.50 pp (30W/10L, p=0.00222)`**，同时较 Vanilla 提升 `+3.75 pp`（3/4 套件正增益，Object 上救活 4/4 全部基线失败轨）并**净减执行步数（`214.5 → 205.9`）**。
+  2. **与所有现有运行时监控框架（Frame-Conformal / Early-Stop）对比具备压倒性统计显著性**：我们首次在位级一致闭环中证明，无 FWER 控制的 `Static Frame-Conformal` 会显著**伤害**系统（`-11.25 pp, p=0.0021`），`Early-Stop` 亦显著降分（`-8.75 pp, p=0.00012`）；而 `Two-Tier 0ms` 显著高于 `Static` **`+15.00 pp (35W/11L, p=0.00054)`**、高于 `Early-Stop` **`+12.50 pp (30W/10L, p=0.00222)`**，同时较 Vanilla 提升 `+3.75 pp`（3/4 套件正增益，Object 上救活 4/4 全部基线失败轨）并**净减执行步数（`214.5 → 205.9`）**。
   3. **高基线 3.3B $\pi_{0.5}$ 揭示宝贵部署定律**：当基础策略本身高达 `92.5%`（仅 3 条失败）时，提升 SR 的统计天花板极窄，此时运行时监控的首要目标是 **零误杀安全止损（Zero-Harm Safety）**——我们的 `TV-SCP Early-Stop` 精确触发 `2/40` 且 100% 命中真失败轨（`0 harmed`, `92.5%` 零损，步数净省 `-4.2%`，仅 `+1.6 ms`），而 `Static Frame-CP` 狂乱误触发 `87.5%` 拖慢 `+21.9%`、`Always-BoN` 反而惨跌至 `85.0%`！
 - **标准英文 Rebuttal 模板**：
   > We appreciate this careful statistical observation. First, note that even the $8\times$ brute-force ceiling (`Always-BoN`, $3{,}164$ BoN calls, $1.93\times$ latency) is only borderline over Vanilla on $n=160$ ($+8.12$\,pp, $p=0.053$) and actually *harms* multimodal tasks (`LIBERO-Goal`: $-5.0$\,pp; $\pi_{0.5}$ `LIBERO-10`: $-7.5$\,pp). Second, our primary closed-loop contribution is **solving the safety-vs.-intervention dilemma of runtime monitors**: naive `Static Frame-Conformal` severely *degrades* Vanilla ($-11.25$\,pp, $p=0.0021$) and `Early-Stop` degrades Vanilla ($-8.75$\,pp, $p=0.00012$), whereas our `Two-Tier 0ms` controller beats Static by **$+15.00$\,pp (`35W/11L`, $p=0.00054$)** and Early-Stop by **$+12.50$\,pp (`30W/10L`, $p=0.00222$)** while gaining $+3.75$\,pp over Vanilla (positive on 3/4 suites, reducing steps $214.5\to 205.9$, saving $63.8\%$ BoN calls). Third, on high-proficiency 3.3B $\pi_{0.5}$ (`92.5%` baseline, only 3 failures in $n=40$), avoiding false-alarm harm dominates: our `TV-SCP Early-Stop` achieves **0 harmed episodes** (`92.5%`, saving $4.2\%$ steps at $+1.6$\,ms), while Static triggers on $87.5\%$ of episodes ($+21.9\%$ steps) and Always-BoN drops to `85.0%`.
@@ -90,7 +92,7 @@
 
 - **命中要害**：这是如果审稿人读了代码和详细 JSON 最致命的一记直拳！我们必须直面并完美化解！
 - **核心防线与实测铁证**：
-  1. **架构与数据分布剖析**：$\pi_{0.5}$ 在 LIBERO-10 上基线成功率极高（`76/80 = 95%`，仅 4 条失败轨），此时流场本身非常自信，失败更多表现为**后期接触卡死与状态停滞（stagnation）**或偏离视觉流形（`VLM-OOD`），因此单看流曲率在 $\pi_{0.5}$ 的 4 条失败轨上区分度偏弱（`0.743`），**但多通道协同（`Curv+Chunk+Vis+Kin`）在 $\pi_{0.5}$ 上仍然拿下 `0.9599 AUROC / 0.8777 AUPRC`（超 SAFE `+12.93 pp` AUPRC，且 `@α=5%` TPR 暴赢 SAFE `+51.3 pp`！）**。
+  1. **架构与数据分布剖析**：$\pi_{0.5}$ 在 LIBERO-10 上基线成功率极高（`76/80 = 95%`，仅 4 条失败轨），此时流场本身非常自信，失败更多表现为**后期接触卡死与状态停滞（stagnation）**或偏离视觉流形（`VLM-OOD`），因此单看流曲率在 $\pi_{0.5}$ 的 4 条失败轨上区分度偏弱（`0.743`），**但多通道协同（`Curv+Chunk+Vis+Kin`）在 $\pi_{0.5}$ 上仍然拿下 `0.9599 AUROC / 0.8777 AUPRC`（超 SAFE `+12.93 pp` AUPRC，且 `@α=5%` TPR 高于 SAFE `+51.3 pp`！）**。
   2. **流曲率的两个不可替代作用**：
      - **在线 Tier-1 早期软引导（Preventive Gate）**：`Stagnation` 本质是**滞后信号**（必须先卡住 $W=5$ 个块约 50 步才升高），而 `Flow Curvature + Inter-Chunk` 是**前瞻性步级信号**——在卡死发生之前即可触发 Tier-1 Medoid BoN 温和纠偏（单独 Tier-1 在 SmolVLA Spatial 上即提升 `+7.5 pp`，`62.5% → 70.0%`）！
      - **未见任务 LOTO 的生存支柱**：一旦切到未见任务 LOTO，`VLM-OOD (SAFE)` 在 SmolVLA 上误报 `53%–100%`、在 $\pi_{0.5}$ 上误报 **`100.0%`** 彻底瘫痪；而剥离视觉后的纯内禀 `Task-Agnostic (Curv+Chunk+Kin)` 在 SmolVLA 4 套件拿下 **`0.974` 均值 AUROC**，在 $\pi_{0.5}$ 上把未见任务 FPR 锁死在 **`7.2% <= 10%`**！

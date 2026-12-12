@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export MODELSCOPE_CACHE=/root/gpufree-data/ms_cache
+export HF_HOME=/root/gpufree-data/hf_cache
+export MUJOCO_GL=egl
+export PYTHONUNBUFFERED=1
+
+cd /root/gpufree-data/rua_research/rua02_phytype_runtime
+mkdir -p results logs
+/opt/conda/bin/python run_stage2_full.py \
+  --model_path /root/gpufree-data/ms_cache/models/Qwen--Qwen3-8B/snapshots/master \
+  --model_tag Qwen3-8B \
+  --out_json results/rua02_stage2_qwen3_8b_fp32.json \
+  --episodes_per_task_seed 12 \
+  --seeds 0,1,2 \
+  2>&1 | tee logs/rua02_stage2_8b.log

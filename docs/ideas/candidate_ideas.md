@@ -1,3 +1,5 @@
+> 📌 **[历史过程文档声明 (2026-12-12)]**：本文件为早期探索/规划过程稿；全仓所有 35 题实时权威结论请一律以唯一事实源 [`docs/ideas/master_idea_ledger.json`](../ideas/master_idea_ledger.json) 与 [`docs/MASTER_IDEA_LEDGER.md`](../MASTER_IDEA_LEDGER.md) 为准。
+
 # 高潜力未解问题选题池（面向 RSS / CoRL / ICLR & AI 审稿高分）
 
 > **筛选标准**：
@@ -40,7 +42,7 @@ $$e_{t+1} \approx \underbrace{\left(\frac{\partial f}{\partial s} + \frac{\parti
     $$\mathcal{L}_{\text{CTRC}} = \mathcal{L}_{\text{BC}} + \lambda \cdot \mathbb{E}_{(i,j)\in\mathcal{P}_{\text{conv}}}\Big[\big\|(\pi_\theta(s_j) - \pi_\theta(s_i)) - (a_j^* - a_i^*)\big\|^2\Big]$$
 
 ### 1.3 可证伪先导实验假设（Pilot 门禁）
-- **H1（离线选模碾压）**：在同一任务的跨训练周期、跨正则化、跨架构（MLP-BC / Residual-MLP / Chunked-MLP / Flow Matching）checkpoint 池中，**TRS** 与真实闭环成功率的 Spearman $\rho$ 显著高于 Validation MSE、RACE-style 累积误差及无符号 Jacobian Norm（目标 $\Delta\rho \ge +0.25$）。
+- **H1（离线选模高于）**：在同一任务的跨训练周期、跨正则化、跨架构（MLP-BC / Residual-MLP / Chunked-MLP / Flow Matching）checkpoint 池中，**TRS** 与真实闭环成功率的 Spearman $\rho$ 显著高于 Validation MSE、RACE-style 累积误差及无符号 Jacobian Norm（目标 $\Delta\rho \ge +0.25$）。
 - **H2（反直觉相变：过拟合与捷径的“法向盲化”）**：随着过拟合加深或加入强相关本体感知/时间特征（Shortcut），Validation MSE 持续下降，但 TRS 显著退化，精确预警闭环掉点；同时盲目加大普通 Jacobian 范数惩罚会同时拉低 TRS 与闭环成功率。
 - **H3（极简干预见效）**：仅加 5 行 **CTRC** 损失（不增数据、不碰仿真器），在带初始扰动与执行噪声的闭环评测中显著提升成功率（目标绝对提升 $\ge +15\%$）。
 
@@ -58,7 +60,7 @@ $$e_{t+1} \approx \underbrace{\left(\frac{\partial f}{\partial s} + \frac{\parti
    - **狭窄接触 / 对准瓶颈点**：专家轨迹高度汇聚，条件分布 $p(a|s)$ 退化为极窄峰，导致整个 $d$ 维潜空间被极度压缩——**有效可控半径 $\sigma_i(s)$ 暴跌 1–2 个数量级**！
 2. **各向异性方向错位（Tangential vs. Transverse Controllability Mismatch）**：
    - 残存的最大奇异向量 $u_1$ 往往沿着演示速度变化最大的**轨迹切向（快/慢）**，而决定成败的**横向对准/避碰法向 $n_\perp$** 上的可控能 $\|n_\perp^\top J_z(s)\|_2$ 趋近于 0（落在近零空间）！
-3. **双杀后果**：
+3. **高于后果**：
    - **Best-of-N Test-Time Scaling 失效**：即使有完美 Oracle Verifier，从 $\mathcal{N}(0, I)$ 采 $N=1\to 512$ 个样本，沿瓶颈纠偏方向的最大动作偏移也够不到成功域；
    - **Latent RL (DSRL) 范数爆炸**：为了产生 $\delta a_\perp$ 的修正，潜向量必须偏离到 $\|z^*\| \gtrsim \|\delta a_\perp\| / \sigma_\perp(s) \gg \sqrt{d}$，脱离预训练高斯支撑域导致动作失控！
 4. **极简解法：Null-Space Complementary Steering (NSCS)**：

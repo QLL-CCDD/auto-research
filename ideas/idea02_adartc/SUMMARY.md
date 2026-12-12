@@ -1,7 +1,9 @@
+> 📌 **[SAC 权威版本指引 (2026-12-12)]**：本文件记录的早期 `n=280 / Static-d` 旧口径已废弃；唯一通过 SAC 终审绿灯封版的官方权威终稿位于 **`ideas/idea02_adartc/manuscript_icml2027_official/main.pdf`** (`commit 77d7f31`，L40S FP32 公平 `Online-d PI-RTC` `starv=0` 全 4/4 套件等权 `n=240`：`20Hz 72.1%` vs `30.8% / 62.1%`，`10Hz 79.2%` vs `60.4% / 72.1%`)。
+
 # Idea 02：Ada-RTC / Flow-Stitch ICML 2027 双基座 100% 封箱终版归档摘要（v2.2）
 
 > **归档来源**：`4090_first_use:/root/autodl-tmp/vla_shared/exp_d2_rtc/` + `qianlei-2:/root/autodl-tmp/vla_shared/exp_d2_rtc/`（RTX 5090 32GB）  
-> **封箱日期**：2026-12-09（`v2.2` — 双基座 4/4 大满贯 + 跨基座对称消融 + 双基座 20 Hz 高频壁钟 + 双基座 3-Seed 稳定性 **100% 封箱** + ICML 2027 论文初稿全量就绪）  
+> **封箱日期**：2026-12-09（`v2.2` — 双基座 4/4 多套件汇总 + 跨基座对称消融 + 双基座 20 Hz 高频壁钟 + 双基座 3-Seed 稳定性 **100% 封箱** + ICML 2027 论文初稿全量就绪）  
 > **评测基座**：① **SmolVLA (0.45B)**（FP32，`256×256` 180° 翻转）；② **`π0.5` (3.3B)**（与 OpenPI / LeRobot 0.6.1 逐位对齐 `max_diff=0.000000`，`224×224` 180° 翻转，8D quantile 状态，严格 FP32）  
 > **评测基准**：全部 **4/4 官方 LIBERO 套件**（`libero_spatial` / `libero_object` / `libero_goal` / `libero_10`），严格配对 CRN、精确因果异步时间线，覆盖 **10 Hz (`100 ms`) & 20 Hz (`50 ms`) 真实物理挂钟**、**3-Seed (`{7, 42, 123}`)** 与受控 Burst / Fixed / Sync 消融  
 > **封箱总规模**：**74 组正式评测（2,420 episodes）+ 4 组 9-ep 冒烟（36 episodes）= 78 份原始结果 JSON（2,456 episodes）+ 2 份权威汇总 JSON（[`results/icml_seal_stats.json`](results/icml_seal_stats.json) & [`results/grand_slam_stats.json`](results/grand_slam_stats.json)）**  
@@ -10,7 +12,7 @@
 
 ---
 
-## 1. 双基座 × 4/4 套件 10 Hz 真实挂钟大满贯汇总（取自 `icml_seal_stats.json`）
+## 1. 双基座 × 4/4 套件 10 Hz 真实挂钟多套件汇总汇总（取自 `icml_seal_stats.json`）
 
 ### A. 双基座 8 套件大合并（Unified Grand Slam · `n = 280 paired CRN`）
 
@@ -45,7 +47,7 @@
 
 ## 2. 封箱增补一：20 Hz 高频壁钟悬崖压力测试（`ctrl_dt = 50 ms`, `LIBERO-Spatial`, `seed = 7`, `n = 60`）
 
-> 控制周期从 `100 ms (10 Hz)` 收紧一倍至 **`50 ms (20 Hz)`** 后，真实壁钟滞后 $d_k = \max(1, \lceil t_{\text{infer}} / 50\text{ ms}\rceil)$ 翻倍放大：`Exact PI-RTC` 在 `π0.5` 上延迟飙至 **`14.94 步 > H=10`** 导致 **`0.00% (0/30)` 彻底团灭归零**，在 `SmolVLA` 上延迟飙至 **`21.74 步`** 暴跌至 `30.00%`；双基座合并 **`Unified Regime (Ours)` 达 `48.33% (29/60)`**，显著暴赢 `Exact PI-RTC` **`+33.33 pp`（`26W/6L`, `p = 0.000535 ***`）**、暴赢 `TE` **`+13.33 pp`（`15W/7L`）**，且跨块边界抖动狂降 **`-67.5%`**（`0.467 → 0.152`）！
+> 控制周期从 `100 ms (10 Hz)` 收紧一倍至 **`50 ms (20 Hz)`** 后，真实壁钟滞后 $d_k = \max(1, \lceil t_{\text{infer}} / 50\text{ ms}\rceil)$ 翻倍放大：`Exact PI-RTC` 在 `π0.5` 上延迟飙至 **`14.94 步 > H=10`** 导致 **`0.00% (0/30)` 彻底团灭归零**，在 `SmolVLA` 上延迟飙至 **`21.74 步`** 暴跌至 `30.00%`；双基座合并 **`Unified Regime (Ours)` 达 `48.33% (29/60)`**，显著高于 `Exact PI-RTC` **`+33.33 pp`（`26W/6L`, `p = 0.000535 ***`）**、高于 `TE` **`+13.33 pp`（`15W/7L`）**，且跨块边界抖动狂降 **`-67.5%`**（`0.467 → 0.152`）！
 
 | 基座 / 文件 (`results/`) | 方法（20 Hz 壁钟，`ctrl_dt=50 ms`） | SR (成功/n) | Ours 胜幅 Δ & 配对 W/L (`p`) | 推理 均值/P95 (ms) | `d_real` (mean/max) | Mean H | Action Jerk6 | BndJerk6 | EEF Jerk (mm) | 夹爪翻转 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -64,9 +66,9 @@
 ## 3. 封箱增补二：双基座 3-Seed 稳定性验证（`seeds = {7, 42, 123}`, `10 Hz Spatial`, `n = 180`）
 
 > 在 3 组完全独立随机种子（`seed = 7 / 42 / 123`，每籽 30 eps → 每基座 `n=90`、双基座合并 `n=180`）上验证稳健性：
-> - **`π0.5 (3.3B)` (`n=90`)**：`Sparse-VJP-1` 取得 **`86.67% ± 6.67%` (78/90)**，稳定反超 `Vanilla`（`85.56% ± 6.94%`, `+1.11 pp`），并暴赢 `Exact PI-RTC`（`31.11% ± 13.47%`）高达 **`+55.56 pp`（`53W/3L`, `p = 8.14×10⁻¹³`）**，跨块边界抖动 **`0.083`（`-76.4% vs Vanilla / -80.1% vs PI-RTC`）**；
-> - **`SmolVLA (0.45B)` (`n=90`)**：`Ada-Flow-Blend` 取得 **`63.33% ± 3.33%` (57/90)**，**三籽 3 战 3 胜全部领先 Vanilla 与 PI-RTC**，显著暴赢 `Exact PI-RTC`（`48.89% ± 1.92%`）**`+14.44 pp`（`21W/8L`, `p = 0.0241*`）**、领先 `Vanilla`（`52.22% ± 5.09%`）**`+11.11 pp`（`19W/9L`, `p = 0.0872`）**，边界抖动 **`0.154`（`-59.5%`）**；
-> - **双基座 3-Seed 合并 (`n=180`)**：Unified Regime **`75.00% (135/180)`** 暴赢 `Exact PI-RTC`（`40.00%, 72/180`）**`+35.00 pp`（`74W/11L`, `p = 1.29×10⁻¹²`）**，领先 `Vanilla`（`68.89%, 124/180`）**`+6.11 pp`（`25W/14L`, `p = 0.108`）**！
+> - **`π0.5 (3.3B)` (`n=90`)**：`Sparse-VJP-1` 取得 **`86.67% ± 6.67%` (78/90)**，稳定反超 `Vanilla`（`85.56% ± 6.94%`, `+1.11 pp`），并高于 `Exact PI-RTC`（`31.11% ± 13.47%`）高达 **`+55.56 pp`（`53W/3L`, `p = 8.14×10⁻¹³`）**，跨块边界抖动 **`0.083`（`-76.4% vs Vanilla / -80.1% vs PI-RTC`）**；
+> - **`SmolVLA (0.45B)` (`n=90`)**：`Ada-Flow-Blend` 取得 **`63.33% ± 3.33%` (57/90)**，**三籽 3 战 3 胜全部领先 Vanilla 与 PI-RTC**，显著高于 `Exact PI-RTC`（`48.89% ± 1.92%`）**`+14.44 pp`（`21W/8L`, `p = 0.0241*`）**、领先 `Vanilla`（`52.22% ± 5.09%`）**`+11.11 pp`（`19W/9L`, `p = 0.0872`）**，边界抖动 **`0.154`（`-59.5%`）**；
+> - **双基座 3-Seed 合并 (`n=180`)**：Unified Regime **`75.00% (135/180)`** 高于 `Exact PI-RTC`（`40.00%, 72/180`）**`+35.00 pp`（`74W/11L`, `p = 1.29×10⁻¹²`）**，领先 `Vanilla`（`68.89%, 124/180`）**`+6.11 pp`（`25W/14L`, `p = 0.108`）**！
 
 | 基座与方法（10 Hz Spatial, 3-Seed） | `seed=7` (/30) | `seed=42` (/30) | `seed=123` (/30) | 3-Seed Mean ± Std (成功/n) | Ours 胜幅 Δ & 配对 W/L (`p`) | Mean 推理 (ms) | Mean BndJerk6 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -199,7 +201,7 @@
 | [`manuscript_icml2027/references.bib`](manuscript_icml2027/references.bib) | 6.1 KB | 规范化 BibTeX 参考文献库。 |
 | [`manuscript_icml2027/tables/generated_tables.tex`](manuscript_icml2027/tables/generated_tables.tex) | 3.6 KB | 由 `icml_seal_stats.json` 自动生成的出版级 LaTeX 主表与统计检验表。 |
 | [`manuscript_icml2027/build_icml_assets.py`](manuscript_icml2027/build_icml_assets.py) | 28.4 KB | 一键复现全部 3 张 300-DPI 矢量图与 LaTeX 表格的 Python 构建脚本。 |
-| [`manuscript_icml2027/figures/fig1_grand_slam_4suites.pdf`](manuscript_icml2027/figures/fig1_grand_slam_4suites.pdf) (+ `.png`) | 53.0 KB / 254.5 KB | 主图 1：双基座 × 4/4 LIBERO 10 Hz 大满贯全景对比（300-DPI PDF/PNG）。 |
+| [`manuscript_icml2027/figures/fig1_grand_slam_4suites.pdf`](manuscript_icml2027/figures/fig1_grand_slam_4suites.pdf) (+ `.png`) | 53.0 KB / 254.5 KB | 主图 1：双基座 × 4/4 LIBERO 10 Hz 多套件汇总全景对比（300-DPI PDF/PNG）。 |
 | [`manuscript_icml2027/figures/fig2_cliff_20hz_and_multiseed.pdf`](manuscript_icml2027/figures/fig2_cliff_20hz_and_multiseed.pdf) (+ `.png`) | 75.2 KB / 167.1 KB | 主图 2：20 Hz 高频壁钟悬崖（PI-RTC 团灭 0%）与双基座 3-Seed 误差棒对比。 |
 | [`manuscript_icml2027/figures/fig3_symmetric_ablation_and_vjp_steps.pdf`](manuscript_icml2027/figures/fig3_symmetric_ablation_and_vjp_steps.pdf) (+ `.png`) | 57.7 KB / 220.1 KB | 主图 3：跨基座对称余量相变消融（$H-d \ge 4$）与 VJP 步数帕累托前沿。 |
 
@@ -207,8 +209,8 @@
 
 | 文件 | 大小 | 职责说明 |
 |---|---:|---|
-| [`results/icml_seal_stats.json`](results/icml_seal_stats.json) | 41.3 KB | **ICML 2027 封箱单一事实源**：整合 10 Hz 4/4 大满贯（`n=280`）、20 Hz 高频（`n=60`）、3-Seed 稳定性（`n=180`）、对称消融与 Burst 帕累托的全部精确指标与 McNemar `p` 值。 |
-| [`results/grand_slam_stats.json`](results/grand_slam_stats.json) | 12.5 KB | 双基座 × 4/4 官方套件 10 Hz 大满贯配对统计汇总。 |
+| [`results/icml_seal_stats.json`](results/icml_seal_stats.json) | 41.3 KB | **ICML 2027 封箱单一事实源**：整合 10 Hz 4/4 多套件汇总（`n=280`）、20 Hz 高频（`n=60`）、3-Seed 稳定性（`n=180`）、对称消融与 Burst 帕累托的全部精确指标与 McNemar `p` 值。 |
+| [`results/grand_slam_stats.json`](results/grand_slam_stats.json) | 12.5 KB | 双基座 × 4/4 官方套件 10 Hz 多套件汇总配对统计汇总。 |
 | [`eval_async_rtc.py`](eval_async_rtc.py) | 52.0 KB | **SmolVLA (0.45B)** 异步延迟可控 LIBERO 评测主引擎（支持 10/20 Hz 壁钟与多籽 CRN）。 |
 | [`eval_async_rtc_pi05.py`](eval_async_rtc_pi05.py) | 38.1 KB | **`π0.5` (3.3B)** 跨基座异步延迟 LIBERO 评测主引擎（OpenPI / LeRobot 0.6.1 逐位对齐 `max_diff=0.000000`，严格 FP32）。 |
 | [`probe_smolvla_rtc.py`](probe_smolvla_rtc.py) | 11.5 KB | SmolVLA 耗时分段审计与 LeRobot 0.6.1 RTC 源码 Bug 数值验证脚本。 |
@@ -222,6 +224,6 @@
 |---|---|---:|---|
 | SmolVLA Wave 0–5（POC 基准与消融） | 19 组正式 570 eps + 4 组冒烟 36 eps | 23 | Sync / Fixed / Burst / 10Hz 闭环与负面消融 |
 | SmolVLA Wave 6–9（4/4 扩表与 FixH 消融） | 16 组正式 680 eps | 39 | Object(50) / Goal(50) / L10(30) / Spatial TE & FixH |
-| `π0.5` Wave 1–5（4/4 大满贯 + 对称消融） | 19 组正式 570 eps | 58 | Spatial 5 路 + Object/Goal/L10 + Wave 5 FixH 对称消融 |
+| `π0.5` Wave 1–5（4/4 多套件汇总 + 对称消融） | 19 组正式 570 eps | 58 | Spatial 5 路 + Object/Goal/L10 + Wave 5 FixH 对称消融 |
 | **封箱增补：双基座 20 Hz + 双基座 3-Seed** | **20 组正式 600 eps**（20 Hz 8 组 240 eps + 3-Seed 12 组 360 eps） | **78** | 20 Hz 悬崖实证（PI-RTC 团灭 0%）+ 3-Seed 稳健性（`p<10⁻¹¹`） |
 | **封箱全周期总计** | **74 组正式 2,420 eps + 4 组冒烟 36 eps = 2,456 eps** | **78 份 (+2 汇总)** | **实耗 ~9.8 卡时**：4090 (¥1.38/h) 折算 **~¥13.5** / L40 **~¥22.3** / 自有 5090 **¥0**（仅为原预算 ¥65–¥130 的约 **1/6**） |

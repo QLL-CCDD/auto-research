@@ -1,0 +1,244 @@
+{
+  "experiment": "RUA-02 PhyType-RUA Pilot",
+  "model": "/root/gpufree-data/ms_cache/models/Qwen--Qwen3-4B/snapshots/master",
+  "precision": "FP32",
+  "noise_scales": [
+    0.25,
+    0.8,
+    1.6
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "episodes_per_cell": 10,
+  "by_noise_scale": {
+    "0.25x": {
+      "point_float_vanilla": {
+        "sr": 0.6,
+        "empty_grasp_rate": 0.4,
+        "topple_rate": 0.2,
+        "avg_views": 1.0,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "blind_retry": {
+        "sr": 0.6667,
+        "empty_grasp_rate": 0.4,
+        "topple_rate": 0.2667,
+        "avg_views": 1.2,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "always_2_view": {
+        "sr": 1.0,
+        "empty_grasp_rate": 0.0,
+        "topple_rate": 0.0,
+        "avg_views": 2.0,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "phytype_no_prop": {
+        "sr": 0.6,
+        "empty_grasp_rate": 0.4,
+        "topple_rate": 0.2,
+        "avg_views": 1.0,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "phytype_msg_only": {
+        "sr": 0.9,
+        "empty_grasp_rate": 0.1,
+        "topple_rate": 0.0333,
+        "avg_views": 1.63,
+        "intercept_rate": 0.6333,
+        "auto_recover_rate": 1.0
+      },
+      "phytype_ours": {
+        "sr": 0.9,
+        "empty_grasp_rate": 0.1,
+        "topple_rate": 0.0333,
+        "avg_views": 1.63,
+        "intercept_rate": 0.6333,
+        "auto_recover_rate": 1.0
+      }
+    },
+    "0.8x": {
+      "point_float_vanilla": {
+        "sr": 0.3,
+        "empty_grasp_rate": 0.7,
+        "topple_rate": 0.0333,
+        "avg_views": 1.0,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "blind_retry": {
+        "sr": 0.4,
+        "empty_grasp_rate": 0.7,
+        "topple_rate": 0.0333,
+        "avg_views": 1.67,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "always_2_view": {
+        "sr": 1.0,
+        "empty_grasp_rate": 0.0,
+        "topple_rate": 0.0,
+        "avg_views": 2.0,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "phytype_no_prop": {
+        "sr": 1.0,
+        "empty_grasp_rate": 0.0,
+        "topple_rate": 0.0,
+        "avg_views": 2.0,
+        "intercept_rate": 1.0,
+        "auto_recover_rate": 1.0
+      },
+      "phytype_msg_only": {
+        "sr": 1.0,
+        "empty_grasp_rate": 0.0,
+        "topple_rate": 0.0,
+        "avg_views": 2.0,
+        "intercept_rate": 1.0,
+        "auto_recover_rate": 1.0
+      },
+      "phytype_ours": {
+        "sr": 1.0,
+        "empty_grasp_rate": 0.0,
+        "topple_rate": 0.0,
+        "avg_views": 2.0,
+        "intercept_rate": 1.0,
+        "auto_recover_rate": 1.0
+      }
+    },
+    "1.6x": {
+      "point_float_vanilla": {
+        "sr": 0.1333,
+        "empty_grasp_rate": 0.8667,
+        "topple_rate": 0.0333,
+        "avg_views": 1.0,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "blind_retry": {
+        "sr": 0.2333,
+        "empty_grasp_rate": 0.8667,
+        "topple_rate": 0.0333,
+        "avg_views": 1.83,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "always_2_view": {
+        "sr": 1.0,
+        "empty_grasp_rate": 0.0,
+        "topple_rate": 0.0,
+        "avg_views": 2.0,
+        "intercept_rate": 0.0,
+        "auto_recover_rate": 0.0
+      },
+      "phytype_no_prop": {
+        "sr": 0.9333,
+        "empty_grasp_rate": 0.0667,
+        "topple_rate": 0.0333,
+        "avg_views": 2.0,
+        "intercept_rate": 1.0,
+        "auto_recover_rate": 1.0
+      },
+      "phytype_msg_only": {
+        "sr": 1.0,
+        "empty_grasp_rate": 0.0,
+        "topple_rate": 0.0,
+        "avg_views": 2.0,
+        "intercept_rate": 1.0,
+        "auto_recover_rate": 1.0
+      },
+      "phytype_ours": {
+        "sr": 1.0,
+        "empty_grasp_rate": 0.0,
+        "topple_rate": 0.0,
+        "avg_views": 2.0,
+        "intercept_rate": 1.0,
+        "auto_recover_rate": 1.0
+      }
+    }
+  },
+  "rho_diagnostic_vanilla": {
+    "rho<0.8": {
+      "n": 11,
+      "sr": 0.7273,
+      "topple_rate": 0.0909
+    },
+    "0.8<=rho<1.5": {
+      "n": 19,
+      "sr": 0.5263,
+      "topple_rate": 0.2632
+    },
+    "rho>=1.5": {
+      "n": 60,
+      "sr": 0.2167,
+      "topple_rate": 0.0333
+    }
+  },
+  "overall": {
+    "point_float_vanilla": {
+      "n_eps": 90,
+      "sr": 0.3444,
+      "total_empty_grasps": 59,
+      "topple_rate": 0.0889,
+      "avg_views": 1.0,
+      "avg_llm_s": 0.0
+    },
+    "blind_retry": {
+      "n_eps": 90,
+      "sr": 0.4333,
+      "total_empty_grasps": 102,
+      "topple_rate": 0.1111,
+      "avg_views": 1.57,
+      "avg_llm_s": 0.0
+    },
+    "always_2_view": {
+      "n_eps": 90,
+      "sr": 1.0,
+      "total_empty_grasps": 0,
+      "topple_rate": 0.0,
+      "avg_views": 2.0,
+      "avg_llm_s": 0.0
+    },
+    "phytype_no_prop": {
+      "n_eps": 90,
+      "sr": 0.8444,
+      "total_empty_grasps": 14,
+      "topple_rate": 0.0778,
+      "avg_views": 1.67,
+      "avg_llm_s": 0.4945
+    },
+    "phytype_msg_only": {
+      "n_eps": 90,
+      "sr": 0.9667,
+      "total_empty_grasps": 3,
+      "topple_rate": 0.0111,
+      "avg_views": 1.88,
+      "avg_llm_s": 0.6809
+    },
+    "phytype_ours": {
+      "n_eps": 90,
+      "sr": 0.9667,
+      "total_empty_grasps": 3,
+      "topple_rate": 0.0111,
+      "avg_views": 1.88,
+      "avg_llm_s": 0.6514
+    }
+  },
+  "go_nogo": {
+    "sr_gain_vs_vanilla_pp": 62.23,
+    "empty_grasp_reduction_pct": 94.92,
+    "avg_views_ours_vs_always2": [
+      1.88,
+      2.0
+    ],
+    "verdict": "GO"
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "idea": "WILD-06",
+  "title": "Workspace-as-RAM: Externalizing Long-Horizon Policy Memory to Physical Space",
+  "device": "cuda",
+  "elapsed_s": 113.0,
+  "train_ns": [
+    2,
+    4,
+    6
+  ],
+  "eval_ns": [
+    2,
+    4,
+    6,
+    8,
+    12
+  ],
+  "seeds": 3,
+  "eval_eps": 160,
+  "state_mem": {
+    "stateless_markov": "O(1) · 0 B history",
+    "sliding_win_k4": "O(K=4) · fixed 4-frame KV",
+    "gru_internal_mem": "O(1) · 2x128 FP32 hidden (1 KB)",
+    "full_attn_kv_mem": "O(T) · grows linearly with horizon T",
+    "workspace_as_ram_ours": "O(1) · 0 B history (state stored in physical workspace)"
+  },
+  "clean": {
+    "2": {
+      "stateless_markov": {
+        "sr_mean": 0.8604,
+        "sr_std": 0.0147,
+        "time_mean": 1.841
+      },
+      "sliding_win_k4": {
+        "sr_mean": 0.9771,
+        "sr_std": 0.0078,
+        "time_mean": 1.671
+      },
+      "gru_internal_mem": {
+        "sr_mean": 0.9791,
+        "sr_std": 0.0029,
+        "time_mean": 1.685
+      },
+      "full_attn_kv_mem": {
+        "sr_mean": 0.975,
+        "sr_std": 0.0102,
+        "time_mean": 1.683
+      },
+      "workspace_as_ram_ours": {
+        "sr_mean": 0.9979,
+        "sr_std": 0.0029,
+        "time_mean": 2.716
+      }
+    },
+    "4": {
+      "stateless_markov": {
+        "sr_mean": 0.6084,
+        "sr_std": 0.0206,
+        "time_mean": 3.494
+      },
+      "sliding_win_k4": {
+        "sr_mean": 0.8917,
+        "sr_std": 0.0118,
+        "time_mean": 3.12
+      },
+      "gru_internal_mem": {
+        "sr_mean": 0.8229,
+        "sr_std": 0.0128,
+        "time_mean": 3.169
+      },
+      "full_attn_kv_mem": {
+        "sr_mean": 0.8875,
+        "sr_std": 0.0177,
+        "time_mean": 3.129
+      },
+      "workspace_as_ram_ours": {
+        "sr_mean": 1.0,
+        "sr_std": 0.0,
+        "time_mean": 5.622
+      }
+    },
+    "6": {
+      "stateless_markov": {
+        "sr_mean": 0.2375,
+        "sr_std": 0.031,
+        "time_mean": 4.888
+      },
+      "sliding_win_k4": {
+        "sr_mean": 0.7938,
+        "sr_std": 0.0135,
+        "time_mean": 4.261
+      },
+      "gru_internal_mem": {
+        "sr_mean": 0.6958,
+        "sr_std": 0.0281,
+        "time_mean": 4.256
+      },
+      "full_attn_kv_mem": {
+        "sr_mean": 0.7979,
+        "sr_std": 0.0281,
+        "time_mean": 4.281
+      },
+      "workspace_as_ram_ours": {
+        "sr_mean": 1.0,
+        "sr_std": 0.0,
+        "time_mean": 8.522
+      }
+    },
+    "8": {
+      "stateless_markov": {
+        "sr_mean": 0.0333,
+        "sr_std": 0.0156,
+        "time_mean": 6.135
+      },
+      "sliding_win_k4": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0,
+        "time_mean": 4.412
+      },
+      "gru_internal_mem": {
+        "sr_mean": 0.125,
+        "sr_std": 0.0234,
+        "time_mean": 4.981
+      },
+      "full_attn_kv_mem": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0,
+        "time_mean": 4.423
+      },
+      "workspace_as_ram_ours": {
+        "sr_mean": 1.0,
+        "sr_std": 0.0,
+        "time_mean": 11.424
+      }
+    },
+    "12": {
+      "stateless_markov": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0,
+        "time_mean": 8.069
+      },
+      "sliding_win_k4": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0,
+        "time_mean": 4.502
+      },
+      "gru_internal_mem": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0,
+        "time_mean": 5.664
+      },
+      "full_attn_kv_mem": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0,
+        "time_mean": 4.572
+      },
+      "workspace_as_ram_ours": {
+        "sr_mean": 1.0,
+        "sr_std": 0.0,
+        "time_mean": 17.227
+      }
+    }
+  },
+  "interrupted": {
+    "4": {
+      "stateless_markov": {
+        "sr_mean": 0.5687,
+        "sr_std": 0.0153
+      },
+      "sliding_win_k4": {
+        "sr_mean": 0.6771,
+        "sr_std": 0.0845
+      },
+      "gru_internal_mem": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0
+      },
+      "full_attn_kv_mem": {
+        "sr_mean": 0.725,
+        "sr_std": 0.1269
+      },
+      "workspace_as_ram_ours": {
+        "sr_mean": 1.0,
+        "sr_std": 0.0
+      }
+    },
+    "6": {
+      "stateless_markov": {
+        "sr_mean": 0.2562,
+        "sr_std": 0.0319
+      },
+      "sliding_win_k4": {
+        "sr_mean": 0.4771,
+        "sr_std": 0.1061
+      },
+      "gru_internal_mem": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0
+      },
+      "full_attn_kv_mem": {
+        "sr_mean": 0.4417,
+        "sr_std": 0.0767
+      },
+      "workspace_as_ram_ours": {
+        "sr_mean": 1.0,
+        "sr_std": 0.0
+      }
+    },
+    "8": {
+      "stateless_markov": {
+        "sr_mean": 0.05,
+        "sr_std": 0.0135
+      },
+      "sliding_win_k4": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0
+      },
+      "gru_internal_mem": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0
+      },
+      "full_attn_kv_mem": {
+        "sr_mean": 0.0,
+        "sr_std": 0.0
+      },
+      "workspace_as_ram_ours": {
+        "sr_mean": 1.0,
+        "sr_std": 0.0
+      }
+    }
+  }
+}

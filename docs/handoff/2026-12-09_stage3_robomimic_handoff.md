@@ -1,3 +1,5 @@
+> 📌 **[历史过程文档声明 (2026-12-12)]**：本文件为早期探索/规划过程稿；全仓所有 35 题实时权威结论请一律以唯一事实源 [`docs/ideas/master_idea_ledger.json`](../ideas/master_idea_ledger.json) 与 [`docs/MASTER_IDEA_LEDGER.md`](../MASTER_IDEA_LEDGER.md) 为准。
+
 # Stage 3 首轮真实 3D 基准（Stanford RoboMimic 7-DoF Franka Panda）交接文档（2026-12-09）
 
 > **本阶段里程碑**：零污染隔离部署 `robosuite==1.4.1` + `mujoco==3.1.6` + Stanford 官方 `Lift / Can / Square` 3D 人类演示数据（15/15 物理回放精确对齐，误差 `~1e-7`），并在 **100% 原版真实 3D MuJoCo 7-DoF Franka Panda** 上完成了 `VAL-01`（52 ckpts, 4,992 真实 3D 回合）与 `VAL-02`（5,426 步真实 3D 成功轨迹全相位 $J_z(s)$ 坍缩谱 + 3D 在线 RL 压测）双线首轮 3D 实证，并产出 **`VAL-01` 投稿级论文骨架与模拟 AI 审稿自检**！

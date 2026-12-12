@@ -1,3 +1,5 @@
+> 📌 **[历史过程文档声明 (2026-12-12)]**：本文件为早期探索/规划过程稿；全仓所有 35 题实时权威结论请一律以唯一事实源 [`docs/ideas/master_idea_ledger.json`](../ideas/master_idea_ledger.json) 与 [`docs/MASTER_IDEA_LEDGER.md`](../MASTER_IDEA_LEDGER.md) 为准。
+
 # Auto-Research 阶段传递文档（2026-12-08 Kickoff & Pilot 1）
 
 > **用途**：供后续任意会话或协作者快速接力，无缝承接当前双问题池状态、本地论文库、已验证实验现象与下一阶段行动计划。
@@ -37,7 +39,7 @@
 1. **推进 `VAL-01` 至 Stage 2**：
    - 写 `experiments/exp01_restoring_field_blindspot/run_stage2_velocity_ctrc.py`：
      - 把 CTRC 直接加到 Flow Matching 速度场层 $\Delta v_\theta(x_t, t; s_j, s_i) \approx \Delta a^*$，测试是否把 Flow 扰动 SR 从 `24%` 拉升至 `90%+`；
-     - 实现 **Horizon-Aware TRS** 并完整复现 `RACE (2611.05838)` 原始状态近邻分母公式，检验跨单步/Chunk/Flow 架构的统一 Spearman $\rho$ 碾压；
+     - 实现 **Horizon-Aware TRS** 并完整复现 `RACE (2611.05838)` 原始状态近邻分母公式，检验跨单步/Chunk/Flow 架构的统一 Spearman $\rho$ 高于；
      - 在标准具身仿真（如 PushT / RoboMimic Square / `a2r` 接触密集任务）上复现全部曲线。
 2. **推进 `VAL-02` 至 Stage 2**：
    - 写 `experiments/exp02_latent_bottleneck_collapse/run_stage2_online_rl_nscs.py`：

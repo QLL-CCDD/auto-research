@@ -1,0 +1,83 @@
+{
+  "gpu": "Tesla T4",
+  "wild08_cross_family": {
+    "TinyLlama/TinyLlama-1.1B-Chat-v1.0": {
+      "bifurcation": {
+        "n_heads": 704,
+        "p10": 0.8577,
+        "p50": 0.9864,
+        "p90": 1.0,
+        "frac_gt085": 0.9077
+      },
+      "lengths": {
+        "1024": {
+          "full_mb": 68.8,
+          "fc_mb": 21.5,
+          "saving_pct": 68.7,
+          "mem_full": 50.0,
+          "mem_sw": 0.0,
+          "mem_fc": 87.5,
+          "ov_full": 75.0,
+          "ov_sw": 100.0,
+          "ov_fc": 0.0
+        },
+        "2048": {
+          "full_mb": 144.1,
+          "fc_mb": 35.2,
+          "saving_pct": 75.6,
+          "mem_full": 62.5,
+          "mem_sw": 0.0,
+          "mem_fc": 25.0,
+          "ov_full": 37.5,
+          "ov_sw": 75.0,
+          "ov_fc": 50.0
+        }
+      },
+      "elapsed_s": 100.3
+    },
+    "HuggingFaceTB/SmolLM2-1.7B-Instruct": {
+      "bifurcation": {
+        "n_heads": 768,
+        "p10": 0.7404,
+        "p50": 0.9964,
+        "p90": 1.0,
+        "frac_gt085": 0.8307
+      },
+      "lengths": {
+        "1024": {
+          "full_mb": 555.7,
+          "fc_mb": 191.8,
+          "saving_pct": 65.5,
+          "mem_full": 100.0,
+          "mem_sw": 0.0,
+          "mem_fc": 100.0,
+          "ov_full": 87.5,
+          "ov_sw": 75.0,
+          "ov_fc": 0.0
+        },
+        "2048": {
+          "full_mb": 1164.7,
+          "fc_mb": 318.6,
+          "saving_pct": 72.6,
+          "mem_full": 100.0,
+          "mem_sw": 0.0,
+          "mem_fc": 100.0,
+          "ov_full": 75.0,
+          "ov_sw": 100.0,
+          "ov_fc": 0.0
+        }
+      },
+      "elapsed_s": 110.5
+    }
+  },
+  "wild01_offload": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "full_vram_mb": 4481.3,
+    "offload_vram_mb": 959.7,
+    "vram_ratio_pct": 21.4,
+    "full_ms": 97.1,
+    "offload_ms": 3209.9,
+    "slowdown_x": 33.06,
+    "max_abs_fp32_diff": 0.0
+  }
+}

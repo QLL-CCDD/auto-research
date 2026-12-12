@@ -1,0 +1,35 @@
+{
+  "runtime": "Google Colab Pro+ Tesla T4 (15360 MiB VRAM, PyTorch 2.14.1+cu130, FP32)",
+  "elapsed_s": 187.2,
+  "part_a_wild08_real_vlm": {
+    "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "layers": 24,
+    "heads": 14,
+    "context_T": 974,
+    "head_stability_quantiles": {
+      "min": 0.0001,
+      "p10": 0.7568,
+      "p50": 0.9884,
+      "p90": 1.0,
+      "max": 1.0
+    },
+    "frac_stable_gt085": 0.7827,
+    "frac_volatile_lt050": 0.0417,
+    "seka_override_curve": {
+      "1.0": { "p_right": 0.752, "logit_margin": 1.109, "ov_attn_mass": 0.1151 },
+      "1.25": { "p_right": 0.9189, "logit_margin": 2.427, "ov_attn_mass": 0.1989 },
+      "1.5": { "p_right": 0.8986, "logit_margin": 2.182, "ov_attn_mass": 0.2946 },
+      "2.0": { "p_right": 0.7917, "logit_margin": 1.335, "ov_attn_mass": 0.3711 },
+      "2.5": { "p_right": 0.4294, "logit_margin": -0.284, "ov_attn_mass": 0.3454 },
+      "3.0": { "p_right": 0.8288, "logit_margin": 1.577, "ov_attn_mass": 0.4435 }
+    }
+  },
+  "part_b_wild06_rope_nope_audit": {
+    "2": { "rope_attn": "95.6±4.6%", "nope_attn": "97.2±1.4%", "workspace_as_ram_ours": "100.0±0.0%" },
+    "4": { "rope_attn": "87.5±4.1%", "nope_attn": "90.6±1.4%", "workspace_as_ram_ours": "100.0±0.0%" },
+    "6": { "rope_attn": "73.1±4.4%", "nope_attn": "65.0±7.1%", "workspace_as_ram_ours": "100.0±0.0%" },
+    "8": { "rope_attn": "0.8±1.2%", "nope_attn": "21.4±6.4%", "workspace_as_ram_ours": "100.0±0.0%" },
+    "12": { "rope_attn": "0.0±0.0%", "nope_attn": "0.0±0.0%", "workspace_as_ram_ours": "100.0±0.0%" },
+    "16": { "rope_attn": "0.0±0.0%", "nope_attn": "0.0±0.0%", "workspace_as_ram_ours": "100.0±0.0%" }
+  }
+}

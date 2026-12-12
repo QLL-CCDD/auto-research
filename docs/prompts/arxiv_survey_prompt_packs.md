@@ -1,3 +1,5 @@
+> 📌 **[历史过程文档声明 (2026-12-12)]**：本文件为早期探索/规划过程稿；全仓所有 35 题实时权威结论请一律以唯一事实源 [`docs/ideas/master_idea_ledger.json`](../ideas/master_idea_ledger.json) 与 [`docs/MASTER_IDEA_LEDGER.md`](../MASTER_IDEA_LEDGER.md) 为准。
+
 # arXiv 具身相关全 A 会未解问题分块调研提示词手册（v1.2 · 2026-12）
 
 > **设计目标**：面向**全部具身智能相关顶会 / CCF-A 会**（**ML/AI**：ICML / NeurIPS / ICLR / AAAI / IJCAI；**CV/多模态**：CVPR / ICCV / ECCV；**Robotics**：RSS / CoRL / ICRA / IROS；**NLP/Agent**：ACL / EMNLP；**Graphics/仿真**：SIGGRAPH），供用户开启多个独立对话窗口**重复、并行、系统化挖掘 arXiv 上真正未解决的整篇论文级“想法链条（Idea Chain）”**。
@@ -322,7 +324,7 @@ AI 审稿人打分最看重**高信息密度、显式因果链、形式化严谨
 1. **链条示范 A（母型 B：范式碰撞 · 推荐主场：`CoRL / RSS / NeurIPS / ICLR`）—— RUA 在高频接触物理上的“离散观察-执行频率悬崖”与极简连续护航交接**
    - **新奇观点钩子**：社区以为 RUA 靠更强推理就能全面替代 VLA，但我们发现**RUA 并非输在推理智商，而是受制于低频离散观测-执行环在接触刚度升高时的物理相变悬崖**。
    - **搭谁的便车**：直接复用 `OpenRUA` / `Fast-RUA` + 实验室已缓存的 `RoboDojo` & `LIBERO-PRO`（外加 RoboMimic `Square`）。
-   - **完整链条**：① **现象**：按接触刚度与物体容差分组评测 RUA 与开源 VLA，揭示 RUA 在自由空间组合泛化暴打 VLA（+40%），但一旦进入毫米级接触摩擦/易滑阶段成功率断崖式相变；② **机理**：给出观测延迟 $\Delta t$、感知定位误差 $\delta_p$ 与接触刚度 $K_e$ 决定开环失败概率的简洁相变界；③ **极简解法**：零重训的**“接触临界自动降级交接协议（Contact-Gated RUA→VLA/Impedance Handoff）”**——RUA 管自由空间规划与卡滞脱困，进入接触容差球自动移交高频局部闭环策略；④ **主表**：在 `RoboDojo` + `LIBERO-PRO 2.0` + `Square` 三大现成 Bench 上同预算双杀纯 RUA 与纯 VLA。
+   - **完整链条**：① **现象**：按接触刚度与物体容差分组评测 RUA 与开源 VLA，揭示 RUA 在自由空间组合泛化高于 VLA（+40%），但一旦进入毫米级接触摩擦/易滑阶段成功率断崖式相变；② **机理**：给出观测延迟 $\Delta t$、感知定位误差 $\delta_p$ 与接触刚度 $K_e$ 决定开环失败概率的简洁相变界；③ **极简解法**：零重训的**“接触临界自动降级交接协议（Contact-Gated RUA→VLA/Impedance Handoff）”**——RUA 管自由空间规划与卡滞脱困，进入接触容差球自动移交高频局部闭环策略；④ **主表**：在 `RoboDojo` + `LIBERO-PRO 2.0` + `Square` 三大现成 Bench 上同预算高于纯 RUA 与纯 VLA。
    - **人类不反对防线**：明确不吹“统一通用具身”，而是给出精确物理边界判据并用消融证明并非简单启发式阈值，公平对比总耗时与 Token 开销。
 2. **链条示范 B（母型 C：控制变量 + 原理化原语 · 推荐主场：`ACL / EMNLP / AAAI / CVPR / ICLR`）—— RUA 多轮视觉反思的“随机发散振荡悖论”与物理残差自校验原语**
    - **新奇观点钩子**：社区以为给 RUA 多几轮视觉反思就能自己修好失败代码，但我们发现**面对 3D 感知工具的 1–3cm 偏置时，无物理残差约束的语言反思反而像盲调魔术数一样越改越偏（Prompt-Retry Oscillation）**。

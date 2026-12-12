@@ -1,3 +1,5 @@
+> 📌 **[SAC 权威版本指引 (2026-12-12)]**：本文件记录的早期 `n=280 / Static-d` 旧口径已废弃；唯一通过 SAC 终审绿灯封版的官方权威终稿位于 **`ideas/idea02_adartc/manuscript_icml2027_official/main.pdf`** (`commit 77d7f31`，L40S FP32 公平 `Online-d PI-RTC` `starv=0` 全 4/4 套件等权 `n=240`：`20Hz 72.1%` vs `30.8% / 62.1%`，`10Hz 79.2%` vs `60.4% / 72.1%`)。
+
 # Idea ②（Ada-RTC / Flow-Stitch）ICML 2027 投稿逐数字交叉审计与 Rebuttal 攻防手册
 
 > **审计对象**：`ideas/idea02_adartc/manuscript_icml2027/`（`main.tex`、`appendix.tex`、`tables/generated_tables.tex`、`references.bib`、`build_icml_assets.py`）  
@@ -37,7 +39,7 @@
 
 ## 一、全稿逐数字、逐表格、逐统计量交叉核对审计表
 
-### 1.1 Table 1（10 Hz 真实壁钟双基座 × 4/4 LIBERO 大满贯，$n=280$）逐格核对
+### 1.1 Table 1（10 Hz 真实壁钟双基座 × 4/4 LIBERO 多套件汇总，$n=280$）逐格核对
 
 | 位置 / 项目 | 论文稿件值 | 权威 JSON 实测值（`icml_seal_stats.json` / `grand_slam_stats.json`） | 状态 |
 |---|---|---|---|
@@ -111,12 +113,12 @@
 
 ---
 
-### 质疑 2：在 $\pi_{0.5}$ 10 Hz 大满贯中，Sparse-VJP-1 合并成功率（85.83%）只是「打平」Vanilla Async（85.83%），且在 Object（83.3% vs 96.7%）和 Goal（83.3% vs 90.0%）反而低于 Vanilla，这算什么优势？
+### 质疑 2：在 $\pi_{0.5}$ 10 Hz 多套件汇总中，Sparse-VJP-1 合并成功率（85.83%）只是「打平」Vanilla Async（85.83%），且在 Object（83.3% vs 96.7%）和 Goal（83.3% vs 90.0%）反而低于 Vanilla，这算什么优势？
 
 - **命中要害**：这是最犀利的数据挑刺——审稿人会问「既然 Vanilla Async 同样 85.83% 还少 39.6 ms 延迟，我为什么不直接用 Vanilla Async？」
 - **核心防线与实测铁证**：
   1. **物理平滑度与硬件安全性的量级差异**：Vanilla Async 虽有零额外推理开销，但硬切换导致的跨块边界冲击高达 **`BndJerk6 = 0.298`**（是 Sparse-VJP-1 `0.067` 的 **`4.45×`**！），在物理机械臂上会诱发剧烈力矩阶跃、减速器冲击与物体滑落。所有现有平滑基线在 $\pi_{0.5}$ 上为换平滑付出了灾难性 SR 代价（TE 暴跌至 `26.67%`，Exact PI-RTC 暴跌至 `39.17%`），**Sparse-VJP-1 是唯一在保持 85.83% 顶峰 SR 的同时把边界抖动压低 `-77.5%`（vs PI-RTC `-81.4%`）的方法**。
-  2. **高难度任务与多籽统计优势**：在最难的长程 `LIBERO-10`（`83.3% vs 73.3%`, `+10.0 pp`）与强空间敏感 `Spatial`（`93.3% vs 83.3%`, `+10.0 pp`）上，Sparse-VJP-1 均显著反超 Vanilla；且在 3-Seed 稳定评测中，$\pi_{0.5}$ 上 Sparse-VJP-1 反超 Vanilla（`86.67% vs 85.56%`），双基座 3-Seed 合并领先 `+6.11 pp`（`75.00% vs 68.89%`），4/4 大满贯统一合并亦领先 Vanilla `+3.21 pp`（`76.43% vs 73.21%`）。
+  2. **高难度任务与多籽统计优势**：在最难的长程 `LIBERO-10`（`83.3% vs 73.3%`, `+10.0 pp`）与强空间敏感 `Spatial`（`93.3% vs 83.3%`, `+10.0 pp`）上，Sparse-VJP-1 均显著反超 Vanilla；且在 3-Seed 稳定评测中，$\pi_{0.5}$ 上 Sparse-VJP-1 反超 Vanilla（`86.67% vs 85.56%`），双基座 3-Seed 合并领先 `+6.11 pp`（`75.00% vs 68.89%`），4/4 多套件汇总统一合并亦领先 Vanilla `+3.21 pp`（`76.43% vs 73.21%`）。
   3. **Object 轻微回落的诚实解释**：在 `Object` 上 Vanilla 恰卡在 `251.5 ms`（`d=3.00`），而 `+45.3 ms` 令 Sparse-VJP-1 偶尔跨越 `300 ms` 量化边界（`d=3.56`），这恰恰反证了 Proposition 2 的量化延迟敏感性；而在 120 轨配对检验中二者 `11W/11L, p=1.00`，统计无劣势却换来 4.45× 更平滑的控制指令。
 - **标准英文 Rebuttal 模板**：
   > This highlights the exact Pareto frontier of asynchronous control: *task accuracy vs.\ physical trajectory smoothness*. Naive hard switching (Vanilla Async) incurs zero extra compute, but creates severe chunk-boundary torque spikes (`BndJerk6 = 0.298`, **$4.45\times$ higher** than Sparse-VJP-1's `0.067`), which risks hardware oscillations and object slip on physical robots. Every prior smoothing baseline catastrophically sacrifices accuracy on multimodal $\pi_{0.5}$ (TE drops to `26.67%`, Exact PI-RTC drops to `39.17%`). **Sparse-VJP-1 is the only method that cuts boundary jerk by $-77.5\%$ while preserving peak accuracy (`85.83%`, 11W/11L, $p=1.0$ vs.\ Vanilla)**—and in fact outperforms Vanilla by $+10.0$\,pp on both the hardest long-horizon suite (`Long-10`: `83.3%` vs.\ `73.3%`) and `Spatial` (`93.3%` vs.\ `83.3%`), as well as across 3-seed pooled evaluation ($75.00\%$ vs.\ $68.89\%$, $+6.11$\,pp). The slight drop on `Object` occurs because Vanilla sits at `251.5 ms` ($d=3.00$) while `+45 ms` nudges Sparse-VJP-1 across the `300 ms` quantization step ($d=3.56$), further corroborating Proposition 2.
@@ -127,7 +129,7 @@
 
 - **命中要害**：审稿人拿 Table 1 和 Table 2 里 SmolVLA 的 TE 数字对比，质疑 Mode A 的必要性。
 - **核心防线与实测铁证**：
-  1. **10 Hz 统计等价但平滑度暴赢 + 长程反超**：SmolVLA 4 套件（$n=160$）中 Ada-Flow-Blend（`69.38%`）与 TE（`70.62%`）的配对差仅为 `-1.25 pp`（`11W/13L, p=0.8388`，统计完全无差异），但 Ada-Flow-Blend 将跨块边界抖动比 TE 再降 **`-29.2%`**（`0.119 vs 0.168`，比 PI-RTC 降 `-63.3%`），且在最难长程 `LIBERO-10` 上反超 TE **`+6.7 pp`**（`40.0% vs 33.3%`）！
+  1. **10 Hz 统计等价但平滑度高于 + 长程反超**：SmolVLA 4 套件（$n=160$）中 Ada-Flow-Blend（`69.38%`）与 TE（`70.62%`）的配对差仅为 `-1.25 pp`（`11W/13L, p=0.8388`，统计完全无差异），但 Ada-Flow-Blend 将跨块边界抖动比 TE 再降 **`-29.2%`**（`0.119 vs 0.168`，比 PI-RTC 降 `-63.3%`），且在最难长程 `LIBERO-10` 上反超 TE **`+6.7 pp`**（`40.0% vs 33.3%`）！
   2. **20 Hz 差异剖析与诚实边界**：20 Hz SmolVLA 仅 $n=30$，Ada-Flow-Blend vs TE 为 `1W/6L`（$p=0.125$，未达显著），vs Vanilla 为 `2W/6L`（$p=0.289$），但 Ada-Flow-Blend 仍比 Exact PI-RTC 高 **`+16.7 pp`** 且拿到全场最低边界抖动 **`0.194`**（TE 为 `0.210`，Vanilla `0.384`，PI-RTC `0.496`）。其 20 Hz 略有回落的原因为 `d_real = 8.04` 时 3-step cosine ramp 在 $H=10$ 中占据了 30% 的有效窗，缩小 `ramp_steps` 至 1–2 即可恢复（且需注意在双基座合并 20 Hz $n=60$ 上，我们的统一体制仍领先 TE `+13.33 pp`、领先 PI-RTC `+33.33 pp, p=0.00054`）。
   3. **核心系统价值在于「双基座统一无坍缩」**：TE 在跨架构部署时对 $\pi_{0.5}$ 灾难性崩塌（`26.67%` @ 10Hz, `6.7%` @ 20Hz），在统一评估中落后我们 `-24.64 pp`（$p=8.22\times 10^{-13}$）。
 - **标准英文 Rebuttal 模板**：

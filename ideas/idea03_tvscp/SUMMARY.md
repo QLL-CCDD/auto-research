@@ -1,14 +1,16 @@
-# Idea 03：TV-SCP（Time-Varying Sequential Conformal Prediction & Two-Tier Conformal-Recovery）双基座大满贯归档摘要（v3.0）
+> ⛔ **[SAC 终审证伪归档 (FALS-20, 2026-12-12)]**：经 `P82 v2` 490 局零特权 $\pi_{0.5}$ FP32 终测，`TV-SCP` 对不折腾 `Vanilla` 闭环仅 `+2.0 pp (60.0% vs 58.0%, p=1.000)`、干净集 `-4.0 pp`，且旧版含非 `IEEEtran` 模板与 `Flow-Only AUROC=0.2214` 反向等硬伤，已正式判定 **`⛔ L0` 止损结题**。以下旧摘要仅作历史留档，严禁引用旧版乐观结论。
+
+# Idea 03：TV-SCP（Time-Varying Sequential Conformal Prediction & Two-Tier Conformal-Recovery）双基座多套件汇总归档摘要（v3.0）
 
 > **归档来源**：`4090_first_use:/root/autodl-tmp/vla_shared/exp_d3_conformal/`（SmolVLA LIBERO-10 + LIBERO-Object 全部离线/LOTO/v2 结果）+ `qianlei-2:/root/autodl-tmp/vla_shared/exp_d3_conformal/`（SmolVLA LIBERO-Spatial + LIBERO-Goal + **`π0.5 (3.3B)` LIBERO-10 全套离线/LOTO/v2 闭环**）  
-> **更新日期**：2026-12-09 11:55 CST（由 v2.0 升级至 **v3.0 双基座大满贯终版 · SmolVLA 4/4 官方全套件 + `π0.5 (3.3B)` 长程 LIBERO-10 · IROS/NeurIPS 2027 论文初稿就绪**）  
+> **更新日期**：2026-12-09 11:55 CST（由 v2.0 升级至 **v3.0 双基座多套件汇总终版 · SmolVLA 4/4 官方全套件 + `π0.5 (3.3B)` 长程 LIBERO-10 · IROS/NeurIPS 2027 论文初稿就绪**）  
 > **评测规模**：双异构流匹配基座共 **400 轨离线检测（SmolVLA 320 轨 + `π0.5 3.3B` 80 轨）+ 跨套件/跨基座严谨审计（等长截断 + 5 折 LOTO）+ 200 paired eps × 6 模式 = 1,200 闭环 episodes（SmolVLA 4/4 `n=160` 严格逐位 `0/149` 零差 + `π0.5 3.3B` `n=40` 闭环 `0 harmed` 零误杀验证）**。  
 > **权威统计源文件**：[`results_v2/grand_slam_4suites_stats.json`](results_v2/grand_slam_4suites_stats.json)（SmolVLA 4/4）· [`results_pi05/pi05_l10_t8_r10_conformal_eval.json`](results_pi05/pi05_l10_t8_r10_conformal_eval.json) & [`results_pi05/pi05_l10_v2_paired_comparison.json`](results_pi05/pi05_l10_v2_paired_comparison.json)（`π0.5 3.3B`）  
 > **双基座算力实耗台账**：SmolVLA 4/4（~7.0 卡时）+ `π0.5 3.3B`（~1.3 卡时）合计仅耗 **~8.3 卡时**（RTX 4090 `¥1.38/h` 口径 **~¥11.5** / L40 48G `¥2.28/h` 口径 **~¥18.9** / 自有双 RTX 5090 **¥0**），仅为原定 ¥70–¥150 投稿预算的 **~1/8**！
 
 ---
 
-## 1. SmolVLA Phase 1 · 4/4 官方全 LIBERO 套件 0 ms 离线故障检测大满贯（320 轨，零失败监督）
+## 1. SmolVLA Phase 1 · 4/4 官方全 LIBERO 套件 0 ms 离线故障检测多套件汇总（320 轨，零失败监督）
 
 所有归一化器、相位模板与上确界分位数**仅在成功轨迹校准集上拟合**。数据取自 4 份 `data/*_t8_r10_conformal_eval.json` 与 `results_v2/grand_slam_4suites_stats.json`：
 
@@ -43,7 +45,7 @@
 
 ---
 
-## 3. SmolVLA Phase 3 · 4/4 官方全 LIBERO 套件在线 Bit-Exact Paired CRN 大满贯（`n = 160`）
+## 3. SmolVLA Phase 3 · 4/4 官方全 LIBERO 套件在线 Bit-Exact Paired CRN 多套件汇总（`n = 160`）
 
 所有 4 套件均在严格留出集 `ep_idx 4..7`（每套件 40 eps × 6 模式）上显式 `env.seed(ep_seed)` 隔离评测，**未干预回合逐位一致性严格 `0/149` 差异**。
 
@@ -70,7 +72,7 @@
 
 ---
 
-## 4. `π0.5 (3.3B)` 跨基座长程 `LIBERO-10` 完整验证（双基座大满贯）
+## 4. `π0.5 (3.3B)` 跨基座长程 `LIBERO-10` 完整验证（双基座多套件汇总）
 
 数据取自 [`results_pi05/pi05_l10_t8_r10_conformal_eval.json`](results_pi05/pi05_l10_t8_r10_conformal_eval.json)、[`results_pi05/pi05_l10_rigor_eval.json`](results_pi05/pi05_l10_rigor_eval.json) 与 [`results_pi05/pi05_l10_v2_paired_comparison.json`](results_pi05/pi05_l10_v2_paired_comparison.json)。
 

@@ -1,9 +1,16 @@
 # 2026 具身前沿反直觉三线研究总纲（`CEI-RUA` / `KMS-GL` / `CI-KL`）
 
-> **立项日期**：2026-12-10  
+> ## ⛔ 全线实测证伪结题总览（2026-12-12 SAC 盲核归档）
+> 以下正文为 `2026-12-10` 历史立项预测与预注册方案存档；**全部三条探索链已在 `l40s-1` 完成严格 FP32、配对 CRN、零特权闭环实测排雷并全部诚实证伪止损**，请勿按旧立项预期引用或续投算力：
+> - **`FRONTIER-01`（`RUA-04 / CEI-RUA`, `P74`）→ ⛔ 止损（`FALS-15`，触犯 `VETO1_TRIVIAL_BEATEN` & `VETO4`）**：`Qwen3-4B` FP32 × 真实 3D MuJoCo 滑移 216 局 CRN 实测 `cei_ours 22.22%` vs `full_history 19.44%`（`+2.78 pp < +12 pp`），且显著劣于无历史平凡基线 `stateless 36.11%`。终局见 `experiments/rua04_cei_dangling/results/summary_falsified.md`。
+> - **`FRONTIER-02`（`GEO-01 / KMS-GL`, `P80`）→ ⛔ 止损（`FALS-18`，触犯 `VETO1_TRIVIAL_BEATEN` & `VETO5_PROXY_DECOUPLED`）**：公开 7-DoF LIBERO 4 套件 × 6 跨架构深度模型实测静态绝对误差 `289.26–504.75 mm` 远压倒时间漂移，室内阴影开关反事实差 `< 0.02–0.03 mm` 直接证伪阴影假说，回填 $I_0$ 退化为 $f(I_0)$ 败给 0 ms 缓存 $z(0)$ 平凡基线，零特权 7-DoF 闭环抓取 `5.56% vs 16.67% (p=0.50)` / `0.0% vs 0.0% (p=1.00)` 无显著增益。终局见 `experiments/geo01_kms_gl/results/summary_stage3_falsified.md`。
+> - **`FRONTIER-03`（`VLARL-01 / CI-KL`, `P81`）→ ⛔ 止损（`FALS-19`，触犯 `VETO2_STRONG_BACKBONE_IMMUNE`）**：全量 130 任务官方配对权重 `RLinf-Pi05-LIBERO-130-fullshot-SFT` vs `RLinf-Pi05-PPO-LIBERO-130` 严格 FP32 配对 CRN 实测，标准 LIBERO 锚定 `90.0% → 95.0% (+5.0 pp)`，官方全 35 题 `LIBERO-CF (n=60)` 反事实遵循率反而上升 `F.Succ 43.33% → 50.00% (+6.67 pp, exact McNemar p=0.289)`、`B.Succ 30.00% → 31.67% (+1.67 pp, p=1.000)`、语言灵敏度 `+16.96%`，未出现奖励诱导语义剥离。终局见 `experiments/vlarl01_cikl_semantic/results/summary_p81_falsified.md`。
+
+---
+
+> **历史立项日期**：2026-12-10（归档保留，仅作对照）  
 > **执行对话**：`ce9e3987-1684-45fd-aa01-a1ac31b8697b`（协同总控：`55bbb9d7-f12d-4458-a209-58e7e912deb6`）  
-> **统一冲刺目标**：ICML 2027（及 CVPR/NeurIPS/CoRL 备选）  
-> **硬件与数值铁律**：严格 **FP32**、配对 CRN、零特权观测、3 档连续难度防单点悬崖审计；**绝不触碰 4090/5090**，全部 GPU 实验严格通过 `l40s-1:/workspace/auto_queue` 串行队列（Priority `P59–P61`）或由总控分流至 Colab Pro+ L4。
+> **硬件与数值铁律**：严格 **FP32**、配对 CRN、零特权观测；**绝不触碰 4090/5090**，全部 GPU 实验严格通过 `l40s-1:/workspace/auto_queue` 串行队列执行。
 
 ---
 
@@ -43,3 +50,16 @@
   - **H1**：`cei_ours` 接触滑移后重试成功率（PCRR）及总 SR 同时胜过 `full_history` 与 `stateless` **≥+15 pp**，且 `full_history` 呈现明显幽灵坐标重访现象；
   - **H2**：`cei_ours` 显著胜过 `cei_no_causal`（证明因果语义记忆不可缺、非单纯删历史伪影）；
   - **硬止损**：若 `full_history` 与 `cei_ours` 差距 < 8 pp，立即止损。
+
+---
+
+## 三、前沿反直觉调研 v2.0 立项前置六道过滤铁律（Veto 1–6）
+
+基于 Wave 1 三线（`FALS-15 / 18 / 19`）与全仓 35 题排雷经验，所有 Wave 2+ 新候选上卡前必须逐条通过以下六道一票否决铁律：
+
+1. **Veto 1（反平凡基线碾压）**：严禁 ≤10 行解析几何、0 ms 缓存初始帧 $z(0)$、固定视角、无历史 `stateless` 或标准 EKF 即可轻松打平或反杀的方法。
+2. **Veto 2（强基座免疫排查）**：首轮排雷必含 3.3B $\pi_{0.5}$ 等当前强 VLA/VLM 基座；若强基座原生已 >90% 免疫或方向相反，立即止损不兜售弱基座假象。
+3. **Veto 3（零特权公开真 3D 基准）**：100% 零特权直挂公开 3D 基准（LIBERO / LIBERO-CF / RoboMimic / ManiSkill3 / RoboDojo），严禁自建白板玩具或使用特权分割/真值位姿。
+4. **Veto 4（硬统计功效与净增益门禁）**：相对不折腾的公平 `Vanilla` 基线，闭环净增益必须 ≥+7 pp（exact McNemar `p < 0.05`）或 ≥1.5× 无损加速；先跑 ≤60 分钟现象排雷，不成立立刻换题。
+5. **Veto 5（严禁开环代理替代闭环）**：任何开环几何误差、特征漂移、动作散度或注意力熵代理指标均**严禁**作为 GO 判据；唯一裁决指标必须是真实物理闭环任务成功率与实测墙钟延迟/吞吐。
+6. **Veto 6（严禁跨学科黑话强搬硬套）**：借用控制论、信息论或系统视角必须落回可证伪的物理动力学或推理计算瓶颈；缺乏真实机制耦合的纯术语包装一票否决。

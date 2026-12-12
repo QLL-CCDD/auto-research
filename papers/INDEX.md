@@ -21,3 +21,12 @@
 | `2505.22094` | NeurIPS 2025 | *ReinFlow: Fine-tuning Flow Matching Policy with Online RL* | 注入可学习噪声将确定性流 ODE 转为 SDE 做 PPO → `REF-08` 参照 | `pdfs/2505.22094_reinflow_2025.pdf` |
 | `2509.01819` | arXiv 2025 | *ManiFlow: General Robot Manipulation Policy via Consistency Flow* | 1–2 NFE 一致性流操作策略 → `REF-03` 少步失同步参照 | `pdfs/2509.01819_maniflow_2025.pdf` |
 | `2602.07322` | RSS 2026 | *Action-to-Action Flow Matching (A2A)* | 从历史本体动作出发的单步流匹配 → `REF-03 / REF-05` 参照 | `pdfs/2602.07322_a2a_flow_rss2026.pdf` |
+| `2603.22435` | arXiv 2026 | *CaP-X: A Framework for Benchmarking and Improving Coding Agents for Robot Manipulation* | S1–S4 抽象层级基准与 CaP-Agent0 自动技能库（布局扰动易负迁移）→ `RUA-03` 锚定 | *(arXiv API 已校验)* |
+| `2610.02459` | arXiv 2026 | *OpenRUA: Robot-Use Agents Are Zero-Shot Visuomotor Policies* | 零抽象 ROS 2 终端 Harness；高延迟且放弃跨回合记忆防污染 → `RUA-01 / RUA-03` 锚定 | *(arXiv API 已校验)* |
+| `2610.04929` | arXiv 2026 | *RobotUse: Allocating Computation, Context, and Decisions* | Persistent Playbook 首次成功后不得不手工冻结防污染 → `RUA-03` 锚定 | *(arXiv API 已校验)* |
+| `2610.40799` | arXiv 2026 | *CaPtain: Post-Training Open Robot-Use Agents with a Physics Critic* | Qwen3.5-4B 后训练 RUA，测试期拆掉 Physics Critic 后无边界安全校验 → `RUA-01 / RUA-02` 锚定 | *(arXiv API 已校验)* |
+| `2611.01560` | arXiv 2026 | *Democratizing Robot-Use Agents: A Unified Harness with Open Models* | 开源统一 Harness `uni-robot-agent`；高平均进度 vs 低严格成功率断层 → `RUA-01 / RUA-02` 锚定 | *(arXiv API 已校验)* |
+| `2611.16009` | arXiv 2026 | *JustRUA: A Controlled Study of GPT-6 Robot-Use Agents* | 93.2% 代码做几何计算、20-step 硬截断致 65 轮决策、单目深度空抓与精插掉点 → `RUA-01 / RUA-02` 核心锚定 | *(arXiv API 已校验)* |
+| `2612.06021` | arXiv 2026 | *Fast-RUA: Post-Training a Real-Time Robot-Use Agent* | 统一精简推理 <1s 但 held-out RoboLab 止步 50.8%、感知工具误差无阻尼穿透 → `RUA-01 / RUA-02` 核心锚定 | *(arXiv API 已校验)* |
+| `2612.07934` | arXiv 2026 | *Cléo: From Robot-Use To Robot-Dev Agents* | 离线造数反证在线 RUA 自由空间算力浪费与接触区带宽矛盾 → `RUA-01` 参照 | *(arXiv API 已校验)* |
+| `2612.10501` | arXiv 2026 | *e2RUA: Evaluating and Evolving Vision-Language Robot-Use Agents* | 24 双臂理解-执行悬崖（理解全对执行 0%–19%）、2D 指向 ≠ 3D 可抓取定位 → `RUA-02 / RUA-03` 核心锚定 | *(arXiv API 已校验)* |
