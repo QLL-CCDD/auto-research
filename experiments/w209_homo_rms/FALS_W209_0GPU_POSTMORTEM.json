@@ -1,0 +1,25 @@
+{
+  "id": "W2-09_HOMO_RMS",
+  "status": "KILLED_AT_0GPU_VETO1_STOP",
+  "timestamp": "2026-12-13T03:25:00+08:00",
+  "gpu_seconds_spent": 0.0,
+  "kill_reasons": [
+    "Literature overlap with Sun et al. (2024, arXiv:2402.17762) Massive Activations & RMSNorm denominator hijacking in Gemma/LLaMA.",
+    "add_bos=False is an artificial tokenizer-misuse strawman rather than a real deployment pain point.",
+    "SAC 0-GPU Veto-1 Death-Test FAILED: 0-calibration Online-ChunkTokenMean-Rank1 + Hadamard Sym achieves 8.83% rel_L2 (max=0.09899), directly beating our 1-Noise Center FULL + Hadamard Sym (9.96%, max=0.12519) and breaking the <=10.5% hard kill threshold."
+  ],
+  "zero_gpu_veto1_results_pi05_unseen_scene_b_w32a4_fp32": {
+    "ref_hadamard_sym_quarot": {"max_abs": 0.39678, "rel_l2_pct": 32.53},
+    "ref_hadamard_asym_stronger_quarot": {"max_abs": 0.28072, "rel_l2_pct": 27.21},
+    "ours_1noise_center_full_hadamard_sym": {"max_abs": 0.12519, "rel_l2_pct": 9.96},
+    "veto1_a1_top1_ch_fp16_dyn_hadamard_sym": {"max_abs": 0.29793, "rel_l2_pct": 22.38},
+    "veto1_a2_top1_ch_fp16_dyn_hadamard_asym": {"max_abs": 0.27157, "rel_l2_pct": 19.90},
+    "veto1_a3_top4_ch_fp16_dyn_hadamard_asym": {"max_abs": 0.21666, "rel_l2_pct": 15.42},
+    "veto1_b1_online_chunk_token_mean_hadamard_sym": {"max_abs": 0.09899, "rel_l2_pct": 8.83},
+    "veto1_b2_online_chunk_token_mean_hadamard_asym": {"max_abs": 0.13428, "rel_l2_pct": 9.71},
+    "veto1_b3_online_chunk_token_mean_asym_norot": {"max_abs": 0.58531, "rel_l2_pct": 55.66},
+    "veto1_c1_centriq_channel_mean_hadamard_sym": {"max_abs": 0.26055, "rel_l2_pct": 24.44},
+    "veto1_c2_centriq_channel_mean_hadamard_asym": {"max_abs": 0.30255, "rel_l2_pct": 26.63}
+  },
+  "action_taken": "Draft script run_p97_w209_homo_rms_pilot.py removed; zero L40S GPU time consumed; no queue slot occupied."
+}

@@ -1,17 +1,17 @@
 <!-- SEAL_BANNER_START -->
-> **🏁 2026-12-13 02:45 CST 全仓 43 题连号统一台账公告（唯一事实源：`docs/ideas/master_idea_ledger.json`）**
+> **🏁 2026-12-13 03:26 CST 全仓 44 题连号统一台账公告（唯一事实源：`docs/ideas/master_idea_ledger.json`）**
 > 全仓严格限定 **3 篇 SAC 终审绿灯封版论文**（列入只读冻结保护区，严禁修改）+ **1 项唯一高优 L4 在训主力（`W2-07`，严禁提前标 `L5`）** + **1 项 `L1_STAGED` 审码待机未验（`W2-08`）**：
 > 1. **绿灯 #1 · `VLA-06`** (*One Step Is Better Than Ten (Tweedie Flow-VLA)*, ICML 2027 Main Track)：`commit 5dcf711` · `ideas/idea06_flow_tts/manuscript_icml2027/main.pdf` · SHA256 `99cd4c76c0d843594beec4a6f649c0726b797a72945685d592580a07347a6b46` — K2_zero 86.94% (626/720, +6.39 pp vs K10 80.56%, p=1.64e-5, 80-task CI [+2.78, +10.14] pp); 官方 icml2026.sty 7.0 页正文 PDF 封版。
 > 2. **绿灯 #2 · `BENCH-01`** (*Modern Robot Manipulation Benchmarks Measure Everything Except Policy Selection*, ICML 2027 Position Track (0-GPU))：`commit 7a67d0a` · `experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf` · SHA256 `5a2060478e622591645b6a1aee4f8e404986cb3a5ec0991a7c2af15e84ebe4c1` — 8 套官方 arXiv 源码法医审计 (2024-2026); 0-GPU Position Track 论文封版（DAFC 探针方法线与不显著 n=10 OLS w_Prec 已正式止损移除）。
 > 3. **绿灯 #3 · `VLA-02`** (*Breaking the Wall-Clock Reactivity Cliff (Ada-RTC / Flow-Stitch)*, ICML 2027 Main Track)：`commit 77d7f31` · `ideas/idea02_adartc/manuscript_icml2027_official/main.pdf` · SHA256 `9c8066e78a5b22f05d7336695cf693001877c77a4fb722ea961d49946b2464be` — L40S FP32 全 4/4 套件等权 n=240 (2,010 局, starv=0): 真 20Hz 72.1% vs Fair Online-d PI-RTC 30.8% (+41.3 pp, p=1.08e-22) & vs Vanilla 62.1% (+10.0 pp, p=3.16e-3); 10Hz 79.2% vs PI-RTC 60.4% (+18.8 pp) & vs Vanilla 72.1% (+7.1 pp)。
-> - **🔥 L4 唯一高优在训冲刺（`1/43`）**：**`W2-07`（`RL-ANATOMY / T-Table Flow-RL`）** Pillar 1–3（5,200 局严格 FP32）及手稿前三支柱已过 SAC 逐数字盲审；Pillar 4 `P92B-v3` 阶段盲测 `it=15 MT50 57.0% (+15.0 pp, p=0.00149) / OOD 30.0%`，待全量完赛过审后方可评估升级 `L5`。
-> - **🟠 L1_STAGED 审码待机（`1/43`）**：**`W2-08`（`TIME-ARROW`）** 已获 SAC `0-Defect PASS` 审码与本地 0-GPU `U1–U6` 单测绿灯，顺序锁等待 `P95` 收官后以 `--priority 98` 上卡（尚未跑卡，零提前胜绩宣称）。
-> - **⛔ L0 诚实止损 / 无效实验冻结（`28/43` 全员沉底标红）**：覆盖 `FALS-01 ~ FALS-25` 及 0-GPU 前置否决 `W2-05`，含 Wave 2 六项止损（`W2-01..06`）与 Wave 1 22 项止损/冻结项；余 `10` 项为静态储备（`L3=0`）。
+> - **🔥 L4 唯一高优在训冲刺（`1/44`）**：**`W2-07`（`RL-ANATOMY / T-Table Flow-RL`）** Pillar 1–3（5,200 局严格 FP32）及手稿前三支柱已过 SAC 逐数字盲审；Pillar 4 `P92B-v3` 阶段盲测 `it=15 MT50 57.0% (+15.0 pp, p=0.00149) / OOD 30.0%`，待全量完赛过审后方可评估升级 `L5`。
+> - **🟠 L1_STAGED 审码待机（`1/44`）**：**`W2-08`（`TIME-ARROW`）** 已获 SAC `0-Defect PASS` 审码与本地 0-GPU `U1–U6` 单测绿灯，顺序锁等待 `P95` 收官后以 `--priority 98` 上卡（尚未跑卡，零提前胜绩宣称）。
+> - **⛔ L0 诚实止损 / 无效实验冻结（`29/44` 全员沉底标红）**：覆盖 `FALS-01 ~ FALS-26` 及 0-GPU 前置否决 `W2-05/W2-09`（`W2-09` 为 v3.0 0 秒 GPU / 123.9s 纯 CPU 验尸标杆），含 Wave 2 七项止损（`W2-01..06, W2-09`）与 Wave 1 22 项止损/冻结项；余 `10` 项为静态储备（`L3=0`）。
 <!-- SEAL_BANNER_END -->
 
-# Auto-Research 全对话统一 Idea 总台账与 SAC 法医终审索引（43 项连号同源同步）
+# Auto-Research 全对话统一 Idea 总台账与 SAC 法医终审索引（44 项连号同源同步）
 
-> **更新时间**：`2026-12-13 02:45 CST`  
+> **更新时间**：`2026-12-13 03:26 CST`  
 > **总控对话**：`55bbb9d7-f12d-4458-a209-58e7e912deb6` ｜ **SAC 法医审计**：`97fcb750-705f-4d74-b723-2451f36a5157`  
 > **投稿死线**：**ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)**  
 > **唯一机读事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（直接驱动桌面看板 `http://127.0.0.1:8768` 与自动化巡检 [`scripts/lint_repo_hygiene.py`](../scripts/lint_repo_hygiene.py)）  
@@ -38,8 +38,8 @@
 | 对话 ID | 职责与产出池 | 当前状态 |
 |---|---|---|
 | `55bbb9d7` | 总控协调 + 核心 VLA 实证线 (VLA-01..06) | Wave 1 3 篇 L5 封版交付；Wave 2 唯一高优 L4 主力 W2-07 (P92B-v3 it=15 MT50 57.0% +15.0pp p=0.00149 / OOD 30.0%) 在训冲刺中；W2-08 (L1_STAGED) 审码待机 |
-| `97fcb750` | ICML 2027 SAC 法医级只读审计员 | SAC 全仓 43 题法医审计与 v3.0 治理规范生效（3 篇 L5 封版 / 1 项 L4 W2-07 / 1 项 L1_STAGED W2-08 / 28 项 L0 止损 FALS-01..25） |
-| `490aa131` | 桌面看板(8768) + VAL-01/02 & WILD-01..09 | 仓库公共治理 v3.0 + 桌面看板(8768) + 30min 持续巡检防空转 + lint_repo_hygiene 自动化守卫（43 题连号同源 + 3 篇封版 SHA-256） |
+| `97fcb750` | ICML 2027 SAC 法医级只读审计员 | SAC 全仓 44 题法医审计与 v3.0 治理生效（3 篇 L5 封版 / 1 项 L4 W2-07 / 1 项 L1_STAGED W2-08 / 29 项 L0 止损 FALS-01..26，含 0-GPU 极速排雷标杆 W2-09） |
+| `490aa131` | 桌面看板(8768) + VAL-01/02 & WILD-01..09 | 仓库公共治理 v3.0 + 桌面看板(8768) + 30min 持续巡检防空转与 RoboDojo 阻断 + lint_repo_hygiene 守卫（44 题连号同源 + 3 篇封版 SHA-256） |
 | `69d30667` | 代码代理 RUA 实证线 (RUA-01..03) | RUA-01/02 诚实证伪止损，RUA-03 冻结储备 |
 | `30a49362` | Benchmark 搭便车审计 (BENCH-01/02) | BENCH-01 Position 绿灯封版 (7a67d0a) / DAFC 方法线与 BENCH-02 已止损 |
 | `ce9e3987` | 2026 全A会反直觉前沿调研 (FRONTIER-01..03) | FRONTIER-01/02/03 三条前沿线均已诚实证伪止损（零续训浪费） |
@@ -48,7 +48,7 @@
 
 ---
 
-## 三、全量 43 条具身 Idea 统一台账（按证据等级 L5 → L4 → L2 → L1 → L0 排序，已止损/无效项强制置底）
+## 三、全量 44 条具身 Idea 统一台账（按证据等级 L5 → L4 → L2 → L1 → L0 排序，已止损/无效项强制置底）
 
 | 等级 | ID | 选题名称 | 来源 / 池 | 主大类 | SAC 裁决 | 核实状态与关键指标 | SAC 审计要点与处置 | 算力/预算 |
 |---|---|---|---|---|---|---|---|---|
@@ -86,6 +86,7 @@
 | `L0_FALSIFIED` | **`W2-04`** | Action-Doppler v2 (相邻动作块差分动态目标速度补偿) | `69d30667` / Wave2新前沿 | ⚡性能与系统 | **⛔ L0 Gate A 硬熔断止损 (Veto 5)** | ⛔ L0 P88 4 分钟 Gate A 硬熔断止损（mean_approach_cos=0.1022 < 0.50, 省 35min） — P88 (p88_gateA_doppler_fuse.json, 3.3B pi05_libero_base FP32, SAC 逐局盲核): target_moving (v=0.045 m/s) 下 Vanilla SR=15.00% (3/20)，但动作块差分速度估计 mean_approach_cos=0.1022 (<0.50)、mean_approach_v_err_mps=0.0613 m/s (>0.045 m/s)，249.1 s 触发 Gate A 熔断 | 流匹配重规划动作块的采样曲率方差与抖动远大于慢速目标位移，禁止未验 SNR 对原始动作块做数值微分 (VETO5_PROXY_DECOUPLED) **→ 处置**：已归档 FALS-24，释放 L40S 算力 | 已耗 ~¥0.2（249.1s 极速熔断） |
 | `L0_FALSIFIED` | **`W2-05`** | FLOW-CASCADE (双规模级联流式 VLA 路由，0-GPU 前置 Veto-1 弃用) | `ce9e3987` / Wave2新前沿 | ⚡性能与系统 | **⛔ L0 前置 Veto-1 否决弃用** | ⛔ L0 0-GPU 前置 Veto-1 否决弃用（静态 LIBERO 易被单模型长块 LazyReplan 击穿，未上卡） — 0-GPU 速审拦截（¥0 GPU 耗时）：采纳 SAC 选项 B 主动弃用，避免无效上卡 | 静态 LIBERO 下单模型长块 LazyReplan 即可构成极强 Veto-1 平凡基线，果断 0-GPU 前置止损 **→ 处置**：已归档弃用，算力全部集中于 W2-07 等高胜率主线 | ¥0（0-GPU 前置拦截） |
 | `L0_FALSIFIED` | **`W2-06`** | SEC (空间事件时钟重参数化破安全限速早闭退化) | `ce9e3987` / Wave2新前沿 | 🤏接触与控制 | **⛔ L0 Gate A2 早停止损 (Veto 1)** | ⛔ L0 P94 19.6 分钟早停止损（SEC 66.67% 与平凡 EMA 慢放 66.67% 呈 0W/0L p=1.000，落后 h=3 83.33%） — P94 (p94_w206_sec_pilot.json, SHA-256 cab288c9...cb5abcd7, 3.3B π0.5 FP32, 1046.0s/19.6m, SAC 逐局盲核 5x12 CRN 偏差 0.00): nominal vanilla 91.67%(11/12, 早闭 10.53%) -> iso_prox_cap vanilla 50.00%(6/12, -41.67pp, 早闭 32.43%); veto1_online_timestretch 66.67%(8/12, 早闭 5.26%); ours_sec 66.67%(8/12, 早闭 6.67%, vs TimeStretch 0W/0L p=1.000); veto1_highfreq_h3 83.33%(10/12, 早闭 0.00%, SEC vs h=3 0W/2L -16.67pp p=0.500) | 近场 0.30x 限速下实时 EMA 标量慢放已 100% 等价吸收空间弧长积分收益，剩余 16.67pp 缺口源于开环拉伸 ~30 物理步缺乏视觉闭环重规划的接触漂移 (VETO1_TRIVIAL_BEATEN) **→ 处置**：已归档 FALS-25，无缝交棒 P95 (P92B-v3) | 已耗 ~¥0.9（19.6m 自动早停） |
+| `L0_FALSIFIED` | **`W2-09`** | HOMO-RMS (单噪声图去均值中心化 + Hadamard 激活量化，0-GPU Veto-1 前置排雷标杆) | `69d30667` / Wave2新前沿 | ⚡性能与系统 | **⛔ L0 0-GPU 前置止损 (Veto 1 / FALS-26)** | ⛔ L0 0-GPU 前置止损（0 秒 L40S GPU / 123.9s 纯 CPU：Veto1-B1 在线均值 rel_L2=8.83% 击败 1-Noise 校准 9.96%） — 0-GPU 纯 CPU Pi0.5-MW-SFT W32A4 验尸 (123.9s, 0 秒 L40S GPU, FALS_W209_0GPU_POSTMORTEM.json): 零校准在线基线 Veto1-B1 (Online-ChunkTokenMean dim=1 + Hadamard Sym) rel_L2=8.83% (max_abs=0.09899) 当场击败需 1 张噪声图校准的 Ours (1-Noise Center + Hadamard Sym) rel_L2=9.96% (max_abs=0.12519)，且机理与 Sun et al. (arXiv:2402.17762, Massive Activations in LLMs) 重叠 | 零校准在线按 token 维去均值本身即可更低误差吸收激活偏置，触犯 Veto 1 且与 arXiv:2402.17762 机理重叠，已诚实 0-GPU 止损入 FALS-26 **→ 处置**：已归档 FALS-26，零 GPU 消耗释放 69d30667 转投新题 | ¥0（0 秒 L40S GPU，123.9s 纯 CPU） |
 | `L0_FALSIFIED` | **`WILD-01`** | 弹速卸载 VLA (Elastic Offload) | `490aa131` / 剑走偏锋 | ⚡性能与系统 | **⛔ L0 已止损/无效实验冻结** | ⛔ L0 已止损/无效实验冻结（24 道纯文本整数加法冒充 VLA 精度 + 手写假 RTN INT4） — P55 Qwen2.5-3B 10%常驻 3.0GB(-74.6%) 2.56Hz 0.0漂移 | 所谓±1mm精密坐标实为24道纯文本整数加法Prompt+手写假RTN INT4，无真实VLA闭环，v_crit=δ/τ公式平凡 **→ 处置**：已冻结停卡 | ¥0 |
 | `L0_FALSIFIED` | **`WILD-02`** | 睡眠编译策略 (Task-JIT) | `490aa131` / 剑走偏锋 | ⚡性能与系统 | **⛔ L0 已止损/无效实验冻结** | ⛔ L0 已止损/无效实验冻结（全仓 0 脚本 0 JSON 且前后数字 85.6% vs 57.3% 矛盾） — 全仓0脚本0 JSON，仅4份MD | 无代码无JSON，同16mm扰动两表写85.6% vs 57.3%矛盾，所谓Adaptive 100%是100%唤醒原教师模型 **→ 处置**：已冻结停卡 | ¥0 |
 | `L0_FALSIFIED` | **`WILD-03`** | Anti-Demo 故意搞砸教学 | `490aa131` / 剑走偏锋 | 🤏接触与控制 | **⛔ L0 彻底止损（反事实记录）** | ⛔ L0 科学止损归档（FALS-08：真 3D Square -12.6 pp） — 真3D Square 50-Demo: 40专家+10失败 31.2% 惨输 50专家 43.8%(-12.6pp) | 高维无符号排斥推入死区，完美佐证VAL-01需有向恢复导数 **→ 处置**：直接作为VAL-01反事实消融引用 | ¥0 |

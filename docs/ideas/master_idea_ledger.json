@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-13 02:45 CST",
+  "updated_at": "2026-12-13 03:26 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -34,12 +34,12 @@
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 全仓 43 题法医审计与 v3.0 治理规范生效（3 篇 L5 封版 / 1 项 L4 W2-07 / 1 项 L1_STAGED W2-08 / 28 项 L0 止损 FALS-01..25）"
+      "status": "SAC 全仓 44 题法医审计与 v3.0 治理生效（3 篇 L5 封版 / 1 项 L4 W2-07 / 1 项 L1_STAGED W2-08 / 29 项 L0 止损 FALS-01..26，含 0-GPU 极速排雷标杆 W2-09）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
       "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
-      "status": "仓库公共治理 v3.0 + 桌面看板(8768) + 30min 持续巡检防空转 + lint_repo_hygiene 自动化守卫（43 题连号同源 + 3 篇封版 SHA-256）"
+      "status": "仓库公共治理 v3.0 + 桌面看板(8768) + 30min 持续巡检防空转与 RoboDojo 阻断 + lint_repo_hygiene 守卫（44 题连号同源 + 3 篇封版 SHA-256）"
     },
     {
       "id": "69d30667-5fb0-4b66-8668-a611990721d2",
@@ -1248,9 +1248,37 @@
         "experiments/w208_time_arrow/",
         "docs/WAVE2_CANDIDATES.md"
       ]
+    },
+    {
+      "id": "W2-09",
+      "name": "HOMO-RMS (单噪声图去均值中心化 + Hadamard 激活量化，0-GPU Veto-1 前置排雷标杆)",
+      "pool": "Wave2新前沿",
+      "category": "⚡性能与系统",
+      "sub_categories": [
+        "🌀噪声与流场"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "已 0-GPU 前置止损归档 (FALS-26 / Veto 1，0 秒 GPU 消耗)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0 0-GPU 前置止损（0 秒 L40S GPU / 123.9s 纯 CPU：Veto1-B1 在线均值 rel_L2=8.83% 击败 1-Noise 校准 9.96%）",
+      "sac_verdict": "⛔ L0 0-GPU 前置止损 (Veto 1 / FALS-26)",
+      "verdict": "⛔ L0 0-GPU 前置排雷标杆（0 秒 GPU 消耗，Veto1-B1 8.83% 击败 Ours 9.96% 且机理与 arXiv:2402.17762 重叠）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "STOP_PRE_GPU_VETO1",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "试图用 1 张噪声图离线去均值中心化结合 Hadamard 旋转改善 VLA 激活 W32A4 量化，但在 0-GPU 纯 CPU 验尸题中被零校准在线按 token 维去均值基线直接击败",
+      "key_metrics": "0-GPU 纯 CPU Pi0.5-MW-SFT W32A4 验尸 (123.9s, 0 秒 L40S GPU, FALS_W209_0GPU_POSTMORTEM.json): 零校准在线基线 Veto1-B1 (Online-ChunkTokenMean dim=1 + Hadamard Sym) rel_L2=8.83% (max_abs=0.09899) 当场击败需 1 张噪声图校准的 Ours (1-Noise Center + Hadamard Sym) rel_L2=9.96% (max_abs=0.12519)，且机理与 Sun et al. (arXiv:2402.17762, Massive Activations in LLMs) 重叠",
+      "latest_metrics": "v3.0 0-GPU 前置排雷标杆：123.9s 纯 CPU 验尸即触发 VETO1_TRIVIAL_BEATEN 秒停（0 秒 GPU 浪费），已归档 FALS-26",
+      "sac_flags": "零校准在线按 token 维去均值本身即可更低误差吸收激活偏置，触犯 Veto 1 且与 arXiv:2402.17762 机理重叠，已诚实 0-GPU 止损入 FALS-26",
+      "minimal_fix": "已归档 FALS-26，零 GPU 消耗释放 69d30667 转投新题",
+      "budget_cny": "¥0（0 秒 L40S GPU，123.9s 纯 CPU）",
+      "artifacts": [
+        "experiments/w209_homo_rms/FALS_W209_0GPU_POSTMORTEM.json"
+      ]
     }
   ],
-  "summary_note": "🏁 全仓 43 题连号统一台账（Wave 1 35 题 + Wave 2 W2-01..08 共 8 题）｜🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31)；🔥 L4=1 唯一高优在训冲刺项（W2-07 RL-ANATOMY / T-Table Flow-RL，Pillar 1–3 5,200 局盲核通过 + P92B-v3 it=15 MT50 57.0% +15.0pp p=0.00149 / OOD 30.0%，严禁提前标 L5）；L3=0；L2/L1=11 项储备与待机（含 L1_STAGED 待机未验 W2-08 TIME-ARROW）；⛔ L0=28 项诚实止损/无效冻结（覆盖 FALS-01~FALS-25 及 0-GPU 前置否决 W2-05）。",
+  "summary_note": "🏁 全仓 44 题连号统一台账（Wave 1 35 题 + Wave 2 W2-01..09 共 9 题）｜🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31)；🔥 L4=1 唯一高优在训冲刺项（W2-07 RL-ANATOMY / T-Table Flow-RL，Pillar 1–3 5,200 局盲核通过 + P92B-v3 it=15 MT50 57.0% +15.0pp p=0.00149 / OOD 30.0%，严禁提前标 L5）；L3=0；L2/L1=11 项储备与待机（含 L1_STAGED 待机未验 W2-08 TIME-ARROW）；⛔ L0=29 项诚实止损/无效冻结（覆盖 FALS-01~FALS-26 及 0-GPU 前置否决 W2-05/W2-09）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
