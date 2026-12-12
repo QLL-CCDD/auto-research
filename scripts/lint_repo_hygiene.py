@@ -80,8 +80,8 @@ FROZEN_OVERCLAIM_FILENAME_WHITELIST = {
 def check_sealed_vault(ledger: dict) -> list[str]:
     errs = []
     vault = ledger.get("sealed_vault", [])
-    if len(vault) != 4:
-        errs.append(f"[Check 1] Expected exactly 4 sealed_vault entries, found {len(vault)}")
+    if len(vault) != 5:
+        errs.append(f"[Check 1] Expected exactly 5 sealed_vault entries, found {len(vault)}")
     for v in vault:
         fp = ROOT / v["pdf_path"]
         if not fp.exists():
@@ -98,6 +98,14 @@ def check_sealed_vault(ledger: dict) -> list[str]:
                 tactual = hashlib.sha256(tfp.read_bytes()).hexdigest()
                 if tactual != v["tex_sha256"]:
                     errs.append(f"[Check 1] SHA-256 mismatch for {v['id']} TEX: {tactual} != {v['tex_sha256']}")
+        if v.get("json_path") and v.get("json_sha256"):
+            jfp = ROOT / v["json_path"]
+            if not jfp.exists():
+                errs.append(f"[Check 1] Missing sealed JSON: {v['json_path']}")
+            else:
+                jactual = hashlib.sha256(jfp.read_bytes()).hexdigest()
+                if jactual != v["json_sha256"]:
+                    errs.append(f"[Check 1] SHA-256 mismatch for {v['id']} JSON: {jactual} != {v['json_sha256']}")
     return errs
 
 
@@ -262,7 +270,7 @@ def main() -> int:
         return 1
 
     print(
-        f"LINT_PASS (v2) | sealed_vault={len(ledger.get('sealed_vault', []))}/4 SHA-256 OK | four_way_ledger={len(ledger['ideas'])} IDs synced | "
+        f"LINT_PASS (v2) | sealed_vault={len(ledger.get('sealed_vault', []))}/5 SHA-256 OK | four_way_ledger={len(ledger['ideas'])} IDs synced | "
         f"unregistered_dirs={unreg_cnt} ({total_dirs} checked) | json_no_bom={json_count} files OK | "
         f"banners={len(REQUIRED_CAPPED_FILES)} OK | overclaim_files=0 | overclaim_terms=0"
     )
