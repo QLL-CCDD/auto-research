@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-12 14:17 CST",
+  "updated_at": "2026-12-12 15:27 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -1077,6 +1077,34 @@
       "artifacts": [
         "experiments/w201_asym_cam_kv/results/p83_w201_asym_cam_kv.json",
         "experiments/w201_asym_cam_kv/results/summary_p86_falsified.md"
+      ]
+    },
+    {
+      "id": "W2-02",
+      "name": "DS-FG (盲眼差分流场门控破位置记忆快捷键)",
+      "pool": "Wave2新前沿",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "👁️视觉与感知"
+      ],
+      "source_conv": "55bbb9d7",
+      "target_venue": "已 SAC 早停证伪止损归档 (Veto 4)",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0 P87 早停证伪止损（盲眼减法致 s01_shift -40.00 pp, 1W/13L, p=0.001831）",
+      "sac_verdict": "⛔ L0 早停证伪止损 (Veto 4)",
+      "verdict": "⛔ L0 P87 实测证伪（位置记忆在第三视角布局不在盲眼分支；s01_shift 70.0%→30.0%, p=0.001831）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "STOP_FALSIFIED_VETO4",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "试图通过减去盲眼分支速度场消除 3.3B π0.5 在物体互换时的空间位置记忆快捷键",
+      "key_metrics": "P87 (3.3B π0.5 FP32): s04_swap 确有 -73.33 pp 崩塌 (100%→26.7%)，但 wrist_only 0% 与盲眼探针证实记忆快捷键编码在第三人称视觉布局，盲眼减法反剥离接近骨架致 s01_shift 暴跌 -40.00 pp (70.0%→30.0%, 1W/13L, p=0.001831)",
+      "latest_metrics": "P87 (SAC 早停省 ~95min): s04_swap 位置记忆崩塌 -73.33 pp 实为第三人称视觉布局快捷键，盲眼减法流场反使 s01_shift 暴跌 -40.00 pp (1W/13L, p=0.001831)，已归档 FALS-23",
+      "sac_flags": "位置快捷键编码在第三人称视觉布局而非盲眼分支，盲减破坏接近骨架，已按 SAC 早停令止损",
+      "minimal_fix": "已归档 FALS-23，释放 L40S 交棒 P88 (W2-04 Action-Doppler)",
+      "budget_cny": "已耗 ~¥3.1（早停省 ~95min）",
+      "artifacts": [
+        "experiments/w202_ds_fg/results/summary_falsified_dsfg.md"
       ]
     }
   ],
