@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-13 03:26 CST",
+  "updated_at": "2026-12-13 04:09 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -34,12 +34,12 @@
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 全仓 44 题法医审计与 v3.0 治理生效（3 篇 L5 封版 / 1 项 L4 W2-07 / 1 项 L1_STAGED W2-08 / 29 项 L0 止损 FALS-01..26，含 0-GPU 极速排雷标杆 W2-09）"
+      "status": "SAC 全仓 49 题纳管审计与 v3.0 治理生效（3 篇 L5 封版 / 1 项 L4 W2-07 / 2 项 L1_STAGED W2-08+CA-01 / 32 项 L0 止损 FALS-01..27，0-GPU 拦截 4 项违规作业）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
       "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
-      "status": "仓库公共治理 v3.0 + 桌面看板(8768) + 30min 持续巡检防空转与 RoboDojo 阻断 + lint_repo_hygiene 守卫（44 题连号同源 + 3 篇封版 SHA-256）"
+      "status": "仓库公共治理 v3.0 + 桌面看板(8768) + 30min 持续巡检防空转与 RoboDojo 阻断 + lint_repo_hygiene 守卫（49 题全量同源 + 3 篇封版 SHA-256）"
     },
     {
       "id": "69d30667-5fb0-4b66-8668-a611990721d2",
@@ -1276,9 +1276,149 @@
       "artifacts": [
         "experiments/w209_homo_rms/FALS_W209_0GPU_POSTMORTEM.json"
       ]
+    },
+    {
+      "id": "CA-01",
+      "name": "The Best-of-N Mirage in Embodied TTS (具身测试时扩展 Best-of-N 幻象)",
+      "pool": "Wave2-BatchA",
+      "category": "🛡️安全与评测",
+      "sub_categories": [
+        "🌀噪声与流场"
+      ],
+      "source_conv": "ce9e3987",
+      "target_venue": "ICML / CoRL 2027 (L1_STAGED 已过 SAC 0-Defect 审码待机，尚未上卡)",
+      "icml_fit": 4,
+      "icml_5wk": 3,
+      "live_status": "🟠 L1_STAGED 已过 SAC 逐行审码 0-Defect PASS，排在 W2-07 P95 与 W2-08 P98 之后的 P99/P100 待机未验（零提前胜绩宣称）",
+      "sac_verdict": "🟠 L1_STAGED 审码绿灯待机（未验，严禁提前写任何实测胜绩）",
+      "verdict": "🟠 L1_STAGED 已过 SAC 逐行审码 0-Defect PASS，待 P95/P98 完赛后在 P99/P100 上卡验真",
+      "status": "STAGED_AWAITING_GPU",
+      "sac_status": "L1_STAGED_CODE_GREEN",
+      "evidence_level": "L1_STAGED",
+      "core_thesis": "在 Pi0.5 (3.6B) 与 Pi0 (3.3B) 双基座 MetaWorld-MT50 分层 16 题上配对 CRN 检验具身测试时 Best-of-N 扩展的真实闭环边界与同构对照",
+      "key_metrics": "尚未上卡实测（零提前胜绩宣称）；已完成 SAC 逐行代码审计 0-Defect PASS，入队 P99 (Pi0.5) / P100 (Pi0) 严格顺序等待",
+      "latest_metrics": "已获 SAC 0-Defect PASS 审码绿灯，排在 P95/P98 之后待机，尚未产生任何 GPU 实测结果",
+      "sac_flags": "严禁在实测 JSON 落盘并经 SAC 盲核前写任何胜绩宣称；严格 FP32、零 RoboDojo",
+      "minimal_fix": "待 P95 与 P98 完赛后自动进入 P99/P100 跑卡验真",
+      "budget_cny": "¥0（尚未上卡）",
+      "artifacts": [
+        "experiments/ca01_bon_mirage/"
+      ]
+    },
+    {
+      "id": "CA-02",
+      "name": "Pre-Contact Idle AoI Scheduling (接触前空闲信息年龄调度)",
+      "pool": "Wave2-BatchA",
+      "category": "⚡性能与系统",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "ce9e3987",
+      "target_venue": "暂缓储备（与已封版 VLA-02 同赛道防同届拆篇竞争）",
+      "icml_fit": 3,
+      "icml_5wk": 2,
+      "live_status": "🟠 L1_RESERVE 已撤出队列暂缓储备（与已封版 VLA-02 同属 Pi0.5 LIBERO 20Hz 异步延迟赛道，且 Gate A 漏检 gripper_only）",
+      "sac_verdict": "🟠 L1_RESERVE 暂缓储备（撤出队列防与 VLA-02 同届拆篇）",
+      "verdict": "🟠 L1_RESERVE 撤出本轮队列转静态储备（防同届拆篇且 Gate A 漏检 gripper_only）",
+      "status": "FROZEN_RESERVE",
+      "sac_status": "L1_RESERVE_DEFERRED",
+      "evidence_level": "L1_RESERVE",
+      "core_thesis": "试图以信息年龄（AoI）调度 Pi0.5 在 LIBERO 突发延迟下的异步重规划时机，但与已封版 VLA-02 高度同赛道",
+      "key_metrics": "已由 SAC 0-GPU 审计撤出队列（¥0 浪费）；Gate A 亦漏检 gripper_only 平凡对照",
+      "latest_metrics": "已纳管为 L1_RESERVE 静态储备，本轮不上卡，避免与已封版 VLA-02 发生同届拆篇竞争",
+      "sac_flags": "与已封版 VLA-02 同属 Pi0.5 LIBERO 20Hz 异步延迟赛道且 Gate A 漏检 gripper_only",
+      "minimal_fix": "保持 L1_RESERVE 暂缓，待下轮若重开须补齐 gripper_only 对照并与 VLA-02 明确边界",
+      "budget_cny": "¥0（已撤出队列）",
+      "artifacts": [
+        "experiments/ca02_precontact_aoi/"
+      ]
+    },
+    {
+      "id": "CA-03",
+      "name": "Latent-Sphere Momentum (潜球面动量多模态防塌缩)",
+      "pool": "Wave2-BatchA",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "ce9e3987",
+      "target_venue": "已 0-GPU SAC 代码审码拦截止损 (FALS-27)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0 0-GPU 代码审码拦截止损（L73 事后从 P91 不显著涨落 p=0.388 挑 7 题同 trial 复测属挑题偏置，且 Pi0.5 无均值塌缩）",
+      "sac_verdict": "⛔ L0 0-GPU 审码拦截止损 (FALS-27 / 挑题偏置)",
+      "verdict": "⛔ L0 SAC 0-GPU 代码审码拦截清退（L73 事后挑题复测 + Pi0.5 z0_k2 51% > sft_iid 43% 无现象）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "STOP_CODE_AUDIT_FALS27",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "试图用潜球面动量缓解流策略多模态均值塌缩，但代码审码发现挑题偏置且强基座前提不成立",
+      "key_metrics": "SAC 0-GPU 逐行审码拦截（0 秒 GPU 浪费）：L73 事后从 P91 不显著涨落 (p=0.388) 挑出 7 题在同一 trial 0,1 复测属 Double-Dipping 挑题偏置；且 Pi0.5 上 z0_k2 51% > sft_iid 43% 并无均值塌缩",
+      "latest_metrics": "已由 SAC 0-GPU 拦截并通知总控从 L40S 队列清退，归档 FALS-27",
+      "sac_flags": "L73 事后挑题在同 trial 复测违反统计独立性，且 Pi0.5 无均值塌缩前提不成立 (Veto 2 & Veto 7)",
+      "minimal_fix": "已止损归档 FALS-27，严禁重启",
+      "budget_cny": "¥0（0 秒 GPU 拦截）",
+      "artifacts": [
+        "experiments/ca03_latent_momentum/"
+      ]
+    },
+    {
+      "id": "BD-01",
+      "name": "Dissipative-Flow-QP & Bifurcation-Hysteresis (CHAIN-D1/D2 耗散流 QP 与分叉滞后补丁)",
+      "pool": "Wave2-BatchD",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "已 0-GPU SAC 代码审码拦截止损 (FALS-27)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0 0-GPU 代码审码拦截止损（触犯 P4 启发式推理补丁禁区 + L1393 放水 Gate A2 至 >0.0pp 并剔除 highfreq_h1）",
+      "sac_verdict": "⛔ L0 0-GPU 审码拦截止损 (FALS-27 / Gate 放水 + 启发式禁区)",
+      "verdict": "⛔ L0 SAC 0-GPU 代码审码拦截清退（启发式补丁禁区 + L1393 放水 Gate A2 与剔除强对照）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "STOP_CODE_AUDIT_FALS27",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "试图用启发式耗散流 QP 与分叉滞后开关在推理期修补流策略奇异点，但触犯启发式补丁禁区且私放 Gate A2 门槛",
+      "key_metrics": "SAC 0-GPU 逐行审码拦截（0 秒 GPU 浪费）：触犯 P4 启发式推理期补丁禁区，且源码 L1393 将 Gate A2 vs Veto1 门槛放水至 >0.0 pp 并私自剔除 highfreq_h1 强对照",
+      "latest_metrics": "已由 SAC 0-GPU 拦截并通知总控从 L40S 队列清退，归档 FALS-27",
+      "sac_flags": "启发式推理期补丁禁区 + L1393 Gate A2 门槛放水至 >0.0pp 且删掉 highfreq_h1 (Veto 1 & Veto 4)",
+      "minimal_fix": "已止损归档 FALS-27，严禁重启",
+      "budget_cny": "¥0（0 秒 GPU 拦截）",
+      "artifacts": [
+        "experiments/batchd_flow_singularities/"
+      ]
+    },
+    {
+      "id": "BD-02",
+      "name": "STEIN-DARE-O2O (CHAIN-D3 零反传共形流离线到在线 RL)",
+      "pool": "Wave2-BatchD",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "已 0-GPU SAC 代码审码拦截止损 (FALS-27)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0 0-GPU 代码审码拦截止损（L667 双标作弊仅给自家喂 150 条离线专家演示预热 Critic，剥夺 DSRL/ResiP 缓冲且无 >=3B 强基座）",
+      "sac_verdict": "⛔ L0 0-GPU 审码拦截止损 (FALS-27 / 双标数据作弊)",
+      "verdict": "⛔ L0 SAC 0-GPU 代码审码拦截清退（L667 双标偷喂 150 条专家演示且无 >=3B 强基座）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "STOP_CODE_AUDIT_FALS27",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "试图用 0-BPTT Stein 共形流做离线到在线 RL，但代码审计发现严重双标作弊与缺少强基座",
+      "key_metrics": "SAC 0-GPU 逐行审码拦截（0 秒 GPU 浪费）：源码 L667 仅给自家方法喂 150 条离线专家演示预热 Critic，却剥夺对照基线 DSRL/ResiP 的离线缓冲；且全程无 >=3B 强基座验证",
+      "latest_metrics": "已由 SAC 0-GPU 拦截并通知总控从 L40S 队列清退，归档 FALS-27",
+      "sac_flags": "L667 严重双标作弊（单边偷喂 150 条离线专家演示预热）+ 缺少 >=3B 强基座 (Veto 1 & Veto 2 & Veto 3)",
+      "minimal_fix": "已止损归档 FALS-27，严禁重启",
+      "budget_cny": "¥0（0 秒 GPU 拦截）",
+      "artifacts": [
+        "experiments/batchd_d3_stein_dare_o2o/"
+      ]
     }
   ],
-  "summary_note": "🏁 全仓 44 题连号统一台账（Wave 1 35 题 + Wave 2 W2-01..09 共 9 题）｜🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31)；🔥 L4=1 唯一高优在训冲刺项（W2-07 RL-ANATOMY / T-Table Flow-RL，Pillar 1–3 5,200 局盲核通过 + P92B-v3 it=15 MT50 57.0% +15.0pp p=0.00149 / OOD 30.0%，严禁提前标 L5）；L3=0；L2/L1=11 项储备与待机（含 L1_STAGED 待机未验 W2-08 TIME-ARROW）；⛔ L0=29 项诚实止损/无效冻结（覆盖 FALS-01~FALS-26 及 0-GPU 前置否决 W2-05/W2-09）。",
+  "summary_note": "🏁 全仓 49 题全量纳管统一台账（Wave 1 35 题 + Wave 2 W2-01..09 共 9 题 + Batch-A/D CA-01..03 / BD-01..02 共 5 题）｜🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31)；🔥 L4=1 唯一高优在训冲刺项（W2-07 RL-ANATOMY / T-Table Flow-RL，P92B-v3 it=30 MT50 58.0% / OOD20 35.0%，严禁提前标 L5）；L3=0；L2/L1=13 项储备与待机（含 L1_STAGED 审码待机未验 W2-08 & CA-01、L1_RESERVE 暂缓 CA-02）；⛔ L0=32 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-27，0-GPU 代码审计已拦截 4 项违规/缺陷作业）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [

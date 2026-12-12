@@ -112,7 +112,7 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
     # Check docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md contains all IDs in Section 2 table
     md_tax = (ROOT / "docs" / "IDEA_TAXONOMY_AND_AUDIT_INDEX.md").read_text(encoding="utf-8")
     sec2 = md_tax.split("## 二、", 1)[-1].split("## 三、", 1)[0] if "## 二、" in md_tax else md_tax
-    tax_ids = set(re.findall(r"`((?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2)-[0-9]+)`", sec2))
+    tax_ids = set(re.findall(r"`((?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD)-[0-9]+)`", sec2))
     # Also expand compact ranges if any; here we render explicit IDs
     if tax_ids != ledger_set:
         errs.append(
