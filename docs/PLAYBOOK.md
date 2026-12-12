@@ -203,9 +203,9 @@ Stage 3: 跨基准扩展（标准 3D 具身仿真 / 真实机器人数据 / 开�
 
 ---
 
-## 11. SAC 硬门禁与任务推进规范 v3.0（2026-12-13 全面生效）
+## 11. SAC 硬门禁与任务推进规范 v3.1（2026-12-13 全面生效）
 
-经 SAC 法医级全仓终审与 Wave 2 实战复盘后，所有后续立项、上卡实验、论文撰稿与仓库维护必须无条件通过以下 **核心推进门禁、Veto 1–7 一票否决清单与自动化卫生检查（`scripts/lint_repo_hygiene.py`）**，任一门禁未过严禁进入下一阶段或对外宣称 `Ready` / 封版：
+经 SAC 法医级全仓终审、Wave 2 实战复盘与物理目录清查后，所有后续立项、上卡实验、论文撰稿与仓库维护必须无条件通过以下 **核心推进门禁、Veto 1–8 一票否决清单与自动化卫生检查（`scripts/lint_repo_hygiene.py v2`）**，任一门禁未过严禁进入下一阶段或对外宣称 `Ready` / 封版：
 
 1. **门禁 1｜上卡前零特权与平凡上界代码审计（Veto 1）**
    - **严禁特权偷喂**：代码严禁直接读取仿真器特权真值（如物体真实 `xpos`/位姿、真值语义分割渲染、隐藏环境噪声参数、私有字段或硬编码 `arch == 'ours'` 改题分支）；
@@ -269,3 +269,12 @@ Stage 3: 跨基准扩展（标准 3D 具身仿真 / 真实机器人数据 / 开�
 ### 13.4 基准选择红线（2026-12-13 生效）：全面禁用 RoboDojo
 1. **新任务一律禁用 `RoboDojo`**：所有新建、扩表或待上卡任务严禁再使用 `RoboDojo`（质量与审稿认可度不足），统一改用顶会公认 3D 强基准（`MetaWorld-MT50` / `ManiSkill3` / `CALVIN` / `RoboTwin` / `LIBERO & LIBERO-CF` / `RoboMimic` / `SimplerEnv` / `RLBench`）；
 2. **历史已验证结果维持原样**：通告生效前已完成验证与归档的历史结果（含封版保护区与既有证伪归档）保持不变，无需推翻重跑。完整通告见 [`docs/handoff/2026-12-13_ban_robodojo_notice.md`](handoff/2026-12-13_ban_robodojo_notice.md)。
+
+### 13.5 仓库治理与统计有效性硬底线（v3.1 新增，强制执行）
+1. **零黑户实验目录铁律（`lint_repo_hygiene.py v2` Check 6 & Check 7）**：
+   - 凡在 `experiments/<dir>` 或 `ideas/<dir>` 下新建任何实验目录，**当天必须同步录入唯一事实源 `docs/ideas/master_idea_ledger.json`（及三份同步表）并通过 `python scripts/lint_repo_hygiene.py` 校验 `unregistered_dirs=0`**；
+   - **严禁在实验代码、图表或结果 JSON 中使用 `grand_slam`、`sota_crusher`、`domination` 等自吹命名**（Check 7 自动拦截；已止损历史遗留目录须配带 `[SAC 审计状态声明]` 的 `STOP_NOTE.md`）。
+2. **统计有效性硬底线（源自 `BENCH-07` & `BD-03`）**：
+   - 凡涉及置信区间（CI / PPI / Conformal）或安全护盾（Safety Shield）的方法，若在真实分布漂移下标称 `95%` 置信区间实测覆盖率**欠标 `> 3 pp`**（如 `BENCH-07` 崩盘至 `75.8% / 42.4%`），或闭环安全护盾导致**动作冻结率 `> 50%`**（如 `BD-03` 冻结 `75.56%` 且跨 seed 方差爆炸），**立即判统计/控制有效性破产并止损**。
+3. **Position Track 全仓硬配额 $\le 2$ 篇（`Veto 8` 同轨同模板拆篇饱和否决）**：
+   - 同届顶会（ICML 2027）全仓 Position Track 论文硬配额不超过 **2 篇**（当前已有封版 `BENCH-01` + 在审 `BENCH-04` 满额），**严禁套用同模板 `*-Card` Position 批量拆篇生产**，后续同类想法一律暂缓储备（如 `BD-03` 触发 `Veto 8` 封存 `L1_RESERVE`）。

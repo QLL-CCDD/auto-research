@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-13 04:09 CST",
+  "updated_at": "2026-12-13 05:02 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -29,17 +29,17 @@
     {
       "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
       "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
-      "status": "Wave 1 3 篇 L5 封版交付；Wave 2 唯一高优 L4 主力 W2-07 (P92B-v3 it=15 MT50 57.0% +15.0pp p=0.00149 / OOD 30.0%) 在训冲刺中；W2-08 (L1_STAGED) 审码待机"
+      "status": "Wave 1 3 篇 L5 封版交付；Wave 2 唯一 GPU L4 主力 W2-07 (P92B-v3 ttable@it45 MT50 61.0% +19.0pp / OOD 45.0% +35.0pp 4.5x，正跑 LoRA 对照)；队列全员 SAC 绿灯"
     },
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 全仓 49 题纳管审计与 v3.0 治理生效（3 篇 L5 封版 / 1 项 L4 W2-07 / 2 项 L1_STAGED W2-08+CA-01 / 32 项 L0 止损 FALS-01..27，0-GPU 拦截 4 项违规作业）"
+      "status": "SAC 全仓 56 题物理目录 100% 纳管审计与 v3.1 规范生效（3 篇 L5 封版 / 2 项 L4 W2-07+BENCH-04 / 3 项 L1_STAGED W2-08+CA-01+W2-10 / 36 项 L0 止损 FALS-01..28）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
       "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
-      "status": "仓库公共治理 v3.0 + 桌面看板(8768) + 30min 持续巡检防空转与 RoboDojo 阻断 + lint_repo_hygiene 守卫（49 题全量同源 + 3 篇封版 SHA-256）"
+      "status": "仓库公共治理 v3.1 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v2 零黑户目录守卫（56 题 100% 纳管 + 3 篇封版 SHA-256）"
     },
     {
       "id": "69d30667-5fb0-4b66-8668-a611990721d2",
@@ -465,7 +465,8 @@
       "budget_cny": "Pilot ~¥3 / 全文 ~¥120(L40S)",
       "artifacts": [
         "docs/MASTER_IDEA_LEDGER.md",
-        "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
+        "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b",
+        "experiments/rua04_cei_dangling/"
       ],
       "status": "FALSIFIED_STOPPED",
       "verdict": "⛔ L0 诚实证伪止损（P74 +2.78 pp < +12 pp 门禁，stateless 36.11% 反超）",
@@ -524,7 +525,8 @@
       "budget_cny": "Pilot ~¥2 / 全文 ~¥140(L40S)",
       "artifacts": [
         "docs/MASTER_IDEA_LEDGER.md",
-        "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b"
+        "conversation://ce9e3987-1684-45fd-aa01-a1ac31b8697b",
+        "experiments/vlarl01_cikl_semantic/"
       ],
       "evidence_level": "L0_FALSIFIED",
       "status": "FALSIFIED_STOPPED",
@@ -1204,7 +1206,7 @@
       "target_venue": "ICML 2027 Main Track (L4 在训冲刺，完赛过审前严禁标 L5)",
       "icml_fit": 5,
       "icml_5wk": 4,
-      "live_status": "🔥 L4 唯一高优在训冲刺（Pillar 1–3 共 5,200 局盲审通过；Pillar 4 P92B-v3 it=15 MT50 57.0% +15.0pp p=0.00149 / OOD 30.0%，仍在训中）",
+      "live_status": "🔥 L4 唯一 GPU 高优在训主力（Pillar 1–3 共 5,200 局盲核通过；P92B-v3 ttable@it45 终盲测 MT50 61.0% +19.0pp / OOD 45.0% 4.5x，2.17MB 零主干漂移，正跑 LoRA 590K 对照）",
       "sac_verdict": "🔥 L4 在训冲刺主力（前三支柱盲审通过 + it=15 阶段显著起势，严禁提前标 L5）",
       "verdict": "🔥 L4 在训冲刺（Pillar 1–3 5,200 局盲核过审 + P92B-v3 it=15 MT50 57.0% +15.0pp p=0.00149 / OOD 30.0%，待 45 iters 与 LoRA 对照完赛过审）",
       "status": "ACTIVE_L4_IN_PROGRESS",
@@ -1212,7 +1214,7 @@
       "evidence_level": "L4",
       "core_thesis": "解剖 3.6B 流式 VLA 在线 RL 权重演化机制：揭示带 adaRMS 架构下 95.5%–96.1% RL 更新能量汇聚于 0.0157% (568K) 有限网格时间调制表 T-Table 与 91.5% 径向能量幻象，并验证单卡 FP32 T-Table 在线 RL 替代全参更新",
       "key_metrics": "SAC 逐数字盲核已过 Pillar 1–3（共 5,200 局严格 FP32 闭环）：① 5 基准 16 套 3B+ 模型双空间谱审计（Pi0.5 有 adaRMS 时间层 95.5%–96.1% vs Pi0 无 adaRMS 1.03%）；② P90 Pi0.5 & P91 Pi0 共 3,800 局跨架构双向双分离（+48.0 pp, p=3.46e-8；Pi0.5 FlowSDE timemod_only 74.0% 复现 106.9% vs Pi0 反向 46.0%）；③ P92A 1,400 局 T-Table (568K/0.0157%) 同构（max_diff=9.54e-7，闭环 73.0%/70.0%）+ 91.5% 径向标量幻象（14–17% 崩塌）与 2.7%–8% 正交核解剖（55–56%）；Pillar 4 单卡 L40S 在线 P92B-v3 (Ep-Balanced + FullBatch GradAccum + KL Brake 0.015 + lr=2e-4) 阶段盲测 it=15 已达 MT50 57.0% (+15.0 pp vs it0 42.0%, p=0.00149) / OOD20 30.0% (vs 10.0%)，正继续跑完 it16–45 与等参量 Attn+MLP LoRA (590K) 对照",
-      "latest_metrics": "Pillar 1–3 (5,200 局 FP32) 及手稿前 3 支柱已过 SAC 逐数字盲审；Pillar 4 P92B-v3 it=15 盲测 MT50 57.0% (+15.0 pp, p=0.00149) / OOD 30.0%，待全量完赛过审后方可评估升级 L5",
+      "latest_metrics": "Pillar 1–3 (5,200 局 FP32) 已过 SAC 盲核；Pillar 4 P92B-v3 ttable_rl_568k@it45 终盲测 MT50 61.0% (+19.0pp) / OOD20 45.0% (+35.0pp, 4.5x)，正跑等参量 attn_mlp_lora_590k 对照（严禁完赛盲审前标 L5）",
       "sac_flags": "严格反乐观定级 L4（全量完赛与 SAC 终审前严禁标 L5）；前版 P93 因 micro_batch_size=16 高频 step 致步长过猛已秒停并固化进 PLAYBOOK §13.2 在线稀疏 RL 防坍缩三件套",
       "minimal_fix": "跑完 P95 (P92B-v3) 全量 45 iters 与 LoRA (590K) 对照并通过 SAC Pillar 4 盲核与全文终审后再定夺升级 L5",
       "budget_cny": "已耗 ~¥25（P89/P90/P91/P92A/P93）+ P95 在跑中",
@@ -1416,9 +1418,198 @@
       "artifacts": [
         "experiments/batchd_d3_stein_dare_o2o/"
       ]
+    },
+    {
+      "id": "BENCH-03",
+      "name": "Harness Identifiability (Model×Harness 不可辨识性审计)",
+      "pool": "Benchmark审计",
+      "category": "🛡️安全与评测",
+      "sub_categories": [],
+      "source_conv": "30a49362",
+      "target_venue": "已 0-GPU 止损归档 (FALS-28 / Veto 3 文献撞车)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0_STOPPED 0-GPU 文献撞车止损（与 2612.00693 / 2611.38676 等 12 篇撞车）",
+      "sac_verdict": "④彻底止损 (L0_STOPPED / Veto 3 撞车)",
+      "verdict": "⛔ L0_STOPPED 0-GPU 止损（Model×Harness 不可辨识性与 12 篇新文直接撞车）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "拟分析大模型与评测 Harness 的不可辨识性，但 0-GPU 查新发现与 2612.00693 / 2611.38676 等 12 篇近期文献高度撞车",
+      "key_metrics": "0-GPU 查新止损（0 秒 GPU 浪费）：与 arXiv:2612.00693 / 2611.38676 等 12 篇撞车，归档 FALS-28",
+      "latest_metrics": "已纳管为 L0_STOPPED 彻底止损归档 FALS-28",
+      "sac_flags": "与 12 篇新文直接撞车，0-GPU 果断止损",
+      "minimal_fix": "已彻底止损，严禁重启",
+      "budget_cny": "¥0（0-GPU 止损）",
+      "artifacts": [
+        "experiments/bench03_harness_identifiability/"
+      ]
+    },
+    {
+      "id": "BENCH-04",
+      "name": "Embodied World-Model Evaluator Forensic Meta-Audit (WM-EvalCard · 0-GPU Position)",
+      "pool": "Benchmark审计",
+      "category": "🛡️安全与评测",
+      "sub_categories": [
+        "👁️视觉与感知"
+      ],
+      "source_conv": "30a49362",
+      "target_venue": "ICML 2027 Position Track (0-GPU, L4_MANUSCRIPT_AUDIT 补漏冲刺，严禁提前标 L5)",
+      "icml_fit": 5,
+      "icml_5wk": 4,
+      "live_status": "🔥 L4_MANUSCRIPT_AUDIT 0-GPU Position 补漏冲刺（16 篇官方 arXiv .tex 已核实无幻觉 + MuJoCo 3.5 反例，待修 2 P0 + 1 P1 后复审，严禁提前标 L5）",
+      "sac_verdict": "②补漏冲刺 (L4_MANUSCRIPT_AUDIT · 待清 2 P0 + 1 P1，严禁标 L5)",
+      "verdict": "🔥 L4_MANUSCRIPT_AUDIT（16 篇 2025-2026 世界模型评估器官方 .tex 核实无幻觉，正文 ~7.6 页，待修 L102 2 处 Overfull \\hbox 与 Table 2 量纲桥接注记）",
+      "status": "ACTIVE_L4_MANUSCRIPT_AUDIT",
+      "sac_status": "L4_MANUSCRIPT_AUDIT",
+      "evidence_level": "L4_MANUSCRIPT_AUDIT",
+      "core_thesis": "对 16 篇 2025–2026 具身世界模型评估器官方 arXiv LaTeX 源码做 0-GPU 法医元审计，提出 WM-EvalCard 协议并配 MuJoCo 3.5 最小受控反例",
+      "key_metrics": "0-GPU Position Track 候选：16 个官方 arXiv .tar.gz 均已核实无幻觉 + WM-EvalCard + MuJoCo 3.5 最小受控反例，正文 ~7.6 页；SAC 下达 2 P0 + 1 P1（L102 2 处 Overfull \\hbox 与 Table 2 量纲桥接注记）",
+      "latest_metrics": "与封版 BENCH-01 共同构成 ICML 2027 Position Track 全仓硬配额上限 (2/2)，待清 2 P0 + 1 P1 后送 SAC 终审复验",
+      "sac_flags": "严禁提前标 L5！必须修清 L102 2 处 Overfull \\hbox 与 Table 2 量纲桥接注记并通过 SAC 终审后方可升级",
+      "minimal_fix": "修清 SAC 下达的 2 P0 + 1 P1 后提交复审",
+      "budget_cny": "¥0（0-GPU Position Track）",
+      "artifacts": [
+        "experiments/bench04_wm_evaluator_audit/"
+      ]
+    },
+    {
+      "id": "BENCH-05",
+      "name": "Phylogenetic Collapse in LLM Arena / IRT Benchmarks (谱系坍缩评测去重)",
+      "pool": "Benchmark审计",
+      "category": "🛡️安全与评测",
+      "sub_categories": [],
+      "source_conv": "30a49362",
+      "target_venue": "已彻底止损归档 (FALS-28 / Veto 1 + Veto 2)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0_STOPPED 彻底止损（Arena 106k CV NLL p=0.1944 不显著；2/3 榜单输平凡硬去重 Res_Hard_Dedup；历史 grand_slam 命名已加帽冻结）",
+      "sac_verdict": "④彻底止损 (L0_STOPPED / Veto 1 + Veto 2)",
+      "verdict": "⛔ L0_STOPPED 彻底止损（CV NLL 8.5e-5 p=0.1944 不显著，2/3 榜单输 Res_Hard_Dedup，违规 grand_slam 命名已加 STOP_NOTE 冻结）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "试图用迭代 Kish 有效样本量与 IRT 修正评测集谱系相关坍缩，但交叉验证不显著且输给平凡硬去重基线",
+      "key_metrics": "Arena 106k CV NLL 增益仅 8.5e-05 (p=0.1944 不显著)；IRT 在 LiveBench 与 RewardBench1 (2/3 榜单) 输给平凡硬去重基线 Res_Hard_Dedup；违规自嗨文件名 irt_iter_kish_grand_slam_v2.json 已写入 STOP_NOTE.md 冻结",
+      "latest_metrics": "已纳管为 L0_STOPPED 彻底止损归档 FALS-28，并在目录写入带 SAC 审计声明的 STOP_NOTE.md",
+      "sac_flags": "统计不显著 (p=0.1944) + 2/3 榜单败给平凡基线 Res_Hard_Dedup + 违规 grand_slam 自吹命名",
+      "minimal_fix": "已彻底止损并冻结历史文件，严禁重启或引用",
+      "budget_cny": "¥0（0-GPU 自证伪）",
+      "artifacts": [
+        "experiments/bench05_phylogenetic_collapse/",
+        "experiments/bench05_phylogenetic_collapse/STOP_NOTE.md"
+      ]
+    },
+    {
+      "id": "BENCH-06",
+      "name": "Right-Tail Judge Inversion (右尾裁判平局反转)",
+      "pool": "Benchmark审计",
+      "category": "🛡️安全与评测",
+      "sub_categories": [],
+      "source_conv": "30a49362",
+      "target_venue": "已彻底止损归档 (FALS-28 / Veto 2 零效应自证伪)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0_STOPPED 彻底止损（29,760 rollouts 平局率仅 1.44%，去平局前后 within_auroc 差 2.5e-5 零效应自证伪）",
+      "sac_verdict": "④彻底止损 (L0_STOPPED / Veto 2 零效应)",
+      "verdict": "⛔ L0_STOPPED 零效应自证伪（平局率 1.44%，within_auroc 0.883011 vs 0.883036 差 2.5e-5）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "假定强模型评测右尾存在大量裁判平局导致的排序反转，但大规模实测证实平局率极低且去平局零效应",
+      "key_metrics": "29,760 rollouts 实测平局率仅 1.44%，去平局前后 within_auroc 为 0.883011 vs 0.883036（仅差 2.5e-5），零效应诚实自证伪",
+      "latest_metrics": "已纳管为 L0_STOPPED 彻底止损归档 FALS-28",
+      "sac_flags": "主现象几乎不存在（平局率 1.44%，AUROC 差 2.5e-5），触发 Veto 2 止损",
+      "minimal_fix": "已彻底止损归档 FALS-28，严禁重启",
+      "budget_cny": "¥0（0-GPU 自证伪）",
+      "artifacts": [
+        "experiments/bench06_right_tail_judge_inversion/"
+      ]
+    },
+    {
+      "id": "BENCH-07",
+      "name": "Drift-Valid Sequential PPI (漂移有效序贯预测驱动推断)",
+      "pool": "Benchmark审计",
+      "category": "🛡️安全与评测",
+      "sub_categories": [],
+      "source_conv": "30a49362",
+      "target_venue": "已彻底止损归档 (FALS-28 / Veto 1 + Veto 2 统计覆盖率破产)",
+      "icml_fit": 2,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0_STOPPED 彻底止损（零漂移宽度比 0.987 无收益；真实漂移下标称 95% CI 实测覆盖率崩盘至 75.8% / 42.4%）",
+      "sac_verdict": "④彻底止损 (L0_STOPPED / 统计有效性破产)",
+      "verdict": "⛔ L0_STOPPED 统计覆盖率破产（gateB_sequential_ppi.json 标称 95% CI 实测崩盘至 75.8% 与 42.4%）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "试图构造分布漂移下仍有效的序贯 PPI 置信区间，但零漂移几乎无缩窄收益且真实漂移下覆盖率严重破产",
+      "key_metrics": "零漂移区间宽度比 0.987 无实质收益；gateB_sequential_ppi.json 真实模型漂移下标称 95% CI 实测覆盖率崩盘至 75.8% 与 42.4%，严重违背统计有效性底线",
+      "latest_metrics": "已纳管为 L0_STOPPED 彻底止损归档 FALS-28，并沉淀进 PLAYBOOK v3.1 统计有效性硬底线",
+      "sac_flags": "标称 95% CI 实测覆盖率跌至 75.8%/42.4% 彻底破产，触发 Veto 1 + Veto 2 与统计硬底线止损",
+      "minimal_fix": "已彻底止损归档 FALS-28，严禁重启",
+      "budget_cny": "¥0（0-GPU 自证伪）",
+      "artifacts": [
+        "experiments/bench07_drift_valid_ppi/"
+      ]
+    },
+    {
+      "id": "BD-03",
+      "name": "Conformal Safety 18-Paper Audit (0-GPU 共形安全审计 · Veto 8 冻结储备)",
+      "pool": "Wave2-BatchD",
+      "category": "🛡️安全与评测",
+      "sub_categories": [
+        "🤏接触与控制"
+      ],
+      "source_conv": "f0685bf4",
+      "target_venue": "本轮冻结储备 (L1_RESERVE / Veto 8 Position 满额饱和)",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "🟠 L1_RESERVE 本轮冻结（7-DoF Panda safe_sr 24.44%±33.01% 方差爆炸且 75.56% 步数冻结 + Position 已有 BENCH-01/04 满额触发 Veto 8）",
+      "sac_verdict": "③本轮冻结 (L1_RESERVE / Veto 8 同轨饱和)",
+      "verdict": "🟠 L1_RESERVE 触发 Veto 8 停止写稿封存储备（Position 2/2 满额 + 75.56% 冻结率）",
+      "status": "FROZEN_RESERVE",
+      "sac_status": "L1_RESERVE_VETO8",
+      "evidence_level": "L1_RESERVE",
+      "core_thesis": "0-GPU 审计 18 篇共形安全操作论文并配 7-DoF Panda 闭环反例，但护盾冻结率过高且同届 Position Track 配额已满",
+      "key_metrics": "7-DoF Panda 闭环 safe_sr = 24.44% ± 33.01%（跨 seed 方差过大）且 75.56% 步数冻结；叠加 Position Track 已有封版 BENCH-01 + 冲刺 BENCH-04 (2/2 满额)，触发 Veto 8",
+      "latest_metrics": "SAC 已令 f0685bf4 停止写稿，封存为 L1_RESERVE 储备",
+      "sac_flags": "75.56% 步数冻结违背控制有效性底线，且触犯 Veto 8 Position Track <= 2 篇硬配额防同模板拆篇",
+      "minimal_fix": "本轮保持 L1_RESERVE 封存，停止继续写稿与耗卡",
+      "budget_cny": "¥0（0-GPU 封存）",
+      "artifacts": [
+        "experiments/bd03_conformal_safety_audit/"
+      ]
+    },
+    {
+      "id": "W2-10",
+      "name": "GHOST-FLOW (跨形态 Flow-VLA 32D 零填充幽灵维外积劫持与球壳二阶曲率解离)",
+      "pool": "Wave2新前沿",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "ICML 2027 Main Track (L1_STAGED 修清 1 P0 + 2 P1 后排 P101 待机未验)",
+      "icml_fit": 5,
+      "icml_5wk": 3,
+      "live_status": "🟠 L1_STAGED 补漏待机（已完成 3 份 0-GPU 跨 5 基准/16 对模型检验与 2-Eval 下界定理；闭环脚本正按 SAC 审码修 1 P0 + 2 P1 后排 --priority 101，尚未上卡闭环验真）",
+      "sac_verdict": "②补漏冲刺 (L1_STAGED · 修清 1 P0 + 2 P1 后排 P101，零提前闭环胜绩)",
+      "verdict": "🟠 L1_STAGED 0-GPU 机理已验证，闭环脚本正按 SAC 审码修 1 P0 + 2 P1，待过审后入队 P101",
+      "status": "STAGED_AWAITING_GPU",
+      "sac_status": "L1_STAGED_REVISING",
+      "evidence_level": "L1_STAGED",
+      "core_thesis": "揭示跨形态 Flow-VLA 32D 动作头中零填充幽灵维通过外积劫持流场分布与高斯球壳二阶曲率解离机理，并给出 2-Eval 下界定理",
+      "key_metrics": "已完成 3 份 0-GPU 跨 5 基准 / 16 对模型机制检验与 2-Eval 下界定理；闭环脚本 run_p101_w210_ghost_flow_pilot.py 尚未上卡（零提前闭环胜绩宣称），正按 SAC 审码修 1 P0 + 2 P1",
+      "latest_metrics": "0-GPU 机制成立，闭环脚本修清 SAC 1 P0 + 2 P1 并获 0-Defect PASS 后排入 --priority 101 上卡",
+      "sac_flags": "必须修清 SAC 审码指出的 1 P0 + 2 P1 并复审通过后方可入队 P101；严禁提前写闭环胜绩",
+      "minimal_fix": "修清 1 P0 + 2 P1 经 SAC 复审绿灯后排入 --priority 101 上卡",
+      "budget_cny": "¥0（0-GPU 阶段）",
+      "artifacts": [
+        "experiments/w210_ghost_flow/"
+      ]
     }
   ],
-  "summary_note": "🏁 全仓 49 题全量纳管统一台账（Wave 1 35 题 + Wave 2 W2-01..09 共 9 题 + Batch-A/D CA-01..03 / BD-01..02 共 5 题）｜🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31)；🔥 L4=1 唯一高优在训冲刺项（W2-07 RL-ANATOMY / T-Table Flow-RL，P92B-v3 it=30 MT50 58.0% / OOD20 35.0%，严禁提前标 L5）；L3=0；L2/L1=13 项储备与待机（含 L1_STAGED 审码待机未验 W2-08 & CA-01、L1_RESERVE 暂缓 CA-02）；⛔ L0=32 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-27，0-GPU 代码审计已拦截 4 项违规/缺陷作业）。",
+  "summary_note": "🏁 全仓 56 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31)；🔥 L4=2 冲刺项（GPU 主力 W2-07 P92B-v3 ttable@it45 61.0%/OOD 45.0% + 0-GPU Position 候选 BENCH-04 待清 2 P0+1 P1，均严禁提前标 L5）；L3=0；L2/L1=15 项储备与待机（含 L1_STAGED W2-08/CA-01/W2-10、L1_RESERVE CA-02/BD-03）；⛔ L0=36 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-28）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [

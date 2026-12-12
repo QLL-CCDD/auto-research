@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """
-Auto-Research Repository Hygiene Linter (SAC v3.0)
-一键校验四项硬卫生指标：
-  1) 3 篇 L5 只读封版 PDF SHA-256 逐字节一致；
-  2) 四份核心台账/分类文件 (master_idea_ledger.json, MASTER_IDEA_LEDGER.md,
-     IDEA_TAXONOMY_AND_AUDIT_INDEX.md, dashboard/idea_tags.json) 全部条目 ID
-     100% 一致，且严禁出现未入 sealed_vault 的 L5；
-  3) 全仓 results*/*.json 零 UTF-8/UTF-16 BOM 且均为合法 JSON；
-  4) 所有已封版旧过程稿与 L0/L2 阶段摘要顶部第 1 行均含 SAC 状态/权威指引帽，
-     且核心台账与总控文档零违禁夸大词。
+Auto-Research Repository Hygiene Linter (SAC v3.1 / Linter v2)
+一键校验七项硬卫生门禁：
+  Check 1) 3 篇 L5 只读封版 PDF SHA-256 逐字节一致；
+  Check 2) 四份核心台账/分类文件 (master_idea_ledger.json, MASTER_IDEA_LEDGER.md,
+           IDEA_TAXONOMY_AND_AUDIT_INDEX.md, dashboard/idea_tags.json) 全部条目 ID
+           100% 一致，且严禁出现未入 sealed_vault 的 L5；
+  Check 3) 全仓 results*/*.json 零 UTF-8/UTF-16 BOM 且均为合法 JSON；
+  Check 4) 所有已封版旧过程稿与 L0/L2 阶段摘要顶部第 1 行均含 SAC 状态/权威指引帽；
+  Check 5) 核心台账与总控文档零违禁夸大词；
+  Check 6) zero_unregistered_dirs: experiments/* 与 ideas/* 所有物理一级子目录均在
+           master_idea_ledger.json 条目 artifacts 中有明确绑定（零黑户实验目录）；
+  Check 7) no_overclaim_filenames_or_unbannered_stops: 禁止 experiments/** 新增含
+           grand_slam / sota_crusher / domination 等自吹命名文件；历史冻结白名单
+           对应目录必须存在带 [SAC 审计状态声明] 的 STOP_NOTE.md。
 """
 import hashlib
 import json
@@ -60,6 +65,17 @@ CORE_DOCS_NO_OVERCLAIM = [
     "docs/FOUR_TRACKS_DASHBOARD.md",
 ]
 
+IGNORED_SUBDIRS = {"common", "__pycache__", "_scratch", ".pytest_cache", "tmp"}
+
+BANNED_FILENAME_TOKENS = ("grand_slam", "sota_crusher", "domination")
+
+# 历史冻结白名单（仅允许已被 STOP_NOTE.md 明确加帽止损冻结的历史旧文件）
+FROZEN_OVERCLAIM_FILENAME_WHITELIST = {
+    "experiments/bench05_phylogenetic_collapse/results/irt_iter_kish_grand_slam_v2.json",
+    "experiments/bench05_phylogenetic_collapse/figures/fig4_grand_slam_and_pareto.pdf",
+    "experiments/bench05_phylogenetic_collapse/figures/fig4_grand_slam_and_pareto.png",
+}
+
 
 def check_sealed_vault(ledger: dict) -> list[str]:
     errs = []
@@ -89,7 +105,6 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
     if l5_ids != vault_ids:
         errs.append(f"[Check 2] L5 IDs in ledger {sorted(l5_ids)} != sealed_vault {sorted(vault_ids)}")
 
-    # Check dashboard/idea_tags.json
     tags_path = ROOT / "dashboard" / "idea_tags.json"
     tags = json.loads(tags_path.read_text(encoding="utf-8"))
     tag_set = set(tags.get("assignments", {}).keys())
@@ -101,7 +116,6 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
     if tag_l5 != vault_ids:
         errs.append(f"[Check 2] L5 IDs in idea_tags.json {sorted(tag_l5)} != sealed_vault {sorted(vault_ids)}")
 
-    # Check docs/MASTER_IDEA_LEDGER.md table IDs
     md_ledger = (ROOT / "docs" / "MASTER_IDEA_LEDGER.md").read_text(encoding="utf-8")
     md_ledger_ids = set(re.findall(r"^\|\s*`L[0-5][^`]*`\s*\|\s*\*\*`([A-Z0-9-]+)`\*\*\s*\|", md_ledger, re.M))
     if md_ledger_ids != ledger_set:
@@ -109,11 +123,9 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
             f"[Check 2] MASTER_IDEA_LEDGER.md mismatch: missing={sorted(ledger_set - md_ledger_ids)}, extra={sorted(md_ledger_ids - ledger_set)}"
         )
 
-    # Check docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md contains all IDs in Section 2 table
     md_tax = (ROOT / "docs" / "IDEA_TAXONOMY_AND_AUDIT_INDEX.md").read_text(encoding="utf-8")
     sec2 = md_tax.split("## 二、", 1)[-1].split("## 三、", 1)[0] if "## 二、" in md_tax else md_tax
     tax_ids = set(re.findall(r"`((?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD)-[0-9]+)`", sec2))
-    # Also expand compact ranges if any; here we render explicit IDs
     if tax_ids != ledger_set:
         errs.append(
             f"[Check 2] IDEA_TAXONOMY_AND_AUDIT_INDEX.md Sec.2 mismatch: missing={sorted(ledger_set - tax_ids)}, extra={sorted(tax_ids - ledger_set)}"
@@ -121,7 +133,7 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
     return errs
 
 
-def check_results_json_no_bom() -> list[str]:
+def check_results_json_no_bom() -> tuple[list[str], int]:
     errs = []
     checked = 0
     for p in ROOT.rglob("*.json"):
@@ -161,7 +173,65 @@ def check_banners_and_overclaims(ledger: dict) -> list[str]:
         txt = (ROOT / rel).read_text(encoding="utf-8")
         for b in banned:
             if b in txt:
-                errs.append(f"[Check 4] Banned overclaim term '{b}' found in {rel}")
+                errs.append(f"[Check 5] Banned overclaim term '{b}' found in {rel}")
+    return errs
+
+
+def check_zero_unregistered_dirs(ledger: dict) -> tuple[list[str], int, int]:
+    errs = []
+    bound_paths = []
+    for it in ledger.get("ideas", []):
+        for a in it.get("artifacts", []):
+            bound_paths.append(str(a).replace("\\", "/"))
+    for v in ledger.get("sealed_vault", []):
+        for k in ("dir", "pdf_path"):
+            if v.get(k):
+                bound_paths.append(str(v[k]).replace("\\", "/"))
+    bound_blob = "\n".join(bound_paths)
+
+    total_checked = 0
+    unregistered = []
+    for base in ("experiments", "ideas"):
+        base_dir = ROOT / base
+        if not base_dir.exists():
+            continue
+        for child in sorted(base_dir.iterdir()):
+            if not child.is_dir() or child.name in IGNORED_SUBDIRS or child.name.startswith("."):
+                continue
+            total_checked += 1
+            prefix = f"{base}/{child.name}"
+            if prefix not in bound_blob:
+                unregistered.append(prefix)
+                errs.append(f"[Check 6] Unregistered physical directory (black-market dir): {prefix}")
+    return errs, total_checked, len(unregistered)
+
+
+def check_overclaim_filenames_and_stop_notes() -> list[str]:
+    errs = []
+    whitelisted_dirs_seen = set()
+    exp_root = ROOT / "experiments"
+    if exp_root.exists():
+        for p in exp_root.rglob("*"):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(ROOT).as_posix()
+            low = p.name.lower()
+            if any(tok in low for tok in BANNED_FILENAME_TOKENS):
+                if rel in FROZEN_OVERCLAIM_FILENAME_WHITELIST:
+                    parts = Path(rel).parts
+                    if len(parts) >= 2:
+                        whitelisted_dirs_seen.add(f"{parts[0]}/{parts[1]}")
+                else:
+                    errs.append(f"[Check 7] Banned overclaim filename found: {rel}")
+
+    for wdir in sorted(whitelisted_dirs_seen):
+        stop_note = ROOT / wdir / "STOP_NOTE.md"
+        if not stop_note.exists():
+            errs.append(f"[Check 7] Frozen overclaim directory missing STOP_NOTE.md: {wdir}")
+            continue
+        first = stop_note.read_text(encoding="utf-8", errors="replace").splitlines()[0]
+        if "[SAC 审计状态声明" not in first:
+            errs.append(f"[Check 7] STOP_NOTE.md missing '[SAC 审计状态声明' header on line 1: {wdir}/STOP_NOTE.md")
     return errs
 
 
@@ -173,6 +243,9 @@ def main() -> int:
     bom_errs, json_count = check_results_json_no_bom()
     errors.extend(bom_errs)
     errors.extend(check_banners_and_overclaims(ledger))
+    dir_errs, total_dirs, unreg_cnt = check_zero_unregistered_dirs(ledger)
+    errors.extend(dir_errs)
+    errors.extend(check_overclaim_filenames_and_stop_notes())
 
     if errors:
         print(f"LINT_FAIL ({len(errors)} error(s)):")
@@ -181,8 +254,9 @@ def main() -> int:
         return 1
 
     print(
-        f"LINT_PASS | sealed_vault=3/3 SHA-256 OK | four_way_ledger={len(ledger['ideas'])} IDs synced | "
-        f"json_no_bom={json_count} files OK | banners={len(REQUIRED_CAPPED_FILES)} OK | overclaim=0"
+        f"LINT_PASS (v2) | sealed_vault=3/3 SHA-256 OK | four_way_ledger={len(ledger['ideas'])} IDs synced | "
+        f"unregistered_dirs={unreg_cnt} ({total_dirs} checked) | json_no_bom={json_count} files OK | "
+        f"banners={len(REQUIRED_CAPPED_FILES)} OK | overclaim_files=0 | overclaim_terms=0"
     )
     return 0
 
