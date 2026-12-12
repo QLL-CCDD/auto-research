@@ -33,6 +33,7 @@
 
 - **唯一授权算力**：`l40s-1`（NVIDIA L40S 48GB，独占队列 `/workspace/auto_queue/gpu_queue_runner.py`，入队必显式传 `--priority <N>`）与 Google Colab Pro+（NVIDIA L4 22.5GB）；**严禁占用任何 4090 / 5090**。
 - **严格数值一致性**：全线 `torch.float32`，禁止擅自降精度或更换计算库。
+- **⛔ 基准选择硬红线（2026-12-13 生效）**：后续所有新任务与新实验**全面禁用 `RoboDojo`**，统一改用公开 3D 强基准（`MetaWorld-MT50 / ManiSkill3 / CALVIN / RoboTwin / LIBERO / RoboMimic / SimplerEnv / RLBench`）；历史已验证结果维持原样。详见 [`docs/handoff/2026-12-13_ban_robodojo_notice.md`](handoff/2026-12-13_ban_robodojo_notice.md)。
 
 | 对话 ID | 职责与产出池 | 当前状态 |
 |---|---|---|
