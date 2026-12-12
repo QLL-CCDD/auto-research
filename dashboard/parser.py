@@ -1800,6 +1800,10 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
         item["secondary_categories"] = [cat_by_id[sid] for sid in sec_ids]
         item["category_ids"] = ([prim_id] if prim_obj else []) + sec_ids
         item["keywords"] = assign.get("keywords") or []
+        item["paradigm_type"] = assign.get("paradigm_type") or ""
+        item["failure_code"] = assign.get("failure_code") or ""
+        if not item.get("evidence_level") and assign.get("evidence_tier"):
+            item["evidence_level"] = assign.get("evidence_tier")
         return item
 
     ref_ideas = [_enrich(x) for x in ref_ideas]

@@ -1,8 +1,10 @@
+> 🟡 **[SAC 审计状态声明 (L2 熔断暂停, 2026-12-12)]**：本骨架为早期低维阶段规划稿；`DRG` 选模线因依赖崩溃稻草人 `mlp_iso_jac` 已砍除，真 RGB 视觉外力脉冲 `P72 Can Seed0` 仅 `+0.84 pp (EEF40N -10 pp)` 未达 `+7 pp` 门禁已触发熔断暂停（见 `FALS-15`）。本文件仅保留作理论备忘，未列入 ICML 2027 封版提交。
+
 # VAL-01 顶会论文投稿级完整骨架（RSS / CoRL / ICLR Blueprint）& 模拟 AI 审稿压力测试
 
 > **工作标题（暂拟）**：**Beyond On-Manifold Error: Transverse Restoring Fields for Zero-Simulation Policy Selection and Regularization**
-> **定位**：第一性原理控制论发现 + 两条理论命题（Proposition 1 & 2）+ 零仿真离线审计指标（`TRS` / `DRG`）+ 5 行跨架构离线正则（`CTRC` / `v-CTRC`）
-> **目标会议**：RSS / CoRL / ICLR（瞄准 Strong Accept / Oral）
+> **定位**：第一性原理控制论发现 + 两条理论命题（Proposition 1 & 2）+ 5 行跨架构离线正则（`CTRC` / `v-CTRC`）
+> **目标会议**：历史备选骨架（当前 `L2` 熔断暂停）
 
 ---
 

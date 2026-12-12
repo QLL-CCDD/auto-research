@@ -1,6 +1,7 @@
 # 2026 文献调研足迹台账与接续地图（Survey Ledger）
 
-> **最后更新**：2026-12-09 18:45 CST  
+> **最后更新**：2026-12-12 CST  
+> **⚠️ 跨界移植教训提示（Veto 6 实证）**：早期从本库跨学科论文直接移植衍生的 **`WILD-01 ~ WILD-09` 成活率为 `0/9`（全员归入 `⛔ L0` 冻结，见 [`FALSIFICATION_LESSONS.md`](../FALSIFICATION_LESSONS.md)）**——跨界借刀绝不能脱离真实物理接触/闭环控制动力学，所有后续新题必须先过 [`IDEA_TAXONOMY_AND_AUDIT_INDEX.md`](../IDEA_TAXONOMY_AND_AUDIT_INDEX.md) **Veto 1–6**！  
 > **数据单一事实源**：[`docs/literature/survey_ledger.json`](survey_ledger.json) + [`papers/INDEX.md`](../../papers/INDEX.md)  
 > **建设目的**：为 `auto-research` 留下清晰、可追溯、可接续的文献调研足迹，避免每次新开对话重复搜索，也避免只盯着 2025 年旧文而错过 2026 顶会新文、OpenReview 未中宝藏与跨学科降维机制。
 
