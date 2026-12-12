@@ -1,3 +1,5 @@
+> ⛔ **[SAC 法医止损声明 (L0)]** 本文为 `VAL-02 (NSCS)` 早期阶段过程记录：真 3D RoboMimic Off-Policy SAC 实测 `Can 55.2% / Square 34.4%` 全场垫底，输 `DSRL (60.4%/36.5%)`、`ResiP (72.9%/38.5%)` 与冻结基座 `64.6% (-9.4 pp)`，本线已正式止损冻结；详见 [`docs/FALSIFICATION_LESSONS.md`](../../../docs/FALSIFICATION_LESSONS.md) `FALS-14`。
+
 # VAL-02 Stage 2 深度实验报告：空间分解自校准零空间探索（NSCS）直击带噪 Verifier、真实无 Oracle 在线 RL（DSRL / ResiP）与高维 6-DoF 坍缩谱
 
 - **Stage 2 主脚本（2D $H=4,k=2$ + 6-DoF 24D）**：[`run_stage2_online_rl_nscs.py`](../run_stage2_online_rl_nscs.py)

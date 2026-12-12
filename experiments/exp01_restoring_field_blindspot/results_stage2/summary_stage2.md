@@ -1,3 +1,5 @@
+> 🟡 **[SAC 法医审计声明 (L2 熔断暂停)]** 本文为 `VAL-01` 早期阶段过程记录：`DRG` 选模线因依赖崩溃稻草人 `mlp_iso_jac` 已彻底砍除，真 RGB 视觉 `P72 Can` 外力脉冲仅 `+0.84 pp`（`EEF40N -10 pp`）未过 `+7 pp` 门禁，本线已熔断停卡并移出本轮 ICML 2027；权威口径见 [`docs/ideas/master_idea_ledger.json`](../../../docs/ideas/master_idea_ledger.json) 与 `FALS-15`。
+
 # VAL-01 Stage 2 深度实验报告：跨架构速度场横向恢复正则（v-CTRC）与直面 Exact RACE 的零仿真选模审计
 
 - **主实验脚本**：[`run_stage2_velocity_ctrc.py`](../run_stage2_velocity_ctrc.py)

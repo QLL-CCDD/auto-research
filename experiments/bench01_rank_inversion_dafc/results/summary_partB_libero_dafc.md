@@ -1,3 +1,5 @@
+> 📌 **[SAC 权威版本指引]** 早期 DAFC 探针方法线已于 `P69 (N=20)` 实测证伪剥离，旧 5 基准不显著 `n=10 OLS w_Prec` 已废止；唯一有效 8 基准 0-GPU Position 封版终稿为只读保护区 `experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf`（`commit 7a67d0a`，SHA-256 `5a206047...`）。
+
 # Bench01 Pilot Part B（L40S 实测）：LIBERO 4 策略双轴视觉/去接触补贴探针
 
 > **日期**：2026-12-11  

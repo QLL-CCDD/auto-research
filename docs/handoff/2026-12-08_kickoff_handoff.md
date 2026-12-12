@@ -1,4 +1,4 @@
-> 📌 **[历史过程文档声明 (2026-12-12)]**：本文件为早期探索/规划过程稿；全仓所有 35 题实时权威结论请一律以唯一事实源 [`docs/ideas/master_idea_ledger.json`](../ideas/master_idea_ledger.json) 与 [`docs/MASTER_IDEA_LEDGER.md`](../MASTER_IDEA_LEDGER.md) 为准。
+> 📌 **[历史过程文档声明 (2026-12-13)]**：本文件为早期探索/规划过程稿；全仓所有条目实时权威结论请一律以唯一事实源 [`docs/ideas/master_idea_ledger.json`](../ideas/master_idea_ledger.json) 与 [`docs/MASTER_IDEA_LEDGER.md`](../MASTER_IDEA_LEDGER.md) 为准。
 
 # Auto-Research 阶段传递文档（2026-12-08 Kickoff & Pilot 1）
 

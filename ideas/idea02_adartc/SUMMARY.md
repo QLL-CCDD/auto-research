@@ -1,3 +1,5 @@
+> 📌 **[SAC 权威版本指引]** 本文所含 `v2.2 Static-d / n=280` 等早期口径已废止，唯一有效 ICML 2027 封版终稿为只读保护区 `ideas/idea02_adartc/manuscript_icml2027_official/main.pdf`（`commit 77d7f31`，L40S FP32 公平 `Online-d PI-RTC starv=0` 等权 `n=240`）；实时权威台账见 [`docs/ideas/master_idea_ledger.json`](../../docs/ideas/master_idea_ledger.json)。
+
 > 📌 **[SAC 权威版本指引 (2026-12-12)]**：本文件记录的早期 `n=280 / Static-d` 旧口径已废弃；唯一通过 SAC 终审绿灯封版的官方权威终稿位于 **`ideas/idea02_adartc/manuscript_icml2027_official/main.pdf`** (`commit 77d7f31`，L40S FP32 公平 `Online-d PI-RTC` `starv=0` 全 4/4 套件等权 `n=240`：`20Hz 72.1%` vs `30.8% / 62.1%`，`10Hz 79.2%` vs `60.4% / 72.1%`)。
 
 # Idea 02：Ada-RTC / Flow-Stitch ICML 2027 双基座 100% 封箱终版归档摘要（v2.2）

@@ -1,3 +1,5 @@
+> 🟡 **[SAC 法医审计声明 (L2 熔断暂停)]** 本文为 `VAL-01` 早期阶段过程记录：`DRG` 选模线因依赖崩溃稻草人 `mlp_iso_jac` 已彻底砍除，真 RGB 视觉 `P72 Can` 外力脉冲仅 `+0.84 pp`（`EEF40N -10 pp`）未过 `+7 pp` 门禁，本线已熔断停卡并移出本轮 ICML 2027；权威口径见 [`docs/ideas/master_idea_ledger.json`](../../../docs/ideas/master_idea_ledger.json) 与 `FALS-15`。
+
 # VAL-01 Stage 3b **完整 3-Task × 5-Seed 强统计显著性主表**（`Lift / Can / Square`, `150 Demos`, `H_obs=2`）
 
 - **规模**：全 3 项真实 3D Franka Panda 任务 × **5 个独立随机种子（`seeds 0..4`）** = **390 个真实 3D Checkpoints × 96 回合 = 37,440 次真 3D 闭环仿真**（全系列累计突破 **109,824 次真 3D 回合**！）。

@@ -1,3 +1,5 @@
+> 🟡 **[SAC 法医审计声明 (L2 熔断暂停)]** 本文为 `VAL-01` 早期阶段过程记录：`DRG` 选模线因依赖崩溃稻草人 `mlp_iso_jac` 已彻底砍除，真 RGB 视觉 `P72 Can` 外力脉冲仅 `+0.84 pp`（`EEF40N -10 pp`）未过 `+7 pp` 门禁，本线已熔断停卡并移出本轮 ICML 2027；权威口径见 [`docs/ideas/master_idea_ledger.json`](../../../docs/ideas/master_idea_ledger.json) 与 `FALS-15`。
+
 # VAL-01 Stage 3b 中等数据缩放表（`100 Demos`, `H_obs=2`）3-Task × 3-Seed 真实 3D 主表（ICML 2027）
 
 - **规模**：`100` 条人类演示，覆盖 `Lift / Can / Square` × 3 Seeds = **234 个真实 3D Checkpoints × 96 回合 = 22,464 次真 3D 闭环仿真**（与已有 `50 / 150 demos` 组成完整 3 点缩放曲线！）。

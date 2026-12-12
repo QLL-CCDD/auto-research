@@ -1,3 +1,5 @@
+> 🟡 **[SAC 法医审计声明 (L2 熔断暂停)]** 本文为 `VAL-01` 早期阶段过程记录：`DRG` 选模线因依赖崩溃稻草人 `mlp_iso_jac` 已彻底砍除，真 RGB 视觉 `P72 Can` 外力脉冲仅 `+0.84 pp`（`EEF40N -10 pp`）未过 `+7 pp` 门禁，本线已熔断停卡并移出本轮 ICML 2027；权威口径见 [`docs/ideas/master_idea_ledger.json`](../../../docs/ideas/master_idea_ledger.json) 与 `FALS-15`。
+
 # VAL-01 Stage 3b (`H_obs=1` 纯马尔可夫无历史原版) 完整 3-Task × 3-Seed 真实 3D 主表（ICML 2027）
 
 - **设置**：完全不拼接历史帧（100% 原始 RoboMimic 单帧状态 `H_obs=1`，150 demos），消除一切观测工程混淆因子。

@@ -1,3 +1,5 @@
+> 📌 **[SAC 权威版本指引]** 本文为早期 NeurIPS 目录过程审稿稿，唯一有效 ICML 2027 封版终稿为只读保护区 `ideas/idea06_flow_tts/manuscript_icml2027/main.pdf`（`commit 5dcf711`，SHA-256 `99cd4c76...`）；实时权威台账见 [`docs/ideas/master_idea_ledger.json`](../../../docs/ideas/master_idea_ledger.json)。
+
 # Idea ⑥ 投稿核验审计单与顶会审稿 8 大 Rebuttal 攻防清单（3-Seed 终极封箱版）
 
 > **论文标题**：*One Step Is Better Than Ten: Tweedie Posterior Mean, Gaussian-Shell Geometry, and Multimodal Phase Transitions in Flow-Matching VLAs*

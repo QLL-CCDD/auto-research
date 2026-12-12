@@ -1,3 +1,5 @@
+> ⛔ **[SAC 法医止损声明 (L0 / FALS-02)]** 本课题已正式科学止损结题（纠正旧文“⏸️ 次优先级储备”）：990 eps 实测证实 `π0.5` 双向 VLM KV 泄漏 `98.2% (25.5×)` 且 `RAMEKIN` 180/180 零支撑，推理期无解，严禁重启；详见 [`docs/FALSIFICATION_LESSONS.md`](../../docs/FALSIFICATION_LESSONS.md) `FALS-02`。
+
 # Idea 01：Ada-VFG（Adaptive Velocity-Field Guidance）结题分析与归档摘要
 
 > **战略定档**：⏸️ **次优先级 / 机理分析储备线（不占用 ICML 2027 第一波主算力）**  

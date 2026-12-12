@@ -1,3 +1,5 @@
+> ⛔ **[SAC 法医止损声明 (L0)]** 本文为 `VAL-02 (NSCS)` 早期阶段过程记录：真 3D RoboMimic Off-Policy SAC 实测 `Can 55.2% / Square 34.4%` 全场垫底，输 `DSRL (60.4%/36.5%)`、`ResiP (72.9%/38.5%)` 与冻结基座 `64.6% (-9.4 pp)`，本线已正式止损冻结；详见 [`docs/FALSIFICATION_LESSONS.md`](../../../docs/FALSIFICATION_LESSONS.md) `FALS-14`。
+
 # VAL-02 先导实验现象报告：潜噪声雅可比的瓶颈零空间坍缩（Bottleneck Null-Space Collapse）
 
 - **实验脚本**：[`run_pilot.py`](../run_pilot.py)

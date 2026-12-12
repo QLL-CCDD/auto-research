@@ -1,3 +1,5 @@
+> 🟡 **[SAC 法医审计声明 (L2 熔断暂停)]** 本文为 `VAL-01` 早期阶段过程记录：`DRG` 选模线因依赖崩溃稻草人 `mlp_iso_jac` 已彻底砍除，真 RGB 视觉 `P72 Can` 外力脉冲仅 `+0.84 pp`（`EEF40N -10 pp`）未过 `+7 pp` 门禁，本线已熔断停卡并移出本轮 ICML 2027；权威口径见 [`docs/ideas/master_idea_ledger.json`](../../../docs/ideas/master_idea_ledger.json) 与 `FALS-15`。
+
 # VAL-01 Stage 3c 超参数灵敏度消融（真实 3D `CAN`, `H_obs=2`, 3 Seeds）
 
 - **目的**：回应 ICML 审稿人核心质疑——`v-CTRC` 正则权重 $\lambda$ 与汇聚前瞻步长 $k$ 是否需要精细调参？总耗时 `3323.0s`。

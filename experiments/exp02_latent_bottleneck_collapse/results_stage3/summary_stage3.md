@@ -1,3 +1,5 @@
+> ⛔ **[SAC 法医止损声明 (L0)]** 本文为 `VAL-02 (NSCS)` 早期阶段过程记录：真 3D RoboMimic Off-Policy SAC 实测 `Can 55.2% / Square 34.4%` 全场垫底，输 `DSRL (60.4%/36.5%)`、`ResiP (72.9%/38.5%)` 与冻结基座 `64.6% (-9.4 pp)`，本线已正式止损冻结；详见 [`docs/FALSIFICATION_LESSONS.md`](../../../docs/FALSIFICATION_LESSONS.md) `FALS-14`。
+
 # VAL-02 Stage 3 实证报告：真实 3D MuJoCo 7-DoF Franka Panda（RoboMimic `Can` & `Square`）全相位 $J_z(s)$ 坍缩谱与真 3D 在线 RL 诊断
 
 - **实验脚本**：[`run_stage3_robomimic_3d_nscs.py`](../run_stage3_robomimic_3d_nscs.py)
