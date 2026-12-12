@@ -1,0 +1,154 @@
+{
+  "config": {
+    "sft_dir": "/root/gpufree-data/vla_flow_tts/exp_w207_rl_anatomy/checkpoints/pi05_mw_sft",
+    "sde_dir": "/root/gpufree-data/vla_flow_tts/exp_w207_rl_anatomy/checkpoints/pi05_mw_flowsde",
+    "noise_dir": "/root/gpufree-data/vla_flow_tts/exp_w207_rl_anatomy/checkpoints/pi05_mw_flownoise",
+    "tokenizer_path": "/root/gpufree-data/vla_flow_tts/models/paligemma_tokenizer/tokenizer.model",
+    "mw_config_json": "/root/gpufree-data/vla_flow_tts/exp_w207_rl_anatomy/metaworld_config.json",
+    "p90_ref_json": "/root/gpufree-data/vla_flow_tts/exp_w207_rl_anatomy/results/p90_mw_rl_anatomy_full.json",
+    "out_json": "/root/gpufree-data/vla_flow_tts/exp_w207_rl_anatomy/results/p92a_ttable_audit.json",
+    "seed": 7,
+    "trials_per_task": 2,
+    "max_steps": 100,
+    "replan_steps": 5,
+    "num_steps": 5,
+    "audit_only": true,
+    "resume": false
+  },
+  "ttable_audit": {
+    "norm_stats_sha256": "ab3e2f7380ccbd0967fe391e07d4bc67492ceb7e3e06a9c03397aa6c28309220",
+    "ttable_shape": [
+      5,
+      37,
+      3072
+    ],
+    "ttable_params": 568320,
+    "ttable_param_pct_of_3600M": 0.01569,
+    "flowsde_ttable": {
+      "total_params": 568320,
+      "size_mb_fp32": 2.168,
+      "total_l2_norm": 266.4698,
+      "channel_energy": {
+        "scale": {
+          "l2_norm": 140.5772,
+          "energy_pct": 27.83
+        },
+        "shift": {
+          "l2_norm": 30.8069,
+          "energy_pct": 1.34
+        },
+        "gate": {
+          "l2_norm": 224.2659,
+          "energy_pct": 70.83
+        }
+      },
+      "timestep_energy": {
+        "step0_t1.0": {
+          "l2_norm": 213.8827,
+          "energy_pct": 64.43
+        },
+        "step1_t0.8": {
+          "l2_norm": 39.3306,
+          "energy_pct": 2.18
+        },
+        "step2_t0.6": {
+          "l2_norm": 97.1953,
+          "energy_pct": 13.3
+        },
+        "step3_t0.4": {
+          "l2_norm": 85.0395,
+          "energy_pct": 10.18
+        },
+        "step4_t0.2": {
+          "l2_norm": 83.8737,
+          "energy_pct": 9.91
+        }
+      },
+      "static_mean_energy_pct": 36.24,
+      "dynamic_timevar_energy_pct": 63.76,
+      "depth_energy_pct": {
+        "layers_0_5": 17.18,
+        "layers_6_11": 27.49,
+        "layers_12_17": 54.45,
+        "final_norm": 0.88
+      },
+      "norm_type_energy_pct": {
+        "input_layernorm_18": 24.59,
+        "post_attn_layernorm_18": 74.53,
+        "final_norm_1": 0.88
+      }
+    },
+    "flownoise_ttable": {
+      "total_params": 568320,
+      "size_mb_fp32": 2.168,
+      "total_l2_norm": 138.9367,
+      "channel_energy": {
+        "scale": {
+          "l2_norm": 74.6244,
+          "energy_pct": 28.85
+        },
+        "shift": {
+          "l2_norm": 21.7723,
+          "energy_pct": 2.46
+        },
+        "gate": {
+          "l2_norm": 115.1546,
+          "energy_pct": 68.7
+        }
+      },
+      "timestep_energy": {
+        "step0_t1.0": {
+          "l2_norm": 14.7174,
+          "energy_pct": 1.12
+        },
+        "step1_t0.8": {
+          "l2_norm": 91.0053,
+          "energy_pct": 42.9
+        },
+        "step2_t0.6": {
+          "l2_norm": 33.2102,
+          "energy_pct": 5.71
+        },
+        "step3_t0.4": {
+          "l2_norm": 19.2917,
+          "energy_pct": 1.93
+        },
+        "step4_t0.2": {
+          "l2_norm": 96.5906,
+          "energy_pct": 48.33
+        }
+      },
+      "static_mean_energy_pct": 5.0,
+      "dynamic_timevar_energy_pct": 95.0,
+      "depth_energy_pct": {
+        "layers_0_5": 18.98,
+        "layers_6_11": 29.59,
+        "layers_12_17": 50.39,
+        "final_norm": 1.04
+      },
+      "norm_type_energy_pct": {
+        "input_layernorm_18": 25.92,
+        "post_attn_layernorm_18": 73.03,
+        "final_norm_1": 1.04
+      }
+    },
+    "cross_algo_ttable_cosine": {
+      "by_channel": {
+        "overall": 0.2083,
+        "scale": 0.2184,
+        "shift": 0.3012,
+        "gate": 0.2021,
+        "static_mean": -0.3338,
+        "dynamic_timevar": 0.3254
+      },
+      "by_timestep": {
+        "step0_t1.0": -0.4897,
+        "step1_t0.8": 0.9834,
+        "step2_t0.6": -0.93,
+        "step3_t0.4": 0.6389,
+        "step4_t0.2": 0.9489
+      }
+    }
+  },
+  "results": {}
+}

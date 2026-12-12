@@ -1,0 +1,131 @@
+\newcommand{\TableFiveBench}{%
+\begin{table}[t]
+\centering
+\caption{\textbf{Universal 5-Benchmark $\times$ 2-Architecture $\times$ 3-Algorithm Audit (15/15 Strict Frozen-VLM Zero Counterexamples).} Shares are \% of action-expert $\|\Delta\theta\|_2^2$; Rel.\ Ratio is $(\|\Delta W_{\text{TM}}\|/\|W_{\text{TM}}\|)/(\|\Delta W_{\text{AM}}\|/\|W_{\text{AM}}\|)$.}
+\label{tab:5bench}
+\vskip 0.05in
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{llcccc}
+\toprule
+Benchmark & Arch / Algo & TM \% & AM \% & Rel.\ Ratio & $r_{90}$ \\
+\midrule
+LIBERO-130 & $\pi_{0.5}$ / PPO & \textbf{96.12} & 3.86 & 11.20$\times$ & 5.70 \\
+MetaWorld & $\pi_{0.5}$ / SDE & \textbf{95.63} & 4.33 & 10.69$\times$ & 5.84 \\
+MetaWorld & $\pi_{0.5}$ / Noise & \textbf{95.46} & 4.50 & 10.48$\times$ & 5.70 \\
+ManiSkill & $\pi_{0.5}$ / SDE & \textbf{89.41} & 10.56 & 6.63$\times$ & 5.76 \\
+ManiSkill & $\pi_{0.5}$ / Noise & \textbf{89.48} & 10.49 & 6.65$\times$ & 4.43 \\
+CALVIN & $\pi_{0.5}$ / SDE & \textbf{96.29} & 3.67 & 11.65$\times$ & 6.70 \\
+CALVIN & $\pi_{0.5}$ / Noise & \textbf{96.08} & 3.88 & 11.31$\times$ & 5.14 \\
+RoboTwin (14D) & $\pi_{0.5}$ / PPO & \textbf{95.40} & 4.56 & 10.40$\times$ & 28.59 \\
+\midrule
+\multicolumn{2}{l}{\textbf{$\pi_{0.5}$ Mean (8/8 strict)}} & \textbf{94.23} & \textbf{5.73} & \textbf{9.88$\times$} & \textbf{4.4--6.7}$^\dagger$ \\
+\midrule
+MetaWorld & $\pi_0$ / SDE & 8.80 & \textbf{90.97} & 3.47$\times$ & 637.7 \\
+MetaWorld & $\pi_0$ / Noise & 7.91 & \textbf{91.92} & 3.28$\times$ & 640.2 \\
+ManiSkill & $\pi_0$ / SDE & 10.05 & \textbf{89.67} & 3.75$\times$ & 629.3 \\
+ManiSkill & $\pi_0$ / Noise & 18.23 & \textbf{81.54} & 5.30$\times$ & 619.2 \\
+CALVIN & $\pi_0$ / SDE & 19.65 & \textbf{79.80} & 5.54$\times$ & 641.3 \\
+CALVIN & $\pi_0$ / Noise & 24.79 & \textbf{74.65} & 6.44$\times$ & 649.5 \\
+RoboTwin (14D) & $\pi_0$ / PPO & 16.86 & \textbf{82.47} & 5.03$\times$ & 604.2 \\
+\midrule
+\multicolumn{2}{l}{\textbf{$\pi_0$ Mean (7/7 strict)}} & \textbf{15.18} & \textbf{84.43} & \textbf{4.69$\times$} & \textbf{604--650} \\
+\bottomrule
+\end{tabular}
+\vskip 0.03in
+\raggedright\scriptsize $^\dagger$Single-arm range; 14-DoF bimanual RoboTwin $r_{90}=28.59$. Separate unfrozen-VLM pair LIBERO-Spatial $\pi_0$ PPO: TM 1.03\%, AM 98.64\%, $r_{90}=637.3$.
+\vskip -0.1in
+\end{table}}
+
+\newcommand{\TableDoubleDissoc}{%
+\begin{table}[t]
+\centering
+\caption{\textbf{Causal Double Dissociation on MetaWorld-MT50 ($n=100$ Paired CRN, Strict FP32, 3,800 Episodes).} Exact two-sided paired McNemar $p$-values vs.\ SFT are auto-computed from raw episode outcomes.}
+\label{tab:double_dissoc}
+\vskip 0.05in
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{lcccc}
+\toprule
+\multirow{2}{*}{Causal Arm} & \multicolumn{2}{c}{$\pi_{0.5}$ (37$\times$ adaRMS)} & \multicolumn{2}{c}{$\pi_0$ (No adaRMS)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & Pool (Mac4) & $p$ vs SFT & Pool (Mac4) & $p$ vs SFT \\
+\midrule
+\texttt{sft} (Frozen Base) & 43.0 (26.6) & --- & 66.0 (55.4) & --- \\
+\texttt{vlm\_ln\_vis\_only} & 41.0 (26.7) & 0.625 & 65.0 (54.9) & 1.000 \\
+Zero-Param Noise (best) & 51.0 (42.4) & 0.169 & 63.0 (47.1) & 0.648 \\
+\midrule
+\texttt{flowsde\_full} (427M) & \textbf{72.0} (65.4) & 4.9e-6 & \textbf{85.0} (82.9) & 3.1e-4 \\
+\texttt{sde\_timemod\_only} & \textbf{74.0} (69.1) & 1.2e-7 & \textcolor{red!70!black}{\textbf{46.0}} (37.4) & 3.2e-4 \\
+\texttt{sde\_anti\_timemod} & 57.0 (46.0) & 5.2e-4 & \textbf{77.0} (73.1) & 0.052$^\ddagger$ \\
+\texttt{sde\_attn\_mlp\_only} & 56.0 (44.2) & 9.8e-4 & \textbf{77.0} (72.5) & 0.061$^\ddagger$ \\
+\texttt{sde\_lowrank} (r4 vs r8) & \textbf{71.0} (65.7) & 1.9e-6 & 70.0 (67.0) & 0.523 \\
+\midrule
+\texttt{flownoise\_full} (427M) & \textbf{73.0} (65.2) & 6.9e-8 & \textbf{84.0} (81.7) & 9.1e-4 \\
+\texttt{noise\_timemod\_only} & \textbf{69.0} (59.3) & 2.4e-5 & \textcolor{red!70!black}{\textbf{58.0}} (46.6) & 0.057 \\
+\texttt{noise\_timemod\_r8} & \textbf{72.0} (62.0) & 4.2e-7 & --- & --- \\
+\texttt{noise\_anti\_timemod} & \textcolor{red!70!black}{\textbf{47.0}} (31.1) & 0.344 & \textcolor{red!70!black}{\textbf{57.0}} (43.4) & 0.122 \\
+\texttt{noise\_attn\_mlp\_only} & 49.0 (32.0) & 0.070 & 58.0 (45.9) & 0.185 \\
+\bottomrule
+\end{tabular}
+\vskip 0.03in
+\raggedright\scriptsize $^\ddagger$Head-to-head vs.\ $\pi_0$ \texttt{sde\_timemod\_only} (46.0\%): $+31.0$\,pp ($39\text{W}/8\text{L}$, $p=5.5e-6$ for \texttt{anti\_timemod}; $40\text{W}/9\text{L}$, $p=9.3e-6$ for \texttt{attn\_mlp\_only}).
+\vskip -0.1in
+\end{table}}
+
+\newcommand{\TableTTableDissect}{%
+\begin{table}[t]
+\centering
+\caption{\textbf{14-Arm \texttt{T-Table} Mechanistic Dissection on MetaWorld-MT50 ($n=100$ CRN FP32, 100\% Frozen 3.62B Backbone).} All metrics and exact two-sided McNemar $p$-values vs.\ SFT (43.0\%) are auto-generated from raw episode outcomes.}
+\label{tab:ttable_dissect}
+\vskip 0.05in
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{lcccc}
+\toprule
+\texttt{T-Table} Arm (vs.\ SFT 43.0\%) & E (\%) & Pool & Mac4 & $p$ vs SFT \\
+\midrule
+\texttt{ttable\_sde\_exact} (563.2K) & 100.0 & \textbf{73.0} & \textbf{67.9} & 2.3e-7 \\
+\texttt{ttable\_noise\_exact} (563.2K) & 100.0 & \textbf{70.0} & \textbf{59.7} & 7.4e-6 \\
+\midrule
+\texttt{sde\_5scalars\_diag} (5 floats) & 95.11 & \textcolor{red!70!black}{\textbf{14.0}} & 6.9 & 3.0e-8 \\
+\texttt{sde\_25scalars\_span} (25 floats) & 97.34 & \textcolor{red!70!black}{\textbf{17.0}} & 9.0 & 2.6e-6 \\
+\texttt{sde\_orth\_2pct} ($\Delta T_\perp$ only) & \textbf{2.66} & \textbf{55.0} & \textbf{44.6} & 0.036 \\
+\texttt{noise\_25scalars\_span} & 91.96 & \textcolor{red!70!black}{\textbf{17.0}} & 9.0 & 6.2e-6 \\
+\texttt{noise\_orth\_8pct} ($\Delta T_\perp$ only) & \textbf{8.04} & \textbf{56.0} & \textbf{45.1} & 0.029 \\
+\midrule
+\texttt{sde\_gate\_only} & 70.83 & \textcolor{red!70!black}{19.0} & 8.5 & 8.0e-7 \\
+\texttt{sde\_scale\_only} & 27.83 & \textcolor{red!70!black}{11.0} & 5.6 & 1.9e-8 \\
+\texttt{sde\_shift\_only} & 1.34 & 27.0 & 15.8 & 0.007 \\
+\midrule
+\texttt{sde\_t10\_only} ($t=1.0$) & 64.43 & 47.0 & 32.8 & 0.289 \\
+\texttt{sde\_late\_t04\_t02} ($t\in\{.4,.2\}$) & \textbf{20.09} & \textbf{67.0} & \textbf{61.3} & 3.9e-5 \\
+\texttt{sde\_step\_mean\_const} (static) & 36.24 & \textcolor{red!70!black}{42.0} & 36.8 & 1.000 \\
+\texttt{sde\_noise\_avg} ($0.5\text{S}+0.5\text{N}$) & --- & \textbf{69.0} & \textbf{63.8} & 6.9e-5 \\
+\bottomrule
+\end{tabular}
+\vskip -0.1in
+\end{table}}
+
+\newcommand{\TableOnlineRL}{%
+\begin{table}[t]
+\centering
+\caption{\textbf{Single-GPU Strict-FP32 Online Flow-SDE RL (\texttt{ML45-train} $\to$ Blind Held-Out ID \& Zero-Shot Unseen OOD).} Comparing \texttt{T-Table RL} (568K) vs.\ matched-parameter \texttt{Attn+MLP LoRA} (590K; both Peak @30 and Final @45) on a 100\% frozen 3.62B backbone ($\max|\Delta\theta_{\text{back}}|=0.0$). Exact two-sided McNemar $p$-values vs.\ SFT ($p_{\text{SFT}}$) are auto-generated from raw episodes. The 1-episode SFT shift vs.\ Table~\ref{tab:double_dissoc} ($42.0\%$ vs.\ $43.0\%$ on identical 100 CRN seeds) arises solely from FP32 hook-evaluator rounding over 100-step contact rollouts; within Table~\ref{tab:online_rl} all arms share the identical evaluator (Step-0 diff $=0.0$).}
+\label{tab:online_rl}
+\vskip 0.05in
+\scriptsize
+\setlength{\tabcolsep}{1.9pt}
+\begin{tabular}{lcccccc}
+\toprule
+Method (Params) & MT50 & Mac4 & H+VH & ID-90 & OOD-20 & $p_{\text{SFT}}$ \\
+\midrule
+Frozen SFT (0) & 42.0 & 25.5 & 8.3 & 44.4 & 10.0 & --- \\
+\texttt{LoRA} (590K, Peak @30) & 33.0 & 24.5 & 17.5 & 34.4 & 10.0 & 0.150 \\
+\texttt{LoRA} (590K, Final @45) & 14.0 & 6.9 & 0.0 & 15.6 & 0.0 & 2.5e-7 \\
+\texttt{T-Table RL} (568K, @45) & \textbf{61.0} & \textbf{46.0} & \textbf{30.0} & \textbf{60.0} & \textbf{45.0} & 1.6e-4 \\
+\bottomrule
+\end{tabular}
+\vskip 0.03in
+\raggedright\scriptsize Head-to-head \texttt{T-Table} (@45) vs.\ \texttt{LoRA} Peak (@30): MT50 $+28.0$\,pp ($34\text{W}/6\text{L}$, $p=8.4\times 10^{-6}$); OOD-20 $+35.0$\,pp ($8\text{W}/1\text{L}$, $p=0.039$). vs.\ \texttt{LoRA} Final (@45): MT50 $+47.0$\,pp ($48\text{W}/1\text{L}$, $p=1.8\times 10^{-13}$); OOD-20 $+45.0$\,pp ($9\text{W}/0\text{L}$, $p=0.004$).
+\vskip -0.1in
+\end{table}}

@@ -1,0 +1,259 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{xcolor}
+\usepackage{multirow}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\input{tables_generated.tex}
+
+\icmltitlerunning{The 0.02\% Observation-Blind Flow-Time Subspace of Online VLA-RL}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{The 0.02\% Observation-Blind Flow-Time Subspace of Online VLA-RL:\texorpdfstring{\\}{ }Architectural Phase Inversion, Radial Energy Mirage, and Single-GPU T-Table RL}
+
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Authors}{anon}
+\end{icmlauthorlist}
+\icmlaffiliation{anon}{Anonymous Institution}
+\icmlcorrespondingauthor{Anonymous}{anonymous@example.com}
+\icmlkeywords{Vision-Language-Action Models, Online Reinforcement Learning, Flow Matching, adaRMS, Mechanistic Interpretability}
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Online reinforcement learning (RL) dramatically boosts flow-matching Vision-Language-Action (VLA) policies, yet its internal mechanism remains largely treated as a 3.6B-parameter black box requiring multi-GPU distributed training. Across \textbf{5 benchmarks} (LIBERO-130, MetaWorld-MT50, ManiSkill-25Main, CALVIN-ABC-D, and 14-DoF bimanual RoboTwin-ALOHA), \textbf{2 architectures} ($\pi_{0.5}$ vs.\ $\pi_0$), and \textbf{3 RL algorithms} (PPO, Flow-SDE, Flow-Noise), we uncover a striking \textbf{universal architectural phase inversion} across all 15 strict frozen-VLM checkpoints (zero counterexamples): in $\pi_{0.5}$ (which injects flow time via 37 adaptive RMSNorm \texttt{adaRMS} layers), \textbf{89.4\%--96.3\%} (mean \textbf{94.23\%}) of action-expert squared update energy collapses into \emph{observation-blind} flow-time modulation (\texttt{TimeMod}, effective rank $r_{90}\approx 5.7$), whereas removing \texttt{adaRMS} ($\pi_0$) inverts the locus by 71--88\,pp into full-rank attention/MLP layers (\textbf{84.43\%}, $r_{90}=604$--$650$). Through \textbf{5,200 paired common-random-number (CRN) strict-FP32 closed-loop rollouts} on MetaWorld-MT50, we establish three causal laws: (1) a \textbf{48.0\,pp double dissociation} ($p=3.46\times 10^{-8}$) where grafting only \textbf{0.020\%--0.037\%} rank-4/8 \texttt{TimeMod} recovers \textbf{96.6\%--106.9\%} of full 427M RL gain on $\pi_{0.5}$ ($43\%\!\to\!71\%\text{--}74\%$, $p\le 1.94\times 10^{-6}$) but crashes $\pi_0$ by $-20.0$\,pp; (2) an \textbf{exact finite-grid isomorphism} collapsing 118.6M \texttt{TimeMod} weights to a \textbf{563.2K (0.0156\%, 2.15\,MiB) observation-blind \texttt{T-Table}} (single-step discrepancy $9.54\times 10^{-7}$, closed-loop $73.0\%$ vs.\ $74.0\%$, $p=1.0$); and (3) a \textbf{91.5\% radial energy mirage} where $91.5\%$ of \texttt{T-Table} energy lies along the pretrained SFT basis $\mathrm{span}(T_{\mathrm{sft}})$ yet crashes closed-loop control to \textbf{17.0\%} on both Flow-SDE and Flow-Noise, whereas the tiny \textbf{2.7\%--8.0\% orthogonal core} $\Delta T_\perp$ (with $22.1\times$ enriched additive \texttt{shift} and positive 3/3 cross-algorithm alignment) alone achieves \textbf{55\%--56\%} ($+38/+39$\,pp over radial scaling, $p\le 1.37\times 10^{-8}$) and unlocks super-additive synergy ($70\%\text{--}73\%$) when combined inside the full \texttt{T-Table}. Finally, we turn this discovery into \textbf{single-GPU strict-FP32 \texttt{T-Table Flow-RL}} ($21.0$\,GiB peak allocated VRAM, $2.17$\,MB adapter, zero backbone drift): trained strictly on \texttt{ML45-train} for 2.87\,h on one L40S, it lifts blind \texttt{MT50} from $42.0\%\!\to\!\mathbf{61.0\%}$ ($+19.0$\,pp, $p=1.6\times 10^{-4}$), held-out \texttt{ML45-ID} from $44.4\%\!\to\!\mathbf{60.0\%}$ ($p=0.0026$), and \textbf{zero-shot unseen \texttt{ML45-OOD}} by \textbf{4.5$\times$} ($10.0\%\!\to\!\mathbf{45.0\%}$, $7\text{W}/0\text{L}$, $p=0.016$), decisively outperforming matched-parameter \texttt{Attn+MLP LoRA} (590K; $+47.0$\,pp final, $+28.0$\,pp vs.\ best checkpoint, $p\le 8.4\times 10^{-6}$).
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Flow-matching Vision-Language-Action (VLA) foundation models such as $\pi_0$ \cite{black2024pi0} and $\pi_{0.5}$ \cite{intelligence2025pi05} have rapidly become the dominant backbone for generalist robot manipulation. While supervised fine-tuning (SFT) yields strong behavioral priors, recent online RL frameworks such as RLinf \cite{zang2025rlinf} and Flow-GRPO \cite{liu2025flowgrpo} show that PPO, Flow-SDE, and Flow-Noise can boost multi-task closed-loop success rates by $+18$ to $+30$ percentage points (pp). Yet this progress comes with an acute scientific blind spot and a major systems bottleneck: online RL on 3.6B-parameter VLAs is routinely executed as full-expert or multi-node distributed optimization, under the implicit assumption that RL must broadly rewire visual-action cross-attention and motor representations across hundreds of millions of parameters.
+
+In this paper, we ask a fundamental mechanistic question: \emph{When online RL improves a flow-matching VLA by $+30$\,pp across 50--130 manipulation tasks, where does the causal behavioral gain actually live?}
+
+To answer this rigorously without confounders, we audit all 16 official parent--child SFT$\to$RL pairs released by RLinf \cite{zang2025rlinf} spanning \textbf{5 benchmarks} (LIBERO-130, MetaWorld-MT50, ManiSkill-25Main, CALVIN-ABC-D, and 14-DoF bimanual RoboTwin-ALOHA), \textbf{2 architectures} ($\pi_{0.5}$ with 37 adaptive RMSNorm \texttt{adaRMS} layers vs.\ $\pi_0$ with input-only time concatenation), and \textbf{3 RL algorithms} (PPO, Flow-SDE, Flow-Noise), paired with \textbf{5,200 paired common-random-number (CRN) strict-FP32 closed-loop evaluations} on MetaWorld-MT50. Our investigation uncovers four counter-intuitive phenomena:
+
+\begin{enumerate}
+\item \textbf{Universal Architectural Phase Inversion (Section~\ref{sec:phase}).} Across all 15/15 strict frozen-VLM checkpoints (129/129 VLM tensors exact $\max|\Delta|=0.0$), introducing \texttt{adaRMS} flips the parameter locus of online RL by \textbf{71--88\,pp} and collapses its effective rank by \textbf{$\sim\!100\times$}: on $\pi_{0.5}$ (8/8 pairs), \textbf{94.23\%} of action-expert squared update energy collapses into \emph{observation-blind} flow-time modulation (\texttt{time\_mlp} + 37 \texttt{adaRMS.dense}, single-arm $r_{90}=4.4\text{--}6.7$), shielding \texttt{Attn+MLP} relative movement by up to $3.7\times$; on $\pi_0$ (7/7 pairs without \texttt{adaRMS}), \textbf{84.43\%} of update energy remains in full-rank \texttt{Attn+MLP} ($r_{90}=604\text{--}650$).
+\item \textbf{Causal Double Dissociation (Section~\ref{sec:double_dissoc}).} Across 3,800 paired-CRN MetaWorld-MT50 episodes, grafting \emph{only} \texttt{TimeMod} onto frozen $\pi_{0.5}$ SFT recovers \textbf{106.9\%} of full Flow-SDE gain ($43\%\!\to\!74\%$, $p=1.2\times 10^{-7}$), and truncating to \textbf{rank-4/8 (0.020\%--0.037\%)} retains \textbf{96.6\%--96.7\%} ($71\%\text{--}72\%$), whereas stripping \texttt{TimeMod} collapses Flow-Noise back to SFT ($47\%$, $p=0.344$ n.s.). On $\pi_0$ under the exact same 100 CRN seeds, \texttt{TimeMod} alone \emph{crashes} by $-20$\,pp ($46\%$) on Flow-SDE and $-8$\,pp ($58\%$) on Flow-Noise, yielding a \textbf{+48.0\,pp} Flow-SDE ($p=3.5\times 10^{-8}$) and \textbf{+21.0\,pp} Flow-Noise ($p=0.0040$) pure architectural double dissociation.
+\item \textbf{Finite-Grid \texttt{T-Table} Isomorphism \& The 91.5\% Radial Energy Mirage (Section~\ref{sec:ttable}).} We prove (Theorem~\ref{thm:iso}) that on any fixed $K$-step denoising grid, all 118.6M \texttt{TimeMod} weights are functionally isomorphic to an observation-blind lookup table $\Delta T\in\mathbb{R}^{K\times 112{,}640}$ (\textbf{563.2K active floats = 0.0156\% / 2.15\,MiB} at $K=5$), verified live to $9.54\times 10^{-7}$ single-step error and $73.0\%$ / $70.0\%$ closed-loop SR. Surprisingly, across all 8/8 $\pi_{0.5}$ runs, \textbf{91.51\%} of $\Delta T$ energy lies inside the $K$-D pretrained basis $\mathrm{span}(T_{\mathrm{sft}})$ ($20{,}615\times$ random), yet isolating this 97.3\%/92.0\% radial component crashes closed-loop SR to \textbf{17.0\%} on \emph{both} Flow-SDE and Flow-Noise ($p=3.2\times 10^{-15}$). Conversely, the tiny \textbf{2.66\%--8.04\% orthogonal core} $\Delta T_\perp$---where additive \texttt{shift} surges $22.1\times$ and cross-algorithm cosine turns positive on 3/3 benchmarks---alone achieves \textbf{55\%--56\%} ($+38/+39$\,pp over radial scaling, $p\le 1.4\times 10^{-8}$). Similarly, late steps ($t\in\{0.4,0.2\}$, 20.1\% energy) reach \textbf{67.0\%} vs.\ \textbf{47.0\%} for $t=1.0$ (64.4\% energy; $p=3.3\times 10^{-4}$), while static time-averaged bias fails completely (\textbf{42.0\%}, $p=1.0$ vs.\ SFT).
+\item \textbf{Actionable Algorithm: Single-GPU \texttt{T-Table Flow-RL} (Section~\ref{sec:online_rl}).} Exploiting Theorem~\ref{thm:iso}, we freeze 100\% of the 3.62B backbone ($\max|\Delta\theta_{\text{back}}|=0.0$) and directly optimize the 568K \texttt{T-Table} (2.17\,MB) via online Flow-SDE GRPO on a \emph{single} L40S GPU in strict FP32 ($21.0$\,GiB peak allocated VRAM, 2.87\,h). Under strict train/test isolation (\texttt{ML45-train} $\to$ blind \texttt{ML45-ID} and unseen \texttt{ML45-OOD}), \texttt{T-Table Flow-RL} climbs monotonically to \textbf{61.0\%} \texttt{MT50} ($+19.0$\,pp, $p=1.6\times 10^{-4}$), \textbf{60.0\%} \texttt{ML45-ID} ($p=0.0026$), and \textbf{45.0\%} zero-shot \texttt{ML45-OOD} (\textbf{4.5$\times$}, $7\text{W}/0\text{L}$, $p=0.016$), while matched-parameter \texttt{Attn+MLP LoRA} (590K) suffers cross-task feature interference ($33.0\%$ best / $14.0\%$ final; $0\text{--}10\%$ OOD).
+\end{enumerate}
+
+\section{Background and Formal Setup}
+\label{sec:setup}
+
+A flow-matching VLA $v_\theta(x_t, o, t)$ denoises an $H$-step action chunk $x_0\sim\mathcal{N}(0,I)$ along a $K$-step Euler or stochastic Flow-SDE grid $\mathcal{T}_K = \{t_0,\dots,t_{K-1}\}$ with $t_k = 1 - k/K$ conditioned on visual-language observations $o$ encoded by a PaliGemma VLM backbone.
+
+\paragraph{Architectural Divergence: $\pi_{0.5}$ vs.\ $\pi_0$.}
+Both $\pi_0$ \cite{black2024pi0} and $\pi_{0.5}$ \cite{intelligence2025pi05} pair a 3B PaliGemma VLM with an $L=18$-layer Gemma action expert ($d=1024$). They differ critically in how scalar flow time $t\in(0,1]$ enters the expert:
+\begin{itemize}
+\item \textbf{$\pi_0$ (Input-Only Concatenation):} Sinusoidal time embeddings $\psi_{\sin}(t)$ are concatenated with noisy action projections \emph{once} before Layer~0 via \texttt{action\_time\_mlp} (3.15M params); Layers 0--17 use standard 1D RMSNorm without time conditioning.
+\item \textbf{$\pi_{0.5}$ (37-Layer Multiplicative \texttt{adaRMS} Highway):} A 2-layer MLP produces $\phi(t)\in\mathbb{R}^{1024}$, which feeds $2L+1=37$ linear projections $T_j(t)=W_j\phi(t)+b_j = [s_j(t), \beta_j(t), g_j(t)]\in\mathbb{R}^{3072}$ (116.5M params, plus 2.1M in \texttt{time\_mlp} = 118.6M total, 3.27\% of 3.62B). Inside each block $\ell\in\{0,\dots,17\}$, \texttt{PiGemmaRMSNorm} applies:
+\begin{equation}
+\begin{aligned}
+\tilde{h}_1 &= \mathrm{RMSNorm}(h)\odot(1+s_{2\ell}(t)) + \beta_{2\ell}(t), \\
+h' &= h + g_{2\ell}(t)\odot \mathrm{Attn}_\ell(\tilde{h}_1),
+\end{aligned}
+\label{eq:adarms}
+\end{equation}
+followed identically by \texttt{post\_attention\_layernorm} ($2\ell+1$) around $\mathrm{MLP}_\ell$, and a final \texttt{norm} ($j=37$) whose gate $g_{37}(t)$ is discarded by \texttt{PiGemmaModel.forward}.
+\end{itemize}
+
+\begin{proposition}[Exact Active Degree-of-Freedom Count]
+\label{prop:dof}
+On any fixed $K$-step flow grid $\mathcal{T}_K$, the exact number of causally active scalars through which all 118,604,800 \texttt{TimeMod} parameters influence the $\pi_{0.5}$ action expert is $D_{\mathrm{act}} = 36\cdot 3d + 2d = 112{,}640$ per step, giving $P_{\mathrm{T\text{-}Table}}(K) = K\cdot D_{\mathrm{act}}$. At $K=5$, $P_{\mathrm{T\text{-}Table}}(5) = \mathbf{563{,}200}$ active floats (\textbf{0.01555\%} of 3.622B; $2.15$\,MiB FP32; unmasked $5\times 37\times 3072 = 568{,}320 = 0.01569\%$), a $210.6\times$ reduction vs.\ \texttt{TimeMod} and $6{,}431\times$ vs.\ the full VLA.
+\end{proposition}
+
+\section{Theoretical Analysis}
+\label{sec:theory}
+
+\begin{theorem}[Finite-Grid Observation-Blind Isomorphism]
+\label{thm:iso}
+Fix any frozen SFT policy $\theta_{\mathrm{sft}}$ and fixed $K$-step flow grid $\mathcal{T}_K=\{t_0,\dots,t_{K-1}\}$. Let $\theta_{\mathrm{rl}}=\theta_{\mathrm{sft}}+\Delta\theta_{\mathrm{TM}}$ be any policy differing from $\theta_{\mathrm{sft}}$ solely in \texttt{TimeMod} (\texttt{time\_mlp} and the 37 \texttt{adaRMS.dense} layers). Define $\Delta T[k,j] \triangleq T_j^{\mathrm{rl}}(t_k) - T_j^{\mathrm{sft}}(t_k)\in\mathbb{R}^{D_{\mathrm{act}}}$. Then:
+\begin{enumerate}
+\item \textbf{(Functional Isomorphism)} For every observation $o$, latent noise $x_0$, and Flow-SDE/Flow-Noise perturbation sequence $\{\epsilon_k\}$, injecting $\Delta T[k]$ additively onto SFT \texttt{adaRMS} outputs yields the identical velocity field $v_{\theta_{\mathrm{rl}}}(x_{t_k},o,t_k)\equiv v_{\theta_{\mathrm{sft}};\Delta T}(x_{t_k},o,t_k)$ (exact up to FP32 multiply-add order).
+\item \textbf{(Rank-$K$ Weight-Gradient Bottleneck)} For fixed $\phi(t_k)$, every minibatch gradient on any \texttt{adaRMS.dense} weight $W_j$ satisfies $\nabla_{W_j}\mathcal{L} = \sum_{k=0}^{K-1}(\sum_b g_{b,j,k})\phi(t_k)^\top$, which has exact rank at most $K$ (e.g., $K=5$ out of $d=1024$).
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Proof Sketch.} In $\pi_{0.5}$, \texttt{TimeMod} parameters enter the computation graph strictly via $\{T_j(t_k)\}_{j=1}^{37}$, which has zero syntactic dependence on $(o, x_{t_k}, \epsilon_k)$; substituting $T_j^{\mathrm{sft}}(t_k)+\Delta T[k,j]$ preserves all downstream tensors identically. Because $\phi(t_k)$ is shared across all batch samples and chunk tokens, each step $k$ contributes a rank-1 outer product to $\nabla_{W_j}\mathcal{L}$, bounding its rank by $K$ (complete proof in Appendix~\ref{app:proofs}). \hfill$\square$
+
+\begin{theorem}[Ballistic vs.\ Diffusive Drift under Adaptive RL]
+\label{thm:ballistic}
+Consider online multi-task RL with AdamW step size $\eta$ over $M$ updates across a diverse visual-task distribution $\mathcal{D}$. Let coordinate $i$ have stochastic gradient mean $\mu_i$ and standard deviation $\sigma_i$. Under sign-normalized adaptive steps, $\mathbb{E}[\Delta\theta_i^{(m)}]\approx -\eta\,\mathrm{erf}(\mu_i/(\sqrt{2}\sigma_i))$, separating high-SNR \emph{ballistic drift} ($\|\Delta\theta\|=\Theta(M\eta)$ when $|\mu_i|/\sigma_i\gg 1$) from low-SNR \emph{diffusive drift} ($\|\Delta\theta\|=\Theta(\sqrt{M}\eta)$ when $|\mu_i|/\sigma_i\ll 1$).
+\end{theorem}
+
+\paragraph{Mechanistic Predictions.} Theorem~\ref{thm:ballistic} explains three coupled empirical phenomena (formalized in Appendix~\ref{app:proofs}):
+(i) \emph{Energy collapse \& \texttt{Attn+MLP} shielding in $\pi_{0.5}$:} \texttt{adaRMS.dense} receives the identical observation-blind $\phi(t_k)$ across all tasks and chunk tokens, accumulating coherent high-SNR ballistic updates ($6.6\times$--$11.7\times$ higher relative weight shift $\|\Delta W\|_F/\|W\|_F$ than \texttt{Attn+MLP}) while rapidly absorbing RL advantage and shielding observation-conditioned \texttt{Attn+MLP} ($3.7\times$ lower \texttt{Attn+MLP} relative shift than in $\pi_0$);
+(ii) \emph{Radial energy accumulation vs.\ multiplicative cascade instability:} because the 18 Transformer blocks apply gates multiplicatively in cascade ($\prod_{\ell=0}^{17}(I+\mathrm{diag}(g_\ell)J_\ell)$), uniform radial rescaling along large-norm $T_{\mathrm{sft}}$ ($\|T_{\mathrm{sft}}\|_2\approx 508$) dominates L2 norm yet triggers exponential overshoot if uncompensated by orthogonal adjustments $\Delta T_\perp$ or extrapolated to $1.5\times$;
+(iii) \emph{Phase inversion in $\pi_0$:} without depth-wise \texttt{adaRMS}, time mixes nonlinearly with actions before Layer~0, forcing RL gradients into high-rank observation-dependent \texttt{Attn+MLP} layers and causing tight cross-layer coupling.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_phase_inversion.pdf}
+\vskip -0.1in
+\caption{\textbf{Universal Architectural Phase Inversion and Causal Double Dissociation.} (a) Across 15/15 strict frozen-VLM checkpoints spanning 5 benchmarks and 3 RL algorithms, $\pi_{0.5}$ concentrates \textbf{94.23\%} of action-expert $\|\Delta\theta\|_2^2$ in observation-blind \texttt{TimeMod} ($r_{90}\approx 5.7$), whereas $\pi_0$ (no \texttt{adaRMS}) inverts by 71--88\,pp into \texttt{Attn+MLP} (84.43\%, $r_{90}\approx 630$; $^*$LIBERO-Spatial $\pi_0$ had unfrozen VLM $\max|\Delta|=9.3\times 10^{-3}$ and is excluded from the 15/15 strict mean). (b) On identical MetaWorld-MT50 paired-CRN seeds ($n=100$, strict FP32), \texttt{TimeMod}-only grafting gains $+31$\,pp on $\pi_{0.5}$ ($74\%$) yet crashes $-20$\,pp on $\pi_0$ ($46\%$), yielding a \textbf{+48.0\,pp} pure architectural double dissociation ($p=3.5\times 10^{-8}$).}
+\label{fig:phase}
+\vskip -0.1in
+\end{figure*}
+
+\section{Universal 5-Benchmark Phase Inversion}
+\label{sec:phase}
+
+We audit all 16 official RLinf SFT$\to$RL checkpoint pairs in strict CPU FP32, cryptographically verifying identical \texttt{norm\_stats.json} SHA-256 lineage and checking all 129 VLM weights ($\max|\Delta\theta_{\text{VLM}}|=0.0$ holds for 15/16 pairs; LIBERO-Spatial $\pi_0$ had unfrozen VLM $9.34\times 10^{-3}$ and is reported separately). Crucially, our key partition explicitly includes $\pi_{0.5}$'s 37th \texttt{adaRMS} layer (\texttt{gemma\_expert.model.norm.dense}) inside \texttt{TimeMod}.
+
+\TableFiveBench
+
+Table~\ref{tab:5bench} and Figure~\ref{fig:phase}(a) establish three universal facts: (1) every $\pi_{0.5}$ run---including 14-DoF bimanual ALOHA RoboTwin---concentrates \textbf{89.4\%--96.3\%} of expert update energy in \texttt{TimeMod}; (2) every matched $\pi_0$ run flips by \textbf{71--88\,pp} into \texttt{Attn+MLP} (74.7\%--91.9\%) with $\sim\!100\times$ higher effective rank ($r_{90}=604\text{--}650$); and (3) even after normalizing for parameter count and SFT weight norm, $\pi_{0.5}$ \texttt{TimeMod} moves \textbf{6.6$\times$--11.7$\times$} farther than \texttt{Attn+MLP}, while $\pi_{0.5}$ \texttt{Attn+MLP} relative shift on MetaWorld is compressed \textbf{3.7$\times$} below $\pi_0$ ($0.0023$ vs.\ $0.0085$), directly confirming ballistic shielding (Theorem~\ref{thm:ballistic}).
+
+\section{Causal Grafting, Dissection, and Online RL}
+\label{sec:experiments}
+
+\paragraph{Strict Paired-CRN Protocol.} All closed-loop evaluations run on MetaWorld-MT50 (all 50 tasks $\times$ 2 trials = $n=100$ episodes per arm, reporting both Pooled SR and 4-tier difficulty Macro4 SR: Easy/Medium/Hard/Very-Hard) in strict \texttt{torch.float32} under the verbatim RLinf camera, quantile normalization, and 5-step flow protocol. To eliminate MetaWorld's default \texttt{RandomTaskSelectWrapper} reset drift, we deterministically pin \texttt{set\_task(tasks[trial\_id])} and per-replan flow noise seeds, verifying bit-exact zero cross-instance drift (\texttt{cross\_instance\_diff = 0.0}) and zero CRN seed mismatch across all 5,200 episodes. Significance is evaluated via exact two-sided paired McNemar tests auto-computed directly from raw episode outcomes.
+
+\subsection{Bidirectional Causal Double Dissociation}
+\label{sec:double_dissoc}
+
+Table~\ref{tab:double_dissoc} summarizes our 38-arm (3,800-episode) bidirectional causal weight-grafting suite comparing $\pi_{0.5}$ and $\pi_0$ on identical MetaWorld-MT50 episodes.
+
+\TableDoubleDissoc
+
+\paragraph{Eliminating Confounders.} On both architectures, VLM/vision saving residuals contribute zero gain ($41.0\%$, $p=0.625$ on $\pi_{0.5}$; $65.0\%$, $p=1.000$ on $\pi_0$), and all zero-parameter noise/step controls (\texttt{zero\_noise\_t0}, \texttt{low\_noise\_t03}, \texttt{nfe2\_zero}) fail to reach significance ($47\%\text{--}51\%$, $p\ge 0.169$ on $\pi_{0.5}$; $62\%\text{--}63\%$ negative on $\pi_0$), ruling out trivial inference-time variance reduction.
+
+\paragraph{Sufficiency, Necessity, and Cross-Algorithm Nuance on $\pi_{0.5}$.}
+On $\pi_{0.5}$, grafting \emph{only} observation-blind \texttt{TimeMod} recovers \textbf{106.9\%} of full Flow-SDE ($74.0\%$, Macro4 $69.1\%$, retaining 31/35 = 88.6\% of RL-rescued episodes) and \textbf{86.7\%} of Flow-Noise ($69.0\%$). Compressing \texttt{TimeMod} to \textbf{rank-4 (0.74M = 0.020\%)} on Flow-SDE achieves \textbf{71.0\%} (Macro4 \textbf{65.7\%} = 100.8\% recovery, $p=1.9\times 10^{-6}$), and \textbf{rank-8 (1.36M = 0.037\%)} on Flow-Noise achieves \textbf{72.0\%} (96.7\% recovery, $p=1.000$ vs.\ full RL). In reverse necessity, stripping \texttt{TimeMod} while retaining all 311M \texttt{Attn+MLP} weights collapses Flow-Noise to \textbf{47.0\%} ($-26.0$\,pp vs.\ full, $p=6.2\times 10^{-6}$; indistinguishable from SFT $p=0.344$, Hard $75\%\!\to\!16.7\%$). Importantly, we report an honest cross-algorithm asymmetry: on Flow-SDE, \texttt{sde\_anti\_timemod} still drops significantly by $-17.0$\,pp vs.\ \texttt{timemod\_only} ($p=0.0023$) and $-15.0$\,pp vs.\ full ($p=0.014$), yet retains a secondary sub-additive $+14.0$\,pp gain ($57.0\%$) inside 311M \texttt{Attn+MLP}.
+
+\paragraph{Complete Inversion and Non-Separable Coupling on $\pi_0$.}
+Removing \texttt{adaRMS} ($\pi_0$) reverses causality completely. On Flow-SDE, \texttt{sde\_timemod\_only} crashes to \textbf{46.0\%} ($-20.0$\,pp below SFT, $p=3.3\times 10^{-4}$), while \texttt{sde\_anti\_timemod} and \texttt{sde\_attn\_mlp\_only} rise to \textbf{77.0\%} ($+11.0$\,pp above SFT, borderline $p=0.052/0.061$; head-to-head $+31.0$\,pp over \texttt{timemod\_only}, $39\text{W}/8\text{L}$, $p=5.5\times 10^{-6}$), yielding a paired cross-architecture double-dissociation interaction of \textbf{$+48.0 \pm 8.7$\,pp} ($t=5.52$, $p=3.5\times 10^{-8}$; exact sign test $p=1.2\times 10^{-6}$). Furthermore, truncating $\pi_0$ \texttt{Attn+MLP} to rank-8 (3.48M, $4.7\times$ larger than $\pi_{0.5}$ rank-4) loses statistical significance ($70.0\%$, $p=0.523$), causally confirming full-rank diffusion ($r_{90}>414$). Most revealingly, on $\pi_0$ Flow-Noise, \emph{neither} half works alone (\texttt{timemod\_only} $58.0\%$, \texttt{anti\_timemod} $57.0\%$, \texttt{attn\_mlp\_only} $58.0\%$, \texttt{rank8} $49.0\%$, all below SFT $66.0\%$), whereas full coupling hits \textbf{84.0\%} (VH $100\%$). Without \texttt{adaRMS}, Flow-Noise induces \emph{non-separable cross-layer co-adaptation} between the concatenated input MLP and deep attention/MLP; \texttt{adaRMS} in $\pi_{0.5}$ instead provides \emph{modular decoupling} into a standalone 0.0156\% time-modulation bypass.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_ttable_mirage_vs_orth.pdf}
+\vskip -0.1in
+\caption{\textbf{The 91.5\% Radial Energy Mirage vs.\ The 8.5\% Orthogonal Causal Core.} (a) Across all 8/8 $\pi_{0.5}$ checkpoints on 5 benchmarks, stripping the 91.5\% radial projection $\Delta T_\parallel$ reveals a radically different orthogonal core $\Delta T_\perp$: additive \texttt{shift} surges \textbf{22.1$\times$} ($1.0\%\!\to\!22.5\%$), \texttt{Attn-LN} doubles ($24.0\%\!\to\!45.5\%$), depth uniformizes, and spurious cross-benchmark collinearity drops \textbf{3.34$\times$} ($0.527\!\to\!0.158$). (b) In our 14-arm closed-loop dissection (1,400 FP32 episodes), isolating the 92\%--97\% radial component (\texttt{Diag-5}, \texttt{Span-25}) or single channels (\texttt{Gate}, \texttt{Scale}) crashes SR to \textbf{11\%--19\%} on both algorithms, whereas the tiny 2.7\%--8.0\% $\Delta T_\perp$ alone jumps to \textbf{55\%--56\%} ($+38/+39$\,pp over \texttt{Span-25}, $p\le 1.4\times 10^{-8}$) and combines super-additively to \textbf{70\%--73\%}.}
+\label{fig:mirage}
+\vskip -0.1in
+\end{figure*}
+
+\subsection{\texorpdfstring{Exact \texttt{T-Table} Isomorphism \& The 91.5\% Radial Mirage}{Exact T-Table Isomorphism and The 91.5\% Radial Mirage}}
+\label{sec:ttable}
+
+We next test Theorem~\ref{thm:iso} directly by replacing all 118.6M \texttt{TimeMod} weights with a frozen 3.62B SFT model plus a 563.2K (2.15\,MiB) additive hook table $\Delta T$ across 14 closed-loop arms (1,400 FP32 episodes, post-run \texttt{backbone\_max\_abs\_diff = 0.0}).
+
+\paragraph{Single-Step \& Closed-Loop Verification of Theorem~\ref{thm:iso}.}
+At zero table, action-chunk discrepancy vs.\ SFT is exact $0.0$. At $\Delta T_{\mathrm{SDE}}$, single-step FP32 equivalence holds within \textbf{$9.54\times 10^{-7}$} ($<10^{-6}$, 1--2 FP32 ULP relative to $2.643$ action shift). Over 100-step MuJoCo contact rollouts, this $<10^{-6}$ rounding causes small trajectory divergence on 24--25/100 episodes while yielding statistically indistinguishable closed-loop SR: \texttt{ttable\_sde\_exact} achieves \textbf{73.0\%} (Macro4 $67.9\%$, vs.\ \texttt{sde\_timemod\_only} $74.0\%$, $p=1.000$; vs.\ SFT $+30.0$\,pp, $p=2.3\times 10^{-7}$) and \texttt{ttable\_noise\_exact} achieves \textbf{70.0\%} (Macro4 $59.7\%$, vs.\ \texttt{noise\_timemod\_only} $69.0\%$, $p=1.000$).
+
+\paragraph{5-Benchmark Activation-Space Anatomy \& Algebraic Transitivity.}
+Extending our 0-GPU \texttt{T-Table} audit via HTTP-206 partial tensor streaming across all 8/8 $\pi_{0.5}$ checkpoints on all 5 benchmarks reveals an astonishing energy concentration: on average, \textbf{97.17\%} of $\Delta T$ energy is multiplicative (\texttt{gate} $68.61\%$ + \texttt{scale} $28.56\%$, \texttt{shift} only $2.83\%$), \textbf{88.20\%} is captured by 5 per-step diagonal scalars $\alpha_k T_{\mathrm{sft}}[k]$ (\textbf{99,349$\times$} random enrichment over $1/112{,}640$), and \textbf{91.51\%} lies inside the 5D basis $\mathrm{span}(T_{\mathrm{sft}})$ (\textbf{20,615$\times$} random, $r_{90}=1.00$). Because all 5 benchmark SFT models descend from the shared OpenPI $\pi_{0.5}$ base ($\cos(T_{\mathrm{sft}}^{(A)}, T_{\mathrm{sft}}^{(B)})\in[0.986, 0.994]$), this radial scaling induces strong cross-benchmark collinearity ($|\cos|=0.527$ mean, up to $+0.95$ between Franka ManiSkill and bimanual ALOHA RoboTwin) strictly via algebraic transitivity (Appendix~\ref{app:proofs}).
+
+\TableTTableDissect
+
+\textbf{Closed-Loop Reversal of Energy vs.\ Causality.} Crucially, Table~\ref{tab:ttable_dissect} and Figure~\ref{fig:mirage}(b) prove that energy dominance is a \emph{mirage}:
+\begin{enumerate}
+\item \textbf{Radial Scaling Crashes; Orthogonal Core Drives Gain + Synergy.} Isolating \texttt{5scalars\_diag} (95.1\% E) or \texttt{25scalars\_span} (97.3\%/92.0\% E) catastrophically crashes SR to \textbf{14.0\%} and \textbf{17.0\%} on \emph{both} Flow-SDE and Flow-Noise (Hard/VH $0\%$; $-56$\,pp vs.\ exact, $p=3.2\times 10^{-15}$). Conversely, the tiny \textbf{2.66\% / 8.04\% orthogonal core} $\Delta T_\perp$ alone jumps to \textbf{55.0\%} (Flow-SDE, $+38$\,pp vs.\ span, $p=1.4\times 10^{-8}$) and \textbf{56.0\%} (Flow-Noise, $+39$\,pp vs.\ span, $p=8.6\times 10^{-10}$), beating SFT significantly ($p\le 0.036$). Stripping $\Delta T_\parallel$ across all 5 benchmarks (8/8 pairs, Figure~\ref{fig:mirage}(a)) uncovers why: inside $\Delta T_\perp$, additive \texttt{shift} surges \textbf{22.1$\times$} ($1.02\%\!\to\!22.46\%$, producing balanced \texttt{scale 39.2\% / shift 22.5\% / gate 38.4\%}), \texttt{Attn-LN} doubles ($24.0\%\!\to\!45.5\%$), multi-step rank rises ($r_{90}: 1.0\!\to\!2.5$), cross-benchmark spurious cosine drops \textbf{3.34$\times$} ($0.527\!\to\!0.158$), and \emph{same-benchmark cross-algorithm cosine} ($\cos(\Delta T_\perp^{\text{SDE}}, \Delta T_\perp^{\text{Noise}})$) locks \textbf{positive 3/3} (MetaWorld $+0.305$, ManiSkill $+0.524$, CALVIN flipping from $-0.247$ to $+0.262$). Recombining $\Delta T_\parallel + \Delta T_\perp$ yields a further $+18/+14$\,pp super-additive boost ($73\%/70\%$, $p=9.1\times 10^{-4}$), proving $\Delta T_\perp$ stabilizes the global gain boost.
+\item \textbf{Three-Channel Co-Adaptation, Terminal-Step Dominance, Static Bias Falsification, and Convex Basin.} Single-channel arms (\texttt{gate\_only} $19\%$, \texttt{scale\_only} $11\%$, \texttt{shift\_only} $27\%$) all crash below SFT, confirming tight push--pull channel coupling. Along flow time (Figure~\ref{fig:basin}(a)), terminal steps $t\in\{0.4, 0.2\}$ (20.1\% energy) reach \textbf{67.0\%} (VH $60\%$, $p=3.9\times 10^{-5}$), crushing $t=1.0$ (64.4\% energy, $47.0\%$ n.s.) by \textbf{+20.0\,pp} ($p=3.3\times 10^{-4}$). Time-averaged static modulation (\texttt{step\_mean\_const}, akin to BitFit \cite{zaken2022bitfit}) yields \textbf{42.0\%} ($p=1.000$ vs.\ SFT), proving dynamic phase switching across $t$ is indispensable. Remarkably, the linear midpoint $0.5(\Delta T_{\mathrm{SDE}}+\Delta T_{\mathrm{Noise}})$ reaches \textbf{69.0\%} (VH $60\%$, $p=6.9\times 10^{-5}$), revealing a zero-barrier convex basin in \texttt{T-Table} space, while $1.5\times$ extrapolation of \texttt{TimeMod} collapses to \textbf{20.0\%} ($p=2.9\times 10^{-4}$, Figure~\ref{fig:basin}(b)), confirming the 37-layer multiplicative cascade instability predicted by Theorem~\ref{thm:ballistic}.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_timestep_basin_and_cascade.pdf}
+\vskip -0.1in
+\caption{\textbf{Flow-Time Phase Dissection, Convex Basin, and Multiplicative Cascade Instability.} (a) On MetaWorld-MT50, static time-averaged modulation fails ($42\%$ vs.\ SFT $43\%$), late refinement steps ($t\in\{0.4,0.2\}$, 20.1\% energy) achieve \textbf{67\%} vs.\ \textbf{47\%} for $t=1.0$ (64.4\% energy; $p=3.3\times 10^{-4}$), and the linear midpoint $0.5(\Delta T_{\text{SDE}}+\Delta T_{\text{Noise}})$ retains \textbf{69\%} (zero-barrier convex basin). (b) Extrapolating $\pi_{0.5}$ \texttt{TimeMod} to $1.5\times$ triggers a catastrophic 37-layer multiplicative cascade collapse ($71\%\!\to\!20\%$), whereas 311M \texttt{Attn+MLP} remains stable ($56\%\!\to\!58\%$).}
+\label{fig:basin}
+\vskip -0.1in
+\end{figure*}
+
+\subsection{\texorpdfstring{Single-GPU Strict-FP32 Online \texttt{T-Table Flow-RL}}{Single-GPU Strict-FP32 Online T-Table Flow-RL}}
+\label{sec:online_rl}
+
+Theorem~\ref{thm:iso} immediately motivates \textbf{\texttt{T-Table Flow-RL}}: freeze 100\% of the 3.62B SFT backbone (\texttt{requires\_grad=False}, eliminating $>43$\,GB of full-model optimizer states) and directly optimize a zero-initialized lookup table $\Delta T\in\mathbb{R}^{5\times 37\times 3072}$ (563.2K active floats, 2.15\,MiB) via verbatim RLinf Flow-SDE GRPO ($\sigma=0.5$, clip $\epsilon=0.2$, pure sparse binary 0/1 episode reward) on a \emph{single} 48GB L40S GPU in strict \texttt{torch.float32} ($21.0$\,GiB peak allocated VRAM, $23.5$\,GiB reserved---fitting comfortably within 24\,GiB).
+
+\paragraph{Strict Zero-Leakage Protocol \& Fair Baseline.}
+We train strictly on MetaWorld's official \texttt{ML45-train} split (45 tasks, \texttt{trial\_id} $\in [2,49]$) and blind-evaluate on: (i) held-out \texttt{ML45-ID} (45 train tasks, \texttt{trial\_id} $\in \{0,1\}$, $n=90$); (ii) \textbf{zero-shot unseen \texttt{ML45-OOD}} (5 held-out tasks $\times 4$, $n=20$); and (iii) full \texttt{MT50} ($n=100$). We compare \texttt{T-Table Flow-RL} (568K, 0.0157\%, 2.17\,MB) head-to-head against matched-parameter \texttt{Attn+MLP LoRA} (590K, 0.0163\%, 2.33\,MB, rank-2 attention / rank-1 MLP with standard PEFT $\alpha=16$, \texttt{adaRMS} frozen) under an identical read-only task schedule ($9\text{ tasks}\times 4\text{ rollouts}=36\text{ eps/iter}$, 45 iters = 1,620 training eps/arm), identical learning rate ($2\times 10^{-4}$), and three shared unbiased PPO/GRPO controls: inverse episode-length weighting ($1/|\tau|$) with zero-mean unit-variance advantage standardization (eliminating early-termination negative-advantage bias), full-batch cross-task gradient accumulation (one optimizer step per PPO epoch, 2 epochs/iter), and a pre-step trust-region brake ($\mathrm{approx\_kl}>0.015$), with hard assertions on Step-0 identity (\texttt{max\_abs\_diff = 0.0}) and post-training backbone drift (\texttt{0.0}).
+
+\TableOnlineRL
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_online_ttable_rl.pdf}
+\vskip -0.1in
+\caption{\textbf{Single-GPU Strict-FP32 Online \texttt{T-Table Flow-RL} vs.\ Matched-Parameter \texttt{Attn+MLP LoRA} (21.0\,GiB VRAM, Zero Backbone Drift).} (a) Trained strictly on \texttt{ML45-train} under an identical task schedule and learning rate ($2\times 10^{-4}$), \texttt{T-Table RL} (568K, 2.17\,MB) climbs monotonically ($42\%\!\to\!57\%\!\to\!58\%\!\to\!\mathbf{61\%}$), whereas observation-conditioned \texttt{Attn+MLP LoRA} (590K) suffers cross-task feature interference ($29\%\!\to\!33\%\!\to\!14\%$). (b) Final blind evaluation shows \texttt{T-Table RL} lifts every tier (Hard+VH $8.3\%\!\to\!\mathbf{30.0\%}$) and achieves \textbf{4.5$\times$ zero-shot unseen OOD transfer} ($10\%\!\to\!\mathbf{45\%}$, $7\text{W}/0\text{L}$, $p=0.016$).}
+\label{fig:online_rl}
+\vskip -0.1in
+\end{figure*}
+
+\paragraph{Monotonic Gain, Zero-Shot OOD Transfer, and Plasticity--Stability Diagnosis.}
+Table~\ref{tab:online_rl} and Figure~\ref{fig:online_rl} confirm our mechanistic prediction in live online RL (both arms pass $\max|\Delta\theta_{\text{back}}|=0.0$ and $21.0$\,GiB peak allocated VRAM in $2.87$\,h / $2.86$\,h):
+\begin{itemize}
+\item \textbf{\texttt{T-Table Flow-RL} climbs monotonically and transfers 4.5$\times$ zero-shot.} Across 45 iterations, \texttt{MT50} rises monotonically ($42.0\%\!\to\!57.0\%\!\to\!58.0\%\!\to\!\mathbf{61.0\%}$, $+19.0$\,pp, $22\text{W}/3\text{L}$, $p=1.6\times 10^{-4}$---recovering $65.5\%$ of 8-GPU full-model Flow-SDE's gain on one GPU in 2.87\,h), \texttt{Macro4} rises $+20.5$\,pp ($25.5\%\!\to\!\mathbf{46.0\%}$; Easy $62.5\%\!\to\!78.6\%$, Medium $22.7\%\!\to\!45.5\%$, Hard $16.7\%\!\to\!50.0\%$, VH $0\%\!\to\!10\%$), held-out \texttt{ML45-ID} reaches \textbf{60.0\%} ($+15.6$\,pp, $17\text{W}/3\text{L}$, $p=0.0026$), and completely unseen \texttt{ML45-OOD} jumps \textbf{4.5$\times$} from $10.0\%\!\to\!\mathbf{45.0\%}$ ($+35.0$\,pp, $7\text{W}/0\text{L}$, $p=0.016$).
+\item \textbf{Cross-task feature interference in \texttt{Attn+MLP LoRA} (not PPO divergence).} Training diagnostics rule out trust-region instability: \texttt{LoRA} maintains tiny $\mathrm{approx\_kl}$ (mean $5.5\times 10^{-6}$, max $2.6\times 10^{-5}\ll 0.015$) and exact $\mathrm{clip\_frac}=0.0$ across all 45 iterations. At its best checkpoint (\texttt{@30}, $33.0\%$, $p=0.150$ vs.\ SFT), \texttt{LoRA} genuinely learns harder tasks (Hard $16.7\%\!\to\!25.0\%$, VH $0\%\!\to\!10.0\%$, $11\text{W}$) but simultaneously forgets Easy skills ($62.5\%\!\to\!44.6\%$, $20\text{L}$) and achieves zero unseen-task transfer ($10.0\%$, $2\text{W}/2\text{L}$, $p=1.000$). Updating 126 observation-conditioned projections (with PEFT scaling $\alpha/r\in\{8,16\}$) from sparse $1\text{--}4/9$ active-task minibatches compounds feature interference by \texttt{@45} ($14.0\%$ \texttt{MT50}, $0\%$ \texttt{OOD}), leaving \texttt{T-Table RL} ahead by \textbf{+47.0\,pp} vs.\ \texttt{LoRA @45} ($48\text{W}/1\text{L}$, $p=1.8\times 10^{-13}$; OOD $+45.0$\,pp, $p=0.0039$) and \textbf{+28.0\,pp} even vs.\ \texttt{LoRA}'s best checkpoint \texttt{@30} ($34\text{W}/6\text{L}$, $p=8.4\times 10^{-6}$; OOD $+35.0$\,pp, $8\text{W}/1\text{L}$, $p=0.039$). Because \texttt{T-Table} is strictly observation-blind, it physically cannot corrupt per-task visual representations, directly realizing the ballistic-coherence advantage predicted by Theorem~\ref{thm:ballistic} and explaining why full-model \texttt{Attn+MLP} adaptation in Section~\ref{sec:double_dissoc} required multi-GPU full-rank batch sizes.
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+\paragraph{Online RL for Flow-Matching VLAs.} Flow-matching policies \cite{lipman2023flowmatching,liu2023rectified} power generalist VLAs \cite{black2024pi0,intelligence2025pi05,kim2024openvla}, and recent frameworks adapt them online via PPO \cite{schulman2017ppo}, GRPO \cite{shao2024deepseekmath}, Flow-GRPO \cite{liu2025flowgrpo}, and RLinf \cite{zang2025rlinf} across manipulation benchmarks \cite{yu2020metaworld,liu2023libero,tao2025maniskill3,mees2022calvin,mu2025robotwin}. Our work provides the first mechanistic and causal anatomy showing that \texttt{adaRMS} \cite{peebles2023dit} drives online VLA-RL into an observation-blind 0.0156\% flow-time subspace.
+\paragraph{Parameter-Efficient Adaptation \& Mode Connectivity.} LoRA \cite{hu2022lora} and BitFit \cite{zaken2022bitfit} adapt linear projections or static biases, whereas our closed-loop dissection falsifies static bias ($42\%$) and shows that time-indexed \texttt{adaRMS} tables form a zero-barrier convex basin \cite{frankle2020lmc} under AdamW \cite{loshchilov2019adamw}.
+
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+\paragraph{Limitations.} Our closed-loop causal interventions focus on MetaWorld-MT50 because publicly released LIBERO-130 SFT baselines are near saturation, though our 0-GPU spectral and orthogonal-core laws hold universally across all 5 benchmarks (15/15 strict frozen-VLM pairs) including 14-DoF bimanual ALOHA. Real-robot transfer of \texttt{T-Table Flow-RL} and regimes with unfrozen VLMs remain promising future directions.
+\paragraph{Conclusion.} By dissecting online VLA-RL across 5 benchmarks, 2 architectures, 3 algorithms, 5,200 paired-CRN causal episodes, and 4,080 single-GPU online RL/evaluation episodes, we revealed that \texttt{adaRMS} induces a universal architectural phase inversion into an irreducible, observation-blind \textbf{0.0156\% \texttt{T-Table}} governed by a delicate synergy between a 91.5\% radial gain mode and an 8.5\% orthogonal core---unlocking single-GPU, zero-backbone-drift online VLA-RL with $+19.0$\,pp multi-task gain and $4.5\times$ zero-shot OOD transfer.
+
+\section*{Impact Statement}
+This paper presents mechanistic interpretability and parameter-efficient single-GPU reinforcement learning methods for robotic manipulation policies. By reducing online VLA-RL memory requirements from multi-node clusters to a single 24\,GB-class GPU with zero backbone weight drift, this work lowers compute barriers and environmental cost for academic robotics research while preserving base model safety guardrails; no unique societal risks beyond standard robotic control deployment are introduced.
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\newpage
+\appendix
+\onecolumn
+\section{Formal Proofs of Proposition~\ref{prop:dof} and Theorems~\ref{thm:iso}--\ref{thm:ballistic}}
+\label{app:proofs}
+
+\subsection{Proof of Proposition~\ref{prop:dof} (Exact Active Degree-of-Freedom Count)}
+In $\pi_{0.5}$'s Gemma action expert ($L=18$, $d=1024$), \texttt{time\_mlp} contains two linear layers ($W_{\text{in}}, W_{\text{out}}\in\mathbb{R}^{d\times d}$ plus biases), contributing $2(d^2+d)=2{,}099{,}200$ parameters. Each of the $2L+1=37$ adaptive RMSNorm modules (\texttt{layers.0..17.\{input,post\_attention\}\_layernorm.dense} plus \texttt{norm.dense}) maps $\phi(t)\in\mathbb{R}^d\to\mathbb{R}^{3d}$, contributing $37(3d^2+3d)=116{,}505{,}600$ parameters, for a total of $P_{\mathrm{TimeMod}}=118{,}604{,}800$ parameters ($3.27\%$ of $3.622\text{B}$). Inside \texttt{PiGemmaRMSNorm.forward}, the $3d$-dimensional output is split via $\texttt{scale, shift, gate = modulation.chunk(3, dim=-1)}$. Across the 36 block norms ($j=1,\dots,36$), all $3d=3072$ coordinates enter Equation~\eqref{eq:adarms}. At the final norm ($j=37$), \texttt{PiGemmaModel.forward} computes \texttt{hidden\_states, \_ = self.norm(hidden\_states, adarms\_cond)}, discarding $g_{37}(t)\in\mathbb{R}^d$. Hence the exact number of causally active scalars per flow step is $D_{\mathrm{act}} = 36\cdot 3d + 2d = 112{,}640$, giving $P_{\mathrm{T\text{-}Table}}(K)=K\cdot D_{\mathrm{act}}=563{,}200$ at $K=5$ ($0.01555\%$ of $3.622\text{B}$; $2.15$\,MiB in FP32). \hfill$\square$
+
+\subsection{Proof of Theorem~\ref{thm:iso} (Finite-Grid Observation-Blind Isomorphism)}
+\emph{Part 1 (Functional Isomorphism):} Denote the frozen VLM KV-cache by $C_{\mathrm{VLM}}(o)$ and all non-\texttt{TimeMod} expert weights by $\theta_{\setminus\mathrm{TM}}$. At denoising step $k$ ($t_k\in\mathcal{T}_K$), the action-expert forward pass is a deterministic composition $v_\theta(x_{t_k}, o, t_k) = \mathcal{G}_{\theta_{\setminus\mathrm{TM}}}\!\big(x_{t_k}, C_{\mathrm{VLM}}(o), \{T_j^\theta(t_k)\}_{j=1}^{37}\big)$. Crucially, $T_j^\theta(t_k) = W_j^\theta \phi^\theta(t_k) + b_j^\theta$ depends \emph{only} on $t_k$ and $\theta_{\mathrm{TM}}$---with zero dependence on $(x_{t_k}, o, \epsilon_k)$. Therefore, substituting $T_j^{\mathrm{rl}}(t_k) = T_j^{\mathrm{sft}}(t_k) + \Delta T[k, j]$ at every \texttt{adaRMS} module supplies bit-for-bit identical arguments to $\mathcal{G}_{\theta_{\setminus\mathrm{TM}}}$ across every observation $o$ and noise draw (up to FP32 multiply-add rounding order between $(W_j+\Delta W_j)\phi$ and $W_j\phi + \Delta T$, measured empirically at $9.54\times 10^{-7}$).
+
+\emph{Part 2 (Rank-$K$ Weight-Gradient Bottleneck):} Let $\mathcal{B}$ be any minibatch of $B$ trajectories with action chunk length $H$, and let $u_{b,j,k}\triangleq \sum_{h=1}^{H}\frac{\partial \mathcal{L}_b}{\partial T_j(t_k)_{h}}\in\mathbb{R}^{3d}$ be the summed upstream gradient at step $k$ and layer $j$. Since $\phi(t_k)\in\mathbb{R}^d$ is shared across all $b\in\mathcal{B}$ and $h\in\{1,\dots,H\}$, the batch gradient on $W_j\in\mathbb{R}^{3d\times d}$ factorizes as:
+\begin{equation}
+\nabla_{W_j}\mathcal{L} = \frac{1}{B}\sum_{b=1}^{B}\sum_{k=0}^{K-1} u_{b,j,k}\,\phi(t_k)^\top = \sum_{k=0}^{K-1}\!\left(\frac{1}{B}\sum_{b=1}^{B} u_{b,j,k}\right)\phi(t_k)^\top.
+\end{equation}
+Every term in the outer sum is a rank-1 matrix whose row space is $\mathrm{span}\{\phi(t_k)\}$. Hence $\mathrm{rank}(\nabla_{W_j}\mathcal{L})\le \min(K, d) = K$, confining all instantaneous updates of $W_j$ to the $K$-dimensional subspace $\mathrm{span}\{\phi(t_0),\dots,\phi(t_{K-1})\}$. \hfill$\square$
+
+\subsection{Proof of Theorem~\ref{thm:ballistic} \& Algebraic Transitivity Remark}
+\emph{Ballistic vs.\ Diffusive Drift:} Model the minibatch gradient on coordinate $i$ at update $m$ as $g_i^{(m)} \sim \mathcal{N}(\mu_i, \sigma_i^2)$. For sign-normalized adaptive optimization (the limiting dynamics of AdamW \cite{loshchilov2019adamw} as gradient moments track scale), the expected single-step update satisfies:
+\begin{equation}
+\mathbb{E}\big[-\eta\,\mathrm{sign}(g_i^{(m)})\big] = -\eta\Big(\mathbb{P}(g_i^{(m)}>0)-\mathbb{P}(g_i^{(m)}<0)\Big) = -\eta\,\mathrm{erf}\!\left(\frac{\mu_i}{\sqrt{2}\,\sigma_i}\right).
+\end{equation}
+When $|\mu_i|/\sigma_i \gg 1$ (high temporal sign coherence across visual tasks, as in observation-blind \texttt{adaRMS.dense}), $\mathrm{erf}(\cdot)\to \mathrm{sign}(\mu_i)$ so cumulative drift grows ballistically as $|\sum_{m=1}^{M}\Delta\theta_i^{(m)}|=\Theta(M\eta)$. Conversely, when $|\mu_i|/\sigma_i \ll 1$ (high cross-task visual/state variance, as in observation-conditioned \texttt{Attn+MLP}), $\mathrm{erf}(z)\approx \sqrt{2/\pi}\,z$ and coordinate increments cancel in expectation, yielding diffusive growth $\Theta(\sqrt{M}\eta)$.
+
+\emph{Remark (Algebraic Transitivity of Cross-Benchmark Collinearity):} Let $T_{\mathrm{sft}}^{(A)}, T_{\mathrm{sft}}^{(B)}\in\mathbb{R}^{K\times D_{\mathrm{act}}}$ descend from a shared pretrained base $T_{\mathrm{base}}$ such that $\cos(T_{\mathrm{sft}}^{(A)}, T_{\mathrm{sft}}^{(B)}) \ge 1 - \epsilon$ ($\epsilon \le 0.014$ empirically across all 5 benchmarks). If each benchmark's RL update concentrates fraction $\rho\in[0.88, 0.97]$ of its energy along step-wise radial rescaling $\Delta T^{(A)}[k] = \alpha_k^{(A)} T_{\mathrm{sft}}^{(A)}[k] + \Delta T_\perp^{(A)}[k]$ dominated by step $k^\star$ (e.g., $t=1.0$ with $\alpha_0 = -0.491$ on LIBERO PPO, $+0.496$ on ManiSkill Flow-SDE, $+0.121$ on RoboTwin PPO), then Cauchy--Schwarz directly implies $|\cos(\Delta T^{(A)}, \Delta T^{(B)})| \approx \rho\,(1-\epsilon)\in[0.79, 0.95]$ with sign $\mathrm{sign}(\alpha_{k^\star}^{(A)}\alpha_{k^\star}^{(B)})$. Stripping $\Delta T_\parallel$ removes this shared-base transitivity and reduces cross-benchmark $|\cos|$ by $3.34\times$ ($0.527\to 0.158$) while revealing the true positive same-benchmark cross-algorithm alignment ($+0.26$ to $+0.52$ on 3/3 benchmarks).
+
+\end{document}

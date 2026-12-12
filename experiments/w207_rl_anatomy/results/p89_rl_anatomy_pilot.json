@@ -1,0 +1,2288 @@
+{
+  "experiment": "W2-07_RL_ANATOMY_P89",
+  "sft_dir": "/root/gpufree-data/contrarian_2026/vlarl01_cikl_semantic/checkpoints/rlinf_pi05_libero130_sft",
+  "ppo_dir": "/root/gpufree-data/contrarian_2026/vlarl01_cikl_semantic/checkpoints/rlinf_pi05_libero130_ppo",
+  "dtype": "float32",
+  "seed": 7,
+  "forensic_audit": {
+    "norm_stats_sha256": "dae37d79a22108af83df9189c6710a3ec8e077d65b28e34bdf1da724e5ae30f1",
+    "lineage_vlm_tensors_checked": 128,
+    "lineage_vlm_max_abs_diff": 0.0,
+    "lineage_verified_parent_child": true,
+    "total_params": 4143404816,
+    "total_l2_sq": 25.16244,
+    "expert_l2_sq": 24.15502,
+    "group_stats": {
+      "5_action_proj": {
+        "tensors": 4,
+        "changed": 4,
+        "params": 66592,
+        "l2_sq": 0.0063347512229370295,
+        "base_l2_sq": 1472.9410629770719,
+        "param_pct": 0.002,
+        "l2_norm": 0.07959,
+        "rel_diff": 0.002074,
+        "energy_share_all_pct": 0.03,
+        "energy_share_expert_pct": 0.03
+      },
+      "9_other": {
+        "tensors": 6,
+        "changed": 2,
+        "params": 795481088,
+        "l2_sq": 0.28929838204931,
+        "base_l2_sq": 18253079.002332687,
+        "param_pct": 19.199,
+        "l2_norm": 0.53786,
+        "rel_diff": 0.000126,
+        "energy_share_all_pct": 1.15,
+        "energy_share_expert_pct": 0.0
+      },
+      "2_expert_adaRMS_ln": {
+        "tensors": 72,
+        "changed": 72,
+        "params": 113356800,
+        "l2_sq": 22.60457358599524,
+        "base_l2_sq": 70951.27618646622,
+        "param_pct": 2.736,
+        "l2_norm": 4.75443,
+        "rel_diff": 0.017849,
+        "energy_share_all_pct": 89.83,
+        "energy_share_expert_pct": 93.58
+      },
+      "4_expert_mlp": {
+        "tensors": 54,
+        "changed": 54,
+        "params": 226492416,
+        "l2_sq": 0.6912356233224273,
+        "base_l2_sq": 265288.56201171875,
+        "param_pct": 5.466,
+        "l2_norm": 0.83141,
+        "rel_diff": 0.001614,
+        "energy_share_all_pct": 2.75,
+        "energy_share_expert_pct": 2.86
+      },
+      "3_expert_attn": {
+        "tensors": 72,
+        "changed": 72,
+        "params": 84934656,
+        "l2_sq": 0.2518351356557105,
+        "base_l2_sq": 102363.59103393555,
+        "param_pct": 2.05,
+        "l2_norm": 0.50183,
+        "rel_diff": 0.001569,
+        "energy_share_all_pct": 1.0,
+        "energy_share_expert_pct": 1.04
+      },
+      "8_vlm_attn_mlp": {
+        "tensors": 128,
+        "changed": 0,
+        "params": 2508457984,
+        "l2_sq": 0.0,
+        "base_l2_sq": 20514479.13723755,
+        "param_pct": 60.541,
+        "l2_norm": 0.0,
+        "rel_diff": 0.0,
+        "energy_share_all_pct": 0.0,
+        "energy_share_expert_pct": 0.0
+      },
+      "7_vlm_layernorm": {
+        "tensors": 36,
+        "changed": 35,
+        "params": 73728,
+        "l2_sq": 0.4921769951470196,
+        "base_l2_sq": 209892.25854492188,
+        "param_pct": 0.002,
+        "l2_norm": 0.70155,
+        "rel_diff": 0.001531,
+        "energy_share_all_pct": 1.96,
+        "energy_share_expert_pct": 0.0
+      },
+      "6_vision_tower": {
+        "tensors": 437,
+        "changed": 3,
+        "params": 412442352,
+        "l2_sq": 0.22593551242607646,
+        "base_l2_sq": 1774791.4514020681,
+        "param_pct": 9.954,
+        "l2_norm": 0.47533,
+        "rel_diff": 0.000357,
+        "energy_share_all_pct": 0.9,
+        "energy_share_expert_pct": 0.0
+      },
+      "1_time_mlp": {
+        "tensors": 4,
+        "changed": 4,
+        "params": 2099200,
+        "l2_sq": 0.6010450731846504,
+        "base_l2_sq": 1379.1982007473707,
+        "param_pct": 0.051,
+        "l2_norm": 0.77527,
+        "rel_diff": 0.020876,
+        "energy_share_all_pct": 2.39,
+        "energy_share_expert_pct": 2.49
+      }
+    },
+    "time_input_subspace_audit": {
+      "H_sin_10step": {
+        "top1_energy_pct": 15.56,
+        "r50": 4,
+        "r90": 9,
+        "r99": 10,
+        "dim": 10,
+        "top10_sv": [
+          28.22779,
+          27.88022,
+          23.87477,
+          22.65861,
+          21.21448,
+          20.60204,
+          20.32098,
+          20.23694,
+          20.2212,
+          18.88375
+        ]
+      },
+      "H_mid_10step": {
+        "top1_energy_pct": 34.02,
+        "r50": 2,
+        "r90": 7,
+        "r99": 10,
+        "dim": 10,
+        "top10_sv": [
+          11.31936,
+          10.15595,
+          6.50764,
+          5.39771,
+          4.23082,
+          4.03658,
+          3.50865,
+          3.34363,
+          3.24196,
+          2.38693
+        ]
+      },
+      "H_out_10step": {
+        "top1_energy_pct": 70.15,
+        "r50": 1,
+        "r90": 2,
+        "r99": 7,
+        "dim": 10,
+        "top10_sv": [
+          7.32948,
+          4.05539,
+          1.95324,
+          1.04478,
+          0.57689,
+          0.55118,
+          0.5205,
+          0.48169,
+          0.44295,
+          0.41367
+        ]
+      },
+      "H_out_100step_continuous": {
+        "top1_energy_pct": 75.54,
+        "r50": 1,
+        "r90": 2,
+        "r99": 22,
+        "dim": 100,
+        "top10_sv": [
+          27.26538,
+          13.38833,
+          5.62208,
+          2.43068,
+          2.0353,
+          1.13226,
+          1.04134,
+          0.97348,
+          0.90773,
+          0.84886
+        ]
+      },
+      "alignment_time_mlp_in_vs_H_sin_10": {
+        "basis_dim": 10,
+        "captured_energy_pct": 52.06,
+        "random_subspace_expected_pct": 0.977
+      },
+      "alignment_time_mlp_out_vs_H_mid_10": {
+        "basis_dim": 10,
+        "captured_energy_pct": 38.13,
+        "random_subspace_expected_pct": 0.977
+      },
+      "alignment_time_mlp_out_vs_H_mid_100": {
+        "basis_dim": 16,
+        "captured_energy_pct": 35.6,
+        "random_subspace_expected_pct": 1.562
+      },
+      "adarms_36layers_mean_capture_by_H_out_10_pct": 18.13,
+      "adarms_36layers_mean_capture_by_H_out_100_pct": 17.23,
+      "adarms_36layers_mean_r90": 5.72
+    }
+  },
+  "conditions": {
+    "libero_10__sft": {
+      "regime": "libero_10",
+      "method": "sft",
+      "n_success": 19,
+      "n_total": 20,
+      "sr_pct": 95.0,
+      "elapsed_s": 415.96,
+      "episodes": [
+        {
+          "ep_key": "libero_10|t00|e00",
+          "task_id": 0,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 304,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t00|e01",
+          "task_id": 0,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 301,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t01|e00",
+          "task_id": 1,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 245,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t01|e01",
+          "task_id": 1,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 257,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t02|e00",
+          "task_id": 2,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 223,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t02|e01",
+          "task_id": 2,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 242,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t03|e00",
+          "task_id": 3,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 224,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t03|e01",
+          "task_id": 3,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 222,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t04|e00",
+          "task_id": 4,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 287,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t04|e01",
+          "task_id": 4,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 246,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t05|e00",
+          "task_id": 5,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 216,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t05|e01",
+          "task_id": 5,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 189,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t06|e00",
+          "task_id": 6,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 216,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t06|e01",
+          "task_id": 6,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 283,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t07|e00",
+          "task_id": 7,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 228,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t07|e01",
+          "task_id": 7,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 434,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t08|e00",
+          "task_id": 8,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 520,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t08|e01",
+          "task_id": 8,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 459,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t09|e00",
+          "task_id": 9,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 277,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t09|e01",
+          "task_id": 9,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 467,
+          "pert_meta": null
+        }
+      ]
+    },
+    "libero_90__sft": {
+      "regime": "libero_90",
+      "method": "sft",
+      "n_success": 19,
+      "n_total": 20,
+      "sr_pct": 95.0,
+      "elapsed_s": 227.34,
+      "episodes": [
+        {
+          "ep_key": "libero_90|t00|e00",
+          "task_id": 0,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 69,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t04|e00",
+          "task_id": 4,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 170,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t08|e00",
+          "task_id": 8,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 171,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t12|e00",
+          "task_id": 12,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 100,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t16|e00",
+          "task_id": 16,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 111,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t20|e00",
+          "task_id": 20,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 93,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t24|e00",
+          "task_id": 24,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 111,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t28|e00",
+          "task_id": 28,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 55,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t32|e00",
+          "task_id": 32,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 400,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t36|e00",
+          "task_id": 36,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 173,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t40|e00",
+          "task_id": 40,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 173,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t44|e00",
+          "task_id": 44,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 97,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t48|e00",
+          "task_id": 48,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 173,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t52|e00",
+          "task_id": 52,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 102,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t56|e00",
+          "task_id": 56,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 98,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t60|e00",
+          "task_id": 60,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 115,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t64|e00",
+          "task_id": 64,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 271,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t68|e00",
+          "task_id": 68,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 88,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t72|e00",
+          "task_id": 72,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 140,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t76|e00",
+          "task_id": 76,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 130,
+          "pert_meta": null
+        }
+      ]
+    },
+    "libero_object_s04__sft": {
+      "regime": "libero_object_s04",
+      "method": "sft",
+      "n_success": 15,
+      "n_total": 20,
+      "sr_pct": 75.0,
+      "elapsed_s": 273.27,
+      "episodes": [
+        {
+          "ep_key": "libero_object_s04|t00|e00",
+          "task_id": 0,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 149,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.5,
+            "swapped_with": "butter_1",
+            "target_obj": "alphabet_soup_1",
+            "orig_xyz": [
+              -0.1191,
+              -0.2398,
+              0.0384
+            ],
+            "placed_xyz": [
+              -0.2046,
+              -0.0753,
+              0.0384
+            ],
+            "settled_xyz": [
+              -0.2046,
+              -0.0753,
+              0.0384
+            ],
+            "applied_shift_cm": 18.541429549504432,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.39
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t00|e01",
+          "task_id": 0,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 142,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.7,
+            "swapped_with": "butter_1",
+            "target_obj": "alphabet_soup_1",
+            "orig_xyz": [
+              -0.1191,
+              -0.2398,
+              0.0384
+            ],
+            "placed_xyz": [
+              -0.1964,
+              -0.0809,
+              0.0384
+            ],
+            "settled_xyz": [
+              -0.1964,
+              -0.0809,
+              0.0384
+            ],
+            "applied_shift_cm": 17.673431855583903,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.78
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t01|e00",
+          "task_id": 1,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 129,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.8,
+            "swapped_with": "butter_1",
+            "target_obj": "cream_cheese_1",
+            "orig_xyz": [
+              0.0461,
+              -0.1026,
+              0.0089
+            ],
+            "placed_xyz": [
+              0.1525,
+              0.0276,
+              0.0089
+            ],
+            "settled_xyz": [
+              0.1525,
+              0.0276,
+              0.0089
+            ],
+            "applied_shift_cm": 16.8231257074121,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.82
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t01|e01",
+          "task_id": 1,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 118,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.1,
+            "swapped_with": "butter_1",
+            "target_obj": "cream_cheese_1",
+            "orig_xyz": [
+              0.0545,
+              -0.1029,
+              0.0089
+            ],
+            "placed_xyz": [
+              0.1458,
+              0.0301,
+              0.0089
+            ],
+            "settled_xyz": [
+              0.1458,
+              0.0301,
+              0.0089
+            ],
+            "applied_shift_cm": 16.132692868284977,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.13
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t02|e00",
+          "task_id": 2,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 206,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.2,
+            "swapped_with": "milk_1",
+            "target_obj": "salad_dressing_1",
+            "orig_xyz": [
+              0.05,
+              -0.1,
+              0.0727
+            ],
+            "placed_xyz": [
+              0.1472,
+              0.029,
+              0.0727
+            ],
+            "settled_xyz": [
+              0.1472,
+              0.029,
+              0.0727
+            ],
+            "applied_shift_cm": 16.15213903960501,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.15
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t02|e01",
+          "task_id": 2,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 136,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.1,
+            "swapped_with": "milk_1",
+            "target_obj": "salad_dressing_1",
+            "orig_xyz": [
+              0.05,
+              -0.1,
+              0.0727
+            ],
+            "placed_xyz": [
+              0.1508,
+              0.0253,
+              0.0727
+            ],
+            "settled_xyz": [
+              0.1508,
+              0.0253,
+              0.0727
+            ],
+            "applied_shift_cm": 16.08492843174272,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.08
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t03|e00",
+          "task_id": 3,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.2,
+            "swapped_with": "alphabet_soup_1",
+            "target_obj": "bbq_sauce_1",
+            "orig_xyz": [
+              0.0431,
+              -0.0901,
+              0.0546
+            ],
+            "placed_xyz": [
+              0.1509,
+              0.0302,
+              0.0546
+            ],
+            "settled_xyz": [
+              0.1509,
+              0.0302,
+              0.0546
+            ],
+            "applied_shift_cm": 16.15300363397873,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.15
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t03|e01",
+          "task_id": 3,
+          "ep_idx": 1,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.0,
+            "swapped_with": "alphabet_soup_1",
+            "target_obj": "bbq_sauce_1",
+            "orig_xyz": [
+              0.0482,
+              -0.1056,
+              0.0546
+            ],
+            "placed_xyz": [
+              0.1509,
+              0.0302,
+              0.0546
+            ],
+            "settled_xyz": [
+              0.1509,
+              0.0302,
+              0.0546
+            ],
+            "applied_shift_cm": 17.02489732117988,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 17.02
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t04|e00",
+          "task_id": 4,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.4,
+            "swapped_with": "milk_1",
+            "target_obj": "ketchup_1",
+            "orig_xyz": [
+              -0.12,
+              -0.24,
+              0.0724
+            ],
+            "placed_xyz": [
+              -0.1994,
+              -0.0849,
+              0.0724
+            ],
+            "settled_xyz": [
+              -0.1994,
+              -0.0849,
+              0.0724
+            ],
+            "applied_shift_cm": 17.421316467803184,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 15.31
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t04|e01",
+          "task_id": 4,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 101,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.5,
+            "swapped_with": "milk_1",
+            "target_obj": "ketchup_1",
+            "orig_xyz": [
+              -0.12,
+              -0.24,
+              0.0724
+            ],
+            "placed_xyz": [
+              -0.1961,
+              -0.082,
+              0.0724
+            ],
+            "settled_xyz": [
+              -0.1961,
+              -0.082,
+              0.0724
+            ],
+            "applied_shift_cm": 17.536697655531977,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.93
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t05|e00",
+          "task_id": 5,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 262,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.4,
+            "swapped_with": "chocolate_pudding_1",
+            "target_obj": "tomato_sauce_1",
+            "orig_xyz": [
+              0.0502,
+              -0.0999,
+              0.0384
+            ],
+            "placed_xyz": [
+              0.15,
+              0.03,
+              0.0384
+            ],
+            "settled_xyz": [
+              0.15,
+              0.03,
+              0.0384
+            ],
+            "applied_shift_cm": 16.381825703784834,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.38
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t05|e01",
+          "task_id": 5,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 225,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.4,
+            "swapped_with": "chocolate_pudding_1",
+            "target_obj": "tomato_sauce_1",
+            "orig_xyz": [
+              0.0502,
+              -0.0999,
+              0.0384
+            ],
+            "placed_xyz": [
+              0.15,
+              0.03,
+              0.0384
+            ],
+            "settled_xyz": [
+              0.15,
+              0.03,
+              0.0384
+            ],
+            "applied_shift_cm": 16.381825703784834,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.38
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t06|e00",
+          "task_id": 6,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 123,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.3,
+            "swapped_with": "ketchup_1",
+            "target_obj": "butter_1",
+            "orig_xyz": [
+              -0.1196,
+              -0.2444,
+              0.0087
+            ],
+            "placed_xyz": [
+              -0.2,
+              -0.08,
+              0.0087
+            ],
+            "settled_xyz": [
+              -0.2,
+              -0.08,
+              0.0087
+            ],
+            "applied_shift_cm": 18.297462674902352,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.87
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t06|e01",
+          "task_id": 6,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 131,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.1,
+            "swapped_with": "ketchup_1",
+            "target_obj": "butter_1",
+            "orig_xyz": [
+              -0.1186,
+              -0.2417,
+              0.0087
+            ],
+            "placed_xyz": [
+              -0.2,
+              -0.08,
+              0.0087
+            ],
+            "settled_xyz": [
+              -0.2,
+              -0.08,
+              0.0087
+            ],
+            "applied_shift_cm": 18.102575771762375,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.87
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t07|e00",
+          "task_id": 7,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 145,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.4,
+            "swapped_with": "chocolate_pudding_1",
+            "target_obj": "milk_1",
+            "orig_xyz": [
+              -0.1172,
+              -0.2443,
+              0.0697
+            ],
+            "placed_xyz": [
+              -0.2,
+              -0.08,
+              0.0697
+            ],
+            "settled_xyz": [
+              -0.2,
+              -0.08,
+              0.0697
+            ],
+            "applied_shift_cm": 18.399826453290608,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.88
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t07|e01",
+          "task_id": 7,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 117,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.3,
+            "swapped_with": "chocolate_pudding_1",
+            "target_obj": "milk_1",
+            "orig_xyz": [
+              -0.1198,
+              -0.244,
+              0.0697
+            ],
+            "placed_xyz": [
+              -0.2,
+              -0.08,
+              0.0697
+            ],
+            "settled_xyz": [
+              -0.2,
+              -0.08,
+              0.0697
+            ],
+            "applied_shift_cm": 18.26016008885223,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.88
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t08|e00",
+          "task_id": 8,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 118,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.9,
+            "swapped_with": "alphabet_soup_1",
+            "target_obj": "chocolate_pudding_1",
+            "orig_xyz": [
+              -0.12,
+              -0.24,
+              0.0131
+            ],
+            "placed_xyz": [
+              -0.1991,
+              -0.0798,
+              0.0131
+            ],
+            "settled_xyz": [
+              -0.1991,
+              -0.0798,
+              0.0131
+            ],
+            "applied_shift_cm": 17.86783193345218,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 15.42
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t08|e01",
+          "task_id": 8,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 116,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.9,
+            "swapped_with": "alphabet_soup_1",
+            "target_obj": "chocolate_pudding_1",
+            "orig_xyz": [
+              -0.12,
+              -0.24,
+              0.0131
+            ],
+            "placed_xyz": [
+              -0.1991,
+              -0.0798,
+              0.0131
+            ],
+            "settled_xyz": [
+              -0.1991,
+              -0.0798,
+              0.0131
+            ],
+            "applied_shift_cm": 17.867831933452177,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 15.79
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t09|e00",
+          "task_id": 9,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.4,
+            "swapped_with": "ketchup_1",
+            "target_obj": "orange_juice_1",
+            "orig_xyz": [
+              0.05,
+              -0.1,
+              0.0697
+            ],
+            "placed_xyz": [
+              0.15,
+              0.03,
+              0.0697
+            ],
+            "settled_xyz": [
+              0.15,
+              0.03,
+              0.0697
+            ],
+            "applied_shift_cm": 16.401714554402854,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.4
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t09|e01",
+          "task_id": 9,
+          "ep_idx": 1,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.4,
+            "swapped_with": "ketchup_1",
+            "target_obj": "orange_juice_1",
+            "orig_xyz": [
+              0.05,
+              -0.1,
+              0.0697
+            ],
+            "placed_xyz": [
+              0.15,
+              0.03,
+              0.0697
+            ],
+            "settled_xyz": [
+              0.15,
+              0.03,
+              0.0697
+            ],
+            "applied_shift_cm": 16.40171455440285,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.4
+          }
+        }
+      ]
+    },
+    "libero_10__full_ppo": {
+      "regime": "libero_10",
+      "method": "full_ppo",
+      "n_success": 18,
+      "n_total": 20,
+      "sr_pct": 90.0,
+      "elapsed_s": 412.81,
+      "episodes": [
+        {
+          "ep_key": "libero_10|t00|e00",
+          "task_id": 0,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 284,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t00|e01",
+          "task_id": 0,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 234,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t01|e00",
+          "task_id": 1,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 468,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t01|e01",
+          "task_id": 1,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 237,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t02|e00",
+          "task_id": 2,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 221,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t02|e01",
+          "task_id": 2,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 246,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t03|e00",
+          "task_id": 3,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 209,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t03|e01",
+          "task_id": 3,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 222,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t04|e00",
+          "task_id": 4,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 221,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t04|e01",
+          "task_id": 4,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 195,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t05|e00",
+          "task_id": 5,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 156,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t05|e01",
+          "task_id": 5,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 147,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t06|e00",
+          "task_id": 6,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 232,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t06|e01",
+          "task_id": 6,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 244,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t07|e00",
+          "task_id": 7,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 255,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t07|e01",
+          "task_id": 7,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 287,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t08|e00",
+          "task_id": 8,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 520,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t08|e01",
+          "task_id": 8,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 431,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t09|e00",
+          "task_id": 9,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 520,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_10|t09|e01",
+          "task_id": 9,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 220,
+          "pert_meta": null
+        }
+      ]
+    },
+    "libero_90__full_ppo": {
+      "regime": "libero_90",
+      "method": "full_ppo",
+      "n_success": 20,
+      "n_total": 20,
+      "sr_pct": 100.0,
+      "elapsed_s": 203.15,
+      "episodes": [
+        {
+          "ep_key": "libero_90|t00|e00",
+          "task_id": 0,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 66,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t04|e00",
+          "task_id": 4,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 160,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t08|e00",
+          "task_id": 8,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 164,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t12|e00",
+          "task_id": 12,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 85,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t16|e00",
+          "task_id": 16,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 107,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t20|e00",
+          "task_id": 20,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 89,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t24|e00",
+          "task_id": 24,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 100,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t28|e00",
+          "task_id": 28,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 56,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t32|e00",
+          "task_id": 32,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 200,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t36|e00",
+          "task_id": 36,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 168,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t40|e00",
+          "task_id": 40,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 145,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t44|e00",
+          "task_id": 44,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 95,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t48|e00",
+          "task_id": 48,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 145,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t52|e00",
+          "task_id": 52,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 92,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t56|e00",
+          "task_id": 56,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 85,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t60|e00",
+          "task_id": 60,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 106,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t64|e00",
+          "task_id": 64,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 293,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t68|e00",
+          "task_id": 68,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 78,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t72|e00",
+          "task_id": 72,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 120,
+          "pert_meta": null
+        },
+        {
+          "ep_key": "libero_90|t76|e00",
+          "task_id": 76,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 120,
+          "pert_meta": null
+        }
+      ]
+    },
+    "libero_object_s04__full_ppo": {
+      "regime": "libero_object_s04",
+      "method": "full_ppo",
+      "n_success": 14,
+      "n_total": 20,
+      "sr_pct": 70.0,
+      "elapsed_s": 277.15,
+      "episodes": [
+        {
+          "ep_key": "libero_object_s04|t00|e00",
+          "task_id": 0,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 250,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.5,
+            "swapped_with": "butter_1",
+            "target_obj": "alphabet_soup_1",
+            "orig_xyz": [
+              -0.1191,
+              -0.2398,
+              0.0384
+            ],
+            "placed_xyz": [
+              -0.2046,
+              -0.0753,
+              0.0384
+            ],
+            "settled_xyz": [
+              -0.2046,
+              -0.0753,
+              0.0384
+            ],
+            "applied_shift_cm": 18.541429549504432,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.39
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t00|e01",
+          "task_id": 0,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 250,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.7,
+            "swapped_with": "butter_1",
+            "target_obj": "alphabet_soup_1",
+            "orig_xyz": [
+              -0.1191,
+              -0.2398,
+              0.0384
+            ],
+            "placed_xyz": [
+              -0.1964,
+              -0.0809,
+              0.0384
+            ],
+            "settled_xyz": [
+              -0.1964,
+              -0.0809,
+              0.0384
+            ],
+            "applied_shift_cm": 17.673431855583903,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.78
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t01|e00",
+          "task_id": 1,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 122,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.8,
+            "swapped_with": "butter_1",
+            "target_obj": "cream_cheese_1",
+            "orig_xyz": [
+              0.0461,
+              -0.1026,
+              0.0089
+            ],
+            "placed_xyz": [
+              0.1525,
+              0.0276,
+              0.0089
+            ],
+            "settled_xyz": [
+              0.1525,
+              0.0276,
+              0.0089
+            ],
+            "applied_shift_cm": 16.8231257074121,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.82
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t01|e01",
+          "task_id": 1,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 118,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.1,
+            "swapped_with": "butter_1",
+            "target_obj": "cream_cheese_1",
+            "orig_xyz": [
+              0.0545,
+              -0.1029,
+              0.0089
+            ],
+            "placed_xyz": [
+              0.1458,
+              0.0301,
+              0.0089
+            ],
+            "settled_xyz": [
+              0.1458,
+              0.0301,
+              0.0089
+            ],
+            "applied_shift_cm": 16.132692868284977,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.13
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t02|e00",
+          "task_id": 2,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 157,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.2,
+            "swapped_with": "milk_1",
+            "target_obj": "salad_dressing_1",
+            "orig_xyz": [
+              0.05,
+              -0.1,
+              0.0727
+            ],
+            "placed_xyz": [
+              0.1472,
+              0.029,
+              0.0727
+            ],
+            "settled_xyz": [
+              0.1472,
+              0.029,
+              0.0727
+            ],
+            "applied_shift_cm": 16.15213903960501,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.15
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t02|e01",
+          "task_id": 2,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 130,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.1,
+            "swapped_with": "milk_1",
+            "target_obj": "salad_dressing_1",
+            "orig_xyz": [
+              0.05,
+              -0.1,
+              0.0727
+            ],
+            "placed_xyz": [
+              0.1508,
+              0.0253,
+              0.0727
+            ],
+            "settled_xyz": [
+              0.1508,
+              0.0253,
+              0.0727
+            ],
+            "applied_shift_cm": 16.08492843174272,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.08
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t03|e00",
+          "task_id": 3,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.2,
+            "swapped_with": "alphabet_soup_1",
+            "target_obj": "bbq_sauce_1",
+            "orig_xyz": [
+              0.0431,
+              -0.0901,
+              0.0546
+            ],
+            "placed_xyz": [
+              0.1509,
+              0.0302,
+              0.0546
+            ],
+            "settled_xyz": [
+              0.1509,
+              0.0302,
+              0.0546
+            ],
+            "applied_shift_cm": 16.15300363397873,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.15
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t03|e01",
+          "task_id": 3,
+          "ep_idx": 1,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.0,
+            "swapped_with": "alphabet_soup_1",
+            "target_obj": "bbq_sauce_1",
+            "orig_xyz": [
+              0.0482,
+              -0.1056,
+              0.0546
+            ],
+            "placed_xyz": [
+              0.1509,
+              0.0302,
+              0.0546
+            ],
+            "settled_xyz": [
+              0.1509,
+              0.0302,
+              0.0546
+            ],
+            "applied_shift_cm": 17.02489732117988,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 17.02
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t04|e00",
+          "task_id": 4,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 122,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.4,
+            "swapped_with": "milk_1",
+            "target_obj": "ketchup_1",
+            "orig_xyz": [
+              -0.12,
+              -0.24,
+              0.0724
+            ],
+            "placed_xyz": [
+              -0.1994,
+              -0.0849,
+              0.0724
+            ],
+            "settled_xyz": [
+              -0.1994,
+              -0.0849,
+              0.0724
+            ],
+            "applied_shift_cm": 17.421316467803184,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 15.31
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t04|e01",
+          "task_id": 4,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 103,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.5,
+            "swapped_with": "milk_1",
+            "target_obj": "ketchup_1",
+            "orig_xyz": [
+              -0.12,
+              -0.24,
+              0.0724
+            ],
+            "placed_xyz": [
+              -0.1961,
+              -0.082,
+              0.0724
+            ],
+            "settled_xyz": [
+              -0.1961,
+              -0.082,
+              0.0724
+            ],
+            "applied_shift_cm": 17.536697655531977,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.93
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t05|e00",
+          "task_id": 5,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.4,
+            "swapped_with": "chocolate_pudding_1",
+            "target_obj": "tomato_sauce_1",
+            "orig_xyz": [
+              0.0502,
+              -0.0999,
+              0.0384
+            ],
+            "placed_xyz": [
+              0.15,
+              0.03,
+              0.0384
+            ],
+            "settled_xyz": [
+              0.15,
+              0.03,
+              0.0384
+            ],
+            "applied_shift_cm": 16.381825703784834,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.38
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t05|e01",
+          "task_id": 5,
+          "ep_idx": 1,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.4,
+            "swapped_with": "chocolate_pudding_1",
+            "target_obj": "tomato_sauce_1",
+            "orig_xyz": [
+              0.0502,
+              -0.0999,
+              0.0384
+            ],
+            "placed_xyz": [
+              0.15,
+              0.03,
+              0.0384
+            ],
+            "settled_xyz": [
+              0.15,
+              0.03,
+              0.0384
+            ],
+            "applied_shift_cm": 16.381825703784834,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.38
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t06|e00",
+          "task_id": 6,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 121,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.3,
+            "swapped_with": "ketchup_1",
+            "target_obj": "butter_1",
+            "orig_xyz": [
+              -0.1196,
+              -0.2444,
+              0.0087
+            ],
+            "placed_xyz": [
+              -0.2,
+              -0.08,
+              0.0087
+            ],
+            "settled_xyz": [
+              -0.2,
+              -0.08,
+              0.0087
+            ],
+            "applied_shift_cm": 18.297462674902352,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.87
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t06|e01",
+          "task_id": 6,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 112,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.1,
+            "swapped_with": "ketchup_1",
+            "target_obj": "butter_1",
+            "orig_xyz": [
+              -0.1186,
+              -0.2417,
+              0.0087
+            ],
+            "placed_xyz": [
+              -0.2,
+              -0.08,
+              0.0087
+            ],
+            "settled_xyz": [
+              -0.2,
+              -0.08,
+              0.0087
+            ],
+            "applied_shift_cm": 18.102575771762375,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.87
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t07|e00",
+          "task_id": 7,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 114,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.4,
+            "swapped_with": "chocolate_pudding_1",
+            "target_obj": "milk_1",
+            "orig_xyz": [
+              -0.1172,
+              -0.2443,
+              0.0697
+            ],
+            "placed_xyz": [
+              -0.2,
+              -0.08,
+              0.0697
+            ],
+            "settled_xyz": [
+              -0.2,
+              -0.08,
+              0.0697
+            ],
+            "applied_shift_cm": 18.399826453290608,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.88
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t07|e01",
+          "task_id": 7,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 104,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 18.3,
+            "swapped_with": "chocolate_pudding_1",
+            "target_obj": "milk_1",
+            "orig_xyz": [
+              -0.1198,
+              -0.244,
+              0.0697
+            ],
+            "placed_xyz": [
+              -0.2,
+              -0.08,
+              0.0697
+            ],
+            "settled_xyz": [
+              -0.2,
+              -0.08,
+              0.0697
+            ],
+            "applied_shift_cm": 18.26016008885223,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 14.88
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t08|e00",
+          "task_id": 8,
+          "ep_idx": 0,
+          "success": true,
+          "steps": 119,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.9,
+            "swapped_with": "alphabet_soup_1",
+            "target_obj": "chocolate_pudding_1",
+            "orig_xyz": [
+              -0.12,
+              -0.24,
+              0.0131
+            ],
+            "placed_xyz": [
+              -0.1991,
+              -0.0798,
+              0.0131
+            ],
+            "settled_xyz": [
+              -0.1991,
+              -0.0798,
+              0.0131
+            ],
+            "applied_shift_cm": 17.86783193345218,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 15.42
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t08|e01",
+          "task_id": 8,
+          "ep_idx": 1,
+          "success": true,
+          "steps": 131,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 17.9,
+            "swapped_with": "alphabet_soup_1",
+            "target_obj": "chocolate_pudding_1",
+            "orig_xyz": [
+              -0.12,
+              -0.24,
+              0.0131
+            ],
+            "placed_xyz": [
+              -0.1991,
+              -0.0798,
+              0.0131
+            ],
+            "settled_xyz": [
+              -0.1991,
+              -0.0798,
+              0.0131
+            ],
+            "applied_shift_cm": 17.867831933452177,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 15.79
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t09|e00",
+          "task_id": 9,
+          "ep_idx": 0,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.4,
+            "swapped_with": "ketchup_1",
+            "target_obj": "orange_juice_1",
+            "orig_xyz": [
+              0.05,
+              -0.1,
+              0.0697
+            ],
+            "placed_xyz": [
+              0.15,
+              0.03,
+              0.0697
+            ],
+            "settled_xyz": [
+              0.15,
+              0.03,
+              0.0697
+            ],
+            "applied_shift_cm": 16.401714554402854,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.4
+          }
+        },
+        {
+          "ep_key": "libero_object_s04|t09|e01",
+          "task_id": 9,
+          "ep_idx": 1,
+          "success": false,
+          "steps": 280,
+          "pert_meta": {
+            "regime": "s04_swap",
+            "requested_shift_cm": 16.4,
+            "swapped_with": "ketchup_1",
+            "target_obj": "orange_juice_1",
+            "orig_xyz": [
+              0.05,
+              -0.1,
+              0.0697
+            ],
+            "placed_xyz": [
+              0.15,
+              0.03,
+              0.0697
+            ],
+            "settled_xyz": [
+              0.15,
+              0.03,
+              0.0697
+            ],
+            "applied_shift_cm": 16.40171455440285,
+            "settle_xy_bounce_cm": 0.0,
+            "settle_dz_cm": 0.0,
+            "max_other_dz_cm": 0.0,
+            "min_clearance_cm": 16.4
+          }
+        }
+      ]
+    }
+  },
+  "gate_a_audit": {
+    "pooled_ppo_vs_sft": {
+      "n": 60,
+      "sr_pct": 86.67,
+      "ref_sr_pct": 88.33,
+      "delta_pp": -1.67,
+      "wins": 2,
+      "losses": 3,
+      "mcnemar_p": 1.0
+    },
+    "per_regime_ppo_vs_sft": {
+      "libero_10": {
+        "n": 20,
+        "sr_pct": 90.0,
+        "ref_sr_pct": 95.0,
+        "delta_pp": -5.0,
+        "wins": 0,
+        "losses": 1,
+        "mcnemar_p": 1.0
+      },
+      "libero_90": {
+        "n": 20,
+        "sr_pct": 100.0,
+        "ref_sr_pct": 95.0,
+        "delta_pp": 5.0,
+        "wins": 1,
+        "losses": 0,
+        "mcnemar_p": 1.0
+      },
+      "libero_object_s04": {
+        "n": 20,
+        "sr_pct": 70.0,
+        "ref_sr_pct": 75.0,
+        "delta_pp": -5.0,
+        "wins": 1,
+        "losses": 2,
+        "mcnemar_p": 1.0
+      }
+    },
+    "max_regime_gap_pp": 5.0,
+    "threshold_pp": 15.0,
+    "passed": false
+  },
+  "verdict": "GATE_A_NARROW_GAP_SWITCH_TO_FEWSHOT_PAIR"
+}
