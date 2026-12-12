@@ -1069,13 +1069,14 @@
       "sac_status": "STOP_FALSIFIED_VETO4",
       "evidence_level": "L0_FALSIFIED",
       "core_thesis": "试图利用基座/腕部双相机物理时间尺度不对称，在零重训条件下冻结基座视角 KV 以加速 3.3B π0.5 推理",
-      "key_metrics": "P86 (3.3B π0.5 FP32): Part1 Amdahl 提速 1.596×/2.272×，但闭环 SR 从 Vanilla-DenseTrim 91.7% 跌至 BlockCausal-K1 83.3% (-8.3 pp)，SlowBase-FastWrist K=8 暴跌至 12.5% (-79.2 pp, p=4e-6)",
-      "latest_metrics": "P86 (28m 熔断止损): Vanilla-DenseTrim 91.7% → BlockCausal-K1 83.3% (-8.3 pp) → SlowBase-FastWrist K=8 12.5% (-79.2 pp, p=4e-6)，已立刻释卡交棒 P87/P88",
-      "sac_flags": "双向 PaliGemma 视觉前缀无法无损切块因果或跨帧冻结基座视角 KV，已按 28m 熔断止损归档 FALS-22",
+      "key_metrics": "P86 (p83_w201_asym_cam_kv.json, 3.3B RLinf-Pi05-130-SFT FP32): Part1 K=8 vs Vanilla-DenseTrim 提速 1.306x/1.549x/1.656x (NFE=10/3/2, max_abs_diff=2.384e-7); Part2 n=24 CRN 闭环 Vanilla 91.67% (22/24) -> BlockCausal-K1 83.33% (20/24, p=0.625) -> SlowBase-FastWrist K=8 12.50% (3/24, -79.17pp, 19W/0L, p=3.81e-6)",
+      "latest_metrics": "SAC逐局盲核: Vanilla 91.67%(22/24) -> BlockCausal-K1 83.33%(20/24, p=0.625) -> SlowBase K=8 12.50%(3/24, -79.17pp, 19W/0L, p=3.81e-6); 正式墙钟提速 1.306x/1.549x/1.656x",
+      "sac_flags": "discrete_state_input=False 的双摄 VLA 以第三视角作唯一全局视觉本体闭环反馈，禁止跨多周期冻结第三视角 KV (VETO4_NO_VANILLA_GAIN)",
       "minimal_fix": "已归档 FALS-22，避开跨帧冻结相机 KV 雷区",
       "budget_cny": "已耗 ~¥1.3（28m 熔断止损）",
       "artifacts": [
-        "docs/FALSIFICATION_LESSONS.md"
+        "experiments/w201_asym_cam_kv/results/p83_w201_asym_cam_kv.json",
+        "experiments/w201_asym_cam_kv/results/summary_p86_falsified.md"
       ]
     }
   ],
