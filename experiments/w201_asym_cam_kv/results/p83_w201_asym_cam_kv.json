@@ -1,0 +1,1132 @@
+{
+  "experiment": "P83_W201_ASYM_CAM_KV_PILOT",
+  "smoke": false,
+  "timestamp_start": "2026-12-12 13:55:22",
+  "audit": {
+    "ckpt_dir": "/root/gpufree-data/contrarian_2026/vlarl01_cikl_semantic/checkpoints/rlinf_pi05_libero130_sft",
+    "runtime_dtype": "torch.float32",
+    "action_horizon": 10,
+    "num_steps": 10,
+    "missing_keys": [],
+    "unexpected_keys": []
+  },
+  "part1_profiling": {
+    "equivalence_full_vs_dense_trim": {
+      "max_abs_diff": 2.384185791015625e-07,
+      "mean_abs_diff": 7.493155607107838e-08
+    },
+    "regimes": {
+      "nfe10": {
+        "vanilla_full": {
+          "embed_ms": 34.387,
+          "prefill_ms": 133.309,
+          "denoise_ms": 110.797,
+          "total_ms": 278.493
+        },
+        "vanilla_dense_trim": {
+          "embed_ms": 23.326,
+          "prefill_ms": 83.574,
+          "denoise_ms": 109.719,
+          "total_ms": 216.619
+        },
+        "base_only": {
+          "embed_ms": 11.915,
+          "prefill_ms": 45.558,
+          "denoise_ms": 109.987,
+          "total_ms": 167.46
+        },
+        "asym_kv_refresh_step": {
+          "is_refresh": 1.0,
+          "embed_plus_refresh_ms": 73.328,
+          "inc_prefill_ms": 41.067,
+          "denoise_ms": 108.919,
+          "total_ms": 223.314
+        },
+        "asym_kv_hit_step": {
+          "is_refresh": 0.0,
+          "embed_plus_refresh_ms": 11.881,
+          "inc_prefill_ms": 37.176,
+          "denoise_ms": 108.56,
+          "total_ms": 157.617
+        },
+        "amortized_K4_ms": 174.041,
+        "amortized_K8_ms": 165.829,
+        "amortized_Kinf_ms": 157.617,
+        "speedup_K4_vs_dense_trim": 1.245,
+        "speedup_K8_vs_dense_trim": 1.306,
+        "speedup_Kinf_vs_dense_trim": 1.374,
+        "speedup_K8_vs_vanilla_full": 1.679,
+        "prefill_share_of_dense_trim_pct": 49.35
+      },
+      "nfe3": {
+        "vanilla_full": {
+          "embed_ms": 38.583,
+          "prefill_ms": 136.273,
+          "denoise_ms": 33.122,
+          "total_ms": 207.978
+        },
+        "vanilla_dense_trim": {
+          "embed_ms": 26.957,
+          "prefill_ms": 85.403,
+          "denoise_ms": 33.149,
+          "total_ms": 145.509
+        },
+        "base_only": {
+          "embed_ms": 13.993,
+          "prefill_ms": 46.958,
+          "denoise_ms": 33.139,
+          "total_ms": 94.09
+        },
+        "asym_kv_refresh_step": {
+          "is_refresh": 1.0,
+          "embed_plus_refresh_ms": 76.846,
+          "inc_prefill_ms": 41.468,
+          "denoise_ms": 32.866,
+          "total_ms": 151.18
+        },
+        "asym_kv_hit_step": {
+          "is_refresh": 0.0,
+          "embed_plus_refresh_ms": 13.785,
+          "inc_prefill_ms": 38.347,
+          "denoise_ms": 33.6,
+          "total_ms": 85.732
+        },
+        "amortized_K4_ms": 102.094,
+        "amortized_K8_ms": 93.913,
+        "amortized_Kinf_ms": 85.732,
+        "speedup_K4_vs_dense_trim": 1.425,
+        "speedup_K8_vs_dense_trim": 1.549,
+        "speedup_Kinf_vs_dense_trim": 1.697,
+        "speedup_K8_vs_vanilla_full": 2.215,
+        "prefill_share_of_dense_trim_pct": 77.22
+      },
+      "nfe2": {
+        "vanilla_full": {
+          "embed_ms": 41.212,
+          "prefill_ms": 137.733,
+          "denoise_ms": 22.376,
+          "total_ms": 201.322
+        },
+        "vanilla_dense_trim": {
+          "embed_ms": 30.466,
+          "prefill_ms": 87.335,
+          "denoise_ms": 22.242,
+          "total_ms": 140.044
+        },
+        "base_only": {
+          "embed_ms": 15.109,
+          "prefill_ms": 47.991,
+          "denoise_ms": 22.456,
+          "total_ms": 85.556
+        },
+        "asym_kv_refresh_step": {
+          "is_refresh": 1.0,
+          "embed_plus_refresh_ms": 78.812,
+          "inc_prefill_ms": 41.889,
+          "denoise_ms": 21.871,
+          "total_ms": 142.573
+        },
+        "asym_kv_hit_step": {
+          "is_refresh": 0.0,
+          "embed_plus_refresh_ms": 14.747,
+          "inc_prefill_ms": 39.345,
+          "denoise_ms": 22.162,
+          "total_ms": 76.255
+        },
+        "amortized_K4_ms": 92.834,
+        "amortized_K8_ms": 84.545,
+        "amortized_Kinf_ms": 76.255,
+        "speedup_K4_vs_dense_trim": 1.509,
+        "speedup_K8_vs_dense_trim": 1.656,
+        "speedup_Kinf_vs_dense_trim": 1.837,
+        "speedup_K8_vs_vanilla_full": 2.381,
+        "prefill_share_of_dense_trim_pct": 84.12
+      }
+    },
+    "amdahl_gate": {
+      "nfe10_k8_speedup_vs_dense_trim": 1.306,
+      "nfe2_k8_speedup_vs_dense_trim": 1.656,
+      "pass_ge_1_35x_either_regime": true
+    }
+  },
+  "part2_methods": {
+    "vanilla_dense_trim_rep5": {
+      "method": "vanilla_dense_trim_rep5",
+      "replan_steps": 5,
+      "n_episodes": 24,
+      "success_count": 22,
+      "success_rate": 0.916667,
+      "mean_infer_ms": 224.856,
+      "mean_infer_ms_per_ctrl_step": 45.985,
+      "elapsed_s": 283.24,
+      "per_suite": {
+        "libero_spatial": {
+          "n": 6,
+          "success_rate": 0.833333,
+          "mean_infer_ms": 225.696,
+          "infer_ms_per_ctrl_step": 46.156
+        },
+        "libero_object": {
+          "n": 6,
+          "success_rate": 0.833333,
+          "mean_infer_ms": 224.84,
+          "infer_ms_per_ctrl_step": 45.991
+        },
+        "libero_goal": {
+          "n": 6,
+          "success_rate": 1.0,
+          "mean_infer_ms": 222.691,
+          "infer_ms_per_ctrl_step": 45.974
+        },
+        "libero_10": {
+          "n": 6,
+          "success_rate": 1.0,
+          "mean_infer_ms": 226.196,
+          "infer_ms_per_ctrl_step": 45.82
+        }
+      },
+      "episodes": [
+        {
+          "pair_id": "libero_spatial|t00|e00",
+          "suite": "libero_spatial",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 72,
+          "n_replans": 15,
+          "mean_infer_ms": 226.305,
+          "infer_ms_per_ctrl_step": 47.147,
+          "elapsed_s": 4.83
+        },
+        {
+          "pair_id": "libero_spatial|t01|e00",
+          "suite": "libero_spatial",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 124,
+          "n_replans": 25,
+          "mean_infer_ms": 226.075,
+          "infer_ms_per_ctrl_step": 45.58,
+          "elapsed_s": 8.01
+        },
+        {
+          "pair_id": "libero_spatial|t02|e00",
+          "suite": "libero_spatial",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 88,
+          "n_replans": 18,
+          "mean_infer_ms": 224.053,
+          "infer_ms_per_ctrl_step": 45.829,
+          "elapsed_s": 5.77
+        },
+        {
+          "pair_id": "libero_spatial|t03|e00",
+          "suite": "libero_spatial",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 86,
+          "n_replans": 18,
+          "mean_infer_ms": 226.916,
+          "infer_ms_per_ctrl_step": 47.494,
+          "elapsed_s": 5.84
+        },
+        {
+          "pair_id": "libero_spatial|t04|e00",
+          "suite": "libero_spatial",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 187,
+          "n_replans": 38,
+          "mean_infer_ms": 225.428,
+          "infer_ms_per_ctrl_step": 45.809,
+          "elapsed_s": 12.39
+        },
+        {
+          "pair_id": "libero_spatial|t05|e00",
+          "suite": "libero_spatial",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 220,
+          "n_replans": 44,
+          "mean_infer_ms": 225.396,
+          "infer_ms_per_ctrl_step": 45.079,
+          "elapsed_s": 14.43
+        },
+        {
+          "pair_id": "libero_object|t00|e00",
+          "suite": "libero_object",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 180,
+          "n_replans": 37,
+          "mean_infer_ms": 224.943,
+          "infer_ms_per_ctrl_step": 46.238,
+          "elapsed_s": 11.07
+        },
+        {
+          "pair_id": "libero_object|t01|e00",
+          "suite": "libero_object",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 173,
+          "n_replans": 35,
+          "mean_infer_ms": 226.03,
+          "infer_ms_per_ctrl_step": 45.729,
+          "elapsed_s": 10.23
+        },
+        {
+          "pair_id": "libero_object|t02|e00",
+          "suite": "libero_object",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 121,
+          "n_replans": 25,
+          "mean_infer_ms": 224.972,
+          "infer_ms_per_ctrl_step": 46.482,
+          "elapsed_s": 7.4
+        },
+        {
+          "pair_id": "libero_object|t03|e00",
+          "suite": "libero_object",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 116,
+          "n_replans": 24,
+          "mean_infer_ms": 226.301,
+          "infer_ms_per_ctrl_step": 46.821,
+          "elapsed_s": 7.07
+        },
+        {
+          "pair_id": "libero_object|t04|e00",
+          "suite": "libero_object",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 280,
+          "n_replans": 56,
+          "mean_infer_ms": 223.004,
+          "infer_ms_per_ctrl_step": 44.601,
+          "elapsed_s": 15.8
+        },
+        {
+          "pair_id": "libero_object|t05|e00",
+          "suite": "libero_object",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 136,
+          "n_replans": 28,
+          "mean_infer_ms": 223.792,
+          "infer_ms_per_ctrl_step": 46.075,
+          "elapsed_s": 8.18
+        },
+        {
+          "pair_id": "libero_goal|t00|e00",
+          "suite": "libero_goal",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 142,
+          "n_replans": 29,
+          "mean_infer_ms": 222.126,
+          "infer_ms_per_ctrl_step": 45.364,
+          "elapsed_s": 8.29
+        },
+        {
+          "pair_id": "libero_goal|t01|e00",
+          "suite": "libero_goal",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 88,
+          "n_replans": 18,
+          "mean_infer_ms": 221.075,
+          "infer_ms_per_ctrl_step": 45.22,
+          "elapsed_s": 5.24
+        },
+        {
+          "pair_id": "libero_goal|t02|e00",
+          "suite": "libero_goal",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 80,
+          "n_replans": 17,
+          "mean_infer_ms": 222.565,
+          "infer_ms_per_ctrl_step": 47.295,
+          "elapsed_s": 4.97
+        },
+        {
+          "pair_id": "libero_goal|t03|e00",
+          "suite": "libero_goal",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 171,
+          "n_replans": 35,
+          "mean_infer_ms": 226.378,
+          "infer_ms_per_ctrl_step": 46.335,
+          "elapsed_s": 10.39
+        },
+        {
+          "pair_id": "libero_goal|t04|e00",
+          "suite": "libero_goal",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 85,
+          "n_replans": 18,
+          "mean_infer_ms": 222.202,
+          "infer_ms_per_ctrl_step": 47.054,
+          "elapsed_s": 5.19
+        },
+        {
+          "pair_id": "libero_goal|t05|e00",
+          "suite": "libero_goal",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 204,
+          "n_replans": 41,
+          "mean_infer_ms": 221.798,
+          "infer_ms_per_ctrl_step": 44.577,
+          "elapsed_s": 11.88
+        },
+        {
+          "pair_id": "libero_10|t00|e00",
+          "suite": "libero_10",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 280,
+          "n_replans": 57,
+          "mean_infer_ms": 220.228,
+          "infer_ms_per_ctrl_step": 44.832,
+          "elapsed_s": 16.76
+        },
+        {
+          "pair_id": "libero_10|t01|e00",
+          "suite": "libero_10",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 238,
+          "n_replans": 48,
+          "mean_infer_ms": 232.815,
+          "infer_ms_per_ctrl_step": 46.954,
+          "elapsed_s": 14.75
+        },
+        {
+          "pair_id": "libero_10|t02|e00",
+          "suite": "libero_10",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 251,
+          "n_replans": 51,
+          "mean_infer_ms": 231.259,
+          "infer_ms_per_ctrl_step": 46.989,
+          "elapsed_s": 14.5
+        },
+        {
+          "pair_id": "libero_10|t03|e00",
+          "suite": "libero_10",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 222,
+          "n_replans": 45,
+          "mean_infer_ms": 221.642,
+          "infer_ms_per_ctrl_step": 44.927,
+          "elapsed_s": 12.5
+        },
+        {
+          "pair_id": "libero_10|t04|e00",
+          "suite": "libero_10",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 246,
+          "n_replans": 50,
+          "mean_infer_ms": 227.958,
+          "infer_ms_per_ctrl_step": 46.333,
+          "elapsed_s": 14.72
+        },
+        {
+          "pair_id": "libero_10|t05|e00",
+          "suite": "libero_10",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 194,
+          "n_replans": 39,
+          "mean_infer_ms": 223.276,
+          "infer_ms_per_ctrl_step": 44.885,
+          "elapsed_s": 10.51
+        }
+      ]
+    },
+    "ablation_blockcausal_K1": {
+      "method": "ablation_blockcausal_K1",
+      "replan_steps": 5,
+      "n_episodes": 24,
+      "success_count": 20,
+      "success_rate": 0.833333,
+      "mean_infer_ms": 231.231,
+      "mean_infer_ms_per_ctrl_step": 46.922,
+      "elapsed_s": 318.12,
+      "per_suite": {
+        "libero_spatial": {
+          "n": 6,
+          "success_rate": 1.0,
+          "mean_infer_ms": 235.098,
+          "infer_ms_per_ctrl_step": 48.538
+        },
+        "libero_object": {
+          "n": 6,
+          "success_rate": 0.833333,
+          "mean_infer_ms": 231.116,
+          "infer_ms_per_ctrl_step": 46.529
+        },
+        "libero_goal": {
+          "n": 6,
+          "success_rate": 0.666667,
+          "mean_infer_ms": 228.572,
+          "infer_ms_per_ctrl_step": 46.224
+        },
+        "libero_10": {
+          "n": 6,
+          "success_rate": 0.833333,
+          "mean_infer_ms": 230.139,
+          "infer_ms_per_ctrl_step": 46.398
+        }
+      },
+      "episodes": [
+        {
+          "pair_id": "libero_spatial|t00|e00",
+          "suite": "libero_spatial",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 76,
+          "n_replans": 16,
+          "mean_infer_ms": 233.186,
+          "infer_ms_per_ctrl_step": 49.092,
+          "elapsed_s": 5.22
+        },
+        {
+          "pair_id": "libero_spatial|t01|e00",
+          "suite": "libero_spatial",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 120,
+          "n_replans": 25,
+          "mean_infer_ms": 230.343,
+          "infer_ms_per_ctrl_step": 47.988,
+          "elapsed_s": 8.11
+        },
+        {
+          "pair_id": "libero_spatial|t02|e00",
+          "suite": "libero_spatial",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 94,
+          "n_replans": 19,
+          "mean_infer_ms": 237.143,
+          "infer_ms_per_ctrl_step": 47.933,
+          "elapsed_s": 6.33
+        },
+        {
+          "pair_id": "libero_spatial|t03|e00",
+          "suite": "libero_spatial",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 87,
+          "n_replans": 18,
+          "mean_infer_ms": 236.918,
+          "infer_ms_per_ctrl_step": 49.018,
+          "elapsed_s": 6.11
+        },
+        {
+          "pair_id": "libero_spatial|t04|e00",
+          "suite": "libero_spatial",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 184,
+          "n_replans": 37,
+          "mean_infer_ms": 239.529,
+          "infer_ms_per_ctrl_step": 48.166,
+          "elapsed_s": 12.68
+        },
+        {
+          "pair_id": "libero_spatial|t05|e00",
+          "suite": "libero_spatial",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 100,
+          "n_replans": 21,
+          "mean_infer_ms": 233.468,
+          "infer_ms_per_ctrl_step": 49.028,
+          "elapsed_s": 6.96
+        },
+        {
+          "pair_id": "libero_object|t00|e00",
+          "suite": "libero_object",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 138,
+          "n_replans": 28,
+          "mean_infer_ms": 231.018,
+          "infer_ms_per_ctrl_step": 46.873,
+          "elapsed_s": 8.42
+        },
+        {
+          "pair_id": "libero_object|t01|e00",
+          "suite": "libero_object",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 199,
+          "n_replans": 40,
+          "mean_infer_ms": 239.33,
+          "infer_ms_per_ctrl_step": 48.107,
+          "elapsed_s": 12.5
+        },
+        {
+          "pair_id": "libero_object|t02|e00",
+          "suite": "libero_object",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 124,
+          "n_replans": 25,
+          "mean_infer_ms": 227.735,
+          "infer_ms_per_ctrl_step": 45.914,
+          "elapsed_s": 7.37
+        },
+        {
+          "pair_id": "libero_object|t03|e00",
+          "suite": "libero_object",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 134,
+          "n_replans": 27,
+          "mean_infer_ms": 230.348,
+          "infer_ms_per_ctrl_step": 46.413,
+          "elapsed_s": 7.96
+        },
+        {
+          "pair_id": "libero_object|t04|e00",
+          "suite": "libero_object",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 280,
+          "n_replans": 56,
+          "mean_infer_ms": 229.829,
+          "infer_ms_per_ctrl_step": 45.966,
+          "elapsed_s": 16.83
+        },
+        {
+          "pair_id": "libero_object|t05|e00",
+          "suite": "libero_object",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 214,
+          "n_replans": 43,
+          "mean_infer_ms": 228.437,
+          "infer_ms_per_ctrl_step": 45.901,
+          "elapsed_s": 12.81
+        },
+        {
+          "pair_id": "libero_goal|t00|e00",
+          "suite": "libero_goal",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 128,
+          "n_replans": 26,
+          "mean_infer_ms": 228.318,
+          "infer_ms_per_ctrl_step": 46.377,
+          "elapsed_s": 7.55
+        },
+        {
+          "pair_id": "libero_goal|t01|e00",
+          "suite": "libero_goal",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 107,
+          "n_replans": 22,
+          "mean_infer_ms": 227.988,
+          "infer_ms_per_ctrl_step": 46.876,
+          "elapsed_s": 6.56
+        },
+        {
+          "pair_id": "libero_goal|t02|e00",
+          "suite": "libero_goal",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 79,
+          "n_replans": 16,
+          "mean_infer_ms": 228.005,
+          "infer_ms_per_ctrl_step": 46.178,
+          "elapsed_s": 4.78
+        },
+        {
+          "pair_id": "libero_goal|t03|e00",
+          "suite": "libero_goal",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 300,
+          "n_replans": 60,
+          "mean_infer_ms": 225.118,
+          "infer_ms_per_ctrl_step": 45.024,
+          "elapsed_s": 17.2
+        },
+        {
+          "pair_id": "libero_goal|t04|e00",
+          "suite": "libero_goal",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 94,
+          "n_replans": 19,
+          "mean_infer_ms": 230.001,
+          "infer_ms_per_ctrl_step": 46.49,
+          "elapsed_s": 5.73
+        },
+        {
+          "pair_id": "libero_goal|t05|e00",
+          "suite": "libero_goal",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 300,
+          "n_replans": 60,
+          "mean_infer_ms": 232.004,
+          "infer_ms_per_ctrl_step": 46.401,
+          "elapsed_s": 18.17
+        },
+        {
+          "pair_id": "libero_10|t00|e00",
+          "suite": "libero_10",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 287,
+          "n_replans": 58,
+          "mean_infer_ms": 229.905,
+          "infer_ms_per_ctrl_step": 46.462,
+          "elapsed_s": 17.56
+        },
+        {
+          "pair_id": "libero_10|t01|e00",
+          "suite": "libero_10",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 268,
+          "n_replans": 54,
+          "mean_infer_ms": 229.458,
+          "infer_ms_per_ctrl_step": 46.234,
+          "elapsed_s": 16.19
+        },
+        {
+          "pair_id": "libero_10|t02|e00",
+          "suite": "libero_10",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 520,
+          "n_replans": 104,
+          "mean_infer_ms": 232.747,
+          "infer_ms_per_ctrl_step": 46.549,
+          "elapsed_s": 29.59
+        },
+        {
+          "pair_id": "libero_10|t03|e00",
+          "suite": "libero_10",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 270,
+          "n_replans": 55,
+          "mean_infer_ms": 230.924,
+          "infer_ms_per_ctrl_step": 47.04,
+          "elapsed_s": 15.85
+        },
+        {
+          "pair_id": "libero_10|t04|e00",
+          "suite": "libero_10",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 303,
+          "n_replans": 61,
+          "mean_infer_ms": 231.62,
+          "infer_ms_per_ctrl_step": 46.63,
+          "elapsed_s": 18.01
+        },
+        {
+          "pair_id": "libero_10|t05|e00",
+          "suite": "libero_10",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 189,
+          "n_replans": 38,
+          "mean_infer_ms": 226.178,
+          "infer_ms_per_ctrl_step": 45.475,
+          "elapsed_s": 10.35
+        }
+      ]
+    },
+    "ours_slowbase_fastwrist_K8": {
+      "method": "ours_slowbase_fastwrist_K8",
+      "replan_steps": 5,
+      "n_episodes": 24,
+      "success_count": 3,
+      "success_rate": 0.125,
+      "mean_infer_ms": 174.991,
+      "mean_infer_ms_per_ctrl_step": 35.064,
+      "elapsed_s": 422.88,
+      "per_suite": {
+        "libero_spatial": {
+          "n": 6,
+          "success_rate": 0.166667,
+          "mean_infer_ms": 171.493,
+          "infer_ms_per_ctrl_step": 34.326
+        },
+        "libero_object": {
+          "n": 6,
+          "success_rate": 0.0,
+          "mean_infer_ms": 177.09,
+          "infer_ms_per_ctrl_step": 35.418
+        },
+        "libero_goal": {
+          "n": 6,
+          "success_rate": 0.166667,
+          "mean_infer_ms": 174.899,
+          "infer_ms_per_ctrl_step": 35.182
+        },
+        "libero_10": {
+          "n": 6,
+          "success_rate": 0.166667,
+          "mean_infer_ms": 176.482,
+          "infer_ms_per_ctrl_step": 35.332
+        }
+      },
+      "episodes": [
+        {
+          "pair_id": "libero_spatial|t00|e00",
+          "suite": "libero_spatial",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 209,
+          "n_replans": 42,
+          "mean_infer_ms": 170.637,
+          "infer_ms_per_ctrl_step": 34.291,
+          "elapsed_s": 10.79
+        },
+        {
+          "pair_id": "libero_spatial|t01|e00",
+          "suite": "libero_spatial",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 220,
+          "n_replans": 44,
+          "mean_infer_ms": 170.552,
+          "infer_ms_per_ctrl_step": 34.11,
+          "elapsed_s": 11.51
+        },
+        {
+          "pair_id": "libero_spatial|t02|e00",
+          "suite": "libero_spatial",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 220,
+          "n_replans": 44,
+          "mean_infer_ms": 170.337,
+          "infer_ms_per_ctrl_step": 34.067,
+          "elapsed_s": 11.35
+        },
+        {
+          "pair_id": "libero_spatial|t03|e00",
+          "suite": "libero_spatial",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 220,
+          "n_replans": 44,
+          "mean_infer_ms": 172.897,
+          "infer_ms_per_ctrl_step": 34.579,
+          "elapsed_s": 11.62
+        },
+        {
+          "pair_id": "libero_spatial|t04|e00",
+          "suite": "libero_spatial",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 220,
+          "n_replans": 44,
+          "mean_infer_ms": 171.765,
+          "infer_ms_per_ctrl_step": 34.353,
+          "elapsed_s": 12.02
+        },
+        {
+          "pair_id": "libero_spatial|t05|e00",
+          "suite": "libero_spatial",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 220,
+          "n_replans": 44,
+          "mean_infer_ms": 172.772,
+          "infer_ms_per_ctrl_step": 34.554,
+          "elapsed_s": 11.72
+        },
+        {
+          "pair_id": "libero_object|t00|e00",
+          "suite": "libero_object",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 280,
+          "n_replans": 56,
+          "mean_infer_ms": 176.886,
+          "infer_ms_per_ctrl_step": 35.377,
+          "elapsed_s": 13.52
+        },
+        {
+          "pair_id": "libero_object|t01|e00",
+          "suite": "libero_object",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 280,
+          "n_replans": 56,
+          "mean_infer_ms": 170.952,
+          "infer_ms_per_ctrl_step": 34.19,
+          "elapsed_s": 12.99
+        },
+        {
+          "pair_id": "libero_object|t02|e00",
+          "suite": "libero_object",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 280,
+          "n_replans": 56,
+          "mean_infer_ms": 177.735,
+          "infer_ms_per_ctrl_step": 35.547,
+          "elapsed_s": 13.69
+        },
+        {
+          "pair_id": "libero_object|t03|e00",
+          "suite": "libero_object",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 280,
+          "n_replans": 56,
+          "mean_infer_ms": 181.436,
+          "infer_ms_per_ctrl_step": 36.287,
+          "elapsed_s": 14.03
+        },
+        {
+          "pair_id": "libero_object|t04|e00",
+          "suite": "libero_object",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 280,
+          "n_replans": 56,
+          "mean_infer_ms": 178.307,
+          "infer_ms_per_ctrl_step": 35.661,
+          "elapsed_s": 13.62
+        },
+        {
+          "pair_id": "libero_object|t05|e00",
+          "suite": "libero_object",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 280,
+          "n_replans": 56,
+          "mean_infer_ms": 177.222,
+          "infer_ms_per_ctrl_step": 35.444,
+          "elapsed_s": 13.86
+        },
+        {
+          "pair_id": "libero_goal|t00|e00",
+          "suite": "libero_goal",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 300,
+          "n_replans": 60,
+          "mean_infer_ms": 179.488,
+          "infer_ms_per_ctrl_step": 35.898,
+          "elapsed_s": 14.98
+        },
+        {
+          "pair_id": "libero_goal|t01|e00",
+          "suite": "libero_goal",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 300,
+          "n_replans": 60,
+          "mean_infer_ms": 175.979,
+          "infer_ms_per_ctrl_step": 35.196,
+          "elapsed_s": 14.59
+        },
+        {
+          "pair_id": "libero_goal|t02|e00",
+          "suite": "libero_goal",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 145,
+          "n_replans": 30,
+          "mean_infer_ms": 175.87,
+          "infer_ms_per_ctrl_step": 36.387,
+          "elapsed_s": 7.36
+        },
+        {
+          "pair_id": "libero_goal|t03|e00",
+          "suite": "libero_goal",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 300,
+          "n_replans": 60,
+          "mean_infer_ms": 172.098,
+          "infer_ms_per_ctrl_step": 34.42,
+          "elapsed_s": 14.16
+        },
+        {
+          "pair_id": "libero_goal|t04|e00",
+          "suite": "libero_goal",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 300,
+          "n_replans": 60,
+          "mean_infer_ms": 173.066,
+          "infer_ms_per_ctrl_step": 34.613,
+          "elapsed_s": 14.32
+        },
+        {
+          "pair_id": "libero_goal|t05|e00",
+          "suite": "libero_goal",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 300,
+          "n_replans": 60,
+          "mean_infer_ms": 172.892,
+          "infer_ms_per_ctrl_step": 34.578,
+          "elapsed_s": 15.14
+        },
+        {
+          "pair_id": "libero_10|t00|e00",
+          "suite": "libero_10",
+          "task_id": 0,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 520,
+          "n_replans": 104,
+          "mean_infer_ms": 172.377,
+          "infer_ms_per_ctrl_step": 34.475,
+          "elapsed_s": 25.34
+        },
+        {
+          "pair_id": "libero_10|t01|e00",
+          "suite": "libero_10",
+          "task_id": 1,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 520,
+          "n_replans": 104,
+          "mean_infer_ms": 171.791,
+          "infer_ms_per_ctrl_step": 34.358,
+          "elapsed_s": 25.23
+        },
+        {
+          "pair_id": "libero_10|t02|e00",
+          "suite": "libero_10",
+          "task_id": 2,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 520,
+          "n_replans": 104,
+          "mean_infer_ms": 170.392,
+          "infer_ms_per_ctrl_step": 34.078,
+          "elapsed_s": 23.04
+        },
+        {
+          "pair_id": "libero_10|t03|e00",
+          "suite": "libero_10",
+          "task_id": 3,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 520,
+          "n_replans": 104,
+          "mean_infer_ms": 181.066,
+          "infer_ms_per_ctrl_step": 36.213,
+          "elapsed_s": 25.49
+        },
+        {
+          "pair_id": "libero_10|t04|e00",
+          "suite": "libero_10",
+          "task_id": 4,
+          "episode_idx": 0,
+          "success": true,
+          "ctrl_steps": 517,
+          "n_replans": 104,
+          "mean_infer_ms": 182.981,
+          "infer_ms_per_ctrl_step": 36.809,
+          "elapsed_s": 26.29
+        },
+        {
+          "pair_id": "libero_10|t05|e00",
+          "suite": "libero_10",
+          "task_id": 5,
+          "episode_idx": 0,
+          "success": false,
+          "ctrl_steps": 520,
+          "n_replans": 104,
+          "mean_infer_ms": 180.284,
+          "infer_ms_per_ctrl_step": 36.057,
+          "elapsed_s": 23.7
+        }
+      ]
+    }
+  }
+}

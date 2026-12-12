@@ -28,6 +28,27 @@
 
 ---
 
-## 候选 W2-02（次推备选，`VIEW-SHOCK`）：第三视角场景快捷键主导 VLA 反事实失明
+## 候选 W2-06（⛔ `P94` 实证证伪止损归档，`SEC: Spatial-Event Clocking`）
 
-- **切口**：针对 `P81` 实测 3.3B `Pi0.5` 在官方 `LIBERO-CF` 仅 `30–50%`（`B.Succ 30–32%`）的硬痛点，严禁做简单 CFG 或像素滤镜；在 `W2-01` 完成后若需第二赛道，可先做零重训视角因果剖析（检验 `B.Succ` 偏置究竟由第三视角还是腕部主导，严格区分于 `IGAR 2603.11033`）。
+> ### ⛔ `W2-06 (SEC, P94)` Gate A2 实证证伪止损归档（2026-12-13，SAC 盲核 `0.00` 偏差入账 **`FALS-25`**）
+> - 3.3B `pi05_libero_base` 严格 FP32、跨 `LIBERO` 4 套件 `n=12` 配对 CRN（`1174.2 s` 自动早停交棒 `P95`，SHA-256 `cab288c9fb8c58d6...`）：
+>   - **Gate A1（Veto 2 现象门）通过**：`nominal__vanilla 91.7% (11/12)` → `iso_prox_cap__vanilla 50.0% (6/12, -41.7 pp)`，半空早闭率 `10.5% → 32.4%`；
+>   - **Gate A2（Veto 1 不可替代门）击穿止损**：`veto1_highfreq_h3` 达 **`83.3% (10/12)`**（`0.0%` 早闭），3 行标量 `veto1_online_timestretch` 达 **`66.7% (8/12)`**，与 `ours_sec` **`66.7% (8/12)`** `12/12` 逐局完全持平（`0 胜 0 负, p=1.0`，反负 `HighFreq-h3` `−16.7 pp`）。
+> - 详见 `experiments/w206_sec_clock/results/summary_p94_falsified.md` 与 `p94_w206_sec_pilot.json`（`33,937 B`, 无 BOM UTF-8）。
+
+1. **核心反直觉命题（直击 `Physical-Intelligence/openpi` Issue `#766` & `#912`）**：
+   - 社区以为预训练 Action-Chunking VLA（如 3.3B `Pi0.5`、`SmolVLA`）在协作低刚度柔顺控制（`kp = 0.20×`）或工业 ISO/TS 15066 近场安全降速（高空 `1.0×` → 近桌面 `0.30×`）下掉点只需调大增益或等下一次重规划；
+   - **但实际上**：动作块把**连续位姿动力学**（受未知硬件限速/阻抗滞后影响）和**离散夹爪事件**（按墙钟索引瞬间触发）强耦合在同一壁钟轴 $k=0,\dots,h-1$ 上，一旦遭遇未知非均匀时间膨胀 $\dot{\tau}(t)$，夹爪会在机械臂尚未抵达抓取位姿时**半空早闭**（或在放置途中半空早松），引发不可逆的混杂相位撕裂；在线标量增益（`Online-ScalarGain-RLS`）撞硬件 `[-1,1]` 饱和墙失效，开环时间慢放（`Online-TimeStretch`）因高空测得 $\hat{\alpha}=1.0$ 而在近桌面非均匀限速区滞后。
+2. **极简零特权解法（`Ours-SEC`）**：
+   - 仅读机器人自身本体 `robot0_eef_pos` 与训练机器人静态标称步长增益 `S_NOM_VEC`，将动作块映射为名义 3D 路点折线 $P_{\text{plan}}(0\dots h)$，按实际末端位移正交投影单调推进空间进度游标 $u(t) \in [0, h]$，同步锁定连续位姿与离散夹爪事件；内置零弧长驻留帧防死锁守卫与接触停滞重锚定守卫，在标称 `1.0×` 下严格退化为原版 `Vanilla-TimeClock`（0 退化）。
+3. **预注册脚本与 5 分钟 Gate A 双熔断（已过 SAC 红线 1–5 速审与 0-GPU 6 项物理单元测试）**：
+   - 正式脚本：`experiments/w206_sec_clock/run_w206_sec_pilot.py`、`experiments/w206_sec_clock/run_l40s_w206.sh`（严格 FP32、3.3B `pi05_libero_base` `chunk_size=50`、宽裕公平 `max_steps=450/700`）；
+   - **Gate A1（Veto 2）**：`nominal/vanilla - iso_prox_cap/vanilla < 20.0 pp` 立即止损；
+   - **Gate A2（Veto 1）**：`ours_sec - max(veto1_highfreq_h3, veto1_online_timestretch) < 7.0 pp` 或 `ours_sec - vanilla < 10.0 pp` 立即止损。
+   - **状态**：已获 SAC `97fcb750` **0-Defect 逐行审码绿灯**与总控 `55bbb9d7` 核准，正式入队 `l40s-1` `/workspace/auto_queue` **`P94`（`--priority 94`）** 紧随 `P92 → P93` 自动接棒。
+
+---
+
+## 历史备选（已主动弃用）
+- ~~`W2-02 (VIEW-SHOCK)`~~：视觉前缀/反事实雷区且与既有线重叠，已弃用。
+- ~~`W2-05 (FLOW-CASCADE)`~~：静态 LIBERO 易被单模型长块 `LazyReplan` 击穿，采纳 SAC 选项 B 弃用。

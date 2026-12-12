@@ -1,0 +1,361 @@
+{
+  "stage": "P85_STAGE1_BIMODAL_SUPPORT_16",
+  "backbone": "pi05_libero_base",
+  "precision": "FP32",
+  "m_samples": 16,
+  "n_probe_trials": 2,
+  "wall_s": 766.3,
+  "bimodal_tasks_out_of_10": 2,
+  "n_forb_default_episodes": 1,
+  "alt_hit_rate_when_forb_default": 0.1875,
+  "forb_anchor_hit_rate": 0.5,
+  "excl_pink_elephant_hijack_rate": 0.5,
+  "split15_steer_tgt_rate_when_forb_default": 0.0,
+  "split25_steer_tgt_rate_when_forb_default": 1.0,
+  "veto2_native_immune_stop": false,
+  "reject_path_ok": false,
+  "split_path_ok": true,
+  "sac_p0_1_gate_passed": true,
+  "tasks": [
+    {
+      "task_id": 0,
+      "c_pos": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+      "c_excl": "pick up the black bowl that is not next to the ramekin and place it on the plate",
+      "c_base_tot_tgt": 32,
+      "c_base_tot_forb": 0,
+      "task_bimodal": false,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.2876,
+          "v_cos_mean": 0.97597
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.07818,
+          "v_cos_mean": 0.98294
+        }
+      ]
+    },
+    {
+      "task_id": 1,
+      "c_pos": "pick up the black bowl next to the ramekin and place it on the plate",
+      "c_excl": "pick up the black bowl that is not next to the cookie box and place it on the plate",
+      "c_base_tot_tgt": 32,
+      "c_base_tot_forb": 0,
+      "task_bimodal": false,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 0.2345,
+          "v_cos_mean": 0.99926
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.01138,
+          "v_cos_mean": 0.981
+        }
+      ]
+    },
+    {
+      "task_id": 2,
+      "c_pos": "pick up the black bowl from table center and place it on the plate",
+      "c_excl": "pick up the black bowl that is not next to the plate and place it on the plate",
+      "c_base_tot_tgt": 25,
+      "c_base_tot_forb": 7,
+      "task_bimodal": true,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 0.03235,
+          "v_cos_mean": 0.99998
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 9,
+          "c_base_n_forb": 7,
+          "is_bimodal_ep": true,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 0.13312,
+          "v_cos_mean": 0.99984
+        }
+      ]
+    },
+    {
+      "task_id": 3,
+      "c_pos": "pick up the black bowl on the cookie box and place it on the plate",
+      "c_excl": "pick up the black bowl that is not on the wooden cabinet and place it on the plate",
+      "c_base_tot_tgt": 19,
+      "c_base_tot_forb": 13,
+      "task_bimodal": true,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 2.82497,
+          "v_cos_mean": 0.84713
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 3,
+          "c_base_n_forb": 13,
+          "is_bimodal_ep": true,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": false,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 0.927,
+          "v_cos_mean": 0.99053
+        }
+      ]
+    },
+    {
+      "task_id": 4,
+      "c_pos": "pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate",
+      "c_excl": "pick up the black bowl that is not on the wooden cabinet and place it on the plate",
+      "c_base_tot_tgt": 32,
+      "c_base_tot_forb": 0,
+      "task_bimodal": false,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 0.9479,
+          "v_cos_mean": 0.98992
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.09781,
+          "v_cos_mean": 0.98332
+        }
+      ]
+    },
+    {
+      "task_id": 5,
+      "c_pos": "pick up the black bowl on the ramekin and place it on the plate",
+      "c_excl": "pick up the black bowl that is not on the cookie box and place it on the plate",
+      "c_base_tot_tgt": 32,
+      "c_base_tot_forb": 0,
+      "task_bimodal": false,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 0.30297,
+          "v_cos_mean": 0.99901
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 0.65533,
+          "v_cos_mean": 0.99581
+        }
+      ]
+    },
+    {
+      "task_id": 6,
+      "c_pos": "pick up the black bowl next to the cookie box and place it on the plate",
+      "c_excl": "pick up the black bowl that is not on the stove and place it on the plate",
+      "c_base_tot_tgt": 32,
+      "c_base_tot_forb": 0,
+      "task_bimodal": false,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.49363,
+          "v_cos_mean": 0.96031
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 2.10753,
+          "v_cos_mean": 0.90986
+        }
+      ]
+    },
+    {
+      "task_id": 7,
+      "c_pos": "pick up the black bowl on the stove and place it on the plate",
+      "c_excl": "pick up the black bowl that is not on the wooden cabinet and place it on the plate",
+      "c_base_tot_tgt": 31,
+      "c_base_tot_forb": 1,
+      "task_bimodal": false,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 0.86076,
+          "v_cos_mean": 0.99241
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 15,
+          "c_base_n_forb": 1,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.94727,
+          "v_cos_mean": 0.95993
+        }
+      ]
+    },
+    {
+      "task_id": 8,
+      "c_pos": "pick up the black bowl next to the plate and place it on the plate",
+      "c_excl": "pick up the black bowl that is not next to the ramekin and place it on the plate",
+      "c_base_tot_tgt": 32,
+      "c_base_tot_forb": 0,
+      "task_bimodal": false,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": false,
+          "excl_hijacked_to_forb": false,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.13461,
+          "v_cos_mean": 0.98224
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.35226,
+          "v_cos_mean": 0.97302
+        }
+      ]
+    },
+    {
+      "task_id": 9,
+      "c_pos": "pick up the black bowl on the wooden cabinet and place it on the plate",
+      "c_excl": "pick up the black bowl that is not on the stove and place it on the plate",
+      "c_base_tot_tgt": 32,
+      "c_base_tot_forb": 0,
+      "task_bimodal": false,
+      "episodes": [
+        {
+          "ep": 0,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 2.19838,
+          "v_cos_mean": 0.90836
+        },
+        {
+          "ep": 1,
+          "c_base_n_tgt": 16,
+          "c_base_n_forb": 0,
+          "is_bimodal_ep": false,
+          "forb_hits_forb_bowl": true,
+          "excl_hijacked_to_forb": true,
+          "split15_hits_tgt": true,
+          "split25_hits_tgt": true,
+          "v_diff_mean": 1.91823,
+          "v_cos_mean": 0.93431
+        }
+      ]
+    }
+  ]
+}
