@@ -1,7 +1,7 @@
 # 具身智能 VLA AutoResearch 全线总控看板与实战经验沉淀（43 题同源版）
 
 > **最后更新**：2026-12-13 02:45 CST（已与唯一事实源 [`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json) 及 SAC v3.0 治理规范严格对齐，全仓共 **43 题**：`L5=3` 只读封版、`L4=1` 唯一在训主力 `W2-07`、`L3=0`、`L2/L1=11` 储备/待机、`⛔ L0=28` 止损/冻结）  
-> **数值与硬件铁律**：全线默认严格 **FP32**、不擅自降精度（BF16/FP16）或替换计算库；官方对齐口径 `max_diff = 0.000000`（`agentview` + `robot0_eye_in_hand` 180° 翻转 `[::-1, ::-1]`、`replan_steps=10`、8D 状态）；**授权硬件严格限定为 `l40s-1`（NVIDIA L40S 48GB，统一走 `/workspace/auto_queue` 零空转独占队列，显式传 `--priority <N>`）与 Google Colab Pro+（NVIDIA L4 22.5GB），严禁占用任何 4090 / 5090**。  
+> **数值、硬件与基准铁律**：全线默认严格 **FP32**、不擅自降精度（BF16/FP16）或替换计算库；官方对齐口径 `max_diff = 0.000000`（`agentview` + `robot0_eye_in_hand` 180° 翻转 `[::-1, ::-1]`、`replan_steps=10`、8D 状态）；**授权硬件严格限定为 `l40s-1`（NVIDIA L40S 48GB，统一走 `/workspace/auto_queue` 零空转独占队列，显式传 `--priority <N>`）与 Google Colab Pro+（NVIDIA L4 22.5GB），严禁占用任何 4090 / 5090**；**⛔ 新任务基准禁令（`2026-12-13 02:47 CST` 用户硬指令）**：后续所有新课题/新实验一律**禁止使用 `RoboDojo`**，统一改用 `MetaWorld-MT50 / ManiSkill3 / CALVIN / RoboTwin / RoboMimic / SimplerEnv / RLBench / LIBERO` 等公认公开 3D 基准（历史已验证封存结果维持原状不动）。  
 > **外部租卡核算单价**：`RTX 4090 24G ¥1.38/h` · `L40 48G ¥2.28/h` · `L40S 48G (24 vCPU) ¥2.78/h` · `A100 80G ¥5.99/h`。
 
 ---
