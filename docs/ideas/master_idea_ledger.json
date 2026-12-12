@@ -1134,6 +1134,34 @@
       "artifacts": [
         "experiments/wave2_action_doppler/results/p88_gateA_doppler_fuse.json"
       ]
+    },
+    {
+      "id": "W2-06",
+      "name": "SEC (空间事件时钟重参数化破安全限速早闭退化)",
+      "pool": "Wave2新前沿",
+      "category": "🤏接触与控制",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "ce9e3987",
+      "target_venue": "已 19.6m Gate A2 早停止损归档 (Veto 1)",
+      "icml_fit": 3,
+      "icml_5wk": 1,
+      "live_status": "⛔ L0 P94 19.6 分钟早停止损（SEC 66.67% 与平凡 EMA 慢放 66.67% 呈 0W/0L p=1.000，落后 h=3 83.33%）",
+      "sac_verdict": "⛔ L0 Gate A2 早停止损 (Veto 1)",
+      "verdict": "⛔ L0 P94 触发 EARLY_STOP_GATE_A2_VETO1（SEC 66.67% vs Online-TimeStretch 66.67% 0W/0L p=1.000; vs HighFreq-h3 83.33% 0W/2L）",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "STOP_FALSIFIED_VETO1",
+      "evidence_level": "L0_FALSIFIED",
+      "core_thesis": "试图用空间弧长积分事件时钟替代固定时间索引执行 VLA 动作块，以缓解近场安全限速（0.30x）触发的夹爪早闭失败",
+      "key_metrics": "P94 (p94_w206_sec_pilot.json, SHA-256 cab288c9...cb5abcd7, 3.3B π0.5 FP32, 1046.0s/19.6m, SAC 逐局盲核 5x12 CRN 偏差 0.00): nominal vanilla 91.67%(11/12, 早闭 10.53%) -> iso_prox_cap vanilla 50.00%(6/12, -41.67pp, 早闭 32.43%); veto1_online_timestretch 66.67%(8/12, 早闭 5.26%); ours_sec 66.67%(8/12, 早闭 6.67%, vs TimeStretch 0W/0L p=1.000); veto1_highfreq_h3 83.33%(10/12, 早闭 0.00%, SEC vs h=3 0W/2L -16.67pp p=0.500)",
+      "latest_metrics": "SAC 逐局盲核 (12/12 CRN): 近场限速退化真实存在 (-41.67pp)，但 ours_sec 66.67%(8/12) 与零特权实时 EMA 标量慢放 66.67%(8/12) 12/12 逐局成败完全一致 (0W/0L, p=1.000) 且输高频 h=3 83.33% (0W/2L)，已归档 FALS-25",
+      "sac_flags": "近场 0.30x 限速下实时 EMA 标量慢放已 100% 等价吸收空间弧长积分收益，剩余 16.67pp 缺口源于开环拉伸 ~30 物理步缺乏视觉闭环重规划的接触漂移 (VETO1_TRIVIAL_BEATEN)",
+      "minimal_fix": "已归档 FALS-25，无缝交棒 P95 (P92B-v3)",
+      "budget_cny": "已耗 ~¥0.9（19.6m 自动早停）",
+      "artifacts": [
+        "experiments/w206_sec_clock/results/p94_w206_sec_pilot.json"
+      ]
     }
   ],
   "summary_note": "🏁 全仓 35 题终局清盘完成！🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31, L40S FP32 公平 Online-d n=240); L4=0、L3=0（悬案归零）；L2/L1=10 项静态储备；⛔ L0=22 项诚实止损/无效冻结（含刚完赛证伪的 VLA-03 P82 v2 +2.0pp p=1.000 与 FRONTIER-01/02/03 全清零）。",
