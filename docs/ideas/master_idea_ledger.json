@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-12 15:34 CST",
+  "updated_at": "2026-12-13 01:37 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -29,17 +29,17 @@
     {
       "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
       "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
-      "status": "全仓 35 题终局清盘完成（3 篇 ICML 2027 封版交付，L4=0 / L3=0 / L0=22）"
+      "status": "Wave 1 3 篇 L5 封版交付；Wave 2 唯一高优 L4 主力 W2-07 (RL-ANATOMY / T-Table Flow-RL) Pillar 1-3 已过 SAC 盲核，Pillar 4 P92B-v3 在 L40S 冲刺中"
     },
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 全仓 35 题终局盲核清盘完成（3 篇绿灯封版 / 22 项止损归档）"
+      "status": "SAC 全仓 41 题盲核审计中（3 篇 L5 绿灯封版 / 1 项 L4 W2-07 前三支柱过审 / 27 项 L0 止损归档 FALS-01..25）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
       "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
-      "status": "仓库公共治理 + 桌面看板(8768) + 30min 持续巡检清理（VAL-01 熔断 / WILD 全冻结）"
+      "status": "仓库公共治理 + 桌面看板(8768) + 30min 持续巡检与 L40S 防空转调度（41 题同源台账 + 3 篇封版 SHA-256 守卫）"
     },
     {
       "id": "69d30667-5fb0-4b66-8668-a611990721d2",
@@ -1162,9 +1162,38 @@
       "artifacts": [
         "experiments/w206_sec_clock/results/p94_w206_sec_pilot.json"
       ]
+    },
+    {
+      "id": "W2-07",
+      "name": "RL-ANATOMY / T-Table Flow-RL (adaRMS 0.0156% 时间调制相变与单卡 FP32 在线 RL)",
+      "pool": "Wave2新前沿",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "⚡性能与系统",
+        "🤏接触与控制"
+      ],
+      "source_conv": "55bbb9d7",
+      "target_venue": "ICML 2027 Main Track (L4 在训冲刺，待 P92B-v3 完赛过审)",
+      "icml_fit": 5,
+      "icml_5wk": 4,
+      "live_status": "🔥 L4 唯一高优在训冲刺（Pillar 1–3 共 5,200 局 FP32 已过 SAC 逐数字盲核；Pillar 4 P92B-v3 在 L40S 跑中）",
+      "sac_verdict": "🔥 L4 在训冲刺主力（前三支柱盲审通过，严禁提前标 L5，待 P92B-v3 盲测过审）",
+      "verdict": "🔥 L4 在训冲刺（5 基准 16 套 3B+ 谱审计 + 3,800 局跨架构双分离 +48.0pp p=3.46e-8 + 1,400 局 T-Table 同构过审；P92B-v3 运行中）",
+      "status": "ACTIVE_L4_IN_PROGRESS",
+      "sac_status": "L4_ACTIVE_VERIFYING",
+      "evidence_level": "L4",
+      "core_thesis": "解剖 3.6B 流式 VLA 在线 RL 权重演化机制：揭示带 adaRMS 架构下 95.5%–96.1% RL 更新能量汇聚于 0.0157% (568K) 有限网格时间调制表 T-Table 与 91.5% 径向能量幻象，并验证单卡 FP32 T-Table 在线 RL 替代全参更新",
+      "key_metrics": "SAC 逐数字盲核已过 Pillar 1–3（共 5,200 局严格 FP32 闭环）：① 5 基准 16 套 3B+ 模型双空间谱审计（Pi0.5 有 adaRMS 时间层 95.5%–96.1% vs Pi0 无 adaRMS 1.03%）；② P90 Pi0.5 & P91 Pi0 共 3,800 局跨架构双向双分离（+48.0 pp, p=3.46e-8；Pi0.5 FlowSDE timemod_only 74.0% 复现 106.9% vs Pi0 反向 46.0%）；③ P92A 1,400 局 T-Table (568K/0.0157%) 同构（max_diff=9.54e-7，闭环 73.0%/70.0%）+ 91.5% 径向标量幻象（14–17% 崩塌）与 2.7%–8% 正交核解剖（55–56%）；Pillar 4 单卡 L40S 在线 P92B-v3 (ttable_rl_568k vs attn_mlp_lora_590k, lr=2e-4, 全批梯度累积 + KL Brake 0.015) 在跑中",
+      "latest_metrics": "Pillar 1–3 (5,200 局 FP32) 及手稿前 3 支柱已过 SAC 逐数字盲审；Pillar 4 P92B-v3 已修正 P93 步长问题在 L40S 稳定启动 (it=01/45 ||p||=0.291)，待盲测 ID+OOD 完赛过审后方可评估升级 L5",
+      "sac_flags": "严格反乐观定级 L4（严禁提前标 L5）；前版 P93 因 micro_batch_size=16 高频 step 致步长过猛已于 01:08 秒停，现由修复版 P95 (P92B-v3) 承接盲测验真",
+      "minimal_fix": "跑完 P95 (P92B-v3) 并通过 SAC Pillar 4 盲核与全文终审后再定夺升级 L5",
+      "budget_cny": "已耗 ~¥25（P89/P90/P91/P92A/P93）+ P95 在跑中",
+      "artifacts": [
+        "experiments/w207_rl_anatomy/"
+      ]
     }
   ],
-  "summary_note": "🏁 全仓 35 题终局清盘完成！🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31, L40S FP32 公平 Online-d n=240); L4=0、L3=0（悬案归零）；L2/L1=10 项静态储备；⛔ L0=22 项诚实止损/无效冻结（含刚完赛证伪的 VLA-03 P82 v2 +2.0pp p=1.000 与 FRONTIER-01/02/03 全清零）。",
+  "summary_note": "🏁 全仓 41 题统一台账（Wave 1 35 题 + Wave 2 6 题）｜🔒 L5 SAC 终审绿灯封版（唯一 3 篇只读保护区）: VLA-06 (Main, 5dcf711) + BENCH-01 Position (0-GPU, 7a67d0a) + VLA-02 (Main, 77d7f31)；🔥 L4=1 唯一高优在训冲刺项（W2-07 RL-ANATOMY / T-Table Flow-RL，Pillar 1–3 共 5,200 局 FP32 已过 SAC 盲核，Pillar 4 P92B-v3 在训中，严禁提前标 L5）；L3=0；L2/L1=10 项静态储备；⛔ L0=27 项诚实止损/无效冻结（覆盖 FALS-01~FALS-25，含 Wave 2 五项极速止损 W2-01/02/03/04/06）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
