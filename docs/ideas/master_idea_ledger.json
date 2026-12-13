@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-13 07:31 CST",
+  "updated_at": "2026-12-13 12:30 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -29,17 +29,17 @@
     {
       "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
       "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
-      "status": "全仓 5 篇 L5 绿灯封版达成（3 Main: VLA-06/VLA-02/W2-07 + 2 Position: BENCH-01/BENCH-04；L4=0）；现正统筹 L40S 推进 Wave 2 下一棒 W2-08/CA-01/W2-10"
+      "status": "全仓 5 篇 L5 绿灯封版达成（3 Main: VLA-06/VLA-02/W2-07 + 2 Position: BENCH-01/BENCH-04；L4=0）；现正统筹 L40S 推进 CA-01/W2-08（W2-10 已于 P101 27min 诚实熔断）"
     },
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 全仓 56 题法医审计与 v3.1 规范生效（5 篇 L5 绿灯封版 / L4=0 / 3 项 L1_STAGED W2-08+CA-01+W2-10 / 36 项 L0 止损 FALS-01..28）"
+      "status": "SAC 全仓 56 题法医审计与 v3.2 规范生效（5 篇 L5 绿灯封版 / L4=0 / 2 项 L1_STAGED CA-01+W2-08 / 37 项 L0 止损 FALS-01..29）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
       "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
-      "status": "仓库公共治理 v3.1 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v2 守卫（56 题零黑户 + 5/5 封版 SHA-256）"
+      "status": "仓库公共治理 v3.2 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v3 守卫（56 题零黑户 + 5/5 封版 SHA-256 & Git 追踪）"
     },
     {
       "id": "69d30667-5fb0-4b66-8668-a611990721d2",
@@ -1594,27 +1594,29 @@
         "⚡性能与系统"
       ],
       "source_conv": "69d30667",
-      "target_venue": "ICML 2027 Main Track (L1_STAGED 修清 1 P0 + 2 P1 后排 P101 待机未验)",
+      "target_venue": "ICML 2027 Main Track（⛔ P101 Gate A 27min 诚实熔断止损，FALS-29）",
       "icml_fit": 5,
       "icml_5wk": 3,
-      "live_status": "🟠 L1_STAGED 补漏待机（已完成 3 份 0-GPU 跨 5 基准/16 对模型检验与 2-Eval 下界定理；闭环脚本正按 SAC 审码修 1 P0 + 2 P1 后排 --priority 101，尚未上卡闭环验真）",
-      "sac_verdict": "②补漏冲刺 (L1_STAGED · 修清 1 P0 + 2 P1 后排 P101，零提前闭环胜绩)",
-      "verdict": "🟠 L1_STAGED 0-GPU 机理已验证，闭环脚本正按 SAC 审码修 1 P0 + 2 P1，待过审后入队 P101",
-      "status": "STAGED_AWAITING_GPU",
-      "sac_status": "L1_STAGED_REVISING",
-      "evidence_level": "L1_STAGED",
+      "live_status": "⛔ L0_STOPPED 彻底止损（P101 Gate A 27min 诚实熔断，省 ~5h 算力：28D 幽灵维敏感性真实但推理端对偶平均 ours_equi_anti2 65.62% == veto1_indep2 65.62%，gain_vs_best_veto1 = 0.0 pp，ours_ghost_anti2 反跌 -6.25 pp；归档 FALS-29）",
+      "sac_verdict": "④彻底止损 (L0_STOPPED · P101 Gate A 27min 诚实熔断：ours_equi_anti2 65.62% == veto1_indep2 65.62%，FALS-29)",
+      "verdict": "⛔ L0_STOPPED P101 Gate A 27min 诚实熔断 (ours_equi_anti2 65.62% == veto1_indep2 65.62%, FALS-29)",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_STOPPED",
       "core_thesis": "揭示跨形态 Flow-VLA 32D 动作头中零填充幽灵维通过外积劫持流场分布与高斯球壳二阶曲率解离机理，并给出 2-Eval 下界定理",
-      "key_metrics": "已完成 3 份 0-GPU 跨 5 基准 / 16 对模型机制检验与 2-Eval 下界定理；闭环脚本 run_p101_w210_ghost_flow_pilot.py 尚未上卡（零提前闭环胜绩宣称），正按 SAC 审码修 1 P0 + 2 P1",
-      "latest_metrics": "0-GPU 机制成立，闭环脚本修清 SAC 1 P0 + 2 P1 并获 0-Defect PASS 后排入 --priority 101 上卡",
-      "sac_flags": "必须修清 SAC 审码指出的 1 P0 + 2 P1 并复审通过后方可入队 P101；严禁提前写闭环胜绩",
-      "minimal_fix": "修清 1 P0 + 2 P1 经 SAC 复审绿灯后排入 --priority 101 上卡",
-      "budget_cny": "¥0（0-GPU 阶段）",
+      "key_metrics": "P101 (Pi0.5-MW-FlowNoise FP32 n=32 CRN, 27min, SHA256 bcfbd816...): ZeroPad 62.50%->28.12% (-34.38pp), EquiSingle 59.38% (+31.25pp), 4-seed 闭环翻转率 43.75%；但推理端对偶平均 ours_equi_anti2_k5 65.62% == 平凡独立双样本均值 veto1_indep2_k5 65.62% (gain_vs_best_veto1=0.0pp)，ours_ghost_anti2_k5 56.25% (-6.25pp)——触犯 Veto 1 与多模态 Mode Averaging 陷阱",
+      "latest_metrics": "P101 Gate A 27min 诚实熔断 (ours_equi_anti2 65.62% == veto1_indep2 65.62%, ours_ghost_anti2 56.25%, 省 ~5h L40S)，入档 FALS-29 并升级 PLAYBOOK v3.2 §13.6",
+      "sac_flags": "已按 SAC 预设 27min Gate A 硬熔断彻底止损（VETO1_TRIVIAL_BEATEN / Mode Averaging，FALS-29）；严禁继续扩表",
+      "minimal_fix": "已彻底止损结案（FALS-29）；后续多粒子聚合类候选强制执行 PLAYBOOK v3.2 §13.6 必配 indep_k 基线",
+      "budget_cny": "¥1.25（P101 27min Gate A 极速止损，省 ~5h）",
       "artifacts": [
-        "experiments/w210_ghost_flow/"
+        "experiments/w210_ghost_flow/",
+        "experiments/w210_ghost_flow/STOP_NOTE.md",
+        "experiments/w210_ghost_flow/results/p101_w210_ghost_flow_pilot.json"
       ]
     }
   ],
-  "summary_note": "🏁 全仓 56 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=15 项储备与待机（含 L1_STAGED W2-08 在跑 / CA-01 / W2-10、L1_RESERVE CA-02/BD-03）；⛔ L0=36 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-28）。",
+  "summary_note": "🏁 全仓 56 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=14 项储备与待机（含 L1_STAGED CA-01 双基座过 Gate-A / W2-08 v2 在排队、L1_RESERVE CA-02/BD-03）；⛔ L0=37 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-29，含 W2-10 GHOST-FLOW P101 27min Gate-A 诚实熔断）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [

@@ -203,9 +203,9 @@ Stage 3: 跨基准扩展（标准 3D 具身仿真 / 真实机器人数据 / 开�
 
 ---
 
-## 11. SAC 硬门禁与任务推进规范 v3.1（2026-12-13 全面生效）
+## 11. SAC 硬门禁与任务推进规范 v3.2（2026-12-13 全面生效）
 
-经 SAC 法医级全仓终审、Wave 2 实战复盘与物理目录清查后，所有后续立项、上卡实验、论文撰稿与仓库维护必须无条件通过以下 **核心推进门禁、Veto 1–8 一票否决清单与自动化卫生检查（`scripts/lint_repo_hygiene.py v2`）**，任一门禁未过严禁进入下一阶段或对外宣称 `Ready` / 封版：
+经 SAC 法医级全仓终审、Wave 2 实战复盘与物理目录清查后，所有后续立项、上卡实验、论文撰稿与仓库维护必须无条件通过以下 **核心推进门禁、Veto 1–8 一票否决清单与自动化卫生检查（`scripts/lint_repo_hygiene.py v3`）**，任一门禁未过严禁进入下一阶段或对外宣称 `Ready` / 封版：
 
 1. **门禁 1｜上卡前零特权与平凡上界代码审计（Veto 1）**
    - **严禁特权偷喂**：代码严禁直接读取仿真器特权真值（如物体真实 `xpos`/位姿、真值语义分割渲染、隐藏环境噪声参数、私有字段或硬编码 `arch == 'ours'` 改题分支）；
@@ -277,4 +277,10 @@ Stage 3: 跨基准扩展（标准 3D 具身仿真 / 真实机器人数据 / 开�
 2. **统计有效性硬底线（源自 `BENCH-07` & `BD-03`）**：
    - 凡涉及置信区间（CI / PPI / Conformal）或安全护盾（Safety Shield）的方法，若在真实分布漂移下标称 `95%` 置信区间实测覆盖率**欠标 `> 3 pp`**（如 `BENCH-07` 崩盘至 `75.8% / 42.4%`），或闭环安全护盾导致**动作冻结率 `> 50%`**（如 `BD-03` 冻结 `75.56%` 且跨 seed 方差爆炸），**立即判统计/控制有效性破产并止损**。
 3. **Position Track 全仓硬配额 $\le 2$ 篇（`Veto 8` 同轨同模板拆篇饱和否决）**：
-   - 同届顶会（ICML 2027）全仓 Position Track 论文硬配额不超过 **2 篇**（当前已有封版 `BENCH-01` + 在审 `BENCH-04` 满额），**严禁套用同模板 `*-Card` Position 批量拆篇生产**，后续同类想法一律暂缓储备（如 `BD-03` 触发 `Veto 8` 封存 `L1_RESERVE`）。
+   - 同届顶会（ICML 2027）全仓 Position Track 论文硬配额不超过 **2 篇**（当前已有封版 `BENCH-01` + `BENCH-04` 2/2 满额封箱），**严禁套用同模板 `*-Card` Position 批量拆篇生产**，后续同类想法一律暂缓储备（如 `BD-03` 触发 `Veto 8` 封存 `L1_RESERVE`）。
+4. **封版终稿 Git 追踪硬守卫（`lint_repo_hygiene.py v3` Check 8）**：
+   - `SEALED_VAULT` 中全部 5 篇封版终稿的 `main.pdf` 与同目录 `main.tex` 必须已进入 Git 追踪（`git ls-files --error-unmatch`）且无未提交脏改（`git status --porcelain` 为空），同时通过 `.gitignore` 严格隔离 `experiments/bench04..07/data/` 等大体积原始缓存包。
+
+### 13.6 防模式平均（Anti-Mode-Averaging）Gate-A 强制基线规则（v3.2 新增，源自 `FALS-29`）
+1. **高敏感度诊断 $\neq$ 推理期粒子线性平均有效**：在多模态流匹配/扩散 VLA（如 `Pi0.5 / Pi0`）中，对多条输出动作轨迹做欧氏均值、对偶噪声平均（`W2-10 GHOST-FLOW`：`ours_ghost_anti2_k5 -6.25 pp`、`ours_equi_anti2_k5 65.62% == veto1_indep2_k5 65.62%`）或几何中位数共识（`CA-01 L2-Medoid -6.25 pp vs Vanilla`）会落入跨模态折中（Mode Averaging）死谷。
+2. **强制绑定同算力 `indep_k` Veto-1 必配基线**：凡流/扩散测试时多粒子聚合方法（TTS / Antithetic / Ensemble / Consensus），立项与源码审码阶段**必须强制内置同粒子数独立采样均值 `indep_k`（及单粒子 `Vanilla`）作为 Gate-A 必配 Veto-1 基线**，并在 `n=32` 配对 CRN Gate A（25 分钟内）验真伪；若相对 `best_veto1`（含 `indep_k`）与 `Vanilla` 均无法取得显著闭环净增益，立即触发硬熔断止损，绝不展开全量扩表。

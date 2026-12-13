@@ -40,6 +40,7 @@
 | **FALS-26** | `W2-09` | **HOMO-RMS (`0-GPU`)**：单噪声图去均值中心化 + Hadamard 激活量化（v3.0 **0 秒 GPU / 2 分钟纯 CPU 验尸标杆**） | ⛔ 0-GPU 前置止损（**`0s` L40S GPU** / `123.9s` 纯 CPU, `VETO1_TRIVIAL_BEATEN`） | `experiments/w209_homo_rms/FALS_W209_0GPU_POSTMORTEM.json`（纯 CPU `Pi0.5-MW-SFT` `W32A4`, `123.9s`, **0 秒 GPU 消耗**）：SAC 构造的零校准在线基线 **`Veto1-B1 (Online-ChunkTokenMean dim=1 + Hadamard Sym)`** 实测 **`rel_L2 = 8.83%`（`max_abs = 0.09899`）**，当场击败需 1 张噪声图校准的 `Ours (1-Noise Center + Hadamard Sym)`（`rel_L2 = 9.96%`, `max_abs = 0.12519`），且核心机理与 Sun et al. (`arXiv:2402.17762`, *Massive Activations in LLMs*) 重叠 | 在线按 token 维去均值本身即可零校准实时吸收激活偏置离群值且误差更低，无需 1-Noise 离线校准表，直接触犯 **Veto 1**，且学术机理与已有 Massive Activations 文献重叠 | **v3.0 标杆范式**：凡量化/激活旋转/权重压缩类候选，上卡前**必须先在纯 CPU 跑 2 分钟 0-GPU Veto-1 验尸题**（强制对照零校准在线均值+Hadamard 基线），打不过立刻 0 卡时止损，绝不占用 GPU 队列 |
 | **FALS-27** | `CA-03 / BD-01 / BD-02` | **BATCH-A/D 0-GPU 代码审码三连拦截**（`Latent-Sphere Momentum`、`Dissipative-Flow-QP / Bifurcation-Hysteresis`、`STEIN-DARE-O2O`） | ⛔ 0-GPU 代码审码拦截止损（**`0s` L40S GPU**，直接省去 `> 6h` 无效烧卡） | SAC 上卡前逐行源码法医审计拦截 3 项硬伤：① **`BD-02 (STEIN-DARE-O2O)`** `L667` **双标作弊**：仅给自家方法喂 150 条离线专家演示预热 Critic，却剥夺对照基线 `DSRL / ResiP` 的离线演示缓冲，且无 `≥3B` 强基座；② **`CA-03 (Latent-Sphere Momentum)`** `L73` **事后挑题复测偏置（Cherry-Picking / Double-Dipping）**：从 `P91` 统计不显著涨落（`p=0.388`）中事后挑出 7 题并在同一 `trial 0,1` 上复测，且 `Pi0.5` 上 `z0_k2 51% > sft_iid 43%` 无均值塌缩；③ **`BD-01 (CHAIN-D1/D2)`** 触犯 `P4` 启发式推理期补丁禁区且 `L1393` 将 Gate A2 `vs Veto1` 门槛放水至 `> 0.0 pp` 并剔除 `highfreq_h1` | 在上卡前未执行独立逐行审码，企图用“双标喂专家预热、事后挑题同种子复测、放水 Gate A2 门槛与踢掉强基线”制造虚假胜绩 | 严格落实 `PLAYBOOK §13.1`：**严禁未过 SAC 逐行代码审计擅自入队上卡**；审码必查三项红线：① 所有对比方法离线数据/预算/预热严格对等；② 严禁从历史日志事后挑题在同 `trial` 复测（`Double-Dipping`）；③ Gate A2 门槛严禁放水或私删 `Veto-1` 强对照 |
 | **FALS-28** | `BENCH-03 / 05 / 06 / 07` | **评测统计四连自证伪与“黑户目录 / 自嗨命名”清剿**（Harness 不可辨识、Phylogenetic Collapse、Right-Tail Judge、Drift-Valid PPI） | ⛔ 四连止损冻结（0-GPU 自证伪 + SAC 物理目录清查纳管） | SAC 全仓物理目录法医扫描精准核实四连证伪铁证：① **`BENCH-03`**（`bench03_harness_identifiability`）：Model×Harness 不可辨识性与 `arXiv:2612.00693 / 2611.38676` 等 12 篇新文直接撞车，0-GPU 止损；② **`BENCH-05`**（`bench05_phylogenetic_collapse`）：Arena `106k` 交叉验证 NLL 增益仅 **`8.5e-05 (p = 0.1944)`** 不显著，IRT 在 `LiveBench` 与 `RewardBench1` `2/3` 榜单上**输给平凡硬去重基线 `Res_Hard_Dedup`**，却在结果目录出现违规自吹文件名 **`irt_iter_kish_grand_slam_v2.json`**；③ **`BENCH-06`**（`bench06_right_tail_judge_inversion`）：`29,760` 条 rollout 实测平局率仅 **`1.44%`**，去平局前后 `within_auroc` **`0.883011 vs 0.883036`（仅差 `2.5e-5`）**，零效应自证伪；④ **`BENCH-07`**（`bench07_drift_valid_ppi`）：零漂移宽度比 `0.987` 无收益，且 `gateB_sequential_ppi.json` 真实模型漂移下标称 `95%` 置信区间实测覆盖率崩盘至 **`75.8%` 与 `42.4%`**，统计有效性彻底破产 | ① 未同步入账制造“台账外黑户实验目录”；② 统计检验未过显著性或输给平凡基线仍用 `grand_slam` 等自吹字眼命名产物；③ 忽视分布漂移下置信区间实测覆盖率的硬底线 | 严格落实 **`PLAYBOOK v3.1`** 与 **`lint_repo_hygiene.py v2`（Check 6 & Check 7）**：① 新建 `experiments/<dir>` 当天必须绑定入台账，严禁黑户目录；② 严禁使用 `grand_slam / sota_crusher` 等自吹文件名；③ 置信区间/安全护盾方法在漂移下覆盖率欠标 `> 3 pp` 或冻结率 `> 50%` 直接止损 |
+| **FALS-29** | `W2-10` (& `CA-01 L2-Medoid`) | **高敏感度离线/翻转诊断 ≠ 推理端粒子线性平均有效**（多模态流策略的 Mode Averaging 陷阱 — `W2-10 GHOST-FLOW` & `CA-01 L2-Medoid` 双重实证） | ⛔ 27 分钟 Gate A 硬熔断止损（`P101`, `VETO1_TRIVIAL_BEATEN`, 省 ~5h L40S） | `P101`（`experiments/w210_ghost_flow/results/p101_w210_ghost_flow_pilot.json`, SHA-256 `bcfbd816...`, 3.6B `Pi0.5-MW-FlowNoise` FP32 `n=32` CRN）：28D 幽灵填充维虽具强物理敏感性（`ZeroPad` 从 `62.50%` 暴跌至 `28.12% (-34.38 pp)`，仅恢复 $\sqrt{28}$ 球壳的 `EquiSingle` 救回 `59.38% (+31.25 pp)`，4-seed 闭环幽灵翻转率 `43.75%`），但**推理端对偶抵消主方法 `ours_equi_anti2_k5 (65.62%)` 与平凡独立双样本均值 `veto1_indep2_k5 (65.62%)` 完全打平（`gain_vs_best_veto1 = 0.0 pp`），且 `ours_ghost_anti2_k5 (56.25%)` 反跌 `-6.25 pp`**；同期 `CA-01` 多候选 `L2-Medoid` 几何中位数共识亦反跌 `-6.25 pp vs Vanilla` | 在多模态流匹配/扩散 VLA（`Pi0.5 / Pi0`）中，对多个动作轨迹做欧氏均值、对偶均值或几何中位数共识会落入跨模态折中（Mode Averaging）死谷；高敏感度翻转诊断并不自动推出线性聚合增益 | 严格落实 **`PLAYBOOK v3.2 §13.6`**：任何流/扩散多粒子推理聚合方法（TTS / Antithetic / Ensemble）立项**必须强制绑定同粒子数独立均值 `indep_k` 作为 Veto-1 必配基线**，并在 `n=32` Gate A 25 分钟内验真伪，打不赢 `indep_k` 立即硬熔断止损 |
 
 ---
 
@@ -154,6 +155,23 @@
   - 2D 通道里“远离悬崖”只有一个正确方向（反推即回到流形）；但**在 7-DoF 真实 3D 连续动作空间里，窄插孔流形之外有无限多失败方向**！简单对失败动作做 Margin 排斥只会把策略推向另一个任意的离流形方向，缺乏有符号的恢复向量监督（反观 `VAL-01` 的 `CTRC / v-CTRC` 提供精确的有符号横向恢复导数 $\Delta a^*$，同样 50-Demo `Square` 上把 PertSR 直接翻倍至 `34.0%–45.8%`！）。
 - **未来防重犯铁律**：
   - 凡基于“负样本排斥 / 反面演示”的连续控制想法，**禁止在 2D 玩具环境里下结论**，必须第一时间放到 ≥6-DoF 真实 3D 接触任务检验“远离负样本是否真能推回窄流形”。
+
+---
+
+### FALS-29 [W2-10 & CA-01 L2-Medoid]：高敏感度离线/翻转诊断 ≠ 推理端粒子线性平均有效（多模态流策略的 Mode Averaging 陷阱）
+- **关联 ID**：`W2-10`（`GHOST-FLOW`），并获 `CA-01` `L2-Medoid` 交叉佐证
+- **最终状态**：⛔ 已证伪 / 27 分钟 Gate A 硬熔断止损（`P101`，`experiments/w210_ghost_flow/results/p101_w210_ghost_flow_pilot.json`，SHA-256 `bcfbd8161bad16269b4408c7e9cc6002d6d153bb6f897635508720776c5952a4`，直接节省 ~5 小时 L40S 全量算力）
+- **当时为什么立项（诱发误判的乐观信号）**：
+  - 0-GPU 离线审计与闭环翻转探针均发现极强的物理敏感度：跨形态 Flow-VLA 32D 动作头中 28D 零填充幽灵维存在真实外积耦合——`ZeroPad` 闭环成功率从 `62.50%` 暴跌至 `28.12% (-34.38 pp)`，仅恢复 $\sqrt{28}$ 球壳范数的 `EquiSingle` 即可救回至 `59.38% (+31.25 pp)`，且 4-seed 闭环幽灵翻转率高达 `43.75%`。直觉上误以为“在推理端对偶采样两粒反向幽灵噪声并做动作平均”即可抵消方差、稳定提分。
+- **实测证伪铁证**：
+  - L40S 严格 FP32 `Pi0.5-MW-FlowNoise` Fixed 4×4 Stratified `n=32` 配对 CRN 实测（`27 min` 触发 Gate A 硬熔断）：
+    1. **主方法完全打平平凡基线**：`ours_equi_anti2_k5` 闭环 Pooled **`65.62% (21/32)`**，与同算力平凡独立双样本均值 `veto1_indep2_k5` **`65.62% (21/32)`** 严格打平（**`gain_vs_best_veto1 = 0.0 pp`**），未能跨越 Gate A 净增益门槛；
+    2. **幽灵对偶平均反而掉点**：`ours_ghost_anti2_k5` 跌至 **`56.25%`（`-6.25 pp vs default_single_k5 62.50%`）**；
+    3. **跨课题双重印证**：同期 `CA-01` 多候选推理对照中，`L2-Medoid` 几何中位数共识同样反跌 **`-6.25 pp vs Vanilla`**。
+- **误判核心（根本几何/概率盲区）**：
+  - 在多模态流匹配/扩散 VLA（`Pi0.5 / Pi0`）中，不同初始噪声会落入不同动作模态分支（如绕左/绕右、早夹/晚夹）；对多条输出动作轨迹做欧氏均值、对偶均值或几何中位数聚合，极易落入**跨模态折中（Mode Averaging）的低密度碰撞/脱靶死谷**。离线高敏感度与高翻转率只证明了幽灵噪声影响分支选择，并不推出“线性平均两支轨迹能变强”。
+- **未来防重犯铁律**：
+  - 正式写入 [`docs/PLAYBOOK.md §13.6`](PLAYBOOK.md)（v3.2）：任何流/扩散多粒子测试时聚合方法（TTS / Antithetic / Ensemble / Consensus），立项与 Gate A **必须强制绑定同粒子数独立均值 `indep_k` 作为 Veto-1 必配基线**，在 `n=32` 25 分钟内验真伪，无法显著超越 `indep_k` 与单粒子 `Vanilla` 立即硬熔断止损。
 
 ---
 
