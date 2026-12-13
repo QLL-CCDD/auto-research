@@ -223,7 +223,7 @@ class TrainableAttnMLPLoRAAdapter(nn.Module):
         engine: RLinfPi05MetaWorldFP32Engine,
         attn_rank: int = 2,
         mlp_rank: int = 1,
-        lora_alpha: float = 16.0,
+        lora_alpha: float = 2.0,  # [G8/G20] default aligned to attn_rank (scale<=2.0); Step 2/3 uses FairAttnMLPLoRAAdapter (alpha=rank, scale=1.0)
         seed: int = 42,
     ) -> None:
         super().__init__()
@@ -397,8 +397,8 @@ def _sample_batch_flow_sde(
             saved_x_in[is_sde] = x[is_sde]
             saved_x_out[is_sde] = x_next_sde[is_sde]
             lp_full = gaussian_logprob(x_next_sde[is_sde], mean_sde[is_sde], std_sde[is_sde])
-            # Active 5x4 action coordinates mean logprob (matches rlinf_pi0_rl.py:333)
-            saved_lp[is_sde] = lp_full[:, : engine.action_horizon, : engine.action_dim].mean(dim=(1, 2))
+            # [G20] Joint action logprob MUST sum across active (H=5 x D=4) coordinates (never .mean())
+            saved_lp[is_sde] = lp_full[:, : engine.action_horizon, : engine.action_dim].sum(dim=(1, 2))
 
         x = torch.where(is_sde[:, None, None], x_next_sde, mean_ode)
 
@@ -442,7 +442,8 @@ def _compute_sde_logprob_grad(
     )
     mean_sde, std_sde = sample_mean_var_flow_sde(x_in_g, v, step_g, noise_method="flow_sde", noise_level=noise_level, num_steps=k_steps)
     lp_full = gaussian_logprob(x_out_g, mean_sde, std_sde)
-    return lp_full[:, : engine.action_horizon, : engine.action_dim].mean(dim=(1, 2))
+    # [G20] Joint action logprob MUST sum across active (H=5 x D=4) coordinates (never .mean())
+    return lp_full[:, : engine.action_horizon, : engine.action_dim].sum(dim=(1, 2))
 
 
 # =============================================================================
@@ -678,7 +679,7 @@ def run_single_method_online_rl(
     if method_name == "ttable_rl_568k":
         adapter: nn.Module = TrainableTTableAdapter(engine, num_steps=args.num_steps)
     elif method_name == "attn_mlp_lora_590k":
-        adapter = TrainableAttnMLPLoRAAdapter(engine, attn_rank=2, mlp_rank=1, lora_alpha=16.0, seed=args.seed + 101)
+        adapter = TrainableAttnMLPLoRAAdapter(engine, attn_rank=2, mlp_rank=1, lora_alpha=2.0, seed=args.seed + 101)
     elif method_name == "ttable_span25_rl":
         adapter = TrainableSpan25Adapter(engine, T_sft=T_sft_cpu)
     else:

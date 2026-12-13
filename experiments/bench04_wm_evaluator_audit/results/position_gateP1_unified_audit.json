@@ -1,0 +1,4160 @@
+{
+  "meta": {
+    "gate": "Position_Merged_Gate_P1_Unified_Clean_Audit",
+    "date": "2026-12-13",
+    "uses_robodojo": false,
+    "portable_relative_paths_only": true,
+    "n_mc": 10000,
+    "seed": 2027,
+    "data_public_sha256": "fadb08e9ff691fd4c514ce83d288c4ce5fea5e301625c603f0a9f23109912ded",
+    "n_real_vs_proxy_panels": 37,
+    "wall_s": 2.8,
+    "repro_under_5s": true
+  },
+  "deattenuation_summary_37_panels": {
+    "plugin": {
+      "verdicts_unadjusted_alpha05": {
+        "GENUINE_PROXY_FAILURE": 26,
+        "ATTENUATION_CONSISTENT": 11
+      },
+      "holm_fwer_05_genuine_failures": 18,
+      "holm_fwer_05_pct": 48.6
+    },
+    "jeffreys_continuous": {
+      "verdicts_unadjusted_alpha05": {
+        "GENUINE_PROXY_FAILURE": 22,
+        "ATTENUATION_CONSISTENT": 15
+      },
+      "holm_fwer_05_genuine_failures": 10,
+      "holm_fwer_05_pct": 27.0
+    },
+    "louis_ensemble_eb": {
+      "verdicts_unadjusted_alpha05": {
+        "GENUINE_PROXY_FAILURE": 19,
+        "ATTENUATION_CONSISTENT": 18
+      },
+      "holm_fwer_05_genuine_failures": 7,
+      "holm_fwer_05_pct": 18.9
+    },
+    "eb_postmean_overshrunk_lb": {
+      "verdicts_unadjusted_alpha05": {
+        "GENUINE_PROXY_FAILURE": 14,
+        "ATTENUATION_CONSISTENT": 23
+      },
+      "holm_fwer_05_genuine_failures": 6,
+      "holm_fwer_05_pct": 16.2
+    }
+  },
+  "worldgym_per_task_meta": {
+    "observed_mean_per_task_tau": 0.7411,
+    "bhatia_davis_bin10_plugin": {
+      "n_tasks_nondegenerate": 17,
+      "grid_mult": 1,
+      "prior": "plugin",
+      "observed_mean_per_task_tau": 0.7411,
+      "oracle_mean_per_task_tau_mean": 0.8965,
+      "oracle_mean_per_task_tau_ci95": [
+        0.798,
+        0.9676
+      ],
+      "p_deatt_one_sided": 0.003,
+      "verdict": "GENUINE_PROXY_FAILURE"
+    },
+    "bhatia_davis_bin10_jeffreys": {
+      "n_tasks_nondegenerate": 17,
+      "grid_mult": 1,
+      "prior": "jeffreys_continuous",
+      "observed_mean_per_task_tau": 0.7411,
+      "oracle_mean_per_task_tau_mean": 0.8522,
+      "oracle_mean_per_task_tau_ci95": [
+        0.7284,
+        0.95
+      ],
+      "p_deatt_one_sided": 0.0398,
+      "verdict": "ATTENUATION_CONSISTENT"
+    },
+    "halfstep_bin20_plugin": {
+      "n_tasks_nondegenerate": 17,
+      "grid_mult": 2,
+      "prior": "plugin",
+      "observed_mean_per_task_tau": 0.7411,
+      "oracle_mean_per_task_tau_mean": 0.9372,
+      "oracle_mean_per_task_tau_ci95": [
+        0.8608,
+        0.9892
+      ],
+      "p_deatt_one_sided": 0.0,
+      "verdict": "GENUINE_PROXY_FAILURE"
+    },
+    "halfstep_bin20_jeffreys": {
+      "n_tasks_nondegenerate": 17,
+      "grid_mult": 2,
+      "prior": "jeffreys_continuous",
+      "observed_mean_per_task_tau": 0.7411,
+      "oracle_mean_per_task_tau_mean": 0.8996,
+      "oracle_mean_per_task_tau_ci95": [
+        0.8,
+        0.9784
+      ],
+      "p_deatt_one_sided": 0.0019,
+      "verdict": "GENUINE_PROXY_FAILURE"
+    },
+    "bhatia_davis_note": "For any [0,1]-bounded partial-credit score with mean p, Var(X) <= p(1-p) (Bhatia-Davis inequality); Bin(10,p)/10 is the exact conservative upper-variance bound and Bin(20,p)/20 tests the finer half-step grid."
+  },
+  "theory_verified": {
+    "prop1_exact_limit_formula": "(1 + (N/m) * Var_C(J) / J_bar_C^2)^(-1/2)",
+    "prop1_max_fuzz_err_at_1e9": 1.157e-08,
+    "prop1_fuzz_table": [
+      {
+        "regime": "narrow_competitive_J_056_to_085",
+        "K_comp": 5,
+        "m_floor": 1,
+        "N_total": 6,
+        "comp_tau": -0.6,
+        "comp_r": -0.7898,
+        "exact_asymptotic_limit": 0.943319,
+        "strictly_less_than_1": true,
+        "fuzz_empirical_r": {
+          "dF_2": 0.877396,
+          "dF_4": 0.942816,
+          "dF_9": 0.943319
+        }
+      },
+      {
+        "regime": "narrow_competitive_J_056_to_085",
+        "K_comp": 5,
+        "m_floor": 2,
+        "N_total": 7,
+        "comp_tau": -0.6,
+        "comp_r": -0.7898,
+        "exact_asymptotic_limit": 0.965741,
+        "strictly_less_than_1": true,
+        "fuzz_empirical_r": {
+          "dF_2": 0.926042,
+          "dF_4": 0.965441,
+          "dF_9": 0.965741
+        }
+      },
+      {
+        "regime": "narrow_competitive_J_056_to_085",
+        "K_comp": 5,
+        "m_floor": 3,
+        "N_total": 8,
+        "comp_tau": -0.6,
+        "comp_r": -0.7898,
+        "exact_asymptotic_limit": 0.973578,
+        "strictly_less_than_1": true,
+        "fuzz_empirical_r": {
+          "dF_2": 0.943,
+          "dF_4": 0.973347,
+          "dF_9": 0.973578
+        }
+      },
+      {
+        "regime": "narrow_competitive_J_056_to_085",
+        "K_comp": 5,
+        "m_floor": 4,
+        "N_total": 9,
+        "comp_tau": -0.6,
+        "comp_r": -0.7898,
+        "exact_asymptotic_limit": 0.977568,
+        "strictly_less_than_1": true,
+        "fuzz_empirical_r": {
+          "dF_2": 0.951626,
+          "dF_4": 0.977373,
+          "dF_9": 0.977568
+        }
+      },
+      {
+        "regime": "wide_competitive_J_010_to_092",
+        "K_comp": 5,
+        "m_floor": 1,
+        "N_total": 6,
+        "comp_tau": -0.6,
+        "comp_r": -0.7279,
+        "exact_asymptotic_limit": 0.554312,
+        "strictly_less_than_1": true,
+        "fuzz_empirical_r": {
+          "dF_2": 0.430806,
+          "dF_4": 0.553153,
+          "dF_9": 0.554312
+        }
+      },
+      {
+        "regime": "wide_competitive_J_010_to_092",
+        "K_comp": 5,
+        "m_floor": 2,
+        "N_total": 7,
+        "comp_tau": -0.6,
+        "comp_r": -0.7279,
+        "exact_asymptotic_limit": 0.657218,
+        "strictly_less_than_1": true,
+        "fuzz_empirical_r": {
+          "dF_2": 0.571139,
+          "dF_4": 0.656417,
+          "dF_9": 0.657218
+        }
+      },
+      {
+        "regime": "wide_competitive_J_010_to_092",
+        "K_comp": 5,
+        "m_floor": 3,
+        "N_total": 8,
+        "comp_tau": -0.6,
+        "comp_r": -0.7279,
+        "exact_asymptotic_limit": 0.706749,
+        "strictly_less_than_1": true,
+        "fuzz_empirical_r": {
+          "dF_2": 0.63604,
+          "dF_4": 0.706093,
+          "dF_9": 0.706749
+        }
+      },
+      {
+        "regime": "wide_competitive_J_010_to_092",
+        "K_comp": 5,
+        "m_floor": 4,
+        "N_total": 9,
+        "comp_tau": -0.6,
+        "comp_r": -0.7279,
+        "exact_asymptotic_limit": 0.736118,
+        "strictly_less_than_1": true,
+        "fuzz_empirical_r": {
+          "dF_2": 0.673898,
+          "dF_4": 0.735542,
+          "dF_9": 0.736118
+        }
+      }
+    ],
+    "prop2_power": 0.8,
+    "prop2_alpha_two_sided": 0.05,
+    "prop2_ordinal_tau_misuse_removed": true,
+    "prop2_judge_power_table": {
+      "Human_Oracle_J1.00": {
+        "kappa_J": 1.0,
+        "description": "Perfect binary human evaluator (TP=1.00, FP=0.00)",
+        "effective_sample_retention_J2": 1.0,
+        "mde_80pct_pp_by_n": {
+          "n=10": 62.65,
+          "n=20": 44.3,
+          "n=27": 38.12,
+          "n=40": 31.32,
+          "n=60": 25.57,
+          "n=100": 19.81,
+          "n=200": 14.01
+        },
+        "n_required_for_10pp_mde_80pct": 393,
+        "n_required_for_20pp_mde_80pct": 99
+      },
+      "WorldGym_GPT4o_J0.78": {
+        "kappa_J": 0.78,
+        "description": "Measured WorldGym GPT-4o VLM judge on RT-1 (TP=0.81, FP=0.03)",
+        "effective_sample_retention_J2": 0.6084,
+        "mde_80pct_pp_by_n": {
+          "n=10": 80.31,
+          "n=20": 56.79,
+          "n=27": 48.88,
+          "n=40": 40.16,
+          "n=60": 32.79,
+          "n=100": 25.4,
+          "n=200": 17.96
+        },
+        "n_required_for_10pp_mde_80pct": 646,
+        "n_required_for_20pp_mde_80pct": 162
+      },
+      "Parametric_J0.60": {
+        "kappa_J": 0.6,
+        "description": "Moderate noisy binary VLM judge (parametric sensitivity)",
+        "effective_sample_retention_J2": 0.36,
+        "mde_80pct_pp_by_n": {
+          "n=10": 104.41,
+          "n=20": 73.83,
+          "n=27": 63.54,
+          "n=40": 52.2,
+          "n=60": 42.62,
+          "n=100": 33.02,
+          "n=200": 23.35
+        },
+        "n_required_for_10pp_mde_80pct": 1091,
+        "n_required_for_20pp_mde_80pct": 273
+      },
+      "Parametric_J0.50": {
+        "kappa_J": 0.5,
+        "description": "Marginal binary VLM judge (25% effective sample retention)",
+        "effective_sample_retention_J2": 0.25,
+        "mde_80pct_pp_by_n": {
+          "n=10": 125.29,
+          "n=20": 88.59,
+          "n=27": 76.25,
+          "n=40": 62.65,
+          "n=60": 51.15,
+          "n=100": 39.62,
+          "n=200": 28.02
+        },
+        "n_required_for_10pp_mde_80pct": 1570,
+        "n_required_for_20pp_mde_80pct": 393
+      },
+      "Parametric_J0.30": {
+        "kappa_J": 0.3,
+        "description": "Weak binary VLM judge (9% effective sample retention)",
+        "effective_sample_retention_J2": 0.09,
+        "mde_80pct_pp_by_n": {
+          "n=10": 208.82,
+          "n=20": 147.66,
+          "n=27": 127.08,
+          "n=40": 104.41,
+          "n=60": 85.25,
+          "n=100": 66.03,
+          "n=200": 46.69
+        },
+        "n_required_for_10pp_mde_80pct": 4361,
+        "n_required_for_20pp_mde_80pct": 1091
+      }
+    }
+  },
+  "system_catalog": {
+    "n_audited_proxy_systems": 9,
+    "n_diagnostic_allies": 11,
+    "strict_denominator_separation_enforced": true,
+    "all_37_real_vs_proxy_panel_tau_distribution": {
+      "count": 37,
+      "median": 0.5189,
+      "mean": 0.4558,
+      "min": -0.2582,
+      "max": 1.0,
+      "q25_q75": [
+        0.0,
+        0.8333
+      ]
+    },
+    "audited_proxy_evaluators": [
+      {
+        "system": "SimplerEnv (VA / VM)",
+        "arxiv_id": "2405.05941",
+        "category": "Physics Simulator Proxy",
+        "n_real_range": [
+          27,
+          75
+        ],
+        "full_axis_disclosure": {
+          "vm_top4_taus_all5": [
+            0.0,
+            1.0,
+            1.0,
+            0.3333,
+            0.9129
+          ],
+          "vm_top4_ge_090_count": "3/5",
+          "va_top4_taus_all5": [
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            -0.1826
+          ]
+        },
+        "deattenuation_summary": "VM passes/consistent on 3/5 Top-4 contact & coarse tasks; VA exhibits genuine proxy failure on 4/5 tasks even after de-attenuation."
+      },
+      {
+        "system": "VISER",
+        "arxiv_id": "2605.06311",
+        "category": "Physics Simulator Proxy (Table 5)",
+        "exact_table_number": 5,
+        "full_axis_disclosure": {
+          "octo_n4_single_policy_r": 0.9988,
+          "openvla_n5_single_policy_r": 0.8496,
+          "openvla_top3_active_tau": -0.3333,
+          "multi_policy_real_pairs": 0
+        },
+        "deattenuation_summary": "Zero cross-policy real-world ranking pairs evaluated (pure single-policy cross-task span)."
+      },
+      {
+        "system": "WorldEval",
+        "arxiv_id": "2505.19017",
+        "category": "Video World-Model Proxy",
+        "n_real_per_task": 40,
+        "self_bootstrap_finetune_leakage": true,
+        "full_axis_disclosure": {
+          "TaskA_Bowl_nz4_tau": 0.0,
+          "TaskB_Plate_nz4_tau": 0.6667,
+          "TaskC_Mug_nz4_tau": 0.9129,
+          "TaskA_Bowl_all9_tau": 0.5883,
+          "TaskB_Plate_all9_tau": 0.7845,
+          "TaskC_Mug_all9_tau": 0.8333
+        },
+        "deattenuation_summary": "Full 3-task disclosure: Task B (+0.667) & Task C (+0.913) are attenuation-consistent, whereas Task A NonZero-4 (0.000, Top-1 regret 80 pp) is a genuine proxy failure; appendix discloses final-ckpt latent-action fine-tuning leakage."
+      },
+      {
+        "system": "WorldGym",
+        "arxiv_id": "2506.00613",
+        "category": "Video World-Model + VLM Judge Proxy",
+        "n_real_per_task": 10,
+        "partial_credit_half_step": true,
+        "vlm_judge_kappa_J": 0.78,
+        "full_axis_disclosure": {
+          "pooled_51_tau": 0.58,
+          "pooled_51_top1_regret_pp": 0.0,
+          "close_pair_34_tau": 0.3492,
+          "mean_per_task_tau_17tasks": 0.7411,
+          "mean_per_task_top1_regret_pp": 1.18,
+          "failure_to_shuffled_ratio_from_dworldeval": 0.933
+        },
+        "deattenuation_summary": "Fixes prior top1_regret bug (pooled_51 Top-1 regret = 0.0 pp, mean per-task tau = +0.7411); yet pooled_51, close_pair_34, and 17-task mean tau ALL remain strictly below the Oracle 95% lower bound under BOTH Bin(10,p)/10 and half-step Bin(20,p)/20!"
+      },
+      {
+        "system": "Ctrl-World",
+        "arxiv_id": "2510.10125",
+        "category": "Multi-View Video World-Model Proxy",
+        "n_real_per_task": 20,
+        "single_policy_family_only": true,
+        "polaris_independent_unseen_scenes_mmrv": 0.22,
+        "full_axis_disclosure": {
+          "pooled_21_tau": 0.7312,
+          "pooled_21_top1_regret_pp": 0.0,
+          "failure_to_shuffled_ratio_from_dworldeval": 0.597
+        },
+        "deattenuation_summary": "Pooled-21 tau (+0.731) lies INSIDE the Oracle 95% interval (attenuation-consistent on pi-family); independent PolaRiS unseen-scene MMRV=0.22 is properly attributed here (not to PolaRiS)."
+      },
+      {
+        "system": "dWorldEval",
+        "arxiv_id": "2604.22152",
+        "category": "Failure-Aware Discrete-Diffusion WM Proxy",
+        "full_axis_disclosure": {
+          "failure_to_shuffled_ratio": 0.505,
+          "libero_single_view_mmrv": 0.013,
+          "libero_single_view_baselines_mmrv_max": 0.039,
+          "libero_multi_view_pearson_r": 0.91,
+          "libero_multi_view_wo_history_r": 0.786,
+          "robotwin_heterogeneous_arch_pearson_r": 0.927,
+          "real_world_agilex_bimanual_pearson_r": 0.918,
+          "source_tex": "section/4_experiment.tex:L224-230"
+        },
+        "deattenuation_summary": "Strong positive counter-example: failure-augmented training achieves 0.505x shuffled-action ratio and published cross-architecture/real-robot r = 0.910-0.927 (MMRV = 0.013); still lacks per-cell real n_trials and tau_oracle certification tables."
+      },
+      {
+        "system": "WoW-World-Eval",
+        "arxiv_id": "2601.04137",
+        "category": "Multi-Metric WM Proxy + Real IDM",
+        "pools_orthogonal_roles": true,
+        "full_axis_disclosure": {
+          "overall_all8_tau": 0.2646,
+          "overall_nonzero5_tau": -0.2,
+          "planning_dag_nonzero5_tau": -0.6
+        },
+        "deattenuation_summary": "Floor removal collapses overall vs real-IDM correlation from positive to negative (-0.200)."
+      },
+      {
+        "system": "World-in-World",
+        "arxiv_id": "2510.18135",
+        "category": "Closed-Loop 4-Role WM Benchmark (Role-Decoupled)",
+        "pools_orthogonal_roles": false,
+        "role_decoupling_gate": "PASS",
+        "full_axis_disclosure": {
+          "zs_ar_vs_nav_tau": 0.3078,
+          "zs_ar_vs_aeqa_tau": 0.4104,
+          "pt_ar_vs_aeqa_tau": -0.0667,
+          "manip_zs_beating_no_wm": "0/5"
+        },
+        "deattenuation_summary": "Fixes prior G3 bug: World-in-World does NOT pool orthogonal roles (PASS on Role-Decoupled Reporting) and itself provides core cross-role non-transfer evidence."
+      },
+      {
+        "system": "WorldArena 1.0 & 2.0",
+        "arxiv_id": "2602.08971 / 2605.17912",
+        "category": "Cross-Platform WM & WM-RL Proxy Suite",
+        "n_real_per_task": 10,
+        "pools_orthogonal_roles": true,
+        "full_axis_disclosure": {
+          "wa1_engine_vs_planner_tau": 0.0667,
+          "wa2_robotwin_vs_real_eng_tau": 0.5963,
+          "wa2_libero_vs_real_eng_tau": 0.0772,
+          "wa2_robotwin_vs_real_pln_tau": -0.2,
+          "wa2_libero_vs_real_pln_tau": 0.0667,
+          "wa2_wm_rl_14pts_r": 0.7676,
+          "wa2_wm_rl_18pts_with_replicated_anchors_r": 0.916,
+          "wa2_anchor_inflation_dr": 0.1484
+        },
+        "deattenuation_summary": "Anchor replication inflates WM-RL r by +0.148; n=10 real action-planner panels show genuine failure beyond small-n attenuation."
+      }
+    ],
+    "diagnostic_allies": [
+      {
+        "ally": "PolaRiS",
+        "arxiv_id": "2512.16881",
+        "role": "Independent Real-vs-WM Audit",
+        "key_evidence": "6 real scenes x n=20 rollouts; Ctrl-World unseen-scene MMRV=0.22"
+      },
+      {
+        "ally": "RoboTrustBench",
+        "arxiv_id": "2606.01600",
+        "role": "MLLM-Judge Diagnostic Benchmark",
+        "key_evidence": {
+          "GPT-5.4_taus_all4": {
+            "Normal": 0.4286,
+            "Constraint": 0.619,
+            "Counterfactual": 0.9048,
+            "Adversarial": 0.9048
+          },
+          "GPT-5-mini_taus_all4": {
+            "Normal": -0.0976,
+            "Constraint": 0.3904,
+            "Counterfactual": 0.4286,
+            "Adversarial": 0.4286
+          },
+          "Qwen3-VL-32B_taus_avail": {
+            "Normal": 0.0476,
+            "Constraint": 0.4286,
+            "Counterfactual": 0.3333
+          }
+        }
+      },
+      {
+        "ally": "WorldPhy",
+        "arxiv_id": "2611.34130",
+        "role": "Physics Fidelity & Reward Benchmark",
+        "key_evidence": "0/7"
+      },
+      {
+        "ally": "VideoPhy-2",
+        "arxiv_id": "2503.06800",
+        "role": "Action Physical Commonsense Benchmark",
+        "key_evidence": "max baseline unseen PC r=0.26"
+      },
+      {
+        "ally": "WorldModelBench",
+        "arxiv_id": "2502.20694",
+        "role": "Video WM Physics Correlation Audit",
+        "key_evidence": "mean VBench-physics r=0.2133"
+      },
+      {
+        "ally": "DetectingIsNotChoosing",
+        "arxiv_id": "2611.29553",
+        "role": "Within-Decision WM Safety Audit",
+        "key_evidence": "pooled AUROC [0.778, 0.864] vs within-decision [0.551, 0.56]"
+      },
+      {
+        "ally": "RankRight / RAVEL",
+        "arxiv_id": "2611.01139",
+        "role": "Certified Real-Audit Allocation Limits",
+        "key_evidence": {
+          "cheetah-run": {
+            "tau_b": 0.962,
+            "h1_ratio": 0.674,
+            "h2_saving": 1.0,
+            "min_coverage": 0.9995
+          },
+          "walker-walk": {
+            "tau_b": 0.8,
+            "h1_ratio": 0.106,
+            "h2_saving": 1.333,
+            "min_coverage": 0.9927
+          }
+        }
+      },
+      {
+        "ally": "WorldLeague",
+        "arxiv_id": "2611.30989",
+        "role": "Closed-Loop Physical Agency Audit",
+        "key_evidence": "QA=100 zero physical credit = 71.76%"
+      },
+      {
+        "ally": "Sim-Real Recipe",
+        "arxiv_id": "2606.10366",
+        "role": "Perturbation Sensitivity Hierarchy",
+        "key_evidence": "Real Behavior/Vision sensitivity ratio = 125.0x (1.000 vs 0.008)"
+      },
+      {
+        "ally": "RoboInF (Metric Aliasing)",
+        "arxiv_id": "2611.30555",
+        "role": "TR vs JR Metric Aliasing Evidence",
+        "key_evidence": "Honest global_8cfg_tau = +0.929, alongside 3 strict per-task pi0.5-vs-OpenWAM flips"
+      },
+      {
+        "ally": "LIBERO-Pro2.0 (Runtime Recovery)",
+        "arxiv_id": "2610.24587",
+        "role": "Runtime Recovery Intervention Sensitivity",
+        "key_evidence": "Hold/Retry/Reset runtime recovery interventions: Hold vs Composed20 tau=0.0, strict Top-1 flips=11/19 (57.9%)"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "panel_id": "SimplerEnv|Pick Coke Can (Coarse)|VA|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 75,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.4667,
+        "tau_p_asymp": 0.27222,
+        "tau_p_exact_perm": 0.27222,
+        "tau_ci95_boot": [
+          -0.2308,
+          1.0
+        ],
+        "pearson_r": 0.9598,
+        "mmrv_pp": 8.47,
+        "top1_regret_pp": 6.7
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9109,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.32,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0009,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0198,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9058,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.37,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0008,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.024,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9105,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.28,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0007,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9847,
+        "louis_scale_sqrt_B": 0.9923,
+        "p_deatt_holm_37": 0.0224,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9074,
+        "tau_oracle_median": 0.8944,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.33,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0007,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9847,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.0231,
+        "holm_fwer_05_genuine_failure": true
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Pick Coke Can (Coarse)|VA|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 75,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0,
+        "tau_p_asymp": 1.0,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": 0.8134,
+        "mmrv_pp": 4.7,
+        "top1_regret_pp": 6.7
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7698,
+        "tau_oracle_median": 0.7071,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.34,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0161,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.237,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7672,
+        "tau_oracle_median": 0.7071,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.34,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0138,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.276,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7209,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.0,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.53,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0276,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6975,
+        "louis_scale_sqrt_B": 0.8352,
+        "p_deatt_holm_37": 0.4968,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9996,
+        "nan_frac": 0.0004,
+        "tau_oracle_mean": 0.6581,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.0,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.79,
+        "top1_regret_oracle_p975_pp": 9.33,
+        "p_deatt_one_sided": 0.05342,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6975,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Pick Coke Can (Coarse)|VM|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 75,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.6,
+        "tau_p_asymp": 0.13611,
+        "tau_p_exact_perm": 0.13611,
+        "tau_ci95_boot": [
+          -0.2308,
+          1.0
+        ],
+        "pearson_r": 0.9754,
+        "mmrv_pp": 3.13,
+        "top1_regret_pp": 6.7
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9118,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.26,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0125,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.225,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9079,
+        "tau_oracle_median": 0.8944,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.35,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.015,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.276,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9063,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.38,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.017,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9847,
+        "louis_scale_sqrt_B": 0.9923,
+        "p_deatt_holm_37": 0.408,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9088,
+        "tau_oracle_median": 0.8944,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.29,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0148,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9847,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.4292,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Pick Coke Can (Coarse)|VM|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 75,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0,
+        "tau_p_asymp": 1.0,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": 0.623,
+        "mmrv_pp": 4.7,
+        "top1_regret_pp": 6.7
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7773,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.3,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0137,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.2261,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7711,
+        "tau_oracle_median": 0.8165,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.31,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0144,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.276,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7154,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.0,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.55,
+        "top1_regret_oracle_p975_pp": 8.0,
+        "p_deatt_one_sided": 0.0286,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6975,
+        "louis_scale_sqrt_B": 0.8352,
+        "p_deatt_holm_37": 0.4968,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9999,
+        "nan_frac": 0.0001,
+        "tau_oracle_mean": 0.6591,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.0,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.77,
+        "top1_regret_oracle_p975_pp": 9.33,
+        "p_deatt_one_sided": 0.05251,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6975,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Move Near (Coarse)|VA|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 60,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.8667,
+        "tau_p_asymp": 0.01667,
+        "tau_p_exact_perm": 0.01667,
+        "tau_ci95_boot": [
+          0.3846,
+          1.0
+        ],
+        "pearson_r": 0.8862,
+        "mmrv_pp": 11.1,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9146,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.58,
+        "top1_regret_oracle_p975_pp": 6.67,
+        "p_deatt_one_sided": 0.4799,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9127,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.58,
+        "top1_regret_oracle_p975_pp": 6.67,
+        "p_deatt_one_sided": 0.4849,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9116,
+        "tau_oracle_median": 0.9309,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.64,
+        "top1_regret_oracle_p975_pp": 8.33,
+        "p_deatt_one_sided": 0.4926,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9503,
+        "louis_scale_sqrt_B": 0.9748,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9068,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.66,
+        "top1_regret_oracle_p975_pp": 8.33,
+        "p_deatt_one_sided": 0.5116,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9503,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Move Near (Coarse)|VA|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 60,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 1.0,
+        "tau_p_asymp": 0.08333,
+        "tau_p_exact_perm": 0.08333,
+        "tau_ci95_boot": [
+          1.0,
+          1.0
+        ],
+        "pearson_r": 0.9446,
+        "mmrv_pp": 0.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8281,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.58,
+        "top1_regret_oracle_p975_pp": 6.67,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8248,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.6,
+        "top1_regret_oracle_p975_pp": 6.67,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.776,
+        "tau_oracle_median": 0.8165,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.92,
+        "top1_regret_oracle_p975_pp": 8.33,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.723,
+        "louis_scale_sqrt_B": 0.8503,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.72,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.0,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.24,
+        "top1_regret_oracle_p975_pp": 10.0,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.723,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Move Near (Coarse)|VM|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 60,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.8667,
+        "tau_p_asymp": 0.01667,
+        "tau_p_exact_perm": 0.01667,
+        "tau_ci95_boot": [
+          0.3846,
+          1.0
+        ],
+        "pearson_r": 0.8561,
+        "mmrv_pp": 11.1,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9153,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.58,
+        "top1_regret_oracle_p975_pp": 6.67,
+        "p_deatt_one_sided": 0.48,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9131,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.63,
+        "top1_regret_oracle_p975_pp": 8.33,
+        "p_deatt_one_sided": 0.4839,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9108,
+        "tau_oracle_median": 0.9309,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.63,
+        "top1_regret_oracle_p975_pp": 8.33,
+        "p_deatt_one_sided": 0.4946,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9503,
+        "louis_scale_sqrt_B": 0.9748,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9066,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.71,
+        "top1_regret_oracle_p975_pp": 8.33,
+        "p_deatt_one_sided": 0.5073,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9503,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Move Near (Coarse)|VM|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 60,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 1.0,
+        "tau_p_asymp": 0.08333,
+        "tau_p_exact_perm": 0.08333,
+        "tau_ci95_boot": [
+          1.0,
+          1.0
+        ],
+        "pearson_r": 0.8752,
+        "mmrv_pp": 0.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8275,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.59,
+        "top1_regret_oracle_p975_pp": 6.67,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8224,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.64,
+        "top1_regret_oracle_p975_pp": 8.33,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9999,
+        "nan_frac": 0.0001,
+        "tau_oracle_mean": 0.776,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.91,
+        "top1_regret_oracle_p975_pp": 10.0,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.723,
+        "louis_scale_sqrt_B": 0.8503,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9999,
+        "nan_frac": 0.0001,
+        "tau_oracle_mean": 0.72,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.0,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.28,
+        "top1_regret_oracle_p975_pp": 10.0,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.723,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Open Drawer (Contact)|VA|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.4667,
+        "tau_p_asymp": 0.27222,
+        "tau_p_exact_perm": 0.27222,
+        "tau_ci95_boot": [
+          -0.4545,
+          1.0
+        ],
+        "pearson_r": 0.63,
+        "mmrv_pp": 30.28,
+        "top1_regret_pp": 48.2
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.953,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.8281,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.05,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9469,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.11,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0002,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.007,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9487,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.7877,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.12,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0001,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9391,
+        "louis_scale_sqrt_B": 0.9691,
+        "p_deatt_holm_37": 0.0035,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9409,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.26,
+        "top1_regret_oracle_p975_pp": 11.2,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9391,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Open Drawer (Contact)|VA|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0,
+        "tau_p_asymp": 1.0,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": -0.1115,
+        "mmrv_pp": 38.02,
+        "top1_regret_pp": 48.2
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9002,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.5477,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.0,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0004,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.01,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8874,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.5477,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.15,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0003,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0099,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8722,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.29,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0008,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.8262,
+        "louis_scale_sqrt_B": 0.909,
+        "p_deatt_holm_37": 0.0248,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8423,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.59,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.0023,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.8262,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.0713,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Open Drawer (Contact)|VM|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 1.0,
+        "tau_p_asymp": 0.00278,
+        "tau_p_exact_perm": 0.00278,
+        "tau_ci95_boot": [
+          1.0,
+          1.0
+        ],
+        "pearson_r": 0.9832,
+        "mmrv_pp": 0.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9545,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.8281,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.01,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9452,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.16,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9476,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.11,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9391,
+        "louis_scale_sqrt_B": 0.9691,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9407,
+        "tau_oracle_median": 0.9661,
+        "tau_oracle_ci95": [
+          0.7333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.24,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9391,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Open Drawer (Contact)|VM|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 1.0,
+        "tau_p_asymp": 0.08333,
+        "tau_p_exact_perm": 0.08333,
+        "tau_ci95_boot": [
+          1.0,
+          1.0
+        ],
+        "pearson_r": 0.9949,
+        "mmrv_pp": 0.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8996,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.5477,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.02,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8877,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.5477,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.12,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.87,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.34,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.8262,
+        "louis_scale_sqrt_B": 0.909,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8412,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.6,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 1.0,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.8262,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Close Drawer (Contact)|VA|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.4667,
+        "tau_p_asymp": 0.27222,
+        "tau_p_exact_perm": 0.27222,
+        "tau_ci95_boot": [
+          -0.2308,
+          1.0
+        ],
+        "pearson_r": 0.613,
+        "mmrv_pp": 32.1,
+        "top1_regret_pp": 18.5
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8961,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.57,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0014,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0294,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8842,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6445,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.9,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0028,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0729,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8906,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.72,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0019,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9524,
+        "louis_scale_sqrt_B": 0.9759,
+        "p_deatt_holm_37": 0.0551,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.886,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.92,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.0011,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9524,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.0352,
+        "holm_fwer_05_genuine_failure": true
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Close Drawer (Contact)|VA|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0,
+        "tau_p_asymp": 1.0,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": -0.351,
+        "mmrv_pp": 22.2,
+        "top1_regret_pp": 18.5
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.814,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.55,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.003,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.057,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7955,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.91,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.0057,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.1368,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9998,
+        "nan_frac": 0.0002,
+        "tau_oracle_mean": 0.7567,
+        "tau_oracle_median": 0.8165,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 2.11,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.013,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6928,
+        "louis_scale_sqrt_B": 0.8323,
+        "p_deatt_holm_37": 0.325,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9995,
+        "nan_frac": 0.0005,
+        "tau_oracle_mean": 0.6843,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.0,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 2.6,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.03172,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6928,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.72956,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Close Drawer (Contact)|VM|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.6,
+        "tau_p_asymp": 0.13611,
+        "tau_p_exact_perm": 0.13611,
+        "tau_ci95_boot": [
+          -0.0909,
+          1.0
+        ],
+        "pearson_r": 0.7712,
+        "mmrv_pp": 12.33,
+        "top1_regret_pp": 18.5
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8962,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.59,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0158,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.237,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.887,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.81,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0205,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.328,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.891,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6901,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.68,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0194,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9524,
+        "louis_scale_sqrt_B": 0.9759,
+        "p_deatt_holm_37": 0.4462,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8854,
+        "tau_oracle_median": 0.8667,
+        "tau_oracle_ci95": [
+          0.6445,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.9,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.024,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9524,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.5975,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Close Drawer (Contact)|VM|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.3333,
+        "tau_p_asymp": 0.75,
+        "tau_p_exact_perm": 0.75,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": 0.6443,
+        "mmrv_pp": 12.95,
+        "top1_regret_pp": 18.5
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8159,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.56,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0133,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.2261,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9999,
+        "nan_frac": 0.0001,
+        "tau_oracle_mean": 0.7961,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.3333,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.89,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.0185,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.3145,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9998,
+        "nan_frac": 0.0002,
+        "tau_oracle_mean": 0.7506,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 2.12,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.03911,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6928,
+        "louis_scale_sqrt_B": 0.8323,
+        "p_deatt_holm_37": 0.6064,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9997,
+        "nan_frac": 0.0003,
+        "tau_oracle_mean": 0.6882,
+        "tau_oracle_median": 0.6667,
+        "tau_oracle_ci95": [
+          0.0,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 2.56,
+        "top1_regret_oracle_p975_pp": 14.81,
+        "p_deatt_one_sided": 0.08142,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6928,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Open Drawer + Apple (Contact-LH)|VA|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.5189,
+        "tau_p_asymp": 0.16541,
+        "tau_p_exact_perm": 0.18889,
+        "tau_ci95_boot": [
+          -0.4545,
+          1.0
+        ],
+        "pearson_r": 0.2374,
+        "mmrv_pp": 14.8,
+        "top1_regret_pp": 33.3
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9215,
+        "tau_oracle_median": 0.9636,
+        "tau_oracle_ci95": [
+          0.6923,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.28,
+        "top1_regret_oracle_p975_pp": 3.7,
+        "p_deatt_one_sided": 0.0003,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0078,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.879,
+        "tau_oracle_median": 0.9231,
+        "tau_oracle_ci95": [
+          0.6445,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.35,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.006,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.138,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8761,
+        "tau_oracle_median": 0.9199,
+        "tau_oracle_ci95": [
+          0.6154,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.42,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.0073,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.8251,
+        "louis_scale_sqrt_B": 0.9084,
+        "p_deatt_holm_37": 0.1898,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8426,
+        "tau_oracle_median": 0.8895,
+        "tau_oracle_ci95": [
+          0.5385,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.58,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.02,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.8251,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.54,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Open Drawer + Apple (Contact-LH)|VA|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": -0.1826,
+        "tau_p_asymp": 0.71798,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": -0.2834,
+        "mmrv_pp": 22.2,
+        "top1_regret_pp": 33.3
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8282,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.2,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.33,
+        "top1_regret_oracle_p975_pp": 3.7,
+        "p_deatt_one_sided": 0.0004,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.01,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8113,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.38,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.0004,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0124,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7693,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.56,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.0018,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6969,
+        "louis_scale_sqrt_B": 0.8348,
+        "p_deatt_holm_37": 0.054,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9997,
+        "nan_frac": 0.0003,
+        "tau_oracle_mean": 0.706,
+        "tau_oracle_median": 0.8,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.91,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.0066,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6969,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.198,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Open Drawer + Apple (Contact-LH)|VM|Full6",
+      "suite": "SimplerEnv",
+      "k_items": 6,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.9636,
+        "tau_p_asymp": 0.00999,
+        "tau_p_exact_perm": 0.00556,
+        "tau_ci95_boot": [
+          0.8321,
+          1.0
+        ],
+        "pearson_r": 0.9692,
+        "mmrv_pp": 0.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9204,
+        "tau_oracle_median": 0.9636,
+        "tau_oracle_ci95": [
+          0.6923,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.29,
+        "top1_regret_oracle_p975_pp": 3.7,
+        "p_deatt_one_sided": 0.4289,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8753,
+        "tau_oracle_median": 0.9199,
+        "tau_oracle_ci95": [
+          0.6445,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.36,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.7199,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8777,
+        "tau_oracle_median": 0.9231,
+        "tau_oracle_ci95": [
+          0.6445,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.46,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.6937,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.8251,
+        "louis_scale_sqrt_B": 0.9084,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8414,
+        "tau_oracle_median": 0.8895,
+        "tau_oracle_ci95": [
+          0.5385,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.52,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.8087,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.8251,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "SimplerEnv|Open Drawer + Apple (Contact-LH)|VM|Top4",
+      "suite": "SimplerEnv",
+      "k_items": 4,
+      "n_real_trials": 27,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.9129,
+        "tau_p_asymp": 0.07095,
+        "tau_p_exact_perm": 0.16667,
+        "tau_ci95_boot": [
+          0.7746,
+          1.0
+        ],
+        "pearson_r": 0.9406,
+        "mmrv_pp": 0.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8297,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.2,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.28,
+        "top1_regret_oracle_p975_pp": 3.7,
+        "p_deatt_one_sided": 0.8773,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8087,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.33,
+        "top1_regret_oracle_p975_pp": 3.7,
+        "p_deatt_one_sided": 0.8898,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9999,
+        "nan_frac": 0.0001,
+        "tau_oracle_mean": 0.7678,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.58,
+        "top1_regret_oracle_p975_pp": 7.41,
+        "p_deatt_one_sided": 0.89619,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6969,
+        "louis_scale_sqrt_B": 0.8348,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9996,
+        "nan_frac": 0.0004,
+        "tau_oracle_mean": 0.7028,
+        "tau_oracle_median": 0.8,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.96,
+        "top1_regret_oracle_p975_pp": 11.11,
+        "p_deatt_one_sided": 0.90816,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.6969,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldGym|Bridge_Pooled51",
+      "suite": "WorldGym",
+      "k_items": 51,
+      "n_real_trials": 10,
+      "partial_credit_half_step": true,
+      "observed": {
+        "tau": 0.58,
+        "tau_p_asymp": 0.0,
+        "tau_p_exact_perm": null,
+        "tau_ci95_boot": [
+          0.4333,
+          0.6993
+        ],
+        "pearson_r": 0.7848,
+        "mmrv_pp": 35.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8389,
+        "tau_oracle_median": 0.8397,
+        "tau_oracle_ci95": [
+          0.7893,
+          0.8846
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7877,
+        "tau_oracle_median": 0.7886,
+        "tau_oracle_ci95": [
+          0.7213,
+          0.8479
+        ],
+        "top1_regret_oracle_mean_pp": 4.4,
+        "top1_regret_oracle_p975_pp": 13.33,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8012,
+        "tau_oracle_median": 0.8025,
+        "tau_oracle_ci95": [
+          0.7355,
+          0.8581
+        ],
+        "top1_regret_oracle_mean_pp": 4.58,
+        "top1_regret_oracle_p975_pp": 13.33,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.8556,
+        "louis_scale_sqrt_B": 0.925,
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7699,
+        "tau_oracle_median": 0.771,
+        "tau_oracle_ci95": [
+          0.6981,
+          0.8355
+        ],
+        "top1_regret_oracle_mean_pp": 7.95,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.8556,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_halfstep_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 2,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.889,
+        "tau_oracle_median": 0.8896,
+        "tau_oracle_ci95": [
+          0.8523,
+          0.9219
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE"
+      },
+      "oracle_null_halfstep_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 2,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8445,
+        "tau_oracle_median": 0.8459,
+        "tau_oracle_ci95": [
+          0.7929,
+          0.8893
+        ],
+        "top1_regret_oracle_mean_pp": 3.67,
+        "top1_regret_oracle_p975_pp": 8.33,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE"
+      }
+    },
+    {
+      "panel_id": "WorldGym|Bridge_ClosePair34",
+      "suite": "WorldGym",
+      "k_items": 34,
+      "n_real_trials": 10,
+      "partial_credit_half_step": true,
+      "observed": {
+        "tau": 0.3492,
+        "tau_p_asymp": 0.00824,
+        "tau_p_exact_perm": null,
+        "tau_ci95_boot": [
+          0.0937,
+          0.5779
+        ],
+        "pearson_r": 0.4781,
+        "mmrv_pp": 31.62,
+        "top1_regret_pp": 20.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7664,
+        "tau_oracle_median": 0.7688,
+        "tau_oracle_ci95": [
+          0.6717,
+          0.8479
+        ],
+        "top1_regret_oracle_mean_pp": 14.25,
+        "top1_regret_oracle_p975_pp": 35.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.6787,
+        "tau_oracle_median": 0.6811,
+        "tau_oracle_ci95": [
+          0.5434,
+          0.7973
+        ],
+        "top1_regret_oracle_mean_pp": 14.82,
+        "top1_regret_oracle_p975_pp": 40.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.6458,
+        "tau_oracle_median": 0.6495,
+        "tau_oracle_ci95": [
+          0.4988,
+          0.773
+        ],
+        "top1_regret_oracle_mean_pp": 16.2,
+        "top1_regret_oracle_p975_pp": 40.0,
+        "p_deatt_one_sided": 0.0003,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6096,
+        "louis_scale_sqrt_B": 0.7808,
+        "p_deatt_holm_37": 0.0099,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.5471,
+        "tau_oracle_median": 0.5522,
+        "tau_oracle_ci95": [
+          0.361,
+          0.7053
+        ],
+        "top1_regret_oracle_mean_pp": 17.29,
+        "top1_regret_oracle_p975_pp": 45.0,
+        "p_deatt_one_sided": 0.0191,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6096,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.5348,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_halfstep_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 2,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8425,
+        "tau_oracle_median": 0.8443,
+        "tau_oracle_ci95": [
+          0.773,
+          0.9032
+        ],
+        "top1_regret_oracle_mean_pp": 9.13,
+        "top1_regret_oracle_p975_pp": 25.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE"
+      },
+      "oracle_null_halfstep_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 2,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7614,
+        "tau_oracle_median": 0.7639,
+        "tau_oracle_ci95": [
+          0.6604,
+          0.8467
+        ],
+        "top1_regret_oracle_mean_pp": 9.46,
+        "top1_regret_oracle_p975_pp": 25.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE"
+      }
+    },
+    {
+      "panel_id": "WorldEval|TaskA_Bowl|All9",
+      "suite": "WorldEval",
+      "k_items": 9,
+      "n_real_trials": 40,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.5883,
+        "tau_p_asymp": 0.03809,
+        "tau_p_exact_perm": null,
+        "tau_ci95_boot": [
+          0.2258,
+          0.9258
+        ],
+        "pearson_r": 0.2846,
+        "mmrv_pp": 41.11,
+        "top1_regret_pp": 80.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9758,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.9231,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.09,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8867,
+        "tau_oracle_median": 0.8876,
+        "tau_oracle_ci95": [
+          0.7974,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.13,
+        "top1_regret_oracle_p975_pp": 2.5,
+        "p_deatt_one_sided": 0.0002,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.007,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9566,
+        "tau_oracle_median": 0.9806,
+        "tau_oracle_ci95": [
+          0.8593,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.1,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9889,
+        "louis_scale_sqrt_B": 0.9944,
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9384,
+        "tau_oracle_median": 0.9309,
+        "tau_oracle_ci95": [
+          0.8321,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.11,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9889,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      }
+    },
+    {
+      "panel_id": "WorldEval|TaskA_Bowl|NonZero4",
+      "suite": "WorldEval",
+      "k_items": 4,
+      "n_real_trials": 40,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0,
+        "tau_p_asymp": 1.0,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": -0.8711,
+        "mmrv_pp": 71.25,
+        "top1_regret_pp": 80.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.898,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.6667,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.09,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8919,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.6667,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.1,
+        "top1_regret_oracle_p975_pp": 2.5,
+        "p_deatt_one_sided": 0.0003,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0099,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8927,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.6667,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.1,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0001,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9711,
+        "louis_scale_sqrt_B": 0.9854,
+        "p_deatt_holm_37": 0.0035,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8911,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.6667,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.12,
+        "top1_regret_oracle_p975_pp": 2.5,
+        "p_deatt_one_sided": 0.0004,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9711,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.0136,
+        "holm_fwer_05_genuine_failure": true
+      }
+    },
+    {
+      "panel_id": "WorldEval|TaskB_Plate|All9",
+      "suite": "WorldEval",
+      "k_items": 9,
+      "n_real_trials": 40,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.7845,
+        "tau_p_asymp": 0.00569,
+        "tau_p_exact_perm": null,
+        "tau_ci95_boot": [
+          0.508,
+          0.9672
+        ],
+        "pearson_r": 0.2817,
+        "mmrv_pp": 7.78,
+        "top1_regret_pp": 35.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9763,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.8987,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0002,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0054,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8765,
+        "tau_oracle_median": 0.8876,
+        "tau_oracle_ci95": [
+          0.6923,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0697,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9382,
+        "tau_oracle_median": 0.9309,
+        "tau_oracle_ci95": [
+          0.7877,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0229,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.9515,
+        "louis_scale_sqrt_B": 0.9754,
+        "p_deatt_holm_37": 0.46872,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9115,
+        "tau_oracle_median": 0.9104,
+        "tau_oracle_ci95": [
+          0.7648,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0403,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9515,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.8866,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldEval|TaskB_Plate|NonZero4",
+      "suite": "WorldEval",
+      "k_items": 4,
+      "n_real_trials": 40,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.6667,
+        "tau_p_asymp": 0.33333,
+        "tau_p_exact_perm": 0.33333,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": 0.27,
+        "mmrv_pp": 17.5,
+        "top1_regret_pp": 35.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9193,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.6667,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.1948,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9066,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.6667,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.225,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9071,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.6667,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.2238,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9255,
+        "louis_scale_sqrt_B": 0.962,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8954,
+        "tau_oracle_median": 1.0,
+        "tau_oracle_ci95": [
+          0.5477,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.0,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.2502,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9255,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldEval|TaskC_Mug|All9",
+      "suite": "WorldEval",
+      "k_items": 9,
+      "n_real_trials": 40,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.8333,
+        "tau_p_asymp": 0.00374,
+        "tau_p_exact_perm": null,
+        "tau_ci95_boot": [
+          0.5252,
+          0.9672
+        ],
+        "pearson_r": 0.3493,
+        "mmrv_pp": 0.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9694,
+        "tau_oracle_median": 0.9806,
+        "tau_oracle_ci95": [
+          0.88,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.02,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0162,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.237,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8852,
+        "tau_oracle_median": 0.8839,
+        "tau_oracle_ci95": [
+          0.7889,
+          0.9806
+        ],
+        "top1_regret_oracle_mean_pp": 0.02,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0867,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9304,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.8171,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.02,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0379,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9665,
+        "louis_scale_sqrt_B": 0.9831,
+        "p_deatt_holm_37": 0.6064,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.9041,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.7903,
+          0.9806
+        ],
+        "top1_regret_oracle_mean_pp": 0.02,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.0675,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.9665,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldEval|TaskC_Mug|NonZero4",
+      "suite": "WorldEval",
+      "k_items": 4,
+      "n_real_trials": 40,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.9129,
+        "tau_p_asymp": 0.07095,
+        "tau_p_exact_perm": 0.16667,
+        "tau_ci95_boot": [
+          0.7746,
+          1.0
+        ],
+        "pearson_r": 0.9931,
+        "mmrv_pp": 0.0,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8639,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.4,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.01,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.9139,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8572,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.4,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.02,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.9176,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8435,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.2,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.04,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.9175,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.8425,
+        "louis_scale_sqrt_B": 0.9179,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8288,
+        "tau_oracle_median": 0.9129,
+        "tau_oracle_ci95": [
+          0.1826,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.07,
+        "top1_regret_oracle_p975_pp": 0.0,
+        "p_deatt_one_sided": 0.9248,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.8425,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "CtrlWorld|Pooled21_PiFamily",
+      "suite": "CtrlWorld",
+      "k_items": 21,
+      "n_real_trials": 20,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.7312,
+        "tau_p_asymp": 1e-05,
+        "tau_p_exact_perm": null,
+        "tau_ci95_boot": [
+          0.5166,
+          0.9135
+        ],
+        "pearson_r": 0.8318,
+        "mmrv_pp": 16.19,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.806,
+        "tau_oracle_median": 0.8099,
+        "tau_oracle_ci95": [
+          0.6918,
+          0.8978
+        ],
+        "top1_regret_oracle_mean_pp": 6.92,
+        "top1_regret_oracle_p975_pp": 17.5,
+        "p_deatt_one_sided": 0.0836,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 0.9196,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7926,
+        "tau_oracle_median": 0.797,
+        "tau_oracle_ci95": [
+          0.6765,
+          0.8895
+        ],
+        "top1_regret_oracle_mean_pp": 7.5,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.1335,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.788,
+        "tau_oracle_median": 0.7911,
+        "tau_oracle_ci95": [
+          0.6667,
+          0.8868
+        ],
+        "top1_regret_oracle_mean_pp": 7.6,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.1544,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.8698,
+        "louis_scale_sqrt_B": 0.9326,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7687,
+        "tau_oracle_median": 0.7736,
+        "tau_oracle_ci95": [
+          0.6414,
+          0.875
+        ],
+        "top1_regret_oracle_mean_pp": 8.14,
+        "top1_regret_oracle_p975_pp": 22.5,
+        "p_deatt_one_sided": 0.2483,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.8698,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldArena2|RoboTwin_vs_RealEng_Avg20",
+      "suite": "WorldArena2",
+      "k_items": 6,
+      "n_real_trials": 20,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.5963,
+        "tau_p_asymp": 0.10723,
+        "tau_p_exact_perm": 0.16667,
+        "tau_ci95_boot": [
+          -0.0909,
+          1.0
+        ],
+        "pearson_r": 0.7351,
+        "mmrv_pp": 4.17,
+        "top1_regret_pp": 0.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9998,
+        "nan_frac": 0.0002,
+        "tau_oracle_mean": 0.8537,
+        "tau_oracle_median": 0.866,
+        "tau_oracle_ci95": [
+          0.6093,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.15,
+        "top1_regret_oracle_p975_pp": 10.0,
+        "p_deatt_one_sided": 0.0159,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.237,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7026,
+        "tau_oracle_median": 0.7206,
+        "tau_oracle_ci95": [
+          0.2034,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.58,
+        "top1_regret_oracle_p975_pp": 15.0,
+        "p_deatt_one_sided": 0.2493,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9994,
+        "nan_frac": 0.0006,
+        "tau_oracle_mean": 0.643,
+        "tau_oracle_median": 0.6736,
+        "tau_oracle_ci95": [
+          0.0833,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.87,
+        "top1_regret_oracle_p975_pp": 15.0,
+        "p_deatt_one_sided": 0.32009,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.4684,
+        "louis_scale_sqrt_B": 0.6844,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9987,
+        "nan_frac": 0.0013,
+        "tau_oracle_mean": 0.4841,
+        "tau_oracle_median": 0.5222,
+        "tau_oracle_ci95": [
+          -0.2611,
+          0.9574
+        ],
+        "top1_regret_oracle_mean_pp": 2.69,
+        "top1_regret_oracle_p975_pp": 15.0,
+        "p_deatt_one_sided": 0.54561,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.4684,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldArena2|LIBERO_vs_RealEng_Avg20",
+      "suite": "WorldArena2",
+      "k_items": 6,
+      "n_real_trials": 20,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0772,
+        "tau_p_asymp": 0.83781,
+        "tau_p_exact_perm": 0.99167,
+        "tau_ci95_boot": [
+          -0.8528,
+          1.0
+        ],
+        "pearson_r": 0.167,
+        "mmrv_pp": 10.83,
+        "top1_regret_pp": 20.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9999,
+        "nan_frac": 0.0001,
+        "tau_oracle_mean": 0.855,
+        "tau_oracle_median": 0.866,
+        "tau_oracle_ci95": [
+          0.6093,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.14,
+        "top1_regret_oracle_p975_pp": 10.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9997,
+        "nan_frac": 0.0003,
+        "tau_oracle_mean": 0.7036,
+        "tau_oracle_median": 0.7206,
+        "tau_oracle_ci95": [
+          0.1741,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.54,
+        "top1_regret_oracle_p975_pp": 15.0,
+        "p_deatt_one_sided": 0.0091,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.1911,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9992,
+        "nan_frac": 0.0008,
+        "tau_oracle_mean": 0.6411,
+        "tau_oracle_median": 0.6736,
+        "tau_oracle_ci95": [
+          0.0833,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.83,
+        "top1_regret_oracle_p975_pp": 15.0,
+        "p_deatt_one_sided": 0.02232,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.4684,
+        "louis_scale_sqrt_B": 0.6844,
+        "p_deatt_holm_37": 0.46872,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9986,
+        "nan_frac": 0.0014,
+        "tau_oracle_mean": 0.4826,
+        "tau_oracle_median": 0.5,
+        "tau_oracle_ci95": [
+          -0.2611,
+          0.9574
+        ],
+        "top1_regret_oracle_mean_pp": 2.74,
+        "top1_regret_oracle_p975_pp": 15.0,
+        "p_deatt_one_sided": 0.09463,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.4684,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldArena2|RoboTwin_vs_RealPln_Avg20",
+      "suite": "WorldArena2",
+      "k_items": 6,
+      "n_real_trials": 20,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": -0.2,
+        "tau_p_asymp": 0.71944,
+        "tau_p_exact_perm": 0.71944,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": -0.3043,
+        "mmrv_pp": 19.17,
+        "top1_regret_pp": 10.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7346,
+        "tau_oracle_median": 0.7746,
+        "tau_oracle_ci95": [
+          0.3581,
+          0.9661
+        ],
+        "top1_regret_oracle_mean_pp": 3.96,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.0004,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.01,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.6778,
+        "tau_oracle_median": 0.6901,
+        "tau_oracle_ci95": [
+          0.2148,
+          0.9661
+        ],
+        "top1_regret_oracle_mean_pp": 4.32,
+        "top1_regret_oracle_p975_pp": 25.0,
+        "p_deatt_one_sided": 0.001,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.029,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9997,
+        "nan_frac": 0.0003,
+        "tau_oracle_mean": 0.496,
+        "tau_oracle_median": 0.5449,
+        "tau_oracle_ci95": [
+          -0.1491,
+          0.9309
+        ],
+        "top1_regret_oracle_mean_pp": 5.26,
+        "top1_regret_oracle_p975_pp": 25.0,
+        "p_deatt_one_sided": 0.02041,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.3381,
+        "louis_scale_sqrt_B": 0.5815,
+        "p_deatt_holm_37": 0.44902,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9993,
+        "nan_frac": 0.0007,
+        "tau_oracle_mean": 0.311,
+        "tau_oracle_median": 0.3581,
+        "tau_oracle_ci95": [
+          -0.4303,
+          0.8563
+        ],
+        "top1_regret_oracle_mean_pp": 6.59,
+        "top1_regret_oracle_p975_pp": 25.0,
+        "p_deatt_one_sided": 0.08286,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.3381,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldArena2|LIBERO_vs_RealPln_Avg20",
+      "suite": "WorldArena2",
+      "k_items": 6,
+      "n_real_trials": 20,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0667,
+        "tau_p_asymp": 1.0,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": 0.0436,
+        "mmrv_pp": 13.33,
+        "top1_regret_pp": 10.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7383,
+        "tau_oracle_median": 0.7877,
+        "tau_oracle_ci95": [
+          0.3581,
+          0.9661
+        ],
+        "top1_regret_oracle_mean_pp": 3.84,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.0016,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.032,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.6794,
+        "tau_oracle_median": 0.6901,
+        "tau_oracle_ci95": [
+          0.2335,
+          0.9661
+        ],
+        "top1_regret_oracle_mean_pp": 4.31,
+        "top1_regret_oracle_p975_pp": 25.0,
+        "p_deatt_one_sided": 0.0043,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.1075,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9997,
+        "nan_frac": 0.0003,
+        "tau_oracle_mean": 0.5023,
+        "tau_oracle_median": 0.5449,
+        "tau_oracle_ci95": [
+          -0.089,
+          0.9309
+        ],
+        "top1_regret_oracle_mean_pp": 5.26,
+        "top1_regret_oracle_p975_pp": 25.0,
+        "p_deatt_one_sided": 0.05532,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.3381,
+        "louis_scale_sqrt_B": 0.5815,
+        "p_deatt_holm_37": 0.77448,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9995,
+        "nan_frac": 0.0005,
+        "tau_oracle_mean": 0.3111,
+        "tau_oracle_median": 0.3581,
+        "tau_oracle_ci95": [
+          -0.414,
+          0.8563
+        ],
+        "top1_regret_oracle_mean_pp": 6.64,
+        "top1_regret_oracle_p975_pp": 25.0,
+        "p_deatt_one_sided": 0.1982,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.3381,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldArena2|RoboTwin_vs_RealPln_Pour10",
+      "suite": "WorldArena2",
+      "k_items": 6,
+      "n_real_trials": 10,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": -0.2582,
+        "tau_p_asymp": 0.49874,
+        "tau_p_exact_perm": 0.66667,
+        "tau_ci95_boot": [
+          -0.9045,
+          0.8528
+        ],
+        "pearson_r": -0.4994,
+        "mmrv_pp": 28.33,
+        "top1_regret_pp": 30.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9909,
+        "nan_frac": 0.0091,
+        "tau_oracle_mean": 0.8841,
+        "tau_oracle_median": 0.9428,
+        "tau_oracle_ci95": [
+          0.7454,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.02,
+        "top1_regret_oracle_p975_pp": 10.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9991,
+        "nan_frac": 0.0009,
+        "tau_oracle_mean": 0.6464,
+        "tau_oracle_median": 0.7035,
+        "tau_oracle_ci95": [
+          0.0962,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.85,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.00701,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.15422,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9863,
+        "nan_frac": 0.0137,
+        "tau_oracle_mean": 0.6371,
+        "tau_oracle_median": 0.7454,
+        "tau_oracle_ci95": [
+          -0.1179,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 2.18,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.02241,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.4224,
+        "louis_scale_sqrt_B": 0.6499,
+        "p_deatt_holm_37": 0.46872,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9834,
+        "nan_frac": 0.0166,
+        "tau_oracle_mean": 0.4511,
+        "tau_oracle_median": 0.4472,
+        "tau_oracle_ci95": [
+          -0.4472,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 3.83,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.06874,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.4224,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldArena2|RoboTwin_vs_RealPln_Wipe10",
+      "suite": "WorldArena2",
+      "k_items": 6,
+      "n_real_trials": 10,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0,
+        "tau_p_asymp": 1.0,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -0.9045,
+          1.0
+        ],
+        "pearson_r": 0.0183,
+        "mmrv_pp": 35.0,
+        "top1_regret_pp": 20.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8396,
+        "tau_oracle_median": 0.8571,
+        "tau_oracle_ci95": [
+          0.5641,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 2.41,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.7522,
+        "tau_oracle_median": 0.7857,
+        "tau_oracle_ci95": [
+          0.3571,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 3.02,
+        "top1_regret_oracle_p975_pp": 30.0,
+        "p_deatt_one_sided": 0.0017,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0476,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9998,
+        "nan_frac": 0.0002,
+        "tau_oracle_mean": 0.7222,
+        "tau_oracle_median": 0.7559,
+        "tau_oracle_ci95": [
+          0.2965,
+          0.9636
+        ],
+        "top1_regret_oracle_mean_pp": 3.44,
+        "top1_regret_oracle_p975_pp": 30.0,
+        "p_deatt_one_sided": 0.0033,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6252,
+        "louis_scale_sqrt_B": 0.7907,
+        "p_deatt_holm_37": 0.0896,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9997,
+        "nan_frac": 0.0003,
+        "tau_oracle_mean": 0.6175,
+        "tau_oracle_median": 0.6429,
+        "tau_oracle_ci95": [
+          0.0772,
+          0.9636
+        ],
+        "top1_regret_oracle_mean_pp": 4.62,
+        "top1_regret_oracle_p975_pp": 30.0,
+        "p_deatt_one_sided": 0.02161,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6252,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.56186,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldArena2|LIBERO_vs_RealPln_Pour10",
+      "suite": "WorldArena2",
+      "k_items": 6,
+      "n_real_trials": 10,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.2582,
+        "tau_p_asymp": 0.49874,
+        "tau_p_exact_perm": 0.66667,
+        "tau_ci95_boot": [
+          -0.4472,
+          0.866
+        ],
+        "pearson_r": 0.1124,
+        "mmrv_pp": 13.33,
+        "top1_regret_pp": 30.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9900,
+        "nan_frac": 0.01,
+        "tau_oracle_mean": 0.8844,
+        "tau_oracle_median": 0.9428,
+        "tau_oracle_ci95": [
+          0.7454,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 0.87,
+        "top1_regret_oracle_p975_pp": 10.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9986,
+        "nan_frac": 0.0014,
+        "tau_oracle_mean": 0.6477,
+        "tau_oracle_median": 0.7035,
+        "tau_oracle_ci95": [
+          0.0962,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 1.81,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.08091,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9867,
+        "nan_frac": 0.0133,
+        "tau_oracle_mean": 0.6362,
+        "tau_oracle_median": 0.7454,
+        "tau_oracle_ci95": [
+          -0.1179,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 2.1,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.10084,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.4224,
+        "louis_scale_sqrt_B": 0.6499,
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9828,
+        "nan_frac": 0.0172,
+        "tau_oracle_mean": 0.4542,
+        "tau_oracle_median": 0.4714,
+        "tau_oracle_ci95": [
+          -0.4521,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 3.82,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.2558,
+        "verdict": "ATTENUATION_CONSISTENT",
+        "eb_reliability_B": 0.4224,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 1.0,
+        "holm_fwer_05_genuine_failure": false
+      }
+    },
+    {
+      "panel_id": "WorldArena2|LIBERO_vs_RealPln_Wipe10",
+      "suite": "WorldArena2",
+      "k_items": 6,
+      "n_real_trials": 10,
+      "partial_credit_half_step": false,
+      "observed": {
+        "tau": 0.0,
+        "tau_p_asymp": 1.0,
+        "tau_p_exact_perm": 1.0,
+        "tau_ci95_boot": [
+          -1.0,
+          1.0
+        ],
+        "pearson_r": -0.028,
+        "mmrv_pp": 31.67,
+        "top1_regret_pp": 20.0
+      },
+      "oracle_null_plugin": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 10000,
+        "nan_frac": 0.0,
+        "tau_oracle_mean": 0.8427,
+        "tau_oracle_median": 0.8571,
+        "tau_oracle_ci95": [
+          0.5641,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 2.43,
+        "top1_regret_oracle_p975_pp": 20.0,
+        "p_deatt_one_sided": 0.0,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0,
+        "holm_fwer_05_genuine_failure": true
+      },
+      "oracle_null_jeffreys": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9999,
+        "nan_frac": 0.0001,
+        "tau_oracle_mean": 0.747,
+        "tau_oracle_median": 0.7857,
+        "tau_oracle_ci95": [
+          0.3223,
+          1.0
+        ],
+        "top1_regret_oracle_mean_pp": 3.14,
+        "top1_regret_oracle_p975_pp": 30.0,
+        "p_deatt_one_sided": 0.0027,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "p_deatt_holm_37": 0.0729,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_louis_eb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9998,
+        "nan_frac": 0.0002,
+        "tau_oracle_mean": 0.7265,
+        "tau_oracle_median": 0.7715,
+        "tau_oracle_ci95": [
+          0.2965,
+          0.9636
+        ],
+        "top1_regret_oracle_mean_pp": 3.5,
+        "top1_regret_oracle_p975_pp": 30.0,
+        "p_deatt_one_sided": 0.0032,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6252,
+        "louis_scale_sqrt_B": 0.7907,
+        "p_deatt_holm_37": 0.0896,
+        "holm_fwer_05_genuine_failure": false
+      },
+      "oracle_null_eb_postmean_overshrunk_lb": {
+        "n_mc": 10000,
+        "grid_mult": 1,
+        "valid_draws": 9998,
+        "nan_frac": 0.0002,
+        "tau_oracle_mean": 0.614,
+        "tau_oracle_median": 0.6429,
+        "tau_oracle_ci95": [
+          0.0714,
+          0.9636
+        ],
+        "top1_regret_oracle_mean_pp": 4.83,
+        "top1_regret_oracle_p975_pp": 30.0,
+        "p_deatt_one_sided": 0.0239,
+        "verdict": "GENUINE_PROXY_FAILURE",
+        "eb_reliability_B": 0.6252,
+        "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
+        "p_deatt_holm_37": 0.5975,
+        "holm_fwer_05_genuine_failure": false
+      }
+    }
+  ]
+}

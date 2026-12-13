@@ -1,0 +1,153 @@
+{
+  "idea_id": "W2-07",
+  "stage": "gateA",
+  "date": "2026-12-13",
+  "reframed_claim_scope": "Retracts 'first mechanistic anatomy of VLA-RL' (fully credited to arXiv:2609.34599). Strictly scoped to 3 verified unscooped deltas: (1) Radial energy mirage vs orthogonal causal core reversal inside adaRMS modulation (92-97% span(T_sft) energy alone collapses closed-loop control, whereas 2.7-8.0% orthogonal residual Delta_T_perp restores performance and superadditively synergizes with radial shift); (2) Explicit frozen-backbone per-step lookup-table T-Table (~563K, 0.016% params) single-GPU online Flow-SDE RL vs step-size-aligned alpha=rank Attn+MLP LoRA, adaRMS-LoRA, and Span25-RL; (3) De-confounded pi0.5 (adaRMS) vs pi0 (concatenated action_time_mlp) architectural mechanism contrast.",
+  "searchers": [
+    {
+      "name": "independent_retriever_a_dd2cc6df",
+      "context_isolated": true,
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"AdaLN\" OR \"adaRMS\" \"reinforcement learning\" \"flow matching\" OR \"diffusion\" fine-tuning"},
+        {"category": "Q1_de_embodied", "query": "\"flow matching\" OR \"DiT\" \"orthogonal\" \"residual\" OR \"subspace\" weight update fine-tuning RL"},
+        {"category": "Q1_de_embodied", "query": "\"timestep\" \"modulation\" OR \"embedding\" \"frozen\" \"diffusion\" OR \"flow matching\" RL fine-tuning"},
+        {"category": "Q1_de_embodied", "query": "site:arxiv.org \"reinforcement learning\" \"weight update\" \"orthogonal\" OR \"subspace\" \"pretrained\" OR \"SFT\" 2025 OR 2026"},
+        {"category": "Q2_model_module", "query": "\"pi0.5\" OR \"pi0\" \"adaRMS\" OR \"timestep\" OR \"time_mlp\" reinforcement learning"},
+        {"category": "Q2_model_module", "query": "site:arxiv.org \"VLA\" \"reinforcement learning\" \"parameter-efficient\" OR \"LoRA\" \"pi0.5\" OR \"pi0\" 2026"},
+        {"category": "Q2_model_module", "query": "\"pi0\" \"pi0.5\" \"adaRMS\" \"concat\" OR \"concatenation\" \"reinforcement learning\" OR \"RL\" arxiv 2025 OR 2026"},
+        {"category": "Q3_headline_paraphrase", "query": "\"orthogonal residual\" OR \"orthogonal component\" \"pretrained\" weight update reinforcement learning fine-tuning arxiv"},
+        {"category": "Q3_headline_paraphrase", "query": "\"lookup table\" OR \"per-timestep\" \"modulation\" \"frozen\" \"flow matching\" OR \"diffusion\" reinforcement learning arxiv"},
+        {"category": "Q3_headline_paraphrase", "query": "site:arxiv.org \"pretrained\" \"projection\" \"orthogonal\" \"harmful\" OR \"collapse\" OR \"degrade\" \"reinforcement learning\" weight update 2025 OR 2026"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"pi0.5\" OR \"pi0\" \"reinforcement learning\" \"adaRMS\" OR \"timestep\" OR \"low-rank\""},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"ICLR 2027\" \"VLA\" \"reinforcement learning\" \"timestep\" OR \"LoRA\" OR \"low-rank\" OR \"adaRMS\""},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"xmJrldZD2r\" \"train\" OR \"freeze\" OR \"lookup\" OR \"table\" OR \"pi0\" OR \"orthogonal\""}
+      ]
+    },
+    {
+      "name": "independent_retriever_b_df8d6499",
+      "context_isolated": true,
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "arxiv paper \"reinforcement learning\" \"principal\" \"orthogonal\" OR \"minor singular\" \"subspace\" \"weight updates\" 2025 2026"},
+        {"category": "Q1_de_embodied", "query": "arxiv (\"adaLN\" OR \"timestep embedding\" OR \"modulation\") (\"only fine-tune\" OR \"only optimize\" OR \"trainable\" \"per-step\" OR \"lookup\") (\"diffusion\" OR \"flow matching\") 2024 2025 2026"},
+        {"category": "Q1_de_embodied", "query": "arxiv (\"diffusion\" OR \"flow matching\") (\"orthogonal complement\" OR \"radial\" OR \"pretrained subspace\" OR \"principal subspace\") (\"weight update\" OR \"fine-tuning\" OR \"reinforcement learning\")"},
+        {"category": "Q2_model_module", "query": "\"pi_RL\" OR \"RLinf\" OR \"SimpleVLA-RL\" OR \"ReinFlow\" OR \"FPO\" \"pi0.5\" OR \"pi0\" reinforcement learning"},
+        {"category": "Q2_model_module", "query": "arxiv (\"T-LoRA\" \"Soboleva\" OR \"Timestep-Dependent\") OR (\"DSRL\" \"Diffusion Steering\") OR (\"Flow-GRPO\") OR (\"DiffFit\" \"Xie\")"},
+        {"category": "Q2_model_module", "query": "arxiv 2609.34599 \"The Low-Rank Structure of VLA Reinforcement Learning\" methods experiments pi0 adaRMS lookup orthogonal"},
+        {"category": "Q3_headline_paraphrase", "query": "arxiv (\"weight update\" OR \"parameter update\") (\"harmful\" OR \"degrades\" OR \"hurts\") (\"principal\" OR \"high-norm\" OR \"parallel\" OR \"radial\") (\"orthogonal\" OR \"low-energy\" OR \"minor\") (\"RL\" OR \"reinforcement learning\" OR \"fine-tuning\")"},
+        {"category": "Q3_headline_paraphrase", "query": "arxiv (\"DiT\" OR \"Diffusion Transformer\" OR \"flow matching\") (\"adaLN\" OR \"shift\" \"scale\") (\"fine-tuning\" OR \"adaptation\" OR \"steering\") \"frozen\" 2025 OR 2026"},
+        {"category": "Q3_headline_paraphrase", "query": "arxiv (\"pi0\" AND \"pi0.5\") (\"adaRMS\" OR \"timestep\" OR \"action expert\") (\"reinforcement learning\" OR \"RL\") 2025 OR 2026"},
+        {"category": "Q4_openreview", "query": "site:openreview.net (\"principal subspace\" OR \"orthogonal complement\" OR \"off the principals\" OR \"minor singular\") \"reinforcement learning\""},
+        {"category": "Q4_openreview", "query": "site:openreview.net (\"flow matching\" OR \"diffusion\") (\"frozen\" OR \"parameter-efficient\" OR \"lookup\") (\"timestep\" OR \"adaLN\" OR \"adaRMS\") (\"RL\" OR \"reinforcement learning\")"}
+      ]
+    },
+    {
+      "name": "independent_sac_verifier_97fcb750",
+      "context_isolated": true,
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"orthogonal residual\" OR \"lookup table\" timestep modulation \"pi0.5\" OR \"VLA\" RL 2026"},
+        {"category": "Q2_model_module", "query": "arXiv:2609.34599 \"The Low-Rank Structure of VLA Reinforcement Learning\" pi0.5 adaRMS shift steering"}
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2609.34599",
+      "title": "The Low-Rank Structure of VLA Reinforcement Learning",
+      "date": "2026-09",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Prior work discovers low-rank RL updates concentrated in Timestep/adaRMS modules (27.6% of action expert) and post-hoc module replacement / shift steering. W2-07 explicitly credits 2609.34599 and narrows to 3 unscooped contributions: (1) radial span(T_sft) energy mirage (92-97% energy alone collapses SR) vs 2.7-8.0% orthogonal residual Delta_T_perp causal core + superadditive synergy; (2) explicit 563K (0.016%) per-step T-Table single-GPU online Flow-SDE RL vs fair step-size-aligned LoRA/adaRMS-LoRA/Span25-RL; (3) de-confounded pi0.5 vs pi0 cross-architecture mechanism contrast."
+    },
+    {
+      "arxiv_id": "2611.39685",
+      "title": "Parameter-Efficient Multi-Task Reinforcement Learning for Vision-Language-Action Models (PE-RL)",
+      "date": "2026-11",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "PE-RL freezes VLA backbones (<0.5% params) using general low-rank adapters initialized along principal input directions plus closed-loop policy step-size regulation. W2-07 reveals the opposite geometry inside adaRMS timestep modulation (principal span(T_sft) projection alone harms closed-loop control while orthogonal residual Delta_T_perp drives recovery), parameterizes directly as a 0.016% zero-matmul per-step lookup table (10x smaller), and enforces strict multi-LR / step-size calibration across all LoRA baselines to rule out step-size artifacts."
+    },
+    {
+      "arxiv_id": "2609.34344",
+      "title": "Learning to Steer, Steering to See: Unveiling the Geometry of RLVR in Large Language Models via Trainable Vectors (Alpha-Stabler)",
+      "date": "2026-09",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Alpha-Stabler studies LLM text RLVR activation-space steering and projects out activation-gradient principal-subspace intrusion. W2-07 investigates continuous flow-matching VLA adaRMS modulation parameter/table geometry, revealing radial-vs-orthogonal causal reversal + superadditive synergy in 3D closed-loop control and direct per-step T-Table online Flow-SDE RL."
+    },
+    {
+      "arxiv_id": "2511.08567",
+      "title": "The Path Not Taken: RLVR Provably Learns Off the Principals",
+      "date": "2025-11",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Shows LLM RLVR naturally updates off the principal singular subspace. W2-07 reveals a sharper, deceptive contrast in continuous flow-matching VLA adaRMS: 92-97% of RL update energy falls INSIDE pretrained span(T_sft) yet grafting it alone collapses closed-loop control, while causal recovery resides in the 2.7-8.0% orthogonal residual."
+    },
+    {
+      "arxiv_id": "2609.33765",
+      "title": "Principal Steering Subspaces for Online Adaptation of Frozen Generative Robot Policies (PSS)",
+      "date": "2026-09",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "PSS adapts frozen generative robot policies via SAC in the input initial-noise principal response subspace. W2-07 adapts internal per-step adaRMS modulation tables via Flow-SDE RL and exposes orthogonal-vs-principal causal reversal inside modulation space."
+    },
+    {
+      "arxiv_id": "2609.22146",
+      "title": "GRRR: The Geometry of Reshaping, Rotation, and Routing in Decoder LLM Post-Training",
+      "date": "2026-09",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Decomposes autoregressive LLM post-training updates into diagonal reshaping, rotation, and null-space routing (removing diagonal scaling is harmless). Does not study flow-matching VLA adaRMS, negative-effect radial collapse, superadditive radial+orthogonal synergy, or T-Table online RL."
+    },
+    {
+      "arxiv_id": "2610.22293",
+      "title": "Towards Continual Learning: Mitigating Forgetting With Subspace Tuning (SST)",
+      "date": "2026-10",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Constrains continual LLM SFT/distillation to bottom singular subspaces to mitigate forgetting; does not address flow-matching adaRMS causal reversal or per-step T-Table online RL."
+    },
+    {
+      "arxiv_id": "2606.30934",
+      "title": "Quality-Aware Modulation for Diffusion Transformers (QRM)",
+      "date": "2026-06",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Freezes image DiT backbone and trains an input-conditioned auxiliary Transformer to predict additive AdaLN offsets via differentiable ReFL rewards; differs from observation-blind per-step lookup T-Table in non-differentiable closed-loop Flow-SDE RL."
+    },
+    {
+      "arxiv_id": "2604.20816",
+      "title": "ParetoSlider: Diffusion Models Post-Training for Continuous Reward Control",
+      "date": "2026-04",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Modulates AdaLN scale/shift in frozen text-to-image DiTs for multi-objective continuous preference sliders; does not study embodied VLA closed-loop RL or radial/orthogonal causal reversal."
+    },
+    {
+      "arxiv_id": "2510.25889",
+      "title": "pi_RL: Online RL Fine-tuning for Flow-based Vision-Language-Action Models",
+      "date": "2025-10",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Introduces Flow-SDE and Flow-Noise online RL algorithms for pi0 and pi0.5 (our experimental foundation); reports aggregate SR without dissecting adaRMS vs action_time_mlp update geometry or T-Table RL."
+    },
+    {
+      "arxiv_id": "2506.15799",
+      "title": "Steering Your Diffusion Policy with Latent Space Reinforcement Learning (DSRL)",
+      "date": "2025-06",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Steers frozen diffusion policies in input Gaussian noise space; complementary baseline to internal per-step adaRMS T-Table RL."
+    },
+    {
+      "arxiv_id": "2304.06648",
+      "title": "DiffFit: Unlocking Transferability of Large Diffusion Models via Simple Parameter-Efficient Fine-Tuning",
+      "date": "2023-04",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Supervised DiT fine-tuning of bias, scale gamma, norm, and embeddings; neither online RL nor explicit discrete per-step modulation lookup table."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "openreview_attribution_note": "Verified OpenReview xmJrldZD2r (arXiv:2609.34599) reviews including Reviewer dF8p; W2-07 Delta 3 (pi0.5 vs pi0) is strictly motivated by our own radial/orthogonal modulation geometry and T-Table applicability boundary, with zero unattributed reuse of public review critiques.",
+  "verdict": "YELLOW"
+}

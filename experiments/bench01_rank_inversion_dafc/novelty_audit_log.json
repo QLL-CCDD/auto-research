@@ -1,0 +1,122 @@
+{
+  "idea_id": "BENCH-01",
+  "merged_with": "BENCH-04",
+  "canonical_novelty_log": "experiments/bench04_wm_evaluator_audit/novelty_audit_log.json",
+  "track": "ICML 2027 Position Paper Track (Sole Merged Flagship, merged with BENCH-04)",
+  "stage": "gateA",
+  "date": "2026-12-13",
+  "reframed_claim_scope": "BENCH-01 is merged with BENCH-04 into the single ICML 2027 Position Paper flagship (zero RoboDojo, zero confounded stage3, unified 80%-power MDE). Canonical dual-path novelty record mirrors experiments/bench04_wm_evaluator_audit/novelty_audit_log.json.",
+  "searchers": [
+    {
+      "name": "independent_retriever_a_9f678860",
+      "context_isolated": true,
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"attenuation\" OR \"disattenuation\" OR \"de-attenuated\" \"Kendall\" OR \"Spearman\" OR \"rank correlation\" evaluation benchmark proxy judge 2024 2025 2026"},
+        {"category": "Q1_de_embodied", "query": "\"prediction-powered inference\" \"ranking\" OR \"leaderboard\" OR \"evaluation\" limitations OR bias OR \"proxy\" 2024 2025 2026"},
+        {"category": "Q1_de_embodied", "query": "\"Rogan-Gladen\" OR \"Youden\" \"LLM-as-a-judge\" OR \"judge\" \"effective sample size\" OR \"statistical power\" 2025 2026"},
+        {"category": "Q2_model_module", "query": "\"SureSim\" OR \"2510.04354\" robotics simulator evaluation"},
+        {"category": "Q2_model_module", "query": "\"WorldEval\" OR \"SimplerEnv\" OR \"RoboArena\" \"correlation\" \"sample size\" OR \"statistical\" OR \"trials\" robotics 2025 2026"},
+        {"category": "Q3_headline_paraphrase", "query": "\"What Are We Actually Benchmarking in Robot Manipulation\" openreview OR arXiv 2026"},
+        {"category": "Q3_headline_paraphrase", "query": "\"RL Researchers Need to Distinguish Between Solving Simulators and Using Simulators as a Proxy\" arXiv OR ICML year"},
+        {"category": "Q4_openreview", "query": "\"Correlation Does Not Certify Reliable Evaluation\" openreview OR arXiv abstract datasets theorem"}
+      ]
+    },
+    {
+      "name": "independent_retriever_b_c59247c0",
+      "context_isolated": true,
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"de-attenuation\" OR \"disattenuation\" OR \"Spearman attenuation\" \"benchmark\" OR \"LLM\" OR \"robot\" \"finite sample\" arxiv 2025 OR 2026"},
+        {"category": "Q1_de_embodied", "query": "\"Rogan-Gladen\" \"prediction-powered inference\" OR \"semiparametric\" LLM judge arxiv OR icml"},
+        {"category": "Q2_model_module", "query": "\"SimplerEnv\" OR \"SIMPLER\" \"MMRV\" OR \"Pearson\" real-to-sim correlation policy evaluation"},
+        {"category": "Q2_model_module", "query": "\"SureSim\" OR \"RoboArena\" OR \"SAVI\" robot policy evaluation benchmark statistical OR correlation"},
+        {"category": "Q3_headline_paraphrase", "query": "\"oracle\" \"attenuation\" OR \"disattenuation\" \"rank correlation\" OR \"Kendall\" benchmark OR simulator OR \"policy evaluation\""},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"ICML 2026\" \"Position:\" evaluation OR benchmark OR simulator OR robot OR judge"}
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "OpenReview:ICLR2027#50440",
+      "title": "Correlation Does Not Certify Reliable Evaluation: Identifiability Limits of World-Model-Based Robot Policy Selection",
+      "date": "2026-10",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Establishes false-positive identifiability risk under unsupported actions; merged Position supplies the complementary false-negative Forward Oracle-Proxy Null Envelope and two-sided certification standard."
+    },
+    {
+      "arxiv_id": "2610.38015",
+      "title": "Measured or Real? When Model-Derived Measurements Can Be Corrected or Compared",
+      "date": "2026-10",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Proves plug-in disattenuation division has infinite MSE; our Forward Oracle-Proxy Null Envelope tests observed rank correlation directly against finite-n binomial Monte Carlo without dividing by noisy reliability estimates."
+    },
+    {
+      "arxiv_id": "2510.04354",
+      "title": "SureSim: Reliable and Scalable Robot Policy Evaluation with Imperfect Simulators",
+      "date": "2025-10",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Introduces single-policy paired PPI for imperfect simulators; our merged Position analyzes multi-policy cross-construct PPI phase boundaries and cascaded VLM-judge attenuation."
+    },
+    {
+      "arxiv_id": "2611.01139",
+      "title": "World Models Need Not Be Right to Rank Policies Right: Relative Bounds and Audit Limits (RAVEL / RankRight)",
+      "date": "2026-11",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Continuous-return DMC common-mode bounds and audit limits; distinct from real-world small-n (10-40) binary/partial-credit tau_oracle envelopes and two-layer judge attenuation."
+    },
+    {
+      "arxiv_id": "2601.05420",
+      "title": "Efficient Inference for Noisy LLM-as-a-Judge Evaluation",
+      "date": "2026-01",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Unifies Rogan-Gladen and PPI for single-layer LLM judges; explicitly credited and extended to two-layer embodied proxy + VLM judge certification."
+    },
+    {
+      "arxiv_id": "2511.21140",
+      "title": "How to Correctly Report LLM-as-a-Judge Evaluations",
+      "date": "2025-11",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Formalizes RG and Youden-J CIs for single-layer LLM judges; explicitly credited."
+    },
+    {
+      "arxiv_id": "2605.06939",
+      "title": "Bias and Uncertainty in LLM-as-a-Judge Estimation",
+      "date": "2026-05",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Documents 1/J^2 variance blowup and cross-model sign-reversal in LLM judges; explicitly credited."
+    },
+    {
+      "arxiv_id": "OpenReview:J2Yg9vJcYb",
+      "title": "Below the Reliability Floor: Recovering True Success from Judge-Gated Loops",
+      "date": "2026-09",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Youden-J reliability floor in LLM retry loops; explicitly credited."
+    },
+    {
+      "arxiv_id": "2606.28433",
+      "title": "Position: RL Researchers Need to Distinguish Between Solving Simulators and Using Simulators as a Proxy",
+      "date": "2026-06",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "ICML 2026 conceptual Position predecessor; our merged Position operationalizes statistical certification for proxy policy evaluators."
+    },
+    {
+      "arxiv_id": "2606.04233",
+      "title": "What Are We Actually Benchmarking in Robot Manipulation?",
+      "date": "2026-06",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Audits internal simulation benchmark validity and paired significance; complementary to our proxy-to-real alignment certification."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "openreview_attribution_note": "Zero unattributed reuse of any OpenReview critique; synchronized with experiments/bench04_wm_evaluator_audit/novelty_audit_log.json.",
+  "verdict": "YELLOW"
+}
