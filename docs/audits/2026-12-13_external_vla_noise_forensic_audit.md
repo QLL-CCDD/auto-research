@@ -1,21 +1,43 @@
-# 外部独立法医审计：VLA 与 🌀 噪声/流场 35 项课题（2026-12-13）
+# 外部独立法医审计（两路合并版）：VLA 与 🌀 噪声/流场 35 项课题（2026-12-13）
 
 > **审计对象**：`QLL-CCDD/auto-research` `main` @ `f919b0b`（2026-12-13 拉取）
-> **审计口径**：零预设、只认 `.py` 实际运行源码与原始 `results/*.json`；`SUMMARY.md`/手稿视为辩方陈述，`STOP_NOTE.md`/`docs/audits/*` 视为控方指控，均只作线索。全程 0-GPU 只读，未改动 `ideas/*`、`experiments/*` 与 `master_idea_ledger.json`。
-> **执行方式**：主审 + 12 路互不共享上下文的只读分区审计员（梯队 A 1 路、梯队 B 各 1 路、梯队 C/D 5 路），每路对每题做：源码逐行 → 原始 JSON 单进程复算 → ≤10 行平凡基线核查 → 剥壳四类联网查重（Q1 去壳算子 / Q2 同模型同模块 / Q3 头条改写 / Q4 OpenReview）→ 四档终裁。主审对梯队 A 核心数字独立二次复算、对关键 Bug 行号逐一抽检，并对全部引用文献做 arXiv 官方 API 批量核验（见附录 A）。
-> **未执行项**：`scripts/audit_preflight.py` 未运行（调度机禁止跑仓库检查，改为人工逐行核查覆盖其规则：`.mean()` logprob、`inits[ep % len]`、`sorted(key=结果)`、α/r、manifest 复算）。
+> **审计口径**：零预设，只认 `.py` 实际运行源码与原始 `results/*.json`；`SUMMARY.md`/手稿视为辩方陈述，`STOP_NOTE.md`/`docs/audits/*` 视为控方指控，都只当线索。全程 0-GPU 只读，未改动 `ideas/*`、`experiments/*` 与 `master_idea_ledger.json`。
+> **两路独立执行，再合并**：
+> - **审计 1（主笔）**：主审带 12 路互不共享上下文的只读分区审计员（梯队 A 1 路、梯队 B 每项 1 路、梯队 C/D 5 路）。每题依次做：逐行读源码 → 单进程复算原始 JSON → 核查 ≤10 行平凡基线 → 剥壳四类联网查重（Q1 去壳算子 / Q2 同模型同模块 / Q3 头条改写 / Q4 OpenReview）→ 四档终裁。主审对梯队 A 的核心数字做了二次复算，并逐一抽检关键 Bug 行号。
+> - **审计 2**：另一会话独立完成同一任务，与审计 1 不共享过程。两路成稿后逐条对照，分歧通过书面往来达成一致（见 §〇·二）。审计 2 独有的发现，以「审计 2 补充」的形式并入各题解剖单，审计 1 抽检了其中的关键行号。
+> - 两路引用的全部 arXiv 编号取并集，用官方 API 统一核验（附录 A）。
+> **未执行项**：本机（调度机）没有运行 `scripts/audit_preflight.py`，改由人工逐行核查它的规则（`.mean()` logprob、`inits[ep % len]`、`sorted(key=结果)`、α/r、manifest 复算）。审计 2 在其工作区运行过 `lint_repo_hygiene.py`，结果为 `LINT_PASS`。
 > **四档**：🟢 `KEEP_MAIN` / 🟡 `SALVAGE_TO_ROBOTICS` / 🔧 `MISKILLED_BY_BUG` / 🔴 `CONFIRMED_DEAD`。
 
 ---
 
 ## 〇、《冷水四问总评表》
 
-| # | 冷水问 | 结论 |
+| # | 冷水问 | 结论（两路一致） |
 |---|---|---|
-| 1 | **35 项里真实还能活几项？** | **有实证支撑的 `KEEP_MAIN`：0 项。** 有条件 `KEEP_MAIN` 1 项（`W2-14 ATGD`：查重边界干净，但仓内 **0 行代码、0 个 JSON**，台账声称的 `experiments/w214_atgd_flow/` 在 `main` 中不存在）；`SALVAGE_TO_ROBOTICS` 1 项（`W2-07`：ICML Main 边界被三篇 2026 Q3–Q4 论文合围，只剩 `P92A` 正交因果核反转这一块未被抢先）；`MISKILLED_BY_BUG` 0 项；`CONFIRMED_DEAD` 33 项。**名义存活率 2/35 = 5.7%，有数据支撑的存活率 1/35 = 2.9%（且是降级存活）。** |
-| 2 | **共性致命病灶 Top-5？** | ① **撞车被抢先**（30/35）：2026 Q2–Q4 的 arXiv/OpenReview 已发同算子或同结论，且规模 ≥ 我方；② **≤10 行平凡基线没赢**（28/35）：`indep_k`、3 行 Live-EMA、`h=3`、在线去均值+Hadamard、5 行全空间残差 `ResiP`、固定 2 步连续流等直接打平或反杀；③ **物理/机制前提不成立**（13/35）：所假定的坍缩/盲区/捷径在强基座上根本不存在（π0.5 本体原生免疫、1-NFE 不崩、位置记忆在第三视角而非盲眼分支等）；④ **论文≠代码**（12/35）：常数、公式分支、步数上限、分位数与实际 runner 不一致；⑤ **致残基线**（11/35）：α/r 膨胀、LR 不扫、软窗截断、对手不给离线数据/预热、KL `.mean()` 压死 PPO clip。 |
-| 3 | **有没有被低级 Bug 冤杀的真金子？** | **没有可判 `MISKILLED_BY_BUG` 的题。** 但查出 2 处"Bug 污染了死刑证据"：**`W2-12 P105`**（`run_p105_w212_ao_flow_pilot.py:L759,L1064` 复刻了 `run_p92b` 修复前的 `.mean(dim=(1,2))` logprob，且无 `target_kl`）——该题仍判死（核心球壳假设被干净的 `W2-13` 独立证伪），**但 `FALS-31`/`PLAYBOOK §13.9` 把 P105 当作"单卡全 300M Flow-RL 必崩"铁证必须作废**；**`VAL-02` Stage 3b SAC**（`run_stage3b_sac_3d.py:L135-145` 丢弃 `eigh` 投影改标量门控、`L264/L330/L346` 正则 `.mean()`）——同样仍判死，因正确实现 `eigh` 的 3D PPO 版本也不显著且 10 行 `ResiP` 全面压制。 |
-| 4 | **有没有意外的可打捞发现？** | ① **新漏检撞车** `arXiv:2611.26627`（*RL Post-Training in Diffusion Transformers Is Activation Steering*，2026-11-19，冻结 DiT + 输入无关按块转向向量，在线 RL 超过权重 LoRA）——`W2-07` 的 `novelty_audit_log.json` 完全没有它；② `W2-07` 新加固 Step 2 存在 **`Span25` 150.8× 有效步长饥饿** 与 `.sh` 三处失配（100 步 / 15 iter / 2 档 LR），不修则会把"步长饿死"误判为"在线径向坍缩"；③ `W2-07` 唯一未被抢先的资产是 **`P92A` 91.5% 径向能量幻象 vs 2.7–8.0% 正交核 \(\Delta T_\perp\) 反转**（17% vs 55–56%，\(p\le1.4\times10^{-8}\)，主审已复核数字）；④ 本次审计引用的 **154 个 arXiv 编号经官方 API 全部核实存在、标题全部吻合**，无幻觉文献。 |
+| 1 | **35 项里真实还能活几项？** | **有实证支撑的 `KEEP_MAIN`：0 项。**<br>• 有条件 `KEEP_MAIN` 1 项：`W2-14 ATGD`。查重边界干净，但仓内 **0 行代码、0 个 JSON**；台账声称的 `experiments/w214_atgd_flow/` 在 `main` 中不存在，而且 lint 因为 `is_dir()` 过滤没有报出来。<br>• `SALVAGE_TO_ROBOTICS` 1 项：`W2-07`。ICML Main 边界被三篇 2026 Q3–Q4 论文合围，附「升回 `KEEP_MAIN` 的硬条件」。<br>• `MISKILLED_BY_BUG` 0 项；`CONFIRMED_DEAD` 33 项。<br>**名义存活率 2/35 = 5.7%；有数据支撑的存活率 1/35 = 2.9%，而且是降级存活。** |
+| 2 | **共性致命病灶 Top-5？** | ① **被抢先发表**（30/35）：2026 Q2–Q4 的 arXiv/OpenReview 已发表同样的算子或结论，且规模不小于我方。<br>② **没打赢 ≤10 行的平凡基线**（28/35）：`indep_k`、3 行 Live-EMA、`h=3`、在线去均值 + Hadamard、5–10 行全空间残差 `ResiP`、固定 2 步连续流、被删掉的 ACT TE，都能打平或反超。<br>③ **物理/机制前提不成立**（13/35）：所假定的坍缩/盲区/捷径在强基座上并不存在，例如 π0.5 对本体扰动原生免疫、1-NFE 不崩、位置记忆在第三视角而非盲眼分支。<br>④ **论文与代码不一致**（12/35）：常数、公式分支、步数上限、分位数与实际 runner 对不上。<br>⑤ **基线被打残 / 人为制造悬崖**（11/35）：α/r 膨胀、LR 不扫、软窗截断、只给自家方法离线数据与预热、KL `.mean()` 压死 PPO clip、eager FP32 造出延迟悬崖。 |
+| 3 | **有没有被低级 Bug 冤杀的真金子？** | **没有可判 `MISKILLED_BY_BUG` 的题。** 两路共查出 6 处「Bug 污染了死刑证据」，但每题都另有无 Bug 的致死证据，因此不翻案：<br>• `W2-12 P105`：`run_p105_w212_ao_flow_pilot.py:L759,L1064` 用了 `.mean(dim=(1,2))`。**由此 `FALS-31` 的「单卡全参 Flow-RL 必崩」降为未证实。**<br>• `VAL-02` Stage 3b SAC：`L135-145` 用标量门控替代了 `eigh` 投影；`L139,L190,L264` 相对坐标没更新、门控未设种子。<br>• `VAL-01`：`run_stage3:L366` 删掉了 RACE 的累积项；`run_stage4:L542` 在 `t_c=1` 处奇异；汇总表隐藏了 `mlp_iso_jac`。<br>• `CA-03:L108`：尾部复制末步噪声，导致相关系数 0.9025，与其自身定理 1 矛盾。<br>• `BD-02:L455/L195`：离线库没加外参偏移，共形门控反向锁死。<br>• `W2-09`：源码已从 git 历史中删除，无法复核。 |
+| 4 | **有没有意外的可打捞发现？** | ① **审计 2 漏掉、审计 1 查出的撞车文** `arXiv:2611.26627`（*RL Post-Training in Diffusion Transformers Is Activation Steering*，2026-11-19）：冻结 DiT，只加输入无关的块输出转向向量，在线 RL 就超过了权重 LoRA。仓库里的 `novelty_audit_log.json` 也没有收录它。这篇论文是 `W2-07` 由 KEEP 改判 SALVAGE 的决定性证据。<br>② `W2-07` 新加固的 Step 2（两路独立发现）：`Span25` 存在 **150.8× 的有效步长饥饿**；`.sh` 有三处失配（100 步 / 15 iter / 2 档 LR）；epoch-0 时 clip 不生效。<br>③ `W2-07` 唯一没被抢先的资产：**`P92A` 径向能量幻象（91.5%）vs 正交核 \(\Delta T_\perp\)（2.7–8.0%）的反转**，17% vs 55–56%，\(p\le1.4\times10^{-8}\)。另外，adaRMS 单通道 shift 只有 27%，三通道合起来 73%，这是对 2611.26627 的部分切割证据。<br>④ 治理层：lint `L316` 存在盲区；两路都独立发现台账把 T2I 论文 `2610.04980` 误归为机器人近邻；两路共引的 167 个 arXiv 编号经官方 API 核实全部存在，审计 2 把 `2605.28803` 记成「Ω-QVLA」，API 标题实为 *HoloQ-VLA*，已纠正。 |
+
+---
+
+## 〇·二、两路对照与合并裁决
+
+| 项目 | 审计 1 | 审计 2（初稿） | 合并裁决 | 依据 |
+|---|---|---|---|---|
+| 33 项 `CONFIRMED_DEAD` | 🔴 | 🔴 | 🔴 | 两路独立一致 |
+| `W2-14` | 🟢 有条件 | 🟢 有条件 | 🟢 有条件 | 一致；Tier-1 必须与 `lr_enc=0.1x/0.3x`、`Frozen/KI`、`1-w(t)`、仅作用于编码器的 Min-SNR 同场对比 |
+| **`W2-07`** | 🟡 `SALVAGE` | 🟢 `KEEP_MAIN` | **🟡 `SALVAGE`，附升回 KEEP 的硬条件** | 审计 2 初稿未覆盖 `2611.26627`；经审计 2 用 API 独立核验后改判同意。审计 2 初稿的第 2 根柱子（有限网格代数坍缩 + \(J\equiv I\) 消除步长漂移）同时被 2609.34599（离散步特化）与 2611.26627（观测无关加性转向 + 在线 RL 胜 LoRA）覆盖，而且 \(J\equiv I\) 消除漂移目前只有代数论证、没有实测 |
+| **`W2-12` P105 的 `.mean()`** | 是 G20 Bug，`FALS-31` 证据作废 | 初稿认为「无爆炸 Bug，坍缩源于无 KL 锚 + 60 步全参更新」 | **W2-12 维持 🔴；`FALS-31` 降为「未证实（受 G20 污染）」** | 审计 2 复核后同意：`.mean()` 正是 G20 要拦的约 400× 联合 KL 衰减 |
+| `REF-08` 引用 `2610.04980` | 误归类（T2I DPO） | 误归类（T2I DPO） | 误归类 | 两路独立一致 |
+| `MISKILLED_BY_BUG` | 0 | 0 | 0 | 两路一致 |
+
+**`W2-07` 升回 `KEEP_MAIN` 的硬条件**（两路共同签字）：Step 3 在 3 seed（`{7, 19, 42}`）、`max_steps=200`、80 iter、`.sum()` 口径下，需同时满足：
+① `T-Table-RL` 显著优于 PE-RL 式步长受控 / 步长匹配的全量 LoRA 和 `adaRMS-LoRA`，并实测证明自身不需要外部步长约束也不会出现步长上漂；
+② 修正 150.8× 步长饥饿之后（单位 RMS 基底，或 LR 扫到 ≥3e-2 至 8e-2），`Span25-RL` 仍显著劣于 \(\Delta T_\perp\) / `T-Table-RL`；
+③ 补一臂「块输出加性转向向量 RL」（即 2611.26627 的算子，加在 π0.5 上），并显著胜出，完成同位置切割。
+任一条不满足：维持 SALVAGE。如果连对 PE-RL 式 LoRA 都做不到非劣，降为 🔴。
 
 ---
 
@@ -192,7 +214,7 @@
    - **100 步超时指控已被 `P110` 证伪（不成立为推翻理由）**：`P110`（`max_steps=200`）已实证 SFT 仅 +5 pp，核心增益稳健留存；
    - **新发现非确定性缺陷**：`P92B-v3` 同一 `@45` checkpoint 内 `MT50` 与 `OOD20` 在 `bin-picking-v3|e01` 出现同局反转，说明 `cudnn.deterministic` 缺失导致 100 步接触仿真存在跨次 ULP 漂移。
 
-#### 主审独立复核附注（W2-07）
+#### 审计 1 主审独立复核附注（W2-07）
 
 **1. P110 配对复算（主审亲算，与分区审计员独立）**：`w207_step1_gateW1_maxsteps200.json`，`seed=7`，50 任务 × 2 trial，n=100，5 臂 `ep_seed` 逐局一致；失败局 100% 为 200 步超时（MetaWorld 无提前失败终止，属正常，不构成混杂）。
 
@@ -210,11 +232,22 @@
 - `2611.26627`（2026-11-19）：冻结 DiT，只学"identical for every prompt, token, and sampling seed"的块输出转向向量，"initialized at zero and trained with online RL, the vectors alone exceed the reward gains of weight-based RL"——这与"观测无关 T-Table 在线 RL 胜过 LoRA"在算子层面同构，只差 VLA 外壳。
 - `2611.39685` PE-RL（2026-11-29）：适配器间差距"stem primarily from the per-update policy step size … rather than from adapter capacity"，"this mapping drifts upward during training"，并以 <0.5% 参数追平全参 RL——直接解释了 `P92B-v3` LoRA 在 iter 30→45 的崩盘，也意味着 T-Table vs LoRA 的任何比较**必须在匹配策略步长下做**，否则无效。
 
-**3. `Span25` 有效步长饥饿（主审对源码复核属实）**：`FairOrthonormalSpan25Adapter`（`run_w207_step2_3_fair_rl.py:L234-272`）只训练 5×5 `delta_A`，经单位范数正交基 `Q_basis`（113,664 维）映射；Adam 下每个标量每步约移动 `lr`，故每步 \(\|\Delta T\|_F\approx 5\cdot lr\)，而 T-Table 的 568,320 个坐标各移动 `lr`，\(\|\Delta T\|_F\approx 754\cdot lr\)，二者相差 \(\sqrt{568320/25}\approx150.8\times\)。`run_l40s_w207_step2_lr_sweep.sh:L34` 只扫 `2e-3,2e-2`（相对 T-Table 的 `2e-4` 仅放大 10–100×，仍不足 150×），且 `L25-30` 硬编码 `--max_steps 100 --eval_max_steps 100 --num_iters 15`，与 P110 的 200 步去超时口径相抵触。**不修就跑，`Span25-RL` 坍缩将是步长伪影而非"径向幻象"的在线证据。**（该发现与并行审计会话一致，主审独立复核源码确认。）
+**3. `Span25` 有效步长饥饿（主审对源码复核属实）**：`FairOrthonormalSpan25Adapter`（`run_w207_step2_3_fair_rl.py:L234-272`）只训练 5×5 `delta_A`，经单位范数正交基 `Q_basis`（113,664 维）映射；Adam 下每个标量每步约移动 `lr`，故每步 \(\|\Delta T\|_F\approx 5\cdot lr\)，而 T-Table 的 568,320 个坐标各移动 `lr`，\(\|\Delta T\|_F\approx 754\cdot lr\)，二者相差 \(\sqrt{568320/25}\approx150.8\times\)。`run_l40s_w207_step2_lr_sweep.sh:L34` 只扫 `2e-3,2e-2`（相对 T-Table 的 `2e-4` 仅放大 10–100×，仍不足 150×），且 `L25-30` 硬编码 `--max_steps 100 --eval_max_steps 100 --num_iters 15`，与 P110 的 200 步去超时口径相抵触。**不修就跑，`Span25-RL` 坍缩将是步长伪影而非"径向幻象"的在线证据。**（审计 2 独立得到同一结论，审计 1 已对照源码复核。）
 
 **4. 对 `FALS-31` 的连带影响**：若 W2-07 叙事中"单卡全参 Flow-RL 必崩、所以需要 T-Table"引用了 `FALS-31`/`P105`，该论据随 `W2-12` 审计结论一并失效（P105 带 `.mean()` logprob、无 `target_kl`）。
 
-**主审终裁**：维持 🟡 `SALVAGE_TO_ROBOTICS`。**ICML 2027 Main：不建议**。改投 RSS/CoRL/IROS 的**唯一硬门槛实验**：在 `max_steps=200`、3 seed 下，T-Table-RL 对 **PE-RL 式闭环步长调节的单 LoRA**（匹配每步策略 KL）与 `adaRMS-LoRA` 至少非劣（95% 任务聚类 CI 下界 > −5 pp），且 `Span25-RL` 在 LR 扫到 ≥ `3e-2` 后仍显著劣于 \(\Delta T_\perp\) 方向——若对 PE-RL 式 LoRA 显著落后，则降为 🔴。
+**合并终裁**（两路一致）：🟡 `SALVAGE_TO_ROBOTICS`，**不建议冲 ICML 2027 Main**。
+- **改投 RSS/CoRL/IROS 的门槛**：在 `max_steps=200`、3 seed 下，T-Table-RL 对 **PE-RL 式闭环步长调节的单 LoRA**（匹配每步策略 KL）与 `adaRMS-LoRA` 至少非劣（95% 任务聚类 CI 下界 > −5 pp）。
+- **降为 🔴 的条件**：若对 PE-RL 式 LoRA 显著落后，降为 🔴。
+- **升回 `KEEP_MAIN` 的三条硬条件**：见 §〇·二。
+
+#### 审计 2 补充（W2-07）
+
+- **TF32 / 确定性口径不一**：`run_w207_step2_3_fair_rl.py:L959-960` 已设 `allow_tf32=False`，但 P110 的 `run_w207_step1_gateW1_maxsteps200.py` 没有设；它的确定性抽检（`L446-455`）也只截到前 50 步双败局，没有断言动作张量逐元素一致。
+- **epoch-0 时 PPO 刹车不生效**：`run_w207_step2_3_fair_rl.py:L724-798` 中 `_ep=0` 时恒有 `ratio=1.0`，每轮第 1 次 AdamW 更新不受 clip 与 `target_kl` 约束。用 15 iter 选出的常数 LR 去跑 80 iter，容易重演 `P92B-v3` LoRA 的后期步长上漂崩盘（PE-RL 2611.39685 描述的正是这一机制）。
+- **对 `2611.26627` 的部分切割证据**（审计 1 已对 `p92a_ttable_dissection.json` 复核数字）：只保留 adaRMS 单通道时，`ttable_sde_shift_only` 27%、`scale_only` 11%、`gate_only` 19%，三通道联合 `ttable_sde_exact` 73%（SFT 42%）。说明在 π0.5 闭环里，单通道加性平移远不够。注意：2611.26627 的转向向量加在**块输出残差流**上，与 adaRMS 内部的 shift 不是同一位置，所以这只是间接切割，不是同位置对照；要正式切割，需补「块输出加性转向 RL」一臂。
+- **加固建议**：`Span25` 改用单位坐标 RMS 基底（`Q_basis × 150.774`），或把 LR 扫到 `8e-2`；公平 LoRA 加余弦退火或每轮 KL 自适应步长缩放，正面回应 PE-RL；落盘 `audit_manifest.json`。
+
 
 ---
 
@@ -296,11 +329,17 @@
 1. **成立的既有审慎要求**：① `0gpu_inventory_and_precheck_audit.md` 与 `master_idea_ledger.json` 要求“放弃首次发现低噪区破坏编码器宣称，正面引用对比 `LCF (2509.20952)` 与 `KI (2505.23705)`，仅以真实 3D 闭环裁决（防 `FALS-36`）”**完全成立**；② `0gpu_triage_sync_f467_to_4138.md:29` 提出必补 `lr_enc = 0.1x/0.3x` 与 `Frozen Encoder` 基线**完全成立且应前移至 Tier-1**。
 2. **存疑/夸大的既往断言**：① `master_idea_ledger.json:1754` 与 `idea_pool_0gpu_triage.md:42` 声称 `experiments/w214_atgd_flow/` 与 `novelty_audit_log.json` “已合规落盘、过 `0 ERROR`”，以及台账称“已通过 SAC 闭式定理手算复核”——**在 `origin/main`（`f919b0b`）均无文件可核验**，属于跨机未同步的悬空状态；② 台账描述“防高噪”与 `sac_flags` 警告“低噪 `LCF`”未对齐流匹配时间轴约定，需在 Tier-1 脚本落盘时写死显式符号公式与反向对照 `1-w(t)`。
 
-#### 主审独立复核附注（W2-14）
+#### 审计 1 主审独立复核附注（W2-14）
 
 - 档位维持 🟢 `KEEP_MAIN`，但属**有条件放行**：唯一依据是查重边界干净（ISS Policy 是辅助分支 detach、KI 是全时间步硬 `sg`、LCF 是低噪区对比损失，三者都不是 \(w(t)\) 软门控），**没有任何实验证据**。
 - **AdamW 尺度不变性提醒**：\(\nabla_\phi\mathcal{L}_{\text{ATGD}}=\mathbb{E}_t[w(t)\nabla_\phi\mathcal{L}(t)]\) 中的全局均值 \(\mathbb{E}[w]\) 会被 Adam 二阶矩归一化基本抵消，因此 ATGD **不能**当作"更小的编码器学习率"起效，只剩"编码器内部跨 \(t\) 的相对重加权"这一个自由度。由此 Tier-1 必须同场硬考：`lr_enc ∈ {0.1×, 0.3×}`、KI 式 \(w\equiv0\)、仅作用于编码器的 Min-SNR/Logit-Normal 重加权、以及反向 \(1-w(t)\)（同时锁定 \(t\) 方向约定：openpi \(t=1\) 为纯噪，Lipman CFM \(t=0\) 为纯噪）。
 - **止损线**：真 3D 闭环（RoboMimic/LIBERO-10/MT50 分辨区）3 seed 下对最强平凡基线 < +3 pp 或 CI 跨零 → 直接 🔴，不进 Tier-2。
+
+#### 审计 2 补充（W2-14）
+
+- **门禁盲区**：`scripts/lint_repo_hygiene.py:L316` 用 `(ROOT / d).is_dir()` 过滤 artifacts，台账里声明了但没入库的活跃目录（如 `experiments/w214_atgd_flow/`）会被静默跳过，不报缺失（审计 1 已复核该行）。
+- **时间步混合权重的等价表述**：在同 LR 的 AdamW 下，ATGD 只把编码器看到的时间步分布改成 \(\tilde p(t)\propto w(t)p(t)\)，并不缩小编码器的有效步长；再结合 LCF（2509.20952）指出低噪区才是编码器条件数恶化处，`lr_enc=0.1x`、`Frozen/KI (w≡0)`、反向 `1-w(t)` 必须全部放进 Tier-1。
+
 
 ---
 
@@ -344,6 +383,13 @@
 
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（`high`）。3D 主表不显著且正统版输错项，`P72` 仅 `+0.84pp` 缺 JSON，选模靠稻草人且输 `+jac_norm`，双柱遭 2026 顶会包夹，非 Bug 冤杀且无可挽救。
 - **指控复核**：`sep +2.5pp n.s.`、`mid_bad` 反超、`Can DRG -0.64`、`P72` 缺 JSON 与撞车全成立。**新发现**：有痕算力 `16.32h`(非 `34h`)；`H1 p=0.047` 靠去 `Lift`；S3 `race_exact` 丢 `cumprod`、k-NN 未屏蔽同轨、Flow `M=6`/EMA 失配及 `MLP-6` `trs_cos` 为负。
+
+#### 审计 2 补充（VAL-01）
+
+- `run_stage3_robomimic_3d.py:L366` 一带的 `race_exact` 删掉了 RACE 的死区 / 累积项；`run_stage4_visuomotor_extforce.py:L542` 在 `t_c=1` 处有奇异点。
+- `summary_stage3b_h1_5seeds.md:L5` 声称已剔除 `mlp_iso_jac`，但 `metrics_stage3b_h1_*.json` 的 `raw_records` 里每个 seed 仍保留 2 个 `mlp_iso_jac` checkpoint，只是没出现在 Markdown 汇总表里。
+- P72 真 RGB 结果（+0.84 pp / EEF40N −10.0 pp）仓内没有任何 JSON，只存在于 `VAL01_FINAL_CLOSURE_REPORT.md:L35-48` 的文字里。
+
 
 ---
 
@@ -422,6 +468,11 @@
   1. **`FALS-14` 底线结论成立，但归因不完整**：9 个 JSON 数字 100% 实锤；但 `FALS-14` 归因“额外零空间门控抑制更新”忽略了 `run_stage3b_sac_3d.py` **根本没实现零空间投影且把维度扩到 63D** 这一直接代码根因。
   2. **外部 triage 对 `PSS (2609.33765)` 的指控方向需精修**：`PSS` 确与诊断/光谱基部分高度撞车，但算法策略与 `NSCS` 恰好相反（主方向 vs 零空间），其杀伤力在于**用 RoboMimic-Square 消融反证了最小响应子空间不如主子空间**。
   3. **关联条目引用的 `FALS-31`（300M 全参坍缩）对本线不成立**：`VAL-02` 冻结基座流模型仅训轻量化 MLP，`resip_sac` 在同配置拿到 `72.9%`，并非 `FALS-31` 现象，属邻近报告过度外推。
+
+#### 审计 2 补充（VAL-02）
+
+- `run_stage3b_sac_3d.py:L139,L190,L264`：相对坐标 `f[:, 7:9]` 没随状态更新；`K=4` 门控没有设种子，且是非马尔可夫的。和审计 1 发现的 `L135-145` 标量门控替换 `eigh` 投影是同一份脚本里的不同问题；两边都认为修掉后仍会输给 `ResiP`。
+
 
 ---
 
@@ -515,6 +566,12 @@
 
 - **全部核实属实的指控**：Eq.5 来自废弃分支 `ada_rtc_v2`；`Id-Jac` 实跑 `vjp_steps=1`；Spatial 步数上限 220 实跑 280（截断后 $\pi_{0.5}$ 20Hz 降 10.0pp）；SmolVLA `s_max` 14 实为 10；tracker `p75` 实为 `p90`；Eq.4 线性实为余弦；5-call 探针未测 `t0/t1/\rho_1`；PI-RTC 20Hz 软窗被截成 1 步；`main.tex:L379` 跨 5090/L40S 混比；Table 5 泄露内部文件名；以及 `cross_analysis.md:L78` 原标“未复核”的 **$H-d$ 物理含义写反**（经 `eval_async_rtc_pi05.py:L597-674` 逐行验证，确为 GPU 空等步数，且被 Table 1 自身数据反证）。
 - **精确修正/补充之处**：① 主表与 `verified_vla02_stats.json` 的算术汇总与 McNemar/Holm 数值本身无误，造假根源在于实验协议与代码逻辑不符；② App C.1（`L507`）实际披露了 5090 SmolVLA 10Hz TE `68.3%`，真正被隐瞒的是同切片 `Ada-Blend` 仅 `66.7%` 及 20Hz Spatial TE `63.3% > Ada-Blend 46.7%`；③ 10Hz $\pi_{0.5}$ 上 `PI-RTC` 在 `H-d=5.00`、`d=5` 且有 `[5,10)` 5 步软窗时仍跌至 `60.0%`，证明 10 步 VJP 对 $\pi_{0.5}$ 本身存在过约束伤点，但因同时叠用 `p90` 与缩短窗（非 `[5,40)`），仍无法确立公平对比下的净胜。
+
+#### 审计 2 补充（VLA-02）
+
+- 行号补充：论文 Eq.5 的常数 `(0.35, 0.12)` 只出现在死分支 `ada_rtc_v2`（`eval_async_rtc.py:L838-848`），实际生效的 `ada_blend`（`L374-401, L898-927`）是 3-chunk 的 ACT TE；`run_p71_fair_pirtc_audit.py:L110, L220` 的 `Id-Jac` 传的是 `vjp_steps=1`（step 0 仍跑了 1 次完整反向 VJP）；`eval_async_rtc_pi05.py:L218, L458-460, L669` 实际取的是 `p90`，并把 PI-RTC 软引导窗口截成 `[d_use, d_use+1)` 的 1 步。
+- **标准栈下的延迟悬崖不存在**：换成 BF16 编译栈后，π0.5 的 10-VJP PI-RTC 约 97 ms（20 Hz 下 \(d=2\)），论文里的 581 ms 悬崖消失。
+
 
 ---
 
@@ -620,6 +677,12 @@
   1. `red_team_report_b.md:L27` 误写“Fig. 3(a) 隐去 `R=0.90`”及“Fig. 2(b) 截断 `r=1.50`”，实查 `make_figures_icml.py:L165,L248`：隐去 `R=0.90` 的热力图是 **`Fig. 4(a)`**，而 `Fig. 2(b)` 画到了 `r=1.50`（截断的是 `r=2.00`）、真正静默删除 `r=1.25` 的是 **`Table 5`**（`main.tex:L453-455`）；
   2. `main.tex:L264` 对 `BID-Back.` 括号注明了“without a weak policy”，并非完全隐瞒缺弱策略（但未披露首步回退到 `argmin(curv)`）。
 
+#### 审计 2 补充（VLA-06）
+
+- 伪重复的成因：`l40s_kstep_tweedie_discovery.py:L237-241` 中 `env.seed(ep_seed)` 在 `set_init_state` 之前调用，又因为 `inits[ep % len(inits)]`，确定性 `K1_zero` 跨 seed 翻转 27/120（22.5%）。
+- `l40s_smolvla_seal_suite.py:L208-215` 与 `l40s_pi05_seal_suite.py:L168-175` 删掉了 BID 的前向强弱对比项；`Adaptive-K` 没有任何 VLA 代码，2D 玩具版 `L66-71` 还把真值障碍半径 `r_vec` 泄露给了方法。
+
+
 ---
 
 ### CA-01 · The Best-of-N Mirage in Embodied TTS（具身测试时扩展 Best-of-N 幻象）
@@ -706,6 +769,12 @@
   - **完全成立的指控**：① `arXiv:2610.37196` 直接撞车且未引；② `Reviewer 3bcr` 出处从 `.bib` 删除而把 `#51955` 当靶子（`G15`）；③ `run_0gpu_tts_protocol_audit.py:L230-239` 按 `(-mixed_sft, -flips)` 挑题致 `6.38×` 富集却称 non-cherry-picked（`G5`）；④ Table 1 归类 `5/8` 夸大（RoboMonkey/DSRL/GPC/AFFECT 4 篇误归，实为 `1/8`）；⑤ `T=100` vs `max_steps=200`、VRAM `16.1/14.8` vs `15.74/15.26 GiB`、Theorem 编号错位、`t*=20` 正负抵消、`Pi0` 单独 $p=0.0625$、`Det-1` $p=0.453$、`L2-Medoid` 与 `VLA-06` 互拆、PDF 残留 `verify_ca01_numbers.py` 占位符。
   - **本轮补充与细化修正**：① 精确核实“Clone +37.5 pp 是否全来自挑样”：挑样确实贡献了核心放大（12 个挑出优先任务占 `9/12` 胜场、`5` 个有翻转的 med/hard/vhard 题占 `8/12` 胜场），但非挑样中概率题（如 `basketball`/`box-close`）亦贡献 `3/12` 胜场，说明物理机制本身为真，问题在于 `G5` 挑题与省略边界制造了普适假象；② 首次补验了前序审计时尚未落盘的 **`p104_ca01_libero10_pi05_PARTIAL_at_kill_20261213.json`**：其中 LIBERO-10 $t^*=0$（`n=20`）其实已跑完，实测 $\rho_{\text{mirage}}=0.00\%$、`Det-1/PureZ0 = -5.0 pp`，用作者自己的跨基准验证直接补全了终局死刑证据。
 
+#### 审计 2 补充（CA-01）
+
+- `run_0gpu_tts_protocol_audit.py:L230-239` 按 `(-mixed_sft, -flips)` 事后排序挑出 16 题（翻转率富集 6.38×）；`run_p99_ca01_bon_mirage_pilot.py:L977` 实跑 `max_steps=200`，与 `main.tex:L211` 写的 `T=100` 不符。
+- 思想来源：`theory_proofs.md:L3` 与 `run_0gpu_tts_protocol_audit.py:L49` 记录了核心命题来自 ICLR 2027 Sub #51955 Reviewer 3bcr，而 `manuscript_icml2027/references.bib:L6` 删掉了这条致谢（G15）。
+
+
 ---
 
 ## 三、梯队 C & D：批量核验单
@@ -753,6 +822,11 @@
 #### 终裁档位与控方复核
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（高置信）。无训练 CFG 无法突破底座零支撑区（`RAMEKIN 0/180`），且实际 `F.Succ` 在 SmolVLA 与 $\pi_{0.5}$ 上均未赢 `Vanilla`，流匹配 CFG 早步/过冲与后验均值控制机制又与 `2609.24287`、`2503.18886`、`2601.21892` 高度重叠，不具备独立改投价值。
 - **控方指控复核**：`FALS-02` 关于“零支撑天花板、无非训练解、不可重启”完全成立；补充指出 SmolVLA 上 `Ada-VFG v2` 实测 `F.Succ` 反低于 `Vanilla (-5.6 pp)`，且仓内缺失 `*_server.log` 导致 `98.2% KV 泄漏 / 25.5×` 诊断数值无法从本地资产复算。
+
+#### 审计 2 补充（VLA-01）
+
+- 补充文献：`2505.13255`（*Policy Contrastive Decoding for Robotic Foundation Models*，API 已核实）。
+
 
 ---
 
@@ -838,6 +912,11 @@
 #### 终裁档位与控方复核
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（高置信）。纯 2D 单应性受物理视差剪切铁律与强基座表征损毁双边界封死，且连 2D 单应性纠偏本身亦与 `ReView`（OpenReview）重叠。
 - **控方指控复核**：`FALS-01`、`FALS-03` 指控全部成立；补充指出早期 `SmolVLA × Spatial` `+12.5 pp` 亦受 `eval_viewtta.py:L98` 缺逐回合 CRN 隔离污染（`clean` 58%→66%→78%）。
+
+#### 审计 2 补充（VLA-04）
+
+- 补充文献：`2608.06965`（*Cross-View Action Consistency for Camera-Robust VLA Policies*，API 已核实）。
+
 
 ---
 
@@ -1009,6 +1088,11 @@
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（高置信度）。
 - **控方复核**：控方"1 行正则删 `not` 获 `86.67%` 触发 `VETO1_TRIVIAL_BEATEN`"完全属实、源码干净；唯一补充是 Stage 1 门禁逻辑曾靠 `n=1` 样本放行，好在 Stage 2 及时止损，未浪费额外卡时。
 
+#### 审计 2 补充（W2-03）
+
+- 补充文献：`2610.11952`（*Tell Robot What Not to Do: A Negation Understanding Perspective*，API 已核实）。
+
+
 ---
 
 ### W2-06 · SEC（空间事件时钟重参数化破安全限速早闭退化）
@@ -1052,6 +1136,11 @@ Veto-1 双基线均同场运行且全部命中：3 行 EMA 实时标量慢放 `v
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（高置信度）。
 - **控方复核**：全部核心数字 `0.00` 偏差复核通过；`Gate A` 虽仅 `n=12`，但 `ours_sec` 与 3 行 EMA 基线逐局 `12/12` 完全等价、落后 `h=3`（`0W/2L`）且外部已被 `RoboPace` / `FreeSpeed` / `PACE` 全面覆盖，Gate A2 止损完全成立。
 
+#### 审计 2 补充（W2-06）
+
+- 新撞车 `2611.01390`（*Same Path, Less Time: Training-Free Fast Execution of VLA Models under Inference Latency*，2026-11-01，API 已核实）。
+
+
 ---
 
 ### W2-09 · HOMO-RMS（单噪声图去均值 + Hadamard 激活量化）
@@ -1094,6 +1183,11 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（高置信度）。
 - **控方复核**：`Veto-1` 在线去均值击败离线 1-Noise 校准、`add_bos=False` 稻草人、以及与 `arXiv:2402.17762` 重叠均成立；独立联网检索进一步补实外部已被 `CentriQ (2610.06260)`、`HadaNorm (2506.09932)`、`HoloQ-VLA (2605.28803)` 与 `QuantVLA (2602.20309)` 彻底占坑。仅按法医规范注明原 `.py` 脚本未入库，后续 0-GPU 验尸也应保留只读脚本入库以便复现。
 
+#### 审计 2 补充（W2-09）
+
+- 审计 2 将 `2605.28803` 记作「Ω-QVLA」；经 API 核对，该编号的标题是 *HoloQ-VLA: Uniform W4A4 Quantization of Vision-Language-Action Models*（与审计 1 一致），合并版按 API 标题记。
+
+
 ---
 
 ### W2-10 · GHOST-FLOW（32D 幽灵维劫持与推理对偶平均）
@@ -1135,6 +1229,12 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 **Veto-1 与撞车**：`arm1/2/3` 同因 Bug 归零。撞车：`2510.25889`($\pi_{\text{RL}}$,API核实,medium)、`2505.05470`(API,low)、`2505.22094`(API,low)。检索：`"RLinf" "pi_RL"`、`site:openreview.net "Flow-SDE" "GRPO"`、`"stiefel" "gradient variance"`、`"action padding" "pi0.5"`。
 **终裁**：🔴 **`CONFIRMED_DEAD`**（但 **`FALS-31` 定律无效**）。坍缩确系 `W2-07` 同款 `.mean()`+60 步过冲制造；然 `W2-13` 已证伪 `t*C_g`（-7.81pp），RLinf 93% 幽灵漂移照拿 73% MT50，1 行 `arm2` 已停漂移且低维 RL 撞 `W2-07`，不满足 `MISKILLED_BY_BUG` 物理前提。
 
+#### 审计 2 补充（W2-12）
+
+- **两路共识**：`run_p105_w212_ao_flow_pilot.py:L759, L1064` 的 `.mean(dim=(1, 2))` 违反 G20（联合 KL 被压小约 400×），再加上无 `target_kl`、无 KL 锚、没扫低 LR、留出任务 `sft_init=0/16`，这些配置都不足以支撑 `FALS-31`「单卡全参 300M Flow-RL 必崩」的结论。合并版统一口径：W2-12 仍判 🔴（等范数壳层假说已被无 Bug 的 `W2-13` 独立证伪），`FALS-31` 降为「未证实（受 G20 污染）」，`PLAYBOOK §13.9` 与 W2-07 引言停止把 P105 当铁证。
+- 补充文献：`2609.27070`（*The Gaussian Is Enough: Flow-Matching Priors Do Not Help When Fine-Tuning Large Behavior Models*，API 已核实），W2-10/12/13 均适用。
+
+
 ---
 
 ### W2-13 · ISO-SHELL SFT（跨形态等球壳 SFT）
@@ -1173,6 +1273,11 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 **Veto-1**：`P81` 为零训练排雷探针；因反事实反升，触发止损、零训练浪费，合理未跑 `CI-KL` 基线对比。
 **撞车**：`2602.17659`(LIBERO-CF/CAG,API核实,**high**)；`2508.13446`(CAST,API,medium)；`2611.27401`(LDS,API,medium)；`2612.14234`(Write-Back,API,medium)；`2510.25889`($\pi_{\text{RL}}$,API,low)。检索：`"LIBERO-CF" "pi0.5"`、`"VLA" "reinforcement learning" "counterfactual"`、`"conditional mutual information" "VLA"`、`site:openreview.net "LIBERO-CF"`。
 **终裁**：🔴 **`CONFIRMED_DEAD`**。130 题强 VLA-RL 下前提方向相反且赛道拥挤，`FALS-19` 成立。
+
+#### 审计 2 补充（FRONTIER-03）
+
+- 补充文献：`2603.11653`（*Simple Recipe Works: VLA Models are Natural Continual Learners with RL*，API 已核实），支持「VLA 在线 RL 不伤语义」，与本题的前提相反。
+
 
 ---
 
@@ -1269,6 +1374,11 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 - **终裁档位**：🔴 `CONFIRMED_DEAD`（置信度：高）。强基座 `Pi0.5` 无均值塌缩（`z0_k2 51% > iid 43%`），`Pi0` 差距统计不显著（`p=0.388`），`L73` 事后挑题同种子复测，且算子（`PYoCo`）与具身流连续化（`Legato / MAWS / SEAM / POTR`）均已被正面抢发。
 - **控方指控复核**：`FALS-27` 两项核心指控（`L73` 事后挑题同 `trial 0,1` 复测 + `Pi0.5` 无均值塌缩）**全部成立**；补充核出 `L312` 漏判 `static_seed_rho1` 与 `L108` 尾部噪声秩 1 复制问题。
 
+#### 审计 2 补充（CA-03）
+
+- `run_p100_ca03_momentum_pilot.py:L108` 把末步噪声重复粘贴到新露出的尾部槽位（`base[keep:] = z_prev[-1:]`），块内跨步相关系数可达 0.9025，与其自身 Theorem 1（联合边际不变性）矛盾（审计 1 已复核该行）。
+
+
 ---
 
 ### BD-01 · Dissipative-Flow-QP & Bifurcation-Hysteresis（CHAIN-D1/D2）
@@ -1316,6 +1426,11 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 - **终裁档位**：🔴 `CONFIRMED_DEAD`（置信度：高）。堆叠启发式状态机触犯 `P4`、私放 Gate A2 并剔除 `h1` 强对照、延续 `max_steps=100` 截断配置，且流内 QP 障碍投影（`SafeFlowMatcher` / `Barrier Enhanced Flow VLA`）与分叉防横跳（`SEAM` / `Legato` / `POTR`）均已撞车，`gate_a0` 仅系旧 JSON 盘点无独立可剥离增益。
 - **控方指控复核**：`FALS-27` 与 `FALS_BD01_0GPU_POSTMORTEM.json` 两项指控（`P4` 启发式补丁堆叠 + `L1393` 放水 Gate A2 至 `>0.0 pp` 并于全量阶段 `L1421` 剔除 `highfreq_h1`）**全部精确成立**。
 
+#### 审计 2 补充（BD-01）
+
+- 补充文献：`2604.27147`（*How to Guide Your Flow: Few-Step Alignment via Flow Map Reward Guidance*，API 已核实）。
+
+
 ---
 
 ### BD-02 · STEIN-DARE-O2O（CHAIN-D3 零反传共形流离线到在线 RL）
@@ -1362,6 +1477,11 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 
 - **终裁档位**：🔴 `CONFIRMED_DEAD`（置信度：高）。单边偷喂 150 条离线专家演示与 250 步 Critic 预热致残 `DSRL/ResiP` 基线，无 `>=3B` 基座且属 `RFM + DARE + OCULAR` 拼装并在 `FQL / FINO / OGPO` 拥挤赛道内无真增益空间（同时源码自身存在 `G2` 算子实现走样）。
 - **控方指控复核**：`FALS-27` 两项核心指控（`L667` 双标偷喂离线演示与预热 + 缺 `>=3B` 强基座）**完全成立**；补充核出 `L195-208` 单峰 $z=0$ 残差失真、`L281` 回退目标错用 `act_norm_b` 及 `L946` Gate A 放水。
+
+#### 审计 2 补充（BD-02）
+
+- `run_d3_stein_dare_3d_pilot.py:L455` 构建离线库时漏加了 `L882` 的 +2.5 cm 外参偏移，`L195` 又用未偏移的 `ref_flow` 做共形门控，把对偏移的适应反向锁死。
+
 
 ---
 
@@ -1530,7 +1650,7 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 3. `run_pilot.py:L285,L362`（Minor）：未掩码位同算 CE；每次至多解 1 维非标准 CTMC 速率。
 
 #### 平凡基线（Veto-1）
-`dfmp_fixed_1..8`（`25.7%–32.4%`）严格 Pareto 支配全部 Prophet 配置（`17.6%–29.0% @ 3.92–6.87 NFE`）；固定 2 步连续流 **`cflow_2`（`61.98% @ 2.00 NFE`）** 碾压所有离散方案。
+`dfmp_fixed_1..8`（`25.7%–32.4%`）严格 Pareto 支配全部 Prophet 配置（`17.6%–29.0% @ 3.92–6.87 NFE`）；固定 2 步连续流 **`cflow_2`（`61.98% @ 2.00 NFE`）** 全面优于所有离散方案。
 
 #### 独立撞车核验
 检索词：Q1 `"discrete flow matching" CTMC "early stopping" OR "adaptive" OR "margin" OR "Prophet" 2025 2026`；Q2 `"Discrete Diffusion VLA" OR "From Tokens to Actions: Discrete Flow Matching" robot manipulation 2025 2026`；Q3 `"adaptive" denoising steps OR "variable step" flow matching OR diffusion policy manipulation contact 2025 2026`；Q4 `site:openreview.net "Discrete Flow Matching" OR "Prophet" OR "discrete diffusion" action manipulation 2025 2026`。
@@ -1627,6 +1747,11 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（confidence: `high`），无误杀。
 - **控方复核**：`PSS (2609.33765)` 撞车 + 宿主 `VAL-02` 实测败于 `ResiP`（`FALS-14`）+ `FALS-31`（单卡稀疏全参坍缩）三项控方核心指控**全部成立**；仅修正台账中将 T2I 论文 `APO (2610.04980)` 并列为机器人近邻的轻微误归类，去掉后仍被 `PSS` 与 `RetraQ` 及 `FALS-14` 彻底判死。
 
+#### 审计 2 补充（REF-08）
+
+- 两路都独立发现：台账把 `2610.04980`（*Geometry-Aware Preference Optimization for Text-to-Image Diffusion Models*）列为机器人近邻，属于误归类；真正的撞车文是 `PSS 2609.33765`，审计 2 另补 `LP-DS 2606.01151`。
+
+
 ---
 
 ### REF-10 · 历史动作初始化流匹配（A2A）的接触回撤惰性死锁
@@ -1687,11 +1812,16 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（confidence: `high`），无误杀。
 - **控方复核**：SAC 在 0-GPU 阶段给出 `Veto-1 (LazyReplan)` 前置否决完全准确且高效；本次补查进一步证实该方向外围亦已被 `HiRT`、`DeeR-VLA`、`Spec-VLA` 与 `DepthFlow-VLA` 占满，绝无重启价值。
 
+#### 审计 2 补充（W2-05）
+
+- 新撞车 `2610.21160`（*When to Ask for Help: A Decision-Theoretic Account … Slow-Module Scheduling in Dual-System VLA*，2026-10-15，API 已核实）：在双系统 VLA 上证明固定周期刷新与闭环 Oracle 只差约 2.4%，进一步封死级联路由的增益空间。
+
+
 ---
 
 ## 附录 A：引用文献 arXiv 官方 API 批量核验
 
-主审将 35 份分区 JSON 中全部 `collisions` 的 arXiv 编号（共 154 个）用 `export.arxiv.org/api/query?id_list=` 批量回查：**154 / 154 存在**，审计员所写标题与 API 标题词重叠率均 ≥30%（0 条张冠李戴）。下表只列四档判定直接依赖的关键撞车文：
+审计 1 把 35 份分区 JSON 中全部 `collisions` 的 arXiv 编号（共 154 个）用 `export.arxiv.org/api/query?id_list=` 批量回查：**154 / 154 存在**，审计员所写标题与 API 标题的词重叠率均 ≥30%，没有张冠李戴。审计 2 报告中出现、但审计 1 未引用的另 13 个编号也已回查，**全部存在**。并集共 167 个。下表只列四档判定直接依赖的关键撞车文：
 
 | arXiv | API 标题 | 发布 | 涉及课题 |
 |---|---|---|---|
@@ -1755,5 +1885,5 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 
 - 复算全部为单进程 Python 读原始 JSON（McNemar 精确检验、任务聚类 bootstrap 5,000 次）；未运行任何模型、仿真或训练。
 - 分区审计员之间不共享上下文；主审对 `W2-07` P110、`run_w207_step2_3_fair_rl.py` `Span25`、`VLA-06` `l40s_kstep_tweedie_discovery.py:L241`（`inits[ep % len(inits)]`）、`W2-12` `run_p105:L759/L1064` 做了逐行抽检，均与分区结论一致。
-- 同日另有一路独立审计会话对同一任务给出的梯队 A 发现（`Span25` 150.8× 步长饥饿、`.sh` 砍档、`W2-14` 目录缺失与 AdamW 尺度抵消）与本报告结论一致，已在 `W2-07`/`W2-14` 附注中独立复核后采纳。
+- 两路审计独立成稿、逐条对照后合并；分歧（`W2-07` 档位、`W2-12` 的 `.mean()` 定性）经书面往来达成一致，见 §〇·二。审计 2 独有的行号发现以「审计 2 补充」标注；其中 `W2-07`（P92A 通道拆分数字）、`W2-14`（lint `L316`）、`CA-03`（`L108`）已由审计 1 复核。
 - 撞车判定依赖 2026-12-13 当日可检索到的 arXiv/OpenReview；OpenReview 在审稿仅凭公开页核实。

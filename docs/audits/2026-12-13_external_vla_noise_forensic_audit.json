@@ -1,7 +1,35 @@
 {
   "audit": "external_vla_noise_forensic_audit",
+  "edition": "merged (audit 1 lead + audit 2)",
   "date": "2026-12-13",
   "repo_commit": "f919b0b",
+  "merge": {
+    "audits": [
+      "audit1: lead + 12 independent read-only sub-auditors",
+      "audit2: independent parallel session"
+    ],
+    "consensus": "33 CONFIRMED_DEAD; W2-14 conditional KEEP_MAIN; MISKILLED_BY_BUG 0; REF-08 cites T2I paper 2610.04980 as robotics neighbour (misclassified)",
+    "divergences_resolved": [
+      {
+        "id": "W2-07",
+        "audit1": "SALVAGE_TO_ROBOTICS",
+        "audit2_initial": "KEEP_MAIN",
+        "merged": "SALVAGE_TO_ROBOTICS",
+        "reason": "audit2 initial draft did not cover arXiv:2611.26627; after API verification audit2 agreed"
+      },
+      {
+        "id": "W2-12",
+        "audit1": ".mean() logprob is G20 bug; FALS-31 evidence void",
+        "audit2_initial": "no explosive bug; collapse from no KL anchor + 60 full-param steps",
+        "merged": "W2-12 stays CONFIRMED_DEAD; FALS-31 downgraded to unproven (G20-contaminated)"
+      }
+    ],
+    "w207_upgrade_to_keep_main_conditions": [
+      "Step 3 (3 seeds {7,19,42}, max_steps=200, 80 iters, .sum()): T-Table-RL significantly beats PE-RL-style step-size-matched full LoRA and adaRMS-LoRA, and shows no step-size drift without external control",
+      "After fixing 150.8x step starvation (unit-RMS basis or LR up to >=3e-2..8e-2), Span25-RL still significantly worse than DeltaT_perp / T-Table-RL",
+      "Add a block-output additive steering-vector RL arm (2611.26627 operator on pi0.5) and beat it"
+    ]
+  },
   "scope_count": 35,
   "zero_gpu_readonly": true,
   "audit_preflight_run": false,
@@ -65,8 +93,10 @@
   "surprise_findings": [
     "W2-07 missed collision arXiv:2611.26627 (input-independent steering vectors + online RL beats weight LoRA in DiT)",
     "W2-07 Step2 Span25 ~150.8x effective step-size starvation under Adam; .sh uses max_steps=100, 15 iters, 2 Span25 LRs",
-    "W2-07 only unscooped asset: P92A radial-energy mirage vs orthogonal core reversal (17% vs 55-56%)",
-    "All 154 cited arXiv IDs verified to exist via arXiv API with matching titles"
+    "W2-07 only unscooped asset: P92A radial-energy mirage vs orthogonal core reversal (17% vs 55-56%); adaRMS shift-only 27% vs 3-channel 73% is partial evidence against 2611.26627",
+    "lint_repo_hygiene.py:L316 is_dir() silently skips unregistered active dirs (W2-14 ghost directory) [audit2]",
+    "audit2 labelled 2605.28803 as Omega-QVLA; API title is HoloQ-VLA",
+    "All 167 cited arXiv IDs (union of both audits) verified to exist via arXiv API"
   ],
   "lead_independent_recompute": {
     "W2-07_P110": [
@@ -273,7 +303,8 @@
         "paper_code_mismatch",
         "underpowered_n",
         "ood_sft_seen_mislabeled"
-      ]
+      ],
+      "audit2_supplement_md": "- **TF32 / 确定性口径不一**：`run_w207_step2_3_fair_rl.py:L959-960` 已设 `allow_tf32=False`，但 P110 的 `run_w207_step1_gateW1_maxsteps200.py` 没有设；它的确定性抽检（`L446-455`）也只截到前 50 步双败局，没有断言动作张量逐元素一致。\n- **epoch-0 时 PPO 刹车不生效**：`run_w207_step2_3_fair_rl.py:L724-798` 中 `_ep=0` 时恒有 `ratio=1.0`，每轮第 1 次 AdamW 更新不受 clip 与 `target_kl` 约束。用 15 iter 选出的常数 LR 去跑 80 iter，容易重演 `P92B-v3` LoRA 的后期步长上漂崩盘（PE-RL 2611.39685 描述的正是这一机制）。\n- **对 `2611.26627` 的部分切割证据**（审计 1 已对 `p92a_ttable_dissection.json` 复核数字）：只保留 adaRMS 单通道时，`ttable_sde_shift_only` 27%、`scale_only` 11%、`gate_only` 19%，三通道联合 `ttable_sde_exact` 73%（SFT 42%）。说明在 π0.5 闭环里，单通道加性平移远不够。注意：2611.26627 的转向向量加在**块输出残差流**上，与 adaRMS 内部的 shift 不是同一位置，所以这只是间接切割，不是同位置对照；要正式切割，需补「块输出加性转向 RL」一臂。\n- **加固建议**：`Span25` 改用单位坐标 RMS 基底（`Q_basis × 150.774`），或把 LR 扫到 `8e-2`；公平 LoRA 加余弦退火或每轮 KL 自适应步长缩放，正面回应 PE-RL；落盘 `audit_manifest.json`。"
     },
     {
       "id": "W2-14",
@@ -385,7 +416,8 @@
       "explosive_gain_flags": [],
       "common_pathologies": [
         "no_experiment_concept_only"
-      ]
+      ],
+      "audit2_supplement_md": "- **门禁盲区**：`scripts/lint_repo_hygiene.py:L316` 用 `(ROOT / d).is_dir()` 过滤 artifacts，台账里声明了但没入库的活跃目录（如 `experiments/w214_atgd_flow/`）会被静默跳过，不报缺失（审计 1 已复核该行）。\n- **时间步混合权重的等价表述**：在同 LR 的 AdamW 下，ATGD 只把编码器看到的时间步分布改成 \\(\\tilde p(t)\\propto w(t)p(t)\\)，并不缩小编码器的有效步长；再结合 LCF（2509.20952）指出低噪区才是编码器条件数恶化处，`lr_enc=0.1x`、`Frozen/KI (w≡0)`、反向 `1-w(t)` 必须全部放进 Tier-1。"
     },
     {
       "id": "VAL-01",
@@ -609,7 +641,8 @@
         "paper_code_mismatch",
         "toy_only_no_real_vla",
         "cherry_pick_subset"
-      ]
+      ],
+      "audit2_supplement_md": "- `run_stage3_robomimic_3d.py:L366` 一带的 `race_exact` 删掉了 RACE 的死区 / 累积项；`run_stage4_visuomotor_extforce.py:L542` 在 `t_c=1` 处有奇异点。\n- `summary_stage3b_h1_5seeds.md:L5` 声称已剔除 `mlp_iso_jac`，但 `metrics_stage3b_h1_*.json` 的 `raw_records` 里每个 seed 仍保留 2 个 `mlp_iso_jac` checkpoint，只是没出现在 Markdown 汇总表里。\n- P72 真 RGB 结果（+0.84 pp / EEF40N −10.0 pp）仓内没有任何 JSON，只存在于 `VAL01_FINAL_CLOSURE_REPORT.md:L35-48` 的文字里。"
     },
     {
       "id": "VAL-02",
@@ -855,7 +888,8 @@
         "paper_code_mismatch",
         "cherry_pick_subset",
         "underpowered_n"
-      ]
+      ],
+      "audit2_supplement_md": "- `run_stage3b_sac_3d.py:L139,L190,L264`：相对坐标 `f[:, 7:9]` 没随状态更新；`K=4` 门控没有设种子，且是非马尔可夫的。和审计 1 发现的 `L135-145` 标量门控替换 `eigh` 投影是同一份脚本里的不同问题；两边都认为修掉后仍会输给 `ResiP`。"
     },
     {
       "id": "VLA-02",
@@ -1121,7 +1155,7 @@
         "\"How Smooth Can Real-Time Action Chunking Be\" \"2612.10747\" guidance methods Kinetix",
         "\"pi0.5\" OR \"pi0\" OR \"SmolVLA\" inference latency ms bfloat16 OR \"torch.compile\" OR TensorRT"
       ],
-      "prior_charges_review": "既往两路红队报告（A_vla02.md 与 red_team_report_b.md）及 FALS-33 的核心指控全部属实并已通过源码与 150 份 JSON 逐条验真，且补充确认了 cross_analysis.md:L78 此前标为“未复核”的 H-d 物理意义倒置确实成立（eval_async_rtc_pi05.py:L597-674 显示 H-d 为 GPU 空等步数）。修正与细化三点：(1) main.tex 主表数字与 verified_vla02_stats.json 本身算术一致，问题在底层协议违约与基线失真；(2) App C.1 (L507) 确实写了 5090 SmolVLA 10Hz TE 为 68.3%，真正隐瞒的是同切片 Ada-Blend 仅 66.7% 以及 20Hz Spatial TE 63.3% 碾压 Ada-Blend 46.7%；(3) 10Hz Pi0.5 上 PI-RTC 在 H-d=5.00 时仍跌至 60.0% 说明 10 步 VJP 对 Pi0.5 本身存在过约束伤点，但因同时叠用 p90 与截断软窗 [5,10) 仍属不公平对比。",
+      "prior_charges_review": "既往两路红队报告（A_vla02.md 与 red_team_report_b.md）及 FALS-33 的核心指控全部属实并已通过源码与 150 份 JSON 逐条验真，且补充确认了 cross_analysis.md:L78 此前标为“未复核”的 H-d 物理意义倒置确实成立（eval_async_rtc_pi05.py:L597-674 显示 H-d 为 GPU 空等步数）。修正与细化三点：(1) main.tex 主表数字与 verified_vla02_stats.json 本身算术一致，问题在底层协议违约与基线失真；(2) App C.1 (L507) 确实写了 5090 SmolVLA 10Hz TE 为 68.3%，真正隐瞒的是同切片 Ada-Blend 仅 66.7% 以及 20Hz Spatial TE 63.3% 全面优于 Ada-Blend 46.7%；(3) 10Hz Pi0.5 上 PI-RTC 在 H-d=5.00 时仍跌至 60.0% 说明 10 步 VJP 对 Pi0.5 本身存在过约束伤点，但因同时叠用 p90 与截断软窗 [5,10) 仍属不公平对比。",
       "salvage_plan": "",
       "miskill_bug_evidence": "",
       "explosive_gain_flags": [
@@ -1137,7 +1171,8 @@
         "trivial_baseline_unbeaten",
         "physics_premise_wrong",
         "underpowered_n"
-      ]
+      ],
+      "audit2_supplement_md": "- 行号补充：论文 Eq.5 的常数 `(0.35, 0.12)` 只出现在死分支 `ada_rtc_v2`（`eval_async_rtc.py:L838-848`），实际生效的 `ada_blend`（`L374-401, L898-927`）是 3-chunk 的 ACT TE；`run_p71_fair_pirtc_audit.py:L110, L220` 的 `Id-Jac` 传的是 `vjp_steps=1`（step 0 仍跑了 1 次完整反向 VJP）；`eval_async_rtc_pi05.py:L218, L458-460, L669` 实际取的是 `p90`，并把 PI-RTC 软引导窗口截成 `[d_use, d_use+1)` 的 1 步。\n- **标准栈下的延迟悬崖不存在**：换成 BF16 编译栈后，π0.5 的 10-VJP PI-RTC 约 97 ms（20 Hz 下 \\(d=2\\)），论文里的 581 ms 悬崖消失。"
     },
     {
       "id": "VLA-06",
@@ -1401,7 +1436,8 @@
         "toy_only_no_real_vla",
         "crippled_baseline",
         "underpowered_n"
-      ]
+      ],
+      "audit2_supplement_md": "- 伪重复的成因：`l40s_kstep_tweedie_discovery.py:L237-241` 中 `env.seed(ep_seed)` 在 `set_init_state` 之前调用，又因为 `inits[ep % len(inits)]`，确定性 `K1_zero` 跨 seed 翻转 27/120（22.5%）。\n- `l40s_smolvla_seal_suite.py:L208-215` 与 `l40s_pi05_seal_suite.py:L168-175` 删掉了 BID 的前向强弱对比项；`Adaptive-K` 没有任何 VLA 代码，2D 玩具版 `L66-71` 还把真值障碍半径 `r_vec` 泄露给了方法。"
     },
     {
       "id": "CA-01",
@@ -1648,7 +1684,8 @@
         "openreview_attribution_omission",
         "missing_real_verifier",
         "incomplete_manuscript"
-      ]
+      ],
+      "audit2_supplement_md": "- `run_0gpu_tts_protocol_audit.py:L230-239` 按 `(-mixed_sft, -flips)` 事后排序挑出 16 题（翻转率富集 6.38×）；`run_p99_ca01_bon_mirage_pilot.py:L977` 实跑 `max_steps=200`，与 `main.tex:L211` 写的 `T=100` 不符。\n- 思想来源：`theory_proofs.md:L3` 与 `run_0gpu_tts_protocol_audit.py:L49` 记录了核心命题来自 ICLR 2027 Sub #51955 Reviewer 3bcr，而 `manuscript_icml2027/references.bib:L6` 删掉了这条致谢（G15）。"
     },
     {
       "id": "VLA-01",
@@ -1799,7 +1836,8 @@
         "crippled_baseline",
         "collision_scooped",
         "trivial_baseline_unbeaten"
-      ]
+      ],
+      "audit2_supplement_md": "- 补充文献：`2505.13255`（*Policy Contrastive Decoding for Robotic Foundation Models*，API 已核实）。"
     },
     {
       "id": "VLA-03",
@@ -2070,7 +2108,8 @@
         "physics_premise_wrong",
         "trivial_baseline_unbeaten",
         "collision_scooped"
-      ]
+      ],
+      "audit2_supplement_md": "- 补充文献：`2608.06965`（*Cross-View Action Consistency for Camera-Robust VLA Policies*，API 已核实）。"
     },
     {
       "id": "VLA-05",
@@ -2585,7 +2624,8 @@
       "common_pathologies": [
         "trivial_baseline_unbeaten",
         "collision_scooped"
-      ]
+      ],
+      "audit2_supplement_md": "- 补充文献：`2610.11952`（*Tell Robot What Not to Do: A Negation Understanding Perspective*，API 已核实）。"
     },
     {
       "id": "W2-06",
@@ -2719,7 +2759,8 @@
         "trivial_baseline_unbeaten",
         "collision_scooped",
         "underpowered_n"
-      ]
+      ],
+      "audit2_supplement_md": "- 新撞车 `2611.01390`（*Same Path, Less Time: Training-Free Fast Execution of VLA Models under Inference Latency*，2026-11-01，API 已核实）。"
     },
     {
       "id": "W2-09",
@@ -2845,7 +2886,8 @@
         "collision_scooped",
         "crippled_baseline",
         "missing_source_script"
-      ]
+      ],
+      "audit2_supplement_md": "- 审计 2 将 `2605.28803` 记作「Ω-QVLA」；经 API 核对，该编号的标题是 *HoloQ-VLA: Uniform W4A4 Quantization of Vision-Language-Action Models*（与审计 1 一致），合并版按 API 标题记。"
     },
     {
       "id": "W2-10",
@@ -3101,7 +3143,8 @@
         "timeout_confound",
         "physics_premise_wrong",
         "trivial_baseline_unbeaten"
-      ]
+      ],
+      "audit2_supplement_md": "- **两路共识**：`run_p105_w212_ao_flow_pilot.py:L759, L1064` 的 `.mean(dim=(1, 2))` 违反 G20（联合 KL 被压小约 400×），再加上无 `target_kl`、无 KL 锚、没扫低 LR、留出任务 `sft_init=0/16`，这些配置都不足以支撑 `FALS-31`「单卡全参 300M Flow-RL 必崩」的结论。合并版统一口径：W2-12 仍判 🔴（等范数壳层假说已被无 Bug 的 `W2-13` 独立证伪），`FALS-31` 降为「未证实（受 G20 污染）」，`PLAYBOOK §13.9` 与 W2-07 引言停止把 P105 当铁证。\n- 补充文献：`2609.27070`（*The Gaussian Is Enough: Flow-Matching Priors Do Not Help When Fine-Tuning Large Behavior Models*，API 已核实），W2-10/12/13 均适用。"
     },
     {
       "id": "W2-13",
@@ -3324,7 +3367,8 @@
       "common_pathologies": [
         "physics_premise_wrong",
         "collision_scooped"
-      ]
+      ],
+      "audit2_supplement_md": "- 补充文献：`2603.11653`（*Simple Recipe Works: VLA Models are Natural Continual Learners with RL*，API 已核实），支持「VLA 在线 RL 不伤语义」，与本题的前提相反。"
     },
     {
       "id": "CA-02",
@@ -3601,7 +3645,8 @@
         "cherry_pick_subset",
         "pseudo_replication_seeds",
         "mode_averaging"
-      ]
+      ],
+      "audit2_supplement_md": "- `run_p100_ca03_momentum_pilot.py:L108` 把末步噪声重复粘贴到新露出的尾部槽位（`base[keep:] = z_prev[-1:]`），块内跨步相关系数可达 0.9025，与其自身 Theorem 1（联合边际不变性）矛盾（审计 1 已复核该行）。"
     },
     {
       "id": "BD-01",
@@ -3740,7 +3785,8 @@
         "crippled_baseline",
         "timeout_confound",
         "trivial_baseline_unbeaten"
-      ]
+      ],
+      "audit2_supplement_md": "- 补充文献：`2604.27147`（*How to Guide Your Flow: Few-Step Alignment via Flow Map Reward Guidance*，API 已核实）。"
     },
     {
       "id": "BD-02",
@@ -3871,7 +3917,8 @@
         "crippled_baseline",
         "toy_only_no_real_vla",
         "paper_code_mismatch"
-      ]
+      ],
+      "audit2_supplement_md": "- `run_d3_stein_dare_3d_pilot.py:L455` 构建离线库时漏加了 `L882` 的 +2.5 cm 外参偏移，`L195` 又用未偏移的 `ref_flow` 做共形门控，把对偏移的适应反向锁死。"
     },
     {
       "id": "WILD-01",
@@ -4461,7 +4508,7 @@
       "trivial_baseline": {
         "required": "固定小步数连续流 (cflow_2) 与固定步数离散流 (dfmp_fixed_1/2/4/8)",
         "present": true,
-        "result": "dfmp_fixed_1..8(25.65%-32.42%)在各自NFE上严格Pareto支配所有dfmp_prophet阈值(17.58%-29.04%@3.92-6.87 NFE)；cflow_2以2.00 NFE拿61.98%碾压全部离散流。"
+        "result": "dfmp_fixed_1..8(25.65%-32.42%)在各自NFE上严格Pareto支配所有dfmp_prophet阈值(17.58%-29.04%@3.92-6.87 NFE)；cflow_2以2.00 NFE拿61.98%全面优于全部离散流。"
       },
       "collisions": [
         {
@@ -4884,7 +4931,8 @@
         "collision_scooped",
         "trivial_baseline_unbeaten",
         "no_experiment_concept_only"
-      ]
+      ],
+      "audit2_supplement_md": "- 两路都独立发现：台账把 `2610.04980`（*Geometry-Aware Preference Optimization for Text-to-Image Diffusion Models*）列为机器人近邻，属于误归类；真正的撞车文是 `PSS 2609.33765`，审计 2 另补 `LP-DS 2606.01151`。"
     },
     {
       "id": "REF-10",
@@ -5024,7 +5072,8 @@
         "collision_scooped",
         "trivial_baseline_unbeaten",
         "no_experiment_concept_only"
-      ]
+      ],
+      "audit2_supplement_md": "- 新撞车 `2610.21160`（*When to Ask for Help: A Decision-Theoretic Account … Slow-Module Scheduling in Dual-System VLA*，2026-10-15，API 已核实）：在双系统 VLA 上证明固定周期刷新与闭环 Oracle 只差约 2.4%，进一步封死级联路由的增益空间。"
     }
   ],
   "arxiv_verification": {
@@ -5034,7 +5083,8 @@
       "exists": true,
       "cited_by": [
         "WILD-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2303.09556": {
       "title": "Efficient Diffusion Training via Min-SNR Weighting Strategy",
@@ -5042,7 +5092,8 @@
       "exists": true,
       "cited_by": [
         "W2-14"
-      ]
+      ],
+      "source": "audit1"
     },
     "2305.10474": {
       "title": "Preserve Your Own Correlation: A Noise Prior for Video Diffusion Models",
@@ -5050,7 +5101,8 @@
       "exists": true,
       "cited_by": [
         "CA-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2402.17762": {
       "title": "Massive Activations in Large Language Models",
@@ -5058,7 +5110,8 @@
       "exists": true,
       "cited_by": [
         "W2-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2404.00456": {
       "title": "QuaRot: Outlier-Free 4-Bit Inference in Rotated LLMs",
@@ -5066,7 +5119,8 @@
       "exists": true,
       "cited_by": [
         "W2-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2405.17673": {
       "title": "Fast Samplers for Inverse Problems in Iterative Refinement Models",
@@ -5074,7 +5128,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2406.10774": {
       "title": "Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference",
@@ -5082,7 +5137,8 @@
       "exists": true,
       "cited_by": [
         "WILD-08"
-      ]
+      ],
+      "source": "audit1"
     },
     "2407.16677": {
       "title": "From Imitation to Refinement -- Residual RL for Precise Assembly",
@@ -5091,7 +5147,8 @@
       "cited_by": [
         "REF-02",
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2408.17355": {
       "title": "Bidirectional Decoding: Improving Action Chunking via Guided Test-Time Sampling",
@@ -5099,7 +5156,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2410.05273": {
       "title": "HiRT: Enhancing Robotic Control with Hierarchical Robot Transformers",
@@ -5107,7 +5165,8 @@
       "exists": true,
       "cited_by": [
         "W2-05"
-      ]
+      ],
+      "source": "audit1"
     },
     "2411.02359": {
       "title": "DeeR-VLA: Dynamic Inference of Multimodal Large Language Models for Efficient Robot Execution",
@@ -5115,7 +5174,8 @@
       "exists": true,
       "cited_by": [
         "W2-05"
-      ]
+      ],
+      "source": "audit1"
     },
     "2411.17501": {
       "title": "The Limits of Inference Scaling Through Resampling",
@@ -5123,7 +5183,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2412.07544": {
       "title": "Contractive Dynamical Imitation Policies for Efficient Out-of-Sample Recovery",
@@ -5131,7 +5192,8 @@
       "exists": true,
       "cited_by": [
         "VAL-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2502.02175": {
       "title": "VLA-Cache: Efficient Vision-Language-Action Manipulation via Adaptive Token Caching",
@@ -5140,7 +5202,8 @@
       "cited_by": [
         "W2-01",
         "WILD-08"
-      ]
+      ],
+      "source": "audit1"
     },
     "2502.02538": {
       "title": "Flow Q-Learning",
@@ -5148,7 +5211,8 @@
       "exists": true,
       "cited_by": [
         "BD-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2503.18886": {
       "title": "CFG-Zero*: Improved Classifier-Free Guidance for Flow Matching Models",
@@ -5158,7 +5222,8 @@
         "VLA-01",
         "VLA-06",
         "W2-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2503.21878": {
       "title": "Is Best-of-N the Best of Them? Coverage, Scaling, and Optimality in Inference-Time Alignment",
@@ -5166,7 +5231,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2504.10483": {
       "title": "REPA-E: Unlocking VAE for End-to-End Tuning with Latent Diffusion Transformers",
@@ -5174,7 +5240,8 @@
       "exists": true,
       "cited_by": [
         "W2-14"
-      ]
+      ],
+      "source": "audit1"
     },
     "2504.20879": {
       "title": "The Leaderboard Illusion",
@@ -5182,7 +5249,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2505.05470": {
       "title": "Flow-GRPO: Training Flow Matching Models via Online RL",
@@ -5190,7 +5258,8 @@
       "exists": true,
       "cited_by": [
         "W2-12"
-      ]
+      ],
+      "source": "audit1"
     },
     "2505.22094": {
       "title": "ReinFlow: Fine-tuning Flow Matching Policy with Online Reinforcement Learning",
@@ -5198,7 +5267,8 @@
       "exists": true,
       "cited_by": [
         "W2-12"
-      ]
+      ],
+      "source": "audit1"
     },
     "2505.23705": {
       "title": "Knowledge Insulating Vision-Language-Action Models: Train Fast, Run Fast, Generalize Better",
@@ -5206,7 +5276,8 @@
       "exists": true,
       "cited_by": [
         "W2-14"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.04210": {
       "title": "Does Thinking More always Help? Mirage of Test-Time Scaling in Reasoning Models",
@@ -5214,7 +5285,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.05350": {
       "title": "Contrastive Flow Matching",
@@ -5223,7 +5295,8 @@
       "cited_by": [
         "W2-02",
         "W2-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.05668": {
       "title": "RNE: plug-and-play diffusion inference-time control and energy-based training",
@@ -5231,7 +5304,8 @@
       "exists": true,
       "cited_by": [
         "WILD-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.06185": {
       "title": "Antithetic Noise in Diffusion Models",
@@ -5239,7 +5313,8 @@
       "exists": true,
       "cited_by": [
         "W2-10"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.07339": {
       "title": "Real-Time Execution of Action Chunking Flow Policies",
@@ -5247,7 +5322,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.09932": {
       "title": "HadaNorm: Diffusion Transformer Quantization through Mean-Centered Transformations",
@@ -5255,7 +5331,8 @@
       "exists": true,
       "cited_by": [
         "W2-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.09937": {
       "title": "SAFE: Multitask Failure Detection for Vision-Language-Action Models",
@@ -5263,7 +5340,8 @@
       "exists": true,
       "cited_by": [
         "VLA-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.15799": {
       "title": "Steering Your Diffusion Policy with Latent Space Reinforcement Learning",
@@ -5272,7 +5350,8 @@
       "cited_by": [
         "REF-02",
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2506.23944": {
       "title": "Adapt Your Body: Mitigating Proprioception Shifts in Imitation Learning",
@@ -5280,7 +5359,8 @@
       "exists": true,
       "cited_by": [
         "VLA-05"
-      ]
+      ],
+      "source": "audit1"
     },
     "2507.10543": {
       "title": "MP1: MeanFlow Tames Policy Learning in 1-step for Robotic Manipulation",
@@ -5288,7 +5368,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2507.22424": {
       "title": "Spec-VLA: Speculative Decoding for Vision-Language-Action Models with Relaxed Acceptance",
@@ -5296,7 +5377,8 @@
       "exists": true,
       "cited_by": [
         "W2-05"
-      ]
+      ],
+      "source": "audit1"
     },
     "2508.06426": {
       "title": "Shortcut Learning in Generalist Robot Policies: The Role of Dataset Diversity and Fragmentation",
@@ -5304,7 +5386,8 @@
       "exists": true,
       "cited_by": [
         "W2-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2508.10931": {
       "title": "VSF: Simple, Efficient, and Effective Negative Guidance in Few-Step Image Generation Models By Value Sign Flip",
@@ -5312,7 +5395,8 @@
       "exists": true,
       "cited_by": [
         "W2-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2508.13446": {
       "title": "CAST: Counterfactual Labels Improve Instruction Following in Vision-Language-Action Models",
@@ -5320,7 +5404,8 @@
       "exists": true,
       "cited_by": [
         "FRONTIER-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2508.19982": {
       "title": "Diffusion Language Models Know the Answer Before Decoding",
@@ -5328,7 +5413,8 @@
       "exists": true,
       "cited_by": [
         "WILD-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2508.20072": {
       "title": "Discrete Diffusion VLA: Bringing Discrete Diffusion to Action Decoding in Vision-Language-Action Policies",
@@ -5336,7 +5422,8 @@
       "exists": true,
       "cited_by": [
         "WILD-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2508.21188": {
       "title": "Mirage or Method? How Model-Task Alignment Induces Divergent RL Conclusions",
@@ -5344,7 +5431,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2509.01746": {
       "title": "Fail2Progress: Learning from Real-World Robot Failures with Stein Variational Inference",
@@ -5352,7 +5440,8 @@
       "exists": true,
       "cited_by": [
         "WILD-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2509.05614": {
       "title": "SpecPrune-VLA: Accelerating Vision-Language-Action Models via Action-Aware Self-Speculative Pruning",
@@ -5360,7 +5449,8 @@
       "exists": true,
       "cited_by": [
         "W2-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2509.18644": {
       "title": "Do You Need Proprioceptive States in Visuomotor Policies?",
@@ -5368,7 +5458,8 @@
       "exists": true,
       "cited_by": [
         "VLA-05"
-      ]
+      ],
+      "source": "audit1"
     },
     "2509.20952": {
       "title": "Flow Matching in the Low-Noise Regime: Pathologies and a Contrastive Remedy",
@@ -5376,7 +5467,8 @@
       "exists": true,
       "cited_by": [
         "W2-14"
-      ]
+      ],
+      "source": "audit1"
     },
     "2509.21354": {
       "title": "KV-Efficient VLA: A Method to Speed up Vision Language Models with RNN-Gated Chunked KV Cache",
@@ -5384,7 +5476,8 @@
       "exists": true,
       "cited_by": [
         "WILD-08"
-      ]
+      ],
+      "source": "audit1"
     },
     "2509.24243": {
       "title": "SafeFlowMatcher: Safe and Fast Planning using Flow Matching with Control Barrier Functions",
@@ -5392,7 +5485,8 @@
       "exists": true,
       "cited_by": [
         "BD-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2510.01184": {
       "title": "Temporal Score Rescaling for Temperature Sampling in Diffusion and Flow Models",
@@ -5400,7 +5494,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2510.03199": {
       "title": "Best-of-Majority: Minimax-Optimal Strategy for Pass@$k$ Inference Scaling",
@@ -5408,7 +5503,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2510.03827": {
       "title": "LIBERO-PRO: Towards Robust and Fair Evaluation of Vision-Language-Action Models Beyond Memorization",
@@ -5417,7 +5513,8 @@
       "cited_by": [
         "W2-02",
         "W2-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2510.09459": {
       "title": "Failure Prediction at Runtime for Generative Robot Policies",
@@ -5425,7 +5522,8 @@
       "exists": true,
       "cited_by": [
         "VLA-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2510.25889": {
       "title": "$π_\\texttt{RL}$: Online RL Fine-tuning for Flow-based Vision-Language-Action Models",
@@ -5435,7 +5533,8 @@
         "FRONTIER-03",
         "W2-07",
         "W2-12"
-      ]
+      ],
+      "source": "audit1"
     },
     "2511.00868": {
       "title": "FlexiCache: Leveraging Temporal Stability of Attention Heads for Efficient KV Cache Management",
@@ -5443,7 +5542,8 @@
       "exists": true,
       "cited_by": [
         "WILD-08"
-      ]
+      ],
+      "source": "audit1"
     },
     "2511.03828": {
       "title": "From Static Constraints to Dynamic Adaptation: Sample-Level Constraint Relaxation for Offline-to-Online Reinforcement Learning",
@@ -5451,7 +5551,8 @@
       "exists": true,
       "cited_by": [
         "BD-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2511.04812": {
       "title": "Multimodal Diffusion Forcing for Forceful Manipulation",
@@ -5459,7 +5560,8 @@
       "exists": true,
       "cited_by": [
         "WILD-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2511.05355": {
       "title": "SAD-Flower: Flow Matching for Safe, Admissible, and Dynamically Consistent Planning",
@@ -5467,7 +5569,8 @@
       "exists": true,
       "cited_by": [
         "BD-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2511.08567": {
       "title": "The Path Not Taken: RLVR Provably Learns Off the Principals",
@@ -5475,7 +5578,8 @@
       "exists": true,
       "cited_by": [
         "W2-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2511.10586": {
       "title": "Safe Planning in Interactive Environments via Iterative Policy Updates and Adversarially Robust Conformal Prediction",
@@ -5483,7 +5587,8 @@
       "exists": true,
       "cited_by": [
         "VLA-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2511.18942": {
       "title": "VeCoR -- Velocity Contrastive Regularization for Flow Matching",
@@ -5491,7 +5596,8 @@
       "exists": true,
       "cited_by": [
         "VAL-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2511.19433": {
       "title": "Mixture of Horizons in Action Chunking",
@@ -5499,7 +5605,8 @@
       "exists": true,
       "cited_by": [
         "W2-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2512.01031": {
       "title": "VLASH: Real-Time VLAs via Future-State-Aware Asynchronous Inference",
@@ -5507,7 +5614,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2512.15020": {
       "title": "ISS Policy : Scalable Diffusion Policy with Implicit Scene Supervision",
@@ -5515,7 +5623,8 @@
       "exists": true,
       "cited_by": [
         "W2-14"
-      ]
+      ],
+      "source": "audit1"
     },
     "2512.20188": {
       "title": "Asynchronous Fast-Slow Vision-Language-Action Policies for Whole-Body Robotic Manipulation",
@@ -5523,7 +5632,8 @@
       "exists": true,
       "cited_by": [
         "W2-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2601.01003": {
       "title": "Contractive Diffusion Policies: Robust Action Diffusion via Contractive Score-Based Sampling with Differential Equations",
@@ -5531,7 +5641,8 @@
       "exists": true,
       "cited_by": [
         "VAL-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2601.08136": {
       "title": "Reverse Flow Matching: A Unified Framework for Online Reinforcement Learning with Diffusion and Flow Policies",
@@ -5539,7 +5650,8 @@
       "exists": true,
       "cited_by": [
         "BD-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2601.21892": {
       "title": "Improving Classifier-Free Guidance of Flow Matching via Manifold Projection",
@@ -5547,7 +5659,8 @@
       "exists": true,
       "cited_by": [
         "VLA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2602.01789": {
       "title": "RFS: Reinforcement Learning with Residual Flow Steering for Dexterous Manipulation",
@@ -5556,7 +5669,8 @@
       "cited_by": [
         "REF-02",
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2602.08245": {
       "title": "STEP: Warm-Started Visuomotor Policies with Spatiotemporal Consistency Prediction",
@@ -5564,7 +5678,8 @@
       "exists": true,
       "cited_by": [
         "REF-10"
-      ]
+      ],
+      "source": "audit1"
     },
     "2602.12032": {
       "title": "When would Vision-Proprioception Policies Fail in Robotic Manipulation?",
@@ -5572,7 +5687,8 @@
       "exists": true,
       "cited_by": [
         "VLA-05"
-      ]
+      ],
+      "source": "audit1"
     },
     "2602.12978": {
       "title": "Learning Native Continuation for Action Chunking Flow Policies",
@@ -5581,7 +5697,8 @@
       "cited_by": [
         "BD-01",
         "CA-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2602.17659": {
       "title": "When Vision Overrides Language: Evaluating and Mitigating Counterfactual Failures in VLAs",
@@ -5590,7 +5707,8 @@
       "cited_by": [
         "FRONTIER-03",
         "VLA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2602.18117": {
       "title": "Flow Matching with Injected Noise for Offline-to-Online Reinforcement Learning",
@@ -5598,7 +5716,8 @@
       "exists": true,
       "cited_by": [
         "BD-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2602.20309": {
       "title": "QuantVLA: Scale-Calibrated Post-Training Quantization for Vision-Language-Action Models",
@@ -5606,7 +5725,8 @@
       "exists": true,
       "cited_by": [
         "W2-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2602.21445": {
       "title": "VLA Knows Its Limits: Adaptive Execution Horizons for Robot Policies",
@@ -5614,7 +5734,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2603.01281": {
       "title": "Spectral Attention Steering for Prompt Highlighting",
@@ -5622,7 +5743,8 @@
       "exists": true,
       "cited_by": [
         "WILD-08"
-      ]
+      ],
+      "source": "audit1"
     },
     "2603.01469": {
       "title": "Mean-Flow based One-Step Vision-Language-Action",
@@ -5630,7 +5752,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2603.07860": {
       "title": "Sparse Scheduled Diffusion Guidance for Inverse Problems",
@@ -5638,7 +5761,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2603.12480": {
       "title": "One-Step Flow Policy: Self-Distillation for Fast Visuomotor Policies",
@@ -5646,7 +5770,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2603.17834": {
       "title": "Generative Control as Optimization: Time Unconditional Flow Matching for Adaptive and Robust Robotic Control",
@@ -5654,7 +5779,8 @@
       "exists": true,
       "cited_by": [
         "WILD-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2603.19199": {
       "title": "FASTER: Rethinking Real-Time Flow VLAs",
@@ -5662,7 +5788,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2604.04161": {
       "title": "Adaptive Action Chunking at Inference-time for Vision-Language-Action Models",
@@ -5671,7 +5798,8 @@
       "cited_by": [
         "CA-02",
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2604.05656": {
       "title": "SnapFlow: One-Step Action Generation for Flow-Matching VLAs via Progressive Self-Distillation",
@@ -5679,7 +5807,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2604.16683": {
       "title": "Rewind-IL: Online Failure Detection and State Respawning for Imitation Learning",
@@ -5688,7 +5817,8 @@
       "cited_by": [
         "VLA-03",
         "WILD-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2604.25289": {
       "title": "Exploring Time Conditioning in Diffusion Generative Models from Disjoint Noisy Data Manifolds",
@@ -5696,7 +5826,8 @@
       "exists": true,
       "cited_by": [
         "W2-13"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.00941": {
       "title": "Uncertainty in a Single Pass: A Closed-Form Identity for One-Step Flow Matching",
@@ -5704,7 +5835,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.03065": {
       "title": "OGPO: Sample Efficient Full-Finetuning of Generative Control Policies",
@@ -5712,7 +5844,8 @@
       "exists": true,
       "cited_by": [
         "BD-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.08638": {
       "title": "Geometry Guided Self-Consistency for Physical AI",
@@ -5720,7 +5853,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.13028": {
       "title": "Local Conformal Calibration of Dynamics Uncertainty from Semantic Images",
@@ -5728,7 +5862,8 @@
       "exists": true,
       "cited_by": [
         "BD-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.13959": {
       "title": "WarmPrior: Straightening Flow-Matching Policies with Temporal Priors",
@@ -5736,7 +5871,8 @@
       "exists": true,
       "cited_by": [
         "REF-10"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.14285": {
       "title": "ForcingDAS: Unified and Robust Data Assimilation via Diffusion Forcing",
@@ -5744,7 +5880,8 @@
       "exists": true,
       "cited_by": [
         "WILD-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.24433": {
       "title": "Smoother Action Chunking Flow Policy via Prior-Corrected Orthogonal Trust-Region Guidance",
@@ -5754,7 +5891,8 @@
         "BD-01",
         "CA-03",
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.25044": {
       "title": "X-DiffVLA: X-Embodied Diffusion Action Heads for Vision-Language-Action Models",
@@ -5762,7 +5900,8 @@
       "exists": true,
       "cited_by": [
         "W2-10"
-      ]
+      ],
+      "source": "audit1"
     },
     "2605.28803": {
       "title": "HoloQ-VLA: Uniform W4A4 Quantization of Vision-Language-Action Models",
@@ -5770,7 +5909,8 @@
       "exists": true,
       "cited_by": [
         "W2-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.00537": {
       "title": "PACE: Phase-Aware Chunk Execution for Robot Policies with Action Chunking",
@@ -5778,7 +5918,8 @@
       "exists": true,
       "cited_by": [
         "W2-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.01151": {
       "title": "Lagrangian Perturbation Diffusion Steering: Latent Reinforcement Learning for Generative Policies",
@@ -5787,7 +5928,8 @@
       "cited_by": [
         "REF-08",
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.05737": {
       "title": "Let It Be Simple: One-Step Action Generation for Vision-Language-Action Models",
@@ -5795,7 +5937,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.08530": {
       "title": "GEAR-VLA: Learning Geometry-Aware Action Representations for Generalizable Robotic Manipulation",
@@ -5803,7 +5946,8 @@
       "exists": true,
       "cited_by": [
         "W2-14"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.13675": {
       "title": "Improving Robotic Generalist Policies via Flow Reversal Steering",
@@ -5811,7 +5955,8 @@
       "exists": true,
       "cited_by": [
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.15569": {
       "title": "A Decision-Theoretic View of Test-Time Training: When, How Far, and Which Directions to Adapt",
@@ -5819,7 +5964,8 @@
       "exists": true,
       "cited_by": [
         "VLA-04"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.17408": {
       "title": "Where Should Action Generation Begin? A Learnable Source Prior for Generative Robot Policies",
@@ -5827,7 +5973,8 @@
       "exists": true,
       "cited_by": [
         "REF-10"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.18328": {
       "title": "Recover, Discover, Plan: Learning Skills and Concepts from Robot Failures",
@@ -5835,7 +5982,8 @@
       "exists": true,
       "cited_by": [
         "WILD-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.19774": {
       "title": "Start Right, Arrive Right: Asynchronous Execution via Initial Noise Selection",
@@ -5843,7 +5991,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.20135": {
       "title": "Frequency-Aware Flow Matching for Continuous and Consistent Robotic Action Generation",
@@ -5851,7 +6000,8 @@
       "exists": true,
       "cited_by": [
         "REF-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.23085": {
       "title": "Foresight: Failure Detection for Long-Horizon Robotic Manipulation with Action-Conditioned World Model Latents",
@@ -5859,7 +6009,8 @@
       "exists": true,
       "cited_by": [
         "VLA-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2606.23420": {
       "title": "Flowing With Purpose: Latent Action Guided Flow Matching Policies For Robotic Manipulation",
@@ -5867,7 +6018,8 @@
       "exists": true,
       "cited_by": [
         "REF-10"
-      ]
+      ],
+      "source": "audit1"
     },
     "2607.04609": {
       "title": "SEAM: Smooth Execution of Action-Chunked Motion for Vision-Language-Action Policies",
@@ -5876,7 +6028,8 @@
       "cited_by": [
         "BD-01",
         "CA-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2607.27933": {
       "title": "The Geometry of Flow-Matching Uncertainty: A Cost-free Uncertainty Proxy and Its Application in Flow-based VLA Failure Detection",
@@ -5884,7 +6037,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2607.29569": {
       "title": "Safe Vision Language Action Models via Barrier Enhanced Flow Matching",
@@ -5892,7 +6046,8 @@
       "exists": true,
       "cited_by": [
         "BD-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2608.01066": {
       "title": "OC-VLA++: Monocular Geometry-Guided Cross-View Consistency for Viewpoint-Robust Robotic Manipulation",
@@ -5900,7 +6055,8 @@
       "exists": true,
       "cited_by": [
         "VLA-04"
-      ]
+      ],
+      "source": "audit1"
     },
     "2608.03052": {
       "title": "How Should Vision-Language-Action Models Use Proprioceptive State?",
@@ -5908,7 +6064,8 @@
       "exists": true,
       "cited_by": [
         "VLA-05"
-      ]
+      ],
+      "source": "audit1"
     },
     "2608.15502": {
       "title": "EcoVLA: Energy-Efficient Device-Edge Co-Inference for Vision-Language-Action Models under Real-Time Constraints",
@@ -5916,7 +6073,8 @@
       "exists": true,
       "cited_by": [
         "WILD-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2608.25798": {
       "title": "TacForcing: Streaming Action Generation with Execution-Time Tactile Feedback",
@@ -5924,7 +6082,8 @@
       "exists": true,
       "cited_by": [
         "WILD-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.00908": {
       "title": "Knowing When to Stop: Adaptive Action Chunking via Internal Cross-Attention Dynamics in VLAs",
@@ -5933,7 +6092,8 @@
       "cited_by": [
         "CA-02",
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.10405": {
       "title": "Frequency-Conditioned Flow Matching for Vision-Language-Action Models",
@@ -5941,7 +6101,8 @@
       "exists": true,
       "cited_by": [
         "REF-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.11270": {
       "title": "Beyond Noise Steering: Dual-Latent Space Reinforcement Learning for Generative Robot Policy",
@@ -5949,7 +6110,8 @@
       "exists": true,
       "cited_by": [
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.21216": {
       "title": "Fewer Steps, Better Actions: Rethinking Flow-Matching Inference for VLA Policies",
@@ -5957,7 +6119,8 @@
       "exists": true,
       "cited_by": [
         "VLA-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.21220": {
       "title": "Safe Real-Time Policy Steering via Noise-Space Trajectory Optimization for One-Step Generative Policies",
@@ -5965,7 +6128,8 @@
       "exists": true,
       "cited_by": [
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.22587": {
       "title": "React When You Need To: Event-Triggered Asynchronous Inference for VLA Policies",
@@ -5973,7 +6137,8 @@
       "exists": true,
       "cited_by": [
         "CA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.24287": {
       "title": "Classifier-Free Guidance in Flow Matching: Non-Autonomous Potentials, Overshoot, and Posterior-Mean Control",
@@ -5981,7 +6146,8 @@
       "exists": true,
       "cited_by": [
         "VLA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.24745": {
       "title": "Beyond Visual Quality: A Study of Test-Time Planning with World Action Models",
@@ -5989,7 +6155,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.27070": {
       "title": "The Gaussian Is Enough: Flow-Matching Priors Do Not Help When Fine-Tuning Large Behavior Models",
@@ -5998,7 +6165,8 @@
       "cited_by": [
         "W2-10",
         "W2-13"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.31225": {
       "title": "Imp-ACT: Adaptive Impedance Control and Action Chunking with Transformers to Learn Contact-Rich Manipulation from Demonstrations",
@@ -6006,7 +6174,8 @@
       "exists": true,
       "cited_by": [
         "W2-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.33765": {
       "title": "Principal Steering Subspaces for Online Adaptation of Frozen Generative Robot Policies",
@@ -6016,7 +6185,8 @@
         "REF-02",
         "REF-08",
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.34344": {
       "title": "Learning to Steer, Steering to See: Unveiling the Geometry of RLVR in Large Language Models via Trainable Vectors",
@@ -6024,7 +6194,8 @@
       "exists": true,
       "cited_by": [
         "W2-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.34599": {
       "title": "The Low-Rank Structure of VLA Reinforcement Learning",
@@ -6032,7 +6203,8 @@
       "exists": true,
       "cited_by": [
         "W2-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.35454": {
       "title": "Manifold-Stable Flow Matching",
@@ -6040,7 +6212,8 @@
       "exists": true,
       "cited_by": [
         "VAL-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.36518": {
       "title": "LIBERO-MAX: Do Robot Policies Adapt When the World Changes?",
@@ -6048,7 +6221,8 @@
       "exists": true,
       "cited_by": [
         "VLA-04"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.39038": {
       "title": "Looking Back to Move Forward: Temporal Verification for Generative Robot Policies",
@@ -6056,7 +6230,8 @@
       "exists": true,
       "cited_by": [
         "CA-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2609.39526": {
       "title": "Discrete Forcing: Infusing Discrete Guidance into Continuous Denoising for Few-Step Action Experts",
@@ -6064,7 +6239,8 @@
       "exists": true,
       "cited_by": [
         "REF-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.02666": {
       "title": "CHASE-VLA: Post-Training Quantization Framework for Vision-Language-Action Models with Chunk-Aware Scale Estimation",
@@ -6072,7 +6248,8 @@
       "exists": true,
       "cited_by": [
         "WILD-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.04980": {
       "title": "Geometry-Aware Preference Optimization for Text-to-Image Diffusion Models",
@@ -6080,7 +6257,8 @@
       "exists": true,
       "cited_by": [
         "REF-08"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.05734": {
       "title": "FreeSpeed: Training-Free Speed Control for Generative Robot Policies",
@@ -6088,7 +6266,8 @@
       "exists": true,
       "cited_by": [
         "W2-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.06260": {
       "title": "CentriQ: Calibration-Free Quantization of Diffusion Transformers via Exact Mean Centering",
@@ -6096,7 +6275,8 @@
       "exists": true,
       "cited_by": [
         "W2-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.09369": {
       "title": "Immiscible Diffusion Policy: Preserving Multimodal Robot Actions through Label-Free Noise Assignment",
@@ -6104,7 +6284,8 @@
       "exists": true,
       "cited_by": [
         "W2-10"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.09696": {
       "title": "RoboPace: Contact-Aware Time-Optimal Retiming for Action-Chunk Policies",
@@ -6112,7 +6293,8 @@
       "exists": true,
       "cited_by": [
         "W2-06"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.14997": {
       "title": "Barrier-Constrained Guidance For Real-time Asynchronous VLA Execution",
@@ -6120,7 +6302,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.17709": {
       "title": "Where Small Mistakes Matter: Quantifying State Criticality for Imitation Learning",
@@ -6128,7 +6311,8 @@
       "exists": true,
       "cited_by": [
         "WILD-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.25961": {
       "title": "PaceVLA: Adaptive Temporal Action Quantization in Vision-Language-Action Models",
@@ -6136,7 +6320,8 @@
       "exists": true,
       "cited_by": [
         "WILD-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.30735": {
       "title": "When One Step Is Enough: An Empirical Study of Euler Integration in Flow-Matching Policies",
@@ -6147,7 +6332,8 @@
         "REF-03",
         "VLA-06",
         "WILD-09"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.31544": {
       "title": "Same Luck, Different Choice: Twin-World Credit Assignment for Agentic Reinforcement Learning",
@@ -6155,7 +6341,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.34356": {
       "title": "RynnVLA-Latent: Scaling Robotic Manipulation Foundation Models with 3D-Grounded Latent Actions",
@@ -6163,7 +6350,8 @@
       "exists": true,
       "cited_by": [
         "W2-13"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.34519": {
       "title": "TRIAGE: Efficient Vision-Language-Action Inference Needs Both Reuse and Pruning",
@@ -6171,7 +6359,8 @@
       "exists": true,
       "cited_by": [
         "W2-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2610.37196": {
       "title": "Selectable Headroom: How Much Best-of-N Can Gain in World Action Models and Where to Find It",
@@ -6179,7 +6368,8 @@
       "exists": true,
       "cited_by": [
         "CA-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.00283": {
       "title": "Does Validation Loss Predict Real-Robot Success? Evidence from Four Imitation-Learning Policies on a Low-Cost Arm",
@@ -6188,7 +6378,8 @@
       "cited_by": [
         "REF-01",
         "VAL-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.01565": {
       "title": "Beyond Validation Loss: Coverage and Reliability Dynamics in Robot Policy Pretraining",
@@ -6197,7 +6388,8 @@
       "cited_by": [
         "REF-01",
         "VAL-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.03103": {
       "title": "VLALagBench: Understanding When and Why VLA Inference Latency Matters",
@@ -6206,7 +6398,8 @@
       "cited_by": [
         "VLA-02",
         "WILD-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.05838": {
       "title": "RACE: Calibrated Cumulative Scoring for Rollout-Free Robot Policy Checkpoint Selection",
@@ -6215,7 +6408,8 @@
       "cited_by": [
         "REF-01",
         "VAL-01"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.26627": {
       "title": "RL Post-Training in Diffusion Transformers Is Activation Steering",
@@ -6223,7 +6417,8 @@
       "exists": true,
       "cited_by": [
         "W2-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.27338": {
       "title": "Latent Jacobian Steer: Eliciting Contact-Rich Out-of-Distribution Behaviors from Pretrained Humanoid Controllers",
@@ -6232,7 +6427,8 @@
       "cited_by": [
         "REF-02",
         "VAL-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.27401": {
       "title": "Beyond Linear Decodability: Understanding and Improving Instruction Following in World Action Models",
@@ -6240,7 +6436,8 @@
       "exists": true,
       "cited_by": [
         "FRONTIER-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.28867": {
       "title": "LIBERO-MOR: A Multimodal Robustness Benchmark Across the Vision-Language-Action Pipeline",
@@ -6248,7 +6445,8 @@
       "exists": true,
       "cited_by": [
         "VLA-05"
-      ]
+      ],
+      "source": "audit1"
     },
     "2611.39685": {
       "title": "Parameter-Efficient Multi-Task Reinforcement Learning for Vision-Language-Action Models",
@@ -6256,7 +6454,8 @@
       "exists": true,
       "cited_by": [
         "W2-07"
-      ]
+      ],
+      "source": "audit1"
     },
     "2612.06802": {
       "title": "GRACE-VLA: Geometry-Guided Rapid and Adaptive Contact-Aware Execution for Flow-Matching Vision-Language-Action Models",
@@ -6264,7 +6463,8 @@
       "exists": true,
       "cited_by": [
         "W2-14"
-      ]
+      ],
+      "source": "audit1"
     },
     "2612.10747": {
       "title": "How Smooth Can Real-Time Action Chunking Be? Success--Smoothness Trade-offs of Inference-Time Guidance",
@@ -6272,7 +6472,8 @@
       "exists": true,
       "cited_by": [
         "VLA-02"
-      ]
+      ],
+      "source": "audit1"
     },
     "2612.14234": {
       "title": "Steering Frozen Vision-Language-Action Policies via Training-Free Instruction Write-Back",
@@ -6280,7 +6481,8 @@
       "exists": true,
       "cited_by": [
         "FRONTIER-03"
-      ]
+      ],
+      "source": "audit1"
     },
     "2612.16123": {
       "title": "How Far Next: Interaction-Guided Adaptive Action Chunking for Vision-Language-Action Policies",
@@ -6288,7 +6490,99 @@
       "exists": true,
       "cited_by": [
         "CA-02"
-      ]
+      ],
+      "source": "audit1"
+    },
+    "2311.16922": {
+      "title": "Mitigating Object Hallucinations in Large Vision-Language Models through Visual Contrastive Decoding",
+      "published": "2023-11-28",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2505.13255": {
+      "title": "Policy Contrastive Decoding for Robotic Foundation Models",
+      "published": "2025-05-19",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2506.01953": {
+      "title": "Fast-in-Slow: A Dual-System Foundation Model Unifying Fast Manipulation within Slow Reasoning",
+      "published": "2025-06-02",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2602.06575": {
+      "title": "Think Proprioceptively: State-Grounded Visual Token Selection for VLA Policies",
+      "published": "2026-02-06",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2602.07322": {
+      "title": "Action-to-Action Flow Matching",
+      "published": "2026-02-07",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2603.11653": {
+      "title": "Simple Recipe Works: Vision-Language-Action Models are Natural Continual Learners with Reinforcement Learning",
+      "published": "2026-03-12",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2604.27147": {
+      "title": "How to Guide Your Flow: Few-Step Alignment via Flow Map Reward Guidance",
+      "published": "2026-04-29",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2606.30686": {
+      "title": "Position: Vision-Language-Action Models Cannot Be Verified to Perform Physical Reasoning",
+      "published": "2026-06-28",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2608.06965": {
+      "title": "Cross-View Action Consistency for Camera-Robust Vision-Language-Action Policies",
+      "published": "2026-08-07",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2610.11952": {
+      "title": "Tell Robot What Not to Do: A Negation Understanding Perspective",
+      "published": "2026-10-08",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2610.21160": {
+      "title": "When to Ask for Help: A Decision-Theoretic Account and Measurement Standard for Slow-Module Scheduling in Dual-System Vision-Language-Action Models",
+      "published": "2026-10-15",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2611.01390": {
+      "title": "Same Path, Less Time: Training-Free Fast Execution of Vision-Language-Action Models under Inference Latency",
+      "published": "2026-11-01",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
+    },
+    "2611.22666": {
+      "title": "VSpark: Speculative Decoding for Autoregressive Vision-Language-Action Models",
+      "published": "2026-11-17",
+      "exists": true,
+      "cited_by": [],
+      "source": "audit2"
     }
   },
   "non_arxiv_refs": [
