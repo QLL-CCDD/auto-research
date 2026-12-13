@@ -91,7 +91,8 @@ def rel(p: Path) -> str:
 
 def sh(cmd: list[str]) -> str:
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=120).stdout
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        return res.stdout or ""
     except Exception:
         return ""
 
@@ -320,6 +321,8 @@ def check_novelty(idir: Path, r: Report, required: bool):
 def manuscript_dirs(idir: Path) -> list[Path]:
     out = []
     for tex in idir.rglob("main.tex"):
+        if "data" in tex.relative_to(idir).parts:
+            continue
         if "neurips" in tex.parent.name and any(p.name.startswith("manuscript_icml") for p in idir.iterdir()):
             continue
         out.append(tex.parent)
