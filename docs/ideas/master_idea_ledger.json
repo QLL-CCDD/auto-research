@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-13 13:40 CST",
+  "updated_at": "2026-12-13 15:46 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -29,17 +29,17 @@
     {
       "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
       "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
-      "status": "全仓 5 篇 L5 绿灯封版达成（3 Main + 2 Position；L4=0）；W2-10/W2-08 已分别 27m/21.9m 诚实熔断，现正统筹 CA-01 Stage-2 及新题补位防空转"
+      "status": "全仓 5 篇 L5 绿灯封版达成（3 Main + 2 Position；L4=0）；W2-12 已于 P105 76.3m 诚实熔断，现正推进 CA-01 P106 LIBERO-10 续跑及新题补位"
     },
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 全仓 56 题法医审计与 v3.3 规范生效（5 篇 L5 绿灯封版 / L4=0 / 唯一活跃推进 CA-01 / 38 项 L0 止损 FALS-01..30）"
+      "status": "SAC 全仓 57 题法医审计与 v3.5 规范生效（5 篇 L5 绿灯封版 / L4=0 / 唯一活跃推进 CA-01 / 39 项 L0 止损 FALS-01..31）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
       "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
-      "status": "仓库公共治理 v3.3 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v3 守卫（56 题零黑户 + 5/5 封版 SHA-256 & Git 追踪）"
+      "status": "仓库公共治理 v3.5 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v3 守卫（57 题零黑户 + 5/5 封版 SHA-256 & Git 追踪）"
     },
     {
       "id": "69d30667-5fb0-4b66-8668-a611990721d2",
@@ -1625,27 +1625,29 @@
         "⚡性能与系统"
       ],
       "source_conv": "69d30667",
-      "target_venue": "ICML 2027 Main Track (L1_STAGED 0-GPU 速审有条件通过，离线备码待 SAC 审码接 P105)",
+      "target_venue": "ICML 2027 Main Track（⛔ P105 76.3min Fuse-1 诚实熔断止损，FALS-31）",
       "icml_fit": 5,
       "icml_5wk": 4,
-      "live_status": "🟠 L1_STAGED 0-GPU 速审有条件通过（离线备码中，待 SAC 逐行审码 0-Defect 后接 P105；零 GPU 消耗、零 RoboDojo）",
-      "sac_verdict": "🟠 L1_STAGED 0-GPU 速审有条件放行离线备码（零撞车、与 W2-07 正交；须严格执行 1.00x 同算力 5 臂 + Veto1-0 Step-0 SFT 下界 + float64 余弦断言）",
-      "verdict": "🟠 L1_STAGED 0-GPU 实证已过 SAC 速审（5/5 代码库 + 9/9 官方权重泄漏 83.5%-99.6%），离线编写 P105 在线 RL Gate-A 脚本中",
-      "status": "STAGED_OFFLINE_PREP",
-      "sac_status": "L1_STAGED",
-      "evidence_level": "L1_STAGED",
+      "live_status": "⛔ L0_STOPPED 彻底止损（P105 76.3min 触发 EARLY_STOP_FUSE1_SHELL_WEAK_OR_NO_GAIN，省 ~3.5h 算力：单任务零冲突 + 100% 幽灵消噪下，全部 5/5 解冻全 300M 臂均在 1–3 次 AdamW 更新后坍缩至 0.0% 盲测 SR，Step-0 不训练 t1Only 为 12.5%；归档 FALS-31）",
+      "sac_verdict": "④彻底止损 (L0_STOPPED · P105 76.3min Fuse-1 熔断：单卡全 300M 5/5 臂坍缩 0.0%，FALS-31)",
+      "verdict": "⛔ L0_STOPPED P105 76.3min Fuse-1 诚实熔断 (单卡全 300M 自由度坍缩 0.0%, FALS-31)",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_STOPPED",
       "core_thesis": "揭示跨形态 32D 流匹配 VLA 后训练中输入端幽灵零填充维持续注入高斯白噪声导致 action_in_proj 幽灵列吞噬 83.5%-99.6% 更新能量并拖降 300M Action Expert 梯度余弦的训练期机制，并以 1.00x 同算力 5 臂配对在线 Flow-SDE GRPO 严格对比 fixed_plus_cg 显式代数吸收与 ao_alt_1x 对偶交替",
-      "key_metrics": "0-GPU 3 基座预验（Pi05-MW-SFT / Pi0-MW-SFT / Pi05-LIBERO130-SFT）：5/5 官方代码库存在输入泄漏；9/9 官方权重 action_in_proj 幽灵列占 83.5%-99.6%；Pi05-LIBERO130-SFT t=0.6 下 +-C_g_anti 梯度余弦 0.9917 vs rand2 0.9598 / rand1 0.9263 / zero 0.7956（误差降 4.84x-24.6x）",
-      "latest_metrics": "0-GPU 3 基座实证完成并通过 SAC 速审；待完成本地 --unit_test 与 SAC 逐行审码后排队 P105（单卡 FP32，4 题独立在线 Flow-SDE GRPO，首题 ~25min Fuse-1 早停守卫）",
-      "sac_flags": "严格 1.00x 同算力 5 臂（含 fixed_plus_cg 显式代数吸收正面对照 ao_alt_1x）+ Veto1-0 Step-0 SFT 下界（胜出臂须超 Step-0 >= +10.0pp 且超 vanilla >= +7.0pp）+ float64 余弦归约断言 + P104 完赛前零远端 GPU/重 CPU 接触",
-      "minimal_fix": "离线在 scratch/ 完成 5 臂 + Veto1-0 单卡 FP32 脚本及本地 --unit_test，送 SAC 逐行审码获 0-Defect PASS 后排 --priority 105",
-      "budget_cny": "¥0（0-GPU 速审通过；预计 P105 Gate-A 首题 Fuse-1 ~¥1.2 / 4 题 ~¥8-15 L40S）",
+      "key_metrics": "P105 (Pi0.5 FP32 单任务 basketball-v3, G=12 稀疏 0/1 在线 Flow-SDE GRPO, 4578.3s, SHA256 b84e3626...): Step-0 不训练 t1Only(+Cg)=12.5%、ZeroPad=6.2%；即使完全单任务零跨任务冲突且 100% 消除 28D 幽灵填充梯度噪声 (arm3_fixed_plus_cg, arm4_ao_alt_1x)，全部 5/5 解冻全 300M Action Expert 的 AdamW 臂均在 1–3 次有效更新后坍缩至 0.0% (0/16) 盲测 SR",
+      "latest_metrics": "P105 76.3min 精准触发 Fuse-1 熔断释放 GPU 交棒 P106，入档 FALS-31 并升级 PLAYBOOK v3.5 §13.9 单卡在线 VLA-RL 参数自由度上限准则",
+      "sac_flags": "已按 SAC 终审正式裁定 L0_STOPPED (FALS-31)；单卡小 batch 严禁对 10^8+ 参数流策略做全参 AdamW 在线 RL",
+      "minimal_fix": "已彻底止损结案（FALS-31）；后续单卡在线 Flow-RL 强制执行 PLAYBOOK v3.5 §13.9 低维结构化流形约束",
+      "budget_cny": "¥3.53（P105 76.3min Fuse-1 熔断，省 ~3.5h）",
       "artifacts": [
-        "experiments/w212_ao_flow/"
+        "experiments/w212_ao_flow/",
+        "experiments/w212_ao_flow/STOP_NOTE.md",
+        "experiments/w212_ao_flow/results/p105_w212_ao_flow_pilot.json"
       ]
     }
   ],
-  "summary_note": "🏁 全仓 56 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=13 项（唯一活跃推进 L2: CA-01 双基座过 Gate-A STRONG_GO；其余 12 项为暂停/静态储备）；⛔ L0=38 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-30，新增 W2-10 FALS-29 与 W2-08 FALS-30）。",
+  "summary_note": "🏁 全仓 57 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=13 项（唯一活跃推进 L2: CA-01 双基座过 Gate-A, P106 续跑中；其余 12 项为暂停/静态储备）；⛔ L0=39 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-31，新增 W2-12 P105 76.3m Fuse-1 熔断）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
