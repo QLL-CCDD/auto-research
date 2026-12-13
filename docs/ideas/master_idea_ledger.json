@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-13 12:50 CST",
+  "updated_at": "2026-12-13 13:40 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -1294,7 +1294,7 @@
       "target_venue": "ICML / CoRL 2027 (L1_STAGED 已过 SAC 0-Defect 审码待机，尚未上卡)",
       "icml_fit": 4,
       "icml_5wk": 3,
-      "live_status": "🟡 L2_PILOT_PASS 双基座过 Gate-A STRONG_GO（P99 Pi0.5 3.6B f=0 rho=62% & P100 Pi0 3.3B f=0 rho=83% 均已完赛；正筹备 Stage-2 LIBERO-10 过 SAC 审码后补位 P104）",
+      "live_status": "🟡 L2_PILOT_PASS 双基座过 Gate-A STRONG_GO（P99 Pi0.5 f=0 rho=61.5% & P100 Pi0 f=0 rho=83.3% 均已完赛；P104 LIBERO-10 经 SAC 0-Defect 核准已于 12:59 CST 在 l40s-1 运行中）",
       "sac_verdict": "②补漏冲刺 (L2_PILOT_PASS · 双基座过 Gate-A STRONG_GO，全仓唯一活跃推进主线)",
       "verdict": "🟡 L2_PILOT_PASS 双基座 (Pi0.5+Pi0) 实锤 Best-of-N 纯复制伪增益幻象，待 Stage-2 LIBERO-10 过 SAC 审码上卡",
       "status": "PILOT_PASS_ACTIVE",
@@ -1305,7 +1305,7 @@
       "latest_metrics": "P99 (Pi0.5 3.6B MT50, 2.52h): f=0 Van 43.8% -> Naive 84.4% / Clone 81.2% (+37.5pp 伪增益) / CRN 59.4% (rho=62%); P100 (Pi0 3.3B MT50, 2.00h): f=0 Van 53.1% -> Naive 71.9% / Clone 68.8% (+15.6pp 伪增益) / CRN 56.2% (rho=83%)",
       "sac_flags": "严禁在实测 JSON 落盘并经 SAC 盲核前写任何胜绩宣称；严格 FP32、零 RoboDojo",
       "minimal_fix": "待 P95 与 P98 完赛后自动进入 P99/P100 跑卡验真",
-      "budget_cny": "¥0（尚未上卡）",
+      "budget_cny": "已耗 ¥12.57（P99+P100）+ 运行中 P104 预计 ¥5.8-17.8（L40S）",
       "artifacts": [
         "experiments/ca01_bon_mirage/"
       ]
@@ -1614,6 +1614,34 @@
         "experiments/w210_ghost_flow/",
         "experiments/w210_ghost_flow/STOP_NOTE.md",
         "experiments/w210_ghost_flow/results/p101_w210_ghost_flow_pilot.json"
+      ]
+    },
+    {
+      "id": "W2-12",
+      "name": "AO-Flow (流匹配 VLA 后训练非对称零填充幽灵列梯度泄漏与正交对偶球壳机制)",
+      "pool": "Wave2新前沿",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "ICML 2027 Main Track (L1_STAGED 0-GPU 速审有条件通过，离线备码待 SAC 审码接 P105)",
+      "icml_fit": 5,
+      "icml_5wk": 4,
+      "live_status": "🟠 L1_STAGED 0-GPU 速审有条件通过（离线备码中，待 SAC 逐行审码 0-Defect 后接 P105；零 GPU 消耗、零 RoboDojo）",
+      "sac_verdict": "🟠 L1_STAGED 0-GPU 速审有条件放行离线备码（零撞车、与 W2-07 正交；须严格执行 1.00x 同算力 5 臂 + Veto1-0 Step-0 SFT 下界 + float64 余弦断言）",
+      "verdict": "🟠 L1_STAGED 0-GPU 实证已过 SAC 速审（5/5 代码库 + 9/9 官方权重泄漏 83.5%-99.6%），离线编写 P105 在线 RL Gate-A 脚本中",
+      "status": "STAGED_OFFLINE_PREP",
+      "sac_status": "L1_STAGED",
+      "evidence_level": "L1_STAGED",
+      "core_thesis": "揭示跨形态 32D 流匹配 VLA 后训练中输入端幽灵零填充维持续注入高斯白噪声导致 action_in_proj 幽灵列吞噬 83.5%-99.6% 更新能量并拖降 300M Action Expert 梯度余弦的训练期机制，并以 1.00x 同算力 5 臂配对在线 Flow-SDE GRPO 严格对比 fixed_plus_cg 显式代数吸收与 ao_alt_1x 对偶交替",
+      "key_metrics": "0-GPU 3 基座预验（Pi05-MW-SFT / Pi0-MW-SFT / Pi05-LIBERO130-SFT）：5/5 官方代码库存在输入泄漏；9/9 官方权重 action_in_proj 幽灵列占 83.5%-99.6%；Pi05-LIBERO130-SFT t=0.6 下 +-C_g_anti 梯度余弦 0.9917 vs rand2 0.9598 / rand1 0.9263 / zero 0.7956（误差降 4.84x-24.6x）",
+      "latest_metrics": "0-GPU 3 基座实证完成并通过 SAC 速审；待完成本地 --unit_test 与 SAC 逐行审码后排队 P105（单卡 FP32，4 题独立在线 Flow-SDE GRPO，首题 ~25min Fuse-1 早停守卫）",
+      "sac_flags": "严格 1.00x 同算力 5 臂（含 fixed_plus_cg 显式代数吸收正面对照 ao_alt_1x）+ Veto1-0 Step-0 SFT 下界（胜出臂须超 Step-0 >= +10.0pp 且超 vanilla >= +7.0pp）+ float64 余弦归约断言 + P104 完赛前零远端 GPU/重 CPU 接触",
+      "minimal_fix": "离线在 scratch/ 完成 5 臂 + Veto1-0 单卡 FP32 脚本及本地 --unit_test，送 SAC 逐行审码获 0-Defect PASS 后排 --priority 105",
+      "budget_cny": "¥0（0-GPU 速审通过；预计 P105 Gate-A 首题 Fuse-1 ~¥1.2 / 4 题 ~¥8-15 L40S）",
+      "artifacts": [
+        "experiments/w212_ao_flow/"
       ]
     }
   ],
