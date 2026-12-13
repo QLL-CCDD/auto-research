@@ -1,3 +1,5 @@
+> **🧨 2026-12-13 17:30 CST 红队审计更新（覆盖下方一切“封版/绿灯”表述）**：原 5 篇 L5 封版全部解除。`VLA-06` / `VLA-02` / `CA-01` → L0 红队撤稿（FALS-32/33/34）；`W2-07` → L3_REWORK（唯一 Main）；`BENCH-01` ⊕ `BENCH-04` → L3_REWORK（合并为唯一 Position）。新增筛选硬槛见 [`PLAYBOOK.md §14`](PLAYBOOK.md)（v4.0：撞车双路查重、爆炸提升/饱和榜单警报、23+ 条红队门禁），审计记录见 [`docs/audits/2026-12-13_icml2027_red_team_report.md`](../docs/audits/2026-12-13_icml2027_red_team_report.md)。
+
 # Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 59 条目 · SAC Schema v3.6 · 5/5 封版）
 
 > **更新时间**：2026-12-13 17:04 CST  

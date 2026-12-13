@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.2",
-  "updated_at": "2026-12-13 17:04 CST",
+  "schema_version": "1.3",
+  "updated_at": "2026-12-13 17:30 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -91,25 +91,27 @@
         "⚡性能与系统"
       ],
       "source_conv": "55bbb9d7",
-      "target_venue": "ICML 2027 Main Track（SAC 终审绿灯封版）",
+      "target_venue": "撤出 ICML 2027（红队撤稿）",
       "icml_fit": 5,
       "icml_5wk": 5,
-      "live_status": "🔒 SAC 终审绿灯封版（commit 5dcf711 · 只读保护区）",
-      "sac_verdict": "L5 · SAC 终审绿灯封版 (#1)",
+      "live_status": "⛔ L0 红队撤稿（FALS-32）— 被 arXiv:2610.30735（6 VLA + 真机：单步 Euler 基本不输多步）与 2606.05737 / 2604.05656 正面撞车；3-seed 实为每任务仅前 3/50 初始态（inits[ep % len(inits)]）；pi0.5 无一项显著且 LIBERO-10 上被称为 OOD 陷阱的 K1_zero 反而最高 92.2%；Table 7 宣称的 cluster CI 不存在；Adaptive-K 从未在真实 VLA 上运行",
+      "sac_verdict": "④红队撤稿 (L0 · 2026-12-13 双路独立红队审计, FALS-32)",
       "core_thesis": "零训练1步Tweedie期望在高维薄壳OOD下胜过10步默认Euler并提速1.47x-3.42x，配t=0.5对偶多模态门控",
       "key_metrics": "720 对 3-Seed (5 方法全齐, FP32): K2_zero 86.94% (626/720, +6.39 pp vs K10 80.56%, p=1.64e-5, 80-task CI [+2.78, +10.14] pp); K1_mean8 86.53% (p=1.92e-4), K1_rand 86.25% (p=3.87e-4); SmolVLA K2_zero 77.50% vs K1_zero 71.11% (+6.39 pp); π0.5 K2_zero 96.39% (347/360) 实现 5× 步数压缩",
       "sac_flags": "全部 4 P0 + 5 P1 + 3 P2 已清零并通过 SAC 终审，目录列为只读冻结保护区",
-      "minimal_fix": "保持只读冻结，严禁误改，仅待 OpenReview 提交",
+      "minimal_fix": "已撤稿结案；审计证据见 docs/audits/2026-12-13_icml2027_red_team_report.md / docs/audits/2026-12-13_icml2027_cross_analysis.md；如未来复活需从零过 PLAYBOOK §14 v4.0 全部门禁",
       "budget_cny": "已耗¥60.3 + 补测~¥2(L40S)",
       "artifacts": [
         "ideas/idea06_flow_tts/manuscript_icml2027/main.pdf",
-        "ideas/idea06_flow_tts/results/"
+        "ideas/idea06_flow_tts/results/",
+        "docs/audits/2026-12-13_icml2027_red_team_report.md",
+        "docs/audits/2026-12-13_icml2027_cross_analysis.md"
       ],
-      "status": "SAC_GREEN_LIT_SEALED",
-      "verdict": "🔒 ICML 2027 Main Track SAC 终审绿灯封版 (#1)",
-      "sac_status": "GREEN_LIGHT",
-      "latest_metrics": "K2_zero 86.94% (626/720, +6.39 pp vs K10 80.56%, p=1.64e-5, 80-task CI [+2.78, +10.14] pp); 官方 icml2026.sty 7.0 页正文 PDF 封版 (commit 5dcf711, SHA256 99cd4c76c0d8...)",
-      "evidence_level": "L5"
+      "status": "RED_TEAM_KILLED",
+      "verdict": "⛔ L0 红队撤稿：撤出 ICML 2027（FALS-32）",
+      "sac_status": "L0_STOPPED",
+      "latest_metrics": "红队审计结论：被 arXiv:2610.30735（6 VLA + 真机：单步 Euler 基本不输多步）与 2606.05737 / 2604.05656 正面撞车；3-seed 实为每任务仅前 3/50 初始态（inits[ep % len(inits)]）；pi0.5 无一项显著且 LIBERO-10 上被称为 OOD 陷阱的 K1_zero 反而最高 92.2%；Table 7 宣称的 cluster CI 不存在；Adaptive-K 从未在真实 VLA 上运行",
+      "evidence_level": "L0_STOPPED"
     },
     {
       "id": "VLA-02",
@@ -120,26 +122,28 @@
         "🌀噪声与流场"
       ],
       "source_conv": "55bbb9d7",
-      "target_venue": "ICML 2027 Main Track（SAC 终审绿灯封版）",
+      "target_venue": "撤出 ICML 2027（红队撤稿）",
       "icml_fit": 4,
       "icml_5wk": 4,
-      "live_status": "🔒 SAC 终审绿灯封版（commit 77d7f31 · 只读保护区）",
-      "sac_verdict": "L5 · SAC 终审绿灯封版 (#3)",
+      "live_status": "⛔ L0 红队撤稿（FALS-33）— 论文 ≠ 代码：Eq.5 Ada-Blend 来自废弃分支 ada_rtc_v2、Id-Jac 实为 vjp_steps=1、Spatial 上限写 220 实跑 280（按 220 截断主结果 -10pp）、s_max 写 14 实为 10、p75 实为 p90、5-call 开销探针未实现；PI-RTC 软窗被截成 1 步、TE 基线被移除、正文混用 5090/L40S；撞车 FreeBar 2610.14997 / VLASH 2512.01031 / FASTER 2603.19199",
+      "sac_verdict": "④红队撤稿 (L0 · 2026-12-13 双路独立红队审计, FALS-33)",
       "core_thesis": "揭示渐近雅可比消失与壁钟延迟悬崖，用0/1-VJP异步拼接消除63-81%边界抖动且快2.3-2.6x",
       "key_metrics": "L40S FP32 全 4/4 套件等权 n=240 (2,010 局, starv=0, 公平 Online-d PI-RTC): 真实 20Hz 72.1% vs Fair PI-RTC 30.8% (+41.3 pp, p=1.08e-22, CI [+33.3, +49.2]) & vs Vanilla 62.1% (+10.0 pp, p=3.16e-3); 模拟 10Hz 79.2% vs PI-RTC 60.4% (+18.8 pp, p=3.74e-8) & vs Vanilla 72.1% (+7.1 pp, p=0.024)",
       "sac_flags": "已彻底废弃旧版 Static-d / n=280 口径与旧 M-路由声明，全面替换为公平 Online-d PI-RTC 等权 n=240 实测，0 P0/0 P1 通过 SAC 终审，目录列为只读冻结保护区",
-      "minimal_fix": "保持只读冻结，严禁误改，仅待 OpenReview 提交",
+      "minimal_fix": "已撤稿结案；审计证据见 docs/audits/2026-12-13_icml2027_red_team_report.md / docs/audits/2026-12-13_icml2027_cross_analysis.md；如未来复活需从零过 PLAYBOOK §14 v4.0 全部门禁",
       "budget_cny": "已耗¥5 + 验真~¥15(L40S/Colab)",
       "artifacts": [
         "ideas/idea02_adartc/manuscript_icml2027_official/main.pdf",
         "ideas/idea02_adartc/results_p71_audit/",
-        "ideas/idea02_adartc/eval_async_rtc.py"
+        "ideas/idea02_adartc/eval_async_rtc.py",
+        "docs/audits/2026-12-13_icml2027_red_team_report.md",
+        "docs/audits/2026-12-13_icml2027_cross_analysis.md"
       ],
-      "status": "SAC_GREEN_LIT_SEALED",
-      "verdict": "🔒 ICML 2027 Main Track SAC 终审绿灯封版 (#3)",
-      "sac_status": "GREEN_LIGHT",
-      "latest_metrics": "L40S FP32 全 4/4 套件等权 n=240 (2,010 局, starv=0): 真 20Hz 72.1% vs Fair Online-d PI-RTC 30.8% (+41.3 pp, p=1.08e-22) & vs Vanilla 62.1% (+10.0 pp, p=3.16e-3); 10Hz 79.2% vs PI-RTC 60.4% (+18.8 pp) & vs Vanilla 72.1% (+7.1 pp); 官方 icml2026.sty 7.5 页正文 PDF 封版 (commit 77d7f31, SHA256 9c8066e78a5b...)",
-      "evidence_level": "L5"
+      "status": "RED_TEAM_KILLED",
+      "verdict": "⛔ L0 红队撤稿：撤出 ICML 2027（FALS-33）",
+      "sac_status": "L0_STOPPED",
+      "latest_metrics": "红队审计结论：论文 ≠ 代码：Eq.5 Ada-Blend 来自废弃分支 ada_rtc_v2、Id-Jac 实为 vjp_steps=1、Spatial 上限写 220 实跑 280（按 220 截断主结果 -10pp）、s_max 写 14 实为 10、p75 实为 p90、5-call 开销探针未实现；PI-RTC 软窗被截成 1 步、TE 基线被移除、正文混用 5090/L40S；撞车 FreeBar 2610.14997 / VLASH 2512.01031 / FASTER 2603.19199",
+      "evidence_level": "L0_STOPPED"
     },
     {
       "id": "VLA-03",
@@ -311,26 +315,29 @@
         "🤏接触与控制"
       ],
       "source_conv": "30a49362",
-      "target_venue": "ICML 2027 Position Track（SAC 终审绿灯封版 · 0-GPU）",
+      "target_venue": "ICML 2027 Position Track（BENCH-01+04 合并为唯一一篇，重构中）",
       "icml_fit": 4,
       "icml_5wk": 2,
-      "live_status": "🔒 Position Track SAC 终审绿灯封版（commit 7a67d0a · 只读保护区）；DAFC 探针方法线已止损",
-      "sac_verdict": "L5 · SAC 终审绿灯封版 (#2 · Position Track)",
+      "live_status": "🔧 L3 红队重构 · 并入唯一 Position（解除 L5 封版）：与 BENCH-04 合并为『廉价代理评估器 + 小样本真值的去衰减选型审计』；先跑完美代理蒙特卡洛 τ 零分布；删除 RoboDojo 依赖与 stage3 混杂证据、补全 CI、修 MDE 功效项与 eRank",
+      "sac_verdict": "🔧 红队重构 (L3_REWORK · 2026-12-13 解除 L5 封版)",
       "core_thesis": "对 8 套 2024–2026 官方公开具身基准源码进行法医审计，揭露协议敏感性、指标地板效应与样本量统计不可区分性（纯 Position Track 论文；DAFC 低摩擦探针方法线已证伪止损并完全剥离）",
       "key_metrics": "8 套官方 arXiv 源码法医审计 (0-GPU): LIBERO-Pro2.0 11/19 严格易主 + 2/19 并列 (τ=0.000), RoboInF TR 虚高 +35.5 pp (61.8× 倒挂), 分层 Wald 8/9 (88.9%) 与 10/12 (83.3%) 统计不可区分；DAFC-0p 方法线 P69 (N=20) p=0.99/0.89/0.42 全不显著已止损移除",
       "sac_flags": "已清除旧版不显著 n=10 OLS w_Prec=-0.779 宣传并剥离已证伪的 DAFC 探针线；Position 稿 0 P0/0 P1 通过 SAC 终审，目录列为只读冻结保护区",
-      "minimal_fix": "保持只读冻结，严禁误改，仅待 OpenReview 提交",
+      "minimal_fix": "按任务指导书执行：docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md",
       "budget_cny": "已结清 ¥7 (2.47 L40S卡时, 增量¥0)",
       "artifacts": [
         "experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf",
         "experiments/bench01_rank_inversion_dafc/results/summary_stage2_five_bench.md",
-        "experiments/bench01_rank_inversion_dafc/results/summary_stage3_p69_falsified.md"
+        "experiments/bench01_rank_inversion_dafc/results/summary_stage3_p69_falsified.md",
+        "docs/audits/2026-12-13_icml2027_red_team_report.md",
+        "docs/audits/2026-12-13_icml2027_cross_analysis.md",
+        "docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md"
       ],
-      "status": "SAC_GREEN_LIT_SEALED",
-      "verdict": "🔒 ICML 2027 Position Track SAC 终审绿灯封版 (#2 · 0-GPU)",
-      "sac_status": "GREEN_LIGHT",
+      "status": "RED_TEAM_MERGE_POSITION",
+      "verdict": "🔧 L3 红队重构 · 并入唯一 Position（解除 L5 封版）",
+      "sac_status": "L3_REWORK",
       "latest_metrics": "8 套官方 arXiv 源码法医审计 (2024-2026): LIBERO-Pro2.0 11/19 严格易主 + 2/19 并列 (τ=0.000), RoboInF TR 虚高 +35.5 pp (61.8× 倒挂), 分层 Wald 8/9 与 10/12 不可区分; 官方 icml2026.sty 7.1 页 PDF 封版 (commit 7a67d0a, SHA256 5a2060478e62...)",
-      "evidence_level": "L5"
+      "evidence_level": "L3_REWORK"
     },
     {
       "id": "BENCH-02",
@@ -1203,25 +1210,28 @@
         "🤏接触与控制"
       ],
       "source_conv": "55bbb9d7",
-      "target_venue": "ICML 2027 Main Track (SAC 终审绿灯封版 #5 / Main #3 · ①必投主力)",
+      "target_venue": "ICML 2027 Main Track（重构中）",
       "icml_fit": 5,
       "icml_5wk": 5,
-      "live_status": "🔒 L5 SAC 终审绿灯封版（只读保护区 #5 · Main Track #3，P92B-v3 T-Table 61.0%/OOD 45.0% vs LoRA 14.0%/0.0%，+47.0pp p=0.0）",
-      "sac_verdict": "L5 · SAC 终审绿灯封版 (#5 · Main Track #3 · ①必投主力)",
-      "verdict": "🔒 L5 SAC 终审 6 项法医大考全绿通过（7.85p <= 8.00p, 0 Error/0 Overfull/0 Warning, 4 表 4 图零偏差, 5,200+ 局严格 FP32 闭环 + P92B-v3 +47.0pp p=0.0）",
-      "status": "L5_SEALED",
-      "sac_status": "SEALED_L5_GREEN",
-      "evidence_level": "L5",
+      "live_status": "🔧 L3 红队重构 · 唯一 Main 主力（解除 L5 封版）：必须正面界定 arXiv:2609.34599（The Low-Rank Structure of VLA RL）并只保留其未做的增量（span/orth 反转、pi0/pi0.5 双分离、显式 T-Table RL）；修 logprob .mean→.sum、LoRA α=r + lr 扫描、≥3 seeds、max_steps=200 重评、OOD 改名 RL-held-out(SFT-seen)、norm_stats 如实 12/16",
+      "sac_verdict": "🔧 红队重构 (L3_REWORK · 2026-12-13 解除 L5 封版)",
+      "verdict": "🔧 L3 红队重构 · 唯一 Main 主力（解除 L5 封版）",
+      "status": "RED_TEAM_REWORK_MAIN",
+      "sac_status": "L3_REWORK",
+      "evidence_level": "L3_REWORK",
       "core_thesis": "解剖 3.6B 流式 VLA 在线 RL 权重演化机制：揭示带 adaRMS 架构下 95.5%–96.1% RL 更新能量汇聚于 0.0157% (568K) 有限网格时间调制表 T-Table 与 91.5% 径向能量幻象，并验证单卡 FP32 T-Table 在线 RL 替代全参更新",
       "key_metrics": "SAC 逐数字终审全通（7.85p 正文, 0 Warning, main.pdf SHA-256 4b0dcada6d16... 681,260 B）：① 5 基准 16 套 3B+ 谱审计（Pi0.5 有 adaRMS 时间层 95.5%–96.1% vs Pi0 无 adaRMS 1.03%）；② P90/P91 3,800 局跨架构双向双分离（+48.0 pp, p=3.46e-8）；③ P92A 1,400 局 0.0157% (568K) T-Table 同构（max_diff=9.54e-7, 闭环 73.0%/70.0%）+ 91.5% 径向幻象解剖；④ P92B-v3 单卡严格 FP32 在线 Flow-SDE RL（JSON SHA-256 c4f82ba17b75...）：ttable_rl_568k (2.17 MB, 0 漂移) 终测 MT50 61.0% (+19.0 pp) / OOD20 45.0% (+35.0 pp, 4.5x) vs 同参量 attn_mlp_lora_590k MT50 14.0% / OOD20 0.0%，头对头 MT50 +47.0 pp (48W/1L, p=0.0) & OOD20 +45.0 pp (9W/0L, p=0.003906)",
       "latest_metrics": "🔒 已锁入 SEALED_VAULT (5/5) 只读保护区，与 VLA-06、VLA-02 共同构成 3 篇 ICML 2027 Main Track 封版终稿",
       "sac_flags": "10/10 页 180-DPI 高清视觉审阅与逐数字盲核 0 P0 / 0 P1 通过，目录列入只读冻结保护区，严禁误改一字节",
-      "minimal_fix": "保持只读冻结，严禁误改，仅待 OpenReview 提交",
+      "minimal_fix": "按任务指导书执行：docs/handoff/2026-12-13_w207_rebuild_task_guide.md",
       "budget_cny": "已结清 ~¥41（P89/P90/P91/P92A/P93/P95 全套严格 FP32）",
       "artifacts": [
         "experiments/w207_rl_anatomy/",
         "experiments/w207_rl_anatomy/manuscript_icml2027/main.pdf",
-        "experiments/w207_rl_anatomy/results/p92b_single_gpu_ttable_rl_v3.json"
+        "experiments/w207_rl_anatomy/results/p92b_single_gpu_ttable_rl_v3.json",
+        "docs/audits/2026-12-13_icml2027_red_team_report.md",
+        "docs/audits/2026-12-13_icml2027_cross_analysis.md",
+        "docs/handoff/2026-12-13_w207_rebuild_task_guide.md"
       ]
     },
     {
@@ -1291,23 +1301,25 @@
         "🌀噪声与流场"
       ],
       "source_conv": "ce9e3987",
-      "target_venue": "ICML / CoRL 2027 (L1_STAGED 已过 SAC 0-Defect 审码待机，尚未上卡)",
+      "target_venue": "撤出 ICML 2027（红队撤稿）",
       "icml_fit": 4,
       "icml_5wk": 3,
-      "live_status": "🟡 L2_PILOT_PASS 双基座过 Gate-A STRONG_GO（P99 Pi0.5 f=0 rho=61.5% & P100 Pi0 f=0 rho=83.3% 均已完赛；P104 LIBERO-10 经 SAC 0-Defect 核准已于 12:59 CST 在 l40s-1 运行中）",
-      "sac_verdict": "②补漏冲刺 (L2_PILOT_PASS · 双基座过 Gate-A STRONG_GO，全仓唯一活跃推进主线)",
-      "verdict": "🟡 L2_PILOT_PASS 双基座 (Pi0.5+Pi0) 实锤 Best-of-N 纯复制伪增益幻象，待 Stage-2 LIBERO-10 过 SAC 审码上卡",
-      "status": "PILOT_PASS_ACTIVE",
-      "sac_status": "L2_PILOT_PASS",
-      "evidence_level": "L2_PILOT_PASS",
+      "live_status": "⛔ L0 红队撤稿（FALS-34）— 被 arXiv:2610.37196（闭环 BoN + CRN + 重复续演测 selectable headroom）正面撞车；核心思路源自 ICLR 2027 Sub #51955 Reviewer 3bcr 却在投稿稿删去出处；宣称 non-cherry-picked 的 16 任务按先验 flips 降序精选（富集约 6.4x）；T 写 100 实跑 200；8 篇审计表 4-5 项归类失实；PDF 残留 LIBERO 占位段；P106 LIBERO-10 于 2026-12-13 17:16 CST 按用户指令终止，P107 取消",
+      "sac_verdict": "④红队撤稿 (L0 · 2026-12-13 双路独立红队审计, FALS-34)",
+      "verdict": "⛔ L0 红队撤稿：撤出 ICML 2027（FALS-34）",
+      "status": "RED_TEAM_KILLED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_STOPPED",
       "core_thesis": "在 Pi0.5 (3.6B) 与 Pi0 (3.3B) 双基座 MetaWorld-MT50 分层 16 题上配对 CRN 检验具身测试时 Best-of-N 扩展的真实闭环边界与同构对照",
       "key_metrics": "尚未上卡实测（零提前胜绩宣称）；已完成 SAC 逐行代码审计 0-Defect PASS，入队 P99 (Pi0.5) / P100 (Pi0) 严格顺序等待",
-      "latest_metrics": "P99 (Pi0.5 3.6B MT50, 2.52h): f=0 Van 43.8% -> Naive 84.4% / Clone 81.2% (+37.5pp 伪增益) / CRN 59.4% (rho=62%); P100 (Pi0 3.3B MT50, 2.00h): f=0 Van 53.1% -> Naive 71.9% / Clone 68.8% (+15.6pp 伪增益) / CRN 56.2% (rho=83%)",
+      "latest_metrics": "红队审计结论：被 arXiv:2610.37196（闭环 BoN + CRN + 重复续演测 selectable headroom）正面撞车；核心思路源自 ICLR 2027 Sub #51955 Reviewer 3bcr 却在投稿稿删去出处；宣称 non-cherry-picked 的 16 任务按先验 flips 降序精选（富集约 6.4x）；T 写 100 实跑 200；8 篇审计表 4-5 项归类失实；PDF 残留 LIBERO 占位段；P106 LIBERO-10 于 2026-12-13 17:16 CST 按用户指令终止，P107 取消",
       "sac_flags": "严禁在实测 JSON 落盘并经 SAC 盲核前写任何胜绩宣称；严格 FP32、零 RoboDojo",
-      "minimal_fix": "待 P95 与 P98 完赛后自动进入 P99/P100 跑卡验真",
+      "minimal_fix": "已撤稿结案；审计证据见 docs/audits/2026-12-13_icml2027_red_team_report.md / docs/audits/2026-12-13_icml2027_cross_analysis.md；如未来复活需从零过 PLAYBOOK §14 v4.0 全部门禁",
       "budget_cny": "已耗 ¥12.57（P99+P100）+ 运行中 P104 预计 ¥5.8-17.8（L40S）",
       "artifacts": [
-        "experiments/ca01_bon_mirage/"
+        "experiments/ca01_bon_mirage/",
+        "docs/audits/2026-12-13_icml2027_red_team_report.md",
+        "docs/audits/2026-12-13_icml2027_cross_analysis.md"
       ]
     },
     {
@@ -1457,24 +1469,27 @@
         "👁️视觉与感知"
       ],
       "source_conv": "30a49362",
-      "target_venue": "ICML 2027 Position Track (0-GPU · SAC 终审绿灯封版 #4 / Position #2)",
+      "target_venue": "ICML 2027 Position Track（BENCH-01+04 合并为唯一一篇，重构中）",
       "icml_fit": 5,
       "icml_5wk": 5,
-      "live_status": "🔒 L5 SAC 终审绿灯封版（只读保护区 #4 · Position Track 2/2 圆满封箱）",
-      "sac_verdict": "L5 · SAC 终审绿灯封版 (#4 · Position Track #2 · ①必投主力)",
-      "verdict": "🔒 L5 SAC 终审 6 项法医大考全绿通过（8.00 页正文 + 0 Error/0 Overfull/0 Warning + 22/22 PASS + 16 官方 .tar.gz 零幻觉）",
-      "status": "L5_SEALED",
-      "sac_status": "SEALED_L5_GREEN",
-      "evidence_level": "L5",
+      "live_status": "🔧 L3 红队重构 · 并入唯一 Position（解除 L5 封版）：修正 Prop.1(1)（极限 <1）、14 轴面板改为全轴（23–44 轴中位 +0.36~+0.37）、PolaRiS/Ctrl-World 归属错位、补 Impact Statement、清理 run_gateB 泄露；MuJoCo 降级为机理探针",
+      "sac_verdict": "🔧 红队重构 (L3_REWORK · 2026-12-13 解除 L5 封版)",
+      "verdict": "🔧 L3 红队重构 · 并入唯一 Position（解除 L5 封版）",
+      "status": "RED_TEAM_MERGE_POSITION",
+      "sac_status": "L3_REWORK",
+      "evidence_level": "L3_REWORK",
       "core_thesis": "对 16 篇 2025–2026 具身世界模型评估器官方 arXiv LaTeX 源码做 0-GPU 法医元审计，提出 WM-EvalCard 协议并配 MuJoCo 3.5 最小受控反例",
       "key_metrics": "ICML 2027 Position Track (0-GPU) 6 项法医大考全绿通过：10/10 页高清 PNG 视觉审阅无重叠越界、正文精准 8.00 页（P9 首行 References）、main.log 0 Error/0 Overfull \\hbox/0 Warning、verify_manuscript_numbers.py 22/22 PASS、16 篇 2025-2026 世界模型评估器官方 arXiv .tar.gz 零幻觉、匿名双盲合规；main.pdf SHA-256 8ae493fc3689... (688,137 B), main.tex SHA-256 34d40a448891... (47,342 B)",
       "latest_metrics": "🔒 已锁入 SEALED_VAULT (4/4) 只读保护区，与 BENCH-01 共同圆满占满全仓 Position Track 2/2 配额",
       "sac_flags": "0 P0 / 0 P1 通过 SAC 终局 6 项法医大考，目录列入只读冻结保护区，严禁误改一字节",
-      "minimal_fix": "保持只读冻结，严禁误改，仅待 OpenReview 提交",
+      "minimal_fix": "按任务指导书执行：docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md",
       "budget_cny": "¥0（0-GPU Position Track）",
       "artifacts": [
         "experiments/bench04_wm_evaluator_audit/",
-        "experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.pdf"
+        "experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.pdf",
+        "docs/audits/2026-12-13_icml2027_red_team_report.md",
+        "docs/audits/2026-12-13_icml2027_cross_analysis.md",
+        "docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md"
       ]
     },
     {
@@ -1703,7 +1718,7 @@
       ]
     }
   ],
-  "summary_note": "🏁 全仓 59 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=15 项（活跃 L2: CA-01 P106/P107 推进中 + 新立项 L1_STAGED: W2-13 ISO-SHELL SFT [P108] & W2-14 ATGD [P109] + 12 项暂停/静态储备）；⛔ L0=39 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-31）。",
+  "summary_note": "🧨 2026-12-13 双路独立红队审计后（docs/audits/2026-12-13_icml2027_red_team_report.md）：原 5 篇 L5 封版全部解除；VLA-06 / VLA-02 / CA-01 红队撤稿（FALS-32/33/34）；保留 2 条重构主线：W2-07（唯一 Main，L3_REWORK）+ BENCH-01⊕BENCH-04 合并 Position（L3_REWORK）；sealed_vault=0（新封版须通过独立红队 G17）；其余条目状态不变（含 W2-13 / W2-14 L1_STAGED）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
@@ -1714,10 +1729,14 @@
       "碾压",
       "真3D封箱"
     ],
-    "playbook_gates_ref": "docs/PLAYBOOK.md §11",
-    "falsification_ref": "docs/FALSIFICATION_LESSONS.md"
+    "playbook_gates_ref": "docs/PLAYBOOK.md §11–14 (v4.0)",
+    "falsification_ref": "docs/FALSIFICATION_LESSONS.md",
+    "red_team_gates_ref": "docs/RED_TEAM_AUDIT_GATES.md",
+    "novelty_protocol_ref": "docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md",
+    "seal_policy": "sealed_vault 只允许收录 independent_red_team_passed=true 的稿件（G17）；自评/同源 SAC 绿灯不再构成封版依据"
   },
-  "sealed_vault": [
+  "sealed_vault": [],
+  "audit_snapshot_vault": [
     {
       "id": "VLA-06",
       "title": "One Step Is Better Than Ten (Tweedie Flow-VLA)",
@@ -1727,7 +1746,9 @@
       "pdf_path": "ideas/idea06_flow_tts/manuscript_icml2027/main.pdf",
       "sha256": "99cd4c76c0d843594beec4a6f649c0726b797a72945685d592580a07347a6b46",
       "readonly_protected": true,
-      "summary": "K2_zero 86.94% (626/720, +6.39 pp vs K10 80.56%, p=1.64e-5, 80-task CI [+2.78, +10.14] pp); 官方 icml2026.sty 7.0 页正文 PDF 封版"
+      "summary": "K2_zero 86.94% (626/720, +6.39 pp vs K10 80.56%, p=1.64e-5, 80-task CI [+2.78, +10.14] pp); 官方 icml2026.sty 7.0 页正文 PDF 封版",
+      "unsealed_by": "2026-12-13 dual independent red-team audit (docs/audits/2026-12-13_icml2027_red_team_report.md, docs/audits/2026-12-13_icml2027_cross_analysis.md)",
+      "snapshot_commit": "67f7710"
     },
     {
       "id": "BENCH-01",
@@ -1737,8 +1758,10 @@
       "dir": "experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position",
       "pdf_path": "experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf",
       "sha256": "5a2060478e622591645b6a1aee4f8e404986cb3a5ec0991a7c2af15e84ebe4c1",
-      "readonly_protected": true,
-      "summary": "8 套官方 arXiv 源码法医审计 (2024-2026); 0-GPU Position Track 论文封版（DAFC 探针方法线与不显著 n=10 OLS w_Prec 已正式止损移除）"
+      "readonly_protected": false,
+      "summary": "8 套官方 arXiv 源码法医审计 (2024-2026); 0-GPU Position Track 论文封版（DAFC 探针方法线与不显著 n=10 OLS w_Prec 已正式止损移除）",
+      "unsealed_by": "2026-12-13 dual independent red-team audit (docs/audits/2026-12-13_icml2027_red_team_report.md, docs/audits/2026-12-13_icml2027_cross_analysis.md)",
+      "snapshot_commit": "67f7710"
     },
     {
       "id": "VLA-02",
@@ -1749,7 +1772,9 @@
       "pdf_path": "ideas/idea02_adartc/manuscript_icml2027_official/main.pdf",
       "sha256": "9c8066e78a5b22f05d7336695cf693001877c77a4fb722ea961d49946b2464be",
       "readonly_protected": true,
-      "summary": "L40S FP32 全 4/4 套件等权 n=240 (2,010 局, starv=0): 真 20Hz 72.1% vs Fair Online-d PI-RTC 30.8% (+41.3 pp, p=1.08e-22) & vs Vanilla 62.1% (+10.0 pp, p=3.16e-3); 10Hz 79.2% vs PI-RTC 60.4% (+18.8 pp) & vs Vanilla 72.1% (+7.1 pp)"
+      "summary": "L40S FP32 全 4/4 套件等权 n=240 (2,010 局, starv=0): 真 20Hz 72.1% vs Fair Online-d PI-RTC 30.8% (+41.3 pp, p=1.08e-22) & vs Vanilla 62.1% (+10.0 pp, p=3.16e-3); 10Hz 79.2% vs PI-RTC 60.4% (+18.8 pp) & vs Vanilla 72.1% (+7.1 pp)",
+      "unsealed_by": "2026-12-13 dual independent red-team audit (docs/audits/2026-12-13_icml2027_red_team_report.md, docs/audits/2026-12-13_icml2027_cross_analysis.md)",
+      "snapshot_commit": "67f7710"
     },
     {
       "id": "BENCH-04",
@@ -1761,8 +1786,10 @@
       "sha256": "8ae493fc36898021fdb7b22ff4e4b2e145e7f088efd13668e23409fed33a4a38",
       "tex_path": "experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.tex",
       "tex_sha256": "34d40a44889120c69345bdf9bdde098370be5b8cadfaa999425acb7fc21d0eb5",
-      "readonly_protected": true,
-      "summary": "16 篇 2025-2026 具身世界模型评估器官方 arXiv .tar.gz 零幻觉法医元审计 + WM-EvalCard + MuJoCo 3.5 反例；6 项大考全绿（8.00 页正文, 0 Error/0 Overfull/0 Warning, 22/22 PASS, 双盲合规）"
+      "readonly_protected": false,
+      "summary": "16 篇 2025-2026 具身世界模型评估器官方 arXiv .tar.gz 零幻觉法医元审计 + WM-EvalCard + MuJoCo 3.5 反例；6 项大考全绿（8.00 页正文, 0 Error/0 Overfull/0 Warning, 22/22 PASS, 双盲合规）",
+      "unsealed_by": "2026-12-13 dual independent red-team audit (docs/audits/2026-12-13_icml2027_red_team_report.md, docs/audits/2026-12-13_icml2027_cross_analysis.md)",
+      "snapshot_commit": "67f7710"
     },
     {
       "id": "W2-07",
@@ -1774,8 +1801,10 @@
       "sha256": "4b0dcada6d16f216acd11ddedbd4a07db3a5df3b9093a815cfadd537678feabc",
       "json_path": "experiments/w207_rl_anatomy/results/p92b_single_gpu_ttable_rl_v3.json",
       "json_sha256": "c4f82ba17b75a9f681ef5847fe2e12f61461465e23391fb62345ddf3def0fb8d",
-      "readonly_protected": true,
-      "summary": "5 基准 16 模型谱审计 + 3,800 局跨架构双向双分离 (+48.0pp, p=3.46e-8) + 1,400 局 0.0157% T-Table 同构 + P92B-v3 单卡严格 FP32 在线 RL (T-Table 61.0%/OOD 45.0% vs LoRA 14.0%/0.0%, +47.0pp 48W/1L p=0.0); 7.85p 0 Warning 6 项大考全绿封版"
+      "readonly_protected": false,
+      "summary": "5 基准 16 模型谱审计 + 3,800 局跨架构双向双分离 (+48.0pp, p=3.46e-8) + 1,400 局 0.0157% T-Table 同构 + P92B-v3 单卡严格 FP32 在线 RL (T-Table 61.0%/OOD 45.0% vs LoRA 14.0%/0.0%, +47.0pp 48W/1L p=0.0); 7.85p 0 Warning 6 项大考全绿封版",
+      "unsealed_by": "2026-12-13 dual independent red-team audit (docs/audits/2026-12-13_icml2027_red_team_report.md, docs/audits/2026-12-13_icml2027_cross_analysis.md)",
+      "snapshot_commit": "67f7710"
     }
   ]
 }

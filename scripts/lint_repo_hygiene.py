@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
-Auto-Research Repository Hygiene Linter (SAC v3.2 / Linter v3)
+Auto-Research Repository Hygiene Linter (Linter v4, PLAYBOOK v4.0)
+  v4 changes: Check 1/8 now cover red-team-gated sealed_vault + byte-frozen audit snapshots of killed papers;
+  Check 9 = STOP_NOTE for RED_TEAM_KILLED; Check 10 = dual-searcher novelty log freshness (warn, --strict to fail).
+  Paper-level forensic gates live in scripts/audit_preflight.py.
 一键校验八项硬卫生门禁：
   Check 1) 5 篇 L5 只读封版 PDF (及可选 TEX/JSON) SHA-256 逐字节一致；
   Check 2) 四份核心台账/分类文件 (master_idea_ledger.json, MASTER_IDEA_LEDGER.md,
@@ -81,15 +84,26 @@ FROZEN_OVERCLAIM_FILENAME_WHITELIST = {
 }
 
 
+def _frozen_entries(ledger: dict) -> list[dict]:
+    """v4.0: sealed_vault (must pass independent red-team, G17) + byte-frozen audit snapshots of killed papers."""
+    out = list(ledger.get("sealed_vault", []))
+    out += [v for v in ledger.get("audit_snapshot_vault", []) if v.get("readonly_protected")]
+    return out
+
+
 def check_sealed_vault(ledger: dict) -> list[str]:
     errs = []
-    vault = ledger.get("sealed_vault", [])
-    if len(vault) != 5:
-        errs.append(f"[Check 1] Expected exactly 5 sealed_vault entries, found {len(vault)}")
-    for v in vault:
+    for v in ledger.get("sealed_vault", []):
+        # G17: no self-certified seals any more
+        if not v.get("independent_red_team_passed"):
+            errs.append(f"[Check 1] sealed_vault entry {v.get('id')} lacks independent_red_team_passed=true (PLAYBOOK §14 G17)")
+        rep = v.get("red_team_report")
+        if not rep or not (ROOT / rep).exists():
+            errs.append(f"[Check 1] sealed_vault entry {v.get('id')} must reference an existing red_team_report file")
+    for v in _frozen_entries(ledger):
         fp = ROOT / v["pdf_path"]
         if not fp.exists():
-            errs.append(f"[Check 1] Missing sealed PDF: {v['pdf_path']}")
+            errs.append(f"[Check 1] Missing frozen PDF: {v['pdf_path']}")
             continue
         actual = hashlib.sha256(fp.read_bytes()).hexdigest()
         if actual != v["sha256"]:
@@ -97,7 +111,7 @@ def check_sealed_vault(ledger: dict) -> list[str]:
         if v.get("tex_path") and v.get("tex_sha256"):
             tfp = ROOT / v["tex_path"]
             if not tfp.exists():
-                errs.append(f"[Check 1] Missing sealed TEX: {v['tex_path']}")
+                errs.append(f"[Check 1] Missing frozen TEX: {v['tex_path']}")
             else:
                 tactual = hashlib.sha256(tfp.read_bytes()).hexdigest()
                 if tactual != v["tex_sha256"]:
@@ -105,7 +119,7 @@ def check_sealed_vault(ledger: dict) -> list[str]:
         if v.get("json_path") and v.get("json_sha256"):
             jfp = ROOT / v["json_path"]
             if not jfp.exists():
-                errs.append(f"[Check 1] Missing sealed JSON: {v['json_path']}")
+                errs.append(f"[Check 1] Missing frozen JSON: {v['json_path']}")
             else:
                 jactual = hashlib.sha256(jfp.read_bytes()).hexdigest()
                 if jactual != v["json_sha256"]:
@@ -203,7 +217,7 @@ def check_zero_unregistered_dirs(ledger: dict) -> tuple[list[str], int, int]:
     for it in ledger.get("ideas", []):
         for a in it.get("artifacts", []):
             bound_paths.append(str(a).replace("\\", "/"))
-    for v in ledger.get("sealed_vault", []):
+    for v in ledger.get("sealed_vault", []) + ledger.get("audit_snapshot_vault", []):
         for k in ("dir", "pdf_path"):
             if v.get(k):
                 bound_paths.append(str(v[k]).replace("\\", "/"))
@@ -257,7 +271,7 @@ def check_overclaim_filenames_and_stop_notes() -> list[str]:
 
 def check_sealed_vault_git_tracked(ledger: dict) -> tuple[list[str], int]:
     errs = []
-    vault = ledger.get("sealed_vault", [])
+    vault = _frozen_entries(ledger)
     clean_entries = 0
     for v in vault:
         pdf_rel = str(v["pdf_path"]).replace("\\", "/")
@@ -291,6 +305,77 @@ def check_sealed_vault_git_tracked(ledger: dict) -> tuple[list[str], int]:
     return errs, clean_entries
 
 
+def _idea_dirs(it: dict) -> list[str]:
+    dirs = []
+    for a in it.get("artifacts", []):
+        a = str(a).replace("\\", "/")
+        parts = a.split("/")
+        if len(parts) >= 2 and parts[0] in ("experiments", "ideas"):
+            d = f"{parts[0]}/{parts[1]}"
+            if d not in dirs and (ROOT / d).is_dir():
+                dirs.append(d)
+    return dirs
+
+
+def check_red_team_kill_notes(ledger: dict) -> list[str]:
+    """Check 9 (v4.0): every RED_TEAM_KILLED idea must carry a STOP_NOTE.md with the SAC banner in each existing dir."""
+    errs = []
+    for it in ledger.get("ideas", []):
+        if it.get("status") != "RED_TEAM_KILLED":
+            continue
+        for d in _idea_dirs(it):
+            sn = ROOT / d / "STOP_NOTE.md"
+            if not sn.exists():
+                errs.append(f"[Check 9] RED_TEAM_KILLED {it['id']} missing STOP_NOTE.md in {d}")
+                continue
+            first = sn.read_text(encoding="utf-8", errors="replace").splitlines()[0]
+            if "[SAC 审计状态声明" not in first:
+                errs.append(f"[Check 9] {d}/STOP_NOTE.md missing '[SAC 审计状态声明' header on line 1")
+    return errs
+
+
+NOVELTY_REQUIRED_STATUSES = {"RED_TEAM_REWORK_MAIN", "RED_TEAM_MERGE_POSITION", "L1_STAGED", "PILOT_PASS_ACTIVE",
+                             "STAGED_OFFLINE_PREP", "CODING_TIER1_AUDIT_PENDING"}
+
+
+def check_novelty_logs(ledger: dict) -> list[str]:
+    """Check 10 (v4.0, PLAYBOOK §14.1): active ideas need a dual-searcher novelty_audit_log.json refreshed <=14 days.
+    Schema: docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md. Reported as warnings unless --strict."""
+    import datetime as _dt
+    warns = []
+    today = _dt.date.today()
+    for it in ledger.get("ideas", []):
+        if it.get("status") not in NOVELTY_REQUIRED_STATUSES and not str(it.get("evidence_level", "")).upper().startswith(("L3", "L4", "L5")):
+            continue
+        logs = [ROOT / d / "novelty_audit_log.json" for d in _idea_dirs(it)]
+        logs = [p for p in logs if p.exists()]
+        if not logs:
+            warns.append(f"[Check 10] {it['id']} has no novelty_audit_log.json (dual-searcher collision check, PLAYBOOK §14.1)")
+            continue
+        try:
+            raw = json.loads(logs[0].read_text(encoding="utf-8"))
+        except Exception as e:
+            warns.append(f"[Check 10] {it['id']} novelty log unreadable: {e}")
+            continue
+        entries = raw if isinstance(raw, list) else raw.get("entries", [raw])
+        if not entries:
+            warns.append(f"[Check 10] {it['id']} novelty log empty")
+            continue
+        last = entries[-1]
+        try:
+            age = (today - _dt.date.fromisoformat(str(last.get("date", ""))[:10])).days
+        except Exception:
+            age = 10**6
+        if age > 14:
+            warns.append(f"[Check 10] {it['id']} novelty log older than 14 days ({age}d)")
+        if len(last.get("searchers", [])) < 2:
+            warns.append(f"[Check 10] {it['id']} novelty log has <2 independent searchers")
+        for h in last.get("hits", []):
+            if str(h.get("overlap_level", "")).lower() in ("high", "critical", "direct") and not h.get("cited"):
+                warns.append(f"[Check 10] {it['id']} uncited high-overlap prior: {h.get('arxiv_id')} {h.get('title', '')[:60]}")
+    return warns
+
+
 def main() -> int:
     ledger = json.loads((ROOT / "docs" / "ideas" / "master_idea_ledger.json").read_text(encoding="utf-8"))
     errors = []
@@ -304,6 +389,13 @@ def main() -> int:
     errors.extend(check_overclaim_filenames_and_stop_notes())
     git_errs, git_clean_cnt = check_sealed_vault_git_tracked(ledger)
     errors.extend(git_errs)
+    errors.extend(check_red_team_kill_notes(ledger))
+    novelty_warns = check_novelty_logs(ledger)
+    if "--strict" in sys.argv:
+        errors.extend(novelty_warns)
+        novelty_warns = []
+    for w in novelty_warns:
+        print("  WARN", w)
 
     if errors:
         print(f"LINT_FAIL ({len(errors)} error(s)):")
@@ -312,8 +404,8 @@ def main() -> int:
         return 1
 
     print(
-        f"LINT_PASS (v3) | sealed_vault={len(ledger.get('sealed_vault', []))}/5 SHA-256 OK | "
-        f"sealed_git={git_clean_cnt}/{len(ledger.get('sealed_vault', []))} tracked+clean | "
+        f"LINT_PASS (v4) | sealed_vault={len(ledger.get('sealed_vault', []))} (red-team gated) | "
+        f"frozen_git={git_clean_cnt}/{len(_frozen_entries(ledger))} tracked+clean | novelty_warns={len(novelty_warns)} | "
         f"four_way_ledger={len(ledger['ideas'])} IDs synced | "
         f"unregistered_dirs={unreg_cnt} ({total_dirs} checked) | json_no_bom={json_count} files OK | "
         f"banners={len(REQUIRED_CAPPED_FILES)} OK | overclaim_files=0 | overclaim_terms=0"

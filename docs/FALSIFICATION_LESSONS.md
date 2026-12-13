@@ -43,6 +43,10 @@
 | **FALS-29** | `W2-10` (& `CA-01 L2-Medoid`) | **高敏感度离线/翻转诊断 ≠ 推理端粒子线性平均有效**（多模态流策略的 Mode Averaging 陷阱 — `W2-10 GHOST-FLOW` & `CA-01 L2-Medoid` 双重实证） | ⛔ 27 分钟 Gate A 硬熔断止损（`P101`, `VETO1_TRIVIAL_BEATEN`, 省 ~5h L40S） | `P101`（`experiments/w210_ghost_flow/results/p101_w210_ghost_flow_pilot.json`, SHA-256 `bcfbd816...`, 3.6B `Pi0.5-MW-FlowNoise` FP32 `n=32` CRN）：28D 幽灵填充维虽具强物理敏感性（`ZeroPad` 从 `62.50%` 暴跌至 `28.12% (-34.38 pp)`，仅恢复 $\sqrt{28}$ 球壳的 `EquiSingle` 救回 `59.38% (+31.25 pp)`，4-seed 闭环幽灵翻转率 `43.75%`），但**推理端对偶抵消主方法 `ours_equi_anti2_k5 (65.62%)` 与平凡独立双样本均值 `veto1_indep2_k5 (65.62%)` 完全打平（`gain_vs_best_veto1 = 0.0 pp`），且 `ours_ghost_anti2_k5 (56.25%)` 反跌 `-6.25 pp`**；同期 `CA-01` 多候选 `L2-Medoid` 几何中位数共识亦反跌 `-6.25 pp vs Vanilla` | 在多模态流匹配/扩散 VLA（`Pi0.5 / Pi0`）中，对多个动作轨迹做欧氏均值、对偶均值或几何中位数共识会落入跨模态折中（Mode Averaging）死谷；高敏感度翻转诊断并不自动推出线性聚合增益 | 严格落实 **`PLAYBOOK v3.2 §13.6`**：任何流/扩散多粒子推理聚合方法（TTS / Antithetic / Ensemble）立项**必须强制绑定同粒子数独立均值 `indep_k` 作为 Veto-1 必配基线**，并在 `n=32` Gate A 25 分钟内验真伪，打不赢 `indep_k` 立即硬熔断止损 |
 | **FALS-30** | `W2-08` | **视频 VLM 过程奖励的时间箭头幻觉与帧长/运动量/末帧三重混杂**（`W2-08 P102`：单向均匀采样 `AUROC 0.8888` 与 0 参数 `pixel_l2 BoN4 88.89%` 双杀 `2×` 8B VLM 时间反对称） | ⛔ 21.9 分钟 Gate A2 硬熔断止损（`P102`, `VETO1_TRIVIAL_BEATEN`, 省全量扩表算力） | `P102`（`experiments/w208_time_arrow/results/p102_w208_timearrow_v2.json`, SHA-256 `743e619c...`, 8B `Qwen3-VL-8B-Instruct` FP32）：成功/失败轨迹自然帧长 `11.64 vs 20.89` 导致原版 `topreward_official` 虚低（`AUROC=0.2790, BoN4_SR=66.67%`）；消除帧长混杂后单向均匀采样 **`veto1_uniform_m_logodds` 达 `AUROC=0.8888`** 完胜双倍算力时间反对称 `ours_timearrow_unif_logodds (0.7666)` / `logodds (0.7428)`；闭环 `BoN4_SR` 被 **0 参数 `veto1_pixel_l2 = 88.89%`** 与 **2 帧 `veto1_endpoint_odd_logodds = 88.89%`** 双杀（`ours = 72.22% / 83.33%`，单末帧 `veto1_final_frame = 83.33%`） | 误将视频帧长差异导致的原版 TOPReward 虚低归因于“时间对称偶分量污染”，忽略了三大平凡混杂因素（帧长先验、卡死 vs 运动幅值、单末帧/首尾双帧静态充分性），2× 算力时间反演净收益为负 | 严格落实 **`PLAYBOOK v3.3 §13.7`**：凡视频/VLM/世界模型过程打分与验证器提案，Gate-A **必须同时捆绑三大混杂控制基线**：① `Uniform-M Log-Odds`（控帧长）；② `pixel_l2 / state_disp`（控运动量）；③ `final_frame` 与 `endpoint`（控无时序快照充分性）；未同时严格击败三者 25 分钟自动止损 |
 | **FALS-31** | `W2-12` | **单卡小 Batch 稀疏奖励在线 Flow-RL 下全 300M Action Expert 坍缩定律**（`W2-12 P105`：单任务零跨任务冲突 + 100% 幽灵消噪仍 5/5 臂在 1–3 步 AdamW 更新后归零） | ⛔ 76.3 分钟 Fuse-1 硬熔断止损（`P105`, 省 ~3.5h L40S，自动交棒 `P106`） | `P105`（`experiments/w212_ao_flow/results/p105_w212_ao_flow_pilot.json`, `80,472 B`, SHA-256 `b84e3626...`, 3.6B `Pi0.5` FP32 单任务 `basketball-v3`, `G=12` 稀疏 0/1 奖励在线 Flow-SDE GRPO）：Step-0 不训练 `t1Only(+Cg)` 盲测 SR 为 `12.5%`（`ZeroPad 6.2%`），但即使完全单任务（零跨任务冲突）且 100% 消除 28D 幽灵填充梯度噪声（`arm3_veto1_fixed_plus_cg`, `arm4_ours_ao_alt_1x`），**全部 5 个解冻全 300M Action Expert 的 AdamW 训练臂均在 1–3 次有效更新后彻底坍缩至 `0.0% (0/16)` 盲测 SR**（触发 `EARLY_STOP_FUSE1_SHELL_WEAK_OR_NO_GAIN`） | 离线梯度余弦提升（`0.926 → 0.992`）无法克服单卡小 batch 稀疏 0/1 奖励下 $3\times 10^8$ 自由度的极低策略梯度信噪比——Adam 逐坐标自适应归一化会直接把低 SNR 噪声放大并摧毁预训练流速度场（反面印证 `W2-07` 仅调 `0.0157%` 568K `T-Table` 在单卡稳涨 `+47.0 pp` 的必然性） | 严格落实 **`PLAYBOOK v3.5 §13.9`（单卡在线 VLA-RL 参数自由度上限准则）**：单卡小 batch（$\le 32$ rollouts/update）稀疏二值奖励下**严禁直接对 $10^8+$ 参数连续流/扩散策略做全参数 AdamW 在线 RL**，立项直接否决；单卡在线 Flow-RL 必须严格限制在低维结构化流形（如 `W2-07` `T-Table`）内 |
+| **FALS-32** | `VLA-06` | **“单步优于十步”被同期大规模研究覆盖 + 伪独立样本 + 主张被自身数据反证**（原 L5 封版） | ⛔ 2026-12-13 双路红队撤稿 | 撞车 `arXiv:2610.30735`（6 VLA + 真机）/ `2606.05737` / `2604.05656`；`inits[ep % len(inits)]` 致每任务仅 3/50 初始态；π0.5 无显著项且 LIBERO-10 上 `K1_zero` 反居第一 92.2%；Table 7 宣称的 CI 不存在 | 只在立项时查重、没在封版前复查；把同 3 个初始态的重复当独立样本；用弱模型（SmolVLA）的显著性代表整体 | PLAYBOOK §14.1 撞车四节点复查；§14.3 G6 样本独立性（确定性策略跨 seed 必须逐局一致）、G7 分层显著性 |
+| **FALS-33** | `VLA-02` | **论文描述的方法不是实际运行的方法**（原 L5 封版） | ⛔ 2026-12-13 双路红队撤稿 | Eq.5 来自废弃分支；`Id-Jac` 实为 `vjp_steps=1`；步数上限 220→实跑 280（截断后 −10pp）；`s_max` 14→10；p75→p90；5-call 探针未实现；PI-RTC 软窗截为 1 步、TE 基线被移除；跨 GPU 混比 | `verify_*.py` 只核“表格数字 = JSON”，从未核“论文常数/公式 = 运行配置/执行分支” | §14.3 G1 论文常数↔运行配置、G2 方法名↔执行分支、G8 基线公平、G12 跨硬件混用 |
+| **FALS-34** | `CA-01` | **已被同期论文完整覆盖的协议 + 未致谢的审稿意见来源 + 按效应挑样** | ⛔ 2026-12-13 双路红队撤稿（P106 终止 / P107 取消） | 撞车 `arXiv:2610.37196`；思路源自 ICLR Sub #51955 Reviewer 3bcr 却删出处；16 任务按 `-flips` 精选（约 6.4× 富集）却称 non-cherry-picked；T=100 实为 200；PDF 留占位段 | 在审稿意见基础上立项却没查是否已有人做；选样代码直接用结果指标排序 | §14.1 撞车机制、§14.3 G5 选样排序键、G13 占位符、G15 思想来源 |
+| **FALS-35** | 流程级（5 篇 L5） | **同源自评“SAC 终审绿灯封版”系统性失效**：5/5 封版稿被独立红队击穿 | ⛔ 2026-12-13 全部解除封版 | 两路独立审计在 6 篇中各自发现论文≠代码、挑样/隐藏条件、错误定理（BENCH-04 Prop.1）、未引用直接撞车、缺 Impact Statement 等；且两路查重各漏致命撞车 | 审计者与写作者共享流程与上下文；检查“自洽”（数字=JSON）而非“真实”；按 LLM 审稿人偏好写大词定理；SHA 封版把错误锁死 | §14.4 G17 独立红队前置于封版、§14.1 双路查重取并集、§14.2 爆炸提升/饱和榜单警报、废止 §1 |
 
 ---
 
@@ -206,6 +210,30 @@
   - 在单卡小 batch（`G=12`）稀疏二值奖励下，仅 1–2 条偶然成功轨提供的策略梯度信息量远不足以约束 $3\times 10^8$ 个连续流匹配权重；无论是否消除幽灵填充维度噪声，AdamW 的逐坐标归一化都会将极低 SNR 的随机梯度放大并瞬间摧毁预训练速度场。该负结果也从反面强力印证了封版 `W2-07`（仅微调 `0.0157% / 568K` `T-Table` 在单卡稳涨 `+47.0 pp`）的底层力学必然性。
 - **未来防重犯铁律**：
   - 正式写入 [`docs/PLAYBOOK.md §13.9`](PLAYBOOK.md)（v3.5 **单卡在线 VLA-RL 参数自由度上限准则**）：凡拟在单张 GPU 小 batch（$\le 32$ rollouts/update）稀疏二值奖励下直接对 $10^8+$ 参数连续流/扩散策略做全参数 AdamW 在线 RL 的新提案，立项阶段一律按 `FALS-31` 直接否决；单卡在线 Flow-RL 必须严格限制在低维结构化流形内。
+
+---
+
+
+### FALS-32 ~ FALS-35：2026-12-13 双路独立红队审计（原 5 篇 L5 封版全部击穿）
+
+- **关联 ID**：`VLA-06`（FALS-32）、`VLA-02`（FALS-33）、`CA-01`（FALS-34）撤稿；`W2-07`、`BENCH-01`、`BENCH-04` 解除封版转 `L3_REWORK`；流程级教训记为 FALS-35。
+- **审计记录**：[`audits/2026-12-13_icml2027_red_team_report.md`](audits/2026-12-13_icml2027_red_team_report.md)（A）、[`audits/2026-12-13_icml2027_red_team_report_b.md`](audits/2026-12-13_icml2027_red_team_report_b.md)（B）、[`audits/2026-12-13_icml2027_cross_analysis.md`](audits/2026-12-13_icml2027_cross_analysis.md)（交叉）、原始子审计 [`audits/2026-12-13_icml2027_raw_A/`](audits/2026-12-13_icml2027_raw_A/)。
+- **当时为什么以为能投（乐观信号）**：
+  - 主表数字都能被 `verify_*.py` 从 JSON 精确复算，SAC 审计给出“0 缺陷 / 6 项大考全绿”；
+  - 结果看起来很强：VLA-02 “+41.3 pp, p=1e-22”、CA-01 “Clone +37.5 pp”、BENCH-04 “0/16 认证”。
+- **证伪铁证（两路独立审计共识，主审逐条复核源码/JSON）**：
+  - 4 篇 Main 各有一篇 2026 年已公开、未引用的直接撞车（2610.30735 / 2609.34599 / 2610.37196 / FreeBar 等）；
+  - 论文 ≠ 代码（VLA-02 6 处、CA-01 T=100/200、W2-07 norm_stats 16/16 实为 12/16）；
+  - 挑样或隐藏条件（CA-01 按 flips 选任务、BENCH-04 14/44 轴、BENCH-01 隐藏 `sim_vis_only`）；
+  - 错误定理（BENCH-04 Prop.1(1) 极限 <1）、错误统计（MDE 漏功效项、τ 无 CI、伪独立样本）；
+  - “爆炸提升”大多来自被削弱的基线或局部切片（PI-RTC 软窗截断、LoRA α/r=16、弱模型 SmolVLA）。
+- **误判核心**：
+  1. 查重只在立项时做一次、单路检索：本次两路审计各漏掉了致命撞车，说明单路召回不够；
+  2. 自查只验证“自洽”，没有验证“协议 = 代码、样本 = 独立、对比 = 公平”；
+  3. 把大幅提升当成好消息而不是红灯：+20 pp 以上的提升几乎都能追溯到基线、选样或截断问题；
+  4. 在已刷爆的榜单（LIBERO π0.5 ≈ 94–98%）上用 1–4 pp 差异下结论；
+  5. 写作迎合“LLM 审稿人高分特征”（多定理、大词），产出平凡恒等式包装的定理与跨篇雷同模板。
+- **未来防重犯铁律**：全部写入 [`PLAYBOOK.md §14`](PLAYBOOK.md)（v4.0）与 [`RED_TEAM_AUDIT_GATES.md`](RED_TEAM_AUDIT_GATES.md)；机器可查部分由 `scripts/audit_preflight.py` 与 `scripts/lint_repo_hygiene.py` v4 执行。
 
 ---
 
