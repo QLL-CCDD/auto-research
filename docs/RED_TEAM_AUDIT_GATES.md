@@ -8,10 +8,10 @@
 
 | 节点 | 必过门禁 | 执行者 |
 |---|---|---|
-| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation）、G22 | 立项 agent + 1 个独立检索 agent |
+| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.2 万篇顶会录用库）、G22 | 立项 agent + 1 个独立检索 agent |
 | 上卡前（Gate-A 代码审） | G1、G2、G5、G6、G8、G20、G21 + `scripts/audit_preflight.py <dir>` 无 ERROR | 写代码的 agent 自查 + 审码 agent |
 | 出结果后、写稿前 | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`） | 实验 agent，再由另一个 agent 复核 |
-| 封版前 | 全部 G1–G30；G14 重查（stage=freeze）；G17 独立红队 | **不共享上下文**的红队 agent（至少 2 路） |
+| 封版前 | 全部 G1–G32；G14 重查（stage=freeze）；G17 独立红队验真 → G31 `P-Accept` 同行锚定盲审验站位 | **不共享上下文**的红队 agent（≥2 路）+ 离线盲审插件 |
 | 截稿前 14 天内 | G14 再查（stage=pre_deadline）、G13、G16 | 红队 agent |
 
 “自动”一列：`P` = `scripts/audit_preflight.py` 会报，`L` = `scripts/lint_repo_hygiene.py` v4 会报，`—` = 需要人或 agent 判断。
@@ -50,14 +50,18 @@
 | G28 | 统计与相关量纲同构 | 严禁把原始响应相关（含公共题难度）、拟合残差相关（受和为零约束，零基线 $N_{\text{eff}}/N \approx (1+N/M)^{-1}$）与对战潜效用噪声相关（probit vs logit 链接不同）直接相比、相除算“衰减倍数”或宣称“跨生态统一常数”；`unknown/other` 兜底桶严禁当成同一亲缘家族赋权或计入同族正例 | — | BENCH-05 混用 0.440 原始相关、0.03–0.13 残差相关与 0.416 潜效用反推相关；RB2 把 64 个 `other` 当同一家族占正例对 42.9%（PR #1/#2） |
 | G29 | 聚类推断单元与严格折内嵌套 CV | 检验单元须匹配估计自由度（跨模型校准按家族×题簇聚类重抽并重拟合，对战按模型对聚类，严禁把共享同一批 $\theta$/权重的 $M$ 道题或固定首层预测的逐票重抽当 iid 刷 $p=10^{-269}$）；两阶段/堆叠 CV 必须在每个外层训练折内独立重建内层 OOF 特征，严禁复用见过外测折标签的全局 OOF | — | BENCH-05 `run_irt_r2_kish_v3:164` 逐题 $t$ 检验伪重复；`run_arena_106k_full:260` 二层斜率复用全局 `oof_diff` 跨折泄漏（PR #1/#2） |
 | G30 | 方法身份跨表锁定与禁伪“零超参” | 全文各表/图中的 `"Ours"` 必须锁定同一算法版本与同一默认配置（严禁表 1 拼 `v2`/原始值、表 2 放 `v3`）；含阈值/幂次/阻尼/轮数等设计常数的算法禁止称“零超参”，迭代法须附 $\|w^{t+1}-w^t\|_\infty$ 收敛判据、多初值测试与不动点反例核查（配合 G10），且开发期单步版、线性前身与平凡硬去重/Bonferroni 基线须同表同图全披露 | — | BENCH-05 Table 1 跨行拼 `v2` 与原始值、多代选幂次仍称零超参、固定 10 轮未收敛且 $12\times 800$ 反例存在 $\ge 3$ 个不动点、Fig.4 删去赢家 `Res_Hard_Dedup`（PR #1/#2） |
+| G31 | 同行锚定盲审与反降级合规回执（`P-Accept`） | 严禁孤立让 LLM 给自家手稿打 1–10 分自封 `Strong Accept`（消除 2.31 分跨模型宽严差与归属感讨好畸变）；在 G1–G30 法医验真 `0 ERROR` 后，锚定目标顶会前一年 $K \ge 10$ 篇同领域真录用论文（如 `ICML 2026` 6,341 篇库）执行 $M \ge 3$ 轮零泄漏离线盲排，校验 `Protocol Compliance Receipt`（`compliant=true`，禁止 Agent 私自减 $K$/$M$ 或传 `--allow-nonstandard-protocol`） | P（`run_p_accept_gate.py`） | FALS-35 同源自评孤立打高分；P-Accept Exp 1A/1B 实证孤立打分跨模型差 2.31 分且暴露归属诱发显著双向畸变 |
+| G32 | 反清晰度税与双向换位零位置偏置 | 审稿与内部盲评严禁把“排版好看的微增量换皮”判为 `champion`（分离 `fatal_flaw_severity` 一票否决风险与 `champion_strength` 力保强度）；所有成对比较（如对阵 `#2/#5/#8` 录用锚点）必须并发执行 `A vs B` 与 `B vs A` 双向正反辩护（Advocate + Skeptic），翻转计 0.5 平局以彻底消除顺序偏置 | P（`P-Accept` Stage A/C） | P-Accept v1 描述性摘要平滑掉硬伤，切为法医档案 + 双向换位对决后 AUC `0.718 → 0.822`、跨域 `0.529 → 0.804` |
 
 ## 使用方式
 
 ```bash
-python scripts/audit_preflight.py experiments/<dir>          # 单篇法医预检（ERROR 必须清零）
-python scripts/audit_preflight.py --active                   # 台账中所有活跃条目
-python scripts/lint_repo_hygiene.py                          # 仓库卫生 + Check 10/11（novelty log / manifest）
-python scripts/lint_repo_hygiene.py --strict                 # 宽限期后 / 封版前必须用 strict
+python scripts/audit_preflight.py experiments/<dir>                              # 单篇法医预检（ERROR 必须清零）
+python scripts/audit_preflight.py --active                                       # 台账中所有活跃条目
+python scripts/lint_repo_hygiene.py                                              # 仓库卫生 + Check 10/11（novelty log / manifest）
+python scripts/lint_repo_hygiene.py --strict                                     # 宽限期后 / 封版前必须用 strict
+python scripts/run_p_accept_gate.py search-peers experiments/<dir> --venue ICML  # 立项/写稿检索 ICML 2026 真录用同领域论文
+python scripts/run_p_accept_gate.py evaluate experiments/<dir> --venue ICML      # 封版前先过 preflight 再跑 P-Accept 盲审
 ```
 
 > **预检通过不等于可以封版**：`audit_preflight.py` 只能发现机器可查的问题。G2、G4、G7、G9、G16、G19 这类判断题，必须由独立红队完成（G17）。
