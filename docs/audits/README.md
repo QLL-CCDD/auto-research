@@ -39,6 +39,6 @@
 | 文件 | 内容 |
 |---|---|
 | [`2026-12-13_external_vla_noise_forensic_audit.md`](2026-12-13_external_vla_noise_forensic_audit.md) | 《冷水四问总评表》、两路对照与合并裁决、35 项四档终裁总表、梯队 A/B 7 篇法医解剖单（含主审复算附注与审计 2 补充）、梯队 C/D 核验单、arXiv API 核验与修订建议 |
-| [`2026-12-13_external_vla_noise_forensic_audit.json`](2026-12-13_external_vla_noise_forensic_audit.json) | 机读摘要（35 项逐题复算值、源码行号、撞车文献、合并裁决、167 个 arXiv 编号核验结果） |
+| [`2026-12-13_external_vla_noise_forensic_audit.json`](2026-12-13_external_vla_noise_forensic_audit.json) | 机读摘要（35 项逐题复算值、源码行号、撞车文献、合并裁决、187 个 arXiv 编号核验结果） |
 
 **结论**：有实证支撑的 `KEEP_MAIN` 0 项；`W2-14` 有条件 `KEEP_MAIN`（0 代码 0 数据）；`W2-07` 合并裁定为 `SALVAGE_TO_ROBOTICS`（新漏检撞车 `2611.26627`；升回 KEEP 的三条硬条件见报告 §〇·二）；`MISKILLED_BY_BUG` 0 项；其余 33 项 `CONFIRMED_DEAD`。两路一致建议：`FALS-31`「单卡全参必崩」降为未证实（`W2-12 P105` 带 G20 `.mean()` Bug），未改动原文。

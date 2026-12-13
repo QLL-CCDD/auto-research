@@ -18,7 +18,7 @@
 | 1 | **35 项里真实还能活几项？** | **有实证支撑的 `KEEP_MAIN`：0 项。**<br>• 有条件 `KEEP_MAIN` 1 项：`W2-14 ATGD`。查重边界干净，但仓内 **0 行代码、0 个 JSON**；台账声称的 `experiments/w214_atgd_flow/` 在 `main` 中不存在，而且 lint 因为 `is_dir()` 过滤没有报出来。<br>• `SALVAGE_TO_ROBOTICS` 1 项：`W2-07`。ICML Main 边界被三篇 2026 Q3–Q4 论文合围，附「升回 `KEEP_MAIN` 的硬条件」。<br>• `MISKILLED_BY_BUG` 0 项；`CONFIRMED_DEAD` 33 项。<br>**名义存活率 2/35 = 5.7%；有数据支撑的存活率 1/35 = 2.9%，而且是降级存活。** |
 | 2 | **共性致命病灶 Top-5？** | ① **被抢先发表**（30/35）：2026 Q2–Q4 的 arXiv/OpenReview 已发表同样的算子或结论，且规模不小于我方。<br>② **没打赢 ≤10 行的平凡基线**（28/35）：`indep_k`、3 行 Live-EMA、`h=3`、在线去均值 + Hadamard、5–10 行全空间残差 `ResiP`、固定 2 步连续流、被删掉的 ACT TE，都能打平或反超。<br>③ **物理/机制前提不成立**（13/35）：所假定的坍缩/盲区/捷径在强基座上并不存在，例如 π0.5 对本体扰动原生免疫、1-NFE 不崩、位置记忆在第三视角而非盲眼分支。<br>④ **论文与代码不一致**（12/35）：常数、公式分支、步数上限、分位数与实际 runner 对不上。<br>⑤ **基线被打残 / 人为制造悬崖**（11/35）：α/r 膨胀、LR 不扫、软窗截断、只给自家方法离线数据与预热、KL `.mean()` 压死 PPO clip、eager FP32 造出延迟悬崖。 |
 | 3 | **有没有被低级 Bug 冤杀的真金子？** | **没有可判 `MISKILLED_BY_BUG` 的题。** 两路共查出 6 处「Bug 污染了死刑证据」，但每题都另有无 Bug 的致死证据，因此不翻案：<br>• `W2-12 P105`：`run_p105_w212_ao_flow_pilot.py:L759,L1064` 用了 `.mean(dim=(1,2))`。**由此 `FALS-31` 的「单卡全参 Flow-RL 必崩」降为未证实。**<br>• `VAL-02` Stage 3b SAC：`L135-145` 用标量门控替代了 `eigh` 投影；`L139,L190,L264` 相对坐标没更新、门控未设种子。<br>• `VAL-01`：`run_stage3:L366` 删掉了 RACE 的累积项；`run_stage4:L542` 在 `t_c=1` 处奇异；汇总表隐藏了 `mlp_iso_jac`。<br>• `CA-03:L108`：尾部复制末步噪声，导致相关系数 0.9025，与其自身定理 1 矛盾。<br>• `BD-02:L455/L195`：离线库没加外参偏移，共形门控反向锁死。<br>• `W2-09`：源码已从 git 历史中删除，无法复核。 |
-| 4 | **有没有意外的可打捞发现？** | ① **审计 2 漏掉、审计 1 查出的撞车文** `arXiv:2611.26627`（*RL Post-Training in Diffusion Transformers Is Activation Steering*，2026-11-19）：冻结 DiT，只加输入无关的块输出转向向量，在线 RL 就超过了权重 LoRA。仓库里的 `novelty_audit_log.json` 也没有收录它。这篇论文是 `W2-07` 由 KEEP 改判 SALVAGE 的决定性证据。<br>② `W2-07` 新加固的 Step 2（两路独立发现）：`Span25` 存在 **150.8× 的有效步长饥饿**；`.sh` 有三处失配（100 步 / 15 iter / 2 档 LR）；epoch-0 时 clip 不生效。<br>③ `W2-07` 唯一没被抢先的资产：**`P92A` 径向能量幻象（91.5%）vs 正交核 \(\Delta T_\perp\)（2.7–8.0%）的反转**，17% vs 55–56%，\(p\le1.4\times10^{-8}\)。另外，adaRMS 单通道 shift 只有 27%，三通道合起来 73%，这是对 2611.26627 的部分切割证据。<br>④ 治理层：lint `L316` 存在盲区；两路都独立发现台账把 T2I 论文 `2610.04980` 误归为机器人近邻；两路共引的 167 个 arXiv 编号经官方 API 核实全部存在，审计 2 把 `2605.28803` 记成「Ω-QVLA」，API 标题实为 *HoloQ-VLA*，已纠正。 |
+| 4 | **有没有意外的可打捞发现？** | ① **审计 2 漏掉、审计 1 查出的撞车文** `arXiv:2611.26627`（*RL Post-Training in Diffusion Transformers Is Activation Steering*，2026-11-19）：冻结 DiT，只加输入无关的块输出转向向量，在线 RL 就超过了权重 LoRA。仓库里的 `novelty_audit_log.json` 也没有收录它。这篇论文是 `W2-07` 由 KEEP 改判 SALVAGE 的决定性证据。<br>② `W2-07` 新加固的 Step 2（两路独立发现）：`Span25` 存在 **150.8× 的有效步长饥饿**；`.sh` 有三处失配（100 步 / 15 iter / 2 档 LR）；epoch-0 时 clip 不生效。<br>③ `W2-07` 唯一没被抢先的资产：**`P92A` 径向能量幻象（91.5%）vs 正交核 \(\Delta T_\perp\)（2.7–8.0%）的反转**，17% vs 55–56%，\(p\le1.4\times10^{-8}\)。另外，adaRMS 单通道 shift 只有 27%，三通道合起来 73%，这是对 2611.26627 的部分切割证据。<br>④ 治理层：lint `L316` 存在盲区；两路都独立发现台账把 T2I 论文 `2610.04980` 误归为机器人近邻；报告中出现的全部 187 个 arXiv 编号（两路引用并集 167 个，加正文另见 20 个）经官方 API 核实全部存在，审计 2 把 `2605.28803` 记成「Ω-QVLA」，API 标题实为 *HoloQ-VLA*，已纠正。 |
 
 ---
 
@@ -1452,7 +1452,7 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 #### 二、关键源码行号核查
 
 - `run_d3_stein_dare_3d_pilot.py:L667-682, L779-809`：**致命数据双标作弊（非冤杀 Bug）**——仅当 `method in ("bptt_flow_ql", "static_awr_o2o", "stein_dare_o2o")` 时才将 150 条全成功专家演示写入 `off_buf` 并跑 250 步 Critic TD 预热，且训练期 50/50 混采 `on_buf + off_buf`；而强对照 `dsrl_sac` 与 `resip_sac` 既无 `off_buf` 演示（稀疏 0/1 奖励冷启极不利），也无 Critic 预热（`L781` 纯采 `on_buf`）。
-- `run_d3_stein_dare_3d_pilot.py:L100, L490-492, L899-901`：全片仅在低维 state 空间 `RoboMimic (square/can)` 上重训轻量 MLP `FlowChunkPolicy (hidden=512)`，无任何 `>=3B` 预训练 VLA 基座；且在 3B+ `Pi0.5` 单卡稀疏流 RL 下 `FALS-31` 已证明全参微调 1–3 步即归零坍缩。
+- `run_d3_stein_dare_3d_pilot.py:L100, L490-492, L899-901`：全片仅在低维 state 空间 `RoboMimic (square/can)` 上重训轻量 MLP `FlowChunkPolicy (hidden=512)`，无任何 `>=3B` 预训练 VLA 基座。（注：原止损引用的 `FALS-31`「单卡全参 1–3 步即坍缩」证据因 `W2-12 P105` 含 G20 `.mean()` Bug 已降为未证实，不再作为本题论据；本题仍由缺 `>=3B` 基座、只给己方 150 条演示与预热、算子未实现及重度撞车独立判死。）
 - `run_d3_stein_dare_3d_pilot.py:L195-208, L266-289`：**方法↔公式严重脱节（G2）**——`batch_d:L131` 写逆流重构残差，源码 `L204-205` 实写 $v_{\text{ref}}(0.5a, 0.5)$（隐含 $z=0$ 单峰假设，多模态下必失真）；`L266-288` 实为确定性单位梯度上升 + AWR 回归，未实现 `RFM` Stein 算子；且 `L280` 注释写回退 `a_ref_det`，`L281` 代码却混回批次采样 `act_norm_b`。
 - `run_d3_stein_dare_3d_pilot.py:L943-946`：`batch_d:L137` 要求胜 `Frozen >= +10 pp`、胜 `max(DSRL, ResiP) >= +7 pp`，`L946` 放水至 `+7 pp` 与 `> 0 pp`，且未检 `static_awr_o2o` 与 `bptt_flow_ql`。
 
@@ -1745,7 +1745,7 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 
 #### 终裁与指控复核
 - **终裁**：🔴 **`CONFIRMED_DEAD`**（confidence: `high`），无误杀。
-- **控方复核**：`PSS (2609.33765)` 撞车 + 宿主 `VAL-02` 实测败于 `ResiP`（`FALS-14`）+ `FALS-31`（单卡稀疏全参坍缩）三项控方核心指控**全部成立**；仅修正台账中将 T2I 论文 `APO (2610.04980)` 并列为机器人近邻的轻微误归类，去掉后仍被 `PSS` 与 `RetraQ` 及 `FALS-14` 彻底判死。
+- **控方复核**：`PSS (2609.33765)` 撞车 + 宿主 `VAL-02` 实测败于 `ResiP`（`FALS-14`）两项核心死刑指控成立；关联引用的 `FALS-31`（单卡稀疏全参坍缩）因 `W2-12 P105` 含 G20 `.mean()` Bug 降为未证实，不影响本题判死；仅修正台账中将 T2I 论文 `APO (2610.04980)` 并列为机器人近邻的轻微误归类，去掉后仍被 `PSS` 与 `RetraQ` 及 `FALS-14` 彻底判死。
 
 #### 审计 2 补充（REF-08）
 
@@ -1821,7 +1821,7 @@ Postmortem JSON 记录了 11 组对比：零校准在线按 chunk/token 维去�
 
 ## 附录 A：引用文献 arXiv 官方 API 批量核验
 
-审计 1 把 35 份分区 JSON 中全部 `collisions` 的 arXiv 编号（共 154 个）用 `export.arxiv.org/api/query?id_list=` 批量回查：**154 / 154 存在**，审计员所写标题与 API 标题的词重叠率均 ≥30%，没有张冠李戴。审计 2 报告中出现、但审计 1 未引用的另 13 个编号也已回查，**全部存在**。并集共 167 个。下表只列四档判定直接依赖的关键撞车文：
+审计 1 把 35 份分区 JSON 中全部 `collisions` 的 arXiv 编号（共 154 个）用 `export.arxiv.org/api/query?id_list=` 批量回查：**154 / 154 存在**，审计员所写标题与 API 标题的词重叠率均 ≥30%，没有张冠李戴。审计 2 报告中出现、但审计 1 未引用的另 13 个编号也已回查，**全部存在**。并集共 167 个；审计 2 复核时又从正文多编号单元格里抽出 20 个未进入 `collisions` 字段的编号，审计 1 回查后也全部存在。**全报告共 187 个 arXiv 编号，全部真实存在。**下表只列四档判定直接依赖的关键撞车文：
 
 | arXiv | API 标题 | 发布 | 涉及课题 |
 |---|---|---|---|

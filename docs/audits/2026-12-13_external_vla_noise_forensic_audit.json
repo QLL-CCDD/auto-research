@@ -88,6 +88,26 @@
       "id": "VAL-02",
       "evidence": "run_stage3b_sac_3d.py:L135-145 eigh projection replaced by scalar gate; L264/L330/L346 .mean() regulariser",
       "consequence": "Stage 3b SAC numbers unreliable; verdict stands on Stage 3 PPO (correct eigh) + ResiP dominance + collisions"
+    },
+    {
+      "id": "VAL-01",
+      "evidence": "run_stage3_robomimic_3d.py:L366 race_exact drops RACE accumulation/dead zone; run_stage4_visuomotor_extforce.py:L542 t_c=1 singularity; mlp_iso_jac kept in raw_records but hidden in summary [audit2]",
+      "consequence": "DRG/TRS evidence partly propped by crippled mlp_iso_jac; verdict stands on 5-seed n.s. gains + MSFM/CDPs/RACE collisions"
+    },
+    {
+      "id": "CA-03",
+      "evidence": "run_p100_ca03_momentum_pilot.py:L108 tail slots copy last noise (base[keep:] = z_prev[-1:]), intra-chunk correlation 0.9025 contradicts own Theorem 1",
+      "consequence": "theory self-contradicted; verdict stands on Pi0.5 no-collapse premise failure + post-hoc task selection + collisions"
+    },
+    {
+      "id": "BD-02",
+      "evidence": "run_d3_stein_dare_3d_pilot.py:L455 offline buffer misses +2.5cm offset of L882; L195 unshifted ref_flow conformal gate; L667-682/L779-809 offline data & critic warmup only for own method [audit1+audit2]",
+      "consequence": "comparison invalid both ways; verdict stands on no >=3B VLA + operator not implemented + RFM/DARE/FQL collisions"
+    },
+    {
+      "id": "W2-09",
+      "evidence": "run_p97_w209_homo_rms_pilot.py deleted before commit; absent from git history",
+      "consequence": "not re-computable from source; verdict stands on Veto-1 (online mean-centering + Hadamard beats method) + collisions"
     }
   ],
   "surprise_findings": [
@@ -96,7 +116,7 @@
     "W2-07 only unscooped asset: P92A radial-energy mirage vs orthogonal core reversal (17% vs 55-56%); adaRMS shift-only 27% vs 3-channel 73% is partial evidence against 2611.26627",
     "lint_repo_hygiene.py:L316 is_dir() silently skips unregistered active dirs (W2-14 ghost directory) [audit2]",
     "audit2 labelled 2605.28803 as Omega-QVLA; API title is HoloQ-VLA",
-    "All 167 cited arXiv IDs (union of both audits) verified to exist via arXiv API"
+    "All 187 arXiv IDs in the report (union of both audits + report body) verified to exist via arXiv API"
   ],
   "lead_independent_recompute": {
     "W2-07_P110": [
@@ -4923,7 +4943,7 @@
         "\"RetraQ\" OR \"Latent Policy Steering through One-Step Flow Policies\" OR \"DLSRL\" OR \"ProAct\" reinforcement learning robot",
         "\"High-dimensional noise\" \"anisotropic\" \"Principal Steering Subspaces\" OR \"2609.33765\""
       ],
-      "prior_charges_review": "PSS (2609.33765) 撞车、宿主 VAL-02 被 ResiP 击败 (FALS-14) 与 FALS-31 均成立；唯一纠偏是台账曾把 T2I 论文 APO (2610.04980) 视为近邻，实际其领域不同，但剔除后仍被 PSS 与 RetraQ 及 FALS-14 彻底判死。",
+      "prior_charges_review": "PSS (2609.33765) 撞车、宿主 VAL-02 被 ResiP 击败 (FALS-14) 两项成立；FALS-31 随 W2-12 P105 的 G20 .mean() Bug 降为未证实（不影响判死）；唯一纠偏是台账曾把 T2I 论文 APO (2610.04980) 视为近邻，实际其领域不同，但剔除后仍被 PSS 与 RetraQ 及 FALS-14 彻底判死。",
       "salvage_plan": "",
       "miskill_bug_evidence": "",
       "explosive_gain_flags": [],
@@ -6583,6 +6603,146 @@
       "exists": true,
       "cited_by": [],
       "source": "audit2"
+    },
+    "2304.06648": {
+      "title": "DiffFit: Unlocking Transferability of Large Diffusion Models via Simple Parameter-Efficient Fine-Tuning",
+      "published": "2023-04-13",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2505.11711": {
+      "title": "Reinforcement Learning Finetunes Small Subnetworks in Large Language Models",
+      "published": "2025-05-16",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2506.17811": {
+      "title": "RoboMonkey: Scaling Test-Time Sampling and Verification for Vision-Language-Action Models",
+      "published": "2025-06-21",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2507.05964": {
+      "title": "T-LoRA: Single Image Diffusion Model Customization Without Overfitting",
+      "published": "2025-07-08",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2510.01068": {
+      "title": "Compose Your Policies! Improving Diffusion-based or Flow-based Robot Policies via Test-time Distribution-level Composition",
+      "published": "2025-10-01",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2512.01809": {
+      "title": "Much Ado About Noising: Dispelling the Myths of Generative Robotic Control",
+      "published": "2025-12-01",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2601.23087": {
+      "title": "CoLA-Flow Policy: Temporally Coherent Imitation Learning via Continuous Latent Action Flow Matching for Robotic Manipulation",
+      "published": "2026-01-30",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2602.01599": {
+      "title": "The Multiple Ticket Hypothesis: Random Sparse Subnetworks Suffice for RLVR",
+      "published": "2026-02-02",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2602.02481": {
+      "title": "Flow Policy Gradients for Robot Control",
+      "published": "2026-02-02",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2604.15521": {
+      "title": "Frequency-Aware Flow Matching for High-Quality Image Generation",
+      "published": "2026-04-16",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2605.01653": {
+      "title": "SteeringDiffusion: A Bottlenecked Activation Control Interface for Diffusion Models",
+      "published": "2026-05-03",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2605.12379": {
+      "title": "Discrete Flow Matching for Offline-to-Online Reinforcement Learning",
+      "published": "2026-05-12",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2606.30934": {
+      "title": "Quality-Aware Modulation for Diffusion Transformers",
+      "published": "2026-06-29",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2607.17898": {
+      "title": "Manifold-Guided Motion Planning for Tight Assemblies",
+      "published": "2026-07-20",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2607.28760": {
+      "title": "WaiT for the Signal: Simple Frequency-Aware Flow-Matching",
+      "published": "2026-07-30",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2610.32602": {
+      "title": "Trajectory Matching: Discrete Flow Matching with Structured Actions",
+      "published": "2026-10-23",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2611.04987": {
+      "title": "ZEMA: confidence-calibrated signed descent with only one state",
+      "published": "2026-11-03",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2611.25980": {
+      "title": "Learning What Actions Change: Action Effect Matching for Dynamics-Faithful World Models",
+      "published": "2026-11-19",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2611.33398": {
+      "title": "Best-of-$N$ Test-Time Steering Can Lead to Reward Hacking in Vision-Language-Action Models",
+      "published": "2026-11-24",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
+    },
+    "2612.10781": {
+      "title": "The Illusion of Success: Why Valid Demonstrations Break Visuomotor Policies",
+      "published": "2026-12-07",
+      "exists": true,
+      "cited_by": [],
+      "source": "report_body"
     }
   },
   "non_arxiv_refs": [
