@@ -78,9 +78,10 @@
 }
 ```
 
-**自动化 Lint 强拦截条件（任一触发即 `LINT_FAIL`）**：
+**自动化 Lint 强拦截条件（与 `scripts/lint_repo_hygiene.py` v4 & `scripts/audit_preflight.py` 对齐）**：
 - `stage` 取值须为 `{"ideation", "gateA", "freeze", "pre_deadline"}`；
-- 缺少 `novelty_audit_log.json`，或在 `freeze` / `pre_deadline` 阶段 `date` 距今 **超过 14 天**；
+- **过渡宽限期（`NOVELTY_GRACE_UNTIL = 2026-12-16`）**：为不卡死存量在研条目补录，`2026-12-16`（含）前常规 `lint_repo_hygiene.py` 对**缺失** `novelty_audit_log.json` / `audit_manifest.json` 报 `WARN`；但**凡已存在但不合规的文件立即 `LINT_FAIL`**，且执行 `audit_preflight.py`、`lint_repo_hygiene.py --strict` 或过了 `2026-12-16` 后缺失文件一律硬拦截 `LINT_FAIL`；
+- `freeze` / `pre_deadline` 阶段 `date` 距今 **超过 14 天**；
 - `len(searchers) < 2`，或所有 searcher 的 `queries` 总数 `< 10`；
 - `hits` 中存在任意 `overlap_level == "high"` 且 `cited == false`；
 - `openreview_attribution_clean != true` 或 `verdict == "RED"`。
@@ -168,7 +169,8 @@
 }
 ```
 
-**自动化告警与拦截规则**：
+**自动化告警与拦截规则（缺失文件同适用 `2026-12-16` 过渡宽限；存在不合规、`--strict` 或 `audit_preflight.py` 一律立即 `FAIL`）**：
+- `audit_preflight.py` 会按 `json_keys` 从原始 `json_path` 实际重算 `baseline_sr` 与 `method_sr`（不轻信手填数字），布尔标记仅作声明并需附非空核查说明；
 - 若任意 `headline` 满足 `method_sr - baseline_sr >= 20.0` 或 `(baseline_sr > 0 and method_sr / baseline_sr >= 2.0)` 或 `baseline_sr < 20.0`：必须满足 `explosive_gain_cleared == true` 且 `explosive_gain_checklist_note` 非空，否则触发 **`EXPLOSIVE_GAIN_HOLD`** 拦截；
 - 若任意 `headline` 满足 `baseline_sr >= 85.0`：判定为饱和榜单，必须满足 `saturated_guard_cleared == true` 且 `unsaturated_companion_benchmark` 指向 `25%–75%` 有效分辨区的真实伴随基准，否则拦截；
 - 若 `benchmark` 含 `RoboDojo` 或 `kl_reduction_mode == "mean"` 或 `deterministic_seed_invariance_verified == false`：直接 `LINT_FAIL`；
