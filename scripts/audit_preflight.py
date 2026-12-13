@@ -1,0 +1,384 @@
+#!/usr/bin/env python3
+"""
+audit_preflight.py — paper-level forensic preflight (PLAYBOOK §14 v4.0, RED_TEAM_AUDIT_GATES.md).
+
+Born from the 2026-12-13 dual red-team audit, where 5/5 "sealed" ICML drafts were broken by issues that a
+script can flag in seconds: paper constants != run config, outcome-sorted task selection, re-used initial
+states, `.mean()` log-prob reduction, false boolean checks hidden in result JSON, placeholders / internal
+code names in the PDF, missing Impact Statement, uncited high-overlap prior work, and unexplained
+"12% -> 92%"-style gains or saturated-benchmark claims.
+
+It is a *triage* tool: ERROR = must fix before Gate-A / freeze; WARN = a human/agent must look and write the
+answer into the experiment log. Passing it does NOT replace the independent red-team audit (G17).
+
+Usage:
+  python scripts/audit_preflight.py experiments/w207_rl_anatomy            # one idea dir
+  python scripts/audit_preflight.py --active                              # all active ideas in the ledger
+  python scripts/audit_preflight.py <dir> --json report.json              # machine-readable report
+Exit code 1 if any ERROR.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LEDGER = ROOT / "docs" / "ideas" / "master_idea_ledger.json"
+ACTIVE_STATUSES = {"RED_TEAM_REWORK_MAIN", "RED_TEAM_MERGE_POSITION", "L1_STAGED", "PILOT_PASS_ACTIVE",
+                   "STAGED_OFFLINE_PREP", "CODING_TIER1_AUDIT_PENDING"}
+
+# thresholds — keep in sync with docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md §2–§4
+EXPLOSIVE_DELTA_PP = 20.0
+EXPLOSIVE_RATIO = 2.0
+WEAK_BASELINE_PP = 20.0
+SATURATED_PP = 85.0
+NOVELTY_MAX_AGE_DAYS = 14
+NOVELTY_MIN_SEARCHERS = 2
+NOVELTY_MIN_QUERIES = 10
+VALUE_TOL = 0.06  # pp tolerance when recomputing manifest numbers from JSON
+
+PDF_FORBIDDEN = [
+    (r"\bPending\b", "placeholder 'Pending'"),
+    (r"auto-populated|upon completion of the ongoing|\bTODO\b|\bFIXME\b|\?\?", "unfinished-text placeholder"),
+    (r"\b[\w\-]+\.py\b", "script filename printed in PDF"),
+    (r"verified_\w+\.json", "internal verification file printed in PDF"),
+    (r"\b(?:tab|fig|app|sec|eq):[A-Za-z_ ]{3,}", "raw LaTeX label printed in PDF"),
+    (r"\bGate[ \-]?[AB]\b|\bgateB\b|\bP\d{2,3}[a-z]?\b(?=[\s,.;)])", "internal pipeline/job code name"),
+    (r"C:\\\\Users|/home/\w+/|/root/", "local filesystem path"),
+    (r"\b(?:VLA|BENCH|CA|W2|REF|WILD)-\d{2}\b|idea\d{2}_", "internal idea ID"),
+]
+SELECTION_KEY_RX = re.compile(r"sorted\([^)]*key\s*=\s*lambda[^\n]*(flip|success|sr|gain|delta|tau|score|err|fail)", re.I)
+INIT_REUSE_RX = re.compile(r"inits?\s*\[\s*\w+\s*%\s*len\(|init_states?\s*\[\s*\w+\s*%")
+LOGPROB_MEAN_RX = re.compile(r"(log_?prob|lp_full|logp)[^\n]*\.mean\(\s*dim\s*=\s*\(?\s*[12]", re.I)
+WIN_PATH_RX = re.compile(r"[A-Z]:\\\\Users\\\\|r\"[A-Z]:\\\\")
+LORA_RX = re.compile(r"lora_alpha\s*[:=]\s*(?:float\s*=\s*)?([\d.]+)")
+RANK_RX = re.compile(r"(?:mlp_rank|attn_rank|rank)\s*=\s*(\d+)")
+CHERRY_CLAIM_RX = re.compile(r"non[- ]?cherry[- ]?pick|pre[- ]?registered|without cherry[- ]?picking", re.I)
+THEOREM_CLAIM_RX = re.compile(r"\b(?:we )?prove (two|three|four|five|six) (?:theorems|propositions)", re.I)
+NUMWORD = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+BOOL_FLAG_RX = re.compile(r"(match|passed|_ok$|exact|verified|consistent|identical)", re.I)
+STEPCAP_TEX_RX = re.compile(r"(?:max[_\\ ]*steps|step caps?|horizon|\$?T\s*=\s*)\D{0,40}?(\d{2,4})", re.I)
+
+
+class Report:
+    def __init__(self, target: str):
+        self.target = target
+        self.errors: list[str] = []
+        self.warns: list[str] = []
+        self.info: list[str] = []
+
+    def e(self, gate: str, msg: str):
+        self.errors.append(f"[{gate}] {msg}")
+
+    def w(self, gate: str, msg: str):
+        self.warns.append(f"[{gate}] {msg}")
+
+    def i(self, msg: str):
+        self.info.append(msg)
+
+
+def rel(p: Path) -> str:
+    try:
+        return p.relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(p)
+
+
+def sh(cmd: list[str]) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=120).stdout
+    except Exception:
+        return ""
+
+
+def dotget(obj, path: str):
+    cur = obj
+    for part in path.split("."):
+        if isinstance(cur, list):
+            cur = cur[int(part)]
+        elif isinstance(cur, dict):
+            cur = cur[part]
+        else:
+            raise KeyError(path)
+    return cur
+
+
+# ---------------------------------------------------------------- manuscript (G13, G10, G5-claim)
+def check_manuscript(mdir: Path, r: Report):
+    tex = mdir / "main.tex"
+    pdf = mdir / "main.pdf"
+    if tex.exists():
+        t = tex.read_text(encoding="utf-8", errors="replace")
+        m = THEOREM_CLAIM_RX.search(t)
+        if m:
+            claimed = NUMWORD[m.group(1).lower()]
+            actual = len(re.findall(r"\\begin\{(theorem|proposition)\}", t))
+            if actual != claimed:
+                r.e("G10", f"{rel(tex)} claims to prove {claimed} theorems/propositions but defines {actual}")
+        if CHERRY_CLAIM_RX.search(t):
+            r.w("G5", f"{rel(tex)} claims 'pre-registered / non-cherry-picked' selection — the selection code must not sort by outcomes (see code scan)")
+        if "Impact Statement" not in t and "impact statement" not in t.lower():
+            r.e("G13", f"{rel(tex)} has no Impact Statement section (mandatory at ICML)")
+        if re.search(r"\\usepackage(\[[^\]]*\])?\{icml20(2[0-6])\}", t):
+            r.w("G13", f"{rel(tex)} still uses an old ICML style file (replace with the target-year sty before submission)")
+        for lab in re.findall(r"\\texttt\{(tab|fig|app)[:_][^}]*\}", t):
+            r.e("G13", f"{rel(tex)} prints a raw label inside \\texttt{{}} ({lab}:...)")
+    if not pdf.exists():
+        return
+    info = sh(["pdfinfo", str(pdf)])
+    pages = int(re.search(r"Pages:\s+(\d+)", info).group(1)) if re.search(r"Pages:\s+(\d+)", info) else 0
+    full = sh(["pdftotext", "-layout", str(pdf), "-"])
+    page_txt = full.split("\f")
+    raw_pages = sh(["pdftotext", str(pdf), "-"]).split("\f")  # reading order: headings sit on their own line
+    ref_page = imp_page = None
+    for idx, ptxt in enumerate(raw_pages, 1):
+        if imp_page is None and re.search(r"(?:^|\n)\s*(?:[A-Z0-9.]+\s+)?Impact Statement\s*\n", ptxt):
+            imp_page = idx
+        if ref_page is None and re.search(r"(?:^|\n)\s*References\s*\n", ptxt):
+            ref_page = idx
+    end_body = min([p for p in (imp_page, ref_page) if p] or [pages])
+    r.i(f"{rel(pdf)}: {pages} pages; Impact Statement starts p{imp_page}; References start p{ref_page}")
+    if imp_page is None:
+        r.e("G13", f"{rel(pdf)}: no 'Impact Statement' heading found in PDF")
+    if end_body and end_body > 9:
+        r.e("G13", f"{rel(pdf)}: main body appears to run past page 8 (first of Impact/References on p{end_body})")
+    elif end_body == 9:
+        r.w("G13", f"{rel(pdf)}: Impact/References start on p9 — confirm main text ends on p8")
+    body = "\n".join(page_txt[: max(1, end_body)])
+    for rx, why in PDF_FORBIDDEN:
+        hits = sorted(set(m.group(0) for m in re.finditer(rx, body)))
+        hits = [h for h in hits if h not in ("e.g.", "i.e.")]
+        if hits:
+            r.w("G13", f"{rel(pdf)}: {why}: {', '.join(hits[:6])}{' …' if len(hits) > 6 else ''}")
+    if re.search(r"ICML 2026|International Conference on Machine Learning 2026", info + full[:3000]):
+        r.w("G13", f"{rel(pdf)}: PDF metadata/header still says ICML 2026")
+
+
+# ---------------------------------------------------------------- code (G5, G6, G8, G20, G21)
+def check_code(idir: Path, r: Report):
+    for py in sorted(idir.rglob("*.py")):
+        if any(part in ("__pycache__", "manuscript_neurips2027") for part in py.parts):
+            continue
+        txt = py.read_text(encoding="utf-8", errors="replace")
+        lines = txt.splitlines()
+        for ln, line in enumerate(lines, 1):
+            if SELECTION_KEY_RX.search(line):
+                r.w("G5", f"{rel(py)}:{ln} subset/panel selection sorted by an outcome-like key — not 'unbiased'; use full set or seeded random sampling")
+            if INIT_REUSE_RX.search(line):
+                r.w("G6", f"{rel(py)}:{ln} initial states indexed modulo len(inits) — check unique init states per seed (pseudo-replication)")
+            if LOGPROB_MEAN_RX.search(line):
+                r.e("G20", f"{rel(py)}:{ln} log-prob reduced with .mean over action dims — joint log-prob/KL must use .sum (KL shrinks by D^2, clip disabled)")
+            if WIN_PATH_RX.search(line):
+                r.w("G21", f"{rel(py)}:{ln} hard-coded Windows user path — clean-clone reproduction will fail")
+        alphas = [float(a) for a in LORA_RX.findall(txt)]
+        ranks = [int(x) for x in RANK_RX.findall(txt) if int(x) > 0]
+        if alphas and ranks and max(alphas) / min(ranks) > 2.0:
+            r.w("G8", f"{rel(py)} LoRA alpha/rank up to {max(alphas)/min(ranks):.0f}x — compare at alpha=rank with an LR sweep before calling the baseline weak")
+
+
+# ---------------------------------------------------------------- results JSON (G3, G1)
+def walk_bools(obj, path="", out=None):
+    out = [] if out is None else out
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            p = f"{path}.{k}" if path else k
+            if isinstance(v, bool) and v is False and BOOL_FLAG_RX.search(k):
+                out.append(p)
+            elif isinstance(v, (dict, list)):
+                walk_bools(v, p, out)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj[:2000]):
+            walk_bools(v, f"{path}[{i}]", out)
+    return out
+
+
+def collect_key_values(obj, key: str, out: set):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == key and isinstance(v, (int, float)) and not isinstance(v, bool):
+                out.add(v)
+            elif isinstance(v, (dict, list)):
+                collect_key_values(v, key, out)
+    elif isinstance(obj, list):
+        for v in obj[:500]:
+            collect_key_values(v, key, out)
+
+
+def check_results(idir: Path, r: Report, tex_paths: list[Path]):
+    max_steps_vals: set = set()
+    for js in sorted(idir.rglob("*.json")):
+        if "results" not in js.parts and not js.parent.name.startswith("results"):
+            continue
+        try:
+            d = json.loads(js.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        falses = walk_bools(d)
+        if falses:
+            r.w("G3", f"{rel(js)} has False check flags: {', '.join(falses[:5])}{' …' if len(falses) > 5 else ''} — the paper may not claim 'all passed'")
+        collect_key_values(d, "max_steps", max_steps_vals)
+    if max_steps_vals and tex_paths:
+        for tex in tex_paths:
+            t = tex.read_text(encoding="utf-8", errors="replace")
+            claimed = {int(x) for x in STEPCAP_TEX_RX.findall(t) if 20 <= int(x) <= 5000}
+            if claimed and not (claimed & {int(v) for v in max_steps_vals}):
+                r.w("G1", f"{rel(tex)} mentions step caps/horizons {sorted(claimed)} but result JSON max_steps = {sorted(max_steps_vals)} — verify every protocol constant against run config")
+            elif claimed - {int(v) for v in max_steps_vals}:
+                r.i(f"{rel(tex)} step-like constants {sorted(claimed)} vs JSON max_steps {sorted(max_steps_vals)} (manual check)")
+
+
+# ---------------------------------------------------------------- audit_manifest.json (G24, G25, G20, G6)
+def check_manifest(idir: Path, r: Report, required: bool):
+    mp = idir / "audit_manifest.json"
+    if not mp.exists():
+        (r.e if required else r.w)("G24", f"{rel(idir)} has no audit_manifest.json (headline numbers + explosive/saturated guards, protocol §4)")
+        return
+    try:
+        m = json.loads(mp.read_text(encoding="utf-8"))
+    except Exception as ex:
+        r.e("G24", f"{rel(mp)} unreadable: {ex}")
+        return
+    if m.get("kl_reduction_mode") == "mean":
+        r.e("G20", f"{rel(mp)} kl_reduction_mode == 'mean'")
+    if m.get("deterministic_seed_invariance_verified") is False:
+        r.e("G6", f"{rel(mp)} deterministic_seed_invariance_verified == false")
+    for h in m.get("headlines", []):
+        name = h.get("name", "?")
+        b, x = h.get("baseline_sr"), h.get("method_sr")
+        if "robodojo" in str(h.get("benchmark", "")).lower():
+            r.e("G22", f"{rel(mp)} headline '{name}' uses RoboDojo (banned)")
+        # recompute from JSON — booleans in the manifest are claims, numbers must be reproducible
+        jp, keys = h.get("json_path"), h.get("json_keys", {})
+        if jp and keys:
+            try:
+                d = json.loads((ROOT / jp).read_text(encoding="utf-8"))
+                for role, declared in (("baseline", b), ("method", x)):
+                    if role in keys:
+                        val = float(dotget(d, keys[role]))
+                        if declared is not None and abs(val - float(declared)) > VALUE_TOL:
+                            r.e("G1", f"{rel(mp)} '{name}': declared {role}_sr={declared} but {jp}:{keys[role]} = {val}")
+            except Exception as ex:
+                r.e("G1", f"{rel(mp)} '{name}': cannot recompute from {jp} ({ex})")
+        else:
+            r.w("G1", f"{rel(mp)} '{name}': no json_path/json_keys — number not machine-verifiable")
+        if b is None or x is None:
+            continue
+        b, x = float(b), float(x)
+        explosive = (x - b >= EXPLOSIVE_DELTA_PP) or (b > 0 and x / b >= EXPLOSIVE_RATIO) or (b < WEAK_BASELINE_PP)
+        if explosive and not (h.get("explosive_gain_cleared") and str(h.get("explosive_gain_checklist_note", "")).strip()):
+            r.e("G24", f"{rel(mp)} '{name}': EXPLOSIVE_GAIN_HOLD ({b:.1f}% -> {x:.1f}%) — run the 7-step checklist and record it")
+        elif explosive:
+            r.w("G24", f"{rel(mp)} '{name}': explosive gain {b:.1f}% -> {x:.1f}% marked cleared — a second agent must re-check the note")
+        if b >= SATURATED_PP and not (h.get("saturated_guard_cleared") and str(h.get("unsaturated_companion_benchmark", "")).strip()):
+            r.e("G25", f"{rel(mp)} '{name}': baseline {b:.1f}% is a saturated benchmark — needs an unsaturated companion benchmark")
+        n, uniq = h.get("n"), h.get("unique_init_states")
+        if n and uniq and uniq < 0.5 * n:
+            r.w("G6", f"{rel(mp)} '{name}': n={n} but only {uniq} unique initial states — report effective n, cluster CIs")
+
+
+# ---------------------------------------------------------------- novelty_audit_log.json (G14/G18)
+def check_novelty(idir: Path, r: Report, required: bool):
+    lp = idir / "novelty_audit_log.json"
+    if not lp.exists():
+        (r.e if required else r.w)("G18", f"{rel(idir)} has no novelty_audit_log.json (dual-path collision search, protocol §1)")
+        return
+    try:
+        raw = json.loads(lp.read_text(encoding="utf-8"))
+    except Exception as ex:
+        r.e("G18", f"{rel(lp)} unreadable: {ex}")
+        return
+    entries = raw if isinstance(raw, list) else raw.get("entries", [raw])
+    last = entries[-1] if entries else {}
+    if last.get("stage") not in ("ideation", "gateA", "freeze", "pre_deadline"):
+        r.e("G18", f"{rel(lp)} invalid stage {last.get('stage')!r}")
+    try:
+        age = (dt.date.today() - dt.date.fromisoformat(str(last.get("date"))[:10])).days
+    except Exception:
+        age = 10**6
+    if age > NOVELTY_MAX_AGE_DAYS:
+        (r.e if last.get("stage") in ("freeze", "pre_deadline") else r.w)("G14", f"{rel(lp)} last search is {age} days old")
+    s = last.get("searchers", [])
+    nq = sum(len(x.get("queries", [])) for x in s)
+    if len(s) < NOVELTY_MIN_SEARCHERS or nq < NOVELTY_MIN_QUERIES:
+        r.e("G18", f"{rel(lp)} needs >= {NOVELTY_MIN_SEARCHERS} independent searchers and >= {NOVELTY_MIN_QUERIES} queries (has {len(s)}/{nq})")
+    for h in last.get("hits", []):
+        if str(h.get("overlap_level")).lower() == "high" and not h.get("cited"):
+            r.e("G14", f"{rel(lp)} uncited HIGH-overlap prior {h.get('arxiv_id')} {str(h.get('title', ''))[:60]}")
+        if str(h.get("overlap_level")).lower() == "high" and not str(h.get("delta_boundary", "")).strip():
+            r.e("G14", f"{rel(lp)} HIGH-overlap prior {h.get('arxiv_id')} lacks a written delta_boundary")
+    if last.get("openreview_attribution_clean") is not True:
+        r.e("G15", f"{rel(lp)} openreview_attribution_clean != true (idea provenance / reviewer credit)")
+    if last.get("verdict") == "RED":
+        r.e("G14", f"{rel(lp)} verdict RED — stop before spending GPU")
+
+
+def manuscript_dirs(idir: Path) -> list[Path]:
+    out = []
+    for tex in idir.rglob("main.tex"):
+        if "neurips" in tex.parent.name and any(p.name.startswith("manuscript_icml") for p in idir.iterdir()):
+            continue
+        out.append(tex.parent)
+    return sorted(set(out))
+
+
+def audit_dir(idir: Path, strict: bool) -> Report:
+    r = Report(rel(idir))
+    mdirs = manuscript_dirs(idir)
+    for md in mdirs:
+        check_manuscript(md, r)
+    check_code(idir, r)
+    check_results(idir, r, [md / "main.tex" for md in mdirs if (md / "main.tex").exists()])
+    check_manifest(idir, r, required=strict or bool(mdirs))
+    check_novelty(idir, r, required=strict or bool(mdirs))
+    return r
+
+
+def active_dirs() -> list[Path]:
+    d = json.loads(LEDGER.read_text(encoding="utf-8"))
+    out = []
+    for it in d.get("ideas", []):
+        if it.get("status") in ACTIVE_STATUSES:
+            for a in it.get("artifacts", []):
+                parts = str(a).split("/")
+                if len(parts) >= 2 and parts[0] in ("experiments", "ideas") and (ROOT / parts[0] / parts[1]).is_dir():
+                    p = ROOT / parts[0] / parts[1]
+                    if p not in out:
+                        out.append(p)
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("dirs", nargs="*")
+    ap.add_argument("--active", action="store_true", help="audit every active idea dir from the ledger")
+    ap.add_argument("--strict", action="store_true", help="missing manifest/novelty log is an ERROR even without a manuscript")
+    ap.add_argument("--json", help="write machine-readable report")
+    a = ap.parse_args()
+    targets = [Path(x).resolve() for x in a.dirs] + (active_dirs() if a.active else [])
+    if not targets:
+        ap.print_help()
+        return 2
+    reports = [audit_dir(t, a.strict) for t in targets]
+    n_err = 0
+    for r in reports:
+        print(f"\n=== {r.target}: {len(r.errors)} ERROR / {len(r.warns)} WARN")
+        for x in r.info:
+            print("  info ", x)
+        for x in r.errors:
+            print("  ERROR", x)
+        for x in r.warns:
+            print("  WARN ", x)
+        n_err += len(r.errors)
+    if a.json:
+        Path(a.json).write_text(json.dumps([r.__dict__ for r in reports], ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\nPREFLIGHT {'FAIL' if n_err else 'PASS'}: {n_err} error(s) across {len(reports)} dir(s)")
+    return 1 if n_err else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

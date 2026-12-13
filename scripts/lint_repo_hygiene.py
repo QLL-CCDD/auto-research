@@ -2,7 +2,8 @@
 """
 Auto-Research Repository Hygiene Linter (Linter v4, PLAYBOOK v4.0)
   v4 changes: Check 1/8 now cover red-team-gated sealed_vault + byte-frozen audit snapshots of killed papers;
-  Check 9 = STOP_NOTE for RED_TEAM_KILLED; Check 10 = dual-searcher novelty log freshness (warn, --strict to fail).
+  Check 9 = STOP_NOTE for RED_TEAM_KILLED; Check 10/11 = novelty_audit_log.json + audit_manifest.json for active ideas (shared with audit_preflight.py;
+  missing files warn until 2026-12-16, --strict makes them errors).
   Paper-level forensic gates live in scripts/audit_preflight.py.
 一键校验八项硬卫生门禁：
   Check 1) 5 篇 L5 只读封版 PDF (及可选 TEX/JSON) SHA-256 逐字节一致；
@@ -336,45 +337,36 @@ def check_red_team_kill_notes(ledger: dict) -> list[str]:
 
 NOVELTY_REQUIRED_STATUSES = {"RED_TEAM_REWORK_MAIN", "RED_TEAM_MERGE_POSITION", "L1_STAGED", "PILOT_PASS_ACTIVE",
                              "STAGED_OFFLINE_PREP", "CODING_TIER1_AUDIT_PENDING"}
+# Grace period for ideas that predate PLAYBOOK v4.0: missing logs are warnings until this date, errors after.
+NOVELTY_GRACE_UNTIL = "2026-12-16"
 
 
-def check_novelty_logs(ledger: dict) -> list[str]:
-    """Check 10 (v4.0, PLAYBOOK §14.1): active ideas need a dual-searcher novelty_audit_log.json refreshed <=14 days.
-    Schema: docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md. Reported as warnings unless --strict."""
+def check_novelty_and_manifest(ledger: dict) -> tuple[list[str], list[str]]:
+    """Check 10/11 (v4.0, PLAYBOOK §14 / NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md):
+    every active idea dir needs a valid dual-searcher novelty_audit_log.json (Check 10) and an audit_manifest.json
+    whose headline numbers recompute from result JSON and clear the explosive-gain / saturated-benchmark guards
+    (Check 11). Logic is shared with scripts/audit_preflight.py. Invalid existing files are errors; missing files
+    are warnings until NOVELTY_GRACE_UNTIL (or always errors with --strict)."""
     import datetime as _dt
-    warns = []
-    today = _dt.date.today()
-    for it in ledger.get("ideas", []):
-        if it.get("status") not in NOVELTY_REQUIRED_STATUSES and not str(it.get("evidence_level", "")).upper().startswith(("L3", "L4", "L5")):
-            continue
-        logs = [ROOT / d / "novelty_audit_log.json" for d in _idea_dirs(it)]
-        logs = [p for p in logs if p.exists()]
-        if not logs:
-            warns.append(f"[Check 10] {it['id']} has no novelty_audit_log.json (dual-searcher collision check, PLAYBOOK §14.1)")
-            continue
-        try:
-            raw = json.loads(logs[0].read_text(encoding="utf-8"))
-        except Exception as e:
-            warns.append(f"[Check 10] {it['id']} novelty log unreadable: {e}")
-            continue
-        entries = raw if isinstance(raw, list) else raw.get("entries", [raw])
-        if not entries:
-            warns.append(f"[Check 10] {it['id']} novelty log empty")
-            continue
-        last = entries[-1]
-        try:
-            age = (today - _dt.date.fromisoformat(str(last.get("date", ""))[:10])).days
-        except Exception:
-            age = 10**6
-        if age > 14:
-            warns.append(f"[Check 10] {it['id']} novelty log older than 14 days ({age}d)")
-        if len(last.get("searchers", [])) < 2:
-            warns.append(f"[Check 10] {it['id']} novelty log has <2 independent searchers")
-        for h in last.get("hits", []):
-            if str(h.get("overlap_level", "")).lower() in ("high", "critical", "direct") and not h.get("cited"):
-                warns.append(f"[Check 10] {it['id']} uncited high-overlap prior: {h.get('arxiv_id')} {h.get('title', '')[:60]}")
-    return warns
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import audit_preflight as ap  # noqa: E402
 
+    errs, warns = [], []
+    grace = _dt.date.today() <= _dt.date.fromisoformat(NOVELTY_GRACE_UNTIL) and "--strict" not in sys.argv
+    for it in ledger.get("ideas", []):
+        lvl = str(it.get("evidence_level", "")).upper()
+        if it.get("status") not in NOVELTY_REQUIRED_STATUSES and not lvl.startswith(("L3", "L4", "L5")):
+            continue
+        for d in _idea_dirs(it):
+            r = ap.Report(d)
+            ap.check_novelty(ROOT / d, r, required=True)
+            ap.check_manifest(ROOT / d, r, required=True)
+            for e in r.errors:
+                missing = "has no novelty_audit_log.json" in e or "has no audit_manifest.json" in e
+                (warns if (missing and grace) else errs).append(f"[Check 10/11] {it['id']}: {e}")
+            for w in r.warns:
+                warns.append(f"[Check 10/11] {it['id']}: {w}")
+    return errs, warns
 
 def main() -> int:
     ledger = json.loads((ROOT / "docs" / "ideas" / "master_idea_ledger.json").read_text(encoding="utf-8"))
@@ -390,10 +382,8 @@ def main() -> int:
     git_errs, git_clean_cnt = check_sealed_vault_git_tracked(ledger)
     errors.extend(git_errs)
     errors.extend(check_red_team_kill_notes(ledger))
-    novelty_warns = check_novelty_logs(ledger)
-    if "--strict" in sys.argv:
-        errors.extend(novelty_warns)
-        novelty_warns = []
+    nov_errs, novelty_warns = check_novelty_and_manifest(ledger)
+    errors.extend(nov_errs)
     for w in novelty_warns:
         print("  WARN", w)
 

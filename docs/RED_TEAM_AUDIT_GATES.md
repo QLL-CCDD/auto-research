@@ -1,39 +1,59 @@
-# 红队审计门禁（Red-Team Audit Gates）
+# 红队审计门禁（Red-Team Audit Gates · v4.0）
 
-> 来源：2026-12-13 对 6 篇 ICML 2027 候选的独立红队审计（完整报告见 [`audits/2026-12-13_icml2027_red_team_report.md`](audits/2026-12-13_icml2027_red_team_report.md)）。
-> 用途：补充 `PLAYBOOK.md §11–13` 与 `scripts/lint_repo_hygiene.py`。现有自查只验证“表格数字 = JSON 数字”，以下门禁验证“协议 = 代码、样本 = 独立、对比 = 公平、新颖性 = 截稿时仍成立”。
+> **来源**：2026-12-13 两路独立红队审计（A：[`audits/2026-12-13_icml2027_red_team_report.md`](audits/2026-12-13_icml2027_red_team_report.md)；B：[`audits/2026-12-13_icml2027_red_team_report_b.md`](audits/2026-12-13_icml2027_red_team_report_b.md)；交叉：[`audits/2026-12-13_icml2027_cross_analysis.md`](audits/2026-12-13_icml2027_cross_analysis.md)）。当时 5 篇“SAC 绿灯封版”稿件全部被击穿（FALS-32~35）。
+> **地位**：[`PLAYBOOK.md §14`](PLAYBOOK.md) 的条款清单。撞车查重与“爆炸提升/刷爆榜单”的操作细则见 [`NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md`](NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md)。
+> **根因一句话**：旧自查只验证“自洽”（表格数字 = JSON），没有验证“真实”（论文 = 代码、样本 = 独立、对比 = 公平、新颖性在截稿时仍成立）。
 
+## 何时执行
 
-仓库现有的 `verify_*.py` / `lint_repo_hygiene.py` 都在检查 “表格数字 = JSON 数字” 和封版 SHA，这正是这次几乎所有问题都没被拦住的原因：**数字对得上，不代表协议、方法、样本和对比对得上**。另外，“L5 封版 + SHA 锁定” 在独立审计之前就生效，反而把错误锁死了。建议加下面这些门禁：
+| 节点 | 必过门禁 | 执行者 |
+|---|---|---|
+| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation）、G22 | 立项 agent + 1 个独立检索 agent |
+| 上卡前（Gate-A 代码审） | G1、G2、G5、G6、G8、G20、G21 + `scripts/audit_preflight.py <dir>` 无 ERROR | 写代码的 agent 自查 + 审码 agent |
+| 出结果后、写稿前 | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`） | 实验 agent，再由另一个 agent 复核 |
+| 封版前 | 全部 G1–G26；G14 重查（stage=freeze）；G17 独立红队 | **不共享上下文**的红队 agent（至少 2 路） |
+| 截稿前 14 天内 | G14 再查（stage=pre_deadline）、G13、G16 | 红队 agent |
 
-| # | 门禁 | 自动检查什么 | 本次拦截案例 |
-|---|---|---|---|
-| G1 | **论文常数 ↔ 运行配置** | 抽出 `main.tex` 里所有协议/超参常数（T、max_steps、step cap、s_max、分位数、seed、n_trials、显存），逐一断言等于结果 JSON 的 `args`/`config`/`preflight`；还要检查 `success && steps > 声明上限` 的条数 | VLA-02 ×6，CA-01 T=100/200 和显存 |
-| G2 | **方法名 ↔ 实际执行分支** | 论文 Algorithm/Eq. 里每个方法名，必须映射到 runner 里实际被调用的分支和参数（AST/覆盖率），并标出 “公式常数只出现在废弃分支” 的情况 | VLA-02 Ada-Blend、Id-Jac |
-| G3 | **JSON 全字段扫描** | 结果 JSON 里所有 `*_match/*_passed/*_exact/early_stop` 布尔字段，只要有 false，就禁止正文出现 “all/16/16” 这类全称表述 | W2-07 norm_stats 12/16 |
-| G4 | **不许省略条件 / 子轴** | JSON 里的条件或子轴集合 ⊇ 论文表格列；被省略的条件必须在正文出现，或附敏感性区间 | BENCH-01 `sim_vis_only`，BENCH-04 Task B/C、GPT-5.4 |
-| G5 | **选样排序键审查** | 子集/面板选择代码里，如果 `sorted(key=…)` 引用了结果类指标（flips、差值、τ），正文就禁止写 “pre-registered / non-cherry-picked” | CA-01，BENCH-04 |
-| G6 | **样本独立性** | (a) 每个 seed 的 `unique(init_state_idx)` 数量；(b) 确定性策略跨 seed 必须逐局一致，否则报 “环境随机性没锁住” | VLA-06 |
-| G7 | **分层显著性** | 凡是 pooled p<0.05，都强制输出每个骨干/套件自己的 n、W/L、p；各层 n 不相等时报警 | VLA-06 Table 3，CA-01 π0 |
-| G8 | **基线公平** | 比较等效步长（LoRA α/r × lr 对比直接参数）、追踪分位数/H 的对称性、原论文关键机制是否保留（软掩码、BID 前向项）、同协议下是否漏跑强基线（TE） | W2-07 LoRA，VLA-02 PI-RTC/TE，VLA-06 BID |
-| G9 | **算法 ↔ 实验映射** | Algorithm 框里的每个模式，至少要在一张真实基准主表里出现，否则标 Critical Gap | VLA-06 Adaptive-K |
-| G10 | **定理健全性** | 对 “X→∞ 时 Y→1” 类命题在 {1e2, 1e4, 1e9} 和宽方差反例上做数值验证；正文写的 “N theorems” 要和实际数量一致；图标题里的定理编号要和正文一致；“定理 = 一行恒等式” 时要求降级为 Remark | BENCH-04 Prop 1，CA-01 编号 |
-| G11 | **统计口径** | MDE 必须带功效项 z_{1−β}；N≤10 的 τ/r 必须附 CI 或精确置换 p；std 的 ddof 要标明；多重比较要做 Holm | BENCH-01，VLA-06 |
-| G12 | **跨硬件/跨稿混用** | 同一句对比里引用的 JSON，`gpu_name`/机器必须一致；正文引用的每个文件必须在本稿声明的数据目录里 | VLA-02 5090/L40S，BENCH-01 引用 bench02 的 JSON |
-| G13 | **编译期占位符扫描** | PDF 文本里出现 `Pending/ongoing/auto-populated`、`*.py`、`verified_*`、原始 label（`tab:`/`app:`）、整列 `--`、缺 Impact Statement、`icml2026` 时，直接拦截 | CA-01，BENCH-04，VLA-02 |
-| G14 | **投稿前近 6 个月撞车复检**（加强现有 §13.8） | 立项时查过不够：封版前和截稿前 2 周各重跑一次；用 “本文 headline 结论的通用改写” 加 “同模型名 + 同模块名” 检索 arXiv **和 OpenReview 在审稿**；每篇至少保存 10 条检索日志；结果必须写进 `references.bib` 的对比矩阵 | W2-07 / 2609.34599，CA-01 / 2610.37196，VLA-02 / FreeBar |
-| G15 | **思想来源** | 课题源自审稿意见或他人在审稿的，必须在正文致谢或说明；禁止把在审匿名稿当批判靶子 | CA-01 / 3bcr |
-| G16 | **组合冲突** | 同一会议的多篇稿件，自动抽取 (骨干, 基准, 算子) 三元组上的结论方向，方向相反就报警；同 Track 稿件做标题/摘要/章节结构相似度检测；论文核心证据如果用了仓库自己禁用的资源，也要报警 | VLA-06×CA-01，BENCH-01×04，RoboDojo |
-| G17 | **封版前独立红队** | “L5 封版 / SHA 锁定” 必须在一次**看不到任何自评文档**的独立审计（本次这种流程）通过之后才能执行；自评 agent 和审计 agent 不能共享上下文 | 全部六篇 |
+“自动”一列：`P` = `scripts/audit_preflight.py` 会报，`L` = `scripts/lint_repo_hygiene.py` v4 会报，`—` = 需要人或 agent 判断。
 
-> 根因：管线的自查都由同一套生成流程完成，检查的是 “自洽”（数字 = JSON），不是 “真实”（协议 = 代码，样本 = 独立，对比 = 公平，新颖 = 截稿时仍然成立）。G1–G6 和 G13 都可以写成脚本、零 GPU 跑；G14/G16/G17 需要流程强制。
+## 门禁清单
 
+| # | 门禁 | 检查什么 | 自动 | 本次拦截案例 |
+|---|---|---|---|---|
+| G1 | 论文常数 ↔ 运行配置 | 论文写的每个协议/超参常数（T、max_steps、step cap、s_max、分位数、seed、n_trials、显存）都要等于结果 JSON 的 `args`/`config`；`success && steps > 声明上限` 的条数为 0；manifest 数字必须能从 JSON 复算 | P（启发式 + manifest 复算） | VLA-02 220 vs 280、s_max 14 vs 10、p75 vs p90；CA-01 T=100 vs 200 |
+| G2 | 方法名 ↔ 实际执行分支 | Algorithm/Eq. 里的每个方法名，映射到 runner 实际调用的分支与参数；公式常数只出现在废弃分支即报警 | — | VLA-02 Eq.5 来自 `ada_rtc_v2`；Id-Jac 实为 `vjp_steps=1`；5-call 探针未实现 |
+| G3 | JSON 全字段扫描 | 结果 JSON 中 `*_match/*_passed/*_exact/*verified` 为 false 时，禁止正文写“all / 16/16 / 全部通过” | P | W2-07 norm_stats 实为 12/16 |
+| G4 | 不许省略条件 / 子轴 | JSON 中的条件、子轴、裁判集合 ⊇ 论文表格；省略的必须在正文出现或给敏感性区间 | — | BENCH-01 隐 `sim_vis_only`；BENCH-04 14/44 轴、藏 GPT-5.4 与 Task B/C |
+| G5 | 选样排序键 | 子集/面板选择代码的 `sorted(key=…)` 引用结果类指标（flips、SR、τ、差值）时，正文禁止写 pre-registered / non-cherry-picked | P | CA-01 按 `-flips` 选 16 任务（约 6.4× 富集） |
+| G6 | 样本独立性 | 每个 seed 的 `unique(init_state_idx)`；确定性策略跨 seed 必须逐局一致；按簇做 bootstrap CI | P（模式扫描） | VLA-06 `inits[ep % len(inits)]`，K1_zero 换 seed 翻转 |
+| G7 | 分层显著性 | pooled p<0.05 时，每个骨干/套件都要单独给出 n、W/L、p、CI；各层 n 不等要报警 | — | VLA-06 π0.5 无显著项；CA-01 π0 单独 p=0.0625 |
+| G8 | 基线公平 | 等效步长（LoRA α/r × lr）、追踪分位数/H 的对称性、原论文关键机制是否保留、同协议是否漏跑强基线 | P（α/r） | W2-07 LoRA α/r=16；VLA-02 PI-RTC 软窗 1 步、移除 TE；VLA-06 BID 去前向项 |
+| G9 | 算法 ↔ 实验映射 | Algorithm 框中的每个模式至少出现在一张真实基准主表里 | — | VLA-06 Adaptive-K 只在 2D 玩具上跑过 |
+| G10 | 定理健全性 | “X→∞ 时 Y→1”类命题做数值反例（1e2/1e4/1e9 + 宽方差构型）；声称的定理数 = 实际数；图标题编号与正文一致；一行恒等式降级为 Remark | P（数量） | BENCH-04 Prop.1(1) 极限 <1；CA-01“prove four theorems”实为 3 个 |
+| G11 | 统计口径 | MDE 带功效项 z_{1−β}；N≤10 的 τ/r 附 CI 或精确置换 p；标明 std 的 ddof；多重比较做 Holm；eRank 按 Roy–Vetterli 定义 | — | BENCH-01 MDE 低估约 51%、eRank 用 S² |
+| G12 | 跨硬件 / 跨稿混用 | 同一句对比引用的 JSON 必须来自同一 GPU/精度/max_steps；正文引用的文件必须在本稿数据目录内 | — | VLA-02 5090 vs L40S；BENCH-01 引用 bench02 JSON |
+| G13 | 编译期合规扫描 | PDF 中的 Pending/auto-populated/`*.py`/`verified_*`/原始 label/内部代号/本地路径；缺 Impact Statement；正文 >8 页；旧年份 sty | P | CA-01 占位段；BENCH-04 缺 Impact Statement、印出 `tab:` 与 `run_gateB`；VLA-02 `verified_vla02_stats.json` |
+| G14 | 撞车复查四节点 | 立项、Gate-A、封版、截稿前 14 天各查一次；HIGH 重叠必须引用并写 `delta_boundary` | P / L | W2-07 ↔ 2609.34599；VLA-06 ↔ 2610.30735；CA-01 ↔ 2610.37196 |
+| G15 | 思想来源 | 课题源自审稿意见/他人在审稿的，正文必须致谢；不得把在审匿名稿当批判靶子 | P（log 字段） | CA-01 ↔ Reviewer 3bcr |
+| G16 | 组合冲突 | 同一会议多稿：抽取 (骨干, 基准, 算子) 结论方向，方向相反报警；同 Track 标题/结构相似度检测 | — | VLA-06 × CA-01（z=0、Medoid 结论相反）；BENCH-01 × 04 同模板 |
+| G17 | 封版前独立红队 | `sealed_vault` 只收 `independent_red_team_passed=true` 且附 `red_team_report` 的稿件；红队不得看自评文档，且至少 2 路 | L | 5/5 原封版被击穿 |
+| G18 | 双路查重取并集 | ≥2 个不共享上下文的检索 agent，合计 ≥10 条查询，覆盖去外壳改写、同模型同模块、headline 改写、OpenReview 在审 | P / L | 两路审计各漏掉了致命撞车 |
+| G19 | 真值噪声衰减基线 | 论证“代理与真值排序不一致”时，必须附“完美代理 + 真值按实际 n 抽样”的 τ 零分布 | — | BENCH-01 / BENCH-04 头条论据 |
+| G20 | 强基线崩塌三步归因 / KL 归约 | 基线崩到 <20% 或低于 SFT 时：扫 3 档 lr、归一 α/r、查 logprob/KL 是 sum 还是 mean（必须 sum） | P | W2-07 `.mean(dim=(1,2))`、LoRA 第 15 iter 崩溃 |
+| G21 | 干净目录一键复现 | 临时目录 clone，不带 gitignore 的 data，跑每篇复现脚本；硬编码 `C:\Users\…` 即失败 | P（路径扫描） | BENCH-01 / BENCH-04 `data/` 被 gitignore、脚本含 Windows 路径 |
+| G22 | 内部政策一致 | 论文核心证据用到仓库已禁用的资源（RoboDojo 等）即报警 | P（manifest） | BENCH-01 核心证据为 RoboDojo |
+| G23 | 停用“迎合 LLM 审稿人”写法 | 不为高分堆定理/大词；Position 稿参考文献 ≥30 篇才可封版 | — | 多篇平凡恒等式定理；BENCH-01 仅 15 篇文献 |
+| G24 | 爆炸提升暂挂（EXPLOSIVE_GAIN_HOLD） | ΔSR ≥ +20 pp、或相对 ≥2×、或基线 <20% 时，必须完成协议 §2.2 的 7 步排雷并记录，再由另一 agent 复核 | P / L | VLA-02 “+41.3 pp”来自被截断的 PI-RTC；CA-01 “Clone +37.5 pp”来自挑样；W2-07 “4.5× OOD”是 n=20 且任务 SFT 已见 |
+| G25 | 饱和榜单护栏 | 基线 ≥85% 的榜单只能做非劣效护栏（95% CI 下界 > −2 pp），核心能力必须在 25–75% 分辨区的伴随基准上证明；禁止饱和强模型与低基线弱模型混池 | P / L | VLA-06 π0.5 LIBERO 94–98%、与 SmolVLA 不等量混池 |
+| G26 | 图表视觉巡检 | 120 DPI 逐页渲染查看：文字压线、图例遮挡、误差棒越界、`\resizebox` 压到 <7pt、图标题编号错 | — | VLA-02 Fig.3b 遮挡；BENCH-04 Fig.4(a) 越界；CA-01 图题写 Theorem 4 |
 
-## 交叉分析补充门禁（G18–G23）
+## 使用方式
 
-- **G18 双路查重取并集**：查重必须由至少 2 个互不共享上下文的检索代理独立完成，结果取并集。本次两路各漏了致命撞车，单路召回率不够。
-- **G19 真值噪声衰减基线**：凡是论证“代理与真值排序一致性差”，都必须附上“完美代理 + 真值按实际 n 抽样”的蒙特卡洛 τ 零分布，否则不能下“代理失效”的结论。
-- **G20 强基线崩塌三步归因**：竞争基线出现崩塌（低于 SFT 或接近 0）时，必须做三件事：扫 3 档 lr；把缩放因子（α/r 等）归一；检查 logprob/KL 在动作维上用的是 sum 还是 mean。
-- **G21 干净目录一键复现**：在临时目录 clone 仓库，不带任何 gitignore 的 data，直接跑每篇的复现脚本。不通过（如 `C:\Users\...` 路径、`data/` 缺失）就禁止封版。
-- **G22 内部政策与论文证据一致**：论文核心证据用到仓库自己已禁用的资源（如 RoboDojo）时自动报警。
-- **G23 停用“迎合 LLM 审稿人”的写作清单**：`PLAYBOOK §1` 的高分特征（多写定理、多用大词）正是空壳定理和跨篇雷同的来源，改用对抗式红队人审标准。Position 稿参考文献少于 30 篇的不得封版。
+```bash
+python scripts/audit_preflight.py experiments/<dir>          # 单篇法医预检（ERROR 必须清零）
+python scripts/audit_preflight.py --active                   # 台账中所有活跃条目
+python scripts/lint_repo_hygiene.py                          # 仓库卫生 + Check 10/11（novelty log / manifest）
+python scripts/lint_repo_hygiene.py --strict                 # 宽限期后 / 封版前必须用 strict
+```
+
+> **预检通过不等于可以封版**：`audit_preflight.py` 只能发现机器可查的问题。G2、G4、G7、G9、G16、G19 这类判断题，必须由独立红队完成（G17）。
