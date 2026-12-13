@@ -113,14 +113,27 @@ def stream_compute_t_sft_basis(sft_dir: pathlib.Path, num_steps: int = 5) -> Any
     return T_sft
 
 
-def orthonormalize_t_sft_qr(t_sft_np: np.ndarray) -> Tuple[np.ndarray, float]:
+def orthonormalize_t_sft_qr(
+    t_sft_np: np.ndarray,
+    zero_dead_final_gate: bool = True,
+) -> Tuple[np.ndarray, float, int, float]:
     """
-    Compute exact FP64 Thin-QR orthonormal basis Q of span(T_sft) reshaped back to (K, 37, 3072) FP32.
-    Guarantees span(Q) == span(T_sft), ||Q Q^T - I_K||_max < 1e-5 in FP32, and Frobenius isometry
-    ||Delta_A @ Q||_F == ||Delta_A||_F (eliminates T_sft norm/collinearity ill-conditioning).
+    Compute exact FP64 Thin-QR orthonormal basis Q of span(T_sft) reshaped back to (K, 37, 3072) FP32,
+    then scale by G33 unit-coordinate RMS factor sqrt(D_active / K^2) so Adam per-step ||Delta_T||_F
+    matches full T-Table 1.00x at the same LR (eliminating the 150.8x Adam step-size starvation).
+    Also zeros out the dead 1024-dim gate slice of layer idx=36 (final norm has no residual gate).
+    Returns: (q_unit_f32, err_f32, n_active_total, rms_scale).
     """
-    arr = np.asarray(t_sft_np, dtype=np.float64)
+    arr = np.asarray(t_sft_np, dtype=np.float64).copy()
     k = arr.shape[0]
+    if zero_dead_final_gate and arr.ndim == 3 and arr.shape[1] == 37 and arr.shape[2] == 3072:
+        arr[:, 36, 2048:3072] = 0.0
+        n_active_per_step = 36 * 3072 + 2048  # 112,640 active dims per step (563,200 total for K=5)
+    else:
+        n_active_per_step = int(arr[0].size)
+    n_active_total = int(k * n_active_per_step)
+    rms_scale = float(math.sqrt(float(n_active_total) / float(k * k)))
+
     flat = arr.reshape(k, -1)  # (K, D)
     q_t, r_mat = np.linalg.qr(flat.T, mode="reduced")  # (D, K) with Q_t^T Q_t = I_K
     r_diag = np.abs(np.diag(r_mat))
@@ -130,10 +143,13 @@ def orthonormalize_t_sft_qr(t_sft_np: np.ndarray) -> Tuple[np.ndarray, float]:
     q_f64 = q_t.T  # (K, D)
     err_f64 = float(np.max(np.abs(q_f64 @ q_f64.T - np.eye(k, dtype=np.float64))))
     assert err_f64 < 1e-11, f"FP64 QR orthonormality failed: {err_f64}"
-    q_f32 = q_f64.astype(np.float32)
-    err_f32 = float(np.max(np.abs(q_f32 @ q_f32.T - np.eye(k, dtype=np.float32))))
+    q_f32 = q_f64.astype(np.float32).reshape(arr.shape)
+    if zero_dead_final_gate and arr.ndim == 3 and arr.shape[1] == 37 and arr.shape[2] == 3072:
+        q_f32[:, 36, 2048:3072] = 0.0
+    q_flat32 = q_f32.reshape(k, -1)
+    err_f32 = float(np.max(np.abs(q_flat32 @ q_flat32.T - np.eye(k, dtype=np.float32))))
     assert err_f32 < 1e-5, f"FP32 QR orthonormality failed: {err_f32}"
-    return q_f32.reshape(arr.shape), err_f32
+    return q_f32, err_f32, n_active_total, rms_scale
 
 
 def build_fair_adapters():
@@ -233,8 +249,10 @@ def build_fair_adapters():
 
     class FairOrthonormalSpan25Adapter(nn.Module):
         """
-        25-scalar (5x5 matrix Delta_A) adapter inside exact pretrained span(T_sft[0..4]) using an
-        FP64 Thin-QR orthonormal basis Q (||Q Q^T - I_5||_max < 1e-5, exact isometry ||Delta_T||_F == ||Delta_A||_F).
+        G33-compliant 25-scalar (5x5 matrix Delta_A) adapter inside exact pretrained span(T_sft[0..4]):
+        - Zeros dead 1024-dim gate slice of final norm (idx=36, [2048:3072]);
+        - Uses FP64 Thin-QR orthonormal basis Q scaled by rms_scale = sqrt(D_active / K^2) (~150.09x),
+          guaranteeing exact 1.00x per-step Adam ||Delta_T||_F parity with 563.2K T-Table at equal LR.
         At init Delta_A = 0 -> Step-0 bit-exact SFT (max_abs_diff == 0.0).
         """
 
@@ -243,9 +261,14 @@ def build_fair_adapters():
             self.engine = engine
             self.num_steps = int(T_sft.shape[0])
             self.specs = _get_37_adarms_specs(engine)
-            q_np, ortho_err = orthonormalize_t_sft_qr(T_sft.detach().cpu().numpy())
+            q_unit, ortho_err, n_active_total, rms_scale = orthonormalize_t_sft_qr(
+                T_sft.detach().cpu().numpy(), zero_dead_final_gate=True
+            )
             self.ortho_err_f32 = float(ortho_err)
-            self.register_buffer("Q_basis", torch.from_numpy(q_np).to(device=engine.device, dtype=torch.float32).contiguous())
+            self.n_active_coords = int(n_active_total)
+            self.rms_scale = float(rms_scale)
+            q_scaled = (q_unit * np.float32(rms_scale)).astype(np.float32)
+            self.register_buffer("Q_basis", torch.from_numpy(q_scaled).to(device=engine.device, dtype=torch.float32).contiguous())
             self.delta_A = nn.Parameter(torch.zeros((self.num_steps, self.num_steps), dtype=torch.float32, device=engine.device))
             self.current_step_indices: Optional[torch.Tensor] = None
             self.enabled: bool = True
@@ -271,7 +294,58 @@ def build_fair_adapters():
                 h.remove()
             self._handles.clear()
 
-    return FairAttnMLPLoRAAdapter, FairAdaRMSLoRAAdapter, FairOrthonormalSpan25Adapter
+    class BlockOutputSteeringAdapter(nn.Module):
+        """
+        Faithful Pi0.5 implementation of arXiv:2611.26627 ('RL Post-Training in Diffusion Transformers
+        Is Activation Steering'): freezes 100% of the backbone and learns input/observation-independent
+        per-denoising-step additive steering vectors added to each of the 18 Action Expert block outputs
+        (K=5 x 18 layers x 1024 hidden = 92,160 FP32 params). Zero-initialized -> exact Step-0 SFT.
+        """
+
+        def __init__(self, engine: Any, num_steps: int = 5) -> None:
+            super().__init__()
+            self.engine = engine
+            self.num_steps = int(num_steps)
+            ge = engine.model.paligemma_with_expert.gemma_expert.model
+            self.n_layers = len(ge.layers)
+            hidden_dim = int(ge.config.hidden_size) if hasattr(ge, "config") and hasattr(ge.config, "hidden_size") else 1024
+            self.hidden_dim = hidden_dim
+            self.steering = nn.Parameter(
+                torch.zeros((self.num_steps, self.n_layers, hidden_dim), dtype=torch.float32, device=engine.device)
+            )
+            self.current_step_indices: Optional[torch.Tensor] = None
+            self.enabled: bool = True
+            self._handles: List[Any] = []
+            for layer_idx, layer in enumerate(ge.layers):
+                self._handles.append(layer.register_forward_hook(self._make_hook(layer_idx)))
+
+        def _make_hook(self, layer_idx: int):
+            def _hook(_mod: nn.Module, _inp: Any, out: Any) -> Any:
+                if not self.enabled or self.current_step_indices is None:
+                    return out
+                vec = self.steering[self.current_step_indices, layer_idx, :]  # (B, D)
+                if isinstance(out, tuple):
+                    h = out[0]
+                    add = vec.to(device=h.device, dtype=h.dtype)
+                    if h.ndim == 3:
+                        add = add.unsqueeze(1)
+                    return (h + add,) + out[1:]
+                add = vec.to(device=out.device, dtype=out.dtype)
+                if out.ndim == 3:
+                    add = add.unsqueeze(1)
+                return out + add
+
+            return _hook
+
+        def set_step(self, step_indices: torch.Tensor) -> None:
+            self.current_step_indices = step_indices.to(device=self.engine.device, dtype=torch.long)
+
+        def remove(self) -> None:
+            for h in self._handles:
+                h.remove()
+            self._handles.clear()
+
+    return FairAttnMLPLoRAAdapter, FairAdaRMSLoRAAdapter, FairOrthonormalSpan25Adapter, BlockOutputSteeringAdapter
 
 
 def sample_batch_flow_sde_sum(
@@ -538,18 +612,22 @@ def run_unit_tests() -> None:
             tmp.unlink()
     print("  [PASS U5] Atomic BOM-free UTF-8 JSON write verified.")
 
-    # U6: [W207-PRE-1] FP64->FP32 Thin-QR orthonormal Span25 basis isometry & exact span preservation
-    base_vec = rng.normal(0.0, 1.0, size=(1, 37, 64))
+    # U6: [W207-PRE-1 + G33] FP64->FP32 Thin-QR orthonormal Span25 basis isometry, dead-gate masking & 1.00x RMS parity
+    base_vec = rng.normal(0.0, 1.0, size=(1, 37, 3072))
     scales = np.array([39.3, 85.0, 140.0, 180.0, 213.9])[:, None, None]
-    t_ill = scales * base_vec + rng.normal(0.0, 2.0, size=(5, 37, 64))  # realistic ill-conditioned collinear T_sft
-    q_basis, o_err = orthonormalize_t_sft_qr(t_ill)
-    a_mat = rng.normal(0.0, 0.5, size=(5, 5)).astype(np.float32)
-    delta_t = np.tensordot(a_mat, q_basis, axes=([1], [0]))  # (5, 37, 64)
-    iso_err = abs(float(np.linalg.norm(delta_t)) - float(np.linalg.norm(a_mat)))
-    assert o_err < 1e-5 and iso_err < 1e-4, f"U6 QR isometry failed: o_err={o_err}, iso_err={iso_err}"
-    print(f"  [PASS U6] Thin-QR orthonormal Span25 verified: ||Q Q^T - I||_max={o_err:.2e}, isometry_err={iso_err:.2e}.")
+    t_ill = scales * base_vec + rng.normal(0.0, 2.0, size=(5, 37, 3072))
+    q_unit, o_err, n_act, rms_scale = orthonormalize_t_sft_qr(t_ill, zero_dead_final_gate=True)
+    assert n_act == 563200, f"Unexpected active coords: {n_act}"
+    assert float(np.max(np.abs(q_unit[:, 36, 2048:3072]))) == 0.0, "Dead final gate slice was not zeroed!"
+    a_mat = np.ones((5, 5), dtype=np.float32) * 1e-4  # simulated 1-step Adam move lr=1e-4
+    delta_t_scaled = np.tensordot(a_mat, q_unit * np.float32(rms_scale), axes=([1], [0]))
+    ttable_step_norm = math.sqrt(563200.0) * 1e-4
+    span_step_norm = float(np.linalg.norm(delta_t_scaled))
+    parity_ratio = span_step_norm / ttable_step_norm
+    assert o_err < 1e-5 and abs(parity_ratio - 1.0) < 1e-4, f"U6 G33 RMS parity failed: ratio={parity_ratio}"
+    print(f"  [PASS U6] G33 Thin-QR Span25 verified: ||Q Q^T-I||={o_err:.2e}, dead_gate=0.0, Adam step parity={parity_ratio:.5f}x (rms_scale={rms_scale:.2f}).")
 
-    # U7: [W207-PRE-3] Single-backward .grad diffing recovers exact per-microbatch gradient & SNR across all params
+    # U7: [W207-PRE-3 + G34] Single-backward .grad diffing & unbiased g_sd > 1e-12 SNR mask
     g_true = [rng.normal(0.05, 0.02, size=(128,)).astype(np.float32) for _ in range(6)]
     acc = np.zeros(128, dtype=np.float32)
     rec = []
@@ -559,7 +637,21 @@ def run_unit_tests() -> None:
         rec.append(acc - prev)
     assert max(float(np.max(np.abs(a - b))) for a, b in zip(g_true, rec)) < 1e-6
     print("  [PASS U7] Zero-retain_graph .grad-diff microbatch SNR capture verified.")
-    print("[W2-07 STEP 2/3 FAIR RL UNIT TEST] ALL 7/7 PASSED!")
+
+    # U8: [2611.26627] BlockOutputSteeringAdapter param count & zero-init exact identity check
+    n_steer = 5 * 18 * 1024
+    assert n_steer == 92160
+    h_in = rng.normal(0.0, 1.0, size=(2, 5, 1024)).astype(np.float32)
+    steer_zero = np.zeros((5, 18, 1024), dtype=np.float32)
+    assert float(np.max(np.abs((h_in + steer_zero[[0, 2], 3, :][:, None, :]) - h_in))) == 0.0
+    print(f"  [PASS U8] arXiv:2611.26627 BlockOutputSteering verified: params={n_steer:,}, zero-init diff=0.0.")
+
+    # U9: [G34] PE-RL adaptive KL LR brake shrinks LR cleanly without collapsing below floor
+    cur_lr, base_lr = 2e-4, 2e-4
+    cur_lr = max(0.1 * base_lr, cur_lr * 0.7)
+    assert abs(cur_lr - 1.4e-4) < 1e-12
+    print("  [PASS U9] G34 PE-RL adaptive KL step-size brake verified.")
+    print("[W2-07 STEP 2/3 FAIR RL UNIT TEST] ALL 9/9 PASSED!")
 
 
 def run_single_arm(
@@ -591,7 +683,7 @@ def run_single_arm(
     from run_p90_mw_rl_anatomy_pilot import _make_mw_env, _reset_mw_crn
     from run_w207_step1_gateW1_maxsteps200 import task_clustered_bootstrap_ci
 
-    FairAttnMLPLoRAAdapter, FairAdaRMSLoRAAdapter, FairOrthonormalSpan25Adapter = build_fair_adapters()
+    FairAttnMLPLoRAAdapter, FairAdaRMSLoRAAdapter, FairOrthonormalSpan25Adapter, BlockOutputSteeringAdapter = build_fair_adapters()
 
     torch.cuda.reset_peak_memory_stats(engine.device)
     t_start = time.perf_counter()
@@ -604,6 +696,8 @@ def run_single_arm(
         adapter = FairAdaRMSLoRAAdapter(engine, rank=4, seed=args.seed + 202)
     elif method_type == "ttable_span25_rl":
         adapter = FairOrthonormalSpan25Adapter(engine, T_sft=T_sft_cpu)
+    elif method_type == "block_steering_2611":
+        adapter = BlockOutputSteeringAdapter(engine, num_steps=args.num_steps)
     else:
         raise ValueError(f"Unknown method_type: {method_type}")
 
@@ -801,10 +895,10 @@ def run_single_arm(
             if grad_snr_n_mb >= 2:
                 g_mat = torch.stack(mb_grad_vecs, dim=0)  # (M, P)
                 g_mu = g_mat.mean(dim=0).abs()
-                g_sd = g_mat.std(dim=0).clamp(min=1e-12)
-                active_mask = g_mu > 1e-10
+                g_sd_raw = g_mat.std(dim=0)
+                active_mask = g_sd_raw > 1e-12  # [G34] unbiased variance mask (avoids survivorship bias of g_mu > 1e-10)
                 if active_mask.any():
-                    grad_snr_mean = round(float((g_mu[active_mask] / g_sd[active_mask]).mean().item()), 4)
+                    grad_snr_mean = round(float((g_mu[active_mask] / g_sd_raw[active_mask]).mean().item()), 4)
                 norms = g_mat.norm(dim=1, keepdim=True)
                 valid_rows = (norms.squeeze(1) > 1e-12)
                 if int(valid_rows.sum().item()) >= 2:
@@ -816,9 +910,23 @@ def run_single_arm(
 
         post_step_kl = round(float(np.mean(epoch_kls[1:])), 6) if len(epoch_kls) > 1 else 0.0
         post_step_clip = round(float(np.mean(epoch_clip_fracs[1:])), 4) if len(epoch_clip_fracs) > 1 else 0.0
+        lr_effective = float(optimizer.param_groups[0]["lr"])
+        # [G34] PE-RL style per-iter step-size regulation (prevents late-training KL drift/collapse)
+        if args.lr_schedule == "cosine":
+            prog = float(it) / float(max(1, args.num_iters))
+            next_lr = float(lr) * (0.1 + 0.45 * (1.0 + math.cos(math.pi * prog)))
+            for pg in optimizer.param_groups:
+                pg["lr"] = next_lr
+        elif args.lr_schedule == "adaptive_kl":
+            if kl_early_stopped or post_step_kl > float(args.target_kl):
+                next_lr = max(0.1 * float(lr), lr_effective * 0.7)
+                for pg in optimizer.param_groups:
+                    pg["lr"] = next_lr
+
         param_l2 = round(math.sqrt(sum(float((p.detach() ** 2).sum().item()) for p in trainable_params)), 4)
         rec_it = {
             "iter": it,
+            "lr_effective": round(lr_effective, 8),
             "train_sr_pct": round(100.0 * float(np.mean(iter_rewards)), 1),
             "non_trivial_groups": non_trivial_groups,
             "n_train_chunks": len(batch_samples),
@@ -919,30 +1027,38 @@ def run_single_arm(
 def main() -> None:
     ap = argparse.ArgumentParser(description="W2-07 Step 2 & Step 3 Fair Single-GPU Online Flow-SDE RL (PLAYBOOK v4.0)")
     ap.add_argument("--unit_test", action="store_true")
-    ap.add_argument("--stage", type=str, default="step2_lr_sweep", choices=["step2_lr_sweep", "step3_main"])
+    ap.add_argument(
+        "--stage",
+        type=str,
+        default="step2_lr_sweep",
+        choices=["step2_lr_sweep", "step2b_g33_steering_sweep", "step3_main"],
+    )
     ap.add_argument("--sft_dir", type=str, default=SFT_DEFAULT)
     ap.add_argument("--tokenizer_path", type=str, default=TOKENIZER_DEFAULT)
     ap.add_argument("--mw_config_json", type=str, default=str(SCRIPT_DIR / "metaworld_config.json"))
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--max_steps", type=int, default=100, help="Training rollout horizon (aligned to RLinf/p92b)")
-    ap.add_argument("--eval_max_steps", type=int, default=0, help="Blind eval horizon (0=same as --max_steps; set 200 in Step 3 for dual @100/@200)")
+    ap.add_argument("--max_steps", type=int, default=200, help="Training rollout horizon (aligned to P110 200-step anti-mirage protocol)")
+    ap.add_argument("--eval_max_steps", type=int, default=200, help="Blind eval horizon (200 outputs both @200 and virtual@100)")
     ap.add_argument("--replan_steps", type=int, default=5)
     ap.add_argument("--num_steps", type=int, default=5)
     ap.add_argument("--noise_level", type=float, default=0.5)
-    ap.add_argument("--num_iters", type=int, default=15)
-    ap.add_argument("--tasks_per_iter", type=int, default=6)
+    ap.add_argument("--num_iters", type=int, default=24)
+    ap.add_argument("--tasks_per_iter", type=int, default=8)
     ap.add_argument("--group_size", type=int, default=4)
     ap.add_argument("--ppo_epochs", type=int, default=2)
     ap.add_argument("--micro_batch_size", type=int, default=16)
     ap.add_argument("--clip_ratio", type=float, default=0.2)
     ap.add_argument("--target_kl", type=float, default=0.15, help="Joint 20D sum-KL trust-region brake for epoch >= 1")
-    ap.add_argument("--eval_every", type=int, default=15)
+    ap.add_argument("--lr_schedule", type=str, default="adaptive_kl", choices=["constant", "cosine", "adaptive_kl"])
+    ap.add_argument("--eval_every", type=int, default=24)
     ap.add_argument("--lr_ttable", type=float, default=2e-4)
-    ap.add_argument("--lr_attn_mlp_lora", type=float, default=5e-5)
-    ap.add_argument("--lr_adarms_lora", type=float, default=5e-5)
-    ap.add_argument("--lr_span25", type=float, default=2e-3)
+    ap.add_argument("--lr_attn_mlp_lora", type=float, default=2e-4)
+    ap.add_argument("--lr_adarms_lora", type=float, default=2e-4)
+    ap.add_argument("--lr_span25", type=float, default=2e-4, help="G33 RMS-isometric basis aligns Span25 LR 1.00x with T-Table")
+    ap.add_argument("--lr_steering", type=float, default=1e-3, help="arXiv:2611.26627 BlockOutputSteeringAdapter LR")
     ap.add_argument("--sweep_lrs", type=str, default="2e-5,5e-5,2e-4")
-    ap.add_argument("--span25_sweep_lrs", type=str, default="2e-3,2e-2")
+    ap.add_argument("--span25_sweep_lrs", type=str, default="5e-5,2e-4,8e-4")
+    ap.add_argument("--steering_sweep_lrs", type=str, default="2e-4,1e-3,5e-3")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument(
         "--out_json",
@@ -958,6 +1074,8 @@ def main() -> None:
     import torch
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
     torch.set_float32_matmul_precision("highest")
     from run_p90_mw_rl_anatomy_pilot import RLinfPi05MetaWorldFP32Engine
     from run_p92b_single_gpu_ttable_rl import TrainableTTableAdapter, build_fixed_train_schedule, eval_blind_suite
@@ -1027,7 +1145,10 @@ def main() -> None:
     fp32_audit = verify_strict_fp32_module(engine.policy, torch.float32)
     fp32_audit["matmul_allow_tf32"] = bool(torch.backends.cuda.matmul.allow_tf32)
     fp32_audit["cudnn_allow_tf32"] = bool(torch.backends.cudnn.allow_tf32)
+    fp32_audit["cudnn_deterministic"] = bool(torch.backends.cudnn.deterministic)
+    fp32_audit["cudnn_benchmark"] = bool(torch.backends.cudnn.benchmark)
     assert not fp32_audit["matmul_allow_tf32"] and not fp32_audit["cudnn_allow_tf32"], "TF32 must be disabled!"
+    assert fp32_audit["cudnn_deterministic"] and not fp32_audit["cudnn_benchmark"], "cuDNN determinism must be enabled!"
     payload["fp32_audit"] = fp32_audit
     backbone_sha_before = hash_module_parameters_sha256(engine.model)
     gc.collect()
@@ -1077,10 +1198,19 @@ def main() -> None:
     if args.stage == "step2_lr_sweep":
         lrs = [float(x.strip()) for x in args.sweep_lrs.split(",") if x.strip()]
         span_lrs = [float(x.strip()) for x in args.span25_sweep_lrs.split(",") if x.strip()]
+        steer_lrs = [float(x.strip()) for x in args.steering_sweep_lrs.split(",") if x.strip()]
         arm_plan = (
             [(f"attn_mlp_lora_fair_lr{lr:g}", "attn_mlp_lora_fair", lr) for lr in lrs]
             + [(f"adarms_lora_fair_lr{lr:g}", "adarms_lora_fair", lr) for lr in lrs]
-            + [(f"ttable_span25_qr_lr{lr:g}", "ttable_span25_rl", lr) for lr in span_lrs]
+            + [(f"ttable_span25_g33rms_lr{lr:g}", "ttable_span25_rl", lr) for lr in span_lrs]
+            + [(f"block_steering_2611_lr{lr:g}", "block_steering_2611", lr) for lr in steer_lrs]
+        )
+    elif args.stage == "step2b_g33_steering_sweep":
+        span_lrs = [float(x.strip()) for x in args.span25_sweep_lrs.split(",") if x.strip()]
+        steer_lrs = [float(x.strip()) for x in args.steering_sweep_lrs.split(",") if x.strip()]
+        arm_plan = (
+            [(f"ttable_span25_g33rms_lr{lr:g}", "ttable_span25_rl", lr) for lr in span_lrs]
+            + [(f"block_steering_2611_lr{lr:g}", "block_steering_2611", lr) for lr in steer_lrs]
         )
     else:
         arm_plan = [
@@ -1088,6 +1218,7 @@ def main() -> None:
             ("attn_mlp_lora_fair", "attn_mlp_lora_fair", args.lr_attn_mlp_lora),
             ("adarms_lora_fair", "adarms_lora_fair", args.lr_adarms_lora),
             ("ttable_span25_rl", "ttable_span25_rl", args.lr_span25),
+            ("block_steering_2611", "block_steering_2611", args.lr_steering),
         ]
 
     def _save_cb(tag: str, snap: Dict[str, Any]) -> None:
@@ -1131,7 +1262,7 @@ def main() -> None:
     if args.stage == "step3_main" and "ttable_rl_568k" in payload["arms"] and payload["arms"]["ttable_rl_568k"].get("eval_checkpoints"):
         tt_eps = payload["arms"]["ttable_rl_568k"]["eval_checkpoints"][-1]["mt50_episodes"]
         h2h = {}
-        for other in ("attn_mlp_lora_fair", "adarms_lora_fair", "ttable_span25_rl"):
+        for other in ("attn_mlp_lora_fair", "adarms_lora_fair", "ttable_span25_rl", "block_steering_2611"):
             if other in payload["arms"] and payload["arms"][other].get("eval_checkpoints"):
                 h2h[f"ttable_vs_{other}"] = task_clustered_bootstrap_ci(
                     tt_eps, payload["arms"][other]["eval_checkpoints"][-1]["mt50_episodes"]

@@ -2,7 +2,7 @@
   "idea_id": "W2-07",
   "stage": "gateA",
   "date": "2026-12-13",
-  "reframed_claim_scope": "Retracts 'first mechanistic anatomy of VLA-RL' (fully credited to arXiv:2609.34599). Strictly scoped to 3 verified unscooped deltas: (1) Radial energy mirage vs orthogonal causal core reversal inside adaRMS modulation (92-97% span(T_sft) energy alone collapses closed-loop control, whereas 2.7-8.0% orthogonal residual Delta_T_perp restores performance and superadditively synergizes with radial shift); (2) Explicit frozen-backbone per-step lookup-table T-Table (~563K, 0.016% params) single-GPU online Flow-SDE RL vs step-size-aligned alpha=rank Attn+MLP LoRA, adaRMS-LoRA, and Span25-RL; (3) De-confounded pi0.5 (adaRMS) vs pi0 (concatenated action_time_mlp) architectural mechanism contrast.",
+  "reframed_claim_scope": "Retracts first-anatomy and generic-ML T-Table-beats-LoRA claims (fully crediting arXiv:2609.34599, PE-RL arXiv:2611.39685, and DiT activation steering arXiv:2611.26627). Default venue: RSS/CoRL/IROS 2027 (SALVAGE_TO_ROBOTICS; conditional ICML 2027 promotion only if all 3 Step-3 hard gates pass). Strictly scoped to unscooped embodied deltas: (1) P92A 91.5% radial span(T_sft) energy mirage (17% collapse) vs 2.7-8.0% orthogonal causal core Delta_T_perp (55-56% & superadditive 73% synergy); (2) de-confounded pi0.5 (adaRMS) vs pi0 (concatenated action_time_mlp) architectural separability law; (3) head-to-head single-GPU 2.2 MB T-Table RL vs step-size-regulated Attn+MLP LoRA, adaRMS-LoRA, G33 RMS-isometric Span25-RL, and arXiv:2611.26627 block-output additive steering on 200-step MetaWorld.",
   "searchers": [
     {
       "name": "independent_retriever_a_dd2cc6df",
@@ -47,6 +47,14 @@
         {"category": "Q1_de_embodied", "query": "\"orthogonal residual\" OR \"lookup table\" timestep modulation \"pi0.5\" OR \"VLA\" RL 2026"},
         {"category": "Q2_model_module", "query": "arXiv:2609.34599 \"The Low-Rank Structure of VLA Reinforcement Learning\" pi0.5 adaRMS shift steering"}
       ]
+    },
+    {
+      "name": "external_dual_forensic_audit_7cb282de",
+      "context_isolated": true,
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"RL Post-Training in Diffusion Transformers Is Activation Steering\" arxiv"},
+        {"category": "Q3_headline_paraphrase", "query": "\"2611.26627\" \"Flow-GRPO\" OR \"timestep\" OR \"AdaLN\" OR \"steering vectors\""}
+      ]
     }
   ],
   "hits": [
@@ -65,6 +73,14 @@
       "overlap_level": "high",
       "cited": true,
       "delta_boundary": "PE-RL freezes VLA backbones (<0.5% params) using general low-rank adapters initialized along principal input directions plus closed-loop policy step-size regulation. W2-07 reveals the opposite geometry inside adaRMS timestep modulation (principal span(T_sft) projection alone harms closed-loop control while orthogonal residual Delta_T_perp drives recovery), parameterizes directly as a 0.016% zero-matmul per-step lookup table (10x smaller), and enforces strict multi-LR / step-size calibration across all LoRA baselines to rule out step-size artifacts."
+    },
+    {
+      "arxiv_id": "2611.26627",
+      "title": "RL Post-Training in Diffusion Transformers Is Activation Steering",
+      "date": "2026-11",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Freezes image DiT backbones (SD3.5-M / FLUX.1-dev) and trains input-independent per-step additive block-output steering vectors via online Flow-GRPO, exceeding LoRA. Directly overlaps generic observation-blind per-step steering; W2-07 differentiates via (1) unscooped adaRMS radial-mirage (17%) vs orthogonal-core (55-56%) causal reversal and 3-channel (scale/shift/gate) synergy (single shift=27% vs 3-channel=73%), (2) direct head-to-head online RL comparison against 2611.26627 block-output additive steering on pi0.5 closed-loop 3D manipulation, and (3) de-confounded pi0.5 vs pi0 architecture law."
     },
     {
       "arxiv_id": "2609.34344",
