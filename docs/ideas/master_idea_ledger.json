@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3",
-  "updated_at": "2026-12-13 14:05 CST",
+  "updated_at": "2026-12-13 15:40 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict) + RSS 2027 / IROS 2027 双轨矩阵",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -962,24 +962,26 @@
         "🧠记忆与长程"
       ],
       "source_conv": "f0685bf4",
-      "target_venue": "已 0-GPU 预审清退归档 (撞 2610.26507 + PACE + Veto-1)",
+      "target_venue": "RSS 2027 / IROS 2027（唯一幸存储备 · 待 ICML 三主力收口后排 45m Tier-1 熔断）",
       "icml_fit": 2,
       "icml_5wk": 1,
-      "live_status": "⛔ L0_STOPPED 清退结案（正面撞车 Learn the Task Not the Schedule 2610.26507 与 PACE 2606.00537；单臂堵转面临 5 行 h=1/3 与误差联动降速 Veto-1）",
-      "sac_verdict": "④彻底止损 (L0_STOPPED · 撞 2610.26507/PACE + Veto-1)",
+      "live_status": "🟠 L1_RESERVE 唯一幸存储备（RSS/IROS 2027 · 已落盘双路 novelty_audit_log.json；与 CTR 2610.26507 正交互补；暂不上卡，待三大主力收口后过 45m h=1/3 Veto-1 熔断门）",
+      "sac_verdict": "🟠 L1_RESERVE 唯一幸存储备（转 RSS/IROS 2027，严禁占用 ICML 算力）",
       "core_thesis": "双臂长程操作相位漂移",
       "key_metrics": "0代码0数据",
-      "sac_flags": "arXiv:2610.26507 已占坑双臂模仿学习非对称相位漂移，PACE (2606.00537) 占坑双臂相位切块；单臂堵转面临高频重规划 (FALS-25) 与 5 行误差降速 Veto-1",
-      "minimal_fix": "已清退结案，严禁占用 ICML 2027 算力",
+      "sac_flags": "与 CTR (2610.26507, 训练期去伪同步) 呈推理期物理卡滞正交互补；须在 45m Tier-1 硬考中证明在线耦合度判别+相对进度互锁能净胜 h=1/3、Uniform-Slowdown 与 PACE (2606.00537) >= +7pp（防 FALS-25 与 DMP 套壳）",
+      "minimal_fix": "已建 experiments/ref07_bimanual_phase_interlock/ 并落盘 v4.0 novelty_audit_log.json；严禁抢占 ICML 2027 三主力算力，待主力收口后启动 45m RoboTwin/ManiSkill3 熔断实验",
       "budget_cny": "¥0",
       "artifacts": [
+        "experiments/ref07_bimanual_phase_interlock/",
+        "experiments/ref07_bimanual_phase_interlock/novelty_audit_log.json",
         "docs/pools/reference_problem_pool.md",
-        "docs/audits/2026-12-13_0gpu_inventory_and_precheck_audit.md"
+        "docs/audits/2026-12-13_idea_pool_0gpu_triage.md"
       ],
-      "evidence_level": "L0_STOPPED",
-      "status": "FALSIFIED_STOPPED",
-      "verdict": "⛔ L0_STOPPED 撞 2610.26507 + PACE (2606.00537) + 5 行高频/降速 Veto-1",
-      "sac_status": "L0_STOPPED",
+      "evidence_level": "L1_RESERVE",
+      "status": "FROZEN_RESERVE",
+      "verdict": "🟠 L1_RESERVE（RSS/IROS 2027 条件储备，自带 45m h=1/3 & PACE 硬熔断门）",
+      "sac_status": "L1_RESERVE_RSS_IROS",
       "latest_metrics": "⛔ L0_STOPPED 清退结案（正面撞车 Learn the Task Not the Schedule 2610.26507 与 PACE 2606.00537；单臂堵转面临 5 行 h=1/3 与误差联动降速 Veto-1）"
     },
     {
@@ -998,7 +1000,7 @@
       "sac_verdict": "④彻底止损 (L0_STOPPED · Veto-1 ResiP + FALS-14/31)",
       "core_thesis": "潜探索方向错位",
       "key_metrics": "0代码0数据",
-      "sac_flags": "近邻 LP-DS (2606.01151) / APO (2610.04980) 虽未直接撞死，但真 3D 宿主 VAL-02 (55.2%/34.4%) 已被 10 行 ResiP (72.9%/38.5%) 与 DSRL 全面击败 (FALS-14)",
+      "sac_flags": "正面撞车 Principal Steering Subspaces (PSS, arXiv:2609.33765, Sep'26 直接揭示潜噪声各向异性谱并建主转向子空间给 SAC)；且宿主 VAL-02 真 3D 已被 ResiP (72.9%) 与 DSRL 全面击败 (FALS-14)，触及 FALS-31 单卡稀疏 RL 坍缩",
       "minimal_fix": "已清退结案，严禁重踩 FALS-14 死胡同",
       "budget_cny": "¥0",
       "artifacts": [
@@ -1056,7 +1058,7 @@
       "sac_verdict": "④彻底止损 (L0_STOPPED · 撞 STEP 2602.08245 + WarmPrior 2605.13959)",
       "core_thesis": "RSS'26 A2A历史动作起点在接触回撤瞬间copycat死锁",
       "key_metrics": "0代码0数据",
-      "sac_flags": "静态历史+高斯混合撞死 WarmPrior (2605.13959)，停滞检测注扰动破死锁撞死 STEP (2602.08245, ICML'26)，且面临停滞硬切 Gaussian-FM K=2 平凡 Veto-1 与低窗口 ROI",
+      "sac_flags": "6 篇 2026 论文正面合围：STEP (2602.08245, ICML'26 直接揭示 warm-start 死锁+速度感知扰动)、ICLR'27 OpenReview Regulating How Much of the Prior Survives (直接调节过时先验权重/噪声)、WarmPrior (2605.13959)、MAWS (ICLR'27)、LeaP (2606.17408)、LAFM (2606.23420)；0-GPU 清退省 ~8.5h L40S",
       "minimal_fix": "已 0-GPU 止血清退，避免 ~8.5h L40S 无效烧卡",
       "budget_cny": "¥0",
       "artifacts": [
@@ -1635,13 +1637,14 @@
       "core_thesis": "0-GPU 审计 18 篇共形安全操作论文并配 7-DoF Panda 闭环反例，但护盾冻结率过高且同届 Position Track 配额已满",
       "key_metrics": "7-DoF Panda 闭环 safe_sr = 24.44% ± 33.01%（跨 seed 方差过大）且 75.56% 步数冻结；叠加 Position Track 已有封版 BENCH-01 + 冲刺 BENCH-04 (2/2 满额)，触发 Veto 8",
       "latest_metrics": "⛔ L0_STOPPED 清退结案（撞 arXiv:2611.23685 保守性下界定理 + Position 唯一配额锁死 BENCH-01⊕04 + 75.56% 冻结无解法）",
-      "sac_flags": "arXiv:2611.23685 (2026-11) 已量化共形安全滤波器保守性下界，叠加 SCOPE / ACoFi (2604.18482) / Fb-CP (2510.16376)；Position 配额锁死且 7-DoF Panda 冻结 75.56%",
+      "sac_flags": "arXiv:2611.23685 (2026-11) 撞保守度下界 + ACoFi (2604.18482) / 2606.25371 / 2403.03868；3.03s 纯 CPU G27/G29 实锤：M=32 零偏移条件违约超标概率 36.2%，5-seed JSON 共享 seed 级阈值却按 450 局 iid 刷 p=4.69e-8（按真实 seed 聚类 df=4 重算 t=2.744, p=0.0517 不显著），且 2/5 seed 违约超标、均值步数冻结 51.78% (>50% 违 Veto-8)",
       "minimal_fix": "已补 STOP_NOTE.md 清退结案，严禁占用 Position 与 GPU",
       "budget_cny": "¥0（0-GPU 封存）",
       "artifacts": [
         "experiments/bd03_conformal_safety_audit/",
         "experiments/bd03_conformal_safety_audit/STOP_NOTE.md",
-        "docs/audits/2026-12-13_0gpu_inventory_and_precheck_audit.md"
+        "docs/audits/2026-12-13_0gpu_inventory_and_precheck_audit.md",
+        "docs/audits/2026-12-13_idea_pool_0gpu_triage.md"
       ]
     },
     {
@@ -1765,7 +1768,7 @@
       ]
     }
   ],
-  "summary_note": "🧨 2026-12-13 v4.0 独立红队审计 + 0-GPU 存量清盘预审完成（docs/audits/2026-12-13_0gpu_inventory_and_precheck_audit.md）：sealed_vault=0（原 5 篇同源自评封版全部解除，新封版须过 G1–G30 验真 + G17 独立红队 + G31/G32 P-Accept 盲审）；全仓 59 条彻底去冗余：保留 3 条高 ROI 现役主线 [L3_REWORK=3: W2-07 唯一 Main + BENCH-01⊕BENCH-04 合并唯一 Position；L1_STAGED=1: W2-14 ATGD 过三路查重排 P112]；其余 55 条全部清盘结案为 L0（含本次 0-GPU 预审清退的 12 项历史老储备，及未入台账即 0-GPU 否决的 BATCH-E 三链 CHAIN-E1/E2/E3）。",
+  "summary_note": "🧨 2026-12-13 Auto-Research v4.0 红队审计与 0-GPU 存量清盘（见 docs/audits/2026-12-13_idea_pool_0gpu_triage.md & docs/audits/2026-12-13_0gpu_inventory_and_precheck_audit.md）：原 5 篇 L5 封版全部解除（sealed_vault=0）；VLA-06/VLA-02/CA-01 红队撤稿（FALS-32~34），W2-13 诚实证伪（FALS-36）；11 项旧存量（VAL-01, REF-01/03/04/05/08/09/10, CA-02, RUA-03, BD-03）经 0-GPU 三路查重与 CPU 零效应检验批量清退为 L0_STOPPED；全仓 59 项现役结构为：L3_REWORK=3（W2-07 唯一 Main + BENCH-01⊕BENCH-04 合并唯一 Position）、L1_STAGED=1（W2-14 ATGD 排 P112）、L1_RESERVE=1（REF-07 唯一幸存储备，转对标 RSS/IROS 2027 并已落盘 novelty_audit_log.json，严禁占用 ICML 主力算力）、L0=54。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [

@@ -1,0 +1,105 @@
+{
+  "idea_id": "REF-07",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "independent_retriever_1a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"cross-coupled\" OR \"phase-coupled\" bimanual manipulation \"contact\" OR \"disturbance\" OR \"stall\" trajectory synchronization"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "bimanual \"action chunking\" (\"phase\" OR \"synchronization\" OR \"stall\" OR \"contact\" OR \"coordination\" OR \"drift\") 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "bimanual (\"phase\" OR \"asynchronous\" OR \"progress\" OR \"lag\" OR \"stuck\" OR \"stall\") (\"action chunking\" OR \"VLA\" OR \"diffusion policy\") arxiv 2025 2026"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "\"Learn the Task, Not the Schedule\" OR \"JAMB: Joint Action\" OR \"PACE: Phase-Aware Chunk Execution\" arxiv"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net bimanual (\"action chunking\" OR \"diffusion policy\" OR \"flow matching\") (\"phase\" OR \"synchronization\" OR \"coupling\" OR \"coordination\")"
+        }
+      ]
+    },
+    {
+      "name": "independent_retriever_1b",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "dynamic movement primitives coupled phase synchronization bimanual contact stall disturbance"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"Learning Bimanual Manipulation via Action Chunking and Inter-Arm Coordination\" OR \"JAMB\" OR \"CTR\" bimanual arxiv"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "asynchronous dual-arm action chunking progress-based execution bimanual manipulation 2025 2026"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "bimanual phase drift contact resistance interlocking action chunking policy 2025 2026"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"InterACT\" OR \"spurious cross-arm coupling\" bimanual action chunking"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "P-Accept local catalog TF-IDF scan: ICML_2026 (6341), ICLR_2026 (5351), RSS_2025-2026 (373), IROS_2024-2025 (1819), CoRL_2024-2025 (527)"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2610.26507",
+      "title": "Learn the Task, Not the Schedule: Reducing Spurious Cross-Arm Coupling in Bimanual Imitation Learning",
+      "date": "2026-10",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "CTR operates offline during training via temporal recombination to remove spurious synchronization in uncoupled phases; REF-07 targets online inference-time physical contact stalls in tightly coupled closed-chain bimanual phases by discriminating coupled vs uncoupled segments and interlocking relative chunk progress."
+    },
+    {
+      "arxiv_id": "2606.00537",
+      "title": "PACE: Phase-Aware Chunk Execution for Robot Policies with Action Chunking",
+      "date": "2026-05",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "PACE truncates chunk execution horizon at predicted kinematic velocity valleys; it does not interlock cross-arm relative physical progress under asymmetric single-arm contact resistance or stall."
+    },
+    {
+      "arxiv_id": "2503.13916",
+      "title": "Learning Bimanual Manipulation via Action Chunking and Inter-Arm Coordination with Transformers",
+      "date": "2025-03",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "IACE modifies policy network architecture for training-time inter-arm coordination but still executes predicted chunks on a shared open-loop wall clock without runtime stall-aware phase interlocking."
+    },
+    {
+      "arxiv_id": "2606.16490",
+      "title": "Robots that Collaborate: Sequential Asymmetric Imitation for Learning Coupled Robot Policies",
+      "date": "2026-06",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Uses training-time sequential asymmetric curriculum rather than inference-time coupling discrimination and relative-progress interlocking for pretrained bimanual chunking policies."
+    },
+    {
+      "arxiv_id": "2609.25322",
+      "title": "JAMB: Joint Action-Motion Diffusion for Bimanual Manipulation",
+      "date": "2026-09",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Focuses on joint 3D point-track and action diffusion generation rather than online execution-time contact-stall desynchronization."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW"
+}

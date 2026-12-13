@@ -1,13 +1,13 @@
 <!-- SEAL_BANNER_START -->
 > **🧨 2026-12-13 Auto-Research v4.0 红队审计与 0-GPU 存量清盘总公告（唯一事实源：`docs/ideas/master_idea_ledger.json`）**
-> - **审计报告**：[`docs/audits/2026-12-13_icml2027_red_team_report.md`](audits/2026-12-13_icml2027_red_team_report.md) · [`docs/audits/2026-12-13_icml2027_cross_analysis.md`](audits/2026-12-13_icml2027_cross_analysis.md) · [**`2026-12-13 0-GPU 存量清盘预审报告`**](audits/2026-12-13_0gpu_inventory_and_precheck_audit.md)
+> - **审计报告**：[`docs/audits/2026-12-13_icml2027_red_team_report.md`](audits/2026-12-13_icml2027_red_team_report.md) · [`docs/audits/2026-12-13_icml2027_cross_analysis.md`](audits/2026-12-13_icml2027_cross_analysis.md) · [**`2026-12-13 0-GPU 存量清盘预审报告`**](audits/2026-12-13_0gpu_inventory_and_precheck_audit.md) · [**`2026-12-13 存量与候选池三路查重分级裁决`**](audits/2026-12-13_idea_pool_0gpu_triage.md)
 > - **`sealed_vault = 0`（原 5 篇同源自评封版全部解除）**：新封版必须先过 `G1–G30` 代码/JSON 验真（`0 ERROR`）+ `G17` ≥2 路独立双盲红队 + `G31/G32` `P-Accept v3.0` 同行锚定盲审。
-> - **全仓 59 条清盘后现役结构**：**`L3_REWORK = 3`**（`W2-07` 唯一 Main + `BENCH-01 ⊕ BENCH-04` 合并唯一 Position）｜**`L1_STAGED = 1`**（`W2-14 ATGD` 过三路查重 0 算子撞车，排 `P112`）｜**`L0 = 55`**（含 `VLA-06/VLA-02/CA-01` 红队撤稿 `FALS-32~34`、`W2-13` `FALS-36` 及本次 0-GPU 清退的 12 项历史老储备；`BATCH-E` 三链 `CHAIN-E1/E2/E3` 亦已 0-GPU 否决不入台账）。
+> - **全仓 59 条清盘后现役结构**：**`L3_REWORK = 3`**（`W2-07` 唯一 Main + `BENCH-01 ⊕ BENCH-04` 合并唯一 Position）｜**`L1_STAGED = 1`**（`W2-14 ATGD` 排 `P112`）｜**`L1_RESERVE = 1`**（`REF-07` 双臂堵转相位互锁，唯一幸存储备，转对标 `RSS/IROS 2027` 且已落盘 `novelty_audit_log.json`，不占 ICML 算力）｜**`L0 = 54`**（含 `VLA-06/VLA-02/CA-01` 红队撤稿 `FALS-32~34`、`W2-13` `FALS-36` 及 0-GPU 清退的 11 项旧储备；`BATCH-E` 仅 `CHAIN-E1` 列 `REFRAME_HOLD`，`E2/E3` 0-GPU 淘汰）。
 <!-- SEAL_BANNER_END -->
 
 # Auto-Research 全对话统一 Idea 总台账与 v4.0 法医审计索引（59 项 100% 物理目录纳管 · `sealed_vault=0` · 唯三高 ROI 现役线）
 
-> **更新时间**：`2026-12-13 14:05 CST`  
+> **更新时间**：`2026-12-13 15:40 CST`  
 > **总控对话**：`55bbb9d7-f12d-4458-a209-58e7e912deb6` ｜ **SAC 法医审计**：`97fcb750-705f-4d74-b723-2451f36a5157`  
 > **双轨投稿目标**：**ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict) + RSS 2027 / IROS 2027 双轨矩阵**  
 > **唯一机读事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（驱动桌面看板 `http://127.0.0.1:8768` 与 [`scripts/lint_repo_hygiene.py`](../scripts/lint_repo_hygiene.py) v4 门禁）  
@@ -36,7 +36,7 @@
 | 对话 ID | 职责与产出池 | 当前状态（v4.0 清盘校准） |
 |---|---|---|
 | `55bbb9d7` | 总控协调 + 核心 VLA 实证线 (VLA-01..06) | 总控协调：原 L5 封版已解除（VLA-06/VLA-02/CA-01 红队撤稿）；现集中统筹 W2-07 重构（L3_REWORK）与 W2-14 ATGD（L1_STAGED 排 P112） |
-| `97fcb750` | ICML 2027 SAC 法医级只读审计员 | Auto-Research v4.0 法医审计与 G1–G32 / P-Accept v3.0 治理（59 题零黑户：sealed_vault=0 / L3_REWORK=3 / L1_STAGED=1 / L0=55） |
+| `97fcb750` | ICML 2027 SAC 法医级只读审计员 | Auto-Research v4.0 法医审计与 G1–G32 / P-Accept v3.0 治理（59 题零黑户：sealed_vault=0 / L3_REWORK=3 / L1_STAGED=1 / L1_RESERVE=1 / L0=54） |
 | `490aa131` | 桌面看板(8768) + VAL-01/02 & WILD-01..09 | 仓库公共治理 v4.0 + 桌面看板(8768) + lint_repo_hygiene v4 守卫（VAL-01/02 与 WILD-01..09 均已清盘 L0） |
 | `69d30667` | 代码代理 RUA 实证线 (RUA-01..03) | RUA-01/02 证伪止损，RUA-03 于 2026-12-13 0-GPU 预审清退（撞 CAPSULE + Veto-1） |
 | `30a49362` | Benchmark 搭便车审计 (BENCH-01/02) | Position Track 唯一合并重构主线：BENCH-01 ⊕ BENCH-04 (L3_REWORK, Gate P0–P2)；BENCH-02/03/05/06/07 已止损 |
@@ -76,7 +76,7 @@
 | `L0_STOPPED` | **`REF-04`** | 物理非对称不可逆悬崖与风险中性BC | `f0685bf4` / 参考池 | 🤏接触与控制 | **④彻底止损 (L0_STOPPED · Veto 3 缺离线信号 + FALS-08)** | ⛔ L0_STOPPED 清退结案（虽查重较干净，但离线成功演示零单边悬崖信号且衍生实证 WILD-03 在 3D Square 反跌 -12.6pp FALS-08） — 0代码0数据(派生WILD-03已证伪无向排斥) | 纯离线成功演示无法无特权辨识单边不可逆悬崖方向；直接实证衍生线 WILD-03 在 3D Square 惨跌 -12.6pp (FALS-08) **→ 处置**：已清退结案，严禁重启 | ¥0 |
 | `L0_STOPPED` | **`REF-05`** | 动作分块与底层PD/阻抗刚度-视域共振 | `f0685bf4` / 参考池 | 🤏接触与控制 | **④彻底止损 (L0_STOPPED · RED 6 篇围剿 + FALS-25)** | ⛔ L0_STOPPED 清退结案（RED：2026-09 爆发 Imp-ACT 2609.31225 + CompVLA 2609.23614 + Facet-0 2609.01596 等 6 篇围剿，且紧邻 W2-06 败于 h=3） — 0代码0数据 | 被 Imp-ACT (2609.31225)、CompVLA (2609.23614)、Facet-0 (2609.01596)、CompliantVLA-adaptor (2601.15541)、2610.16316、ImpedanceMimic (2611.19153) 与 ICML'26 Mixture of Horizons 全面围剿 **→ 处置**：已清退结案，严禁重启 | ¥0 |
 | `L0_FALSIFIED` | **`REF-06`** | 视频/潜空间世界模型接触物理幻觉 | `f0685bf4` / 参考池 | 🛡️安全与评测 | **⛔ L0 红海淘汰** | ⛔ 红海淘汰 — 0代码0数据 | WorldPhy/WorldEval/World Models Dream of Success(2610.09134)已扎堆 **→ 处置**：果断放弃 | ¥0 |
-| `L0_STOPPED` | **`REF-07`** | 双臂协同非对称相位漂移与单臂锁死 | `f0685bf4` / 参考池 | 🤏接触与控制 | **④彻底止损 (L0_STOPPED · 撞 2610.26507/PACE + Veto-1)** | ⛔ L0_STOPPED 清退结案（正面撞车 Learn the Task Not the Schedule 2610.26507 与 PACE 2606.00537；单臂堵转面临 5 行 h=1/3 与误差联动降速 Veto-1） — 0代码0数据 | arXiv:2610.26507 已占坑双臂模仿学习非对称相位漂移，PACE (2606.00537) 占坑双臂相位切块；单臂堵转面临高频重规划 (FALS-25) 与 5 行误差降速 Veto-1 **→ 处置**：已清退结案，严禁占用 ICML 2027 算力 | ¥0 |
+| `L1_RESERVE` | **`REF-07`** | 双臂协同非对称相位漂移与单臂锁死 | `f0685bf4` / 参考池 | 🤏接触与控制 | **🟠 L1_RESERVE 唯一幸存储备（转 RSS/IROS 2027，严禁占用 ICML 算力）** | 🟠 L1_RESERVE 唯一幸存储备（已建 `experiments/ref07_bimanual_phase_interlock/` 并落盘双路 `novelty_audit_log.json`；与 `CTR 2610.26507` 呈推理期物理卡滞正交互补） — 0代码0GPU，待三大主力收口后按需跑 45m 熔断门 | 须在 45m Tier-1 硬考中证明在线耦合度判别+相对进度互锁能净胜 `h=1/3`、`Uniform-Slowdown` 与 `PACE (2606.00537)` `>= +7pp`（防 FALS-25 与 DMP 套壳） **→ 处置**：保持 `L1_RESERVE` 待三大主力收口后排期 RSS/IROS 2027 | ¥0（待排期 45m） |
 | `L0_STOPPED` | **`REF-08`** | 稀疏RL切向过探索与法向零探索错位 | `f0685bf4` / 参考池 | 🌀噪声与流场 | **④彻底止损 (L0_STOPPED · Veto-1 ResiP + FALS-14/31)** | ⛔ L0_STOPPED 清退结案（虽查重较干净，但宿主 VAL-02 已在真 3D 被 10 行全空间残差 ResiP 72.9% 击穿 FALS-14，且触及 FALS-31 单卡稀疏 RL 坍缩） — 0代码0数据 | 近邻 LP-DS (2606.01151) / APO (2610.04980) 虽未直接撞死，但真 3D 宿主 VAL-02 (55.2%/34.4%) 已被 10 行 ResiP (72.9%/38.5%) 与 DSRL 全面击败 (FALS-14) **→ 处置**：已清退结案，严禁重踩 FALS-14 死胡同 | ¥0 |
 | `L0_STOPPED` | **`REF-09`** | 跨任务混合训练隐性视觉前缀相位干涉 | `f0685bf4` / 参考池 | 👁️视觉与感知 | **④彻底止损 (L0_STOPPED · RED 极度拥挤红海)** | ⛔ L0_STOPPED 清退结案（RED：撞 ICLR'26 Residual Feature Integration + HiMoE-VLA 2512.05693 + CORAL 2603.09298 + ShareVLA；视觉板块 0/8 存活） — 0代码0数据 | P-Accept 命中 ICLR'26 真录用 Residual Feature Integration (sim=0.390)，双路命中 HiMoE-VLA / CORAL / ShareVLA / CORE-MTL；强语言 VLA 已破前缀对称且算力 ROI 极低 **→ 处置**：已清退结案，严禁重启 | ¥0 |
 | `L0_STOPPED` | **`REF-10`** | 历史动作初始化流匹配(A2A)接触回撤惰性死锁 | `f0685bf4` / 参考池 | 🌀噪声与流场 | **④彻底止损 (L0_STOPPED · 撞 STEP 2602.08245 + WarmPrior 2605.13959)** | ⛔ L0_STOPPED 清退结案（双路查重截获先前遗漏的两枚撞车弹：STEP 2602.08245 [ICML'26: warm-start 死锁+速度感知扰动] 与 WarmPrior 2605.13959 [历史+高斯先验] 前后夹击） — 0代码0数据 | 静态历史+高斯混合撞死 WarmPrior (2605.13959)，停滞检测注扰动破死锁撞死 STEP (2602.08245, ICML'26)，且面临停滞硬切 Gaussian-FM K=2 平凡 Veto-1 与低窗口 ROI **→ 处置**：已 0-GPU 止血清退，避免 ~8.5h L40S 无效烧卡 | ¥0 |
