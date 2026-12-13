@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-13 12:30 CST",
+  "updated_at": "2026-12-13 12:50 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -29,17 +29,17 @@
     {
       "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
       "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
-      "status": "全仓 5 篇 L5 绿灯封版达成（3 Main: VLA-06/VLA-02/W2-07 + 2 Position: BENCH-01/BENCH-04；L4=0）；现正统筹 L40S 推进 CA-01/W2-08（W2-10 已于 P101 27min 诚实熔断）"
+      "status": "全仓 5 篇 L5 绿灯封版达成（3 Main + 2 Position；L4=0）；W2-10/W2-08 已分别 27m/21.9m 诚实熔断，现正统筹 CA-01 Stage-2 及新题补位防空转"
     },
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 全仓 56 题法医审计与 v3.2 规范生效（5 篇 L5 绿灯封版 / L4=0 / 2 项 L1_STAGED CA-01+W2-08 / 37 项 L0 止损 FALS-01..29）"
+      "status": "SAC 全仓 56 题法医审计与 v3.3 规范生效（5 篇 L5 绿灯封版 / L4=0 / 唯一活跃推进 CA-01 / 38 项 L0 止损 FALS-01..30）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
       "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
-      "status": "仓库公共治理 v3.2 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v3 守卫（56 题零黑户 + 5/5 封版 SHA-256 & Git 追踪）"
+      "status": "仓库公共治理 v3.3 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v3 守卫（56 题零黑户 + 5/5 封版 SHA-256 & Git 追踪）"
     },
     {
       "id": "69d30667-5fb0-4b66-8668-a611990721d2",
@@ -1233,24 +1233,25 @@
         "👁️视觉与感知"
       ],
       "source_conv": "ce9e3987",
-      "target_venue": "ICML / CoRL 2027 (L1_STAGED 已过审码待机，尚未上卡)",
+      "target_venue": "ICML 2027 Main Track（⛔ P102 21.9min 诚实熔断止损，FALS-30）",
       "icml_fit": 4,
       "icml_5wk": 3,
-      "live_status": "🟠 L1_STAGED 已过 SAC 0-Defect 审码与本地 0-GPU U1–U6 单测，顺序锁待机（待 P95 完赛后以 --priority 98 上卡，尚未产生任何实测结果）",
-      "sac_verdict": "🟠 L1_STAGED 审码绿灯待机（未验，严禁提前写任何实测胜绩）",
-      "verdict": "🟠 L1_STAGED 已过 SAC 复审 0-Defect PASS 与本地 0-GPU 单测，等待 P95 收官后上卡验真",
-      "status": "STAGED_AWAITING_GPU",
-      "sac_status": "L1_STAGED_CODE_GREEN",
-      "evidence_level": "L1_STAGED",
+      "live_status": "⛔ L0_STOPPED 彻底止损（P102 21.9min 触发 EARLY_STOP_GATE_A2_VETO5 / VETO1_TRIVIAL_BEATEN：单向 Uniform-M AUROC 0.8888 > ours 0.7666，0 参数 pixel_l2 88.89% 与 2 帧 endpoint 88.89% 双杀 2× 8B VLM；归档 FALS-30）",
+      "sac_verdict": "④彻底止损 (L0_STOPPED · P102 21.9min 熔断：Uniform-M AUROC 0.8888 & pixel_l2 BoN4 88.89% 双杀 2× 8B VLM，FALS-30)",
+      "verdict": "⛔ L0_STOPPED P102 21.9min 诚实熔断 (VETO1_TRIVIAL_BEATEN, FALS-30)",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_STOPPED",
       "core_thesis": "针对零样本 VLM 机器人奖励模型（如 TOPReward），提出任意前缀对数似然的精确奇偶时间反演正交分解 R = R_even + R_odd，分离长度/无向运动偏置与真实因果进度，并在中间前缀倒放 VOC、未归一化 AUROC 与真实 3D Best-of-4 闭环上对比 13 路 <=1x 算力强基线",
-      "key_metrics": "尚未上卡实测（零提前胜绩宣称）；已完成 TOPReward 官方源码审计、13 路钢人对照脚本与本地 0-GPU U1–U6 单元测试（run_w208_timearrow_pilot.py SHA-256 85f5924f..., run_l40s_w208.sh SHA-256 9255a3b9...）及 10 分钟 Gate A 双熔断设计",
-      "latest_metrics": "已获 SAC 复审 0-Defect PASS 绿灯，严格遵循顺序锁，待 P95 (W2-07 P92B-v3) 完赛后以 --priority 98 入队 L40S 验真",
-      "sac_flags": "严格落实 Veto 7：t=T 终点反对称与静止恒零仅列为 algebraic_invariants_audit 绝不计入实验胜利；核心裁决仅看中间前缀倒放 VOC、未归一化 AUROC 与真实 3D 闭环 Best-of-4 (>= +7.0 pp, p<0.05)",
-      "minimal_fix": "待 P95 完赛后原封不动上传并以 --priority 98 跑完首轮 10 分钟 Gate A 验真",
-      "budget_cny": "¥0（尚未上卡）",
+      "key_metrics": "P102 (Qwen3-VL-8B FP32, 1314.4s, SHA256 743e619c...): 成功/失败帧长 11.64 vs 20.89 致 topreward_official 虚低 (AUROC=0.2790, BoN4=66.67%)；消除帧长混杂后 veto1_uniform_m_logodds 达 AUROC=0.8888 > ours_timearrow_unif_logodds=0.7666；闭环 BoN4_SR 被 0 参数 veto1_pixel_l2=88.89% 与 2 帧 veto1_endpoint_odd_logodds=88.89% 双杀 (ours=72.22%/83.33%，单末帧 veto1_final_frame=83.33%)",
+      "latest_metrics": "P102 21.9min 诚实熔断 (VETO1_TRIVIAL_BEATEN)，入档 FALS-30 并升级 PLAYBOOK v3.3 §13.7 视频/VLM 验证器三大混杂基线铁律",
+      "sac_flags": "已按 SAC 终审正式裁定 L0_STOPPED (VETO1_TRIVIAL_BEATEN, FALS-30)；严禁扩表",
+      "minimal_fix": "已彻底止损结案（FALS-30）；后续视频/VLM 过程验证器强制执行 PLAYBOOK v3.3 §13.7 三大混杂基线",
+      "budget_cny": "¥1.02（P102 21.9min 极速熔断）",
       "artifacts": [
         "experiments/w208_time_arrow/",
-        "docs/WAVE2_CANDIDATES.md"
+        "experiments/w208_time_arrow/STOP_NOTE.md",
+        "experiments/w208_time_arrow/results/p102_w208_timearrow_v2.json"
       ]
     },
     {
@@ -1293,15 +1294,15 @@
       "target_venue": "ICML / CoRL 2027 (L1_STAGED 已过 SAC 0-Defect 审码待机，尚未上卡)",
       "icml_fit": 4,
       "icml_5wk": 3,
-      "live_status": "🟠 L1_STAGED 已过 SAC 逐行审码 0-Defect PASS，排在 W2-07 P95 与 W2-08 P98 之后的 P99/P100 待机未验（零提前胜绩宣称）",
-      "sac_verdict": "🟠 L1_STAGED 审码绿灯待机（未验，严禁提前写任何实测胜绩）",
-      "verdict": "🟠 L1_STAGED 已过 SAC 逐行审码 0-Defect PASS，待 P95/P98 完赛后在 P99/P100 上卡验真",
-      "status": "STAGED_AWAITING_GPU",
-      "sac_status": "L1_STAGED_CODE_GREEN",
-      "evidence_level": "L1_STAGED",
+      "live_status": "🟡 L2_PILOT_PASS 双基座过 Gate-A STRONG_GO（P99 Pi0.5 3.6B f=0 rho=62% & P100 Pi0 3.3B f=0 rho=83% 均已完赛；正筹备 Stage-2 LIBERO-10 过 SAC 审码后补位 P104）",
+      "sac_verdict": "②补漏冲刺 (L2_PILOT_PASS · 双基座过 Gate-A STRONG_GO，全仓唯一活跃推进主线)",
+      "verdict": "🟡 L2_PILOT_PASS 双基座 (Pi0.5+Pi0) 实锤 Best-of-N 纯复制伪增益幻象，待 Stage-2 LIBERO-10 过 SAC 审码上卡",
+      "status": "PILOT_PASS_ACTIVE",
+      "sac_status": "L2_PILOT_PASS",
+      "evidence_level": "L2_PILOT_PASS",
       "core_thesis": "在 Pi0.5 (3.6B) 与 Pi0 (3.3B) 双基座 MetaWorld-MT50 分层 16 题上配对 CRN 检验具身测试时 Best-of-N 扩展的真实闭环边界与同构对照",
       "key_metrics": "尚未上卡实测（零提前胜绩宣称）；已完成 SAC 逐行代码审计 0-Defect PASS，入队 P99 (Pi0.5) / P100 (Pi0) 严格顺序等待",
-      "latest_metrics": "已获 SAC 0-Defect PASS 审码绿灯，排在 P95/P98 之后待机，尚未产生任何 GPU 实测结果",
+      "latest_metrics": "P99 (Pi0.5 3.6B MT50, 2.52h): f=0 Van 43.8% -> Naive 84.4% / Clone 81.2% (+37.5pp 伪增益) / CRN 59.4% (rho=62%); P100 (Pi0 3.3B MT50, 2.00h): f=0 Van 53.1% -> Naive 71.9% / Clone 68.8% (+15.6pp 伪增益) / CRN 56.2% (rho=83%)",
       "sac_flags": "严禁在实测 JSON 落盘并经 SAC 盲核前写任何胜绩宣称；严格 FP32、零 RoboDojo",
       "minimal_fix": "待 P95 与 P98 完赛后自动进入 P99/P100 跑卡验真",
       "budget_cny": "¥0（尚未上卡）",
@@ -1616,7 +1617,7 @@
       ]
     }
   ],
-  "summary_note": "🏁 全仓 56 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=14 项储备与待机（含 L1_STAGED CA-01 双基座过 Gate-A / W2-08 v2 在排队、L1_RESERVE CA-02/BD-03）；⛔ L0=37 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-29，含 W2-10 GHOST-FLOW P101 27min Gate-A 诚实熔断）。",
+  "summary_note": "🏁 全仓 56 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=13 项（唯一活跃推进 L2: CA-01 双基座过 Gate-A STRONG_GO；其余 12 项为暂停/静态储备）；⛔ L0=38 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-30，新增 W2-10 FALS-29 与 W2-08 FALS-30）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
