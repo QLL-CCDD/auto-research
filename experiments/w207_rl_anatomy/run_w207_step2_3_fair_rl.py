@@ -300,6 +300,12 @@ def build_fair_adapters():
         Is Activation Steering'): freezes 100% of the backbone and learns input/observation-independent
         per-denoising-step additive steering vectors added to each of the 18 Action Expert block outputs
         (K=5 x 18 layers x 1024 hidden = 92,160 FP32 params). Zero-initialized -> exact Step-0 SFT.
+
+        IMPORTANT Pi0.5 architecture detail: PaliGemmaWithExpertModel runs a manual joint-attention loop
+        and NEVER invokes `ge.layers[i].__call__`. Instead, each layer's post-MLP `_gated_residual` output
+        flows directly into `ge.layers[i+1].input_layernorm` (for i=0..16) and `ge.norm` (for i=17).
+        Attaching `register_forward_pre_hook(..., with_kwargs=True)` to those 18 downstream norm modules
+        injects additive steering at the exact block-output residual stream (AFTER the adaRMS gate).
         """
 
         def __init__(self, engine: Any, num_steps: int = 5) -> None:
@@ -315,27 +321,39 @@ def build_fair_adapters():
             )
             self.current_step_indices: Optional[torch.Tensor] = None
             self.enabled: bool = True
+            self.hook_fire_count: int = 0
             self._handles: List[Any] = []
-            for layer_idx, layer in enumerate(ge.layers):
-                self._handles.append(layer.register_forward_hook(self._make_hook(layer_idx)))
+            for layer_idx in range(self.n_layers):
+                target_norm = ge.layers[layer_idx + 1].input_layernorm if layer_idx + 1 < self.n_layers else ge.norm
+                self._handles.append(target_norm.register_forward_pre_hook(self._make_pre_hook(layer_idx), with_kwargs=True))
 
-        def _make_hook(self, layer_idx: int):
-            def _hook(_mod: nn.Module, _inp: Any, out: Any) -> Any:
+        def _make_pre_hook(self, layer_idx: int):
+            def _pre_hook(_mod: nn.Module, args: Tuple[Any, ...], kwargs: Dict[str, Any]) -> Tuple[Tuple[Any, ...], Dict[str, Any]]:
                 if not self.enabled or self.current_step_indices is None:
-                    return out
+                    return args, kwargs
+                self.hook_fire_count += 1
                 vec = self.steering[self.current_step_indices, layer_idx, :]  # (B, D)
-                if isinstance(out, tuple):
-                    h = out[0]
+                if len(args) > 0 and torch.is_tensor(args[0]):
+                    h = args[0]
                     add = vec.to(device=h.device, dtype=h.dtype)
                     if h.ndim == 3:
                         add = add.unsqueeze(1)
-                    return (h + add,) + out[1:]
-                add = vec.to(device=out.device, dtype=out.dtype)
-                if out.ndim == 3:
-                    add = add.unsqueeze(1)
-                return out + add
+                    return (h + add,) + args[1:], kwargs
+                for key in ("x", "hidden_states"):
+                    if key in kwargs and torch.is_tensor(kwargs[key]):
+                        h = kwargs[key]
+                        add = vec.to(device=h.device, dtype=h.dtype)
+                        if h.ndim == 3:
+                            add = add.unsqueeze(1)
+                        new_kw = dict(kwargs)
+                        new_kw[key] = h + add
+                        return args, new_kw
+                raise RuntimeError(f"BlockOutputSteeringAdapter pre_hook could not locate hidden tensor in args/kwargs at layer {layer_idx}")
 
-            return _hook
+            return _pre_hook
+
+        def reset_hook_fire_count(self) -> None:
+            self.hook_fire_count = 0
 
         def set_step(self, step_indices: torch.Tensor) -> None:
             self.current_step_indices = step_indices.to(device=self.engine.device, dtype=torch.long)
@@ -714,10 +732,17 @@ def run_single_arm(
     e_chk.close()
     adapter.enabled = False
     c0 = _infer_batch_ode(engine, adapter, [im_chk], [task_descriptions[chk_t]], [999])[0]
+    if hasattr(adapter, "reset_hook_fire_count"):
+        adapter.reset_hook_fire_count()
     adapter.enabled = True
     c1 = _infer_batch_ode(engine, adapter, [im_chk], [task_descriptions[chk_t]], [999])[0]
     step0_diff = float(np.max(np.abs(c0 - c1)))
     assert step0_diff == 0.0, f"Step-0 isomorphism FAILED for {arm_tag}: {step0_diff}"
+    if hasattr(adapter, "hook_fire_count"):
+        expected_fires = int(engine.num_steps) * int(adapter.n_layers)
+        assert int(adapter.hook_fire_count) == expected_fires, (
+            f"Silent-hook guard FAILED for {arm_tag}: fired {adapter.hook_fire_count} != expected {expected_fires}"
+        )
 
     optimizer = torch.optim.AdamW(trainable_params, lr=float(lr), betas=(0.9, 0.95), weight_decay=0.0)
     # [W207-PRE-2] Strictly paired CRN exploration RNG across ALL arms under the same seed (no arm_tag!)
