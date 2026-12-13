@@ -16,7 +16,7 @@
 > **总控对话**：`55bbb9d7-f12d-4458-a209-58e7e912deb6` ｜ **SAC 法医审计**：`97fcb750-705f-4d74-b723-2451f36a5157`  
 > **投稿死线**：**ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)**  
 > **唯一机读事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（直接驱动桌面看板 `http://127.0.0.1:8768` 与 [`scripts/lint_repo_hygiene.py`](../scripts/lint_repo_hygiene.py) v3 零黑户与封版 Git 追踪守卫）  
-> **推进门禁规范**：[`docs/PLAYBOOK.md §11–13`](PLAYBOOK.md)（v3.5） ｜ **筛选硬槛**：[`docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md`](IDEA_TAXONOMY_AND_AUDIT_INDEX.md)（Veto 1–8 / Schema v3.5） ｜ **证伪复盘库**：[`docs/FALSIFICATION_LESSONS.md`](FALSIFICATION_LESSONS.md)
+> **推进门禁规范**：[`docs/PLAYBOOK.md §11–13`](PLAYBOOK.md)（v3.6） ｜ **筛选硬槛**：[`docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md`](IDEA_TAXONOMY_AND_AUDIT_INDEX.md)（Veto 1–8 / Schema v3.6） ｜ **证伪复盘库**：[`docs/FALSIFICATION_LESSONS.md`](FALSIFICATION_LESSONS.md)
 
 ---
 

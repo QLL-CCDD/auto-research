@@ -1,6 +1,6 @@
-# Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 57 条目 · SAC Schema v3.5 · 5/5 封版）
+# Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 57 条目 · SAC Schema v3.6 · 5/5 封版）
 
-> **更新时间**：2026-12-13 15:46 CST  
+> **更新时间**：2026-12-13 16:22 CST  
 > **唯一事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（与 [`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md)、[`dashboard/idea_tags.json`](../dashboard/idea_tags.json) 及桌面看板 `http://127.0.0.1:8768` 全量 57 条 100% 同步；已通过 `scripts/lint_repo_hygiene.py v3` 校验 `sealed_vault=5/5`、`sealed_git=5/5` 与 `unregistered_dirs=0`）。  
 > **全仓最新结构**：总计 **57 条** ＝ **`L5` 终审绿灯封版 5 篇（3 Main + 2 Position）** ｜ **`L4` 0 项** ｜ **`L3` 0 项** ｜ **`L2/L1` 推进与储备 13 项**（其中唯一活跃推进为 `CA-01` 双基座过 Gate-A、`P106` 续跑中，其余 12 项为暂停/静态储备） ｜ **`⛔ L0` 止损/拦截冻结 39 项**。  
 > **只读封版保护区（5 篇 SAC 终审绿灯）**：
@@ -12,7 +12,7 @@
 
 ---
 
-## 一、八道一票否决筛选硬槛（Veto 1–8）与 100 分准入卡（Schema v3.5 / PLAYBOOK v3.5）
+## 一、八道一票否决筛选硬槛（Veto 1–8）与 100 分准入卡（Schema v3.6 / PLAYBOOK v3.6）
 
 结合全仓 39 项证伪/止损复盘（[`docs/FALSIFICATION_LESSONS.md`](FALSIFICATION_LESSONS.md) `FALS-01` ~ `FALS-31` + 0-GPU 前置否决 `W2-05 / W2-11`）与 [`docs/PLAYBOOK.md §11–13`](PLAYBOOK.md)，任何新课题或进入下一阶段的实验触犯以下任意一条，**直接一票否决停卡**：
 
@@ -49,23 +49,26 @@
 
 - **剥壳查重强制流程**：严禁仅用 `"VLA / Robotics / Embodied" + <方法词>` 检索新颖性；立项前必须**剥离全部机器人/VLA 领域名词**，直接用纯 ML 数学对象与核心算子组合（如 `"Gavish-Donoho" + "forgetting" + "\Delta W"`）检索 2024–2026 LLM / CV / 通用 ML 文献；凡已有通用 ML 论文发表相同算子而仅迁移至 VLA checkpoint 者，一律按 **`Veto 2 (A+B Domain Transfer)`** 零成本否决（`PLAYBOOK v3.4 §13.8`）。
 
-### Schema v3.5 新增实施细则（Veto 4 / FALS-31）：单卡在线 VLA-RL 参数自由度上限准则（Single-GPU Online VLA-RL DoF Cap Rule）
+### Schema v3.5 / v3.6 校准细则（FALS-31 & 两级 L40S 真实训练算力闸门）
 
-> **闭环实证依据**：`W2-12 (AO-Flow)` 在 `P105`（`l40s-1` 严格 FP32 单任务 `basketball-v3`, `G=12` 稀疏 0/1 在线 Flow-SDE GRPO, `76.3 min`）触发 `EARLY_STOP_FUSE1_SHELL_WEAK_OR_NO_GAIN`：即使单任务零跨任务冲突且 100% 消除 28D 幽灵填充梯度噪声，全部 5/5 解冻全 300M Action Expert 的 AdamW 训练臂仍在 1–3 次有效更新后坍缩至 `0.0% (0/16)` 盲测 SR（而 Step-0 不训练 `t1Only(+Cg)` 为 `12.5%`）。
+> **闭环实证依据**：`W2-12 (AO-Flow)` 在 `P105`（单任务 `basketball-v3`, `G=12` 稀疏 0/1 在线 Flow-SDE GRPO, `76.3 min`）触发 Fuse-1：无锚点小批稀疏奖励下 5/5 解冻全 300M 臂坍缩至 `0.0%`；而真正在 L40S 48GB 上跑扎实结构化训练的 `W2-07` 已成功封版 `L5`。
 
-- 凡拟在单张 GPU 小 batch（$\le 32$ rollouts/update）稀疏二值奖励下直接对 $10^8+$ 参数连续流/扩散策略做全参数 AdamW 在线 RL 的新提案，立项阶段一律按 **`FALS-31`** 零成本否决；单卡在线 Flow-RL 必须严格限制在低维结构化流形内（`PLAYBOOK v3.5 §13.9`）。
+1. **精准校准 `FALS-31` 禁止边界（防误杀正规训练）**：仅禁止“无 KL/速度锚点 + `G <= 16` 极小批稀疏 0/1 奖励下直接裸跑 $10^8+$ 全参 AdamW”；**明确放行并鼓励**在 `L40S (48GB)` 上开展：(a) 离线数据集大 Batch（`B = 64–256`）监督 / 蒸馏 / 离线 RL（IQL / AWAC / Offline-to-Online RL）全参或 LoRA 训练；(b) 梯度累积大有效 Batch（`G >= 64`）+ 显式参考流场锚定（KL / Velocity Anchor）或结构化子空间在线微调。
+2. **L40S 两级训练算力闸门（`PLAYBOOK v3.6 §13.10`）**：
+   - **Tier-1 训练机制探针（`30–60 min` L40S）**：支持 2,000–5,000 步真实训练学习曲线探针 + 3D 闭环验证，须稳定超越初始基座并严格击败同预算 `Veto-1` 平凡基线；
+   - **Tier-2 完整顶会实证（`2–10 hours` L40S）**：过 Tier-1 后批准多基准 `>= 3 seeds` 完整训练与配对闭环主表（严守仅用 `l40s-1`、严禁 `4090/5090`、零 `RoboDojo`、严格 FP32、`Veto 1/2/5/8` 标准不变）。
 
-### 100 分准入卡（通过 Veto 1–8 及 v3.2–v3.5 细则后按总分排上卡优先级，≥ 75 分准入）
+### 100 分准入卡（通过 Veto 1–8 及 v3.2–v3.6 细则后按总分排上卡优先级，≥ 75 分准入）
 
 | 评估维度 | 满分 | 评分标准 |
 |---|---:|---|
-| **1. 反直觉机理与 AI 审稿高分度** | 25 | 打脸社区默认共识 + 1 条简洁数学/物理机理分解，非稀碎边角料 |
-| **2. 强基座公开 3D 闭环可证伪速度** | 25 | 首小时内即可在公开 3D 基准 + `≥3B` 强基座（如 `π0.5`）出零特权配对 CRN 铁证 |
-| **3. 抗平凡基准与方法简洁度** | 20 | 显著胜过 `Vanilla` + 平凡上界（含同 $k$ 独立采样、单粒子、以及视频验证器三重混杂控制），核心干预 ≤ 15 行无 hack，零黑户目录 |
-| **4. 范式赛道胜率与撞车安全垫** | 15 | 落在高成活率范式（`T1/T2/T3`），不超 Position 硬配额，剥除具身外壳后全 ML/LLM/CV 域 3 轮查新无撞车 |
-| **5. 算力 ROI 与审稿抗打死度** | 15 | 单张 L40S/Colab 可收齐 3-Seed + Holm/Bootstrap 主表，统计覆盖率与人类审稿无硬伤 |
+| **1. 反直觉机理与 AI 审稿高分度** | 25 | 打脸社区默认共识 + 1 条简洁数学/物理机理分解，积极鼓励真训练目标/蒸馏/离线与锚定在线 RL 创新，非稀碎后处理补丁 |
+| **2. 强基座公开 3D 闭环可证伪速度** | 25 | Tier-1 (`30–60 min` L40S) 内即可在公开 3D 基准 + 强基座出零特权真实学习曲线与配对 CRN 铁证 |
+| **3. 抗平凡基准与方法简洁度** | 20 | 显著胜过 `Vanilla` + 同预算 `Veto-1` 平凡上界（含同 $k$ 独立采样、单粒子、视频三重混杂控制），零 hack、零黑户目录 |
+| **4. 范式赛道胜率与撞车安全垫** | 15 | 瞄准 ICML 2027 Main Track 硬核训练/理论机理，不超 Position 硬配额，剥除具身外壳后全 ML/LLM/CV 域 3 轮查新无撞车 |
+| **5. 算力 ROI 与审稿抗打死度** | 15 | 单张 L40S 48GB 在 Tier-2 (`2–10h`) 内可收齐 `>= 3 seeds` + Holm/Bootstrap 主表，统计覆盖率与人类审稿无硬伤 |
 
-### 四维正交分类 Schema v3.5（同步落盘于 [`dashboard/idea_tags.json`](../dashboard/idea_tags.json)）
+### 四维正交分类 Schema v3.6（同步落盘于 [`dashboard/idea_tags.json`](../dashboard/idea_tags.json)）
 
 | 正交维度 | 字段名 | 枚举值与当前 57 题精确分布 |
 |---|---|---|
