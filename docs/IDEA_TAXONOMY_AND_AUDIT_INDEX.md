@@ -1,6 +1,6 @@
-# Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 56 条目 · SAC Schema v3.3 · 5/5 封版）
+# Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 56 条目 · SAC Schema v3.4 · 5/5 封版）
 
-> **更新时间**：2026-12-13 12:50 CST  
+> **更新时间**：2026-12-13 13:26 CST  
 > **唯一事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（与 [`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md)、[`dashboard/idea_tags.json`](../dashboard/idea_tags.json) 及桌面看板 `http://127.0.0.1:8768` 全量 56 条 100% 同步；已通过 `scripts/lint_repo_hygiene.py v3` 校验 `sealed_vault=5/5`、`sealed_git=5/5` 与 `unregistered_dirs=0`）。  
 > **全仓最新结构**：总计 **56 条** ＝ **`L5` 终审绿灯封版 5 篇（3 Main + 2 Position）** ｜ **`L4` 0 项** ｜ **`L3` 0 项** ｜ **`L2/L1` 推进与储备 13 项**（其中唯一活跃推进为 `CA-01` 双基座过 Gate-A，其余 12 项为暂停/静态储备） ｜ **`⛔ L0` 止损/拦截冻结 38 项**。  
 > **只读封版保护区（5 篇 SAC 终审绿灯）**：
@@ -12,14 +12,14 @@
 
 ---
 
-## 一、八道一票否决筛选硬槛（Veto 1–8）与 100 分准入卡（Schema v3.3 / PLAYBOOK v3.3）
+## 一、八道一票否决筛选硬槛（Veto 1–8）与 100 分准入卡（Schema v3.4 / PLAYBOOK v3.4）
 
 结合全仓 38 项证伪/止损复盘（[`docs/FALSIFICATION_LESSONS.md`](FALSIFICATION_LESSONS.md) `FALS-01` ~ `FALS-30` + 0-GPU 前置否决 `W2-05`）与 [`docs/PLAYBOOK.md §11–13`](PLAYBOOK.md)，任何新课题或进入下一阶段的实验触犯以下任意一条，**直接一票否决停卡**：
 
 | 硬槛编号 | 一票否决触发条件 | 典型反例教训 |
 |---|---|---|
 | **Veto 1｜平凡基准可解与统计覆盖破产否决** | 若存在 **≤ 10 行解析几何、缓存 $z(0)$、固定视角、`stateless`、1 行正则去否定、EKF、单模型 `LazyReplan`、零校准在线均值+Hadamard、平凡硬去重 `Res_Hard_Dedup`、同频 EMA 慢放 + `h=3` 双对照、同 $k$ 粒子平凡独立采样均值/单粒子对照、或视频验证器三重平凡控制（固定 `Uniform-M` 帧长 / 零参数 `pixel_l2` / 静态末帧或首尾两帧 `endpoint`）** 即可持平/击败，或漂移下 95% CI 覆盖率欠标 `> 3 pp`，直接否决。 | `W2-08 (P102)`（单向 `Uniform-M` AUROC `0.8888 > ours 0.7666`；`BoN4_SR` `pixel_l2 88.89%` & `endpoint_odd 88.89% > ours 72.22%/83.33%`）、`W2-10 (P101)`、`BENCH-05/07 (FALS-28)`、`W2-09 (FALS-26)`、`BD-01 (FALS-27)`、`W2-06 (FALS-25)`、`W2-05`、`W2-03`、`RUA-02`、`FRONTIER-01/02` |
-| **Veto 2｜强基座原生免疫、零效应与统计有效性底线否决** | 若在 **3B+ 强基座上原生免疫**、大规模实测主现象接近零效应/不显著、真实漂移下统计覆盖率低于标称水平 `> 3 pp`、或安全证书靠高频冻结（`> 50%`）换取退化闭环效用，直接否决。 | `BENCH-06/07 (FALS-28)`、`BD-03`（`75.56%` 冻结）、`CA-03 (FALS-27)`、`VLA-04/05`、`BENCH-02`、`FRONTIER-03` |
+| **Veto 2｜强基座原生免疫、零效应、统计底线与去具身外壳查重否决** | 若在 **3B+ 强基座上原生免疫**、大规模实测主现象接近零效应/不显著、真实漂移下统计覆盖率低于标称水平 `> 3 pp`、安全证书靠高频冻结（`> 50%`）换取退化闭环效用，或**剥离机器人/VLA 领域名词直查纯 ML 核心算子后与 2024–2026 通用 ML/LLM/CV 文献正面撞车（A+B Domain Transfer）**，直接零成本否决。 | `W2-11 (MP-RAZOR, 0-GPU 拦截)`（剥壳查重撞车 `arXiv:2605.20296` *Spectral Unforgetting* & CVPR'25 `arXiv:2412.00081` *Task Singular Vectors*，0 代码/0 GPU 驳回）、`BENCH-06/07 (FALS-28)`、`BD-03`（`75.56%` 冻结）、`CA-03 (FALS-27)`、`VLA-04/05`、`BENCH-02`、`FRONTIER-03` |
 | **Veto 3｜无零特权公开 3D 路径或文献严重撞车否决** | 若无法在 **100% 零特权（禁偷喂专家预热/改题硬编码）** 下挂载公开 3D 强基准（MetaWorld-MT50 / ManiSkill3 / CALVIN / RoboTwin / RoboMimic / SimplerEnv / RLBench / LIBERO；**⛔ 新任务禁用 `RoboDojo`，历史已封存结果除外**），或与近期文献大面积直接撞车，直接否决。 | `BENCH-03 (FALS-28)`、`BD-02 (FALS-27)`、`WILD-02/04/05/06` |
 | **Veto 4｜闭环净增益不足否决** | 若对不折腾公平 `Vanilla` 基线的**公开 3D 闭环净增益 < +7 pp（或统计不显著）且无 ≥ 1.5× 无损加速**，直接否决止损。 | `W2-01 (FALS-22)`、`W2-02 (FALS-23)`、`VLA-03 (FALS-20)`、`VAL-01`、`VAL-02` |
 | **Veto 5｜开环代理指标脱钩、模式平均与视频混杂陷阱否决** | 严禁仅凭开环误差、帧间相对漂移、相邻动作块数值微分、离流形 MSE、无验证器几何中心/对偶平均代理指标，或未剥离帧长/像素运动量/静态快照混杂的视频打分替代真实 3D 闭环成功率（`SR`）判 GO 或扩表。 | `W2-08 (P102)`（21.9m 触发 `EARLY_STOP_GATE_A2_VETO5`）、`W2-10 (P101)`（闭环模式平均倒跌 `-6.25 pp`）、`W2-04 (Action-Doppler / FALS-24)`、`WILD-09`、`FRONTIER-02` |
@@ -43,17 +43,23 @@
 2. **② 零参数运动量控制**：直接对比零参数帧间像素变化量 `pixel_l2` 或本体状态位移；
 3. **③ 静态快照控制**：直接对比单末帧 `final_frame` 与首尾两帧 `endpoint` 静态快照打分。
 
-### 100 分准入卡（通过 Veto 1–8 及 v3.2 / v3.3 细则后按总分排上卡优先级，≥ 75 分准入）
+### Schema v3.4 新增实施细则（Veto 2）：去具身外壳核心算子查重铁律（De-Embodied Core-Operator Novelty Rule）
+
+> **0-GPU 拦截实证**：`W2-11 (MP-RAZOR：对 $\Delta W$ 做 Gavish-Donoho 奇异值阈值剥离 MP 谱白噪声以事后恢复遗忘)` 经 SAC 剥壳查重，直接抓出与 `arXiv:2605.20296`（*Spectral Unforgetting*, `DG-Hard` on $\Delta W$）及 CVPR 2025 `arXiv:2412.00081`（*Task Singular Vectors*）100% 正面撞车，在 **0 代码、0 GPU、0 新建目录** 阶段直接行使 `Veto 2` 零成本驳回。
+
+- **剥壳查重强制流程**：严禁仅用 `"VLA / Robotics / Embodied" + <方法词>` 检索新颖性；立项前必须**剥离全部机器人/VLA 领域名词**，直接用纯 ML 数学对象与核心算子组合（如 `"Gavish-Donoho" + "forgetting" + "\Delta W"`）检索 2024–2026 LLM / CV / 通用 ML 文献；凡已有通用 ML 论文发表相同算子而仅迁移至 VLA checkpoint 者，一律按 **`Veto 2 (A+B Domain Transfer)`** 零成本否决（`PLAYBOOK v3.4 §13.8`）。
+
+### 100 分准入卡（通过 Veto 1–8 及 v3.2 / v3.3 / v3.4 细则后按总分排上卡优先级，≥ 75 分准入）
 
 | 评估维度 | 满分 | 评分标准 |
 |---|---:|---|
 | **1. 反直觉机理与 AI 审稿高分度** | 25 | 打脸社区默认共识 + 1 条简洁数学/物理机理分解，非稀碎边角料 |
 | **2. 强基座公开 3D 闭环可证伪速度** | 25 | 首小时内即可在公开 3D 基准 + `≥3B` 强基座（如 `π0.5`）出零特权配对 CRN 铁证 |
 | **3. 抗平凡基准与方法简洁度** | 20 | 显著胜过 `Vanilla` + 平凡上界（含同 $k$ 独立采样、单粒子、以及视频验证器三重混杂控制），核心干预 ≤ 15 行无 hack，零黑户目录 |
-| **4. 范式赛道胜率与撞车安全垫** | 15 | 落在高成活率范式（`T1/T2/T3`），不超 Position 硬配额，2026 arXiv 3 轮查新无撞车 |
+| **4. 范式赛道胜率与撞车安全垫** | 15 | 落在高成活率范式（`T1/T2/T3`），不超 Position 硬配额，剥除具身外壳后全 ML/LLM/CV 域 3 轮查新无撞车 |
 | **5. 算力 ROI 与审稿抗打死度** | 15 | 单张 L40S/Colab 可收齐 3-Seed + Holm/Bootstrap 主表，统计覆盖率与人类审稿无硬伤 |
 
-### 四维正交分类 Schema v3.3（同步落盘于 [`dashboard/idea_tags.json`](../dashboard/idea_tags.json)）
+### 四维正交分类 Schema v3.4（同步落盘于 [`dashboard/idea_tags.json`](../dashboard/idea_tags.json)）
 
 | 正交维度 | 字段名 | 枚举值与当前 56 题精确分布 |
 |---|---|---|
@@ -75,7 +81,7 @@
 | **🛡️ 安全与评测** | **11** | **2** (`BENCH-01`, `BENCH-04`) | **18.2% (`2/11`)** | 0 | 0 | **2** (`CA-01`, `BD-03`) | **7** (`VLA-03`, `REF-06`, `BENCH-03`, `BENCH-05`, `BENCH-06`, `BENCH-07`, `W2-08`) | **双 Position 封版圆满封箱**：`BENCH-01 Position` + **`BENCH-04 Position (WM-EvalCard)`** 占满 Position 2/2 配额（触发 `Veto 8` 封存 `BD-03`）；`CA-01` 为唯一活跃 `L2`（双基座过 Gate-A）；`W2-08 (P102)` 21.9m 触发三重混杂 `Veto 1/5` 止损；四连止损 `BENCH-03/05/06/07` |
 | **🧠 记忆与长程** | **1** | 0 | **0.0% (`0/1`)** | 0 | 0 | 0 | **1** (`WILD-06`) | `WILD-06` 硬编码改题特权已冻结 |
 | **🤖 代码代理 RUA** | **4** | 0 | **0.0% (`0/4`)** | 0 | 0 | **1** (`RUA-03`) | **3** (`RUA-02`, `RUA-01`, `FRONTIER-01`) | `RUA-01/02` 与 `FRONTIER-01` 均已诚实止损，仅余 `RUA-03` 储备 |
-| **全仓合计** | **56** | **5** | **8.9% (`5/56`)** | **0** | **0** | **13** | **38** | **5 篇 L5 封版（3 Main + 2 Position）+ L4=0 + 活跃 L2=1 (`CA-01`) + 静态储备 12 + 反模式平均/三重混杂 v3.3 守卫** |
+| **全仓合计** | **56** | **5** | **8.9% (`5/56`)** | **0** | **0** | **13** | **38** | **5 篇 L5 封版（3 Main + 2 Position）+ L4=0 + 活跃 L2=1 (`CA-01`) + 静态储备 12 + 反模式平均/三重混杂/剥壳查重 v3.4 守卫** |
 
 ---
 
