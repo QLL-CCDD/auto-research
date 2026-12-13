@@ -113,8 +113,18 @@ def dotget(obj, path: str):
 def check_manuscript(mdir: Path, r: Report):
     tex = mdir / "main.tex"
     pdf = mdir / "main.pdf"
+    venue_kind = "icml"
+    if any(k in mdir.name.lower() for k in ("iros", "icra")):
+        venue_kind = "ieee_robotics"
+    elif any(k in mdir.name.lower() for k in ("rss", "corl")):
+        venue_kind = "rss_corl"
     if tex.exists():
         t = tex.read_text(encoding="utf-8", errors="replace")
+        if venue_kind == "icml":
+            if re.search(r"\\documentclass[^%\n]*\{(ieeeconf|IEEEtran)\}", t):
+                venue_kind = "ieee_robotics" if "iros" in t.lower() or "icra" in t.lower() or "ieeeconf" in t else "rss_corl"
+            elif re.search(r"\\usepackage[^%\n]*\{corl|\brss\b", mdir.name.lower()):
+                venue_kind = "rss_corl"
         m = THEOREM_CLAIM_RX.search(t)
         if m:
             claimed = NUMWORD[m.group(1).lower()]
@@ -123,10 +133,11 @@ def check_manuscript(mdir: Path, r: Report):
                 r.e("G10", f"{rel(tex)} claims to prove {claimed} theorems/propositions but defines {actual}")
         if CHERRY_CLAIM_RX.search(t):
             r.w("G5", f"{rel(tex)} claims 'pre-registered / non-cherry-picked' selection — the selection code must not sort by outcomes (see code scan)")
-        if "Impact Statement" not in t and "impact statement" not in t.lower():
-            r.e("G13", f"{rel(tex)} has no Impact Statement section (mandatory at ICML)")
-        if re.search(r"\\usepackage(\[[^\]]*\])?\{icml20(2[0-6])\}", t):
-            r.w("G13", f"{rel(tex)} still uses an old ICML style file (replace with the target-year sty before submission)")
+        if venue_kind == "icml":
+            if "Impact Statement" not in t and "impact statement" not in t.lower():
+                r.e("G13", f"{rel(tex)} has no Impact Statement section (mandatory at ICML)")
+            if re.search(r"\\usepackage(\[[^\]]*\])?\{icml20(2[0-6])\}", t):
+                r.w("G13", f"{rel(tex)} still uses an old ICML style file (replace with the target-year sty before submission)")
         for lab in re.findall(r"\\texttt\{(tab|fig|app)[:_][^}]*\}", t):
             r.e("G13", f"{rel(tex)} prints a raw label inside \\texttt{{}} ({lab}:...)")
     if not pdf.exists():
@@ -140,16 +151,20 @@ def check_manuscript(mdir: Path, r: Report):
     for idx, ptxt in enumerate(raw_pages, 1):
         if imp_page is None and re.search(r"(?:^|\n)\s*(?:[A-Z0-9.]+\s+)?Impact Statement\s*\n", ptxt):
             imp_page = idx
-        if ref_page is None and re.search(r"(?:^|\n)\s*References\s*\n", ptxt):
+        if ref_page is None and re.search(r"(?:^|\n)\s*(?:[IVX0-9.]+\s+)?References\s*\n", ptxt, re.I):
             ref_page = idx
     end_body = min([p for p in (imp_page, ref_page) if p] or [pages])
-    r.i(f"{rel(pdf)}: {pages} pages; Impact Statement starts p{imp_page}; References start p{ref_page}")
-    if imp_page is None:
-        r.e("G13", f"{rel(pdf)}: no 'Impact Statement' heading found in PDF")
-    if end_body and end_body > 9:
-        r.e("G13", f"{rel(pdf)}: main body appears to run past page 8 (first of Impact/References on p{end_body})")
-    elif end_body == 9:
-        r.w("G13", f"{rel(pdf)}: Impact/References start on p9 — confirm main text ends on p8")
+    r.i(f"{rel(pdf)} [{venue_kind}]: {pages} pages; Impact Statement starts p{imp_page}; References start p{ref_page}")
+    if venue_kind == "icml" and imp_page is None:
+        r.e("G13", f"{rel(pdf)}: no 'Impact Statement' heading found in PDF (mandatory at ICML)")
+    if venue_kind == "ieee_robotics":
+        if pages > 8:
+            r.e("G13", f"{rel(pdf)}: IROS/ICRA IEEE format exceeds 8 total pages ({pages} pages; refs count toward limit, no inline appendix)")
+    else:
+        if end_body and end_body > 9:
+            r.e("G13", f"{rel(pdf)}: main body appears to run past page 8 (first of Impact/References on p{end_body})")
+        elif end_body == 9:
+            r.w("G13", f"{rel(pdf)}: Impact/References start on p9 — confirm main text ends on p8")
     body = "\n".join(page_txt[: max(1, end_body)])
     for rx, why in PDF_FORBIDDEN:
         hits = sorted(set(m.group(0) for m in re.finditer(rx, body)))

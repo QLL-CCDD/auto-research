@@ -62,7 +62,7 @@ def apply_windows_proxy_env(env: dict[str, str]) -> None:
         pass
 
 
-def resolve_candidate_file(target: Path, require_pdf: bool) -> tuple[Path, Path | None]:
+def resolve_candidate_file(target: Path, require_pdf: bool, venue: str = "") -> tuple[Path, Path | None]:
     """Resolve an idea directory or file path into (candidate_file, idea_dir_if_inside_repo)."""
     p = target if target.is_absolute() else (ROOT / target)
     if not p.exists():
@@ -80,11 +80,15 @@ def resolve_candidate_file(target: Path, require_pdf: bool) -> tuple[Path, Path 
                 break
         return p, idea_dir
 
-    # Directory passed: locate active ICML manuscript PDF first
+    # Directory passed: prefer manuscript folder matching the requested venue (e.g. manuscript_rss2027 / manuscript_iros2027 / manuscript_icml2027)
+    vtag = venue.strip().lower()
     pdfs = sorted(
-        x
-        for x in p.rglob("main.pdf")
-        if "data" not in x.relative_to(p).parts and "neurips" not in x.parent.name.lower()
+        (
+            x
+            for x in p.rglob("main.pdf")
+            if "data" not in x.relative_to(p).parts and "neurips" not in x.parent.name.lower()
+        ),
+        key=lambda x: (0 if (vtag and vtag in x.parent.name.lower()) else 1, str(x)),
     )
     if pdfs:
         return pdfs[0], p
@@ -106,7 +110,7 @@ def cmd_presets(exe: Path, extra: list[str]) -> int:
 
 
 def cmd_search_peers(args: argparse.Namespace, exe: Path, extra: list[str]) -> int:
-    cand, _ = resolve_candidate_file(Path(args.target), require_pdf=False)
+    cand, _ = resolve_candidate_file(Path(args.target), require_pdf=False, venue=args.venue)
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
     apply_windows_proxy_env(env)
@@ -144,7 +148,7 @@ def cmd_search_peers(args: argparse.Namespace, exe: Path, extra: list[str]) -> i
 
 
 def cmd_evaluate(args: argparse.Namespace, exe: Path, extra: list[str]) -> int:
-    cand, idea_dir = resolve_candidate_file(Path(args.target), require_pdf=True)
+    cand, idea_dir = resolve_candidate_file(Path(args.target), require_pdf=True, venue=args.venue)
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
     apply_windows_proxy_env(env)
