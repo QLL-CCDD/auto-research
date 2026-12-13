@@ -29,3 +29,16 @@
 | [`../manuscripts/bench05_icml2027_independent_review_2026-12-13.md`](../manuscripts/bench05_icml2027_independent_review_2026-12-13.md) | PR #2 | 投稿前法医预审（2/10 Reject）：补充现象撞车 `arXiv:2602.24086`（NeurIPS'26）与 GWAS 逆平方相关权先例（Chen & Liu 2011）、2PL 截距重构错误、完整矩阵 1PL 模型序代数不变性、`other` 64 模型混同单家族（占同族正例对 42.9%）、Arena 二层嵌套 CV 全局 `oof_diff` 泄漏、$12\times 800$ 矩阵多不动点严格代数反例及跨表方法身份拼贴 |
 
 **沉淀门禁**：提炼为 [`../RED_TEAM_AUDIT_GATES.md`](../RED_TEAM_AUDIT_GATES.md) **`G27–G30`** 与 [`../FALSIFICATION_LESSONS.md`](../FALSIFICATION_LESSONS.md) `FALS-28` 深度复盘档案。
+
+---
+
+## 2026-12-13 · VLA 与 🌀 噪声/流场 35 项外部独立法医审计（两路合并版，commit `f919b0b`）
+
+0-GPU 只读。两路互不共享过程的独立审计（审计 1 主笔：主审 + 12 路分区审计员；审计 2：独立会话），只认 `.py` 源码与原始 JSON，逐题复算、剥壳四类查重、四档终裁；两路成稿后逐条对照，分歧经书面往来达成一致。
+
+| 文件 | 内容 |
+|---|---|
+| [`2026-12-13_external_vla_noise_forensic_audit.md`](2026-12-13_external_vla_noise_forensic_audit.md) | 《冷水四问总评表》、两路对照与合并裁决、35 项四档终裁总表、梯队 A/B 7 篇法医解剖单（含主审复算附注与审计 2 补充）、梯队 C/D 核验单、arXiv API 核验与修订建议 |
+| [`2026-12-13_external_vla_noise_forensic_audit.json`](2026-12-13_external_vla_noise_forensic_audit.json) | 机读摘要（35 项逐题复算值、源码行号、撞车文献、合并裁决、187 个 arXiv 编号核验结果） |
+
+**结论**：有实证支撑的 `KEEP_MAIN` 0 项；`W2-14` 有条件 `KEEP_MAIN`（0 代码 0 数据）；`W2-07` 合并裁定为 `SALVAGE_TO_ROBOTICS`（新漏检撞车 `2611.26627`；升回 KEEP 的三条硬条件见报告 §〇·二）；`MISKILLED_BY_BUG` 0 项；其余 33 项 `CONFIRMED_DEAD`。两路一致建议：`FALS-31`「单卡全参必崩」降为未证实（`W2-12 P105` 带 G20 `.mean()` Bug），未改动原文。
