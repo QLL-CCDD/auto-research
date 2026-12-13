@@ -1,0 +1,62 @@
+=== Sim A: exact Rasch, independent examinees, zero residual correlation ===
+-- core mean theta=+1.5, extra mean theta=-0.5
+   Standard      raw MAE=1.8912  shift=+1.682  aligned MAE=0.6683  spearman=0.9218
+   IterR2Kish    raw MAE=1.8902  shift=+1.681  aligned MAE=0.6683  spearman=0.9217
+   OracleFamInv  raw MAE=0.7105  shift=+0.524  aligned MAE=0.4290  spearman=0.9783
+   paired-t p (Std vs Oracle) raw MAE: 0.00e+00 | aligned MAE: 1.71e-141
+   reference noise floor (2 indep. 20-model cores): raw MAE=0.9203 aligned=0.9202; frac items |b_ref|>=5.9: 0.106
+-- core mean theta=+0.0, extra mean theta=+0.0
+   Standard      raw MAE=0.5401  shift=+0.154  aligned MAE=0.5228  spearman=0.9486
+   IterR2Kish    raw MAE=0.5401  shift=+0.154  aligned MAE=0.5229  spearman=0.9484
+   OracleFamInv  raw MAE=0.3149  shift=+0.187  aligned MAE=0.2651  spearman=0.9885
+   paired-t p (Std vs Oracle) raw MAE: 2.92e-107 | aligned MAE: 1.30e-142
+   reference noise floor (2 indep. 20-model cores): raw MAE=0.7606 aligned=0.7598; frac items |b_ref|>=5.9: 0.042
+-- core mean theta=-0.5, extra mean theta=+1.5
+   Standard      raw MAE=1.8661  shift=-1.828  aligned MAE=0.4861  spearman=0.9452
+   IterR2Kish    raw MAE=1.8633  shift=-1.826  aligned MAE=0.4860  spearman=0.9455
+   OracleFamInv  raw MAE=0.6545  shift=-0.610  aligned MAE=0.2711  spearman=0.9851
+   paired-t p (Std vs Oracle) raw MAE: 0.00e+00 | aligned MAE: 3.63e-104
+   reference noise floor (2 indep. 20-model cores): raw MAE=0.8332 aligned=0.7843; frac items |b_ref|>=5.9: 0.035
+
+=== Sim B: independent examinees, NO lineage; 1PL misfit only ===
+-- Rasch                        raw Neff%=  6.7  1PL-resid Neff%= 90.1  MP spikes= 0  IterR2 w max/min=  1.02  corr(w,|theta-mean|)=-0.08  last dw=2.0e-06
+-- 2PL(a~LogN(0,0.5))           raw Neff%=  7.5  1PL-resid Neff%= 82.7  MP spikes= 2  IterR2 w max/min=  1.12  corr(w,|theta-mean|)=-0.87  last dw=1.9e-05
+-- 2-dim ability (6 subsets)    raw Neff%=  8.9  1PL-resid Neff%= 72.4  MP spikes= 5  IterR2 w max/min=  1.41  corr(w,|theta-mean|)=+0.16  last dw=6.1e-05
+
+=== Sim C: clone absorption factor vs (1-alpha)^2 ===
+   alpha=0.10 mu_clone=+0.0: clone resid corr oracle=0.166 std-IRT=0.122 ratio=0.735 vs (1-a)^2=0.810 | non-clone corr=-0.009 cross=-0.023 | IterR2 mean w clone=0.89 nonclone=1.01 last dw=4.4e-05
+   alpha=0.30 mu_clone=+0.0: clone resid corr oracle=0.171 std-IRT=0.075 ratio=0.437 vs (1-a)^2=0.490 | non-clone corr=+0.004 cross=-0.044 | IterR2 mean w clone=0.89 nonclone=1.05 last dw=2.2e-04
+   alpha=0.50 mu_clone=+0.0: clone resid corr oracle=0.207 std-IRT=0.038 ratio=0.183 vs (1-a)^2=0.250 | non-clone corr=+0.029 cross=-0.052 | IterR2 mean w clone=0.99 nonclone=1.01 last dw=3.8e-05
+   alpha=0.70 mu_clone=+0.0: clone resid corr oracle=0.199 std-IRT=0.009 ratio=0.045 vs (1-a)^2=0.090 | non-clone corr=+0.065 cross=-0.047 | IterR2 mean w clone=1.03 nonclone=0.92 last dw=1.6e-04
+   alpha=0.90 mu_clone=+0.0: clone resid corr oracle=0.292 std-IRT=-0.007 ratio=-0.025 vs (1-a)^2=0.010 | non-clone corr=+0.113 cross=-0.027 | IterR2 mean w clone=1.01 nonclone=0.91 last dw=4.8e-05
+   -- heterogeneous ability (clones weak or strong): information-weighted share != alpha
+   alpha=0.30 mu_clone=-2.5: clone resid corr oracle=0.092 std-IRT=0.045 ratio=0.494 vs (1-a)^2=0.490 | non-clone corr=-0.006 cross=-0.024 | IterR2 mean w clone=0.97 nonclone=1.01 last dw=2.4e-05
+   alpha=0.30 mu_clone=+2.5: clone resid corr oracle=0.100 std-IRT=0.049 ratio=0.492 vs (1-a)^2=0.490 | non-clone corr=-0.005 cross=-0.025 | IterR2 mean w clone=0.96 nonclone=1.02 last dw=3.2e-05
+
+=== Sim D: decisive-only slope ratio under threshold ties, rho=0 ===
+   tie threshold cross=0.6 within=0.6: tie rate cross=0.26 within=0.28  slope cross=1.263 within=1.277  kappa=1.011  'implied rho'=0.022
+   tie threshold cross=0.6 within=1.0: tie rate cross=0.26 within=0.44  slope cross=1.266 within=1.428  kappa=1.128  'implied rho'=0.215
+   tie threshold cross=0.6 within=1.5: tie rate cross=0.26 within=0.61  slope cross=1.256 within=1.619  kappa=1.289  'implied rho'=0.398
+
+=== Sim E: Gaussian shared noise (Thm 3 model), logistic BT slope ratio ===
+   rho=0.200 gap sd cross=1.0 within=1.0: kappa_logit=1.1205 theory=1.1180  rho_hat=0.203
+   rho=0.200 gap sd cross=1.5 within=0.4: kappa_logit=1.0598 theory=1.1180  rho_hat=0.110
+   rho=0.200 gap sd cross=0.4 within=1.5: kappa_logit=1.1889 theory=1.1180  rho_hat=0.292
+   rho=0.416 gap sd cross=1.0 within=1.0: kappa_logit=1.3293 theory=1.3086  rho_hat=0.434
+   rho=0.416 gap sd cross=1.5 within=0.4: kappa_logit=1.2516 theory=1.3086  rho_hat=0.362
+   rho=0.416 gap sd cross=0.4 within=1.5: kappa_logit=1.4152 theory=1.3086  rho_hat=0.501
+   rho=0.600 gap sd cross=1.0 within=1.0: kappa_logit=1.6231 theory=1.5811  rho_hat=0.620
+   rho=0.600 gap sd cross=1.5 within=0.4: kappa_logit=1.5158 theory=1.5811  rho_hat=0.565
+   rho=0.600 gap sd cross=0.4 within=1.5: kappa_logit=1.7187 theory=1.5811  rho_hat=0.661
+
+=== sim_c2.py ===
+Strong clones: shared item-level logit shift sd=sig_s; clone ability = non-clone ability
+ sig_s=1.0 alpha=0.2: clone corr step0=0.096 -> iter10=0.104 | nonclone corr step0=-0.004 | w clone=0.870 nonclone=1.033 (ideal clone share 1/k: 0.050) | centered MAE to non-clone b: std=0.176 iter=0.153 | dw@10=1.3e-04 dw@40=9.6e-14 w40 clone=0.870
+ sig_s=1.0 alpha=0.4: clone corr step0=0.049 -> iter10=0.052 | nonclone corr step0=+0.013 | w clone=0.960 nonclone=1.027 (ideal clone share 1/k: 0.025) | centered MAE to non-clone b: std=0.322 iter=0.309 | dw@10=8.0e-05 dw@40=2.4e-13 w40 clone=0.960
+ sig_s=1.0 alpha=0.6: clone corr step0=0.021 -> iter10=0.019 | nonclone corr step0=+0.045 | w clone=1.017 nonclone=0.974 (ideal clone share 1/k: 0.017) | centered MAE to non-clone b: std=0.512 iter=0.521 | dw@10=6.7e-05 dw@40=2.5e-13 w40 clone=1.017
+ sig_s=2.5 alpha=0.2: clone corr step0=0.346 -> iter10=0.441 | nonclone corr step0=+0.009 | w clone=0.254 nonclone=1.186 (ideal clone share 1/k: 0.050) | centered MAE to non-clone b: std=0.290 iter=0.076 | dw@10=5.0e-04 dw@40=7.0e-14 w40 clone=0.254
+ sig_s=2.5 alpha=0.4: clone corr step0=0.223 -> iter10=0.413 | nonclone corr step0=+0.059 | w clone=0.203 nonclone=1.532 (ideal clone share 1/k: 0.025) | centered MAE to non-clone b: std=0.558 iter=0.118 | dw@10=1.7e-03 dw@40=5.5e-12 w40 clone=0.201
+ sig_s=2.5 alpha=0.6: clone corr step0=0.126 -> iter10=0.358 | nonclone corr step0=+0.139 | w clone=0.281 nonclone=2.078 (ideal clone share 1/k: 0.017) | centered MAE to non-clone b: std=0.885 iter=0.250 | dw@10=8.3e-02 dw@40=9.6e-09 w40 clone=0.208
+ sig_s=4.0 alpha=0.2: clone corr step0=0.509 -> iter10=0.624 | nonclone corr step0=+0.018 | w clone=0.145 nonclone=1.214 (ideal clone share 1/k: 0.050) | centered MAE to non-clone b: std=0.356 iter=0.055 | dw@10=2.8e-04 dw@40=4.1e-15 w40 clone=0.145
+ sig_s=4.0 alpha=0.4: clone corr step0=0.383 -> iter10=0.628 | nonclone corr step0=+0.088 | w clone=0.098 nonclone=1.601 (ideal clone share 1/k: 0.025) | centered MAE to non-clone b: std=0.698 iter=0.075 | dw@10=4.9e-04 dw@40=1.7e-14 w40 clone=0.098
+ sig_s=4.0 alpha=0.6: clone corr step0=0.236 -> iter10=0.622 | nonclone corr step0=+0.181 | w clone=0.100 nonclone=2.350 (ideal clone share 1/k: 0.017) | centered MAE to non-clone b: std=1.095 iter=0.114 | dw@10=2.9e-03 dw@40=4.1e-13 w40 clone=0.099
