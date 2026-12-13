@@ -1,0 +1,418 @@
+{
+  "batch_id": "BATCH-E",
+  "updated_at": "2026-12-13 03:22 CST",
+  "title": "CoRL/RSS 2026 遗留死角 + AAAI/HRI 2027 新放榜 + 机器人四大顶刊 2026 补全调研",
+  "summary": {
+    "description": "专扫常规主会搜索漏掉的高含金量死角：OpenReview 2026–2027 未中/撤稿/高分歧池、RSS/CoRL 2026 Workshops 真实负结果、2026.11.30 刚放榜的 AAAI/HRI 2027 具身与人机协作新文，以及 Science Robotics / IJRR / IEEE T-RO / IEEE RA-L / IEEE CASE 2026 物理与真机重磅代表作（独立落盘，零修改总台账）。",
+    "total_verified_entries": 16,
+    "venue_breakdown": {
+      "OpenReview_Rejected_Withdrawn_Divergent": 4,
+      "RSS_CoRL_2026_Workshops": 3,
+      "AAAI_HRI_2027_Newly_Accepted": 4,
+      "Top4_Robotics_Journals_and_CASE_2026": 5
+    },
+    "candidate_chains_proposed": 3,
+    "dedup_verified_against": [
+      "docs/literature/survey_ledger.json (50+ entries, 严格避开 CoRL/RSS 2026 主会已录 15 篇与 ICLR 2026 OpenReview 已录 7 篇)",
+      "papers/INDEX.md (26 entries)",
+      "docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md & docs/MASTER_IDEA_LEDGER.md (43 ideas, 严格避开 VLA-06, VLA-02, BENCH-01 Position, W2-07, W2-08 及 FALS-01..25)",
+      "docs/literature/batches/batch_d_icml26_l4dc26_wafr26.json (与兄弟批次 CHAIN-D1..D3 保持 100% 正交不重叠)"
+    ],
+    "robodojo_banned": true
+  },
+  "search_trace": {
+    "id": "TRACE-BATCH-E",
+    "date": "2026-12-13",
+    "scope": "OpenReview 2026–2027 Rejected/Withdrawn + CoRL/RSS 2026 Workshops + AAAI/HRI 2027 (2026.11.30 放榜) + Science Robotics / IJRR / IEEE T-RO / IEEE RA-L / CASE 2026",
+    "queries": [
+      "OpenReview API v2 group config audit (robot-learning.org/CoRL/2026/Conference show_withdrawn_submissions=false) & Decision: Reject / Withdrawn VLA / visuomotor / memory / failure reweighting threads",
+      "arXiv Official HTML/API co:\"CoRL 2026 Workshop\" / \"RSS 2026 Workshop\" Learn@Deploy, Do Robots Need World Models?, TAG 2026, WEBP, Trustworthy Embodied Foundation Models",
+      "arXiv & Lab repositories 2026.11.30–2026.12.12 \"Accepted at AAAI 2027\" / \"HRI 2027\" VLA, shared control, phase-semantic critic, public teaching, collaboration failure taxonomy",
+      "Crossref Official ISSN API (2470-9476 Science Robotics, 0278-3649 IJRR, 1552-3098 IEEE T-RO, 2377-3766 IEEE RA-L) & IEEE CASE 2026 (2026-01-01..2026-12-31)"
+    ],
+    "hit_count": 16,
+    "conclusion": "100% 经 arXiv HTML citation meta、Crossref DOI API 与 Google-OpenReview 直链双向核验 16 篇零重叠文献；查明 CoRL 2026 主会隐藏撤稿池的制度事实，提炼五大“主会不敢写”行业痛点与 3 条通过 Veto 1–7 钢人自检的候选想法链条。"
+  },
+  "unspoken_industry_pain_points": [
+    {
+      "id": "PAIN-E1",
+      "name": "安全世界模型与 VLM 判官的“能报警 ≠ 会选路”排序坍塌（Pooled vs. Within-Decision AUROC 断层）",
+      "evidence_sources": ["arXiv:2611.29553 (Detecting Is Not Choosing)", "arXiv:2609.03611 (FailBench)", "arXiv:2611.38430 (SafeCasa)"],
+      "unspoken_truth": "主会论文常晒跨轨迹混合集 AUROC > 0.85 宣称世界模型/VLM 能护航 VLA；实测在同一决策状态对候选动作块排序时 within-decision AUROC 跌至随机猜测 (~0.5)，且 VLM 判官在强接触装配上准确率 < 0.60 并系统性偏向误判“成功”。"
+    },
+    {
+      "id": "PAIN-E2",
+      "name": "预训练 VLA 持续学习的“近零 ID 遗忘”假象与旧任务 OOD 鲁棒性静默崩塌",
+      "evidence_sources": ["arXiv:2611.31511 (Learn@Deploy WS)", "10.1126/scirobotics.aea6201 (TRI LBM Science Robotics)"],
+      "unspoken_truth": "主会持续学习只报旧任务原分布（ID）遗忘率接近 0%；实测少量经验回放虽锁住离散回放点函数值，却诱发底层多模态与动作表征一阶切空间漂移，令旧任务在轻微视觉/空间 OOD 下静默暴跌。"
+    },
+    {
+      "id": "PAIN-E3",
+      "name": "人机共享工作空间与非专家教学的“相位失步与犹豫毒丸”（60% 失败非机械误差）",
+      "evidence_sources": ["HRI'27 Ergogo et al. (288-trial HRC Taxonomy)", "arXiv:2612.02385 (HRI'27 Public Teaching VLAs)", "arXiv:2606.24078 (CASE'26 MinInter)", "OpenReview cpZsN512kR (RAISE)"],
+      "unspoken_truth": "主会少样本微调全靠熟练研究员采集无停顿温室数据；真实用户与人机协作中近 60% 崩溃源于时间同步（ACT 早熟抢抓 Missed Grab vs Diffusion 犹豫死等 Passive Wait），且非专家成功轨内含的重试拉锯与数据增强线性插值段直接污染流策略速度场。"
+    },
+    {
+      "id": "PAIN-E4",
+      "name": "OpenReview 审稿台面下的“准静态伪动态”与“容量/CoT 混杂”重灾区",
+      "evidence_sources": ["OpenReview 6AD3JuMxxg (Energy Policy #12535)", "OpenReview 5SMNtmJFGa (PRISM #23702)", "OpenReview 2rxgospB5s (dVLA #20027)"],
+      "unspoken_truth": "大批宣称“实时快策略”或“多模态 CoT / 门控长记忆”的投稿在 OpenReview 被 AC 直接拒稿：前者被戳穿所谓动态任务实为准静态摆拍，后者因无法剥离参数容量膨胀与调参收益、缺乏公平强基线而折戟。"
+    },
+    {
+      "id": "PAIN-E5",
+      "name": "纯位置动作块与物理接触力学的硬冲突（顶刊深耕能量无源阻抗与接触信赖域，主会靠刷二值 SR 掩盖过力损坏）",
+      "evidence_sources": ["10.1109/tro.2026.3717255 (T-RO'26 Hogan DBIL)", "10.1177/02783649251398875 (IJRR'26 Suh & Tedrake CTR)", "10.1177/02783649261498061 (IJRR'26 CR-DAgger)", "arXiv:2609.03889 (AAAI'27 FWBC-VLA)"],
+      "unspoken_truth": "主会基准将撞歪非目标物或 100N 硬怼滑入孔内一概算作 Success=1；四大顶刊则直面接触非光滑跳变、能量无源阻抗一致与人机在线柔顺微纠偏，揭示脱离底层柔顺与力残差反馈的纯视觉 VLA 无法进入严肃物理作业。"
+    }
+  ],
+  "entries": [
+    {
+      "batch_entry_id": "BATCH-E-01",
+      "id": "2606.16178",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Rejected, Submission #23702) → arXiv 2026.06",
+      "category": "corl_or_unaccepted_2026",
+      "subtopic": "OpenReview 高分歧拒稿宝藏 · 长程短时记忆与基准",
+      "title": "Scaling Short-Term Memory of Visuomotor Policies for Long-Horizon Tasks",
+      "authors": "Rutav Shah, Rajat Kumar Jenamani, Xiaohan Zhang, Lingfeng Sun, Roberto Martín-Martín, Yuke Zhu, Deva Ramanan, Karl Schmeckpeper",
+      "url": "https://openreview.net/forum?id=5SMNtmJFGa",
+      "identifiers": {
+        "arxiv_id": "2606.16178",
+        "openreview_url": "https://openreview.net/forum?id=5SMNtmJFGa"
+      },
+      "review_divergence_or_rejection_reason": "【已核实真实评审分歧与拒稿原因】AC (v2cN) 最终裁定 Reject：支持审稿人认可其将策略短时记忆扩至 ~2 分钟的工程完整性、真机验证及 8 任务基准 ReMemBench；但多数审稿人尖锐质疑 PRISM（门控注意力 + 层级压缩）的技术新颖性有限，且实验未能严格剥离涨点究竟源自门控记忆结构，还是源自模型参数容量扩张与重度超参调优。",
+      "tldr": "提出门控注意力 + 层级历史压缩架构 PRISM 将模仿策略记忆扩至 2 分钟，并开源 8 项非马尔可夫家居记忆基准 ReMemBench。",
+      "gap_or_insight": "ReMemBench 基准本身极具复用价值；审稿分歧警示任何记忆/上下文模块必须严守等参量对照与 stateless 平凡基线（呼应本仓 FALS-13）。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-02",
+      "id": "OR26-6AD3JuMxxg",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Rejected, Submission #12535)",
+      "category": "corl_or_unaccepted_2026",
+      "subtopic": "OpenReview 拒稿教训 · 单步快速多模态动作生成",
+      "title": "Fast Visuomotor Policy for Robotic Manipulation (Energy Policy)",
+      "authors": "ICLR 2026 Submission #12535 Authors",
+      "url": "https://openreview.net/forum?id=6AD3JuMxxg",
+      "identifiers": {
+        "openreview_url": "https://openreview.net/forum?id=6AD3JuMxxg"
+      },
+      "review_divergence_or_rejection_reason": "【已核实真实拒稿死穴】AC (TsZe) 裁定 Reject：尽管单次前向 Energy Score MLP 在 MimicGen 上以更低开销持平多步扩散，但多位审稿人与 AC 当场戳穿——论文中宣称用来体现低延迟优势的“Dynamic Tasks（动态任务）”实质上仍是准静态环境，Rebuttal 辩解缺乏说服力。",
+      "tldr": "用基于 Energy Score 目标训练的轻量能量 MLP 单次前向预测连续多模态动作分布，免除多步扩散去噪开销。",
+      "gap_or_insight": "审稿法医级反面教材：任何策略加速/低延迟课题若只在准静态桌面任务汇报加速比，必遭挑剔 AC 质疑“静态环境无需高频”。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-03",
+      "id": "2509.25681",
+      "year": 2026,
+      "venue": "ICLR 2026 OpenReview (Rejected, Submission #20027, 2026-01-26)",
+      "category": "corl_or_unaccepted_2026",
+      "subtopic": "OpenReview 高分歧拒稿 · 扩散多模态思维链 VLA",
+      "title": "dVLA: Diffusion Vision-Language-Action Model with Multimodal Chain-of-Thought",
+      "authors": "Junjie Wen, Minjie Zhu, Jiaming Liu, Zhiyuan Liu, Yicun Yang, Linfeng Zhang, Shanghang Zhang",
+      "url": "https://openreview.net/forum?id=2rxgospB5s",
+      "identifiers": {
+        "arxiv_id": "2509.25681",
+        "openreview_url": "https://openreview.net/forum?id=2rxgospB5s"
+      },
+      "review_divergence_or_rejection_reason": "【已核实真实评审分歧】评分跨度 2/4/4/6，最终 Decision: Reject。AC 肯定其统一扩散目标融合视觉子目标、文本 CoT 与动作生成以及前缀注意力掩码 + KV Cache 加速潜力；但低分审稿人痛批缺少能隔离多模态 CoT 各组件独立因果增益的细粒度消融，且强 SOTA 基线对比不充分（附注：同类触觉 CoT 稿 Tactile-VLA, arXiv:2507.09160 / forum?id=uhB3pbJpRm 亦因 CoT 无法泛化出单任务失败数据被 AC rfLc 拒稿）。",
+      "tldr": "在统一扩散目标内联合建模视觉未来帧、语言思维链与机器人动作块，并设计前缀掩码与 KV 缓存加速推理。",
+      "gap_or_insight": "再次印证多模态 CoT 在闭环操作中面临严苛的“算力延迟 vs 净因果增益”审稿拷问（与 RSS'26 2602.01067 CoT 无统计收益结论互证）。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-04",
+      "id": "OR27-cpZsN512kR",
+      "year": 2026,
+      "venue": "ICLR 2027 OpenReview (Withdrawn Submission, 2026-11-19)",
+      "category": "corl_or_unaccepted_2026",
+      "subtopic": "OpenReview 新撤稿金矿 · 失败定位与成功演示风险重加权",
+      "title": "RAISE: Learning from Failures by Reweighting Successful Robot Demonstrations",
+      "authors": "Jiahao Xu, Jianbo Yu, Peiyuan Wang, Hanzhuo Zhang, Wanyuan Wang",
+      "url": "https://openreview.net/forum?id=cpZsN512kR",
+      "identifiers": {
+        "openreview_url": "https://openreview.net/forum?id=cpZsN512kR"
+      },
+      "review_divergence_or_rejection_reason": "【已核实撤稿状态】2026-09-19 提交、2026-11-19 在终审定案前主动撤稿（Withdrawn Submission，撤稿早于终审固化故未公开评分细目）。其半成品机制恰切中行业死穴：避开直接对失败轨迹做负排斥（高维连续空间易推入其他死区），改将失败退化转化为成功轨迹内部的重加权优先级。",
+      "tldr": "用含重试的成功轨迹训练阶段进度模型，在成功演示内部定位险情起点（risk anchors）并对紧邻恢复动作离线重加权，零改策略架构提升 BC/Diffusion/VLA。",
+      "gap_or_insight": "与本仓 FALS-08 (WILD-03 直接排斥失败轨反跌 -12.6 pp) 形成完美正反互补：失败数据的正确用法不是无向排斥，而是锚定并提权成功轨中的纠偏恢复片段！"
+    },
+    {
+      "batch_entry_id": "BATCH-E-05",
+      "id": "2611.29553",
+      "year": 2026,
+      "venue": "CoRL 2026 Workshop (\"Do Robots Need World Models?\" Accepted)",
+      "category": "workshop_2026",
+      "subtopic": "VLA 测试时安全过滤负结果 · 检测 vs 选择鸿沟",
+      "title": "Detecting Is Not Choosing: What a World Model Needs to Keep a VLA Policy Safe",
+      "authors": "Thanish Bolla",
+      "url": "https://arxiv.org/abs/2611.29553",
+      "identifiers": {
+        "arxiv_id": "2611.29553",
+        "openreview_url": "https://openreview.net/forum?id=oIzsAcOuYl"
+      },
+      "review_divergence_or_rejection_reason": "CoRL 2026 专题 Workshop 录用真话文（OpenReview 线程题为 What Must a World Model Do for Lookahead Safety in VLA Policies?）：直面主会安全世界模型不敢报的同态排序失效负结果。",
+      "tldr": "在 LIBERO 与 RoboCasa 上实锤：世界模型/学习型 Critic 虽能以高 pooled AUROC 检测危险状态，但在同一决策状态下对候选动作块做安全排序的 within-decision AUROC 接近随机猜测。",
+      "gap_or_insight": "核弹级评测与算法洞察！解释了为何大量测试时 Best-of-N 安全过滤器在闭环中无法显著击败 Vanilla——判别器学到的是状态基础风险 V(s) 而非动作优势 A(s,a)，直接启发 CHAIN-E1。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-06",
+      "id": "2611.31511",
+      "year": 2026,
+      "venue": "CoRL 2026 Workshop (Robot Learning at Deployment — Learn@Deploy)",
+      "category": "workshop_2026",
+      "subtopic": "VLA 部署期持续学习负结果 · OOD 静默遗忘",
+      "title": "Near-Zero Forgetting Is Not Enough: Out-of-Distribution Robustness in Continual Learning of Pretrained VLAs",
+      "authors": "Adrià Ruiz, Bartłomiej Twardowski, Tinne Tuytelaars, Sergi Masip",
+      "url": "https://arxiv.org/abs/2611.31511",
+      "identifiers": {
+        "arxiv_id": "2611.31511"
+      },
+      "review_divergence_or_rejection_reason": "KU Leuven (Tinne Tuytelaars 团队) 在 CoRL 2026 Learn@Deploy Workshop 抛出的冷水实证：专破主会持续学习 VLA“近零遗忘”的报喜叙事。",
+      "tldr": "揭示预训练 VLA 持续微调配经验回放虽能维持旧任务 ID 近零遗忘，但多模态与动作特征发生隐式表征漂移，导致旧任务在常见 OOD 扰动下性能严重崩塌。",
+      "gap_or_insight": "Workshop 仅诊断了现象尚未给出零推理开销根治算子；稀疏回放锁零阶点值却丢一阶切空间不变性，直接启发 CHAIN-E2！"
+    },
+    {
+      "batch_entry_id": "BATCH-E-07",
+      "id": "2611.38430",
+      "year": 2026,
+      "venue": "RSS 2026 Workshop (Trustworthy Embodied Foundation Models: Safety by Design vs. Safety by Practice)",
+      "category": "workshop_2026",
+      "subtopic": "物理操作安全基准 · 成功 ≠ 安全",
+      "title": "SafeCasa: A Benchmark Dataset for Physical Safety in Household Robotic Manipulation",
+      "authors": "Yunsu Kim, Harim Lee, Sehoon Park, Doyoung Kim, Alexander W. Olson",
+      "url": "https://arxiv.org/abs/2611.38430",
+      "identifiers": {
+        "arxiv_id": "2611.38430"
+      },
+      "review_divergence_or_rejection_reason": "RSS 2026 可信具身基座模型 Workshop 录用（与 CoRL'26 TAG WS arXiv:2611.24076 同义词末端崩溃、WEBP WS arXiv:2611.08144 RL 边界静默故障、FailBench arXiv:2609.03611 构成 2026 评测反思四重奏）。",
+      "tldr": "构建家居操作物理安全评测集 SafeCasa，证明大量被传统基准判为 Task Success=1 的策略执行过程伴随危险物理碰撞、撞倒非目标物与过力冲击。",
+      "gap_or_insight": "为 CHAIN-E1 提供零特权公开 3D 安全评测切口：强基座 VLA 在干净集 Task SR 虽高，但非凸杂乱场景下的无违规安全成功率（Safe-SR）存在巨大真空（免撞 Veto 2）。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-08",
+      "id": "HRI27-RARELab-HRC",
+      "year": 2027,
+      "venue": "HRI 2027 Full Paper Accepted (22nd ACM/IEEE HRI, 2026.11.30 放榜)",
+      "category": "aaai_hri_2027",
+      "subtopic": "人机协作失效分类学 · 生成式视觉运动策略真机用户研究",
+      "title": "Human-Robot Collaboration Performance and Failure Taxonomy in Generative Visuomotor Models",
+      "authors": "Amanuel Ergogo, Grant Henderson, Miguel Mateo Osorio Vela, Vidhi Mudaliar, Zhao Han",
+      "url": "https://therarelab.com/publications/hri27-human-robot-collaboration-performance-and-failure-taxonomy-in-generative-visuomotor-models/",
+      "identifiers": {
+        "official_url": "https://therarelab.com/publications/hri27-human-robot-collaboration-performance-and-failure-taxonomy-in-generative-visuomotor-models/",
+        "dataset_url": "https://huggingface.co/collections/therarelab/collaboration-failures-hri-2027"
+      },
+      "review_divergence_or_rejection_reason": "HRI 2027 首轮正式录用长文（32 名受试者 × 288 局真机安全关键分药协作实验，编码一致性 Cohen's kappa = 0.80）。",
+      "tldr": "系统对比 ACT 与 Diffusion Policy 在真实人机共享工作空间的协作表现，建立 8 类失效分类学：近 60% 失败源于时间同步（Passive Wait + Redundant Retrieval），ACT 偏早熟抢抓致 Missed Grab，Diffusion 偏平滑迟疑致 Passive Wait。",
+      "gap_or_insight": "首次从人因实证揭示生成式策略架构内生的时间相位偏置，证明开环动作块在异步环境中的核心死因是相位交接失步而非单帧空间定位。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-09",
+      "id": "2612.02385",
+      "year": 2027,
+      "venue": "HRI 2027 Full Paper Accepted (22nd ACM/IEEE HRI, 2026.11.30 放榜)",
+      "category": "aaai_hri_2027",
+      "subtopic": "非专家公众示教 VLA 可用性与采集界面鸿沟",
+      "title": "Can the General Public Teach Robots Using Vision-Language-Action Models? A Study on the Utility of VLAs and Data Collection Interfaces for Diverse User Populations",
+      "authors": "Weiwei Gu, Prabin Kumar Rath, Prabhath Adireddi, Kartikay Milind Pangaonkar, Anmol Gupta, Anant Sah, Anudeep Sai Gottapu, Nakul Gopalan",
+      "url": "https://arxiv.org/abs/2612.02385",
+      "identifiers": {
+        "arxiv_id": "2612.02385"
+      },
+      "review_divergence_or_rejection_reason": "HRI 2027 正式录用（2026-12-01 挂网 arXiv），正面刺破机器人顶会“几条人类示教即可轻松微调 VLA”的专家幸存者偏差。",
+      "tldr": "面向多元非专家公众开展跨数据采集界面与 VLA 微调范式的受控用户研究，量化揭示普通用户示教中的认知犹豫、中途纠偏拉锯与操作异质性对主流 VLA 策略性能的显著折损。",
+      "gap_or_insight": "为“非理想/多操作员人类数据微调 VLA 的犹豫-拉锯清洗”（CHAIN-E3）提供了最扎实的应用背景与真实失效源头证据。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-10",
+      "id": "2612.05317",
+      "year": 2027,
+      "venue": "AAAI 2027 Main Track Accepted (2026.11.30 放榜)",
+      "category": "aaai_hri_2027",
+      "subtopic": "部署期 VLA 测试时阶段语义校验与双记忆",
+      "title": "Pass-Critic: A Phase-Semantic Critic with Online-to-Offline Memory for Deployed Vision-Language-Action Policies",
+      "authors": "Jianheng Hu, Yunpeng Zhang, Dongfang Xu, Dalong Du, Shuai Shen, Yang Li",
+      "url": "https://arxiv.org/abs/2612.05317",
+      "identifiers": {
+        "arxiv_id": "2612.05317"
+      },
+      "review_divergence_or_rejection_reason": "AAAI 2027 主会录用（含 29 页技术附录，2026-12-03 挂网；同期 AAAI'27 具身亮点还包括自省注意力引导 IAG arXiv:2612.11385 与物理一致性 Token 压缩 arXiv:2612.06518）。",
+      "tldr": "针对单次错相动作块（out-of-phase chunk）毁掉整局任务的问题，提出在测试期将候选动作块判别为 Progressing / Premature / Redundant / Infeasible 四类相位语义，并结合在线-离线双记忆阻断重复错误。",
+      "gap_or_insight": "算法侧完美对应 HRI'27 Ergogo et al. 观察到的 Premature 与 Redundant 失败模态；结合 BATCH-E-05 可进一步升级为消去状态主效应的同态优势排序器（CHAIN-E1）。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-11",
+      "id": "2609.03889",
+      "year": 2027,
+      "venue": "AAAI 2027 Main Track Accepted (2026.11.30 放榜)",
+      "category": "aaai_hri_2027",
+      "subtopic": "零外接力传感器的本体接触力估计与全身柔顺 VLA",
+      "title": "FWBC-VLA: Force-Aware Whole-Body Compensation for Contact-Rich Loco-Manipulation",
+      "authors": "Yutian Zhang, Siyuan Ma, Liwen Yang, Yang Li, Ce Hao",
+      "url": "https://arxiv.org/abs/2609.03889",
+      "identifiers": {
+        "arxiv_id": "2609.03889"
+      },
+      "review_divergence_or_rejection_reason": "AAAI 2027 主会录用（DEEP Robotics / 上海 AI Lab / 浙大 / 清华联合），零昂贵六维力传感器实现强接触 VLA 闭环补偿。",
+      "tldr": "提出双专家无传感器交互力估计器 HSR-Force（History Expert 滤自由运动噪声 + State Expert 保接触瞬态灵敏度），将本体预测力编码为 Token 经交叉注意力注入 VLA 并耦合全身补偿，强接触擦白板/推重门终态成功率提升约 40 pp。",
+      "gap_or_insight": "证明纯靠机器人现成关节本体状态（零额外硬件成本）即可分离自由空间惯性与接触瞬态突变，为低成本公开 3D 基准上的零特权接触感知提供范本。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-12",
+      "id": "10.1126/scirobotics.aea6201",
+      "year": 2026,
+      "venue": "Science Robotics, Vol. 11, Issue 113, eaea6201 (2026)",
+      "category": "top_journals_case_2026",
+      "subtopic": "四大顶刊 · Science Robotics 大规模行为模型严谨实证与评测方法论",
+      "title": "A careful examination of large behavior models for multitask dexterous manipulation",
+      "authors": "Jose Barreiros, Andrew Beaulieu, Aditya Bhat, Rick Cory, Eric Cousineau, Hongkai Dai, Ching-Hsin Fang, Kunimatsu Hashimoto, Muhammad Zubair Irshad, Masha Itkina, Naveen Kuppuswamy, Kuan-Hui Lee, Katherine Liu, Dale McConachie, Ian McMahon, Haruki Nishimura, Calder Phillips-Grafflin, Charles Richter, Paarth Shah, Krishnan Srinivasan, Blake Wulfe, Chen Xu, Mengchao Zhang, Russ Tedrake, TRI LBM Team",
+      "url": "https://doi.org/10.1126/scirobotics.aea6201",
+      "identifiers": {
+        "doi": "10.1126/scirobotics.aea6201"
+      },
+      "review_divergence_or_rejection_reason": "Science Robotics 2026 年度旗舰实证（与 RSS'26 2602.01067 模态共训研究互为姊妹但独立发表于顶刊；同期 Vol. 11(116) 另刊发真机 RL 代表作 10.1126/scirobotics.aed6267），树立盲测、配对置信区间与实机-高保真仿真对齐的最高评测标尺。",
+      "tldr": "丰田研究院（TRI）对多任务扩散大行为模型（LBMs）开展跨真机与仿真的大规模受控盲测与统计检验，严密量化预训练规模、微调分布偏移与单/多任务负迁移边界。",
+      "gap_or_insight": "揭示未做几何/切空间保护的后训练极易在未见分布偏移下丧失预训练多任务基座原有的泛化红利，直接支撑 CHAIN-E2 的评估协议设计。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-13",
+      "id": "10.1177/02783649261498061",
+      "year": 2026,
+      "venue": "The International Journal of Robotics Research (IJRR), 2026",
+      "category": "top_journals_case_2026",
+      "subtopic": "四大顶刊 · IJRR 人机在线柔顺残差纠偏（Compliant Residual DAgger）",
+      "title": "Compliant residual DAgger: Improving real-world contact-rich manipulation with human corrections",
+      "authors": "Xiaomeng Xu, Yifan Hou, Chendong Xin, Zeyi Liu, Shuran Song",
+      "url": "https://doi.org/10.1177/02783649261498061",
+      "identifiers": {
+        "doi": "10.1177/02783649261498061"
+      },
+      "review_divergence_or_rejection_reason": "Stanford Shuran Song & Yifan Hou 团队发表于 IJRR 2026 的长程真机强接触力作（同期 IJRR Vol. 45(9) 另刊发 MIT Suh & Tedrake 接触信赖域理论巨著 10.1177/02783649251398875）。",
+      "tldr": "提出柔顺干预接口与含力反馈的柔顺残差策略 CR-DAgger，允许人类在不打断基础策略运行的前提下施加连续温和的 Δa 微纠偏，仅用极少纠偏数据在翻书、装皮带、插齿轮、理线等强接触任务上较重训/微调提升 50%–60%。",
+      "gap_or_insight": "点破传统硬接管 DAgger 的致命伤：硬切断并拼接人类轨迹会在接管边界制造非光滑状态/力跳变；只有保持连续推进单调性的残差恢复片段才是高价值监督（启发 CHAIN-E3）。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-14",
+      "id": "10.1109/tro.2026.3717255",
+      "year": 2026,
+      "venue": "IEEE Transactions on Robotics (T-RO), Vol. 42, 2026",
+      "category": "top_journals_case_2026",
+      "subtopic": "四大顶刊 · IEEE T-RO 生成式扩散策略与能量一致阻抗控制统一",
+      "title": "Diffusion-Based Impedance Learning for Contact-Rich Manipulation Tasks",
+      "authors": "Noah Geiger, Tamim Asfour, Neville Hogan, Johannes Lachner",
+      "url": "https://doi.org/10.1109/tro.2026.3717255",
+      "identifiers": {
+        "doi": "10.1109/tro.2026.3717255"
+      },
+      "review_divergence_or_rejection_reason": "阻抗控制奠基人 Neville Hogan 与 Tamim Asfour 发表于 IEEE T-RO 2026 的物理控制融合代表作（未投 AI 主会，专注严格能量无源性与接触平衡点重构）。",
+      "tldr": "提出扩散阻抗学习（DBIL），将生成式扩散策略与能量一致无源阻抗控制耦合，通过重构接触一致平衡点轨迹免除繁琐的手工刚度/阻尼调参并确保重接触交互物理稳定性。",
+      "gap_or_insight": "从无源控制理论指明：纯位置生成模型在接触面内的虚拟平衡点偏置直接等价于无界弹性能注入，任何接触安全策略都必须显式约束能量/过力上界。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-15",
+      "id": "10.1109/lra.2026.3665075",
+      "year": 2026,
+      "venue": "IEEE Robotics and Automation Letters (RA-L), Vol. 11, Issue 4, 2026",
+      "category": "top_journals_case_2026",
+      "subtopic": "四大顶刊 · IEEE RA-L 2026 柔性体视觉运动扩散策略的偏好对齐",
+      "title": "Preference Aligned Visuomotor Diffusion Policies for Deformable Object Manipulation",
+      "authors": "Marco Moletta, Michael C. Welle, Danica Kragic",
+      "url": "https://doi.org/10.1109/lra.2026.3665075",
+      "identifiers": {
+        "doi": "10.1109/lra.2026.3665075"
+      },
+      "review_divergence_or_rejection_reason": "KTH Danica Kragic 团队发表于 IEEE RA-L 2026（同期 RA-L 2026 强接触方向另刊发 CC-VLA 10.1109/lra.2026.3739025，但 CC-VLA 依赖外接 F/T 力传感器与对抗共享遥操作硬件）。",
+      "tldr": "针对难以用显式奖励函数写清的织物/衣物折叠任务，提出结合 RPO 与 KTO 优势的偏好对齐方法 RKO，仅凭极少正负偏好对比演示即显著超越标准扩散微调。",
+      "gap_or_insight": "证明在无限自由度柔体与非理想演示微调中，无需密集标量奖励，仅凭轨迹段级的成对优劣/单调性偏好信号即可高效纠偏生成式扩散流形。"
+    },
+    {
+      "batch_entry_id": "BATCH-E-16",
+      "id": "2606.24078",
+      "year": 2026,
+      "venue": "IEEE CASE 2026 Accepted (22nd IEEE Int. Conf. on Automation Science and Engineering)",
+      "category": "top_journals_case_2026",
+      "subtopic": "细分顶会 · CASE 2026 模仿学习数据增强中的“插值污染”最小化",
+      "title": "MinInter: Minimizing Trajectory Interpolation During Data Augmentation for Imitation Learning",
+      "authors": "Qingyang Wang, Xingang Liu, Changwei Yao, Zikai Ouyang, Junwei Liu",
+      "url": "https://arxiv.org/abs/2606.24078",
+      "identifiers": {
+        "arxiv_id": "2606.24078"
+      },
+      "review_divergence_or_rejection_reason": "IEEE CASE 2026 正式录用（零特种硬件纯算法金矿；对比 RoboSoft 2026 多依赖特种多孔弹性软传感硬件如 arXiv:2602.21028，MinInter 具备 100% 纯软件公开 3D 基准即插即用复现性）。",
+      "tldr": "揭示 MimicGen/SkillGen 等轨迹重组增强方法在拼接处插入的人工线性插值非专家段会严重劣化策略质量；提出按初始构型匹配最小插值源轨迹的 MinInter，在 12 任务 26 变体（尤其强接触长程高方差场景）全面击败 SkillGen。",
+      "gap_or_insight": "极简却一针见血的数据侧物理洞察：拼接/裁剪人类轨迹时绝不能靠人工几何直线插值“缝合”，必须原汁原味保留动力学自洽的真实推进/恢复子片段（直接支撑 CHAIN-E3）！"
+    }
+  ],
+  "candidate_chains": [
+    {
+      "chain_id": "CHAIN-E1",
+      "codename": "WITHIN-STATE-SAFETY-ADV",
+      "title": "同态候选动作块排序坍塌解剖与匹配分岔优势 Critic（破解安全世界模型 Pooled AUROC 虚高但同态选路随机抽签悖论）",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "primary_category": "🛡️ 安全与评测 × 🌀 噪声与流场",
+      "source_papers": ["2611.29553", "2611.38430", "2612.05317", "OR27-cpZsN512kR"],
+      "core_mechanism": "针对 CoRL'26 Workshop (2611.29553) 揭露的“安全判别器跨状态 pooled AUROC > 0.85，但同状态多候选动作块 within-decision AUROC ≈ 0.52”悖论：理论上做方差分解证明跨轨迹随机 BCE 训练将 >90% 容量浪费在状态基础风险 V(o_t) 上而淹没动作梯度；冻结 3.3B pi0.5 基座且零外部世界模型，仅抽取同邻域状态碰撞/无碰撞分岔动作块构造组内均值中心化优势对比头 A_psi(o_t, a^(i) - mean(a))，在非凸多物杂乱桌面做 Best-of-N 零碰撞安全选路（双侧绕障分岔几何下 Mean-Chunk 必撞中间障碍物，天然免疫均值平凡解）。",
+      "target_3d_benchmarks": [
+        "ManiSkill3 (带非目标易碎障碍物杂乱桌面抓放与受限空间插装套件，严格禁用 RoboDojo)",
+        "LIBERO-90 / LIBERO-10 多物杂乱子集（零特权 RGB+本体输入，同步计量 Task SR 与非目标物零碰撞/峰值力达标的 Safe-SR）"
+      ],
+      "veto1_steelman_baselines": [
+        "Vanilla-SingleDecode (N=1)",
+        "Veto1-Mean-Chunk (N=8 候选块直接取均值)",
+        "Veto1-Pooled-BCE-Critic (传统跨轨迹混合 BCE 训练的安全头)",
+        "Veto1-Kinematic-Smoothness (零特权最小加加速度/最小位移启发式选块)"
+      ],
+      "gate_a_falsification_rule": "10 分钟同态分岔离线探针：若留出集 within-state AUROC < 0.68 立即 0 闭环卡时熔断；首小时 3.3B pi0.5 FP32 配对 CRN 闭环：若 vanilla 在多物套件上物理违规率 < 20%（Veto 2 强基座免疫），或 Ours Safe-SR 较 Vanilla 与全部 3 项 Veto-1 基线净提升 < +8.0 pp（或原始 Task SR 掉点 > 1.5 pp），立即早停止损。",
+      "veto_1_to_7_pass": true,
+      "admission_score_100": 85,
+      "priority_rank": 1
+    },
+    {
+      "chain_id": "CHAIN-E2",
+      "codename": "SILENT-OOD-TANGENT-ANCHOR",
+      "title": "持续微调 VLA“近零 ID 遗忘却静默摧毁 OOD 鲁棒性”的切空间漂移解剖与离线一阶差分锚定（推理期 0 开销）",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "primary_category": "🛡️ 安全与评测 × 🌀 噪声与流场",
+      "source_papers": ["2611.31511", "10.1126/scirobotics.aea6201", "2606.16178"],
+      "core_mechanism": "针对 CoRL'26 Learn@Deploy Workshop (2611.31511) 发现的“5% 经验回放虽令旧任务 ID 近零遗忘，但旧任务 OOD 鲁棒性暴跌”负结果：揭示离散回放缓冲仅约束零阶点值 v_theta(o_i) ≈ v_theta0(o_i)，却放任垂直于窄回放流形的跨视角/跨外观一阶扰动差分 Delta_T v_theta(o_i) 被新任务梯度扭曲。在旧样本入回放池时一次性离线预存冻结底座的一阶扰动速度场差分（微调期无需双模型常驻显存，推理期 100% 零额外延迟），在持续微调中锚定一阶切向不变性。",
+      "target_3d_benchmarks": [
+        "LIBERO 持续学习套件 (LIBERO-Spatial -> Object -> Goal，评测旧套件 ID SR vs 光照/纹理/扩域摆放/干扰物 OOD SR，禁用 RoboDojo)",
+        "CALVIN (D -> ABC / 多环境外观迁移持续适应)"
+      ],
+      "veto1_steelman_baselines": [
+        "Standard-ER (5% 经验回放)",
+        "Veto1-WiSE-FT (1 行权重空间线性插值 (1-alpha)*theta_0 + alpha*theta_ft，最强零训练对手！)",
+        "Veto1-ER-L2SP (1 行参数空间 ||theta - theta_0||^2 正则)",
+        "Veto1-ER-ColorJitter-BC (回放样本加同等图像增广直接拟合原专家动作标签)"
+      ],
+      "gate_a_falsification_rule": "15 分钟零训练 Gate A0：先用公开基座与单套件微调权重实测旧任务 ID vs OOD 剪刀差，若剪刀差 < 15.0 pp 当场弃题；微调闭环 CRN：在同等新任务 SR（Plasticity 差距 <= 1.5 pp）下，若旧任务 OOD SR 未能同时超越 WiSE-FT、L2-SP 与 ColorJitter-BC >= +7.0 pp (McNemar p < 0.05)，立即止损。",
+      "veto_1_to_7_pass": true,
+      "admission_score_100": 81,
+      "priority_rank": 2
+    },
+    {
+      "chain_id": "CHAIN-E3",
+      "codename": "CHORD-ARC-RECOVERY-SURGERY",
+      "title": "混合非专家人类演示的相位锚点弦弧单调性外科清洗（零插值切除犹豫拉锯毒丸并保留瓶颈自救片段）",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "primary_category": "🛡️ 安全与评测 × 🤏 接触与控制",
+      "source_papers": ["2612.02385", "HRI27-RARELab-HRC", "2606.24078", "OR27-cpZsN512kR", "10.1177/02783649261498061"],
+      "core_mechanism": "融合 HRI'27 非专家教学退化 (2612.02385)、CASE'26 禁止人工线性插值 (2606.24078) 与 OpenReview RAISE 成功轨内风险重加权 (cpZsN512kR)：仅利用演示自带的零特权机器人末端位姿 x_{1:T} 与夹爪开合事件相位锚点 g_k = x_{t_k}（零外部 VLM、零物体真值 xpos），计算每个滑窗动作块的弦弧进展比 eta_t = (||x_t - g_k|| - ||x_{t+H} - g_k||) / sum ||dx||。零插值剔除 eta_t <= 0 的犯错偏离段与瓶颈微幅拉锯震荡段（根治同态正负速度场抵消），同时 100% 满权保留远角长距离直奔轨迹与偏离最远点后 eta_t > 0 的真实瓶颈恢复片段。",
+      "target_3d_benchmarks": [
+        "RoboMimic 3D Multi-Human 官方真实多操作员数据集 (Square-mh, Can-mh, Transport-mh, 含 Worse/Okay/Better 300 条视觉+本体轨迹，禁用 RoboDojo)",
+        "MetaWorld-MT50 / ManiSkill3 注入真实抖动重试的混合质量微调基准"
+      ],
+      "veto1_steelman_baselines": [
+        "Vanilla-Full-MH (全量 300 条混合人类数据微调)",
+        "Veto1-VelNorm-StopFilter (3 行剔除 ||a_t|| < eps 或 ||dx_t|| < eps 静止帧)",
+        "Veto1-Shortest30pct-Episodes (1 行仅保留总步数最短的前 30% 整轨——检验远角空间覆盖损失)",
+        "Veto1-ReturnToGo-Weighting (按距终点步数 gamma^(T-t) 指数加权)",
+        "Veto1-Random-Matched-Subsample (等 chunk 预算随机子集)"
+      ],
+      "gate_a_falsification_rule": "15 分钟 Gate A0：先核验 3.3B pi0.5 / Flow-VLA 在 Full-MH (300 条) vs Clean-Better 子集微调是否存在 >= 10.0 pp 的“脏数据拖累/拉锯死锁”现象，不存在则 0 扩表止损；首轮配对 CRN 闭环：若 Ours 未能同时击败 Vanilla-Full-MH、VelNorm-StopFilter 与 Shortest30pct-Episodes >= +7.0 pp (p < 0.05)，立即止损。",
+      "veto_1_to_7_pass": true,
+      "admission_score_100": 80,
+      "priority_rank": 3
+    }
+  ]
+}

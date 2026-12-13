@@ -1,0 +1,1120 @@
+{
+  "experiment_id": "BATCH-D-GATE-A0-0GPU",
+  "title": "0-GPU Forensic Audit of Variance-Deadlock Dilemma & Multi-Modal Support Across 3B+ Flow VLAs",
+  "zero_gpu_verified": true,
+  "robodojo_used": false,
+  "datasets_audited": {
+    "pi05_metaworld_mt50": {
+      "label": "3.6B RLinf-Pi05-MetaWorld-SFT (MT50)",
+      "source_file": "experiments/w207_rl_anatomy/results/p90_mw_rl_anatomy_full.json",
+      "source_sha256": "f52049948d419becaaba8dfb1ee7d49497c97110fde143bb57ccb362ccd3eca1",
+      "max_steps": 100,
+      "arm_summaries": {
+        "sft": {
+          "n": 100,
+          "succ": 43,
+          "sr_pct": 43.0,
+          "mean_succ_steps": 64.3,
+          "fail_count": 57,
+          "fail_timeout_count": 57,
+          "fail_timeout_pct": 100.0
+        },
+        "sft_zero_noise_t0": {
+          "n": 100,
+          "succ": 47,
+          "sr_pct": 47.0,
+          "mean_succ_steps": 64.47,
+          "fail_count": 53,
+          "fail_timeout_count": 53,
+          "fail_timeout_pct": 100.0
+        },
+        "sft_low_noise_t03": {
+          "n": 100,
+          "succ": 48,
+          "sr_pct": 48.0,
+          "mean_succ_steps": 66.21,
+          "fail_count": 52,
+          "fail_timeout_count": 52,
+          "fail_timeout_pct": 100.0
+        },
+        "sft_nfe2_zero": {
+          "n": 100,
+          "succ": 51,
+          "sr_pct": 51.0,
+          "mean_succ_steps": 61.39,
+          "fail_count": 49,
+          "fail_timeout_count": 49,
+          "fail_timeout_pct": 100.0
+        },
+        "flowsde_full": {
+          "n": 100,
+          "succ": 72,
+          "sr_pct": 72.0,
+          "mean_succ_steps": 54.82,
+          "fail_count": 28,
+          "fail_timeout_count": 28,
+          "fail_timeout_pct": 100.0
+        },
+        "flownoise_full": {
+          "n": 100,
+          "succ": 73,
+          "sr_pct": 73.0,
+          "mean_succ_steps": 53.88,
+          "fail_count": 27,
+          "fail_timeout_count": 27,
+          "fail_timeout_pct": 100.0
+        }
+      },
+      "support_anatomy": {
+        "n_pairs": 100,
+        "always_succeed_count": 30,
+        "always_succeed_pct": 30.0,
+        "zero_sft_support_count": 37,
+        "zero_sft_support_pct": 37.0,
+        "bifurcated_count": 33,
+        "bifurcated_pct": 33.0,
+        "union_4mode_sft_sr_pct": 63.0,
+        "headroom_over_default_sft_pp": 20.0,
+        "headroom_over_zero_k5_pp": 16.0,
+        "headroom_over_zero_k2_pp": 12.0,
+        "det_deadlock_where_stoch_succeeds_count": 16,
+        "stoch_variance_tax_where_det_succeeds_count": 19,
+        "det_deadlock_examples": [
+          "basketball-v3|t0",
+          "basketball-v3|t1",
+          "bin-picking-v3|t0",
+          "button-press-topdown-v3|t0",
+          "drawer-open-v3|t0",
+          "drawer-open-v3|t1",
+          "faucet-close-v3|t0",
+          "faucet-close-v3|t1",
+          "faucet-open-v3|t1",
+          "lever-pull-v3|t0",
+          "pick-place-v3|t0",
+          "plate-slide-v3|t0",
+          "push-wall-v3|t0",
+          "reach-v3|t0",
+          "reach-wall-v3|t0",
+          "sweep-into-v3|t0"
+        ],
+        "stoch_variance_tax_examples": [
+          "assembly-v3|t0",
+          "basketball-v3|t0",
+          "box-close-v3|t1",
+          "coffee-push-v3|t1",
+          "disassemble-v3|t1",
+          "door-open-v3|t1",
+          "door-unlock-v3|t0",
+          "drawer-open-v3|t1",
+          "hammer-v3|t0",
+          "hand-insert-v3|t1",
+          "plate-slide-back-side-v3|t1",
+          "plate-slide-side-v3|t0",
+          "plate-slide-v3|t1",
+          "push-back-v3|t0",
+          "stick-pull-v3|t0",
+          "stick-pull-v3|t1"
+        ]
+      },
+      "non_trivial_candidates_by_tier": {
+        "hard": [
+          "assembly-v3",
+          "hand-insert-v3",
+          "pick-place-v3",
+          "push-back-v3",
+          "push-v3"
+        ],
+        "medium": [
+          "basketball-v3",
+          "bin-picking-v3",
+          "box-close-v3",
+          "coffee-push-v3",
+          "hammer-v3",
+          "peg-insert-side-v3",
+          "push-wall-v3",
+          "sweep-into-v3"
+        ],
+        "easy": [
+          "button-press-topdown-v3",
+          "dial-turn-v3",
+          "door-lock-v3",
+          "door-open-v3",
+          "door-unlock-v3",
+          "drawer-open-v3",
+          "faucet-close-v3",
+          "faucet-open-v3",
+          "handle-pull-v3",
+          "lever-pull-v3",
+          "peg-unplug-side-v3",
+          "plate-slide-back-side-v3",
+          "plate-slide-back-v3",
+          "plate-slide-side-v3",
+          "plate-slide-v3",
+          "reach-v3",
+          "reach-wall-v3",
+          "window-open-v3"
+        ],
+        "very_hard": [
+          "disassemble-v3",
+          "pick-place-wall-v3",
+          "shelf-place-v3",
+          "stick-pull-v3",
+          "stick-push-v3"
+        ]
+      },
+      "bifurcated_episodes": [
+        {
+          "env_name": "assembly-v3",
+          "trial_id": 0,
+          "tier": "hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "basketball-v3",
+          "trial_id": 0,
+          "tier": "medium",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "basketball-v3",
+          "trial_id": 1,
+          "tier": "medium",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "bin-picking-v3",
+          "trial_id": 0,
+          "tier": "medium",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "box-close-v3",
+          "trial_id": 1,
+          "tier": "medium",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "button-press-topdown-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "coffee-push-v3",
+          "trial_id": 1,
+          "tier": "medium",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "disassemble-v3",
+          "trial_id": 1,
+          "tier": "very_hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "door-open-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "door-unlock-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "drawer-open-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "drawer-open-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "faucet-close-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "faucet-close-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "faucet-open-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "hammer-v3",
+          "trial_id": 0,
+          "tier": "medium",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "hand-insert-v3",
+          "trial_id": 1,
+          "tier": "hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "lever-pull-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "pick-place-v3",
+          "trial_id": 0,
+          "tier": "hard",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "plate-slide-back-side-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "plate-slide-side-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "plate-slide-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "plate-slide-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "push-back-v3",
+          "trial_id": 0,
+          "tier": "hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "push-wall-v3",
+          "trial_id": 0,
+          "tier": "medium",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "reach-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "reach-wall-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "stick-pull-v3",
+          "trial_id": 0,
+          "tier": "very_hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "stick-pull-v3",
+          "trial_id": 1,
+          "tier": "very_hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "stick-push-v3",
+          "trial_id": 0,
+          "tier": "very_hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "stick-push-v3",
+          "trial_id": 1,
+          "tier": "very_hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "sweep-into-v3",
+          "trial_id": 0,
+          "tier": "medium",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": false
+        },
+        {
+          "env_name": "window-open-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        }
+      ]
+    },
+    "pi0_metaworld_mt50": {
+      "label": "3.3B RLinf-Pi0-MetaWorld-SFT (MT50)",
+      "source_file": "experiments/w207_rl_anatomy/results/p91_pi0_mw_rl_anatomy.json",
+      "source_sha256": "b1e767c348b5fcf2900f89c885fd5a4eb3a067b26874dc40dc432cc7500083fe",
+      "max_steps": 100,
+      "arm_summaries": {
+        "sft": {
+          "n": 100,
+          "succ": 66,
+          "sr_pct": 66.0,
+          "mean_succ_steps": 66.32,
+          "fail_count": 34,
+          "fail_timeout_count": 34,
+          "fail_timeout_pct": 100.0
+        },
+        "sft_zero_noise_t0": {
+          "n": 100,
+          "succ": 62,
+          "sr_pct": 62.0,
+          "mean_succ_steps": 65.02,
+          "fail_count": 38,
+          "fail_timeout_count": 38,
+          "fail_timeout_pct": 100.0
+        },
+        "sft_low_noise_t03": {
+          "n": 100,
+          "succ": 62,
+          "sr_pct": 62.0,
+          "mean_succ_steps": 65.27,
+          "fail_count": 38,
+          "fail_timeout_count": 38,
+          "fail_timeout_pct": 100.0
+        },
+        "sft_nfe2_zero": {
+          "n": 100,
+          "succ": 63,
+          "sr_pct": 63.0,
+          "mean_succ_steps": 63.11,
+          "fail_count": 37,
+          "fail_timeout_count": 37,
+          "fail_timeout_pct": 100.0
+        },
+        "flowsde_full": {
+          "n": 100,
+          "succ": 85,
+          "sr_pct": 85.0,
+          "mean_succ_steps": 62.39,
+          "fail_count": 15,
+          "fail_timeout_count": 15,
+          "fail_timeout_pct": 100.0
+        },
+        "flownoise_full": {
+          "n": 100,
+          "succ": 84,
+          "sr_pct": 84.0,
+          "mean_succ_steps": 63.67,
+          "fail_count": 16,
+          "fail_timeout_count": 16,
+          "fail_timeout_pct": 100.0
+        }
+      },
+      "support_anatomy": {
+        "n_pairs": 100,
+        "always_succeed_count": 52,
+        "always_succeed_pct": 52.0,
+        "zero_sft_support_count": 25,
+        "zero_sft_support_pct": 25.0,
+        "bifurcated_count": 23,
+        "bifurcated_pct": 23.0,
+        "union_4mode_sft_sr_pct": 75.0,
+        "headroom_over_default_sft_pp": 9.0,
+        "headroom_over_zero_k5_pp": 13.0,
+        "headroom_over_zero_k2_pp": 12.0,
+        "det_deadlock_where_stoch_succeeds_count": 15,
+        "stoch_variance_tax_where_det_succeeds_count": 9,
+        "det_deadlock_examples": [
+          "bin-picking-v3|t0",
+          "coffee-pull-v3|t1",
+          "dial-turn-v3|t1",
+          "drawer-open-v3|t1",
+          "faucet-close-v3|t0",
+          "faucet-close-v3|t1",
+          "hand-insert-v3|t0",
+          "lever-pull-v3|t0",
+          "peg-unplug-side-v3|t0",
+          "pick-place-v3|t0",
+          "push-v3|t0",
+          "push-wall-v3|t0",
+          "shelf-place-v3|t0",
+          "shelf-place-v3|t1",
+          "sweep-v3|t1"
+        ],
+        "stoch_variance_tax_examples": [
+          "bin-picking-v3|t1",
+          "box-close-v3|t1",
+          "button-press-topdown-wall-v3|t1",
+          "dial-turn-v3|t0",
+          "peg-unplug-side-v3|t0",
+          "reach-v3|t0",
+          "reach-wall-v3|t0",
+          "stick-push-v3|t0",
+          "sweep-into-v3|t0"
+        ]
+      },
+      "non_trivial_candidates_by_tier": {
+        "hard": [
+          "assembly-v3",
+          "hand-insert-v3",
+          "pick-place-v3",
+          "push-back-v3",
+          "push-v3"
+        ],
+        "medium": [
+          "bin-picking-v3",
+          "box-close-v3",
+          "coffee-pull-v3",
+          "coffee-push-v3",
+          "peg-insert-side-v3",
+          "push-wall-v3",
+          "sweep-into-v3",
+          "sweep-v3"
+        ],
+        "easy": [
+          "button-press-topdown-wall-v3",
+          "dial-turn-v3",
+          "door-lock-v3",
+          "drawer-open-v3",
+          "faucet-close-v3",
+          "lever-pull-v3",
+          "peg-unplug-side-v3",
+          "reach-v3",
+          "reach-wall-v3"
+        ],
+        "very_hard": [
+          "disassemble-v3",
+          "pick-place-wall-v3",
+          "shelf-place-v3",
+          "stick-pull-v3",
+          "stick-push-v3"
+        ]
+      },
+      "bifurcated_episodes": [
+        {
+          "env_name": "bin-picking-v3",
+          "trial_id": 0,
+          "tier": "medium",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "bin-picking-v3",
+          "trial_id": 1,
+          "tier": "medium",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "box-close-v3",
+          "trial_id": 1,
+          "tier": "medium",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "button-press-topdown-wall-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "coffee-pull-v3",
+          "trial_id": 1,
+          "tier": "medium",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "dial-turn-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "dial-turn-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "drawer-open-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "faucet-close-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "faucet-close-v3",
+          "trial_id": 1,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "hand-insert-v3",
+          "trial_id": 0,
+          "tier": "hard",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "lever-pull-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "peg-unplug-side-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "pick-place-v3",
+          "trial_id": 0,
+          "tier": "hard",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "push-v3",
+          "trial_id": 0,
+          "tier": "hard",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "push-wall-v3",
+          "trial_id": 0,
+          "tier": "medium",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "reach-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "reach-wall-v3",
+          "trial_id": 0,
+          "tier": "easy",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "shelf-place-v3",
+          "trial_id": 0,
+          "tier": "very_hard",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "shelf-place-v3",
+          "trial_id": 1,
+          "tier": "very_hard",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": true,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "stick-push-v3",
+          "trial_id": 0,
+          "tier": "very_hard",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "sweep-into-v3",
+          "trial_id": 0,
+          "tier": "medium",
+          "outcomes": {
+            "sft": false,
+            "sft_zero_noise_t0": true,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": true
+          },
+          "rl_flowsde_succ": true
+        },
+        {
+          "env_name": "sweep-v3",
+          "trial_id": 1,
+          "tier": "medium",
+          "outcomes": {
+            "sft": true,
+            "sft_zero_noise_t0": false,
+            "sft_low_noise_t03": false,
+            "sft_nfe2_zero": false
+          },
+          "rl_flowsde_succ": false
+        }
+      ]
+    },
+    "pi05_libero_4suites": {
+      "label": "3.3B Pi0.5 (LIBERO 4 Suites)",
+      "source_file": "ideas/idea06_flow_tts/results/l40s_3seed_zero_vs_ten_pi05.json",
+      "source_sha256": "5abd0fb14e5efa0b03bf35d05445654d1a4716e0d0c92e9d74f4fd30abd3d34f",
+      "total_evaluated_episodes": 960,
+      "mean_sr_by_suite_mode": {
+        "libero_10__K10_rand": 86.67,
+        "libero_10__K1_mean8": 93.34,
+        "libero_10__K1_rand": 86.67,
+        "libero_10__K1_zero": 91.66,
+        "libero_goal__K10_rand": 95.0,
+        "libero_goal__K1_mean8": 98.34,
+        "libero_goal__K1_rand": 95.0,
+        "libero_goal__K1_zero": 98.34,
+        "libero_object__K10_rand": 100.0,
+        "libero_object__K1_mean8": 100.0,
+        "libero_object__K1_rand": 100.0,
+        "libero_object__K1_zero": 100.0,
+        "libero_spatial__K10_rand": 96.66,
+        "libero_spatial__K1_mean8": 95.0,
+        "libero_spatial__K1_rand": 96.67,
+        "libero_spatial__K1_zero": 91.66
+      },
+      "fail_timeout_anatomy": {
+        "libero_10": {
+          "total_fails": 25,
+          "max_observed_steps": 520,
+          "at_timeout_cap": 25,
+          "timeout_pct": 100.0
+        },
+        "libero_goal": {
+          "total_fails": 8,
+          "max_observed_steps": 300,
+          "at_timeout_cap": 8,
+          "timeout_pct": 100.0
+        },
+        "libero_spatial": {
+          "total_fails": 12,
+          "max_observed_steps": 220,
+          "at_timeout_cap": 12,
+          "timeout_pct": 100.0
+        }
+      },
+      "support_anatomy": {
+        "unique_suite_task_ep": 120,
+        "always_succeed_pct": 84.17,
+        "zero_support_pct": 0.0,
+        "bifurcated_pct": 15.83,
+        "union_oracle_sr_pct": 100.0
+      }
+    },
+    "smolvla_libero_4suites": {
+      "label": "0.45B SmolVLA (LIBERO 4 Suites)",
+      "source_file": "ideas/idea06_flow_tts/results/l40s_3seed_zero_vs_ten_smolvla.json",
+      "source_sha256": "18617be954069ef36a1ad077a54a4382170e1b78b7a327d39a58777d7598dd00",
+      "total_evaluated_episodes": 960,
+      "mean_sr_by_suite_mode": {
+        "libero_10__K10_rand": 35.0,
+        "libero_10__K1_mean8": 48.33,
+        "libero_10__K1_rand": 50.0,
+        "libero_10__K1_zero": 35.0,
+        "libero_goal__K10_rand": 78.34,
+        "libero_goal__K1_mean8": 76.66,
+        "libero_goal__K1_rand": 76.66,
+        "libero_goal__K1_zero": 78.34,
+        "libero_object__K10_rand": 95.0,
+        "libero_object__K1_mean8": 98.34,
+        "libero_object__K1_rand": 95.0,
+        "libero_object__K1_zero": 96.67,
+        "libero_spatial__K10_rand": 63.34,
+        "libero_spatial__K1_mean8": 81.66,
+        "libero_spatial__K1_rand": 83.33,
+        "libero_spatial__K1_zero": 73.34
+      },
+      "fail_timeout_anatomy": {
+        "libero_10": {
+          "total_fails": 139,
+          "max_observed_steps": 520,
+          "at_timeout_cap": 139,
+          "timeout_pct": 100.0
+        },
+        "libero_goal": {
+          "total_fails": 54,
+          "max_observed_steps": 300,
+          "at_timeout_cap": 54,
+          "timeout_pct": 100.0
+        },
+        "libero_object": {
+          "total_fails": 9,
+          "max_observed_steps": 280,
+          "at_timeout_cap": 9,
+          "timeout_pct": 100.0
+        },
+        "libero_spatial": {
+          "total_fails": 59,
+          "max_observed_steps": 220,
+          "at_timeout_cap": 59,
+          "timeout_pct": 100.0
+        }
+      },
+      "support_anatomy": {
+        "unique_suite_task_ep": 120,
+        "always_succeed_pct": 41.67,
+        "zero_support_pct": 5.83,
+        "bifurcated_pct": 52.5,
+        "union_oracle_sr_pct": 94.17
+      }
+    }
+  },
+  "pre_registered_gate_a_16_tasks_mt50": [
+    "dial-turn-v3",
+    "door-lock-v3",
+    "drawer-open-v3",
+    "faucet-close-v3",
+    "bin-picking-v3",
+    "box-close-v3",
+    "coffee-push-v3",
+    "peg-insert-side-v3",
+    "assembly-v3",
+    "hand-insert-v3",
+    "pick-place-v3",
+    "push-back-v3",
+    "disassemble-v3",
+    "pick-place-wall-v3",
+    "shelf-place-v3",
+    "stick-pull-v3"
+  ],
+  "gate_a0_verdict": {
+    "pass": true,
+    "key_findings": [
+      "1. Veto-2 Ceiling Screen: Nominal LIBERO on 3.3B Pi0.5 is 91.7%-100.0% saturated (84.2% always succeed), unsuitable as primary unperturbed testbed; MetaWorld-MT50 on BOTH 3.6B Pi0.5 (43.0%-51.0%) and 3.3B Pi0 (62.0%-66.0%) has 34-57 pp non-immune headroom.",
+      "2. FALS-02 Non-Zero Support Screen: Across just 4 frozen SFT sampling modes on MT50, 33.0% of Pi0.5 episodes and 23.0% of Pi0 episodes are bifurcated (Union Support 63.0% / +20.0 pp on Pi0.5; 75.0% / +13.0 pp over zero-noise on Pi0).",
+      "3. Variance-Deadlock Bidirectionality: Global deterministic z0=0 gains +4.0~+8.0 pp on Pi0.5 MT50 by removing free-space variance tax, yet LOSES -4.0 pp on 3.3B Pi0 MT50 (66.0% -> 62.0%) and -15.0 pp on SmolVLA LIBERO-10 (50.0% -> 35.0%) due to saddle/contact stagnation deadlocks.",
+      "4. Timeout Dominance: 100.0% of failed episodes across both MT50 and LIBERO exhaust max_steps, confirming persistent contact jamming / parasitic fixed-point stagnation."
+    ]
+  }
+}

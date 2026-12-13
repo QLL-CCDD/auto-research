@@ -1,0 +1,3606 @@
+{
+  "audit_date": "2026-12-13",
+  "protocol_version": "Auto-Research v4.0 + G1-G32 + P-Accept v3.0",
+  "gpu_seconds_spent": 0.0,
+  "arxiv_api_verified_count": 76,
+  "arxiv_api_rejected_mismatches": [
+    "2603.25158",
+    "2605.05045",
+    "2611.03109",
+    "2611.21303"
+  ],
+  "p_accept_catalogs_swept": [
+    "ICML_2026",
+    "ICLR_2026",
+    "RSS_2026",
+    "CoRL_2025",
+    "IROS_2025",
+    "ICRA_2025"
+  ],
+  "decisions": {
+    "W2-14": {
+      "batch": "A_active_recheck",
+      "collision_verdict": "YELLOW",
+      "final_decision": "KEEP_ACTIVE_L1_STAGED",
+      "note": "0 direct operator collision across 3 retrievers + 6 venue accepted catalogs; 7 arXiv IDs verified via API."
+    },
+    "VAL-01": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "RED",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "双柱齐撞 MSFM (2609.35454) + CDPs (2601.01003) + RACE (2611.05838)；3D 5-seed flow_vctrc_sep 仅 +2.5pp n.s.、P72 +0.84pp、DRG 剔稻草人后负相关 (-0.64)"
+    },
+    "REF-01": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "RED",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "已并入 VAL-01 且被 RACE (2611.05838) 正面覆盖 + DRG 剔除稻草人后负相关"
+    },
+    "RUA-03": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "RED",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "撞 ICLR'27 CAPSULE（物理动作前拦截+热修补）+ OpenRUA (2610.02459) 99% 饱和；run_pilot.py Python 算出 safe_value 塞 Prompt（5 行正则 0-LLM 等价）+ 键名 Bug + shift_clearance 4.17%"
+    },
+    "CA-02": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "RED",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "被 React When You Need To (2609.22587)、ICLR'27 #26172 (When to Launch Inference) 与 IGAC (2612.16123) 三面包夹；Gate A 漏检 gripper_only 且依赖人造重尾延迟悬崖"
+    },
+    "BD-03": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "YELLOW",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "arXiv:2611.23685 (2026-11) 已量化共形安全滤波器保守性下界，叠加 SCOPE / ACoFi (2604.18482) / Fb-CP (2510.16376)；Position 配额锁死且 7-DoF Panda 冻结 75.56%"
+    },
+    "REF-03": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "RED",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "OneRobo 已做 1-step 臂低频 DCT + 独立夹爪监督，叠加 FAFM/FreqFM 拥挤；arXiv:2610.30735 实证 1-step 并不存在所宣称的大崩塌"
+    },
+    "REF-04": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "GREEN",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "纯离线成功演示无法无特权辨识单边不可逆悬崖方向；直接实证衍生线 WILD-03 在 3D Square 惨跌 -12.6pp (FALS-08)"
+    },
+    "REF-05": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "RED",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "被 Imp-ACT (2609.31225)、CompVLA (2609.23614)、Facet-0 (2609.01596)、CompliantVLA-adaptor (2601.15541)、2610.16316、ImpedanceMimic (2611.19153) 与 ICML'26 Mixture of Horizons 全面围剿"
+    },
+    "REF-07": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "YELLOW",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "arXiv:2610.26507 已占坑双臂模仿学习非对称相位漂移，PACE (2606.00537) 占坑双臂相位切块；单臂堵转面临高频重规划 (FALS-25) 与 5 行误差降速 Veto-1"
+    },
+    "REF-08": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "YELLOW",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "近邻 LP-DS (2606.01151) / APO (2610.04980) 虽未直接撞死，但真 3D 宿主 VAL-02 (55.2%/34.4%) 已被 10 行 ResiP (72.9%/38.5%) 与 DSRL 全面击败 (FALS-14)"
+    },
+    "REF-09": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "RED",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "P-Accept 命中 ICLR'26 真录用 Residual Feature Integration (sim=0.390)，双路命中 HiMoE-VLA / CORAL / ShareVLA / CORE-MTL；强语言 VLA 已破前缀对称且算力 ROI 极低"
+    },
+    "REF-10": {
+      "batch": "A_ledger_reserve",
+      "collision_verdict": "RED",
+      "final_decision": "RETIRED_TO_L0_STOPPED",
+      "rationale": "静态历史+高斯混合撞死 WarmPrior (2605.13959)，停滞检测注扰动破死锁撞死 STEP (2602.08245, ICML'26)，且面临停滞硬切 Gaussian-FM K=2 平凡 Veto-1 与低窗口 ROI"
+    },
+    "CHAIN-E1": {
+      "batch": "B_batch_e_pool",
+      "collision_verdict": "RED",
+      "final_decision": "REJECTED_0GPU_NO_DIR",
+      "rationale": "100% phenomenon collision with arXiv:2611.29553 + same-state branching NeurIPS/OR + GAVE + VLA-ATTC (2605.01194)."
+    },
+    "CHAIN-E2": {
+      "batch": "B_batch_e_pool",
+      "collision_verdict": "RED",
+      "final_decision": "REJECTED_0GPU_NO_DIR",
+      "rationale": "100% phenomenon collision with arXiv:2611.31511 + algebraic equivalence to DER++Aug under zero-order ER anchoring + RobustVLA/Info-VLA."
+    },
+    "CHAIN-E3": {
+      "batch": "B_batch_e_pool",
+      "collision_verdict": "YELLOW",
+      "final_decision": "REJECTED_0GPU_NO_DIR",
+      "rationale": "Collides with ReTVL (2606.24633), CuraEval (2610.38221), SCIZOR (2505.22626), 2605.01544; hand-crafted gripper chord-arc heuristic fails ICML Anti-Clarity-Tax."
+    }
+  },
+  "p_accept_top_hits": {
+    "VAL-01": {
+      "ICML_2026": [
+        {
+          "title": "DualCOIL: Offline Imitation Learning from Contrasting Demonstrations",
+          "sim": 0.2968,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=SUyEjfEbHh"
+        },
+        {
+          "title": "Offline Reinforcement Learning with Generative Trajectory Policies",
+          "sim": 0.2828,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=LpqtiYpHzn"
+        },
+        {
+          "title": "Revisiting Distribution Correction Estimation for Offline Imitation Learning with Suboptimal Dataset",
+          "sim": 0.241,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=F8QazeHrEc"
+        },
+        {
+          "title": "Continuity-Regularized Flow Matching for Offline Reinforcement Learning",
+          "sim": 0.2205,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=sV3bCyzAvH"
+        },
+        {
+          "title": "Noisy-Space Policy Gradient for Diffusion Policies in Offline Reinforcement Learning",
+          "sim": 0.2097,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=hwfCLpDj8d"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Offline Policy Evaluation for Manipulation Policies via Discounted Liveness Formulation",
+          "sim": 0.2194,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p154.pdf"
+        },
+        {
+          "title": "Action-to-Action Flow Matching",
+          "sim": 0.2043,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p209.pdf"
+        },
+        {
+          "title": "Continuum Robot Modeling with Action Conditioned Flow Matching",
+          "sim": 0.1402,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p198.pdf"
+        },
+        {
+          "title": "TAIL-Safe: Task-Agnostic Safety Monitoring for Imitation Learning Policies",
+          "sim": 0.1021,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p207.pdf"
+        },
+        {
+          "title": "Muninn: Your Trajectory Diffusion Model But Faster",
+          "sim": 0.097,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p160.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "Real-World Offline Reinforcement Learning from Vision Language Model Feedback",
+          "sim": 0.2632,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.05273"
+        },
+        {
+          "title": "FlowMP: Learning Motion Fields for Robot Planning with Conditional Flow Matching",
+          "sim": 0.1668,
+          "tier": "main",
+          "url": ""
+        },
+        {
+          "title": "TrajFlow: Multi-modal Motion Prediction via Flow Matching",
+          "sim": 0.1402,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2506.08541"
+        },
+        {
+          "title": "Policy Learning from Large Vision-Language Model Feedback Without Reward Modeling",
+          "sim": 0.1345,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2507.23391"
+        },
+        {
+          "title": "FlowNav: Combining Flow Matching and Depth Priors for Efficient Navigation",
+          "sim": 0.1223,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.09524"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "Fast Flow-based Visuomotor Policies via Conditional Optimal Transport Couplings",
+          "sim": 0.2434,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Nt4LmgZ7v9"
+        },
+        {
+          "title": "Streaming Flow Policy: Simplifying diffusion/flow-matching policies by treating action trajectories as flow trajectories",
+          "sim": 0.2116,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=jnpILGz9gQ"
+        },
+        {
+          "title": "KDPE: A Kernel Density Estimation Strategy for Diffusion Policy Trajectory Selection",
+          "sim": 0.1578,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=w0zDVjLscj"
+        },
+        {
+          "title": "HALO : Human Preference Aligned Offline Reward Learning for Robot Navigation",
+          "sim": 0.1309,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=PMKwnV6Azi"
+        },
+        {
+          "title": "Extracting Visual Plans from Unlabeled Videos via Symbolic Guidance",
+          "sim": 0.1088,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=HMcBBIg1Th"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Language-Conditioned Offline RL for Multi-Robot Navigation",
+          "sim": 0.188,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2407.20164"
+        },
+        {
+          "title": "H2O+: An Improved Framework for Hybrid Offline-and-Online RL with Dynamics Gaps",
+          "sim": 0.185,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2309.12716"
+        },
+        {
+          "title": "Towards Effective Utilization of Mixed-Quality Demonstrations in Robotic Manipulation via Segment-Level Selection and Optimization",
+          "sim": 0.139,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.19917"
+        },
+        {
+          "title": "One-Shot Imitation Under Mismatched Execution",
+          "sim": 0.1389,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.06615"
+        },
+        {
+          "title": "Learning From Imperfect Demonstrations With Self-Supervision for Robotic Manipulation",
+          "sim": 0.1199,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2401.08957"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Koopman-Assisted Trajectory Synthesis: A Data Augmentation Framework for Offline Imitation Learning",
+          "sim": 0.2759,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=UAZCKdd4R7"
+        },
+        {
+          "title": "Flow Matching with Injected Noise for Offline-to-Online Reinforcement Learning",
+          "sim": 0.1974,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=6wd38R8L0Z"
+        },
+        {
+          "title": "Accelerating Diffusion Planners in Offline RL via Reward-Aware Consistency Trajectory Distillation",
+          "sim": 0.1809,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=hRuTBS07C7"
+        },
+        {
+          "title": "Flow Actor-Critic for Offline Reinforcement Learning",
+          "sim": 0.1763,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=wuncwN7iZN"
+        },
+        {
+          "title": "MHLA: Restoring Expressivity of Linear Attention via Token-Level Multi-Head",
+          "sim": 0.1703,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=340QjF3jJP"
+        }
+      ]
+    },
+    "REF-01": {
+      "ICML_2026": [
+        {
+          "title": "Move-Then-Operate: Behavioral Phasing for Human-Like Robotic Manipulation",
+          "sim": 0.1994,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=D1ipe7QR0N"
+        },
+        {
+          "title": "NeuronCtrl: Geometry-Aware Safe Closed-Loop Generative Control for Neuronal Microenvironment Dynamics",
+          "sim": 0.1974,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=ZK3h2ENA67"
+        },
+        {
+          "title": "Tabero: Learning Gentle Manipulation with Closed-Loop Force Feedback from Vision, Touch, and Language",
+          "sim": 0.1946,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=BOWWKD9xEF"
+        },
+        {
+          "title": "ReLAM: Learning Anticipation Model for Rewarding Visual Robotic Manipulation",
+          "sim": 0.1649,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=4XHiXa48fA"
+        },
+        {
+          "title": "Learning What to Generate: A Reinforcement Learning-based Closed-Loop Augmentation Framework for Person Re-identification",
+          "sim": 0.1485,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=AtsZrkFBA6"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "A Closed-Loop Multi-Agent Framework for Robust Multi-Robot Manipulation",
+          "sim": 0.2287,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p036.pdf"
+        },
+        {
+          "title": "Offline Policy Evaluation for Manipulation Policies via Discounted Liveness Formulation",
+          "sim": 0.1689,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p154.pdf"
+        },
+        {
+          "title": "CLAMP: Contrastive Learning for 3D Multi-View Action-Conditioned Robotic Manipulation Pretraining",
+          "sim": 0.1045,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p127.pdf"
+        },
+        {
+          "title": "Semantically Structured Mixture-of-Experts for Compositional Robotic Manipulation",
+          "sim": 0.102,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p057.pdf"
+        },
+        {
+          "title": "Simulation Distillation: Pretraining World Models in Simulation for Rapid Real-World Adaptation",
+          "sim": 0.0967,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p017.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "Real-World Offline Reinforcement Learning from Vision Language Model Feedback",
+          "sim": 0.1568,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.05273"
+        },
+        {
+          "title": "BEVDriver: Leveraging BEV Maps in LLMs for Robust Closed-Loop Driving",
+          "sim": 0.1304,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.03074"
+        },
+        {
+          "title": "Policy Learning from Large Vision-Language Model Feedback Without Reward Modeling",
+          "sim": 0.1244,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2507.23391"
+        },
+        {
+          "title": "CLEA: Closed-Loop Embodied Agent for Enhancing Task Execution in Dynamic Environments",
+          "sim": 0.1243,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.00729"
+        },
+        {
+          "title": "Haptic-ACT: Bridging Human Intuition with Compliant Robotic Manipulation via Immersive VR",
+          "sim": 0.1131,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.11925"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "ReasonPlan: Unified Scene Prediction and Decision Reasoning for Closed-loop Autonomous Driving",
+          "sim": 0.2369,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=RqNpzq17kw"
+        },
+        {
+          "title": "CLONE: Closed-Loop Whole-Body Humanoid Teleoperation for Long-Horizon Tasks",
+          "sim": 0.1654,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Bw9NHYjDqR"
+        },
+        {
+          "title": "RobotxR1: Enabling Embodied Robotic Intelligence on Large Language Models through Closed-Loop Reinforcement Learning",
+          "sim": 0.1621,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Ggu7Hh2xnn"
+        },
+        {
+          "title": "Mobi-$\\pi$: Mobilizing Your Robot Learning Policy",
+          "sim": 0.1333,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=LnryWopsfJ"
+        },
+        {
+          "title": "Efficient Evaluation of Multi-Task Robot Policies With Active Experiment Selection",
+          "sim": 0.1293,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=pJ5FONkM9N"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Closed-Loop Open-Vocabulary Mobile Manipulation with GPT-4V",
+          "sim": 0.2066,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2404.10220"
+        },
+        {
+          "title": "Towards Effective Utilization of Mixed-Quality Demonstrations in Robotic Manipulation via Segment-Level Selection and Optimization",
+          "sim": 0.172,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.19917"
+        },
+        {
+          "title": "Learning From Imperfect Demonstrations With Self-Supervision for Robotic Manipulation",
+          "sim": 0.1449,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2401.08957"
+        },
+        {
+          "title": "Discrete Policy: Learning Disentangled Action Space for Multi-Task Robotic Manipulation",
+          "sim": 0.1105,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.18707"
+        },
+        {
+          "title": "ARCap: Collecting High-Quality Human Demonstrations for Robot Learning with Augmented Reality Feedback",
+          "sim": 0.1072,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.08464"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "When would Vision-Proprioception Policies Fail in Robotic Manipulation?",
+          "sim": 0.1896,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=2RIqqNqALN"
+        },
+        {
+          "title": "ManipEvalAgent: Promptable and Efficient Evaluation Framework for Robotic Manipulation Policies",
+          "sim": 0.1741,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=3u6AkbWEls"
+        },
+        {
+          "title": "BridgeDrive: Diffusion Bridge Policy for Closed-Loop Trajectory Planning in Autonomous Driving",
+          "sim": 0.1541,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=dJKhjK4zpp"
+        },
+        {
+          "title": "Robotic Manipulation by Imitating Generated Videos Without Physical Demonstrations",
+          "sim": 0.154,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=tv0Sz8A9Tc"
+        },
+        {
+          "title": "MemoryVLA: Perceptual-Cognitive Memory in Vision-Language-Action Models for Robotic Manipulation",
+          "sim": 0.1507,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=54U3XHf7qq"
+        }
+      ]
+    },
+    "RUA-03": {
+      "ICML_2026": [
+        {
+          "title": "Anchoring Self-Play for Code Repair",
+          "sim": 0.1759,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=kJ6dvGnV2f"
+        },
+        {
+          "title": "The Invisible Lottery: How Subtle Cues Steer Algorithm Choice in LLM Code Generation",
+          "sim": 0.1478,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=JrVfxa6aLL"
+        },
+        {
+          "title": "PGS: Effective LLM Code Refinement via Property-Oriented and Structurally Minimal Feedback",
+          "sim": 0.1398,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=6xeSRifGeL"
+        },
+        {
+          "title": "Vision Language Models Cannot Reason About Physical Transformation",
+          "sim": 0.1329,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=1xZeIkqDPs"
+        },
+        {
+          "title": "Toward Calibrated Mixture-of-Experts Under Distribution Shift",
+          "sim": 0.1303,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=L6wxelezWk"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "CoRAL: Contact-Rich Adaptive LLM-based Control for Robotic Manipulation",
+          "sim": 0.1688,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p054.pdf"
+        },
+        {
+          "title": "KinDER: A Physical Reasoning Benchmark for Robot Learning and Planning",
+          "sim": 0.1367,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p184.pdf"
+        },
+        {
+          "title": "Embodiment Meets Environment: Toward Context-Aware, Safe Physical Caregiving Robots",
+          "sim": 0.0978,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p117.pdf"
+        },
+        {
+          "title": "KlaskTron: An Open-Source Platform for Physical Adversarial Multi-Agent RL",
+          "sim": 0.0974,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p038.pdf"
+        },
+        {
+          "title": "SID: Sliding into Distribution for Robust Few-Demonstration Manipulation",
+          "sim": 0.0789,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p008.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "AGENTS-LLM: Augmentative GENeration of Challenging Traffic Scenarios with an Agentic LLM Framework",
+          "sim": 0.178,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2507.13729"
+        },
+        {
+          "title": "TR-LLM: Integrating Trajectory Data for Scene-Aware LLM-Based Human Action Prediction",
+          "sim": 0.1494,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.03993"
+        },
+        {
+          "title": "AutoMisty: A Multi-Agent LLM Framework for Automated Code Generation in the Misty Social Robot",
+          "sim": 0.1246,
+          "tier": "main",
+          "url": ""
+        },
+        {
+          "title": "VerifyLLM: LLM-Based Pre-Execution Task Plan Verification for Robots",
+          "sim": 0.1023,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2507.05118"
+        },
+        {
+          "title": "Constrained Behavior Cloning for Robotic Learning",
+          "sim": 0.0845,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2408.10568"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "LLM-Guided Probabilistic Program Induction for POMDP Model Estimation",
+          "sim": 0.1533,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=R5Y7Sr1DIe"
+        },
+        {
+          "title": "Distilling On-device Language Models for Robot Planning with Minimal Human Intervention",
+          "sim": 0.1528,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=93bWCbhXJR"
+        },
+        {
+          "title": "PrioriTouch: Adapting to User Contact Preferences for Whole-Arm Physical Human-Robot Interaction",
+          "sim": 0.1272,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=sA2Yv4QKMr"
+        },
+        {
+          "title": "CoRI: Communication of Robot Intent for Physical Human-Robot Interaction",
+          "sim": 0.1058,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=dBaSaa7qi4"
+        },
+        {
+          "title": "SAIL: Faster-than-Demonstration Execution of Imitation Learning Policies",
+          "sim": 0.0964,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=EGSSHukI05"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "ConceptAgent: LLM-Driven Precondition Grounding and Tree Search for Robust Task Planning and Execution",
+          "sim": 0.1565,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.06108"
+        },
+        {
+          "title": "PUGS: Zero-Shot Physical Understanding with Gaussian Splatting",
+          "sim": 0.1519,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.12231"
+        },
+        {
+          "title": "CaStL: Constraints as Specifications Through Llm Translation for Long-Horizon Task and Motion Planning",
+          "sim": 0.1108,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.22225"
+        },
+        {
+          "title": "PhysPart: Physically Plausible Part Completion for Interactable Objects",
+          "sim": 0.0931,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2408.13724"
+        },
+        {
+          "title": "LoRD: Adapting Differentiable Driving Policies to Distribution Shifts",
+          "sim": 0.0853,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.09681"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "On the Shelf Life of Fine-Tuned LLM-Judges: Future-Proofing, Backward-Compatibility, and Question Generalization",
+          "sim": 0.1584,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=fVTqNpny5r"
+        },
+        {
+          "title": "LearNAT: Learning NL2SQL with AST-guided Task Decomposition for Large Language Models",
+          "sim": 0.1409,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=q6kXd8Gpfj"
+        },
+        {
+          "title": "STAT: Skill-Targeted Adaptive Training",
+          "sim": 0.1351,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=m3jG3GaNIj"
+        },
+        {
+          "title": "Programming with Pixels: Can Computer-Use Agents do Software Engineering?",
+          "sim": 0.1324,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=9N4Ps9Psfr"
+        },
+        {
+          "title": "The Natural Geometry of Code: Hyperbolic Representation Learning for Program Reasoning",
+          "sim": 0.1287,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=oq4jXWaFyH"
+        }
+      ]
+    },
+    "CA-02": {
+      "ICML_2026": [
+        {
+          "title": "Focus-Then-Contact: Speeding Up Robotic Contact-Rich Task Learning with Affordance-Guided Real-World Residual Reinforcement Learning",
+          "sim": 0.2305,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=536wLPu3Xp"
+        },
+        {
+          "title": "Mixture of Horizons in Action Chunking",
+          "sim": 0.1746,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=2GQOSf4Y8n"
+        },
+        {
+          "title": "When Replanning Becomes the Bottleneck: Budgeted Replanning for Embodied Agents",
+          "sim": 0.1266,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=VZAd3E3D6w"
+        },
+        {
+          "title": "Implicit Action Chunking for Smooth Continuous Control",
+          "sim": 0.1072,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=cZNih1inuF"
+        },
+        {
+          "title": "HDFlow: Hierarchical Diffusion-Flow Planning for Long-horizon Tasks",
+          "sim": 0.1036,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=3ZFvXHJwmB"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Learning Native Continuation for Action Chunking Flow Policies",
+          "sim": 0.2371,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p058.pdf"
+        },
+        {
+          "title": "Contact-Grounded Policy: Dexterous Visuotactile Policy with Generative Contact Grounding",
+          "sim": 0.181,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p005.pdf"
+        },
+        {
+          "title": "Contact-Anchored Policies: Contact Conditioning Creates Strong Robot Utility Models",
+          "sim": 0.1721,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p141.pdf"
+        },
+        {
+          "title": "CoCo-InEKF: State Estimation with Learned Contact Covariances in Dynamic, Contact-Rich Scenarios",
+          "sim": 0.1631,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p178.pdf"
+        },
+        {
+          "title": "Action-to-Action Flow Matching",
+          "sim": 0.151,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p209.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "PD-VLA: Accelerating Vision-Language-Action Model Integrated with Action Chunking via Parallel Decoding",
+          "sim": 0.1535,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.02310"
+        },
+        {
+          "title": "A Planning Framework for Stable Robust Multi-Contact Manipulation",
+          "sim": 0.1252,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2504.02516"
+        },
+        {
+          "title": "VibeCheck: Using Active Acoustic Tactile Sensing for Contact-Rich Manipulation",
+          "sim": 0.1054,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2504.15535"
+        },
+        {
+          "title": "A Smooth Analytical Formulation of Collision Detection and Rigid Body Dynamics With Contact",
+          "sim": 0.0924,
+          "tier": "main",
+          "url": ""
+        },
+        {
+          "title": "Vine4Spine: A Steerable Tip-Growing Robot with Contact Force Estimation for Navigation in the Spinal Subarachnoid Space",
+          "sim": 0.0865,
+          "tier": "main",
+          "url": "https://kclpure.kcl.ac.uk/ws/files/326850910/IROS2025_Spine_Intervention.pdf"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "DexSkin: High-Coverage Conformable Robotic Skin for Learning Contact-Rich Manipulation",
+          "sim": 0.175,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=CNPCSuwxJw"
+        },
+        {
+          "title": "PrioriTouch: Adapting to User Contact Preferences for Whole-Arm Physical Human-Robot Interaction",
+          "sim": 0.1141,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=sA2Yv4QKMr"
+        },
+        {
+          "title": "ARCH: Hierarchical Hybrid Learning for Long-Horizon Contact-Rich Robotic Assembly",
+          "sim": 0.1136,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=a2RMXJbkJ8"
+        },
+        {
+          "title": "Streaming Flow Policy: Simplifying diffusion/flow-matching policies by treating action trajectories as flow trajectories",
+          "sim": 0.0927,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=jnpILGz9gQ"
+        },
+        {
+          "title": "CLASS: Contrastive Learning via Action Sequence Supervision for Robot Manipulation",
+          "sim": 0.0904,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=9f3klkpa4y"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Asynchronous Multi-Object Tracking with an Event Camera",
+          "sim": 0.1767,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2505.08126"
+        },
+        {
+          "title": "Physically-Consistent Parameter Identification of Robots in Contact",
+          "sim": 0.1417,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.09850"
+        },
+        {
+          "title": "vMF-Contact: Uncertainty-Aware Evidential Learning for Probabilistic Contact-Grasp in Noisy Clutter",
+          "sim": 0.1181,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.03591"
+        },
+        {
+          "title": "Quart-Online: Latency-Free Multimodal Large Language Model for Quadruped Robot Learning",
+          "sim": 0.1173,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2412.15576"
+        },
+        {
+          "title": "One-Shot Manipulation Strategy Learning by Making Contact Analogies",
+          "sim": 0.1027,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.09627"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Contact-guided Real2Sim from Monocular Video with Planar Scene Primitives",
+          "sim": 0.2066,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=xlr3NqxUqY"
+        },
+        {
+          "title": "Contact Wasserstein Geodesics for Non-Conservative Schrödinger Bridges",
+          "sim": 0.2038,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=IaEohEBUgi"
+        },
+        {
+          "title": "Efficient Differentiable Contact Model with Long-range Influence",
+          "sim": 0.1598,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=YSIHQy80Cr"
+        },
+        {
+          "title": "Physically-Guided Optical Inversion Enable Non-Contact Side-Channel Attack on Isolated Screens",
+          "sim": 0.1521,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=evepIXBxL8"
+        },
+        {
+          "title": "Decoupled Q-Chunking",
+          "sim": 0.1423,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=aqGNdZQL9l"
+        }
+      ]
+    },
+    "BD-03": {
+      "ICML_2026": [
+        {
+          "title": "NeuronCtrl: Geometry-Aware Safe Closed-Loop Generative Control for Neuronal Microenvironment Dynamics",
+          "sim": 0.3333,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=ZK3h2ENA67"
+        },
+        {
+          "title": "Tabero: Learning Gentle Manipulation with Closed-Loop Force Feedback from Vision, Touch, and Language",
+          "sim": 0.2601,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=BOWWKD9xEF"
+        },
+        {
+          "title": "Learning What to Generate: A Reinforcement Learning-based Closed-Loop Augmentation Framework for Person Re-identification",
+          "sim": 0.249,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=AtsZrkFBA6"
+        },
+        {
+          "title": "AgentSteerTTS: A Multi-Agent Closed-Loop Framework for Composite-Instruction Text-to-Speech",
+          "sim": 0.2234,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=hgKQemfVbS"
+        },
+        {
+          "title": "MADE: Benchmark Environments for Closed-Loop Materials Discovery",
+          "sim": 0.2151,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=nrXxVDYMMF"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "A Closed-Loop Multi-Agent Framework for Robust Multi-Robot Manipulation",
+          "sim": 0.3507,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p036.pdf"
+        },
+        {
+          "title": "TAIL-Safe: Task-Agnostic Safety Monitoring for Imitation Learning Policies",
+          "sim": 0.1558,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p207.pdf"
+        },
+        {
+          "title": "OopsieVerse: A Safety Benchmark with Damage-Aware Simulation for Robot Manipulation",
+          "sim": 0.1124,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p098.pdf"
+        },
+        {
+          "title": "FreeOcc: Training-Free Embodied Open-Vocabulary Occupancy Prediction",
+          "sim": 0.1056,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p166.pdf"
+        },
+        {
+          "title": "Beyond Failure Recovery: An Engagement-Aware Human-in-the-loop Framework for Robotic Systems",
+          "sim": 0.0931,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p118.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "CLEA: Closed-Loop Embodied Agent for Enhancing Task Execution in Dynamic Environments",
+          "sim": 0.2002,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.00729"
+        },
+        {
+          "title": "BEVDriver: Leveraging BEV Maps in LLMs for Robust Closed-Loop Driving",
+          "sim": 0.189,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.03074"
+        },
+        {
+          "title": "Safe Reinforcement Learning with a Predictive Safety Filter for Motion Planning and Control: A Drifting Vehicle Example",
+          "sim": 0.1114,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2506.22894"
+        },
+        {
+          "title": "SHIELD: Safety on Humanoids via CBFs In Expectation on Learned Dynamics",
+          "sim": 0.1083,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2505.11494"
+        },
+        {
+          "title": "Optimal Control of Walkers with Parallel Actuation",
+          "sim": 0.1066,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2504.00642"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "ReasonPlan: Unified Scene Prediction and Decision Reasoning for Closed-loop Autonomous Driving",
+          "sim": 0.3059,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=RqNpzq17kw"
+        },
+        {
+          "title": "RobotxR1: Enabling Embodied Robotic Intelligence on Large Language Models through Closed-Loop Reinforcement Learning",
+          "sim": 0.2211,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Ggu7Hh2xnn"
+        },
+        {
+          "title": "CLONE: Closed-Loop Whole-Body Humanoid Teleoperation for Long-Horizon Tasks",
+          "sim": 0.2202,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Bw9NHYjDqR"
+        },
+        {
+          "title": "Towards Generalizable Safety in Crowd Navigation via Conformal Uncertainty Handling",
+          "sim": 0.1532,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=FdgtV9mO6j"
+        },
+        {
+          "title": "Generating Robot Constitutions & Benchmarks for Semantic Safety",
+          "sim": 0.1113,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=9HwVDqndnv"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Closed-Loop Open-Vocabulary Mobile Manipulation with GPT-4V",
+          "sim": 0.2285,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2404.10220"
+        },
+        {
+          "title": "Computationally and Sample Efficient Safe Reinforcement Learning Using Adaptive Conformal Prediction",
+          "sim": 0.1843,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.17678"
+        },
+        {
+          "title": "Updating Robot Safety Representations Online From Natural Language Feedback",
+          "sim": 0.143,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.14580"
+        },
+        {
+          "title": "System-Level Safety Monitoring and Recovery for Perception Failures in Autonomous Vehicles",
+          "sim": 0.1428,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.17630"
+        },
+        {
+          "title": "Planning with Adaptive World Models for Autonomous Driving",
+          "sim": 0.1172,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2406.10714"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "BridgeDrive: Diffusion Bridge Policy for Closed-Loop Trajectory Planning in Autonomous Driving",
+          "sim": 0.2554,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=dJKhjK4zpp"
+        },
+        {
+          "title": "MindPilot: Closed-loop Visual Stimulation Optimization for Brain Modulation with EEG-guided Diffusion",
+          "sim": 0.2509,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=7jdmXx869Q"
+        },
+        {
+          "title": "SIPDO: Closed-Loop Prompt Optimization via Synthetic Data Feedback",
+          "sim": 0.2192,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=kpT5rbbLdY"
+        },
+        {
+          "title": "Singleton-Optimized Conformal Prediction",
+          "sim": 0.1945,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=mO3nEGibLA"
+        },
+        {
+          "title": "World-In-World: World Models in a Closed-Loop World",
+          "sim": 0.1902,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=yDmb7xAfeb"
+        }
+      ]
+    },
+    "REF-03": {
+      "ICML_2026": [
+        {
+          "title": "Implicit Action Chunking for Smooth Continuous Control",
+          "sim": 0.257,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=cZNih1inuF"
+        },
+        {
+          "title": "Stable Velocity: A Variance Perspective on Flow Matching",
+          "sim": 0.2438,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=2C6ENeBAZB"
+        },
+        {
+          "title": "Learning Manifold Data with Flow Matching",
+          "sim": 0.2377,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=9mA5d705Gd"
+        },
+        {
+          "title": "The Velocity Deficit: Initial Energy Injection for Flow Matching",
+          "sim": 0.2342,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=ddBkQ4koaI"
+        },
+        {
+          "title": "Reverse Flow Matching: A Unified Framework for Online Reinforcement Learning with Diffusion and Flow Policies",
+          "sim": 0.2143,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=vUpEe4yd1T"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Action-to-Action Flow Matching",
+          "sim": 0.4247,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p209.pdf"
+        },
+        {
+          "title": "Latent Policy Steering through One-Step Flow Policies",
+          "sim": 0.2844,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p152.pdf"
+        },
+        {
+          "title": "Continuum Robot Modeling with Action Conditioned Flow Matching",
+          "sim": 0.2801,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p198.pdf"
+        },
+        {
+          "title": "Distributed Pose Graph Optimization via Continuous Riemannian Dynamics",
+          "sim": 0.129,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p032.pdf"
+        },
+        {
+          "title": "HiWET: Hierarchical World-Frame End-Effector Tracking for Long-Horizon Humanoid Loco-Manipulation",
+          "sim": 0.1132,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p030.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "FlowMP: Learning Motion Fields for Robot Planning with Conditional Flow Matching",
+          "sim": 0.3331,
+          "tier": "main",
+          "url": ""
+        },
+        {
+          "title": "TrajFlow: Multi-modal Motion Prediction via Flow Matching",
+          "sim": 0.282,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2506.08541"
+        },
+        {
+          "title": "FlowNav: Combining Flow Matching and Depth Priors for Efficient Navigation",
+          "sim": 0.2541,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.09524"
+        },
+        {
+          "title": "RobotFingerPrint: Unified Gripper Coordinate Space for Multi-Gripper Grasp Synthesis and Transfer",
+          "sim": 0.1522,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.14519"
+        },
+        {
+          "title": "DriveLMM-o1: A Step-by-Step Reasoning Dataset and Large Multimodal Model for Driving Scenario Understanding",
+          "sim": 0.1319,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.10621"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "Streaming Flow Policy: Simplifying diffusion/flow-matching policies by treating action trajectories as flow trajectories",
+          "sim": 0.3179,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=jnpILGz9gQ"
+        },
+        {
+          "title": "TopoCut: Learning Multi-Step Cutting with Spectral Rewards and Discrete Diffusion Policies",
+          "sim": 0.1982,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=up2ZpQZbeb"
+        },
+        {
+          "title": "Fast Flow-based Visuomotor Policies via Conditional Optimal Transport Couplings",
+          "sim": 0.1565,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Nt4LmgZ7v9"
+        },
+        {
+          "title": "Co-Design of Soft Gripper with Neural Physics",
+          "sim": 0.1048,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=EBcb4LemZZ"
+        },
+        {
+          "title": "Multi-critic Learning for Whole-body End-effector Twist Tracking",
+          "sim": 0.1014,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=sVWKm4UiTL"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Whole-Body End-Effector Pose Tracking",
+          "sim": 0.1592,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.16048"
+        },
+        {
+          "title": "Ground-Optimized 4D Radar-Inertial Odometry Via Continuous Velocity Integration Using Gaussian Process",
+          "sim": 0.13,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.08093"
+        },
+        {
+          "title": "MambaGlue: Fast and Robust Local Feature Matching with Mamba",
+          "sim": 0.1276,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.00462"
+        },
+        {
+          "title": "SSF: Sparse Long-Range Scene Flow for Autonomous Driving",
+          "sim": 0.1051,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2501.17821"
+        },
+        {
+          "title": "LiftFeat: 3D Geometry-Aware Local Feature Matching",
+          "sim": 0.103,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2505.03422"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "MeanCache: From Instantaneous to Average Velocity for Accelerating Flow Matching Inference",
+          "sim": 0.2846,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=GMCyL7Xs9R"
+        },
+        {
+          "title": "Terminal Velocity Matching",
+          "sim": 0.2571,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=plISxvVf6j"
+        },
+        {
+          "title": "NExT-OMNI: Towards Any-to-Any Omnimodal Foundation Models with Discrete Flow Matching",
+          "sim": 0.2282,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=odatOcBi61"
+        },
+        {
+          "title": "VITA: Vision-to-Action Flow Matching Policy",
+          "sim": 0.2265,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=BTe5VLBjPg"
+        },
+        {
+          "title": "Discrete Guidance Matching: Exact Guidance for Discrete Flow Matching",
+          "sim": 0.2213,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=N1RYhOg6ib"
+        }
+      ]
+    },
+    "REF-04": {
+      "ICML_2026": [
+        {
+          "title": "Understanding Behavior Cloning with Action Quantization",
+          "sim": 0.2484,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=9uENnRAcSl"
+        },
+        {
+          "title": "When Does Predictive Inverse Dynamics Outperform Behavior Cloning?",
+          "sim": 0.2033,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=ocLKXXgvp3"
+        },
+        {
+          "title": "Failure-Driven Workflow Refinement",
+          "sim": 0.1916,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=GbYHY1RVUa"
+        },
+        {
+          "title": "RAMAC: Multimodal Risk-Aware Offline Reinforcement Learning and the Role of Behavior Regularization",
+          "sim": 0.1879,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=gmAT5E9dCE"
+        },
+        {
+          "title": "Neutral-Reference Prompting for Vision–Language Models",
+          "sim": 0.1616,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=F5XJeuhwU7"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Distributionally Robust Control via Stein Variational Inference for Contact-rich Manipulation",
+          "sim": 0.1578,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p061.pdf"
+        },
+        {
+          "title": "TAIL-Safe: Task-Agnostic Safety Monitoring for Imitation Learning Policies",
+          "sim": 0.1547,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p207.pdf"
+        },
+        {
+          "title": "Beyond Failure Recovery: An Engagement-Aware Human-in-the-loop Framework for Robotic Systems",
+          "sim": 0.1501,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p118.pdf"
+        },
+        {
+          "title": "Certifiable Gradient-Based Contact-Rich Manipulation via Smoothing-Error Reachable Tubes",
+          "sim": 0.1499,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p190.pdf"
+        },
+        {
+          "title": "From Reaction to Anticipation: Proactive Failure Recovery through Agentic Task Graph for Robotic Manipulation",
+          "sim": 0.146,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p180.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "Constrained Behavior Cloning for Robotic Learning",
+          "sim": 0.2055,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2408.10568"
+        },
+        {
+          "title": "VibeCheck: Using Active Acoustic Tactile Sensing for Contact-Rich Manipulation",
+          "sim": 0.192,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2504.15535"
+        },
+        {
+          "title": "Learning Manipulation Skills through Robot Chain-of-Thought with Sparse Failure Guidance",
+          "sim": 0.1697,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2405.13573"
+        },
+        {
+          "title": "Safe Navigation in Uncertain Crowded Environments Using Risk Adaptive CVaR Barrier Functions",
+          "sim": 0.139,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2504.06513"
+        },
+        {
+          "title": "Risk-Aware Autonomous Driving with Linear Temporal Logic Specifications",
+          "sim": 0.1249,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.09769"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "DexSkin: High-Coverage Conformable Robotic Skin for Learning Contact-Rich Manipulation",
+          "sim": 0.2858,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=CNPCSuwxJw"
+        },
+        {
+          "title": "Real-Time Out-of-Distribution Failure Prevention via Multi-Modal Reasoning",
+          "sim": 0.1687,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=hh9afiQMb2"
+        },
+        {
+          "title": "ARCH: Hierarchical Hybrid Learning for Long-Horizon Contact-Rich Robotic Assembly",
+          "sim": 0.1309,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=a2RMXJbkJ8"
+        },
+        {
+          "title": "Cost-aware Discovery of Contextual Failures using Bayesian Active Learning",
+          "sim": 0.0766,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=f2Y549UzM5"
+        },
+        {
+          "title": "MirrorDuo: Reflection-Consistent Visuomotor Learning from Mirrored Demonstration Pairs",
+          "sim": 0.0761,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=cUeY476ohd"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "ForceMimic: Force-Centric Imitation Learning with Force-Motion Capture System for Contact-Rich Manipulation",
+          "sim": 0.2096,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.07554"
+        },
+        {
+          "title": "RACER: Rich Language-Guided Failure Recovery Policies for Imitation Learning",
+          "sim": 0.1872,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.14674"
+        },
+        {
+          "title": "SAFE-GIL: SAFEty Guided Imitation Learning for Robotic Systems",
+          "sim": 0.1282,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2404.05249"
+        },
+        {
+          "title": "Risk-Aware Energy-Constrained UAV-UGV Cooperative Routing Using Attention-Guided Reinforcement Learning",
+          "sim": 0.1275,
+          "tier": "main",
+          "url": ""
+        },
+        {
+          "title": "Risk-Averse Model Predictive Control for Racing in Adverse Conditions",
+          "sim": 0.1221,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.17183"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "AgenTracer: Who Is Inducing Failure in the LLM Agentic Systems?",
+          "sim": 0.227,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=l05DseqvuD"
+        },
+        {
+          "title": "Self-Refining Vision Language Model for Robotic Failure Detection and Reasoning",
+          "sim": 0.2094,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=jr9hGWQioP"
+        },
+        {
+          "title": "Imitation Learning as Return Distribution Matching",
+          "sim": 0.2037,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=7fwd3vjipk"
+        },
+        {
+          "title": "Difference-Aware Retrieval Policies for Imitation Learning",
+          "sim": 0.1688,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=9AA27en4go"
+        },
+        {
+          "title": "Action Chunking and Data Augmentation Yield Exponential Improvements in Behavior Cloning for Continuous Spaces",
+          "sim": 0.1381,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=jiWXDvw1Lf"
+        }
+      ]
+    },
+    "REF-05": {
+      "ICML_2026": [
+        {
+          "title": "Mixture of Horizons in Action Chunking",
+          "sim": 0.2285,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=2GQOSf4Y8n"
+        },
+        {
+          "title": "Adaptive Preconditioners Trigger Loss Spikes in Adam",
+          "sim": 0.1696,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=STWQoscanw"
+        },
+        {
+          "title": "Implicit Action Chunking for Smooth Continuous Control",
+          "sim": 0.1402,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=cZNih1inuF"
+        },
+        {
+          "title": "VLA-Arena: An Open-Source Framework for Benchmarking Vision-Language-Action Models",
+          "sim": 0.1217,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=qjeCH95rbF"
+        },
+        {
+          "title": "MVP-LAM: Learning Action-Centric Latent Action via Cross-Viewpoint Reconstruction",
+          "sim": 0.1161,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=r0SYyjDhxY"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "A Closed-Loop Multi-Agent Framework for Robust Multi-Robot Manipulation",
+          "sim": 0.2014,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p036.pdf"
+        },
+        {
+          "title": "Learning Native Continuation for Action Chunking Flow Policies",
+          "sim": 0.1515,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p058.pdf"
+        },
+        {
+          "title": "Set-Supervised Diffusion Policy: Learning Action-Chunking Diffusion through Corrections",
+          "sim": 0.1231,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p080.pdf"
+        },
+        {
+          "title": "Action-to-Action Flow Matching",
+          "sim": 0.1083,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p209.pdf"
+        },
+        {
+          "title": "Semantic Contact Fields for Category-Level Generalizable Tool Manipulation",
+          "sim": 0.1019,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p004.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "PD-VLA: Accelerating Vision-Language-Action Model Integrated with Action Chunking via Parallel Decoding",
+          "sim": 0.1778,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.02310"
+        },
+        {
+          "title": "LoL-NMPC: Low-Level Dynamics Integration in Nonlinear Model Predictive Control for Unmanned Aerial Vehicles",
+          "sim": 0.1168,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2506.02169"
+        },
+        {
+          "title": "MALMM: Multi-Agent Large Language Models for Zero-Shot Robotic Manipulation",
+          "sim": 0.1111,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.17636"
+        },
+        {
+          "title": "Flying on Point Clouds with Reinforcement Learning",
+          "sim": 0.0967,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.00496"
+        },
+        {
+          "title": "Trajectory Optimization for In-Hand Manipulation with Tactile Force Control",
+          "sim": 0.0922,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.08222"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "ManipBench: Benchmarking Vision-Language Models for Low-Level Robot Manipulation",
+          "sim": 0.2633,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=MCC3MG2aRH"
+        },
+        {
+          "title": "FACET: Force-Adaptive Control via Impedance Reference Tracking for Legged Robots",
+          "sim": 0.1562,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=EcOGafgvuC"
+        },
+        {
+          "title": "TopoCut: Learning Multi-Step Cutting with Spectral Rewards and Discrete Diffusion Policies",
+          "sim": 0.1275,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=up2ZpQZbeb"
+        },
+        {
+          "title": "Wheeled Lab: Modern Sim2Real for Low-cost, Open-source Wheeled Robotics",
+          "sim": 0.115,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=zxnUgr88rd"
+        },
+        {
+          "title": "$\\pi_{0.5}$: a Vision-Language-Action Model with Open-World Generalization",
+          "sim": 0.1031,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=vlhoswksBO"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Improving Vision-Language-Action Model with Online Reinforcement Learning",
+          "sim": 0.1555,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2501.16664"
+        },
+        {
+          "title": "FeelAnyForce: Estimating Contact Force Feedback from Tactile Sensation for Vision-Based Tactile Sensors",
+          "sim": 0.1118,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.02048"
+        },
+        {
+          "title": "Da-Vil: Adaptive Dual-Arm Manipulation with Reinforcement Learning and Variable Impedance Control",
+          "sim": 0.1073,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.19712"
+        },
+        {
+          "title": "Closed-Loop Open-Vocabulary Mobile Manipulation with GPT-4V",
+          "sim": 0.0992,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2404.10220"
+        },
+        {
+          "title": "ForceMimic: Force-Centric Imitation Learning with Force-Motion Capture System for Contact-Rich Manipulation",
+          "sim": 0.0874,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.07554"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Does the Data Processing Inequality Reflect Practice? On the Utility of Low-Level Tasks",
+          "sim": 0.1742,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=zWxXfe7cwH"
+        },
+        {
+          "title": "Decoupled Q-Chunking",
+          "sim": 0.1723,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=aqGNdZQL9l"
+        },
+        {
+          "title": "Scalable Offline Model-Based RL with Action Chunks",
+          "sim": 0.1586,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=WXGb9unEHo"
+        },
+        {
+          "title": "Action Chunking and Data Augmentation Yield Exponential Improvements in Behavior Cloning for Continuous Spaces",
+          "sim": 0.1572,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=jiWXDvw1Lf"
+        },
+        {
+          "title": "Real-Time Robot Execution with Masked Action Chunking",
+          "sim": 0.1374,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=r0RGJ1j9on"
+        }
+      ]
+    },
+    "REF-07": {
+      "ICML_2026": [
+        {
+          "title": "Mixture of Horizons in Action Chunking",
+          "sim": 0.2331,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=2GQOSf4Y8n"
+        },
+        {
+          "title": "Box Thirding: Anytime Best Arm Identification under Insufficient Sampling",
+          "sim": 0.1641,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=XoONWh8fbL"
+        },
+        {
+          "title": "DECO: Decoupled Multimodal Diffusion Transformer for Bimanual Dexterous Manipulation with a Plugin Tactile Adapter",
+          "sim": 0.146,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=4N4BXVWEWg"
+        },
+        {
+          "title": "Implicit Action Chunking for Smooth Continuous Control",
+          "sim": 0.1361,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=cZNih1inuF"
+        },
+        {
+          "title": "DexMachina: Functional Retargeting for Bimanual Dexterous Manipulation",
+          "sim": 0.1355,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=YScdQhxHgS"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "TACTIC: Tactile and Vision Conditioned Contact-Centric Control for Whole-Arm Manipulation",
+          "sim": 0.2035,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p060.pdf"
+        },
+        {
+          "title": "Learning Native Continuation for Action Chunking Flow Policies",
+          "sim": 0.1802,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p058.pdf"
+        },
+        {
+          "title": "SkillVLA: Tackling Combinatorial Diversity in Dual-Arm Manipulation via Skill Reuse",
+          "sim": 0.1578,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p082.pdf"
+        },
+        {
+          "title": "Set-Supervised Diffusion Policy: Learning Action-Chunking Diffusion through Corrections",
+          "sim": 0.1465,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p080.pdf"
+        },
+        {
+          "title": "DexImit: Learning Bimanual Dexterous Manipulation from Monocular Human Videos",
+          "sim": 0.1391,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p003.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "PD-VLA: Accelerating Vision-Language-Action Model Integrated with Action Chunking via Parallel Decoding",
+          "sim": 0.1858,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.02310"
+        },
+        {
+          "title": "ManiGaussian++: General Robotic Bimanual Manipulation with Hierarchical Gaussian World Model",
+          "sim": 0.1457,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2506.19842"
+        },
+        {
+          "title": "VTAO-BiManip: Masked Visual-Tactile-Action Pre-training with Object Understanding for Bimanual Dexterous Manipulation",
+          "sim": 0.1218,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2501.03606"
+        },
+        {
+          "title": "GraphGarment: Learning Garment Dynamics for Bimanual Cloth Manipulation Tasks",
+          "sim": 0.1169,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.05817"
+        },
+        {
+          "title": "Constrained Behavior Cloning for Robotic Learning",
+          "sim": 0.1126,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2408.10568"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "PrioriTouch: Adapting to User Contact Preferences for Whole-Arm Physical Human-Robot Interaction",
+          "sim": 0.1739,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=sA2Yv4QKMr"
+        },
+        {
+          "title": "D-CODA: Diffusion for Coordinated Dual-Arm Data Augmentation",
+          "sim": 0.1488,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=LRG1xvtiwL"
+        },
+        {
+          "title": "EndoVLA: Dual-Phase Vision-Language-Action for Precise Autonomous Tracking in Endoscopy",
+          "sim": 0.1378,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=7XyO9Y1hI1"
+        },
+        {
+          "title": "Diffusion-Guided Multi-Arm Motion Planning",
+          "sim": 0.1355,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=AO0BKxf3ss"
+        },
+        {
+          "title": "Morphologically Symmetric Reinforcement Learning for Ambidextrous Bimanual Manipulation",
+          "sim": 0.1221,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=jZRz7Hvsyd"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "D3-ARM: High-Dynamic, Dexterous and Fully Decoupled Cable-Driven Robotic Arm",
+          "sim": 0.1723,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.12963"
+        },
+        {
+          "title": "One-Shot Dual-Arm Imitation Learning",
+          "sim": 0.1544,
+          "tier": "main",
+          "url": ""
+        },
+        {
+          "title": "Learning Coordinated Bimanual Manipulation Policies Using State Diffusion and Inverse Dynamics Models",
+          "sim": 0.1168,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.23271"
+        },
+        {
+          "title": "Da-Vil: Adaptive Dual-Arm Manipulation with Reinforcement Learning and Variable Impedance Control",
+          "sim": 0.1056,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.19712"
+        },
+        {
+          "title": "BiFold: Bimanual Cloth Folding with Language Guidance",
+          "sim": 0.1043,
+          "tier": "main",
+          "url": "https://upcommons.upc.edu/bitstreams/e402a765-88f9-465f-a761-5f7345eebf6a/download"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "TwinVLA: Data-Efficient Bimanual Manipulation with Twin Single-Arm Vision-Language-Action Models",
+          "sim": 0.3664,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=jG9W6nAwVz"
+        },
+        {
+          "title": "RoboPARA: Dual-Arm Robot Planning with Parallel Allocation and Recomposition Across Tasks",
+          "sim": 0.1985,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=b9GH5mMBfG"
+        },
+        {
+          "title": "VLBiMan: Vision-Language Anchored One-Shot Demonstration Enables Generalizable Bimanual Robotic Manipulation",
+          "sim": 0.1689,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=he86smZzRk"
+        },
+        {
+          "title": "Decoupled Q-Chunking",
+          "sim": 0.1622,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=aqGNdZQL9l"
+        },
+        {
+          "title": "Action Chunking and Data Augmentation Yield Exponential Improvements in Behavior Cloning for Continuous Spaces",
+          "sim": 0.148,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=jiWXDvw1Lf"
+        }
+      ]
+    },
+    "REF-08": {
+      "ICML_2026": [
+        {
+          "title": "iGRPO: Fast Online RL for Flow Matching Model with Instant Reward",
+          "sim": 0.2178,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=swRU7Utr9Q"
+        },
+        {
+          "title": "Towards Efficient and Expressive Offline RL via Flow-Anchored Noise-conditioned Q-Learning",
+          "sim": 0.1791,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=pBBygHUKOu"
+        },
+        {
+          "title": "Stabilizing PPO via Latent-Space Regularization and KDE-Driven Exploration",
+          "sim": 0.1784,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=jojs3GoyHq"
+        },
+        {
+          "title": "Reparameterization Flow Policy Optimization",
+          "sim": 0.1743,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Wx5XHJoeyn"
+        },
+        {
+          "title": "Reverse Flow Matching: A Unified Framework for Online Reinforcement Learning with Diffusion and Flow Policies",
+          "sim": 0.1687,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=vUpEe4yd1T"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Latent Policy Steering through One-Step Flow Policies",
+          "sim": 0.2904,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p152.pdf"
+        },
+        {
+          "title": "Learning Native Continuation for Action Chunking Flow Policies",
+          "sim": 0.1425,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p058.pdf"
+        },
+        {
+          "title": "Adapting Execution-Time Objectives for Multi-Robot Policies via Collaborative Flow Policy Guidance",
+          "sim": 0.1323,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p033.pdf"
+        },
+        {
+          "title": "DexGrasp-Zero: A Morphology-Aligned Policy for Zero-Shot Cross-Embodiment Dexterous Grasping",
+          "sim": 0.13,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p122.pdf"
+        },
+        {
+          "title": "Learning What Matters: Adaptive Information Theoretic Objectives for Robot Exploration",
+          "sim": 0.1297,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p137.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "RayFronts: Open-Set Semantic Ray Frontiers for Online Scene Understanding and Exploration",
+          "sim": 0.1497,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2504.06994"
+        },
+        {
+          "title": "FlowNav: Combining Flow Matching and Depth Priors for Efficient Navigation",
+          "sim": 0.1243,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.09524"
+        },
+        {
+          "title": "Refined Policy Distillation: From VLA Generalists to RL Experts",
+          "sim": 0.1231,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.05833"
+        },
+        {
+          "title": "P 2 Explore: Efficient Exploration in Unknown Cluttered Environment with Floor Plan Prediction",
+          "sim": 0.1139,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.10878"
+        },
+        {
+          "title": "FlowMP: Learning Motion Fields for Robot Planning with Conditional Flow Matching",
+          "sim": 0.1081,
+          "tier": "main",
+          "url": ""
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "Streaming Flow Policy: Simplifying diffusion/flow-matching policies by treating action trajectories as flow trajectories",
+          "sim": 0.2209,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=jnpILGz9gQ"
+        },
+        {
+          "title": "Steering Your Diffusion Policy with Latent Space Reinforcement Learning",
+          "sim": 0.2034,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=jU7AbGq3se"
+        },
+        {
+          "title": "SLAC: Simulation-Pretrained Latent Action Space for Whole-Body Real-World RL",
+          "sim": 0.1811,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=SpFH8T7gjM"
+        },
+        {
+          "title": "Latent Adaptive Planner for Dynamic Manipulation",
+          "sim": 0.1392,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=bmpDAqsJov"
+        },
+        {
+          "title": "$Door(s)$: Junction State Estimation for Efficient Exploration in Reinforcement Learning",
+          "sim": 0.1315,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=NtnPVwUCAH"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "DARE: Diffusion Policy for Autonomous Robot Exploration",
+          "sim": 0.1419,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.16687"
+        },
+        {
+          "title": "SSF: Sparse Long-Range Scene Flow for Autonomous Driving",
+          "sim": 0.1375,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2501.17821"
+        },
+        {
+          "title": "H2O+: An Improved Framework for Hybrid Offline-and-Online RL with Dynamics Gaps",
+          "sim": 0.1331,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2309.12716"
+        },
+        {
+          "title": "ExploRLLM: Guiding Exploration in Reinforcement Learning with Large Language Models",
+          "sim": 0.1211,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2403.09583"
+        },
+        {
+          "title": "MapEx: Indoor Structure Exploration with Probabilistic Information Gain from Global Map Predictions",
+          "sim": 0.1195,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.15590"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Flow Matching Policy Gradients",
+          "sim": 0.1838,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=eoEmoKoQpJ"
+        },
+        {
+          "title": "Reinforcement Learning via Value Gradient Flow",
+          "sim": 0.1528,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=JLL4VNVhM9"
+        },
+        {
+          "title": "Toward Efficient Exploration by Large Language Model Agents",
+          "sim": 0.1413,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=M3vwnscpL2"
+        },
+        {
+          "title": "Stabilizing Policy Gradients for Sample-Efficient Reinforcement Learning in LLM Reasoning",
+          "sim": 0.1403,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=iIvPuXoDs1"
+        },
+        {
+          "title": "Translating Flow to Policy via Hindsight Online Imitation",
+          "sim": 0.14,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=dQ6d5bgXtM"
+        }
+      ]
+    },
+    "REF-09": {
+      "ICML_2026": [
+        {
+          "title": "Negative Sampling From the Ground Up: A Redesign for Recommendation",
+          "sim": 0.2097,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=pm52OUEAW6"
+        },
+        {
+          "title": "ResRL: Boosting LLM Reasoning via Negative Sample Projection Residual Reinforcement Learning",
+          "sim": 0.177,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=kmN9ozKtGh"
+        },
+        {
+          "title": "RoboOmni: Actions Are Just Another Modality for Vision-Language Models",
+          "sim": 0.1733,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=qdXOfyGMuB"
+        },
+        {
+          "title": "Spatial Memory for Out-of-Vision Manipulation in Vision-Language-Action",
+          "sim": 0.1674,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=5i888dLp8N"
+        },
+        {
+          "title": "Bayesian Gated Non-Negative Contrastive Learning",
+          "sim": 0.1643,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=mIRio0hWWI"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Emergence of Human to Robot Transfer in Vision-Language-Action Models",
+          "sim": 0.286,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p072.pdf"
+        },
+        {
+          "title": "Universal Pose Pretraining for Generalizable Vision-Language-Action Policies",
+          "sim": 0.2568,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p145.pdf"
+        },
+        {
+          "title": "Steerable Vision-Language-Action Policies for Embodied Reasoning and Hierarchical Control",
+          "sim": 0.246,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p074.pdf"
+        },
+        {
+          "title": "LAP: Language-Action Pre-training Enables Zero-Shot Cross-Embodiment Transfer",
+          "sim": 0.2434,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p203.pdf"
+        },
+        {
+          "title": "StereoVLA: Enhancing Vision-Language-Action Models with Stereo Vision",
+          "sim": 0.1901,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p088.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "PD-VLA: Accelerating Vision-Language-Action Model Integrated with Action Chunking via Parallel Decoding",
+          "sim": 0.1449,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.02310"
+        },
+        {
+          "title": "RoboNurse-VLA: Robotic Scrub Nurse System based on Vision-Language-Action Model",
+          "sim": 0.1364,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.19590"
+        },
+        {
+          "title": "LuSeg: Efficient Negative and Positive Obstacles Segmentation via Contrast-Driven Multi-Modal Feature Fusion on the Lunar",
+          "sim": 0.132,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.11409"
+        },
+        {
+          "title": "Real-World Offline Reinforcement Learning from Vision Language Model Feedback",
+          "sim": 0.1245,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.05273"
+        },
+        {
+          "title": "GraphGarment: Learning Garment Dynamics for Bimanual Cloth Manipulation Tasks",
+          "sim": 0.115,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.05817"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "3DS-VLA: A 3D Spatial-Aware Vision Language Action Model for Robust Multi-Task Manipulation",
+          "sim": 0.2287,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=dT45OMevL5"
+        },
+        {
+          "title": "Training Strategies for Efficient Embodied Reasoning",
+          "sim": 0.1628,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=bt1Tovn0SW"
+        },
+        {
+          "title": "GC-VLN: Instruction as Graph Constraints for Training-free Vision-and-Language Navigation",
+          "sim": 0.1394,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=mjYKNIRqpy"
+        },
+        {
+          "title": "Mechanistic Interpretability for Steering Vision-Language-Action Models",
+          "sim": 0.1391,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=YvsUD8C9QS"
+        },
+        {
+          "title": "RoboMonkey: Scaling Test-Time Sampling and Verification for Vision-Language-Action Models",
+          "sim": 0.1307,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=QPTZfaxATs"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Improving Vision-Language-Action Model with Online Reinforcement Learning",
+          "sim": 0.2144,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2501.16664"
+        },
+        {
+          "title": "Run-time Observation Interventions Make Vision-Language-Action Models More Visually Robust",
+          "sim": 0.2131,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.01971"
+        },
+        {
+          "title": "VisFly: An Efficient and Versatile Simulator for Training Vision-Based Flight",
+          "sim": 0.1615,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2407.14783"
+        },
+        {
+          "title": "MoRE: Unlocking Scalability in Reinforcement Learning for Quadruped Vision-Language-Action Models",
+          "sim": 0.1598,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.08007"
+        },
+        {
+          "title": "Discrete Policy: Learning Disentangled Action Space for Multi-Task Robotic Manipulation",
+          "sim": 0.1231,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.18707"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Residual Feature Integration is Sufficient to Prevent Negative Transfer",
+          "sim": 0.3896,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=b1ITgc4J4M"
+        },
+        {
+          "title": "Hybrid Training for Vision-Language-Action Models",
+          "sim": 0.2041,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=IBJtOltTbx"
+        },
+        {
+          "title": "Spatially Guided Training for Vision-Language-Action Model",
+          "sim": 0.1739,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=eKhOrQWAVJ"
+        },
+        {
+          "title": "PrefixMemory-Tuning: Modernizing Prefix-Tuning by Decoupling the Prefix from Attention",
+          "sim": 0.1635,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=LvUMpZE44r"
+        },
+        {
+          "title": "Negative Pre-activations Differentiate Syntax",
+          "sim": 0.163,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=RzcCrU0tXP"
+        }
+      ]
+    },
+    "REF-10": {
+      "ICML_2026": [
+        {
+          "title": "History-Bootstrapped Flow Matching for Inverse Boiling Reconstruction",
+          "sim": 0.2517,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=XKQZfG7itM"
+        },
+        {
+          "title": "Bridge Matching Sampler: Scalable Sampling via Generalized Fixed-Point Diffusion Matching",
+          "sim": 0.2335,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=gUbNUNuJbO"
+        },
+        {
+          "title": "Detecting the Semantic Fixed Point: A Geometric Framework for Efficient Inference",
+          "sim": 0.2084,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=DACN5xM4h7"
+        },
+        {
+          "title": "BRIDGE: Triangular Fixed-Point Refinement for Long-Horizon Persona Consistency",
+          "sim": 0.1963,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=itYG95jkKx"
+        },
+        {
+          "title": "Learning Manifold Data with Flow Matching",
+          "sim": 0.1813,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=9mA5d705Gd"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Action-to-Action Flow Matching",
+          "sim": 0.3809,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p209.pdf"
+        },
+        {
+          "title": "Continuum Robot Modeling with Action Conditioned Flow Matching",
+          "sim": 0.2754,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p198.pdf"
+        },
+        {
+          "title": "Latent Policy Steering through One-Step Flow Policies",
+          "sim": 0.118,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p152.pdf"
+        },
+        {
+          "title": "PointACT: Vision-Language-Action Models with Multi-Scale Point-Action Interaction",
+          "sim": 0.1108,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p073.pdf"
+        },
+        {
+          "title": "TeleGate: Whole-Body Humanoid Teleoperation via Gated Expert Selection with Motion Prior",
+          "sim": 0.1103,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p025.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "FlowMP: Learning Motion Fields for Robot Planning with Conditional Flow Matching",
+          "sim": 0.294,
+          "tier": "main",
+          "url": ""
+        },
+        {
+          "title": "TrajFlow: Multi-modal Motion Prediction via Flow Matching",
+          "sim": 0.2476,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2506.08541"
+        },
+        {
+          "title": "FlowNav: Combining Flow Matching and Depth Priors for Efficient Navigation",
+          "sim": 0.2192,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.09524"
+        },
+        {
+          "title": "FGS-SLAM: Fourier-based Gaussian Splatting for Real-time SLAM with Sparse and Dense Map Fusion",
+          "sim": 0.1091,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.01109"
+        },
+        {
+          "title": "Learning Smooth Humanoid Locomotion through Lipschitz-Constrained Policies",
+          "sim": 0.0956,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.11825"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "Streaming Flow Policy: Simplifying diffusion/flow-matching policies by treating action trajectories as flow trajectories",
+          "sim": 0.3262,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=jnpILGz9gQ"
+        },
+        {
+          "title": "Motion Blender Gaussian Splatting for Dynamic Reconstruction",
+          "sim": 0.162,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=4Po2mqLjrQ"
+        },
+        {
+          "title": "Fast Flow-based Visuomotor Policies via Conditional Optimal Transport Couplings",
+          "sim": 0.1545,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Nt4LmgZ7v9"
+        },
+        {
+          "title": "Learning Smooth State-Dependent Traversability from Dense Point Clouds",
+          "sim": 0.1362,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=oYC10hiFua"
+        },
+        {
+          "title": "SIREN: Semantic, Initialization-Free Registration of Multi-Robot Gaussian Splatting Maps",
+          "sim": 0.1204,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=JEGOuknVml"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Gaussian-LIC: Real-Time Photo-Realistic SLAM with Gaussian Splatting and LiDAR-Inertial-Camera Fusion",
+          "sim": 0.1305,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2404.06926"
+        },
+        {
+          "title": "SSF: Sparse Long-Range Scene Flow for Autonomous Driving",
+          "sim": 0.1231,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2501.17821"
+        },
+        {
+          "title": "MambaGlue: Fast and Robust Local Feature Matching with Mamba",
+          "sim": 0.1223,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.00462"
+        },
+        {
+          "title": "Trajectory Planning and Control for Differentially Flat Fixed-Wing Aerial Systems",
+          "sim": 0.118,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.00581"
+        },
+        {
+          "title": "Ground-Optimized 4D Radar-Inertial Odometry Via Continuous Velocity Integration Using Gaussian Process",
+          "sim": 0.1101,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.08093"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "VITA: Vision-to-Action Flow Matching Policy",
+          "sim": 0.2027,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=BTe5VLBjPg"
+        },
+        {
+          "title": "Flow Matching Policy Gradients",
+          "sim": 0.1967,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=eoEmoKoQpJ"
+        },
+        {
+          "title": "MoGen: Detailed Neuronal Morphology Generation via Point Cloud Flow Matching",
+          "sim": 0.1932,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=HpIxllcNtb"
+        },
+        {
+          "title": "MeanCache: From Instantaneous to Average Velocity for Accelerating Flow Matching Inference",
+          "sim": 0.174,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=GMCyL7Xs9R"
+        },
+        {
+          "title": "Delay Flow Matching",
+          "sim": 0.1706,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=6lH1XblLpo"
+        }
+      ]
+    },
+    "W2-14": {
+      "ICML_2026": [
+        {
+          "title": "Decomposing Out-of-Distribution Error in Conditional Flow Matching via Wasserstein Geometry",
+          "sim": 0.1822,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=orzcDIBxa0"
+        },
+        {
+          "title": "Learning Manifold Data with Flow Matching",
+          "sim": 0.1734,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=9mA5d705Gd"
+        },
+        {
+          "title": "Stable Velocity: A Variance Perspective on Flow Matching",
+          "sim": 0.1692,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=2C6ENeBAZB"
+        },
+        {
+          "title": "End-to-End Autoregressive Image Generation with 1D Semantic Tokenizer",
+          "sim": 0.1589,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=fSnxuRhWoC"
+        },
+        {
+          "title": "Reverse Flow Matching: A Unified Framework for Online Reinforcement Learning with Diffusion and Flow Policies",
+          "sim": 0.1564,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=vUpEe4yd1T"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Action-to-Action Flow Matching",
+          "sim": 0.354,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p209.pdf"
+        },
+        {
+          "title": "Continuum Robot Modeling with Action Conditioned Flow Matching",
+          "sim": 0.2725,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p198.pdf"
+        },
+        {
+          "title": "Now You See That: Learning End-to-End Humanoid Locomotion from Raw Pixels",
+          "sim": 0.1962,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p027.pdf"
+        },
+        {
+          "title": "D-Nav: End-to-End Dynamic UAV Navigation with Dual-Resolution Motion Awareness",
+          "sim": 0.1636,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p065.pdf"
+        },
+        {
+          "title": "Latent Policy Steering through One-Step Flow Policies",
+          "sim": 0.1059,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p152.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "FlowMP: Learning Motion Fields for Robot Planning with Conditional Flow Matching",
+          "sim": 0.4122,
+          "tier": "main",
+          "url": ""
+        },
+        {
+          "title": "TrajFlow: Multi-modal Motion Prediction via Flow Matching",
+          "sim": 0.3157,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2506.08541"
+        },
+        {
+          "title": "FlowNav: Combining Flow Matching and Depth Priors for Efficient Navigation",
+          "sim": 0.2791,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2411.09524"
+        },
+        {
+          "title": "Drive&Gen: Co-Evaluating End-to-End Driving and Video Generation Models",
+          "sim": 0.1554,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2510.06209"
+        },
+        {
+          "title": "ComDrive: Comfort-Oriented End-to-End Autonomous Driving",
+          "sim": 0.1444,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.05051"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "Streaming Flow Policy: Simplifying diffusion/flow-matching policies by treating action trajectories as flow trajectories",
+          "sim": 0.3332,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=jnpILGz9gQ"
+        },
+        {
+          "title": "Fast Flow-based Visuomotor Policies via Conditional Optimal Transport Couplings",
+          "sim": 0.298,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Nt4LmgZ7v9"
+        },
+        {
+          "title": "VLM-AD: End-to-End Autonomous Driving through Vision-Language Model Supervision",
+          "sim": 0.2102,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=JM2vDI6DlP"
+        },
+        {
+          "title": "ScrewSplat: An End-to-End Method for Articulated Object Recognition",
+          "sim": 0.1776,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=gD6YV5OuW3"
+        },
+        {
+          "title": "AimBot: A Simple Auxiliary Visual Cue to Enhance Spatial Awareness of Visuomotor Policies",
+          "sim": 0.1557,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=brTSiML1nh"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "SparseDrive: End-to-End Autonomous Driving via Sparse Scene Representation",
+          "sim": 0.1695,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2405.19620"
+        },
+        {
+          "title": "GazeHTA: End-to-End Gaze Target Detection with Head-Target Association",
+          "sim": 0.1658,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2404.10718"
+        },
+        {
+          "title": "UncAD: Towards Safe End-to-end Autonomous Driving via Online Map Uncertainty",
+          "sim": 0.1626,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2504.12826"
+        },
+        {
+          "title": "Hierarchical End-to-End Autonomous Driving: Integrating BEV Perception with Deep Reinforcement Learning",
+          "sim": 0.1401,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.17659"
+        },
+        {
+          "title": "Point2Graph: An End-to-End Point Cloud-Based 3D Open-Vocabulary Scene Graph for Robot Navigation",
+          "sim": 0.135,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.10350"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Flow Matching Policy Gradients",
+          "sim": 0.2269,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=eoEmoKoQpJ"
+        },
+        {
+          "title": "FlowCast: Advancing Precipitation Nowcasting with Conditional Flow Matching",
+          "sim": 0.2018,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=47ToW7T1iU"
+        },
+        {
+          "title": "Source-Guided Flow Matching",
+          "sim": 0.1784,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=p56ZAQUCUr"
+        },
+        {
+          "title": "THE END OF MANUAL DECODING: TOWARDS TRULY END-TO-END LANGUAGE MODELS",
+          "sim": 0.175,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=cPTgQDMD5p"
+        },
+        {
+          "title": "MeanCache: From Instantaneous to Average Velocity for Accelerating Flow Matching Inference",
+          "sim": 0.1704,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=GMCyL7Xs9R"
+        }
+      ]
+    },
+    "CHAIN-E1": {
+      "ICML_2026": [
+        {
+          "title": "Advantage Collapse in Group Relative Policy Optimization: Diagnosis and Mitigation",
+          "sim": 0.2253,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=MKNimf9bIx"
+        },
+        {
+          "title": "VLA-ATTC: Adaptive Test-Time Compute for VLA Models with Relative Action Critic Model",
+          "sim": 0.1527,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=tAqHcMkhy7"
+        },
+        {
+          "title": "Learning Latent Action World Models in the Wild",
+          "sim": 0.1522,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=HDf5semiaB"
+        },
+        {
+          "title": "MVP-LAM: Learning Action-Centric Latent Action via Cross-Viewpoint Reconstruction",
+          "sim": 0.1516,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=r0SYyjDhxY"
+        },
+        {
+          "title": "Factored Latent Action World Models",
+          "sim": 0.1359,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=raUHOQnZyv"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Action-to-Action Flow Matching",
+          "sim": 0.1542,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p209.pdf"
+        },
+        {
+          "title": "AR-VLA: Autoregressive Action Expert for VisionâLanguageâAction Models",
+          "sim": 0.1507,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p085.pdf"
+        },
+        {
+          "title": "Galilean State Estimation for Inertial Navigation Systems with Unknown Time Delay",
+          "sim": 0.1416,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p130.pdf"
+        },
+        {
+          "title": "X-DiffVLA: X-Embodied Diffusion Action Heads for Vision-Language-Action Models",
+          "sim": 0.1279,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p081.pdf"
+        },
+        {
+          "title": "Seeing Danger Before Moving: Learning Environment-Centric Risk for Safe Robot Navigation",
+          "sim": 0.1264,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p133.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "PD-VLA: Accelerating Vision-Language-Action Model Integrated with Action Chunking via Parallel Decoding",
+          "sim": 0.1275,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.02310"
+        },
+        {
+          "title": "A Simple yet Effective Test-Time Adaptation for Zero-Shot Monocular Metric Depth Estimation",
+          "sim": 0.0976,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2412.14103"
+        },
+        {
+          "title": "RoboNurse-VLA: Robotic Scrub Nurse System based on Vision-Language-Action Model",
+          "sim": 0.0972,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.19590"
+        },
+        {
+          "title": "CoMamba: Real-time Cooperative Perception Unlocked with State-Space Models",
+          "sim": 0.0897,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.10699"
+        },
+        {
+          "title": "Body-Hand Modality Expertized Networks with Cross-attention for Fine-grained Skeleton Action Recognition",
+          "sim": 0.0839,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.14960"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "RoboMonkey: Scaling Test-Time Sampling and Verification for Vision-Language-Action Models",
+          "sim": 0.202,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=QPTZfaxATs"
+        },
+        {
+          "title": "Diffusion Dynamics Models with Generative State Estimation for Cloth Manipulation",
+          "sim": 0.1376,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=oDUbsdc0Ru"
+        },
+        {
+          "title": "RICL: Adding In-Context Adaptability to Pre-Trained Vision-Language-Action Models",
+          "sim": 0.1207,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=6AASPlloSt"
+        },
+        {
+          "title": "DiWA: Diffusion Policy Adaptation with World Models",
+          "sim": 0.1169,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=NOQwVh1Gib"
+        },
+        {
+          "title": "Search-TTA: A Multi-Modal Test-Time Adaptation Framework for Visual Search in the Wild",
+          "sim": 0.1154,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=iVbCWUDyBF"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Learning Coordinated Bimanual Manipulation Policies Using State Diffusion and Inverse Dynamics Models",
+          "sim": 0.0908,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.23271"
+        },
+        {
+          "title": "Run-time Observation Interventions Make Vision-Language-Action Models More Visually Robust",
+          "sim": 0.0864,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.01971"
+        },
+        {
+          "title": "SR-AIF: Solving Sparse-Reward Robotic Tasks From Pixels with Active Inference and World Models",
+          "sim": 0.081,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.14216"
+        },
+        {
+          "title": "Legged Robot State Estimation with Invariant Extended Kalman Filter Using Neural Measurement Network",
+          "sim": 0.0778,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2402.00366"
+        },
+        {
+          "title": "MoRE: Unlocking Scalability in Reinforcement Learning for Quadruped Vision-Language-Action Models",
+          "sim": 0.0771,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.08007"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Speech World Model: Causal State–Action Planning with Explicit Reasoning for Speech",
+          "sim": 0.206,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=YGUKPGO182"
+        },
+        {
+          "title": "villa-X: Enhancing Latent Action Modeling in Vision-Language-Action Models",
+          "sim": 0.1458,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=y5CaJb17Fn"
+        },
+        {
+          "title": "GoalRank: Group-Relative Optimization for a Large Ranking Model",
+          "sim": 0.141,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=gTMzRm8fb0"
+        },
+        {
+          "title": "ZeroSiam: An Efficient Asymmetry for Test-Time Entropy Optimization without Collapse",
+          "sim": 0.14,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=x6jHZYhnhL"
+        },
+        {
+          "title": "Verifier-free Test-Time Sampling for Vision-Language-Action Models",
+          "sim": 0.1305,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=UD4Rw8MOEK"
+        }
+      ]
+    },
+    "CHAIN-E2": {
+      "ICML_2026": [
+        {
+          "title": "Prioritized Model Experience Replay",
+          "sim": 0.2024,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=eDPv55hTQ6"
+        },
+        {
+          "title": "A Fully First-Order Layer for Differentiable Optimization",
+          "sim": 0.158,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=jJur8Fq7IK"
+        },
+        {
+          "title": "Learning a Zeroth-Order Optimizer for Fine-Tuning LLMs",
+          "sim": 0.154,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=bRS5iwbqlC"
+        },
+        {
+          "title": "AGZO: Activation-Guided Zeroth-Order Optimization for LLM Fine-Tuning",
+          "sim": 0.1478,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=zfVxpXEZti"
+        },
+        {
+          "title": "PRISM: Gauge-Invariant Tangent-Space Differentially Private LoRA",
+          "sim": 0.1442,
+          "tier": "spotlight",
+          "url": "https://openreview.net/pdf?id=SiCjKmArjQ"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "Towards Long-Lived Robots: Continual Learning VLA Models via Reinforcement Fine-Tuning",
+          "sim": 0.2694,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p086.pdf"
+        },
+        {
+          "title": "DexGrasp-Zero: A Morphology-Aligned Policy for Zero-Shot Cross-Embodiment Dexterous Grasping",
+          "sim": 0.1946,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p122.pdf"
+        },
+        {
+          "title": "LAP: Language-Action Pre-training Enables Zero-Shot Cross-Embodiment Transfer",
+          "sim": 0.1892,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p203.pdf"
+        },
+        {
+          "title": "Ï*â.â: a VLA That Learns From Experience",
+          "sim": 0.1487,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p087.pdf"
+        },
+        {
+          "title": "SimToolReal: An Object-Centric Policy for Zero-Shot Dexterous Tool Manipulation",
+          "sim": 0.1151,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p151.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "MemGS: Memory-Efficient Gaussian Splatting for Real-Time SLAM",
+          "sim": 0.1051,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2509.13536"
+        },
+        {
+          "title": "Acoustic Neural 3D Reconstruction Under Pose Drift",
+          "sim": 0.0782,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.08930"
+        },
+        {
+          "title": "Refined Policy Distillation: From VLA Generalists to RL Experts",
+          "sim": 0.0752,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.05833"
+        },
+        {
+          "title": "Vision-Language Navigation with Continual Learning for Unseen Environments",
+          "sim": 0.0727,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.02561"
+        },
+        {
+          "title": "Advancing Learnable Multi-Agent Pathfinding Solvers with Active Fine-Tuning",
+          "sim": 0.0669,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2506.23793"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "First Order Model-Based RL through Decoupled Backpropagation",
+          "sim": 0.1575,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=2dXMfk3qRU"
+        },
+        {
+          "title": "VT-Refine: Learning Bimanual Assembly with Visuo-Tactile Feedback via Simulation Fine-Tuning",
+          "sim": 0.1459,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=bOVF8Rj33i"
+        },
+        {
+          "title": "Agreement Volatility: A Second-Order Metric for Uncertainty Quantification in Surgical Robot Learning",
+          "sim": 0.1203,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=K7KLc4FexO"
+        },
+        {
+          "title": "MoTo: A Zero-shot Plug-in Interaction-aware Navigation for General Mobile Manipulation",
+          "sim": 0.0949,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Th1kFSnjUW"
+        },
+        {
+          "title": "UnPose: Uncertainty-Guided Diffusion Priors for Zero-Shot Pose Estimation",
+          "sim": 0.0847,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=L5PJBd8ahD"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Full-Order Sampling-Based MPC for Torque-Level Locomotion Control via Diffusion-Style Annealing",
+          "sim": 0.111,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.15610"
+        },
+        {
+          "title": "Multi-Agent Obstacle Avoidance Using Velocity Obstacles and Control Barrier Functions",
+          "sim": 0.1035,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.10117"
+        },
+        {
+          "title": "GET-Zero: Graph Embodiment Transformer for Zero-Shot Embodiment Generalization",
+          "sim": 0.0946,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2407.15002"
+        },
+        {
+          "title": "KALIE: Fine-Tuning Vision-Language Models for Open-World Manipulation Without Robot Data",
+          "sim": 0.0899,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.14066"
+        },
+        {
+          "title": "NavigateDiff: Visual Predictors are Zero-Shot Navigation Assistants",
+          "sim": 0.0853,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.13894"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Reliability-Adjusted Prioritized Experience Replay",
+          "sim": 0.2175,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=hmQk2Iwdh0"
+        },
+        {
+          "title": "Arbitrary-Order Block SignSGD for Memory-Efficient LLM Fine-Tuning",
+          "sim": 0.196,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=NQsdnYkCar"
+        },
+        {
+          "title": "Mitigating Non-IID Drift in Zeroth-Order Federated LLM Fine-Tuning with Transferable Sparsity",
+          "sim": 0.1841,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=2DuMBKVbX2"
+        },
+        {
+          "title": "Fine-tuning Quantized Neural Networks with Zeroth-order Optimization",
+          "sim": 0.1833,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=mGeeRFToaW"
+        },
+        {
+          "title": "Autoregressive Models Rival Diffusion Models at ANY-ORDER Generation",
+          "sim": 0.1521,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=vtDUomlazQ"
+        }
+      ]
+    },
+    "CHAIN-E3": {
+      "ICML_2026": [
+        {
+          "title": "Online Learning with Recency: Algorithms for Sliding-window Streaming Multi-armed Bandits",
+          "sim": 0.1658,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=lTqCHLllix"
+        },
+        {
+          "title": "Uncertainty-Guided Exploration and Stable Planning for Sparse-Reward Manipulation from Limited Demonstrations",
+          "sim": 0.1458,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=J5IGUfqsIL"
+        },
+        {
+          "title": "PAWS: Preference Learning with Advantage-Weighted Segments",
+          "sim": 0.1382,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=IPeIlnJzYa"
+        },
+        {
+          "title": "The Cost of Information: Phase Transitions in Contextual Bandits with Paid Observations",
+          "sim": 0.1177,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Sa2QGNFxWy"
+        },
+        {
+          "title": "Explainable Forensics of Manipulated Segments in Untrimmed Long Videos",
+          "sim": 0.1105,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=Hu8tqsCnEn"
+        }
+      ],
+      "RSS_2026": [
+        {
+          "title": "HoMMI: Learning Whole-Body Mobile Manipulation from Human Demonstrations",
+          "sim": 0.2117,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p205.pdf"
+        },
+        {
+          "title": "High Fidelity Capture, Reconstruction, and Transfer of Human Demonstrations for Robot-Assisted Bathing",
+          "sim": 0.1477,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p094.pdf"
+        },
+        {
+          "title": "Asymptotically Optimal Ergodic Coverage on Generalized Motion Fields",
+          "sim": 0.1157,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p136.pdf"
+        },
+        {
+          "title": "SID: Sliding into Distribution for Robust Few-Demonstration Manipulation",
+          "sim": 0.1129,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p008.pdf"
+        },
+        {
+          "title": "A Super-Resolution and Multi-Axis Tactile Sensor with Soft Artificial Skin",
+          "sim": 0.0988,
+          "tier": "main",
+          "url": "https://www.roboticsproceedings.org/rss22/p199.pdf"
+        }
+      ],
+      "IROS_2025": [
+        {
+          "title": "Arc-Length-Based Warping for Robot Skill Synthesis from Multiple Demonstrations",
+          "sim": 0.1341,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2410.13322"
+        },
+        {
+          "title": "Human Demonstrations are Generalizable Knowledge for Robots",
+          "sim": 0.1031,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2312.02419"
+        },
+        {
+          "title": "FLAME: A Federated Learning Benchmark for Robotic Manipulation",
+          "sim": 0.0993,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.01729"
+        },
+        {
+          "title": "CAP: A Connectivity-Aware Hierarchical Coverage Path Planning Algorithm for Unknown Environments using Coverage Guidance Graph",
+          "sim": 0.0771,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2503.00647"
+        },
+        {
+          "title": "RobotFingerPrint: Unified Gripper Coordinate Space for Multi-Gripper Grasp Synthesis and Transfer",
+          "sim": 0.0761,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.14519"
+        }
+      ],
+      "CoRL_2025": [
+        {
+          "title": "Non-conflicting Energy Minimization in Reinforcement Learning based Robot Control",
+          "sim": 0.0963,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=kUA2ec94LI"
+        },
+        {
+          "title": "EndoVLA: Dual-Phase Vision-Language-Action for Precise Autonomous Tracking in Endoscopy",
+          "sim": 0.0952,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=7XyO9Y1hI1"
+        },
+        {
+          "title": "Vision in Action: Learning Active Perception from Human Demonstrations",
+          "sim": 0.0945,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=1NBdplgILy"
+        },
+        {
+          "title": "LodeStar: Long-horizon Dexterity via Synthetic Data Augmentation from Human Demonstrations",
+          "sim": 0.0905,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=6yB6AX8aSU"
+        },
+        {
+          "title": "ImMimic: Cross-Domain Imitation from Human Videos via Mapping and Interpolation",
+          "sim": 0.0888,
+          "tier": "oral",
+          "url": "https://openreview.net/pdf?id=7iaYcss56y"
+        }
+      ],
+      "ICRA_2025": [
+        {
+          "title": "Ground-Optimized 4D Radar-Inertial Odometry Via Continuous Velocity Integration Using Gaussian Process",
+          "sim": 0.1358,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2502.08093"
+        },
+        {
+          "title": "Multi-Agent Obstacle Avoidance Using Velocity Obstacles and Control Barrier Functions",
+          "sim": 0.1219,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.10117"
+        },
+        {
+          "title": "RACER: Rich Language-Guided Failure Recovery Policies for Imitation Learning",
+          "sim": 0.1044,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.14674"
+        },
+        {
+          "title": "Towards Effective Utilization of Mixed-Quality Demonstrations in Robotic Manipulation via Segment-Level Selection and Optimization",
+          "sim": 0.0986,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2409.19917"
+        },
+        {
+          "title": "VITaL Pretraining: Visuo-Tactile Pretraining for Tactile and Non-Tactile Manipulation Policies",
+          "sim": 0.0771,
+          "tier": "main",
+          "url": "https://arxiv.org/pdf/2403.11898"
+        }
+      ],
+      "ICLR_2026": [
+        {
+          "title": "Proper Velocity Neural Networks",
+          "sim": 0.1288,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=UDIYU1X3vC"
+        },
+        {
+          "title": "Compositional-ARC: Assessing Systematic Generalization in Abstract Spatial Reasoning",
+          "sim": 0.1268,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=h497VpgFKd"
+        },
+        {
+          "title": "Terminal Velocity Matching",
+          "sim": 0.1229,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=plISxvVf6j"
+        },
+        {
+          "title": "Robotic Manipulation by Imitating Generated Videos Without Physical Demonstrations",
+          "sim": 0.1138,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=tv0Sz8A9Tc"
+        },
+        {
+          "title": "ProofOptimizer: Training Language Models to Simplify Proofs without Human Demonstrations",
+          "sim": 0.1121,
+          "tier": "poster",
+          "url": "https://openreview.net/pdf?id=huptrb4JTa"
+        }
+      ]
+    }
+  },
+  "verified_arxiv_references": {
+    "2506.17811": {
+      "id_full": "2506.17811v2",
+      "published": "2025-06-21",
+      "title": "RoboMonkey: Scaling Test-Time Sampling and Verification for Vision-Language-Action Models"
+    },
+    "2506.07339": {
+      "id_full": "2506.07339v2",
+      "published": "2025-06-09",
+      "title": "Real-Time Execution of Action Chunking Flow Policies"
+    },
+    "2502.08623": {
+      "id_full": "2502.08623v3",
+      "published": "2025-02-12",
+      "title": "Robot Data Curation with Mutual Information Estimators"
+    },
+    "2507.21053": {
+      "id_full": "2507.21053v2",
+      "published": "2025-07-28",
+      "title": "Flow Matching Policy Gradients"
+    },
+    "2509.01746": {
+      "id_full": "2509.01746v1",
+      "published": "2025-09-01",
+      "title": "Fail2Progress: Learning from Real-World Robot Failures with Stein Variational Inference"
+    },
+    "2506.15799": {
+      "id_full": "2506.15799v2",
+      "published": "2025-06-18",
+      "title": "Steering Your Diffusion Policy with Latent Space Reinforcement Learning"
+    },
+    "2505.22626": {
+      "id_full": "2505.22626v2",
+      "published": "2025-05-28",
+      "title": "SCIZOR: A Self-Supervised Approach to Data Curation for Large-Scale Imitation Learning"
+    },
+    "2410.07110": {
+      "id_full": "2410.07110v1",
+      "published": "2024-10-09",
+      "title": "Continual Learning: Less Forgetting, More OOD Generalization via Adaptive Contrastive Replay"
+    },
+    "2510.09459": {
+      "id_full": "2510.09459v2",
+      "published": "2025-10-10",
+      "title": "Failure Prediction at Runtime for Generative Robot Policies"
+    },
+    "2503.03707": {
+      "id_full": "2503.03707v2",
+      "published": "2025-03-05",
+      "title": "Curating Demonstrations using Online Experience"
+    },
+    "2410.08852": {
+      "id_full": "2410.08852v2",
+      "published": "2024-10-11",
+      "title": "Conformalized Interactive Imitation Learning: Handling Expert Shift and Intermittent Feedback"
+    },
+    "2505.15710": {
+      "id_full": "2505.15710v1",
+      "published": "2025-05-21",
+      "title": "Advancing LLM Safe Alignment with Safety Representation Ranking"
+    },
+    "2409.07914": {
+      "id_full": "2409.07914v3",
+      "published": "2024-09-12",
+      "title": "InterACT: Inter-dependency Aware Action Chunking with Hierarchical Attention Transformers for Bimanual Manipulation"
+    },
+    "2503.08558": {
+      "id_full": "2503.08558v3",
+      "published": "2025-03-11",
+      "title": "Can We Detect Failures Without Failure Data? Uncertainty-Aware Runtime Failure Detection for Imitation Learning Policies"
+    },
+    "2505.23705": {
+      "id_full": "2505.23705v1",
+      "published": "2025-05-29",
+      "title": "Knowledge Insulating Vision-Language-Action Models: Train Fast, Run Fast, Generalize Better"
+    },
+    "2510.25616": {
+      "id_full": "2510.25616v1",
+      "published": "2025-10-29",
+      "title": "Don't Blind Your VLA: Aligning Visual Representations for OOD Generalization"
+    },
+    "2509.23224": {
+      "id_full": "2509.23224v1",
+      "published": "2025-09-27",
+      "title": "Leave No Observation Behind: Real-time Correction for VLA Action Chunks"
+    },
+    "2509.20952": {
+      "id_full": "2509.20952v1",
+      "published": "2025-09-25",
+      "title": "Flow Matching in the Low-Noise Regime: Pathologies and a Contrastive Remedy"
+    },
+    "2510.16376": {
+      "id_full": "2510.16376v1",
+      "published": "2025-10-18",
+      "title": "Conformal Prediction in The Loop: A Feedback-Based Uncertainty Model for Trajectory Optimization"
+    },
+    "2510.24474": {
+      "id_full": "2510.24474v1",
+      "published": "2025-10-28",
+      "title": "Decoupled MeanFlow: Turning Flow Models into Flow Maps for Accelerated Sampling"
+    },
+    "2506.19121": {
+      "id_full": "2506.19121v2",
+      "published": "2025-06-23",
+      "title": "CUPID: Curating Data your Robot Loves with Influence Functions"
+    },
+    "2505.00779": {
+      "id_full": "2505.00779v2",
+      "published": "2025-05-01",
+      "title": "Uncertainty-aware Latent Safety Filters for Avoiding Out-of-Distribution Failures"
+    },
+    "2504.10483": {
+      "id_full": "2504.10483v3",
+      "published": "2025-04-14",
+      "title": "REPA-E: Unlocking VAE for End-to-End Tuning with Latent Diffusion Transformers"
+    },
+    "2507.18957": {
+      "id_full": "2507.18957v1",
+      "published": "2025-07-25",
+      "title": "SLICEMATE: Accurate and Scalable Static Program Slicing via LLM-Powered Agents"
+    },
+    "2505.22094": {
+      "id_full": "2505.22094v7",
+      "published": "2025-05-28",
+      "title": "ReinFlow: Fine-tuning Flow Matching Policy with Online Reinforcement Learning"
+    },
+    "2605.07933": {
+      "id_full": "2605.07933v2",
+      "published": "2026-05-08",
+      "title": "How to Train Your Latent Diffusion Language Model Jointly With the Latent Space"
+    },
+    "2602.07399": {
+      "id_full": "2602.07399v2",
+      "published": "2026-02-07",
+      "title": "VGAS: Value-Guided Action-Chunk Selection for Few-Shot Vision-Language-Action Adaptation"
+    },
+    "2602.07322": {
+      "id_full": "2602.07322v2",
+      "published": "2026-02-07",
+      "title": "Action-to-Action Flow Matching"
+    },
+    "2603.13335": {
+      "id_full": "2603.13335v1",
+      "published": "2026-03-06",
+      "title": "Information-Theoretic Constraints for Continual Vision-Language-Action Alignment"
+    },
+    "2605.01194": {
+      "id_full": "2605.01194v2",
+      "published": "2026-05-02",
+      "title": "VLA-ATTC: Adaptive Test-Time Compute for VLA Models with Relative Action Critic Model"
+    },
+    "2605.13959": {
+      "id_full": "2605.13959v1",
+      "published": "2026-05-13",
+      "title": "WarmPrior: Straightening Flow-Matching Policies with Temporal Priors"
+    },
+    "2602.08245": {
+      "id_full": "2602.08245v2",
+      "published": "2026-02-09",
+      "title": "STEP: Warm-Started Visuomotor Policies with Spatiotemporal Consistency Prediction"
+    },
+    "2604.04161": {
+      "id_full": "2604.04161v2",
+      "published": "2026-04-05",
+      "title": "Adaptive Action Chunking at Inference-time for Vision-Language-Action Models"
+    },
+    "2601.15541": {
+      "id_full": "2601.15541v2",
+      "published": "2026-01-21",
+      "title": "CompliantVLA-adaptor: VLM-Guided Variable Impedance Action for Safe Contact-Rich Manipulation"
+    },
+    "2512.05693": {
+      "id_full": "2512.05693v3",
+      "published": "2025-12-05",
+      "title": "HiMoE-VLA: Hierarchical Mixture-of-Experts for Generalist Vision-Language-Action Policies"
+    },
+    "2511.01331": {
+      "id_full": "2511.01331v2",
+      "published": "2025-11-03",
+      "title": "RobustVLA: Robustness-Aware Reinforcement Post-Training for Vision-Language-Action Models"
+    },
+    "2601.01003": {
+      "id_full": "2601.01003v2",
+      "published": "2026-01-02",
+      "title": "Contractive Diffusion Policies: Robust Action Diffusion via Contractive Score-Based Sampling with Differential Equations"
+    },
+    "2604.18482": {
+      "id_full": "2604.18482v1",
+      "published": "2026-04-20",
+      "title": "Safe Control using Learned Safety Filters and Adaptive Conformal Inference"
+    },
+    "2605.01544": {
+      "id_full": "2605.01544v2",
+      "published": "2026-05-02",
+      "title": "An Efficient Metric for Data Quality Measurement in Imitation Learning"
+    },
+    "2606.02221": {
+      "id_full": "2606.02221v1",
+      "published": "2026-06-01",
+      "title": "CORE-MTL: Rethinking Gradient Balancing via Causal Orthogonal Representations"
+    },
+    "2606.00537": {
+      "id_full": "2606.00537v4",
+      "published": "2026-05-30",
+      "title": "PACE: Phase-Aware Chunk Execution for Robot Policies with Action Chunking"
+    },
+    "2601.19897": {
+      "id_full": "2601.19897v2",
+      "published": "2026-01-27",
+      "title": "Self-Distillation Enables Continual Learning"
+    },
+    "2601.20130": {
+      "id_full": "2601.20130v1",
+      "published": "2026-01-27",
+      "title": "Real-Time Robot Execution with Masked Action Chunking"
+    },
+    "2603.09298": {
+      "id_full": "2603.09298v1",
+      "published": "2026-03-10",
+      "title": "CORAL: Scalable Multi-Task Robot Learning via LoRA Experts"
+    },
+    "2511.13720": {
+      "id_full": "2511.13720v2",
+      "published": "2025-11-17",
+      "title": "Back to Basics: Let Denoising Generative Models Denoise"
+    },
+    "2606.01151": {
+      "id_full": "2606.01151v2",
+      "published": "2026-05-31",
+      "title": "Lagrangian Perturbation Diffusion Steering: Latent Reinforcement Learning for Generative Policies"
+    },
+    "2604.16683": {
+      "id_full": "2604.16683v2",
+      "published": "2026-04-17",
+      "title": "Rewind-IL: Online Failure Detection and State Respawning for Imitation Learning"
+    },
+    "2512.02581": {
+      "id_full": "2512.02581v4",
+      "published": "2025-12-02",
+      "title": "Generative Online Reinforcement Learning"
+    },
+    "2606.24633": {
+      "id_full": "2606.24633v2",
+      "published": "2026-06-23",
+      "title": "Beyond Monotonic Progress: Retry-Supervised Value Learning for Robot Imitation"
+    },
+    "2606.02562": {
+      "id_full": "2606.02562v1",
+      "published": "2026-06-01",
+      "title": "Permissive Safety Through Trusted Inference: Verifiable Belief-Space Neural Safety Filters for Assured Interactive Robotics"
+    },
+    "2609.35454": {
+      "id_full": "2609.35454v1",
+      "published": "2026-09-28",
+      "title": "Manifold-Stable Flow Matching"
+    },
+    "2609.23614": {
+      "id_full": "2609.23614v2",
+      "published": "2026-09-20",
+      "title": "CompVLA: A Variable Compliance Vision-Language-Action Model for Contact-rich Manipulation"
+    },
+    "2606.20135": {
+      "id_full": "2606.20135v2",
+      "published": "2026-06-18",
+      "title": "Frequency-Aware Flow Matching for Continuous and Consistent Robotic Action Generation"
+    },
+    "2609.10405": {
+      "id_full": "2609.10405v1",
+      "published": "2026-09-09",
+      "title": "Frequency-Conditioned Flow Matching for Vision-Language-Action Models"
+    },
+    "2609.20822": {
+      "id_full": "2609.20822v2",
+      "published": "2026-09-17",
+      "title": "Coding Agents with Harness for Safe Robot Control"
+    },
+    "2610.04980": {
+      "id_full": "2610.04980v1",
+      "published": "2026-10-04",
+      "title": "Geometry-Aware Preference Optimization for Text-to-Image Diffusion Models"
+    },
+    "2606.09762": {
+      "id_full": "2606.09762v1",
+      "published": "2026-06-08",
+      "title": "Preserving Plasticity in Continual Learning via Dynamical Isometry"
+    },
+    "2611.05838": {
+      "id_full": "2611.05838v1",
+      "published": "2026-11-04",
+      "title": "RACE: Calibrated Cumulative Scoring for Rollout-Free Robot Policy Checkpoint Selection"
+    },
+    "2610.40922": {
+      "id_full": "2610.40922v1",
+      "published": "2026-10-29",
+      "title": "Confidence-Modulated Safety Filtering for End-to-End Policies"
+    },
+    "2606.21086": {
+      "id_full": "2606.21086v1",
+      "published": "2026-06-19",
+      "title": "ReFPO: Reflow Regularization for Flow Matching Policy Gradients"
+    },
+    "2606.18247": {
+      "id_full": "2606.18247v1",
+      "published": "2026-06-16",
+      "title": "Visual Verification Enables Inference-time Steering and Autonomous Policy Improvement"
+    },
+    "2610.26507": {
+      "id_full": "2610.26507v2",
+      "published": "2026-10-19",
+      "title": "Learn the Task, Not the Schedule: Reducing Spurious Cross-Arm Coupling in Bimanual Imitation Learning"
+    },
+    "2609.31225": {
+      "id_full": "2609.31225v1",
+      "published": "2026-09-25",
+      "title": "Imp-ACT: Adaptive Impedance Control and Action Chunking with Transformers to Learn Contact-Rich Manipulation from Demonstrations"
+    },
+    "2611.00283": {
+      "id_full": "2611.00283v1",
+      "published": "2026-10-30",
+      "title": "Does Validation Loss Predict Real-Robot Success? Evidence from Four Imitation-Learning Policies on a Low-Cost Arm"
+    },
+    "2611.19153": {
+      "id_full": "2611.19153v1",
+      "published": "2026-11-14",
+      "title": "ImpedanceMimic: Learned Impedance as Action Space for Force-Accurate Motion Imitation"
+    },
+    "2610.16316": {
+      "id_full": "2610.16316v1",
+      "published": "2026-10-12",
+      "title": "Constraint-Decomposed Impedance Control from Generative Policy for Articulated Object Manipulation"
+    },
+    "2607.00272": {
+      "id_full": "2607.00272v2",
+      "published": "2026-06-30",
+      "title": "ASPIRE: Agentic /Skills Discovery for Robotics"
+    },
+    "2609.22587": {
+      "id_full": "2609.22587v1",
+      "published": "2026-09-18",
+      "title": "React When You Need To: Event-Triggered Asynchronous Inference for VLA Policies"
+    },
+    "2610.02459": {
+      "id_full": "2610.02459v1",
+      "published": "2026-10-01",
+      "title": "OpenRUA: Robot-Use Agents Are Zero-Shot Visuomotor Policies"
+    },
+    "2606.04968": {
+      "id_full": "2606.04968v1",
+      "published": "2026-06-03",
+      "title": "Potential-Guided Flow Matching for Vision-Language-Action Policy Improvement"
+    },
+    "2609.01596": {
+      "id_full": "2609.01596v1",
+      "published": "2026-09-01",
+      "title": "Facet-0: A Robotic Foundation Model for Contact-Rich Precise Manipulation"
+    },
+    "2610.38221": {
+      "id_full": "2610.38221v1",
+      "published": "2026-10-28",
+      "title": "CuraEval: Evaluating Demonstration Curation on Mixed-Skill Robot Data"
+    },
+    "2611.23685": {
+      "id_full": "2611.23685v1",
+      "published": "2026-11-18",
+      "title": "Measuring the Conservatism of Latent Safety Filters for World Models"
+    },
+    "2611.31511": {
+      "id_full": "2611.31511v1",
+      "published": "2026-11-23",
+      "title": "Near-Zero Forgetting Is Not Enough: Out-of-Distribution Robustness in Continual Learning of Pretrained VLAs"
+    },
+    "2611.29553": {
+      "id_full": "2611.29553v1",
+      "published": "2026-11-22",
+      "title": "Detecting Is Not Choosing: What a World Model Needs to Keep a VLA Policy Safe"
+    },
+    "2612.16123": {
+      "id_full": "2612.16123v1",
+      "published": "2026-12-10",
+      "title": "How Far Next: Interaction-Guided Adaptive Action Chunking for Vision-Language-Action Policies"
+    }
+  }
+}

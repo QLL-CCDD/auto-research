@@ -1,16 +1,10 @@
-> **🧨 2026-12-13 红队审计与最新证伪更新（覆盖下方一切“封版/绿灯”表述）**：原 5 篇 L5 封版全部解除。`VLA-06` / `VLA-02` / `CA-01` → L0 红队撤稿（FALS-32/33/34）；`W2-13 (ISO-SHELL SFT)` → **`L0_FALSIFIED`（`FALS-36`，P111 Fuse-1 诚实证伪 `-7.81 pp`，SAC `0 ERROR` 盲核签字）**；`W2-07` → L3_REWORK（唯一 Main）；`BENCH-01` ⊕ `BENCH-04` → L3_REWORK（合并为唯一 Position）；`W2-14` 保持 `L1_STAGED` 排队 `P112`。新增筛选硬槛见 [`PLAYBOOK.md §14`](PLAYBOOK.md)（v4.0：撞车双路查重、爆炸提升/饱和榜单警报、G1–G32 红队门禁与 `ICML / RSS / IROS` 双轨治理），审计记录见 [`docs/audits/2026-12-13_icml2027_red_team_report.md`](../docs/audits/2026-12-13_icml2027_red_team_report.md)。
+> **🧨 2026-12-13 Auto-Research v4.0 红队审计与 0-GPU 存量清盘总公告**：原 5 篇同源自评 L5 封版全部解除（`sealed_vault=0`）。全仓 59 条经独立红队审计与 0-GPU 三路去壳防撞车清盘后，仅保留 **3 条现役高 ROI 主线**：`W2-07`（唯一 Main，`L3_REWORK`）、`BENCH-01 ⊕ BENCH-04`（合并唯一 Position，`L3_REWORK`）、`W2-14 (ATGD)`（唯一新上卡候补，`L1_STAGED` 排 `P112`）；其余 55 条均已清盘冻结为 `L0`（详见 [`2026-12-13 0-GPU 预审报告`](audits/2026-12-13_0gpu_inventory_and_precheck_audit.md)）。
 
-# Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 59 条目 · SAC Schema v3.6 · 5/5 封版）
+# Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 59 条目 · v4.0 红队门禁 G1–G32 · `sealed_vault=0`）
 
-> **更新时间**：2026-12-13 17:04 CST  
-> **唯一事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（与 [`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md)、[`dashboard/idea_tags.json`](../dashboard/idea_tags.json) 及桌面看板 `http://127.0.0.1:8768` 全量 59 条 100% 同步；已通过 `scripts/lint_repo_hygiene.py v3` 校验 `sealed_vault=5/5`、`sealed_git=5/5` 与 `unregistered_dirs=0`）。  
-> **全仓最新结构**：总计 **59 条** ＝ **`L5` 终审绿灯封版 5 篇（3 Main + 2 Position）** ｜ **`L4` 0 项** ｜ **`L3` 0 项** ｜ **`L2/L1` 推进与储备 15 项**（活跃推进 `L2: CA-01` + 双真训练备码 `L1_STAGED: W2-13 ISO-SHELL SFT & W2-14 ATGD`，其余 12 项为暂停/静态储备） ｜ **`⛔ L0` 止损/拦截冻结 39 项**。  
-> **只读封版保护区（5 篇 SAC 终审绿灯）**：
-> 1. **`VLA-06`**（ICML 2027 Main #1，`commit 5dcf711`，`ideas/idea06_flow_tts/manuscript_icml2027/main.pdf`）
-> 2. **`BENCH-01 Position`**（ICML 2027 Position #1 · 0-GPU，`commit 7a67d0a`，`experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf`）
-> 3. **`VLA-02`**（ICML 2027 Main #2，`commit 77d7f31`，`ideas/idea02_adartc/manuscript_icml2027_official/main.pdf`）
-> 4. **`BENCH-04 Position`**（ICML 2027 Position #2 · 0-GPU，SHA-256 `8ae493fc3689...`，`experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.pdf`）
-> 5. **`W2-07`**（ICML 2027 Main #3，SHA-256 `4b0dcada6d16...`，`experiments/w207_rl_anatomy/manuscript_icml2027/main.pdf`）
+> **更新时间**：`2026-12-13 14:05 CST`  
+> **唯一事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（与 [`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md)、[`dashboard/idea_tags.json`](../dashboard/idea_tags.json) 及桌面看板 `http://127.0.0.1:8768` 全量 59 条 100% 同步；受 [`scripts/lint_repo_hygiene.py`](../scripts/lint_repo_hygiene.py) v4 与 [`scripts/audit_preflight.py`](../scripts/audit_preflight.py) 双门禁守卫）。  
+> **全仓最新结构**：总计 **59 条** ＝ **`L5` 封版 `0` 篇（红队 G17 + P-Accept G31/G32 准入制）** ｜ **`L3_REWORK` `3` 条目（2 篇重构主力：`W2-07` + `BENCH-01 ⊕ BENCH-04`）** ｜ **`L1_STAGED` `1` 项（`W2-14 ATGD` 排 `P112`）** ｜ **`L2 / L1_RESERVE` `0` 项（12 项历史储备已 0-GPU 清退）** ｜ **`⛔ L0` 止损/撤稿/清退冻结 `55` 项**。
 
 ---
 
@@ -71,38 +65,37 @@
 | **4. 范式赛道胜率与双路查重安全垫** | 15 | 瞄准 ICML 2027 Main Track 硬核训练/理论机理，上卡前完成双独立 agent 四类查询（去具身外壳 + 同模块 + headline 改写 + 近 6 月/OpenReview）并落盘 `novelty_audit_log.json` 无 `RED` 撞车 |
 | **5. 算力 ROI、样本量底线与红队抗击穿度** | 15 | 单张 L40S 48GB 在 Tier-2 (`2–10h`) 内可收齐 `>= 3 seeds`、单切片 `n >= 50`（`W+L >= 10`）+ 单骨干独立 Holm/Bootstrap 主表，置顶《冷水四问披露表》经独立红队零硬伤 |
 
-### 四维正交分类 Schema v3.6（同步落盘于 [`dashboard/idea_tags.json`](../dashboard/idea_tags.json)）
+### 四维正交分类 Schema v4.0（同步落盘于 [`dashboard/idea_tags.json`](../dashboard/idea_tags.json)）
 
-| 正交维度 | 字段名 | 枚举值与当前 59 题精确分布 |
+| 正交维度 | 字段名 | 枚举值与当前 59 题精确分布（2026-12-13 清盘后） |
 |---|---|---|
-| **维度 1 · 研究大类** | `primary` + `risk_zone` | 🟢 Proven 板块：🌀噪声(2/20)、⚡性能(1/9)、🛡️评测/安全(2/11)；🔴 0%-Survival 高危板块：👁️视觉(0/8)、🤏接触(0/6)、🧠记忆(0/1)、🤖RUA代理(0/4) |
-| **维度 2 · 方法范式** | `paradigm_type` | `T1_THEORY_ZERO_TRAIN`（含封版 `VLA-06`、`W2-07`；活跃 `CA-01`；真训练备码 `W2-13`、`W2-14`）、`T2_SYSTEM_WALLCLOCK_LAW`（含封版 `VLA-02`）、`T3_FORENSIC_POSITION`（含封版 `BENCH-01`、`BENCH-04`）、`T4_WRAPPER_RETRAIN_OR_AGENT` |
-| **维度 3 · 证据层级** | `evidence_tier` | `L5`（5 篇封版） / `L4`（0） / `L3`（0） / `L2/L1`（共 15 项：活跃推进 `L2: CA-01` + 双真训练备码 `L1_STAGED: W2-13 [P108] & W2-14 [P109]` + 静态暂停/储备 12 项，含 `VAL-01`、`RUA-03`、`L1_RESERVE CA-02/BD-03` 及 `REF` 池） / `L0`（39 项止损拦截） |
-| **维度 4 · 死因归因码** | `failure_code` | `NONE_SEALED` (5) / `PILOT_PASS_ACTIVE` (1: `CA-01`) / `PAUSED_VETO4` (2) / `UNVERIFIED_RESERVE` (10, +`W2-13/W2-14`) / `VETO8_TEMPLATE_SATURATION` (2) / `VETO1_TRIVIAL_BEATEN` (13) / `VETO2_STRONG_BACKBONE_IMMUNE` (6) / `VETO2_STATISTICAL_INVALIDITY` (2) / `VETO3_TOY_OR_PRIVILEGE` (5) / `VETO4_NO_VANILLA_GAIN` (7) / `VETO5_PROXY_DECOUPLED` (2) / `VETO6_FAKE_EMBODIED` (2) / `RED_OCEAN` (2) |
+| **维度 1 · 研究大类** | `primary` + `risk_zone` | 🟡 仍有现役主线板块：🌀噪声与流场 (`2/20`: `W2-07` `L3_REWORK`, `W2-14` `L1_STAGED`)、🛡️安全与评测 (`2/11`: `BENCH-01`/`BENCH-04` 合并 `L3_REWORK`)；🔴 已清零板块：⚡性能(`0/9`)、👁️视觉(`0/8`)、🤏接触(`0/6`)、🧠记忆(`0/1`)、🤖RUA代理(`0/4`) |
+| **维度 2 · 方法范式** | `paradigm_type` | `T1_THEORY_ZERO_TRAIN`（含 `W2-07` 重构、`W2-14` 真训练备码）、`T2_SYSTEM_WALLCLOCK_LAW`、`T3_FORENSIC_POSITION`（含 `BENCH-01 ⊕ BENCH-04` 合并重构）、`T4_WRAPPER_RETRAIN_OR_AGENT` |
+| **维度 3 · 证据层级** | `evidence_tier` | `L5` (`0`, `sealed_vault=0`) / `L4` (`0`) / `L3_REWORK` (`3`: `W2-07`, `BENCH-01`, `BENCH-04`) / `L2` (`0`) / `L1_STAGED` (`1`: `W2-14`) / `L1_RESERVE` (`0`, 12 项历史老储备已于 0-GPU 预审清退) / `L0` (`55` 项止损/撤稿/清退冻结) |
+| **维度 4 · 死因归因码** | `failure_code` | `VETO1_TRIVIAL_BEATEN` (15) / `RED_OCEAN` (10) / `VETO4_NO_VANILLA_GAIN` (8) / `VETO2_STRONG_BACKBONE_IMMUNE` (6) / `VETO3_TOY_OR_PRIVILEGE` (6) / `RED_TEAM_KILLED` (3) / `RED_TEAM_REWORK` (3) / `VETO6_FAKE_EMBODIED` (2) / `VETO5_PROXY_DECOUPLED` (2) / `VETO2_STATISTICAL_INVALIDITY` (2) / `VETO8_TEMPLATE_SATURATION` (1) / `UNVERIFIED_RESERVE` (1) |
 
 ---
 
-## 二、7 大研究方向真实成活率表（全量 59 条统计）
+## 二、7 大研究方向真实状态分布表（全量 59 条 · 2026-12-13 v4.0 清盘实况）
 
-| 大类标签 | 主归属条目数 | 🔒 L5 绿灯封版 | 成活率 (`L5 / 总数`) | 🔥 L4 冲刺主力 | ⚠️ L3 待返工 | 🟡 L2 / 🟠 L1 推进与储备 | ⛔ L0 止损/拦截冻结 | 当前板块结论 |
-|---|---:|---|---:|---|---:|---|---|---|
-| **🌀 噪声与流场** | **20** | **2** (`VLA-06`, `W2-07`) | **10.0% (`2/20`)** | 0 | 0 | **6** (`W2-14`, `VAL-01`, `REF-01`, `REF-03`, `REF-08`, `REF-10`) | **12** (`VAL-02`, `FRONTIER-03`, `WILD-09`, `REF-02`, `W2-02`, `W2-03`, `CA-03`, `BD-01`, `BD-02`, `W2-10`, `W2-12`, `W2-13`) | 历史表（以顶部红队公告与 JSON 为准）：`W2-07` 转 `L3_REWORK`、`VLA-06` 红队撤稿；`W2-14 (ATGD)` 排队 `P112`；**`W2-13` 触发 `FALS-36`（`P111` `-7.81 pp` 诚实证伪）**、`W2-12` 触发 `FALS-31`、`W2-10` 触发 `FALS-29` |
-| **⚡ 性能与系统** | **9** | **1** (`VLA-02`) | **11.1% (`1/9`)** | 0 | 0 | **1** (`CA-02`) | **7** (`WILD-01`, `WILD-02`, `WILD-08`, `W2-01`, `W2-04`, `W2-05`, `W2-09`) | `VLA-02` 公平 Online-d `n=240` 封版；`CA-02` 暂缓防拆篇；止损 `W2-01/04` 及 0-GPU 否决 `W2-05/09` |
-| **👁️ 视觉与感知** | **8** | 0 | **0.0% (`0/8`)** | 0 | 0 | **1** (`REF-09`) | **7** (`VLA-01`, `VLA-04`, `VLA-05`, `BENCH-02`, `FRONTIER-02`, `WILD-05`, `WILD-07`) | **全仓最高雷区**：7/8 已止损（含 `FRONTIER-02 P80` 自证伪），仅余静态储备 `REF-09` |
-| **🤏 接触与控制** | **6** | 0 | **0.0% (`0/6`)** | 0 | 0 | **3** (`REF-04`, `REF-05`, `REF-07`) | **3** (`WILD-03`, `WILD-04`, `W2-06`) | `WILD-03/04` 与 `W2-06 (SEC P94)` 均已止损，仅余参考储备 |
-| **🛡️ 安全与评测** | **11** | **2** (`BENCH-01`, `BENCH-04`) | **18.2% (`2/11`)** | 0 | 0 | **2** (`CA-01`, `BD-03`) | **7** (`VLA-03`, `REF-06`, `BENCH-03`, `BENCH-05`, `BENCH-06`, `BENCH-07`, `W2-08`) | **双 Position 封版圆满封箱**：`BENCH-01 Position` + **`BENCH-04 Position (WM-EvalCard)`** 占满 Position 2/2 配额（触发 `Veto 8` 封存 `BD-03`）；`CA-01` 为活跃 `L2`（`P106/P107`）；`W2-08 (P102)` 21.9m 触发三重混杂 `Veto 1/5` 止损；四连止损 `BENCH-03/05/06/07` |
-| **🧠 记忆与长程** | **1** | 0 | **0.0% (`0/1`)** | 0 | 0 | 0 | **1** (`WILD-06`) | `WILD-06` 硬编码改题特权已冻结 |
-| **🤖 代码代理 RUA** | **4** | 0 | **0.0% (`0/4`)** | 0 | 0 | **1** (`RUA-03`) | **3** (`RUA-02`, `RUA-01`, `FRONTIER-01`) | `RUA-01/02` 与 `FRONTIER-01` 均已诚实止损，仅余 `RUA-03` 储备 |
-| **全仓合计** | **59** | **5** | **8.5% (`5/59`)** | **0** | **0** | **14** | **40** | 历史汇总（当前实时以 JSON 与顶部公告为准：`sealed_vault=0`、`L3_REWORK=3`、`L2=2`、`L1=11`、`L0=43` 含 `FALS-36 W2-13`） |
-
+| 大类标签 | 主归属条目数 | 🔒 L5 封版 | 🔧 L3 重构 | 🟠 L1 排队 | ⛔ L0 止损/撤稿/清退 | 当前板块实时结论 |
+|---|---:|---:|---|---|---|---|
+| **🌀噪声与流场** | **20** | 0 | **1** (`W2-07`) | **1** (`W2-14`) | **18** (`BD-01`, `BD-02`, `CA-03`, `FRONTIER-03`, `REF-01`, `REF-02`, `REF-03`, `REF-08`, `REF-10`, `VAL-01`, `VAL-02`, `VLA-06`, `W2-02`, `W2-03`, `W2-10`, `W2-12`, `W2-13`, `WILD-09`) | **Main Track 主力板块**：`W2-07`（唯一 Main 重构）与 `W2-14 (ATGD)`（三路查重 0 撞车排 `P112`）；其余 18 项已止损/撤稿/清退（含 `VAL-01/REF-01` 撞 `MSFM+RACE`、`REF-10` 撞 `STEP+WarmPrior`、`REF-03` 撞 `OneRobo+FAFM`、`REF-08` 败 `ResiP`）。 |
+| **⚡性能与系统** | **9** | 0 | 0 | 0 | **9** (`CA-02`, `VLA-02`, `W2-01`, `W2-04`, `W2-05`, `W2-09`, `WILD-01`, `WILD-02`, `WILD-08`) | 全员 9/9 清零：`VLA-02` 红队撤稿（`FALS-33`），`CA-02` 经 0-GPU 预审被 `2609.22587 + #26172 + 2612.16123` 三面撞车清退。 |
+| **👁️视觉与感知** | **8** | 0 | 0 | 0 | **8** (`BENCH-02`, `FRONTIER-02`, `REF-09`, `VLA-01`, `VLA-04`, `VLA-05`, `WILD-05`, `WILD-07`) | **全仓最高雷区（0/8 存活）**：`REF-09` 命中 ICLR'26 真录用与 `HiMoE-VLA/CORAL` 清退。 |
+| **🤏接触与控制** | **6** | 0 | 0 | 0 | **6** (`REF-04`, `REF-05`, `REF-07`, `W2-06`, `WILD-03`, `WILD-04`) | 全员 6/6 清零：`REF-04` 离线无悬崖信号且 `WILD-03` 已败，`REF-05` 遭 2026-09 六篇围剿，`REF-07` 撞 `2610.26507 + PACE` 并触 Veto-1。 |
+| **🛡️安全与评测** | **11** | 0 | **2** (`BENCH-01`, `BENCH-04`) | 0 | **9** (`BD-03`, `BENCH-03`, `BENCH-05`, `BENCH-06`, `BENCH-07`, `CA-01`, `REF-06`, `VLA-03`, `W2-08`) | **Position Track 主力板块**：`BENCH-01 ⊕ BENCH-04` 合并为唯一 ICML 2027 Position 重构；`BD-03` 因撞 `2611.23685` + `75.56%` 冻结 + Veto 8 清退；`CA-01` 红队撤稿（`FALS-34`）。 |
+| **🧠记忆与长程** | **1** | 0 | 0 | 0 | **1** (`WILD-06`) | 全员 1/1 清零：`WILD-06` 硬编码改题特权冻结。 |
+| **🤖代码代理RUA** | **4** | 0 | 0 | 0 | **4** (`FRONTIER-01`, `RUA-01`, `RUA-02`, `RUA-03`) | 全员 4/4 清零：`RUA-03` 撞 ICLR'27 `CAPSULE` 且源码 Python 喂精确答案触 Veto-1 清退。 |
+| **全仓合计** | **59** | **0** (`sealed_vault=0`) | **3** (`W2-07`, `BENCH-01`, `BENCH-04`) | **1** (`W2-14`) | **55** | **100% 物理目录纳管，零僵尸储备，算力全集中于唯三高 ROI 现役主线** |
 ---
 
-## 三、SAC 终审五层处置清单（严禁过分自信措辞）
+## 三、v4.0 清盘后五层处置清单（严禁过分自信措辞）
 
-1. **🔒 L5 · SAC 终审绿灯封版（只读冻结保护区，共 5 篇：3 Main + 2 Position）**：`VLA-06`（Main #1，`5dcf711`）、`BENCH-01 Position`（Position #1，`7a67d0a`）、`VLA-02`（Main #2，`77d7f31`）、`BENCH-04 Position`（Position #2，SHA-256 `8ae493fc...`）、**`W2-07`**（Main #3，SHA-256 `4b0dcada6d16...`）。
-2. **🔥 L4 · 高优冲刺主力（0 项）**：`W2-07` 与 `BENCH-04` 均已圆满毕业封版。
-3. **⚠️ L3 · 待返工整改（0 项，悬案归零）**。
-4. **🟡 L2 / 🟠 L1 · 活跃推进、真训练备码与静态储备（以 JSON 为准）**：真训练备码 **`L1_STAGED`：`W2-14 (ATGD, P112)`**（已过 SAC 核准绑定目录 `w214_atgd_flow/`，零提前正向结果）；静态暂停/储备 12 项：`L1_RESERVE` 封存 **`CA-02 (Veto 8)`** 与 **`BD-03 (Veto 8)`**，以及历史暂停/静态池 `VAL-01`、`RUA-03`、`REF-01/03/04/05/07/08/09/10`（注：`CA-01` 已转红队撤稿 `FALS-34`，`W2-13` 已诚实证伪转 `L0_FALSIFIED / FALS-36`）。
-5. **⛔ L0 · 已止损 / 审码拦截 / 红队撤稿冻结（强制沉底标红，最新共 43 项，覆盖 `FALS-01 ~ FALS-36`）**：`VLA-06`（`FALS-32`）、`VLA-02`（`FALS-33`）、`CA-01`（`FALS-34`）、`VLA-03`、`VLA-01`、`VLA-04`、`VLA-05`、`VAL-02`、`BENCH-02`、`RUA-02`、`RUA-01`、`FRONTIER-01`、`FRONTIER-02`、`FRONTIER-03`、`WILD-01`、`WILD-02`、`WILD-03`、`WILD-04`、`WILD-05`、`WILD-06`、`WILD-07`、`WILD-08`、`WILD-09`、`REF-02`、`REF-06`、`W2-01`、`W2-02`、`W2-03`、`W2-04`、`W2-05`、`W2-06`、`W2-09`、`CA-03`、`BD-01`、`BD-02`、`BENCH-03`、`BENCH-05`、`BENCH-06`、`BENCH-07`、`W2-10`（`FALS-29`）、`W2-08`（`FALS-30`）、`W2-12`（`FALS-31`）、**`W2-13`**（`L0_FALSIFIED`：`P111` 7206.4s 触发 `EARLY_STOP_FUSE1_GAIN_LT_10PP`，`arm3 48.44%` 显著劣于原版 32D `56.25%` [`-7.81 pp, W=0/L=5`]，揭示少样本 SFT 28D 随机幽灵噪声隐式正则化效应，经 SAC `audit_preflight --strict` `0 ERROR` 盲核归档 `FALS-36`）。
+1. **🔒 L5 · 独立红队 + P-Accept 双核封版区（`sealed_vault = 0`）**：原 5 篇同源自评封版已全部解除；后续仅接收通过 `G1–G30` 验真（`0 ERROR`）+ `G17` ≥2 路独立双盲红队 + `G31/G32` `P-Accept` 同行锚定盲审的稿件。
+2. **🔧 L3_REWORK · 唯二在改重构主力（3 条目 → 2 篇 ICML 2027 稿）**：**`W2-07`**（唯一 Main Track 重构，沿 `2026-12-13_w207_rebuild_task_guide.md` 推进）与 **`BENCH-01 ⊕ BENCH-04`**（合并为唯一 Position Track，沿 `2026-12-13_position_merged_rebuild_task_guide.md` 推进）。
+3. **🟠 L1_STAGED · 唯一新上卡候补（1 项）**：**`W2-14 (ATGD)`**（`experiments/w214_atgd_flow/`，排 `P112`；已过 3 路查重 + 6 大顶会 12,560 篇真录用库横扫 0 算子撞车，30–60 分钟 Tier-1 闭环验真伪）。
+4. **🟡 L2 / `L1_RESERVE` · 历史僵尸储备（0 项）**：原 12 项未死老储备（`VAL-01`、`RUA-03`、`CA-02`、`BD-03`、`REF-01/03/04/05/07/08/09/10`）及 `BATCH-E` 三条候选链（`CHAIN-E1/E2/E3`）已于 2026-12-13 经 0-GPU 三路去壳查重与五问生死筛全量清退，详见 [`docs/audits/2026-12-13_0gpu_inventory_and_precheck_audit.md`](audits/2026-12-13_0gpu_inventory_and_precheck_audit.md)。
+5. **⛔ L0 · 已止损 / 红队撤稿 / 0-GPU 预审清退冻结（共 55 项，覆盖 `FALS-01 ~ FALS-36`）**：`BD-01`, `BD-02`, `BD-03`, `BENCH-02`, `BENCH-03`, `BENCH-05`, `BENCH-06`, `BENCH-07`, `CA-01`, `CA-02`, `CA-03`, `FRONTIER-01`, `FRONTIER-02`, `FRONTIER-03`, `REF-01`, `REF-02`, `REF-03`, `REF-04`, `REF-05`, `REF-06`, `REF-07`, `REF-08`, `REF-09`, `REF-10`, `RUA-01`, `RUA-02`, `RUA-03`, `VAL-01`, `VAL-02`, `VLA-01`, `VLA-02`, `VLA-03`, `VLA-04`, `VLA-05`, `VLA-06`, `W2-01`, `W2-02`, `W2-03`, `W2-04`, `W2-05`, `W2-06`, `W2-08`, `W2-09`, `W2-10`, `W2-12`, `W2-13`, `WILD-01`, `WILD-02`, `WILD-03`, `WILD-04`, `WILD-05`, `WILD-06`, `WILD-07`, `WILD-08`, `WILD-09`。
 
-> 完整 59 条逐项核实指标、SAC 审计要点与处置方案见唯一事实源：[`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md) 与 [`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)。
+> 完整 59 条逐项核实指标、审计要点与处置方案见唯一事实源：[`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md) 与 [`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)。

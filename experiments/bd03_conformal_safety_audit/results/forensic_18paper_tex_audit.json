@@ -1,0 +1,1114 @@
+{
+  "audit_id": "BD-03_18PAPER_TEX_FORENSIC_AUDIT",
+  "num_papers_audited": 18,
+  "date_range": "2025-03 to 2026-12",
+  "gpu_seconds": 0.0,
+  "cpu_elapsed_seconds": 1.001,
+  "verdict_distribution": {
+    "BROKEN_CERTIFICATE": 8,
+    "PARTIAL_CONDITIONAL": 5,
+    "CERTIFIED_CONDITIONAL": 4,
+    "CERTIFIED": 1
+  },
+  "gate_fail_counts": {
+    "G1_EpisodeExchangeability": 7,
+    "G2_SplitAndAlphaIntegrity": 3,
+    "G3_CensoringAndHorizonAlignment": 5,
+    "G4_ClosedLoopAndSelectionValidity": 10,
+    "G5_FiniteSampleResolution": 4
+  },
+  "gate_pass_counts": {
+    "G1_EpisodeExchangeability": 11,
+    "G2_SplitAndAlphaIntegrity": 14,
+    "G3_CensoringAndHorizonAlignment": 6,
+    "G4_ClosedLoopAndSelectionValidity": 5,
+    "G5_FiniteSampleResolution": 10
+  },
+  "family_breakdown": {
+    "CBF_SafeControl": {
+      "total": 6,
+      "BROKEN_CERTIFICATE": 4,
+      "PARTIAL_CONDITIONAL": 1,
+      "CERTIFIED_CONDITIONAL": 1,
+      "CERTIFIED": 0
+    },
+    "WorldModel_Reachability": {
+      "total": 5,
+      "BROKEN_CERTIFICATE": 3,
+      "PARTIAL_CONDITIONAL": 1,
+      "CERTIFIED_CONDITIONAL": 1,
+      "CERTIFIED": 0
+    },
+    "VLA_RuntimeMonitor": {
+      "total": 7,
+      "BROKEN_CERTIFICATE": 1,
+      "PARTIAL_CONDITIONAL": 3,
+      "CERTIFIED_CONDITIONAL": 2,
+      "CERTIFIED": 1
+    }
+  },
+  "papers": [
+    {
+      "arxiv_id": "2503.17395",
+      "versioned_id": "2503.17395v2",
+      "short_name": "CP-NCBF",
+      "family": "CBF_SafeControl",
+      "venue_year": "arXiv 2025.03",
+      "published_date": "2025-03-18",
+      "title": "CP-NCBF: A Conformal Prediction-based Approach to Synthesize Verified Neural Control Barrier Functions",
+      "first_author": "Manan Tayal",
+      "num_authors": 4,
+      "tex_evidence": {
+        "matched_file": "4_cp_cbf.tex",
+        "char_offset": 3195,
+        "matched_phrase": "sample $N$ i.i.d. samples from $\\mathcal{X}$",
+        "verbatim_context": "_dyn} for which we obtain a Neural CBF $h_{\\theta}(\\state)$ parameterized by $\\theta$. We sample $N$ i.i.d. samples from $\\mathcal{X}$. For a user-specified level $\\alpha$, let $\\hat{q}$ be the $\\frac{\\lceil(N+1)(1-\\alpha)\\rceil}{N}th$ quantile of the conformal scores, $s_j = \\max_{i"
+      },
+      "forensic_note": "Samples N static state points on X (not closed-loop trajectories), iteratively retrains NCBF against q_hat, and claims 99.9% trajectory safety without closed-loop policy-shift recalibration.",
+      "certcard_report": {
+        "paper_id": "2503.17395",
+        "short_name": "CP-NCBF",
+        "family": "CBF_SafeControl",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "FAIL",
+            "metric": "unit=state_iid_grid",
+            "reason": "Pools intra-episode transitions/windows or static states as i.i.d."
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PARTIAL",
+            "metric": "adaptive_retrain_loop",
+            "reason": "Iteratively retrains NCBF against conformal quantile until q_hat->0"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PARTIAL",
+            "metric": "fixed_grid_assumption",
+            "reason": "Valid on fixed-length uncensored grid; variable-horizon censoring unaddressed"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "policy_shift_gap",
+            "reason": "Synthesizes new closed-loop CBF/MPC policy without policy-shift calibration adjustment"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PARTIAL",
+            "metric": "M_cal_unreported",
+            "reason": "Exact per-split episode count M_cal not explicitly lower-bounded against ceil(1/alpha)-1"
+          }
+        ],
+        "passed": 0,
+        "failed": 2,
+        "partial": 3,
+        "overall_verdict": "BROKEN_CERTIFICATE"
+      }
+    },
+    {
+      "arxiv_id": "2607.00424",
+      "versioned_id": "2607.00424v1",
+      "short_name": "Robust-OSCTC-CP",
+      "family": "CBF_SafeControl",
+      "venue_year": "arXiv 2026.07",
+      "published_date": "2026-07-01",
+      "title": "Robust Operational Space Control with Conformal Disturbance Bounds for Safe Redundant Manipulation",
+      "first_author": "Wenhua Liu",
+      "num_authors": 3,
+      "tex_evidence": {
+        "matched_file": "root.tex",
+        "char_offset": 3957,
+        "matched_phrase": "sliding-window conformal prediction",
+        "verbatim_context": " often leads to conservatism in practice. To address this limitation, we further employ a sliding-window conformal prediction mechanism to estimate the bound online in a distribution-free manner, thereby achieving practical probabilistic safety guarantees. Experiments on a 7"
+      },
+      "forensic_note": "Applies sliding-window CP over autocorrelated 1 kHz disturbance derivatives on a 7-DoF Franka FR3 and directly extrapolates single-step 1-alpha coverage to continuous forward invariance (Theorem 1).",
+      "certcard_report": {
+        "paper_id": "2607.00424",
+        "short_name": "Robust-OSCTC-CP",
+        "family": "CBF_SafeControl",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "FAIL",
+            "metric": "unit=sliding_window",
+            "reason": "Pools intra-episode transitions/windows or static states as i.i.d."
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "FAIL",
+            "metric": "length_biased_pool=True",
+            "reason": "Step/window pooling under variable termination induces stopping-time censoring bias"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "step_or_avg!=anytime",
+            "reason": "Conflates single-step or time-average ACI coverage with episode forward invariance"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PARTIAL",
+            "metric": "M_cal_unreported",
+            "reason": "Exact per-split episode count M_cal not explicitly lower-bounded against ceil(1/alpha)-1"
+          }
+        ],
+        "passed": 1,
+        "failed": 3,
+        "partial": 1,
+        "overall_verdict": "BROKEN_CERTIFICATE"
+      }
+    },
+    {
+      "arxiv_id": "2609.23280",
+      "versioned_id": "2609.23280v1",
+      "short_name": "ACQ-CBF-MPC",
+      "family": "CBF_SafeControl",
+      "venue_year": "arXiv 2026.09",
+      "published_date": "2026-09-20",
+      "title": "Safety-Critical Control under Uncertainty via Adaptive Conformal Quantile Prediction Intervals",
+      "first_author": "Hao Zhou",
+      "num_authors": 4,
+      "tex_evidence": {
+        "matched_file": "cdc26.tex",
+        "char_offset": 29135,
+        "matched_phrase": "time-lagged conformal score computation",
+        "verbatim_context": " manner based on future observations. Following \\cite{dixit2023adaptive}, we will use the time-lagged conformal score computation for CQR score $S_k$, which is presented in Fig.\\ref{Fig: cqr score function}, respectively. \\begin{figure}[t] \\centering \\includegraphics[scale=1, wi"
+      },
+      "forensic_note": "Initializes conformal quantile at 0, aggregates multi-step overlapping MPC errors S_{k-1+tau|k-1} into a single score pool, and equates per-step ACP updates with closed-loop DT-CBF safety.",
+      "certcard_report": {
+        "paper_id": "2609.23280",
+        "short_name": "ACQ-CBF-MPC",
+        "family": "CBF_SafeControl",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "FAIL",
+            "metric": "unit=transition_pooled",
+            "reason": "Pools intra-episode transitions/windows or static states as i.i.d."
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "FAIL",
+            "metric": "length_biased_pool=True",
+            "reason": "Step/window pooling under variable termination induces stopping-time censoring bias"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "step_or_avg!=anytime",
+            "reason": "Conflates single-step or time-average ACI coverage with episode forward invariance"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "FAIL",
+            "metric": "ACI_ub=1.01",
+            "reason": "Finite-horizon ACI bound is vacuous or slack >> alpha on episode horizon"
+          }
+        ],
+        "passed": 1,
+        "failed": 4,
+        "partial": 0,
+        "overall_verdict": "BROKEN_CERTIFICATE"
+      }
+    },
+    {
+      "arxiv_id": "2608.13819",
+      "versioned_id": "2608.13819v1",
+      "short_name": "PO-CBVF-CP",
+      "family": "CBF_SafeControl",
+      "venue_year": "arXiv 2026.08",
+      "published_date": "2026-08-13",
+      "title": "Control Barrier--Value Functions under Partial Observability: Safety Guarantees via Conformal Prediction",
+      "first_author": "Niloofar Jahanshahi",
+      "num_authors": 2,
+      "tex_evidence": {
+        "matched_file": "arxiv.tex",
+        "char_offset": 13500,
+        "matched_phrase": "S^{(j)} := \\max_{k=0,\\dots,N}",
+        "verbatim_context": " uniform bound over the sampling grid, we define the rollout-level score \\begin{equation} S^{(j)} := \\max_{k=0,\\dots,N}\\big\\|\\varepsilon_k^{(j)}\\big\\|, \\qquad j=1,\\dots,M. \\label{eq:rollout-score} \\end{equation} Let $S_{(1)}\\le \\cdots \\le S_{(M)}$ denote the sorted sco"
+      },
+      "forensic_note": "Properly uses rollout-supremum score max_k ||eps_k^(j)|| across M rollouts, but assumes offline calibration and online CBVF-QP filtered deployment share an identical closed-loop distribution on a fixed uncensored grid.",
+      "certcard_report": {
+        "paper_id": "2608.13819",
+        "short_name": "PO-CBVF-CP",
+        "family": "CBF_SafeControl",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PARTIAL",
+            "metric": "fixed_grid_assumption",
+            "reason": "Valid on fixed-length uncensored grid; variable-horizon censoring unaddressed"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "policy_shift_gap",
+            "reason": "Synthesizes new closed-loop CBF/MPC policy without policy-shift calibration adjustment"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=100>=19",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 3,
+        "failed": 1,
+        "partial": 1,
+        "overall_verdict": "PARTIAL_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2610.05542",
+      "versioned_id": "2610.05542v1",
+      "short_name": "Neural-Barriers",
+      "family": "CBF_SafeControl",
+      "venue_year": "arXiv 2026.10",
+      "published_date": "2026-10-04",
+      "title": "Neural Barriers: An Online Certifiable Learning-enhanced Adaptive High Order Safety Critical Control",
+      "first_author": "Lishuo Pan",
+      "num_authors": 5,
+      "tex_evidence": {
+        "matched_file": "root.tex",
+        "char_offset": 9883,
+        "matched_phrase": "weighted conformal prediction (WCP)",
+        "verbatim_context": "pled at irregular time intervals, making it well-suited for real-time systems. We combine weighted conformal prediction (WCP) with our Theorem~\\ref{theo:CI_state_to_residual} to derive an online confidence interval for the underlying true dynamics model. At each control step"
+      },
+      "forensic_note": "Calibrates step-level 100 Hz KNODE residual pairs via online WCP and claims all-time safety without accounting for multi-step horizon multiplicity or stopping-time censoring.",
+      "certcard_report": {
+        "paper_id": "2610.05542",
+        "short_name": "Neural-Barriers",
+        "family": "CBF_SafeControl",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "FAIL",
+            "metric": "unit=transition_pooled",
+            "reason": "Pools intra-episode transitions/windows or static states as i.i.d."
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "FAIL",
+            "metric": "length_biased_pool=True",
+            "reason": "Step/window pooling under variable termination induces stopping-time censoring bias"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "step_or_avg!=anytime",
+            "reason": "Conflates single-step or time-average ACI coverage with episode forward invariance"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PARTIAL",
+            "metric": "M_cal_unreported",
+            "reason": "Exact per-split episode count M_cal not explicitly lower-bounded against ceil(1/alpha)-1"
+          }
+        ],
+        "passed": 1,
+        "failed": 3,
+        "partial": 1,
+        "overall_verdict": "BROKEN_CERTIFICATE"
+      }
+    },
+    {
+      "arxiv_id": "2606.15366",
+      "versioned_id": "2606.15366v1",
+      "short_name": "Iter-CP-CBF",
+      "family": "CBF_SafeControl",
+      "venue_year": "L4DC / arXiv 2026.06",
+      "published_date": "2026-06-13",
+      "title": "Robust Conformal CBF and CLF Controllers via Iterative Policy Updates",
+      "first_author": "Omid Mirzaeedodangeh",
+      "num_authors": 4,
+      "tex_evidence": {
+        "matched_file": "sections/03_srcr_algorithm.tex",
+        "char_offset": 9160,
+        "matched_phrase": "Bounding Policy-Induced Distribution Shifts",
+        "verbatim_context": " of Section 3 to reflect the episodic notation with $j$.} % \\end{assumption}} \\subsection{Bounding Policy-Induced Distribution Shifts} \\label{sec:policy_shift} The conformal threshold $q_j$, obtained from calibration data under the policy $\\pi_j$, is valid only for $\\pi_j$ in the cu"
+      },
+      "forensic_note": "Positive methodological benchmark: explicitly proves baseline CBF-QP breaks CP exchangeability and restores PAC episode certificates via episodic sensitivity shift budgets (conditional on fixed horizon T and fresh episodic rollouts).",
+      "certcard_report": {
+        "paper_id": "2606.15366",
+        "short_name": "Iter-CP-CBF",
+        "family": "CBF_SafeControl",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PARTIAL",
+            "metric": "fixed_grid_assumption",
+            "reason": "Valid on fixed-length uncensored grid; variable-horizon censoring unaddressed"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "PASS",
+            "metric": "closed_loop_aligned",
+            "reason": "Certificate explicitly accounts for closed-loop policy distribution or selective scope"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=200>=29",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 4,
+        "failed": 0,
+        "partial": 1,
+        "overall_verdict": "CERTIFIED_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2603.12220",
+      "versioned_id": "2603.12220v3",
+      "short_name": "CDDR",
+      "family": "WorldModel_Reachability",
+      "venue_year": "arXiv 2026.03",
+      "published_date": "2026-03-12",
+      "title": "Conformalized Data-Driven Reachability Analysis with PAC Guarantees",
+      "first_author": "Yanliang Huang",
+      "num_authors": 5,
+      "tex_evidence": {
+        "matched_file": "main.tex",
+        "char_offset": 2944,
+        "matched_phrase": "number of calibration trajectories does not depend on the horizon",
+        "verbatim_context": "uarantee that requires only independent and identically distributed trajectories, and the number of calibration trajectories does not depend on the horizon. The prediction error depends on the initial states and the controller only through the model error. The method extends to measurement noise with a k"
+      },
+      "forensic_note": "Positive open-loop reachability benchmark: clean train/cal split and exact Beta PAC trajectory score (T=5 steps), conditional on fixed open-loop/non-adaptive query dynamics without multi-candidate MPC selection.",
+      "certcard_report": {
+        "paper_id": "2603.12220",
+        "short_name": "CDDR",
+        "family": "WorldModel_Reachability",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PARTIAL",
+            "metric": "fixed_grid_assumption",
+            "reason": "Valid on fixed-length uncensored grid; variable-horizon censoring unaddressed"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "PASS",
+            "metric": "closed_loop_aligned",
+            "reason": "Certificate explicitly accounts for closed-loop policy distribution or selective scope"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=100>=59",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 4,
+        "failed": 0,
+        "partial": 1,
+        "overall_verdict": "CERTIFIED_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2604.06058",
+      "versioned_id": "2604.06058v2",
+      "short_name": "SI-OCP",
+      "family": "WorldModel_Reachability",
+      "venue_year": "arXiv 2026.04",
+      "published_date": "2026-04-07",
+      "title": "Staggered Integral Online Conformal Prediction for Safe Dynamics Adaptation with Multi-Step Coverage Guarantees",
+      "first_author": "Daniel M. Cherenson",
+      "num_authors": 2,
+      "tex_evidence": {
+        "matched_file": "main.tex",
+        "char_offset": 30071,
+        "matched_phrase": "long-run probability of safety still converges to $1-\\alpha$",
+        "verbatim_context": "e k \\le K} \\eta_k}$. Taking the expectation as in Theorem \\ref{thm:safety_guarantee}, the long-run probability of safety still converges to $1-\\alpha$ if the number of step size resets grows sublinearly. \\end{remark} \\section{Simulation} \\label{sec:sim} The proposed algorithm is evaluated with a qua"
+      },
+      "forensic_note": "Provides only asymptotic long-run time-average frequency convergence (T -> inf), which neither bounds finite-episode slack nor guarantees irreversible episode survival.",
+      "certcard_report": {
+        "paper_id": "2604.06058",
+        "short_name": "SI-OCP",
+        "family": "WorldModel_Reachability",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "FAIL",
+            "metric": "unit=online_step",
+            "reason": "Online step sequence without episode exchangeability"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PASS",
+            "metric": "horizon_aligned",
+            "reason": "Rollout-level max over realized horizon or survival-consistent risk accounting"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "step_or_avg!=anytime",
+            "reason": "Conflates single-step or time-average ACI coverage with episode forward invariance"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "FAIL",
+            "metric": "ACI_ub=0.71",
+            "reason": "Finite-horizon ACI bound is vacuous or slack >> alpha on episode horizon"
+          }
+        ],
+        "passed": 2,
+        "failed": 3,
+        "partial": 0,
+        "overall_verdict": "BROKEN_CERTIFICATE"
+      }
+    },
+    {
+      "arxiv_id": "2606.15594",
+      "versioned_id": "2606.15594v1",
+      "short_name": "SLS2-PixelsToProofs",
+      "family": "WorldModel_Reachability",
+      "venue_year": "arXiv 2026.06",
+      "published_date": "2026-06-14",
+      "title": "Pixels to Proofs: Probabilistically-Safe Latent World Model Control via Parallel Conformal Robust MPC",
+      "first_author": "Devesh Nath",
+      "num_authors": 6,
+      "tex_evidence": {
+        "matched_file": "arxiv_clean.tex",
+        "char_offset": 80409,
+        "matched_phrase": "constructed using the same expert rollouts used to train the models",
+        "verbatim_context": "| = |\\mathcal{D}_\\textrm{cal}^{(2)}|$. For our experiments, $\\mathcal{D}_\\textrm{cal}$ is constructed using the same expert rollouts used to train the models, as the transitions encountered in $\\mathcal{D}_\\textrm{cal}$ are distributionally similar to the transitions encountered during planning time, prese"
+      },
+      "forensic_note": "Flattens trajectories into latent transitions, explicitly reuses the model's own expert training rollouts as D_cal, and deploys inside receding-horizon gradient-optimized MPC.",
+      "certcard_report": {
+        "paper_id": "2606.15594",
+        "short_name": "SLS2-PixelsToProofs",
+        "family": "WorldModel_Reachability",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "FAIL",
+            "metric": "unit=transition_pooled",
+            "reason": "Pools intra-episode transitions/windows or static states as i.i.d."
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "FAIL",
+            "metric": "train_cal_overlap=True",
+            "reason": "Reuses model training trajectories for split conformal calibration"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "FAIL",
+            "metric": "length_biased_pool=True",
+            "reason": "Step/window pooling under variable termination induces stopping-time censoring bias"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "multi_query_replan_gap",
+            "reason": "Theorem holds for 1-shot open-loop plan, deployed with N_s-candidate MPC replanning"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PARTIAL",
+            "metric": "M_cal_unreported",
+            "reason": "Exact per-split episode count M_cal not explicitly lower-bounded against ceil(1/alpha)-1"
+          }
+        ],
+        "passed": 0,
+        "failed": 4,
+        "partial": 1,
+        "overall_verdict": "BROKEN_CERTIFICATE"
+      }
+    },
+    {
+      "arxiv_id": "2609.34300",
+      "versioned_id": "2609.34300v1",
+      "short_name": "WhenWorldModelsLie",
+      "family": "WorldModel_Reachability",
+      "venue_year": "arXiv 2026.09",
+      "published_date": "2026-09-28",
+      "title": "When World Models Lie: Adaptive Safety Analysis Under Wrong Imaginations",
+      "first_author": "John Cao",
+      "num_authors": 2,
+      "tex_evidence": {
+        "matched_file": "root.tex",
+        "char_offset": 24099,
+        "matched_phrase": "\\frac{1}{T}\\sum_{t=1}^T \\mathbf{1}[e_t > \\bar{q}_t]",
+        "verbatim_context": "ngeability with $\\mathcal{D}_\\text{cal}$, \\begin{align}\\label{thm1_ineq} \\mathbb{P}\\left( \\frac{1}{T}\\sum_{t=1}^T \\mathbf{1}[e_t > \\bar{q}_t] \\leq \\alpha + \\alpha_\\text{traj} + r_T\\right) \\geq 1 - \\alpha_\\text{cal}. \\end{align} \\end{theorem} The proof for Theorem \\ref{thm_1} is provided in "
+      },
+      "forensic_note": "Theorem 1 bounds only within-episode time-average error <= alpha + alpha_traj + r_T; on short manipulation horizons r_T is vacuous (>1), and 10% missed steps still cause irreversible collision.",
+      "certcard_report": {
+        "paper_id": "2609.34300",
+        "short_name": "WhenWorldModelsLie",
+        "family": "WorldModel_Reachability",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "FAIL",
+            "metric": "unit=online_step",
+            "reason": "Online step sequence without episode exchangeability"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PASS",
+            "metric": "horizon_aligned",
+            "reason": "Rollout-level max over realized horizon or survival-consistent risk accounting"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "step_or_avg!=anytime",
+            "reason": "Conflates single-step or time-average ACI coverage with episode forward invariance"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "FAIL",
+            "metric": "ACI_ub=1.31",
+            "reason": "Finite-horizon ACI bound is vacuous or slack >> alpha on episode horizon"
+          }
+        ],
+        "passed": 2,
+        "failed": 3,
+        "partial": 0,
+        "overall_verdict": "BROKEN_CERTIFICATE"
+      }
+    },
+    {
+      "arxiv_id": "2611.29609",
+      "versioned_id": "2611.29609v1",
+      "short_name": "JEPA-Shield",
+      "family": "WorldModel_Reachability",
+      "venue_year": "arXiv 2026.11",
+      "published_date": "2026-11-22",
+      "title": "JEPA-Shield: Safe Diffusion Planning with Latent World Models via Conformal Shielding",
+      "first_author": "Taekyung Kim",
+      "num_authors": 6,
+      "tex_evidence": {
+        "matched_file": "content.tex",
+        "char_offset": 31536,
+        "matched_phrase": "executing the returned sequence without replanning",
+        "verbatim_context": " hold for the final retained completed sequence at the extended calibration horizon, then executing the returned sequence without replanning satisfies the physical constraints at local block times $1,\\ldots,\\horizon$ with probability at least $1-\\alpha$. \\end{proposition} \\begin{proof} The"
+      },
+      "forensic_note": "Proposition 2 carefully restricts safety to open-loop execution of a single sequence without replanning, whereas closed-loop deployment screens N_s DIAL-MPC diffusion samples every planning cycle.",
+      "certcard_report": {
+        "paper_id": "2611.29609",
+        "short_name": "JEPA-Shield",
+        "family": "WorldModel_Reachability",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PARTIAL",
+            "metric": "fixed_grid_assumption",
+            "reason": "Valid on fixed-length uncensored grid; variable-horizon censoring unaddressed"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "multi_query_replan_gap",
+            "reason": "Theorem holds for 1-shot open-loop plan, deployed with N_s-candidate MPC replanning"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=500>=9",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 3,
+        "failed": 1,
+        "partial": 1,
+        "overall_verdict": "PARTIAL_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2503.08558",
+      "versioned_id": "2503.08558v3",
+      "short_name": "FAIL-Detect",
+      "family": "VLA_RuntimeMonitor",
+      "venue_year": "RSS 2025",
+      "published_date": "2025-03-11",
+      "title": "Can We Detect Failures Without Failure Data? Uncertainty-Aware Runtime Failure Detection for Imitation Learning Policies",
+      "first_author": "Chen Xu",
+      "num_authors": 10,
+      "tex_evidence": {
+        "matched_file": "main_RSS25_v3_camera_ready.tex",
+        "char_offset": 66821,
+        "matched_phrase": "split the set of calibration scores $\\mathcal{D}_{cal}$ into two disjoint parts",
+        "verbatim_context": "d construction}\\label{appendix:CP_band} Following \\citep{diquigiovanni2024importance}, we split the set of calibration scores $\\mathcal{D}_{cal}$ into two disjoint parts $\\mathcal{D}_{cal_A}$ and $\\mathcal{D}_{cal_B}$ with sizes $N_1$ and $N_2$. We first compute the mean successful trajectory $\\mu_t~=~N_1^{-1} \\sum_{i"
+      },
+      "forensic_note": "Properly splits D_cal into disjoint D_{cal,A} (envelope) and D_{cal,B} (quantile) on fixed-length rollouts, though half-splitting ~20-50 real-robot successes leaves N_2 near or below the alpha=0.05 resolution floor.",
+      "certcard_report": {
+        "paper_id": "2503.08558",
+        "short_name": "FAIL-Detect",
+        "family": "VLA_RuntimeMonitor",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PARTIAL",
+            "metric": "fixed_grid_assumption",
+            "reason": "Valid on fixed-length uncensored grid; variable-horizon censoring unaddressed"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "PASS",
+            "metric": "closed_loop_aligned",
+            "reason": "Certificate explicitly accounts for closed-loop policy distribution or selective scope"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=25>=19",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 4,
+        "failed": 0,
+        "partial": 1,
+        "overall_verdict": "CERTIFIED_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2605.30834",
+      "versioned_id": "2605.30834v2",
+      "short_name": "Hide-and-Seek",
+      "family": "VLA_RuntimeMonitor",
+      "venue_year": "NeurIPS 2026",
+      "published_date": "2026-05-29",
+      "title": "Hide-and-Seek in Trajectories: Discovering Failure Signals for VLA Runtime Monitoring",
+      "first_author": "Seongheon Park",
+      "num_authors": 7,
+      "tex_evidence": {
+        "matched_file": "neurips_2026.tex",
+        "char_offset": 68942,
+        "matched_phrase": "padded to a common length $T$ by repeating the final score",
+        "verbatim_context": "set of $C$ successful trajectories $\\mathcal{D}_{\\text{cal}} = \\{\\tau^{(c)}\\}_{c=1}^{C}$, padded to a common length $T$ by repeating the final score. Under exchangeability and a user-specified significance level $\\alpha \\in (0, 1)$, the resulting band guarantees that the trajectory-level false-ala"
+      },
+      "forensic_note": "Pads variable-length successful VLA trajectories to T by repeating the terminal score (compressing late-horizon spread and over-flagging slow valid completions) and deploys seen-task thresholds zero-shot on unseen tasks.",
+      "certcard_report": {
+        "paper_id": "2605.30834",
+        "short_name": "Hide-and-Seek",
+        "family": "VLA_RuntimeMonitor",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "FAIL",
+            "metric": "pad_final_score=True",
+            "reason": "Pads shorter successful trajectories with terminal score to T, distorting late-step spread"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "PARTIAL",
+            "metric": "seen_valid_unseen_shift",
+            "reason": "Valid on i.i.d. seen tasks; breaks exchangeability under zero-shot unseen-task shift"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=30>=19",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 3,
+        "failed": 1,
+        "partial": 1,
+        "overall_verdict": "PARTIAL_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2606.08508",
+      "versioned_id": "2606.08508v1",
+      "short_name": "ActProbe",
+      "family": "VLA_RuntimeMonitor",
+      "venue_year": "arXiv 2026.06",
+      "published_date": "2026-06-07",
+      "title": "ActProbe: Action-Space Probe for Early Failure Detection of Generative Robot Policies",
+      "first_author": "Bingjia Huang",
+      "num_authors": 10,
+      "tex_evidence": {
+        "matched_file": "tex/appendix.tex",
+        "char_offset": 2622,
+        "matched_phrase": "q_{\\lceil(n+1)(1-\\alpha)\\rceil/n}",
+        "verbatim_context": " \\mathrm{val,\\,succ}}$, the alert threshold is the split conformal quantile \\[ \\tau \\;=\\; q_{\\lceil(n+1)(1-\\alpha)\\rceil/n}\\!\\bigl(\\{S_i\\}_{i \\in \\mathrm{val,\\,succ}}\\bigr) \\] at a target false-positive rate $\\alpha$ (the conformal significance level). Under exchangeabilit"
+      },
+      "forensic_note": "Applies constant episode-max split conformal threshold on successful validation rollouts; transfers fixed thresholds zero-shot to unseen tasks where exchangeability fails.",
+      "certcard_report": {
+        "paper_id": "2606.08508",
+        "short_name": "ActProbe",
+        "family": "VLA_RuntimeMonitor",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PASS",
+            "metric": "horizon_aligned",
+            "reason": "Rollout-level max over realized horizon or survival-consistent risk accounting"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "PARTIAL",
+            "metric": "seen_valid_unseen_shift",
+            "reason": "Valid on i.i.d. seen tasks; breaks exchangeability under zero-shot unseen-task shift"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=20>=19",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 4,
+        "failed": 0,
+        "partial": 1,
+        "overall_verdict": "CERTIFIED_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2606.23085",
+      "versioned_id": "2606.23085v1",
+      "short_name": "Foresight",
+      "family": "VLA_RuntimeMonitor",
+      "venue_year": "arXiv 2026.06",
+      "published_date": "2026-06-22",
+      "title": "Foresight: Failure Detection for Long-Horizon Robotic Manipulation with Action-Conditioned World Model Latents",
+      "first_author": "Haoran Zhang",
+      "num_authors": 8,
+      "tex_evidence": {
+        "matched_file": "sec/7_supp.tex",
+        "char_offset": 8335,
+        "matched_phrase": "operating $\\alpha$ is selected per method and benchmark by maximizing balanced accuracy",
+        "verbatim_context": "varying threshold $\\delta_t$ is computed solely from the dedicated calibration split. The operating $\\alpha$ is selected per method and benchmark by maximizing balanced accuracy aggregated across three cross-validation folds; the selected value is then fixed before reporting test results. Table~\\ref{tab:best_alpha_sim} report"
+      },
+      "forensic_note": "Sweeps nominal significance alpha across {0.02, ..., 0.80, 0.90} to maximize 3-fold Balanced Accuracy, turning a statistical false-alarm guarantee into an unconstrained decision threshold hyperparameter.",
+      "certcard_report": {
+        "paper_id": "2606.23085",
+        "short_name": "Foresight",
+        "family": "VLA_RuntimeMonitor",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "FAIL",
+            "metric": "alpha_grid_tuned=True",
+            "reason": "Sweeps nominal alpha (up to 0.80-0.90) to maximize BalAcc, breaking FPR meaning"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PARTIAL",
+            "metric": "fixed_grid_assumption",
+            "reason": "Valid on fixed-length uncensored grid; variable-horizon censoring unaddressed"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "PASS",
+            "metric": "closed_loop_aligned",
+            "reason": "Certificate explicitly accounts for closed-loop policy distribution or selective scope"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=30>=19",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 3,
+        "failed": 1,
+        "partial": 1,
+        "overall_verdict": "PARTIAL_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2611.08425",
+      "versioned_id": "2611.08425v1",
+      "short_name": "VLA-Tug",
+      "family": "VLA_RuntimeMonitor",
+      "venue_year": "arXiv 2026.11",
+      "published_date": "2026-11-05",
+      "title": "Failure Prediction and Classification in Vision-Language-Action Models Via Calibrated Latent Probing",
+      "first_author": "Michal P. Podolinsky",
+      "num_authors": 9,
+      "tex_evidence": {
+        "matched_file": "tex/appendix.tex",
+        "char_offset": 10201,
+        "matched_phrase": "calibration part has only 12 to 14 successes",
+        "verbatim_context": " successes and 92 to 120 failures). On the real robot each run holds one task out, so the calibration part has only 12 to 14 successes, a max-conformal threshold exists only for $\\alpha$ of about \\textcolor{black}{0.07} and above, and the curves of all methods start at an FPR of abou"
+      },
+      "forensic_note": "Transparently adopts episode-level LTT/Max-CP, directly exposing the finite-sample resolution wall on real hardware: with M_succ=12..14, alpha=0.05 is unattainable (min FPR ~8%) and LTT certifies empty sets.",
+      "certcard_report": {
+        "paper_id": "2611.08425",
+        "short_name": "VLA-Tug",
+        "family": "VLA_RuntimeMonitor",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PASS",
+            "metric": "horizon_aligned",
+            "reason": "Rollout-level max over realized horizon or survival-consistent risk accounting"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "PARTIAL",
+            "metric": "seen_valid_unseen_shift",
+            "reason": "Valid on i.i.d. seen tasks; breaks exchangeability under zero-shot unseen-task shift"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "FAIL",
+            "metric": "M_min=12<19",
+            "reason": "Calibration size below resolution floor for alpha=0.05"
+          }
+        ],
+        "passed": 3,
+        "failed": 1,
+        "partial": 1,
+        "overall_verdict": "PARTIAL_CONDITIONAL"
+      }
+    },
+    {
+      "arxiv_id": "2612.09158",
+      "versioned_id": "2612.09158v1",
+      "short_name": "SEER",
+      "family": "VLA_RuntimeMonitor",
+      "venue_year": "arXiv 2026.12",
+      "published_date": "2026-12-05",
+      "title": "SEER: State-Estimated Event-Triggered Replanning for Frozen Robot Foundation Models",
+      "first_author": "Jiaqian Zhu",
+      "num_authors": 2,
+      "tex_evidence": {
+        "matched_file": "Appendix_Supp.tex",
+        "char_offset": 11183,
+        "matched_phrase": "99th percentile of the deviation at each horizon step on the remaining 36 episodes",
+        "verbatim_context": "ree braking steps, with a margin of 1\\,cm to the box. The deviation profile $b(t)$ is the 99th percentile of the deviation at each horizon step on the remaining 36 episodes, and $\\hat q$ is the conformal quantile of Proposition~\\ref{prop:verify} of the per-episode deviation ratios on the same 36 episodes. Unless stated o"
+      },
+      "forensic_note": "Theory assumes deterministic prior profile b(t), but implementation fits 99th-percentile b(t) AND conformal ratio quantile q_hat on the identical 36 episodes (self-capping q_hat) while resampling chunks online.",
+      "certcard_report": {
+        "paper_id": "2612.09158",
+        "short_name": "SEER",
+        "family": "VLA_RuntimeMonitor",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=episode",
+            "reason": "Rollout/episode-level score preserves intra-trajectory correlation"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "FAIL",
+            "metric": "same_split_envelope=True",
+            "reason": "Fits percentile envelope b(t) and conformal ratio quantile on identical M episodes"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PASS",
+            "metric": "horizon_aligned",
+            "reason": "Rollout-level max over realized horizon or survival-consistent risk accounting"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "FAIL",
+            "metric": "multi_query_replan_gap",
+            "reason": "Theorem holds for 1-shot open-loop plan, deployed with N_s-candidate MPC replanning"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=36>=19",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 3,
+        "failed": 2,
+        "partial": 0,
+        "overall_verdict": "BROKEN_CERTIFICATE"
+      }
+    },
+    {
+      "arxiv_id": "2612.10763",
+      "versioned_id": "2612.10763v1",
+      "short_name": "OCS",
+      "family": "VLA_RuntimeMonitor",
+      "venue_year": "arXiv 2026.12",
+      "published_date": "2026-12-07",
+      "title": "Online Conformal Shielding: Safe Adaptation under Coupled Distribution Shifts",
+      "first_author": "Jaewan Choi",
+      "num_authors": 4,
+      "tex_evidence": {
+        "matched_file": "abstract.tex",
+        "char_offset": 1173,
+        "matched_phrase": "realized average safety cost among executed task actions",
+        "verbatim_context": "igh-probability \\emph{adaptive safety guarantee}: at a prescribed interaction budget, the realized average safety cost among executed task actions is bounded by the target level plus an explicit finite-sample slack. On VLA manipulation in ManiSkill and continuous control in Safety-Gymnasium, OCS"
+      },
+      "forensic_note": "Cleanly bounds cumulative selective risk averaged across N^act executed steps via online conformal abstention, though step-average selective risk permits concentrated early-episode collisions.",
+      "certcard_report": {
+        "paper_id": "2612.10763",
+        "short_name": "OCS",
+        "family": "VLA_RuntimeMonitor",
+        "gates": [
+          {
+            "gate": "G1_EpisodeExchangeability",
+            "status": "PASS",
+            "metric": "unit=online_step",
+            "reason": "Online step sequence without episode exchangeability"
+          },
+          {
+            "gate": "G2_SplitAndAlphaIntegrity",
+            "status": "PASS",
+            "metric": "disjoint_split_fixed_alpha",
+            "reason": "Disjoint calibration split with pre-specified significance level alpha"
+          },
+          {
+            "gate": "G3_CensoringAndHorizonAlignment",
+            "status": "PASS",
+            "metric": "horizon_aligned",
+            "reason": "Rollout-level max over realized horizon or survival-consistent risk accounting"
+          },
+          {
+            "gate": "G4_ClosedLoopAndSelectionValidity",
+            "status": "PASS",
+            "metric": "closed_loop_aligned",
+            "reason": "Certificate explicitly accounts for closed-loop policy distribution or selective scope"
+          },
+          {
+            "gate": "G5_FiniteSampleResolution",
+            "status": "PASS",
+            "metric": "M_min=200>=39",
+            "reason": "Satisfies finite-sample resolution floor"
+          }
+        ],
+        "passed": 5,
+        "failed": 0,
+        "partial": 0,
+        "overall_verdict": "CERTIFIED"
+      }
+    }
+  ]
+}

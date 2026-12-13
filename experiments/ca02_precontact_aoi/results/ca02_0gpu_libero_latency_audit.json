@@ -1,0 +1,115 @@
+{
+  "experiment": "C-A2_0GPU_LIBERO_LATENCY_SLACK_AUDIT",
+  "created_at": "2026-12-13 CST",
+  "summary_by_freq": {
+    "10hz": {
+      "mean_sr_pct": 85.84,
+      "mean_infer_calls": 21.78,
+      "mean_calls_per_gripper_flip": 6.77
+    },
+    "20hz": {
+      "mean_sr_pct": 57.5,
+      "mean_infer_calls": 28.02,
+      "mean_calls_per_gripper_flip": 4.24
+    }
+  },
+  "suite_breakdown": [
+    {
+      "suite": "libero_spatial",
+      "freq": "10hz",
+      "n_episodes": 30,
+      "vanilla_sr_pct": 86.67,
+      "mean_steps": 157.1,
+      "mean_infer_calls": 16.1,
+      "mean_real_delay_ticks": 3.0,
+      "gripper_flips_per_100_steps": 2.04,
+      "est_gripper_flips_per_ep": 3.21,
+      "calls_per_gripper_flip": 5.01
+    },
+    {
+      "suite": "libero_spatial",
+      "freq": "20hz",
+      "n_episodes": 30,
+      "vanilla_sr_pct": 63.33,
+      "mean_steps": 209.5,
+      "mean_infer_calls": 21.3,
+      "mean_real_delay_ticks": 6.0,
+      "gripper_flips_per_100_steps": 2.66,
+      "est_gripper_flips_per_ep": 5.57,
+      "calls_per_gripper_flip": 3.83
+    },
+    {
+      "suite": "libero_object",
+      "freq": "10hz",
+      "n_episodes": 30,
+      "vanilla_sr_pct": 93.33,
+      "mean_steps": 171.2,
+      "mean_infer_calls": 17.43,
+      "mean_real_delay_ticks": 3.01,
+      "gripper_flips_per_100_steps": 1.77,
+      "est_gripper_flips_per_ep": 3.03,
+      "calls_per_gripper_flip": 5.75
+    },
+    {
+      "suite": "libero_object",
+      "freq": "20hz",
+      "n_episodes": 30,
+      "vanilla_sr_pct": 50.0,
+      "mean_steps": 250.0,
+      "mean_infer_calls": 25.27,
+      "mean_real_delay_ticks": 6.02,
+      "gripper_flips_per_100_steps": 2.89,
+      "est_gripper_flips_per_ep": 7.22,
+      "calls_per_gripper_flip": 3.5
+    },
+    {
+      "suite": "libero_goal",
+      "freq": "10hz",
+      "n_episodes": 30,
+      "vanilla_sr_pct": 86.67,
+      "mean_steps": 163.3,
+      "mean_infer_calls": 16.7,
+      "mean_real_delay_ticks": 3.01,
+      "gripper_flips_per_100_steps": 1.04,
+      "est_gripper_flips_per_ep": 1.7,
+      "calls_per_gripper_flip": 9.82
+    },
+    {
+      "suite": "libero_goal",
+      "freq": "20hz",
+      "n_episodes": 30,
+      "vanilla_sr_pct": 63.33,
+      "mean_steps": 201.8,
+      "mean_infer_calls": 20.43,
+      "mean_real_delay_ticks": 6.0,
+      "gripper_flips_per_100_steps": 1.97,
+      "est_gripper_flips_per_ep": 3.97,
+      "calls_per_gripper_flip": 5.15
+    },
+    {
+      "suite": "libero_10",
+      "freq": "10hz",
+      "n_episodes": 30,
+      "vanilla_sr_pct": 76.67,
+      "mean_steps": 366.0,
+      "mean_infer_calls": 36.9,
+      "mean_real_delay_ticks": 3.0,
+      "gripper_flips_per_100_steps": 1.55,
+      "est_gripper_flips_per_ep": 5.68,
+      "calls_per_gripper_flip": 6.5
+    },
+    {
+      "suite": "libero_10",
+      "freq": "20hz",
+      "n_episodes": 30,
+      "vanilla_sr_pct": 53.33,
+      "mean_steps": 448.0,
+      "mean_infer_calls": 45.1,
+      "mean_real_delay_ticks": 6.0,
+      "gripper_flips_per_100_steps": 2.24,
+      "est_gripper_flips_per_ep": 10.04,
+      "calls_per_gripper_flip": 4.49
+    }
+  ],
+  "key_insight": "Across 4 LIBERO suites on 3.3B Pi0.5 FP32, Vanilla periodic execution spends far more GPU calls per episode than actual discrete grasp/release transitions, while 20Hz latency degrades SR sharply — confirming ample free-space call slack for Pre-Contact Idle AoI alignment."
+}

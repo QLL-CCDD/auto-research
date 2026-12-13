@@ -1,0 +1,4681 @@
+{
+  "experiment": "W2-13_P108_ISO_SHELL_SFT_TIER1",
+  "config": {
+    "ckpt_dir": "/root/gpufree-data/vla_flow_tts/models/pi05_base",
+    "tasks": [
+      "door-open-v3",
+      "drawer-open-v3",
+      "pick-place-v3",
+      "basketball-v3"
+    ],
+    "eval_ids": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "train_pool": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+    ],
+    "demos_per_task": 8,
+    "max_steps": 150,
+    "action_horizon": 5,
+    "replan_steps": 5,
+    "num_steps": 5,
+    "total_steps": 600,
+    "eval_steps": [
+      200,
+      400,
+      600
+    ],
+    "frames_per_step": 16,
+    "timesteps_per_frame": 4,
+    "effective_batch_size": 64,
+    "lr": 2.5e-05,
+    "weight_decay": 0.01,
+    "grad_clip": 1.0,
+    "warmup_steps": 50,
+    "seed": 2027,
+    "dtype": "torch.float32",
+    "arm_execution_order": [
+      "arm0_vanilla_32d",
+      "arm3_ours_isoshell_masked",
+      "arm1_veto1a_masked_loss",
+      "arm2a_veto1b_zeropad_masked",
+      "arm2b_veto1c_rescaled_zeropad"
+    ]
+  },
+  "fp32_integrity": {
+    "n_params_checked": 813,
+    "n_float_buffers_checked": 5,
+    "all_strict_float32": true
+  },
+  "memory_audit": {
+    "rss_after_streaming_load_mb": 7989.2,
+    "vram_after_streaming_load_mb": 15836.4
+  },
+  "mw_crn_preflight": {
+    "env_name": "door-open-v3",
+    "eval_tid": 8,
+    "train_tid": 24,
+    "obs_repeat_max_abs_diff": 0.0,
+    "qpos_repeat_max_abs_diff": 0.0,
+    "target_repeat_max_abs_diff": 0.0,
+    "eval_vs_train_target_max_abs_diff": 0.019934,
+    "eval_vs_train_obs_max_abs_diff": 0.019934,
+    "passed": true
+  },
+  "base_checksum_sha256": "260e70cf54067f4f15890e97340b1be212948b24c400e59e7da85fbaf4a16ea7",
+  "algebraic_equivalence_max_abs_err": 9.5367431640625e-07,
+  "theoretical_second_moment_profiles": {
+    "pretrained_target": {
+      "t=0.00": 1.0,
+      "t=0.25": 2.5625,
+      "t=0.50": 8.25,
+      "t=0.75": 18.0625,
+      "t=1.00": 32.0
+    },
+    "zeropad": {
+      "t=0.00": 1.0,
+      "t=0.25": 0.8125,
+      "t=0.50": 1.25,
+      "t=0.75": 2.3125,
+      "t=1.00": 4.0
+    },
+    "rescaled_zeropad": {
+      "t=0.00": 8.0,
+      "t=0.25": 6.5,
+      "t=0.50": 10.0,
+      "t=0.75": 18.5,
+      "t=1.00": 32.0
+    },
+    "isoshell": {
+      "t=0.00": 1.0,
+      "t=0.25": 2.5625,
+      "t=0.50": 8.25,
+      "t=0.75": 18.0625,
+      "t=1.00": 32.0
+    }
+  },
+  "demo_summary": {
+    "n_tasks": 4,
+    "demos_per_task": 8,
+    "total_demos": 32,
+    "total_frames": 2519,
+    "norm_stats_source": "train_demos_only_zero_leakage",
+    "norm_stats_sha256": "55e3b125486db7926519d44e35961fcd2ed264ae17ae423330e16bba0508dd54",
+    "act_q01": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+    ],
+    "act_q99": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "per_task": {
+      "door-open-v3": {
+        "n_demos": 8,
+        "n_attempted_train_ids": 8,
+        "train_trial_ids": [
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "mean_ep_len": 78.38,
+        "total_frames": 627
+      },
+      "drawer-open-v3": {
+        "n_demos": 8,
+        "n_attempted_train_ids": 8,
+        "train_trial_ids": [
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "mean_ep_len": 90.5,
+        "total_frames": 724
+      },
+      "pick-place-v3": {
+        "n_demos": 8,
+        "n_attempted_train_ids": 8,
+        "train_trial_ids": [
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "mean_ep_len": 53.0,
+        "total_frames": 424
+      },
+      "basketball-v3": {
+        "n_demos": 8,
+        "n_attempted_train_ids": 8,
+        "train_trial_ids": [
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "mean_ep_len": 93.0,
+        "total_frames": 744
+      }
+    }
+  },
+  "step0_grad_audit": {
+    "per_arm": {
+      "arm0_vanilla_32d": {
+        "n_draws": 8,
+        "grad_signal_l2": 0.806509,
+        "ghost_noise_var_l2": 0.855486,
+        "ghost_noise_var_frac_pct": 52.944,
+        "mean_cos_to_expected_grad": 0.715462,
+        "min_cos_to_expected_grad": 0.678961
+      },
+      "arm1_veto1a_masked_loss": {
+        "n_draws": 8,
+        "grad_signal_l2": 4.966847,
+        "ghost_noise_var_l2": 4.755048,
+        "ghost_noise_var_frac_pct": 47.822,
+        "mean_cos_to_expected_grad": 0.74579,
+        "min_cos_to_expected_grad": 0.718189
+      },
+      "arm2a_veto1b_zeropad_masked": {
+        "n_draws": 2,
+        "grad_signal_l2": 9.278397,
+        "ghost_noise_var_l2": 0.0,
+        "ghost_noise_var_frac_pct": 0.0,
+        "mean_cos_to_expected_grad": 1.0,
+        "min_cos_to_expected_grad": 1.0
+      },
+      "arm2b_veto1c_rescaled_zeropad": {
+        "n_draws": 2,
+        "grad_signal_l2": 43.914168,
+        "ghost_noise_var_l2": 0.0,
+        "ghost_noise_var_frac_pct": 0.0,
+        "mean_cos_to_expected_grad": 1.0,
+        "min_cos_to_expected_grad": 1.0
+      },
+      "arm3_ours_isoshell_masked": {
+        "n_draws": 2,
+        "grad_signal_l2": 5.821556,
+        "ghost_noise_var_l2": 0.0,
+        "ghost_noise_var_frac_pct": 0.0,
+        "mean_cos_to_expected_grad": 1.0,
+        "min_cos_to_expected_grad": 1.0
+      }
+    },
+    "cos_vs_unbiased_masked_grad": {
+      "arm0_vanilla_32d": 0.893486,
+      "arm1_veto1a_masked_loss": 1.0,
+      "arm2a_veto1b_zeropad_masked": 0.542674,
+      "arm2b_veto1c_rescaled_zeropad": 0.257689,
+      "arm3_ours_isoshell_masked": 0.63439
+    }
+  },
+  "step0_zero_shot_eval": {
+    "n_episodes": 64,
+    "n_success": 0,
+    "pooled_sr_pct": 0.0,
+    "per_task_sr_pct": {
+      "door-open-v3": 0.0,
+      "drawer-open-v3": 0.0,
+      "pick-place-v3": 0.0,
+      "basketball-v3": 0.0
+    },
+    "mean_chunk_ms": 240.06,
+    "elapsed_s": 474.43,
+    "zero_real_noise": false,
+    "episodes": [
+      {
+        "ep_key": "door-open-v3::tid8",
+        "task": "door-open-v3",
+        "trial_id": 8,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid9",
+        "task": "door-open-v3",
+        "trial_id": 9,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid10",
+        "task": "door-open-v3",
+        "trial_id": 10,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid11",
+        "task": "door-open-v3",
+        "trial_id": 11,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid12",
+        "task": "door-open-v3",
+        "trial_id": 12,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid13",
+        "task": "door-open-v3",
+        "trial_id": 13,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid14",
+        "task": "door-open-v3",
+        "trial_id": 14,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid15",
+        "task": "door-open-v3",
+        "trial_id": 15,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid16",
+        "task": "door-open-v3",
+        "trial_id": 16,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid17",
+        "task": "door-open-v3",
+        "trial_id": 17,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid18",
+        "task": "door-open-v3",
+        "trial_id": 18,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid19",
+        "task": "door-open-v3",
+        "trial_id": 19,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid20",
+        "task": "door-open-v3",
+        "trial_id": 20,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid21",
+        "task": "door-open-v3",
+        "trial_id": 21,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid22",
+        "task": "door-open-v3",
+        "trial_id": 22,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "door-open-v3::tid23",
+        "task": "door-open-v3",
+        "trial_id": 23,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid8",
+        "task": "drawer-open-v3",
+        "trial_id": 8,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid9",
+        "task": "drawer-open-v3",
+        "trial_id": 9,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid10",
+        "task": "drawer-open-v3",
+        "trial_id": 10,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid11",
+        "task": "drawer-open-v3",
+        "trial_id": 11,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid12",
+        "task": "drawer-open-v3",
+        "trial_id": 12,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid13",
+        "task": "drawer-open-v3",
+        "trial_id": 13,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid14",
+        "task": "drawer-open-v3",
+        "trial_id": 14,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid15",
+        "task": "drawer-open-v3",
+        "trial_id": 15,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid16",
+        "task": "drawer-open-v3",
+        "trial_id": 16,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid17",
+        "task": "drawer-open-v3",
+        "trial_id": 17,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid18",
+        "task": "drawer-open-v3",
+        "trial_id": 18,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid19",
+        "task": "drawer-open-v3",
+        "trial_id": 19,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid20",
+        "task": "drawer-open-v3",
+        "trial_id": 20,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid21",
+        "task": "drawer-open-v3",
+        "trial_id": 21,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid22",
+        "task": "drawer-open-v3",
+        "trial_id": 22,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "drawer-open-v3::tid23",
+        "task": "drawer-open-v3",
+        "trial_id": 23,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid8",
+        "task": "pick-place-v3",
+        "trial_id": 8,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid9",
+        "task": "pick-place-v3",
+        "trial_id": 9,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid10",
+        "task": "pick-place-v3",
+        "trial_id": 10,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid11",
+        "task": "pick-place-v3",
+        "trial_id": 11,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid12",
+        "task": "pick-place-v3",
+        "trial_id": 12,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid13",
+        "task": "pick-place-v3",
+        "trial_id": 13,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid14",
+        "task": "pick-place-v3",
+        "trial_id": 14,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid15",
+        "task": "pick-place-v3",
+        "trial_id": 15,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid16",
+        "task": "pick-place-v3",
+        "trial_id": 16,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid17",
+        "task": "pick-place-v3",
+        "trial_id": 17,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid18",
+        "task": "pick-place-v3",
+        "trial_id": 18,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid19",
+        "task": "pick-place-v3",
+        "trial_id": 19,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid20",
+        "task": "pick-place-v3",
+        "trial_id": 20,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid21",
+        "task": "pick-place-v3",
+        "trial_id": 21,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid22",
+        "task": "pick-place-v3",
+        "trial_id": 22,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "pick-place-v3::tid23",
+        "task": "pick-place-v3",
+        "trial_id": 23,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid8",
+        "task": "basketball-v3",
+        "trial_id": 8,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid9",
+        "task": "basketball-v3",
+        "trial_id": 9,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid10",
+        "task": "basketball-v3",
+        "trial_id": 10,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid11",
+        "task": "basketball-v3",
+        "trial_id": 11,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid12",
+        "task": "basketball-v3",
+        "trial_id": 12,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid13",
+        "task": "basketball-v3",
+        "trial_id": 13,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid14",
+        "task": "basketball-v3",
+        "trial_id": 14,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid15",
+        "task": "basketball-v3",
+        "trial_id": 15,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid16",
+        "task": "basketball-v3",
+        "trial_id": 16,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid17",
+        "task": "basketball-v3",
+        "trial_id": 17,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid18",
+        "task": "basketball-v3",
+        "trial_id": 18,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid19",
+        "task": "basketball-v3",
+        "trial_id": 19,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid20",
+        "task": "basketball-v3",
+        "trial_id": 20,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid21",
+        "task": "basketball-v3",
+        "trial_id": 21,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid22",
+        "task": "basketball-v3",
+        "trial_id": 22,
+        "success": false,
+        "steps": 150
+      },
+      {
+        "ep_key": "basketball-v3::tid23",
+        "task": "basketball-v3",
+        "trial_id": 23,
+        "success": false,
+        "steps": 150
+      }
+    ]
+  },
+  "arm_results": {
+    "arm0_vanilla_32d": {
+      "arm_name": "arm0_vanilla_32d",
+      "elapsed_s": 3272.04,
+      "loss_history": [
+        {
+          "step": 1,
+          "lr": 5e-07,
+          "loss_total": 0.132964,
+          "loss_active_4d": 0.803812,
+          "grad_norm": 0.52011
+        },
+        {
+          "step": 50,
+          "lr": 2.5e-05,
+          "loss_total": 0.027866,
+          "loss_active_4d": 0.212653,
+          "grad_norm": 0.14379
+        },
+        {
+          "step": 100,
+          "lr": 2.454e-05,
+          "loss_total": 0.027651,
+          "loss_active_4d": 0.211441,
+          "grad_norm": 0.18171
+        },
+        {
+          "step": 150,
+          "lr": 2.321e-05,
+          "loss_total": 0.018069,
+          "loss_active_4d": 0.140652,
+          "grad_norm": 0.11732
+        },
+        {
+          "step": 200,
+          "lr": 2.112e-05,
+          "loss_total": 0.018934,
+          "loss_active_4d": 0.145829,
+          "grad_norm": 0.13655
+        },
+        {
+          "step": 250,
+          "lr": 1.842e-05,
+          "loss_total": 0.021084,
+          "loss_active_4d": 0.162103,
+          "grad_norm": 0.18335
+        },
+        {
+          "step": 300,
+          "lr": 1.535e-05,
+          "loss_total": 0.018629,
+          "loss_active_4d": 0.132016,
+          "grad_norm": 0.18437
+        },
+        {
+          "step": 350,
+          "lr": 1.215e-05,
+          "loss_total": 0.009999,
+          "loss_active_4d": 0.076889,
+          "grad_norm": 0.12063
+        },
+        {
+          "step": 400,
+          "lr": 9.08e-06,
+          "loss_total": 0.011782,
+          "loss_active_4d": 0.088579,
+          "grad_norm": 0.11295
+        },
+        {
+          "step": 450,
+          "lr": 6.38e-06,
+          "loss_total": 0.016923,
+          "loss_active_4d": 0.132214,
+          "grad_norm": 0.27229
+        },
+        {
+          "step": 500,
+          "lr": 4.29e-06,
+          "loss_total": 0.014261,
+          "loss_active_4d": 0.110296,
+          "grad_norm": 0.12272
+        },
+        {
+          "step": 550,
+          "lr": 2.96e-06,
+          "loss_total": 0.018209,
+          "loss_active_4d": 0.143891,
+          "grad_norm": 0.17116
+        },
+        {
+          "step": 600,
+          "lr": 2.5e-06,
+          "loss_total": 0.00877,
+          "loss_active_4d": 0.067823,
+          "grad_norm": 0.13941
+        }
+      ],
+      "weight_audit": {
+        "action_in_proj_ghost_energy_share_pct": 90.514,
+        "action_out_proj_ghost_energy_share_pct": 91.03,
+        "action_in_proj_active_l2": 0.014156,
+        "action_out_proj_active_l2": 0.02353,
+        "ghost_win_max_abs_drift": 0.0012978315353393555,
+        "ghost_wout_max_abs_drift": 0.002549454104155302
+      },
+      "ckpt_evals": {
+        "200": {
+          "n_episodes": 64,
+          "n_success": 23,
+          "pooled_sr_pct": 35.94,
+          "per_task_sr_pct": {
+            "door-open-v3": 93.75,
+            "drawer-open-v3": 50.0,
+            "pick-place-v3": 0.0,
+            "basketball-v3": 0.0
+          },
+          "mean_chunk_ms": 225.549,
+          "elapsed_s": 401.93,
+          "zero_real_noise": false,
+          "episodes": [
+            {
+              "ep_key": "door-open-v3::tid8",
+              "task": "door-open-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid9",
+              "task": "door-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 110
+            },
+            {
+              "ep_key": "door-open-v3::tid10",
+              "task": "door-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 94
+            },
+            {
+              "ep_key": "door-open-v3::tid11",
+              "task": "door-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 106
+            },
+            {
+              "ep_key": "door-open-v3::tid12",
+              "task": "door-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 139
+            },
+            {
+              "ep_key": "door-open-v3::tid13",
+              "task": "door-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 123
+            },
+            {
+              "ep_key": "door-open-v3::tid14",
+              "task": "door-open-v3",
+              "trial_id": 14,
+              "success": true,
+              "steps": 95
+            },
+            {
+              "ep_key": "door-open-v3::tid15",
+              "task": "door-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 132
+            },
+            {
+              "ep_key": "door-open-v3::tid16",
+              "task": "door-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 95
+            },
+            {
+              "ep_key": "door-open-v3::tid17",
+              "task": "door-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 126
+            },
+            {
+              "ep_key": "door-open-v3::tid18",
+              "task": "door-open-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 121
+            },
+            {
+              "ep_key": "door-open-v3::tid19",
+              "task": "door-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 103
+            },
+            {
+              "ep_key": "door-open-v3::tid20",
+              "task": "door-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 85
+            },
+            {
+              "ep_key": "door-open-v3::tid21",
+              "task": "door-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 97
+            },
+            {
+              "ep_key": "door-open-v3::tid22",
+              "task": "door-open-v3",
+              "trial_id": 22,
+              "success": true,
+              "steps": 84
+            },
+            {
+              "ep_key": "door-open-v3::tid23",
+              "task": "door-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 146
+            },
+            {
+              "ep_key": "drawer-open-v3::tid8",
+              "task": "drawer-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 122
+            },
+            {
+              "ep_key": "drawer-open-v3::tid9",
+              "task": "drawer-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "drawer-open-v3::tid10",
+              "task": "drawer-open-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid11",
+              "task": "drawer-open-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid12",
+              "task": "drawer-open-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid13",
+              "task": "drawer-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "drawer-open-v3::tid14",
+              "task": "drawer-open-v3",
+              "trial_id": 14,
+              "success": true,
+              "steps": 98
+            },
+            {
+              "ep_key": "drawer-open-v3::tid15",
+              "task": "drawer-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 102
+            },
+            {
+              "ep_key": "drawer-open-v3::tid16",
+              "task": "drawer-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 83
+            },
+            {
+              "ep_key": "drawer-open-v3::tid17",
+              "task": "drawer-open-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid18",
+              "task": "drawer-open-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid19",
+              "task": "drawer-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 125
+            },
+            {
+              "ep_key": "drawer-open-v3::tid20",
+              "task": "drawer-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 101
+            },
+            {
+              "ep_key": "drawer-open-v3::tid21",
+              "task": "drawer-open-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid22",
+              "task": "drawer-open-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid23",
+              "task": "drawer-open-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid8",
+              "task": "pick-place-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid9",
+              "task": "pick-place-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid10",
+              "task": "pick-place-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid11",
+              "task": "pick-place-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid12",
+              "task": "pick-place-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid13",
+              "task": "pick-place-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid14",
+              "task": "pick-place-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid15",
+              "task": "pick-place-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid16",
+              "task": "pick-place-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid17",
+              "task": "pick-place-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid18",
+              "task": "pick-place-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid19",
+              "task": "pick-place-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid20",
+              "task": "pick-place-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid21",
+              "task": "pick-place-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid22",
+              "task": "pick-place-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid23",
+              "task": "pick-place-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid8",
+              "task": "basketball-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid9",
+              "task": "basketball-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid10",
+              "task": "basketball-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid11",
+              "task": "basketball-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid12",
+              "task": "basketball-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid13",
+              "task": "basketball-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid14",
+              "task": "basketball-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid15",
+              "task": "basketball-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid16",
+              "task": "basketball-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid17",
+              "task": "basketball-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid18",
+              "task": "basketball-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid19",
+              "task": "basketball-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid20",
+              "task": "basketball-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid21",
+              "task": "basketball-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid22",
+              "task": "basketball-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid23",
+              "task": "basketball-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            }
+          ]
+        },
+        "400": {
+          "n_episodes": 64,
+          "n_success": 29,
+          "pooled_sr_pct": 45.31,
+          "per_task_sr_pct": {
+            "door-open-v3": 81.25,
+            "drawer-open-v3": 93.75,
+            "pick-place-v3": 6.25,
+            "basketball-v3": 0.0
+          },
+          "mean_chunk_ms": 226.025,
+          "elapsed_s": 371.95,
+          "zero_real_noise": false,
+          "episodes": [
+            {
+              "ep_key": "door-open-v3::tid8",
+              "task": "door-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 77
+            },
+            {
+              "ep_key": "door-open-v3::tid9",
+              "task": "door-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 96
+            },
+            {
+              "ep_key": "door-open-v3::tid10",
+              "task": "door-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "door-open-v3::tid11",
+              "task": "door-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 77
+            },
+            {
+              "ep_key": "door-open-v3::tid12",
+              "task": "door-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 88
+            },
+            {
+              "ep_key": "door-open-v3::tid13",
+              "task": "door-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 92
+            },
+            {
+              "ep_key": "door-open-v3::tid14",
+              "task": "door-open-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid15",
+              "task": "door-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 97
+            },
+            {
+              "ep_key": "door-open-v3::tid16",
+              "task": "door-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 76
+            },
+            {
+              "ep_key": "door-open-v3::tid17",
+              "task": "door-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 102
+            },
+            {
+              "ep_key": "door-open-v3::tid18",
+              "task": "door-open-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid19",
+              "task": "door-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 107
+            },
+            {
+              "ep_key": "door-open-v3::tid20",
+              "task": "door-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 83
+            },
+            {
+              "ep_key": "door-open-v3::tid21",
+              "task": "door-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 86
+            },
+            {
+              "ep_key": "door-open-v3::tid22",
+              "task": "door-open-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid23",
+              "task": "door-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 97
+            },
+            {
+              "ep_key": "drawer-open-v3::tid8",
+              "task": "drawer-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 95
+            },
+            {
+              "ep_key": "drawer-open-v3::tid9",
+              "task": "drawer-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 88
+            },
+            {
+              "ep_key": "drawer-open-v3::tid10",
+              "task": "drawer-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 99
+            },
+            {
+              "ep_key": "drawer-open-v3::tid11",
+              "task": "drawer-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 105
+            },
+            {
+              "ep_key": "drawer-open-v3::tid12",
+              "task": "drawer-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 95
+            },
+            {
+              "ep_key": "drawer-open-v3::tid13",
+              "task": "drawer-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 85
+            },
+            {
+              "ep_key": "drawer-open-v3::tid14",
+              "task": "drawer-open-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid15",
+              "task": "drawer-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 113
+            },
+            {
+              "ep_key": "drawer-open-v3::tid16",
+              "task": "drawer-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 86
+            },
+            {
+              "ep_key": "drawer-open-v3::tid17",
+              "task": "drawer-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 97
+            },
+            {
+              "ep_key": "drawer-open-v3::tid18",
+              "task": "drawer-open-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 119
+            },
+            {
+              "ep_key": "drawer-open-v3::tid19",
+              "task": "drawer-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 85
+            },
+            {
+              "ep_key": "drawer-open-v3::tid20",
+              "task": "drawer-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 105
+            },
+            {
+              "ep_key": "drawer-open-v3::tid21",
+              "task": "drawer-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "drawer-open-v3::tid22",
+              "task": "drawer-open-v3",
+              "trial_id": 22,
+              "success": true,
+              "steps": 103
+            },
+            {
+              "ep_key": "drawer-open-v3::tid23",
+              "task": "drawer-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 92
+            },
+            {
+              "ep_key": "pick-place-v3::tid8",
+              "task": "pick-place-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid9",
+              "task": "pick-place-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid10",
+              "task": "pick-place-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid11",
+              "task": "pick-place-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid12",
+              "task": "pick-place-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid13",
+              "task": "pick-place-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid14",
+              "task": "pick-place-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid15",
+              "task": "pick-place-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid16",
+              "task": "pick-place-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid17",
+              "task": "pick-place-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid18",
+              "task": "pick-place-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 51
+            },
+            {
+              "ep_key": "pick-place-v3::tid19",
+              "task": "pick-place-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid20",
+              "task": "pick-place-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid21",
+              "task": "pick-place-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid22",
+              "task": "pick-place-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid23",
+              "task": "pick-place-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid8",
+              "task": "basketball-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid9",
+              "task": "basketball-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid10",
+              "task": "basketball-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid11",
+              "task": "basketball-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid12",
+              "task": "basketball-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid13",
+              "task": "basketball-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid14",
+              "task": "basketball-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid15",
+              "task": "basketball-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid16",
+              "task": "basketball-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid17",
+              "task": "basketball-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid18",
+              "task": "basketball-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid19",
+              "task": "basketball-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid20",
+              "task": "basketball-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid21",
+              "task": "basketball-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid22",
+              "task": "basketball-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid23",
+              "task": "basketball-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            }
+          ]
+        },
+        "600": {
+          "n_episodes": 64,
+          "n_success": 36,
+          "pooled_sr_pct": 56.25,
+          "per_task_sr_pct": {
+            "door-open-v3": 100.0,
+            "drawer-open-v3": 100.0,
+            "pick-place-v3": 12.5,
+            "basketball-v3": 12.5
+          },
+          "mean_chunk_ms": 225.678,
+          "elapsed_s": 342.95,
+          "zero_real_noise": false,
+          "episodes": [
+            {
+              "ep_key": "door-open-v3::tid8",
+              "task": "door-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 83
+            },
+            {
+              "ep_key": "door-open-v3::tid9",
+              "task": "door-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 91
+            },
+            {
+              "ep_key": "door-open-v3::tid10",
+              "task": "door-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 78
+            },
+            {
+              "ep_key": "door-open-v3::tid11",
+              "task": "door-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 72
+            },
+            {
+              "ep_key": "door-open-v3::tid12",
+              "task": "door-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 98
+            },
+            {
+              "ep_key": "door-open-v3::tid13",
+              "task": "door-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "door-open-v3::tid14",
+              "task": "door-open-v3",
+              "trial_id": 14,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "door-open-v3::tid15",
+              "task": "door-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 92
+            },
+            {
+              "ep_key": "door-open-v3::tid16",
+              "task": "door-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 79
+            },
+            {
+              "ep_key": "door-open-v3::tid17",
+              "task": "door-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 86
+            },
+            {
+              "ep_key": "door-open-v3::tid18",
+              "task": "door-open-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "door-open-v3::tid19",
+              "task": "door-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 98
+            },
+            {
+              "ep_key": "door-open-v3::tid20",
+              "task": "door-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 76
+            },
+            {
+              "ep_key": "door-open-v3::tid21",
+              "task": "door-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 80
+            },
+            {
+              "ep_key": "door-open-v3::tid22",
+              "task": "door-open-v3",
+              "trial_id": 22,
+              "success": true,
+              "steps": 83
+            },
+            {
+              "ep_key": "door-open-v3::tid23",
+              "task": "door-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 100
+            },
+            {
+              "ep_key": "drawer-open-v3::tid8",
+              "task": "drawer-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 86
+            },
+            {
+              "ep_key": "drawer-open-v3::tid9",
+              "task": "drawer-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 81
+            },
+            {
+              "ep_key": "drawer-open-v3::tid10",
+              "task": "drawer-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 83
+            },
+            {
+              "ep_key": "drawer-open-v3::tid11",
+              "task": "drawer-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 88
+            },
+            {
+              "ep_key": "drawer-open-v3::tid12",
+              "task": "drawer-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 91
+            },
+            {
+              "ep_key": "drawer-open-v3::tid13",
+              "task": "drawer-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 80
+            },
+            {
+              "ep_key": "drawer-open-v3::tid14",
+              "task": "drawer-open-v3",
+              "trial_id": 14,
+              "success": true,
+              "steps": 94
+            },
+            {
+              "ep_key": "drawer-open-v3::tid15",
+              "task": "drawer-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 91
+            },
+            {
+              "ep_key": "drawer-open-v3::tid16",
+              "task": "drawer-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 81
+            },
+            {
+              "ep_key": "drawer-open-v3::tid17",
+              "task": "drawer-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 100
+            },
+            {
+              "ep_key": "drawer-open-v3::tid18",
+              "task": "drawer-open-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 89
+            },
+            {
+              "ep_key": "drawer-open-v3::tid19",
+              "task": "drawer-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "drawer-open-v3::tid20",
+              "task": "drawer-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 100
+            },
+            {
+              "ep_key": "drawer-open-v3::tid21",
+              "task": "drawer-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 83
+            },
+            {
+              "ep_key": "drawer-open-v3::tid22",
+              "task": "drawer-open-v3",
+              "trial_id": 22,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "drawer-open-v3::tid23",
+              "task": "drawer-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 86
+            },
+            {
+              "ep_key": "pick-place-v3::tid8",
+              "task": "pick-place-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid9",
+              "task": "pick-place-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid10",
+              "task": "pick-place-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid11",
+              "task": "pick-place-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid12",
+              "task": "pick-place-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid13",
+              "task": "pick-place-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid14",
+              "task": "pick-place-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid15",
+              "task": "pick-place-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid16",
+              "task": "pick-place-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid17",
+              "task": "pick-place-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid18",
+              "task": "pick-place-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 51
+            },
+            {
+              "ep_key": "pick-place-v3::tid19",
+              "task": "pick-place-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid20",
+              "task": "pick-place-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid21",
+              "task": "pick-place-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid22",
+              "task": "pick-place-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid23",
+              "task": "pick-place-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 45
+            },
+            {
+              "ep_key": "basketball-v3::tid8",
+              "task": "basketball-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid9",
+              "task": "basketball-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid10",
+              "task": "basketball-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid11",
+              "task": "basketball-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid12",
+              "task": "basketball-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid13",
+              "task": "basketball-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid14",
+              "task": "basketball-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid15",
+              "task": "basketball-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid16",
+              "task": "basketball-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid17",
+              "task": "basketball-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid18",
+              "task": "basketball-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid19",
+              "task": "basketball-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "basketball-v3::tid20",
+              "task": "basketball-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid21",
+              "task": "basketball-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid22",
+              "task": "basketball-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid23",
+              "task": "basketball-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 104
+            }
+          ]
+        }
+      },
+      "final_z0_diag_eval": {
+        "n_episodes": 64,
+        "n_success": 34,
+        "pooled_sr_pct": 53.12,
+        "per_task_sr_pct": {
+          "door-open-v3": 100.0,
+          "drawer-open-v3": 93.75,
+          "pick-place-v3": 12.5,
+          "basketball-v3": 6.25
+        },
+        "mean_chunk_ms": 226.832,
+        "elapsed_s": 349.17,
+        "zero_real_noise": true,
+        "episodes": [
+          {
+            "ep_key": "door-open-v3::tid8",
+            "task": "door-open-v3",
+            "trial_id": 8,
+            "success": true,
+            "steps": 73
+          },
+          {
+            "ep_key": "door-open-v3::tid9",
+            "task": "door-open-v3",
+            "trial_id": 9,
+            "success": true,
+            "steps": 82
+          },
+          {
+            "ep_key": "door-open-v3::tid10",
+            "task": "door-open-v3",
+            "trial_id": 10,
+            "success": true,
+            "steps": 73
+          },
+          {
+            "ep_key": "door-open-v3::tid11",
+            "task": "door-open-v3",
+            "trial_id": 11,
+            "success": true,
+            "steps": 74
+          },
+          {
+            "ep_key": "door-open-v3::tid12",
+            "task": "door-open-v3",
+            "trial_id": 12,
+            "success": true,
+            "steps": 81
+          },
+          {
+            "ep_key": "door-open-v3::tid13",
+            "task": "door-open-v3",
+            "trial_id": 13,
+            "success": true,
+            "steps": 92
+          },
+          {
+            "ep_key": "door-open-v3::tid14",
+            "task": "door-open-v3",
+            "trial_id": 14,
+            "success": true,
+            "steps": 86
+          },
+          {
+            "ep_key": "door-open-v3::tid15",
+            "task": "door-open-v3",
+            "trial_id": 15,
+            "success": true,
+            "steps": 97
+          },
+          {
+            "ep_key": "door-open-v3::tid16",
+            "task": "door-open-v3",
+            "trial_id": 16,
+            "success": true,
+            "steps": 83
+          },
+          {
+            "ep_key": "door-open-v3::tid17",
+            "task": "door-open-v3",
+            "trial_id": 17,
+            "success": true,
+            "steps": 77
+          },
+          {
+            "ep_key": "door-open-v3::tid18",
+            "task": "door-open-v3",
+            "trial_id": 18,
+            "success": true,
+            "steps": 96
+          },
+          {
+            "ep_key": "door-open-v3::tid19",
+            "task": "door-open-v3",
+            "trial_id": 19,
+            "success": true,
+            "steps": 92
+          },
+          {
+            "ep_key": "door-open-v3::tid20",
+            "task": "door-open-v3",
+            "trial_id": 20,
+            "success": true,
+            "steps": 93
+          },
+          {
+            "ep_key": "door-open-v3::tid21",
+            "task": "door-open-v3",
+            "trial_id": 21,
+            "success": true,
+            "steps": 81
+          },
+          {
+            "ep_key": "door-open-v3::tid22",
+            "task": "door-open-v3",
+            "trial_id": 22,
+            "success": true,
+            "steps": 80
+          },
+          {
+            "ep_key": "door-open-v3::tid23",
+            "task": "door-open-v3",
+            "trial_id": 23,
+            "success": true,
+            "steps": 83
+          },
+          {
+            "ep_key": "drawer-open-v3::tid8",
+            "task": "drawer-open-v3",
+            "trial_id": 8,
+            "success": true,
+            "steps": 88
+          },
+          {
+            "ep_key": "drawer-open-v3::tid9",
+            "task": "drawer-open-v3",
+            "trial_id": 9,
+            "success": true,
+            "steps": 91
+          },
+          {
+            "ep_key": "drawer-open-v3::tid10",
+            "task": "drawer-open-v3",
+            "trial_id": 10,
+            "success": true,
+            "steps": 84
+          },
+          {
+            "ep_key": "drawer-open-v3::tid11",
+            "task": "drawer-open-v3",
+            "trial_id": 11,
+            "success": true,
+            "steps": 85
+          },
+          {
+            "ep_key": "drawer-open-v3::tid12",
+            "task": "drawer-open-v3",
+            "trial_id": 12,
+            "success": true,
+            "steps": 92
+          },
+          {
+            "ep_key": "drawer-open-v3::tid13",
+            "task": "drawer-open-v3",
+            "trial_id": 13,
+            "success": true,
+            "steps": 86
+          },
+          {
+            "ep_key": "drawer-open-v3::tid14",
+            "task": "drawer-open-v3",
+            "trial_id": 14,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "drawer-open-v3::tid15",
+            "task": "drawer-open-v3",
+            "trial_id": 15,
+            "success": true,
+            "steps": 90
+          },
+          {
+            "ep_key": "drawer-open-v3::tid16",
+            "task": "drawer-open-v3",
+            "trial_id": 16,
+            "success": true,
+            "steps": 83
+          },
+          {
+            "ep_key": "drawer-open-v3::tid17",
+            "task": "drawer-open-v3",
+            "trial_id": 17,
+            "success": true,
+            "steps": 93
+          },
+          {
+            "ep_key": "drawer-open-v3::tid18",
+            "task": "drawer-open-v3",
+            "trial_id": 18,
+            "success": true,
+            "steps": 120
+          },
+          {
+            "ep_key": "drawer-open-v3::tid19",
+            "task": "drawer-open-v3",
+            "trial_id": 19,
+            "success": true,
+            "steps": 89
+          },
+          {
+            "ep_key": "drawer-open-v3::tid20",
+            "task": "drawer-open-v3",
+            "trial_id": 20,
+            "success": true,
+            "steps": 104
+          },
+          {
+            "ep_key": "drawer-open-v3::tid21",
+            "task": "drawer-open-v3",
+            "trial_id": 21,
+            "success": true,
+            "steps": 90
+          },
+          {
+            "ep_key": "drawer-open-v3::tid22",
+            "task": "drawer-open-v3",
+            "trial_id": 22,
+            "success": true,
+            "steps": 87
+          },
+          {
+            "ep_key": "drawer-open-v3::tid23",
+            "task": "drawer-open-v3",
+            "trial_id": 23,
+            "success": true,
+            "steps": 87
+          },
+          {
+            "ep_key": "pick-place-v3::tid8",
+            "task": "pick-place-v3",
+            "trial_id": 8,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid9",
+            "task": "pick-place-v3",
+            "trial_id": 9,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid10",
+            "task": "pick-place-v3",
+            "trial_id": 10,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid11",
+            "task": "pick-place-v3",
+            "trial_id": 11,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid12",
+            "task": "pick-place-v3",
+            "trial_id": 12,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid13",
+            "task": "pick-place-v3",
+            "trial_id": 13,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid14",
+            "task": "pick-place-v3",
+            "trial_id": 14,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid15",
+            "task": "pick-place-v3",
+            "trial_id": 15,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid16",
+            "task": "pick-place-v3",
+            "trial_id": 16,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid17",
+            "task": "pick-place-v3",
+            "trial_id": 17,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid18",
+            "task": "pick-place-v3",
+            "trial_id": 18,
+            "success": true,
+            "steps": 52
+          },
+          {
+            "ep_key": "pick-place-v3::tid19",
+            "task": "pick-place-v3",
+            "trial_id": 19,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid20",
+            "task": "pick-place-v3",
+            "trial_id": 20,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid21",
+            "task": "pick-place-v3",
+            "trial_id": 21,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid22",
+            "task": "pick-place-v3",
+            "trial_id": 22,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid23",
+            "task": "pick-place-v3",
+            "trial_id": 23,
+            "success": true,
+            "steps": 50
+          },
+          {
+            "ep_key": "basketball-v3::tid8",
+            "task": "basketball-v3",
+            "trial_id": 8,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid9",
+            "task": "basketball-v3",
+            "trial_id": 9,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid10",
+            "task": "basketball-v3",
+            "trial_id": 10,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid11",
+            "task": "basketball-v3",
+            "trial_id": 11,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid12",
+            "task": "basketball-v3",
+            "trial_id": 12,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid13",
+            "task": "basketball-v3",
+            "trial_id": 13,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid14",
+            "task": "basketball-v3",
+            "trial_id": 14,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid15",
+            "task": "basketball-v3",
+            "trial_id": 15,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid16",
+            "task": "basketball-v3",
+            "trial_id": 16,
+            "success": true,
+            "steps": 82
+          },
+          {
+            "ep_key": "basketball-v3::tid17",
+            "task": "basketball-v3",
+            "trial_id": 17,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid18",
+            "task": "basketball-v3",
+            "trial_id": 18,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid19",
+            "task": "basketball-v3",
+            "trial_id": 19,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid20",
+            "task": "basketball-v3",
+            "trial_id": 20,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid21",
+            "task": "basketball-v3",
+            "trial_id": 21,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid22",
+            "task": "basketball-v3",
+            "trial_id": 22,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid23",
+            "task": "basketball-v3",
+            "trial_id": 23,
+            "success": false,
+            "steps": 150
+          }
+        ]
+      }
+    },
+    "arm3_ours_isoshell_masked": {
+      "arm_name": "arm3_ours_isoshell_masked",
+      "elapsed_s": 3219.58,
+      "loss_history": [
+        {
+          "step": 1,
+          "lr": 5e-07,
+          "loss_total": 0.766982,
+          "loss_active_4d": 0.766982,
+          "grad_norm": 2.07703
+        },
+        {
+          "step": 50,
+          "lr": 2.5e-05,
+          "loss_total": 0.201025,
+          "loss_active_4d": 0.201025,
+          "grad_norm": 1.37811
+        },
+        {
+          "step": 100,
+          "lr": 2.454e-05,
+          "loss_total": 0.184853,
+          "loss_active_4d": 0.184853,
+          "grad_norm": 1.11125
+        },
+        {
+          "step": 150,
+          "lr": 2.321e-05,
+          "loss_total": 0.146337,
+          "loss_active_4d": 0.146337,
+          "grad_norm": 1.18568
+        },
+        {
+          "step": 200,
+          "lr": 2.112e-05,
+          "loss_total": 0.136973,
+          "loss_active_4d": 0.136973,
+          "grad_norm": 1.26068
+        },
+        {
+          "step": 250,
+          "lr": 1.842e-05,
+          "loss_total": 0.145499,
+          "loss_active_4d": 0.145499,
+          "grad_norm": 1.23919
+        },
+        {
+          "step": 300,
+          "lr": 1.535e-05,
+          "loss_total": 0.114487,
+          "loss_active_4d": 0.114487,
+          "grad_norm": 1.14949
+        },
+        {
+          "step": 350,
+          "lr": 1.215e-05,
+          "loss_total": 0.066473,
+          "loss_active_4d": 0.066473,
+          "grad_norm": 0.99157
+        },
+        {
+          "step": 400,
+          "lr": 9.08e-06,
+          "loss_total": 0.076722,
+          "loss_active_4d": 0.076722,
+          "grad_norm": 0.91993
+        },
+        {
+          "step": 450,
+          "lr": 6.38e-06,
+          "loss_total": 0.09675,
+          "loss_active_4d": 0.09675,
+          "grad_norm": 1.68457
+        },
+        {
+          "step": 500,
+          "lr": 4.29e-06,
+          "loss_total": 0.094062,
+          "loss_active_4d": 0.094062,
+          "grad_norm": 0.86757
+        },
+        {
+          "step": 550,
+          "lr": 2.96e-06,
+          "loss_total": 0.130341,
+          "loss_active_4d": 0.130341,
+          "grad_norm": 1.36734
+        },
+        {
+          "step": 600,
+          "lr": 2.5e-06,
+          "loss_total": 0.061901,
+          "loss_active_4d": 0.061901,
+          "grad_norm": 1.17306
+        }
+      ],
+      "weight_audit": {
+        "action_in_proj_ghost_energy_share_pct": 0.0,
+        "action_out_proj_ghost_energy_share_pct": 0.0,
+        "action_in_proj_active_l2": 0.019558,
+        "action_out_proj_active_l2": 0.020054,
+        "ghost_win_max_abs_drift": 0.0,
+        "ghost_wout_max_abs_drift": 0.0
+      },
+      "ckpt_evals": {
+        "200": {
+          "n_episodes": 64,
+          "n_success": 22,
+          "pooled_sr_pct": 34.38,
+          "per_task_sr_pct": {
+            "door-open-v3": 56.25,
+            "drawer-open-v3": 75.0,
+            "pick-place-v3": 0.0,
+            "basketball-v3": 6.25
+          },
+          "mean_chunk_ms": 227.106,
+          "elapsed_s": 402.3,
+          "zero_real_noise": false,
+          "episodes": [
+            {
+              "ep_key": "door-open-v3::tid8",
+              "task": "door-open-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid9",
+              "task": "door-open-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid10",
+              "task": "door-open-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid11",
+              "task": "door-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 130
+            },
+            {
+              "ep_key": "door-open-v3::tid12",
+              "task": "door-open-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid13",
+              "task": "door-open-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid14",
+              "task": "door-open-v3",
+              "trial_id": 14,
+              "success": true,
+              "steps": 113
+            },
+            {
+              "ep_key": "door-open-v3::tid15",
+              "task": "door-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 118
+            },
+            {
+              "ep_key": "door-open-v3::tid16",
+              "task": "door-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 78
+            },
+            {
+              "ep_key": "door-open-v3::tid17",
+              "task": "door-open-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid18",
+              "task": "door-open-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 124
+            },
+            {
+              "ep_key": "door-open-v3::tid19",
+              "task": "door-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 111
+            },
+            {
+              "ep_key": "door-open-v3::tid20",
+              "task": "door-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 89
+            },
+            {
+              "ep_key": "door-open-v3::tid21",
+              "task": "door-open-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid22",
+              "task": "door-open-v3",
+              "trial_id": 22,
+              "success": true,
+              "steps": 85
+            },
+            {
+              "ep_key": "door-open-v3::tid23",
+              "task": "door-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 139
+            },
+            {
+              "ep_key": "drawer-open-v3::tid8",
+              "task": "drawer-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 123
+            },
+            {
+              "ep_key": "drawer-open-v3::tid9",
+              "task": "drawer-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "drawer-open-v3::tid10",
+              "task": "drawer-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 97
+            },
+            {
+              "ep_key": "drawer-open-v3::tid11",
+              "task": "drawer-open-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid12",
+              "task": "drawer-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 145
+            },
+            {
+              "ep_key": "drawer-open-v3::tid13",
+              "task": "drawer-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 81
+            },
+            {
+              "ep_key": "drawer-open-v3::tid14",
+              "task": "drawer-open-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid15",
+              "task": "drawer-open-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid16",
+              "task": "drawer-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 84
+            },
+            {
+              "ep_key": "drawer-open-v3::tid17",
+              "task": "drawer-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 88
+            },
+            {
+              "ep_key": "drawer-open-v3::tid18",
+              "task": "drawer-open-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 103
+            },
+            {
+              "ep_key": "drawer-open-v3::tid19",
+              "task": "drawer-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 97
+            },
+            {
+              "ep_key": "drawer-open-v3::tid20",
+              "task": "drawer-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 96
+            },
+            {
+              "ep_key": "drawer-open-v3::tid21",
+              "task": "drawer-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 86
+            },
+            {
+              "ep_key": "drawer-open-v3::tid22",
+              "task": "drawer-open-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid23",
+              "task": "drawer-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 103
+            },
+            {
+              "ep_key": "pick-place-v3::tid8",
+              "task": "pick-place-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid9",
+              "task": "pick-place-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid10",
+              "task": "pick-place-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid11",
+              "task": "pick-place-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid12",
+              "task": "pick-place-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid13",
+              "task": "pick-place-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid14",
+              "task": "pick-place-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid15",
+              "task": "pick-place-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid16",
+              "task": "pick-place-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid17",
+              "task": "pick-place-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid18",
+              "task": "pick-place-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid19",
+              "task": "pick-place-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid20",
+              "task": "pick-place-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid21",
+              "task": "pick-place-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid22",
+              "task": "pick-place-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid23",
+              "task": "pick-place-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid8",
+              "task": "basketball-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid9",
+              "task": "basketball-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid10",
+              "task": "basketball-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid11",
+              "task": "basketball-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid12",
+              "task": "basketball-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid13",
+              "task": "basketball-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid14",
+              "task": "basketball-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid15",
+              "task": "basketball-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid16",
+              "task": "basketball-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid17",
+              "task": "basketball-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid18",
+              "task": "basketball-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid19",
+              "task": "basketball-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 83
+            },
+            {
+              "ep_key": "basketball-v3::tid20",
+              "task": "basketball-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid21",
+              "task": "basketball-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid22",
+              "task": "basketball-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid23",
+              "task": "basketball-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            }
+          ]
+        },
+        "400": {
+          "n_episodes": 64,
+          "n_success": 28,
+          "pooled_sr_pct": 43.75,
+          "per_task_sr_pct": {
+            "door-open-v3": 75.0,
+            "drawer-open-v3": 93.75,
+            "pick-place-v3": 0.0,
+            "basketball-v3": 6.25
+          },
+          "mean_chunk_ms": 224.899,
+          "elapsed_s": 371.12,
+          "zero_real_noise": false,
+          "episodes": [
+            {
+              "ep_key": "door-open-v3::tid8",
+              "task": "door-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 84
+            },
+            {
+              "ep_key": "door-open-v3::tid9",
+              "task": "door-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 98
+            },
+            {
+              "ep_key": "door-open-v3::tid10",
+              "task": "door-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 79
+            },
+            {
+              "ep_key": "door-open-v3::tid11",
+              "task": "door-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 79
+            },
+            {
+              "ep_key": "door-open-v3::tid12",
+              "task": "door-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 86
+            },
+            {
+              "ep_key": "door-open-v3::tid13",
+              "task": "door-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "door-open-v3::tid14",
+              "task": "door-open-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid15",
+              "task": "door-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 88
+            },
+            {
+              "ep_key": "door-open-v3::tid16",
+              "task": "door-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 81
+            },
+            {
+              "ep_key": "door-open-v3::tid17",
+              "task": "door-open-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid18",
+              "task": "door-open-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid19",
+              "task": "door-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "door-open-v3::tid20",
+              "task": "door-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 79
+            },
+            {
+              "ep_key": "door-open-v3::tid21",
+              "task": "door-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "door-open-v3::tid22",
+              "task": "door-open-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid23",
+              "task": "door-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "drawer-open-v3::tid8",
+              "task": "drawer-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 107
+            },
+            {
+              "ep_key": "drawer-open-v3::tid9",
+              "task": "drawer-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 95
+            },
+            {
+              "ep_key": "drawer-open-v3::tid10",
+              "task": "drawer-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 85
+            },
+            {
+              "ep_key": "drawer-open-v3::tid11",
+              "task": "drawer-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 89
+            },
+            {
+              "ep_key": "drawer-open-v3::tid12",
+              "task": "drawer-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 128
+            },
+            {
+              "ep_key": "drawer-open-v3::tid13",
+              "task": "drawer-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 88
+            },
+            {
+              "ep_key": "drawer-open-v3::tid14",
+              "task": "drawer-open-v3",
+              "trial_id": 14,
+              "success": true,
+              "steps": 97
+            },
+            {
+              "ep_key": "drawer-open-v3::tid15",
+              "task": "drawer-open-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "drawer-open-v3::tid16",
+              "task": "drawer-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 90
+            },
+            {
+              "ep_key": "drawer-open-v3::tid17",
+              "task": "drawer-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 96
+            },
+            {
+              "ep_key": "drawer-open-v3::tid18",
+              "task": "drawer-open-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 80
+            },
+            {
+              "ep_key": "drawer-open-v3::tid19",
+              "task": "drawer-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 93
+            },
+            {
+              "ep_key": "drawer-open-v3::tid20",
+              "task": "drawer-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 96
+            },
+            {
+              "ep_key": "drawer-open-v3::tid21",
+              "task": "drawer-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "drawer-open-v3::tid22",
+              "task": "drawer-open-v3",
+              "trial_id": 22,
+              "success": true,
+              "steps": 90
+            },
+            {
+              "ep_key": "drawer-open-v3::tid23",
+              "task": "drawer-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 91
+            },
+            {
+              "ep_key": "pick-place-v3::tid8",
+              "task": "pick-place-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid9",
+              "task": "pick-place-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid10",
+              "task": "pick-place-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid11",
+              "task": "pick-place-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid12",
+              "task": "pick-place-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid13",
+              "task": "pick-place-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid14",
+              "task": "pick-place-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid15",
+              "task": "pick-place-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid16",
+              "task": "pick-place-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid17",
+              "task": "pick-place-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid18",
+              "task": "pick-place-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid19",
+              "task": "pick-place-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid20",
+              "task": "pick-place-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid21",
+              "task": "pick-place-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid22",
+              "task": "pick-place-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid23",
+              "task": "pick-place-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid8",
+              "task": "basketball-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid9",
+              "task": "basketball-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid10",
+              "task": "basketball-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid11",
+              "task": "basketball-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid12",
+              "task": "basketball-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid13",
+              "task": "basketball-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid14",
+              "task": "basketball-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid15",
+              "task": "basketball-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid16",
+              "task": "basketball-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 123
+            },
+            {
+              "ep_key": "basketball-v3::tid17",
+              "task": "basketball-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid18",
+              "task": "basketball-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid19",
+              "task": "basketball-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid20",
+              "task": "basketball-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid21",
+              "task": "basketball-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid22",
+              "task": "basketball-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid23",
+              "task": "basketball-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            }
+          ]
+        },
+        "600": {
+          "n_episodes": 64,
+          "n_success": 31,
+          "pooled_sr_pct": 48.44,
+          "per_task_sr_pct": {
+            "door-open-v3": 81.25,
+            "drawer-open-v3": 100.0,
+            "pick-place-v3": 12.5,
+            "basketball-v3": 0.0
+          },
+          "mean_chunk_ms": 224.745,
+          "elapsed_s": 352.36,
+          "zero_real_noise": false,
+          "episodes": [
+            {
+              "ep_key": "door-open-v3::tid8",
+              "task": "door-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 76
+            },
+            {
+              "ep_key": "door-open-v3::tid9",
+              "task": "door-open-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid10",
+              "task": "door-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 73
+            },
+            {
+              "ep_key": "door-open-v3::tid11",
+              "task": "door-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 73
+            },
+            {
+              "ep_key": "door-open-v3::tid12",
+              "task": "door-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 84
+            },
+            {
+              "ep_key": "door-open-v3::tid13",
+              "task": "door-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 89
+            },
+            {
+              "ep_key": "door-open-v3::tid14",
+              "task": "door-open-v3",
+              "trial_id": 14,
+              "success": true,
+              "steps": 90
+            },
+            {
+              "ep_key": "door-open-v3::tid15",
+              "task": "door-open-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid16",
+              "task": "door-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 73
+            },
+            {
+              "ep_key": "door-open-v3::tid17",
+              "task": "door-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 85
+            },
+            {
+              "ep_key": "door-open-v3::tid18",
+              "task": "door-open-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "door-open-v3::tid19",
+              "task": "door-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 95
+            },
+            {
+              "ep_key": "door-open-v3::tid20",
+              "task": "door-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 75
+            },
+            {
+              "ep_key": "door-open-v3::tid21",
+              "task": "door-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 82
+            },
+            {
+              "ep_key": "door-open-v3::tid22",
+              "task": "door-open-v3",
+              "trial_id": 22,
+              "success": true,
+              "steps": 82
+            },
+            {
+              "ep_key": "door-open-v3::tid23",
+              "task": "door-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 92
+            },
+            {
+              "ep_key": "drawer-open-v3::tid8",
+              "task": "drawer-open-v3",
+              "trial_id": 8,
+              "success": true,
+              "steps": 86
+            },
+            {
+              "ep_key": "drawer-open-v3::tid9",
+              "task": "drawer-open-v3",
+              "trial_id": 9,
+              "success": true,
+              "steps": 87
+            },
+            {
+              "ep_key": "drawer-open-v3::tid10",
+              "task": "drawer-open-v3",
+              "trial_id": 10,
+              "success": true,
+              "steps": 85
+            },
+            {
+              "ep_key": "drawer-open-v3::tid11",
+              "task": "drawer-open-v3",
+              "trial_id": 11,
+              "success": true,
+              "steps": 76
+            },
+            {
+              "ep_key": "drawer-open-v3::tid12",
+              "task": "drawer-open-v3",
+              "trial_id": 12,
+              "success": true,
+              "steps": 85
+            },
+            {
+              "ep_key": "drawer-open-v3::tid13",
+              "task": "drawer-open-v3",
+              "trial_id": 13,
+              "success": true,
+              "steps": 78
+            },
+            {
+              "ep_key": "drawer-open-v3::tid14",
+              "task": "drawer-open-v3",
+              "trial_id": 14,
+              "success": true,
+              "steps": 109
+            },
+            {
+              "ep_key": "drawer-open-v3::tid15",
+              "task": "drawer-open-v3",
+              "trial_id": 15,
+              "success": true,
+              "steps": 89
+            },
+            {
+              "ep_key": "drawer-open-v3::tid16",
+              "task": "drawer-open-v3",
+              "trial_id": 16,
+              "success": true,
+              "steps": 91
+            },
+            {
+              "ep_key": "drawer-open-v3::tid17",
+              "task": "drawer-open-v3",
+              "trial_id": 17,
+              "success": true,
+              "steps": 101
+            },
+            {
+              "ep_key": "drawer-open-v3::tid18",
+              "task": "drawer-open-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 100
+            },
+            {
+              "ep_key": "drawer-open-v3::tid19",
+              "task": "drawer-open-v3",
+              "trial_id": 19,
+              "success": true,
+              "steps": 97
+            },
+            {
+              "ep_key": "drawer-open-v3::tid20",
+              "task": "drawer-open-v3",
+              "trial_id": 20,
+              "success": true,
+              "steps": 106
+            },
+            {
+              "ep_key": "drawer-open-v3::tid21",
+              "task": "drawer-open-v3",
+              "trial_id": 21,
+              "success": true,
+              "steps": 82
+            },
+            {
+              "ep_key": "drawer-open-v3::tid22",
+              "task": "drawer-open-v3",
+              "trial_id": 22,
+              "success": true,
+              "steps": 89
+            },
+            {
+              "ep_key": "drawer-open-v3::tid23",
+              "task": "drawer-open-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 90
+            },
+            {
+              "ep_key": "pick-place-v3::tid8",
+              "task": "pick-place-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid9",
+              "task": "pick-place-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid10",
+              "task": "pick-place-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid11",
+              "task": "pick-place-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid12",
+              "task": "pick-place-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid13",
+              "task": "pick-place-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid14",
+              "task": "pick-place-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid15",
+              "task": "pick-place-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid16",
+              "task": "pick-place-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid17",
+              "task": "pick-place-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid18",
+              "task": "pick-place-v3",
+              "trial_id": 18,
+              "success": true,
+              "steps": 50
+            },
+            {
+              "ep_key": "pick-place-v3::tid19",
+              "task": "pick-place-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid20",
+              "task": "pick-place-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid21",
+              "task": "pick-place-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid22",
+              "task": "pick-place-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "pick-place-v3::tid23",
+              "task": "pick-place-v3",
+              "trial_id": 23,
+              "success": true,
+              "steps": 44
+            },
+            {
+              "ep_key": "basketball-v3::tid8",
+              "task": "basketball-v3",
+              "trial_id": 8,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid9",
+              "task": "basketball-v3",
+              "trial_id": 9,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid10",
+              "task": "basketball-v3",
+              "trial_id": 10,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid11",
+              "task": "basketball-v3",
+              "trial_id": 11,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid12",
+              "task": "basketball-v3",
+              "trial_id": 12,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid13",
+              "task": "basketball-v3",
+              "trial_id": 13,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid14",
+              "task": "basketball-v3",
+              "trial_id": 14,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid15",
+              "task": "basketball-v3",
+              "trial_id": 15,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid16",
+              "task": "basketball-v3",
+              "trial_id": 16,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid17",
+              "task": "basketball-v3",
+              "trial_id": 17,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid18",
+              "task": "basketball-v3",
+              "trial_id": 18,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid19",
+              "task": "basketball-v3",
+              "trial_id": 19,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid20",
+              "task": "basketball-v3",
+              "trial_id": 20,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid21",
+              "task": "basketball-v3",
+              "trial_id": 21,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid22",
+              "task": "basketball-v3",
+              "trial_id": 22,
+              "success": false,
+              "steps": 150
+            },
+            {
+              "ep_key": "basketball-v3::tid23",
+              "task": "basketball-v3",
+              "trial_id": 23,
+              "success": false,
+              "steps": 150
+            }
+          ]
+        }
+      },
+      "final_z0_diag_eval": {
+        "n_episodes": 64,
+        "n_success": 34,
+        "pooled_sr_pct": 53.12,
+        "per_task_sr_pct": {
+          "door-open-v3": 100.0,
+          "drawer-open-v3": 100.0,
+          "pick-place-v3": 12.5,
+          "basketball-v3": 0.0
+        },
+        "mean_chunk_ms": 225.27,
+        "elapsed_s": 343.05,
+        "zero_real_noise": true,
+        "episodes": [
+          {
+            "ep_key": "door-open-v3::tid8",
+            "task": "door-open-v3",
+            "trial_id": 8,
+            "success": true,
+            "steps": 74
+          },
+          {
+            "ep_key": "door-open-v3::tid9",
+            "task": "door-open-v3",
+            "trial_id": 9,
+            "success": true,
+            "steps": 86
+          },
+          {
+            "ep_key": "door-open-v3::tid10",
+            "task": "door-open-v3",
+            "trial_id": 10,
+            "success": true,
+            "steps": 73
+          },
+          {
+            "ep_key": "door-open-v3::tid11",
+            "task": "door-open-v3",
+            "trial_id": 11,
+            "success": true,
+            "steps": 74
+          },
+          {
+            "ep_key": "door-open-v3::tid12",
+            "task": "door-open-v3",
+            "trial_id": 12,
+            "success": true,
+            "steps": 91
+          },
+          {
+            "ep_key": "door-open-v3::tid13",
+            "task": "door-open-v3",
+            "trial_id": 13,
+            "success": true,
+            "steps": 80
+          },
+          {
+            "ep_key": "door-open-v3::tid14",
+            "task": "door-open-v3",
+            "trial_id": 14,
+            "success": true,
+            "steps": 87
+          },
+          {
+            "ep_key": "door-open-v3::tid15",
+            "task": "door-open-v3",
+            "trial_id": 15,
+            "success": true,
+            "steps": 89
+          },
+          {
+            "ep_key": "door-open-v3::tid16",
+            "task": "door-open-v3",
+            "trial_id": 16,
+            "success": true,
+            "steps": 75
+          },
+          {
+            "ep_key": "door-open-v3::tid17",
+            "task": "door-open-v3",
+            "trial_id": 17,
+            "success": true,
+            "steps": 81
+          },
+          {
+            "ep_key": "door-open-v3::tid18",
+            "task": "door-open-v3",
+            "trial_id": 18,
+            "success": true,
+            "steps": 89
+          },
+          {
+            "ep_key": "door-open-v3::tid19",
+            "task": "door-open-v3",
+            "trial_id": 19,
+            "success": true,
+            "steps": 76
+          },
+          {
+            "ep_key": "door-open-v3::tid20",
+            "task": "door-open-v3",
+            "trial_id": 20,
+            "success": true,
+            "steps": 86
+          },
+          {
+            "ep_key": "door-open-v3::tid21",
+            "task": "door-open-v3",
+            "trial_id": 21,
+            "success": true,
+            "steps": 80
+          },
+          {
+            "ep_key": "door-open-v3::tid22",
+            "task": "door-open-v3",
+            "trial_id": 22,
+            "success": true,
+            "steps": 82
+          },
+          {
+            "ep_key": "door-open-v3::tid23",
+            "task": "door-open-v3",
+            "trial_id": 23,
+            "success": true,
+            "steps": 89
+          },
+          {
+            "ep_key": "drawer-open-v3::tid8",
+            "task": "drawer-open-v3",
+            "trial_id": 8,
+            "success": true,
+            "steps": 91
+          },
+          {
+            "ep_key": "drawer-open-v3::tid9",
+            "task": "drawer-open-v3",
+            "trial_id": 9,
+            "success": true,
+            "steps": 88
+          },
+          {
+            "ep_key": "drawer-open-v3::tid10",
+            "task": "drawer-open-v3",
+            "trial_id": 10,
+            "success": true,
+            "steps": 87
+          },
+          {
+            "ep_key": "drawer-open-v3::tid11",
+            "task": "drawer-open-v3",
+            "trial_id": 11,
+            "success": true,
+            "steps": 79
+          },
+          {
+            "ep_key": "drawer-open-v3::tid12",
+            "task": "drawer-open-v3",
+            "trial_id": 12,
+            "success": true,
+            "steps": 86
+          },
+          {
+            "ep_key": "drawer-open-v3::tid13",
+            "task": "drawer-open-v3",
+            "trial_id": 13,
+            "success": true,
+            "steps": 83
+          },
+          {
+            "ep_key": "drawer-open-v3::tid14",
+            "task": "drawer-open-v3",
+            "trial_id": 14,
+            "success": true,
+            "steps": 98
+          },
+          {
+            "ep_key": "drawer-open-v3::tid15",
+            "task": "drawer-open-v3",
+            "trial_id": 15,
+            "success": true,
+            "steps": 86
+          },
+          {
+            "ep_key": "drawer-open-v3::tid16",
+            "task": "drawer-open-v3",
+            "trial_id": 16,
+            "success": true,
+            "steps": 98
+          },
+          {
+            "ep_key": "drawer-open-v3::tid17",
+            "task": "drawer-open-v3",
+            "trial_id": 17,
+            "success": true,
+            "steps": 92
+          },
+          {
+            "ep_key": "drawer-open-v3::tid18",
+            "task": "drawer-open-v3",
+            "trial_id": 18,
+            "success": true,
+            "steps": 94
+          },
+          {
+            "ep_key": "drawer-open-v3::tid19",
+            "task": "drawer-open-v3",
+            "trial_id": 19,
+            "success": true,
+            "steps": 96
+          },
+          {
+            "ep_key": "drawer-open-v3::tid20",
+            "task": "drawer-open-v3",
+            "trial_id": 20,
+            "success": true,
+            "steps": 88
+          },
+          {
+            "ep_key": "drawer-open-v3::tid21",
+            "task": "drawer-open-v3",
+            "trial_id": 21,
+            "success": true,
+            "steps": 82
+          },
+          {
+            "ep_key": "drawer-open-v3::tid22",
+            "task": "drawer-open-v3",
+            "trial_id": 22,
+            "success": true,
+            "steps": 84
+          },
+          {
+            "ep_key": "drawer-open-v3::tid23",
+            "task": "drawer-open-v3",
+            "trial_id": 23,
+            "success": true,
+            "steps": 89
+          },
+          {
+            "ep_key": "pick-place-v3::tid8",
+            "task": "pick-place-v3",
+            "trial_id": 8,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid9",
+            "task": "pick-place-v3",
+            "trial_id": 9,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid10",
+            "task": "pick-place-v3",
+            "trial_id": 10,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid11",
+            "task": "pick-place-v3",
+            "trial_id": 11,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid12",
+            "task": "pick-place-v3",
+            "trial_id": 12,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid13",
+            "task": "pick-place-v3",
+            "trial_id": 13,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid14",
+            "task": "pick-place-v3",
+            "trial_id": 14,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid15",
+            "task": "pick-place-v3",
+            "trial_id": 15,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid16",
+            "task": "pick-place-v3",
+            "trial_id": 16,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid17",
+            "task": "pick-place-v3",
+            "trial_id": 17,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid18",
+            "task": "pick-place-v3",
+            "trial_id": 18,
+            "success": true,
+            "steps": 50
+          },
+          {
+            "ep_key": "pick-place-v3::tid19",
+            "task": "pick-place-v3",
+            "trial_id": 19,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid20",
+            "task": "pick-place-v3",
+            "trial_id": 20,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid21",
+            "task": "pick-place-v3",
+            "trial_id": 21,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid22",
+            "task": "pick-place-v3",
+            "trial_id": 22,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "pick-place-v3::tid23",
+            "task": "pick-place-v3",
+            "trial_id": 23,
+            "success": true,
+            "steps": 44
+          },
+          {
+            "ep_key": "basketball-v3::tid8",
+            "task": "basketball-v3",
+            "trial_id": 8,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid9",
+            "task": "basketball-v3",
+            "trial_id": 9,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid10",
+            "task": "basketball-v3",
+            "trial_id": 10,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid11",
+            "task": "basketball-v3",
+            "trial_id": 11,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid12",
+            "task": "basketball-v3",
+            "trial_id": 12,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid13",
+            "task": "basketball-v3",
+            "trial_id": 13,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid14",
+            "task": "basketball-v3",
+            "trial_id": 14,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid15",
+            "task": "basketball-v3",
+            "trial_id": 15,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid16",
+            "task": "basketball-v3",
+            "trial_id": 16,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid17",
+            "task": "basketball-v3",
+            "trial_id": 17,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid18",
+            "task": "basketball-v3",
+            "trial_id": 18,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid19",
+            "task": "basketball-v3",
+            "trial_id": 19,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid20",
+            "task": "basketball-v3",
+            "trial_id": 20,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid21",
+            "task": "basketball-v3",
+            "trial_id": 21,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid22",
+            "task": "basketball-v3",
+            "trial_id": 22,
+            "success": false,
+            "steps": 150
+          },
+          {
+            "ep_key": "basketball-v3::tid23",
+            "task": "basketball-v3",
+            "trial_id": 23,
+            "success": false,
+            "steps": 150
+          }
+        ]
+      }
+    }
+  },
+  "fuse1": {
+    "passed": false,
+    "decision": "EARLY_STOP_FUSE1_GAIN_LT_10PP",
+    "has_learning_ge_15pp": true,
+    "beats_vanilla_ge_10pp": false,
+    "vanilla_final_sr_pct": 56.25,
+    "ours_final_sr_pct": 48.44,
+    "vanilla_best_sr_pct": 56.25,
+    "ours_best_sr_pct": 48.44,
+    "delta_final_pp": -7.81,
+    "delta_best_pp": -7.81
+  },
+  "fuse2_verdict": null,
+  "status": "EARLY_STOP_FUSE1_GAIN_LT_10PP",
+  "total_elapsed_s": 7206.4
+}

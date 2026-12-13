@@ -1,0 +1,59 @@
+{
+  "schema": "w210_ghost_flow_0gpu_7d_crossbench_v1",
+  "generated_at": "2026-12-13T04:46:20+08:00",
+  "gpu_seconds_spent": 0.0,
+  "boundary_disclosure": "Open-loop CPU float32 probe using 3 osmesa real tabletop manipulation frames paired with benchmark-native prompts (not native CALVIN/ManiSkill simulator closed-loop rollouts). Official RLinf Pi0.5 weights loaded with miss=0; temporary checkpoints auto-deleted after eval.",
+  "benchmarks": {
+    "CALVIN-ABC-D_7D": {
+      "d_act": 7,
+      "d_pad": 25,
+      "sft": {
+        "repo": "RLinf/RLinf-Pi05-CALVIN-ABC-D-SFT",
+        "scenes": [
+          {"scene": "drawer-open-v3", "std": 233.4, "act_pct": 99.9, "pad_pct": 0.0, "pad_end": 0.053, "n8_single": 3.3, "n8_zero_pad": 11.9, "n8_zero_all": 55.7, "n8_ghost_anti2": 1.1},
+          {"scene": "pick-place-v3", "std": 16.5, "act_pct": 83.8, "pad_pct": 6.1, "pad_end": 0.059, "n8_single": 4.7, "n8_zero_pad": 8.6, "n8_zero_all": 118.6, "n8_ghost_anti2": 2.8},
+          {"scene": "button-press-v3", "std": 64.6, "act_pct": 79.4, "pad_pct": 6.9, "pad_end": 0.051, "n8_single": 4.8, "n8_zero_pad": 6.9, "n8_zero_all": 115.1, "n8_ghost_anti2": 1.9}
+        ],
+        "means": {"std": 104.8, "act_pct": 87.7, "pad_pct": 4.3, "pad_plus_inter_pct": 12.3, "pad_end": 0.054, "n8_single": 4.3, "n8_zero_pad": 9.2, "n8_zero_all": 96.5, "n8_ghost_anti2": 1.9}
+      },
+      "flowsde": {
+        "repo": "RLinf/RLinf-Pi05-CALVIN-ABC-D-RL-FlowSDE",
+        "scenes": [
+          {"scene": "drawer-open-v3", "std": 35.2, "act_pct": 33.2, "pad_pct": 17.9, "pad_end": 0.068, "n8_single": 40.0, "n8_zero_pad": 38.6, "n8_zero_all": 103.0, "n8_ghost_anti2": 22.8},
+          {"scene": "pick-place-v3", "std": 21.5, "act_pct": 28.0, "pad_pct": 56.5, "pad_end": 0.069, "n8_single": 34.1, "n8_zero_pad": 37.4, "n8_zero_all": 101.0, "n8_ghost_anti2": 16.5},
+          {"scene": "button-press-v3", "std": 35.7, "act_pct": 41.1, "pad_pct": 29.6, "pad_end": 0.074, "n8_single": 46.7, "n8_zero_pad": 53.5, "n8_zero_all": 103.1, "n8_ghost_anti2": 22.8}
+        ],
+        "means": {"std": 30.8, "act_pct": 34.1, "pad_pct": 34.7, "pad_plus_inter_pct": 65.9, "pad_end": 0.070, "n8_single": 40.3, "n8_zero_pad": 43.2, "n8_zero_all": 102.4, "n8_ghost_anti2": 20.7}
+      }
+    },
+    "ManiSkill-25Main_7D": {
+      "d_act": 7,
+      "d_pad": 25,
+      "sft": {
+        "repo": "RLinf/RLinf-Pi05-ManiSkill-25Main-SFT",
+        "scenes": [
+          {"scene": "drawer-open-v3", "std": 20.0, "act_pct": 93.6, "pad_pct": 3.4, "pad_end": 0.038, "n8_single": 6.1, "n8_zero_pad": 4.5, "n8_zero_all": 12.9, "n8_ghost_anti2": 2.2},
+          {"scene": "pick-place-v3", "std": 20.2, "act_pct": 93.5, "pad_pct": 3.2, "pad_end": 0.039, "n8_single": 6.4, "n8_zero_pad": 11.9, "n8_zero_all": 17.3, "n8_ghost_anti2": 1.5},
+          {"scene": "button-press-v3", "std": 22.8, "act_pct": 93.0, "pad_pct": 3.1, "pad_end": 0.038, "n8_single": 10.1, "n8_zero_pad": 8.5, "n8_zero_all": 12.6, "n8_ghost_anti2": 5.2}
+        ],
+        "means": {"std": 21.0, "act_pct": 93.4, "pad_pct": 3.3, "pad_plus_inter_pct": 6.6, "pad_end": 0.038, "n8_single": 7.5, "n8_zero_pad": 8.3, "n8_zero_all": 14.3, "n8_ghost_anti2": 2.9}
+      },
+      "flowsde": {
+        "repo": "RLinf/RLinf-Pi05-ManiSkill-25Main-RL-FlowSDE",
+        "scenes": [
+          {"scene": "drawer-open-v3", "std": 11.5, "act_pct": 71.4, "pad_pct": 12.3, "pad_end": 0.076, "n8_single": 12.0, "n8_zero_pad": 13.0, "n8_zero_all": 20.3, "n8_ghost_anti2": 1.6},
+          {"scene": "pick-place-v3", "std": 48.9, "act_pct": 54.1, "pad_pct": 23.1, "pad_end": 0.076, "n8_single": 32.8, "n8_zero_pad": 27.0, "n8_zero_all": 29.1, "n8_ghost_anti2": 11.2},
+          {"scene": "button-press-v3", "std": 52.4, "act_pct": 70.6, "pad_pct": 7.8, "pad_end": 0.078, "n8_single": 32.5, "n8_zero_pad": 19.8, "n8_zero_all": 24.5, "n8_ghost_anti2": 20.3}
+        ],
+        "means": {"std": 37.6, "act_pct": 65.4, "pad_pct": 14.4, "pad_plus_inter_pct": 34.6, "pad_end": 0.076, "n8_single": 25.8, "n8_zero_pad": 19.9, "n8_zero_all": 24.6, "n8_ghost_anti2": 11.0}
+      }
+    },
+    "LIBERO-130_7D_negative_control_small_step_ppo": {
+      "d_act": 7,
+      "d_pad": 25,
+      "note": "Negative control boundary: LIBERO-130 SFT starts at 91% SR so PPO takes small weight step; pad_end stays 0.0307->0.0370 and ANOVA pad%=0.0%.",
+      "sft": {"std": 34.6, "act_pct": 100.0, "pad_pct": 0.0, "pad_end": 0.0307},
+      "ppo": {"std": 35.1, "act_pct": 100.0, "pad_pct": 0.0, "pad_end": 0.0370}
+    }
+  }
+}

@@ -1,0 +1,358 @@
+{
+  "batch_id": "BATCH-D",
+  "updated_at": "2026-12-13 03:12 CST",
+  "title": "ICML 2026 + L4DC 2026 + WAFR 2026 策略理论、控制学习与算法基础专项调研",
+  "summary": {
+    "description": "面向 T1_THEORY_ZERO_TRAIN 与 T2_SYSTEM_WALLCLOCK_LAW 高成活率赛道的 2026 三大理论/控制/算法机器人顶会专项核验批次（独立落盘，零修改主台账）。",
+    "total_verified_entries": 16,
+    "venue_breakdown": {
+      "ICML_2026": 7,
+      "L4DC_2026": 5,
+      "WAFR_2026": 4
+    },
+    "candidate_chains_proposed": 3,
+    "dedup_verified_against": [
+      "docs/literature/survey_ledger.json (50 entries, including ReLAM, Compact Conformal Subgraphs, VLAW, Contractive Diffusion Policies, FINO, DIPOLE)",
+      "docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md (43 ideas, including VLA-06, VLA-02, BENCH-01, W2-07, W2-08, FALS-01..25)"
+    ],
+    "robodojo_banned": true
+  },
+  "search_trace": {
+    "id": "TRACE-BATCH-D",
+    "date": "2026-12-13",
+    "scope": "ICML 2026 (PMLR v306) + L4DC 2026 (PMLR v331, 首次覆盖) + WAFR 2026 (17th Biennial Oulu, 首次覆盖)",
+    "queries": [
+      "ICML 2026 flow matching / diffusion policy / online & offline-to-online RL / test-time scaling & TTT theory / multi-task negative transfer (arXiv & PMLR v306)",
+      "site:proceedings.mlr.press/v331 L4DC 2026 Best Paper / contraction / Lyapunov / Control Barrier Function / Koopman system identification / closed-loop stability",
+      "site:algorithmic-robotics.org & arXiv WAFR 2026 Paper Sessions I-X graphs of convex sets / contact-rich tight assemblies / hybrid knock-pick / local conformal dynamics"
+    ],
+    "hit_count": 16,
+    "conclusion": "100% 联网逐篇核验 16 篇零重叠顶会论文（含 L4DC'26 Best Paper ECO、Best Paper Finalist Koopman-Conformal、ICML'26 Spotlight RFM、FMRG、SAD-Flower、WAFR'26 GCS Shortest Walks 与 Tight Assemblies 等），提炼出四大理论-VLA 断层与 3 条通过 Veto 1–7 自检的 3D 快速证伪链条。"
+  },
+  "theoretical_fault_lines": [
+    {
+      "id": "FAULT-D1",
+      "name": "生成流场与底层执行器受阻动力学的开环割裂（Actuator Windup vs 受控流投影）",
+      "source_theorems": ["arXiv:2511.05355 (SAD-Flower)", "arXiv:2604.27147 (FMRG)", "PMLR-v331-goertzen26a (ECO)"],
+      "vla_blindspot": "冻结 Flow VLA 在接触受阻时不知毫米级反力，持续输出穿墙虚拟目标引发位置积分风车与脱卡弹飞，高频重规划 h=1/h=3 同样无法消除。"
+    },
+    {
+      "id": "FAULT-D2",
+      "name": "多模态流策略在分岔鞍点处的闭环寄生收缩吸引子（Freezing / Chattering Deadlock）",
+      "source_theorems": ["PMLR-v331-mirzaeedodangeh26a (Interactive Contraction)", "arXiv:2507.10878 (GCS Shortest Walks)"],
+      "vla_blindspot": "对称多模态在少步确定性 ODE 下正负相消形成非目标不动点，或随机重采跨周期正负横跳净位移归零，全维各向同性噪声在 1 维逃逸轴投影不足 1%。"
+    },
+    {
+      "id": "FAULT-D3",
+      "name": "离线转在线 RL 的全局静态保守惩罚与局部流形可信度失配",
+      "source_theorems": ["arXiv:2601.08136 (RFM)", "arXiv:2511.03828 (DARE)", "arXiv:2605.13028 (OCULAR)"],
+      "vla_blindspot": "穿透 ODE 反传未校准 Critic 导致首 10 轮梯度爆炸，全局常数 KL 锚定又锁死在线发现的高回报恢复轨迹。"
+    },
+    {
+      "id": "FAULT-D4",
+      "name": "紧公差装配的低维临界接触流形拓扑与全空间各向同性探索的维度灾难",
+      "source_theorems": ["arXiv:2607.17898 (CMG-RRT Tight Assemblies)", "arXiv:2605.17800 (Optimal Knock-Pick)"],
+      "vla_blindspot": "近零间隙可行解集浓缩在 C-space 余维 >= 1 的临界接触流形切锥邻域，全空间高斯撒点捕获率随动作块维度指数归零。"
+    }
+  ],
+  "entries": [
+    {
+      "batch_entry_id": "BATCH-D-01",
+      "id": "2601.08136",
+      "year": 2026,
+      "venue": "ICML 2026 Spotlight (PMLR Vol. 306)",
+      "category": "venue_2026",
+      "subtopic": "RL Post-Training & Flow Policy Theory",
+      "title": "Reverse Flow Matching: A Unified Framework for Online Reinforcement Learning with Diffusion and Flow Policies",
+      "authors": "Zeyang Li, Sunbochen Tang, Navid Azizan",
+      "url": "https://arxiv.org/abs/2601.08136",
+      "core_theorem_or_method": "利用 Langevin Stein 算子构造无目标样本（target-sample-free）的后验均值估计恒等式，统一噪声期望与梯度期望方法，在零数值 ODE 反向传播（0-BPTT）条件下令流策略收敛至玻尔兹曼最优分布。",
+      "tldr": "ICML 2026 Spotlight：基于 Stein 算子的无目标样本逆流匹配框架，零 ODE 反传统一扩散与流策略在线 RL。",
+      "gap_or_insight": "根治多步 ODE 反传梯度爆炸与高斯单峰退化；若结合局部共形行为一致性逐样本温度门控，可直接攻克稀疏 0/1 奖励 O2O RL 首十轮雪崩。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-02",
+      "id": "2511.05355",
+      "year": 2026,
+      "venue": "ICML 2026 Accepted (PMLR Vol. 306)",
+      "category": "venue_2026",
+      "subtopic": "Flow Policy Control Theory & Robot Planning",
+      "title": "SAD-Flower: Flow Matching for Safe, Admissible, and Dynamically Consistent Planning",
+      "authors": "Tzu-Yuan Huang, Armin Lederer, Dai-Jie Wu, Xiaobing Dai, Sihua Zhang, Hsiu-Chin Lin, Shao-Hua Sun, Stefan Sosnowski, Sandra Hirche",
+      "url": "https://arxiv.org/abs/2511.05355",
+      "core_theorem_or_method": "在流匹配生成 ODE 中引入虚拟控制输入与非线性控制 CBF 前向不变性约束，证明无需重新训练流模型即可在测试期严格满足状态安全集、执行器幅值可采纳性与系统动力学一致性。",
+      "tldr": "在流生成 ODE 中嵌入非线性虚拟控制输入，零重训保证测试期轨迹的安全性、执行器可采纳性与动力学一致性。",
+      "gap_or_insight": "典型 T1_THEORY_ZERO_TRAIN 利器：可零特权接入冻结 Flow VLA 的生成内环，抑制接触受阻时的执行器饱和与穿墙虚拟指令。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-03",
+      "id": "2604.27147",
+      "year": 2026,
+      "venue": "ICML 2026 Accepted (PMLR Vol. 306)",
+      "category": "venue_2026",
+      "subtopic": "Test-Time Scaling & Few-Step Flow Alignment",
+      "title": "How to Guide Your Flow: Few-Step Alignment via Flow Map Reward Guidance",
+      "authors": "Jerry Y. Huang, Justin Lin, Sheel Shah, Kartik Nair, Nicholas M. Boffi",
+      "url": "https://arxiv.org/abs/2604.27147",
+      "core_theorem_or_method": "将生成模型推理期引导重铸为确定性最优控制问题，证明双时间流映射（Flow Map X_{s,t}）在最优伴随方程解中自然涌现，传统局部梯度引导仅为其零阶近似；单轨迹仅需 3 NFE 即实现高精度奖励对齐。",
+      "tldr": "用确定性最优控制导出 Flow Map Reward Guidance (FMRG)，免训练单轨迹 3 NFE 实现高达 70× 加速的少步引导对齐。",
+      "gap_or_insight": "揭示少步 VLA 推理期局部梯度引导离流形的数学根因，无需 Best-of-N 多粒子显存开销即可实现单轨迹少步终端约束前瞻。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-04",
+      "id": "2605.03065",
+      "year": 2026,
+      "venue": "ICML 2026 Accepted (PMLR Vol. 306)",
+      "category": "venue_2026",
+      "subtopic": "RL Post-Training for Generative Robot Control",
+      "title": "OGPO: Sample Efficient Full-Finetuning of Generative Control Policies",
+      "authors": "Sarvesh Patil, Mitsuhiko Nakamoto, Manan Agarwal, Shashwat Saxena, Jesse Zhang, Giri Anantharaman, Cleah Winston, Chaoyi Pan, Douglas Chen, Nai-Chieh Huang, Zeynep Temel, Oliver Kroemer, Sergey Levine, Abhishek Gupta, Hongkai Dai, Paarth Shah, Max Simchowitz",
+      "url": "https://arxiv.org/abs/2605.03065",
+      "core_theorem_or_method": "将扩散/流控制策略的去噪链路建模为内部 MDP，以离策略 Critic Q(s,a_0) 作为终端回报并通过修正型裁剪 PPO 目标全参优化完整生成过程，无需在线缓冲混入专家演示。",
+      "tldr": "结合高样本效率 Off-Policy Critic 与去噪过程 PPO 目标，稳定实现机器人扩散/流控制策略的完整参数微调。",
+      "gap_or_insight": "突破仅靠噪声空间转向（DSRL）或小残差修正的表达上限，是评估生成控制策略在线 RL 微调的强力参照系。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-05",
+      "id": "2511.03828",
+      "year": 2026,
+      "venue": "ICML 2026 Accepted (PMLR Vol. 306)",
+      "category": "venue_2026",
+      "subtopic": "Offline-to-Online Reinforcement Learning",
+      "title": "From Static Constraints to Dynamic Adaptation: Sample-Level Constraint Relaxation for Offline-to-Online Reinforcement Learning",
+      "authors": "Lipeng Zu, Yu Qian, Shayok Chakraborty, Hansong Zhou, Xiaonan Zhang",
+      "url": "https://arxiv.org/abs/2511.03828",
+      "core_theorem_or_method": "打破离线/在线数据的二元静态保守惩罚，提出基于样本级行为一致性的分布感知动态约束松弛框架（DARE），并导出过渡期单调策略改进理论下界。",
+      "tldr": "按样本级行为一致性动态松弛保守正则（DARE），化解离线转在线 RL 初期 Q 值崩塌与后期探索锁死矛盾。",
+      "gap_or_insight": "为预训练模仿策略切入稀疏奖励在线 RL 提供了免双缓冲手工权重退火的理论门控机制。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-06",
+      "id": "2606.15569",
+      "year": 2026,
+      "venue": "ICML 2026 Accepted (PMLR Vol. 306)",
+      "category": "venue_2026",
+      "subtopic": "Test-Time Training & Adaptation Theory",
+      "title": "A Decision-Theoretic View of Test-Time Training: When, How Far, and Which Directions to Adapt",
+      "authors": "Tomoya Wakayama",
+      "url": "https://arxiv.org/abs/2606.15569",
+      "core_theorem_or_method": "在核极限隐式贝叶斯推断下严格刻画 TTT 三定律：提示信噪比（SNR）与查询主特征方向对齐的激活阈值、防过拟合的边缘证据最优停时 PAC-Bayes 界，以及贝叶斯最优低秩更新子空间评分规则。",
+      "tldr": "从贝叶斯决策论严格回答测试时训练“何时更新、更新几步、更新哪组低秩子空间”三大基础理论问题。",
+      "gap_or_insight": "从第一性原理精准印证了本仓 FALS-03 全参无锚定 TTA 崩溃与 W2-07 极低秩调制子空间有效的统计边界。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-07",
+      "id": "2606.02221",
+      "year": 2026,
+      "venue": "ICML 2026 Accepted (PMLR Vol. 306)",
+      "category": "venue_2026",
+      "subtopic": "Multi-Task Negative Transfer Theory",
+      "title": "CORE-MTL: Rethinking Gradient Balancing via Causal Orthogonal Representations",
+      "authors": "Chengfeng Wu, Tao Zou, Yanru Wu, et al.",
+      "url": "https://arxiv.org/abs/2606.02221",
+      "core_theorem_or_method": "证明纯优化级梯度平衡对共享表征内虚假相关盲视；通过结构正交性将共享特征解耦为因果语义流与干扰残差流，导出更紧致的 OOD 泛化界并天然消除跨任务梯度负迁移。",
+      "tldr": "以因果正交表征解耦替代昂贵的逐任务梯度重加权，从表征几何根源消除多任务学习负迁移并收紧 OOD 泛化界。",
+      "gap_or_insight": "配合同会 HyMTRL (PMLR 306:41557) 的已掌握任务 Critic 卸载机制，可缓解 MT50 多任务机器人学习中简单任务对精密接触任务的容量挤压。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-08",
+      "id": "PMLR-v331-goertzen26a",
+      "year": 2026,
+      "venue": "L4DC 2026 Best Paper Award (PMLR Vol. 331)",
+      "category": "venue_2026",
+      "subtopic": "Lyapunov Dissipativity & Closed-Loop Boundedness",
+      "title": "ECO: Energy-Constrained Operator Learning for Chaotic Dynamics with Boundedness Guarantees",
+      "authors": "Andrea Goertzen, Sunbochen Tang, Navid Azizan",
+      "url": "https://proceedings.mlr.press/v331/goertzen26a.html",
+      "core_theorem_or_method": "引入可学习的二次型 Lyapunov 耗散代数不等式条件与解析二次投影层（Quadratic Projection Layer），从数学上严格保证神经动力学算子在任意长时域自回归闭环演化下的轨迹全局最终有界性（Ultimate Boundedness）。",
+      "tldr": "L4DC 2026 最佳论文：用可学习二次耗散条件与闭式投影层，赋予神经动力学算子严格的长时域闭环有界性保证。",
+      "gap_or_insight": "闭式二次能量耗散投影层可直接移植到机器人多步 Action-Chunk 生成与世界模型滚动中，零重训失稳即可掐灭长程误差发散。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-09",
+      "id": "PMLR-v331-nath26a",
+      "year": 2026,
+      "venue": "L4DC 2026 Best Paper Finalist (PMLR Vol. 331)",
+      "category": "venue_2026",
+      "subtopic": "Data-Driven Koopman SysID & Closed-Loop Reachability",
+      "title": "Scalable Data-Driven Reachability Analysis and Control via Koopman Operators with Conformal Coverage Guarantees",
+      "authors": "Devesh Nath, Haoran Yin, Glen Chou",
+      "url": "https://proceedings.mlr.press/v331/nath26a.html",
+      "core_theorem_or_method": "将神经 Koopman 线性提升辨识与分布无关共形预测残差校准相结合，在线性潜空间内高效传播多胞体可达管并附加共形膨胀界，严格导出未知非线性系统多步闭环可达集的 (1-delta) 有限样本概率覆盖保证。",
+      "tldr": "L4DC 2026 最佳论文提名：融合神经 Koopman 线性辨识与共形预测，实现带有限样本概率保证的高维可扩展闭环可达性控制。",
+      "gap_or_insight": "填补了纯 Koopman 表征（如 K2SVD）缺失严格分布无关模型误差界的空白，支持对机器人候选动作块做毫秒级安全可达预筛。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-10",
+      "id": "PMLR-v331-mirzaeedodangeh26a",
+      "year": 2026,
+      "venue": "L4DC 2026 Accepted (PMLR Vol. 331)",
+      "category": "venue_2026",
+      "subtopic": "Contraction Theory & Closed-Loop Stability Bounds",
+      "title": "Safe Planning in Interactive Environments via Iterative Policy Updates and Adversarially Robust Conformal Prediction",
+      "authors": "Omid Mirzaeedodangeh, Eliot Seo Shekhtman, Nikolai Matni, Lars Lindemann",
+      "url": "https://proceedings.mlr.press/v331/mirzaeedodangeh26a.html",
+      "core_theorem_or_method": "对策略动作与环境分布相互耦合的交互闭环系统建立算子收缩分析（Contraction Analysis），导出策略更新与对抗鲁棒共形预测边界复合算子的压缩率 < 1 判据，证明闭环迭代指数收敛至唯一安全不动点。",
+      "tldr": "运用收缩理论严格证明交互闭环中策略迭代与对抗鲁棒共形安全管道的耦合收敛性与闭环稳定不动点条件。",
+      "gap_or_insight": "精准解释了离线静态共形检测器（如 VLA-03）介入闭环后破坏分布可交换性的现象，并启发对流策略闭环寄生不动点（死锁）的收缩诊断与破缺。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-11",
+      "id": "PMLR-v331-nakamura26a",
+      "year": 2026,
+      "venue": "L4DC 2026 Accepted (PMLR Vol. 331)",
+      "category": "venue_2026",
+      "subtopic": "Latent Control Barrier Functions (CBF)",
+      "title": "How to Train Your Latent Control Barrier Function: Smooth Safety Filtering Under Hard-to-Model Constraints",
+      "authors": "Kensuke Nakamura, Arun L. Bishop, Steven Man, Aaron M. Johnson, Zachary Manchester, Andrea Bajcsy",
+      "url": "https://proceedings.mlr.press/v331/nakamura26a.html",
+      "core_theorem_or_method": "面向难以解析建模的视觉/接触安全约束，在潜空间结合 Hamilton-Jacobi 可达性平滑正则学习连续可微 Latent CBF，通过单步二次规划（QP）对任意名义控制器做最小修正安全滤波（同卷 yun26a ATOM-CBF 进一步覆盖感知 OOD 自适应）。",
+      "tldr": "通过平滑正则化潜空间控制屏障函数（Latent CBF），无需显式物理状态方程即可对高维感知控制实施 1ms 级平滑 QP 安全过滤。",
+      "gap_or_insight": "摆脱传统 CBF 对特权真值几何（Veto 3 禁区）的依赖，可直接从机器人自身感知/本体潜残差构建零重训末端安全屏障。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-12",
+      "id": "PMLR-v331-shi26a",
+      "year": 2026,
+      "venue": "L4DC 2026 Accepted (PMLR Vol. 331)",
+      "category": "venue_2026",
+      "subtopic": "Certified Lyapunov Stability & Region of Attraction",
+      "title": "Certified Training with Branch-and-Bound for Lyapunov-stable Neural Control",
+      "authors": "Zhouxing Shi, Haoyu Li, Cho-Jui Hsieh, Huan Zhang",
+      "url": "https://proceedings.mlr.press/v331/shi26a.html",
+      "core_theorem_or_method": "提出面向分支定界（Branch-and-Bound）与线性界传播认证器优化的协同训练框架 CT-BaB，直接最小化验证子域上的最坏情况李雅普诺夫导数上界，合成具形式化闭环渐近稳定性证明与大吸引域（ROA）的神经控制器。",
+      "tldr": "将分支定界紧致下界引入训练内环（CT-BaB），学习具有严格数学认证李雅普诺夫闭环稳定性与大吸引域的神经控制器。",
+      "gap_or_insight": "适合为精密装配最后 1 厘米接触漏斗（Terminal Funnel）提供可验证的局部渐近稳定吸引域保证。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-13",
+      "id": "2507.10878",
+      "year": 2026,
+      "venue": "WAFR 2026 Accepted (Paper Session II)",
+      "category": "venue_2026",
+      "subtopic": "Hybrid Dynamics & Graphs of Convex Sets (GCS)",
+      "title": "Mixed Discrete and Continuous Planning using Shortest Walks in Graphs of Convex Sets",
+      "authors": "Savva Morozov, Tobia Marcucci, Bernhard Paus Graesdal, Alexandre Amice, Pablo A. Parrilo, Russ Tedrake",
+      "url": "https://arxiv.org/abs/2507.10878",
+      "core_theorem_or_method": "将允许重复访问离散模态顶点的混杂系统最优控制与多技能串联统一建模为凸集图最短游走问题（SWP-GCS），用半定规划（SDP）综合分段二次型剩余代价紧下界并引导增量搜索求取全局近似最优解。",
+      "tldr": "MIT Russ Tedrake 团队 WAFR'26 新作：用 SDP 分段二次下界求解凸集图最短游走，统一需要重复切换接触模态的混杂系统最优规划。",
+      "gap_or_insight": "直接点破单次前向 VLA 无法处理“试探受阻-回撤-换模态重进”的拓扑缺陷，启发跨周期离散模态承诺与迟滞破缺机制。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-14",
+      "id": "2607.17898",
+      "year": 2026,
+      "venue": "WAFR 2026 Accepted (Paper Session IV)",
+      "category": "venue_2026",
+      "subtopic": "Geometric/Topological Contact Manifold Planning",
+      "title": "Manifold-Guided Motion Planning for Tight Assemblies",
+      "authors": "Dror Livnat, Michael M. Bilevich, Michal Kleinbort, Dan Halperin",
+      "url": "https://arxiv.org/abs/2607.17898",
+      "core_theorem_or_method": "揭示近零间隙紧公差装配的可行轨迹必然紧贴构型空间中余维 >= 1 的临界接触流形（Critical Contact Manifold，至少含一个接触点集的拓扑子流形）；提出分层空间细分自适应偏置的 CMG-RRT 并严格证明概率完备性。",
+      "tldr": "证明紧公差装配可行路径浓缩于 C-space 低维临界接触流形邻域，提出具备概率完备性保证的流形偏置规划器 CMG-RRT。",
+      "gap_or_insight": "从几何测度论解释了高维各向同性高斯探索在精密插装中的指数级失效，证实受阻时必须压制法向穿透并将动作投影至正交接触切锥。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-15",
+      "id": "2605.17800",
+      "year": 2026,
+      "venue": "WAFR 2026 Accepted (Paper Session IV)",
+      "category": "venue_2026",
+      "subtopic": "Prehensile + Non-Prehensile Contact Rearrangement",
+      "title": "Optimal Knock-Pick Planning for Tightly Packed Tabletop Blocks With Parallel Grippers",
+      "authors": "Hao Lu, Rahul Shome",
+      "url": "https://arxiv.org/abs/2605.17800",
+      "core_theorem_or_method": "针对平行夹爪因净空不足导致纯抓握不可行的紧密排布场景，构造最小几何阻塞构件图，将“最少非抓握敲击（knock）解锁抓握序列”严格归约为图上的最大权完美匹配，实现多项式时间全局最优求解并在 IsaacSim 验证。",
+      "tldr": "通过最小阻塞构件图与最大权完美匹配归约，在多项式时间内求取平行夹爪非抓握敲击与抓握交织的最优接触重排计划。",
+      "gap_or_insight": "揭示了 VLA 在密排物体间盲目硬塞夹爪卡死的拓扑根因：局部间隙低于指厚时必须由几何可采纳性门控切换至非抓握分离原语。"
+    },
+    {
+      "batch_entry_id": "BATCH-D-16",
+      "id": "2605.13028",
+      "year": 2026,
+      "venue": "WAFR 2026 Accepted (Main Program)",
+      "category": "venue_2026",
+      "subtopic": "Perception-Conditioned Conformal Dynamics Bounds",
+      "title": "Local Conformal Calibration of Dynamics Uncertainty from Semantic Images",
+      "authors": "Luís Marques, Dmitry Berenson",
+      "url": "https://arxiv.org/abs/2605.13028",
+      "core_theorem_or_method": "提出观测感知局部共形校准算法 OCULAR，对条件于语义视觉、速度与动作的局部动力学残差进行加权共形分位数估计，在零测试环境专属先验数据条件下严格提供未来状态的非渐近分布无关概率覆盖集。",
+      "tldr": "UMich Berenson 团队 WAFR'26：利用语义视觉与动作条件化的局部共形校准（OCULAR），零目标域先验数据给出非渐近异方差动力学不确定性界。",
+      "gap_or_insight": "克服全局共形界在自由空间过宽、接触区过窄的顽疾，可作为流策略 O2O RL 或测试时安全投影的逐样本局部信任半径。"
+    }
+  ],
+  "candidate_chains": [
+    {
+      "chain_id": "CHAIN-D1",
+      "codename": "DISSIPATIVE-FLOW-QP",
+      "title": "零特权本体残差驱动的 Flow Map 接触法向耗散投影（破解预训练 Flow VLA 受阻积分风车与脱卡过冲）",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "primary_category": "🌀 噪声与流场 × 🤏 接触与控制",
+      "source_papers": ["2511.05355", "2604.27147", "PMLR-v331-goertzen26a", "2607.17898"],
+      "core_mechanism": "仅利用机器人自身零特权位置跟踪残差 e_t = x_cmd(t-1) - x_proprio(t) 实时估计受阻法向 n_t，在冻结 Flow VLA (如 3.3B pi0.5) 生成内环利用单步 Flow Map 前瞻求解闭式单侧耗散 CBF-QP 投影 u*(tau)。自由空间 ||e_t|| <= delta 时恒零干预（0.00 pp 退化）；接触受阻时压制法向穿墙积分风车并经下一步流场自动将动作重路由至正交接触切平面入孔。",
+      "target_3d_benchmarks": [
+        "ManiSkill3 (PegInsertionSide-v1, PlugCharger-v1, TurnFaucet-v1)",
+        "MetaWorld-MT50 / LIBERO tight-contact subset (peg-insert-side, assembly, disassemble, door-lock)"
+      ],
+      "veto1_steelman_baselines": [
+        "Vanilla (h=5)",
+        "Veto1-HighFreq (h=1 & h=3)",
+        "Veto1-EMA-LowPass",
+        "Veto1-Terminal-Norm-Clip",
+        "Veto1-Terminal-Directional-Clip (仅在 tau=1 末端沿同一 n_t 死裁剪，隔离流内环切向重路由净增益)"
+      ],
+      "gate_a_falsification_rule": "30 分钟配对 CRN Pilot：若紧接触套件受阻触发率 < 25%，或 Ours 相比 Vanilla 闭环 SR < +7.0 pp，或相比 max(HighFreq-h3, Terminal-Directional-Clip) < +5.0 pp (McNemar p >= 0.05)，立即早停止损。",
+      "veto_1_to_7_pass": true,
+      "admission_score_100": 86,
+      "priority_rank": 1
+    },
+    {
+      "chain_id": "CHAIN-D2",
+      "codename": "BIFURCATION-HYSTERESIS-FLOW",
+      "title": "闭环流策略分岔鞍点寄生吸引子与流协方差主轴迟滞破缺（根治多模态正负交替死锁）",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "primary_category": "🌀 噪声与流场 × 🛡️ 安全与评测",
+      "source_papers": ["PMLR-v331-mirzaeedodangeh26a", "2507.10878", "2604.27147"],
+      "core_mechanism": "针对多模态流策略在对称分岔鞍点处少步确定性 ODE 正负模态相消（Freezing）或随机重采跨周期交替抵消（Chattering）形成的闭环寄生不动点：正常运动期 0 开销；仅当零特权本体滑窗位移 < epsilon_stall 且夹爪未变时，用 2 对反对称种子跑 2-step Flow Map 提取终端协方差首奇异分岔轴 u_1，并施加跨周期动量符号迟滞锁定跳出死锁盆。",
+      "target_3d_benchmarks": [
+        "LIBERO-10",
+        "CALVIN (ABC->D)",
+        "MetaWorld-MT50"
+      ],
+      "veto1_steelman_baselines": [
+        "Vanilla-Deterministic (z_0=0)",
+        "Veto1-Stochastic-Resample (每周期独立重抽高斯 z_0)",
+        "Veto1-Isotropic-Random-Hold (停滞时随机各向同性方向保持 K 步，无流协方差主轴 u_1)",
+        "Veto1-Z-Lift-Reset (停滞时硬编码上提 +3cm)"
+      ],
+      "gate_a_falsification_rule": "5 分钟 0-训练 Gate A0 先扫 pi0.5 现有失败局：若真实停滞/横跳死锁占失败局比例 < 20% 当场 0 卡时弃题；首小时闭环 CRN 若未能同时胜过 Vanilla 与全部 3 项 Veto 1 基线 >= +7.0 pp (p < 0.05) 立即止损。",
+      "veto_1_to_7_pass": true,
+      "admission_score_100": 82,
+      "priority_rank": 2
+    },
+    {
+      "chain_id": "CHAIN-D3",
+      "codename": "STEIN-DARE-O2O",
+      "title": "免 BPTT 的 Stein 逆流匹配 × 局部共形样本级温度松弛（攻克稀疏 0/1 奖励 O2O RL 首十轮雪崩）",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "primary_category": "🌀 噪声与流场",
+      "source_papers": ["2601.08136", "2511.03828", "2605.13028"],
+      "core_mechanism": "用冻结参考流策略自身的单步欧拉逆重构残差作为局部非共形分数，按 OCULAR 局部共形分位数生成逐样本玻尔兹曼逆温度门控，驱动 RFM 零 BPTT Stein 后验均值速度场回归：流形可信区内放开吸收稀疏 0/1 在线成功轨迹（严禁任何中间 dense shaping），离流形虚假高 Q 尖峰处自动退回参考速度场。",
+      "target_3d_benchmarks": [
+        "RoboMimic 3D (Square-mh, Transport-mh, 严格稀疏 0/1 终态奖励)",
+        "ManiSkill3 (StackCube-v1, PegInsertionSide-v1, 严格稀疏 0/1 终态奖励)"
+      ],
+      "veto1_steelman_baselines": [
+        "Frozen-Flow-Vanilla",
+        "Global-Static-KL-O2O",
+        "BPTT-Flow-QL",
+        "DSRL (潜噪声空间 SAC)",
+        "ResiP (全空间 MLP 残差 RL)"
+      ],
+      "gate_a_falsification_rule": "首 20k 在线步若初期跌破冻结基座 -5.0 pp 或完赛未同时超越 Frozen-Vanilla >= +10.0 pp 与 max(DSRL, ResiP) >= +7.0 pp，立即诚实止损。",
+      "veto_1_to_7_pass": true,
+      "admission_score_100": 79,
+      "priority_rank": 3
+    }
+  ]
+}

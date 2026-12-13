@@ -1,0 +1,29 @@
+{
+  "idea_id": "W2-13",
+  "status": "L0_FALSIFIED",
+  "manuscript_tex": null,
+  "headlines": [
+    {
+      "name": "ISO-SHELL SFT (arm3) vs Vanilla 32D SFT (arm0) on MetaWorld-4 Few-Shot (n=64 CRN, step=600, FALSIFIED)",
+      "benchmark": "MetaWorld-4 (door-open-v3, drawer-open-v3, pick-place-v3, basketball-v3)",
+      "backbone": "pi0.5-base-3.6B-fp32",
+      "baseline_sr": 56.25,
+      "method_sr": 48.44,
+      "n": 64,
+      "unique_init_states": 64,
+      "json_path": "experiments/w213_isoshell_sft/results/p108_w213_isoshell_sft_pilot.json",
+      "json_keys": {
+        "baseline": "fuse1.vanilla_final_sr_pct",
+        "method": "fuse1.ours_final_sr_pct"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Negative result (delta=-7.81pp, W=0/L=5, McNemar p=0.0625, 95% paired bootstrap CI [-15.62, -1.56] pp); baseline 56.25% in 25-75% discriminative zone; triggered Fuse 1 early-stop and cleanly falsified (L0_FALSIFIED).",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "MetaWorld-4 few-shot blind mod50 split (baseline 56.25% strictly within 25-75% discriminative zone)"
+    }
+  ],
+  "kl_reduction_mode": "n/a_supervised_flow_mse",
+  "deterministic_seed_invariance_verified": true,
+  "pdf_visual_120dpi_checked": false,
+  "falsification_summary": "Proxy mechanism verified (52.94% Step-0 ghost gradient variance and 90.51%/91.03% ghost weight-update share in arm0 reduced to 0.00% in arm3, training 4D MSE lowered 0.0678->0.0619), yet closed-loop blind SR dropped -7.81pp (56.25%->48.44%, W=0/L=5). Random 28D ghost noise acts as implicit input-noise regularization in 32-demo few-shot SFT; replacing it with deterministic t*C_g hurts closed-loop generalization. Cleanly stopped via Fuse 1."
+}

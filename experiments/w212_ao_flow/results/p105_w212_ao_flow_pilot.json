@@ -1,0 +1,2761 @@
+{
+  "config": {
+    "unit_test": false,
+    "audit_only": false,
+    "pi05_sft_ckpt": "/root/gpufree-data/vla_flow_tts/exp_w207_rl_anatomy/checkpoints/pi05_mw_sft",
+    "tokenizer_path": "/root/gpufree-data/vla_flow_tts/models/paligemma_tokenizer/tokenizer.model",
+    "mw_config_json": "/root/gpufree-data/vla_flow_tts/exp_w207_rl_anatomy/metaworld_config.json",
+    "out_json": "/root/gpufree-data/vla_flow_tts/exp_w212_ao_flow/results/p105_w212_ao_flow_pilot.json",
+    "seed": 20261213,
+    "n_tasks": 4,
+    "screen_trials": 8,
+    "eval_trials": 16,
+    "n_updates": 10,
+    "rollouts_per_update": 12,
+    "ppo_epochs": 2,
+    "minibatch_size": 8,
+    "lr": 3e-06,
+    "clip_eps": 0.2,
+    "max_grad_norm": 1.0,
+    "noise_level": 0.5,
+    "num_steps": 5,
+    "replan_steps": 5,
+    "max_steps": 100,
+    "resume": true
+  },
+  "disjoint_mod50_splits": {
+    "screen_ids": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "eval_ids": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "train_trial_pool": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+    ]
+  },
+  "safety_checks": {
+    "pi05_sft_sha256_init": "4576094e8bb00eeb35d8cf8febbb0ffc67281ee645ca7eaa10f6e07671cc62e2",
+    "shell_buffer_algebraic_equiv_max_diff": 9.5367431640625e-07
+  },
+  "stage0_screen": {
+    "basketball-v3": {
+      "env_name": "basketball-v3",
+      "arm_name": "veto1_0_sft_init",
+      "eval_ghost_override": null,
+      "clamp_intermediate_ghost": true,
+      "n_success": 1,
+      "n_total": 8,
+      "sr_pct": 12.5,
+      "mean_ms_per_chunk": 221.043,
+      "elapsed_s": 36.1,
+      "episodes": [
+        {
+          "ep_key": "basketball-v3|e000",
+          "env_name": "basketball-v3",
+          "trial_id": 0,
+          "ep_seed": 1864170906,
+          "success": true,
+          "steps": 85
+        },
+        {
+          "ep_key": "basketball-v3|e001",
+          "env_name": "basketball-v3",
+          "trial_id": 1,
+          "ep_seed": 2093386380,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "basketball-v3|e002",
+          "env_name": "basketball-v3",
+          "trial_id": 2,
+          "ep_seed": 17531412,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "basketball-v3|e003",
+          "env_name": "basketball-v3",
+          "trial_id": 3,
+          "ep_seed": 113996626,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "basketball-v3|e004",
+          "env_name": "basketball-v3",
+          "trial_id": 4,
+          "ep_seed": 1428287459,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "basketball-v3|e005",
+          "env_name": "basketball-v3",
+          "trial_id": 5,
+          "ep_seed": 43921278,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "basketball-v3|e006",
+          "env_name": "basketball-v3",
+          "trial_id": 6,
+          "ep_seed": 122144921,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "basketball-v3|e007",
+          "env_name": "basketball-v3",
+          "trial_id": 7,
+          "ep_seed": 358230486,
+          "success": false,
+          "steps": 100
+        }
+      ]
+    },
+    "bin-picking-v3": {
+      "env_name": "bin-picking-v3",
+      "arm_name": "veto1_0_sft_init",
+      "eval_ghost_override": null,
+      "clamp_intermediate_ghost": true,
+      "n_success": 0,
+      "n_total": 8,
+      "sr_pct": 0.0,
+      "mean_ms_per_chunk": 219.797,
+      "elapsed_s": 36.54,
+      "episodes": [
+        {
+          "ep_key": "bin-picking-v3|e000",
+          "env_name": "bin-picking-v3",
+          "trial_id": 0,
+          "ep_seed": 1034195987,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "bin-picking-v3|e001",
+          "env_name": "bin-picking-v3",
+          "trial_id": 1,
+          "ep_seed": 816369544,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "bin-picking-v3|e002",
+          "env_name": "bin-picking-v3",
+          "trial_id": 2,
+          "ep_seed": 1694128692,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "bin-picking-v3|e003",
+          "env_name": "bin-picking-v3",
+          "trial_id": 3,
+          "ep_seed": 409085156,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "bin-picking-v3|e004",
+          "env_name": "bin-picking-v3",
+          "trial_id": 4,
+          "ep_seed": 956497606,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "bin-picking-v3|e005",
+          "env_name": "bin-picking-v3",
+          "trial_id": 5,
+          "ep_seed": 1113144629,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "bin-picking-v3|e006",
+          "env_name": "bin-picking-v3",
+          "trial_id": 6,
+          "ep_seed": 877758772,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "bin-picking-v3|e007",
+          "env_name": "bin-picking-v3",
+          "trial_id": 7,
+          "ep_seed": 1302125199,
+          "success": false,
+          "steps": 100
+        }
+      ]
+    },
+    "box-close-v3": {
+      "env_name": "box-close-v3",
+      "arm_name": "veto1_0_sft_init",
+      "eval_ghost_override": null,
+      "clamp_intermediate_ghost": true,
+      "n_success": 1,
+      "n_total": 8,
+      "sr_pct": 12.5,
+      "mean_ms_per_chunk": 220.526,
+      "elapsed_s": 37.03,
+      "episodes": [
+        {
+          "ep_key": "box-close-v3|e000",
+          "env_name": "box-close-v3",
+          "trial_id": 0,
+          "ep_seed": 1770196580,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "box-close-v3|e001",
+          "env_name": "box-close-v3",
+          "trial_id": 1,
+          "ep_seed": 2001507352,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "box-close-v3|e002",
+          "env_name": "box-close-v3",
+          "trial_id": 2,
+          "ep_seed": 1218344063,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "box-close-v3|e003",
+          "env_name": "box-close-v3",
+          "trial_id": 3,
+          "ep_seed": 702231438,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "box-close-v3|e004",
+          "env_name": "box-close-v3",
+          "trial_id": 4,
+          "ep_seed": 269604004,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "box-close-v3|e005",
+          "env_name": "box-close-v3",
+          "trial_id": 5,
+          "ep_seed": 108548027,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "box-close-v3|e006",
+          "env_name": "box-close-v3",
+          "trial_id": 6,
+          "ep_seed": 1022584529,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "box-close-v3|e007",
+          "env_name": "box-close-v3",
+          "trial_id": 7,
+          "ep_seed": 1174591923,
+          "success": true,
+          "steps": 100
+        }
+      ]
+    },
+    "coffee-pull-v3": {
+      "env_name": "coffee-pull-v3",
+      "arm_name": "veto1_0_sft_init",
+      "eval_ghost_override": null,
+      "clamp_intermediate_ghost": true,
+      "n_success": 6,
+      "n_total": 8,
+      "sr_pct": 75.0,
+      "mean_ms_per_chunk": 220.17,
+      "elapsed_s": 33.64,
+      "episodes": [
+        {
+          "ep_key": "coffee-pull-v3|e000",
+          "env_name": "coffee-pull-v3",
+          "trial_id": 0,
+          "ep_seed": 2038771589,
+          "success": true,
+          "steps": 89
+        },
+        {
+          "ep_key": "coffee-pull-v3|e001",
+          "env_name": "coffee-pull-v3",
+          "trial_id": 1,
+          "ep_seed": 781805446,
+          "success": true,
+          "steps": 82
+        },
+        {
+          "ep_key": "coffee-pull-v3|e002",
+          "env_name": "coffee-pull-v3",
+          "trial_id": 2,
+          "ep_seed": 1681428545,
+          "success": true,
+          "steps": 81
+        },
+        {
+          "ep_key": "coffee-pull-v3|e003",
+          "env_name": "coffee-pull-v3",
+          "trial_id": 3,
+          "ep_seed": 485794765,
+          "success": true,
+          "steps": 95
+        },
+        {
+          "ep_key": "coffee-pull-v3|e004",
+          "env_name": "coffee-pull-v3",
+          "trial_id": 4,
+          "ep_seed": 675784728,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "coffee-pull-v3|e005",
+          "env_name": "coffee-pull-v3",
+          "trial_id": 5,
+          "ep_seed": 1123413708,
+          "success": true,
+          "steps": 86
+        },
+        {
+          "ep_key": "coffee-pull-v3|e006",
+          "env_name": "coffee-pull-v3",
+          "trial_id": 6,
+          "ep_seed": 1193125834,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "coffee-pull-v3|e007",
+          "env_name": "coffee-pull-v3",
+          "trial_id": 7,
+          "ep_seed": 812006096,
+          "success": true,
+          "steps": 79
+        }
+      ]
+    },
+    "coffee-push-v3": {
+      "env_name": "coffee-push-v3",
+      "arm_name": "veto1_0_sft_init",
+      "eval_ghost_override": null,
+      "clamp_intermediate_ghost": true,
+      "n_success": 2,
+      "n_total": 8,
+      "sr_pct": 25.0,
+      "mean_ms_per_chunk": 220.54,
+      "elapsed_s": 33.89,
+      "episodes": [
+        {
+          "ep_key": "coffee-push-v3|e000",
+          "env_name": "coffee-push-v3",
+          "trial_id": 0,
+          "ep_seed": 1372795744,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "coffee-push-v3|e001",
+          "env_name": "coffee-push-v3",
+          "trial_id": 1,
+          "ep_seed": 1634976500,
+          "success": true,
+          "steps": 66
+        },
+        {
+          "ep_key": "coffee-push-v3|e002",
+          "env_name": "coffee-push-v3",
+          "trial_id": 2,
+          "ep_seed": 256928976,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "coffee-push-v3|e003",
+          "env_name": "coffee-push-v3",
+          "trial_id": 3,
+          "ep_seed": 290749242,
+          "success": true,
+          "steps": 56
+        },
+        {
+          "ep_key": "coffee-push-v3|e004",
+          "env_name": "coffee-push-v3",
+          "trial_id": 4,
+          "ep_seed": 310319043,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "coffee-push-v3|e005",
+          "env_name": "coffee-push-v3",
+          "trial_id": 5,
+          "ep_seed": 898207195,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "coffee-push-v3|e006",
+          "env_name": "coffee-push-v3",
+          "trial_id": 6,
+          "ep_seed": 1829201372,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "coffee-push-v3|e007",
+          "env_name": "coffee-push-v3",
+          "trial_id": 7,
+          "ep_seed": 385116916,
+          "success": false,
+          "steps": 100
+        }
+      ]
+    },
+    "hammer-v3": {
+      "env_name": "hammer-v3",
+      "arm_name": "veto1_0_sft_init",
+      "eval_ghost_override": null,
+      "clamp_intermediate_ghost": true,
+      "n_success": 0,
+      "n_total": 8,
+      "sr_pct": 0.0,
+      "mean_ms_per_chunk": 221.034,
+      "elapsed_s": 36.82,
+      "episodes": [
+        {
+          "ep_key": "hammer-v3|e000",
+          "env_name": "hammer-v3",
+          "trial_id": 0,
+          "ep_seed": 1178148634,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "hammer-v3|e001",
+          "env_name": "hammer-v3",
+          "trial_id": 1,
+          "ep_seed": 907712957,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "hammer-v3|e002",
+          "env_name": "hammer-v3",
+          "trial_id": 2,
+          "ep_seed": 1010777731,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "hammer-v3|e003",
+          "env_name": "hammer-v3",
+          "trial_id": 3,
+          "ep_seed": 470607091,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "hammer-v3|e004",
+          "env_name": "hammer-v3",
+          "trial_id": 4,
+          "ep_seed": 1149701089,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "hammer-v3|e005",
+          "env_name": "hammer-v3",
+          "trial_id": 5,
+          "ep_seed": 1843560989,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "hammer-v3|e006",
+          "env_name": "hammer-v3",
+          "trial_id": 6,
+          "ep_seed": 1391092360,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "hammer-v3|e007",
+          "env_name": "hammer-v3",
+          "trial_id": 7,
+          "ep_seed": 2055570566,
+          "success": false,
+          "steps": 100
+        }
+      ]
+    },
+    "peg-insert-side-v3": {
+      "env_name": "peg-insert-side-v3",
+      "arm_name": "veto1_0_sft_init",
+      "eval_ghost_override": null,
+      "clamp_intermediate_ghost": true,
+      "n_success": 1,
+      "n_total": 8,
+      "sr_pct": 12.5,
+      "mean_ms_per_chunk": 222.078,
+      "elapsed_s": 36.12,
+      "episodes": [
+        {
+          "ep_key": "peg-insert-side-v3|e000",
+          "env_name": "peg-insert-side-v3",
+          "trial_id": 0,
+          "ep_seed": 572009642,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "peg-insert-side-v3|e001",
+          "env_name": "peg-insert-side-v3",
+          "trial_id": 1,
+          "ep_seed": 293633216,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "peg-insert-side-v3|e002",
+          "env_name": "peg-insert-side-v3",
+          "trial_id": 2,
+          "ep_seed": 1319463836,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "peg-insert-side-v3|e003",
+          "env_name": "peg-insert-side-v3",
+          "trial_id": 3,
+          "ep_seed": 553185784,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "peg-insert-side-v3|e004",
+          "env_name": "peg-insert-side-v3",
+          "trial_id": 4,
+          "ep_seed": 1098764961,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "peg-insert-side-v3|e005",
+          "env_name": "peg-insert-side-v3",
+          "trial_id": 5,
+          "ep_seed": 1969560392,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "peg-insert-side-v3|e006",
+          "env_name": "peg-insert-side-v3",
+          "trial_id": 6,
+          "ep_seed": 441029379,
+          "success": false,
+          "steps": 100
+        },
+        {
+          "ep_key": "peg-insert-side-v3|e007",
+          "env_name": "peg-insert-side-v3",
+          "trial_id": 7,
+          "ep_seed": 1487195645,
+          "success": true,
+          "steps": 79
+        }
+      ]
+    }
+  },
+  "selected_tasks": [
+    "basketball-v3",
+    "box-close-v3",
+    "coffee-push-v3",
+    "peg-insert-side-v3"
+  ],
+  "per_task": {
+    "basketball-v3": {
+      "eval": {
+        "veto1_0_sft_init": {
+          "env_name": "basketball-v3",
+          "arm_name": "veto1_0_sft_init",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": true,
+          "n_success": 0,
+          "n_total": 16,
+          "sr_pct": 0.0,
+          "mean_ms_per_chunk": 224.122,
+          "elapsed_s": 73.69,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "diag_step0_zeropad": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm1_veto1_naive_zeropad",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": true,
+          "n_success": 1,
+          "n_total": 16,
+          "sr_pct": 6.25,
+          "mean_ms_per_chunk": 225.239,
+          "elapsed_s": 73.81,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": true,
+              "steps": 95
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "diag_step0_clamped_t_cg": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm3_veto1_fixed_plus_cg",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": true,
+          "n_success": 0,
+          "n_total": 16,
+          "sr_pct": 0.0,
+          "mean_ms_per_chunk": 225.08,
+          "elapsed_s": 73.98,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "diag_step0_t1_only_cg": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm3_veto1_fixed_plus_cg",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": false,
+          "n_success": 2,
+          "n_total": 16,
+          "sr_pct": 12.5,
+          "mean_ms_per_chunk": 224.219,
+          "elapsed_s": 72.81,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": true,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": true,
+              "steps": 78
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "arm0_vanilla_official": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm0_vanilla_official",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": true,
+          "n_success": 0,
+          "n_total": 16,
+          "sr_pct": 0.0,
+          "mean_ms_per_chunk": 225.089,
+          "elapsed_s": 73.97,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "arm1_veto1_naive_zeropad": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm1_veto1_naive_zeropad",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": true,
+          "n_success": 0,
+          "n_total": 16,
+          "sr_pct": 0.0,
+          "mean_ms_per_chunk": 225.148,
+          "elapsed_s": 74.01,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "arm2_veto1_frozen_win": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm2_veto1_frozen_win",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": true,
+          "n_success": 0,
+          "n_total": 16,
+          "sr_pct": 0.0,
+          "mean_ms_per_chunk": 224.058,
+          "elapsed_s": 73.63,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "arm3_veto1_fixed_plus_cg": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm3_veto1_fixed_plus_cg",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": true,
+          "n_success": 0,
+          "n_total": 16,
+          "sr_pct": 0.0,
+          "mean_ms_per_chunk": 224.445,
+          "elapsed_s": 73.74,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "arm4_ours_ao_alt_1x": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm4_ours_ao_alt_1x",
+          "eval_ghost_override": null,
+          "clamp_intermediate_ghost": true,
+          "n_success": 0,
+          "n_total": 16,
+          "sr_pct": 0.0,
+          "mean_ms_per_chunk": 224.999,
+          "elapsed_s": 73.93,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        },
+        "diag_ao_alt_eval_minus_cg": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm4_ours_ao_alt_1x",
+          "eval_ghost_override": "arm4_ours_ao_alt_1x",
+          "clamp_intermediate_ghost": true,
+          "n_success": 0,
+          "n_total": 16,
+          "sr_pct": 0.0,
+          "mean_ms_per_chunk": 225.101,
+          "elapsed_s": 73.96,
+          "episodes": [
+            {
+              "ep_key": "basketball-v3|e008",
+              "env_name": "basketball-v3",
+              "trial_id": 8,
+              "ep_seed": 1256008671,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e009",
+              "env_name": "basketball-v3",
+              "trial_id": 9,
+              "ep_seed": 2072544517,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e010",
+              "env_name": "basketball-v3",
+              "trial_id": 10,
+              "ep_seed": 930512759,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e011",
+              "env_name": "basketball-v3",
+              "trial_id": 11,
+              "ep_seed": 2045971129,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e012",
+              "env_name": "basketball-v3",
+              "trial_id": 12,
+              "ep_seed": 21384715,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e013",
+              "env_name": "basketball-v3",
+              "trial_id": 13,
+              "ep_seed": 1683886387,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e014",
+              "env_name": "basketball-v3",
+              "trial_id": 14,
+              "ep_seed": 641044326,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e015",
+              "env_name": "basketball-v3",
+              "trial_id": 15,
+              "ep_seed": 12805006,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e016",
+              "env_name": "basketball-v3",
+              "trial_id": 16,
+              "ep_seed": 29590156,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e017",
+              "env_name": "basketball-v3",
+              "trial_id": 17,
+              "ep_seed": 1627045559,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e018",
+              "env_name": "basketball-v3",
+              "trial_id": 18,
+              "ep_seed": 2041686562,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e019",
+              "env_name": "basketball-v3",
+              "trial_id": 19,
+              "ep_seed": 2125776783,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e020",
+              "env_name": "basketball-v3",
+              "trial_id": 20,
+              "ep_seed": 1995579466,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e021",
+              "env_name": "basketball-v3",
+              "trial_id": 21,
+              "ep_seed": 783110702,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e022",
+              "env_name": "basketball-v3",
+              "trial_id": 22,
+              "ep_seed": 736358099,
+              "success": false,
+              "steps": 100
+            },
+            {
+              "ep_key": "basketball-v3|e023",
+              "env_name": "basketball-v3",
+              "trial_id": 23,
+              "ep_seed": 522465583,
+              "success": false,
+              "steps": 100
+            }
+          ]
+        }
+      },
+      "train": {
+        "arm0_vanilla_official": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm0_vanilla_official",
+          "n_trainable_params": 693422112,
+          "n_frozen_params": 3449982704,
+          "total_env_steps": 11917,
+          "total_chunks_collected": 2385,
+          "total_grad_updates": 118,
+          "first_lp_identity_max_err": 3.25031578540802e-07,
+          "ghost_win_max_drift": 0.0002054274082183838,
+          "train_elapsed_s": 720.57,
+          "history": [
+            {
+              "update": 0,
+              "train_sr_pct": 8.33,
+              "n_success": 1,
+              "n_rollouts": 12,
+              "has_signal": true,
+              "mean_loss": 0.03271,
+              "mean_ratio": 0.9141,
+              "clip_frac": 0.1483,
+              "mean_grad_norm": 0.9877,
+              "elapsed_s": 140.65
+            },
+            {
+              "update": 1,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.38
+            },
+            {
+              "update": 2,
+              "train_sr_pct": 16.67,
+              "n_success": 2,
+              "n_rollouts": 12,
+              "has_signal": true,
+              "mean_loss": 0.10494,
+              "mean_ratio": 0.9569,
+              "clip_frac": 0.0647,
+              "mean_grad_norm": 1.4959,
+              "elapsed_s": 135.09
+            },
+            {
+              "update": 3,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.23
+            },
+            {
+              "update": 4,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.59
+            },
+            {
+              "update": 5,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.55
+            },
+            {
+              "update": 6,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.58
+            },
+            {
+              "update": 7,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.72
+            },
+            {
+              "update": 8,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.63
+            },
+            {
+              "update": 9,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.53
+            }
+          ]
+        },
+        "arm1_veto1_naive_zeropad": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm1_veto1_naive_zeropad",
+          "n_trainable_params": 693422112,
+          "n_frozen_params": 3449982704,
+          "total_env_steps": 11990,
+          "total_chunks_collected": 2398,
+          "total_grad_updates": 60,
+          "first_lp_identity_max_err": 1.4901161193847656e-07,
+          "ghost_win_max_drift": 0.0,
+          "train_elapsed_s": 644.17,
+          "history": [
+            {
+              "update": 0,
+              "train_sr_pct": 8.33,
+              "n_success": 1,
+              "n_rollouts": 12,
+              "has_signal": true,
+              "mean_loss": 0.02475,
+              "mean_ratio": 0.8743,
+              "clip_frac": 0.1694,
+              "mean_grad_norm": 0.7137,
+              "elapsed_s": 142.35
+            },
+            {
+              "update": 1,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.75
+            },
+            {
+              "update": 2,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.75
+            },
+            {
+              "update": 3,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.83
+            },
+            {
+              "update": 4,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 56.0
+            },
+            {
+              "update": 5,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.69
+            },
+            {
+              "update": 6,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.6
+            },
+            {
+              "update": 7,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.51
+            },
+            {
+              "update": 8,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.51
+            },
+            {
+              "update": 9,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.56
+            }
+          ]
+        },
+        "arm2_veto1_frozen_win": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm2_veto1_frozen_win",
+          "n_trainable_params": 693422112,
+          "n_frozen_params": 3449982704,
+          "total_env_steps": 11978,
+          "total_chunks_collected": 2397,
+          "total_grad_updates": 120,
+          "first_lp_identity_max_err": 5.364418029785156e-07,
+          "ghost_win_max_drift": 0.0,
+          "train_elapsed_s": 728.3,
+          "history": [
+            {
+              "update": 0,
+              "train_sr_pct": 8.33,
+              "n_success": 1,
+              "n_rollouts": 12,
+              "has_signal": true,
+              "mean_loss": 0.03326,
+              "mean_ratio": 0.9063,
+              "clip_frac": 0.16,
+              "mean_grad_norm": 0.9874,
+              "elapsed_s": 141.27
+            },
+            {
+              "update": 1,
+              "train_sr_pct": 8.33,
+              "n_success": 1,
+              "n_rollouts": 12,
+              "has_signal": true,
+              "mean_loss": -0.01048,
+              "mean_ratio": 0.9317,
+              "clip_frac": 0.1042,
+              "mean_grad_norm": 1.0502,
+              "elapsed_s": 141.98
+            },
+            {
+              "update": 2,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.41
+            },
+            {
+              "update": 3,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.25
+            },
+            {
+              "update": 4,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.4
+            },
+            {
+              "update": 5,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.54
+            },
+            {
+              "update": 6,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.49
+            },
+            {
+              "update": 7,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.64
+            },
+            {
+              "update": 8,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.86
+            },
+            {
+              "update": 9,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.85
+            }
+          ]
+        },
+        "arm3_veto1_fixed_plus_cg": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm3_veto1_fixed_plus_cg",
+          "n_trainable_params": 693422112,
+          "n_frozen_params": 3449982704,
+          "total_env_steps": 11958,
+          "total_chunks_collected": 2394,
+          "total_grad_updates": 120,
+          "first_lp_identity_max_err": 1.4901161193847656e-07,
+          "ghost_win_max_drift": 0.0,
+          "train_elapsed_s": 728.35,
+          "history": [
+            {
+              "update": 0,
+              "train_sr_pct": 8.33,
+              "n_success": 1,
+              "n_rollouts": 12,
+              "has_signal": true,
+              "mean_loss": 0.03496,
+              "mean_ratio": 0.8902,
+              "clip_frac": 0.1663,
+              "mean_grad_norm": 1.0143,
+              "elapsed_s": 141.47
+            },
+            {
+              "update": 1,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.44
+            },
+            {
+              "update": 2,
+              "train_sr_pct": 16.67,
+              "n_success": 2,
+              "n_rollouts": 12,
+              "has_signal": true,
+              "mean_loss": 0.01248,
+              "mean_ratio": 0.9113,
+              "clip_frac": 0.1304,
+              "mean_grad_norm": 1.1058,
+              "elapsed_s": 140.65
+            },
+            {
+              "update": 3,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.49
+            },
+            {
+              "update": 4,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.78
+            },
+            {
+              "update": 5,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.73
+            },
+            {
+              "update": 6,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.76
+            },
+            {
+              "update": 7,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 56.06
+            },
+            {
+              "update": 8,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.57
+            },
+            {
+              "update": 9,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.79
+            }
+          ]
+        },
+        "arm4_ours_ao_alt_1x": {
+          "env_name": "basketball-v3",
+          "arm_name": "arm4_ours_ao_alt_1x",
+          "n_trainable_params": 693422112,
+          "n_frozen_params": 3449982704,
+          "total_env_steps": 11987,
+          "total_chunks_collected": 2398,
+          "total_grad_updates": 60,
+          "first_lp_identity_max_err": 2.682209014892578e-07,
+          "ghost_win_max_drift": 0.0,
+          "train_elapsed_s": 644.31,
+          "history": [
+            {
+              "update": 0,
+              "train_sr_pct": 8.33,
+              "n_success": 1,
+              "n_rollouts": 12,
+              "has_signal": true,
+              "mean_loss": 0.02309,
+              "mean_ratio": 0.8912,
+              "clip_frac": 0.1486,
+              "mean_grad_norm": 1.0595,
+              "elapsed_s": 142.12
+            },
+            {
+              "update": 1,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.42
+            },
+            {
+              "update": 2,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.63
+            },
+            {
+              "update": 3,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.63
+            },
+            {
+              "update": 4,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.82
+            },
+            {
+              "update": 5,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.91
+            },
+            {
+              "update": 6,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.72
+            },
+            {
+              "update": 7,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.84
+            },
+            {
+              "update": 8,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.66
+            },
+            {
+              "update": 9,
+              "train_sr_pct": 0.0,
+              "n_success": 0,
+              "n_rollouts": 12,
+              "has_signal": false,
+              "mean_loss": 0.0,
+              "mean_ratio": 1.0,
+              "clip_frac": 0.0,
+              "mean_grad_norm": 0.0,
+              "elapsed_s": 55.94
+            }
+          ]
+        }
+      }
+    }
+  },
+  "fuse1_task1": {
+    "passed": false,
+    "decision": "EARLY_STOP_FUSE1_SHELL_WEAK_OR_NO_GAIN",
+    "beats_sft_init_ge_625pp": false,
+    "shell_non_inferior_to_vanilla": true,
+    "sft_init_sr_pct": 0.0,
+    "vanilla_sr_pct": 0.0,
+    "best_shell_arm": "arm3_veto1_fixed_plus_cg",
+    "best_shell_sr_pct": 0.0,
+    "gain_vs_sft_init_pp": 0.0,
+    "gain_vs_vanilla_pp": 0.0,
+    "all_arm_sr_pct": {
+      "arm0_vanilla_official": 0.0,
+      "arm1_veto1_naive_zeropad": 0.0,
+      "arm2_veto1_frozen_win": 0.0,
+      "arm3_veto1_fixed_plus_cg": 0.0,
+      "arm4_ours_ao_alt_1x": 0.0
+    }
+  },
+  "final_verdict": {
+    "passed": false,
+    "decision": "EARLY_STOP_FUSE1_SHELL_WEAK_OR_NO_GAIN",
+    "beats_sft_init_ge_625pp": false,
+    "shell_non_inferior_to_vanilla": true,
+    "sft_init_sr_pct": 0.0,
+    "vanilla_sr_pct": 0.0,
+    "best_shell_arm": "arm3_veto1_fixed_plus_cg",
+    "best_shell_sr_pct": 0.0,
+    "gain_vs_sft_init_pp": 0.0,
+    "gain_vs_vanilla_pp": 0.0,
+    "all_arm_sr_pct": {
+      "arm0_vanilla_official": 0.0,
+      "arm1_veto1_naive_zeropad": 0.0,
+      "arm2_veto1_frozen_win": 0.0,
+      "arm3_veto1_fixed_plus_cg": 0.0,
+      "arm4_ours_ao_alt_1x": 0.0
+    }
+  }
+}
