@@ -1,8 +1,8 @@
-# Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 57 条目 · SAC Schema v3.6 · 5/5 封版）
+# Auto-Research 全量 Idea 分类总览与审核索引（7 大方向 × 58 条目 · SAC Schema v3.6 · 5/5 封版）
 
-> **更新时间**：2026-12-13 16:22 CST  
-> **唯一事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（与 [`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md)、[`dashboard/idea_tags.json`](../dashboard/idea_tags.json) 及桌面看板 `http://127.0.0.1:8768` 全量 57 条 100% 同步；已通过 `scripts/lint_repo_hygiene.py v3` 校验 `sealed_vault=5/5`、`sealed_git=5/5` 与 `unregistered_dirs=0`）。  
-> **全仓最新结构**：总计 **57 条** ＝ **`L5` 终审绿灯封版 5 篇（3 Main + 2 Position）** ｜ **`L4` 0 项** ｜ **`L3` 0 项** ｜ **`L2/L1` 推进与储备 13 项**（其中唯一活跃推进为 `CA-01` 双基座过 Gate-A、`P106` 续跑中，其余 12 项为暂停/静态储备） ｜ **`⛔ L0` 止损/拦截冻结 39 项**。  
+> **更新时间**：2026-12-13 16:51 CST  
+> **唯一事实源**：[`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)（与 [`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md)、[`dashboard/idea_tags.json`](../dashboard/idea_tags.json) 及桌面看板 `http://127.0.0.1:8768` 全量 58 条 100% 同步；已通过 `scripts/lint_repo_hygiene.py v3` 校验 `sealed_vault=5/5`、`sealed_git=5/5` 与 `unregistered_dirs=0`）。  
+> **全仓最新结构**：总计 **58 条** ＝ **`L5` 终审绿灯封版 5 篇（3 Main + 2 Position）** ｜ **`L4` 0 项** ｜ **`L3` 0 项** ｜ **`L2/L1` 推进与储备 14 项**（活跃推进 `L2: CA-01` + 新立项备码 `L1_STAGED: W2-13 ISO-SHELL SFT`，其余 12 项为暂停/静态储备） ｜ **`⛔ L0` 止损/拦截冻结 39 项**。  
 > **只读封版保护区（5 篇 SAC 终审绿灯）**：
 > 1. **`VLA-06`**（ICML 2027 Main #1，`commit 5dcf711`，`ideas/idea06_flow_tts/manuscript_icml2027/main.pdf`）
 > 2. **`BENCH-01 Position`**（ICML 2027 Position #1 · 0-GPU，`commit 7a67d0a`，`experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf`）
@@ -70,27 +70,27 @@
 
 ### 四维正交分类 Schema v3.6（同步落盘于 [`dashboard/idea_tags.json`](../dashboard/idea_tags.json)）
 
-| 正交维度 | 字段名 | 枚举值与当前 57 题精确分布 |
+| 正交维度 | 字段名 | 枚举值与当前 58 题精确分布 |
 |---|---|---|
-| **维度 1 · 研究大类** | `primary` + `risk_zone` | 🟢 Proven 板块：🌀噪声(2/18)、⚡性能(1/9)、🛡️评测/安全(2/11)；🔴 0%-Survival 高危板块：👁️视觉(0/8)、🤏接触(0/6)、🧠记忆(0/1)、🤖RUA代理(0/4) |
-| **维度 2 · 方法范式** | `paradigm_type` | `T1_THEORY_ZERO_TRAIN`（含封版 `VLA-06`、`W2-07`；活跃 `CA-01`）、`T2_SYSTEM_WALLCLOCK_LAW`（含封版 `VLA-02`）、`T3_FORENSIC_POSITION`（含封版 `BENCH-01`、`BENCH-04`）、`T4_WRAPPER_RETRAIN_OR_AGENT` |
-| **维度 3 · 证据层级** | `evidence_tier` | `L5`（5 篇封版） / `L4`（0） / `L3`（0） / `L2/L1`（共 13 项：唯一活跃推进 `L2: CA-01` 双基座过 Gate-A、`P106` 续跑中 + 静态暂停/储备 12 项，含 `VAL-01`、`RUA-03`、`L1_RESERVE CA-02/BD-03` 及 `REF` 池） / `L0`（39 项止损拦截，新增 `W2-12`） |
-| **维度 4 · 死因归因码** | `failure_code` | `NONE_SEALED` (5) / `PILOT_PASS_ACTIVE` (1: `CA-01`) / `PAUSED_VETO4` (2) / `UNVERIFIED_RESERVE` (8) / `VETO8_TEMPLATE_SATURATION` (2) / `VETO1_TRIVIAL_BEATEN` (13) / `VETO2_STRONG_BACKBONE_IMMUNE` (6) / `VETO2_STATISTICAL_INVALIDITY` (2) / `VETO3_TOY_OR_PRIVILEGE` (5) / `VETO4_NO_VANILLA_GAIN` (7, +`W2-12`) / `VETO5_PROXY_DECOUPLED` (2) / `VETO6_FAKE_EMBODIED` (2) / `RED_OCEAN` (2) |
+| **维度 1 · 研究大类** | `primary` + `risk_zone` | 🟢 Proven 板块：🌀噪声(2/19)、⚡性能(1/9)、🛡️评测/安全(2/11)；🔴 0%-Survival 高危板块：👁️视觉(0/8)、🤏接触(0/6)、🧠记忆(0/1)、🤖RUA代理(0/4) |
+| **维度 2 · 方法范式** | `paradigm_type` | `T1_THEORY_ZERO_TRAIN`（含封版 `VLA-06`、`W2-07`；活跃 `CA-01`；新备码 `W2-13`）、`T2_SYSTEM_WALLCLOCK_LAW`（含封版 `VLA-02`）、`T3_FORENSIC_POSITION`（含封版 `BENCH-01`、`BENCH-04`）、`T4_WRAPPER_RETRAIN_OR_AGENT` |
+| **维度 3 · 证据层级** | `evidence_tier` | `L5`（5 篇封版） / `L4`（0） / `L3`（0） / `L2/L1`（共 14 项：活跃推进 `L2: CA-01` + 新立项 `L1_STAGED: W2-13 ISO-SHELL SFT` 接 `P108` + 静态暂停/储备 12 项，含 `VAL-01`、`RUA-03`、`L1_RESERVE CA-02/BD-03` 及 `REF` 池） / `L0`（39 项止损拦截） |
+| **维度 4 · 死因归因码** | `failure_code` | `NONE_SEALED` (5) / `PILOT_PASS_ACTIVE` (1: `CA-01`) / `PAUSED_VETO4` (2) / `UNVERIFIED_RESERVE` (9, +`W2-13`) / `VETO8_TEMPLATE_SATURATION` (2) / `VETO1_TRIVIAL_BEATEN` (13) / `VETO2_STRONG_BACKBONE_IMMUNE` (6) / `VETO2_STATISTICAL_INVALIDITY` (2) / `VETO3_TOY_OR_PRIVILEGE` (5) / `VETO4_NO_VANILLA_GAIN` (7) / `VETO5_PROXY_DECOUPLED` (2) / `VETO6_FAKE_EMBODIED` (2) / `RED_OCEAN` (2) |
 
 ---
 
-## 二、7 大研究方向真实成活率表（全量 57 条统计）
+## 二、7 大研究方向真实成活率表（全量 58 条统计）
 
 | 大类标签 | 主归属条目数 | 🔒 L5 绿灯封版 | 成活率 (`L5 / 总数`) | 🔥 L4 冲刺主力 | ⚠️ L3 待返工 | 🟡 L2 / 🟠 L1 推进与储备 | ⛔ L0 止损/拦截冻结 | 当前板块结论 |
 |---|---:|---|---:|---|---:|---|---|---|
-| **🌀 噪声与流场** | **18** | **2** (`VLA-06`, `W2-07`) | **11.1% (`2/18`)** | 0 | 0 | **5** (`VAL-01`, `REF-01`, `REF-03`, `REF-08`, `REF-10`) | **11** (`VAL-02`, `FRONTIER-03`, `WILD-09`, `REF-02`, `W2-02`, `W2-03`, `CA-03`, `BD-01`, `BD-02`, `W2-10`, `W2-12`) | **双 Main 封版达成**：`VLA-06` + **`W2-07 (RL-ANATOMY / T-Table Flow-RL)`**；`W2-12 (AO-Flow)` `P105` 76.3m 触发 Fuse-1 熔断止损（5/5 全 300M 臂归零，`FALS-31`）；`W2-10` 触发 `FALS-29` 止损 |
+| **🌀 噪声与流场** | **19** | **2** (`VLA-06`, `W2-07`) | **10.5% (`2/19`)** | 0 | 0 | **6** (`W2-13`, `VAL-01`, `REF-01`, `REF-03`, `REF-08`, `REF-10`) | **11** (`VAL-02`, `FRONTIER-03`, `WILD-09`, `REF-02`, `W2-02`, `W2-03`, `CA-03`, `BD-01`, `BD-02`, `W2-10`, `W2-12`) | **双 Main 封版达成**：`VLA-06` + **`W2-07 (RL-ANATOMY / T-Table Flow-RL)`**；新立项 **`W2-13 (ISO-SHELL SFT)`** 获 SAC 批准按 Schema v3.6 备码接棒 `P108`；`W2-12` 触发 `FALS-31`、`W2-10` 触发 `FALS-29` |
 | **⚡ 性能与系统** | **9** | **1** (`VLA-02`) | **11.1% (`1/9`)** | 0 | 0 | **1** (`CA-02`) | **7** (`WILD-01`, `WILD-02`, `WILD-08`, `W2-01`, `W2-04`, `W2-05`, `W2-09`) | `VLA-02` 公平 Online-d `n=240` 封版；`CA-02` 暂缓防拆篇；止损 `W2-01/04` 及 0-GPU 否决 `W2-05/09` |
 | **👁️ 视觉与感知** | **8** | 0 | **0.0% (`0/8`)** | 0 | 0 | **1** (`REF-09`) | **7** (`VLA-01`, `VLA-04`, `VLA-05`, `BENCH-02`, `FRONTIER-02`, `WILD-05`, `WILD-07`) | **全仓最高雷区**：7/8 已止损（含 `FRONTIER-02 P80` 自证伪），仅余静态储备 `REF-09` |
 | **🤏 接触与控制** | **6** | 0 | **0.0% (`0/6`)** | 0 | 0 | **3** (`REF-04`, `REF-05`, `REF-07`) | **3** (`WILD-03`, `WILD-04`, `W2-06`) | `WILD-03/04` 与 `W2-06 (SEC P94)` 均已止损，仅余参考储备 |
-| **🛡️ 安全与评测** | **11** | **2** (`BENCH-01`, `BENCH-04`) | **18.2% (`2/11`)** | 0 | 0 | **2** (`CA-01`, `BD-03`) | **7** (`VLA-03`, `REF-06`, `BENCH-03`, `BENCH-05`, `BENCH-06`, `BENCH-07`, `W2-08`) | **双 Position 封版圆满封箱**：`BENCH-01 Position` + **`BENCH-04 Position (WM-EvalCard)`** 占满 Position 2/2 配额（触发 `Veto 8` 封存 `BD-03`）；`CA-01` 为唯一活跃 `L2`（`P106` 续跑中）；`W2-08 (P102)` 21.9m 触发三重混杂 `Veto 1/5` 止损；四连止损 `BENCH-03/05/06/07` |
+| **🛡️ 安全与评测** | **11** | **2** (`BENCH-01`, `BENCH-04`) | **18.2% (`2/11`)** | 0 | 0 | **2** (`CA-01`, `BD-03`) | **7** (`VLA-03`, `REF-06`, `BENCH-03`, `BENCH-05`, `BENCH-06`, `BENCH-07`, `W2-08`) | **双 Position 封版圆满封箱**：`BENCH-01 Position` + **`BENCH-04 Position (WM-EvalCard)`** 占满 Position 2/2 配额（触发 `Veto 8` 封存 `BD-03`）；`CA-01` 为活跃 `L2`（`P106/P107`）；`W2-08 (P102)` 21.9m 触发三重混杂 `Veto 1/5` 止损；四连止损 `BENCH-03/05/06/07` |
 | **🧠 记忆与长程** | **1** | 0 | **0.0% (`0/1`)** | 0 | 0 | 0 | **1** (`WILD-06`) | `WILD-06` 硬编码改题特权已冻结 |
 | **🤖 代码代理 RUA** | **4** | 0 | **0.0% (`0/4`)** | 0 | 0 | **1** (`RUA-03`) | **3** (`RUA-02`, `RUA-01`, `FRONTIER-01`) | `RUA-01/02` 与 `FRONTIER-01` 均已诚实止损，仅余 `RUA-03` 储备 |
-| **全仓合计** | **57** | **5** | **8.8% (`5/57`)** | **0** | **0** | **13** | **39** | **5 篇 L5 封版（3 Main + 2 Position）+ L4=0 + 唯一活跃 L2 (`CA-01`, `P106` 续跑) + 静态储备 12 + v3.5 守卫** |
+| **全仓合计** | **58** | **5** | **8.6% (`5/58`)** | **0** | **0** | **14** | **39** | **5 篇 L5 封版（3 Main + 2 Position）+ L4=0 + 活跃 L2 (`CA-01`) + 新立项 L1_STAGED (`W2-13`, `P108`) + 静态储备 12 + v3.6 守卫** |
 
 ---
 
@@ -99,7 +99,7 @@
 1. **🔒 L5 · SAC 终审绿灯封版（只读冻结保护区，共 5 篇：3 Main + 2 Position）**：`VLA-06`（Main #1，`5dcf711`）、`BENCH-01 Position`（Position #1，`7a67d0a`）、`VLA-02`（Main #2，`77d7f31`）、`BENCH-04 Position`（Position #2，SHA-256 `8ae493fc...`）、**`W2-07`**（Main #3，SHA-256 `4b0dcada6d16...`）。
 2. **🔥 L4 · 高优冲刺主力（0 项）**：`W2-07` 与 `BENCH-04` 均已圆满毕业封版。
 3. **⚠️ L3 · 待返工整改（0 项，悬案归零）**。
-4. **🟡 L2 / 🟠 L1 · 活跃推进与静态储备（13 项）**：唯一活跃推进 **`L2`：`CA-01`**（双基座过 Gate-A，`P106` 续跑中）；静态暂停/储备 12 项：`L1_RESERVE` 封存 **`CA-02 (Veto 8)`** 与 **`BD-03 (Veto 8)`**，以及历史暂停/静态池 `VAL-01`、`RUA-03`、`REF-01/03/04/05/07/08/09/10`。
+4. **🟡 L2 / 🟠 L1 · 活跃推进、新立项备码与静态储备（14 项）**：活跃推进 **`L2`：`CA-01`**（`P106` 续跑中、拟接 `P107`）；新立项备码 **`L1_STAGED`：`W2-13 (ISO-SHELL SFT)`**（Schema v3.6 L40S 大 Batch 备码接 `P108`，绑定 `experiments/w213_isoshell_sft/`）；静态暂停/储备 12 项：`L1_RESERVE` 封存 **`CA-02 (Veto 8)`** 与 **`BD-03 (Veto 8)`**，以及历史暂停/静态池 `VAL-01`、`RUA-03`、`REF-01/03/04/05/07/08/09/10`。
 5. **⛔ L0 · 已止损 / 审码拦截冻结（强制沉底标红，共 39 项，覆盖 `FALS-01 ~ FALS-31`）**：`VLA-03`、`VLA-01`、`VLA-04`、`VLA-05`、`VAL-02`、`BENCH-02`、`RUA-02`、`RUA-01`、`FRONTIER-01`、`FRONTIER-02`、`FRONTIER-03`、`WILD-01`、`WILD-02`、`WILD-03`、`WILD-04`、`WILD-05`、`WILD-06`、`WILD-07`、`WILD-08`、`WILD-09`、`REF-02`、`REF-06`、`W2-01`、`W2-02`、`W2-03`、`W2-04`、`W2-05`、`W2-06`、`W2-09`、`CA-03`、`BD-01`、`BD-02`、`BENCH-03`、`BENCH-05`、`BENCH-06`、`BENCH-07`、`W2-10`（`FALS-29`）、`W2-08`（`FALS-30`）、**`W2-12`**（`④彻底止损` / `L0_STOPPED`：`P105` 76.3m 触发 `EARLY_STOP_FUSE1_SHELL_WEAK_OR_NO_GAIN`，单任务零冲突+100% 幽灵消噪下 5/5 解冻全 300M 臂全部在 1–3 次 AdamW 更新后坍缩至 `0.0%`，归档 `FALS-31`）。
 
-> 完整 57 条逐项核实指标、SAC 审计要点与处置方案见唯一事实源：[`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md) 与 [`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)。
+> 完整 58 条逐项核实指标、SAC 审计要点与处置方案见唯一事实源：[`docs/MASTER_IDEA_LEDGER.md`](MASTER_IDEA_LEDGER.md) 与 [`docs/ideas/master_idea_ledger.json`](ideas/master_idea_ledger.json)。

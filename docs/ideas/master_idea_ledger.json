@@ -1,6 +1,6 @@
 {
   "schema_version": "1.2",
-  "updated_at": "2026-12-13 15:46 CST",
+  "updated_at": "2026-12-13 16:51 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -29,17 +29,17 @@
     {
       "id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
       "role": "总控协调 + 核心 VLA 实证线 (VLA-01..06)",
-      "status": "全仓 5 篇 L5 绿灯封版达成（3 Main + 2 Position；L4=0）；W2-12 已于 P105 76.3m 诚实熔断，现正推进 CA-01 P106 LIBERO-10 续跑及新题补位"
+      "status": "全仓 5 篇 L5 绿灯封版达成（3 Main + 2 Position；L4=0）；现正统筹 L40S 接力 P106(CA-01 Pi0.5) -> P107(CA-01 SmolVLA) -> P108(W2-13 ISO-SHELL SFT)"
     },
     {
       "id": "97fcb750-705f-4d74-b723-2451f36a5157",
       "role": "ICML 2027 SAC 法医级只读审计员",
-      "status": "SAC 全仓 57 题法医审计与 v3.5 规范生效（5 篇 L5 绿灯封版 / L4=0 / 唯一活跃推进 CA-01 / 39 项 L0 止损 FALS-01..31）"
+      "status": "SAC 全仓 58 题法医审计与 v3.6 规范生效（5 篇 L5 绿灯封版 / 开放 L40S 两级真实训练闸门 / 活跃 CA-01 + L1_STAGED W2-13 / 39 项 L0 止损 FALS-01..31）"
     },
     {
       "id": "490aa131-5fde-4f1d-bd8f-f1fca5a30ca7",
       "role": "桌面看板(8768) + VAL-01/02 & WILD-01..09",
-      "status": "仓库公共治理 v3.5 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v3 守卫（57 题零黑户 + 5/5 封版 SHA-256 & Git 追踪）"
+      "status": "仓库公共治理 v3.6 + 桌面看板(8768) + 30min 持续巡检与 RoboDojo 阻断 + lint_repo_hygiene v3 守卫（58 题零黑户 + 5/5 封版 SHA-256 & Git 追踪）"
     },
     {
       "id": "69d30667-5fb0-4b66-8668-a611990721d2",
@@ -1645,9 +1645,37 @@
         "experiments/w212_ao_flow/STOP_NOTE.md",
         "experiments/w212_ao_flow/results/p105_w212_ao_flow_pilot.json"
       ]
+    },
+    {
+      "id": "W2-13",
+      "name": "ISO-SHELL SFT (Schema v3.6 L40S 大 Batch 跨形态等球壳流匹配监督微调)",
+      "pool": "Wave2新前沿",
+      "category": "🌀噪声与流场",
+      "sub_categories": [
+        "⚡性能与系统"
+      ],
+      "source_conv": "69d30667",
+      "target_venue": "ICML 2027 Main Track (L1_STAGED · Schema v3.6 Tier-1 备码接棒 P108)",
+      "icml_fit": 5,
+      "icml_5wk": 4,
+      "live_status": "🟠 L1_STAGED SAC 已批准立项备码（Schema v3.6 L40S 大 Batch 跨形态 SFT，离线编写 run_p108_w213_isoshell_sft_pilot.py，待过 SAC 逐行审码后以 --priority 108 接棒 P107；尚未上卡验真）",
+      "sac_verdict": "🟠 L1_STAGED SAC 批准 Schema v3.6 Tier-1 备码（排 --priority 108 接棒 P107，零提前闭环胜绩）",
+      "verdict": "🟠 L1_STAGED Schema v3.6 L40S 大 Batch 跨形态 SFT 备码中，待 SAC 审码 0-Defect 后排 P108",
+      "status": "STAGED_OFFLINE_PREP",
+      "sac_status": "L1_STAGED",
+      "evidence_level": "L1_STAGED",
+      "core_thesis": "基于 PLAYBOOK v3.6 L40S 48GB 真实大 Batch 监督训练体系，检验跨形态流匹配 VLA 的等球壳 SFT 目标与同预算 Veto-1 基线的真实 3D 闭环净增益",
+      "key_metrics": "尚未上卡实测（零提前胜绩宣称）；已获 SAC 批准立项与 Schema v3.6 Tier-1 (~50m) 预算，待完成脚本编写与 SAC 0-Defect 审码后排 --priority 108",
+      "latest_metrics": "已获 SAC 批复赋号 W2-13 并完成四表绑定防黑户目录，正编写 run_p108_w213_isoshell_sft_pilot.py",
+      "sac_flags": "严守 PLAYBOOK v3.6 Tier-1 规则（30-60m 真实学习曲线探针、同训练预算 Veto-1 强基线、严格 FP32、零 RoboDojo）；须过 SAC 0-Defect 审码后方可入队 P108",
+      "minimal_fix": "在 experiments/w213_isoshell_sft/ 完成主脚本与本地单测，送 SAC 逐行审码获 0-Defect PASS 后入队 --priority 108",
+      "budget_cny": "¥0（Tier-1 预计 ~50m L40S ≈ ¥2.3）",
+      "artifacts": [
+        "experiments/w213_isoshell_sft/"
+      ]
     }
   ],
-  "summary_note": "🏁 全仓 57 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=13 项（唯一活跃推进 L2: CA-01 双基座过 Gate-A, P106 续跑中；其余 12 项为暂停/静态储备）；⛔ L0=39 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-31，新增 W2-12 P105 76.3m Fuse-1 熔断）。",
+  "summary_note": "🏁 全仓 58 题 100% 物理目录纳管统一台账（零黑户目录）｜🔒 L5 SAC 终审绿灯封版（5 篇只读保护区，3 Main + 2 Position）: VLA-06 (5dcf711) + BENCH-01 Position (7a67d0a) + VLA-02 (77d7f31) + BENCH-04 Position (8ae493fc...) + W2-07 Main (4b0dcada...)；L4=0；L3=0；L2/L1=14 项（活跃 L2: CA-01 P106/P107 推进中 + 新立项 L1_STAGED: W2-13 ISO-SHELL SFT Schema v3.6 大 Batch 备码接 P108 + 12 项暂停/静态储备）；⛔ L0=39 项诚实止损/拦截冻结（覆盖 FALS-01~FALS-31）。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
