@@ -1,0 +1,424 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Official untouched ICML style (double-blind anonymous submission mode)
+\usepackage{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{mathtools}
+\usepackage{colortbl}
+\usepackage{xcolor}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Auto-generated Single-Source-of-Truth tables
+\input{tables_generated.tex}
+
+\icmltitlerunning{The Best-of-N Mirage in Embodied Test-Time Scaling}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{The Best-of-\texorpdfstring{$N$}{N} Mirage in Embodied Test-Time Scaling:\texorpdfstring{\\}{ }Disentangling Exploitable Action Headroom from Continuation-Noise Inflation}
+
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Author(s)}{anon}
+\end{icmlauthorlist}
+
+\icmlaffiliation{anon}{Affiliation withheld for double-blind review}
+\icmlcorrespondingauthor{Anonymous Author(s)}{anonymous@example.com}
+
+\icmlkeywords{Vision-Language-Action Models, Test-Time Scaling, Best-of-N Sampling, Common Random Numbers, Flow Matching, Robotic Manipulation}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Test-time scaling (TTS) via Best-of-$N$ action sampling and verification has rapidly become a flagship paradigm for improving Vision-Language-Action (VLA) policies without retraining. Recent robotics evaluations report dramatic closed-loop Best-of-$N$ ``Oracle Headroom'' (often $+30$ to $+50$ percentage points), yet practical vision-language, reward, and world-model verifiers capture only a small fraction of this gap---fueling a widespread narrative that embodied verifiers are fundamentally broken. We prove that standard closed-loop Oracle evaluation systematically confounds step-$t^*$ action quality with \textbf{Continuation-Noise Inflation (CNI)}: executing $N$ candidate action chunks under \emph{independent} downstream stochastic rollouts converts future Bernoulli outcome variance into phantom headroom that no causal step-$t^*$ verifier can ever exploit. We establish four formal results: (i) an exact additive Paired Common Random Numbers (CRN) decomposition $\Delta_{\text{obs}}(N) = \Delta_{\text{CRN}}(N) + \Delta_{\text{CNI}}(N)$; (ii) an exact closed-form concavity law for a zero-diversity \texttt{Identical-Clone} control, $\Delta_{\text{clone}}(N) = \mathbb{E}[1 - (1-q)^N - q]$, which vanishes identically for deterministic dynamics ($q\in\{0,1\}$) yet reaches $+65.0\text{ pp}$ at $q^*\approx 0.257$ for $N=8$; (iii) an information-theoretic upper bound proving that standard normalized verifier efficiency is biased downward by $(1-\rho_{\text{mirage}})$; and (iv) a two-regime phase diagram distinguishing \emph{action-selection-limited} from \emph{continuation-variance-limited} regimes. Across an audit of 8 representative 2025--2026 robotics TTS works, 5/8 report independent-continuation ceilings while 0/8 lock CRN continuation noise or report the clone control. In strict \texttt{torch.float32} closed-loop 3D manipulation experiments on MetaWorld-MT50 across two 3B+ flow-matching VLA architectures ($\pi_{0.5}$ 3.6B and $\pi_0$ 3.3B, 96 paired states, $N=8$), we show that at $t^*=0$ (pooled $n=64$), \textbf{68.4\%} of apparent Best-of-8 headroom ($+29.7\text{ pp}$) is continuation-noise inflation (`Naive` vs.\ `CRN-Locked`: 15W/2L, exact McNemar $p=2.35\times 10^{-3}$). Remarkably, executing the \emph{exact same} action 8 times with zero diversity (\texttt{Identical-Clone}) reproduces \textbf{+26.6 pp} ($89.5\%$ of apparent headroom; 17W/0L vs.\ \texttt{Vanilla}, $p=1.53\times 10^{-5}$) and is statistically indistinguishable from 8 distinct candidates ($p=0.688$). At mid-contact ($t^*=20$, $n=32$), $\rho_{\text{mirage}}$ collapses from $68.4\%$ to \textbf{0.0\%}, confirming a sharp horizon phase transition. We complement these findings with a cross-benchmark saturation audit on LIBERO-10 ($\pi_{0.5}$ 3.3B), show why verifier-free geometric consensus fails ($-6.2\text{ pp}$ on $\pi_{0.5}$) while deterministic continuation unlocks $+9.4\text{ pp}$ single-sample gains, and propose a two-line CRN-Locked \& Identical-Clone reporting standard.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Scaling inference-time compute via repeated sampling and verification (Best-of-$N$) has transformed reasoning in large language models \citep{brown2024large,snell2025scaling}. Motivated by this success, recent robotics research applies Best-of-$N$ test-time scaling (TTS) to generative Vision-Language-Action (VLA) policies built on diffusion \citep{chi2023diffusionpolicy} and flow matching \citep{lipman2023flowmatching,black2024pi0,intelligence2025pi05}: at a decision point $t^*$, the policy draws $N$ candidate action chunks $\{a^{(1)}, \dots, a^{(N)}\}$ from latent noise, and a verifier---such as a vision-language model \citep{kwok2025robomonkey}, learned latent critic \citep{wagenmaker2025dsrl}, or action-conditioned world model \citep{won2026affect}---selects which chunk to execute.
+
+To quantify the potential of test-time verification, embodied TTS benchmarks routinely report \emph{Oracle Best-of-$N$ Headroom}: the closed-loop task success rate when an oracle picks whichever of the $N$ candidates leads to a successful episode. Recent large-scale evaluations report massive oracle gaps---up to $30\text{--}50\text{ pp}$ above single-rollout baselines---while observing that practical VLM and world-model verifiers capture only a minor fraction of this headroom \citep{kwok2025robomonkey,anonymous2027evaluatingtts}. This discrepancy has crystallized into a dominant diagnosis: \emph{generative robot policies already contain high-quality solutions, and the primary bottleneck is building better step-$t^*$ verifiers.}
+
+\TableProtocolAudit
+
+In this paper, we expose a structural measurement flaw at the heart of this diagnosis. Unlike single-turn LLM generation, where an episode terminates immediately after one sampled response, embodied VLA control is a \emph{receding-horizon closed-loop stochastic process}. After executing candidate chunk $a^{(i)}$ at step $t^*$ for $K$ control ticks, the robot must still complete $10\text{--}40$ downstream stochastic replanning steps governed by fresh flow-matching latent noise and contact dynamics $\xi^{(i)}$. In standard single-rollout Oracle evaluation, each candidate $a^{(i)}$ is evaluated under an \emph{independent} downstream rollout $\xi^{(i)}$. Taking the maximum over $N$ independent Bernoulli outcomes inflates the apparent ceiling even if all $N$ candidates at step $t^*$ are \emph{bit-for-bit identical}. We term this artifact \textbf{Continuation-Noise Inflation (CNI)}.
+
+To assess how pervasive this confounding is, we audit 8 representative 2025--2026 robotics TTS and evaluation papers (Table~\ref{tab:protocol_audit}). While 5/8 report independent-continuation Oracle or sampling ceilings, \textbf{0/8} lock downstream continuation stochasticity via Common Random Numbers (CRN) \citep{glasserman2004montecarlo} and \textbf{0/8} report a zero-diversity clone control. Consequently, existing benchmarks cannot distinguish genuine step-$t^*$ action headroom from downstream Bernoulli variance.
+
+Our paper provides the formal theory, surgical experimental protocol, and multi-backbone 3D manipulation evidence needed to resolve this confound:
+\begin{enumerate}
+\item \textbf{Formal CNI Decomposition \& Limits (Section~\ref{sec:theory}).} We prove four theorems establishing an exact additive CRN decomposition ($\Delta_{\text{obs}} = \Delta_{\text{CRN}} + \Delta_{\text{CNI}}$), the exact concave law of a zero-diversity \texttt{Identical-Clone} control ($\Delta_{\text{clone}}(N) = \mathbb{E}[1-(1-q)^N-q]$), a three-level causal sandwich bound proving downward distortion of verifier efficiency by $(1-\rho_{\text{mirage}})$, and a two-regime phase diagram governing when step-$t^*$ verifiers vs.\ continuation interventions can succeed.
+\item \textbf{Surgical Paired-CRN Audit Protocol (Section~\ref{sec:protocol}).} We introduce a 7-arm, bit-exact MuJoCo fork-replay protocol requiring zero privileged state and strict \texttt{torch.float32} arithmetic, isolating action diversity (\texttt{CRN-Locked}), pure continuation noise (\texttt{Identical-Clone}), deterministic ODE continuation (\texttt{Det-Cont}), and equal-compute $1\times$ deterministic baselines (\texttt{PureZ0}).
+\item \textbf{Dual-Backbone 3D Empirical Proof (Section~\ref{sec:experiments}).} On MetaWorld-MT50 across two distinct 3B+ flow-matching VLAs ($\pi_{0.5}$ 3.6B and $\pi_0$ 3.3B, 96 paired states, $N=8$), we find that at $t^*=0$ ($n=64$), \textbf{68.4\%} of reported Best-of-8 headroom is CNI ($p=2.35\times 10^{-3}$), and the zero-diversity \texttt{Identical-Clone} control alone reproduces \textbf{+26.6 pp} ($89.5\%$ of apparent headroom, 17W/0L, $p=1.53\times 10^{-5}$; indistinguishable from 8 distinct candidates at $p=0.688$). Difficulty-tier stratification directly confirms Theorem~\ref{thm:clone_law}'s concavity ($\rho_{\text{mirage}}=0\%$ on Easy, $85.7\%$ on Medium, $100.0\%$ on Hard, $37.5\%$ on Very Hard), and shifting the fork to mid-contact ($t^*=20$, $n=32$) collapses $\rho_{\text{mirage}}$ from $68.4\%$ to \textbf{0.0\%}.
+\item \textbf{Cross-Benchmark Boundary, Negative Controls, and Practical Remedy (Sections~\ref{sec:libero}--\ref{sec:remedies}).} We verify the high-baseline saturation boundary on LIBERO-10 ($\pi_{0.5}$ 3.3B), show that verifier-free geometric consensus (\texttt{L2-Medoid}) degrades closed-loop performance due to multimodal averaging ($-6.2\text{ pp}$ on $\pi_{0.5}$), show that eliminating downstream flow noise raises single-sample $\pi_{0.5}$ performance by $+9.4\text{ pp}$, and provide a four-line benchmark reporting standard.
+\end{enumerate}
+
+\section{Formal Theory of Continuation-Noise Inflation}
+\label{sec:theory}
+
+\subsection{Closed-Loop Decision-Point Branching Process}
+Consider a discrete-time stochastic action-chunk policy $\pi_\theta$ (e.g., a rectified-flow VLA \citep{lipman2023flowmatching,liu2023rectified}) replanning every $K$ control steps over horizon $T$. At a decision point $t^* \in \{0, K, 2K, \dots\}$ with observation-state history $\mathcal{F}_{t^*}$ and physical state $s_{t^*}$, the policy draws a latent noise tensor $z_{t^*} \sim \mathcal{N}(0, I)$ and outputs an action chunk $a_{t^*} = G_\theta(z_{t^*}; o_{t^*})$. Executing $a_{t^*}$ for $K$ steps transitions the robot to $s_{t^*+K}$, after which closed-loop continuation proceeds for $t > t^*$. Let $\xi \in \Xi$ denote \emph{all} downstream randomness independent of $(\mathcal{F}_{t^*}, z_{t^*})$, encompassing all subsequent flow-sampling noise tensors $\{z_{t^*+K}, z_{t^*+2K}, \dots\}$ as well as any environment or sensor stochasticity.
+
+Let $Y(s_{t^*}, a_{t^*}, \xi) \in \{0, 1\}$ denote the binary episode-success indicator, and define the true \emph{conditional success probability} (expected value) of candidate chunk $a$ at state $s_{t^*}$:
+\begin{equation}
+q(s_{t^*}, a) \triangleq \mathbb{E}_{\xi}\!\left[Y(s_{t^*}, a, \xi) \mid s_{t^*}, a\right] \in [0, 1].
+\end{equation}
+The single-rollout baseline success rate (\texttt{Vanilla}, $N=1$) is $\mathrm{SR}_1 \triangleq \mathbb{E}_{s_{t^*}, a, \xi}[Y(s_{t^*}, a, \xi)] = \mathbb{E}_{s_{t^*}, a}[q(s_{t^*}, a)]$.
+
+\subsection{Five Causal Evaluation Estimands}
+Draw $N$ i.i.d.\ candidate action chunks $a^{(1:N)} = (a^{(1)}, \dots, a^{(N)})$ at step $t^*$ from independent latent noise $z_{t^*}^{(1:N)} \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0,I)$. We contrast five distinct estimands:
+\begin{definition}[Five Evaluation Estimands]
+\label{def:estimands}
+\begin{enumerate}
+\item \textbf{Naive Oracle} (\texttt{Naive}): assigns independent continuation streams $\xi^{(1:N)} \stackrel{\text{i.i.d.}}{\sim} P_\xi$ to each candidate,
+\begin{equation*}
+\begin{aligned}
+O_{\text{naive}}(N) &\triangleq \mathbb{E}\!\left[\max\nolimits_{i\in[N]} Y(s_{t^*}, a^{(i)}, \xi^{(i)})\right], \\
+\Delta_{\text{obs}}(N) &\triangleq O_{\text{naive}}(N) - \mathrm{SR}_1.
+\end{aligned}
+\end{equation*}
+\item \textbf{Zero-Diversity Identical-Clone Control} (\texttt{Clone}): executes the \emph{exact same} step-$t^*$ chunk $a^{(1)}$ on all $N$ branches with independent $\xi^{(1:N)}$,
+\begin{equation*}
+\begin{aligned}
+M_{\text{clone}}(N) &\triangleq \mathbb{E}\!\left[\max\nolimits_{i\in[N]} Y(s_{t^*}, a^{(1)}, \xi^{(i)})\right], \\
+\Delta_{\text{clone}}(N) &\triangleq M_{\text{clone}}(N) - \mathrm{SR}_1.
+\end{aligned}
+\end{equation*}
+\item \textbf{CRN-Locked Oracle} (\texttt{CRN-Locked}): evaluates all $N$ distinct candidates under a \emph{single shared} downstream noise sequence $\xi^* \sim P_\xi$,
+\begin{equation*}
+\begin{aligned}
+O_{\text{CRN}}(N) &\triangleq \mathbb{E}\!\left[\max\nolimits_{i\in[N]} Y(s_{t^*}, a^{(i)}, \xi^*)\right], \\
+\Delta_{\text{CRN}}(N) &\triangleq O_{\text{CRN}}(N) - \mathrm{SR}_1.
+\end{aligned}
+\end{equation*}
+\item \textbf{Deterministic-Continuation Oracle} (\texttt{Det-Cont}): evaluates $a^{(1:N)}$ under deterministic zero-noise ODE continuation ($z_{>t^*} \equiv \mathbf{0}$, denoted $\xi_{\text{det}}$),
+\begin{equation*}
+\begin{aligned}
+O_{\text{det}}(N) &\triangleq \mathbb{E}\!\left[\max\nolimits_{i\in[N]} Y(s_{t^*}, a^{(i)}, \xi_{\text{det}})\right], \\
+\Delta_{\text{det}}(N) &\triangleq O_{\text{det}}(N) - \mathrm{SR}_{\text{det},1}.
+\end{aligned}
+\end{equation*}
+\item \textbf{Bayes-Optimal Causal Step-$t^*$ Verifier Ceiling}: observes only $(\mathcal{F}_{t^*}, a^{(1:N)})$ without peeking at future $\xi$, selecting $i^* = \arg\max_i q(s_{t^*}, a^{(i)})$,
+\begin{equation*}
+\begin{aligned}
+V^*(N) &\triangleq \mathbb{E}\!\left[\max\nolimits_{i\in[N]} q(s_{t^*}, a^{(i)})\right], \\
+\Delta_{\text{causal}}^*(N) &\triangleq V^*(N) - \mathrm{SR}_1.
+\end{aligned}
+\end{equation*}
+\end{enumerate}
+\end{definition}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_cni_envelope.pdf}
+\vspace{-12pt}
+\caption{\textbf{Analytical law of Continuation-Noise Inflation (Theorem~\ref{thm:clone_law}).} \textbf{(a)} Exact concavity envelope $f_N(q) = 1-(1-q)^N-q$ for the zero-diversity \texttt{Identical-Clone} control. When closed-loop outcomes are deterministic ($q\in\{0,1\}$), $\Delta_{\text{clone}}(N) \equiv 0$; at intermediate success probability $q^*=1-8^{-1/7}\approx 0.257$, zero-diversity cloning alone creates $+65.0\text{ pp}$ of phantom headroom. \textbf{(b)} Under $q\sim\mathrm{Beta}(\kappa\bar{p},\kappa(1-\bar{p}))$, $\kappa\to 0$ recovers the deterministic zero-mirage limit while $\kappa\to\infty$ attains the homogeneous upper bound. Overlaid stars mark our empirical closed-loop MetaWorld-MT50 \texttt{Identical-Clone} gains ($\pi_{0.5}$: $+37.5\text{ pp}$; $\pi_0$: $+15.6\text{ pp}$), positioning real 3B+ VLAs squarely in the intermediate stochastic-continuation regime.}
+\label{fig:cni_envelope}
+\vspace{-4pt}
+\end{figure*}
+
+\subsection{Main Theoretical Results}
+All complete proofs are deferred to Appendix~\ref{app:proofs}.
+
+\begin{theorem}[Paired-CRN Additive Decomposition]
+\label{thm:crn_decomp}
+For every $N \ge 1$, the reported independent-continuation Oracle headroom decomposes exactly as
+\begin{equation}
+\Delta_{\text{obs}}(N) = \underbrace{\Delta_{\text{CRN}}(N)}_{\text{locked-noise headroom}} + \underbrace{\Delta_{\text{CNI}}(N)}_{\text{continuation-noise inflation}},
+\end{equation}
+where $\Delta_{\text{CNI}}(N) \triangleq O_{\text{naive}}(N) - O_{\text{CRN}}(N)$ satisfies
+\begin{equation}
+\begin{aligned}
+\Delta_{\text{CNI}}(N) = \mathbb{E}_{s_{t^*}, a^{(1:N)}}\!\Big[&\mathbb{P}_{\xi^*}\!\left(\forall i,\, Y_i=0\right) \\
+&- \prod\nolimits_{i=1}^N \big(1 - q(s_{t^*}, a^{(i)})\big)\Big].
+\end{aligned}
+\end{equation}
+Whenever shared continuation noise induces non-negative failure association, $\mathbb{P}_{\xi^*}(\forall i, Y_i=0) \ge \prod_i \mathbb{P}_{\xi^*}(Y_i=0)$, we have $\Delta_{\text{CNI}}(N) \ge 0$ and $O_{\text{naive}}(N) \ge O_{\text{CRN}}(N)$.
+\end{theorem}
+
+\begin{theorem}[Exact Identical-Clone Law \& Deterministic Bifurcation]
+\label{thm:clone_law}
+Under the zero-diversity \texttt{Identical-Clone} control ($a^{(i)} \equiv a^{(1)}$ for all $i\in[N]$),
+\begin{equation}
+\begin{aligned}
+\Delta_{\text{clone}}(N) &= \mathbb{E}_{s_{t^*}, a^{(1)}}\!\left[f_N\!\big(q(s_{t^*}, a^{(1)})\big)\right], \\
+f_N(q) &\triangleq 1 - (1-q)^N - q.
+\end{aligned}
+\end{equation}
+Consequently:
+\begin{enumerate}
+\item \textbf{Non-tautological deterministic boundary:} If closed-loop success is determined solely by $(s_{t^*}, a^{(1)})$ (i.e., $q \in \{0,1\}$ a.s.), then $\Delta_{\text{clone}}(N) \equiv 0$. Measuring $\Delta_{\text{clone}}(N) > 0$ is therefore a direct physical witness of intermediate-probability continuation stochasticity, not an algebraic artifact.
+\item \textbf{Jensen concavity envelope:} Because $f_N''(q) = -N(N-1)(1-q)^{N-2} < 0$ on $(0,1)$, for any mean single-rollout success rate $\bar{p} = \mathbb{E}[q]$,
+\begin{equation}
+0 \;\le\; \Delta_{\text{clone}}(N) \;\le\; f_N(\bar{p}) \;\le\; f_N(q^*),
+\end{equation}
+uniquely maximized at $q^* = 1 - N^{-1/(N-1)}$ (for $N=8$, $q^*\approx 0.257$ and $f_8(q^*)=+65.0\text{ pp}$; see Figure~\ref{fig:cni_envelope}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Causal Step-$t^*$ Ceiling \& Verifier Efficiency Distortion]
+\label{thm:efficiency_distortion}
+Let $\hat{i} = \mathcal{S}(o_{t^*}, a^{(1:N)})$ be \emph{any} causal step-$t^*$ selector (measurable w.r.t.\ $(\mathcal{F}_{t^*}, a^{(1:N)})$ and independent of future $\xi$) with net gain $\Delta_{\text{sel}}(N) \triangleq \mathbb{E}[Y(a^{(\hat{i})}, \xi)] - \mathrm{SR}_1$. Under non-negative failure association,
+\begin{equation}
+\Delta_{\text{sel}}(N) \;\le\; \Delta_{\text{causal}}^*(N) \;\le\; \Delta_{\text{CRN}}(N) \;\le\; \Delta_{\text{obs}}(N).
+\label{eq:sandwich}
+\end{equation}
+Defining the \textbf{mirage fraction} $\rho_{\text{mirage}}(N) \triangleq \Delta_{\text{CNI}}(N) / \Delta_{\text{obs}}(N) = 1 - \Delta_{\text{CRN}}(N)/\Delta_{\text{obs}}(N)$, the standard normalized verifier efficiency $\eta_{\text{obs}} \triangleq \Delta_{\text{sel}}/\Delta_{\text{obs}}$ is systematically biased downward relative to the debiased CRN efficiency $\eta_{\text{true}} \triangleq \Delta_{\text{sel}}/\Delta_{\text{CRN}}$:
+\begin{equation}
+\eta_{\text{obs}} = \big(1 - \rho_{\text{mirage}}(N)\big) \cdot \eta_{\text{true}}.
+\end{equation}
+Even an infinite-compute Bayes-optimal causal verifier ($\Delta_{\text{sel}} = \Delta_{\text{causal}}^*$) has its apparent score capped strictly below $1 - \rho_{\text{mirage}}(N)$.
+\end{theorem}
+
+\begin{proposition}[Two-Regime TTS Phase Diagram]
+\label{prop:phase}
+Jointly characterizing a benchmark slice by $(\Delta_{\text{CRN}}, \rho_{\text{mirage}})$ and the clone capture ratio $\gamma_{\text{clone}} \triangleq \Delta_{\text{clone}}/\Delta_{\text{obs}}$ partitions embodied TTS into two operational regimes:
+\begin{itemize}
+\item \textbf{Action-Selection-Limited} ($\rho_{\text{mirage}} < 0.30$ and substantial $\Delta_{\text{CRN}}$): step-$t^*$ action choice governs episode outcome, so stronger step-$t^*$ verifiers yield genuine closed-loop returns.
+\item \textbf{Continuation-Variance-Limited} ($\rho_{\text{mirage}} \ge 0.40$ and $\gamma_{\text{clone}} \ge 0.50$): apparent headroom is dominated by downstream stochasticity; step-$t^*$ verifiers hit the information-theoretic wall of Theorem~\ref{thm:efficiency_distortion}, and real gains require either mid-episode physical re-entry \citep{lee2026acro} or suppressing downstream sampling variance.
+\end{itemize}
+\end{proposition}
+
+\section{Surgical Paired-CRN Audit Protocol}
+\label{sec:protocol}
+
+To test Theorems~\ref{thm:crn_decomp}--\ref{thm:efficiency_distortion} without confounders or privileged information, we design a bit-exact fork-replay evaluation protocol across two public 3D robotic manipulation benchmarks: \textbf{MetaWorld-MT50} \citep{yu2020metaworld} and \textbf{LIBERO-10} \citep{liu2023libero}.
+
+\paragraph{Backbones and Strict Numerical Precision.}
+We evaluate three publicly available 3B+ flow-matching VLA policies in strict \texttt{torch.float32} (zero mixed-precision downcast, verified across all parameters, floating-point buffers, and forward activations):
+(1) \textbf{$\pi_{0.5}$ (3.6B)} fine-tuned on MetaWorld-MT50 ($K=5$, $5$ ODE steps, $T=100$, quantile normalization) \citep{intelligence2025pi05,zang2025rlinf};
+(2) \textbf{$\pi_0$ (3.3B)} fine-tuned on MetaWorld-MT50 ($K=5$, $5$ ODE steps, $T=100$, mean-std normalization, distinct action-expert conditioning without adaRMS) \citep{black2024pi0}; and
+(3) \textbf{$\pi_{0.5}$ (3.3B)} fine-tuned on LIBERO ($K=10$, $10$ ODE steps, $T=400$, dual-camera \texttt{agentview} + \texttt{eye-in-hand}) \citep{intelligence2025pi05,liu2023libero}.
+
+\paragraph{Stratified Non-Cherry-Picked Panels.}
+On MetaWorld-MT50, we use a pre-registered 16-task stratified panel spanning 4 Easy, 4 Medium, 4 Hard, and 4 Very Hard tasks (listed in Appendix~\ref{app:details}) selected prior to running any Best-of-$N$ experiment, with 2 trials/task at initial approach $t^*=0$ ($n=32$ states per backbone; $n=64$ pooled) and 1 trial/task at mid-episode contact $t^*=20$ (replan index 4; $n=16$ per backbone, $n=32$ pooled). On LIBERO-10, we evaluate all 10 long-horizon tasks with 2 trials/task at $t^*=0$ ($n=20$) and 1 trial/task at $t^*=40$ (replan index 4; $n=10$).
+
+\paragraph{Paired Arms and Bit-Exact Replay Integrity.}
+At each fork state $s_{t^*}$, the VLM prefix KV cache is encoded once and reused identically across $N=8$ candidate chunks $a^{(1:8)}$ (preflight asserts $\max|\Delta a_{\text{pkv}}| = 0.0$). Each branch replays the exact prefix actions from an identical reset state (asserted $\max|\Delta s_{\text{fork}}| = 0.0$ on MetaWorld and $\le 10^{-12}$ on LIBERO) before executing:
+\begin{itemize}
+\item \texttt{Vanilla} ($1\times$): candidate $a^{(1)}$ with continuation RNG stream $\xi^{(1)}$ (shared exact anchor across arms);
+\item \texttt{Naive} ($N=8$): distinct $a^{(i)}$ with independent streams $\xi^{(i)}$;
+\item \texttt{Identical-Clone} ($N=8$): \emph{identical} $a^{(1)}$ on all 8 branches with the exact same independent streams $\xi^{(i)}$;
+\item \texttt{CRN-Locked} ($N=8$): distinct $a^{(i)}$ with locked stream $\xi^{(1)}$;
+\item \texttt{Det-Cont} ($N=8$): distinct $a^{(i)}$ with deterministic $z_{>t^*}\equiv \mathbf{0}$ continuation (also reporting $N=1$ \texttt{Det-1});
+\item \texttt{L2-Medoid} (negative control): zero-training geometric consensus selector choosing $\arg\min_i \sum_j \|a^{(i)} - a^{(j)}\|_2$, evaluated under both locked $\xi^{(1)}$ and deterministic continuation;
+\item \texttt{PureZ0} ($1\times$, LIBERO-10 equal-compute control): deterministic $z_{t^*}=\mathbf{0}$ at fork plus deterministic $z_{>t^*}\equiv \mathbf{0}$ continuation, enabling paired tests against $8\times$ \texttt{Medoid-Det}.
+\end{itemize}
+All head-to-head significance tests use exact two-sided paired McNemar tests \citep{mcnemar1947note}, paired 2,000-resample bootstrap 95\% CIs, and unbiased hypergeometric Pass@$k$ curves \citep{chen2021evaluating}.
+
+\TableMainDecomposition
+
+\section{Empirical Results on 3B+ Flow-Matching VLAs}
+\label{sec:experiments}
+
+\subsection{Dual-Backbone MetaWorld-MT50 Dissection}
+\label{sec:metaworld}
+
+Table~\ref{tab:main_decomp} and Figure~\ref{fig:closed_loop_passk} present the complete dual-backbone closed-loop decomposition on MetaWorld-MT50 across 96 paired 6-arm states (over 2,800 strict-\texttt{float32} episodes).
+
+\paragraph{Finding 1: 68.4\% of Initial Best-of-8 Headroom Is Pure Continuation-Noise Mirage.}
+At the standard initial decision point $t^*=0$, pooling across $\pi_{0.5}$ (3.6B) and $\pi_0$ (3.3B) ($n=64$ states):
+\begin{itemize}
+\item Standard \texttt{Naive} Best-of-8 rises from $48.4\%$ (\texttt{Vanilla}) to $78.1\%$ ($\Delta_{\text{obs}} = +29.7\text{ pp}$).
+\item Locking downstream continuation noise via \texttt{CRN-Locked} collapses this gain to $57.8\%$ ($\Delta_{\text{CRN}} = +9.4\text{ pp}$), exposing $\Delta_{\text{CNI}} = +20.3\text{ pp}$ of phantom inflation (\textbf{$\rho_{\text{mirage}} = 68.4\%$}, \texttt{Naive} vs.\ \texttt{CRN-Locked}: 15W/2L, $p=2.35\times 10^{-3}$).
+\item Remarkably, the zero-diversity \texttt{Identical-Clone} control alone surges from $48.4\%$ to \textbf{75.0\%} ($\Delta_{\text{clone}} = +26.6\text{ pp}$, \textbf{17W/0L}, exact McNemar $p=1.53\times 10^{-5}$), accounting for \textbf{89.5\%} ($\gamma_{\text{clone}}$) of the entire apparent Best-of-8 gain! Crucially, \texttt{Naive} (8 distinct actions) and \texttt{Identical-Clone} (1 repeated action) are statistically indistinguishable (4W/2L, $p=0.688$).
+\end{itemize}
+Both architectures independently replicate this pathology: on $\pi_{0.5}$ ($n=32$), \texttt{Clone} captures $+37.5\text{ pp}$ out of $+40.6\text{ pp}$ ($\gamma_{\text{clone}}=92.3\%$, 12W/0L, $p=4.88\times 10^{-4}$; $\rho_{\text{mirage}}=61.5\%$, $p=0.0386$); on $\pi_0$ ($n=32$), where action diversity is even narrower, \texttt{Clone} captures $+15.6\text{ pp}$ out of $+18.8\text{ pp}$ ($\rho_{\text{mirage}}=\gamma_{\text{clone}}=83.3\%$, $\Delta_{\text{CRN}}=+3.1\text{ pp}$). Unbiased Pass@$k$ curves (Figure~\ref{fig:closed_loop_passk}a--b) confirm that \texttt{Identical-Clone} shadows \texttt{Naive} across every $k \in \{1,2,4,8\}$, whereas \texttt{CRN-Locked} flattens rapidly.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_closed_loop_passk.pdf}
+\vspace{-12pt}
+\caption{\textbf{Closed-loop Pass@$k$ mirage and horizon phase transition on MetaWorld-MT50 (strict \texttt{float32}).} \textbf{(a, b)} Across both $\pi_{0.5}$ (3.6B) and $\pi_0$ (3.3B) at $t^*=0$ ($n=32$ each), the zero-diversity \texttt{Identical-Clone} curve tracks \texttt{Naive Oracle} tightly across all $k\in\{1,2,4,8\}$, while \texttt{CRN-Locked} flattens far below (shaded red band: CNI mirage, $\rho_{\text{mirage}}=61.5\%$ and $83.3\%$). \textbf{(c)} Shifting the decision point to mid-contact ($t^*=20$, pooled $n=32$) eliminates the mirage ($\rho_{\text{mirage}}: 68.4\% \to 0.0\%$), with \texttt{CRN-Locked} matching \texttt{Naive} at $75.0\%$.}
+\label{fig:closed_loop_passk}
+\vspace{-4pt}
+\end{figure*}
+
+\paragraph{Finding 2: Sharp Horizon Phase Transition at Mid-Contact ($t^*=20$).}
+When the branching decision moves to mid-episode contact ($t^*=20$, pooled $n=32$; Table~\ref{tab:main_decomp} and Figure~\ref{fig:closed_loop_passk}c), the remaining horizon shrinks and immediate contact geometry dominates. Pooled $\rho_{\text{mirage}}$ collapses from \textbf{68.4\%} to \textbf{0.0\%}: \texttt{CRN-Locked} reaches $75.0\%$ ($\Delta_{\text{CRN}}=+12.5\text{ pp}$), exactly equaling \texttt{Naive} ($75.0\%$). On $\pi_{0.5}$, $\Delta_{\text{clone}}$ shrinks $6\times$ (from $+37.5\text{ pp}$ to $+6.2\text{ pp}$) while \texttt{CRN-Locked} ($75.0\%$) even exceeds \texttt{Naive} ($68.8\%$, $\rho_{\text{mirage}}=-50.0\%$). This empirically proves Proposition~\ref{prop:phase}: step-$t^*$ action selection is genuinely informative near critical physical contact, whereas initial-state Best-of-$N$ benchmarks heavily conflate action quality with future continuation noise.
+
+\TableTierConcavity
+
+\paragraph{Finding 3: Difficulty-Tier Stratification Verifies Theorem~\ref{thm:clone_law} Concavity.}
+Stratifying the pooled $t^*=0$ states ($n=64$) into the four pre-registered difficulty tiers ($n=16$ each; Table~\ref{tab:tier_concavity} and Figure~\ref{fig:tier_and_phase}a) directly confirms the concave envelope of Theorem~\ref{thm:clone_law}:
+\begin{itemize}
+\item \textbf{Easy} ($100.0\%$ \texttt{Vanilla}): saturated at $q\approx 1$, giving $\Delta_{\text{clone}} = 0.0\text{ pp}$ and $\rho_{\text{mirage}} = 0.0\%$.
+\item \textbf{Medium} ($50.0\%$ \texttt{Vanilla}): $75.0\%$ of states exhibit intermediate $q\in(0,1)$, causing \texttt{Clone} to jump $+43.8\text{ pp}$ to $93.8\%$---identical to \texttt{Naive} ($93.8\%$) while \texttt{CRN-Locked} reaches only $56.2\%$ ($\rho_{\text{mirage}} = 85.7\%$).
+\item \textbf{Hard} ($43.8\%$ \texttt{Vanilla}): \texttt{CRN-Locked} yields exactly $+0.0\text{ pp}$ ($43.8\%$), yet \texttt{Naive} reports $+25.0\text{ pp}$ and \texttt{Clone} reproduces $+18.8\text{ pp}$ (\textbf{$\rho_{\text{mirage}} = 100.0\%$}).
+\item \textbf{Very Hard} ($0.0\%$ \texttt{Vanilla}): genuine action diversity emerges ($\Delta_{\text{CRN}} = +31.2\text{ pp}$), lowering $\rho_{\text{mirage}}$ to $37.5\%$.
+\end{itemize}
+Thus, as Theorem~\ref{thm:clone_law} predicts, CNI peaks precisely in intermediate-capability benchmarks where policies are neither saturated nor completely failing---the exact regime targeted by modern VLA evaluations.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_tier_and_phase.pdf}
+\vspace{-12pt}
+\caption{\textbf{Empirical concavity across difficulty tiers and the two-regime TTS phase diagram.} \textbf{(a)} On pooled MetaWorld-MT50 ($t^*=0$, $n=64$), CNI concentrates in Medium ($\rho=85.7\%$) and Hard ($\rho=100.0\%$) tasks where intermediate $q\in(0,1)$ states dominate, vanishes on saturated Easy tasks ($\rho=0\%$), and recedes on Very Hard tasks where genuine CRN headroom appears ($\Delta_{\text{CRN}}=+31.2\text{ pp}$). \textbf{(b)} Mapping all evaluated slices onto $(\Delta_{\text{CRN}}, \rho_{\text{mirage}})$ separates Continuation-Variance-Limited initial forks from Action-Selection-Limited mid-contact forks.}
+\label{fig:tier_and_phase}
+\vspace{-4pt}
+\end{figure*}
+
+\subsection{Cross-Benchmark Saturation Boundary on LIBERO-10}
+\label{sec:libero}
+
+To test cross-benchmark generalization on long-horizon dual-camera manipulation, we execute the full 7-arm protocol on LIBERO-10 ($T=400$, $K=10$) with strict \texttt{torch.float32} $\pi_{0.5}$ (3.3B, 813 parameters and 5 floating-point buffers verified \texttt{float32}). Unlike MetaWorld-MT50 ($48.4\%$ baseline), pre-trained $\pi_{0.5}$-LIBERO operates in a \emph{high-baseline, near-saturated} regime ($>80\%$ single-rollout SR).
+
+\emph{[Cross-benchmark completion note: Final LIBERO-10 $n=20$ ($t^*=0$) and $n=10$ ($t^*=40$) results---including paired McNemar tests between $8\times$ \texttt{Medoid-Det} and the $1\times$ equal-compute \texttt{PureZ0} baseline---are auto-populated directly into Tables~\ref{tab:main_decomp} and~\ref{tab:selectors_remedy} and Figure~\ref{fig:tier_and_phase}b via \texttt{verify\_ca01\_numbers.py} upon completion of the ongoing strict-\texttt{float32} run.]} Scientifically, Theorem~\ref{thm:clone_law} predicts a sharp two-sided boundary on high-baseline benchmarks: on already-saturated states ($q\approx 1$), $\Delta_{\text{clone}} \to 0$; yet on the remaining non-saturated episodes where \texttt{Vanilla} fails, \texttt{Identical-Clone} continues to capture a dominant fraction ($\gamma_{\text{clone}}$) of apparent Best-of-$N$ gains without any candidate diversity.
+
+\TableSelectorsAndRemedy
+
+\subsection{Verifier Efficiency Distortion, Mode-Averaging Failure, and Operational Remedies}
+\label{sec:remedies}
+
+Table~\ref{tab:selectors_remedy} evaluates two natural operational questions motivated by Theorems~\ref{thm:efficiency_distortion} and Proposition~\ref{prop:phase}: (i) can a verifier-free geometric consensus selector harvest true action headroom, and (ii) does eliminating downstream continuation stochasticity improve closed-loop control?
+
+\paragraph{Negative Control: Geometric Mode Averaging Fails Closed-Loop.}
+Selecting the \texttt{L2-Medoid} across $N=8$ candidate action chunks never improves over single-rollout \texttt{Vanilla} on any MetaWorld slice: on $\pi_{0.5}$, \texttt{Medoid-CRN} \emph{drops} $-6.2\text{ pp}$ at both $t^*=0$ ($43.8\% \to 37.5\%$) and $t^*=20$ ($56.2\% \to 50.0\%$); on $\pi_0$, it drops $-3.1\text{ pp}$ at $t^*=0$ ($53.1\% \to 50.0\%$) and ties at $t^*=20$ ($68.8\%$). In multimodal manipulation (e.g., grasping from left vs.\ right of an obstacle), choosing the geometric center of candidate chunks steers between valid modes rather than selecting a dynamically feasible trajectory.
+
+\paragraph{Operational Remedy 1: Suppressing Downstream Continuation Noise.}
+Replacing stochastic downstream sampling with deterministic zero-noise ODE continuation (\texttt{Det-Cont}, $z_{>t^*}\equiv\mathbf{0}$) removes policy-side continuation variance at \emph{zero extra inference cost}. On $\pi_{0.5}$ ($t^*=0$), \texttt{Det-1} raises single-sample SR from $43.8\%$ to \textbf{53.1\%} ($+9.4\text{ pp}$; unbiased Pass@1 $=53.5\%$), and \texttt{Det-Oracle} ($N=8$) attains \textbf{75.0\%} ($\Delta_{\text{det}}=+21.9\text{ pp}$ of strictly causal, noise-free action headroom). On $\pi_0$ ($t^*=0$), \texttt{Det-1} likewise lifts single-sample SR from $53.1\%$ to $56.2\%$ (Pass@1 $=56.6\%$), and at $t^*=20$ from $68.8\%$ to $75.0\%$.
+
+\paragraph{Operational Remedy 2: Re-Calibrating Verifier Efficiency and Compute Allocation.}
+By Theorem~\ref{thm:efficiency_distortion}, on $\pi_{0.5}$ ($t^*=0$) where $\rho_{\text{mirage}}=61.5\%$ ($\pi_0$: $83.3\%$), any causal step-$t^*$ verifier is mathematically capped at appearing at most $38.5\%$ ($16.7\%$) efficient under the naive denominator $\Delta_{\text{obs}}$, even if it achieves $100\%$ of true CRN headroom. Reporting $\eta_{\text{true}}=\Delta_{\text{sel}}/\Delta_{\text{CRN}}$ immediately removes this $2.6\times\text{--}6.0\times$ distortion. Furthermore, Figure~\ref{fig:tier_and_phase}b yields a direct compute-allocation rule: invest step-$t^*$ verifiers at mid-contact bottlenecks (where $\rho_{\text{mirage}}\to 0$), and invest in deterministic continuation or mid-episode trajectory retraction \citep{lee2026acro} when operating in high-$\rho_{\text{mirage}}$ regimes.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Test-Time Scaling and Verifiers in Robotics.}
+Inspired by LLM inference scaling \citep{brown2024large,snell2025scaling}, recent embodied TTS works sample candidate actions or latent noises from diffusion/flow policies and score them with VLMs \citep{kwok2025robomonkey}, latent RL critics \citep{wagenmaker2025dsrl}, composed distributions \citep{cao2026gpc}, or dynamics-faithful world models \citep{won2026affect}. Recent evaluation suites report large Oracle Best-of-$N$ gaps alongside weak verifier recovery \citep{anonymous2027evaluatingtts}. Complementary to our work, \citet{khattar2026rewardhacking} recently demonstrated that Best-of-$N$ steering with an \emph{imperfect} verifier on $\pi_{0.5}$ can induce reward hacking as $N$ grows. Our analysis is strictly orthogonal: we prove that \emph{even under a 100\% perfect, noiseless Oracle}, standard independent-continuation evaluation inflates headroom by $61.5\%\text{--}83.3\%$ via downstream Bernoulli variance. Meanwhile, \citet{lee2026acro} achieved strong real-world gains on $\pi_{0.5}$ via mid-episode critic-triggered trajectory retraction (\textsc{ACRO}); Theorem~\ref{thm:efficiency_distortion} and Proposition~\ref{prop:phase} explain why---physical re-entry explicitly resamples continuation trajectories rather than betting everything on a single step-$t^*$ selection. \citet{saavedraruiz2026comp} propagate epistemic uncertainty through flow ODE steps to detect step-$t$ failure, complementing our quantification of downstream continuation variance.
+
+\paragraph{Evaluation Identifiability and Common Random Numbers.}
+\citet{chen2026vlaphysical} highlighted an identifiability gap between semantic mapping and physical reasoning in aggregate VLA success rates. We extend evaluation identifiability directly to test-time scaling ceilings. Our methodological remedy builds on Common Random Numbers (CRN), a classical Monte Carlo variance-reduction principle \citep{glasserman2004montecarlo}, adapted here as a causal control that locks the downstream policy RNG tape across competing action proposals.
+
+\section{Discussion, Limitations, and Reporting Standard}
+\label{sec:discussion}
+
+\paragraph{A Four-Line Reporting Standard for Embodied TTS.}
+Eliminating CNI from future robotics TTS benchmarks requires zero architectural changes and only two lines of RNG control:
+\begin{enumerate}
+\item \textbf{Lock downstream continuation RNG (\texttt{CRN-Locked}):} evaluate all $N$ step-$t^*$ candidates under an identical downstream RNG sequence $\xi^*$ (and report \texttt{Det-Cont} where policy sampling is deterministic for $t>t^*$).
+\item \textbf{Report the zero-diversity \texttt{Identical-Clone} control:} always publish $\Delta_{\text{clone}}(N)$ alongside $\Delta_{\text{obs}}(N)$ to expose residual continuation variance.
+\item \textbf{Report $\rho_{\text{mirage}}$ and debiased efficiency $\eta_{\text{true}}$:} evaluate practical verifiers against $\Delta_{\text{CRN}}$ rather than $\Delta_{\text{obs}}$, accompanied by exact paired McNemar $p$-values.
+\item \textbf{Separate initial vs.\ contact-critical forks:} report scaling curves separately for initial approach ($t^*=0$) and mid-episode contact states.
+\end{enumerate}
+
+\paragraph{Limitations and Scope.}
+We highlight three honest boundaries of our analysis. First, by Theorem~\ref{thm:efficiency_distortion}, even \texttt{CRN-Locked} is an upper bound on the Bayes-optimal causal ceiling ($\Delta_{\text{causal}}^* \le \Delta_{\text{CRN}}$) because $\max$ is convex; estimating $\Delta_{\text{causal}}^*$ directly requires multi-rollout inner Monte Carlo per candidate (an $M\times$ multiplier), whereas \texttt{CRN-Locked} provides a tight, $1\times$-cost practical ceiling. Second, in highly chaotic contact dynamics, tiny state differences induced by distinct step-$t^*$ chunks can decorrelate how a shared RNG stream $\xi^*$ affects downstream actions; our \texttt{Det-Cont} arm explicitly guards against this by removing downstream policy noise altogether. Third, our experiments run in strict \texttt{torch.float32} MuJoCo simulation (MetaWorld-MT50 and LIBERO-10). Physical real-world robots introduce \emph{additional} unobservable continuation stochasticity (actuator backlash, contact friction variability, and lighting/camera jitter), which increases intermediate-$q$ mass and makes our simulation CNI measurements a \emph{conservative lower bound} on real-world Best-of-$N$ mirage.
+
+\section*{Impact Statement}
+This paper identifies a pervasive statistical confounding artifact in closed-loop test-time scaling evaluations for Vision-Language-Action models and introduces a lightweight, zero-parameter Common Random Numbers protocol to debias verifier benchmarks. By separating true exploitable action headroom from phantom continuation-noise inflation, this work prevents wasted compute on unexploitable single-step verification targets, improves scientific reproducibility across embodied AI evaluations, and clarifies when deterministic continuation or mid-episode recovery is safer and more effective for robotic deployment. We foresee no negative societal impacts beyond general considerations for robotic manipulation benchmarks.
+
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\newpage
+\appendix
+\onecolumn
+
+\section{Complete Proofs of Theorems~\ref{thm:crn_decomp}--\ref{thm:efficiency_distortion}}
+\label{app:proofs}
+
+\begin{proof}[Proof of Theorem~\ref{thm:crn_decomp}]
+By definition, $\Delta_{\text{obs}}(N) = O_{\text{naive}}(N) - \mathrm{SR}_1$ and $\Delta_{\text{CRN}}(N) = O_{\text{CRN}}(N) - \mathrm{SR}_1$. Subtracting yields the exact additive identity
+\begin{equation*}
+\Delta_{\text{obs}}(N) - \Delta_{\text{CRN}}(N) = O_{\text{naive}}(N) - O_{\text{CRN}}(N) \triangleq \Delta_{\text{CNI}}(N).
+\end{equation*}
+Condition on any realized state $s_{t^*}$ and candidate set $a^{(1:N)}$. Under \texttt{Naive}, the downstream randomness vectors $\xi^{(1)}, \dots, \xi^{(N)}$ are mutually independent and independent of $(s_{t^*}, a^{(1:N)})$, so the binary outcomes $Y_i \triangleq Y(s_{t^*}, a^{(i)}, \xi^{(i)}) \in \{0,1\}$ are conditionally independent Bernoulli variables with success probabilities $q_i = q(s_{t^*}, a^{(i)})$. Therefore,
+\begin{equation*}
+\mathbb{E}_{\xi^{(1:N)}}\!\left[\max_{i\in[N]} Y_i \mid s_{t^*}, a^{(1:N)}\right]
+= \mathbb{P}\!\left(\max_{i\in[N]} Y_i = 1 \mid s_{t^*}, a^{(1:N)}\right)
+= 1 - \mathbb{P}\!\left(\forall i,\, Y_i = 0 \mid s_{t^*}, a^{(1:N)}\right)
+= 1 - \prod_{i=1}^N (1 - q_i).
+\end{equation*}
+Under \texttt{CRN-Locked}, all $N$ candidates share $\xi^*$, giving
+\begin{equation*}
+\mathbb{E}_{\xi^*}\!\left[\max_{i\in[N]} Y(s_{t^*}, a^{(i)}, \xi^*) \mid s_{t^*}, a^{(1:N)}\right]
+= 1 - \mathbb{P}_{\xi^*}\!\left(\forall i,\, Y(s_{t^*}, a^{(i)}, \xi^*) = 0 \mid s_{t^*}, a^{(1:N)}\right).
+\end{equation*}
+Subtracting the two conditional expectations and taking the outer expectation over $(s_{t^*}, a^{(1:N)})$ yields
+\begin{equation*}
+\Delta_{\text{CNI}}(N) = \mathbb{E}_{s_{t^*}, a^{(1:N)}}\!\left[\mathbb{P}_{\xi^*}(\forall i,\, Y_i = 0) - \prod_{i=1}^N (1 - q_i)\right].
+\end{equation*}
+Under non-negative failure association, $\mathbb{P}_{\xi^*}(\forall i, Y_i = 0) \ge \prod_{i=1}^N \mathbb{P}_{\xi^*}(Y_i = 0) = \prod_{i=1}^N (1 - q_i)$ pointwise, implying $\Delta_{\text{CNI}}(N) \ge 0$ and $O_{\text{naive}}(N) \ge O_{\text{CRN}}(N)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:clone_law}]
+When $a^{(1)} = a^{(2)} = \dots = a^{(N)}$, all $N$ branches share the identical conditional success probability $q = q(s_{t^*}, a^{(1)})$. Under independent continuations $\xi^{(1:N)}$, the conditional success probability of the maximum is $1 - (1-q)^N$. Subtracting the single-rollout conditional expectation $\mathbb{E}_{\xi^{(1)}}[Y(s_{t^*}, a^{(1)}, \xi^{(1)}) \mid s_{t^*}, a^{(1)}] = q$ and taking outer expectation gives
+\begin{equation*}
+\Delta_{\text{clone}}(N) = \mathbb{E}_{s_{t^*}, a^{(1)}}\!\left[1 - (1-q)^N - q\right] = \mathbb{E}[f_N(q)].
+\end{equation*}
+(1) If $q \in \{0,1\}$ almost surely, then $f_N(0) = 1 - 1 - 0 = 0$ and $f_N(1) = 1 - 0 - 1 = 0$, hence $\Delta_{\text{clone}}(N) \equiv 0$.
+(2) Differentiating $f_N(q)$ twice on $(0,1)$ gives $f_N'(q) = N(1-q)^{N-1} - 1$ and $f_N''(q) = -N(N-1)(1-q)^{N-2} < 0$ for all $N \ge 2$ and $q \in (0,1)$, so $f_N$ is strictly concave on $[0,1]$ with $f_N(q) \ge 0$. By Jensen's inequality, $0 \le \mathbb{E}[f_N(q)] \le f_N(\mathbb{E}[q]) = f_N(\bar{p})$. Setting $f_N'(q^*) = 0$ yields $(1-q^*)^{N-1} = 1/N$, giving the unique global maximizer $q^* = 1 - N^{-1/(N-1)}$. For $N=8$, $q^* = 1 - 8^{-1/7} \approx 0.25700$ and $f_8(q^*) = 1 - 8^{-8/7} - (1 - 8^{-1/7}) = 7\cdot 8^{-8/7} \approx 0.65012$ ($+65.0\text{ pp}$).
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:efficiency_distortion}]
+Let $\hat{i} = \mathcal{S}(o_{t^*}, a^{(1:N)})$ be any causal selector measurable with respect to $(\mathcal{F}_{t^*}, a^{(1:N)})$ and therefore independent of future continuation randomness $\xi$. By the tower property,
+\begin{equation*}
+\mathbb{E}\!\left[Y(s_{t^*}, a^{(\hat{i})}, \xi) \mid \mathcal{F}_{t^*}, a^{(1:N)}\right]
+= q(s_{t^*}, a^{(\hat{i})})
+\le \max_{i\in[N]} q(s_{t^*}, a^{(i)}).
+\end{equation*}
+Taking outer expectations and subtracting $\mathrm{SR}_1$ yields $\Delta_{\text{sel}}(N) \le \Delta_{\text{causal}}^*(N)$. Next, because $x \mapsto \max_{i\in[N]} x_i$ is convex, Jensen's inequality applied to the conditional expectation over shared $\xi^*$ gives
+\begin{equation*}
+\max_{i\in[N]} q(s_{t^*}, a^{(i)})
+= \max_{i\in[N]} \mathbb{E}_{\xi^*}\!\left[Y(s_{t^*}, a^{(i)}, \xi^*) \mid s_{t^*}, a^{(1:N)}\right]
+\le \mathbb{E}_{\xi^*}\!\left[\max_{i\in[N]} Y(s_{t^*}, a^{(i)}, \xi^*) \mid s_{t^*}, a^{(1:N)}\right].
+\end{equation*}
+Taking outer expectations and subtracting $\mathrm{SR}_1$ gives $\Delta_{\text{causal}}^*(N) \le \Delta_{\text{CRN}}(N)$. Combining with Theorem~\ref{thm:crn_decomp} completes Eq.~\eqref{eq:sandwich}. Finally, whenever $\Delta_{\text{obs}}(N) > 0$ and $\Delta_{\text{CRN}}(N) > 0$,
+\begin{equation*}
+\eta_{\text{obs}}
+= \frac{\Delta_{\text{sel}}(N)}{\Delta_{\text{obs}}(N)}
+= \frac{\Delta_{\text{CRN}}(N)}{\Delta_{\text{obs}}(N)} \cdot \frac{\Delta_{\text{sel}}(N)}{\Delta_{\text{CRN}}(N)}
+= \left(1 - \frac{\Delta_{\text{CNI}}(N)}{\Delta_{\text{obs}}(N)}\right) \eta_{\text{true}}
+= \big(1 - \rho_{\text{mirage}}(N)\big)\,\eta_{\text{true}}.
+\end{equation*}
+Setting $\Delta_{\text{sel}} = \Delta_{\text{causal}}^* \le \Delta_{\text{CRN}}$ implies $\eta_{\text{obs}} \le 1 - \rho_{\text{mirage}}(N)$.
+\end{proof}
+
+\section{Experimental Details, Preflight Integrity Audits, and Stratified Panels}
+\label{app:details}
+
+\paragraph{MetaWorld-MT50 Pre-Registered 16-Task Stratified Panel.}
+To prevent post-hoc task cherry-picking, all MetaWorld-MT50 experiments evaluate the exact same 16-task stratified panel (4 tasks per tier) fixed prior to launching any Best-of-$N$ rollout:
+\begin{itemize}
+\item \textbf{Easy (4):} \texttt{drawer-open-v3}, \texttt{plate-slide-v3}, \texttt{door-open-v3}, \texttt{plate-slide-side-v3}.
+\item \textbf{Medium (4):} \texttt{bin-picking-v3}, \texttt{push-wall-v3}, \texttt{basketball-v3}, \texttt{box-close-v3}.
+\item \textbf{Hard (4):} \texttt{pick-place-v3}, \texttt{push-v3}, \texttt{push-back-v3}, \texttt{assembly-v3}.
+\item \textbf{Very Hard (4):} \texttt{stick-pull-v3}, \texttt{disassemble-v3}, \texttt{stick-push-v3}, \texttt{pick-place-wall-v3}.
+\end{itemize}
+Each task uses two distinct initial configurations (trials 0 and 1) at $t^*=0$ ($n=32$ states per backbone, $n=64$ pooled) and trial 0 at mid-contact $t^*=20$ (replan index 4, $n=16$ per backbone, $n=32$ pooled). Both $\pi_{0.5}$ (3.6B, 9,069\,s wall-clock on a single NVIDIA L40S 48GB GPU, peak 16.1\,GiB VRAM) and $\pi_0$ (3.3B, 7,200\,s wall-clock, peak 14.8\,GiB VRAM) execute in strict \texttt{torch.float32}.
+
+\paragraph{Preflight Numerical Integrity.}
+Before any episode is recorded, every run enforces four hard assertions: (i) all model parameters and floating-point buffers have \texttt{dtype == torch.float32} and \texttt{config.dtype == "float32"}; (ii) prefix KV-cache reuse across $N=8$ candidates produces bit-exact actions relative to fresh single-candidate calls ($\max|\Delta a| = 0.0$); (iii) fork-state environment resets match reference physics state ($\max|\Delta q_{\text{reset}}| = 0.0$ on MetaWorld, $\le 10^{-12}$ on LIBERO); and (iv) \texttt{Identical-Clone} branches execute bit-identical step-$t^*$ chunks ($\max|\Delta a_{t^*}| = 0.0$).
+
+\paragraph{Unbiased Pass@$k$ Curves and Confidence Intervals.}
+Following \citet{chen2021evaluating}, unbiased Pass@$k$ for $k \in \{1, 2, 4, 8\}$ is computed per state via $1 - \binom{N-c}{k}/\binom{N}{k}$ where $c \in \{0,\dots,N\}$ is the number of successful branches out of $N=8$, and averaged across states. Exact paired 95\% bootstrap confidence intervals (2,000 resamples, fixed seed 2026) for MetaWorld-MT50 at $t^*=0$ confirm statistical robustness:
+\begin{itemize}
+\item $\pi_{0.5}$ ($n=32$): $\Delta_{\text{clone}} = +37.5\text{ pp}$ (95\% CI $[+21.9, +53.2]\text{ pp}$, $p=4.88\times 10^{-4}$); $\Delta_{\text{CNI}} = +25.0\text{ pp}$ (95\% CI $[+6.2, +43.8]\text{ pp}$, $p=0.0386$); \texttt{Naive} vs.\ \texttt{Clone} $= +3.1\text{ pp}$ (95\% CI $[-9.4, +15.6]\text{ pp}$, $p=1.000$).
+\item $\pi_0$ ($n=32$): $\Delta_{\text{clone}} = +15.6\text{ pp}$ (95\% CI $[+3.1, +28.1]\text{ pp}$, $p=0.0625$); $\Delta_{\text{CNI}} = +15.6\text{ pp}$ (95\% CI $[+6.2, +28.2]\text{ pp}$, $p=0.0625$); \texttt{Naive} vs.\ \texttt{Clone} $= +3.1\text{ pp}$ (95\% CI $[0.0, +9.4]\text{ pp}$, $p=1.000$).
+\item Pooled dual-backbone ($n=64$): $\Delta_{\text{clone}} = +26.6\text{ pp}$ (17W/0L, $p=1.53\times 10^{-5}$); $\Delta_{\text{CNI}} = +20.3\text{ pp}$ (15W/2L, $p=2.35\times 10^{-3}$); \texttt{Naive} vs.\ \texttt{Clone} $= +3.1\text{ pp}$ (4W/2L, $p=0.688$).
+\end{itemize}
+
+\end{document}

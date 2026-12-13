@@ -1,0 +1,385 @@
+{
+  "experiment": "C-A1_0GPU_FORENSIC_PROTOCOL_AUDIT",
+  "created_at": "2026-12-13 CST",
+  "literature_protocol_summary": {
+    "papers_audited": 8,
+    "using_independent_continuation_oracle": 5,
+    "locking_crn_downstream_noise": 0,
+    "reporting_identical_clone_control": 0,
+    "headline_finding": "5/8 audited 2025-2026 robotics TTS papers report independent-continuation oracle/sampling ceilings, while 0/8 lock downstream CRN noise and 0/8 report the Identical-Clone zero-diversity control."
+  },
+  "literature_audit_table": [
+    {
+      "paper_id": "OR27-Sub51955",
+      "short_name": "Evaluating Test-Time Scaling (ICLR'27 #51955)",
+      "venue_status": "ICLR 2027 Sub #51955 (Under Review; CoRL'26 SimBench2Real)",
+      "decision_granularity": "Single/multi-point action chunk sampling + closed-loop continuation",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Up to ~50% oracle headroom on LIBERO (e.g., waypoint-scaffolded GPT-6 Astra); practical selectors fail to capture it",
+      "cni_confounding_risk": "CRITICAL",
+      "forensic_note": "Reviewer 3bcr explicitly flagged that taking max over N single-rollout stochastic continuations inflates oracle headroom via Bernoulli outcome noise even for identical candidates."
+    },
+    {
+      "paper_id": "2506.17811",
+      "short_name": "RoboMonkey (CoRL'25)",
+      "venue_status": "CoRL 2025 Accepted (arXiv:2506.17811, local PDF verified)",
+      "decision_granularity": "Per-step / chunk-level Gaussian action proposals + VLM verifier Best-of-N",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Scaling N candidates shows large power-law scaling ceiling under oracle/VLM selection",
+      "cni_confounding_risk": "HIGH",
+      "forensic_note": "Closed-loop stochastic rollouts across N proposals do not decouple step-t action diversity from downstream continuation variance; normalized verifier efficiency lacks CRN denominator."
+    },
+    {
+      "paper_id": "2610.19677",
+      "short_name": "ACRO (ICLR'27 #42271)",
+      "venue_status": "ICLR 2027 Sub #42271 (Rating 4 Clear Acceptance, arXiv:2610.19677)",
+      "decision_granularity": "Mid-episode Critic-triggered Trajectory Retraction + physical re-entry",
+      "uses_independent_continuation_for_oracle": false,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "+10.4 / +7.3 / +21.7 pp on SimplerEnv / RoboCasa / Real with Pi0.5 & GR00T N1.7 under equal budget",
+      "cni_confounding_risk": "LOW (Mechanistic Evidence)",
+      "forensic_note": "Provides positive real-world validation of Theorem 4: physical re-entry explicitly resamples continuation stochasticity + fresh observation, harvesting continuation variance that single-step verifiers cannot."
+    },
+    {
+      "paper_id": "2506.15799",
+      "short_name": "DSRL (CoRL'25 Oral)",
+      "venue_status": "CoRL 2025 Oral (arXiv:2506.15799, local PDF verified)",
+      "decision_granularity": "Latent noise steering z -> a on frozen diffusion/flow policy",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Latent-space RL & noise-space sampling outperform base diffusion policy",
+      "cni_confounding_risk": "MEDIUM",
+      "forensic_note": "Evaluates final closed-loop SR legitimately via learned actor, but diagnostic 'latent sampling upper bound' without CRN continuation locking mixes initial noise diversity with downstream flow noise."
+    },
+    {
+      "paper_id": "2510.01068",
+      "short_name": "GPC (ICLR'26)",
+      "venue_status": "ICLR 2026 Accepted (arXiv:2510.01068)",
+      "decision_granularity": "Test-time score composition + candidate selection across heterogeneous policies",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Test-time search over composed scores improves manipulation success",
+      "cni_confounding_risk": "MEDIUM",
+      "forensic_note": "Candidate-pool oracle comparisons across policies rarely lock downstream noise sequences across composed candidates."
+    },
+    {
+      "paper_id": "2611.26855",
+      "short_name": "CoMP (ICLR'27 #48026)",
+      "venue_status": "ICLR 2027 Sub #48026 (Rating 4 Clear Acceptance, arXiv:2611.26855)",
+      "decision_granularity": "Epistemic uncertainty propagation through flow ODE steps",
+      "uses_independent_continuation_for_oracle": false,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Fixes O(1/T) BayesDiff variance collapse for failure detection & data selection",
+      "cni_confounding_risk": "LOW (Diagnostic Complement)",
+      "forensic_note": "Quantifies epistemic uncertainty at step t, but does not measure how much closed-loop episode outcome variance originates downstream of step t."
+    },
+    {
+      "paper_id": "2611.25980",
+      "short_name": "AFFECT (ICLR'27 #38926)",
+      "venue_status": "ICLR 2027 Sub #38926 (arXiv:2611.25980)",
+      "decision_granularity": "Action-conditioned world-model planning & candidate selection",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "World-model action selection boosts real planning SR by +8.3% and Pearson r 0.47 -> 0.79",
+      "cni_confounding_risk": "MEDIUM",
+      "forensic_note": "Demonstrates real selector gain, yet without CRN-locked causal ceiling V*(N) it remains unknown what fraction of true exploitable headroom +8.3% actually captures."
+    },
+    {
+      "paper_id": "2606.30686",
+      "short_name": "VLA Physical Reasoning Position (NeurIPS'26 Track)",
+      "venue_status": "NeurIPS 2026 Position Track Submission (arXiv:2606.30686)",
+      "decision_granularity": "Conceptual identifiability critique (semantic mapping vs physical decision)",
+      "uses_independent_continuation_for_oracle": false,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Exposes narrative drift in aggregate task success rates",
+      "cni_confounding_risk": "LOW (Conceptual Ally)",
+      "forensic_note": "Calls for controlled causal decomposition without touching test-time scaling; C-A1 extends identifiability forensics directly to Best-of-N Oracle Headroom."
+    }
+  ],
+  "empirical_p90_p91_cni_landscape": {
+    "pi05_mt50_p90": {
+      "sft_pooled_sr_pct": 43.0,
+      "sft_zero_noise_pooled_sr_pct": 47.0,
+      "sft_nfe2_zero_pooled_sr_pct": 51.0,
+      "sft_tier_sr_pct": {
+        "easy": 62.5,
+        "medium": 27.27,
+        "hard": 16.67,
+        "very_hard": 0.0
+      },
+      "z0_tier_sr_pct": {
+        "easy": 62.5,
+        "medium": 22.73,
+        "hard": 25.0,
+        "very_hard": 40.0
+      },
+      "noise_induced_episode_flip_rate_pct": 16.0,
+      "tasks_with_noise_flip": 12,
+      "tasks_mixed_sft_1of2": 13,
+      "analytical_cni_envelope": {
+        "p_bar": 0.43,
+        "by_kappa": {
+          "deterministic_limit_k0.01": {
+            "N=2": {
+              "clone_pass_at_N_pct": 43.24,
+              "delta_clone_pp": 0.24
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 43.45,
+              "delta_clone_pp": 0.45
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 43.63,
+              "delta_clone_pp": 0.63
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 43.8,
+              "delta_clone_pp": 0.8
+            }
+          },
+          "strong_s0_dominance_k0.5": {
+            "N=2": {
+              "clone_pass_at_N_pct": 51.17,
+              "delta_clone_pp": 8.17
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 58.11,
+              "delta_clone_pp": 15.11
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 64.0,
+              "delta_clone_pp": 21.0
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 69.03,
+              "delta_clone_pp": 26.03
+            }
+          },
+          "mixed_regime_k2.0": {
+            "N=2": {
+              "clone_pass_at_N_pct": 59.34,
+              "delta_clone_pp": 16.34
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 73.57,
+              "delta_clone_pp": 30.57
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 83.97,
+              "delta_clone_pp": 40.97
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 90.69,
+              "delta_clone_pp": 47.69
+            }
+          },
+          "moderate_stochasticity_k5.0": {
+            "N=2": {
+              "clone_pass_at_N_pct": 63.42,
+              "delta_clone_pp": 20.42
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 81.47,
+              "delta_clone_pp": 38.47
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 92.69,
+              "delta_clone_pp": 49.69
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 97.67,
+              "delta_clone_pp": 54.67
+            }
+          },
+          "homogeneous_upper_bound_kinf": {
+            "N=2": {
+              "clone_pass_at_N_pct": 67.51,
+              "delta_clone_pp": 24.51
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 89.44,
+              "delta_clone_pp": 46.44
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 98.89,
+              "delta_clone_pp": 55.89
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 99.99,
+              "delta_clone_pp": 56.99
+            }
+          }
+        }
+      }
+    },
+    "stratified_16task_pilot_panel": {
+      "easy": [
+        "drawer-open-v3",
+        "plate-slide-v3",
+        "door-open-v3",
+        "plate-slide-side-v3"
+      ],
+      "medium": [
+        "bin-picking-v3",
+        "push-wall-v3",
+        "basketball-v3",
+        "box-close-v3"
+      ],
+      "hard": [
+        "pick-place-v3",
+        "push-v3",
+        "push-back-v3",
+        "assembly-v3"
+      ],
+      "very_hard": [
+        "stick-pull-v3",
+        "disassemble-v3",
+        "stick-push-v3",
+        "pick-place-wall-v3"
+      ]
+    },
+    "pi0_mt50_p91": {
+      "sft_pooled_sr_pct": 66.0,
+      "sft_zero_noise_pooled_sr_pct": 62.0,
+      "sft_nfe2_zero_pooled_sr_pct": 63.0,
+      "sft_tier_sr_pct": {
+        "easy": 75.0,
+        "medium": 68.18,
+        "hard": 58.33,
+        "very_hard": 20.0
+      },
+      "z0_tier_sr_pct": {
+        "easy": 73.21,
+        "medium": 63.64,
+        "hard": 41.67,
+        "very_hard": 20.0
+      },
+      "noise_induced_episode_flip_rate_pct": 12.0,
+      "tasks_with_noise_flip": 11,
+      "tasks_mixed_sft_1of2": 12,
+      "analytical_cni_envelope": {
+        "p_bar": 0.66,
+        "by_kappa": {
+          "deterministic_limit_k0.01": {
+            "N=2": {
+              "clone_pass_at_N_pct": 66.22,
+              "delta_clone_pp": 0.22
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 66.41,
+              "delta_clone_pp": 0.41
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 66.57,
+              "delta_clone_pp": 0.57
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 66.73,
+              "delta_clone_pp": 0.73
+            }
+          },
+          "strong_s0_dominance_k0.5": {
+            "N=2": {
+              "clone_pass_at_N_pct": 73.48,
+              "delta_clone_pp": 7.48
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 79.15,
+              "delta_clone_pp": 13.15
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 83.52,
+              "delta_clone_pp": 17.52
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 86.93,
+              "delta_clone_pp": 20.93
+            }
+          },
+          "mixed_regime_k2.0": {
+            "N=2": {
+              "clone_pass_at_N_pct": 80.96,
+              "delta_clone_pp": 14.96
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 90.61,
+              "delta_clone_pp": 24.61
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 95.77,
+              "delta_clone_pp": 29.77
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 98.19,
+              "delta_clone_pp": 32.19
+            }
+          },
+          "moderate_stochasticity_k5.0": {
+            "N=2": {
+              "clone_pass_at_N_pct": 84.7,
+              "delta_clone_pp": 18.7
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 95.25,
+              "delta_clone_pp": 29.25
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 98.98,
+              "delta_clone_pp": 32.98
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 99.84,
+              "delta_clone_pp": 33.84
+            }
+          },
+          "homogeneous_upper_bound_kinf": {
+            "N=2": {
+              "clone_pass_at_N_pct": 88.44,
+              "delta_clone_pp": 22.44
+            },
+            "N=4": {
+              "clone_pass_at_N_pct": 98.66,
+              "delta_clone_pp": 32.66
+            },
+            "N=8": {
+              "clone_pass_at_N_pct": 99.98,
+              "delta_clone_pp": 33.98
+            },
+            "N=16": {
+              "clone_pass_at_N_pct": 100.0,
+              "delta_clone_pp": 34.0
+            }
+          }
+        }
+      }
+    },
+    "stratified_16task_list": [
+      "drawer-open-v3",
+      "plate-slide-v3",
+      "door-open-v3",
+      "plate-slide-side-v3",
+      "bin-picking-v3",
+      "push-wall-v3",
+      "basketball-v3",
+      "box-close-v3",
+      "pick-place-v3",
+      "push-v3",
+      "push-back-v3",
+      "assembly-v3",
+      "stick-pull-v3",
+      "disassemble-v3",
+      "stick-push-v3",
+      "pick-place-wall-v3"
+    ]
+  }
+}

@@ -1,0 +1,1467 @@
+{
+  "sources_sha256": {
+    "ca01_0gpu_protocol_audit.json": "c751edd72f0f792368b3e3c41995085bbed406688b9f9b4746bcd184adaa431a",
+    "p99_ca01_bon_mirage_pi05.json": "68e8a13a01ed61b182cbe3dff61f8514a4843391b2b38353ad449024c64a2187",
+    "p99_ca01_bon_mirage_pi0.json": "4d0ef1c4ab3db64850f3f81f4a615dd75618744814215c6fa9c1201850c7513e"
+  },
+  "protocol_audit": {
+    "papers_audited": 8,
+    "using_independent_continuation_oracle": 5,
+    "locking_crn_downstream_noise": 0,
+    "reporting_identical_clone_control": 0,
+    "headline_finding": "5/8 audited 2025-2026 robotics TTS papers report independent-continuation oracle/sampling ceilings, while 0/8 lock downstream CRN noise and 0/8 report the Identical-Clone zero-diversity control."
+  },
+  "protocol_rows": [
+    {
+      "paper_id": "OR27-Sub51955",
+      "short_name": "Evaluating Test-Time Scaling (ICLR'27 #51955)",
+      "venue_status": "ICLR 2027 Sub #51955 (Under Review; CoRL'26 SimBench2Real)",
+      "decision_granularity": "Single/multi-point action chunk sampling + closed-loop continuation",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Up to ~50% oracle headroom on LIBERO (e.g., waypoint-scaffolded GPT-6 Astra); practical selectors fail to capture it",
+      "cni_confounding_risk": "CRITICAL",
+      "forensic_note": "Reviewer 3bcr explicitly flagged that taking max over N single-rollout stochastic continuations inflates oracle headroom via Bernoulli outcome noise even for identical candidates."
+    },
+    {
+      "paper_id": "2506.17811",
+      "short_name": "RoboMonkey (CoRL'25)",
+      "venue_status": "CoRL 2025 Accepted (arXiv:2506.17811, local PDF verified)",
+      "decision_granularity": "Per-step / chunk-level Gaussian action proposals + VLM verifier Best-of-N",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Scaling N candidates shows large power-law scaling ceiling under oracle/VLM selection",
+      "cni_confounding_risk": "HIGH",
+      "forensic_note": "Closed-loop stochastic rollouts across N proposals do not decouple step-t action diversity from downstream continuation variance; normalized verifier efficiency lacks CRN denominator."
+    },
+    {
+      "paper_id": "2610.19677",
+      "short_name": "ACRO (ICLR'27 #42271)",
+      "venue_status": "ICLR 2027 Sub #42271 (Rating 4 Clear Acceptance, arXiv:2610.19677)",
+      "decision_granularity": "Mid-episode Critic-triggered Trajectory Retraction + physical re-entry",
+      "uses_independent_continuation_for_oracle": false,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "+10.4 / +7.3 / +21.7 pp on SimplerEnv / RoboCasa / Real with Pi0.5 & GR00T N1.7 under equal budget",
+      "cni_confounding_risk": "LOW (Mechanistic Evidence)",
+      "forensic_note": "Provides positive real-world validation of Theorem 4: physical re-entry explicitly resamples continuation stochasticity + fresh observation, harvesting continuation variance that single-step verifiers cannot."
+    },
+    {
+      "paper_id": "2506.15799",
+      "short_name": "DSRL (CoRL'25 Oral)",
+      "venue_status": "CoRL 2025 Oral (arXiv:2506.15799, local PDF verified)",
+      "decision_granularity": "Latent noise steering z -> a on frozen diffusion/flow policy",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Latent-space RL & noise-space sampling outperform base diffusion policy",
+      "cni_confounding_risk": "MEDIUM",
+      "forensic_note": "Evaluates final closed-loop SR legitimately via learned actor, but diagnostic 'latent sampling upper bound' without CRN continuation locking mixes initial noise diversity with downstream flow noise."
+    },
+    {
+      "paper_id": "2510.01068",
+      "short_name": "GPC (ICLR'26)",
+      "venue_status": "ICLR 2026 Accepted (arXiv:2510.01068)",
+      "decision_granularity": "Test-time score composition + candidate selection across heterogeneous policies",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Test-time search over composed scores improves manipulation success",
+      "cni_confounding_risk": "MEDIUM",
+      "forensic_note": "Candidate-pool oracle comparisons across policies rarely lock downstream noise sequences across composed candidates."
+    },
+    {
+      "paper_id": "2611.26855",
+      "short_name": "CoMP (ICLR'27 #48026)",
+      "venue_status": "ICLR 2027 Sub #48026 (Rating 4 Clear Acceptance, arXiv:2611.26855)",
+      "decision_granularity": "Epistemic uncertainty propagation through flow ODE steps",
+      "uses_independent_continuation_for_oracle": false,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Fixes O(1/T) BayesDiff variance collapse for failure detection & data selection",
+      "cni_confounding_risk": "LOW (Diagnostic Complement)",
+      "forensic_note": "Quantifies epistemic uncertainty at step t, but does not measure how much closed-loop episode outcome variance originates downstream of step t."
+    },
+    {
+      "paper_id": "2611.25980",
+      "short_name": "AFFECT (ICLR'27 #38926)",
+      "venue_status": "ICLR 2027 Sub #38926 (arXiv:2611.25980)",
+      "decision_granularity": "Action-conditioned world-model planning & candidate selection",
+      "uses_independent_continuation_for_oracle": true,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "World-model action selection boosts real planning SR by +8.3% and Pearson r 0.47 -> 0.79",
+      "cni_confounding_risk": "MEDIUM",
+      "forensic_note": "Demonstrates real selector gain, yet without CRN-locked causal ceiling V*(N) it remains unknown what fraction of true exploitable headroom +8.3% actually captures."
+    },
+    {
+      "paper_id": "2606.30686",
+      "short_name": "VLA Physical Reasoning Position (NeurIPS'26 Track)",
+      "venue_status": "NeurIPS 2026 Position Track Submission (arXiv:2606.30686)",
+      "decision_granularity": "Conceptual identifiability critique (semantic mapping vs physical decision)",
+      "uses_independent_continuation_for_oracle": false,
+      "locks_crn_downstream_noise": false,
+      "reports_identical_clone_baseline": false,
+      "reports_oracle_headroom_claim": "Exposes narrative drift in aggregate task success rates",
+      "cni_confounding_risk": "LOW (Conceptual Ally)",
+      "forensic_note": "Calls for controlled causal decomposition without touching test-time scaling; C-A1 extends identifiability forensics directly to Best-of-N Oracle Headroom."
+    }
+  ],
+  "mw_prior_landscape": {
+    "pi05_sft_sr": 43.0,
+    "pi05_flip_rate": 16.0,
+    "pi05_tasks_flip": 12,
+    "pi0_sft_sr": 66.0,
+    "pi0_flip_rate": 12.0,
+    "pi0_tasks_flip": 11
+  },
+  "slices": {
+    "mw_pi05_f0": {
+      "n": 32,
+      "sr_pct": {
+        "vanilla_n1": 43.75,
+        "naive_oracle_n8": 84.375,
+        "identical_clone_n8": 81.25,
+        "crn_locked_n8": 59.375,
+        "det_cont_n1": 53.125,
+        "det_cont_oracle_n8": 75.0,
+        "centroid_crn": 37.5,
+        "centroid_det": 50.0,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 40.625,
+        "d_clone": 37.5,
+        "d_crn": 15.625,
+        "d_cni": 25.0,
+        "d_det": 21.875,
+        "d_cent_crn": -6.25,
+        "d_cent_det": 6.25
+      },
+      "rho_mirage_pct": 61.53846153846154,
+      "gamma_clone_pct": 92.3076923076923,
+      "inter_q_pct": 59.375,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 50.3906,
+          "k=2": 63.7277,
+          "k=4": 75.3571,
+          "k=8": 84.375
+        },
+        "identical_clone": {
+          "k=1": 49.2188,
+          "k=2": 61.0491,
+          "k=4": 72.0982,
+          "k=8": 81.25
+        },
+        "crn_locked": {
+          "k=1": 41.0156,
+          "k=2": 47.3214,
+          "k=4": 52.8125,
+          "k=8": 59.375
+        },
+        "det_cont": {
+          "k=1": 53.5156,
+          "k=2": 61.3839,
+          "k=4": 68.2589,
+          "k=8": 75.0
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 12,
+          "losses": 0,
+          "delta_pp": 37.5,
+          "mcnemar_p": 0.00048828125,
+          "ci95_pp": [
+            21.88,
+            53.2
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 10,
+          "losses": 2,
+          "delta_pp": 25.0,
+          "mcnemar_p": 0.03857421875,
+          "ci95_pp": [
+            6.25,
+            43.75
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 5,
+          "losses": 0,
+          "delta_pp": 15.625,
+          "mcnemar_p": 0.0625,
+          "ci95_pp": [
+            3.12,
+            28.12
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 3,
+          "losses": 2,
+          "delta_pp": 3.125,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -9.38,
+            15.62
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 2,
+          "delta_pp": -6.25,
+          "mcnemar_p": 0.5,
+          "ci95_pp": [
+            -15.62,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 3,
+          "losses": 1,
+          "delta_pp": 6.25,
+          "mcnemar_p": 0.625,
+          "ci95_pp": [
+            -6.25,
+            18.75
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 5,
+          "losses": 2,
+          "delta_pp": 9.375,
+          "mcnemar_p": 0.453125,
+          "ci95_pp": [
+            -6.25,
+            25.0
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 10,
+          "losses": 0,
+          "delta_pp": 31.25,
+          "mcnemar_p": 0.001953125,
+          "ci95_pp": [
+            15.62,
+            46.88
+          ]
+        }
+      }
+    },
+    "mw_pi0_f0": {
+      "n": 32,
+      "sr_pct": {
+        "vanilla_n1": 53.125,
+        "naive_oracle_n8": 71.875,
+        "identical_clone_n8": 68.75,
+        "crn_locked_n8": 56.25,
+        "det_cont_n1": 56.25,
+        "det_cont_oracle_n8": 62.5,
+        "centroid_crn": 50.0,
+        "centroid_det": 53.125,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 18.75,
+        "d_clone": 15.625,
+        "d_crn": 3.125,
+        "d_cni": 15.625,
+        "d_det": 6.25,
+        "d_cent_crn": -3.125,
+        "d_cent_det": 0.0
+      },
+      "rho_mirage_pct": 83.33333333333333,
+      "gamma_clone_pct": 83.33333333333333,
+      "inter_q_pct": 31.25,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 54.6875,
+          "k=2": 61.0491,
+          "k=4": 65.5804,
+          "k=8": 71.875
+        },
+        "identical_clone": {
+          "k=1": 55.4688,
+          "k=2": 61.1607,
+          "k=4": 65.5804,
+          "k=8": 68.75
+        },
+        "crn_locked": {
+          "k=1": 50.7812,
+          "k=2": 54.2411,
+          "k=4": 55.5804,
+          "k=8": 56.25
+        },
+        "det_cont": {
+          "k=1": 56.6406,
+          "k=2": 60.0446,
+          "k=4": 62.1875,
+          "k=8": 62.5
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 5,
+          "losses": 0,
+          "delta_pp": 15.625,
+          "mcnemar_p": 0.0625,
+          "ci95_pp": [
+            3.12,
+            28.12
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 5,
+          "losses": 0,
+          "delta_pp": 15.625,
+          "mcnemar_p": 0.0625,
+          "ci95_pp": [
+            6.25,
+            28.2
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 3.125,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            9.38
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 3.125,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            9.38
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 1,
+          "delta_pp": -3.125,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -9.38,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 1,
+          "losses": 1,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -9.38,
+            9.38
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 2,
+          "losses": 1,
+          "delta_pp": 3.125,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -6.25,
+            15.62
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 3,
+          "losses": 0,
+          "delta_pp": 9.375,
+          "mcnemar_p": 0.25,
+          "ci95_pp": [
+            0.0,
+            18.83
+          ]
+        }
+      }
+    },
+    "mw_pooled_f0": {
+      "n": 64,
+      "sr_pct": {
+        "vanilla_n1": 48.4375,
+        "naive_oracle_n8": 78.125,
+        "identical_clone_n8": 75.0,
+        "crn_locked_n8": 57.8125,
+        "det_cont_n1": 54.6875,
+        "det_cont_oracle_n8": 68.75,
+        "centroid_crn": 43.75,
+        "centroid_det": 51.5625,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 29.6875,
+        "d_clone": 26.5625,
+        "d_crn": 9.375,
+        "d_cni": 20.3125,
+        "d_det": 14.0625,
+        "d_cent_crn": -4.6875,
+        "d_cent_det": 3.125
+      },
+      "rho_mirage_pct": 68.42105263157895,
+      "gamma_clone_pct": 89.47368421052632,
+      "inter_q_pct": 45.3125,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 52.5391,
+          "k=2": 62.3884,
+          "k=4": 70.4688,
+          "k=8": 78.125
+        },
+        "identical_clone": {
+          "k=1": 52.3438,
+          "k=2": 61.1049,
+          "k=4": 68.8393,
+          "k=8": 75.0
+        },
+        "crn_locked": {
+          "k=1": 45.8984,
+          "k=2": 50.7812,
+          "k=4": 54.1964,
+          "k=8": 57.8125
+        },
+        "det_cont": {
+          "k=1": 55.0781,
+          "k=2": 60.7143,
+          "k=4": 65.2232,
+          "k=8": 68.75
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 17,
+          "losses": 0,
+          "delta_pp": 26.5625,
+          "mcnemar_p": 1.52587890625e-05,
+          "ci95_pp": [
+            15.62,
+            37.5
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 15,
+          "losses": 2,
+          "delta_pp": 20.3125,
+          "mcnemar_p": 0.002349853515625,
+          "ci95_pp": [
+            9.38,
+            31.25
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 6,
+          "losses": 0,
+          "delta_pp": 9.375,
+          "mcnemar_p": 0.03125,
+          "ci95_pp": [
+            3.12,
+            17.19
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 4,
+          "losses": 2,
+          "delta_pp": 3.125,
+          "mcnemar_p": 0.6875,
+          "ci95_pp": [
+            -4.69,
+            10.94
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 3,
+          "delta_pp": -4.6875,
+          "mcnemar_p": 0.25,
+          "ci95_pp": [
+            -10.94,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 4,
+          "losses": 2,
+          "delta_pp": 3.125,
+          "mcnemar_p": 0.6875,
+          "ci95_pp": [
+            -4.69,
+            10.94
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 7,
+          "losses": 3,
+          "delta_pp": 6.25,
+          "mcnemar_p": 0.34375,
+          "ci95_pp": [
+            -3.12,
+            17.19
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 13,
+          "losses": 0,
+          "delta_pp": 20.3125,
+          "mcnemar_p": 0.000244140625,
+          "ci95_pp": [
+            10.94,
+            31.25
+          ]
+        }
+      }
+    },
+    "mw_pi05_f4": {
+      "n": 16,
+      "sr_pct": {
+        "vanilla_n1": 56.25,
+        "naive_oracle_n8": 68.75,
+        "identical_clone_n8": 62.5,
+        "crn_locked_n8": 75.0,
+        "det_cont_n1": 56.25,
+        "det_cont_oracle_n8": 62.5,
+        "centroid_crn": 50.0,
+        "centroid_det": 43.75,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 12.5,
+        "d_clone": 6.25,
+        "d_crn": 18.75,
+        "d_cni": -6.25,
+        "d_det": 6.25,
+        "d_cent_crn": -6.25,
+        "d_cent_det": -12.5
+      },
+      "rho_mirage_pct": -50.0,
+      "gamma_clone_pct": 50.0,
+      "inter_q_pct": 37.5,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 47.6562,
+          "k=2": 57.1429,
+          "k=4": 64.1071,
+          "k=8": 68.75
+        },
+        "identical_clone": {
+          "k=1": 47.6562,
+          "k=2": 56.0268,
+          "k=4": 60.9821,
+          "k=8": 62.5
+        },
+        "crn_locked": {
+          "k=1": 52.3438,
+          "k=2": 59.5982,
+          "k=4": 66.9643,
+          "k=8": 75.0
+        },
+        "det_cont": {
+          "k=1": 50.0,
+          "k=2": 54.2411,
+          "k=4": 58.8393,
+          "k=8": 62.5
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            18.75
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 0,
+          "losses": 1,
+          "delta_pp": -6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -18.75,
+            0.0
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 3,
+          "losses": 0,
+          "delta_pp": 18.75,
+          "mcnemar_p": 0.25,
+          "ci95_pp": [
+            0.0,
+            37.5
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            18.75
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 1,
+          "delta_pp": -6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -18.75,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 0,
+          "losses": 2,
+          "delta_pp": -12.5,
+          "mcnemar_p": 0.5,
+          "ci95_pp": [
+            -31.25,
+            0.0
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 1,
+          "losses": 1,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -18.75,
+            18.75
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 2,
+          "losses": 1,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -12.5,
+            25.0
+          ]
+        }
+      }
+    },
+    "mw_pi0_f4": {
+      "n": 16,
+      "sr_pct": {
+        "vanilla_n1": 68.75,
+        "naive_oracle_n8": 81.25,
+        "identical_clone_n8": 81.25,
+        "crn_locked_n8": 75.0,
+        "det_cont_n1": 75.0,
+        "det_cont_oracle_n8": 75.0,
+        "centroid_crn": 68.75,
+        "centroid_det": 68.75,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 12.5,
+        "d_clone": 12.5,
+        "d_crn": 6.25,
+        "d_cni": 6.25,
+        "d_det": 0.0,
+        "d_cent_crn": 0.0,
+        "d_cent_det": 0.0
+      },
+      "rho_mirage_pct": 50.0,
+      "gamma_clone_pct": 100.0,
+      "inter_q_pct": 31.25,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 68.75,
+          "k=2": 75.6696,
+          "k=4": 79.8214,
+          "k=8": 81.25
+        },
+        "identical_clone": {
+          "k=1": 68.75,
+          "k=2": 75.2232,
+          "k=4": 79.4643,
+          "k=8": 81.25
+        },
+        "crn_locked": {
+          "k=1": 70.3125,
+          "k=2": 72.7679,
+          "k=4": 74.5536,
+          "k=8": 75.0
+        },
+        "det_cont": {
+          "k=1": 69.5312,
+          "k=2": 72.9911,
+          "k=4": 74.9107,
+          "k=8": 75.0
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 2,
+          "losses": 0,
+          "delta_pp": 12.5,
+          "mcnemar_p": 0.5,
+          "ci95_pp": [
+            0.0,
+            31.25
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            18.75
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            18.75
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            18.75
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            18.75
+          ]
+        }
+      }
+    },
+    "mw_pooled_f4": {
+      "n": 32,
+      "sr_pct": {
+        "vanilla_n1": 62.5,
+        "naive_oracle_n8": 75.0,
+        "identical_clone_n8": 71.875,
+        "crn_locked_n8": 75.0,
+        "det_cont_n1": 65.625,
+        "det_cont_oracle_n8": 68.75,
+        "centroid_crn": 59.375,
+        "centroid_det": 56.25,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 12.5,
+        "d_clone": 9.375,
+        "d_crn": 12.5,
+        "d_cni": 0.0,
+        "d_det": 3.125,
+        "d_cent_crn": -3.125,
+        "d_cent_det": -6.25
+      },
+      "rho_mirage_pct": 0.0,
+      "gamma_clone_pct": 75.0,
+      "inter_q_pct": 34.375,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 58.2031,
+          "k=2": 66.4062,
+          "k=4": 71.9643,
+          "k=8": 75.0
+        },
+        "identical_clone": {
+          "k=1": 58.2031,
+          "k=2": 65.625,
+          "k=4": 70.2232,
+          "k=8": 71.875
+        },
+        "crn_locked": {
+          "k=1": 61.3281,
+          "k=2": 66.183,
+          "k=4": 70.7589,
+          "k=8": 75.0
+        },
+        "det_cont": {
+          "k=1": 59.7656,
+          "k=2": 63.6161,
+          "k=4": 66.875,
+          "k=8": 68.75
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 3,
+          "losses": 0,
+          "delta_pp": 9.375,
+          "mcnemar_p": 0.25,
+          "ci95_pp": [
+            0.0,
+            21.88
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 1,
+          "losses": 1,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -9.38,
+            9.38
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 4,
+          "losses": 0,
+          "delta_pp": 12.5,
+          "mcnemar_p": 0.125,
+          "ci95_pp": [
+            3.12,
+            25.0
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 3.125,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            9.38
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 1,
+          "delta_pp": -3.125,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -9.38,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 0,
+          "losses": 2,
+          "delta_pp": -6.25,
+          "mcnemar_p": 0.5,
+          "ci95_pp": [
+            -15.62,
+            0.0
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 2,
+          "losses": 1,
+          "delta_pp": 3.125,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -6.25,
+            15.62
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 3,
+          "losses": 1,
+          "delta_pp": 6.25,
+          "mcnemar_p": 0.625,
+          "ci95_pp": [
+            -6.25,
+            18.75
+          ]
+        }
+      }
+    }
+  },
+  "tiers_mw_f0": {
+    "easy": {
+      "n": 16,
+      "sr_pct": {
+        "vanilla_n1": 100.0,
+        "naive_oracle_n8": 100.0,
+        "identical_clone_n8": 100.0,
+        "crn_locked_n8": 100.0,
+        "det_cont_n1": 100.0,
+        "det_cont_oracle_n8": 100.0,
+        "centroid_crn": 100.0,
+        "centroid_det": 100.0,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 0.0,
+        "d_clone": 0.0,
+        "d_crn": 0.0,
+        "d_cni": 0.0,
+        "d_det": 0.0,
+        "d_cent_crn": 0.0,
+        "d_cent_det": 0.0
+      },
+      "rho_mirage_pct": 0.0,
+      "gamma_clone_pct": 0.0,
+      "inter_q_pct": 25.0,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 96.875,
+          "k=2": 99.7768,
+          "k=4": 100.0,
+          "k=8": 100.0
+        },
+        "identical_clone": {
+          "k=1": 95.3125,
+          "k=2": 99.5536,
+          "k=4": 100.0,
+          "k=8": 100.0
+        },
+        "crn_locked": {
+          "k=1": 97.6562,
+          "k=2": 99.7768,
+          "k=4": 100.0,
+          "k=8": 100.0
+        },
+        "det_cont": {
+          "k=1": 99.2188,
+          "k=2": 100.0,
+          "k=4": 100.0,
+          "k=8": 100.0
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "medium": {
+      "n": 16,
+      "sr_pct": {
+        "vanilla_n1": 50.0,
+        "naive_oracle_n8": 93.75,
+        "identical_clone_n8": 93.75,
+        "crn_locked_n8": 56.25,
+        "det_cont_n1": 50.0,
+        "det_cont_oracle_n8": 87.5,
+        "centroid_crn": 43.75,
+        "centroid_det": 56.25,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 43.75,
+        "d_clone": 43.75,
+        "d_crn": 6.25,
+        "d_cni": 37.5,
+        "d_det": 37.5,
+        "d_cent_crn": -6.25,
+        "d_cent_det": 6.25
+      },
+      "rho_mirage_pct": 85.71428571428571,
+      "gamma_clone_pct": 100.0,
+      "inter_q_pct": 75.0,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 59.375,
+          "k=2": 75.4464,
+          "k=4": 86.1607,
+          "k=8": 93.75
+        },
+        "identical_clone": {
+          "k=1": 59.375,
+          "k=2": 74.3304,
+          "k=4": 87.4107,
+          "k=8": 93.75
+        },
+        "crn_locked": {
+          "k=1": 48.4375,
+          "k=2": 54.4643,
+          "k=4": 56.1607,
+          "k=8": 56.25
+        },
+        "det_cont": {
+          "k=1": 61.7188,
+          "k=2": 71.875,
+          "k=4": 81.1607,
+          "k=8": 87.5
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 7,
+          "losses": 0,
+          "delta_pp": 43.75,
+          "mcnemar_p": 0.015625,
+          "ci95_pp": [
+            18.75,
+            68.75
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 6,
+          "losses": 0,
+          "delta_pp": 37.5,
+          "mcnemar_p": 0.03125,
+          "ci95_pp": [
+            18.75,
+            62.5
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            18.75
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 1,
+          "delta_pp": -6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -18.75,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 2,
+          "losses": 1,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -12.5,
+            25.0
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 2,
+          "losses": 2,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -25.0,
+            25.0
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 6,
+          "losses": 0,
+          "delta_pp": 37.5,
+          "mcnemar_p": 0.03125,
+          "ci95_pp": [
+            12.5,
+            62.5
+          ]
+        }
+      }
+    },
+    "hard": {
+      "n": 16,
+      "sr_pct": {
+        "vanilla_n1": 43.75,
+        "naive_oracle_n8": 68.75,
+        "identical_clone_n8": 62.5,
+        "crn_locked_n8": 43.75,
+        "det_cont_n1": 43.75,
+        "det_cont_oracle_n8": 62.5,
+        "centroid_crn": 31.25,
+        "centroid_det": 37.5,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 25.0,
+        "d_clone": 18.75,
+        "d_crn": 0.0,
+        "d_cni": 25.0,
+        "d_det": 18.75,
+        "d_cent_crn": -12.5,
+        "d_cent_det": -6.25
+      },
+      "rho_mirage_pct": 100.0,
+      "gamma_clone_pct": 75.0,
+      "inter_q_pct": 37.5,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 40.625,
+          "k=2": 51.7857,
+          "k=4": 60.9821,
+          "k=8": 68.75
+        },
+        "identical_clone": {
+          "k=1": 39.8438,
+          "k=2": 47.3214,
+          "k=4": 55.3571,
+          "k=8": 62.5
+        },
+        "crn_locked": {
+          "k=1": 32.8125,
+          "k=2": 39.7321,
+          "k=4": 43.2143,
+          "k=8": 43.75
+        },
+        "det_cont": {
+          "k=1": 44.5312,
+          "k=2": 50.4464,
+          "k=4": 56.0714,
+          "k=8": 62.5
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 3,
+          "losses": 0,
+          "delta_pp": 18.75,
+          "mcnemar_p": 0.25,
+          "ci95_pp": [
+            0.0,
+            37.5
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 4,
+          "losses": 0,
+          "delta_pp": 25.0,
+          "mcnemar_p": 0.125,
+          "ci95_pp": [
+            6.25,
+            50.0
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 1,
+          "losses": 0,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            18.75
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 2,
+          "delta_pp": -12.5,
+          "mcnemar_p": 0.5,
+          "ci95_pp": [
+            -31.25,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 0,
+          "losses": 1,
+          "delta_pp": -6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -18.75,
+            0.0
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 1,
+          "losses": 1,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -18.75,
+            18.75
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 3,
+          "losses": 0,
+          "delta_pp": 18.75,
+          "mcnemar_p": 0.25,
+          "ci95_pp": [
+            0.0,
+            37.5
+          ]
+        }
+      }
+    },
+    "very_hard": {
+      "n": 16,
+      "sr_pct": {
+        "vanilla_n1": 0.0,
+        "naive_oracle_n8": 50.0,
+        "identical_clone_n8": 43.75,
+        "crn_locked_n8": 31.25,
+        "det_cont_n1": 25.0,
+        "det_cont_oracle_n8": 25.0,
+        "centroid_crn": 0.0,
+        "centroid_det": 12.5,
+        "pure_zero_n1": null
+      },
+      "delta_pp": {
+        "d_obs": 50.0,
+        "d_clone": 43.75,
+        "d_crn": 31.25,
+        "d_cni": 18.75,
+        "d_det": 0.0,
+        "d_cent_crn": 0.0,
+        "d_cent_det": 12.5
+      },
+      "rho_mirage_pct": 37.5,
+      "gamma_clone_pct": 87.5,
+      "inter_q_pct": 43.75,
+      "pass_at_k_pct": {
+        "naive_oracle": {
+          "k=1": 13.2812,
+          "k=2": 22.5446,
+          "k=4": 34.7321,
+          "k=8": 50.0
+        },
+        "identical_clone": {
+          "k=1": 14.8438,
+          "k=2": 23.2143,
+          "k=4": 32.5893,
+          "k=8": 43.75
+        },
+        "crn_locked": {
+          "k=1": 4.6875,
+          "k=2": 9.1518,
+          "k=4": 17.4107,
+          "k=8": 31.25
+        },
+        "det_cont": {
+          "k=1": 14.8438,
+          "k=2": 20.5357,
+          "k=4": 23.6607,
+          "k=8": 25.0
+        }
+      },
+      "paired": {
+        "clone_vs_van": {
+          "wins": 7,
+          "losses": 0,
+          "delta_pp": 43.75,
+          "mcnemar_p": 0.015625,
+          "ci95_pp": [
+            18.75,
+            68.75
+          ]
+        },
+        "naive_vs_crn": {
+          "wins": 5,
+          "losses": 2,
+          "delta_pp": 18.75,
+          "mcnemar_p": 0.453125,
+          "ci95_pp": [
+            -12.5,
+            50.0
+          ]
+        },
+        "crn_vs_van": {
+          "wins": 5,
+          "losses": 0,
+          "delta_pp": 31.25,
+          "mcnemar_p": 0.0625,
+          "ci95_pp": [
+            12.5,
+            56.25
+          ]
+        },
+        "naive_vs_clone": {
+          "wins": 3,
+          "losses": 2,
+          "delta_pp": 6.25,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            -18.75,
+            31.25
+          ]
+        },
+        "cent_crn_vs_van": {
+          "wins": 0,
+          "losses": 0,
+          "delta_pp": 0.0,
+          "mcnemar_p": 1.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "cent_det_vs_van": {
+          "wins": 2,
+          "losses": 0,
+          "delta_pp": 12.5,
+          "mcnemar_p": 0.5,
+          "ci95_pp": [
+            0.0,
+            31.25
+          ]
+        },
+        "det1_vs_van": {
+          "wins": 4,
+          "losses": 0,
+          "delta_pp": 25.0,
+          "mcnemar_p": 0.125,
+          "ci95_pp": [
+            6.25,
+            43.75
+          ]
+        },
+        "det_oracle_vs_van": {
+          "wins": 4,
+          "losses": 0,
+          "delta_pp": 25.0,
+          "mcnemar_p": 0.125,
+          "ci95_pp": [
+            6.25,
+            43.75
+          ]
+        }
+      }
+    }
+  },
+  "libero": {
+    "present": false
+  }
+}
