@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3",
-  "updated_at": "2026-12-13 17:30 CST",
+  "updated_at": "2026-12-13 11:55 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict)",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -1670,23 +1670,27 @@
         "⚡性能与系统"
       ],
       "source_conv": "69d30667",
-      "target_venue": "ICML 2027 Main Track (L1_STAGED · Schema v3.6 Tier-1 备码接棒 P108)",
+      "target_venue": "ICML 2027 Main Track（⛔ P111 Fuse-1 诚实证伪止损，FALS-36）",
       "icml_fit": 5,
       "icml_5wk": 4,
-      "live_status": "🟠 L1_STAGED SAC 已批准立项备码（Schema v3.6 L40S 大 Batch 跨形态 SFT，离线编写 run_p108_w213_isoshell_sft_pilot.py，待过 SAC 逐行审码后以 --priority 108 接棒 P107；尚未上卡验真）",
-      "sac_verdict": "🟠 L1_STAGED SAC 批准 Schema v3.6 Tier-1 备码（排 --priority 108 接棒 P107，零提前闭环胜绩）",
-      "verdict": "🟠 L1_STAGED Schema v3.6 L40S 大 Batch 跨形态 SFT 备码中，待 SAC 审码 0-Defect 后排 P108",
-      "status": "STAGED_OFFLINE_PREP",
-      "sac_status": "L1_STAGED",
-      "evidence_level": "L1_STAGED",
+      "live_status": "⛔ L0_FALSIFIED 诚实证伪止损（P111 7206.4s 触发 EARLY_STOP_FUSE1_GAIN_LT_10PP，省 ~2h L40S：Step-0 28D 幽灵梯度方差 52.94%→0.00%、投影层幽灵更新能量 >90%→0.00%、4D 训练 MSE 0.0678→0.0619，但 n=64 mod50 闭环盲测终态 SR 48.44% [31/64] 显著劣于原版 32D 基线 56.25% [36/64]，-7.81 pp, W=0/L=5, exact McNemar p=0.0625；SAC 盲核 0 ERROR 归档 FALS-36）",
+      "sac_verdict": "④彻底止损 (L0_FALSIFIED · P111 Fuse-1 熔断：arm3 48.44% vs vanilla 56.25%, -7.81 pp, W=0/L=5, FALS-36)",
+      "verdict": "⛔ L0_FALSIFIED P111 Fuse-1 诚实证伪 (arm3 48.44% vs vanilla 56.25%, -7.81 pp, W=0/L=5, FALS-36)",
+      "status": "FALSIFIED_STOPPED",
+      "sac_status": "L0_FALSIFIED",
+      "evidence_level": "L0_FALSIFIED",
       "core_thesis": "基于 PLAYBOOK v3.6 L40S 48GB 真实大 Batch 监督训练体系，检验跨形态流匹配 VLA 的等球壳 SFT 目标与同预算 Veto-1 基线的真实 3D 闭环净增益",
-      "key_metrics": "尚未上卡实测（零提前胜绩宣称）；已获 SAC 批准立项与 Schema v3.6 Tier-1 (~50m) 预算，待完成脚本编写与 SAC 0-Defect 审码后排 --priority 108",
-      "latest_metrics": "已获 SAC 批复赋号 W2-13 并完成四表绑定防黑户目录，正编写 run_p108_w213_isoshell_sft_pilot.py",
-      "sac_flags": "严守 PLAYBOOK v3.6 Tier-1 规则（30-60m 真实学习曲线探针、同训练预算 Veto-1 强基线、严格 FP32、零 RoboDojo）；须过 SAC 0-Defect 审码后方可入队 P108",
-      "minimal_fix": "在 experiments/w213_isoshell_sft/ 完成主脚本与本地单测，送 SAC 逐行审码获 0-Defect PASS 后入队 --priority 108",
-      "budget_cny": "¥0（Tier-1 预计 ~50m L40S ≈ ¥2.3）",
+      "key_metrics": "P111 (p108_w213_isoshell_sft_pilot.json, SHA-256 8063885e727cc615..., Pi0.5-Base 3.6B FP32, MetaWorld-4 32-demo 600-step SFT, n=64 mod50 CRN): Step-0 幽灵梯度方差 52.94%->0.00%、幽灵输入/输出更新能量 90.51%/91.03%->0.00%、4D 训练 MSE 0.0678->0.0619；但闭环盲测终态 SR 48.44% (31/64) 显著劣于 arm0_vanilla_32d 56.25% (36/64, -7.81 pp, W=0/L=5, exact McNemar p=0.0625, 95% CI [-15.62, -1.56] pp)，全 4 题 0 胜 2 平 2 负（DIAG_Z0 零起点同为 53.12%）",
+      "latest_metrics": "SAC 盲核 audit_preflight --strict 0 ERROR 签字归档 L0_FALSIFIED (FALS-36)：28D 随机幽灵噪声在少样本 SFT 中充当隐式 Input-Noise 正则化，代理梯度方差/MSE 改善反而损害闭环泛化",
+      "sac_flags": "已通过 SAC 法医盲核（audit_preflight --strict 0 ERROR）正式裁定 L0_FALSIFIED (FALS-36)；严禁续训耗卡",
+      "minimal_fix": "已诚实证伪结案（FALS-36）；后续 SFT 去噪/掩码提案须直接以 3D 闭环盲测 Fuse-1 对比原版随机噪声 SFT",
+      "budget_cny": "~¥5.6（P111 7206.4s Fuse-1 早停，省 ~2h L40S）",
       "artifacts": [
-        "experiments/w213_isoshell_sft/"
+        "experiments/w213_isoshell_sft/",
+        "experiments/w213_isoshell_sft/SUMMARY.md",
+        "experiments/w213_isoshell_sft/audit_manifest.json",
+        "experiments/w213_isoshell_sft/novelty_audit_log.json",
+        "experiments/w213_isoshell_sft/results/p108_w213_isoshell_sft_pilot.json"
       ]
     },
     {
@@ -1718,7 +1722,7 @@
       ]
     }
   ],
-  "summary_note": "🧨 2026-12-13 双路独立红队审计后（docs/audits/2026-12-13_icml2027_red_team_report.md）：原 5 篇 L5 封版全部解除；VLA-06 / VLA-02 / CA-01 红队撤稿（FALS-32/33/34）；保留 2 条重构主线：W2-07（唯一 Main，L3_REWORK）+ BENCH-01⊕BENCH-04 合并 Position（L3_REWORK）；sealed_vault=0（新封版须通过独立红队 G17）；其余条目状态不变（含 W2-13 / W2-14 L1_STAGED）。",
+  "summary_note": "🧨 2026-12-13 双路独立红队审计后（docs/audits/2026-12-13_icml2027_red_team_report.md）：原 5 篇 L5 封版全部解除；VLA-06 / VLA-02 / CA-01 红队撤稿（FALS-32/33/34）；保留 2 条重构主线：W2-07（唯一 Main，L3_REWORK）+ BENCH-01⊕BENCH-04 合并 Position（L3_REWORK）；sealed_vault=0（新封版须通过独立红队 G17 + P-Accept G31/G32）；W2-13 已于 P111 触发 Fuse-1 诚实证伪归档 L0_FALSIFIED（FALS-36，SAC audit_preflight --strict 0 ERROR 盲核签字）；W2-14 保持 L1_STAGED 排队 P112。",
   "governance_policy": {
     "single_source_of_truth": "docs/ideas/master_idea_ledger.json",
     "banned_overclaim_terms": [
