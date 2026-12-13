@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Auto-Research Repository Hygiene Linter (SAC v3.1 / Linter v2)
-一键校验七项硬卫生门禁：
-  Check 1) 3 篇 L5 只读封版 PDF SHA-256 逐字节一致；
+Auto-Research Repository Hygiene Linter (SAC v3.2 / Linter v3)
+一键校验八项硬卫生门禁：
+  Check 1) 5 篇 L5 只读封版 PDF (及可选 TEX/JSON) SHA-256 逐字节一致；
   Check 2) 四份核心台账/分类文件 (master_idea_ledger.json, MASTER_IDEA_LEDGER.md,
            IDEA_TAXONOMY_AND_AUDIT_INDEX.md, dashboard/idea_tags.json) 全部条目 ID
            100% 一致，且严禁出现未入 sealed_vault 的 L5；
@@ -13,11 +13,15 @@ Auto-Research Repository Hygiene Linter (SAC v3.1 / Linter v2)
            master_idea_ledger.json 条目 artifacts 中有明确绑定（零黑户实验目录）；
   Check 7) no_overclaim_filenames_or_unbannered_stops: 禁止 experiments/** 新增含
            grand_slam / sota_crusher / domination 等自吹命名文件；历史冻结白名单
-           对应目录必须存在带 [SAC 审计状态声明] 的 STOP_NOTE.md。
+           对应目录必须存在带 [SAC 审计状态声明] 的 STOP_NOTE.md；
+  Check 8) sealed_vault_git_tracked: 强制校验 SEALED_VAULT 中每一篇封版终稿的
+           main.pdf 与同目录 main.tex 均已受 Git 追踪 (git ls-files --error-unmatch)
+           且无未提交脏改 (git status --porcelain 为空)。
 """
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -251,6 +255,42 @@ def check_overclaim_filenames_and_stop_notes() -> list[str]:
     return errs
 
 
+def check_sealed_vault_git_tracked(ledger: dict) -> tuple[list[str], int]:
+    errs = []
+    vault = ledger.get("sealed_vault", [])
+    clean_entries = 0
+    for v in vault:
+        pdf_rel = str(v["pdf_path"]).replace("\\", "/")
+        tex_rel = str(v.get("tex_path") or (Path(pdf_rel).parent / "main.tex").as_posix()).replace("\\", "/")
+        entry_ok = True
+        for label, rel in (("PDF", pdf_rel), ("TEX", tex_rel)):
+            ls_res = subprocess.run(
+                ["git", "-C", str(ROOT), "ls-files", "--error-unmatch", "--", rel],
+                capture_output=True,
+                text=True,
+            )
+            if ls_res.returncode != 0:
+                errs.append(f"[Check 8] Sealed vault {v['id']} {label} NOT tracked by Git: {rel}")
+                entry_ok = False
+                continue
+            st_res = subprocess.run(
+                ["git", "-C", str(ROOT), "status", "--porcelain", "--", rel],
+                capture_output=True,
+                text=True,
+            )
+            if st_res.returncode != 0:
+                errs.append(f"[Check 8] git status failed for {v['id']} {label}: {rel}")
+                entry_ok = False
+            elif st_res.stdout.strip():
+                errs.append(
+                    f"[Check 8] Sealed vault {v['id']} {label} has uncommitted Git changes: {rel} ({st_res.stdout.strip()})"
+                )
+                entry_ok = False
+        if entry_ok:
+            clean_entries += 1
+    return errs, clean_entries
+
+
 def main() -> int:
     ledger = json.loads((ROOT / "docs" / "ideas" / "master_idea_ledger.json").read_text(encoding="utf-8"))
     errors = []
@@ -262,6 +302,8 @@ def main() -> int:
     dir_errs, total_dirs, unreg_cnt = check_zero_unregistered_dirs(ledger)
     errors.extend(dir_errs)
     errors.extend(check_overclaim_filenames_and_stop_notes())
+    git_errs, git_clean_cnt = check_sealed_vault_git_tracked(ledger)
+    errors.extend(git_errs)
 
     if errors:
         print(f"LINT_FAIL ({len(errors)} error(s)):")
@@ -270,7 +312,9 @@ def main() -> int:
         return 1
 
     print(
-        f"LINT_PASS (v2) | sealed_vault={len(ledger.get('sealed_vault', []))}/5 SHA-256 OK | four_way_ledger={len(ledger['ideas'])} IDs synced | "
+        f"LINT_PASS (v3) | sealed_vault={len(ledger.get('sealed_vault', []))}/5 SHA-256 OK | "
+        f"sealed_git={git_clean_cnt}/{len(ledger.get('sealed_vault', []))} tracked+clean | "
+        f"four_way_ledger={len(ledger['ideas'])} IDs synced | "
         f"unregistered_dirs={unreg_cnt} ({total_dirs} checked) | json_no_bom={json_count} files OK | "
         f"banners={len(REQUIRED_CAPPED_FILES)} OK | overclaim_files=0 | overclaim_terms=0"
     )

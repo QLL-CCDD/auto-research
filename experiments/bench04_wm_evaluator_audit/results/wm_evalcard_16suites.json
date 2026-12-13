@@ -1,0 +1,658 @@
+[
+  {
+    "suite_name": "WorldEval",
+    "arxiv_id": "2505.19017",
+    "role": "Policy Evaluator (Video WM)",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "FAIL",
+        "metric": "bootstrap_leak=True",
+        "reason": "Target final-policy latent actions used to fine-tune evaluator"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "tau=0.000, regret=80.0pp",
+        "reason": "Requires no-floor tau >= 0.70 and regret <= 10pp"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 2,
+    "unreported": 3,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "WorldGym",
+    "arxiv_id": "2506.00613",
+    "role": "Policy Evaluator (Video WM + VLM)",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "FAIL",
+        "metric": "fail/shuf=0.933x",
+        "reason": "Threshold <= 0.65x shuffled-action baseline"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "tau=0.349, regret=50.0pp",
+        "reason": "Requires no-floor tau >= 0.70 and regret <= 10pp"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "FAIL",
+        "metric": "indist=67.6%, MDE=80.3pp",
+        "reason": "Underpowered leaderboard (>30% adjacent indistinguishability)"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 3,
+    "unreported": 2,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "Ctrl-World",
+    "arxiv_id": "2510.10125",
+    "role": "Policy Evaluator (Multi-View WM)",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "FAIL",
+        "metric": "max_gap=65.0pp",
+        "reason": "Severe failure/contact collapse > 15pp"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "1_family_only",
+        "reason": "Only single policy family evaluated; no cross-architecture test"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 2,
+    "unreported": 3,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "PolaRiS (WM Track)",
+    "arxiv_id": "2512.16881",
+    "role": "Independent Real-vs-WM Audit",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "MMRV=0.22",
+        "reason": "Independent unseen-scene MMRV exceeds 0.10"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 1,
+    "unreported": 4,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "dWorldEval",
+    "arxiv_id": "2604.22152",
+    "role": "Failure-Aware Video WM Evaluator",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "PASS",
+        "metric": "fail/shuf=0.505x",
+        "reason": "Threshold <= 0.65x shuffled-action baseline"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No competitive no-floor cross-policy selection reported"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 1,
+    "failed": 0,
+    "unreported": 4,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "WoW-World-Eval",
+    "arxiv_id": "2601.04137",
+    "role": "22-Metric WM Bench + Real IDM",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "tau=-0.200, regret=38.3pp",
+        "reason": "Requires no-floor tau >= 0.70 and regret <= 10pp"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "FAIL",
+        "metric": "cross_role_tau=-0.600",
+        "reason": "Orthogonal embodied roles cannot be collapsed into one ranking"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 2,
+    "unreported": 3,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "World-in-World",
+    "arxiv_id": "2510.18135",
+    "role": "Closed-Loop 4-Role WM Bench",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No competitive no-floor cross-policy selection reported"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "FAIL",
+        "metric": "cross_role_tau=-0.067",
+        "reason": "Orthogonal embodied roles cannot be collapsed into one ranking"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 1,
+    "unreported": 4,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "WorldArena 1.0",
+    "arxiv_id": "2602.08971",
+    "role": "16-Metric WM Bench + Engine/Plan",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "tau=-0.200",
+        "reason": "Requires no-floor tau >= 0.70 and regret <= 10pp"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "FAIL",
+        "metric": "cross_role_tau=0.067",
+        "reason": "Orthogonal embodied roles cannot be collapsed into one ranking"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 2,
+    "unreported": 3,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "WorldArena 2.0",
+    "arxiv_id": "2605.17912",
+    "role": "Cross-Platform + WM-RL Bench",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "tau=-0.200",
+        "reason": "Requires no-floor tau >= 0.70 and regret <= 10pp"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "FAIL",
+        "metric": "anchor_dR=+0.148",
+        "reason": "Replicating non-WM anchors inflates pooled correlation"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "FAIL",
+        "metric": "indist=100.0%, MDE=62.6pp",
+        "reason": "Underpowered leaderboard (>30% adjacent indistinguishability)"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 3,
+    "unreported": 2,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "RoboTrustBench",
+    "arxiv_id": "2606.01600",
+    "role": "Trustworthiness & MLLM-Judge Bench",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "tau=-0.098",
+        "reason": "Requires no-floor tau >= 0.70 and regret <= 10pp"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "FAIL",
+        "metric": "phys_judge_tau=0.196",
+        "reason": "Automated physics judge below human-floor 0.40"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 2,
+    "unreported": 3,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "WorldPhy",
+    "arxiv_id": "2611.34130",
+    "role": "Physics Fidelity & Reward Bench",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "tau=0.105",
+        "reason": "Requires no-floor tau >= 0.70 and regret <= 10pp"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "FAIL",
+        "metric": "beat_50%=0/7",
+        "reason": "Existing physics judges fail to beat 50% coin flip"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 2,
+    "unreported": 3,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "VideoPhy-2",
+    "arxiv_id": "2503.06800",
+    "role": "Action Physical Commonsense Bench",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No competitive no-floor cross-policy selection reported"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "FAIL",
+        "metric": "unseen_PC_r=0.260",
+        "reason": "Auto-rater physical commonsense correlation < 0.60"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 1,
+    "unreported": 4,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "WorldModelBench",
+    "arxiv_id": "2502.20694",
+    "role": "Application-Driven Video WM Bench",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No competitive no-floor cross-policy selection reported"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "FAIL",
+        "metric": "unseen_PC_r=0.213",
+        "reason": "Auto-rater physical commonsense correlation < 0.60"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No within-decision or certified real-audit check reported"
+      }
+    ],
+    "passed": 0,
+    "failed": 1,
+    "unreported": 4,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "DetectingIsNotChoosing",
+    "arxiv_id": "2611.29553",
+    "role": "WM Safety Decision Audit",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No competitive no-floor cross-policy selection reported"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "FAIL",
+        "metric": "within_AUROC=0.560",
+        "reason": "Within-decision action choice near chance (0.50)"
+      }
+    ],
+    "passed": 0,
+    "failed": 1,
+    "unreported": 4,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "RankRight",
+    "arxiv_id": "2611.01139",
+    "role": "Certified Real-Audit Allocation",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No competitive no-floor cross-policy selection reported"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "FAIL",
+        "metric": "audit_save=1.00x",
+        "reason": "Fails certified real-audit efficiency threshold"
+      }
+    ],
+    "passed": 0,
+    "failed": 1,
+    "unreported": 4,
+    "overall_verdict": "NOT_CERTIFIED"
+  },
+  {
+    "suite_name": "WorldLeague",
+    "arxiv_id": "2611.30989",
+    "role": "Closed-Loop Physical Agency Bench",
+    "gates": [
+      {
+        "gate": "G1_FailureSupport",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No failure-distribution or action-shuffle check reported"
+      },
+      {
+        "gate": "G2_CrossArchSelection",
+        "status": "FAIL",
+        "metric": "tau=0.371",
+        "reason": "Requires no-floor tau >= 0.70 and regret <= 10pp"
+      },
+      {
+        "gate": "G3_RoleDecoupling",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "Single-role benchmark or cross-role transfer untested"
+      },
+      {
+        "gate": "G4_JudgeAndPower",
+        "status": "UNREPORTED",
+        "metric": "N/A",
+        "reason": "No judge calibration or trial power audit reported"
+      },
+      {
+        "gate": "G5_DecisionCertification",
+        "status": "FAIL",
+        "metric": "QA100_zero_phys=71.8%",
+        "reason": "Terminal semantic QA masks zero physical interaction credit"
+      }
+    ],
+    "passed": 0,
+    "failed": 2,
+    "unreported": 3,
+    "overall_verdict": "NOT_CERTIFIED"
+  }
+]
