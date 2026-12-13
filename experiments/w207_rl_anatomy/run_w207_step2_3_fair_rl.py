@@ -122,7 +122,11 @@ def orthonormalize_t_sft_qr(t_sft_np: np.ndarray) -> Tuple[np.ndarray, float]:
     arr = np.asarray(t_sft_np, dtype=np.float64)
     k = arr.shape[0]
     flat = arr.reshape(k, -1)  # (K, D)
-    q_t, _ = np.linalg.qr(flat.T, mode="reduced")  # (D, K) with Q_t^T Q_t = I_K
+    q_t, r_mat = np.linalg.qr(flat.T, mode="reduced")  # (D, K) with Q_t^T Q_t = I_K
+    r_diag = np.abs(np.diag(r_mat))
+    assert float(r_diag.max()) > 0.0 and float(r_diag.min()) > 1e-6 * float(r_diag.max()), (
+        f"Rank-deficient T_sft basis in Thin-QR: diag={r_diag.tolist()}"
+    )
     q_f64 = q_t.T  # (K, D)
     err_f64 = float(np.max(np.abs(q_f64 @ q_f64.T - np.eye(k, dtype=np.float64))))
     assert err_f64 < 1e-11, f"FP64 QR orthonormality failed: {err_f64}"
@@ -621,7 +625,7 @@ def run_single_arm(
     step0_diff = float(np.max(np.abs(c0 - c1)))
     assert step0_diff == 0.0, f"Step-0 isomorphism FAILED for {arm_tag}: {step0_diff}"
 
-    optimizer = torch.optim.AdamW(trainable_params, lr=float(lr), weight_decay=0.0)
+    optimizer = torch.optim.AdamW(trainable_params, lr=float(lr), betas=(0.9, 0.95), weight_decay=0.0)
     # [W207-PRE-2] Strictly paired CRN exploration RNG across ALL arms under the same seed (no arm_tag!)
     rollout_rng = torch.Generator(device=engine.device).manual_seed(stable_seed(args.seed, "rollout_rng"))
     ppo_rng = random.Random(stable_seed(args.seed, "ppo_rng"))
@@ -631,6 +635,8 @@ def run_single_arm(
     eval_ckpts: List[Dict[str, Any]] = []
     total_env_steps = 0
     collapsed_early_stop = False
+    is_lora_arm = method_type in ("attn_mlp_lora_fair", "adarms_lora_fair")
+    eval_max_steps = int(args.eval_max_steps) if int(args.eval_max_steps) > 0 else int(args.max_steps)
 
     def _snapshot(completed: bool, ckpt_mb: float = 0.0, zero_drift_ok: Optional[bool] = None) -> Dict[str, Any]:
         return {
@@ -639,7 +645,7 @@ def run_single_arm(
             "lr": float(lr),
             "seed": int(args.seed),
             "kl_reduction_mode": "sum",
-            "lora_scale": 1.0,
+            "lora_scale": 1.0 if is_lora_arm else None,
             "n_trainable_params": n_trainable,
             "step0_max_abs_diff": step0_diff,
             "completed": completed,
@@ -692,11 +698,13 @@ def run_single_arm(
         t_rollout = time.perf_counter() - t_it
         t_upd_start = time.perf_counter()
         ppo_losses: List[float] = []
-        clip_fracs: List[float] = []
+        epoch_clip_fracs: List[float] = []
         grad_norms: List[float] = []
         epoch_kls: List[float] = []
         kl_early_stopped = False
         grad_snr_mean: Optional[float] = None
+        grad_snr_n_mb: int = 0
+        grad_mb_cos_mean: Optional[float] = None
 
         if len(batch_samples) >= 2:
             w_raw = np.array([r["ep_weight"] for r in batch_samples], dtype=np.float64)
@@ -778,6 +786,7 @@ def run_single_arm(
                 ep_kl = ep_kl_w / max(1e-12, ep_w_seen)
                 ep_clip = ep_clip_w / max(1e-12, ep_w_seen)
                 epoch_kls.append(round(ep_kl, 6))
+                epoch_clip_fracs.append(round(ep_clip, 4))
                 if _ep > 0 and ep_kl > float(args.target_kl):
                     optimizer.zero_grad(set_to_none=True)
                     kl_early_stopped = True
@@ -786,18 +795,27 @@ def run_single_arm(
                 gn = float(torch.nn.utils.clip_grad_norm_(trainable_params, max_norm=1.0).item())
                 optimizer.step()
                 ppo_losses.append(ep_loss_accum)
-                clip_fracs.append(ep_clip)
                 grad_norms.append(gn)
 
-            if len(mb_grad_vecs) >= 2:
+            grad_snr_n_mb = int(len(mb_grad_vecs))
+            if grad_snr_n_mb >= 2:
                 g_mat = torch.stack(mb_grad_vecs, dim=0)  # (M, P)
                 g_mu = g_mat.mean(dim=0).abs()
                 g_sd = g_mat.std(dim=0).clamp(min=1e-12)
                 active_mask = g_mu > 1e-10
                 if active_mask.any():
                     grad_snr_mean = round(float((g_mu[active_mask] / g_sd[active_mask]).mean().item()), 4)
+                norms = g_mat.norm(dim=1, keepdim=True)
+                valid_rows = (norms.squeeze(1) > 1e-12)
+                if int(valid_rows.sum().item()) >= 2:
+                    g_unit = g_mat[valid_rows] / norms[valid_rows]
+                    cos_mat = g_unit @ g_unit.T
+                    m_v = cos_mat.shape[0]
+                    off_diag = (cos_mat.sum() - torch.trace(cos_mat)) / float(m_v * (m_v - 1))
+                    grad_mb_cos_mean = round(float(off_diag.item()), 5)
 
         post_step_kl = round(float(np.mean(epoch_kls[1:])), 6) if len(epoch_kls) > 1 else 0.0
+        post_step_clip = round(float(np.mean(epoch_clip_fracs[1:])), 4) if len(epoch_clip_fracs) > 1 else 0.0
         param_l2 = round(math.sqrt(sum(float((p.detach() ** 2).sum().item()) for p in trainable_params)), 4)
         rec_it = {
             "iter": it,
@@ -809,18 +827,22 @@ def run_single_arm(
             "update_s": round(time.perf_counter() - t_upd_start, 2),
             "param_l2": param_l2,
             "mean_loss": round(float(np.mean(ppo_losses)), 5) if ppo_losses else 0.0,
-            "clip_frac": round(float(np.mean(clip_fracs)), 4) if clip_fracs else 0.0,
+            "epoch_clip_fracs": epoch_clip_fracs,
+            "post_step_clip_frac": post_step_clip,
+            "clip_frac": post_step_clip,
             "epoch_kls_sum": epoch_kls,
             "post_step_kl_sum": post_step_kl,
             "kl_early_stopped": kl_early_stopped,
             "grad_norm": round(float(np.mean(grad_norms)), 4) if grad_norms else 0.0,
             "grad_snr_mean": grad_snr_mean,
+            "grad_snr_n_mb": grad_snr_n_mb,
+            "grad_mb_cos_mean": grad_mb_cos_mean,
         }
         iter_logs.append(rec_it)
         print(
             f"  [{arm_tag} it={it:03d}/{args.num_iters}] trainSR={rec_it['train_sr_pct']:5.1f}% "
-            f"clip={rec_it['clip_frac']:.3f} postKL_sum={post_step_kl:.5f} l2={param_l2:.3f} "
-            f"snr={grad_snr_mean} kl_stop={kl_early_stopped}",
+            f"postClip={post_step_clip:.3f} postKL_sum={post_step_kl:.5f} l2={param_l2:.3f} "
+            f"snr={grad_snr_mean}(M={grad_snr_n_mb},cos={grad_mb_cos_mean}) kl_stop={kl_early_stopped}",
             flush=True,
         )
 
@@ -832,7 +854,7 @@ def run_single_arm(
                 trial_ids=[0, 1],
                 task_descriptions=task_descriptions,
                 difficulty_to_tasks=difficulty_to_tasks,
-                max_steps=args.max_steps,
+                max_steps=eval_max_steps,
                 replan_steps=args.replan_steps,
                 seed=args.seed,
                 label=f"{arm_tag}@it{it}",
@@ -846,15 +868,22 @@ def run_single_arm(
                 trial_ids=[0, 1, 2, 3],
                 task_descriptions=task_descriptions,
                 difficulty_to_tasks=difficulty_to_tasks,
-                max_steps=args.max_steps,
+                max_steps=eval_max_steps,
                 replan_steps=args.replan_steps,
                 seed=args.seed,
                 label=f"{arm_tag}@H20",
             )
+            virt100 = round(
+                100.0 * sum(1 for e in res_mt50["episodes"] if e["success"] and int(e.get("steps", 0)) <= 100)
+                / max(1, len(res_mt50["episodes"])),
+                2,
+            )
             eval_ckpts.append(
                 {
                     "iter": it,
+                    "eval_max_steps": eval_max_steps,
                     "mt50_pooled_sr_pct": res_mt50["pooled_sr_pct"],
+                    "mt50_virtual100_sr_pct": virt100,
                     "mt50_macro4_sr_pct": res_mt50["macro4_sr_pct"],
                     "mt50_tier_sr_pct": res_mt50["tier_sr_pct"],
                     "ml45_id_heldout_sr_pct": id_sr,
@@ -895,24 +924,25 @@ def main() -> None:
     ap.add_argument("--tokenizer_path", type=str, default=TOKENIZER_DEFAULT)
     ap.add_argument("--mw_config_json", type=str, default=str(SCRIPT_DIR / "metaworld_config.json"))
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--max_steps", type=int, default=200)
+    ap.add_argument("--max_steps", type=int, default=100, help="Training rollout horizon (aligned to RLinf/p92b)")
+    ap.add_argument("--eval_max_steps", type=int, default=0, help="Blind eval horizon (0=same as --max_steps; set 200 in Step 3 for dual @100/@200)")
     ap.add_argument("--replan_steps", type=int, default=5)
     ap.add_argument("--num_steps", type=int, default=5)
     ap.add_argument("--noise_level", type=float, default=0.5)
-    ap.add_argument("--num_iters", type=int, default=24)
-    ap.add_argument("--tasks_per_iter", type=int, default=9)
+    ap.add_argument("--num_iters", type=int, default=15)
+    ap.add_argument("--tasks_per_iter", type=int, default=6)
     ap.add_argument("--group_size", type=int, default=4)
     ap.add_argument("--ppo_epochs", type=int, default=2)
     ap.add_argument("--micro_batch_size", type=int, default=16)
     ap.add_argument("--clip_ratio", type=float, default=0.2)
     ap.add_argument("--target_kl", type=float, default=0.15, help="Joint 20D sum-KL trust-region brake for epoch >= 1")
-    ap.add_argument("--eval_every", type=int, default=12)
+    ap.add_argument("--eval_every", type=int, default=15)
     ap.add_argument("--lr_ttable", type=float, default=2e-4)
     ap.add_argument("--lr_attn_mlp_lora", type=float, default=5e-5)
     ap.add_argument("--lr_adarms_lora", type=float, default=5e-5)
     ap.add_argument("--lr_span25", type=float, default=2e-3)
     ap.add_argument("--sweep_lrs", type=str, default="2e-5,5e-5,2e-4")
-    ap.add_argument("--span25_sweep_lrs", type=str, default="2e-4,2e-3,2e-2")
+    ap.add_argument("--span25_sweep_lrs", type=str, default="2e-3,2e-2")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument(
         "--out_json",
@@ -926,10 +956,14 @@ def main() -> None:
         return
 
     import torch
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    torch.set_float32_matmul_precision("highest")
     from run_p90_mw_rl_anatomy_pilot import RLinfPi05MetaWorldFP32Engine
     from run_p92b_single_gpu_ttable_rl import TrainableTTableAdapter, build_fixed_train_schedule, eval_blind_suite
     from run_w207_step1_gateW1_maxsteps200 import task_clustered_bootstrap_ci, verify_strict_fp32_module
 
+    eval_max_steps = int(args.eval_max_steps) if int(args.eval_max_steps) > 0 else int(args.max_steps)
     out_path = pathlib.Path(args.out_json)
     out_dir = out_path.parent
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -952,8 +986,23 @@ def main() -> None:
     payload: Dict[str, Any] = {}
     if args.resume and out_path.exists():
         payload = json.loads(out_path.read_text(encoding="utf-8"))
+        if "iter0_sft_anchor" in payload and "config" in payload:
+            old_cfg = payload["config"]
+            old_eval_ms = int(old_cfg.get("eval_max_steps_effective", old_cfg.get("max_steps", -1)))
+            assert int(old_cfg.get("seed", -1)) == int(args.seed) and old_eval_ms == eval_max_steps, (
+                f"Resume config mismatch: existing (seed={old_cfg.get('seed')}, eval_max_steps={old_eval_ms}) "
+                f"vs current (seed={args.seed}, eval_max_steps={eval_max_steps})"
+            )
     payload["experiment"] = f"W2-07_{args.stage.upper()}_SEED{args.seed}"
-    payload["config"] = {**vars(args), "dtype": "float32", "kl_reduction_mode": "sum", "lora_alpha_equals_rank": True}
+    payload["config"] = {
+        **vars(args),
+        "eval_max_steps_effective": eval_max_steps,
+        "dtype": "float32",
+        "allow_tf32": False,
+        "adam_betas": [0.9, 0.95],
+        "kl_reduction_mode": "sum",
+        "lora_alpha_equals_rank": True,
+    }
     payload["split_audit"] = {
         "train_suite": "ML45_train (45 tasks), trial_id in [2, 49]",
         "train_schedule_sha256": sched_sha,
@@ -975,7 +1024,11 @@ def main() -> None:
         norm_mode="quantile",
         device="cuda",
     )
-    payload["fp32_audit"] = verify_strict_fp32_module(engine.policy, torch.float32)
+    fp32_audit = verify_strict_fp32_module(engine.policy, torch.float32)
+    fp32_audit["matmul_allow_tf32"] = bool(torch.backends.cuda.matmul.allow_tf32)
+    fp32_audit["cudnn_allow_tf32"] = bool(torch.backends.cudnn.allow_tf32)
+    assert not fp32_audit["matmul_allow_tf32"] and not fp32_audit["cudnn_allow_tf32"], "TF32 must be disabled!"
+    payload["fp32_audit"] = fp32_audit
     backbone_sha_before = hash_module_parameters_sha256(engine.model)
     gc.collect()
     atomic_write_json(out_path, payload)
@@ -990,7 +1043,7 @@ def main() -> None:
             trial_ids=[0, 1],
             task_descriptions=task_descriptions,
             difficulty_to_tasks=difficulty_to_tasks,
-            max_steps=args.max_steps,
+            max_steps=eval_max_steps,
             replan_steps=args.replan_steps,
             seed=args.seed,
             label="sft@it0_MT50",
@@ -1002,13 +1055,14 @@ def main() -> None:
             trial_ids=[0, 1, 2, 3],
             task_descriptions=task_descriptions,
             difficulty_to_tasks=difficulty_to_tasks,
-            max_steps=args.max_steps,
+            max_steps=eval_max_steps,
             replan_steps=args.replan_steps,
             seed=args.seed,
             label="sft@it0_H20",
         )
         dummy.remove()
         payload["iter0_sft_anchor"] = {
+            "eval_max_steps": eval_max_steps,
             "mt50_pooled_sr_pct": res0["pooled_sr_pct"],
             "mt50_macro4_sr_pct": res0["macro4_sr_pct"],
             "mt50_tier_sr_pct": res0["tier_sr_pct"],
@@ -1024,9 +1078,9 @@ def main() -> None:
         lrs = [float(x.strip()) for x in args.sweep_lrs.split(",") if x.strip()]
         span_lrs = [float(x.strip()) for x in args.span25_sweep_lrs.split(",") if x.strip()]
         arm_plan = (
-            [(f"attn_mlp_lora_fair_lr{lr:.0e}", "attn_mlp_lora_fair", lr) for lr in lrs]
-            + [(f"adarms_lora_fair_lr{lr:.0e}", "adarms_lora_fair", lr) for lr in lrs]
-            + [(f"ttable_span25_qr_lr{lr:.0e}", "ttable_span25_rl", lr) for lr in span_lrs]
+            [(f"attn_mlp_lora_fair_lr{lr:g}", "attn_mlp_lora_fair", lr) for lr in lrs]
+            + [(f"adarms_lora_fair_lr{lr:g}", "adarms_lora_fair", lr) for lr in lrs]
+            + [(f"ttable_span25_qr_lr{lr:g}", "ttable_span25_rl", lr) for lr in span_lrs]
         )
     else:
         arm_plan = [
@@ -1074,7 +1128,7 @@ def main() -> None:
             cmp_vs_sft[arm_tag] = task_clustered_bootstrap_ci(last_ck["mt50_episodes"], anchor_eps)
     payload["comparisons_vs_sft"] = cmp_vs_sft
 
-    if args.stage == "step3_main" and "ttable_rl_568k" in payload["arms"]:
+    if args.stage == "step3_main" and "ttable_rl_568k" in payload["arms"] and payload["arms"]["ttable_rl_568k"].get("eval_checkpoints"):
         tt_eps = payload["arms"]["ttable_rl_568k"]["eval_checkpoints"][-1]["mt50_episodes"]
         h2h = {}
         for other in ("attn_mlp_lora_fair", "adarms_lora_fair", "ttable_span25_rl"):
