@@ -164,16 +164,23 @@ def write_json_atomic(path: Path, payload: Dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
-def _detect_active_colab_bg_job(status_dir: Path) -> Optional[Dict[str, Any]]:
-    """检测本机是否有存活的 wait_job_done.py --colab-wait 正在监听 Colab 后台 nohup GPU 作业（消除 running_cells=0 伪空卡盲区）。"""
+def _detect_active_colab_bg_job(status_dir: Path, idle_cache_ttl_sec: float = 300.0) -> Optional[Dict[str, Any]]:
+    """检测本机是否有存活的 wait_job_done.py --colab-wait 正在监听 Colab 后台 nohup GPU 作业（消除 running_cells=0 伪空卡盲区）。
+    当 active_colab_job.json 明确标记 active=False 且距上次核验 <300s 时直接毫秒级返回 None，避免每次 --daemon-status 冷启动 PowerShell CIM (~2.8s)。
+    """
     marker_path = status_dir / "active_colab_job.json"
     if marker_path.is_file():
         try:
             data = json.loads(marker_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and data.get("active"):
-                wpid = data.get("watcher_pid")
-                if isinstance(wpid, int) and is_pid_alive(wpid):
-                    return data
+            if isinstance(data, dict):
+                if data.get("active"):
+                    wpid = data.get("watcher_pid")
+                    if isinstance(wpid, int) and is_pid_alive(wpid):
+                        return data
+                else:
+                    last_chk = float(data.get("checked_ts") or marker_path.stat().st_mtime)
+                    if time.time() - last_chk < idle_cache_ttl_sec:
+                        return None
         except Exception:
             pass
 
@@ -210,6 +217,13 @@ def _detect_active_colab_bg_job(status_dir: Path) -> Optional[Dict[str, Any]]:
                     except Exception:
                         pass
                     return inferred
+            try:
+                write_json_atomic(
+                    marker_path,
+                    {"active": False, "checked_ts": round(time.time(), 3), "updated_at": now_str()},
+                )
+            except Exception:
+                pass
         except Exception:
             pass
     return None

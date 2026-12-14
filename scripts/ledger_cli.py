@@ -301,9 +301,12 @@ def _refresh_tag_category_rates(ledger: dict, tags: dict) -> None:
         cat["survival_rate"] = f"{active}/{total} active ({pct:.1f}%, L5={l5})"
 
 
-def _run_linter() -> tuple[int, str]:
+def _run_linter(full_lint: bool = False) -> tuple[int, str]:
+    cmd = [sys.executable, str(ROOT / "scripts" / "lint_repo_hygiene.py")]
+    if not full_lint:
+        cmd.append("--fast")
     res = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "lint_repo_hygiene.py")],
+        cmd,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -435,7 +438,7 @@ def cmd_register(args: argparse.Namespace) -> int:
         _sync_master_md(idea_obj)
         _sync_taxonomy_sec2(ledger, tags)
 
-        rc, lint_out = _run_linter()
+        rc, lint_out = _run_linter(full_lint=bool(getattr(args, "full_lint", False)))
 
     print(f"LEDGER_REGISTERED id={iid} total={len(ledger['ideas'])} lint_rc={rc}")
     for line in lint_out.splitlines():
@@ -514,7 +517,7 @@ def cmd_update(args: argparse.Namespace) -> int:
         _sync_master_md(idea_obj)
         _sync_taxonomy_sec2(ledger, tags)
 
-        rc, lint_out = _run_linter()
+        rc, lint_out = _run_linter(full_lint=bool(getattr(args, "full_lint", False)))
 
     print(f"LEDGER_UPDATED id={iid} level={idea_obj.get('evidence_level')} lint_rc={rc}")
     for line in lint_out.splitlines():
@@ -597,7 +600,7 @@ def cmd_stop(args: argparse.Namespace) -> int:
         _sync_master_md(idea_obj)
         _sync_taxonomy_sec2(ledger, tags)
 
-        rc, lint_out = _run_linter()
+        rc, lint_out = _run_linter(full_lint=bool(getattr(args, "full_lint", False)))
 
     print(f"LEDGER_STOPPED id={iid} level={lvl} code={args.failure_code} lint_rc={rc}")
     for line in lint_out.splitlines():
@@ -640,6 +643,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--icml-fit", type=int, default=4)
     pr.add_argument("--icml-5wk", type=int, default=4)
     pr.add_argument("--upsert", action="store_true", help="若 ID 已存在则覆盖")
+    pr.add_argument("--full-lint", action="store_true", help="强制跑全仓慢速完整 lint（默认跑 <0.5s --fast 四表+黑户校验）")
     pr.set_defaults(func=cmd_register)
 
     pu = sub.add_parser("update", help="原子更新已有课题的等级/指标/状态并同步四表")
@@ -656,6 +660,7 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--venue", default="")
     pu.add_argument("--add-artifact", default="")
     pu.add_argument("--failure-code", default="")
+    pu.add_argument("--full-lint", action="store_true", help="强制跑全仓慢速完整 lint")
     pu.set_defaults(func=cmd_update)
 
     px = sub.add_parser("stop", help="原子止损冻结课题（自动置 L0 + 补 STOP_NOTE.md + 同步四表）")
@@ -666,6 +671,7 @@ def build_parser() -> argparse.ArgumentParser:
     px.add_argument("--level", default="L0_FALSIFIED", help="L0_FALSIFIED 或 L0_STOPPED")
     px.add_argument("--metrics", default="", help="可选补充详细实验数据")
     px.add_argument("--budget", default="", help="已消耗算力说明")
+    px.add_argument("--full-lint", action="store_true", help="强制跑全仓慢速完整 lint")
     px.set_defaults(func=cmd_stop)
 
     return p

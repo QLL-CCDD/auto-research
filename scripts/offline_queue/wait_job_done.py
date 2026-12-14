@@ -182,7 +182,7 @@ else:
     raise RuntimeError(f"L40S jump failed: {last_err}")
 
 
-def get_l40s_status(max_age_s: float = 45.0, force_refresh: bool = False) -> dict:
+def get_l40s_status(max_age_s: float = 75.0, force_refresh: bool = False) -> dict:
     now = time.time()
     if not force_refresh and CACHE_FILE.exists():
         try:
@@ -718,8 +718,8 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     return 0
 
 
-def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = True) -> int:
-    """单命令 5s 并行完成仓库管理 30 分钟全池巡检（消灭多命令裂变与异步 manage_task 轮询）。"""
+def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False) -> int:
+    """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（默认复用 <=75s 新鲜共享缓存，传 --force-refresh 时强制跳板刷新；消灭多命令裂变与异步 manage_task 轮询）。"""
     import concurrent.futures
     import io
     import urllib.request
@@ -729,7 +729,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = True) -> int:
 
     def _p_l40s() -> str:
         try:
-            snap = get_l40s_status(force_refresh=force_l40s)
+            snap = get_l40s_status(max_age_s=75.0, force_refresh=force_l40s)
             jobs = snap.get("jobs", [])
             active = [j for j in jobs if j["state"] in ("running", "pending")]
             recent = [j for j in jobs if j["state"] not in ("running", "pending")][-3:]
@@ -744,7 +744,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = True) -> int:
     def _p_colab() -> str:
         p1 = Path(r"c:\Users\33539\Desktop\auto\colab-grabber\colab_grabber.py")
         try:
-            r = subprocess.run([sys.executable, "-X", "utf8", str(p1), "--daemon-status"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=6)
+            r = subprocess.run([sys.executable, "-X", "utf8", str(p1), "--daemon-status"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
             d = json.loads(r.stdout)
             snap = d.get("snapshot") or {}
             return (
@@ -760,7 +760,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = True) -> int:
         env = os.environ.copy()
         env["NO_PROXY"] = "127.0.0.1,localhost"
         try:
-            r = subprocess.run([sys.executable, "-X", "utf8", r"C:\Users\33539\gpu-manager\client.py", "status"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=6)
+            r = subprocess.run([sys.executable, "-X", "utf8", r"C:\Users\33539\gpu-manager\client.py", "status"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=5)
             return (r.stdout or r.stderr).strip()
         except Exception as exc:
             return f"GPUMGR_ERR: {exc}"
@@ -769,31 +769,34 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = True) -> int:
         out = []
         try:
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            with opener.open("http://127.0.0.1:8768/api/health", timeout=2.5) as resp:
+            with opener.open("http://127.0.0.1:8768/api/health", timeout=2.0) as resp:
                 out.append(f"DASHBOARD_8768: HTTP {resp.status} {resp.read().decode('utf-8','replace').strip()}")
         except Exception as exc:
             out.append(f"DASHBOARD_8768_DOWN: {exc}")
         try:
-            r = subprocess.run([sys.executable, "-X", "utf8", str(repo_root / "scripts" / "ledger_cli.py"), "status", "--active"], cwd=str(repo_root), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=6)
+            r = subprocess.run([sys.executable, "-X", "utf8", str(repo_root / "scripts" / "ledger_cli.py"), "status", "--active"], cwd=str(repo_root), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
             out.append((r.stdout or r.stderr).strip())
         except Exception as exc:
             out.append(f"LEDGER_ERR: {exc}")
         return "\n".join(out)
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+    def _p_stalls() -> str:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            check_nv_stalls(stall_mins=stall_mins)
+        return buf.getvalue().strip()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
         f_l40s = ex.submit(_p_l40s)
         f_colab = ex.submit(_p_colab)
         f_gm = ex.submit(_p_gpumgr)
         f_hl = ex.submit(_p_health_and_ledger)
+        f_st = ex.submit(_p_stalls)
         res_l40s = f_l40s.result()
         res_colab = f_colab.result()
         res_gm = f_gm.result()
         res_hl = f_hl.result()
-
-    buf = io.StringIO()
-    with redirect_stdout(buf):
-        check_nv_stalls(stall_mins=stall_mins)
-    res_stalls = buf.getvalue().strip()
+        res_stalls = f_st.result()
 
     print("=== [1] L40S QUEUE ===")
     print(res_l40s)
@@ -809,11 +812,11 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = True) -> int:
 
 def main() -> int:
     p = argparse.ArgumentParser(description="零 LLM Token 远端实验完赛单次唤醒监听器 & 缓存状态查询")
-    p.add_argument("--l40s-status", action="store_true", help="读取 45s 共享缓存或刷新 l40s-1 队列摘要（秒回）")
-    p.add_argument("--force-refresh", action="store_true", help="配合 --l40s-status 强制刷新远端状态")
+    p.add_argument("--l40s-status", action="store_true", help="读取 75s 共享缓存或刷新 l40s-1 队列摘要（秒回）")
+    p.add_argument("--force-refresh", action="store_true", help="配合 --l40s-status / --full-patrol 强制刷新远端状态")
     p.add_argument("--alloc-l40s-slot", default="", help="原子分配唯一递增的 L40S 队列槽位号 P<N> 与 job_id（防并发撞号）")
     p.add_argument("--check-nv-stalls", action="store_true", help="巡检 NV1–NV5 是否存在无在跑作业且停滞超时的战线")
-    p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 5s 并行汇总全池算力、看板、台账与战线停滞")
+    p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 <3.5s 并行汇总全池算力、看板、台账与战线停滞")
     p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls / --full-patrol 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
     p.add_argument("--ssh-host", default="", help="直连 GPU 节点别名（如 4090-C / 4090-D）")
@@ -829,7 +832,7 @@ def main() -> int:
     args = p.parse_args()
 
     if args.full_patrol:
-        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=True)
+        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh))
 
     if args.check_nv_stalls:
         return check_nv_stalls(args.stall_mins)
