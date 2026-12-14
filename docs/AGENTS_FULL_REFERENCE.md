@@ -27,7 +27,7 @@
     - **防排队空等与榨干 GPU 算力**：当 `l40s-1` 出现排队（`pending >= 1`）时，必须第一时间将待跑作业并行分流至当时任何空闲的 `Colab L4` 或空闲 `4090 / 5090` 节点（绝不允许有空卡闲置却在单队列干等）；编写 3D 采样/RL 脚本时优先采用**并行向量化环境（`SyncVectorEnv / AsyncVectorEnv`）+ 大 Batch GPU 张量更新**真正吃满显卡算力，避免单环境纯 CPU 慢循环浪费 GPU。
     - **`l40s-1` 环境防秒崩须知**：`/opt/conda/bin/python` 原生已装 `torch 2.7.1 + mujoco 3.1.6 + robosuite`，且已在个人数据盘配妥零污染隔离依赖 `/root/gpufree-data/pydeps`（`gymnasium 1.4.0`，未动共享 `/opt/conda`）——跑 `gymnasium` 脚本入队时在命令前加 **`PYTHONPATH=/root/gpufree-data/pydeps`** 即可直接在 `l40s-1` 满速运行，杜绝 `0.5s ModuleNotFoundError` 废单。
     - **Colab Pro+ NVIDIA L4（22.5GB）零 Token 守护**：后台 `start_new_session=True` 拉起 Colab 作业后，**严禁挂载每 15–30 分钟唤醒一次 LLM 的 `schedule` 定时器刷日志**，一律使用 `wait_job_done.py --colab-wait` 零 Token 自动备份与完赛单次唤醒（见 §7 刀 ①）。
-  - **防抢卡登记红线**：派发非队列直连节点前先查 `NO_PROXY=127.0.0.1 python C:\Users\33539\gpu-manager\client.py status` + `nvidia-smi` 确认空闲（严禁干扰或抢占正在运行的 `a2r` / 他人活跃训练进程，一卡一训），启动必调 `client.py start`、完赛必调 `client.py finish`（`4090-D` 手动启动必加 `taskset -c 0-11,14-31`）；
+  - **余量弹性合跑与登记红线**：派发非队列直连节点前先查 `NO_PROXY=127.0.0.1 python C:\Users\33539\gpu-manager\client.py status` + `nvidia-smi`（**优先选空卡；若卡上仍有充足显存与算力余量，轻量快筛/小任务可共享合跑，严禁过多任务扎堆挤占导致显存溢出或吞吐效率下降；测墙钟耗时/FPS 基准时仍须独占物理卡**），启动必调 `client.py start`、完赛必调 `client.py finish`（`4090-D` 手动启动必加 `taskset -c 0-11,14-31`）；
   - **跨卡数值与对比公平铁律**：全线严格 **`torch.float32`（`allow_tf32=False`）**；**同一实验的所有对比臂（`Ours`、调优强基线、`Veto-1` 平凡基线）必须在同一张物理 GPU 上完整跑完**（严禁跨不同型号 GPU 混拼墙钟耗时或闭环轨迹）；2 核本机禁跑重蒙特卡洛；所有输出 JSON 必须用 Python 原子写入**无 BOM UTF-8**（严禁用 PowerShell `>` 重定向）。
 - **Gate-0「现象先行（Phenomenon-First）与 3D 强基线天花板探针」中稿导向硬门禁（终结“生僻词包装老题 / 1D 玩具大胜 → 3D 连败”断层）**：
   1. **中稿导向的“新现象”定位（拒绝生僻术语换皮老题，聚焦真实未解物理/系统盲区）**：禁止先拍脑袋拼凑跨学科生僻名词再去成熟老任务凑微增量（AI 与人类审稿均会剥壳判 `incremental / over-complicated`）；立项切口必须瞄准**真实具身物理或闭环系统中主流范式集体失灵的具体未解失效现象**。评价主轴不限于终态 `Task SR`，同等支持**安全零违约界、5×+ 样本/墙钟效率帕累托、多速率异步延迟/单侧接触切换死锁、求解器/Sim2Real 接触失配鲁棒性与严格统计校准界**等高价值中稿维度（严禁为圆故事削弱基线或挑有利切片）。
@@ -95,7 +95,7 @@
   3. **聚类重拟合推断与折内重建 OOF（G29）**：严禁拿共享同一批参数的 $M$ 道题或固定首层预测的逐票重抽当 iid 刷 $10^{-100}$ 级假 $p$ 值（须按家族×题簇或模型对聚类重抽并重拟合）；两阶段嵌套 CV 必须在每个外层训练折内独立重建内层 OOF，严禁复用全局预计算 OOF；
   4. **方法身份锁定、代数不变量与禁伪零超参（G10/G30）**：全文各表/图 `"Ours"` 锁定单一算法版本与配置（禁跨表拼 `v2`/`v3`/原始值）；含阻尼/阈值/幂次/轮数的算法禁称“零超参”，迭代法必检 $\|w^{t+1}-w^t\|_\infty$ 收敛判据、多初值敏感性与不动点唯一性反例，并先核查代数保序不变量（如完整矩阵 1PL 正行权不翻转模型总分序）。
 
-## 6. 论文 = 代码门禁（G1–G41）、`P-Accept` 同赛道锚定盲审与独立红队封版
+## 6. 论文 = 代码门禁（G1–G41）、`P-Accept` 同赛道锚定盲审与独立红队封版（收尾期完整实操见 [`docs/PAPER_WRITING_AND_SEALING_GUIDE.md`](PAPER_WRITING_AND_SEALING_GUIDE.md)）
 
 - **每次上卡前、写稿前、提交台账前必跑**：
   ```bash
@@ -108,7 +108,7 @@
   2. **`G38` 外部公开数据一手 `.tex` 溯源与主评测器保真**：`data_public/*.json` 每条记录必含 `source_arxiv_id`、`source_table_or_fig`、`extracted_metric_col`、`is_authors_primary_method`、`n_real_provenance`、`n_proxy_rollouts`、`omitted_sibling_cols`，独立红队必拆 `arxiv.org/e-print/<id>` 一手 `.tex` 核对，严禁拿原作者已免责次要列判主系统崩溃；
   3. **`G39` 独立数据单元分母 $M_{\mathrm{ind}}$**：含嵌套切片或共享真值向量的审计，头条分母必为独立真实结果表数 $M_{\mathrm{ind}}$，严禁相加凑分母或称 `"not double counting"`；
   4. **`G40` 封版查重阶段硬锁、`Q5` 语料三元组指纹与 `P-Accept` 同赛道锚定**：`L4+/L5/sealed_vault` 或 `--strict` 下含 `manuscript_*/main.tex` 的课题，`novelty_audit_log.json` 的 `stage` 必须为 `freeze` 或 `pre_deadline`；多基准/元审计预取必传 `batch_novelty_fetch.py --benchmarks "B1,B2,B3"` 执行 `Q5` 数据集三元组共现查重；跑 `run_p_accept_gate.py --track position|main` 必检同赛道锚点占比与 `mean_sim >= 0.20`；
-  5. **`G41` 数学短横反粘连、图例零遮挡与全表逐格校验**：`.tex` 禁裸 `\times\text{--}`（须写 `{\times}\text{--}`），`build_figures.py` 必调 `tier1_harness.check_matplotlib_legend_occlusion(fig)` 确保 `0` 数据点被遮挡，表格核验须解析全 `\begin{tabular}` 单元格一次舍入，封版文本哈希统一取 LF blob（`git cat-file blob`）；**Claude 会话严禁命令行/脚本读取自身（或含原始 `thinking` 的 Claude 会话）`.jsonl` transcript 日志**（防 `[reasoning_extraction]` 安全锁死）。
+  5. **`G41` 数学短横反粘连、图例零遮挡与全表逐格校验**：`.tex` 禁裸 `\times\text{--}`（须写 `{\times}\text{--}`），`build_figures.py` 必调 `tier1_harness.check_matplotlib_legend_occlusion(fig)` 确保 `0` 数据点被遮挡，表格核验须解析全 `\begin{tabular}` 单元格一次舍入，封版文本哈希统一取 LF blob（`git cat-file blob`）。
 - **写稿、同行锚定盲审与封版硬门槛（双核串联：先验真 G1–G30，再验同行站位 G31–G32）**：
   1. 落盘 `<dir>/audit_manifest.json`，所有头条数字附 `json_path` 与 `json_keys` 由脚本从原始 JSON 实算复核，且论文中每个协议常数（`max_steps`、`T`、分位数、seed、模型参数量）必须严格等于运行代码实际执行分支配置（G1/G2）；
   2. 正文 `≤ 8.00` 页、使用目标年份 `icml2027.sty`、必含 `Impact Statement`、零占位符/内部代号/裸 `\label`/本地路径、Position 参考文献 `≥ 30–40` 篇、完成 **120 DPI 逐页 PDF 视觉巡检**（G13/G23/G26）；
