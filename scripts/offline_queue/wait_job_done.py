@@ -584,11 +584,128 @@ print("__COLAB_PROBE__" + json.dumps(res, ensure_ascii=False))
         _clear_colab_active_marker("exited")
 
 
+NV_LANES = [
+    ("NV1", "nv1", "611b2586-c83a-4483-95cd-1710e19a0f4e"),
+    ("NV2", "nv2", "64578310-8c77-48e0-8e41-49212c2c6bc0"),
+    ("NV3", "nv3", "d0075014-4078-459a-8f78-a45e70e4babe"),
+    ("NV4", "nv4", "88c2fe4b-a781-4e6c-9fcc-c5af400ac9b5"),
+    ("NV5", "nv5", "4f078477-ceca-4bde-97e5-7bca2e753dd8"),
+]
+
+
+def check_nv_stalls(stall_mins: float = 20.0) -> int:
+    """0-Token 单行巡检 NV1–NV5 活跃态：识别完赛后无在跑 GPU/后台任务且停滞 >stall_mins 的战线，供公共总管点对点催产。"""
+    import urllib.request
+
+    now = time.time()
+    brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
+    lead_file = STATE_DIR / "lead_controller_id.txt"
+    auditor_file = STATE_DIR / "early_auditor_id.txt"
+    lead_id = lead_file.read_text(encoding="utf-8").strip() if lead_file.is_file() else "(未登记)"
+    auditor_id = auditor_file.read_text(encoding="utf-8").strip() if auditor_file.is_file() else "(未登记)"
+
+    # 1) Active L40S jobs
+    l40s_active: list[str] = []
+    try:
+        snap = get_l40s_status(max_age_s=60.0)
+        for j in snap.get("jobs", []):
+            if j.get("state") in ("running", "pending"):
+                l40s_active.append(f"{j.get('job_id','')} {j.get('desc','')}".lower())
+    except Exception:
+        pass
+
+    # 2) Active Colab background job
+    colab_txt = ""
+    if COLAB_ACTIVE_JOB_FILE.is_file():
+        try:
+            cd = json.loads(COLAB_ACTIVE_JOB_FILE.read_text(encoding="utf-8"))
+            if isinstance(cd, dict) and cd.get("active"):
+                colab_txt = f"{cd.get('remote_log','')} {cd.get('remote_json','')}".lower()
+        except Exception:
+            pass
+
+    # 3) Active GPU Manager tasks
+    gm_tasks: list[str] = []
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open("http://127.0.0.1:8765/api/overview", timeout=2.5) as resp:
+            ov = json.loads(resp.read().decode("utf-8", "replace"))
+            for n in ov.get("nodes", []):
+                for ar in n.get("active_records") or []:
+                    gm_tasks.append(f"{n.get('id')}:{ar.get('task_name','')}".lower())
+                for qi in n.get("queued_items") or []:
+                    gm_tasks.append(f"{n.get('id')}:{qi.get('task_name','')}".lower())
+    except Exception:
+        pass
+
+    print(f"HANDSHAKE_ROSTER lead_controller_2.0={lead_id} | cold_water_auditor={auditor_id}")
+    stalled_list: list[str] = []
+
+    for name, tag, cid in NV_LANES:
+        tp = brain_dir / cid / ".system_generated" / "logs" / "transcript.jsonl"
+        if not tp.is_file():
+            print(f"  [{name}] MISSING transcript ({cid})")
+            continue
+        idle_m = (now - tp.stat().st_mtime) / 60.0
+        reasons: list[str] = []
+        for s in l40s_active:
+            if tag in s:
+                reasons.append("l40s_active")
+                break
+        if tag in colab_txt:
+            reasons.append("colab_bg")
+        for gt in gm_tasks:
+            if tag in gt:
+                reasons.append(f"gpu({gt})")
+                break
+
+        # Check open background tasks in tail of transcript.jsonl
+        try:
+            sz = tp.stat().st_size
+            with tp.open("rb") as f:
+                f.seek(max(0, sz - 49152))
+                tail_lines = [ln for ln in f.read().decode("utf-8", "replace").splitlines() if ln.strip()]
+            running_tids: set[str] = set()
+            finished_tids: set[str] = set()
+            for ln in tail_lines:
+                try:
+                    o = json.loads(ln)
+                except Exception:
+                    continue
+                cnt = str(o.get("content") or "")
+                for m in re.finditer(r"task id:\s*(\S+/task-\d+)", cnt):
+                    running_tids.add(m.group(1).strip('\"\'.,'))
+                for m in re.finditer(r'Task id\s+"([^"]+/task-\d+)"\s+finished', cnt):
+                    finished_tids.add(m.group(1))
+                if "No background tasks are currently running" in cnt:
+                    running_tids.clear()
+            open_tids = sorted(running_tids - finished_tids)
+            if open_tids:
+                reasons.append(f"bg_task({len(open_tids)})")
+        except Exception:
+            pass
+
+        is_stalled = (not reasons) and (idle_m >= stall_mins)
+        flag = "STALLED_NUDGE" if is_stalled else "ACTIVE_OK    "
+        why = ",".join(reasons) if reasons else "no_active_gpu_or_bg_task"
+        print(f"  [{flag}] {name} ({cid}) | last_step={idle_m:5.1f}m ago | {why}")
+        if is_stalled:
+            stalled_list.append(f"{name}:{cid}")
+
+    if stalled_list:
+        print(f"NUDGE_REQUIRED count={len(stalled_list)} targets={' '.join(stalled_list)}")
+    else:
+        print(f"NUDGE_REQUIRED count=0 (all 5 NV lanes active or within {stall_mins:.0f}m window)")
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description="零 LLM Token 远端实验完赛单次唤醒监听器 & 缓存状态查询")
     p.add_argument("--l40s-status", action="store_true", help="读取 45s 共享缓存或刷新 l40s-1 队列摘要（秒回）")
     p.add_argument("--force-refresh", action="store_true", help="配合 --l40s-status 强制刷新远端状态")
     p.add_argument("--alloc-l40s-slot", default="", help="原子分配唯一递增的 L40S 队列槽位号 P<N> 与 job_id（防并发撞号）")
+    p.add_argument("--check-nv-stalls", action="store_true", help="巡检 NV1–NV5 是否存在无在跑作业且停滞超时的战线")
+    p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
     p.add_argument("--ssh-host", default="", help="直连 GPU 节点别名（如 4090-C / 4090-D）")
     p.add_argument("--colab-wait", action="store_true", help="零 Token 监听 Colab L4 后台守护进程并自动备份日志/结果")
@@ -601,6 +718,9 @@ def main() -> int:
     p.add_argument("--interval", type=int, default=60, help="静默轮询间隔秒数（默认 60s，0 LLM Token）")
     p.add_argument("--max-wait", type=int, default=14400, help="最大等待秒数（默认 14400s = 4h）")
     args = p.parse_args()
+
+    if args.check_nv_stalls:
+        return check_nv_stalls(args.stall_mins)
 
     if args.alloc_l40s_slot:
         res = alloc_l40s_slot(args.alloc_l40s_slot)
