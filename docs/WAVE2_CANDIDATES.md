@@ -1,3 +1,5 @@
+> **[⛔ SAC 审计状态声明 · v4.2 历史淘汰归档]**：本文件为早期 `Wave 2` 历史候选归档（所涉 VLA 大基模微调路线已淘汰禁新立项）。现役立项避坑必查 `python -X utf8 scripts/ledger_cli.py lessons` 与实时同步的 [`docs/ELIMINATED_IDEAS_DIGEST.md`](ELIMINATED_IDEAS_DIGEST.md)。
+
 # Wave 2 前沿调研与预注册候选蓝图（2026-12-12）
 
 > ### ⛔ `W2-01 (ASYM-CAM-KV, P86)` 实证证伪止损归档（2026-12-12）
@@ -46,6 +48,25 @@
    - **Gate A1（Veto 2）**：`nominal/vanilla - iso_prox_cap/vanilla < 20.0 pp` 立即止损；
    - **Gate A2（Veto 1）**：`ours_sec - max(veto1_highfreq_h3, veto1_online_timestretch) < 7.0 pp` 或 `ours_sec - vanilla < 10.0 pp` 立即止损。
    - **状态**：已获 SAC `97fcb750` **0-Defect 逐行审码绿灯**与总控 `55bbb9d7` 核准，正式入队 `l40s-1` `/workspace/auto_queue` **`P94`（`--priority 94`）** 紧随 `P92 → P93` 自动接棒。
+
+---
+
+## 候选 W2-08（⛔ `P102` 实证证伪止损归档，`TIME-ARROW: Even-Odd Time-Reversal Decomposition of Zero-Shot VLM Robot Rewards`）
+
+> ### ⛔ `W2-08 (TIME-ARROW, P102)` Gate A2 实证证伪止损归档（2026-12-13，SAC 逐字节盲核判定 **`L0_STOPPED`**）
+> - `l40s-1` 严格 FP32、0% `RoboDojo`、`Qwen/Qwen3-VL-8B-Instruct`（`1311.03 s ≈ 21.9 min` 自动触发 `EARLY_STOP_GATE_A2_VETO5`，原始 JSON SHA-256 `743e619c00a85aa7...`，`204,238 B`，无 BOM UTF-8）：
+>   - **现象端成立**：自然长度 72 eps（53 成功均值 `11.64` 帧 vs 19 失败均值 `20.89` 帧）上，官方 `TOPReward` 非平凡倒放 VOC=`+0.7875`、成败 `AUROC = 0.2790`、`BoN4_SR = 66.67%`；
+>   - **方法端被 1× / 0.5× / 0-VLM 平凡基线击穿**：去长度混杂 + `LogOdds` 的 `1×` 基线 `veto1_uniform_m_logodds` 即达 **`AUROC = 0.8888`**，显著击败 `2×` `ours_timearrow_unif_logodds`（`0.7666`, `-0.1221`, `p = 0.016`）；闭环 `BoN4_SR`（`n=18`, `n_mixed=8`）上，`ours_timearrow_unif_logodds` (`72.22%`) 与 `ours_timearrow_logodds` (`83.33%`) 均不敌 `0-VLM veto1_pixel_l2` (**`88.89%`**) 与 `0.5× veto1_endpoint_odd_logodds` (**`88.89%`**)。
+> - 已按 SAC 指令创建 [`experiments/w208_time_arrow/STOP_NOTE.md`](../experiments/w208_time_arrow/STOP_NOTE.md) 与 [`results/summary_p102_falsified.md`](../experiments/w208_time_arrow/results/summary_p102_falsified.md) 规范封存，严禁扩表或重启。
+
+1. **核心数学与反直觉切口（靶向 2026 旗舰零样本奖励模型 `TOPReward`, `arXiv:2602.19313v2`）**：
+   - 经逐行审计官方源码 `TOPReward/topreward/clients/qwen.py` 证实：官方对增长前缀 `frames[:length]` 仅取单 token `log P("True")`（无 `LogOdds`、无恒长重采样、逐局 min-max 归一化）。
+   - 提出任意前缀对数似然的精确奇偶时间反演正交分解：$R(v_{1:t},\ell) = R_{\text{even}} + R_{\text{odd}}$，其中 $R_{\text{even}} = \frac{1}{2}[R(v_{1:t}) + R(v_{t:1})]$ 吸收前缀长度先验与无向机械臂运动代理，$R_{\text{odd}} = \frac{1}{2}[R(v_{1:t}) - R(v_{t:1})]$ 提取精确时间箭头因果进度。
+   - **严格区分代数恒等与非平凡检验（落实 SAC 红线 1）**：$t=T$ 终点反对称与静止恒零仅列为 `algebraic_invariants_audit` 绝不计入实验胜利；核心裁决完全落于**中间前缀 $1\le t<T$ 倒放撤销 VOC**（$\text{rev}(u_{1:t}) = v_{T-t+1:T} \neq v_{1:t}$）、**真实 `LIBERO` 4 套件 On-Policy 成功/失败未归一化 AUROC** 与 **Part 2 真实 3D 闭环 Best-of-4 选轨成功率（`>= +7.0 pp`, exact McNemar `p < 0.05`）**。
+2. **全套 13 路钢人对照矩阵与 10 分钟 Gate A 双熔断（落实 SAC 红线 2–4）**：
+   - 覆盖全部 $\le 1\times$ 算力强对手：`TOPReward-Official`（逐字对齐 `add_chat_template=False`）、`Pixel-L2`、`LogOdds (1×)`、`UniformM (1×)`、`UniformM-LogOdds (1×)`、`FinalFrameOnly`、`EndpointPair`、`EndpointOdd (2帧奇分解, 0.5×)`、`FrozenSubtracted` 及 `Ours-TimeArrow (Raw/LogOdds/Unif-LogOdds)`。
+   - 正式脚本：`experiments/w208_time_arrow/run_w208_timearrow_pilot.py`、`experiments/w208_time_arrow/run_l40s_w208.sh`（严格 FP32、零特权、已过本地 0-GPU 单元测试）。
+   - **当前状态**：已获 **SAC `97fcb750` 热修 `0-Defect PASS` 绿灯**（`run_w208_timearrow_pilot.py` SHA-256 `cc529417a687a6b9...`, `run_l40s_w208.sh` SHA-256 `9ed1da46c2a8592c...`, `U1–U6` 全绿；`Qwen/Qwen3-VL-8B-Instruct` 已完整缓存且 28 帧严格 FP32 冒烟仅 `32.79 GiB`），经总控 `55bbb9d7` 批准重排入队 **`P102`（`p102_w208_timearrow_v2`, `--priority 102`）** 紧随 `P99/P100/P101` 自动运行。
 
 ---
 

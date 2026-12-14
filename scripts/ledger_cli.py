@@ -41,6 +41,8 @@ LEDGER_JSON = ROOT / "docs" / "ideas" / "master_idea_ledger.json"
 TAGS_JSON = ROOT / "dashboard" / "idea_tags.json"
 LEDGER_MD = ROOT / "docs" / "MASTER_IDEA_LEDGER.md"
 TAXONOMY_MD = ROOT / "docs" / "IDEA_TAXONOMY_AND_AUDIT_INDEX.md"
+ELIMINATED_DIGEST_MD = ROOT / "docs" / "ELIMINATED_IDEAS_DIGEST.md"
+FALS_MD = ROOT / "docs" / "FALSIFICATION_LESSONS.md"
 LOCK_FILE = ROOT / "docs" / "ideas" / ".ledger.lock"
 
 ALLOWED_ID_RE = re.compile(r"^(?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD|NV[0-9]+|RSS|IROS)-[0-9]+$")
@@ -516,6 +518,8 @@ def cmd_update(args: argparse.Namespace) -> int:
         _atomic_write_json(TAGS_JSON, tags)
         _sync_master_md(idea_obj)
         _sync_taxonomy_sec2(ledger, tags)
+        if _tier_bucket(idea_obj.get("evidence_level", "")) == "L0":
+            _sync_eliminated_digest(ledger, tags)
 
         rc, lint_out = _run_linter(full_lint=bool(getattr(args, "full_lint", False)))
 
@@ -599,6 +603,7 @@ def cmd_stop(args: argparse.Namespace) -> int:
         _atomic_write_json(TAGS_JSON, tags)
         _sync_master_md(idea_obj)
         _sync_taxonomy_sec2(ledger, tags)
+        _sync_eliminated_digest(ledger, tags)
 
         rc, lint_out = _run_linter(full_lint=bool(getattr(args, "full_lint", False)))
 
@@ -607,6 +612,150 @@ def cmd_stop(args: argparse.Namespace) -> int:
         if line.startswith(("LINT_PASS", "LINT_FAIL", "  -")):
             print(line)
     return rc
+
+
+def _extract_fals_core_rules() -> list[tuple[str, str, str, str]]:
+    """从 73KB FALSIFICATION_LESSONS.md 顶部总览表无损提炼 (FALS-ID, 关联ID, 误判核心, 防重犯铁律) 单行精华。"""
+    if not FALS_MD.is_file():
+        return []
+    out: list[tuple[str, str, str, str]] = []
+    for ln in FALS_MD.read_text(encoding="utf-8", errors="replace").splitlines():
+        s = ln.strip()
+        if not s.startswith("| **FALS-"):
+            continue
+        cols = [c.strip() for c in s.strip("|").split("|")]
+        if len(cols) < 7:
+            continue
+        fid = cols[0].replace("*", "").strip()
+        rel_id = cols[1].replace("`", "").strip()
+        misjudge = cols[5]
+        rule = cols[6]
+        if fid == "FALS-31":
+            rule = "[⚠️ G35 已降级为未证实，严禁引用背书] 原 P105 受 .mean() KL Bug 污染，任何全崩负结果升 FALS 前必先过 G20 排雷"
+        out.append((fid, rel_id, misjudge, rule))
+    return out
+
+
+def _clean_l0_reason(it: dict) -> str:
+    raw = str(it.get("live_status") or it.get("latest_metrics") or it.get("key_metrics") or it.get("verdict") or "").strip()
+    raw = re.sub(r"\s+", " ", raw).replace("|", "/")
+    raw = re.sub(r"^⛔\s*L0[_A-Z]*\s*(?:诚实止损)?(?:\s*\([^)]*\))?[：:\s]*", "", raw)
+    return raw[:190] + ("..." if len(raw) > 190 else "")
+
+
+def _sync_eliminated_digest(ledger: dict, tags: dict) -> Path:
+    """自动生成 ~15KB 紧凑全量淘汰墓碑总表 docs/ELIMINATED_IDEAS_DIGEST.md（每次 stop 自动实时刷新，消除 120KB 台账禁读与 73KB 旧表断链盲区）。"""
+    assigns = tags.get("assignments", {})
+    l0_all = [x for x in ledger.get("ideas", []) if _tier_bucket(x.get("evidence_level", "L0")) == "L0"]
+    nv_l0 = list(reversed([x for x in l0_all if x["id"].startswith(("NV", "RSS", "IROS"))]))
+    legacy_l0 = list(reversed([x for x in l0_all if not x["id"].startswith(("NV", "RSS", "IROS"))]))
+    fals_rules = _extract_fals_core_rules()
+
+    lines = [
+        "# 全仓已淘汰/证伪课题实时避坑总表（Auto-Synced Eliminated Tombstones Digest · v4.2）",
+        "",
+        f"> **自动同步时间戳**：`{ledger.get('updated_at', _now_cst())}` | **总淘汰数（`L0`）**：`{len(l0_all)}`（其中去 VLA 新战线 **`NV*/RSS*/IROS*` = `{len(nv_l0)}`**，早期历史批次 = `{len(legacy_l0)}`）",
+        "> **强制立项铁律**：任何新 Idea 探索、Stage-0a 探针设计与初审把关前，**必须先运行 `python -X utf8 scripts/ledger_cli.py lessons [--tag <赛道>] [--query <关键词>]` 检索本表**，确认未重复任何已死切口，且已将击败前人的平凡钢人（如 3 行 `Cross-Coupled Sync PD`、恒定速度上限、撞前物理动量守恒、`Exact KKT`、`Blind-DR`、`GRU-PPO`、`DSAL+Hermite/LPF2`）纳入首轮 `Veto-1` 对照！",
+        "",
+        "---",
+        "",
+        f"## 一、去 VLA 现役赛道最新实测淘汰墓碑（`{len(nv_l0)}` 项 · 按最新止损倒序，严禁撞碑！）",
+        "",
+        "| ID | 主赛道 | 死因代码 | 淘汰方案简称 | 实测死因铁证与击败它的钢人 / 物理反例 |",
+        "|---|---|---|---|---|",
+    ]
+    for it in nv_l0:
+        iid = it["id"]
+        a = assigns.get(iid, {})
+        ptag = a.get("primary") or LABEL_TO_TAG.get(it.get("category", ""), "?")
+        fcode = a.get("failure_code") or "FALSIFIED"
+        name = str(it.get("name") or "").replace("|", "/")[:46]
+        lines.append(f"| `{iid}` | `{ptag}` | `{fcode}` | {name} | {_clean_l0_reason(it)} |")
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        f"## 二、`FALS-01 ~ FALS-37` 跨赛道方法论铁律速查（源自 `FALSIFICATION_LESSONS.md` 提纯 · `{len(fals_rules)}` 条）",
+        "",
+        "| 编号 | 关联旧案 | 核心误判根因 | 现役强制防重犯铁律（`Veto-1` / `Gate-0`） |",
+        "|---|---|---|---|",
+    ])
+    for fid, rel_id, misjudge, rule in fals_rules:
+        lines.append(f"| **{fid}** | `{rel_id}` | {misjudge[:110]} | {rule[:160]} |")
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        f"## 三、早期历史批次（`W2 / BENCH / VLA / WILD / VAL` · `{len(legacy_l0)}` 项归档，注：`3B+` VLA 微调与离线 BC 已禁新立项）",
+        "",
+        "| ID | 主赛道 | 死因代码 | 历史淘汰方案 | 一句话死因摘要 |",
+        "|---|---|---|---|---|",
+    ])
+    for it in legacy_l0:
+        iid = it["id"]
+        a = assigns.get(iid, {})
+        ptag = a.get("primary") or LABEL_TO_TAG.get(it.get("category", ""), "?")
+        fcode = a.get("failure_code") or "FALSIFIED"
+        name = str(it.get("name") or "").replace("|", "/")[:42]
+        lines.append(f"| `{iid}` | `{ptag}` | `{fcode}` | {name} | {_clean_l0_reason(it)[:130]} |")
+
+    _atomic_write_text(ELIMINATED_DIGEST_MD, "\n".join(lines) + "\n")
+    return ELIMINATED_DIGEST_MD
+
+
+def cmd_lessons(args: argparse.Namespace) -> int:
+    ledger = json.loads(LEDGER_JSON.read_text(encoding="utf-8"))
+    tags = json.loads(TAGS_JSON.read_text(encoding="utf-8"))
+    if args.sync_digest or not ELIMINATED_DIGEST_MD.is_file():
+        dpath = _sync_eliminated_digest(ledger, tags)
+        if args.sync_digest:
+            print(f"ELIMINATED_DIGEST_SYNCED path={dpath} size={dpath.stat().st_size} B")
+
+    assigns = tags.get("assignments", {})
+    tag_filter = _resolve_tag(args.tag) if args.tag else ""
+    q_tokens = [t.lower() for t in re.split(r"[\s,;|]+", (args.query or "").strip()) if t.strip()]
+
+    l0_all = [x for x in ledger.get("ideas", []) if _tier_bucket(x.get("evidence_level", "L0")) == "L0"]
+    matched: list[dict] = []
+    for it in reversed(l0_all):
+        iid = it["id"]
+        if not args.include_legacy and not q_tokens and not iid.startswith(("NV", "RSS", "IROS", "W2-07", "W2-14", "BENCH-05")):
+            continue
+        a = assigns.get(iid, {})
+        ptag = a.get("primary") or LABEL_TO_TAG.get(it.get("category", ""), "")
+        stags = a.get("secondary") or []
+        if tag_filter and tag_filter != ptag and tag_filter not in stags:
+            continue
+        if q_tokens:
+            blob = " ".join([
+                iid,
+                str(it.get("name") or ""),
+                str(it.get("core_thesis") or ""),
+                str(it.get("live_status") or ""),
+                str(it.get("key_metrics") or ""),
+                str(a.get("failure_code") or ""),
+                " ".join(a.get("keywords") or []),
+            ]).lower()
+            if not any(tok in blob for tok in q_tokens):
+                continue
+        matched.append(it)
+
+    limit = max(1, int(args.limit))
+    shown = matched[:limit]
+    print(
+        f"ELIMINATED_TOMBSTONES total_L0={len(l0_all)} | matched={len(matched)} (showing {len(shown)}) | "
+        f"full_digest=docs/ELIMINATED_IDEAS_DIGEST.md"
+    )
+    for it in shown:
+        iid = it["id"]
+        a = assigns.get(iid, {})
+        ptag = a.get("primary") or LABEL_TO_TAG.get(it.get("category", ""), "?")
+        fcode = a.get("failure_code") or "FALSIFIED"
+        print(f"  - [{iid:<7} | {ptag:<12} | {fcode}] {str(it.get('name',''))[:48]}")
+        print(f"      死因: {_clean_l0_reason(it)[:165]}")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -673,6 +822,14 @@ def build_parser() -> argparse.ArgumentParser:
     px.add_argument("--budget", default="", help="已消耗算力说明")
     px.add_argument("--full-lint", action="store_true", help="强制跑全仓慢速完整 lint")
     px.set_defaults(func=cmd_stop)
+
+    pl = sub.add_parser("lessons", help="秒查全仓已淘汰 L0 墓碑与死因铁证（免读 120KB 台账与 73KB 旧复盘表，防新课题撞墓碑）")
+    pl.add_argument("--tag", default="", help="按赛道过滤: contact_ctrl|noise_flow|perf_sys|vision|eval_safety|memory|rua_agent")
+    pl.add_argument("--query", default="", help="按关键词/算子名检索淘汰墓碑（如 'moreau bimanual cbf dsal'）")
+    pl.add_argument("--limit", type=int, default=35, help="最多显示条数（默认 35）")
+    pl.add_argument("--include-legacy", action="store_true", help="无关键词时一并列出早期 VLA/WILD 历史 L0 条目")
+    pl.add_argument("--sync-digest", action="store_true", help="强制重建 docs/ELIMINATED_IDEAS_DIGEST.md")
+    pl.set_defaults(func=cmd_lessons)
 
     return p
 

@@ -124,7 +124,9 @@
   - 凡预期 `≤ 10s` 的本地脚本、跳板状态查询、文件传输与 `ledger_cli.py` 调用，**一律设 `WaitMsBeforeAsync: 10000`** 一次同步拿回输出，杜绝因 3–5s 超时转后台导致 1 次命令裂变为 3 轮完整上下文推理；
   - 凡 `> 10s` 的远端 GPU 训练/评测，**必须在远端使用 `nohup <cmd> > <log> 2>&1 & echo PID=$!`** 在 1 秒内脱钩返回 PID（再交由 `wait_job_done.py` 零 Token 守候），严禁本地前台 SSH 长时间占线，且在后台任务未完成通知前**严禁手动轮询 `manage_task(Action="status")`**；
   - **CPU/GPU 流水线重叠**：挂载 `wait_job_done.py` 等待预期 `> 25 min` 的长实验前，若当前战线手上尚无已过查重的 `Next-Up` 备选 Idea，须利用 0-GPU 同步备妥 1 个备选课题的三源查重与 3 臂 Stage-0a 探针草稿，确保当前实验一旦完赛或止损即可 **0 空窗秒接下一棒**。
-- **刀 ③：四表读写一律走 `scripts/ledger_cli.py`，严禁 `read_file` 读取 120KB 四份大台账**：
+- **刀 ③：四表读写与已淘汰墓碑避坑一律走 `scripts/ledger_cli.py`，严禁 `read_file` 读取 120KB 四份大台账**：
+  - **立项前强制查全仓实时淘汰墓碑（消除 73KB 旧表断链）**：运行 `python -X utf8 scripts/ledger_cli.py lessons [--tag <赛道>] [--query <关键词>]`（`<0.2s` 输出最新 `NV*` 及历史 `L0` 实测死因与击败前人的钢人基线；每次 `stop` 自动实时同步 [`docs/ELIMINATED_IDEAS_DIGEST.md`](ELIMINATED_IDEAS_DIGEST.md)）；
+  - **全自动永动闭环（严禁“只调研停下等人工点选”半截窗）**：除用户明示纯问答外，所有新开 Idea/探索对话开窗必调 `python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --enroll-lane <NVx> --cid <cid> --track "..."` 接入 30m 防停滞巡检，筛题后**严禁停下等人工挑题**，必自动推进 `register → 排队/上空卡 Stage-0a/0b → 净胜 ≥+5.0 pp 自动发 send_message 交 early_auditor_id.txt (00773743) 盲审（过审交 lead_controller_id.txt 7d32f4f4）→ 证伪自动 stop 切下一备选`；
   - 查询现役/单题台账：`python scripts/ledger_cli.py status --active` 或 `python scripts/ledger_cli.py status --id <ID>`（`< 700 B` 单屏摘要）；
   - 新立项入账 / 更新进展 / 止损结案：直接运行 `python scripts/ledger_cli.py register|update|stop ...`（内置 `.ledger.lock` 原子锁 + 无 BOM UTF-8 四表同步 + 自动跑 `lint_repo_hygiene.py`），**禁止任何执行对话用 `read_file` / `edit_file` 反复加载 `master_idea_ledger.json`、`MASTER_IDEA_LEDGER.md`、`IDEA_TAXONOMY_AND_AUDIT_INDEX.md`、`dashboard/idea_tags.json`**；
   - **共享工作树 Git 安全硬禁令**：多代理并发工作树内**严禁执行 `git add -A`、`git stash`、`git reset --hard`、`git checkout -- .`**，仅允许对本人负责的具体文件显式 `git add -- <files>`。

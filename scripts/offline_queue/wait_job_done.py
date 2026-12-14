@@ -609,6 +609,62 @@ def load_nv_lanes() -> list[tuple[str, str, str]]:
     return list(DEFAULT_NV_LANES)
 
 
+def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False) -> int:
+    """原子注册或退役探索战线至 offline-queue/nv_lanes.json（确保所有新开 Idea 战线开窗即自动接入 30m 防停滞催产网）。"""
+    name_clean = name.strip()
+    cid_clean = cid.strip()
+    m_tag = re.match(r"^([a-zA-Z]+\d+)", name_clean)
+    tag = (m_tag.group(1) if m_tag else name_clean).lower()
+    now_iso = time.strftime("%Y-%m-%d %H:%M CST")
+
+    data: dict = {"updated_at": now_iso, "lanes": []}
+    if NV_LANES_FILE.is_file():
+        try:
+            loaded = json.loads(NV_LANES_FILE.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("lanes"), list):
+                data = loaded
+        except Exception:
+            pass
+
+    lanes: list[dict] = data.setdefault("lanes", [])
+    target = next((x for x in lanes if (cid_clean and x.get("cid") == cid_clean) or (name_clean and x.get("name") == name_clean)), None)
+    if retire:
+        if not target:
+            print(f"LANE_NOT_FOUND name={name_clean} cid={cid_clean}", file=sys.stderr)
+            return 1
+        target["active"] = False
+        target["retired_at"] = now_iso
+        data["updated_at"] = now_iso
+        _atomic_write_json(NV_LANES_FILE, data)
+        print(f"NV_LANE_RETIRED name={target.get('name')} cid={target.get('cid')}")
+        return 0
+
+    if not name_clean or not cid_clean:
+        print("ERROR: --enroll-lane requires both lane name and --cid <conversation_id>", file=sys.stderr)
+        return 2
+    if target:
+        target["name"] = name_clean
+        target["tag"] = tag
+        target["cid"] = cid_clean
+        if track:
+            target["track"] = track
+        target["active"] = True
+        target.pop("retired_at", None)
+    else:
+        lanes.append({
+            "name": name_clean,
+            "tag": tag,
+            "cid": cid_clean,
+            "track": track or name_clean,
+            "active": True,
+        })
+    data["updated_at"] = now_iso
+    _atomic_write_json(NV_LANES_FILE, data)
+    active_cnt = sum(1 for x in lanes if x.get("active"))
+    print(f"NV_LANE_ENROLLED name={name_clean} tag={tag} cid={cid_clean} active_lanes={active_cnt}")
+    return 0
+
+
 def check_nv_stalls(stall_mins: float = 20.0) -> int:
     """0-Token 单行巡检 NV1–NV5 活跃态：识别完赛后无在跑 GPU/后台任务且停滞 >stall_mins 的战线，供公共总管点对点催产。"""
     import urllib.request
@@ -816,6 +872,10 @@ def main() -> int:
     p.add_argument("--force-refresh", action="store_true", help="配合 --l40s-status / --full-patrol 强制刷新远端状态")
     p.add_argument("--alloc-l40s-slot", default="", help="原子分配唯一递增的 L40S 队列槽位号 P<N> 与 job_id（防并发撞号）")
     p.add_argument("--check-nv-stalls", action="store_true", help="巡检 NV1–NV5 是否存在无在跑作业且停滞超时的战线")
+    p.add_argument("--enroll-lane", default="", help="原子注册新自动探索战线名称（如 NV9 / NV3-2.0）至 nv_lanes.json，需配合 --cid")
+    p.add_argument("--retire-lane", default="", help="原子退役战线名称或 conversationId（置 active=false）")
+    p.add_argument("--cid", default="", help="配合 --enroll-lane 传入当前对话的 Conversation ID")
+    p.add_argument("--track", default="", help="配合 --enroll-lane 传入赛道简述")
     p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 <3.5s 并行汇总全池算力、看板、台账与战线停滞")
     p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls / --full-patrol 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
@@ -830,6 +890,12 @@ def main() -> int:
     p.add_argument("--interval", type=int, default=60, help="静默轮询间隔秒数（默认 60s，0 LLM Token）")
     p.add_argument("--max-wait", type=int, default=14400, help="最大等待秒数（默认 14400s = 4h）")
     args = p.parse_args()
+
+    if args.enroll_lane:
+        return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False)
+
+    if args.retire_lane:
+        return enroll_nv_lane(args.retire_lane, args.cid or args.retire_lane, retire=True)
 
     if args.full_patrol:
         return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh))

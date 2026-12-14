@@ -1,5 +1,9 @@
 # 已证伪课题与误判核心复盘库（Falsification & Misjudgment Lessons）
 
+> **[⚡ v4.2 实时避坑快查指引（免读 73KB 全文 · 覆盖最新 `NV*` 淘汰死因）]**：
+> 1. 本文件保留早期 `FALS-01 ~ FALS-37` 长文详档（⚠️ **注意：`FALS-31` 已因 `.mean()` KL Bug 降级为未证实，严禁引用背书 [`G35`]**；且早期 `3B+` VLA 基模微调与常规离线 BC/SFT 刷榜方向已全仓禁新立项）。
+> 2. **现役所有对话立项、设计 Stage-0a 探针或初审前**，请直接运行 `<0.2s` 实时查询命令 **`python -X utf8 scripts/ledger_cli.py lessons [--tag <赛道>] [--query <关键词>]`**，或阅读每次 `stop` 自动同步的 15KB 全量紧凑墓碑总表 [`docs/ELIMINATED_IDEAS_DIGEST.md`](ELIMINATED_IDEAS_DIGEST.md)（实时收录全部 `29+` 个去 VLA `NV*` 最新 3D 实测淘汰案例与击败它们的钢人/Veto-1 基线）！
+
 > **维护定位**：沉淀 `auto-research` 中所有**已证伪、科学止损或消融证伪**的课题与子假说。每一次止损不是白费算力，而是为了把**「当时为什么误判」**提炼成硬性前置检查项，直接提高下一轮 Auto-Research 的立项命中率与实验 ROI。
 >
 > **铁律**：凡任意课题或重要假说被实验证伪/止损，**必须同步完成三件事**：
