@@ -93,6 +93,25 @@ def _frozen_entries(ledger: dict) -> list[dict]:
     return out
 
 
+def _sha256_eol_tolerant(data: bytes, expected: str) -> str:
+    """SHA-256 of a sealed text file, tolerant of the checkout's line-ending conversion.
+
+    Windows clones with core.autocrlf=true check out CRLF while the git blob is LF, so a seal hash
+    recorded on one OS failed Check 1 on the other (2026-12-14 BENCH-04 audit: the TEX/P1-JSON seal
+    hashes matched only CRLF, whereas the P2-JSON hash matched only LF). Returns `expected` when the
+    raw bytes, the LF-normalised bytes, or the CRLF form match it; otherwise returns the raw hash.
+    Record new seals from the LF (git blob) form: `git cat-file blob HEAD:<path> | sha256sum`.
+    """
+    raw = hashlib.sha256(data).hexdigest()
+    if raw == expected:
+        return raw
+    lf = data.replace(b"\r\n", b"\n")
+    for variant in (lf, lf.replace(b"\n", b"\r\n")):
+        if hashlib.sha256(variant).hexdigest() == expected:
+            return expected
+    return raw
+
+
 def check_sealed_vault(ledger: dict) -> list[str]:
     errs = []
     for v in ledger.get("sealed_vault", []):
@@ -115,7 +134,7 @@ def check_sealed_vault(ledger: dict) -> list[str]:
             if not tfp.exists():
                 errs.append(f"[Check 1] Missing frozen TEX: {v['tex_path']}")
             else:
-                tactual = hashlib.sha256(tfp.read_bytes()).hexdigest()
+                tactual = _sha256_eol_tolerant(tfp.read_bytes(), v["tex_sha256"])
                 if tactual != v["tex_sha256"]:
                     errs.append(f"[Check 1] SHA-256 mismatch for {v['id']} TEX: {tactual} != {v['tex_sha256']}")
         if v.get("json_path") and v.get("json_sha256"):
@@ -123,7 +142,7 @@ def check_sealed_vault(ledger: dict) -> list[str]:
             if not jfp.exists():
                 errs.append(f"[Check 1] Missing frozen JSON: {v['json_path']}")
             else:
-                jactual = hashlib.sha256(jfp.read_bytes()).hexdigest()
+                jactual = _sha256_eol_tolerant(jfp.read_bytes(), v["json_sha256"])
                 if jactual != v["json_sha256"]:
                     errs.append(f"[Check 1] SHA-256 mismatch for {v['id']} JSON: {jactual} != {v['json_sha256']}")
     return errs

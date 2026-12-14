@@ -9,13 +9,15 @@
 | 文件 | 内容 |
 |---|---|
 | [`2026-12-14_bench04_position_dual_independent_audit.md`](2026-12-14_bench04_position_dual_independent_audit.md) | 合并报告：裁决 `NO_GO` / Borderline Reject，缺陷 P0=2 / P1=11 / P2=8，附 Top-3 修改处方 |
-| [`2026-12-14_bench04_audit_sims/`](2026-12-14_bench04_audit_sims/) | 0-GPU 复现脚本：孪生完美代理正对照、有限 N_u 参数模拟、Gate P2 双样本重算（13/15 → 9/15）；另有图 3a 图例遮挡截图 |
+| [`2026-12-14_bench04_rework_tasklist_and_stoploss.md`](2026-12-14_bench04_rework_tasklist_and_stoploss.md) | 可直接分派的 21 项返工任务单（精确到文件/行号/验收断言）与 `12-21`、`01-08` 两道硬止损节点 |
+| [`2026-12-14_bench04_dual_audit_trail/`](2026-12-14_bench04_dual_audit_trail/) | 两路完整分析记录（A/B 首轮盲审报告与评分原文、时间线日志与首轮误判复盘、74 篇引文核验与 37 面板双样本存活评估、4 篇原论文官方 `.tex` 逐行引文核验、5 封跨机对账信件全集、管线漏洞根因分析） |
+| [`2026-12-14_bench04_audit_sims/`](2026-12-14_bench04_audit_sims/) | 11 个 0-GPU 复现脚本、图 3a 图例遮挡截图，以及 `outputs/` 下全部 12 份完整 `.txt` 原始输出 |
 
 **两项 P0**：
 1. forward oracle null 忽略了有限代理方差，第一类错误率失控。完美孪生代理被误判的比例为 15–42%，名义值是 2.5%。
 2. WorldEval 面板审计的是原文已声明不适用于复杂任务的 FID，不是它的主评测器。
 
-**处置建议**：封版稿退回 `L3_REWORK`，由作者在截稿前修改；台账状态由作者本人更新。
+**处置建议与管线落地**：封版稿建议退回 `L3_REWORK`（台账状态由作者本人更新）；针对本次暴露的流程盲区，已在 [`../RED_TEAM_AUDIT_GATES.md`](../RED_TEAM_AUDIT_GATES.md) 新增 `G37–G41` 门禁，更新 [`../NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md`](../NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md) §2.2 第 7 条为双侧有限样本正对照，并直接修复 `scripts/audit_preflight.py`（PyMuPDF 优先 + `pdftotext` 双栏兼容与显式跳过告警 + `G41` `\times\text{--}` 检测）与 `scripts/lint_repo_hygiene.py`（封版文本哈希 CRLF/LF 跨平台兼容）。
 
 ## 2026-12-13 · ICML 2027 六篇候选双路独立红队审计
 

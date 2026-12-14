@@ -1,0 +1,26 @@
+[POSITION GATE P1 UNIT TEST] Running U1-U7 (0-GPU verification)...
+  [PASS U1] Exact Roy-Vetterli eRank verified (diag(2,1) -> 1.889882, NOT S^2).
+  [PASS U2] Continuous Jeffreys smoothing preserves .5 partial credit without np.round.
+  [PASS U3] Holm-Bonferroni step-down adjustment verified: [0.004, 0.06, 0.08, 0.5, None].
+  [PASS U4] Unified 80%-power MDE(n=10, J=1.0)=62.65pp & exact 1/J^2 scaling (393 -> 1570).
+  [PASS U5] Prop. 1(1) exact limit=0.943319 matches Delta_F=1e9 (0.943319) to <1e-6.
+  [PASS U6] Portable data_public verified zero-RoboDojo & BOM-free UTF-8.
+  [PASS U7] Louis (1984) Ensemble EB verified: Var(r_louis)/Var(r)=0.8141==B (0.8141), vs overshrunk post-mean B^2=0.6627.
+[POSITION GATE P1 UNIT TEST] ALL 7/7 PASSED!
+[POSITION GATE P2 UNIT TEST] Running U1-U5 (0-GPU verification)...
+  [PASS U1] High-rho (0.9229) i.i.d. DGP fair PPI gain: emp_MSE_ESS PPI1=3.234x, PPI++=3.865x | cov95 real=0.9445, ppi1=0.9535.
+  [PASS U2] Low-rho (-0.0355) phase boundary: Naive PPI1 hurts (0.465x), PPI++ collapses to pure-real (0.989x, lam*=0.0422, cov95=0.936).
+  [PASS U3] Two-layer VLM judge J=0.50 on perfect proxy: exact rho=0.4998 -> PPI++ emp_MSE_ESS capped at 1.268x (cov95=0.9355).
+  [PASS U4] Full 5-column orthogonal proxy matrix verified (['exact_phys_matched', 'micropert_act', 'micropert_obs_act', 'micropert_obs_only', 'naive_forgiving_sim']).
+  [PASS U5] Atomic BOM-free UTF-8 JSON write verified.
+  [PASS U6] Environment-salted episode RNG strictly independent (|r|=0.0101).
+[POSITION GATE P2 UNIT TEST] ALL 6/6 PASSED!
+=== POSITION GATE P1 UNIFIED AUDIT COMPLETE (37 panels, wall=4.02s, ZERO RoboDojo) ===
+  OUT SHA-256 : 54e977b4c65528ea3db9b39f13d022967228029ebf92ffceb83674fa33b19acb
+  [plugin                   ] ci95_lb(1s_0.025)={'GENUINE_PROXY_FAILURE': 26, 'ATTENUATION_CONSISTENT': 11} | 1s_p<0.05=26/37 | Holm-FWER<0.025=16/37 (43.2%) | Holm-FWER<0.05=18/37 (48.6%)
+  [jeffreys_continuous      ] ci95_lb(1s_0.025)={'GENUINE_PROXY_FAILURE': 22, 'ATTENUATION_CONSISTENT': 15} | 1s_p<0.05=22/37 | Holm-FWER<0.025=8/37 (21.6%) | Holm-FWER<0.05=10/37 (27.0%)
+  [louis_ensemble_eb        ] ci95_lb(1s_0.025)={'GENUINE_PROXY_FAILURE': 19, 'ATTENUATION_CONSISTENT': 18} | 1s_p<0.05=23/37 | Holm-FWER<0.025=7/37 (18.9%) | Holm-FWER<0.05=7/37 (18.9%)
+  [eb_postmean_overshrunk_lb] ci95_lb(1s_0.025)={'GENUINE_PROXY_FAILURE': 14, 'ATTENUATION_CONSISTENT': 23} | 1s_p<0.05=16/37 | Holm-FWER<0.025=5/37 (13.5%) | Holm-FWER<0.05=6/37 (16.2%)
+  [WorldGym 17-task mean tau=0.7411] Bin10 Plug-in=[0.798, 0.9676](GENUINE_PROXY_FAILURE), Jeff=[0.7284, 0.95](ATTENUATION_CONSISTENT), LouisEB=[0.7215, 0.9568](p=0.0411,ATTENUATION_CONSISTENT) | Bin20 Plug-in=[0.8608, 0.9892](GENUINE_PROXY_FAILURE), LouisEB=[0.8, 0.9784](p=0.002,GENUINE_PROXY_FAILURE)
+  [Prop 1(1)] max_err@1e9=1.157e-08 | [Catalog] 9 Audited Proxy Systems vs 11 Diagnostic Allies (strict separation)
+  [All 37 panels tau] {'count': 37, 'median': 0.5189, 'mean': 0.4558, 'min': -0.2582, 'max': 1.0, 'q25_q75': [0.0, 0.8333]}

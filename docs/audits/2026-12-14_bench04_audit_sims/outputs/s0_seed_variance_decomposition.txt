@@ -1,0 +1,31 @@
+=== 1. CROSS-SEED DIFFICULTY OVERDISPERSION & COMMON-SEED ICC ON REAL_TARGET_GT (24 x 128) ===
+  [SQUARE] real_target_gt: mean_SR= 25.6% | per-seed mean SR SD=0.1066 vs i.i.d. binomial=0.0822 (ratio = 1.30x) | common-seed variance share ICC(s_0, common) = 2.84% | mean inter-policy trial corr = +0.0238
+  [CAN   ] real_target_gt: mean_SR= 61.2% | per-seed mean SR SD=0.1569 vs i.i.d. binomial=0.0947 (ratio = 1.66x) | common-seed variance share ICC(s_0, common) = 7.27% | mean inter-policy trial corr = +0.0786
+  [LIFT  ] real_target_gt: mean_SR= 77.1% | per-seed mean SR SD=0.1418 vs i.i.d. binomial=0.0805 (ratio = 1.76x) | common-seed variance share ICC(s_0, common) = 8.75% | mean inter-policy trial corr = +0.0842
+
+=== 2. PAIRED TRIAL-LEVEL CORRELATION CEILING ACROSS ALL 5 PAIRED PROXIES (INDEPENDENT EXOGENOUS NOISE STREAMS) ===
+  Note: Under independent post-s_0 noise streams (U6: env-salted RNG), Cov(Y_real, Y_proxy) = Cov_{s_0}(E[Y_real|s_0], E[Y_proxy|s_0]).
+  Even for nearly identical dynamics (micropert_obs_only / micropert_obs_act / exact_phys_matched), mean_trial_rho directly bounds Var(E[Y|s_0])/Var(Y):
+  Task SQUARE:
+    exact_phys_matched : mean_trial_rho(paired s_0)=+0.1531 (stored J1.00=+0.1587, median=+0.1563, max=+0.5000) | proxy within-env seed SD ratio=1.50x (common-seed ICC=5.19%)
+    naive_forgiving_sim: mean_trial_rho(paired s_0)=+0.1223 (stored J1.00=+0.1360, median=+0.1128, max=+0.3974) | proxy within-env seed SD ratio=1.73x (common-seed ICC=8.36%)
+    micropert_obs_only : mean_trial_rho(paired s_0)=+0.1779 (stored J1.00=+0.1749, median=+0.1993, max=+0.4520) | proxy within-env seed SD ratio=1.72x (common-seed ICC=8.17%)
+    micropert_act      : mean_trial_rho(paired s_0)=+0.1188 (stored J1.00=+0.1313, median=+0.1218, max=+0.3737) | proxy within-env seed SD ratio=1.75x (common-seed ICC=8.63%)
+    micropert_obs_act  : mean_trial_rho(paired s_0)=+0.1286 (stored J1.00=+0.1323, median=+0.1162, max=+0.4121) | proxy within-env seed SD ratio=1.45x (common-seed ICC=4.62%)
+  Task CAN:
+    exact_phys_matched : mean_trial_rho(paired s_0)=+0.1284 (stored J1.00=+0.1284, median=+0.1134, max=+0.4263) | proxy within-env seed SD ratio=1.77x (common-seed ICC=8.85%)
+    naive_forgiving_sim: mean_trial_rho(paired s_0)=+0.0361 (stored J1.00=+0.0361, median=+0.0232, max=+0.3696) | proxy within-env seed SD ratio=1.50x (common-seed ICC=5.19%)
+    micropert_obs_only : mean_trial_rho(paired s_0)=+0.1413 (stored J1.00=+0.1413, median=+0.1465, max=+0.3572) | proxy within-env seed SD ratio=1.67x (common-seed ICC=7.40%)
+    micropert_act      : mean_trial_rho(paired s_0)=+0.0849 (stored J1.00=+0.0849, median=+0.0592, max=+0.3443) | proxy within-env seed SD ratio=1.51x (common-seed ICC=5.29%)
+    micropert_obs_act  : mean_trial_rho(paired s_0)=+0.0853 (stored J1.00=+0.0853, median=+0.0790, max=+0.3095) | proxy within-env seed SD ratio=1.49x (common-seed ICC=5.06%)
+  Task LIFT:
+    exact_phys_matched : mean_trial_rho(paired s_0)=+0.0620 (stored J1.00=+0.0845, median=+0.0641, max=+0.2017) | proxy within-env seed SD ratio=1.53x (common-seed ICC=5.60%)
+    naive_forgiving_sim: mean_trial_rho(paired s_0)=+0.0291 (stored J1.00=+0.0388, median=+0.0000, max=+0.2604) | proxy within-env seed SD ratio=1.30x (common-seed ICC=2.84%)
+    micropert_obs_only : mean_trial_rho(paired s_0)=+0.0358 (stored J1.00=+0.0546, median=+0.0064, max=+0.2207) | proxy within-env seed SD ratio=1.22x (common-seed ICC=2.00%)
+    micropert_act      : mean_trial_rho(paired s_0)=+0.0046 (stored J1.00=+0.0085, median=+0.0000, max=+0.2188) | proxy within-env seed SD ratio=1.53x (common-seed ICC=5.55%)
+    micropert_obs_act  : mean_trial_rho(paired s_0)=+0.0789 (stored J1.00=+0.0820, median=+0.0624, max=+0.2690) | proxy within-env seed SD ratio=1.39x (common-seed ICC=3.88%)
+
+=== 3. CONCLUSION ON s_0 REPEATABILITY CEILING ===
+  1) Within real_target_gt, shared seed + shared CRN step-noise across the 24 policies inflates per-seed mean SR SD by 1.30x (Square), 1.66x (Can), and 1.76x (Lift) over independent binomial draws.
+  2) Across all 3 RoboMimic tasks, common-mode seed difficulty accounts for only 2.84% - 8.75% of within-policy Bernoulli variance in real_target_gt (and 2.00% - 8.85% across all 5 proxies), while paired cross-environment trial correlations under independent post-s_0 execution noise peak at mean rho_trial = 0.085 - 0.175 (stored J1.00; ~5% - 17.5% shared variance across near-matched physics).
+  3) Because >82.5% - 95% of single-trial variance in real_target_gt comes from 400 steps of post-s_0 stochastic sensor/actuator noise (obs_noise=1.5mm, act_noise=0.025) on a narrow tabletop spawn box, rho_trial cannot approach the >= 0.50 - 0.75 PPI phase threshold even for a near-twin simulator.

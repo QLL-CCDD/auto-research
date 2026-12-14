@@ -2,7 +2,9 @@
 
 - **审计对象**：`experiments/bench04_wm_evaluator_audit/`，封版提交为 `65bb5f2` / `fed3078`。两路审计都基于 `main@26b100d` 只读进行，该目录在此之后没有变动。
 - **审计方式**：两路审计互不共享上下文（审计 A 在 `LAPTOP-4477N05S`，审计 B 在 `g1` / `autodl-ql-2`）。两路都在各自完成第 1–4 步之后，才打开 `redteam_audit_signoff.md` 与 `p_accept_review/`。两路成稿后通过书面往来逐条对齐，分歧均已经实跑复核后达成一致。
-- **复现脚本**：[`2026-12-14_bench04_audit_sims/`](2026-12-14_bench04_audit_sims/)，全部为 0-GPU，各在 1 分钟内跑完。
+- **复现脚本与原始输出**：[`2026-12-14_bench04_audit_sims/`](2026-12-14_bench04_audit_sims/)（共 11 个 0-GPU 复现脚本、图 3a 图例遮挡截图，以及 `outputs/` 下全部 12 份完整原始 `.txt` 输出）。
+- **两路完整原始记录与往来对账**：[`2026-12-14_bench04_dual_audit_trail/`](2026-12-14_bench04_dual_audit_trail/)（含审计 A/B 各自首轮盲审报告与评分原文、执行与误判复盘日志、74 篇引文核验与 37 面板双样本重算可行性评估、4 篇被审/近邻论文官方 arXiv `.tex` 逐行引文核验、5 封跨机对账信件原文、管线漏洞根因与 `G37–G41` 设计说明）。
+- **返工分派任务单与止损节点**：[`2026-12-14_bench04_rework_tasklist_and_stoploss.md`](2026-12-14_bench04_rework_tasklist_and_stoploss.md)（精确到文件与行号的 21 项修改工单 + `12-21` / `01-08` 两道硬止损线）。
 
 ## 1. 合并裁决
 
@@ -188,10 +190,17 @@
 ```bash
 D=experiments/bench04_wm_evaluator_audit
 S=docs/audits/2026-12-14_bench04_audit_sims
-python -X utf8 $S/twin_splithalf.py     $D   # P0-1 实证一
-python -X utf8 $S/twin_detn_matched.py  $D   # P0-1 实证二
-python -X utf8 $S/finite_Nu_param.py    $D   # P0-1 实证三
-python -X utf8 $S/two_sample_reaudit.py $D   # P0-1 实证四：13/15 → 9/15
+python -X utf8 $S/twin_splithalf.py                    $D   # P0-1 实证一：切半孪生正对照（误判 15–42%）
+python -X utf8 $S/twin_detn_matched.py                 $D   # P0-1 实证二：匹配 Det@n 孪生对照
+python -X utf8 $S/finite_Nu_param.py                   $D   # P0-1 实证三：有限 N_u 参数模拟（WorldGym 83.3%）
+python -X utf8 $S/two_sample_reaudit.py                $D   # P0-1 实证四：Gate P2 双样本重算（13/15 → 9/15）
+python -X utf8 $S/reaudit37_twosample.py               $D   # P0-1/P0-2 实证五：37 面板双样本重算与存活评估（19/37 → 10–13/31）
+python -X utf8 $S/forensic_audit_verify.py             $D   # 全量 75 子管线与真值逐位复算
+python -X utf8 $S/scan_tables.py                       $D   # Table 3/4/5 全单元格扫描（检出 Table 3 .61 舍入偏差）
+python -X utf8 $S/s0_seed_variance_decomposition.py    $D   # P1-4/P1-7：s_0 跨种子难度方差分解（1.30–1.76x SD，ICC <9%）
+python -X utf8 $S/worldgym_pooled_df34_and_b0_audit.py $D   # P1-3/P1-9：WorldGym df=34 池化 B 与 Can@n=10 B=0 丢分母复现
+python -X utf8 $S/top12_selection_bias_audit.py        $D   # P1-8：Top-12 按 NaiveSim vs real_target_gt vs Self 对比
+python -X utf8 $S/crlf_hygiene_and_preflight_check.py  $D   # P1-11：CRLF/LF 封版哈希与历史 preflight pdftotext 差异复现
 ```
 
-各脚本的随机种子是固定的，在审计 A（Windows，Python 3.12，NumPy 2.4，SciPy 1.17）与审计 B（autodl-ql-2，Linux）两台机器上输出逐行一致。
+各脚本完整原始输出均已保存在 [`2026-12-14_bench04_audit_sims/outputs/`](2026-12-14_bench04_audit_sims/outputs/)；固定随机种子脚本在审计 A（Windows，Python 3.12，NumPy 2.4，SciPy 1.17）与审计 B（`autodl-ql-2`，Linux，Python 3.11，NumPy 2.2，SciPy 1.15）两台机器上输出逐行一致。
