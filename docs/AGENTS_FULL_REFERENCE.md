@@ -1,4 +1,4 @@
-# Auto-Research v4.0 科研治理、防撞车与反虚高硬规范（工作区常驻规则）
+# Auto-Research v4.2 科研治理、防撞车与反虚高全量参考规范（原 `31.3 KB` 完整细则 · 与内联 `AGENTS.md` 同步）
 
 本规则适用于 `c:\Users\33539\Desktop\auto` 及其所有子目录（特别是 `auto-research/`）下的调研、立项、实验编码、算力调度、写稿与红队审计任务。权威细则位于 `auto-research/docs/PLAYBOOK.md`（v4.0 §14 最高优先级）、`auto-research/docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md`、`auto-research/docs/RED_TEAM_AUDIT_GATES.md`（G1–G36）与 `auto-research/docs/FALSIFICATION_LESSONS.md`（FALS-01~37）。
 
@@ -118,7 +118,8 @@
   - 凡 `> 10s` 的远端 GPU 训练/评测，**必须在远端使用 `nohup <cmd> > <log> 2>&1 & echo PID=$!`** 在 1 秒内脱钩返回 PID（再交由 `wait_job_done.py` 零 Token 守候），严禁本地前台 SSH 长时间占线，且在后台任务未完成通知前**严禁手动轮询 `manage_task(Action="status")`**。
 - **刀 ③：四表读写一律走 `scripts/ledger_cli.py`，严禁 `read_file` 读取 120KB 四份大台账**：
   - 查询现役/单题台账：`python scripts/ledger_cli.py status --active` 或 `python scripts/ledger_cli.py status --id <ID>`（`< 700 B` 单屏摘要）；
-  - 新立项入账 / 更新进展 / 止损结案：直接运行 `python scripts/ledger_cli.py register|update|stop ...`（内置 `.ledger.lock` 原子锁 + 无 BOM UTF-8 四表同步 + 自动跑 `lint_repo_hygiene.py`），**禁止任何执行对话用 `read_file` / `edit_file` 反复加载 `master_idea_ledger.json`、`MASTER_IDEA_LEDGER.md`、`IDEA_TAXONOMY_AND_AUDIT_INDEX.md`、`dashboard/idea_tags.json`**。
+  - 新立项入账 / 更新进展 / 止损结案：直接运行 `python scripts/ledger_cli.py register|update|stop ...`（内置 `.ledger.lock` 原子锁 + 无 BOM UTF-8 四表同步 + 自动跑 `lint_repo_hygiene.py`），**禁止任何执行对话用 `read_file` / `edit_file` 反复加载 `master_idea_ledger.json`、`MASTER_IDEA_LEDGER.md`、`IDEA_TAXONOMY_AND_AUDIT_INDEX.md`、`dashboard/idea_tags.json`**；
+  - **共享工作树 Git 安全硬禁令**：多代理并发工作树内**严禁执行 `git add -A`、`git stash`、`git reset --hard`、`git checkout -- .`**，仅允许对本人负责的具体文件显式 `git add -- <files>`。
 - **刀 ④：严禁对 `> 5 KB` 已存在文件用 `write_file(Overwrite=true)` 修 Bug + 强制复用公共统计底座 `tier1_harness.py`（砍昂贵 Output Token）**：
   - 凡修改已存在的 `> 5 KB` 实验脚本、分析代码或文档（修 Bug、改超参、补对照基线），**必须使用局部 `edit_file`**，**严禁调用 `write_file(Overwrite=true)` 将 30–50 KB 整份文件重新默写一遍**（节省 ~98% Output Token 且不污染历史上下文）；
   - 新建 Tier-1 / Tier-2 实验脚本时，直接引用公共统计评测底座 `experiments/common/tier1_harness.py`（远端单目录运行可同传该单文件 `import tier1_harness`）执行严格 FP32 锁、无重用 CRN 初始态生成（G6）、Exact McNemar 检验、按簇 Bootstrap 95% CI（G6/G29）、Holm-Bonferroni 校正（G11）、`G33` 单位坐标 RMS 正交基、`G27` 零效应校准、无 BOM 原子 JSON 落盘、`audit_manifest.json` 与置顶《冷水四问披露表》生成，禁止每轮重复手敲 30KB 统计样板代码；
@@ -126,5 +127,5 @@
 - **刀 ⑤：三源无损并发文献预拉取 `batch_novelty_fetch.py`（严禁缩减检索范围、严禁少读文件、严禁降级子代理模型）**：
   - **零质量妥协红线**：查重与调研**严禁减少查询条数、严禁削减对相关论文/代码文件的深度阅读、严禁将查重/审计子代理降级为小模型（保持默认 `Model="inherit"`）**；
   - **纯去机械冗余省 Token 流程**：在启动查重时，先把拟检索的全部关键词一次性传给 `python scripts/batch_novelty_fetch.py --out-dir experiments/<dir> --title "..." --abstract "..." --venues ICML,RSS,IROS,CoRL,ICRA --query "..." --query "..."`（不设条数上限），由本地 Python 并发直连 **官方 arXiv API + OpenAlex API + 本地 `P-Accept` 5.7 万篇真录用库**，自动跨查询无损去重并以 0 Output Token 将完整元数据与全文摘要直写 `<dir>/novelty_prefetched_candidates.json`（消灭手工默写 20–30KB `write_batch_*.py` 文献 JSON 的开销）；随后双路独立 `research` 子代理在该完整预取库基础上，继续不受限地执行 OpenReview / Workshop / 代码仓深度 `search_web` 与全文文件细读，并用 `python scripts/batch_novelty_fetch.py --verify-ids "id1,id2,..."` 单次批量完成 `G36` 官方标题与学科分类核验。
-- **刀 ⑥：零隐性唤醒广播 & 同回合多工具并行**：
-  - 规则升级、新工具上线或算力池变更一律静默写入 `AGENTS.md`（各对话下次自然醒来自动零成本注入），非紧急停卡/抢修**严禁群发纯知会型 `send_message` 唤醒休眠窗口空跑一轮百 KB 推理**；同一阶段无前后依赖的多文件读取或短命令检查必须合并在同一回合内并行调用。
+- **刀 ⑥：零隐性唤醒广播、禁空回执 & 同回合多工具并行**：
+  - 规则升级、新工具上线或算力池变更一律静默写入 `AGENTS.md`（各对话下次自然醒来自动零成本注入），非紧急停卡/抢修**严禁群发纯知会型 `send_message` 唤醒休眠窗口空跑一轮百 KB 推理**；收到单向治理通知时直接按规程执行，**严禁回传“收到”类空回执消息**；同一阶段无前后依赖的多文件读取或短命令检查必须合并在同一回合内并行调用。

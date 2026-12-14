@@ -190,22 +190,28 @@ def holm_bonferroni(p_values: dict[str, float]) -> dict[str, float]:
 
 def unit_rms_orthonormal_basis(raw_cols_d_by_k: np.ndarray, rank_tol: float = 1e-10) -> np.ndarray:
     """
-    构造满足门禁 G33 的『单位坐标 RMS 标准正交基』：
+    构造满足门禁 G33 的『Adam 步长同构单位坐标 RMS 正交基』(Q <- Q * sqrt(D / k))：
       1) 在 FP64 下执行 Thin-QR 得到列标准正交基 Q (||Q[:,j]||_2 = 1, Q^T Q = I_k)；
-      2) 乘以 sqrt(D) 使每列坐标均方根 RMS(Q[:,j]) == 1.0，从而在 Adam/AdamW 同数值 LR 下
-         与 D 维直接坐标微调保持每步参数空间有效步长同构（消除 sqrt(D/k) 倍步长饥饿）。
+      2) 乘以 sqrt(D / k)，使 k 维子空间 1 步 Adam 更新 (Delta_c = +-lr * 1_k) 在 D 维参数空间
+         产生的坐标均方根 RMS(Q_scaled @ Delta_c) == lr，与 D 维直接坐标微调严格 1.00x 步长同构
+         （消除 sqrt(D / k) 倍步长饥饿，且避免仅乘 sqrt(D) 导致 sqrt(k) 倍步长过冲）。
     返回 shape=(D, k), dtype=float32。
     """
     mat = np.asarray(raw_cols_d_by_k, dtype=np.float64)
     if mat.ndim != 2 or mat.shape[0] < mat.shape[1]:
         raise ValueError(f"期望 2D 矩阵 (D >= k)，实际收到 shape={mat.shape}")
-    d_dim, _ = mat.shape
+    d_dim, k_dim = mat.shape
+    if k_dim < 1:
+        raise ValueError(f"期望子空间维数 k >= 1，实际收到 shape={mat.shape}")
     q, r = np.linalg.qr(mat, mode="reduced")
     diag_r = np.abs(np.diag(r))
     if np.any(diag_r < rank_tol):
         raise ValueError(f"G33 QR basis rank-deficient: min|diag(R)|={diag_r.min():.3e} < {rank_tol}")
-    q_unit_rms = q * math.sqrt(float(d_dim))
+    q_unit_rms = q * math.sqrt(float(d_dim) / float(k_dim))
     return q_unit_rms.astype(np.float32)
+
+
+make_unit_rms_orthonormal_basis = unit_rms_orthonormal_basis
 
 
 def verify_g27_null_calibration(
@@ -550,8 +556,10 @@ def _self_test() -> int:
     specs = make_crn_episode_specs(["peg_insert", "door_open"], [7, 19], episodes_per_task_seed=15)
     assert len(specs) == 60
     q = unit_rms_orthonormal_basis(np.random.default_rng(0).standard_normal((1000, 5)))
-    col_rms = np.sqrt(np.mean(q.astype(np.float64) ** 2, axis=0))
-    assert np.allclose(col_rms, 1.0, atol=1e-5), f"RMS mismatch: {col_rms}"
+    q64 = q.astype(np.float64)
+    gram_err = float(np.max(np.abs((q64.T @ q64) / (1000.0 / 5.0) - np.eye(5))))
+    step_rms = float(np.sqrt(np.mean((q64 @ np.ones(5, dtype=np.float64)) ** 2)))
+    assert gram_err < 1e-5 and abs(step_rms - 1.0) < 1e-5, f"G33 parity mismatch: gram_err={gram_err}, step_rms={step_rms}"
 
     rng = np.random.default_rng(42)
     arms = {}
@@ -574,7 +582,7 @@ def _self_test() -> int:
     assert par_chk["arm_parity_verified"]
     g0_chk = evaluate_gate0_probe(0.82, {"sac_3lr": 0.50, "gru_ppo": 0.54, "pid_steelman": 0.48}, [0], [101, 202, 303])
     assert g0_chk["gate0_passed"] and g0_chk["verdict"] == "PASS_GATE0_GO_SINGLE_SEED_DUEL"
-    print(f"TIER1_HARNESS_SELFTEST_OK | dtype={fp['dtype']} | unit_rms={col_rms[0]:.4f} | delta_net={ev['delta_net_pp']:+.2f}pp | gate0={g0_chk['verdict']}")
+    print(f"TIER1_HARNESS_SELFTEST_OK | dtype={fp['dtype']} | g33_step_rms={step_rms:.4f} | delta_net={ev['delta_net_pp']:+.2f}pp | gate0={g0_chk['verdict']}")
     return 0
 
 
