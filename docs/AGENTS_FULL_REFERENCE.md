@@ -36,8 +36,8 @@
 - **上卡前 10 秒物理/协议自检硬断言（所有 3D `run_tier1.py` 强制调用 `tier1_harness` + `audit_preflight`）**：
   - 任何 3D `run_tier1.py` 入队或上卡前，**必须直接调用 `experiments/common/tier1_harness.py` 内置断言函数通过 10 秒自检**，未通过严禁入队或开跑：
     1. **`tier1_harness.assert_zero_t0_leakage(obs_by_regime, atol=1e-6)`**：实测核验 MuJoCo 软接触重力沉降、初始接触穿透反力、物体初始微偏移在 $t=0$ 与预探测窗口内绝对不向观测泄露隐变量标签或真实摩擦/刚度参数；
-    2. **`tier1_harness.assert_arm_parity(arm_configs)`**：逐臂核验所有强基线与 `Ours` 使用完全相同的可控自由度（`action_dim`）、动作限幅、观测维（`obs_dim`）、步数上限（`max_steps`）与反馈频率，**严禁给基线硬锁轴、降频或设置虚拟坐标障碍**；
-    3. **`python scripts/audit_preflight.py experiments/<dir>`（含自动 `G34` `.sh ↔ .py` 参数校验）**：自动静态比对 `.sh` 启动脚本与 `.py` `argparse` 默认超参（`max_steps`、`train_steps`、`num_iters`、`n_eval` 及严格 FP32 禁令），严禁 `.sh` 静默缩水步数或启用混合精度。
+    2. **`tier1_harness.assert_arm_parity(arm_configs)`**：逐臂核验所有强基线与 `Ours` 使用完全相同的可控自由度（`action_dim`）、动作限幅（`action_limit`）、观测维（`obs_dim`）、步数上限（`max_steps`）与反馈频率（`control_hz`），**严禁给基线硬锁轴、降频或设置虚拟坐标障碍**；
+    3. **`python -X utf8 scripts/audit_preflight.py --strict experiments/<dir>`（含自动 `G34` `.sh ↔ .py` 参数校验，`0 ERROR` 且代码/启动器 `G5/G6/G8/G34 WARN` 必须清零）**：自动静态比对 `.sh` 启动脚本与 `.py` `argparse` 默认超参（`max_steps`、`train_steps`、`num_iters`、`n_eval` 及严格 FP32 禁令），严禁 `.sh` 静默缩水步数或启用混合精度（`--strict` 确保尚无手稿的上卡前目录同样强制校验 `novelty_audit_log.json`）。
 - **禁用基准**：所有新任务、重跑与 Position 核心支柱**全面禁用 `RoboDojo`**，统一采用公开 3D 强基准（`MetaWorld-MT50`、`ManiSkill3`、`CALVIN`、`RoboTwin`、`LIBERO-10 / Pro / Plus / CF`、`RoboMimic`、`SimplerEnv`、`RLBench`）。
 
 ## 2. 先双路去壳查重，后建目录/花卡（Stage N0 / N1 / N2 · G14 / G15 / G18）
@@ -93,9 +93,9 @@
 
 - **每次上卡前、写稿前、提交台账前必跑**：
   ```bash
-  python scripts/audit_preflight.py experiments/<dir>                              # ERROR 必须清零；WARN 逐条在日志写明处置
-  python scripts/lint_repo_hygiene.py                                              # 封版前及 2026-12-16 后使用 --strict
-  python scripts/run_p_accept_gate.py search-peers experiments/<dir> --venue ICML  # Stage N0/写稿扫描内置 6,341 篇 ICML 2026 真录用同领域论文
+  python -X utf8 scripts/audit_preflight.py --strict experiments/<dir>             # ERROR 必须清零；WARN 逐条在日志写明处置
+  python -X utf8 scripts/lint_repo_hygiene.py --strict                             # 封版前及 2026-12-16 后强制 --strict
+  python -X utf8 scripts/run_p_accept_gate.py search-peers experiments/<dir> --venue ICML  # Stage N0/写稿扫描内置 6,341 篇 ICML 2026 真录用同领域论文
   ```
 - **写稿、同行锚定盲审与封版硬门槛（双核串联：先验真 G1–G30，再验同行站位 G31–G32）**：
   1. 落盘 `<dir>/audit_manifest.json`，所有头条数字附 `json_path` 与 `json_keys` 由脚本从原始 JSON 实算复核，且论文中每个协议常数（`max_steps`、`T`、分位数、seed、模型参数量）必须严格等于运行代码实际执行分支配置（G1/G2）；

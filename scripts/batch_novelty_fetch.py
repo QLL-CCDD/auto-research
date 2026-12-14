@@ -394,7 +394,7 @@ def main() -> int:
     ap.add_argument("--out-dir", default="", help="输出目录（自动写 novelty_prefetched_candidates.json）")
     ap.add_argument("--out-json", default="", help="自定义输出 JSON 路径")
     ap.add_argument("--verify-ids", default="", help="逗号分隔的 arXiv ID 列表，执行单次批量 G36 官方 API 核验")
-    ap.add_argument("--print-top", type=int, default=20, help="终端打印前 N 条高重合摘要索引（磁盘 JSON 始终保存 100% 全量）")
+    ap.add_argument("--print-top", type=int, default=20, help="终端打印前 N 条高重合摘要索引（磁盘 JSON 始终保存 100%% 全量）")
     args = ap.parse_args()
 
     if args.verify_ids:

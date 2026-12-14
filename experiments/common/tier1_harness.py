@@ -475,6 +475,8 @@ def assert_arm_parity(
             if not eq:
                 raise AssertionError(f"[arm_parity BLOCKED] 实验臂不对称 '{k}': {ref_name}={ref_val!r} vs {a}={v!r}")
         checked[k] = ref_val
+    if not checked:
+        raise ValueError(f"[arm_parity BLOCKED] 未匹配到任何校验键 {required_equal_keys}，请核对 arm_configs 字段名")
     return {"arm_parity_verified": True, "arms_checked": arms, "matched_fields": checked}
 
 
@@ -492,6 +494,8 @@ def evaluate_gate0_probe(
     """Gate-0 现象先行与 3D 强基线天花板探针标准化门禁校验（防地板死区、防无余量假痛点、防探针/正式种子重叠）。"""
     if not baseline_srs:
         raise ValueError("evaluate_gate0_probe 必须提供至少 1 个满配强基线实测结果")
+    if not (0.0 <= float(oracle_or_nominal_sr) <= 1.0) or any(not (0.0 <= float(v) <= 1.0) for v in baseline_srs.values()):
+        raise ValueError("evaluate_gate0_probe 的成功率参数必须使用 [0.0, 1.0] 比例量纲（例如 0.65 而非 65.0）")
     overlap_seeds = sorted(set(probe_seeds) & set(tier1_holdout_seeds))
     if overlap_seeds:
         raise AssertionError(f"[Gate-0 G5 BLOCKED] probe_seeds 与正式 Tier-1 盲测 seeds 存在重叠: {overlap_seeds}")
@@ -582,6 +586,15 @@ def _self_test() -> int:
     assert par_chk["arm_parity_verified"]
     g0_chk = evaluate_gate0_probe(0.82, {"sac_3lr": 0.50, "gru_ppo": 0.54, "pid_steelman": 0.48}, [0], [101, 202, 303])
     assert g0_chk["gate0_passed"] and g0_chk["verdict"] == "PASS_GATE0_GO_SINGLE_SEED_DUEL"
+    for bad_fn in (
+        lambda: assert_arm_parity({"a": {"wrong_key": 1}, "b": {"wrong_key": 2}}),
+        lambda: evaluate_gate0_probe(65.0, {"sac": 50.0}, [0], [101]),
+    ):
+        try:
+            bad_fn()
+            raise AssertionError("Expected ValueError guard did not trigger")
+        except ValueError:
+            pass
     print(f"TIER1_HARNESS_SELFTEST_OK | dtype={fp['dtype']} | g33_step_rms={step_rms:.4f} | delta_net={ev['delta_net_pp']:+.2f}pp | gate0={g0_chk['verdict']}")
     return 0
 

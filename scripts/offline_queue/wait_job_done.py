@@ -33,9 +33,11 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CACHE_FILE = HERE / "l40s_queue_cache.json"
-LOCK_FILE = HERE / ".l40s_cache.lock"
-FAST_JUMP_FILE = HERE / ".fast_jump_host.txt"
+SHARED_STATE_DIR = Path(r"C:\Users\33539\Desktop\auto\offline-queue")
+STATE_DIR = SHARED_STATE_DIR if SHARED_STATE_DIR.is_dir() else HERE
+CACHE_FILE = STATE_DIR / "l40s_queue_cache.json"
+LOCK_FILE = STATE_DIR / ".l40s_cache.lock"
+FAST_JUMP_FILE = STATE_DIR / ".fast_jump_host.txt"
 
 L40S_HOST = "t4n1a4g6-nsbv231r.ah02restapi.gpufree.cn"
 L40S_PORT = "30022"
