@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,63 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_P_ACCEPT_ROOT = ROOT.parent / "P-Accept"
+LOW_SIM_THRESHOLD = 0.20
+POSITION_TITLE_RX = re.compile(r"(?:^|\b)position\s*:|\bposition\s+paper\b", re.I)
+BENCH_META_TITLE_RX = re.compile(r"\b(?:benchmark(?:ing)?|meta[- ]audit|evaluation\s+protocol|evalcard|leaderboard)\b", re.I)
+
+
+def detect_manuscript_track(cand: Path, idea_dir: Path | None, requested_track: str = "auto") -> str:
+    req = (requested_track or "auto").strip().lower()
+    if req in ("position", "main"):
+        return req
+    path_blob = f"{cand.as_posix()} {idea_dir.as_posix() if idea_dir else ''}".lower()
+    if "position" in path_blob:
+        return "position"
+    for probe in (cand if cand.suffix.lower() in (".tex", ".md") else cand.with_name("main.tex"),):
+        if probe.is_file():
+            head = probe.read_text(encoding="utf-8", errors="replace")[:4000]
+            if POSITION_TITLE_RX.search(head):
+                return "position"
+    return "main"
+
+
+def audit_g40_anchor_track_and_sim(
+    track: str,
+    anchor_titles: list[str],
+    mean_sim: float | None,
+    k_target: int = 10,
+) -> dict:
+    total = len(anchor_titles)
+    pos_cnt = sum(1 for t in anchor_titles if POSITION_TITLE_RX.search(t))
+    bench_or_pos_cnt = sum(1 for t in anchor_titles if POSITION_TITLE_RX.search(t) or BENCH_META_TITLE_RX.search(t))
+    same_track_cnt = pos_cnt if track == "position" else (total - pos_cnt)
+    same_track_ratio = (same_track_cnt / total) if total > 0 else None
+    low_sim = (mean_sim is not None) and (float(mean_sim) < LOW_SIM_THRESHOLD)
+    min_pos_needed = min(5, max(1, k_target // 2))
+    cross_track_mismatch = (track == "position") and (total > 0) and (pos_cnt < min_pos_needed)
+    warns: list[str] = []
+    if low_sim:
+        warns.append(
+            f"[G40 WARN — LOW SIMILARITY INFLATION] mean_sim={float(mean_sim):.3f} < {LOW_SIM_THRESHOLD:.2f}: "
+            "anchor pool is weakly matched to manuscript topic; raw P(Accept) risks +10~15 pp upward inflation!"
+        )
+    if cross_track_mismatch:
+        warns.append(
+            f"[G40 WARN — CROSS-TRACK ANCHOR MISMATCH] track='position' but only {pos_cnt}/{total} explicit Position anchors "
+            f"(+{bench_or_pos_cnt - pos_cnt} benchmark/eval papers; required >={min_pos_needed} Position anchors): "
+            "Main-Track technical anchors cause severe Position P(Accept) inflation (PR #5 BENCH-04 71.6% post-mortem)!"
+        )
+    return {
+        "track": track,
+        "anchors_inspected": total,
+        "explicit_position_anchors": pos_cnt,
+        "position_or_benchmark_anchors": bench_or_pos_cnt,
+        "same_track_ratio": round(same_track_ratio, 3) if same_track_ratio is not None else None,
+        "mean_topic_similarity": round(float(mean_sim), 4) if mean_sim is not None else None,
+        "low_similarity_warning": bool(low_sim),
+        "cross_track_warning": bool(cross_track_mismatch),
+        "warnings": warns,
+    }
 
 
 def find_p_accept_exe() -> Path:
@@ -153,7 +211,40 @@ def cmd_search_peers(args: argparse.Namespace, exe: Path, extra: list[str]) -> i
         ]
         if args.download_dir:
             cmd.extend(["--download-dir", str(args.download_dir), "--k", str(args.k)])
-        return subprocess.call(cmd, env=env)
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if proc.stdout:
+            sys.stdout.write(proc.stdout)
+        if proc.stderr:
+            sys.stderr.write(proc.stderr)
+        if proc.returncode != 0:
+            return proc.returncode
+
+        item_rx = re.compile(r"^\s*\d+\s+([0-9.]+)\s+\S+\s+(.+)$")
+        sims: list[float] = []
+        titles: list[str] = []
+        for ln in (proc.stdout or "").splitlines():
+            m = item_rx.match(ln)
+            if m:
+                sims.append(float(m.group(1)))
+                titles.append(m.group(2).strip())
+        if titles:
+            k_slice = max(1, min(len(titles), int(args.k)))
+            mean_k_sim = sum(sims[:k_slice]) / k_slice
+            eff_track = detect_manuscript_track(
+                Path(args.target) if args.target else cand_arg,
+                None,
+                getattr(args, "track", "auto"),
+            )
+            g40 = audit_g40_anchor_track_and_sim(eff_track, titles[:k_slice], mean_k_sim, k_target=int(args.k))
+            print(
+                f"[G40 Peer-Pool Audit] track={eff_track} | top-{k_slice} mean_sim={mean_k_sim:.3f} | "
+                f"position_anchors={g40['explicit_position_anchors']}/{k_slice} (pos+bench={g40['position_or_benchmark_anchors']}/{k_slice})"
+            )
+            for w in g40["warnings"]:
+                print(w, file=sys.stderr)
+            if getattr(args, "strict_track", False) and (g40["cross_track_warning"] or g40["low_similarity_warning"]):
+                return 3
+        return 0
     finally:
         if tmp_md and tmp_md.exists():
             tmp_md.unlink(missing_ok=True)
@@ -222,11 +313,37 @@ def cmd_evaluate(args: argparse.Namespace, exe: Path, extra: list[str]) -> int:
                 file=sys.stderr,
             )
             return 2
+
+        eff_track = detect_manuscript_track(cand, idea_dir, getattr(args, "track", "auto"))
+        raw_mean_sim = receipt.get("mean_topic_similarity")
+        mean_sim = float(raw_mean_sim) if raw_mean_sim is not None else None
+        anchor_titles: list[str] = []
+        for key in ("references", "peers", "anchors", "reference_papers"):
+            arr = payload.get(key) or receipt.get(key)
+            if isinstance(arr, list):
+                for item in arr:
+                    if isinstance(item, dict) and item.get("title"):
+                        anchor_titles.append(str(item["title"]))
+                    elif isinstance(item, str):
+                        anchor_titles.append(item)
+                if anchor_titles:
+                    break
+        if not anchor_titles and refs_dir.is_dir():
+            anchor_titles = [p.stem.replace("_", " ") for p in sorted(refs_dir.glob("*.pdf"))]
+
+        g40 = audit_g40_anchor_track_and_sim(eff_track, anchor_titles, mean_sim, k_target=int(args.k))
+        payload["g40_track_audit"] = g40
+        out_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
         print(
-            f"[G31 PASS] {receipt.get('status_label')} | K={receipt.get('k_refs')} | "
-            f"M={receipt.get('permutations')} | mean_sim={receipt.get('mean_topic_similarity')} | "
-            f"report={out_pdf}"
+            f"[G31 PASS] {receipt.get('status_label')} | track={eff_track} | K={receipt.get('k_refs')} | "
+            f"M={receipt.get('permutations')} | mean_sim={mean_sim} | "
+            f"pos_anchors={g40['explicit_position_anchors']}/{g40['anchors_inspected']} | report={out_pdf}"
         )
+        for w in g40["warnings"]:
+            print(w, file=sys.stderr)
+        if getattr(args, "strict_track", False) and (g40["cross_track_warning"] or g40["low_similarity_warning"]):
+            return 3
     return 0
 
 
@@ -245,8 +362,10 @@ def main() -> int:
     sp.add_argument("--top", type=int, default=15)
     sp.add_argument("--download-dir", help="Optional folder to download top-K verified open-access PDFs")
     sp.add_argument("--k", type=int, default=10)
+    sp.add_argument("--track", default="auto", choices=("auto", "main", "position"), help="G40 track anchor parity check")
+    sp.add_argument("--strict-track", action="store_true", help="Exit 3 on G40 cross-track mismatch or mean_sim < 0.20")
 
-    ev = sub.add_parser("evaluate", help="Run audit_preflight (G1-G30) then P-Accept blind evaluation (G31)")
+    ev = sub.add_parser("evaluate", help="Run audit_preflight (G1-G41) then P-Accept blind evaluation (G31/G40)")
     ev.add_argument("target", help="Experiment dir (e.g. experiments/w207_rl_anatomy) or manuscript PDF/MD")
     ev.add_argument("--venue", default="ICML")
     ev.add_argument("--year", type=int, default=2027)
@@ -254,6 +373,8 @@ def main() -> int:
     ev.add_argument("--permutations", type=int, default=3)
     ev.add_argument("--model", default="auto")
     ev.add_argument("--lang", default="zh", choices=("zh", "en"))
+    ev.add_argument("--track", default="auto", choices=("auto", "main", "position"), help="G40 track anchor parity check")
+    ev.add_argument("--strict-track", action="store_true", help="Exit 3 on G40 cross-track mismatch or mean_sim < 0.20")
     ev.add_argument("--refs-dir", help="Directory for prior-year reference PDFs")
     ev.add_argument("--out-dir", help="Output folder for PDF/MD/JSON review report")
     ev.add_argument("--skip-preflight", action="store_true", help="Skip audit_preflight.py check (diagnostic only)")

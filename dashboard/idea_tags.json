@@ -1,6 +1,6 @@
 {
   "version": "4.0",
-  "updated_at": "2026-12-14 18:53 CST",
+  "updated_at": "2026-12-15 03:38 CST",
   "categories": [
     {
       "id": "noise_flow",
@@ -9,7 +9,7 @@
       "icon": "🌀",
       "tone": "indigo",
       "desc": "Flow Matching / Diffusion 潜噪声几何、少步去噪、速度场/流形法向恢复力、跨形态幽灵维、探索噪声与先验初始化",
-      "survival_rate": "1/20 active (5.0%, L5=0)",
+      "survival_rate": "2/21 active (9.5%, L5=0)",
       "risk_zone": "🟡 Active Rework/Staged"
     },
     {
@@ -39,7 +39,7 @@
       "icon": "🤏",
       "tone": "gold",
       "desc": "精密接触物理、无传感器触觉回声、PD/阻抗刚度共振、不可逆悬崖安全边界、双臂相位协同与反面示范",
-      "survival_rate": "3/25 active (12.0%, L5=0)",
+      "survival_rate": "5/32 active (15.6%, L5=0)",
       "risk_zone": "🟠 1 RSS/IROS Reserve (REF-07)"
     },
     {
@@ -49,7 +49,7 @@
       "icon": "🛡️",
       "tone": "emerald",
       "desc": "评测基准与统计打假、离线/仿真/世界模型评估器排序反转与法医审计、统计覆盖率有效性底线、共形安全证书与失败预警",
-      "survival_rate": "2/15 active (13.3%, L5=1)",
+      "survival_rate": "3/17 active (17.6%, L5=0)",
       "risk_zone": "🟡 Active Rework/Staged"
     },
     {
@@ -59,7 +59,7 @@
       "icon": "🧠",
       "tone": "plum",
       "desc": "桌面外部显存 (Workspace-as-RAM)、分钟级长上下文记忆、多阶段相位状态保持与跨回合技能库复用",
-      "survival_rate": "1/4 active (25.0%, L5=0)",
+      "survival_rate": "0/4 active (0.0%, L5=0)",
       "risk_zone": "🟠 1 NV2 Staged (NV2-01)"
     },
     {
@@ -812,7 +812,7 @@
         "红队重构",
         "L3合并唯一Position"
       ],
-      "evidence_tier": "L5",
+      "evidence_tier": "L3_REWORK",
       "paradigm_type": "T3_FORENSIC_POSITION",
       "failure_code": "RED_TEAM_REWORK"
     },
@@ -1276,9 +1276,9 @@
         "Zero-Shot-OOD",
         "Geometric-Cancellation"
       ],
-      "evidence_tier": "L1_STAGED",
+      "evidence_tier": "L0",
       "paradigm_type": "POMDP Active Probing / Object-Centric Bayes Filter RL",
-      "failure_code": "NONE"
+      "failure_code": "EM_3D_CONTACT_OVERCONFIDENCE"
     },
     "NV5-04": {
       "primary": "contact_ctrl",
@@ -1303,9 +1303,9 @@
       "keywords": [
         "PlayBank-SAC (Rate-Indep"
       ],
-      "evidence_tier": "L1_RUNNING",
+      "evidence_tier": "L0",
       "paradigm_type": "T1_THEORY_ZERO_TRAIN",
-      "failure_code": "NONE"
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
     },
     "NV4-11": {
       "primary": "eval_safety",
@@ -1314,6 +1314,139 @@
       ],
       "keywords": [
         "TC-BP: Moreau Tangent-Co"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "FALSIFIED_STOPPED"
+    },
+    "NV1-54": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "闭链双臂非对称粘滑与延迟下内力零空间相位互锁在线"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO1_TRIVIAL_BEATEN"
+    },
+    "NV6-01": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "闭式接触互补各向异性动作流在线RL (NV6-C"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "PHYSICS_FALSIFIED_PRE_GPU"
+    },
+    "NV7-01": {
+      "primary": "eval_safety",
+      "secondary": [
+        "contact_ctrl",
+        "rua_agent"
+      ],
+      "keywords": [
+        "mujoco",
+        "mjcf_repair",
+        "physics_benchmark",
+        "declarative_gap",
+        "rlvr"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "executable_physics_benchmark_and_rlvr",
+      "failure_code": "NONE"
+    },
+    "NV8-01": {
+      "primary": "noise_flow",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "DSAL",
+        "action-chunking",
+        "asynchronous",
+        "Hermite",
+        "RoboMimic"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "1-Step Continuous-Time Action Head",
+      "failure_code": "NONE"
+    },
+    "NV4-12": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "BPW-CBF: Irrevocable Bli"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "FALSIFIED_STOPPED"
+    },
+    "NV1-55": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "3D接触模态跃迁下摩擦锥法向混叠与刚度跳变的李雅"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO1_TRIVIAL_BEATEN"
+    },
+    "NV1-56": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "7-DoF受限铰接接触相变与力限变阻抗在线RL"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "NONE"
+    },
+    "NV5-06": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "thermal-cbf",
+        "calorimetry",
+        "stance-gating",
+        "actuator-derating",
+        "legged-locomotion"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "NONE"
+    },
+    "NV9-01": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "noise_flow"
+      ],
+      "keywords": [
+        "DSAL",
+        "Moreau",
+        "接触相变",
+        "一步连续动作",
+        "各向异性半群"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "NONE"
+    },
+    "NV4-13": {
+      "primary": "eval_safety",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "control barrier function",
+        "right-censored saturation",
+        "braking envelope",
+        "unknown friction",
+        "safe control"
       ],
       "evidence_tier": "L1_STAGED",
       "paradigm_type": "T1_THEORY_ZERO_TRAIN",

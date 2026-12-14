@@ -464,11 +464,31 @@ def cmd_update(args: argparse.Namespace) -> int:
             print(f"ERROR: 未找到 ID '{iid}'", file=sys.stderr)
             return 1
 
+        if args.unseal and not args.level:
+            args.level = "L3_REWORK"
+            if not args.status:
+                args.status = "L3_REWORK"
+
         if args.level:
             idea_obj["evidence_level"] = args.level
         if args.status:
             idea_obj["status"] = args.status
             idea_obj["sac_status"] = args.status
+
+        vault = ledger.get("sealed_vault", [])
+        in_vault = any(v.get("id") == iid for v in vault)
+        cur_lvl_up = str(idea_obj.get("evidence_level", "")).upper()
+        if args.unseal and cur_lvl_up.startswith("L5"):
+            print(f"ERROR: --unseal 需要目标等级离开 L5*（当前仍为 {idea_obj.get('evidence_level')}）", file=sys.stderr)
+            return 2
+        if in_vault and not cur_lvl_up.startswith("L5"):
+            if not args.unseal:
+                print(
+                    f"ERROR: ID '{iid}' 当前位于 sealed_vault 中；降级离开 L5* 必须显式传入 --unseal 确认解封",
+                    file=sys.stderr,
+                )
+                return 2
+            ledger["sealed_vault"] = [v for v in vault if v.get("id") != iid]
         if args.verdict:
             idea_obj["verdict"] = args.verdict
             idea_obj["sac_verdict"] = args.verdict
@@ -809,6 +829,7 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--venue", default="")
     pu.add_argument("--add-artifact", default="")
     pu.add_argument("--failure-code", default="")
+    pu.add_argument("--unseal", action="store_true", help="解封 L5 条目：当等级离开 L5* 时自动从 sealed_vault 移除")
     pu.add_argument("--full-lint", action="store_true", help="强制跑全仓慢速完整 lint")
     pu.set_defaults(func=cmd_update)
 

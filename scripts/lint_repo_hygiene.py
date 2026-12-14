@@ -403,27 +403,39 @@ def check_red_team_kill_notes(ledger: dict) -> list[str]:
     return errs
 
 
-NOVELTY_REQUIRED_STATUSES = {"RED_TEAM_REWORK_MAIN", "RED_TEAM_MERGE_POSITION", "L1_STAGED", "PILOT_PASS_ACTIVE",
-                             "STAGED_OFFLINE_PREP", "CODING_TIER1_AUDIT_PENDING"}
+NOVELTY_REQUIRED_STATUSES = {
+    "ACTIVE", "IN_PROGRESS", "L3_REWORK", "SALVAGE_TO_ROBOTICS",
+    "RED_TEAM_REWORK_MAIN", "RED_TEAM_MERGE_POSITION", "L1_STAGED",
+    "L2_PILOT_PASS", "L4_REDTEAM_HOLD", "L5_SEALED",
+    "PILOT_PASS_ACTIVE", "STAGED_OFFLINE_PREP", "CODING_TIER1_AUDIT_PENDING",
+}
+INACTIVE_STATUSES = {"FROZEN_RESERVE", "FALSIFIED_STOPPED", "RED_TEAM_KILLED", "MERGED_INTO_BENCH04"}
 # Grace period for ideas that predate PLAYBOOK v4.0: missing logs are warnings until this date, errors after.
 NOVELTY_GRACE_UNTIL = "2026-12-16"
 
 
 def check_novelty_and_manifest(ledger: dict) -> tuple[list[str], list[str]]:
-    """Check 10/11 (v4.0, PLAYBOOK §14 / NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md):
+    """Check 10/11 (v4.0/v4.2, PLAYBOOK §14 / RED_TEAM_AUDIT_GATES G14-G41):
     every active idea dir needs a valid dual-searcher novelty_audit_log.json (Check 10) and an audit_manifest.json
     whose headline numbers recompute from result JSON and clear the explosive-gain / saturated-benchmark guards
-    (Check 11). Logic is shared with scripts/audit_preflight.py. Invalid existing files are errors; missing files
-    are warnings until NOVELTY_GRACE_UNTIL (or always errors with --strict)."""
+    (Check 11). G40: L4+/L5/sealed_vault or --strict dirs with manuscript_*/main.tex MUST have novelty stage in
+    {'freeze', 'pre_deadline'}."""
     import datetime as _dt
     sys.path.insert(0, str(ROOT / "scripts"))
     import audit_preflight as ap  # noqa: E402
 
     errs, warns = [], []
-    grace = _dt.date.today() <= _dt.date.fromisoformat(NOVELTY_GRACE_UNTIL) and "--strict" not in sys.argv
+    strict_cli = "--strict" in sys.argv
+    grace = _dt.date.today() <= _dt.date.fromisoformat(NOVELTY_GRACE_UNTIL) and not strict_cli
+    vault_ids = {v.get("id") for v in ledger.get("sealed_vault", [])}
     for it in ledger.get("ideas", []):
         lvl = str(it.get("evidence_level", "")).upper()
-        if it.get("status") not in NOVELTY_REQUIRED_STATUSES and not lvl.startswith(("L3", "L4", "L5")):
+        st = str(it.get("status", "")).strip()
+        in_vault = it.get("id") in vault_ids
+        is_req = (st in NOVELTY_REQUIRED_STATUSES) or in_vault or (
+            lvl.startswith(("L2", "L3", "L4", "L5")) and st not in INACTIVE_STATUSES
+        )
+        if not is_req:
             continue
         declared = _declared_idea_dirs(it)
         if not declared:
@@ -436,7 +448,9 @@ def check_novelty_and_manifest(ledger: dict) -> tuple[list[str], list[str]]:
                 (warns if grace else errs).append(msg)
                 continue
             r = ap.Report(d)
-            ap.check_novelty(ROOT / d, r, required=True)
+            has_ms = bool(ap.manuscript_dirs(ROOT / d))
+            req_freeze = lvl.startswith(("L4", "L5")) or in_vault or (strict_cli and has_ms)
+            ap.check_novelty(ROOT / d, r, required=True, require_freeze_stage=req_freeze, has_manuscript=has_ms)
             ap.check_manifest(ROOT / d, r, required=True)
             for e in r.errors:
                 missing = "has no novelty_audit_log.json" in e or "has no audit_manifest.json" in e

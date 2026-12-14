@@ -30,8 +30,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "docs" / "ideas" / "master_idea_ledger.json"
-ACTIVE_STATUSES = {"RED_TEAM_REWORK_MAIN", "RED_TEAM_MERGE_POSITION", "L1_STAGED", "PILOT_PASS_ACTIVE",
-                   "STAGED_OFFLINE_PREP", "CODING_TIER1_AUDIT_PENDING"}
+ACTIVE_STATUSES = {
+    "ACTIVE", "IN_PROGRESS", "L3_REWORK", "SALVAGE_TO_ROBOTICS",
+    "RED_TEAM_REWORK_MAIN", "RED_TEAM_MERGE_POSITION", "L1_STAGED",
+    "L2_PILOT_PASS", "L4_REDTEAM_HOLD", "L5_SEALED",
+    "PILOT_PASS_ACTIVE", "STAGED_OFFLINE_PREP", "CODING_TIER1_AUDIT_PENDING",
+}
+INACTIVE_STATUSES = {"FROZEN_RESERVE", "FALSIFIED_STOPPED", "RED_TEAM_KILLED", "MERGED_INTO_BENCH04"}
 
 # thresholds — keep in sync with docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md §2–§4
 EXPLOSIVE_DELTA_PP = 20.0
@@ -71,6 +76,7 @@ NUMWORD = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 BOOL_FLAG_RX = re.compile(r"(match|passed|_ok$|exact|verified|consistent|identical)", re.I)
 STEPCAP_TEX_RX = re.compile(r"(?:max[_\\ ]*steps|step caps?|horizon|\$?T\s*=\s*)\D{0,40}?(\d{2,4})", re.I)
 TIMES_DASH_RX = re.compile(r"(?<!\{)\\times(?!\})\s*(?:\\text\{--\}|--)")
+DOUBLE_COUNT_CLAIM_RX = re.compile(r"\bnot\s+double[- ]count(?:ing|ed)?\b", re.I)
 
 
 class Report:
@@ -187,6 +193,8 @@ def check_manuscript(mdir: Path, r: Report):
         td_hits = TIMES_DASH_RX.findall(t)
         if td_hits:
             r.w("G41", f"{rel(tex)} has {len(td_hits)} unbraced \\times\\text{{--}} range(s) that render like multiplication by a negative number — brace as {{\\times}}\\text{{--}}")
+        if DOUBLE_COUNT_CLAIM_RX.search(t):
+            r.w("G39", f"{rel(tex)} claims 'not double counting' — verify headline denominator uses independent real outcome tables M_ind rather than nested/shared slices")
     if not pdf.exists():
         return
     info, pages, page_txt, raw_pages, backend = pdf_text(pdf)
@@ -379,8 +387,51 @@ def check_manifest(idir: Path, r: Report, required: bool):
             r.w("G6", f"{rel(mp)} '{name}': n={n} but only {uniq} unique initial states — report effective n, cluster CIs")
 
 
-# ---------------------------------------------------------------- novelty_audit_log.json (G14/G18)
-def check_novelty(idir: Path, r: Report, required: bool):
+# ---------------------------------------------------------------- novelty_audit_log.json (G14/G15/G18/G40) & public data (G38)
+G38_REQUIRED_PROVENANCE_KEYS = ("source_arxiv_id", "is_authors_primary_method", "n_real_provenance")
+
+
+def check_public_data_provenance(idir: Path, r: Report):
+    dp_dir = idir / "data_public"
+    if not dp_dir.is_dir():
+        return
+    for js in sorted(dp_dir.rglob("*.json")):
+        txt = js.read_text(encoding="utf-8", errors="replace")
+        missing = [k for k in G38_REQUIRED_PROVENANCE_KEYS if f'"{k}"' not in txt]
+        if missing:
+            r.w(
+                "G38",
+                f"{rel(js)} lacks primary-source provenance keys {missing} — verify against official arXiv e-print .tex and disclose non-primary metrics",
+            )
+
+
+def _ledger_freeze_lock_reason(idir: Path) -> str:
+    if not LEDGER.is_file():
+        return ""
+    try:
+        d = json.loads(LEDGER.read_text(encoding="utf-8"))
+    except Exception:
+        return ""
+    target_rel = rel(idir).rstrip("/")
+    vault_ids = {v.get("id") for v in d.get("sealed_vault", [])}
+    for v in d.get("sealed_vault", []):
+        for k in ("dir", "pdf_path", "tex_path"):
+            val = str(v.get(k) or "").replace("\\", "/")
+            if val and val.startswith(target_rel + "/"):
+                return f"sealed_vault entry {v.get('id')}"
+    for it in d.get("ideas", []):
+        lvl = str(it.get("evidence_level") or "").upper()
+        in_vault = it.get("id") in vault_ids
+        if not (lvl.startswith(("L4", "L5")) or in_vault):
+            continue
+        for a in it.get("artifacts", []):
+            ac = str(a).replace("\\", "/").rstrip("/")
+            if ac == target_rel or ac.startswith(target_rel + "/"):
+                return f"ledger {it.get('id')} at {lvl}" + (" (sealed_vault)" if in_vault else "")
+    return ""
+
+
+def check_novelty(idir: Path, r: Report, required: bool, require_freeze_stage: bool = False, has_manuscript: bool = False):
     lp = idir / "novelty_audit_log.json"
     if not lp.exists():
         (r.e if required else r.w)("G18", f"{rel(idir)} has no novelty_audit_log.json (dual-path collision search, protocol §1)")
@@ -392,14 +443,20 @@ def check_novelty(idir: Path, r: Report, required: bool):
         return
     entries = raw if isinstance(raw, list) else raw.get("entries", [raw])
     last = entries[-1] if entries else {}
-    if last.get("stage") not in ("ideation", "gateA", "freeze", "pre_deadline"):
-        r.e("G18", f"{rel(lp)} invalid stage {last.get('stage')!r}")
+    cur_stage = last.get("stage")
+    if cur_stage not in ("ideation", "gateA", "freeze", "pre_deadline"):
+        r.e("G18", f"{rel(lp)} invalid stage {cur_stage!r}")
+    freeze_reason = _ledger_freeze_lock_reason(idir) or ("--strict with manuscript_*/main.tex" if require_freeze_stage else "")
+    if freeze_reason and cur_stage not in ("freeze", "pre_deadline"):
+        r.e("G40", f"{rel(lp)} stage is {cur_stage!r} — MUST be 'freeze' or 'pre_deadline' for {freeze_reason}")
+    elif has_manuscript and cur_stage not in ("freeze", "pre_deadline"):
+        r.w("G40", f"{rel(lp)} stage is {cur_stage!r} while manuscript_*/main.tex exists — must refresh to 'freeze' or 'pre_deadline' before sealing (--strict blocks)")
     try:
         age = (dt.date.today() - dt.date.fromisoformat(str(last.get("date"))[:10])).days
     except Exception:
         age = 10**6
     if age > NOVELTY_MAX_AGE_DAYS:
-        (r.e if last.get("stage") in ("freeze", "pre_deadline") else r.w)("G14", f"{rel(lp)} last search is {age} days old")
+        (r.e if (cur_stage in ("freeze", "pre_deadline") or bool(freeze_reason)) else r.w)("G14", f"{rel(lp)} last search is {age} days old")
     s = last.get("searchers", [])
     nq = sum(len(x.get("queries", [])) for x in s)
     if len(s) < NOVELTY_MIN_SEARCHERS or nq < NOVELTY_MIN_QUERIES:
@@ -433,19 +490,36 @@ def audit_dir(idir: Path, strict: bool) -> Report:
         check_manuscript(md, r)
     check_code(idir, r)
     check_shell_wrappers(idir, r)
+    check_public_data_provenance(idir, r)
     check_results(idir, r, [md / "main.tex" for md in mdirs if (md / "main.tex").exists()])
     check_manifest(idir, r, required=strict or bool(mdirs))
-    check_novelty(idir, r, required=strict or bool(mdirs))
+    check_novelty(
+        idir,
+        r,
+        required=strict or bool(mdirs),
+        require_freeze_stage=bool(strict and mdirs),
+        has_manuscript=bool(mdirs),
+    )
     return r
+
+
+def is_active_idea_entry(it: dict) -> bool:
+    st = str(it.get("status") or "").strip()
+    lvl = str(it.get("evidence_level") or "").upper().strip()
+    if st in ACTIVE_STATUSES:
+        return True
+    if lvl.startswith(("L2", "L3", "L4", "L5")) and st not in INACTIVE_STATUSES:
+        return True
+    return False
 
 
 def active_dirs() -> list[Path]:
     d = json.loads(LEDGER.read_text(encoding="utf-8"))
     out = []
     for it in d.get("ideas", []):
-        if it.get("status") in ACTIVE_STATUSES:
+        if is_active_idea_entry(it):
             for a in it.get("artifacts", []):
-                parts = str(a).split("/")
+                parts = str(a).replace("\\", "/").split("/")
                 if len(parts) >= 2 and parts[0] in ("experiments", "ideas") and (ROOT / parts[0] / parts[1]).is_dir():
                     p = ROOT / parts[0] / parts[1]
                     if p not in out:

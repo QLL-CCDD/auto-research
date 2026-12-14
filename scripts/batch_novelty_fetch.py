@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import itertools
 import json
 import os
 import re
@@ -389,6 +390,43 @@ def deduplicate_candidates(raw_items: list[dict[str, Any]]) -> list[dict[str, An
     return merged_list
 
 
+def generate_q5_corpus_triplet_queries(
+    benchmarks: list[str],
+    domain_term: str = "evaluation",
+    max_triplets: int = 12,
+) -> list[str]:
+    """门禁 G40 (Q5 · 被审语料/数据集三元组共现指纹查重)：
+    针对元审计、基准对比或多基准论文（如同时覆盖 WorldGym, SIMPLER, Ctrl-World），自动枚举 3-数据集共现查询，
+    防止仅搜抽象概念词而漏检同期使用相同基准组合的新上线论文（如 PR #5 漏检 Viola 2611.41627）。
+    """
+    cleaned: list[str] = []
+    for b in benchmarks:
+        s = b.strip().strip("\"'")
+        if s and s.lower() not in {x.lower() for x in cleaned}:
+            cleaned.append(s)
+    if len(cleaned) < 2:
+        return []
+    term = (domain_term or "").strip()
+    if len(cleaned) == 2:
+        q = f'"{cleaned[0]}" "{cleaned[1]}"' + (f" {term}" if term else "")
+        return [q]
+
+    all_combos = list(itertools.combinations(cleaned, 3))
+    # 均匀覆盖全部输入基准（若 C(N,3) > max_triplets，按步长抽样并确保每个基准至少出场）
+    if len(all_combos) <= max_triplets:
+        chosen = all_combos
+    else:
+        step = max(1, len(all_combos) // max_triplets)
+        chosen = all_combos[::step][:max_triplets]
+
+    out: list[str] = []
+    for a, b, c in chosen:
+        out.append(f'"{a}" "{b}" "{c}"')
+        if term and len(chosen) <= 4:
+            out.append(f'"{a}" "{b}" "{c}" {term}')
+    return list(dict.fromkeys(out))[:max_triplets]
+
+
 def render_compact_digest_md(payload: dict[str, Any], abstract_chars: int = 200) -> str:
     """生成 100% 覆盖全部去重候选文献的紧凑 Markdown 索引（~20-26 KB vs ~150 KB 原始 JSON），
     供双路独立 research 子代理零遗漏通览全量候选后再对高疑近邻精读全文/PDF/代码仓（零检索缩水）。
@@ -573,6 +611,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="三源无损并发查重预拉取器、紧凑全量摘要与 G36/查重日志零手抄组装器")
     ap.add_argument("--query", action="append", default=[], help="检索词（可重复传入任意多条，绝不限流缩水）")
     ap.add_argument("--queries-file", default="", help="包含检索词列表的 JSON 或每行一条的文本文件")
+    ap.add_argument("--benchmarks", "--corpus-triplets", dest="benchmarks", default="", help="G40 Q5 数据集/被审系统名逗号分隔列表（>=3 个自动生成三元组共现指纹查询，如 'WorldGym,SIMPLER,Ctrl-World'）")
+    ap.add_argument("--q5-term", default="evaluation", help="配合 --benchmarks 附加的领域锚词（默认 evaluation）")
+    ap.add_argument("--max-q5-triplets", type=int, default=12, help="最多生成的 Q5 三元组查询条数（默认 12）")
     ap.add_argument("--title", default="", help="待查重课题英文标题（用于 P-Accept 5.7 万篇真录用库匹配）")
     ap.add_argument("--abstract", default="", help="待查重课题核心数学算子与方法摘要")
     ap.add_argument("--venues", default="ICML,RSS,IROS,CoRL,ICRA", help="P-Accept 扫描顶会列表，逗号分隔")
@@ -627,6 +668,11 @@ def main() -> int:
                         queries.extend(str(x) for x in v)
         else:
             queries.extend(ln.strip() for ln in raw_txt.splitlines() if ln.strip() and not ln.startswith("#"))
+    q5_queries: list[str] = []
+    if args.benchmarks:
+        b_list = [x.strip() for x in args.benchmarks.split(",") if x.strip()]
+        q5_queries = generate_q5_corpus_triplet_queries(b_list, domain_term=args.q5_term, max_triplets=args.max_q5_triplets)
+        queries.extend(q5_queries)
     queries = list(dict.fromkeys(q.strip() for q in queries if q.strip()))
 
     t0 = time.monotonic()
@@ -686,6 +732,7 @@ def main() -> int:
         "elapsed_sec": elapsed,
         "queries_executed": len(queries),
         "queries": queries,
+        "q5_corpus_triplet_queries": q5_queries,
         "p_accept_venues_scanned": venues if (args.title or args.abstract) else [],
         "raw_hits_before_dedup": len(collected),
         "unique_candidates_count": len(deduped),

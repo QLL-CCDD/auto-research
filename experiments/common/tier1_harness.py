@@ -240,6 +240,158 @@ def verify_g27_null_calibration(
     }
 
 
+def verify_g37_twin_positive_control(
+    reject_null_fn: Callable[[np.ndarray, np.ndarray], bool],
+    raw_trials_matrix: np.ndarray | None = None,
+    p_true: np.ndarray | None = None,
+    n_real: int | np.ndarray = 20,
+    n_proxy: int | np.ndarray | None = None,
+    n_reps: int = 300,
+    alpha: float = 0.025,
+    max_type1_rate: float | None = None,
+    crn_rho: float = 0.0,
+    pass_raw_submatrices: bool = False,
+    seed: int = 202737,
+) -> dict[str, Any]:
+    """
+    执行门禁 G37 双侧有限样本 / 切半孪生完美代理正对照校准（源自 PR #5 BENCH-04 P0-1 教训，同时供评测审计与安全证书/POMDP 校准支线复用）：
+      - 模式 1 (`raw_trials_matrix` 形状 `(K, M)`): 在真实二值/标量试次矩阵上随机置换并无重叠切分为
+        `proxy_half` (`n_proxy` 列) 与 `real_half` (`n_real` 列)，作为同分布无偏孪生完美代理正对照；
+      - 模式 2 (`p_true` 形状 `(K,)`): 按真实有限双侧预算 `(n_real, n_proxy)` 独立（或按 `crn_rho in [0,1)` 配对初始帧）
+        抽样双样本二项均值；严禁传入单侧 `n_proxy = inf`！
+      - `reject_null_fn(proxy_obs, real_obs) -> bool`: 被测统计判决规则/安全证书违约判据（返回 True 表示判为“代理失效 / 显著违约”）。
+      - 放行标准：无偏孪生正对照上的实测误拒率 `empirical_false_reject_rate <= max_allowed`
+        （默认 `alpha + max(0.015, 2.58 * sqrt(alpha*(1-alpha)/valid_reps))`，例如 `alpha=2.5%, n_reps=1000` 时 `<= 4.0%`）。
+    """
+    if (raw_trials_matrix is None) == (p_true is None):
+        raise ValueError("G37: must provide exactly one of `raw_trials_matrix` (split-half twin) or `p_true` (parametric finite two-sample)")
+    if not (0.0 < float(alpha) < 1.0):
+        raise ValueError(f"G37: alpha must be in (0, 1), got {alpha}")
+    if not (0.0 <= float(crn_rho) < 1.0):
+        raise ValueError(f"G37: crn_rho must be in [0, 1), got {crn_rho}")
+
+    rng = np.random.default_rng(seed)
+    false_rejects = 0
+    valid_reps = 0
+
+    if raw_trials_matrix is not None:
+        mat = np.asarray(raw_trials_matrix, dtype=np.float64)
+        if mat.ndim != 2 or mat.shape[0] < 2 or mat.shape[1] < 2:
+            raise ValueError(f"G37 split-half requires 2D matrix (K>=2, M>=2), got shape={mat.shape}")
+        _, m_cols = mat.shape
+        nr = int(n_real) if np.ndim(n_real) == 0 else int(np.min(n_real))
+        np_ = int(n_proxy) if (n_proxy is not None and np.ndim(n_proxy) == 0) else (int(np.min(n_proxy)) if n_proxy is not None else nr)
+        if nr < 1 or np_ < 1 or (nr + np_) > m_cols:
+            raise ValueError(f"G37 split-half requires 1 <= n_real({nr}) + n_proxy({np_}) <= M({m_cols}) for disjoint twin halves")
+        mode = "split_half_empirical_twin"
+        for _ in range(int(n_reps)):
+            perm = rng.permutation(m_cols)
+            sub_p = mat[:, perm[:np_]]
+            sub_r = mat[:, perm[np_ : np_ + nr]]
+            p_arg = sub_p if pass_raw_submatrices else sub_p.mean(axis=1)
+            r_arg = sub_r if pass_raw_submatrices else sub_r.mean(axis=1)
+            if not pass_raw_submatrices and (np.std(p_arg) == 0.0 or np.std(r_arg) == 0.0):
+                continue
+            valid_reps += 1
+            if bool(reject_null_fn(p_arg, r_arg)):
+                false_rejects += 1
+        nr_meta: Any = nr
+        np_meta: Any = np_
+    else:
+        pt = np.clip(np.asarray(p_true, dtype=np.float64), 0.0, 1.0)
+        if pt.ndim != 1 or pt.size < 2:
+            raise ValueError(f"G37 parametric mode requires 1D p_true with K>=2, got shape={pt.shape}")
+        k_len = pt.size
+        if n_proxy is None:
+            n_proxy_eff = n_real
+        else:
+            n_proxy_eff = n_proxy
+        nr_arr = np.broadcast_to(np.asarray(n_real, dtype=np.float64), (k_len,))
+        np_arr = np.broadcast_to(np.asarray(n_proxy_eff, dtype=np.float64), (k_len,))
+        if not (np.all(np.isfinite(nr_arr)) and np.all(np.isfinite(np_arr))):
+            raise ValueError("G37 violation: non-finite n_real or n_proxy (single-sided N_proxy=inf null is strictly banned)")
+        if np.any(nr_arr < 1) or np.any(np_arr < 1):
+            raise ValueError("G37: n_real and n_proxy must be >= 1")
+        nr_i = nr_arr.astype(np.int64)
+        np_i = np_arr.astype(np.int64)
+        mode = "parametric_two_sample_crn" if crn_rho > 0.0 else "parametric_two_sample_indep"
+        for _ in range(int(n_reps)):
+            if crn_rho == 0.0:
+                real_est = rng.binomial(nr_i, pt) / nr_i.astype(np.float64)
+                prox_est = rng.binomial(np_i, pt) / np_i.astype(np.float64)
+            else:
+                real_est = np.empty(k_len, dtype=np.float64)
+                prox_est = np.empty(k_len, dtype=np.float64)
+                for idx in range(k_len):
+                    m_shared = min(int(nr_i[idx]), int(np_i[idx]))
+                    u_base = rng.random(m_shared)
+                    share_mask = rng.random(m_shared) < crn_rho
+                    u_prox_head = np.where(share_mask, u_base, rng.random(m_shared))
+                    r_hits = int(np.sum(u_base < pt[idx]))
+                    p_hits = int(np.sum(u_prox_head < pt[idx]))
+                    if nr_i[idx] > m_shared:
+                        r_hits += int(rng.binomial(int(nr_i[idx] - m_shared), pt[idx]))
+                    if np_i[idx] > m_shared:
+                        p_hits += int(rng.binomial(int(np_i[idx] - m_shared), pt[idx]))
+                    real_est[idx] = r_hits / float(nr_i[idx])
+                    prox_est[idx] = p_hits / float(np_i[idx])
+            if np.std(real_est) == 0.0 or np.std(prox_est) == 0.0:
+                continue
+            valid_reps += 1
+            if bool(reject_null_fn(prox_est, real_est)):
+                false_rejects += 1
+        nr_meta = int(nr_i[0]) if np.all(nr_i == nr_i[0]) else nr_i.tolist()
+        np_meta = int(np_i[0]) if np.all(np_i == np_i[0]) else np_i.tolist()
+
+    if valid_reps == 0:
+        raise RuntimeError("G37: 0 valid non-degenerate replications in positive control")
+    emp_rate = false_rejects / float(valid_reps)
+    binom_tol = max(0.015, 2.58 * math.sqrt(float(alpha) * (1.0 - float(alpha)) / float(valid_reps)))
+    allowed = float(max_type1_rate) if max_type1_rate is not None else min(1.0, float(alpha) + binom_tol)
+    passed = emp_rate <= allowed
+    return {
+        "mode": mode,
+        "n_reps": int(n_reps),
+        "valid_reps": int(valid_reps),
+        "n_real": nr_meta,
+        "n_proxy": np_meta,
+        "crn_rho": float(crn_rho),
+        "nominal_alpha": float(alpha),
+        "max_allowed_type1": round(allowed, 4),
+        "empirical_false_reject_rate": round(emp_rate, 4),
+        "g37_twin_positive_control_ok": bool(passed),
+    }
+
+
+def check_matplotlib_legend_occlusion(fig: Any) -> dict[str, Any]:
+    """门禁 G41 图例遮挡像素检测：在 `fig.canvas.draw()` 后检测所有可见 Legend 是否覆盖散点/标记像素点。"""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    occluded = 0
+    details: list[str] = []
+    for ax_idx, ax in enumerate(getattr(fig, "axes", [])):
+        leg = ax.get_legend()
+        if leg is None or not leg.get_visible():
+            continue
+        leg_bbox = leg.get_window_extent(renderer=renderer)
+        for coll in getattr(ax, "collections", []):
+            if not coll.get_visible() or not hasattr(coll, "get_offsets"):
+                continue
+            offs = coll.get_offsets()
+            if len(offs) == 0:
+                continue
+            pts_disp = coll.get_offset_transform().transform(offs)
+            hit = int(sum(1 for xy in pts_disp if leg_bbox.contains(float(xy[0]), float(xy[1]))))
+            if hit > 0:
+                occluded += hit
+                details.append(f"ax[{ax_idx}] scatter occluded={hit}")
+    return {
+        "occluded_points": occluded,
+        "details": details,
+        "g41_zero_occlusion_ok": occluded == 0,
+    }
+
+
 def evaluate_arms_and_cold_water(
     arm_episodes: dict[str, list[dict[str, Any]]],
     ours_key: str,
@@ -586,16 +738,45 @@ def _self_test() -> int:
     assert par_chk["arm_parity_verified"]
     g0_chk = evaluate_gate0_probe(0.82, {"sac_3lr": 0.50, "gru_ppo": 0.54, "pid_steelman": 0.48}, [0], [101, 202, 303])
     assert g0_chk["gate0_passed"] and g0_chk["verdict"] == "PASS_GATE0_GO_SINGLE_SEED_DUEL"
+
+    # G37 self-test: 1) calibrated two-sample test passes; 2) uncalibrated one-sided Nu=inf test fails on split-half twin!
+    p_panel = np.linspace(0.20, 0.80, 16)
+    raw_mat = (np.random.default_rng(37).random((16, 64)) < p_panel[:, None]).astype(np.float64)
+    se_2samp = np.sqrt(2.0 * p_panel * (1.0 - p_panel) / 16.0)
+    se_1sided_bug = np.sqrt(p_panel * (1.0 - p_panel) / 16.0)  # bug: ignores proxy sampling variance!
+    g37_good = verify_g37_twin_positive_control(
+        reject_null_fn=lambda px, rl: bool(np.max(np.abs(px - rl) / np.maximum(se_2samp, 1e-6)) > 3.20),
+        raw_trials_matrix=raw_mat,
+        n_real=16,
+        n_proxy=16,
+        n_reps=200,
+        alpha=0.025,
+    )
+    assert g37_good["g37_twin_positive_control_ok"], f"Expected calibrated G37 to pass: {g37_good}"
+    g37_bad = verify_g37_twin_positive_control(
+        reject_null_fn=lambda px, rl: bool(np.max(np.abs(px - rl) / np.maximum(se_1sided_bug, 1e-6)) > 2.65),
+        p_true=p_panel,
+        n_real=16,
+        n_proxy=16,
+        n_reps=200,
+        alpha=0.025,
+    )
+    assert not g37_bad["g37_twin_positive_control_ok"], f"Expected uncalibrated 1-sided test to fail G37: {g37_bad}"
+
     for bad_fn in (
         lambda: assert_arm_parity({"a": {"wrong_key": 1}, "b": {"wrong_key": 2}}),
         lambda: evaluate_gate0_probe(65.0, {"sac": 50.0}, [0], [101]),
+        lambda: verify_g37_twin_positive_control(lambda a, b: False, p_true=p_panel, n_real=16, n_proxy=float("inf")),
     ):
         try:
             bad_fn()
             raise AssertionError("Expected ValueError guard did not trigger")
         except ValueError:
             pass
-    print(f"TIER1_HARNESS_SELFTEST_OK | dtype={fp['dtype']} | g33_step_rms={step_rms:.4f} | delta_net={ev['delta_net_pp']:+.2f}pp | gate0={g0_chk['verdict']}")
+    print(
+        f"TIER1_HARNESS_SELFTEST_OK | dtype={fp['dtype']} | g33_step_rms={step_rms:.4f} | "
+        f"g37_twin={g37_good['empirical_false_reject_rate']:.3f}<=0.04 | delta_net={ev['delta_net_pp']:+.2f}pp | gate0={g0_chk['verdict']}"
+    )
     return 0
 
 

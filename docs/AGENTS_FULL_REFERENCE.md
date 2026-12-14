@@ -6,7 +6,7 @@
 
 - **双轨目标投递矩阵（通用 ML 顶会 + 具身机器人旗舰顶会协同布局）**：
   1. **通用机器学习主战场 `ICML 2027`**（摘要 `2027-01-14` / 全文 `2027-01-22`）：聚焦跨架构普适 ML 机理与统计理论。经 PR #4 35 项外部双路法医审计校准后现役布局：
-     - **Position Track 唯一主力 `BENCH-01 ⊕ BENCH-04` 合并重构**：严格按 `auto-research/docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md` 推进（全仓同届 Position 硬配额收缩为 1 篇；正文 8.00 页已完稿，推进双独立红队 `G17` + `P-Accept` `G31` 冲刺首篇 `L5`）。
+     - **Position Track 唯一主力 `BENCH-01 ⊕ BENCH-04` 解封返工（`L3_REWORK`）**：经 PR #5 双路独立盲审（`NO_GO, P0=2 / P1=11 / P2=8`）已自 `sealed_vault` 解封退回 `L3_REWORK`，严格按 `docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md` 执行 21 项返工（全仓同届 Position 硬配额维持 1 篇；返工重封前必全过 `G1–G41`）。
      - **去 VLA 具身/RL 现象先行探索线（`NV1–NV5`）**：原 `W2-14 (ATGD)` 已因 `P112` `Δ=+4.0 pp (p=0.6875)` 正式止损结案（`L0_FALSIFIED`，0 GPU）；原 `W2-07` 经 `P121`（`2611.26627 BlockSteering=69.0%` 胜出、`G33 Span25=48%–51%`）已正式停烧 `l40s-1` 并锁定 `SALVAGE_TO_ROBOTICS`（改投 `RSS / CoRL / IROS 2027`）。新主力候选全面按下方 **Gate-0 现象先行门禁** 筛选。
   2. **具身智能与机器人旗舰出口 `RSS 2027` & `IROS 2027`**（兼顾 `CoRL / ICRA`）：
      - 凡**物理接触动力学、连续闭环控制、推理延迟-控制频率物理耦合、多阶段精细操作或 Sim2Real 闭环**见长的具身课题（含在研探索线或从纯 ML 线分流的具身实证课题），支持直接对标 **`RSS`**（8 页正文 + 参考文献/附录，双盲，高度看重原创物理/控制/学习机制与强机器人基线）与 **`IROS`**（IEEE `ieeeconf.cls` 双栏 **6–8 页总长含参考文献、无内嵌长附录**，**必配 1–3 分钟高质量闭环仿真/真机补充视频 `Supplementary Video`**，看重完整机器人系统闭环与工程复现性）；
@@ -95,14 +95,20 @@
   3. **聚类重拟合推断与折内重建 OOF（G29）**：严禁拿共享同一批参数的 $M$ 道题或固定首层预测的逐票重抽当 iid 刷 $10^{-100}$ 级假 $p$ 值（须按家族×题簇或模型对聚类重抽并重拟合）；两阶段嵌套 CV 必须在每个外层训练折内独立重建内层 OOF，严禁复用全局预计算 OOF；
   4. **方法身份锁定、代数不变量与禁伪零超参（G10/G30）**：全文各表/图 `"Ours"` 锁定单一算法版本与配置（禁跨表拼 `v2`/`v3`/原始值）；含阻尼/阈值/幂次/轮数的算法禁称“零超参”，迭代法必检 $\|w^{t+1}-w^t\|_\infty$ 收敛判据、多初值敏感性与不动点唯一性反例，并先核查代数保序不变量（如完整矩阵 1PL 正行权不翻转模型总分序）。
 
-## 6. 论文 = 代码门禁（G1–G32）、`P-Accept` 同行锚定盲审插件与独立红队封版
+## 6. 论文 = 代码门禁（G1–G41）、`P-Accept` 同赛道锚定盲审与独立红队封版
 
 - **每次上卡前、写稿前、提交台账前必跑**：
   ```bash
   python -X utf8 scripts/audit_preflight.py --strict experiments/<dir>             # ERROR 必须清零；WARN 逐条在日志写明处置
   python -X utf8 scripts/lint_repo_hygiene.py --strict                             # 封版前及 2026-12-16 后强制 --strict
-  python -X utf8 scripts/run_p_accept_gate.py search-peers experiments/<dir> --venue ICML  # Stage N0/写稿扫描内置 6,341 篇 ICML 2026 真录用同领域论文
+  python -X utf8 scripts/run_p_accept_gate.py search-peers experiments/<dir> --venue ICML --track <main|position>
   ```
+- **`G37–G41` 双盲审计新增硬门禁（源自 PR #5 `BENCH-01⊕04` 复盘）**：
+  1. **`G37` 双侧有限样本 $(n_{\mathrm{real}}, N_{\mathrm{proxy}})$ 切半孪生正对照**：凡提出或使用统计判决规则/零包络/安全证书的稿件，必调 `tier1_harness.verify_g37_twin_positive_control` 在真实有限双侧预算及原始试次切半孪生代理上验证第一类错误率落在名义水平 $\alpha$ 容差带内（如 $\alpha=2.5\%$ 时 $\le 4.0\%$），严禁单侧 $N_u=\infty$ 未校准零分布；
+  2. **`G38` 外部公开数据一手 `.tex` 溯源与主评测器保真**：`data_public/*.json` 每条记录必含 `source_arxiv_id`、`source_table_or_fig`、`extracted_metric_col`、`is_authors_primary_method`、`n_real_provenance`、`n_proxy_rollouts`、`omitted_sibling_cols`，独立红队必拆 `arxiv.org/e-print/<id>` 一手 `.tex` 核对，严禁拿原作者已免责次要列判主系统崩溃；
+  3. **`G39` 独立数据单元分母 $M_{\mathrm{ind}}$**：含嵌套切片或共享真值向量的审计，头条分母必为独立真实结果表数 $M_{\mathrm{ind}}$，严禁相加凑分母或称 `"not double counting"`；
+  4. **`G40` 封版查重阶段硬锁、`Q5` 语料三元组指纹与 `P-Accept` 同赛道锚定**：`L4+/L5/sealed_vault` 或 `--strict` 下含 `manuscript_*/main.tex` 的课题，`novelty_audit_log.json` 的 `stage` 必须为 `freeze` 或 `pre_deadline`；多基准/元审计预取必传 `batch_novelty_fetch.py --benchmarks "B1,B2,B3"` 执行 `Q5` 数据集三元组共现查重；跑 `run_p_accept_gate.py --track position|main` 必检同赛道锚点占比与 `mean_sim >= 0.20`；
+  5. **`G41` 数学短横反粘连、图例零遮挡与全表逐格校验**：`.tex` 禁裸 `\times\text{--}`（须写 `{\times}\text{--}`），`build_figures.py` 必调 `tier1_harness.check_matplotlib_legend_occlusion(fig)` 确保 `0` 数据点被遮挡，表格核验须解析全 `\begin{tabular}` 单元格一次舍入，封版文本哈希统一取 LF blob（`git cat-file blob`）；**Claude 会话严禁命令行/脚本读取自身（或含原始 `thinking` 的 Claude 会话）`.jsonl` transcript 日志**（防 `[reasoning_extraction]` 安全锁死）。
 - **写稿、同行锚定盲审与封版硬门槛（双核串联：先验真 G1–G30，再验同行站位 G31–G32）**：
   1. 落盘 `<dir>/audit_manifest.json`，所有头条数字附 `json_path` 与 `json_keys` 由脚本从原始 JSON 实算复核，且论文中每个协议常数（`max_steps`、`T`、分位数、seed、模型参数量）必须严格等于运行代码实际执行分支配置（G1/G2）；
   2. 正文 `≤ 8.00` 页、使用目标年份 `icml2027.sty`、必含 `Impact Statement`、零占位符/内部代号/裸 `\label`/本地路径、Position 参考文献 `≥ 30–40` 篇、完成 **120 DPI 逐页 PDF 视觉巡检**（G13/G23/G26）；
