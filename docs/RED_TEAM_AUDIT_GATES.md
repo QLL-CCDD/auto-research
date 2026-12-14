@@ -1,6 +1,6 @@
 # 红队审计门禁（Red-Team Audit Gates · v4.0）
 
-> **来源**：2026-12-13 两路独立红队审计（A：[`audits/2026-12-13_icml2027_red_team_report.md`](audits/2026-12-13_icml2027_red_team_report.md)；B：[`audits/2026-12-13_icml2027_red_team_report_b.md`](audits/2026-12-13_icml2027_red_team_report_b.md)；交叉：[`audits/2026-12-13_icml2027_cross_analysis.md`](audits/2026-12-13_icml2027_cross_analysis.md)）。当时 5 篇“SAC 绿灯封版”稿件全部被击穿（FALS-32~35）。
+> **来源**：2026-12-13 两路独立红队审计（A：[`audits/2026-12-13_icml2027_red_team_report.md`](audits/2026-12-13_icml2027_red_team_report.md)；B：[`audits/2026-12-13_icml2027_red_team_report_b.md`](audits/2026-12-13_icml2027_red_team_report_b.md)；交叉：[`audits/2026-12-13_icml2027_cross_analysis.md`](audits/2026-12-13_icml2027_cross_analysis.md)）及 2026-12-14 `BENCH-01 ⊕ BENCH-04` 双路独立审计（[`audits/2026-12-14_bench04_position_dual_independent_audit.md`](audits/2026-12-14_bench04_position_dual_independent_audit.md)，新增 G37–G41）。
 > **地位**：[`PLAYBOOK.md §14`](PLAYBOOK.md) 的条款清单。撞车查重与“爆炸提升/刷爆榜单”的操作细则见 [`NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md`](NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md)。
 > **根因一句话**：旧自查只验证“自洽”（表格数字 = JSON），没有验证“真实”（论文 = 代码、样本 = 独立、对比 = 公平、新颖性在截稿时仍成立）。
 
@@ -8,10 +8,10 @@
 
 | 节点 | 必过门禁 | 执行者 |
 |---|---|---|
-| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.7 万篇顶会录用库）、G22、G36（arXiv API 标题+任务域强核验） | 立项 agent + 1 个独立检索 agent |
-| 上卡前（Gate-A 代码审） | G1、G2、G5、G6、G8、G20、G21、G33（Adam 单位 RMS 步长同构）、G34（`.sh`↔`.py` 参数一致与首轮步长护栏）、G35（源码入库） + `scripts/audit_preflight.py <dir>` 无 ERROR | 写代码的 agent 自查 + 审码 agent |
-| 出结果后、写稿前 | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`）、G35（负结果入 `FALS` 前必过 `G20` 排雷） | 实验 agent，再由另一个 agent 复核 |
-| 封版前 | 全部 G1–G36；G14 重查（stage=freeze）；G17 独立红队验真 → G31 `P-Accept` 同行锚定盲审验站位 | **不共享上下文**的红队 agent（≥2 路）+ 离线盲审插件 |
+| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.7 万篇顶会录用库）、G22、G36（arXiv API 标题+任务域强核验）、G38（公开表一手 `.tex` 溯源）、G40（语料组合指纹查重） | 立项 agent + 1 个独立检索 agent |
+| 上卡前（Gate-A 代码审） | G1、G2、G5、G6、G8、G20、G21、G33（Adam 单位 RMS 步长同构）、G34（`.sh`↔`.py` 参数一致与首轮步长护栏）、G35（源码入库）、G37（统计检验双侧有限样本正对照） + `scripts/audit_preflight.py <dir>` 无 ERROR | 写代码的 agent 自查 + 审码 agent |
+| 出结果后、写稿前 | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`）、G35（负结果入 `FALS` 前必过 `G20` 排雷）、G39（独立数据单元分母）、G41（排版反粘连与全表单元格解析） | 实验 agent，再由另一个 agent 复核 |
+| 封版前 | 全部 G1–G41；G14/G40 重查（stage=freeze）；G17 独立红队验真（含拆一手 `.tex`） → G31/G40 `P-Accept` 同赛道锚定盲审验站位 | **不共享上下文**的红队 agent（≥2 路）+ 离线盲审插件 |
 | 截稿前 14 天内 | G14 再查（stage=pre_deadline）、G13、G16 | 红队 agent |
 
 “自动”一列：`P` = `scripts/audit_preflight.py` 会报，`L` = `scripts/lint_repo_hygiene.py` v4 会报，`—` = 需要人或 agent 判断。
@@ -56,6 +56,11 @@
 | G34 | 启动 `.sh`/队列 CLI ↔ `.py` 协议同构与首轮无 clip 护栏 | 上卡审码必须同时审查 `.sh` 包装器与队列实际 CLI 参数，确保 `max_steps`、`num_iters`、LR 档数与 `.py` 协议 100% 一致；PPO/GRPO 的 `_ep=0` 恒有 `ratio=1.0` 不受 clip 与 `target_kl` 约束，禁止拿 15 轮短扫选出的大常数 LR 裸跑 80 轮而不配余弦退火或每轮 KL 自适应步长 | — | `W2-07` `P114` `.sh` 硬编码 `100` 步/`15` 轮/2 档 LR 抵触 `P110` `200` 步协议，且 `_ep=0` 无刹车（PR #4） |
 | G35 | 禁活跃幽灵目录、禁删生成源码与负结果 `FALS` 反向排雷 | ① 活跃课题绑定的物理目录必须真实存在且核心脚本/`novelty_audit_log.json` 入 Git 追踪（`lint_repo_hygiene.py` 显式告警）；② 严禁保留结果 JSON 却删除生成它的 `.py` 脚本；③ 任何“全员崩到 0%”的负结果在升格为封杀后续方向的 `FALS` 定律前，必须先过同等 `G20` Bug 排雷 | L（目录核查） | `W2-14` 主分支缺目录被旧 `is_dir()` 静默跳过；`W2-09` 删 `run_p97.py`；`W2-12 FALS-31` 受 `.mean()` 污染被误引为必崩定律（PR #4） |
 | G36 | 引文真实标题与所属任务域 API 强校验 | 所有写入查重日志、台账或手稿的近邻论文，必须经官方 arXiv API 同时校验**精确标题**（禁杜撰别名）与**摘要真实任务域**（禁把纯文生图/纯文本工作误标为机器人基线） | P（`verify_arxiv.py`） | `REF-08` 把文生图 DPO `2610.04980` 误归为机器人 RL 近邻；`2605.28803 HoloQ-VLA` 被误记为 `Ω-QVLA`（PR #4） |
+| G37 | 统计检验双侧有限样本正对照（Type-I 校准） | 凡提出或使用统计判决规则/零包络判别“失效/显著”的稿件，`--unit_test` 必须包含**无偏完美代理/孪生正对照**：同时计入真实端 $n_{\mathrm{real}}$ 与代理端实际 $N_{\mathrm{proxy}}$ 的双侧有限采样方差（及 CRN 配对结构），并在原始试次矩阵切半（或独立噪声重跑的 twin target）上实测误拒率落在名义水平 $\alpha$ 的容差带内（如 $\alpha{=}2.5\%$ 时 $\le 4.0\%$）；单侧 $N_u{=}\infty$ 未校准检验一律 `NO_GO` | P（`--unit_test` 断言） | `BENCH-04 P0-1`：forward oracle null 忽略有限代理方差，切半孪生代理误杀率 15%–42%、`WorldGym` $N_u{=}10$ 误杀率 83.3%，`Gate P2` 双样本校准后 13/15 掉至 9/15（PR #5） |
+| G38 | 外部公开数据一手 `.tex` 溯源与主评测器保真 | 转录他人论文表格（如 `data_public/*.json`）时，每条数据必须记录 `source_arxiv_id`、`source_table_or_fig`、`extracted_metric_col`、`is_authors_primary_method`、`n_real_provenance`（明文 vs 步长反推）、`n_proxy_rollouts` 与 `omitted_sibling_cols`；独立红队必须直接拉取 `arxiv.org/e-print/<id>` 一手源码核对，严禁把原作者已免责的次要/初筛指标冠以主系统之名报崩溃 | —（红队拆 `.tex` + Schema） | `BENCH-04 P0-2`：抽取 `WorldEval` §4.3 明文免责的附录 `FID` 初筛列（非 `Gemini-2.0` 主评测器 $r{=}0.942$）却写成 `WorldEval` 崩溃；`Ctrl-World` 漏报同表 `IF` 列与反推 $n{=}20$（PR #5） |
+| G39 | 独立数据单元分母与防伪重复 | 含嵌套子集切片（`Full6/Top4`、`All9/NonZero`、`51/Close34`）或多代理共享同一真实结果向量的元审计，摘要、结论与主表 headline 必须以**独立真实结果表数 $M_{\mathrm{ind}}$** 为主分母（派生切片单列敏感性），严禁把相关切片直接相加凑总分母或跨相关面板套独立 Holm-FWER，更禁止声称 `"not double counting"` | — / L | `BENCH-04 P1-2`：37 个面板背后仅约 12 组独立真实结果向量（PR #5） |
+| G40 | 封版查重阶段硬锁、语料组合指纹与 `P-Accept` 同赛道锚定 | ① 拟入 `L5` / `sealed_vault` 的条目，`novelty_audit_log.json` 的 `stage` 必须已刷新至 `freeze` 或 `pre_deadline`（停在 `gateA` 严禁封版）；② 元审计/基准论文查重必须加搜“3 个以上被审基准名组合指纹”（如 `"WorldGym" "SIMPLER" "Ctrl-World"`）；③ Position Track 投稿跑 `P-Accept` 必须使用同赛道 Position/Benchmark 录用锚点（若用普通技术文代锚必须标红跨赛道虚高风险并下调校准） | L / P | `BENCH-04 P1-1`：查重停在 `gateA` 漏检早两周上线的同语料论文 `Viola 2611.41627`；`P-Accept` 用 10 篇普通技术文代锚虚高至 71.6%（PR #5） |
+| G41 | LaTeX 数学短横反粘连、图例零遮挡与全表逐格校验 | ① `.tex` 数学模式内禁止裸写 `\times\text{--}`（须加花括号 `{\times}\text{--}`，防渲染成“乘以负数” `× –0.88`）；② 矢量图图例/注释框严禁覆盖任何真实散点或折线（尤其是极端值点）；③ `verify_manuscript_numbers.py` 必须解析全部 `\begin{tabular}` 单元格对 JSON 原始值做一次舍入校验（禁从附录二次进位） | P（`G41` 正则）+ — | `BENCH-04 P1-10 & P2-1`：Fig 3a 图例遮死 `SimplerEnv VM` $\tau{=}0, 0.333$ 两点；全文 10+ 处 `0.41 × –0.88×`；Table 3 `.6046 -> .61` 二次舍入（PR #5） |
 
 ## 使用方式
 

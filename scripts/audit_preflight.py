@@ -23,6 +23,7 @@ import argparse
 import datetime as dt
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -69,6 +70,7 @@ THEOREM_CLAIM_RX = re.compile(r"\b(?:we )?prove (two|three|four|five|six) (?:the
 NUMWORD = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 BOOL_FLAG_RX = re.compile(r"(match|passed|_ok$|exact|verified|consistent|identical)", re.I)
 STEPCAP_TEX_RX = re.compile(r"(?:max[_\\ ]*steps|step caps?|horizon|\$?T\s*=\s*)\D{0,40}?(\d{2,4})", re.I)
+TIMES_DASH_RX = re.compile(r"(?<!\{)\\times(?!\})\s*(?:\\text\{--\}|--)")
 
 
 class Report:
@@ -101,6 +103,42 @@ def sh(cmd: list[str]) -> str:
         return res.stdout or ""
     except Exception:
         return ""
+
+
+def pdf_text(pdf: Path) -> tuple[str, int, list[str], list[str], str]:
+    """Return (info, n_pages, layout_pages, reading_order_pages, backend).
+
+    Prefers PyMuPDF (consistent block reading order across Windows/Linux/macOS); falls back to poppler `pdftotext`.
+    Never fails silently: backend == "" means no extractor was available and PDF checks must be reported as skipped,
+    not as missing headings. 2026-12-14 BENCH-04 audit: the same PDF gave 0 ERROR on Linux and a false G13
+    'no Impact Statement' ERROR on Windows, both when `pdftotext` was absent and when Git-for-Windows `pdftotext`
+    glued the left-column line in front of the right-column heading.
+    """
+    try:
+        import pymupdf  # type: ignore
+    except ImportError:
+        try:
+            import fitz as pymupdf  # type: ignore
+        except ImportError:
+            pymupdf = None
+    if pymupdf is not None:
+        try:
+            doc = pymupdf.open(str(pdf))
+            layout = [pg.get_text("text", sort=True) for pg in doc]
+            raw = [pg.get_text("text") for pg in doc]
+            meta = doc.metadata or {}
+            info = " ".join(str(v) for v in meta.values() if v)
+            return info, doc.page_count, layout, raw, "pymupdf"
+        except Exception:
+            pass
+    if shutil.which("pdftotext"):
+        info = sh(["pdfinfo", str(pdf)]) if shutil.which("pdfinfo") else ""
+        layout = sh(["pdftotext", "-layout", str(pdf), "-"]).split("\f")
+        raw = sh(["pdftotext", str(pdf), "-"]).split("\f")
+        m = re.search(r"Pages:\s+(\d+)", info)
+        n = int(m.group(1)) if m else max(0, len([x for x in raw if x.strip()]))
+        return info, n, layout, raw, "pdftotext"
+    return "", 0, [], [], ""
 
 
 def dotget(obj, path: str):
@@ -146,21 +184,26 @@ def check_manuscript(mdir: Path, r: Report):
                 r.w("G13", f"{rel(tex)} still uses an old ICML style file (replace with the target-year sty before submission)")
         for lab in re.findall(r"\\texttt\{(tab|fig|app)[:_][^}]*\}", t):
             r.e("G13", f"{rel(tex)} prints a raw label inside \\texttt{{}} ({lab}:...)")
+        td_hits = TIMES_DASH_RX.findall(t)
+        if td_hits:
+            r.w("G41", f"{rel(tex)} has {len(td_hits)} unbraced \\times\\text{{--}} range(s) that render like multiplication by a negative number — brace as {{\\times}}\\text{{--}}")
     if not pdf.exists():
         return
-    info = sh(["pdfinfo", str(pdf)])
-    pages = int(re.search(r"Pages:\s+(\d+)", info).group(1)) if re.search(r"Pages:\s+(\d+)", info) else 0
-    full = sh(["pdftotext", "-layout", str(pdf), "-"])
-    page_txt = full.split("\f")
-    raw_pages = sh(["pdftotext", str(pdf), "-"]).split("\f")  # reading order: headings sit on their own line
+    info, pages, page_txt, raw_pages, backend = pdf_text(pdf)
+    if not backend:
+        r.w("G13", f"{rel(pdf)}: no PDF text extractor (PyMuPDF or poppler pdftotext) available — PDF page/heading checks SKIPPED, not passed")
+        return
+    full = "\f".join(page_txt)
     ref_page = imp_page = None
     for idx, ptxt in enumerate(raw_pages, 1):
         if imp_page is None and re.search(r"(?:^|\n)\s*(?:[A-Z0-9.]+\s+)?Impact Statement\s*\n", ptxt):
             imp_page = idx
+        if imp_page is None and backend == "pdftotext" and re.search(r"\s{1,}Impact Statement[ \t]*\n", ptxt):
+            imp_page = idx
         if ref_page is None and re.search(r"(?:^|\n)\s*(?:[IVX0-9.]+\s+)?References\s*\n", ptxt, re.I):
             ref_page = idx
     end_body = min([p for p in (imp_page, ref_page) if p] or [pages])
-    r.i(f"{rel(pdf)} [{venue_kind}]: {pages} pages; Impact Statement starts p{imp_page}; References start p{ref_page}")
+    r.i(f"{rel(pdf)} [{venue_kind}]: {pages} pages; Impact Statement starts p{imp_page}; References start p{ref_page} (text backend: {backend})")
     if venue_kind == "icml" and imp_page is None:
         r.e("G13", f"{rel(pdf)}: no 'Impact Statement' heading found in PDF (mandatory at ICML)")
     if venue_kind == "ieee_robotics":

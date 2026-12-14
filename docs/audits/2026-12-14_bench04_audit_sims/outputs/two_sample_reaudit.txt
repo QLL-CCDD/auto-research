@@ -1,0 +1,17 @@
+=== [A] GATE P2 (15 CELLS @ n_real=128): ONE-SIDED (N_u=inf) vs TWO-SAMPLE (N_u=128, exact matched proxy budget!) ===
+  square|exact_phys_matched : obs_tau=0.732 | q025(Nu=inf)=0.821 [FAIL] | q025(Nu=128)=0.756 [FAIL] | q025(twin_boot)=0.760 [FAIL]
+  square|naive_forgiving_sim: obs_tau=0.747 | q025(Nu=inf)=0.821 [FAIL] | q025(Nu=128)=0.756 [FAIL] | q025(twin_boot)=0.760 [FAIL]
+  square|micropert_obs_only : obs_tau=0.863 | q025(Nu=inf)=0.821 [ENV ] | q025(Nu=128)=0.756 [ENV ] | q025(twin_boot)=0.760 [ENV ]
+  square|micropert_act      : obs_tau=0.805 | q025(Nu=inf)=0.821 [FAIL] | q025(Nu=128)=0.756 [ENV ] | q025(twin_boot)=0.760 [ENV ] <-- FLIPS FAIL->ENV!
+  square|micropert_obs_act  : obs_tau=0.878 | q025(Nu=inf)=0.821 [ENV ] | q025(Nu=128)=0.756 [ENV ] | q025(twin_boot)=0.760 [ENV ]
+  can   |exact_phys_matched : obs_tau=0.495 | q025(Nu=inf)=0.765 [FAIL] | q025(Nu=128)=0.679 [FAIL] | q025(twin_boot)=0.696 [FAIL]
+  can   |naive_forgiving_sim: obs_tau=0.469 | q025(Nu=inf)=0.765 [FAIL] | q025(Nu=128)=0.679 [FAIL] | q025(twin_boot)=0.696 [FAIL]
+  can   |micropert_obs_only : obs_tau=0.750 | q025(Nu=inf)=0.765 [FAIL] | q025(Nu=128)=0.679 [ENV ] | q025(twin_boot)=0.696 [ENV ] <-- FLIPS FAIL->ENV!
+  can   |micropert_act      : obs_tau=0.452 | q025(Nu=inf)=0.765 [FAIL] | q025(Nu=128)=0.679 [FAIL] | q025(twin_boot)=0.696 [FAIL]
+  can   |micropert_obs_act  : obs_tau=0.750 | q025(Nu=inf)=0.765 [FAIL] | q025(Nu=128)=0.679 [ENV ] | q025(twin_boot)=0.696 [ENV ] <-- FLIPS FAIL->ENV!
+  lift  |exact_phys_matched : obs_tau=0.546 | q025(Nu=inf)=0.791 [FAIL] | q025(Nu=128)=0.715 [FAIL] | q025(twin_boot)=0.729 [FAIL]
+  lift  |naive_forgiving_sim: obs_tau=0.484 | q025(Nu=inf)=0.791 [FAIL] | q025(Nu=128)=0.715 [FAIL] | q025(twin_boot)=0.729 [FAIL]
+  lift  |micropert_obs_only : obs_tau=0.755 | q025(Nu=inf)=0.791 [FAIL] | q025(Nu=128)=0.715 [ENV ] | q025(twin_boot)=0.729 [ENV ] <-- FLIPS FAIL->ENV!
+  lift  |micropert_act      : obs_tau=0.354 | q025(Nu=inf)=0.791 [FAIL] | q025(Nu=128)=0.715 [FAIL] | q025(twin_boot)=0.729 [FAIL]
+  lift  |micropert_obs_act  : obs_tau=0.714 | q025(Nu=inf)=0.791 [FAIL] | q025(Nu=128)=0.715 [FAIL] | q025(twin_boot)=0.729 [FAIL]
+>>> Gate P2 @128 failures: Nu=inf gives 13/15, Two-sample Nu=128 gives 9/15, Empirical Twin-Boot gives 9/15!

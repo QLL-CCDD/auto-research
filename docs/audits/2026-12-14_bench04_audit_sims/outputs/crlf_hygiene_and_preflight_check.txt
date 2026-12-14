@@ -1,0 +1,35 @@
+=== 1. LF vs CRLF SHA-256 VERIFICATION AGAINST SEALED_VAULT ===
+  manuscript_icml2027_position/main.pdf           : binary SHA-256 = 191c5089ce7377e0b3ffb77df8d5454547e7caebcb3d83c4e5baad696933c414
+  manuscript_icml2027_position/main.tex           : LF = 19ed0035b6177ff3... | CRLF = b0b9740bbbd95ac9...
+  results/position_gateP1_unified_audit.json      : LF = a2d5a2036f2002cd... | CRLF = 775cbd9b3ed0e65c...
+  results/position_gateP2_confounder_free_ppi.json: LF = fbdddcc8130b7a75... | CRLF = bd6a8be91dae2014...
+  data_public/public_proxy_panels.json            : LF = fadb08e9ff691fd4... | CRLF = 1cb907dc5c20fc71...
+
+  origin/main master_idea_ledger.json sealed_vault[0]:
+    id              : BENCH-04
+    merged_with     : BENCH-01
+    venue           : ICML 2027 Position Track
+    sealed_date     : 2026-12-14
+    sha256          : 191c5089ce7377e0b3ffb77df8d5454547e7caebcb3d83c4e5baad696933c414
+    tex_sha256      : b0b9740bbbd95ac96602868e81eb3b44652754ead9f81f0bfe06c0bc466233c9
+    json_sha256     : fbdddcc8130b7a7529c04d6f83fc59820e8485493b0ceb7acbb78b3e86847678
+    p_accept_prob   : 0.716
+    p_accept_1shot  : 0.559
+
+=== 2. RUN verify_manuscript_numbers.py ===
+  MERGED POSITION FORENSIC AUDIT PASSED: 21/21 exact JSON-to-LaTeX checks verified, 0 placeholders, 0 RoboDojo, 0 ICML-2026 leakage, env-salted v2 & matched-n verified.
+
+=== 3. REPRODUCE HISTORICAL origin/main@b85adac audit_preflight.py pdftotext DISCREPANCY ===
+  [A] Historical preflight WITH pdftotext on PATH (exit_code=0):
+    === /home/dk/.stillfail/sessions/chat/c-2511b2b03ae97d3556ba041898603c22/workspace/repo_sparse/experiments/bench04_wm_evaluator_audit: 0 ERROR / 1 WARN
+      info  /home/dk/.stillfail/sessions/chat/c-2511b2b03ae97d3556ba041898603c22/workspace/repo_sparse/experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.pdf [icml]: 15 pages; Impact Statement starts p8; References start p9
+      WARN  [G3] /home/dk/.stillfail/sessions/chat/c-2511b2b03ae97d3556ba041898603c22/workspace/repo_sparse/experiments/bench04_wm_evaluator_audit/results/gateA_wm_audit.json has False check flags: modules.5_robotrust.judge_vs_human_ranking.GPT-5.4.Adversarial.top1_match — the paper may not claim 'all passed'
+    
+    PREFLIGHT PASS: 0 error(s) across 1 dir(s)
+  [B] Historical preflight WITHOUT pdftotext on PATH (exit_code=1):
+    === /home/dk/.stillfail/sessions/chat/c-2511b2b03ae97d3556ba041898603c22/workspace/repo_sparse/experiments/bench04_wm_evaluator_audit: 1 ERROR / 1 WARN
+      info  /home/dk/.stillfail/sessions/chat/c-2511b2b03ae97d3556ba041898603c22/workspace/repo_sparse/experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.pdf [icml]: 0 pages; Impact Statement starts pNone; References start pNone
+      ERROR [G13] /home/dk/.stillfail/sessions/chat/c-2511b2b03ae97d3556ba041898603c22/workspace/repo_sparse/experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.pdf: no 'Impact Statement' heading found in PDF (mandatory at ICML)
+      WARN  [G3] /home/dk/.stillfail/sessions/chat/c-2511b2b03ae97d3556ba041898603c22/workspace/repo_sparse/experiments/bench04_wm_evaluator_audit/results/gateA_wm_audit.json has False check flags: modules.5_robotrust.judge_vs_human_ranking.GPT-5.4.Adversarial.top1_match — the paper may not claim 'all passed'
+    
+    PREFLIGHT FAIL: 1 error(s) across 1 dir(s)
