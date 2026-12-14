@@ -1,6 +1,6 @@
 {
   "version": "4.0",
-  "updated_at": "2026-12-13 15:40 CST",
+  "updated_at": "2026-12-14 14:23 CST",
   "categories": [
     {
       "id": "noise_flow",
@@ -9,7 +9,7 @@
       "icon": "🌀",
       "tone": "indigo",
       "desc": "Flow Matching / Diffusion 潜噪声几何、少步去噪、速度场/流形法向恢复力、跨形态幽灵维、探索噪声与先验初始化",
-      "survival_rate": "2/20 active (10.0%, L5=0)",
+      "survival_rate": "1/20 active (5.0%, L5=0)",
       "risk_zone": "🟡 Active Rework/Staged"
     },
     {
@@ -39,7 +39,7 @@
       "icon": "🤏",
       "tone": "gold",
       "desc": "精密接触物理、无传感器触觉回声、PD/阻抗刚度共振、不可逆悬崖安全边界、双臂相位协同与反面示范",
-      "survival_rate": "1/6 reserve (16.7%, L5=0)",
+      "survival_rate": "4/23 active (17.4%, L5=0)",
       "risk_zone": "🟠 1 RSS/IROS Reserve (REF-07)"
     },
     {
@@ -49,7 +49,7 @@
       "icon": "🛡️",
       "tone": "emerald",
       "desc": "评测基准与统计打假、离线/仿真/世界模型评估器排序反转与法医审计、统计覆盖率有效性底线、共形安全证书与失败预警",
-      "survival_rate": "2/11 active (18.2%, L5=0)",
+      "survival_rate": "3/14 active (21.4%, L5=0)",
       "risk_zone": "🟡 Active Rework/Staged"
     },
     {
@@ -59,8 +59,8 @@
       "icon": "🧠",
       "tone": "plum",
       "desc": "桌面外部显存 (Workspace-as-RAM)、分钟级长上下文记忆、多阶段相位状态保持与跨回合技能库复用",
-      "survival_rate": "0/1 active (0.0%, L5=0)",
-      "risk_zone": "🔴 Cleared / 0 Active"
+      "survival_rate": "0/3 active (0.0%, L5=0)",
+      "risk_zone": "🟠 1 NV2 Staged (NV2-01)"
     },
     {
       "id": "rua_agent",
@@ -932,9 +932,337 @@
         "三路查重0撞车",
         "L1_STAGED_P112"
       ],
-      "evidence_tier": "L1",
+      "evidence_tier": "L0",
       "paradigm_type": "T1_THEORY_ZERO_TRAIN",
-      "failure_code": "UNVERIFIED_RESERVE"
+      "failure_code": "FALS_PROXY_CLOSEDLOOP_DECOUPLE"
+    },
+    "NV1-08": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "双臂正交运动-内力",
+        "OMIF-RL",
+        "零VLA零BC纯在线RL",
+        "Uchiyama零空间"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV4-02": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "INTENT-CBF",
+        "耦合双屏障KKT-QP",
+        "防冻结<15%",
+        "C0动能-力连续拼接",
+        "RSS_IROS_2027"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV3-01": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "PAIR-CHI2-RESET",
+        "无特权重置分布优化",
+        "Noisy-TV解耦",
+        "逆chi2占优方差壁垒",
+        "NV3_L1_STAGED"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO1_TRIVIAL_BEATEN"
+    },
+    "NV2-01": {
+      "primary": "memory",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "POMDP主动探测",
+        "CQ-Regret反事实QMDP后悔",
+        "终止残余守恒",
+        "零VLA/BC/扩散",
+        "NV2排队"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T4_WRAPPER_RETRAIN_OR_AGENT",
+      "failure_code": "BOOTSTRAP_COLLAPSE_CONTINUOUS_POMDP"
+    },
+    "NV5-01": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "perf_sys"
+      ],
+      "keywords": [
+        "非光滑接触史密斯预估",
+        "接触帧剔除延迟滞后辨识",
+        "零重训黑盒RL",
+        "RSS/IROS 2027"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T2_SYSTEM_WALLCLOCK_LAW",
+      "failure_code": "NET_GAIN_BELOW_5PP"
+    },
+    "NV3-02": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "CLIFF-MIX-HL",
+        "接触价值悬崖",
+        "反均值坍缩分布Critic",
+        "HL-Gauss混合投影",
+        "NV3_R2"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV1-01": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "接触互补度量",
+        "CC-Metric-v2",
+        "收缩门控拉回协方差",
+        "零VLA纯在线SAC"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV4-06": {
+      "primary": "eval_safety",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "TOPO-MIS",
+        "稀有失效发现",
+        "接触模式分层",
+        "防御性MIS",
+        "G29聚类界"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO1_TRIVIAL_BEATEN"
+    },
+    "NV3-03": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "non-rectangular KL-DRO",
+        "action-weight covariance bias",
+        "asymmetric critic",
+        "pre-update value dual",
+        "contact physics randomization"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV1-14": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "H无穷连续谱",
+        "Spectrum-Hinf-SAC",
+        "死区滞回调度",
+        "破标称水床税",
+        "零VLA纯在线RL"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV1-26": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "non-stationary RL",
+        "contact manipulation",
+        "Hotelling T2",
+        "heteroscedastic replay",
+        "experience replay"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "Pure Online RL (No VLA/BC/Diffusion)",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV3-04": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "James-Stein shrinkage",
+        "twin-critic action gradient",
+        "value-gradient mismatch",
+        "SAC",
+        "high-UTD continuous control"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV5-02": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "perf_sys"
+      ],
+      "keywords": [
+        "non-prehensile pushing",
+        "limit surface",
+        "online system ID",
+        "motion cone",
+        "sim2real"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "Pure Continuous RL + Physics-Guided Online System ID (0 VLA/BC/Diffusion)",
+      "failure_code": "FUSE1_LOST_TO_CLASSIC_PID"
+    },
+    "NV4-07": {
+      "primary": "eval_safety",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "SUBSPACE-MIS",
+        "秩1主动子空间",
+        "维度灾难破局",
+        "防御性MIS",
+        "G29聚类界"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV1-28": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "multi-step RL",
+        "stopping time",
+        "Bellman operator",
+        "contact-rich manipulation",
+        "off-policy bias"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "Pure Online RL (No VLA/BC/Diffusion)",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV4-08": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "DUAL-ESCAPE-CBF (KKT Dua"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "Control-Theoretic Safety Filtering + Lightweight FP32 Neural Escape Head (0% VLA/BC/Diffusion)",
+      "failure_code": "MIRAGE_DETECTED"
+    },
+    "NV3-05": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety"
+      ],
+      "keywords": [
+        "non-stationary dynamics RL",
+        "Bellman contamination",
+        "plasticity loss",
+        "epistemic dynamics kernel",
+        "zero-flush recurring replay"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "NONE"
+    },
+    "NV1-33": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "dexterous manipulation",
+        "active subspace",
+        "low-rank covariance",
+        "Woodbury",
+        "SAC"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "Pure Online RL (No VLA/BC/Diffusion)",
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
+    },
+    "NV5-03": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety",
+        "perf_sys"
+      ],
+      "keywords": [
+        "capstan friction",
+        "deformable cable routing",
+        "hysteresis identification",
+        "snag avoidance",
+        "continuous RL"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "Pure Continuous RL + Scale-Invariant Capstan Physics ID (0 VLA/BC/Diffusion)",
+      "failure_code": "NONE"
+    },
+    "NV2-02": {
+      "primary": "memory",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "POMDP",
+        "ActiveProbing",
+        "PartialR2",
+        "InformationGain",
+        "DistractorImmunity"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "ASYMPTOTIC_TIE_WITH_GRU_AND_ORACLE"
+    },
+    "NV1-38": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "value divergence",
+        "Q-climb",
+        "telescoping Bellman",
+        "KL-gated anchor",
+        "SAC"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "Pure Online RL (No VLA/BC/Diffusion)",
+      "failure_code": "NONE"
+    },
+    "NV4-09": {
+      "primary": "eval_safety",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "PHASE-CERT (Multi-Channe"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "Black-Box Multi-Channel Phase-Boundary Falsification + Anisotropic Conformal Certification (0% VLA/BC/Diffusion)",
+      "failure_code": "NONE"
     }
   }
 }

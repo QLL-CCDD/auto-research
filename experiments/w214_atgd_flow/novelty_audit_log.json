@@ -1,0 +1,147 @@
+{
+  "idea_id": "W2-14",
+  "stage": "gateA",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "proposer_and_track_c_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "(\"diffusion\" OR \"flow matching\") AND (\"encoder\") AND (\"gradient\") AND (\"timestep\" OR \"noise level\" OR \"SNR\") AND (\"variance\" OR \"decouple\" OR \"scaling\")"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "all:\"flow matching\" AND all:\"encoder\" AND (all:\"high noise\" OR all:\"low noise\") AND all:\"gradient\""
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "(all:\"v-prediction\" OR all:\"velocity prediction\") AND (all:\"x-prediction\" OR all:\"x0-prediction\" OR all:\"x1-prediction\") AND (all:\"encoder\" OR all:\"representation\")"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "(all:\"diffusion policy\" OR all:\"flow matching\") AND (all:\"encoder\") AND (all:\"timestep\" OR all:\"noise\") AND (all:\"gradient\" OR all:\"weight\") AND cat:cs.RO"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "(\"Min-SNR\" OR \"EDM\") AND (\"condition encoder\" OR \"text encoder\") AND (\"gradient\") AND (\"decoupling\")"
+        }
+      ]
+    },
+    {
+      "name": "sac_independent_retriever_b",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"flow matching\" OR \"diffusion policy\" visual encoder gradient variance timestep weighting asymmetric stop-gradient 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"straight-through\" OR \"stop-gradient\" \"encoder\" \"timestep\" weight gradient variance conditional diffusion OR \"flow matching\""
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"asymmetric\" timestep weighting encoder denoiser diffusion OR \"flow matching\" gradient SNR"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"Delta-Flow Matching\" OR \"GEAR-VLA\" OR \"Knowledge Insulation\" VLA stop-gradient flow matching encoder"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"flow matching\" OR \"diffusion policy\" encoder gradient timestep weighting visuomotor"
+        }
+      ]
+    },
+    {
+      "name": "independent_redteam_retriever_c",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "all:\"flow matching\" AND (all:\"stop gradient\" OR all:\"stop-gradient\" OR all:\"gradient scaling\" OR all:\"gradient weighting\") AND (all:\"encoder\" OR all:\"conditioning\")"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"Gauss-Markov\" \"flow matching\" OR \"diffusion\" \"gradient\" \"timestep\" \"weighting\" OR \"variance\" arxiv openreview"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "(all:\"Diffusion Policy\" OR all:\"Flow Matching\" OR all:\"VLA\") AND (all:\"visual encoder\" OR all:\"vision encoder\") AND (all:\"stop-gradient\" OR all:\"gradient scaling\" OR all:\"gradient conflict\" OR all:\"gradient variance\")"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "(all:\"decoupling\" OR all:\"decouple\") AND all:\"encoder\" AND all:\"denoiser\" AND (all:\"diffusion\" OR all:\"flow matching\")"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"flow matching\" OR \"diffusion\" \"encoder\" \"gradient\" \"timestep\" \"stop-gradient\" OR \"asymmetric\" OR \"decoupling\""
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "OpenReview API v2: stop-gradient encoder flow matching timestep / asymmetric gradient encoder denoiser diffusion / Flow Matching in the Low-Noise Regime"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2505.23705",
+      "title": "Knowledge Insulating Vision-Language-Action Models: Train Fast, Run Fast, Generalize Better",
+      "date": "2025-05",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Knowledge Insulation places an all-timestep static hard stop-gradient (w_enc(tau) == 0) between the VLM backbone and Flow Action Expert and therefore requires an auxiliary discrete action-token cross-entropy loss (FAST) to train visual representations (explicitly modeled by our steelman arm B5_veto1_sg_bc_enc). ATGD derives the closed-form O(1/sigma^4) encoder gradient variance spike at tau*=1-sigma/sqrt(2) and replaces static hard cut + auxiliary loss with a zero-overhead continuous Gauss-Markov timestep gate w*_enc(tau) proportional to (1-tau)^2 + tau^2*sigma^2 from the single Flow Matching loss alone."
+    },
+    {
+      "arxiv_id": "2509.20952",
+      "title": "Flow Matching in the Low-Noise Regime: Pathologies and a Contrastive Remedy",
+      "date": "2025-09",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Diagnoses ill-conditioning and representation degradation of unconditional/shared-backbone Flow Matching in the low-noise regime and replaces velocity regression with a Local Contrastive Flow (LCF) auxiliary objective. We explicitly cite 2509.20952 (abandoning any 'first to notice low-noise pathology' claim) and contribute the distinct conditional encoder-vs-denoiser Pareto theorem plus a loss-preserving asymmetric straight-through backward gate with zero auxiliary views or contrastive objectives."
+    },
+    {
+      "arxiv_id": "2504.10483",
+      "title": "REPA-E: Unlocking VAE for End-to-End Tuning with Latent Diffusion Transformers",
+      "date": "2025-04",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "REPA-E blocks all diffusion-loss gradients into a generative VAE latent tokenizer (timestep-independent stop-gradient) and relies entirely on an external frozen DINOv2 teacher alignment loss (L_REPA) to train the VAE. ATGD targets an external observation condition encoder E_theta(o) with zero teacher model and zero auxiliary loss via timestep-selective Gauss-Markov gating."
+    },
+    {
+      "arxiv_id": "2511.13720",
+      "title": "Back to Basics: Let Denoising Generative Models Denoise (JiT)",
+      "date": "2025-11",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "JiT uses symmetric x1-prediction parameterization affecting both encoder and denoiser identically; explicitly benchmarked as arm B1_jit_x1pred to demonstrate that symmetric parameterization faces an encoder-vs-denoiser precision trade-off broken only by asymmetric decoupling."
+    },
+    {
+      "arxiv_id": "2303.09556",
+      "title": "Efficient Diffusion Training via Min-SNR Weighting Strategy",
+      "date": "2023-03",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Min-SNR applies a global symmetric scalar loss weight lambda(t) shared by both condition encoder and denoiser (explicitly benchmarked as steelman arm B2_min_snr); ATGD decouples encoder backward sensitivity from denoiser v-prediction supervision."
+    },
+    {
+      "arxiv_id": "2508.01597",
+      "title": "Heteroscedasticity of Denoising Score Matching with Generalised Smooth Noise",
+      "date": "2025-08",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Uses Gauss-Markov heteroscedasticity weighting for a global symmetric diffusion loss scalar; does not decouple condition-encoder backward Jacobians from denoiser supervision."
+    },
+    {
+      "arxiv_id": "2605.07933",
+      "title": "How to Train Your Latent Diffusion Language Model Jointly With the Latent Space",
+      "date": "2026-05",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Schedules diffusion-to-encoder gradient scaling over outer optimization steps (warmup) for latent text reconstruction, rather than per-sample over continuous flow-matching noise time tau for visuomotor condition encoders."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW",
+  "verdict_rationale": "Three independent retrievers (proposer + SAC + unshared red-team agent, 16 logged canonical queries across 38+ total searches including OpenReview API v2) found zero exact operator collision for forward-identity Gauss-Markov timestep-gated backward decoupling z_in = w*(tau)z + (1-w*(tau))sg(z). Assigned YELLOW to enforce strict framing boundaries relative to Knowledge Insulation (2505.23705, static w==0 + auxiliary token loss), Low-Noise FM Pathologies (2509.20952), and REPA-E (2504.10483); all required asymmetric/static/symmetric/reverse steelman ablations (B0..B6) are directly tested in P109."
+}
