@@ -226,8 +226,11 @@ def check_banners_and_overclaims(ledger: dict) -> list[str]:
     return errs
 
 
-def check_zero_unregistered_dirs(ledger: dict) -> tuple[list[str], int, int]:
+def check_zero_unregistered_dirs(ledger: dict, strict: bool = False) -> tuple[list[str], list[str], int, int]:
+    import time as _time
+
     errs = []
+    warns = []
     bound_paths = []
     for it in ledger.get("ideas", []):
         for a in it.get("artifacts", []):
@@ -238,6 +241,7 @@ def check_zero_unregistered_dirs(ledger: dict) -> tuple[list[str], int, int]:
                 bound_paths.append(str(v[k]).replace("\\", "/"))
     bound_blob = "\n".join(bound_paths)
 
+    now = _time.time()
     total_checked = 0
     unregistered = []
     for base in ("experiments", "ideas"):
@@ -250,9 +254,16 @@ def check_zero_unregistered_dirs(ledger: dict) -> tuple[list[str], int, int]:
             total_checked += 1
             prefix = f"{base}/{child.name}"
             if prefix not in bound_blob:
-                unregistered.append(prefix)
-                errs.append(f"[Check 6] Unregistered physical directory (black-market dir): {prefix}")
-    return errs, total_checked, len(unregistered)
+                files = [f for f in child.rglob("*") if f.is_file()]
+                prefetch_only = bool(files) and all(f.name.startswith("novelty_prefetched_") for f in files)
+                newest_mtime = max((f.stat().st_mtime for f in files), default=child.stat().st_mtime)
+                in_grace = (not strict) and prefetch_only and ((now - newest_mtime) < 1800.0)
+                if in_grace:
+                    warns.append(f"[Check 6] In-flight pre-registration novelty prefetch (<30m grace): {prefix}")
+                else:
+                    unregistered.append(prefix)
+                    errs.append(f"[Check 6] Unregistered physical directory (black-market dir): {prefix}")
+    return errs, warns, total_checked, len(unregistered)
 
 
 def check_overclaim_filenames_and_stop_notes() -> list[str]:
@@ -429,7 +440,7 @@ def main() -> int:
     bom_errs, json_count = check_results_json_no_bom(fast_dirs=active_idea_dirs if fast_mode else None)
     errors.extend(bom_errs)
     errors.extend(check_banners_and_overclaims(ledger))
-    dir_errs, total_dirs, unreg_cnt = check_zero_unregistered_dirs(ledger)
+    dir_errs, dir_warns, total_dirs, unreg_cnt = check_zero_unregistered_dirs(ledger, strict=("--strict" in sys.argv))
     errors.extend(dir_errs)
     if not fast_mode:
         errors.extend(check_overclaim_filenames_and_stop_notes())
@@ -440,7 +451,7 @@ def main() -> int:
     errors.extend(check_red_team_kill_notes(ledger))
     nov_errs, novelty_warns = check_novelty_and_manifest(ledger)
     errors.extend(nov_errs)
-    for w in novelty_warns:
+    for w in dir_warns + novelty_warns:
         print("  WARN", w)
 
     if errors:

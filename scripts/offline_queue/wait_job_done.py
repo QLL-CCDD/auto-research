@@ -768,9 +768,12 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
             stalled_list.append(f"{name}:{cid}")
 
     if stalled_list:
-        print(f"NUDGE_REQUIRED count={len(stalled_list)} targets={' '.join(stalled_list)}")
+        print(
+            f"NUDGE_REQUIRED count={len(stalled_list)} targets={' '.join(stalled_list)} "
+            "(action: send_message wakeup immediately — subagents/watchers may have dropped on service restart)"
+        )
     else:
-        print(f"NUDGE_REQUIRED count=0 (all 5 NV lanes active or within {stall_mins:.0f}m window)")
+        print(f"NUDGE_REQUIRED count=0 (all {len(lanes)} active NV lanes running or within {stall_mins:.0f}m window)")
     return 0
 
 
