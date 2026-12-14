@@ -215,7 +215,7 @@ def cmd_evaluate(args: argparse.Namespace, exe: Path, extra: list[str]) -> int:
     out_json = out_pdf.with_suffix(".json")
     if out_json.exists():
         payload = json.loads(out_json.read_text(encoding="utf-8"))
-        receipt = payload.get("protocol_receipt") or {}
+        receipt = payload.get("protocol_audit") or payload.get("protocol_receipt") or {}
         if not receipt.get("compliant"):
             print(
                 f"[G31 FAIL] Protocol Compliance Receipt is NOT standard-compliant: {receipt.get('deviations')}",

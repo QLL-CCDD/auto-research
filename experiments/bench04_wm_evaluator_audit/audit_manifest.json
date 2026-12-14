@@ -1,0 +1,126 @@
+{
+  "idea_id": "BENCH-04",
+  "merged_with": "BENCH-01",
+  "track": "ICML 2027 Position Paper Track (Sole Merged Flagship)",
+  "updated_date": "2026-12-14",
+  "uses_robodojo": false,
+  "kl_reduction_mode": "not_applicable_position_paper",
+  "deterministic_seed_invariance_verified": true,
+  "explosive_gain_cleared": true,
+  "saturated_benchmark_cleared": true,
+  "cold_water_four_questions": {
+    "q1_delta_vs_prior_work": "Explicitly credits single-layer judge misclassification bounds (Bross 1954; Rogan-Gladen 1978; Dorner et al. 2025; Chen et al. 2026), false-positive world-model limits (ICLR 2027 #50440; RAVEL), and robotics PPI (SureSim; SCAPE), contributing a unified Two-Sided De-Attenuated Certification Protocol: (1) Forward Oracle-Proxy Null Envelopes across 37 unfiltered public panels under a 4-prior sensitivity ladder (two-sided 95% CI lower bound, one-sided alpha=0.025); (2) exact asymptotic floor-inflation limit (<1) and unified 80%-power compound judge-trial MDE (kappa_J); (3) strict separation of 9 audited proxy systems from 11 diagnostic allies; and (4) environment-salted confounder-free 24-policy 3D stress test exposing 75.9% average matched-n=10 failure masking and the policy-r vs trial-rho PPI phase boundary (rho_trial <= 0.175).",
+    "q2_strongest_counter_evidence": "Faithfully preserves and highlights all positive axes: dWorldEval (0.505x shuffled ratio, r=0.910-0.927, MMRV=0.013), Ctrl-World pooled-21 (tau=+0.731 inside Louis-EB oracle CI), SimplerEnv VM Top-4 (3/5 tasks >=0.913), WorldEval Task B (+0.667) & Task C (+0.913), WorldGym pooled-51 Top-1 regret 0.0 pp & 17-task mean +0.741 (borderline on Bin(10) Louis-EB p=0.041, failing Bin(20) Louis-EB p=0.002), RoboInF global_8cfg_tau=+0.929, PolaRiS strong real-to-sim correlation, and Veo (>1,600 real rollouts). Also reports all 5 controlled proxies including Square ObsPert/Obs+Act passing @128 and standalone ActPert failures on Can/Lift.",
+    "q3_reproducibility_and_data_hygiene": "Zero RoboDojo data, zero training obs-noise confounder, strictly environment-salted independent noise RNGs (|r|<0.02), matched-n without-replacement subsampling (200 draws), strict FP32 (allow_tf32=False), <5s portable CPU reproduction from data_public/public_proxy_panels.json, and exact empirical-joint i.i.d. PPI/PPI++ evaluation.",
+    "q4_failure_boundaries_and_cost": "Does not prohibit proxy evaluators; controlled study uses same-engine MuJoCo perturbations and class-conditional binary judge noise rather than physical hardware or policy-dependent VLM errors; requires modest upfront calibration (n>=20-40 paired trials and held-out VLM judge calibration) and routes proxies below the rho_trial phase boundary back to real-world SAVI or RoboArena."
+  },
+  "headlines": [
+    {
+      "name": "37_public_panels_median_tau",
+      "benchmark": "Public_37_Real_vs_Proxy_Panels",
+      "method_sr": 0.5189,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP1_unified_audit.json",
+      "json_keys": {
+        "method": "system_catalog.all_37_real_vs_proxy_panel_tau_distribution.median"
+      }
+    },
+    {
+      "name": "louis_eb_genuine_proxy_failures_out_of_37",
+      "benchmark": "Public_37_Real_vs_Proxy_Panels",
+      "method_sr": 19,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP1_unified_audit.json",
+      "json_keys": {
+        "method": "deattenuation_summary_37_panels.louis_ensemble_eb.verdicts_two_sided_ci95_lower_alpha025.GENUINE_PROXY_FAILURE"
+      }
+    },
+    {
+      "name": "louis_eb_attenuation_consistent_out_of_37",
+      "benchmark": "Public_37_Real_vs_Proxy_Panels",
+      "method_sr": 18,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP1_unified_audit.json",
+      "json_keys": {
+        "method": "deattenuation_summary_37_panels.louis_ensemble_eb.verdicts_two_sided_ci95_lower_alpha025.ATTENUATION_CONSISTENT"
+      }
+    },
+    {
+      "name": "louis_eb_holm_fwer_025_failures",
+      "benchmark": "Public_37_Real_vs_Proxy_Panels",
+      "method_sr": 7,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP1_unified_audit.json",
+      "json_keys": {
+        "method": "deattenuation_summary_37_panels.louis_ensemble_eb.holm_fwer_025_genuine_failures"
+      }
+    },
+    {
+      "name": "worldgym_17task_mean_tau",
+      "benchmark": "WorldGym_Bridge_17Tasks",
+      "method_sr": 0.7411,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP1_unified_audit.json",
+      "json_keys": {
+        "method": "worldgym_per_task_meta.observed_mean_per_task_tau"
+      }
+    },
+    {
+      "name": "prop1_narrow_m1_exact_asymptotic_limit",
+      "benchmark": "Asymptotic_Floor_Inflation_Law",
+      "method_sr": 0.9433,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP1_unified_audit.json",
+      "json_keys": {
+        "method": "theory_verified.prop1_fuzz_table.0.exact_asymptotic_limit"
+      }
+    },
+    {
+      "name": "prop1_max_fuzz_error_at_1e9",
+      "benchmark": "Asymptotic_Floor_Inflation_Law",
+      "method_sr": 0.0,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP1_unified_audit.json",
+      "json_keys": {
+        "method": "theory_verified.prop1_max_fuzz_err_at_1e9"
+      }
+    },
+    {
+      "name": "controlled_3d_square_obs_act_r",
+      "benchmark": "MuJoCo_Franka_Square_24CleanPolicies_EnvSalted",
+      "n": 128,
+      "unique_init_states": 128,
+      "method_sr": 0.973,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP2_confounder_free_ppi.json",
+      "json_keys": {
+        "method": "tasks.square.metrics_full24.micropert_obs_act.r"
+      }
+    },
+    {
+      "name": "controlled_3d_square_exact_top1_regret_pp",
+      "benchmark": "MuJoCo_Franka_Square_24CleanPolicies_EnvSalted",
+      "n": 128,
+      "unique_init_states": 128,
+      "method_sr": 10.16,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP2_confounder_free_ppi.json",
+      "json_keys": {
+        "method": "tasks.square.metrics_full24.exact_phys_matched.top1_regret_pp"
+      }
+    },
+    {
+      "name": "controlled_3d_can_actpert_top1_regret_pp",
+      "benchmark": "MuJoCo_Franka_Can_24CleanPolicies_EnvSalted",
+      "n": 128,
+      "unique_init_states": 128,
+      "method_sr": 8.98,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP2_confounder_free_ppi.json",
+      "json_keys": {
+        "method": "tasks.can.metrics_full24.micropert_act.top1_regret_pp"
+      }
+    },
+    {
+      "name": "controlled_3d_square_exact_n10_masking_rate_pct",
+      "benchmark": "MuJoCo_Franka_Square_24CleanPolicies_EnvSalted",
+      "n": 128,
+      "unique_init_states": 128,
+      "method_sr": 83.5,
+      "json_path": "experiments/bench04_wm_evaluator_audit/results/position_gateP2_confounder_free_ppi.json",
+      "json_keys": {
+        "method": "tasks.square.metrics_full24.exact_phys_matched.true_subsample_power_n10_louis_eb.masking_rate_pct"
+      }
+    }
+  ]
+}

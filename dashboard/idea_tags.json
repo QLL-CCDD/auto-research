@@ -1,6 +1,6 @@
 {
   "version": "4.0",
-  "updated_at": "2026-12-14 14:23 CST",
+  "updated_at": "2026-12-14 18:53 CST",
   "categories": [
     {
       "id": "noise_flow",
@@ -39,7 +39,7 @@
       "icon": "🤏",
       "tone": "gold",
       "desc": "精密接触物理、无传感器触觉回声、PD/阻抗刚度共振、不可逆悬崖安全边界、双臂相位协同与反面示范",
-      "survival_rate": "4/23 active (17.4%, L5=0)",
+      "survival_rate": "3/25 active (12.0%, L5=0)",
       "risk_zone": "🟠 1 RSS/IROS Reserve (REF-07)"
     },
     {
@@ -49,7 +49,7 @@
       "icon": "🛡️",
       "tone": "emerald",
       "desc": "评测基准与统计打假、离线/仿真/世界模型评估器排序反转与法医审计、统计覆盖率有效性底线、共形安全证书与失败预警",
-      "survival_rate": "3/14 active (21.4%, L5=0)",
+      "survival_rate": "2/15 active (13.3%, L5=1)",
       "risk_zone": "🟡 Active Rework/Staged"
     },
     {
@@ -59,7 +59,7 @@
       "icon": "🧠",
       "tone": "plum",
       "desc": "桌面外部显存 (Workspace-as-RAM)、分钟级长上下文记忆、多阶段相位状态保持与跨回合技能库复用",
-      "survival_rate": "0/3 active (0.0%, L5=0)",
+      "survival_rate": "1/4 active (25.0%, L5=0)",
       "risk_zone": "🟠 1 NV2 Staged (NV2-01)"
     },
     {
@@ -476,7 +476,7 @@
         "红队重构",
         "L3合并唯一Position"
       ],
-      "evidence_tier": "L3",
+      "evidence_tier": "L0",
       "paradigm_type": "T3_FORENSIC_POSITION",
       "failure_code": "RED_TEAM_REWORK"
     },
@@ -667,7 +667,7 @@
         "红队重构",
         "L3重构唯一Main"
       ],
-      "evidence_tier": "L3",
+      "evidence_tier": "L3_SALVAGE",
       "paradigm_type": "T1_THEORY_ZERO_TRAIN",
       "failure_code": "RED_TEAM_REWORK"
     },
@@ -812,7 +812,7 @@
         "红队重构",
         "L3合并唯一Position"
       ],
-      "evidence_tier": "L3",
+      "evidence_tier": "L5_SEALED",
       "paradigm_type": "T3_FORENSIC_POSITION",
       "failure_code": "RED_TEAM_REWORK"
     },
@@ -1218,9 +1218,9 @@
         "snag avoidance",
         "continuous RL"
       ],
-      "evidence_tier": "L1_STAGED",
+      "evidence_tier": "L0",
       "paradigm_type": "Pure Continuous RL + Scale-Invariant Capstan Physics ID (0 VLA/BC/Diffusion)",
-      "failure_code": "NONE"
+      "failure_code": "NET_GAIN_BELOW_5PP"
     },
     "NV2-02": {
       "primary": "memory",
@@ -1248,9 +1248,9 @@
         "KL-gated anchor",
         "SAC"
       ],
-      "evidence_tier": "L1_STAGED",
+      "evidence_tier": "L0",
       "paradigm_type": "Pure Online RL (No VLA/BC/Diffusion)",
-      "failure_code": "NONE"
+      "failure_code": "VETO4_NO_VANILLA_GAIN"
     },
     "NV4-09": {
       "primary": "eval_safety",
@@ -1260,8 +1260,63 @@
       "keywords": [
         "PHASE-CERT (Multi-Channe"
       ],
-      "evidence_tier": "L1_STAGED",
+      "evidence_tier": "L0",
       "paradigm_type": "Black-Box Multi-Channel Phase-Boundary Falsification + Anisotropic Conformal Certification (0% VLA/BC/Diffusion)",
+      "failure_code": "FALSIFIED_STOPPED"
+    },
+    "NV2-03": {
+      "primary": "memory",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "POMDP",
+        "Bayesian-Entity-Filter",
+        "Mixture-EM",
+        "Zero-Shot-OOD",
+        "Geometric-Cancellation"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "POMDP Active Probing / Object-Centric Bayes Filter RL",
+      "failure_code": "NONE"
+    },
+    "NV5-04": {
+      "primary": "contact_ctrl",
+      "secondary": [
+        "eval_safety",
+        "perf_sys"
+      ],
+      "keywords": [
+        "DC-Bus",
+        "Power-Ellipsoid",
+        "Regenerative",
+        "Quadruped",
+        "Sim2Real"
+      ],
+      "evidence_tier": "L0",
+      "paradigm_type": "Pure-Control-RL (0 VLA/BC/Diffusion)",
+      "failure_code": "NET_GAIN_BELOW_5PP"
+    },
+    "NV1-53": {
+      "primary": "contact_ctrl",
+      "secondary": [],
+      "keywords": [
+        "PlayBank-SAC (Rate-Indep"
+      ],
+      "evidence_tier": "L1_RUNNING",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
+      "failure_code": "NONE"
+    },
+    "NV4-11": {
+      "primary": "eval_safety",
+      "secondary": [
+        "contact_ctrl"
+      ],
+      "keywords": [
+        "TC-BP: Moreau Tangent-Co"
+      ],
+      "evidence_tier": "L1_STAGED",
+      "paradigm_type": "T1_THEORY_ZERO_TRAIN",
       "failure_code": "NONE"
     }
   }

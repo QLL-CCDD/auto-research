@@ -1,46 +1,58 @@
 {
   "meta": {
     "gate": "Position_Merged_Gate_P1_Unified_Clean_Audit",
-    "date": "2026-12-13",
+    "date": "2026-12-14",
     "uses_robodojo": false,
     "portable_relative_paths_only": true,
     "n_mc": 10000,
     "seed": 2027,
     "data_public_sha256": "fadb08e9ff691fd4c514ce83d288c4ce5fea5e301625c603f0a9f23109912ded",
     "n_real_vs_proxy_panels": 37,
-    "wall_s": 2.8,
+    "wall_s": 4.18,
     "repro_under_5s": true
   },
   "deattenuation_summary_37_panels": {
     "plugin": {
-      "verdicts_unadjusted_alpha05": {
+      "verdicts_two_sided_ci95_lower_alpha025": {
         "GENUINE_PROXY_FAILURE": 26,
         "ATTENUATION_CONSISTENT": 11
       },
+      "one_sided_p_lt_005_count": 26,
+      "holm_fwer_025_genuine_failures": 16,
+      "holm_fwer_025_pct": 43.2,
       "holm_fwer_05_genuine_failures": 18,
       "holm_fwer_05_pct": 48.6
     },
     "jeffreys_continuous": {
-      "verdicts_unadjusted_alpha05": {
+      "verdicts_two_sided_ci95_lower_alpha025": {
         "GENUINE_PROXY_FAILURE": 22,
         "ATTENUATION_CONSISTENT": 15
       },
+      "one_sided_p_lt_005_count": 22,
+      "holm_fwer_025_genuine_failures": 8,
+      "holm_fwer_025_pct": 21.6,
       "holm_fwer_05_genuine_failures": 10,
       "holm_fwer_05_pct": 27.0
     },
     "louis_ensemble_eb": {
-      "verdicts_unadjusted_alpha05": {
+      "verdicts_two_sided_ci95_lower_alpha025": {
         "GENUINE_PROXY_FAILURE": 19,
         "ATTENUATION_CONSISTENT": 18
       },
+      "one_sided_p_lt_005_count": 23,
+      "holm_fwer_025_genuine_failures": 7,
+      "holm_fwer_025_pct": 18.9,
       "holm_fwer_05_genuine_failures": 7,
       "holm_fwer_05_pct": 18.9
     },
     "eb_postmean_overshrunk_lb": {
-      "verdicts_unadjusted_alpha05": {
+      "verdicts_two_sided_ci95_lower_alpha025": {
         "GENUINE_PROXY_FAILURE": 14,
         "ATTENUATION_CONSISTENT": 23
       },
+      "one_sided_p_lt_005_count": 16,
+      "holm_fwer_025_genuine_failures": 5,
+      "holm_fwer_025_pct": 13.5,
       "holm_fwer_05_genuine_failures": 6,
       "holm_fwer_05_pct": 16.2
     }
@@ -73,6 +85,19 @@
       "p_deatt_one_sided": 0.0398,
       "verdict": "ATTENUATION_CONSISTENT"
     },
+    "bhatia_davis_bin10_louis_eb": {
+      "n_tasks_nondegenerate": 17,
+      "grid_mult": 1,
+      "prior": "louis_ensemble_eb",
+      "observed_mean_per_task_tau": 0.7411,
+      "oracle_mean_per_task_tau_mean": 0.8538,
+      "oracle_mean_per_task_tau_ci95": [
+        0.7215,
+        0.9568
+      ],
+      "p_deatt_one_sided": 0.0411,
+      "verdict": "ATTENUATION_CONSISTENT"
+    },
     "halfstep_bin20_plugin": {
       "n_tasks_nondegenerate": 17,
       "grid_mult": 2,
@@ -97,6 +122,19 @@
         0.9784
       ],
       "p_deatt_one_sided": 0.0019,
+      "verdict": "GENUINE_PROXY_FAILURE"
+    },
+    "halfstep_bin20_louis_eb": {
+      "n_tasks_nondegenerate": 17,
+      "grid_mult": 2,
+      "prior": "louis_ensemble_eb",
+      "observed_mean_per_task_tau": 0.7411,
+      "oracle_mean_per_task_tau_mean": 0.9029,
+      "oracle_mean_per_task_tau_ci95": [
+        0.8,
+        0.9784
+      ],
+      "p_deatt_one_sided": 0.002,
       "verdict": "GENUINE_PROXY_FAILURE"
     },
     "bhatia_davis_note": "For any [0,1]-bounded partial-credit score with mean p, Var(X) <= p(1-p) (Bhatia-Davis inequality); Bin(10,p)/10 is the exact conservative upper-variance bound and Bin(20,p)/20 tests the finer half-step grid."
@@ -611,6 +649,7 @@
         "p_deatt_one_sided": 0.0009,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0198,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -629,6 +668,7 @@
         "p_deatt_one_sided": 0.0008,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.024,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -649,6 +689,7 @@
         "eb_reliability_B": 0.9847,
         "louis_scale_sqrt_B": 0.9923,
         "p_deatt_holm_37": 0.0224,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -669,6 +710,7 @@
         "eb_reliability_B": 0.9847,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.0231,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       }
     },
@@ -706,6 +748,7 @@
         "p_deatt_one_sided": 0.0161,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.237,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -724,6 +767,7 @@
         "p_deatt_one_sided": 0.0138,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.276,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -744,6 +788,7 @@
         "eb_reliability_B": 0.6975,
         "louis_scale_sqrt_B": 0.8352,
         "p_deatt_holm_37": 0.4968,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -764,6 +809,7 @@
         "eb_reliability_B": 0.6975,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -801,6 +847,7 @@
         "p_deatt_one_sided": 0.0125,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.225,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -819,6 +866,7 @@
         "p_deatt_one_sided": 0.015,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.276,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -839,6 +887,7 @@
         "eb_reliability_B": 0.9847,
         "louis_scale_sqrt_B": 0.9923,
         "p_deatt_holm_37": 0.408,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -859,6 +908,7 @@
         "eb_reliability_B": 0.9847,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.4292,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -896,6 +946,7 @@
         "p_deatt_one_sided": 0.0137,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.2261,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -914,6 +965,7 @@
         "p_deatt_one_sided": 0.0144,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.276,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -934,6 +986,7 @@
         "eb_reliability_B": 0.6975,
         "louis_scale_sqrt_B": 0.8352,
         "p_deatt_holm_37": 0.4968,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -954,6 +1007,7 @@
         "eb_reliability_B": 0.6975,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -991,6 +1045,7 @@
         "p_deatt_one_sided": 0.4799,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -1009,6 +1064,7 @@
         "p_deatt_one_sided": 0.4849,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1029,6 +1085,7 @@
         "eb_reliability_B": 0.9503,
         "louis_scale_sqrt_B": 0.9748,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1049,6 +1106,7 @@
         "eb_reliability_B": 0.9503,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -1086,6 +1144,7 @@
         "p_deatt_one_sided": 1.0,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -1104,6 +1163,7 @@
         "p_deatt_one_sided": 1.0,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1124,6 +1184,7 @@
         "eb_reliability_B": 0.723,
         "louis_scale_sqrt_B": 0.8503,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1144,6 +1205,7 @@
         "eb_reliability_B": 0.723,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -1181,6 +1243,7 @@
         "p_deatt_one_sided": 0.48,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -1199,6 +1262,7 @@
         "p_deatt_one_sided": 0.4839,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1219,6 +1283,7 @@
         "eb_reliability_B": 0.9503,
         "louis_scale_sqrt_B": 0.9748,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1239,6 +1304,7 @@
         "eb_reliability_B": 0.9503,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -1276,6 +1342,7 @@
         "p_deatt_one_sided": 1.0,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -1294,6 +1361,7 @@
         "p_deatt_one_sided": 1.0,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1314,6 +1382,7 @@
         "eb_reliability_B": 0.723,
         "louis_scale_sqrt_B": 0.8503,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1334,6 +1403,7 @@
         "eb_reliability_B": 0.723,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -1371,6 +1441,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -1389,6 +1460,7 @@
         "p_deatt_one_sided": 0.0002,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.007,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -1409,6 +1481,7 @@
         "eb_reliability_B": 0.9391,
         "louis_scale_sqrt_B": 0.9691,
         "p_deatt_holm_37": 0.0035,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1429,6 +1502,7 @@
         "eb_reliability_B": 0.9391,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       }
     },
@@ -1466,6 +1540,7 @@
         "p_deatt_one_sided": 0.0004,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.01,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -1484,6 +1559,7 @@
         "p_deatt_one_sided": 0.0003,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0099,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -1504,6 +1580,7 @@
         "eb_reliability_B": 0.8262,
         "louis_scale_sqrt_B": 0.909,
         "p_deatt_holm_37": 0.0248,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1524,6 +1601,7 @@
         "eb_reliability_B": 0.8262,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.0713,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -1561,6 +1639,7 @@
         "p_deatt_one_sided": 1.0,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -1579,6 +1658,7 @@
         "p_deatt_one_sided": 1.0,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1599,6 +1679,7 @@
         "eb_reliability_B": 0.9391,
         "louis_scale_sqrt_B": 0.9691,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1619,6 +1700,7 @@
         "eb_reliability_B": 0.9391,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -1656,6 +1738,7 @@
         "p_deatt_one_sided": 1.0,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -1674,6 +1757,7 @@
         "p_deatt_one_sided": 1.0,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1694,6 +1778,7 @@
         "eb_reliability_B": 0.8262,
         "louis_scale_sqrt_B": 0.909,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1714,6 +1799,7 @@
         "eb_reliability_B": 0.8262,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -1751,6 +1837,7 @@
         "p_deatt_one_sided": 0.0014,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0294,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -1769,6 +1856,7 @@
         "p_deatt_one_sided": 0.0028,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0729,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1789,6 +1877,7 @@
         "eb_reliability_B": 0.9524,
         "louis_scale_sqrt_B": 0.9759,
         "p_deatt_holm_37": 0.0551,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1809,6 +1898,7 @@
         "eb_reliability_B": 0.9524,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.0352,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": true
       }
     },
@@ -1846,6 +1936,7 @@
         "p_deatt_one_sided": 0.003,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.057,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -1864,6 +1955,7 @@
         "p_deatt_one_sided": 0.0057,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.1368,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1884,6 +1976,7 @@
         "eb_reliability_B": 0.6928,
         "louis_scale_sqrt_B": 0.8323,
         "p_deatt_holm_37": 0.325,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1904,6 +1997,7 @@
         "eb_reliability_B": 0.6928,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.72956,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -1941,6 +2035,7 @@
         "p_deatt_one_sided": 0.0158,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.237,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -1959,6 +2054,7 @@
         "p_deatt_one_sided": 0.0205,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.328,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -1979,6 +2075,7 @@
         "eb_reliability_B": 0.9524,
         "louis_scale_sqrt_B": 0.9759,
         "p_deatt_holm_37": 0.4462,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -1999,6 +2096,7 @@
         "eb_reliability_B": 0.9524,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.5975,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -2036,6 +2134,7 @@
         "p_deatt_one_sided": 0.0133,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.2261,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -2054,6 +2153,7 @@
         "p_deatt_one_sided": 0.0185,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.3145,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -2074,6 +2174,7 @@
         "eb_reliability_B": 0.6928,
         "louis_scale_sqrt_B": 0.8323,
         "p_deatt_holm_37": 0.6064,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2094,6 +2195,7 @@
         "eb_reliability_B": 0.6928,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -2131,6 +2233,7 @@
         "p_deatt_one_sided": 0.0003,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0078,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -2149,6 +2252,7 @@
         "p_deatt_one_sided": 0.006,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.138,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -2169,6 +2273,7 @@
         "eb_reliability_B": 0.8251,
         "louis_scale_sqrt_B": 0.9084,
         "p_deatt_holm_37": 0.1898,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2189,6 +2294,7 @@
         "eb_reliability_B": 0.8251,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.54,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -2226,6 +2332,7 @@
         "p_deatt_one_sided": 0.0004,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.01,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -2244,6 +2351,7 @@
         "p_deatt_one_sided": 0.0004,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0124,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -2264,6 +2372,7 @@
         "eb_reliability_B": 0.6969,
         "louis_scale_sqrt_B": 0.8348,
         "p_deatt_holm_37": 0.054,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2284,6 +2393,7 @@
         "eb_reliability_B": 0.6969,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.198,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -2321,6 +2431,7 @@
         "p_deatt_one_sided": 0.4289,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -2339,6 +2450,7 @@
         "p_deatt_one_sided": 0.7199,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -2359,6 +2471,7 @@
         "eb_reliability_B": 0.8251,
         "louis_scale_sqrt_B": 0.9084,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2379,6 +2492,7 @@
         "eb_reliability_B": 0.8251,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -2416,6 +2530,7 @@
         "p_deatt_one_sided": 0.8773,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -2434,6 +2549,7 @@
         "p_deatt_one_sided": 0.8898,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -2454,6 +2570,7 @@
         "eb_reliability_B": 0.6969,
         "louis_scale_sqrt_B": 0.8348,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2474,6 +2591,7 @@
         "eb_reliability_B": 0.6969,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -2511,6 +2629,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -2529,6 +2648,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -2549,6 +2669,7 @@
         "eb_reliability_B": 0.8556,
         "louis_scale_sqrt_B": 0.925,
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2569,6 +2690,7 @@
         "eb_reliability_B": 0.8556,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_halfstep_plugin": {
@@ -2638,6 +2760,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -2656,6 +2779,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -2676,6 +2800,7 @@
         "eb_reliability_B": 0.6096,
         "louis_scale_sqrt_B": 0.7808,
         "p_deatt_holm_37": 0.0099,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2696,6 +2821,7 @@
         "eb_reliability_B": 0.6096,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.5348,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_halfstep_plugin": {
@@ -2765,6 +2891,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -2783,6 +2910,7 @@
         "p_deatt_one_sided": 0.0002,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.007,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -2803,6 +2931,7 @@
         "eb_reliability_B": 0.9889,
         "louis_scale_sqrt_B": 0.9944,
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2823,6 +2952,7 @@
         "eb_reliability_B": 0.9889,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       }
     },
@@ -2860,6 +2990,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -2878,6 +3009,7 @@
         "p_deatt_one_sided": 0.0003,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0099,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -2898,6 +3030,7 @@
         "eb_reliability_B": 0.9711,
         "louis_scale_sqrt_B": 0.9854,
         "p_deatt_holm_37": 0.0035,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -2918,6 +3051,7 @@
         "eb_reliability_B": 0.9711,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.0136,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       }
     },
@@ -2955,6 +3089,7 @@
         "p_deatt_one_sided": 0.0002,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0054,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -2973,6 +3108,7 @@
         "p_deatt_one_sided": 0.0697,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -2993,6 +3129,7 @@
         "eb_reliability_B": 0.9515,
         "louis_scale_sqrt_B": 0.9754,
         "p_deatt_holm_37": 0.46872,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3013,6 +3150,7 @@
         "eb_reliability_B": 0.9515,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.8866,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3050,6 +3188,7 @@
         "p_deatt_one_sided": 0.1948,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -3068,6 +3207,7 @@
         "p_deatt_one_sided": 0.225,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -3088,6 +3228,7 @@
         "eb_reliability_B": 0.9255,
         "louis_scale_sqrt_B": 0.962,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3108,6 +3249,7 @@
         "eb_reliability_B": 0.9255,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3145,6 +3287,7 @@
         "p_deatt_one_sided": 0.0162,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.237,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -3163,6 +3306,7 @@
         "p_deatt_one_sided": 0.0867,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -3183,6 +3327,7 @@
         "eb_reliability_B": 0.9665,
         "louis_scale_sqrt_B": 0.9831,
         "p_deatt_holm_37": 0.6064,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3203,6 +3348,7 @@
         "eb_reliability_B": 0.9665,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3240,6 +3386,7 @@
         "p_deatt_one_sided": 0.9139,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -3258,6 +3405,7 @@
         "p_deatt_one_sided": 0.9176,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -3278,6 +3426,7 @@
         "eb_reliability_B": 0.8425,
         "louis_scale_sqrt_B": 0.9179,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3298,6 +3447,7 @@
         "eb_reliability_B": 0.8425,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3335,6 +3485,7 @@
         "p_deatt_one_sided": 0.0836,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 0.9196,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -3353,6 +3504,7 @@
         "p_deatt_one_sided": 0.1335,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -3373,6 +3525,7 @@
         "eb_reliability_B": 0.8698,
         "louis_scale_sqrt_B": 0.9326,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3393,6 +3546,7 @@
         "eb_reliability_B": 0.8698,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3430,6 +3584,7 @@
         "p_deatt_one_sided": 0.0159,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.237,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_jeffreys": {
@@ -3448,6 +3603,7 @@
         "p_deatt_one_sided": 0.2493,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -3468,6 +3624,7 @@
         "eb_reliability_B": 0.4684,
         "louis_scale_sqrt_B": 0.6844,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3488,6 +3645,7 @@
         "eb_reliability_B": 0.4684,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3525,6 +3683,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -3543,6 +3702,7 @@
         "p_deatt_one_sided": 0.0091,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.1911,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -3563,6 +3723,7 @@
         "eb_reliability_B": 0.4684,
         "louis_scale_sqrt_B": 0.6844,
         "p_deatt_holm_37": 0.46872,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3583,6 +3744,7 @@
         "eb_reliability_B": 0.4684,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3620,6 +3782,7 @@
         "p_deatt_one_sided": 0.0004,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.01,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -3638,6 +3801,7 @@
         "p_deatt_one_sided": 0.001,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.029,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -3658,6 +3822,7 @@
         "eb_reliability_B": 0.3381,
         "louis_scale_sqrt_B": 0.5815,
         "p_deatt_holm_37": 0.44902,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3678,6 +3843,7 @@
         "eb_reliability_B": 0.3381,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3715,6 +3881,7 @@
         "p_deatt_one_sided": 0.0016,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.032,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -3733,6 +3900,7 @@
         "p_deatt_one_sided": 0.0043,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.1075,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -3753,6 +3921,7 @@
         "eb_reliability_B": 0.3381,
         "louis_scale_sqrt_B": 0.5815,
         "p_deatt_holm_37": 0.77448,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3773,6 +3942,7 @@
         "eb_reliability_B": 0.3381,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3810,6 +3980,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -3828,6 +3999,7 @@
         "p_deatt_one_sided": 0.00701,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.15422,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -3848,6 +4020,7 @@
         "eb_reliability_B": 0.4224,
         "louis_scale_sqrt_B": 0.6499,
         "p_deatt_holm_37": 0.46872,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3868,6 +4041,7 @@
         "eb_reliability_B": 0.4224,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -3905,6 +4079,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -3923,6 +4098,7 @@
         "p_deatt_one_sided": 0.0017,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0476,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_louis_eb": {
@@ -3943,6 +4119,7 @@
         "eb_reliability_B": 0.6252,
         "louis_scale_sqrt_B": 0.7907,
         "p_deatt_holm_37": 0.0896,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -3963,6 +4140,7 @@
         "eb_reliability_B": 0.6252,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.56186,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -4000,6 +4178,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -4018,6 +4197,7 @@
         "p_deatt_one_sided": 0.08091,
         "verdict": "ATTENUATION_CONSISTENT",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -4038,6 +4218,7 @@
         "eb_reliability_B": 0.4224,
         "louis_scale_sqrt_B": 0.6499,
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -4058,6 +4239,7 @@
         "eb_reliability_B": 0.4224,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 1.0,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     },
@@ -4095,6 +4277,7 @@
         "p_deatt_one_sided": 0.0,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0,
+        "holm_fwer_025_genuine_failure": true,
         "holm_fwer_05_genuine_failure": true
       },
       "oracle_null_jeffreys": {
@@ -4113,6 +4296,7 @@
         "p_deatt_one_sided": 0.0027,
         "verdict": "GENUINE_PROXY_FAILURE",
         "p_deatt_holm_37": 0.0729,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_louis_eb": {
@@ -4133,6 +4317,7 @@
         "eb_reliability_B": 0.6252,
         "louis_scale_sqrt_B": 0.7907,
         "p_deatt_holm_37": 0.0896,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       },
       "oracle_null_eb_postmean_overshrunk_lb": {
@@ -4153,6 +4338,7 @@
         "eb_reliability_B": 0.6252,
         "note": "Overshrunk posterior-mean lower bound (variance B^2 * s^2 < B * s^2); primary EB is oracle_null_louis_eb.",
         "p_deatt_holm_37": 0.5975,
+        "holm_fwer_025_genuine_failure": false,
         "holm_fwer_05_genuine_failure": false
       }
     }

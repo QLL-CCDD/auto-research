@@ -101,24 +101,116 @@ def kendall_tau_b_vec(proxy_1d: np.ndarray, real_2d: np.ndarray) -> np.ndarray:
     return out
 
 
-def oracle_null_deattenuation(real_01: np.ndarray, obs_tau: float, n_trials: int, n_mc: int = 5000, seed: int = 2027) -> Dict[str, Any]:
+def empirical_bayes_louis(r_arr: np.ndarray, n_trials: int) -> Tuple[np.ndarray, float]:
+    """Louis (1984, JASA) Variance-Matching Constrained Ensemble EB (sqrt(B) scaling) aligned with Gate P1."""
+    r_bar = float(np.mean(r_arr))
+    obs_var = float(np.var(r_arr, ddof=1)) if len(r_arr) > 1 else 0.0
+    r_j = (r_arr * float(n_trials) + 0.5) / (float(n_trials) + 1.0)
+    mean_samp_var = float(np.mean(r_j * (1.0 - r_j) / float(n_trials)))
+    shrink_b = 0.0 if obs_var <= 1e-12 else max(0.0, min(1.0, 1.0 - mean_samp_var / obs_var))
+    r_louis = np.clip(r_bar + math.sqrt(shrink_b) * (r_arr - r_bar), 0.0, 1.0)
+    return r_louis, round(shrink_b, 4)
+
+
+def oracle_null_deattenuation(
+    real_01: np.ndarray,
+    obs_tau: float,
+    n_trials: int,
+    n_mc: int = 5000,
+    seed: int = 2027,
+    prior: str = "louis_eb",
+) -> Dict[str, Any]:
+    """Forward Oracle-Proxy Null Envelope under Louis-EB (primary) or Plug-in prior."""
     rng = np.random.default_rng(seed)
-    p_clip = np.clip(real_01, 0.0, 1.0)
+    eb_b = None
+    if prior == "louis_eb":
+        p_clip, eb_b = empirical_bayes_louis(np.asarray(real_01, dtype=np.float64), n_trials)
+    else:
+        p_clip = np.clip(np.asarray(real_01, dtype=np.float64), 0.0, 1.0)
     sim_r = np.column_stack([rng.binomial(n_trials, p, size=n_mc) / float(n_trials) for p in p_clip])
     taus = kendall_tau_b_vec(p_clip, sim_r)
     valid = taus[~np.isnan(taus)]
     if len(valid) == 0 or np.isnan(obs_tau):
-        return {"n_trials": n_trials, "verdict": "UNCOMPUTABLE"}
+        return {"n_trials": int(n_trials), "prior": prior, "verdict": "UNCOMPUTABLE"}
     q025, q50, q975 = np.percentile(valid, [2.5, 50.0, 97.5])
     p_one = float(np.mean(valid <= obs_tau + 1e-12))
     verdict = "GENUINE_PROXY_FAILURE" if obs_tau < float(q025) else ("ATTENUATION_CONSISTENT" if obs_tau <= float(q975) else "ABOVE_ORACLE_CI95")
-    return {
+    out: Dict[str, Any] = {
         "n_trials": int(n_trials),
+        "prior": prior,
         "tau_oracle_mean": round(float(np.mean(valid)), 4),
         "tau_oracle_ci95": [round(float(q025), 4), round(float(q975), 4)],
         "p_deatt_one_sided": round(p_one, 5),
         "verdict": verdict,
     }
+    if eb_b is not None:
+        out["eb_reliability_B"] = eb_b
+    return out
+
+
+def subsample_n_detection_power(
+    real_mat_k_by_m: np.ndarray,
+    proxy_mean_k: np.ndarray,
+    n_sub: int = 10,
+    n_rep: int = 200,
+    n_mc_null: int = 1000,
+    seed: int = 2028,
+    prior: str = "louis_eb",
+) -> Dict[str, Any]:
+    """True matched-n subsampling detection power (fixes tau@128 vs null@10 sample-size mismatch).
+
+    Draws `n_rep` independent without-replacement subsamples of `n_sub` real trials from the M=128
+    binary trial matrix, computes the true finite-sample `tau_hat^(n_sub)` against the proxy scores,
+    and evaluates each draw against the matched-n Forward Oracle Null Envelope constructed from that
+    very same n_sub subsample (Louis-EB primary).
+    """
+    k, m = real_mat_k_by_m.shape
+    rng = np.random.default_rng(seed)
+    taus_sub = []
+    n_fail, n_env, n_above, n_valid = 0, 0, 0, 0
+    for r in range(n_rep):
+        idx = rng.choice(m, size=n_sub, replace=False)
+        r_sub = np.mean(real_mat_k_by_m[:, idx], axis=1)
+        if np.std(r_sub) < 1e-12 or np.std(proxy_mean_k) < 1e-12:
+            continue
+        kt_sub = float(stats.kendalltau(proxy_mean_k, r_sub).statistic)
+        if np.isnan(kt_sub):
+            continue
+        taus_sub.append(kt_sub)
+        res = oracle_null_deattenuation(r_sub, kt_sub, n_trials=n_sub, n_mc=n_mc_null, seed=seed + 1000 + r, prior=prior)
+        v = res.get("verdict")
+        if v == "GENUINE_PROXY_FAILURE":
+            n_fail += 1
+            n_valid += 1
+        elif v == "ATTENUATION_CONSISTENT":
+            n_env += 1
+            n_valid += 1
+        elif v == "ABOVE_ORACLE_CI95":
+            n_above += 1
+            n_valid += 1
+    if n_valid == 0:
+        return {"n_sub": int(n_sub), "n_rep": int(n_rep), "valid_reps": 0}
+    det_rate = 100.0 * n_fail / float(n_valid)
+    env_rate = 100.0 * n_env / float(n_valid)
+    abv_rate = 100.0 * n_above / float(n_valid)
+    return {
+        "n_sub": int(n_sub),
+        "n_rep": int(n_rep),
+        "prior": prior,
+        "valid_reps": int(n_valid),
+        "mean_tau_sub": round(float(np.mean(taus_sub)), 4),
+        "std_tau_sub": round(float(np.std(taus_sub, ddof=1)), 4) if len(taus_sub) > 1 else 0.0,
+        "detection_power_pct": round(det_rate, 1),
+        "masking_rate_pct": round(100.0 - det_rate, 1),
+        "env_rate_pct": round(env_rate, 1),
+        "above_rate_pct": round(abv_rate, 1),
+    }
+
+
+def make_env_episode_rng(seed: int, env_tag: str) -> np.random.Generator:
+    """Strictly environment-salted per-episode RNG so exogenous sensor/actuation noise NEVER leaks across environments."""
+    salt = int(hashlib.sha256(env_tag.encode("utf-8")).hexdigest()[:8], 16)
+    return np.random.default_rng([int(seed), salt])
 
 
 def _apply_judge_rng(y_proxy_01: np.ndarray, tp: float, fp: float, rng: np.random.Generator) -> np.ndarray:
@@ -154,7 +246,7 @@ def compute_ppi_phase_stats(
         1) Draw n paired labeled rollouts i.i.d. WITH REPLACEMENT from P* -> (ys, fs_raw) -> apply judge -> fs.
         2) Independently draw n_unlab_draw unlabeled proxy rollouts i.i.d. WITH REPLACEMENT from P* -> apply judge -> fu.
       Guarantees:
-        - ZERO finite-population discount on Classical Real-Only (exact ~95% coverage);
+        - ZERO finite-population discount on Classical Real-Only (standard Wald normal-approx coverage, disclosed symmetrically alongside PPI++);
         - ZERO fixed-unlabeled single-draw bias on PPI / PPI++ (E[fu_bar - fs_bar] == 0 identically);
         - Realistic cheap-proxy regime (n_unlab_draw=256 >> n), giving SureSim PPI/PPI++ maximum statistical fairness;
         - Reports BOTH PRIMARY `empirical_mse_ess_mult` = MSE(real)/MSE(cand) AND `nominal_se_ess_mult`.
@@ -344,7 +436,14 @@ def run_unit_tests() -> None:
         if tmp.exists():
             tmp.unlink()
     print("  [PASS U5] Atomic BOM-free UTF-8 JSON write verified.")
-    print("[POSITION GATE P2 UNIT TEST] ALL 5/5 PASSED!")
+
+    # U6: Environment-salted episode RNG independence (zero cross-env sensor/actuation noise leakage!)
+    a_real = make_env_episode_rng(1000, "real_target_gt").normal(0.0, 1.0, size=2000)
+    a_prox = make_env_episode_rng(1000, "micropert_obs_act").normal(0.0, 1.0, size=2000)
+    corr_rng = abs(float(stats.pearsonr(a_real, a_prox).statistic))
+    assert corr_rng < 0.08, f"U6 FAILED: cross-env RNG correlation too high ({corr_rng})"
+    print(f"  [PASS U6] Environment-salted episode RNG strictly independent (|r|={corr_rng:.4f}).")
+    print("[POSITION GATE P2 UNIT TEST] ALL 6/6 PASSED!")
 
 
 # ---------------------------------------------------------------------------
@@ -529,7 +628,7 @@ def run_gpu_experiment(args: argparse.Namespace) -> None:
         return model
 
     @torch.no_grad()
-    def eval_pool_trials(models, pool_spec, split, cfg, seeds_all: List[int], max_steps: int) -> Dict[str, List[int]]:
+    def eval_pool_trials(models, pool_spec, split, cfg, seeds_all: List[int], max_steps: int, env_tag: str) -> Dict[str, List[int]]:
         """Returns exact per-seed binary outcome vector [0/1] of length len(seeds_all) for each policy."""
         n_w = int(args.n_workers)
         vec = PhysVecEnv(split["env_name"], split["env_kwargs"], cfg, n_workers=n_w)
@@ -550,8 +649,9 @@ def run_gpu_experiment(args: argparse.Namespace) -> None:
                     raw = vec.reset_all(batch_seeds)
                     hist = [raw.copy() for _ in range(obs_h)]
                     active = np.array([i < B for i in range(n_w)], dtype=bool)
-                    # Per-episode deterministic RNG keyed by exact seed so paired CRN noise is strictly episode-isolated!
-                    ep_rngs = [np.random.default_rng(int(batch_seeds[i]) * 1009 + 313) for i in range(n_w)]
+                    # Strictly environment-salted per-episode RNG: paired initial states via batch_seeds,
+                    # ZERO exogenous sensor/actuation noise stream sharing across real vs proxy!
+                    ep_rngs = [make_env_episode_rng(int(batch_seeds[i]), env_tag) for i in range(n_w)]
                     queues: List[List[np.ndarray]] = [[] for _ in range(n_w)]
                     prev_a = np.zeros((n_w, split["act_dim"]), dtype=np.float32)
                     for _ in range(max_steps):
@@ -652,37 +752,58 @@ def run_gpu_experiment(args: argparse.Namespace) -> None:
     t0 = time.perf_counter()
     all_tasks_res: Dict[str, Any] = {}
 
+    reuse_data: Optional[Dict[str, Any]] = None
+    if args.reuse_zero_noise_json and pathlib.Path(args.reuse_zero_noise_json).exists():
+        reuse_data = json.loads(pathlib.Path(args.reuse_zero_noise_json).read_text(encoding="utf-8"))
+        print(f"[REUSE] Loaded zero-noise deterministic proxy matrices from {args.reuse_zero_noise_json} (noisy envs & real_target_gt re-evaluated with independent env-salted RNGs)", flush=True)
+
     for tname in tasks_to_run:
         h5, max_st = task_catalog[tname]
         t_start = time.perf_counter()
-        print(f"\n=== GATE P2 CONFOUNDER-FREE TASK: {tname.upper()} (N=24 clean policies, n_paired={n_paired}, n_unlab_draw={n_unlab_draw}) ===", flush=True)
+        print(f"\n=== GATE P2 CONFOUNDER-FREE TASK (v2 ENV-SALTED RNG): {tname.upper()} (N=24 clean policies, n_paired={n_paired}, n_unlab_draw={n_unlab_draw}) ===", flush=True)
         split = load_robomimic_split(str(data_dir / h5), n_train_demos=150, n_val_demos=50, obs_horizon=2, seed=0)
         models = [
             train_clean_policy(k, h, w, st, wd, dr, split, 200 + i)
             for i, (_, k, h, _, w, st, wd, dr) in enumerate(pool_spec)
         ]
 
-        # 1) Real Target GT on paired CRN seeds (1000..1000+n_paired-1)
-        real_trials = eval_pool_trials(models, pool_spec, split, real_cfg, paired_seeds, max_steps=max_st)
+        # 1) Real Target GT on paired CRN seeds (1000..1000+n_paired-1) with strictly salted env_tag="real_target_gt"
+        real_trials = eval_pool_trials(models, pool_spec, split, real_cfg, paired_seeds, max_steps=max_st, env_tag="real_target_gt")
         pnames = [p[0] for p in pool_spec]
         r_gt_01 = np.array([np.mean(real_trials[p]) for p in pnames], dtype=np.float64)
         r_gt_pct = 100.0 * r_gt_01
         print(f"  real_target_gt      : mean={np.mean(r_gt_pct):5.1f}% range=[{np.min(r_gt_pct):5.1f}..{np.max(r_gt_pct):5.1f}]", flush=True)
 
         # 2) All 5 Proxy Protocols on EXACT SAME paired CRN seeds -> empirical joint P*(Y, f)
+        #    Zero-noise deterministic envs (obs_noise=0 & act_noise=0) never touch ep_rngs -> bit-exact reusable after 16-seed check!
         proxy_trials_paired: Dict[str, Dict[str, List[int]]] = {}
         proxy_sr_pct: Dict[str, np.ndarray] = {}
 
         for pname, cfg in proxy_envs.items():
-            tr_paired = eval_pool_trials(models, pool_spec, split, cfg, paired_seeds, max_steps=max_st)
+            is_zero_noise = (float(cfg["obs_noise"]) == 0.0 and float(cfg["act_noise"]) == 0.0)
+            if is_zero_noise and reuse_data is not None and tname in reuse_data.get("tasks", {}):
+                cached_tr = reuse_data["tasks"][tname]["raw_binary_trials_proxy_paired"].get(pname)
+                if cached_tr and len(cached_tr.get(pnames[0], [])) == n_paired:
+                    # Bit-exact 16-seed verification on policy 0 before trusting cache
+                    chk = eval_pool_trials([models[0]], [pool_spec[0]], split, cfg, paired_seeds[:16], max_steps=max_st, env_tag=pname)[pnames[0]]
+                    if chk == cached_tr[pnames[0]][:16]:
+                        tr_paired = cached_tr
+                        print(f"  [VERIFIED 0-BIT CACHE] {pname:20s}: 16/16 seed check exact match!", flush=True)
+                    else:
+                        tr_paired = eval_pool_trials(models, pool_spec, split, cfg, paired_seeds, max_steps=max_st, env_tag=pname)
+                else:
+                    tr_paired = eval_pool_trials(models, pool_spec, split, cfg, paired_seeds, max_steps=max_st, env_tag=pname)
+            else:
+                tr_paired = eval_pool_trials(models, pool_spec, split, cfg, paired_seeds, max_steps=max_st, env_tag=pname)
             proxy_trials_paired[pname] = tr_paired
             arr = np.array([100.0 * np.mean(tr_paired[p]) for p in pnames], dtype=np.float64)
             proxy_sr_pct[pname] = arr
             print(f"  {pname:20s}: mean={np.mean(arr):5.1f}% range=[{np.min(arr):5.1f}..{np.max(arr):5.1f}]", flush=True)
 
-        # 3) Ranking Metrics (Full-24 & Competitive Top-12 by naive_forgiving_sim) + De-Attenuation + Bootstrap
+        # 3) Ranking Metrics (Full-24 & Competitive Top-12 by naive_forgiving_sim) + Louis-EB De-Attenuation + True Subsampled n=10 Power
         r_naive = proxy_sr_pct["naive_forgiving_sim"]
         top12 = np.argsort(-r_naive)[:12]
+        real_mat = np.array([real_trials[p] for p in pnames], dtype=np.float64)
         metrics_full, metrics_top12, boots = {}, {}, {}
 
         for pname in proxy_envs:
@@ -695,8 +816,11 @@ def run_gpu_experiment(args: argparse.Namespace) -> None:
                 "tau_p": round(float(kp), 5),
                 "mmrv_pp": round(mmrv_pp(r_gt_pct, arr), 2),
                 "top1_regret_pp": round(top1_regret_pp(r_gt_pct, arr), 2),
-                "oracle_null_n_paired": oracle_null_deattenuation(r_gt_01, float(kt), n_trials=n_paired, n_mc=5000, seed=2027),
-                "oracle_null_n10": oracle_null_deattenuation(r_gt_01, float(kt), n_trials=10, n_mc=5000, seed=2028),
+                "oracle_null_n_paired_louis_eb": oracle_null_deattenuation(r_gt_01, float(kt), n_trials=n_paired, n_mc=5000, seed=2027, prior="louis_eb"),
+                "oracle_null_n_paired_plugin": oracle_null_deattenuation(r_gt_01, float(kt), n_trials=n_paired, n_mc=5000, seed=2027, prior="plugin"),
+                "true_subsample_power_n10_louis_eb": subsample_n_detection_power(real_mat, arr, n_sub=10, n_rep=200, n_mc_null=1000, seed=2028, prior="louis_eb"),
+                "true_subsample_power_n20_louis_eb": subsample_n_detection_power(real_mat, arr, n_sub=20, n_rep=200, n_mc_null=1000, seed=2029, prior="louis_eb"),
+                "true_subsample_power_n40_louis_eb": subsample_n_detection_power(real_mat, arr, n_sub=40, n_rep=200, n_mc_null=1000, seed=2030, prior="louis_eb"),
             }
             kt12, kp12 = stats.kendalltau(arr[top12], r_gt_pct[top12])
             pr12 = float(stats.pearsonr(arr[top12], r_gt_pct[top12]).statistic) if np.std(arr[top12]) > 1e-6 and np.std(r_gt_pct[top12]) > 1e-6 else float("nan")
@@ -775,11 +899,13 @@ def run_gpu_experiment(args: argparse.Namespace) -> None:
 
         payload = {
             "meta": {
-                "gate": "Position_Merged_Gate_P2_ConfounderFree_PPI_PhaseBoundary",
+                "gate": "Position_Merged_Gate_P2_ConfounderFree_PPI_PhaseBoundary_v2_EnvSalted",
                 "date": time.strftime("%Y-%m-%d"),
                 "strict_fp32": True,
                 "uses_robodojo": False,
                 "zero_train_obs_noise_confounder": True,
+                "env_salted_independent_noise_rng": True,
+                "matched_n_subsampling_power": True,
                 "ppi_dgp": "exact_empirical_joint_iid_with_replacement",
                 "n_paired": n_paired,
                 "n_unlab_draw": n_unlab_draw,
@@ -803,6 +929,7 @@ def main() -> None:
     ap.add_argument("--n_unlab_draw", type=int, default=256)
     ap.add_argument("--n_ppi_mc", type=int, default=1000)
     ap.add_argument("--n_workers", type=int, default=16)
+    ap.add_argument("--reuse_zero_noise_json", type=str, default="")
     args = ap.parse_args()
 
     if args.unit_test:

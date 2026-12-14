@@ -441,7 +441,7 @@ def verify_theory_propositions(data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Strict Separation: Audited Proxy Systems (9) vs Diagnostic Allies (9)
+# Strict Separation: Audited Proxy Systems (9) vs Diagnostic Allies (11)
 # ---------------------------------------------------------------------------
 def build_clean_system_catalog(data: Dict[str, Any], panels: List[Dict[str, Any]], wg_per_task: Dict[str, Any]) -> Dict[str, Any]:
     by_id = {p["panel_id"]: p for p in panels}
@@ -764,8 +764,8 @@ def main() -> None:
         n_mc=args.n_mc, seed=sd + 105, partial_credit_half_step=True,
     ))
 
-    # Per-task mean tau Oracle MC for WorldGym (17 tasks x 3 policies): BOTH Bin(10)/10 AND Bin(20)/20 half-step!
-    def _wg_per_task_mc(grid_mult: int, use_jeffreys: bool, seed_off: int) -> Dict[str, Any]:
+    # Per-task mean tau Oracle MC for WorldGym (17 tasks x 3 policies): Plug-in, Jeffreys, AND Louis-EB under Bin(10)/10 & Bin(20)/20!
+    def _wg_per_task_mc(grid_mult: int, prior_mode: str, seed_off: int) -> Dict[str, Any]:
         rng_wg = np.random.default_rng(sd + seed_off)
         obs_taus = []
         mc_sum = np.zeros(args.n_mc, dtype=np.float64)
@@ -777,7 +777,12 @@ def main() -> None:
             tv, _ = stats.kendalltau(w_t, r_t)
             if not np.isnan(tv):
                 obs_taus.append(float(tv))
-            p_true = (r_t * 10.0 + 0.5) / 11.0 if use_jeffreys else r_t
+            if prior_mode == "jeffreys_continuous":
+                p_true = (r_t * 10.0 + 0.5) / 11.0
+            elif prior_mode == "louis_ensemble_eb":
+                p_true, _, _ = empirical_bayes_shrink(r_t, np.full(len(r_t), 10, dtype=np.int64))
+            else:
+                p_true = r_t
             sim_r = np.column_stack([rng_wg.binomial(n_eff, np.clip(p, 0.0, 1.0), size=args.n_mc) / float(n_eff) for p in p_true])
             tt = kendall_tau_b_vec(p_true, sim_r)
             ok = ~np.isnan(tt)
@@ -789,7 +794,7 @@ def main() -> None:
         return {
             "n_tasks_nondegenerate": len(obs_taus),
             "grid_mult": grid_mult,
-            "prior": "jeffreys_continuous" if use_jeffreys else "plugin",
+            "prior": prior_mode,
             "observed_mean_per_task_tau": round(obs_m, 4),
             "oracle_mean_per_task_tau_mean": round(float(np.mean(mc_mean)), 4),
             "oracle_mean_per_task_tau_ci95": [round(float(q025), 4), round(float(q975), 4)],
@@ -798,11 +803,13 @@ def main() -> None:
         }
 
     worldgym_per_task_meta = {
-        "observed_mean_per_task_tau": _wg_per_task_mc(1, False, 110)["observed_mean_per_task_tau"],
-        "bhatia_davis_bin10_plugin": _wg_per_task_mc(1, False, 110),
-        "bhatia_davis_bin10_jeffreys": _wg_per_task_mc(1, True, 111),
-        "halfstep_bin20_plugin": _wg_per_task_mc(2, False, 112),
-        "halfstep_bin20_jeffreys": _wg_per_task_mc(2, True, 113),
+        "observed_mean_per_task_tau": _wg_per_task_mc(1, "plugin", 110)["observed_mean_per_task_tau"],
+        "bhatia_davis_bin10_plugin": _wg_per_task_mc(1, "plugin", 110),
+        "bhatia_davis_bin10_jeffreys": _wg_per_task_mc(1, "jeffreys_continuous", 111),
+        "bhatia_davis_bin10_louis_eb": _wg_per_task_mc(1, "louis_ensemble_eb", 114),
+        "halfstep_bin20_plugin": _wg_per_task_mc(2, "plugin", 112),
+        "halfstep_bin20_jeffreys": _wg_per_task_mc(2, "jeffreys_continuous", 113),
+        "halfstep_bin20_louis_eb": _wg_per_task_mc(2, "louis_ensemble_eb", 115),
         "bhatia_davis_note": "For any [0,1]-bounded partial-credit score with mean p, Var(X) <= p(1-p) (Bhatia-Davis inequality); Bin(10,p)/10 is the exact conservative upper-variance bound and Bin(20,p)/20 tests the finer half-step grid.",
     }
 
@@ -846,26 +853,37 @@ def main() -> None:
     for wi, (pid, px, rl, nr) in enumerate(wa2_specs):
         panels.append(analyze_panel(pid, "WorldArena2", px, rl, nr, n_mc=args.n_mc, seed=sd + 400 + wi * 5))
 
-    # G11: Holm-Bonferroni FWER correction across ALL 37 panels for Plug-in, Jeffreys, Louis Ensemble EB, and Overshrunk LB!
+    # G11: Holm-Bonferroni FWER correction across ALL 37 panels (report BOTH one-sided alpha=0.025 matched to the 2.5% lower CI bound AND one-sided alpha=0.05!)
     for key in ("oracle_null_plugin", "oracle_null_jeffreys", "oracle_null_louis_eb", "oracle_null_eb_postmean_overshrunk_lb"):
         raw_ps = [p[key].get("p_deatt_one_sided") for p in panels]
         adj_ps = holm_bonferroni(raw_ps)
         for p, ap_val in zip(panels, adj_ps):
             p[key]["p_deatt_holm_37"] = ap_val
+            p[key]["holm_fwer_025_genuine_failure"] = bool(ap_val is not None and ap_val < 0.025)
             p[key]["holm_fwer_05_genuine_failure"] = bool(ap_val is not None and ap_val < 0.05)
 
     def _summary_counts(key: str) -> Dict[str, Any]:
         verdicts: Dict[str, int] = {}
-        holm_sig = 0
+        holm_sig_025 = 0
+        holm_sig_05 = 0
+        one_sided_05_count = 0
         for p in panels:
             v = p[key]["verdict"]
             verdicts[v] = verdicts.get(v, 0) + 1
+            if p[key].get("holm_fwer_025_genuine_failure"):
+                holm_sig_025 += 1
             if p[key].get("holm_fwer_05_genuine_failure"):
-                holm_sig += 1
+                holm_sig_05 += 1
+            p_one = p[key].get("p_deatt_one_sided")
+            if p_one is not None and p_one < 0.05:
+                one_sided_05_count += 1
         return {
-            "verdicts_unadjusted_alpha05": verdicts,
-            "holm_fwer_05_genuine_failures": holm_sig,
-            "holm_fwer_05_pct": round(100.0 * holm_sig / len(panels), 1),
+            "verdicts_two_sided_ci95_lower_alpha025": verdicts,
+            "one_sided_p_lt_005_count": one_sided_05_count,
+            "holm_fwer_025_genuine_failures": holm_sig_025,
+            "holm_fwer_025_pct": round(100.0 * holm_sig_025 / len(panels), 1),
+            "holm_fwer_05_genuine_failures": holm_sig_05,
+            "holm_fwer_05_pct": round(100.0 * holm_sig_05 / len(panels), 1),
         }
 
     theory = verify_theory_propositions(data)
@@ -903,10 +921,13 @@ def main() -> None:
     print(f"=== POSITION GATE P1 UNIFIED AUDIT COMPLETE ({len(panels)} panels, wall={wall_s:.2f}s, ZERO RoboDojo) ===")
     print(f"  OUT SHA-256 : {out_sha}")
     for mode, sm in out["deattenuation_summary_37_panels"].items():
-        print(f"  [{mode:25s}] unadj={sm['verdicts_unadjusted_alpha05']} | Holm-FWER<0.05={sm['holm_fwer_05_genuine_failures']}/{len(panels)} ({sm['holm_fwer_05_pct']}%)")
+        print(f"  [{mode:25s}] ci95_lb(1s_0.025)={sm['verdicts_two_sided_ci95_lower_alpha025']} | 1s_p<0.05={sm['one_sided_p_lt_005_count']}/37 | Holm-FWER<0.025={sm['holm_fwer_025_genuine_failures']}/{len(panels)} ({sm['holm_fwer_025_pct']}%) | Holm-FWER<0.05={sm['holm_fwer_05_genuine_failures']}/{len(panels)} ({sm['holm_fwer_05_pct']}%)")
     wg_b10 = worldgym_per_task_meta["bhatia_davis_bin10_plugin"]
+    wg_b10_j = worldgym_per_task_meta["bhatia_davis_bin10_jeffreys"]
+    wg_b10_eb = worldgym_per_task_meta["bhatia_davis_bin10_louis_eb"]
     wg_b20 = worldgym_per_task_meta["halfstep_bin20_plugin"]
-    print(f"  [WorldGym 17-task mean tau={wg_b10['observed_mean_per_task_tau']}] Bin10 Oracle={wg_b10['oracle_mean_per_task_tau_mean']} CI={wg_b10['oracle_mean_per_task_tau_ci95']} p={wg_b10['p_deatt_one_sided']} ({wg_b10['verdict']}) | HalfStep Bin20 Oracle={wg_b20['oracle_mean_per_task_tau_mean']} CI={wg_b20['oracle_mean_per_task_tau_ci95']} p={wg_b20['p_deatt_one_sided']} ({wg_b20['verdict']})")
+    wg_b20_eb = worldgym_per_task_meta["halfstep_bin20_louis_eb"]
+    print(f"  [WorldGym 17-task mean tau={wg_b10['observed_mean_per_task_tau']}] Bin10 Plug-in={wg_b10['oracle_mean_per_task_tau_ci95']}({wg_b10['verdict']}), Jeff={wg_b10_j['oracle_mean_per_task_tau_ci95']}({wg_b10_j['verdict']}), LouisEB={wg_b10_eb['oracle_mean_per_task_tau_ci95']}(p={wg_b10_eb['p_deatt_one_sided']},{wg_b10_eb['verdict']}) | Bin20 Plug-in={wg_b20['oracle_mean_per_task_tau_ci95']}({wg_b20['verdict']}), LouisEB={wg_b20_eb['oracle_mean_per_task_tau_ci95']}(p={wg_b20_eb['p_deatt_one_sided']},{wg_b20_eb['verdict']})")
     print(f"  [Prop 1(1)] max_err@1e9={theory['prop1_max_fuzz_err_at_1e9']} | [Catalog] {catalog['n_audited_proxy_systems']} Audited Proxy Systems vs {catalog['n_diagnostic_allies']} Diagnostic Allies (strict separation)")
     print(f"  [All 37 panels tau] {catalog['all_37_real_vs_proxy_panel_tau_distribution']}")
 
