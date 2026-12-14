@@ -4,7 +4,7 @@
 ## 1. 投递矩阵、选题硬禁令与禁用基准
 - **顶会矩阵**：① **`ICML 2027`**（`01-14`/`01-22`，正文 `≤8.00` 页 + `icml2027.sty` + **必含 `Impact Statement`**）：同届 Position 硬配额 **1 篇**（唯一主力 `BENCH-01⊕04` 已 `L5_SEALED`，文献 `≥30–40` 篇 `G23`）；`W2-14` 已 `L0_FALSIFIED`，`W2-07` 转 `SALVAGE_TO_ROBOTICS`；② **`RSS 2027`**（8页双盲）& **`IROS 2027`**（IEEE `ieeeconf.cls` **6-8页总长含参无内嵌长附录 + 1-3min 闭环视频**）。`G1-G36` 跨会强制；撤稿 `VLA-06/VLA-02/CA-01` 禁复燃；**禁引未证实 `FALS-31`**，全崩负结果升 `FALS` 前必过 `G20` 排雷，**禁删生成 JSON 的 `.py` 源码（`G35`）**。
 - **选题禁令（窄口子）**：**严禁训/改 `3B+` VLA 大基模、纯刷常规 BC/SFT 榜及无物理机制噪声微调**；**唯一窄豁免**：允许**基模无关下游「连续时间物理动力学/接触一步动作生成层」**（支持 `10M–100M` 真 RGB/点云 Visuomotor 闭环或 `≤1B` 冻结骨干轻量头，必硬刚 `DSAL 2612.14443` + `1-step+Hermite/二阶滤波 Veto-1`）；聚焦接触控制、在线 RL/自适应、POMDP 探测记忆、安全屏障/相界、电机/延迟、一步动力学动作头与评测认证。
-- **基准上下限（禁 `RoboDojo` `G22`）**：**下限禁手搓玩具 XML**；**上限单篇 `≤2` 套公开 3D 基准**（「1 主力深打+1 跨套件」，选自 `ManiSkill3 / RoboMimic / MetaWorld-MT50 / LIBERO-10·Pro·Plus·CF / RLBench / RoboTwin / SimplerEnv / CALVIN`，禁狂铺 `>2` 套重型全量榜）。
+- **基准上下限（禁 `RoboDojo` `G22`）**：**下限禁手搓玩具 XML**；**默认自驱 `≤2` 套公开 3D 基准**（「1 主力深打+1 跨套件」，选自 `ManiSkill3 / RoboMimic / MetaWorld-MT50 / LIBERO-10·Pro·Plus·CF / RLBench / RoboTwin / SimplerEnv / CALVIN`，禁未验证擅铺大量榜；**`>2` 套多基准重装扩展列为 Idea 通关前报用户拍板启动的提中稿率可选项**）。
 
 ## 2. Gate-0「现象先行 + 3D 强基线探针」与上卡前 10s 断言
 1. **禁生僻词换皮 & 玩具零放行权**：瞄准真实闭环集体失灵（支持 `SR`、安全零违约、`5×+` 效率帕累托、异步延迟/接触死锁、统计校准界）；1D/离散/CPU 玩具胜绩**零放行权**（2min CPU/`G27` 仅具否决权）。
@@ -12,7 +12,7 @@
 3. **上卡前 10s 三项硬断言**：① `tier1_harness.assert_zero_t0_leakage(obs_by_regime, atol=1e-6)`（禁 $t=0$ 重力沉降/穿透反力/微偏移泄露隐参数）；② `tier1_harness.assert_arm_parity(arm_configs)`（必含一致的 `action_dim, obs_dim, max_steps, action_limit, control_hz`，**禁给基线锁轴/降频/设虚拟障碍** `G8`）；③ `python -X utf8 scripts/audit_preflight.py --strict experiments/<dir>` **`0 ERROR` 且 `G5/G6/G8/G34 WARN` 清零**（其余 WARN 入日志核销）。
 
 ## 3. 全池 GPU 无差别满载、三级可负担算力硬标尺与公平红线
-- **全池单卡与三级算力标尺**：`l40s-1`(48G `/workspace/auto_queue`，`gymnasium` 加 `PYTHONPATH=/root/gpufree-data/pydeps`)、`4090_first_use`(`qianlei-1`, 5090 32G)、`qianlei-2`(5090 32G)、`4090-A~E`(24G)、`5090-A`、`Colab Pro+` 空闲拉满（`l40s-1` `pending≥1` 速分流；优先 `VectorEnv`+大 Batch）。**单卡 `FP32` 预算（禁多卡 DDP/零算力玩具/百卡画饼）**：**Stage-0 `≤0.75 GPUh(15–45m)` → Tier-1 `2–6 GPUh` → 全篇总计 `12–36 GPUh`（封顶 `48 GPUh`，单卡 1–2 天跑穿，`10M–100M` 真视觉闭环）**。
+- **全池单卡与三级算力标尺**：`l40s-1`(48G `/workspace/auto_queue`，`gymnasium` 加 `PYTHONPATH=/root/gpufree-data/pydeps`)、`4090_first_use`(`qianlei-1`, 5090 32G)、`qianlei-2`(5090 32G)、`4090-A~E`(24G)、`5090-A`、`Colab Pro+` 空闲拉满（`l40s-1` `pending≥1` 速分流；优先 `VectorEnv`+大 Batch）。**单卡 `FP32` 预算（禁多卡 DDP/零算力玩具/百卡画饼）**：**Stage-0 `≤0.75 GPUh(15–45m)` → Tier-1 `2–6 GPUh` → 默认全篇 `12–36 GPUh`（默认封顶 `48 GPUh`，单卡 1–2 天跑穿，`10M–100M` 真视觉闭环；通关前多榜加分包经用户批准可扩）**。
 - **禁区与登记**：禁碰 `4090_youxian1(50734)`、`4090_youxian2(50646)`、`westd:48571`、`featurize-3`（`4090-B/E/5090-A` 关机免空探）；直连先查 `NO_PROXY=127.0.0.1 python C:\Users\33539\gpu-manager\client.py status` + `nvidia-smi`（**一卡一训，禁抢活跃 `a2r`/他人进程**），起停必调 `client.py start|finish`（`4090-D` 加 `taskset -c 0-11,14-31`）。
 - **数值与同卡（`G12`）**：严格 `torch.float32`（`allow_tf32=False`，禁 bf16/fp16）；**同实验全对比臂必在同一物理 GPU 跑完**（禁跨卡混拼延迟或轨迹）；Python 原子写**无 BOM UTF-8** JSON（禁 PowerShell `>`）。
 
