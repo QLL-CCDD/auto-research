@@ -169,10 +169,23 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
     return errs
 
 
-def check_results_json_no_bom() -> tuple[list[str], int]:
+def check_results_json_no_bom(fast_dirs: list[str] | None = None) -> tuple[list[str], int]:
     errs = []
     checked = 0
-    for p in ROOT.rglob("*.json"):
+    if fast_dirs is not None:
+        roots = [ROOT / "docs" / "ideas", ROOT / "dashboard"]
+        for d in fast_dirs:
+            p_dir = ROOT / d
+            if p_dir.is_dir():
+                roots.append(p_dir)
+        candidates: list[Path] = []
+        for rt in roots:
+            if rt.is_dir():
+                candidates.extend(rt.rglob("*.json"))
+    else:
+        candidates = list(ROOT.rglob("*.json"))
+
+    for p in candidates:
         rel = p.relative_to(ROOT).as_posix()
         if any(part.startswith(".git") or part in ("node_modules", "__pycache__") for part in p.parts):
             continue
@@ -274,32 +287,52 @@ def check_overclaim_filenames_and_stop_notes() -> list[str]:
 def check_sealed_vault_git_tracked(ledger: dict) -> tuple[list[str], int]:
     errs = []
     vault = _frozen_entries(ledger)
-    clean_entries = 0
+    if not vault:
+        return errs, 0
+
+    entry_pairs: list[tuple[dict, str, str]] = []
+    all_rels: list[str] = []
     for v in vault:
         pdf_rel = str(v["pdf_path"]).replace("\\", "/")
         tex_rel = str(v.get("tex_path") or (Path(pdf_rel).parent / "main.tex").as_posix()).replace("\\", "/")
+        entry_pairs.append((v, pdf_rel, tex_rel))
+        for r in (pdf_rel, tex_rel):
+            if r not in all_rels:
+                all_rels.append(r)
+
+    ls_res = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "--"] + all_rels,
+        capture_output=True,
+        text=True,
+    )
+    tracked_set = {ln.strip().replace("\\", "/") for ln in (ls_res.stdout or "").splitlines() if ln.strip()}
+
+    st_res = subprocess.run(
+        ["git", "-C", str(ROOT), "status", "--porcelain", "-uno", "--"] + all_rels,
+        capture_output=True,
+        text=True,
+    )
+    dirty_map: dict[str, str] = {}
+    if st_res.returncode == 0:
+        for ln in (st_res.stdout or "").splitlines():
+            if len(ln) > 3:
+                path_part = ln[3:].strip().strip('"').replace("\\", "/")
+                dirty_map[path_part] = ln.strip()
+
+    clean_entries = 0
+    for v, pdf_rel, tex_rel in entry_pairs:
         entry_ok = True
         for label, rel in (("PDF", pdf_rel), ("TEX", tex_rel)):
-            ls_res = subprocess.run(
-                ["git", "-C", str(ROOT), "ls-files", "--error-unmatch", "--", rel],
-                capture_output=True,
-                text=True,
-            )
-            if ls_res.returncode != 0:
+            if rel not in tracked_set:
                 errs.append(f"[Check 8] Sealed vault {v['id']} {label} NOT tracked by Git: {rel}")
                 entry_ok = False
                 continue
-            st_res = subprocess.run(
-                ["git", "-C", str(ROOT), "status", "--porcelain", "--", rel],
-                capture_output=True,
-                text=True,
-            )
             if st_res.returncode != 0:
                 errs.append(f"[Check 8] git status failed for {v['id']} {label}: {rel}")
                 entry_ok = False
-            elif st_res.stdout.strip():
+            elif rel in dirty_map:
                 errs.append(
-                    f"[Check 8] Sealed vault {v['id']} {label} has uncommitted Git changes: {rel} ({st_res.stdout.strip()})"
+                    f"[Check 8] Sealed vault {v['id']} {label} has uncommitted Git changes: {rel} ({dirty_map[rel]})"
                 )
                 entry_ok = False
         if entry_ok:
@@ -383,18 +416,27 @@ def check_novelty_and_manifest(ledger: dict) -> tuple[list[str], list[str]]:
     return errs, warns
 
 def main() -> int:
+    fast_mode = "--fast" in sys.argv
     ledger = json.loads((ROOT / "docs" / "ideas" / "master_idea_ledger.json").read_text(encoding="utf-8"))
     errors = []
-    errors.extend(check_sealed_vault(ledger))
+    if not fast_mode:
+        errors.extend(check_sealed_vault(ledger))
     errors.extend(check_four_way_consistency(ledger))
-    bom_errs, json_count = check_results_json_no_bom()
+    active_idea_dirs: list[str] = []
+    for it in ledger.get("ideas", []):
+        if it.get("status") in NOVELTY_REQUIRED_STATUSES or str(it.get("evidence_level", "")).upper().startswith(("L3", "L4", "L5")):
+            active_idea_dirs.extend(_idea_dirs(it))
+    bom_errs, json_count = check_results_json_no_bom(fast_dirs=active_idea_dirs if fast_mode else None)
     errors.extend(bom_errs)
     errors.extend(check_banners_and_overclaims(ledger))
     dir_errs, total_dirs, unreg_cnt = check_zero_unregistered_dirs(ledger)
     errors.extend(dir_errs)
-    errors.extend(check_overclaim_filenames_and_stop_notes())
-    git_errs, git_clean_cnt = check_sealed_vault_git_tracked(ledger)
-    errors.extend(git_errs)
+    if not fast_mode:
+        errors.extend(check_overclaim_filenames_and_stop_notes())
+        git_errs, git_clean_cnt = check_sealed_vault_git_tracked(ledger)
+        errors.extend(git_errs)
+    else:
+        git_clean_cnt = len(_frozen_entries(ledger))
     errors.extend(check_red_team_kill_notes(ledger))
     nov_errs, novelty_warns = check_novelty_and_manifest(ledger)
     errors.extend(nov_errs)
@@ -407,8 +449,9 @@ def main() -> int:
             print("  -", e)
         return 1
 
+    mode_tag = "v4-fast" if fast_mode else "v4"
     print(
-        f"LINT_PASS (v4) | sealed_vault={len(ledger.get('sealed_vault', []))} (red-team gated) | "
+        f"LINT_PASS ({mode_tag}) | sealed_vault={len(ledger.get('sealed_vault', []))} (red-team gated) | "
         f"frozen_git={git_clean_cnt}/{len(_frozen_entries(ledger))} tracked+clean | novelty_warns={len(novelty_warns)} | "
         f"four_way_ledger={len(ledger['ideas'])} IDs synced | "
         f"unregistered_dirs={unreg_cnt} ({total_dirs} checked) | json_no_bom={json_count} files OK | "

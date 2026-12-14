@@ -56,6 +56,13 @@ def _atomic_write_json(path: Path, payload: Any) -> None:
     os.replace(tmp, path)
 
 
+def _atomic_write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    tmp.write_bytes((content if content.endswith("\n") else content + "\n").encode("utf-8"))
+    os.replace(tmp, path)
+
+
 def _norm_title(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(title or "").lower())
 
@@ -382,8 +389,188 @@ def deduplicate_candidates(raw_items: list[dict[str, Any]]) -> list[dict[str, An
     return merged_list
 
 
+def render_compact_digest_md(payload: dict[str, Any], abstract_chars: int = 200) -> str:
+    """生成 100% 覆盖全部去重候选文献的紧凑 Markdown 索引（~20-26 KB vs ~150 KB 原始 JSON），
+    供双路独立 research 子代理零遗漏通览全量候选后再对高疑近邻精读全文/PDF/代码仓（零检索缩水）。
+    """
+    cands = payload.get("candidates") or []
+    lines = [
+        "# Prefetched Novelty Candidates Digest (100% Lossless Coverage)",
+        f"- **Generated**: `{payload.get('generated_at', '')}` | **Queries**: `{payload.get('queries_executed', 0)}` | "
+        f"**Raw Hits**: `{payload.get('raw_hits_before_dedup', 0)}` -> **Unique**: `{len(cands)}`",
+        f"- **P-Accept Venues Scanned**: `{', '.join(payload.get('p_accept_venues_scanned') or []) or 'none'}`",
+        "- **Full Metadata & Uncut Abstracts**: `novelty_prefetched_candidates.json` (read full abstracts/PDFs/OpenReview/code for top suspects)",
+        "",
+        "---",
+    ]
+    for idx, c in enumerate(cands, start=1):
+        cid = c.get("canonical_id") or c.get("arxiv_id") or f"item_{idx}"
+        cat = f" `[{c['primary_category']}]`" if c.get("primary_category") else ""
+        pub = c.get("published") or "?"
+        venue = c.get("venue") or "unknown"
+        sim = f" · `sim={float(c['p_accept_tfidf_sim']):.3f}`" if "p_accept_tfidf_sim" in c else ""
+        m_qs = c.get("matched_queries") or []
+        title = " ".join(str(c.get("title") or "").split())
+        abs_raw = " ".join(str(c.get("abstract") or "").split())
+        abs_snip = (abs_raw[:abstract_chars] + ("..." if len(abs_raw) > abstract_chars else "")) if abs_raw else "(no abstract in index; check URL/OpenAlex/PDF)"
+        lines.append(f"{idx}. **{cid}**{cat} ({pub} · {venue}{sim} · `q_hits={len(m_qs)}`) — **{title}**")
+        lines.append(f"   - {abs_snip}")
+    return "\n".join(lines) + "\n"
+
+
+def build_novelty_audit_log(
+    spec_source: str,
+    out_dir_arg: str = "",
+    stage_override: str = "",
+    skip_online_verify: bool = False,
+) -> int:
+    """0-Output-Token 组装合规 <dir>/novelty_audit_log.json：
+    Agent 仅需提供极简判定 JSON（文件或 '-' stdin：含 stage, verdict, openreview_attribution_clean, searchers, hits[id/overlap_level/cited/delta_boundary]），
+    自动从同目录 novelty_prefetched_candidates.json（及对缺失 arXiv ID 自动调 G36 官方 API）回填精确标题、学科分类与出处，并当场调用 audit_preflight 校验 G14/G15/G18。
+    """
+    if spec_source.strip() == "-":
+        raw_spec = sys.stdin.read()
+        spec_base_dir = Path(out_dir_arg) if out_dir_arg else Path.cwd()
+    else:
+        sp = Path(spec_source)
+        raw_spec = sp.read_text(encoding="utf-8")
+        spec_base_dir = Path(out_dir_arg) if out_dir_arg else sp.parent
+
+    spec = json.loads(raw_spec)
+    target_dir = Path(out_dir_arg or spec.get("out_dir") or spec_base_dir)
+    cand_path = target_dir / "novelty_prefetched_candidates.json"
+
+    by_aid: dict[str, dict[str, Any]] = {}
+    by_cid: dict[str, dict[str, Any]] = {}
+    by_nt: dict[str, dict[str, Any]] = {}
+    if cand_path.is_file():
+        try:
+            cdata = json.loads(cand_path.read_text(encoding="utf-8"))
+            for c in cdata.get("candidates") or []:
+                aid = str(c.get("arxiv_id") or "").strip()
+                cid = str(c.get("canonical_id") or "").strip()
+                nt = _norm_title(c.get("title", ""))
+                if aid:
+                    by_aid[aid] = c
+                if cid:
+                    by_cid[cid] = c
+                if nt:
+                    by_nt[nt] = c
+        except Exception as exc:
+            print(f"[warn] failed reading {cand_path}: {exc}", file=sys.stderr)
+
+    raw_hits = list(spec.get("hits") or [])
+    need_verify_aids: list[str] = []
+    for h in raw_hits:
+        raw_id = str(h.get("arxiv_id") or h.get("id") or h.get("canonical_id") or "").strip()
+        m = ARXIV_ID_RE.search(raw_id)
+        if m:
+            aid = m.group(1)
+            h["_parsed_aid"] = aid
+            known = by_aid.get(aid)
+            if not (known and known.get("verified_via_arxiv_api")) and not skip_online_verify:
+                if aid not in need_verify_aids:
+                    need_verify_aids.append(aid)
+
+    verified_map: dict[str, dict[str, Any]] = {}
+    if need_verify_aids:
+        v_list = verify_arxiv_ids_batch(need_verify_aids)
+        for v in v_list:
+            if not v.get("exists"):
+                print(
+                    f"NOVELTY_BUILD_ERROR [G36]: arXiv ID '{v.get('arxiv_id')}' does NOT exist on official arXiv API! Refusing to write fabricated/typo ID.",
+                    file=sys.stderr,
+                )
+                return 2
+            verified_map[v["arxiv_id"]] = v
+
+    hydrated_hits: list[dict[str, Any]] = []
+    for h in raw_hits:
+        aid = h.get("_parsed_aid") or ""
+        raw_id = str(h.get("id") or h.get("canonical_id") or h.get("arxiv_id") or "").strip()
+        nt = _norm_title(h.get("title", ""))
+        src = (
+            (by_aid.get(aid) if aid else None)
+            or (by_cid.get(raw_id) if raw_id else None)
+            or (by_nt.get(nt) if nt else None)
+            or {}
+        )
+        v_info = verified_map.get(aid) or {}
+        title = v_info.get("title") or src.get("title") or str(h.get("title") or "").strip()
+        if not title:
+            print(
+                f"NOVELTY_BUILD_ERROR [G36]: Hit '{raw_id or aid}' has no official title in prefetched candidates or spec.",
+                file=sys.stderr,
+            )
+            return 2
+        prim_cat = v_info.get("primary_category") or src.get("primary_category") or str(h.get("primary_category") or "")
+        venue = str(h.get("venue") or src.get("venue") or (f"arXiv ({prim_cat})" if prim_cat else "arXiv"))
+        overlap = str(h.get("overlap_level") or "low").lower().strip()
+        cited = bool(h.get("cited", overlap == "high"))
+        rec: dict[str, Any] = {
+            "arxiv_id": aid or raw_id,
+            "canonical_id": f"arXiv:{aid}" if aid else (src.get("canonical_id") or raw_id or title[:40]),
+            "title": title,
+            "venue": venue,
+            "primary_category": prim_cat,
+            "published": v_info.get("published") or src.get("published") or str(h.get("published") or ""),
+            "overlap_level": overlap,
+            "cited": cited,
+            "delta_boundary": str(h.get("delta_boundary") or "").strip(),
+            "g36_verified": bool(v_info or src.get("verified_via_arxiv_api")),
+        }
+        if src.get("url") or aid:
+            rec["url"] = src.get("url") or f"https://arxiv.org/abs/{aid}"
+        hydrated_hits.append(rec)
+
+    stage = (stage_override or str(spec.get("stage") or "ideation")).strip()
+    entry: dict[str, Any] = {
+        "stage": stage,
+        "date": str(spec.get("date") or dt.date.today().isoformat())[:10],
+        "idea_id": str(spec.get("idea_id") or ""),
+        "verdict": str(spec.get("verdict") or "GREEN").upper().strip(),
+        "openreview_attribution_clean": spec.get("openreview_attribution_clean"),
+        "searchers": spec.get("searchers") or [],
+        "hits": hydrated_hits,
+    }
+    if spec.get("summary"):
+        entry["summary"] = str(spec["summary"]).strip()
+
+    log_path = target_dir / "novelty_audit_log.json"
+    existing_entries: list[dict[str, Any]] = []
+    if log_path.is_file():
+        try:
+            old = json.loads(log_path.read_text(encoding="utf-8"))
+            old_list = old if isinstance(old, list) else list(old.get("entries") or [old])
+            existing_entries = [e for e in old_list if isinstance(e, dict) and e.get("stage") != stage]
+        except Exception:
+            existing_entries = []
+    existing_entries.append(entry)
+    _atomic_write_json(log_path, {"entries": existing_entries})
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import audit_preflight as ap_mod  # noqa: E402
+
+    rep = ap_mod.Report(str(target_dir))
+    ap_mod.check_novelty(target_dir, rep, required=True)
+    non_red_errs = [e for e in rep.errors if "verdict RED" not in e]
+    nq = sum(len(x.get("queries", [])) for x in (entry["searchers"] or []))
+    if non_red_errs:
+        print(f"NOVELTY_AUDIT_LOG_INVALID | path={log_path} | errors={len(non_red_errs)}", file=sys.stderr)
+        for err in non_red_errs:
+            print(f"  - {err}", file=sys.stderr)
+        return 2
+
+    tag = "NOVELTY_AUDIT_LOG_RED_STOP" if entry["verdict"] == "RED" else "NOVELTY_AUDIT_LOG_OK"
+    print(
+        f"{tag} | path={log_path} | stage={stage} | verdict={entry['verdict']} | "
+        f"searchers={len(entry['searchers'])} | queries={nq} | hits={len(hydrated_hits)} | preflight_errors=0"
+    )
+    return 0
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="三源无损并发查重预拉取器 & G36 批量 arXiv 核验工具")
+    ap = argparse.ArgumentParser(description="三源无损并发查重预拉取器、紧凑全量摘要与 G36/查重日志零手抄组装器")
     ap.add_argument("--query", action="append", default=[], help="检索词（可重复传入任意多条，绝不限流缩水）")
     ap.add_argument("--queries-file", default="", help="包含检索词列表的 JSON 或每行一条的文本文件")
     ap.add_argument("--title", default="", help="待查重课题英文标题（用于 P-Accept 5.7 万篇真录用库匹配）")
@@ -391,11 +578,32 @@ def main() -> int:
     ap.add_argument("--venues", default="ICML,RSS,IROS,CoRL,ICRA", help="P-Accept 扫描顶会列表，逗号分隔")
     ap.add_argument("--per-query", type=int, default=8, help="每条查询在单源拉取的返回数（默认 8）")
     ap.add_argument("--p-accept-top", type=int, default=10, help="每个目标顶会返回的真录用近邻数（默认 10）")
-    ap.add_argument("--out-dir", default="", help="输出目录（自动写 novelty_prefetched_candidates.json）")
+    ap.add_argument("--out-dir", default="", help="输出目录（自动同时写 novelty_prefetched_candidates.json 与 novelty_prefetched_digest.md）")
     ap.add_argument("--out-json", default="", help="自定义输出 JSON 路径")
     ap.add_argument("--verify-ids", default="", help="逗号分隔的 arXiv ID 列表，执行单次批量 G36 官方 API 核验")
-    ap.add_argument("--print-top", type=int, default=20, help="终端打印前 N 条高重合摘要索引（磁盘 JSON 始终保存 100%% 全量）")
+    ap.add_argument("--build-audit-log", default="", help="从极简判定 spec JSON 路径（或 '-' 读 stdin）自动回填 G36 精确标题并组装合规 novelty_audit_log.json")
+    ap.add_argument("--stage", default="", help="配合 --build-audit-log 覆盖 stage (ideation|gateA|freeze|pre_deadline)")
+    ap.add_argument("--skip-online-verify", action="store_true", help="离线单测专用：跳过对未缓存 arXiv ID 的在线 API 补查")
+    ap.add_argument("--rebuild-digest", default="", help="从已存在的 novelty_prefetched_candidates.json 或目录原地生成紧凑 novelty_prefetched_digest.md")
+    ap.add_argument("--print-top", type=int, default=20, help="终端打印前 N 条高重合摘要索引（磁盘 JSON 与 digest.md 始终保存 100%% 全量）")
     args = ap.parse_args()
+
+    if args.rebuild_digest:
+        rp = Path(args.rebuild_digest)
+        jpath = rp / "novelty_prefetched_candidates.json" if rp.is_dir() else rp
+        payload = json.loads(jpath.read_text(encoding="utf-8"))
+        dpath = jpath.with_name("novelty_prefetched_digest.md")
+        _atomic_write_text(dpath, render_compact_digest_md(payload))
+        print(f"DIGEST_REBUILT | candidates={len(payload.get('candidates') or [])} | saved={dpath} ({dpath.stat().st_size} B)")
+        return 0
+
+    if args.build_audit_log:
+        return build_novelty_audit_log(
+            args.build_audit_log,
+            out_dir_arg=args.out_dir,
+            stage_override=args.stage,
+            skip_online_verify=bool(args.skip_online_verify),
+        )
 
     if args.verify_ids:
         ids = [x.strip() for x in args.verify_ids.split(",") if x.strip()]
@@ -484,12 +692,15 @@ def main() -> int:
         "transient_warnings": errors,
         "candidates": deduped,
     }
+    digest_path: Path | None = None
     if out_path is not None:
         _atomic_write_json(out_path, payload)
+        digest_path = out_path.with_name("novelty_prefetched_digest.md")
+        _atomic_write_text(digest_path, render_compact_digest_md(payload))
 
     print(
         f"BATCH_NOVELTY_OK | queries={len(queries)} | raw_hits={len(collected)} -> unique={len(deduped)} | "
-        f"elapsed={elapsed}s | saved={out_path or 'stdout_only'}"
+        f"elapsed={elapsed}s | saved={out_path or 'stdout_only'} | digest={digest_path or 'none'}"
     )
     for idx, c in enumerate(deduped[: args.print_top], start=1):
         cat_tag = f"[{c['primary_category']}]" if c.get("primary_category") else ""
