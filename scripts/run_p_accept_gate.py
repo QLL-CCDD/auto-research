@@ -110,20 +110,32 @@ def cmd_presets(exe: Path, extra: list[str]) -> int:
 
 
 def cmd_search_peers(args: argparse.Namespace, exe: Path, extra: list[str]) -> int:
-    cand, _ = resolve_candidate_file(Path(args.target), require_pdf=False, venue=args.venue)
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
     apply_windows_proxy_env(env)
 
     tmp_md: Path | None = None
-    cand_arg = cand
-    if cand.suffix.lower() == ".tex":
-        # Convert TeX text cleanly to a temporary .md snippet so p-accept search-peers can TF-IDF match it
+    if getattr(args, "title", None) or getattr(args, "abstract", None):
         fd, tmp_name = tempfile.mkstemp(suffix=".md", prefix="p_accept_query_")
         os.close(fd)
         tmp_md = Path(tmp_name)
-        tmp_md.write_text(cand.read_text(encoding="utf-8", errors="replace"), encoding="utf-8")
+        title_txt = (args.title or "").strip()
+        abs_txt = (args.abstract or "").strip()
+        tmp_md.write_text(f"# {title_txt}\n\n{abs_txt}\n", encoding="utf-8")
         cand_arg = tmp_md
+    elif args.target:
+        cand, _ = resolve_candidate_file(Path(args.target), require_pdf=False, venue=args.venue)
+        cand_arg = cand
+        if cand.suffix.lower() == ".tex":
+            # Convert TeX text cleanly to a temporary .md snippet so p-accept search-peers can TF-IDF match it
+            fd, tmp_name = tempfile.mkstemp(suffix=".md", prefix="p_accept_query_")
+            os.close(fd)
+            tmp_md = Path(tmp_name)
+            tmp_md.write_text(cand.read_text(encoding="utf-8", errors="replace"), encoding="utf-8")
+            cand_arg = tmp_md
+    else:
+        print("Error: search-peers requires either a target path or --title / --abstract.", file=sys.stderr)
+        return 2
 
     try:
         cmd = [
@@ -225,7 +237,9 @@ def main() -> int:
     sub.add_parser("presets", help="List bundled P-Accept conference catalogs (52,739 accepted papers)")
 
     sp = sub.add_parser("search-peers", help="Search same-field prior-year accepted papers in official presets")
-    sp.add_argument("target", help="Experiment dir (e.g. experiments/w207_rl_anatomy) or PDF/MD/TEX path")
+    sp.add_argument("target", nargs="?", help="Experiment dir (e.g. experiments/w207_rl_anatomy) or PDF/MD/TEX path")
+    sp.add_argument("--title", help="Inline idea title for 0-directory fast peer scan")
+    sp.add_argument("--abstract", help="Inline idea summary/keywords for 0-directory fast peer scan")
     sp.add_argument("--venue", default="ICML")
     sp.add_argument("--year", type=int, default=2027)
     sp.add_argument("--top", type=int, default=15)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib
 import json
 import mimetypes
 from pathlib import Path
@@ -19,6 +20,8 @@ DB_PATH = DASH_DIR / "reviews.db"
 sys.path.insert(0, str(DASH_DIR))
 import parser as repo_parser  # noqa: E402
 from reviews_db import ReviewStore  # noqa: E402
+
+_PARSER_MTIME = (DASH_DIR / "parser.py").stat().st_mtime if (DASH_DIR / "parser.py").exists() else 0.0
 
 ALLOWED_EXTS = {
     ".pdf", ".png", ".jpg", ".jpeg", ".svg", ".webp",
@@ -111,6 +114,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if path == "/api/snapshot":
             try:
+                global _PARSER_MTIME
+                p_file = DASH_DIR / "parser.py"
+                if p_file.exists():
+                    cur_m = p_file.stat().st_mtime
+                    if cur_m != _PARSER_MTIME:
+                        importlib.reload(repo_parser)
+                        _PARSER_MTIME = cur_m
                 reviews = STORE.get_all()
                 snap = repo_parser.build_snapshot(REPO_ROOT, reviews)
                 self._send_json(snap)

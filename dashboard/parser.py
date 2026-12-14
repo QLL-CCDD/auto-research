@@ -1080,10 +1080,23 @@ def parse_falsification_lessons(repo_root: Path) -> dict[str, Any]:
     rows = _extract_tables_under_heading(md, r"已证伪课题与误判核心总览表")
     items: list[dict[str, Any]] = []
     by_target: dict[str, list[dict[str, Any]]] = {}
+    seen_fids: set[str] = set()
+
+    def _link_targets(linked_str: str, entry: dict[str, Any]) -> None:
+        if not linked_str:
+            return
+        for tok in re.findall(r"\b(?:VLA|VAL|WILD|BENCH|Bench|RUA|FRONTIER|W2|CA|BD|NV\d|REF)-\d+[A-Za-z0-9_-]*\b", linked_str):
+            norm_tok = tok.upper()
+            if norm_tok.startswith("BENCH0"):
+                norm_tok = "BENCH-" + norm_tok[5:]
+            by_target.setdefault(norm_tok, []).append(entry)
+        by_target.setdefault(linked_str, []).append(entry)
+
     for r in rows:
         fid = _strip_md(r.get("档案ID", ""))
         if not fid:
             continue
+        seen_fids.add(fid.upper())
         linked = _strip_md(r.get("关联ID", ""))
         entry = {
             "id": fid,
@@ -1095,8 +1108,76 @@ def parse_falsification_lessons(repo_root: Path) -> dict[str, Any]:
             "prevention_rule": _strip_md(r.get("未来防重犯铁律", "")),
         }
         items.append(entry)
-        if linked:
-            by_target.setdefault(linked, []).append(entry)
+        _link_targets(linked, entry)
+
+    # Also capture detailed Section 二 headings (e.g. FALS-08, FALS-37+) if absent from summary table
+    for block in re.split(r"(?m)^###\s+", md)[1:]:
+        lines = block.splitlines()
+        head = lines[0].strip() if lines else ""
+        m_f = re.match(r"^(FALS-\d+)\s*(?:\[([^\]]+)\])?\s*[：:]\s*(.+)$", head, flags=re.IGNORECASE)
+        if not m_f:
+            continue
+        fid = m_f.group(1).upper()
+        if fid in seen_fids:
+            continue
+        seen_fids.add(fid)
+        linked = _strip_md(m_f.group(2) or "")
+        title = _strip_md(m_f.group(3) or "")
+        level, evidence, misj, prev = "⛔ 深度复盘归档", "", "", ""
+        cur = ""
+        for ln in lines[1:]:
+            s = ln.strip()
+            if s.startswith("---"):
+                break
+            m_b = re.match(r"^-\s+\*\*(.+?)\*\*[:：]\s*(.*)$", s)
+            if m_b:
+                k, v = m_b.group(1), _strip_md(m_b.group(2))
+                if "关联" in k and v and not linked:
+                    linked = v
+                    cur = ""
+                elif "状态" in k or "终裁" in k:
+                    cur = "level"
+                    if v:
+                        level = v[:80]
+                elif "铁证" in k or "审计归档" in k:
+                    cur = "evidence"
+                    if v:
+                        evidence = (evidence + " " + v).strip()
+                elif "误判" in k or "终裁全景" in k:
+                    cur = "misj"
+                    if v:
+                        misj = (misj + " " + v).strip()
+                elif "铁律" in k:
+                    cur = "prev"
+                    if v:
+                        prev = (prev + " " + v).strip()
+                else:
+                    cur = ""
+            elif cur and (s.startswith("-") or re.match(r"^\d+\.", s)):
+                sub = _strip_md(re.sub(r"^(?:-\s*|\d+\.\s*)", "", s))
+                if cur == "evidence":
+                    evidence = (evidence + " " + sub).strip()
+                elif cur == "misj":
+                    misj = (misj + " " + sub).strip()
+                elif cur == "prev":
+                    prev = (prev + " " + sub).strip()
+        entry = {
+            "id": fid,
+            "linked_id": linked,
+            "title": title,
+            "level": level,
+            "evidence": evidence[:420] or "详见完整复盘档案",
+            "misjudgment_core": misj[:360] or title,
+            "prevention_rule": prev[:360] or "详见 FALSIFICATION_LESSONS.md 对应条款",
+        }
+        items.append(entry)
+        _link_targets(linked, entry)
+
+    def _fals_num(it: dict[str, Any]) -> int:
+        m_n = re.search(r"(\d+)", str(it.get("id") or ""))
+        return int(m_n.group(1)) if m_n else 0
+
+    items.sort(key=_fals_num, reverse=True)
 
     # Parse 5-item Pre-Flight checklist
     checklist: list[str] = []
@@ -1277,14 +1358,134 @@ def parse_contrarian_pool(repo_root: Path) -> tuple[list[dict[str, Any]], list[d
 
 def parse_survey_ledger(repo_root: Path, local_papers: list[dict[str, Any]]) -> dict[str, Any]:
     path = repo_root / "docs" / "literature" / "survey_ledger.json"
-    if not path.exists():
-        return {"entries": [], "search_traces": [], "next_unexplored_gaps": [], "stats": {}}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return {"entries": [], "search_traces": [], "next_unexplored_gaps": [], "stats": {}}
+    data: dict[str, Any] = {}
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
 
-    entries = data.get("entries") or []
+    raw_entries = list(data.get("entries") or [])
+    traces = list(data.get("search_traces") or [])
+    seen_ids: set[str] = set()
+    seen_titles: set[str] = set()
+    entries: list[dict[str, Any]] = []
+
+    def _norm_title_key(t: str) -> str:
+        return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(t or "").lower())
+
+    def _add_entry(e: dict[str, Any], batch_tag: str = "") -> None:
+        eid = str(e.get("id") or e.get("arxiv_id") or e.get("paper_id") or "").strip()
+        eid = re.sub(r"^arXiv:", "", eid, flags=re.IGNORECASE)
+        title = str(e.get("title") or "").strip()
+        if not title and not eid:
+            return
+        tkey = _norm_title_key(title)
+        if (eid and eid in seen_ids) or (tkey and tkey in seen_titles):
+            return
+        if eid:
+            seen_ids.add(eid)
+        if tkey:
+            seen_titles.add(tkey)
+
+        venue = str(e.get("venue") or e.get("venue_status") or e.get("source") or "2026").strip()
+        cat = str(e.get("category") or "").strip()
+        if not cat:
+            vl = venue.lower()
+            if any(k in vl for k in ("withdrawn", "reject", "openreview", "desk")):
+                cat = "rejected_2026"
+            elif any(k in vl for k in ("arxiv", "preprint")):
+                cat = "preprint_2026_h2"
+            else:
+                cat = "venue_2026"
+        tldr = str(
+            e.get("tldr")
+            or e.get("core_contribution")
+            or e.get("one_liner")
+            or e.get("summary")
+            or e.get("mechanism")
+            or ""
+        ).strip()
+        gap = str(
+            e.get("gap_or_insight")
+            or e.get("failure_case")
+            or e.get("limitation")
+            or e.get("physical_failure_or_insight")
+            or e.get("wound")
+            or ""
+        ).strip()
+        yr = e.get("year")
+        if not yr:
+            m_yr = re.search(r"(202[4-7])", venue)
+            yr = int(m_yr.group(1)) if m_yr else 2026
+        entries.append(
+            {
+                **e,
+                "id": eid or f"LIT-{len(entries)+1:03d}",
+                "title": title,
+                "venue": venue,
+                "year": yr,
+                "category": cat,
+                "tldr": tldr,
+                "gap_or_insight": gap,
+                "batch_source": batch_tag or str(e.get("batch_source") or "MAIN"),
+            }
+        )
+
+    for e in raw_entries:
+        if isinstance(e, dict):
+            _add_entry(e, "LEDGER")
+
+    # Dynamically merge docs/literature/batches/*.json & *.md
+    batches_dir = repo_root / "docs" / "literature" / "batches"
+    batches_docs: list[dict[str, Any]] = []
+    latest_mtime = path.stat().st_mtime if path.exists() else 0.0
+    if batches_dir.exists():
+        for jp in sorted(batches_dir.glob("*.json")):
+            try:
+                latest_mtime = max(latest_mtime, jp.stat().st_mtime)
+                bdata = json.loads(jp.read_text(encoding="utf-8"))
+                btag = str(bdata.get("batch_id") or jp.stem.upper().replace("_", "-"))[:18]
+                b_ents = bdata.get("entries") if isinstance(bdata, dict) else (bdata if isinstance(bdata, list) else [])
+                for e in (b_ents or []):
+                    if isinstance(e, dict):
+                        _add_entry(e, btag)
+                b_tr = bdata.get("search_traces") or ([bdata["search_trace"]] if isinstance(bdata, dict) and isinstance(bdata.get("search_trace"), dict) else [])
+                for tr in b_tr:
+                    if isinstance(tr, dict):
+                        tid = str(tr.get("id") or tr.get("trace_id") or btag)
+                        if not any(x.get("id") == tid for x in traces):
+                            traces.append(
+                                {
+                                    "id": tid,
+                                    "date": str(tr.get("date") or bdata.get("updated_at") or _fmt_mtime(jp)),
+                                    "scope": str(tr.get("scope") or bdata.get("title") or jp.stem),
+                                    "queries": tr.get("queries") or [],
+                                    "hit_count": tr.get("hit_count") or len(b_ents or []),
+                                    "conclusion": str(tr.get("conclusion") or bdata.get("summary") or "")[:240],
+                                }
+                            )
+            except Exception:
+                pass
+
+        for mp in sorted(batches_dir.glob("*.md"), key=lambda x: x.stat().st_mtime, reverse=True):
+            try:
+                latest_mtime = max(latest_mtime, mp.stat().st_mtime)
+                mtxt = _read_text(mp)
+                first_h1 = next((ln.lstrip("# ").strip() for ln in mtxt.splitlines() if ln.startswith("# ")), mp.stem)
+                batches_docs.append(
+                    {
+                        "id": mp.stem,
+                        "title": _strip_md(first_h1),
+                        "path": mp.relative_to(repo_root).as_posix(),
+                        "updated_at": _fmt_mtime(mp),
+                        "chars": len(mtxt),
+                        "content": mtxt,
+                    }
+                )
+            except Exception:
+                pass
+
     local_ids = {p["arxiv_id"] for p in local_papers}
     local_2026 = sum(1 for p in local_papers if "2026" in str(p.get("published", "")) or "2026" in str(p.get("venue", "")))
     extra_entries = [e for e in entries if e.get("id") not in local_ids]
@@ -1296,10 +1497,17 @@ def parse_survey_ledger(repo_root: Path, local_papers: list[dict[str, Any]]) -> 
         c = str(e.get("category") or "other")
         cat_counts[c] = cat_counts.get(c, 0) + 1
 
+    updated_str = (
+        datetime.fromtimestamp(latest_mtime, tz=TZ_CST).strftime("%Y-%m-%d %H:%M")
+        if latest_mtime
+        else (data.get("updated_at") or "—")
+    )
+
     return {
-        "updated_at": data.get("updated_at") or _fmt_mtime(path),
+        "updated_at": updated_str,
         "entries": entries,
-        "search_traces": data.get("search_traces") or [],
+        "batches": batches_docs,
+        "search_traces": traces,
         "next_unexplored_gaps": data.get("next_unexplored_gaps") or [],
         "stats": {
             "total_unique": total_unique,
@@ -1307,6 +1515,7 @@ def parse_survey_ledger(repo_root: Path, local_papers: list[dict[str, Any]]) -> 
             "pct_2026": round(total_2026 * 100.0 / max(1, total_unique), 1),
             "local_pdf_total": len(local_papers),
             "ledger_entries": len(entries),
+            "batches_count": len(batches_docs),
             "venue_2026": cat_counts.get("venue_2026", 0),
             "rejected_2026": cat_counts.get("rejected_2026", 0),
             "preprint_2026_h2": cat_counts.get("preprint_2026_h2", 0),
@@ -1535,40 +1744,47 @@ def parse_bench_rua_pool(repo_root: Path, papers: list[dict[str, Any]]) -> list[
 
 def parse_public_docs(repo_root: Path) -> list[dict[str, Any]]:
     candidates = [
-        ("master_idea_ledger", "🏛️ 全对话 35 题统一 Idea 总台账 & SAC 法医终审", "总控汇流 · 跨对话全量选题 · SAC 审稿红灯与 ICML 2027 最终决选", "docs/MASTER_IDEA_LEDGER.md"),
-        ("idea_taxonomy", "🏷️ 全量 Idea 分类总览与审核索引", "7 大研究方向 × 32 条目全景矩阵、风险锚点与统筹观察", "docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md"),
-        ("contrarian_pool", "🗡️ 跨界发散与剑走偏锋备选池", "2026 二次查新改判 · 9 个反共识权衡 Idea · 发散参考路径", "docs/IDEATION_DIVERGENCE_AND_CONTRARIAN_POOL.md"),
-        ("rua_plan", "🤖 RUA 三线研究规划与 L40S 排程", "PhaseBudget / PhyType / ContractRUA 排程与 Go/No-Go 门禁", "docs/RUA_RESEARCH_PLAN.md"),
-        ("survey_ledger", "📡 2026 调研足迹台账与接续地图", "70 篇建账论文量统计 · 5 轮检索足迹 · 下次待扫空白区", "docs/literature/SURVEY_LEDGER_2026.md"),
-        ("falsification_lessons", "⛔ 证伪与误判核心复盘库", "已证伪课题根因 · 误判核心 · 立项前置 5 条硬检清单", "docs/FALSIFICATION_LESSONS.md"),
-        ("playbook", "实战经验手册 (Playbook)", "核心规范 · AI审稿评分模型 · 极端波动 6 项排雷 + 证伪收口", "docs/PLAYBOOK.md"),
-        ("dashboard_md", "五线总控看板 (Dashboard)", "2027 顶会接力路线图与 VLA 算力台账", "docs/FOUR_TRACKS_DASHBOARD.md"),
-        ("survey", "2025–2026 RSS/CoRL 痛点全景图", "6 大议题中稿范式与遗留未解伤口地图", "docs/literature/2025_2026_rss_corl_survey.md"),
-        ("candidate_ideas", "候选选题 6 维打分池", "6 个高潜力未解问题详细机理与假说", "docs/ideas/candidate_ideas.md"),
-        ("readme", "仓库总览 (README)", "双问题池与 Stage 2 实验总览导航", "README.md"),
+        ("v4_protocol", "🛡️ v4.0 防撞车与反虚高核心协议", "三阶段双路去壳查重 · 反 12%→92% 爆炸提升 7 步排雷 · 冷水四问", "docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md"),
+        ("ext_vla_noise_audit", "🔬 PR #4 全仓 35 项 VLA/噪声双路法医终审", "187/187 arXiv 官方核验 · W2-14 条件保留 / W2-07 转具身轨 · G33–G36", "docs/audits/2026-12-13_external_vla_noise_forensic_audit.md"),
+        ("red_team_gates", "⚖️ G1–G36 红队法医审计门禁", "论文=代码=JSON 硬对账 · 零效应负对照 · 正交基 RMS 与引文域强校验", "docs/RED_TEAM_AUDIT_GATES.md"),
+        ("triage_0gpu", "🧹 0-GPU 存量清盘与三路查重总报告", "16 项存量与候选池三路查重 · CPU 零效应验算 · 省 >60h 卡时", "docs/audits/2026-12-13_idea_pool_0gpu_triage.md"),
+        ("red_team_cross", "🧨 ICML 2027 双盲独立红队交叉报告", "A/B 双独立红队交叉校准 · 杀稿止损与保留重构总裁决", "docs/audits/2026-12-13_icml2027_cross_analysis.md"),
+        ("guide_w207", "🔧 W2-07 重构与转投具身轨指导书", "SALVAGE_TO_ROBOTICS (RSS/CoRL/IROS) · 正面界定 2611.26627 & PE-RL", "docs/handoff/2026-12-13_w207_rebuild_task_guide.md"),
+        ("guide_position", "🔧 Position (BENCH-01⊕04) 合并重构指导书", "完美代理噪声衰减零假设 · 37 面板无筛选重算 · 无混淆 SureSim PPI", "docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md"),
+        ("master_idea_ledger", "🏛️ 全量统一 Idea 总台账 (SSOT)", "全仓物理目录 100% 纳管 · ICML + RSS/IROS 双轨 · 红队与冷水审计同步", "docs/MASTER_IDEA_LEDGER.md"),
+        ("idea_taxonomy", "🏷️ 7 大方向分类总览与 Veto 1–9 索引", "7 大方向实时成活分布 · Veto 1–9 一票否决细则 · 准入标准", "docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md"),
+        ("falsification_lessons", "⛔ 证伪与误判核心复盘库 (FALS-01~37+)", "全部止损/撤稿课题死因 · 误判根源 · 赛道专属 Veto-1 必配对照", "docs/FALSIFICATION_LESSONS.md"),
+        ("playbook", "📘 实战治理手册 (Playbook v4.0)", "v4.0 §14 最高优先级 · 两级真实训练算力闸门 · 封版双核串联规范", "docs/PLAYBOOK.md"),
+        ("survey_ledger", "📡 2026 文献调研足迹台账与接续地图", "顶会中稿 · OpenReview 未中宝藏 · 分批次调研检索足迹", "docs/literature/SURVEY_LEDGER_2026.md"),
+        ("readme", "📂 仓库总览 (README)", "项目结构、快速体检命令与治理导航", "README.md"),
     ]
+    seen_rels = {c[3] for c in candidates}
+    audits_dir = repo_root / "docs" / "audits"
+    if audits_dir.exists():
+        for ap in sorted(audits_dir.glob("*.md"), reverse=True):
+            rel = ap.relative_to(repo_root).as_posix()
+            if rel in seen_rels or ap.name.lower() == "readme.md":
+                continue
+            seen_rels.add(rel)
+            candidates.append((f"audit_{ap.stem}", f"🔍 审计档案 · {ap.stem}", "独立红队与法医审查记录", rel))
+
     handoff_dir = repo_root / "docs" / "handoff"
     if handoff_dir.exists():
         for hp in sorted(handoff_dir.glob("*.md"), reverse=True):
-            candidates.append(
-                (
-                    f"handoff_{hp.stem}",
-                    f"阶段交接 · {hp.stem}",
-                    "会话阶段传递文档与下一阶段冲刺指引",
-                    hp.relative_to(repo_root).as_posix(),
-                )
-            )
+            rel = hp.relative_to(repo_root).as_posix()
+            if rel in seen_rels:
+                continue
+            seen_rels.add(rel)
+            candidates.append((f"handoff_{hp.stem}", f"📋 阶段交接 · {hp.stem}", "阶段传递文档与任务指引", rel))
+
     ms_dir = repo_root / "docs" / "manuscripts"
     if ms_dir.exists():
-        for mp in sorted(ms_dir.glob("*.md")):
-            candidates.append(
-                (
-                    f"manuscript_{mp.stem}",
-                    f"📝 论文骨架 · {mp.stem}",
-                    "ICML 2027 论文蓝图与模拟审稿自检",
-                    mp.relative_to(repo_root).as_posix(),
-                )
-            )
+        for mp in sorted(ms_dir.glob("*.md"), reverse=True):
+            rel = mp.relative_to(repo_root).as_posix()
+            if rel in seen_rels:
+                continue
+            seen_rels.add(rel)
+            candidates.append((f"manuscript_{mp.stem}", f"📝 审稿与手稿 · {mp.stem}", "手稿蓝图与独立预审档案", rel))
 
     docs: list[dict[str, Any]] = []
     for doc_id, title, subtitle, rel in candidates:
@@ -1630,7 +1846,6 @@ def parse_git_activity(repo_root: Path) -> dict[str, Any]:
             text=True,
             timeout=5,
         )
-        # Ignore dashboard runtime files when counting repo dirty files
         dirty = [ln for ln in st.splitlines() if ln.strip() and "dashboard/" not in ln]
         info["dirty_count"] = len(dirty)
     except Exception:
@@ -1640,21 +1855,60 @@ def parse_git_activity(repo_root: Path) -> dict[str, Any]:
 
 def probe_local_services() -> dict[str, Any]:
     """Quick non-blocking check for local GPU Manager (8765), PR Tracker (8766), Report-Transit (8767)."""
-    res = {
-        "gpu_manager": {"url": "http://127.0.0.1:8765", "online": False},
+    res: dict[str, Any] = {
+        "gpu_manager": {"url": "http://127.0.0.1:8765", "online": False, "summary": None, "nodes": []},
         "pr_tracker": {"url": "http://127.0.0.1:8766", "online": False},
         "report_transit": {"url": "http://127.0.0.1:8767", "online": False},
     }
     opener = build_opener(ProxyHandler({}))
     for key, url in [
-        ("gpu_manager", "http://127.0.0.1:8765/api/status"),
+        ("gpu_manager", "http://127.0.0.1:8765/api/overview"),
         ("pr_tracker", "http://127.0.0.1:8766/api/overview"),
         ("report_transit", "http://127.0.0.1:8767/api/overview"),
     ]:
         try:
-            with opener.open(url, timeout=0.6) as resp:
+            with opener.open(url, timeout=0.8) as resp:
                 if resp.status == 200:
                     res[key]["online"] = True
+                    if key == "gpu_manager":
+                        payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+                        res["gpu_manager"]["summary"] = payload.get("summary")
+                        slim_nodes = []
+                        for n in (payload.get("nodes") or []):
+                            ndata = n.get("data") or {}
+                            gpus = ndata.get("gpus") or []
+                            if not gpus:
+                                continue
+                            g0 = gpus[0]
+                            active_tasks = [t.get("task_name", "") for t in (g0.get("active_tasks") or []) if t.get("task_name")]
+                            used_mib = float(g0.get("memory_used_mib") or g0.get("used_mib") or 0)
+                            total_mib = float(g0.get("memory_total_mib") or g0.get("total_mib") or 1)
+                            raw_util = g0.get("utilization")
+                            if raw_util is None:
+                                raw_util = g0.get("utilization_gpu")
+                            if raw_util is None:
+                                raw_util = g0.get("util_pct")
+                            util_pct = round(float(raw_util or 0))
+                            raw_temp = g0.get("temperature_c")
+                            if raw_temp is None:
+                                raw_temp = g0.get("temperature_gpu")
+                            if raw_temp is None:
+                                raw_temp = g0.get("temp_c")
+                            temp_c = round(float(raw_temp or 0))
+                            is_idle = (not active_tasks) and (used_mib < 500.0) and (util_pct < 10)
+                            slim_nodes.append(
+                                {
+                                    "id": n.get("id", ""),
+                                    "gpu_name": str(g0.get("name") or "").replace("NVIDIA GeForce ", "").replace("NVIDIA ", ""),
+                                    "used_mib": used_mib,
+                                    "total_mib": total_mib,
+                                    "util_pct": util_pct,
+                                    "temp_c": temp_c,
+                                    "is_idle": is_idle,
+                                    "tasks": active_tasks,
+                                }
+                            )
+                        res["gpu_manager"]["nodes"] = slim_nodes
         except Exception:
             pass
     return res
@@ -1676,10 +1930,10 @@ def scan_transit_reports() -> list[dict[str, Any]]:
     return items
 
 
-def _verify_sealed_vault(repo_root: Path, master_ledger: dict[str, Any]) -> list[dict[str, Any]]:
-    """Compute live SHA-256 checksums for the 3 read-only SAC green-light ICML 2027 PDFs."""
+def _verify_vault_entries(repo_root: Path, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Compute live SHA-256 checksums for sealed or snapshot vault PDFs."""
     out: list[dict[str, Any]] = []
-    for entry in (master_ledger.get("sealed_vault") or []):
+    for entry in entries:
         rel_pdf = str(entry.get("pdf_path") or "")
         pdf_file = repo_root / rel_pdf if rel_pdf else None
         exists = bool(pdf_file and pdf_file.exists())
@@ -1705,9 +1959,296 @@ def _verify_sealed_vault(repo_root: Path, master_ledger: dict[str, Any]) -> list
     return out
 
 
+def _resolve_exp_dir(repo_root: Path, item_id: str, ml: dict[str, Any] | None, current_dir: str = "") -> str:
+    if current_dir and (repo_root / current_dir).is_dir():
+        return current_dir
+    if ml:
+        for art in (ml.get("artifacts") or []):
+            s = str(art or "").replace("\\", "/").strip("/")
+            parts = s.split("/")
+            if len(parts) >= 2 and parts[0] in {"experiments", "ideas"}:
+                cand = f"{parts[0]}/{parts[1]}"
+                if (repo_root / cand).is_dir():
+                    return cand
+    slug_prefix = item_id.lower().replace("-", "")
+    for folder in ("experiments", "ideas"):
+        base = repo_root / folder
+        if not base.exists():
+            continue
+        for child in sorted(base.iterdir()):
+            if child.is_dir() and (child.name.lower().startswith(slug_prefix + "_") or child.name.lower() == slug_prefix):
+                return f"{folder}/{child.name}"
+    return current_dir
+
+
+def _extract_venues(target_venue: str) -> list[str]:
+    tv = str(target_venue or "")
+    venues = []
+    for tag in ("ICML", "RSS", "IROS", "CoRL", "ICRA", "NeurIPS", "ICLR", "CVPR"):
+        if re.search(rf"\b{tag}\b", tv, flags=re.IGNORECASE):
+            venues.append(tag)
+    if "position" in tv.lower() and "Position" not in venues:
+        venues.append("Position")
+    return venues or ["ICML"]
+
+
+def _parse_ts_fallback(dt_str: str) -> float:
+    s = str(dt_str or "").strip()
+    if not s:
+        return 0.0
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s[:19], fmt).replace(tzinfo=TZ_CST).timestamp()
+        except Exception:
+            pass
+    return 0.0
+
+
+def _inspect_v4_gates(repo_root: Path, exp_rel: str, target_venue: str = "") -> dict[str, Any]:
+    gates: dict[str, Any] = {
+        "has_exp_dir": False,
+        "has_novelty_log": False,
+        "novelty_light": "NONE",
+        "novelty_queries": 0,
+        "novelty_retrievers": 0,
+        "has_manifest": False,
+        "has_stop_note": False,
+        "has_p_accept": False,
+        "venues": _extract_venues(target_venue),
+    }
+    if not exp_rel:
+        return gates
+    exp_dir = repo_root / exp_rel
+    if not exp_dir.is_dir():
+        return gates
+    gates["has_exp_dir"] = True
+    nov_p = exp_dir / "novelty_audit_log.json"
+    if nov_p.exists():
+        gates["has_novelty_log"] = True
+        try:
+            raw_nd = json.loads(nov_p.read_text(encoding="utf-8"))
+            if isinstance(raw_nd, list):
+                records = [r for r in raw_nd if isinstance(r, dict)]
+                top_dict: dict[str, Any] = records[-1] if records else {}
+            elif isinstance(raw_nd, dict):
+                top_dict = raw_nd
+                ents = raw_nd.get("entries")
+                records = [r for r in ents if isinstance(r, dict)] if isinstance(ents, list) and ents else [raw_nd]
+            else:
+                top_dict = {}
+                records = []
+
+            last_rec = records[-1] if records else top_dict
+            light = str(
+                last_rec.get("overall_traffic_light")
+                or last_rec.get("traffic_light")
+                or last_rec.get("verdict")
+                or last_rec.get("decision")
+                or top_dict.get("overall_traffic_light")
+                or top_dict.get("traffic_light")
+                or top_dict.get("verdict")
+                or top_dict.get("decision")
+                or "AUDITED"
+            ).upper()
+            for std in ("GREEN", "YELLOW", "RED"):
+                if std in light:
+                    light = std
+                    break
+            gates["novelty_light"] = light
+
+            q_cnt = 0
+            ret_names: set[str] = set()
+            for rec in records:
+                searchers = rec.get("searchers") or rec.get("independent_retrievers") or rec.get("retrievers") or []
+                if isinstance(searchers, list):
+                    for idx_s, sr in enumerate(searchers):
+                        if isinstance(sr, dict):
+                            ret_names.add(str(sr.get("name") or sr.get("id") or f"r{idx_s}"))
+                            qs = sr.get("queries")
+                            if isinstance(qs, list):
+                                q_cnt += len(qs)
+                        elif isinstance(sr, str):
+                            ret_names.add(sr)
+                top_qs = rec.get("queries")
+                if isinstance(top_qs, list):
+                    q_cnt += len(top_qs)
+                qm = rec.get("query_matrix")
+                if isinstance(qm, dict):
+                    q_cnt += sum(len(v) for v in qm.values() if isinstance(v, list))
+                if not q_cnt and rec.get("total_queries"):
+                    q_cnt += int(rec.get("total_queries") or 0)
+
+            gates["novelty_queries"] = int(top_dict.get("total_queries") or q_cnt or 0)
+            gates["novelty_retrievers"] = len(ret_names)
+        except Exception:
+            gates["novelty_light"] = "INVALID"
+    gates["has_manifest"] = (exp_dir / "audit_manifest.json").exists()
+    gates["has_stop_note"] = (exp_dir / "STOP_NOTE.md").exists()
+    pa_dir = exp_dir / "p_accept_review"
+    gates["has_p_accept"] = bool(pa_dir.is_dir() and any(pa_dir.glob("*.json")))
+    return gates
+
+
+def _scan_exp_bundle(repo_root: Path, exp_rel: str, extra_artifacts: list[str] | None = None) -> dict[str, Any]:
+    bundle: dict[str, Any] = {
+        "reports": [],
+        "figures": [],
+        "manuscripts": [],
+        "assets": [],
+        "json_count": 0,
+        "updated_at": "",
+        "raw_md": "",
+    }
+    if not exp_rel or not (repo_root / exp_rel).is_dir():
+        return bundle
+    exp_dir = repo_root / exp_rel
+    seen_rep: set[str] = set()
+    rep_candidates = [
+        ("课题总结 (SUMMARY)", "SUMMARY.md"),
+        ("课题说明 (README)", "README.md"),
+        ("止损归档说明 (STOP_NOTE)", "STOP_NOTE.md"),
+    ]
+    for lbl, sub in rep_candidates:
+        rp = exp_dir / sub
+        if rp.is_file():
+            rel = rp.relative_to(repo_root).as_posix()
+            seen_rep.add(rel)
+            bundle["reports"].append({"label": lbl, "path": rel, "updated_at": _fmt_mtime(rp), "content": _read_text(rp)})
+
+    for sub_glob in ("results/*.md", "external_audit_*/*.md", "*.md"):
+        for rp in sorted(exp_dir.glob(sub_glob), key=lambda x: x.stat().st_mtime, reverse=True):
+            rel = rp.relative_to(repo_root).as_posix()
+            if rel in seen_rep or not rp.is_file():
+                continue
+            seen_rep.add(rel)
+            bundle["reports"].append({"label": rp.name, "path": rel, "updated_at": _fmt_mtime(rp), "content": _read_text(rp)})
+
+    for art in (extra_artifacts or []):
+        s = str(art or "").replace("\\", "/").lstrip("/")
+        if s.endswith(".md") and (repo_root / s).is_file() and s not in seen_rep:
+            ap = repo_root / s
+            seen_rep.add(s)
+            bundle["reports"].append({"label": ap.name, "path": s, "updated_at": _fmt_mtime(ap), "content": _read_text(ap)})
+
+    latest_ts = 0.0
+    latest_file = ""
+    for p in sorted(exp_dir.rglob("*")):
+        if not p.is_file() or "__pycache__" in p.parts:
+            continue
+        rel_sub = p.relative_to(exp_dir).as_posix()
+        if rel_sub.startswith("data/") and p.stat().st_size > 500_000:
+            continue
+        rel = p.relative_to(repo_root).as_posix()
+        ext = p.suffix.lower()
+        try:
+            st_m = p.stat().st_mtime
+            if st_m >= latest_ts:
+                latest_ts = st_m
+                latest_file = rel_sub
+        except OSError:
+            pass
+        if ext == ".json":
+            bundle["json_count"] += 1
+        if ext in {".png", ".jpg", ".jpeg", ".svg"} and "raw_A" not in rel_sub:
+            pdf_cand = p.with_suffix(".pdf")
+            bundle["figures"].append(
+                {
+                    "name": p.name,
+                    "path": rel,
+                    "pdf_path": pdf_cand.relative_to(repo_root).as_posix() if pdf_cand.exists() else "",
+                }
+            )
+        if p.name == "main.pdf":
+            bundle["manuscripts"].append({"name": f"{p.parent.name}/main.pdf", "path": rel, "updated_at": _fmt_mtime(p)})
+        bundle["assets"].append(
+            {
+                "name": p.name,
+                "path": rel,
+                "ext": ext,
+                "size_kb": round(p.stat().st_size / 1024, 1),
+                "updated_at": _fmt_mtime(p),
+            }
+        )
+
+    if latest_ts:
+        bundle["updated_at"] = datetime.fromtimestamp(latest_ts, tz=TZ_CST).strftime("%Y-%m-%d %H:%M")
+    bundle["updated_ts"] = latest_ts
+    bundle["latest_file"] = latest_file
+
+    if bundle["reports"]:
+        bundle["raw_md"] = bundle["reports"][0]["content"]
+    else:
+        for pyf in sorted(exp_dir.glob("run_*.py")):
+            txt = _read_text(pyf)
+            m_doc = re.search(r'"""([\s\S]*?)"""', txt[:3000])
+            if m_doc:
+                bundle["raw_md"] = f"### 实验脚本说明 (`{pyf.name}`)\n\n```text\n{m_doc.group(1).strip()}\n```"
+                break
+    return bundle
+
+
+def synthesize_missing_master_ideas(
+    repo_root: Path,
+    master_ledger: dict[str, Any],
+    existing_ids: set[str],
+    papers: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Convert all master_idea_ledger entries absent from legacy markdown pools into first-class Idea items."""
+    out: list[dict[str, Any]] = []
+    for ml in (master_ledger.get("ideas") or []):
+        iid = str(ml.get("id") or "").strip()
+        if not iid or iid in existing_ids:
+            continue
+        if iid.startswith("NV"):
+            pool = "nv_pipeline"
+        elif iid.startswith(("BENCH-", "RUA-")):
+            pool = "bench_rua"
+        else:
+            pool = "wave2_main"
+
+        exp_rel = _resolve_exp_dir(repo_root, iid, ml, "")
+        bundle = _scan_exp_bundle(repo_root, exp_rel, ml.get("artifacts") or [])
+        title = str(ml.get("name") or ml.get("title") or iid).strip()
+        one_liner = str(ml.get("core_thesis") or "").strip()
+        highlights = str(ml.get("latest_metrics") or ml.get("key_metrics") or ml.get("live_status") or "").strip()
+        out.append(
+            {
+                "id": iid,
+                "pool": pool,
+                "pool_label": str(ml.get("pool") or ""),
+                "title": title,
+                "status_label": str(ml.get("verdict") or ml.get("live_status") or ml.get("sac_verdict") or ""),
+                "stage_code": "reserve",
+                "one_liner": one_liner,
+                "highlights": highlights,
+                "target_venue": str(ml.get("target_venue") or "ICML 2027"),
+                "source_conv": str(ml.get("source_conv") or ""),
+                "cost": f"¥{ml['budget_cny']}" if ml.get("budget_cny") not in (None, "") else "",
+                "exp_dir": exp_rel,
+                "reports": bundle["reports"],
+                "charts": [],
+                "figures": bundle["figures"],
+                "manuscripts": bundle["manuscripts"],
+                "assets": bundle["assets"],
+                "json_count": bundle["json_count"],
+                "papers": _match_papers_for_text(f"{title} {one_liner} {highlights}", papers),
+                "raw_md": bundle["raw_md"],
+                "source_file": exp_rel or "docs/ideas/master_idea_ledger.json",
+                "updated_at": bundle["updated_at"] or str(master_ledger.get("updated_at") or ""),
+                "updated_ts": bundle.get("updated_ts", 0.0),
+                "latest_file": bundle.get("latest_file", ""),
+                "_bundle_scanned": True,
+            }
+        )
+    return out
+
+
 def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[str, Any]:
     master_ledger_path = repo_root / "docs" / "ideas" / "master_idea_ledger.json"
-    master_ledger: dict[str, Any] = {"ideas": [], "conversations": [], "updated_at": "", "deadline": "", "sealed_vault": []}
+    master_ledger: dict[str, Any] = {
+        "ideas": [], "conversations": [], "updated_at": "", "deadline": "",
+        "sealed_vault": [], "audit_snapshot_vault": [],
+    }
     if master_ledger_path.exists():
         try:
             master_ledger = json.loads(master_ledger_path.read_text(encoding="utf-8"))
@@ -1716,7 +2257,8 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
     master_by_id: dict[str, dict[str, Any]] = {
         str(it.get("id")): it for it in (master_ledger.get("ideas") or []) if it.get("id")
     }
-    sealed_vault = _verify_sealed_vault(repo_root, master_ledger)
+    sealed_vault = _verify_vault_entries(repo_root, master_ledger.get("sealed_vault") or [])
+    audit_snapshot_vault = _verify_vault_entries(repo_root, master_ledger.get("audit_snapshot_vault") or [])
 
     papers = parse_papers(repo_root)
     candidate_scores = parse_candidate_scores(repo_root)
@@ -1725,6 +2267,17 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
     vla_tracks, roadmap = parse_vla_tracks(repo_root, papers)
     contrarian_ideas, rejudgments = parse_contrarian_pool(repo_root)
     bench_rua_ideas = parse_bench_rua_pool(repo_root, papers)
+
+    legacy_ids = {
+        x["id"]
+        for lst in (ref_ideas, val_ideas, vla_tracks, contrarian_ideas, bench_rua_ideas)
+        for x in lst
+    }
+    synthesized_ideas = synthesize_missing_master_ideas(repo_root, master_ledger, legacy_ids, papers)
+    nv_pipeline_ideas = [x for x in synthesized_ideas if x["pool"] == "nv_pipeline"]
+    wave2_main_ideas = [x for x in synthesized_ideas if x["pool"] == "wave2_main"]
+    bench_rua_ideas.extend([x for x in synthesized_ideas if x["pool"] == "bench_rua"])
+
     tag_cfg = load_idea_tags(repo_root)
     cat_list = tag_cfg.get("categories") or []
     cat_by_id = {c["id"]: c for c in cat_list}
@@ -1736,7 +2289,6 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
     transit_reports = scan_transit_reports()
     services = probe_local_services()
 
-    # Attach review state, SSOT master ledger overrides, falsification flag, category tags, and lessons
     by_target = falsification.get("by_target") or {}
 
     def _enrich(item: dict[str, Any]) -> dict[str, Any]:
@@ -1749,38 +2301,86 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
             "comment": "",
             "updated_at": "",
         }
-        # Single-source-of-truth override from docs/ideas/master_idea_ledger.json
         ml = master_by_id.get(item["id"])
+        exp_rel = _resolve_exp_dir(repo_root, item["id"], ml, str(item.get("exp_dir") or ""))
+        if exp_rel:
+            item["exp_dir"] = exp_rel
+            if not item.get("_bundle_scanned"):
+                b = _scan_exp_bundle(repo_root, exp_rel, ml.get("artifacts") if ml else None)
+                if b["reports"]:
+                    existing_paths = {r.get("path") for r in (item.get("reports") or [])}
+                    item["reports"] = list(item.get("reports") or []) + [r for r in b["reports"] if r.get("path") not in existing_paths]
+                item["figures"] = item.get("figures") or b["figures"]
+                item["manuscripts"] = item.get("manuscripts") or b["manuscripts"]
+                if b["assets"]:
+                    item["assets"] = b["assets"]
+                    item["json_count"] = b["json_count"]
+                if b.get("updated_ts", 0.0) > float(item.get("updated_ts") or _parse_ts_fallback(str(item.get("updated_at") or ""))):
+                    item["updated_at"] = b["updated_at"]
+                    item["updated_ts"] = b["updated_ts"]
+                if b.get("latest_file"):
+                    item["latest_file"] = b["latest_file"]
+                item["_bundle_scanned"] = True
+        if not item.get("updated_ts"):
+            item["updated_ts"] = _parse_ts_fallback(str(item.get("updated_at") or ""))
+        item.pop("_bundle_scanned", None)
+
         if ml:
             lv = str(ml.get("evidence_level") or "")
+            st_raw = str(ml.get("status") or "")
+            item["master_status"] = st_raw
             item["evidence_level"] = lv
+            item["target_venue"] = str(ml.get("target_venue") or item.get("target_venue") or "ICML 2027")
+            item["source_conv"] = str(ml.get("source_conv") or item.get("source_conv") or "")
+            item["pool_label"] = str(ml.get("pool") or item.get("pool_label") or "")
+            if ml.get("name"):
+                item["title"] = str(ml["name"])
+            if ml.get("core_thesis") and not item.get("one_liner"):
+                item["one_liner"] = str(ml["core_thesis"])
+            item["core_thesis"] = str(ml.get("core_thesis") or item.get("one_liner") or "")
             item["sac_verdict"] = str(ml.get("sac_verdict") or "")
             item["sac_flags"] = ml.get("sac_flags") or ""
             item["minimal_fix"] = ml.get("minimal_fix") or ""
-            item["status_label"] = str(ml.get("verdict") or ml.get("live_status") or ml.get("sac_verdict") or item.get("status_label", ""))
+            item["status_label"] = str(
+                ml.get("live_status") or ml.get("verdict") or ml.get("sac_verdict") or item.get("status_label", "")
+            )
             latest_m = str(ml.get("latest_metrics") or ml.get("key_metrics") or "").strip()
             if latest_m:
                 item["highlights"] = latest_m
-            if lv == "L5" or ml.get("status") == "SAC_GREEN_LIT_SEALED":
+
+            if lv == "L5" or st_raw == "SAC_GREEN_LIT_SEALED":
                 item["stage_code"] = "sealed"
+            elif lv in {"L3_REWORK", "L3"} or st_raw in {"RED_TEAM_REWORK_MAIN", "RED_TEAM_MERGE_POSITION", "L3_REWORK_REQUIRED_FROZEN_GPU"}:
+                item["stage_code"] = "rework"
             elif lv == "L4":
                 item["stage_code"] = "high_potential"
-            elif lv == "L3" or ml.get("status") == "L3_REWORK_REQUIRED_FROZEN_GPU":
-                item["stage_code"] = "rework"
-            elif lv == "L0_FALSIFIED" or ml.get("status") == "FALSIFIED_STOPPED":
+            elif lv == "L1_STAGED" or st_raw in {"L1_STAGED", "CODING_TIER1_AUDIT_PENDING", "TIER1_RUNNING", "TIER2_RUNNING"}:
+                item["stage_code"] = "staged"
+            elif st_raw == "RED_TEAM_KILLED" or lv == "L0_RED_TEAM_KILLED":
+                item["stage_code"] = "killed"
+            elif lv.startswith("L0") or st_raw == "FALSIFIED_STOPPED":
                 item["stage_code"] = "stopped"
-            elif lv in {"L2", "L1", "L1_RESERVE"}:
-                if item.get("stage_code") == "sealed":
-                    item["stage_code"] = "reserve"
+            elif lv in {"L2", "L1", "L1_RESERVE"} or st_raw in {"FROZEN_RESERVE", "CIRCUIT_BREAKER_PAUSED"}:
+                item["stage_code"] = "reserve"
 
-        status_str = str(item.get("status_label", "")) + " " + str(item.get("sac_verdict", ""))
+        item["v4_gates"] = _inspect_v4_gates(repo_root, str(item.get("exp_dir") or ""), str(item.get("target_venue") or ""))
+
+        status_str = " ".join(
+            [
+                str(item.get("master_status", "")),
+                str(item.get("status_label", "")),
+                str(item.get("sac_verdict", "")),
+            ]
+        )
         is_repo_falsified = (
-            item.get("stage_code") == "stopped"
-            or item.get("evidence_level") == "L0_FALSIFIED"
-            or "止损" in status_str
-            or "证伪" in status_str
-            or "无效实验" in status_str
-            or "STOPPED" in status_str
+            item.get("stage_code") in {"stopped", "killed"}
+            or str(item.get("evidence_level") or "").startswith("L0")
+            or "RED_TEAM_KILLED" in status_str
+            or "FALSIFIED_STOPPED" in status_str
+            or (
+                item.get("stage_code") not in {"rework", "staged", "reserve", "sealed"}
+                and any(k in status_str for k in ("止损", "证伪", "撤稿", "无效实验", "STOPPED"))
+            )
         )
         is_user_rejected = item["review"]["decision"] == "rejected"
         item["is_falsified"] = bool(is_repo_falsified or is_user_rejected)
@@ -1790,7 +2390,6 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
         )
         item["falsification_lessons"] = by_target.get(item["id"], [])
 
-        # Attach domain category tags
         assign = tag_assignments.get(item["id"], {})
         prim_id = assign.get("primary", "")
         sec_ids = [sid for sid in (assign.get("secondary") or []) if sid in cat_by_id and sid != prim_id]
@@ -1806,44 +2405,75 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
             item["evidence_level"] = assign.get("evidence_tier")
         return item
 
-    ref_ideas = [_enrich(x) for x in ref_ideas]
-    val_ideas = [_enrich(x) for x in val_ideas]
-    vla_tracks = [_enrich(x) for x in vla_tracks]
-    contrarian_ideas = [_enrich(x) for x in contrarian_ideas]
-    bench_rua_ideas = [_enrich(x) for x in bench_rua_ideas]
+    stage_rank = {"sealed": 0, "rework": 1, "staged": 2, "high_potential": 3, "reserve": 4, "killed": 5, "stopped": 6}
+    sort_fn = lambda x: (
+        1 if x["is_falsified"] else 0,
+        0 if x["is_falsified"] else stage_rank.get(x.get("stage_code", ""), 4),
+        -float(x.get("updated_ts") or 0.0),
+        x["id"],
+    )
 
-    # Sort falsified items to the bottom within each pool
-    ref_ideas.sort(key=lambda x: (1 if x["is_falsified"] else 0))
-    val_ideas.sort(key=lambda x: (1 if x["is_falsified"] else 0))
-    vla_tracks.sort(key=lambda x: (0 if x.get("stage_code") == "sealed" else (1 if not x["is_falsified"] else 2), x["id"]))
-    contrarian_ideas.sort(key=lambda x: (1 if x["is_falsified"] else 0))
-    bench_rua_ideas.sort(key=lambda x: (0 if x.get("stage_code") == "sealed" else (1 if not x["is_falsified"] else 2), x["id"]))
+    ref_ideas = sorted([_enrich(x) for x in ref_ideas], key=sort_fn)
+    val_ideas = sorted([_enrich(x) for x in val_ideas], key=sort_fn)
+    vla_tracks = sorted([_enrich(x) for x in vla_tracks], key=sort_fn)
+    contrarian_ideas = sorted([_enrich(x) for x in contrarian_ideas], key=sort_fn)
+    bench_rua_ideas = sorted([_enrich(x) for x in bench_rua_ideas], key=sort_fn)
+    nv_pipeline_ideas = sorted([_enrich(x) for x in nv_pipeline_ideas], key=sort_fn)
+    wave2_main_ideas = sorted([_enrich(x) for x in wave2_main_ideas], key=sort_fn)
 
-    all_ideas = val_ideas + vla_tracks + contrarian_ideas + bench_rua_ideas + ref_ideas
+    all_ideas = sorted(
+        nv_pipeline_ideas + wave2_main_ideas + bench_rua_ideas + vla_tracks + val_ideas + ref_ideas + contrarian_ideas,
+        key=sort_fn,
+    )
 
-    # Compute per-category statistics
+    now_ts = datetime.now(TZ_CST).timestamp()
+    cutoff_24h = now_ts - 86400.0
+    cutoff_36h = now_ts - 129600.0
+    by_recent = sorted(
+        [x for x in all_ideas if float(x.get("updated_ts") or 0.0) > 0],
+        key=lambda x: (-float(x.get("updated_ts") or 0.0), x["id"]),
+    )
+    updated_24h_count = sum(1 for x in by_recent if float(x.get("updated_ts") or 0.0) >= cutoff_24h)
+    recent_pool = [x for x in by_recent if float(x.get("updated_ts") or 0.0) >= cutoff_36h] or by_recent[:14]
+    recent_activity = [
+        {
+            "id": x["id"],
+            "title": x["title"],
+            "pool": x.get("pool", ""),
+            "stage_code": x.get("stage_code", ""),
+            "is_falsified": x.get("is_falsified", False),
+            "updated_at": x.get("updated_at", ""),
+            "updated_ts": x.get("updated_ts", 0.0),
+            "exp_dir": x.get("exp_dir", ""),
+            "latest_file": x.get("latest_file", ""),
+            "json_count": x.get("json_count", 0),
+            "v4_gates": x.get("v4_gates", {}),
+            "summary": x.get("highlights") or x.get("status_label") or x.get("one_liner") or "",
+        }
+        for x in recent_pool[:16]
+    ]
+
     categories_summary: list[dict[str, Any]] = []
     for c in cat_list:
         cid = c["id"]
         prim_items = [x for x in all_ideas if x["primary_category_id"] == cid]
         any_items = [x for x in all_ideas if cid in x["category_ids"]]
-        sealed_cnt = sum(
-            1
-            for x in prim_items
-            if not x["is_falsified"] and x.get("stage_code") == "sealed"
-        )
+        active_cnt = sum(1 for x in prim_items if not x["is_falsified"])
+        rework_cnt = sum(1 for x in prim_items if not x["is_falsified"] and x.get("stage_code") in {"rework", "sealed"})
+        staged_cnt = sum(1 for x in prim_items if not x["is_falsified"] and x.get("stage_code") == "staged")
         categories_summary.append(
             {
                 **c,
                 "primary_count": len(prim_items),
                 "all_count": len(any_items),
-                "active_primary_count": sum(1 for x in prim_items if not x["is_falsified"]),
+                "active_primary_count": active_cnt,
                 "falsified_primary_count": sum(1 for x in prim_items if x["is_falsified"]),
-                "sealed_primary_count": sealed_cnt,
+                "sealed_primary_count": rework_cnt,
+                "staged_primary_count": staged_cnt,
                 "pending_primary_count": sum(
                     1 for x in prim_items if not x["is_falsified"] and x["review"]["decision"] == "pending"
                 ),
-                "top_ids": [x["id"] for x in prim_items if not x["is_falsified"]][:4],
+                "top_ids": [x["id"] for x in prim_items if not x["is_falsified"]][:5],
             }
         )
 
@@ -1851,8 +2481,15 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
     approved_count = sum(1 for x in all_ideas if x["review"]["decision"] == "approved")
     falsified_count = sum(1 for x in all_ideas if x["is_falsified"])
     sealed_count = len(sealed_vault)
-    scaling_count = sum(1 for it in (master_ledger.get("ideas") or []) if it.get("evidence_level") == "L4")
+    rework_count = sum(1 for x in all_ideas if not x["is_falsified"] and x.get("stage_code") == "rework")
+    staged_count = sum(1 for x in all_ideas if not x["is_falsified"] and x.get("stage_code") == "staged")
+    reserve_count = sum(1 for x in all_ideas if not x["is_falsified"] and x.get("stage_code") == "reserve")
+    active_total = sum(1 for x in all_ideas if not x["is_falsified"])
+    novelty_audited_count = sum(1 for x in all_ideas if (x.get("v4_gates") or {}).get("has_novelty_log"))
+    exp_with_dir_count = sum(1 for x in all_ideas if (x.get("v4_gates") or {}).get("has_exp_dir"))
     pdf_count = sum(1 for p in papers if p["pdf_exists"])
+
+    gpu_sum = (services.get("gpu_manager") or {}).get("summary") or {}
 
     return {
         "generated_at": datetime.now(TZ_CST).strftime("%Y-%m-%d %H:%M:%S"),
@@ -1860,14 +2497,22 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
         "kpis": {
             "ref_total": len(ref_ideas),
             "val_total": len(val_ideas),
-            "val_scaling": scaling_count,
+            "val_scaling": rework_count,
             "vla_total": len(vla_tracks),
             "vla_sealed": sealed_count,
             "sealed_vault_count": sealed_count,
             "wild_total": len(contrarian_ideas),
             "bench_rua_total": len(bench_rua_ideas),
+            "nv_total": len(nv_pipeline_ideas),
+            "wave2_total": len(wave2_main_ideas),
             "master_total": len(master_ledger.get("ideas") or []),
             "total_ideas": len(all_ideas),
+            "active_total": active_total,
+            "active_rework_count": rework_count,
+            "active_staged_count": staged_count,
+            "active_reserve_count": reserve_count,
+            "novelty_audited_count": novelty_audited_count,
+            "exp_total": exp_with_dir_count,
             "falsified_total": falsified_count,
             "lessons_total": len(falsification.get("items") or []),
             "papers_total": len(papers),
@@ -1875,11 +2520,21 @@ def build_snapshot(repo_root: Path, reviews: dict[str, dict[str, Any]]) -> dict[
             "survey_total": (survey_ledger.get("stats") or {}).get("total_unique", len(papers)),
             "survey_2026": (survey_ledger.get("stats") or {}).get("total_2026", 0),
             "survey_pct_2026": (survey_ledger.get("stats") or {}).get("pct_2026", 0),
+            "survey_batches_count": (survey_ledger.get("stats") or {}).get("batches_count", 0),
             "pending_review": pending_count,
             "approved_review": approved_count,
             "transit_html_count": len(transit_reports),
+            "gpu_online_nodes": gpu_sum.get("online_nodes", 0),
+            "gpu_idle_remote": gpu_sum.get("idle_remote_gpus", 0),
+            "gpu_total_remote": gpu_sum.get("total_remote_gpus", 0),
+            "updated_24h_count": updated_24h_count,
         },
+        "recent_activity": recent_activity,
+        "all_ideas": all_ideas,
+        "nv_pipeline_pool": nv_pipeline_ideas,
+        "wave2_main_pool": wave2_main_ideas,
         "sealed_vault": sealed_vault,
+        "audit_snapshot_vault": audit_snapshot_vault,
         "categories": categories_summary,
         "roadmap": roadmap,
         "reference_pool": ref_ideas,

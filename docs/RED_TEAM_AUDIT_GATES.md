@@ -8,10 +8,10 @@
 
 | 节点 | 必过门禁 | 执行者 |
 |---|---|---|
-| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.2 万篇顶会录用库）、G22 | 立项 agent + 1 个独立检索 agent |
-| 上卡前（Gate-A 代码审） | G1、G2、G5、G6、G8、G20、G21 + `scripts/audit_preflight.py <dir>` 无 ERROR | 写代码的 agent 自查 + 审码 agent |
-| 出结果后、写稿前 | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`） | 实验 agent，再由另一个 agent 复核 |
-| 封版前 | 全部 G1–G32；G14 重查（stage=freeze）；G17 独立红队验真 → G31 `P-Accept` 同行锚定盲审验站位 | **不共享上下文**的红队 agent（≥2 路）+ 离线盲审插件 |
+| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.7 万篇顶会录用库）、G22、G36（arXiv API 标题+任务域强核验） | 立项 agent + 1 个独立检索 agent |
+| 上卡前（Gate-A 代码审） | G1、G2、G5、G6、G8、G20、G21、G33（Adam 单位 RMS 步长同构）、G34（`.sh`↔`.py` 参数一致与首轮步长护栏）、G35（源码入库） + `scripts/audit_preflight.py <dir>` 无 ERROR | 写代码的 agent 自查 + 审码 agent |
+| 出结果后、写稿前 | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`）、G35（负结果入 `FALS` 前必过 `G20` 排雷） | 实验 agent，再由另一个 agent 复核 |
+| 封版前 | 全部 G1–G36；G14 重查（stage=freeze）；G17 独立红队验真 → G31 `P-Accept` 同行锚定盲审验站位 | **不共享上下文**的红队 agent（≥2 路）+ 离线盲审插件 |
 | 截稿前 14 天内 | G14 再查（stage=pre_deadline）、G13、G16 | 红队 agent |
 
 “自动”一列：`P` = `scripts/audit_preflight.py` 会报，`L` = `scripts/lint_repo_hygiene.py` v4 会报，`—` = 需要人或 agent 判断。
@@ -52,6 +52,10 @@
 | G30 | 方法身份跨表锁定与禁伪“零超参” | 全文各表/图中的 `"Ours"` 必须锁定同一算法版本与同一默认配置（严禁表 1 拼 `v2`/原始值、表 2 放 `v3`）；含阈值/幂次/阻尼/轮数等设计常数的算法禁止称“零超参”，迭代法须附 $\|w^{t+1}-w^t\|_\infty$ 收敛判据、多初值测试与不动点反例核查（配合 G10），且开发期单步版、线性前身与平凡硬去重/Bonferroni 基线须同表同图全披露 | — | BENCH-05 Table 1 跨行拼 `v2` 与原始值、多代选幂次仍称零超参、固定 10 轮未收敛且 $12\times 800$ 反例存在 $\ge 3$ 个不动点、Fig.4 删去赢家 `Res_Hard_Dedup`（PR #1/#2） |
 | G31 | 同行锚定盲审与反降级合规回执（`P-Accept`） | 严禁孤立让 LLM 给自家手稿打 1–10 分自封 `Strong Accept`（消除 2.31 分跨模型宽严差与归属感讨好畸变）；在 G1–G30 法医验真 `0 ERROR` 后，锚定目标顶会前一年 $K \ge 10$ 篇同领域真录用论文（内置 42 届 57,750 篇库：含 `ICML 2026` 6,341 篇、`RSS 2024–2026`、`IROS 2024–2025`、`CoRL 2024–2025`、`ICRA 2024–2025`）执行 $M \ge 3$ 轮零泄漏离线盲排，校验 `Protocol Compliance Receipt`（`compliant=true`） | P（`run_p_accept_gate.py`） | FALS-35 同源自评孤立打高分；P-Accept Exp 1A/1B 实证孤立打分跨模型差 2.31 分且暴露归属诱发显著双向畸变 |
 | G32 | 反清晰度税与双向换位零位置偏置 | 审稿与内部盲评严禁把“排版好看的微增量换皮”判为 `champion`（分离 `fatal_flaw_severity` 一票否决风险与 `champion_strength` 力保强度）；所有成对比较（如对阵 `#2/#5/#8` 录用锚点）必须并发执行 `A vs B` 与 `B vs A` 双向正反辩护（Advocate + Skeptic），翻转计 0.5 平局以彻底消除顺序偏置 | P（`P-Accept` Stage A/C） | P-Accept v1 描述性摘要平滑掉硬伤，切为法医档案 + 双向换位对决后 AUC `0.718 → 0.822`、跨域 `0.529 → 0.804` |
+| G33 | Adam 子空间/适配器有效步长同构（防 $\sqrt{D/k}\times$ 步长饥饿） | 在 Adam/AdamW 下对比不同维度的子空间/正交基/LoRA 时，严禁将单位 $L_2$ 范数正交列基 $Q \in \mathbb{R}^{D\times k}$（坐标 $\text{RMS}=1/\sqrt{D}$）与直接坐标参数（坐标 $\text{RMS}=1$）锁同一数值 LR；必须采用**单位坐标 RMS 基底（$Q \leftarrow Q\sqrt{D/k}$）**，或按实际每步策略 `approx_kl` / $\|\Delta\theta\|_{\text{RMS}}$ 对齐有效步长 | — | `W2-07` Step 2 `Span25`（25 维单位正交基）相对 568K `T-Table` 产生 **`150.8×`** 有效步长饥饿（PR #4） |
+| G34 | 启动 `.sh`/队列 CLI ↔ `.py` 协议同构与首轮无 clip 护栏 | 上卡审码必须同时审查 `.sh` 包装器与队列实际 CLI 参数，确保 `max_steps`、`num_iters`、LR 档数与 `.py` 协议 100% 一致；PPO/GRPO 的 `_ep=0` 恒有 `ratio=1.0` 不受 clip 与 `target_kl` 约束，禁止拿 15 轮短扫选出的大常数 LR 裸跑 80 轮而不配余弦退火或每轮 KL 自适应步长 | — | `W2-07` `P114` `.sh` 硬编码 `100` 步/`15` 轮/2 档 LR 抵触 `P110` `200` 步协议，且 `_ep=0` 无刹车（PR #4） |
+| G35 | 禁活跃幽灵目录、禁删生成源码与负结果 `FALS` 反向排雷 | ① 活跃课题绑定的物理目录必须真实存在且核心脚本/`novelty_audit_log.json` 入 Git 追踪（`lint_repo_hygiene.py` 显式告警）；② 严禁保留结果 JSON 却删除生成它的 `.py` 脚本；③ 任何“全员崩到 0%”的负结果在升格为封杀后续方向的 `FALS` 定律前，必须先过同等 `G20` Bug 排雷 | L（目录核查） | `W2-14` 主分支缺目录被旧 `is_dir()` 静默跳过；`W2-09` 删 `run_p97.py`；`W2-12 FALS-31` 受 `.mean()` 污染被误引为必崩定律（PR #4） |
+| G36 | 引文真实标题与所属任务域 API 强校验 | 所有写入查重日志、台账或手稿的近邻论文，必须经官方 arXiv API 同时校验**精确标题**（禁杜撰别名）与**摘要真实任务域**（禁把纯文生图/纯文本工作误标为机器人基线） | P（`verify_arxiv.py`） | `REF-08` 把文生图 DPO `2610.04980` 误归为机器人 RL 近邻；`2605.28803 HoloQ-VLA` 被误记为 `Ω-QVLA`（PR #4） |
 
 ## 使用方式
 

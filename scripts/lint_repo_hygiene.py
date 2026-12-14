@@ -68,6 +68,7 @@ CAP_MARKERS = (
 )
 
 CORE_DOCS_NO_OVERCLAIM = [
+    "README.md",
     "docs/MASTER_IDEA_LEDGER.md",
     "docs/IDEA_TAXONOMY_AND_AUDIT_INDEX.md",
     "docs/FOUR_TRACKS_DASHBOARD.md",
@@ -160,7 +161,7 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
 
     md_tax = (ROOT / "docs" / "IDEA_TAXONOMY_AND_AUDIT_INDEX.md").read_text(encoding="utf-8")
     sec2 = md_tax.split("## 二、", 1)[-1].split("## 三、", 1)[0] if "## 二、" in md_tax else md_tax
-    tax_ids = set(re.findall(r"`((?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD)-[0-9]+)`", sec2))
+    tax_ids = set(re.findall(r"`((?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD|NV[0-9]+|RSS|IROS)-[0-9]+)`", sec2))
     if tax_ids != ledger_set:
         errs.append(
             f"[Check 2] IDEA_TAXONOMY_AND_AUDIT_INDEX.md Sec.2 mismatch: missing={sorted(ledger_set - tax_ids)}, extra={sorted(tax_ids - ledger_set)}"
@@ -306,16 +307,20 @@ def check_sealed_vault_git_tracked(ledger: dict) -> tuple[list[str], int]:
     return errs, clean_entries
 
 
-def _idea_dirs(it: dict) -> list[str]:
+def _declared_idea_dirs(it: dict) -> list[str]:
     dirs = []
     for a in it.get("artifacts", []):
         a = str(a).replace("\\", "/")
         parts = a.split("/")
         if len(parts) >= 2 and parts[0] in ("experiments", "ideas"):
             d = f"{parts[0]}/{parts[1]}"
-            if d not in dirs and (ROOT / d).is_dir():
+            if d not in dirs:
                 dirs.append(d)
     return dirs
+
+
+def _idea_dirs(it: dict) -> list[str]:
+    return [d for d in _declared_idea_dirs(it) if (ROOT / d).is_dir()]
 
 
 def check_red_team_kill_notes(ledger: dict) -> list[str]:
@@ -357,7 +362,16 @@ def check_novelty_and_manifest(ledger: dict) -> tuple[list[str], list[str]]:
         lvl = str(it.get("evidence_level", "")).upper()
         if it.get("status") not in NOVELTY_REQUIRED_STATUSES and not lvl.startswith(("L3", "L4", "L5")):
             continue
-        for d in _idea_dirs(it):
+        declared = _declared_idea_dirs(it)
+        if not declared:
+            msg = f"[Check 10/11] {it['id']}: [G35] active idea binds no experiments/* or ideas/* directory in artifacts"
+            (warns if grace else errs).append(msg)
+            continue
+        for d in declared:
+            if not (ROOT / d).is_dir():
+                msg = f"[Check 10/11] {it['id']}: [G35] declared active directory '{d}' does not exist on disk (ghost dir)"
+                (warns if grace else errs).append(msg)
+                continue
             r = ap.Report(d)
             ap.check_novelty(ROOT / d, r, required=True)
             ap.check_manifest(ROOT / d, r, required=True)

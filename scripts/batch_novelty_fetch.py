@@ -1,0 +1,505 @@
+#!/usr/bin/env python3
+"""
+Lossless Multi-Source Batch Novelty Fetcher & G36 Verifier (`batch_novelty_fetch.py`, PLAYBOOK v4.0)
+
+设计原则（严格保证任务质量 0 折损、检索范围 0 缩水、模型能力 0 降级）：
+  - 不限制查询条数、不替代或削减 OpenReview / 网页深度 `search_web` 及全文 PDF 文件阅读！
+  - 通过单次命令在本地 Python 并发直连三大权威源：
+      1) arXiv Official Atom API（获取 100% 真实 arXiv ID、精确官方标题、主学科分类 `cs.RO/cs.LG/cs.CV` [G36] 与完整摘要）
+      2) OpenAlex Official Works API（补齐正式发表后改名论文、会议归属、DOI、引用数与重建摘要）
+      3) 本地 `P-Accept` 42 届 57,750 篇顶会真录用论文目录（支持多会议横扫，如 ICML,RSS,IROS,CoRL,ICRA）
+  - 省 Token 机制（纯消除机械冗余，反增检索深度）：
+      a) 将 20-50 次逐轮串行 API 检索合并为 1 次并发请求，并跨查询自动按 arXiv ID / 归一化标题无损去重（记录全部命中 query）；
+      b) 直接以无 BOM UTF-8 将完整元数据 + 完整摘要落盘至 `<dir>/novelty_prefetched_candidates.json`，
+         消灭 Agent 用昂贵 Output Token 手工默写 20-30KB 文献 JSON 脚本（`write_batch_*.py`）的开销与抄错编号风险；
+      c) 支持 `--verify-ids 2611.26627,2605.28803` 单次批量通过 arXiv `id_list` 强核验 `search_web` 搜到的全部编号标题与领域（G36）。
+
+用法示例：
+  python scripts/batch_novelty_fetch.py \
+      --out-dir experiments/nv1_demo \
+      --title "Candidate Title" --abstract "Core operator and mathematical formulation..." \
+      --venues ICML,RSS,IROS,CoRL \
+      --query "contact complementarity metric online reinforcement learning" \
+      --query "bimanual orthogonal force motion subspace RL"
+
+  python scripts/batch_novelty_fetch.py --verify-ids "2611.26627,2605.28803,2610.04980"
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+ARXIV_NS = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
+ARXIV_ID_RE = re.compile(r"(\d{4}\.\d{4,5})(?:v\d+)?")
+ARXIV_URL_OR_DOI_RE = re.compile(r"(?:arxiv\.org/(?:abs|pdf)/|10\.48550/arxiv\.)(\d{4}\.\d{4,5})(?:v\d+)?", re.I)
+
+
+def _atomic_write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    raw = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    tmp.write_bytes(raw)
+    os.replace(tmp, path)
+
+
+def _norm_title(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(title or "").lower())
+
+
+def _http_get_bytes(url: str, timeout: float = 18.0) -> bytes:
+    """优先使用环境变量代理，失败时自动尝试本机常见 Clash/系统代理端口 127.0.0.1:7893 与直连。"""
+    headers = {"User-Agent": "auto-research-batch-novelty/4.0 (mailto:research@local)"}
+    openers = [urllib.request.build_opener()]
+    if not (os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY")):
+        openers.append(
+            urllib.request.build_opener(
+                urllib.request.ProxyHandler({"http": "http://127.0.0.1:7893", "https": "http://127.0.0.1:7893"})
+            )
+        )
+    openers.append(urllib.request.build_opener(urllib.request.ProxyHandler({})))
+
+    last_err: Exception | None = None
+    for op in openers:
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with op.open(req, timeout=timeout) as resp:
+                return resp.read()
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"GET failed for {url}: {last_err}")
+
+
+def _parse_arxiv_atom(xml_bytes: bytes, source_query: str = "") -> list[dict[str, Any]]:
+    root = ET.fromstring(xml_bytes)
+    out: list[dict[str, Any]] = []
+    for entry in root.findall("a:entry", ARXIV_NS):
+        id_el = entry.find("a:id", ARXIV_NS)
+        title_el = entry.find("a:title", ARXIV_NS)
+        sum_el = entry.find("a:summary", ARXIV_NS)
+        pub_el = entry.find("a:published", ARXIV_NS)
+        upd_el = entry.find("a:updated", ARXIV_NS)
+        if id_el is None or title_el is None:
+            continue
+        raw_id = (id_el.text or "").strip()
+        if "/abs/" not in raw_id:
+            continue
+        aid_ver = raw_id.split("/abs/")[-1].strip()
+        m = ARXIV_ID_RE.search(aid_ver)
+        aid_base = m.group(1) if m else aid_ver
+        title = " ".join((title_el.text or "").split())
+        if title.lower() == "error":
+            continue
+        abstract = " ".join((sum_el.text or "").split()) if sum_el is not None else ""
+        authors = [
+            " ".join((a.findtext("a:name", default="", namespaces=ARXIV_NS)).split())
+            for a in entry.findall("a:author", ARXIV_NS)
+        ]
+        prim_el = entry.find("arxiv:primary_category", ARXIV_NS)
+        prim_cat = prim_el.attrib.get("term", "") if prim_el is not None else ""
+        all_cats = [c.attrib.get("term", "") for c in entry.findall("a:category", ARXIV_NS) if c.attrib.get("term")]
+        out.append(
+            {
+                "canonical_id": f"arXiv:{aid_base}",
+                "arxiv_id": aid_base,
+                "arxiv_versioned": aid_ver,
+                "title": title,
+                "published": (pub_el.text or "")[:10] if pub_el is not None else "",
+                "updated": (upd_el.text or "")[:10] if upd_el is not None else "",
+                "primary_category": prim_cat,
+                "categories": all_cats,
+                "authors": authors[:8],
+                "venue": f"arXiv ({prim_cat})" if prim_cat else "arXiv",
+                "url": f"https://arxiv.org/abs/{aid_base}",
+                "abstract": abstract,
+                "verified_via_arxiv_api": True,
+                "sources": ["arxiv_api"],
+                "matched_queries": [source_query] if source_query else [],
+            }
+        )
+    return out
+
+
+def fetch_arxiv_query(query: str, max_results: int = 8) -> list[dict[str, Any]]:
+    q = query.strip()
+    if not any(q.startswith(p) for p in ("all:", "ti:", "abs:", "cat:", "(")):
+        # 将自然语言关键词转为按词 AND 检索以提高召回准确度
+        tokens = [t for t in re.findall(r'[A-Za-z0-9_\-.]+|"[^"]+"', q) if len(t) > 1]
+        api_q = " AND ".join(f"all:{t}" for t in tokens[:9]) if tokens else f"all:{q}"
+    else:
+        api_q = q
+    url = (
+        "https://export.arxiv.org/api/query?search_query="
+        + urllib.parse.quote(api_q)
+        + f"&start=0&max_results={int(max_results)}&sortBy=relevance&sortOrder=descending"
+    )
+    xml_bytes = _http_get_bytes(url, timeout=20.0)
+    return _parse_arxiv_atom(xml_bytes, source_query=query)
+
+
+def verify_arxiv_ids_batch(arxiv_ids: list[str]) -> list[dict[str, Any]]:
+    """单次 API `id_list` 批量校验多个 arXiv 编号的真实标题与主学科分类（门禁 G36）。"""
+    cleaned = []
+    for raw in arxiv_ids:
+        m = ARXIV_ID_RE.search(raw.strip())
+        if m and m.group(1) not in cleaned:
+            cleaned.append(m.group(1))
+    if not cleaned:
+        return []
+    results: list[dict[str, Any]] = []
+    for i in range(0, len(cleaned), 40):
+        chunk = cleaned[i : i + 40]
+        url = "https://export.arxiv.org/api/query?id_list=" + ",".join(chunk) + f"&max_results={len(chunk)}"
+        xml_bytes = _http_get_bytes(url, timeout=25.0)
+        parsed = {x["arxiv_id"]: x for x in _parse_arxiv_atom(xml_bytes, source_query="id_list_verify")}
+        for aid in chunk:
+            if aid in parsed:
+                it = parsed[aid]
+                results.append(
+                    {
+                        "arxiv_id": aid,
+                        "exists": True,
+                        "title": it["title"],
+                        "published": it["published"],
+                        "primary_category": it["primary_category"],
+                        "categories": it["categories"],
+                        "abstract_snippet": it["abstract"][:320],
+                    }
+                )
+            else:
+                results.append({"arxiv_id": aid, "exists": False, "title": "", "primary_category": ""})
+    return results
+
+
+def _reconstruct_openalex_abstract(inv: dict[str, list[int]] | None) -> str:
+    if not inv or not isinstance(inv, dict):
+        return ""
+    pos_to_word: dict[int, str] = {}
+    for w, positions in inv.items():
+        if isinstance(positions, list):
+            for p in positions:
+                if isinstance(p, int):
+                    pos_to_word[p] = w
+    if not pos_to_word:
+        return ""
+    return " ".join(pos_to_word[i] for i in sorted(pos_to_word))
+
+
+def fetch_openalex_query(query: str, per_page: int = 8) -> list[dict[str, Any]]:
+    url = (
+        "https://api.openalex.org/works?search="
+        + urllib.parse.quote(query.strip())
+        + f"&per-page={int(per_page)}&filter=from_publication_date:2023-01-01"
+    )
+    raw = _http_get_bytes(url, timeout=18.0)
+    data = json.loads(raw.decode("utf-8", errors="replace"))
+    out: list[dict[str, Any]] = []
+    for w in data.get("results", []) or []:
+        title = " ".join(str(w.get("display_name") or w.get("title") or "").split())
+        if not title:
+            continue
+        ids = w.get("ids") or {}
+        doi = str(w.get("doi") or ids.get("doi") or "")
+        arxiv_match = ARXIV_URL_OR_DOI_RE.search(doi + " " + json.dumps(w.get("locations") or []) + " " + json.dumps(ids))
+        aid = arxiv_match.group(1) if arxiv_match else ""
+        doi_short = doi.replace("https://doi.org/", "DOI:") if doi else ""
+        loc = (w.get("primary_location") or {}).get("source") or {}
+        venue = str(loc.get("display_name") or "OpenAlex")
+        pub_date = str(w.get("publication_date") or w.get("publication_year") or "")
+        authors = [
+            str((au.get("author") or {}).get("display_name") or "")
+            for au in (w.get("authorships") or [])[:8]
+            if (au.get("author") or {}).get("display_name")
+        ]
+        abstract = _reconstruct_openalex_abstract(w.get("abstract_inverted_index"))
+        out.append(
+            {
+                "canonical_id": f"arXiv:{aid}" if aid else (doi_short or str(w.get("id") or title[:40])),
+                "arxiv_id": aid,
+                "title": title,
+                "published": pub_date[:10],
+                "primary_category": "",
+                "categories": [],
+                "authors": authors,
+                "venue": venue,
+                "cited_by_count": int(w.get("cited_by_count") or 0),
+                "url": f"https://arxiv.org/abs/{aid}" if aid else (doi or str(w.get("id") or "")),
+                "abstract": abstract,
+                "verified_via_arxiv_api": False,
+                "sources": ["openalex_api"],
+                "matched_queries": [query],
+            }
+        )
+    return out
+
+
+def fetch_p_accept_local(title: str, abstract: str, venues: list[str], top_k: int = 10) -> list[dict[str, Any]]:
+    if not (title.strip() or abstract.strip()):
+        return []
+    gate_py = ROOT / "scripts" / "run_p_accept_gate.py"
+    if not gate_py.exists():
+        return []
+    hdr_re = re.compile(r"^([A-Z0-9\-]+)\s+(\d{4})\s+accepted peers", re.I)
+    item_re = re.compile(r"^\s*\d+\s+([0-9.]+)\s+(\S+)\s+(.+)$")
+    url_re = re.compile(r"^\s+(https?://\S+)\s*$")
+
+    def _one_venue(v_raw: str) -> list[dict[str, Any]]:
+        v_clean = v_raw.strip().upper()
+        if not v_clean:
+            return []
+        cmd = [
+            sys.executable,
+            str(gate_py),
+            "search-peers",
+            "--venue",
+            v_clean,
+            "--top",
+            str(top_k),
+            "--title",
+            title or abstract[:80],
+            "--abstract",
+            abstract or title,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45)
+        if res.returncode != 0:
+            return []
+        yr = ""
+        v_items: list[dict[str, Any]] = []
+        for ln in res.stdout.splitlines():
+            mh = hdr_re.match(ln.strip())
+            if mh:
+                yr = mh.group(2)
+                continue
+            mu = url_re.match(ln)
+            if mu and v_items and not v_items[-1]["url"]:
+                u = mu.group(1).strip()
+                v_items[-1]["url"] = u
+                ma = ARXIV_URL_OR_DOI_RE.search(u)
+                if ma:
+                    aid = ma.group(1)
+                    v_items[-1]["arxiv_id"] = aid
+                    v_items[-1]["canonical_id"] = f"arXiv:{aid}"
+                continue
+            mi = item_re.match(ln)
+            if mi:
+                sim, tier, ptitle = float(mi.group(1)), mi.group(2), mi.group(3).strip()
+                venue_str = f"{v_clean} {yr} ({tier})".strip()
+                v_items.append(
+                    {
+                        "canonical_id": f"P-Accept:{v_clean}{yr}:{_norm_title(ptitle)[:32]}",
+                        "arxiv_id": "",
+                        "title": ptitle,
+                        "published": yr,
+                        "primary_category": "accepted_conference",
+                        "categories": [venue_str],
+                        "authors": [],
+                        "venue": venue_str,
+                        "p_accept_tfidf_sim": sim,
+                        "url": "",
+                        "abstract": "",
+                        "verified_via_arxiv_api": False,
+                        "sources": [f"p_accept_{v_clean.lower()}"],
+                        "matched_queries": [f"p_accept:{v_clean}"],
+                    }
+                )
+        return v_items
+
+    out: list[dict[str, Any]] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, max(1, len(venues)))) as ex:
+        for chunk in ex.map(_one_venue, venues):
+            out.extend(chunk)
+    return out
+
+
+def deduplicate_candidates(raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_arxiv: dict[str, dict[str, Any]] = {}
+    by_norm_title: dict[str, dict[str, Any]] = {}
+    merged_list: list[dict[str, Any]] = []
+
+    for it in raw_items:
+        aid = str(it.get("arxiv_id") or "").strip()
+        nt = _norm_title(it.get("title", ""))
+        existing = (by_arxiv.get(aid) if aid else None) or (by_norm_title.get(nt) if nt else None)
+        if existing is None:
+            rec = dict(it)
+            rec["sources"] = list(dict.fromkeys(it.get("sources", [])))
+            rec["matched_queries"] = list(dict.fromkeys(it.get("matched_queries", [])))
+            merged_list.append(rec)
+            if aid:
+                by_arxiv[aid] = rec
+            if nt:
+                by_norm_title[nt] = rec
+        else:
+            for s in it.get("sources", []):
+                if s not in existing["sources"]:
+                    existing["sources"].append(s)
+            for q in it.get("matched_queries", []):
+                if q and q not in existing["matched_queries"]:
+                    existing["matched_queries"].append(q)
+            if aid and not existing.get("arxiv_id"):
+                existing["arxiv_id"] = aid
+                existing["canonical_id"] = f"arXiv:{aid}"
+                existing["url"] = f"https://arxiv.org/abs/{aid}"
+                by_arxiv[aid] = existing
+            if it.get("verified_via_arxiv_api"):
+                existing["verified_via_arxiv_api"] = True
+                existing["title"] = it["title"]
+                if it.get("primary_category"):
+                    existing["primary_category"] = it["primary_category"]
+                    existing["categories"] = it.get("categories", [])
+            if len(str(it.get("abstract") or "")) > len(str(existing.get("abstract") or "")):
+                existing["abstract"] = it["abstract"]
+            if it.get("venue") and (not existing.get("venue") or existing["venue"].startswith(("arXiv", "OpenAlex"))):
+                if not str(it["venue"]).startswith("OpenAlex"):
+                    existing["venue"] = it["venue"]
+            if "p_accept_tfidf_sim" in it:
+                existing["p_accept_tfidf_sim"] = max(float(existing.get("p_accept_tfidf_sim", 0.0)), float(it["p_accept_tfidf_sim"]))
+            if "cited_by_count" in it:
+                existing["cited_by_count"] = max(int(existing.get("cited_by_count", 0)), int(it["cited_by_count"]))
+
+    # 按命中查询覆盖度 + P-Accept 相似度排序，确保最可疑撞车排最前，同时完整保留全量结果不丢任何条目
+    merged_list.sort(
+        key=lambda x: (
+            len(x.get("matched_queries", [])),
+            float(x.get("p_accept_tfidf_sim", 0.0)),
+            1 if x.get("verified_via_arxiv_api") else 0,
+        ),
+        reverse=True,
+    )
+    return merged_list
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="三源无损并发查重预拉取器 & G36 批量 arXiv 核验工具")
+    ap.add_argument("--query", action="append", default=[], help="检索词（可重复传入任意多条，绝不限流缩水）")
+    ap.add_argument("--queries-file", default="", help="包含检索词列表的 JSON 或每行一条的文本文件")
+    ap.add_argument("--title", default="", help="待查重课题英文标题（用于 P-Accept 5.7 万篇真录用库匹配）")
+    ap.add_argument("--abstract", default="", help="待查重课题核心数学算子与方法摘要")
+    ap.add_argument("--venues", default="ICML,RSS,IROS,CoRL,ICRA", help="P-Accept 扫描顶会列表，逗号分隔")
+    ap.add_argument("--per-query", type=int, default=8, help="每条查询在单源拉取的返回数（默认 8）")
+    ap.add_argument("--p-accept-top", type=int, default=10, help="每个目标顶会返回的真录用近邻数（默认 10）")
+    ap.add_argument("--out-dir", default="", help="输出目录（自动写 novelty_prefetched_candidates.json）")
+    ap.add_argument("--out-json", default="", help="自定义输出 JSON 路径")
+    ap.add_argument("--verify-ids", default="", help="逗号分隔的 arXiv ID 列表，执行单次批量 G36 官方 API 核验")
+    ap.add_argument("--print-top", type=int, default=20, help="终端打印前 N 条高重合摘要索引（磁盘 JSON 始终保存 100% 全量）")
+    args = ap.parse_args()
+
+    if args.verify_ids:
+        ids = [x.strip() for x in args.verify_ids.split(",") if x.strip()]
+        verified = verify_arxiv_ids_batch(ids)
+        if args.out_json:
+            _atomic_write_json(Path(args.out_json), {"verified": verified})
+        print(json.dumps(verified, ensure_ascii=False, indent=2))
+        return 0
+
+    queries = list(args.query)
+    if args.queries_file:
+        qf = Path(args.queries_file)
+        raw_txt = qf.read_text(encoding="utf-8")
+        if qf.suffix.lower() == ".json":
+            loaded = json.loads(raw_txt)
+            if isinstance(loaded, list):
+                queries.extend(str(x) for x in loaded)
+            elif isinstance(loaded, dict):
+                for v in loaded.values():
+                    if isinstance(v, list):
+                        queries.extend(str(x) for x in v)
+        else:
+            queries.extend(ln.strip() for ln in raw_txt.splitlines() if ln.strip() and not ln.startswith("#"))
+    queries = list(dict.fromkeys(q.strip() for q in queries if q.strip()))
+
+    t0 = time.monotonic()
+    collected: list[dict[str, Any]] = []
+    errors: list[str] = []
+
+    # arXiv 官方建议避免同 IP 瞬间过高并发，使用 3 路温和并发 + OpenAlex 6 路并发
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        fut_oa = {ex.submit(fetch_openalex_query, q, args.per_query): f"openalex:{q}" for q in queries}
+        for fut, tag in fut_oa.items():
+            try:
+                collected.extend(fut.result())
+            except Exception as exc:
+                errors.append(f"{tag} -> {str(exc)[:100]}")
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        fut_ax = {ex.submit(fetch_arxiv_query, q, args.per_query): f"arxiv:{q}" for q in queries}
+        for fut, tag in fut_ax.items():
+            try:
+                collected.extend(fut.result())
+            except Exception as exc:
+                errors.append(f"{tag} -> {str(exc)[:100]}")
+
+    venues = [v.strip() for v in args.venues.split(",") if v.strip()]
+    p_acc_items = fetch_p_accept_local(args.title, args.abstract, venues, top_k=args.p_accept_top)
+    collected.extend(p_acc_items)
+
+    # 对 OpenAlex 中带 arXiv ID 但尚未经 arXiv API 获取学科分类的条目，自动做一次批量 G36 官方 API 补核！
+    unverified_aids = [
+        it["arxiv_id"] for it in collected if it.get("arxiv_id") and not it.get("verified_via_arxiv_api")
+    ]
+    if unverified_aids:
+        try:
+            v_batch = verify_arxiv_ids_batch(unverified_aids)
+            v_map = {x["arxiv_id"]: x for x in v_batch if x.get("exists")}
+            for it in collected:
+                aid = it.get("arxiv_id")
+                if aid in v_map:
+                    it["verified_via_arxiv_api"] = True
+                    it["title"] = v_map[aid]["title"]
+                    it["primary_category"] = v_map[aid]["primary_category"]
+                    it["categories"] = v_map[aid]["categories"]
+        except Exception as exc:
+            errors.append(f"g36_batch_verify -> {str(exc)[:100]}")
+
+    deduped = deduplicate_candidates(collected)
+    elapsed = round(time.monotonic() - t0, 2)
+
+    out_path: Path | None = None
+    if args.out_json:
+        out_path = Path(args.out_json)
+    elif args.out_dir:
+        out_path = Path(args.out_dir) / "novelty_prefetched_candidates.json"
+
+    payload = {
+        "generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "elapsed_sec": elapsed,
+        "queries_executed": len(queries),
+        "queries": queries,
+        "p_accept_venues_scanned": venues if (args.title or args.abstract) else [],
+        "raw_hits_before_dedup": len(collected),
+        "unique_candidates_count": len(deduped),
+        "transient_warnings": errors,
+        "candidates": deduped,
+    }
+    if out_path is not None:
+        _atomic_write_json(out_path, payload)
+
+    print(
+        f"BATCH_NOVELTY_OK | queries={len(queries)} | raw_hits={len(collected)} -> unique={len(deduped)} | "
+        f"elapsed={elapsed}s | saved={out_path or 'stdout_only'}"
+    )
+    for idx, c in enumerate(deduped[: args.print_top], start=1):
+        cat_tag = f"[{c['primary_category']}]" if c.get("primary_category") else ""
+        sim_tag = f" sim={c['p_accept_tfidf_sim']:.3f}" if "p_accept_tfidf_sim" in c else ""
+        print(
+            f"  {idx:>2}. {c['canonical_id']} {cat_tag} ({c.get('published','')}, {c.get('venue','')}{sim_tag}, "
+            f"q_hits={len(c.get('matched_queries',[]))}) | {c['title'][:95]}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+r"""
+Zero-Dependency Colab GPU Remote Executor via Local CDP (`127.0.0.1:9222`)
+
+配合 `colab_grabber.py` 守护进程使用：通过本机 CDP 接口直接向已连接的 Google Colab GPU (L4/A100/T4)
+单元格注入 Python / Shell 脚本、触发执行并阻塞等待单元格跑完后读取输出（中途 0 LLM Token）。
+
+用法：
+  # 1) 查看当前 Colab GPU 连接状态
+  python C:\Users\33539\Desktop\auto\offline-queue\colab_exec.py status
+
+  # 2) 在 Colab Cell 0 执行一段单行命令并等待输出
+  python C:\Users\33539\Desktop\auto\offline-queue\colab_exec.py exec "!nvidia-smi -L"
+
+  # 3) 将本地完整 Python 实验脚本注入 Colab Cell 0 执行并等待完赛回传输出
+  python C:\Users\33539\Desktop\auto\offline-queue\colab_exec.py run-file experiments\xxx\run_tier1.py --timeout 3600
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, r"C:\Users\33539\Desktop\auto\colab-grabber")
+import cdp_client  # noqa: E402
+
+
+def _open_colab_page(host: str = "127.0.0.1", port: int = 9222) -> cdp_client.CDPPage:
+    targets = [
+        t for t in cdp_client.list_targets(host, port)
+        if t.get("type") == "page" and "colab.research.google.com" in (t.get("url") or "")
+    ]
+    if not targets:
+        raise RuntimeError("未在 127.0.0.1:9222 找到已打开的 Google Colab 标签页")
+    return cdp_client.CDPPage(targets[0]["webSocketDebuggerUrl"], timeout=20.0)
+
+
+def _run_code_in_cell0(code_str: str, timeout_s: int = 1800, poll_s: float = 3.0) -> tuple[int, str]:
+    page = _open_colab_page()
+    try:
+        st = page.evaluate("window.__COLAB_GRABBER__ ? window.__COLAB_GRABBER__.inspect() : {state:'no_helper'}")
+        if not isinstance(st, dict) or st.get("state") != "connected":
+            raise RuntimeError(f"Colab 当前未处于已连接状态: {st}")
+
+        code_json = json.dumps(code_str)
+        set_ok = page.evaluate(
+            f"""
+            (() => {{
+              const nb = window.colab && window.colab.global && window.colab.global.notebook;
+              const cells = nb && (nb.getCells ? nb.getCells() : nb.cells);
+              if (!cells || !cells.length) return 'NO_CELL';
+              const c0 = cells[0];
+              if (c0.clearOutputs) c0.clearOutputs();
+              c0.setText({code_json});
+              return 'OK';
+            }})()
+            """
+        )
+        if set_ok != "OK":
+            raise RuntimeError(f"设置 Colab Cell 0 代码失败: {set_ok}")
+
+        page.evaluate("window.__COLAB_GRABBER__.runCellsByIndex([0])")
+        time.sleep(1.5)
+
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < timeout_s:
+            running = page.evaluate(
+                """
+                (() => {
+                  const c0 = document.querySelector('.cell.code');
+                  if (!c0) return 0;
+                  if (c0.classList.contains('running') || c0.classList.contains('pending')) return 1;
+                  return 0;
+                })()
+                """
+            )
+            if not running:
+                break
+            time.sleep(max(1.5, poll_s))
+        else:
+            return 3, f"COLAB_EXEC_TIMEOUT after {timeout_s}s"
+
+        out = page.evaluate(
+            """
+            (() => {
+              const nb = window.colab.global.notebook;
+              const cells = nb.getCells ? nb.getCells() : nb.cells;
+              const c0 = cells && cells[0];
+              // Prefer model outputs JSON if available, fallback to DOM output text
+              try {
+                const outs = c0.model && c0.model.outputs ? c0.model.outputs : null;
+                if (outs && outs.length) {
+                  const chunks = [];
+                  for (const o of outs) {
+                    if (o.text) chunks.push(Array.isArray(o.text) ? o.text.join('') : String(o.text));
+                    else if (o.ename) chunks.push(`${o.ename}: ${o.evalue}\\n${(o.traceback||[]).join('\\n')}`);
+                  }
+                  if (chunks.length) return chunks.join('');
+                }
+              } catch (_) {}
+              const domCell = document.querySelector('.cell.code');
+              const outEl = domCell && domCell.querySelector('.output_area, .output');
+              return outEl ? outEl.innerText : '';
+            })()
+            """
+        )
+        return 0, str(out or "").strip()
+    finally:
+        page.close()
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description="通过本机 CDP 127.0.0.1:9222 零 Token 调用已连接 Colab GPU")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("status", help="查看当前 Colab GPU 运行时状态")
+
+    pe = sub.add_parser("exec", help="在 Cell 0 执行代码字符串并等待输出")
+    pe.add_argument("code", help="Python 或 !shell 代码字符串")
+    pe.add_argument("--timeout", type=int, default=600)
+
+    pf = sub.add_parser("run-file", help="读取本地 .py 文件注入 Cell 0 执行并等待完赛输出")
+    pf.add_argument("path", help="本地 Python 脚本路径")
+    pf.add_argument("--timeout", type=int, default=3600)
+
+    args = p.parse_args()
+    if args.cmd == "status":
+        page = _open_colab_page()
+        try:
+            info = page.evaluate(
+                """
+                (() => {
+                  const nm = window.colab.global.notebook.notebookModel;
+                  const dom = window.__COLAB_GRABBER__ ? window.__COLAB_GRABBER__.inspect() : {};
+                  return {
+                    accelerator: String(nm.getAccelerator() || 'CPU'),
+                    model: String(nm.getAcceleratorModel() || ''),
+                    state: dom.state,
+                    runtime_info: dom.connectText || dom.detail || ''
+                  };
+                })()
+                """
+            )
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+            return 0
+        finally:
+            page.close()
+
+    if args.cmd == "exec":
+        rc, out = _run_code_in_cell0(args.code, timeout_s=args.timeout)
+        print(out)
+        return rc
+
+    if args.cmd == "run-file":
+        code_str = Path(args.path).read_text(encoding="utf-8")
+        rc, out = _run_code_in_cell0(code_str, timeout_s=args.timeout, poll_s=10.0)
+        print(out)
+        return rc
+
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

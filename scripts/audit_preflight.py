@@ -56,6 +56,12 @@ SELECTION_KEY_RX = re.compile(r"sorted\([^)]*key\s*=\s*lambda[^\n]*(flip|success
 INIT_REUSE_RX = re.compile(r"inits?\s*\[\s*\w+\s*%\s*len\(|init_states?\s*\[\s*\w+\s*%")
 LOGPROB_MEAN_RX = re.compile(r"(log_?prob|lp_full|logp)[^\n]*\.mean\(\s*dim\s*=\s*\(?\s*[12]", re.I)
 WIN_PATH_RX = re.compile(r"[A-Z]:\\\\Users\\\\|r\"[A-Z]:\\\\")
+AXIS_LOCK_RX = re.compile(r"actions?\s*\[[^\]]*,\s*\d+\s*\]\s*=\s*0(?:\.0)?\b|\bhard_lock\b|\bz_lock\b", re.I)
+SH_PREC_FORBID_RX = re.compile(r"--(?:bf16|fp16)\b|--amp\s+(?:bf16|fp16)\b|allow_tf32\s*=\s*True", re.I)
+SH_ARG_NUM_RX = re.compile(r"--(max_steps|num_iters|train_steps|total_steps|n_eval|episodes)\s+(\d+)")
+PY_ARGDEF_RX = re.compile(
+    r"add_argument\(\s*['\"]--(max_steps|num_iters|train_steps|total_steps|n_eval|episodes)['\"][^\n)]*default\s*=\s*(\d+)"
+)
 LORA_RX = re.compile(r"lora_alpha\s*[:=]\s*(?:float\s*=\s*)?([\d.]+)")
 RANK_RX = re.compile(r"(?:mlp_rank|attn_rank|rank)\s*=\s*(\d+)")
 CHERRY_CLAIM_RX = re.compile(r"non[- ]?cherry[- ]?pick|pre[- ]?registered|without cherry[- ]?picking", re.I)
@@ -191,10 +197,42 @@ def check_code(idir: Path, r: Report):
                 r.e("G20", f"{rel(py)}:{ln} log-prob reduced with .mean over action dims — joint log-prob/KL must use .sum (KL shrinks by D^2, clip disabled)")
             if WIN_PATH_RX.search(line):
                 r.w("G21", f"{rel(py)}:{ln} hard-coded Windows user path — clean-clone reproduction will fail")
+            if AXIS_LOCK_RX.search(line):
+                r.w("G8", f"{rel(py)}:{ln} single-axis zeroing / hard_lock detected — verify identical DoF across all baselines and Ours (tier1_harness.assert_arm_parity)")
         alphas = [float(a) for a in LORA_RX.findall(txt)]
         ranks = [int(x) for x in RANK_RX.findall(txt) if int(x) > 0]
         if alphas and ranks and max(alphas) / min(ranks) > 2.0:
             r.w("G8", f"{rel(py)} LoRA alpha/rank up to {max(alphas)/min(ranks):.0f}x — compare at alpha=rank with an LR sweep before calling the baseline weak")
+        if py.name.startswith("run_tier1") and len(txt) > 25000 and "tier1_harness" not in txt:
+            r.w("TOKEN", f"{rel(py)} ({len(txt)//1024} KB) does not import experiments/common/tier1_harness.py — reuse shared CRN/McNemar/Bootstrap/Gate0/t0-leakage harness to save Output Tokens")
+
+
+def check_shell_wrappers(idir: Path, r: Report):
+    """G34/G12: Static parity check between queue .sh launcher scripts and .py argparse defaults."""
+    py_defaults: dict[str, dict[str, int]] = {}
+    for py in sorted(idir.rglob("*.py")):
+        if "__pycache__" in py.parts:
+            continue
+        txt = py.read_text(encoding="utf-8", errors="replace")
+        defs = {m.group(1): int(m.group(2)) for m in PY_ARGDEF_RX.finditer(txt)}
+        if defs:
+            py_defaults[py.name] = defs
+
+    for shf in sorted(idir.rglob("*.sh")):
+        stxt = shf.read_text(encoding="utf-8", errors="replace")
+        if SH_PREC_FORBID_RX.search(stxt):
+            r.e("G12", f"{rel(shf)} enables bf16/fp16 or allow_tf32=True — violates strict torch.float32 rule")
+        referenced_pys = [pname for pname in py_defaults if pname in stxt]
+        for m in SH_ARG_NUM_RX.finditer(stxt):
+            flag, sh_val = m.group(1), int(m.group(2))
+            for pname in referenced_pys:
+                py_val = py_defaults[pname].get(flag)
+                if py_val is not None and sh_val != py_val:
+                    sev = r.w
+                    sev(
+                        "G34",
+                        f"{rel(shf)} overrides --{flag} {sh_val} vs {pname} default={py_val} — verify launcher matches claimed protocol",
+                    )
 
 
 # ---------------------------------------------------------------- results JSON (G3, G1)
@@ -350,6 +388,7 @@ def audit_dir(idir: Path, strict: bool) -> Report:
     for md in mdirs:
         check_manuscript(md, r)
     check_code(idir, r)
+    check_shell_wrappers(idir, r)
     check_results(idir, r, [md / "main.tex" for md in mdirs if (md / "main.tex").exists()])
     check_manifest(idir, r, required=strict or bool(mdirs))
     check_novelty(idir, r, required=strict or bool(mdirs))
