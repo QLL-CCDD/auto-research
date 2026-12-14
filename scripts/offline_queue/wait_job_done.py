@@ -37,7 +37,10 @@ SHARED_STATE_DIR = Path(r"C:\Users\33539\Desktop\auto\offline-queue")
 STATE_DIR = SHARED_STATE_DIR if SHARED_STATE_DIR.is_dir() else HERE
 CACHE_FILE = STATE_DIR / "l40s_queue_cache.json"
 LOCK_FILE = STATE_DIR / ".l40s_cache.lock"
+SLOT_LOCK_FILE = STATE_DIR / ".l40s_slot.lock"
+SLOT_WATERMARK_FILE = STATE_DIR / ".l40s_last_slot.txt"
 FAST_JUMP_FILE = STATE_DIR / ".fast_jump_host.txt"
+COLAB_ACTIVE_JOB_FILE = Path(r"C:\Users\33539\Desktop\auto\colab-grabber\state\active_colab_job.json")
 
 L40S_HOST = "t4n1a4g6-nsbv231r.ah02restapi.gpufree.cn"
 L40S_PORT = "30022"
@@ -249,6 +252,77 @@ def get_l40s_status(max_age_s: float = 45.0, force_refresh: bool = False) -> dic
                 pass
 
 
+def _extract_max_slot_num(jobs: list[dict]) -> int:
+    max_n = 0
+    for j in jobs:
+        for txt in (str(j.get("priority") or ""), str(j.get("job_id") or "")):
+            m = re.match(r"^[pP](\d+)\b|^[pP](\d+)_", txt.strip())
+            if m:
+                val = int(m.group(1) or m.group(2))
+                if val > max_n:
+                    max_n = val
+    return max_n
+
+
+def alloc_l40s_slot(slug: str) -> dict:
+    """原子分配唯一递增的 L40S 队列槽位号 P<N> 与 job_id，彻底杜绝多窗口并发手猜撞号（如双 P138）。"""
+    clean = re.sub(r"^[pP]\d+[_-]+", "", (slug or "job").strip())
+    clean = re.sub(r"[^a-zA-Z0-9_]+", "_", clean).strip("_").lower() or "job"
+
+    got_lock = False
+    for _ in range(30):
+        try:
+            fd = os.open(str(SLOT_LOCK_FILE), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(fd)
+            got_lock = True
+            break
+        except FileExistsError:
+            try:
+                if time.time() - SLOT_LOCK_FILE.stat().st_mtime > 15:
+                    SLOT_LOCK_FILE.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            time.sleep(0.2)
+
+    try:
+        remote_max = 0
+        try:
+            snap = get_l40s_status(max_age_s=20.0)
+            remote_max = _extract_max_slot_num(snap.get("jobs", []))
+        except Exception:
+            if CACHE_FILE.exists():
+                try:
+                    cached = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+                    remote_max = _extract_max_slot_num(cached.get("jobs", []))
+                except Exception:
+                    pass
+
+        local_max = 0
+        if SLOT_WATERMARK_FILE.is_file():
+            try:
+                local_max = int(SLOT_WATERMARK_FILE.read_text(encoding="utf-8").strip())
+            except Exception:
+                local_max = 0
+
+        next_n = max(remote_max, local_max) + 1
+        tmp_w = SLOT_WATERMARK_FILE.with_name(f".l40s_last_slot.tmp.{os.getpid()}")
+        tmp_w.write_text(f"{next_n}\n", encoding="utf-8")
+        os.replace(tmp_w, SLOT_WATERMARK_FILE)
+        return {
+            "slot": f"P{next_n}",
+            "priority": next_n,
+            "job_id": f"p{next_n}_{clean}",
+            "previous_max": max(remote_max, local_max),
+        }
+    finally:
+        if got_lock:
+            try:
+                SLOT_LOCK_FILE.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def wait_l40s_job(target: str, interval_s: int, max_wait_s: int) -> int:
     t0 = time.monotonic()
     needle = target.strip().lower()
@@ -258,15 +332,14 @@ def wait_l40s_job(target: str, interval_s: int, max_wait_s: int) -> int:
         try:
             snap = get_l40s_status(max_age_s=min(45.0, interval_s * 0.6))
             jobs = snap.get("jobs", [])
-            matched = [
-                j for j in jobs
-                if needle in j["job_id"].lower() or needle == j["priority"].lower()
-            ]
+            by_id = [j for j in jobs if needle in j["job_id"].lower()]
+            matched = by_id if by_id else [j for j in jobs if needle == j["priority"].lower()]
             if matched:
                 ever_seen = True
                 miss_streak = 0
-                latest = matched[-1]
-                if latest["state"] not in ("pending", "running"):
+                # 若同优先级曾撞号匹配多条，须全部退出 pending/running 才视为完赛，防提前误唤醒
+                if all(m["state"] not in ("pending", "running") for m in matched):
+                    latest = matched[-1]
                     print(
                         f"L40S_JOB_FINISHED job={latest['job_id']} priority={latest['priority']} "
                         f"state={latest['state']} elapsed={latest['elapsed']}"
@@ -367,6 +440,28 @@ def _colab_safe_probe(probe_py: str, timeout_s: int = 45) -> tuple[bool, str]:
     return (rc == 0), out
 
 
+def _write_colab_active_marker(payload: dict) -> None:
+    try:
+        COLAB_ACTIVE_JOB_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_json(COLAB_ACTIVE_JOB_FILE, payload)
+    except Exception:
+        pass
+
+
+def _clear_colab_active_marker(reason: str = "finished") -> None:
+    try:
+        if COLAB_ACTIVE_JOB_FILE.is_file():
+            cur = json.loads(COLAB_ACTIVE_JOB_FILE.read_text(encoding="utf-8"))
+            if isinstance(cur, dict) and cur.get("watcher_pid") not in (None, os.getpid()):
+                return
+            cur["active"] = False
+            cur["ended_reason"] = reason
+            cur["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            _atomic_write_json(COLAB_ACTIVE_JOB_FILE, cur)
+    except Exception:
+        pass
+
+
 def wait_colab_job(
     pid: int | None,
     remote_json: str | None,
@@ -383,11 +478,25 @@ def wait_colab_job(
         return 2
     t0 = time.monotonic()
     last_backup = 0.0
+    started_iso = time.strftime("%Y-%m-%d %H:%M:%S")
+    _write_colab_active_marker({
+        "active": True,
+        "watcher_pid": os.getpid(),
+        "remote_pid": pid,
+        "remote_log": remote_log or "",
+        "remote_json": remote_json or "",
+        "local_json": local_json or "",
+        "local_log": local_log or "",
+        "started_at": started_iso,
+        "updated_at": started_iso,
+        "remote_alive": True,
+    })
 
-    while time.monotonic() - t0 < max_wait_s:
-        now_m = time.monotonic()
-        do_full_pull = (now_m - last_backup >= backup_every_s)
-        probe_script = f"""
+    try:
+        while time.monotonic() - t0 < max_wait_s:
+            now_m = time.monotonic()
+            do_full_pull = (now_m - last_backup >= backup_every_s)
+            probe_script = f"""
 import base64, json, os, pathlib
 pid = {pid!r}
 r_json = {remote_json!r}
@@ -421,48 +530,65 @@ if j_exists and (do_pull or finished) and {bool(local_json)!r}:
 print("__COLAB_PROBE__" + json.dumps(res, ensure_ascii=False))
 """.strip()
 
-        try:
-            ok, out = _colab_safe_probe(probe_script, timeout_s=60)
-            if ok and "__COLAB_PROBE__" in out:
-                payload_str = out.split("__COLAB_PROBE__", 1)[1].strip().splitlines()[0]
-                info = json.loads(payload_str)
-                if info.get("log_b64") and local_log:
-                    lp = Path(local_log)
-                    lp.parent.mkdir(parents=True, exist_ok=True)
-                    lp.write_bytes(base64.b64decode(info["log_b64"]))
-                    last_backup = now_m
-                if info.get("json_b64") and local_json:
-                    jp = Path(local_json)
-                    jp.parent.mkdir(parents=True, exist_ok=True)
-                    tmp_jp = jp.with_name(f"{jp.name}.tmp.{os.getpid()}")
-                    tmp_jp.write_bytes(base64.b64decode(info["json_b64"]))
-                    os.replace(tmp_jp, jp)
-                    last_backup = now_m
-                if do_full_pull:
-                    last_backup = now_m
-                if info.get("finished"):
-                    print(
-                        f"COLAB_JOB_FINISHED pid={pid} json_ready={info.get('json_ready')} "
-                        f"pid_exited={not info.get('alive')} local_json={local_json or '-'}"
-                    )
-                    if info.get("log_tail"):
-                        print("\n".join(info["log_tail"].strip().splitlines()[-15:]))
-                    return 0
-            else:
-                sys.stderr.write(f"[warn] colab probe skipped/transient: {out[:120]}\n")
-        except Exception as exc:
-            sys.stderr.write(f"[warn] colab poll error: {exc}\n")
+            try:
+                ok, out = _colab_safe_probe(probe_script, timeout_s=60)
+                if ok and "__COLAB_PROBE__" in out:
+                    payload_str = out.split("__COLAB_PROBE__", 1)[1].strip().splitlines()[0]
+                    info = json.loads(payload_str)
+                    _write_colab_active_marker({
+                        "active": not bool(info.get("finished")),
+                        "watcher_pid": os.getpid(),
+                        "remote_pid": pid,
+                        "remote_log": remote_log or "",
+                        "remote_json": remote_json or "",
+                        "local_json": local_json or "",
+                        "local_log": local_log or "",
+                        "started_at": started_iso,
+                        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        "remote_alive": bool(info.get("alive")),
+                    })
+                    if info.get("log_b64") and local_log:
+                        lp = Path(local_log)
+                        lp.parent.mkdir(parents=True, exist_ok=True)
+                        lp.write_bytes(base64.b64decode(info["log_b64"]))
+                        last_backup = now_m
+                    if info.get("json_b64") and local_json:
+                        jp = Path(local_json)
+                        jp.parent.mkdir(parents=True, exist_ok=True)
+                        tmp_jp = jp.with_name(f"{jp.name}.tmp.{os.getpid()}")
+                        tmp_jp.write_bytes(base64.b64decode(info["json_b64"]))
+                        os.replace(tmp_jp, jp)
+                        last_backup = now_m
+                    if do_full_pull:
+                        last_backup = now_m
+                    if info.get("finished"):
+                        _clear_colab_active_marker("finished")
+                        print(
+                            f"COLAB_JOB_FINISHED pid={pid} json_ready={info.get('json_ready')} "
+                            f"pid_exited={not info.get('alive')} local_json={local_json or '-'}"
+                        )
+                        if info.get("log_tail"):
+                            print("\n".join(info["log_tail"].strip().splitlines()[-15:]))
+                        return 0
+                else:
+                    sys.stderr.write(f"[warn] colab probe skipped/transient: {out[:120]}\n")
+            except Exception as exc:
+                sys.stderr.write(f"[warn] colab poll error: {exc}\n")
 
-        time.sleep(interval_s)
+            time.sleep(interval_s)
 
-    print(f"COLAB_WAIT_TIMEOUT pid={pid} after {max_wait_s}s", file=sys.stderr)
-    return 3
+        _clear_colab_active_marker("timeout")
+        print(f"COLAB_WAIT_TIMEOUT pid={pid} after {max_wait_s}s", file=sys.stderr)
+        return 3
+    finally:
+        _clear_colab_active_marker("exited")
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description="零 LLM Token 远端实验完赛单次唤醒监听器 & 缓存状态查询")
     p.add_argument("--l40s-status", action="store_true", help="读取 45s 共享缓存或刷新 l40s-1 队列摘要（秒回）")
     p.add_argument("--force-refresh", action="store_true", help="配合 --l40s-status 强制刷新远端状态")
+    p.add_argument("--alloc-l40s-slot", default="", help="原子分配唯一递增的 L40S 队列槽位号 P<N> 与 job_id（防并发撞号）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
     p.add_argument("--ssh-host", default="", help="直连 GPU 节点别名（如 4090-C / 4090-D）")
     p.add_argument("--colab-wait", action="store_true", help="零 Token 监听 Colab L4 后台守护进程并自动备份日志/结果")
@@ -476,11 +602,23 @@ def main() -> int:
     p.add_argument("--max-wait", type=int, default=14400, help="最大等待秒数（默认 14400s = 4h）")
     args = p.parse_args()
 
+    if args.alloc_l40s_slot:
+        res = alloc_l40s_slot(args.alloc_l40s_slot)
+        print(f"L40S_SLOT_ALLOCATED slot={res['slot']} priority={res['priority']} job_id={res['job_id']} prev_max=P{res['previous_max']}")
+        return 0
+
     if args.l40s_status:
         snap = get_l40s_status(force_refresh=args.force_refresh)
-        active = [j for j in snap.get("jobs", []) if j["state"] in ("running", "pending")]
-        recent = [j for j in snap.get("jobs", []) if j["state"] not in ("running", "pending")][-4:]
-        print(f"L40S_QUEUE (cached={snap.get('from_cache')}, at={snap.get('updated_iso')}, active={len(active)}):")
+        jobs = snap.get("jobs", [])
+        active = [j for j in jobs if j["state"] in ("running", "pending")]
+        recent = [j for j in jobs if j["state"] not in ("running", "pending")][-4:]
+        max_p = _extract_max_slot_num(jobs)
+        if SLOT_WATERMARK_FILE.is_file():
+            try:
+                max_p = max(max_p, int(SLOT_WATERMARK_FILE.read_text(encoding="utf-8").strip()))
+            except Exception:
+                pass
+        print(f"L40S_QUEUE (cached={snap.get('from_cache')}, at={snap.get('updated_iso')}, active={len(active)}, max_slot=P{max_p}):")
         for j in recent + active:
             print(f"  [{j['state']:<9}] {j['priority']} {j['job_id']} | {j['elapsed']} | {j['desc'][:72]}")
         return 0

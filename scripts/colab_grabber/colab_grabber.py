@@ -164,6 +164,57 @@ def write_json_atomic(path: Path, payload: Dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
+def _detect_active_colab_bg_job(status_dir: Path) -> Optional[Dict[str, Any]]:
+    """检测本机是否有存活的 wait_job_done.py --colab-wait 正在监听 Colab 后台 nohup GPU 作业（消除 running_cells=0 伪空卡盲区）。"""
+    marker_path = status_dir / "active_colab_job.json"
+    if marker_path.is_file():
+        try:
+            data = json.loads(marker_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("active"):
+                wpid = data.get("watcher_pid")
+                if isinstance(wpid, int) and is_pid_alive(wpid):
+                    return data
+        except Exception:
+            pass
+
+    if os.name == "nt":
+        try:
+            r = subprocess.run(
+                [
+                    "powershell", "-NoProfile", "-Command",
+                    "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python' -and $_.CommandLine -match 'wait_job_done.*--colab-wait' } | Select-Object -First 1 ProcessId,CommandLine | ConvertTo-Json -Compress",
+                ],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3.0,
+            )
+            raw = (r.stdout or "").strip()
+            if raw and raw.startswith("{"):
+                obj = json.loads(raw)
+                wpid = int(obj.get("ProcessId") or 0)
+                cmdline = str(obj.get("CommandLine") or "")
+                if wpid > 0:
+                    import re
+                    m_pid = re.search(r"--pid\s+(\d+)", cmdline)
+                    m_log = re.search(r"--remote-log\s+(\S+)", cmdline)
+                    m_json = re.search(r"--remote-json\s+(\S+)", cmdline)
+                    inferred = {
+                        "active": True,
+                        "watcher_pid": wpid,
+                        "remote_pid": int(m_pid.group(1)) if m_pid else None,
+                        "remote_log": m_log.group(1).strip("\"'") if m_log else "",
+                        "remote_json": m_json.group(1).strip("\"'") if m_json else "",
+                        "updated_at": now_str(),
+                        "inferred_from_process": True,
+                    }
+                    try:
+                        write_json_atomic(marker_path, inferred)
+                    except Exception:
+                        pass
+                    return inferred
+        except Exception:
+            pass
+    return None
+
+
 def read_daemon_status(cfg: Dict[str, Any], tail_lines: int = 8) -> Dict[str, Any]:
     """读取后台守护进程的存活状态、最新状态快照与最近日志，供其他对话轮询。"""
     status_path = Path(cfg["status_file"])
@@ -181,6 +232,9 @@ def read_daemon_status(cfg: Dict[str, Any], tail_lines: int = 8) -> Dict[str, An
 
     pid = snapshot.get("pid")
     daemon_alive = is_pid_alive(pid) if isinstance(pid, int) else False
+    bg_job = _detect_active_colab_bg_job(status_path.parent)
+    cell_busy = bool(snapshot.get("running_cells"))
+    connected = bool(snapshot.get("connected"))
 
     recent_events: List[Dict[str, Any]] = []
     if log_path.is_file() and tail_lines > 0:
@@ -203,6 +257,9 @@ def read_daemon_status(cfg: Dict[str, Any], tail_lines: int = 8) -> Dict[str, An
         "cdp_endpoint": f"{host}:{port}",
         "daemon_alive": daemon_alive,
         "daemon_pid": pid if isinstance(pid, int) else None,
+        "gpu_busy_background": bool(bg_job),
+        "schedulable_idle": connected and (not cell_busy) and (not bg_job),
+        "active_background_job": bg_job,
         "status_file": str(status_path),
         "snapshot": snapshot,
         "recent_events": recent_events,

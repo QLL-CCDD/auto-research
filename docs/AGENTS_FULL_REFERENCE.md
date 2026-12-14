@@ -27,7 +27,7 @@
   1. **中稿导向的“新现象”定位（拒绝生僻术语换皮老题，聚焦真实未解物理/系统盲区）**：禁止先拍脑袋拼凑跨学科生僻名词再去成熟老任务凑微增量（AI 与人类审稿均会剥壳判 `incremental / over-complicated`）；立项切口必须瞄准**真实具身物理或闭环系统中主流范式集体失灵的具体未解失效现象**。评价主轴不限于终态 `Task SR`，同等支持**安全零违约界、5×+ 样本/墙钟效率帕累托、多速率异步延迟/单侧接触切换死锁、求解器/Sim2Real 接触失配鲁棒性与严格统计校准界**等高价值中稿维度（严禁为圆故事削弱基线或挑有利切片）。
   2. **写多臂代码前必过 Gate-0 真实 3D 现象与强基线收敛探针（= 论文 Figure 1 动机实证前置）**：
      - **玩具胜绩零放行权（非对称铁律）**：2 分钟纯 CPU 代数 / `G27` 零效应反例**仅具一票否决权，绝无立项放行权**——严禁以“1D / 离散 / 准静态 CPU 玩具赢了”作为开写 3D 多臂脚本的依据；
-     - **先测 3D 满配强基线与可解上界**：任何新探索课题（`NV1–NV5` 等）在编码多臂 `run_tier1.py` 前，必须先在目标真实 3D 环境（使用独立 `probe_seed`，跑在空闲 GPU / Colab L4 上，禁 2 核本机裸跑）用轻量探针（控制/滤波/评测类 `≤ 10 min`；从零训练 3D 在线 RL 类 `≤ 15–20 min` 且**必须训至最强基线学习曲线进入平台期，严禁砍短步数把慢收敛 `GRU-PPO / SAC` 误判为瓶颈**）实测 **`满配无特权强基线族`（`3-LR SAC` / `GRU-PPO` / `Blind-DR` 反单轨迹折中基线 / 经典 `PID·EKF·FSM` 钢人）+ `标称/Oracle 可解锚点`**，同时确认两项硬条件方可立项编码：
+     - **Stage-0a 两段式 3 臂快筛（严禁 Gate-0 一上来塞 8–16 臂在慢卡跑数小时）**：任何新探索课题（`NV1–NV5` 等）在编码多臂 `run_tier1.py` 前，必须先在目标真实 3D 环境（使用独立 `probe_seed`，跑在空闲 GPU / Colab 上，禁 2 核本机裸跑）先仅跑 **`标称/Oracle 可解锚点 + 2 个最强无特权钢人基线`（共 3 臂，总墙钟 `≤ 15–20 min`；选自 `3-LR SAC` / `GRU-PPO` / `Blind-DR` 反单轨迹折中基线 / 经典 `PID·EKF·FSM` 钢人，且从零训练 3D 在线 RL 类**必须训至最强基线学习曲线进入平台期，严禁砍短步数把慢收敛 `GRU-PPO / SAC` 误判为瓶颈**）**，调用 `tier1_harness.evaluate_gate0_probe(...)` 同时确认两项硬条件方可进入 Stage-0b（未过立即止损换题）：
        - **物理可解下限**：标称工况或特权 `Oracle` `SR ≥ 60%`（排除全臂 `0%–5%` 地板死区浪费算力）；
        - **真实结构性未解鸿沟**：`Oracle/标称上界 − max(全部调优强基线与经典钢人) ≥ +15 pp`，或在安全违约率 / 样本效率 / 校准误差主轴上存在 `≥ 2–3×` 调参与单轨迹折中（Hedging）均无法消除的硬缺口（该实测缺口直接作为论文 Figure 1 的 **Motivating Failure** 基石；无真实鸿沟立即换题）。
   3. **单核心极简机制、种子硬隔离与“单 Seed 双臂试刀”渐进扩臂**：
@@ -112,10 +112,12 @@
     - 等待 `l40s-1` 队列任务：`python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --l40s-job <job_id>`（`WaitMsBeforeAsync=1000`, `NotificationTimeoutSeconds=14400`）；
     - 等待直连空闲 GPU（如 `4090-C / 4090-D`）任务：`python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --ssh-host <host> --pid <pid> --remote-json <path>`；
     - 等待 Colab Pro+ L4 后台守护任务（含每 3 分钟 0-Token 自动静默拉回备份日志与结果 JSON，彻底替代 15 分钟 LLM `schedule` 巡检）：`python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --colab-wait --pid <pid> --remote-json <r_json> --remote-log <r_log> --local-json <l_json> --local-log <l_log>`（`WaitMsBeforeAsync=1000`, `NotificationTimeoutSeconds=14400`）；
+    - 入队 `l40s-1` 前原子分配唯一槽位号（防多窗口手猜撞号如双 `P138`）：`python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --alloc-l40s-slot <slug>`（设 `WaitMsBeforeAsync=10000` 秒回唯一 `slot=P<N>` 与 `job_id=p<N>_<slug>`）；
     - 单次秒查 `l40s-1` 队列（45s 跨对话共享缓存，免并发 SSH）：`python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --l40s-status`（设 `WaitMsBeforeAsync=10000` 同步秒回）。
-- **刀 ②：强制 `WaitMsBeforeAsync=10000` 与远端 `nohup` 脱钩，消灭 `manage_task` 轮询裂变**：
+- **刀 ②：强制 `WaitMsBeforeAsync=10000`、远端 `nohup` 脱钩与“等卡期 0-GPU 备胎重叠”，消灭 `manage_task` 轮询裂变与等卡断流**：
   - 凡预期 `≤ 10s` 的本地脚本、跳板状态查询、文件传输与 `ledger_cli.py` 调用，**一律设 `WaitMsBeforeAsync: 10000`** 一次同步拿回输出，杜绝因 3–5s 超时转后台导致 1 次命令裂变为 3 轮完整上下文推理；
-  - 凡 `> 10s` 的远端 GPU 训练/评测，**必须在远端使用 `nohup <cmd> > <log> 2>&1 & echo PID=$!`** 在 1 秒内脱钩返回 PID（再交由 `wait_job_done.py` 零 Token 守候），严禁本地前台 SSH 长时间占线，且在后台任务未完成通知前**严禁手动轮询 `manage_task(Action="status")`**。
+  - 凡 `> 10s` 的远端 GPU 训练/评测，**必须在远端使用 `nohup <cmd> > <log> 2>&1 & echo PID=$!`** 在 1 秒内脱钩返回 PID（再交由 `wait_job_done.py` 零 Token 守候），严禁本地前台 SSH 长时间占线，且在后台任务未完成通知前**严禁手动轮询 `manage_task(Action="status")`**；
+  - **CPU/GPU 流水线重叠**：挂载 `wait_job_done.py` 等待预期 `> 25 min` 的长实验前，若当前战线手上尚无已过查重的 `Next-Up` 备选 Idea，须利用 0-GPU 同步备妥 1 个备选课题的三源查重与 3 臂 Stage-0a 探针草稿，确保当前实验一旦完赛或止损即可 **0 空窗秒接下一棒**。
 - **刀 ③：四表读写一律走 `scripts/ledger_cli.py`，严禁 `read_file` 读取 120KB 四份大台账**：
   - 查询现役/单题台账：`python scripts/ledger_cli.py status --active` 或 `python scripts/ledger_cli.py status --id <ID>`（`< 700 B` 单屏摘要）；
   - 新立项入账 / 更新进展 / 止损结案：直接运行 `python scripts/ledger_cli.py register|update|stop ...`（内置 `.ledger.lock` 原子锁 + 无 BOM UTF-8 四表同步 + 自动跑 `lint_repo_hygiene.py`），**禁止任何执行对话用 `read_file` / `edit_file` 反复加载 `master_idea_ledger.json`、`MASTER_IDEA_LEDGER.md`、`IDEA_TAXONOMY_AND_AUDIT_INDEX.md`、`dashboard/idea_tags.json`**；
