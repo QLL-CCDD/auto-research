@@ -617,8 +617,10 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
     lead_file = STATE_DIR / "lead_controller_id.txt"
     auditor_file = STATE_DIR / "early_auditor_id.txt"
+    repo_mgr_file = STATE_DIR / "repo_manager_id.txt"
     lead_id = lead_file.read_text(encoding="utf-8").strip() if lead_file.is_file() else "(未登记)"
     auditor_id = auditor_file.read_text(encoding="utf-8").strip() if auditor_file.is_file() else "(未登记)"
+    repo_mgr_id = repo_mgr_file.read_text(encoding="utf-8").strip() if repo_mgr_file.is_file() else "(未登记)"
 
     # 1) Active L40S jobs
     l40s_active: list[str] = []
@@ -654,7 +656,7 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     except Exception:
         pass
 
-    print(f"HANDSHAKE_ROSTER lead_controller_2.0={lead_id} | cold_water_auditor={auditor_id}")
+    print(f"HANDSHAKE_ROSTER repo_manager={repo_mgr_id} | lead_controller_2.0={lead_id} | cold_water_auditor={auditor_id}")
     stalled_list: list[str] = []
 
     lanes = load_nv_lanes()
@@ -716,13 +718,103 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     return 0
 
 
+def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = True) -> int:
+    """单命令 5s 并行完成仓库管理 30 分钟全池巡检（消灭多命令裂变与异步 manage_task 轮询）。"""
+    import concurrent.futures
+    import io
+    import urllib.request
+    from contextlib import redirect_stdout
+
+    repo_root = Path(r"c:\Users\33539\Desktop\auto\auto-research")
+
+    def _p_l40s() -> str:
+        try:
+            snap = get_l40s_status(force_refresh=force_l40s)
+            jobs = snap.get("jobs", [])
+            active = [j for j in jobs if j["state"] in ("running", "pending")]
+            recent = [j for j in jobs if j["state"] not in ("running", "pending")][-3:]
+            max_p = _extract_max_slot_num(jobs)
+            lines = [f"L40S_QUEUE (cached={snap.get('from_cache')}, at={snap.get('updated_iso')}, active={len(active)}, pending={sum(1 for j in active if j['state']=='pending')}, max_slot=P{max_p}):"]
+            for j in recent + active:
+                lines.append(f"  [{j['state']:<9}] {j['priority']} {j['job_id']} | {j['elapsed']} | {j['desc'][:70]}")
+            return "\n".join(lines)
+        except Exception as exc:
+            return f"L40S_ERR: {exc}"
+
+    def _p_colab() -> str:
+        p1 = Path(r"c:\Users\33539\Desktop\auto\colab-grabber\colab_grabber.py")
+        try:
+            r = subprocess.run([sys.executable, "-X", "utf8", str(p1), "--daemon-status"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=6)
+            d = json.loads(r.stdout)
+            snap = d.get("snapshot") or {}
+            return (
+                f"COLAB_STATUS cdp={d.get('cdp_online')} daemon_alive={d.get('daemon_alive')} "
+                f"connected={snap.get('connected')} running_cells={snap.get('running_cells')} "
+                f"bg_busy={d.get('gpu_busy_background')} schedulable_idle={d.get('schedulable_idle')} "
+                f"bg_job={json.dumps(d.get('active_background_job'), ensure_ascii=False)}"
+            )
+        except Exception as exc:
+            return f"COLAB_ERR: {exc}"
+
+    def _p_gpumgr() -> str:
+        env = os.environ.copy()
+        env["NO_PROXY"] = "127.0.0.1,localhost"
+        try:
+            r = subprocess.run([sys.executable, "-X", "utf8", r"C:\Users\33539\gpu-manager\client.py", "status"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=6)
+            return (r.stdout or r.stderr).strip()
+        except Exception as exc:
+            return f"GPUMGR_ERR: {exc}"
+
+    def _p_health_and_ledger() -> str:
+        out = []
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open("http://127.0.0.1:8768/api/health", timeout=2.5) as resp:
+                out.append(f"DASHBOARD_8768: HTTP {resp.status} {resp.read().decode('utf-8','replace').strip()}")
+        except Exception as exc:
+            out.append(f"DASHBOARD_8768_DOWN: {exc}")
+        try:
+            r = subprocess.run([sys.executable, "-X", "utf8", str(repo_root / "scripts" / "ledger_cli.py"), "status", "--active"], cwd=str(repo_root), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=6)
+            out.append((r.stdout or r.stderr).strip())
+        except Exception as exc:
+            out.append(f"LEDGER_ERR: {exc}")
+        return "\n".join(out)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        f_l40s = ex.submit(_p_l40s)
+        f_colab = ex.submit(_p_colab)
+        f_gm = ex.submit(_p_gpumgr)
+        f_hl = ex.submit(_p_health_and_ledger)
+        res_l40s = f_l40s.result()
+        res_colab = f_colab.result()
+        res_gm = f_gm.result()
+        res_hl = f_hl.result()
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        check_nv_stalls(stall_mins=stall_mins)
+    res_stalls = buf.getvalue().strip()
+
+    print("=== [1] L40S QUEUE ===")
+    print(res_l40s)
+    print("=== [2] COLAB & GPU POOL ===")
+    print(res_colab)
+    print(res_gm)
+    print("=== [3] NV LANES STALL & HANDSHAKE CHECK ===")
+    print(res_stalls)
+    print("=== [4] DASHBOARD :8768 & ACTIVE LEDGER ===")
+    print(res_hl)
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description="零 LLM Token 远端实验完赛单次唤醒监听器 & 缓存状态查询")
     p.add_argument("--l40s-status", action="store_true", help="读取 45s 共享缓存或刷新 l40s-1 队列摘要（秒回）")
     p.add_argument("--force-refresh", action="store_true", help="配合 --l40s-status 强制刷新远端状态")
     p.add_argument("--alloc-l40s-slot", default="", help="原子分配唯一递增的 L40S 队列槽位号 P<N> 与 job_id（防并发撞号）")
     p.add_argument("--check-nv-stalls", action="store_true", help="巡检 NV1–NV5 是否存在无在跑作业且停滞超时的战线")
-    p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls 的停滞催产阈值分钟数（默认 20）")
+    p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 5s 并行汇总全池算力、看板、台账与战线停滞")
+    p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls / --full-patrol 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
     p.add_argument("--ssh-host", default="", help="直连 GPU 节点别名（如 4090-C / 4090-D）")
     p.add_argument("--colab-wait", action="store_true", help="零 Token 监听 Colab L4 后台守护进程并自动备份日志/结果")
@@ -735,6 +827,9 @@ def main() -> int:
     p.add_argument("--interval", type=int, default=60, help="静默轮询间隔秒数（默认 60s，0 LLM Token）")
     p.add_argument("--max-wait", type=int, default=14400, help="最大等待秒数（默认 14400s = 4h）")
     args = p.parse_args()
+
+    if args.full_patrol:
+        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=True)
 
     if args.check_nv_stalls:
         return check_nv_stalls(args.stall_mins)
