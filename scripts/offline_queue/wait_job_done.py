@@ -584,13 +584,29 @@ print("__COLAB_PROBE__" + json.dumps(res, ensure_ascii=False))
         _clear_colab_active_marker("exited")
 
 
-NV_LANES = [
+DEFAULT_NV_LANES = [
     ("NV1", "nv1", "611b2586-c83a-4483-95cd-1710e19a0f4e"),
     ("NV2", "nv2", "64578310-8c77-48e0-8e41-49212c2c6bc0"),
     ("NV3", "nv3", "d0075014-4078-459a-8f78-a45e70e4babe"),
     ("NV4", "nv4", "88c2fe4b-a781-4e6c-9fcc-c5af400ac9b5"),
     ("NV5", "nv5", "4f078477-ceca-4bde-97e5-7bca2e753dd8"),
 ]
+NV_LANES_FILE = STATE_DIR / "nv_lanes.json"
+
+
+def load_nv_lanes() -> list[tuple[str, str, str]]:
+    if NV_LANES_FILE.is_file():
+        try:
+            raw = json.loads(NV_LANES_FILE.read_text(encoding="utf-8"))
+            lanes = []
+            for item in raw.get("lanes", raw if isinstance(raw, list) else []):
+                if isinstance(item, dict) and item.get("active", True) and item.get("cid"):
+                    lanes.append((str(item["name"]), str(item.get("tag") or item["name"]).lower(), str(item["cid"])))
+            if lanes:
+                return lanes
+        except Exception:
+            pass
+    return list(DEFAULT_NV_LANES)
 
 
 def check_nv_stalls(stall_mins: float = 20.0) -> int:
@@ -641,7 +657,8 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     print(f"HANDSHAKE_ROSTER lead_controller_2.0={lead_id} | cold_water_auditor={auditor_id}")
     stalled_list: list[str] = []
 
-    for name, tag, cid in NV_LANES:
+    lanes = load_nv_lanes()
+    for name, tag, cid in lanes:
         tp = brain_dir / cid / ".system_generated" / "logs" / "transcript.jsonl"
         if not tp.is_file():
             print(f"  [{name}] MISSING transcript ({cid})")
