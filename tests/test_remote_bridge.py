@@ -1,5 +1,6 @@
 """Offline transport replay. Only a fixture-copying Python process runs locally."""
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -40,6 +41,7 @@ class Bridge(unittest.TestCase):
         self.sample = self.root / "sample.dat"
         self.sample.write_bytes(P81.read_bytes())
         self.manager = stack.enter_context(patch.object(runner, "_gpu_manager_call"))
+        self.real_preflight = runner._run_preflight_strict
         self.preflight = stack.enter_context(patch.object(runner, "_run_preflight_strict"))
         stack.enter_context(patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"))
         stack.enter_context(patch.object(watcher, "COLAB_ACTIVE_JOB_FILE", self.root / "active"))
@@ -171,6 +173,21 @@ class Bridge(unittest.TestCase):
         self.preflight.side_effect = RuntimeError("blocked")
         with self.assertRaisesRegex(RuntimeError, "blocked"):
             self.dispatch()
+        self.manager.assert_not_called()
+
+    def test_first_probe_does_not_require_invented_results(self):
+        self.preflight.side_effect = self.real_preflight
+        with self.assertRaisesRegex(RuntimeError, "G18"):
+            self.dispatch("colab", "--stage", "probe", "--dry-run")
+        novelty = dict(stage="gateA", date=str(datetime.date.today()), openreview_attribution_clean=True,
+                       searchers=[dict(id=i, queries=list(range(5))) for i in ("A", "B")])
+        (self.root / "novelty_audit_log.json").write_text(json.dumps(novelty))
+        self.assertEqual(self.dispatch("colab", "--stage", "probe", "--dry-run")[1]["stage"], "probe")
+        with self.assertRaisesRegex(RuntimeError, "G24"):
+            self.dispatch("colab", "--dry-run")
+        (self.root / "audit_manifest.json").write_text("{")
+        with self.assertRaisesRegex(RuntimeError, "PREFLIGHT_BLOCKED"):
+            self.dispatch("colab", "--stage", "probe", "--dry-run")
         self.manager.assert_not_called()
 
     def test_checkpoint_while_alive(self):

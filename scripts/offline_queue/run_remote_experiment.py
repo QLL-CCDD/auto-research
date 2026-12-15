@@ -82,10 +82,14 @@ def _gpu_manager_call(args_list: list[str]) -> None:
         print(f"GPU_MANAGER_WARN {args_list[0]} {type(exc).__name__}", file=sys.stderr)
 
 
-def _run_preflight_strict(exp_dir: Path) -> None:
+def _run_preflight_strict(exp_dir: Path, stage: str = "confirm") -> None:
     from scripts import audit_preflight as ap
 
     rep = ap.audit_dir(exp_dir, strict=True)
+    # The first probe produces the numbers for the manifest. Keep all other gates.
+    if stage == "probe" and not (exp_dir / "audit_manifest.json").exists():
+        rep.errors = [e for e in rep.errors if not (
+            e.startswith("[G24] ") and " has no audit_manifest.json (" in e)]
     failures = rep.errors + [w for w in rep.warns if w.startswith(("[G5]", "[G6]", "[G8]", "[G14]", "[G34]"))]
     if failures:
         raise RuntimeError("PREFLIGHT_BLOCKED: " + "; ".join(failures[:3]))
@@ -237,6 +241,8 @@ def main() -> int:
     ap.add_argument("--node", default="auto", help="auto | 4090_first_use | qianlei-2 | 4090-A | 4090-C | 4090-D | l40s-1 | colab")
     ap.add_argument("--gpu", default="0", help="CUDA_VISIBLE_DEVICES index on target node (default 0)")
     ap.add_argument("--task", required=True, help="Unique task name for GPU Manager & queue slot")
+    ap.add_argument("--stage", choices=("probe", "confirm"), default="confirm",
+                    help="Only the initial probe may start before its results manifest exists")
     ap.add_argument("--remote-dir", default="", help="Parent directory for isolated attempts")
     ap.add_argument("--remote-json", required=True, help="Expected remote output JSON path (or filename under remote-dir)")
     ap.add_argument("--local-json", default="", help="Local destination JSON path (defaults to <dir>/results/<remote-json-name>)")
@@ -264,7 +270,7 @@ def main() -> int:
     if args.node == "auto" and args.gpu != "0":
         ap.error("auto mode checks GPU 0 only; use an explicit node for other GPUs")
 
-    _run_preflight_strict(exp_dir)
+    _run_preflight_strict(exp_dir, args.stage)
 
     node = _select_auto_node() if args.node == "auto" else args.node.strip()
     if node in BANNED_NODES:
@@ -317,7 +323,7 @@ def main() -> int:
         env.append("PYTHONPATH=/root/gpufree-data/pydeps")
     command = shlex.join([*env, *prefix, NODE_PYTHON[node], "-c", source])
     if args.dry_run:
-        print(json.dumps(dict(preflight="PASS_STRICT", node=node, task=args.task,
+        print(json.dumps(dict(preflight="PASS_STRICT", stage=args.stage, node=node, task=args.task,
                               remote_cmd=shlex.join([*env, *prefix, NODE_PYTHON[node], "-u", *argv]),
                               remote_dir=rdir, remote_json=rjson,
                               local_json=str(local), uploads=list(files), require_key=args.require_key)))

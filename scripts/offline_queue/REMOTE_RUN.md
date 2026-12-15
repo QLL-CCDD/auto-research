@@ -6,9 +6,10 @@
 
 ```powershell
 $env:AUTO_RESEARCH_MODE = "explore"
-python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script run_probe.py --script-args "--out_json {out}" --remote-json result.json --require-key comparison --task <ID>_probe --node colab --dry-run
+python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script run_probe.py --stage probe --script-args "--out_json {out}" --remote-json result.json --require-key comparison --task <ID>_probe --node colab --dry-run
 ```
 
+- 首次探针传 `--stage probe`，允许尚无结果清单，仍检查查新记录和已有清单。默认 `--stage confirm` 要求完整的 `audit_manifest.json`。
 - 按实际脚本改输出参数名。`{out}` 会替换为此次任务的独立绝对路径，`--remote-dir` 是父目录。输入文件平铺在运行目录，依赖用 `--extra-upload`。固定写到其他目录、依赖完整项目结构或从旧输出续跑的脚本需先由本地适配。
 - 上卡前严格预检一次。`auto` 只选管理器确认空闲的 GPU 0，没找到就退出。直连、队列或 Colab 可显式指定。需由办公机配置 GPU Manager 并确认登记正常。已有浏览器、调度服务和远端依赖不会随 PR 部署。
 - 等待零模型调用。只有本次 `REMOTE_JOB_HARVESTED` 且进程返回 0 才交下游。按任务重复指定 `--require-key` 校验必需的顶层字段，默认只确认完整传输和非空 JSON 容器。实验成败留给结果审核。默认短回执，可选 `--summarize`（需 NumPy）。
