@@ -1,0 +1,102 @@
+{
+  "idea_id": "NV8-05",
+  "experiment_id": "NV8-05",
+  "title": "SA-DSAL: SE(3) Second-Order Critically-Damped Zero-Drift State-Action Contractive Supervision for 1-Step Continuous Dynamical Action Generation",
+  "target_venues": ["RSS 2027", "ICML 2027", "IROS 2027"],
+  "status": "L2_TIER2_RUNNING",
+  "locked_primary_method": "ours_sa_dsal_2nd",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "zero_t0_leakage_verified": true,
+  "zero_t0_leakage_atol": 1e-6,
+  "arm_parity_verified": true,
+  "novelty_audit_log": "novelty_audit_log.json",
+  "scripts": [
+    "stage0_sa_dsal_duel.py",
+    "forensic_fair_duel.py",
+    "causal_disentangle_v4.py",
+    "full200_check_v5.py",
+    "rgb_visuomotor_duel_v6.py",
+    "rgb_full200_esp_v7.py",
+    "multiseed_plugplay_v8.py",
+    "killtest_clean_v9.py",
+    "run_tier2_state_unet_suite.py"
+  ],
+  "results_json": [
+    "results/stage0_nv8_05_results.json",
+    "results/forensic_fair_v3_results.json",
+    "results/causal_disentangle_v4_results.json",
+    "results/full200_v5_results.json",
+    "results/rgb_visuomotor_v6_results.json",
+    "results/rgb_full200_v7_results.json",
+    "results/killtest_clean_v9_results.json"
+  ],
+  "notes": "Clean Kill-Test v9 verified by Early Auditor [VERDICT: CLEAN_GO_TIER2]: symmetric use_hermite=False across all 7 arms, strictly gated da_err*gate (40% clean samples untouched), real MuJoCo sim.data.xfrc_applied 100N+8Nm external wrench, 3 disjoint holdout seeds=[1,2,3] (disjoint from probe_seed=0, n=300/regime), single locked method ours_sa_dsal_2nd reporting both SR and bJerk95 (ddof=1 std: R0 80.33+/-4.51%, R1 70.33+/-3.21%). Honestly discloses flow16_plus_sa_tube negative result (44.00%/38.33%).",
+  "early_auditor_verdict": "CLEAN_GO_TIER2",
+  "headlines": [
+    {
+      "name": "v9_R0_ours_vs_tuned_1st_c3_k6",
+      "benchmark": "Public 3D RoboMimic Square-PH + Can-PH (demos=200, holdout_seeds=[1,2,3], n=300, R0 Nominal + 50ms Async Delay)",
+      "baseline_name": "c3_1st_k6_clean",
+      "method_name": "ours_sa_dsal_2nd",
+      "json_path": "experiments/nv8_05_state_action_contractive_dsal/results/killtest_clean_v9_results.json",
+      "json_keys": {
+        "baseline": "summary_by_regime.R0_nom_d1.arms.c3_1st_k6_clean.sr_pct",
+        "method": "summary_by_regime.R0_nom_d1.arms.ours_sa_dsal_2nd.sr_pct"
+      },
+      "method_sr": 80.33,
+      "baseline_sr": 64.0,
+      "n": 300,
+      "unique_init_states": 300
+    },
+    {
+      "name": "v9_R1_ours_vs_tuned_1st_c3_k6",
+      "benchmark": "Public 3D RoboMimic Square-PH + Can-PH (demos=200, holdout_seeds=[1,2,3], n=300, R1 100N+8Nm MuJoCo Wrench + 100ms Async Delay)",
+      "baseline_name": "c3_1st_k6_clean",
+      "method_name": "ours_sa_dsal_2nd",
+      "json_path": "experiments/nv8_05_state_action_contractive_dsal/results/killtest_clean_v9_results.json",
+      "json_keys": {
+        "baseline": "summary_by_regime.R1_xfrc_d2.arms.c3_1st_k6_clean.sr_pct",
+        "method": "summary_by_regime.R1_xfrc_d2.arms.ours_sa_dsal_2nd.sr_pct"
+      },
+      "method_sr": 70.33,
+      "baseline_sr": 53.33,
+      "n": 300,
+      "unique_init_states": 300
+    },
+    {
+      "name": "v9_R0_ours_vs_dsal_2612_14443",
+      "benchmark": "Public 3D RoboMimic Square-PH + Can-PH (demos=200, holdout_seeds=[1,2,3], n=300, R0 vs DSAL 2612.14443)",
+      "baseline_name": "dsal_clean_gated",
+      "method_name": "ours_sa_dsal_2nd",
+      "json_path": "experiments/nv8_05_state_action_contractive_dsal/results/killtest_clean_v9_results.json",
+      "json_keys": {
+        "baseline": "summary_by_regime.R0_nom_d1.arms.dsal_clean_gated.sr_pct",
+        "method": "summary_by_regime.R0_nom_d1.arms.ours_sa_dsal_2nd.sr_pct"
+      },
+      "method_sr": 80.33,
+      "baseline_sr": 55.33,
+      "n": 300,
+      "unique_init_states": 300,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step G24 audit verified by independent Early Auditor (00773743, CLEAN_GO_TIER2): identical 1.76M ContinuousDSALHead architecture (use_as_anchor=False, use_hermite=False), strict FP32 on single RTX 5090, strictly gated da_err*gate, 3 disjoint holdout seeds [1,2,3] (3/3 seed wins, Seed paired-t p=0.0291, ddof=1), zero t=0 leakage (max_diff=0.0). Intermediate tuned 1st-order SE(3) baseline c3_1st_k6_clean reaches 64.00% (+16.33 pp < 20 pp), isolating +8.67 pp from SE(3) state perturbation and +16.33 pp from 2nd-order critically-damped zero-drift dynamics."
+    },
+    {
+      "name": "v9_R1_ours_vs_esp_2610_07696",
+      "benchmark": "Public 3D RoboMimic Square-PH + Can-PH (demos=200, holdout_seeds=[1,2,3], n=300, R1 100N+8Nm Wrench vs ESP 2610.07696)",
+      "baseline_name": "esp_clean",
+      "method_name": "ours_sa_dsal_2nd",
+      "json_path": "experiments/nv8_05_state_action_contractive_dsal/results/killtest_clean_v9_results.json",
+      "json_keys": {
+        "baseline": "summary_by_regime.R1_xfrc_d2.arms.esp_clean.sr_pct",
+        "method": "summary_by_regime.R1_xfrc_d2.arms.ours_sa_dsal_2nd.sr_pct"
+      },
+      "method_sr": 70.33,
+      "baseline_sr": 50.0,
+      "n": 300,
+      "unique_init_states": 300,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step G24 audit verified by independent Early Auditor (00773743, CLEAN_GO_TIER2): ESP K=4 Energy-Score 1-step head reaches 63.67% nominal R0 and 50.00% under 100N+8Nm physical MuJoCo wrench + 100ms delay (3/3 seed wins for Ours 70.33%, Seed paired-t p=0.0325, ddof=1); intermediate tuned 1st-order SE(3) c3_1st_k6_clean reaches 53.33% (+17.00 pp < 20 pp)."
+    }
+  ]
+}
