@@ -61,13 +61,15 @@ class Tests(unittest.TestCase):
         self.addCleanup(td.cleanup)
         self.tmp = Path(td.name)
         for obj, name, value in [(queue, "REVIEW_QUEUE_FILE", self.tmp / "queue.json"),
-                                 (queue, "STATE_DIR", self.tmp),
+                                 (queue, "STATE_DIR", self.tmp / "hub"),
                                  (queue, "NV_LANES_FILE", self.tmp / "lanes.json"),
                                  (audit, "ROOT", self.tmp), (batch, "ROOT", self.tmp)]:
             p = patch.object(obj, name, value)
             p.start()
             self.addCleanup(p.stop)
         self.real_root = Path(__file__).resolve().parents[1]
+        (self.tmp / "hub").mkdir()
+        (self.tmp / "hub/lead_controller_id.txt").write_text("controller-hub\n", encoding="utf-8")
         self.cfg = SimpleNamespace(mode="review", state=self.tmp / "state", authorize=[],
                                    worker=None, scope=None, timeout=10)
 
@@ -220,7 +222,7 @@ class Tests(unittest.TestCase):
         row["result"]["guard_ok"] = False
         self.assertEqual(batch.card(row)["decision"], "STOP")
         self.assertEqual(batch.card(dict(id="screenshot"))["expectation"], "未知")
-        self.assertFalse(list(self.tmp.iterdir()))
+        self.assertFalse([x for x in self.tmp.iterdir() if x.name != "hub"])
 
     def test_entry_guards(self):
         for cmd in ["scripts/ledger_cli.py lessons --sync-digest",
@@ -500,7 +502,7 @@ class Tests(unittest.TestCase):
             [
                 sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"),
                 "run-batch", str(inbox_p), "--state", str(sdir), "--queue-dir", str(qdir),
-                "--work-root", str(self.tmp), "--max-active", "3", "--backend", "sim",
+                "--work-root", str(self.tmp), "--max-active", "3", "--batch-budget-gpuh", "100", "--backend", "sim",
                 "--sim-spec", str(spec_p), "--stop-after-ticks", "25",
             ],
             capture_output=True, text=True, encoding="utf-8",
@@ -516,7 +518,7 @@ class Tests(unittest.TestCase):
             [
                 sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"),
                 "run-batch", str(inbox_p), "--state", str(sdir), "--queue-dir", str(qdir),
-                "--work-root", str(self.tmp), "--max-active", "3", "--backend", "sim",
+                "--work-root", str(self.tmp), "--max-active", "3", "--batch-budget-gpuh", "100", "--backend", "sim",
                 "--sim-spec", str(spec_p),
             ],
             capture_output=True, text=True, encoding="utf-8",
@@ -524,8 +526,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(p2.returncode, 0, p2.stderr)
         mid_ledger = json.loads((sdir / "batch_ledger.json").read_text(encoding="utf-8"))
         # SIM-09 is waiting on auditor, yet 9 other cards (including SIM-10 and SIM-11 queued AFTER SIM-09!) already finished!
-        self.assertIn("SIM-09", mid_ledger["active_ids"])
-        self.assertEqual(len(mid_ledger["completed_ids"]), 9)
+        self.assertIn("SIM-09@v1", mid_ledger["active"])
+        self.assertEqual(len(mid_ledger["completed"]), 9)
         self.assertEqual(len(mid_ledger["isolated_errors"]), 1)
         self.assertEqual(mid_ledger["isolated_errors"][0]["id"], "SIM-07")
 
@@ -536,15 +538,15 @@ class Tests(unittest.TestCase):
             [
                 sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"),
                 "run-batch", str(inbox_p), "--state", str(sdir), "--queue-dir", str(qdir),
-                "--work-root", str(self.tmp), "--max-active", "3", "--backend", "sim",
+                "--work-root", str(self.tmp), "--max-active", "3", "--batch-budget-gpuh", "100", "--backend", "sim",
                 "--sim-spec", str(spec_p),
             ],
             capture_output=True, text=True, encoding="utf-8",
         )
         self.assertEqual(p3.returncode, 0, p3.stderr)
         fin_ledger = json.loads((sdir / "batch_ledger.json").read_text(encoding="utf-8"))
-        self.assertEqual(fin_ledger["active_ids"], [])
-        self.assertEqual(len(fin_ledger["completed_ids"]), 10)
+        self.assertEqual(fin_ledger["active"], [])
+        self.assertEqual(len(fin_ledger["completed"]), 10)
         self.assertEqual(fin_ledger["duplicate_paid_dispatches"], 0)
         self.assertEqual(fin_ledger["recovered_from_disk"], 1)
         self.assertEqual(fin_ledger["stale_reviews_blocked"], 2)
@@ -553,8 +555,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(list(self.tmp.rglob("manuscript_sim")), [])
 
         decisions = {
-            cid: json.loads((sdir / cid / "v1" / "card.json").read_text(encoding="utf-8"))["decision"]
-            for cid in fin_ledger["completed_ids"]
+            k.split("@")[0]: json.loads((sdir / k.split("@")[0] / "v1" / "card.json").read_text(encoding="utf-8"))["decision"]
+            for k in fin_ledger["completed"]
         }
         self.assertEqual(decisions, {
             "SIM-01": "STOP",
@@ -647,6 +649,88 @@ class Tests(unittest.TestCase):
             store(self.tmp / "experiments/mock/extra.json", {"changed": True})
             batch.preflight(data, folder=folder)
             self.assertEqual(len(calls), 2)  # evidence changed: re-run
+
+    def test_orchestrator_boundaries(self):
+        from scripts import research_consumer as consumer
+        A, B = dict(id="A", version="v1", topic="alpha"), dict(id="B", version="v1", topic="beta")
+        def run(name, rows, **kw):
+            d = self.tmp / name
+            d.mkdir(exist_ok=True)
+            pool = d / "pool"
+            pool.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+                return consumer.run_batch_orchestrator(pool, state_dir=d / "s", queue_dir=d / "q", work_root=d / "w", **kw)
+        # A driver answering another request is isolated, never stamped into a card.
+        drv = self.tmp / "driver.py"
+        drv.write_text('import json;print(json.dumps(dict(key="STALE",brief=dict(covered=True))))')
+        out = run("driver", [A], live_driver=drv)
+        self.assertEqual(out["cards"], [])
+        self.assertFalse((self.tmp / "driver/s/A/v1/scope.json").exists())
+        run("driver", [A], live_driver=drv)
+        self.assertEqual([e["id"] for e in out["ledger"]["isolated_errors"]] or
+                         [e["id"] for e in json.loads((self.tmp / "driver/s/batch_ledger.json").read_text())["isolated_errors"]], ["A"])
+        # A foreign pending ticket in the same queue is never answered by the simulator.
+        (self.tmp / "budget/q").mkdir(parents=True)
+        with patch.object(queue, "REVIEW_QUEUE_FILE", self.tmp / "budget/q/review_queue.json"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            queue.manage_review_queue("enqueue", "UNRELATED", "auditor", version="LIVE001", exp_dir="elsewhere")
+        out = run("budget", [A, B], backend="sim", max_active=2, batch_budget_gpuh=1)
+        foreign = [x for x in queue._read_reviews(self.tmp / "budget/q/review_queue.json")["items"] if x["idea_id"] == "UNRELATED"]
+        self.assertEqual(foreign[0]["status"], "PENDING")
+        # Budget counts reservations: a 1 GPUh batch with 6 GPUh plans opens no paid request.
+        self.assertEqual(out["status"], "BUDGET_EXHAUSTED")
+        self.assertEqual(out["ledger"]["paid_dispatches"], {})
+        # One GPU slot is shared by probe and confirm.
+        out = run("slots", [A, B], backend="sim", max_active=1, batch_budget_gpuh=100)
+        self.assertEqual(out["status"], "COMPLETED")
+        self.assertEqual(len(out["cards"]), 2)
+        # A new version of a finished idea in the same state is explored, not skipped.
+        run("versions", [dict(A, brief=dict(fixture()["brief"], covered=True))])
+        out = run("versions", [dict(A, version="v2")])
+        self.assertTrue((self.tmp / "versions/s/A/v2/scope.request.json").exists())
+        # Dropping an active idea from the input does not lose or crash it.
+        run("reduced", [A, B])
+        out = run("reduced", [B])
+        self.assertEqual(sorted(w["id"] for w in out["waiting"]), ["A", "B"])
+        # Two versions of one ID in one batch are reported, not chosen by input order.
+        for rows in ([A, dict(A, version="v2")], [dict(A, version="v2"), A]):
+            kept, dropped = consumer.deduplicate_candidates(rows, repo_root=self.tmp)
+            self.assertEqual((kept, dropped[0]["reason"]), ([], "version_conflict:v1,v2"))
+
+    def test_controller_identity_and_content_cache(self):
+        self.make_experiment()
+        cfg = self.cfg
+        cfg.mode = "explore"
+        cfg.worker = self.tmp / "mock.py"
+        cfg.worker.write_text("import sys,json,pathlib\np=json.load(sys.stdin)\n"
+                              "print(json.dumps(json.loads((pathlib.Path(__file__).parent/'answers').read_text())[p['action']]))\n")
+        store(self.tmp / "answers", receipts())
+        def to_controller(iid):
+            row = dict(id=iid, version="v1")
+            ev = batch.route(row, cfg)
+            with contextlib.redirect_stdout(io.StringIO()):
+                queue.manage_review_queue("resolve", iid, "auditor", version=ev["evidence_version"], verdict="PASS")
+            ev = batch.route(row, cfg)
+            with contextlib.redirect_stdout(io.StringIO()):
+                queue.manage_review_queue("resolve", iid, "controller", version=ev["evidence_version"], verdict="PASS")
+            return row, ev["evidence_version"]
+        row, ver = to_controller("PRODUCER")
+        store(cfg.state / "PRODUCER/v1/checks.json", dict(fixture()["checks"], evidence_version=ver, reviewer="producer"))
+        self.assertEqual(batch.route(row, cfg)["reason"], "总控复核人身份不符")
+        (self.tmp / "hub/lead_controller_id.txt").unlink()
+        row, ver = to_controller("NOHUB")
+        store(cfg.state / "NOHUB/v1/checks.json", dict(fixture()["checks"], evidence_version=ver, reviewer="anyone"))
+        self.assertEqual(batch.route(row, cfg)["action"], "WAIT_CONTROLLER_ID")
+        # Restoring mtime after editing a raw number still invalidates the cache.
+        data = json.loads((cfg.state / "NOHUB/v1/work.json").read_text())
+        folder = cfg.state / "NOHUB/v1"
+        batch.preflight(data, folder=folder)
+        raw = self.tmp / "experiments/mock/value.json"
+        st = raw.stat()
+        store(raw, dict(delta_pp=3))
+        os.utime(raw, ns=(st.st_atime_ns, st.st_mtime_ns))
+        with self.assertRaisesRegex(ValueError, "G1"):
+            batch.preflight(data, folder=folder)
 
     def test_scope_request_carries_real_tombstones(self):
         # The real ledger (85 L0 ideas) feeds the scope agent the closest causes of death, at 0 tokens.

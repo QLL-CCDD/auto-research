@@ -115,12 +115,19 @@ def deduplicate_candidates(rows: list[dict[str, Any]], repo_root: Path | None = 
     tombstones = {t["id"].upper(): t for t in load_l0_tombstones(repo_root)}
     dropped: list[dict[str, Any]] = []
     by_id: dict[str, dict[str, Any]] = {}
+    versions: dict[str, set[str]] = {}
+    for row in rows:
+        iid = str(row.get("id") or "").strip().upper()
+        versions.setdefault(iid, set()).add(str(row.get("version") or "v1").strip())
     for row in rows:
         iid = str(row.get("id") or "").strip().upper()
         if not iid:
             dropped.append({"id": "?", "reason": "missing_id"})
             continue
         row = dict(row, id=iid, version=str(row.get("version") or "v1").strip())
+        if iid and len(versions[iid]) > 1:
+            dropped.append({"id": iid, "reason": f"version_conflict:{','.join(sorted(versions[iid]))}"})
+            continue
         if iid in tombstones and not row.get("allow_reopen"):
             dropped.append({"id": iid, "reason": f"l0_tombstone_collision:{tombstones[iid]['title'][:80]}"})
             continue
@@ -221,7 +228,12 @@ def render_batch_summary_md(
     out = ["# 批次探索与审核一屏汇总", ""]
     out.append("## 1. 最值得写的候选（`WRITE_CANDIDATE` · 默认未启动写作；只在同主轴同单位内排序）")
     if write_cands:
+        group = None
         for c in write_cands:
+            g = (str(c.get("axis") or "未知主轴"), str(c.get("unit") or "?"))
+            if g != group:
+                group = g
+                out.append(f"- **{g[0]} · {g[1]}**（组内按区间下界排序，组间不比较）")
             out.append(
                 f"- [{c.get('axis') or '未知主轴'} · {c.get('unit') or '?'}] **`{c['id']}@{c.get('version','v1')}`** | 实测 `{c.get('estimate')} {c.get('unit','')}` "
                 f"(95% CI `{c.get('ci')}`, 预期判定: {c.get('expectation')}, 实用性: {c.get('useful')}) | "
@@ -715,14 +727,16 @@ def worker_entry_main(argv: list[str]) -> int:
 # Batch Orchestrator & Request Consumer (`run-batch`)
 # ---------------------------------------------------------------------------
 def _read_hub_uuid(queue_dir: Path, role: str) -> str:
-    fname = "early_auditor_id.txt" if role == "auditor" else "lead_controller_id.txt"
-    for base in (queue_dir, Path(r"C:\Users\33539\Desktop\auto\offline-queue")):
-        p = base / fname
-        if p.is_file():
-            val = p.read_text(encoding="utf-8", errors="ignore").strip()
-            if val:
-                return val
-    return "UNREGISTERED_HUB"
+    """Same source as research_batch._hub: the queue directory's hub id file. Empty when unconfigured."""
+    p = queue_dir / batch.HUB_FILES[role]
+    try:
+        return p.read_text(encoding="utf-8", errors="ignore").strip() if p.is_file() else ""
+    except OSError:
+        return ""
+
+
+def _ikey(row: dict[str, Any]) -> str:
+    return f"{row['id']}@{row['version']}"
 
 
 def run_batch_orchestrator(
@@ -740,11 +754,22 @@ def run_batch_orchestrator(
     stop_after_ticks: int = 0,
     max_ticks: int = 80,
 ) -> dict[str, Any]:
+    """Progress is tracked per ID@version. Only this state's own review tickets are touched."""
     wroot = (work_root or ROOT).resolve()
     state_dir = state_dir.resolve()
     state_dir.mkdir(parents=True, exist_ok=True)
-    qdir = queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve()
+    if queue_dir:
+        qdir = queue_dir.resolve()
+    elif backend == "sim":
+        qdir = state_dir / "_sim_queue"  # never let the simulator answer a shared queue
+    else:
+        qdir = queue.STATE_DIR.resolve()
     qdir.mkdir(parents=True, exist_ok=True)
+    if backend == "sim":
+        for role in ("auditor", "controller"):
+            hub_p = qdir / batch.HUB_FILES[role]
+            if not hub_p.is_file():
+                hub_p.write_text(f"SIM-{role.upper()}-HUB\n", encoding="utf-8")
 
     raw_rows: list[dict[str, Any]] = []
     parse_errors: list[dict[str, Any]] = []
@@ -766,62 +791,75 @@ def run_batch_orchestrator(
     sim_spec = json.loads(sim_spec_path.read_text(encoding="utf-8")) if (sim_spec_path and sim_spec_path.is_file()) else {}
 
     ledger_path = state_dir / "batch_ledger.json"
-    if ledger_path.is_file():
-        bledger = json.loads(ledger_path.read_text(encoding="utf-8"))
-    else:
-        bledger = {
-            "active_ids": [],
-            "completed_ids": [],
-            "isolated_errors": [],
-            "dispatch_counts": {},
-            "paid_dispatches": {},
-            "stage_entered": {},
-            "stage_completed": {},
-            "recovered_from_disk": 0,
-            "stale_reviews_blocked": 0,
-            "unauthorized_writes": 0,
-            "duplicate_paid_dispatches": 0,
-            "late_review_tests_fired": [],
-        }
+    bledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
+    for k, v in (("active", []), ("completed", []), ("isolated_errors", []), ("dispatch_counts", {}),
+                 ("paid_dispatches", {}), ("stage_entered", {}), ("stage_completed", {}), ("recovered_from_disk", 0),
+                 ("stale_reviews_blocked", 0), ("unauthorized_writes", 0), ("duplicate_paid_dispatches", 0),
+                 ("late_review_tests_fired", []), ("request_keys", [])):
+        bledger.setdefault(k, v)
 
-    row_by_id = {r["id"]: r for r in pool}
-    remaining_ids = [
-        r["id"] for r in pool
-        if r["id"] not in bledger["completed_ids"]
-        and r["id"] not in {e["id"] for e in bledger["isolated_errors"]}
-        and r["id"] not in bledger["active_ids"]
-    ]
+    row_by_key = {_ikey(r): r for r in pool}
+    # Items still active from an earlier call keep going even if this input no longer lists them.
+    for k in bledger["active"]:
+        if k not in row_by_key and "@" in k:
+            iid, ver = k.split("@", 1)
+            row_by_key[k] = {"id": iid, "version": ver}
+    failed = {e["key"] for e in bledger["isolated_errors"] if "key" in e}
+    remaining = [k for k in (_ikey(r) for r in pool)
+                 if k not in bledger["completed"] and k not in failed and k not in bledger["active"]]
 
     child_env_base = os.environ.copy()
     child_env_base["AUTO_RESEARCH_QUEUE_DIR"] = str(qdir)
-
-    cfg = SimpleNamespace(
-        mode="explore",
-        state=state_dir,
-        authorize=[],
-        worker=None,
-        scope=None,
-        timeout=300,
-    )
-
-    cfg.gate = None
-    closed = lambda iid, data: False  # noqa: E731
+    closed = lambda iid, data, stage: False  # noqa: E731
+    cfg = SimpleNamespace(mode="explore", state=state_dir, authorize=[], worker=None, scope=None, timeout=300, gate=closed)
     spawn_worker = backend == "sim" or bool(live_driver)
-    bledger.setdefault("request_keys", [])
+    budget_blocked: list[str] = []
     ticks = 0
+
+    def fdir_of(k: str) -> Path:
+        if k not in row_by_key:  # a finished version from an earlier input
+            iid, ver = k.split("@", 1)
+            row_by_key[k] = {"id": iid, "version": ver}
+        r = row_by_key[k]
+        return state_dir / r["id"] / r["version"]
+
+    def work_of(k: str) -> dict[str, Any]:
+        wp = fdir_of(k) / "work.json"
+        return json.loads(wp.read_text(encoding="utf-8")) if wp.is_file() else {"id": row_by_key[k]["id"]}
+
+    def isolate(k: str, error: str, **extra: Any) -> None:
+        if k in bledger["active"]:
+            bledger["active"].remove(k)
+        bledger["isolated_errors"].append(dict(key=k, id=row_by_key[k]["id"], version=row_by_key[k]["version"],
+                                               error=error, **extra))
+
+    def committed(k: str, ev: dict[str, Any] | None) -> float:
+        """Spent plus reserved GPUh: an open probe reserves the plan cap, an open confirm its confirm cap."""
+        w = work_of(k)
+        num = batch.number
+        res, pilot, plan = w.get("result") or {}, w.get("pilot") or {}, w.get("plan") or {}
+        if num(res.get("cost")):
+            return float(res["cost"])
+        act = (ev or {}).get("action")
+        if num(pilot.get("cost")):
+            extra = pilot.get("confirm_cost_cap") if act == "WAIT_CONFIRM" else 0
+            return float(pilot["cost"]) + (float(extra) if num(extra) else 0.0)
+        if act == "WAIT_PROBE" and num(plan.get("cost_cap")):
+            return float(plan["cost_cap"])
+        return 0.0
+
     with _patch_attr(batch, "ROOT", wroot), _patch_attr(ap, "ROOT", wroot), \
             _patch_attr(queue, "STATE_DIR", qdir), \
             _patch_attr(queue, "REVIEW_QUEUE_FILE", qdir / "review_queue.json"), \
             _patch_attr(queue, "NV_LANES_FILE", qdir / "nv_lanes.json"):
 
-        def route_one(aid: str) -> dict[str, Any] | None:
-            row = row_by_id[aid]
-            explore_in = {k: row[k] for k in ("id", "version", "topic", "brief", "plan") if k in row}
+        def route_one(k: str) -> dict[str, Any] | None:
+            row = row_by_key[k]
+            explore_in = {f: row[f] for f in ("id", "version", "topic", "brief", "plan") if f in row}
             try:
                 ev = batch.route(explore_in, cfg)
             except Exception as exc:
-                bledger["active_ids"].remove(aid)
-                bledger["isolated_errors"].append({"id": aid, "version": row["version"], "error": str(exc)})
+                isolate(k, str(exc))
                 return None
             act = ev.get("action", "")
             if act.startswith("WAIT_") and ev.get("key") and ev["key"] not in bledger["request_keys"]:
@@ -829,12 +867,10 @@ def run_batch_orchestrator(
                 stage = act[5:].lower()
                 bledger["stage_entered"][stage] = bledger["stage_entered"].get(stage, 0) + 1
             if "decision" in ev:
-                fdir = state_dir / aid / row["version"]
-                w_obj = json.loads((fdir / "work.json").read_text(encoding="utf-8")) if (fdir / "work.json").is_file() else {}
-                atomic_write_text(fdir / "RESULT_CARD.md", render_result_card_md(ev, w_obj))
-                bledger["active_ids"].remove(aid)
-                if aid not in bledger["completed_ids"]:
-                    bledger["completed_ids"].append(aid)
+                atomic_write_text(fdir_of(k) / "RESULT_CARD.md", render_result_card_md(ev, work_of(k)))
+                bledger["active"].remove(k)
+                if k not in bledger["completed"]:
+                    bledger["completed"].append(k)
                 if retire:
                     rc_ret = subprocess.run(
                         [sys.executable, "-X", "utf8", str(ROOT / "scripts" / "offline_queue" / "wait_job_done.py"),
@@ -844,19 +880,17 @@ def run_batch_orchestrator(
                     ).returncode
                     if rc_ret != 0:
                         raise RuntimeError(f"retire lane failed rc={rc_ret}")
+                return None
             return ev
 
-        def work_of(aid: str) -> dict[str, Any]:
-            wp = state_dir / aid / row_by_id[aid]["version"] / "work.json"
-            return json.loads(wp.read_text(encoding="utf-8")) if wp.is_file() else {"id": aid}
-
+        events: dict[str, dict[str, Any]] = {}
         while ticks < max_ticks:
             ticks += 1
             before_state = json.dumps(bledger, sort_keys=True)
 
             # 0) Promote receipts a crashed worker already staged on disk (no re-dispatch).
-            for aid in list(bledger["active_ids"]):
-                fdir = state_dir / aid / row_by_id[aid]["version"]
+            for k in list(bledger["active"]):
+                fdir = fdir_of(k)
                 for stage in batch.STAGES:
                     rec_p, staged_p = fdir / f"{stage}.json", fdir / f"{stage}.staged_receipt.json"
                     if staged_p.is_file() and not rec_p.is_file():
@@ -867,43 +901,58 @@ def run_batch_orchestrator(
                         bledger["recovered_from_disk"] += 1
                         bledger["stage_completed"][stage] = bledger["stage_completed"].get(stage, 0) + 1
 
-            # 1) Route everything; first GPU stage stays closed until ranked below.
+            # 1) Route everything with paid stages closed.
             cfg.gate = closed
-            events: dict[str, dict[str, Any]] = {}
-            for aid in list(bledger["active_ids"]):
-                ev = route_one(aid)
-                if ev is not None and aid in bledger["active_ids"]:
-                    events[aid] = ev
+            events = {}
+            for k in list(bledger["active"]):
+                ev = route_one(k)
+                if ev is not None:
+                    events[k] = ev
 
-            # 2) Open probe slots for the best-evidenced ready ideas (rolling re-rank after scope).
-            spent_gpuh = _compute_spent_gpuh(state_dir, row_by_id)
+            # 2) One GPU pool and one budget for both paid stages: finish confirmations first,
+            #    then open probes for the best-evidenced ideas. Budget counts spent + reserved.
             gpu_busy = sum(ev.get("action") in ("WAIT_PROBE", "WAIT_CONFIRM") for ev in events.values())
-            ready = sorted((a for a, ev in events.items() if ev.get("action") == "READY_FOR_PROBE"),
-                           key=lambda a: batch.rank_key(work_of(a)))
-            if ready and spent_gpuh < batch_budget_gpuh:
-                allowed = set(ready[:max(0, max_active - gpu_busy)])
-                cfg.gate = lambda iid, data: iid in allowed  # noqa: E731
-                for aid in sorted(allowed, key=ready.index):
-                    ev = route_one(aid)
-                    if ev is not None and aid in bledger["active_ids"]:
-                        events[aid] = ev
+            used = sum(committed(k, events.get(k)) for k in set(bledger["active"]) | set(bledger["completed"]))
+            confirm_ready = sorted(k for k, ev in events.items() if ev.get("action") == "READY_FOR_CONFIRM")
+            probe_ready = sorted((k for k, ev in events.items() if ev.get("action") == "READY_FOR_PROBE"),
+                                 key=lambda k: batch.rank_key(work_of(k)))
+            allowed: set[tuple[str, str]] = set()
+            budget_blocked = []
+            for k, stage in [(k, "confirm") for k in confirm_ready] + [(k, "probe") for k in probe_ready]:
+                w = work_of(k)
+                need = (w.get("pilot") or {}).get("confirm_cost_cap") if stage == "confirm" else (w.get("plan") or {}).get("cost_cap")
+                need = float(need) if batch.number(need) else math.inf
+                if gpu_busy >= max_active:
+                    break
+                if used + need > batch_budget_gpuh + 1e-9:
+                    budget_blocked.append(k)
+                    continue
+                allowed.add((row_by_key[k]["id"], stage))
+                gpu_busy += 1
+                used += need
+            if allowed:
+                cfg.gate = lambda iid, data, stage: (iid, stage) in allowed  # noqa: E731
+                for k in [k for k in events if (row_by_key[k]["id"], "confirm") in allowed or (row_by_key[k]["id"], "probe") in allowed]:
+                    ev = route_one(k)
+                    if ev is None:
+                        events.pop(k, None)
+                    else:
+                        events[k] = ev
                 cfg.gate = closed
 
-            # 3) Admit new ideas into the 0-GPU scope buffer.
-            # The 0-GPU buffer is twice the GPU slots, so the first probe goes to the best of several scoped ideas.
+            # 3) Admit new ideas into the 0-GPU scope buffer (twice the GPU slots) while budget remains.
             desk = sum(ev.get("action") in ("WAIT_SCOPE", "READY_FOR_PROBE") for ev in events.values())
-            while remaining_ids and desk < 2 * max_active and spent_gpuh < batch_budget_gpuh:
-                nxt = remaining_ids.pop(0)
-                bledger["active_ids"].append(nxt)
-                ev = route_one(nxt)
-                if ev is not None and nxt in bledger["active_ids"]:
-                    events[nxt] = ev
+            while remaining and desk < 2 * max_active and used < batch_budget_gpuh:
+                k = remaining.pop(0)
+                bledger["active"].append(k)
+                ev = route_one(k)
+                if ev is not None:
+                    events[k] = ev
                 desk += 1
 
             # 4) Execute requests only with a real backend (sim or operator driver). Live agents read requests directly.
-            for aid in list(bledger["active_ids"]) if spawn_worker else []:
-                row = row_by_id[aid]
-                fdir = state_dir / aid / row["version"]
+            for k in list(bledger["active"]) if spawn_worker else []:
+                fdir = fdir_of(k)
                 for stage in batch.STAGES:
                     req_p, rec_p = fdir / f"{stage}.request.json", fdir / f"{stage}.json"
                     if not req_p.is_file() or rec_p.is_file():
@@ -915,21 +964,16 @@ def run_batch_orchestrator(
                         if rec_p.is_file():
                             continue
                         if claim_p.is_file():
-                            # Claimed before and no receipt: never re-dispatch paid work blindly.
                             info = json.loads(claim_p.read_text(encoding="utf-8"))
-                            bledger["active_ids"].remove(aid)
-                            bledger["isolated_errors"].append({
-                                "id": aid, "version": row["version"], "stage": stage, "key": key,
-                                "error": f"EXECUTOR_FAILED_NO_RECEIPT (exit={info.get('exit_code', '?')}); blocked duplicate dispatch",
-                            })
+                            isolate(k, f"EXECUTOR_FAILED_NO_RECEIPT (exit={info.get('exit_code', '?')}); blocked duplicate dispatch",
+                                    stage=stage, request=key)
                             break
                         if stage in batch.PAID:
                             prev = bledger["paid_dispatches"].get(key, 0)
                             bledger["duplicate_paid_dispatches"] += prev >= 1
                             bledger["paid_dispatches"][key] = prev + 1
                         bledger["dispatch_counts"][key] = bledger["dispatch_counts"].get(key, 0) + 1
-                        atomic_write_json(claim_p, {"key": key, "stage": stage, "status": "RUNNING",
-                                                    "claimed_by_pid": os.getpid()})
+                        atomic_write_json(claim_p, {"key": key, "stage": stage, "status": "RUNNING", "claimed_by_pid": os.getpid()})
                     worker_cmd = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()),
                                   "_worker", "--backend", backend, "--work-root", str(wroot)]
                     if sim_spec_path:
@@ -941,34 +985,47 @@ def run_batch_orchestrator(
                         capture_output=True, text=True, encoding="utf-8",
                         env={**child_env_base, "AUTO_RESEARCH_MODE": "explore"},
                     )
+                    answer = None
                     if proc.returncode == 0:
-                        # The driver answered this exact request; bind the receipt to its key.
-                        atomic_write_json(rec_p, dict(json.loads(proc.stdout), key=key))
+                        try:
+                            answer = json.loads(proc.stdout)
+                        except ValueError:
+                            answer = None
+                    if isinstance(answer, dict) and answer.get("key", key) == key:
+                        atomic_write_json(rec_p, dict(answer, key=key))
                         atomic_write_json(claim_p, {"key": key, "stage": stage, "status": "DONE", "exit_code": 0})
                         bledger["stage_completed"][stage] = bledger["stage_completed"].get(stage, 0) + 1
                     elif proc.returncode == 75:
                         claim_p.unlink(missing_ok=True)  # driver not ready; request stays for the agent
                     else:
+                        why = "answered another request" if isinstance(answer, dict) else (proc.stderr or "")[:400]
                         atomic_write_json(claim_p, {"key": key, "stage": stage, "status": "FAILED",
-                                                    "exit_code": proc.returncode, "stderr": (proc.stderr or "")[:400]})
+                                                    "exit_code": proc.returncode, "stderr": why})
                         if proc.returncode == 99 and stop_after_ticks:
                             atomic_write_json(ledger_path, bledger)
                             return {"status": "SIMULATED_PROCESS_CRASH", "ticks": ticks, "ledger": bledger}
 
-            # 5) Review outbox (one ticket per role and evidence version); the sim backend answers itself.
+            # 5) Review tickets: only this state's current ones (id, role, evidence version, packet path).
+            own = {}
+            for k, ev in events.items():
+                if ev.get("action") in ("WAIT_AUDITOR", "WAIT_CONTROLLER"):
+                    role = ev["action"][5:].lower()
+                    own[(row_by_key[k]["id"], role, ev["evidence_version"])] = k
             rq_file = qdir / "review_queue.json"
-            if rq_file.is_file():
+            if own and rq_file.is_file():
                 outbox_dir = state_dir / "review_outbox"
                 for item_q in queue._read_reviews(rq_file)["items"]:
-                    if item_q["status"] != "PENDING":
+                    tag = (item_q["idea_id"], item_q["role"], item_q["version"])
+                    k = own.get(tag)
+                    if item_q["status"] != "PENDING" or k is None or Path(item_q.get("exp_dir", "")).resolve() != fdir_of(k).resolve():
                         continue
-                    iid_q, role_q, ver_q = item_q["idea_id"], item_q["role"], item_q["version"]
+                    iid_q, role_q, ver_q = tag
                     out_ticket = outbox_dir / f"{role_q}_{iid_q}_{ver_q[:16]}.json"
                     if not out_ticket.is_file():
                         atomic_write_json(out_ticket, {
                             "idea_id": iid_q, "role": role_q, "evidence_version": ver_q,
-                            "target_hub_cid": _read_hub_uuid(qdir, role_q),
-                            "evidence_path": str(Path(item_q.get("exp_dir", "")) / item_q.get("note", "evidence.json")),
+                            "target_hub_cid": _read_hub_uuid(qdir, role_q) or "UNREGISTERED_HUB",
+                            "evidence_path": str(Path(item_q["exp_dir"]) / item_q.get("note", "evidence.json")),
                             "deliver": ("PASS 前把 checks.json（含 evidence_version 与 reviewer）写入同目录"
                                         if role_q == "controller" else "只审原始证据，给 PASS/HOLD/STOP"),
                         })
@@ -987,11 +1044,10 @@ def run_batch_orchestrator(
                     verdict_val = str(idea_spec.get("review_verdicts", {}).get(role_q, "PASS"))
                     if verdict_val == "WAIT":
                         continue
-                    if role_q == "controller" and verdict_val == "PASS" and iid_q in row_by_id:
-                        vdir = state_dir / iid_q / row_by_id[iid_q]["version"]
-                        checks = _build_sim_stage_artifacts_and_receipt("checks", work_of(iid_q), idea_spec, wroot)
-                        atomic_write_json(vdir / "checks.json", dict(checks, evidence_version=ver_q,
-                                                                    reviewer=_read_hub_uuid(qdir, "controller")))
+                    if role_q == "controller" and verdict_val == "PASS":
+                        checks = _build_sim_stage_artifacts_and_receipt("checks", work_of(k), idea_spec, wroot)
+                        atomic_write_json(fdir_of(k) / "checks.json", dict(checks, evidence_version=ver_q,
+                                                                          reviewer=_read_hub_uuid(qdir, "controller")))
                     with redirect_stdout(io.StringIO()):
                         rc = queue.manage_review_queue("resolve", iid_q, role_q, version=ver_q,
                                                        verdict=verdict_val, note=f"verified_{role_q}_{ver_q[:12]}")
@@ -1001,64 +1057,48 @@ def run_batch_orchestrator(
             atomic_write_json(ledger_path, bledger)
             if stop_after_ticks and ticks >= stop_after_ticks:
                 break
-            if not bledger["active_ids"] and not remaining_ids:
+            if not bledger["active"] and not remaining:
                 break
             if json.dumps(bledger, sort_keys=True) == before_state and not any(
-                    (state_dir / a / row_by_id[a]["version"] / f"{s}.json").is_file() and
-                    events.get(a, {}).get("action") == "WAIT_" + s.upper()
-                    for a in bledger["active_ids"] for s in batch.STAGES):
+                    (fdir_of(k) / f"{s_}.json").is_file() and events.get(k, {}).get("action") == "WAIT_" + s_.upper()
+                    for k in bledger["active"] for s_ in batch.STAGES):
                 break
 
     # Build final 1-screen summary
     cards: list[dict[str, Any]] = []
-    for cid in bledger["completed_ids"]:
-        r = row_by_id.get(cid)
-        ver = r["version"] if r else "v1"
-        cp = state_dir / cid / ver / "card.json"
-        if cp.is_file():
-            cards.append(json.loads(cp.read_text(encoding="utf-8")))
-
-    waiting_list = [{"id": aid, "version": row_by_id[aid]["version"]} for aid in bledger["active_ids"] if aid in row_by_id]
+    for k in bledger["completed"]:
+        if k in row_by_key and (fdir_of(k) / "card.json").is_file():
+            cards.append(json.loads((fdir_of(k) / "card.json").read_text(encoding="utf-8")))
+    waiting_list = [dict(id=row_by_key[k]["id"], version=row_by_key[k]["version"],
+                         action=events.get(k, {}).get("action", "?"), budget_blocked=k in budget_blocked)
+                    for k in bledger["active"] if k in row_by_key]
+    not_started = [dict(id=row_by_key[k]["id"], version=row_by_key[k]["version"], action="NOT_STARTED_BUDGET")
+                   for k in remaining]
     summary_md = render_batch_summary_md(
         cards,
-        waiting_items=waiting_list,
+        waiting_items=waiting_list + not_started,
         isolated_errors=bledger["isolated_errors"],
         dropped=dropped,
         metrics=bledger,
     )
     atomic_write_text(state_dir / "BATCH_SUMMARY.md", summary_md)
+    if waiting_list or not_started:
+        status = "BUDGET_EXHAUSTED" if (not_started or any(w["budget_blocked"] for w in waiting_list)) and not any(
+            w["action"].startswith("WAIT_") for w in waiting_list) else "PARTIAL_WAITING"
+    else:
+        status = "COMPLETED"
     return {
-        "status": "COMPLETED" if not waiting_list else "PARTIAL_WAITING",
+        "status": status,
         "ticks": ticks,
         "cards": cards,
         "dropped": dropped,
-        "waiting": waiting_list,
+        "waiting": waiting_list + not_started,
         "isolated_errors": bledger["isolated_errors"],
         "ledger": bledger,
         "summary_path": str(state_dir / "BATCH_SUMMARY.md"),
     }
 
 
-def _compute_spent_gpuh(state_dir: Path, row_by_id: dict[str, dict[str, Any]]) -> float:
-    total = 0.0
-    for iid, row in row_by_id.items():
-        wp = state_dir / iid / row["version"] / "work.json"
-        if not wp.is_file():
-            continue
-        try:
-            w = json.loads(wp.read_text(encoding="utf-8"))
-            if isinstance(w.get("result"), dict) and isinstance(w["result"].get("cost"), (int, float)):
-                total += float(w["result"]["cost"])
-            elif isinstance(w.get("pilot"), dict) and isinstance(w["pilot"].get("cost"), (int, float)):
-                total += float(w["pilot"]["cost"])
-        except Exception:
-            pass
-    return total
-
-
-# ---------------------------------------------------------------------------
-# Explicit Multi-Idea Write Delegation without Manual Token Pasting (`write-selected`)
-# ---------------------------------------------------------------------------
 def write_selected_candidates(
     *,
     state_dir: Path,
@@ -1191,6 +1231,9 @@ def write_selected_candidates(
             if proc.returncode != 0:
                 raise RuntimeError(f"write worker failed for {srow['id']} rc={proc.returncode}: {proc.stderr}")
             receipt_obj = json.loads(proc.stdout)
+            if receipt_obj.get("key", req_obj["key"]) != req_obj["key"]:
+                raise RuntimeError(f"write worker for {srow['id']} answered another request")
+            receipt_obj = dict(receipt_obj, key=req_obj["key"])
             atomic_write_json(rec_p, receipt_obj)
             delivered.append({"id": srow["id"], "version": srow["version"], "action": "DELIVERED", "scope": scope, "receipt": receipt_obj})
 
@@ -1265,7 +1308,7 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[st
                     "id": item["idea_id"],
                     "role": item["role"],
                     "evidence_version": item["version"],
-                    "target_hub_cid": _read_hub_uuid(qdir, item["role"]),
+                    "target_hub_cid": _read_hub_uuid(qdir, item["role"]) or "UNREGISTERED_HUB",
                 })
     return {"count": len(actions), "actions": actions}
 

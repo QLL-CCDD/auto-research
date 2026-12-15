@@ -151,7 +151,21 @@ def tombstone_hints(data, k=3):
 
 
 def _fingerprint(directory):
+    """Content hash of what the gates read (manifest, its raw JSONs, novelty log, public data);
+    path/size/mtime for everything else, so large artefacts are not re-hashed on every call."""
     h = hashlib.sha256()
+    key_files = {directory / "audit_manifest.json", directory / "novelty_audit_log.json"}
+    key_files.update((directory / "data_public").rglob("*.json") if (directory / "data_public").is_dir() else [])
+    try:
+        manifest = json.loads((directory / "audit_manifest.json").read_text(encoding="utf-8"))
+        for head in manifest.get("headlines", []) if isinstance(manifest, dict) else []:
+            if isinstance(head, dict) and isinstance(head.get("json_path"), str):
+                key_files.add((ROOT.resolve() / head["json_path"]).resolve())
+    except (OSError, ValueError):
+        pass
+    for path in sorted(key_files):
+        if path.is_file():
+            h.update(path.as_posix().encode() + b"|" + hashlib.sha256(path.read_bytes()).digest())
     for path in sorted(directory.rglob("*")):
         if path.is_file():
             st = path.stat()
@@ -243,7 +257,7 @@ def preflight(data, final=False, folder=None):
     directory = (root / name).resolve()
     if directory.parent != root / "experiments" or not directory.is_dir():
         raise ValueError("expected experiments/<directory>")
-    cache = folder / ("preflight_final.ok" if final else "preflight.ok") if folder else None
+    cache = folder / "preflight.ok" if folder and not final else None
     stamp = digest([data, _fingerprint(directory), final, time.strftime("%Y-%m-%d")])
     if cache and cache.is_file() and cache.read_text(encoding="utf-8") == stamp:
         return
@@ -307,6 +321,9 @@ def advance(row, cfg, folder):
         preflight(data, final=True, folder=folder)
         receipt = folder / f"{cfg.scope}.json"
         if receipt.exists():
+            done = json.loads(receipt.read_text(encoding="utf-8"))
+            if not isinstance(done, dict) or done.get("key") != f"{iid}@{digest(data)}:{cfg.scope}":
+                raise ValueError(f"{cfg.scope} receipt does not answer this version")
             return dict(id=iid, action="ALREADY_DELIVERED", scope=cfg.scope)
         return dispatch(cfg.scope, data, cfg, folder)
 
@@ -370,7 +387,7 @@ def advance(row, cfg, folder):
     if "probe" not in data:
         if not started(folder, "probe"):
             gate = getattr(cfg, "gate", None)
-            if gate and not gate(iid, data):
+            if gate and not gate(iid, data, "probe"):
                 return dict(id=iid, action="READY_FOR_PROBE")
             preflight(data, folder=folder)
         wait = take("probe", ("probe",))
@@ -403,6 +420,9 @@ def advance(row, cfg, folder):
     # 4. Confirmation (Tier-2 holdout).
     if "result" not in data:
         if not started(folder, "confirm"):
+            gate = getattr(cfg, "gate", None)
+            if gate and not gate(iid, data, "confirm"):
+                return dict(id=iid, action="READY_FOR_CONFIRM")
             preflight(data, folder=folder)
         wait = take("confirm", ("result",))
         if wait:
@@ -420,9 +440,12 @@ def advance(row, cfg, folder):
         path = folder / "checks.json"
         checks = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         hub = _hub("controller")
+        if not hub:
+            return dict(id=iid, action="WAIT_CONTROLLER_ID", evidence_version=ctrl_id,
+                        reason="未配置 lead_controller_id.txt，无法核对复核人，保留待复核")
         if checks.get("evidence_version") != ctrl_id:
             return finish("缺与本次结果对应的总控复核记录")
-        if not present(checks.get("reviewer")) or (hub and checks["reviewer"] != hub):
+        if checks.get("reviewer") != hub:
             return finish("总控复核人身份不符")
         data["checks"] = {k: v for k, v in checks.items() if k != "evidence_version"}
     preflight(data, final=True, folder=folder)
@@ -454,7 +477,10 @@ def dispatch(stage, data, cfg, folder, hints=None):
     if (folder / f"{stage}.request.json").exists():
         raise ValueError("filesystem request outstanding, cannot switch adapter mid-stage")
     sent.write_text(key, encoding="utf-8")
-    result = dict(agent(stage, data, cfg, key), key=key)
+    answer = agent(stage, data, cfg, key)
+    if answer.get("key", key) != key:
+        raise ValueError(f"{stage} worker answered another request")
+    result = dict(answer, key=key)
     queue._atomic_write_json(receipt, result)
     if cfg.mode == "write":
         return dict(id=data["id"], action="DELIVERED", scope=stage)
