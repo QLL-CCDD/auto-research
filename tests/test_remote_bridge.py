@@ -193,6 +193,13 @@ class Bridge(unittest.TestCase):
     def test_checkpoint_while_alive(self):
         statuses = []
         def probe(code, **kwargs):
+            self.assertIn("os.kill(int(pid), 0)", code)
+            if os.name == "nt":
+                # probe_script runs on Linux Colab (POSIX sig 0); on Windows 0 is CTRL_C_EVENT.
+                code = code.replace(
+                    "os.kill(int(pid), 0)",
+                    f"0 if int(pid) == {os.getpid()} else (_ for _ in ()).throw(OSError())",
+                )
             payload = execute(code)
             statuses.append(json.loads(payload.split("__COLAB_PROBE__")[1])["finished"])
             return True, payload
