@@ -62,6 +62,10 @@ def call_qianlei2(args, stdin_bytes=None, timeout=90):
 
 
 def main():
+    import os
+    if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+        print("remote operations require AUTO_RESEARCH_MODE=explore", file=sys.stderr)
+        sys.exit(2)
     if len(sys.argv) < 3:
         print("Usage: l40s_bridge.py run <cmd> | upload <local> <remote>", file=sys.stderr)
         sys.exit(2)

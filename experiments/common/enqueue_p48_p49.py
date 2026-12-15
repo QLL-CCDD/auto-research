@@ -1,5 +1,8 @@
-﻿#!/usr/bin/env python3
-import subprocess, sys
+#!/usr/bin/env python3
+import os, subprocess, sys
+if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+    print("historical enqueue script disabled: require AUTO_RESEARCH_MODE=explore", file=sys.stderr)
+    sys.exit(2)
 jobs = [
     (
         "p48_bench01_dafc_dual_probe",

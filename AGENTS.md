@@ -1,6 +1,6 @@
 # Auto-Research v4.2
 > 每轮先 `Set-Location c:\Users\33539\Desktop\auto\auto-research`。详见 `docs/AGENTS_FULL_REFERENCE.md`、`docs/RED_TEAM_AUDIT_GATES.md`。
-> **按 `docs/BATCH.md` 路由**。限定调研或来件审核只读。批量探索逐题交卡自动续题，用户明确授权指定题及版本才写作，可批量授权。
+> **按 `docs/BATCH.md` 路由（`scripts/research_consumer.py` 消费回执 + `research_batch.py` 门禁状态机）**。限定调研或来件审核只读。批量探索逐题交卡自动补位并出一屏汇总；仅用户明确点名课题及范围才由 `write-selected` 自动绑版本哈希写作（可批量授权）。
 
 ## 1. 投递矩阵、选题硬禁令与禁用基准
 - **顶会矩阵**：① **`ICML 2027`**（`01-14`/`01-22`）：同届 Position 硬配额 **1 篇**（原候选 `BENCH-01⊕04` 已自 `sealed_vault` 解封退回 `L3_REWORK`［PR#5 双路盲审 `NO_GO P0=2`］）；`W2-14` 已 `L0_FALSIFIED`，`W2-07` 转 `SALVAGE_TO_ROBOTICS`；② **`RSS 2027`** & **`IROS 2027`**（物理接触、闭环控制与机器人系统主力出口）。`G1–G41` 跨会强制；撤稿 `VLA-06/VLA-02/CA-01` 禁复燃；**禁引未证实 `FALS-31`**，负结果升 `FALS` 前必过 `G20` 排雷，**禁删生成 JSON 的 `.py` 源码（`G35`）**。
@@ -8,7 +8,7 @@
 - **基准上下限（禁 `RoboDojo` `G22`）**：**下限禁手搓玩具 XML**；**默认自驱 `≤2` 套公开 3D 基准**（1主力+1跨套件：`ManiSkill3/RoboMimic/MetaWorld-MT50/LIBERO-10·Pro·Plus·CF/RLBench/RoboTwin/SimplerEnv/CALVIN`；**`>2` 套重装列为通关前报用户拍板可选项**）。
 
 ## 2. 全自动永动闭环、淘汰墓碑避坑与 Gate-0 3D 强基线探针
-1. **自动探索**用 `scripts/research_batch.py explore`，仅探索子进程设 `AUTO_RESEARCH_MODE=explore`。先 `wait_job_done.py --enroll-lane <NVx> --cid <id> --track "..."`，查 `ledger_cli.py lessons`，自驱 register→探针→Tier-1→初审→总控→Tier-2→交卡。队列与动态读 `early_auditor_id.txt/lead_controller_id.txt` 的独立送审双通道并用。登记/结单须同 `--role` 和 `--evidence-version`。两审未过禁升 Tier-2，等待时并行推进下一题，证伪 stop。玩具仅否决。
+1. **自动探索**用 `scripts/research_consumer.py run-batch`（底层调 `research_batch.py explore`，仅探索子进程设 `AUTO_RESEARCH_MODE=explore`）。先 `wait_job_done.py --enroll-lane <NVx> --cid <id> --track "..."`，查 `ledger_cli.py lessons` 去重，自驱 register→探针→Tier-1→初审→总控→Tier-2→交卡。队列与动态读 `early_auditor_id.txt/lead_controller_id.txt` 双通道送审并用，登记/结单同绑 `--role` 与 `--evidence-version`。两审未过禁升 Tier-2，等待或单题失败时自动并行推进下一题，证伪 stop。玩具仅否决。
 2. **写 `run_tier1.py` 前必过两段式 3D 探针（=Fig.1 前置，禁塞 >4 臂慢跑）**：**Stage-0a** 独立 `probe_seeds`（与 `holdout_seeds` 互斥防 `G5`；禁2核本机）先仅测 **`标称/Oracle + 2 对口钢人`**（3-4臂 `≤20m`；RL/控制训至 `3-LR SAC/GRU-PPO/Blind-DR/PID·EKF` 平台期，动作头必测 `DSAL 2612.14443 + Hermite/二阶滤波`），调 `tier1_harness.evaluate_gate0_probe(...)`（**`0.0~1.0` 小数**！）须 `oracle_sr ≥ 0.60` 且缺口 `≥ 0.15`（或违约/效率 `≥ 2–3×`），未过立停；**Stage-0b** 同 seed 跑 `Ours + 1 消融` 双净胜（`≥+5.0 pp` 或 `≥2×`）再扩 8-10 臂×多 seeds。
 3. **上卡前 10s 三项硬断言**：① `tier1_harness.assert_zero_t0_leakage(obs_by_regime, atol=1e-6)`（禁 $t=0$ 沉降/穿透/微偏移泄密）；② `tier1_harness.assert_arm_parity(arm_configs)`（严校 `action_dim/obs_dim/max_steps/action_limit/control_hz` 五键一致，**禁给基线锁轴/降频/设虚拟障碍** `G8`）；③ `python -X utf8 scripts/audit_preflight.py --strict experiments/<dir>` **`0 ERROR` 且 `G5/G6/G8/G34 WARN` 清零**。
 

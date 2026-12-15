@@ -34,8 +34,13 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SHARED_STATE_DIR = Path(r"C:\Users\33539\Desktop\auto\offline-queue")
-STATE_DIR = SHARED_STATE_DIR if SHARED_STATE_DIR.is_dir() else HERE
+_ENV_QUEUE_DIR = os.environ.get("AUTO_RESEARCH_QUEUE_DIR", "").strip()
+if _ENV_QUEUE_DIR:
+    STATE_DIR = Path(_ENV_QUEUE_DIR).resolve()
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+else:
+    SHARED_STATE_DIR = Path(r"C:\Users\33539\Desktop\auto\offline-queue")
+    STATE_DIR = SHARED_STATE_DIR if SHARED_STATE_DIR.is_dir() else HERE
 CACHE_FILE = STATE_DIR / "l40s_queue_cache.json"
 LOCK_FILE = STATE_DIR / ".l40s_cache.lock"
 SLOT_LOCK_FILE = STATE_DIR / ".l40s_slot.lock"

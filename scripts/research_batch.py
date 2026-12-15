@@ -76,7 +76,7 @@ def card(row, reason=None):
         return dict(out, decision="STOP", reason="近邻已覆盖或核心主张已被证伪")
     if view["missing"] or row.get("brief", {}).get("covered") is not False or not ready(plan):
         return dict(out, reason="缺问题证据或事前计划")
-    if plan.get("statistical") and row.get("pilot", {}).get("g37", {}).get("g37_release_ok") is not True:
+    if plan.get("statistical") and not validate_g37(row.get("pilot", {}).get("g37"), strict_full=False):
         return dict(out, reason="G37 未核实")
     if not present(obs.get("source")) or not present(obs.get("worst")):
         return dict(out, reason="缺原始定位或最差条件")
@@ -145,16 +145,41 @@ def approval(iid, role, version, evidence):
     return rec["status"]
 
 
+def validate_g37(g37, strict_full=True):
+    if not isinstance(g37, dict) or g37.get("g37_release_ok") is not True:
+        return False
+    if not strict_full and set(g37.keys()) == {"g37_release_ok"}:
+        return True
+    from experiments.common.tier1_harness import verify_g37_receipt
+    return verify_g37_receipt(g37)["recomputed_release_ok"]
+
+
 def validate_probe(probe):
-    from experiments.common.tier1_harness import evaluate_gate0_probe
+    from experiments.common import tier1_harness as th
     args = probe["inputs"]
     keys = ("oracle_or_nominal_sr", "baseline_srs", "probe_seeds", "tier1_holdout_seeds",
             "probe_state_ids", "holdout_state_ids", "alt_metric_ratio")
-    receipt = evaluate_gate0_probe(**{k: args[k] for k in keys if k in args})
+    receipt = th.evaluate_gate0_probe(**{k: args[k] for k in keys if k in args})
     if not receipt["gate0_passed"]:
         return False
+    if "obs_by_regime" in probe:
+        th.assert_zero_t0_leakage(probe["obs_by_regime"], atol=float(probe.get("t0_atol", 1e-6)))
+    if "arm_configs" in probe:
+        th.assert_arm_parity(probe["arm_configs"])
     if not present(probe.get("source")) or type(probe.get("duel_passed")) is not bool:
         raise ValueError("missing duel evidence")
+    if "ours_sr" in probe or "ablation_sr" in probe or "duel_alt_ratio" in probe:
+        best_base = max(float(v) for v in args["baseline_srs"].values())
+        duel_ratio = probe.get("duel_alt_ratio")
+        ratio_ok = number(duel_ratio) and duel_ratio >= 2.0
+        sr_ok = False
+        if number(probe.get("ours_sr")) and number(probe.get("ablation_sr")):
+            ours_sr, abl_sr = float(probe["ours_sr"]), float(probe["ablation_sr"])
+            if not (0.0 <= ours_sr <= 1.0 and 0.0 <= abl_sr <= 1.0):
+                raise ValueError("probe duel SR must be in [0.0, 1.0]")
+            sr_ok = (ours_sr - best_base >= 0.05 - 1e-9) and (ours_sr - abl_sr >= 0.05 - 1e-9)
+        if not (sr_ok or ratio_ok):
+            return False
     if not probe["duel_passed"]:
         return False
     return True
@@ -258,6 +283,7 @@ def advance(row, cfg, folder):
                     return dict(id=iid, action="WAIT_" + role.upper(), evidence_version=review_id)
                 if verdict != "PASS":
                     return finish(f"{role}: {verdict}", verdict in ("STOP", "REJECT"))
+        freshly_dispatched = False
         if field not in data:
             if any(k in data for k in FIELDS[FIELDS.index(field) + 1:]):
                 raise ValueError(f"missing earlier stage {field}, use review for existing results")
@@ -268,6 +294,7 @@ def advance(row, cfg, folder):
             if result.get("action") == "WAIT_" + field.upper():
                 return result
             data[field] = result
+            freshly_dispatched = True
             queue._atomic_write_json(work, data)
         if field == "brief":
             view = screen(data)
@@ -278,13 +305,15 @@ def advance(row, cfg, folder):
         if field == "plan" and (data["plan"].get("preflight_ok") is not True
                                 or not present(data["plan"].get("preflight_log"))):
             return finish("缺立项查重或上卡前预检回执")
+        if field == "plan" and freshly_dispatched:
+            preflight(data)
         if field == "probe" and not validate_probe(data["probe"]):
             return finish("强基线缺口或双净胜未通过", True)
         if field == "pilot":
             pilot = data[field]
             if pilot.get("passed") is not True or not present(pilot.get("source")):
                 return finish("Tier-1 未通过或缺证", pilot.get("passed") is False)
-            if data["plan"].get("statistical") and pilot.get("g37", {}).get("g37_release_ok") is not True:
+            if data["plan"].get("statistical") and not validate_g37(pilot.get("g37"), strict_full=True):
                 return finish("G37 缺校准或坏代理检出证据")
     preflight(data, final=True)
     return finish()

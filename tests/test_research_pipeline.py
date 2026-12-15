@@ -203,12 +203,18 @@ class Tests(unittest.TestCase):
         for cmd in ["scripts/ledger_cli.py lessons --sync-digest",
                     "scripts/offline_queue/wait_job_done.py --alloc-l40s-slot test",
                     "scripts/offline_queue/colab_exec.py exec test",
+                    "scripts/offline_queue/colab_sync.py exec test",
                     "scripts/offline_queue/l40s_exec.py exec test",
+                    "experiments/common/l40s_bridge.py run test",
+                    "experiments/common/enqueue_p48_p49.py",
+                    "experiments/common/enqueue_p69.py",
+                    "experiments/common/enqueue_p72.py",
+                    "experiments/common/enqueue_p73.py",
                     "experiments/common/gpu_queue_runner.py add --id dummy --cmd test",
                     "scripts/run_p_accept_gate.py evaluate missing.pdf"]:
             proc = subprocess.run([sys.executable, *cmd.split()], env={**os.environ, "AUTO_RESEARCH_MODE": "review"},
                                   capture_output=True, text=True, cwd=self.real_root)
-            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertEqual(proc.returncode, 2, f"{cmd}: {proc.stderr}")
             self.assertIn("require", proc.stderr)
 
     def test_lane(self):
@@ -349,6 +355,228 @@ class Tests(unittest.TestCase):
         with patch.object(sys, "argv", ["batch", "review", str(path)]), contextlib.redirect_stdout(out):
             self.assertEqual(batch.main(), 1)
         self.assertIn("WRITE_CANDIDATE", out.getvalue())
+
+    def test_gate_anti_spoofing_booleans(self):
+        # 1) Spoofed duel_passed=True when ours_sr fails to beat baseline/ablation by +5pp -> rejected
+        bad_probe = dict(fixture()["probe"], ours_sr=0.52, ablation_sr=0.51, duel_passed=True)
+        self.assertFalse(batch.validate_probe(bad_probe))
+        # 2) Spoofed G37 boolean or inflated ceiling in explore mode -> rejected
+        self.assertFalse(batch.validate_g37({"g37_release_ok": True}, strict_full=True))
+        fake_g37 = {
+            "n_reps": 200, "valid_reps": 200, "degenerate_reps": 0, "false_rejects": 25,
+            "bad_hits": 195, "max_allowed_type1": 0.25, "min_power": 0.80,
+            "bad_order": [1, 0], "g37_release_ok": True,
+        }
+        self.assertFalse(batch.validate_g37(fake_g37, strict_full=False))
+        row = fixture()
+        row["plan"]["statistical"] = True
+        row["pilot"]["g37"] = fake_g37
+        self.assertEqual(batch.card(row)["decision"], "HOLD")
+        # 3) Spoofed preflight_ok=True when underlying manifest fails G1 -> blocked immediately at plan
+        self.make_experiment()
+        store(self.tmp / "experiments/mock/value.json", dict(delta_pp=99))
+        cfg = self.cfg
+        cfg.mode = "explore"
+        store(cfg.state / "SPOOF/v1/brief.json", fixture("SPOOF")["brief"])
+        store(cfg.state / "SPOOF/v1/plan.json", fixture("SPOOF")["plan"])
+        with self.assertRaisesRegex(ValueError, "G1"):
+            batch.route(dict(id="SPOOF", version="v1"), cfg)
+
+    def test_incoming_extractor_and_dedup(self):
+        from scripts import research_consumer as consumer
+        log_p = self.tmp / "screenshot_note.txt"
+        log_p.write_text("Observed +9.5 pp over baseline, screenshots attached.", encoding="utf-8")
+        recs = consumer.extract_incoming_record(log_p, repo_root=self.tmp)
+        self.assertEqual(recs[0]["result"]["estimate"], 9.5)
+        self.assertEqual(batch.card(recs[0])["decision"], "HOLD")
+        # Mechanism deduplication drops buzzword-renamed duplicates
+        c1 = {"id": "A1", "topic": "contact burst delay recovery pid shuffle"}
+        c2 = {"id": "A2", "topic": "embodied robotic vla contact burst delay recovery pid shuffle"}
+        kept, dropped = consumer.deduplicate_candidates([c1, c2], repo_root=self.tmp)
+        self.assertEqual([x["id"] for x in kept], ["A1"])
+        self.assertEqual(len(dropped), 1)
+
+    def test_e2e_12_item_mixed_batch_and_selective_write_replay(self):
+        from scripts import research_consumer as consumer
+        qdir = self.tmp / "isolated_queue"
+        sdir = self.tmp / "batch_state"
+        qdir.mkdir(parents=True, exist_ok=True)
+        (qdir / "early_auditor_id.txt").write_text("00773743-61af-49e6-9369-02d3f1c9f587\n", encoding="utf-8")
+        (qdir / "lead_controller_id.txt").write_text("7d32f4f4-2eb3-45c9-bbad-207d030da53d\n", encoding="utf-8")
+
+        # Seed an old resolved v0 review on SIM-06 so a late v0 PASS will be tested against SUPERSEDED
+        env_explore = {**os.environ, "AUTO_RESEARCH_MODE": "explore", "AUTO_RESEARCH_QUEUE_DIR": str(qdir)}
+        for cmd_args in [
+            ["--enqueue-review", "SIM-06", "--role", "auditor", "--evidence-version", "v0_old_hash"],
+            ["--resolve-review", "SIM-06", "--role", "auditor", "--evidence-version", "v0_old_hash", "--verdict", "HOLD"],
+        ]:
+            r0 = subprocess.run(
+                [sys.executable, "-X", "utf8", str(self.real_root / "scripts/offline_queue/wait_job_done.py"), *cmd_args],
+                env=env_explore, capture_output=True, text=True,
+            )
+            self.assertEqual(r0.returncode, 0, r0.stderr)
+
+        ideas_rows = [
+            {"id": "SIM-01", "version": "v1", "topic": "alpha collision already solved"},
+            {"id": "SIM-02", "version": "v1", "topic": "beta probe ceiling saturated"},
+            {"id": "SIM-03", "version": "v1", "topic": "gamma pilot exhausts confirm budget"},
+            {"id": "SIM-04", "version": "v1", "topic": "delta statistical spoofed g37 boolean"},
+            {"id": "SIM-05", "version": "v1", "topic": "epsilon ci straddles threshold one test"},
+            {"id": "SIM-06", "version": "v1", "topic": "zeta contact burst phase recovery late review"},
+            {"id": "SIM-07", "version": "v1", "topic": "eta executor crash during paid pilot"},
+            {"id": "SIM-08", "version": "v1", "topic": "theta crash after disk stage then statistical pass"},
+            {"id": "SIM-09", "version": "v1", "topic": "iota auditor holds temporarily without blocking others"},
+            {"id": "SIM-10", "version": "v1", "topic": "kappa independent auditor stops mirage"},
+            {"id": "SIM-11", "version": "v1", "topic": "lambda missing independent replay confirmation"},
+            {"id": "SIM-12", "version": "v1", "topic": "embodied robotic vla novel zeta contact burst phase recovery late review"},
+        ]
+        inbox_p = self.tmp / "pool_12.jsonl"
+        inbox_p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in ideas_rows) + "\n", encoding="utf-8")
+
+        sim_spec = {
+            "ideas": {
+                "SIM-01": {"covered": True},
+                "SIM-02": {"probe_fail": True},
+                "SIM-03": {"cost_cap": 6.0, "pilot_cost": 4.5, "confirm_cost_cap": 2.5},
+                "SIM-04": {"statistical": True, "fake_g37_bool_only": True},
+                "SIM-05": {
+                    "cost_cap": 6.0, "final_cost": 4.2, "final_estimate": 7.5, "final_ci": [3.2, 11.8],
+                    "one_test": {
+                        "test": "扩跑 100 独立接触初态配对验证",
+                        "cost_cap": 1.5,
+                        "if_pass": "CI 下界 >= 5pp 升 WRITE_CANDIDATE",
+                        "if_fail": "CI 下界 < 5pp 停止该切口",
+                    },
+                },
+                "SIM-06": {
+                    "final_estimate": 8.4, "final_ci": [5.8, 11.0],
+                    "inject_stale_pass_version": "v0_old_hash",
+                },
+                "SIM-07": {"pilot": {"fail_exit_code": 13}},
+                "SIM-08": {
+                    "statistical": True,
+                    "final_estimate": 9.0, "final_ci": [6.1, 11.9],
+                    "probe": {"crash_after_disk_stage": True},
+                },
+                "SIM-09": {
+                    "final_estimate": 7.8, "final_ci": [5.3, 10.3],
+                    "review_verdicts": {"auditor": "WAIT", "controller": "PASS"},
+                },
+                "SIM-10": {"review_verdicts": {"auditor": "STOP"}},
+                "SIM-11": {"checks": {"receipt_overrides": {"replayed": False}}},
+            }
+        }
+        spec_p = self.tmp / "sim_spec.json"
+        store(spec_p, sim_spec)
+
+        # Phase 1: Run consumer until SIM-08 crashes after staging probe artifact on disk (simulates process crash!)
+        p1 = subprocess.run(
+            [
+                sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"),
+                "run-batch", str(inbox_p), "--state", str(sdir), "--queue-dir", str(qdir),
+                "--work-root", str(self.tmp), "--max-active", "3", "--backend", "sim",
+                "--sim-spec", str(spec_p), "--stop-after-ticks", "25",
+            ],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(p1.returncode, 0, p1.stderr)
+        # Verify SIM-08 staged artifact exists before restart
+        # Remove the crash flag so on restart reconciliation promotes the already-landed disk artifact without re-running probe
+        sim_spec["ideas"]["SIM-08"]["probe"]["crash_after_disk_stage"] = False
+        store(spec_p, sim_spec)
+
+        # Phase 2: Restart consumer while SIM-09 is still waiting on auditor -> verify other items finish non-blocking!
+        p2 = subprocess.run(
+            [
+                sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"),
+                "run-batch", str(inbox_p), "--state", str(sdir), "--queue-dir", str(qdir),
+                "--work-root", str(self.tmp), "--max-active", "3", "--backend", "sim",
+                "--sim-spec", str(spec_p),
+            ],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(p2.returncode, 0, p2.stderr)
+        mid_ledger = json.loads((sdir / "batch_ledger.json").read_text(encoding="utf-8"))
+        # SIM-09 is waiting on auditor, yet 9 other cards (including SIM-10 and SIM-11 queued AFTER SIM-09!) already finished!
+        self.assertIn("SIM-09", mid_ledger["active_ids"])
+        self.assertEqual(len(mid_ledger["completed_ids"]), 9)
+        self.assertEqual(len(mid_ledger["isolated_errors"]), 1)
+        self.assertEqual(mid_ledger["isolated_errors"][0]["id"], "SIM-07")
+
+        # Phase 3: Auditor replies PASS for SIM-09 -> consumer finishes SIM-09 cleanly
+        sim_spec["ideas"]["SIM-09"]["review_verdicts"]["auditor"] = "PASS"
+        store(spec_p, sim_spec)
+        p3 = subprocess.run(
+            [
+                sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"),
+                "run-batch", str(inbox_p), "--state", str(sdir), "--queue-dir", str(qdir),
+                "--work-root", str(self.tmp), "--max-active", "3", "--backend", "sim",
+                "--sim-spec", str(spec_p),
+            ],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(p3.returncode, 0, p3.stderr)
+        fin_ledger = json.loads((sdir / "batch_ledger.json").read_text(encoding="utf-8"))
+        self.assertEqual(fin_ledger["active_ids"], [])
+        self.assertEqual(len(fin_ledger["completed_ids"]), 10)
+        self.assertEqual(fin_ledger["duplicate_paid_dispatches"], 0)
+        self.assertEqual(fin_ledger["recovered_from_disk"], 1)
+        self.assertEqual(fin_ledger["stale_reviews_blocked"], 2)
+        self.assertTrue(all(c == 1 for c in fin_ledger["paid_dispatches"].values()))
+        # Zero manuscript files created during exploration!
+        self.assertEqual(list(self.tmp.rglob("manuscript_sim")), [])
+
+        decisions = {
+            cid: json.loads((sdir / cid / "v1" / "card.json").read_text(encoding="utf-8"))["decision"]
+            for cid in fin_ledger["completed_ids"]
+        }
+        self.assertEqual(decisions, {
+            "SIM-01": "STOP",
+            "SIM-02": "STOP",
+            "SIM-03": "HOLD",
+            "SIM-04": "HOLD",
+            "SIM-05": "ONE_TEST",
+            "SIM-06": "WRITE_CANDIDATE",
+            "SIM-08": "WRITE_CANDIDATE",
+            "SIM-09": "WRITE_CANDIDATE",
+            "SIM-10": "STOP",
+            "SIM-11": "HOLD",
+        })
+
+        # Phase 4: 3 WRITE_CANDIDATEs exist (SIM-06, SIM-08, SIM-09); authorize ONLY 2 (SIM-06,SIM-08) without manual hash tokens!
+        pw = subprocess.run(
+            [
+                sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"),
+                "write-selected", "--state", str(sdir), "--queue-dir", str(qdir),
+                "--work-root", str(self.tmp), "--ideas", "SIM-06,SIM-08",
+                "--scope", "draft", "--backend", "sim", "--sim-spec", str(spec_p),
+            ],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(pw.returncode, 0, pw.stderr)
+        self.assertTrue((self.tmp / "experiments/sim_sim_06/manuscript_sim/draft_SIM-06_v1.md").is_file())
+        self.assertTrue((self.tmp / "experiments/sim_sim_08/manuscript_sim/draft_SIM-08_v1.md").is_file())
+        # Third candidate SIM-09 MUST have ZERO requests, ZERO receipts, and ZERO manuscript files!
+        self.assertFalse((sdir / "SIM-09/v1/draft.request.json").exists())
+        self.assertFalse((sdir / "SIM-09/v1/draft.json").exists())
+        self.assertFalse((self.tmp / "experiments/sim_sim_09/manuscript_sim").exists())
+
+        # Phase 5: Tamper underlying raw metric on SIM-06 -> old card/authorization MUST NOT be reusable!
+        raw06 = self.tmp / "experiments/sim_sim_06/results/raw_metrics.json"
+        d06 = json.loads(raw06.read_text(encoding="utf-8"))
+        d06["method_sr_pct"] += 3.0
+        store(raw06, d06)
+        pw_tampered = subprocess.run(
+            [
+                sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"),
+                "write-selected", "--state", str(sdir), "--queue-dir", str(qdir),
+                "--work-root", str(self.tmp), "--ideas", "SIM-06",
+                "--scope", "revise", "--backend", "sim", "--sim-spec", str(spec_p),
+            ],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertNotEqual(pw_tampered.returncode, 0)
+        self.assertFalse((self.tmp / "experiments/sim_sim_06/manuscript_sim/revise_SIM-06_v1.md").exists())
 
 
 if __name__ == "__main__":

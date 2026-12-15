@@ -420,6 +420,77 @@ def verify_g37_twin_positive_control(
     }
 
 
+def verify_g37_receipt(
+    receipt: dict[str, Any],
+    *,
+    max_ceiling: float = 0.04,
+    min_required_power: float = 0.80,
+) -> dict[str, Any]:
+    """Recompute G37 exact binomial intervals and bad-proxy detection power from raw counts.
+
+    Prevents adapters from bypassing G37 by returning an unverified `{"g37_release_ok": True}` flag,
+    inflating `max_allowed_type1` above `max_ceiling`, or lowering `min_power` below `min_required_power`.
+    """
+    from scipy.stats import binomtest
+
+    if not isinstance(receipt, dict):
+        return {"recomputed_release_ok": False, "reason": "g37 receipt is not a dict"}
+    for k in ("n_reps", "valid_reps", "degenerate_reps", "false_rejects", "bad_hits"):
+        if type(receipt.get(k)) is not int:
+            return {"recomputed_release_ok": False, "reason": f"missing integer count {k}"}
+    n_reps = receipt["n_reps"]
+    valid_reps = receipt["valid_reps"]
+    deg_reps = receipt["degenerate_reps"]
+    false_rejects = receipt["false_rejects"]
+    bad_hits = receipt["bad_hits"]
+    if n_reps < 1 or valid_reps < 0 or valid_reps > n_reps or deg_reps != n_reps - valid_reps:
+        return {"recomputed_release_ok": False, "reason": "inconsistent replication counts"}
+    if not (0 <= false_rejects <= valid_reps) or not (0 <= bad_hits <= valid_reps):
+        return {"recomputed_release_ok": False, "reason": "hits exceed valid_reps"}
+    allowed = receipt.get("max_allowed_type1")
+    if type(allowed) not in (int, float) or not math.isfinite(allowed) or not (0.0 < float(allowed) <= max_ceiling + 1e-12):
+        return {"recomputed_release_ok": False, "reason": f"max_allowed_type1 must be in (0, {max_ceiling}]"}
+    min_power = receipt.get("min_power")
+    if type(min_power) not in (int, float) or not math.isfinite(min_power) or not (min_required_power - 1e-12 <= float(min_power) <= 1.0):
+        return {"recomputed_release_ok": False, "reason": f"min_power must be in [{min_required_power}, 1]"}
+    bad_order = receipt.get("bad_order")
+    if (
+        not isinstance(bad_order, list)
+        or len(bad_order) < 2
+        or any(type(x) is not int for x in bad_order)
+        or sorted(bad_order) != list(range(len(bad_order)))
+        or bad_order == list(range(len(bad_order)))
+    ):
+        return {"recomputed_release_ok": False, "reason": "bad_order must be a non-identity permutation"}
+
+    def _ci(hits: int, total: int) -> list[float]:
+        if total <= 0:
+            return [0.0, 1.0]
+        c = binomtest(hits, total).proportion_ci(method="exact")
+        return [float(c.low), float(c.high)]
+
+    all_ci = _ci(false_rejects, n_reps)
+    valid_ci = _ci(false_rejects, valid_reps)
+    if max(valid_ci[0], all_ci[0]) > float(allowed):
+        calibration = "EXCEEDED"
+    elif max(valid_ci[1], all_ci[1]) <= float(allowed):
+        calibration = "WITHIN_TESTED_RANGE"
+    else:
+        calibration = "INSUFFICIENT"
+    power_ci = _ci(bad_hits, n_reps)
+    power_ok = power_ci[0] >= float(min_power)
+    ok = (calibration == "WITHIN_TESTED_RANGE") and power_ok and (receipt.get("g37_release_ok") is True)
+    return {
+        "recomputed_release_ok": ok,
+        "calibration": calibration,
+        "all_draw_ci95": all_ci,
+        "conditional_ci95": valid_ci,
+        "bad_power_ci95": power_ci,
+        "power_ok": power_ok,
+        "reason": "ok" if ok else f"calibration={calibration} power_ok={power_ok} declared={receipt.get('g37_release_ok')}",
+    }
+
+
 def check_matplotlib_legend_occlusion(fig: Any) -> dict[str, Any]:
     """门禁 G41 图例遮挡像素检测：在 `fig.canvas.draw()` 后检测所有可见 Legend 是否覆盖散点/标记像素点。"""
     fig.canvas.draw()
@@ -837,6 +908,10 @@ def _self_test() -> int:
         bad_order=list(reversed(range(16))),
     )
     assert g37_good["g37_release_ok"], g37_good
+    assert verify_g37_receipt(g37_good)["recomputed_release_ok"], g37_good
+    assert not verify_g37_receipt({"g37_release_ok": True})["recomputed_release_ok"]
+    assert not verify_g37_receipt({**g37_good, "max_allowed_type1": 0.15})["recomputed_release_ok"]
+    assert not verify_g37_receipt({**g37_good, "bad_hits": 10})["recomputed_release_ok"]
     g37_bad = verify_g37_twin_positive_control(
         reject_null_fn=lambda px, rl: bool(np.max(np.abs(px - rl) / np.maximum(se_1sided_bug, 1e-6)) > 2.65),
         p_true=p_panel,
