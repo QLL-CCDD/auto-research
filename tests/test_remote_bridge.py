@@ -1,0 +1,211 @@
+"""Offline transport replay. Only a fixture-copying Python process runs locally."""
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace as NS
+import unittest
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts/offline_queue"))
+import colab_exec
+import colab_sync as sync
+import l40s_exec
+import run_remote_experiment as runner
+import wait_job_done as watcher
+
+P81 = ROOT / "experiments/vlarl01_cikl_semantic/results/p81_frontier03_vlarl_cf.json"
+P83 = ROOT / "experiments/w201_asym_cam_kv/results/p83_w201_asym_cam_kv.json"
+
+
+def execute(code, timeout_s=60):
+    with contextlib.redirect_stdout(io.StringIO()) as output:
+        exec(code, {})
+    return output.getvalue().strip()
+
+
+class Bridge(unittest.TestCase):
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        self.root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+        self.output = self.root / "result.json"
+        self.output.write_bytes(b'{"old":1}')
+        self.src = self.root / "copy.py"
+        self.src.write_text("import shutil, sys\nshutil.copyfile('sample.dat', sys.argv[1])\n")
+        self.sample = self.root / "sample.dat"
+        self.sample.write_bytes(P81.read_bytes())
+        self.manager = stack.enter_context(patch.object(runner, "_gpu_manager_call"))
+        self.preflight = stack.enter_context(patch.object(runner, "_run_preflight_strict"))
+        stack.enter_context(patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"))
+        stack.enter_context(patch.object(watcher, "COLAB_ACTIVE_JOB_FILE", self.root / "active"))
+        stack.enter_context(patch.dict(runner.NODE_PYTHON, colab=sys.executable))
+
+    def dispatch(self, node="colab", *extra):
+        argv = ["bridge", "--dir", str(self.root), "--script", str(self.src), "--node", node,
+                "--task", "test", "--remote-dir", self.root.as_posix() if os.name != "nt" else "/tmp/test", "--remote-json", "result.json",
+                "--script-args", "{out}", "--local-json", str(self.output),
+                "--extra-upload", str(self.sample), "--require-key", "comparison", *extra]
+        with (patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()) as out,
+              contextlib.redirect_stderr(io.StringIO()) as err):
+            rc = runner.main()
+        if "--dry-run" in extra:
+            return rc, json.loads(out.getvalue())
+        if rc:
+            self.assertNotIn("HARVESTED", out.getvalue())
+            self.assertEqual(self.output.read_bytes(), b'{"old":1}')
+        else:
+            self.assertIn("HARVESTED", out.getvalue())
+        return rc, err.getvalue()
+
+    def replay(self):
+        # Execute the generated upload, launch, watcher and pull code in an isolated directory.
+        def cell(code, timeout_s=60):
+            env = {}
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                exec(code, env)
+                if "_p" in env and hasattr(env["_p"], "wait"):
+                    env["_p"].wait(timeout=10)
+            return out.getvalue().strip()
+
+        with (patch.object(sync, "run_cell0", side_effect=cell),
+              patch.object(watcher, "_colab_safe_probe", side_effect=lambda code, **kw: (True, execute(code)))):
+            return self.dispatch("colab", "--max-wait", "3")
+
+    @unittest.skipIf(os.name == "nt", "local stand-in for remote bash")
+    def test_real_p81_negative_result_round_trip(self):
+        self.assertEqual(self.replay(), (0, ""))
+        self.assertEqual(self.output.read_bytes(), P81.read_bytes())
+        self.assertIn(b"STOP_FALSIFIED", self.output.read_bytes())
+        self.assertIn("completed", self.manager.call_args.args[0])
+
+    @unittest.skipIf(os.name == "nt", "local stand-in for remote bash")
+    def test_p83_interrupted_snapshot_is_not_a_complete_comparison(self):
+        self.sample.write_bytes(P83.read_bytes())
+        self.assertIn("missing final field", self.replay()[1])
+
+    @unittest.skipIf(os.name == "nt", "local stand-in for remote bash")
+    def test_nonzero_after_json_and_invalid_json(self):
+        self.sample.write_bytes(b'{"comparison":')
+        self.assertNotEqual(self.replay()[0], 0)
+        self.sample.write_bytes(P81.read_bytes())
+        self.src.write_text(self.src.read_text() + "sys.exit(7)\n")
+        self.assertIn("exit=7", self.replay()[1])
+        self.assertEqual(len(list(self.root.glob("*/.done"))), 2)
+
+    def test_old_destination_and_timeout(self):
+        with (patch.object(sync, "cmd_upload", return_value=0),
+              patch.object(sync, "run_cell0", return_value="REMOTE_PID=42"),
+              patch.object(watcher, "wait_colab_job", return_value=3),
+              patch.object(sync, "cmd_pull") as pull):
+            self.assertEqual(self.dispatch()[0], 3)
+            self.assertIn("failed", self.manager.call_args.args[0])
+            pull.assert_not_called()
+
+    def test_wrong_receipt_and_corrupt_pull(self):
+        def wait(pid, marker, log, local, *args, **kwargs):
+            attempt = Path(marker).parent.name
+            Path(local).write_text(json.dumps([attempt if correct else "old", 0, "bad"]))
+            return 0
+
+        def pull(args):
+            args.local_path.write_bytes(P81.read_bytes())
+            return 0
+
+        with (patch.object(sync, "cmd_upload", return_value=0),
+              patch.object(sync, "run_cell0", return_value="REMOTE_PID=42"),
+              patch.object(watcher, "wait_colab_job", side_effect=wait),
+              patch.object(sync, "cmd_pull", side_effect=pull) as download):
+            correct = False
+            self.assertIn("receipt", self.dispatch()[1])
+            download.assert_not_called()
+            correct = True
+            self.assertIn("digest mismatch", self.dispatch()[1])
+
+    def test_bad_upload_never_launches(self):
+        with patch.object(sync, "run_cell0", return_value="OSError: upload failed") as cell:
+            self.assertEqual(self.dispatch()[0], 1)
+            self.assertEqual(cell.call_count, 1)
+            self.manager.assert_not_called()
+
+    def test_empty_and_multiframe_integrity(self):
+        dest = self.root / "remote"
+        for raw in (b"", P81.read_bytes()):
+            self.sample.write_bytes(raw)
+            args = NS(local_path=self.sample, remote_path=dest)
+            with patch.object(sync, "run_cell0", side_effect=execute):
+                self.assertEqual(sync.cmd_upload(args), 0)
+                self.assertEqual(dest.read_bytes(), raw)
+                self.assertEqual(sync.cmd_pull(NS(local_path=self.output, remote_path=dest)), 0)
+                self.assertEqual(self.output.read_bytes(), raw)
+        with patch.object(sync, "run_cell0", side_effect=lambda code, **kw: execute(code)[:-2]):
+            self.assertNotEqual(sync.cmd_upload(args), 0)
+            self.assertEqual(dest.read_bytes(), P81.read_bytes())
+
+    def test_probe_module_and_busy_cell(self):
+        page = Mock()
+        target = dict(type="page", url="https://colab.research.google.com", webSocketDebuggerUrl="mock")
+        client = NS(CDPPage=Mock(return_value=page), list_targets=lambda *a: [target])
+        with patch.dict(sys.modules, cdp_client=client), patch.object(colab_exec.time, "sleep"):
+            page.evaluate.side_effect = [{"state": "connected"}, "OK", 0, "ACK"]
+            self.assertEqual(watcher._colab_safe_probe("print('ACK')"), (True, "ACK"))
+            page.evaluate.side_effect = [{"state": "connected"}, "CELL_IN_USE"]
+            self.assertFalse(watcher._colab_safe_probe("never")[0])
+            js = page.evaluate.call_args.args[0]
+            self.assertLess(js.index("CELL_IN_USE"), js.index("clearOutputs"))
+            page.evaluate.side_effect = [{"state": "disconnected"}]
+            self.assertFalse(watcher._colab_safe_probe("never")[0])
+            client.list_targets = lambda *a: []
+            self.assertFalse(watcher._colab_safe_probe("never")[0])
+
+    def test_plan_and_preflight_before_transport(self):
+        rc, plan = self.dispatch("4090-D", "--dry-run")
+        self.assertEqual((rc, plan["preflight"]), (0, "PASS_STRICT"))
+        self.assertIn("taskset -c 0-11,14-31", plan["remote_cmd"])
+        with self.assertRaises(SystemExit):
+            self.dispatch("4090_youxian1", "--dry-run")
+        self.preflight.side_effect = RuntimeError("blocked")
+        with self.assertRaisesRegex(RuntimeError, "blocked"):
+            self.dispatch()
+        self.manager.assert_not_called()
+
+    def test_checkpoint_while_alive(self):
+        statuses = []
+        def probe(code, **kwargs):
+            payload = execute(code)
+            statuses.append(json.loads(payload.split("__COLAB_PROBE__")[1])["finished"])
+            return True, payload
+        with (patch.object(watcher, "_colab_safe_probe", side_effect=probe) as call,
+              patch.object(watcher.time, "monotonic", side_effect=[0, 1, 1, 10]),
+              patch.object(watcher.time, "sleep")):
+            self.assertEqual(watcher.wait_colab_job(os.getpid(), str(self.output), None, None, None, 1, 30, 5), 3)
+            self.assertEqual(call.call_count, 1)
+            self.assertEqual(statuses, [False])
+
+    def test_ssh_timeout_and_failed_queue_job(self):
+        proc = NS(stdout="REMOTE_PID=42")
+        with (patch.object(runner.subprocess, "run", return_value=proc) as run,
+              patch.object(watcher, "wait_ssh_job", return_value=3)):
+            self.assertEqual(self.dispatch("4090-A")[0], 3)
+            self.assertEqual(run.call_count, 3)
+        with (patch.object(l40s_exec, "upload_file"), patch.object(l40s_exec, "run_remote", return_value="Queued j "),
+              patch.object(watcher, "alloc_l40s_slot", return_value=dict(job_id="j", priority=3)),
+              patch.object(watcher, "wait_l40s_job", return_value=0),
+              patch.object(l40s_exec, "download_file", side_effect=RuntimeError("missing receipt"))):
+            self.assertIn("missing receipt", self.dispatch("l40s-1")[1])
+
+    def test_read_only_and_duplicate_target(self):
+        with patch.dict(os.environ, AUTO_RESEARCH_MODE="review"), self.assertRaises(SystemExit):
+            self.dispatch()
+        self.preflight.assert_not_called()
+        self.output.with_name("result.json.pending").touch()
+        self.assertEqual(self.dispatch()[0], 2)
+        self.manager.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

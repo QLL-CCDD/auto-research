@@ -407,37 +407,15 @@ def wait_ssh_job(host: str, pid: int | None, remote_json: str | None, remote_log
 
 def _colab_safe_probe(probe_py: str, timeout_s: int = 45) -> tuple[bool, str]:
     """在 Colab Cell 0 空闲时执行轻量探测/拉回（若 Cell 0 正在前台运行任务则绝不覆盖代码）。"""
-    sys.path.insert(0, r"C:\Users\33539\Desktop\auto\colab-grabber")
-    import cdp_client  # noqa: E402
-
-    targets = [
-        t for t in cdp_client.list_targets("127.0.0.1", 9222)
-        if t.get("type") == "page" and "colab.research.google.com" in (t.get("url") or "")
-    ]
-    if not targets:
-        return False, "NO_COLAB_TAB"
-    page = cdp_client.CDPPage(targets[0]["webSocketDebuggerUrl"], timeout=20.0)
     try:
-        st = page.evaluate("window.__COLAB_GRABBER__ ? window.__COLAB_GRABBER__.inspect() : {state:'no_helper'}")
-        if not isinstance(st, dict) or st.get("state") != "connected":
-            return False, f"NOT_CONNECTED:{st}"
-        c0_busy = page.evaluate(
-            """
-            (() => {
-              const c0 = document.querySelector('.cell.code');
-              if (!c0) return 'NO_CELL';
-              return (c0.classList.contains('running') || c0.classList.contains('pending')) ? 'BUSY' : 'IDLE';
-            })()
-            """
-        )
-        if c0_busy != "IDLE":
-            return False, f"CELL0_{c0_busy}"
-    finally:
-        page.close()
-
-    import colab_exec  # noqa: E402
-    rc, out = colab_exec._run_code_in_cell0(probe_py, timeout_s=timeout_s, poll_s=1.5)
-    return (rc == 0), out
+        if __package__:
+            from . import colab_exec
+        else:
+            import colab_exec
+        rc, out = colab_exec._run_code_in_cell0(probe_py, timeout_s=timeout_s, poll_s=1.5)
+        return (rc == 0), out
+    except (RuntimeError, OSError, ImportError) as exc:
+        return False, str(exc)
 
 
 def _write_colab_active_marker(payload: dict) -> None:
@@ -471,6 +449,7 @@ def wait_colab_job(
     interval_s: int,
     backup_every_s: int,
     max_wait_s: int,
+    log_tail_bytes: int = 0,
 ) -> int:
     """零 LLM Token 监听 Colab start_new_session 后台作业：定期静默备份日志/结果，完赛单次退出唤醒 Agent。"""
     if not pid and not remote_json:
@@ -517,11 +496,14 @@ if pid is not None:
         alive = False
 
 j_exists = bool(r_json and pathlib.Path(r_json).is_file() and pathlib.Path(r_json).stat().st_size > 2)
-finished = j_exists or (pid is not None and not alive)
+finished = (not alive) if pid is not None else j_exists
 
 res = {{"alive": alive, "json_ready": j_exists, "finished": finished, "log_tail": "", "log_b64": "", "json_b64": ""}}
 if r_log and pathlib.Path(r_log).is_file():
-    raw_log = pathlib.Path(r_log).read_bytes()
+    with pathlib.Path(r_log).open("rb") as log_file:
+        if {log_tail_bytes!r}:
+            log_file.seek(max(0, os.fstat(log_file.fileno()).st_size - {log_tail_bytes!r}))
+        raw_log = log_file.read()
     res["log_tail"] = raw_log[-2500:].decode("utf-8", errors="replace")
     if (do_pull or finished) and {bool(local_log)!r}:
         res["log_b64"] = base64.b64encode(raw_log).decode("ascii")

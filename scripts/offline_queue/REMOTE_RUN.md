@@ -1,0 +1,18 @@
+# 已连接远端的单次派单与收果
+
+办公机优先从当前仓库运行。Windows 独立副本需一起更新本目录的五个 Python 文件，旁边保留同级的 `auto-research/` 与 `colab-grabber/`。不要替换在跑进程。这里的 Colab 连接指办公机浏览器的本地 CDP，需有一个已连接的 Colab 标签页、已加载 grabber 和专用的首个代码单元。执行时会清空并重写该单元。`colab_exec.py status` 仅读状态。g1 的 GitHub 派单和 VM 申请继续走原协议。
+
+在已授权的探索任务中，示例先用 `--dry-run`。调研、只读审核和写稿流程不调用此命令。
+
+```powershell
+$env:AUTO_RESEARCH_MODE = "explore"
+python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script run_probe.py --script-args "--out_json {out}" --remote-json result.json --require-key comparison --task <ID>_probe --node colab --dry-run
+```
+
+- 按实际脚本改输出参数名。`{out}` 会替换为此次任务的独立绝对路径，`--remote-dir` 是父目录。输入文件平铺在运行目录，依赖用 `--extra-upload`。固定写到其他目录、依赖完整项目结构或从旧输出续跑的脚本需先由本地适配。
+- 上卡前严格预检一次。`auto` 只选管理器确认空闲的 GPU 0，没找到就退出。直连、队列或 Colab 可显式指定。需由办公机配置 GPU Manager 并确认登记正常。已有浏览器、调度服务和远端依赖不会随 PR 部署。
+- 等待零模型调用。只有本次 `REMOTE_JOB_HARVESTED` 且进程返回 0 才交下游。按任务重复指定 `--require-key` 校验必需的顶层字段，默认只确认完整传输和非空 JSON 容器。实验成败留给结果审核。默认短回执，可选 `--summarize`（需 NumPy）。
+- P81 的 `run_p81_vlarl_cf.py` 在多阶段反复保存，最终 `comparison` 含 `STOP_FALSIFIED` 仍可正常收回。W2-01 的 `summary_p86_falsified.md` 记载 P83 任务提前中止，已有 `part2_methods` 可供复盘，不能冒充完整的 `comparison`。
+- 等待超时返回 3，不杀远端进程。先查返回的独立目录和进程状态，避免重复派单。失败保留先前本地结果。Colab 自动备份最近 8 KiB 日志，完整日志在远端 `run.log`，队列任务走其原日志。异常中断若遗留 `<结果>.pending`，核对其中任务路径并确认旧派单进程已退出后再清理。
+
+离线回归运行 `python -X utf8 tests/test_remote_bridge.py`。Linux/macOS 可执行本地文件复制子进程来回放完整收果，Windows 跳过需要 bash 的部分。测试不访问浏览器、GPU 或真实队列。
