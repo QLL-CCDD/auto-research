@@ -1,12 +1,14 @@
 # Auto-Research v4.2 科研治理、防撞车与反虚高全量参考规范（原 `31.3 KB` 完整细则 · 与内联 `AGENTS.md` 同步）
 
+> **任务范围优先**　下文自动推进仅适用于已委托的探索和实验。按[结果审核](RESULT_REVIEW.md)交[结果卡](RESULT_CARD.md)后切下一题。用户只要调研或审核已有结果时，不注册、派单或启动实验。即使初审、总控通过或已有返工单，也须用户明确点名要求写稿才进入写作。§6 的论文和封版要求在相应阶段执行。
+
 本规则适用于 `c:\Users\33539\Desktop\auto` 及其所有子目录（特别是 `auto-research/`）下的调研、立项、实验编码、算力调度、写稿与红队审计任务。权威细则位于 `auto-research/docs/PLAYBOOK.md`（v4.0 §14 最高优先级）、`auto-research/docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md`、`auto-research/docs/RED_TEAM_AUDIT_GATES.md`（G1–G36）与 `auto-research/docs/FALSIFICATION_LESSONS.md`（FALS-01~37）。
 
 ## 1. 多会议投递矩阵（ICML 2027 + 具身 RSS / IROS）、唯一台账与算力/基准红线
 
 - **双轨目标投递矩阵（通用 ML 顶会 + 具身机器人旗舰顶会协同布局）**：
   1. **通用机器学习主战场 `ICML 2027`**（摘要 `2027-01-14` / 全文 `2027-01-22`）：聚焦跨架构普适 ML 机理与统计理论。经 PR #4 35 项外部双路法医审计校准后现役布局：
-     - **Position Track 唯一主力 `BENCH-01 ⊕ BENCH-04` 解封返工（`L3_REWORK`）**：经 PR #5 双路独立盲审（`NO_GO, P0=2 / P1=11 / P2=8`）已自 `sealed_vault` 解封退回 `L3_REWORK`，严格按 `docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md` 执行 21 项返工（全仓同届 Position 硬配额维持 1 篇；返工重封前必全过 `G1–G41`）。
+     - **Position Track 唯一主力 `BENCH-01 ⊕ BENCH-04` 解封返工（`L3_REWORK`）**：经 PR #5 双路独立盲审（`NO_GO, P0=2 / P1=11 / P2=8`）已自 `sealed_vault` 解封退回 `L3_REWORK`，按[复审 #6](https://github.com/QLL-CCDD/auto-research/pull/6)先评估主张。`docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md` 的 21 项返工仅供获授权后的对应工作参考（全仓同届 Position 硬配额维持 1 篇；返工重封前必全过 `G1–G41`）。
      - **去 VLA 具身/RL 现象先行探索线（`NV1–NV5`）**：原 `W2-14 (ATGD)` 已因 `P112` `Δ=+4.0 pp (p=0.6875)` 正式止损结案（`L0_FALSIFIED`，0 GPU）；原 `W2-07` 经 `P121`（`2611.26627 BlockSteering=69.0%` 胜出、`G33 Span25=48%–51%`）已正式停烧 `l40s-1` 并锁定 `SALVAGE_TO_ROBOTICS`（改投 `RSS / CoRL / IROS 2027`）。新主力候选全面按下方 **Gate-0 现象先行门禁** 筛选。
   2. **具身智能与机器人旗舰出口 `RSS 2027` & `IROS 2027`**（兼顾 `CoRL / ICRA`）：
      - 凡**物理接触动力学、连续闭环控制、推理延迟-控制频率物理耦合、多阶段精细操作或 Sim2Real 闭环**见长的具身课题（含在研探索线或从纯 ML 线分流的具身实证课题），支持直接对标 **`RSS`**（8 页正文 + 参考文献/附录，双盲，高度看重原创物理/控制/学习机制与强机器人基线）与 **`IROS`**（IEEE `ieeeconf.cls` 双栏 **6–8 页总长含参考文献、无内嵌长附录**，**必配 1–3 分钟高质量闭环仿真/真机补充视频 `Supplementary Video`**，看重完整机器人系统闭环与工程复现性）；
@@ -132,7 +134,7 @@
   - **CPU/GPU 流水线重叠**：挂载 `wait_job_done.py` 等待预期 `> 25 min` 的长实验前，若当前战线手上尚无已过查重的 `Next-Up` 备选 Idea，须利用 0-GPU 同步备妥 1 个备选课题的三源查重与 3 臂 Stage-0a 探针草稿，确保当前实验一旦完赛或止损即可 **0 空窗秒接下一棒**。
 - **刀 ③：四表读写与已淘汰墓碑避坑一律走 `scripts/ledger_cli.py`，严禁 `read_file` 读取 120KB 四份大台账**：
   - **立项前强制查全仓实时淘汰墓碑（消除 73KB 旧表断链）**：运行 `python -X utf8 scripts/ledger_cli.py lessons [--tag <赛道>] [--query <关键词>]`（`<0.2s` 输出最新 `NV*` 及历史 `L0` 实测死因与击败前人的钢人基线；每次 `stop` 自动实时同步 [`docs/ELIMINATED_IDEAS_DIGEST.md`](ELIMINATED_IDEAS_DIGEST.md)）；
-  - **全自动永动闭环与双通道不阻塞送审（严禁“只调研停下等人工点选”或“送审后原地死等”）**：除用户明示纯问答外，所有新开 Idea/探索对话开窗必调 `python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --enroll-lane <NVx> --cid <cid> --track "..."` 接入 30m 防停滞巡检，筛题后**严禁停下等人工挑题**，必自动推进 `register → 排队/上空卡 Stage-0a/0b → 净胜 ≥+5.0 pp 双通道送审（调 wait_job_done.py --enqueue-review <ID> --role auditor --cid <my_cid> --dir experiments/<dir> 持久化登记 + 动态读 offline-queue/early_auditor_id.txt 最新 UUID 发 send_message 交独立冷水初审官盲审；未获初审 PASS 严禁升 Tier-2，但等审期间严禁停工空等，须并行补强验证或切入下一备选课题；初审过关同理 --role controller 并读 lead_controller_id.txt 移交主攻总控）→ 证伪自动 stop 切下一备选`；
+  - **全自动永动闭环与双通道不阻塞送审（严禁“只调研停下等人工点选”或“送审后原地死等”）**：仅获委托开展自动探索的对话开窗必调 `python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --enroll-lane <NVx> --cid <cid> --track "..."` 接入 30m 防停滞巡检，筛题后**严禁停下等人工挑题**，必自动推进 `register → 排队/上空卡 Stage-0a/0b → 净胜 ≥+5.0 pp 双通道送审（调 wait_job_done.py --enqueue-review <ID> --role auditor --cid <my_cid> --dir experiments/<dir> 持久化登记 + 动态读 offline-queue/early_auditor_id.txt 最新 UUID 发 send_message 交独立冷水初审官盲审；未获初审 PASS 严禁升 Tier-2，但等审期间严禁停工空等，须并行补强验证或切入下一备选课题；初审过关同理 --role controller 并读 lead_controller_id.txt 移交主攻总控）→ 证伪自动 stop 切下一备选`；
   - 查询现役/单题台账：`python scripts/ledger_cli.py status --active` 或 `python scripts/ledger_cli.py status --id <ID>`（`< 700 B` 单屏摘要）；
   - 新立项入账 / 更新进展 / 止损结案：直接运行 `python scripts/ledger_cli.py register|update|stop ...`（内置 `.ledger.lock` 原子锁 + 无 BOM UTF-8 四表同步 + 自动跑 `lint_repo_hygiene.py`），**禁止任何执行对话用 `read_file` / `edit_file` 反复加载 `master_idea_ledger.json`、`MASTER_IDEA_LEDGER.md`、`IDEA_TAXONOMY_AND_AUDIT_INDEX.md`、`dashboard/idea_tags.json`**；
   - **共享工作树 Git 安全硬禁令**：多代理并发工作树内**严禁执行 `git add -A`、`git stash`、`git reset --hard`、`git checkout -- .`**，仅允许对本人负责的具体文件显式 `git add -- <files>`。
