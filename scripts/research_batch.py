@@ -204,6 +204,7 @@ def advance(row, cfg, folder):
         if (token not in cfg.authorize or saved.get("token") != token or
                 saved["decision"] != "WRITE_CANDIDATE" or card(data)["decision"] != saved["decision"]):
             raise ValueError("no matching candidate and user authorization")
+        preflight(data, final=True)
         receipt = folder / f"{cfg.scope}.json"
         if receipt.exists():
             return dict(id=iid, action="ALREADY_DELIVERED", scope=cfg.scope)
@@ -212,7 +213,7 @@ def advance(row, cfg, folder):
     # Completed stages are frozen. Imported observations belong in read-only review.
     if any(field in row for field in ("probe", "pilot", "result", "checks")):
         raise ValueError("use review for existing results, not explore")
-    for field in FIELDS:
+    for field in ("topic", *FIELDS):
         if field in row:
             if field in data and data[field] != row[field]:
                 raise ValueError(f"changed {field}: use a new version")
@@ -243,6 +244,8 @@ def advance(row, cfg, folder):
                 return finish("确认阶段剩余预算未核实或不足")
             # Only sanitized pre-confirmation inputs go to the independent reviewers.
             before = {k: data[k] for k in ("id", "version", "brief", "plan", "probe", "pilot")}
+            if "topic" in data:
+                before["topic"] = data["topic"]
             review_id = digest(before)
             packet = folder / "evidence.json"
             if not packet.exists():
@@ -320,6 +323,8 @@ def route(row, cfg):
     if not TOKEN.fullmatch(iid) or iid != iid.upper() or not TOKEN.fullmatch(version):
         raise ValueError("expected uppercase id and safe version")
     folder = cfg.state / iid / version
+    if not folder.resolve().is_relative_to(cfg.state.resolve()):
+        raise ValueError("unsafe state directory")
     if cfg.mode == "explore":
         folder.mkdir(parents=True, exist_ok=True)
     with queue._state_lock(folder / "item.json"):

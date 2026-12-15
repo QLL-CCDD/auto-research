@@ -22,8 +22,8 @@ python -X utf8 scripts/research_batch.py explore ideas.jsonl --state _scratch/ba
 最小探索输入。ID 使用大写字母、数字、下划线和连字符。单批每个 ID 只留一个版本。
 
 ~~~jsonl
-{"id":"EX-01","version":"v1"}
-{"id":"EX-02","version":"v1"}
+{"id":"EX-01","version":"v1","topic":"接触切换时延，先查补偿控制能否解决"}
+{"id":"EX-02","version":"v1","topic":"跨任务代理误差，先查最简单校准基线"}
 ~~~
 
 由已有探索线根据受托任务建立每题输入，也可带上已核查的 `brief` 与 `plan`。只给 ID 时，执行 Agent 从当前探索上下文或已登记课题读取任务。新题应先写清方向与近邻，禁止让代理凭 ID 猜实验。
@@ -60,5 +60,5 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 - G1 每个声明角色都要有独立原始键。常规键按 `_pct`、`_pp` 等识别，其他键在 `json_units` 逐角色声明真实单位，并在 `unit` 声明展示单位。支持 pct、fraction、pp、count、correlation、scalar，不自动猜测换算。确认实验生成的清单应显式设置 unit。
 - G37 固定上限默认 0.04。条件与全样本各自使用二项精确 95% 区间，退化按未检出计入全样本。仅为受测格的边际判断。预先指定会破坏代理关系的 `bad_order`，检出下界默认至少 0.8。旧的 `g37_twin_positive_control_ok` 只代表误拒检查，联合放行用 `g37_release_ok`。使用确定性回调或自行隔离随机流，确认置换确实代表坏代理。
-- G38 使用面板列表或 tables/panels/rows/tasks 嵌套结构。只有显式 defaults 下传。每行需 source_arxiv_id、source_table_or_fig、extracted_metric_col、is_authors_primary_method、n_real_provenance、n_real、n_proxy_rollouts、omitted_sibling_cols、truth_group。非主列限 use=diagnostic。试次为正整数，省略列列为数组。可给 truth_vector 核对共享关系。缺失预算或历史非结构化表须核实后再升级，不填虚构值。结构检查不能替代一手原文核实。
+- G38 使用面板列表或 tables/panels/rows/tasks 嵌套结构。只有显式 defaults 下传。每行需 source_arxiv_id、source_table_or_fig、extracted_metric_col、is_authors_primary_method、n_real_provenance、n_real、n_proxy_rollouts、omitted_sibling_cols、truth_group。非主列限 use=diagnostic。试次为正整数，省略的列用数组表示。可给 truth_vector 核对共享关系。缺失预算或历史非结构化表须核实后再升级，不填虚构值。结构检查不能替代一手原文核实。
 - 仓内入口是 `scripts/offline_queue/`，办公机的外置同名脚本、远端 GPU runner、常驻指令及任务适配器需一起升级。先用临时状态和模拟任务验证再启用，旧版写入者与新版不可混用。脚本只约束经过这些入口的调用，不拦截任意 shell、历史一次性派单脚本或直接调用第三方 SDK。不要在生产队列上做回放。

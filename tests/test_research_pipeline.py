@@ -295,6 +295,27 @@ class Tests(unittest.TestCase):
             batch.route(row, self.cfg)
         self.assertFalse(queue.REVIEW_QUEUE_FILE.exists())
 
+    def test_batch_authorized_subset(self):
+        self.make_experiment()
+        cfg = self.cfg
+        cfg.mode, cfg.scope = "write", "outline"
+        for iid in ("A", "B", "C"):
+            data = fixture(iid)
+            token = f"{iid}@{batch.digest(data)}"
+            store(cfg.state / iid / "v1/work.json", data)
+            store(cfg.state / iid / "v1/card.json", dict(batch.card(data), token=token))
+            if iid != "C":
+                cfg.authorize.append(token)
+        for iid in ("A", "B"):
+            event = batch.route(dict(id=iid, version="v1"), cfg)
+            self.assertEqual(event["action"], "WAIT_OUTLINE")
+        with self.assertRaises(ValueError):
+            batch.route(dict(id="C", version="v1"), cfg)
+        self.assertEqual(len(list(self.tmp.rglob("outline.request.json"))), 2)
+        store(self.tmp / "experiments/mock/value.json", dict(delta_pp=12))
+        with self.assertRaisesRegex(ValueError, "G1"):
+            batch.route(dict(id="A", version="v1"), cfg)
+
     def test_full_review_receipt(self):
         # No actual manuscript or evaluator. A fixture byte string binds the CLI token.
         folder = self.tmp / "experiments/demo"
