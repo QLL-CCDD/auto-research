@@ -592,6 +592,155 @@ DEFAULT_NV_LANES = [
     ("NV5", "nv5", "4f078477-ceca-4bde-97e5-7bca2e753dd8"),
 ]
 NV_LANES_FILE = STATE_DIR / "nv_lanes.json"
+REVIEW_QUEUE_FILE = STATE_DIR / "review_queue.json"
+
+
+def _scan_undelivered_for_cid(brain_dir: Path, cid: str, now: float) -> dict:
+    """扫描指定会话 brain/<cid>/.system_generated/messages/undelivered/ 积压未投递消息（精准识别重启后 unloaded 掉线窗口）。"""
+    if not cid or not re.match(r"^[0-9a-fA-F-]{32,40}$", cid):
+        return {"count": 0, "oldest_min": 0.0, "conv_idle_min": 0.0, "items": []}
+    cdir = brain_dir / cid
+    tp = cdir / ".system_generated" / "logs" / "transcript.jsonl"
+    conv_idle = (now - tp.stat().st_mtime) / 60.0 if tp.is_file() else -1.0
+    udir = cdir / ".system_generated" / "messages" / "undelivered"
+    if not udir.is_dir():
+        return {"count": 0, "oldest_min": 0.0, "conv_idle_min": conv_idle, "items": []}
+    ufiles = sorted(udir.glob("*"), key=lambda p: p.stat().st_mtime)
+    if not ufiles:
+        return {"count": 0, "oldest_min": 0.0, "conv_idle_min": conv_idle, "items": []}
+    oldest_min = max(0.0, (now - ufiles[0].stat().st_mtime) / 60.0)
+    items = []
+    mdir = cdir / ".system_generated" / "messages"
+    for uf in ufiles:
+        mf = mdir / f"{uf.name}.json"
+        sender, ts, body = "unknown", "", ""
+        if mf.is_file():
+            try:
+                d = json.loads(mf.read_text(encoding="utf-8", errors="replace"))
+                sender = str(d.get("sender") or "unknown")
+                ts = str(d.get("timestamp") or d.get("created_at") or "")
+                body = str(d.get("content") or d.get("message") or "")
+            except Exception:
+                pass
+        items.append({
+            "msg_id": uf.name,
+            "age_min": round(max(0.0, (now - uf.stat().st_mtime) / 60.0), 1),
+            "sender": sender,
+            "timestamp": ts,
+            "preview": body.replace("\n", " ")[:140],
+            "body": body,
+        })
+    return {"count": len(items), "oldest_min": round(oldest_min, 1), "conv_idle_min": round(conv_idle, 1), "items": items}
+
+
+def manage_review_queue(
+    action: str,
+    idea_id: str = "",
+    role: str = "auditor",
+    sender_cid: str = "",
+    exp_dir: str = "",
+    verdict: str = "",
+    note: str = "",
+    show_all: bool = False,
+) -> int:
+    """持久化跨窗待审/待交接登记簿（防止独立初审官或主攻总控窗口掉线换窗导致 send_message 未读丢单）。"""
+    now_iso = time.strftime("%Y-%m-%d %H:%M CST")
+    data: dict = {"updated_at": now_iso, "items": []}
+    if REVIEW_QUEUE_FILE.is_file():
+        try:
+            loaded = json.loads(REVIEW_QUEUE_FILE.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("items"), list):
+                data = loaded
+        except Exception:
+            pass
+    items: list[dict] = data.setdefault("items", [])
+    role_norm = (role or "auditor").strip().lower()
+    iid = idea_id.strip().upper()
+
+    if action == "enqueue":
+        if not iid:
+            print("ERROR: --enqueue-review requires <IDEA_ID>", file=sys.stderr)
+            return 2
+        rec = next((x for x in items if x.get("idea_id") == iid and x.get("role") == role_norm), None)
+        if rec:
+            rec["status"] = "PENDING"
+            if sender_cid:
+                rec["sender_cid"] = sender_cid.strip()
+            if exp_dir:
+                rec["exp_dir"] = exp_dir.strip()
+            if note:
+                rec["note"] = note.strip()
+            rec["updated_at"] = now_iso
+        else:
+            items.append({
+                "idea_id": iid,
+                "role": role_norm,
+                "status": "PENDING",
+                "sender_cid": sender_cid.strip(),
+                "exp_dir": exp_dir.strip(),
+                "note": note.strip(),
+                "submitted_at": now_iso,
+                "updated_at": now_iso,
+                "verdict": "",
+            })
+        data["updated_at"] = now_iso
+        _atomic_write_json(REVIEW_QUEUE_FILE, data)
+        print(f"REVIEW_ENQUEUED idea_id={iid} role={role_norm} sender={sender_cid or '-'} dir={exp_dir or '-'}")
+        return 0
+
+    if action == "resolve":
+        if not iid:
+            print("ERROR: --resolve-review requires <IDEA_ID>", file=sys.stderr)
+            return 2
+        matched = [x for x in items if x.get("idea_id") == iid and (not role or x.get("role") == role_norm)]
+        if not matched:
+            items.append({
+                "idea_id": iid,
+                "role": role_norm,
+                "status": "RESOLVED",
+                "sender_cid": sender_cid.strip(),
+                "exp_dir": exp_dir.strip(),
+                "note": note.strip(),
+                "submitted_at": now_iso,
+                "updated_at": now_iso,
+                "verdict": verdict.strip() or "DONE",
+            })
+        else:
+            for rec in matched:
+                rec["status"] = "RESOLVED"
+                rec["verdict"] = verdict.strip() or "DONE"
+                if note:
+                    rec["note"] = note.strip()
+                rec["updated_at"] = now_iso
+        data["updated_at"] = now_iso
+        _atomic_write_json(REVIEW_QUEUE_FILE, data)
+        print(f"REVIEW_RESOLVED idea_id={iid} role={role_norm} verdict={verdict or 'DONE'}")
+        return 0
+
+    # list
+    filt = [
+        x for x in items
+        if (show_all or x.get("status") == "PENDING")
+        and (not role or role == "all" or x.get("role") == role_norm)
+    ]
+    print(f"REVIEW_QUEUE total_shown={len(filt)} (pending_total={sum(1 for x in items if x.get('status')=='PENDING')}):")
+    for x in filt:
+        print(
+            f"  [{x.get('status','?'):<8}] role={x.get('role','?'):<10} id={x.get('idea_id','?'):<8} "
+            f"sender={x.get('sender_cid','-')[:36]} dir={x.get('exp_dir','-')} "
+            f"at={x.get('updated_at','-')} verdict={x.get('verdict') or '-'} | {x.get('note','')[:90]}"
+        )
+    return 0
+
+
+def inspect_undelivered_cli(cid: str) -> int:
+    brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
+    info = _scan_undelivered_for_cid(brain_dir, cid.strip(), time.time())
+    print(f"UNDELIVERED_INSPECT cid={cid.strip()} count={info['count']} oldest_min={info['oldest_min']} conv_idle_min={info['conv_idle_min']}")
+    for idx, it in enumerate(info["items"], 1):
+        print(f"\n--- [{idx}/{info['count']}] msg={it['msg_id']} age={it['age_min']}m sender={it['sender']} ts={it['timestamp']} ---")
+        print(it["body"][:2500])
+    return 0
 
 
 def load_nv_lanes() -> list[tuple[str, str, str]]:
@@ -774,6 +923,40 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
         )
     else:
         print(f"NUDGE_REQUIRED count=0 (all {len(lanes)} active NV lanes running or within {stall_mins:.0f}m window)")
+
+    # 4) Undelivered inbox check across governance hubs & active lanes (detects unloaded/offline windows!)
+    undeliv_alerts: list[str] = []
+    check_targets = [
+        ("HUB:repo_manager", repo_mgr_id),
+        ("HUB:lead_controller", lead_id),
+        ("HUB:cold_water_auditor", auditor_id),
+    ] + [(f"LANE:{nm}", c) for nm, _, c in lanes]
+    for role_label, tcid in check_targets:
+        uinfo = _scan_undelivered_for_cid(brain_dir, tcid, now)
+        if uinfo["count"] > 0 and uinfo["oldest_min"] >= 5.0:
+            senders = sorted({it["sender"][:8] for it in uinfo["items"]})
+            print(
+                f"  [UNDELIVERED_ALERT] {role_label} ({tcid}) | undelivered={uinfo['count']} "
+                f"oldest={uinfo['oldest_min']:.1f}m conv_idle={uinfo['conv_idle_min']:.1f}m | senders={','.join(senders)}"
+            )
+            undeliv_alerts.append(f"{role_label}({tcid[:8]}:{uinfo['count']}msgs/{uinfo['oldest_min']:.0f}m)")
+    if undeliv_alerts:
+        print(
+            f"UNDELIVERED_ALERT_REQUIRED count={len(undeliv_alerts)} targets={' '.join(undeliv_alerts)} "
+            "(WARNING: unloaded top-level conversations do NOT self-wake on send_message! Report to user to click/open or replace hub)"
+        )
+    else:
+        print("UNDELIVERED_ALERT_REQUIRED count=0 (all hub & active-lane inboxes delivered)")
+
+    if REVIEW_QUEUE_FILE.is_file():
+        try:
+            rq = json.loads(REVIEW_QUEUE_FILE.read_text(encoding="utf-8"))
+            pend = [x for x in rq.get("items", []) if x.get("status") == "PENDING"]
+            if pend:
+                summary = ", ".join(f"{x.get('role')}:{x.get('idea_id')}" for x in pend)
+                print(f"PENDING_REVIEW_QUEUE count={len(pend)} items=[{summary}]")
+        except Exception:
+            pass
     return 0
 
 
@@ -877,8 +1060,17 @@ def main() -> int:
     p.add_argument("--check-nv-stalls", action="store_true", help="巡检 NV1–NV5 是否存在无在跑作业且停滞超时的战线")
     p.add_argument("--enroll-lane", default="", help="原子注册新自动探索战线名称（如 NV9 / NV3-2.0）至 nv_lanes.json，需配合 --cid")
     p.add_argument("--retire-lane", default="", help="原子退役战线名称或 conversationId（置 active=false）")
-    p.add_argument("--cid", default="", help="配合 --enroll-lane 传入当前对话的 Conversation ID")
+    p.add_argument("--cid", default="", help="配合 --enroll-lane / --enqueue-review 传入对话 Conversation ID")
     p.add_argument("--track", default="", help="配合 --enroll-lane 传入赛道简述")
+    p.add_argument("--inspect-undelivered", default="", help="读取指定掉线会话未投递收件箱（messages/undelivered）全文以便新窗口无损接棒")
+    p.add_argument("--enqueue-review", default="", help="持久化登记待初审/待总控交接课题 ID（防审查/总控窗口掉线丢单）")
+    p.add_argument("--resolve-review", default="", help="初审官或总控结单销账课题 ID")
+    p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
+    p.add_argument("--role", default="all", help="配合 --enqueue-review/--resolve-review/--list-reviews 指定 auditor|controller|all")
+    p.add_argument("--dir", default="", help="配合 --enqueue-review 传入实验目录路径（如 experiments/nv5_08_rh_gasp）")
+    p.add_argument("--verdict", default="", help="配合 --resolve-review 传入裁决结果（如 PASS / MIRAGE_DETECTED / ACCEPTED）")
+    p.add_argument("--note", default="", help="配合 --enqueue-review / --resolve-review 传入简注")
+    p.add_argument("--all", action="store_true", help="配合 --list-reviews 显示含已结单的全部记录")
     p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 <3.5s 并行汇总全池算力、看板、台账与战线停滞")
     p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls / --full-patrol 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
@@ -899,6 +1091,20 @@ def main() -> int:
 
     if args.retire_lane:
         return enroll_nv_lane(args.retire_lane, args.cid or args.retire_lane, retire=True)
+
+    if args.inspect_undelivered:
+        return inspect_undelivered_cli(args.inspect_undelivered)
+
+    if args.enqueue_review:
+        role_eff = "auditor" if args.role == "all" else args.role
+        return manage_review_queue("enqueue", idea_id=args.enqueue_review, role=role_eff, sender_cid=args.cid, exp_dir=args.dir, note=args.note)
+
+    if args.resolve_review:
+        role_eff = "" if args.role == "all" else args.role
+        return manage_review_queue("resolve", idea_id=args.resolve_review, role=role_eff, sender_cid=args.cid, exp_dir=args.dir, verdict=args.verdict, note=args.note)
+
+    if args.list_reviews:
+        return manage_review_queue("list", role=args.role, show_all=bool(args.all))
 
     if args.full_patrol:
         return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh))
