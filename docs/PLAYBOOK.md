@@ -321,6 +321,8 @@ Stage 3: 跨基准扩展（标准 3D 具身仿真 / 真实机器人数据 / 开�
 
 ## 14. v4.0 红队审计后的管线重构（2026-12-13 生效，最高优先级）
 
+**入口与退出规则（优先于旧例）**　[实验结果审核](RESULT_REVIEW.md)适用于新探索、返工和外部来件。自动探索止于独立核验并交付[结果卡](RESULT_CARD.md)，再切下一题。仅调研、仅评估按请求止步。只有用户明确指定课题并要求写稿才转写作，实验达标、名额、队列裁决均不触发。§14.7 的 Figure 1 指待证现象，实验阶段只留原始记录和必要诊断。
+
 > **为什么要改**：2026-12-13 两路互不共享上下文的红队审计，对 6 篇 ICML 2027 候选给出几乎一致的结论：**每篇都有一击致命的硬伤**。4 篇 Main 各有一篇 2026 年已公开、未引用的直接撞车；论文写的方法和代码跑的不一样；挑样、隐藏对自己不利的条件；错误定理；伪独立样本。旧管线的 §8“悬崖反差先查设置”、Veto 2“去壳查重”其实早就写了，但**全是建议、没有强制，也没有独立复核**。v4.0 的核心是把它们变成**机器可查 + 独立红队把关**。
 >
 > 审计记录：[A](audits/2026-12-13_icml2027_red_team_report.md) · [B](audits/2026-12-13_icml2027_red_team_report_b.md) · [交叉分析](audits/2026-12-13_icml2027_cross_analysis.md) · [A 原始子审计](audits/2026-12-13_icml2027_raw_A/) ｜ 复盘：[`FALSIFICATION_LESSONS.md` FALS-32~35](FALSIFICATION_LESSONS.md)
@@ -381,13 +383,13 @@ python scripts/lint_repo_hygiene.py                   # 仓库卫生 + Check 9/1
 2. **封版前清单**：G1–G36 全过；`audit_preflight.py` 0 ERROR；`lint --strict` 通过；`novelty_audit_log.json` stage=freeze 且 ≤14 天；120 DPI 逐页视觉检查完成（G26）。
 3. **撤稿稿件**：撤稿目录写 `STOP_NOTE.md`（第一行带 `[SAC 审计状态声明`，lint Check 9），被审计版本 PDF 留在 `audit_snapshot_vault` 字节冻结，作为审计证据。
 
-### 14.5 当前 VLA/流场与评测组合（2026-12-13 PR #4 双路外部法医审计校准后）
+### 14.5 历史组合（2026-12-13 PR #4 快照，状态看 ledger_cli，旧下一步不派工）
 
 | ID | 状态 | 下一步 |
 |---|---|---|
 | `W2-07` | `L3_REWORK` · 🟡 `SALVAGE_TO_ROBOTICS`（附升回 `KEEP_MAIN` 三硬条件） | `P110` (`max_steps=200`) 过关；新捕 `2611.26627` 与 `2609.34599`/`2611.39685` 三面合围，必须先修 `Span25 150.8×` 步长饥饿、`.sh` `200` 步/`80` 轮及补 `2611.26627` 块输出加性转向 RL 对照臂，默认主推 `RSS / CoRL / IROS 2027` |
 | `W2-14` | `L1_STAGED` · 🟢 `CONDITIONAL KEEP_MAIN` | `w(t)z+(1-w(t))sg(z)` 查重边界干净；代码与 `novelty_audit_log.json` 必须入库追踪，在真 3D 分辨区闭环同场击败 `lr_enc=0.1x/0.3x`、`Frozen/KI`、编码器 `Min-SNR`、`LCF` 与反向 `1-w(t)` `>= +3 pp` 方可进 Tier-2 |
-| `BENCH-01` ⊕ `BENCH-04` | `L3_REWORK` · 合并为唯一 ICML Position | `Gate P1 + P2 (P113)` 零缺陷数据就绪，按指导书合成唯一 Position 终稿并送双独立红队 + `P-Accept` |
+| `BENCH-01` ⊕ `BENCH-04` | `L3_REWORK` | [复审 #6](https://github.com/QLL-CCDD/auto-research/pull/6)发现校准反例。通用认证主张停止，改题须重新评估。 |
 | 其余 33 项 VLA/流场题 | 🔴 `CONFIRMED_DEAD`（含 `FALS-31` 降为未证实） | 全员确认无误杀（`MISKILLED_BY_BUG = 0`），不再投入算力；新增去 VLA/BC/流场赛道由 `NV1~NV5` 推进 |
 
 ### 14.6 给所有执行 agent 的六条底线

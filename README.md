@@ -1,5 +1,7 @@
 # auto-research
 
+**默认自动调研与实验，交付结果卡后切下一题。** 收到已有实验结果时，只评估预期差距、最强质疑和写作价值。用户明确指定课题并要求写稿才进入论文流程。[执行规则、选题与管线改进](docs/RESULT_REVIEW.md) · [可复制结果卡](docs/RESULT_CARD.md)
+
 > **🧨 v4.0 红队审计与反虚高科研治理（2026-12-13 生效 · 最高优先级）**：
 > - 全仓 59 条课题唯一事实源见 [**`docs/MASTER_IDEA_LEDGER.md`**](docs/MASTER_IDEA_LEDGER.md) 与 [`docs/ideas/master_idea_ledger.json`](docs/ideas/master_idea_ledger.json)。
 > - 针对“爆炸提升（如 `12%→92%`）默认找 bug、严禁致残基线衬托、已刷爆饱和榜单（`≥85%`）不作突破证据、严禁人造退化造题、局部结论严守实测边界及强制置顶《冷水四问披露表》”的硬性规范，详见 [**`docs/PLAYBOOK.md`（§14）**](docs/PLAYBOOK.md)、[**`docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md`**](docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md) 与 [**`docs/RED_TEAM_AUDIT_GATES.md`**](docs/RED_TEAM_AUDIT_GATES.md)。

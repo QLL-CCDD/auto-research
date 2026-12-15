@@ -10,7 +10,8 @@
 |---|---|---|
 | 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.7 万篇顶会录用库）、G22、G36（arXiv API 标题+任务域强核验）、G38（公开表一手 `.tex` 溯源）、G40（语料组合指纹查重） | 立项 agent + 1 个独立检索 agent |
 | 上卡前（Gate-A 代码审） | G1、G2、G5、G6、G8、G20、G21、G33（Adam 单位 RMS 步长同构）、G34（`.sh`↔`.py` 参数一致与首轮步长护栏）、G35（源码入库）、G37（统计检验双侧有限样本正对照） + `scripts/audit_preflight.py <dir>` 无 ERROR | 写代码的 agent 自查 + 审码 agent |
-| 出结果后、写稿前 | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`）、G35（负结果入 `FALS` 前必过 `G20` 排雷）、G39（独立数据单元分母）、G41（排版反粘连与全表单元格解析） | 实验 agent，再由另一个 agent 复核 |
+| 出结果后（自动探索终点） | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`）、G35（负结果入 `FALS` 前必过 `G20` 排雷）、G39（独立数据单元分母）。按[结果审核](RESULT_REVIEW.md)复算并交卡，未核标明原因 | 实验 agent，再由另一个 agent 复核 |
+| 用户点名要求写稿后 | [写作指南](PAPER_WRITING_AND_SEALING_GUIDE.md)及 G41（排版反粘连与全表单元格解析）。复用原始数据，论文新增数字也要核验 | 写作与复核分离 |
 | 封版前 | 全部 G1–G41；G14/G40 重查（stage=freeze）；G17 独立红队验真（含拆一手 `.tex`） → G31/G40 `P-Accept` 同赛道锚定盲审验站位 | **不共享上下文**的红队 agent（≥2 路）+ 离线盲审插件 |
 | 截稿前 14 天内 | G14 再查（stage=pre_deadline）、G13、G16 | 红队 agent |
 
