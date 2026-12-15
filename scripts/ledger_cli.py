@@ -212,7 +212,7 @@ def _sync_master_md(idea: dict) -> None:
     _atomic_write_text(LEDGER_MD, "\n".join(lines) + "\n")
 
 
-def _sync_taxonomy_sec2(ledger: dict, tags: dict) -> None:
+def _sync_taxonomy_sec2(ledger: dict, tags: dict, *, note_category="", category_note="") -> None:
     """根据权威 JSON 重建 IDEA_TAXONOMY_AND_AUDIT_INDEX.md 第二节 7 大方向分布表的计数与反引号 ID 列表。"""
     md_text = TAXONOMY_MD.read_text(encoding="utf-8")
     if "## 二、" not in md_text or "## 三、" not in md_text:
@@ -264,6 +264,8 @@ def _sync_taxonomy_sec2(ledger: dict, tags: dict) -> None:
         if matched_cat is not None:
             parts = [p.strip() for p in stripped.strip("|").split("|")]
             note_col = parts[6] if len(parts) >= 7 else "保持 PLAYBOOK v4.0 门禁纳管。"
+            if matched_cat == note_category and category_note:
+                note_col = category_note
             buckets = by_cat[matched_cat]
             cat_total = sum(len(v) for v in buckets.values())
             label = TAG_TO_LABEL[matched_cat]
@@ -456,7 +458,8 @@ def cmd_update(args: argparse.Namespace) -> int:
         ledger = json.loads(LEDGER_JSON.read_text(encoding="utf-8"))
         tags = json.loads(TAGS_JSON.read_text(encoding="utf-8"))
         _check_no_banned_terms(
-            ledger, args.verdict, args.live_status, args.metrics, args.latest_metrics, args.flags, args.fix
+            ledger, args.verdict, args.live_status, args.metrics, args.latest_metrics, args.flags, args.fix,
+            args.category_note
         )
 
         idea_obj = next((x for x in ledger["ideas"] if x["id"] == iid), None)
@@ -537,7 +540,8 @@ def cmd_update(args: argparse.Namespace) -> int:
         _atomic_write_json(LEDGER_JSON, ledger)
         _atomic_write_json(TAGS_JSON, tags)
         _sync_master_md(idea_obj)
-        _sync_taxonomy_sec2(ledger, tags)
+        _sync_taxonomy_sec2(ledger, tags, note_category=t_entry.get("primary"),
+                            category_note=_clean_cell(args.category_note))
         if _tier_bucket(idea_obj.get("evidence_level", "")) == "L0":
             _sync_eliminated_digest(ledger, tags)
 
@@ -827,6 +831,7 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--fix", default="")
     pu.add_argument("--budget", default="")
     pu.add_argument("--venue", default="")
+    pu.add_argument("--category-note", default="", help="同步更新本题主分类的整格备注，省略则保留原文")
     pu.add_argument("--add-artifact", default="")
     pu.add_argument("--failure-code", default="")
     pu.add_argument("--unseal", action="store_true", help="解封 L5 条目：当等级离开 L5* 时自动从 sealed_vault 移除")
