@@ -856,7 +856,16 @@ def run_batch_orchestrator(
             row = row_by_key[k]
             explore_in = {f: row[f] for f in ("id", "version", "topic", "brief", "plan") if f in row}
             try:
-                ev = batch.route(explore_in, cfg)
+                try:
+                    ev = batch.route(explore_in, cfg)
+                except ValueError as exc:
+                    if "use a new version" not in str(exc) or not (fdir_of(k) / "work.json").is_file():
+                        raise
+                    # The input changed under a running item: ignore the change, keep in-flight work and its slot.
+                    note = {"key": k, "error": str(exc)}
+                    if note not in bledger.setdefault("input_conflicts", []):
+                        bledger["input_conflicts"].append(note)
+                    ev = batch.route({"id": row["id"], "version": row["version"]}, cfg)
             except Exception as exc:
                 isolate(k, str(exc))
                 return None
@@ -1266,6 +1275,7 @@ STAGE_BRIEF = {
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
     "probe": _BRIEF_HEAD + (
         "- 先跑 Stage-0a（Oracle + 2 个对口强基线，`tier1_harness.evaluate_gate0_probe`），再同 seed 跑 Ours+1 消融\n"
+        "- 若用 `run_remote_experiment.py` 派首次探针，传 `--stage probe`（此时还没有结果清单）\n"
         "- 探针不过：只交 `probe`，不开 Tier-1。过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
     "confirm": _BRIEF_HEAD + (
         "- 只在留出集跑确认实验（Tier-2），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
@@ -1285,25 +1295,40 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[st
     ledger_p = state_dir / "batch_ledger.json"
     isolated = {e.get("key") for e in json.loads(ledger_p.read_text(encoding="utf-8")).get("isolated_errors", [])} \
         if ledger_p.is_file() else set()
+    granted: set[tuple[str, str, str]] = set()
+    grants_p = state_dir / "write_grants.jsonl"
+    if grants_p.is_file():
+        for line in grants_p.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                g = json.loads(line)
+                card_p = state_dir / g["id"] / g["version"] / "card.json"
+                if card_p.is_file() and json.loads(card_p.read_text(encoding="utf-8")).get("token") == g.get("token"):
+                    granted.add((g["id"], g["version"], g["scope"]))
 
     if state_dir.is_dir():
         for idir in sorted(state_dir.iterdir()):
             if not idir.is_dir() or idir.name in ("review_outbox", "subagent_briefs", "_sim_queue"):
                 continue
             for vdir in sorted(idir.iterdir()):
-                if not vdir.is_dir() or (vdir / "card.json").is_file():
+                if not vdir.is_dir():
                     continue
                 if f"{idir.name}@{vdir.name}" in isolated:
                     continue
-                for stage in (*batch.STAGES, "outline", "draft", "revise"):
+                # Research stages run until the card; writing stages only exist with a recorded user grant.
+                stages = [st for st in ("outline", "draft", "revise") if (idir.name, vdir.name, st) in granted] \
+                    if (vdir / "card.json").is_file() else list(batch.STAGES)
+                for stage in stages:
                     req_p = vdir / f"{stage}.request.json"
                     rec_p = vdir / f"{stage}.json"
                     claim_p = vdir / f"{stage}.claim.json"
                     if not req_p.is_file() or rec_p.is_file() or claim_p.is_file():
                         continue  # a claim means some executor already has it: never hand it out twice
-                    req_obj = json.loads(req_p.read_text(encoding="utf-8"))
-                    atomic_write_json(claim_p, {"key": req_obj.get("key"), "stage": stage, "status": "DISPATCHED",
-                                                "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+                    with queue._state_lock(vdir / f"{stage}.claim"):  # same lock the driver path uses
+                        if rec_p.is_file() or claim_p.is_file():
+                            continue
+                        req_obj = json.loads(req_p.read_text(encoding="utf-8"))
+                        atomic_write_json(claim_p, {"key": req_obj.get("key"), "stage": stage, "status": "DISPATCHED",
+                                                    "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
                     iid = idir.name
                     ver = vdir.name
                     brief_md = briefs_dir / f"{iid}_{ver}_{stage}.md"

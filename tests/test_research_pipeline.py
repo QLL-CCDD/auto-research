@@ -692,6 +692,12 @@ class Tests(unittest.TestCase):
         run("reduced", [A, B])
         out = run("reduced", [B])
         self.assertEqual(sorted(w["id"] for w in out["waiting"]), ["A", "B"])
+        # Changing a running item's input keeps the item and its slot; the change is reported, not applied.
+        run("changed", [A])
+        out = run("changed", [dict(A, topic="alpha changed")])
+        self.assertEqual([w["id"] for w in out["waiting"]], ["A"])
+        self.assertEqual(out["isolated_errors"], [])
+        self.assertEqual(len(out["ledger"]["input_conflicts"]), 1)
         # Two versions of one ID in one batch are reported, not chosen by input order.
         for rows in ([A, dict(A, version="v2")], [dict(A, version="v2"), A]):
             kept, dropped = consumer.deduplicate_candidates(rows, repo_root=self.tmp)
@@ -743,6 +749,10 @@ class Tests(unittest.TestCase):
             queue.manage_review_queue("enqueue", "UNRELATED", "auditor", version="LIVE001", exp_dir=str(self.tmp / "elsewhere"))
         first = consumer.emit_next_actions(sdir, qdir)
         self.assertEqual([a["type"] for a in first["actions"]], ["SUBAGENT_STAGE"])
+        self.assertEqual(consumer.emit_next_actions(sdir, qdir)["actions"], [])
+        # A bare writing request without a recorded grant is never handed to an agent.
+        store(sdir / "STALE/v1/card.json", {"decision": "WRITE_CANDIDATE", "token": "STALE@x"})
+        store(sdir / "STALE/v1/draft.request.json", {"action": "draft", "key": "STALE@x:draft", "item": {}})
         self.assertEqual(consumer.emit_next_actions(sdir, qdir)["actions"], [])
         # Inputs cannot grow after the scope request: the request key would no longer match.
         with self.assertRaisesRegex(ValueError, "new version"):
