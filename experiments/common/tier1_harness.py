@@ -941,10 +941,19 @@ def _self_test() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Auto-Research 公共统计评测底座 & 大型结果 JSON 单屏摘要器")
-    ap.add_argument("--self-test", action="store_true", help="运行内置统计、G27 与 G33 单位 RMS 自检")
+    ap.add_argument("--self-test", action="store_true", help="运行内置统计、G27、G33 与 G37 底座自检")
+    ap.add_argument("--api", action="store_true", help="0-Token 速查全部底座函数精确签名与门禁 JSON 最小模板（免整读 >30KB 源码）")
     ap.add_argument("--summarize", default="", help="传入任意 results/*.json 路径，输出无逐局数组污染的紧凑摘要")
     ap.add_argument("--max-depth", type=int, default=3, help="配合 --summarize 控制字典展开深度")
     args = ap.parse_args()
+    if args.api:
+        cheat = Path(__file__).resolve().parents[2] / "docs" / "API_CHEATSHEET.md"
+        if cheat.is_file():
+            print(cheat.read_text(encoding="utf-8").strip())
+        else:
+            print("Missing docs/API_CHEATSHEET.md", file=sys.stderr)
+            return 1
+        return 0
     if args.self_test:
         return _self_test()
     if args.summarize:

@@ -1258,6 +1258,67 @@ def write_selected_candidates(
     return {"grants": grant_records, "delivered": delivered}
 
 
+def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[str, Any]:
+    """Emit self-contained per-idea subagent briefs (`Model="inherit"`, TypeName="self") to prevent O(N^2) single-window bloat."""
+    state_dir = state_dir.resolve()
+    qdir = (queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve())
+    briefs_dir = state_dir / "subagent_briefs"
+    briefs_dir.mkdir(parents=True, exist_ok=True)
+    actions: list[dict[str, Any]] = []
+
+    if state_dir.is_dir():
+        for idir in sorted(state_dir.iterdir()):
+            if not idir.is_dir() or idir.name in ("review_outbox", "subagent_briefs"):
+                continue
+            for vdir in sorted(idir.iterdir()):
+                if not vdir.is_dir() or (vdir / "card.json").is_file():
+                    continue
+                for stage in (*batch.FIELDS, "outline", "draft", "revise"):
+                    req_p = vdir / f"{stage}.request.json"
+                    rec_p = vdir / f"{stage}.json"
+                    if not req_p.is_file() or rec_p.is_file():
+                        continue
+                    req_obj = json.loads(req_p.read_text(encoding="utf-8"))
+                    iid = idir.name
+                    ver = vdir.name
+                    mode_req = "write" if stage in ("outline", "draft", "revise") else "explore"
+                    brief_md = briefs_dir / f"{iid}_{ver}_{stage}.md"
+                    prompt_txt = (
+                        f"# 单题隔离执行简报 · {iid}@{ver} [{stage}]\n"
+                        f"- 派发方式：`invoke_subagent(TypeName=\"self\", Model=\"inherit\", Role=\"{iid} {stage} Executor\", Prompt=<本简报>)`（严禁降级模型）\n"
+                        f"- 请求文件：`{req_p}`（幂等 key=`{req_obj.get('key')}`）\n"
+                        f"- 交付目标：完成后以无 BOM UTF-8 原子写入回执 `{rec_p}` 并立即退出释放子代理上下文\n"
+                        f"- 省 Token 三件套：\n"
+                        f"  1) 查函数签名跑 `python -X utf8 experiments/common/tier1_harness.py --api`（禁整读 >30KB 工具源码）；\n"
+                        f"  2) Gate-0 探针直接复用 `experiments/common/stage0_3d_runners.py`（仅写 50-100 行核心机制）；\n"
+                        f"  3) 远端上卡收果单命令跑 `AUTO_RESEARCH_MODE={mode_req} python -X utf8 C:\\Users\\33539\\Desktop\\auto\\offline-queue\\run_remote_experiment.py ...`。\n"
+                    )
+                    atomic_write_text(brief_md, prompt_txt)
+                    actions.append({
+                        "type": "SUBAGENT_STAGE",
+                        "id": iid,
+                        "version": ver,
+                        "stage": stage,
+                        "subagent": {"TypeName": "self", "Model": "inherit", "Role": f"{iid} {stage} Executor"},
+                        "request_path": str(req_p),
+                        "receipt_path": str(rec_p),
+                        "brief_path": str(brief_md),
+                    })
+
+    rq_p = qdir / "review_queue.json"
+    if rq_p.is_file():
+        for item in queue._read_reviews(rq_p)["items"]:
+            if item["status"] == "PENDING":
+                actions.append({
+                    "type": "PENDING_DUAL_REVIEW",
+                    "id": item["idea_id"],
+                    "role": item["role"],
+                    "evidence_version": item["version"],
+                    "target_hub_cid": _read_hub_uuid(qdir, item["role"]),
+                })
+    return {"count": len(actions), "actions": actions}
+
+
 # ---------------------------------------------------------------------------
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
@@ -1302,7 +1363,15 @@ def main(argv: list[str] | None = None) -> int:
     pw.add_argument("--sim-spec", type=Path)
     pw.add_argument("--live-driver", type=Path)
 
+    pn = sub.add_parser("next-actions", help="导出当前待执行阶段的单题隔离 self 子代理简报（Model=inherit，防单窗多题上下文滚雪球）")
+    pn.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
+    pn.add_argument("--queue-dir", type=Path)
+
     args = p.parse_args(raw_argv)
+
+    if args.cmd == "next-actions":
+        print(json.dumps(emit_next_actions(args.state, args.queue_dir), ensure_ascii=False, indent=2))
+        return 0
 
     if args.cmd == "survey":
         rows = [json.loads(ln) for ln in args.input.read_text(encoding="utf-8").splitlines() if ln.strip()]

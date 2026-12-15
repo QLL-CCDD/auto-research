@@ -974,8 +974,29 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     return 0
 
 
-def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False) -> int:
-    """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（默认复用 <=75s 新鲜共享缓存，传 --force-refresh 时强制跳板刷新；消灭多命令裂变与异步 manage_task 轮询）。"""
+def _check_hub_context_watermarks(brain_dir: Path, threshold_kb: float = 600.0) -> list[str]:
+    warns: list[str] = []
+    for role_tag, fn in (
+        ("repo_manager", "repo_manager_id.txt"),
+        ("lead_controller", "lead_controller_id.txt"),
+        ("cold_water_auditor", "early_auditor_id.txt"),
+    ):
+        fp = STATE_DIR / fn
+        if not fp.is_file():
+            continue
+        cid = fp.read_text(encoding="utf-8", errors="ignore").strip()
+        if not cid:
+            continue
+        tf = brain_dir / cid / ".system_generated" / "logs" / "transcript_full.jsonl"
+        if tf.is_file():
+            kb = tf.stat().st_size / 1024.0
+            if kb >= threshold_kb:
+                warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={threshold_kb:.0f}KB)")
+    return warns
+
+
+def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact: bool = False) -> int:
+    """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（支持 --compact 无异常时 <350B 极简心跳 + 中枢上下文水位告警）。"""
     import concurrent.futures
     import io
     import urllib.request
@@ -1054,6 +1075,33 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False) -> int:
         res_hl = f_hl.result()
         res_stalls = f_st.result()
 
+    brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
+    rot_warns = _check_hub_context_watermarks(brain_dir, threshold_kb=600.0)
+    rot_line = (
+        f"HUB_ROTATION_RECOMMENDED count={len(rot_warns)} targets={' '.join(rot_warns)} (rotate to fresh window to avoid O(N^2) context tax)"
+        if rot_warns
+        else ""
+    )
+
+    if compact:
+        has_alert = (
+            "NUDGE_REQUIRED count=0" not in res_stalls
+            or "UNDELIVERED_ALERT_REQUIRED count=0" not in res_stalls
+            or "PENDING_REVIEW_QUEUE" in res_stalls
+            or "REVIEW_QUEUE_BLOCKED" in res_stalls
+            or "DASHBOARD_8768: HTTP 200" not in res_hl
+            or any(err_tok in (res_l40s + res_colab + res_gm + res_hl) for err_tok in ("L40S_ERR:", "COLAB_ERR:", "GPUMGR_ERR:", "LEDGER_ERR:"))
+            or bool(rot_warns)
+        )
+        if not has_alert:
+            l40s_head = res_l40s.splitlines()[0] if res_l40s else "L40S_OK"
+            gm_head = res_gm.splitlines()[0] if res_gm else "GPU_OK"
+            led_head = next((ln for ln in res_hl.splitlines() if ln.startswith("LEDGER_SUMMARY")), "LEDGER_OK")
+            print(f"PATROL_COMPACT_OK | {l40s_head}")
+            print(f"POOL | {gm_head} | colab_idle={'schedulable_idle=True' in res_colab}")
+            print(f"STATE | {led_head} | stalls=0 undelivered=0 pending_reviews=0")
+            return 0
+
     print("=== [1] L40S QUEUE ===")
     print(res_l40s)
     print("=== [2] COLAB & GPU POOL ===")
@@ -1061,6 +1109,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False) -> int:
     print(res_gm)
     print("=== [3] NV LANES STALL & HANDSHAKE CHECK ===")
     print(res_stalls)
+    if rot_line:
+        print(rot_line)
     print("=== [4] DASHBOARD :8768 & ACTIVE LEDGER ===")
     print(res_hl)
     return 0
@@ -1088,6 +1138,7 @@ def main() -> int:
     p.add_argument("--note", default="", help="配合 --enqueue-review / --resolve-review 传入简注")
     p.add_argument("--all", action="store_true", help="配合 --list-reviews 显示含已结单的全部记录")
     p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 <3.5s 并行汇总全池算力、看板、台账与战线停滞")
+    p.add_argument("--compact", action="store_true", help="配合 --full-patrol：全绿无告警时仅返回 <350B 三行心跳，有告警自动展开")
     p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls / --full-patrol 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
     p.add_argument("--ssh-host", default="", help="直连 GPU 节点别名（如 4090-C / 4090-D）")
@@ -1128,7 +1179,7 @@ def main() -> int:
         return manage_review_queue("list", role=args.role, show_all=bool(args.all))
 
     if args.full_patrol:
-        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh))
+        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh), compact=bool(args.compact))
 
     if args.check_nv_stalls:
         return check_nv_stalls(args.stall_mins)

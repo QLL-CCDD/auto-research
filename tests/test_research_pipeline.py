@@ -205,6 +205,7 @@ class Tests(unittest.TestCase):
                     "scripts/offline_queue/colab_exec.py exec test",
                     "scripts/offline_queue/colab_sync.py exec test",
                     "scripts/offline_queue/l40s_exec.py exec test",
+                    "scripts/offline_queue/run_remote_experiment.py --dir experiments/mock --script a.py --task t --remote-json o.json",
                     "experiments/common/l40s_bridge.py run test",
                     "experiments/common/enqueue_p48_p49.py",
                     "experiments/common/enqueue_p69.py",
@@ -577,6 +578,63 @@ class Tests(unittest.TestCase):
         )
         self.assertNotEqual(pw_tampered.returncode, 0)
         self.assertFalse((self.tmp / "experiments/sim_sim_06/manuscript_sim/revise_SIM-06_v1.md").exists())
+
+    def test_token_optimizations_1_to_5(self):
+        from scripts import research_consumer as consumer
+        # Item 4: --api cheatsheet < 4.5 KB with core signatures
+        r_api = subprocess.run(
+            [sys.executable, "-X", "utf8", str(self.real_root / "experiments/common/tier1_harness.py"), "--api"],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(r_api.returncode, 0, r_api.stderr)
+        self.assertLess(len(r_api.stdout.encode("utf-8")), 4500)
+        self.assertIn("evaluate_gate0_probe", r_api.stdout)
+        self.assertIn("run_two_stage_gate0", r_api.stdout)
+
+        # Item 2: stage0_3d_runners --self-test
+        r_s0 = subprocess.run(
+            [sys.executable, "-X", "utf8", str(self.real_root / "experiments/common/stage0_3d_runners.py"), "--self-test"],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(r_s0.returncode, 0, r_s0.stderr)
+        self.assertIn("STAGE0_3D_RUNNERS_SELFTEST_OK", r_s0.stdout)
+
+        # Item 3: run_remote_experiment.py --dry-run (blocks banned node, auto taskset on 4090-D)
+        self.make_experiment()
+        dummy_py = self.tmp / "experiments/mock/run_probe.py"
+        dummy_py.write_text("import tier1_harness\nprint('ok')\n", encoding="utf-8")
+        # Copy mock experiment into a temporary symlink-free check by running via module with patched REPO_ROOT
+        import scripts.offline_queue.run_remote_experiment as rre
+        with patch.object(rre, "REPO_ROOT", self.tmp), patch.object(audit, "ROOT", self.tmp), \
+                patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"):
+            out_buf = io.StringIO()
+            with patch.object(sys, "argv", [
+                "rre", "--dir", "experiments/mock", "--script", str(dummy_py),
+                "--node", "4090-D", "--task", "mock_s0", "--remote-json", "res.json", "--dry-run",
+            ]), contextlib.redirect_stdout(out_buf):
+                self.assertEqual(rre.main(), 0)
+            plan = json.loads(out_buf.getvalue())
+            self.assertEqual(plan["preflight"], "PASS_STRICT")
+            self.assertIn("taskset -c 0-11,14-31", plan["remote_cmd"])
+            with patch.object(sys, "argv", [
+                "rre", "--dir", "experiments/mock", "--script", str(dummy_py),
+                "--node", "4090_youxian1", "--task", "mock_s0", "--remote-json", "res.json", "--dry-run",
+            ]):
+                with self.assertRaises(SystemExit):
+                    rre.main()
+
+        # Item 1: next-actions emits isolated per-idea `self` subagent brief with Model="inherit"
+        sdir = self.tmp / "state_na"
+        qdir = self.tmp / "queue_na"
+        cfg = SimpleNamespace(mode="explore", state=sdir, authorize=[], worker=None, scope=None, timeout=10)
+        ev = batch.route({"id": "ISO-01", "version": "v1"}, cfg)
+        self.assertEqual(ev["action"], "WAIT_BRIEF")
+        na = consumer.emit_next_actions(sdir, qdir)
+        self.assertEqual(na["count"], 1)
+        self.assertEqual(na["actions"][0]["subagent"], {"TypeName": "self", "Model": "inherit", "Role": "ISO-01 brief Executor"})
+        brief_txt = Path(na["actions"][0]["brief_path"]).read_text(encoding="utf-8")
+        self.assertIn("Model=\"inherit\"", brief_txt)
+        self.assertIn("stage0_3d_runners.py", brief_txt)
 
 
 if __name__ == "__main__":

@@ -12,11 +12,18 @@ python -X utf8 scripts/research_batch.py survey ideas.jsonl
 python -X utf8 scripts/research_batch.py review results.jsonl
 python -X utf8 scripts/research_batch.py explore ideas.jsonl --state _scratch/batch --follow-sec 1800
 
-# 本地消费者与编排入口（自动去重补位、消费请求、崩溃对账恢复、一屏汇总与免手填 token 批量写作绑定）
+# 本地消费者与编排入口（自动去重补位、单题子代理隔离、崩溃对账恢复、一屏汇总与免手填 token 批量写作绑定）
 python -X utf8 scripts/research_consumer.py survey ideas.jsonl --out-md _scratch/batch/SURVEY.md
 python -X utf8 scripts/research_consumer.py audit-incoming experiments/some_dir raw.log --out-md _scratch/batch/AUDIT.md
 python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch --max-active 4 --batch-budget-gpuh 36
+python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch
 python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batch --ideas CAND-01,CAND-02 --scope draft
+
+# 省 Token 配套入口（0-Token API 速查 / 3D 探针骨架 / 8 轮压 1 轮远端派单 / 紧凑巡检）
+python -X utf8 experiments/common/tier1_harness.py --api
+python -X utf8 experiments/common/stage0_3d_runners.py --self-test
+AUTO_RESEARCH_MODE=explore python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script <run.py> --remote-json out.json --node auto --task "<ID>_stage0"
+python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact
 ~~~
 （影子运行或模拟回放可设环境变量 `AUTO_RESEARCH_QUEUE_DIR` 或传 `--queue-dir` 完全隔离生产 `offline-queue`。）
 
