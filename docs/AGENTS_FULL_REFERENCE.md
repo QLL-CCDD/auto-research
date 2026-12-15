@@ -143,5 +143,7 @@
 - **刀 ⑤：三源无损并发文献预拉取 `batch_novelty_fetch.py`（严禁缩减检索范围、严禁少读文件、严禁降级子代理模型）**：
   - **零质量妥协红线**：查重与调研**严禁减少查询条数、严禁削减对相关论文/代码文件的深度阅读、严禁将查重/审计子代理降级为小模型（保持默认 `Model="inherit"`）**；
   - **纯去机械冗余省 Token 流程**：在启动查重时，先把拟检索的全部关键词一次性传给 `python scripts/batch_novelty_fetch.py --out-dir experiments/<dir> --title "..." --abstract "..." --venues ICML,RSS,IROS,CoRL,ICRA --query "..." --query "..."`（不设条数上限），由本地 Python 并发直连 **官方 arXiv API + OpenAlex API + 本地 `P-Accept` 5.7 万篇真录用库**，自动跨查询无损去重并以 0 Output Token 同时直写完整版 `<dir>/novelty_prefetched_candidates.json` 与 100% 全覆盖紧凑索引 `<dir>/novelty_prefetched_digest.md`（体积直降 ~85%，消灭子代理重复硬啃 150KB 缩进 JSON 与手工默写 20–30KB `write_batch_*.py` 的开销）；随后双路独立 `research` 子代理优先扫全量 `novelty_prefetched_digest.md` 定位高疑近邻，再不受限地对可疑近邻查读 `novelty_prefetched_candidates.json` 完整摘要、全文 PDF、OpenReview 与代码仓，并用 `--verify-ids "id1,id2,..."` 或 `--build-audit-log -`（从 stdin 喂极简判定 JSON 自动回填 G36 官方精确标题并跑 `audit_preflight` 校验）零手抄落盘 `<dir>/novelty_audit_log.json`。
-- **刀 ⑥：零隐性唤醒广播、禁空回执 & 同回合多工具并行**：
-  - 规则升级、新工具上线或算力池变更一律静默写入 `AGENTS.md`（各对话下次自然醒来自动零成本注入），非紧急停卡/抢修**严禁群发纯知会型 `send_message` 唤醒休眠窗口空跑一轮百 KB 推理**；收到单向治理通知时直接按规程执行，**严禁回传“收到”类空回执消息**；同一阶段无前后依赖的多文件读取或短命令检查必须合并在同一回合内并行调用。
+- **刀 ⑥：零隐性唤醒广播、禁空回执、多单积压逐单流式回传（防队头阻塞） & 同回合多工具并行**：
+  - 规则升级、新工具上线或算力池变更一律静默写入 `AGENTS.md`（各对话下次自然醒来自动零成本注入），非紧急停卡/抢修**严禁群发纯知会型 `send_message` 唤醒休眠窗口空跑一轮百 KB 推理**；收到单向治理通知时直接按规程执行，**严禁回传“收到”类空回执消息**；
+  - **防攒批队头阻塞（Streaming Per-Item Reply）**：独立初审官、主攻总控或治理总管遇到多单待审/待办积压（或多路并发子代理陆续返回）时，**严禁把已完成的单据扣在手里等全部 $N$ 单跑完再统一批量回复**——**每处理/复核完 1 单，必须在当回合立即调用 `send_message` 回传该单结果并运行 `wait_job_done.py --resolve-review <ID>` 销账**，第一时间解除对应上游对话的等待阻塞；
+  - 同一阶段无前后依赖的多文件读取或短命令检查必须合并在同一回合内并行调用。
