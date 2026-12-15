@@ -9,6 +9,7 @@ No RoboDojo data or external absolute paths are referenced anywhere.
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -17,15 +18,21 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np
+from scipy.stats import pearsonr
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+from experiments.common import tier1_harness
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
-    "font.size": 8.0,
-    "axes.titlesize": 8.6,
-    "axes.labelsize": 7.9,
-    "xtick.labelsize": 7.0,
-    "ytick.labelsize": 7.0,
-    "legend.fontsize": 6.6,
+    "font.size": 7.9,
+    "axes.titlesize": 8.4,
+    "axes.labelsize": 7.8,
+    "xtick.labelsize": 6.9,
+    "ytick.labelsize": 6.9,
+    "legend.fontsize": 6.3,
     "axes.spines.top": False,
     "axes.spines.right": False,
     "pdf.fonttype": 42,
@@ -41,14 +48,23 @@ P1 = json.loads((RES / "position_gateP1_unified_audit.json").read_text(encoding=
 P2 = json.loads((RES / "position_gateP2_confounder_free_ppi.json").read_text(encoding="utf-8"))
 
 
+def _save_checked(fig: plt.Figure, out_path: Path) -> None:
+    fig.canvas.draw()
+    occ = tier1_harness.check_matplotlib_legend_occlusion(fig)
+    assert occ["g41_zero_occlusion_ok"], f"G41 legend occlusion on {out_path.name}: {occ}"
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  [G41-OK] {out_path.name} (occluded_points=0)")
+
+
 def make_fig1() -> None:
-    """Fig 1: (a) 37 Public Real-vs-Proxy Panels De-Attenuation Landscape (Louis-EB Oracle Null + 4-Prior Ladder);
-              (b) Confounder-Free 24-Policy Masking Paradox (n=128 vs n=10)."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.42), gridspec_kw={"width_ratios": [1.45, 1.05], "wspace": 0.28})
+    """Fig 1: (a) 24 Public Real-SR Panels (M_ind=7, 3 Systems) Two-Sample Calibrated De-Attenuation Landscape;
+              (b) Controlled 3D Masking Paradox + Real Twin Positive Control."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.22), gridspec_kw={"width_ratios": [1.48, 1.05], "wspace": 0.27})
 
     panels = P1["panels"]
-    # Sort by observed tau ascending for crisp waterfall visual
-    order = sorted(range(len(panels)), key=lambda i: (panels[i]["observed"]["tau"], panels[i]["panel_id"]))
+    n_tot = len(panels)
+    order = sorted(range(n_tot), key=lambda i: (panels[i]["observed"]["tau"], panels[i]["panel_id"]))
     xs = np.arange(len(order))
     obs_taus = np.array([panels[i]["observed"]["tau"] for i in order])
     eb_lo = np.array([panels[i]["oracle_null_louis_eb"]["tau_oracle_ci95"][0] for i in order])
@@ -56,37 +72,59 @@ def make_fig1() -> None:
     eb_mean = np.array([panels[i]["oracle_null_louis_eb"]["tau_oracle_mean"] for i in order])
     verdicts = [panels[i]["oracle_null_louis_eb"]["verdict"] for i in order]
 
-    # Plot Oracle 95% CI vertical bars (clamped strictly inside [-1, 1])
-    for x, lo, hi in zip(xs, eb_lo, eb_hi):
-        ax1.plot([x, x], [lo, hi], color="#b0c4de", lw=2.3, alpha=0.85, zorder=1)
-    ax1.plot(xs, eb_mean, color="#2b5c8f", lw=0.9, ls="--", label="Oracle mean (Louis-EB)", zorder=2)
+    # Plot discrete two-sample calibrated 95% null bars + horizontal tick for null mean (no misleading connecting line)
+    for x, lo, hi, mn in zip(xs, eb_lo, eb_hi, eb_mean):
+        ax1.plot([x, x], [lo, hi], color="#b0c4de", lw=2.6, alpha=0.85, zorder=1)
+        ax1.plot([x - 0.30, x + 0.30], [mn, mn], color="#1e3a8a", lw=1.15, zorder=2)
+
+    # Dummy handle for null bar + mean tick
+    ax1.plot([], [], color="#b0c4de", lw=2.6, label="Two-sample 95% null (Louis-EB)")
+    ax1.plot([], [], color="#1e3a8a", lw=1.2, label="Null mean (per panel)")
+
+    g39 = P1["independent_real_unit_summary_G39"]
+    ds_p = P1["deattenuation_summary_primary_panels"]
+    ds_a = P1["deattenuation_summary_all_24_panels"]
+    n_prim = ds_p["louis_ensemble_eb"]["n_panels"]
+    prim_fail = ds_p["louis_ensemble_eb"]["verdicts_calibrated_alpha025"]["GENUINE_PROXY_FAILURE"]
 
     fail_idx = [j for j, v in enumerate(verdicts) if v == "GENUINE_PROXY_FAILURE"]
-    cons_idx = [j for j, v in enumerate(verdicts) if v != "GENUINE_PROXY_FAILURE"]
-    ax1.scatter(fail_idx, obs_taus[fail_idx], color="#c0392b", s=22, zorder=4, label=f"Genuine failure ({len(fail_idx)}/37)")
-    ax1.scatter(cons_idx, obs_taus[cons_idx], color="#2e7d32", s=22, marker="s", zorder=4, label=f"In noise envelope ({len(cons_idx)}/37)")
-    ax1.axhline(0.0, color="#444444", lw=0.7, ls=":")
+    env_idx = [j for j, v in enumerate(verdicts) if v == "ATTENUATION_CONSISTENT"]
+    abv_idx = [j for j, v in enumerate(verdicts) if v == "ABOVE_ORACLE_CI95"]
+    ax1.scatter(fail_idx, obs_taus[fail_idx], color="#c0392b", s=24, zorder=4,
+                label=f"Reject $H_0$ ({len(fail_idx)}/{n_tot}; {prim_fail}/{n_prim} prim.)")
+    ax1.scatter(env_idx, obs_taus[env_idx], color="#2e7d32", s=22, marker="s", zorder=4,
+                label=f"In noise env. ({len(env_idx)}/{n_tot})")
+    if abv_idx:
+        ax1.scatter(abv_idx, obs_taus[abv_idx], color="#2563eb", s=26, marker="D", zorder=5,
+                    label=f"Above null ({len(abv_idx)}/{n_tot})")
+    ax1.axhline(0.0, color="#555555", lw=0.7, ls=":")
 
-    ds = P1["deattenuation_summary_37_panels"]
     ladder_txt = (
-        "4-Prior Sensitivity (2-Sided 95% CI Lower Bound; Holm .025):\n"
-        f"Plug-in: {ds['plugin']['verdicts_two_sided_ci95_lower_alpha025']['GENUINE_PROXY_FAILURE']} (Holm {ds['plugin']['holm_fwer_025_genuine_failures']})  "
-        f"Jeffreys: {ds['jeffreys_continuous']['verdicts_two_sided_ci95_lower_alpha025']['GENUINE_PROXY_FAILURE']} (Holm {ds['jeffreys_continuous']['holm_fwer_025_genuine_failures']})\n"
-        f"Louis-EB: {ds['louis_ensemble_eb']['verdicts_two_sided_ci95_lower_alpha025']['GENUINE_PROXY_FAILURE']} (Holm {ds['louis_ensemble_eb']['holm_fwer_025_genuine_failures']})  "
-        f"EB-PostMean LB: {ds['eb_postmean_overshrunk_lb']['verdicts_two_sided_ci95_lower_alpha025']['GENUINE_PROXY_FAILURE']} (Holm {ds['eb_postmean_overshrunk_lb']['holm_fwer_025_genuine_failures']})"
+        f"Indep. Real Tables ($M_{{\\mathrm{{ind}}}}={g39['M_ind']}$): "
+        f"{g39['units_rejecting_null_primary_Nu']}/{g39['M_ind']} reject "
+        f"({g39['units_rejecting_null_conservative_Nu_eq_n']}/{g39['M_ind']} at $N_u{{=}}n$)\n"
+        f"Primary {n_prim} (All {n_tot}) Rejections @ cal. $\\alpha{{=}}0.025$:\n"
+        f"Plug-in: {ds_p['plugin']['verdicts_calibrated_alpha025']['GENUINE_PROXY_FAILURE']}/{n_prim} "
+        f"({ds_a['plugin']['verdicts_calibrated_alpha025']['GENUINE_PROXY_FAILURE']}/{n_tot})  "
+        f"Jeffreys: {ds_p['jeffreys_continuous']['verdicts_calibrated_alpha025']['GENUINE_PROXY_FAILURE']}/{n_prim} "
+        f"({ds_a['jeffreys_continuous']['verdicts_calibrated_alpha025']['GENUINE_PROXY_FAILURE']}/{n_tot})\n"
+        f"Louis-EB: {prim_fail}/{n_prim} "
+        f"({ds_a['louis_ensemble_eb']['verdicts_calibrated_alpha025']['GENUINE_PROXY_FAILURE']}/{n_tot})  "
+        f"EB-LB: {ds_p['eb_postmean_overshrunk_lb']['verdicts_calibrated_alpha025']['GENUINE_PROXY_FAILURE']}/{n_prim} "
+        f"({ds_a['eb_postmean_overshrunk_lb']['verdicts_calibrated_alpha025']['GENUINE_PROXY_FAILURE']}/{n_tot})"
     )
     ax1.text(
-        0.98, 0.03, ladder_txt, transform=ax1.transAxes, fontsize=5.4,
-        va="bottom", ha="right", bbox=dict(facecolor="#fffdf7", edgecolor="#cbd5e1", boxstyle="round,pad=0.32", alpha=0.96)
+        0.985, 0.03, ladder_txt, transform=ax1.transAxes, fontsize=5.15,
+        va="bottom", ha="right", bbox=dict(facecolor="#fffdf7", edgecolor="#cbd5e1", boxstyle="round,pad=0.30", alpha=0.96)
     )
-    ax1.set_xlim(-1.0, len(order))
-    ax1.set_ylim(-0.38, 1.08)
-    ax1.set_xlabel("37 Public Real-vs-Proxy Panels (sorted by observed $\\tau$)")
+    ax1.set_xlim(-0.8, n_tot - 0.2)
+    ax1.set_ylim(-0.46, 1.12)
+    ax1.set_xlabel(f"{n_tot} Same-Task Real-SR Public Panels (sorted by observed $\\tau$)")
     ax1.set_ylabel("Kendall's $\\tau$")
-    ax1.set_title("(a) 37 Public Panels: Noise Envelope vs. Failure", fontweight="bold", fontsize=8.0)
-    ax1.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=6.0)
+    ax1.set_title(f"(a) {n_tot} Public Panels ($M_{{\\mathrm{{ind}}}}{{=}}{g39['M_ind']}$): Two-Sample Null", fontweight="bold", fontsize=7.9)
+    ax1.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=5.35, handlelength=1.4, labelspacing=0.25)
 
-    # Panel (b): True Matched-n Subsampling Detection Power (200 draws without replacement, Louis-EB @ n_sub)
+    # Panel (b): Calibrated Matched-n Subsampling Detection Power + Real Twin Positive Control
     tasks = ["square", "can", "lift"]
     t_names = {"square": "Square", "can": "Can", "lift": "Lift"}
     t_colors = {"square": "#2563eb", "can": "#059669", "lift": "#d97706"}
@@ -110,45 +148,59 @@ def make_fig1() -> None:
             mins_det.append(float(np.min(vals)))
             maxs_det.append(float(np.max(vals)))
             if n_sub == 10:
-                all_n10_masks.extend([td[pk]["true_subsample_power_n10_louis_eb"]["masking_rate_pct"] for pk in fail_proxies])
-        off = (ti - 1) * 0.06
-        ax2.plot(bx + off, means_det, color=t_colors[tk], marker=t_markers[tk], lw=1.7, ms=5.0,
+                all_n10_masks.extend([100.0 - float(v) for v in vals])
+        off = (ti - 1) * 0.055
+        ax2.plot(bx + off, means_det, color=t_colors[tk], marker=t_markers[tk], lw=1.6, ms=4.8,
                  label=f"{t_names[tk]} ({len(fail_proxies)}/5 fail @128)", zorder=4)
-        ax2.fill_between(bx + off, mins_det, maxs_det, color=t_colors[tk], alpha=0.14, zorder=2)
+        ax2.fill_between(bx + off, mins_det, maxs_det, color=t_colors[tk], alpha=0.13, zorder=2)
         for bi, n_sub in enumerate(budgets):
             vals = [td[pk][f"true_subsample_power_n{n_sub}_louis_eb"]["detection_power_pct"] for pk in fail_proxies]
             ax2.scatter(np.full(len(vals), bi + off), vals, color=t_colors[tk], marker=t_markers[tk],
-                        s=16, alpha=0.55, edgecolor="white", lw=0.3, zorder=3)
+                        s=15, alpha=0.55, edgecolor="white", lw=0.3, zorder=3)
+
+    # Real Twin Positive Control empirical Type-I error (equal-n across 3 tasks)
+    twin_eq = [
+        float(np.mean([P2["tasks"][tk]["metrics_full24"]["real_target_twin"][f"matched_equal_budget_n{b}"]["detection_power_pct"] for tk in tasks]))
+        for b in budgets
+    ]
+    twin_max = max(
+        P2["tasks"][tk]["metrics_full24"]["real_target_twin"][f"matched_equal_budget_n{b}"]["detection_power_pct"]
+        for tk in tasks for b in budgets
+    )
+    ax2.plot(bx, twin_eq, color="#15803d", marker="D", ls="-.", lw=1.4, ms=4.2,
+             label=f"Twin $H_0$ false-pos (max {twin_max:.1f}%)", zorder=5)
 
     mean_mask_n10 = float(np.mean(all_n10_masks)) if all_n10_masks else 0.0
-    ax2.axhline(80.0, color="#15803d", lw=0.9, ls="--", label="80% detection target", zorder=1)
-    ax2.axhspan(0.0, 50.0, color="#fee2e2", alpha=0.32, zorder=0)
+    ax2.axhline(80.0, color="#64748b", lw=0.85, ls="--", zorder=1)
+    ax2.text(-0.30, 81.5, "80% target", fontsize=5.1, color="#475569", ha="left", va="bottom")
+    ax2.axhspan(0.0, 4.0, color="#dcfce7", alpha=0.55, zorder=0)
     ax2.text(
-        0.97, 0.06,
-        f"Matched-$n$ subsampling (200 draws)\n"
-        f"@128 Louis-EB failures: {n_fail_128_total}/15 cells\n"
-        f"Mean masking at $n=10$: {mean_mask_n10:.1f}%",
-        transform=ax2.transAxes, fontsize=5.5, va="bottom", ha="right",
-        bbox=dict(facecolor="#fffdf7", edgecolor="#fca5a5", boxstyle="round,pad=0.30", alpha=0.95)
+        0.98, 0.97,
+        f"200 draws (200/200 valid)\n"
+        f"@128: {n_fail_128_total}/15 fail (CRN-agree)\n"
+        f"$n{{=}}10$ masks {mean_mask_n10:.1f}% of fails\n"
+        f"Twin Type-I $\\leq$ {twin_max:.1f}% ($\\alpha{{=}}2.5\\%$)",
+        transform=ax2.transAxes, fontsize=4.95, va="top", ha="right",
+        bbox=dict(facecolor="#fffdf7", edgecolor="#cbd5e1", boxstyle="round,pad=0.24", alpha=0.95)
     )
     ax2.set_xticks(bx)
-    ax2.set_xticklabels([f"$n={b}$" for b in budgets], fontsize=7.2)
+    ax2.set_xticklabels([f"$n={b}$" for b in budgets], fontsize=7.0)
     ax2.set_xlim(-0.35, len(budgets) - 0.65)
-    ax2.set_ylim(-2.0, 105.0)
+    ax2.set_ylim(-3.0, 138.0)
+    ax2.set_yticks([0, 20, 40, 60, 80, 100])
     ax2.set_xlabel("Subsampled Real Trials per Policy ($n_{\\mathrm{sub}}$)")
-    ax2.set_ylabel("Failure Detection Power (%)")
-    ax2.set_title(f"(b) Controlled 3D: $n=10$ Masks {mean_mask_n10:.0f}% of Failures", fontweight="bold", fontsize=8.0)
-    ax2.legend(loc="upper left", frameon=True, framealpha=0.93, fontsize=5.6)
+    ax2.set_ylabel("Rejection Rate (%)")
+    ax2.set_title(f"(b) 3D Stress Test: $n{{=}}10$ Masks {mean_mask_n10:.0f}%", fontweight="bold", fontsize=7.9)
+    ax2.legend(loc="upper left", frameon=True, framealpha=0.93, fontsize=5.2, handlelength=1.4, labelspacing=0.22)
 
-    fig.subplots_adjust(left=0.07, right=0.99, top=0.90, bottom=0.17, wspace=0.28)
-    fig.savefig(FIG_DIR / "fig1_deattenuation_landscape.pdf", bbox_inches="tight")
-    plt.close(fig)
+    fig.subplots_adjust(left=0.07, right=0.99, top=0.90, bottom=0.17, wspace=0.27)
+    _save_checked(fig, FIG_DIR / "fig1_deattenuation_landscape.pdf")
 
 
 def make_fig2() -> None:
     """Fig 2: (a) Exact Asymptotic Floor-Inflation Limit (Prop. 1, strictly < 1);
               (b) Unified 80%-Power Compound Judge-Trial MDE Law (Prop. 2)."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.22), gridspec_kw={"wspace": 0.28})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.00), gridspec_kw={"wspace": 0.28})
 
     ft = P1["theory_verified"]["prop1_fuzz_table"]
     narrow = [r for r in ft if r["regime"] == "narrow_competitive_J_056_to_085"]
@@ -173,8 +225,8 @@ def make_fig2() -> None:
     ax1.set_xlabel("Number of Zero-Floor Anchor Policies ($m$, with $K_{\\mathrm{comp}}=5$)")
     ax1.set_ylabel("Pooled Pearson $r_{\\mathrm{pool}}$")
     ax1.set_ylim(0.35, 1.03)
-    ax1.set_title("(a) Prop. 1: Exact Floor-Inflation Limit ($<1$)", fontweight="bold")
-    ax1.legend(loc="lower right", frameon=True, framealpha=0.93, fontsize=5.9)
+    ax1.set_title("(a) Lemma 3.1: Exact Floor-Inflation Limit ($<1$)", fontweight="bold")
+    ax1.legend(loc="lower right", frameon=True, framealpha=0.93, fontsize=5.8)
 
     # Panel (b): 80%-Power MDE vs real trials n across binary Youden's kappa_J
     jp = P1["theory_verified"]["prop2_judge_power_table"]
@@ -191,26 +243,106 @@ def make_fig2() -> None:
 
     ax2.axhline(10.0, color="#333333", lw=0.8, ls=":", label="10 pp practical gap")
     ax2.axvline(10, color="#991b1b", lw=0.8, ls="--", alpha=0.6)
-    ax2.text(0.04, 0.14, "$n=10$: Oracle MDE=62.7 pp\nGPT-4o MDE=80.3 pp", transform=ax2.transAxes, fontsize=5.8,
-             va="bottom", ha="left", bbox=dict(facecolor="#fff7ed", edgecolor="#fdba74", pad=0.25, alpha=0.95))
+    ax2.text(0.025, 0.135, "$n{=}10$: Oracle 62.7 pp\nGPT-4o 80.3 pp ($>100$: vac.)", transform=ax2.transAxes, fontsize=4.65,
+             va="bottom", ha="left", bbox=dict(facecolor="#fff7ed", edgecolor="#fdba74", pad=0.20, alpha=0.96))
     ax2.set_xscale("log")
     ax2.set_xticks(ns)
     ax2.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
-    ax2.set_ylim(5, 106)
+    ax2.set_ylim(3, 106)
     ax2.set_xlabel("Real-World Evaluation Trials per Policy ($n$, log scale)")
     ax2.set_ylabel("80%-Power MDE (pp, cap 100)")
-    ax2.set_title("(b) Prop. 2: Compound Judge-Trial MDE ($\\alpha=0.05$)", fontweight="bold", fontsize=8.0)
-    ax2.legend(loc="upper right", frameon=True, framealpha=0.93, fontsize=5.5)
+    ax2.set_title("(b) Lemma 3.2: Compound Judge\u2013Trial MDE ($\\alpha=0.05$)", fontweight="bold", fontsize=7.9)
+    ax2.legend(loc="upper right", frameon=True, framealpha=0.93, fontsize=5.4)
 
     fig.subplots_adjust(left=0.07, right=0.99, top=0.90, bottom=0.17, wspace=0.28)
-    fig.savefig(FIG_DIR / "fig2_theory_prop1_prop2.pdf", bbox_inches="tight")
-    plt.close(fig)
+    _save_checked(fig, FIG_DIR / "fig2_theory_prop1_prop2.pdf")
 
 
 def make_fig3() -> None:
-    """Fig 3: (a) Policy-Level r vs Trial-Level rho_trial Scissor Gap (3 tasks x 5 proxies);
-              (b) Exact Empirical-Joint SureSim PPI (lambda=1) vs Adaptive PPI++ ESS Phase Boundary (n=20)."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.28), gridspec_kw={"width_ratios": [1.05, 1.25], "wspace": 0.28})
+    """Fig 3: (a) Honest Full-Axis Distribution across 24 Real-SR Audited Panels (Legend Outside -> 0 Occlusion);
+              (b) Four-Check Two-Sided Calibrated Certification Protocol Flowchart."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.20), gridspec_kw={"width_ratios": [1.22, 1.05], "wspace": 0.14})
+
+    suite_map = {}
+    for pan in P1["panels"]:
+        s = pan["suite"]
+        if s == "SimplerEnv":
+            s = "SimplerEnv (VM)" if "|VM|" in pan["panel_id"] else "SimplerEnv (VA)"
+        suite_map.setdefault(s, []).append(pan)
+
+    suite_order = ["SimplerEnv (VM)", "CtrlWorld", "WorldGym", "SimplerEnv (VA)"]
+    disp_names = {
+        "SimplerEnv (VM)": "SimplerEnv VM\n(10 panels)",
+        "CtrlWorld": "Ctrl-World SR/IF\n(2 panels; 1 table)",
+        "WorldGym": "WorldGym\n(2 panels + 17t)",
+        "SimplerEnv (VA)": "SimplerEnv VA\n(10 panels)",
+    }
+
+    y_pos = np.arange(len(suite_order))
+    for yi, sk in enumerate(suite_order):
+        plist = suite_map[sk]
+        taus = [p["observed"]["tau"] for p in plist]
+        verds = [p["oracle_null_louis_eb"]["verdict"] for p in plist]
+        ax1.plot([min(taus), max(taus)], [yi, yi], color="#94a3b8", lw=2.0, zorder=1)
+        for t, v in zip(taus, verds):
+            col = "#dc2626" if v == "GENUINE_PROXY_FAILURE" else ("#2563eb" if v == "ABOVE_ORACLE_CI95" else "#16a34a")
+            ax1.scatter(t, yi, color=col, s=30, edgecolor="white", lw=0.4, zorder=3)
+        med = float(np.median(taus))
+        ax1.scatter(med, yi, color="#111111", marker="|", s=105, lw=1.7, zorder=4)
+
+    wg_17 = P1["worldgym_per_task_meta"]["observed_mean_per_task_tau"]
+    ax1.scatter(wg_17, suite_order.index("WorldGym"), color="#7c3aed", marker="D", s=28, zorder=5,
+                label=f"WorldGym 17t mean ({wg_17:+.2f}, boundary)")
+    med24 = P1["system_catalog"]["primary_pool_panel_tau_distribution"]["median"]
+    ax1.axvline(0.0, color="#444444", lw=0.7, ls=":")
+    ax1.axvline(med24, color="#7c2d12", lw=0.9, ls="--", label=f"All-24 median ({med24:+.2f})")
+
+    ax1.set_yticks(y_pos)
+    ax1.set_yticklabels([disp_names[s] for s in suite_order], fontsize=6.4)
+    ax1.set_xlim(-0.28, 1.08)
+    ax1.set_ylim(-0.55, len(suite_order) - 0.45)
+    ax1.set_xlabel("Observed Kendall's $\\tau$ (Red: Reject; Green: Env.; Blue: Above; |: Med.)")
+    ax1.set_title("(a) Unfiltered 24-Panel Spectrum (3 Same-Task Systems)", fontweight="bold", fontsize=7.6, pad=18)
+    ax1.legend(loc="lower center", bbox_to_anchor=(0.5, 1.005), ncol=2, frameon=True, framealpha=0.95, fontsize=5.3, handletextpad=0.3, columnspacing=0.6)
+
+    # Panel (b): Clean 4-Check Two-Sided Calibrated Certification Protocol Flowchart
+    ax2.axis("off")
+    ax2.set_xlim(0, 1)
+    ax2.set_ylim(0, 1)
+    ax2.set_title("(b) Two-Sided Certification Protocol", fontweight="bold", fontsize=7.9, pad=18)
+
+    steps = [
+        (0.82, "#dbeafe", "#1d4ed8", "Check 1: Two-Sample Calibrated Null & Twin",
+         "Beran-prepivoted finite-$(n,N_u)$ Louis-EB CI + split-half\ntwin control ($\\leq 4\\%$ Type-I); $M_{\\mathrm{ind}}$ independent tables."),
+        (0.58, "#fef3c7", "#b45309", "Check 2: Anti-Floor & Provenance Hygiene",
+         "Report non-zero competitive subset (Lemma 3.1), shuffled\nratio, primary-metric provenance, and separate ally table."),
+        (0.34, "#dcfce7", "#15803d", "Check 3: Judge Calibration & Rank CIs",
+         "Calibrate binary judge $\\kappa_J=\\mathrm{TP}-\\mathrm{FP}$;\nreport $n_{\\mathrm{eff}}=\\kappa_J^2 n$, MDE$_{80\\%}$ & simultaneous rank CIs."),
+        (0.10, "#f3e8ff", "#7e22ce", "Check 4: Trial-Level $\\rho_{\\mathrm{trial}}$ Gate for PPI++",
+         "Activate PPI++ only when $\\rho_{\\mathrm{trial}}$ clears phase\nboundary; ban fixed $\\lambda=1$ PPI when $\\rho < 0.5$."),
+    ]
+    for yc, fc, ec, title, body in steps:
+        box = mpatches.FancyBboxPatch(
+            (0.03, yc - 0.088), 0.94, 0.178,
+            boxstyle="round,pad=0.015,rounding_size=0.025",
+            facecolor=fc, edgecolor=ec, lw=1.1,
+        )
+        ax2.add_patch(box)
+        ax2.text(0.06, yc + 0.052, title, fontsize=6.4, fontweight="bold", color=ec, va="center", ha="left")
+        ax2.text(0.06, yc - 0.028, body, fontsize=5.65, color="#1f2937", va="center", ha="left", linespacing=1.18)
+
+    for y_from, y_to in [(0.732, 0.672), (0.492, 0.432), (0.252, 0.192)]:
+        ax2.annotate("", xy=(0.50, y_to), xytext=(0.50, y_from),
+                     arrowprops=dict(arrowstyle="-|>", color="#475569", lw=1.1))
+
+    fig.subplots_adjust(left=0.14, right=0.99, top=0.84, bottom=0.17, wspace=0.14)
+    _save_checked(fig, FIG_DIR / "fig3_failure_taxonomy_and_protocol.pdf")
+
+
+def make_fig4() -> None:
+    """Fig 4: (a) Bidirectional Policy-r vs Trial-rho Phase Transition (Narrow 15-cell + Wide-Lift Positive Control);
+              (b) Bidirectional PPI / PPI++ Empirical MSE ESS (Narrow Tasks vs Wide-Lift across 3 Judges, n=20)."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.24), gridspec_kw={"width_ratios": [1.08, 1.25], "wspace": 0.27})
 
     tasks = ["square", "can", "lift"]
     t_names = {"square": "Square", "can": "Can", "lift": "Lift"}
@@ -224,7 +356,7 @@ def make_fig3() -> None:
         "micropert_obs_act": "#9467bd",
     }
     p_short = {
-        "exact_phys_matched": "ExactPhys",
+        "exact_phys_matched": "NominalPhys",
         "naive_forgiving_sim": "NaiveSim",
         "micropert_obs_only": "ObsPert",
         "micropert_act": "ActPert",
@@ -239,141 +371,85 @@ def make_fig3() -> None:
             rho_or = td["ppi_phase_boundary"][pk]["J1.00_OracleJudge"]["aggregate_nondegenerate"]["n=20"]["mean_trial_rho"]
             rho_vlm = td["ppi_phase_boundary"][pk]["J0.50_NoisyVLM"]["aggregate_nondegenerate"]["n=20"]["mean_trial_rho"]
             max_rho_or = max(max_rho_or, float(rho_or))
-            ax1.scatter(r_pol, rho_or, color=p_colors[pk], marker=t_markers[tk], s=34, edgecolor="white", lw=0.4, zorder=4)
-            ax1.plot([r_pol, r_pol], [rho_vlm, rho_or], color=p_colors[pk], lw=0.9, alpha=0.55, zorder=2)
-            ax1.scatter(r_pol, rho_vlm, color=p_colors[pk], marker=t_markers[tk], s=18, facecolors="white", lw=0.8, zorder=3)
+            ax1.scatter(r_pol, rho_or, color=p_colors[pk], marker=t_markers[tk], s=30, edgecolor="white", lw=0.4, zorder=4)
+            ax1.plot([r_pol, r_pol], [rho_vlm, rho_or], color=p_colors[pk], lw=0.85, alpha=0.55, zorder=2)
+            ax1.scatter(r_pol, rho_vlm, color=p_colors[pk], marker=t_markers[tk], s=16, facecolors="white", lw=0.75, zorder=3)
 
-    ax1.axhline(0.50, color="#15803d", lw=0.9, ls="--", label="PPI++ meaningful gain ($\\rho \\geq 0.50$)")
-    ax1.axhspan(0.0, 0.45, color="#fee2e2", alpha=0.35, zorder=0)
-    ax1.text(0.57, 0.28, f"All 15 task$\\times$proxy cells fall in $\\rho_{{\\mathrm{{trial}}}} \\leq {max_rho_or:.3f}$\n(filled: Oracle $\\kappa_J=1$; hollow: VLM $\\kappa_J=0.50$)",
-             fontsize=5.4, va="center", bbox=dict(facecolor="white", edgecolor="#fca5a5", pad=0.24))
-    ax1.set_xlim(0.56, 1.00)
-    ax1.set_ylim(-0.02, 0.62)
-    ax1.set_xlabel("Policy-Level Pearson $r$ (across 24 clean policies)")
+    # Wide-workspace positive phase control points (Oracle -> Noisy VLM drop!)
+    w = P2["wide_init_positive_phase"]
+    w_sr = w["sr_pct"]
+    for wpk, wcol, wlbl in [
+        ("wide_nominal_phys", "#0f766e", "Wide-Lift Nom"),
+        ("wide_naive_sim", "#be123c", "Wide-Lift Naive"),
+    ]:
+        r_w = float(pearsonr(w_sr["wide_real"], w_sr[wpk])[0])
+        rho_w_or = w["ppi_phase_boundary"][wpk]["J1.00_OracleJudge"]["aggregate_nondegenerate"]["n=20"]["mean_trial_rho"]
+        rho_w_vlm = w["ppi_phase_boundary"][wpk]["J0.50_NoisyVLM"]["aggregate_nondegenerate"]["n=20"]["mean_trial_rho"]
+        ax1.scatter(r_w, rho_w_or, color=wcol, marker="*", s=78, edgecolor="white", lw=0.4, zorder=6)
+        ax1.plot([r_w, r_w], [rho_w_vlm, rho_w_or], color=wcol, lw=1.3, ls="-", alpha=0.85, zorder=4)
+        ax1.scatter(r_w, rho_w_vlm, color=wcol, marker="*", s=55, facecolors="white", lw=0.9, zorder=5)
+
+    ax1.axhline(0.50, color="#15803d", lw=0.95, ls="--", zorder=1)
+    ax1.axhspan(-0.04, 0.50, color="#fee2e2", alpha=0.28, zorder=0)
+    ax1.axhspan(0.50, 0.90, color="#dcfce7", alpha=0.22, zorder=0)
+    ax1.text(0.575, 0.72, "Wide-Lift (wide spawn + low noise):\n$\\rho_{\\mathrm{trial}}{=}0.782/0.673$ ($\\kappa_J{=}1$)\n$\\to 0.283/0.250$ ($\\kappa_J{=}0.5$)",
+             fontsize=5.15, va="center", ha="left", bbox=dict(facecolor="white", edgecolor="#15803d", pad=0.22, alpha=0.95))
+    ax1.text(0.575, 0.34, f"Narrow 15 cells: $\\rho_{{\\mathrm{{trial}}}} \\leq {max_rho_or:.3f}$\n(filled: $\\kappa_J{{=}}1$; hollow: $\\kappa_J{{=}}0.5$)",
+             fontsize=5.2, va="center", ha="left", bbox=dict(facecolor="white", edgecolor="#fca5a5", pad=0.22, alpha=0.95))
+    ax1.set_xlim(0.56, 1.02)
+    ax1.set_ylim(-0.04, 0.88)
+    ax1.set_xlabel("Policy-Level Pearson $r$ (24 clean policies)")
     ax1.set_ylabel("Paired Trial-Level Correlation $\\rho_{\\mathrm{trial}}$")
-    ax1.set_title("(a) Policy-$r$ vs. Trial-$\\rho$ Scissor Gap", fontweight="bold")
-    handles_t = [plt.Line2D([0], [0], marker=t_markers[tk], color="none", markerfacecolor="#333", label=t_names[tk], ms=5) for tk in tasks]
-    handles_p = [plt.Line2D([0], [0], marker="o", color="none", markerfacecolor=p_colors[pk], label=p_short[pk], ms=5) for pk in proxies]
-    ax1.legend(handles=handles_t + handles_p, loc="upper left", ncol=2, frameon=True, framealpha=0.92, fontsize=5.5, handletextpad=0.25, columnspacing=0.6)
+    ax1.set_title("(a) Bidirectional Policy-$r$ vs. Trial-$\\rho$ Transition", fontweight="bold", fontsize=7.6, pad=26)
 
-    # Panel (b): Empirical MSE Effective Sample Size (ESS) for Naive PPI vs PPI++ across judges at n=20
+    handles_t = [plt.Line2D([0], [0], marker=t_markers[tk], color="none", markerfacecolor="#333", label=t_names[tk], ms=4.5) for tk in tasks]
+    handles_w = [plt.Line2D([0], [0], marker="*", color="none", markerfacecolor="#0f766e", label="Wide-Lift", ms=6.5)]
+    handles_p = [plt.Line2D([0], [0], marker="o", color="none", markerfacecolor=p_colors[pk], label=p_short[pk], ms=4.5) for pk in proxies]
+    ax1.legend(handles=handles_t + handles_w + handles_p, loc="lower center", bbox_to_anchor=(0.5, 1.01),
+               ncol=3, frameon=True, framealpha=0.94, fontsize=4.9, handletextpad=0.2, columnspacing=0.45, labelspacing=0.2)
+
+    # Panel (b): Bidirectional Empirical MSE ESS at n=20 (3 Narrow Tasks + Wide-Lift Positive Control)
     judges = ["J1.00_OracleJudge", "J0.78_WorldGymGPT4o", "J0.50_NoisyVLM"]
     j_lbls = ["Oracle\n($\\kappa_J=1.00$)", "GPT-4o\n($\\kappa_J=0.78$)", "Noisy VLM\n($\\kappa_J=0.50$)"]
     x = np.arange(len(judges))
-    w = 0.24
-
-    for ti, (tk, col) in enumerate(zip(tasks, ["#2563eb", "#059669", "#d97706"])):
-        ppi1_med = []
-        ppipp_med = []
-        for jk in judges:
-            v1 = [P2["tasks"][tk]["ppi_phase_boundary"][pk][jk]["aggregate_nondegenerate"]["n=20"]["median_emp_mse_ess_ppi1"] for pk in proxies]
-            vp = [P2["tasks"][tk]["ppi_phase_boundary"][pk][jk]["aggregate_nondegenerate"]["n=20"]["median_emp_mse_ess_ppipp"] for pk in proxies]
-            ppi1_med.append(float(np.median(v1)))
-            ppipp_med.append(float(np.median(vp)))
-        off = (ti - 1) * w
-        ax2.bar(x + off - w * 0.22, ppi1_med, w * 0.42, color=col, alpha=0.40, edgecolor=col, lw=0.8,
-                label=f"{t_names[tk]} PPI ($\\lambda=1$)" if True else None)
-        ax2.bar(x + off + w * 0.22, ppipp_med, w * 0.42, color=col, alpha=0.92, edgecolor="white", lw=0.5,
-                label=f"{t_names[tk]} PPI++")
-
-    ax2.axhline(1.0, color="#111111", lw=1.0, ls="--")
-    ax2.text(-0.42, 1.03, "Pure-real (1.00x)", fontsize=5.8, ha="left", va="bottom", color="#111111")
-    ax2.set_xticks(x)
-    ax2.set_xticklabels(j_lbls, fontsize=6.8)
-    ax2.set_ylim(0.0, 1.42)
-    ax2.set_ylabel("Empirical MSE ESS ($n_{\\mathrm{eff}}/n$, $n=20$)")
-    ax2.set_title("(b) PPI / PPI++ Efficiency Phase Boundary (5-Proxy Median)", fontweight="bold", fontsize=7.6)
-    ax2.legend(loc="upper right", ncol=2, frameon=True, framealpha=0.95, fontsize=5.3, columnspacing=0.5, handletextpad=0.3)
-
-    fig.subplots_adjust(left=0.07, right=0.99, top=0.90, bottom=0.17, wspace=0.28)
-    fig.savefig(FIG_DIR / "fig3_ppi_phase_boundary.pdf", bbox_inches="tight")
-    plt.close(fig)
-
-
-def make_fig4() -> None:
-    """Fig 4: (a) Honest Full-Axis Distribution across Audited Proxy Systems (Zero Cherry-Picking);
-              (b) Two-Sided De-Attenuated Certification Decision Protocol."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.26), gridspec_kw={"width_ratios": [1.22, 1.05], "wspace": 0.14})
-
-    # Group all 37 panels by suite
-    suite_map = {}
-    for pan in P1["panels"]:
-        s = pan["suite"]
-        if s == "SimplerEnv":
-            s = "SimplerEnv (VM)" if "|VM|" in pan["panel_id"] else "SimplerEnv (VA)"
-        suite_map.setdefault(s, []).append(pan)
-
-    suite_order = ["SimplerEnv (VM)", "CtrlWorld", "WorldEval", "WorldGym", "SimplerEnv (VA)", "WorldArena2"]
-    disp_names = {
-        "SimplerEnv (VM)": "SimplerEnv VM\n(10 panels)",
-        "CtrlWorld": "Ctrl-World\n(1 panel)",
-        "WorldEval": "WorldEval\n(6 panels)",
-        "WorldGym": "WorldGym\n(2 panels + 17t)",
-        "SimplerEnv (VA)": "SimplerEnv VA\n(10 panels)",
-        "WorldArena2": "WorldArena 2.0\n(8 panels)",
-    }
-
-    y_pos = np.arange(len(suite_order))
-    for yi, sk in enumerate(suite_order):
-        plist = suite_map[sk]
-        taus = [p["observed"]["tau"] for p in plist]
-        v_fail = [p["oracle_null_louis_eb"]["verdict"] == "GENUINE_PROXY_FAILURE" for p in plist]
-        ax1.plot([min(taus), max(taus)], [yi, yi], color="#94a3b8", lw=2.0, zorder=1)
-        for t, is_f in zip(taus, v_fail):
-            col = "#dc2626" if is_f else "#16a34a"
-            ax1.scatter(t, yi, color=col, s=28, edgecolor="white", lw=0.4, zorder=3)
-        med = float(np.median(taus))
-        ax1.scatter(med, yi, color="#111111", marker="|", s=95, lw=1.6, zorder=4)
-
-    # Add WorldGym 17-task mean marker honestly
-    wg_17 = P1["worldgym_per_task_meta"]["observed_mean_per_task_tau"]
-    ax1.scatter(wg_17, suite_order.index("WorldGym"), color="#2563eb", marker="D", s=26, zorder=5,
-                label=f"WorldGym 17-task mean ({wg_17:+.2f})")
-
-    ax1.axvline(0.0, color="#444444", lw=0.7, ls=":")
-    ax1.axvline(P1["system_catalog"]["all_37_real_vs_proxy_panel_tau_distribution"]["median"],
-                color="#7c2d12", lw=0.9, ls="--",
-                label=f"All-37 median ({P1['system_catalog']['all_37_real_vs_proxy_panel_tau_distribution']['median']:+.2f})")
-    ax1.set_yticks(y_pos)
-    ax1.set_yticklabels([disp_names[s] for s in suite_order], fontsize=6.4)
-    ax1.set_xlim(-0.35, 1.08)
-    ax1.set_xlabel("Observed Kendall's $\\tau$ (Red: Fail; Green: Noise Env.; |: Median)")
-    ax1.set_title("(a) Unfiltered Full-Axis Spectrum", fontweight="bold", fontsize=8.0)
-    ax1.legend(loc="lower left", frameon=True, framealpha=0.93, fontsize=5.6)
-
-    # Panel (b): Clean 4-Step Two-Sided Certification Protocol Flowchart
-    ax2.axis("off")
-    ax2.set_xlim(0, 1)
-    ax2.set_ylim(0, 1)
-    ax2.set_title("(b) Two-Sided Certification Protocol", fontweight="bold", fontsize=8.0)
-
-    steps = [
-        (0.82, "#dbeafe", "#1d4ed8", "Check 1: Oracle Null De-Attenuation",
-         "Compute $\\tau_{\\mathrm{oracle}}$ 95% CI (Louis-EB + Plug-in).\nSeparate low-$n$ masking from proxy failure."),
-        (0.58, "#fef3c7", "#b45309", "Check 2: Anti-Floor & Counterfactual Hygiene",
-         "Report non-zero competitive subset (Prop. 1),\nshuffled-action ratio, and distinct ally table."),
-        (0.34, "#dcfce7", "#15803d", "Check 3: 80%-Power MDE & Rank CIs",
-         "Calibrate binary judge $\\kappa_J=\\mathrm{TP}-\\mathrm{FP}$;\nreport $n_{\\mathrm{eff}}=\\kappa_J^2 n$ & rank confidence set."),
-        (0.10, "#f3e8ff", "#7e22ce", "Check 4: Trial-Level $\\rho_{\\mathrm{trial}}$ Gate for PPI++",
-         "Only activate PPI++ if $\\rho_{\\mathrm{trial}}$ clears phase\nboundary; ban fixed $\\lambda=1$ PPI when $\\rho < 0.5$."),
+    groups = [
+        ("Square", "#2563eb", "square"),
+        ("Can", "#059669", "can"),
+        ("Lift", "#d97706", "lift"),
+        ("Wide-Lift", "#0f766e", "wide_nominal_phys"),
     ]
-    for yc, fc, ec, title, body in steps:
-        box = mpatches.FancyBboxPatch(
-            (0.03, yc - 0.085), 0.94, 0.175,
-            boxstyle="round,pad=0.015,rounding_size=0.025",
-            facecolor=fc, edgecolor=ec, lw=1.1,
-        )
-        ax2.add_patch(box)
-        ax2.text(0.06, yc + 0.052, title, fontsize=6.6, fontweight="bold", color=ec, va="center", ha="left")
-        ax2.text(0.06, yc - 0.028, body, fontsize=5.9, color="#1f2937", va="center", ha="left", linespacing=1.18)
+    w_grp = 0.20
 
-    for y_from, y_to in [(0.735, 0.672), (0.495, 0.432), (0.255, 0.192)]:
-        ax2.annotate("", xy=(0.50, y_to), xytext=(0.50, y_from),
-                     arrowprops=dict(arrowstyle="-|>", color="#475569", lw=1.1))
+    for gi, (gname, col, key) in enumerate(groups):
+        ppi1_vals, ppipp_vals = [], []
+        for jk in judges:
+            if key in tasks:
+                v1 = [P2["tasks"][key]["ppi_phase_boundary"][pk][jk]["aggregate_nondegenerate"]["n=20"]["median_emp_mse_ess_ppi1"] for pk in proxies]
+                vp = [P2["tasks"][key]["ppi_phase_boundary"][pk][jk]["aggregate_nondegenerate"]["n=20"]["median_emp_mse_ess_ppipp"] for pk in proxies]
+                ppi1_vals.append(float(np.median(v1)))
+                ppipp_vals.append(float(np.median(vp)))
+            else:
+                a = P2["wide_init_positive_phase"]["ppi_phase_boundary"][key][jk]["aggregate_nondegenerate"]["n=20"]
+                ppi1_vals.append(float(a["median_emp_mse_ess_ppi1"]))
+                ppipp_vals.append(float(a["median_emp_mse_ess_ppipp"]))
+        off = (gi - 1.5) * w_grp
+        ax2.bar(x + off - w_grp * 0.22, ppi1_vals, w_grp * 0.42, color=col, alpha=0.38, edgecolor=col, lw=0.8,
+                label=f"{gname} PPI")
+        ax2.bar(x + off + w_grp * 0.22, ppipp_vals, w_grp * 0.42, color=col, alpha=0.92, edgecolor="white", lw=0.4,
+                label=f"{gname} PPI++")
 
-    fig.subplots_adjust(left=0.14, right=0.99, top=0.90, bottom=0.17, wspace=0.14)
-    fig.savefig(FIG_DIR / "fig4_failure_taxonomy_and_protocol.pdf", bbox_inches="tight")
-    plt.close(fig)
+    ax2.axhline(1.0, color="#111111", lw=0.95, ls="--")
+    ax2.text(2.44, 1.03, "Pure-real (1.00x)", fontsize=5.4, ha="right", va="bottom", color="#111111")
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(j_lbls, fontsize=6.7)
+    ax2.set_ylim(0.0, 2.28)
+    ax2.set_ylabel("Empirical MSE ESS ($n_{\\mathrm{eff}}/n$, $n=20$)")
+    ax2.set_title("(b) Bidirectional PPI / PPI++ Efficiency ($n=20$)", fontweight="bold", fontsize=7.6, pad=26)
+    ax2.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=True, framealpha=0.95,
+               fontsize=4.7, columnspacing=0.4, handletextpad=0.2, labelspacing=0.2)
+
+    fig.subplots_adjust(left=0.07, right=0.99, top=0.80, bottom=0.17, wspace=0.27)
+    _save_checked(fig, FIG_DIR / "fig4_ppi_phase_boundary.pdf")
 
 
 if __name__ == "__main__":
@@ -382,4 +458,4 @@ if __name__ == "__main__":
     make_fig2()
     make_fig3()
     make_fig4()
-    print(f"[build_figures.py] Generated 4 ICML 2027 vector PDFs in {time.perf_counter() - t0:.2f}s -> {FIG_DIR}")
+    print(f"[build_figures.py] Generated 4 G41-verified ICML 2027 vector PDFs in {time.perf_counter() - t0:.2f}s -> {FIG_DIR}")

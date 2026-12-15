@@ -57,174 +57,159 @@ Statistical Certification --- From Simulators to Embodied World Models}
 \printAffiliationsAndNotice{}
 
 \begin{abstract}
-Benchmarking embodied and generalist agents increasingly relies on cheap \emph{proxy evaluators}---physics simulators, generative video world models, and vision-language model (VLM) judges---calibrated against tiny real-world ground-truth budgets ($n{=}10\text{--}40$ trials per policy).
+Benchmarking embodied agents increasingly relies on cheap \emph{proxy evaluators}---physics simulators, generative video world models, and vision-language model (VLM) judges---calibrated against tiny real-world budgets ($n{=}10\text{--}40$ trials/policy).
 \textbf{Our position is that proxy policy evaluators must pass a two-sided, de-attenuated statistical certification protocol before being used to rank models or substitute for real-world trials.}
 Current practice suffers from a two-sided blind spot.
-On the false-positive side, pooled rank correlations are routinely inflated by zero-success floors, replicated anchors, and action-insensitive rollouts.
-On the equally dangerous false-negative side, finite real-trial noise depresses even an error-free oracle proxy's observed Kendall's $\tau$: without a forward oracle-proxy null envelope, evaluators cannot distinguish genuine physical mismatch from underpowered ground truth.
-Auditing 37 unfiltered public real-vs-proxy panels across physics simulators and world models (strictly separating 9 audited proxy systems from 11 diagnostic ally benchmarks), we find that under a Louis empirical-Bayes 95\% oracle null envelope (two-sided $\alpha{=}0.05$, one-sided lower tail $0.025$), 19/37 panels (11/19 non-nested full panels) exhibit genuine proxy failure while 18/37 (48.6\%) fall inside the finite-sample noise envelope.
-We formalize two quantitative laws---an exact asymptotic floor-inflation limit strictly below $1$ and an 80\%-power compound judge-trial minimum detectable effect ($n_{\mathrm{eff}}{=}\kappa_J^2 n$)---and conduct a confounder-free 3D manipulation stress test (24 policies $\times$ 5 proxies $\times$ 3 tasks).
-The controlled study exposes two sharp limits: shrinking ground truth to $n{=}10$ causes severe failure masking under matched-$n$ subsampling, and contact bifurcations compress paired trial-level correlation $\rho_{\mathrm{trial}}$ well below the variance-reduction phase boundary even when policy-level $r$ exceeds $0.95$, causing adaptive PPI++ to stall near pure-real efficiency ($\approx 1.0\times$) while fixed-weight PPI ($\lambda{=}1$) degrades sample efficiency across every configuration.
+On the false-positive side, pooled rank correlations are inflated by zero-success floors, replicated anchors, secondary metric misattribution, and action-blind rollouts.
+On the neglected false-negative side, finite trial noise on \emph{both} real and proxy rollouts $(n_{\mathrm{real}}, N_u)$ depresses even an identical twin proxy's observed Kendall's $\tau$: without a calibrated two-sample null envelope, evaluators cannot separate physical mismatch from underpowered ground truth, whereas uncalibrated one-sided ($N_u{=}\infty$) envelopes inflate Type-I errors to $15\%\text{--}45\%$.
+Auditing all 24 unfiltered same-task real-success public panels across $M_{\mathrm{ind}}{=}7$ independent real-world tables (the only 3/9 proxy systems publishing same-task per-policy real/proxy tables; excluding secondary \emph{WorldEval}-FID and cross-platform \emph{WorldArena 2.0}, and separating 11 allies), a hierarchical Beran-prepivoted two-sample Louis-EB null ($\alpha{=}0.025$, twin Type-I $\le 3.7\%$) rejects the perfect-proxy null on $5/7$ independent tables ($3/7$ at $N_u{=}n$; $5/12$ primary; $10/24$ w/ slices).
+Pairing two diagnostic lemmas (exact floor-inflation limit and binary-judge $n_{\mathrm{eff}}{=}\kappa_J^2 n$) with a confounder-free 3D stress test (24 clean policies $\times$ 5 proxies $+$ physical twin $\times$ 3 tasks, plus noiseless and wide-workspace controls), we verify twin Type-I $\le 2.0\%$, expose $89.2\%$ mean failure masking at $n{=}10$, and demonstrate a \emph{bidirectional} PPI/PPI++ phase transition governed by trial-level $\rho_{\mathrm{trial}}$ rather than policy-level $r$.
 \end{abstract}
 
 % =========================================================================
 \section{Introduction: The Two-Sided Blind Spot}
 \label{sec:intro}
 
-Across machine learning, evaluation pipelines are shifting from direct human or physical testing toward scalable \emph{proxy evaluators}: physics simulators \citep{todorov2012mujoco,li2024simpler,zhu2026viser}, generative action-conditioned world models \citep{zhu2024irasim,li2025worldeval,quevedo2025worldgym,guo2025ctrlworld,veorobotics2025veoeval,li2026dworldeval}, and automated VLM/LLM judges \citep{dorner2025limits,li2026robotrustbench,navasardyan2026failbench}.
+Across machine learning, evaluation pipelines are shifting from direct physical testing toward scalable \emph{proxy evaluators}: physics simulators \citep{todorov2012mujoco,li2024simpler,zhu2026viser}, generative action-conditioned world models \citep{zhu2024irasim,li2025worldeval,quevedo2025worldgym,guo2025ctrlworld,veorobotics2025veoeval,li2026dworldeval}, and automated VLM/LLM judges \citep{dorner2025limits,li2026robotrustbench,navasardyan2026failbench}.
 Recent ICML position papers have argued forcefully that state-of-the-art claims require statistical rigor \citep{oh2026position}, that evaluation is a measurement problem \citep{wallach2025position,zhuang2025position}, that standardized item-level releases are overdue \citep{jiang2026itemlevel}, and that RL researchers must distinguish solving simulators from using simulators as real-world proxies \citep{vandergrift2026simproxy,jordan2024position}.
-Yet when proxy evaluators are validated against real-world robot rollouts, the community still defaults to a single headline number---typically an uncalibrated Pearson $r$ or Kendall's $\tau$ computed across a handful of policies evaluated on $n{=}10\text{--}40$ real trials \citep{kadian2020sim2real,kressgazit2024robot}.
+Yet when proxy evaluators are validated against real robot rollouts, the community still defaults to an uncalibrated Pearson $r$ or Kendall's $\tau$ computed across a handful of policies on $n{=}10\text{--}40$ real trials \citep{kadian2020sim2real,kressgazit2024robot}.
 
 \textbf{Core Position.}
 \emph{Uncalibrated proxy-to-real correlation cannot certify a policy evaluator---neither to accept it nor to reject it.
-Before any simulator, world model, or automated judge is used to rank policies or reduce real-world evaluation budgets, it must pass a two-sided, de-attenuated statistical certification protocol that:
-(i) separates finite-sample real-trial attenuation from genuine proxy failure via a forward oracle-proxy null envelope;
-(ii) blocks artificial correlation inflation from zero-success floors, replicated anchors, and action-blind dynamics;
-(iii) accounts for binary judge misclassification ($n_{\mathrm{eff}}{=}\kappa_J^2 n$) and simultaneous ranking uncertainty; and
-(iv) verifies trial-level paired correlation $\rho_{\mathrm{trial}}$ before invoking simulation-augmented debiasing (PPI/PPI++).}
+Before any simulator, world model, or automated judge is used to rank policies or reduce real-world budgets, it must pass a two-sided, de-attenuated statistical certification protocol that:
+(i) separates finite two-sample $(n_{\mathrm{real}}, N_u)$ attenuation from genuine proxy mismatch via a calibrated null envelope validated by split-half/twin positive controls;
+(ii) blocks artificial correlation inflation from zero-success floors, replicated anchors, secondary metric misattribution, and action-blind rollouts;
+(iii) accounts for binary judge misclassification ($n_{\mathrm{eff}}{=}\kappa_J^2 n$) and simultaneous rank uncertainty; and
+(iv) verifies paired trial-level correlation $\rho_{\mathrm{trial}}$ before claiming simulation-augmented variance reduction (PPI/PPI++).}
 
 \textbf{Scope \& Attribution Boundary.}
-This paper does \emph{not} claim to originate the conceptual call for statistical rigor or proxy awareness \citep{oh2026position,vandergrift2026simproxy,yang2026position}, nor simulation-internal significance auditing \citep{jiang2026whatbenchmark}, nor the \emph{false-positive} identifiability limits of world-model selection on unsupported actions \citep{anon2026correlationnotcertify} or continuous-return DMC audit bounds \citep{ariq2026rankright}, nor continuous F-gated disattenuation \citep{li2026measuredorreal}, nor robotics PPI debiasing \citep{badithela2026suresim,zhu2026scape}, nor single-layer judge misclassification math \citep{bross1954misclassification,rogan1978estimating,dorner2025limits,lee2025correctlyreport,chen2026efficientjudge}.
-Rather, we synthesize those foundations into a single operational standard that supplies the missing \emph{false-negative} finite-$n$ binary/partial-credit oracle null envelope, cross-suite denominator-hygienic re-audits, and a controlled empirical test of the trial-level PPI++ phase boundary in contact-rich manipulation.
+We do \emph{not} claim to originate the call for statistical rigor or proxy awareness \citep{oh2026position,vandergrift2026simproxy,yang2026position}, simulation-internal significance auditing \citep{jiang2026whatbenchmark}, classical psychometrics/neuroscience noise ceilings \citep{spearman1904proof,nili2014rsa,schrimpf2018brainscore,schrimpf2020integrative}, simultaneous rank confidence sets \citep{mogstad2024ranks,neuhof2026rankingci,khosravi2026anytimerank}, \emph{false-positive} world-model selection limits \citep{anon2026correlationnotcertify,ariq2026rankright}, deterministic worst-case decision regret ceilings treating printed rates as exact \citep{viola2026ninetysix}, continuous F-gated disattenuation \citep{li2026measuredorreal}, single-layer judge misclassification math \citep{bross1954misclassification,rogan1978estimating,dorner2025limits,lee2025correctlyreport,chen2026efficientjudge,landesberg2025cje,agrahari2026reliabilityfloor}, or robotics variance reduction and non-asymptotic PPI limits \citep{luo2025sim2val,mandyam2025perry,badithela2026suresim,zhu2026scape,mani2026nofreelunch}.
+In particular, \citet{viola2026ninetysix} derives worst-case geometric regret bounds (\texttt{evalceil}) under error-free printed rates; we complement this by addressing \emph{finite two-sample rollout noise} $(n_{\mathrm{real}}, N_u)$ via hierarchical prepivoted de-attenuation with twin controls, independent-unit hygiene ($M_{\mathrm{ind}}$), cascaded VLM-judge power loss, and a bidirectional test of the trial-level PPI++ phase boundary.
 
 Why a \emph{two-sided} framing?
-First, on the \emph{false-positive} side, high aggregate correlation does not guarantee reliable selection among competitive policies or unsupported actions \citep{anon2026correlationnotcertify,ariq2026rankright,bolla2026detectnotchoose,yao2026plausible}: adding zero-success ``floor'' policies or replicating anchors can lift pooled $r$ above $0.90$ even when competitive policies are inverted.
-Second, on the neglected \emph{false-negative} side, binary real-world success estimates $\hat{p}_k \sim \mathrm{Bin}(n, p_k)/n$ carry severe binomial variance when $n{=}10\text{--}27$: even a \emph{zero-bias oracle proxy} ($S_k \equiv p_k$) achieves expected $\tau_{\mathrm{oracle}} \ll 1.0$.
-Judging raw $\tau$ against an implicit ceiling of $1.0$ conflates \emph{underpowered real-world ground truth} with \emph{broken proxy dynamics}---while wide small-$n$ noise envelopes simultaneously let genuinely broken proxies hide undetected.
+On the \emph{false-positive} side, high aggregate correlation does not certify selection among competitive policies or unsupported actions \citep{anon2026correlationnotcertify,ariq2026rankright,bolla2026detectnotchoose,viola2026ninetysix}: zero-success floors or replicated anchors lift pooled $r$ above $0.90$ even when competitive ranks invert.
+On the neglected \emph{false-negative} side, binary real-world estimates $\hat{p}_k{\sim}\mathrm{Bin}(n, p_k)/n$ and finite proxy rollouts $\hat{S}_k{\sim}\mathrm{Bin}(N_u, p_k)/N_u$ induce substantial variance when $n,N_u{\in}[10,40]$: even an \emph{identical twin proxy} yields $\tau{\ll}1.0$.
+Judging raw $\tau$ against $1.0$ conflates underpowered ground truth with broken dynamics, while wide small-$n$ envelopes let broken proxies hide undetected.
 
 We make four concrete contributions:
 \begin{enumerate}[leftmargin=1.3em,itemsep=0.5pt,topsep=1pt]
-\item \textbf{Forward Oracle-Proxy De-Attenuation (\cref{sec:deatt}).} Avoiding plug-in disattenuation whose MSE is infinite \citep{li2026measuredorreal}, we audit 37 unfiltered public panels under a four-prior ladder: under Louis-EB, 19/37 (11/19 non-nested full panels) show genuine failure while 18/37 (48.6\%) lie inside the finite-sample noise envelope (\cref{fig:landscape}a).
-\item \textbf{Two Quantitative Certification Laws (\cref{sec:theory}).} We derive an exact asymptotic floor-inflation limit strictly below $1$ (Prop.~\ref{prop:floor}, verified to $1.16\times 10^{-8}$) and synthesize classical misclassification bounds into an 80\%-power compound judge-trial MDE law (Prop.~\ref{prop:mde}) paired with simultaneous rank CIs \citep{neuhof2026rankingci}.
-\item \textbf{Unfiltered System Audit with Denominator Hygiene (\cref{sec:taxonomy}).} Via an explicit inclusion rule, we separate 9 audited proxy systems from 11 diagnostic allies, preserving strong positives alongside verified failures (\cref{tab:systems}, \cref{fig:protocol}a).
-\item \textbf{Confounder-Free Stress Test of Alternative Views (\cref{sec:counter}).} Engaging \emph{SureSim}/\emph{SCAPE}, \emph{RoboArena}, and \emph{Veo}/\emph{dWorldEval}, an environment-salted 24-policy $\times$ 5-proxy $\times$ 3-task 3D study exposes matched-$n$ masking (\cref{fig:landscape}b) and the \emph{policy-$r$ vs.\ trial-$\rho$ scissor gap} (\cref{fig:ppi}).
+\item \textbf{Calibrated Two-Sample De-Attenuation (\cref{sec:deatt}).} Replacing infinite-MSE plug-in disattenuation \citep{li2026measuredorreal} and over-rejecting $N_u{=}\infty$ nulls with a hierarchical Beran-prepivoted finite-$(n_{\mathrm{real}}, N_u)$ Louis-EB envelope verified by twin controls ($\le 3.7\%$ Type-I), we re-audit all 24 same-task real-SR panels across $M_{\mathrm{ind}}{=}7$ independent real tables ($5/7$ reject at primary $N_u$, $3/7$ at $N_u{=}n$; \cref{fig:landscape}a).
+\item \textbf{Operational Diagnostic Lemmas (\cref{sec:theory}).} We state an exact unbounded floor-inflation limit ($<1$, illustrated on \emph{WorldEval}'s disclaimed secondary FID pre-filter) and a compound binary-judge 80\%-power MDE ($n_{\mathrm{eff}}{=}\kappa_J^2 n$) paired with rank confidence sets \citep{mogstad2024ranks,neuhof2026rankingci}.
+\item \textbf{Provenance-Audited Taxonomy (\cref{sec:taxonomy}).} Enforcing primary-metric and same-task provenance, we find only \textbf{3 of 9} proxy evaluator systems publish same-task per-policy real/proxy tables entering quantitative Check~1 (6 protocol/structural only), separated strictly from 11 diagnostic allies (\cref{tab:systems}, \cref{fig:protocol}a).
+\item \textbf{Confounder-Free Bidirectional Stress Test (\cref{sec:counter}).} Across 24 clean policies $\times$ 5 proxies $+$ a physical twin $\times$ 3 tasks plus noiseless and wide-workspace controls, we verify twin Type-I $\le 2.0\%$, expose $89.2\%$ mean masking at $n{=}10$ (\cref{fig:landscape}b), and demonstrate the bidirectional trial-$\rho$ PPI++ phase transition (\cref{fig:ppi}).
 \end{enumerate}
 
 % =========================================================================
-\section{Forward Oracle-Proxy De-Attenuation}
+\section{Two-Sample Calibrated De-Attenuation}
 \label{sec:deatt}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig1_deattenuation_landscape.pdf}
-\vspace{-1.4em}
-\caption{\textbf{The two sides of finite-sample attenuation.}
-\textbf{(a)} Unfiltered meta-audit of 37 public real-vs-proxy panels across simulators and world models, sorted by observed Kendall's $\tau$. Shaded vertical bars show the two-sided 95\% forward oracle-proxy null interval ($[q_{0.025}, q_{0.975}]$) under the variance-matched Louis-EB prior; red dots fall strictly below the 2.5th-percentile lower bound (19/37 genuine proxy failures), while green squares lie inside the noise envelope (18/37, 48.6\%). Inset reports the four-prior sensitivity ladder (lower 2.5\% bound and Holm-FWER $0.025$).
-\textbf{(b)} Controlled 3D manipulation stress test (24 clean policies $\times$ 5 proxies $\times$ 3 tasks, environment-salted independent noise): matched-$n$ without-replacement subsampling ($200$ draws, Louis-EB at each $n_{\mathrm{sub}}\in\{10,20,40\}$) over genuine failures detected at $n{=}128$ exposes severe small-$n$ failure masking at $n{=}10$.}
+\vspace{-1.5em}
+\caption{\textbf{The two sides of finite-sample attenuation under calibrated two-sample nulls.}
+\textbf{(a)} Unfiltered meta-audit of all 24 same-task real-success public panels (grouped into $M_{\mathrm{ind}}{=}7$ independent real-world tables across 3 systems; secondary \emph{WorldEval}-FID and cross-task/cross-robot \emph{WorldArena 2.0} excluded), sorted by observed $\tau$. Vertical bars show hierarchical Beran-prepivoted two-sample $(n_{\mathrm{real}}, N_u)$ Louis-EB 95\% null intervals with horizontal per-panel null means: 10/24 panels (5/12 non-nested primary; 5/7 independent tables) reject the perfect-proxy null, 13/24 fall inside the noise envelope, and 1/24 (\emph{Ctrl-World} IF) lies above.
+\textbf{(b)} Controlled 3D stress test (24 clean policies $\times$ 5 proxies $+$ physical \emph{RealTwin} $\times$ 3 tasks): matched-$n$ subsampling ($200$ draws, $200/200$ valid) across the 8/15 calibrated $n{=}128$ failures (100\% agreement with CRN cluster bootstrap) shows $n{=}10$ masks $89.2\%$ of failures while \emph{RealTwin} empirical Type-I error stays $\le 2.0\%$ (green dashed-dot curve).}
 \label{fig:landscape}
-\vspace{-0.6em}
+\vspace{-1.1em}
 \end{figure*}
 
-\subsection{Why Forward Null Envelopes Beat Plug-In Disattenuation}
-Consider $K$ policies with true real-world success probabilities $p{=}(p_1,\dots,p_K)\in[0,1]^K$, observed via $n$ independent real trials per policy as $\hat{p}_k = X_k / n$ with $X_k \sim \mathrm{Bin}(n, p_k)$ (or bounded partial-credit scores $Y_{ki}\in[0,1]$, whose variance obeys the exact Bhatia--Davis upper bound $\mathrm{Var}(Y_{ki})\le p_k(1-p_k)$).
-A proxy evaluator produces scores $S=(S_1,\dots,S_K)$ evaluated on large cheap rollouts (an idealized large-$N_u$ baseline; finite proxy rollout variance would further attenuate $\tau$).
-When $n$ is small ($n{=}10\text{--}27$), the observed correlation $\tau_{\mathrm{obs}} = \tau_b(S, \hat{p})$ is doubly confounded: even a \emph{perfect oracle proxy} ($S_k \equiv p_k$) yields random rank inversions whenever $|p_i - p_j|$ is small relative to $\sqrt{2\bar{p}(1-\bar{p})/n}$.
+\subsection{Prepivoted Two-Sample Nulls and Twin Controls}
+Consider $K$ policies with latent real success rates $p{=}(p_1,\dots,p_K){\in}[0,1]^K$, observed via $n_k$ real trials ($\hat{p}_k{=}X_k/n_k$, $X_k{\sim}\mathrm{Bin}(n_k,p_k)$, or $[0,1]$ partial credit bounded in variance by Bhatia--Davis $\mathrm{Var}\le p_k(1{-}p_k)$) and $N_{u,k}$ proxy rollouts ($\hat{S}_k{\sim}\mathrm{Bin}(N_{u,k}, p_k)/N_{u,k}$ under the perfect-proxy null $H_0$).
+Classical psychometrics and neuroscience normalize correlations by split-half \emph{noise ceilings} \citep{spearman1904proof,nili2014rsa,schrimpf2018brainscore,schrimpf2020integrative}, yet plug-in disattenuation ratios have infinite MSE and can exceed $1.0$ under small-$n$ noise \citep{li2026measuredorreal}.
 
-A classical temptation is \emph{plug-in disattenuation}, dividing observed correlation by estimated square-root reliability.
-However, \citet{li2026measuredorreal} prove that plug-in disattenuation has infinite mean squared error and can exceed $1.0$ under small-$n$ noise.
-We therefore advocate the inverse approach: a \textbf{Forward Oracle-Proxy Null Envelope}.
-Given a calibrated latent vector $\tilde{p}=(\tilde{p}_1,\dots,\tilde{p}_K)$, we simulate $B{=}10{,}000$ independent real-trial draws $\hat{p}^{(b)} \sim \mathrm{Bin}(n, \tilde{p})/n$ and compute the null distribution of $\tau_{\mathrm{oracle}}^{(b)} = \tau_b(\tilde{p}, \hat{p}^{(b)})$, its two-sided 95\% interval $[q_{0.025}, q_{0.975}]$, and one-sided lower-tail $p$-value $p_{\mathrm{deatt}} = \Pr(\tau_{\mathrm{oracle}} \le \tau_{\mathrm{obs}})$. We classify a panel as:
-\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
-\item \textbf{Genuine Proxy Failure}: $\tau_{\mathrm{obs}} < q_{0.025}$---strictly below the 2.5th percentile of the two-sided 95\% oracle interval (one-sided $\alpha{=}0.025$); real-trial noise cannot explain the proxy's ranking errors.
-\item \textbf{Attenuation-Consistent}: $\tau_{\mathrm{obs}} \in [q_{0.025}, q_{0.975}]$; the real budget $n$ is too small to reject the proxy, \emph{nor} does it certify the proxy against small gaps.
-\end{itemize}
-
-\textbf{Single Primary Prior + Four-Prior Sensitivity Ladder.}
-Because plugging $\tilde{p}_k = \hat{p}_k$ directly into the simulator slightly overdisperses the latent spread (inflating $\tau_{\mathrm{oracle}}$), whereas raw empirical-Bayes posterior means over-shrink it (deflating $\tau_{\mathrm{oracle}}$), we lock \textbf{Louis Empirical Bayes (Louis-EB)} \citep{louis1984estimating}---which matches the ensemble variance to the deconvolved between-policy variance (exact formula in Appendix~\ref{app:proofs})---as our single primary reporting metric, and disclose all four priors in parallel:
-(1) \emph{Plug-in} ($\tilde{p}_k = \hat{p}_k$);
-(2) \emph{Jeffreys Continuous} posterior mean ($\tilde{p}_k = (X_k{+}\tfrac{1}{2})/(n{+}1)$, preserving half-step partial credit without rounding);
-(3) \emph{Louis-EB} (primary); and
-(4) \emph{EB-PostMean Lower Bound} (overshrunk conservative bound).
+We instead test $\tau_{\mathrm{obs}}{=}\tau_b(\hat{S},\hat{p})$ against a \textbf{Two-Sample Forward Null Envelope} simulating \emph{both} finite budgets: $\hat{p}^{(b)}{\sim}\mathrm{Bin}(n,\tilde{p})/n$ and $\hat{S}^{(b)}{\sim}\mathrm{Bin}(N_u,\tilde{p})/N_u$.
+Crucially, two calibration pitfalls arise if this is done naively.
+First, assuming an idealized $N_u{=}\infty$ proxy oracle ignores finite proxy rollout noise (e.g., $N_u{=}10$ in \emph{WorldGym}, $N_u{=}20$ in \emph{Ctrl-World}, $N_u{=}128$ in controlled tests), inflating false rejections of an \emph{identical twin} evaluator to $15\%\text{--}45\%$.
+Second, even two-sample plug-in/EB nulls suffer mild second-order level distortion ($4.5\%\text{--}5.7\%$ Type-I at nominal $\alpha{=}0.025$) when $\tilde{p}$ is estimated from small $n$.
+We resolve both via hierarchical \citet{beran1987prepivoting} double-bootstrap prepivoting integrating over the real-side empirical-Bayes Beta posterior (never touching proxy scores, Appendix~\ref{app:proofs}), combined with a deterministic fallback that classifies $B{=}0$ (observed between-policy variance $\le$ sampling variance) as \emph{Attenuation-Consistent (Underpowered)} rather than dropping denominators.
+We lock variance-matched \textbf{Louis-EB} \citep{louis1984estimating} as our single primary prior and report all four priors (Plug-in, Jeffreys Continuous, Louis-EB, and overshrunk EB-PostMean LB) alongside $N_u{\in}\{n,2n,5n\}$ sensitivity bands whenever $N_u$ is unstated.
+Across parametric and split-half twin positive controls spanning all audited $(K, n, N_u)$ regimes, empirical Type-I error stays in $0.0\%\text{--}3.7\%$ (nominal $\alpha{=}2.5\%$, under a $4.0\%$ ceiling), vs.\ up to $45.0\%$ for uncalibrated $N_u{=}\infty$ nulls.
+We interpret rejection ($\tau_{\mathrm{obs}} < q_{\mathrm{cal},0.025}$, $p_{\mathrm{cal}} \le 0.025$) as rejecting equal-rate $H_0$; to separate benign monotone compression from true rank inversion, we also test marginally-aligned $H_{0,\mathrm{rank}}$ (aligning proxy order statistics to $\mathrm{rank}(\tilde{p})$ without inspecting pairings; Appendix~\ref{app:panels}), cutting false rejections on $g(p){=}0.30{+}0.40p$ from $60.0\%$ to $0.5\%$ while $3/7$ tables ($8/24$ panels) still reject.
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Four-prior sensitivity ladder across all 37 unfiltered public real-vs-proxy panels.} Genuine failures strictly below the 2.5th percentile of the 95\% oracle CI (one-sided $\alpha{=}0.025$) and matched Holm--FWER ($0.025$). Under one-sided $\alpha{=}0.05$, Louis-EB flags 23/37 unadjusted and the identical 7/37 (18.9\%) after Holm--FWER.}
+\caption{\textbf{Stratified two-sample calibrated audit across $M_{\mathrm{ind}}{=}7$ independent same-task real tables, 12 non-nested primary panels, and all 24 real-SR panels (3 systems; secondary \emph{WorldEval}-FID and cross-platform \emph{WorldArena 2.0} excluded).} Calibrated lower-tail $\alpha{=}0.025$. At $M_{\mathrm{ind}}{=}7$, $5/7$ independent tables reject $H_0$ at primary $N_u$ ($3/7$ even at conservative $N_u{=}n$; after within-table Bonferroni $+$ $7$-table Holm--FWER, the strongest unit reaches $p{=}0.056$).}
 \label{tab:four_prior}
-\vspace{0.25em}
+\vspace{0.2em}
 \scriptsize
-\setlength{\tabcolsep}{2.2pt}
+\setlength{\tabcolsep}{2.4pt}
 \begin{tabular}{lccc}
 \toprule
-\textbf{Latent Prior ($\tilde{p}$)} & \textbf{Genuine Fail} & \textbf{Noise Env.} & \textbf{Holm (.025)} \\
+\textbf{Latent Prior ($\tilde{p}$)} & \textbf{Primary 12} & \textbf{All 24 (w/ Slices)} & \textbf{Indep.\ $M_{\text{ind}}{=}7$} \\
 \midrule
-Plug-in ($\tilde{p}=\hat{p}$) & 26 / 37 (70.3\%) & 11 / 37 (29.7\%) & 16 / 37 (43.2\%) \\
-Jeffreys Continuous & 22 / 37 (59.5\%) & 15 / 37 (40.5\%) & 8 / 37 (21.6\%) \\
-\textbf{Louis-EB (Primary)} & \textbf{19 / 37 (51.4\%)} & \textbf{18 / 37 (48.6\%)} & \textbf{7 / 37 (18.9\%)} \\
-EB-PostMean (LB) & 14 / 37 (37.8\%) & 23 / 37 (62.2\%) & 5 / 37 (13.5\%) \\
+Plug-in ($\tilde{p}{=}\hat{p}$) & 5 / 12 & 8 / 24 & 4 / 7 \\
+Jeffreys Continuous & 7 / 12 & 11 / 24 & 5 / 7 \\
+\textbf{Louis-EB (Primary)} & \textbf{5 / 12} & \textbf{10 / 24} & \textbf{5 / 7 (3/7 at $N_u{=}n$)} \\
+EB-PostMean (LB) & 7 / 12 & 10 / 24 & 5 / 7 \\
 \bottomrule
 \end{tabular}
 \vspace{-0.9em}
 \end{table}
 
-\subsection{Meta-Audit of 37 Unfiltered Public Real-vs-Proxy Panels}
-We extract all publicly tabulated real-vs-proxy policy pairs with explicit real trial counts $n$ across five major suites:
-\emph{SimplerEnv} Variant Aggregation (VA) and Visual Matching (VM) ($n\in\{27,60,75\}$, 20 Full-6/Top-4 panels; \citealt{li2024simpler}),
-\emph{WorldGym} ($n{=}10$, pooled-51 and close-pair-34 panels plus 17-task per-task meta-analysis; \citealt{quevedo2025worldgym}),
-\emph{WorldEval} ($n{=}40$, all 3 tasks $\times$ All-9/NonZero-4 = 6 panels; \citealt{li2025worldeval}),
-\emph{Ctrl-World} ($n{=}20$, pooled-21 $\pi$-family panel; \citealt{guo2025ctrlworld}), and
-\emph{WorldArena 2.0} ($n\in\{10,20\}$, 8 RoboTwin/LIBERO vs.\ real engine/planner panels; \citealt{li2026worldarena2}).
-All 37 panels are included without filtering (Appendix~\ref{app:panels}); median observed $\tau{=}+0.519$ (mean $+0.456$, range $[-0.258, +1.000]$, IQR $[0.000, 0.833]$). Because the 37 panels include nested full-vs.-competitive subsets, we also verify the 19 non-nested full panels separately: Louis-EB flags 11/19 (57.9\%) as genuine failures and 8/19 (42.1\%) as attenuation-consistent, confirming the split is not a double-counting artifact.
+\subsection{Meta-Audit of 24 Same-Task Real-SR Panels ($M_{\mathrm{ind}}{=}7$)}
+To respect primary-metric provenance and prevent denominator double-counting across nested subsets, co-annotated metrics, or cross-platform tables, we audit all 24 publicly tabulated same-task real-success panels across the only \textbf{3 systems} (out of 9) that publish same-task per-policy real/proxy tables with explicit or inferable trial budgets, strictly grouped into \textbf{$M_{\mathrm{ind}}{=}7$ independent real-world result tables}:
+\emph{SimplerEnv} VA/VM ($5$ independent real tasks with $K{\ge}4$ policies, $n{\in}\{27,60,75\}$, primary $N_u{=}4n$ reflecting environment/arm-color multiplicity plus $\{n,2n,5n\}$ bands; $10$ Full-6 primary $+$ $10$ Top-4 slices; \citealt{li2024simpler}),
+\emph{WorldGym} ($1$ real table of 17 Bridge tasks, $n{=}N_u{=}10$; Pooled-51 primary $+$ Close-34 slice plus 17-task per-task meta-analysis; \citealt{quevedo2025worldgym}), and
+\emph{Ctrl-World} ($1$ merged real table across $3{\times}7{=}21$ $\pi$-checkpoints, $n{=}N_u{=}20$ inferred from the $0.05$ reporting grid and $1{:}1$ pairing, where primary Success Rate and co-annotated Instruction Following from the same 20 rollouts share one independent unit; \citealt{guo2025ctrlworld}).
+We exclude two non-comparable sources from Check~1: \emph{WorldEval}'s 6 Appendix negative-FID panels (disclaimed pre-filter, moved to \cref{sec:theory}) and \emph{WorldArena 2.0}'s cross-platform engine--planner table (ranks 6 WMs across distinct tasks/robots; disclaimed descriptive, moved to \cref{sec:taxonomy}).
+Across all 24 unfiltered panels (Appendix~\ref{app:panels}), median $\tau{=}+0.590$ (mean $+0.558$, range $[-0.183, +1.000]$, IQR $[0.345, 0.878]$).
 
-\cref{tab:four_prior} and \cref{fig:landscape}a reveal a nuanced split that neither uncritical optimism nor blanket dismissal captures:
+\cref{tab:four_prior} and \cref{fig:landscape}a yield three calibrated findings:
 \begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
-\item \textbf{Nearly half of panels (18/37, 48.6\% under Louis-EB) are attenuation-consistent.} For example, \emph{Ctrl-World}'s pooled-21 $\tau{=}+0.731$ ($n{=}20$, Top-1 regret $0.0$ pp) sits squarely inside the Louis-EB oracle interval $[+0.667, +0.887]$ ($p{=}0.154$). Similarly, \emph{SimplerEnv VM} achieves Top-4 $\tau\in[0.913, 1.000]$ on 3/5 tasks (Move Near, Open Drawer, Open Drawer+Apple), and \emph{WorldEval} Task B ($+0.667$) and Task C ($+0.913$, NonZero-4) are attenuation-consistent.
-\item \textbf{Yet 19/37 panels (7/37 after strict Holm--FWER) remain genuine proxy failures beyond small-$n$ noise.} \emph{SimplerEnv VA} fails on 4/5 tasks on Full-6 and 3/5 on Top-4 (Open Drawer Top-4 $\tau{=}0.000$, Top-1 regret $48.2$ pp, $p{=}0.0008$), while \emph{SimplerEnv VM} still fails on 2/5 Full-6 panels (Pick Coke Can, Close Drawer). \emph{WorldEval} Task A (NonZero-4) collapses to $\tau{=}0.000$ ($r{=}-0.871$, Top-1 regret $80.0$ pp, $p{=}0.0001$).
-\item \textbf{Partial-credit verification on \emph{WorldGym}.} \emph{WorldGym} uses half-step partial credit at $n{=}10$ and achieves $0.0$ pp Top-1 regret on pooled-51 ($\tau{=}+0.580$) and strong 17-task mean $\tau{=}+0.7411$ (mean Top-1 regret $1.18$ pp). Pooled-51 and close-pair-34 ($\tau{=}+0.349$) fail under every prior and both grids ($p\le 0.0003$). On the 17-task mean, the conservative Bhatia--Davis $\mathrm{Bin}(10,p)/10$ bound flags failure under Plug-in (CI $[0.798,0.968]$, $p{=}0.003$) while shrunk priors lie right at the boundary (Jeffreys CI $[0.728,0.950]$, $p{=}0.040$; Louis-EB CI $[0.722,0.957]$, $p{=}0.041$, attenuation-consistent at $\alpha{=}0.025$); under the exact half-step grid $\mathrm{Bin}(20,p)/20$, \emph{all} priors---including Louis-EB (CI $[0.800,0.978]$, $p{=}0.002$)---confirm genuine proxy failure.
+\item \textbf{Five of seven independent real tables ($5/7$; $3/7$ at $N_u{=}n$; $3/7$ under $H_{0,\mathrm{rank}}$) reject $H_0$.} Under primary $N_u$, \emph{SimplerEnv} VA rejects $H_0$ on $4/5$ Full-6 tasks (Open Drawer $p_{\mathrm{cal}}{=}0.0040$, Pick Coke Can $0.0060$, Close Drawer $0.0080$, Open Drawer+Apple $0.0140$; $2/5$ at $N_u{=}n$), and \emph{WorldGym} Pooled-51 rejects at exact $N_u{=}n{=}10$ ($\tau{=}+0.580$, $p_{\mathrm{cal}}{=}0.0180$; Close-34 $p_{\mathrm{cal}}{=}0.0838$ ENV). Under $H_{0,\mathrm{rank}}$ (Table~\ref{tab:h0_rank}), $3/7$ tables ($4/12$ primary, $8/24$ all) still reject via genuine rank inversion (e.g., Open Drawer VA Top-4 isotonic $R^2_{\mathrm{iso}}{=}0.054$), whereas Close Drawer VA ($p_{\mathrm{rank}}{=}0.057$) and WorldGym Pooled-51 ($p_{\mathrm{rank}}{=}0.045$) shift to boundary once marginal compression is absorbed. After within-table Bonferroni $+$ $7$-table Holm--FWER, even Open Drawer reaches $p{=}0.0559$, underscoring tight $n{=}27$ family-wise limits.
+\item \textbf{Positive evaluators are sharply preserved.} \emph{Ctrl-World} survives cleanly on both Success Rate (pooled $\tau{=}+0.731, r{=}+0.832, p_{\mathrm{cal}}{=}0.733$; 7-task mean $\tau{=}+0.948$, self-computed) and Instruction Following (pooled $\tau{=}+0.856, r{=}+0.968$, above null $p_{\mathrm{cal}}{=}0.994$; 7-task mean $\tau{=}+0.948$). \emph{SimplerEnv VM} stays attenuation-consistent on all 5/5 Full-6 tasks (rejecting only Pick Coke Can Top-4, $p_{\mathrm{cal}}{=}0.0239$; Move Near, Open Drawer, Open Drawer+Apple $\tau{\ge}0.867$), directly confirming the authors' finding that visual matching outperforms variant aggregation.
+\item \textbf{\emph{WorldGym} 17-task mean is a model-sensitive boundary case.} Because \emph{WorldGym} uses single-trial ternary partial credit $\{0, 0.5, 1\}$ at $n{=}N_u{=}10$, its true variance is bounded between the independent half-step lower bound $\mathrm{Bin}(20)/20$ and the Bhatia--Davis upper bound $\mathrm{Bin}(10)/10$. On the 17-task mean ($\tau{=}+0.7411$, mean Top-1 regret $1.18$ pp) using cross-task pooled $B$ ($df{=}34$) and $N_u{=}10$, $\mathrm{Bin}(10)/10$ is attenuation-consistent ($p{=}0.132$, CI $[0.674,0.927]$) whereas $\mathrm{Bin}(20)/20$ rejects $H_0$ ($p{=}0.005$, CI $[0.782,0.968]$; per-task $df{=}2$ gives $p{=}0.260$ and $0.008$). We therefore classify the 17-task mean honestly as \emph{model-sensitive / inconclusive} rather than a confirmed failure.
 \end{itemize}
 
 % =========================================================================
-\section{Two Quantitative Certification Laws}
+\section{Two Operational Diagnostic Lemmas}
 \label{sec:theory}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_theory_prop1_prop2.pdf}
 \vspace{-1.4em}
-\caption{\textbf{Two quantitative laws governing proxy certification.}
-\textbf{(a) Proposition~\ref{prop:floor} (Asymptotic Floor-Inflation Limit):} Adding $m$ zero-floor anchor policies to $K_{\mathrm{comp}}{=}5$ competitive policies whose true correlation is inverted ($r{=}-0.79$, $\tau{=}-0.60$) inflates pooled Pearson $r_{\mathrm{pool}}$ to a closed-form limit strictly below $1$ (solid curves; dashed curves show $\Delta_F{=}10^2$; max discrepancy at $\Delta_F{=}10^9$ is $1.16\times 10^{-8}$). A single zero-floor policy ($m{=}1$) lifts narrow-regime $r_{\mathrm{pool}}$ from $-0.79$ to $+0.943$.
-\textbf{(b) Proposition~\ref{prop:mde}:} Unified 80\%-power two-sided MDE ($\alpha{=}0.05$) versus real trials $n$ across binary judge Youden's $\kappa_J{=}\mathrm{TP}{-}\mathrm{FP}$. At $n{=}10$, even a human oracle ($\kappa_J{=}1.00$) has $\mathrm{MDE}{=}62.7$ pp, while WorldGym's measured GPT-4o judge ($\kappa_J{=}0.78$, $n_{\mathrm{eff}}{=}0.61n$) inflates MDE to $80.3$ pp.}
+\caption{\textbf{Two operational diagnostic lemmas for proxy certification.}
+\textbf{(a) Lemma~\ref{lem:floor} (Asymptotic Floor-Inflation Limit):} Appending $m$ zero-floor policies to $K_{\mathrm{comp}}{=}5$ competitive policies with inverted correlation ($r{=}-0.79$, $\tau{=}-0.60$) lifts pooled Pearson $r_{\mathrm{pool}}$ to a closed-form limit strictly below $1$ (solid; dashed: $\Delta_F{=}10^2$; max discrepancy at $\Delta_F{=}10^9$ is $1.16\times 10^{-8}$). A single floor policy ($m{=}1$) lifts narrow-regime $r_{\mathrm{pool}}$ from $-0.79$ to $+0.943$.
+\textbf{(b) Lemma~\ref{lem:mde} (Compound Judge--Trial MDE, $\alpha{=}0.05$):} 80\%-power two-sided MDE versus real trials $n$ across binary judge Youden's $\kappa_J{=}\mathrm{TP}{-}\mathrm{FP}$ (capped at $100$ pp, where Wald MDE $>100$ pp is vacuous). At $n{=}10$, Oracle MDE is $62.7$ pp and WorldGym GPT-4o ($\kappa_J{=}0.78$) widens it to $80.3$ pp.}
 \label{fig:theory}
-\vspace{-0.6em}
+\vspace{-1.0em}
 \end{figure*}
 
-Beyond finite-sample attenuation, two structural mechanisms systematically distort proxy leaderboards. We formalize both below (full proofs and Louis-EB formulas in Appendix~\ref{app:proofs}).
+Beyond finite-sample attenuation, two elementary statistical mechanisms distort proxy leaderboards (proofs and Beran-Louis formulas in Appendix~\ref{app:proofs}).
 
-\begin{proposition}[Exact Asymptotic Floor-Inflation Limit]
-\label{prop:floor}
-Let a competitive subset $\mathcal{C}$ of $K_{\mathrm{comp}}$ policies have fixed positive real scores $R_k > 0$ ($\bar{R}_{\mathcal{C}} > 0$, population variance $\mathrm{Var}_{\mathcal{C}}(R) > 0$) and proxy scores $s_k$ with arbitrary within-$\mathcal{C}$ correlation $r_{\mathcal{C}} \in [-1, 1]$. Suppose we append $m \ge 1$ zero-success ``floor'' policies $\mathcal{F}$ (total $N{=}K_{\mathrm{comp}}{+}m$) with real score $R_f {=} 0$ and proxy score $S_f {=} \bar{s}_{\mathcal{C}} - \Delta_F$ ($\Delta_F > 0$, modeling an unbounded proxy scale such as negative FID or return separating non-functional baselines by margin $\Delta_F$; bounded $[0,1]$ proxies operate at finite $\Delta_F \le \bar{s}_{\mathcal{C}}$). As $\Delta_F \to \infty$, pooled Pearson correlation $r_{\mathrm{pool}}$ converges---regardless of $r_{\mathcal{C}}$---to the exact limit strictly below $1$:
+\begin{lemma}[Asymptotic Floor-Inflation Limit]
+\label{lem:floor}
+Let $K_{\mathrm{comp}}$ competitive policies $\mathcal{C}$ have fixed positive real scores $R_k{>}0$ ($\bar{R}_{\mathcal{C}}{>}0$, variance $\mathrm{Var}_{\mathcal{C}}(R){>}0$) and proxy scores $s_k$ with arbitrary within-$\mathcal{C}$ correlation $r_{\mathcal{C}}{\in}[-1,1]$. Appending $m{\ge}1$ zero-floor policies $\mathcal{F}$ ($N{=}K_{\mathrm{comp}}{+}m$) with $R_f{=}0$ and $S_f{=}\bar{s}_{\mathcal{C}}{-}\Delta_F$ ($\Delta_F{>}0$, modeling unbounded proxy scales such as negative FID or return; bounded $[0,1]$ proxies satisfy $\Delta_F{\le}\bar{s}_{\mathcal{C}}$ with an explicit finite-$\Delta_F$ attenuation term in Appendix~\ref{app:proofs}) yields the exact point-biserial limit as $\Delta_F{\to}\infty$, independent of $r_{\mathcal{C}}$:
 \begin{equation}
 \lim_{\Delta_F \to \infty} r_{\mathrm{pool}}
-\;=\;
-\left( 1 + \frac{N}{m}\frac{\mathrm{Var}_{\mathcal{C}}(R)}{\bar{R}_{\mathcal{C}}^2} \right)^{-1/2}
-\;<\; 1.
+= \left( 1 + \frac{N}{m}\frac{\mathrm{Var}_{\mathcal{C}}(R)}{\bar{R}_{\mathcal{C}}^2} \right)^{-1/2} < 1.
 \label{eq:prop1}
 \end{equation}
-\end{proposition}
+\end{lemma}
 
-\emph{Significance and empirical verification.}
-Earlier informal critiques asserted that adding floor points drives $r_{\mathrm{pool}} \to 1$; Equation~\eqref{eq:prop1} refines that claim and identifies the exact geometric control parameter---the squared coefficient of variation $\mathrm{Var}_{\mathcal{C}}(R)/\bar{R}_{\mathcal{C}}^2$ weighted by $N/m$.
-When competitive policies are tightly clustered (narrow regime $R\in[0.56,0.85]$ with inverted within-subset $r_{\mathcal{C}}{=}-0.79, \tau{=}-0.60$), appending just $m{=}1$ floor policy drives $r_{\mathrm{pool}}$ to $0.9433$ (and $m{=}4$ to $0.9776$; \cref{fig:theory}a); in a wide regime ($R\in[0.10,0.92]$), the limit caps at $0.5543$ ($m{=}1$) to $0.7361$ ($m{=}4$), matching numerical fuzzing at $\Delta_F{=}10^9$ to max error $1.16\times 10^{-8}$.
-Empirically, zero-floor removal in \emph{WoW-World-Eval} \citep{fan2026woweval} flips overall vs.\ real-IDM correlation from $\tau{=}+0.265$ to $-0.200$ (planning DAG $-0.600$). Related pooling and leverage artifacts produce analogous inflation: in \emph{VISER} (Table~5; \citealt{zhu2026viser}), single-policy cross-task pooling yields $r{=}0.999$ (Octo) and $r{=}0.850$ (OpenVLA) with zero multi-policy real ranking pairs (active OpenVLA Top-3 $\tau{=}-0.333$); and in \emph{WorldArena 2.0} \citep{li2026worldarena2}, replicating shared SFT/Sim-RL anchors across world models inflates WM-RL Pearson $r$ from $0.768$ (14 unique points) to $0.916$ (18 points, $\Delta r{=}+0.148$).
+\emph{Diagnostic implications and empirical cases.}
+Equation~\eqref{eq:prop1} refines informal claims that floor points push $r_{\mathrm{pool}}{\to}1$: the exact limit is governed by $(N/m)\mathrm{Var}_{\mathcal{C}}(R)/\bar{R}_{\mathcal{C}}^2$ (verified by numerical fuzzing at $\Delta_F{=}10^9$ to max error $1.16\times 10^{-8}$). In narrow competitive regimes ($R{\in}[0.56,0.85]$, $r_{\mathcal{C}}{=}-0.79$), $m{=}1$ floor policy inflates $r_{\mathrm{pool}}$ to $0.9433$ (\cref{fig:theory}a).
+Empirically, this exact mechanism appears in three public settings:
+(i) \emph{WorldEval} Appendix Table~3's cheap negative-FID pre-filter ($n{=}40$, $5$ zero-success checkpoints alongside $4$ non-zero policies): on Task~A (Bowl), All-9 scores appear positive ($\tau{=}+0.588, r{=}+0.285$) yet collapse on NonZero-4 ($\tau{=}+0.000, r{=}-0.871$, Top-1 regret $80.0$ pp)---directly corroborating \citet{li2025worldeval} \S4.3's own disclaimer that FID's effectiveness diminishes on complex Table Busing tasks in favor of their primary \emph{Policy2Vec+Gemini-2.0} evaluator (avg $r{=}0.942$);
+(ii) \emph{WoW-World-Eval} \citep{fan2026woweval}, where removing zero-floor models flips real-IDM correlation from $\tau{=}+0.265$ to $-0.200$ (DAG $-0.600$); and
+(iii) related anchor/task leverage artifacts in \emph{VISER} Table~5 ($K_{\mathrm{policy}}{=}1$ single-policy cross-task span yields $r{=}0.999$/$0.850$ with zero cross-policy pairs; active Top-3 $\tau{=}-0.333$; \citealt{zhu2026viser}) and \emph{WorldArena 2.0} (replicating shared SFT/Sim-RL baselines across reward-design pairs lifts WM-RL $r$ from $0.768$ on $14$ unique points to $0.916$ on $18$, $\Delta r{=}+0.148$, which the authors themselves exclude in their primary WM-only correlation table).
 
-\begin{proposition}[Compound Judge--Trial 80\%-Power MDE]
-\label{prop:mde}
-Suppose two policies with true binary success probabilities $p_A, p_B$ are evaluated over $n$ independent trials each and graded with i.i.d.\ per-trial errors by a binary judge having class-conditional true-positive rate $\mathrm{TP}$ and false-positive rate $\mathrm{FP}$, defining Youden's statistic $\kappa_J = \mathrm{TP} - \mathrm{FP} \in (0,1]$ and pooled observed rate $\bar{\tilde{p}} = \tfrac{1}{2}(\tilde{p}_A{+}\tilde{p}_B)$ where $\tilde{p}_i = \mathrm{FP} + \kappa_J p_i$. Then mean separation contracts to $\tilde{p}_B - \tilde{p}_A = \kappa_J (p_B - p_A)$, and under a two-sample pooled-variance Wald normal approximation (conservative under $H_1$), the Minimum Detectable Effect at two-sided significance $\alpha$ and power $1{-}\beta$ ($80\%$ power, $z_{0.80}{=}0.8416$) is
+\begin{lemma}[Compound Judge--Trial 80\%-Power MDE; after \citealt{bross1954misclassification,rogan1978estimating}]
+\label{lem:mde}
+Let two policies with true binary rates $p_A, p_B$ be evaluated over $n$ independent trials each and graded with i.i.d.\ class-conditional binary judge errors $(\mathrm{TP}, \mathrm{FP})$, Youden's $\kappa_J{=}\mathrm{TP}{-}\mathrm{FP}{\in}(0,1]$, and pooled observed rate $\bar{\tilde{p}}{=}\tfrac{1}{2}(\tilde{p}_A{+}\tilde{p}_B)$ where $\tilde{p}_i{=}\mathrm{FP}{+}\kappa_J p_i$. Under a pooled-variance local Wald approximation at two-sided level $\alpha$ and power $1{-}\beta$ ($80\%$ power, $z_{0.80}{=}0.8416$),
 \begin{equation}
-\mathrm{MDE}_{1-\beta}
-=
-\left(z_{1-\alpha/2}+z_{1-\beta}\right)
-\sqrt{\frac{2\bar{\tilde{p}}(1-\bar{\tilde{p}})}{\kappa_J^2 \, n}},
+\small\mathrm{MDE}_{1-\beta}
+= (z_{1-\alpha/2}{+}z_{1-\beta})\sqrt{\tfrac{2\bar{\tilde{p}}(1{-}\bar{\tilde{p}})}{\kappa_J^2 n}},\; n_{\mathrm{eff}}{=}\kappa_J^2 n.
 \label{eq:prop2}
 \end{equation}
-corresponding to effective sample size $n_{\mathrm{eff}} = \kappa_J^2 n$.
-\end{proposition}
+\end{lemma}
 
-\emph{Explicit attribution and domain boundary.}
-We make zero claim to originating single-layer misclassification variance inflation: the contraction $\kappa_J(p_B{-}p_A)$ and $1/\kappa_J^2$ effective-sample penalty originate in classical biostatistics \citep{bross1954misclassification,rogan1978estimating} and have recently been formalized for single-layer LLM-as-a-judge evaluation \citep{dorner2025limits,lee2025correctlyreport,collot2025balancedacc,chen2026efficientjudge,fiedler2026biasjudge,messing2026hiddenmeasurement,anon2026reliabilityfloor}.
-Our operational point is twofold.
-First, \cref{eq:prop2} applies \emph{strictly} to binary classification Youden's $\kappa_J$---never to ordinal rank correlations ($\tau$) substituted across dimensions---and standardizes 80\% power rather than anti-conservative 50\% thresholds.
-Second, in embodied world-model evaluation, judge attenuation \emph{compounds} with tiny real budgets (\cref{fig:theory}b): at $n{=}10$ ($\bar{\tilde{p}}{=}0.5$, $\alpha{=}0.05$), even a perfect human oracle ($\kappa_J{=}1.00$) has $\mathrm{MDE}_{80\%}{=}62.65$ pp (requiring $n{=}393$ for a $10$ pp gap); \emph{WorldGym}'s measured GPT-4o VLM judge ($\mathrm{TP}{=}0.81, \mathrm{FP}{=}0.03 \Rightarrow \kappa_J{=}0.78, n_{\mathrm{eff}}{=}0.608n$) widens MDE to $80.31$ pp ($n{=}646$ for $10$ pp), and a marginal judge ($\kappa_J{=}0.50, n_{\mathrm{eff}}{=}0.25n$) pushes the Wald MDE to $125.29$ pp ($>100$ pp, i.e., infeasible even for a $0\%$ vs.\ $100\%$ gap; $n{=}1{,}570$ for $10$ pp).
-Whenever multi-policy rankings are published under such power constraints, point ranks must be paired with simultaneous rank confidence sets \citep{neuhof2026rankingci} or anytime-valid rank confidence sequences \citep{khosravi2026anytimerank}.
+\emph{Attribution and boundary.}
+Single-layer misclassification variance inflation ($1/\kappa_J^2$) is classical \citep{bross1954misclassification,rogan1978estimating} and well studied for LLM judges \citep{dorner2025limits,lee2025correctlyreport,collot2025balancedacc,chen2026efficientjudge,fiedler2026biasjudge,messing2026hiddenmeasurement,landesberg2025cje,agrahari2026reliabilityfloor}.
+Operationally, \cref{eq:prop2} applies strictly to binary Youden's $\kappa_J$ (never ordinal $\tau$) and shows how judge noise compounds tiny robot budgets (\cref{fig:theory}b): at $n{=}10$ ($\bar{\tilde{p}}{=}0.5, \alpha{=}0.05$), even an oracle judge ($\kappa_J{=}1.00$) has $\mathrm{MDE}_{80\%}{=}62.65$ pp ($n{=}393$ for $10$ pp); \emph{WorldGym}'s GPT-4o judge ($\mathrm{TP}{=}0.81, \mathrm{FP}{=}0.03 \Rightarrow \kappa_J{=}0.78, n_{\mathrm{eff}}{=}0.608n$) widens MDE to $80.31$ pp ($n{=}646$ for $10$ pp); and a marginal judge ($\kappa_J{=}0.50, n_{\mathrm{eff}}{=}0.25n$) renders $n{=}10$ \emph{vacuous ($>100$ pp, infeasible even for $0\%$ vs.\ $100\%$; $n{=}1{,}570$ for $10$ pp)}.
+Multi-policy leaderboards must pair ranks with simultaneous rank confidence sets \citep{mogstad2024ranks,neuhof2026rankingci,khosravi2026anytimerank}: applying \citet{mogstad2024ranks} 95\% rank CS (Appendix~\ref{app:rankcs}, Table~\ref{tab:mogstad_cs}) uniquely identifies Top-1 on only \textbf{0/5} \emph{SimplerEnv} tasks (Pick Coke Can Top-4 all span $[1,4]$ at $n{=}75$), \textbf{2/7} \emph{Ctrl-World} tasks, and \textbf{7/17} \emph{WorldGym} tasks under Oracle---dropping to \textbf{5/17} (\textbf{6/17} fully $[1,3]$ tied) under GPT-4o ($\kappa_J{=}0.78$).
 
 % =========================================================================
 \section{Unfiltered Taxonomy: 9 Audited Systems vs.\ 11 Diagnostic Allies}
@@ -232,24 +217,24 @@ Whenever multi-policy rankings are published under such power constraints, point
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{Unfiltered audit of 9 proxy evaluator systems (strictly separated from 11 diagnostic ally benchmarks in \cref{sec:taxonomy} and Appendix~\ref{app:allies}).} Every system reports its full published axis range, honest strengths, and de-attenuated failure modes without composite denominator inflation.}
+\caption{\textbf{Unfiltered audit of 9 proxy evaluator systems (strictly separated from 11 diagnostic allies in \cref{sec:taxonomy} and Appendix~\ref{app:allies}).} Column~2 explicitly marks the only \textbf{3 systems} publishing same-task per-policy real/proxy tables entering quantitative Check~1 vs.\ \textbf{6 systems} receiving protocol/structural audits only. \emph{WorldEval}'s primary evaluator (\emph{Policy2Vec+Gemini-2.0}) is separated from its disclaimed Appendix FID pre-filter, and cross-task/cross-robot \emph{WorldArena 2.0} is excluded from Check~1.}
 \label{tab:systems}
-\vspace{0.3em}
+\vspace{0.1em}
 \scriptsize
-\setlength{\tabcolsep}{3.8pt}
-\begin{tabular}{p{2.35cm}p{1.35cm}p{3.95cm}p{3.55cm}p{4.15cm}}
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{p{2.20cm}p{1.85cm}p{3.80cm}p{3.35cm}p{4.10cm}}
 \toprule
-\textbf{Audited System} & \textbf{Type / $n_{\text{real}}$} & \textbf{Unfiltered Full-Axis Metrics} & \textbf{Honest Strengths / Passing Axes} & \textbf{Verified Failure Modes (Louis-EB)} \\
+\textbf{Audited System} & \textbf{Audit Mode / $n$} & \textbf{Unfiltered Full-Axis Metrics} & \textbf{Honest Strengths / Passing Axes} & \textbf{Verified Risks (Calibrated Check 1 / Protocol)} \\
 \midrule
-\textbf{SimplerEnv} \citep{li2024simpler} & Physics Sim ($n{=}27\text{--}75$) & VM Top-4 $\tau$: $\{0.00,1.00,1.00,0.33,0.91\}$; VA Top-4 $\tau$: $\{0.00,1.00,0.00,0.00,-0.18\}$ & VM hits $\tau\ge 0.913$ ($0$ pp regret) on 3/5 Top-4 (5/5 ENV) \& consistent on 3/5 Full-6 ($\tau\ge 0.867$) & VA fails on 4/5 Full-6 \& 3/5 Top-4 (Open Drawer regret $48.2$ pp, $p{=}0.0008$); VM still fails 2/5 Full-6. \\
-\textbf{VISER} \citep{zhu2026viser} & Physics Sim (Table 5) & Single-policy cross-task $r{=}0.999$ (Octo, $k{=}4$), $0.850$ (OpenVLA, $k{=}5$); active Top-3 $\tau{=}-0.333$ & High single-policy visual-fidelity transfer across tasks & \textbf{0 cross-policy real ranking pairs} evaluated; cross-task span conflates task difficulty with policy rank. \\
-\textbf{WorldEval} \citep{li2025worldeval} & Video WM ($n{=}40$) & NonZero-4 $\tau$: Task A $0.000$, Task B $+0.667$, Task C $+0.913$; All-9: $0.588, 0.785, 0.833$ & Task B ($+0.667$) and Task C ($+0.913$) are attenuation-consistent & Task A NonZero-4 fails ($\tau{=}0.00, r{=}-0.87$, $80$ pp Top-1 regret, $p{=}0.0001$); appendix discloses final-ckpt latent-action fine-tuning leakage. \\
-\textbf{WorldGym} \citep{quevedo2025worldgym} & Video WM + GPT-4o ($n{=}10$) & Pooled-51 $\tau{=}+0.580$ ($0.0$ pp Top-1 regret); Close-34 $\tau{=}+0.349$; 17-task mean $\tau{=}+0.741$ & $0.0$ pp pooled Top-1 regret; $1.18$ pp mean per-task Top-1 regret & Pooled-51 \& Close-34 fail all priors; 17-task mean fails $\mathrm{Bin}(20)$ Louis-EB ($p{=}0.002$) \& $\mathrm{Bin}(10)$ Plug-in ($p{=}0.003$; Louis-EB $p{=}0.041$ borderline); shuffled ratio $0.933\times$; $\kappa_J{=}0.78$. \\
-\textbf{Ctrl-World} \citep{guo2025ctrlworld} & Multi-View WM ($n{=}20$) & Pooled-21 $\pi$-family $\tau{=}+0.731$ ($r{=}0.832$, $0.0$ pp Top-1 regret); shuffled ratio $0.597\times$ & Pooled-21 lies \emph{inside} Louis-EB oracle CI $[0.667,0.887]$ ($p{=}0.154$) & Single policy family ($\pi$-checkpoints); independent PolaRiS unseen-scene audit yields $\text{MMRV}{=}0.22$. \\
-\textbf{dWorldEval} \citep{li2026dworldeval} & Discrete Diff.\ WM & Failure/shuffled ratio $0.505\times$; LIBERO $r{=}0.910$ ($\text{MMRV}{=}0.013$); RoboTwin $r{=}0.927$; AgileX real $r{=}0.918$ & \textbf{Strong positive counter-example}: failure-aware training halves action blindness and ranks heterogeneous architectures & Published tables omit per-cell real $n_{\text{real}}$ and forward $\tau_{\mathrm{oracle}}$ certification intervals. \\
-\textbf{WoW-World-Eval} \citep{fan2026woweval} & Video WM ($k{=}8$) & Overall vs.\ real-IDM: All-8 $\tau{=}+0.265 \to$ NonZero-5 $\tau{=}-0.200$ (DAG $-0.600$) & Broad embodied Turing-test physical suite & Zero-floor removal flips aggregate correlation from positive to negative (Prop.~\ref{prop:floor}). \\
-\textbf{World-in-World} \citep{zhang2025worldinworld} & Closed-Loop WM Suite & ZS AR vs.\ Nav $\tau{=}+0.308$; vs.\ AEQA $+0.410$; PT AR vs.\ AEQA $-0.067$; Manip beating no-WM: $0/5$ & \textbf{Role-decoupled reporting PASS} (does not pool orthogonal roles) & Demonstrates that open-loop video quality does not predict closed-loop control utility. \\
-\textbf{WorldArena 1/2} \citep{shang2026worldarena1,li2026worldarena2} & Embodied WM ($n{=}10,20$) & WA1 Eng-vs-Pln $\tau{=}+0.067$; WA2 real-planner $\tau\in[-0.258, +0.258]$; WM-RL $r$: $0.768\to 0.916$ & Multi-platform coverage (LIBERO, RoboTwin, real arms) & Anchor replication inflates WM-RL $r$ by $+0.148$; $n{=}10\text{--}20$ real planner panels fail beyond attenuation. \\
+\textbf{SimplerEnv} \citep{li2024simpler} & Check~1 ($n{=}27\text{--}75$, $N_u{=}4n$) & VM Top-4 $\tau$: $\{0.00,1.00,1.00,0.33,0.91\}$; VA Top-4 $\tau$: $\{0.00,1.00,0.00,0.00,-0.18\}$ & VM consistent on 5/5 Full-6 ($\tau{\ge}0.867$ on 3/5) \& hits $\tau{\ge}0.913$ ($0$ pp regret) on 3/5 Top-4 & VA rejects $H_0$ on 4/5 Full-6 tasks (2/5 even at $N_u{=}n$; Open Drawer regret $48.2$ pp, $p_{\mathrm{cal}}{=}0.004$); VM rejects Pick Coke Can Top-4 ($p_{\mathrm{cal}}{=}0.024$). \\
+\textbf{VISER} \citep{zhu2026viser} & Protocol only (Table 5) & Single-policy cross-task $r{=}0.999$ (Octo, $k{=}4$), $0.850$ (OpenVLA, $k{=}5$); active Top-3 $\tau{=}-0.333$ & Strong single-policy visual transfer across tasks & \textbf{0 cross-policy real ranking pairs} ($K_{\mathrm{policy}}{=}1$); cross-task span conflates task difficulty with policy rank. \\
+\textbf{WorldEval} \citep{li2025worldeval} & Protocol only ($n{=}40$, no per-policy table) & Primary \emph{Policy2Vec+Gemini-2.0} (Table~1): avg $r{=}0.942$ ($0.958/0.887/0.980$), $\text{MMRV}{=}0.044$ & Strong primary-judge aggregate $r{=}0.942$ across 3 manipulation tasks & No public per-policy table for primary judge; appendix discloses final-ckpt latent-action fine-tuning leakage; secondary FID pre-filter excluded (\cref{sec:theory}). \\
+\textbf{WorldGym} \citep{quevedo2025worldgym} & Check~1 ($n{=}N_u{=}10$) & Pooled-51 $\tau{=}+0.580$ ($0$ pp regret); Close-34 $+0.349$; 17-task mean $\tau{=}+0.741$ ($1.18$ pp regret) & $0.0$ pp pooled Top-1 regret; $1.18$ pp per-task regret; Close-34 inside two-sample env.\ ($p{=}0.084$) & Pooled-51 rejects exact $N_u{=}10$ null ($p_{\mathrm{cal}}{=}0.018$); 17-task mean is \emph{model-sensitive boundary} ($\mathrm{Bin}(10)$ $p{=}0.132$ ENV vs.\ $\mathrm{Bin}(20)$ $p{=}0.005$); shuffled ratio $0.933\times$; $\kappa_J{=}0.78$. \\
+\textbf{Ctrl-World} \citep{guo2025ctrlworld} & Check~1 ($n{=}N_u{=}20$, inferred) & Pooled-21 SR $\tau{=}+0.731$ ($r{=}0.832$); IF $\tau{=}+0.856$ ($r{=}0.968$, MMRV $3.57$ pp); 7-task mean SR/IF $+0.948$ & Both SR ($p_{\mathrm{cal}}{=}0.733$) and IF ($p_{\mathrm{cal}}{=}0.994$, above null) survive two-sample Check~1 & Single $\pi$-family; SR/IF share 1 real table ($M_{\mathrm{ind}}$); $3{\times}7$ pooling mixes task-difficulty variance; $n{=}20$ inferred from $0.05$ grid; PolaRiS unseen-scene $\text{MMRV}{=}0.22$. \\
+\textbf{dWorldEval} \citep{li2026dworldeval} & Protocol only (App.~A.2 $n{=}20/30$) & Failure/shuffled ratio $0.505\times$; LIBERO $r{=}0.910$ ($\text{MMRV}{=}0.013$); RoboTwin $r{=}0.927$; AgileX real $r{=}0.918$ & \textbf{Strong positive counter-example}: failure-aware training halves action blindness across architectures & Uniform $n{=}20$ sim / $30$ real reported in Appendix~A.2, but published tables omit per-policy real/proxy pairs and Check~1 calibrated null intervals. \\
+\textbf{WoW-World-Eval} \citep{fan2026woweval} & Protocol only ($k{=}8$, no $n$) & Overall vs.\ real-IDM: All-8 $\tau{=}+0.265 \to$ NonZero-5 $\tau{=}-0.200$ (DAG $-0.600$) & Broad embodied Turing-test physical suite & Zero-floor removal flips correlation from positive to negative (Lemma~\ref{lem:floor}); real trial count $n$ unstated. \\
+\textbf{World-in-World} \citep{zhang2025worldinworld} & Protocol only (Closed-loop) & ZS AR vs.\ Nav $\tau{=}+0.308$; vs.\ AEQA $+0.410$; PT AR vs.\ AEQA $-0.067$; Manip beating no-WM: $0/5$ & \textbf{Role-decoupled reporting PASS} (never pools orthogonal roles) & Demonstrates open-loop perceptual fidelity does not predict closed-loop control utility. \\
+\textbf{WorldArena 1/2} \citep{shang2026worldarena1,li2026worldarena2} & Protocol only (cross-task) & WA1 Eng-vs-Pln $\tau{=}+0.067$; WA2 cross-task real-planner $\tau{\in}[-0.258, +0.258]$; WM-RL $r$: $0.768\to 0.916$ & Multi-platform coverage (LIBERO, RoboTwin, real arms); authors exclude anchors in primary WM table & Excluded from Check~1 (ranks WMs across distinct sim/real tasks \& robots; disclaimed descriptive). Replicating baselines across reward pairs inflates WM-RL $r$ by $+0.148$. \\
 \bottomrule
 \end{tabular}
 \vspace{-0.6em}
@@ -257,132 +242,135 @@ Whenever multi-policy rankings are published under such power constraints, point
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig4_failure_taxonomy_and_protocol.pdf}
+\includegraphics[width=\textwidth]{figures/fig3_failure_taxonomy_and_protocol.pdf}
 \vspace{-1.4em}
 \caption{\textbf{Unfiltered empirical spectrum and operational certification workflow.}
-\textbf{(a)} Full-axis distribution of all 37 audited real-vs-proxy panels grouped by suite (red: genuine failure; green: attenuation-consistent; vertical ticks: suite median; blue diamond: WorldGym 17-task mean $+0.741$; dashed line: all-37 median $+0.519$). No positive axes are hidden.
-\textbf{(b)} Our proposed four-check Two-Sided De-Attenuated Certification Protocol linking forward oracle nulls, anti-floor/counterfactual hygiene, compound judge-trial power, and trial-level $\rho_{\mathrm{trial}}$ gating for PPI++.}
+\textbf{(a)} Full-axis distribution of all 24 same-task real-success public panels across the 3 Check~1 systems (red: reject two-sample $H_0$; green: attenuation-consistent; blue: above null; vertical ticks: suite median; purple diamond: \emph{WorldGym} 17-task mean $+0.741$ [boundary]; dashed line: all-24 median $+0.590$; secondary \emph{WorldEval}-FID and cross-task/cross-robot \emph{WorldArena 2.0} excluded).
+\textbf{(b)} Our four-check Two-Sided De-Attenuated Certification Protocol linking hierarchical prepivoted two-sample nulls + twin controls, anti-floor/provenance hygiene, judge calibration + rank CIs, and trial-level $\rho_{\mathrm{trial}}$ gating for PPI++.}
 \label{fig:protocol}
-\vspace{-0.6em}
+\vspace{-1.0em}
 \end{figure*}
 
-A frequent pitfall in meta-audits is denominator inflation: mixing \emph{audited proxy evaluators} together with \emph{upstream diagnostic benchmarks} to report dramatic ``0/16 certified'' headlines.
-We enforce an explicit \textbf{inclusion rule}: \cref{tab:systems} audits only the \textbf{9 proxy evaluator systems} whose primary tables benchmark a simulator or world model as a policy-ranking proxy (with real-robot or closed-loop control pairs), whereas \textbf{11 diagnostic ally benchmarks} that instead probe upstream physics, judge calibration, or protocol sensitivity---including independent real-to-sim evaluator \emph{PolaRiS} \citep{jain2025polaris}, which achieves strong correlation on its own real-to-sim scenes while independently auditing \emph{Ctrl-World}---are cited separately (Appendix~\ref{app:allies}).
+A frequent pitfall in meta-audits is denominator inflation: mixing \emph{audited proxy evaluators} with \emph{upstream diagnostic benchmarks} to claim dramatic ``0/16 certified'' headlines.
+Under our explicit \textbf{inclusion rule}, \cref{tab:systems} audits only the \textbf{9 proxy evaluator systems} benchmarking a simulator or world model as a policy-ranking proxy---revealing that only \textbf{3 of 9} publish same-task per-policy real/proxy tables for Check~1 (the other \textbf{6} omit per-policy tables, test $K_{\mathrm{policy}}{=}1$, or pair distinct platforms, underscoring the need for item-level release standards; \citealt{jiang2026itemlevel})---while \textbf{11 diagnostic allies} (including \emph{PolaRiS}, \citealt{jain2025polaris}) are separated in Appendix~\ref{app:allies}.
 
-Across these two cleanly separated corpora, four orthogonal failure mechanisms emerge beyond small-$n$ noise:
-\begin{enumerate}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+Across these separated corpora, four orthogonal failure mechanisms emerge beyond small-$n$ noise:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1.5pt,topsep=2pt]
 \item \textbf{Action-Counterfactual Blindness \& Training-Distribution Leakage.}
-Earlier video world models trained primarily on expert demonstrations struggle to roll out failure trajectories under perturbed or shuffled actions \citep{co2026worldsimprobe,chen2026worldecho}: \citet{li2026dworldeval} measure failure-to-shuffled LPIPS ratios of $0.933\times$ for \emph{WorldGym} and $0.597\times$ for \emph{Ctrl-World}, whereas failure-augmented discrete diffusion (\emph{dWorldEval}) cuts this ratio to $0.505\times$ and achieves $r{=}0.910\text{--}0.927$ ($\text{MMRV}{=}0.013$). Conversely, \emph{WorldEval}'s appendix candidly notes fine-tuning its world model on final policy checkpoints, illustrating how evaluation-time leakage can mask out-of-distribution generalization gaps.
+Video world models trained mainly on expert demonstrations struggle to roll out failure trajectories under perturbed actions \citep{co2026worldsimprobe,chen2026worldecho,zhang2026worldfailbench}: \citet{li2026dworldeval} measure failure-to-shuffled LPIPS ratios of $0.933\times$ for \emph{WorldGym} and $0.597\times$ for \emph{Ctrl-World}, whereas failure-augmented discrete diffusion (\emph{dWorldEval}) cuts this to $0.505\times$ ($r{=}0.910\text{--}0.927$, $\text{MMRV}{=}0.013$). Conversely, \emph{WorldEval}'s appendix candidly notes fine-tuning on final policy checkpoints, showing how evaluation-time leakage can mask out-of-distribution gaps.
 \item \textbf{Role Orthogonality and Visual-vs.-Physical Decoupling.}
-Across generative benchmarks, perceptual fidelity decouples sharply from physical control utility \citep{huang2024vbench,meng2024phygenbench,qin2024worldsimbench,duan2025worldscore,hu2025ewmbench,liao2025genieenvisioner}. Notably, \emph{World-in-World} \citep{zhang2025worldinworld} preserves role-decoupled reporting (passing our role hygiene check) and directly demonstrates that open-loop video quality correlates weakly or negatively with closed-loop control (PT AR vs.\ AEQA $\tau{=}-0.067$; $0/5$ zero-shot manipulation models beating no-WM).
-Diagnostic allies further quantify this gap: \emph{WorldModelBench} reports mean VBench-to-physics $r{=}0.213$ \citep{li2025worldmodelbench}; \emph{VideoPhy-2} caps unseen physical commonsense at $r{=}0.26$ \citep{bansal2025videophy2}; \emph{WorldPhy} finds $0/7$ unseen generators clearing $50\%$ human-alignment significance \citep{chu2026worldphy}; \emph{WorldLeague} shows $71.76\%$ of QA$=100$ rollouts earn zero physical agency credit \citep{zhou2026worldleague}; \emph{Detecting Is Not Choosing} shows pooled safety AUROC ($0.778\text{--}0.864$) collapses to $0.551\text{--}0.560$ within decision points \citep{bolla2026detectnotchoose}; and \emph{Sim-Real Recipe} measures a $125.0\times$ higher real-world sensitivity to behavior perturbations than visual perturbations ($1.000$ vs.\ $0.008$; \citealt{wang2026simrealrecipe}).
+Perceptual fidelity decouples sharply from closed-loop utility \citep{huang2024vbench,meng2024phygenbench,qin2024worldsimbench,duan2025worldscore,hu2025ewmbench,liao2025genieenvisioner}. \emph{World-in-World} \citep{zhang2025worldinworld} passes role-decoupled reporting and shows open-loop quality correlates weakly or negatively with control (PT AR vs.\ AEQA $\tau{=}-0.067$; $0/5$ manipulation models beating no-WM). Diagnostic allies corroborate this: \emph{WorldModelBench} mean VBench-physics $r{=}0.213$ \citep{li2025worldmodelbench}; \emph{VideoPhy-2} unseen commonsense $r{\le}0.26$ among prior baselines ($0.37$ for VideoPhy-2-AutoEval; \citealt{bansal2025videophy2}); \emph{WorldPhy} $0/7$ baseline evaluators on unseen generators clearing $50\%$ alignment \citep{chu2026worldphy}; \emph{WorldLeague} $71.76\%$ of QA$=100$ rollouts earning zero physical agency \citep{zhou2026worldleague}; \emph{Detecting Is Not Choosing} safety AUROC dropping from $0.778\text{--}0.864$ to $0.551\text{--}0.560$ within decision points \citep{bolla2026detectnotchoose}; and \emph{Sim-Real Recipe} finding $125.0\times$ higher real sensitivity to behavior than visual perturbations ($1.000$ vs.\ $0.008$; \citealt{wang2026simrealrecipe}).
 \item \textbf{Judge Sensitivity Across Model Tiers.}
-\emph{RoboTrustBench} \citep{li2026robotrustbench} exposes wide cross-judge dispersion: frontier \emph{GPT-5.4} reaches strong alignment on counterfactual/adversarial axes ($\tau{=}0.905$; Normal $0.429$, Constraint $0.619$), whereas \emph{GPT-5-mini} drops to $\tau\in[-0.098, 0.429]$ and \emph{Qwen3-VL-32B} to $[0.048, 0.429]$---confirming that proxy rankings cannot be certified independently of judge calibration (Prop.~\ref{prop:mde}; \citealt{navasardyan2026failbench}).
+\emph{RoboTrustBench} \citep{li2026robotrustbench} exposes wide cross-judge dispersion: \emph{GPT-5.4} reaches $\tau{=}0.905$ on counterfactual/adversarial axes (Normal $0.429$, Constraint $0.619$), whereas \emph{GPT-5-mini} drops to $[-0.098, 0.429]$ and \emph{Qwen3-VL-32B} to $[0.048, 0.429]$---confirming proxy rankings require judge calibration (Lemma~\ref{lem:mde}; \citealt{navasardyan2026failbench}).
 \item \textbf{Metric Aliasing and Runtime Recovery Sensitivity.}
-Even without a world model, evaluation protocol choices invert rankings \citep{dehghani2021benchmarklottery,agarwal2021rliable}. In \emph{RoboInF} \citep{guo2026roboinf}, global 8-configuration correlation between Task Rate and Judge Rate is high ($\tau{=}+0.929$, reported honestly), yet aliasing still causes 3 strict per-task inversions between $\pi_{0.5}$ \citep{black2025pi05} and OpenWAM. In \emph{LIBERO-Pro2.0} \citep{zhou2026liberopro2}, runtime recovery interventions (\emph{Hold / Retry / Reset}) flip Top-1 policies in $11/19$ ($57.9\%$) suites (Hold vs.\ Composed-20 $\tau{=}0.000$). Likewise, independent unseen-scene evaluation in \emph{PolaRiS} \citep{jain2025polaris} properly attributes $\text{MMRV}{=}0.22$ to \emph{Ctrl-World} (not to \emph{PolaRiS}).
+Even without a world model, protocol choices invert rankings \citep{dehghani2021benchmarklottery,agarwal2021rliable}. In \emph{RoboInF} \citep{guo2026roboinf}, global 8-config correlation between Task Rate and Judge Rate is $\tau{=}+0.929$, yet aliasing causes 3 strict per-task flips between $\pi_{0.5}$ \citep{black2025pi05} and OpenWAM. In \emph{LIBERO-Pro2.0} \citep{zhou2026liberopro2}, runtime recovery (\emph{Hold/Retry/Reset}) flips Top-1 in $11/19$ ($57.9\%$) suites (Hold vs.\ Composed-20 $\tau{=}0.000$). Independent unseen-scene evaluation in \emph{PolaRiS} \citep{jain2025polaris} properly attributes $\text{MMRV}{=}0.22$ to \emph{Ctrl-World}.
 \end{enumerate}
 
 % =========================================================================
 \section{Engaging Alternative Views \& The Empirical PPI Phase Boundary}
 \label{sec:counter}
 
-A credible position paper must engage the strongest counter-arguments on their own terms. We address four major alternative viewpoints and test the central statistical remedy---Prediction-Powered Inference---in a controlled, confounder-free 3D manipulation experiment.
+A credible position paper must engage the strongest counter-arguments; we address four major alternatives and test Prediction-Powered Inference in a controlled 3D experiment.
 
 \subsection{Four Strong Counter-Positions}
 
-\textbf{Alternative View 1: ``Debias imperfect proxies with PPI/PPI++ instead'' \citep{angelopoulos2023ppi,angelopoulos2024ppipp,badithela2026suresim,zhu2026scape}.}
-\emph{SureSim} and \emph{SCAPE} combine $n$ paired trials with $N_u\!\gg\!n$ proxy rollouts for asymptotically valid single-policy CIs despite bias.
-\emph{Response:} PPI guarantees asymptotic \emph{validity}, not \emph{efficiency} or multi-policy \emph{ranking power}: variance reduction depends strictly on within-policy paired \emph{trial-level} correlation $\rho_{\mathrm{trial}}{=}\mathrm{Corr}(Y_{\mathrm{real}}, Y_{\mathrm{proxy}})$, not cross-policy leaderboard $r$. Fixed-weight PPI ($\lambda{=}1$) loses efficiency ($n_{\mathrm{eff}}\!<\!n$) whenever $\mathrm{Var}(Y_{\mathrm{real}}{-}Y_{\mathrm{proxy}})\!>\!\mathrm{Var}(Y_{\mathrm{real}})$ ($\rho_{\mathrm{trial}}\!<\!0.5$ for matched variances); adaptive PPI++ avoids blowup by shrinking $\hat{\lambda}\!\to\!0$, but stalls near $1.0\times$ while standard Wald intervals under-cover at $n{=}10$ for both classical and PPI++ estimators.
+\textbf{Alternative View 1: ``Debias imperfect proxies with PPI/PPI++'' \citep{angelopoulos2023ppi,angelopoulos2024ppipp,luo2025sim2val,mandyam2025perry,badithela2026suresim,zhu2026scape}.}
+\emph{Sim2Val}, \emph{SureSim}, and \emph{SCAPE} combine $n$ paired trials with $N_u\!\gg\!n$ proxy rollouts for asymptotically valid single-policy CIs despite bias.
+\emph{Response:} Consistent with non-asymptotic PPI lower bounds \citep{mani2026nofreelunch}, PPI guarantees asymptotic \emph{validity}, not \emph{efficiency}: variance reduction depends strictly on within-policy paired \emph{trial-level} $\rho_{\mathrm{trial}}{=}\mathrm{Corr}(Y_{\mathrm{real}}, Y_{\mathrm{proxy}})$, not leaderboard $r$. Fixed PPI ($\lambda{=}1$) loses efficiency ($n_{\mathrm{eff}}{<}n$) when $\rho_{\mathrm{trial}}{<}0.5$; adaptive PPI++ shrinks $\hat{\lambda}{\to}0$ (stalling near $1.0\times$ below threshold) while excelling whenever $\rho_{\mathrm{trial}}{>}0.55$.
 
-\textbf{Alternative View 2: ``Scale frontier video world models and real validation instead'' \citep{veorobotics2025veoeval,tseng2025scalable,li2026dworldeval,gigaworld2026wmbench,jiang2026wovr,yang2026position}.}
-\emph{Veo} ($>1{,}600$ real rollouts), failure-augmented \emph{dWorldEval} ($r{=}0.910\text{--}0.927$), and \emph{GigaWorld-1} show scaling capacity and failure coverage markedly improves alignment.
-\emph{Response:} We welcome these advances---our position is \emph{certification}, not \emph{prohibition}. Notably, \emph{Veo}'s credibility rests on $>1{,}600$ real rollouts, validating Prop.~\ref{prop:mde}; smaller labs replicating these models at $n{=}10$ still need forward $\tau_{\mathrm{oracle}}$ envelopes to separate genuine alignment from small-$n$ masking.
+\textbf{Alternative View 2: ``Scale frontier world models and real budgets'' \citep{veorobotics2025veoeval,tseng2025scalable,li2026dworldeval,gigaworld2026wmbench,jiang2026wovr,yang2026position}.}
+\emph{Veo} ($>1{,}600$ real rollouts), failure-augmented \emph{dWorldEval} ($r{=}0.910\text{--}0.927$), and \emph{GigaWorld-1} show scaling and failure coverage markedly improve alignment.
+\emph{Response:} We welcome these advances---our position is \emph{certification}, not \emph{prohibition}. \emph{Veo}'s credibility rests on $>1{,}600$ real rollouts (validating Lemma~\ref{lem:mde}); smaller labs at $n{=}10$ still need calibrated two-sample nulls to separate alignment from masking.
 
 \textbf{Alternative View 3: ``Relative ranking needs weaker conditions than dynamics fidelity'' \citep{farahmand2017vaml,farahmand2018itervaml,lambert2020objectivemismatch,ariq2026rankright,yao2026plausible}.}
-Value-aware learning and \emph{RAVEL/RankRight} show common-mode error cancels in ranking (e.g., $\tau_b{=}0.962$ on \emph{cheetah-run}).
-\emph{Response:} Agreed---our protocol certifies \emph{ranking alignment}, not pixel MSE. Yet \emph{RAVEL} itself shows simultaneous ranking certification still demands heavy real audits when policy-specific error dominates (\emph{walker-walk} H1 ratio $0.106$, saving only $1.33\times$).
+Value-aware learning and \emph{RAVEL/RankRight} show common-mode error cancels in ranking ($\tau_b{=}0.962$ on \emph{cheetah-run}).
+\emph{Response:} Agreed---we certify \emph{ranking alignment}, not pixel MSE. Yet \emph{RAVEL} itself shows certified ranking still demands heavy real audits when policy-specific error dominates (\emph{walker-walk} H1 ratio $0.106$, saving only $1.33\times$).
 
 \textbf{Alternative View 4: ``Bypass proxies via real A/B or continuous progress'' \citep{atreya2025roboarena,snyder2026beyondbinary,gao2025taxonomy}.}
-\emph{RoboArena} scales distributed real A/B evaluation, while \emph{SAVI} cuts real budgets up to $70\%$ via continuous progress.
-\emph{Response:} These are the exact \emph{fallback standard} when a proxy fails certification or falls below the PPI phase boundary; our protocol defines the handoff between certified proxy triage and real confirmation.
+\emph{RoboArena} scales real A/B evaluation while \emph{SAVI} cuts real budgets up to $70\%$ via continuous progress.
+\emph{Response:} These are the exact \emph{fallback standard} when a proxy fails certification or falls below the PPI boundary.
 
-\subsection{Confounder-Free 3D Manipulation Stress Test}
+\subsection{Confounder-Free Bidirectional 3D Stress Test}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig3_ppi_phase_boundary.pdf}
+\includegraphics[width=\textwidth]{figures/fig4_ppi_phase_boundary.pdf}
 \vspace{-1.4em}
-\caption{\textbf{Controlled 3D manipulation stress test (24 clean policies $\times$ 5 proxies $\times$ 3 tasks, environment-salted independent noise, exact empirical-joint PPI/PPI++).}
-\textbf{(a) Policy-$r$ vs.\ Trial-$\rho$ Scissor Gap:} Across all 15 task$\times$proxy cells, even when policy-level Pearson $r$ reaches $0.973$ (Square \emph{Obs+Act}), closed-loop contact bifurcations compress paired trial-level correlation $\rho_{\mathrm{trial}}$ to $[0.009, 0.175]$ under an Oracle judge ($\kappa_J{=}1.00$, filled) and $[0.004, 0.080]$ under a noisy VLM judge ($\kappa_J{=}0.50$, hollow)---far below the $\rho\!\ge\!0.50$ regime needed for strong PPI gains.
-\textbf{(b) PPI / PPI++ Efficiency Phase Boundary ($n{=}20$):} Median empirical MSE effective sample size ($n_{\mathrm{eff}}/n$) over 5 proxies across 3 judges. Fixed-weight PPI ($\lambda{=}1$, light bars) degrades sample efficiency below pure real ($1.00\times$) in 135/135 configurations ($0.41\times\text{--}0.88\times$), while adaptive PPI++ (solid bars) stalls at $0.92\times\text{--}1.01\times$.}
+\caption{\textbf{Bidirectional 3D manipulation stress test (24 clean policies, env-salted independent noise, exact empirical-joint PPI/PPI++).}
+\textbf{(a) Policy-$r$ vs.\ Trial-$\rho$ Bidirectional Transition:} Across all 15 narrow-tabletop cells, even when policy $r$ hits $0.972$ (Square \emph{ObsPert}), exogenous noise and contact bifurcations compress $\rho_{\mathrm{trial}}$ to $[-0.002, 0.175]$ (Oracle $\kappa_J{=}1$, filled) and $[0.003, 0.080]$ (VLM $\kappa_J{=}0.5$, hollow). By contrast, widening object spawn heterogeneity while lowering exogenous noise (\emph{Wide-Lift}, stars) lifts $\rho_{\mathrm{trial}}$ to $0.782/0.673$ under Oracle---clearing the $0.50$ phase boundary---before a noisy VLM ($\kappa_J{=}0.5$) collapses the identical physics proxy back to $0.283/0.250$.
+\textbf{(b) Bidirectional Efficiency ($n{=}20$):} Fixed-weight PPI ($\lambda{=}1$, light) degrades below $1.00\times$ across 135/135 narrow cells ($0.41{\times}\text{--}0.87{\times}$) while PPI++ stalls ($0.92{\times}\text{--}1.01{\times}$); on \emph{Wide-Lift}, PPI++ jumps to $1.67\times$ ($1.99\times$ for PPI) under Oracle, drops to $1.30\times$ under GPT-4o, and collapses back to $1.00\times$ ($0.41\times$ for PPI) under $\kappa_J{=}0.50$.}
 \label{fig:ppi}
-\vspace{-0.6em}
+\vspace{-1.0em}
 \end{figure*}
 
-\textbf{Clean Experimental Design.}
-To test small-$n$ masking and the PPI phase boundary without training confounders or cross-environment RNG leakage, we train \textbf{24 clean policies} (4 architectures $\times$ 2 widths $\times$ 3 regularization regimes, \emph{zero} training observation noise, strict FP32; Appendix~\ref{app:stress}) on three Franka Panda MuJoCo tasks (\emph{Square}, \emph{Can}, \emph{Lift}).
-Each policy runs on $n_{\mathrm{paired}}{=}128$ paired CRN initial states across the target environment and \textbf{five proxy regimes}---(1) \emph{ExactPhys}, (2) \emph{NaiveSim}, (3) \emph{ObsPert}, (4) \emph{ActPert}, and (5) \emph{Obs+Act}---using SHA-256 environment-salted independent noise streams.
-We evaluate exact i.i.d.\ empirical-joint fixed-weight PPI ($\lambda{=}1$) and adaptive PPI++ ($N_u{=}256$, $1{,}000$ draws/policy) across $n\in\{10,20,40\}$ and 3 binary judges ($\kappa_J\in\{1.00, 0.78, 0.50\}$, $135$ configurations; Appendix~\ref{app:stress}).
+\textbf{Clean Design and Controls.}
+We train \textbf{24 clean policies} (4 architectures $\times$ 6 variants: 3 width-128 checkpoints $+$ 2 width-256 checkpoints $+$ 1 width-256 regularized, \emph{zero} training obs noise, FP32; Appendix~\ref{app:stress}) on three Franka MuJoCo tasks (\emph{Square}, \emph{Can}, \emph{Lift}).
+Each runs on $n_{\mathrm{paired}}{=}128$ shared CRN seeds across \emph{Target} (friction $0.45\times$, \texttt{solref} $0.70\times$, mass $1.25\times$, 1-step delay, $\sigma_{\mathrm{obs}}{=}0.006$, $\sigma_{\mathrm{act}}{=}0.025$), five proxies---(1) \emph{NominalPhys} (matched physics, zero delay/noise), (2) \emph{NaiveSim} ($1.60{\times}/1.40{\times}/1.00{\times}$, zero delay/noise), (3) \emph{ObsPert} ($+\sigma_{\mathrm{obs}}{=}0.005$), (4) \emph{ActPert} ($+\sigma_{\mathrm{act}}{=}0.035$), (5) \emph{Obs+Act} ($+0.005/0.020$)---plus \textbf{\emph{RealTwin}} (identical to \emph{Target} under an independent SHA-256 env-salted RNG, $|r|{<}0.02$), a \textbf{noiseless delay-1 target}, and a \textbf{wide-workspace, low-noise control} (\emph{Wide-Lift}, $x,y{\in}[-0.20, 0.20]\,\mathrm{m}$, $\sigma_{\mathrm{obs}}{=}0.002, \sigma_{\mathrm{act}}{=}0.008$).
 
-\textbf{Finding 1: The Small-$n$ Masking Paradox (\cref{fig:landscape}b, \cref{tab:stress_compact}).}
-At $n{=}128$, forward Louis-EB detects \textbf{13/15} task$\times$proxy cells as genuine proxy failures (Square $3/5$, Can $5/5$, Lift $5/5$; only Square \emph{ObsPert} and \emph{Obs+Act} pass).
-Using $200$ without-replacement subsamples at each $n_{\mathrm{sub}}\in\{10,20,40\}$ against matched-$n_{\mathrm{sub}}$ Louis-EB nulls avoids sample-size mismatch: at $n{=}10$, mean detection power across the 13 failures collapses to \textbf{24.1\%}---\textbf{75.9\% are masked on average} (range $44.0\%\text{--}93.0\%$), rising to $47.6\%$ at $n{=}20$ and $64.8\%$ at $n{=}40$.
-Severe failures---such as \emph{Square ExactPhys} ($\tau{=}+0.732$, Top-1 regret $10.16$ pp) and \emph{Can ActPert} ($\tau{=}+0.452$, Top-12 $\tau{=}+0.309$, $\text{MMRV}{=}18.55$ pp, Top-1 regret $8.98$ pp)---are masked in $83.5\%$ and $56.1\%$ of $n{=}10$ draws.
-Honest 5-proxy disclosure also clarifies strengths: \emph{ObsPert}/\emph{Obs+Act} lift policy $r$ to $0.972\text{--}0.973$ on Square (Top-1 regret $0.00$ pp) and $0.918\text{--}0.933$ on Can, while standalone \emph{ActPert} severely degrades Can and Lift.
+\textbf{Finding 1: Calibrated Twin Control \& $n{=}10$ Masking (\cref{fig:landscape}b, \cref{tab:stress_compact}).}
+At $n{=}N_u{=}128$, Beran-prepivoted two-sample Louis-EB and CRN paired-seed cluster bootstrap (\emph{resampling episode columns jointly across all 24 policies}) achieve \textbf{15/15 (100\%) verdict agreement}, flagging \textbf{8/15} cells as rejecting $H_0$ (Square \emph{NominalPhys}/\emph{NaiveSim}; Can \& Lift \emph{NominalPhys}/\emph{NaiveSim}/\emph{ActPert}; all \emph{ObsPert}/\emph{Obs+Act} and Square \emph{ActPert} pass).
+Crucially, \emph{RealTwin} passes @128 on all 3 tasks ($p_{\mathrm{cal}}{\in}[0.301, 0.952]$) and keeps empirical Type-I $\le 2.0\%$ across all 18 subsampled cells ($0.0\%\text{--}2.0\%$ equal-$n$; $0.0\%\text{--}1.0\%$ fixed $N_u{=}128$).
+Yet across the 8 verified failures, matched-$n{=}10$ subsampling ($200/200$ valid, zero $B{=}0$ drops) yields only \textbf{10.8\% mean detection power---89.2\% are masked} (range $68.5\%\text{--}99.0\%$), rising to $37.9\%$ at $n{=}20$ and $64.1\%$ at $n{=}40$.
+Severe failures such as \emph{Square NominalPhys} ($10.16$ pp Top-1 regret) and \emph{Can ActPert} ($9.38$ pp regret, $\text{MMRV}{=}18.98$ pp) are caught in just $1.0\%$ and $10.0\%$ of $n{=}10$ draws.
 
-\textbf{Finding 2: The Policy-$r$ vs.\ Trial-$\rho$ Scissor Gap Stalls PPI++ (\cref{fig:ppi}).}
-Even for our strongest proxies (\emph{Square Obs+Act} $r{=}0.973, \tau{=}0.878$; \emph{Square ObsPert} $r{=}0.972, \tau{=}0.863$; \emph{Can ObsPert} $r{=}0.933$), closed-loop contact bifurcations from identical initial states compress paired $\rho_{\mathrm{trial}}$ to $[0.009, 0.175]$ under Oracle ($\kappa_J{=}1.00$), $[0.007, 0.139]$ under GPT-4o ($\kappa_J{=}0.78$), and $[0.004, 0.080]$ under Noisy VLM ($\kappa_J{=}0.50$).
-Across \textbf{135/135 (100\%)} cells, fixed-weight PPI ($\lambda{=}1$) \emph{reduces} effective sample size ($0.41\times\text{--}0.88\times$, hurting $83.3\%\text{--}100.0\%$ of non-degenerate policies), while adaptive PPI++ avoids blowup but stalls at $0.92\times\text{--}1.01\times$ (max $1.010\times$).
-Auditing Wald 95\% coverage symmetrically (Table~\ref{tab:stress_budgets}) shows finite-sample under-coverage at $n{=}10$ for \emph{both} Classical Real-Only ($0.833\text{--}0.898$) and PPI++ ($0.809\text{--}0.887$, $\approx 1\text{--}2$ pp lower from estimating $\hat{\lambda}^*$), recovering to $0.927\text{--}0.939$ vs.\ $0.920\text{--}0.937$ at $n{=}40$.
-\textbf{Takeaway:} PPI/PPI++ debiasing cannot replace certification when high leaderboard $r$ sits far below the trial-level $\rho_{\mathrm{trial}}$ efficiency boundary.
+\textbf{Finding 2: Bidirectional Trial-$\rho$ Phase Transition (\cref{fig:ppi}).}
+On the 15 narrow-tabletop cells, even at policy $r{=}0.972$ (\emph{Square ObsPert}), $\rho_{\mathrm{trial}}$ stays in $[-0.002, 0.175]$ (Oracle), $[0.004, 0.139]$ (GPT-4o), and $[0.003, 0.080]$ (Noisy VLM).
+Across \textbf{135/135 (100\%)} narrow cells, fixed PPI ($\lambda{=}1$) degrades ESS ($0.41{\times}\text{--}0.87{\times}$, hurting $83.3\%\text{--}100.0\%$ of policies) while PPI++ stalls at $0.92{\times}\text{--}1.01{\times}$ (Table~\ref{tab:stress_budgets}); Wald 95\% coverage at $n{=}10$ under-covers for both Classical ($0.833\text{--}0.897$) and PPI++ ($0.809\text{--}0.886$).
+Our ablations isolate \emph{why}: exogenous noise caps \emph{RealTwin}'s own $s_0$-repeatability at $\rho_{\mathrm{twin}}{=}0.185/0.183/0.197$ (Square/Can/Lift); removing target noise (\emph{noiseless delay-1}) lifts $\rho$ vs.\ \emph{NominalPhys} to $0.505/0.619/0.516$ while \emph{NaiveSim} contact bifurcations keep it at $0.403/0.389/0.214$.
+Conversely, on \textbf{\emph{Wide-Lift}} where wider spatial spawn diversity combined with lower exogenous noise ($\sigma_{\mathrm{obs}}{=}0.002, \sigma_{\mathrm{act}}{=}0.008$) creates high $s_0$-explainable variance, \emph{Wide-NominalPhys} ($r{=}0.996$) and \emph{Wide-NaiveSim} ($r{=}0.989$) lift Oracle $\rho_{\mathrm{trial}}$ to $0.782/0.673$ and PPI++ ESS to \textbf{$1.67{\times}/1.49{\times}$} (fixed PPI $1.99{\times}/1.42{\times}$)---and superimposing a noisy VLM ($\kappa_J{=}0.50$) collapses those \emph{same} proxies back to $\rho_{\mathrm{trial}}{=}0.283/0.250$, PPI $0.41{\times}/0.40{\times}$, and PPI++ $1.00{\times}/0.98{\times}$.
+\textbf{Takeaway:} PPI++ works sharply above the $\rho_{\mathrm{trial}}$ threshold (reconciling \emph{Sim2Val}/\emph{SureSim}/\emph{SCAPE}) but stalls below it---making Check~4's trial-level gate indispensable.
 
 \begin{table}[!t]
 \centering
-\caption{\textbf{Controlled 3D stress test summary (24 clean policies, $n_{\text{paired}}{=}128$, env-salted RNG).} Showing $\tau / r$, Top-1 regret (pp), matched-$n$ masking at $n{=}10$ ($200$ draws), Oracle $\rho_{\text{trial}}$, and $n{=}20$ PPI/PPI++ ESS (full tables in Appendix~\ref{app:stress}).}
+\caption{\textbf{Controlled 3D stress test ($n_{\text{paired}}{=}128$, env-salted RNG, single-rounded).} @128 verdict, matched-$n{=}10$ rejection \texttt{Det@10}, Oracle $\rho_{\text{trial}}$, and $n{=}20$ PPI/PPI++ ESS (full 18 rows in Appendix~\ref{app:stress}).}
 \label{tab:stress_compact}
-\vspace{0.2em}
+\vspace{0.05em}
 \scriptsize
-\setlength{\tabcolsep}{2.7pt}
+\setlength{\tabcolsep}{1.5pt}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{llccccc}
 \toprule
-\textbf{Task} & \textbf{Proxy} & \textbf{$\tau$ / $r$} & \textbf{Top-1} & \textbf{@128 (Mask@10)} & \textbf{$\rho_{\text{trial}}$} & \textbf{PPI / ++} \\
+\textbf{Task} & \textbf{Proxy} & \textbf{$\tau$/$r$} & \textbf{Top1} & \textbf{@128 (Det@10)} & \textbf{$\rho_{\text{trial}}$} & \textbf{PPI/++} \\
 \midrule
-Square & ExactPhys & $.73/.92$ & $10.2$ & Fail (\textbf{83.5\%}) & $.159$ & $.55\times/.98\times$ \\
-Square & Obs+Act & $.88/.97$ & $0.0$ & Env ($3.5\%$ det) & $.132$ & $.53\times/.98\times$ \\
+Square & NomPhys & $.73/.92$ & $10.2$ & Fail (\textbf{1.0\%}) & $.159$ & $.55{\times}/.98\times$ \\
+Square & Obs+Act & $.88/.97$ & $0.0$ & Env (1.0\%) & $.131$ & $.52{\times}/.99\times$ \\
+Square & \emph{RealTwin} & $.90/.97$ & $0.0$ & \textbf{Env (1.0\%)} & $.185$ & $.58{\times}/.99\times$ \\
 \midrule
-Can & ExactPhys & $.50/.65$ & $0.0$ & Fail (\textbf{57.6\%}) & $.128$ & $.81\times/.99\times$ \\
-Can & ActPert & $.45/.63$ & $9.0$ & Fail (\textbf{56.1\%}) & $.085$ & $.85\times/1.00\times$ \\
-Can & Obs+Act & $.75/.92$ & $0.0$ & Fail (\textbf{92.4\%}) & $.085$ & $.61\times/.98\times$ \\
+Can & ActPert & $.45/.63$ & $9.4$ & Fail (\textbf{10.0\%}) & $.087$ & $.85{\times}/1.00\times$ \\
+Can & Obs+Act & $.72/.91$ & $0.0$ & Env (0.0\%) & $.087$ & $.60{\times}/.98\times$ \\
 \midrule
-Lift & NaiveSim & $.48/.69$ & $3.4$ & Fail (\textbf{63.5\%}) & $.039$ & $.86\times/1.00\times$ \\
-Lift & ObsPert & $.76/.88$ & $0.0$ & Fail (\textbf{92.5\%}) & $.055$ & $.68\times/.98\times$ \\
-Lift & ActPert & $.35/.61$ & $1.8$ & Fail (\textbf{44.0\%}) & $.009$ & $.78\times/1.00\times$ \\
+Lift & NaiveSim & $.48/.70$ & $3.6$ & Fail (\textbf{12.0\%}) & $.037$ & $.87{\times}/1.00\times$ \\
+Lift & ActPert & $.35/.59$ & $2.3$ & Fail (\textbf{31.5\%}) & $-.002$ & $.75{\times}/1.00\times$ \\
+\midrule
+WideLift & Nom ($\kappa_J{=}1$) & $.76/1.00$ & $0.0$ & \emph{Pos.\ Phase} & $\mathbf{.782}$ & $\mathbf{1.99{\times}/1.67\times}$ \\
+WideLift & Nom ($\kappa_J{=}.5$) & --- & --- & \emph{VLM Drop} & $.283$ & $.41{\times}/1.00\times$ \\
 \bottomrule
-\end{tabular}
-\vspace{-1.2em}
+\end{tabular}}
+\vspace{-1.1em}
 \end{table}
 
 % =========================================================================
 \section{Actionable Certification Protocol}
 \label{sec:protocol}
 
-We operationalize our position via a four-check \textbf{Two-Sided De-Attenuated Certification Protocol} (\cref{fig:protocol}b); all 37 public audits and Figures~\ref{fig:landscape}--\ref{fig:ppi} reproduce in seconds on a CPU.
+We operationalize our position via a four-check \textbf{Two-Sided De-Attenuated Certification Protocol} (\cref{fig:protocol}b); all 24 public audits and Figures~\ref{fig:landscape}--\ref{fig:ppi} reproduce cleanly on CPU.
 
-\begin{enumerate}[leftmargin=1.2em,itemsep=0.5pt,topsep=1pt]
-\item \textbf{Check 1: Forward Oracle-Proxy De-Attenuation (Mandatory).}
-Report per-policy $n$, observed $\tau_b$, bootstrap 95\% CI, and Louis-EB oracle 95\% CI (plus Plug-in/Jeffreys). Reject both uncalibrated claims without a competitive-subset check and ``certifications'' whose underpowered $n$ leaves $q_{0.025}$ too loose to catch severe inversions (flagging $q_{0.025}\!<\!0.45$ as a practical heuristic).
-\item \textbf{Check 2: Anti-Floor, Counterfactual \& Denominator Hygiene (Mandatory).}
-Report competitive-subset correlations separately (Prop.~\ref{prop:floor}), disclose failure-vs.-shuffled sensitivity for world models \citep{li2026dworldeval,co2026worldsimprobe}, state any checkpoint fine-tuning overlap, and never pool audited evaluators with diagnostic allies.
-\item \textbf{Check 3: Judge Calibration \& Rank CIs (Mandatory with automated judges).}
-Calibrate VLM/LLM judges on held-out human labels to report $(\mathrm{TP}, \mathrm{FP})$, $\kappa_J$, $n_{\mathrm{eff}}{=}\kappa_J^2 n$, and $\mathrm{MDE}_{80\%}$ (Prop.~\ref{prop:mde}). Pair point ranks with simultaneous rank CIs \citep{neuhof2026rankingci,khosravi2026anytimerank} and document recovery rules (\emph{Hold/Retry/Reset}).
+\begin{enumerate}[leftmargin=1.15em,itemsep=0pt,topsep=0pt]
+\item \textbf{Check 1: Two-Sample Calibrated Null \& Twin Control (Mandatory).}
+Report $(n_{\mathrm{real}}, N_u)$ ($\{n,2n,5n\}$ bands if unstated), independent tables $M_{\mathrm{ind}}$, observed $\tau_b$, hierarchical Beran-prepivoted Louis-EB 95\% CIs (+ Plug-in/Jeffreys), and marginally-aligned $H_{0,\mathrm{rank}}$ sensitivity (twin Type-I $\le 4.0\%$); flag $<80\%$ power panels as \emph{underpowered}.
+\item \textbf{Check 2: Anti-Floor, Provenance \& Denominator Hygiene (Mandatory).}
+Report competitive non-zero subsets (Lemma~\ref{lem:floor}), verify primary-metric and same-task provenance, disclose failure-vs.-shuffled ratios \citep{li2026dworldeval,co2026worldsimprobe} and fine-tuning overlap, and separate audited systems from allies.
+\item \textbf{Check 3: Judge Calibration \& Rank CIs (Mandatory w/ judges).}
+Calibrate VLM/LLM judges on held-out human labels to report $(\mathrm{TP},\mathrm{FP})$, $\kappa_J$, $n_{\mathrm{eff}}{=}\kappa_J^2 n$, and $\mathrm{MDE}_{80\%}$ (Lemma~\ref{lem:mde}); pair ranks with simultaneous rank CIs \citep{mogstad2024ranks,neuhof2026rankingci,khosravi2026anytimerank} and log recovery rules (\emph{Hold/Retry/Reset}).
 \item \textbf{Check 4: Trial-Level $\rho_{\mathrm{trial}}$ Gate for PPI++ (Conditional).}
-Before claiming PPI/PPI++ savings, estimate paired $\rho_{\mathrm{trial}}$ on $n\!\ge\!20$ trials. Ban fixed $\lambda{=}1$ PPI when $\rho_{\mathrm{trial}}\!<\!0.50$; when PPI++ stalls near $1\times$ (or Checks~1--2 fail), keep proxies for internal triage and confirm winners via real SAVI \citep{snyder2026beyondbinary} or \emph{RoboArena} \citep{atreya2025roboarena}.
+Estimate paired $\rho_{\mathrm{trial}}$ on $n{\ge}20$ trials before PPI++; ban fixed $\lambda{=}1$ PPI when $\rho_{\mathrm{trial}}{<}0.50$, and route failing proxies to real SAVI \citep{snyder2026beyondbinary} or \emph{RoboArena} \citep{atreya2025roboarena}.
 \end{enumerate}
 
 \textbf{Limitations \& Conclusion.}
-Our stress test uses same-engine MuJoCo perturbations and class-conditional binary judge noise rather than physical hardware or policy-dependent VLM errors (which can further degrade reliability), and $n\!\ge\!20\text{--}40$ calibration trials incur real cost---hence Check~1 separates underpowered trials from genuine failure rather than mandating prohibitive budgets on every ablation.
-Simulators, world models, and VLM judges remain vital for embodied AI, yet uncertified leaderboards mislead on both sides; two-sided, de-attenuated certification turns proxy evaluation into reproducible empirical science.
+Our 3D study uses same-engine MuJoCo perturbations and class-conditional binary judge noise rather than physical hardware or policy-dependent VLM errors, and $n{\ge}20\text{--}40$ trials incur real cost---Check~1 separates underpowered trials from mismatch without prohibitive budgets.
+Two-sided, de-attenuated certification turns proxy evaluation into reproducible science.
 
+\newpage
 % =========================================================================
 \section*{Impact Statement}
 
@@ -398,10 +386,10 @@ We foresee minimal negative societal risk; the main trade-off is modest upfront 
 \appendix
 \onecolumn
 
-\section{Proofs of Propositions~\ref{prop:floor}--\ref{prop:mde} and Louis-EB Prior Specification}
+\section{Proofs of Lemmas~\ref{lem:floor}--\ref{lem:mde} and Two-Sample Beran--Louis Null}
 \label{app:proofs}
 
-\subsection{Proof of Proposition~\ref{prop:floor} (Exact Asymptotic Floor-Inflation Limit)}
+\subsection{Proof of Lemma~\ref{lem:floor} (Asymptotic Floor-Inflation Limit)}
 Let the $N = K_{\mathrm{comp}} + m$ policies consist of $K_{\mathrm{comp}}$ competitive policies $k \in \mathcal{C}$ with fixed positive real scores $R_k > 0$ (mean $\bar{R}_{\mathcal{C}} > 0$, population variance $\mathrm{Var}_{\mathcal{C}}(R) = \frac{1}{K_{\mathrm{comp}}}\sum_{k\in\mathcal{C}}(R_k - \bar{R}_{\mathcal{C}})^2 > 0$) and proxy scores $s_k$ (mean $\bar{s}_{\mathcal{C}}$, arbitrary correlation $r_{\mathcal{C}}$ with $R_k$), plus $m \ge 1$ zero-success floor policies $f \in \mathcal{F}$ with $R_f = 0$ and proxy scores $S_f = \bar{s}_{\mathcal{C}} - \Delta_F$.
 Translating proxy scores by $+(\Delta_F - \bar{s}_{\mathcal{C}})$ leaves Pearson correlation invariant and sets $S_f = 0$ on $\mathcal{F}$ and $S_k = \Delta_F + (s_k - \bar{s}_{\mathcal{C}})$ on $\mathcal{C}$.
 Computing exact pooled moments over all $N = K_{\mathrm{comp}} + m$ policies:
@@ -412,7 +400,7 @@ Computing exact pooled moments over all $N = K_{\mathrm{comp}} + m$ policies:
 \mathrm{Var}(S) &= \frac{K_{\mathrm{comp}} m}{N^2}\Delta_F^2 + \frac{K_{\mathrm{comp}}}{N}\mathrm{Var}_{\mathcal{C}}(s), \\
 \mathrm{Var}(R) &= \frac{K_{\mathrm{comp}}}{N}\mathrm{Var}_{\mathcal{C}}(R) + \frac{K_{\mathrm{comp}} m}{N^2}\bar{R}_{\mathcal{C}}^2.
 \end{align*}
-Dividing $\mathrm{Cov}(R,S)$ by $\sqrt{\mathrm{Var}(R)\mathrm{Var}(S)}$ and taking $\Delta_F \to \infty$, the leading $\Delta_F$ factors cancel identically while all within-$\mathcal{C}$ proxy terms vanish at rate $O(\Delta_F^{-1})$, yielding:
+For any finite $\Delta_F > 0$ (including bounded $[0,1]$ proxies with $S_f{=}0 \Rightarrow \Delta_F{=}\bar{s}_{\mathcal{C}}$), the exact non-asymptotic correlation is $\mathrm{Cov}(R,S)/\sqrt{\mathrm{Var}(R)\mathrm{Var}(S)}$ above. Taking $\Delta_F \to \infty$, the leading $\Delta_F$ factors cancel while all within-$\mathcal{C}$ proxy terms vanish at rate $O(\Delta_F^{-1})$, yielding:
 \begin{equation*}
 \lim_{\Delta_F \to \infty} r_{\mathrm{pool}}
 = \frac{\frac{K_{\mathrm{comp}} m}{N^2}\bar{R}_{\mathcal{C}}}
@@ -421,149 +409,200 @@ Dividing $\mathrm{Cov}(R,S)$ by $\sqrt{\mathrm{Var}(R)\mathrm{Var}(S)}$ and taki
 \end{equation*}
 Numerical fuzzing across $m \in \{1,2,3,4\}$ in both narrow ($R\in[0.56,0.85]$) and wide ($R\in[0.10,0.92]$) regimes at $\Delta_F \in \{10^2, 10^4, 10^9\}$ confirms exact convergence with maximum error $1.157\times 10^{-8}$ at $\Delta_F = 10^9$.
 
-\subsection{Proof Sketch of Proposition~\ref{prop:mde} (Compound Judge--Trial 80\%-Power MDE)}
+\subsection{Proof Sketch of Lemma~\ref{lem:mde} (Compound Judge--Trial 80\%-Power MDE)}
 For i.i.d.\ binary trials $Y \sim \mathrm{Bernoulli}(p)$ graded with independent class-conditional errors by an automated judge $\tilde{Y} \in \{0,1\}$ having $\mathrm{TP} = \Pr(\tilde{Y}{=}1 \mid Y{=}1)$ and $\mathrm{FP} = \Pr(\tilde{Y}{=}1 \mid Y{=}0)$, the law of total probability gives $\tilde{p} = \Pr(\tilde{Y}{=}1) = \mathrm{FP} + (\mathrm{TP}-\mathrm{FP})p = \mathrm{FP} + \kappa_J p$ \citep{bross1954misclassification,rogan1978estimating}.
 Hence the true contrast $\Delta = p_B - p_A$ contracts linearly to $\tilde{\Delta} = \tilde{p}_B - \tilde{p}_A = \kappa_J \Delta$.
-Under a two-sample pooled-variance Wald normal approximation on $n$ independent trials per policy with variance $2\bar{\tilde{p}}(1-\bar{\tilde{p}})/n$ (where $\bar{\tilde{p}} = \tfrac{1}{2}(\tilde{p}_A+\tilde{p}_B)$, conservative relative to the unpooled variance under $H_1$), achieving two-sided Type-I error $\alpha$ and power $1-\beta$ requires $|\tilde{\Delta}| \ge (z_{1-\alpha/2} + z_{1-\beta})\sqrt{2\bar{\tilde{p}}(1-\bar{\tilde{p}})/n}$.
-Dividing both sides by $\kappa_J > 0$ yields Equation~\eqref{eq:prop2}, establishing $n_{\mathrm{eff}} = \kappa_J^2 n$. $\square$
+Under a two-sample pooled-variance local Wald normal approximation on $n$ independent trials per policy with variance $2\bar{\tilde{p}}(1-\bar{\tilde{p}})/n$ (where $\bar{\tilde{p}} = \tfrac{1}{2}(\tilde{p}_A+\tilde{p}_B)$), achieving two-sided Type-I error $\alpha$ and power $1-\beta$ requires $|\tilde{\Delta}| \ge (z_{1-\alpha/2} + z_{1-\beta})\sqrt{2\bar{\tilde{p}}(1-\bar{\tilde{p}})/n}$.
+Dividing by $\kappa_J > 0$ yields Equation~\eqref{eq:prop2} ($n_{\mathrm{eff}} = \kappa_J^2 n$); whenever $\mathrm{MDE}_{1-\beta} > 100$ pp, the required separation exceeds the $[0,1]$ probability domain and the design is vacuous. $\square$
 
-\subsection{Louis Empirical-Bayes Variance-Matching Prior Formula}
-Given observed success rates $\hat{p}_k$ across $K$ policies with trial counts $n_k$, let $\bar{p} = \frac{1}{K}\sum_k \hat{p}_k$ and sample variance $s_{\hat{p}}^2 = \frac{1}{K-1}\sum_k (\hat{p}_k - \bar{p})^2$. Estimating mean binomial sampling variance via Jeffreys-smoothed rates $\hat{p}_k^{\mathrm{J}} = (\hat{p}_k n_k + 0.5)/(n_k + 1)$ gives $\bar{v} = \frac{1}{K}\sum_k \hat{p}_k^{\mathrm{J}}(1-\hat{p}_k^{\mathrm{J}})/n_k$ and estimated reliability ratio $B = \mathrm{clip}(1 - \bar{v}/s_{\hat{p}}^2, 0, 1)$. The variance-matching \citet{louis1984estimating} ensemble estimate is $\tilde{p}_k^{\mathrm{Louis}} = \mathrm{clip}(\bar{p} + \sqrt{B}(\hat{p}_k - \bar{p}), 0, 1)$, whose sample variance equals $B s_{\hat{p}}^2$ (unlike linear posterior means $\bar{p} + B(\hat{p}_k - \bar{p})$, which overshrink ensemble variance to $B^2 s_{\hat{p}}^2$ and are retained strictly as our conservative lower bound).
+\subsection{Beran-Prepivoted Two-Sample Louis-EB Null and $B{=}0$ Fallback}
+Given observed real rates $\hat{p}_k$ across $K$ policies with trial counts $n_k$ and proxy budgets $N_{u,k}$, let $\bar{p} = \frac{1}{K}\sum_k \hat{p}_k$ and $s_{\hat{p}}^2 = \frac{1}{K-1}\sum_k (\hat{p}_k - \bar{p})^2$. Using Jeffreys-smoothed variance $\bar{v} = \frac{1}{K}\sum_k \hat{p}_k^{\mathrm{J}}(1-\hat{p}_k^{\mathrm{J}})/n_k$ with $\hat{p}_k^{\mathrm{J}} = (\hat{p}_k n_k + 0.5)/(n_k + 1)$, the estimated reliability ratio is $B = \mathrm{clip}(1 - \bar{v}/s_{\hat{p}}^2, 0, 1)$, and the variance-matching \citet{louis1984estimating} ensemble is $\tilde{p}_k^{\mathrm{Louis}} = \mathrm{clip}(\bar{p} + \sqrt{B}(\hat{p}_k - \bar{p}), 0, 1)$.
+\textbf{Deterministic $B{=}0$ Underpowered Fallback:} Whenever $s_{\hat{p}}^2 \le \bar{v}$ ($B{=}0$, i.e., observed spread lies entirely inside binomial sampling variance), $\tilde{p}^{\mathrm{Louis}}$ collapses to a constant vector; we deterministically classify the panel as \emph{Attenuation-Consistent (Underpowered)} ($p_{\mathrm{cal}}{=}1.0$, zero denominator dropping, guaranteeing $200/200$ valid draws in all power curves). For small $K \le 4$, we recommend pairing Louis-EB with continuous Jeffreys or cross-task pooled $B$ (as done on \emph{WorldGym} 17-task $df{=}34$).
+\textbf{Hierarchical Beran (1987) Lexicographic Prepivoting:} Given $\tilde{p}$, the raw two-sample null draws $\hat{p}^{(b)} \sim \mathrm{Bin}(n, \tilde{p})/n$ and $\hat{S}^{(b)} \sim \mathrm{Bin}(N_u, \tilde{p})/N_u$ ($B_{\mathrm{mc}}{=}10{,}000$ in Check~1; $5{,}000$ at $n{=}128$ and $1{,}000$ in matched-$n$ subsampling in Check~4) to form $p_{\mathrm{raw}}(\tau_{\mathrm{obs}})$ and studentized $z_{\mathrm{obs}}{=}(\tau_{\mathrm{obs}}-\mu_{\mathrm{null}})/\sigma_{\mathrm{null}}$. To eliminate second-order finite-sample level error (including discrete tie-splitting on small-$n$ grids) without inspecting observed proxy scores, we draw $B_{\mathrm{cal}}$ outer latent rates $p^{(c)}$ from the moment-matched empirical-Bayes Beta posterior around $\tilde{p}$ ($B_{\mathrm{cal}}{=}500, B_{\mathrm{in}}{=}300$ in Check~1 and at $n{=}128$; $B_{\mathrm{cal}}{=}100, B_{\mathrm{in}}{=}200$ with exact $p_{\mathrm{raw}}{>}0.15$ short-circuit in matched-$n$ subsampling), simulate twin pairs $(\hat{p}^{(c)}, \hat{S}^{(c)})$, compute each outer pair's inner $(p_{\mathrm{raw}}^{(c)}, z^{(c)})$ using its own re-estimated prior $\tilde{p}(\hat{p}^{(c)})$, and return $p_{\mathrm{cal}} = \frac{1 + \sum_{c=1}^{B_{\mathrm{cal}}} \mathbb{I}(\text{outer } c \preceq \text{obs})}{B_{\mathrm{cal}} + 1}$. Whenever $> \alpha$ of outer twins pile up at the zero atom $p_{\mathrm{raw}}^{(c)}{=}0$ (e.g., Plug-in overdispersion), ties inside the zero atom are broken continuously by $z_{\mathrm{obs}} \le z^{(c)}$ so extreme inversions ($\tau_{\mathrm{obs}}{=}-1$) never collapse to non-rejection; the calibrated lower endpoint $q_{\mathrm{cal},0.025}$ is inverted directly from the exact order statistic so $\tau_{\mathrm{obs}} < q_{\mathrm{cal},0.025} \iff p_{\mathrm{cal}} \le 0.025$ holds identically across all audited panels.
 
 % =========================================================================
-\section{Complete 37-Panel Forward Oracle-Proxy De-Attenuation Table}
+\section{Complete 24-Panel Two-Sample Calibrated De-Attenuation Table}
 \label{app:panels}
 
-Table~\ref{tab:all37} lists every one of the 37 unfiltered public real-vs-proxy panels audited in \cref{sec:deatt} and plotted in \cref{fig:landscape}a and \cref{fig:protocol}a, together with real trial counts $n$, observed Kendall's $\tau_b$, Pearson $r$, Top-1 regret (percentage points), Louis-EB two-sided 95\% oracle null interval $[q_{0.025}, q_{0.975}]$, one-sided lower-tail $p$-value $p_{\mathrm{EB}}$, and verdicts under both Louis-EB (primary) and Plug-in priors.
+Table~\ref{tab:all24} lists all 24 unfiltered same-task real-success public panels audited in \cref{sec:deatt} (grouped into $M_{\mathrm{ind}}{=}7$ independent real-world tables across 3 systems: 12 non-nested primary panels marked \textbf{P} and 12 derived subset/co-annotated slices marked S).
+Explicit inclusion hygiene: for \emph{SimplerEnv}, we include all 5 Google-Robot tasks with $K{\ge}4$ policies (excluding WidowX Bridge $K{=}3$ where $3!{=}6$ permutations preclude $\alpha{=}0.025$ resolution), retain the authors' 2-trial safety truncation for RT-1 Begin, and note that VA aggregates 7--9 visual variants while VM matches 4 arm colors (hence primary $N_u{=}4n$ plus $\{n,2n,5n\}$ bands).
+Two non-comparable sources are excluded from the primary pool: secondary \emph{WorldEval}-FID Appendix Table~3 (reported in Table~\ref{tab:worldeval_fid} as a Lemma~\ref{lem:floor} teaching case) and \emph{WorldArena 2.0}'s cross-platform engine--planner table (which ranks 6 world models across distinct simulated and real tasks/robots and is explicitly disclaimed as descriptive).
 
 \begin{table*}[h]
 \centering
-\caption{\textbf{Full 37-panel unfiltered real-vs-proxy de-attenuation audit.} Abbreviations: FAIL = genuine proxy failure ($\tau_{\mathrm{obs}} < q_{0.025}$, i.e., strictly below the 2.5th percentile of the two-sided 95\% oracle CI, one-sided $\alpha{=}0.025$); ENV = attenuation-consistent ($\tau_{\mathrm{obs}} \in [q_{0.025}, q_{0.975}]$). Note that panels \#2, \#4, \#16, and \#27 have $0.025 < p_{\mathrm{EB}} < 0.05$ (with discrete boundary ties $\tau_{\mathrm{obs}}{=}q_{0.025}{=}0.000$ on \#2 and \#4) and therefore correctly classify as ENV at the two-sided 95\% CI bound.}
-\label{tab:all37}
-\vspace{0.25em}
+\caption{\textbf{Full 24-panel unfiltered same-task real-vs-proxy two-sample calibrated de-attenuation audit (3 systems, $M_{\mathrm{ind}}{=}7$ independent tables; secondary \emph{WorldEval}-FID and cross-platform \emph{WorldArena 2.0} excluded).} Abbreviations: \textbf{P} = non-nested primary panel ($12$); S = derived subset/co-annotated slice ($12$); FAIL = rejects two-sample perfect-proxy null ($p_{\mathrm{cal}} \le 0.025 \iff \tau_{\mathrm{obs}} < q_{\mathrm{cal},0.025}$); ENV = attenuation-consistent; ABV = above 95\% null CI. Primary $N_u$: $4n$ for SimplerEnv, exact $N_u{=}n$ for WorldGym and Ctrl-World.}
+\label{tab:all24}
+\vspace{0.2em}
 \tiny
-\setlength{\tabcolsep}{3.6pt}
-\begin{tabular}{rlrrrrrrcc}
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{rlccrrrrrrcc}
 \toprule
-\textbf{\#} & \textbf{Panel Identifier} & \textbf{$n_{\text{real}}$} & \textbf{$\tau_{\text{obs}}$} & \textbf{$r_{\text{obs}}$} & \textbf{Top-1 (pp)} & \textbf{Louis-EB 95\% CI} & \textbf{$p_{\text{EB}}$} & \textbf{Louis-EB} & \textbf{Plug-in} \\
+\textbf{\#} & \textbf{Panel Identifier} & \textbf{Tier} & \textbf{$n_{\text{real}} / N_u$} & \textbf{$\tau_{\text{obs}}$} & \textbf{$r_{\text{obs}}$} & \textbf{Top-1 (pp)} & \textbf{Louis-EB 95\% CI} & \textbf{$p_{\text{cal}}$} & \textbf{Louis-EB} & \textbf{Plug-in} \\
 \midrule
- 1 & SimplerEnv $|$ Pick Coke Can $|$ VA $|$ Full6 & 75 & $+0.467$ & $+0.960$ & 6.7 & $[+0.690,+1.000]$ & 0.0007 & FAIL & FAIL \\
- 2 & SimplerEnv $|$ Pick Coke Can $|$ VA $|$ Top4 & 75 & $+0.000$ & $+0.813$ & 6.7 & $[+0.000,+1.000]$ & 0.0276 & ENV & FAIL \\
- 3 & SimplerEnv $|$ Pick Coke Can $|$ VM $|$ Full6 & 75 & $+0.600$ & $+0.975$ & 6.7 & $[+0.690,+1.000]$ & 0.0170 & FAIL & FAIL \\
- 4 & SimplerEnv $|$ Pick Coke Can $|$ VM $|$ Top4 & 75 & $+0.000$ & $+0.623$ & 6.7 & $[+0.000,+1.000]$ & 0.0286 & ENV & FAIL \\
- 5 & SimplerEnv $|$ Move Near $|$ VA $|$ Full6 & 60 & $+0.867$ & $+0.886$ & 0.0 & $[+0.690,+1.000]$ & 0.4926 & ENV & ENV \\
- 6 & SimplerEnv $|$ Move Near $|$ VA $|$ Top4 & 60 & $+1.000$ & $+0.945$ & 0.0 & $[+0.183,+1.000]$ & 1.0000 & ENV & ENV \\
- 7 & SimplerEnv $|$ Move Near $|$ VM $|$ Full6 & 60 & $+0.867$ & $+0.856$ & 0.0 & $[+0.690,+1.000]$ & 0.4946 & ENV & ENV \\
- 8 & SimplerEnv $|$ Move Near $|$ VM $|$ Top4 & 60 & $+1.000$ & $+0.875$ & 0.0 & $[+0.183,+1.000]$ & 1.0000 & ENV & ENV \\
- 9 & SimplerEnv $|$ Open Drawer $|$ VA $|$ Full6 & 27 & $+0.467$ & $+0.630$ & 48.2 & $[+0.788,+1.000]$ & 0.0001 & FAIL & FAIL \\
-10 & SimplerEnv $|$ Open Drawer $|$ VA $|$ Top4 & 27 & $+0.000$ & $-0.112$ & 48.2 & $[+0.333,+1.000]$ & 0.0008 & FAIL & FAIL \\
-11 & SimplerEnv $|$ Open Drawer $|$ VM $|$ Full6 & 27 & $+1.000$ & $+0.983$ & 0.0 & $[+0.733,+1.000]$ & 1.0000 & ENV & ENV \\
-12 & SimplerEnv $|$ Open Drawer $|$ VM $|$ Top4 & 27 & $+1.000$ & $+0.995$ & 0.0 & $[+0.333,+1.000]$ & 1.0000 & ENV & ENV \\
-13 & SimplerEnv $|$ Close Drawer $|$ VA $|$ Full6 & 27 & $+0.467$ & $+0.613$ & 18.5 & $[+0.690,+1.000]$ & 0.0019 & FAIL & FAIL \\
-14 & SimplerEnv $|$ Close Drawer $|$ VA $|$ Top4 & 27 & $+0.000$ & $-0.351$ & 18.5 & $[+0.183,+1.000]$ & 0.0130 & FAIL & FAIL \\
-15 & SimplerEnv $|$ Close Drawer $|$ VM $|$ Full6 & 27 & $+0.600$ & $+0.771$ & 18.5 & $[+0.690,+1.000]$ & 0.0194 & FAIL & FAIL \\
-16 & SimplerEnv $|$ Close Drawer $|$ VM $|$ Top4 & 27 & $+0.333$ & $+0.644$ & 18.5 & $[+0.183,+1.000]$ & 0.0391 & ENV & FAIL \\
-17 & SimplerEnv $|$ Open Drawer+Apple $|$ VA $|$ Full6 & 27 & $+0.519$ & $+0.237$ & 33.3 & $[+0.615,+1.000]$ & 0.0073 & FAIL & FAIL \\
-18 & SimplerEnv $|$ Open Drawer+Apple $|$ VA $|$ Top4 & 27 & $-0.183$ & $-0.283$ & 33.3 & $[+0.183,+1.000]$ & 0.0018 & FAIL & FAIL \\
-19 & SimplerEnv $|$ Open Drawer+Apple $|$ VM $|$ Full6 & 27 & $+0.964$ & $+0.969$ & 0.0 & $[+0.644,+1.000]$ & 0.6937 & ENV & ENV \\
-20 & SimplerEnv $|$ Open Drawer+Apple $|$ VM $|$ Top4 & 27 & $+0.913$ & $+0.941$ & 0.0 & $[+0.183,+1.000]$ & 0.8962 & ENV & ENV \\
+ 1 & SimplerEnv $|$ Pick Coke Can $|$ VA $|$ Full6 & \textbf{P} & 75/300 & $+0.467$ & $+0.960$ & 6.7 & $[+0.690,+1.000]$ & 0.0060 & FAIL & FAIL \\
+ 2 & SimplerEnv $|$ Pick Coke Can $|$ VA $|$ Top4 & S & 75/300 & $+0.000$ & $+0.813$ & 6.7 & $[+0.183,+1.000]$ & 0.0200 & FAIL & ENV \\
+ 3 & SimplerEnv $|$ Pick Coke Can $|$ VM $|$ Full6 & \textbf{P} & 75/300 & $+0.600$ & $+0.975$ & 6.7 & $[+0.600,+1.000]$ & 0.0299 & ENV & FAIL \\
+ 4 & SimplerEnv $|$ Pick Coke Can $|$ VM $|$ Top4 & S & 75/300 & $+0.000$ & $+0.623$ & 6.7 & $[+0.183,+1.000]$ & 0.0239 & FAIL & ENV \\
+ 5 & SimplerEnv $|$ Move Near $|$ VA $|$ Full6 & \textbf{P} & 60/240 & $+0.867$ & $+0.886$ & 0.0 & $[+0.733,+1.000]$ & 0.3932 & ENV & ENV \\
+ 6 & SimplerEnv $|$ Move Near $|$ VA $|$ Top4 & S & 60/240 & $+1.000$ & $+0.945$ & 0.0 & $[+0.183,+1.000]$ & 1.0000 & ENV & ENV \\
+ 7 & SimplerEnv $|$ Move Near $|$ VM $|$ Full6 & \textbf{P} & 60/240 & $+0.867$ & $+0.856$ & 0.0 & $[+0.733,+1.000]$ & 0.3553 & ENV & ENV \\
+ 8 & SimplerEnv $|$ Move Near $|$ VM $|$ Top4 & S & 60/240 & $+1.000$ & $+0.875$ & 0.0 & $[+0.183,+1.000]$ & 1.0000 & ENV & ENV \\
+ 9 & SimplerEnv $|$ Open Drawer $|$ VA $|$ Full6 & \textbf{P} & 27/108 & $+0.467$ & $+0.630$ & 48.2 & $[+0.828,+1.000]$ & 0.0040 & FAIL & FAIL \\
+10 & SimplerEnv $|$ Open Drawer $|$ VA $|$ Top4 & S & 27/108 & $+0.000$ & $-0.112$ & 48.2 & $[+0.548,+1.000]$ & 0.0020 & FAIL & FAIL \\
+11 & SimplerEnv $|$ Open Drawer $|$ VM $|$ Full6 & \textbf{P} & 27/108 & $+1.000$ & $+0.983$ & 0.0 & $[+0.828,+1.000]$ & 1.0000 & ENV & ENV \\
+12 & SimplerEnv $|$ Open Drawer $|$ VM $|$ Top4 & S & 27/108 & $+1.000$ & $+0.995$ & 0.0 & $[+0.548,+1.000]$ & 1.0000 & ENV & ENV \\
+13 & SimplerEnv $|$ Close Drawer $|$ VA $|$ Full6 & \textbf{P} & 27/108 & $+0.467$ & $+0.613$ & 18.5 & $[+0.600,+1.000]$ & 0.0080 & FAIL & FAIL \\
+14 & SimplerEnv $|$ Close Drawer $|$ VA $|$ Top4 & S & 27/108 & $+0.000$ & $-0.351$ & 18.5 & $[+0.183,+1.000]$ & 0.0080 & FAIL & FAIL \\
+15 & SimplerEnv $|$ Close Drawer $|$ VM $|$ Full6 & \textbf{P} & 27/108 & $+0.600$ & $+0.771$ & 18.5 & $[+0.600,+1.000]$ & 0.0279 & ENV & ENV \\
+16 & SimplerEnv $|$ Close Drawer $|$ VM $|$ Top4 & S & 27/108 & $+0.333$ & $+0.644$ & 18.5 & $[+0.236,+1.000]$ & 0.0260 & ENV & ENV \\
+17 & SimplerEnv $|$ Open Drawer+Apple $|$ VA $|$ Full6 & \textbf{P} & 27/108 & $+0.519$ & $+0.237$ & 33.3 & $[+0.552,+1.000]$ & 0.0140 & FAIL & ENV \\
+18 & SimplerEnv $|$ Open Drawer+Apple $|$ VA $|$ Top4 & S & 27/108 & $-0.183$ & $-0.283$ & 33.3 & $[+0.183,+1.000]$ & 0.0040 & FAIL & FAIL \\
+19 & SimplerEnv $|$ Open Drawer+Apple $|$ VM $|$ Full6 & \textbf{P} & 27/108 & $+0.964$ & $+0.969$ & 0.0 & $[+0.552,+1.000]$ & 0.7166 & ENV & ENV \\
+20 & SimplerEnv $|$ Open Drawer+Apple $|$ VM $|$ Top4 & S & 27/108 & $+0.913$ & $+0.941$ & 0.0 & $[+0.183,+1.000]$ & 0.5389 & ENV & ENV \\
 \midrule
-21 & WorldGym $|$ Bridge Pooled-51 & 10 & $+0.580$ & $+0.785$ & 0.0 & $[+0.736,+0.858]$ & 0.0000 & FAIL & FAIL \\
-22 & WorldGym $|$ Bridge ClosePair-34 & 10 & $+0.349$ & $+0.478$ & 20.0 & $[+0.499,+0.773]$ & 0.0003 & FAIL & FAIL \\
+21 & WorldGym $|$ Bridge Pooled-51 & \textbf{P} & 10/10 & $+0.580$ & $+0.785$ & 0.0 & $[+0.603,+0.790]$ & 0.0180 & FAIL & FAIL \\
+22 & WorldGym $|$ Bridge ClosePair-34 & S & 10/10 & $+0.349$ & $+0.478$ & 20.0 & $[+0.258,+0.666]$ & 0.0838 & ENV & ENV \\
 \midrule
-23 & WorldEval $|$ Task A (Bowl) $|$ All9 & 40 & $+0.588$ & $+0.285$ & 80.0 & $[+0.859,+1.000]$ & 0.0000 & FAIL & FAIL \\
-24 & WorldEval $|$ Task A (Bowl) $|$ NonZero4 & 40 & $+0.000$ & $-0.871$ & 80.0 & $[+0.667,+1.000]$ & 0.0001 & FAIL & FAIL \\
-25 & WorldEval $|$ Task B (Plate) $|$ All9 & 40 & $+0.785$ & $+0.282$ & 35.0 & $[+0.788,+1.000]$ & 0.0229 & FAIL & FAIL \\
-26 & WorldEval $|$ Task B (Plate) $|$ NonZero4 & 40 & $+0.667$ & $+0.270$ & 35.0 & $[+0.667,+1.000]$ & 0.2238 & ENV & ENV \\
-27 & WorldEval $|$ Task C (Mug) $|$ All9 & 40 & $+0.833$ & $+0.349$ & 0.0 & $[+0.817,+1.000]$ & 0.0379 & ENV & FAIL \\
-28 & WorldEval $|$ Task C (Mug) $|$ NonZero4 & 40 & $+0.913$ & $+0.993$ & 0.0 & $[+0.200,+1.000]$ & 0.9175 & ENV & ENV \\
+23 & Ctrl-World $|$ Pooled-21 SR ($\pi$-family) & \textbf{P} & 20/20 & $+0.731$ & $+0.832$ & 0.0 & $[+0.493,+0.821]$ & 0.7325 & ENV & ENV \\
+24 & Ctrl-World $|$ Pooled-21 IF ($\pi$-family, co-annot.) & S & 20/20 & $+0.856$ & $+0.968$ & 0.0 & $[+0.515,+0.832]$ & 0.9940 & ABV & ABV \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h]
+\centering
+\caption{\textbf{Monotone-offset / rank-preservation sensitivity ($H_{0,\mathrm{rank}}$) and PAVA isotonic fit across all 24 public panels.} Under $H_{0,\mathrm{rank}}$, the proxy's deconvolved order statistics are aligned to $\mathrm{rank}(\tilde{p}_{\mathrm{real}})$ without inspecting pairwise $(\hat{S},\hat{p})$ pairings, separating benign monotone scale compression from genuine rank inversion (unit test U10 verifies a benign compressed proxy $g(p){=}0.30{+}0.40p$ has $H_{0,\mathrm{rank}}$ Type-I $=0.5\%$ vs.\ $60.0\%$ under raw equal-rate $H_0$). Across $M_{\mathrm{ind}}{=}7$ independent tables, $3/7$ ($4/12$ primary; $8/24$ all) still reject $H_{0,\mathrm{rank}}$ ($\alpha{=}0.025$, $0$ IFF contradictions).}
+\label{tab:h0_rank}
+\vspace{0.2em}
+\tiny
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{rlcrrrrrcrc}
+\toprule
+\textbf{\#} & \textbf{Panel Identifier} & \textbf{Tier} & \textbf{$\tau_{\text{obs}}$} & \textbf{PAVA RMSE} & \textbf{$R^2_{\text{iso}}$} & \textbf{Eq.-Rate $H_0$} & \textbf{$H_{0,\text{rank}}$ 95\% CI} & \textbf{$p_{\text{rank}}$} & \textbf{$H_{0,\text{rank}}$} \\
 \midrule
-29 & Ctrl-World $|$ Pooled-21 ($\pi$-family) & 20 & $+0.731$ & $+0.832$ & 0.0 & $[+0.667,+0.887]$ & 0.1544 & ENV & ENV \\
+ 1 & SimplerEnv $|$ Pick Coke Can $|$ VA $|$ Full6 & \textbf{P} & $+0.467$ & 5.0 & $+0.974$ & FAIL & $[+0.600,+1.000]$ & 0.0075 & FAIL \\
+ 2 & SimplerEnv $|$ Pick Coke Can $|$ VA $|$ Top4 & S & $+0.000$ & 2.5 & $+0.841$ & FAIL & $[+0.183,+1.000]$ & 0.0199 & FAIL \\
+ 3 & SimplerEnv $|$ Pick Coke Can $|$ VM $|$ Full6 & \textbf{P} & $+0.600$ & 2.0 & $+0.996$ & ENV & $[+0.690,+1.000]$ & 0.0249 & FAIL \\
+ 4 & SimplerEnv $|$ Pick Coke Can $|$ VM $|$ Top4 & S & $+0.000$ & 2.5 & $+0.841$ & FAIL & $[+0.183,+1.000]$ & 0.0224 & FAIL \\
+ 5 & SimplerEnv $|$ Move Near $|$ VA $|$ Full6 & \textbf{P} & $+0.867$ & 9.6 & $+0.831$ & ENV & $[+0.690,+1.000]$ & 0.5162 & ENV \\
+ 6 & SimplerEnv $|$ Move Near $|$ VA $|$ Top4 & S & $+1.000$ & 0.0 & $+1.000$ & ENV & $[+0.333,+1.000]$ & 1.0000 & ENV \\
+ 7 & SimplerEnv $|$ Move Near $|$ VM $|$ Full6 & \textbf{P} & $+0.867$ & 9.6 & $+0.831$ & ENV & $[+0.600,+1.000]$ & 0.6135 & ENV \\
+ 8 & SimplerEnv $|$ Move Near $|$ VM $|$ Top4 & S & $+1.000$ & 0.0 & $+1.000$ & ENV & $[+0.333,+1.000]$ & 1.0000 & ENV \\
+ 9 & SimplerEnv $|$ Open Drawer $|$ VA $|$ Full6 & \textbf{P} & $+0.467$ & 15.2 & $+0.726$ & FAIL & $[+0.690,+1.000]$ & 0.0050 & FAIL \\
+10 & SimplerEnv $|$ Open Drawer $|$ VA $|$ Top4 & S & $+0.000$ & 17.9 & $+0.054$ & FAIL & $[+0.333,+1.000]$ & 0.0075 & FAIL \\
+11 & SimplerEnv $|$ Open Drawer $|$ VM $|$ Full6 & \textbf{P} & $+1.000$ & 0.0 & $+1.000$ & ENV & $[+0.745,+1.000]$ & 1.0000 & ENV \\
+12 & SimplerEnv $|$ Open Drawer $|$ VM $|$ Top4 & S & $+1.000$ & 0.0 & $+1.000$ & ENV & $[+0.667,+1.000]$ & 1.0000 & ENV \\
+13 & SimplerEnv $|$ Close Drawer $|$ VA $|$ Full6 & \textbf{P} & $+0.467$ & 17.6 & $+0.678$ & FAIL & $[+0.467,+1.000]$ & 0.0574 & ENV \\
+14 & SimplerEnv $|$ Close Drawer $|$ VA $|$ Top4 & S & $+0.000$ & 11.2 & $+0.098$ & FAIL & $[-0.183,+1.000]$ & 0.0574 & ENV \\
+15 & SimplerEnv $|$ Close Drawer $|$ VM $|$ Full6 & \textbf{P} & $+0.600$ & 6.5 & $+0.956$ & ENV & $[+0.600,+1.000]$ & 0.0424 & ENV \\
+16 & SimplerEnv $|$ Close Drawer $|$ VM $|$ Top4 & S & $+0.333$ & 6.9 & $+0.658$ & ENV & $[+0.183,+1.000]$ & 0.0324 & ENV \\
+17 & SimplerEnv $|$ Open Drawer+Apple $|$ VA $|$ Full6 & \textbf{P} & $+0.519$ & 9.6 & $+0.534$ & FAIL & $[+0.552,+1.000]$ & 0.0175 & FAIL \\
+18 & SimplerEnv $|$ Open Drawer+Apple $|$ VA $|$ Top4 & S & $-0.183$ & 11.8 & $+0.053$ & FAIL & $[+0.333,+1.000]$ & 0.0050 & FAIL \\
+19 & SimplerEnv $|$ Open Drawer+Apple $|$ VM $|$ Full6 & \textbf{P} & $+0.964$ & 0.0 & $+1.000$ & ENV & $[+0.600,+1.000]$ & 0.6933 & ENV \\
+20 & SimplerEnv $|$ Open Drawer+Apple $|$ VM $|$ Top4 & S & $+0.913$ & 0.0 & $+1.000$ & ENV & $[+0.183,+1.000]$ & 0.5162 & ENV \\
 \midrule
-30 & WorldArena 2.0 $|$ RoboTwin vs.\ RealEng Avg20 & 20 & $+0.596$ & $+0.735$ & 0.0 & $[+0.083,+1.000]$ & 0.3201 & ENV & FAIL \\
-31 & WorldArena 2.0 $|$ LIBERO vs.\ RealEng Avg20 & 20 & $+0.077$ & $+0.167$ & 20.0 & $[+0.083,+1.000]$ & 0.0223 & FAIL & FAIL \\
-32 & WorldArena 2.0 $|$ RoboTwin vs.\ RealPln Avg20 & 20 & $-0.200$ & $-0.304$ & 10.0 & $[-0.149,+0.931]$ & 0.0204 & FAIL & FAIL \\
-33 & WorldArena 2.0 $|$ LIBERO vs.\ RealPln Avg20 & 20 & $+0.067$ & $+0.044$ & 10.0 & $[-0.089,+0.931]$ & 0.0553 & ENV & FAIL \\
-34 & WorldArena 2.0 $|$ RoboTwin vs.\ RealPln Pour10 & 10 & $-0.258$ & $-0.499$ & 30.0 & $[-0.118,+1.000]$ & 0.0224 & FAIL & FAIL \\
-35 & WorldArena 2.0 $|$ RoboTwin vs.\ RealPln Wipe10 & 10 & $+0.000$ & $+0.018$ & 20.0 & $[+0.296,+0.964]$ & 0.0033 & FAIL & FAIL \\
-36 & WorldArena 2.0 $|$ LIBERO vs.\ RealPln Pour10 & 10 & $+0.258$ & $+0.112$ & 30.0 & $[-0.118,+1.000]$ & 0.1008 & ENV & FAIL \\
-37 & WorldArena 2.0 $|$ LIBERO vs.\ RealPln Wipe10 & 10 & $+0.000$ & $-0.028$ & 20.0 & $[+0.296,+0.964]$ & 0.0032 & FAIL & FAIL \\
+21 & WorldGym $|$ Bridge Pooled-51 & \textbf{P} & $+0.580$ & 16.5 & $+0.735$ & FAIL & $[+0.558,+0.758]$ & 0.0449 & ENV \\
+22 & WorldGym $|$ Bridge ClosePair-34 & S & $+0.349$ & 14.2 & $+0.428$ & ENV & $[+0.147,+0.588]$ & 0.2594 & ENV \\
+\midrule
+23 & Ctrl-World $|$ Pooled-21 SR ($\pi$-family) & \textbf{P} & $+0.731$ & 12.8 & $+0.760$ & ENV & $[+0.574,+0.828]$ & 0.6409 & ENV \\
+24 & Ctrl-World $|$ Pooled-21 IF ($\pi$-family, co-annot.) & S & $+0.856$ & 5.8 & $+0.960$ & ABV & $[+0.511,+0.818]$ & 0.9925 & ABV \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h]
+\centering
+\caption{\textbf{Excluded secondary metric teaching case (\emph{WorldEval} Appendix Table~3 negative-FID pre-filter, $n{=}40$).} Excluded from the primary evaluator failure pool because \citet{li2025worldeval} \S4.3 explicitly disclaim FID on complex Table Busing tasks in favor of their primary \emph{Policy2Vec+Gemini-2.0} evaluator (avg $r{=}0.942$). Illustrates Lemma~\ref{lem:floor} floor inflation on Task~A (All-9 $\tau{=}+0.588 \to$ NonZero-4 $\tau{=}0.000, r{=}-0.871$).}
+\label{tab:worldeval_fid}
+\vspace{0.2em}
+\tiny
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{lrrrrrrc}
+\toprule
+\textbf{Secondary Pre-Filter Panel (Excluded)} & \textbf{$K$} & \textbf{$\tau_{\text{obs}}$} & \textbf{$r_{\text{obs}}$} & \textbf{Top-1 (pp)} & \textbf{Louis-EB 95\% CI} & \textbf{$p_{\text{cal}}$} & \textbf{Verdict} \\
+\midrule
+WorldEval-FID $|$ Task A (Bowl) $|$ All9 & 9 & $+0.588$ & $+0.285$ & 80.0 & $[+0.767,+1.000]$ & 0.0040 & FAIL \\
+WorldEval-FID $|$ Task A (Bowl) $|$ NonZero4 & 4 & $+0.000$ & $-0.871$ & 80.0 & $[+0.548,+1.000]$ & 0.0080 & FAIL \\
+WorldEval-FID $|$ Task B (Plate) $|$ All9 & 9 & $+0.784$ & $+0.282$ & 35.0 & $[+0.728,+1.000]$ & 0.0778 & ENV \\
+WorldEval-FID $|$ Task B (Plate) $|$ NonZero4 & 4 & $+0.667$ & $+0.270$ & 35.0 & $[+0.333,+1.000]$ & 0.2216 & ENV \\
+WorldEval-FID $|$ Task C (Mug) $|$ All9 & 9 & $+0.833$ & $+0.349$ & 0.0 & $[+0.689,+1.000]$ & 0.2315 & ENV \\
+WorldEval-FID $|$ Task C (Mug) $|$ NonZero4 & 4 & $+0.913$ & $+0.993$ & 0.0 & $[+0.183,+1.000]$ & 0.5968 & ENV \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
 % =========================================================================
+\clearpage
 \section{Controlled 3D Stress-Test Protocol \& Complete Results}
 \label{app:stress}
 
 \subsection{Clean 24-Policy Pool, Environment Parameters, and Independent Noise Isolation}
 \textbf{Confounder-Free 24-Policy Construction.}
-For each of the three Franka Panda MuJoCo manipulation tasks from RoboMimic (\emph{Square}, horizon 400; \emph{Can}, horizon 320; \emph{Lift}, horizon 220; 150 clean expert demonstrations per task, observation horizon $H_{\mathrm{obs}}{=}2$, strict FP32 with TF32 disabled), we train 24 policies with \emph{zero} training-time observation-noise injection across a natural ML grid: 4 architectures (\emph{ResMLP-1} with chunk $h{=}1$, exec $1$; \emph{Chunk-4} with $h{=}4$, exec $2$; \emph{Chunk-8} with $h{=}8$, exec $4$; and \emph{Flow-8} conditional flow-matching with $h{=}8$, exec $4$) $\times$ 2 hidden widths ($128, 256$) $\times$ 3 optimization/regularization regimes (early underfit checkpoint $400\text{--}700$ steps, standard converged checkpoint $900\text{--}1{,}700$ steps with weight decay $10^{-4}$, and regularized checkpoint $1{,}200\text{--}1{,}300$ steps with weight decay $5\times 10^{-3}$ and dropout $0.15$; AdamW $\mathrm{lr}{=}3\times 10^{-4}$, batch size 256).
-To guarantee strictly deterministic common-random-number (CRN) rollouts across identical initial states, \emph{Flow-8} integrates its learned velocity field via an 8-step deterministic Euler ODE starting from the zero-mean origin $x_0 = \mathbf{0}$ during evaluation.
+For each of the three Franka Panda MuJoCo manipulation tasks from RoboMimic (\emph{Square}, horizon 400; \emph{Can}, horizon 320; \emph{Lift}, horizon 220; 150 clean expert demonstrations per task, observation horizon $H_{\mathrm{obs}}{=}2$, strict FP32 with TF32 disabled), we train 24 policies with \emph{zero} training-time observation-noise injection across 4 architectures (\emph{ResMLP-1} with chunk $h{=}1$, exec $1$; \emph{Chunk-4} with $h{=}4$, exec $2$; \emph{Chunk-8} with $h{=}8$, exec $4$; and \emph{Flow-8} conditional flow-matching with $h{=}8$, exec $4$) $\times$ 6 capacity/training variants: three width-$128$ checkpoints (early $400\text{--}500$, mid $900\text{--}1{,}100$, converged $1{,}500\text{--}1{,}700$ steps, weight decay $10^{-4}$) plus two width-$256$ checkpoints (early $600\text{--}700$, converged $1{,}500\text{--}1{,}600$ steps) and one regularized width-$256$ model (weight decay $5{\times}10^{-3}$, dropout $0.15$; AdamW $\mathrm{lr}{=}3{\times}10^{-4}$, batch size 256).
+To guarantee strictly deterministic common-random-number (CRN) rollouts across identical initial states, \emph{Flow-8} integrates its learned velocity field via an 8-step deterministic Euler ODE starting from $x_0 = \mathbf{0}$.
 
-\textbf{Target Real Environment vs.\ Five Proxy Regimes (Zero Cross-Environment Noise Leakage).}
-All 24 policies are evaluated on the exact same $n_{\mathrm{paired}}{=}128$ CRN initial seeds ($1000\dots 1127$) across the target physical environment (\texttt{real\_target\_gt}: friction scale $0.45\times$, contact \texttt{solref} scale $0.70\times$, object mass scale $1.25\times$, 1-step actuation delay, Gaussian sensor noise $\sigma_{\mathrm{obs}}{=}0.006$, actuation noise $\sigma_{\mathrm{act}}{=}0.025$) and five zero-parameter proxy regimes:
-(1) \emph{ExactPhys} (matched dynamics $0.45\times/0.70\times/1.25\times$, zero delay and noise);
-(2) \emph{NaiveSim} (forgiving contact physics $1.60\times$ friction, $1.40\times$ \texttt{solref}, $1.00\times$ mass, zero delay/noise);
-(3) \emph{ObsPert} (forgiving physics $+$ $\sigma_{\mathrm{obs}}{=}0.005$, $\sigma_{\mathrm{act}}{=}0$);
-(4) \emph{ActPert} (forgiving physics $+$ $\sigma_{\mathrm{obs}}{=}0$, $\sigma_{\mathrm{act}}{=}0.035$); and
-(5) \emph{Obs+Act} (forgiving physics $+$ $\sigma_{\mathrm{obs}}{=}0.005$, $\sigma_{\mathrm{act}}{=}0.020$).
-Crucially, while initial physical states are strictly paired by CRN seed, every noisy environment seeds its per-episode sensor/actuation RNG with a SHA-256 environment-salted key $(\mathrm{seed}, \mathrm{env\_tag})$ so that exogenous noise streams are strictly independent between the target environment and every proxy (unit-tested cross-environment correlation $|r| < 0.02$).
+\textbf{Target Real Environment, Five Proxy Regimes, Physical Twin, and Wide Control.}
+All 24 policies run on identical $n_{\mathrm{paired}}{=}128$ CRN initial seeds ($1000\dots 1127$) across \emph{Target} (\texttt{real\_target\_gt}: friction $0.45\times$, contact \texttt{solref} $0.70\times$, mass $1.25\times$, 1-step actuation delay, $\sigma_{\mathrm{obs}}{=}0.006$, $\sigma_{\mathrm{act}}{=}0.025$), five zero-parameter proxy regimes---(1) \emph{NominalPhys} (matched physics $0.45{\times}/0.70{\times}/1.25{\times}$, zero delay/noise), (2) \emph{NaiveSim} (forgiving $1.60{\times}/1.40{\times}/1.00{\times}$, zero delay/noise), (3) \emph{ObsPert} (forgiving $+$ $\sigma_{\mathrm{obs}}{=}0.005$), (4) \emph{ActPert} (forgiving $+$ $\sigma_{\mathrm{act}}{=}0.035$), (5) \emph{Obs+Act} (forgiving $+$ $\sigma_{\mathrm{obs}}{=}0.005, \sigma_{\mathrm{act}}{=}0.020$)---and the positive control \emph{RealTwin} (identical physics, 1-step delay, and noise distribution to \emph{Target}, under a distinct SHA-256 environment-salted RNG key $(\mathrm{seed}, \mathrm{env\_tag})$, cross-env $|r|{<}0.02$).
+We also evaluate a deterministic 1-step-delay target ablation (\emph{noiseless\_target\_delay1}) and a wide-workspace positive-phase control (\emph{Wide-Lift}, object spawn $x,y{\in}[-0.20, 0.20]\,\mathrm{m}$, $\sigma_{\mathrm{obs}}{=}0.002, \sigma_{\mathrm{act}}{=}0.008$, 24 policies $\times$ 128 seeds).
 
-\subsection{Complete 15-Cell Ranking, Matched-$n$ Detection Power, and 135-Cell PPI Summary}
-Table~\ref{tab:stress_full} reports all 15 task$\times$proxy cells ($n_{\text{paired}}{=}128$, $N_u{=}256$, $1{,}000$ Monte Carlo draws per policy) with full-24 and Top-12 correlations, MMRV, Top-1 regret, Louis-EB oracle de-attenuation verdicts at $n{=}128$, matched-$n$ without-replacement subsampling detection power at $n\in\{10,20,40\}$ ($200$ draws each), and paired trial-level correlation $\rho_{\mathrm{trial}}$ alongside empirical MSE effective sample sizes for fixed-weight PPI ($\lambda{=}1$) and adaptive PPI++ across all three judges ($n{=}20$). Table~\ref{tab:stress_budgets} summarizes empirical MSE ESS and symmetric Wald 95\% coverage (both Classical Real-Only and PPI++) across all three real trial budgets $n\in\{10,20,40\}$.
+\subsection{Complete 18-Row Ranking, Twin Control, and 135-Cell PPI Summary}
+Table~\ref{tab:stress_full} reports all 15 task$\times$proxy cells plus the 3 \emph{RealTwin} positive-control rows ($n_{\text{paired}}{=}128$, $N_u{=}256$, $1{,}000$ MC draws/policy). Top-12 metrics are computed strictly on the top 12 policies ranked by the true target environment (\texttt{real\_target\_gt}), eliminating proxy-conditioned selection bias. Table~\ref{tab:stress_budgets} summarizes empirical MSE ESS and symmetric Wald 95\% coverage across all 135 narrow-tabletop configurations ($n{\in}\{10,20,40\}$).
 
 \begin{table*}[h]
 \centering
-\caption{\textbf{Complete 15-cell confounder-free 3D manipulation stress test (environment-salted independent noise).} Zero proxy rows are omitted. Matched-$n$ detection power reports the fraction of 200 without-replacement real-trial subsamples (shared CRN initial seeds across policies, $n\in\{10,20,40\}$) in which matched-$n$ Louis-EB detects genuine proxy failure (upper-tail rate $\le 4.0\%$ at $n{=}10$ and $\le 4.5\%$ across all budgets, eliminating sample-size-mismatch artifacts).}
+\caption{\textbf{Complete 18-row confounder-free 3D manipulation stress test (15 proxy cells + 3 \emph{RealTwin} positive controls, env-salted RNG).} Top-12 ($\tau_{12}, r_{12}$) is selected strictly by \texttt{real\_target\_gt}. \texttt{@128} verdicts show 100\% (18/18) agreement between hierarchical Beran-prepivoted two-sample Louis-EB and CRN paired-seed cluster bootstrap. \texttt{Det@10/20/40} reports rejection rates across $200/200$ valid matched-$n$ subsamples ($0$ dropped denominators; equal-$n$ twin Type-I is $1.5/0.5/0.5\%$ Square, $1.0/0.5/0.0\%$ Can, $2.0/0.5/0.5\%$ Lift).}
 \label{tab:stress_full}
-\vspace{0.25em}
+\vspace{0.2em}
 \tiny
-\setlength{\tabcolsep}{2.6pt}
+\setlength{\tabcolsep}{2.4pt}
 \begin{tabular}{llrrrrrrccccc}
 \toprule
 \textbf{Task} & \textbf{Proxy Regime} & \textbf{$\tau_{24}$} & \textbf{$r_{24}$} & \textbf{MMRV} & \textbf{Top-1} & \textbf{$\tau_{12}$} & \textbf{$r_{12}$} & \textbf{@128} & \textbf{Det@10/20/40 (\%)} & \textbf{$\rho_{\kappa=1}$} & \textbf{PPI/++ ($\kappa_J{=}1$)} & \textbf{PPI/++ ($\kappa_J{=}.78$ / $.50$)} \\
 \midrule
-Square & ExactPhys & $+.732$ & $+.922$ & 8.53 & 10.16 & $+.687$ & $+.871$ & FAIL & 16.5 / 28.0 / 53.0 & .159 & $.55\times/.98\times$ & $.52\times/.96\times$ $\,|\,$ $.43\times/.97\times$ \\
-Square & NaiveSim & $+.747$ & $+.917$ & 9.15 & 0.00 & $+.616$ & $+.810$ & FAIL & 14.0 / 32.5 / 58.0 & .136 & $.57\times/.98\times$ & $.51\times/.98\times$ $\,|\,$ $.42\times/.97\times$ \\
-Square & ObsPert & $+.863$ & $+.972$ & 2.21 & 0.00 & $+.931$ & $+.960$ & ENV & 4.0 / 6.5 / 3.0 & .175 & $.55\times/.99\times$ & $.53\times/.97\times$ $\,|\,$ $.45\times/.97\times$ \\
-Square & ActPert & $+.805$ & $+.951$ & 5.86 & 0.00 & $+.779$ & $+.919$ & FAIL & 7.5 / 11.5 / 15.5 & .131 & $.56\times/.99\times$ & $.52\times/.98\times$ $\,|\,$ $.44\times/.98\times$ \\
-Square & Obs+Act & $+.878$ & $+.973$ & 2.38 & 0.00 & $+.909$ & $+.978$ & ENV & 3.5 / 6.0 / 3.0 & .132 & $.53\times/.98\times$ & $.51\times/.97\times$ $\,|\,$ $.43\times/.97\times$ \\
+Square & NominalPhys & $+.732$ & $+.922$ & 8.53 & 10.16 & $+.718$ & $+.881$ & FAIL & 1.0 / 6.0 / 11.0 & .159 & $.55{\times}/.98\times$ & $.52{\times}/.96\times$ $\,|\,$ $.43{\times}/.97\times$ \\
+Square & NaiveSim & $+.747$ & $+.917$ & 9.15 & 0.00 & $+.800$ & $+.897$ & FAIL & 2.5 / 6.0 / 13.0 & .136 & $.57{\times}/.98\times$ & $.51{\times}/.98\times$ $\,|\,$ $.42{\times}/.97\times$ \\
+Square & ObsPert & $+.863$ & $+.972$ & 2.21 & 0.00 & $+.909$ & $+.956$ & ENV & 1.0 / 0.0 / 0.0 & .175 & $.55{\times}/.99\times$ & $.53{\times}/.97\times$ $\,|\,$ $.45{\times}/.97\times$ \\
+Square & ActPert & $+.788$ & $+.947$ & 5.86 & 0.00 & $+.758$ & $+.919$ & ENV & 0.5 / 1.5 / 2.5 & .146 & $.57{\times}/.99\times$ & $.53{\times}/.98\times$ $\,|\,$ $.44{\times}/.97\times$ \\
+Square & Obs+Act & $+.876$ & $+.967$ & 2.90 & 0.00 & $+.931$ & $+.969$ & ENV & 1.0 / 0.5 / 0.0 & .131 & $.52{\times}/.99\times$ & $.51{\times}/.97\times$ $\,|\,$ $.42{\times}/.97\times$ \\
+Square & \emph{RealTwin ($H_0$)} & $+.898$ & $+.972$ & 3.84 & 0.00 & $+.758$ & $+.930$ & ENV & 1.0 / 0.0 / 0.0 & .185 & $.58{\times}/.99\times$ & $.55{\times}/.97\times$ $\,|\,$ $.45{\times}/.97\times$ \\
 \midrule
-Can & ExactPhys & $+.495$ & $+.646$ & 19.66 & 0.00 & $+.452$ & $+.449$ & FAIL & 42.4 / 76.0 / 98.0 & .128 & $.81\times/.99\times$ & $.53\times/.97\times$ $\,|\,$ $.50\times/.97\times$ \\
-Can & NaiveSim & $+.469$ & $+.685$ & 17.94 & 4.69 & $+.394$ & $+.512$ & FAIL & 42.4 / 71.0 / 99.0 & .036 & $.78\times/1.00\times$ & $.53\times/.96\times$ $\,|\,$ $.49\times/.97\times$ \\
-Can & ObsPert & $+.750$ & $+.933$ & 6.48 & 0.00 & $+.831$ & $+.918$ & FAIL & 8.1 / 11.5 / 8.5 & .141 & $.65\times/.99\times$ & $.53\times/.98\times$ $\,|\,$ $.48\times/.97\times$ \\
-Can & ActPert & $+.452$ & $+.631$ & 18.55 & 8.98 & $+.309$ & $+.439$ & FAIL & 43.9 / 77.5 / 99.0 & .085 & $.85\times/1.00\times$ & $.53\times/.97\times$ $\,|\,$ $.49\times/.97\times$ \\
-Can & Obs+Act & $+.750$ & $+.918$ & 7.88 & 0.00 & $+.739$ & $+.876$ & FAIL & 7.6 / 14.0 / 12.5 & .085 & $.61\times/.98\times$ & $.50\times/.97\times$ $\,|\,$ $.49\times/.97\times$ \\
+Can & NominalPhys & $+.495$ & $+.650$ & 20.05 & 0.00 & $+.562$ & $+.558$ & FAIL & 10.0 / 36.0 / 70.5 & .131 & $.80{\times}/.99\times$ & $.54{\times}/.97\times$ $\,|\,$ $.51{\times}/.97\times$ \\
+Can & NaiveSim & $+.491$ & $+.683$ & 18.52 & 5.86 & $+.349$ & $+.467$ & FAIL & 9.0 / 30.0 / 64.5 & .036 & $.81{\times}/1.00\times$ & $.52{\times}/.96\times$ $\,|\,$ $.48{\times}/.97\times$ \\
+Can & ObsPert & $+.764$ & $+.943$ & 5.53 & 0.00 & $+.616$ & $+.834$ & ENV & 0.0 / 2.0 / 1.0 & .140 & $.65{\times}/.98\times$ & $.53{\times}/.98\times$ $\,|\,$ $.49{\times}/.97\times$ \\
+Can & ActPert & $+.454$ & $+.633$ & 18.98 & 9.38 & $+.368$ & $+.508$ & FAIL & 10.0 / 35.5 / 69.5 & .087 & $.85{\times}/1.00\times$ & $.53{\times}/.97\times$ $\,|\,$ $.49{\times}/.97\times$ \\
+Can & Obs+Act & $+.720$ & $+.912$ & 8.17 & 0.00 & $+.605$ & $+.754$ & ENV & 0.0 / 3.5 / 1.5 & .087 & $.60{\times}/.98\times$ & $.51{\times}/.97\times$ $\,|\,$ $.49{\times}/.97\times$ \\
+Can & \emph{RealTwin ($H_0$)} & $+.857$ & $+.970$ & 2.34 & 3.91 & $+.605$ & $+.838$ & ENV & 0.5 / 0.5 / 0.0 & .183 & $.58{\times}/.99\times$ & $.52{\times}/.99\times$ $\,|\,$ $.48{\times}/.98\times$ \\
 \midrule
-Lift & ExactPhys & $+.546$ & $+.703$ & 12.30 & 1.37 & $+.662$ & $+.888$ & FAIL & 24.0 / 75.0 / 99.0 & .085 & $.83\times/1.00\times$ & $.52\times/.96\times$ $\,|\,$ $.50\times/.96\times$ \\
-Lift & NaiveSim & $+.484$ & $+.691$ & 11.17 & 3.35 & $+.644$ & $+.816$ & FAIL & 36.5 / 83.5 / 100.0 & .039 & $.86\times/1.00\times$ & $.52\times/.95\times$ $\,|\,$ $.50\times/.97\times$ \\
-Lift & ObsPert & $+.755$ & $+.881$ & 7.62 & 0.00 & $+.729$ & $+.797$ & FAIL & 7.5 / 16.0 / 43.5 & .055 & $.68\times/.98\times$ & $.49\times/.96\times$ $\,|\,$ $.48\times/.96\times$ \\
-Lift & ActPert & $+.354$ & $+.605$ & 14.58 & 1.82 & $+.378$ & $+.555$ & FAIL & 56.0 / 96.5 / 100.0 & .009 & $.78\times/1.00\times$ & $.50\times/.95\times$ $\,|\,$ $.48\times/.97\times$ \\
-Lift & Obs+Act & $+.714$ & $+.860$ & 5.76 & 1.17 & $+.730$ & $+.844$ & FAIL & 7.0 / 26.0 / 56.5 & .082 & $.70\times/.99\times$ & $.50\times/.97\times$ $\,|\,$ $.48\times/.97\times$ \\
+Lift & NominalPhys & $+.547$ & $+.674$ & 13.31 & 1.17 & $+.471$ & $+.429$ & FAIL & 10.0 / 48.5 / 88.5 & .083 & $.86{\times}/1.00\times$ & $.53{\times}/.96\times$ $\,|\,$ $.49{\times}/.96\times$ \\
+Lift & NaiveSim & $+.484$ & $+.698$ & 10.25 & 3.57 & $+.563$ & $+.662$ & FAIL & 12.0 / 56.0 / 95.5 & .037 & $.87{\times}/1.00\times$ & $.54{\times}/.96\times$ $\,|\,$ $.50{\times}/.96\times$ \\
+Lift & ObsPert & $+.762$ & $+.873$ & 7.78 & 0.00 & $+.772$ & $+.888$ & ENV & 2.0 / 2.0 / 8.5 & .058 & $.71{\times}/.99\times$ & $.51{\times}/.96\times$ $\,|\,$ $.48{\times}/.97\times$ \\
+Lift & ActPert & $+.348$ & $+.588$ & 14.52 & 2.34 & $+.464$ & $+.756$ & FAIL & 31.5 / 85.0 / 100.0 & $-.002$ & $.75{\times}/1.00\times$ & $.50{\times}/.96\times$ $\,|\,$ $.48{\times}/.96\times$ \\
+Lift & Obs+Act & $+.744$ & $+.863$ & 5.96 & 0.39 & $+.825$ & $+.882$ & ENV & 2.0 / 2.5 / 9.5 & .081 & $.70{\times}/.99\times$ & $.48{\times}/.96\times$ $\,|\,$ $.48{\times}/.96\times$ \\
+Lift & \emph{RealTwin ($H_0$)} & $+.769$ & $+.956$ & 6.05 & 0.78 & $+.594$ & $+.874$ & ENV & 0.0 / 0.0 / 1.0 & .197 & $.61{\times}/1.00\times$ & $.51{\times}/.97\times$ $\,|\,$ $.47{\times}/.97\times$ \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
 \begin{table*}[h]
 \centering
-\caption{\textbf{135-cell PPI / PPI++ phase-boundary and symmetric Wald 95\% coverage summary across all three real budgets ($n\in\{10,20,40\}$, 45 task$\times$proxy$\times$judge cells per budget).} Both Classical Real-Only and adaptive PPI++ exhibit finite-sample binomial Wald under-coverage at $n{=}10$, with PPI++ incurring an additional $\approx 1\text{--}2$ pp drop from estimating $\hat{\lambda}^*$. Fixed-weight PPI ($\lambda{=}1$) degrades empirical MSE ESS below $1.00\times$ in 135/135 (100\%) configurations.}
+\caption{\textbf{135-cell narrow-tabletop PPI / PPI++ phase-boundary and symmetric Wald 95\% coverage summary ($n{\in}\{10,20,40\}$, 45 task$\times$proxy$\times$judge cells per budget, excl.\ \emph{RealTwin}).} Fixed-weight PPI ($\lambda{=}1$) degrades empirical MSE ESS below $1.00\times$ in 135/135 (100\%) configurations, whereas on \emph{Wide-Lift} ($n{=}20$, Oracle $\kappa_J{=}1.00$) \emph{Wide-NominalPhys} reaches $1.99\times$ (PPI) / $1.67\times$ (PPI++) before collapsing to $0.41\times$ / $1.00\times$ under $\kappa_J{=}0.50$.}
 \label{tab:stress_budgets}
-\vspace{0.25em}
+\vspace{0.2em}
 \scriptsize
 \setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{ccccccc}
 \toprule
 \textbf{Real Budget} & \textbf{PPI ($\lambda{=}1$) ESS} & \textbf{PPI $<1.00\times$} & \textbf{PPI++ ESS (Med)} & \textbf{Cov95 Real-Only} & \textbf{Cov95 PPI ($\lambda{=}1$)} & \textbf{Cov95 PPI++} \\
 \midrule
-$n{=}10$ & $0.44\times\text{--}0.88\times$ & 45 / 45 & $0.92\times\text{--}1.00\times$ ($0.95\times$) & $0.833\text{--}0.898$ & $0.895\text{--}0.924$ & $0.809\text{--}0.887$ \\
-$n{=}20$ & $0.42\times\text{--}0.86\times$ & 45 / 45 & $0.95\times\text{--}1.00\times$ ($0.97\times$) & $0.901\text{--}0.927$ & $0.928\text{--}0.940$ & $0.887\text{--}0.923$ \\
-$n{=}40$ & $0.41\times\text{--}0.85\times$ & 45 / 45 & $0.98\times\text{--}1.01\times$ ($0.99\times$) & $0.927\text{--}0.939$ & $0.937\text{--}0.946$ & $0.920\text{--}0.937$ \\
+$n{=}10$ & $0.44{\times}\text{--}0.87{\times}$ & 45 / 45 & $0.92{\times}\text{--}1.00{\times}$ ($0.95\times$) & $0.833\text{--}0.897$ & $0.870\text{--}0.924$ & $0.809\text{--}0.886$ \\
+$n{=}20$ & $0.42{\times}\text{--}0.87{\times}$ & 45 / 45 & $0.96{\times}\text{--}1.00{\times}$ ($0.97\times$) & $0.899\text{--}0.927$ & $0.916\text{--}0.939$ & $0.887\text{--}0.923$ \\
+$n{=}40$ & $0.41{\times}\text{--}0.86{\times}$ & 45 / 45 & $0.98{\times}\text{--}1.01{\times}$ ($0.99\times$) & $0.927\text{--}0.941$ & $0.936\text{--}0.947$ & $0.920\text{--}0.937$ \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
 % =========================================================================
+\clearpage
 \section{Strict Catalog of 11 Diagnostic Ally Benchmarks}
 \label{app:allies}
 
@@ -582,15 +621,63 @@ To preserve strict denominator hygiene, Table~\ref{tab:allies} lists the 11 diag
 \midrule
 \textbf{PolaRiS} \citep{jain2025polaris} & Real-to-Sim Unseen-Scene Audit & Strong positive correlation on its own real-to-sim scenes; independently audits Ctrl-World on unseen scenes ($\text{MMRV}{=}0.22$, attributed to Ctrl-World). \\
 \textbf{RoboTrustBench} \citep{li2026robotrustbench} & MLLM Judge Reliability Audit & GPT-5.4 $\tau\in[0.429,0.905]$ across 4 axes vs.\ GPT-5-mini $[-0.098,0.429]$ and Qwen3-VL-32B $[0.048,0.429]$. \\
-\textbf{WorldPhy} \citep{chu2026worldphy} & Fine-Grained Physics Fidelity & $0/7$ unseen generators beat $50\%$ human-alignment significance. \\
-\textbf{VideoPhy-2} \citep{bansal2025videophy2} & Action Physical Commonsense & Best unseen-generator physical commonsense correlation caps at $r{=}0.26$. \\
+\textbf{WorldPhy} \citep{chu2026worldphy} & Fine-Grained Physics Fidelity & $0/7$ baseline evaluators on unseen generators beat $50\%$ human-alignment significance. \\
+\textbf{VideoPhy-2} \citep{bansal2025videophy2} & Action Physical Commonsense & Best prior baseline unseen-generator physical commonsense correlation caps at $r{=}0.26$ ($0.37$ for VideoPhy-2-AutoEval). \\
 \textbf{WorldModelBench} \citep{li2025worldmodelbench} & Video WM Physics Audit & Mean VBench-to-physics correlation $r{=}0.213$. \\
 \textbf{DetectingIsNotChoosing} \citep{bolla2026detectnotchoose} & Within-Decision Safety Audit & Pooled AUROC $[0.778,0.864]$ collapses to $[0.551,0.560]$ within decision points. \\
-\textbf{RankRight / RAVEL} \citep{ariq2026rankright} & Certified Audit Allocation Limits & High $\tau_b$ ($0.962$ cheetah-run, $0.800$ walker-walk) still requires substantial real audit budget ($1.00\times\text{--}1.33\times$ saving). \\
+\textbf{RankRight / RAVEL} \citep{ariq2026rankright} & Certified Audit Allocation Limits & High $\tau_b$ ($0.962$ cheetah-run, $0.800$ walker-walk) still requires substantial real audit budget ($1.00{\times}\text{--}1.33{\times}$ saving). \\
 \textbf{WorldLeague} \citep{zhou2026worldleague} & Closed-Loop Physical Agency & $71.76\%$ of QA$=100$ evaluations earn zero physical agency credit. \\
 \textbf{Sim-Real Recipe} \citep{wang2026simrealrecipe} & Perturbation Sensitivity Hierarchy & Real behavior-to-vision sensitivity ratio is $125.0\times$ ($1.000$ vs.\ $0.008$). \\
 \textbf{RoboInF} \citep{guo2026roboinf} & TR vs.\ JR Metric Aliasing & High global 8-config $\tau{=}+0.929$ coexists with 3 strict per-task $\pi_{0.5}$-vs-OpenWAM flips. \\
 \textbf{LIBERO-Pro2.0} \citep{zhou2026liberopro2} & Runtime Recovery Sensitivity & \emph{Hold/Retry/Reset} interventions cause $11/19$ ($57.9\%$) Top-1 flips (Hold vs.\ Composed-20 $\tau{=}0.000$). \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% =========================================================================
+\section{Check 3 Operational Demonstration: Simultaneous Rank Confidence Sets}
+\label{app:rankcs}
+
+To demonstrate Check~3 operationally on real robotics leaderboards, we compute 95\% simultaneous rank confidence sets ($\alpha{=}0.05$, $B{=}10{,}000$ Gaussian multiplier draws over all $K(K{-}1)/2$ Studentized pairwise contrasts; \citealt{mogstad2024ranks}, Theorem~3.1) using effective sample size $n_{\mathrm{eff}}{=}\kappa_J^2 n$ (Lemma~\ref{lem:mde}; unit test U11 confirms $100.0\%$ joint coverage on known ground truth).
+Table~\ref{tab:mogstad_cs} shows that tiny real-world trial counts---compounded by VLM judge error---leave Top-1 policies statistically under-identified across all three public Check~1 systems: \textbf{0/5} \emph{SimplerEnv} tasks uniquely identify Top-1 (3--4 of 6 policies remain plausible Top-1 even at $n{=}75$), \textbf{2/7} \emph{Ctrl-World} tasks identify Top-1 at $n{=}20$, and \emph{WorldGym}'s 17 Bridge tasks drop from \textbf{7/17} unique Top-1 under an oracle judge ($\kappa_J{=}1.00$) to \textbf{5/17} under GPT-4o ($\kappa_J{=}0.78$, $n_{\mathrm{eff}}{=}6.08$), tripling the number of tasks where all three policies span $[1,3]$ from $2/17$ to $6/17$.
+
+\begin{table*}[h]
+\centering
+\caption{\textbf{Check~3 operational demonstration: \citet{mogstad2024ranks} 95\% simultaneous rank confidence sets ($\alpha{=}0.05$, $B{=}10{,}000$) across all three Check~1 public suites.} Top: per-task summary across \emph{SimplerEnv} ($K{=}6$), \emph{WorldGym} 17 Bridge tasks ($K{=}3$, contrasting Oracle $\kappa_J{=}1.00$ vs.\ GPT-4o $\kappa_J{=}0.78$), and \emph{Ctrl-World} 7 DROID tasks ($K{=}3$). Bottom: policy-level 95\% rank CS for \emph{SimplerEnv} Pick Coke Can ($n{=}75$) and Open Drawer ($n{=}27$).}
+\label{tab:mogstad_cs}
+\vspace{0.2em}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Suite / Task Regime} & \textbf{$K$ / $n_{\text{eff}}$} & \textbf{Crit.\ $c_{0.95}$} & \textbf{Unique Top-1} & \textbf{Plausible Top-1} & \textbf{Full $[1,K]$ Ties} & \textbf{Mean CS Width} \\
+\midrule
+SimplerEnv $|$ Pick Coke Can & $6$ / $75.0$ & 2.840 & No (0/1) & 4 / 6 & 0 / 1 & 3.33 \\
+SimplerEnv $|$ Move Near & $6$ / $60.0$ & 2.829 & No (0/1) & 3 / 6 & 0 / 1 & 3.33 \\
+SimplerEnv $|$ Open Drawer & $6$ / $27.0$ & 2.863 & No (0/1) & 3 / 6 & 0 / 1 & 3.00 \\
+SimplerEnv $|$ Close Drawer & $6$ / $27.0$ & 2.822 & No (0/1) & 4 / 6 & 0 / 1 & 3.67 \\
+SimplerEnv $|$ Open Drawer+Apple & $6$ / $27.0$ & 2.795 & No (0/1) & 3 / 6 & 0 / 1 & 5.00 \\
+\midrule
+WorldGym 17-Task (Oracle $\kappa_J{=}1.00$) & $3$ / $10.0$ & --- & \textbf{7 / 17} & 1.71 / 3 & 2 / 17 & 2.10 \\
+WorldGym 17-Task (GPT-4o $\kappa_J{=}0.78$) & $3$ / $6.08$ & --- & \textbf{5 / 17} & 2.06 / 3 & \textbf{6 / 17} & 2.37 \\
+Ctrl-World 7-Task (Oracle $\kappa_J{=}1.00$) & $3$ / $20.0$ & --- & \textbf{2 / 7} & 2.00 / 3 & 2 / 7 & 2.24 \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.55em}
+\tiny
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccc|lccc}
+\toprule
+\multicolumn{4}{c|}{\textbf{SimplerEnv Pick Coke Can ($n{=}75$, $c_{0.95}{=}2.840$)}} & \multicolumn{4}{c}{\textbf{SimplerEnv Open Drawer ($n{=}27$, $c_{0.95}{=}2.863$)}} \\
+\textbf{Policy} & \textbf{Real SR} & \textbf{Pt.\ Rank} & \textbf{95\% Rank CS} & \textbf{Policy} & \textbf{Real SR} & \textbf{Pt.\ Rank} & \textbf{95\% Rank CS} \\
+\midrule
+RT-1 (15\%) & 92.0\% & 1.0 & $[1, 4]$ & RT-1 (Conv) & 81.5\% & 1.0 & $[1, 3]$ \\
+RT-2-X & 90.7\% & 2.0 & $[1, 4]$ & RT-1 (15\%) & 70.4\% & 2.0 & $[1, 3]$ \\
+RT-1 (Conv) & 85.3\% & 3.0 & $[1, 4]$ & RT-1-X & 51.9\% & 3.0 & $[1, 4]$ \\
+RT-1-X & 76.0\% & 4.0 & $[1, 4]$ & RT-2-X & 33.3\% & 4.0 & $[3, 5]$ \\
+Octo-Base & 29.3\% & 5.0 & $[5, 6]$ & Octo-Base & 14.8\% & 5.0 & $[4, 6]$ \\
+RT-1 (Begin) & 13.3\% & 6.0 & $[5, 6]$ & RT-1 (Begin) & 0.0\% & 6.0 & $[5, 6]$ \\
 \bottomrule
 \end{tabular}
 \end{table*}

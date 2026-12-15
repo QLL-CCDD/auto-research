@@ -1,6 +1,15 @@
 {
   "description": "Portable verbatim public real-vs-proxy evaluation tables and diagnostic allies extracted directly from official arXiv .tex sources for clean <5s Gate P1 reproduction.",
   "simplerenv_2405_05941": {
+    "source_arxiv_id": "2405.05941",
+    "source_table_or_fig": "tables/compare_policies_google_robot.tex (Table 1/Main) & sections/supplementary.tex:L34-56",
+    "extracted_metric_col": "va_and_vm_success_rate",
+    "is_authors_primary_method": true,
+    "n_real_provenance": "stated",
+    "n_proxy_rollouts": "multiplied_by_env_variants_or_arm_colors_per_supp_L56 (sensitivity band Nu in {n, 2n, 4n, 5n}; primary Nu=4n for VM/VA)",
+    "omitted_sibling_cols": [
+      "WidowX Bridge 4 tasks (K=3 policies, n_real=24; reported separately in tables/compare_policies_bridge.tex)"
+    ],
     "policies": [
       "RT-1 (Conv)",
       "RT-1 (15%)",
@@ -153,6 +162,16 @@
     ]
   },
   "worldeval_2505_19017": {
+    "source_arxiv_id": "2505.19017",
+    "source_table_or_fig": "appendix.tex:L15-44 (Table 3 tab:ckpt_comparison, secondary FID metric); primary method is neurips_2025.tex:L225-241 (Table 1 Policy2Vec + Gemini-2.0, aggregate r only)",
+    "extracted_metric_col": "neg_fid",
+    "is_authors_primary_method": false,
+    "n_real_provenance": "stated",
+    "n_proxy_rollouts": 40,
+    "omitted_sibling_cols": [
+      "Primary Policy2Vec + Gemini-2.0 evaluator (Table 1 reports only per-task aggregate Pearson r=0.958/0.887/0.980, avg r=0.942, MMRV=0.044; no per-policy table published)"
+    ],
+    "authors_disclaimer_sec43": "neurips_2025.tex:L335 explicitly states FID is a cheap preliminary metric for simpler tasks whose effectiveness diminishes for intricate tasks like Table Busing, where Gemini-2.0 should be employed. Excluded from primary evaluator failure pool; retained strictly as Proposition 3.1 pedagogical floor-inflation case.",
     "n_real": 40,
     "task_names": [
       "TaskA_Bowl",
@@ -291,6 +310,14 @@
     "main_claimed_avg_r": 0.942
   },
   "worldgym_2506_00613": {
+    "source_arxiv_id": "2506.00613",
+    "source_table_or_fig": "experiment.tex:L49,58-59 & appendix.tex:L76,86-101,126-127 (Table app:tab:bridge_results_detailed)",
+    "extracted_metric_col": "wm_vs_real_success_rate",
+    "is_authors_primary_method": true,
+    "n_real_provenance": "stated",
+    "n_proxy_rollouts": 10,
+    "omitted_sibling_cols": [],
+    "primary_source_note": "experiment.tex:L49 confirms 1:1 initial-frame pairing (Nu = n_real = 10); appendix.tex:L88-99 confirms single-trial ternary partial credit {0, 0.5, 1} when has_partial=True (NOT independent half-step Bin(20)).",
     "n_real_per_task": 10,
     "tasks": [
       {
@@ -630,130 +657,180 @@
     }
   },
   "ctrlworld_2510_10125": {
+    "source_arxiv_id": "2510.10125",
+    "source_table_or_fig": "sec/3Exp.tex:L166-190 & sec/5appendix.tex:L58-91 (app_table_1)",
+    "extracted_metric_col": "success_rate_and_instruction_following",
+    "is_authors_primary_method": true,
+    "n_real_provenance": "inferred_from_grid",
+    "n_proxy_rollouts": 20,
+    "omitted_sibling_cols": [],
+    "primary_source_note": "sec/3Exp.tex:L169 confirms 1:1 initial observation pairing (Nu = n_real); trial count n=20 is inferred from 0.05 grid granularity (paper never prints n_trials or correlation coefficients); both Instruction Following and Success Rate columns from app_table_1 are included.",
     "rows": [
       {
         "task": "Pick-Place",
         "method": "$\\pi_0$",
+        "if_real": 0.75,
+        "if_wm": 0.6,
         "sr_real": 0.7,
         "sr_wm": 0.55
       },
       {
         "task": "Pick-Place",
         "method": "$\\pi_0$-fast",
+        "if_real": 0.9,
+        "if_wm": 0.75,
         "sr_real": 0.85,
         "sr_wm": 0.7
       },
       {
         "task": "Pick-Place",
         "method": "$\\pi_{0.5}$",
+        "if_real": 0.9,
+        "if_wm": 0.8,
         "sr_real": 0.85,
         "sr_wm": 0.7
       },
       {
         "task": "Fold-Towel",
         "method": "$\\pi_0$",
+        "if_real": 0.4,
+        "if_wm": 0.2,
         "sr_real": 0.4,
         "sr_wm": 0.2
       },
       {
         "task": "Fold-Towel",
         "method": "$\\pi_0$-fast",
+        "if_real": 0.55,
+        "if_wm": 0.45,
         "sr_real": 0.55,
         "sr_wm": 0.4
       },
       {
         "task": "Fold-Towel",
         "method": "$\\pi_{0.5}$",
+        "if_real": 0.8,
+        "if_wm": 0.75,
         "sr_real": 0.75,
         "sr_wm": 0.65
       },
       {
         "task": "Drawer",
         "method": "$\\pi_0$",
+        "if_real": 0.05,
+        "if_wm": 0.0,
         "sr_real": 0.05,
         "sr_wm": 0.0
       },
       {
         "task": "Drawer",
         "method": "$\\pi_0$-fast",
+        "if_real": 0.2,
+        "if_wm": 0.2,
         "sr_real": 0.15,
         "sr_wm": 0.05
       },
       {
         "task": "Drawer",
         "method": "$\\pi_{0.5}$",
+        "if_real": 0.8,
+        "if_wm": 0.65,
         "sr_real": 0.8,
         "sr_wm": 0.3
       },
       {
         "task": "Wipe-table",
         "method": "$\\pi_0$",
+        "if_real": 0.2,
+        "if_wm": 0.1,
         "sr_real": 0.2,
         "sr_wm": 0.0
       },
       {
         "task": "Wipe-table",
         "method": "$\\pi_0$-fast",
+        "if_real": 0.5,
+        "if_wm": 0.35,
         "sr_real": 0.5,
         "sr_wm": 0.35
       },
       {
         "task": "Wipe-table",
         "method": "$\\pi_{0.5}$",
+        "if_real": 0.8,
+        "if_wm": 0.7,
         "sr_real": 0.8,
         "sr_wm": 0.65
       },
       {
         "task": "Close-laptop",
         "method": "$\\pi_0$",
+        "if_real": 0.15,
+        "if_wm": 0.2,
         "sr_real": 0.15,
         "sr_wm": 0.0
       },
       {
         "task": "Close-laptop",
         "method": "$\\pi_0$-fast",
+        "if_real": 0.6,
+        "if_wm": 0.5,
         "sr_real": 0.5,
         "sr_wm": 0.0
       },
       {
         "task": "Close-laptop",
         "method": "$\\pi_{0.5}$",
+        "if_real": 0.8,
+        "if_wm": 0.7,
         "sr_real": 0.7,
         "sr_wm": 0.05
       },
       {
         "task": "Pull-tissue",
         "method": "$\\pi_0$",
+        "if_real": 0.3,
+        "if_wm": 0.2,
         "sr_real": 0.3,
         "sr_wm": 0.2
       },
       {
         "task": "Pull-tissue",
         "method": "$\\pi_0$-fast",
+        "if_real": 0.1,
+        "if_wm": 0.0,
         "sr_real": 0.1,
         "sr_wm": 0.0
       },
       {
         "task": "Pull-tissue",
         "method": "$\\pi_{0.5}$",
+        "if_real": 0.85,
+        "if_wm": 0.6,
         "sr_real": 0.75,
         "sr_wm": 0.5
       },
       {
         "task": "Stack",
         "method": "$\\pi_0$",
+        "if_real": 0.75,
+        "if_wm": 0.45,
         "sr_real": 0.6,
         "sr_wm": 0.4
       },
       {
         "task": "Stack",
         "method": "$\\pi_0$-fast",
+        "if_real": 0.8,
+        "if_wm": 0.7,
         "sr_real": 0.7,
         "sr_wm": 0.55
       },
       {
         "task": "Stack",
         "method": "$\\pi_{0.5}$",
+        "if_real": 0.8,
+        "if_wm": 0.65,
         "sr_real": 0.65,
         "sr_wm": 0.55
       }
@@ -763,6 +840,15 @@
     "polaris_independent_unseen_scenes_mmrv": 0.22
   },
   "worldarena2_2605_17912": {
+    "source_arxiv_id": "2605.17912",
+    "source_table_or_fig": "main.tex:L420-450 (Table tab:engine_planner; protocol L729, Wilson CIs L739-750, descriptive disclaimer L755)",
+    "extracted_metric_col": "robotwin_and_libero_sim_sr_vs_real_engine_and_planner_sr",
+    "is_authors_primary_method": true,
+    "n_real_provenance": "stated",
+    "n_proxy_rollouts": "unstated_in_paper (sensitivity band Nu in {n, 2n, 5n})",
+    "omitted_sibling_cols": [
+      "Perceptual fidelity 16-metric open-loop tables"
+    ],
     "n_real_per_task": 10,
     "columns": [
       "rt_eng_1",
