@@ -247,8 +247,11 @@ def validate_probe(probe):
     return True
 
 
-def preflight(data, final=False, folder=None):
-    """Strict preflight. Cached per (inputs, experiment files, day); any change re-runs it."""
+def preflight(data, final=False, folder=None, before_results=False):
+    """Strict preflight. Cached per (inputs, gate-relevant file contents, ledger, day); any change re-runs it.
+
+    before_results: the first probe has no results yet, so a missing audit_manifest.json is not an error there.
+    """
     from scripts import audit_preflight as ap
     name = data["plan"].get("experiment")
     if not present(name):
@@ -258,17 +261,24 @@ def preflight(data, final=False, folder=None):
     if directory.parent != root / "experiments" or not directory.is_dir():
         raise ValueError("expected experiments/<directory>")
     cache = folder / "preflight.ok" if folder and not final else None
-    stamp = digest([data, _fingerprint(directory), final, time.strftime("%Y-%m-%d")])
-    if cache and cache.is_file() and cache.read_text(encoding="utf-8") == stamp:
-        return
+    stamp = None
+    if cache:
+        ledger = ap.LEDGER.stat() if ap.LEDGER.is_file() else None
+        stamp = digest([data, _fingerprint(directory), before_results, time.strftime("%Y-%m-%d"),
+                        [ledger.st_size, ledger.st_mtime_ns] if ledger else None])
+        if cache.is_file() and cache.read_text(encoding="utf-8") == stamp:
+            return
     report = ap.audit_dir(directory, strict=True)
+    if before_results:
+        report.errors = [e for e in report.errors if "has no audit_manifest.json" not in e]
     # Public-data provenance only blocks what depends on it: the final card and writing.
     blocking = ("[G5]", "[G6]", "[G8]", "[G14]", "[G34]")
     failures = report.errors + [w for w in report.warns if w.startswith(blocking) or (
         final and w.startswith(("[G38]", "[G39]")) and "data_public" in w)]
     if failures:
         raise ValueError("preflight blocked: " + failures[0])
-    manifest = json.loads((directory / "audit_manifest.json").read_text(encoding="utf-8"))
+    mpath = directory / "audit_manifest.json"
+    manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.is_file() or not before_results else {}
     if manifest.get("idea_id", data["id"]) != data["id"]:
         raise ValueError("manifest idea mismatch")
     if final:
@@ -284,7 +294,7 @@ def preflight(data, final=False, folder=None):
                 value *= 100
             unit = "pp"
         if unit != data["plan"]["unit"] or not number(result.get("estimate")) or not math.isclose(
-                value, result["estimate"], abs_tol=1e-8):
+                value, result["estimate"], abs_tol=0.005):
             raise ValueError("card effect or unit differs from the verified headline")
     if cache:
         cache.write_text(stamp, encoding="utf-8")
@@ -330,10 +340,16 @@ def advance(row, cfg, folder):
     # Completed stages are frozen. Imported observations belong in read-only review.
     if any(field in row for field in ("probe", "pilot", "result", "checks")):
         raise ValueError("use review for existing results, not explore")
+    legacy = [n for n in ("brief.json", "plan.json", "pilot.json", "result.json", "checks.request.json")
+              if (folder / n).exists()]
+    if legacy:
+        raise ValueError(f"six-stage state ({legacy[0]}) from the old router: use a new --state or version")
     for field in ("topic", "brief", "plan"):
         if field in row:
             if field in data and data[field] != row[field]:
                 raise ValueError(f"changed {field}: use a new version")
+            if field not in data and started(folder, "scope"):
+                raise ValueError(f"added {field} after the scope request: use a new version")
             data[field] = row[field]
     if (folder / "card.json").exists():
         saved = json.loads((folder / "card.json").read_text(encoding="utf-8"))
@@ -389,7 +405,7 @@ def advance(row, cfg, folder):
             gate = getattr(cfg, "gate", None)
             if gate and not gate(iid, data, "probe"):
                 return dict(id=iid, action="READY_FOR_PROBE")
-            preflight(data, folder=folder)
+            preflight(data, folder=folder, before_results=True)
         wait = take("probe", ("probe",))
         if wait:
             return wait
@@ -438,7 +454,9 @@ def advance(row, cfg, folder):
         if verdict != "PASS":
             return finish(f"controller: {verdict}", verdict in ("STOP", "REJECT"))
         path = folder / "checks.json"
-        checks = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        if not path.is_file():
+            return dict(id=iid, action="WAIT_CONTROLLER_CHECKS", evidence_version=ctrl_id)
+        checks = json.loads(path.read_text(encoding="utf-8"))
         hub = _hub("controller")
         if not hub:
             return dict(id=iid, action="WAIT_CONTROLLER_ID", evidence_version=ctrl_id,

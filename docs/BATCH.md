@@ -41,10 +41,10 @@ python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact
 
 由已有探索线根据受托任务建立每题输入，也可带上已核查的 `brief` 与 `plan`。只给 ID 时，执行 Agent 从当前探索上下文或已登记课题读取任务。新题应先写清方向与近邻，禁止让代理凭 ID 猜实验。
 
-1. 默认文件模式在 `--state/ID/version/` 留下每个待办的 `<stage>.request.json`（stage 只有 `scope`、`probe`、`confirm` 三种）。本地执行器按 `key` 去重，完成后用 UTF-8 无 BOM 临时文件加原子替换交付同目录 `<stage>.json`，**回执必须原样带回请求的 `key`**，否则路由器拒收（防止旧版本或别的请求的回执被误收）。若回执已存在，禁止重做。live 模式没有 `--live-driver` 时 `run-batch` 不起 worker 子进程，只留请求给 `next-actions` 派出的子代理。请求保留用于追溯。状态目录必须由可信执行器独占写入，不能指向收到的附件目录。
+1. 默认文件模式在 `--state/ID/version/` 留下每个待办的 `<stage>.request.json`（stage 只有 `scope`、`probe`、`confirm` 三种）。本地执行器按 `key` 去重，完成后用 UTF-8 无 BOM 临时文件加原子替换交付同目录 `<stage>.json`，**文件回执必须原样带回请求的 `key`**，否则路由器拒收（防止旧版本或别的请求的回执被误收）；同步 worker/driver 从 stdout 回答本次调用时可以不带 key（由调用绑定），但带了错的 key 一律拒收。`next-actions` 每发出一个请求就写 `<stage>.claim.json`（DISPATCHED），不会把同一请求发两次；子代理确实丢失时删掉该 claim 再发。旧六阶段状态目录（含 brief.json/pilot.json/result.json）会被拒绝，换新 `--state` 或新 version 重跑。若回执已存在，禁止重做。live 模式没有 `--live-driver` 时 `run-batch` 不起 worker 子进程，只留请求给 `next-actions` 派出的子代理。请求保留用于追溯。状态目录必须由可信执行器独占写入，不能指向收到的附件目录。
 2. 已有可信 Python 适配器可以使用 `--worker /path/adapter.py`。路由器用当前 Python 直接调用一次，标准输入是 `{action,key,item}`，标准输出为该阶段唯一 JSON 对象，日志用 stderr。长作业优先文件模式。直接模式同步等待，`--timeout` 默认 3600 秒。发出前写 `.sent`，中断后保守待核，查原作业并补交回执，不能盲目重跑或切换适配器。没有通用训练命令，实验配置与执行仍由各方向的 Agent 负责。
 3. `--follow-sec` 只检查尚未完成的本地状态，事件变化才输出，不消耗新的模型调用。缺评论时先处理下一行。未设置时处理一轮，等回调再执行。多窗口共享同一状态路径与同一队列。需跨机器接入时不要依赖跨主机文件锁，指定单机作为派单端。
-4. 初审在 Tier-2 之前，只看 `evidence.json`（确认前证据），决定是否花确认预算。总控在 Tier-2 之后，审 `evidence_result.json`（含实际结果），PASS 前把独立复核写到同目录 `checks.json`（`independent/fair/replayed/novel/holdout/objection/report`，外加 `evidence_version` 与 `reviewer`；若配置了 `lead_controller_id.txt`，`reviewer` 必须与之相同）。执行代理不能代填。初审与总控分别消费 `--list-reviews` 的当期记录。自动登记成功后仍按原双通道规则通知动态指定的审查人，逐件回复，不能依赖聊天通知作为唯一回执。初审先看原始证据，避免读取作者自评。独立复核从已有证据实践上验证主张，核实强基线、来源、配置，反查最差臂。不能只回一个 PASS。
+4. 初审在 Tier-2 之前，只看 `evidence.json`（确认前证据），决定是否花确认预算。总控在 Tier-2 之后，审 `evidence_result.json`（含实际结果），PASS 前把独立复核写到同目录 `checks.json`（PASS 先到而文件未到时题目保持等待，不会冻结成 HOLD）（`independent/fair/replayed/novel/holdout/objection/report`，外加 `evidence_version` 与 `reviewer`；若配置了 `lead_controller_id.txt`，`reviewer` 必须与之相同）。执行代理不能代填。初审与总控分别消费 `--list-reviews` 的当期记录。自动登记成功后仍按原双通道规则通知动态指定的审查人，逐件回复，不能依赖聊天通知作为唯一回执。初审先看原始证据，避免读取作者自评。独立复核从已有证据实践上验证主张，核实强基线、来源、配置，反查最差臂。不能只回一个 PASS。
 5. 只在受托探索的子进程中设置 `AUTO_RESEARCH_MODE=explore`，禁止全局常驻。该变量保护台账写入、分配槽位、登记和结单、GPU 队列 add、Colab 执行与 L40S 包装器。独立审核人的结单进程也使用该范围。已启动的 daemon 不重启。生成适配器调用时显式传递范围，远端 SSH 不会自动继承。只读查询、预取查重和 peer 检索不需写作权限。
 
 ~~~bash
@@ -74,5 +74,5 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 - G1 每个声明角色都要有独立原始键。常规键按 `_pct`、`_pp` 等识别，其他键在 `json_units` 逐角色声明真实单位，并在 `unit` 声明展示单位。支持 pct、fraction、pp、count、correlation、scalar，不自动猜测换算。确认实验生成的清单应显式设置 unit。
 - G37 固定上限默认 0.04。条件与全样本各自使用二项精确 95% 区间，退化按未检出计入全样本。仅为受测格的边际判断。预先指定会破坏代理关系的 `bad_order`，检出下界默认至少 0.8。旧的 `g37_twin_positive_control_ok` 只代表误拒检查，联合放行用 `g37_release_ok`。使用确定性回调或自行隔离随机流，确认置换确实代表坏代理。
-- G38 使用面板列表或 tables/panels/rows/tasks 嵌套结构。只有显式 defaults 下传。每行需 source_arxiv_id、source_table_or_fig、extracted_metric_col、is_authors_primary_method、n_real_provenance、n_real、n_proxy_rollouts、omitted_sibling_cols、truth_group。非主列限 use=diagnostic。试次为正整数，省略的列用数组表示。可给 truth_vector 核对共享关系。缺失预算或历史非结构化表须核实后再升级，不填虚构值。结构检查不能替代一手原文核实。
+- G38 使用面板列表或 tables/panels/rows/tasks 嵌套结构。表级自身字段与显式 defaults 下传到 rows/tasks，兄弟行之间不互借。每行需 source_arxiv_id、source_table_or_fig、extracted_metric_col、is_authors_primary_method、n_real_provenance、n_real、n_proxy_rollouts、omitted_sibling_cols、truth_group。非主列限 use=diagnostic。试次为正整数，省略的列用数组表示。可给 truth_vector 核对共享关系。缺失预算或历史非结构化表须核实后再升级，不填虚构值。结构检查不能替代一手原文核实。
 - 仓内入口是 `scripts/offline_queue/`，办公机的外置同名脚本、远端 GPU runner、常驻指令及任务适配器需一起升级。先用临时状态和模拟任务验证再启用，旧版写入者与新版不可混用。脚本只约束经过这些入口的调用，不拦截任意 shell、历史一次性派单脚本或直接调用第三方 SDK。不要在生产队列上做回放。

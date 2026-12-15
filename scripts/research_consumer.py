@@ -95,8 +95,8 @@ def load_l0_tombstones(repo_root: Path | None = None) -> list[dict[str, str]]:
         if lvl.startswith("L0"):
             out.append({
                 "id": str(item.get("id") or ""),
-                "title": str(item.get("title") or ""),
-                "summary": str(item.get("one_line_verdict") or item.get("notes") or "")[:200],
+                "title": str(item.get("name") or item.get("title") or ""),
+                "summary": str(item.get("verdict") or item.get("sac_flags") or "")[:200],
             })
     return out
 
@@ -758,12 +758,11 @@ def run_batch_orchestrator(
     wroot = (work_root or ROOT).resolve()
     state_dir = state_dir.resolve()
     state_dir.mkdir(parents=True, exist_ok=True)
-    if queue_dir:
-        qdir = queue_dir.resolve()
-    elif backend == "sim":
-        qdir = state_dir / "_sim_queue"  # never let the simulator answer a shared queue
+    if backend == "sim":
+        # The simulator answers reviews itself: it always gets its own sub-queue, never a shared one.
+        qdir = (queue_dir.resolve() if queue_dir else state_dir) / "_sim_queue"
     else:
-        qdir = queue.STATE_DIR.resolve()
+        qdir = queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve()
     qdir.mkdir(parents=True, exist_ok=True)
     if backend == "sim":
         for role in ("auditor", "controller"):
@@ -912,7 +911,8 @@ def run_batch_orchestrator(
             # 2) One GPU pool and one budget for both paid stages: finish confirmations first,
             #    then open probes for the best-evidenced ideas. Budget counts spent + reserved.
             gpu_busy = sum(ev.get("action") in ("WAIT_PROBE", "WAIT_CONFIRM") for ev in events.values())
-            used = sum(committed(k, events.get(k)) for k in set(bledger["active"]) | set(bledger["completed"]))
+            spent_keys = set(bledger["active"]) | set(bledger["completed"]) | {e["key"] for e in bledger["isolated_errors"] if "key" in e}
+            used = sum(committed(k, events.get(k)) for k in spent_keys)
             confirm_ready = sorted(k for k, ev in events.items() if ev.get("action") == "READY_FOR_CONFIRM")
             probe_ready = sorted((k for k, ev in events.items() if ev.get("action") == "READY_FOR_PROBE"),
                                  key=lambda k: batch.rank_key(work_of(k)))
@@ -942,13 +942,20 @@ def run_batch_orchestrator(
 
             # 3) Admit new ideas into the 0-GPU scope buffer (twice the GPU slots) while budget remains.
             desk = sum(ev.get("action") in ("WAIT_SCOPE", "READY_FOR_PROBE") for ev in events.values())
+            busy_ids = {row_by_key[a]["id"] for a in bledger["active"]}
+            deferred: list[str] = []
             while remaining and desk < 2 * max_active and used < batch_budget_gpuh:
                 k = remaining.pop(0)
+                if row_by_key[k]["id"] in busy_ids:  # an older version of this ID is still running: wait for it
+                    deferred.append(k)
+                    continue
+                busy_ids.add(row_by_key[k]["id"])
                 bledger["active"].append(k)
                 ev = route_one(k)
                 if ev is not None:
                     events[k] = ev
                 desk += 1
+            remaining[:0] = deferred
 
             # 4) Execute requests only with a real backend (sim or operator driver). Live agents read requests directly.
             for k in list(bledger["active"]) if spawn_worker else []:
@@ -1114,6 +1121,8 @@ def write_selected_candidates(
     """Bind user-named candidate IDs to frozen WRITE_CANDIDATE tokens automatically and execute ONLY those."""
     if scope not in ("outline", "draft", "revise"):
         raise ValueError("scope must be outline, draft, or revise")
+    if os.environ.get("AUTO_RESEARCH_MODE") in ("survey", "review", "explore"):
+        raise ValueError("write-selected is a user authorization; it cannot run inside a research task")
     if not idea_specs:
         raise ValueError("must explicitly specify at least one idea ID")
 
@@ -1211,6 +1220,10 @@ def write_selected_candidates(
             req_p = vdir / f"{scope}.request.json"
             rec_p = vdir / f"{scope}.json"
             req_obj = json.loads(req_p.read_text(encoding="utf-8"))
+            if backend == "live" and not live_driver:
+                delivered.append({"id": srow["id"], "version": srow["version"], "action": "WAIT_" + scope.upper(),
+                                  "request": str(req_p)})
+                continue
 
             worker_cmd = [
                 sys.executable, "-X", "utf8", str(Path(__file__).resolve()),
@@ -1269,20 +1282,28 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[st
     briefs_dir = state_dir / "subagent_briefs"
     briefs_dir.mkdir(parents=True, exist_ok=True)
     actions: list[dict[str, Any]] = []
+    ledger_p = state_dir / "batch_ledger.json"
+    isolated = {e.get("key") for e in json.loads(ledger_p.read_text(encoding="utf-8")).get("isolated_errors", [])} \
+        if ledger_p.is_file() else set()
 
     if state_dir.is_dir():
         for idir in sorted(state_dir.iterdir()):
-            if not idir.is_dir() or idir.name in ("review_outbox", "subagent_briefs"):
+            if not idir.is_dir() or idir.name in ("review_outbox", "subagent_briefs", "_sim_queue"):
                 continue
             for vdir in sorted(idir.iterdir()):
                 if not vdir.is_dir() or (vdir / "card.json").is_file():
                     continue
+                if f"{idir.name}@{vdir.name}" in isolated:
+                    continue
                 for stage in (*batch.STAGES, "outline", "draft", "revise"):
                     req_p = vdir / f"{stage}.request.json"
                     rec_p = vdir / f"{stage}.json"
-                    if not req_p.is_file() or rec_p.is_file():
-                        continue
+                    claim_p = vdir / f"{stage}.claim.json"
+                    if not req_p.is_file() or rec_p.is_file() or claim_p.is_file():
+                        continue  # a claim means some executor already has it: never hand it out twice
                     req_obj = json.loads(req_p.read_text(encoding="utf-8"))
+                    atomic_write_json(claim_p, {"key": req_obj.get("key"), "stage": stage, "status": "DISPATCHED",
+                                                "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
                     iid = idir.name
                     ver = vdir.name
                     brief_md = briefs_dir / f"{iid}_{ver}_{stage}.md"
@@ -1302,7 +1323,8 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[st
     rq_p = qdir / "review_queue.json"
     if rq_p.is_file():
         for item in queue._read_reviews(rq_p)["items"]:
-            if item["status"] == "PENDING":
+            exp_dir = Path(item.get("exp_dir") or "/nonexistent").resolve()
+            if item["status"] == "PENDING" and exp_dir.is_relative_to(state_dir):  # only this state's tickets
                 actions.append({
                     "type": "PENDING_DUAL_REVIEW",
                     "id": item["idea_id"],

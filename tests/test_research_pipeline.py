@@ -644,10 +644,10 @@ class Tests(unittest.TestCase):
         with patch.object(audit, "audit_dir", side_effect=lambda *a, **k: calls.append(1) or real(*a, **k)):
             self.assertEqual(batch.route(row, cfg)["action"], "WAIT_PROBE")
             data = json.loads((folder / "work.json").read_text())
-            batch.preflight(data, folder=folder)
+            batch.preflight(data, folder=folder, before_results=True)
             self.assertEqual(len(calls), 1)  # same inputs and files: no second run
             store(self.tmp / "experiments/mock/extra.json", {"changed": True})
-            batch.preflight(data, folder=folder)
+            batch.preflight(data, folder=folder, before_results=True)
             self.assertEqual(len(calls), 2)  # evidence changed: re-run
 
     def test_orchestrator_boundaries(self):
@@ -731,6 +731,31 @@ class Tests(unittest.TestCase):
         os.utime(raw, ns=(st.st_atime_ns, st.st_mtime_ns))
         with self.assertRaisesRegex(ValueError, "G1"):
             batch.preflight(data, folder=folder)
+
+    def test_live_handoff_edges(self):
+        from scripts import research_consumer as consumer
+        sdir, qdir = self.tmp / "s", self.tmp / "q"
+        cfg = SimpleNamespace(mode="explore", state=sdir, authorize=[], worker=None, scope=None, timeout=10)
+        batch.route(dict(id="A", version="v1", topic="alpha"), cfg)
+        # A request is handed out once; a foreign pending ticket in the shared queue is not ours to emit.
+        with patch.object(queue, "REVIEW_QUEUE_FILE", qdir / "review_queue.json"), contextlib.redirect_stdout(io.StringIO()):
+            qdir.mkdir()
+            queue.manage_review_queue("enqueue", "UNRELATED", "auditor", version="LIVE001", exp_dir=str(self.tmp / "elsewhere"))
+        first = consumer.emit_next_actions(sdir, qdir)
+        self.assertEqual([a["type"] for a in first["actions"]], ["SUBAGENT_STAGE"])
+        self.assertEqual(consumer.emit_next_actions(sdir, qdir)["actions"], [])
+        # Inputs cannot grow after the scope request: the request key would no longer match.
+        with self.assertRaisesRegex(ValueError, "new version"):
+            batch.route(dict(id="A", version="v1", topic="alpha", brief=fixture()["brief"]), cfg)
+        # The first probe needs no result manifest yet; the final card does.
+        self.make_experiment()
+        (self.tmp / "experiments/mock/audit_manifest.json").unlink()
+        batch.preflight(fixture(), folder=sdir, before_results=True)
+        with self.assertRaisesRegex(ValueError, "G24"):
+            batch.preflight(fixture(), final=True)
+        # A research task cannot grant itself a writing scope.
+        with patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"), self.assertRaisesRegex(ValueError, "authorization"):
+            consumer.write_selected_candidates(state_dir=sdir, idea_specs=["A"], scope="draft")
 
     def test_scope_request_carries_real_tombstones(self):
         # The real ledger (85 L0 ideas) feeds the scope agent the closest causes of death, at 0 tokens.

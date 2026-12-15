@@ -503,7 +503,7 @@ def check_public_data_provenance(idir: Path, r: Report, strict: bool = False):
         try:
             rows = list(_panels(json.loads(js.read_text(encoding="utf-8"))))
         except (ValueError, OSError) as exc:
-            r.e("G38", f"{rel(js)} {exc}")
+            (r.e if strict else r.w)("G38", f"{rel(js)} {exc}")
             continue
         for key, row in rows:
             loc = f"{rel(js)}:{key}"
