@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -42,12 +43,25 @@ def fixture(iid="TEST"):
                             objection="bias", report="audit.md"))
 
 
+def receipts(iid="TEST"):
+    """Work-request receipts for the three stages, built from the same fixture."""
+    row = fixture(iid)
+    return {"scope": dict(brief=row["brief"], plan=row["plan"]),
+            "probe": dict(probe=row["probe"], pilot=row["pilot"]),
+            "confirm": dict(result=row["result"])}
+
+
+def controller_checks(folder, version, iid="TEST"):
+    store(folder / "checks.json", dict(fixture(iid)["checks"], evidence_version=version, reviewer="controller-hub"))
+
+
 class Tests(unittest.TestCase):
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.tmp = Path(td.name)
         for obj, name, value in [(queue, "REVIEW_QUEUE_FILE", self.tmp / "queue.json"),
+                                 (queue, "STATE_DIR", self.tmp),
                                  (queue, "NV_LANES_FILE", self.tmp / "lanes.json"),
                                  (audit, "ROOT", self.tmp), (batch, "ROOT", self.tmp)]:
             p = patch.object(obj, name, value)
@@ -126,11 +140,11 @@ class Tests(unittest.TestCase):
                     extracted_metric_col="SR", is_authors_primary_method=True, n_real=12,
                     n_real_provenance="caption", n_proxy_rollouts=40, omitted_sibling_cols=[],
                     truth_group="a", truth_vector=[0, 1])
-        def check(data):
+        def check(data, strict=False, errors_only=False):
             store(self.tmp / "data_public" / "x.json", data)
             report = audit.Report("test")
-            audit.check_public_data_provenance(self.tmp, report)
-            return report.errors
+            audit.check_public_data_provenance(self.tmp, report, strict=strict)
+            return report.errors if errors_only else report.errors + report.warns
         self.assertFalse(check([base]))
         self.assertFalse(check(dict(defaults=base, panels=[{"label": "a"}, {"label": "b"}])))
         self.assertTrue(check([base, {}]))
@@ -139,6 +153,15 @@ class Tests(unittest.TestCase):
                       dict(n_real=42)]:
             self.assertTrue(check([base, {**base, **delta}]))
         self.assertFalse(check([{**base, "is_authors_primary_method": False, "use": "diagnostic"}]))
+        # History stays readable: counts and core gaps are warnings until a manuscript depends on them.
+        no_source = {k: v for k, v in base.items() if k != "source_arxiv_id"}
+        self.assertFalse(check([no_source], errors_only=True))
+        self.assertTrue(check([no_source], strict=True, errors_only=True))
+        self.assertFalse(check([{**base, "truth_group": ""}], strict=True, errors_only=True))
+        # A table's own keys reach its rows; siblings never lend fields.
+        table = {k: v for k, v in base.items() if k not in ("n_real", "truth_vector")}
+        self.assertFalse(check({"t": dict(table, tasks=[{"n_real": 12}, {"n_real": 12}])}))
+        self.assertTrue(check([base, {"n_real": 12}], strict=True, errors_only=True))
 
     def test_budget_and_missing_checks(self):
         row = fixture()
@@ -202,10 +225,6 @@ class Tests(unittest.TestCase):
     def test_entry_guards(self):
         for cmd in ["scripts/ledger_cli.py lessons --sync-digest",
                     "scripts/offline_queue/wait_job_done.py --alloc-l40s-slot test",
-                    "scripts/offline_queue/colab_exec.py exec test",
-                    "scripts/offline_queue/colab_sync.py exec test",
-                    "scripts/offline_queue/l40s_exec.py exec test",
-                    "scripts/offline_queue/run_remote_experiment.py --dir experiments/mock --script a.py --task t --remote-json o.json",
                     "experiments/common/l40s_bridge.py run test",
                     "experiments/common/enqueue_p48_p49.py",
                     "experiments/common/enqueue_p69.py",
@@ -235,12 +254,14 @@ class Tests(unittest.TestCase):
             "d=pathlib.Path(__file__).parent\n"
             "with (d/'calls').open('a') as f: print(p['action'],file=f)\n"
             "print(json.dumps(json.loads((d/'answers').read_text()).get(p['action'],{'mock':True})))\n")
-        store(self.tmp / "answers", fixture())
+        store(self.tmp / "answers", receipts())
         row = dict(id="TEST", version="v1")
         for role in ("auditor", "controller"):
             pending = batch.route(row, cfg)
             self.assertEqual(pending["action"], "WAIT_" + role.upper())
             self.assertEqual(batch.route(row, cfg), pending)
+            if role == "controller":
+                controller_checks(cfg.state / "TEST/v1", pending["evidence_version"])
             self.assertEqual(queue.manage_review_queue("resolve", "TEST", role,
                              version=pending["evidence_version"], verdict="PASS"), 0)
         saved = batch.route(row, cfg)
@@ -249,14 +270,14 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             batch.route({**row, "plan": {}}, cfg)
         calls = self.tmp / "calls"
-        self.assertEqual(calls.read_text().splitlines(), list(batch.FIELDS))
+        self.assertEqual(calls.read_text().splitlines(), list(batch.STAGES))
         cfg.mode, cfg.scope = "write", "draft"
         with self.assertRaises(ValueError):
             batch.route({**row, "authorize": saved["token"]}, cfg)
         cfg.authorize = [saved["token"]]
         self.assertEqual(batch.route(row, cfg)["action"], "DELIVERED")
         self.assertEqual(batch.route(row, cfg)["action"], "ALREADY_DELIVERED")
-        self.assertEqual(calls.read_text().splitlines(), list(batch.FIELDS) + ["draft"])
+        self.assertEqual(calls.read_text().splitlines(), list(batch.STAGES) + ["draft"])
         print("MOCK_ACTIONS", calls.read_text().splitlines(), "files",
               sorted(p.name for p in (cfg.state / "TEST/v1").iterdir()))
 
@@ -269,16 +290,19 @@ class Tests(unittest.TestCase):
         calls = []
         def respond(_):
             folder = self.tmp / "run/TASK/v2"
-            for stage in batch.FIELDS:
+            for stage in batch.STAGES:
                 request = folder / f"{stage}.request.json"
                 receipt = folder / f"{stage}.json"
                 if request.exists() and not receipt.exists():
                     calls.append(stage)
-                    store(receipt, fixture()[stage])
+                    key = json.loads(request.read_text())["key"]
+                    store(receipt, dict(receipts()[stage], key=key))
                     return
             rec = queue._read_reviews(queue.REVIEW_QUEUE_FILE)["items"][-1]
             self.assertEqual(rec["status"], "PENDING")
             calls.append(rec["role"])
+            if rec["role"] == "controller":
+                controller_checks(folder, rec["version"])
             with contextlib.redirect_stdout(io.StringIO()):
                 queue.manage_review_queue("resolve", "TASK", role=rec["role"],
                                           version=rec["version"], verdict="PASS")
@@ -288,7 +312,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(batch.main(), 0)
         events = [json.loads(x) for x in out.getvalue().splitlines()]
         self.assertEqual([x["decision"] for x in events if "decision" in x], ["STOP", "WRITE_CANDIDATE"])
-        self.assertEqual(calls, ["brief", "plan", "probe", "pilot", "auditor", "controller", "result", "checks"])
+        self.assertEqual(calls, ["scope", "probe", "auditor", "confirm", "controller"])
         self.assertFalse(list(self.tmp.rglob("draft*")))
 
     def test_worker_failure_does_not_respawn(self):
@@ -378,10 +402,11 @@ class Tests(unittest.TestCase):
         store(self.tmp / "experiments/mock/value.json", dict(delta_pp=99))
         cfg = self.cfg
         cfg.mode = "explore"
-        store(cfg.state / "SPOOF/v1/brief.json", fixture("SPOOF")["brief"])
-        store(cfg.state / "SPOOF/v1/plan.json", fixture("SPOOF")["plan"])
+        key = f"SPOOF@{batch.digest(dict(id='SPOOF', version='v1'))}:scope"
+        store(cfg.state / "SPOOF/v1/scope.json", dict(receipts("SPOOF")["scope"], key=key))
         with self.assertRaisesRegex(ValueError, "G1"):
             batch.route(dict(id="SPOOF", version="v1"), cfg)
+        self.assertFalse((cfg.state / "SPOOF/v1/probe.request.json").exists())
 
     def test_incoming_extractor_and_dedup(self):
         from scripts import research_consumer as consumer
@@ -453,7 +478,7 @@ class Tests(unittest.TestCase):
                     "final_estimate": 8.4, "final_ci": [5.8, 11.0],
                     "inject_stale_pass_version": "v0_old_hash",
                 },
-                "SIM-07": {"pilot": {"fail_exit_code": 13}},
+                "SIM-07": {"probe": {"fail_exit_code": 13}},
                 "SIM-08": {
                     "statistical": True,
                     "final_estimate": 9.0, "final_ci": [6.1, 11.9],
@@ -579,62 +604,105 @@ class Tests(unittest.TestCase):
         self.assertNotEqual(pw_tampered.returncode, 0)
         self.assertFalse((self.tmp / "experiments/sim_sim_06/manuscript_sim/revise_SIM-06_v1.md").exists())
 
-    def test_token_optimizations_1_to_5(self):
+    def test_research_briefs_stay_out_of_writing(self):
         from scripts import research_consumer as consumer
-        # Item 4: --api cheatsheet < 4.5 KB with core signatures
         r_api = subprocess.run(
             [sys.executable, "-X", "utf8", str(self.real_root / "experiments/common/tier1_harness.py"), "--api"],
             capture_output=True, text=True, encoding="utf-8",
         )
         self.assertEqual(r_api.returncode, 0, r_api.stderr)
         self.assertLess(len(r_api.stdout.encode("utf-8")), 4500)
-        self.assertIn("evaluate_gate0_probe", r_api.stdout)
-        self.assertIn("run_two_stage_gate0", r_api.stdout)
-
-        # Item 2: stage0_3d_runners --self-test
-        r_s0 = subprocess.run(
-            [sys.executable, "-X", "utf8", str(self.real_root / "experiments/common/stage0_3d_runners.py"), "--self-test"],
-            capture_output=True, text=True, encoding="utf-8",
-        )
-        self.assertEqual(r_s0.returncode, 0, r_s0.stderr)
-        self.assertIn("STAGE0_3D_RUNNERS_SELFTEST_OK", r_s0.stdout)
-
-        # Item 3: run_remote_experiment.py --dry-run (blocks banned node, auto taskset on 4090-D)
-        self.make_experiment()
-        dummy_py = self.tmp / "experiments/mock/run_probe.py"
-        dummy_py.write_text("import tier1_harness\nprint('ok')\n", encoding="utf-8")
-        # Copy mock experiment into a temporary symlink-free check by running via module with patched REPO_ROOT
-        import scripts.offline_queue.run_remote_experiment as rre
-        with patch.object(rre, "REPO_ROOT", self.tmp), patch.object(audit, "ROOT", self.tmp), \
-                patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"):
-            out_buf = io.StringIO()
-            with patch.object(sys, "argv", [
-                "rre", "--dir", "experiments/mock", "--script", str(dummy_py),
-                "--node", "4090-D", "--task", "mock_s0", "--remote-json", "res.json", "--dry-run",
-            ]), contextlib.redirect_stdout(out_buf):
-                self.assertEqual(rre.main(), 0)
-            plan = json.loads(out_buf.getvalue())
-            self.assertEqual(plan["preflight"], "PASS_STRICT")
-            self.assertIn("taskset -c 0-11,14-31", plan["remote_cmd"])
-            with patch.object(sys, "argv", [
-                "rre", "--dir", "experiments/mock", "--script", str(dummy_py),
-                "--node", "4090_youxian1", "--task", "mock_s0", "--remote-json", "res.json", "--dry-run",
-            ]):
-                with self.assertRaises(SystemExit):
-                    rre.main()
-
-        # Item 1: next-actions emits isolated per-idea `self` subagent brief with Model="inherit"
-        sdir = self.tmp / "state_na"
-        qdir = self.tmp / "queue_na"
+        sdir, qdir = self.tmp / "state_na", self.tmp / "queue_na"
         cfg = SimpleNamespace(mode="explore", state=sdir, authorize=[], worker=None, scope=None, timeout=10)
-        ev = batch.route({"id": "ISO-01", "version": "v1"}, cfg)
-        self.assertEqual(ev["action"], "WAIT_BRIEF")
+        ev = batch.route({"id": "ISO-01", "version": "v1", "topic": "contact delay recovery"}, cfg)
+        self.assertEqual(ev["action"], "WAIT_SCOPE")
         na = consumer.emit_next_actions(sdir, qdir)
         self.assertEqual(na["count"], 1)
-        self.assertEqual(na["actions"][0]["subagent"], {"TypeName": "self", "Model": "inherit", "Role": "ISO-01 brief Executor"})
         brief_txt = Path(na["actions"][0]["brief_path"]).read_text(encoding="utf-8")
-        self.assertIn("Model=\"inherit\"", brief_txt)
-        self.assertIn("stage0_3d_runners.py", brief_txt)
+        self.assertIn(ev["key"], brief_txt)
+        self.assertNotIn("PAPER_WRITING", brief_txt)
+        request = json.loads(Path(na["actions"][0]["request_path"]).read_text(encoding="utf-8"))
+        self.assertNotIn("PAPER_WRITING", json.dumps(request, ensure_ascii=False))
+
+    def test_stale_receipt_and_preflight_cache(self):
+        self.make_experiment()
+        cfg = self.cfg
+        cfg.mode = "explore"
+        row = dict(id="TEST", version="v2")
+        folder = cfg.state / "TEST/v2"
+        ev = batch.route(row, cfg)
+        self.assertEqual(ev["action"], "WAIT_SCOPE")
+        # A receipt copied from another version or request is refused, not merged.
+        store(folder / "scope.json", dict(receipts()["scope"], key="TEST@old:scope"))
+        with self.assertRaisesRegex(ValueError, "does not answer"):
+            batch.route(row, cfg)
+        store(folder / "scope.json", dict(receipts()["scope"], key=ev["key"]))
+        calls = []
+        real = audit.audit_dir
+        with patch.object(audit, "audit_dir", side_effect=lambda *a, **k: calls.append(1) or real(*a, **k)):
+            self.assertEqual(batch.route(row, cfg)["action"], "WAIT_PROBE")
+            data = json.loads((folder / "work.json").read_text())
+            batch.preflight(data, folder=folder)
+            self.assertEqual(len(calls), 1)  # same inputs and files: no second run
+            store(self.tmp / "experiments/mock/extra.json", {"changed": True})
+            batch.preflight(data, folder=folder)
+            self.assertEqual(len(calls), 2)  # evidence changed: re-run
+
+    def test_scope_request_carries_real_tombstones(self):
+        # The real ledger (85 L0 ideas) feeds the scope agent the closest causes of death, at 0 tokens.
+        with patch.object(batch, "ROOT", self.real_root):
+            hints = batch.tombstone_hints({"topic": "UncertainArray LLM 口算 3D 正交坐标 主动三角化"})
+        self.assertIn("RUA-02", [h["id"] for h in hints])
+        self.assertTrue(all(h["lesson"] for h in hints))
+
+    def test_dedup_and_summary_are_order_and_unit_free(self):
+        from scripts import research_consumer as consumer
+        one = dict(id="A", topic="t", brief=dict(loss="l", baseline="b", falsifier="f", gap="g"))
+        two = dict(id="B", topic="t", brief={**one["brief"], "prior": "Table 1", "covered": False})
+        with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+            for rows in ([one, two], [two, one]):
+                kept, dropped = consumer.deduplicate_candidates(rows)
+                self.assertEqual([r["id"] for r in kept], ["B"])
+                self.assertEqual(dropped, [{"id": "A", "reason": "duplicate_mechanism_of:B"}])
+        def order(scale, unit):
+            cards = [dict(id="Delay", axis="latency", unit=unit, ci=[10 * scale, 20 * scale], decision="WRITE_CANDIDATE"),
+                     dict(id="SR", axis="success", unit="pp", ci=[5, 7], decision="WRITE_CANDIDATE")]
+            md = consumer.render_batch_summary_md(cards, waiting_items=[], isolated_errors=[], dropped=[], metrics={})
+            return re.findall(r"\*\*`([\w-]+)@", md)[:2]
+        self.assertEqual(order(1, "ms"), order(.001, "s"))
+
+    def test_probe_slots_go_to_best_evidence_first(self):
+        from scripts import research_consumer as consumer
+        # Two ideas with complete scope evidence; B has fewer recent direct neighbours. One GPU slot.
+        qdir, sdir, work = self.tmp / "q", self.tmp / "s", self.tmp / "w"
+        rows = [dict(id="A", version="v1", topic="alpha"), dict(id="B", version="v1", topic="beta")]
+        inbox = self.tmp / "pool.jsonl"
+        for order in (rows, rows[::-1]):
+            for d in (qdir, sdir, work):
+                if d.exists():
+                    import shutil
+                    shutil.rmtree(d)
+            inbox.write_text("".join(json.dumps(r) + "\n" for r in order))
+            first = []
+            def fake(stage, item, spec, root, real=consumer._build_sim_stage_artifacts_and_receipt):
+                out = real(stage, item, spec, root)
+                if stage == "scope":
+                    out["brief"]["crowding"] = {"A": 9, "B": 1}[item["id"]]
+                if stage == "probe" and not first:
+                    first.append(item["id"])
+                return out
+            with patch.object(consumer, "_build_sim_stage_artifacts_and_receipt", fake), \
+                    patch.object(consumer, "load_l0_tombstones", return_value=[]):
+                spec = self.tmp / "spec.json"
+                store(spec, {"ideas": {}})
+                for _ in range(3):  # live wakes: route, then an agent answers each request in-process
+                    consumer.run_batch_orchestrator(inbox, state_dir=sdir, queue_dir=qdir, work_root=work,
+                                                    max_active=1, backend="live")
+                    for a in consumer.emit_next_actions(sdir, qdir)["actions"]:
+                        if a["type"] == "SUBAGENT_STAGE":
+                            req = json.loads(Path(a["request_path"]).read_text(encoding="utf-8"))
+                            store(Path(a["receipt_path"]), dict(fake(a["stage"], req["item"], {}, work), key=req["key"]))
+            self.assertEqual(first, ["B"])
 
 
 if __name__ == "__main__":

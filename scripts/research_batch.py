@@ -22,7 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 BRIEF = ("loss", "prior", "gap", "baseline", "falsifier")
 PLAN = ("axis", "unit", "guard", "stop", "split")
 FIELDS = ("brief", "plan", "probe", "pilot", "result", "checks")
+# Three work requests per idea. Reviews are separate: auditor before Tier-2, controller after it.
+STAGES = ("scope", "probe", "confirm")
+STAGE_FIELDS = {"scope": ("brief", "plan"), "probe": ("probe", "pilot"), "confirm": ("result",)}
+PAID = ("probe", "confirm")
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
+HUB_FILES = {"auditor": "early_auditor_id.txt", "controller": "lead_controller_id.txt"}
 
 
 def digest(obj):
@@ -54,11 +59,14 @@ def screen(row):
 def rank_key(row):
     try:
         view = screen(row)
-        # Prioritize actionable gaps, then cheaper falsification. Never a probability.
+        # Complete problem evidence first, then fewer recent direct neighbours, then cheaper falsification.
+        # crowding is a count the scope agent reports; unknown is never treated as novel. Never a probability.
+        crowd = row.get("brief", {}).get("crowding")
         return (view["covered"], len(view["missing"]),
+                max(crowd, 1) if number(crowd) and crowd >= 0 else math.inf,
                 view["cost"] if number(view["cost"]) else math.inf, str(row["id"]))
     except (ValueError, KeyError, AttributeError, TypeError):
-        return (True, 99, math.inf, "")
+        return (True, 99, math.inf, math.inf, "")
 
 
 def card(row, reason=None):
@@ -109,6 +117,46 @@ def card(row, reason=None):
             and number(test.get("cost_cap")) and 0 <= test["cost_cap"] <= plan["cost_cap"] - obs["cost"]):
         return dict(out, decision="ONE_TEST", reason="区间跨界", test=test)
     return dict(out, reason="区间跨界，缺可负担的单项验证")
+
+
+def _words(text):
+    text = str(text or "").lower()
+    out = set(w for w in re.findall(r"[a-z][a-z0-9_-]{2,}", text))
+    cjk = "".join(re.findall(r"[\u4e00-\u9fff]", text))
+    out.update(cjk[i:i + 2] for i in range(len(cjk) - 1))
+    return out
+
+
+def tombstone_hints(data, k=3):
+    """Closest eliminated ideas from the ledger, so the scope agent reads their cause of death first."""
+    try:
+        ledger = json.loads((ROOT / "docs/ideas/master_idea_ledger.json").read_text(encoding="utf-8"))
+        tags = json.loads((ROOT / "dashboard/idea_tags.json").read_text(encoding="utf-8")).get("assignments", {})
+    except (OSError, ValueError):
+        return []
+    query = _words(" ".join(str(data.get(f) or "") for f in ("topic", "brief")))
+    scored = []
+    for it in ledger.get("ideas", []):
+        if not str(it.get("evidence_level", "")).upper().startswith("L0"):
+            continue
+        a = tags.get(it.get("id"), {})
+        blob = " ".join(str(it.get(f) or "") for f in ("name", "core_thesis", "sac_flags")) + " " + \
+            " ".join(a.get("keywords") or [])
+        score = len(query & _words(blob))
+        if score:
+            scored.append((-score, it["id"], dict(id=it["id"], name=str(it.get("name"))[:80],
+                                                  failure_code=a.get("failure_code"),
+                                                  lesson=str(it.get("sac_flags") or it.get("verdict") or "")[:160])))
+    return [x[2] for x in sorted(scored)[:k]]
+
+
+def _fingerprint(directory):
+    h = hashlib.sha256()
+    for path in sorted(directory.rglob("*")):
+        if path.is_file():
+            st = path.stat()
+            h.update(f"{path.relative_to(directory).as_posix()}|{st.st_size}|{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()
 
 
 def agent(stage, row, cfg, key):
@@ -185,17 +233,25 @@ def validate_probe(probe):
     return True
 
 
-def preflight(data, final=False):
+def preflight(data, final=False, folder=None):
+    """Strict preflight. Cached per (inputs, experiment files, day); any change re-runs it."""
     from scripts import audit_preflight as ap
     name = data["plan"].get("experiment")
     if not present(name):
         raise ValueError("plan needs experiment path")
-    directory = (ROOT / name).resolve()
-    if directory.parent != ROOT / "experiments" or not directory.is_dir():
+    root = ROOT.resolve()
+    directory = (root / name).resolve()
+    if directory.parent != root / "experiments" or not directory.is_dir():
         raise ValueError("expected experiments/<directory>")
+    cache = folder / ("preflight_final.ok" if final else "preflight.ok") if folder else None
+    stamp = digest([data, _fingerprint(directory), final, time.strftime("%Y-%m-%d")])
+    if cache and cache.is_file() and cache.read_text(encoding="utf-8") == stamp:
+        return
     report = ap.audit_dir(directory, strict=True)
-    failures = report.errors + [w for w in report.warns
-                                if w.startswith(("[G5]", "[G6]", "[G8]", "[G14]", "[G34]"))]
+    # Public-data provenance only blocks what depends on it: the final card and writing.
+    blocking = ("[G5]", "[G6]", "[G8]", "[G14]", "[G34]")
+    failures = report.errors + [w for w in report.warns if w.startswith(blocking) or (
+        final and w.startswith(("[G38]", "[G39]")) and "data_public" in w)]
     if failures:
         raise ValueError("preflight blocked: " + failures[0])
     manifest = json.loads((directory / "audit_manifest.json").read_text(encoding="utf-8"))
@@ -216,6 +272,25 @@ def preflight(data, final=False):
         if unit != data["plan"]["unit"] or not number(result.get("estimate")) or not math.isclose(
                 value, result["estimate"], abs_tol=1e-8):
             raise ValueError("card effect or unit differs from the verified headline")
+    if cache:
+        cache.write_text(stamp, encoding="utf-8")
+
+
+def _hub(role):
+    path = queue.STATE_DIR / HUB_FILES[role]
+    try:
+        return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    except OSError:
+        return ""
+
+
+def _packet(folder, name, obj):
+    path = folder / name
+    if not path.exists():
+        queue._atomic_write_json(path, obj)
+    elif digest(json.loads(path.read_text(encoding="utf-8"))) != digest(obj):
+        raise ValueError(f"{name} changed after review was requested")
+    return path
 
 
 def advance(row, cfg, folder):
@@ -229,16 +304,16 @@ def advance(row, cfg, folder):
         if (token not in cfg.authorize or saved.get("token") != token or
                 saved["decision"] != "WRITE_CANDIDATE" or card(data)["decision"] != saved["decision"]):
             raise ValueError("no matching candidate and user authorization")
-        preflight(data, final=True)
+        preflight(data, final=True, folder=folder)
         receipt = folder / f"{cfg.scope}.json"
         if receipt.exists():
             return dict(id=iid, action="ALREADY_DELIVERED", scope=cfg.scope)
-        return dispatch(cfg.scope, data, cfg, folder, receipt)
+        return dispatch(cfg.scope, data, cfg, folder)
 
     # Completed stages are frozen. Imported observations belong in read-only review.
     if any(field in row for field in ("probe", "pilot", "result", "checks")):
         raise ValueError("use review for existing results, not explore")
-    for field in ("topic", *FIELDS):
+    for field in ("topic", "brief", "plan"):
         if field in row:
             if field in data and data[field] != row[field]:
                 raise ValueError(f"changed {field}: use a new version")
@@ -248,10 +323,13 @@ def advance(row, cfg, folder):
         if saved["token"] != f"{iid}@{digest(data)}":
             raise ValueError("card evidence changed")
         return saved
-    if not work.exists() or json.loads(work.read_text(encoding="utf-8")) != data:
-        queue._atomic_write_json(work, data)
+
+    def save():
+        if not work.exists() or json.loads(work.read_text(encoding="utf-8")) != data:
+            queue._atomic_write_json(work, data)
 
     def finish(reason=None, stop=False):
+        save()
         result = card(data, reason)
         if stop:
             result["decision"] = "STOP"
@@ -259,84 +337,124 @@ def advance(row, cfg, folder):
         queue._atomic_write_json(folder / "card.json", result)
         return result
 
-    for field in FIELDS:
-        if field == "result":
-            pilot = data["pilot"]
-            spent = pilot.get("cost")
-            cap = data["plan"]["cost_cap"]
-            remaining = pilot.get("confirm_cost_cap")
-            if not (number(spent) and number(remaining) and 0 <= spent <= cap and 0 <= remaining <= cap - spent):
-                return finish("确认阶段剩余预算未核实或不足")
-            # Only sanitized pre-confirmation inputs go to the independent reviewers.
-            before = {k: data[k] for k in ("id", "version", "brief", "plan", "probe", "pilot")}
-            if "topic" in data:
-                before["topic"] = data["topic"]
-            review_id = digest(before)
-            packet = folder / "evidence.json"
-            if not packet.exists():
-                queue._atomic_write_json(packet, before)
-            elif digest(json.loads(packet.read_text(encoding="utf-8"))) != review_id:
-                raise ValueError("review packet changed")
-            for role in ("auditor", "controller"):
-                verdict = approval(iid, role, review_id, packet)
-                if verdict == "PENDING":
-                    return dict(id=iid, action="WAIT_" + role.upper(), evidence_version=review_id)
-                if verdict != "PASS":
-                    return finish(f"{role}: {verdict}", verdict in ("STOP", "REJECT"))
-        freshly_dispatched = False
-        if field not in data:
-            if any(k in data for k in FIELDS[FIELDS.index(field) + 1:]):
-                raise ValueError(f"missing earlier stage {field}, use review for existing results")
-            if field in ("probe", "pilot", "result") and not any(
-                    (folder / f"{field}.{suffix}").exists() for suffix in ("sent", "request.json", "json")):
-                preflight(data)
-            result = dispatch(field, data, cfg, folder, folder / f"{field}.json")
-            if result.get("action") == "WAIT_" + field.upper():
-                return result
-            data[field] = result
-            freshly_dispatched = True
-            queue._atomic_write_json(work, data)
-        if field == "brief":
-            view = screen(data)
-            if view["covered"] or view["missing"] or data["brief"].get("covered") is not False:
-                return finish()
-        if field == "plan" and not ready(data["plan"]):
-            return finish("事前计划不完整")
-        if field == "plan" and (data["plan"].get("preflight_ok") is not True
-                                or not present(data["plan"].get("preflight_log"))):
-            return finish("缺立项查重或上卡前预检回执")
-        if field == "plan" and freshly_dispatched:
-            preflight(data)
-        if field == "probe" and not validate_probe(data["probe"]):
-            return finish("强基线缺口或双净胜未通过", True)
-        if field == "pilot":
-            pilot = data[field]
-            if pilot.get("passed") is not True or not present(pilot.get("source")):
-                return finish("Tier-1 未通过或缺证", pilot.get("passed") is False)
-            if data["plan"].get("statistical") and not validate_g37(pilot.get("g37"), strict_full=True):
-                return finish("G37 缺校准或坏代理检出证据")
-    preflight(data, final=True)
+    def take(stage, required, hints=None):
+        """Dispatch one work request; merge its fields. Returns a WAIT event or None."""
+        result = dispatch(stage, data, cfg, folder, hints)
+        if result.get("action", "").startswith("WAIT_"):
+            return result
+        for field in STAGE_FIELDS[stage]:
+            if field in data:
+                continue
+            if isinstance(result.get(field), dict):
+                data[field] = result[field]
+            elif field in required:
+                raise ValueError(f"{stage} receipt lacks {field}")
+        save()
+        return None
+
+    save()
+    if isinstance(data.get("brief"), dict) and data["brief"].get("covered") is True:
+        return finish()
+    # 1. Scope: problem evidence and frozen plan, 0 GPU.
+    if "brief" not in data or ("plan" not in data and not (folder / "scope.json").is_file()):
+        wait = take("scope", ("brief",), hints=tombstone_hints(data))
+        if wait:
+            return wait
+    view = screen(data)
+    if view["covered"] or view["missing"] or data["brief"].get("covered") is not False:
+        return finish()
+    if not ready(data.get("plan") or {}):
+        return finish("事前计划不完整")
+
+    # 2. Gate-0 probe, then Tier-1 in the same request. The agent stops after a failed probe.
+    if "probe" not in data:
+        if not started(folder, "probe"):
+            gate = getattr(cfg, "gate", None)
+            if gate and not gate(iid, data):
+                return dict(id=iid, action="READY_FOR_PROBE")
+            preflight(data, folder=folder)
+        wait = take("probe", ("probe",))
+        if wait:
+            return wait
+    if not validate_probe(data["probe"]):
+        return finish("强基线缺口或双净胜未通过", True)
+    pilot = data.get("pilot")
+    if not isinstance(pilot, dict):
+        return finish("探针通过但缺 Tier-1 回执")
+    if pilot.get("passed") is not True or not present(pilot.get("source")):
+        return finish("Tier-1 未通过或缺证", pilot.get("passed") is False)
+    if data["plan"].get("statistical") and not validate_g37(pilot.get("g37"), strict_full=True):
+        return finish("G37 缺校准或坏代理检出证据")
+
+    # 3. Auditor gates the confirmation budget, on sanitized pre-confirmation evidence.
+    spent, cap, remaining = pilot.get("cost"), data["plan"]["cost_cap"], pilot.get("confirm_cost_cap")
+    if not (number(spent) and number(remaining) and 0 <= spent <= cap and 0 <= remaining <= cap - spent):
+        return finish("确认阶段剩余预算未核实或不足")
+    before = {k: data[k] for k in ("id", "version", "brief", "plan", "probe", "pilot")}
+    if "topic" in data:
+        before["topic"] = data["topic"]
+    audit_id = digest(before)
+    verdict = approval(iid, "auditor", audit_id, _packet(folder, "evidence.json", before))
+    if verdict == "PENDING":
+        return dict(id=iid, action="WAIT_AUDITOR", evidence_version=audit_id)
+    if verdict != "PASS":
+        return finish(f"auditor: {verdict}", verdict in ("STOP", "REJECT"))
+
+    # 4. Confirmation (Tier-2 holdout).
+    if "result" not in data:
+        if not started(folder, "confirm"):
+            preflight(data, folder=folder)
+        wait = take("confirm", ("result",))
+        if wait:
+            return wait
+
+    # 5. Controller reviews the actual result and supplies the independent checks.
+    if "checks" not in data:
+        after = dict(before, result=data["result"])
+        ctrl_id = digest(after)
+        verdict = approval(iid, "controller", ctrl_id, _packet(folder, "evidence_result.json", after))
+        if verdict == "PENDING":
+            return dict(id=iid, action="WAIT_CONTROLLER", evidence_version=ctrl_id)
+        if verdict != "PASS":
+            return finish(f"controller: {verdict}", verdict in ("STOP", "REJECT"))
+        path = folder / "checks.json"
+        checks = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        hub = _hub("controller")
+        if checks.get("evidence_version") != ctrl_id:
+            return finish("缺与本次结果对应的总控复核记录")
+        if not present(checks.get("reviewer")) or (hub and checks["reviewer"] != hub):
+            return finish("总控复核人身份不符")
+        data["checks"] = {k: v for k, v in checks.items() if k != "evidence_version"}
+    preflight(data, final=True, folder=folder)
     return finish()
 
 
-def dispatch(stage, data, cfg, folder, receipt):
+def started(folder, stage):
+    return any((folder / f"{stage}.{suffix}").exists() for suffix in ("sent", "request.json", "json"))
+
+
+def dispatch(stage, data, cfg, folder, hints=None):
     key = f"{data['id']}@{digest(data)}:{stage}"
+    receipt = folder / f"{stage}.json"
     if receipt.is_file():
-        return json.loads(receipt.read_text(encoding="utf-8"))
+        result = json.loads(receipt.read_text(encoding="utf-8"))
+        if not isinstance(result, dict) or result.get("key") != key:
+            raise ValueError(f"{stage} receipt does not answer request {key}")
+        return result
     sent = folder / f"{stage}.sent"
-    if sent.exists() and not receipt.exists():
+    if sent.exists():
         raise ValueError(f"{key} sent without receipt, reconcile before retry")
     if not cfg.worker:
         request = folder / f"{stage}.request.json"
         if not request.exists():
-            queue._atomic_write_json(request, dict(action=stage, key=key, item=data))
-        return dict(id=data["id"], action="WAIT_" + stage.upper(), key=key,
-                    request=str(request))
+            queue._atomic_write_json(request, dict(action=stage, key=key, item=data,
+                                                   **({"hints": hints} if hints else {})))
+        return dict(id=data["id"], action="WAIT_" + stage.upper(), key=key, request=str(request))
     # Claim before dispatch. An interrupted worker requires reconciliation, not a duplicate GPU job.
     if (folder / f"{stage}.request.json").exists():
         raise ValueError("filesystem request outstanding, cannot switch adapter mid-stage")
     sent.write_text(key, encoding="utf-8")
-    result = agent(stage, data, cfg, key)
+    result = dict(agent(stage, data, cfg, key), key=key)
     queue._atomic_write_json(receipt, result)
     if cfg.mode == "write":
         return dict(id=data["id"], action="DELIVERED", scope=stage)

@@ -101,35 +101,47 @@ def load_l0_tombstones(repo_root: Path | None = None) -> list[dict[str, str]]:
     return out
 
 
+def _evidence_rank(row: dict[str, Any]) -> tuple:
+    brief = row.get("brief") if isinstance(row.get("brief"), dict) else {}
+    missing = sum(not batch.present(brief.get(k)) for k in batch.BRIEF)
+    return (missing, not batch.present(brief.get("prior")), brief.get("covered") is not False, str(row.get("id")))
+
+
 def deduplicate_candidates(rows: list[dict[str, Any]], repo_root: Path | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Deduplicate by ID, de-jargoned mechanism fingerprint, and exact L0 tombstone ID collision."""
+    """Deduplicate by ID, de-jargoned mechanism fingerprint and L0 tombstone ID.
+
+    Input order never decides who survives: within one mechanism group the best-evidenced row stays.
+    """
     tombstones = {t["id"].upper(): t for t in load_l0_tombstones(repo_root)}
-    seen_ids: set[str] = set()
-    seen_sigs: dict[str, str] = {}
-    kept: list[dict[str, Any]] = []
     dropped: list[dict[str, Any]] = []
+    by_id: dict[str, dict[str, Any]] = {}
     for row in rows:
         iid = str(row.get("id") or "").strip().upper()
         if not iid:
             dropped.append({"id": "?", "reason": "missing_id"})
             continue
         row = dict(row, id=iid, version=str(row.get("version") or "v1").strip())
-        if iid in seen_ids:
-            dropped.append({"id": iid, "reason": f"duplicate_id:{iid}"})
-            continue
         if iid in tombstones and not row.get("allow_reopen"):
             dropped.append({"id": iid, "reason": f"l0_tombstone_collision:{tombstones[iid]['title'][:80]}"})
             continue
-        sig = _de_jargon_signature(row)
-        has_substance = bool(row.get("topic") or row.get("brief"))
-        if has_substance and sig in seen_sigs:
-            dropped.append({"id": iid, "reason": f"duplicate_mechanism_of:{seen_sigs[sig]}"})
+        if iid in by_id:
+            keep, drop = sorted([by_id[iid], row], key=_evidence_rank)
+            by_id[iid] = keep
+            dropped.append({"id": iid, "reason": f"duplicate_id:{iid}"})
             continue
-        seen_ids.add(iid)
-        if has_substance:
-            seen_sigs[sig] = iid
-        kept.append(row)
+        by_id[iid] = row
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in by_id.values():
+        sig = _de_jargon_signature(row) if (row.get("topic") or row.get("brief")) else "id:" + row["id"]
+        groups.setdefault(sig, []).append(row)
+    kept: list[dict[str, Any]] = []
+    for members in groups.values():
+        members.sort(key=_evidence_rank)
+        kept.append(members[0])
+        for other in members[1:]:
+            dropped.append({"id": other["id"], "reason": f"duplicate_mechanism_of:{members[0]['id']}"})
     kept.sort(key=batch.rank_key)
+    dropped.sort(key=lambda d: d["id"])
     return kept, dropped
 
 
@@ -199,15 +211,19 @@ def render_batch_summary_md(
     holds = [c for c in cards if c.get("decision") == "HOLD"]
     stops = [c for c in cards if c.get("decision") == "STOP"]
 
-    write_cands.sort(key=lambda c: (-(c.get("ci", [0, 0])[0] if isinstance(c.get("ci"), list) and len(c["ci"]) == 2 else -1e9), c.get("actual_cost", 1e9)))
+    # Rank only inside one (axis, unit) group. Different units or axes are listed side by side, never mixed.
+    def _lo(c):
+        ci = c.get("ci")
+        return ci[0] if isinstance(ci, list) and len(ci) == 2 and batch.number(ci[0]) else -math.inf
+    write_cands.sort(key=lambda c: (str(c.get("axis") or ""), str(c.get("unit") or ""), -_lo(c), c.get("actual_cost", 1e9), c["id"]))
     one_tests.sort(key=lambda c: float((c.get("test") or {}).get("cost_cap", 1e9)))
 
     out = ["# 批次探索与审核一屏汇总", ""]
-    out.append("## 1. 最值得写的候选（`WRITE_CANDIDATE` · 默认未启动写作）")
+    out.append("## 1. 最值得写的候选（`WRITE_CANDIDATE` · 默认未启动写作；只在同主轴同单位内排序）")
     if write_cands:
         for c in write_cands:
             out.append(
-                f"- **`{c['id']}@{c.get('version','v1')}`** | 实测 `{c.get('estimate')} {c.get('unit','')}` "
+                f"- [{c.get('axis') or '未知主轴'} · {c.get('unit') or '?'}] **`{c['id']}@{c.get('version','v1')}`** | 实测 `{c.get('estimate')} {c.get('unit','')}` "
                 f"(95% CI `{c.get('ci')}`, 预期判定: {c.get('expectation')}, 实用性: {c.get('useful')}) | "
                 f"近邻锚点: {c.get('prior')} | 成本: `{c.get('actual_cost', '-')}` GPUh"
             )
@@ -419,7 +435,7 @@ def _execute_sim_stage(payload: dict[str, Any], sim_spec: dict[str, Any], work_r
     if stage_cfg.get("crash_after_disk_stage"):
         # Simulate "artifact landed on disk, then worker crashed before delivering receipt notification"
         staged_p = Path(payload["staged_receipt_path"])
-        real_receipt = _build_sim_stage_artifacts_and_receipt(action, item, spec, work_root)
+        real_receipt = dict(_build_sim_stage_artifacts_and_receipt(action, item, spec, work_root), key=payload["key"])
         atomic_write_json(staged_p, real_receipt)
         sys.exit(99)
 
@@ -438,6 +454,7 @@ def _execute_sim_stage(payload: dict[str, Any], sim_spec: dict[str, Any], work_r
             f"- Worst slice disclosed: `{item['result']['worst']}`\n",
         )
         return {
+            "key": payload["key"],
             "scope": action,
             "idea_id": iid,
             "version": item["version"],
@@ -447,10 +464,29 @@ def _execute_sim_stage(payload: dict[str, Any], sim_spec: dict[str, Any], work_r
 
     if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
         raise RuntimeError("explore stage executed without AUTO_RESEARCH_MODE=explore")
-    return _build_sim_stage_artifacts_and_receipt(action, item, spec, work_root)
+    return dict(_build_sim_stage_artifacts_and_receipt(action, item, spec, work_root), key=payload["key"])
 
 
 def _build_sim_stage_artifacts_and_receipt(action: str, item: dict[str, Any], spec: dict[str, Any], work_root: Path) -> dict[str, Any]:
+    """One simulated work request: scope = brief+plan, probe = Gate-0 (+ Tier-1 if it passes), confirm = Tier-2."""
+    if action == "scope":
+        brief = _sim_field("brief", item, spec, work_root)
+        if brief.get("covered") is not False:
+            return {"brief": brief}  # the agent stops: no plan for a covered idea
+        return {"brief": brief, "plan": _sim_field("plan", item, spec, work_root)}
+    if action == "probe":
+        probe = _sim_field("probe", item, spec, work_root)
+        if not probe.get("duel_passed"):
+            return {"probe": probe}  # the agent stops: no Tier-1 after a failed probe
+        return {"probe": probe, "pilot": _sim_field("pilot", item, spec, work_root)}
+    if action == "confirm":
+        return {"result": _sim_field("result", item, spec, work_root)}
+    if action == "checks":
+        return _sim_field("checks", item, spec, work_root)
+    raise ValueError(f"unknown stage action: {action}")
+
+
+def _sim_field(action: str, item: dict[str, Any], spec: dict[str, Any], work_root: Path) -> dict[str, Any]:
     iid = item["id"]
     slug = iid.lower().replace("-", "_")
     exp_rel = f"experiments/sim_{slug}"
@@ -527,11 +563,6 @@ def _build_sim_stage_artifacts_and_receipt(action: str, item: dict[str, Any], sp
         atomic_write_json(exp_dir / "audit_manifest.json", manifest_data)
         if "public_panels" in spec:
             atomic_write_json(exp_dir / "data_public" / "panels.json", spec["public_panels"])
-        pf_log = exp_dir / "results" / "preflight_plan.log"
-        with _patch_attr(ap, "ROOT", work_root):
-            rep = ap.audit_dir(exp_dir, strict=True)
-        pf_ok = len(rep.errors) == 0
-        atomic_write_text(pf_log, json.dumps({"errors": rep.errors, "warns": rep.warns}, ensure_ascii=False))
         base = {
             "experiment": exp_rel,
             "axis": "闭环净成功率增益",
@@ -543,8 +574,6 @@ def _build_sim_stage_artifacts_and_receipt(action: str, item: dict[str, Any], sp
             "cost_cap": float(spec.get("cost_cap", 6.0)),
             "stop": "Gate-0 缺口 < 15pp 或双净胜 < 5pp 或留出上界 < 5pp 立即止损",
             "statistical": statistical,
-            "preflight_ok": pf_ok,
-            "preflight_log": f"{exp_rel}/results/preflight_plan.log",
         }
         base.update(overrides)
         return base
@@ -676,15 +705,8 @@ def worker_entry_main(argv: list[str]) -> int:
         sys.stdout.write(proc.stdout)
         return 0
 
-    # Built-in deterministic live stage harvesting when the experiment directory already has stage receipts/artifacts
     action = payload["action"]
     item = payload["item"]
-    exp_rel = (item.get("plan") or {}).get("experiment")
-    if exp_rel:
-        cand_receipt = (args.work_root / exp_rel / "batch_receipts" / f"{action}.json")
-        if cand_receipt.is_file():
-            sys.stdout.write(cand_receipt.read_text(encoding="utf-8"))
-            return 0
     sys.stderr.write(f"PENDING_AGENT_STAGE action={action} id={item.get('id')}: provide stage receipt or --live-driver\n")
     return 75  # EX_TEMPFAIL: keep waiting for active exploration agent without marking permanent crash
 
@@ -782,292 +804,209 @@ def run_batch_orchestrator(
         timeout=300,
     )
 
+    cfg.gate = None
+    closed = lambda iid, data: False  # noqa: E731
+    spawn_worker = backend == "sim" or bool(live_driver)
+    bledger.setdefault("request_keys", [])
     ticks = 0
     with _patch_attr(batch, "ROOT", wroot), _patch_attr(ap, "ROOT", wroot), \
             _patch_attr(queue, "STATE_DIR", qdir), \
             _patch_attr(queue, "REVIEW_QUEUE_FILE", qdir / "review_queue.json"), \
             _patch_attr(queue, "NV_LANES_FILE", qdir / "nv_lanes.json"):
 
+        def route_one(aid: str) -> dict[str, Any] | None:
+            row = row_by_id[aid]
+            explore_in = {k: row[k] for k in ("id", "version", "topic", "brief", "plan") if k in row}
+            try:
+                ev = batch.route(explore_in, cfg)
+            except Exception as exc:
+                bledger["active_ids"].remove(aid)
+                bledger["isolated_errors"].append({"id": aid, "version": row["version"], "error": str(exc)})
+                return None
+            act = ev.get("action", "")
+            if act.startswith("WAIT_") and ev.get("key") and ev["key"] not in bledger["request_keys"]:
+                bledger["request_keys"].append(ev["key"])
+                stage = act[5:].lower()
+                bledger["stage_entered"][stage] = bledger["stage_entered"].get(stage, 0) + 1
+            if "decision" in ev:
+                fdir = state_dir / aid / row["version"]
+                w_obj = json.loads((fdir / "work.json").read_text(encoding="utf-8")) if (fdir / "work.json").is_file() else {}
+                atomic_write_text(fdir / "RESULT_CARD.md", render_result_card_md(ev, w_obj))
+                bledger["active_ids"].remove(aid)
+                if aid not in bledger["completed_ids"]:
+                    bledger["completed_ids"].append(aid)
+                if retire:
+                    rc_ret = subprocess.run(
+                        [sys.executable, "-X", "utf8", str(ROOT / "scripts" / "offline_queue" / "wait_job_done.py"),
+                         "--retire-lane", retire[0], "--cid", retire[1]],
+                        env={**child_env_base, "AUTO_RESEARCH_MODE": "explore"},
+                        capture_output=True, text=True, encoding="utf-8",
+                    ).returncode
+                    if rc_ret != 0:
+                        raise RuntimeError(f"retire lane failed rc={rc_ret}")
+            return ev
+
+        def work_of(aid: str) -> dict[str, Any]:
+            wp = state_dir / aid / row_by_id[aid]["version"] / "work.json"
+            return json.loads(wp.read_text(encoding="utf-8")) if wp.is_file() else {"id": aid}
+
         while ticks < max_ticks:
             ticks += 1
-            progress_made = False
+            before_state = json.dumps(bledger, sort_keys=True)
 
-            # 0) Reconcile any interrupted claims BEFORE routing (promotes already-landed disk artifacts with 0 redispatch!)
+            # 0) Promote receipts a crashed worker already staged on disk (no re-dispatch).
             for aid in list(bledger["active_ids"]):
-                row = row_by_id.get(aid)
-                if not row:
-                    continue
-                fdir = state_dir / aid / row["version"]
-                for stage in batch.FIELDS:
-                    rec_p = fdir / f"{stage}.json"
-                    claim_p = fdir / f"{stage}.claim.json"
-                    sent_p = fdir / f"{stage}.sent"
-                    staged_p = fdir / f"{stage}.staged_receipt.json"
-                    if rec_p.is_file() or not (claim_p.is_file() or sent_p.is_file()):
-                        continue
-                    with queue._state_lock(fdir / f"{stage}.claim"):
-                        if rec_p.is_file():
-                            continue
-                        if staged_p.is_file():
-                            staged_data = json.loads(staged_p.read_text(encoding="utf-8"))
-                            atomic_write_json(rec_p, staged_data)
+                fdir = state_dir / aid / row_by_id[aid]["version"]
+                for stage in batch.STAGES:
+                    rec_p, staged_p = fdir / f"{stage}.json", fdir / f"{stage}.staged_receipt.json"
+                    if staged_p.is_file() and not rec_p.is_file():
+                        with queue._state_lock(fdir / f"{stage}.claim"):
+                            atomic_write_json(rec_p, json.loads(staged_p.read_text(encoding="utf-8")))
                             staged_p.unlink(missing_ok=True)
-                            atomic_write_json(claim_p, {
-                                "key": sent_p.read_text(encoding="utf-8").strip() if sent_p.is_file() else "",
-                                "stage": stage,
-                                "status": "RECOVERED_FROM_DISK",
-                                "exit_code": 0,
-                            })
-                            bledger["recovered_from_disk"] += 1
-                            bledger["stage_completed"][stage] = bledger["stage_completed"].get(stage, 0) + 1
-                            progress_made = True
-                            continue
-                        claim_info = json.loads(claim_p.read_text(encoding="utf-8")) if claim_p.is_file() else {}
-                        if claim_info.get("status") == "TEMP_WAITING_AGENT":
-                            continue
-                        bledger["active_ids"].remove(aid)
-                        bledger["isolated_errors"].append({
-                            "id": aid,
-                            "version": row["version"],
-                            "stage": stage,
-                            "key": claim_info.get("key", ""),
-                            "error": f"EXECUTOR_FAILED_NO_RECEIPT (exit={claim_info.get('exit_code','?')}); blocked duplicate dispatch",
-                        })
-                        progress_made = True
-                        break
+                            atomic_write_json(fdir / f"{stage}.claim.json", {"stage": stage, "status": "RECOVERED_FROM_DISK"})
+                        bledger["recovered_from_disk"] += 1
+                        bledger["stage_completed"][stage] = bledger["stage_completed"].get(stage, 0) + 1
 
-            # 1) Backfill active slots (items waiting on external review do NOT occupy local compute slots!)
-            waiting_on_review: set[str] = set()
+            # 1) Route everything; first GPU stage stays closed until ranked below.
+            cfg.gate = closed
+            events: dict[str, dict[str, Any]] = {}
             for aid in list(bledger["active_ids"]):
-                r = row_by_id.get(aid)
-                if not r:
-                    continue
-                fdir = state_dir / aid / r["version"]
-                if (fdir / "evidence.json").is_file() and not (fdir / "result.request.json").is_file() and not (fdir / "card.json").is_file():
-                    waiting_on_review.add(aid)
+                ev = route_one(aid)
+                if ev is not None and aid in bledger["active_ids"]:
+                    events[aid] = ev
 
+            # 2) Open probe slots for the best-evidenced ready ideas (rolling re-rank after scope).
             spent_gpuh = _compute_spent_gpuh(state_dir, row_by_id)
-            compute_busy = len([x for x in bledger["active_ids"] if x not in waiting_on_review])
-            while remaining_ids and compute_busy < max_active and spent_gpuh < batch_budget_gpuh:
+            gpu_busy = sum(ev.get("action") in ("WAIT_PROBE", "WAIT_CONFIRM") for ev in events.values())
+            ready = sorted((a for a, ev in events.items() if ev.get("action") == "READY_FOR_PROBE"),
+                           key=lambda a: batch.rank_key(work_of(a)))
+            if ready and spent_gpuh < batch_budget_gpuh:
+                allowed = set(ready[:max(0, max_active - gpu_busy)])
+                cfg.gate = lambda iid, data: iid in allowed  # noqa: E731
+                for aid in sorted(allowed, key=ready.index):
+                    ev = route_one(aid)
+                    if ev is not None and aid in bledger["active_ids"]:
+                        events[aid] = ev
+                cfg.gate = closed
+
+            # 3) Admit new ideas into the 0-GPU scope buffer.
+            # The 0-GPU buffer is twice the GPU slots, so the first probe goes to the best of several scoped ideas.
+            desk = sum(ev.get("action") in ("WAIT_SCOPE", "READY_FOR_PROBE") for ev in events.values())
+            while remaining_ids and desk < 2 * max_active and spent_gpuh < batch_budget_gpuh:
                 nxt = remaining_ids.pop(0)
                 bledger["active_ids"].append(nxt)
-                compute_busy += 1
-                progress_made = True
+                ev = route_one(nxt)
+                if ev is not None and nxt in bledger["active_ids"]:
+                    events[nxt] = ev
+                desk += 1
 
-            # 2) Route every active item via research_batch.route (non-blocking)
-            latest_events: dict[str, dict[str, Any]] = {}
-            for aid in list(bledger["active_ids"]):
-                row = row_by_id[aid]
-                # Only pass id/version/topic (+ pre-explore brief/plan if given) to explore router
-                explore_in = {k: row[k] for k in ("id", "version", "topic", "brief", "plan") if k in row}
-                try:
-                    ev = batch.route(explore_in, cfg)
-                    latest_events[aid] = ev
-                except Exception as exc:
-                    bledger["active_ids"].remove(aid)
-                    bledger["isolated_errors"].append({"id": aid, "version": row["version"], "error": str(exc)})
-                    progress_made = True
-                    continue
-
-                if "decision" in ev:
-                    fdir = state_dir / aid / row["version"]
-                    w_obj = json.loads((fdir / "work.json").read_text(encoding="utf-8")) if (fdir / "work.json").is_file() else {}
-                    atomic_write_text(fdir / "RESULT_CARD.md", render_result_card_md(ev, w_obj))
-                    bledger["active_ids"].remove(aid)
-                    if aid not in bledger["completed_ids"]:
-                        bledger["completed_ids"].append(aid)
-                    if retire:
-                        rc_ret = subprocess.run(
-                            [
-                                sys.executable, "-X", "utf8",
-                                str(ROOT / "scripts" / "offline_queue" / "wait_job_done.py"),
-                                "--retire-lane", retire[0], "--cid", retire[1],
-                            ],
-                            env={**child_env_base, "AUTO_RESEARCH_MODE": "explore"},
-                            capture_output=True, text=True, encoding="utf-8",
-                        ).returncode
-                        if rc_ret != 0:
-                            raise RuntimeError(f"retire lane failed rc={rc_ret}")
-                    progress_made = True
-
-            # 3) Consume stage requests (`<stage>.request.json`) with claim + crash reconciliation
-            for aid in list(bledger["active_ids"]):
+            # 4) Execute requests only with a real backend (sim or operator driver). Live agents read requests directly.
+            for aid in list(bledger["active_ids"]) if spawn_worker else []:
                 row = row_by_id[aid]
                 fdir = state_dir / aid / row["version"]
-                for stage in batch.FIELDS:
-                    req_p = fdir / f"{stage}.request.json"
-                    rec_p = fdir / f"{stage}.json"
+                for stage in batch.STAGES:
+                    req_p, rec_p = fdir / f"{stage}.request.json", fdir / f"{stage}.json"
                     if not req_p.is_file() or rec_p.is_file():
                         continue
                     req_obj = json.loads(req_p.read_text(encoding="utf-8"))
                     key = req_obj["key"]
-                    claim_p = fdir / f"{stage}.claim.json"
-                    sent_p = fdir / f"{stage}.sent"
-                    staged_p = fdir / f"{stage}.staged_receipt.json"
-
+                    claim_p, staged_p = fdir / f"{stage}.claim.json", fdir / f"{stage}.staged_receipt.json"
                     with queue._state_lock(fdir / f"{stage}.claim"):
                         if rec_p.is_file():
                             continue
-                        if claim_p.is_file() or sent_p.is_file():
-                            # Crash / restart reconciliation path: NEVER duplicate-dispatch paid work!
-                            if staged_p.is_file():
-                                staged_data = json.loads(staged_p.read_text(encoding="utf-8"))
-                                atomic_write_json(rec_p, staged_data)
-                                staged_p.unlink(missing_ok=True)
-                                bledger["recovered_from_disk"] += 1
-                                bledger["stage_completed"][stage] = bledger["stage_completed"].get(stage, 0) + 1
-                                progress_made = True
-                                continue
-                            claim_info = json.loads(claim_p.read_text(encoding="utf-8")) if claim_p.is_file() else {}
-                            if claim_info.get("status") == "TEMP_WAITING_AGENT":
-                                continue
+                        if claim_p.is_file():
+                            # Claimed before and no receipt: never re-dispatch paid work blindly.
+                            info = json.loads(claim_p.read_text(encoding="utf-8"))
                             bledger["active_ids"].remove(aid)
                             bledger["isolated_errors"].append({
-                                "id": aid,
-                                "version": row["version"],
-                                "stage": stage,
-                                "key": key,
-                                "error": f"EXECUTOR_FAILED_NO_RECEIPT (exit={claim_info.get('exit_code','?')}); blocked duplicate dispatch",
+                                "id": aid, "version": row["version"], "stage": stage, "key": key,
+                                "error": f"EXECUTOR_FAILED_NO_RECEIPT (exit={info.get('exit_code', '?')}); blocked duplicate dispatch",
                             })
-                            progress_made = True
                             break
-
-                        # First-time claim
-                        bledger["stage_entered"][stage] = bledger["stage_entered"].get(stage, 0) + 1
-                        prev_cnt = bledger["dispatch_counts"].get(key, 0)
-                        bledger["dispatch_counts"][key] = prev_cnt + 1
-                        if stage in PAID_STAGES:
-                            prev_paid = bledger["paid_dispatches"].get(key, 0)
-                            if prev_paid >= 1:
-                                bledger["duplicate_paid_dispatches"] += 1
-                            bledger["paid_dispatches"][key] = prev_paid + 1
-
-                        atomic_write_json(claim_p, {
-                            "key": key,
-                            "stage": stage,
-                            "claimed_by_pid": os.getpid(),
-                            "claimed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                            "status": "RUNNING",
-                        })
-                        atomic_write_text(sent_p, key)
-
-                    # Execute stage worker subprocess with isolated AUTO_RESEARCH_MODE=explore
-                    worker_cmd = [
-                        sys.executable, "-X", "utf8", str(Path(__file__).resolve()),
-                        "_worker", "--backend", backend, "--work-root", str(wroot),
-                    ]
+                        if stage in batch.PAID:
+                            prev = bledger["paid_dispatches"].get(key, 0)
+                            bledger["duplicate_paid_dispatches"] += prev >= 1
+                            bledger["paid_dispatches"][key] = prev + 1
+                        bledger["dispatch_counts"][key] = bledger["dispatch_counts"].get(key, 0) + 1
+                        atomic_write_json(claim_p, {"key": key, "stage": stage, "status": "RUNNING",
+                                                    "claimed_by_pid": os.getpid()})
+                    worker_cmd = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()),
+                                  "_worker", "--backend", backend, "--work-root", str(wroot)]
                     if sim_spec_path:
                         worker_cmd += ["--sim-spec", str(sim_spec_path)]
                     if live_driver:
                         worker_cmd += ["--live-driver", str(live_driver)]
-                    worker_input = dict(req_obj, staged_receipt_path=str(staged_p))
                     proc = subprocess.run(
-                        worker_cmd,
-                        input=json.dumps(worker_input, ensure_ascii=False),
-                        capture_output=True,
-                        text=True,
-                        encoding="utf-8",
+                        worker_cmd, input=json.dumps(dict(req_obj, staged_receipt_path=str(staged_p)), ensure_ascii=False),
+                        capture_output=True, text=True, encoding="utf-8",
                         env={**child_env_base, "AUTO_RESEARCH_MODE": "explore"},
                     )
                     if proc.returncode == 0:
-                        receipt_obj = json.loads(proc.stdout)
-                        atomic_write_json(rec_p, receipt_obj)
-                        atomic_write_json(claim_p, {
-                            "key": key, "stage": stage, "status": "DONE", "exit_code": 0,
-                        })
+                        # The driver answered this exact request; bind the receipt to its key.
+                        atomic_write_json(rec_p, dict(json.loads(proc.stdout), key=key))
+                        atomic_write_json(claim_p, {"key": key, "stage": stage, "status": "DONE", "exit_code": 0})
                         bledger["stage_completed"][stage] = bledger["stage_completed"].get(stage, 0) + 1
-                        progress_made = True
                     elif proc.returncode == 75:
-                        # Waiting for interactive agent in live mode; clear sent/claim to TEMP_WAITING_AGENT
-                        sent_p.unlink(missing_ok=True)
-                        claim_p.unlink(missing_ok=True)
+                        claim_p.unlink(missing_ok=True)  # driver not ready; request stays for the agent
                     else:
-                        atomic_write_json(claim_p, {
-                            "key": key,
-                            "stage": stage,
-                            "status": "FAILED",
-                            "exit_code": proc.returncode,
-                            "stderr": (proc.stderr or "")[:400],
-                        })
-                        progress_made = True
+                        atomic_write_json(claim_p, {"key": key, "stage": stage, "status": "FAILED",
+                                                    "exit_code": proc.returncode, "stderr": (proc.stderr or "")[:400]})
                         if proc.returncode == 99 and stop_after_ticks:
-                            # Simulated process crash mid-batch before reconciliation!
                             atomic_write_json(ledger_path, bledger)
                             return {"status": "SIMULATED_PROCESS_CRASH", "ticks": ticks, "ledger": bledger}
 
-            # 4) Dual-channel versioned review outbox & simulated/callback review resolution
+            # 5) Review outbox (one ticket per role and evidence version); the sim backend answers itself.
             rq_file = qdir / "review_queue.json"
             if rq_file.is_file():
-                rq_data = queue._read_reviews(rq_file)
                 outbox_dir = state_dir / "review_outbox"
-                for item_q in rq_data["items"]:
+                for item_q in queue._read_reviews(rq_file)["items"]:
                     if item_q["status"] != "PENDING":
                         continue
-                    iid_q = item_q["idea_id"]
-                    role_q = item_q["role"]
-                    ver_q = item_q["version"]
-                    hub_uid = _read_hub_uuid(qdir, role_q)
+                    iid_q, role_q, ver_q = item_q["idea_id"], item_q["role"], item_q["version"]
                     out_ticket = outbox_dir / f"{role_q}_{iid_q}_{ver_q[:16]}.json"
                     if not out_ticket.is_file():
                         atomic_write_json(out_ticket, {
-                            "idea_id": iid_q,
-                            "role": role_q,
-                            "evidence_version": ver_q,
-                            "target_hub_cid": hub_uid,
-                            "sanitized_evidence_path": str(Path(item_q.get("exp_dir", "")) / item_q.get("note", "evidence.json")),
-                            "dispatched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            "idea_id": iid_q, "role": role_q, "evidence_version": ver_q,
+                            "target_hub_cid": _read_hub_uuid(qdir, role_q),
+                            "evidence_path": str(Path(item_q.get("exp_dir", "")) / item_q.get("note", "evidence.json")),
+                            "deliver": ("PASS 前把 checks.json（含 evidence_version 与 reviewer）写入同目录"
+                                        if role_q == "controller" else "只审原始证据，给 PASS/HOLD/STOP"),
                         })
                         bledger["stage_entered"][role_q] = bledger["stage_entered"].get(role_q, 0) + 1
-
-                    if backend == "sim":
-                        idea_spec = sim_spec.get("ideas", {}).get(iid_q, {})
-                        # Optional test: inject a stale old-version PASS before resolving current version!
-                        stale_ver = idea_spec.get("inject_stale_pass_version")
-                        stale_tag = f"{iid_q}:{role_q}:{stale_ver}"
-                        if stale_ver and stale_tag not in bledger["late_review_tests_fired"]:
-                            bledger["late_review_tests_fired"].append(stale_tag)
-                            stale_proc = subprocess.run(
-                                [
-                                    sys.executable, "-X", "utf8",
-                                    str(ROOT / "scripts" / "offline_queue" / "wait_job_done.py"),
-                                    "--resolve-review", iid_q,
-                                    "--role", role_q,
-                                    "--evidence-version", str(stale_ver),
-                                    "--verdict", "PASS",
-                                    "--note", "late_old_version_reply",
-                                ],
-                                env={**child_env_base, "AUTO_RESEARCH_MODE": "explore"},
-                                capture_output=True, text=True, encoding="utf-8",
-                            )
-                            if stale_proc.returncode == 3:
-                                bledger["stale_reviews_blocked"] += 1
-
-                        verdict_map = idea_spec.get("review_verdicts", {})
-                        verdict_val = str(verdict_map.get(role_q, "PASS"))
-                        if verdict_val != "WAIT":
-                            res_proc = subprocess.run(
-                                [
-                                    sys.executable, "-X", "utf8",
-                                    str(ROOT / "scripts" / "offline_queue" / "wait_job_done.py"),
-                                    "--resolve-review", iid_q,
-                                    "--role", role_q,
-                                    "--evidence-version", ver_q,
-                                    "--verdict", verdict_val,
-                                    "--note", f"verified_{role_q}_{ver_q[:12]}",
-                                ],
-                                env={**child_env_base, "AUTO_RESEARCH_MODE": "explore"},
-                                capture_output=True, text=True, encoding="utf-8",
-                            )
-                            if res_proc.returncode == 0:
-                                bledger["stage_completed"][role_q] = bledger["stage_completed"].get(role_q, 0) + 1
-                                progress_made = True
+                    if backend != "sim":
+                        continue
+                    idea_spec = sim_spec.get("ideas", {}).get(iid_q, {})
+                    stale_ver = idea_spec.get("inject_stale_pass_version")
+                    stale_tag = f"{iid_q}:{role_q}:{stale_ver}"
+                    if stale_ver and stale_tag not in bledger["late_review_tests_fired"]:
+                        bledger["late_review_tests_fired"].append(stale_tag)
+                        with redirect_stdout(io.StringIO()):
+                            rc = queue.manage_review_queue("resolve", iid_q, role_q, version=str(stale_ver),
+                                                           verdict="PASS", note="late_old_version_reply")
+                        bledger["stale_reviews_blocked"] += rc == 3
+                    verdict_val = str(idea_spec.get("review_verdicts", {}).get(role_q, "PASS"))
+                    if verdict_val == "WAIT":
+                        continue
+                    if role_q == "controller" and verdict_val == "PASS" and iid_q in row_by_id:
+                        vdir = state_dir / iid_q / row_by_id[iid_q]["version"]
+                        checks = _build_sim_stage_artifacts_and_receipt("checks", work_of(iid_q), idea_spec, wroot)
+                        atomic_write_json(vdir / "checks.json", dict(checks, evidence_version=ver_q,
+                                                                    reviewer=_read_hub_uuid(qdir, "controller")))
+                    with redirect_stdout(io.StringIO()):
+                        rc = queue.manage_review_queue("resolve", iid_q, role_q, version=ver_q,
+                                                       verdict=verdict_val, note=f"verified_{role_q}_{ver_q[:12]}")
+                    if rc == 0:
+                        bledger["stage_completed"][role_q] = bledger["stage_completed"].get(role_q, 0) + 1
 
             atomic_write_json(ledger_path, bledger)
             if stop_after_ticks and ticks >= stop_after_ticks:
                 break
             if not bledger["active_ids"] and not remaining_ids:
                 break
-            if not progress_made:
+            if json.dumps(bledger, sort_keys=True) == before_state and not any(
+                    (state_dir / a / row_by_id[a]["version"] / f"{s}.json").is_file() and
+                    events.get(a, {}).get("action") == "WAIT_" + s.upper()
+                    for a in bledger["active_ids"] for s in batch.STAGES):
                 break
 
     # Build final 1-screen summary
@@ -1258,6 +1197,28 @@ def write_selected_candidates(
     return {"grants": grant_records, "delivered": delivered}
 
 
+_BRIEF_HEAD = (
+    "# {iid}@{ver} · {stage}\n"
+    "- 请求：`{req}`（item 是已冻结的输入；hints 是最相近的已淘汰课题及死因，先看）\n"
+    "- 交付：UTF-8 无 BOM 原子写 `{rec}`，必须带 `\"key\": \"{key}\"`；写完即退出\n"
+)
+STAGE_BRIEF = {
+    "scope": _BRIEF_HEAD + (
+        "- 只做 0-GPU 立项：`ledger_cli.py lessons --query`、双路查重（`batch_novelty_fetch.py`）、找最强近邻与平凡基线\n"
+        "- 回执 `brief`（loss/prior/gap/baseline/falsifier/covered，可加 crowding=近 12 个月直接近邻数，未查写 null）"
+        "与 `plan`（experiment=experiments/<dir>、axis、unit、target、minimum、guard、split、cost_cap、stop，统计题加 statistical）\n"
+        "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
+    "probe": _BRIEF_HEAD + (
+        "- 先跑 Stage-0a（Oracle + 2 个对口强基线，`tier1_harness.evaluate_gate0_probe`），再同 seed 跑 Ours+1 消融\n"
+        "- 探针不过：只交 `probe`，不开 Tier-1。过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
+    "confirm": _BRIEF_HEAD + (
+        "- 只在留出集跑确认实验（Tier-2），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
+        "- headline 必须与 audit_manifest.json 同名主项一致\n"),
+}
+WRITE_BRIEF = _BRIEF_HEAD + (
+    "- 写作范围 `{stage}` 已获用户授权。先读 docs/PAPER_WRITING_AND_SEALING_GUIDE.md，只做所托范围\n")
+
+
 def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[str, Any]:
     """Emit self-contained per-idea subagent briefs (`Model="inherit"`, TypeName="self") to prevent O(N^2) single-window bloat."""
     state_dir = state_dir.resolve()
@@ -1273,7 +1234,7 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[st
             for vdir in sorted(idir.iterdir()):
                 if not vdir.is_dir() or (vdir / "card.json").is_file():
                     continue
-                for stage in (*batch.FIELDS, "outline", "draft", "revise"):
+                for stage in (*batch.STAGES, "outline", "draft", "revise"):
                     req_p = vdir / f"{stage}.request.json"
                     rec_p = vdir / f"{stage}.json"
                     if not req_p.is_file() or rec_p.is_file():
@@ -1281,19 +1242,9 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[st
                     req_obj = json.loads(req_p.read_text(encoding="utf-8"))
                     iid = idir.name
                     ver = vdir.name
-                    mode_req = "write" if stage in ("outline", "draft", "revise") else "explore"
                     brief_md = briefs_dir / f"{iid}_{ver}_{stage}.md"
-                    prompt_txt = (
-                        f"# 单题隔离执行简报 · {iid}@{ver} [{stage}]\n"
-                        f"- 派发方式：`invoke_subagent(TypeName=\"self\", Model=\"inherit\", Role=\"{iid} {stage} Executor\", Prompt=<本简报>)`（严禁降级模型）\n"
-                        f"- 请求文件：`{req_p}`（幂等 key=`{req_obj.get('key')}`）\n"
-                        f"- 交付目标：完成后以无 BOM UTF-8 原子写入回执 `{rec_p}` 并立即退出释放子代理上下文\n"
-                        f"- 省 Token 三件套：\n"
-                        f"  1) 查函数签名跑 `python -X utf8 experiments/common/tier1_harness.py --api`（禁整读 >30KB 工具源码）；\n"
-                        f"  2) Gate-0 探针直接复用 `experiments/common/stage0_3d_runners.py`（仅写 50-100 行核心机制）；\n"
-                        f"  3) 远端上卡收果单命令跑 `AUTO_RESEARCH_MODE={mode_req} python -X utf8 C:\\Users\\33539\\Desktop\\auto\\offline-queue\\run_remote_experiment.py ...`。\n"
-                    )
-                    atomic_write_text(brief_md, prompt_txt)
+                    atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
+                        iid=iid, ver=ver, stage=stage, req=req_p, rec=rec_p, key=req_obj.get("key")))
                     actions.append({
                         "type": "SUBAGENT_STAGE",
                         "id": iid,

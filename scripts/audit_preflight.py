@@ -446,13 +446,17 @@ def check_manifest(idir: Path, r: Report, required: bool):
 
 
 # ---------------------------------------------------------------- novelty_audit_log.json (G14/G15/G18/G40) & public data (G38)
-G38_FIELDS = ("source_arxiv_id", "source_table_or_fig", "extracted_metric_col",
-              "is_authors_primary_method", "n_real_provenance", "n_real",
-              "n_proxy_rollouts", "omitted_sibling_cols", "truth_group")
+# Core provenance: where each number comes from. Missing it is an ERROR once a manuscript depends on the dir.
+G38_CORE = ("source_arxiv_id", "source_table_or_fig", "extracted_metric_col",
+            "is_authors_primary_method", "n_real_provenance")
+# Counting fields: needed for significance / independent counts. WARN here; the router blocks them for
+# the final card and for writing (research_batch.preflight(final=True)).
+G38_COUNTS = ("n_real", "n_proxy_rollouts", "omitted_sibling_cols", "truth_group")
+G38_FIELDS = G38_CORE + G38_COUNTS
 
 
 def _panels(node, path="$", inherited=None):
-    """Only explicit table defaults propagate. Never borrow from a sibling."""
+    """A parent's own keys and explicit defaults propagate to its rows. Never borrow from a sibling."""
     if isinstance(node, list):
         if not node:
             raise ValueError(f"{path}: empty panels")
@@ -468,6 +472,8 @@ def _panels(node, path="$", inherited=None):
             defaults.update(node["defaults"])
         children = [k for k in ("tables", "panels", "rows", "tasks") if k in node]
         if children:
+            defaults.update({k: v for k, v in node.items()
+                             if k not in children and k not in ("defaults", "description", "note")})
             for k in children:
                 group = node[k]
                 if isinstance(group, dict):
@@ -491,7 +497,7 @@ def _panels(node, path="$", inherited=None):
         raise ValueError(f"{path}: expected panel object")
 
 
-def check_public_data_provenance(idir: Path, r: Report):
+def check_public_data_provenance(idir: Path, r: Report, strict: bool = False):
     groups, vectors, by_group = {}, {}, {}
     for js in sorted((idir / "data_public").rglob("*.json")):
         try:
@@ -516,22 +522,31 @@ def check_public_data_provenance(idir: Path, r: Report):
                         ok = bool(re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?", v))
                 if not ok:
                     bad.append(field)
+            # A non-primary column that is not marked use=diagnostic is a usage problem, not missing provenance.
+            secondary = "is_authors_primary_method" in bad and type(row.get("is_authors_primary_method")) is bool
+            core = [f for f in bad if f in G38_CORE and not (secondary and f == "is_authors_primary_method")]
+            if core:
+                (r.e if strict else r.w)("G38", f"{loc} missing/invalid provenance {','.join(core)}")
+            if secondary:
+                r.w("G38", f"{loc} non-primary column must set use=diagnostic")
+            counts = [f for f in bad if f not in G38_CORE]
+            if counts:
+                r.w("G38", f"{loc} missing/invalid counts {','.join(counts)}")
             if bad:
-                r.e("G38", f"{loc} missing/invalid {','.join(bad)}")
                 continue
             group = row["truth_group"]
             identity = (row["source_arxiv_id"], row["n_real"])
             if groups.setdefault(group, identity) != identity:
-                r.e("G39", f"{loc} inconsistent truth_group {group}")
+                r.w("G39", f"{loc} inconsistent truth_group {group}")
             if "truth_vector" in row:
                 vec = row["truth_vector"]
                 if not isinstance(vec, list) or not vec or not all(
                         type(x) in (int, float) and math.isfinite(x) for x in vec):
-                    r.e("G39", f"{loc} invalid truth_vector")
+                    r.w("G39", f"{loc} invalid truth_vector")
                 elif by_group.setdefault(group, tuple(vec)) != tuple(vec):
-                    r.e("G39", f"{loc} different truth vectors within {group}")
+                    r.w("G39", f"{loc} different truth vectors within {group}")
                 elif vectors.setdefault(tuple(vec), group) != group:
-                    r.e("G39", f"{loc} identical truth_vector split across groups")
+                    r.w("G39", f"{loc} identical truth_vector split across groups")
     if groups:
         r.i(f"G39 distinct declared truth groups={len(groups)}")
 
@@ -621,7 +636,7 @@ def audit_dir(idir: Path, strict: bool) -> Report:
         check_manuscript(md, r)
     check_code(idir, r)
     check_shell_wrappers(idir, r)
-    check_public_data_provenance(idir, r)
+    check_public_data_provenance(idir, r, strict=bool(mdirs))
     check_results(idir, r, [md / "main.tex" for md in mdirs if (md / "main.tex").exists()])
     check_manifest(idir, r, required=strict or bool(mdirs))
     check_novelty(

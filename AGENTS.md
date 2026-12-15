@@ -1,6 +1,6 @@
 # Auto-Research v4.2
 > 每轮先 `Set-Location c:\Users\33539\Desktop\auto\auto-research`。详见 `docs/AGENTS_FULL_REFERENCE.md`、`docs/RED_TEAM_AUDIT_GATES.md`。
-> **按 `docs/BATCH.md` 路由（`scripts/research_consumer.py` 消费回执 + `research_batch.py` 门禁状态机）**。限定调研或来件审核只读。批量探索逐题交卡自动补位并出一屏汇总；仅用户明确点名课题及范围才由 `write-selected` 自动绑版本哈希写作（可批量授权）。
+> **按 `docs/BATCH.md` 路由（`scripts/research_consumer.py` 编排 + `research_batch.py` 门禁状态机）**。限定调研或来件审核只读。批量探索每题 3 个工作请求（立项 → 探针+Tier-1 → 确认）+ 2 道审稿（初审在 Tier-2 前、总控在 Tier-2 后），逐题交卡自动补位并出一屏汇总；仅用户明确点名课题及范围才由 `write-selected` 自动绑版本哈希写作（可批量授权）。研究阶段不读写作指南。
 
 ## 1. 投递矩阵、选题硬禁令与禁用基准
 - **顶会矩阵**：① **`ICML 2027`**（`01-14`/`01-22`）：同届 Position 硬配额 **1 篇**（原候选 `BENCH-01⊕04` 已自 `sealed_vault` 解封退回 `L3_REWORK`［PR#5 双路盲审 `NO_GO P0=2`］）；`W2-14` 已 `L0_FALSIFIED`，`W2-07` 转 `SALVAGE_TO_ROBOTICS`；② **`RSS 2027`** & **`IROS 2027`**（物理接触、闭环控制与机器人系统主力出口）。`G1–G41` 跨会强制；撤稿 `VLA-06/VLA-02/CA-01` 禁复燃；**禁引未证实 `FALS-31`**，负结果升 `FALS` 前必过 `G20` 排雷，**禁删生成 JSON 的 `.py` 源码（`G35`）**。
@@ -8,9 +8,9 @@
 - **基准上下限（禁 `RoboDojo` `G22`）**：**下限禁手搓玩具 XML**；**默认自驱 `≤2` 套公开 3D 基准**（1主力+1跨套件：`ManiSkill3/RoboMimic/MetaWorld-MT50/LIBERO-10·Pro·Plus·CF/RLBench/RoboTwin/SimplerEnv/CALVIN`；**`>2` 套重装列为通关前报用户拍板可选项**）。
 
 ## 2. 全自动永动闭环、淘汰墓碑避坑与 Gate-0 3D 强基线探针
-1. **自动探索（薄窗编排 + 单题子代理隔离）**用 `scripts/research_consumer.py run-batch`（底层调 `research_batch.py explore`，仅探索子进程设 `AUTO_RESEARCH_MODE=explore`；顶层窗仅做薄编排，按 `next-actions` 每题派独立 `self` 子代理 `Model="inherit"` 执行以阻断跨题上下文滚雪球）。先 `wait_job_done.py --enroll-lane <NVx> --cid <id> --track "..."`，查 `ledger_cli.py lessons` 去重，自驱 register→探针→Tier-1→初审→总控→Tier-2→交卡。队列与动态读 `early_auditor_id.txt/lead_controller_id.txt` 双通道送审并用，登记/结单同绑 `--role` 与 `--evidence-version`。两审未过禁升 Tier-2，等待或单题失败时自动并行推进下一题，证伪 stop。玩具仅否决。
+1. **自动探索（薄窗编排 + 单题子代理隔离）**用 `scripts/research_consumer.py run-batch`（仅探索子进程设 `AUTO_RESEARCH_MODE=explore`；顶层窗只做薄编排，按 `next-actions` 每个请求派一个独立子代理，回执带请求 `key`）。先 `wait_job_done.py --enroll-lane <NVx> --cid <id> --track "..."`。每题：**立项**（0-GPU，`scope.request.json` 附最相近 L0 墓碑与死因；查 `lessons`、双路查重、最强近邻与平凡基线，交 brief+plan）→ **探针+Tier-1**（Gate-0 不过只交 probe 就停）→ **初审**（只看确认前证据，决定是否花 Tier-2）→ **确认**（Tier-2 留出）→ **总控**（审实际结果，PASS 前写 `checks.json`，含 `evidence_version` 与 `reviewer`）→ 交卡。初审/总控动态读 `early_auditor_id.txt/lead_controller_id.txt`，登记/结单同绑 `--role` 与 `--evidence-version`。等审或单题失败不占 GPU 槽，自动推进下一题；立项完成的候选按证据完整度与近期直接近邻数排序后才派第一个 GPU 请求。玩具仅否决。
 2. **写 `run_tier1.py` 前必过两段式 3D 探针（=Fig.1 前置，禁塞 >4 臂慢跑）**：**Stage-0a** 独立 `probe_seeds`（与 `holdout_seeds` 互斥防 `G5`；禁2核本机）先仅测 **`标称/Oracle + 2 对口钢人`**（3-4臂 `≤20m`；RL/控制训至 `3-LR SAC/GRU-PPO/Blind-DR/PID·EKF` 平台期，动作头必测 `DSAL 2612.14443 + Hermite/二阶滤波`），调 `tier1_harness.evaluate_gate0_probe(...)`（**`0.0~1.0` 小数**！）须 `oracle_sr ≥ 0.60` 且缺口 `≥ 0.15`（或违约/效率 `≥ 2–3×`），未过立停；**Stage-0b** 同 seed 跑 `Ours + 1 消融` 双净胜（`≥+5.0 pp` 或 `≥2×`）再扩 8-10 臂×多 seeds。
-3. **上卡前 10s 三项硬断言**：① `tier1_harness.assert_zero_t0_leakage(obs_by_regime, atol=1e-6)`（禁 $t=0$ 沉降/穿透/微偏移泄密）；② `tier1_harness.assert_arm_parity(arm_configs)`（严校 `action_dim/obs_dim/max_steps/action_limit/control_hz` 五键一致，**禁给基线锁轴/降频/设虚拟障碍** `G8`）；③ `python -X utf8 scripts/audit_preflight.py --strict experiments/<dir>` **`0 ERROR` 且 `G5/G6/G8/G34 WARN` 清零**。
+3. **上卡前 10s 三项硬断言**：① `tier1_harness.assert_zero_t0_leakage(obs_by_regime, atol=1e-6)`（禁 $t=0$ 沉降/穿透/微偏移泄密）；② `tier1_harness.assert_arm_parity(arm_configs)`（严校 `action_dim/obs_dim/max_steps/action_limit/control_hz` 五键一致，**禁给基线锁轴/降频/设虚拟障碍** `G8`）；③ 预检由路由器在每次付费请求前自动跑 `audit_preflight --strict`（`0 ERROR` 且 `G5/G6/G8/G14/G34 WARN` 清零；同输入同文件当天只跑一次，证据一变自动重跑；交卡与写作时 `data_public` 的 `G38/G39` 也必须清零），执行代理无需另跑或自报。
 
 ## 3. 全池 GPU 无差别满载、三级可负担算力硬标尺与公平红线
 - **全池单卡与三级算力标尺**：`l40s-1`(48G `/workspace/auto_queue`，`gymnasium` 加 `PYTHONPATH=/root/gpufree-data/pydeps`)、`4090_first_use`(`qianlei-1`, 5090 32G)、`qianlei-2`(5090 32G)、`4090-A~E`(24G)、`5090-A`、`Colab Pro+` 空闲拉满（`l40s-1` `pending≥1` 速分流；优先 `VectorEnv`+大 Batch）。**单卡 `FP32` 标尺（禁DDP/玩具/百卡画饼）**：**Stage-0 `≤0.75 GPUh` → Tier-1 `2–6 GPUh` → 全篇 `12–36 GPUh`（封顶 `48 GPUh`，`10M–100M` 真视觉闭环；通关前多榜经批准可扩）**。
@@ -26,8 +26,8 @@
 
 ## 5. 六把省 Token 与多代理安全快刀（全对话硬禁令）
 1. **刀 ① 禁盲轮询 `schedule` + 紧凑巡检 + 原子发号**：执行线**禁挂周期 `schedule`**（仅仓库总管留唯一 30m `--full-patrol --compact`，`>600KB` 换薄窗）；统一调 `python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py`：入队 `--alloc-l40s-slot <slug>`；秒查 `--l40s-status`（75s 缓存，`WaitMsBeforeAsync: 10000`）；监听 `--l40s-job` / `--ssh-host` / `--colab-wait`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`）。
-2. **刀 ② 单命令上卡收果 + `WaitMsBeforeAsync=10000` + 备胎重叠**：`≤10s` 短命令必设 `WaitMsBeforeAsync: 10000`；远端实验优先调 `offline-queue\run_remote_experiment.py` 一条后台命令串联 `preflight→上传→nohup→client.py start→等待→拉回+finish→--summarize`（未完**禁轮询 `manage_task(status)`**）；等 `>25m` 作业时用 0-GPU 备妥下一题查重+Stage-0a。
+2. **刀 ② 单命令上卡收果 + `WaitMsBeforeAsync=10000` + 备胎重叠**：`≤10s` 短命令必设 `WaitMsBeforeAsync: 10000`；远端 `>10s` 命令 `nohup <cmd> > <log> 2>&1 & echo PID=$!` 脱钩（未完**禁轮询 `manage_task(status)`**）；等 `>25m` 作业时用 0-GPU 备妥下一题查重+Stage-0a。
 3. **刀 ③ 四表 CLI + 墓碑查询 + Git 安全**：建实验目录当天必跑 `ledger_cli.py register`（查活题 `status --active`、**查死题墓碑 `lessons`**、解封 `update --unseal`、止损 `stop`，保 `unregistered_dirs=0`）；**禁直读/手改 120KB 四大台账**；共享树查态用 `git status -uno`，**禁 `git add -A / git stash / git reset --hard / git checkout -- .`**，仅 `git add -- <files>`。
-4. **刀 ④ 禁重写/禁整读大源码 + 3D 探针底座**：已存 `>5 KB` 文件**禁 `write_file(Overwrite=true)`，必用 `edit_file`**；查函数签名与 Schema 跑 `tier1_harness.py --api`（**禁 `read_file` 整读 `>30KB` 工具源码**）；3D 探针优先复用 `stage0_3d_runners.py`（`>15 KB` 实验必 `import tier1_harness`）；读 `>15 KB` JSON 用 `--summarize <path>`。
+4. **刀 ④ 禁重写/禁整读大源码 + 3D 探针底座**：已存 `>5 KB` 文件**禁 `write_file(Overwrite=true)`，必用 `edit_file`**；查函数签名与 Schema 跑 `tier1_harness.py --api`（**禁 `read_file` 整读 `>30KB` 工具源码**）；`>15 KB` 实验必 `import tier1_harness`；读 `>15 KB` JSON 用 `--summarize <path>`。
 5. **刀 ⑤ 0-Token 预取组装**：查重跑 `batch_novelty_fetch.py` 产 `digest.md` 并用 `--build-audit-log -` 落盘，禁手写文献 JSON 脚本，禁降级子代理。
 6. **刀 ⑥ 禁广播/空回执、积压逐单即时回复 + 同回合并行**：规则变更静默写 `AGENTS.md`（非抢修**禁群发 `send_message`**），收单向通知直接执行**禁回“收到”**；**审查/总控遇多单积压严禁攒批等全完，必须处理完 1 单当回合立即 `send_message` 回复 1 单 + `--resolve-review` 防阻塞**；无依赖多工具同回合并行。

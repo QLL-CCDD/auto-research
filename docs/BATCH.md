@@ -19,10 +19,8 @@ python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratc
 python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch
 python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batch --ideas CAND-01,CAND-02 --scope draft
 
-# 省 Token 配套入口（0-Token API 速查 / 3D 探针骨架 / 8 轮压 1 轮远端派单 / 紧凑巡检）
+# 省 Token 配套入口（0-Token API 速查 / 紧凑巡检）
 python -X utf8 experiments/common/tier1_harness.py --api
-python -X utf8 experiments/common/stage0_3d_runners.py --self-test
-AUTO_RESEARCH_MODE=explore python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script <run.py> --remote-json out.json --node auto --task "<ID>_stage0"
 python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact
 ~~~
 （影子运行或模拟回放可设环境变量 `AUTO_RESEARCH_QUEUE_DIR` 或传 `--queue-dir` 完全隔离生产 `offline-queue`。）
@@ -43,10 +41,10 @@ python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact
 
 由已有探索线根据受托任务建立每题输入，也可带上已核查的 `brief` 与 `plan`。只给 ID 时，执行 Agent 从当前探索上下文或已登记课题读取任务。新题应先写清方向与近邻，禁止让代理凭 ID 猜实验。
 
-1. 默认文件模式在 `--state/ID/version/` 留下每个待办的 `<stage>.request.json`。本地执行器按 `key` 去重，完成后用 UTF-8 无 BOM 临时文件加原子替换交付同目录 `<stage>.json`。若回执已存在，禁止重做。请求保留用于追溯。状态目录必须由可信执行器独占写入，不能指向收到的附件目录。
+1. 默认文件模式在 `--state/ID/version/` 留下每个待办的 `<stage>.request.json`（stage 只有 `scope`、`probe`、`confirm` 三种）。本地执行器按 `key` 去重，完成后用 UTF-8 无 BOM 临时文件加原子替换交付同目录 `<stage>.json`，**回执必须原样带回请求的 `key`**，否则路由器拒收（防止旧版本或别的请求的回执被误收）。若回执已存在，禁止重做。live 模式没有 `--live-driver` 时 `run-batch` 不起 worker 子进程，只留请求给 `next-actions` 派出的子代理。请求保留用于追溯。状态目录必须由可信执行器独占写入，不能指向收到的附件目录。
 2. 已有可信 Python 适配器可以使用 `--worker /path/adapter.py`。路由器用当前 Python 直接调用一次，标准输入是 `{action,key,item}`，标准输出为该阶段唯一 JSON 对象，日志用 stderr。长作业优先文件模式。直接模式同步等待，`--timeout` 默认 3600 秒。发出前写 `.sent`，中断后保守待核，查原作业并补交回执，不能盲目重跑或切换适配器。没有通用训练命令，实验配置与执行仍由各方向的 Agent 负责。
 3. `--follow-sec` 只检查尚未完成的本地状态，事件变化才输出，不消耗新的模型调用。缺评论时先处理下一行。未设置时处理一轮，等回调再执行。多窗口共享同一状态路径与同一队列。需跨机器接入时不要依赖跨主机文件锁，指定单机作为派单端。
-4. 初审与总控分别消费 `--list-reviews` 的当期记录。自动登记成功后仍按原双通道规则通知动态指定的审查人，逐件回复，不能依赖聊天通知作为唯一回执。初审先看原始证据，避免读取作者自评。独立复核从已有证据实践上验证主张，核实强基线、来源、配置，反查最差臂。不能只回一个 PASS。
+4. 初审在 Tier-2 之前，只看 `evidence.json`（确认前证据），决定是否花确认预算。总控在 Tier-2 之后，审 `evidence_result.json`（含实际结果），PASS 前把独立复核写到同目录 `checks.json`（`independent/fair/replayed/novel/holdout/objection/report`，外加 `evidence_version` 与 `reviewer`；若配置了 `lead_controller_id.txt`，`reviewer` 必须与之相同）。执行代理不能代填。初审与总控分别消费 `--list-reviews` 的当期记录。自动登记成功后仍按原双通道规则通知动态指定的审查人，逐件回复，不能依赖聊天通知作为唯一回执。初审先看原始证据，避免读取作者自评。独立复核从已有证据实践上验证主张，核实强基线、来源、配置，反查最差臂。不能只回一个 PASS。
 5. 只在受托探索的子进程中设置 `AUTO_RESEARCH_MODE=explore`，禁止全局常驻。该变量保护台账写入、分配槽位、登记和结单、GPU 队列 add、Colab 执行与 L40S 包装器。独立审核人的结单进程也使用该范围。已启动的 daemon 不重启。生成适配器调用时显式传递范围，远端 SSH 不会自动继承。只读查询、预取查重和 peer 检索不需写作权限。
 
 ~~~bash
@@ -56,18 +54,19 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 队列中 HASH 取自该阶段 `evidence_version`。同一角色同一版本重试不加单。重审需新版本，同题同角色旧单标记 SUPERSEDED，迟到回复返回 3。无版本的历史待审记录需核实后重新按版本登记。损坏返回 4，停写保留原件。核对 `review_queue.backup.json` 和最近回执后以 `--restore-reviews` 恢复，健康队列禁止回滚。备份与主件之间若发生崩溃，须先核对最后一单。
 
-## 六个研究阶段的回执
+## 三个工作请求与两道审稿
 
-使用 `tests/test_research_pipeline.py` 中的 `fixture()` 查看完整合成数据。只读审核可直接输入同结构，探索入口不导入已完成的实验字段。以下数值成本都用同一单位，默认 GPUh。
+使用 `tests/test_research_pipeline.py` 中的 `fixture()`/`receipts()` 查看完整合成数据。只读审核可直接输入同结构，探索入口不导入已完成的实验字段。以下数值成本都用同一单位，默认 GPUh。
 
-|阶段|必须从证据提取的字段|
-|---|---|
-|brief|loss、prior、gap、baseline、falsifier、covered。执行双路查重及墓碑核对。covered=true 停止，缺证暂挂|
-|plan|experiment 为仓库相对路径 experiments/目录，axis、unit、target、minimum、guard、split、cost_cap、stop、preflight_ok、preflight_log。统计评测加 statistical=true。入账并冻结后才发探针。效果统一为越大越好的净改善|
-|probe|inputs 填 `evaluate_gate0_probe` 的真实入参，包含 probe_state_ids、holdout_state_ids。用相同算法对规范化初始状态逐个取指纹，不能填 seed 别名。duel_passed 和 source 指向同预算双净胜实证|
-|pilot|passed、source、cost（累计）、confirm_cost_cap（确认上限）。统计题另附 g37 的完整回执。通过后初审、总控串联。确认预算不足即 HOLD|
-|result|headline 指向清单中唯一同名主项，estimate、ci（差值区间）、source、worst、guard_ok、cost（累计）。配对成功率统一输出 pp，其他效果用同单位单项。最终卡片与清单复算值对应|
-|checks|独立审核人提供 independent、fair、replayed、novel、holdout、report、objection。refuted=true 表示有效反例。区间跨界时，仅一项试验可改判才给 one_test 对象，含 test、cost_cap、if_pass、if_fail。只推荐，不自动反复补测|
+|步骤|谁做|回执字段|停止条件|
+|---|---|---|---|
+|`scope` 立项（0 GPU）|执行子代理。请求里的 `hints` 列出最相近的 L0 墓碑及死因|`brief`：loss、prior、gap、baseline、falsifier、covered，可选 crowding（近 12 个月同任务同约束同机制的直接近邻数，未查写 null）。`plan`：experiment（experiments/目录）、axis、unit、target、minimum、guard、split、cost_cap、stop，统计题加 statistical|covered=true 只交 brief；缺证 HOLD|
+|`probe` 探针+Tier-1|执行子代理|`probe`：inputs（`evaluate_gate0_probe` 真实入参，含 probe/holdout 初态指纹）、duel_passed、source。探针过了才跑 Tier-1 并交 `pilot`：passed、source、cost、confirm_cost_cap，统计题附 g37 完整回执|探针不过只交 probe，判 STOP|
+|初审|外部初审 hub|队列 verdict|非 PASS 即止，不花 Tier-2|
+|`confirm` 确认|执行子代理|`result`：headline（清单唯一同名主项）、estimate、ci、source、worst、guard_ok、cost（累计）|—|
+|总控|外部总控 hub|`checks.json` + 队列 verdict|refuted、缺复核或身份不符不出 WRITE_CANDIDATE|
+
+路由器在第一次 GPU 请求（probe）和 confirm 之前各跑一次严格预检，同输入同文件当天只跑一次，实验目录任何文件变化都会重跑；交卡和写作前再跑最终预检（含 `data_public` 的 G38/G39）。批处理时立项可以先做一批（0 GPU 缓冲为 GPU 槽位的两倍），GPU 槽位按证据完整度、近期直接近邻数、证伪成本排序后才派第一个 probe，已在跑的不抢占。
 
 写作范围和审稿范围分开。全文 `run_p_accept_gate.py evaluate` 还需在对应子进程设置 `AUTO_RESEARCH_MODE=write` 并传 `--authorize-evaluate ID@稿件SHA256`，ID 取清单 idea_id，旧清单无此字段时用目录名。相同输入及配置复用合规回执。写作任务使用结果卡 token，全文评审使用实际稿件内容哈希。两者都不证明用户身份，必须由可信调度端核对实际委托。
 

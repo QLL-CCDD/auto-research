@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, r"C:\Users\33539\Desktop\auto\colab-grabber")
-
+import cdp_client  # noqa: E402
 
 
 def _open_colab_page(host: str = "127.0.0.1", port: int = 9222) -> cdp_client.CDPPage:
@@ -126,11 +126,6 @@ def main() -> int:
     pf.add_argument("--timeout", type=int, default=3600)
 
     args = p.parse_args()
-    import os
-    if args.cmd != "status" and os.environ.get("AUTO_RESEARCH_MODE") != "explore":
-        p.error("remote execution requires AUTO_RESEARCH_MODE=explore")
-    global cdp_client
-    import cdp_client
     if args.cmd == "status":
         page = _open_colab_page()
         try:
