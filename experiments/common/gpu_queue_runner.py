@@ -236,6 +236,8 @@ def main() -> None:
     p_add.add_argument("--replace", action="store_true")
 
     args = ap.parse_args()
+    if args.action == "add" and os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+        ap.error("new jobs require AUTO_RESEARCH_MODE=explore")
     store = QueueStore(Path(args.work_dir))
 
     if args.action == "daemon":

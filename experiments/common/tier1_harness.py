@@ -252,17 +252,52 @@ def verify_g37_twin_positive_control(
     crn_rho: float = 0.0,
     pass_raw_submatrices: bool = False,
     seed: int = 202737,
+    *,
+    bad_order: list[int] | None = None,
+    min_power: float = 0.80,
 ) -> dict[str, Any]:
+    """Fixed-budget twin check. Optional predeclared policy permutation tests power.
+
+    Intervals are marginal 95% exact binomial intervals over simulation draws,
+    conditional on the input panel. A skipped draw is not a successful detection.
     """
-    执行门禁 G37 双侧有限样本 / 切半孪生完美代理正对照校准（源自 PR #5 BENCH-04 P0-1 教训，同时供评测审计与安全证书/POMDP 校准支线复用）：
-      - 模式 1 (`raw_trials_matrix` 形状 `(K, M)`): 在真实二值/标量试次矩阵上随机置换并无重叠切分为
-        `proxy_half` (`n_proxy` 列) 与 `real_half` (`n_real` 列)，作为同分布无偏孪生完美代理正对照；
-      - 模式 2 (`p_true` 形状 `(K,)`): 按真实有限双侧预算 `(n_real, n_proxy)` 独立（或按 `crn_rho in [0,1)` 配对初始帧）
-        抽样双样本二项均值；严禁传入单侧 `n_proxy = inf`！
-      - `reject_null_fn(proxy_obs, real_obs) -> bool`: 被测统计判决规则/安全证书违约判据（返回 True 表示判为“代理失效 / 显著违约”）。
-      - 放行标准：无偏孪生正对照上的实测误拒率 `empirical_false_reject_rate <= max_allowed`
-        （默认 `alpha + max(0.015, 2.58 * sqrt(alpha*(1-alpha)/valid_reps))`，例如 `alpha=2.5%, n_reps=1000` 时 `<= 4.0%`）。
-    """
+    from scipy.stats import binomtest
+
+    if type(n_reps) is not int or n_reps < 1 or not 0 < min_power <= 1:
+        raise ValueError("G37 invalid budget or power")
+    allowed = 0.04 if max_type1_rate is None else float(max_type1_rate)
+    if not 0 < allowed < 1:
+        raise ValueError("G37 invalid fixed ceiling")
+
+    def interval(hits, total):
+        if not total:
+            return [0., 1.]
+        ci = binomtest(hits, total).proportion_ci(method="exact")
+        return [float(ci.low), float(ci.high)]
+
+    bad_hits = 0
+    k = len(raw_trials_matrix if raw_trials_matrix is not None else p_true) if (
+        raw_trials_matrix is not None or p_true is not None) else 0
+    if bad_order is not None and (any(type(x) is not int for x in bad_order)
+                                  or sorted(bad_order) != list(range(k))
+                                  or list(bad_order) == list(range(k))):
+        raise ValueError("G37 bad_order must be a non-identity permutation")
+
+    def check_draw(px, real):
+        nonlocal false_rejects, valid_reps, bad_hits
+        if np.std(px.mean(axis=1) if px.ndim == 2 else px) == 0 or np.std(
+                real.mean(axis=1) if real.ndim == 2 else real) == 0:
+            return
+        valid_reps += 1
+        def rejected(a, b):
+            value = reject_null_fn(a.copy(), b.copy())
+            if not isinstance(value, (bool, np.bool_)):
+                raise ValueError("G37 decision must be boolean")
+            return int(value)
+        false_rejects += rejected(px, real)
+        if bad_order is not None:
+            bad_hits += rejected(px[list(bad_order)], real)
+
     if (raw_trials_matrix is None) == (p_true is None):
         raise ValueError("G37: must provide exactly one of `raw_trials_matrix` (split-half twin) or `p_true` (parametric finite two-sample)")
     if not (0.0 < float(alpha) < 1.0):
@@ -278,9 +313,15 @@ def verify_g37_twin_positive_control(
         mat = np.asarray(raw_trials_matrix, dtype=np.float64)
         if mat.ndim != 2 or mat.shape[0] < 2 or mat.shape[1] < 2:
             raise ValueError(f"G37 split-half requires 2D matrix (K>=2, M>=2), got shape={mat.shape}")
+        if not np.isfinite(mat).all() or crn_rho:
+            raise ValueError("G37 raw trials must be finite and use their observed dependence")
         _, m_cols = mat.shape
-        nr = int(n_real) if np.ndim(n_real) == 0 else int(np.min(n_real))
-        np_ = int(n_proxy) if (n_proxy is not None and np.ndim(n_proxy) == 0) else (int(np.min(n_proxy)) if n_proxy is not None else nr)
+        if np.ndim(n_real) or np.ndim(n_proxy):
+            raise ValueError("G37 split-half requires scalar budgets")
+        nr = int(n_real)
+        np_ = int(n_proxy) if n_proxy is not None else nr
+        if nr != n_real or (n_proxy is not None and np_ != n_proxy):
+            raise ValueError("G37 noninteger budget")
         if nr < 1 or np_ < 1 or (nr + np_) > m_cols:
             raise ValueError(f"G37 split-half requires 1 <= n_real({nr}) + n_proxy({np_}) <= M({m_cols}) for disjoint twin halves")
         mode = "split_half_empirical_twin"
@@ -290,15 +331,15 @@ def verify_g37_twin_positive_control(
             sub_r = mat[:, perm[np_ : np_ + nr]]
             p_arg = sub_p if pass_raw_submatrices else sub_p.mean(axis=1)
             r_arg = sub_r if pass_raw_submatrices else sub_r.mean(axis=1)
-            if not pass_raw_submatrices and (np.std(p_arg) == 0.0 or np.std(r_arg) == 0.0):
-                continue
-            valid_reps += 1
-            if bool(reject_null_fn(p_arg, r_arg)):
-                false_rejects += 1
+            check_draw(p_arg, r_arg)
         nr_meta: Any = nr
         np_meta: Any = np_
     else:
-        pt = np.clip(np.asarray(p_true, dtype=np.float64), 0.0, 1.0)
+        pt = np.asarray(p_true, dtype=np.float64)
+        if not np.all((pt >= 0.) & (pt <= 1.)):
+            raise ValueError("G37 probabilities outside [0,1]")
+        if bad_order is not None and np.array_equal(pt, pt[list(bad_order)]):
+            raise ValueError("G37 permutation leaves all probabilities unchanged")
         if pt.ndim != 1 or pt.size < 2:
             raise ValueError(f"G37 parametric mode requires 1D p_true with K>=2, got shape={pt.shape}")
         k_len = pt.size
@@ -312,6 +353,8 @@ def verify_g37_twin_positive_control(
             raise ValueError("G37 violation: non-finite n_real or n_proxy (single-sided N_proxy=inf null is strictly banned)")
         if np.any(nr_arr < 1) or np.any(np_arr < 1):
             raise ValueError("G37: n_real and n_proxy must be >= 1")
+        if np.any(nr_arr % 1) or np.any(np_arr % 1):
+            raise ValueError("G37 noninteger budget")
         nr_i = nr_arr.astype(np.int64)
         np_i = np_arr.astype(np.int64)
         mode = "parametric_two_sample_crn" if crn_rho > 0.0 else "parametric_two_sample_indep"
@@ -335,21 +378,35 @@ def verify_g37_twin_positive_control(
                         p_hits += int(rng.binomial(int(np_i[idx] - m_shared), pt[idx]))
                     real_est[idx] = r_hits / float(nr_i[idx])
                     prox_est[idx] = p_hits / float(np_i[idx])
-            if np.std(real_est) == 0.0 or np.std(prox_est) == 0.0:
-                continue
-            valid_reps += 1
-            if bool(reject_null_fn(prox_est, real_est)):
-                false_rejects += 1
+            check_draw(prox_est, real_est)
         nr_meta = int(nr_i[0]) if np.all(nr_i == nr_i[0]) else nr_i.tolist()
         np_meta = int(np_i[0]) if np.all(np_i == np_i[0]) else np_i.tolist()
 
-    if valid_reps == 0:
-        raise RuntimeError("G37: 0 valid non-degenerate replications in positive control")
-    emp_rate = false_rejects / float(valid_reps)
-    binom_tol = max(0.015, 2.58 * math.sqrt(float(alpha) * (1.0 - float(alpha)) / float(valid_reps)))
-    allowed = float(max_type1_rate) if max_type1_rate is not None else min(1.0, float(alpha) + binom_tol)
-    passed = emp_rate <= allowed
+    all_ci = interval(false_rejects, n_reps)
+    valid_ci = interval(false_rejects, valid_reps)
+    # Require both estimands to clear the cap. A flat panel cannot pass.
+    if max(valid_ci[0], all_ci[0]) > allowed:
+        calibration = "EXCEEDED"
+    elif max(valid_ci[1], all_ci[1]) <= allowed:
+        calibration = "WITHIN_TESTED_RANGE"
+    else:
+        calibration = "INSUFFICIENT"
+    power_ci = interval(bad_hits, n_reps) if bad_order is not None else None
+    power_ok = power_ci is not None and power_ci[0] >= min_power
     return {
+        "calibration": calibration,
+        "false_rejects": false_rejects,
+        "degenerate_reps": n_reps - valid_reps,
+        "all_draw_rate": false_rejects / n_reps,
+        "all_draw_ci95": all_ci,
+        "conditional_ci95": valid_ci,
+        "bad_order": bad_order,
+        "bad_hits": bad_hits if power_ci else None,
+        "bad_power": bad_hits / n_reps if power_ci else None,
+        "bad_power_ci95": power_ci,
+        "min_power": min_power,
+        "power_ok": power_ok,
+        "g37_release_ok": calibration == "WITHIN_TESTED_RANGE" and power_ok,
         "mode": mode,
         "n_reps": int(n_reps),
         "valid_reps": int(valid_reps),
@@ -357,9 +414,9 @@ def verify_g37_twin_positive_control(
         "n_proxy": np_meta,
         "crn_rho": float(crn_rho),
         "nominal_alpha": float(alpha),
-        "max_allowed_type1": round(allowed, 4),
-        "empirical_false_reject_rate": round(emp_rate, 4),
-        "g37_twin_positive_control_ok": bool(passed),
+        "max_allowed_type1": allowed,
+        "empirical_false_reject_rate": false_rejects / valid_reps if valid_reps else None,
+        "g37_twin_positive_control_ok": calibration == "WITHIN_TESTED_RANGE",
     }
 
 
@@ -547,6 +604,7 @@ def write_audit_manifest(
     headline = {
         "name": f"{ours}_vs_{ref}",
         "benchmark": benchmark_name,
+        "unit": "pct",
         "baseline_sr": ref_info["sr_pct"],
         "method_sr": ours_info["sr_pct"],
         "n": ours_info["n"],
@@ -642,10 +700,27 @@ def evaluate_gate0_probe(
     alt_metric_ratio: float | None = None,
     min_alt_ratio: float = 2.0,
     out_json_path: str | Path | None = None,
+    *,
+    probe_state_ids: list[str] | None = None,
+    holdout_state_ids: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Gate-0 现象先行与 3D 强基线天花板探针标准化门禁校验（防地板死区、防无余量假痛点、防探针/正式种子重叠）。"""
-    if not baseline_srs:
-        raise ValueError("evaluate_gate0_probe 必须提供至少 1 个满配强基线实测结果")
+    """Verify distinct physical initial states as well as distinct RNG seeds."""
+    if any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.number))
+           for v in (oracle_or_nominal_sr, *baseline_srs.values())):
+        raise ValueError("Gate-0 expects numeric rates")
+    if len(baseline_srs) < 2 or len({x.strip().casefold() for x in baseline_srs if x.strip()}) < 2:
+        raise ValueError("Gate-0 requires at least two distinct strong baselines")
+    states = []
+    for seeds, ids in ((probe_seeds, probe_state_ids), (tier1_holdout_seeds, holdout_state_ids)):
+        if not isinstance(seeds, (list, tuple)) or not seeds or any(type(s) is not int for s in seeds) or len(set(seeds)) != len(seeds):
+            raise ValueError("Gate-0 requires nonempty unique seeds per split")
+        if not isinstance(ids, (list, tuple)) or not ids or len(ids) != len(seeds) or any(not isinstance(x, str) or not x.strip() for x in ids):
+            raise ValueError("Gate-0 requires one initial state fingerprint per seed")
+        states.extend(x.strip() for x in ids)
+    if len(set(states)) != len(states):
+        raise ValueError("Gate-0 initial state repeated within or across splits")
+    if alt_metric_ratio is not None and not math.isfinite(alt_metric_ratio):
+        raise ValueError("Gate-0 invalid ratio")
     if not (0.0 <= float(oracle_or_nominal_sr) <= 1.0) or any(not (0.0 <= float(v) <= 1.0) for v in baseline_srs.values()):
         raise ValueError("evaluate_gate0_probe 的成功率参数必须使用 [0.0, 1.0] 比例量纲（例如 0.65 而非 65.0）")
     overlap_seeds = sorted(set(probe_seeds) & set(tier1_holdout_seeds))
@@ -678,6 +753,8 @@ def evaluate_gate0_probe(
         "all_baselines_sr": {k: round(float(v), 4) for k, v in baseline_srs.items()},
         "probe_seeds": list(probe_seeds),
         "tier1_holdout_seeds": list(tier1_holdout_seeds),
+        "probe_state_ids": probe_state_ids,
+        "holdout_state_ids": holdout_state_ids,
         "seed_isolation_verified": True,
     }
     if out_json_path:
@@ -736,7 +813,8 @@ def _self_test() -> int:
         "baseline_sac": {"action_dim": 7, "obs_dim": 24, "max_steps": 200, "control_hz": 20},
     })
     assert par_chk["arm_parity_verified"]
-    g0_chk = evaluate_gate0_probe(0.82, {"sac_3lr": 0.50, "gru_ppo": 0.54, "pid_steelman": 0.48}, [0], [101, 202, 303])
+    g0_chk = evaluate_gate0_probe(0.82, {"sac_3lr": 0.50, "gru_ppo": 0.54, "pid_steelman": 0.48}, [0], [101, 202, 303],
+                                 probe_state_ids=["a"], holdout_state_ids=["b", "c", "d"])
     assert g0_chk["gate0_passed"] and g0_chk["verdict"] == "PASS_GATE0_GO_SINGLE_SEED_DUEL"
 
     # G37 self-test: 1) calibrated two-sample test passes; 2) uncalibrated one-sided Nu=inf test fails on split-half twin!
@@ -752,7 +830,13 @@ def _self_test() -> int:
         n_reps=200,
         alpha=0.025,
     )
-    assert g37_good["g37_twin_positive_control_ok"], f"Expected calibrated G37 to pass: {g37_good}"
+    assert g37_good["calibration"] == "INSUFFICIENT", g37_good
+    g37_good = verify_g37_twin_positive_control(
+        reject_null_fn=lambda px, rl: bool(np.max(np.abs(px - rl) / np.maximum(se_2samp, 1e-6)) > 3.20),
+        raw_trials_matrix=raw_mat, n_real=16, n_proxy=16, n_reps=2000,
+        bad_order=list(reversed(range(16))),
+    )
+    assert g37_good["g37_release_ok"], g37_good
     g37_bad = verify_g37_twin_positive_control(
         reject_null_fn=lambda px, rl: bool(np.max(np.abs(px - rl) / np.maximum(se_1sided_bug, 1e-6)) > 2.65),
         p_true=p_panel,

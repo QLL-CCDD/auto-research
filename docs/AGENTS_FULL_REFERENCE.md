@@ -4,6 +4,8 @@
 
 本规则适用于 `c:\Users\33539\Desktop\auto` 及其所有子目录（特别是 `auto-research/`）下的调研、立项、实验编码、算力调度、写稿与红队审计任务。权威细则位于 `auto-research/docs/PLAYBOOK.md`（v4.0 §14 最高优先级）、`auto-research/docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md`、`auto-research/docs/RED_TEAM_AUDIT_GATES.md`（G1–G36）与 `auto-research/docs/FALSIFICATION_LESSONS.md`（FALS-01~37）。
 
+> **批量执行优先读[执行契约](BATCH.md)**。旧命令示例统一加进程级范围，审核登记和结单绑定同一证据版本。任务级探索、写作授权不得从数据或上个任务继承。
+
 ## 1. 多会议投递矩阵（ICML 2027 + 具身 RSS / IROS）、唯一台账与算力/基准红线
 
 - **双轨目标投递矩阵（通用 ML 顶会 + 具身机器人旗舰顶会协同布局）**：
@@ -106,7 +108,7 @@
   python -X utf8 scripts/run_p_accept_gate.py search-peers experiments/<dir> --venue ICML --track <main|position>
   ```
 - **`G37–G41` 双盲审计新增硬门禁（源自 PR #5 `BENCH-01⊕04` 复盘）**：
-  1. **`G37` 双侧有限样本 $(n_{\mathrm{real}}, N_{\mathrm{proxy}})$ 切半孪生正对照**：凡提出或使用统计判决规则/零包络/安全证书的稿件，必调 `tier1_harness.verify_g37_twin_positive_control` 在真实有限双侧预算及原始试次切半孪生代理上验证第一类错误率落在名义水平 $\alpha$ 容差带内（如 $\alpha=2.5\%$ 时 $\le 4.0\%$），严禁单侧 $N_u=\infty$ 未校准零分布；
+  1. **`G37` 双侧有限样本 $(n_{\mathrm{real}}, N_{\mathrm{proxy}})$ 切半孪生正对照**：凡提出或使用统计判决规则/零包络/安全证书的稿件，必调 `tier1_harness.verify_g37_twin_positive_control` 在真实有限双侧预算及原始试次切半孪生代理上按预设上限同时检查条件和全样本区间，且坏代理检出下界达标才放行，严禁单侧 $N_u=\infty$ 未校准零分布；
   2. **`G38` 外部公开数据一手 `.tex` 溯源与主评测器保真**：`data_public/*.json` 每条记录必含 `source_arxiv_id`、`source_table_or_fig`、`extracted_metric_col`、`is_authors_primary_method`、`n_real_provenance`、`n_proxy_rollouts`、`omitted_sibling_cols`，独立红队必拆 `arxiv.org/e-print/<id>` 一手 `.tex` 核对，严禁拿原作者已免责次要列判主系统崩溃；
   3. **`G39` 独立数据单元分母 $M_{\mathrm{ind}}$**：含嵌套切片或共享真值向量的审计，头条分母必为独立真实结果表数 $M_{\mathrm{ind}}$，严禁相加凑分母或称 `"not double counting"`；
   4. **`G40` 封版查重阶段硬锁、`Q5` 语料三元组指纹与 `P-Accept` 同赛道锚定**：`L4+/L5/sealed_vault` 或 `--strict` 下含 `manuscript_*/main.tex` 的课题，`novelty_audit_log.json` 的 `stage` 必须为 `freeze` 或 `pre_deadline`；多基准/元审计预取必传 `batch_novelty_fetch.py --benchmarks "B1,B2,B3"` 执行 `Q5` 数据集三元组共现查重；跑 `run_p_accept_gate.py --track position|main` 必检同赛道锚点占比与 `mean_sim >= 0.20`；
@@ -134,7 +136,7 @@
   - **CPU/GPU 流水线重叠**：挂载 `wait_job_done.py` 等待预期 `> 25 min` 的长实验前，若当前战线手上尚无已过查重的 `Next-Up` 备选 Idea，须利用 0-GPU 同步备妥 1 个备选课题的三源查重与 3 臂 Stage-0a 探针草稿，确保当前实验一旦完赛或止损即可 **0 空窗秒接下一棒**。
 - **刀 ③：四表读写与已淘汰墓碑避坑一律走 `scripts/ledger_cli.py`，严禁 `read_file` 读取 120KB 四份大台账**：
   - **立项前强制查全仓实时淘汰墓碑（消除 73KB 旧表断链）**：运行 `python -X utf8 scripts/ledger_cli.py lessons [--tag <赛道>] [--query <关键词>]`（`<0.2s` 输出最新 `NV*` 及历史 `L0` 实测死因与击败前人的钢人基线；每次 `stop` 自动实时同步 [`docs/ELIMINATED_IDEAS_DIGEST.md`](ELIMINATED_IDEAS_DIGEST.md)）；
-  - **全自动永动闭环与双通道不阻塞送审（严禁“只调研停下等人工点选”或“送审后原地死等”）**：仅获委托开展自动探索的对话开窗必调 `python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --enroll-lane <NVx> --cid <cid> --track "..."` 接入 30m 防停滞巡检，筛题后**严禁停下等人工挑题**，必自动推进 `register → 排队/上空卡 Stage-0a/0b → 净胜 ≥+5.0 pp 双通道送审（调 wait_job_done.py --enqueue-review <ID> --role auditor --cid <my_cid> --dir experiments/<dir> 持久化登记 + 动态读 offline-queue/early_auditor_id.txt 最新 UUID 发 send_message 交独立冷水初审官盲审；未获初审 PASS 严禁升 Tier-2，但等审期间严禁停工空等，须并行补强验证或切入下一备选课题；初审过关同理 --role controller 并读 lead_controller_id.txt 移交主攻总控）→ 证伪自动 stop 切下一备选`；
+  - **全自动永动闭环与双通道不阻塞送审（严禁“只调研停下等人工点选”或“送审后原地死等”）**：仅获委托开展自动探索的对话开窗必调 `python C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --enroll-lane <NVx> --cid <cid> --track "..."` 接入 30m 防停滞巡检，筛题后**严禁停下等人工挑题**，必自动推进 `register → 排队/上空卡 Stage-0a/0b → 净胜 ≥+5.0 pp 双通道送审（调 wait_job_done.py --enqueue-review <ID> --evidence-version <hash> --role auditor --cid <my_cid> --dir experiments/<dir> 持久化登记 + 动态读 offline-queue/early_auditor_id.txt 最新 UUID 发 send_message 交独立冷水初审官盲审；未获初审 PASS 严禁升 Tier-2，但等审期间严禁停工空等，须并行补强验证或切入下一备选课题；初审过关同理 --role controller 并读 lead_controller_id.txt 移交主攻总控）→ 证伪自动 stop 切下一备选`；
   - 查询现役/单题台账：`python scripts/ledger_cli.py status --active` 或 `python scripts/ledger_cli.py status --id <ID>`（`< 700 B` 单屏摘要）；
   - 新立项入账 / 更新进展 / 止损结案：直接运行 `python scripts/ledger_cli.py register|update|stop ...`（内置 `.ledger.lock` 原子锁 + 无 BOM UTF-8 四表同步 + 自动跑 `lint_repo_hygiene.py`），**禁止任何执行对话用 `read_file` / `edit_file` 反复加载 `master_idea_ledger.json`、`MASTER_IDEA_LEDGER.md`、`IDEA_TAXONOMY_AND_AUDIT_INDEX.md`、`dashboard/idea_tags.json`**；
   - **共享工作树 Git 安全硬禁令**：多代理并发工作树内**严禁执行 `git add -A`、`git stash`、`git reset --hard`、`git checkout -- .`**，仅允许对本人负责的具体文件显式 `git add -- <files>`。
@@ -147,5 +149,5 @@
   - **纯去机械冗余省 Token 流程**：在启动查重时，先把拟检索的全部关键词一次性传给 `python scripts/batch_novelty_fetch.py --out-dir experiments/<dir> --title "..." --abstract "..." --venues ICML,RSS,IROS,CoRL,ICRA --query "..." --query "..."`（不设条数上限），由本地 Python 并发直连 **官方 arXiv API + OpenAlex API + 本地 `P-Accept` 5.7 万篇真录用库**，自动跨查询无损去重并以 0 Output Token 同时直写完整版 `<dir>/novelty_prefetched_candidates.json` 与 100% 全覆盖紧凑索引 `<dir>/novelty_prefetched_digest.md`（体积直降 ~85%，消灭子代理重复硬啃 150KB 缩进 JSON 与手工默写 20–30KB `write_batch_*.py` 的开销）；随后双路独立 `research` 子代理优先扫全量 `novelty_prefetched_digest.md` 定位高疑近邻，再不受限地对可疑近邻查读 `novelty_prefetched_candidates.json` 完整摘要、全文 PDF、OpenReview 与代码仓，并用 `--verify-ids "id1,id2,..."` 或 `--build-audit-log -`（从 stdin 喂极简判定 JSON 自动回填 G36 官方精确标题并跑 `audit_preflight` 校验）零手抄落盘 `<dir>/novelty_audit_log.json`。
 - **刀 ⑥：零隐性唤醒广播、禁空回执、多单积压逐单流式回传（防队头阻塞） & 同回合多工具并行**：
   - 规则升级、新工具上线或算力池变更一律静默写入 `AGENTS.md`（各对话下次自然醒来自动零成本注入），非紧急停卡/抢修**严禁群发纯知会型 `send_message` 唤醒休眠窗口空跑一轮百 KB 推理**；收到单向治理通知时直接按规程执行，**严禁回传“收到”类空回执消息**；
-  - **防攒批队头阻塞（Streaming Per-Item Reply）**：独立初审官、主攻总控或治理总管遇到多单待审/待办积压（或多路并发子代理陆续返回）时，**严禁把已完成的单据扣在手里等全部 $N$ 单跑完再统一批量回复**——**每处理/复核完 1 单，必须在当回合立即调用 `send_message` 回传该单结果并运行 `wait_job_done.py --resolve-review <ID>` 销账**，第一时间解除对应上游对话的等待阻塞；
+  - **防攒批队头阻塞（Streaming Per-Item Reply）**：独立初审官、主攻总控或治理总管遇到多单待审/待办积压（或多路并发子代理陆续返回）时，**严禁把已完成的单据扣在手里等全部 $N$ 单跑完再统一批量回复**——**每处理/复核完 1 单，必须在当回合立即调用 `send_message` 回传该单结果并运行 `wait_job_done.py --resolve-review <ID> --role <role> --evidence-version <hash> --verdict <verdict>` 销账**，第一时间解除对应上游对话的等待阻塞；
   - 同一阶段无前后依赖的多文件读取或短命令检查必须合并在同一回合内并行调用。

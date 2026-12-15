@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -46,7 +47,8 @@ SATURATED_PP = 85.0
 NOVELTY_MAX_AGE_DAYS = 14
 NOVELTY_MIN_SEARCHERS = 2
 NOVELTY_MIN_QUERIES = 10
-VALUE_TOL = 0.06  # pp tolerance when recomputing manifest numbers from JSON
+UNIT_BOUNDS = {"pct": (0, 100), "fraction": (0, 1), "pp": (-100, 100),
+               "count": (0, math.inf), "correlation": (-1, 1), "scalar": (-math.inf, math.inf)}
 
 PDF_FORBIDDEN = [
     (r"\bPending\b", "placeholder 'Pending'"),
@@ -339,6 +341,61 @@ def check_results(idir: Path, r: Report, tex_paths: list[Path]):
 
 
 # ---------------------------------------------------------------- audit_manifest.json (G24, G25, G20, G6)
+def _metric_unit(key):
+    field = key.split(".")[-1]
+    if field.endswith("_pct"):
+        return "pct"
+    if field.endswith("_pp"):
+        return "pp"
+    if field in ("r", "rho", "tau") or field.startswith(("rho_", "tau_")):
+        return "correlation"
+    if field in ("exact_asymptotic_limit", "observed_mean_per_task_tau", "median"):
+        return "scalar"
+    if field.startswith("units_rejecting_") or field.isupper():
+        return "count"
+    return None
+
+
+def _check_headline(h):
+    keys = h.get("json_keys")
+    path = (ROOT / h["json_path"]).resolve()
+    path.relative_to(ROOT.resolve())
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    roles = [k for k in ("baseline", "method") if k + "_sr" in h]
+    if not roles or not isinstance(keys, dict):
+        raise ValueError("missing declared metric or json_keys")
+    units = h.get("json_units", {})
+    unit = h.get("unit")
+    seen = set()
+    for role in roles:
+        key = keys.get(role)
+        if not isinstance(key, str) or not key.strip() or key in seen:
+            raise ValueError(f"missing or reused json_keys.{role}")
+        seen.add(key)
+        val, declared = dotget(raw, key), h[role + "_sr"]
+        inferred = _metric_unit(key)
+        source_unit = units.get(role, inferred)
+        if any(piece.startswith("-") and piece[1:].isdigit() for piece in key.split(".")):
+            raise ValueError("negative array index")
+        if role not in units and not inferred:
+            raise ValueError(f"{role} needs an explicit json_units entry for {key}")
+        unit = unit or source_unit
+        if unit not in UNIT_BOUNDS or source_unit != unit or (inferred and inferred != unit):
+            raise ValueError(f"{role} unit mismatch or unknown: {unit}/{source_unit}/{inferred}")
+        low, high = UNIT_BOUNDS[unit]
+        for v in (val, declared):
+            if type(v) not in (int, float) or not math.isfinite(v) or not low <= v <= high:
+                raise ValueError(f"{role} invalid {unit}: {v!r}")
+            if unit == "count" and int(v) != v:
+                raise ValueError(f"{role} fractional count")
+        tol = {"pct": 0.005, "pp": 0.005, "count": 0}.get(unit, 0.00005)
+        if abs(val - declared) > tol:
+            raise ValueError(f"declared {role}_sr={declared} but {key}={val} {unit}")
+    if len(roles) == 2 and unit not in ("pct", "fraction"):
+        raise ValueError("paired SR requires pct or fraction")
+    return unit
+
+
 def check_manifest(idir: Path, r: Report, required: bool):
     mp = idir / "audit_manifest.json"
     if not mp.exists():
@@ -349,32 +406,33 @@ def check_manifest(idir: Path, r: Report, required: bool):
     except Exception as ex:
         r.e("G24", f"{rel(mp)} unreadable: {ex}")
         return
+    if not isinstance(m, dict):
+        r.e("G1", f"{rel(mp)} expected manifest object")
+        return
     if m.get("kl_reduction_mode") == "mean":
         r.e("G20", f"{rel(mp)} kl_reduction_mode == 'mean'")
     if m.get("deterministic_seed_invariance_verified") is False:
         r.e("G6", f"{rel(mp)} deterministic_seed_invariance_verified == false")
-    for h in m.get("headlines", []):
+    if not isinstance(m.get("headlines"), list):
+        r.e("G1", f"{rel(mp)} missing headlines list")
+        return
+    for h in m["headlines"]:
+        if not isinstance(h, dict):
+            r.e("G1", f"{rel(mp)} invalid headline")
+            continue
         name = h.get("name", "?")
         b, x = h.get("baseline_sr"), h.get("method_sr")
         if "robodojo" in str(h.get("benchmark", "")).lower():
             r.e("G22", f"{rel(mp)} headline '{name}' uses RoboDojo (banned)")
-        # recompute from JSON — booleans in the manifest are claims, numbers must be reproducible
-        jp, keys = h.get("json_path"), h.get("json_keys", {})
-        if jp and keys:
-            try:
-                d = json.loads((ROOT / jp).read_text(encoding="utf-8"))
-                for role, declared in (("baseline", b), ("method", x)):
-                    if role in keys:
-                        val = float(dotget(d, keys[role]))
-                        if declared is not None and abs(val - float(declared)) > VALUE_TOL:
-                            r.e("G1", f"{rel(mp)} '{name}': declared {role}_sr={declared} but {jp}:{keys[role]} = {val}")
-            except Exception as ex:
-                r.e("G1", f"{rel(mp)} '{name}': cannot recompute from {jp} ({ex})")
-        else:
-            r.w("G1", f"{rel(mp)} '{name}': no json_path/json_keys — number not machine-verifiable")
+        try:
+            unit = _check_headline(h)
+        except (OSError, KeyError, IndexError, ValueError, TypeError, AttributeError, OverflowError) as ex:
+            r.e("G1", f"{rel(mp)} '{name}': cannot verify ({ex})")
+            continue
         if b is None or x is None:
             continue
-        b, x = float(b), float(x)
+        if unit == "fraction":
+            b, x = 100 * b, 100 * x
         explosive = (x - b >= EXPLOSIVE_DELTA_PP) or (b > 0 and x / b >= EXPLOSIVE_RATIO) or (b < WEAK_BASELINE_PP)
         if explosive and not (h.get("explosive_gain_cleared") and str(h.get("explosive_gain_checklist_note", "")).strip()):
             r.e("G24", f"{rel(mp)} '{name}': EXPLOSIVE_GAIN_HOLD ({b:.1f}% -> {x:.1f}%) — run the 7-step checklist and record it")
@@ -388,21 +446,94 @@ def check_manifest(idir: Path, r: Report, required: bool):
 
 
 # ---------------------------------------------------------------- novelty_audit_log.json (G14/G15/G18/G40) & public data (G38)
-G38_REQUIRED_PROVENANCE_KEYS = ("source_arxiv_id", "is_authors_primary_method", "n_real_provenance")
+G38_FIELDS = ("source_arxiv_id", "source_table_or_fig", "extracted_metric_col",
+              "is_authors_primary_method", "n_real_provenance", "n_real",
+              "n_proxy_rollouts", "omitted_sibling_cols", "truth_group")
+
+
+def _panels(node, path="$", inherited=None):
+    """Only explicit table defaults propagate. Never borrow from a sibling."""
+    if isinstance(node, list):
+        if not node:
+            raise ValueError(f"{path}: empty panels")
+        for i, child in enumerate(node):
+            yield from _panels(child, f"{path}[{i}]", inherited)
+    elif isinstance(node, dict):
+        if not node:
+            raise ValueError(f"{path}: empty panel")
+        defaults = dict(inherited or {})
+        if "defaults" in node:
+            if not isinstance(node["defaults"], dict):
+                raise ValueError(f"{path}: invalid defaults")
+            defaults.update(node["defaults"])
+        children = [k for k in ("tables", "panels", "rows", "tasks") if k in node]
+        if children:
+            for k in children:
+                group = node[k]
+                if isinstance(group, dict):
+                    if not group:
+                        raise ValueError(f"{path}.{k}: empty")
+                    for name, child in group.items():
+                        yield from _panels(child, f"{path}.{k}.{name}", defaults)
+                else:
+                    yield from _panels(group, f"{path}.{k}", defaults)
+        elif path == "$" and not any(k in node for k in G38_FIELDS):
+            rows = [(k, v) for k, v in node.items() if k not in ("defaults", "description", "note")]
+            if not rows:
+                raise ValueError("no panels")
+            for name, child in rows:
+                yield from _panels(child, f"{path}.{name}", defaults)
+        else:
+            if not (set(node) - {"defaults"}):
+                raise ValueError(f"{path}: missing panel")
+            yield path, {**defaults, **node}
+    else:
+        raise ValueError(f"{path}: expected panel object")
 
 
 def check_public_data_provenance(idir: Path, r: Report):
-    dp_dir = idir / "data_public"
-    if not dp_dir.is_dir():
-        return
-    for js in sorted(dp_dir.rglob("*.json")):
-        txt = js.read_text(encoding="utf-8", errors="replace")
-        missing = [k for k in G38_REQUIRED_PROVENANCE_KEYS if f'"{k}"' not in txt]
-        if missing:
-            r.w(
-                "G38",
-                f"{rel(js)} lacks primary-source provenance keys {missing} — verify against official arXiv e-print .tex and disclose non-primary metrics",
-            )
+    groups, vectors, by_group = {}, {}, {}
+    for js in sorted((idir / "data_public").rglob("*.json")):
+        try:
+            rows = list(_panels(json.loads(js.read_text(encoding="utf-8"))))
+        except (ValueError, OSError) as exc:
+            r.e("G38", f"{rel(js)} {exc}")
+            continue
+        for key, row in rows:
+            loc = f"{rel(js)}:{key}"
+            bad = []
+            for field in G38_FIELDS:
+                v = row.get(field)
+                if field in ("n_real", "n_proxy_rollouts"):
+                    ok = type(v) is int and v > 0
+                elif field == "is_authors_primary_method":
+                    ok = type(v) is bool and (v or row.get("use") == "diagnostic")
+                elif field == "omitted_sibling_cols":
+                    ok = isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v)
+                else:
+                    ok = isinstance(v, str) and v.strip().lower() not in ("", "unknown", "?", "n/a")
+                    if ok and field == "source_arxiv_id":
+                        ok = bool(re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?", v))
+                if not ok:
+                    bad.append(field)
+            if bad:
+                r.e("G38", f"{loc} missing/invalid {','.join(bad)}")
+                continue
+            group = row["truth_group"]
+            identity = (row["source_arxiv_id"], row["n_real"])
+            if groups.setdefault(group, identity) != identity:
+                r.e("G39", f"{loc} inconsistent truth_group {group}")
+            if "truth_vector" in row:
+                vec = row["truth_vector"]
+                if not isinstance(vec, list) or not vec or not all(
+                        type(x) in (int, float) and math.isfinite(x) for x in vec):
+                    r.e("G39", f"{loc} invalid truth_vector")
+                elif by_group.setdefault(group, tuple(vec)) != tuple(vec):
+                    r.e("G39", f"{loc} different truth vectors within {group}")
+                elif vectors.setdefault(tuple(vec), group) != group:
+                    r.e("G39", f"{loc} identical truth_vector split across groups")
+    if groups:
+        r.i(f"G39 distinct declared truth groups={len(groups)}")
 
 
 def _ledger_freeze_lock_reason(idir: Path) -> str:

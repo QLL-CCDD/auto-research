@@ -14,6 +14,7 @@ Capabilities:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -265,8 +266,7 @@ def cmd_evaluate(args: argparse.Namespace, exe: Path, extra: list[str]) -> int:
         if pf.returncode != 0:
             print(
                 "\n[G31 BLOCKED] audit_preflight.py reported forensic ERRORs. "
-                "Fix all paper-vs-code/JSON errors first (G1-G30) before running P-Accept blind peer ranking "
-                "(or pass --skip-preflight ONLY for diagnostic dry runs).",
+                "Fix all paper-vs-code/JSON errors first (G1-G30) before running P-Accept blind peer ranking.",
                 file=sys.stderr,
             )
             return 1
@@ -299,11 +299,22 @@ def cmd_evaluate(args: argparse.Namespace, exe: Path, extra: list[str]) -> int:
         str(out_pdf),
         *extra,
     ]
-    rc = subprocess.call(cmd, env=env)
-    if rc != 0:
-        return rc
-
+    # Include the manuscript, track and evaluation protocol in the cache key.
+    eval_key = hashlib.sha256(json.dumps([args.authorize_evaluate, args.track, cmd[4:]]).encode()).hexdigest()
     out_json = out_pdf.with_suffix(".json")
+    if out_json.exists():
+        cached = json.loads(out_json.read_text(encoding="utf-8"))
+        if cached.get("evaluation_key") != eval_key or not out_pdf.exists():
+            print("Different or incomplete receipt: use a new --out-dir", file=sys.stderr)
+            return 2
+        print("REUSE_EVALUATION", eval_key)
+    else:
+        rc = subprocess.call(cmd, env=env)
+        if rc != 0:
+            return rc
+        if not out_json.exists() or not out_pdf.exists():
+            print("Missing review report or protocol receipt", file=sys.stderr)
+            return 2
     if out_json.exists():
         payload = json.loads(out_json.read_text(encoding="utf-8"))
         receipt = payload.get("protocol_audit") or payload.get("protocol_receipt") or {}
@@ -332,6 +343,7 @@ def cmd_evaluate(args: argparse.Namespace, exe: Path, extra: list[str]) -> int:
             anchor_titles = [p.stem.replace("_", " ") for p in sorted(refs_dir.glob("*.pdf"))]
 
         g40 = audit_g40_anchor_track_and_sim(eff_track, anchor_titles, mean_sim, k_target=int(args.k))
+        payload["evaluation_key"] = eval_key
         payload["g40_track_audit"] = g40
         out_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -367,6 +379,7 @@ def main() -> int:
 
     ev = sub.add_parser("evaluate", help="Run audit_preflight (G1-G41) then P-Accept blind evaluation (G31/G40)")
     ev.add_argument("target", help="Experiment dir (e.g. experiments/w207_rl_anatomy) or manuscript PDF/MD")
+    ev.add_argument("--authorize-evaluate", metavar="IDEA_ID@MANUSCRIPT_SHA256")
     ev.add_argument("--venue", default="ICML")
     ev.add_argument("--year", type=int, default=2027)
     ev.add_argument("--k", type=int, default=10)
@@ -377,9 +390,23 @@ def main() -> int:
     ev.add_argument("--strict-track", action="store_true", help="Exit 3 on G40 cross-track mismatch or mean_sim < 0.20")
     ev.add_argument("--refs-dir", help="Directory for prior-year reference PDFs")
     ev.add_argument("--out-dir", help="Output folder for PDF/MD/JSON review report")
-    ev.add_argument("--skip-preflight", action="store_true", help="Skip audit_preflight.py check (diagnostic only)")
+    ev.add_argument("--skip-preflight", action="store_true", help=argparse.SUPPRESS)
 
     args, extra = ap.parse_known_args()
+    if args.subcmd == "evaluate":
+        if extra or args.skip_preflight:
+            ap.error("full evaluation cannot skip preflight or override the authorized target")
+        if os.environ.get("AUTO_RESEARCH_MODE") != "write" or not args.authorize_evaluate:
+            ap.error("full evaluation requires explicit write scope and --authorize-evaluate")
+        cand, folder = resolve_candidate_file(Path(args.target), require_pdf=True, venue=args.venue)
+        if folder is None or folder.parent not in (ROOT / "experiments", ROOT / "ideas") or not cand.resolve().is_relative_to(folder.resolve()):
+            ap.error("cannot bind candidate to an experiment")
+        manifest = json.loads((folder / "audit_manifest.json").read_text(encoding="utf-8"))
+        iid = manifest.get("idea_id") or folder.name
+        expected = f"{iid}@{hashlib.sha256(cand.read_bytes()).hexdigest()}"
+        if args.authorize_evaluate != expected:
+            ap.error("authorization does not match this idea and manuscript")
+        args.target = str(cand)
     exe = find_p_accept_exe()
     if args.subcmd == "presets":
         return cmd_presets(exe, extra)

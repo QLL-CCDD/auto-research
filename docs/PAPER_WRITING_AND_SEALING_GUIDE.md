@@ -88,7 +88,7 @@
    - 两路完整审计报告归档至 `docs/audits/`，所有 `P0 / P1` 缺陷彻底修复并复核全绿后，方可标记 `independent_red_team_passed: true`。
 3. **Step 3 — 运行 `P-Accept` 同赛道锚定离线盲审（`G31 / G32 / G40`）**：
    ```bash
-   python -X utf8 scripts/run_p_accept_gate.py evaluate experiments/<dir> \
+   python -X utf8 scripts/run_p_accept_gate.py evaluate experiments/<dir> --authorize-evaluate "<ID>@<SHA256>" \
      --venue <ICML|RSS|IROS> --year 2027 --track <main|position> --lang zh
    ```
    - **反偷工减料硬锁**：严禁孤立让单个 LLM 打 1–10 分自评；强制锚定目标顶会前一年同细分领域 **$K \ge 10$ 篇真录用论文**、**$M \ge 3$ 轮零泄漏随机混洗**、内页脱敏视觉审计、独立维度分叉、`A vs B` 与 `B vs A` 双向换位正反辩论（翻转计 `0.5` 平局消位置偏置）及反清晰度税（独立量化 `fatal_flaw_severity` 与 `champion_strength`），**未经用户明确授权严禁缩减 $K/M$ 或私传 `--allow-nonstandard-protocol`**；

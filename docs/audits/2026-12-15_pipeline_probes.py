@@ -14,7 +14,10 @@ from scripts.offline_queue import wait_job_done as queue
 
 def probe(root):
     # One baseline, no evidence of a real split.
-    print("gate0", h.evaluate_gate0_probe(.8, {"one": .45}, [], []))
+    try:
+        print("gate0", h.evaluate_gate0_probe(.8, {"one": .45}, [], []))
+    except ValueError as exc:
+        print("gate0 blocked", exc)
     # Small K and tiny n provoke constant samples. Test denominator only.
     print("g37", h.verify_g37_twin_positive_control(
         lambda proxy, real: False, p_true=h.np.array([.5, .5, .5]),
@@ -23,6 +26,7 @@ def probe(root):
     # A wrong declared method value whose key is missing from the manifest.
     (root / "raw.json").write_text('{"base": 50, "method": 51}', encoding="utf-8")
     row = dict(name="trial", baseline_sr=50, method_sr=60, json_path="raw.json",
+               unit="pct", json_units={"baseline": "pct", "method": "pct"},
                json_keys={"baseline": "base"})
     with patch.object(audit, "ROOT", root):
         for label in ("partial", "complete"):
@@ -42,9 +46,9 @@ def probe(root):
     print("G38", report.errors, report.warns)
 
     with patch.object(queue, "REVIEW_QUEUE_FILE", root / "queue.json"):
-        queue.manage_review_queue("enqueue", "DEMO", note="r1")
-        queue.manage_review_queue("resolve", "DEMO", verdict="PASS")
-        queue.manage_review_queue("enqueue", "DEMO", note="r2")
+        queue.manage_review_queue("enqueue", "DEMO", note="r1", version="r1")
+        queue.manage_review_queue("resolve", "DEMO", verdict="PASS", version="r1")
+        queue.manage_review_queue("enqueue", "DEMO", note="r2", version="r2")
         queue.manage_review_queue("list")
 
 

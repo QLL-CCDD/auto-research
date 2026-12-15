@@ -165,6 +165,9 @@ def main() -> None:
     p_dl.add_argument("remote")
     p_dl.add_argument("local")
     args = ap.parse_args()
+    import os
+    if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+        ap.error("remote operations require AUTO_RESEARCH_MODE=explore")
     if args.act == "exec":
         print(run_remote(args.cmd, timeout=args.timeout))
     elif args.act == "upload":
