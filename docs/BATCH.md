@@ -19,8 +19,10 @@ python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratc
 python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch
 python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batch --ideas CAND-01,CAND-02 --scope draft
 
-# 省 Token 配套入口（0-Token API 速查 / 紧凑巡检）
+# 省 Token 配套入口（0-Token API 速查 / 3D 探针底座 / 单命令远端派单 / 紧凑巡检）
 python -X utf8 experiments/common/tier1_harness.py --api
+python -X utf8 experiments/common/stage0_3d_runners.py --self-test
+python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script run_probe.py --stage probe --script-args "--out_json {out}" --remote-json result.json --task <ID>_probe --node auto --dry-run
 python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact
 ~~~
 （影子运行或模拟回放可设环境变量 `AUTO_RESEARCH_QUEUE_DIR` 或传 `--queue-dir` 完全隔离生产 `offline-queue`。）

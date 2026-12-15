@@ -823,6 +823,131 @@ class Tests(unittest.TestCase):
                             store(Path(a["receipt_path"]), dict(fake(a["stage"], req["item"], {}, work), key=req["key"]))
             self.assertEqual(first, ["B"])
 
+    def test_token_saving_strategies_end_to_end(self):
+        from concurrent.futures import Future
+        from experiments.common import stage0_3d_runners as s0
+
+        # 1) Knife #4: 0-Token API cheatsheet (<4500B) + >15KB JSON summarizer (<4000B) + >15KB script harness reuse check
+        r_api = subprocess.run(
+            [sys.executable, "-X", "utf8", str(self.real_root / "experiments/common/tier1_harness.py"), "--api"],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(r_api.returncode, 0, r_api.stderr)
+        self.assertLess(len(r_api.stdout.encode("utf-8")), 4500)
+        self.assertIn("stage0_3d_runners", r_api.stdout)
+        self.assertIn("run_remote_experiment.py", r_api.stdout)
+
+        big_json = self.tmp / "big_result.json"
+        store(big_json, {"headline": 61.5, "trials": [{"ep": i, "sr": 0.6} for i in range(900)]})
+        self.assertGreater(big_json.stat().st_size, 15000)
+        summary_txt = harness.summarize_result_json(big_json, max_depth=2)
+        self.assertLess(len(summary_txt.encode("utf-8")), 1800)
+
+        exp_tok = self.tmp / "experiments/tok_check"
+        exp_tok.mkdir(parents=True)
+        pad = "# " + ("x" * 16000) + "\n"
+        (exp_tok / "run_heavy.py").write_text(pad, encoding="utf-8")
+        rep1 = audit.Report("tok1")
+        audit.check_code(exp_tok, rep1)
+        self.assertTrue(any(w.startswith("[TOKEN]") for w in rep1.warns))
+        (exp_tok / "run_heavy.py").write_text("from experiments.common import stage0_3d_runners\n" + pad, encoding="utf-8")
+        rep2 = audit.Report("tok2")
+        audit.check_code(exp_tok, rep2)
+        self.assertFalse(any(w.startswith("[TOKEN]") for w in rep2.warns))
+
+        # 2) Knife #4/#2: stage0_3d_runners self-test + 3-request key-bound probe early-stop & pass integration
+        self.assertEqual(s0._self_test(), 0)
+        splits = s0.build_disjoint_probe_holdout_splits(
+            [1, 2], [101, 102], state_sampler_fn=lambda k: {"q": [k * 0.25, -0.1]}
+        )
+        arms = {
+            "ours": {"action_dim": 4, "obs_dim": 8, "max_steps": 100, "action_limit": 1.0, "control_hz": 20},
+            "dsal": {"action_dim": 4, "obs_dim": 8, "max_steps": 100, "action_limit": 1.0, "control_hz": 20},
+            "herm": {"action_dim": 4, "obs_dim": 8, "max_steps": 100, "action_limit": 1.0, "control_hz": 20},
+        }
+        obs_t0 = {"nom": [[0.0] * 8], "pert": [[0.0] * 8]}
+        self.make_experiment()
+        cfg = SimpleNamespace(mode="explore", state=self.tmp / "s0_state", authorize=[], worker=None, scope=None, timeout=10)
+        ev_scope = batch.route({"id": "S0STOP", "version": "v1"}, cfg)
+        store(cfg.state / "S0STOP/v1/scope.json", dict(receipts("S0STOP")["scope"], key=ev_scope["key"]))
+        ev_probe = batch.route({"id": "S0STOP", "version": "v1"}, cfg)
+        self.assertEqual(ev_probe["action"], "WAIT_PROBE")
+        s0.run_two_stage_gate0(
+            idea_id="S0STOP", exp_dir=self.tmp / "experiments/mock", benchmark_name="Mock3D",
+            arm_configs=arms, obs_t0_by_regime=obs_t0,
+            probe_seeds=splits["probe_seeds"], holdout_seeds=splits["tier1_holdout_seeds"],
+            probe_state_ids=splits["probe_state_ids"], holdout_state_ids=splits["holdout_state_ids"],
+            stage0a_eval_fn=lambda _: {"oracle_sr": 0.80, "baseline_srs": {"dsal": 0.72, "herm": 0.71}},
+            stage0b_duel_fn=lambda _: (_ for _ in ()).throw(AssertionError("Stage-0b must not run on Stage-0a fail")),
+            receipt_path=cfg.state / "S0STOP/v1/probe.json",
+            request_key=ev_probe["key"],
+        )
+        fin = batch.route({"id": "S0STOP", "version": "v1"}, cfg)
+        self.assertEqual(fin["decision"], "STOP")
+
+        # 3) Knife #1: Compact patrol <350B 3-line heartbeat when healthy, auto-expands on >600KB hub watermark
+        class _FakePool:
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return False
+            def submit(self, fn, *a, **kw):
+                fut = Future()
+                name = getattr(fn, "__name__", "")
+                if "l40s" in name:
+                    fut.set_result("L40S_QUEUE (cached=True, active=1, pending=0, max_slot=P188):")
+                elif "colab" in name:
+                    fut.set_result("COLAB_STATUS cdp=True daemon_alive=True connected=True schedulable_idle=True")
+                elif "gpumgr" in name:
+                    fut.set_result("节点在线 7/12 | 远端可用空卡 1/5")
+                elif "health" in name:
+                    fut.set_result('DASHBOARD_8768: HTTP 200 {"ok": true}\nLEDGER_SUMMARY total=123 | L5=0')
+                else:
+                    fut.set_result("NUDGE_REQUIRED count=0\nUNDELIVERED_ALERT_REQUIRED count=0")
+                return fut
+
+        import concurrent.futures
+        buf_ok = io.StringIO()
+        with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=_FakePool()), \
+                patch.object(queue, "_check_hub_context_watermarks", return_value=[]), \
+                contextlib.redirect_stdout(buf_ok):
+            self.assertEqual(queue.run_full_patrol(compact=True), 0)
+        self.assertIn("PATROL_COMPACT_OK", buf_ok.getvalue())
+        self.assertLess(len(buf_ok.getvalue().encode("utf-8")), 350)
+
+        buf_rot = io.StringIO()
+        with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=_FakePool()), \
+                patch.object(queue, "_check_hub_context_watermarks", return_value=["repo_manager(1397a2a7:720KB>=600KB)"]), \
+                contextlib.redirect_stdout(buf_rot):
+            self.assertEqual(queue.run_full_patrol(compact=True), 0)
+        self.assertIn("HUB_ROTATION_RECOMMENDED", buf_rot.getvalue())
+
+        # 4) Knife #5: 0-Token offline novelty audit log assembly via batch_novelty_fetch.py --build-audit-log -
+        nov_dir = self.tmp / "experiments/nov_zero_tok"
+        nov_dir.mkdir(parents=True)
+        spec_in = {
+            "idea_id": "NOV-01",
+            "stage": "gateA",
+            "verdict": "YELLOW",
+            "openreview_attribution_clean": True,
+            "searchers": [
+                {"id": "sA", "queries": ["q1", "q2", "q3", "q4", "q5"]},
+                {"id": "sB", "queries": ["q6", "q7", "q8", "q9", "q10"]},
+            ],
+            "hits": [{"arxiv_id": "2612.14443", "title": "DSAL", "overlap_level": "high", "cited": True, "delta_boundary": "burst lag"}],
+        }
+        r_nov = subprocess.run(
+            [
+                sys.executable, "-X", "utf8", str(self.real_root / "scripts/batch_novelty_fetch.py"),
+                "--out-dir", str(nov_dir), "--skip-online-verify", "--build-audit-log", "-",
+            ],
+            input=json.dumps(spec_in), capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(r_nov.returncode, 0, r_nov.stderr)
+        rep_nov = audit.Report("nov")
+        audit.check_novelty(nov_dir, rep_nov, required=True)
+        self.assertEqual(rep_nov.errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -257,7 +257,12 @@ def check_code(idir: Path, r: Report):
         if alphas and ranks and max(alphas) / min(ranks) > 2.0:
             r.w("G8", f"{rel(py)} LoRA alpha/rank up to {max(alphas)/min(ranks):.0f}x — compare at alpha=rank with an LR sweep before calling the baseline weak")
         low_name = py.name.lower()
-        if (low_name.startswith("run_") or "gate0" in low_name or "probe" in low_name) and len(txt) > 15000 and "tier1_harness" not in txt:
+        if (
+            (low_name.startswith("run_") or "gate0" in low_name or "probe" in low_name)
+            and len(txt) > 15000
+            and "tier1_harness" not in txt
+            and "stage0_3d_runners" not in txt
+        ):
             r.w("TOKEN", f"{rel(py)} ({len(txt)//1024} KB > 15 KB) does not import experiments/common/tier1_harness.py — reuse shared CRN/McNemar/Bootstrap/Gate0/t0-leakage harness to save Output Tokens")
 
 

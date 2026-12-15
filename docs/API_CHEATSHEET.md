@@ -22,14 +22,23 @@ th.check_matplotlib_legend_occlusion(fig)  # G41: occluded_points == 0
 th.atomic_write_json_no_bom(path, payload); th.summarize_result_json(json_path, max_depth=3)
 ```
 
-## 2. 门禁 JSON 最小合规契约（`audit_preflight.py --strict`）
-- **`audit_manifest.json`（G1/G20/G24）**：`{"idea_id":"NVx-yy","kl_reduction_mode":"sum","deterministic_seed_invariance_verified":true,"headlines":[{"name":"main_gain","benchmark":"Public 3D ...","unit":"pct","baseline_sr":52.0,"method_sr":60.5,"json_path":"experiments/<dir>/results/raw.json","json_keys":{"baseline":"arms.base.sr_pct","method":"arms.ours.sr_pct"}}]}`（非 `_pct/_pp` 须加 `json_units`）。
-- **`novelty_audit_log.json`（G14/G15/G36/G40）**：用 `batch_novelty_fetch.py --out-dir experiments/<dir> --build-audit-log -` 落盘（含 `stage`、`openreview_attribution_clean:true`、`>=2` `searchers` 合集 `>=10` 条、`high` 重叠必 `cited:true`+`delta_boundary`）。
-- **`data_public/*.json`（G38/G39）**：支持 `{"defaults":{...},"panels":[...]}` 与表级字段下传到 rows/tasks。来源 5 键 `source_arxiv_id, source_table_or_fig, extracted_metric_col, is_authors_primary_method, n_real_provenance`（有稿件时缺即 ERROR）；计数 4 键 `n_real, n_proxy_rollouts, omitted_sibling_cols, truth_group`（WARN，交卡/写作时必须清零）；次要列标 `use: "diagnostic"`。
+## 2. `experiments.common.stage0_3d_runners` 两段式 3D 探针底座
+```python
+from experiments.common import stage0_3d_runners as s0
+s0.fingerprint_initial_state(state_obj)  # SHA-256 前 24 位
+s0.build_disjoint_probe_holdout_splits(probe_seeds, holdout_seeds, state_sampler_fn)
+# 钢人: DSALFirstOrderHead / CriticallyDamped2ndOrderFilter / HermiteChunkInterpolator / PIDSteelman / ppo_sum_kl_loss
+res = s0.run_two_stage_gate0(idea_id, exp_dir, benchmark_name, arm_configs, obs_t0_by_regime,
+    probe_seeds, holdout_seeds, probe_state_ids, holdout_state_ids, stage0a_eval_fn, stage0b_duel_fn,
+    receipt_path=None, request_key=None)  # 败则写带 key 的 probe.json 立停; 胜则用 res["probe_receipt"] 接 Tier-1
+```
 
-## 3. 批消费者 CLI
-- **薄窗批编排（每题 scope/probe/confirm 三个请求，回执带 key）& 子代理简报 & 免手填哈希写稿**：
-  `python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch`
-  `python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch`
-  `python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batch --ideas ID1,ID2 --scope draft`
-- **紧凑巡检**：`python -X utf8 C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --full-patrol --compact`
+## 3. 门禁 JSON 契约（`audit_preflight.py --strict`）
+- **`audit_manifest.json`（G1/G20/G24）**：`{"idea_id":"NVx-yy","kl_reduction_mode":"sum","deterministic_seed_invariance_verified":true,"headlines":[{"name":"main_gain","benchmark":"Public 3D ...","unit":"pct","baseline_sr":52.0,"method_sr":60.5,"json_path":"experiments/<dir>/results/raw.json","json_keys":{"baseline":"arms.base.sr_pct","method":"arms.ours.sr_pct"}}]}`（非 `_pct/_pp` 加 `json_units`）。
+- **`novelty_audit_log.json`（G14/G15/G36/G40）**：`batch_novelty_fetch.py --out-dir experiments/<dir> --build-audit-log -`（`stage`、`openreview_attribution_clean:true`、`>=2` `searchers` 合集 `>=10` 条、`high` 必 `cited:true`+`delta_boundary`）。
+- **`data_public/*.json`（G38/G39）**：支持 `defaults`/表级下传。来源 5 键 `source_arxiv_id, source_table_or_fig, extracted_metric_col, is_authors_primary_method, n_real_provenance`；计数 4 键 `n_real, n_proxy_rollouts, omitted_sibling_cols, truth_group`（交卡/写作清零）；次要列 `use:"diagnostic"`。
+
+## 4. 远端派单与批消费者 CLI
+- **单命令上卡（仅 `AUTO_RESEARCH_MODE=explore`，首探针 `--stage probe`）**：`python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script <run.py> --stage probe --script-args "--out_json {out}" --remote-json result.json --node auto --task "<ID>_probe" --summarize`
+- **薄窗编排 & 子代理简报 & 写稿**：`python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch` / `next-actions --state _scratch/batch` / `write-selected --state _scratch/batch --ideas ID1,ID2 --scope draft`
+- **紧凑巡检**：`python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact`
