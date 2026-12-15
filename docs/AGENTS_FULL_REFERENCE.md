@@ -8,7 +8,7 @@
 
 - **双轨目标投递矩阵（通用 ML 顶会 + 具身机器人旗舰顶会协同布局）**：
   1. **通用机器学习主战场 `ICML 2027`**（摘要 `2027-01-14` / 全文 `2027-01-22`）：聚焦跨架构普适 ML 机理与统计理论。经 PR #4 35 项外部双路法医审计校准后现役布局：
-     - **Position Track 唯一主力 `BENCH-01 ⊕ BENCH-04` 解封返工（`L3_REWORK`）**：经 PR #5 双路独立盲审（`NO_GO, P0=2 / P1=11 / P2=8`）已自 `sealed_vault` 解封退回 `L3_REWORK`，按[复审 #6](https://github.com/QLL-CCDD/auto-research/pull/6)先评估主张。`docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md` 的 21 项返工仅供获授权后的对应工作参考（全仓同届 Position 硬配额维持 1 篇；返工重封前必全过 `G1–G41`）。
+     - **Position Track 硬配额 1 篇，当前 0/1**。`BENCH-01` 保留合并关系，`BENCH-04` 已转 `L0_STOPPED`。[收口裁决](audits/2026-12-15_bench04_closeout/README.md)终止合并重构及返工任务，不自动转投。
      - **去 VLA 具身/RL 现象先行探索线（`NV1–NV5`）**：原 `W2-14 (ATGD)` 已因 `P112` `Δ=+4.0 pp (p=0.6875)` 正式止损结案（`L0_FALSIFIED`，0 GPU）；原 `W2-07` 经 `P121`（`2611.26627 BlockSteering=69.0%` 胜出、`G33 Span25=48%–51%`）已正式停烧 `l40s-1` 并锁定 `SALVAGE_TO_ROBOTICS`（改投 `RSS / CoRL / IROS 2027`）。新主力候选全面按下方 **Gate-0 现象先行门禁** 筛选。
   2. **具身智能与机器人旗舰出口 `RSS 2027` & `IROS 2027`**（兼顾 `CoRL / ICRA`）：
      - 凡**物理接触动力学、连续闭环控制、推理延迟-控制频率物理耦合、多阶段精细操作或 Sim2Real 闭环**见长的具身课题（含在研探索线或从纯 ML 线分流的具身实证课题），支持直接对标 **`RSS`**（8 页正文 + 参考文献/附录，双盲，高度看重原创物理/控制/学习机制与强机器人基线）与 **`IROS`**（IEEE `ieeeconf.cls` 双栏 **6–8 页总长含参考文献、无内嵌长附录**，**必配 1–3 分钟高质量闭环仿真/真机补充视频 `Supplementary Video`**，看重完整机器人系统闭环与工程复现性）；

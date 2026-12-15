@@ -1,5 +1,7 @@
 # 任务指导书（Position Track 唯一保留主力）：`BENCH-01 + BENCH-04` 合并重构执行单
 
+> **2026-12-15 归档更正**　[合并题已停止投入](../audits/2026-12-15_bench04_closeout/README.md)。下文涉及 BENCH-01 和 BENCH-04 的旧封版、排期与算力授权均已失效。ICML 2027 Position 占用 0/1。
+
 > **发布日期**：2026-12-13（双盲外部红队审计终局校准版）  
 > **当前状态**：原 `BENCH-01` 与原 `BENCH-04` 的 `L5_SEALED` 均已撤销；合并为 ICML 2027 Position Paper Track **唯一冲刺线（`L3_REWORK_PRIORITY`，全仓 Position 硬配额收缩为 1 篇）**。  
 > **算力授权**：先跑 **30 分钟远端 CPU 去衰减蒙特卡洛（Gate P0，严禁在 station 本地跑）** + 约 **4–6 小时 `l40s-1`（NVIDIA L40S 48GB）** 无混淆因果实验（严禁碰 4090/5090）。  

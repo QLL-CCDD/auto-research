@@ -1,5 +1,9 @@
 # 审计档案（Audit Records）
 
+## 2026-12-15 · BENCH-01 ⊕ BENCH-04 最终收口
+
+[结果卡、止损逐项裁决和复算](2026-12-15_bench04_closeout/README.md) · [复审 #6 的原始快照](2026-12-15_bench04_reaudit/README.md)。旧返工单只供追溯，Position 名额已释放。
+
 永久保存的独立审计记录。新的审计按 `YYYY-MM-DD_<主题>` 命名追加，不要改写旧记录。
 
 ## 2026-12-14 · `BENCH-01 ⊕ BENCH-04` ICML 2027 Position 封版稿双路独立审计

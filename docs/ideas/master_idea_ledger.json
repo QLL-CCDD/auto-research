@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3",
-  "updated_at": "2026-12-15 03:38 CST",
+  "updated_at": "2026-12-16 05:38 CST",
   "deadline": "ICML 2027 (Abstract 2027-01-14 / Full Paper 2027-01-22, 8 pages strict) + RSS 2027 / IROS 2027 双轨矩阵",
   "coordinator_conv_id": "55bbb9d7-f12d-4458-a209-58e7e912deb6",
   "auditor_conv_id": "97fcb750-705f-4d74-b723-2451f36a5157",
@@ -320,15 +320,15 @@
         "🤏接触与控制"
       ],
       "source_conv": "30a49362",
-      "target_venue": "ICML 2027 Position Track（BENCH-01+04 合并为唯一一篇，重构中）",
+      "target_venue": "无（ICML 2027 Position 已释放，不转投）",
       "icml_fit": 4,
       "icml_5wk": 2,
-      "live_status": "MERGED_INTO_BENCH04_L5_SEALED",
-      "sac_verdict": "MERGED_INTO_BENCH04_L5_SEALED",
+      "live_status": "已并入 BENCH-04，合并题停止投入，未占用 Position 名额",
+      "sac_verdict": "MERGED_INTO_BENCH04 · L0_STOPPED",
       "core_thesis": "对 8 套 2024–2026 官方公开具身基准源码进行法医审计，揭露协议敏感性、指标地板效应与样本量统计不可区分性（纯 Position Track 论文；DAFC 低摩擦探针方法线已证伪止损并完全剥离）",
-      "key_metrics": "Merged into sole ICML 2027 Position Flagship BENCH-04 (L5_SEALED, P-Accept Accept 71.6%)",
-      "sac_flags": "2026-12-13 解除 L5 封版转入 L3_REWORK（与 BENCH-04 合并为唯一 ICML 2027 Position）：须先过 Gate P0 完美代理蒙特卡洛去衰减、彻底剔除 RoboDojo 并补全统计功效",
-      "minimal_fix": "按任务指导书执行：docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md",
+      "key_metrics": "保留源码审计历史，无独立投稿线",
+      "sac_flags": "沿用合并关系，旧 L5 结论已失效",
+      "minimal_fix": "随 BENCH-04 归档，本轮不再派工",
       "budget_cny": "已结清 ¥7 (2.47 L40S卡时, 增量¥0)",
       "artifacts": [
         "experiments/bench01_rank_inversion_dafc/manuscript_icml2027_position/main.pdf",
@@ -336,12 +336,13 @@
         "experiments/bench01_rank_inversion_dafc/results/summary_stage3_p69_falsified.md",
         "docs/audits/2026-12-13_icml2027_red_team_report.md",
         "docs/audits/2026-12-13_icml2027_cross_analysis.md",
-        "docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md"
+        "docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md",
+        "docs/audits/2026-12-15_bench04_closeout/README.md"
       ],
       "status": "MERGED_INTO_BENCH04",
-      "verdict": "MERGED_INTO_BENCH04_L5_SEALED",
+      "verdict": "MERGED_INTO_BENCH04 · L0_STOPPED",
       "sac_status": "MERGED_INTO_BENCH04",
-      "latest_metrics": "Merged into sole ICML 2027 Position Flagship BENCH-04 (L5_SEALED, P-Accept Accept 71.6%)",
+      "latest_metrics": "保留源码审计历史，无独立投稿线",
       "evidence_level": "L0_MERGED"
     },
     {
@@ -1520,20 +1521,20 @@
         "👁️视觉与感知"
       ],
       "source_conv": "30a49362",
-      "target_venue": "ICML 2027 Position Track",
+      "target_venue": "无（ICML 2027 Position 已释放，不转投）",
       "icml_fit": 5,
       "icml_5wk": 5,
-      "live_status": "🟠 L3_REWORK（PR #5 双路盲审 NO_GO：P0-1 单侧 Nu=inf 致切半孪生误拒 15%-83.3% / Gate P2 双样本 13/15->9/15；P0-2 WorldEval 附录已免责 FID 初筛列靶标错位；已从 sealed_vault 解封执行 21 项返工单）",
-      "sac_verdict": "🟠 L3_REWORK (ICML 2027 Position · PR #5 双路独立盲审 NO_GO [P0=2, P1=11] 已解封返工)",
-      "verdict": "🟠 L3_REWORK (ICML 2027 Position · PR #5 双路独立盲审 NO_GO [P0=2, P1=11] 已解封返工)",
-      "status": "L3_REWORK",
-      "sac_status": "L3_REWORK",
-      "evidence_level": "L3_REWORK",
+      "live_status": "同率双峰误拒 74/200，超出 4% 上限。用途分离无独立确认集，释放 ICML 2027 Position 名额",
+      "sac_verdict": "STOP · NO_GO，停止投入，未登记 FALS",
+      "verdict": "STOP · NO_GO，停止投入，未登记 FALS",
+      "status": "L0_STOPPED",
+      "sac_status": "L0_STOPPED",
+      "evidence_level": "L0_STOPPED",
       "core_thesis": "对 16 篇 2025–2026 具身世界模型评估器官方 arXiv LaTeX 源码做 0-GPU 法医元审计，提出 WM-EvalCard 协议并配 MuJoCo 3.5 最小受控反例",
-      "key_metrics": "37-panel Louis-EB 19/37 FAIL vs 18/37 ENV (Holm.025 7/37; 11/19 non-nested); P133 v2 env-salted 24-polx5-proxyx3-task: n=10 masks 75.9% (det 24.1%), rho_trial<=0.175, 135/135 PPI<1x, PPI++ 0.92-1.01x; Dual RedTeam GO (0 P0/0 P1); P-Accept v3 K=10 M=3 Accept P(Accept)=71.6% (P1shot=55.9%, Exp 90%, Overall 80%, 2/3 pairwise)",
-      "latest_metrics": "Unsealed -> L3_REWORK after PR #5 Dual Independent Audit (NO_GO, P0=2, P1=11, P2=8): fix two-sample finite-(n_real,N_proxy) twin positive control (G37), WorldEval primary metric fidelity (G38), independent table denominator M_ind (G39), stage=freeze + Viola 2611.41627 + Position anchors (G40), Fig3a occlusion & times-dash (G41)",
-      "sac_flags": "必过 G37 双侧有限样本(n_real,N_proxy)孪生正对照(误拒<=4.0%)、G38 一手 .tex 主评测器保真、G39 独立真实表分母 M_ind、G40 stage=freeze+三元组查重(补引 Viola 2611.41627)+Position 同赛道锚点、G41 零图例遮点与反粘连",
-      "minimal_fix": "按 docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md 执行 Milestone 1 (2026-12-21) 与 Milestone 2 重构",
+      "key_metrics": "5ca6a6f · 7 组真值中任一拒绝 5 组，组内 Bonferroni 后 4 组，再 Holm 后 0 组。新增 0 GPUh",
+      "latest_metrics": "5ca6a6f · 7 组真值中任一拒绝 5 组，组内 Bonferroni 后 4 组，再 Holm 后 0 组。新增 0 GPUh",
+      "sac_flags": "G37 未过。G20 未完成，不外推现实失效率",
+      "minimal_fix": "本轮结案。重启须有独立、同预算且计拒答的决策增益证据及新授权",
       "budget_cny": "¥0（0-GPU Position Track）",
       "artifacts": [
         "experiments/bench04_wm_evaluator_audit/",
@@ -1543,7 +1544,9 @@
         "docs/handoff/2026-12-13_position_merged_rebuild_task_guide.md",
         "experiments/bench04_wm_evaluator_audit/p_accept_review/p_accept_icml2027_zh.pdf",
         "docs/audits/2026-12-14_bench04_position_dual_independent_audit.md",
-        "docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md"
+        "docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md",
+        "docs/audits/2026-12-15_bench04_closeout/README.md",
+        "experiments/bench04_wm_evaluator_audit/STOP_NOTE.md"
       ]
     },
     {

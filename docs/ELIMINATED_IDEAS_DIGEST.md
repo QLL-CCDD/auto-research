@@ -1,6 +1,6 @@
 # 全仓已淘汰/证伪课题实时避坑总表（Auto-Synced Eliminated Tombstones Digest · v4.2）
 
-> **自动同步时间戳**：`2026-12-15 02:19 CST` | **总淘汰数（`L0`）**：`85`（其中去 VLA 新战线 **`NV*/RSS*/IROS*` = `29`**，早期历史批次 = `56`）
+> **自动同步时间戳**：`2026-12-16 05:38 CST` | **总淘汰数（`L0`）**：`86`（其中去 VLA 新战线 **`NV*/RSS*/IROS*` = `29`**，早期历史批次 = `57`）
 > **强制立项铁律**：任何新 Idea 探索、Stage-0a 探针设计与初审把关前，**必须先运行 `python -X utf8 scripts/ledger_cli.py lessons [--tag <赛道>] [--query <关键词>]` 检索本表**，确认未重复任何已死切口，且已将击败前人的平凡钢人（如 3 行 `Cross-Coupled Sync PD`、恒定速度上限、撞前物理动量守恒、`Exact KKT`、`Blind-DR`、`GRU-PPO`、`DSAL+Hermite/LPF2`）纳入首轮 `Veto-1` 对照！
 
 ---
@@ -83,7 +83,7 @@
 
 ---
 
-## 三、早期历史批次（`W2 / BENCH / VLA / WILD / VAL` · `56` 项归档，注：`3B+` VLA 微调与离线 BC 已禁新立项）
+## 三、早期历史批次（`W2 / BENCH / VLA / WILD / VAL` · `57` 项归档，注：`3B+` VLA 微调与离线 BC 已禁新立项）
 
 | ID | 主赛道 | 死因代码 | 历史淘汰方案 | 一句话死因摘要 |
 |---|---|---|---|---|
@@ -95,6 +95,7 @@
 | `BENCH-07` | `eval_safety` | `VETO2_STATISTICAL_INVALIDITY` | Drift-Valid Sequential PPI (漂移有效序贯预测驱动推断) | 彻底止损（零漂移宽度比 0.987 无收益；真实漂移下标称 95% CI 实测覆盖率崩盘至 75.8% / 42.4%） |
 | `BENCH-06` | `eval_safety` | `VETO2_STATISTICAL_INVALIDITY` | Right-Tail Judge Inversion (右尾裁判平局反转) | 彻底止损（29,760 rollouts 平局率仅 1.44%，去平局前后 within_auroc 差 2.5e-5 零效应自证伪） |
 | `BENCH-05` | `eval_safety` | `VETO1_TRIVIAL_BEATEN` | Phylogenetic Collapse in LLM Arena / IRT B | 彻底止损（Arena 106k CV NLL p=0.1944 不显著；2/3 榜单输平凡硬去重 Res_Hard_Dedup；历史 grand_slam 命名已加帽冻结） |
+| `BENCH-04` | `eval_safety` | `STOP_INSUFFICIENT_EVIDENCE` | Embodied World-Model Evaluator Forensic Me | 同率双峰误拒 74/200，超出 4% 上限。用途分离无独立确认集，释放 ICML 2027 Position 名额 |
 | `BENCH-03` | `eval_safety` | `RED_OCEAN` | Harness Identifiability (Model×Harness 不可辨 | 0-GPU 文献撞车止损（与 2612.00693 / 2611.38676 等 12 篇撞车） |
 | `BD-02` | `noise_flow` | `VETO3_TOY_OR_PRIVILEGE` | STEIN-DARE-O2O (CHAIN-D3 零反传共形流离线到在线 RL) | / CONFIRMED_DEAD（PR#4 双路审计：L667 单边偷喂 150 条专家演示与 250 步 Critic 预热致残 DSRL/ResiP、L455 离线库漏加 L882 +2.5cm 外参偏移、L195 共形门控锁死、RFM Stein 算子未 |
 | `BD-01` | `noise_flow` | `VETO1_TRIVIAL_BEATEN` | Dissipative-Flow-QP & Bifurcation-Hysteres | 0-GPU 代码审码拦截止损（触犯 P4 启发式推理补丁禁区 + L1393 放水 Gate A2 至 >0.0pp 并剔除 highfreq_h1） |
@@ -134,7 +135,7 @@
 | `RUA-03` | `rua_agent` | `VETO1_TRIVIAL_BEATEN` | ContractRUA (AST物理契约后向切片微创修补) | 清退结案（撞 ICLR'27 OpenReview CAPSULE + 源码 Python 喂精确安全值给 LLM 抄写触犯 Veto-1 + 键名 Bug + RUA 0/4） |
 | `RUA-02` | `rua_agent` | `VETO1_TRIVIAL_BEATEN` | PhyType-RUA (物理精度类型系统 UncertainArray) | 已诚实证伪止损（P78 4B 40.7% / P79 8B 63.9% 显著落后于 0-LLM 解析正交 89.8%） |
 | `BENCH-02` | `vision` | `VETO2_STRONG_BACKBONE_IMMUNE` | VPA-PDAR 运行时掉物相位路由 | ⛔ P49 实测双项止损结题 |
-| `BENCH-01` | `eval_safety` | `RED_TEAM_REWORK` | 具身基准评测排序反转与源码审计 (ICML Position Track) | MERGED_INTO_BENCH04_L5_SEALED |
+| `BENCH-01` | `eval_safety` | `MERGED_INTO_BENCH04` | 具身基准评测排序反转与源码审计 (ICML Position Track) | 已并入 BENCH-04，合并题停止投入，未占用 Position 名额 |
 | `VAL-02` | `noise_flow` | `VETO4_NO_VANILLA_GAIN` | 潜噪声雅可比瓶颈零空间坍缩 (NSCS) | / CONFIRMED_DEAD（PR#4 双路审计：虽查出 run_stage3b_sac_3d:L135 用标量门控替代 eigh 投影且 .mean 正则污染了 Stage3b 数字，但代码正确的 Stage3 PPO 无选择性、真 3D 被 5 行 R |
 | `VAL-01` | `noise_flow` | `RED_OCEAN` | 流形法向恢复力盲区 (OT边界恒等式 + v-CTRC) | / CONFIRMED_DEAD（PR#4 双路审计：查出 run_stage3:L366 删 RACE 累积项、run_stage4:L542 t_c=1 奇异及汇总隐藏崩溃稻草人 mlp_iso_jac [去后 Can 选模 -0.639]，叠加 3D 5 |
 | `VLA-05` | `vision` | `VETO2_STRONG_BACKBONE_IMMUNE` | Proprio-Heal / PIT (本体劫持自愈) | ⛔ 科学止损结题 |

@@ -280,8 +280,8 @@ Stage 3: 跨基准扩展（标准 3D 具身仿真 / 真实机器人数据 / 开�
    - **严禁在实验代码、图表或结果 JSON 中使用 `grand_slam`、`sota_crusher`、`domination` 等自吹命名**（Check 7 自动拦截；已止损历史遗留目录须配带 `[SAC 审计状态声明]` 的 `STOP_NOTE.md`）。
 2. **统计有效性硬底线（源自 `BENCH-07` & `BD-03`）**：
    - 凡涉及置信区间（CI / PPI / Conformal）或安全护盾（Safety Shield）的方法，若在真实分布漂移下标称 `95%` 置信区间实测覆盖率**欠标 `> 3 pp`**（如 `BENCH-07` 崩盘至 `75.8% / 42.4%`），或闭环安全护盾导致**动作冻结率 `> 50%`**（如 `BD-03` 冻结 `75.56%` 且跨 seed 方差爆炸），**立即判统计/控制有效性破产并止损**。
-3. **Position Track 全仓硬配额 $\le 2$ 篇（`Veto 8` 同轨同模板拆篇饱和否决）**：
-   - 同届顶会（ICML 2027）全仓 Position Track 论文硬配额不超过 **2 篇**（当前已有封版 `BENCH-01` + `BENCH-04` 2/2 满额封箱），**严禁套用同模板 `*-Card` Position 批量拆篇生产**，后续同类想法一律暂缓储备（如 `BD-03` 触发 `Veto 8` 封存 `L1_RESERVE`）。
+3. **Position Track 全仓硬配额 $\le 1$ 篇（`Veto 8` 同轨同模板拆篇饱和否决）**：
+   - ICML 2027 Position 上限为 **1 篇**。`BENCH-01 ⊕ BENCH-04` 已止损，名额已释放。**严禁套用同模板 `*-Card` Position 批量拆篇生产**。后续同类想法仍暂缓储备。
 4. **封版终稿 Git 追踪硬守卫（`lint_repo_hygiene.py v3` Check 8）**：
    - `SEALED_VAULT` 中全部 5 篇封版终稿的 `main.pdf` 与同目录 `main.tex` 必须已进入 Git 追踪（`git ls-files --error-unmatch`）且无未提交脏改（`git status --porcelain` 为空），同时通过 `.gitignore` 严格隔离 `experiments/bench04..07/data/` 等大体积原始缓存包。
 
@@ -389,7 +389,7 @@ python scripts/lint_repo_hygiene.py                   # 仓库卫生 + Check 9/1
 |---|---|---|
 | `W2-07` | `L3_REWORK` · 🟡 `SALVAGE_TO_ROBOTICS`（附升回 `KEEP_MAIN` 三硬条件） | `P110` (`max_steps=200`) 过关；新捕 `2611.26627` 与 `2609.34599`/`2611.39685` 三面合围，必须先修 `Span25 150.8×` 步长饥饿、`.sh` `200` 步/`80` 轮及补 `2611.26627` 块输出加性转向 RL 对照臂，默认主推 `RSS / CoRL / IROS 2027` |
 | `W2-14` | `L1_STAGED` · 🟢 `CONDITIONAL KEEP_MAIN` | `w(t)z+(1-w(t))sg(z)` 查重边界干净；代码与 `novelty_audit_log.json` 必须入库追踪，在真 3D 分辨区闭环同场击败 `lr_enc=0.1x/0.3x`、`Frozen/KI`、编码器 `Min-SNR`、`LCF` 与反向 `1-w(t)` `>= +3 pp` 方可进 Tier-2 |
-| `BENCH-01` ⊕ `BENCH-04` | `L3_REWORK` | [复审 #6](https://github.com/QLL-CCDD/auto-research/pull/6)发现校准反例。通用认证主张停止，改题须重新评估。 |
+| `BENCH-01` ⊕ `BENCH-04` | `L0_MERGED` → `L0_STOPPED` | [最终裁决](audits/2026-12-15_bench04_closeout/README.md)确认误拒超界，改题缺独立留出，本轮结束。 |
 | 其余 33 项 VLA/流场题 | 🔴 `CONFIRMED_DEAD`（含 `FALS-31` 降为未证实） | 全员确认无误杀（`MISKILLED_BY_BUG = 0`），不再投入算力；新增去 VLA/BC/流场赛道由 `NV1~NV5` 推进 |
 
 ### 14.6 给所有执行 agent 的六条底线
