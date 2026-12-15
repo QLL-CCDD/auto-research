@@ -8,6 +8,8 @@
 
 ## 1. 目标顶会模板、篇幅与编译期零污染硬门槛（`G13 / G16 / G21 / G22 / G23`）
 
+> **ICML 2027 投稿前人工复核**　[Author Instructions](https://icml.cc/Conferences/2027/AuthorInstructions) 要求每篇投稿在参考文献前以无编号专节给出 AI Disclosure Statement，不计入正文页数。[Position 专项例外](https://icml.cc/Conferences/2027/CallForPositionPapers) 豁免 Impact Statement，未豁免 AI 披露。下列保留 Impact Statement 的要求属于仓库内部检查。现有预检不能代替这项披露核对。另见[逐格注错与投稿前检查单](audits/2026-12-15_bench04_reaudit/checklist.md)。
+
 1. **分会议排版与附件硬规格**：
    - **`ICML 2027`**（摘要 `2027-01-14` / 全文 `2027-01-22`）：必须使用当届官方 `icml2027.sty` 双盲匿名宏包，**正文严格 `≤ 8.00` 页**（不含参考文献与附录），正文末尾/参考文献前**必含 `Impact Statement` 专节**；同届 Position Track 全仓硬配额 **1 篇**，且 Position 稿件**参考文献必须 `≥ 30–40` 篇（`G23`）**。
    - **`RSS 2027`**（兼顾 `CoRL`）：官方双盲匿名模板，**正文严格 `≤ 8.00` 页**（不含参考文献与附录），重原创物理/控制/学习机制与强机器人基线。
