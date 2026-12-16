@@ -78,6 +78,9 @@ def card(row, reason=None):
                target=plan.get("target"), minimum=plan.get("minimum"),
                estimate=obs.get("estimate"), ci=obs.get("ci"), evidence=obs.get("source"),
                worst=obs.get("worst"), objection=checks.get("objection"))
+    spent = [c.get("cost") for c in (obs, row.get("pilot") or {}, row.get("probe") or {})]
+    if any(map(number, spent)):  # costs are cumulative: the latest stage's own cost is the spend
+        out["actual_cost"] = next(c for c in spent if number(c))
     if reason:
         return dict(out, reason=reason)
     if view["covered"] or checks.get("refuted") is True:

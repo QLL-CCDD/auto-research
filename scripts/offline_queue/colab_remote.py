@@ -11,7 +11,8 @@ Protocol (shared with remote g1 runner; does NOT touch local CDP run_remote_expe
              absence of CANCEL, `status.json` (`job_id`, `source_sha`, `status == "completed"`),
              all declared `artifacts`, and `done_criteria` (`file` + `require_keys`), then copies
              `artifacts` into `<experiment_dir>/results/` and preserves `status.json` (plus logs)
-             under `<experiment_dir>/results/colab_remote/<job_id>/`.
+             under `<experiment_dir>/results/colab_remote/<job_id>/`. A completed receipt must name the
+             card (`requested_gpu`, `actual_gpu`, `fallback_used`) and it must be an allowed tier.
 """
 from __future__ import annotations
 
@@ -220,9 +221,12 @@ def _verify_clean_and_pushed(repo: Path, remote: str, requested_sha: str, job_id
 
 MAX_SNAPSHOT_FILE_BYTES = 20 * 1024 * 1024
 MAX_SNAPSHOT_TOTAL_BYTES = 50 * 1024 * 1024
-_SNAPSHOT_SKIP_DIRS = {"__pycache__", ".pytest_cache", ".git", ".mypy_cache", "scratch"}
-_SNAPSHOT_SKIP_SUFFIXES = (".pyc", ".pyo", ".pending", ".pending.tmp", ".lock", ".log")
-_SNAPSHOT_SKIP_PREFIXES = (".result.", "novelty_prefetched_")
+# Never shipped even when not git-ignored (pathspec globs under the experiment directory).
+_SNAPSHOT_EXCLUDE_GLOBS = (
+    "**/__pycache__/**", "**/.pytest_cache/**", "**/.mypy_cache/**", "**/scratch/**",
+    "**/*.pyc", "**/*.pyo", "**/*.pending", "**/*.pending.tmp", "**/*.lock", "**/*.log",
+    "**/.result.*", "**/novelty_prefetched_*", "**/*.tmp.*",
+)
 
 
 def query_remote_status(
@@ -255,6 +259,7 @@ def query_remote_status(
     orphan_results = sorted(jid for jid in results if jid not in jobs)
     in_flight_entries: list[dict[str, Any]] = [{"job_id": jid, "job_sha": jobs[jid]} for jid in in_flight]
     by_gpu: dict[str, int] = {}
+    cancelled: list[str] = []
 
     if inspect_in_flight and in_flight:
         missing_specs: list[str] = []
@@ -269,7 +274,8 @@ def query_remote_status(
         for entry in in_flight_entries:
             jid, jsha = entry["job_id"], entry["job_sha"]
             if _git(repo, ["cat-file", "-e", f"{jsha}:colab_bridge/jobs/{jid}/CANCEL"], check=False).returncode == 0:
-                continue  # Cancelled dispatch does not occupy a remote GPU card
+                cancelled.append(jid)  # the executor skips it before start; a started run is capped there
+                continue
             req_gpu = "unknown"
             show_p = _git(repo, ["show", f"{jsha}:colab_bridge/jobs/{jid}/job.json"], check=False)
             if show_p.returncode == 0:
@@ -292,11 +298,71 @@ def query_remote_status(
         "orphan_results": orphan_results,
     }
     if inspect_in_flight:
+        # An unreadable spec may be a boden job: count it against both pools, never as free capacity.
         boden_cnt = by_gpu.get("boden-4090d", 0)
         out["in_flight_by_gpu"] = by_gpu
-        out["boden_in_flight_count"] = boden_cnt
+        out["cancelled"] = cancelled
+        out["boden_in_flight_count"] = boden_cnt + by_gpu.get("unknown", 0)
         out["colab_in_flight_count"] = len(in_flight_entries) - boden_cnt
     return out
+
+
+def _index_env(td: str) -> dict[str, str]:
+    return {
+        "GIT_INDEX_FILE": str(Path(td) / "index"),
+        "GIT_AUTHOR_NAME": os.environ.get("COLAB_REMOTE_AUTHOR_NAME", DEFAULT_AUTHOR_NAME),
+        "GIT_AUTHOR_EMAIL": os.environ.get("COLAB_REMOTE_AUTHOR_EMAIL", DEFAULT_AUTHOR_EMAIL),
+        "GIT_COMMITTER_NAME": os.environ.get("COLAB_REMOTE_AUTHOR_NAME", DEFAULT_AUTHOR_NAME),
+        "GIT_COMMITTER_EMAIL": os.environ.get("COLAB_REMOTE_AUTHOR_EMAIL", DEFAULT_AUTHOR_EMAIL),
+    }
+
+
+def _stage_tree(repo: Path, base_sha: str, exp_rel: str, extra_rels: list[str], idx_env: dict[str, str]) -> str:
+    """On a temporary index over base_sha, stage what `git add` would commit for exp_rel: .gitignore and
+    .gitattributes apply, CRLF becomes LF, deleted files are removed, symlinks stay links (their target is
+    not read). Explicit extras are added even when ignored. The shared worktree index is never touched."""
+    if any(ch in exp_rel for ch in "*?[]\\"):
+        raise ValueError(f"experiment_dir {exp_rel!r} contains glob characters")
+    _git(repo, ["read-tree", base_sha], extra_env=idx_env)
+    excludes = [f":(exclude,glob){exp_rel}/{g}" for g in _SNAPSHOT_EXCLUDE_GLOBS]
+    _git(repo, ["-c", "core.autocrlf=input", "add", "--all", "--", exp_rel, *excludes], extra_env=idx_env)
+    if extra_rels:
+        _git(repo, ["-c", "core.autocrlf=input", "add", "--force", "--", *extra_rels], extra_env=idx_env)
+    return _git(repo, ["write-tree"], extra_env=idx_env).stdout.decode("utf-8").strip()
+
+
+def _check_snapshot_size(repo: Path, base_sha: str, tree: str) -> None:
+    """Size caps apply to the blobs this snapshot adds on top of the base (what the push uploads)."""
+    raw = _git(repo, ["diff-tree", "-r", "-z", "--no-commit-id", "--no-renames", base_sha, tree]).stdout
+    fields = raw.split(b"\0")
+    new_blobs: list[tuple[str, str]] = []
+    for meta, path in zip(fields[0::2], fields[1::2]):
+        parts = meta.decode("ascii", "replace").split()
+        if len(parts) == 5 and parts[4] in ("A", "M", "T") and parts[1] != "160000":
+            new_blobs.append((parts[3], path.decode("utf-8", "replace")))
+    if not new_blobs:
+        return
+    sizes = _git(repo, ["cat-file", "--batch-check=%(objectsize)"],
+                 input_bytes="".join(f"{sha}\n" for sha, _ in new_blobs).encode()).stdout.decode().split()
+    total = 0
+    for (_, path), size in zip(new_blobs, sizes):
+        n = int(size)
+        if n > MAX_SNAPSHOT_FILE_BYTES:
+            raise ValueError(f"refusing to stage oversized file ({n} bytes > 20 MiB) into git branch: {path}")
+        total += n
+    if total > MAX_SNAPSHOT_TOTAL_BYTES:
+        raise ValueError(f"refusing to stage snapshot exceeding 50 MiB total cap ({total} bytes)")
+
+
+def snapshot_drift(repo: Path, source_sha: str, exp_rel: str) -> list[str]:
+    """Paths under exp_rel whose local content differs from the dispatched snapshot source_sha.
+    results/ is the harvest destination (output, not input) and is ignored."""
+    repo = repo.resolve()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        tree = _stage_tree(repo, source_sha, exp_rel, [], _index_env(td))
+    out = _git(repo, ["diff-tree", "-r", "-z", "--name-only", "--no-commit-id", source_sha, tree, "--",
+                      exp_rel, f":(exclude,glob){exp_rel}/results/**"]).stdout.decode("utf-8", "replace")
+    return [p for p in out.split("\0") if p]
 
 
 def stage_experiment_snapshot(
@@ -312,6 +378,8 @@ def stage_experiment_snapshot(
     """Build a clean 40-char source_sha from remote base + local experiment files without touching HEAD or index."""
     repo = repo.resolve()
     exp_abs = exp_abs.resolve()
+    if exp_abs.relative_to(repo).as_posix() != exp_rel:
+        raise ValueError(f"experiment_dir {exp_rel!r} does not match {exp_abs}")
     ls_out = _git(repo, ["ls-remote", "--heads", remote], remote_op=True).stdout.decode("utf-8", "replace")
     job_ref = f"refs/heads/colab-jobs/{job_id}"
     res_ref = f"refs/heads/colab-results/{job_id}"
@@ -337,65 +405,20 @@ def stage_experiment_snapshot(
         branch_short = base_ref.removeprefix("refs/heads/")
         _git(repo, ["fetch", "--no-tags", remote, f"+{base_ref}:refs/colab_remote/base/{branch_short}"], remote_op=True)
 
-    files_to_stage: dict[str, Path] = {}
-    total_bytes = 0
-
-    def _add_candidate(p: Path) -> None:
-        nonlocal total_bytes
-        rel_posix = p.relative_to(repo).as_posix()
-        if rel_posix in files_to_stage:
-            return
-        sz = p.stat().st_size
-        if sz > MAX_SNAPSHOT_FILE_BYTES:
-            raise ValueError(f"refusing to stage oversized file ({sz} bytes > 20 MiB) into git branch: {p}")
-        if total_bytes + sz > MAX_SNAPSHOT_TOTAL_BYTES:
-            raise ValueError(
-                f"refusing to stage snapshot exceeding 50 MiB total cap ({total_bytes + sz} bytes): {p}"
-            )
-        files_to_stage[rel_posix] = p
-        total_bytes += sz
-
-    for p in sorted(exp_abs.rglob("*")):
-        if not p.is_file():
-            continue
-        rel_parts = p.relative_to(exp_abs).parts
-        if any(part in _SNAPSHOT_SKIP_DIRS for part in rel_parts):
-            continue
-        if (
-            p.name.endswith(_SNAPSHOT_SKIP_SUFFIXES)
-            or p.name.startswith(_SNAPSHOT_SKIP_PREFIXES)
-            or ".tmp." in p.name
-        ):
-            continue
-        _add_candidate(p)
-
+    extra_rels: list[str] = []
     for ep in extra_files or []:
         ep_res = ep.resolve()
         if not ep_res.is_file() or not ep_res.is_relative_to(repo):
             raise ValueError(f"extra upload {ep} must be an existing file inside {repo}")
-        _add_candidate(ep_res)
+        extra_rels.append(ep_res.relative_to(repo).as_posix())
 
     base_tree = _git(repo, ["rev-parse", f"{base_sha}^{{tree}}"]).stdout.decode("utf-8").strip()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        idx_env = {
-            "GIT_INDEX_FILE": str(Path(td) / "index"),
-            "GIT_AUTHOR_NAME": os.environ.get("COLAB_REMOTE_AUTHOR_NAME", DEFAULT_AUTHOR_NAME),
-            "GIT_AUTHOR_EMAIL": os.environ.get("COLAB_REMOTE_AUTHOR_EMAIL", DEFAULT_AUTHOR_EMAIL),
-            "GIT_COMMITTER_NAME": os.environ.get("COLAB_REMOTE_AUTHOR_NAME", DEFAULT_AUTHOR_NAME),
-            "GIT_COMMITTER_EMAIL": os.environ.get("COLAB_REMOTE_AUTHOR_EMAIL", DEFAULT_AUTHOR_EMAIL),
-        }
-        _git(repo, ["read-tree", base_sha], extra_env=idx_env)
-        for rel_posix, fpath in sorted(files_to_stage.items()):
-            # Normalize line endings via .gitattributes + core.autocrlf=input so Windows CRLF worktrees
-            # never produce whole-file CRLF diffs against LF base commits.
-            blob_sha = _git(
-                repo,
-                ["-c", "core.autocrlf=input", "hash-object", "-w", "--path", rel_posix, "--", str(fpath)],
-            ).stdout.decode("utf-8").strip()
-            _git(repo, ["update-index", "--add", "--cacheinfo", f"100644,{blob_sha},{rel_posix}"], extra_env=idx_env)
-        staged_tree = _git(repo, ["write-tree"], extra_env=idx_env).stdout.decode("utf-8").strip()
+        idx_env = _index_env(td)
+        staged_tree = _stage_tree(repo, base_sha, exp_rel, extra_rels, idx_env)
         if staged_tree == base_tree:
             return base_sha
+        _check_snapshot_size(repo, base_sha, staged_tree)
         snap_sha = _git(
             repo,
             ["commit-tree", staged_tree, "-p", base_sha, "-m", f"chore(colab-src): stage {exp_rel} for {job_id}"],
@@ -620,7 +643,7 @@ def cmd_cancel(args: argparse.Namespace) -> int:
 
 def cmd_status(args: argparse.Namespace) -> int:
     repo = args.repo.resolve()
-    summary = query_remote_status(repo, args.remote, timeout=30)
+    summary = query_remote_status(repo, args.remote, timeout=30, inspect_in_flight=True)
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
@@ -630,7 +653,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         rd_str = ",".join(rd_ids[-5:]) if rd_ids else "-"
         print(
             f"COLAB_REMOTE_STATUS in_flight={summary['in_flight_count']} ready={summary['ready_count']} "
-            f"active_jobs=[{in_str}] recent_ready=[{rd_str}]"
+            f"boden={summary['boden_in_flight_count']} colab={summary['colab_in_flight_count']} "
+            f"cancelled={len(summary['cancelled'])} active_jobs=[{in_str}] recent_ready=[{rd_str}]"
         )
     return 0
 
@@ -699,6 +723,26 @@ def _read_git_blob(repo: Path, rev: str, rel_posix: str) -> bytes:
     if typ.returncode != 0 or typ.stdout.decode("utf-8", "replace").strip() != "blob":
         raise FileNotFoundError(f"missing blob in {rev[:12]}: {rel_posix}")
     return _git(repo, ["cat-file", "blob", f"{rev}:{rel_posix}"]).stdout
+
+
+# nvidia-smi names of the tiers the executor serves; a tier without an entry is checked by its receipt fields only.
+_GPU_NAME_RE = {"boden-4090d": r"4090\s*D\b", "T4": r"\bT4\b", "L4": r"\bL4\b", "A100": r"\bA100\b"}
+
+
+def _check_actual_gpu(job_obj: dict[str, Any], status_obj: dict[str, Any]) -> None:
+    """A completed receipt must say which card ran it, and that card must be the requested tier or, when the
+    executor fell back, one of the dispatched fallbacks (G12 and the boden quota rest on this)."""
+    req = str(job_obj.get("gpu") or "")
+    fallbacks = [str(x) for x in job_obj.get("gpu_fallback") or []]
+    actual = str(status_obj.get("actual_gpu") or "").strip()
+    used_fb = status_obj.get("fallback_used")
+    if status_obj.get("requested_gpu") != req or type(used_fb) is not bool or not actual:
+        raise ValueError("status.json must echo requested_gpu and report actual_gpu and boolean fallback_used")
+    tiers = fallbacks if used_fb else [req]
+    if not tiers:
+        raise ValueError(f"job requested {req} without fallback but status reports fallback_used")
+    if all(t in _GPU_NAME_RE for t in tiers) and not any(re.search(_GPU_NAME_RE[t], actual, re.I) for t in tiers):
+        raise ValueError(f"actual_gpu {actual!r} is not an allowed tier {tiers}")
 
 
 def collect_job(
@@ -776,6 +820,7 @@ def collect_job(
     if got_status != "completed":
         reason = status_obj.get("reason") or status_obj.get("error") or status_obj.get("message") or ""
         raise RuntimeError(f"remote job status is {got_status!r} (not 'completed') {reason}".strip())
+    _check_actual_gpu(job_obj, status_obj)
 
     artifacts = [_validate_rel_posix_path(a, "artifact") for a in (job_obj.get("artifacts") or [])]
     dc = job_obj.get("done_criteria") or {}
@@ -882,7 +927,7 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--done-file", default="result.json", help="Primary JSON output filename under $OUT_DIR (default: result.json)")
     ps.add_argument("--require-key", action="append", default=[], help="Required non-null top-level key in --done-file (repeatable)")
     ps.add_argument("--done-criteria", default="", help="Full JSON override for done_criteria object")
-    ps.add_argument("--stage-exp", action="store_true", help="Stage clean snapshot of experiment_dir + common onto colab-src/<job_id> (safe on shared dirty worktrees)")
+    ps.add_argument("--stage-exp", action="store_true", help="Stage what git would commit for experiment_dir (ignore rules apply) onto colab-src/<job_id> (safe on shared dirty worktrees)")
     ps.add_argument("--dry-run", action="store_true", help="Run preflight and remote checks, print job.json without pushing")
 
     pw = sub.add_parser("wait", help="Zero-LLM poll git ls-remote every 60s until colab-results/<job_id> appears (timeout -> exit 3)")

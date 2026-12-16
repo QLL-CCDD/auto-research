@@ -35,17 +35,20 @@
      1. 派单分支未出现 `CANCEL`；
      2. 结果分支未修改 `colab_bridge/results/<job_id>/` 以外的任何路径；
      3. `status.json` 的 `job_id`、`source_sha` 与派单 `job.json` 完全一致，且 `status == "completed"`（`blocked` / `failed` / `timeout` 等均返回非 `0`）；
-     4. 所有声明 `artifacts` 均存在（`.json` 无 BOM 且合法），且 `done_criteria` 指定文件包含全部非空 `require_keys`。
+     4. 卡型：`status.json` 必须回显 `requested_gpu`（等于派单 `gpu`），并给出 `actual_gpu`（`nvidia-smi` 卡名）和布尔 `fallback_used`。未回退时实际卡须是 `gpu`，回退时须是 `gpu_fallback` 之一；`gpu_fallback` 为空却报回退的一律拒收。`boden-4090d`、`T4`、`L4`、`A100` 按卡名核对，其余档位（如 `G4`）只核对前两项。缺字段不算同卡证据。执行端可另回显实际使用的 `env`，仅作留痕；
+     5. 所有声明 `artifacts` 均存在（`.json` 无 BOM 且合法），且 `done_criteria` 指定文件包含全部非空 `require_keys`。
    - 仅当以上校验全部通过才返回 `0`，原子复制 `artifacts` 到 `<experiment_dir>/results/`，并将 `status.json`（及三份日志）保留在 `<experiment_dir>/results/colab_remote/<job_id>/status.json` 作为可追溯凭证。
 
 ## 2. 路径 A 统一算力池接入（`run_remote_experiment.py` + 仓库总管巡检）与 `G12` 红线
 
 1. **统一单入口派单与 `--node auto` 自动分流**：
    - `scripts/offline_queue/run_remote_experiment.py`（保持现有 `--node colab` 本机浏览器 CDP 路径完全不变）已原生支持 `--node boden-4090d`、`--node colab-g1`（及 `colab-g4` / `colab-l4` / `colab-t4`，g1 Colab 池为 `G4/L4/T4`）。
-   - `--node auto` 自动按空闲与配额上限选卡：**① 本机 `:8765` 空闲 SSH 直连卡（5090/4090） → ② 本机空闲 CDP Colab（`colab`） → ③ 远端 `boden-4090d`（仅统计活跃 `requested_gpu=boden-4090d` 在途单 `< 3`，个人配额上限 3 张卡） → ④ 远端 Colab `colab-g1`（活跃 Colab 池在途单 `< 2`，对应单账号 Colab Pro+ 双 GPU 会话并发上限）**。
-   - **多子代理共享树无污染 LF 规范化快照（`--stage-exp`）**：通过 `run_remote_experiment.py`（或 `colab_remote.py submit --stage-exp`）派单时，使用临时 `GIT_INDEX_FILE` 并按 `.gitattributes`（`core.autocrlf=input`）规范化文本行尾为 LF，基于远端主干**仅将当前 `<experiment_dir>/` 与显式 `--extra-upload` 文件**（自动跳过 `.pending`、`*.log`、`scratch/`、`novelty_prefetched_*`，限制单文件 `≤20 MiB`、合计 `≤50 MiB`）打包为干净 40 位提交 `<source_sha>` 推至 `colab-src/<job_id>`，Windows CRLF 工作区下相对 `main` 仅含真实改动文件；完全不触碰本地 `HEAD`、`.git/index` 或共享树上其他课题的未入库文件，也不推 `main`。
+   - `--node auto` 自动按空闲与配额上限选卡：**① 本机 `:8765` 空闲 SSH 直连卡（5090/4090） → ② 本机空闲 CDP Colab（`colab`） → ③ 远端 `boden-4090d`（活跃 `boden-4090d` 在途单 `< 3`，个人配额上限 3 张卡） → ④ 远端 Colab `colab-g1`（活跃 Colab 池在途单 `< 2`，对应单账号 Colab Pro+ 双 GPU 会话并发上限）**。已取消的单不计；读不出 `job.json` 的在途单按 boden 和 Colab 各计一张，不当空位。
+   - **3 卡硬上限由唯一执行端执行**：执行端开跑前查占卡，满 3 张时第 4 张排队。派单侧的计数只用于选路，并发选卡或显式 `--node boden-4090d` 可能多派，结果是排队，不会多占卡。
+   - **多子代理共享树无污染 LF 规范化快照（`--stage-exp`）**：通过 `run_remote_experiment.py`（或 `colab_remote.py submit --stage-exp`）派单时，在临时 `GIT_INDEX_FILE` 上对当前 `<experiment_dir>/` 执行 `git add --all`，等同于把这个目录照常提交一次：遵守 `.gitignore`（如 `.env`、`*.pt`）与 `.gitattributes`（另加 `core.autocrlf=input`，CRLF 规范为 LF），本地已删的文件从快照中删去，符号链接按链接保存、不读取指向的内容；另跳过 `.pending`、`*.log`、`scratch/`、`novelty_prefetched_*`。显式 `--extra-upload` 文件即使被忽略也会加入。相对远端主干新增的内容限制单文件 `≤20 MiB`、合计 `≤50 MiB`，打包为干净 40 位提交 `<source_sha>` 推至 `colab-src/<job_id>`。完全不触碰本地 `HEAD`、`.git/index` 或共享树上其他课题的未入库文件，也不推 `main`。
+   - **续收只认原输入**：`.pending` 记录派单的 `source_sha`、`env`、`setup_cmd` 与脚本相对路径。同参数重试时，若这几项变了，或实验目录（`results/` 除外）相对派单快照有改动，返回 `2` 并列出改动，原单保留待核；恢复原输入即可续收，或先 `cancel` 原单并删除 `.pending` 再重派。收果时核对派单分支的 `source_sha`。
 2. **仓库总管 30 分钟巡检自动纳管**：
-   - `scripts/offline_queue/wait_job_done.py --full-patrol [--compact]` 已并行查询 `colab_remote.py status`，在 `[2] COLAB & GPU POOL` 展示 `REMOTE_G1_POOL (boden-4090d + colab-g1)` 的 `in_flight` 与 `ready` 计数（`--compact` 心跳追加 `g1_inflight=<n>`）。
+   - `scripts/offline_queue/wait_job_done.py --full-patrol [--compact]` 已并行查询 `colab_remote.py status`，在 `[2] COLAB & GPU POOL` 展示 `REMOTE_G1_POOL (boden-4090d + colab-g1)` 的 `in_flight`（不含已取消）、`ready`、`boden`、`colab`、`cancelled` 计数（`--compact` 心跳追加 `g1_inflight=<n>`）。
 3. **`G12` 硬红线**：**同一实验的全部对比臂必须在同一次 `job` 的同一物理 GPU 上一次跑完**（严禁跨 `boden-4090d`、Colab 与本机卡拆臂混拼结果或耗时）；多路算力仅用于**不同课题**或**独立基准套件**之间的并发分流。
 
 ## 3. 标准调用流程

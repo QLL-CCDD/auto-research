@@ -349,9 +349,24 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
     job_id = state["job"] if state else f"{slug}_{attempt[:12]}"
     rdir = f"colab_bridge/{job_id}"
 
+    setup_cmd = getattr(args, "setup_cmd", "") or ""
     if state is not None:
         if (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
             print(f"destination reserved by another request: {pending}", file=sys.stderr)
+            return 2
+        # A resumed harvest must answer the inputs that were dispatched. Reservations made before these fields
+        # existed are checked on what they recorded.
+        changed = [k for k, now in (("env", remote_env), ("setup", setup_cmd), ("script", script_rel))
+                   if k in state and state[k] != now]
+        if state.get("source_sha"):
+            g1._git(REPO_ROOT, ["fetch", "--no-tags", G1_REMOTE_ORIGIN,
+                                f"+refs/heads/colab-jobs/{job_id}:refs/colab_remote/jobs/{job_id}"],
+                    remote_op=True, check=False)
+            changed += g1.snapshot_drift(REPO_ROOT, state["source_sha"], exp_rel)
+        if changed:
+            print(f"REMOTE_JOB_INPUT_CHANGED job_id={job_id} changed={','.join(changed[:5])}: the dispatched job is "
+                  f"kept; restore the inputs to resume, or cancel it (colab_remote.py cancel --job-id {job_id}) "
+                  f"and remove {pending} before dispatching again", file=sys.stderr)
             return 2
         print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt} job_id={job_id}")
     else:
@@ -360,7 +375,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         )
         ns = argparse.Namespace(
             gpu=gpu_tier, gpu_fallback=list(fallbacks), timeout_min=timeout_min,
-            required_env=[], env=remote_env, setup_cmd=getattr(args, "setup_cmd", "") or "",
+            required_env=[], env=remote_env, setup_cmd=setup_cmd,
             smoke_cmd="nvidia-smi -L", run_cmd=run_cmd,
             artifact=[out_rel], done_file=out_rel, require_key=list(args.require_key),
             done_criteria="",
@@ -374,8 +389,8 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             content_bytes=job_bytes,
             message=f"chore(colab-job): dispatch {job_id}",
         )
-        state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir,
-                     request=request, pid=None, job=job_id)
+        state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir, request=request, pid=None, job=job_id,
+                     source_sha=source_sha, env=remote_env, setup=setup_cmd, script=script_rel)
         with pending.open("x", encoding="utf-8") as handle:
             json.dump(state, handle)
         try:
@@ -406,7 +421,8 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             return wait_rc
 
         try:
-            info = g1.collect_job(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, dest_overrides={out_rel: local})
+            info = g1.collect_job(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, dest_overrides={out_rel: local},
+                                  expected_source_sha=state.get("source_sha", ""))
         except (ValueError, RuntimeError, FileNotFoundError) as exc:
             # Result branch landed on remote, so terminal outcome is known unless fetch itself failed
             msg = str(exc)

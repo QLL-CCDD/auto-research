@@ -983,6 +983,31 @@ class Tests(unittest.TestCase):
             self.assertEqual(len(out["needs_reconcile"]), 1, mode)
             self.assertFalse((d / "s/A/v1/card.json").exists(), mode)
 
+    def test_failed_probe_cost_counts_against_the_batch_budget(self):
+        """A failed probe's GPUh stays spent: with a 6 GPUh plan cap and 0.5 spent, B's probe opens only at 6.5."""
+        from scripts import research_consumer as consumer
+        self.make_experiment()
+        state, pool = self.tmp / "state_b", self.tmp / "pool_b.jsonl"
+        a, b = [dict(id=k, version="v1", topic=k, **receipts()["scope"]) for k in ("A", "B")]
+        pool.write_text(json.dumps(a) + "\n" + json.dumps(b) + "\n", encoding="utf-8")
+
+        def run(limit):
+            return consumer.run_batch_orchestrator(pool, state_dir=state, queue_dir=self.tmp / "hub",
+                                                   work_root=self.tmp, max_active=1, batch_budget_gpuh=limit)
+        run(6)
+        af, bp = state / "A/v1", state / "B/v1/probe.request.json"
+        self.assertFalse(bp.exists())
+        key = json.loads((af / "probe.request.json").read_text(encoding="utf-8"))["key"]
+        store(af / "probe.json", dict(key=key, probe=dict(receipts()["probe"]["probe"], duel_passed=False, cost=.5)))
+        seen = []
+        for limit in (6, 6.49, 6.5):
+            r = run(limit)
+            card = next(x for x in r["cards"] if x["id"] == "A")
+            self.assertEqual((r["isolated_errors"], card["decision"], card.get("actual_cost")), ([], "STOP", .5))
+            seen.append(bp.is_file())
+            pool.write_text(json.dumps(b) + "\n", encoding="utf-8")
+        self.assertEqual(seen, [False, False, True])
+
     def test_receipt_schema_and_staged_bypass(self):
         from scripts import research_consumer as consumer
         P = consumer._receipt_problem
@@ -991,6 +1016,9 @@ class Tests(unittest.TestCase):
         self.assertTrue(P("scope", {"brief": {"covered": False}, "plan": {}}))
         self.assertTrue(P("scope", {"brief": dict(b, prior="Table 2")}))  # full evidence needs a plan
         self.assertTrue(P("probe", {"probe": {"duel_passed": False, "source": "s", "inputs": {}}}))
+        failed = dict(fixture()["probe"], duel_passed=False)
+        self.assertIn("probe.cost", P("probe", {"probe": failed}))
+        self.assertEqual(P("probe", {"probe": dict(failed, cost=0.5)}), "")
         self.assertTrue(P("confirm", {"result": dict(estimate=1, cost=1, ci=[3, 1], guard_ok=True, headline="h", source="s", worst="w")}))
         # A staged receipt never settles a host attempt claim.
         d = self.tmp / "stg"

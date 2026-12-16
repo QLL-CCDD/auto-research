@@ -489,7 +489,7 @@ def _build_sim_stage_artifacts_and_receipt(action: str, item: dict[str, Any], sp
     if action == "probe":
         probe = _sim_field("probe", item, spec, work_root)
         if not probe.get("duel_passed"):
-            return {"probe": probe}  # the agent stops: no Tier-1 after a failed probe
+            return {"probe": dict(probe, cost=float(spec.get("probe_cost", 0.5)))}  # the agent stops: no Tier-1
         return {"probe": probe, "pilot": _sim_field("pilot", item, spec, work_root)}
     if action == "confirm":
         return {"result": _sim_field("result", item, spec, work_root)}
@@ -914,17 +914,22 @@ def _run_batch_orchestrator(
                                                error=error, **extra))
 
     def committed(k: str, ev: dict[str, Any] | None) -> float:
-        """Spent plus reserved GPUh: an open probe reserves the plan cap, an open confirm its confirm cap."""
+        """Spent plus reserved GPUh: an open probe reserves the plan cap, an open confirm its confirm cap.
+        Costs are cumulative, so the latest stage's cost counts alone. A failed probe counts its own cost;
+        an older failed-probe receipt without one keeps the plan reservation."""
         w = work_of(k)
         num = batch.number
         res, pilot, plan = w.get("result") or {}, w.get("pilot") or {}, w.get("plan") or {}
+        probe = w.get("probe") or {}
         if num(res.get("cost")):
             return float(res["cost"])
         act = (ev or {}).get("action")
         if num(pilot.get("cost")):
             extra = pilot.get("confirm_cost_cap") if act == "WAIT_CONFIRM" else 0
             return float(pilot["cost"]) + (float(extra) if num(extra) else 0.0)
-        if act == "WAIT_PROBE" and num(plan.get("cost_cap")):
+        if num(probe.get("cost")):
+            return float(probe["cost"])
+        if (act == "WAIT_PROBE" or probe) and num(plan.get("cost_cap")):
             return float(plan["cost_cap"])
         return 0.0
 
@@ -1364,7 +1369,7 @@ STAGE_BRIEF = {
     "probe": _BRIEF_HEAD + (
         "- 先跑 Stage-0a（Oracle + 2 个对口强基线，`tier1_harness.evaluate_gate0_probe`），再同 seed 跑 Ours+1 消融\n"
         "- 上卡用 `run_remote_experiment.py --stage probe --node auto`（首次探针尚无结果清单；`auto` 自动在直连空卡、本机 Colab、8 卡 `boden-4090d` 与 `colab-g1` 间选卡，也可显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同实验全臂同卡）\n"
-        "- 探针不过：只交 `probe`，不开 Tier-1。过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
+        "- 探针不过：只交 `probe`（含 `cost`：已花 GPUh），不开 Tier-1。过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
     "confirm": _BRIEF_HEAD + (
         "- 只在留出集跑确认实验（Tier-2），用 `run_remote_experiment.py --node auto`（或显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同卡），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
         "- headline 必须与 audit_manifest.json 同名主项一致\n"),
@@ -1674,6 +1679,8 @@ def _receipt_problem(stage: str, rec: dict[str, Any]) -> str:
         need = ("oracle_or_nominal_sr", "baseline_srs", "probe_seeds", "tier1_holdout_seeds", "probe_state_ids", "holdout_state_ids")
         if not isinstance(inp, dict) or any(k not in inp for k in need):
             return f"probe.inputs needs {','.join(need)}"
+        if not pr["duel_passed"] and not (num(pr.get("cost")) and pr["cost"] >= 0):
+            return "failed probe needs probe.cost (GPUh spent so far, >= 0)"
         if pr["duel_passed"]:
             pl = rec.get("pilot")
             if not isinstance(pl, dict) or not isinstance(pl.get("passed"), bool) or not present(pl.get("source")) \

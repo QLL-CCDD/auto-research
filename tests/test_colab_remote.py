@@ -125,6 +125,9 @@ class TestColabRemoteBridge(unittest.TestCase):
         result_obj: dict | None = None,
         extra_outside_file: tuple[str, bytes] | None = None,
         orphan: bool = True,
+        requested_gpu: str = "L4",
+        actual_gpu: str | None = "NVIDIA L4",
+        fallback_used: bool = False,
     ) -> str:
         """Simulate remote g1 pushing colab-results/<job_id> to the bare repository."""
         prefix = f"colab_bridge/results/{job_id}"
@@ -132,9 +135,12 @@ class TestColabRemoteBridge(unittest.TestCase):
             "job_id": job_id,
             "source_sha": self.source_sha if source_sha is None else source_sha,
             "status": status,
-            "gpu_assigned": "L4",
+            "requested_gpu": requested_gpu,
+            "fallback_used": fallback_used,
             "finished_at": "2026-12-16T09:30:00Z",
         }
+        if actual_gpu is not None:
+            status_payload["actual_gpu"] = actual_gpu
         files: dict[str, bytes] = {
             f"{prefix}/status.json": (json.dumps(status_payload, indent=2) + "\n").encode("utf-8"),
             f"{prefix}/setup.log": b"setup ok\n",
@@ -491,7 +497,9 @@ class TestColabRemoteBridge(unittest.TestCase):
                        GIT_AUTHOR_NAME="g1", GIT_AUTHOR_EMAIL="g1@local",
                        GIT_COMMITTER_NAME="g1", GIT_COMMITTER_EMAIL="g1@local")
             for rpath, raw in {
-                f"{prefix}/status.json": json.dumps({"job_id": job_id, "source_sha": staged_sha, "status": "completed"}).encode(),
+                f"{prefix}/status.json": json.dumps({"job_id": job_id, "source_sha": staged_sha, "status": "completed",
+                                                     "requested_gpu": "boden-4090d", "fallback_used": False,
+                                                     "actual_gpu": "NVIDIA GeForce RTX 4090 D"}).encode(),
                 f"{prefix}/auto_boden.json": json.dumps(expected_payload).encode(),
                 f"{prefix}/run.log": b"ok\n",
             }.items():
@@ -559,6 +567,160 @@ class TestColabRemoteBridge(unittest.TestCase):
             0,
         )
         self.assertEqual(pick_auto(), "boden-4090d")
+        rc_st, out_st, _ = self._run_cli("status", "--repo", str(self.work), "--remote", "origin", mode=None)
+        self.assertEqual(rc_st, 0)
+        self.assertIn("in_flight=4 ready=0 boden=2 colab=2 cancelled=1", out_st)
+
+        # A job whose spec cannot be read may be a boden job: it fills the last boden slot.
+        self._bare_commit("refs/heads/colab-jobs/UNREADABLE_1", {"colab_bridge/jobs/UNREADABLE_1/job.json": b"{not json"})
+        st = cr.query_remote_status(self.work, "origin", inspect_in_flight=True)
+        self.assertEqual((st["boden_in_flight_count"], st["colab_in_flight_count"]), (3, 3))
+        with self.assertRaisesRegex(RuntimeError, "no verified idle node"):
+            pick_auto()
+
+    def _bare_commit(self, ref: str, files: dict[str, bytes]) -> str:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as idx_dir:
+            env = dict(os.environ, GIT_INDEX_FILE=str(Path(idx_dir) / "index"), GIT_AUTHOR_NAME="t",
+                       GIT_AUTHOR_EMAIL="t@local", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@local")
+            subprocess.run(["git", "read-tree", self.source_sha], cwd=str(self.bare), env=env, check=True)
+            for rel, raw in files.items():
+                blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=str(self.bare), input=raw,
+                                      capture_output=True, env=env, check=True).stdout.decode().strip()
+                subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{rel}"],
+                               cwd=str(self.bare), env=env, check=True)
+            tree = subprocess.run(["git", "write-tree"], cwd=str(self.bare), capture_output=True, env=env,
+                                  check=True).stdout.decode().strip()
+            commit = subprocess.run(["git", "commit-tree", tree, "-p", self.source_sha, "-m", "t"], cwd=str(self.bare),
+                                    capture_output=True, env=env, check=True).stdout.decode().strip()
+            subprocess.run(["git", "update-ref", ref, commit], cwd=str(self.bare), env=env, check=True)
+            return commit
+
+    def _submit_boden(self, jid: str) -> tuple[int, str, str]:
+        return self._run_cli(
+            "submit", "--repo", str(self.work), "--remote", "origin", "--job-id", jid, "--dir", self.exp_rel,
+            "--stage", "probe", "--gpu", "boden-4090d", "--timeout-min", "30",
+            "--run-cmd", 'python -u experiments/demo_probe/run_probe.py --out "$OUT_DIR/result.json"',
+            "--done-file", "result.json", "--require-key", "comparison",
+        )
+
+    def _collect(self, jid: str) -> tuple[int, str, str]:
+        return self._run_cli("collect", "--repo", str(self.work), "--remote", "origin", "--job-id", jid)
+
+    def test_collect_accepts_only_the_dispatched_card(self) -> None:
+        res, ok = {"comparison": {"delta_pp": 6.5}}, "NVIDIA GeForce RTX 4090 D"
+        boden = dict(requested_gpu="boden-4090d", result_obj=res)
+        bad = {
+            "BODEN_ON_L4": dict(boden, actual_gpu="NVIDIA L4"),
+            "BODEN_FALLBACK": dict(boden, actual_gpu="NVIDIA L4", fallback_used=True),
+            "BODEN_NO_CARD": dict(boden, actual_gpu=None),
+            "BODEN_WRONG_ECHO": dict(boden, requested_gpu="L4", actual_gpu=ok),
+        }
+        # Submit everything first: a harvest leaves results/ untracked and submit needs a clean tree.
+        for jid in [*bad, "BODEN_OK"]:
+            self.assertEqual(self._submit_boden(jid)[0], 0)
+        self.assertEqual(self._submit("L4_FALLBACK")[0], 0)
+        for jid, kw in bad.items():
+            self._push_remote_result(jid, **kw)
+            rc, _, err = self._collect(jid)
+            self.assertNotEqual(rc, 0, jid)
+            self.assertIn("gpu", err)
+            self.assertFalse((self.exp_dir / "results" / "result.json").exists(), jid)
+            self.assertFalse((self.exp_dir / "results" / "colab_remote" / jid).exists(), jid)
+
+        self._push_remote_result("BODEN_OK", **dict(boden, actual_gpu=ok))
+        self.assertEqual(self._collect("BODEN_OK")[0], 0)
+        # A dispatched fallback is fine: L4 job, fallback G4,T4, ran on T4.
+        self._push_remote_result("L4_FALLBACK", actual_gpu="Tesla T4", fallback_used=True, result_obj=res)
+        self.assertEqual(self._collect("L4_FALLBACK")[0], 0)
+
+    def test_snapshot_follows_git_add_rules(self) -> None:
+        gone = self.exp_dir / "gone.py"
+        gone.write_text("OLD\n", encoding="utf-8")
+        _git(self.work, "add", "--", f"{self.exp_rel}/gone.py")
+        _git(self.work, "commit", "-m", "tracked file deleted later")
+        _git(self.work, "push", "origin", "main")
+        gone.unlink()
+        index_before = _git(self.work, "ls-files", "-s")
+        outside = self.base / "outside_fixture.txt"
+        outside.write_text("OUTSIDE_CONTENT", encoding="utf-8")
+        link = self.exp_dir / "link.txt"
+        try:
+            link.symlink_to(outside)
+        except OSError:  # Windows without symlink privilege
+            link = None
+        (self.exp_dir / ".gitignore").write_text(".env\n*.pt\n", encoding="utf-8")
+        (self.exp_dir / ".env").write_text("PLACEHOLDER_ONLY", encoding="utf-8")
+        (self.exp_dir / "toy.pt").write_bytes(b"tiny")
+        (self.exp_dir / "kept.py").write_text("print(1)\n", encoding="utf-8")
+
+        snap = cr.stage_experiment_snapshot(self.work, "origin", self.exp_dir, self.exp_rel, "SNAP_RULES",
+                                            push_if_needed=False)
+        files = set(_git(self.work, "ls-tree", "-r", "--name-only", snap).splitlines())
+        self.assertTrue({f"{self.exp_rel}/kept.py", f"{self.exp_rel}/.gitignore"} <= files)
+        for name in ("gone.py", ".env", "toy.pt"):
+            self.assertNotIn(f"{self.exp_rel}/{name}", files)
+        if link is not None:
+            self.assertTrue(_git(self.work, "ls-tree", snap, "--", f"{self.exp_rel}/link.txt").startswith("120000 "))
+            self.assertNotIn("OUTSIDE_CONTENT", _git(self.work, "show", f"{snap}:{self.exp_rel}/link.txt"))
+        self.assertEqual(_git(self.work, "ls-files", "-s"), index_before)
+
+        # An explicit extra upload is shipped even when ignored.
+        snap2 = cr.stage_experiment_snapshot(self.work, "origin", self.exp_dir, self.exp_rel, "SNAP_EXTRA",
+                                             extra_files=[self.exp_dir / "toy.pt"], push_if_needed=False)
+        self.assertIn(f"{self.exp_rel}/toy.pt", _git(self.work, "ls-tree", "-r", "--name-only", snap2).splitlines())
+
+    def _runner(self, name: str, *extra: str, wait_rc: int = 3) -> tuple[int, str, str]:
+        import run_remote_experiment as runner
+
+        dest = self.exp_dir / "results" / f"{name}.json"
+        argv = ["run_remote_experiment.py", "--dir", self.exp_rel, "--script", "run_probe.py", "--stage", "probe",
+                "--task", name, "--remote-json", "result.json", "--local-json", str(dest),
+                "--require-key", "comparison", "--node", "boden-4090d", *extra]
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
+            patch.object(runner, "REPO_ROOT", self.work),
+            patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+            patch.object(runner, "_gpu_manager_call"),
+            patch.object(cr, "cmd_wait", return_value=wait_rc),
+            patch.object(sys, "argv", argv),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            rc = runner.main()
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_resume_harvests_only_for_the_dispatched_inputs(self) -> None:
+        cfg = self.exp_dir / "config.json"
+        cfg.write_text('{"seed": 1}', encoding="utf-8")
+        self.assertEqual(self._runner("resume")[0], 3)
+        pending = self.exp_dir / "results" / "resume.json.pending"
+        jid = json.loads(pending.read_text(encoding="utf-8"))["job"]
+        job = json.loads(_git(self.bare, "show", f"refs/heads/colab-jobs/{jid}:colab_bridge/jobs/{jid}/job.json"))
+        self._push_remote_result(jid, source_sha=job["source_sha"], requested_gpu="boden-4090d",
+                                 actual_gpu="NVIDIA GeForce RTX 4090 D", result_obj={"comparison": "seed=1"})
+
+        for extra, what in ((["--remote-env", "sim312"], "env"), (["--setup-cmd", "echo NEW"], "setup")):
+            rc, _, err = self._runner("resume", *extra, wait_rc=0)
+            self.assertEqual(rc, 2, what)
+            self.assertIn("REMOTE_JOB_INPUT_CHANGED", err)
+            self.assertIn(what, err)
+        cfg.write_text('{"seed": 2}', encoding="utf-8")
+        rc, _, err = self._runner("resume", wait_rc=0)
+        self.assertEqual(rc, 2)
+        self.assertIn("config.json", err)
+        self.assertTrue(pending.is_file())
+        self.assertFalse((self.exp_dir / "results" / "resume.json").exists())
+
+        # Restored inputs resume; another harvest landing in results/ is output, not input.
+        cfg.write_text('{"seed": 1}', encoding="utf-8")
+        (self.exp_dir / "results" / "other_job.json").write_text('{"x": 1}', encoding="utf-8")
+        rc, out, _ = self._runner("resume", wait_rc=0)
+        self.assertEqual(rc, 0)
+        self.assertIn("REMOTE_JOB_HARVESTED", out)
+        self.assertFalse(pending.exists())
+        self.assertEqual(json.loads((self.exp_dir / "results" / "resume.json").read_text(encoding="utf-8")),
+                         {"comparison": "seed=1"})
 
     def test_windows_crlf_worktree_snapshot_normalizes_lf_and_enforces_scope_and_size_caps(self) -> None:
         # Ensure .gitattributes enforces LF normalization as in the production repository
