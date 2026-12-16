@@ -1502,7 +1502,8 @@ def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limi
                                         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
         brief_md = briefs_dir / f"{idir.name}_{vdir.name}_{stage}.md"
         atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
-            iid=idir.name, ver=vdir.name, stage=stage, req=req_p, rec=att_rec, key=req_obj.get("key")) + GENERIC_NOTE)
+            iid=idir.name, ver=vdir.name, stage=stage, req=req_p, rec=att_rec, key=req_obj.get("key"),
+            runtime_scope_hint="，两路检索互不共享上下文") + GENERIC_NOTE)
         actions.append({"type": "STAGE", "id": idir.name, "version": vdir.name, "stage": stage,
                         "key": req_obj.get("key"), "needs": STAGE_NEEDS.get(stage, []), "attempt": att,
                         "request_path": str(req_p), "receipt_path": str(att_rec), "official_receipt": str(rec_p),
