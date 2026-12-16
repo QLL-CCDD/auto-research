@@ -362,7 +362,8 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             g1._git(REPO_ROOT, ["fetch", "--no-tags", G1_REMOTE_ORIGIN,
                                 f"+refs/heads/colab-jobs/{job_id}:refs/colab_remote/jobs/{job_id}"],
                     remote_op=True, check=False)
-            changed += g1.snapshot_drift(REPO_ROOT, state["source_sha"], exp_rel)
+            changed += g1.snapshot_drift(REPO_ROOT, state["source_sha"], exp_rel,
+                                         [e.relative_to(REPO_ROOT).as_posix() for e in explicit_extra])
         if changed:
             print(f"REMOTE_JOB_INPUT_CHANGED job_id={job_id} changed={','.join(changed[:5])}: the dispatched job is "
                   f"kept; restore the inputs to resume, or cancel it (colab_remote.py cancel --job-id {job_id}) "

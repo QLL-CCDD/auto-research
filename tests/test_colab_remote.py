@@ -615,7 +615,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             "BODEN_NO_CARD": dict(boden, actual_gpu=None),
             "BODEN_WRONG_ECHO": dict(boden, requested_gpu="L4", actual_gpu=ok),
         }
-        # Fallback list G4,T4: G4 has no name pattern, which must not wave through a known wrong card.
+        # Fallback list G4,T4: a known other card, or a card no tier names, is refused.
         bad["L4_FB_A100"] = dict(result_obj=res, actual_gpu="NVIDIA A100-SXM4-40GB", fallback_used=True)
         bad["L4_FB_L40S"] = dict(result_obj=res, actual_gpu="NVIDIA L40S", fallback_used=True)  # no tier's name
         # Submit everything first: a harvest leaves results/ untracked and submit needs a clean tree.
@@ -761,6 +761,24 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertIn("reservation-without-recorded-inputs", err)
         self.assertTrue((self.exp_dir / "results" / "midwait.json.pending").is_file())
         self.assertFalse((self.exp_dir / "results" / "midwait.json").exists())
+
+    def test_extra_upload_edited_while_waiting_is_not_harvested(self) -> None:
+        extra = self.work / "shared.json"  # outside the experiment directory
+        extra.write_text('{"seed": 1}', encoding="utf-8")
+
+        def wait_then_edit(ns):
+            jid = ns.job_id
+            job = json.loads(_git(self.bare, "show", f"refs/heads/colab-jobs/{jid}:colab_bridge/jobs/{jid}/job.json"))
+            self._push_remote_result(jid, source_sha=job["source_sha"], requested_gpu="boden-4090d",
+                                     actual_gpu="NVIDIA GeForce RTX 4090 D", result_obj={"comparison": "seed=1"})
+            extra.write_text('{"seed": 2}', encoding="utf-8")
+            return 0
+
+        rc, _, err = self._runner("extra", "--extra-upload", "shared.json", wait=wait_then_edit)
+        self.assertEqual(rc, 2)
+        self.assertIn("shared.json", err)
+        self.assertTrue((self.exp_dir / "results" / "extra.json.pending").is_file())
+        self.assertFalse((self.exp_dir / "results" / "extra.json").exists())
 
     def test_windows_crlf_worktree_snapshot_normalizes_lf_and_enforces_scope_and_size_caps(self) -> None:
         # Ensure .gitattributes enforces LF normalization as in the production repository

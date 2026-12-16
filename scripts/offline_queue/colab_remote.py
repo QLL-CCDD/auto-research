@@ -354,14 +354,15 @@ def _check_snapshot_size(repo: Path, base_sha: str, tree: str) -> None:
         raise ValueError(f"refusing to stage snapshot exceeding 50 MiB total cap ({total} bytes)")
 
 
-def snapshot_drift(repo: Path, source_sha: str, exp_rel: str) -> list[str]:
-    """Paths under exp_rel whose local content differs from the dispatched snapshot source_sha.
-    results/ is the harvest destination (output, not input) and is ignored."""
+def snapshot_drift(repo: Path, source_sha: str, exp_rel: str, extra_rels: list[str] | None = None) -> list[str]:
+    """Paths under exp_rel, and explicit extra uploads, whose local content differs from the dispatched snapshot
+    source_sha. results/ is the harvest destination (output, not input) and is ignored."""
     repo = repo.resolve()
+    extras = list(extra_rels or [])
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        tree = _stage_tree(repo, source_sha, exp_rel, [], _index_env(td))
+        tree = _stage_tree(repo, source_sha, exp_rel, extras, _index_env(td))
     out = _git(repo, ["diff-tree", "-r", "-z", "--name-only", "--no-commit-id", source_sha, tree, "--",
-                      exp_rel, f":(exclude,glob){exp_rel}/results/**"]).stdout.decode("utf-8", "replace")
+                      exp_rel, *extras, f":(exclude,glob){exp_rel}/results/**"]).stdout.decode("utf-8", "replace")
     return [p for p in out.split("\0") if p]
 
 
