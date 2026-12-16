@@ -4,7 +4,7 @@
 
 本规则适用于 `c:\Users\33539\Desktop\auto` 及其所有子目录（特别是 `auto-research/`）下的调研、立项、实验编码、算力调度、写稿与红队审计任务。权威细则位于 `auto-research/docs/PLAYBOOK.md`（v4.0 §14 最高优先级）、`auto-research/docs/NOVELTY_COLLISION_AND_ANTI_MIRAGE_PROTOCOL.md`、`auto-research/docs/RED_TEAM_AUDIT_GATES.md`（G1–G36）与 `auto-research/docs/FALSIFICATION_LESSONS.md`（FALS-01~37）。
 
-> **批量执行优先读[执行契约](BATCH.md)**。旧命令示例统一加进程级范围，审核登记和结单绑定同一证据版本。任务级探索、写作授权不得从数据或上个任务继承。
+> **对话分工见 [ARCHITECTURE.md](ARCHITECTURE.md)（15 号架构）；搜索对话用的管线工具见[执行契约](BATCH.md)**。旧命令示例统一加进程级范围，审核登记和结单绑定同一证据版本。任务级探索、写作授权不得从数据或上个任务继承。
 
 ## 1. 多会议投递矩阵（ICML 2027 + 具身 RSS / IROS）、唯一台账与算力/基准红线
 

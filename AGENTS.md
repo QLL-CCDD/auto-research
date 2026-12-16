@@ -1,6 +1,6 @@
 # Auto-Research v4.2
 > 每轮先 `Set-Location c:\Users\33539\Desktop\auto\auto-research`。详见 `docs/AGENTS_FULL_REFERENCE.md`、`docs/RED_TEAM_AUDIT_GATES.md`。
-> **按 `docs/BATCH.md` 路由（`scripts/research_consumer.py` 编排 + `research_batch.py` 门禁状态机）**。限定调研或来件审核只读。批量探索额度默认全开，逐题交卡、池子低水位自动补题；仅用户明确点名课题及范围才由 `write-selected` 自动绑版本哈希写作（可批量授权）。研究阶段不读写作指南。
+> **对话分工以 `docs/ARCHITECTURE.md` 为准；`docs/BATCH.md` 是搜索对话用的管线工具**。限定调研或来件审核只读。批量探索额度默认全开，逐题交卡、池子低水位自动补题；仅用户明确点名课题及范围才由 `write-selected` 自动绑版本哈希写作（可批量授权）。研究阶段不读写作指南。
 
 ## 1. 投递矩阵、选题硬禁令与禁用基准
 - **顶会矩阵**：① **`ICML 2027`**（`01-14`/`01-22`）：同届 Position 硬配额 **1 篇**（`BENCH-01⊕04` [已止损](docs/audits/2026-12-15_bench04_closeout/README.md)，名额已释放，当前 0/1）；`W2-14` 已 `L0_FALSIFIED`，`W2-07` 转 `SALVAGE_TO_ROBOTICS`；② **`RSS 2027`** & **`IROS 2027`**（物理接触、闭环控制与机器人系统主力出口）。`G1–G41` 跨会强制；撤稿 `VLA-06/VLA-02/CA-01` 禁复燃；**禁引未证实 `FALS-31`**，负结果升 `FALS` 前必过 `G20` 排雷，**禁删生成 JSON 的 `.py` 源码（`G35`）**。
@@ -8,7 +8,7 @@
 - **基准上下限（禁 `RoboDojo` `G22`）**：**下限禁手搓玩具 XML**；**默认自驱 `≤2` 套公开 3D 基准**（1主力+1跨套件：`ManiSkill3/RoboMimic/MetaWorld-MT50/LIBERO-10·Pro·Plus·CF/RLBench/RoboTwin/SimplerEnv/CALVIN`；**`>2` 套重装列为通关前报用户拍板可选项**）。
 
 ## 2. 全自动永动闭环、淘汰墓碑避坑与 Gate-0 3D 强基线探针
-1. **自动探索（薄窗编排 + 单题子代理隔离）**用 `scripts/research_consumer.py run-batch`（仅探索子进程设 `AUTO_RESEARCH_MODE=explore`；每个 `--state` 只一个薄编排窗，循环 `watch`→`next-actions`，每个请求派一个独立子代理，回执带请求 `key`）。先 `wait_job_done.py --enroll-lane <NVx> --cid <id> --track "..."`。每题：**立项**（0-GPU，`scope.request.json` 附最相近 L0 墓碑与死因；查 `lessons`、双路查重、最强近邻与平凡基线，交 brief+plan）→ **探针+Tier-1**（Gate-0 不过只交 probe 就停）→ **初审**（只看确认前证据，决定是否花 Tier-2）→ **确认**（Tier-2 留出）→ **总控**（审实际结果，PASS 前写 `checks.json`，含 `evidence_version` 与 `reviewer`）→ 交卡。玩具仅否决。
+1. **搜索对话**（每个大方向一个，开窗先 `wait_job_done.py --enroll-lane`）：开放搜索跑自动化管线 `scripts/research_consumer.py`（每个 `--state` 一个 `watch`→`next-actions` 循环，请求派子代理，回执带 `key`；仅探索子进程设 `AUTO_RESEARCH_MODE=explore`）；重点方向由用户指定，同管线加 `--direction` 或人工推进。每题：**立项**（0-GPU：最近 L0 墓碑与死因、`lessons`、双路查重、最强近邻与平凡基线）→ **探针+Tier-1**（Gate-0 不过即停）→ **初审**（hub 只看确认前证据，定是否花 Tier-2）→ **确认**（Tier-2 留出）→ **总控**（hub 审实际结果，PASS 前写 `checks.json`，含 `evidence_version` 与 `reviewer`）→ 交卡。等审不空转，证伪即切下一题。玩具仅否决。
 2. **写 `run_tier1.py` 前必过两段式 3D 探针（=Fig.1 前置，禁塞 >4 臂慢跑）**：**Stage-0a** 独立 `probe_seeds`（与 `holdout_seeds` 互斥防 `G5`；禁2核本机）先仅测 **`标称/Oracle + 2 对口钢人`**（3-4臂 `≤20m`；RL/控制训至 `3-LR SAC/GRU-PPO/Blind-DR/PID·EKF` 平台期），调 `tier1_harness.evaluate_gate0_probe(...)`（**`0.0~1.0` 小数**！）须 `oracle_sr ≥ 0.60` 且缺口 `≥ 0.15`（或违约/效率 `≥ 2–3×`），未过立停；**Stage-0b** 同 seed 跑 `Ours + 1 消融` 双净胜（`≥+5.0 pp` 或 `≥2×`）再扩 8-10 臂×多 seeds。
 3. **上卡前 10s 三项硬断言**：① `tier1_harness.assert_zero_t0_leakage(obs_by_regime, atol=1e-6)`（禁 $t=0$ 沉降/穿透/微偏移泄密）；② `tier1_harness.assert_arm_parity(arm_configs)`（严校 `action_dim/obs_dim/max_steps/action_limit/control_hz` 五键一致，**禁给基线锁轴/降频/设虚拟障碍** `G8`）；③ 预检由路由器在每次付费请求前自动跑 `audit_preflight --strict`（`0 ERROR` 且 `G5/G6/G8/G14/G34 WARN` 清零；同输入同文件当天只跑一次，证据一变自动重跑；交卡与写作时 `data_public` 的 `G38/G39` 也必须清零），执行代理无需另跑或自报。
 
