@@ -61,6 +61,7 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 ## 窗口分工与唤醒
 
 - **编排窗**（原 idea 调研管理）：每个 `--state` 只有一个。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions`（可用 `--subagent-model pro` 仅给 `probe`/`confirm` 执行子代理统一指定 Neon 档位，`flash`/`flash_lite` 等降级档位已拒绝；因嵌套 `inherit` 只继承直接父级，`scope` 与已授权写作阶段 `outline`/`draft`/`revise` 始终保持 `inherit`，确保初审、总控、查重两路检索与写稿均不受影响）→ 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。候选池低水位时由编排窗补题，不再给长期调研窗口写提示词。
+- **新问题回流**：`next-actions`（两种格式）输出里的 `leads` 列出各阶段回执报上来、还没处理的新问题（`lead_id`、topic、证据路径、出自哪份回执）。编排窗逐条按入池规则去重（台账、墓碑、全部候选池）：值得做的以新题号入池，`brief` 里写明来源 `lead_id` 与证据路径，然后 `research_consumer.py lead-done --state <state> --lead-id <lead_id> --decision pooled:<新题号>`；不入池的用 `--decision dropped:<理由>`。每条都要有处理记录（`<state>/leads_done.jsonl`），处理过的不再列出。新题照常走查重、Gate-0 和双审，并计入批预算。
 - **初审 hub**（原审查窗口，`early_auditor_id.txt`）：每题一张票，读 `evidence.json` 并沿 source 复核关键证据、同预算强基线和剩余预算，给 PASS/HOLD/STOP 后按 `--evidence-version` 结单。
 - **总控 hub**（原主力主攻总控，`lead_controller_id.txt`）：Tier-2 之后审 `evidence_result.json`、原始文件和反例，先写 `checks.json` 再结单。WRITE_CANDIDATE 不自动写；用户授权后可派新上下文写稿，最终复核不让撰稿者自审。
 - **仓库总管**：唯一 30 分钟 `--full-patrol --compact` 与台账、合并；不跑 `next-actions`，不并发跑同一 state 的 `run-batch`（`run-batch` 对同一 state 加锁排队）。

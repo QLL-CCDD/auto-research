@@ -1049,6 +1049,41 @@ class Tests(unittest.TestCase):
         self.assertFalse((d / "s/A/v1/scope.json").exists())
         self.assertFalse((d / "s/A/v1/card.json").exists())
 
+    def test_stage_receipts_can_raise_new_leads(self):
+        from scripts import research_consumer as consumer
+        d = self.tmp / "leads"
+        d.mkdir()
+        pool = d / "pool"
+        pool.write_text(json.dumps(dict(id="A", version="v1", topic="alpha")) + "\n")
+        kw = dict(state_dir=d / "s", queue_dir=d / "q", work_root=d / "w")
+        brief = dict(loss="l", prior="未知", gap="g", baseline="b", falsifier="f", covered=True)
+        leads = [dict(topic="chatter only above 200 Hz control", evidence="experiments/a/probe_log.json",
+                      why_unsolved="no measurement in prior work"),
+                 dict(topic="no evidence path"), "not an object"]
+        with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+            consumer.run_batch_orchestrator(pool, **kw)
+            act = consumer.emit_generic_actions(d / "s", d / "q")["actions"][0]
+            req = json.loads(Path(act["request_path"]).read_text())
+            store(Path(act["receipt_path"]), {"key": req["key"], "brief": brief, "leads": leads})
+            consumer.run_batch_orchestrator(pool, **kw)
+        self.assertTrue((d / "s/A/v1/card.json").exists())  # leads never block a receipt
+        store(d / "s/A/v1/scope.attempt-x.json", {"leads": leads})  # only official receipts count
+
+        pending = consumer.pending_leads(d / "s")
+        self.assertEqual([(x["lead_id"], x["evidence"]) for x in pending], [("A@v1/scope#0", "experiments/a/probe_log.json")])
+        self.assertEqual(consumer.emit_next_actions(d / "s", d / "q")["leads"], pending)
+        self.assertEqual(consumer.emit_generic_actions(d / "s", d / "q")["leads"], pending)
+        for lead_id, decision in (("A@v1/scope#0", "maybe"), ("A@v1/scope#0", "dropped: "), ("A@v1/scope#1", "dropped:typo")):
+            with self.assertRaises(ValueError):
+                consumer.record_lead_decision(d / "s", lead_id, decision)
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = consumer.main(["lead-done", "--state", str(d / "s"), "--lead-id", "A@v1/scope#0", "--decision", "pooled:A2"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(consumer.pending_leads(d / "s"), [])
+        self.assertIn('"pooled:A2"', (d / "s" / consumer.LEADS_DONE).read_text(encoding="utf-8"))
+        with self.assertRaises(ValueError):  # settled once
+            consumer.record_lead_decision(d / "s", "A@v1/scope#0", "dropped:again")
+
     def test_controller_checks_must_be_complete(self):
         from scripts import research_consumer as consumer
         q, st = self.tmp / "cq", self.tmp / "cs"
