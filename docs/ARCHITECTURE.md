@@ -43,7 +43,7 @@
 5. 初审 PASS 后才跑 Tier-2。
 6. 送总控：在第 4 步的包里加上 `result`，写成 `evidence_result.json`，取新的版本，用 `--role controller --note evidence_result.json` 按同样方式登记。总控 PASS 前会自己写 `checks.json`。
 
-同一版本重复登记只返回 `ALREADY_PENDING`，不会改掉原来登记的路径。路径或内容写错时，换新版本重送。
+同一版本重复登记不会改掉原来登记的路径：还在待审时返回 `ALREADY_PENDING`，已结单时返回 `ALREADY_RESOLVED`；已被新版本取代的旧版本返回 `STALE_REVIEW`（返回码 3）。路径或内容写错时，换新版本重送。
 
 ## 对话之间交流
 
