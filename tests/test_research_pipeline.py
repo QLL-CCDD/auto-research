@@ -784,6 +784,15 @@ class Tests(unittest.TestCase):
             woke = consumer.watch_batch(pool, **kw)  # receipt landed: re-run, a probe request appears
             self.assertTrue(woke["wake"] and woke["open_requests"] == 1)
             self.assertTrue((d / "s/A/v1/probe.request.json").exists())
+            # An orphan writing request without a grant is not work: no empty wake-ups.
+            consumer.emit_next_actions(d / "s", d / "q")
+            store(d / "s/Z/v1/card.json", {"decision": "WRITE_CANDIDATE", "token": "Z@x"})
+            store(d / "s/Z/v1/draft.request.json", {"action": "draft", "key": "Z@x:draft", "item": {}})
+            self.assertEqual(consumer.watch_batch(pool, **kw)["status"], "TIMEOUT")
+        # A read-only task cannot start or advance a batch, and writes nothing.
+        with patch.dict(os.environ, AUTO_RESEARCH_MODE="review"), self.assertRaisesRegex(ValueError, "read-only"):
+            consumer.watch_batch(pool, **dict(kw, state_dir=self.tmp / "ro"))
+        self.assertFalse((self.tmp / "ro").exists())
 
     def test_scope_request_carries_real_tombstones(self):
         # The real ledger (85 L0 ideas) feeds the scope agent the closest causes of death, at 0 tokens.

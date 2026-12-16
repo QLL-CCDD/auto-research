@@ -741,6 +741,7 @@ def _ikey(row: dict[str, Any]) -> str:
 
 def run_batch_orchestrator(input_jsonl: Path, **kw: Any) -> dict[str, Any]:
     """One orchestrator per state: concurrent callers on the same --state queue up behind this lock."""
+    _guard_research_entry()
     state_dir = Path(kw["state_dir"]).resolve()
     state_dir.mkdir(parents=True, exist_ok=True)
     with queue._state_lock(state_dir / "orchestrator"):
@@ -768,9 +769,7 @@ def _watch_snapshot(state_dir: Path, qdir: Path) -> str:
 
 def _open_work(state_dir: Path) -> dict[str, int]:
     """Requests nobody has claimed yet and review tickets written so far: what the orchestrator must hand out."""
-    reqs = sum(1 for r in state_dir.glob("*/*/*.request.json")
-               if not r.with_name(r.name.replace(".request.json", ".json")).exists()
-               and not r.with_name(r.name.replace(".request.json", ".claim.json")).exists())
+    reqs = sum(1 for _ in claimable_requests(state_dir))
     tickets = len(list((state_dir / "review_outbox").glob("*.json"))) if (state_dir / "review_outbox").is_dir() else 0
     return {"open_requests": reqs, "review_tickets": tickets}
 
@@ -785,11 +784,13 @@ def watch_batch(input_jsonl: Path, *, interval: float = 60.0, timeout: float = 1
     qd = kw.get("queue_dir")
     qdir = ((Path(qd).resolve() if qd else state_dir) / "_sim_queue") if backend == "sim" else \
         (Path(qd).resolve() if qd else queue.STATE_DIR.resolve())
+    _guard_research_entry()
     deadline = time.monotonic() + timeout
     last_snap = None
     while True:
         snap = _watch_snapshot(state_dir, qdir) if state_dir.is_dir() else ""
         if snap != last_snap:
+            last_snap = snap  # what this run consumes; anything landing during the run shows up as a new change
             ledger_p = state_dir / "batch_ledger.json"
             before = json.loads(ledger_p.read_text(encoding="utf-8")) if ledger_p.is_file() else {}
             before_open = _open_work(state_dir) if state_dir.is_dir() else {"open_requests": 0, "review_tickets": 0}
@@ -806,7 +807,7 @@ def watch_batch(input_jsonl: Path, *, interval: float = 60.0, timeout: float = 1
             if (events["new_cards"] or events["new_errors"] or events["open_requests"]
                     or events["new_review_tickets"] > 0 or res["status"] in ("COMPLETED", "BUDGET_EXHAUSTED")):
                 return dict(events, wake=True, summary_path=res.get("summary_path"))
-            last_snap = _watch_snapshot(state_dir, qdir)
+            continue  # re-check at once: our own writes or a receipt that arrived mid-run
         if time.monotonic() >= deadline:
             return {"wake": False, "status": "TIMEOUT"}
         time.sleep(interval)
@@ -1358,13 +1359,11 @@ WRITE_BRIEF = _BRIEF_HEAD + (
     "- 写作范围 `{stage}` 已获用户授权。先读 docs/PAPER_WRITING_AND_SEALING_GUIDE.md，只做所托范围\n")
 
 
-def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[str, Any]:
-    """Emit self-contained per-idea subagent briefs (`Model="inherit"`, TypeName="self") to prevent O(N^2) single-window bloat."""
+def claimable_requests(state_dir: Path):
+    """The single definition of 'work an agent may take now'. Pure read: next-actions claims, watch only counts."""
     state_dir = state_dir.resolve()
-    qdir = (queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve())
-    briefs_dir = state_dir / "subagent_briefs"
-    briefs_dir.mkdir(parents=True, exist_ok=True)
-    actions: list[dict[str, Any]] = []
+    if not state_dir.is_dir():
+        return
     ledger_p = state_dir / "batch_ledger.json"
     isolated = {e.get("key") for e in json.loads(ledger_p.read_text(encoding="utf-8")).get("isolated_errors", [])} \
         if ledger_p.is_file() else set()
@@ -1377,46 +1376,56 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[st
                 card_p = state_dir / g["id"] / g["version"] / "card.json"
                 if card_p.is_file() and json.loads(card_p.read_text(encoding="utf-8")).get("token") == g.get("token"):
                     granted.add((g["id"], g["version"], g["scope"]))
-
-    if state_dir.is_dir():
-        for idir in sorted(state_dir.iterdir()):
-            if not idir.is_dir() or idir.name in ("review_outbox", "subagent_briefs", "_sim_queue"):
+    for idir in sorted(state_dir.iterdir()):
+        if not idir.is_dir() or idir.name in ("review_outbox", "subagent_briefs", "_sim_queue"):
+            continue
+        for vdir in sorted(idir.iterdir()):
+            if not vdir.is_dir() or f"{idir.name}@{vdir.name}" in isolated:
                 continue
-            for vdir in sorted(idir.iterdir()):
-                if not vdir.is_dir():
-                    continue
-                if f"{idir.name}@{vdir.name}" in isolated:
-                    continue
-                # Research stages run until the card; writing stages only exist with a recorded user grant.
-                stages = [st for st in ("outline", "draft", "revise") if (idir.name, vdir.name, st) in granted] \
-                    if (vdir / "card.json").is_file() else list(batch.STAGES)
-                for stage in stages:
-                    req_p = vdir / f"{stage}.request.json"
-                    rec_p = vdir / f"{stage}.json"
-                    claim_p = vdir / f"{stage}.claim.json"
-                    if not req_p.is_file() or rec_p.is_file() or claim_p.is_file():
-                        continue  # a claim means some executor already has it: never hand it out twice
-                    with queue._state_lock(vdir / f"{stage}.claim"):  # same lock the driver path uses
-                        if rec_p.is_file() or claim_p.is_file():
-                            continue
-                        req_obj = json.loads(req_p.read_text(encoding="utf-8"))
-                        atomic_write_json(claim_p, {"key": req_obj.get("key"), "stage": stage, "status": "DISPATCHED",
-                                                    "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
-                    iid = idir.name
-                    ver = vdir.name
-                    brief_md = briefs_dir / f"{iid}_{ver}_{stage}.md"
-                    atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
-                        iid=iid, ver=ver, stage=stage, req=req_p, rec=rec_p, key=req_obj.get("key")))
-                    actions.append({
-                        "type": "SUBAGENT_STAGE",
-                        "id": iid,
-                        "version": ver,
-                        "stage": stage,
-                        "subagent": {"TypeName": "self", "Model": "inherit", "Role": f"{iid} {stage} Executor"},
-                        "request_path": str(req_p),
-                        "receipt_path": str(rec_p),
-                        "brief_path": str(brief_md),
-                    })
+            # Research stages run until the card; writing stages only exist with a recorded user grant.
+            stages = [st for st in ("outline", "draft", "revise") if (idir.name, vdir.name, st) in granted] \
+                if (vdir / "card.json").is_file() else list(batch.STAGES)
+            for stage in stages:
+                req_p, rec_p, claim_p = (vdir / f"{stage}.request.json", vdir / f"{stage}.json", vdir / f"{stage}.claim.json")
+                if req_p.is_file() and not rec_p.is_file() and not claim_p.is_file():
+                    yield idir, vdir, stage, req_p, rec_p, claim_p
+
+
+def _guard_research_entry() -> None:
+    if os.environ.get("AUTO_RESEARCH_MODE") in ("survey", "review", "write"):
+        raise ValueError("run-batch / watch / next-actions belong to an exploration task; this task is read-only or writing")
+
+
+def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[str, Any]:
+    """Emit self-contained per-idea subagent briefs (`Model="inherit"`, TypeName="self") to prevent O(N^2) single-window bloat."""
+    _guard_research_entry()
+    state_dir = state_dir.resolve()
+    qdir = (queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve())
+    briefs_dir = state_dir / "subagent_briefs"
+    briefs_dir.mkdir(parents=True, exist_ok=True)
+    actions: list[dict[str, Any]] = []
+    for idir, vdir, stage, req_p, rec_p, claim_p in claimable_requests(state_dir):
+        with queue._state_lock(vdir / f"{stage}.claim"):  # same lock the driver path uses
+            if rec_p.is_file() or claim_p.is_file():
+                continue
+            req_obj = json.loads(req_p.read_text(encoding="utf-8"))
+            atomic_write_json(claim_p, {"key": req_obj.get("key"), "stage": stage, "status": "DISPATCHED",
+                                        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        iid = idir.name
+        ver = vdir.name
+        brief_md = briefs_dir / f"{iid}_{ver}_{stage}.md"
+        atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
+            iid=iid, ver=ver, stage=stage, req=req_p, rec=rec_p, key=req_obj.get("key")))
+        actions.append({
+            "type": "SUBAGENT_STAGE",
+            "id": iid,
+            "version": ver,
+            "stage": stage,
+            "subagent": {"TypeName": "self", "Model": "inherit", "Role": f"{iid} {stage} Executor"},
+            "request_path": str(req_p),
+            "receipt_path": str(rec_p),
+            "brief_path": str(brief_md),
+        })
 
     rq_p = qdir / "review_queue.json"
     if rq_p.is_file():
