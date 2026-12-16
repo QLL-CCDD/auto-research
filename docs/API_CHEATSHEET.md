@@ -39,6 +39,6 @@ res = s0.run_two_stage_gate0(idea_id, exp_dir, benchmark_name, arm_configs, obs_
 - **`data_public/*.json`（G38/G39）**：支持 `defaults`/表级下传。来源 5 键 `source_arxiv_id, source_table_or_fig, extracted_metric_col, is_authors_primary_method, n_real_provenance`；计数 4 键 `n_real, n_proxy_rollouts, omitted_sibling_cols, truth_group`（交卡/写作清零）；次要列 `use:"diagnostic"`。
 
 ## 4. 四路算力池派单与编排 CLI（`AUTO_RESEARCH_MODE=explore`，首探针 `--stage probe`）
-- **直连/`l40s-1`/本机Colab**：`python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script <run.py> --stage probe --script-args "--out_json {out}" --remote-json result.json --node auto --task "<ID>_probe" --summarize`
-- **远端 g1（`boden-4090d` / Colab `L4,A100,T4`）**：`scripts/offline_queue/colab_remote.py status` | `submit --job-id <ID>_probe_<ts> --dir experiments/<dir> --stage probe --gpu boden-4090d --run-cmd '... "$OUT_DIR/result.json"' --require-key comparison` → `wait` → `collect`
+- **统一单命令上卡（`auto` 自动选直连空卡→本机Colab→8卡`boden-4090d`→`colab-g1`，或显式 `--node boden-4090d|colab-g1|l40s-1|colab`）**：`python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script <run.py> --stage probe --script-args "--out_json {out}" --remote-json result.json --node auto --task "<ID>_probe" --summarize`
+- **远端 g1 底层 CLI**：`scripts/offline_queue/colab_remote.py status | submit [--stage-exp] | wait | collect | cancel`
 - **编排/巡检**：`scripts/research_consumer.py run-batch|watch|next-actions|write-selected`；`scripts/offline_queue/wait_job_done.py --full-patrol --compact`

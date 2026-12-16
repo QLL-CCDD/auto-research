@@ -1,6 +1,6 @@
 # 已连接远端的单次派单与收果
 
-办公机优先从当前仓库运行。Windows 独立副本需一起更新本目录的 Python 文件，旁边保留同级的 `auto-research/` 与 `colab-grabber/`。不要替换在跑进程。这里的 Colab 连接指办公机浏览器的本地 CDP，需有一个已连接的 Colab 标签页、已加载 grabber 和专用的首个代码单元。执行时会清空并重写该单元。`colab_exec.py status` 仅读状态。远端 g1 算力池（远端 Colab `T4/L4/A100` 及 `boden-4090d`）的 Git 分支派单与收果使用同目录 `colab_remote.py status|submit|wait|collect|cancel`（详见 `docs/COLAB_REMOTE.md`），可与本机 SSH 直连 GPU、`l40s-1` 队列及本机 CDP Colab 按课题并行分流（同实验全对比臂须守 `G12` 同卡跑完）。
+办公机优先从当前仓库运行。Windows 独立副本需一起更新本目录的 Python 文件，旁边保留同级的 `auto-research/` 与 `colab-grabber/`。不要替换在跑进程。这里的 `--node colab` 指办公机浏览器的本地 CDP，需有一个已连接的 Colab 标签页、已加载 grabber 和专用的首个代码单元，执行时会清空并重写该单元（`colab_exec.py status` 仅读状态）。远端 g1 算力池（8 卡 `boden-4090d` 与远端 Colab `colab-g1` / `colab-l4` / `colab-a100` / `colab-t4`）已通过路径 A 统一接入 `run_remote_experiment.py`：`--node auto` 按“本机 `:8765` 空闲直连 GPU → 本机空闲 CDP `colab` → 远端 `boden-4090d`（`in_flight < 8`）→ `colab-g1`”顺序自动选卡，通过 `colab_remote.py` 的临时 `GIT_INDEX_FILE` 仅将当前实验目录干净快照推至 `colab-src/<job_id>` 并派发 `colab-jobs/<job_id>`（不触碰本地 `HEAD` 与其他并行课题未入库文件，支持相同的 `.pending` 超时续等与 `:8765` 登记；同实验全对比臂须守 `G12` 同卡跑完，底层协议见 `docs/COLAB_REMOTE.md`）。
 
 在已授权的探索任务中，示例先用 `--dry-run`。调研、只读审核和写稿流程不调用此命令。
 

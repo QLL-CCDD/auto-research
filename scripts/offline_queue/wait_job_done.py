@@ -1101,6 +1101,23 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         except Exception as exc:
             return f"GPUMGR_ERR: {exc}"
 
+    def _p_g1_remote() -> str:
+        cr_script = HERE / "colab_remote.py"
+        if not cr_script.is_file():
+            cr_script = repo_root / "scripts" / "offline_queue" / "colab_remote.py"
+        if not cr_script.is_file():
+            return ""
+        try:
+            r = subprocess.run(
+                [sys.executable, "-X", "utf8", str(cr_script), "status", "--repo", str(repo_root)],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+            )
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.strip().replace("COLAB_REMOTE_STATUS", "REMOTE_G1_POOL (boden-4090d + colab-g1)", 1)
+            return f"REMOTE_G1_WARN: {(r.stderr or r.stdout).strip()[:120]}"
+        except Exception as exc:
+            return f"REMOTE_G1_WARN: {exc}"
+
     def _p_health_and_ledger() -> str:
         out = []
         try:
@@ -1122,14 +1139,16 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             check_nv_stalls(stall_mins=stall_mins)
         return buf.getvalue().strip()
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         f_l40s = ex.submit(_p_l40s)
         f_colab = ex.submit(_p_colab)
+        f_g1 = ex.submit(_p_g1_remote)
         f_gm = ex.submit(_p_gpumgr)
         f_hl = ex.submit(_p_health_and_ledger)
         f_st = ex.submit(_p_stalls)
         res_l40s = f_l40s.result()
         res_colab = f_colab.result()
+        res_g1 = f_g1.result()
         res_gm = f_gm.result()
         res_hl = f_hl.result()
         res_stalls = f_st.result()
@@ -1156,8 +1175,10 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             l40s_head = res_l40s.splitlines()[0] if res_l40s else "L40S_OK"
             gm_head = res_gm.splitlines()[0] if res_gm else "GPU_OK"
             led_head = next((ln for ln in res_hl.splitlines() if ln.startswith("LEDGER_SUMMARY")), "LEDGER_OK")
+            m_g1 = re.search(r"in_flight=(\d+)", res_g1 or "")
+            g1_tag = f" | g1_inflight={m_g1.group(1)}" if m_g1 else ""
             print(f"PATROL_COMPACT_OK | {l40s_head}")
-            print(f"POOL | {gm_head} | colab_idle={'schedulable_idle=True' in res_colab}")
+            print(f"POOL | {gm_head} | colab_idle={'schedulable_idle=True' in res_colab}{g1_tag}")
             print(f"STATE | {led_head} | stalls=0 undelivered=0 pending_reviews=0")
             return 0
 
@@ -1165,6 +1186,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
     print(res_l40s)
     print("=== [2] COLAB & GPU POOL ===")
     print(res_colab)
+    if res_g1:
+        print(res_g1)
     print(res_gm)
     print("=== [3] NV LANES STALL & HANDSHAKE CHECK ===")
     print(res_stalls)

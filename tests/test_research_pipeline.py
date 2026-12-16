@@ -1022,7 +1022,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(queue._read_reviews(q / "review_queue.json")["items"][0]["status"], "PENDING")
         self.assertFalse((st / "checks.json").exists())
         # A missing queue with a backup present is a broken queue, not an empty one.
-        (q / "review_queue.json").rename(q / "review_queue.backup.json")
+        (q / "review_queue.json").replace(q / "review_queue.backup.json")
         out = consumer.run_hub_host("controller", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
         self.assertEqual(out["rc"], 4)
 
