@@ -5,7 +5,7 @@
 ## 通用规则
 
 - 请求文件只读。顶层 `key` 原样复制到回执里。
-- 回执只写到简报给出的路径。host 模式下，这是本次 attempt 的专属路径 `<stage>.attempt-<id>.json`，**不要写正式回执 `<stage>.json`**。正式回执由宿主在你以 0 退出、并且回执校验通过之后才发布；代理直接写的正式回执会被移到一边，该单冻结待核。
+- 回执只写到简报给出的路径。独立运行 `next-actions --format generic`（没有 host）时，给的就是正式路径。host 模式下，这是本次 attempt 的专属路径 `<stage>.attempt-<id>.json`，**不要写正式回执 `<stage>.json`**。正式回执由宿主在你以 0 退出、并且回执校验通过之后才发布；代理直接写的正式回执会被移到一边，该单冻结待核。
 - 回执写一个 JSON 对象，UTF-8，不带 BOM。先写同目录的临时文件，再用 `os.replace` 替换。不要用 stdout 代替回执。
 - 不写 claim，不写队列，不写 `checks.json` 的正式位置，不派与本请求无关的作业。
 - 全部完成才以 0 退出。非 0 退出、超时、回执缺字段，都会让该单冻结（`NEEDS_RECONCILE`），并继续占着槽位和预算。
@@ -25,7 +25,7 @@
           "statistical": false}}
 ```
 
-- 近邻已经覆盖时：`covered: true`，只交 brief，不写 plan。证据不足时，留空的字段写“未知”，省略 plan，这一题会判 HOLD。
+- brief 的五个字段（loss/prior/gap/baseline/falsifier）**都要写**。近邻已经覆盖时：`covered: true`，只交 brief，不写 plan。证据不足时：查不到的字段写“未知”，`covered: false`，省略 plan，这一题会判 HOLD。五项都有实质内容且未覆盖时，必须交完整 plan。
 - `target ≥ minimum`，`cost_cap ≥ 0`。`experiment` 必须是仓库根下 `experiments/` 的直接子目录。当天要 `ledger_cli.py register`，并写好 `novelty_audit_log.json`（要求见下文“两路独立查重”）。
 - `crowding` 是近 12 个月同任务、同约束、同失效机制的直接近邻数。没查就写 `null`，不能写 0。
 
@@ -42,13 +42,14 @@
 {"key": "<原样>",
  "probe": {"inputs": {"oracle_or_nominal_sr": 0.82, "baseline_srs": {"pid": 0.52, "sac": 0.49},
                       "probe_seeds": [11, 12], "tier1_holdout_seeds": [101, 102, 103],
-                      "probe_state_ids": ["<指纹>", "..."], "holdout_state_ids": ["<指纹>", "..."]},
+                      "probe_state_ids": ["<seed11 初态指纹>", "<seed12 初态指纹>"],
+                      "holdout_state_ids": ["<seed101 初态指纹>", "<seed102 初态指纹>", "<seed103 初态指纹>"]},
            "ours_sr": 0.63, "ablation_sr": 0.53, "duel_passed": true,
            "source": "experiments/<slug>/results/stage0_probe.json"},
  "pilot": {"passed": true, "source": "experiments/<slug>/results/tier1_pilot.json", "cost": 2.0, "confirm_cost_cap": 3.0}}
 ```
 
-- `inputs` 填 `tier1_harness.evaluate_gate0_probe` 的**真实入参**，不要填它的返回值。函数返回里的 `all_baselines_sr` 和入参 `baseline_srs` 名字不同。
+- `inputs` 必须含上面 6 个键，填 `tier1_harness.evaluate_gate0_probe` 的**真实入参**（指纹数与各自 seed 数相同，两组之间不得重复），不要填它的返回值。函数返回里的 `all_baselines_sr` 和入参 `baseline_srs` 名字不同。
 - 至少要有两个不同的强基线。探针 seed 和留出 seed 都不能为空，且互斥；每个 seed 对应一个真实初态指纹。
 - Stage-0a 不过就停：只交 `probe`（`duel_passed: false`），不开 Tier-1。过了，就在同 seed 上做双净胜，再跑 Tier-1，交 `pilot`。
 - `pilot.cost` 是到目前为止的累计 GPUh。`cost + confirm_cost_cap` 不能超过 `plan.cost_cap`。统计题要附完整的 `pilot.g37`。
@@ -92,5 +93,5 @@
 ```
 
 - 要出 WRITE_CANDIDATE，五个布尔值都必须为 true。有有效反例时，判 STOP，或在 checks 里写 `refuted: true`。
-- 区间跨过最低线、并且只剩一个疑点时，写 `one_test`：`{"test": "...", "cost_cap": 1.5, "if_pass": "...", "if_fail": "..."}`，其中 `cost_cap` 为数字，且不超过剩余预算。
+- 没有单项补测时**不要写 `one_test` 这个键**（也不要写 null）。区间跨过最低线、并且只剩一个疑点时，写 `one_test`：`{"test": "...", "cost_cap": 1.5, "if_pass": "...", "if_fail": "..."}`，其中 `cost_cap` 为数字，且不超过剩余预算。
 - 字段缺失或类型不对时，宿主不会结单，这张单进入冷却。

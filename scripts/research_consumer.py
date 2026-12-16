@@ -983,6 +983,13 @@ def _run_batch_orchestrator(
                 for stage in batch.STAGES:
                     rec_p, staged_p = fdir / f"{stage}.json", fdir / f"{stage}.staged_receipt.json"
                     if staged_p.is_file() and not rec_p.is_file():
+                        try:
+                            cinfo = json.loads((fdir / f"{stage}.claim.json").read_text(encoding="utf-8"))
+                        except (OSError, ValueError):
+                            cinfo = {}
+                        if cinfo.get("attempt"):  # a host attempt: only its wrapper + promotion may settle it
+                            staged_p.replace(staged_p.with_name(staged_p.name + f".ignored-{int(time.time())}"))
+                            continue
                         with queue._state_lock(fdir / f"{stage}.claim"):
                             atomic_write_json(rec_p, json.loads(staged_p.read_text(encoding="utf-8")))
                             staged_p.unlink(missing_ok=True)
@@ -1507,6 +1514,12 @@ GENERIC_NOTE = (
 )
 
 
+GENERIC_NOTE_STANDALONE = (
+    "\n- 交付契约：docs/AGENT_CONTRACT.md。本简报来自独立的 next-actions --format generic（没有 host 和 wrapper），"
+    "上面给的回执路径就是正式回执：JSON 对象，UTF-8 无 BOM，先写临时文件再 os.replace，原样带回 key。\n"
+)
+
+
 def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limit: int | None = None,
                          stages: tuple[str, ...] = ("confirm", "probe", "scope"),
                          only: set[tuple[str, str, str]] | None = None,
@@ -1542,7 +1555,7 @@ def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limi
         brief_md = briefs_dir / f"{idir.name}_{vdir.name}_{stage}{'_' + att if att else ''}.md"
         atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
             iid=idir.name, ver=vdir.name, stage=stage, req=req_p, rec=att_rec, key=req_obj.get("key"),
-            runtime_scope_hint="，两路检索互不共享上下文") + GENERIC_NOTE)
+            runtime_scope_hint="，两路检索互不共享上下文") + (GENERIC_NOTE if attempt else GENERIC_NOTE_STANDALONE))
         actions.append({"type": "STAGE", "id": idir.name, "version": vdir.name, "stage": stage,
                         "key": req_obj.get("key"), "needs": STAGE_NEEDS.get(stage, []), "attempt": att,
                         "request_path": str(req_p), "receipt_path": str(att_rec), "official_receipt": str(rec_p),
@@ -1639,29 +1652,40 @@ def _attempt_exit(info: dict[str, Any]) -> int | None:
 
 
 def _receipt_problem(stage: str, rec: dict[str, Any]) -> str:
-    """Minimal structure the router needs from each stage receipt. '' when acceptable. A scientific stop
-    (covered brief, failed probe) is acceptable; a malformed receipt is not."""
-    num = batch.number
+    """Structure docs/AGENT_CONTRACT.md requires from each stage receipt. '' when acceptable. A scientific stop
+    (covered brief, failed probe) or an honest HOLD (brief fields written as 未知, no plan) is acceptable."""
+    num, present = batch.number, batch.present
     if stage == "scope":
         b = rec.get("brief")
         if not isinstance(b, dict) or not isinstance(b.get("covered"), bool):
             return "scope receipt needs brief with boolean covered"
-        if b["covered"] is False and not isinstance(rec.get("plan"), dict):
-            return "uncovered brief needs a plan (or covered=true to stop)"
+        missing = [k for k in batch.BRIEF if not isinstance(b.get(k), str) or not b[k].strip()]
+        if missing:
+            return f"brief must write every field (use 未知 when unknown): {','.join(missing)}"
+        complete = all(present(b.get(k)) for k in batch.BRIEF)
+        if b["covered"] is False and complete:
+            if not isinstance(rec.get("plan"), dict) or not batch.ready(rec["plan"]) or not present(rec["plan"].get("experiment")):
+                return "uncovered brief with full evidence needs a complete plan (experiment/axis/unit/guard/split/stop, numeric target>=minimum, cost_cap>=0)"
     elif stage == "probe":
         pr = rec.get("probe")
-        if not isinstance(pr, dict) or not isinstance(pr.get("inputs"), dict) or not isinstance(pr.get("duel_passed"), bool):
-            return "probe receipt needs probe.inputs and boolean probe.duel_passed"
+        if not isinstance(pr, dict) or not isinstance(pr.get("duel_passed"), bool) or not present(pr.get("source")):
+            return "probe receipt needs probe.duel_passed (boolean) and probe.source"
+        inp = pr.get("inputs")
+        need = ("oracle_or_nominal_sr", "baseline_srs", "probe_seeds", "tier1_holdout_seeds", "probe_state_ids", "holdout_state_ids")
+        if not isinstance(inp, dict) or any(k not in inp for k in need):
+            return f"probe.inputs needs {','.join(need)}"
         if pr["duel_passed"]:
             pl = rec.get("pilot")
-            if not isinstance(pl, dict) or not isinstance(pl.get("passed"), bool) or not (num(pl.get("cost")) and num(pl.get("confirm_cost_cap"))):
-                return "passed probe needs pilot with passed/cost/confirm_cost_cap"
+            if not isinstance(pl, dict) or not isinstance(pl.get("passed"), bool) or not present(pl.get("source")) \
+                    or not (num(pl.get("cost")) and num(pl.get("confirm_cost_cap"))):
+                return "passed probe needs pilot with passed/source/cost/confirm_cost_cap"
     elif stage == "confirm":
         r = rec.get("result")
         ci = r.get("ci") if isinstance(r, dict) else None
         if not isinstance(r, dict) or not num(r.get("estimate")) or not num(r.get("cost")) or not (
-                isinstance(ci, list) and len(ci) == 2 and all(map(num, ci))) or not isinstance(r.get("guard_ok"), bool):
-            return "confirm receipt needs result with numeric estimate/cost, two-number ci and boolean guard_ok"
+                isinstance(ci, list) and len(ci) == 2 and all(map(num, ci)) and ci[0] <= ci[1]) \
+                or not isinstance(r.get("guard_ok"), bool) or not all(present(r.get(k)) for k in ("headline", "source", "worst")):
+            return "confirm receipt needs result with headline/source/worst, numeric estimate/cost, ordered two-number ci, boolean guard_ok"
     return ""
 
 
@@ -1691,8 +1715,12 @@ def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
             return False
         if now.get("attempt") != info.get("attempt") or now.get("key") != rec.get("key"):
             return False  # the claim moved on to another attempt meanwhile
-        if not official.exists():
-            atomic_write_json(official, rec)
+        if official.exists():
+            official.replace(official.with_name(official.name + f".bypass-{int(time.time())}"))
+            atomic_write_json(claim_p, dict(now, status="NEEDS_RECONCILE",
+                                            note="official receipt appeared outside the host's promotion; moved aside"))
+            return False
+        atomic_write_json(official, rec)
         atomic_write_json(claim_p, dict(now, status="PROMOTED"))
     return True
 
@@ -1735,8 +1763,10 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
                 procs.pop(cp, None)
                 changed = True
                 if rc != 0 or not _promote(Path(cp), info):
-                    atomic_write_json(Path(cp), dict(info, status="NEEDS_RECONCILE", exit_code=rc,
-                                                     note="attempt did not finish cleanly with a valid receipt; check remote jobs before retrying"))
+                    cur = json.loads(Path(cp).read_text(encoding="utf-8"))
+                    if cur.get("status") != "NEEDS_RECONCILE":  # keep a more specific reason already written
+                        atomic_write_json(Path(cp), dict(cur, status="NEEDS_RECONCILE", exit_code=rc,
+                                                         note="attempt did not finish cleanly with a valid receipt; check remote jobs before retrying"))
             res = run_batch_orchestrator(input_jsonl, **kw)
             open_claims = _open_claims(state_dir)
             frozen = sorted(k for k, v in open_claims.items() if v.get("status") == "NEEDS_RECONCILE")
@@ -1792,7 +1822,7 @@ HUB_BRIEF = {
         "- 只交文件，不要自己结单：把 {{\"idea_id\": \"{idea_id}\", \"role\": \"auditor\", \"evidence_version\": \"{evidence_version}\", "
         "\"attempt\": \"{attempt}\", \"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} "
         "无 BOM 写到 `{verdict_path}`。宿主核对后统一结单\n"
-        "- 不写代码，不跑实验，不写论文\n"),
+        "- 不写代码，不跑实验，不写论文。字段与例子见 {contract}，票据在 `{ticket_path}`\n"),
     "controller": (
         "# 总控单 {idea_id} · {evidence_version}\n"
         "- 证据：`{evidence_path}`（含 Tier-2 实际结果）。核对原始文件、清单数值、最强反例和最差切片\n"
@@ -1800,7 +1830,7 @@ HUB_BRIEF = {
         "objection、report，evidence_version=`{evidence_version}`，reviewer=`{reviewer}`；有效反例写 refuted=true，只剩一个疑点写 one_test\n"
         "- 再把 {{\"idea_id\": \"{idea_id}\", \"role\": \"controller\", \"evidence_version\": \"{evidence_version}\", \"attempt\": \"{attempt}\", "
         "\"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} 无 BOM 写到 `{verdict_path}`。"
-        "不要自己结单。WRITE_CANDIDATE 不自动写\n"),
+        "不要自己结单。WRITE_CANDIDATE 不自动写。字段与例子见 {contract}，票据在 `{ticket_path}`\n"),
 }
 HUB_BACKOFF = (60.0, 300.0)  # after the 1st and 2nd failed attempt; the 3rd stops automatic retries
 _NEVER = 4102444800.0
@@ -1817,7 +1847,8 @@ def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdi
     adir = briefs / f"{role}_{t['idea_id']}_{t['evidence_version']}" / attempt
     adir.mkdir(parents=True, exist_ok=True)
     verdict_p, checks_p = adir / "verdict.json", adir / "checks.json"
-    fields = dict(t, reviewer=reviewer, attempt=attempt, verdict_path=verdict_p, checks_path=checks_p)
+    fields = dict(t, reviewer=reviewer, attempt=attempt, verdict_path=verdict_p, checks_path=checks_p,
+                  ticket_path=adir / "ticket.json", contract=ROOT / "docs" / "AGENT_CONTRACT.md")
     brief_p = adir / "brief.md"
     atomic_write_text(brief_p, HUB_BRIEF[role].format(**fields))
     ticket_p = adir / "ticket.json"
@@ -1850,7 +1881,7 @@ def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdi
         if "refuted" in ck and not isinstance(ck["refuted"], bool):
             bad.append("refuted")
         ot = ck.get("one_test")
-        if ot is not None and not (isinstance(ot, dict) and all(batch.present(ot.get(k)) for k in ("test", "if_pass", "if_fail"))
+        if "one_test" in ck and not (isinstance(ot, dict) and all(batch.present(ot.get(k)) for k in ("test", "if_pass", "if_fail"))
                                    and batch.number(ot.get("cost_cap"))):
             bad.append("one_test")
         if bad:

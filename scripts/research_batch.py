@@ -478,7 +478,7 @@ def dispatch(stage, data, cfg, folder, hints=None):
     key = f"{data['id']}@{digest(data)}:{stage}"
     receipt = folder / f"{stage}.json"
     claim = folder / f"{stage}.claim.json"
-    if receipt.is_file() and claim.is_file():
+    if claim.is_file():
         # A host attempt's official receipt counts only after the host promoted it (exit 0 + checks).
         try:
             info = json.loads(claim.read_text(encoding="utf-8"))

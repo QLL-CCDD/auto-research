@@ -928,7 +928,7 @@ class Tests(unittest.TestCase):
                 "from pathlib import Path\nimport json,sys,time\n"
                 "req=json.loads(Path(sys.argv[1]).read_text())\np=Path(sys.argv[2])\nr=Path(__file__).parent\n"
                 "i=req['item']['id']\n(r/(i+'.started')).touch()\n"
-                "tmp=p.with_suffix('.tmp')\ntmp.write_text(json.dumps(dict(key=req['key'],brief={'covered':True})))\ntmp.replace(p)\n"
+                "tmp=p.with_suffix('.tmp')\ntmp.write_text(json.dumps(dict(key=req['key'],brief=dict(loss='l',prior='p',gap='g',baseline='b',falsifier='f',covered=True))))\ntmp.replace(p)\n"
                 "if i=='A':\n"
                 "    end=time.monotonic()+8\n"
                 "    while not (r/'release').exists() and time.monotonic()<end: time.sleep(.02)\n"
@@ -976,6 +976,31 @@ class Tests(unittest.TestCase):
             self.assertNotIn(out["status"], ("COMPLETED", "BUDGET_EXHAUSTED"), mode)
             self.assertEqual(len(out["needs_reconcile"]), 1, mode)
             self.assertFalse((d / "s/A/v1/card.json").exists(), mode)
+
+    def test_receipt_schema_and_staged_bypass(self):
+        from scripts import research_consumer as consumer
+        P = consumer._receipt_problem
+        b = dict(loss="l", prior="未知", gap="g", baseline="b", falsifier="f", covered=False)
+        self.assertEqual(P("scope", {"brief": b}), "")  # honest HOLD without a plan
+        self.assertTrue(P("scope", {"brief": {"covered": False}, "plan": {}}))
+        self.assertTrue(P("scope", {"brief": dict(b, prior="Table 2")}))  # full evidence needs a plan
+        self.assertTrue(P("probe", {"probe": {"duel_passed": False, "source": "s", "inputs": {}}}))
+        self.assertTrue(P("confirm", {"result": dict(estimate=1, cost=1, ci=[3, 1], guard_ok=True, headline="h", source="s", worst="w")}))
+        # A staged receipt never settles a host attempt claim.
+        d = self.tmp / "stg"
+        pool = d / "pool"
+        d.mkdir()
+        pool.write_text(json.dumps(dict(id="A", version="v1", topic="alpha")) + "\n")
+        kw = dict(state_dir=d / "s", queue_dir=d / "q", work_root=d / "w")
+        with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+            consumer.run_batch_orchestrator(pool, **kw)
+            act = consumer.emit_generic_actions(d / "s", d / "q", attempt=True)["actions"][0]
+            req = json.loads(Path(act["request_path"]).read_text())
+            store(Path(act["claim_path"]).with_name("scope.staged_receipt.json"),
+                  {"key": req["key"], "brief": dict(b, covered=True)})
+            consumer.run_batch_orchestrator(pool, **kw)
+        self.assertFalse((d / "s/A/v1/scope.json").exists())
+        self.assertFalse((d / "s/A/v1/card.json").exists())
 
     def test_controller_checks_must_be_complete(self):
         from scripts import research_consumer as consumer
