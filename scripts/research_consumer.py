@@ -1343,7 +1343,7 @@ _BRIEF_HEAD = (
 )
 STAGE_BRIEF = {
     "scope": _BRIEF_HEAD + (
-        "- 只做 0-GPU 立项：`ledger_cli.py lessons --query`、双路查重（`batch_novelty_fetch.py`）、找最强近邻与平凡基线\n"
+        "- 只做 0-GPU 立项：`ledger_cli.py lessons --query`、双路查重（`batch_novelty_fetch.py`，派 >=2 路 `research` 子代理保持 `Model=\"inherit\"`，禁传 `flash`/`flash_lite`）、找最强近邻与平凡基线\n"
         "- 回执 `brief`（loss/prior/gap/baseline/falsifier/covered，可加 crowding=近 12 个月直接近邻数，未查写 null）"
         "与 `plan`（experiment=experiments/<dir>、axis、unit、target、minimum、guard、split、cost_cap、stop，统计题加 statistical）\n"
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
@@ -1396,12 +1396,47 @@ def _guard_research_entry() -> None:
         raise ValueError("run-batch / watch / next-actions belong to an exploration task; this task is read-only or writing")
 
 
-def emit_next_actions(state_dir: Path, queue_dir: Path | None = None, subagent_model: str = "inherit") -> dict[str, Any]:
+_SUBAGENT_MODEL_ALIASES: dict[str, str] = {
+    "inherit": "inherit",
+    "carbon": "inherit",
+    "pro": "pro",
+    "neon": "pro",
+    "gemini-neon": "pro",
+}
+
+
+def _resolve_subagent_model(model: str, *, flag: str = "subagent_model") -> str:
+    """Normalize friendly tier names to Antigravity invoke_subagent enums and block Hydrogen downgrades."""
+    key = (model or "").strip().lower()
+    if key in _SUBAGENT_MODEL_ALIASES:
+        return _SUBAGENT_MODEL_ALIASES[key]
+    raise ValueError(
+        f"unsupported or downgraded {flag} {model!r}; Antigravity invoke_subagent only accepts "
+        "'inherit' (Carbon) or 'pro' (Neon; aliases: neon, gemini-neon) — flash/flash_lite map to Hydrogen and are rejected"
+    )
+
+
+def emit_next_actions(
+    state_dir: Path,
+    queue_dir: Path | None = None,
+    subagent_model: str = "inherit",
+    *,
+    scope_subagent_model: str | None = None,
+) -> dict[str, Any]:
     """Emit self-contained per-idea subagent briefs (TypeName="self") to prevent O(N^2) single-window bloat.
 
-    subagent_model: the tier the orchestrator assigns to executor subagents (default: inherit its own).
-    Auditor/controller hubs and the >=2 novelty research subagents are not affected by this setting."""
+    subagent_model: tier assigned to probe/confirm/write executor subagents (default 'inherit'; 'pro' = Neon).
+    scope_subagent_model: tier for 'scope' executors (defaults to 'inherit' so nested Model='inherit' novelty
+    research subagents inherit the orchestrator's top-level model instead of cascading down; Antigravity has no
+    'carbon' enum and nested 'inherit' inherits from the immediate parent subagent).
+    Auditor/controller hubs and the >=2 novelty research subagents are not affected by subagent_model."""
     _guard_research_entry()
+    exec_model = _resolve_subagent_model(subagent_model, flag="subagent_model")
+    scope_model = (
+        _resolve_subagent_model(scope_subagent_model, flag="scope_subagent_model")
+        if scope_subagent_model is not None
+        else "inherit"
+    )
     state_dir = state_dir.resolve()
     qdir = (queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve())
     briefs_dir = state_dir / "subagent_briefs"
@@ -1419,12 +1454,13 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None, subagent_m
         brief_md = briefs_dir / f"{iid}_{ver}_{stage}.md"
         atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
             iid=iid, ver=ver, stage=stage, req=req_p, rec=rec_p, key=req_obj.get("key")))
+        stage_model = scope_model if stage == "scope" else exec_model
         actions.append({
             "type": "SUBAGENT_STAGE",
             "id": iid,
             "version": ver,
             "stage": stage,
-            "subagent": {"TypeName": "self", "Model": subagent_model, "Role": f"{iid} {stage} Executor"},
+            "subagent": {"TypeName": "self", "Model": stage_model, "Role": f"{iid} {stage} Executor"},
             "request_path": str(req_p),
             "receipt_path": str(rec_p),
             "brief_path": str(brief_md),
@@ -1502,7 +1538,8 @@ def main(argv: list[str] | None = None) -> int:
     pwt.add_argument("--timeout", type=float, default=14400.0)
 
     pn = sub.add_parser("next-actions", help="导出当前待执行阶段的单题隔离 self 子代理简报（防单窗多题上下文滚雪球）")
-    pn.add_argument("--subagent-model", default="inherit", help="执行子代理档位，由编排窗统一指定（默认继承编排窗）；不影响初审/总控与查重两路检索")
+    pn.add_argument("--subagent-model", default="inherit", help="probe/confirm 执行子代理档位（默认 inherit；pro=Neon，禁 flash/flash_lite）；不影响初审/总控与 scope 查重两路检索")
+    pn.add_argument("--scope-subagent-model", default=None, help="可选：显式指定 scope 立项子代理档位（默认保持 inherit 以防嵌套 Model=inherit 查重子代理级联降级；仅接受 inherit 或 pro）")
     pn.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     pn.add_argument("--queue-dir", type=Path)
 
@@ -1516,7 +1553,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if out.get("wake") else 3
 
     if args.cmd == "next-actions":
-        print(json.dumps(emit_next_actions(args.state, args.queue_dir, args.subagent_model), ensure_ascii=False, indent=2))
+        print(json.dumps(emit_next_actions(args.state, args.queue_dir, args.subagent_model,
+                                           scope_subagent_model=args.scope_subagent_model), ensure_ascii=False, indent=2))
         return 0
 
     if args.cmd == "survey":

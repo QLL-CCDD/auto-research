@@ -16,7 +16,7 @@ python -X utf8 scripts/research_batch.py explore ideas.jsonl --state _scratch/ba
 python -X utf8 scripts/research_consumer.py survey ideas.jsonl --out-md _scratch/batch/SURVEY.md
 python -X utf8 scripts/research_consumer.py audit-incoming experiments/some_dir raw.log --out-md _scratch/batch/AUDIT.md
 python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch --max-active 4 --batch-budget-gpuh 36
-python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch [--subagent-model <型号>]   # 执行子代理档位，默认继承编排窗
+python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch [--subagent-model pro]   # probe/confirm 执行子代理档位（pro=Neon，默认 inherit；scope 默认 inherit 防查重级联降级，禁 flash）
 python -X utf8 scripts/research_consumer.py watch pool.jsonl --state _scratch/batch --max-active 4 --batch-budget-gpuh 36   # 编排窗的零 token 等待
 python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batch --ideas CAND-01,CAND-02 --scope draft
 
@@ -59,7 +59,7 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 ## 窗口分工与唤醒
 
-- **编排窗**（原 idea 调研管理）：每个 `--state` 只有一个。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions`（可用 `--subagent-model` 给执行子代理统一指定档位，如编排窗 carbon、执行子代理 neon；初审、总控和查重两路检索不受影响）→ 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。候选池低水位时由编排窗补题，不再给长期调研窗口写提示词。
+- **编排窗**（原 idea 调研管理）：每个 `--state` 只有一个。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions`（可用 `--subagent-model pro` 给 `probe`/`confirm` 执行子代理统一指定 Neon 档位；Antigravity `invoke_subagent` 枚举中 `pro`=Neon、`flash`=Hydrogen 已拒绝，且因嵌套 `Model="inherit"` 只继承直接父代理且无 `carbon` 枚举，`scope` 默认保持 `inherit` 以确保初审、总控和查重两路 `research` 子代理不受影响，显式改立项档位须另传 `--scope-subagent-model pro`）→ 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。候选池低水位时由编排窗补题，不再给长期调研窗口写提示词。
 - **初审 hub**（原审查窗口，`early_auditor_id.txt`）：每题一张票，读 `evidence.json` 并沿 source 复核关键证据、同预算强基线和剩余预算，给 PASS/HOLD/STOP 后按 `--evidence-version` 结单。
 - **总控 hub**（原主力主攻总控，`lead_controller_id.txt`）：Tier-2 之后审 `evidence_result.json`、原始文件和反例，先写 `checks.json` 再结单。WRITE_CANDIDATE 不自动写；用户授权后可派新上下文写稿，最终复核不让撰稿者自审。
 - **仓库总管**：唯一 30 分钟 `--full-patrol --compact` 与台账、合并；不跑 `next-actions`，不并发跑同一 state 的 `run-batch`（`run-batch` 对同一 state 加锁排队）。
