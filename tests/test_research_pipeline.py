@@ -246,6 +246,43 @@ class Tests(unittest.TestCase):
         self.assertEqual(queue.enroll_nv_lane("NV1", "a", retire=True), 0)
         self.assertEqual(queue.load_nv_lanes(), [])
 
+        # A direction thread on another runtime (Codex desktop driving a host) is listed from its batch state, not
+        # reported as a missing Antigravity transcript, and its id is never scanned as an Antigravity inbox.
+        sd = self.tmp / "gpt_watch/GPT-D01/QA/state"
+        store(sd / "batch_ledger.json", dict(active={"G-D01-1": {}}, completed={}, refills=[]))
+        self.assertEqual(queue.enroll_nv_lane("GPT-D01", "019b2f00-thread", "接触切换", runtime="codex", state=str(sd)), 0)
+        self.assertEqual(queue.enroll_nv_lane("NV2", "b"), 0)
+        self.assertEqual(queue.enroll_nv_lane("GPT-D02", "t2", runtime="Codex!"), 2)
+        rec = {x["name"]: x for x in queue.load_lane_records()}
+        self.assertEqual((rec["GPT-D01"]["runtime"], rec["GPT-D01"]["state"]), ("codex", str(sd)))
+        self.assertEqual((rec["NV2"]["runtime"], rec["NV2"]["state"]), ("antigravity", ""))
+        self.assertEqual(sorted(queue.load_nv_lanes()), [("GPT-D01", "gpt-d01", "019b2f00-thread"), ("NV2", "nv2", "b")])
+        # Re-enrolling the same thread for its next batch moves the state and keeps the runtime.
+        sd2 = self.tmp / "gpt_watch/GPT-D01/QB/state"
+        self.assertEqual(queue.enroll_nv_lane("GPT-D01", "019b2f00-thread", state=str(sd2)), 0)
+        rec = {x["name"]: x for x in queue.load_lane_records()}
+        self.assertEqual((rec["GPT-D01"]["runtime"], rec["GPT-D01"]["state"]), ("codex", str(sd2)))
+        import urllib.request
+        sd3 = self.tmp / "gpt_watch/GPT-D01/QC/state"
+        sd3.mkdir(parents=True)
+        (sd3 / "batch_ledger.json").write_text("bad", encoding="utf-8")
+        for state, want in ((sd2, "no batch ledger yet"), (sd3, "batch ledger unreadable (see [5])"),
+                            (sd, "active=1 agents=0 unclaimed=0 frozen=0")):
+            queue.enroll_nv_lane("GPT-D01", "019b2f00-thread", state=str(state))
+            buf = io.StringIO()
+            with patch.object(queue, "get_l40s_status", return_value={"jobs": []}), \
+                    patch.object(urllib.request, "build_opener", side_effect=OSError("offline")), \
+                    patch.object(queue, "_scan_undelivered_for_cid", wraps=queue._scan_undelivered_for_cid) as scan, \
+                    contextlib.redirect_stdout(buf):
+                self.assertEqual(queue.check_nv_stalls(), 0)
+            out = buf.getvalue()
+            self.assertIn(f"[CODEX] GPT-D01 (019b2f00-thread) | state={state} | {want}", out)
+            self.assertNotIn("MISSING transcript (019b2f00-thread)", out)
+            self.assertIn("[NV2] MISSING transcript (b)", out)  # Antigravity lanes are checked as before
+            self.assertIn("all 1 active Antigravity lanes", out)  # the Codex lane is not counted as checked here
+            self.assertIn("1 other-runtime lanes are listed above", out)
+            self.assertNotIn("019b2f00-thread", [c.args[1] for c in scan.call_args_list])
+
     def test_batch(self):
         self.make_experiment()
         cfg = self.cfg
