@@ -915,23 +915,22 @@ def _run_batch_orchestrator(
 
     def committed(k: str, ev: dict[str, Any] | None) -> float:
         """Spent plus reserved GPUh: an open probe reserves the plan cap, an open confirm its confirm cap.
-        Costs are cumulative, so the latest stage's cost counts alone. A failed probe counts its own cost;
-        an older failed-probe receipt without one keeps the plan reservation."""
+        Costs are cumulative, so the latest stage's cost counts alone. A failed probe ends the idea and counts
+        its own cost; without a valid one (older receipts) it keeps the plan reservation."""
         w = work_of(k)
-        num = batch.number
+        spent = batch.valid_gpuh
         res, pilot, plan = w.get("result") or {}, w.get("pilot") or {}, w.get("plan") or {}
         probe = w.get("probe") or {}
-        if num(res.get("cost")):
+        cap = float(plan["cost_cap"]) if batch.number(plan.get("cost_cap")) else 0.0
+        if probe.get("duel_passed") is False:
+            return float(probe["cost"]) if spent(probe.get("cost")) else cap
+        if spent(res.get("cost")):
             return float(res["cost"])
         act = (ev or {}).get("action")
-        if num(pilot.get("cost")):
+        if spent(pilot.get("cost")):
             extra = pilot.get("confirm_cost_cap") if act == "WAIT_CONFIRM" else 0
-            return float(pilot["cost"]) + (float(extra) if num(extra) else 0.0)
-        if num(probe.get("cost")):
-            return float(probe["cost"])
-        if (act == "WAIT_PROBE" or probe) and num(plan.get("cost_cap")):
-            return float(plan["cost_cap"])
-        return 0.0
+            return float(pilot["cost"]) + (float(extra) if spent(extra) else 0.0)
+        return cap if act == "WAIT_PROBE" or probe else 0.0
 
     with _patch_attr(batch, "ROOT", wroot), _patch_attr(ap, "ROOT", wroot), \
             _patch_attr(queue, "STATE_DIR", qdir), \

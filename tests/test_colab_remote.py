@@ -617,6 +617,7 @@ class TestColabRemoteBridge(unittest.TestCase):
         }
         # Fallback list G4,T4: G4 has no name pattern, which must not wave through a known wrong card.
         bad["L4_FB_A100"] = dict(result_obj=res, actual_gpu="NVIDIA A100-SXM4-40GB", fallback_used=True)
+        bad["L4_FB_L40S"] = dict(result_obj=res, actual_gpu="NVIDIA L40S", fallback_used=True)  # no tier's name
         # Submit everything first: a harvest leaves results/ untracked and submit needs a clean tree.
         for jid in [*bad, "BODEN_OK"]:
             if jid.startswith("L4_"):
@@ -638,7 +639,7 @@ class TestColabRemoteBridge(unittest.TestCase):
         # A dispatched fallback is fine: L4 job, fallback G4,T4, ran on T4.
         self._push_remote_result("L4_FALLBACK", actual_gpu="Tesla T4", fallback_used=True, result_obj=res)
         self.assertEqual(self._collect("L4_FALLBACK")[0], 0)
-        # An unnamed card is accepted only because the allowed G4 tier has no name pattern.
+        # Colab G4 reports the RTX PRO 6000.
         self._push_remote_result("L4_FB_G4", actual_gpu="NVIDIA RTX PRO 6000 Blackwell Server Edition",
                                  fallback_used=True, result_obj=res)
         self.assertEqual(self._collect("L4_FB_G4")[0], 0)
@@ -748,6 +749,16 @@ class TestColabRemoteBridge(unittest.TestCase):
         rc, _, err = self._runner("midwait", wait=wait_then_edit)
         self.assertEqual(rc, 2)
         self.assertIn("config.json", err)
+        cfg.write_text('{"seed": 1}', encoding="utf-8")
+
+        # A reservation written before inputs were recorded cannot be checked: it is left for a person.
+        pending = self.exp_dir / "results" / "midwait.json.pending"
+        old = {k: v for k, v in json.loads(pending.read_text(encoding="utf-8")).items()
+               if k not in ("source_sha", "env", "setup", "script")}
+        pending.write_text(json.dumps(old), encoding="utf-8")
+        rc, _, err = self._runner("midwait", wait_rc=0)
+        self.assertEqual(rc, 2)
+        self.assertIn("reservation-without-recorded-inputs", err)
         self.assertTrue((self.exp_dir / "results" / "midwait.json.pending").is_file())
         self.assertFalse((self.exp_dir / "results" / "midwait.json").exists())
 

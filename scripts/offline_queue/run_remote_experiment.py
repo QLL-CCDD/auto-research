@@ -353,10 +353,12 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
 
     def inputs_changed() -> bool:
         """A harvest must answer the inputs that were dispatched (checked on resume and again before harvest).
-        Reservations made before these fields existed are checked on what they recorded."""
-        changed = [k for k, now in (("env", remote_env), ("setup", setup_cmd), ("script", script_rel))
-                   if k in state and state[k] != now]
-        if state.get("source_sha"):
+        A reservation that did not record them cannot be checked and is left for a person."""
+        if not all(k in state for k in ("source_sha", "env", "setup", "script")):
+            changed = ["reservation-without-recorded-inputs"]
+        else:
+            changed = [k for k, now in (("env", remote_env), ("setup", setup_cmd), ("script", script_rel))
+                       if state[k] != now]
             g1._git(REPO_ROOT, ["fetch", "--no-tags", G1_REMOTE_ORIGIN,
                                 f"+refs/heads/colab-jobs/{job_id}:refs/colab_remote/jobs/{job_id}"],
                     remote_op=True, check=False)

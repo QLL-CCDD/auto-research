@@ -725,9 +725,10 @@ def _read_git_blob(repo: Path, rev: str, rel_posix: str) -> bytes:
     return _git(repo, ["cat-file", "blob", f"{rev}:{rel_posix}"]).stdout
 
 
-# nvidia-smi names of the tiers the executor serves. A card name matching none of them is accepted only when an
-# allowed tier has no entry here (e.g. G4).
-_GPU_NAME_RE = {"boden-4090d": r"4090\s*D\b", "T4": r"\bT4\b", "L4": r"\bL4\b", "A100": r"\bA100\b"}
+# nvidia-smi names of the tiers the executor serves (Colab G4 = RTX PRO 6000 Blackwell). A card name matching none
+# of them is accepted only when an allowed tier has no entry here.
+_GPU_NAME_RE = {"boden-4090d": r"4090\s*D\b", "T4": r"\bT4\b", "L4": r"\bL4\b", "A100": r"\bA100\b",
+                "G4": r"RTX\s*PRO\s*6000"}
 
 
 def _check_actual_gpu(job_obj: dict[str, Any], status_obj: dict[str, Any]) -> None:

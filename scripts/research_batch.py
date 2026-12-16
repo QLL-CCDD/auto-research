@@ -39,6 +39,11 @@ def number(v):
     return type(v) in (int, float) and math.isfinite(v)
 
 
+def valid_gpuh(v):
+    """A reported GPUh amount: finite and non-negative."""
+    return number(v) and v >= 0
+
+
 def present(v):
     return isinstance(v, str) and v.strip().lower() not in ("", "unknown", "?", "未知", "n/a")
 
@@ -78,9 +83,12 @@ def card(row, reason=None):
                target=plan.get("target"), minimum=plan.get("minimum"),
                estimate=obs.get("estimate"), ci=obs.get("ci"), evidence=obs.get("source"),
                worst=obs.get("worst"), objection=checks.get("objection"))
-    spent = [c.get("cost") for c in (obs, row.get("pilot") or {}, row.get("probe") or {})]
-    if any(map(number, spent)):  # costs are cumulative: the latest stage's own cost is the spend
-        out["actual_cost"] = next(c for c in spent if number(c))
+    probe = row.get("probe") or {}
+    # Costs are cumulative: the latest stage's own cost is the spend; a failed probe ends the idea at its own.
+    costs = [probe.get("cost")] if probe.get("duel_passed") is False else \
+        [c.get("cost") for c in (obs, row.get("pilot") or {}, probe)]
+    if any(map(valid_gpuh, costs)):
+        out["actual_cost"] = next(c for c in costs if valid_gpuh(c))
     if reason:
         return dict(out, reason=reason)
     if view["covered"] or checks.get("refuted") is True:
