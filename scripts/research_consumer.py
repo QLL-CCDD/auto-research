@@ -1358,6 +1358,8 @@ _BRIEF_HEAD = (
     "# {iid}@{ver} · {stage}\n"
     "- 请求：`{req}`（item 是已冻结的输入；hints 是最相近的已淘汰课题及死因，先看）\n"
     "- 交付：UTF-8 无 BOM 原子写 `{rec}`，必须带 `\"key\": \"{key}\"`；写完即退出\n"
+    "- 途中发现本题范围外、尚未解决且有证据的新问题，可在回执加 `leads`（最多 3 条，每条 topic/evidence/why_unsolved），"
+    "由编排窗去重后另立新题；不要为此偏离本题\n"
 )
 STAGE_BRIEF = {
     "scope": _BRIEF_HEAD + (
@@ -1443,6 +1445,71 @@ def _build_antigravity_subagent_action(idea_id: str, stage: str, exec_model: str
     return {"TypeName": "self", "Model": stage_model, "Role": f"{idea_id} {stage} Executor"}
 
 
+LEADS_DONE = "leads_done.jsonl"
+_NOT_IDEA_DIRS = ("review_outbox", "subagent_briefs", "_sim_queue")
+_LEAD_FIELDS = ("topic", "evidence", "why_unsolved")
+
+
+def pending_leads(state_dir: Path) -> list[dict[str, Any]]:
+    """New problems stage agents found while working (optional `leads` in a scope/probe/confirm receipt) that the
+    orchestrator has not settled with `lead-done` yet. Pure read; a malformed lead is skipped, never fails a receipt."""
+    state_dir = state_dir.resolve()
+    done_p = state_dir / LEADS_DONE
+    done: set[str] = set()
+    for line in done_p.read_text(encoding="utf-8").splitlines() if done_p.is_file() else []:
+        if not line.strip():
+            continue
+        row = json.loads(line)  # torn tail -> ValueError, shown as leads_error by next-actions
+        if not isinstance(row, dict) or not isinstance(row.get("lead_id"), str):
+            raise ValueError(f"bad row in {LEADS_DONE}: {line[:80]!r}")
+        done.add(row["lead_id"])
+    out: list[dict[str, Any]] = []
+    for rec_p in sorted(state_dir.glob("*/*/*.json")):
+        iid, ver, stage = rec_p.parent.parent.name, rec_p.parent.name, rec_p.stem
+        if stage not in batch.STAGES or iid in _NOT_IDEA_DIRS:
+            continue  # official research receipts only (not claims, staged or attempt receipts, cards)
+        try:
+            leads = json.loads(rec_p.read_text(encoding="utf-8")).get("leads")
+        except (OSError, ValueError, AttributeError):
+            continue
+        for n, lead in enumerate(leads[:3] if isinstance(leads, list) else []):
+            if not isinstance(lead, dict) or not all(isinstance(lead.get(k), str) and lead[k].strip()
+                                                     for k in _LEAD_FIELDS):
+                continue
+            lead_id = f"{iid}@{ver}/{stage}#{n}"
+            if lead_id not in done:
+                out.append({"lead_id": lead_id, **{k: lead[k].strip() for k in _LEAD_FIELDS}, "receipt": str(rec_p)})
+    return out
+
+
+def _leads_for_actions(state_dir: Path) -> dict[str, Any]:
+    """Leads ride along with next-actions but must never cost a dispatch: requests are already claimed by now, so a
+    damaged leads_done.jsonl only yields a warning (nothing is re-listed as pending; fix the file, then `leads`)."""
+    try:
+        return {"leads": pending_leads(state_dir)}
+    except (OSError, ValueError) as exc:
+        return {"leads": [], "leads_error": f"{state_dir / LEADS_DONE}: {exc}"}
+
+
+def record_lead_decision(state_dir: Path, lead_id: str, decision: str) -> dict[str, Any]:
+    """Settle one pending lead: `pooled:<new ID>` (entered the pool after dedup) or `dropped:<reason>`."""
+    _guard_research_entry()
+    kind, _, detail = decision.partition(":")
+    if kind not in ("pooled", "dropped") or not detail.strip():
+        raise ValueError("decision must be pooled:<new ID> or dropped:<reason>")
+    state_dir = state_dir.resolve()
+    with queue._state_lock(state_dir / "leads_done"):
+        if lead_id not in {lead["lead_id"] for lead in pending_leads(state_dir)}:
+            raise ValueError(f"no pending lead {lead_id!r} in {state_dir}")
+        row = {"lead_id": lead_id, "decision": f"{kind}:{detail.strip()}",
+               "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        done_p = state_dir / LEADS_DONE
+        old = done_p.read_text(encoding="utf-8") if done_p.is_file() else ""
+        old += "\n" if old and not old.endswith("\n") else ""
+        atomic_write_text(done_p, old + json.dumps(row, ensure_ascii=False) + "\n")
+    return row
+
+
 def emit_next_actions(
     state_dir: Path,
     queue_dir: Path | None = None,
@@ -1496,7 +1563,7 @@ def emit_next_actions(
                     "evidence_version": item["version"],
                     "target_hub_cid": _read_hub_uuid(qdir, item["role"]) or "UNREGISTERED_HUB",
                 })
-    return {"count": len(actions), "actions": actions}
+    return {"count": len(actions), "actions": actions, **_leads_for_actions(state_dir)}
 
 
 # ---------------------------------------------------------------------------
@@ -1527,7 +1594,7 @@ GENERIC_NOTE_STANDALONE = (
 def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limit: int | None = None,
                          stages: tuple[str, ...] = ("confirm", "probe", "scope"),
                          only: set[tuple[str, str, str]] | None = None,
-                         claimer: str = "generic", attempt: bool = False) -> dict[str, Any]:
+                         claimer: str = "generic", attempt: bool = False, with_leads: bool = True) -> dict[str, Any]:
     """Like next-actions but with no runtime-specific fields: stage, key, paths, brief and what the stage needs.
     Claims at most `limit` requests (confirm first, then probe, then scope), under the same lock as next-actions
     and the driver path; never hands one request out twice. `only` restricts claims to (id, version, stage)
@@ -1564,7 +1631,8 @@ def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limi
                         "key": req_obj.get("key"), "needs": STAGE_NEEDS.get(stage, []), "attempt": att,
                         "request_path": str(req_p), "receipt_path": str(att_rec), "official_receipt": str(rec_p),
                         "brief_path": str(brief_md), "claim_path": str(claim_p)})
-    return {"count": len(actions), "actions": actions, "queue_dir": str(qdir)}
+    return {"count": len(actions), "actions": actions, "queue_dir": str(qdir),
+            **(_leads_for_actions(state_dir) if with_leads else {})}
 
 
 def _agent_argv(template: str, **fields: str) -> list[str]:
@@ -1787,7 +1855,8 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
             waiting = {(w["id"], w["version"], w["action"][5:].lower()) for w in res.get("waiting", [])
                        if w.get("action") in ("WAIT_SCOPE", "WAIT_PROBE", "WAIT_CONFIRM")}
             while waiting and max_agents - len(_open_claims(state_dir)) > 0:
-                acts = emit_generic_actions(state_dir, qdir, limit=1, only=waiting, claimer="host", attempt=True)["actions"]
+                acts = emit_generic_actions(state_dir, qdir, limit=1, only=waiting, claimer="host", attempt=True,
+                                            with_leads=False)["actions"]
                 if not acts:
                     break
                 act = acts[0]  # claim one, start it, then the next: a failed start leaves nothing half-claimed
@@ -2077,7 +2146,23 @@ def main(argv: list[str] | None = None) -> int:
     pn.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     pn.add_argument("--queue-dir", type=Path)
 
+    pld = sub.add_parser("lead-done", help="记下编排窗对一条新线索的处理：pooled:<新题号> 或 dropped:<理由>")
+    pld.add_argument("--state", type=Path, required=True)
+    pld.add_argument("--lead-id", required=True)
+    pld.add_argument("--decision", required=True)
+
+    pll = sub.add_parser("leads", help="只读列出各阶段回执报上来、还没 lead-done 的新线索（不认领任何阶段单）")
+    pll.add_argument("--state", type=Path, required=True)
+
     args = p.parse_args(raw_argv)
+
+    if args.cmd == "leads":
+        print(json.dumps(pending_leads(args.state), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "lead-done":
+        print(json.dumps(record_lead_decision(args.state, args.lead_id, args.decision), ensure_ascii=False))
+        return 0
 
     if args.cmd == "watch":
         out = watch_batch(args.input, state_dir=args.state, queue_dir=args.queue_dir, work_root=args.work_root,
