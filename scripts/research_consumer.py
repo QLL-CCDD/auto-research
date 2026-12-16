@@ -1499,8 +1499,11 @@ STAGE_NEEDS = {
     "outline": ["write_authorized"], "draft": ["write_authorized"], "revise": ["write_authorized"],
 }
 GENERIC_NOTE = (
-    "\n- 运行时说明：两路查重必须互不共享上下文。没有子代理工具时，用环境变量 AUTO_RESEARCH_AGENT_CMD "
-    "里的同一命令另起两个独立进程分别检索，再合并。\n"
+    "\n- 交付契约（必读，含各阶段回执字段、类型和例子）：docs/AGENT_CONTRACT.md。只写上面给的回执路径（JSON 对象，UTF-8 无 BOM，"
+    "先写同目录临时文件再 os.replace），原样带回 key；不要写正式回执、claim、队列，不要用 stdout 代交；全部成功才以 0 退出。\n"
+    "- 两路查重必须互不共享上下文：没有子代理工具时，按 docs/AGENT_CONTRACT.md 的“两路独立查重”另起两个独立进程。\n"
+    "- 远端派单只走 scripts/offline_queue/run_remote_experiment.py（见 scripts/offline_queue/REMOTE_RUN.md），超时保留 .pending 续收，"
+    "不得换路径重派，也不得把基础设施故障写成科学 STOP。\n"
 )
 
 
@@ -1536,7 +1539,7 @@ def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limi
                                         "claimer": claimer, "attempt": att, "attempt_receipt": str(att_rec),
                                         "attempt_exit": str(vdir / f"{stage}.attempt-{att}.exit.json") if attempt else "",
                                         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
-        brief_md = briefs_dir / f"{idir.name}_{vdir.name}_{stage}.md"
+        brief_md = briefs_dir / f"{idir.name}_{vdir.name}_{stage}{'_' + att if att else ''}.md"
         atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
             iid=idir.name, ver=vdir.name, stage=stage, req=req_p, rec=att_rec, key=req_obj.get("key"),
             runtime_scope_hint="，两路检索互不共享上下文") + GENERIC_NOTE)
@@ -1601,15 +1604,24 @@ class _HostLock:
 
 
 def _open_claims(state_dir: Path) -> dict[str, dict[str, Any]]:
-    """Claims without an official receipt: in-flight (DISPATCHED/RUNNING) or frozen (NEEDS_RECONCILE)."""
+    """Claims not yet settled: in-flight (DISPATCHED/RUNNING) or frozen (NEEDS_RECONCILE). For host attempts, an
+    official receipt that the host did not promote is moved aside and the claim frozen (an agent wrote it directly)."""
     out: dict[str, dict[str, Any]] = {}
     for c in state_dir.glob("*/*/*.claim.json"):
-        if c.with_name(c.name.replace(".claim.json", ".json")).exists():
-            continue
         try:
             info = json.loads(c.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             info = {"status": "UNREADABLE"}
+        official = c.with_name(c.name.replace(".claim.json", ".json"))
+        if info.get("status") == "PROMOTED" or (official.exists() and not info.get("attempt")):
+            continue
+        if official.exists():
+            with queue._state_lock(c.with_name(c.name.replace(".claim.json", ".claim"))):
+                if official.exists():
+                    official.replace(official.with_name(official.name + f".bypass-{int(time.time())}"))
+                info = dict(info, status="NEEDS_RECONCILE",
+                            note="official receipt written outside the host's promotion; moved aside, check before retrying")
+                atomic_write_json(c, info)
         out[str(c)] = info
     return out
 
@@ -1626,6 +1638,33 @@ def _attempt_exit(info: dict[str, Any]) -> int | None:
     return rec.get("rc") if isinstance(rec, dict) and rec.get("attempt") == info.get("attempt") else None
 
 
+def _receipt_problem(stage: str, rec: dict[str, Any]) -> str:
+    """Minimal structure the router needs from each stage receipt. '' when acceptable. A scientific stop
+    (covered brief, failed probe) is acceptable; a malformed receipt is not."""
+    num = batch.number
+    if stage == "scope":
+        b = rec.get("brief")
+        if not isinstance(b, dict) or not isinstance(b.get("covered"), bool):
+            return "scope receipt needs brief with boolean covered"
+        if b["covered"] is False and not isinstance(rec.get("plan"), dict):
+            return "uncovered brief needs a plan (or covered=true to stop)"
+    elif stage == "probe":
+        pr = rec.get("probe")
+        if not isinstance(pr, dict) or not isinstance(pr.get("inputs"), dict) or not isinstance(pr.get("duel_passed"), bool):
+            return "probe receipt needs probe.inputs and boolean probe.duel_passed"
+        if pr["duel_passed"]:
+            pl = rec.get("pilot")
+            if not isinstance(pl, dict) or not isinstance(pl.get("passed"), bool) or not (num(pl.get("cost")) and num(pl.get("confirm_cost_cap"))):
+                return "passed probe needs pilot with passed/cost/confirm_cost_cap"
+    elif stage == "confirm":
+        r = rec.get("result")
+        ci = r.get("ci") if isinstance(r, dict) else None
+        if not isinstance(r, dict) or not num(r.get("estimate")) or not num(r.get("cost")) or not (
+                isinstance(ci, list) and len(ci) == 2 and all(map(num, ci))) or not isinstance(r.get("guard_ok"), bool):
+            return "confirm receipt needs result with numeric estimate/cost, two-number ci and boolean guard_ok"
+    return ""
+
+
 def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
     """Move a finished attempt's receipt to the official path only after the attempt exited 0 and the receipt
     answers this claim's key and attempt."""
@@ -1640,6 +1679,10 @@ def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
         return False
     if not isinstance(rec, dict) or rec.get("key") != info.get("key"):
         return False
+    problem = _receipt_problem(info.get("stage", ""), rec)
+    if problem:
+        atomic_write_json(claim_p, dict(info, status="NEEDS_RECONCILE", exit_code=0, note=f"malformed receipt: {problem}"))
+        return False
     official = claim_p.with_name(claim_p.name.replace(".claim.json", ".json"))
     with queue._state_lock(claim_p.with_name(claim_p.name.replace(".claim.json", ".claim"))):
         try:
@@ -1650,6 +1693,7 @@ def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
             return False  # the claim moved on to another attempt meanwhile
         if not official.exists():
             atomic_write_json(official, rec)
+        atomic_write_json(claim_p, dict(now, status="PROMOTED"))
     return True
 
 
@@ -1698,9 +1742,10 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
             frozen = sorted(k for k, v in open_claims.items() if v.get("status") == "NEEDS_RECONCILE")
             done = res.get("status") in ("COMPLETED", "BUDGET_EXHAUSTED")
             out = {"started": started, "needs_reconcile": frozen, "open_claims": sorted(open_claims),
-                   "summary_path": res.get("summary_path")}
+                   "isolated_errors": res.get("isolated_errors", []), "summary_path": res.get("summary_path")}
             if done and not open_claims:
-                return dict(out, status=res.get("status"))
+                # Scientific STOP/HOLD cards are a success; an isolated (broken) item is not.
+                return dict(out, status="COMPLETED_WITH_ERRORS" if out["isolated_errors"] else res.get("status"))
             if time.monotonic() >= deadline:
                 return dict(out, status="NEEDS_RECONCILE" if frozen and len(frozen) == len(open_claims) else "TIMEOUT")
             waiting = {(w["id"], w["version"], w["action"][5:].lower()) for w in res.get("waiting", [])
@@ -1800,6 +1845,16 @@ def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdi
         ck = json.loads(checks_p.read_text(encoding="utf-8"))
         if not isinstance(ck, dict) or ck.get("evidence_version") != t["evidence_version"]:
             raise ValueError("checks.json does not match this ticket")
+        bad = [k for k in ("independent", "fair", "replayed", "novel", "holdout") if not isinstance(ck.get(k), bool)]
+        bad += [k for k in ("objection", "report") if not batch.present(ck.get(k))]
+        if "refuted" in ck and not isinstance(ck["refuted"], bool):
+            bad.append("refuted")
+        ot = ck.get("one_test")
+        if ot is not None and not (isinstance(ot, dict) and all(batch.present(ot.get(k)) for k in ("test", "if_pass", "if_fail"))
+                                   and batch.number(ot.get("cost_cap"))):
+            bad.append("one_test")
+        if bad:
+            raise ValueError(f"checks.json fields missing or wrong type: {','.join(bad)}")
 
     def publish(rec: dict[str, Any]) -> None:
         # Runs inside the queue lock, only for the still-PENDING ticket of exactly this version.
@@ -1977,6 +2032,7 @@ def main(argv: list[str] | None = None) -> int:
 
     pn = sub.add_parser("next-actions", help="导出当前待执行阶段的单题隔离 self 子代理简报（防单窗多题上下文滚雪球）")
     pn.add_argument("--subagent-model", default="inherit", help="probe/confirm 执行子代理档位（默认 inherit；pro=Neon，禁 flash/flash_lite）；scope、写作与初审/总控保持 inherit")
+    pn.add_argument("--limit", type=int, default=None, help="配合 --format generic：本次最多领取几个请求")
     pn.add_argument("--format", choices=("antigravity", "generic"), default="antigravity",
                     help="generic：不含运行时专有字段，给任意运行时的适配器使用")
     pn.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
@@ -1992,7 +2048,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if out.get("wake") else 3
 
     if args.cmd == "next-actions":
-        out = (emit_generic_actions(args.state, args.queue_dir) if args.format == "generic"
+        out = (emit_generic_actions(args.state, args.queue_dir, limit=args.limit) if args.format == "generic"
                else emit_next_actions(args.state, args.queue_dir, args.subagent_model))
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
@@ -2002,13 +2058,13 @@ def main(argv: list[str] | None = None) -> int:
                        timeout=args.timeout, state_dir=args.state, queue_dir=args.queue_dir, work_root=args.work_root,
                        max_active=args.max_active, batch_budget_gpuh=args.batch_budget_gpuh)
         print(json.dumps(out, ensure_ascii=False))
-        return 0 if out["status"] in ("COMPLETED", "BUDGET_EXHAUSTED") else 3
+        return {"COMPLETED": 0, "BUDGET_EXHAUSTED": 0, "TIMEOUT": 3}.get(out["status"], 5)
 
     if args.cmd == "hub-host":
         out = run_hub_host(args.role, agent_cmd=args.agent_cmd, queue_dir=args.queue_dir, interval=args.interval,
                            timeout=args.timeout, once=args.once)
         print(json.dumps(out, ensure_ascii=False))
-        return 0
+        return out.get("rc", 0) or (5 if out.get("alerts") else 0)
 
     if args.cmd == "survey":
         rows = [json.loads(ln) for ln in args.input.read_text(encoding="utf-8").splitlines() if ln.strip()]

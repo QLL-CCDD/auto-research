@@ -67,10 +67,10 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 ## 其他运行时（GPT 等命令行代理）
 
-没有子代理工具和 send_message 的运行时（例如本机的 GPT 命令行），用两个零 token 宿主接入，与 Antigravity 共用同一套文件请求、回执和审稿队列：
+没有子代理工具和 send_message 的运行时（例如本机的 GPT 命令行），用两个零 token 宿主接入，与 Antigravity 共用同一套文件请求、回执和审稿队列。代理交付的字段、类型与例子见 [AGENT_CONTRACT.md](AGENT_CONTRACT.md)：
 
 ~~~bash
-# 执行端：每个请求起一个 agent 进程；{brief}/{request}/{receipt} 在拆分参数后替换，不经 shell；简报同时从 stdin 传入
+# 执行端（退出码 0 完成 / 3 超时 / 5 有隔离或待核）：每个请求起一个 agent 进程；{brief}/{request}/{receipt} 在拆分参数后替换，不经 shell；简报同时从 stdin 传入
 python -X utf8 scripts/research_consumer.py host pool_gpt.jsonl --state _scratch/batch_gpt_<日期> --max-active 2 --max-agents 2 --batch-budget-gpuh <本运行时额度> --agent-cmd "<GPT 命令> {brief}"
 # 审稿端：等本角色新单，每单起一个 agent；agent 只写 {verdict}（controller PASS 另写 checks.json），由宿主校验后统一结单
 python -X utf8 scripts/research_consumer.py hub-host --role auditor --agent-cmd "<GPT 命令> {brief}"
@@ -83,7 +83,7 @@ python -X utf8 scripts/offline_queue/wait_job_done.py --wait-reviews --role audi
 - 每次领单是一次独立 attempt，由一个小 wrapper 启动 agent 并在退出后记录该 attempt 的退出码。agent 只能写自己的 attempt 回执（`{receipt}`）；宿主（包括重启后的新宿主）只在退出码为 0、回执 key 与 attempt 都匹配时才放到正式位置，旧进程迟到的回执不会落地，没有退出记录的 claim 一律继续占位。宿主只领本轮批次正在等的请求，不扫磁盘上的散落请求。
 - 未结束的 claim（含上一个宿主留下的）一律占用 agent 槽位，直到回执落地；agent 退出却没交有效回执时，claim 记为 `NEEDS_RECONCILE`，**不释放槽位和预算、不自动重派**，每次启动都会列出。核对远端作业（#10 的 `.pending`）确认已结束后再删 claim 重试。
 - Windows 上建议用 JSON 数组写 `--agent-cmd`（如 `["C:\\Program Files\\gpt\\agent.exe", "{brief}"]`），避免引号被二次转义；宿主启动前先检查可执行文件存在。
-- `hub-host` 的 agent 以只读权限（`AUTO_RESEARCH_MODE=review`）运行，只在自己的 attempt 目录写 verdict（需回填票号、角色、完整版本和 attempt）及总控 PASS 时的 checks；宿主核对 rc=0 与上述字段后放置 checks 并结单，已被取代的旧票不再重试。
+- `hub-host` 的 agent 带 `AUTO_RESEARCH_MODE=review` 运行（这只约束遵守它的仓库脚本，不是操作系统级只读；用代理自身的沙箱把可写目录限制在 attempt 目录），只在自己的 attempt 目录写 verdict（需回填票号、角色、完整版本和 attempt）及总控 PASS 时的 checks；宿主核对 rc=0 与上述字段后放置 checks 并结单，已被取代的旧票不再重试。
 - hub 失败的单依次冷却 60 s、300 s，第三次失败停止自动重试并告警一次；其他单照常处理，新证据版本立即可审。
 - Antigravity 的 hub 仍逐单 send_message 回复；`hub-host` 担任的 hub 以队列结单作为回执。
 

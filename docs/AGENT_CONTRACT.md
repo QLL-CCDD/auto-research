@@ -1,0 +1,96 @@
+# 执行代理交付契约（host / hub-host 启动的任何运行时）
+
+适用对象：`research_consumer.py host` 与 `hub-host` 启动的代理，例如 GPT 命令行。Antigravity 子代理也按同样的字段交付。字段的最终依据是 `scripts/research_batch.py` 里的 `screen / ready / validate_probe / card`，本页只是摘要。
+
+## 通用规则
+
+- 请求文件只读。顶层 `key` 原样复制到回执里。
+- 回执只写到简报给出的路径。host 模式下，这是本次 attempt 的专属路径 `<stage>.attempt-<id>.json`，**不要写正式回执 `<stage>.json`**。正式回执由宿主在你以 0 退出、并且回执校验通过之后才发布；代理直接写的正式回执会被移到一边，该单冻结待核。
+- 回执写一个 JSON 对象，UTF-8，不带 BOM。先写同目录的临时文件，再用 `os.replace` 替换。不要用 stdout 代替回执。
+- 不写 claim，不写队列，不写 `checks.json` 的正式位置，不派与本请求无关的作业。
+- 全部完成才以 0 退出。非 0 退出、超时、回执缺字段，都会让该单冻结（`NEEDS_RECONCILE`），并继续占着槽位和预算。
+- 布尔值用 JSON 的 `true` / `false`，数字用 JSON 数字，不要写成字符串。成功率一律用 0–1 的小数。成本单位是 GPUh。
+
+## scope（立项，0 GPU）
+
+先看请求里的 `hints`（最相近的 L0 墓碑及其死因），再查 `python -X utf8 scripts/ledger_cli.py lessons --query "<关键词>"`。题意不明时不要凭 ID 猜。
+
+```json
+{"key": "<原样>",
+ "brief": {"loss": "谁在什么条件下损失多少，附出处", "prior": "最强近邻的原文定位",
+           "gap": "近邻没解决的部分", "baseline": "同预算的平凡/强基线", "falsifier": "一个能推翻主张的最小对照",
+           "covered": false, "crowding": 3},
+ "plan": {"experiment": "experiments/<slug>", "axis": "主轴", "unit": "pp", "target": 7.0, "minimum": 5.0,
+          "guard": "护栏", "split": "探针集与留出集如何互斥", "cost_cap": 6.0, "stop": "止损条件",
+          "statistical": false}}
+```
+
+- 近邻已经覆盖时：`covered: true`，只交 brief，不写 plan。证据不足时，留空的字段写“未知”，省略 plan，这一题会判 HOLD。
+- `target ≥ minimum`，`cost_cap ≥ 0`。`experiment` 必须是仓库根下 `experiments/` 的直接子目录。当天要 `ledger_cli.py register`，并写好 `novelty_audit_log.json`（要求见下文“两路独立查重”）。
+- `crowding` 是近 12 个月同任务、同约束、同失效机制的直接近邻数。没查就写 `null`，不能写 0。
+
+### 两路独立查重
+
+1. 先跑 `python -X utf8 scripts/batch_novelty_fetch.py --out-dir experiments/<slug> --title "..." --abstract "..." [--benchmarks "B1,B2,B3"] --query "q1" ...`，生成 `novelty_prefetched_digest.md`。
+2. 两路检索必须**互不共享上下文**。没有子代理工具时，用 `AUTO_RESEARCH_AGENT_CMD` 里同一个代理程序，各起一个独立进程（先展开模板里的占位符）。两个进程只共享题目和 digest，各自写自己的结果文件，不互看结论，不再递归派生，不写主回执，不派 GPU。
+3. 合并两路结果，总计至少 10 条查询、至少 2 个 searcher。跑 `--verify-ids`，再用 `--build-audit-log -` 落盘：stage 写 ideation 或 gateA，`openreview_attribution_clean: true`，`high` 重叠项要写 `cited:true` 和 `delta_boundary`。结论为 RED 时，只交 `covered: true` 的 brief 并止损。
+4. 断网，或者只跑出一路时，不要补造结果，直接以非 0 退出。
+
+## probe（Gate-0 探针，加 Tier-1）
+
+```json
+{"key": "<原样>",
+ "probe": {"inputs": {"oracle_or_nominal_sr": 0.82, "baseline_srs": {"pid": 0.52, "sac": 0.49},
+                      "probe_seeds": [11, 12], "tier1_holdout_seeds": [101, 102, 103],
+                      "probe_state_ids": ["<指纹>", "..."], "holdout_state_ids": ["<指纹>", "..."]},
+           "ours_sr": 0.63, "ablation_sr": 0.53, "duel_passed": true,
+           "source": "experiments/<slug>/results/stage0_probe.json"},
+ "pilot": {"passed": true, "source": "experiments/<slug>/results/tier1_pilot.json", "cost": 2.0, "confirm_cost_cap": 3.0}}
+```
+
+- `inputs` 填 `tier1_harness.evaluate_gate0_probe` 的**真实入参**，不要填它的返回值。函数返回里的 `all_baselines_sr` 和入参 `baseline_srs` 名字不同。
+- 至少要有两个不同的强基线。探针 seed 和留出 seed 都不能为空，且互斥；每个 seed 对应一个真实初态指纹。
+- Stage-0a 不过就停：只交 `probe`（`duel_passed: false`），不开 Tier-1。过了，就在同 seed 上做双净胜，再跑 Tier-1，交 `pilot`。
+- `pilot.cost` 是到目前为止的累计 GPUh。`cost + confirm_cost_cap` 不能超过 `plan.cost_cap`。统计题要附完整的 `pilot.g37`。
+- 交回执前，`experiments/<slug>/audit_manifest.json` 要写好对应的 headline；confirm 请求发出前会对它做严格预检。
+- 远端派单只走 `scripts/offline_queue/run_remote_experiment.py`，用法见 `REMOTE_RUN.md`。首次探针加 `--stage probe`，先 `--dry-run` 一次。只有本次 rc=0、且输出 `REMOTE_JOB_HARVESTED`，才算结果。超时会保留 `.pending`，用同参数、同结果路径续收；没核清之前，不要换路径重派。基础设施故障不能写成科学 STOP。
+
+## confirm（Tier-2 留出确认）
+
+```json
+{"key": "<原样>",
+ "result": {"headline": "audit_manifest.json 里唯一同名的主项", "estimate": 8.4, "ci": [5.8, 11.0],
+            "source": "experiments/<slug>/results/raw_metrics.json#primary_net_gain",
+            "worst": "最差切片及其数值", "guard_ok": true, "cost": 4.6}}
+```
+
+- 只在冻结的留出集上跑，本阶段新增的花费不超过 `confirm_cost_cap`。先更新清单和原始数据，再交回执。
+- `estimate` 用计划里的同一单位，是带符号的效应：清单里有 `baseline_sr` 时，等于 `method_sr - baseline_sr`；单位是 fraction 时再乘以 100 换成 pp。允许的绝对误差是 0.005。
+- `ci` 是从小到大的两个数。`cost` 是包含前面各阶段的累计 GPUh，满足 `pilot.cost ≤ cost ≤ pilot.cost + confirm_cost_cap`。
+
+## hub：初审（auditor）
+
+读取同目录的 `ticket.json`，把其中的 `idea_id`、`role`、完整 `evidence_version`、`attempt` 原样回填到 verdict 里：
+
+```json
+{"idea_id": "...", "role": "auditor", "evidence_version": "...", "attempt": "...",
+ "verdict": "PASS", "report": "<复核记录路径>", "reason": "一行理由"}
+```
+
+- 只读 `evidence.json` 及其中引用的原始来源，不读执行者的自述。确认前的证据充分、预算也可行，才给 PASS；缺证据给 HOLD；被证伪给 STOP。
+- 不要自己结单，不改队列，不派实验。
+
+## hub：总控（controller）
+
+- 读 `evidence_result.json`，以及原始文件、清单数值、最强反例和最差切片。
+- 只有判 PASS 时，才先把 checks 写到简报给出的 **attempt 目录**，再写 verdict：
+
+```json
+{"independent": true, "fair": true, "replayed": true, "novel": true, "holdout": true,
+ "objection": "最强反方意见", "report": "<复核记录路径>",
+ "evidence_version": "<完整版本>", "reviewer": "<ticket 里的 reviewer>"}
+```
+
+- 要出 WRITE_CANDIDATE，五个布尔值都必须为 true。有有效反例时，判 STOP，或在 checks 里写 `refuted: true`。
+- 区间跨过最低线、并且只剩一个疑点时，写 `one_test`：`{"test": "...", "cost_cap": 1.5, "if_pass": "...", "if_fail": "..."}`，其中 `cost_cap` 为数字，且不超过剩余预算。
+- 字段缺失或类型不对时，宿主不会结单，这张单进入冷却。

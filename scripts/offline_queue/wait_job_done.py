@@ -740,6 +740,8 @@ def _ticket_key(rec) -> str:
 
 def pending_reviews(role: str, *, now: float | None = None) -> list:
     """This role's PENDING tickets not handed out yet (or whose retry cool-down has passed). Read-only."""
+    if not REVIEW_QUEUE_FILE.exists() and REVIEW_QUEUE_FILE.with_suffix(".backup.json").exists():
+        raise ValueError("review queue missing but backup exists: verify and --restore-reviews")
     data = _read_reviews(REVIEW_QUEUE_FILE) if REVIEW_QUEUE_FILE.exists() else {"items": []}
     seen_p = STATE_DIR / f"seen_reviews_{role}.json"
     try:
@@ -796,7 +798,7 @@ def wait_reviews(role: str, timeout: float = 14400.0, interval: float = 30.0) ->
         if time.monotonic() >= deadline:
             print("WAIT_REVIEWS_TIMEOUT", role)
             return 3
-        time.sleep(interval)
+        time.sleep(max(0.0, min(interval, deadline - time.monotonic())))
 
 
 def inspect_undelivered_cli(cid: str) -> int:

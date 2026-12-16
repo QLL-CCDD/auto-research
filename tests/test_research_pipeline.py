@@ -955,6 +955,52 @@ class Tests(unittest.TestCase):
             else:
                 self.assertEqual((last["status"], last["started"], len(cards)), ("COMPLETED", ["B@v1:scope"], 2))
 
+    def test_host_rejects_malformed_and_bypassing_receipts(self):
+        """GPT-view review: a key-correct but empty receipt, or an agent writing the official receipt itself,
+        must not be accepted as success."""
+        from scripts import research_consumer as consumer
+        for mode in ("empty", "official"):
+            d = self.tmp / f"bad_{mode}"
+            d.mkdir()
+            agent = d / "agent.py"
+            agent.write_text(
+                "import json,sys,pathlib\nreq=json.load(open(sys.argv[1]))\np=pathlib.Path(sys.argv[2])\n"
+                + ("p.write_text(json.dumps({'key':req['key'],'brief':{}}))\n" if mode == "empty" else
+                   "off=pathlib.Path(sys.argv[1]).with_name('scope.json')\n"
+                   "off.write_text(json.dumps({'key':req['key'],'brief':dict(loss='l',prior='p',gap='g',baseline='b',falsifier='f',covered=True)}))\n"))
+            pool = d / "pool"
+            pool.write_text(json.dumps(dict(id="A", version="v1", topic="alpha")) + "\n")
+            with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+                out = consumer.run_host(pool, agent_cmd=json.dumps([sys.executable, str(agent), "{request}", "{receipt}"]),
+                                        state_dir=d / "s", queue_dir=d / "q", work_root=d / "w", interval=.05, timeout=3)
+            self.assertNotIn(out["status"], ("COMPLETED", "BUDGET_EXHAUSTED"), mode)
+            self.assertEqual(len(out["needs_reconcile"]), 1, mode)
+            self.assertFalse((d / "s/A/v1/card.json").exists(), mode)
+
+    def test_controller_checks_must_be_complete(self):
+        from scripts import research_consumer as consumer
+        q, st = self.tmp / "cq", self.tmp / "cs"
+        q.mkdir()
+        st.mkdir()
+        (q / "lead_controller_id.txt").write_text("hub-c\n", encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", q), patch.object(queue, "REVIEW_QUEUE_FILE", q / "review_queue.json"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            queue.manage_review_queue("enqueue", "C1", "controller", version="v1", exp_dir=str(st))
+        hub = self.tmp / "hub_c.py"
+        hub.write_text("import json,sys,pathlib\nt=json.load(open(sys.argv[1]))\n"
+                       "pathlib.Path(t['checks_path']).write_text(json.dumps({'evidence_version':t['evidence_version'],'reviewer':t['reviewer']}))\n"
+                       "v={k:t[k] for k in ('idea_id','role','evidence_version','attempt')}\n"
+                       "pathlib.Path(t['verdict_path']).write_text(json.dumps(dict(v,verdict='PASS',report='r')))\n")
+        out = consumer.run_hub_host("controller", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        self.assertEqual(out["handled"][0]["outcome"], "error")
+        self.assertIn("fields missing", out["handled"][0]["detail"])
+        self.assertEqual(queue._read_reviews(q / "review_queue.json")["items"][0]["status"], "PENDING")
+        self.assertFalse((st / "checks.json").exists())
+        # A missing queue with a backup present is a broken queue, not an empty one.
+        (q / "review_queue.json").rename(q / "review_queue.backup.json")
+        out = consumer.run_hub_host("controller", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        self.assertEqual(out["rc"], 4)
+
     def test_hub_host_backoff_and_wait_reviews(self):
         from scripts import research_consumer as consumer
         q = self.tmp / "hq"
