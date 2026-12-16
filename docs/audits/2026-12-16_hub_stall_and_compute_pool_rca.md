@@ -74,4 +74,4 @@
 
 ### 3.3 合入时的调整（PR #20 经 `ql-review/compute-pool` 整合）
 - 钱磊 2026-12-16 定的 auto 选卡顺序：`l40s-1`（队列没有 pending 时，保证它不断供，最多一张单在那里排队）→ 本机空闲 CDP Colab → `boden-4090d`（所有窗口合计 < 3 张）→ 平台 Colab（不设张数上限，只在有派单时开机）。双 5090 与实验室 4090 不进 auto，只在显式 `--node` 时使用，工作区规则是项目 AutoDL 卡不再新增任务。上面第 1 条和第 4 条里“新任务分流到空闲 `4090_first_use`”不再执行。
-- `_probe_l40s_counts` 改为每次选路实时读一次完整的 `gpu_queue_runner.py status`，按 `[state]` 计 running/pending。原版调用的函数不存在，l40s 两档从未生效；只改函数名的话，又会因为读 `status` 字段而永远数成 0。即便改用巡检的 `get_l40s_status`，它是 75 秒缓存的 `status | tail -n 25`：连续派单会都读到同一份“无排队”的旧快照，排在 25 条已完成单之前的活跃单也会被截掉（副手用真实队列 CLI 回放复现）。队列没登记 daemon（`Daemon PID: None`）时不选 l40s，免得单挂在不会启动的队列里。
+- `_probe_l40s_counts` 改为每次选路实时读一次完整的 `gpu_queue_runner.py status`，按 `[state]` 计 running/pending。原版调用的函数不存在，l40s 两档从未生效；只改函数名的话，又会因为读 `status` 字段而永远数成 0。即便改用巡检的 `get_l40s_status`，它是 75 秒缓存的 `status | tail -n 25`：连续派单会都读到同一份“无排队”的旧快照，排在 25 条已完成单之前的活跃单也会被截掉（副手用真实队列 CLI 回放复现）。同一次只读远端命令里还会检查记录的 daemon PID 是否仍是在跑的 `gpu_queue_runner ... daemon`（`queue_state.json` 在 daemon 退出后仍保留旧 PID）。不是的话就不选 l40s，并打印 `L40S_DAEMON_DOWN`，免得单挂在没人服务的队列里。

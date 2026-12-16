@@ -73,17 +73,27 @@ GPU_MANAGER_CLI = Path(r"C:\Users\33539\gpu-manager\client.py")
 def _probe_l40s_counts() -> tuple[int, int] | None:
     """(running, pending) from a fresh, untruncated `status` of the l40s-1 queue.
 
-    None when the queue cannot be read or records no daemon (queued work would never start). Routing must not use
+    None when the queue cannot be read or its daemon is not running (queued work would never start). Routing must not use
     the watcher's 75 s cached `status | tail -n 25`: back-to-back dispatches all saw the same stale "nothing pending",
     and active jobs listed above 25 finished ones were cut off.
     """
+    status = shlex.join([NODE_PYTHON["l40s-1"], "/workspace/auto_queue/gpu_queue_runner.py",
+                         "--work_dir", "/workspace/auto_queue", "status"])
+    # Read-only: print the queue, then confirm the recorded daemon PID is a live gpu_queue_runner daemon
+    # (queue_state.json keeps the PID after the daemon exits).
+    probe = (f'out=$({status}); printf "%s\\n" "$out"; '
+             'pid=$(printf "%s\\n" "$out" | sed -n "s/^Daemon PID: \\([0-9][0-9]*\\).*/\\1/p" | head -n 1); '
+             '[ -n "$pid" ] && tr "\\0" " " < "/proc/$pid/cmdline" 2>/dev/null | grep -q "gpu_queue_runner.* daemon" '
+             '&& echo L40S_DAEMON_ALIVE')
     try:
         import wait_job_done as watcher
-        raw = watcher._exec_l40s(f"{NODE_PYTHON['l40s-1']} /workspace/auto_queue/gpu_queue_runner.py "
-                                 "--work_dir /workspace/auto_queue status")
+        raw = watcher._exec_l40s(probe)
     except Exception:
         return None
-    if not re.search(r"^Daemon PID: \d+", raw, re.M):
+    if "L40S_DAEMON_ALIVE" not in raw:
+        if re.search(r"^Daemon PID: \d+", raw, re.M):
+            print("L40S_DAEMON_DOWN: l40s-1 records a daemon PID that is not a running gpu_queue_runner daemon; "
+                  "auto skips l40s-1 until the daemon is restarted", file=sys.stderr)
         return None
     states = [m.group(1).lower() for line in raw.splitlines() if (m := watcher.QUEUE_LINE_RE.match(line))]
     return states.count("running"), states.count("pending")
@@ -489,7 +499,7 @@ def main() -> int:
     ap.add_argument("--dir", required=True, help="Experiment directory relative to repo (e.g. experiments/nv8_05_...)")
     ap.add_argument("--script", required=True, help="Local Python script to upload and run")
     ap.add_argument("--script-args", default="", help="CLI arguments passed to the remote Python script")
-    ap.add_argument("--node", default="auto", help="auto | 4090_first_use | qianlei-2 | 4090-A | 4090-C | 4090-D | l40s-1 | colab | boden-4090d | colab-g1")
+    ap.add_argument("--node", default="auto", help="auto | " + " | ".join(sorted({*NODE_PYTHON, *G1_REMOTE_NODES})))
     ap.add_argument("--gpu", default="0", help="CUDA_VISIBLE_DEVICES index on target node (default 0)")
     ap.add_argument("--task", required=True, help="Unique task name for GPU Manager & queue slot")
     ap.add_argument("--stage", choices=("probe", "confirm"), default="confirm",
