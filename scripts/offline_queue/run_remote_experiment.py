@@ -70,8 +70,6 @@ G1_REMOTE_NODES: dict[str, tuple[str, list[str]]] = {
 G1_REMOTE_ORIGIN = "origin"
 # Personal concurrency quota on shared 8-GPU boden-4090d host is strictly capped at 3 cards.
 BODEN_MAX_CONCURRENT = 3
-# Single-account Colab Pro+ pool (G4/L4/T4) comfortably sustains up to 2 concurrent GPU runtimes without queue starvation.
-COLAB_G1_MAX_CONCURRENT = 2
 COLAB_GRABBER_CLI = Path(r"C:\Users\33539\Desktop\auto\colab-grabber\colab_grabber.py")
 SSH_BASE_OPTS = [
     "-o", "BatchMode=yes",
@@ -156,8 +154,8 @@ def _select_auto_node() -> str:
         st = g1.query_remote_status(REPO_ROOT, G1_REMOTE_ORIGIN, timeout=10, inspect_in_flight=True)
         if int(st.get("boden_in_flight_count", 999)) < BODEN_MAX_CONCURRENT:
             return "boden-4090d"
-        if int(st.get("colab_in_flight_count", 999)) < COLAB_G1_MAX_CONCURRENT:
-            return "colab-g1"
+        # Platform Colab has no per-user cap: the executor opens a VM only for a dispatched job and queues it otherwise.
+        return "colab-g1"
     except Exception:
         pass
 
