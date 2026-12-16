@@ -1,0 +1,1965 @@
+{
+  "idea_id": "NV9-07",
+  "stage": "stage0a",
+  "env_id": "cube-single-play-singletask-task2-v0",
+  "gpu_name": "NVIDIA GeForce RTX 5090",
+  "fp32_policy": {
+    "seed": 0,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.8.0+cu128"
+  },
+  "t0_leakage_check": {
+    "zero_t0_leakage_verified": true,
+    "window": "t=0",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+      "nominal",
+      "shifted_phys"
+    ]
+  },
+  "arm_parity_check": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "Oracle_Nominal_QCFQL_H5",
+      "Steelman_QCFQL_H5_Shifted",
+      "Steelman_FQL_H1_Shifted",
+      "Veto1_QCFQL_H2O_Reweight_Shifted"
+    ],
+    "matched_fields": {
+      "action_dim": 5,
+      "obs_dim": 28,
+      "max_steps": 200,
+      "action_limit": 1.0,
+      "control_hz": 20.0
+    }
+  },
+  "config": {
+    "env_id": "cube-single-play-singletask-task2-v0",
+    "dataset_dir": "/root/autodl-tmp/ogbench_data",
+    "out_json": "/root/autodl-tmp/nv9_07/stage0a_results.json",
+    "seed": 0,
+    "offline_steps": 50000,
+    "online_steps": 60000,
+    "eval_episodes": 60,
+    "chunk_size": 5,
+    "batch_size": 512,
+    "alpha_bc": 30.0
+  },
+  "total_elapsed_sec": 9604.32,
+  "gate0_verdict": {
+    "gate0_passed": true,
+    "verdict": "PASS_GATE0_GO_SINGLE_SEED_DUEL",
+    "oracle_or_nominal_sr": 1.0,
+    "best_baseline_name": "Steelman_QCFQL_H5_Shifted",
+    "best_baseline_sr": 0.0,
+    "headroom_sr": 1.0,
+    "alt_metric_ratio": null,
+    "all_baselines_sr": {
+      "Steelman_QCFQL_H5_Shifted": 0.0,
+      "Steelman_FQL_H1_Shifted": 0.0,
+      "Veto1_QCFQL_H2O_Reweight_Shifted": 0.0
+    },
+    "probe_seeds": [
+      0
+    ],
+    "tier1_holdout_seeds": [
+      101,
+      202,
+      303
+    ],
+    "seed_isolation_verified": true
+  },
+  "mcnemar_oracle_vs_shifted": {
+    "Steelman_QCFQL_H5_Shifted": {
+      "n": 60,
+      "sr_a_pct": 100.0,
+      "sr_b_pct": 0.0,
+      "delta_pp": 100.0,
+      "a_wins": 60,
+      "b_wins": 0,
+      "discordant": 60,
+      "ties_pass": 0,
+      "ties_fail": 0,
+      "exact_mcnemar_p": 1.734723475976807e-18
+    },
+    "Steelman_FQL_H1_Shifted": {
+      "n": 60,
+      "sr_a_pct": 100.0,
+      "sr_b_pct": 0.0,
+      "delta_pp": 100.0,
+      "a_wins": 60,
+      "b_wins": 0,
+      "discordant": 60,
+      "ties_pass": 0,
+      "ties_fail": 0,
+      "exact_mcnemar_p": 1.734723475976807e-18
+    },
+    "Veto1_QCFQL_H2O_Reweight_Shifted": {
+      "n": 60,
+      "sr_a_pct": 100.0,
+      "sr_b_pct": 0.0,
+      "delta_pp": 100.0,
+      "a_wins": 60,
+      "b_wins": 0,
+      "discordant": 60,
+      "ties_pass": 0,
+      "ties_fail": 0,
+      "exact_mcnemar_p": 1.734723475976807e-18
+    }
+  },
+  "eval": {
+    "arms": {
+      "Oracle_Nominal_QCFQL_H5": {
+        "arm": "Oracle_Nominal_QCFQL_H5",
+        "shift_mode": "nominal",
+        "chunk_size": 5,
+        "use_h2o": false,
+        "zero_shot_sr_20": 1.0,
+        "final_sr": 1.0,
+        "n_eval": 60,
+        "elapsed_sec": 1678.73,
+        "learning_curve": [
+          {
+            "online_steps": 0,
+            "sr_20": 1.0
+          },
+          {
+            "online_steps": 15001,
+            "sr_20": 1.0
+          },
+          {
+            "online_steps": 30004,
+            "sr_20": 1.0
+          },
+          {
+            "online_steps": 45004,
+            "sr_20": 1.0
+          },
+          {
+            "online_steps": 60003,
+            "sr_20": 1.0
+          }
+        ],
+        "h2o_ess_diagnostics": {
+          "mean_ess_ratio_H1": null,
+          "mean_ess_ratio_H5": null,
+          "final_ess_ratio_H1": null,
+          "final_ess_ratio_H5": null,
+          "mean_disc_acc": null
+        },
+        "episodes": [
+          {
+            "seed": 100000,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100001,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100002,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100003,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -56.0,
+            "steps": 57
+          },
+          {
+            "seed": 100004,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -59.0,
+            "steps": 60
+          },
+          {
+            "seed": 100005,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -56.0,
+            "steps": 57
+          },
+          {
+            "seed": 100006,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -56.0,
+            "steps": 57
+          },
+          {
+            "seed": 100007,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100008,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100009,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100010,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100011,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100012,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100013,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100014,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100015,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100016,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100017,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100018,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -62.0,
+            "steps": 63
+          },
+          {
+            "seed": 100019,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100020,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100021,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -60.0,
+            "steps": 61
+          },
+          {
+            "seed": 100022,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100023,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -59.0,
+            "steps": 60
+          },
+          {
+            "seed": 100024,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100025,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -61.0,
+            "steps": 62
+          },
+          {
+            "seed": 100026,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100027,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -60.0,
+            "steps": 61
+          },
+          {
+            "seed": 100028,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -56.0,
+            "steps": 57
+          },
+          {
+            "seed": 100029,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100030,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -59.0,
+            "steps": 60
+          },
+          {
+            "seed": 100031,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100032,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100033,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -61.0,
+            "steps": 62
+          },
+          {
+            "seed": 100034,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100035,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -59.0,
+            "steps": 60
+          },
+          {
+            "seed": 100036,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -61.0,
+            "steps": 62
+          },
+          {
+            "seed": 100037,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -61.0,
+            "steps": 62
+          },
+          {
+            "seed": 100038,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -60.0,
+            "steps": 61
+          },
+          {
+            "seed": 100039,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -56.0,
+            "steps": 57
+          },
+          {
+            "seed": 100040,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100041,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -61.0,
+            "steps": 62
+          },
+          {
+            "seed": 100042,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100043,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100044,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -61.0,
+            "steps": 62
+          },
+          {
+            "seed": 100045,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100046,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -56.0,
+            "steps": 57
+          },
+          {
+            "seed": 100047,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -62.0,
+            "steps": 63
+          },
+          {
+            "seed": 100048,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100049,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100050,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -56.0,
+            "steps": 57
+          },
+          {
+            "seed": 100051,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100052,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100053,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -60.0,
+            "steps": 61
+          },
+          {
+            "seed": 100054,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -60.0,
+            "steps": 61
+          },
+          {
+            "seed": 100055,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          },
+          {
+            "seed": 100056,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100057,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100058,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -57.0,
+            "steps": 58
+          },
+          {
+            "seed": 100059,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": true,
+            "return": -58.0,
+            "steps": 59
+          }
+        ]
+      },
+      "Steelman_QCFQL_H5_Shifted": {
+        "arm": "Steelman_QCFQL_H5_Shifted",
+        "shift_mode": "shifted_phys",
+        "chunk_size": 5,
+        "use_h2o": false,
+        "zero_shot_sr_20": 0.0,
+        "final_sr": 0.0,
+        "n_eval": 60,
+        "elapsed_sec": 1676.14,
+        "learning_curve": [
+          {
+            "online_steps": 0,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 15000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 30000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 45000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 60000,
+            "sr_20": 0.0
+          }
+        ],
+        "h2o_ess_diagnostics": {
+          "mean_ess_ratio_H1": null,
+          "mean_ess_ratio_H5": null,
+          "final_ess_ratio_H1": null,
+          "final_ess_ratio_H5": null,
+          "mean_disc_acc": null
+        },
+        "episodes": [
+          {
+            "seed": 100000,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100001,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100002,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100003,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100004,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100005,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100006,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100007,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100008,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100009,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100010,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100011,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100012,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100013,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100014,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100015,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100016,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100017,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100018,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100019,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100020,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100021,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100022,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100023,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100024,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100025,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100026,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100027,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100028,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100029,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100030,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100031,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100032,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100033,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100034,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100035,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100036,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100037,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100038,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100039,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100040,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100041,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100042,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100043,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100044,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100045,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100046,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100047,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100048,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100049,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100050,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100051,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100052,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100053,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100054,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100055,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100056,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100057,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100058,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100059,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          }
+        ]
+      },
+      "Steelman_FQL_H1_Shifted": {
+        "arm": "Steelman_FQL_H1_Shifted",
+        "shift_mode": "shifted_phys",
+        "chunk_size": 1,
+        "use_h2o": false,
+        "zero_shot_sr_20": 0.0,
+        "final_sr": 0.0,
+        "n_eval": 60,
+        "elapsed_sec": 1884.8,
+        "learning_curve": [
+          {
+            "online_steps": 0,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 15000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 30000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 45000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 60000,
+            "sr_20": 0.0
+          }
+        ],
+        "h2o_ess_diagnostics": {
+          "mean_ess_ratio_H1": null,
+          "mean_ess_ratio_H5": null,
+          "final_ess_ratio_H1": null,
+          "final_ess_ratio_H5": null,
+          "mean_disc_acc": null
+        },
+        "episodes": [
+          {
+            "seed": 100000,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100001,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100002,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100003,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100004,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100005,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100006,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100007,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100008,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100009,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100010,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100011,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100012,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100013,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100014,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100015,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100016,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100017,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100018,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100019,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100020,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100021,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100022,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100023,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100024,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100025,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100026,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100027,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100028,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100029,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100030,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100031,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100032,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100033,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100034,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100035,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100036,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100037,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100038,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100039,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100040,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100041,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100042,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100043,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100044,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100045,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100046,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100047,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100048,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100049,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100050,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100051,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100052,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100053,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100054,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100055,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100056,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100057,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100058,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100059,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          }
+        ]
+      },
+      "Veto1_QCFQL_H2O_Reweight_Shifted": {
+        "arm": "Veto1_QCFQL_H2O_Reweight_Shifted",
+        "shift_mode": "shifted_phys",
+        "chunk_size": 5,
+        "use_h2o": true,
+        "zero_shot_sr_20": 0.0,
+        "final_sr": 0.0,
+        "n_eval": 60,
+        "elapsed_sec": 1836.02,
+        "learning_curve": [
+          {
+            "online_steps": 0,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 15000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 30000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 45000,
+            "sr_20": 0.0
+          },
+          {
+            "online_steps": 60000,
+            "sr_20": 0.0
+          }
+        ],
+        "h2o_ess_diagnostics": {
+          "mean_ess_ratio_H1": 0.5778128408124422,
+          "mean_ess_ratio_H5": 0.07136524713569585,
+          "final_ess_ratio_H1": 0.5283329866826534,
+          "final_ess_ratio_H5": 0.03878507101908326,
+          "mean_disc_acc": 0.9986974731777929
+        },
+        "episodes": [
+          {
+            "seed": 100000,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100001,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100002,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100003,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100004,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100005,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100006,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100007,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100008,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100009,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100010,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100011,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100012,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100013,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100014,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100015,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100016,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100017,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100018,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100019,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100020,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100021,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100022,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100023,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100024,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100025,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100026,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100027,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100028,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100029,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100030,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100031,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100032,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100033,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100034,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100035,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100036,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100037,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100038,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100039,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100040,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100041,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100042,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100043,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100044,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100045,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100046,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100047,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100048,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100049,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100050,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100051,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100052,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100053,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100054,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100055,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100056,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100057,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100058,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          },
+          {
+            "seed": 100059,
+            "task": "cube-single-play-singletask-task2-v0",
+            "success": false,
+            "return": -200.0,
+            "steps": 200
+          }
+        ]
+      }
+    }
+  }
+}

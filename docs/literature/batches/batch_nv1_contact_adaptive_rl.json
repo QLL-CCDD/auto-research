@@ -1,0 +1,619 @@
+{
+  "batch_id": "BATCH-NV1",
+  "track_id": "NV1",
+  "schema_version": "v4.0",
+  "updated_at": "2026-12-13 17:38 CST",
+  "title": "去 VLA / 去 BC / 去扩散流场 · 接触丰富操控在线 RL 与自适应物理控制高吞吐选题调研",
+  "hard_boundaries": {
+    "no_vla": true,
+    "no_bc_imitation": true,
+    "no_diffusion_or_flow": true,
+    "no_robodojo": true,
+    "compute_pool": "l40s-1 (NVIDIA L40S 48GB, strict torch.float32, allow_tf32=False)",
+    "max_concurrent_queue_jobs": 1
+  },
+  "summary": {
+    "total_verified_entries": 15,
+    "collision_guard_entries": 5,
+    "raw_ideas_diverged": 9,
+    "eliminated_0gpu": 7,
+    "survived_candidates": 2,
+    "active_top1_queued": "NV1-08 (OMIF-RL -> l40s-1 P115)",
+    "reserve_next_ready": "NV1-01 (CC-Metric-v2)"
+  },
+  "verified_entries": [
+    {
+      "batch_entry_id": "BATCH-NV1-01",
+      "arxiv_id": "2505.12214",
+      "versioned_id": "2505.12214v2",
+      "published": "2025-05-18",
+      "venue": "RSS 2025",
+      "subtopic": "Contact-Aware Active SysID",
+      "title": "Behavior Synthesis via Contact-Aware Fisher Information Maximization",
+      "authors": [
+        "Hrishikesh Sathyanarayan",
+        "Ian Abraham"
+      ],
+      "url": "https://arxiv.org/abs/2505.12214",
+      "arxiv_comment_verified": "In Robotics Science and Systems 2025",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "将接触感知 Fisher 信息矩阵最大化嵌入轨迹与行为综合，实现物理参数主动辨识。",
+      "nv1_relevance": "直接覆盖纯离线/开环 Fisher 激励辨识（联合 ICLR'24 Oral ASID 2404.12308 构成了 NV1-04 的强撞车拦截线）。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-02",
+      "arxiv_id": "2602.08557",
+      "versioned_id": "2602.08557v3",
+      "published": "2026-02-09",
+      "venue": "CoRL 2026",
+      "subtopic": "Constrained Sampling + Contact RL",
+      "title": "Combining Constrained Sampling and Reinforcement Learning for Manipulation",
+      "authors": [
+        "Marc Toussaint",
+        "Cornelius V. Braun",
+        "Armand Jordana",
+        "Sayantan Auddy",
+        "Eckart Cobo-Briesewitz",
+        "Denis Shcherba",
+        "Tilman Burghoff",
+        "Justin Carpentier"
+      ],
+      "url": "https://arxiv.org/abs/2602.08557",
+      "arxiv_comment_verified": "Conference on Robot Learning (CoRL) 2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "结合约束采样规划与强化学习攻克受约束接触操作，无需人类演示。",
+      "nv1_relevance": "说明纯交互式 RL 在紧约束接触空间中必须引入显式可行域/子空间结构才能高效探索。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-03",
+      "arxiv_id": "2609.10137",
+      "versioned_id": "2609.10137v1",
+      "published": "2026-09-09",
+      "venue": "CoRL 2026",
+      "subtopic": "In-Hand Dual-Part Assembly RL",
+      "title": "Assembling Two Parts in One Hand",
+      "authors": [
+        "Liuao Pei",
+        "Tianyue Wu",
+        "Hui Zhang",
+        "Ping Luo",
+        "Jie Song"
+      ],
+      "url": "https://arxiv.org/abs/2609.10137",
+      "arxiv_comment_verified": "To appear on Conference on Robot Learning (CoRL) 2026. Project website: https://ltbgbird.github.io/in-hand-assembly-page/",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "纯在线 RL 在单手/多指内完成两零件精密接触装配，展示高接触刚度下的 RL 探索瓶颈。",
+      "nv1_relevance": "为无演示精密装配在线 RL 提供了核心对比语境，但聚焦单手多指而非双臂闭链正交分解。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-04",
+      "arxiv_id": "2509.13949",
+      "versioned_id": "2509.13949v2",
+      "published": "2025-09-17",
+      "venue": "IEEE ICRA/IROS 2025-2026",
+      "subtopic": "Structured Interactive Assembly RL (SHaRe-RL)",
+      "title": "SHaRe-RL: Structured, Interactive Reinforcement Learning for Contact-Rich Industrial Assembly Tasks",
+      "authors": [
+        "Jannick Stranghöner",
+        "Philipp Hartmann",
+        "Marco Braun",
+        "Sebastian Wrede",
+        "Klaus Neumann"
+      ],
+      "url": "https://arxiv.org/abs/2509.13949",
+      "arxiv_comment_verified": "8 pages, 8 figures, accepted to IEEE International Conference on Robotics and Automation (ICRA) 2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "面向接触丰富工业装配的结构化交互 RL，通过动作结构化降低接触冲击与样本复杂度。",
+      "nv1_relevance": "印证无 VLA/无 BC 路线在工业精密装配中的高吞吐实操优势。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-05",
+      "arxiv_id": "2610.36961",
+      "versioned_id": "2610.36961v1",
+      "published": "2026-10-27",
+      "venue": "IEEE RA-L 2026",
+      "subtopic": "Bimanual Non-Prehensile Friction Margins",
+      "title": "Keeping Contact: Task-Adaptive Friction Margins for Bimanual Non-Prehensile Manipulation",
+      "authors": [
+        "Qian Ying Lee",
+        "Lin Yang",
+        "Domenico Campolo"
+      ],
+      "url": "https://arxiv.org/abs/2610.36961",
+      "arxiv_comment_verified": "Accepted for publication in IEEE Robotics and Automation Letters (RA-L)",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "面向双臂非抓取操控的任务自适应摩擦裕度优化（Keeping Contact），动态调节防滑挤压内力。",
+      "nv1_relevance": "NV1-08 (OMIF-RL) 核心正面引用近邻：其依赖模型基规划，而 OMIF-RL 为零模型无演示在线 RL 正交子空间与解耦探索协方差。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-06",
+      "arxiv_id": "2609.00771",
+      "versioned_id": "2609.00771v1",
+      "published": "2026-09-01",
+      "venue": "IROS 2026",
+      "subtopic": "Non-Prehensile Dynamic RL",
+      "title": "Non-Prehensile Throwing: A Reinforcement Learning Perspective",
+      "authors": [
+        "Abdullah Mustafa",
+        "Ryo Hanai",
+        "Ixchel G. Ramirez-Alpizar",
+        "Floris Erich",
+        "Ryoichi Nakajo",
+        "Yukiyasu Domae",
+        "Tetsuya Ogata"
+      ],
+      "url": "https://arxiv.org/abs/2609.00771",
+      "arxiv_comment_verified": "8 pages, 9 figures, Accepted to IEEE IROS 2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "从纯强化学习视角系统剖析非抓取动态抛掷/滑移的接触切换动力学。",
+      "nv1_relevance": "确立纯在线 RL 在非抓取接触模态切换中的基准协议。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-07",
+      "arxiv_id": "2510.19974",
+      "versioned_id": "2510.19974v2",
+      "published": "2025-10-22",
+      "venue": "ICRA 2026",
+      "subtopic": "Contact-Implicit MPC Pushing",
+      "title": "Push Anything: Single- and Multi-Object Pushing From First Sight with Contact-Implicit MPC",
+      "authors": [
+        "Hien Bui",
+        "Yufeiyang Gao",
+        "Haoran Yang",
+        "Eric Cui",
+        "Siddhant Mody",
+        "Brian Acosta",
+        "Thomas Stephen Felix",
+        "Bibit Bianchini",
+        "Michael Posa"
+      ],
+      "url": "https://arxiv.org/abs/2510.19974",
+      "arxiv_comment_verified": "Presented at ICRA 2026; 8 pages, 8 figures. Hien Bui, Yufeiyang Gao, and Haoran Yang contributed equally to this work",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "基于接触隐式 MPC 实现单/多物体初次所见即推（Push Anything）。",
+      "nv1_relevance": "揭示接触隐式规划对局部几何/摩擦模型的强依赖，凸显无模型在线接触自适应 RL 的互补价值。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-08",
+      "arxiv_id": "2607.24036",
+      "versioned_id": "2607.24036v1",
+      "published": "2026-07-27",
+      "venue": "IROS 2026",
+      "subtopic": "Wrench-Augmented RL (WARL)",
+      "title": "WARL: Wrench-Augmented Reinforcement Learning for Task-Agnostic Learning in Legged Robots",
+      "authors": [
+        "Keita Yoneda",
+        "Kento Kawaharazuka",
+        "Kei Okada"
+      ],
+      "url": "https://arxiv.org/abs/2607.24036",
+      "arxiv_comment_verified": "Accepted at IROS 2026, website-https://keitayoneda.github.io/kleiyn-warl/, youtube-https://youtu.be/l-drMNncQp0",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "将交互力/力矩（Wrench）先验融入任务无关 RL，提升接触稳定性与抗扰性。",
+      "nv1_relevance": "验证接触力/残差信号进入 RL 策略结构的有效性，同时提示无额外六维力传感器的本体替代需求。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-09",
+      "arxiv_id": "2506.14411",
+      "versioned_id": "2506.14411v2",
+      "published": "2025-06-17",
+      "venue": "ICML 2026",
+      "subtopic": "Adaptive RL for Random Delays",
+      "title": "Adaptive Reinforcement Learning for Unobservable Random Delays",
+      "authors": [
+        "John Wikman",
+        "Alexandre Proutiere",
+        "David Broman"
+      ],
+      "url": "https://arxiv.org/abs/2506.14411",
+      "arxiv_comment_verified": "Published at ICML 2026 (https://openreview.net/forum?id=QpgIOT06k3)",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "面向不可观测随机控制延迟的自适应强化学习理论与算法。",
+      "nv1_relevance": "为接触控制中的执行器滞后/随机延迟耦合提供纯 ML 顶会理论锚点。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-10",
+      "arxiv_id": "2506.17868",
+      "versioned_id": "2506.17868v1",
+      "published": "2025-06-22",
+      "venue": "ICML 2025",
+      "subtopic": "Geometric Contact Flows",
+      "title": "Geometric Contact Flows: Contactomorphisms for Dynamics and Control",
+      "authors": [
+        "Andrea Testa",
+        "Søren Hauberg",
+        "Tamim Asfour",
+        "Leonel Rozo"
+      ],
+      "url": "https://arxiv.org/abs/2506.17868",
+      "arxiv_comment_verified": "Accepted at ICML 2025",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "利用接触同胚（Contactomorphisms）从几何力学视角重构接触动力学与控制流形。",
+      "nv1_relevance": "为接触流形黎曼/几何预条件（NV1-01 CC-Metric）提供 AI 顶会高辨识度经典数学包装锚点。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-11",
+      "arxiv_id": "2606.10596",
+      "versioned_id": "2606.10596v1",
+      "published": "2026-06-09",
+      "venue": "ICML 2026",
+      "subtopic": "Hybrid Systems Continuous Latent Fields",
+      "title": "Embedding Hybrid Systems into Continuous Latent Vector Fields",
+      "authors": [
+        "Sangli Teng",
+        "Hang Liu",
+        "Koushil Sreenath"
+      ],
+      "url": "https://arxiv.org/abs/2606.10596",
+      "arxiv_comment_verified": "Accepted to ICML 2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "将非光滑混合动力学系统嵌入连续潜向量场，缓解模式切换不连续性。",
+      "nv1_relevance": "与非光滑接触模态切换（自由空间->碰撞->粘滑）的梯度方差分析高度呼应。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-12",
+      "arxiv_id": "2601.21297",
+      "versioned_id": "2601.21297v2",
+      "published": "2026-01-29",
+      "venue": "L4DC 2026",
+      "subtopic": "Model-Free Deep QP Safety Filter",
+      "title": "Deep QP Safety Filter: Model-free Learning for Reachability-based Safety Filter",
+      "authors": [
+        "Byeongjun Kim",
+        "H. Jin Kim"
+      ],
+      "url": "https://arxiv.org/abs/2601.21297",
+      "arxiv_comment_verified": "Accepted to the 8th Annual Learning for Dynamics and Control Conference (L4DC 2026)",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "基于可达性的无模型深度 QP 安全滤波器，保障连续控制约束。",
+      "nv1_relevance": "凸显事后硬 QP 滤波与策略内生无偏流形参数化之间的梯度失配张力。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-13",
+      "arxiv_id": "2504.17647",
+      "versioned_id": "2504.17647v2",
+      "published": "2025-04-24",
+      "venue": "IEEE TAC 2025/2026",
+      "subtopic": "Complementarity + CBF Control",
+      "title": "Unifying Complementarity Constraints and Control Barrier Functions for Safe Whole-Body Robot Control",
+      "authors": [
+        "Rafael I. Cabral Muchacho",
+        "Riddhiman Laha",
+        "Florian T. Pokorny",
+        "Luis F. C. Figueredo",
+        "Nilanjan Chakraborty"
+      ],
+      "url": "https://arxiv.org/abs/2504.17647",
+      "arxiv_comment_verified": "Accepted for publication in IEEE Transactions on Automatic Control",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "统一线性互补接触约束（LCP）与控制障碍函数（CBF）用于全身安全接触控制。",
+      "nv1_relevance": "为拉格朗日接触互补约束提供权威控制理论母体引用。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-14",
+      "arxiv_id": "2503.00287",
+      "versioned_id": "2503.00287v3",
+      "published": "2025-03-01",
+      "venue": "RAS 2025",
+      "subtopic": "Passivity-Centric Safe Contact RL",
+      "title": "Passivity-Centric Safe Reinforcement Learning for Contact-Rich Robotic Tasks",
+      "authors": [
+        "Heng Zhang",
+        "Gokhan Solak",
+        "Sebastian Hjorth",
+        "Arash Ajoudani"
+      ],
+      "url": "https://arxiv.org/abs/2503.00287",
+      "arxiv_comment_verified": "Accepted by Robotics and Autonomous Systems (RAS)",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "将虚拟能量罐与无源耗散约束编入接触丰富安全 RL。",
+      "nv1_relevance": "与 ICRA 2026 C-GMS (2511.16330) 共同构成 NV1-03 的高密度撞车禁区。"
+    },
+    {
+      "batch_entry_id": "BATCH-NV1-15",
+      "arxiv_id": "2609.13516",
+      "versioned_id": "2609.13516v1",
+      "published": "2026-09-11",
+      "venue": "arXiv 2026-09",
+      "subtopic": "Constraint-Grounded VIC RL",
+      "title": "Constraint-Grounded Reinforcement Learning for Variable Impedance Control in Contact-Rich Robotic Insertion",
+      "authors": [
+        "Lin He",
+        "Min Deng"
+      ],
+      "url": "https://arxiv.org/abs/2609.13516",
+      "arxiv_comment_verified": "16 pages, 7 figures",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "面向接触丰富插装的约束落地变阻抗在线 RL，基于实时力反馈安全调度阻抗增益。",
+      "nv1_relevance": "证明变阻抗在线 RL 在无演示插拔装配中具备直接落地价值。"
+    }
+  ],
+  "verified_collision_guards": [
+    {
+      "arxiv_id": "2601.22970",
+      "venue": "ICML 2026 Oral/Spotlight",
+      "title": "Stabilizing the Q-Gradient Field for Policy Smoothness in Actor-Critic Methods (PAVE)",
+      "blocks": "NV1-09"
+    },
+    {
+      "arxiv_id": "2404.12308",
+      "venue": "ICLR 2024 Oral",
+      "title": "ASID: Active Exploration for System Identification in Robotic Manipulation",
+      "blocks": "NV1-04"
+    },
+    {
+      "arxiv_id": "2505.07054",
+      "venue": "arXiv 2025",
+      "title": "YANNs: Y-wise Affine Neural Networks for Exact and Efficient Representations of Piecewise Linear Functions",
+      "blocks": "NV1-02"
+    },
+    {
+      "arxiv_id": "2410.19712",
+      "venue": "ICRA 2025",
+      "title": "DA-VIL: Adaptive Dual-Arm Manipulation with Reinforcement Learning and Variable Impedance Control",
+      "neighbor_of": "NV1-08 (must cite & contrast)"
+    },
+    {
+      "arxiv_id": "2511.16330",
+      "venue": "ICRA 2026",
+      "title": "Safe and Optimal Variable Impedance Control via Certified Reinforcement Learning (C-GMS)",
+      "blocks": "NV1-03"
+    }
+  ],
+  "idea_triage_log": [
+    {
+      "id": "NV1-01",
+      "codename": "CC-Metric-RL",
+      "theory_anchor": "拉格朗日接触互补刚度张量 × 黎曼拉回度量自然策略梯度 (Pullback Metric NPG)",
+      "status": "SURVIVED_RESERVE_NEXT",
+      "traffic_light": "YELLOW (偏绿)",
+      "p_accept_top1": "RSS'26 0.3517 / ICML'26 0.3284 (无同算子)",
+      "cpu_verdict": "v2 收缩正则门控过 G27 (零效应 cond=6.6->I, 差 0.0006); 旋转刚性接触误差较 Veto1-DiagStd 降 103x",
+      "disposition": "Phase 3 Reserve-Next #1（备选接棒 ICML/RSS 2027）"
+    },
+    {
+      "id": "NV1-02",
+      "codename": "CD-Critic",
+      "theory_anchor": "互补分段光滑值函数分解 × 异方差逆方差加权 TD",
+      "status": "ELIMINATED_0GPU",
+      "traffic_light": "YELLOW (偏高)",
+      "p_accept_top1": "ICML'26 0.3788 Focus-Then-Contact",
+      "cpu_verdict": "未跑（撞 YANN-RL 2505.07054 + HGPQ，且易被接触标志+LN+Huber MLP 打平）",
+      "disposition": "0-GPU 淘汰"
+    },
+    {
+      "id": "NV1-03",
+      "codename": "ET-VIC-RL",
+      "theory_anchor": "端口哈密顿能量罐无源耗散 × 可微安全阀门",
+      "status": "ELIMINATED_0GPU",
+      "traffic_light": "RED",
+      "p_accept_top1": "RSS'26 0.3320 FlashSAC",
+      "cpu_verdict": "未跑（正面撞 IIT 2503.00287 + ICRA'26 C-GMS 2511.16330 + T-RO'25 PH-SAC）",
+      "disposition": "0-GPU 淘汰"
+    },
+    {
+      "id": "NV1-04",
+      "codename": "DC-Fisher-RL",
+      "theory_anchor": "Feldbaum 双重控制 × Fisher 信息矩阵主动激励",
+      "status": "ELIMINATED_0GPU",
+      "traffic_light": "RED-YELLOW",
+      "p_accept_top1": "IROS'25 0.3535 Kalman SysID",
+      "cpu_verdict": "未跑（正面撞 ICLR'24 Oral ASID 2404.12308 + RSS'25 2505.12214）",
+      "disposition": "0-GPU 淘汰"
+    },
+    {
+      "id": "NV1-05",
+      "codename": "LuGre-Residual-RL",
+      "theory_anchor": "LuGre 动态鬃毛摩擦观测器 × 残差 RL",
+      "status": "ELIMINATED_0GPU",
+      "traffic_light": "YELLOW (工程向)",
+      "p_accept_top1": "ICML'26 0.4181 DAWN Value Learning",
+      "cpu_verdict": "未跑（DOB/LuGre+残差 RL 高度拥挤，仿真易被质疑自造齿隙靶子且易被帧堆叠 GRU 打平）",
+      "disposition": "0-GPU 淘汰"
+    },
+    {
+      "id": "NV1-06",
+      "codename": "TS-SP-RL",
+      "theory_anchor": "Tikhonov 双时标奇异摄动耦合柔顺内环-RL 外环",
+      "status": "ELIMINATED_0GPU",
+      "traffic_light": "RED-YELLOW",
+      "p_accept_top1": "ICML'26 0.3588 Two-Timescale SA",
+      "cpu_verdict": "未跑（撞 2026.10 奇异摄动机械臂安全证书，且快柔顺内环+慢 RL 属 VICES 惯例易被低通限幅打平）",
+      "disposition": "0-GPU 淘汰"
+    },
+    {
+      "id": "NV1-07",
+      "codename": "FCP-RL",
+      "theory_anchor": "库仑二阶摩擦锥闭式可微 KKT 投影层",
+      "status": "ELIMINATED_0GPU",
+      "traffic_light": "RED",
+      "p_accept_top1": "RSS'26 0.1817 asRoBallet",
+      "cpu_verdict": "未跑（撞 RA-L'25 2502.17221 + Dec'26 2612.10615 + OptLayer/SOCP 安全层家族）",
+      "disposition": "0-GPU 淘汰"
+    },
+    {
+      "id": "NV1-08",
+      "codename": "OMIF-RL",
+      "theory_anchor": "Uchiyama-Dauchez 绝对-相对正交分解 × 抓取零空间正定内力门控与解耦探索协方差",
+      "status": "TOP1_QUEUED_L40S",
+      "traffic_light": "GREEN-YELLOW (最干净)",
+      "p_accept_top1": "RSS'26 0.2424 Force Policy / IROS'25 0.2183 / ICML'26 0.3216 (0 撞车)",
+      "cpu_verdict": "12-seed 3-LR 实测 75.9% vs Veto1 31.8% vs Indep 0.0%; G27 零耦合 21.4% vs 20.3% 完全中性通过",
+      "disposition": "本轮唯一 Top-1，已建目录同步四表并顺延入队 l40s-1 P115"
+    },
+    {
+      "id": "NV1-09",
+      "codename": "MY-ST-SAC",
+      "theory_anchor": "Moreau-Yosida 曲率近端平滑 × 灵敏度条件调温 Off-Policy SAC",
+      "status": "ELIMINATED_0GPU",
+      "traffic_light": "RED-YELLOW (核弹撞车)",
+      "p_accept_top1": "ICML'26 0.2659 PAVE (Oral/Spotlight!)",
+      "cpu_verdict": "未跑（正面撞 ICML 2026 Oral PAVE 2601.22970：Critic 灵敏度/曲率比稳定 Q 梯度场）",
+      "disposition": "0-GPU 淘汰"
+    }
+  ],
+  "top_candidates": [
+    {
+      "idea_id": "NV1-08",
+      "rank": 1,
+      "role": "ACTIVE_TOP1_QUEUED_P115",
+      "codename": "OMIF-RL",
+      "title_en": "Orthogonal Motion and Internal-Force Subspace Online Reinforcement Learning for Contact-Rich Bimanual Manipulation",
+      "title_zh": "面向接触丰富双臂操控的正交运动-内力子空间解耦探索在线强化学习",
+      "target_venues": {
+        "primary": "RSS 2027",
+        "secondary": "IROS 2027 (IEEE 6-8p + closed-loop video)"
+      },
+      "classic_theory_anchor": "Uchiyama-Dauchez 绝对-相对双臂协同分解 (a_L = (a_abs - s_c a_rel)/sqrt(2), a_R = (a_abs + s_c a_rel)/sqrt(2)) × 抓取矩阵零空间正定内力耦合门控 × 正交子空间解耦最大熵 SAC (独立双熵温 alpha_abs, alpha_rel)",
+      "delta_boundary": "正面引用 DA-VIL (ICRA'25, 2410.19712)、Keeping Contact (RA-L'26, 2610.36961)、Grasp2Twist (2609.32064) 与 Force Policy (RSS'26)；零 VLA、零 BC、零扩散/流场、零解析物体模型，通过无特权本体接触耦合门控与正交子空间解耦探索协方差，解决无演示纯在线双臂 RL 的对抗内力探索崩溃，同时在零耦合自由空间严格退化为正交等距变换（满足 G27）。",
+      "cpu_toy_verification": {
+        "coupled_bimanual": {
+          "Indep-RL": {
+            "best_lr": 0.02,
+            "mean_ret": -27.0835,
+            "success_rate_pct": 0.0,
+            "std_sr_pct": 0.0
+          },
+          "Veto1-Center-ConstSqueeze": {
+            "best_lr": 0.02,
+            "mean_ret": -2.6966,
+            "success_rate_pct": 31.8,
+            "std_sr_pct": 30.8
+          },
+          "OMIF-RL": {
+            "best_lr": 0.02,
+            "mean_ret": -0.0418,
+            "success_rate_pct": 75.9,
+            "std_sr_pct": 28.9
+          }
+        },
+        "g27_null_decoupled": {
+          "Indep-RL": {
+            "best_lr": 0.02,
+            "mean_ret": -0.0426,
+            "success_rate_pct": 20.3,
+            "std_sr_pct": 16.2
+          },
+          "Veto1-Center-ConstSqueeze": {
+            "best_lr": 0.02,
+            "mean_ret": -0.1255,
+            "success_rate_pct": 0.0,
+            "std_sr_pct": 0.0
+          },
+          "OMIF-RL": {
+            "best_lr": 0.02,
+            "mean_ret": -0.029,
+            "success_rate_pct": 21.4,
+            "std_sr_pct": 24.2
+          }
+        }
+      },
+      "l40s_tier1_blueprint": {
+        "script": "experiments/nv1_omif_bimanual_rl/run_tier1.py",
+        "queue_job_id": "p115_nv1_omif_bimanual_rl_tier1",
+        "priority": 115,
+        "benchmark": "robosuite 1.4.1 + MuJoCo 3.1.6 TwoArmPegInHole (single-arm-opposed, Dual Panda 12-DoF OSC_POSE, horizon=200, 20Hz; Nominal + 2.5x High-Friction dual blind test)",
+        "network": "1.6M params strict torch.float32 (allow_tf32=False), LayerNorm-SiLU TwinQ + SquashedGaussian Actor, log_prob .sum(dim=-1)",
+        "arms": [
+          "B0_indep_sac_lr1e4",
+          "B1_indep_sac_lr3e4",
+          "B2_indep_sac_lr1e3",
+          "B3_veto1_single_active_arm",
+          "B4_ablation_ortho_ungated",
+          "A5_ours_omif_sac"
+        ],
+        "budget": "80,000 env steps/seed, UTD=1.0, 8 parallel CPU workers, 2 seeds x 50 unique CRN init states x 2 friction suites (~35 min total L40S, Seed-0 Fuse-1 early stop)"
+      },
+      "cold_water_four_questions_prefill": {
+        "Q1_net_gain_target": "相对 max(B0/B1/B2 3-LR Indep-SAC, B3_veto1_single_active_arm) 取得 +6 ~ +15 pp 诚实显著净增益（< +5 pp 立即止损；>= +20 pp 立即触发 7 步法医排雷）",
+        "Q2_headroom_and_per_suite": "Nominal 与 2.5x 高摩擦双套件独立报告 n=100 局（2 seeds x 50 unique inits）的 SR / W-L / McNemar p / Bootstrap 95% CI，严格校验是否处于 25%–75% 分辨区",
+        "Q3_where_it_fails": "① 双臂完全无物理耦合的独立并行拾放任务（预期 ~0 pp，仅作 G27 非劣效护栏）；② 需要大幅度非对称换手/重新抓取的离散拓扑切换阶段；③ 物体超轻量无接触阻抗场景",
+        "Q4_min_slice_stats": "每套件每臂 n=100 独立初始态（每 seed 核验 unique_init_states == 50 且确定性复测 100% 一致），记录超时失败率防超时假象"
+      }
+    },
+    {
+      "idea_id": "NV1-01",
+      "rank": 2,
+      "role": "RESERVE_NEXT_READY",
+      "codename": "CC-Metric-v2",
+      "title_en": "Shrinkage-Regularized Contact-Complementarity Metric Natural Policy Gradient for Anisotropic Manipulation",
+      "title_zh": "基于收缩正则接触互补度量的各向异性操控自然策略梯度",
+      "target_venues": {
+        "primary": "ICML 2027 Main / RSS 2027",
+        "secondary": "IROS 2027"
+      },
+      "classic_theory_anchor": "拉格朗日接触互补局部刚度张量 K_c(s) × Ledoit-Wolf 收缩门控黎曼拉回度量 M_c = I + w(cond) * (K^T K)^{1/2} × 旋转切空间自然策略梯度",
+      "delta_boundary": "区别于 Abu-Dakka/Jaquier 的 SPD 刚度输出流形 G-RL，本方法不把策略输出设为 SPD 矩阵，而是从零特权在线本体位移-力残差滑窗估计旋转接触刚度条件数，经收缩门控动态拉回非轴对齐探索协方差与自然梯度，在自由空间精确退化为 M_c=I（G27 零退化）。",
+      "cpu_toy_verification": {
+        "NV1_01_v2_anisotropic_contact": {
+          "Vanilla-PG": {
+            "best_lr": 0.02,
+            "mean_ret": -0.08619,
+            "std_ret": 0.04771,
+            "mean_grad_var": 182.19,
+            "success_rate_pct": 0.0,
+            "mean_est_cond": null
+          },
+          "Veto1-DiagStd-PG": {
+            "best_lr": 0.02,
+            "mean_ret": -0.64388,
+            "std_ret": 1.62026,
+            "mean_grad_var": 485.89,
+            "success_rate_pct": 8.3,
+            "mean_est_cond": null
+          },
+          "CC-Metric-v2": {
+            "best_lr": 0.02,
+            "mean_ret": -0.00626,
+            "std_ret": 0.00213,
+            "mean_grad_var": 294.14,
+            "success_rate_pct": 0.0,
+            "mean_est_cond": 417569.0
+          }
+        },
+        "NV1_01_v2_G27_null_isotropic": {
+          "Vanilla-PG": {
+            "best_lr": 0.02,
+            "mean_ret": -0.00555,
+            "std_ret": 0.00424,
+            "mean_grad_var": 170.38,
+            "success_rate_pct": 33.3,
+            "mean_est_cond": null
+          },
+          "Veto1-DiagStd-PG": {
+            "best_lr": 0.02,
+            "mean_ret": -0.00713,
+            "std_ret": 0.00337,
+            "mean_grad_var": 677.13,
+            "success_rate_pct": 0.0,
+            "mean_est_cond": null
+          },
+          "CC-Metric-v2": {
+            "best_lr": 0.02,
+            "mean_ret": -0.00773,
+            "std_ret": 0.00213,
+            "mean_grad_var": 659.79,
+            "success_rate_pct": 0.0,
+            "mean_est_cond": 6.6
+          }
+        },
+        "elapsed_sec": 14.693
+      },
+      "l40s_tier1_blueprint": {
+        "benchmark": "robosuite 1.4.1 Door (铰接旋转法向) + Wipe (倾斜刚性平面接触擦拭) 25%-75% 分辨区（6-7 DoF OSC_POSE, strict FP32）",
+        "arms": [
+          "3-LR Indep-SAC",
+          "Veto1-FrameStack-DiagStd-SAC (含历史本体力残差帧堆叠)",
+          "CC-Metric-v2-SAC"
+        ],
+        "budget": "~30 min L40S (2-3 seeds x 50 unique CRN eps)"
+      },
+      "cold_water_four_questions_prefill": {
+        "Q1_net_gain_target": "在旋转法向高刚度接触任务上相对 max(3-LR SAC, Veto1-FrameStack-DiagStd) 净增 +6 ~ +15 pp",
+        "Q2_headroom_and_per_suite": "按 Door / Wipe 独立报告 n>=100, W-L, Holm-p, 95% CI",
+        "Q3_where_it_fails": "① 轴对齐平面接触（标准对角方差即可吸收）；② 纯自由空间无接触操控（收缩门控自动锁回 M_c=I，预期 0 pp）",
+        "Q4_min_slice_stats": "每任务每臂 n>=100 独立局，2-3 seeds，强制校验确定性一致与零特权"
+      }
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "schema_version": "4.2",
+  "idea_id": "NV6-01",
+  "idea_dir": "experiments/nv6_contact_action_flow",
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-14",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "prefetch_file": "experiments/nv6_contact_action_flow/novelty_prefetched_candidates.json",
+      "prefetch_unique_hits": 50,
+      "arxiv_ids_verified_via_api": true,
+      "searchers": [
+        {
+          "name": "research_subagent_q1_q2_de_embodied",
+          "model": "inherit",
+          "independent_context": true,
+          "queries": [
+            "DSAL Dynamics-Supervised Continuous Action Learning 2612.14443",
+            "ProDMP Probabilistic Dynamic Movement Primitives RL contact 2210.01531",
+            "Force-Aware ProDMP event-based replanning 2409.11144",
+            "Neural Dynamic Policies NDP contact reinforcement learning 2012.02788",
+            "Pink Noise OU-Noise colored noise exploration RL ICLR 2023",
+            "VICES Variable Impedance Control RL contact transition 1906.08880",
+            "Safe Variable Impedance Control RL C-GMS CG-RL 2511.16330 2609.13516",
+            "hybrid switching nonsmooth impulse continuous-time RL impact-aware control"
+          ]
+        },
+        {
+          "name": "research_subagent_q3_q4_paraphrase_openreview",
+          "model": "inherit",
+          "independent_context": true,
+          "queries": [
+            "continuous-time action reinforcement learning contact impact smooth 2025 2026",
+            "action smoothing action filtering reinforcement learning contact force jerk torque",
+            "closed-form analytical trajectory ODE reinforcement learning manipulation",
+            "site:openreview.net ODE smoothing reinforcement learning SmODE DWS SoPer",
+            "site:openreview.net variable impedance action smoothing contact impact RL",
+            "site:openreview.net Implicit Action Chunking Smooth Continuous Control 2605.19592"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2612.14443",
+          "title": "Dynamics-Supervised Continuous Action Learning",
+          "venue_year": "arXiv 2026-12",
+          "task_domain": "Offline robot imitation learning / VLA / WAM",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DSAL is purely offline imitation learning supervising discrete demonstration chunks with an isotropic constant-k linear ODE closed-form solution. NV6-01 is pure online RL (zero BC/VLA/demonstrations) with exact latent-action policy likelihood, specifically solving the rigid-contact impact overshoot caused by DSAL's isotropic exponential lag e^{-k(t-s)} via a closed-form anisotropic contact-complementary normal-momentum annihilation kernel."
+        },
+        {
+          "arxiv_id": "2605.19592",
+          "title": "Implicit Action Chunking for Smooth Continuous Control",
+          "venue_year": "ICML 2026",
+          "task_domain": "Online continuous control RL (DMControl, energy, autonomous driving)",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DWS uses isotropic temporal execution-window smoothing and value-window TD alignment without modeling rigid contact transitions or peak impact force limits. NV6-01 targets 500Hz rigid-contact physics with torque-rate and peak-force constraints using an anisotropic normal/tangential closed-form jump kernel."
+        },
+        {
+          "arxiv_id": "OpenReview:S5Yo6w3n3f",
+          "title": "ODE-based Smoothing Neural Network for Reinforcement Learning Tasks (SmODE)",
+          "venue_year": "ICLR 2025 Spotlight",
+          "task_domain": "Online continuous control RL under input noise",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "SmODE embeds a first-order low-pass ODE solved via forward numerical integration inside the policy. NV6-01 uses zero numerical integration (closed-form critically damped minimum-jerk analytical kernel) and adds anisotropic contact-complementary normal-momentum annihilation to eliminate first-order lag overshoot on rigid impacts."
+        },
+        {
+          "arxiv_id": "OpenReview:ICLR2027#30555",
+          "title": "Scalable Continuous-Time Reinforcement Learning for High-Dimensional Control via Soft Persistence (SoPer)",
+          "venue_year": "ICLR 2027 Under Review",
+          "task_domain": "High-dimensional continuous-time online RL (musculoskeletal & humanoid)",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "SoPer introduces training-time soft drift-budget regularization across heterogeneous action dimensions. NV6-01 operates in the analytical continuous-time action execution flow with closed-form critically damped free-space dynamics and instantaneous normal-momentum annihilation on rigid contact."
+        },
+        {
+          "arxiv_id": "2210.01531",
+          "title": "ProDMPs: A Unified Perspective on Dynamic and Probabilistic Movement Primitives",
+          "venue_year": "IEEE RA-L 2023",
+          "task_domain": "Movement primitives for imitation and episodic RL",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "ProDMP relies on precomputed smooth C1/C2 basis functions over trajectory chunks and enforces smooth velocity continuation across replanning, causing impact overshoot under unmodeled rigid contact. NV6-01 introduces nonsmooth anisotropic normal momentum annihilation while preserving C1/C2 tangential smoothness with step-wise online RL likelihood."
+        },
+        {
+          "arxiv_id": "2409.11144",
+          "title": "Use the Force, Bot! -- Force-Aware ProDMP with Event-Based Replanning",
+          "venue_year": "ICRA 2025",
+          "task_domain": "Learning from demonstration (LfD) for contact-rich assembly",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "FA-ProDMP requires human position-force demonstrations and replans smooth ProDMP trajectories upon force events. NV6-01 learns from scratch via online RL without demonstrations and uses an anisotropic closed-form contact-complementary jump kernel rather than isotropic C1 basis blending."
+        },
+        {
+          "arxiv_id": "2511.16330",
+          "title": "Safe and Optimal Variable Impedance Control via Certified Reinforcement Learning",
+          "venue_year": "ICRA 2026",
+          "task_domain": "Safe variable impedance RL for collaborative manipulation",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "C-GMS certifies DMP+VIC gain schedules on a Lyapunov manifold rather than constructing a closed-form continuous-time action flow with anisotropic contact-transition momentum annihilation."
+        },
+        {
+          "arxiv_id": "2609.13516",
+          "title": "Constraint-Grounded Reinforcement Learning for Variable Impedance Control in Contact-Rich Robotic Insertion",
+          "venue_year": "arXiv 2026-09",
+          "task_domain": "Contact-rich robotic insertion online RL",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "CG-RL projects discrete impedance gain requests into a safe feasible set online. NV6-01 addresses the continuous-time sub-step action flow between low-rate policy updates and 500Hz rigid-contact physics, resolving the ZOH jerk vs smooth-ODE impact-lag dilemma."
+        },
+        {
+          "arxiv_id": "1906.08880",
+          "title": "Variable Impedance Control in End-Effector Space: An Action Space for Reinforcement Learning in Contact-Rich Tasks",
+          "venue_year": "IROS 2019",
+          "task_domain": "Contact-rich manipulation online RL",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "VICES outputs discrete ZOH pose and stiffness targets; included as a mandatory steelman baseline in Stage-0a/Tier-1."
+        },
+        {
+          "arxiv_id": "2210.09622",
+          "title": "Deep Black-Box Reinforcement Learning with Movement Primitives",
+          "venue_year": "ICLR 2023",
+          "task_domain": "Episodic RL with ProDMP",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "BBRL performs trajectory-level black-box trust-region updates over smooth ProDMPs rather than closed-loop step-wise RL with nonsmooth contact-complementary sub-step flows."
+        },
+        {
+          "arxiv_id": "2012.02788",
+          "title": "Neural Dynamic Policies for End-to-End Sensorimotor Learning",
+          "venue_year": "NeurIPS 2020",
+          "task_domain": "RL and imitation with embedded DMP layers",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "NDP unrolls smooth nonlinear DMP ODEs numerically inside the policy without closed-form zero-integration evaluation or contact-normal jump annihilation."
+        },
+        {
+          "arxiv_id": "2012.06644",
+          "title": "Regularizing Action Policies for Smooth Control with Reinforcement Learning (CAPS)",
+          "venue_year": "ICRA 2021",
+          "task_domain": "Smooth continuous control RL",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "CAPS adds an isotropic temporal/spatial smoothness regularizer to ZOH RL policies, lacking analytical sub-step continuity and contact-transition normal release."
+        },
+        {
+          "arxiv_id": "2411.09870",
+          "title": "Impact-Aware Control using Time-Invariant Reference Spreading",
+          "venue_year": "arXiv 2024-11 / IEEE T-RO",
+          "task_domain": "Model-based nonsmooth impact-aware robotic control",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Model-based QP reference spreading requires known impact maps and pre-planned trajectories (not RL), serving as mechanics-side theoretical motivation for why smooth references cause impact spikes."
+        },
+        {
+          "arxiv_id": "2310.10509",
+          "title": "Efficient Sim-to-real Transfer of Contact-Rich Manipulation Skills with Online Admittance Residual Learning",
+          "venue_year": "CoRL 2023",
+          "task_domain": "Contact-rich assembly RL",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Uses classical outer admittance loop with residual ZOH RL; informs our contact-triggered admittance baseline."
+        }
+      ],
+      "risk_notes": [
+        "Stage-0a MUST include isotropic DSAL-ODE/EMA smoothing (Veto-1), ZOH 3-LR PPO, and VICES variable impedance steelman baselines.",
+        "Stage-0b MUST explicitly test 1-line trivial ablation 'EMA + hard contact reset' and 'contact-triggered admittance/damping' to prevent reviewer veto.",
+        "Policy likelihood MUST be defined over the latent/parameter action space (avoiding singular Jacobian on the normal-velocity annihilation manifold) while exposing filtered sub-step state to the critic to prevent action aliasing."
+      ]
+    }
+  ]
+}

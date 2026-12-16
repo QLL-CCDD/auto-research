@@ -1,0 +1,740 @@
+{
+  "batch_id": "BATCH-NV5",
+  "track": "NV5 (RSS 2027 & IROS 2027 pure continuous RL / physics control; 0 VLA / 0 BC / 0 Diffusion / 0 RoboDojo)",
+  "updated_at": "2026-12-14T21:52:00+08:00",
+  "zero_gpu_triage_log": [
+    {
+      "candidate": "CHAIN-B1 (bimanual absolute-relative compliance)",
+      "decision": "SKIPPED_DEDUP_WITH_NV1_08",
+      "reason": "兄弟赛道已立项 NV1-08 (OMIF-RL)，避让防自撞。"
+    },
+    {
+      "candidate": "CHAIN-B3 (de-VLA black-box RL inverse-dynamics conformal gating + 10-ep diffeomorphic action adapter)",
+      "decision": "FALSIFIED_0GPU_VETO1_CLASSIC_LS",
+      "reason": "虽 G27 零失配 20 轮 FPR=0.00，但复合非线性失配下 6 行 Classic_Global_LS (100.0%, err=0.0639) 与 PEA_Linear_Delay (100.0%, err=0.0624) 全面击败 Ours_CID_Diffeo (80.83%, err=0.0680)，0-GPU 科学止损省下 L40S 算力。",
+      "cpu_evidence": {
+        "elapsed_sec": 15.231,
+        "g27_null_20trials_fpr": 0.0,
+        "g27_null_sr": {
+          "Vanilla": 93.33,
+          "NoGate_Unconstrained_MLP": 91.67,
+          "Ours_Gated": 93.33
+        },
+        "shift_gate": {
+          "triggered": true,
+          "p_val": 0.001,
+          "exceed_rate": 1.0,
+          "probe_mean_score": 1.9957,
+          "cal_mean_score": 0.2728
+        },
+        "shift_closed_loop_n120": {
+          "Vanilla_BlackBox": {
+            "sr": 0.0,
+            "mean_err": 0.4064
+          },
+          "Classic_Global_LS": {
+            "sr": 100.0,
+            "mean_err": 0.0639
+          },
+          "PEA_Linear_Delay": {
+            "sr": 100.0,
+            "mean_err": 0.0624
+          },
+          "Unconstrained_MLP": {
+            "sr": 78.33,
+            "mean_err": 0.0778
+          },
+          "Ours_CID_Diffeo": {
+            "sr": 80.83,
+            "mean_err": 0.068
+          }
+        }
+      }
+    },
+    {
+      "candidate": "NV5-01 (NS-SMITH-RL: Nonsmooth Contact-Aware Smith Predictor with Contact-Rejected Online Delay-Lag ID)",
+      "decision": "L0_FALSIFIED_TIER1_STOPPED",
+      "reason": "双路 48 查询 YELLOW 已定边界 + 20/20 arXiv 验真 + 四会 P-Accept Top-1 <= 0.2198 + CPU 验算 G27 零延迟 86.67% 逐局无损，变延迟 3-6 步 + 滞后 0.40 实测 83.33% (0% 过力) 显著击败 Classic_EKF_Smith (20.67%, 穿墙幻觉 0.0433m)、Blind_Delay_DR (6.67%)、Vanilla (6.00%) 与 LiveEMA (3.33%)。",
+      "cpu_evidence": {
+        "elapsed_sec": 40.309,
+        "g27_zero_delay": {
+          "Vanilla": {
+            "safe_sr": 86.67,
+            "overforce_rate": 0.0,
+            "overshoot_rate": 0.0,
+            "mean_ekf_penetration": 0.0
+          },
+          "Veto1_LiveEMA": {
+            "safe_sr": 90.0,
+            "overforce_rate": 0.0,
+            "overshoot_rate": 0.0,
+            "mean_ekf_penetration": 0.0
+          },
+          "Blind_Delay_DR_Conservative": {
+            "safe_sr": 87.5,
+            "overforce_rate": 0.0,
+            "overshoot_rate": 0.0,
+            "mean_ekf_penetration": 0.0
+          },
+          "Classic_EKF_Smith": {
+            "safe_sr": 86.67,
+            "overforce_rate": 0.0,
+            "overshoot_rate": 0.0,
+            "mean_ekf_penetration": 0.0147
+          },
+          "Ours_Contact_Smith": {
+            "safe_sr": 86.67,
+            "overforce_rate": 0.0,
+            "overshoot_rate": 0.0,
+            "mean_ekf_penetration": 0.0
+          }
+        },
+        "var_delay_3to6_lag040": {
+          "Vanilla": {
+            "safe_sr": 6.0,
+            "overforce_rate": 91.33,
+            "overshoot_rate": 48.67,
+            "mean_ekf_penetration": 0.0
+          },
+          "Veto1_LiveEMA": {
+            "safe_sr": 3.33,
+            "overforce_rate": 94.0,
+            "overshoot_rate": 54.67,
+            "mean_ekf_penetration": 0.0
+          },
+          "Blind_Delay_DR_Conservative": {
+            "safe_sr": 6.67,
+            "overforce_rate": 92.67,
+            "overshoot_rate": 46.67,
+            "mean_ekf_penetration": 0.0
+          },
+          "Classic_EKF_Smith": {
+            "safe_sr": 20.67,
+            "overforce_rate": 0.0,
+            "overshoot_rate": 0.0,
+            "mean_ekf_penetration": 0.0433
+          },
+          "Ours_Contact_Smith": {
+            "safe_sr": 83.33,
+            "overforce_rate": 0.0,
+            "overshoot_rate": 0.0,
+            "mean_ekf_penetration": 0.0
+          }
+        }
+      },
+      "tier1_evidence": {
+        "job_id": "p119_nv5_ns_smith_rl_tier1",
+        "elapsed_sec": 7582.2,
+        "verdict": "FALSIFIED_STOPPED (net gain < +5pp, no auditor ping)",
+        "main_var_delay_task_sr": {
+          "Ours_NS_Smith_RL": 13.02,
+          "Classic_EKF_Smith": 15.1,
+          "Hybrid_MLP_NoCompl": 15.63
+        },
+        "main_var_delay_safe_sr": {
+          "Ours_NS_Smith_RL": 6.25,
+          "Classic_EKF_Smith": 4.17,
+          "Smooth_MLP_Smith": 6.25
+        },
+        "g27_zero_task_sr": {
+          "Ours_NS_Smith_RL": 9.38,
+          "Vanilla_RL": 13.54
+        },
+        "id_delay_mae_main": {
+          "Ours_NS_Smith_RL": 0.826,
+          "Classic_EKF_Smith": 1.168
+        }
+      }
+    },
+    {
+      "candidate": "NV5-03 (Gear Backlash Play-Hysteresis Online Compensation RL)",
+      "decision": "FALSIFIED_0GPU_VETO1_CLASSIC_PD",
+      "reason": "14.5s 纯 CPU 验算中 Classic_HighGain_PD (78.75%) 直接碾压 Ours_OnlinePlayHyst_Comp (16.25%)，0-GPU 止损。"
+    },
+    {
+      "candidate": "NV5-04 (Extrinsic Dexterity Pivoting via Force-Sensorless ICR Slip-Margin RL)",
+      "decision": "FALSIFIED_0GPU_RED_NOVELTY_AND_OBSERVABILITY",
+      "reason": "双路独立查重（代理 G 15 查 + 代理 H 12 查）+ P-Accept 0-Token 扫描（RSS'26 DAPL 0.3220）双证：(1) 外在灵巧翻转+本体在线动力学自适应已被 DAPL (RSS 2026, 2603.09882)、DyWA (ICCV 2025, 2503.16806)、Cho (RSS 2025, 2502.20843)、Oller (RSS 2024, 2405.18214)、Lee (RA-L 2026, 2610.36961)、Shirai (2508.01082) 做穿；(2) 免力传感 ICR 在粘着态恒为 0 不可观静摩擦裕度，且起撬 omega->0 具 1/omega 奇异点。0-GPU 直接淘汰。"
+    },
+    {
+      "candidate": "NV5-05 (DITHER-UNWEDGE-RL: Force-Sensorless Wedging-vs-Jamming Active Micro-Dither + Energy Tank RL)",
+      "decision": "FALSIFIED_0GPU_RED_RECOMBINATION_AND_PHYSICS",
+      "reason": "双路独立查重（代理 I 16 查 + 代理 J 12 查）四路夹击：Blind Precise Assembly (MIT 2610.23849)、Nature Comm 2026 wiggling mechanics (10.1038/s41467-026-74643-3)、Stolt ICRA 2015 dithering force est、Passivity-Centric Safe RL (RAS 2026, 2503.00287)、CG-RL (2609.13516)；且存在高频微振纯耗散注能 vs 能量罐无回充理论悖论、工业 3 行退刀重插钢人反杀、及刚体仿真微振数值穿透伪影。0-GPU 直接淘汰。"
+    },
+    {
+      "candidate": "NV5-06B (Unknown-CoM Waiter's Problem Dynamic Zero-Moment Non-Prehensile Tray Transport RL)",
+      "decision": "FALSIFIED_0GPU_RED_NOVELTY_AND_ANALYTIC_KILLER",
+      "reason": "双路独立查重（代理 K + 代理 L）双证 RED：Heins & Schoellig (RA-L 2023/2025/2026), Jawale (ICRA 2025, 2412.00086), SteadyTray (2603.10306), PAMORT (2610.05819) 已铺满赛道，且 5 行闭式虚拟四旋翼视重力对齐 (Arrizabalaga ICRA 2024, 2402.05197) 零参数消除切向滑移与倾翻力矩。0-GPU 直接淘汰。"
+    },
+    {
+      "candidate": "NV5-06A (BLIND-BALLAST-RL: Posture-Constrained Sealed Box Unknown Moving-Mass Fast Transport)",
+      "decision": "FALSIFIED_0GPU_VETO1_EI_INPUT_SHAPER",
+      "reason": "9.99s 3D MuJoCo 2D弯道三态混合实测中，经典 3 脉冲 EI Input Shaper (T=1.15s) 0训练直接拿到 86.7% SafeSR (M0 自由滚球 100%, M1 干摩擦滑块 100%, M2 2D球面悬摆 60%, FViol=0.0%)，反杀我们初步主动导纳吸振(33.3%)，按 Veto-1 0-GPU 科学止损。"
+    },
+    {
+      "candidate_id": "NV5-CAND-B-TORQUE-POLYTOPE",
+      "title": "Unknown Asymmetric Actuator Derating: GMO + Analytical Force-Polytope Nullspace Gradient + RL",
+      "verdict": "DEFERRED_YELLOW_RED",
+      "kill_stage": "0-GPU Dual Independent Audit (Agents O & P)",
+      "reason": "Direct collisions with arXiv:2610.41348 (Joint-Health-Aware RL on ManiSkill Panda), Sagar RA-L 2023 (analytical polytope gradient), Choi IJCAS 2026 (residual torque margin configuration control), FORTE arXiv:2609.21497, and De Luca ICRA 2003/04 GMO. Also faces severe Online-GMO-NMPC steelman in free space and linear observability aliasing between external contact force and actuator derating in GMO residual."
+    },
+    {
+      "candidate_id": "NV5-CAND-G-SEA-PHASE-ENERGY",
+      "title": "Unknown-Stiffness SEA Resonance Pumping & Deadbeat Braking via Single-Frequency Phase-Energy Canonical RL",
+      "verdict": "KILLED_RED",
+      "kill_stage": "0-GPU Dual Independent Audit (Agents O & P)",
+      "reason": "Four-fold fatal kill: (1) Direct collision with Nov-Dec 2026 papers arXiv:2611.17575 (DLR 6% torque natural swing-up) and arXiv:2612.03669 (Neural Energy Pumping-Damping with OOD generalization), plus Girard 2024 arXiv:2307.15852 (Buckingham-pi dimensionless RL); (2) 10-line Astrom-Furuta/Spong in-phase velocity pumping + PBC/ZVD braking achieves infinite-scale OOD generalization; (3) Two incommensurate timescales (elastic vs gravity) mathematically invalidate single-omega_n topological invariance."
+    },
+    {
+      "candidate_id": "NV5-CAND-N-PRESNAP-RECOIL",
+      "title": "Sub-Critical Tangent-Stiffness Pre-Braking RL for Snap-Fit / Breakthrough Recoil Suppression",
+      "verdict": "KILLED_RED",
+      "kill_stage": "0-GPU Dual Independent Audit (Agents Q & R)",
+      "reason": "Direct collisions with arXiv:2511.18153 (SnapNet), IJRR 2024 UFIC (Haddadin), RA-L 2025 FORGE, arXiv:2602.14561, arXiv:2609.13516, and Port-Hamiltonian Energy Tank (T-RO 2022). Fatal 5-line classical steelman (tight attractor setpoint reset x_d <- x + max damping + energy tank) solves 1D recoil with infinite OOD invariance; sharp snap-fits lack smooth pre-snap softening window; original Pi_recoil lacked m_eff."
+    },
+    {
+      "candidate_id": "NV5-CAND-M-SOUTHWELL-V1",
+      "title": "Blind Slender Elastic Insertion via Static Southwell Plot + RL",
+      "verdict": "UPGRADED_TO_M_V2_PENDING_PHYSICS_GATE",
+      "kill_stage": "0-GPU Dual Independent Audit (Agents Q & R)",
+      "reason": "Dual audit confirmed genuine vacuum in blind proprioceptive pre-buckling insertion (no 1:1 collision; ICRA 2024 & arXiv:2509.13731 rely on vision). However, static Southwell plot is mathematically invalid under blind F/T, changing free length L(t), and boundary jumps. Upgraded to M-v2: 2x2 Active Orthogonal Tangent-Stiffness Matrix Eigen-Collapse (eliminates L(t) and F_y friction bias via differential probing) + SO(2) Eigen-Frame equivariant action projection; entering 0-GPU 16-segment 3D MuJoCo physics & classical steelman gate."
+    },
+    {
+      "candidate_id": "NV5-CAND-M-V2-EIGEN-BUCKLE",
+      "title": "3D Anisotropic Flat Strip Blind Insertion via 2x2 Rotational Tangent Stiffness K_theta(P) Eigen-Collapse + RL",
+      "verdict": "KILLED_0GPU_PHYSICS_GATE",
+      "kill_stage": "0-GPU 3D MuJoCo Gate D Empirical Verification (11s)",
+      "reason": "While Timoshenko 48.9% early zero-crossing held cleanly on flat/notched contacts (0.1%-3.1% error, 1.5 deg axis err), in realistic 3D chamfered rectangular slot blind insertion, asymmetric corner-chamfer sliding degraded K_theta weak-axis estimation to 20.5-33.8 deg AND the rectangular slot geometry naturally generated self-aligning roll torque M_x allowing 5-line Classic_MomDither(-0.4*mx) to hit 65.0% in OOD soft-long regime (beating Analytic_EigenStiff 37.5%). Killed at 0-GPU cost."
+    },
+    {
+      "candidate_id": "NV5-CAND-R4-COMPLIANT-BASE-ORIG",
+      "title": "Tip-Slip Dual-Cone Conservative Avoidance RL for Compliant-Base Mobile Manipulators (Original Packaging)",
+      "verdict": "RED_REJECTED_ORIG",
+      "kill_stage": "0-GPU Dual-Agent Literature & Steelman (Agents U/V)",
+      "reason": "Terminology repackaging of standard GIWC/CWC; crowded by Dadiotis ICRA 2025 (arXiv:2502.01546), Tolomei RA-L 2026 (arXiv:2608.28140), Belmonte-Baeza 2026 (arXiv:2610.15486), Dessy RA-L 2026 (arXiv:2606.18883), FORTE (arXiv:2609.21497); quasi-static regime solved cleanly by 1kHz Adaptive GIWC-WBC-QP + online RLS/DOB."
+    },
+    {
+      "candidate_id": "NV5-CAND-R5-JACKKNIFE-TRAILER",
+      "title": "Multi-Trailer Reverse Docking & Anti-Jackknifing RL under Unknown Load and Tire Sideslip",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Literature & Steelman (Agents U/V)",
+      "reason": "Direct Nov 2026 scoop by UMich Panagou group (arXiv:2611.20324: high-speed reverse tractor-trailer with learned dynamics, Fiala sideslip, unknown friction/suspension + MPPI), plus GPU BR-MPPI (arXiv:2508.05773), Leng 2022 (arXiv:2207.07198), Universal Trailer Residual MPC (arXiv:2507.15607), Spatiotemporal Tube (arXiv:2608.14531). Also contrived high-speed reverse docking premise."
+    },
+    {
+      "candidate_id": "NV5-CAND-R7-BOWDEN-TENDON-SLACK",
+      "title": "Minimum-Tension Nullspace Projection RL for Bowden-Cable Tendon-Driven Manipulators under Hysteresis and Slack",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Literature & Sim-Only Audit (Agents W/X)",
+      "reason": "Crowded in 2025-2026 by Yuryev & Hughes 2026 (arXiv:2603.04351), MuJoCable 2026 (arXiv:2609.09612), CaRoSaC RA-L 2025 (arXiv:2504.15740), Actuator-Level CDPR RL 2026 (arXiv:2608.07546), ORCA Hand Proprioceptive Transformer 2026 (arXiv:2605.21330), Hong RA-L 2026. Fatal Sim-Only Circular Validation risk + beaten/matched by Nullspace QP+DOB and Blind_DR+GRU."
+    },
+    {
+      "candidate_id": "NV5-CAND-R4-V2-STATIC-INFEASIBLE-MOMENTUM",
+      "title": "Capture-Bounded Transient Momentum Manipulation in Static-Infeasible Regimes for Lightweight Mobile Manipulators",
+      "verdict": "RED_0GPU_PHYSICS_PARADOX",
+      "kill_stage": "0-GPU 3D MuJoCo Bilateral Window Probe (19.26s CPU)",
+      "reason": "Low P-Accept similarity (RSS 0.1994, IROS 0.1909), real physical niche vs conservative GIWC-QP, but high risk of Blind_DR/GRU parity, low-contact-point cheating, or 10-line Ram-and-Catch FSM unless strictly formulated with forced high-contact geometry, bilateral narrow safety window, multi-stroke interactive pumping, and compliant contact cap. Key neighbors verified: arXiv:2307.01350, 2411.06319, 2411.09870, 2510.19974, 2409.04882. | KILLED BY 0-GPU 3D MUJOCO PROBE (19.26s): Under explicit finite-stiffness impact cap (<=260N, blocking rigid penetration cheat) and forced high contact (h_c=0.68m), rigid-body statics requires F_tip_crate = M*g*(w/2)/h_c (~43N) < F_static (52-88N), making non-tipping slide physically infeasible even for Oracle (0% SR on main/ood), while lowering h_c or widening window collapses immediately to 10-line Ram-and-Catch FSM."
+    },
+    {
+      "candidate_id": "NV5-CAND-R8-SLACK-TAUT-SNAP-LOAD",
+      "title": "Impulse-Barrier Projected RL for Cable-Suspended Payload Slack-to-Taut Singularity",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Literature & Observability Audit (Agents Y/Z)",
+      "reason": "Direct 1:1 scoop by RoVerFly (UC Berkeley Sreenath, arXiv:2509.11149, MuJoCo flexible tether RL zero-shot over unknown m,L and slack-taut), FLARE (arXiv:2508.09797), ASTER (arXiv:2603.10715), Learning to Throw (UZH Scaramuzza, arXiv:2606.27603), ES-HPC-MPC (arXiv:2504.08841), IMPACTOR (T-RO 2024), SwingRL (arXiv:2609.33053), Differentiable Action Shields (arXiv:2610.20255). Fatal Catch-22 observability paradox (mocap -> 10-line velocity matcher wins 100%; proprioception-only -> T=0 slack unobservable by Galilean equivalence) + MuJoCo spatial tendon peak tension solref/dt solver artifact."
+    },
+    {
+      "candidate_id": "NV5-CAND-R9-CASTER-CART-SWIVEL",
+      "title": "Unobservable Passive Caster-Wheel Cart Swivel-Flip Singularity RL",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Literature & Steelman Audit (Agents AA/AB)",
+      "reason": "Direct 2026 scoop by IROS 2026 MSC (arXiv:2610.16199: partial-obs RL for unobservable passive casters + NMPC) and ForPC (arXiv:2611.08664: sensorless humanoid 30kg cart pushing), plus BOPI (arXiv:2610.13087), RAMBO (arXiv:2504.06662), Partial Motion Imitation (arXiv:2603.26659). Also trivially beaten by 15-line slow-start swivel alignment + DOB and flattened by GRU-PPO within 0.2-0.5s."
+    },
+    {
+      "candidate_id": "NV5-CAND-R10-COMPRESSIVE-SINGULARITY-BUCKLING",
+      "title": "Active Anti-Buckling and Breakaway-Safe Control on the Compressive Singularity Manifold for QDD Manipulators",
+      "verdict": "RED_0GPU_STEELMAN_100PCT",
+      "kill_stage": "0-GPU 3D MuJoCo Steelman Gate (4.72s CPU)",
+      "reason": "Reframed strictly to QDD low-gear-ratio manipulators (bearing static rating >> motor torque cap, avoiding harmonic-drive ratcheting anti-pattern) under compressive toggle singularity (theta_e in 1-6 deg, negative geometric stiffness K_geo < 0) + unknown lateral load-line shift + 3:1 static-to-kinetic breakaway overspeed trip. Cut cleanly from Gonzalez/Asada IROS 2018 (arXiv:2007.00872), Urakubo 2018 (stable pulling), Pasricha CoRL 2025 (arXiv:2508.21375 open-loop diffusion), FORTE (arXiv:2609.21497), J-PARSE (arXiv:2505.00306). Must prove 20-line Min-Max WBC-QP + high-gain PD collapses <=45% via buckling/overspeed while Oracle >=75%. | KILLED BY 0-GPU 3D MUJOCO PROBE (4.72s): 10-line Classic_Adaptive_WBC_QP_5deg (5deg margin + velocity-triggered damping) achieved 100.0% SR, 0.0% buckle, 0.0% overspeed on BOTH main (N=40) and ood_severe (N=40, 245N, 12deg eccentricity, 3.5:1 breakaway). Zero gap for RL."
+    },
+    {
+      "candidate_id": "NV5-CAND-R11-PASSIVITY-VIC-DELAY",
+      "title": "Delay-Passivity Conditioned Variable Impedance Action Space RL under Unknown Environment Stiffness and Control Delay",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Literature & MuJoCo Fidelity Audit (Agents AC/AD)",
+      "reason": "Directly scooped/crowded by ICRA 2026 C-GMS (arXiv:2511.16330: certified stable gain manifold sampling by construction), Passivity-Centric Safe RL (arXiv:2503.00287), SRL-VIC (RA-L 2024 arXiv:2406.13744), CG-RL (arXiv:2609.13516), RSS 2026 Tune to Learn (arXiv:2604.02523), ImpedanceMimic (arXiv:2611.19153), and Zanella 2024 (arXiv:2301.12759). Also defeated by 15-line bandpass chatter detector + Energy Tank/TDPA steelman, Parasitic Safety Filter trap (GRU-PPO + Delay-Aware TDPA Filter), cross-spectrum PE/window causality paradox, and MuJoCo 2ms refsafe artificial damping (~833 N*s/m) artifact."
+    },
+    {
+      "candidate_id": "NV5-CAND-05A-BRAKE-COUPLE-RL",
+      "title": "Dynamic Inertial Coupling Control of Semi-Active Brake-Actuated Underactuated 3D Manipulators",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Physics & Literature Audit (Agents AF/AG)",
+      "reason": "Fatal physics Catch-22: pure viscous damper tau=-b*u*dq produces zero torque at dq=0 and cannot hold any non-vertical static pose under gravity (continuous creep); switching to static holding brake is directly solved 95-100% by 20-line Arai & Tachi (1991 T-RA) + Bergerman & Xu (ICRA 1996) sequential lock-and-swing FSM and collides with Lancaster et al. (IJRR 2024 arXiv:2204.02460) and Amish et al. (arXiv:2501.08469). Also 1-line brake_bias=-2.0 + Vanilla SAC defeats dissipative collapse."
+    },
+    {
+      "candidate_id": "NV5-CAND-05B-HOLONOMY-ROLL-RL",
+      "title": "Holonomy-Guided RL for Nonholonomic Pure-Rolling SO(3) Reorientation of Asymmetric Ellipsoids on Finite Plates",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Physics & Literature Audit (Agents AF/AG)",
+      "reason": "Ill-posed rigid-body statics: a triaxial ellipsoid has only its flat short-axis face as a stable static equilibrium, making arbitrary 3D SO(3) static rest physically impossible without permanent balancing vibration; degenerating to flat-face yaw rotation is an artificial no-slip constraint fallacy (challenged directly by RSS 2024 Controlled Sliding arXiv:2405.08731), collides with Woodruff & Lynch (T-RO 2023) and Tafrishi (arXiv:2110.12397), and suffers MuJoCo unloading micro-slip exploit + loop-prior Catch-22."
+    },
+    {
+      "candidate_id": "NV5-CAND-05C-VREPAIR-RMBPR",
+      "title": "Zero-Retraining Actuator Fault Recovery via Frozen-Q V-REPAIR & Reachable-Manifold Offline Bellman Retargeting (RM-BPR)",
+      "verdict": "RED_GATE0_FALSIFIED",
+      "kill_stage": "v4.2 Gate-0 3D MuJoCo Ant-v5 Probe (l40s-1 P138, early-stopped)",
+      "reason": "Falsified empirically on Ant-v5 (probe_seed=777, 100k natural SAC buffer D_sim): on G27_ZeroFault, H5_MPPI=2854.5, Pure_Inv=2840.0, Frozen_Pi0=2367.2 vs ArmA_RMBPR=1872.7, ArmB_1StepBridge=1287.3, H1_VREPAIR=804.0; on F1_SevSat_Leg1 (rho_phi=5.36%, reward-free inversion MAE=0.0429), H5_MPPI=2561.7+/-68.7 and Pure_Inv=2436.2 crushed ArmA_RMBPR=1953.6, ArmB_1StepBridge=1199.6, and H1_VREPAIR=1072.3. Confirmed both Q-exploitation (H=1) and offline support/conservatism collapse (ArmA/ArmB)."
+    },
+    {
+      "candidate_id": "NV5-CAND-05D-THERMAL-LOAD-SHIFT",
+      "title": "Thermal-Aware Cross-Joint Load Shifting in Legged Locomotion under Unknown Cooling Degradation",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Literature & Physics Audit (Agents AK/AL)",
+      "reason": "Directly scooped in 2026 by 3 real-hardware quadruped thermal RL papers: Woven by Toyota Unitree Go2 13-node RC thermal network + steady-state thermal reward (arXiv:2611.22231, Nov 2026, 174min/10km without temp obs), HUST Unitree A1 thermal-aware RL (arXiv:2603.01631), and IROS 2026 thermal residual RL (arXiv:2605.27046). Also suffers synthetic timescale distortion in short MuJoCo episodes and beaten/matched by Temp-Aware GRU-PPO + 1-line analytical first-order thermal CBF."
+    },
+    {
+      "candidate_id": "NV5-CAND-05G-DYN-CONSISTENT-SENSOR-CALIB",
+      "title": "Reward-Free Test-Time Proprioceptive Calibration for Frozen Policies via Dynamics-Consistency Residual",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Literature & Observability Audit (Agents AK/AL)",
+      "reason": "Sandwiched between classic control (Contact-Constrained Joint-Offset NLS + Hessian nullspace arXiv:2609.02306, Online Kinematic Calibration RA-L 2022, Contact-Aided InEKF IJRR 2020) and RL TTA (TEMPO NeurIPS 2026 arXiv:2610.20318, SCOUT CoRL 2026 arXiv:2609.36107, PEA arXiv:2611.28308, PAD ICLR 2021). Fatal 4-way flaws: trivial 15-line NLS, strict unobservable subspaces (pitch-chain collinearity, cyclic hip-yaw, airborne z), death-before-calibration (<30 steps), and severe dynamics-mismatch vs sensor-bias confounding."
+    },
+    {
+      "candidate_id": "NV5-CAND-05P1-COM-STEPDROP",
+      "title": "Mid-Episode Asymmetric Payload Drop & CoM Shift Control (Stage-0a Probe P139)",
+      "verdict": "YELLOW_STAGE0A_MIXED_CROWDED",
+      "kill_stage": "v4.2 Stage-0a Probe (l40s-1 P139, 2072.9s) + Dual-Agent Audit (AN/AO)",
+      "reason": "On Ant-v5 (900k steps, N=48, zero_t0_leakage=True, arm_parity=True): mid_drop_asym FAILED Gate-0 headroom (Oracle=77.1% vs Blind_WideDR=68.8%, gap=+8.3pp < +15pp; GRU=33.3% due to knee_walk=11%); ood_extreme PASSED Gate-0 (Oracle=75.0% vs Blind_WideDR=54.2%, gap=+20.8pp). Walker2d-v5 hit floor deadzone (all 0%). Dual agents AN/AO flagged heavy 2025-2026 crowding (FLAP ICRA26, RINA ICRA25, PACE 2611.27061, Adaptive KF-SysID IROS25 2506.13432, CAMeL TMLR26, CAWM 2609.18950, BAPR 2605.16170) and high risk of 15-line Cov-Reset KF/RLS solving the OOD gap. Held as backup pending Pain2 Gate-0 comparison."
+    },
+    {
+      "candidate_id": "NV5-CAND-05P2-ACTUATOR-TRIPLET",
+      "title": "Cross-Regime Narrow-Viability Actuator Triplet (PD Kp x Armature x Back-EMF w_max) RL",
+      "verdict": "RED_KILLED",
+      "kill_stage": "0-GPU Dual-Agent Physics & Literature Audit (Agents AP/AQ)",
+      "reason": "Engineering fallacy: Kp (firmware software param) and reflected inertia/armature (fixed mechanical gearbox constant) are known factory/firmware constants, not 3x unknown per-episode POMDP vars; direct scoop by Active Embodiment ID (ICRA-W 2026 arXiv:2605.08020), URMAv2 (2509.02815), LocoFormer (2509.23745), Actuator Reality Shaping (2607.02205), PACE (2611.27061), IEEE RAM 2025 (2312.17507), RA-L 2026 (2609.13289). Also Tune to Learn (RSS 2026 arXiv:2604.02523) explicitly proved RL is largely gain-agnostic."
+    }
+  ],
+  "verified_neighbors_nv5_01": [
+    {
+      "id": "2010.02966",
+      "published": "2020-10-06",
+      "title": "Reinforcement Learning with Random Delays",
+      "comment": "ICLR 2021"
+    },
+    {
+      "id": "2405.14226",
+      "published": "2024-05-23",
+      "title": "Variational Delayed Policy Optimization",
+      "comment": "NeurIPS 2024 (Spotlight)"
+    },
+    {
+      "id": "2112.13284",
+      "published": "2021-12-25",
+      "title": "Learning Linear Complementarity Systems",
+      "comment": "10 pages"
+    },
+    {
+      "id": "2604.03641",
+      "published": "2026-04-04",
+      "title": "Delayed homomorphic reinforcement learning for environments with delayed feedback",
+      "comment": ""
+    },
+    {
+      "id": "2009.11193",
+      "published": "2020-09-23",
+      "title": "ContactNets: Learning Discontinuous Contact Dynamics with Smooth, Implicit Representations",
+      "comment": "S.P. and M.H. contributed equally to this work; Accepted to CoRL 2020"
+    },
+    {
+      "id": "2306.09010",
+      "published": "2023-06-15",
+      "title": "DiAReL: Reinforcement Learning with Disturbance Awareness for Robust Sim2Real Policy Transfer in Robot Control",
+      "comment": "Accepted for publication in IEEE Transactions on Control Systems Technology (TCST)"
+    },
+    {
+      "id": "2605.12312",
+      "published": "2026-05-12",
+      "title": "Transferable Delay-Aware Reinforcement Learning via Implicit Causal Graph Modeling",
+      "comment": ""
+    },
+    {
+      "id": "2406.03102",
+      "published": "2024-06-05",
+      "title": "DEER: A Delay-Resilient Framework for Reinforcement Learning with Variable Delays",
+      "comment": ""
+    },
+    {
+      "id": "2601.12796",
+      "published": "2026-01-19",
+      "title": "Contact-Aware Neural Dynamics",
+      "comment": "8 pages"
+    },
+    {
+      "id": "2602.00399",
+      "published": "2026-01-30",
+      "title": "Reinforcement Learning for Control Systems with Time Delays: A Comprehensive Survey",
+      "comment": "30 pages"
+    },
+    {
+      "id": "2506.00131",
+      "published": "2025-05-30",
+      "title": "Belief-Based Offline Reinforcement Learning for Delay-Robust Policy Optimization",
+      "comment": ""
+    },
+    {
+      "id": "2603.01553",
+      "published": "2026-03-02",
+      "title": "State-Action Inpainting Diffuser for Continuous Control with Delay",
+      "comment": ""
+    },
+    {
+      "id": "2005.05440",
+      "published": "2020-05-11",
+      "title": "Delay-Aware Model-Based Reinforcement Learning for Continuous Control",
+      "comment": ""
+    },
+    {
+      "id": "2505.00546",
+      "published": "2025-05-01",
+      "title": "Directly Forecasting Belief for Reinforcement Learning with Delays",
+      "comment": ""
+    },
+    {
+      "id": "2607.02205",
+      "published": "2026-07-02",
+      "title": "Actuator Reality Shaping for Zero-Shot Sim-to-Real Robot Learning",
+      "comment": "15 pages, 6 figures"
+    },
+    {
+      "id": "2607.11734",
+      "published": "2026-07-13",
+      "title": "NeuralActuator: Neural Actuation Modeling for Robot Dynamics and External Force Perception",
+      "comment": "RSS 2026. Outstanding Systems Paper Award. Project Page: https://people.csail.mit.edu/frankzydou/projects/NeuralActuator/index.html Code: https://github.com/Frank-ZY-Dou/Dynamics-Modeling/tree/main/NeuralActuator"
+    },
+    {
+      "id": "2509.20869",
+      "published": "2025-09-25",
+      "title": "Model-Based Reinforcement Learning under Random Observation Delays",
+      "comment": ""
+    },
+    {
+      "id": "2506.14411",
+      "published": "2025-06-17",
+      "title": "Adaptive Reinforcement Learning for Unobservable Random Delays",
+      "comment": "Published at ICML 2026 (https://openreview.net/forum?id=QpgIOT06k3)"
+    },
+    {
+      "id": "2611.00668",
+      "published": "2026-10-31",
+      "title": "Deep Reinforcement Learning with Smith-Predictor Delay Compensation",
+      "comment": "This is an extended version of the paper published in the proceedings of IEEE American Control Conference (ACC)"
+    },
+    {
+      "id": "2610.32277",
+      "published": "2026-10-23",
+      "title": "Delay Randomization Widens the Delay Margin of Learned Humanoid Motion Trackers",
+      "comment": "8 pages, 1 figure"
+    }
+  ],
+  "p_accept_0token_nv5_01": {
+    "RSS_2026_top1_sim": 0.1371,
+    "IROS_2025_top1_sim": 0.1828,
+    "ICRA_2025_top1_sim": 0.2198,
+    "ICML_2026_top1_sim": 0.1792
+  },
+  "phase3_reserve_nv5_02": {
+    "idea_id": "NV5-02",
+    "codename": "LIMIT-SURF-RL",
+    "status": "L1_RUNNING_COLAB_L4_PID_97868",
+    "target_venue": "RSS 2027 / IROS 2027",
+    "novelty_verdict": "YELLOW",
+    "openreview_attribution_clean": true,
+    "dual_search_queries": 31,
+    "p_accept_0token": {
+      "RSS_2026_top1_sim": 0.1598,
+      "IROS_2025_top1_sim": 0.2278,
+      "ICRA_2025_top1_sim": 0.2237,
+      "ICML_2026_top1_sim": 0.1481
+    },
+    "cpu_evidence": {
+      "elapsed_sec": 19.876,
+      "g27_zero_com": {
+        "Classic_GeoCenter": {
+          "sr": 100.0,
+          "com_id_mae_m": 0.00071
+        },
+        "Classic_PID_IntegralYaw": {
+          "sr": 100.0,
+          "com_id_mae_m": 0.00083
+        },
+        "Blind_Conservative_DR": {
+          "sr": 38.0,
+          "com_id_mae_m": 0.00039
+        },
+        "Ours_LimitSurf_Cone": {
+          "sr": 100.0,
+          "com_id_mae_m": 0.00069
+        }
+      },
+      "unknown_com_shift": {
+        "Classic_GeoCenter": {
+          "sr": 34.5,
+          "com_id_mae_m": 0.00152
+        },
+        "Classic_PID_IntegralYaw": {
+          "sr": 68.5,
+          "com_id_mae_m": 0.00175
+        },
+        "Blind_Conservative_DR": {
+          "sr": 4.5,
+          "com_id_mae_m": 0.00427
+        },
+        "Ours_LimitSurf_Cone": {
+          "sr": 85.5,
+          "com_id_mae_m": 0.00102
+        }
+      }
+    },
+    "key_neighbors_to_cite": [
+      "2612.07122 (AP-SysID)",
+      "2605.26284 (PhyPush)",
+      "2510.11689 (Phys2Real)",
+      "2502.17226 (Raei RA-L 2025)",
+      "2411.08622 (Bergmann GRU-RL)",
+      "2312.04670 (RMA)",
+      "1710.05724 (Hogan & Rodriguez IJRR 2020)"
+    ],
+    "l40s_job_id": "p126_nv5_limit_surf_rl_tier1",
+    "mujoco_3d_smoke": {
+      "g27_zero": {
+        "GeoPD": 100.0,
+        "PID_0.35": 100.0,
+        "PID_0.80": 100.0,
+        "LimitSurf_PD": 89.6
+      },
+      "main_eccentric_jump": {
+        "GeoPD": 4.2,
+        "PID_0.35": 35.4,
+        "PID_0.80": 52.1,
+        "LimitSurf_PD": 41.7,
+        "CoP_MAE_mm": 10.87
+      },
+      "ood_mass_friction": {
+        "GeoPD": 4.2,
+        "PID_0.35": 27.1,
+        "PID_0.80": 25.0,
+        "LimitSurf_PD": 29.2,
+        "CoP_MAE_mm": 8.8
+      }
+    },
+    "runtime_note": "总控无缝迁移至 Colab NVIDIA L4 (22.5GB Strict FP32) 运行 pid=97868, Classic PID sweep 已出 best_ki=1.3 (75.0%), 预计 70-110m 完赛回传。"
+  },
+  "phase3_reserve_nv5_07": {
+    "idea_id": "NV5-07",
+    "codename": "CAPSTAN-UNSNAG-RL",
+    "status": "L0_FALSIFIED (Registered as NV5-03 CAPSTAN-UNSNAG-RL; full 3-seed Colab L4 Tier-1 stopped without auditor escalation: net gain < +5pp vs Blind_DR/GRU/ablations)",
+    "target_venue": "RSS 2027 / IROS 2027",
+    "novelty_verdict": "YELLOW (conditional: regular DLO routing RL is RED due to Li ICRA'25, SILO 2607.04616, CableTac CoRL'26W, Caporali RA-L'24, Dong ICRA'26W; narrow viable physics slit ONLY in overlapping force regime of high-stiffness/low-friction stiff cable vs low-stiffness/high-friction Capstan-locked soft cable)",
+    "p_accept_0token": {
+      "RSS_2026_top1_sim": 0.3016,
+      "IROS_2025_top1_sim": 0.2435,
+      "ICRA_2025_top1_sim": 0.1653,
+      "ICML_2026_top1_sim": 0.3129
+    },
+    "mandatory_survival_gates": [
+      "1) Must calibrate Capstan exponential curve T_out/T_in = exp(mu*theta) and avoid MuJoCo rigid capsule-chain polygonal snagging artifacts (or validate with DER/high-res rod).",
+      "2) Must prove hysteresis loading-unloading discriminability in the overlapping force window where optimal Tension-Capped Admittance + Slack-Arc FSM deadlocks between stiff-cable bending resistance and soft-cable Capstan lock-up."
+    ],
+    "core_identities": {
+      "capstan_exponent_id": "beta_hat = mu*theta = 0.5 * ln(T_load / T_unload)  (strictly scale-invariant to unknown tail load T_in)",
+      "hidden_tail_load_id": "T_in_hat = sqrt(T_load * T_unload)  (geometric mean recovers hidden tail load / elastic bending resistance)"
+    },
+    "mujoco_3d_calibration": {
+      "gate1_euler_correlation_r": 0.9993,
+      "gate1_ratios": [
+        {
+          "mu": 0.15,
+          "meas_ratio": 1.301,
+          "theory_exp": 1.266,
+          "std_N": 0.13
+        },
+        {
+          "mu": 0.3,
+          "meas_ratio": 1.613,
+          "theory_exp": 1.602,
+          "std_N": 0.14
+        },
+        {
+          "mu": 0.45,
+          "meas_ratio": 1.983,
+          "theory_exp": 2.028,
+          "std_N": 0.23
+        },
+        {
+          "mu": 0.6,
+          "meas_ratio": 2.406,
+          "theory_exp": 2.566,
+          "std_N": 0.32
+        }
+      ],
+      "gate2_overlapping_force_decoupling": [
+        {
+          "case": "Stiff_LowMu (EI=0.45, mu=0.05, T_in=10N)",
+          "T_load": 11.03,
+          "T_unload": 9.27,
+          "beta_hat": 0.087,
+          "beta_true": 0.079,
+          "T_in_hat": 10.11
+        },
+        {
+          "case": "Flex_LowMu  (EI=0.01, mu=0.10, T_in=8N)",
+          "T_load": 9.44,
+          "T_unload": 6.75,
+          "beta_hat": 0.168,
+          "beta_true": 0.157,
+          "T_in_hat": 7.98
+        },
+        {
+          "case": "Flex_MidMu  (EI=0.01, mu=0.30, T_in=5N)",
+          "T_load": 7.89,
+          "T_unload": 3.09,
+          "beta_hat": 0.468,
+          "beta_true": 0.471,
+          "T_in_hat": 4.94
+        },
+        {
+          "case": "Flex_HighMu (EI=0.01, mu=0.50, T_in=3N)",
+          "T_load": 6.41,
+          "T_unload": 1.35,
+          "beta_hat": 0.778,
+          "beta_true": 0.785,
+          "T_in_hat": 2.94
+        },
+        {
+          "case": "Soft_LockMu (EI=0.003,mu=0.65, T_in=4N)",
+          "T_load": 10.08,
+          "T_unload": 1.48,
+          "beta_hat": 0.958,
+          "beta_true": 1.021,
+          "T_in_hat": 3.86
+        }
+      ]
+    }
+  },
+  "nv5_03_tier1_falsification_summary": {
+    "idea_id": "NV5-03",
+    "codename": "CAPSTAN-UNSNAG-RL",
+    "status": "L0_FALSIFIED",
+    "failure_code": "NET_GAIN_BELOW_5PP",
+    "compute": "Colab L4 Strict FP32 5268.0s (3 seeds x 64 paired states = 192 eps/regime)",
+    "g27_zero_sr_all_arms": 100.0,
+    "main_sr_pct": {
+      "Classic_Pull_PD": 55.21,
+      "Classic_TensionFSM_BestThresh": 57.29,
+      "Analytic_CapstanID_Ctrl": 73.44,
+      "Vanilla_Nominal_SAC": 70.31,
+      "Blind_DR_SAC_BestLR": 76.56,
+      "GRU_History_SAC_BestLR": 76.04,
+      "RMA_Adapt_SAC_BestLR": 65.62,
+      "Ours_RawForceDelta_Only": 75.52,
+      "Ours_NoProbe_PassiveID": 79.17,
+      "Ours_Capstan_SAC": 77.08
+    },
+    "ood_scale_1p55x_sr_pct": {
+      "Classic_Pull_PD": 65.62,
+      "Classic_TensionFSM_BestThresh": 29.69,
+      "Analytic_CapstanID_Ctrl": 76.04,
+      "Vanilla_Nominal_SAC": 73.44,
+      "Blind_DR_SAC_BestLR": 73.96,
+      "GRU_History_SAC_BestLR": 77.08,
+      "RMA_Adapt_SAC_BestLR": 68.23,
+      "Ours_RawForceDelta_Only": 78.12,
+      "Ours_NoProbe_PassiveID": 75.52,
+      "Ours_Capstan_SAC": 77.6
+    },
+    "lessons_for_nv5_04": [
+      "Anti-Hedging: hidden physical regimes must require strictly opposite or mutually exclusive optimal actions so Blind_DR is mathematically capped <= 50%.",
+      "Zero-Cost Probing / Multi-Step Necessity: active probing must not eat into critical failure margin (unlike NV5-03 probe pulling near snap limit).",
+      "Structural OOD Gap vs GRU/RMA: do not merely concatenate 1 scalar ID feature into an MLP; use physics-structured action/coordinate reparameterization or polytope/canonical projection so OOD generalization cannot be mimicked by black-box RNN memorization."
+    ]
+  },
+  "active_queued_nv5_04": {
+    "idea_id": "NV5-04",
+    "codename": "BUS-REGEN-RL",
+    "queue_job_id": "p136_nv5_bus_regen_rl_tier1",
+    "priority": 136,
+    "status": "PENDING_L40S_P136",
+    "target_venues": [
+      "RSS 2027",
+      "IROS 2027"
+    ],
+    "p_accept_0token_top1": {
+      "RSS_2026": 0.244,
+      "IROS_2025": 0.1604,
+      "ICRA_2025": 0.1935,
+      "ICML_2026": 0.3002
+    },
+    "verified_arxiv_neighbors": 17,
+    "eta_minutes": "32-42 min on L40S/L4 Strict FP32 (after P133-P135 finish or Colab L4 dispatch)",
+    "script_sha256": "ec1b8ad28cecbf64046eb7a04bf42fb513b3fbd01cb875a7411e7618b8ea7578"
+  },
+  "nv5_04_tier1_falsification_summary": {
+    "idea_id": "NV5-04",
+    "slug": "nv5_bus_regen_rl",
+    "status": "L0_FALSIFIED",
+    "failure_code": "NET_GAIN_BELOW_5PP",
+    "elapsed_sec": 2532.2,
+    "seeds": [
+      101,
+      201,
+      301
+    ],
+    "n_eval_per_seed": 48,
+    "g27_zero_sr": {
+      "Classic_Trot_WeightedKKT": 95.1,
+      "Ours_StopGrad_Weighted_Abl": 47.9,
+      "SE_RL_StopGrad_EuclidKKT": 29.9,
+      "Ours_RegenBus_PPO": 26.4
+    },
+    "main_mid_sag_sr": {
+      "Classic_Trot_WeightedKKT": 11.8,
+      "Ours_StopGrad_Weighted_Abl": 4.9,
+      "Ours_RegenBus_PPO": 0.0
+    },
+    "ood_cold_severe_sag_sr": {
+      "all_arms": 0.0,
+      "fall_classic_weighted": 83.3,
+      "fall_ours_stopgrad": 11.1,
+      "fall_ours_full": 78.5
+    },
+    "key_lesson": "RLS+WeightedKKT drove Trip 100%->0% and cut OOD fall 83.3%->11.1%, but ohmic reparam + dual-space anti-aliasing underperformed simpler StopGrad (-21.53pp/-4.86pp), confirming Markgraf TMLR 2026 on 12-DoF Go2; 12k single-env steps also undertrained residual locomotion."
+  },
+  "active_gate0_nv5_05_rmbpr": {
+    "candidate_id": "NV5-05-CAND-RMBPR",
+    "title": "Simulator-Free Actuator Fault Recovery via Reachable-Manifold Offline Bellman Retargeting (RM-BPR)",
+    "stage": "GATE0_FALSIFIED_EARLY_STOPPED",
+    "job_id": "p138_nv5_05_rmbpr_gate0_probe",
+    "p_accept_0token": {
+      "RSS26": 0.1041,
+      "ICRA25": 0.1234,
+      "IROS25": 0.161,
+      "ICML26": 0.259
+    },
+    "verified_neighbors": [
+      "arXiv:2609.36182 (TeAR)",
+      "arXiv:2610.20318 (TEMPO NeurIPS26)",
+      "arXiv:2606.11087 (QGF)",
+      "arXiv:2611.20244 (ReGround)",
+      "arXiv:2506.08460 (MOBODY ICLR26)",
+      "arXiv:2602.05776 (STC TMLR26)",
+      "arXiv:2605.22376 (TABB)",
+      "arXiv:2010.08891 (DeepAveragers ICLR21)",
+      "arXiv:2306.12755 (BOSA AAAI24)"
+    ],
+    "script_sha256": "43210cdea2b5c9152727941df0b318396f122c72bf8200f6a73710758747c82f",
+    "probe_seed": 777,
+    "envs": [
+      "Ant-v5",
+      "Walker2d-v5"
+    ],
+    "eta_minutes": "12-16"
+  }
+}

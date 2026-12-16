@@ -1,0 +1,262 @@
+{
+  "schema_version": "4.2",
+  "idea_id": "NV8-01",
+  "dir": "experiments/nv8_01_async_phase_flow",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "audited_at": "2026-12-14T22:52:00+08:00",
+  "target_venues": ["ICML 2027", "RSS 2027", "IROS 2027"],
+  "verdict": "YELLOW",
+  "overall_verdict": "YELLOW_CONDITIONAL_GO_STAGE0A",
+  "rejected_subdirections": [
+    {
+      "subdirection": "SE(3) Lie-group one-step flow matching without physical time dynamics or actuator constraints",
+      "verdict": "RED_REJECTED_0GPU",
+      "blocking_papers": ["2609.30127", "2603.10718", "2608.01562"],
+      "reason": "RMFP (arXiv:2609.30127) already implements 1-NFE Riemannian MeanFlow on SO(3)/SE(3) robot action manifolds across Robomimic/Franka Kitchen; zero novelty headroom."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "prefetch_file": "experiments/nv8_01_async_phase_flow/novelty_prefetched_candidates.json",
+  "searchers": [
+    {
+      "name": "batch_novelty_fetch_v42",
+      "scope": "arXiv + OpenReview + P-Accept 52k accepted conference catalog (ICML/RSS/IROS/CoRL/ICRA)",
+      "queries": [
+        "DSAL 2612.14443",
+        "Real-Time Chunking action",
+        "Streaming Flow Policy",
+        "DWS 2605.19592",
+        "MeanFlow one-step",
+        "Shortcut Models flow",
+        "ProDMP 2210.01531",
+        "asynchronous action chunking smoothing",
+        "one-step continuous action policy",
+        "multimodal action chunking replanning"
+      ],
+      "unique_hits": 103
+    },
+    {
+      "name": "independent_research_agent_A",
+      "conversation_id": "0dbde7a4-73d2-451f-8566-a3c69d42efb9",
+      "scope": "Q1_de_embodied + Q2_model_module",
+      "queries": [
+        "Q1_de_embodied: ProDMP second-order closed-form ODE semigroup",
+        "Q1_de_embodied: MeanFlow Shortcut Models Consistency Policy one-step",
+        "Q2_model_module: DSAL 2612.14443 closed-form continuous action learning",
+        "Q2_model_module: Real-Time Chunking RTC Legato PAINT ABPolicy",
+        "Q2_model_module: Hermite curves VLA ODE Policy RMFP SE(3)"
+      ]
+    },
+    {
+      "name": "independent_research_agent_B",
+      "conversation_id": "f0148001-7c11-4604-b941-b851de60421f",
+      "scope": "Q3_headline_paraphrase + Q4_openreview",
+      "queries": [
+        "Q3_headline_paraphrase: asynchronous action chunking smooth continuous-time 2025 2026",
+        "Q3_headline_paraphrase: SE(3) one-step flow matching manipulation 2026",
+        "Q3_headline_paraphrase: closed-form constrained action projection robotics 2026",
+        "Q4_openreview: site:openreview.net OneRobo MAWS SnapFlow ChunkFlow",
+        "Q4_openreview: site:openreview.net Real-Time Chunking DSAL action head"
+      ]
+    }
+  ],
+  "verify_ids_executed": true,
+  "hits": [
+    {
+      "id": "arXiv:2612.14443",
+      "title": "Dynamics-Supervised Continuous Action Learning",
+      "venue_year": "arXiv 2026-12",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "DSAL models actions with a deterministic first-order linear contraction ODE a*(s+tau)=gamma(s+tau)+exp(-k*tau)*delta supervised via MSE. It guarantees only C0 position alignment (velocity jump at chunk switch tau=0), collapses multimodal demonstrations toward Euclidean conditional expectation, and lacks actuator torque-rate/velocity envelopes. NV8 explicitly reproduces DSAL as primary baseline and probes its exact failure modes on public 3D RoboMimic benchmarks under 50-100ms asynchronous replanning."
+    },
+    {
+      "id": "arXiv:2210.01531",
+      "title": "ProDMPs: A Unified Perspective on Dynamic and Probabilistic Movement Primitives",
+      "venue_year": "IEEE T-RO / arXiv 2022",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "ProDMP already solves second-order spring-damper ODEs analytically with initial position and velocity (y0, ydot0) for online replanning, but relies on unimodal Gaussian weight distributions. NV8 explicitly forbids merely upgrading DSAL to a unimodal 2nd-order linear ODE and targets multimodal bifurcation mode-locking and physical actuator envelope satisfaction under asynchronous latency."
+    },
+    {
+      "id": "arXiv:2608.01265",
+      "title": "Hermite Curves as Trajectory Priors for Vision-Language-Action Models",
+      "venue_year": "arXiv 2026-08",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Uses piecewise cubic Hermite splines with endpoint position and velocity priors to enforce C1 chunk smoothness. Incorporated directly into NV8 Stage-0a as mandatory Veto-1 baseline; any NV8 operator must beat cubic Hermite bridging on multimodal asynchronous replanning rather than repackaging spline smoothing."
+    },
+    {
+      "id": "arXiv:2506.07339",
+      "title": "Real-Time Execution of Action Chunking Flow Policies",
+      "venue_year": "NeurIPS 2025",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "RTC freezes committed action prefixes and runs multi-step guided flow inpainting during asynchronous execution. Requires multi-step ODE integration and Jacobian guidance overhead, whereas NV8 focuses on backbone-agnostic <5M 1-step O(1) parallel continuous-time operators."
+    },
+    {
+      "id": "arXiv:2512.05964",
+      "title": "Training-Time Action Conditioning for Efficient Real-Time Chunking",
+      "venue_year": "arXiv 2025-12",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Moves prefix conditioning into training to remove inference guidance, but still relies on multi-step iterative flow matching rather than 1-step closed-form physical-time dynamics."
+    },
+    {
+      "id": "arXiv:2602.12978",
+      "title": "Learning Native Continuation for Action Chunking Flow Policies",
+      "venue_year": "RSS 2026 / arXiv 2026-02",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Legato mitigates spurious multimodal switching under asynchronous chunking by reshaping multi-step flow initialization/dynamics; still requires iterative flow integration and does not provide a 1-step continuous-time closed-form semigroup."
+    },
+    {
+      "id": "arXiv:2606.19774",
+      "title": "Start Right, Arrive Right: Asynchronous Execution via Initial Noise Selection",
+      "venue_year": "CoRL 2026 / arXiv 2026-06",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "PAINT performs inference-time backward/forward ODE inversion to select prefix-consistent initial noise for multi-step flow policies; incurs multi-step integration latency."
+    },
+    {
+      "id": "arXiv:2607.12992",
+      "title": "ChunkFlow: Towards Continuity-Consistent Chunked Policy Learning",
+      "venue_year": "IROS 2026 / arXiv 2026-07",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Adds C1/C2 seam-continuity losses and overlap blending to discrete action chunks without a continuous-time closed-form dynamical semigroup or multimodal mode-locking."
+    },
+    {
+      "id": "arXiv:2602.23901",
+      "title": "ABPolicy: Asynchronous B-Spline Flow Policy for Real-Time and Smooth Robotic Manipulation",
+      "venue_year": "arXiv 2026-02",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Combines cubic B-spline control points with multi-step asynchronous flow matching and post-hoc spline refitting; not a 1-step closed-form continuous dynamical head."
+    },
+    {
+      "id": "arXiv:2611.01729",
+      "title": "ODE Policy: Robot Learning via Action Dynamics, Not Actions",
+      "venue_year": "arXiv 2026-11",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Learns neural ODE action vector fields with a diversity head, but still requires sequential Euler numerical integration at deployment time."
+    },
+    {
+      "id": "arXiv:2610.39451",
+      "title": "Smooth Action Chunking Via Movement-Primitive Representations for Imitation Learning",
+      "venue_year": "arXiv 2026-10",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Uses smooth movement primitives with closed-form inference-time via-point correction; linear basis correction cannot prevent cross-mode interpolation collapse on multimodal bifurcations."
+    },
+    {
+      "id": "arXiv:2612.10747",
+      "title": "How Smooth Can Real-Time Action Chunking Be? Success-Smoothness Trade-offs of Inference-Time Guidance",
+      "venue_year": "arXiv 2026-12",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Characterizes success-jerk Pareto trade-offs of inference-time RTC guidance and Jacobian-free guidance (FreeBar); operates on multi-step flow models rather than 1-step physical-time dynamical heads."
+    },
+    {
+      "id": "arXiv:2610.14997",
+      "title": "Barrier-Constrained Guidance For Real-time Asynchronous VLA Execution",
+      "venue_year": "arXiv 2026-10",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "FreeBar applies Jacobian-free barrier guidance to multi-step asynchronous flow policies at inference time; does not replace multi-step integration with a 1-step continuous dynamical map."
+    },
+    {
+      "id": "arXiv:2605.25537",
+      "title": "Action-Prior Denoising for Smooth Real-Time Chunking",
+      "venue_year": "arXiv 2026-05",
+      "overlap_level": "medium",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Soft RTC injects previous chunks as partially denoised priors in multi-step diffusion/flow training and inference."
+    },
+    {
+      "id": "arXiv:2605.24931",
+      "title": "Learning High-Frequency Continuous Action Chunks in Latent Space",
+      "venue_year": "ICML 2026 / arXiv 2026-05",
+      "overlap_level": "medium",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "RTR learns high-frequency latent action chunks via VAE compression and reuse-then-refine rather than closed-form physical ODE dynamics."
+    },
+    {
+      "id": "arXiv:2601.20130",
+      "title": "Real-Time Robot Execution with Masked Action Chunking",
+      "venue_year": "ICLR 2026 / arXiv 2026-01",
+      "overlap_level": "medium",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "REMAC addresses intra-chunk inconsistency with masked action chunking fine-tuning for multi-step models."
+    },
+    {
+      "id": "arXiv:2611.38921",
+      "title": "Closed-form Action Projection for Constrained World Model Planning in Robotics",
+      "venue_year": "ICLR 2027 under review / arXiv 2026-11",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "CAP derives closed-form single-step post-hoc projection onto velocity/contact-force feasible sets; lacks multi-step continuous-time trajectory generation and can cause chattering under hard clipping."
+    },
+    {
+      "id": "arXiv:2609.30127",
+      "title": "Faster Visuomotor Policy Learning on Action Manifolds via Riemannian MeanFlow",
+      "venue_year": "arXiv 2026-09",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "RMFP achieves 1-NFE generation on SO(3)/SE(3) action manifolds via Riemannian MeanFlow; directly blocks standalone SE(3) 1-step flow claims (hence NV8 explicitly drops subdirection 2A)."
+    },
+    {
+      "id": "arXiv:2505.21851",
+      "title": "Streaming Flow Policy: Simplifying diffusion/flow-matching policies by treating action trajectories as flow trajectories",
+      "venue_year": "CoRL 2025 / arXiv 2025-05",
+      "overlap_level": "medium",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "Integrates action trajectories sequentially as streaming ODE/SDE flows rather than 1-step batched arbitrary-time closed-form evaluation."
+    },
+    {
+      "id": "arXiv:2605.19592",
+      "title": "Implicit Action Chunking for Smooth Continuous Control",
+      "venue_year": "arXiv 2026-05",
+      "overlap_level": "low",
+      "cited": true,
+      "verified_by_api": true,
+      "delta_boundary": "DWS targets single-step RL oscillation damping via dual value/execution windows without multimodal imitation chunking or closed-form continuous-time maps."
+    },
+    {
+      "id": "OpenReview:ICLR2027-39150",
+      "title": "OneRobo: Temporally Structured Distribution Matching for One-Step Robot Policies",
+      "venue_year": "ICLR 2027 under review",
+      "overlap_level": "high",
+      "cited": true,
+      "verified_by_api": false,
+      "delta_boundary": "Uses DCT low-frequency subspace distribution matching and shifted history initialization for 1-step robot chunks; operates in discrete DCT frequency domain rather than continuous physical-time phase-space dynamical laws."
+    }
+  ],
+  "stage0a_falsification_plan": {
+    "public_3d_benchmarks": ["RoboMimic NutAssemblySquare (Square-PH)", "RoboMimic PickPlaceCan (Can-PH)"],
+    "hardware_constraints": "20Hz OSC_POSE realistic asynchronous replanning latency d in {0, 1, 2} steps (0/50/100ms) + real MuJoCo actuator torque-rate & chunk-boundary jerk telemetry",
+    "arms": ["oracle_flow16_0lat", "dsal_2612_14443", "veto1_hermite_1step", "veto1_lpf2_dsal"],
+    "kill_criterion": "If Oracle < 0.60 SR OR neither SR headroom >= 15 pp nor dynamics/torque-rate violation ratio >= 2.0x exists against Veto-1 (Hermite / 2nd-order LPF), immediately run ledger_cli.py stop and pivot."
+  }
+}

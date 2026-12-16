@@ -1,0 +1,127 @@
+{
+  "idea_id": "NV5-03",
+  "codename": "CAPSTAN-UNSNAG-RL",
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-14",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "summary": "两路零共享上下文独立检索子代理（代理 M 20 条查询 + 代理 N 12 条查询 = 32 条查询）联合 arXiv Official API 10/10 关键近邻验真与本地 0-Token P-Accept search-peers 四会扫描（RSS'26 Top-1=0.3016, IROS'25=0.2435, ICRA'25=0.1653, ICML'26=0.3129）。常规线束绕柱 RL 与在线刚度辨识已密集（Li ICRA'25, SILO 2607.04616, CableTac CoRL'26W, Caporali RA-L'24, Dong ICRA'26W），本课题严守差异化物理缝隙：在无视觉遮挡与硬软线张力重叠死锁区，利用单次微加卸载探测的尺度不变欧拉绞盘滞回双恒等式 beta_hat=0.5*ln(T_load/T_unload) 与 T_in_hat=sqrt(T_load*T_unload) 精确解耦未知尾载阻力与指数自锁因子，并与力对齐连续 RL 耦合消除经典张力阈值导纳 FSM 的 Pareto 死锁。",
+      "p_accept_0token_scan": {
+        "RSS_2026_top1_sim": 0.3016,
+        "IROS_2025_top1_sim": 0.2435,
+        "ICRA_2025_top1_sim": 0.1653,
+        "ICML_2026_top1_sim": 0.3129
+      },
+      "searchers": [
+        {
+          "name": "Searcher-M (independent subagent 3c10eddb · Capstan friction mechanics & DLO routing)",
+          "queries": [
+            "Q1: \"capstan\" \"cable routing\" OR \"deformable linear object\" robot manipulation",
+            "Q1: \"loading\" \"unloading\" \"hysteresis\" \"capstan\" (\"stiffness\" OR \"friction\") estimation cable OR tendon robot",
+            "Q2: \"wire harness\" routing \"reinforcement learning\" OR \"force control\" OR \"tension\" robot",
+            "Q2: \"deformable linear object\" (\"snag\" OR \"snagging\" OR \"entanglement\" OR \"jamming\") robot manipulation",
+            "Q2: \"deformable linear object\" (\"friction\" AND \"stiffness\") estimation robot manipulation",
+            "Q3: \"admittance\" OR \"impedance\" \"cable routing\" OR \"wire harness\" \"snag\" OR \"tension\" robot IEEE OR arXiv"
+          ]
+        },
+        {
+          "name": "Searcher-N (independent subagent 9efad42e · OpenReview & 2024-2026 DLO/wire-harness sniper)",
+          "queries": [
+            "Q4: site:openreview.net cable routing OR wire harness OR deformable linear object reinforcement learning tension OR force",
+            "Q4: site:openreview.net \"CoRL 2024\" OR \"CoRL 2025\" OR \"CoRL 2026\" (\"cable\" OR \"rope\" OR \"deformable linear\")",
+            "Q3: site:arxiv.org \"cable routing\" OR \"wire harness\" \"reinforcement learning\" 2024..2026",
+            "Q3: site:arxiv.org (\"cable\" OR \"rope\" OR \"wire harness\") (\"snag\" OR \"tension control\" OR \"capstan\" OR \"admittance\") robot",
+            "Q4: site:roboticsproceedings.org cable OR rope OR \"deformable linear\" OR \"wire\"",
+            "Q3: \"Deformable Linear Objects Manipulation with Online Model Parameters Estimation\" IEEE RA-L"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2310.06424",
+          "title": "Feel the Tension: Manipulation of Deformable Linear Objects in Environments with Fixtures using Force Information",
+          "venue": "IEEE/RSJ IROS 2022",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Feel the Tension 仅使用静态张紧缩减模型与手工绕线原语，未建模欧拉绞盘指数自锁，也无法在硬线高尾载与软线 Capstan 自锁的张力重叠区进行尺度不变滞回解耦。"
+        },
+        {
+          "arxiv_id": "2505.13889",
+          "title": "Certifiably Safe Manipulation of Deformable Linear Objects via Joint Shape and Tension Prediction",
+          "venue": "arXiv 2025 / ICRA 2025 Workshop",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "2505.13889 依赖显式全缆形状可见与离线模型多胞体轨迹优化；本课题面向视觉遮挡隐藏柱体，通过无视觉微加卸载滞回双恒等式在线解耦未知尾载与 Capstan 指数自锁因子驱动连续 RL。"
+        },
+        {
+          "arxiv_id": "2610.24449",
+          "title": "Tension Tells the Tail: Cable-Obstacle Interaction Sensing for Tethered Mobile Robot Navigation",
+          "venue": "IEEE SSRR 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "2610.24449 面向移动机器人系留缆做静态逻辑回归二分类，未推导尺度不变半对数滞回与几何平均双恒等式，也未在紧配合/遮挡机械臂绕线中与连续 RL 闭环解套结合。"
+        },
+        {
+          "arxiv_id": "2607.04616",
+          "title": "SILO: Simulation-in-the-Loop Sim-to-Real Transfer for Multi-Stage Cable Routing",
+          "venue": "arXiv 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "SILO 聚焦多阶段视觉状态估计与在线仿真循环布线，不解决无视觉遮挡柱体下的 Capstan 指数自锁与硬软线张力重叠死锁解耦问题。"
+        },
+        {
+          "arxiv_id": "2606.18097",
+          "title": "WireCraft: A Simulation Benchmark for Industrial DLO Manipulation",
+          "venue": "arXiv 2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "WireCraft 提供通用工业线束卡扣/压线基准与标准 DR-PPO 基线，不含 Capstan 指数自锁重叠区辨识机制；本课题在 Tier-1 同场设置 3-LR 扫优 Blind_DR、GRU_History 与 RMA 强基线硬碰硬。"
+        },
+        {
+          "arxiv_id": "2410.10729",
+          "title": "Harnessing with Twisting: Single-Arm Deformable Linear Object Manipulation for Industrial Harnessing Task",
+          "venue": "IEEE/RSJ IROS 2024",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "2410.10729 用单臂扭转调节线缆张力卡入可见夹具，未处理遮挡柱体未知摩擦下的 Capstan 指数放大自锁与滞回解耦。"
+        },
+        {
+          "arxiv_id": "2310.00911",
+          "title": "Accurate Simulation and Parameter Identification of DLOs using Discrete Elastic Rods in Generalized Coordinates",
+          "venue": "IEEE/RSJ IROS 2025",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "2310.00911 关注 MuJoCo 离散弹性杆建模与离线参数辨识；本课题提前完成 MuJoCo 3.1.6 欧拉绞盘指数律标定（r=0.9993）验证无锯齿失真，并聚焦闭环在线滞回解耦与连续 RL 防断线绕行。"
+        },
+        {
+          "arxiv_id": "2208.10646",
+          "title": "The Robustness of Tether Friction in Non-idealized Terrains",
+          "venue": "IEEE RA-L 2023",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "2208.10646 研究如何利用地形 Capstan 摩擦做锚定增力；本课题研究反问题——无视觉在线辨识 Capstan 指数放大并主动降包角解套防止拉断。"
+        },
+        {
+          "arxiv_id": "2303.11765",
+          "title": "Cable Routing and Assembly using Tactile-driven Motion Primitives",
+          "venue": "IEEE ICRA 2023",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "2303.11765 依赖 GelSight 视触觉指尖滑动原语；本课题仅用腕部拉拽力与位移反馈（零视觉、零视触觉传感器）解耦远端隐藏柱体的 Capstan 指数摩擦。"
+        },
+        {
+          "arxiv_id": "2205.04004",
+          "title": "Global Model Learning for Large Deformation Control of Elastic Deformable Linear Objects",
+          "venue": "IEEE T-RO 2023",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "2205.04004 面向无障碍自由空间线缆大变形视觉形状控制，不涉及隐藏柱体摩擦接触与张力自锁问题。"
+        }
+      ],
+      "delta_boundary_summary": "本课题核心单核机制：(1) 在 MuJoCo 3.1.6 经 r=0.9993 欧拉绞盘律标定的 3D 柔性线缆环境中，提出基于单次微加卸载探测的尺度不变双恒等式 beta_hat = 0.5*ln(T_load/T_unload) 与 T_in_hat = sqrt(T_load*T_unload)，精确消去未知尾载 T_in 与未知摩擦包角耦合，11x 拉开同拉力区硬线低摩擦与软线 Capstan 自锁；(2) 将双恒等式与预测安全张力界注入统一力对齐任务空间连续 SAC，解决多极性未知隐藏障碍柱下经典张力阈值 FSM 钢人的不可调和 Pareto 死锁，并在 OOD 尾载/摩擦缩放下保持严格尺度不变外推。",
+      "cpu_preflight_summary": "MuJoCo 3.1.6 零显存标定与闭环预检：(1) Gate 1 欧拉绞盘曲线相关系数 r=0.9993 (mu=0.15..0.60, std 0.13-0.32N)；(2) Gate 2 双恒等式在 10-11N 重叠拉力下精准还原 beta_hat (0.087 vs 0.079; 0.958 vs 1.021) 与 T_in_hat (10.11 vs 10.0N; 3.86 vs 4.0N)；(3) 闭环 4 阈值钢人测试中经典张力 FSM 陷入硬线 100% 超时 vs 软线 37.5% 绷断的折中死锁 (43.8%)，而双恒等式辨识器 0.15N 噪声下 beta_hat A=0.16 vs B=1.06，实现硬线 100% 直通与软线 0.0% 零拉断。"
+    }
+  ]
+}

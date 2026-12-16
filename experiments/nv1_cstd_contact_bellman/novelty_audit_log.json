@@ -1,0 +1,145 @@
+{
+  "idea_id": "NV1-28",
+  "slug": "nv1_cstd_contact_bellman",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "openreview_attribution_clean": true,
+  "title": "Contact-Stopping-Time Adaptive Multi-Step Bellman Operator for Off-Policy Contact-Rich Reinforcement Learning (CS-TD)",
+  "track": "NV1",
+  "target_venues": [
+    "ICML 2027 Main",
+    "RSS 2027",
+    "IROS 2027"
+  ],
+  "verdict": "YELLOW",
+  "searchers": [
+    {
+      "name": "nv1_primary_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"adaptive n-step\" OR \"state-dependent n-step\" OR \"stopping time\" \"Bellman\" \"off-policy\" reinforcement learning ICML NeurIPS ICLR 2020 2021 2022 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q2_contact_hybrid",
+          "query": "\"n-step\" \"contact\" OR \"hybrid\" OR \"mode switch\" \"off-policy\" \"reinforcement learning\" manipulation site:openreview.net OR site:arxiv.org"
+        },
+        {
+          "category": "Q3_p_accept_rss",
+          "query": "P-Accept local 57,750 peer scan RSS 2026: Contact-Stopping-Time Adaptive Multi-Step Bellman Operator for Off-Policy Manipulation RL"
+        },
+        {
+          "category": "Q3_p_accept_icml",
+          "query": "P-Accept local 57,750 peer scan ICML 2026: adaptive n-step stopping time Bellman operator off-policy bias contact mode transition"
+        },
+        {
+          "category": "Q3_p_accept_iros",
+          "query": "P-Accept local 57,750 peer scan IROS 2025: adaptive n-step stopping time Bellman operator off-policy bias contact mode transition"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b_3e7ff14a",
+      "queries": [
+        {
+          "category": "Q1_stopping_time_rl",
+          "query": "MINT Meeting-time Indicators for Truncation in Multi-Step Off-Policy RL arXiv:2611.24413 NeurIPS 2026"
+        },
+        {
+          "category": "Q1_adaptive_nstep",
+          "query": "Horizon-Scalable Q-Learning HQL arXiv:2611.10987 & Adaptive N-step Bootstrapping with Off-policy Data OpenReview h8f5Ue2ec-J"
+        },
+        {
+          "category": "Q2_contact_horizon",
+          "query": "Adaptive Horizon Actor-Critic for Policy Learning in Contact-Rich Differentiable Simulation AHAC ICML 2024 arXiv:2405.17784"
+        },
+        {
+          "category": "Q3_multistep_baselines",
+          "query": "PiLaR Averaging n-step Returns ICML 2024 arXiv:2402.03903 & C-Trace arXiv:1910.07478 & Chunking the Critic ICLR 2026 arXiv:2503.03660"
+        },
+        {
+          "category": "Q4_arxiv_verify",
+          "query": "export.arxiv.org/api/query verification across 19 arXiv IDs (2611.24413, 2405.17784, 2611.10987, 1911.04107, 1910.07478, 2503.03660, 2402.03903, 1606.02647, 2103.00107)"
+        }
+      ]
+    }
+  ],
+  "nearest_neighbors": [
+    {
+      "title": "MINT: Meeting-time Indicators for Truncation in Multi-Step Off-Policy RL",
+      "venue": "NeurIPS 2026",
+      "year": 2026,
+      "arxiv_id": "2611.24413",
+      "verified": true,
+      "delta_boundary": "MINT truncates multi-step backups via policy-coupling meeting times (behavior vs target action divergence), completely blind to nonsmooth physical contact boundaries where tiny action differences trigger O(1) complementarity bifurcations."
+    },
+    {
+      "title": "Adaptive Horizon Actor-Critic for Policy Learning in Contact-Rich Differentiable Simulation (AHAC)",
+      "venue": "ICML 2024",
+      "year": 2024,
+      "arxiv_id": "2405.17784",
+      "verified": true,
+      "delta_boundary": "AHAC truncates analytical first-order differentiable-simulator rollouts (white-box FO-MBRL); CS-TD operates in model-free off-policy replay buffers (SAC/TD3) to eliminate cross-contact off-policy Bellman bias with guaranteed gamma-contraction."
+    },
+    {
+      "title": "Horizon-Scalable Q-Learning (HQL)",
+      "venue": "arXiv preprint",
+      "year": 2026,
+      "arxiv_id": "2611.10987",
+      "verified": true,
+      "delta_boundary": "Offline RL truncation gated by BC best-of-N action suboptimality rather than physical contact nonsmoothness."
+    },
+    {
+      "title": "Adaptive N-step Bootstrapping with Off-policy Data",
+      "venue": "ICLR 2021 submission",
+      "year": 2021,
+      "openreview_id": "h8f5Ue2ec-J",
+      "verified": true,
+      "delta_boundary": "Selects per-sample n_t solely via policy age; leaks severe off-policy contact bias on recent episodes and slows free-space propagation on older episodes."
+    },
+    {
+      "title": "Averaging n-step Returns Reduces Variance in RL (PiLaR)",
+      "venue": "ICML 2024",
+      "year": 2024,
+      "arxiv_id": "2402.03903",
+      "verified": true,
+      "delta_boundary": "Static convex combination of two fixed horizons (1-step and N-step) without contact-boundary stopping time; still mixes cross-contact off-policy bias."
+    }
+  ],
+  "local_peer_db_check": {
+    "RSS_2026_max_sim": 0.2475,
+    "ICML_2026_max_sim": 0.3223,
+    "IROS_2025_max_sim": 0.1645
+  },
+  "cpu_toy_verification": {
+    "script": "scratch/cpu_toy_nv1_28.py",
+    "elapsed_sec": 15.411,
+    "seeds": 15,
+    "contact_q_mae": {
+      "1Step_TD": 3.600,
+      "Fixed_5Step_Veto1": 9.314,
+      "PolicyAge_NStep": 6.589,
+      "CS_TD_v2_Ours": 1.635
+    },
+    "contact_eval_sr": {
+      "1Step_TD": 100.0,
+      "Fixed_5Step_Veto1": 0.0,
+      "PolicyAge_NStep": 8.89,
+      "CS_TD_v2_Ours": 100.0
+    },
+    "g27_zero_contact_q_mae": {
+      "1Step_TD": 3.372,
+      "Fixed_5Step_Veto1": 2.557,
+      "CS_TD_v2_Ours": 2.557
+    }
+  },
+  "required_baselines_for_delta_boundary": [
+    "3-LR tuned 1-step SAC (B0/B1/B2)",
+    "Fixed n-step SAC (n=3, n=5)",
+    "MINT-style Action-Divergence Stopping-Time SAC (NeurIPS 2026 rival)",
+    "Policy-Age Adaptive n-step SAC (ICLR 2021 rival)",
+    "PiLaR Compound 2-Horizon SAC (ICML 2024 rival)",
+    "Matched-Mean Random Truncation SAC (killer Veto-1 ablation proving alignment with contact boundaries)",
+    "Zero-Privilege Kinematic-Impulse CS-TD vs Privileged-Contact CS-TD"
+  ]
+}

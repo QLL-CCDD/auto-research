@@ -1,0 +1,286 @@
+{
+  "idea_id": "NV5-04",
+  "codename": "BUS-REGEN-RL",
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-14",
+      "verdict": "GREEN",
+      "openreview_attribution_clean": true,
+      "summary": "两路零共享上下文独立检索子代理（代理 S 机电/控制文献 + 代理 T OpenReview/2021-2026 顶会安全投影与电机 RL）共完成 14 条去壳检索，17/17 篇核心近邻通过官方 arXiv API 实锤验真，本地 0-Token P-Accept search-peers 四会扫描创历史新低（RSS'26 Top-1=0.2440, IROS'25=0.1604, ICRA'25=0.1935, ICML'26=0.3002，0 直接撞车）。在全面采纳双代理四刀手术后（采用真实 Unitree Go2 12-DoF QDD + 8S 29.6V 电池参数、非对称双向传动效率 eta_fwd=0.88/eta_rev=0.78 + 反电动势箱约束、免撞墙 (V_bus,I_bus) 在线 RLS 内阻前馈、正面迎战 Markgraf TMLR 2026 SE-RL 与 SoftPenalty+PostHoc KKT 钢人及 eta_rev=0 因果再生消融），已完成 0-GPU 物理门禁实测并通过立项。",
+      "p_accept_0token_scan": {
+        "RSS_2026_top1_sim": 0.244,
+        "IROS_2025_top1_sim": 0.1604,
+        "ICRA_2025_top1_sim": 0.1935,
+        "ICML_2026_top1_sim": 0.3002
+      },
+      "searchers": [
+        {
+          "name": "Searcher-S (independent subagent 67747d0b · Mechatronics, DC-bus power constraints & regenerative robotics)",
+          "queries": [
+            "Q1: \"shared DC bus\" OR \"common DC bus\" power constraint robot control OR optimization",
+            "Q1: \"regenerative\" braking energy sharing multi-joint robot \"T-RO\" OR \"ICRA\" OR \"IROS\"",
+            "Q2: \"power limit\" OR \"current limit\" QP whole body control quadruped OR humanoid",
+            "Q2: \"copper loss\" OR \"motor power\" \"reinforcement learning\" quadruped OR legged robot",
+            "Q3: \"OptLayer\" OR \"RAYEN\" differentiable projection convex constraint reinforcement learning robotics",
+            "Q3: \"battery\" current OR power limit \"reinforcement learning\" robot locomotion",
+            "Q4: \"torque-speed\" OR \"voltage limit\" \"reinforcement learning\" actuator constrained quadruped"
+          ]
+        },
+        {
+          "name": "Searcher-T (independent subagent 494fb211 · OpenReview & 2021-2026 Safe RL projection / motor electrical RL sniper)",
+          "queries": [
+            "Q4: site:openreview.net \"power constraint\" OR \"action projection\" safe reinforcement learning",
+            "Q4: site:openreview.net \"motor current\" OR \"copper loss\" OR \"energy\" reinforcement learning quadruped",
+            "Q3: \"Safe Reinforcement Learning using Action Projection\" \"Markgraf\" OR \"Althoff\"",
+            "Q3: \"Curvature-Guided Safety Filters\" OR \"Hessian-Weighted Projection\" reinforcement learning",
+            "Q2: \"Battery-Aware Reinforcement Learning\" OR \"Temperature-Limited to Battery-Limited\" robot",
+            "Q2: \"Electrical Power Consumption Model\" \"Unitree G1\" OR \"Go2\" reinforcement learning",
+            "Q3: \"Non-conflicting Energy Minimization\" OR \"Total Power Saving\" quadruped RL CoRL ICRA"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2111.01674",
+          "title": "Minimizing Energy Consumption Leads to the Emergence of Gaits in Legged Robots",
+          "published": "2021-10-25",
+          "authors": [
+            "Zipeng Fu",
+            "Ashish Kumar",
+            "Jitendra Malik",
+            "Deepak Pathak"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "相关安全投影/能耗控制背景文献，未涉及免撞墙 (V_bus,I_bus) 阻抗前馈 + 双边非对称共享母线 Box∩椭球投影 + 跨关节再生接力低电 OOD 控制。"
+        },
+        {
+          "arxiv_id": "1709.07643",
+          "title": "OptLayer - Practical Constrained Optimization for Deep Reinforcement Learning in the Real World",
+          "published": "2017-09-22",
+          "authors": [
+            "Tu-Hoa Pham",
+            "Giovanni De Magistris",
+            "Ryuki Tachibana"
+          ],
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "OptLayer (ICRA 2018) 解决一般线性/凸安全投影；本课题解决共享 8S DC-Bus 电池压降耦合的非对称分段二次椭球 ∩ 反电动势盒约束与免撞墙电池内阻前馈辨识。"
+        },
+        {
+          "arxiv_id": "1804.00311",
+          "title": "Trajectory Optimization of Robots with Regenerative Drive Systems: Numerical and Experimental Results",
+          "published": "2018-04-01",
+          "authors": [
+            "Poya Khalaf",
+            "Hanz Richter"
+          ],
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Khalaf & Richter (IEEE T-RO 2020) 采用离线已知模型轨迹优化验证共享母线再生驱动；本课题面向未知电池阻抗与突发侧推扰动下的 50Hz 在线闭环 12-DoF 四足强化学习控制。"
+        },
+        {
+          "arxiv_id": "2602.12603",
+          "title": "Curvature-Guided Safety Filters: State-Dependent Hessian-Weighted Projection with Provable Performance Bounds",
+          "published": "2026-02-13",
+          "authors": [
+            "Ziyan Lin",
+            "Liang Xu"
+          ],
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Lin & Xu (IEEE L-CSS 2026) 采用通用 Q 函数 Hessian 曲率做状态相关安全滤波；本课题面向多关节共享直流母线物理约束，推导出含非对称双向传动效率与反电动势框约束的闭式 1D 分段凸 KKT 投影，并激发跨关节再生能量接力。"
+        },
+        {
+          "arxiv_id": "2502.10956",
+          "title": "Fine-Tuning Hard-to-Simulate Objectives for Quadruped Locomotion: A Case Study on Total Power Saving",
+          "published": "2025-02-16",
+          "authors": [
+            "Ruiqian Nai",
+            "Jiacheng You",
+            "Liu Cao",
+            "Hanchen Cui"
+          ],
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Nai et al. (ICRA 2025) 对真实四足总功耗做在线奖励软微调省电，无硬母线欠压天花板保障与 2.3x 低电 OOD 零样本安全外推。"
+        },
+        {
+          "arxiv_id": "2304.08743",
+          "title": "Benchmarking Actor-Critic Deep Reinforcement Learning Algorithms for Robotics Control with Action Constraints",
+          "published": "2023-04-18",
+          "authors": [
+            "Kazumi Kasaura",
+            "Shuwa Miura",
+            "Tadashi Kozuno",
+            "Ryo Yonetani"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "相关安全投影/能耗控制背景文献，未涉及免撞墙 (V_bus,I_bus) 阻抗前馈 + 双边非对称共享母线 Box∩椭球投影 + 跨关节再生接力低电 OOD 控制。"
+        },
+        {
+          "arxiv_id": "2312.17507",
+          "title": "Actuator-Constrained Reinforcement Learning for High-Speed Quadrupedal Locomotion",
+          "published": "2023-12-29",
+          "authors": [
+            "Young-Ha Shin",
+            "Tae-Gyu Song",
+            "Gwanghyeon Ji",
+            "Hae-Won Park"
+          ],
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "KAIST Hound (RAM 2024/2025) 仅约束逐关节独立的转矩-转速工作区（MOR），未建模多关节共享直流母线的全局总功率/电流耦合及低电电池压降 OOD 泛化。"
+        },
+        {
+          "arxiv_id": "2509.01765",
+          "title": "Non-conflicting Energy Minimization in Reinforcement Learning based Robot Control",
+          "published": "2025-09-01",
+          "authors": [
+            "Skand Peri",
+            "Akhil Perincherry",
+            "Bikram Pandit",
+            "Stefan Lee"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PEGrad (CoRL 2025) 用梯度投影折中平均能耗与任务回报，不处理瞬时共享母线过流/欠压硬边界与电池内阻压降。"
+        },
+        {
+          "arxiv_id": "2509.12833",
+          "title": "Safe Reinforcement Learning using Action Projection: Safeguard the Policy or the Environment?",
+          "published": "2025-09-16",
+          "authors": [
+            "Hannah Markgraf",
+            "Shambhuraj Sawant",
+            "Hanna Krasowski",
+            "Lukas Schäfer"
+          ],
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Markgraf et al. (TMLR 2026) 分析了普通无权欧氏动作投影的 Action Aliasing 退化问题；本课题将其作为正面强基线 SE_RL_StopGrad_EuclidKKT，并引入支撑动力学加权双边非对称功率椭球投影、欧姆平方根重参数化与双空间反混叠 Critic 攻克边界梯度混叠。"
+        },
+        {
+          "arxiv_id": "1801.08757",
+          "title": "Safe Exploration in Continuous Action Spaces",
+          "published": "2018-01-26",
+          "authors": [
+            "Gal Dalal",
+            "Krishnamurthy Dvijotham",
+            "Matej Vecerik",
+            "Todd Hester"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "相关安全投影/能耗控制背景文献，未涉及免撞墙 (V_bus,I_bus) 阻抗前馈 + 双边非对称共享母线 Box∩椭球投影 + 跨关节再生接力低电 OOD 控制。"
+        },
+        {
+          "arxiv_id": "2105.08881",
+          "title": "Enforcing Policy Feasibility Constraints through Differentiable Projection for Energy Optimization",
+          "published": "2021-05-19",
+          "authors": [
+            "Bingqing Chen",
+            "Priya Donti",
+            "Kyri Baker",
+            "J. Zico Kolter"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "相关安全投影/能耗控制背景文献，未涉及免撞墙 (V_bus,I_bus) 阻抗前馈 + 双边非对称共享母线 Box∩椭球投影 + 跨关节再生接力低电 OOD 控制。"
+        },
+        {
+          "arxiv_id": "2609.37316",
+          "title": "Battery-Aware Reinforcement Learning for Aggressive Quadrotor Flight",
+          "published": "2026-09-29",
+          "authors": [
+            "Alejandro Sanchez Roncero",
+            "Olov Andersson",
+            "Petter Ogren"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Sánchez Roncero et al. (2026-09) 面向四旋翼做电池压降感知 RL，不含多关节机械臂/腿足间的再生制动负功率跨关节实时能量接力。"
+        },
+        {
+          "arxiv_id": "2611.22231",
+          "title": "From Temperature-Limited to Battery-Limited Legged Locomotion",
+          "published": "2026-11-17",
+          "authors": [
+            "Raphaël Ségas",
+            "Balázs Opra",
+            "Léo Ghafari",
+            "Thomas Stewart"
+          ],
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Woven by Toyota (2026-11) 建模逐关节铜损与热网络延长续航，未建模瞬时共享母线压降欠压保护（UVLO）硬约束与跨关节瞬时再生制动功率转移。"
+        },
+        {
+          "arxiv_id": "2606.15918",
+          "title": "Energy-Efficient Arm Reaching for a Humanoid Robot via Deep Reinforcement Learning with Identified Power Models",
+          "published": "2026-06-14",
+          "authors": [
+            "Nestor N. Deniz",
+            "Simon Parsons",
+            "Fernando Auat Cheein"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "相关安全投影/能耗控制背景文献，未涉及免撞墙 (V_bus,I_bus) 阻抗前馈 + 双边非对称共享母线 Box∩椭球投影 + 跨关节再生接力低电 OOD 控制。"
+        },
+        {
+          "arxiv_id": "2606.15915",
+          "title": "Identification of a Physics-Based Electrical Power Consumption Model for the Unitree G1 Humanoid Arm",
+          "published": "2026-06-14",
+          "authors": [
+            "Nestor N. Deniz",
+            "Sebastian Vega",
+            "Simon Parsons",
+            "Fernando Auat Cheein"
+          ],
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Deniz et al. (2026-06) 识别了 Unitree G1 共享直流母线与再生负功率电学模型，但未设计跨关节母线约束控制与低电 OOD 强化学习策略。"
+        },
+        {
+          "arxiv_id": "2603.01631",
+          "title": "Learning Thermal-Aware Locomotion Policies for an Electrically-Actuated Quadruped Robot",
+          "published": "2026-03-02",
+          "authors": [
+            "Letian Qian",
+            "Yuhang Wan",
+            "Shuhan Wang",
+            "Xin Luo"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Qian et al. (2026-03) 用软热惩罚诱导四足跨关节热分摊；本课题解决毫秒级瞬时直流母线欠压硬约束与免撞墙阻抗前馈。"
+        },
+        {
+          "arxiv_id": "2307.08336",
+          "title": "RAYEN: Imposition of Hard Convex Constraints on Neural Networks",
+          "published": "2023-07-17",
+          "authors": [
+            "Jesus Tordesillas",
+            "Victor Klemm",
+            "Jonathan P. How",
+            "Marco Hutter"
+          ],
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "RAYEN (IJRR 2023) 面向静态已知凸约束集合；本课题中可行功率椭球随实时关节速度、未知电池老化内阻 R_int 与开路电压 V_oc 动态收缩 2.3x，且允许再生负功动态扩张其他关节功率天花板。"
+        }
+      ],
+      "zero_gpu_physics_gate": {
+        "platform": "MuJoCo 3.1.6 12-DoF QDD Unitree Go2 (8S 29.6V Li-ion, alpha=0.19 W/(Nm)^2, eta_fwd=0.88, eta_rev=0.78, P_idle=25W, V_min=24.5V)",
+        "standing_power_W": 54.0,
+        "healthy_trot_stats": "avgP=199.0W, peakP=522.0W, regen=144.1J over 3.2s",
+        "kkt_max_violation_W": 0.0,
+        "zero_trip_rls_ood_err_pct": "2.2% - 4.9% in 15 safe low-load steps",
+        "steelmen_mid_ood_sag": "Classic_HwScale 100% BMS Trip; Classic_EuclidKKT & Classic_WeightedKKT 0% Trip but collapse to x=0.18m (mid) and -0.18m (ood)."
+      }
+    }
+  ]
+}

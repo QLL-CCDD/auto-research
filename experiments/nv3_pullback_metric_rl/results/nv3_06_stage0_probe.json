@@ -1,0 +1,683 @@
+{
+  "idea_id": "NV3-06",
+  "short_name": "PULLBACK-SAC",
+  "gpu_name": "NVIDIA GeForce RTX 5090",
+  "config": {
+    "task_name": "Ant-v5",
+    "num_envs": 8,
+    "phase_steps": 35000,
+    "warmup_steps": 1500,
+    "batch_size": 256,
+    "critic_updates_per_chunk": 4,
+    "eval_every": 7000,
+    "eval_episodes": 8,
+    "lr_sweep_steps": 21000,
+    "lr_candidates": [
+      0.0001,
+      0.0003,
+      0.0006
+    ],
+    "gamma": 0.99,
+    "tau_target": 0.005,
+    "weight_decay": 0.0001,
+    "max_grad_norm": 10.0,
+    "hidden_dim": 256,
+    "sliding_window_cap": 20000,
+    "micro_window_cap": 2048,
+    "dyn_hidden": 128,
+    "dyn_lr": 0.001,
+    "lm_lambda": 0.12,
+    "probe_seeds": [
+      11
+    ],
+    "tier1_holdout_seeds": [
+      101,
+      202,
+      303,
+      404,
+      505
+    ],
+    "out_json": "results/nv3_06_stage0_probe.json"
+  },
+  "t0_leakage_check": {
+    "zero_t0_leakage_verified": true,
+    "window": "t=0",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+      "normal",
+      "shifted"
+    ]
+  },
+  "arm_parity_check": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "Oracle_KnownC_Inv",
+      "SlidingWindow_LN_SAC",
+      "AES_ScalarEntropy_ICML26",
+      "Diag_Pullback_Veto1",
+      "Ours_Pullback_LM_Only",
+      "Ours_Pullback_Full"
+    ],
+    "matched_fields": {
+      "action_dim": 8,
+      "obs_dim": 105,
+      "max_steps": 1000,
+      "action_limit": 1.0,
+      "control_hz": 20.0
+    }
+  },
+  "lr_sweep": [
+    {
+      "lr": 0.0001,
+      "p1_auc": 793.0,
+      "elapsed_s": 192.8
+    },
+    {
+      "lr": 0.0003,
+      "p1_auc": 381.69,
+      "elapsed_s": 175.1
+    },
+    {
+      "lr": 0.0006,
+      "p1_auc": 183.56,
+      "elapsed_s": 186.5
+    }
+  ],
+  "best_lr": 0.0001,
+  "stage0a": {
+    "Oracle_KnownC_Inv": {
+      "arm": "Oracle_KnownC_Inv",
+      "stationary_g27": false,
+      "lr": 0.0001,
+      "seed": 11,
+      "elapsed_s": 610.3,
+      "p1_auc": 555.67,
+      "p2_shift_auc": 523.09,
+      "p2_final_ret": 552.2,
+      "dead_std_p2": 0.373,
+      "healthy_std_p2": 0.389,
+      "pullback_diag": {},
+      "checkpoints": [
+        {
+          "step": 7000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 965.67
+        },
+        {
+          "step": 14000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 916.54
+        },
+        {
+          "step": 21000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 496.79
+        },
+        {
+          "step": 28000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 346.5
+        },
+        {
+          "step": 35000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 52.83
+        },
+        {
+          "step": 42000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 44.31
+        },
+        {
+          "step": 49000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 579.1
+        },
+        {
+          "step": 56000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 766.69
+        },
+        {
+          "step": 63000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 673.16
+        },
+        {
+          "step": 70000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 552.2
+        }
+      ]
+    },
+    "SlidingWindow_LN_SAC": {
+      "arm": "SlidingWindow_LN_SAC",
+      "stationary_g27": false,
+      "lr": 0.0001,
+      "seed": 11,
+      "elapsed_s": 659.2,
+      "p1_auc": 555.67,
+      "p2_shift_auc": 813.16,
+      "p2_final_ret": 1105.41,
+      "dead_std_p2": 0.485,
+      "healthy_std_p2": 0.408,
+      "pullback_diag": {},
+      "checkpoints": [
+        {
+          "step": 7000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 965.67
+        },
+        {
+          "step": 14000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 916.54
+        },
+        {
+          "step": 21000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 496.79
+        },
+        {
+          "step": 28000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 346.5
+        },
+        {
+          "step": 35000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 52.83
+        },
+        {
+          "step": 42000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 617.86
+        },
+        {
+          "step": 49000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 592.42
+        },
+        {
+          "step": 56000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 940.88
+        },
+        {
+          "step": 63000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 809.23
+        },
+        {
+          "step": 70000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 1105.41
+        }
+      ]
+    },
+    "AES_ScalarEntropy_ICML26": {
+      "arm": "AES_ScalarEntropy_ICML26",
+      "stationary_g27": false,
+      "lr": 0.0001,
+      "seed": 11,
+      "elapsed_s": 673.1,
+      "p1_auc": 568.41,
+      "p2_shift_auc": 806.25,
+      "p2_final_ret": 1046.06,
+      "dead_std_p2": 0.469,
+      "healthy_std_p2": 0.355,
+      "pullback_diag": {},
+      "checkpoints": [
+        {
+          "step": 7000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 1048.27
+        },
+        {
+          "step": 14000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 907.35
+        },
+        {
+          "step": 21000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 780.48
+        },
+        {
+          "step": 28000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 476.46
+        },
+        {
+          "step": 35000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": -370.53
+        },
+        {
+          "step": 42000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 578.45
+        },
+        {
+          "step": 49000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 731.81
+        },
+        {
+          "step": 56000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 733.5
+        },
+        {
+          "step": 63000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 941.44
+        },
+        {
+          "step": 70000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 1046.06
+        }
+      ]
+    },
+    "Diag_Pullback_Veto1": {
+      "arm": "Diag_Pullback_Veto1",
+      "stationary_g27": false,
+      "lr": 0.0001,
+      "seed": 11,
+      "elapsed_s": 824.7,
+      "p1_auc": 592.25,
+      "p2_shift_auc": 1003.37,
+      "p2_final_ret": 1631.89,
+      "dead_std_p2": 0.42,
+      "healthy_std_p2": 0.365,
+      "pullback_diag": {
+        "eig_max": 2.633,
+        "eig_min": 0.2492,
+        "g_dead_pair": 0.301,
+        "g_healthy_pair": 1.0727,
+        "g_oversens_pair": 2.1612
+      },
+      "checkpoints": [
+        {
+          "step": 7000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 675.77
+        },
+        {
+          "step": 14000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 931.37
+        },
+        {
+          "step": 21000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 781.32
+        },
+        {
+          "step": 28000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 323.12
+        },
+        {
+          "step": 35000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 249.68
+        },
+        {
+          "step": 42000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 586.89
+        },
+        {
+          "step": 49000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 534.14
+        },
+        {
+          "step": 56000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 874.83
+        },
+        {
+          "step": 63000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 1389.11
+        },
+        {
+          "step": 70000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 1631.89
+        }
+      ]
+    }
+  },
+  "stage0b": {
+    "Ours_Pullback_LM_Only": {
+      "arm": "Ours_Pullback_LM_Only",
+      "stationary_g27": false,
+      "lr": 0.0001,
+      "seed": 11,
+      "elapsed_s": 1062.2,
+      "p1_auc": 751.91,
+      "p2_shift_auc": 906.14,
+      "p2_final_ret": 1181.4,
+      "dead_std_p2": 0.368,
+      "healthy_std_p2": 0.345,
+      "pullback_diag": {
+        "eig_max": 2.827,
+        "eig_min": 0.1449,
+        "g_dead_pair": 0.356,
+        "g_healthy_pair": 0.9212,
+        "g_oversens_pair": 1.5624
+      },
+      "checkpoints": [
+        {
+          "step": 7000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 950.31
+        },
+        {
+          "step": 14000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 915.73
+        },
+        {
+          "step": 21000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 754.3
+        },
+        {
+          "step": 28000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 708.48
+        },
+        {
+          "step": 35000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 430.73
+        },
+        {
+          "step": 42000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 603.6
+        },
+        {
+          "step": 49000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 748.67
+        },
+        {
+          "step": 56000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 897.47
+        },
+        {
+          "step": 63000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 1099.54
+        },
+        {
+          "step": 70000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 1181.4
+        }
+      ]
+    },
+    "Ours_Pullback_Full": {
+      "arm": "Ours_Pullback_Full",
+      "stationary_g27": false,
+      "lr": 0.0001,
+      "seed": 11,
+      "elapsed_s": 1136.5,
+      "p1_auc": 688.75,
+      "p2_shift_auc": 51.71,
+      "p2_final_ret": -2.82,
+      "dead_std_p2": 3.762,
+      "healthy_std_p2": 3.659,
+      "pullback_diag": {
+        "eig_max": 2.225,
+        "eig_min": 0.2949,
+        "g_dead_pair": 0.7434,
+        "g_healthy_pair": 0.9748,
+        "g_oversens_pair": 1.0429
+      },
+      "checkpoints": [
+        {
+          "step": 7000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 991.66
+        },
+        {
+          "step": 14000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 990.82
+        },
+        {
+          "step": 21000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 992.06
+        },
+        {
+          "step": 28000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 493.61
+        },
+        {
+          "step": 35000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": -24.39
+        },
+        {
+          "step": 42000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 103.28
+        },
+        {
+          "step": 49000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": 171.42
+        },
+        {
+          "step": 56000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": -1.29
+        },
+        {
+          "step": 63000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": -12.04
+        },
+        {
+          "step": 70000,
+          "phase": 2,
+          "regime": "shifted",
+          "mean_ret": -2.82
+        }
+      ]
+    }
+  },
+  "g27_stationary": {
+    "SlidingWindow_LN_SAC": {
+      "arm": "SlidingWindow_LN_SAC",
+      "stationary_g27": true,
+      "lr": 0.0001,
+      "seed": 11,
+      "elapsed_s": 358.3,
+      "p1_auc": 555.67,
+      "p2_shift_auc": 0.0,
+      "p2_final_ret": 52.83,
+      "dead_std_p2": null,
+      "healthy_std_p2": null,
+      "pullback_diag": {},
+      "checkpoints": [
+        {
+          "step": 7000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 965.67
+        },
+        {
+          "step": 14000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 916.54
+        },
+        {
+          "step": 21000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 496.79
+        },
+        {
+          "step": 28000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 346.5
+        },
+        {
+          "step": 35000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 52.83
+        }
+      ]
+    },
+    "Ours_Pullback_Full": {
+      "arm": "Ours_Pullback_Full",
+      "stationary_g27": true,
+      "lr": 0.0001,
+      "seed": 11,
+      "elapsed_s": 489.5,
+      "p1_auc": 688.75,
+      "p2_shift_auc": 0.0,
+      "p2_final_ret": -24.39,
+      "dead_std_p2": null,
+      "healthy_std_p2": null,
+      "pullback_diag": {
+        "eig_max": 1.828,
+        "eig_min": 0.4065,
+        "g_dead_pair": 0.9695,
+        "g_healthy_pair": 0.9773,
+        "g_oversens_pair": 0.9186
+      },
+      "checkpoints": [
+        {
+          "step": 7000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 991.66
+        },
+        {
+          "step": 14000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 990.82
+        },
+        {
+          "step": 21000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 992.06
+        },
+        {
+          "step": 28000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": 493.61
+        },
+        {
+          "step": 35000,
+          "phase": 1,
+          "regime": "normal",
+          "mean_ret": -24.39
+        }
+      ]
+    }
+  },
+  "gate0_receipt": {
+    "gate0_passed": false,
+    "verdict": "FAIL_NO_HEADROOM_ALREADY_SOLVED",
+    "oracle_or_nominal_sr": 1.0,
+    "best_baseline_name": "SlidingWindow_LN_SAC",
+    "best_baseline_sr": 1.0,
+    "headroom_sr": 0.0,
+    "alt_metric_ratio": null,
+    "all_baselines_sr": {
+      "SlidingWindow_LN_SAC": 1.0,
+      "AES_ScalarEntropy_ICML26": 1.0,
+      "Diag_Pullback_Veto1": 1.0
+    },
+    "probe_seeds": [
+      11
+    ],
+    "tier1_holdout_seeds": [
+      101,
+      202,
+      303,
+      404,
+      505
+    ],
+    "seed_isolation_verified": true
+  }
+}

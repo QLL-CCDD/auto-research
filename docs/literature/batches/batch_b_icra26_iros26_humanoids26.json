@@ -1,0 +1,783 @@
+{
+  "batch_id": "BATCH-B",
+  "schema_version": "v4.0",
+  "updated_at": "2026-12-13 16:05 CST",
+  "title": "ICRA 2026 + IROS 2026 + Humanoids 2026 纯机器人核心顶会专项调研",
+  "summary": {
+    "description": "面向 RSS 2027 与 IROS 2027（兼顾 ICML 2027）的高成活率真实学习课题储备批次，首次系统覆盖 ICRA 2026（维也纳）、IROS 2026（匹兹堡）与 Humanoids 2026（圣克拉拉，2026.12 刚闭幕）纯机器人硬件/接触/控制空白区；独立落盘，零修改主台账。",
+    "total_verified_entries": 16,
+    "venue_breakdown": {
+      "ICRA_2026": 6,
+      "IROS_2026": 5,
+      "Humanoids_2026": 5
+    },
+    "candidate_ideas_proposed": 3,
+    "dedup_verified_against": [
+      "docs/literature/survey_ledger.json (50 entries)",
+      "docs/FALSIFICATION_LESSONS.md (FALS-01..36, focus on FALS-25/31/33/36)",
+      "docs/literature/batches/batch_a_neurips26_iclr27.json",
+      "docs/literature/batches/batch_d_icml26_l4dc26_wafr26.json",
+      "docs/literature/batches/batch_e_corl_or_journals_2026_2027.json"
+    ],
+    "excluded_false_hits_during_verification": [
+      "2609.31225 (Imp-ACT: arXiv API 实测 comment 为 submitted to ICRA 2027，非 2026 录用，已剔除)",
+      "2609.00693 (arXiv API 实测为 MNRAS 天文论文，非机器人控制论文，已剔除)"
+    ],
+    "robodojo_banned": true,
+    "self_scored_admission_banned": true
+  },
+  "search_trace": {
+    "id": "TRACE-BATCH-B-v4",
+    "date": "2026-12-13",
+    "scope": "ICRA 2026 (Vienna) + IROS 2026 (Pittsburgh) + Humanoids 2026 (Santa Clara, Dec 2026)",
+    "verification_method": "Web discovery + arXiv Official API batch metadata & comment verification + Q1-Q4 de-embodied novelty search + local 0-token P-Accept search-peers scan (RSS/IROS/ICRA/ICML)",
+    "hit_count": 16,
+    "companion_references_verified": [
+      "2602.16127 (ICRA 2026, Reactive Slip Control in Multifingered Grasping)",
+      "2603.27452 (ICRA 2026 Best Manipulation Finalist, Anisotropic Friction Modulation using Passive Rollers)",
+      "2602.02269 (ICRA 2026, multipanda_ros2 Real-Time ROS2 Multimanual Sim2Real)",
+      "2608.19059 (IROS 2026 Best Paper Award, LT-Mem)",
+      "2603.14068 (IROS 2026, Stiffness Copilot)",
+      "2603.08560 (IROS 2026, CONTACT Tactile Disassembly)",
+      "2609.26313 (IROS 2026, SafeLoop Risk-Aware Rollback)",
+      "2610.17298 (IROS 2026, Improving Policy Learning from Delayed Interventions)",
+      "2609.21818 (IROS 2026, LunaDrive Delay-Compensated GaN Motor Driver)",
+      "2611.24279 (Humanoids 2026, QDD-MM Quasi-Direct-Drive Muscle Module)",
+      "2610.36546 (Humanoids 2026, REACH Hierarchical Humanoid Crawling)",
+      "2610.36452 (Humanoids 2026, Whole-Body Humanoid Control via Stochastic Motion Tokenization)"
+    ]
+  },
+  "physical_contact_and_closed_loop_pain_points": [
+    {
+      "id": "PAIN-B1",
+      "name": "双臂闭链协同中的“绝对负载跟踪 vs 相对内力对抗”刚度悖论",
+      "evidence_sources": [
+        "2505.13667 (ADCS)",
+        "2603.08541 (EquiBim)",
+        "2611.12409 (Bridging Planning & Execution)",
+        "2611.33828 (Pivot-Walking)"
+      ],
+      "diagnosis": "视觉动作块策略独立预测左右臂位姿增量，在闭链搬运/插装中轻微错位即引发破坏性挤压/撕裂内力；经典控制全局降 PD 刚度虽能卸力，却同步破坏绝对抗重力/抗外力跟踪精度。"
+    },
+    {
+      "id": "PAIN-B2",
+      "name": "控制延迟 × 执行器动力学滞后 × 非光滑接触的三重相移振荡悬崖",
+      "evidence_sources": [
+        "2603.01953 (DCDP)",
+        "2607.29482 (Temporal Policy)",
+        "2603.10306 (SteadyTray)",
+        "2609.21818 (LunaDrive)",
+        "2610.17298 (LfDI)"
+      ],
+      "diagnosis": "真机异步推理延迟、通信抖动与执行器滞后串联叠加；简单 EMA 滤波增加相移，线性 EKF/Smith Predictor 在刚体接触速度骤零瞬间发生穿墙外推错误，而盲目延迟域随机化付出水床保守代价。"
+    },
+    {
+      "id": "PAIN-B3",
+      "name": "精密接触装配对昂贵易损光学触觉皮肤与六维 F/T 传感器的重度硬件绑定",
+      "evidence_sources": [
+        "2602.13689 (Bilateral Force Priors)",
+        "2605.04649 (From Reach to Insert)",
+        "2510.17150 (OmniVIC)",
+        "2511.16330 (C-GMS)"
+      ],
+      "diagnosis": "现有高成功率精密装配高度绑定特定型号 GelSight/TacSL 皮肤或 F/T 传感，换皮/磨损或迁移至无力传感标准机械臂即失效，亟需零特权本体残差 + 认证阻抗流形方案。"
+    },
+    {
+      "id": "PAIN-B4",
+      "name": "Sim2Real 部署前动力学失配盲飞与重训域随机化的高昂代价",
+      "evidence_sources": [
+        "2507.06111 (SG-SR)",
+        "2607.12275 (Flatness-Preserving Residual)",
+        "2610.12972 (Adaptive Whole-Body MPC)",
+        "2611.33828 (Pivot-Walking)"
+      ],
+      "diagnosis": "Humanoids'26 SG-SR 虽能靠 10 条无奖低速数据做部署前门控，但强依赖 RL Critic 集成（不适用无 Critic 扩散/流策略）且拦截后只能退回仿真盲目扩域重训，未利用该无奖数据直接完成动力学快速对齐。"
+    }
+  ],
+  "entries": [
+    {
+      "batch_entry_id": "BATCH-B-01",
+      "id": "2510.01661",
+      "arxiv_id": "2510.01661",
+      "year": 2026,
+      "published": "2025-10-02",
+      "venue": "ICRA 2026 (Best Conference Paper Award & Best Paper Award on Planning and Control)",
+      "category": "icra_2026",
+      "subtopic": "Reactive Long-Horizon Manipulation & Compliant Execution",
+      "title": "Symskill: Symbol and Skill Co-Invention for Data-Efficient and Reactive Long-Horizon Manipulation",
+      "authors": [
+        "Yifei Simon Shao",
+        "Yuchen Zheng",
+        "Sunan Sun",
+        "Pratik Chaudhari",
+        "Vijay Kumar",
+        "Nadia Figueroa"
+      ],
+      "url": "https://arxiv.org/abs/2510.01661",
+      "arxiv_comment_verified": "ICRA 2026 Best Conference Paper Award; ICRA 2026 Best Paper Award on Planning and Control; CoRL 2025 Best Paper Award on Learning Effective Abstractions for Planning (LEAP) Workshop (https://symskill.github.io/)",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "从无标注、未分段演示中联合学习符号谓词、算子与目标导向技能，在线实时重组技能并结合底层柔顺控制器实现运动/符号双层恢复（真机 Franka 5 分钟玩耍数据完成 12 步任务，RoboCasa 85%）。",
+      "physical_failure_conditions": "依赖离散符号谓词对接触状态的可分性，面对亚毫米连续力平衡或无明显视觉跳变的卡死微滑易出现符号误判。",
+      "algorithmic_insight": "证明“结构化低层技能 + 在线重组合 + 底层柔顺”比单块大 VLA 在动态干扰恢复上更具样本效率与工程可控性。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-02",
+      "id": "2509.26633",
+      "arxiv_id": "2509.26633",
+      "year": 2026,
+      "published": "2025-09-30",
+      "venue": "ICRA 2026 (Best Paper Award on Robot Manipulation and Locomotion)",
+      "category": "icra_2026",
+      "subtopic": "Interaction-Preserving Retargeting & Whole-Body Loco-Manipulation",
+      "title": "OmniRetarget: Interaction-Preserving Data Generation for Humanoid Whole-Body Loco-Manipulation and Scene Interaction",
+      "authors": [
+        "Lujie Yang",
+        "Xiaoyu Huang",
+        "Zhen Wu",
+        "Angjoo Kanazawa",
+        "Pieter Abbeel",
+        "Carmelo Sferrazza",
+        "C. Karen Liu",
+        "Rocky Duan",
+        "Guanya Shi"
+      ],
+      "url": "https://arxiv.org/abs/2509.26633",
+      "arxiv_comment_verified": "Project website: https://omniretarget.github.io",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "利用交互网格拉普拉斯形变最小化显式保持人-地形-物体空间接触拓扑，产出 8+ 小时高质量轨迹，仅凭 5 项共享奖励与简单 DR 即在 Unitree G1 跑通 30 秒跑酷与全身搬运。",
+      "physical_failure_conditions": "拉普拉斯几何保形仍属运动学接触保持，未显式建模未知重物惯量偏移与关节力矩饱和下的动态滑移。",
+      "algorithmic_insight": "接触几何保真度远胜于堆叠复杂奖励塑形，印证极简/稀疏奖励与高质量接触数据的根本价值。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-03",
+      "id": "2505.13667",
+      "arxiv_id": "2505.13667",
+      "year": 2026,
+      "published": "2025-05-19",
+      "venue": "ICRA 2026 (Accepted)",
+      "category": "icra_2026",
+      "subtopic": "Bimanual Constrained Diffusion Sampling",
+      "title": "Adaptive Diffusion Constrained Sampling for Bimanual Robot Manipulation",
+      "authors": [
+        "Haolei Tong",
+        "Yuezhe Zhang",
+        "Sophie Lueth",
+        "Georgia Chalvatzaki"
+      ],
+      "url": "https://arxiv.org/abs/2505.13667",
+      "arxiv_comment_verified": "Accepted by IEEE International Conference on Robotics and Automation 2026(ICRA 2026)",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "在能量扩散模型中统一李代数位姿等式约束与 SDF 不等式约束，以 Transformer 推理期动态加权约束能量并辅以两阶段 Langevin 重采样，显著提升高维双臂协同精度与多样性。",
+      "physical_failure_conditions": "依赖已知精确物体 SDF 模型，且两阶段 Langevin 采样推理耗时高，难以直接承担高频强接触闭环修正。",
+      "algorithmic_insight": "双臂闭链操作本质存在强相对等式约束流形，独立预测左右臂动作块必然破坏闭链几何（直接启发 CHAIN-B1）。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-04",
+      "id": "2511.16330",
+      "arxiv_id": "2511.16330",
+      "year": 2026,
+      "published": "2025-11-20",
+      "venue": "ICRA 2026 (Accepted)",
+      "category": "icra_2026",
+      "subtopic": "Certified Variable Impedance RL",
+      "title": "Safe and Optimal Variable Impedance Control via Certified Reinforcement Learning",
+      "authors": [
+        "Shreyas Kumar",
+        "Ravi Prakash"
+      ],
+      "url": "https://arxiv.org/abs/2511.16330",
+      "arxiv_comment_verified": "Accepted at ICRA 2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "提出认证高斯流形采样（C-GMS），将 DMP + 变阻抗（VIC）RL 探索限制在数学可证明的李雅普诺夫稳定与执行器可行增益流形上，免惩罚项确保每次 rollout 稳定且跟踪误差有界。",
+      "physical_failure_conditions": "基于固定 DMP 轨迹原语，难以直接泛化到高维多物体视觉闭环扩散/流策略场景。",
+      "algorithmic_insight": "将变阻抗参数化在正定稳定流形内可根治在线 RL 探索发散，与冻结视觉底座结合是安全接触学习的理想原语（直接启发 CHAIN-B1）。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-05",
+      "id": "2602.13689",
+      "arxiv_id": "2602.13689",
+      "year": 2026,
+      "published": "2026-02-14",
+      "venue": "ICRA 2026 (Accepted)",
+      "category": "icra_2026",
+      "subtopic": "Physics-Informed Visuo-Tactile Assembly",
+      "title": "Symmetry-Aware Fusion of Vision and Tactile Sensing via Bilateral Force Priors for Robotic Manipulation",
+      "authors": [
+        "Wonju Lee",
+        "Matteo Grimaldi",
+        "Tao Yu"
+      ],
+      "url": "https://arxiv.org/abs/2602.13689",
+      "arxiv_comment_verified": "Accepted By ICRA2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "提出跨模态 Transformer（CMT）并施加源自牛顿第三定律的双边力对称物理正则，抑制朴素视触融合退化，在 TacSL 插装基准达 96.59%，逼近特权真值力配置（96.09%）。",
+      "physical_failure_conditions": "强依赖双指高分辨率光学触觉皮肤；非对称单侧接触或更换/磨损指垫皮肤时双边力对称假设部分失效。",
+      "algorithmic_insight": "多模态接触融合不能靠暴力特征拼接，嵌入物理力学对称先验才能逼近特权感知性能。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-06",
+      "id": "2603.01953",
+      "arxiv_id": "2603.01953",
+      "year": 2026,
+      "published": "2026-03-02",
+      "venue": "ICRA 2026 (Accepted)",
+      "category": "icra_2026",
+      "subtopic": "Closed-Loop Action Chunk Dynamic Correction",
+      "title": "Closed-Loop Action Chunks with Dynamic Corrections for Training-Free Diffusion Policy",
+      "authors": [
+        "Pengyuan Wu",
+        "Pingrui Zhang",
+        "Zhigang Wang",
+        "Dong Wang",
+        "Bin Zhao",
+        "Xuelong Li"
+      ],
+      "url": "https://arxiv.org/abs/2603.01953",
+      "arxiv_comment_verified": "Accepted by ICRA2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "针对扩散动作块在动态环境中响应滞后，集成自监督动态特征编码器与非对称动作编解码器，不重训主干仅加 5% 算力实现实时闭环动作块纠偏（动态 PushT 适应性 +19%）。",
+      "physical_failure_conditions": "主要验证于平面动态推挤与简单任务，未处理 3D 非光滑刚体接触突变与底层电机执行滞后耦合导致的相位发散。",
+      "algorithmic_insight": "冻结慢速动作块底座 + 轻量实时闭环纠偏层是应对延迟的可行范式，但在 3D 强接触与执行器滞后下必须升级为接触感知状态预估（CHAIN-B2 必比近邻）。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-07",
+      "id": "2603.10306",
+      "arxiv_id": "2603.10306",
+      "year": 2026,
+      "published": "2026-03-11",
+      "venue": "IROS 2026 (Best Paper on Mobile Manipulation)",
+      "category": "iros_2026",
+      "subtopic": "Humanoid Decoupled Residual RL & Delay Robustness",
+      "title": "SteadyTray: Learning Object Balancing Tasks in Humanoid Tray Transport via Residual Reinforcement Learning",
+      "authors": [
+        "Anlun Huang",
+        "Zhenyu Wu",
+        "Soofiyan Atar",
+        "Yuheng Zhi",
+        "Michael Yip"
+      ],
+      "url": "https://arxiv.org/abs/2603.10306",
+      "arxiv_comment_verified": "Project website: https://steadytray.github.io/",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "提出分层残差 RL 架构 ReST-RL，解耦底层双足步态与末端托盘稳定残差模块，并在仿真中显式建模控制延迟，Unitree G1 零样本 Sim2Real（变速追踪 96.9%、外力抗扰 74.5%）。",
+      "physical_failure_conditions": "仅面向非固连平面托举稳态，未涉及双臂闭链夹持与紧公差装配中的内部挤压/撕裂力对抗。",
+      "algorithmic_insight": "再次在顶会最高奖层面证实“冻结稳定底座 + 低维物理目标残差 RL”在真机 Sim2Real 上压倒端到端单块黑盒训练。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-08",
+      "id": "2607.12275",
+      "arxiv_id": "2607.12275",
+      "year": 2026,
+      "published": "2026-07-14",
+      "venue": "IROS 2026 (Best Student Paper Award)",
+      "category": "iros_2026",
+      "subtopic": "Structure-Preserving Physics Residual Dynamics",
+      "title": "Flatness-Preserving Residual Learning for Real-Time Tight Quadrotor Formation Flight",
+      "authors": [
+        "Pei-An Hsieh",
+        "Fengjun Yang",
+        "Nikolai Matni",
+        "M. Ani Hsieh"
+      ],
+      "url": "https://arxiv.org/abs/2607.12275",
+      "arxiv_comment_verified": "Accepted at IROS 26'",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "学习捕获气动下洗耦合的物理残差动力学同时严格保持多机系统微分平坦性，仅需 < 30 秒真实数据与 5ms 控制闭环即降跟踪误差 31%，以低一个量级算力追平 SOTA NMPC。",
+      "physical_failure_conditions": "依赖光滑微分平坦映射，机器人刚体接触的互补非光滑跳变会破坏全局微分平坦性。",
+      "algorithmic_insight": "残差学习若能严格保持底层控制系统的代数/流形结构（如 SPD 阻抗或可逆动作映射），即可仅凭极少真实交互数据完成毫秒级闭环标定（直接启发 CHAIN-B1 & B3）。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-09",
+      "id": "2603.08541",
+      "arxiv_id": "2603.08541",
+      "year": 2026,
+      "published": "2026-03-09",
+      "venue": "IROS 2026 (Accepted)",
+      "category": "iros_2026",
+      "subtopic": "Symmetry-Equivariant Bimanual Imitation Learning",
+      "title": "EquiBim: Learning Symmetry-Equivariant Policy for Bimanual Manipulation",
+      "authors": [
+        "Zhiyuan Zhang",
+        "Aditya Mohan",
+        "Seungho Han",
+        "Wan Shou",
+        "Dongyi Wang",
+        "Yu She"
+      ],
+      "url": "https://arxiv.org/abs/2603.08541",
+      "arxiv_comment_verified": "Accepted to IROS 2026. Project page: https://zhangzhiyuanzhang.github.io/equibim-website/",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "将双臂本体与任务的左右物理镜像对称建模为观测与动作空间群作用，施加模型无关等变约束，在公开双臂基准 RoboTwin 与真机上显著增强分布偏移鲁棒性。",
+      "physical_failure_conditions": "仅约束离散左右镜像几何对称，对非对称双臂角色分工（左扶右插）及闭链接触内力失衡缺乏力学柔顺保护。",
+      "algorithmic_insight": "确立了公开 3D 双臂强基准 RoboTwin 的高标准对比锚点，与力学柔顺残差形成几何-物理正交互补。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-10",
+      "id": "2605.04649",
+      "arxiv_id": "2605.04649",
+      "year": 2026,
+      "published": "2026-05-06",
+      "venue": "IROS 2026 (Accepted)",
+      "category": "iros_2026",
+      "subtopic": "Sub-Millimeter Tactile-Augmented Precision Assembly",
+      "title": "From Reach to Insert: Tactile-Augmented Precision Assembly under Sub-Millimeter Tolerances",
+      "authors": [
+        "Xinpan Meng",
+        "Siyao Huang",
+        "JingPu Yang",
+        "Muyuan Ma",
+        "Zhenghua Ma",
+        "Lijun Han",
+        "Gao Yuan",
+        "Houcheng Li",
+        "Long Cheng"
+      ],
+      "url": "https://arxiv.org/abs/2605.04649",
+      "arxiv_comment_verified": "Accepted by IROS 2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "两阶段 IL+RL 精密插装框架：Stage 1 用 IL 泛化抓近，Stage 2 用触觉组采样与触觉 Critic RL 实现 0.05mm 极紧间隙 67% 成功率，同时将最大接触力降 60%、力矩降 44%。",
+      "physical_failure_conditions": "强绑定高带宽指尖触觉传感器信号构造采样与 Critic；两阶段硬切换在接近边界误差较大时易丢失接触。",
+      "algorithmic_insight": "证实接触段样本富集与显式抑力安全指标（Peak Force / Safe-SR）是严肃装配评测不可替代的准绳。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-11",
+      "id": "2607.29482",
+      "arxiv_id": "2607.29482",
+      "year": 2026,
+      "published": "2026-07-31",
+      "venue": "IROS 2026 (Accepted)",
+      "category": "iros_2026",
+      "subtopic": "History-Initialized Generative Flow & Low-Latency Control",
+      "title": "Temporal Policy: History-Initialized Action Generation for Robotic Learning from Demonstration",
+      "authors": [
+        "Dylan Miller",
+        "Martin Jagersand"
+      ],
+      "url": "https://arxiv.org/abs/2607.29482",
+      "arxiv_comment_verified": "Accepted to the 2026 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS 2026)",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "基于随机插值用机器人近期历史动作状态初始化生成流替代无信息高斯先验，将传输代价降近 1 个量级并实现 19.1ms 闭环推理延迟（双 7-DoF Barrett WAM 验证）。",
+      "physical_failure_conditions": "历史强耦合先验在突发碰撞或环境骤变时易触发因果惯性捷径（呼应 FALS-05），需要接触突变检测机制打破惯性锁死。",
+      "algorithmic_insight": "直接打通生成流几何传输代价与高频实时闭环延迟瓶颈，是低延迟控制架构的重要参照系。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-12",
+      "id": "2507.06111",
+      "arxiv_id": "2507.06111",
+      "year": 2026,
+      "published": "2025-07-08",
+      "venue": "Humanoids 2026 (Accepted)",
+      "category": "humanoids_2026",
+      "subtopic": "Pre-Deployment Sim2Real Dynamics Verification",
+      "title": "Safety-Gated Sim-to-Real: Pre-Deployment Verification of Policies",
+      "authors": [
+        "Mohamad H. Danesh",
+        "Maxime Wabartha",
+        "Stanley Wu",
+        "Joelle Pineau",
+        "Hsiu-Chin Lin"
+      ],
+      "url": "https://arxiv.org/abs/2507.06111",
+      "arxiv_comment_verified": "Accepted into IEEE-RAS Humanoids 2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "提出部署前安全门控 SG-SR：训练期施加排斥目标放大 Critic 集成在未掌握动力学上的分歧，部署前仅用 10 条低速无奖遥操作校准统计检验，不上机即捕获负载/摩擦随机化边界错配。",
+      "physical_failure_conditions": "强依赖 RL Critic 集成，无法用于无 Critic 的扩散/流模仿策略与 VLA；拦截失配后仅能退回仿真重训 DR，无法直接在线适配。",
+      "algorithmic_insight": "开创“免高危真机试跑的部署前动力学失配门控”范式，直接启发 CHAIN-B3 向无 Critic 视觉流策略与零奖可逆快修跃迁。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-13",
+      "id": "2610.12972",
+      "arxiv_id": "2610.12972",
+      "year": 2026,
+      "published": "2026-10-09",
+      "venue": "Humanoids 2026 (Accepted)",
+      "category": "humanoids_2026",
+      "subtopic": "Unknown-Payload Whole-Body Adaptive MPC",
+      "title": "Adaptive Whole-Body MPC with Optimal Posture Planning for Humanoid Robots under Unknown Payloads",
+      "authors": [
+        "Manh Cuong Nguyen",
+        "Duc Cuong Vu",
+        "Viet Anh Vu",
+        "Duc Tuan Pham",
+        "Toan Nguyen",
+        "Minh Hiep Phung",
+        "Ngo Anh Vien",
+        "Minh Nhat Vu"
+      ],
+      "url": "https://arxiv.org/abs/2610.12972",
+      "arxiv_comment_verified": "Accepted for presentation at the 25th IEEE RAS International Conference on Humanoid Robots (Humanoids2026)",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "融合质心 MPC、面向未知负载失配的自适应支腿补偿力矩控制与三阶积分最优姿态规划器，显著降低未知变负载搬运与姿态切换时的跟踪退化与倾覆风险。",
+      "physical_failure_conditions": "自适应补偿规则手工设计，对高频非光滑碰撞与双臂相对扭转内力耦合建模不足。",
+      "algorithmic_insight": "揭示未知负载不仅改变静力重力前馈，更通过闭链动力学耦合改变整机等效刚度与平衡边界。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-14",
+      "id": "2611.33828",
+      "arxiv_id": "2611.33828",
+      "year": 2026,
+      "published": "2026-11-25",
+      "venue": "Humanoids 2026 (Accepted)",
+      "category": "humanoids_2026",
+      "subtopic": "Whole-Body Multi-Contact Heavy-Box Transport",
+      "title": "Learning a Whole-Body Pivot-Walking Gait for Heavy-Box Transport with a Humanoid",
+      "authors": [
+        "Rikuto Hidaka",
+        "Tsung-Yuan Chen",
+        "Kento Kawaharazuka"
+      ],
+      "url": "https://arxiv.org/abs/2611.33828",
+      "arxiv_comment_verified": "Accepted to IEEE-RAS Humanoids 2026. 8 pages, 7 figures, 3 tables. Project page: https://uni963.github.io/pivot-walking/ Video: https://youtu.be/8lKDYrlzyZ4",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "单一 RL 策略联合协调迈步、平衡与双臂重箱交替枢轴搬运；真机无物体位姿时改为周期时钟驱动，5/5 次搬运超 1m，但全部因累积偏移触发底盘倾角安全急停结束。",
+      "physical_failure_conditions": "真机缺乏物体状态反馈时，开环周期时钟取代真实接触进度导致相位滑移累积，必然触碰安全稳定边界。",
+      "algorithmic_insight": "极具价值的真机反面铁证：多接触操作不能靠开环时间表硬推，必须利用本体跟踪残差/接触状态闭环调制相位与柔顺度。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-15",
+      "id": "2510.17150",
+      "arxiv_id": "2510.17150",
+      "year": 2026,
+      "published": "2025-10-20",
+      "venue": "Humanoids 2026 (Accepted)",
+      "category": "humanoids_2026",
+      "subtopic": "Self-Improving Variable Impedance Control",
+      "title": "OmniVIC: A Self-Improving Variable Impedance Controller with Vision-Language In-Context Learning for Safe Robotic Manipulation",
+      "authors": [
+        "Heng Zhang",
+        "Wei-Hsing Huang",
+        "Gokhan Solak",
+        "Arash Ajoudani"
+      ],
+      "url": "https://arxiv.org/abs/2510.17150",
+      "arxiv_comment_verified": "Accepted by IEEE Humanoids 2026",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "以 RAG 记忆库 + VLM 上下文推理依据图像和语言语义生成任务级变阻抗参数，并由实时 F/T 反馈兜底限力，跨场景接触操作平均成功率从 27% 提升至 61.4% 且显著减少过力违规。",
+      "physical_failure_conditions": "VLM 推理秒级延迟无法实现毫秒级高频刚度切换，且高度依赖实时腕部 F/T 传感器保底。",
+      "algorithmic_insight": "语义高层定任务意图与毫秒低层闭环定瞬时刚度必须在时间尺度上彻底解耦。"
+    },
+    {
+      "batch_entry_id": "BATCH-B-16",
+      "id": "2611.12409",
+      "arxiv_id": "2611.12409",
+      "year": 2026,
+      "published": "2026-11-09",
+      "venue": "Humanoids 2026 (Accepted)",
+      "category": "humanoids_2026",
+      "subtopic": "Execution-Aware Language-Conditioned Bimanual Planning",
+      "title": "Bridging Task Planning and Execution for Language-Conditioned Bimanual Manipulation",
+      "authors": [
+        "Emanuele Cuzzocrea",
+        "Giuseppina Iannotti",
+        "Luca Rossini",
+        "Arturo Laurenzi",
+        "Nikos Tsagarakis"
+      ],
+      "url": "https://arxiv.org/abs/2611.12409",
+      "arxiv_comment_verified": "8 pages, 6 figures. Accepted at the 2026 IEEE-RAS International Conference on Humanoid Robots (Humanoids 2026). Equal contribution by the first two authors",
+      "verification_status": "verified_arxiv_official_api",
+      "tldr": "面向杂乱环境双臂人形（CENTAURO）的执行感知零样本 VLM 规划框架：将语义关系与运动学可执行约束编码进结构化场景表征，并借分层校验器按执行历史局部恢复，减少全量重规划。",
+      "physical_failure_conditions": "并行双臂调度停留在离散子技能前后置条件层，无法处理连续协同接触期间两臂底层微米级力/位耦合失调。",
+      "algorithmic_insight": "高层执行感知调度与低层连续闭链物理协同形成清晰分工，凸显连续双臂接触控制残差的不可替代性。"
+    }
+  ],
+  "candidate_ideas": [
+    {
+      "idea_id": "CHAIN-B1",
+      "codename": "COOP-REL-COMPLIANCE",
+      "title_en": "Decoupled Absolute-Relative Compliance Residual Learning for Contact-Rich Bimanual Manipulation",
+      "title_zh": "双臂绝对-相对协同流形解耦与无外力传感器认证柔顺残差学习",
+      "recommended_venues": {
+        "primary": "RSS 2027 (8-page double-blind; original physical manifold decoupling & certified compliant residual mechanism)",
+        "secondary": "IROS 2027 (IEEE 6-8 pages + 1-3 min dual-arm closed-chain force/insertion comparison video)"
+      },
+      "compute_tier": "Tier-1: 45 min L40S 48GB FP32 falsification | Tier-2: 2-4 h L40S FP32 3-seed training (<250K trainable params; FALS-31 compliant)",
+      "source_papers": [
+        "2505.13667",
+        "2511.16330",
+        "2603.08541",
+        "2603.10306",
+        "2607.12275",
+        "2611.33828"
+      ],
+      "novelty_check": {
+        "status": "YELLOW-GREEN",
+        "de_embodied_q1_q4_neighbors": [
+          "Classic CTS control (Caccavale & Uchiyama; Loew 2025; Adorno 2025-2026): fixed static impedance without visuomotor learning",
+          "Single-arm SPD compliance (C-GMS 2511.16330; FORTE; CoTaP): single-arm or DMP-bound, not dual-arm internal wrench residual",
+          "Dual-arm VIC RL (Da-Vil ICRA 2025, 2410.19712): from-scratch state RL with force sensing, not frozen visuomotor action-chunk + sensorless relative residual + SPD decoupling"
+        ],
+        "p_accept_search_peers_0token": {
+          "RSS_2026_top3": [
+            {
+              "rank": 1,
+              "sim": 0.223,
+              "title": "One-Shot Real-World Demonstration Synthesis for Scalable Bimanual Manipulation"
+            },
+            {
+              "rank": 2,
+              "sim": 0.202,
+              "title": "Force Policy: Learning Hybrid Force-Position Control Policy under Interaction Frame for Contact-Rich Manipulation"
+            },
+            {
+              "rank": 3,
+              "sim": 0.1904,
+              "title": "Stabilizing 3D Continuum-Arm Rollouts via Equilibrium Anchoring and Feature-Lifted Residual Learning"
+            }
+          ],
+          "IROS_2025_top2": [
+            {
+              "rank": 1,
+              "sim": 0.2543,
+              "title": "ManiDP: Manipulability-Aware Diffusion Policy for Posture-Dependent Bimanual Manipulation"
+            },
+            {
+              "rank": 2,
+              "sim": 0.2254,
+              "title": "ManiGaussian++: General Robotic Bimanual Manipulation with Hierarchical Gaussian World Model"
+            }
+          ],
+          "ICRA_2025_top3": [
+            {
+              "rank": 1,
+              "sim": 0.2404,
+              "title": "ForceMimic: Force-Centric Imitation Learning with Force-Motion Capture System for Contact-Rich Manipulation"
+            },
+            {
+              "rank": 2,
+              "sim": 0.2286,
+              "title": "Adaptive Compliance Policy: Learning Approximate Compliance for Diffusion Guided Control"
+            },
+            {
+              "rank": 7,
+              "sim": 0.1193,
+              "title": "Da-Vil: Adaptive Dual-Arm Manipulation with Reinforcement Learning and Variable Impedance Control"
+            }
+          ]
+        },
+        "delta_boundary": "不宣称首创绝对-相对坐标或 SPD 阻抗；聚焦在零外接 F/T 传感器的冻结视觉双臂动作块策略之上，用双臂本体跟踪残差差分驱动 <250K 认证相对柔顺残差头（绝对高刚度 × 相对 SPD 动态柔顺），在多阶段夹紧-对准-插装任务中同时击败静态最优 CTS 阻抗与非结构化 ResiP。"
+      },
+      "trivial_and_steelman_baselines": [
+        "Frozen-Base-Bimanual (DP / ACT / pi0.5)",
+        "Classic-LowPD-Global (经典控制全局降 PD 刚度)",
+        "Classic-Static-CTS-Impedance (经典控制静态绝对高刚度+相对低刚度 3 档调参最优钢人)",
+        "Veto1-LiveEMA-h3 (3 行 Live-EMA 平滑 + 高频重规划 h=3, FALS-25)",
+        "Unstructured-ResiP (同参数量无绝对-相对分解与无 SPD 认证全空间残差 RL, FALS-14)"
+      ],
+      "target_3d_benchmarks": [
+        "RoboTwin 2.0 Hard (dual_bottles_pick_hard, blocks_stack_hard, handover_block; 25%-75% 分辨区)",
+        "RoboMimic 3D Transport (零特权视觉+本体输入; 严格禁用 RoboDojo)"
+      ],
+      "honest_expected_net_gain": "+6 ~ +14 pp Task-SR & Safe-SR over best baseline (no 12%->92% mirage)",
+      "tier1_45min_falsification_plan": "10m 现象验尸（64 局独立初始态核实双臂挤压/相对脱手占失败 >=25% 且静态 CTS 未饱和）+ 35m L40S FP32 低维认证残差实训对比全部 5 路基线（n=64 独立 CRN）；若相对 max(Base, Static-CTS, LiveEMA+h3, ResiP) 净增益 < +5.0 pp (McNemar p>=0.05) 或峰值内力恶化，立刻止损。",
+      "cold_water_four_questions_prefill": {
+        "Q1_net_gain_target": "相对 max(Frozen-Base, Classic-Static-CTS, LiveEMA+h3, ResiP) 净增 +6 ~ +14 pp（止损线 +5.0 pp）",
+        "Q2_headroom_and_per_backbone": "严格在 25%-75% 黄金分辨区（RoboTwin 2.0 Hard & RoboMimic Transport），按 DP-Bimanual 与 ACT/pi0.5 分别报 n/W-L/Holm-p/95% CI",
+        "Q3_expected_where_it_fails": "① 自由空间非耦合双臂任务（预期 ~0 pp，仅作非劣效护栏）；② 视觉漏抓未建立闭链阶段；③ 大变形软体布料/绳索（刚体位置残差不可观）",
+        "Q4_min_slice_stats": "单切片 n >= 64 独立初始态，3 seeds，W + L >= 10，Task-Clustered Bootstrap 95% CI"
+      }
+    },
+    {
+      "idea_id": "CHAIN-B2",
+      "codename": "CONTACT-SMITH-DELAY",
+      "title_en": "Contact-Aware Latent Smith Predictor and Online Delay-Actuator Adaptation for Asynchronous Visuomotor Control",
+      "title_zh": "接触突变感知潜空间史密斯预估与在线延迟-执行器滞后辨识残差控制",
+      "recommended_venues": {
+        "primary": "IROS 2027 (IEEE 6-8 pages + 1-3 min variable-latency & actuator-lag closed-loop video)",
+        "secondary": "RSS 2027 (nonsmooth contact Smith extrapolation failure analysis & latent system ID closed loop)"
+      },
+      "compute_tier": "Tier-1: 45 min L40S 48GB FP32 falsification | Tier-2: 2-5 h L40S FP32 3-seed training (<600K trainable params; FALS-31 compliant)",
+      "source_papers": [
+        "2603.01953",
+        "2607.29482",
+        "2603.10306",
+        "2609.21818",
+        "2610.17298"
+      ],
+      "novelty_check": {
+        "status": "YELLOW-GREEN",
+        "de_embodied_q1_q4_neighbors": [
+          "A2C2 (OpenReview): black-box time-step action-chunk correction head without nonsmooth contact forward predictor or actuator lag ID",
+          "Delay Randomization (2610.32277): blind delay randomization incurring conservatism tax at low latency",
+          "DCDP (ICRA'26, 2603.01953): dynamic target visual fusion without variable latency & actuator lag coupling",
+          "Avoided collisions: 2610.14997 / 2612.10747 (zero-VJP async chunk stitching) & FALS-33 VLA-02"
+        ],
+        "p_accept_search_peers_0token": {
+          "RSS_2026_top3": [
+            {
+              "rank": 1,
+              "sim": 0.1966,
+              "title": "Distributionally Robust Control via Stein Variational Inference for Contact-rich Manipulation"
+            },
+            {
+              "rank": 2,
+              "sim": 0.1547,
+              "title": "CoRAL: Contact-Rich Adaptive LLM-based Control for Robotic Manipulation"
+            },
+            {
+              "rank": 4,
+              "sim": 0.1476,
+              "title": "CoCo-InEKF: State Estimation with Learned Contact Covariances in Dynamic, Contact-Rich Scenarios"
+            }
+          ],
+          "IROS_2025_top2": [
+            {
+              "rank": 1,
+              "sim": 0.1405,
+              "title": "Adaptive Model-Based Control of Quadrupeds via Online System Identification using Kalman Filter"
+            },
+            {
+              "rank": 7,
+              "sim": 0.0899,
+              "title": "Impact of Temporal Delay on Radar-Inertial Odometry"
+            }
+          ],
+          "ICRA_2025_top3": [
+            {
+              "rank": 1,
+              "sim": 0.1497,
+              "title": "ForceMimic: Force-Centric Imitation Learning with Force-Motion Capture System for Contact-Rich Manipulation"
+            },
+            {
+              "rank": 3,
+              "sim": 0.1397,
+              "title": "Physically-Consistent Parameter Identification of Robots in Contact"
+            },
+            {
+              "rank": 5,
+              "sim": 0.1215,
+              "title": "Cycloidal Quasi-Direct Drive Actuator Designs with Learning-Based Torque Estimation for Legged Robotics"
+            }
+          ]
+        },
+        "delta_boundary": "不宣称首创异步纠偏头或域随机化；严格量化经典线性 EKF/Smith Predictor 在刚体接触速度骤零处的穿墙外推发散误差，以 <600K 参数联合学习在线命令-本体延迟/执行器滞后隐辨识与接触感知潜状态前向预估，在变延迟+执行器滞后区击败 EKF Smith、盲 Delay DR、Live-EMA+h=3 与 A2C2 风格黑盒校正头，同时守住低延迟标称区零保守掉点。"
+      },
+      "trivial_and_steelman_baselines": [
+        "Vanilla-Async (冻结基座直面变延迟+执行器滞后)",
+        "Veto1-LiveEMA-h3 (3 行 Live-EMA 平滑 + 高频重规划 h=3, FALS-25)",
+        "Classic-Kinematic-EKF-Smith (经典线性化运动学 EKF 史密斯预估器钢人基线)",
+        "Blind-Delay-DR (无在线辨识的宽延迟域随机化, 2610.32277 同款)",
+        "A2C2-Style-Blackbox-Head (同参数量无在途队列史密斯预估与无执行器滞后隐辨识的黑盒修正头)"
+      ],
+      "target_3d_benchmarks": [
+        "ManiSkill3 (PegInsertionSide-v1, PlugCharger-v1, PickCube-Dynamic; 注入 40-160ms 变延迟 + 一阶执行器滞后/静摩擦)",
+        "MetaWorld-MT50 强接触/动态子集 (peg-insert-side, door-lock, button-press-topdown; 严禁 RoboDojo)"
+      ],
+      "honest_expected_net_gain": "+6 ~ +15 pp in high variable-latency + actuator-lag regime, <= 1.5 pp drop at nominal low latency",
+      "tier1_45min_falsification_plan": "15m 现象与穿墙诊断（n=64 独立局核实延迟+滞后令 Vanilla 跌 >=15 pp 且 EKF 接触区外推误差 >=3x 自由空间）+ 30m L40S FP32 接触感知预估残差实训（高低延迟双区 CRN 评测，失败超时 >70% 必补测 2x max_steps）；净增益 < +5.0 pp 或低延迟区掉点 >1.5 pp 立刻止损。",
+      "cold_water_four_questions_prefill": {
+        "Q1_net_gain_target": "高变延迟+执行器滞后区相对 max(EKF-Smith, Blind-DR, LiveEMA+h3, A2C2-Blackbox) 净增 +6 ~ +15 pp（止损线 +5.0 pp）",
+        "Q2_headroom_and_per_backbone": "25%-75% 黄金分辨区（ManiSkill3 & MetaWorld 接触/动态子集），按延迟档与骨干独立报 n/W-L/Holm-p/95% CI",
+        "Q3_expected_where_it_fails": "① 准静态慢速抓放任务（延迟不诱发相移振荡，仅作非劣效护栏）；② 极端延迟超过动作块长度 tau > H（信息断流）；③ 不可观测外部视觉突袭遮挡",
+        "Q4_min_slice_stats": "每延迟×执行器切片 n >= 64 独立局，3 seeds，超时 >70% 强制补测 2x max_steps"
+      }
+    },
+    {
+      "idea_id": "CHAIN-B3",
+      "codename": "PRE-DEPLOY-INV-GATE",
+      "title_en": "Pre-Deployment Dynamics Mismatch Gating and Invertible Low-Rank Actuator Adaptation for Pretrained Visuomotor Policies",
+      "title_zh": "无 Critic 预训练流策略的部署前共形动力学失配门控与可逆低秩执行器适配",
+      "recommended_venues": {
+        "primary": "RSS 2027 (pre-deployment Sim2Real safety verification + reward-free invertible actuator adaptation)",
+        "secondary": "ICML 2027 (architecture-agnostic conformal inverse-dynamics gating & diffeomorphic action-space adaptation theory) / IROS 2027"
+      },
+      "compute_tier": "Tier-1: 45 min L40S 48GB FP32 falsification | Tier-2: 2-4 h L40S FP32 multi-axis & multi-backbone suite (<150K adapter params; FALS-31 compliant)",
+      "source_papers": [
+        "2507.06111",
+        "2607.12275",
+        "2610.12972",
+        "2611.33828"
+      ],
+      "novelty_check": {
+        "status": "GREEN-YELLOW",
+        "de_embodied_q1_q4_neighbors": [
+          "SG-SR (Humanoids'26, 2507.06111): requires RL critic ensemble and only gates without adapting from the probe rollouts",
+          "PEA (2611.28308): free-space single-axis probing only, blind to coupled payload-friction-contact shifts",
+          "SAFECAST / SafeContract / Hide-and-Seek: runtime visual OOD monitors requiring risky policy rollout first",
+          "Warp RL (2025/2026): invertible action transform for online reward-driven RL, not reward-free pre-deployment inverse-dynamics alignment"
+        ],
+        "p_accept_search_peers_0token": {
+          "RSS_2026_top3": [
+            {
+              "rank": 1,
+              "sim": 0.195,
+              "title": "TouchGuide: Inference-Time Steering of Visuomotor Policies via Touch Guidance"
+            },
+            {
+              "rank": 2,
+              "sim": 0.1789,
+              "title": "Memory Retrieval in Visuomotor Policies for Long-Horizon Robot Control"
+            },
+            {
+              "rank": 7,
+              "sim": 0.0866,
+              "title": "asRoBallet: Closing the Sim2Real Gap via Friction-Aware Reinforcement Learning for Underactuated Spherical Dynamics"
+            }
+          ],
+          "IROS_2025_top2": [
+            {
+              "rank": 1,
+              "sim": 0.112,
+              "title": "LoL-NMPC: Low-Level Dynamics Integration in Nonlinear Model Predictive Control for Unmanned Aerial Vehicles"
+            },
+            {
+              "rank": 6,
+              "sim": 0.081,
+              "title": "SHIELD: Safety on Humanoids via CBFs In Expectation on Learned Dynamics"
+            }
+          ],
+          "ICRA_2025_top2": [
+            {
+              "rank": 1,
+              "sim": 0.1213,
+              "title": "Learning Coordinated Bimanual Manipulation Policies Using State Diffusion and Inverse Dynamics Models"
+            },
+            {
+              "rank": 8,
+              "sim": 0.0733,
+              "title": "Extended Friction Models for the Physics Simulation of Servo Actuators"
+            }
+          ],
+          "ICML_2026_top3": [
+            {
+              "rank": 1,
+              "sim": 0.3699,
+              "title": "Adaptive Utilization of Low-Rank Adaptation via Conditioned Gating (pure LLM/ViT, 0 robotics overlap)"
+            },
+            {
+              "rank": 4,
+              "sim": 0.2619,
+              "title": "Bayesian-LoRA: Probabilistic Low-Rank Adaptation of Large Language Models"
+            },
+            {
+              "rank": 8,
+              "sim": 0.2304,
+              "title": "FlexRank: Nested Low-Rank Knowledge Decomposition for Adaptive Model Deployment"
+            }
+          ]
+        },
+        "delta_boundary": "正面引用 SG-SR、PEA、SAFECAST、Warp RL 与 Flatness-Preserving Residual；核心增量在于针对无 Critic 的黑盒预训练扩散/流策略，仅用 5-10 条目标环境低速无奖安全轨迹完成：① 通过 G27 零效应负对照校验的逆动力学共形部署前风险门控；② 触发失配时基于同一批无奖轨迹 10 分钟拟合 <150K 保可逆动作空间执行器适配器，无需重训仿真 DR 或真机奖励试跑。"
+      },
+      "trivial_and_steelman_baselines": [
+        "G27-Null-Synthetic-Check (2 分钟零效应合成负对照防循环门控)",
+        "PEA-SingleAxis-Probe (开局自由空间单轴增益辨识基线, 2611.28308)",
+        "Classic-Global-Gain-Offset (6 行经典最小二乘全局常数增益+重力偏置标定——最强经典钢人)",
+        "Additive-Residual-MLP (普通非可逆加法残差微调)",
+        "Target-BC-LoRA (拿同样 10 条低速无奖非最优轨迹直接 LoRA 模仿微调)",
+        "Frozen-Base-Unadapted (未适配预训练基座)"
+      ],
+      "target_3d_benchmarks": [
+        "ManiSkill3 (PegInsertionSide-v1, PushCube-v1, StackCube-v1; 16 组负载/摩擦/PD刚度/静摩擦偏移网格)",
+        "MetaWorld-MT50 & RoboMimic Square (零特权本体+视觉; 严禁 RoboDojo)"
+      ],
+      "honest_expected_net_gain": "Gate Spearman rho >= 0.70 across N>=12 non-degenerate shift configs; Adapter +6 ~ +14 pp over best baseline with <= 1.0 pp nominal drop",
+      "tier1_45min_falsification_plan": "10m G27 零效应负对照（确认同分布 FWER<=alpha）+ 16 组真实偏移门控秩相关检验（剔除 SR=0% 后需 rho>=0.70 且击败 PEA）+ 35m L40S FP32 10 条无奖轨迹可逆适配训练与 n=64 独立 CRN 闭环；门控 rho<0.65 或适配净增 < +5.0 pp 立刻止损。",
+      "cold_water_four_questions_prefill": {
+        "Q1_net_gain_target": "门控显著击败 PEA/Raw-Drift；适配相对 max(Frozen-Base, Classic-Global-Gain-Offset, Additive-Residual, Target-BC-LoRA) 净增 +6 ~ +14 pp（止损线 +5.0 pp）",
+        "Q2_headroom_and_per_backbone": "25%-75% 黄金分辨区多轴物理偏移套件（ManiSkill3/MetaWorld/RoboMimic），每个偏移轴与骨干独立报告，绝不与饱和套件混池",
+        "Q3_expected_where_it_fails": "① 纯视觉外观/光照/新物体 OOD（非动力学失配，明确不纳入宣称）；② 超过执行器物理最大力矩饱和极限的重载；③ 0 条目标环境安全遥操作冷启动",
+        "Q4_min_slice_stats": "门控 N >= 12 非退化偏移配置点（去崩溃点后复核）；闭环每偏移轴 n >= 64 独立局，3 seeds"
+      }
+    }
+  ]
+}

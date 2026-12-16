@@ -1,14 +1,15 @@
 # 全仓已淘汰/证伪课题实时避坑总表（Auto-Synced Eliminated Tombstones Digest · v4.2）
 
-> **自动同步时间戳**：`2026-12-16 13:30 CST` | **总淘汰数（`L0`）**：`114`（其中去 VLA 新战线 **`NV*/RSS*/IROS*` = `57`**，早期历史批次 = `57`）
+> **自动同步时间戳**：`2026-12-16 13:39 CST` | **总淘汰数（`L0`）**：`115`（其中去 VLA 新战线 **`NV*/RSS*/IROS*` = `58`**，早期历史批次 = `57`）
 > **强制立项铁律**：任何新 Idea 探索、Stage-0a 探针设计与初审把关前，**必须先运行 `python -X utf8 scripts/ledger_cli.py lessons [--tag <赛道>] [--query <关键词>]` 检索本表**，确认未重复任何已死切口，且已将击败前人的平凡钢人（如 3 行 `Cross-Coupled Sync PD`、恒定速度上限、撞前物理动量守恒、`Exact KKT`、`Blind-DR`、`GRU-PPO`、`DSAL+Hermite/LPF2`）纳入首轮 `Veto-1` 对照！
 
 ---
 
-## 一、去 VLA 现役赛道最新实测淘汰墓碑（`57` 项 · 按最新止损倒序，严禁撞碑！）
+## 一、去 VLA 现役赛道最新实测淘汰墓碑（`58` 项 · 按最新止损倒序，严禁撞碑！）
 
 | ID | 主赛道 | 死因代码 | 淘汰方案简称 | 实测死因铁证与击败它的钢人 / 物理反例 |
 |---|---|---|---|---|
+| `NV7-03` | `eval_safety` | `VETO4_NO_VANILLA_GAIN` | SRP-FQE (Sensitivity-Calibrated Residual-Pushf | GATE0_G27_FAILED: 2D Hopper-v5 mislabeled as 3D + G27 zero-shift FQE collapsed (Ours rho=-0.085 vs MB_OPE +0.438); STOP_NOTE.md archived |
 | `NV7-02` | `contact_ctrl` | `GATE0_FLOOR_DEADZONE` | QBR-RL (Policy-Conditioned Asymmetric Return-T | Stage-0a(P180, robosuite 1.4.1 7-DoF Panda Lift OSC_POSE, table_xy=0.36m, FP32, 60k步/臂)触发双止损: (1) A0_Oracle_Episodic_SAC 60k步(18.6m)评测SR仅20k:15%->40k:20%->60k:5%, 远低于>=60%可解门槛; (2) A1_Naive仅... |
 | `NV1-60` | `contact_ctrl` | `VETO4_NO_VANILLA_GAIN` | Contact-Gated Anisotropic Friction Innovation  | GATE0_FLOOR_DEADZONE + VETO1_TRIVIAL_BEATEN: Pusher-v5 7-DoF torque space under-converged at 80k (O0=8.3%, O1=3.3%, B1=1.7% on T4); 0-GPU Veto-1 audit on MetaWorld push-v3 (m=0.75kg, locked ... |
 | `NV5-12` | `contact_ctrl` | `VETO4_NO_VANILLA_GAIN` | UBB-Tow: Beyond-Workspace Blind Elastic Tether | Early Auditor MIRAGE_DETECTED: contype=0 Python xfrc_applied 2-DoF toy physics, handicapped RLS/SingleInt/NoVisco baselines, privileged ft_delay_steps readout, missing 3-line two-stage algeb... |

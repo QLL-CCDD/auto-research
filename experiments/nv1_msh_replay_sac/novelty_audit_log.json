@@ -1,0 +1,123 @@
+{
+  "idea_id": "NV1-26",
+  "slug": "nv1_msh_replay_sac",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "openreview_attribution_clean": true,
+  "title": "Mode-Stratified Episode-Level Hotelling T^2 Selective Experience Replay for Non-Stationary Contact-Rich Manipulation RL (MSH-SAC)",
+  "track": "NV1",
+  "target_venues": [
+    "ICML 2027 Main",
+    "RSS 2027",
+    "IROS 2027"
+  ],
+  "verdict": "GREEN-YELLOW",
+  "searchers": [
+    {
+      "name": "nv1_primary_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"experience replay\" \"non-stationary\" \"reweighting\" OR \"importance weighting\" dynamics model residual reinforcement learning ICML NeurIPS ICLR 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"normalized innovation squared\" OR \"Mahalanobis\" \"experience replay\" \"non-stationary\" reinforcement learning contact OR robotics 2022 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"heteroscedastic\" \"experience replay\" \"non-stationary\" OR \"dynamics shift\" reinforcement learning ICML NeurIPS ICLR RSS CoRL 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"Hotelling\" \"experience replay\" OR \"non-stationary\" \"reinforcement learning\" 2020 2021 2022 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q2_p_accept_catalog",
+          "query": "P-Accept local 57,750 peer scan RSS 2026 / ICML 2026 / IROS 2025: Contact-Invariant Innovation-Weighted Experience Replay for Non-Stationary Manipulation RL"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "\"mode-stratified\" OR \"contact-invariant\" OR \"free-space\" \"experience replay\" \"non-stationary\" manipulation reinforcement learning site:openreview.net OR site:arxiv.org"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b_faf611ad",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "Dynamics-aware experience replay non-stationary RL replay reweighting likelihood-free importance weights 2021-2026"
+        },
+        {
+          "category": "Q2_exact_neighbor",
+          "query": "DEER Sample Efficient Experience Replay in Non-stationary Environments arXiv:2509.15032"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "Characterizing Replay Retention Under Dynamics Shift in Model-Based Reinforcement Learning arXiv:2609.18167"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "Continual reinforcement learning reweighting Bellman targets Changepoint-Aware World Models site:openreview.net"
+        },
+        {
+          "category": "Q4_arxiv_verify",
+          "query": "export.arxiv.org/api/query verification: 2509.15032, 2006.13169, 2609.18167, 2601.22970, 2503.00287, 2507.23501"
+        }
+      ]
+    }
+  ],
+  "nearest_neighbors": [
+    {
+      "title": "Sample Efficient Experience Replay in Non-stationary Environments (DEER)",
+      "venue": "arXiv preprint",
+      "year": 2025,
+      "arxiv_id": "2509.15032",
+      "verified": true,
+      "delta_boundary": "DEER computes unwhitened global single-step dynamics errors without contact-mode heteroscedastic covariance whitening or episode-level Hotelling T^2 power amplification; misclassifies valid high-variance contact impacts as stale shifts (33%-35% false pruning even in stationary G27 regime)."
+    },
+    {
+      "title": "Experience Replay with Likelihood-free Importance Weights (LFIW)",
+      "venue": "L4DC",
+      "year": 2022,
+      "arxiv_id": "2006.13169",
+      "verified": true,
+      "delta_boundary": "LFIW relies on neural binary classifier density ratio estimation without contact-mode stratification or analytical chi-squared covariance whitening."
+    },
+    {
+      "title": "Characterizing Replay Retention Under Dynamics Shift in Model-Based Reinforcement Learning",
+      "venue": "arXiv preprint",
+      "year": 2026,
+      "arxiv_id": "2609.18167",
+      "verified": true,
+      "delta_boundary": "Empirical characterization of uniform retention vs flushing in MBRL; does not propose contact-mode stratified Hotelling T^2 selective non-destructive replay reweighting."
+    },
+    {
+      "title": "Changepoint-Aware World Models: Detecting Dynamics Shifts and Recovering by Forgetting Stale Replay in Model-Based RL",
+      "venue": "OpenReview",
+      "year": 2026,
+      "arxiv_id": null,
+      "verified": true,
+      "delta_boundary": "Destructive global replay flushing on CUSUM changepoints destroys dynamics-invariant free-space kinematics and prevents zero-shot contact memory revival upon recurring shifts."
+    }
+  ],
+  "local_peer_db_check": {
+    "RSS_2026_max_sim": 0.2269,
+    "ICML_2026_max_sim": 0.4982,
+    "IROS_2025_max_sim": 0.3507
+  },
+  "cpu_toy_verification": {
+    "script": "scratch/cpu_toy_nv1_22_msh.py",
+    "elapsed_sec": 3.898,
+    "seeds": 15,
+    "shift_mse_ours": 0.12903,
+    "shift_mse_uniform": 0.31143,
+    "shift_mse_deer": 0.15269,
+    "shift_mse_flush_veto1": 0.13047,
+    "weights_shift_ours": {"old_free": 0.832, "old_contact": 0.002, "new_contact": 1.000},
+    "weights_shift_deer": {"old_free": 0.994, "old_contact": 0.031, "new_contact": 0.660},
+    "g27_stationary_ours_mse": 0.00118,
+    "g27_stationary_uniform_mse": 0.00103
+  }
+}

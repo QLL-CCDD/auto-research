@@ -1,0 +1,157 @@
+{
+  "idea_id": "NV5-06",
+  "title": "Stance-Gated Electro-Thermal Decoupling and Proactive Load-Shifting under Hidden Internal Thermal-Conductance Degradation in Legged Locomotion",
+  "target_venues": ["RSS 2027", "IROS 2027"],
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "audited_at": "2026-12-14T22:32:00+08:00",
+  "last_search_date": "2026-12-14",
+  "verdict": "YELLOW",
+  "openreview_attribution_clean": true,
+  "g36_verify_ids_passed": true,
+  "searchers": [
+    {
+      "id": "99a29c09-0a05-4d50-9a21-48fe1936448a",
+      "role": "NV5_06_Q1_Q2_motor_thermal_and_fault_tolerant_rl",
+      "model": "inherit",
+      "queries_covered": ["Q1_de_embodied", "Q2_model_module"],
+      "queries": [
+        "sensorless stator winding temperature estimation PMSM BLDC resistance",
+        "lumped parameter thermal network impaired cooling thermal resistance fault",
+        "thermal aware legged locomotion reinforcement learning quadruped",
+        "actuator overheating torque derating quadruped thermal recovery",
+        "joint health aware reinforcement learning actuator degradation",
+        "contrastive forward prediction fault tolerant legged robots CoRL"
+      ]
+    },
+    {
+      "id": "dfd49058-061e-4296-9cea-a96278350e90",
+      "role": "NV5_06_Q3_Q4_recent_paraphrase_and_openreview",
+      "model": "inherit",
+      "queries_covered": ["Q3_headline_paraphrase", "Q4_openreview"],
+      "queries": [
+        "temperature-limited battery-limited legged locomotion quadruped",
+        "motor thermal safety quadrupedal locomotion residual policy",
+        "estimating unobserved winding temperatures humanoid locomotion",
+        "site:openreview.net quadruped actuator degradation fault-tolerant locomotion",
+        "site:openreview.net history-aware flow policy torque-degraded quadruped",
+        "online motor winding temperature estimation thermal fault robotics"
+      ]
+    }
+  ],
+  "prefetched_candidates_path": "C:/Users/33539/.gemini/antigravity/brain/ed515283-bc10-4173-b119-17c0e91fdf45/scratch/nv5_06_novelty/novelty_prefetched_candidates.json",
+  "hits": [
+    {
+      "id": "arXiv:2611.22231",
+      "exact_title": "From Temperature-Limited to Battery-Limited Legged Locomotion",
+      "venue_year": "arXiv 2026-11",
+      "verified_g36": true,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Optimizes symmetric steady-state thermal asymptotes without online temperature feedback, assuming fixed symmetric nominal thermal resistances; blind to asymmetric hidden R_wc degradation on individual actuators."
+    },
+    {
+      "id": "arXiv:2605.27046",
+      "exact_title": "Learning to Balance Motor Thermal Safety and Quadrupedal Locomotion Performance with Residual Policy",
+      "venue_year": "arXiv 2026-05",
+      "verified_g36": true,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Uses nominal whole-body thermal model / housing temperatures to condition a residual policy; under hidden R_wc degradation (3.5-6x), trapped winding heat causes housing NTC to read artificially COOLER, misleading case-temp policies to overload the failing leg."
+    },
+    {
+      "id": "arXiv:2603.01631",
+      "exact_title": "Learning Thermal-Aware Locomotion Policies for an Electrically-Actuated Quadruped Robot",
+      "venue_year": "arXiv 2026-03",
+      "verified_g36": true,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Feeds nominal motor temperature observations and thermal penalties to RL without modeling winding-to-case conductance degradation or stance-gated electrical resistance decoupling."
+    },
+    {
+      "id": "CVPRW-EmbodiedAI-2026:Song",
+      "exact_title": "Towards Thermal-Aware Humanoid Locomotion: Estimating Unobserved Winding Temperatures",
+      "venue_year": "CVPR 2026 Embodied AI Workshop",
+      "verified_g36": false,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Estimates unobserved winding temperature from quantized housing temperature via a fixed-parameter 2nd-order LPTN (resistance used only offline for ground truth); unobservable under unknown 3.5-6x R_wc degradation and lacks closed-loop proactive multi-leg load shifting."
+    },
+    {
+      "id": "arXiv:2610.41348",
+      "exact_title": "Joint-Health-Aware Reinforcement Learning for Robust Robot Control Under Actuator Degradation",
+      "venue_year": "arXiv 2026-10",
+      "verified_g36": true,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Reactive post-fault adaptation via HealthNet from kinematic/torque mismatch residuals; before an irreversible thermal-magnetic derating cliff trips, mechanical torque tracking appears nominal so reactive detectors trigger too late."
+    },
+    {
+      "id": "DOI:10.1109/TIA.2008.2002208",
+      "exact_title": "A Sensorless Adaptive Stator Winding Temperature Estimator for Mains-Fed Induction Machines With Continuous-Operation Periodic Duty Cycles",
+      "venue_year": "IEEE TIA 2008",
+      "verified_g36": false,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Foundational hybrid resistance + LPTN thermal estimator for mains-fed industrial induction motors; lacks QDD PMSM magnet demagnetization coupling, passive stance-phase gating, and multi-leg closed-loop load redistribution."
+    },
+    {
+      "id": "DOI:10.1109/TIE.2010.2054055",
+      "exact_title": "Online Multiparameter Estimation of Nonsalient-Pole PM Synchronous Machines With Temperature Variation Tracking",
+      "venue_year": "IEEE TIE 2011",
+      "verified_g36": false,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Requires active negative i_d current pulse injection to resolve R_s / psi_f rank deficiency; NV5-06 exploits passive high-current low-speed stance contact windows in legged gaits (zero active injection) coupled with case heat-flux residuals."
+    },
+    {
+      "id": "OpenReview:0v4s00VQIr",
+      "exact_title": "HAFT: History-Aware Flow Policy for Torque-Degraded Quadrupedal Locomotion",
+      "venue_year": "ICLR 2027 Submission (OpenReview)",
+      "verified_g36": false,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Post-fault history-based torque degradation adaptation without electro-thermal observability or proactive pre-cliff prevention."
+    },
+    {
+      "id": "OpenReview:JwpvRd730L",
+      "exact_title": "Damage-Aware Quadruped Locomotion: Zero-Shot Adaptation to Motor Failures via Pain-Inspired Reinforcement Learning",
+      "venue_year": "CoRL 2026 Poster",
+      "verified_g36": false,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Reactive post-failure adaptation to motor weakening/locking; no thermal dynamics or hidden conductance deception."
+    },
+    {
+      "id": "PMLR:v305:fu25a",
+      "exact_title": "Contrastive Forward Prediction Reinforcement Learning for Adaptive Fault-Tolerant Legged Robots",
+      "venue_year": "CoRL 2025",
+      "verified_g36": false,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Forward kinematics/dynamics prediction residual triggers only after torque drop occurs, not prior to irreversible thermal-magnetic derating."
+    },
+    {
+      "id": "arXiv:2606.25965",
+      "exact_title": "Mixture-of-Experts RL for Fault-Tolerant Legged Locomotion",
+      "venue_year": "arXiv 2026-06",
+      "verified_g36": true,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "MoE routing for discrete post-fault actuator failures without electro-thermal R_wc fault estimation."
+    },
+    {
+      "id": "arXiv:1902.00187",
+      "exact_title": "Thermal Recovery of Multi-Limbed Robots with Electric Actuators",
+      "venue_year": "IEEE RA-L 2019",
+      "verified_g36": true,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Quasi-static thermal IK recovery postures using nominal first-order thermal model; no dynamic gait load-shifting or hidden R_wc deception."
+    }
+  ],
+  "mandatory_reviewer_defenses_if_proceeding": [
+    "Explicitly model VSI inverter dead-time offset & magnet flux temperature drift psi_f(T_m) via stance-phase differential dv_q/di_q at low joint speed",
+    "Include Case-Temp Residual/Constrained RL (2605.27046 style), Asymptote-Thermal RL (2611.22231 style), Ungated Thermal EKF, and Blind-History GRU as mandatory steelmen"
+  ]
+}

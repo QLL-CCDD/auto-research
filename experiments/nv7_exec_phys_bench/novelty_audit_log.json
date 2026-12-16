@@ -1,0 +1,261 @@
+{
+  "schema_version": "4.2",
+  "idea_id": "NV7-01",
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-14",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "prefetched_candidates_file": "experiments/nv7_exec_phys_bench/novelty_prefetched_candidates.json",
+      "arxiv_ids_verified_count": 25,
+      "verdict_rationale": "2026 has dense concurrent work on executable physics simulation benchmarks and physics-verifier RLVR (PhysCodeBench 2604.23580, MooseBench 2605.09360, Pufibara/Modelica 2608.23653, PhysMent 2609.13152, WorldSolver 2610.08720, PhysEvolve 2610.34921, SimuGuard 2610.41857, What Does the Success Rate Hide 2612.02930, and OpenReview ICLR 2027 submission RoboPhys). None of them combines: (1) an empirically mined 6-cluster taxonomy of real agent-authored contact-rich robotics MJCF failures, (2) 1-to-1 paired within-item L1 declarative prediction -> L2 telemetry diagnosis -> L3 executable MJCF patch repair measuring P(L3_Fail | L1_Pass), (3) a four-gate deterministic FP64 MuJoCo verifier coupling physical invariants with fixed-controller solvability (SR>=90%) and adversarial false-positive rejection (FP=0%) plus a static sanitizer Veto-1 baseline that quantifies degenerate reward-hacking patches, and (4) Leave-One-Cluster-Out generalization auditing for MuJoCo-verifier RLVR.",
+      "searchers": [
+        {
+          "name": "independent_researcher_path1_embodied_sim_repair",
+          "model": "inherit",
+          "queries": [
+            "\"declarative\" \"executable\" (\"physics\" OR \"physical reasoning\" OR \"simulation\") LLM benchmark gap arxiv 2025 2026",
+            "\"PolyBridgeBench\" arxiv id \"Your Simulation Runs but Solves the Wrong Physics\" arxiv id",
+            "\"MJCF\" OR \"URDF\" LLM code generation debugging repair MuJoCo physics simulation benchmark",
+            "\"URDF\" OR \"MJCF\" LLM repair OR debug OR fix OR synthesis simulation physics benchmark arxiv 2024 2025 2026",
+            "\"PhysMent\" MuJoCo arxiv id title abstract 2026",
+            "\"PhysCodeBench\" \"2604.23580\" engines MuJoCo PyBullet Genesis Blender evaluation assertions",
+            "\"When the Simulator Fails, Not the Policy\" \"SimuGuard\" arxiv id 2026",
+            "\"SceneSmith\" OR \"OopsieVerse\" OR \"AutoControl Arena\" OR \"Bridging Language and Physics\" physics simulation benchmark 2025 2026",
+            "\"PhysBench\" \"ContPhy\" \"PhysReason\" \"PhysicsArena\" \"WorldModelBench\" \"NEWTON\" physical reasoning benchmark",
+            "\"RoboGen\" \"GenSim\" \"GenSim2\" \"Holodeck\" \"PHYRE\" arxiv robotics simulation generation benchmark",
+            "site:openreview.net MuJoCo OR MJCF OR URDF physics simulation repair benchmark verification RLVR GRPO",
+            "site:openreview.net \"PhysEvolve\" OR \"PhysCodeBench\" OR \"declarative\" \"executable\" physics simulation benchmark LLM"
+          ]
+        },
+        {
+          "name": "independent_researcher_path2_se_psychometrics_openreview",
+          "model": "inherit",
+          "queries": [
+            "\"executable\" physics simulation benchmark LLM \"MuJoCo\" OR \"Isaac\" OR \"PyBullet\" code debugging repair",
+            "\"PhysCode\" OR \"SimBench\" OR \"Physics-RLVR\" OR \"SciCode\" physics simulation code verifier RLVR LLM",
+            "\"SimBench\" PyChrono physics simulation LLM benchmark arxiv",
+            "\"Your Simulation Runs but Solves the Wrong Physics\" arxiv id",
+            "\"MuJoCo\" OR \"URDF\" OR \"Gazebo\" \"bug\" empirical study taxonomy ICSE FSE ASE ISSTA robotics simulation",
+            "\"ROBUST\" OR \"ROS\" OR \"Gazebo\" OR \"Sim\" robotics bugs empirical study taxonomy ICSE OR FSE OR ISSTA OR ASE arxiv",
+            "\"declarative\" \"procedural\" knowledge gap LLM evaluation benchmark arxiv 2024 2025 2026",
+            "\"Item Response Theory\" OR \"Differential Item Functioning\" OR \"Scale Linking\" LLM benchmark evaluation ICML ICLR NeurIPS 2025 2026 arxiv",
+            "site:openreview.net executable physics benchmark OR simulation debugging LLM OR MuJoCo XML generation 2025 2026",
+            "site:openreview.net \"RoboPhys\" OR \"PhysCodeBench\" OR \"PhysMent\" title venue reviews 2025 2026"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2604.23580",
+          "title": "PhysCodeBench: Benchmarking Physics-Aware Symbolic Simulation of 3D Scenes via Self-Corrective Multi-Agent Refinement",
+          "venue_year": "arXiv 2026 / OpenReview ICLR 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "PhysCodeBench evaluates from-scratch text-to-code generation of general 3D physical phenomena with conservation assertions, without robotics MJCF contact/inertia bug repair, without 1-to-1 paired L1->L2->L3 within-item gap measurement, without coupled downstream controller solvability (SR>=90%) and adversarial FP=0% anti-cheating gates, and without RLVR training."
+        },
+        {
+          "arxiv_id": "2609.13152",
+          "title": "PhysMent: An Interactive Approach For LLM Reasoning In Physics Problems",
+          "venue_year": "arXiv 2026 / ICML 2026 AI4MATH",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "PhysMent tests interactive MuJoCo tool use to answer classical textbook mechanics QA rather than repairing broken robotics manipulation MJCF assets/controllers; it lacks the 6 empirically mined robotics engineering failure clusters, coupled 4-gate patch verification, Veto-1 static sanitizer control, and RLVR."
+        },
+        {
+          "arxiv_id": "2610.34921",
+          "title": "PhysEvolve: Verifier-grounded Self-evolution for Physical Reasoning with Executable Worlds",
+          "venue_year": "arXiv 2026 / OpenReview ICLR 2027 under review",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "PhysEvolve uses physics-engine counterfactual rollouts with GRPO to improve VLM visual-causal VQA rather than executable MJCF asset/parameter debugging and repair; our work focuses on contact-rich robotics simulation repair with 4-gate functional-physical verification and Leave-One-Cluster-Out RLVR generalization."
+        },
+        {
+          "arxiv_id": "2610.41857",
+          "title": "When the Simulator Fails, Not the Policy: Auditing Contact Artifacts in Simulated Robot Benchmarks",
+          "venue_year": "arXiv 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "SimuGuard is a rule-based runtime auditor for low-level engine contact artifacts (e.g., PhysX triangle thresholds) across existing policy suites, not an LLM/agent paired L1/L2/L3 diagnostic and MJCF patch-repair benchmark across 6 modeling failure clusters."
+        },
+        {
+          "arxiv_id": "2605.09360",
+          "title": "Your Simulation Runs but Solves the Wrong Physics: Verifying What LLM-Generated Simulation Code Encodes",
+          "venue_year": "arXiv 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "MooseBench verifies continuous multiphysics PDE input files (MOOSE) for equation-intent fidelity; it does not cover rigid-body contact dynamics, robotic kinematics/actuators in MuJoCo MJCF, coupled controller solvability gates, or paired L1/L2/L3 telemetry repair."
+        },
+        {
+          "arxiv_id": "2608.23653",
+          "title": "Beyond Executable Models: The Pufibara Agent Harness and the Modelica Agent Workflow Benchmark for Physical System Modeling",
+          "venue_year": "arXiv 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Modelica Agent Workflow Benchmark targets 1D equation-based DAE modeling and agent-harness orchestration, whereas we target 3D contact-rich MuJoCo MJCF robotics failure diagnosis/repair with 4-gate controller-coupled verification and within-item declarative-to-executable gap quantification."
+        },
+        {
+          "arxiv_id": "2610.08720",
+          "title": "WorldSolver: Can LLM Agents Simulate the Physical Dynamics via Solver Generation?",
+          "venue_year": "arXiv 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "WorldSolver evaluates implementing numerical PDE/graphics solver algorithms from papers with visual fidelity checks, whereas we keep a fixed FP64 MuJoCo engine and benchmark repairing broken robotics simulation worlds under deterministic dynamics and controller gates."
+        },
+        {
+          "arxiv_id": "2612.02930",
+          "title": "What Does the Success Rate Hide? Auditing Open-Weight Code-as-Policy Benchmarks for Deployment",
+          "venue_year": "arXiv 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Audits high-level robot policy code (Code-as-Policy) rather than underlying physics simulation world definitions (MJCF geometry, inertia, friction cone, actuator dynamics, and predicate settle loopholes)."
+        },
+        {
+          "arxiv_id": "OpenReview:ICLR2027-46707",
+          "title": "RoboPhys: Beyond Outcomes, Toward Physically Correct Execution of LLM-Generated Robotic Programs",
+          "venue_year": "OpenReview ICLR 2027 under review",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "RoboPhys audits physical constraint violations in LLM-generated robot control trajectories; our target is orthogonal—diagnosing and patching broken robotics simulation environments (MJCF + predicates) evaluated by fixed reference controllers and adversarial anti-hack tests."
+        },
+        {
+          "arxiv_id": "2603.04124",
+          "title": "BeamPERL: Parameter-Efficient RL with Verifiable Rewards Specializes Compact LLMs for Structured Beam Mechanics Reasoning",
+          "venue_year": "arXiv 2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "BeamPERL studies 1D analytical beam statics RLVR and warns of topological template overfitting; we extend verifier-grounded RLVR to 3D MuJoCo MJCF repair and directly adopt Leave-One-Cluster-Out evaluation to test genuine physical generalization vs memorization."
+        },
+        {
+          "arxiv_id": "2602.09153",
+          "title": "SceneSmith: Agentic Generation of Simulation-Ready Indoor Scenes",
+          "venue_year": "ICML 2026 Spotlight",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Forward multi-agent indoor scene generation pipeline rather than paired L1/L2/L3 physics-bug diagnosis and minimal MJCF repair benchmark."
+        },
+        {
+          "arxiv_id": "2606.31993",
+          "title": "OopsieVerse: A Safety Benchmark with Damage-Aware Simulation for Robot Manipulation",
+          "venue_year": "RSS 2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Evaluates manipulation policies for physical damage safety inside fixed valid simulators rather than evaluating LLMs on debugging broken physics environments."
+        },
+        {
+          "arxiv_id": "2609.21493",
+          "title": "PolyBridgeBench: Benchmarking Multimodal LLMs for Physics-Grounded Bridge Design",
+          "venue_year": "arXiv 2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "2D static bridge-truss game design without 3D robotics contact dynamics, telemetry diagnosis, or controller-coupled anti-hack gates."
+        },
+        {
+          "arxiv_id": "2408.11987",
+          "title": "SimBench: A Framework for Evaluating and Diagnosing LLM-Based Digital-Twin Generation for Multi-Physics Simulation",
+          "venue_year": "arXiv 2024",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PyChrono digital-twin code generation and API MCQ evaluation; lacks empirically mined agent failure clusters, 4-gate functional-physical anti-cheating verification, and paired within-item L1/L2/L3 repair."
+        },
+        {
+          "arxiv_id": "2507.15550",
+          "title": "PhysGym: Benchmarking LLMs in Interactive Physics Discovery with Controlled Priors",
+          "venue_year": "NeurIPS 2025 D&B",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Interactive symbolic law discovery rather than robotics MJCF modeling/debugging and executable patch repair."
+        },
+        {
+          "arxiv_id": "2403.09750",
+          "title": "Meta-Cognitive Analysis: Evaluating Declarative and Procedural Knowledge in Datasets and Large Language Models",
+          "venue_year": "arXiv 2024",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Establishes the general declarative-vs-procedural gap terminology in NLP; we cite it explicitly and instantiate a strict within-item paired conditional failure rate P(L3_Fail | L1_Pass) in executable 3D rigid-body physics."
+        },
+        {
+          "arxiv_id": "2404.03629",
+          "title": "ROBUST: 221 Bugs in the Robot Operating System",
+          "venue_year": "EMSE / arXiv 2024",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Software-engineering taxonomy of ROS middleware bugs rather than MuJoCo contact-dynamics simulation physics failures."
+        },
+        {
+          "arxiv_id": "2501.16411",
+          "title": "PhysBench: Benchmarking and Enhancing Vision-Language Models for Physical World Understanding",
+          "venue_year": "ICLR 2025",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Passive declarative video/image VQA without executable simulator execution or patch repair."
+        },
+        {
+          "arxiv_id": "1908.05656",
+          "title": "PHYRE: A New Benchmark for Physical Reasoning",
+          "venue_year": "NeurIPS 2019",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "2D rigid-body ball placement puzzles rather than 3D MJCF physics authoring and repair."
+        },
+        {
+          "arxiv_id": "2310.07018",
+          "title": "NEWTON: Are Large Language Models Capable of Physical Reasoning?",
+          "venue_year": "EMNLP 2023 Findings",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Text-only declarative physical attribute QA without executable physics verification."
+        },
+        {
+          "arxiv_id": "2402.06119",
+          "title": "ContPhy: Continuum Physical Concept Learning and Reasoning from Videos",
+          "venue_year": "ICML 2024",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Video continuum property QA without executable simulation repair."
+        },
+        {
+          "arxiv_id": "2311.01455",
+          "title": "RoboGen: Towards Unleashing Infinite Data for Automated Robot Learning via Generative Simulation",
+          "venue_year": "ICML 2024",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Forward task/policy generation loop without paired diagnostic repair benchmark."
+        },
+        {
+          "arxiv_id": "2310.01361",
+          "title": "GenSim: Generating Robotic Simulation Tasks via Large Language Models",
+          "venue_year": "ICLR 2024",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Tabletop pick-and-place task code synthesis without 4-gate physics repair benchmark."
+        },
+        {
+          "arxiv_id": "2410.03645",
+          "title": "GenSim2: Scaling Robot Data Generation with Multi-modal and Reasoning LLMs",
+          "venue_year": "CoRL 2024",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Multimodal generative robot data pipeline without MJCF failure-repair evaluation."
+        },
+        {
+          "arxiv_id": "2312.09067",
+          "title": "Holodeck: Language Guided Generation of 3D Embodied AI Environments",
+          "venue_year": "CVPR 2024",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Navigation indoor layout synthesis without contact-rich manipulation dynamics debugging."
+        },
+        {
+          "arxiv_id": "2603.07427",
+          "title": "AutoControl Arena: Synthesizing Executable Test Environments for Frontier AI Risk Evaluation",
+          "venue_year": "ICML 2026 Poster",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "AI safety risk evaluation rather than 3D robotic rigid-body physics debugging."
+        }
+      ]
+    }
+  ]
+}

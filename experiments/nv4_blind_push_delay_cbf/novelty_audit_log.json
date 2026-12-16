@@ -1,0 +1,124 @@
+{
+  "idea_id": "NV4-12",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "slug": "nv4_blind_push_delay_cbf",
+  "method_name": "BPW-CBF (Irrevocable In-Flight Blind-Push Work-Energy Barrier for Delayed Unknown-Contact Manipulation)",
+  "target_venues": ["RSS 2027", "IROS 2027", "ICML 2027 Main"],
+  "overall_verdict": "YELLOW",
+  "openreview_attribution_clean": true,
+  "searchers": [
+    {
+      "name": "independent_subagent_route_a_control_delay_cbf_energy_tank_115c5805",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "Safety-Critical Control with Input Delay Molnar Kiss Ames TCST 2023 Integral CBF 2603.24566"},
+        {"category": "Q1_de_embodied", "query": "Directional Kinetic Energy Limitation CBF Zanella Califano Roozing 2611.41549 2411.02186"},
+        {"category": "Q2_model_module", "query": "Guarding Force Safety-Critical Compliant Control unknown stiffness Wang RA-L 2025 2405.04859"},
+        {"category": "Q2_model_module", "query": "Passivity-Based Teleoperation Time Delay Two-Layer Energy Tank Franken T-RO 2011 TDPA"},
+        {"category": "Q3_headline_paraphrase", "query": "Impact-Aware QP Reference Spreading Saccon van Steen Kheddar IJRR T-RO 2024"},
+        {"category": "Q4_openreview", "query": "site:openreview.net safe contact under uncertainty force safety filter CoRL 2026 SPAIS implicit contact"}
+      ]
+    },
+    {
+      "name": "independent_subagent_route_b_delayed_safe_rl_async_contact_aae46989",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "Reinforcement Learning with Random Delays Bouteiller ICLR 2021 VDPO DFBT ACDA delayed safe RL"},
+        {"category": "Q2_model_module", "query": "ContactRL Safe Reinforcement Learning kinetic energy eCBF 2512.03707 SRL-VIC 2406.13744"},
+        {"category": "Q2_model_module", "query": "Boundary Fragility in Chunked Robot Manipulation 2611.35684 asynchronous tactile feedback RT2C CRISP"},
+        {"category": "Q3_headline_paraphrase", "query": "in-flight action queue blind push contact force explosion delayed manipulation safety barrier"},
+        {"category": "Q4_openreview", "query": "site:openreview.net actuation delay time delay safety filter contact force safe RL 2023..2026"}
+      ]
+    }
+  ],
+  "closest_papers": [
+    {
+      "arxiv_id": "2611.41549",
+      "title": "Directional Kinetic Energy Limitation for Safe and Effective Physical Human-Robot Interaction",
+      "venue_year": "arXiv 2026-11",
+      "domain": "Torque-controlled redundant manipulator pHRI collision safety (zero delay)",
+      "cited": true,
+      "delta_boundary": "Zanella et al. limit instantaneous directional kinetic energy (0.5 m v_n^2) under zero delay. Under 150-200ms round-trip delay with unknown surface height, peak contact force is dominated not by impact kinetic energy alone but by irrevocable blind-push spring work injected by the in-flight action queue AFTER unseen first contact; BPW-CBF explicitly bounds unverified in-flight queue blind-push work + impact KE and collapses K_max online upon first contact."
+    },
+    {
+      "arxiv_id": "2603.24566",
+      "title": "Integral Control Barrier Functions with Input Delay: Prediction, Feasibility, and Robustness",
+      "venue_year": "IEEE L-CSS / arXiv 2026-03",
+      "domain": "Input-delayed smooth nonlinear control (ACC, Segway)",
+      "cited": true,
+      "delta_boundary": "Kiss, Molnar & Ames predict future state along smooth known dynamics. They do not address hybrid contact-switching discontinuities (0 -> K_e) occurring at unknown times inside the blind delay window [t, t+d], where free-space state prediction fails and queued commands crush fragile surfaces."
+    },
+    {
+      "arxiv_id": "2112.08445",
+      "title": "Safety-Critical Control with Input Delay in Dynamic Environment",
+      "venue_year": "IEEE TCST 2023",
+      "domain": "Input-delayed predictor-feedback CBF for smooth vehicle/robot dynamics",
+      "cited": true,
+      "delta_boundary": "Assumes smooth known dynamics for state prediction; included as steelman baseline combined with directional KE-CBF."
+    },
+    {
+      "arxiv_id": "2405.04859",
+      "title": "Guarding Force: Safety-Critical Compliant Control for Robot-Environment Interaction",
+      "venue_year": "IEEE RA-L 2025",
+      "domain": "UR3e unknown stiffness/position free-space to contact force-constrained CBF",
+      "cited": true,
+      "delta_boundary": "Wang et al. rely on instantaneous post-contact force feedback and tracking differentiator convergence (zero delay); under 150-200ms round-trip delay, post-contact FC-CBF reacts too late to stop in-flight queue crushing."
+    },
+    {
+      "arxiv_id": "2512.03707",
+      "title": "ContactRL: Safe Reinforcement Learning based Motion Planning for Contact based Human Robot Collaboration",
+      "venue_year": "arXiv 2025-12",
+      "domain": "UR3e intentional human-robot contact with RL + total kinetic energy eCBF",
+      "cited": true,
+      "delta_boundary": "Operates under zero delay and bounds total kinetic energy; does not model delayed in-flight blind-push work or 10x unknown rigid surface stiffness collapse."
+    },
+    {
+      "arxiv_id": "2611.35684",
+      "title": "Boundary Fragility in Chunked Robot Manipulation and Post-Training",
+      "venue_year": "arXiv 2026-11",
+      "domain": "Asynchronous action-chunked 7B VLA manipulation post-training",
+      "cited": true,
+      "delta_boundary": "Empirically observes peak force spikes under open-loop chunks and applies heuristic VLA post-training gain capping; lacks formal hybrid-delay blind-push work barrier or online stiffness collapse."
+    },
+    {
+      "arxiv_id": "2411.02186",
+      "title": "Limiting Kinetic Energy through Control Barrier Functions: Analysis and Experimental Validation",
+      "venue_year": "IEEE RA-L 2025",
+      "domain": "7-DoF Franka Panda zero-delay total kinetic energy CBF",
+      "cited": true,
+      "delta_boundary": "Zero-delay omnidirectional kinetic energy limit; does not address delayed in-flight queue blind-push penetration work."
+    },
+    {
+      "arxiv_id": "2304.14059",
+      "title": "Energy Tank-based Control Framework for Satisfying the ISO/TS 15066 Constraint",
+      "venue_year": "IFAC 2023",
+      "domain": "ISO/TS 15066 power/force/energy tank control for cobots",
+      "cited": true,
+      "delta_boundary": "Classical passivity energy tanks enforce L2 passivity or zero-delay kinetic bounds rather than hybrid-delay unverified queue push work under unknown contact location."
+    },
+    {
+      "arxiv_id": "2406.13744",
+      "title": "SRL-VIC: A Variable Stiffness-Based Safe Reinforcement Learning for Contact-Rich Robotic Tasks",
+      "venue_year": "IEEE RA-L 2024",
+      "domain": "Model-free Safe RL with variable impedance control (zero delay)",
+      "cited": true,
+      "delta_boundary": "Zero-delay soft safety critic + recovery policy; no hard blind-push force safety barrier under round-trip actuation/sensing delay."
+    },
+    {
+      "arxiv_id": "2010.02966",
+      "title": "Reinforcement Learning with Random Delays",
+      "venue_year": "ICLR 2021",
+      "domain": "Delayed continuous control RL via action-buffer augmentation",
+      "cited": true,
+      "delta_boundary": "Unconstrained delayed RL; lacks hard contact force safety barrier against unknown surface stiffness and height."
+    },
+    {
+      "arxiv_id": "2605.21138",
+      "title": "Safety-Critical Control for Smoothed Implicit Contact Dynamics",
+      "venue_year": "arXiv 2026-05",
+      "domain": "Discrete-time force-aware CBF for smoothed implicit contact (zero delay)",
+      "cited": true,
+      "delta_boundary": "Zero-delay contact smoothing analysis; does not handle multi-step blind delay windows with unverified queued pushes."
+    }
+  ],
+  "verdict_rationale": "Narrow hybrid-delay blind-push niche confirmed by dual independent subagents: free-space predictor + directional KE-CBF (Zanella 2611.41549 + Kiss/Molnar 2603.24566) only bounds instantaneous impact KE, ignoring irrevocable blind-push spring work injected by the in-flight queue after unseen first contact at unknown height/stiffness. Proceeding strictly to Gate-0 3D MuJoCo 7-DoF Panda steelman gap probe first."
+}

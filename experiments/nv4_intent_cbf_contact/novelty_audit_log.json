@@ -1,0 +1,118 @@
+{
+  "idea_id": "NV4-02",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "independent_retriever_path1_control_theory",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"energy-based\" OR \"kinetic energy\" OR \"stopping distance\" \"control barrier function\" \"contact force\" OR \"impact\" 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"deadlock\" \"control barrier function\" tangential OR circulation OR \"saddle point\" 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"contact-rich\" manipulation \"control barrier function\" force-limiting OR \"hybrid force\" OR \"intentional contact\" 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"OSCBF\" OR \"Safe Contact-Rich Control under Smoothed Implicit Contact Dynamics\" OR \"intentional contact\" \"control barrier function\" arXiv"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "arXiv \"control barrier function\" \"contact-rich\" OR \"impact-aware\" force position hybrid safety filter 2024 2025 2026"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"control barrier function\" \"contact-rich\" OR \"contact force\" OR \"deadlock\" manipulation 2024 2025 2026"
+        }
+      ]
+    },
+    {
+      "name": "independent_retriever_path2_or_statistics",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"conformal\" \"safety\" OR \"CBF\" \"rare\" OR \"closed-loop\" \"control\" OR \"manipulation\" \"online\" arxiv 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"control barrier function\" OR \"CBF\" \"importance sampling\" OR \"subset simulation\" OR \"stress testing\" falsification robotics"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "\"Measuring the Conservatism of Latent Safety Filters\" OR \"Adaptive Conformal\" \"control barrier\" manipulation arxiv 2025 2026"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "openreview \"safety filter\" conservatism OR \"control barrier function\" manipulation 2024 2025 2026"
+        }
+      ]
+    },
+    {
+      "name": "p_accept_local_catalog_path3",
+      "queries": [
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "P-Accept v3.0 TF-IDF scan across ICML 2026 (6341), RSS 2026 (210), IROS 2025 (400), ICRA 2025 (398): Contact-Intent Decoupled Stratified High-Order Force-Bounded Control Barrier Functions for Non-Freezing Manipulation"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2411.02186",
+      "title": "Limiting Kinetic Energy through Control Barrier Functions: Analysis and Experimental Validation",
+      "date": "2024-11",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Califano et al. impose a global kinetic energy cap across the workspace, causing unnecessary free-space slowdown and high intervention rates under tight time horizons. INTENT-CBF leaves free-space motion unconstrained and activates a C0-matched pre-contact normal stopping-distance kinetic barrier only relative to admissible contact surfaces, coupled via an exact 2-constraint KKT-QP with hard fragile-obstacle avoidance."
+    },
+    {
+      "arxiv_id": "2605.21138",
+      "title": "Safety-Critical Control for Smoothed Implicit Contact Dynamics",
+      "date": "2026-05",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Lee et al. enforce discrete-time contact force CBFs under smoothed implicit contact dynamics without co-designing a pre-contact kinetic braking envelope or coupling with adjacent forbidden fragile obstacles. INTENT-CBF explicitly proves C0 pre-contact velocity-to-in-contact force continuity to prevent stiff impact spikes and solves coupled multi-barrier compatibility."
+    },
+    {
+      "arxiv_id": "2503.06736",
+      "title": "Safe, Task-Consistent Manipulation with Operational Space Control Barrier Functions",
+      "date": "2025-03",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "OSCBF enforces task-consistent operational-space distance/joint CBFs (IROS 2025) but does not decouple forbidden fragile obstacle zero-penetration barriers from admissible contact surfaces requiring zero-distance touch under bounded normal impulse force. We benchmark OSCBF directly in our 3D Panda Tier-1 suite."
+    },
+    {
+      "arxiv_id": "2605.28367",
+      "title": "Safety-Critical Adaptive Impedance Control via Nonsmooth Control Barrier Functions under State and Input Constraints",
+      "date": "2026-05",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Focuses on adaptive impedance tracking on a single compliant interaction surface via nonsmooth CBFs, rather than simultaneous coupled QP feasibility between adjacent fragile avoidance obstacles and stiff admissible contact targets with <15% freezing."
+    },
+    {
+      "arxiv_id": "2504.17647",
+      "title": "Unifying Complementarity Constraints and Control Barrier Functions for Safe Whole-Body Robot Control",
+      "date": "2025-04",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Establishes theoretical equivalence between complementarity contact constraints and sampled-data CBFs; INTENT-CBF builds on this control-theoretic lineage to resolve coupled fragile-obstacle vs stiff-contact impact/freezing conflicts."
+    },
+    {
+      "arxiv_id": "2611.23685",
+      "title": "Measuring the Conservatism of Latent Safety Filters for World Models",
+      "date": "2026-11",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Quantifies conservatism lower bounds of latent safety filters; motivates our direct physical metric trio (Safe-SR, Viol-Rate, Freeze-Rate < 15%) rather than relying on conservative scalar conformal shields."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW"
+}

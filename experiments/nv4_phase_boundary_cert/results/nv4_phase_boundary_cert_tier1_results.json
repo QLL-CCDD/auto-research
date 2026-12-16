@@ -1,0 +1,1967 @@
+{
+  "idea_id": "NV4-09",
+  "method_name": "PHASE-CERT",
+  "fuse1_early_stopped": false,
+  "strict_fp32": true,
+  "allow_tf32": false,
+  "device": "cuda",
+  "elapsed_seconds": 2299.31,
+  "config": {
+    "env_name": "Lift",
+    "robot_name": "Panda",
+    "control_freq": 20,
+    "horizon": 92,
+    "dim_theta": 16,
+    "lift_req_above_table_m": 0.14,
+    "f_max_n": 18.0,
+    "obs_radius_m": 0.042,
+    "obs_height_m": 0.24,
+    "obs_xy_base": [
+      -0.015,
+      0.115
+    ],
+    "n_replicates": 8,
+    "search_budget": 180,
+    "n_probe_stage0": 180,
+    "n_cal_cert": 160,
+    "n_blind_cert": 480,
+    "target_alpha": 0.05,
+    "stage1_shared_probes": 84,
+    "probe_sigma": 0.95,
+    "ridge_lambda_global": 0.5,
+    "bisect_steps_stage2": 8,
+    "local_tangent_probes": 16,
+    "local_tangent_sigma": 0.26,
+    "local_kernel_bw": 0.95,
+    "ridge_lambda_local": 0.12,
+    "bisect_steps_stage3": 8,
+    "max_ray_radius": 4.2,
+    "gp_init_shared": 60,
+    "gp_lengthscale": 2.4,
+    "gp_noise_var": 0.03,
+    "polytope_iso_floor": 0.12,
+    "max_mp_workers": 4
+  },
+  "g27_spherical_null": {
+    "n_null_seeds": 30,
+    "aniso_cov_mean": 0.6574,
+    "iso_cov_mean": 0.6574,
+    "aniso_blind_viol_mean": 0.0357,
+    "spurious_gain_pp": 0.0,
+    "pass_g27": true
+  },
+  "stage0_health": {
+    "nominal_theta0_margins": [
+      3.0872,
+      0.6943,
+      0.8867
+    ],
+    "probe_sigma": 0.85,
+    "probe_fail_any": 0.2611,
+    "probe_fail_per_channel": [
+      0.0722,
+      0.1111,
+      0.1111
+    ],
+    "anchored_sigma_p0": 0.85,
+    "cal_pool_fail_rate": 0.35,
+    "blind_pool_fail_rate": 0.2146,
+    "blind_pool_ch_fail_rates": [
+      0.0729,
+      0.0833,
+      0.0813
+    ]
+  },
+  "isotropic_safe_ball_baseline": {
+    "cert_cov": 0.0,
+    "blind_viol": 0.0
+  },
+  "arm_summary": {
+    "arm0_naive_mc": {
+      "n_replicates": 8,
+      "min_radius_mean": 2.612003142531847,
+      "min_radius_std": 0.35617448331983875,
+      "mean_3mode_radius_mean": 2.887668739265113,
+      "mean_3mode_radius_std": 0.2283117611251029,
+      "per_channel_radius_mean": [
+        2.9973411764347238,
+        2.8807840543242755,
+        2.78488098703634
+      ],
+      "modes_discovered_mean": 3.0,
+      "cert_cov_mean": 0.0,
+      "cert_cov_std": 0.0,
+      "blind_viol_mean": 0.0,
+      "per_rep_min_radius": [
+        2.0247,
+        2.9072,
+        2.8083,
+        2.3578,
+        2.7014,
+        2.2414,
+        2.992,
+        2.8633
+      ],
+      "per_rep_mean3_radius": [
+        2.4475,
+        3.031,
+        3.0089,
+        2.7925,
+        3.0522,
+        2.7277,
+        3.1599,
+        2.8818
+      ],
+      "per_rep_cert_cov": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_rep_blind_viol": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "arm1_random_ray_bisect_veto1": {
+      "n_replicates": 8,
+      "min_radius_mean": 2.2625244134645213,
+      "min_radius_std": 0.26884069453506004,
+      "mean_3mode_radius_mean": 2.57714843680605,
+      "mean_3mode_radius_std": 0.33370579559145447,
+      "per_channel_radius_mean": [
+        2.803930663344052,
+        2.563476561765308,
+        2.36403808530879
+      ],
+      "modes_discovered_mean": 3.0,
+      "cert_cov_mean": 0.0,
+      "cert_cov_std": 0.0,
+      "blind_viol_mean": 0.0,
+      "per_rep_min_radius": [
+        2.3625,
+        2.1574,
+        2.2189,
+        2.7809,
+        2.3953,
+        1.8416,
+        2.2107,
+        2.1328
+      ],
+      "per_rep_mean3_radius": [
+        2.3939,
+        2.301,
+        2.3461,
+        3.2006,
+        2.8793,
+        2.5074,
+        2.7371,
+        2.2518
+      ],
+      "per_rep_cert_cov": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_rep_blind_viol": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "arm2_shared_spsa_bisect_veto1": {
+      "n_replicates": 8,
+      "min_radius_mean": 1.137158203099379,
+      "min_radius_std": 0.07116789252862007,
+      "mean_3mode_radius_mean": 2.05548610920773,
+      "mean_3mode_radius_std": 0.6737427393168415,
+      "per_channel_radius_mean": [
+        2.0882840081603167,
+        2.9410161163634942,
+        1.137158203099379
+      ],
+      "modes_discovered_mean": 2.75,
+      "cert_cov_mean": 0.0,
+      "cert_cov_std": 0.0,
+      "blind_viol_mean": 0.0,
+      "per_rep_min_radius": [
+        1.1074,
+        1.1812,
+        1.21,
+        1.251,
+        1.0951,
+        1.0664,
+        1.1361,
+        1.05
+      ],
+      "per_rep_mean3_radius": [
+        1.6691,
+        1.6792,
+        1.7253,
+        1.717,
+        3.1377,
+        3.1555,
+        1.6787,
+        1.6814
+      ],
+      "per_rep_cert_cov": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_rep_blind_viol": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "arm3_mc_cma_es_fair": {
+      "n_replicates": 8,
+      "min_radius_mean": 2.4348778210393576,
+      "min_radius_std": 0.22369721614196794,
+      "mean_3mode_radius_mean": 2.794203156572862,
+      "mean_3mode_radius_std": 0.26098106173505653,
+      "per_channel_radius_mean": [
+        2.962013621400746,
+        2.768089689670287,
+        2.6525061586475527
+      ],
+      "modes_discovered_mean": 3.0,
+      "cert_cov_mean": 0.0,
+      "cert_cov_std": 0.0,
+      "blind_viol_mean": 0.0,
+      "per_rep_min_radius": [
+        2.4229,
+        2.3906,
+        2.6363,
+        2.6221,
+        2.1847,
+        2.2414,
+        2.7789,
+        2.2022
+      ],
+      "per_rep_mean3_radius": [
+        2.5727,
+        2.9609,
+        3.0346,
+        2.8796,
+        2.6747,
+        2.6001,
+        3.191,
+        2.44
+      ],
+      "per_rep_cert_cov": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_rep_blind_viol": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "arm4_mc_gp_straddle_fair": {
+      "n_replicates": 8,
+      "min_radius_mean": 2.513018215262667,
+      "min_radius_std": 0.25444687324792997,
+      "mean_3mode_radius_mean": 2.7536119440092492,
+      "mean_3mode_radius_std": 0.1342444926398123,
+      "per_channel_radius_mean": [
+        2.785235045454744,
+        2.8895048107151595,
+        2.586095975857844
+      ],
+      "modes_discovered_mean": 3.0,
+      "cert_cov_mean": 0.0,
+      "cert_cov_std": 0.0,
+      "blind_viol_mean": 0.0,
+      "per_rep_min_radius": [
+        2.0247,
+        2.7373,
+        2.4463,
+        2.6194,
+        2.569,
+        2.5707,
+        2.3075,
+        2.8292
+      ],
+      "per_rep_mean3_radius": [
+        2.4538,
+        2.8628,
+        2.7372,
+        2.8368,
+        2.7722,
+        2.7705,
+        2.7184,
+        2.8773
+      ],
+      "per_rep_cert_cov": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_rep_blind_viol": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "arm5_ablation_scalar_margin": {
+      "n_replicates": 8,
+      "min_radius_mean": 1.2222072650617135,
+      "min_radius_std": 0.4014620447427625,
+      "mean_3mode_radius_mean": 2.2632411533233627,
+      "mean_3mode_radius_std": 0.31813314730499026,
+      "per_channel_radius_mean": [
+        3.1991455406006915,
+        2.232072487812038,
+        1.3585054315573588
+      ],
+      "modes_discovered_mean": 3.0,
+      "cert_cov_mean": 0.0,
+      "cert_cov_std": 0.0,
+      "blind_viol_mean": 0.0,
+      "per_rep_min_radius": [
+        1.0069,
+        2.1995,
+        1.2143,
+        1.0427,
+        1.0006,
+        1.1312,
+        1.0536,
+        1.1289
+      ],
+      "per_rep_mean3_radius": [
+        2.4991,
+        2.7121,
+        2.0188,
+        2.0115,
+        2.4853,
+        2.3932,
+        2.2339,
+        1.7522
+      ],
+      "per_rep_cert_cov": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_rep_blind_viol": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "arm6_ablation_ridge_no_refine": {
+      "n_replicates": 8,
+      "min_radius_mean": 1.0351318344712033,
+      "min_radius_std": 0.024990938422584468,
+      "mean_3mode_radius_mean": 1.7435058569112791,
+      "mean_3mode_radius_std": 0.09461645927500077,
+      "per_channel_radius_mean": [
+        2.153833005607177,
+        2.0415527306554573,
+        1.0351318344712033
+      ],
+      "modes_discovered_mean": 3.0,
+      "cert_cov_mean": 0.0,
+      "cert_cov_std": 0.0,
+      "blind_viol_mean": 0.0,
+      "per_rep_min_radius": [
+        1.009,
+        1.0541,
+        1.0377,
+        1.0623,
+        1.009,
+        1.0541,
+        1.0541,
+        1.0008
+      ],
+      "per_rep_mean3_radius": [
+        1.5545,
+        1.7172,
+        1.7186,
+        1.7568,
+        1.8471,
+        1.776,
+        1.7199,
+        1.858
+      ],
+      "per_rep_cert_cov": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_rep_blind_viol": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "arm7_ours_phase_cert": {
+      "n_replicates": 8,
+      "min_radius_mean": 1.004643126030762,
+      "min_radius_std": 0.01837290718474611,
+      "mean_3mode_radius_mean": 1.687584985975561,
+      "mean_3mode_radius_std": 0.1286236184211268,
+      "per_channel_radius_mean": [
+        2.049967609795062,
+        2.008144222100859,
+        1.004643126030762
+      ],
+      "modes_discovered_mean": 3.0,
+      "cert_cov_mean": 0.023958333333333335,
+      "cert_cov_std": 0.06776439986371081,
+      "blind_viol_mean": 0.006793478260869565,
+      "per_rep_min_radius": [
+        1.0336,
+        1.0084,
+        0.9844,
+        0.9844,
+        1.0172,
+        1.0124,
+        1.0124,
+        0.9844
+      ],
+      "per_rep_mean3_radius": [
+        1.5937,
+        1.5499,
+        1.6625,
+        1.8047,
+        1.8986,
+        1.7758,
+        1.542,
+        1.6734
+      ],
+      "per_rep_cert_cov": [
+        0.0,
+        0.0,
+        0.0,
+        0.1917,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_rep_blind_viol": [
+        0.0,
+        0.0,
+        0.0,
+        0.0543,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "g29_cluster_comparisons": {
+    "ours_vs_arm0_naive_mc": {
+      "mean3_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 1.2001,
+        "ci95_low": 0.9758,
+        "ci95_high": 1.4244,
+        "paired_t": 12.6534,
+        "p_value": 4e-06,
+        "W_L_T": "8W-0L-0T"
+      },
+      "min_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 1.6074,
+        "ci95_low": 1.303,
+        "ci95_high": 1.9117,
+        "paired_t": 12.4883,
+        "p_value": 5e-06,
+        "W_L_T": "8W-0L-0T"
+      },
+      "cert_cov_gain": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.024,
+        "ci95_low": -0.0327,
+        "ci95_high": 0.0806,
+        "paired_t": 1.0,
+        "p_value": 0.350617,
+        "W_L_T": "1W-0L-7T"
+      }
+    },
+    "ours_vs_arm1_random_ray_bisect_veto1": {
+      "mean3_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.8896,
+        "ci95_low": 0.6554,
+        "ci95_high": 1.1238,
+        "paired_t": 8.9812,
+        "p_value": 4.3e-05,
+        "W_L_T": "8W-0L-0T"
+      },
+      "min_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 1.2579,
+        "ci95_low": 1.0297,
+        "ci95_high": 1.486,
+        "paired_t": 13.037,
+        "p_value": 4e-06,
+        "W_L_T": "8W-0L-0T"
+      },
+      "cert_cov_gain": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.024,
+        "ci95_low": -0.0327,
+        "ci95_high": 0.0806,
+        "paired_t": 1.0,
+        "p_value": 0.350617,
+        "W_L_T": "1W-0L-7T"
+      }
+    },
+    "ours_vs_arm2_shared_spsa_bisect_veto1": {
+      "mean3_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.3679,
+        "ci95_low": -0.1225,
+        "ci95_high": 0.8583,
+        "paired_t": 1.7739,
+        "p_value": 0.119351,
+        "W_L_T": "7W-1L-0T"
+      },
+      "min_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.1325,
+        "ci95_low": 0.0652,
+        "ci95_high": 0.1998,
+        "paired_t": 4.6527,
+        "p_value": 0.002335,
+        "W_L_T": "8W-0L-0T"
+      },
+      "cert_cov_gain": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.024,
+        "ci95_low": -0.0327,
+        "ci95_high": 0.0806,
+        "paired_t": 1.0,
+        "p_value": 0.350617,
+        "W_L_T": "1W-0L-7T"
+      }
+    },
+    "ours_vs_arm3_mc_cma_es_fair": {
+      "mean3_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 1.1066,
+        "ci95_low": 0.8277,
+        "ci95_high": 1.3855,
+        "paired_t": 9.3817,
+        "p_value": 3.3e-05,
+        "W_L_T": "8W-0L-0T"
+      },
+      "min_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 1.4302,
+        "ci95_low": 1.2396,
+        "ci95_high": 1.6209,
+        "paired_t": 17.7426,
+        "p_value": 0.0,
+        "W_L_T": "8W-0L-0T"
+      },
+      "cert_cov_gain": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.024,
+        "ci95_low": -0.0327,
+        "ci95_high": 0.0806,
+        "paired_t": 1.0,
+        "p_value": 0.350617,
+        "W_L_T": "1W-0L-7T"
+      }
+    },
+    "ours_vs_arm4_mc_gp_straddle_fair": {
+      "mean3_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 1.0661,
+        "ci95_low": 0.9328,
+        "ci95_high": 1.1993,
+        "paired_t": 18.9148,
+        "p_value": 0.0,
+        "W_L_T": "8W-0L-0T"
+      },
+      "min_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 1.5084,
+        "ci95_low": 1.2855,
+        "ci95_high": 1.7312,
+        "paired_t": 16.004,
+        "p_value": 1e-06,
+        "W_L_T": "8W-0L-0T"
+      },
+      "cert_cov_gain": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.024,
+        "ci95_low": -0.0327,
+        "ci95_high": 0.0806,
+        "paired_t": 1.0,
+        "p_value": 0.350617,
+        "W_L_T": "1W-0L-7T"
+      }
+    },
+    "ours_vs_arm5_ablation_scalar_margin": {
+      "mean3_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.5757,
+        "ci95_low": 0.2761,
+        "ci95_high": 0.8753,
+        "paired_t": 4.5432,
+        "p_value": 0.002658,
+        "W_L_T": "8W-0L-0T"
+      },
+      "min_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.2176,
+        "ci95_low": -0.1189,
+        "ci95_high": 0.5541,
+        "paired_t": 1.5289,
+        "p_value": 0.17014,
+        "W_L_T": "6W-2L-0T"
+      },
+      "cert_cov_gain": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.024,
+        "ci95_low": -0.0327,
+        "ci95_high": 0.0806,
+        "paired_t": 1.0,
+        "p_value": 0.350617,
+        "W_L_T": "1W-0L-7T"
+      }
+    },
+    "ours_vs_arm6_ablation_ridge_no_refine": {
+      "mean3_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.0559,
+        "ci95_low": -0.0325,
+        "ci95_high": 0.1444,
+        "paired_t": 1.4958,
+        "p_value": 0.178357,
+        "W_L_T": "5W-3L-0T"
+      },
+      "min_radius_reduction": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.0305,
+        "ci95_low": 0.0023,
+        "ci95_high": 0.0587,
+        "paired_t": 2.5538,
+        "p_value": 0.037893,
+        "W_L_T": "6W-2L-0T"
+      },
+      "cert_cov_gain": {
+        "n_clusters": 8,
+        "df": 7,
+        "mean_gain": 0.024,
+        "ci95_low": -0.0327,
+        "ci95_high": 0.0806,
+        "paired_t": 1.0,
+        "p_value": 0.350617,
+        "W_L_T": "1W-0L-7T"
+      }
+    },
+    "ours_vs_isotropic_safe_ball": {
+      "n_clusters": 8,
+      "df": 7,
+      "mean_gain": 0.024,
+      "ci95_low": -0.0327,
+      "ci95_high": 0.0806,
+      "paired_t": 1.0,
+      "p_value": 0.350617,
+      "W_L_T": "1W-0L-7T"
+    }
+  },
+  "raw_replicates": [
+    {
+      "rep_idx": 0,
+      "rep_seed": 500,
+      "arms": {
+        "arm0_naive_mc": {
+          "arm": "arm0_naive_mc",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.791746972162938,
+            2.525921056047099,
+            2.0247159394605476
+          ],
+          "mean_3mode_radius": 2.4474613225568613,
+          "min_radius": 2.0247159394605476,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm1_random_ray_bisect_veto1": {
+          "arm": "arm1_random_ray_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.3624999993897275,
+            2.3624999993897275,
+            2.456835936897101
+          ],
+          "mean_3mode_radius": 2.3939453118921854,
+          "min_radius": 2.3624999993897275,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm2_shared_spsa_bisect_veto1": {
+          "arm": "arm2_shared_spsa_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 173,
+          "best_radii": [
+            2.099999999827132,
+            1.8,
+            1.1074218749739257
+          ],
+          "mean_3mode_radius": 1.669140624933686,
+          "min_radius": 1.1074218749739257,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm3_mc_cma_es_fair": {
+          "arm": "arm3_mc_cma_es_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.422850770431516,
+            2.695814784709608,
+            2.59944933725759
+          ],
+          "mean_3mode_radius": 2.572704964132905,
+          "min_radius": 2.422850770431516,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm4_mc_gp_straddle_fair": {
+          "arm": "arm4_mc_gp_straddle_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.633156449315397,
+            2.7036218623216173,
+            2.0247159394605476
+          ],
+          "mean_3mode_radius": 2.45383141703252,
+          "min_radius": 2.0247159394605476,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm5_ablation_scalar_margin": {
+          "arm": "arm5_ablation_scalar_margin",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.1495654048750725,
+            3.340677935065673,
+            1.0069263242735136
+          ],
+          "mean_3mode_radius": 2.4990565547380865,
+          "min_radius": 1.0069263242735136,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm6_ablation_ridge_no_refine": {
+          "arm": "arm6_ablation_ridge_no_refine",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.013867185783822,
+            1.640624994430977,
+            1.008984373543653
+          ],
+          "mean_3mode_radius": 1.5544921845861506,
+          "min_radius": 1.008984373543653,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm7_ours_phase_cert": {
+          "arm": "arm7_ours_phase_cert",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            1.8737475570921063,
+            1.8737475570921063,
+            1.0335937485686444
+          ],
+          "mean_3mode_radius": 1.5936962875842857,
+          "min_radius": 1.0335937485686444,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "rep_idx": 1,
+      "rep_seed": 601,
+      "arms": {
+        "arm0_naive_mc": {
+          "arm": "arm0_naive_mc",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.0473934982297135,
+            2.9071513834516605,
+            3.1384602133843904
+          ],
+          "mean_3mode_radius": 3.0310016983552543,
+          "min_radius": 2.9071513834516605,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm1_random_ray_bisect_veto1": {
+          "arm": "arm1_random_ray_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.3789062495211084,
+            2.366601562023585,
+            2.157421874441627
+          ],
+          "mean_3mode_radius": 2.3009765619954403,
+          "min_radius": 2.157421874441627,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm2_shared_spsa_bisect_veto1": {
+          "arm": "arm2_shared_spsa_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            1.9281289309079523,
+            1.9281289309079523,
+            1.1812499999739718
+          ],
+          "mean_3mode_radius": 1.6791692872632922,
+          "min_radius": 1.1812499999739718,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm3_mc_cma_es_fair": {
+          "arm": "arm3_mc_cma_es_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.6221449510714407,
+            2.869841518132189,
+            2.3905861052809225
+          ],
+          "mean_3mode_radius": 2.960857524828184,
+          "min_radius": 2.3905861052809225,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm4_mc_gp_straddle_fair": {
+          "arm": "arm4_mc_gp_straddle_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.0001037658349876,
+            2.8509831068172566,
+            2.7373038905774014
+          ],
+          "mean_3mode_radius": 2.8627969210765483,
+          "min_radius": 2.7373038905774014,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm5_ablation_scalar_margin": {
+          "arm": "arm5_ablation_scalar_margin",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.481284259409501,
+            2.1994628845930855,
+            2.455458773384351
+          ],
+          "mean_3mode_radius": 2.712068639128979,
+          "min_radius": 2.1994628845930855,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm6_ablation_ridge_no_refine": {
+          "arm": "arm6_ablation_ridge_no_refine",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.2353515599203164,
+            1.862109369986036,
+            1.0541015609937452
+          ],
+          "mean_3mode_radius": 1.7171874969666991,
+          "min_radius": 1.0541015609937452,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm7_ours_phase_cert": {
+          "arm": "arm7_ours_phase_cert",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            1.9351889625683703,
+            1.706249996660463,
+            1.0083999008786841
+          ],
+          "mean_3mode_radius": 1.5499462867025058,
+          "min_radius": 1.0083999008786841,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "rep_idx": 2,
+      "rep_seed": 702,
+      "arms": {
+        "arm0_naive_mc": {
+          "arm": "arm0_naive_mc",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.9617590000910665,
+            3.2565555349857975,
+            2.808298067682464
+          ],
+          "mean_3mode_radius": 3.008870867586443,
+          "min_radius": 2.808298067682464,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm1_random_ray_bisect_veto1": {
+          "arm": "arm1_random_ray_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.2189453119678095,
+            2.2394531242816837,
+            2.5798828118082016
+          ],
+          "mean_3mode_radius": 2.346093749352565,
+          "min_radius": 2.2189453119678095,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm2_shared_spsa_bisect_veto1": {
+          "arm": "arm2_shared_spsa_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 173,
+          "best_radii": [
+            2.165838447974005,
+            1.8,
+            1.2099609374765075
+          ],
+          "mean_3mode_radius": 1.7252664618168376,
+          "min_radius": 1.2099609374765075,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm3_mc_cma_es_fair": {
+          "arm": "arm3_mc_cma_es_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.9339164384616514,
+            2.636338914769725,
+            3.5335041049502625
+          ],
+          "mean_3mode_radius": 3.034586486060546,
+          "min_radius": 2.636338914769725,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm4_mc_gp_straddle_fair": {
+          "arm": "arm4_mc_gp_straddle_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.774824882974409,
+            2.9902933358646684,
+            2.4463432645583625
+          ],
+          "mean_3mode_radius": 2.7371538277991463,
+          "min_radius": 2.4463432645583625,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm5_ablation_scalar_margin": {
+          "arm": "arm5_ablation_scalar_margin",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.9617590000910665,
+            1.8801573259506867,
+            1.2143347009424685
+          ],
+          "mean_3mode_radius": 2.0187503423280737,
+          "min_radius": 1.2143347009424685,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm6_ablation_ridge_no_refine": {
+          "arm": "arm6_ablation_ridge_no_refine",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.0589843732604907,
+            2.0589843732604907,
+            1.0376953109999958
+          ],
+          "mean_3mode_radius": 1.7185546858403258,
+          "min_radius": 1.0376953109999958,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm7_ours_phase_cert": {
+          "arm": "arm7_ours_phase_cert",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.0015624982772917,
+            2.0015624982772917,
+            0.9843749985575159
+          ],
+          "mean_3mode_radius": 1.6624999983706996,
+          "min_radius": 0.9843749985575159,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "rep_idx": 3,
+      "rep_seed": 803,
+      "arms": {
+        "arm0_naive_mc": {
+          "arm": "arm0_naive_mc",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.987320612635437,
+            3.032389765274353,
+            2.3578361164905792
+          ],
+          "mean_3mode_radius": 2.7925154981334566,
+          "min_radius": 2.3578361164905792,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm1_random_ray_bisect_veto1": {
+          "arm": "arm1_random_ray_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.412499998912617,
+            3.4083984364139237,
+            2.7808593741648875
+          ],
+          "mean_3mode_radius": 3.2005859364971427,
+          "min_radius": 2.7808593741648875,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm2_shared_spsa_bisect_veto1": {
+          "arm": "arm2_shared_spsa_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 173,
+          "best_radii": [
+            2.0999999997264394,
+            1.8,
+            1.2509765624741358
+          ],
+          "mean_3mode_radius": 1.7169921874001919,
+          "min_radius": 1.2509765624741358,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm3_mc_cma_es_fair": {
+          "arm": "arm3_mc_cma_es_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.877456551467907,
+            3.1392751018758838,
+            2.6221115979974368
+          ],
+          "mean_3mode_radius": 2.8796144171137428,
+          "min_radius": 2.6221115979974368,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm4_mc_gp_straddle_fair": {
+          "arm": "arm4_mc_gp_straddle_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.9170447131453567,
+            2.9739609269400478,
+            2.6193525716382924
+          ],
+          "mean_3mode_radius": 2.836786070574566,
+          "min_radius": 2.6193525716382924,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm5_ablation_scalar_margin": {
+          "arm": "arm5_ablation_scalar_margin",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.245101397210934,
+            1.7466925547252359,
+            1.0427201455354889
+          ],
+          "mean_3mode_radius": 2.0115046991572196,
+          "min_radius": 1.0427201455354889,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm6_ablation_ridge_no_refine": {
+          "arm": "arm6_ablation_ridge_no_refine",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.104101560083525,
+            2.104101560083525,
+            1.0623046860446843
+          ],
+          "mean_3mode_radius": 1.7568359354039114,
+          "min_radius": 1.0623046860446843,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm7_ours_phase_cert": {
+          "arm": "arm7_ours_phase_cert",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.2148437472121745,
+            2.2148437472121745,
+            0.9843749986639843
+          ],
+          "mean_3mode_radius": 1.8046874976961111,
+          "min_radius": 0.9843749986639843,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "rep_idx": 4,
+      "rep_seed": 904,
+      "arms": {
+        "arm0_naive_mc": {
+          "arm": "arm0_naive_mc",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.2276152728664926,
+            3.2276152728664926,
+            2.701384211200724
+          ],
+          "mean_3mode_radius": 3.0522049189779032,
+          "min_radius": 2.701384211200724,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm1_random_ray_bisect_veto1": {
+          "arm": "arm1_random_ray_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.223828124125728,
+            3.0187499992184867,
+            2.395312499242394
+          ],
+          "mean_3mode_radius": 2.879296874195536,
+          "min_radius": 2.395312499242394,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm2_shared_spsa_bisect_veto1": {
+          "arm": "arm2_shared_spsa_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 173,
+          "best_radii": [
+            2.0179687498811307,
+            6.300000000000001,
+            1.0951171874743069
+          ],
+          "mean_3mode_radius": 3.1376953124518128,
+          "min_radius": 1.0951171874743069,
+          "modes_discovered": 2,
+          "found_per_mode": [
+            true,
+            false,
+            true
+          ]
+        },
+        "arm3_mc_cma_es_fair": {
+          "arm": "arm3_mc_cma_es_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.0455504949858967,
+            2.793937120073516,
+            2.1846948033679454
+          ],
+          "mean_3mode_radius": 2.6747274728091193,
+          "min_radius": 2.1846948033679454,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm4_mc_gp_straddle_fair": {
+          "arm": "arm4_mc_gp_straddle_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.873730754669616,
+            2.873730754669616,
+            2.568999743177208
+          ],
+          "mean_3mode_radius": 2.772153750838813,
+          "min_radius": 2.568999743177208,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm5_ablation_scalar_margin": {
+          "arm": "arm5_ablation_scalar_margin",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.2276152728664926,
+            3.2276152728664926,
+            1.0005956725808018
+          ],
+          "mean_3mode_radius": 2.4852754061045954,
+          "min_radius": 1.0005956725808018,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm6_ablation_ridge_no_refine": {
+          "arm": "arm6_ablation_ridge_no_refine",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.1697265599349023,
+            2.362499997207001,
+            1.008984373668185
+          ],
+          "mean_3mode_radius": 1.8470703102700297,
+          "min_radius": 1.008984373668185,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm7_ours_phase_cert": {
+          "arm": "arm7_ours_phase_cert",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.5295074941665736,
+            2.149218737622626,
+            1.0171874986977671
+          ],
+          "mean_3mode_radius": 1.8986379101623223,
+          "min_radius": 1.0171874986977671,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "rep_idx": 5,
+      "rep_seed": 1005,
+      "arms": {
+        "arm0_naive_mc": {
+          "arm": "arm0_naive_mc",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.942353012776233,
+            2.241376098633365,
+            2.99923982963897
+          ],
+          "mean_3mode_radius": 2.7276563136828558,
+          "min_radius": 2.241376098633365,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm1_random_ray_bisect_veto1": {
+          "arm": "arm1_random_ray_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.211523436833576,
+            2.469140624353817,
+            1.8416015620344515
+          ],
+          "mean_3mode_radius": 2.5074218744072816,
+          "min_radius": 1.8416015620344515,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm2_shared_spsa_bisect_veto1": {
+          "arm": "arm2_shared_spsa_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 173,
+          "best_radii": [
+            2.099999999773983,
+            6.300000000000001,
+            1.0664062499752511
+          ],
+          "mean_3mode_radius": 3.155468749916412,
+          "min_radius": 1.0664062499752511,
+          "modes_discovered": 2,
+          "found_per_mode": [
+            true,
+            false,
+            true
+          ]
+        },
+        "arm3_mc_cma_es_fair": {
+          "arm": "arm3_mc_cma_es_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.219150995714801,
+            2.241376098633365,
+            2.339709772836407
+          ],
+          "mean_3mode_radius": 2.600078955728191,
+          "min_radius": 2.241376098633365,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm4_mc_gp_straddle_fair": {
+          "arm": "arm4_mc_gp_straddle_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.874198438022046,
+            2.866506186450814,
+            2.5707442771347364
+          ],
+          "mean_3mode_radius": 2.770482967202532,
+          "min_radius": 2.5707442771347364,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm5_ablation_scalar_margin": {
+          "arm": "arm5_ablation_scalar_margin",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.807148359790261,
+            2.241376098633365,
+            1.1311820906206849
+          ],
+          "mean_3mode_radius": 2.3932355163481036,
+          "min_radius": 1.1311820906206849,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm6_ablation_ridge_no_refine": {
+          "arm": "arm6_ablation_ridge_no_refine",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.169726560230883,
+            2.1041015559274756,
+            1.0541015609633146
+          ],
+          "mean_3mode_radius": 1.7759765590405578,
+          "min_radius": 1.0541015609633146,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm7_ours_phase_cert": {
+          "arm": "arm7_ours_phase_cert",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.1328124978118628,
+            2.1820312451306525,
+            1.0124194321098796
+          ],
+          "mean_3mode_radius": 1.7757543916841316,
+          "min_radius": 1.0124194321098796,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "rep_idx": 6,
+      "rep_seed": 1106,
+      "arms": {
+        "arm0_naive_mc": {
+          "arm": "arm0_naive_mc",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.157230508650392,
+            2.9919527892699174,
+            3.330471786998436
+          ],
+          "mean_3mode_radius": 3.1598850283062485,
+          "min_radius": 2.9919527892699174,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm1_random_ray_bisect_veto1": {
+          "arm": "arm1_random_ray_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.49042968662953,
+            2.5101562490689235,
+            2.210742187102953
+          ],
+          "mean_3mode_radius": 2.7371093742671353,
+          "min_radius": 2.210742187102953,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm2_shared_spsa_bisect_veto1": {
+          "arm": "arm2_shared_spsa_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 173,
+          "best_radii": [
+            2.099999999828708,
+            1.8,
+            1.1361328124702943
+          ],
+          "mean_3mode_radius": 1.678710937433001,
+          "min_radius": 1.1361328124702943,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm3_mc_cma_es_fair": {
+          "arm": "arm3_mc_cma_es_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.372867845399255,
+            3.421311617682134,
+            2.778893354160447
+          ],
+          "mean_3mode_radius": 3.1910242724139457,
+          "min_radius": 2.778893354160447,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm4_mc_gp_straddle_fair": {
+          "arm": "arm4_mc_gp_straddle_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.3074609938624753,
+            2.9555819468435924,
+            2.892083078623891
+          ],
+          "mean_3mode_radius": 2.718375339776653,
+          "min_radius": 2.3074609938624753,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm5_ablation_scalar_margin": {
+          "arm": "arm5_ablation_scalar_margin",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            3.556344174378377,
+            2.0917179979255236,
+            1.053556469211421
+          ],
+          "mean_3mode_radius": 2.2338728805051074,
+          "min_radius": 1.053556469211421,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm6_ablation_ridge_no_refine": {
+          "arm": "arm6_ablation_ridge_no_refine",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.2681640600669866,
+            1.837499996403703,
+            1.0541015610367717
+          ],
+          "mean_3mode_radius": 1.7199218725024872,
+          "min_radius": 1.0541015610367717,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm7_ours_phase_cert": {
+          "arm": "arm7_ours_phase_cert",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            1.743328122984714,
+            1.870312496651784,
+            1.0124194321617548
+          ],
+          "mean_3mode_radius": 1.5420200172660843,
+          "min_radius": 1.0124194321617548,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "rep_idx": 7,
+      "rep_seed": 1207,
+      "arms": {
+        "arm0_naive_mc": {
+          "arm": "arm0_naive_mc",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.8633105340655174,
+            2.8633105340655174,
+            2.9186417314346094
+          ],
+          "mean_3mode_radius": 2.8817542665218814,
+          "min_radius": 2.8633105340655174,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm1_random_ray_bisect_veto1": {
+          "arm": "arm1_random_ray_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.1328124993723185,
+            2.1328124993723185,
+            2.489648436778705
+          ],
+          "mean_3mode_radius": 2.2517578118411143,
+          "min_radius": 2.1328124993723185,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm2_shared_spsa_bisect_veto1": {
+          "arm": "arm2_shared_spsa_bisect_veto1",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.1943359373631846,
+            1.8,
+            1.049999999976638
+          ],
+          "mean_3mode_radius": 1.6814453124466076,
+          "min_radius": 1.049999999976638,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm3_mc_cma_es_fair": {
+          "arm": "arm3_mc_cma_es_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.2021709236735,
+            2.3468223614858763,
+            2.7711001933294077
+          ],
+          "mean_3mode_radius": 2.4400311594962614,
+          "min_radius": 2.2021709236735,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm4_mc_gp_straddle_fair": {
+          "arm": "arm4_mc_gp_straddle_fair",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.9013603658136637,
+            2.9013603658136637,
+            2.829225041692315
+          ],
+          "mean_3mode_radius": 2.877315257773214,
+          "min_radius": 2.829225041692315,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm5_ablation_scalar_margin": {
+          "arm": "arm5_ablation_scalar_margin",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.1643464561838273,
+            1.1288798327362435,
+            1.9632692759101409
+          ],
+          "mean_3mode_radius": 1.7521651882767373,
+          "min_radius": 1.1288798327362435,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm6_ablation_ridge_no_refine": {
+          "arm": "arm6_ablation_ridge_no_refine",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            2.2107421855764886,
+            2.3624999979444476,
+            1.0007812485192775
+          ],
+          "mean_3mode_radius": 1.8580078106800713,
+          "min_radius": 1.0007812485192775,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        },
+        "arm7_ours_phase_cert": {
+          "arm": "arm7_ours_phase_cert",
+          "budget_used": 180,
+          "unique_queries": 180,
+          "best_radii": [
+            1.968749998247404,
+            2.0671874981597744,
+            0.9843749986078667
+          ],
+          "mean_3mode_radius": 1.6734374983383482,
+          "min_radius": 0.9843749986078667,
+          "modes_discovered": 3,
+          "found_per_mode": [
+            true,
+            true,
+            true
+          ]
+        }
+      }
+    }
+  ]
+}

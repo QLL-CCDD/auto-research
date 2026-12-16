@@ -1,0 +1,839 @@
+{
+  "experiment": "NV5-08 Zero-Retuning Cross-Embodiment Benchmark on Official robosuite 1.4.1 7-DoF KUKA LBR iiwa 14 (10 Arms x 4 Regimes x N=64)",
+  "protocol": {
+    "probe_seed": 777,
+    "n_eval": 64,
+    "robot": "iiwa",
+    "n_arm_dof": 7,
+    "zero_t0_leakage_atol": 1e-06
+  },
+  "robot": "iiwa",
+  "n_arm_dof": 7,
+  "arms": {
+    "Oracle_3D_RHGASP": {
+      "panda3d_clean_3d": {
+        "sr": 1.0,
+        "sr_pct": 100.0,
+        "pos_pct": 100.0,
+        "peak_deg": 9.99,
+        "res_deg": 0.43,
+        "pos_err_cm": 0.09,
+        "wn_mape_pct": 23.22
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.921875,
+        "sr_pct": 92.19,
+        "pos_pct": 100.0,
+        "peak_deg": 10.81,
+        "res_deg": 0.72,
+        "pos_err_cm": 0.12,
+        "wn_mape_pct": 21.81
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 1.0,
+        "sr_pct": 100.0,
+        "pos_pct": 100.0,
+        "peak_deg": 10.57,
+        "res_deg": 1.36,
+        "pos_err_cm": 0.11,
+        "wn_mape_pct": 24.6
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 1.0,
+        "sr_pct": 100.0,
+        "pos_pct": 100.0,
+        "peak_deg": 7.05,
+        "res_deg": 0.28,
+        "pos_err_cm": 0.05,
+        "wn_mape_pct": 20.97
+      }
+    },
+    "Ours_3D_RHGASP": {
+      "panda3d_clean_3d": {
+        "sr": 0.625,
+        "sr_pct": 62.5,
+        "pos_pct": 100.0,
+        "peak_deg": 13.15,
+        "res_deg": 3.91,
+        "pos_err_cm": 0.14,
+        "wn_mape_pct": 8.9
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.53125,
+        "sr_pct": 53.12,
+        "pos_pct": 100.0,
+        "peak_deg": 13.44,
+        "res_deg": 3.25,
+        "pos_err_cm": 0.14,
+        "wn_mape_pct": 8.8
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.625,
+        "sr_pct": 62.5,
+        "pos_pct": 100.0,
+        "peak_deg": 12.42,
+        "res_deg": 3.3,
+        "pos_err_cm": 0.12,
+        "wn_mape_pct": 8.52
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.71875,
+        "sr_pct": 71.88,
+        "pos_pct": 100.0,
+        "peak_deg": 11.39,
+        "res_deg": 2.63,
+        "pos_err_cm": 0.08,
+        "wn_mape_pct": 9.58
+      }
+    },
+    "Ablation_EKF_ID": {
+      "panda3d_clean_3d": {
+        "sr": 0.4375,
+        "sr_pct": 43.75,
+        "pos_pct": 100.0,
+        "peak_deg": 11.98,
+        "res_deg": 2.51,
+        "pos_err_cm": 0.15,
+        "wn_mape_pct": 4.96
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.4375,
+        "sr_pct": 43.75,
+        "pos_pct": 100.0,
+        "peak_deg": 12.56,
+        "res_deg": 3.04,
+        "pos_err_cm": 0.21,
+        "wn_mape_pct": 5.34
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.53125,
+        "sr_pct": 53.12,
+        "pos_pct": 100.0,
+        "peak_deg": 11.83,
+        "res_deg": 3.02,
+        "pos_err_cm": 0.16,
+        "wn_mape_pct": 4.89
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.90625,
+        "sr_pct": 90.62,
+        "pos_pct": 100.0,
+        "peak_deg": 11.07,
+        "res_deg": 1.05,
+        "pos_err_cm": 0.09,
+        "wn_mape_pct": 5.6
+      }
+    },
+    "Ablation_1Shot_OpenLoop": {
+      "panda3d_clean_3d": {
+        "sr": 0.171875,
+        "sr_pct": 17.19,
+        "pos_pct": 100.0,
+        "peak_deg": 18.12,
+        "res_deg": 14.36,
+        "pos_err_cm": 0.2,
+        "wn_mape_pct": 13.86
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.03125,
+        "sr_pct": 3.12,
+        "pos_pct": 100.0,
+        "peak_deg": 18.09,
+        "res_deg": 15.32,
+        "pos_err_cm": 0.21,
+        "wn_mape_pct": 14.27
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.0625,
+        "sr_pct": 6.25,
+        "pos_pct": 100.0,
+        "peak_deg": 17.26,
+        "res_deg": 14.5,
+        "pos_err_cm": 0.23,
+        "wn_mape_pct": 16.91
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.078125,
+        "sr_pct": 7.81,
+        "pos_pct": 100.0,
+        "peak_deg": 14.23,
+        "res_deg": 10.02,
+        "pos_err_cm": 0.13,
+        "wn_mape_pct": 14.04
+      }
+    },
+    "Ablation_NoID_FixedWn": {
+      "panda3d_clean_3d": {
+        "sr": 0.296875,
+        "sr_pct": 29.69,
+        "pos_pct": 100.0,
+        "peak_deg": 12.76,
+        "res_deg": 5.2,
+        "pos_err_cm": 0.08,
+        "wn_mape_pct": 23.22
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.34375,
+        "sr_pct": 34.38,
+        "pos_pct": 100.0,
+        "peak_deg": 13.11,
+        "res_deg": 5.37,
+        "pos_err_cm": 0.13,
+        "wn_mape_pct": 21.81
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.25,
+        "sr_pct": 25.0,
+        "pos_pct": 100.0,
+        "peak_deg": 12.81,
+        "res_deg": 6.16,
+        "pos_err_cm": 0.11,
+        "wn_mape_pct": 24.6
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.890625,
+        "sr_pct": 89.06,
+        "pos_pct": 100.0,
+        "peak_deg": 11.09,
+        "res_deg": 1.66,
+        "pos_err_cm": 0.05,
+        "wn_mape_pct": 20.97
+      }
+    },
+    "Steelman_Taki2026_AugEKF": {
+      "panda3d_clean_3d": {
+        "sr": 0.1875,
+        "sr_pct": 18.75,
+        "pos_pct": 79.69,
+        "peak_deg": 13.37,
+        "res_deg": 6.85,
+        "pos_err_cm": 1.66,
+        "wn_mape_pct": 2.02
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.0,
+        "sr_pct": 0.0,
+        "pos_pct": 67.19,
+        "peak_deg": 14.22,
+        "res_deg": 8.34,
+        "pos_err_cm": 1.81,
+        "wn_mape_pct": 2.46
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.09375,
+        "sr_pct": 9.38,
+        "pos_pct": 59.38,
+        "peak_deg": 14.13,
+        "res_deg": 8.16,
+        "pos_err_cm": 2.56,
+        "wn_mape_pct": 5.18
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.15625,
+        "sr_pct": 15.62,
+        "pos_pct": 100.0,
+        "peak_deg": 8.25,
+        "res_deg": 5.23,
+        "pos_err_cm": 0.74,
+        "wn_mape_pct": 2.8
+      }
+    },
+    "Steelman_Fixed_ZVD": {
+      "panda3d_clean_3d": {
+        "sr": 0.328125,
+        "sr_pct": 32.81,
+        "pos_pct": 100.0,
+        "peak_deg": 14.67,
+        "res_deg": 6.22,
+        "pos_err_cm": 0.08,
+        "wn_mape_pct": 23.22
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.0,
+        "sr_pct": 0.0,
+        "pos_pct": 100.0,
+        "peak_deg": 15.26,
+        "res_deg": 8.34,
+        "pos_err_cm": 0.09,
+        "wn_mape_pct": 21.81
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.0625,
+        "sr_pct": 6.25,
+        "pos_pct": 100.0,
+        "peak_deg": 13.69,
+        "res_deg": 7.31,
+        "pos_err_cm": 0.09,
+        "wn_mape_pct": 24.6
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.5,
+        "sr_pct": 50.0,
+        "pos_pct": 100.0,
+        "peak_deg": 7.74,
+        "res_deg": 2.92,
+        "pos_err_cm": 0.03,
+        "wn_mape_pct": 20.97
+      }
+    },
+    "Steelman_Wideband_EI": {
+      "panda3d_clean_3d": {
+        "sr": 0.265625,
+        "sr_pct": 26.56,
+        "pos_pct": 100.0,
+        "peak_deg": 12.73,
+        "res_deg": 5.33,
+        "pos_err_cm": 0.09,
+        "wn_mape_pct": 23.22
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.0,
+        "sr_pct": 0.0,
+        "pos_pct": 100.0,
+        "peak_deg": 13.56,
+        "res_deg": 8.0,
+        "pos_err_cm": 0.1,
+        "wn_mape_pct": 21.81
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.078125,
+        "sr_pct": 7.81,
+        "pos_pct": 100.0,
+        "peak_deg": 11.89,
+        "res_deg": 6.4,
+        "pos_err_cm": 0.09,
+        "wn_mape_pct": 24.6
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.640625,
+        "sr_pct": 64.06,
+        "pos_pct": 100.0,
+        "peak_deg": 6.79,
+        "res_deg": 2.41,
+        "pos_err_cm": 0.02,
+        "wn_mape_pct": 20.97
+      }
+    },
+    "Veto1_WristAdmittance": {
+      "panda3d_clean_3d": {
+        "sr": 0.109375,
+        "sr_pct": 10.94,
+        "pos_pct": 100.0,
+        "peak_deg": 14.01,
+        "res_deg": 9.05,
+        "pos_err_cm": 0.35,
+        "wn_mape_pct": 23.22
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.0,
+        "sr_pct": 0.0,
+        "pos_pct": 100.0,
+        "peak_deg": 15.16,
+        "res_deg": 10.47,
+        "pos_err_cm": 0.54,
+        "wn_mape_pct": 21.81
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.03125,
+        "sr_pct": 3.12,
+        "pos_pct": 95.31,
+        "peak_deg": 15.15,
+        "res_deg": 10.91,
+        "pos_err_cm": 0.76,
+        "wn_mape_pct": 24.6
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.375,
+        "sr_pct": 37.5,
+        "pos_pct": 100.0,
+        "peak_deg": 7.58,
+        "res_deg": 3.38,
+        "pos_err_cm": 0.23,
+        "wn_mape_pct": 20.97
+      }
+    },
+    "Baseline_Unshaped_MinJerk": {
+      "panda3d_clean_3d": {
+        "sr": 0.0625,
+        "sr_pct": 6.25,
+        "pos_pct": 100.0,
+        "peak_deg": 13.84,
+        "res_deg": 9.36,
+        "pos_err_cm": 0.05,
+        "wn_mape_pct": 23.22
+      },
+      "panda3d_mid_gust": {
+        "sr": 0.0,
+        "sr_pct": 0.0,
+        "pos_pct": 100.0,
+        "peak_deg": 14.53,
+        "res_deg": 10.09,
+        "pos_err_cm": 0.07,
+        "wn_mape_pct": 21.81
+      },
+      "panda3d_multimode_slosh": {
+        "sr": 0.015625,
+        "sr_pct": 1.56,
+        "pos_pct": 98.44,
+        "peak_deg": 15.2,
+        "res_deg": 11.56,
+        "pos_err_cm": 0.21,
+        "wn_mape_pct": 24.6
+      },
+      "panda3d_relaxed_T24": {
+        "sr": 0.515625,
+        "sr_pct": 51.56,
+        "pos_pct": 100.0,
+        "peak_deg": 7.39,
+        "res_deg": 3.16,
+        "pos_err_cm": 0.02,
+        "wn_mape_pct": 20.97
+      }
+    }
+  },
+  "gates": {
+    "panda3d_clean_3d": {
+      "gate0_passed": true,
+      "verdict": "PASS_GATE0_GO_SINGLE_SEED_DUEL",
+      "oracle_or_nominal_sr": 1.0,
+      "best_baseline_name": "Steelman_Fixed_ZVD",
+      "best_baseline_sr": 0.3281,
+      "headroom_sr": 0.6719,
+      "alt_metric_ratio": null,
+      "all_baselines_sr": {
+        "Steelman_Taki2026_AugEKF": 0.1875,
+        "Steelman_Fixed_ZVD": 0.3281,
+        "Steelman_Wideband_EI": 0.2656,
+        "Veto1_WristAdmittance": 0.1094,
+        "Baseline_Unshaped_MinJerk": 0.0625
+      },
+      "probe_seeds": [
+        777
+      ],
+      "tier1_holdout_seeds": [
+        101,
+        201,
+        301
+      ],
+      "seed_isolation_verified": true,
+      "ours_sr": 0.625,
+      "ours_net_vs_best_base": 0.2969,
+      "ours_vs_ekf_id": 0.1875
+    },
+    "panda3d_mid_gust": {
+      "gate0_passed": true,
+      "verdict": "PASS_GATE0_GO_SINGLE_SEED_DUEL",
+      "oracle_or_nominal_sr": 0.9219,
+      "best_baseline_name": "Steelman_Taki2026_AugEKF",
+      "best_baseline_sr": 0.0,
+      "headroom_sr": 0.9219,
+      "alt_metric_ratio": null,
+      "all_baselines_sr": {
+        "Steelman_Taki2026_AugEKF": 0.0,
+        "Steelman_Fixed_ZVD": 0.0,
+        "Steelman_Wideband_EI": 0.0,
+        "Veto1_WristAdmittance": 0.0,
+        "Baseline_Unshaped_MinJerk": 0.0
+      },
+      "probe_seeds": [
+        777
+      ],
+      "tier1_holdout_seeds": [
+        101,
+        201,
+        301
+      ],
+      "seed_isolation_verified": true,
+      "ours_sr": 0.5312,
+      "ours_net_vs_best_base": 0.5312,
+      "ours_vs_ekf_id": 0.0938
+    },
+    "panda3d_multimode_slosh": {
+      "gate0_passed": true,
+      "verdict": "PASS_GATE0_GO_SINGLE_SEED_DUEL",
+      "oracle_or_nominal_sr": 1.0,
+      "best_baseline_name": "Steelman_Taki2026_AugEKF",
+      "best_baseline_sr": 0.0938,
+      "headroom_sr": 0.9062,
+      "alt_metric_ratio": null,
+      "all_baselines_sr": {
+        "Steelman_Taki2026_AugEKF": 0.0938,
+        "Steelman_Fixed_ZVD": 0.0625,
+        "Steelman_Wideband_EI": 0.0781,
+        "Veto1_WristAdmittance": 0.0312,
+        "Baseline_Unshaped_MinJerk": 0.0156
+      },
+      "probe_seeds": [
+        777
+      ],
+      "tier1_holdout_seeds": [
+        101,
+        201,
+        301
+      ],
+      "seed_isolation_verified": true,
+      "ours_sr": 0.625,
+      "ours_net_vs_best_base": 0.5312,
+      "ours_vs_ekf_id": 0.0938
+    },
+    "panda3d_relaxed_T24": {
+      "gate0_passed": true,
+      "verdict": "PASS_GATE0_GO_SINGLE_SEED_DUEL",
+      "oracle_or_nominal_sr": 1.0,
+      "best_baseline_name": "Steelman_Wideband_EI",
+      "best_baseline_sr": 0.6406,
+      "headroom_sr": 0.3594,
+      "alt_metric_ratio": null,
+      "all_baselines_sr": {
+        "Steelman_Taki2026_AugEKF": 0.1562,
+        "Steelman_Fixed_ZVD": 0.5,
+        "Steelman_Wideband_EI": 0.6406,
+        "Veto1_WristAdmittance": 0.375,
+        "Baseline_Unshaped_MinJerk": 0.5156
+      },
+      "probe_seeds": [
+        777
+      ],
+      "tier1_holdout_seeds": [
+        101,
+        201,
+        301
+      ],
+      "seed_isolation_verified": true,
+      "ours_sr": 0.7188,
+      "ours_net_vs_best_base": 0.0782,
+      "ours_vs_ekf_id": -0.1875
+    }
+  },
+  "paired_vs_ours": {
+    "panda3d_clean_3d": {
+      "Ablation_EKF_ID": {
+        "delta_pp": 18.75,
+        "ci95_pp": [
+          7.81,
+          31.25
+        ],
+        "W": 15,
+        "L": 3,
+        "mcnemar_p": 0.007538
+      },
+      "Ablation_1Shot_OpenLoop": {
+        "delta_pp": 45.31,
+        "ci95_pp": [
+          31.25,
+          57.85
+        ],
+        "W": 31,
+        "L": 2,
+        "mcnemar_p": 0.0
+      },
+      "Ablation_NoID_FixedWn": {
+        "delta_pp": 32.81,
+        "ci95_pp": [
+          18.75,
+          45.31
+        ],
+        "W": 23,
+        "L": 2,
+        "mcnemar_p": 1.9e-05
+      },
+      "Steelman_Taki2026_AugEKF": {
+        "delta_pp": 43.75,
+        "ci95_pp": [
+          29.69,
+          57.81
+        ],
+        "W": 31,
+        "L": 3,
+        "mcnemar_p": 1e-06
+      },
+      "Steelman_Fixed_ZVD": {
+        "delta_pp": 29.69,
+        "ci95_pp": [
+          15.62,
+          43.75
+        ],
+        "W": 22,
+        "L": 3,
+        "mcnemar_p": 0.000157
+      },
+      "Steelman_Wideband_EI": {
+        "delta_pp": 35.94,
+        "ci95_pp": [
+          21.88,
+          50.0
+        ],
+        "W": 26,
+        "L": 3,
+        "mcnemar_p": 1.5e-05
+      },
+      "Veto1_WristAdmittance": {
+        "delta_pp": 51.56,
+        "ci95_pp": [
+          37.5,
+          65.62
+        ],
+        "W": 35,
+        "L": 2,
+        "mcnemar_p": 0.0
+      },
+      "Baseline_Unshaped_MinJerk": {
+        "delta_pp": 56.25,
+        "ci95_pp": [
+          43.75,
+          68.75
+        ],
+        "W": 36,
+        "L": 0,
+        "mcnemar_p": 0.0
+      }
+    },
+    "panda3d_mid_gust": {
+      "Ablation_EKF_ID": {
+        "delta_pp": 9.38,
+        "ci95_pp": [
+          -4.69,
+          23.44
+        ],
+        "W": 14,
+        "L": 8,
+        "mcnemar_p": 0.286279
+      },
+      "Ablation_1Shot_OpenLoop": {
+        "delta_pp": 50.0,
+        "ci95_pp": [
+          37.5,
+          62.5
+        ],
+        "W": 32,
+        "L": 0,
+        "mcnemar_p": 0.0
+      },
+      "Ablation_NoID_FixedWn": {
+        "delta_pp": 18.75,
+        "ci95_pp": [
+          6.25,
+          31.25
+        ],
+        "W": 16,
+        "L": 4,
+        "mcnemar_p": 0.011818
+      },
+      "Steelman_Taki2026_AugEKF": {
+        "delta_pp": 53.12,
+        "ci95_pp": [
+          40.62,
+          65.62
+        ],
+        "W": 34,
+        "L": 0,
+        "mcnemar_p": 0.0
+      },
+      "Steelman_Fixed_ZVD": {
+        "delta_pp": 53.12,
+        "ci95_pp": [
+          40.62,
+          65.62
+        ],
+        "W": 34,
+        "L": 0,
+        "mcnemar_p": 0.0
+      },
+      "Steelman_Wideband_EI": {
+        "delta_pp": 53.12,
+        "ci95_pp": [
+          40.62,
+          65.62
+        ],
+        "W": 34,
+        "L": 0,
+        "mcnemar_p": 0.0
+      },
+      "Veto1_WristAdmittance": {
+        "delta_pp": 53.12,
+        "ci95_pp": [
+          40.62,
+          65.62
+        ],
+        "W": 34,
+        "L": 0,
+        "mcnemar_p": 0.0
+      },
+      "Baseline_Unshaped_MinJerk": {
+        "delta_pp": 53.12,
+        "ci95_pp": [
+          40.62,
+          65.62
+        ],
+        "W": 34,
+        "L": 0,
+        "mcnemar_p": 0.0
+      }
+    },
+    "panda3d_multimode_slosh": {
+      "Ablation_EKF_ID": {
+        "delta_pp": 9.38,
+        "ci95_pp": [
+          1.56,
+          17.19
+        ],
+        "W": 7,
+        "L": 1,
+        "mcnemar_p": 0.070312
+      },
+      "Ablation_1Shot_OpenLoop": {
+        "delta_pp": 56.25,
+        "ci95_pp": [
+          45.27,
+          68.75
+        ],
+        "W": 36,
+        "L": 0,
+        "mcnemar_p": 0.0
+      },
+      "Ablation_NoID_FixedWn": {
+        "delta_pp": 37.5,
+        "ci95_pp": [
+          25.0,
+          50.0
+        ],
+        "W": 25,
+        "L": 1,
+        "mcnemar_p": 1e-06
+      },
+      "Steelman_Taki2026_AugEKF": {
+        "delta_pp": 53.12,
+        "ci95_pp": [
+          39.06,
+          65.62
+        ],
+        "W": 35,
+        "L": 1,
+        "mcnemar_p": 0.0
+      },
+      "Steelman_Fixed_ZVD": {
+        "delta_pp": 56.25,
+        "ci95_pp": [
+          43.75,
+          68.75
+        ],
+        "W": 36,
+        "L": 0,
+        "mcnemar_p": 0.0
+      },
+      "Steelman_Wideband_EI": {
+        "delta_pp": 54.69,
+        "ci95_pp": [
+          42.19,
+          67.19
+        ],
+        "W": 36,
+        "L": 1,
+        "mcnemar_p": 0.0
+      },
+      "Veto1_WristAdmittance": {
+        "delta_pp": 59.38,
+        "ci95_pp": [
+          46.88,
+          70.31
+        ],
+        "W": 38,
+        "L": 0,
+        "mcnemar_p": 0.0
+      },
+      "Baseline_Unshaped_MinJerk": {
+        "delta_pp": 60.94,
+        "ci95_pp": [
+          48.44,
+          73.44
+        ],
+        "W": 39,
+        "L": 0,
+        "mcnemar_p": 0.0
+      }
+    },
+    "panda3d_relaxed_T24": {
+      "Ablation_EKF_ID": {
+        "delta_pp": -18.75,
+        "ci95_pp": [
+          -29.69,
+          -9.38
+        ],
+        "W": 1,
+        "L": 13,
+        "mcnemar_p": 0.001831
+      },
+      "Ablation_1Shot_OpenLoop": {
+        "delta_pp": 64.06,
+        "ci95_pp": [
+          50.0,
+          76.56
+        ],
+        "W": 43,
+        "L": 2,
+        "mcnemar_p": 0.0
+      },
+      "Ablation_NoID_FixedWn": {
+        "delta_pp": -17.19,
+        "ci95_pp": [
+          -29.69,
+          -6.25
+        ],
+        "W": 3,
+        "L": 14,
+        "mcnemar_p": 0.012726
+      },
+      "Steelman_Taki2026_AugEKF": {
+        "delta_pp": 56.25,
+        "ci95_pp": [
+          42.19,
+          70.31
+        ],
+        "W": 38,
+        "L": 2,
+        "mcnemar_p": 0.0
+      },
+      "Steelman_Fixed_ZVD": {
+        "delta_pp": 21.88,
+        "ci95_pp": [
+          4.69,
+          37.5
+        ],
+        "W": 23,
+        "L": 9,
+        "mcnemar_p": 0.020062
+      },
+      "Steelman_Wideband_EI": {
+        "delta_pp": 7.81,
+        "ci95_pp": [
+          -6.29,
+          23.44
+        ],
+        "W": 15,
+        "L": 10,
+        "mcnemar_p": 0.424356
+      },
+      "Veto1_WristAdmittance": {
+        "delta_pp": 34.38,
+        "ci95_pp": [
+          18.75,
+          50.0
+        ],
+        "W": 27,
+        "L": 5,
+        "mcnemar_p": 0.000113
+      },
+      "Baseline_Unshaped_MinJerk": {
+        "delta_pp": 20.31,
+        "ci95_pp": [
+          3.12,
+          35.94
+        ],
+        "W": 22,
+        "L": 9,
+        "mcnemar_p": 0.029449
+      }
+    }
+  },
+  "elapsed_sec": 38.1
+}

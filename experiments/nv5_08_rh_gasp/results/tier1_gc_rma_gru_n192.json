@@ -1,0 +1,144 @@
+{
+  "experiment": "NV5-08 Goal+Deadline-Conditioned RMA-GRU + 2-Round DAgger (3200 Panda Oracle demos, evaluated across 3 holdout seeds x 64 = 192 eps/regime on Panda + Zero-Shot KUKA iiwa)",
+  "protocol": {
+    "holdout_seeds": [
+      101,
+      201,
+      301
+    ],
+    "n_eval_per_seed": 64,
+    "n_pooled": 192,
+    "total_labeled_eps": 3200,
+    "dtype": "torch.float32",
+    "allow_tf32": false
+  },
+  "arms": {
+    "Steelman_GoalCond_RMA_GRU_DAgger": {
+      "panda": {
+        "panda3d_clean_3d": {
+          "sr_mean_pct": 92.19,
+          "sr_std_pct": 5.41,
+          "per_seed_sr_pct": [
+            95.31,
+            95.31,
+            85.94
+          ],
+          "peak_deg": 9.89,
+          "res_deg": 1.41,
+          "pos_err_cm": 0.51
+        },
+        "panda3d_mid_gust": {
+          "sr_mean_pct": 73.44,
+          "sr_std_pct": 3.12,
+          "per_seed_sr_pct": [
+            70.31,
+            76.56,
+            73.44
+          ],
+          "peak_deg": 10.82,
+          "res_deg": 2.26,
+          "pos_err_cm": 0.9
+        },
+        "panda3d_multimode_slosh": {
+          "sr_mean_pct": 91.15,
+          "sr_std_pct": 0.9,
+          "per_seed_sr_pct": [
+            90.62,
+            90.62,
+            92.19
+          ],
+          "peak_deg": 10.1,
+          "res_deg": 1.73,
+          "pos_err_cm": 0.68
+        },
+        "panda3d_relaxed_T24": {
+          "sr_mean_pct": 95.31,
+          "sr_std_pct": 4.13,
+          "per_seed_sr_pct": [
+            96.88,
+            90.62,
+            98.44
+          ],
+          "peak_deg": 6.77,
+          "res_deg": 1.06,
+          "pos_err_cm": 0.48
+        },
+        "arbitrary_goal_deadline": {
+          "sr_mean_pct": 87.5,
+          "sr_std_pct": 3.12,
+          "per_seed_sr_pct": [
+            87.5,
+            84.38,
+            90.62
+          ],
+          "peak_deg": 8.53,
+          "res_deg": 1.6,
+          "pos_err_cm": 0.62
+        }
+      },
+      "iiwa": {
+        "panda3d_clean_3d": {
+          "sr_mean_pct": 95.83,
+          "sr_std_pct": 3.25,
+          "per_seed_sr_pct": [
+            96.88,
+            98.44,
+            92.19
+          ],
+          "peak_deg": 10.03,
+          "res_deg": 1.34,
+          "pos_err_cm": 0.56
+        },
+        "panda3d_mid_gust": {
+          "sr_mean_pct": 76.04,
+          "sr_std_pct": 4.77,
+          "per_seed_sr_pct": [
+            75.0,
+            81.25,
+            71.88
+          ],
+          "peak_deg": 10.95,
+          "res_deg": 2.22,
+          "pos_err_cm": 0.9
+        },
+        "panda3d_multimode_slosh": {
+          "sr_mean_pct": 90.1,
+          "sr_std_pct": 2.39,
+          "per_seed_sr_pct": [
+            90.62,
+            92.19,
+            87.5
+          ],
+          "peak_deg": 11.45,
+          "res_deg": 3.17,
+          "pos_err_cm": 1.01
+        },
+        "panda3d_relaxed_T24": {
+          "sr_mean_pct": 95.31,
+          "sr_std_pct": 4.13,
+          "per_seed_sr_pct": [
+            96.88,
+            90.62,
+            98.44
+          ],
+          "peak_deg": 6.83,
+          "res_deg": 1.03,
+          "pos_err_cm": 0.46
+        },
+        "arbitrary_goal_deadline": {
+          "sr_mean_pct": 87.5,
+          "sr_std_pct": 3.12,
+          "per_seed_sr_pct": [
+            84.38,
+            87.5,
+            90.62
+          ],
+          "peak_deg": 8.58,
+          "res_deg": 1.64,
+          "pos_err_cm": 0.64
+        }
+      }
+    }
+  },
+  "total_elapsed_sec": 112.5
+}

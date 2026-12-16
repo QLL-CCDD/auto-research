@@ -1,0 +1,1621 @@
+{
+  "idea_id": "NV3-04",
+  "short_name": "STEIN-PG",
+  "config": {
+    "tasks": [
+      "Walker2d-v5",
+      "Hopper-v5"
+    ],
+    "num_envs": 8,
+    "total_steps": 100000,
+    "warmup_steps": 4000,
+    "batch_size": 512,
+    "update_every": 8,
+    "critic_updates_per_chunk": 2,
+    "policy_delay": 2,
+    "lr_sweep_steps": 50000,
+    "lr_candidates": [
+      0.0001,
+      0.0003,
+      0.0006
+    ],
+    "gamma": 0.99,
+    "tau_target": 0.005,
+    "weight_decay": 0.0001,
+    "max_grad_norm": 10.0,
+    "hidden_dim": 256,
+    "stein_tau": 0.05,
+    "softmin_beta": 0.5,
+    "seeds": [
+      101,
+      202,
+      303,
+      404,
+      505
+    ],
+    "eval_episodes": 20,
+    "out_json": "results/nv3_04_stein_pg_tier1.json"
+  },
+  "unique_eval_seeds": 20,
+  "tasks": {
+    "Walker2d-v5": {
+      "lr_sweep": [
+        {
+          "lr": 0.0001,
+          "eval_mean_ret": 280.31,
+          "elapsed_s": 112.0
+        },
+        {
+          "lr": 0.0003,
+          "eval_mean_ret": 325.96,
+          "elapsed_s": 107.7
+        },
+        {
+          "lr": 0.0006,
+          "eval_mean_ret": 682.81,
+          "elapsed_s": 111.7
+        }
+      ],
+      "best_lr": 0.0006,
+      "summary": {
+        "Vanilla_MinQ_SAC": {
+          "mean_ret": 393.24,
+          "std_ret": 97.17,
+          "mid_ret": 408.75,
+          "q_overest_mean": 1.9,
+          "pi_cos_mean": 0.4903,
+          "mean_elapsed_s": 221.5
+        },
+        "MeanQ_SAC": {
+          "mean_ret": 446.7,
+          "std_ret": 219.7,
+          "mid_ret": 305.93,
+          "q_overest_mean": -1.66,
+          "pi_cos_mean": 0.4355,
+          "mean_elapsed_s": 221.8
+        },
+        "Softmin_SAC": {
+          "mean_ret": 386.87,
+          "std_ret": 186.54,
+          "mid_ret": 362.5,
+          "q_overest_mean": 22.44,
+          "pi_cos_mean": 0.4809,
+          "mean_elapsed_s": 225.4
+        },
+        "Scalar_StdGate_Veto1": {
+          "mean_ret": 405.25,
+          "std_ret": 108.81,
+          "mid_ret": 388.87,
+          "q_overest_mean": 9.01,
+          "pi_cos_mean": 0.439,
+          "mean_elapsed_s": 226.2
+        },
+        "CosineGate_Veto1": {
+          "mean_ret": 370.11,
+          "std_ret": 136.91,
+          "mid_ret": 341.59,
+          "q_overest_mean": 24.48,
+          "pi_cos_mean": 0.4306,
+          "mean_elapsed_s": 248.1
+        },
+        "Ours_Stein_PG": {
+          "mean_ret": 585.65,
+          "std_ret": 477.95,
+          "mid_ret": 306.55,
+          "q_overest_mean": -1.24,
+          "pi_cos_mean": 0.479,
+          "mean_elapsed_s": 247.5
+        }
+      },
+      "best_baseline_arm": "MeanQ_SAC",
+      "net_rel_gain_pct": 31.11,
+      "comparisons": {
+        "Ours_vs_Vanilla_MinQ_SAC": {
+          "ours_mean": 585.65,
+          "ours_std": 477.95,
+          "base_mean": 393.24,
+          "base_std": 97.17,
+          "diff_mean": 192.41,
+          "rel_pct": 48.93,
+          "seed_wins": 2,
+          "n_seeds": 5,
+          "seed_paired_t": 0.919,
+          "seed_paired_p": 0.41,
+          "twoway_boot_ci95": [
+            -70.34,
+            630.17
+          ]
+        },
+        "Ours_vs_MeanQ_SAC": {
+          "ours_mean": 585.65,
+          "ours_std": 477.95,
+          "base_mean": 446.7,
+          "base_std": 219.7,
+          "diff_mean": 138.95,
+          "rel_pct": 31.11,
+          "seed_wins": 3,
+          "n_seeds": 5,
+          "seed_paired_t": 0.514,
+          "seed_paired_p": 0.63462,
+          "twoway_boot_ci95": [
+            -259.89,
+            683.08
+          ]
+        },
+        "Ours_vs_Softmin_SAC": {
+          "ours_mean": 585.65,
+          "ours_std": 477.95,
+          "base_mean": 386.87,
+          "base_std": 186.54,
+          "diff_mean": 198.78,
+          "rel_pct": 51.38,
+          "seed_wins": 2,
+          "n_seeds": 5,
+          "seed_paired_t": 0.676,
+          "seed_paired_p": 0.53637,
+          "twoway_boot_ci95": [
+            -160.37,
+            808.13
+          ]
+        },
+        "Ours_vs_Scalar_StdGate_Veto1": {
+          "ours_mean": 585.65,
+          "ours_std": 477.95,
+          "base_mean": 405.25,
+          "base_std": 108.81,
+          "diff_mean": 180.4,
+          "rel_pct": 44.52,
+          "seed_wins": 3,
+          "n_seeds": 5,
+          "seed_paired_t": 0.774,
+          "seed_paired_p": 0.48228,
+          "twoway_boot_ci95": [
+            -131.89,
+            659.48
+          ]
+        },
+        "Ours_vs_CosineGate_Veto1": {
+          "ours_mean": 585.65,
+          "ours_std": 477.95,
+          "base_mean": 370.11,
+          "base_std": 136.91,
+          "diff_mean": 215.54,
+          "rel_pct": 58.24,
+          "seed_wins": 4,
+          "n_seeds": 5,
+          "seed_paired_t": 0.91,
+          "seed_paired_p": 0.41411,
+          "twoway_boot_ci95": [
+            -129.84,
+            702.33
+          ]
+        }
+      },
+      "runs": {
+        "Vanilla_MinQ_SAC": [
+          {
+            "task": "Walker2d-v5",
+            "arm": "Vanilla_MinQ_SAC",
+            "lr": 0.0006,
+            "seed": 101,
+            "elapsed_s": 219.9,
+            "final_pi_act_cos": 0.4638,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": true,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 334.25
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 415.85
+              }
+            ],
+            "eval_mean_ret": 415.85,
+            "eval_std_ret": 26.49,
+            "q_overest_bias": -2.66,
+            "per_ep_returns": [
+              450.69,
+              422.89,
+              445.26,
+              395.43,
+              426.42,
+              387.35,
+              404.77,
+              440.1,
+              429.88,
+              444.72,
+              394.23,
+              402.63,
+              427.78,
+              395.15,
+              375.94,
+              477.2,
+              416.09,
+              399.46,
+              392.31,
+              388.81
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Vanilla_MinQ_SAC",
+            "lr": 0.0006,
+            "seed": 202,
+            "elapsed_s": 216.6,
+            "final_pi_act_cos": 0.5,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 347.23
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 332.8
+              }
+            ],
+            "eval_mean_ret": 332.8,
+            "eval_std_ret": 72.63,
+            "q_overest_bias": 0.43,
+            "per_ep_returns": [
+              286.92,
+              266.47,
+              256.16,
+              430.19,
+              413.32,
+              266.24,
+              284.01,
+              423.41,
+              307.22,
+              374.12,
+              245.4,
+              400.79,
+              297.78,
+              403.77,
+              294.22,
+              250.5,
+              247.93,
+              447.58,
+              417.94,
+              341.93
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Vanilla_MinQ_SAC",
+            "lr": 0.0006,
+            "seed": 303,
+            "elapsed_s": 217.5,
+            "final_pi_act_cos": 0.4762,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 480.92
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 434.39
+              }
+            ],
+            "eval_mean_ret": 434.39,
+            "eval_std_ret": 79.71,
+            "q_overest_bias": -13.55,
+            "per_ep_returns": [
+              495.52,
+              427.35,
+              463.76,
+              478.0,
+              363.8,
+              453.33,
+              470.7,
+              433.88,
+              562.54,
+              314.84,
+              366.93,
+              362.4,
+              570.93,
+              461.7,
+              378.18,
+              354.22,
+              459.11,
+              580.26,
+              333.22,
+              357.21
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Vanilla_MinQ_SAC",
+            "lr": 0.0006,
+            "seed": 404,
+            "elapsed_s": 216.8,
+            "final_pi_act_cos": 0.5142,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 447.02
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 265.28
+              }
+            ],
+            "eval_mean_ret": 265.28,
+            "eval_std_ret": 179.58,
+            "q_overest_bias": 37.98,
+            "per_ep_returns": [
+              323.95,
+              491.24,
+              402.95,
+              284.54,
+              76.98,
+              205.11,
+              733.02,
+              223.47,
+              235.0,
+              427.39,
+              363.97,
+              85.53,
+              493.59,
+              105.16,
+              73.82,
+              301.27,
+              200.02,
+              73.19,
+              89.81,
+              115.57
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Vanilla_MinQ_SAC",
+            "lr": 0.0006,
+            "seed": 505,
+            "elapsed_s": 236.8,
+            "final_pi_act_cos": 0.4971,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 434.31
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 517.9
+              }
+            ],
+            "eval_mean_ret": 517.9,
+            "eval_std_ret": 128.46,
+            "q_overest_bias": -12.71,
+            "per_ep_returns": [
+              611.34,
+              389.24,
+              801.97,
+              664.08,
+              620.44,
+              542.97,
+              596.11,
+              349.39,
+              407.97,
+              392.4,
+              389.35,
+              342.02,
+              393.47,
+              576.71,
+              530.69,
+              542.81,
+              623.75,
+              378.92,
+              582.53,
+              621.84
+            ]
+          }
+        ],
+        "MeanQ_SAC": [
+          {
+            "task": "Walker2d-v5",
+            "arm": "MeanQ_SAC",
+            "lr": 0.0006,
+            "seed": 101,
+            "elapsed_s": 213.4,
+            "final_pi_act_cos": 0.4106,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 305.28
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 289.85
+              }
+            ],
+            "eval_mean_ret": 289.85,
+            "eval_std_ret": 16.1,
+            "q_overest_bias": 4.61,
+            "per_ep_returns": [
+              285.04,
+              263.08,
+              311.82,
+              304.03,
+              298.85,
+              283.62,
+              317.67,
+              311.21,
+              281.73,
+              300.06,
+              266.4,
+              293.18,
+              278.09,
+              291.53,
+              286.78,
+              274.49,
+              279.52,
+              276.42,
+              278.74,
+              314.8
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "MeanQ_SAC",
+            "lr": 0.0006,
+            "seed": 202,
+            "elapsed_s": 214.1,
+            "final_pi_act_cos": 0.4381,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 470.1
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 640.31
+              }
+            ],
+            "eval_mean_ret": 640.31,
+            "eval_std_ret": 58.28,
+            "q_overest_bias": -18.32,
+            "per_ep_returns": [
+              586.46,
+              661.45,
+              660.71,
+              591.99,
+              771.55,
+              615.15,
+              572.25,
+              629.77,
+              704.22,
+              574.65,
+              590.91,
+              635.76,
+              713.92,
+              641.76,
+              604.14,
+              738.94,
+              592.76,
+              704.23,
+              612.91,
+              602.67
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "MeanQ_SAC",
+            "lr": 0.0006,
+            "seed": 303,
+            "elapsed_s": 212.8,
+            "final_pi_act_cos": 0.4908,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 387.93
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 258.75
+              }
+            ],
+            "eval_mean_ret": 258.75,
+            "eval_std_ret": 67.19,
+            "q_overest_bias": 12.0,
+            "per_ep_returns": [
+              232.02,
+              226.45,
+              256.73,
+              271.51,
+              247.69,
+              212.34,
+              515.51,
+              255.42,
+              288.22,
+              232.48,
+              327.39,
+              220.24,
+              290.09,
+              222.66,
+              226.23,
+              238.64,
+              219.56,
+              237.43,
+              236.05,
+              218.34
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "MeanQ_SAC",
+            "lr": 0.0006,
+            "seed": 404,
+            "elapsed_s": 218.2,
+            "final_pi_act_cos": 0.4542,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 330.26
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 727.5
+              }
+            ],
+            "eval_mean_ret": 727.5,
+            "eval_std_ret": 313.78,
+            "q_overest_bias": -24.99,
+            "per_ep_returns": [
+              749.25,
+              841.37,
+              720.45,
+              669.82,
+              249.58,
+              728.21,
+              1191.53,
+              1152.6,
+              1139.69,
+              638.02,
+              1148.14,
+              576.83,
+              737.97,
+              673.8,
+              196.25,
+              1045.97,
+              737.8,
+              847.26,
+              251.65,
+              253.84
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "MeanQ_SAC",
+            "lr": 0.0006,
+            "seed": 505,
+            "elapsed_s": 250.6,
+            "final_pi_act_cos": 0.3839,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 36.09
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 317.07
+              }
+            ],
+            "eval_mean_ret": 317.07,
+            "eval_std_ret": 62.15,
+            "q_overest_bias": 18.4,
+            "per_ep_returns": [
+              304.72,
+              281.34,
+              300.78,
+              234.27,
+              269.36,
+              372.39,
+              383.13,
+              229.18,
+              315.74,
+              218.73,
+              419.42,
+              394.51,
+              336.39,
+              251.9,
+              318.94,
+              398.76,
+              291.6,
+              298.88,
+              411.56,
+              309.71
+            ]
+          }
+        ],
+        "Softmin_SAC": [
+          {
+            "task": "Walker2d-v5",
+            "arm": "Softmin_SAC",
+            "lr": 0.0006,
+            "seed": 101,
+            "elapsed_s": 215.7,
+            "final_pi_act_cos": 0.5149,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 170.69
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 70.93
+              }
+            ],
+            "eval_mean_ret": 70.93,
+            "eval_std_ret": 34.62,
+            "q_overest_bias": 98.42,
+            "per_ep_returns": [
+              172.39,
+              49.53,
+              35.15,
+              107.88,
+              51.1,
+              57.45,
+              54.65,
+              39.93,
+              38.48,
+              100.52,
+              51.03,
+              58.89,
+              58.62,
+              119.72,
+              49.59,
+              105.43,
+              53.79,
+              91.99,
+              60.24,
+              62.18
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Softmin_SAC",
+            "lr": 0.0006,
+            "seed": 202,
+            "elapsed_s": 217.8,
+            "final_pi_act_cos": 0.4459,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 409.73
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 459.13
+              }
+            ],
+            "eval_mean_ret": 459.13,
+            "eval_std_ret": 87.15,
+            "q_overest_bias": -8.46,
+            "per_ep_returns": [
+              424.83,
+              464.79,
+              425.61,
+              487.29,
+              379.78,
+              374.78,
+              662.01,
+              485.35,
+              442.75,
+              508.84,
+              647.58,
+              376.18,
+              390.92,
+              615.39,
+              429.06,
+              416.6,
+              396.49,
+              422.33,
+              419.02,
+              412.92
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Softmin_SAC",
+            "lr": 0.0006,
+            "seed": 303,
+            "elapsed_s": 217.5,
+            "final_pi_act_cos": 0.477,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 459.98
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 555.18
+              }
+            ],
+            "eval_mean_ret": 555.18,
+            "eval_std_ret": 11.76,
+            "q_overest_bias": 2.06,
+            "per_ep_returns": [
+              559.41,
+              550.09,
+              533.85,
+              566.48,
+              561.97,
+              562.65,
+              565.29,
+              541.08,
+              528.5,
+              563.69,
+              557.03,
+              565.76,
+              539.29,
+              564.93,
+              542.82,
+              559.52,
+              555.85,
+              557.6,
+              567.33,
+              560.42
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Softmin_SAC",
+            "lr": 0.0006,
+            "seed": 404,
+            "elapsed_s": 217.0,
+            "final_pi_act_cos": 0.4962,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 434.3
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 385.99
+              }
+            ],
+            "eval_mean_ret": 385.99,
+            "eval_std_ret": 215.94,
+            "q_overest_bias": 7.7,
+            "per_ep_returns": [
+              774.81,
+              421.94,
+              242.1,
+              117.17,
+              116.52,
+              368.72,
+              348.07,
+              112.52,
+              273.69,
+              766.25,
+              377.32,
+              379.46,
+              435.72,
+              692.45,
+              755.57,
+              112.57,
+              245.73,
+              328.31,
+              415.3,
+              435.57
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Softmin_SAC",
+            "lr": 0.0006,
+            "seed": 505,
+            "elapsed_s": 259.2,
+            "final_pi_act_cos": 0.4707,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 337.8
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 463.12
+              }
+            ],
+            "eval_mean_ret": 463.12,
+            "eval_std_ret": 139.85,
+            "q_overest_bias": 12.46,
+            "per_ep_returns": [
+              313.67,
+              361.98,
+              748.54,
+              323.01,
+              506.94,
+              344.92,
+              445.93,
+              252.74,
+              413.45,
+              440.57,
+              728.72,
+              473.04,
+              657.49,
+              462.76,
+              471.17,
+              345.78,
+              383.01,
+              668.02,
+              416.57,
+              504.15
+            ]
+          }
+        ],
+        "Scalar_StdGate_Veto1": [
+          {
+            "task": "Walker2d-v5",
+            "arm": "Scalar_StdGate_Veto1",
+            "lr": 0.0006,
+            "seed": 101,
+            "elapsed_s": 215.2,
+            "final_pi_act_cos": 0.3816,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 326.54
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 353.35
+              }
+            ],
+            "eval_mean_ret": 353.35,
+            "eval_std_ret": 80.17,
+            "q_overest_bias": 15.92,
+            "per_ep_returns": [
+              320.3,
+              293.36,
+              401.07,
+              498.28,
+              253.95,
+              335.36,
+              353.19,
+              180.65,
+              465.26,
+              424.2,
+              312.72,
+              384.25,
+              401.08,
+              460.21,
+              265.21,
+              325.69,
+              381.69,
+              338.26,
+              407.18,
+              265.07
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Scalar_StdGate_Veto1",
+            "lr": 0.0006,
+            "seed": 202,
+            "elapsed_s": 220.4,
+            "final_pi_act_cos": 0.4683,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 477.81
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 472.88
+              }
+            ],
+            "eval_mean_ret": 472.88,
+            "eval_std_ret": 104.92,
+            "q_overest_bias": 16.11,
+            "per_ep_returns": [
+              420.55,
+              490.89,
+              383.73,
+              429.1,
+              466.87,
+              592.44,
+              387.87,
+              684.15,
+              385.05,
+              723.19,
+              465.84,
+              394.6,
+              408.93,
+              637.15,
+              409.65,
+              438.62,
+              369.01,
+              395.69,
+              480.34,
+              493.87
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Scalar_StdGate_Veto1",
+            "lr": 0.0006,
+            "seed": 303,
+            "elapsed_s": 221.0,
+            "final_pi_act_cos": 0.4278,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 386.07
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 532.87
+              }
+            ],
+            "eval_mean_ret": 532.87,
+            "eval_std_ret": 42.72,
+            "q_overest_bias": -2.96,
+            "per_ep_returns": [
+              514.46,
+              550.39,
+              647.9,
+              532.57,
+              543.36,
+              553.99,
+              507.72,
+              562.54,
+              590.93,
+              537.42,
+              503.96,
+              517.2,
+              528.37,
+              486.7,
+              473.8,
+              528.95,
+              501.25,
+              575.39,
+              457.48,
+              542.99
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Scalar_StdGate_Veto1",
+            "lr": 0.0006,
+            "seed": 404,
+            "elapsed_s": 219.1,
+            "final_pi_act_cos": 0.4729,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 365.59
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 251.32
+              }
+            ],
+            "eval_mean_ret": 251.32,
+            "eval_std_ret": 156.95,
+            "q_overest_bias": 26.06,
+            "per_ep_returns": [
+              188.41,
+              175.31,
+              750.43,
+              196.69,
+              187.31,
+              234.96,
+              234.17,
+              193.01,
+              658.5,
+              191.5,
+              235.5,
+              192.32,
+              235.18,
+              187.38,
+              183.08,
+              198.69,
+              177.51,
+              221.48,
+              195.89,
+              189.11
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Scalar_StdGate_Veto1",
+            "lr": 0.0006,
+            "seed": 505,
+            "elapsed_s": 255.2,
+            "final_pi_act_cos": 0.4443,
+            "train_cos_mean": null,
+            "train_gamma_mean": null,
+            "train_w_ess_ratio": 1.0,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 388.32
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 415.82
+              }
+            ],
+            "eval_mean_ret": 415.82,
+            "eval_std_ret": 43.06,
+            "q_overest_bias": -10.06,
+            "per_ep_returns": [
+              424.66,
+              443.71,
+              395.25,
+              464.37,
+              423.68,
+              451.42,
+              386.35,
+              519.1,
+              375.56,
+              426.48,
+              362.84,
+              392.72,
+              372.29,
+              432.18,
+              458.8,
+              423.44,
+              395.77,
+              343.08,
+              456.32,
+              368.38
+            ]
+          }
+        ],
+        "CosineGate_Veto1": [
+          {
+            "task": "Walker2d-v5",
+            "arm": "CosineGate_Veto1",
+            "lr": 0.0006,
+            "seed": 101,
+            "elapsed_s": 239.0,
+            "final_pi_act_cos": 0.4386,
+            "train_cos_mean": 0.5727,
+            "train_gamma_mean": 0.5985,
+            "train_w_ess_ratio": 0.8234,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 262.85
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 328.62
+              }
+            ],
+            "eval_mean_ret": 328.62,
+            "eval_std_ret": 17.16,
+            "q_overest_bias": 28.03,
+            "per_ep_returns": [
+              345.99,
+              345.57,
+              344.33,
+              301.25,
+              329.6,
+              347.68,
+              331.21,
+              339.76,
+              315.14,
+              318.85,
+              342.64,
+              280.52,
+              321.69,
+              323.25,
+              347.77,
+              332.51,
+              339.15,
+              319.44,
+              320.9,
+              325.06
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "CosineGate_Veto1",
+            "lr": 0.0006,
+            "seed": 202,
+            "elapsed_s": 241.3,
+            "final_pi_act_cos": 0.4505,
+            "train_cos_mean": 0.5683,
+            "train_gamma_mean": 0.5924,
+            "train_w_ess_ratio": 0.8243,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 319.2
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 310.74
+              }
+            ],
+            "eval_mean_ret": 310.74,
+            "eval_std_ret": 82.1,
+            "q_overest_bias": 31.94,
+            "per_ep_returns": [
+              292.52,
+              425.34,
+              287.99,
+              305.85,
+              270.13,
+              367.0,
+              147.48,
+              405.19,
+              345.1,
+              301.66,
+              502.18,
+              275.51,
+              295.33,
+              308.02,
+              272.03,
+              334.18,
+              146.81,
+              369.79,
+              273.04,
+              289.55
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "CosineGate_Veto1",
+            "lr": 0.0006,
+            "seed": 303,
+            "elapsed_s": 242.0,
+            "final_pi_act_cos": 0.4451,
+            "train_cos_mean": 0.6181,
+            "train_gamma_mean": 0.637,
+            "train_w_ess_ratio": 0.8498,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 508.36
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 607.31
+              }
+            ],
+            "eval_mean_ret": 607.31,
+            "eval_std_ret": 199.49,
+            "q_overest_bias": 11.97,
+            "per_ep_returns": [
+              475.09,
+              565.83,
+              572.25,
+              988.46,
+              985.73,
+              984.81,
+              448.58,
+              507.67,
+              474.85,
+              457.12,
+              563.94,
+              512.72,
+              572.2,
+              546.99,
+              394.3,
+              541.64,
+              516.74,
+              516.44,
+              535.97,
+              984.86
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "CosineGate_Veto1",
+            "lr": 0.0006,
+            "seed": 404,
+            "elapsed_s": 239.6,
+            "final_pi_act_cos": 0.4553,
+            "train_cos_mean": 0.5886,
+            "train_gamma_mean": 0.61,
+            "train_w_ess_ratio": 0.8344,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 280.13
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 347.61
+              }
+            ],
+            "eval_mean_ret": 347.61,
+            "eval_std_ret": 84.81,
+            "q_overest_bias": 16.8,
+            "per_ep_returns": [
+              348.65,
+              236.12,
+              333.97,
+              209.74,
+              392.0,
+              417.91,
+              514.45,
+              457.46,
+              342.17,
+              257.8,
+              338.95,
+              345.27,
+              395.43,
+              243.49,
+              340.08,
+              211.56,
+              352.5,
+              330.66,
+              452.93,
+              430.98
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "CosineGate_Veto1",
+            "lr": 0.0006,
+            "seed": 505,
+            "elapsed_s": 278.7,
+            "final_pi_act_cos": 0.3635,
+            "train_cos_mean": 0.5836,
+            "train_gamma_mean": 0.6101,
+            "train_w_ess_ratio": 0.8315,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 337.42
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 256.26
+              }
+            ],
+            "eval_mean_ret": 256.26,
+            "eval_std_ret": 80.77,
+            "q_overest_bias": 33.64,
+            "per_ep_returns": [
+              150.52,
+              368.86,
+              169.79,
+              152.88,
+              281.87,
+              308.55,
+              296.63,
+              166.94,
+              306.08,
+              303.69,
+              156.42,
+              291.74,
+              342.49,
+              306.96,
+              156.88,
+              258.25,
+              253.4,
+              342.03,
+              142.2,
+              368.99
+            ]
+          }
+        ],
+        "Ours_Stein_PG": [
+          {
+            "task": "Walker2d-v5",
+            "arm": "Ours_Stein_PG",
+            "lr": 0.0006,
+            "seed": 101,
+            "elapsed_s": 247.4,
+            "final_pi_act_cos": 0.4123,
+            "train_cos_mean": 0.5949,
+            "train_gamma_mean": 0.6835,
+            "train_w_ess_ratio": 0.8641,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 351.32
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 1433.41
+              }
+            ],
+            "eval_mean_ret": 1433.41,
+            "eval_std_ret": 563.55,
+            "q_overest_bias": -49.19,
+            "per_ep_returns": [
+              1715.17,
+              1852.19,
+              861.12,
+              862.16,
+              2634.36,
+              940.23,
+              1399.37,
+              1371.74,
+              749.12,
+              1448.05,
+              2258.34,
+              1161.4,
+              1178.24,
+              1080.45,
+              1386.92,
+              1205.28,
+              892.03,
+              1743.28,
+              2676.84,
+              1251.88
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Ours_Stein_PG",
+            "lr": 0.0006,
+            "seed": 202,
+            "elapsed_s": 237.0,
+            "final_pi_act_cos": 0.4704,
+            "train_cos_mean": 0.6059,
+            "train_gamma_mean": 0.6927,
+            "train_w_ess_ratio": 0.8774,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 273.41
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 331.43
+              }
+            ],
+            "eval_mean_ret": 331.43,
+            "eval_std_ret": 39.67,
+            "q_overest_bias": 9.39,
+            "per_ep_returns": [
+              376.43,
+              381.58,
+              359.72,
+              305.36,
+              376.61,
+              288.6,
+              341.64,
+              271.46,
+              298.83,
+              338.3,
+              366.38,
+              351.29,
+              333.49,
+              375.18,
+              318.05,
+              264.75,
+              286.58,
+              305.5,
+              299.62,
+              389.17
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Ours_Stein_PG",
+            "lr": 0.0006,
+            "seed": 303,
+            "elapsed_s": 240.0,
+            "final_pi_act_cos": 0.4964,
+            "train_cos_mean": 0.611,
+            "train_gamma_mean": 0.6956,
+            "train_w_ess_ratio": 0.8708,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 380.87
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 318.33
+              }
+            ],
+            "eval_mean_ret": 318.33,
+            "eval_std_ret": 42.15,
+            "q_overest_bias": 10.01,
+            "per_ep_returns": [
+              284.4,
+              331.28,
+              310.32,
+              208.34,
+              294.88,
+              353.28,
+              340.91,
+              223.37,
+              363.77,
+              312.81,
+              358.62,
+              342.98,
+              350.72,
+              352.5,
+              306.85,
+              318.22,
+              291.7,
+              349.24,
+              337.18,
+              335.27
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Ours_Stein_PG",
+            "lr": 0.0006,
+            "seed": 404,
+            "elapsed_s": 240.3,
+            "final_pi_act_cos": 0.5063,
+            "train_cos_mean": 0.5922,
+            "train_gamma_mean": 0.6801,
+            "train_w_ess_ratio": 0.8618,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 420.49
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 368.84
+              }
+            ],
+            "eval_mean_ret": 368.84,
+            "eval_std_ret": 21.02,
+            "q_overest_bias": -5.59,
+            "per_ep_returns": [
+              351.72,
+              367.24,
+              360.18,
+              385.65,
+              379.63,
+              391.35,
+              316.13,
+              388.49,
+              370.66,
+              388.11,
+              359.86,
+              377.2,
+              364.0,
+              369.52,
+              380.24,
+              362.81,
+              317.42,
+              387.69,
+              382.04,
+              376.85
+            ]
+          },
+          {
+            "task": "Walker2d-v5",
+            "arm": "Ours_Stein_PG",
+            "lr": 0.0006,
+            "seed": 505,
+            "elapsed_s": 272.9,
+            "final_pi_act_cos": 0.5095,
+            "train_cos_mean": 0.6111,
+            "train_gamma_mean": 0.6965,
+            "train_w_ess_ratio": 0.8698,
+            "repeat_match": null,
+            "curve": [
+              {
+                "step": 50000,
+                "eval_mean_ret": 106.66
+              },
+              {
+                "step": 100000,
+                "eval_mean_ret": 476.24
+              }
+            ],
+            "eval_mean_ret": 476.24,
+            "eval_std_ret": 122.5,
+            "q_overest_bias": 29.19,
+            "per_ep_returns": [
+              418.52,
+              470.08,
+              477.32,
+              516.08,
+              541.7,
+              552.01,
+              493.06,
+              285.42,
+              554.17,
+              45.59,
+              542.87,
+              594.77,
+              484.75,
+              494.36,
+              483.78,
+              559.12,
+              521.25,
+              418.78,
+              492.43,
+              578.68
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "fuse1_triggered": false
+}

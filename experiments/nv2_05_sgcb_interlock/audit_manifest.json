@@ -1,0 +1,25 @@
+{
+  "schema_version": "4.0",
+  "stage": "stage0b_same_l40s_verified_under_cold_water_review",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "headlines": [
+    {
+      "name": "stage0b_l40s_ours_slot_d2c_vs_ablation_no_rel_slot",
+      "benchmark": "3D_Panda_HiddenInterlockLockbox_SameL40S_Stage0b_Seed777",
+      "baseline_sr": 0.5469,
+      "method_sr": 1.0,
+      "n": 64,
+      "unique_init_states": 64,
+      "json_path": "experiments/nv2_05_sgcb_interlock/results/stage0b_v4_slot_d2c_l40s_duel.json",
+      "json_keys": {
+        "baseline": "arms.ablation_no_rel_slot.sr",
+        "method": "arms.ours_slot_d2c.sr"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Same physical NVIDIA L40S FP32 G12 verified across all 11 arms (P155+P167, seed=777, n=64 unique inits): Ours(Slot-D2C)=100.0%(jam=0.0%, 6.67 steps; also 92.2% on RTX 5090) vs Ablation_NoRelSlot=54.7%(+45.3pp) vs FixedThreshFSM=50.0%(+50.0pp) vs Steelman_SlotPPO_40act=42.2%(+57.8pp, jam=53.1%, soft_delicate=6.3%, stiff_delicate=25.0% — same SlotBelief & same 40-action grid!) vs Ablation_NoSafetyGate=6.2%(jam=93.8%) vs 3-LR GRU-PPO=12.5%/9.4%/0.0%. Pending Cold-Water Auditor (00773743) second-agent verification.",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "REQUIRED_IN_TIER2_3STAGE_NOISY"
+    }
+  ]
+}

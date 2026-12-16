@@ -1,0 +1,704 @@
+{
+  "batch_id": "BATCH-NV2",
+  "track_id": "NV2",
+  "schema_version": "v4.0",
+  "updated_at": "2026-12-13 17:42 CST",
+  "title": "去 VLA / 去 BC / 去扩散流场 · 部分可观测主动探测（POMDP）、工作记忆与长程故障自恢复高吞吐选题调研",
+  "hard_constraints": {
+    "no_vla": true,
+    "no_bc": true,
+    "no_diffusion_or_flow": true,
+    "no_llm_3d_coords": true,
+    "no_2d_static_crop": true,
+    "robodojo_banned": true,
+    "compute_only": "l40s-1 (NVIDIA L40S 48GB)",
+    "precision": "strict torch.float32 (allow_tf32=False)"
+  },
+  "summary": {
+    "verified_literature_count": 18,
+    "diverged_candidates_total": 11,
+    "killed_red_0gpu": 6,
+    "upgraded_from_yellow": 3,
+    "cpu_bench_elapsed_sec": 4.834,
+    "selected_top1_id": "NV2-01",
+    "selected_top1_slug": "nv2_cq_regret",
+    "reserve_next_id": "NV2-C11",
+    "excluded_wrong_arxiv_ids_caught_by_api": [
+      "2409.04114 (MPLE, wrong id for BAMDP Shaping -> corrected to 2409.05358)",
+      "2404.03827 (Uniform Memory Retrieval, wrong id for Informational Rewards -> excluded id)",
+      "2508.19236 (MemoryVLA, confused with ELMUR -> corrected ELMUR to 2510.07151)"
+    ]
+  },
+  "entries": [
+    {
+      "id": "2409.05358",
+      "venue": "ICLR 2025",
+      "title": "BAMDP Shaping: a Unified Framework for Intrinsic Motivation and Reward Shaping",
+      "url": "https://arxiv.org/abs/2409.05358",
+      "verified": true
+    },
+    {
+      "id": "2509.26000",
+      "venue": "ICML 2026",
+      "title": "Informed Asymmetric Actor-Critic: Leveraging Privileged Signals Beyond Full-State Access",
+      "url": "https://arxiv.org/abs/2509.26000",
+      "verified": true
+    },
+    {
+      "id": "2105.11674",
+      "venue": "AAMAS 2022",
+      "title": "Unbiased Asymmetric Reinforcement Learning under Partial Observability",
+      "url": "https://arxiv.org/abs/2105.11674",
+      "verified": true
+    },
+    {
+      "id": "2512.01188",
+      "venue": "NeurIPS 2025",
+      "title": "Real-World Reinforcement Learning of Active Perception Behaviors (AAWR)",
+      "url": "https://arxiv.org/abs/2512.01188",
+      "verified": true
+    },
+    {
+      "id": "openreview:kxzYGDL4fY",
+      "venue": "ICLR 2026",
+      "title": "Probing in the Dark: State Entropy Maximization for POMDPs",
+      "url": "https://openreview.net/pdf?id=kxzYGDL4fY",
+      "verified": true
+    },
+    {
+      "id": "2509.00178",
+      "venue": "CoRL 2025",
+      "title": "Poke and Strike: Learning Task-Informed Exploration Policies",
+      "url": "https://arxiv.org/abs/2509.00178",
+      "verified": true
+    },
+    {
+      "id": "2605.12084",
+      "venue": "RSS 2026",
+      "title": "Learning What Matters: Adaptive Information-Theoretic Objectives for Robot Exploration (QOED)",
+      "url": "https://arxiv.org/abs/2605.12084",
+      "verified": true
+    },
+    {
+      "id": "2510.20483",
+      "venue": "arXiv 2025/2026",
+      "title": "Learning On The Job: Zero-Shot Task Execution under Parametric Uncertainty via Trajectory-Parametrized Dual Control",
+      "url": "https://arxiv.org/abs/2510.20483",
+      "verified": true
+    },
+    {
+      "id": "2404.12308",
+      "venue": "ICLR 2024",
+      "title": "ASID: Active Exploration for System Identification in Robotic Manipulation",
+      "url": "https://arxiv.org/abs/2404.12308",
+      "verified": true
+    },
+    {
+      "id": "2602.03939",
+      "venue": "arXiv 2026",
+      "title": "C-IDS: Solving Contextual POMDP via Information-Directed Objective",
+      "url": "https://arxiv.org/abs/2602.03939",
+      "verified": true
+    },
+    {
+      "id": "2604.01434",
+      "venue": "arXiv 2026",
+      "title": "Leveraging the Value of Information in POMDP Planning",
+      "url": "https://arxiv.org/abs/2604.01434",
+      "verified": true
+    },
+    {
+      "id": "2412.00985",
+      "venue": "NeurIPS 2024",
+      "title": "Provable Partially Observable Reinforcement Learning with Privileged Information",
+      "url": "https://arxiv.org/abs/2412.00985",
+      "verified": true
+    },
+    {
+      "id": "2502.10550",
+      "venue": "arXiv 2025",
+      "title": "Memory, Benchmark & Robots: A Benchmark for Solving Complex Tasks with Reinforcement Learning (MIKASA)",
+      "url": "https://arxiv.org/abs/2502.10550",
+      "verified": true
+    },
+    {
+      "id": "2510.07151",
+      "venue": "ICLR 2026",
+      "title": "ELMUR: External Layer Memory with Update/Rewrite for Long-Horizon RL Problems",
+      "url": "https://arxiv.org/abs/2510.07151",
+      "verified": true
+    },
+    {
+      "id": "2601.15086",
+      "venue": "arXiv 2026",
+      "title": "Memory Retention Is Not Enough to Master Memory Tasks in Reinforcement Learning (ALER)",
+      "url": "https://arxiv.org/abs/2601.15086",
+      "verified": true
+    },
+    {
+      "id": "2605.31261",
+      "venue": "ICML 2026",
+      "title": "Why Linear Recurrent Memory Works in Partially Observable Reinforcement Learning",
+      "url": "https://arxiv.org/abs/2605.31261",
+      "verified": true
+    },
+    {
+      "id": "2410.13979",
+      "venue": "IROS 2025",
+      "title": "RecoveryChaining: Learning Local Recovery Policies for Robust Manipulation",
+      "url": "https://arxiv.org/abs/2410.13979",
+      "verified": true
+    },
+    {
+      "id": "2606.18328",
+      "venue": "CoRL 2026",
+      "title": "Recover, Discover, Plan: Learning Skills and Concepts from Robot Failures (ReSYNC)",
+      "url": "https://arxiv.org/abs/2606.18328",
+      "verified": true
+    }
+  ],
+  "funnel_log": [
+    {
+      "candidate": "NV2-C1",
+      "verdict": "UPGRADED_TO_C10",
+      "reason": "Dynamic V_bel TD cancellation & single-trajectory hindsight bias + BAMDP Shaping overlap"
+    },
+    {
+      "candidate": "NV2-C2",
+      "verdict": "RED_KILLED_0GPU",
+      "reason": "Direct collision with Poke&Strike (2509.00178), Learning On The Job (2510.20483), QOED (2605.12084) + missing inverse on FIM"
+    },
+    {
+      "candidate": "NV2-C3",
+      "verdict": "UPGRADED_TO_C11",
+      "reason": "Surrounded by DynaMITE-RL/FFM/Titans/ALER + normal contact vs slip confusion paradox"
+    },
+    {
+      "candidate": "NV2-C4",
+      "verdict": "RED_KILLED_0GPU",
+      "reason": "Saturated 2018-2020 (Igl ICML'18/NeurIPS'19, Pacelli RSS'20)"
+    },
+    {
+      "candidate": "NV2-C5",
+      "verdict": "RED_KILLED_0GPU",
+      "reason": "Direct collision with RecoveryChaining (2410.13979) & ReSYNC (2606.18328)"
+    },
+    {
+      "candidate": "NV2-C6",
+      "verdict": "RED_KILLED_0GPU",
+      "reason": "Direct collision with Probing in the Dark (ICLR 2026, P-Accept sim=0.5497)"
+    },
+    {
+      "candidate": "NV2-C7",
+      "verdict": "RED_KILLED_0GPU",
+      "reason": "Direct collision with RMA + Informed AAC (ICML 2026, P-Accept sim=0.5568)"
+    },
+    {
+      "candidate": "NV2-C8",
+      "verdict": "KILLED_ABSORBED_INTO_C10",
+      "reason": "Collides with IDS/C-IDS (2602.03939); static CMI lacks action a & false-positives on symmetric modes"
+    },
+    {
+      "candidate": "NV2-C9",
+      "verdict": "RED_KILLED_0GPU",
+      "reason": "Direct collision with ELMUR (ICLR 2026, P-Accept sim=0.4263) + RATE + ALER"
+    },
+    {
+      "candidate": "NV2-C11",
+      "verdict": "RESERVE_NEXT",
+      "reason": "Solves C3 paradoxes cleanly, but tied GRU-SingleChannel (100% vs 100%) on simple 2-stage toy; needs harder neural slip diagnostic"
+    },
+    {
+      "candidate": "NV2-C10",
+      "verdict": "SELECTED_TOP1_NV2_01",
+      "reason": "0 direct collision; discovers Terminal Free-Riding Collapse + Conservation Fix; CPU 93.4% vs best baseline 73.4% (+20pp), 8.2x lower nuisance probing, exact 0.0e+00 G27 zero-effect"
+    }
+  ],
+  "cpu_verification_results": {
+    "elapsed_sec": 4.834,
+    "nv2_c10_cq_regret": {
+      "pomdp": {
+        "Stateless-RL": {
+          "sr_mean": 0.346,
+          "sr_std": 0.0198,
+          "ret_mean": 0.0684,
+          "probe_key_rate": 0.0,
+          "probe_nuis_rate": 0.2,
+          "max_abs_cq_potential": 0.93333333
+        },
+        "GRU-Vanilla": {
+          "sr_mean": 0.35,
+          "sr_std": 0.0146,
+          "ret_mean": 0.074,
+          "probe_key_rate": 0.0,
+          "probe_nuis_rate": 0.2,
+          "max_abs_cq_potential": 0.93333333
+        },
+        "Random-Probe": {
+          "sr_mean": 0.717,
+          "sr_std": 0.0768,
+          "ret_mean": 0.5158,
+          "probe_key_rate": 0.671,
+          "probe_nuis_rate": 0.579,
+          "max_abs_cq_potential": 0.93333333
+        },
+        "Asymmetric-AC": {
+          "sr_mean": 0.725,
+          "sr_std": 0.2854,
+          "ret_mean": 0.542,
+          "probe_key_rate": 1.348,
+          "probe_nuis_rate": 0.609,
+          "max_abs_cq_potential": 0.93333333
+        },
+        "Entropy-Bonus": {
+          "sr_mean": 0.734,
+          "sr_std": 0.3643,
+          "ret_mean": 0.4941,
+          "probe_key_rate": 0.6,
+          "probe_nuis_rate": 1.069,
+          "max_abs_cq_potential": 0.93333333
+        },
+        "Ours-CQ-Regret": {
+          "sr_mean": 0.934,
+          "sr_std": 0.1476,
+          "ret_mean": 0.8382,
+          "probe_key_rate": 1.066,
+          "probe_nuis_rate": 0.132,
+          "max_abs_cq_potential": 0.93333333
+        }
+      },
+      "g27_zero_latent": {
+        "Stateless-RL": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "ret_mean": 1.0,
+          "probe_key_rate": 0.0,
+          "probe_nuis_rate": 0.0,
+          "max_abs_cq_potential": 0.0
+        },
+        "GRU-Vanilla": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "ret_mean": 1.0,
+          "probe_key_rate": 0.0,
+          "probe_nuis_rate": 0.0,
+          "max_abs_cq_potential": 0.0
+        },
+        "Random-Probe": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "ret_mean": 0.9146,
+          "probe_key_rate": 0.544,
+          "probe_nuis_rate": 0.524,
+          "max_abs_cq_potential": 0.0
+        },
+        "Asymmetric-AC": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "ret_mean": 1.0,
+          "probe_key_rate": 0.0,
+          "probe_nuis_rate": 0.0,
+          "max_abs_cq_potential": 0.0
+        },
+        "Entropy-Bonus": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "ret_mean": 0.9949,
+          "probe_key_rate": 0.0,
+          "probe_nuis_rate": 0.064,
+          "max_abs_cq_potential": 0.0
+        },
+        "Ours-CQ-Regret": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "ret_mean": 1.0,
+          "probe_key_rate": 0.0,
+          "probe_nuis_rate": 0.0,
+          "max_abs_cq_potential": 0.0
+        }
+      }
+    },
+    "nv2_c11_vs_amr": {
+      "fault_slip_65": {
+        "Stateless": {
+          "sr_mean": 0.512,
+          "sr_std": 0.0164,
+          "steps_mean": 5.57
+        },
+        "GRU-SingleChannel": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "steps_mean": 3.62
+        },
+        "BOCPD-AllReset": {
+          "sr_mean": 0.0,
+          "sr_std": 0.0,
+          "steps_mean": 8.0
+        },
+        "Split-NoAntisym": {
+          "sr_mean": 0.0,
+          "sr_std": 0.0,
+          "steps_mean": 8.0
+        },
+        "Ours-VS-AMR": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "steps_mean": 3.62
+        }
+      },
+      "g27_zero_slip": {
+        "Stateless": {
+          "sr_mean": 0.512,
+          "sr_std": 0.0164,
+          "steps_mean": 4.93
+        },
+        "GRU-SingleChannel": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "steps_mean": 2.98
+        },
+        "BOCPD-AllReset": {
+          "sr_mean": 0.0,
+          "sr_std": 0.0,
+          "steps_mean": 8.0
+        },
+        "Split-NoAntisym": {
+          "sr_mean": 0.0,
+          "sr_std": 0.0,
+          "steps_mean": 8.0
+        },
+        "Ours-VS-AMR": {
+          "sr_mean": 1.0,
+          "sr_std": 0.0,
+          "steps_mean": 2.98
+        }
+      }
+    }
+  },
+  "p_accept_scan_top_candidates": {
+    "NV2-C10": {
+      "title": "Counterfactual QMDP Regret Potential Shaping for Hindsight-Free Active Perception in POMDPs",
+      "max_sim": 0.3881,
+      "top_hits": {
+        "ICML_2026": [
+          {
+            "sim": 0.3268,
+            "title": "See, Act, Adapt: Active Perception for Unsupervised Cross-Domain Visual Adaptation via Personalized VLM-Guided Agent",
+            "tier": "poster",
+            "venue": "ICML 2026"
+          },
+          {
+            "sim": 0.3161,
+            "title": "ACTIVE-o3 : Empowering MLLMs with Active Perception via Pure Reinforcement Learning",
+            "tier": "poster",
+            "venue": "ICML 2026"
+          },
+          {
+            "sim": 0.2227,
+            "title": "SOLAR for Offline MARL: Plateau-Triggered Potential Shaping under World-Model Uncertainty",
+            "tier": "poster",
+            "venue": "ICML 2026"
+          },
+          {
+            "sim": 0.204,
+            "title": "Native Active Perception as Reasoning for Omni-Modal Understanding",
+            "tier": "poster",
+            "venue": "ICML 2026"
+          }
+        ],
+        "ICLR_2026": [
+          {
+            "sim": 0.3648,
+            "title": "APPLE: Toward General Active Perception via Reinforcement Learning",
+            "tier": "poster",
+            "venue": "ICLR 2026"
+          },
+          {
+            "sim": 0.2043,
+            "title": "MVR: Multi-view Video Reward Shaping for Reinforcement Learning",
+            "tier": "poster",
+            "venue": "ICLR 2026"
+          },
+          {
+            "sim": 0.2036,
+            "title": "TIPS: Turn-level Information-Potential Reward Shaping for Search-Augmented LLMs",
+            "tier": "poster",
+            "venue": "ICLR 2026"
+          },
+          {
+            "sim": 0.1885,
+            "title": "DriveAgent-R1: Advancing VLM-based Autonomous Driving with Active Perception and Hybrid Thinking",
+            "tier": "poster",
+            "venue": "ICLR 2026"
+          }
+        ],
+        "NeurIPS_2025": [
+          {
+            "sim": 0.3763,
+            "title": "Real-World Reinforcement Learning of Active Perception Behaviors",
+            "tier": "poster",
+            "venue": "NeurIPS 2025"
+          },
+          {
+            "sim": 0.1977,
+            "title": "Perception-R1: Pioneering Perception Policy with Reinforcement Learning",
+            "tier": "poster",
+            "venue": "NeurIPS 2025"
+          },
+          {
+            "sim": 0.1482,
+            "title": "Crucible: Quantifying the Potential of Control Algorithms through LLM Agents",
+            "tier": "poster",
+            "venue": "NeurIPS 2025"
+          },
+          {
+            "sim": 0.1256,
+            "title": "Dynamic Regret Reduces to Kernelized Static Regret",
+            "tier": "poster",
+            "venue": "NeurIPS 2025"
+          }
+        ],
+        "RSS_2026": [
+          {
+            "sim": 0.1696,
+            "title": "Vec-QMDP: Vectorized POMDP Planning on CPUs for Real-Time Autonomous Driving",
+            "tier": "main",
+            "venue": "RSS 2026"
+          },
+          {
+            "sim": 0.1222,
+            "title": "Seeing is Believing: Certified Perception-Based Control from Learned Visual Representations via System Level Synthesis",
+            "tier": "main",
+            "venue": "RSS 2026"
+          },
+          {
+            "sim": 0.1078,
+            "title": "Active Surface-Driven Reconfigurable Gripper: Robust Grasping and Sequential Manipulation of Thin Objects",
+            "tier": "main",
+            "venue": "RSS 2026"
+          },
+          {
+            "sim": 0.1043,
+            "title": "NeuralActuator: Neural Actuation Modeling for Robot Dynamics and External Force Perception",
+            "tier": "main",
+            "venue": "RSS 2026"
+          }
+        ],
+        "CoRL_2025": [
+          {
+            "sim": 0.3881,
+            "title": "Vision in Action: Learning Active Perception from Human Demonstrations",
+            "tier": "poster",
+            "venue": "CoRL 2025"
+          },
+          {
+            "sim": 0.1243,
+            "title": "GLOVER++: Unleashing the Potential of Affordance Learning from Human Behaviors for Robotic Manipulation",
+            "tier": "poster",
+            "venue": "CoRL 2025"
+          },
+          {
+            "sim": 0.1197,
+            "title": "ActLoc: Learning to Localize on the Move via Active Viewpoint Selection",
+            "tier": "poster",
+            "venue": "CoRL 2025"
+          },
+          {
+            "sim": 0.1079,
+            "title": "WoMAP: World Models For Embodied Open-Vocabulary Object Localization",
+            "tier": "poster",
+            "venue": "CoRL 2025"
+          }
+        ],
+        "IROS_2025": [
+          {
+            "sim": 0.1412,
+            "title": "DTactive: A Vision-Based Tactile Sensor with Active Surface",
+            "tier": "main",
+            "venue": "IROS 2025"
+          },
+          {
+            "sim": 0.1335,
+            "title": "Unveiling the Potential of Segment Anything Model 2 for RGB-Thermal Semantic Segmentation with Language Guidance",
+            "tier": "main",
+            "venue": "IROS 2025"
+          },
+          {
+            "sim": 0.1036,
+            "title": "VibeCheck: Using Active Acoustic Tactile Sensing for Contact-Rich Manipulation",
+            "tier": "main",
+            "venue": "IROS 2025"
+          },
+          {
+            "sim": 0.0947,
+            "title": "Active Disturbance Rejection Control for Trajectory Tracking of a Seagoing USV: Design, Simulation, and Field Experiments",
+            "tier": "main",
+            "venue": "IROS 2025"
+          }
+        ]
+      }
+    },
+    "NV2-C11": {
+      "title": "Value-Surprise Antisymmetric Memory Routing for Fault-Tolerant Long-Horizon POMDP Manipulation",
+      "max_sim": 0.3852,
+      "top_hits": {
+        "ICML_2026": [
+          {
+            "sim": 0.2825,
+            "title": "SPARe: Stacked Parallelism with Adaptive Reordering for Fault-Tolerant LLM Pretraining Systems with 100k+ GPUs",
+            "tier": "poster",
+            "venue": "ICML 2026"
+          },
+          {
+            "sim": 0.2324,
+            "title": "Practical Mechanism for Fault-Tolerant Spiking Neural Networks via Simple Input Control Based on Learnable Fragmentation",
+            "tier": "poster",
+            "venue": "ICML 2026"
+          },
+          {
+            "sim": 0.2084,
+            "title": "LightWM: Training-Free Hierarchical Working Memory for Small Language Model Agents",
+            "tier": "poster",
+            "venue": "ICML 2026"
+          },
+          {
+            "sim": 0.2017,
+            "title": "Mem-T: Densifying Rewards for Long-Horizon Memory Agents",
+            "tier": "poster",
+            "venue": "ICML 2026"
+          }
+        ],
+        "ICLR_2026": [
+          {
+            "sim": 0.2911,
+            "title": "SpareTrain: Fault-Tolerant LLM Training via Low-Cost Dual Modular Redundancy",
+            "tier": "poster",
+            "venue": "ICLR 2026"
+          },
+          {
+            "sim": 0.2061,
+            "title": "ELMUR: External Layer Memory with Update/Rewrite for Long-Horizon RL Problems",
+            "tier": "poster",
+            "venue": "ICLR 2026"
+          },
+          {
+            "sim": 0.197,
+            "title": "AMemGym: Interactive Memory Benchmarking for Assistants in Long-Horizon Conversations",
+            "tier": "poster",
+            "venue": "ICLR 2026"
+          },
+          {
+            "sim": 0.1806,
+            "title": "Battery Fault: A Comprehensive Dataset and Benchmark for Battery Fault Diagnosis",
+            "tier": "poster",
+            "venue": "ICLR 2026"
+          }
+        ],
+        "NeurIPS_2025": [
+          {
+            "sim": 0.3852,
+            "title": "MeCeFO: Enhancing LLM Training Robustness via Fault-Tolerant Optimization",
+            "tier": "poster",
+            "venue": "NeurIPS 2025"
+          },
+          {
+            "sim": 0.1498,
+            "title": "Memory-Enhanced Neural Solvers for Routing Problems",
+            "tier": "spotlight",
+            "venue": "NeurIPS 2025"
+          },
+          {
+            "sim": 0.1408,
+            "title": "RDD: Retrieval-Based Demonstration Decomposer for Planner Alignment in Long-Horizon Tasks",
+            "tier": "poster",
+            "venue": "NeurIPS 2025"
+          },
+          {
+            "sim": 0.1307,
+            "title": "WorldWeaver: Generating Long-Horizon Video Worlds via Rich Perception",
+            "tier": "poster",
+            "venue": "NeurIPS 2025"
+          }
+        ],
+        "RSS_2026": [
+          {
+            "sim": 0.2971,
+            "title": "Memory Retrieval in Visuomotor Policies for Long-Horizon Robot Control",
+            "tier": "main",
+            "venue": "RSS 2026"
+          },
+          {
+            "sim": 0.1955,
+            "title": "LongNav-R1: Horizon-Adaptive Multi-Turn RL for Long-Horizon VLA Navigation",
+            "tier": "main",
+            "venue": "RSS 2026"
+          },
+          {
+            "sim": 0.1755,
+            "title": "BagelVLA: Enhancing Long-Horizon Manipulation via Interleaved Vision-Language-Action Generation",
+            "tier": "main",
+            "venue": "RSS 2026"
+          },
+          {
+            "sim": 0.1678,
+            "title": "ELVIS: Ensemble-Calibrated Latent Imagination for Long-Horizon Visual MPC",
+            "tier": "main",
+            "venue": "RSS 2026"
+          }
+        ],
+        "CoRL_2025": [
+          {
+            "sim": 0.3016,
+            "title": "Contrastive Forward Prediction Reinforcement Learning for Adaptive Fault-Tolerant Legged Robots",
+            "tier": "poster",
+            "venue": "CoRL 2025"
+          },
+          {
+            "sim": 0.2124,
+            "title": "Estimating Value of Assistance for Online POMDP Robotic Agents",
+            "tier": "poster",
+            "venue": "CoRL 2025"
+          },
+          {
+            "sim": 0.1356,
+            "title": "Reflective Planning: Vision-Language Models for Multi-Stage Long-Horizon Robotic Manipulation",
+            "tier": "poster",
+            "venue": "CoRL 2025"
+          },
+          {
+            "sim": 0.1246,
+            "title": "CHD: Coupled Hierarchical Diffusion for Long-Horizon Tasks",
+            "tier": "poster",
+            "venue": "CoRL 2025"
+          }
+        ],
+        "IROS_2025": [
+          {
+            "sim": 0.2581,
+            "title": "Distributed Fault-Tolerant Multi-Robot Cooperative Localization in Adversarial Environments",
+            "tier": "main",
+            "venue": "IROS 2025"
+          },
+          {
+            "sim": 0.1705,
+            "title": "Long-horizon Locomotion and Manipulation on a Quadrupedal Robot with Large Language Models",
+            "tier": "main",
+            "venue": "IROS 2025"
+          },
+          {
+            "sim": 0.1286,
+            "title": "RoboEnvision: A Long-Horizon Video Generation Model for Multi-Task Robot Manipulation",
+            "tier": "main",
+            "venue": "IROS 2025"
+          },
+          {
+            "sim": 0.1117,
+            "title": "λ: A Benchmark for Data-Efficiency in Long-Horizon Indoor Mobile Manipulation Robotics",
+            "tier": "main",
+            "venue": "IROS 2025"
+          }
+        ]
+      }
+    }
+  }
+}

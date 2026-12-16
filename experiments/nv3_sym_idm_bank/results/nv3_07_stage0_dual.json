@@ -1,0 +1,289 @@
+{
+  "idea_id": "NV3-07",
+  "gpu": "Tesla T4",
+  "config": {
+    "tasks": [
+      [
+        "HalfCheetah-v5",
+        0.0006,
+        48000,
+        96000,
+        144000
+      ],
+      [
+        "Ant-v5",
+        0.0001,
+        58000,
+        106000,
+        154000
+      ]
+    ],
+    "num_envs": 8,
+    "warmup_steps": 2000,
+    "batch_size": 256,
+    "critic_updates_per_chunk": 4,
+    "eval_every": 12000,
+    "eval_episodes": 10,
+    "gamma": 0.99,
+    "tau_target": 0.005,
+    "weight_decay": 0.0001,
+    "max_grad_norm": 10.0,
+    "hidden_dim": 256,
+    "sliding_window_cap": 20000,
+    "chunk_size": 4000,
+    "now_window_cap": 2048,
+    "pre_err_cap": 1024,
+    "probe_hidden": 128,
+    "probe_lr": 0.001,
+    "chunk_freeze_steps": 100,
+    "route_every_iters": 64,
+    "route_kappa": 2.5,
+    "route_c0": 1.35,
+    "route_zero_cut": 0.08,
+    "val_temp": 1.5,
+    "probe_seeds": [
+      11
+    ],
+    "tier1_holdout_seeds": [
+      101,
+      202,
+      303,
+      404,
+      505
+    ],
+    "out_json": "/content/nv3_07_sym_idm/491b4ec171b34ef4b9a24bbb69ae6316/nv3_07_stage0_dual.json"
+  },
+  "tasks": {
+    "HalfCheetah-v5": {
+      "t0_check": {
+        "zero_t0_leakage_verified": true,
+        "window": "t=0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "normal",
+          "shifted"
+        ]
+      },
+      "parity_check": {
+        "arm_parity_verified": true,
+        "arms_checked": [
+          "Oracle_RegimeRouter",
+          "SlidingWindow_Veto1",
+          "FwdDyn_Chunk_Ablation",
+          "Ours_SymIDM_Min"
+        ],
+        "matched_fields": {
+          "action_dim": 6,
+          "obs_dim": 17,
+          "max_steps": 1000,
+          "action_limit": 1.0,
+          "control_hz": 20.0
+        }
+      },
+      "runs": {
+        "Oracle_RegimeRouter": {
+          "arm": "Oracle_RegimeRouter",
+          "seed": 11,
+          "elapsed_s": 1003.0,
+          "p1_auc": 673.0,
+          "p2_shift_auc": 399.9,
+          "p3_recur_auc": 1168.5,
+          "p3_early24k": 603.9,
+          "ns_auc": 826.9,
+          "w_p1_in_123": [
+            1.0,
+            0.0,
+            1.0
+          ],
+          "w_mix_in_23": [
+            0.0,
+            0.499
+          ],
+          "flushes": [],
+          "curve": [
+            442.1,
+            429.73,
+            1147.07,
+            -174.71,
+            491.29,
+            626.32,
+            656.58,
+            -199.43,
+            1407.17,
+            1458.99,
+            1544.12,
+            1631.85
+          ]
+        },
+        "SlidingWindow_Veto1": {
+          "arm": "SlidingWindow_Veto1",
+          "seed": 11,
+          "elapsed_s": 830.3,
+          "p1_auc": 1873.1,
+          "p2_shift_auc": 1137.7,
+          "p3_recur_auc": 3540.9,
+          "p3_early24k": 1307.4,
+          "ns_auc": 2472.8,
+          "w_p1_in_123": [
+            null,
+            null,
+            null
+          ],
+          "w_mix_in_23": [
+            null,
+            null
+          ],
+          "flushes": [],
+          "curve": [
+            338.13,
+            1950.1,
+            3331.05,
+            52.78,
+            1108.14,
+            1589.0,
+            1800.72,
+            -225.41,
+            2840.3,
+            4357.77,
+            5297.71,
+            5434.3
+          ]
+        },
+        "FwdDyn_Chunk_Ablation": {
+          "arm": "FwdDyn_Chunk_Ablation",
+          "seed": 11,
+          "elapsed_s": 1046.4,
+          "p1_auc": 2326.1,
+          "p2_shift_auc": 939.7,
+          "p3_recur_auc": 4686.0,
+          "p3_early24k": 2679.6,
+          "ns_auc": 3021.0,
+          "w_p1_in_123": [
+            0.324,
+            0.045,
+            0.287
+          ],
+          "w_mix_in_23": [
+            0.094,
+            0.363
+          ],
+          "flushes": [],
+          "curve": [
+            443.76,
+            2848.5,
+            3685.97,
+            -145.2,
+            567.91,
+            1200.13,
+            2135.82,
+            -85.29,
+            5444.46,
+            5522.47,
+            6197.23,
+            6351.25
+          ]
+        },
+        "Ours_SymIDM_Min": {
+          "arm": "Ours_SymIDM_Min",
+          "seed": 11,
+          "elapsed_s": 1012.7,
+          "p1_auc": 660.3,
+          "p2_shift_auc": 1045.3,
+          "p3_recur_auc": 2712.1,
+          "p3_early24k": 1139.9,
+          "ns_auc": 1971.3,
+          "w_p1_in_123": [
+            0.256,
+            0.025,
+            0.072
+          ],
+          "w_mix_in_23": [
+            0.043,
+            0.133
+          ],
+          "flushes": [],
+          "curve": [
+            -68.5,
+            551.65,
+            1497.8,
+            -16.05,
+            1419.71,
+            1353.06,
+            1424.58,
+            266.09,
+            2013.76,
+            3423.8,
+            3802.6,
+            4054.47
+          ]
+        }
+      },
+      "net_vs_best_base_pct": -34.75
+    },
+    "Ant-v5": {
+      "t0_check": {
+        "zero_t0_leakage_verified": true,
+        "window": "t=0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "normal",
+          "shifted"
+        ]
+      },
+      "parity_check": {
+        "arm_parity_verified": true,
+        "arms_checked": [
+          "Oracle_RegimeRouter",
+          "SlidingWindow_Veto1",
+          "FwdDyn_Chunk_Ablation",
+          "Ours_SymIDM_Min"
+        ],
+        "matched_fields": {
+          "action_dim": 8,
+          "obs_dim": 105,
+          "max_steps": 1000,
+          "action_limit": 1.0,
+          "control_hz": 20.0
+        }
+      },
+      "runs": {
+        "Oracle_RegimeRouter": {
+          "arm": "Oracle_RegimeRouter",
+          "seed": 11,
+          "elapsed_s": 1195.2,
+          "p1_auc": 160.1,
+          "p2_shift_auc": 1342.4,
+          "p3_recur_auc": 942.2,
+          "p3_early24k": 472.4,
+          "ns_auc": 1142.3,
+          "w_p1_in_123": [
+            1.0,
+            0.0,
+            1.0
+          ],
+          "w_mix_in_23": [
+            0.0,
+            0.0
+          ],
+          "flushes": [],
+          "curve": [
+            942.55,
+            487.78,
+            -795.9,
+            5.99,
+            735.02,
+            940.83,
+            1551.5,
+            2142.35,
+            498.45,
+            446.31,
+            1016.09,
+            1807.77
+          ]
+        }
+      }
+    }
+  }
+}

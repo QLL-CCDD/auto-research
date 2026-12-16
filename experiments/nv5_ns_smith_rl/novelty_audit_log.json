@@ -1,0 +1,153 @@
+{
+  "idea_id": "NV5-01",
+  "codename": "NS-SMITH-RL",
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-13",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "summary": "两路零共享上下文独立检索子代理（Searcher-C 27 条查询 + Searcher-D 21 条查询 = 48 条查询）联合 arXiv Official API 20/20 验真与本地 0-Token P-Accept search-peers 四会扫描（RSS'26 Top-1=0.1371, IROS'25=0.1828, ICRA'25=0.2198, ICML'26=0.1792）。虽组件级存在 2611.00668 / DEER / DT-CORL / DFBT / IROS'26 Workshop Hybrid-MLP 高相关近邻，但‘接触帧剔除的零特权在线延迟-滞后联合辨识 <-> 非光滑单侧接触互补门控多步史密斯预估’双向耦合闭环（零重训包裹 3D 强接触黑盒连续 RL 且 0 延迟零退化）未发现直接撞车。",
+      "p_accept_0token_scan": {
+        "RSS_2026_top1_sim": 0.1371,
+        "IROS_2025_top1_sim": 0.1828,
+        "ICRA_2025_top1_sim": 0.2198,
+        "ICML_2026_top1_sim": 0.1792
+      },
+      "searchers": [
+        {
+          "name": "Searcher-C (independent subagent 3df2236c · delayed RL, Smith predictor & nonsmooth contact)",
+          "queries": [
+            "Q1: delayed reinforcement learning \"Smith predictor\" OR \"forward model\" OR \"action queue\" continuous control",
+            "Q1: delayed reinforcement learning \"DCAC\" OR \"DATS\" OR \"BPQL\" OR \"VDPO\" OR \"delay-correcting\" continuous control",
+            "Q1: \"Smith predictor\" \"reinforcement learning\" arxiv 2023 OR 2024 OR 2025 OR 2026",
+            "Q1: (\"without retraining\" OR \"zero-shot\" OR \"plug-and-play\" OR \"delay-free policy\") (\"delayed\" OR \"action delay\" OR \"time delay\") \"reinforcement learning\"",
+            "Q2: (\"Smith predictor\" OR \"delay compensation\") (\"contact-rich\" OR \"nonsmooth\" OR \"impact\" OR \"rigid body\" OR \"pushing\") robotics control RL",
+            "Q2: (\"nonsmooth\" OR \"complementarity\" OR \"contact-implicit\" OR \"hybrid\") (\"forward dynamics\" OR \"learned dynamics\") (\"contact\" OR \"pushing\") robotics RL",
+            "Q2: \"ContactNets\" OR \"Learning Linear Complementarity Systems\" OR \"contact-aware\" \"forward dynamics\" \"nonsmooth\" robotics 2023..2026",
+            "Q3: \"2610.32277\" OR (\"delay randomization\" OR \"online delay identification\") reinforcement learning robot control 2025 2026",
+            "Q3: (\"actuator lag\" OR \"first-order lag\" OR \"actuator dynamics\") (\"delay\" OR \"Smith predictor\") reinforcement learning robotics control",
+            "Q3: (\"joint estimation\" OR \"joint identification\") (\"time delay\") (\"actuator lag\" OR \"first-order lag\") (\"Smith predictor\" OR \"robotics\")",
+            "Q4: site:openreview.net (\"delayed reinforcement learning\" OR \"action delay\" OR \"Smith predictor\" OR \"variable delay\") continuous control",
+            "Q4: \"2611.00668\" \"Deep Reinforcement Learning with Smith-Predictor Delay Compensation\""
+          ]
+        },
+        {
+          "name": "Searcher-D (independent subagent bf977eae · OpenReview & neural Smith / hybrid contact dynamics)",
+          "queries": [
+            "Q1: \"nonsmooth\" OR \"hybrid\" \"forward dynamics\" \"delay\" reinforcement learning control",
+            "Q1: \"random delay\" OR \"stochastic delay\" \"model-based\" \"reinforcement learning\"",
+            "Q2: \"neural Smith predictor\" OR \"learned Smith predictor\" OR \"latent Smith predictor\" reinforcement learning robotics",
+            "Q2: \"delay estimation\" OR \"latency identification\" \"actuator\" \"contact\" robotics RL",
+            "Q4: site:openreview.net \"action delay\" OR \"observation delay\" \"reinforcement learning\" 2024 2025 2026",
+            "Q4: site:openreview.net \"Smith predictor\" OR \"variable delay\" OR \"random delay\" \"reinforcement learning\"",
+            "Q4: site:openreview.net \"hybrid dynamics\" OR \"nonsmooth\" OR \"contact dynamics\" \"model-based\" \"reinforcement learning\" 2024..2026",
+            "Q3: \"zero-shot\" OR \"without retraining\" OR \"pretrained\" \"delay-free policy\" \"reinforcement learning\" wrapper predictor 2023..2026",
+            "Q2: \"Hybrid Dynamics for Robust Model-Based Reinforcement Learning in Contact-Rich Tasks\" openreview venue year authors abstract",
+            "Q2: \"Adaptive Reinforcement Learning for Unobservable Random Delays\" openreview arxiv venue abstract",
+            "Q1: \"complementarity\" OR \"unilateral contact\" \"Smith predictor\" OR \"time delay\" robotics control",
+            "Q2: \"online delay estimation\" OR \"time-varying delay\" \"Smith predictor\" \"actuator\" robotics manipulator 2022..2026"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2611.00668",
+          "title": "Deep Reinforcement Learning with Smith-Predictor Delay Compensation",
+          "venue": "arXiv 2026-10 (IEEE ACC extended)",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "2611.00668 限于 1D 一阶标量系统 + 固定已知延迟 + 离线定长记录延迟辨识，无多刚体单侧接触非穿透约束与接触冲量污染辨识问题；本课题正面列为 FixedDelay_Smith 基线，聚焦 3D 非光滑刚体接触下的双向耦合（非光滑互补 Smith 消除穿墙幻觉 + 接触帧剔除在线延迟-滞后联合辨识）。"
+        },
+        {
+          "arxiv_id": "2406.03102",
+          "title": "DEER: A Delay-Resilient Framework for Reinforcement Learning with Variable Delays",
+          "venue": "arXiv 2024 / OpenReview",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DEER 使用光滑神经网络序列编码器将延迟观测映射到隐状态且通常需联合训练下游策略、依赖平滑行走基准；本课题零重训包裹任意黑盒 3D 连续 RL，显式分离纯传输延迟与执行器一阶滞后并施加刚体单侧接触互补结构。"
+        },
+        {
+          "arxiv_id": "2506.00131",
+          "title": "Belief-Based Offline Reinforcement Learning for Delay-Robust Policy Optimization (DT-CORL)",
+          "venue": "arXiv 2025 / ICLR 2026",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DT-CORL 用光滑 Transformer 信念预测器桥接离线策略，未显式分离执行器一阶滞后，在刚体接触突变边界存在光滑冲量涂抹；本课题以极轻量非光滑接触互补双模式前向模型实现毫秒级闭环并实证优于光滑模型。"
+        },
+        {
+          "arxiv_id": "2505.00546",
+          "title": "Directly Forecasting Belief for Reinforcement Learning with Delays (DFBT)",
+          "venue": "ICML 2025",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DFBT 主张一步直推信念以避开递归多步展开误差，但其光滑直推难以在未知碰撞时刻保持单侧非穿透物理约束；本课题在 Tier-1 中将 Direct_MultiStep_DFBT 列为直接对照，定量比较非光滑互补多步展开与直接多步预测的闭环成功率与穿墙误差。"
+        },
+        {
+          "arxiv_id": "2005.05440",
+          "title": "Delay-Aware Model-Based Reinforcement Learning for Continuous Control (DATS)",
+          "venue": "Neurocomputing 2021",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DATS 假设已知固定延迟且为基于光滑集成动力学模型的在线规划（PETS），不含零重训黑盒策略包裹、Smith 残差闭环修正与接触帧剔除在线延迟-滞后辨识。"
+        },
+        {
+          "arxiv_id": "OpenReview-IROS26WS-HybridDynamics",
+          "title": "Hybrid Dynamics for Robust Model-Based Reinforcement Learning in Contact-Rich Tasks",
+          "venue": "IROS 2026 Contact and Learning Workshop (OpenReview)",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "该 Workshop 文面向无延迟四足 MBRL 规划，仅做接触模式分类切换子 MLP；本课题面向变延迟+执行器滞后耦合下的零重训 Smith 闭环，施加单侧非穿透接触冲量互补结构并在 Tier-1 中将无互补约束的 Hybrid_MLP_Smith 列为强制消融对照。"
+        },
+        {
+          "arxiv_id": "2610.32277",
+          "title": "Delay Randomization Widens the Delay Margin of Learned Humanoid Motion Trackers",
+          "venue": "arXiv 2026-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Delay Randomization 需端到端重训策略并在低延迟区付出保守水床代价；本课题在 Tier-1 扫 3 档 LR 重训 DelayDR_Stack_SAC 作为满配强基线同场对照，同时检验 0 延迟无损护栏与超域外推。"
+        },
+        {
+          "arxiv_id": "2506.14411",
+          "title": "Adaptive Reinforcement Learning for Unobservable Random Delays (ACDA)",
+          "venue": "ICML 2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "ACDA 改写策略输出未来动作矩阵并需端到端重训，无法零重训包裹黑盒 RL 策略，且未处理执行器滞后与刚体非光滑接触冲量。"
+        },
+        {
+          "arxiv_id": "2509.20869",
+          "title": "Model-Based Reinforcement Learning under Random Observation Delays",
+          "venue": "L4DC 2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "绑定 Dreamer 潜在世界模型与端到端策略重训，假设光滑潜在动力学，未处理刚体单侧接触穿墙与接触冲量污染在线滞后辨识。"
+        },
+        {
+          "arxiv_id": "2009.11193",
+          "title": "ContactNets: Learning Discontinuous Contact Dynamics with Smooth, Implicit Representations",
+          "venue": "CoRL 2020",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "ContactNets 解决离线开环刚体碰撞辨识，不涉及延迟控制环路、Smith 预估与在线延迟-滞后辨识。"
+        },
+        {
+          "arxiv_id": "2607.11734",
+          "title": "NeuralActuator: Neural Actuation Modeling for Robot Dynamics and External Force Perception",
+          "venue": "RSS 2026 Outstanding Systems Paper",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "NeuralActuator 聚焦可微仿真建模执行器摩擦/齿隙与无传感器外力估计，不解决闭环随机变延迟与非光滑 Smith 预估。"
+        },
+        {
+          "arxiv_id": "2602.00399",
+          "title": "Reinforcement Learning for Control Systems with Time Delays: A Comprehensive Survey",
+          "venue": "arXiv 2026-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "2026 延迟控制 RL 综述，用于精确定位本课题处于‘非光滑接触感知预估器 + 在线滞后辨识’交叉空白区。"
+        }
+      ]
+    }
+  ]
+}

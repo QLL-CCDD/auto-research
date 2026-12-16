@@ -1,0 +1,126 @@
+{
+  "idea_id": "NV4-08",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "searchers": [
+    {
+      "name": "independent_retriever_path1_arxiv_control_theory",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "(abs:\"control barrier\" OR abs:\"safety filter\") AND (abs:\"deadlock\" OR abs:\"spurious equilibrium\") AND (abs:\"dual\" OR abs:\"homotopy\" OR abs:\"memory\")"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "abs:\"control barrier\" AND (abs:\"U-shaped\" OR abs:\"local minimum\" OR abs:\"limit cycle\") AND abs:\"escape\""
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "abs:\"control barrier\" AND abs:\"deadlock\" AND (abs:\"manipulation\" OR abs:\"manipulator\" OR abs:\"cluttered\")"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "abs:\"control barrier\" AND abs:\"conservatism\" AND abs:\"conformal\""
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "\"control barrier function\" (\"spurious equilibrium\" OR \"deadlock\" OR \"local minimum\") (\"homotopy\" OR \"branch\" OR \"tabu\" OR \"escape\") 2022..2026"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net (\"control barrier\" OR \"safety filter\") (\"deadlock\" OR \"conservatism\" OR \"homotopy\" OR \"manipulation\") 2024..2026"
+        }
+      ]
+    },
+    {
+      "name": "independent_retriever_path2_web_openalex_cross_discipline",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"control barrier function\" (\"deadlock\" OR \"local minimum\") (\"dual\" OR \"homotopy\" OR \"cluttered manipulation\") 2024..2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"safety filter\" \"control barrier\" \"conservatism\" OR \"deadlock\" OR \"freezing\" conformal manipulation 2024 2025 2026"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "OpenAlex 2022-2026: local safety margin control barrier conservatism robotics; weighted conformal prediction control barrier safety"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "\"Conformal Predictive Safety Filter\" OR \"PRESAGE\" OR \"LIVEPOINT\" control barrier deadlock manipulation 2024 2025 2026"
+        }
+      ]
+    },
+    {
+      "name": "p_accept_local_catalog_path3",
+      "queries": [
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "P-Accept v3.0 TF-IDF scan across RSS 2026 (210) & IROS 2025 (400): Dual-Cone Homotopy Escape for Non-Freezing Multi-Barrier Safety Filtering in 3D Cluttered Manipulation (max sim 0.1583 / 0.1612)"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2503.06736",
+      "title": "Safe, Task-Consistent Manipulation with Operational Space Control Barrier Functions",
+      "date": "2025-03",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "OSCBF (IROS 2025) solves inertia-weighted multi-constraint operational-space CBF-QPs at high frequency but remains a memoryless single-step QP filter susceptible to KKT dual-cone spurious equilibria (deadlock/freezing) in non-convex multi-obstacle cluttered tabletop pockets. DUAL-ESCAPE-CBF builds directly on OSCBF's inertia-weighted QP foundation and adds exact KKT dual-cone deadlock detection, non-averaged 3D homotopy branch locking, and dual-weighted tabu memory while preserving 100% hard CBF forward invariance."
+    },
+    {
+      "arxiv_id": "2503.13098",
+      "title": "LIVEPOINT: Fully Decentralized, Safe, Deadlock-Free Multi-Robot Control in Cluttered Environments with High-Dimensional Inputs",
+      "date": "2025-03",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "LIVEPOINT resolves multi-agent navigation deadlocks via symmetric inter-agent speed adjustment between cooperative mobile robots, which does not apply to a single 7-DoF manipulator trapped by static non-convex fragile clutter pockets around a contact grasp target."
+    },
+    {
+      "arxiv_id": "2411.14908",
+      "title": "Reactive Robot Navigation Using Quasi-conformal Mappings and Control Barrier Functions",
+      "date": "2024-11",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Uses 2D planar quasi-conformal diffeomorphisms to deform single/planar navigation obstacles; does not handle 3D finite-height cluttered tabletop obstacles (where over-top +Z and lateral ±Y/retreat 3D homotopy branches coexist) or operational-space manipulator contact grasping."
+    },
+    {
+      "arxiv_id": "2612.14886",
+      "title": "PRESAGE: Predictive RErouting for Safe Action GEneration",
+      "date": "2026-12",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "PRESAGE targets training-free whole-arm collision rerouting for generative diffusion/VLA motion policies; DUAL-ESCAPE-CBF operates completely free of VLA/BC/Diffusion, formalizing exact KKT dual-cone spurious-equilibrium certificates and dual-weighted tabu homotopy locking to defeat both multi-barrier QP deadlock and MPPI mode-averaging freezing."
+    },
+    {
+      "arxiv_id": "2607.00424",
+      "title": "Robust Operational Space Control with Conformal Disturbance Bounds for Safe Redundant Manipulation",
+      "date": "2026-07",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Uses conformal disturbance bounds inside OSC for redundant manipulation; global static inflation worsens multi-obstacle corridor freezing (as seen in BD-03), whereas DUAL-ESCAPE-CBF breaks non-convex multi-barrier freezing via dual-cone homotopy escape without sacrificing hard safety."
+    },
+    {
+      "arxiv_id": "2306.02551",
+      "title": "Conformal Predictive Safety Filter for RL Controllers in Dynamic Environments",
+      "date": "2023-06",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Constructs conformal uncertainty tubes around dynamic pedestrian predictions; orthogonal to non-convex multi-barrier KKT deadlock escape in 3D cluttered manipulation."
+    },
+    {
+      "arxiv_id": "2410.06570",
+      "title": "Disturbance Observer-based Control Barrier Functions with Residual Model Learning for Safe Reinforcement Learning",
+      "date": "2024-10",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Addresses model mismatch via disturbance observers in single-constraint Safe RL rather than multi-barrier non-convex KKT deadlock freezing."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "GREEN"
+}

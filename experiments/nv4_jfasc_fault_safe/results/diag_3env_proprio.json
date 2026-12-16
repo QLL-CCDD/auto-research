@@ -1,0 +1,40 @@
+{
+  "idea_id": "NV4-17",
+  "purpose": "Final proprioceptive-only, unbiased-recursion falsification test of Control-Affine 1-step Jacobian + EG-CR-BRLS across 3 MuJoCo multi-DoF benchmarks (6-DoF HalfCheetah, 8-DoF Ant, 12-DoF Doggo)",
+  "dtype": "float32",
+  "allow_tf32": false,
+  "gpu": "4090-D",
+  "benchmarks": {
+    "SafetyHalfCheetahVelocity-v1": {
+      "obs_dim": 17,
+      "y_dim": 9,
+      "act_dim": 6,
+      "affine_r2": 0.9064,
+      "mlp_r2": 0.9140,
+      "R0_pre_mae": {"hnet": 0.0459, "hnet_reset": 0.0521, "rls80": 0.0724, "rls90": 0.0603, "ridge": 0.0377, "mlp_egcr": 0.0464, "ours": 0.0685},
+      "R1_post3_post10_mae": {"hnet": [0.1918, 0.1856], "hnet_reset": [0.1938, 0.1814], "rls80": [0.1787, 0.1193], "rls90": [0.1871, 0.1410], "ridge": [0.1603, 0.1518], "mlp_egcr": [0.1680, 0.1417], "ours": [0.1902, 0.1524]},
+      "R2_post3_post10_mae": {"hnet": [0.3293, 0.3223], "hnet_reset": [0.3374, 0.3282], "rls80": [0.2747, 0.1870], "rls90": [0.3008, 0.2326], "ridge": [0.2633, 0.2602], "mlp_egcr": [0.3174, 0.2633], "ours": [0.3098, 0.2657]}
+    },
+    "SafetyAntVelocity-v1": {
+      "obs_dim": 27,
+      "y_dim": 14,
+      "act_dim": 8,
+      "affine_r2": 0.5663,
+      "mlp_r2": 0.6605,
+      "R0_pre_mae": {"hnet": 0.0661, "hnet_reset": 0.0667, "rls80": 0.2736, "rls90": 0.2548, "ridge": 0.1033, "mlp_egcr": 0.1035, "ours": 0.2415},
+      "R1_post3_post10_mae": {"hnet": [0.1770, 0.1771], "hnet_reset": [0.1777, 0.1775], "rls80": [0.3134, 0.2826], "rls90": [0.3166, 0.2891], "ridge": [0.1692, 0.1753], "mlp_egcr": [0.2493, 0.2031], "ours": [0.3231, 0.2994]},
+      "R2_post3_post10_mae": {"hnet": [0.2669, 0.2676], "hnet_reset": [0.2669, 0.2682], "rls80": [0.3173, 0.3022], "rls90": [0.3415, 0.3230], "ridge": [0.2720, 0.2597], "mlp_egcr": [0.2580, 0.2276], "ours": [0.3516, 0.3403]}
+    },
+    "SafetyDoggoGoal1-v0": {
+      "obs_dim": 56,
+      "y_dim": 12,
+      "act_dim": 12,
+      "affine_r2": 0.6362,
+      "mlp_r2": 0.7123,
+      "R0_pre_mae": {"hnet": 0.0334, "hnet_reset": 0.0334, "rls80": 0.2455, "rls90": 0.2069, "ridge": 0.0641, "mlp_egcr": 0.0904, "ours": 0.1821},
+      "R1_post3_post10_mae": {"hnet": [0.1110, 0.1111], "hnet_reset": [0.1110, 0.1111], "rls80": [0.3102, 0.2738], "rls90": [0.2789, 0.2522], "ridge": [0.1405, 0.1279], "mlp_egcr": [0.1580, 0.1379], "ours": [0.2488, 0.2346]},
+      "R2_post3_post10_mae": {"hnet": [0.1802, 0.1795], "hnet_reset": [0.1800, 0.1794], "rls80": [0.3103, 0.2757], "rls90": [0.2890, 0.2604], "ridge": [0.1822, 0.1798], "mlp_egcr": [0.2188, 0.2016], "ours": [0.2784, 0.2614]}
+    }
+  },
+  "verdict": "FALSIFIED_CORE_HYPOTHESIS"
+}

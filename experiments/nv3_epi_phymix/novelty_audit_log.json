@@ -1,0 +1,88 @@
+{
+  "idea_id": "NV3-05",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "searchers": [
+    {
+      "name": "independent_retriever_a",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"forward dynamics\" OR \"transition model\" residual \"replay buffer\" weight OR filter \"non-stationary\" RL SAC TD3"},
+        {"category": "Q1_de_embodied", "query": "\"recurring\" dynamics shift \"replay buffer\" revive OR retain OR filter \"non-stationary\" reinforcement learning"},
+        {"category": "Q2_model_module", "query": "\"OMPO: A Unified Framework for RL under Policy and Dynamics Shifts\" ICML 2024 discriminator"},
+        {"category": "Q2_model_module", "query": "\"Sample Efficient Experience Replay in Non-stationary Environments\" DEER 2509.15032"},
+        {"category": "Q2_model_module", "query": "\"The Rank and Gradient Lost in Non-stationarity\" Sample Weight Decay SWD ICLR 2026"},
+        {"category": "Q2_model_module", "query": "\"Changepoint-Aware World Models\" CAWM 2609.18950 OR 2609.18167 Konidaris"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"non-stationary\" \"dynamics\" \"replay buffer\" (\"filter\" OR \"reweight\" OR \"plasticity\") SAC OR TD3 2024..2026"}
+      ]
+    },
+    {
+      "name": "independent_retriever_b",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"Bellman contamination\" OR \"stale transitions\" \"plasticity loss\" OR \"shrink and perturb\" OR \"Adam reset\" non-stationary RL"},
+        {"category": "Q1_de_embodied", "query": "\"epistemic uncertainty\" \"dynamics model\" \"replay buffer\" filtering non-stationary OR off-dynamics RL"},
+        {"category": "Q2_model_module", "query": "\"VGDF\" OR \"IGDF\" OR \"OTDF\" OR \"DVDF\" cross-domain dynamics filtering replay buffer RL"},
+        {"category": "Q2_model_module", "query": "\"Resetting the Optimizer in Deep RL\" Asadi NeurIPS 2023 AND \"Shrink and Perturb\" plasticity RL"},
+        {"category": "Q3_headline_paraphrase", "query": "\"zero-flush\" OR \"without flushing\" \"replay buffer\" \"non-stationary\" dynamics shift SAC TD3"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"plasticity\" \"non-stationary\" \"replay\" (\"shrink\" OR \"reset\" OR \"decay\") 2024..2026"}
+      ]
+    },
+    {
+      "name": "p_accept_catalog_scanner",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "P-Accept TF-IDF scan across ICML 2026 (6341), ICLR 2026 (5351), RSS 2026 (210) — top sim=0.2962, zero 1:1 collision with epistemic-discounted dynamics kernel replay + surprise-gated critic plasticity"}
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2405.11801",
+      "title": "OMPO: A Unified Framework for RL under Policy and Dynamics Shifts (ICML 2024 Oral)",
+      "date": "2024-05",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "OMPO trains an adversarial discriminator on joint (s,a,s') occupancy between local and global buffers, conflating policy drift with dynamics shift (breaks G27 stationary invariance & misses recurring states outside narrow local support) and ignores critic plasticity lock-in. NV3-05 uses conditional epistemic-discounted forward-dynamics residuals (zero adversarial training, exact G27 stationary invariance, zero-flush recurring recall) coupled with surprise-gated critic plasticity."
+    },
+    {
+      "arxiv_id": "2509.15032",
+      "title": "DEER: Sample Efficient Experience Replay in Non-stationary Environments (2025)",
+      "date": "2025-09",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "DEER uses a binary classifier on reward sequences to split pre/post changepoint priorities without continuous recurring revival or critic plasticity/optimizer reactivation. NV3-05 evaluates conditional transition physics directly with prequential calibration and epistemic shielding, unified with surprise-gated critic plasticity."
+    },
+    {
+      "arxiv_id": "2604.01913",
+      "title": "SWD: The Rank and Gradient Lost in Non-stationarity: Sample Weight Decay (ICLR 2026)",
+      "date": "2026-04",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "SWD decays sample weights purely by age (physics-blind), so stale transitions remain high-weight right after an abrupt shift while valid historical transitions from recurring regimes remain permanently decayed. Directly benchmarked in Tier-1."
+    },
+    {
+      "arxiv_id": "2609.18950",
+      "title": "CAWM: Changepoint-Aware World Models & Replay Retention Under Dynamics Shift (RSS 2026 Workshop / arXiv:2609.18167)",
+      "date": "2026-09",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "CAWM operates in MBRL (DreamerV3) with hard buffer flushing on CUSUM changepoints, destroying historical transitions needed for recurring physics regimes. NV3-05 solves the permanent-vs-recurring dilemma in model-free SAC via zero-flush epistemic kernel mixing + surprise-gated critic plasticity, directly benchmarked against HardFlush+Reset."
+    },
+    {
+      "arxiv_id": "2310.17534",
+      "title": "VGDF / IGDF / OTDF Cross-Domain Off-Dynamics Filtering Family (NeurIPS 2023 / ICML 2024 / ICLR 2025)",
+      "date": "2023-10",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Assumes explicit static source/target domain labels for one-way offline-to-online transfer; does not handle unlabeled multi-regime online non-stationary streams, recurring revival, or critic plasticity lock-in."
+    },
+    {
+      "arxiv_id": "2306.17833",
+      "title": "Resetting the Optimizer in Deep RL (Asadi et al., NeurIPS 2023) & Shrink-and-Perturb (Ash & Adams 2020; D'Oro ICLR 2023)",
+      "date": "2023-06",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Periodic unconditional resets suffer re-contamination on uncleaned non-stationary replay buffers (verified in our CPU counterexample where Pure_Plasticity_SnP worsens MSE vs Vanilla). NV3-05 proves and tests the 2x2 super-additive coupling with epistemic replay decontamination."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW"
+}

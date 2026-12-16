@@ -1,0 +1,76 @@
+{
+  "probe_name": "NV2_05_Stage0b_v3_D2C_WM_SingleSeedDuel",
+  "fp32_info": {
+    "seed": 777,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.8.0+cu128"
+  },
+  "arm_parity": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "ours_d2c_wm",
+      "ablation_no_safety_gate",
+      "ablation_no_rel_ctx"
+    ],
+    "matched_fields": {
+      "action_dim": 3,
+      "obs_dim": 16,
+      "max_steps": 9,
+      "action_limit": 1.0,
+      "control_hz": 20
+    }
+  },
+  "arms": {
+    "ours_d2c_wm": {
+      "sr": 0.0156,
+      "jam_rate": 0.3438,
+      "stage1_rate": 0.2031,
+      "avg_steps": 8.12,
+      "per_regime_sr": {
+        "soft_delicate": 0.0,
+        "soft_heavy": 0.0625,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.0
+      },
+      "train_last10_sr": 0.0,
+      "wall_s": 339.2
+    },
+    "ablation_no_safety_gate": {
+      "sr": 0.1094,
+      "jam_rate": 0.8906,
+      "stage1_rate": 0.2969,
+      "avg_steps": 1.34,
+      "per_regime_sr": {
+        "soft_delicate": 0.0,
+        "soft_heavy": 0.25,
+        "stiff_delicate": 0.0625,
+        "stiff_heavy": 0.125
+      },
+      "train_last10_sr": 0.07,
+      "wall_s": 130.5
+    },
+    "ablation_no_rel_ctx": {
+      "sr": 0.0,
+      "jam_rate": 0.1094,
+      "stage1_rate": 0.1719,
+      "avg_steps": 8.53,
+      "per_regime_sr": {
+        "soft_delicate": 0.0,
+        "soft_heavy": 0.0,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.0
+      },
+      "train_last10_sr": 0.045,
+      "wall_s": 325.9
+    }
+  },
+  "delta_ours_vs_best_ablation_pp": -9.38,
+  "delta_ours_vs_stage0a_best_base_pp": -48.44,
+  "total_wall_s": 796.9
+}

@@ -1,0 +1,160 @@
+{
+  "probe_name": "NV2_05_Stage0a_3D_Panda_HiddenInterlockLockbox",
+  "fp32_info": {
+    "seed": 777,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA L40S",
+    "torch_version": "2.7.1+cu128"
+  },
+  "t0_leakage": {
+    "zero_t0_leakage_verified": true,
+    "window": "t=0_interlock_lockbox",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+      "soft_delicate",
+      "soft_heavy",
+      "stiff_delicate",
+      "stiff_heavy"
+    ]
+  },
+  "arm_parity": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "blind_dr_stateless",
+      "gru_ppo_lr1e3",
+      "gru_ppo_lr3e3",
+      "gru_ppo_lr8e3",
+      "veto1_fixed_thresh_fsm",
+      "veto1_fixed_force_fsm"
+    ],
+    "matched_fields": {
+      "action_dim": 3,
+      "obs_dim": 16,
+      "max_steps": 9,
+      "action_limit": 1.0,
+      "control_hz": 20
+    }
+  },
+  "arms": {
+    "veto1_fixed_force_fsm": {
+      "sr": 0.1875,
+      "jam_rate": 0.5312,
+      "stage1_rate": 0.2969,
+      "per_regime_sr": {
+        "soft_delicate": 0.0,
+        "soft_heavy": 0.625,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.125
+      }
+    },
+    "veto1_fixed_thresh_fsm": {
+      "sr": 0.5,
+      "jam_rate": 0.0,
+      "stage1_rate": 0.5,
+      "per_regime_sr": {
+        "soft_delicate": 1.0,
+        "soft_heavy": 1.0,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.0
+      }
+    },
+    "oracle_ppo": {
+      "sr": 1.0,
+      "jam_rate": 0.0,
+      "stage1_rate": 1.0,
+      "per_regime_sr": {
+        "soft_delicate": 1.0,
+        "soft_heavy": 1.0,
+        "stiff_delicate": 1.0,
+        "stiff_heavy": 1.0
+      },
+      "train_last15_sr": 0.9583,
+      "wall_s": 439.3
+    },
+    "blind_dr_stateless": {
+      "sr": 0.0,
+      "jam_rate": 0.8125,
+      "stage1_rate": 0.1875,
+      "per_regime_sr": {
+        "soft_delicate": 0.0,
+        "soft_heavy": 0.0,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.0
+      },
+      "train_last15_sr": 0.0722,
+      "wall_s": 364.1
+    },
+    "gru_ppo_lr1e3": {
+      "sr": 0.125,
+      "jam_rate": 0.8281,
+      "stage1_rate": 0.3438,
+      "per_regime_sr": {
+        "soft_delicate": 0.0625,
+        "soft_heavy": 0.125,
+        "stiff_delicate": 0.1875,
+        "stiff_heavy": 0.125
+      },
+      "train_last15_sr": 0.0722,
+      "wall_s": 374.4
+    },
+    "gru_ppo_lr3e3": {
+      "sr": 0.0938,
+      "jam_rate": 0.9062,
+      "stage1_rate": 0.2969,
+      "per_regime_sr": {
+        "soft_delicate": 0.25,
+        "soft_heavy": 0.125,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.0
+      },
+      "train_last15_sr": 0.0833,
+      "wall_s": 375.7
+    },
+    "gru_ppo_lr8e3": {
+      "sr": 0.0,
+      "jam_rate": 0.9375,
+      "stage1_rate": 0.2656,
+      "per_regime_sr": {
+        "soft_delicate": 0.0,
+        "soft_heavy": 0.0,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.0
+      },
+      "train_last15_sr": 0.0417,
+      "wall_s": 383.8
+    }
+  },
+  "gate0_receipt": {
+    "gate0_passed": true,
+    "verdict": "PASS_GATE0_GO_SINGLE_SEED_DUEL",
+    "oracle_or_nominal_sr": 1.0,
+    "best_baseline_name": "veto1_fixed_thresh_fsm",
+    "best_baseline_sr": 0.5,
+    "headroom_sr": 0.5,
+    "alt_metric_ratio": null,
+    "all_baselines_sr": {
+      "veto1_fixed_force_fsm": 0.1875,
+      "veto1_fixed_thresh_fsm": 0.5,
+      "blind_dr_stateless": 0.0,
+      "gru_ppo_lr1e3": 0.125,
+      "gru_ppo_lr3e3": 0.0938,
+      "gru_ppo_lr8e3": 0.0
+    },
+    "probe_seeds": [
+      777
+    ],
+    "tier1_holdout_seeds": [
+      0,
+      1,
+      2
+    ],
+    "seed_isolation_verified": true
+  },
+  "total_wall_s": 1977.4
+}

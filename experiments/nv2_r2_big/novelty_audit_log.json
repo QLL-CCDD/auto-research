@@ -1,0 +1,128 @@
+{
+  "idea_id": "NV2-02",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "searchers": [
+    {
+      "name": "isolated_redteam_retriever_a_dual_control",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "site:arxiv.org OR site:openreview.net \"task-relevant\" (\"information gain\" OR \"belief entropy\" OR \"curiosity\") \"distractor\" OR \"nuisance\" POMDP RL 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "site:arxiv.org OR site:openreview.net (\"value of information\" OR \"variance explained\" OR \"return-weighted\" OR \"causal\") (\"belief entropy\" OR \"information gain\") \"distractor\" reinforcement learning POMDP"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "site:openalex.org OR site:arxiv.org \"partial R2\" OR \"variance explained\" OR \"Sobol\" \"information gain\" OR \"belief entropy\" \"POMDP\" OR \"reinforcement learning\""
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"Learning What Matters: Adaptive Information Theoretic Objectives for Robot Exploration\" QOED RSS 2026"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "\"Return-Explained\" OR \"Variance-Weighted\" OR \"Causal Attribution\" \"belief entropy\" OR \"information gain\" POMDP reinforcement learning"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"How to Explore with Belief\" OR \"Double Take\" OR \"Guided Actor-Critic\" POMDP distractor"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b_and_p_accept",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"terminal state\" \"potential-based reward shaping\" negative potential POMDP free-riding"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"Informed Asymmetric Actor-Critic\" IAAC 2509.26000 POMDP active perception"
+        },
+        {
+          "category": "Q2_p_accept_catalog",
+          "query": "P-Accept ICML 2026 accepted peers scan: Reward-Explained Factorized Belief Information Gain"
+        },
+        {
+          "category": "Q2_p_accept_catalog",
+          "query": "P-Accept RSS 2026 accepted peers scan: Reward-Explained Factorized Belief Information Gain"
+        },
+        {
+          "category": "Q2_p_accept_catalog",
+          "query": "P-Accept IROS 2025 accepted peers scan: Partial-R2 Return-Attributed Factorized Belief Information Gain"
+        },
+        {
+          "category": "Q2_p_accept_catalog",
+          "query": "P-Accept ICLR 2026 accepted peers scan: Partial-R2 Return-Attributed Factorized Belief Information Gain"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "title": "Learning What Matters: Adaptive Information Theoretic Objectives for Robot Exploration (QOED)",
+      "venue_year": "RSS 2026 (p137)",
+      "id_or_url": "https://www.roboticsproceedings.org/rss22/p137.pdf",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "QOED uses Fisher Information Matrix (FIM) to down-weight weakly identifiable/unobservable parameters, but assigns HIGH priority to strongly identifiable exogenous distractors; R2-BIG uses closed-form 2-fold Out-of-Fold Partial-R2 return-variance attribution to suppress even highly identifiable high-entropy distractors to w_k=0.00."
+    },
+    {
+      "title": "How to Explore with Belief: State Entropy Maximization in POMDPs",
+      "venue_year": "arXiv / OpenReview",
+      "id_or_url": "https://arxiv.org/abs/2402.07577",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Maximizes unconditional state/belief entropy without return-variance attribution over factorized latents or terminal residual-entropy conservation."
+    },
+    {
+      "title": "Informed Asymmetric Actor-Critic (IAAC)",
+      "venue_year": "arXiv 2025",
+      "id_or_url": "arXiv:2509.26000",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Uses privileged latents in critic/auxiliary training without distractor-filtered active information-gain potential shaping."
+    },
+    {
+      "title": "RecoveryChaining: Learning Local Recovery Policies for Robust Manipulation",
+      "venue_year": "IROS 2025",
+      "id_or_url": "arXiv:2410.13979",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Focuses on post-failure local recovery policy chaining rather than distractor-immune active physical probing."
+    }
+  ],
+  "p_accept_local_catalog_scan": {
+    "ICML_2026_top1": {
+      "sim": 0.2001,
+      "title": "Uncertainty-Aware Clarification in LLM Agents with Information Gain",
+      "tier": "poster",
+      "venue": "ICML 2026"
+    },
+    "ICLR_2026_top1": {
+      "sim": 0.1650,
+      "title": "Reducing Belief Deviation in Reinforcement Learning for Active Reasoning of LLM Agents",
+      "tier": "oral",
+      "venue": "ICLR 2026"
+    },
+    "RSS_2026_top1": {
+      "sim": 0.1634,
+      "title": "Learning What Matters: Adaptive Information Theoretic Objectives for Robot Exploration",
+      "tier": "main",
+      "venue": "RSS 2026"
+    },
+    "IROS_2025_top1": {
+      "sim": 0.2994,
+      "title": "PIPE Planner: Pathwise Information Gain with Map Predictions for Indoor Robot Exploration",
+      "tier": "main",
+      "venue": "IROS 2025"
+    }
+  },
+  "openreview_attribution_clean": true,
+  "verdict": "GREEN",
+  "verdict_rationale": "Four-way de-embodied search (2 independent retrievers, 12 Q1-Q4 queries + 4-venue P-Accept local catalog scan with all max_sim < 0.30) found zero direct collision for Closed-Form Out-of-Fold Partial-R2 Return-Attributed Factorized Belief Information Gain with Terminal Residual-Entropy Conservation. CPU multi-distractor POMDP verification (3 seeds x 200 CRN) confirmed Ours R2-BIG 75.5% (w=[1.00, 0.00, 0.00, 0.00], matching Oracle 75.5%) vs Entropy-Bonus 34.3% (ProbeNuis=3.00), NoConserv 34.5%, AAC 33.5%, RandomProbe 34.2%, Vanilla 32.3%, and exact G27 0.0e+00 zero-latent degeneracy."
+}

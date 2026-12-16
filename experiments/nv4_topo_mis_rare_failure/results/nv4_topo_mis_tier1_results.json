@@ -1,0 +1,4565 @@
+{
+  "idea_id": "NV4-06",
+  "method_name": "TOPO-MIS",
+  "config": {
+    "env_name": "Lift",
+    "robot_name": "Panda",
+    "control_freq": 20,
+    "horizon": 120,
+    "dim_theta": 6,
+    "lift_success_m": 0.04,
+    "obs_radius_m": 0.038,
+    "obs_height_m": 0.24,
+    "obs_base_lat_m": 0.048,
+    "f_max_n": 115.0,
+    "n_ref_rollouts": 1600,
+    "n_replicates": 10,
+    "n_rounds": 4,
+    "rollouts_per_round": 60,
+    "defensive_eps": 0.2,
+    "channel_weight_floor": 0.14,
+    "elite_frac": 0.15,
+    "sigma_min": 0.55,
+    "sigma_max": 1.45,
+    "base_seed": 202606
+  },
+  "device": "cuda",
+  "strict_fp32": true,
+  "allow_tf32": false,
+  "elapsed_seconds": 3079.44,
+  "g27_synthetic_audit": {
+    "p_true": 0.005386,
+    "est_mean": 0.005313,
+    "abs_bias": 7.4e-05,
+    "student_t_95ci_cov": 0.94,
+    "bounded_eb_95ci_cov": 1.0,
+    "pass_g27_unbiased_and_valid_eb_ci": true
+  },
+  "stage0_reference": {
+    "n_ref": 1600,
+    "p_global": 0.123125,
+    "se_global": 0.008215,
+    "p_modes": [
+      0.085,
+      0.018125,
+      0.024375
+    ],
+    "se_modes": [
+      0.006972,
+      0.003335,
+      0.003855
+    ],
+    "hits_modes": [
+      136,
+      29,
+      39
+    ],
+    "active_modes": [
+      0,
+      1,
+      2
+    ],
+    "rarest_mode_idx": 1
+  },
+  "arm_summary": {
+    "arm0_naive_mc": {
+      "n_replicates": 10,
+      "budget_per_rep": 240,
+      "all_active_modes_discovery_rate": 1.0,
+      "rarest_mode_discovery_rate": 1.0,
+      "mean_failures_found": 32.1,
+      "global_p_mean": 0.13375,
+      "global_bias": 0.010625,
+      "global_rel_rmse": 0.1758,
+      "active_modes_rel_rmse": {
+        "0": 0.2018,
+        "1": 0.5213,
+        "2": 0.3407
+      },
+      "worst_active_mode_rel_rmse": 0.5213,
+      "rarest_mode_rel_rmse": 0.5213,
+      "ci_t_global_cov": 1.0,
+      "ci_eb_global_cov": 1.0,
+      "ci_t_rarest_cov": 1.0,
+      "ci_eb_rarest_cov": 1.0,
+      "per_rep_all_disc": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_rep_rarest_hits": [
+        7,
+        4,
+        6,
+        2,
+        10,
+        5,
+        5,
+        5,
+        6,
+        4
+      ]
+    },
+    "arm1_unimodal_ce_ais": {
+      "n_replicates": 10,
+      "budget_per_rep": 240,
+      "all_active_modes_discovery_rate": 0.9,
+      "rarest_mode_discovery_rate": 1.0,
+      "mean_failures_found": 95.5,
+      "global_p_mean": 0.144671,
+      "global_bias": 0.021546,
+      "global_rel_rmse": 0.2708,
+      "active_modes_rel_rmse": {
+        "0": 0.349,
+        "1": 0.7234,
+        "2": 0.6276
+      },
+      "worst_active_mode_rel_rmse": 0.7234,
+      "rarest_mode_rel_rmse": 0.7234,
+      "ci_t_global_cov": 0.9,
+      "ci_eb_global_cov": 1.0,
+      "ci_t_rarest_cov": 1.0,
+      "ci_eb_rarest_cov": 1.0,
+      "per_rep_all_disc": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_rep_rarest_hits": [
+        28,
+        5,
+        20,
+        2,
+        15,
+        12,
+        41,
+        8,
+        9,
+        18
+      ]
+    },
+    "arm2a_sais_scalar_rho15": {
+      "n_replicates": 10,
+      "budget_per_rep": 240,
+      "all_active_modes_discovery_rate": 0.9,
+      "rarest_mode_discovery_rate": 1.0,
+      "mean_failures_found": 99.1,
+      "global_p_mean": 0.125308,
+      "global_bias": 0.002183,
+      "global_rel_rmse": 0.4225,
+      "active_modes_rel_rmse": {
+        "0": 0.4842,
+        "1": 1.0896,
+        "2": 0.6513
+      },
+      "worst_active_mode_rel_rmse": 1.0896,
+      "rarest_mode_rel_rmse": 1.0896,
+      "ci_t_global_cov": 0.6,
+      "ci_eb_global_cov": 1.0,
+      "ci_t_rarest_cov": 0.9,
+      "ci_eb_rarest_cov": 1.0,
+      "per_rep_all_disc": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_rep_rarest_hits": [
+        19,
+        8,
+        20,
+        5,
+        21,
+        11,
+        30,
+        12,
+        10,
+        30
+      ]
+    },
+    "arm2b_sais_scalar_rho25": {
+      "n_replicates": 10,
+      "budget_per_rep": 240,
+      "all_active_modes_discovery_rate": 0.9,
+      "rarest_mode_discovery_rate": 1.0,
+      "mean_failures_found": 87.7,
+      "global_p_mean": 0.130859,
+      "global_bias": 0.007734,
+      "global_rel_rmse": 0.1938,
+      "active_modes_rel_rmse": {
+        "0": 0.2809,
+        "1": 0.7442,
+        "2": 0.6536
+      },
+      "worst_active_mode_rel_rmse": 0.7442,
+      "rarest_mode_rel_rmse": 0.7442,
+      "ci_t_global_cov": 1.0,
+      "ci_eb_global_cov": 1.0,
+      "ci_t_rarest_cov": 0.9,
+      "ci_eb_rarest_cov": 1.0,
+      "per_rep_all_disc": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_rep_rarest_hits": [
+        46,
+        10,
+        21,
+        13,
+        42,
+        14,
+        34,
+        8,
+        7,
+        39
+      ]
+    },
+    "arm3_cfi_gmm_2610_07485": {
+      "n_replicates": 10,
+      "budget_per_rep": 240,
+      "all_active_modes_discovery_rate": 1.0,
+      "rarest_mode_discovery_rate": 1.0,
+      "mean_failures_found": 93.4,
+      "global_p_mean": 0.110328,
+      "global_bias": -0.012797,
+      "global_rel_rmse": 0.159,
+      "active_modes_rel_rmse": {
+        "0": 0.1881,
+        "1": 0.9151,
+        "2": 0.3356
+      },
+      "worst_active_mode_rel_rmse": 0.9151,
+      "rarest_mode_rel_rmse": 0.9151,
+      "ci_t_global_cov": 1.0,
+      "ci_eb_global_cov": 1.0,
+      "ci_t_rarest_cov": 0.8,
+      "ci_eb_rarest_cov": 1.0,
+      "per_rep_all_disc": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_rep_rarest_hits": [
+        15,
+        15,
+        28,
+        2,
+        21,
+        16,
+        49,
+        3,
+        17,
+        10
+      ]
+    },
+    "arm4_robogate_2603_22126": {
+      "n_replicates": 10,
+      "budget_per_rep": 240,
+      "all_active_modes_discovery_rate": 1.0,
+      "rarest_mode_discovery_rate": 1.0,
+      "mean_failures_found": 65.1,
+      "global_p_mean": 0.27125,
+      "global_bias": 0.148125,
+      "global_rel_rmse": 1.3174,
+      "active_modes_rel_rmse": {
+        "0": 0.5197,
+        "1": 7.3108,
+        "2": 2.1001
+      },
+      "worst_active_mode_rel_rmse": 7.3108,
+      "rarest_mode_rel_rmse": 7.3108,
+      "ci_t_global_cov": 0.1,
+      "ci_eb_global_cov": 1.0,
+      "ci_t_rarest_cov": 0.0,
+      "ci_eb_rarest_cov": 1.0,
+      "per_rep_all_disc": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_rep_rarest_hits": [
+        39,
+        28,
+        25,
+        14,
+        52,
+        33,
+        40,
+        24,
+        36,
+        50
+      ]
+    },
+    "arm5_ours_topo_mis": {
+      "n_replicates": 10,
+      "budget_per_rep": 240,
+      "all_active_modes_discovery_rate": 1.0,
+      "rarest_mode_discovery_rate": 1.0,
+      "mean_failures_found": 57.8,
+      "global_p_mean": 0.124498,
+      "global_bias": 0.001373,
+      "global_rel_rmse": 0.171,
+      "active_modes_rel_rmse": {
+        "0": 0.1876,
+        "1": 0.5306,
+        "2": 0.5322
+      },
+      "worst_active_mode_rel_rmse": 0.5322,
+      "rarest_mode_rel_rmse": 0.5306,
+      "ci_t_global_cov": 0.9,
+      "ci_eb_global_cov": 1.0,
+      "ci_t_rarest_cov": 0.9,
+      "ci_eb_rarest_cov": 1.0,
+      "per_rep_all_disc": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_rep_rarest_hits": [
+        24,
+        13,
+        18,
+        4,
+        21,
+        15,
+        12,
+        8,
+        10,
+        7
+      ]
+    }
+  },
+  "g29_cluster_comparisons": {
+    "ours_vs_arm0_naive_mc": {
+      "all_mode_discovery_gain_pp": 0.0,
+      "discovery_t_stat": 0.0,
+      "discovery_p_two_sided": 1.0,
+      "rarest_mode_mse_reduction_ratio": 0.97
+    },
+    "ours_vs_arm1_unimodal_ce_ais": {
+      "all_mode_discovery_gain_pp": 10.0,
+      "discovery_t_stat": 1.0,
+      "discovery_p_two_sided": 0.34344,
+      "rarest_mode_mse_reduction_ratio": 1.86
+    },
+    "ours_vs_arm2a_sais_scalar_rho15": {
+      "all_mode_discovery_gain_pp": 10.0,
+      "discovery_t_stat": 1.0,
+      "discovery_p_two_sided": 0.34344,
+      "rarest_mode_mse_reduction_ratio": 4.22
+    },
+    "ours_vs_arm2b_sais_scalar_rho25": {
+      "all_mode_discovery_gain_pp": 10.0,
+      "discovery_t_stat": 1.0,
+      "discovery_p_two_sided": 0.34344,
+      "rarest_mode_mse_reduction_ratio": 1.97
+    },
+    "ours_vs_arm3_cfi_gmm_2610_07485": {
+      "all_mode_discovery_gain_pp": 0.0,
+      "discovery_t_stat": 0.0,
+      "discovery_p_two_sided": 1.0,
+      "rarest_mode_mse_reduction_ratio": 2.97
+    },
+    "ours_vs_arm4_robogate_2603_22126": {
+      "all_mode_discovery_gain_pp": 0.0,
+      "discovery_t_stat": 0.0,
+      "discovery_p_two_sided": 1.0,
+      "rarest_mode_mse_reduction_ratio": 189.83
+    }
+  },
+  "raw_replicates": {
+    "arm0_naive_mc": [
+      {
+        "rep": 0,
+        "seed": 202606,
+        "unique_samples": 240,
+        "p_hat_global": 0.1625,
+        "p_hat_modes": [
+          0.125,
+          0.029167,
+          0.025
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          30,
+          7,
+          6
+        ],
+        "total_failures_found": 39,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.115492,
+          0.209508
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.44705
+        ],
+        "ci_t_modes": [
+          [
+            0.082858,
+            0.167142
+          ],
+          [
+            0.007724,
+            0.050609
+          ],
+          [
+            0.005106,
+            0.044894
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.402237
+          ],
+          [
+            0.0,
+            0.275296
+          ],
+          [
+            0.0,
+            0.268803
+          ]
+        ]
+      },
+      {
+        "rep": 1,
+        "seed": 203615,
+        "unique_samples": 240,
+        "p_hat_global": 0.1375,
+        "p_hat_modes": [
+          0.104167,
+          0.016667,
+          0.025
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          25,
+          4,
+          6
+        ],
+        "total_failures_found": 33,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.093618,
+          0.181382
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.417352
+        ],
+        "ci_t_modes": [
+          [
+            0.065241,
+            0.143092
+          ],
+          [
+            0.000354,
+            0.032979
+          ],
+          [
+            0.005106,
+            0.044894
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.37657
+          ],
+          [
+            0.0,
+            0.255088
+          ],
+          [
+            0.0,
+            0.268803
+          ]
+        ]
+      },
+      {
+        "rep": 2,
+        "seed": 204624,
+        "unique_samples": 240,
+        "p_hat_global": 0.129167,
+        "p_hat_modes": [
+          0.079167,
+          0.025,
+          0.029167
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          19,
+          6,
+          7
+        ],
+        "total_failures_found": 31,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.08643,
+          0.171903
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.407297
+        ],
+        "ci_t_modes": [
+          [
+            0.044762,
+            0.113571
+          ],
+          [
+            0.005106,
+            0.044894
+          ],
+          [
+            0.007724,
+            0.050609
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.344776
+          ],
+          [
+            0.0,
+            0.268803
+          ],
+          [
+            0.0,
+            0.275296
+          ]
+        ]
+      },
+      {
+        "rep": 3,
+        "seed": 205633,
+        "unique_samples": 240,
+        "p_hat_global": 0.120833,
+        "p_hat_modes": [
+          0.1,
+          0.008333,
+          0.020833
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          24,
+          2,
+          5
+        ],
+        "total_failures_found": 29,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.079301,
+          0.162365
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.397154
+        ],
+        "ci_t_modes": [
+          [
+            0.061773,
+            0.138227
+          ],
+          [
+            0.0,
+            0.019917
+          ],
+          [
+            0.002634,
+            0.039033
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.371354
+          ],
+          [
+            0.0,
+            0.239648
+          ],
+          [
+            0.0,
+            0.26209
+          ]
+        ]
+      },
+      {
+        "rep": 4,
+        "seed": 206642,
+        "unique_samples": 240,
+        "p_hat_global": 0.158333,
+        "p_hat_modes": [
+          0.1,
+          0.041667,
+          0.025
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          24,
+          10,
+          6
+        ],
+        "total_failures_found": 38,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.111816,
+          0.20485
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.442145
+        ],
+        "ci_t_modes": [
+          [
+            0.061773,
+            0.138227
+          ],
+          [
+            0.016204,
+            0.067129
+          ],
+          [
+            0.005106,
+            0.044894
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.371354
+          ],
+          [
+            0.0,
+            0.293839
+          ],
+          [
+            0.0,
+            0.268803
+          ]
+        ]
+      },
+      {
+        "rep": 5,
+        "seed": 207651,
+        "unique_samples": 240,
+        "p_hat_global": 0.1375,
+        "p_hat_modes": [
+          0.095833,
+          0.020833,
+          0.029167
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          23,
+          5,
+          7
+        ],
+        "total_failures_found": 33,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.093618,
+          0.181382
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.417352
+        ],
+        "ci_t_modes": [
+          [
+            0.058324,
+            0.133342
+          ],
+          [
+            0.002634,
+            0.039033
+          ],
+          [
+            0.007724,
+            0.050609
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.366108
+          ],
+          [
+            0.0,
+            0.26209
+          ],
+          [
+            0.0,
+            0.275296
+          ]
+        ]
+      },
+      {
+        "rep": 6,
+        "seed": 208660,
+        "unique_samples": 240,
+        "p_hat_global": 0.120833,
+        "p_hat_modes": [
+          0.091667,
+          0.020833,
+          0.0125
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          22,
+          5,
+          3
+        ],
+        "total_failures_found": 29,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.079301,
+          0.162365
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.397154
+        ],
+        "ci_t_modes": [
+          [
+            0.054898,
+            0.128436
+          ],
+          [
+            0.002634,
+            0.039033
+          ],
+          [
+            0.0,
+            0.026657
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.360829
+          ],
+          [
+            0.0,
+            0.26209
+          ],
+          [
+            0.0,
+            0.247682
+          ]
+        ]
+      },
+      {
+        "rep": 7,
+        "seed": 209669,
+        "unique_samples": 240,
+        "p_hat_global": 0.1125,
+        "p_hat_modes": [
+          0.075,
+          0.020833,
+          0.016667
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          18,
+          5,
+          4
+        ],
+        "total_failures_found": 27,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.072236,
+          0.152764
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.386915
+        ],
+        "ci_t_modes": [
+          [
+            0.041437,
+            0.108563
+          ],
+          [
+            0.002634,
+            0.039033
+          ],
+          [
+            0.000354,
+            0.032979
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.339344
+          ],
+          [
+            0.0,
+            0.26209
+          ],
+          [
+            0.0,
+            0.255088
+          ]
+        ]
+      },
+      {
+        "rep": 8,
+        "seed": 210678,
+        "unique_samples": 240,
+        "p_hat_global": 0.154167,
+        "p_hat_modes": [
+          0.1,
+          0.025,
+          0.0375
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          24,
+          6,
+          9
+        ],
+        "total_failures_found": 37,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.108153,
+          0.200181
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.437223
+        ],
+        "ci_t_modes": [
+          [
+            0.061773,
+            0.138227
+          ],
+          [
+            0.005106,
+            0.044894
+          ],
+          [
+            0.013291,
+            0.061709
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.371354
+          ],
+          [
+            0.0,
+            0.268803
+          ],
+          [
+            0.0,
+            0.287787
+          ]
+        ]
+      },
+      {
+        "rep": 9,
+        "seed": 211687,
+        "unique_samples": 240,
+        "p_hat_global": 0.104167,
+        "p_hat_modes": [
+          0.083333,
+          0.016667,
+          0.008333
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          20,
+          4,
+          2
+        ],
+        "total_failures_found": 25,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.065241,
+          0.143092
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.37657
+        ],
+        "ci_t_modes": [
+          [
+            0.048115,
+            0.118552
+          ],
+          [
+            0.000354,
+            0.032979
+          ],
+          [
+            0.0,
+            0.019917
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.350166
+          ],
+          [
+            0.0,
+            0.255088
+          ],
+          [
+            0.0,
+            0.239648
+          ]
+        ]
+      }
+    ],
+    "arm1_unimodal_ce_ais": [
+      {
+        "rep": 0,
+        "seed": 202606,
+        "unique_samples": 240,
+        "p_hat_global": 0.138753,
+        "p_hat_modes": [
+          0.081832,
+          0.040575,
+          0.03432
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          104,
+          28,
+          12
+        ],
+        "total_failures_found": 117,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.076194,
+          0.201312
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.446673
+        ],
+        "ci_t_modes": [
+          [
+            0.049724,
+            0.113939
+          ],
+          [
+            0.002261,
+            0.078889
+          ],
+          [
+            0.0,
+            0.076905
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.343989
+          ],
+          [
+            0.0,
+            0.31206
+          ],
+          [
+            0.0,
+            0.312223
+          ]
+        ]
+      },
+      {
+        "rep": 1,
+        "seed": 203615,
+        "unique_samples": 240,
+        "p_hat_global": 0.113877,
+        "p_hat_modes": [
+          0.09312,
+          0.012216,
+          0.015935
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          86,
+          5,
+          14
+        ],
+        "total_failures_found": 95,
+        "max_weight": 4.9151,
+        "ci_t_global": [
+          0.067452,
+          0.160303
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.397552
+        ],
+        "ci_t_modes": [
+          [
+            0.049382,
+            0.136858
+          ],
+          [
+            0.0,
+            0.026941
+          ],
+          [
+            0.002946,
+            0.028924
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.372755
+          ],
+          [
+            0.0,
+            0.248251
+          ],
+          [
+            0.0,
+            0.249362
+          ]
+        ]
+      },
+      {
+        "rep": 2,
+        "seed": 204624,
+        "unique_samples": 240,
+        "p_hat_global": 0.204168,
+        "p_hat_modes": [
+          0.151097,
+          0.018151,
+          0.054319
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          87,
+          20,
+          43
+        ],
+        "total_failures_found": 119,
+        "max_weight": 4.7624,
+        "ci_t_global": [
+          0.123649,
+          0.284686
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.539077
+        ],
+        "ci_t_modes": [
+          [
+            0.073903,
+            0.22829
+          ],
+          [
+            0.004757,
+            0.031544
+          ],
+          [
+            0.016447,
+            0.092191
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.481009
+          ],
+          [
+            0.0,
+            0.252185
+          ],
+          [
+            0.0,
+            0.325139
+          ]
+        ]
+      },
+      {
+        "rep": 3,
+        "seed": 205633,
+        "unique_samples": 240,
+        "p_hat_global": 0.12494,
+        "p_hat_modes": [
+          0.107173,
+          0.017766,
+          0.0
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          0
+        ],
+        "all_active_modes_hits": [
+          71,
+          2,
+          0
+        ],
+        "total_failures_found": 73,
+        "max_weight": 4.6903,
+        "ci_t_global": [
+          0.069482,
+          0.180398
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.422188
+        ],
+        "ci_t_modes": [
+          [
+            0.060826,
+            0.153521
+          ],
+          [
+            0.0,
+            0.04922
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.39073
+          ],
+          [
+            0.0,
+            0.278941
+          ],
+          [
+            0.0,
+            0.213906
+          ]
+        ]
+      },
+      {
+        "rep": 4,
+        "seed": 206642,
+        "unique_samples": 240,
+        "p_hat_global": 0.158216,
+        "p_hat_modes": [
+          0.10802,
+          0.029292,
+          0.025891
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          76,
+          15,
+          7
+        ],
+        "total_failures_found": 88,
+        "max_weight": 4.8549,
+        "ci_t_global": [
+          0.103324,
+          0.213108
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.454614
+        ],
+        "ci_t_modes": [
+          [
+            0.062957,
+            0.153083
+          ],
+          [
+            0.007595,
+            0.050989
+          ],
+          [
+            0.0,
+            0.053686
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.389647
+          ],
+          [
+            0.0,
+            0.275805
+          ],
+          [
+            0.0,
+            0.281568
+          ]
+        ]
+      },
+      {
+        "rep": 5,
+        "seed": 207651,
+        "unique_samples": 240,
+        "p_hat_global": 0.130758,
+        "p_hat_modes": [
+          0.095506,
+          0.021087,
+          0.027973
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          81,
+          12,
+          35
+        ],
+        "total_failures_found": 101,
+        "max_weight": 4.4876,
+        "ci_t_global": [
+          0.087591,
+          0.173925
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.409535
+        ],
+        "ci_t_modes": [
+          [
+            0.056431,
+            0.134581
+          ],
+          [
+            0.00346,
+            0.038714
+          ],
+          [
+            0.010569,
+            0.045377
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.368134
+          ],
+          [
+            0.0,
+            0.261483
+          ],
+          [
+            0.0,
+            0.268034
+          ]
+        ]
+      },
+      {
+        "rep": 6,
+        "seed": 208660,
+        "unique_samples": 240,
+        "p_hat_global": 0.17369,
+        "p_hat_modes": [
+          0.123819,
+          0.045411,
+          0.042253
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          65,
+          41,
+          14
+        ],
+        "total_failures_found": 97,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.103015,
+          0.244365
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.493807
+        ],
+        "ci_t_modes": [
+          [
+            0.059584,
+            0.188054
+          ],
+          [
+            0.004124,
+            0.086698
+          ],
+          [
+            0.009172,
+            0.075334
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.434257
+          ],
+          [
+            0.0,
+            0.321363
+          ],
+          [
+            0.0,
+            0.305873
+          ]
+        ]
+      },
+      {
+        "rep": 7,
+        "seed": 209669,
+        "unique_samples": 240,
+        "p_hat_global": 0.136141,
+        "p_hat_modes": [
+          0.095894,
+          0.013396,
+          0.029671
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          65,
+          8,
+          45
+        ],
+        "total_failures_found": 91,
+        "max_weight": 4.9908,
+        "ci_t_global": [
+          0.076193,
+          0.196089
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.440137
+        ],
+        "ci_t_modes": [
+          [
+            0.039637,
+            0.15215
+          ],
+          [
+            0.0,
+            0.02929
+          ],
+          [
+            0.011947,
+            0.047395
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.394343
+          ],
+          [
+            0.0,
+            0.251187
+          ],
+          [
+            0.0,
+            0.270212
+          ]
+        ]
+      },
+      {
+        "rep": 8,
+        "seed": 210678,
+        "unique_samples": 240,
+        "p_hat_global": 0.134776,
+        "p_hat_modes": [
+          0.119672,
+          0.032299,
+          0.006771
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          88,
+          9,
+          1
+        ],
+        "total_failures_found": 91,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.081646,
+          0.187907
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.428527
+        ],
+        "ci_t_modes": [
+          [
+            0.068964,
+            0.170379
+          ],
+          [
+            0.0,
+            0.075096
+          ],
+          [
+            0.0,
+            0.020111
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.409781
+          ],
+          [
+            0.0,
+            0.31052
+          ],
+          [
+            0.0,
+            0.240724
+          ]
+        ]
+      },
+      {
+        "rep": 9,
+        "seed": 211687,
+        "unique_samples": 240,
+        "p_hat_global": 0.131394,
+        "p_hat_modes": [
+          0.104921,
+          0.02701,
+          0.021823
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          69,
+          18,
+          5
+        ],
+        "total_failures_found": 83,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.064477,
+          0.198311
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.445863
+        ],
+        "ci_t_modes": [
+          [
+            0.042123,
+            0.167718
+          ],
+          [
+            0.002018,
+            0.052002
+          ],
+          [
+            0.0,
+            0.062874
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.413199
+          ],
+          [
+            0.0,
+            0.278475
+          ],
+          [
+            0.0,
+            0.29742
+          ]
+        ]
+      }
+    ],
+    "arm2a_sais_scalar_rho15": [
+      {
+        "rep": 0,
+        "seed": 202606,
+        "unique_samples": 240,
+        "p_hat_global": 0.079015,
+        "p_hat_modes": [
+          0.067553,
+          0.018737,
+          0.007561
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          80,
+          19,
+          71
+        ],
+        "total_failures_found": 123,
+        "max_weight": 4.9999,
+        "ci_t_global": [
+          0.044993,
+          0.113038
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.34405
+        ],
+        "ci_t_modes": [
+          [
+            0.035258,
+            0.099848
+          ],
+          [
+            0.002315,
+            0.035159
+          ],
+          [
+            0.0,
+            0.016132
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.329993
+          ],
+          [
+            0.0,
+            0.257323
+          ],
+          [
+            0.0,
+            0.234348
+          ]
+        ]
+      },
+      {
+        "rep": 1,
+        "seed": 203615,
+        "unique_samples": 240,
+        "p_hat_global": 0.141899,
+        "p_hat_modes": [
+          0.128573,
+          0.007035,
+          0.012183
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          91,
+          8,
+          14
+        ],
+        "total_failures_found": 105,
+        "max_weight": 4.9884,
+        "ci_t_global": [
+          0.081357,
+          0.20244
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.446787
+        ],
+        "ci_t_modes": [
+          [
+            0.068805,
+            0.188341
+          ],
+          [
+            0.0,
+            0.01581
+          ],
+          [
+            0.000283,
+            0.024082
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.432299
+          ],
+          [
+            0.0,
+            0.234128
+          ],
+          [
+            0.0,
+            0.243972
+          ]
+        ]
+      },
+      {
+        "rep": 2,
+        "seed": 204624,
+        "unique_samples": 240,
+        "p_hat_global": 0.106382,
+        "p_hat_modes": [
+          0.063644,
+          0.020911,
+          0.024126
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          77,
+          20,
+          58
+        ],
+        "total_failures_found": 119,
+        "max_weight": 4.9882,
+        "ci_t_global": [
+          0.054882,
+          0.157883
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.397683
+        ],
+        "ci_t_modes": [
+          [
+            0.01754,
+            0.109749
+          ],
+          [
+            0.001862,
+            0.03996
+          ],
+          [
+            0.007572,
+            0.04068
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.346837
+          ],
+          [
+            0.0,
+            0.263444
+          ],
+          [
+            0.0,
+            0.26291
+          ]
+        ]
+      },
+      {
+        "rep": 3,
+        "seed": 205633,
+        "unique_samples": 240,
+        "p_hat_global": 0.223983,
+        "p_hat_modes": [
+          0.185464,
+          0.03852,
+          0.0
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          0
+        ],
+        "all_active_modes_hits": [
+          95,
+          5,
+          0
+        ],
+        "total_failures_found": 98,
+        "max_weight": 4.9998,
+        "ci_t_global": [
+          0.126055,
+          0.32191
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.585054
+        ],
+        "ci_t_modes": [
+          [
+            0.102095,
+            0.268834
+          ],
+          [
+            0.0,
+            0.092104
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.524658
+          ],
+          [
+            0.0,
+            0.332952
+          ],
+          [
+            0.0,
+            0.213906
+          ]
+        ]
+      },
+      {
+        "rep": 4,
+        "seed": 206642,
+        "unique_samples": 240,
+        "p_hat_global": 0.215111,
+        "p_hat_modes": [
+          0.129089,
+          0.073111,
+          0.019284
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          60,
+          21,
+          16
+        ],
+        "total_failures_found": 85,
+        "max_weight": 4.9998,
+        "ci_t_global": [
+          0.128888,
+          0.301334
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.558593
+        ],
+        "ci_t_modes": [
+          [
+            0.063627,
+            0.19455
+          ],
+          [
+            0.015874,
+            0.130348
+          ],
+          [
+            0.000971,
+            0.037596
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.441371
+          ],
+          [
+            0.0,
+            0.373032
+          ],
+          [
+            0.0,
+            0.26071
+          ]
+        ]
+      },
+      {
+        "rep": 5,
+        "seed": 207651,
+        "unique_samples": 240,
+        "p_hat_global": 0.068622,
+        "p_hat_modes": [
+          0.049074,
+          0.013517,
+          0.015056
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          82,
+          11,
+          31
+        ],
+        "total_failures_found": 94,
+        "max_weight": 4.9511,
+        "ci_t_global": [
+          0.03866,
+          0.098583
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.327554
+        ],
+        "ci_t_modes": [
+          [
+            0.022619,
+            0.075529
+          ],
+          [
+            0.000926,
+            0.026109
+          ],
+          [
+            0.000715,
+            0.029398
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.302737
+          ],
+          [
+            0.0,
+            0.246346
+          ],
+          [
+            0.0,
+            0.250515
+          ]
+        ]
+      },
+      {
+        "rep": 6,
+        "seed": 208660,
+        "unique_samples": 240,
+        "p_hat_global": 0.085818,
+        "p_hat_modes": [
+          0.07481,
+          0.015847,
+          0.000697
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          79,
+          30,
+          3
+        ],
+        "total_failures_found": 92,
+        "max_weight": 4.96,
+        "ci_t_global": [
+          0.042176,
+          0.129459
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.365309
+        ],
+        "ci_t_modes": [
+          [
+            0.032618,
+            0.117003
+          ],
+          [
+            0.001103,
+            0.03059
+          ],
+          [
+            0.0,
+            0.001613
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.352124
+          ],
+          [
+            0.0,
+            0.251909
+          ],
+          [
+            0.0,
+            0.21598
+          ]
+        ]
+      },
+      {
+        "rep": 7,
+        "seed": 209669,
+        "unique_samples": 240,
+        "p_hat_global": 0.134335,
+        "p_hat_modes": [
+          0.085901,
+          0.031936,
+          0.022194
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          63,
+          12,
+          47
+        ],
+        "total_failures_found": 98,
+        "max_weight": 4.9994,
+        "ci_t_global": [
+          0.062731,
+          0.205938
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.455846
+        ],
+        "ci_t_modes": [
+          [
+            0.028713,
+            0.143089
+          ],
+          [
+            0.0,
+            0.074355
+          ],
+          [
+            0.005099,
+            0.03929
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.385749
+          ],
+          [
+            0.0,
+            0.309589
+          ],
+          [
+            0.0,
+            0.261792
+          ]
+        ]
+      },
+      {
+        "rep": 8,
+        "seed": 210678,
+        "unique_samples": 240,
+        "p_hat_global": 0.108916,
+        "p_hat_modes": [
+          0.097541,
+          0.010533,
+          0.002197
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          88,
+          10,
+          8
+        ],
+        "total_failures_found": 96,
+        "max_weight": 4.9999,
+        "ci_t_global": [
+          0.067728,
+          0.150104
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.38472
+        ],
+        "ci_t_modes": [
+          [
+            0.057701,
+            0.137381
+          ],
+          [
+            0.0,
+            0.022479
+          ],
+          [
+            0.0,
+            0.005104
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.371319
+          ],
+          [
+            0.0,
+            0.242391
+          ],
+          [
+            0.0,
+            0.220472
+          ]
+        ]
+      },
+      {
+        "rep": 9,
+        "seed": 211687,
+        "unique_samples": 240,
+        "p_hat_global": 0.088995,
+        "p_hat_modes": [
+          0.058737,
+          0.02553,
+          0.006349
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          52,
+          30,
+          10
+        ],
+        "total_failures_found": 81,
+        "max_weight": 4.999,
+        "ci_t_global": [
+          0.054014,
+          0.123975
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.355469
+        ],
+        "ci_t_modes": [
+          [
+            0.027756,
+            0.089718
+          ],
+          [
+            0.010275,
+            0.040785
+          ],
+          [
+            0.0,
+            0.016097
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.319201
+          ],
+          [
+            0.0,
+            0.262362
+          ],
+          [
+            0.0,
+            0.234904
+          ]
+        ]
+      }
+    ],
+    "arm2b_sais_scalar_rho25": [
+      {
+        "rep": 0,
+        "seed": 202606,
+        "unique_samples": 240,
+        "p_hat_global": 0.10694,
+        "p_hat_modes": [
+          0.073442,
+          0.031964,
+          0.01507
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          114,
+          46,
+          10
+        ],
+        "total_failures_found": 128,
+        "max_weight": 4.9976,
+        "ci_t_global": [
+          0.071586,
+          0.142294
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.373976
+        ],
+        "ci_t_modes": [
+          [
+            0.043329,
+            0.103555
+          ],
+          [
+            0.011086,
+            0.052842
+          ],
+          [
+            0.00132,
+            0.02882
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.332603
+          ],
+          [
+            0.0,
+            0.277246
+          ],
+          [
+            0.0,
+            0.24964
+          ]
+        ]
+      },
+      {
+        "rep": 1,
+        "seed": 203615,
+        "unique_samples": 240,
+        "p_hat_global": 0.11909,
+        "p_hat_modes": [
+          0.092947,
+          0.015211,
+          0.018584
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          82,
+          10,
+          9
+        ],
+        "total_failures_found": 92,
+        "max_weight": 4.7378,
+        "ci_t_global": [
+          0.067395,
+          0.170785
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.410684
+        ],
+        "ci_t_modes": [
+          [
+            0.046283,
+            0.139612
+          ],
+          [
+            0.0,
+            0.034426
+          ],
+          [
+            0.001373,
+            0.035794
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.376981
+          ],
+          [
+            0.0,
+            0.257994
+          ],
+          [
+            0.0,
+            0.258354
+          ]
+        ]
+      },
+      {
+        "rep": 2,
+        "seed": 204624,
+        "unique_samples": 240,
+        "p_hat_global": 0.123914,
+        "p_hat_modes": [
+          0.079199,
+          0.020069,
+          0.03334
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          83,
+          21,
+          33
+        ],
+        "total_failures_found": 118,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.070078,
+          0.17775
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.418725
+        ],
+        "ci_t_modes": [
+          [
+            0.030459,
+            0.12794
+          ],
+          [
+            0.002558,
+            0.037579
+          ],
+          [
+            0.011459,
+            0.055221
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.366352
+          ],
+          [
+            0.0,
+            0.26029
+          ],
+          [
+            0.0,
+            0.28013
+          ]
+        ]
+      },
+      {
+        "rep": 3,
+        "seed": 205633,
+        "unique_samples": 240,
+        "p_hat_global": 0.164939,
+        "p_hat_modes": [
+          0.127498,
+          0.037449,
+          0.0
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          0
+        ],
+        "all_active_modes_hits": [
+          49,
+          13,
+          0
+        ],
+        "total_failures_found": 59,
+        "max_weight": 4.9951,
+        "ci_t_global": [
+          0.091733,
+          0.238146
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.488861
+        ],
+        "ci_t_modes": [
+          [
+            0.069521,
+            0.185474
+          ],
+          [
+            0.0,
+            0.083849
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.428531
+          ],
+          [
+            0.0,
+            0.321085
+          ],
+          [
+            0.0,
+            0.213906
+          ]
+        ]
+      },
+      {
+        "rep": 4,
+        "seed": 206642,
+        "unique_samples": 240,
+        "p_hat_global": 0.14129,
+        "p_hat_modes": [
+          0.089117,
+          0.041203,
+          0.016165
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          42,
+          42,
+          10
+        ],
+        "total_failures_found": 85,
+        "max_weight": 4.993,
+        "ci_t_global": [
+          0.080078,
+          0.202501
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.447184
+        ],
+        "ci_t_modes": [
+          [
+            0.032005,
+            0.14623
+          ],
+          [
+            0.020071,
+            0.062335
+          ],
+          [
+            0.0,
+            0.032647
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.388852
+          ],
+          [
+            0.0,
+            0.286866
+          ],
+          [
+            0.0,
+            0.254841
+          ]
+        ]
+      },
+      {
+        "rep": 5,
+        "seed": 207651,
+        "unique_samples": 240,
+        "p_hat_global": 0.126898,
+        "p_hat_modes": [
+          0.091415,
+          0.019917,
+          0.0303
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          69,
+          14,
+          22
+        ],
+        "total_failures_found": 92,
+        "max_weight": 4.8546,
+        "ci_t_global": [
+          0.079491,
+          0.174306
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.412048
+        ],
+        "ci_t_modes": [
+          [
+            0.047207,
+            0.135622
+          ],
+          [
+            0.00354,
+            0.036294
+          ],
+          [
+            0.012765,
+            0.047835
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.371755
+          ],
+          [
+            0.0,
+            0.258434
+          ],
+          [
+            0.0,
+            0.270558
+          ]
+        ]
+      },
+      {
+        "rep": 6,
+        "seed": 208660,
+        "unique_samples": 240,
+        "p_hat_global": 0.157452,
+        "p_hat_modes": [
+          0.135165,
+          0.036419,
+          0.000122
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          45,
+          34,
+          1
+        ],
+        "total_failures_found": 67,
+        "max_weight": 4.9583,
+        "ci_t_global": [
+          0.098624,
+          0.216279
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.459764
+        ],
+        "ci_t_modes": [
+          [
+            0.078697,
+            0.191633
+          ],
+          [
+            0.01321,
+            0.059627
+          ],
+          [
+            0.0,
+            0.000363
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.433931
+          ],
+          [
+            0.0,
+            0.285202
+          ],
+          [
+            0.0,
+            0.21439
+          ]
+        ]
+      },
+      {
+        "rep": 7,
+        "seed": 209669,
+        "unique_samples": 240,
+        "p_hat_global": 0.155917,
+        "p_hat_modes": [
+          0.105576,
+          0.035792,
+          0.015429
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          55,
+          8,
+          21
+        ],
+        "total_failures_found": 71,
+        "max_weight": 4.9156,
+        "ci_t_global": [
+          0.080921,
+          0.230914
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.482528
+        ],
+        "ci_t_modes": [
+          [
+            0.043821,
+            0.167331
+          ],
+          [
+            0.0,
+            0.078152
+          ],
+          [
+            0.001067,
+            0.029791
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.412288
+          ],
+          [
+            0.0,
+            0.313357
+          ],
+          [
+            0.0,
+            0.250919
+          ]
+        ]
+      },
+      {
+        "rep": 8,
+        "seed": 210678,
+        "unique_samples": 240,
+        "p_hat_global": 0.121724,
+        "p_hat_modes": [
+          0.10733,
+          0.010685,
+          0.004605
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          80,
+          7,
+          10
+        ],
+        "total_failures_found": 89,
+        "max_weight": 4.996,
+        "ci_t_global": [
+          0.080191,
+          0.163258
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.398047
+        ],
+        "ci_t_modes": [
+          [
+            0.067503,
+            0.147158
+          ],
+          [
+            0.0,
+            0.022766
+          ],
+          [
+            0.0,
+            0.011302
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.381089
+          ],
+          [
+            0.0,
+            0.242746
+          ],
+          [
+            0.0,
+            0.228576
+          ]
+        ]
+      },
+      {
+        "rep": 9,
+        "seed": 211687,
+        "unique_samples": 240,
+        "p_hat_global": 0.090429,
+        "p_hat_modes": [
+          0.072021,
+          0.020217,
+          0.000251
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          40,
+          39,
+          3
+        ],
+        "total_failures_found": 76,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.041775,
+          0.139082
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.377451
+        ],
+        "ci_t_modes": [
+          [
+            0.024338,
+            0.119704
+          ],
+          [
+            0.008316,
+            0.032119
+          ],
+          [
+            0.0,
+            0.000552
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.357585
+          ],
+          [
+            0.0,
+            0.252009
+          ],
+          [
+            0.0,
+            0.21461
+          ]
+        ]
+      }
+    ],
+    "arm3_cfi_gmm_2610_07485": [
+      {
+        "rep": 0,
+        "seed": 202606,
+        "unique_samples": 240,
+        "p_hat_global": 0.105908,
+        "p_hat_modes": [
+          0.092868,
+          0.01912,
+          0.007041
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          83,
+          15,
+          4
+        ],
+        "total_failures_found": 92,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.068511,
+          0.143305
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.376014
+        ],
+        "ci_t_modes": [
+          [
+            0.057203,
+            0.128533
+          ],
+          [
+            0.002554,
+            0.035686
+          ],
+          [
+            0.0,
+            0.016576
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.360372
+          ],
+          [
+            0.0,
+            0.257922
+          ],
+          [
+            0.0,
+            0.235278
+          ]
+        ]
+      },
+      {
+        "rep": 1,
+        "seed": 203615,
+        "unique_samples": 240,
+        "p_hat_global": 0.11124,
+        "p_hat_modes": [
+          0.084173,
+          0.018813,
+          0.015933
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          82,
+          15,
+          26
+        ],
+        "total_failures_found": 103,
+        "max_weight": 4.9996,
+        "ci_t_global": [
+          0.054135,
+          0.168344
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.410962
+        ],
+        "ci_t_modes": [
+          [
+            0.029989,
+            0.138357
+          ],
+          [
+            0.000846,
+            0.03678
+          ],
+          [
+            0.002667,
+            0.029198
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.379507
+          ],
+          [
+            0.0,
+            0.25972
+          ],
+          [
+            0.0,
+            0.249775
+          ]
+        ]
+      },
+      {
+        "rep": 2,
+        "seed": 204624,
+        "unique_samples": 240,
+        "p_hat_global": 0.095083,
+        "p_hat_modes": [
+          0.06405,
+          0.014537,
+          0.021861
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          41,
+          28,
+          26
+        ],
+        "total_failures_found": 83,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.051708,
+          0.138458
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.374173
+        ],
+        "ci_t_modes": [
+          [
+            0.024353,
+            0.103746
+          ],
+          [
+            0.002366,
+            0.026709
+          ],
+          [
+            0.005383,
+            0.038339
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.337612
+          ],
+          [
+            0.0,
+            0.246736
+          ],
+          [
+            0.0,
+            0.26053
+          ]
+        ]
+      },
+      {
+        "rep": 3,
+        "seed": 205633,
+        "unique_samples": 240,
+        "p_hat_global": 0.10299,
+        "p_hat_modes": [
+          0.08201,
+          0.000818,
+          0.022857
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          69,
+          2,
+          3
+        ],
+        "total_failures_found": 72,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.051736,
+          0.154244
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.393921
+        ],
+        "ci_t_modes": [
+          [
+            0.04996,
+            0.114061
+          ],
+          [
+            0.0,
+            0.001981
+          ],
+          [
+            0.0,
+            0.063755
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.344082
+          ],
+          [
+            0.0,
+            0.216473
+          ],
+          [
+            0.0,
+            0.298225
+          ]
+        ]
+      },
+      {
+        "rep": 4,
+        "seed": 206642,
+        "unique_samples": 240,
+        "p_hat_global": 0.091596,
+        "p_hat_modes": [
+          0.053561,
+          0.03274,
+          0.017154
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          63,
+          21,
+          18
+        ],
+        "total_failures_found": 94,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.057495,
+          0.125698
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.35675
+        ],
+        "ci_t_modes": [
+          [
+            0.027076,
+            0.080046
+          ],
+          [
+            0.010672,
+            0.054807
+          ],
+          [
+            0.003158,
+            0.03115
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.30727
+          ],
+          [
+            0.0,
+            0.279809
+          ],
+          [
+            0.0,
+            0.252093
+          ]
+        ]
+      },
+      {
+        "rep": 5,
+        "seed": 207651,
+        "unique_samples": 240,
+        "p_hat_global": 0.133367,
+        "p_hat_modes": [
+          0.061434,
+          0.060303,
+          0.021344
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          90,
+          16,
+          34
+        ],
+        "total_failures_found": 110,
+        "max_weight": 4.9998,
+        "ci_t_global": [
+          0.064477,
+          0.202257
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.4508
+        ],
+        "ci_t_modes": [
+          [
+            0.031105,
+            0.091764
+          ],
+          [
+            0.0,
+            0.121596
+          ],
+          [
+            0.002127,
+            0.040561
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.32092
+          ],
+          [
+            0.0,
+            0.36632
+          ],
+          [
+            0.0,
+            0.26413
+          ]
+        ]
+      },
+      {
+        "rep": 6,
+        "seed": 208660,
+        "unique_samples": 240,
+        "p_hat_global": 0.112181,
+        "p_hat_modes": [
+          0.089701,
+          0.027723,
+          0.017477
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          78,
+          49,
+          2
+        ],
+        "total_failures_found": 105,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.055094,
+          0.169267
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.411876
+        ],
+        "ci_t_modes": [
+          [
+            0.041438,
+            0.137964
+          ],
+          [
+            0.0,
+            0.060285
+          ],
+          [
+            0.0,
+            0.051871
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.376138
+          ],
+          [
+            0.0,
+            0.290564
+          ],
+          [
+            0.0,
+            0.28307
+          ]
+        ]
+      },
+      {
+        "rep": 7,
+        "seed": 209669,
+        "unique_samples": 240,
+        "p_hat_global": 0.095438,
+        "p_hat_modes": [
+          0.071381,
+          0.001614,
+          0.024126
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          72,
+          3,
+          15
+        ],
+        "total_failures_found": 84,
+        "max_weight": 4.9991,
+        "ci_t_global": [
+          0.063361,
+          0.127514
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.357549
+        ],
+        "ci_t_modes": [
+          [
+            0.044146,
+            0.098616
+          ],
+          [
+            0.0,
+            0.004042
+          ],
+          [
+            0.005609,
+            0.042643
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.326216
+          ],
+          [
+            0.0,
+            0.21917
+          ],
+          [
+            0.0,
+            0.26586
+          ]
+        ]
+      },
+      {
+        "rep": 8,
+        "seed": 210678,
+        "unique_samples": 240,
+        "p_hat_global": 0.13714,
+        "p_hat_modes": [
+          0.101441,
+          0.011489,
+          0.027031
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          92,
+          17,
+          25
+        ],
+        "total_failures_found": 108,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.081114,
+          0.193166
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.435242
+        ],
+        "ci_t_modes": [
+          [
+            0.064512,
+            0.13837
+          ],
+          [
+            0.0,
+            0.023498
+          ],
+          [
+            0.0,
+            0.069026
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.370845
+          ],
+          [
+            0.0,
+            0.243443
+          ],
+          [
+            0.0,
+            0.304048
+          ]
+        ]
+      },
+      {
+        "rep": 9,
+        "seed": 211687,
+        "unique_samples": 240,
+        "p_hat_global": 0.118335,
+        "p_hat_modes": [
+          0.089865,
+          0.01214,
+          0.037525
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          73,
+          10,
+          3
+        ],
+        "total_failures_found": 83,
+        "max_weight": 5.0,
+        "ci_t_global": [
+          0.046299,
+          0.19037
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.440496
+        ],
+        "ci_t_modes": [
+          [
+            0.02252,
+            0.15721
+          ],
+          [
+            0.001183,
+            0.023097
+          ],
+          [
+            0.0,
+            0.085447
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.404977
+          ],
+          [
+            0.0,
+            0.242513
+          ],
+          [
+            0.0,
+            0.323448
+          ]
+        ]
+      }
+    ],
+    "arm4_robogate_2603_22126": [
+      {
+        "rep": 0,
+        "seed": 202606,
+        "unique_samples": 240,
+        "p_hat_global": 0.270833,
+        "p_hat_modes": [
+          0.129167,
+          0.1625,
+          0.004167
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          31,
+          39,
+          1
+        ],
+        "total_failures_found": 65,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.214207,
+          0.32746
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.569838
+        ],
+        "ci_t_modes": [
+          [
+            0.08643,
+            0.171903
+          ],
+          [
+            0.115492,
+            0.209508
+          ],
+          [
+            0.0,
+            0.012375
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.407297
+          ],
+          [
+            0.0,
+            0.44705
+          ],
+          [
+            0.0,
+            0.230408
+          ]
+        ]
+      },
+      {
+        "rep": 1,
+        "seed": 203615,
+        "unique_samples": 240,
+        "p_hat_global": 0.295833,
+        "p_hat_modes": [
+          0.0875,
+          0.116667,
+          0.1
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          21,
+          28,
+          24
+        ],
+        "total_failures_found": 71,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.237675,
+          0.353992
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.59714
+        ],
+        "ci_t_modes": [
+          [
+            0.051494,
+            0.123506
+          ],
+          [
+            0.07576,
+            0.157573
+          ],
+          [
+            0.061773,
+            0.138227
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.355516
+          ],
+          [
+            0.0,
+            0.392047
+          ],
+          [
+            0.0,
+            0.371354
+          ]
+        ]
+      },
+      {
+        "rep": 2,
+        "seed": 204624,
+        "unique_samples": 240,
+        "p_hat_global": 0.241667,
+        "p_hat_modes": [
+          0.0375,
+          0.104167,
+          0.104167
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          9,
+          25,
+          25
+        ],
+        "total_failures_found": 58,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.187117,
+          0.296216
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.53755
+        ],
+        "ci_t_modes": [
+          [
+            0.013291,
+            0.061709
+          ],
+          [
+            0.065241,
+            0.143092
+          ],
+          [
+            0.065241,
+            0.143092
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.287787
+          ],
+          [
+            0.0,
+            0.37657
+          ],
+          [
+            0.0,
+            0.37657
+          ]
+        ]
+      },
+      {
+        "rep": 3,
+        "seed": 205633,
+        "unique_samples": 240,
+        "p_hat_global": 0.141667,
+        "p_hat_modes": [
+          0.0625,
+          0.058333,
+          0.020833
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          15,
+          14,
+          5
+        ],
+        "total_failures_found": 34,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.097233,
+          0.186101
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.422348
+        ],
+        "ci_t_modes": [
+          [
+            0.031655,
+            0.093345
+          ],
+          [
+            0.028468,
+            0.088198
+          ],
+          [
+            0.002634,
+            0.039033
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.32276
+          ],
+          [
+            0.0,
+            0.317121
+          ],
+          [
+            0.0,
+            0.26209
+          ]
+        ]
+      },
+      {
+        "rep": 4,
+        "seed": 206642,
+        "unique_samples": 240,
+        "p_hat_global": 0.4,
+        "p_hat_modes": [
+          0.170833,
+          0.216667,
+          0.041667
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          41,
+          52,
+          10
+        ],
+        "total_failures_found": 96,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.337575,
+          0.462425
+        ],
+        "ci_eb_global": [
+          0.092281,
+          0.707719
+        ],
+        "ci_t_modes": [
+          [
+            0.122875,
+            0.218791
+          ],
+          [
+            0.164171,
+            0.269162
+          ],
+          [
+            0.016204,
+            0.067129
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.456811
+          ],
+          [
+            0.0,
+            0.509463
+          ],
+          [
+            0.0,
+            0.293839
+          ]
+        ]
+      },
+      {
+        "rep": 5,
+        "seed": 207651,
+        "unique_samples": 240,
+        "p_hat_global": 0.275,
+        "p_hat_modes": [
+          0.133333,
+          0.1375,
+          0.054167
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          32,
+          33,
+          13
+        ],
+        "total_failures_found": 66,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.218103,
+          0.331897
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.574411
+        ],
+        "ci_t_modes": [
+          [
+            0.090017,
+            0.176649
+          ],
+          [
+            0.093618,
+            0.181382
+          ],
+          [
+            0.025325,
+            0.083009
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.412335
+          ],
+          [
+            0.0,
+            0.417352
+          ],
+          [
+            0.0,
+            0.311417
+          ]
+        ]
+      },
+      {
+        "rep": 6,
+        "seed": 208660,
+        "unique_samples": 240,
+        "p_hat_global": 0.270833,
+        "p_hat_modes": [
+          0.041667,
+          0.166667,
+          0.075
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          10,
+          40,
+          18
+        ],
+        "total_failures_found": 65,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.214207,
+          0.32746
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.569838
+        ],
+        "ci_t_modes": [
+          [
+            0.016204,
+            0.067129
+          ],
+          [
+            0.119178,
+            0.214155
+          ],
+          [
+            0.041437,
+            0.108563
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.293839
+          ],
+          [
+            0.0,
+            0.451938
+          ],
+          [
+            0.0,
+            0.339344
+          ]
+        ]
+      },
+      {
+        "rep": 7,
+        "seed": 209669,
+        "unique_samples": 240,
+        "p_hat_global": 0.216667,
+        "p_hat_modes": [
+          0.070833,
+          0.1,
+          0.070833
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          17,
+          24,
+          17
+        ],
+        "total_failures_found": 52,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.164171,
+          0.269162
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.509463
+        ],
+        "ci_t_modes": [
+          [
+            0.038143,
+            0.103524
+          ],
+          [
+            0.061773,
+            0.138227
+          ],
+          [
+            0.038143,
+            0.103524
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.333867
+          ],
+          [
+            0.0,
+            0.371354
+          ],
+          [
+            0.0,
+            0.333867
+          ]
+        ]
+      },
+      {
+        "rep": 8,
+        "seed": 210678,
+        "unique_samples": 240,
+        "p_hat_global": 0.345833,
+        "p_hat_modes": [
+          0.1125,
+          0.15,
+          0.1125
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          27,
+          36,
+          27
+        ],
+        "total_failures_found": 83,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.285225,
+          0.406442
+        ],
+        "ci_eb_global": [
+          0.040845,
+          0.650822
+        ],
+        "ci_t_modes": [
+          [
+            0.072236,
+            0.152764
+          ],
+          [
+            0.1045,
+            0.1955
+          ],
+          [
+            0.072236,
+            0.152764
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.386915
+          ],
+          [
+            0.0,
+            0.432283
+          ],
+          [
+            0.0,
+            0.386915
+          ]
+        ]
+      },
+      {
+        "rep": 9,
+        "seed": 211687,
+        "unique_samples": 240,
+        "p_hat_global": 0.254167,
+        "p_hat_modes": [
+          0.0375,
+          0.208333,
+          0.029167
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          9,
+          50,
+          7
+        ],
+        "total_failures_found": 61,
+        "max_weight": 1.0,
+        "ci_t_global": [
+          0.198687,
+          0.309646
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.551448
+        ],
+        "ci_t_modes": [
+          [
+            0.013291,
+            0.061709
+          ],
+          [
+            0.156584,
+            0.260083
+          ],
+          [
+            0.007724,
+            0.050609
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.287787
+          ],
+          [
+            0.0,
+            0.500008
+          ],
+          [
+            0.0,
+            0.275296
+          ]
+        ]
+      }
+    ],
+    "arm5_ours_topo_mis": [
+      {
+        "rep": 0,
+        "seed": 202606,
+        "unique_samples": 240,
+        "p_hat_global": 0.155191,
+        "p_hat_modes": [
+          0.109459,
+          0.026132,
+          0.033674
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          40,
+          24,
+          14
+        ],
+        "total_failures_found": 69,
+        "max_weight": 4.8913,
+        "ci_t_global": [
+          0.100022,
+          0.21036
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.452005
+        ],
+        "ci_t_modes": [
+          [
+            0.059082,
+            0.159835
+          ],
+          [
+            0.008629,
+            0.043635
+          ],
+          [
+            0.009763,
+            0.057585
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.399071
+          ],
+          [
+            0.0,
+            0.266342
+          ],
+          [
+            0.0,
+            0.283513
+          ]
+        ]
+      },
+      {
+        "rep": 1,
+        "seed": 203615,
+        "unique_samples": 240,
+        "p_hat_global": 0.143352,
+        "p_hat_modes": [
+          0.098209,
+          0.025566,
+          0.026598
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          29,
+          13,
+          15
+        ],
+        "total_failures_found": 52,
+        "max_weight": 3.9601,
+        "ci_t_global": [
+          0.093834,
+          0.192871
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.431675
+        ],
+        "ci_t_modes": [
+          [
+            0.053411,
+            0.143008
+          ],
+          [
+            0.005871,
+            0.045261
+          ],
+          [
+            0.009435,
+            0.043762
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.379439
+          ],
+          [
+            0.0,
+            0.26907
+          ],
+          [
+            0.0,
+            0.266298
+          ]
+        ]
+      },
+      {
+        "rep": 2,
+        "seed": 204624,
+        "unique_samples": 240,
+        "p_hat_global": 0.123805,
+        "p_hat_modes": [
+          0.082334,
+          0.018923,
+          0.027815
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          32,
+          18,
+          30
+        ],
+        "total_failures_found": 71,
+        "max_weight": 4.7941,
+        "ci_t_global": [
+          0.074481,
+          0.173128
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.411834
+        ],
+        "ci_t_modes": [
+          [
+            0.035921,
+            0.128747
+          ],
+          [
+            0.006072,
+            0.031775
+          ],
+          [
+            0.011078,
+            0.044553
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.365989
+          ],
+          [
+            0.0,
+            0.252143
+          ],
+          [
+            0.0,
+            0.266875
+          ]
+        ]
+      },
+      {
+        "rep": 3,
+        "seed": 205633,
+        "unique_samples": 240,
+        "p_hat_global": 0.107228,
+        "p_hat_modes": [
+          0.094224,
+          0.011508,
+          0.001509
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          25,
+          4,
+          3
+        ],
+        "total_failures_found": 31,
+        "max_weight": 4.2539,
+        "ci_t_global": [
+          0.064236,
+          0.15022
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.385743
+        ],
+        "ci_t_modes": [
+          [
+            0.052664,
+            0.135783
+          ],
+          [
+            0.0,
+            0.023984
+          ],
+          [
+            0.0,
+            0.003916
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.370586
+          ],
+          [
+            0.0,
+            0.244164
+          ],
+          [
+            0.0,
+            0.219032
+          ]
+        ]
+      },
+      {
+        "rep": 4,
+        "seed": 206642,
+        "unique_samples": 240,
+        "p_hat_global": 0.151001,
+        "p_hat_modes": [
+          0.086041,
+          0.042161,
+          0.030817
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          36,
+          21,
+          24
+        ],
+        "total_failures_found": 76,
+        "max_weight": 3.9415,
+        "ci_t_global": [
+          0.109295,
+          0.192706
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.427582
+        ],
+        "ci_t_modes": [
+          [
+            0.052309,
+            0.119773
+          ],
+          [
+            0.020081,
+            0.064241
+          ],
+          [
+            0.010464,
+            0.051171
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.35064
+          ],
+          [
+            0.0,
+            0.289249
+          ],
+          [
+            0.0,
+            0.275311
+          ]
+        ]
+      },
+      {
+        "rep": 5,
+        "seed": 207651,
+        "unique_samples": 240,
+        "p_hat_global": 0.122883,
+        "p_hat_modes": [
+          0.06363,
+          0.028275,
+          0.045512
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          44,
+          15,
+          36
+        ],
+        "total_failures_found": 76,
+        "max_weight": 4.5326,
+        "ci_t_global": [
+          0.082633,
+          0.163134
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.397278
+        ],
+        "ci_t_modes": [
+          [
+            0.034607,
+            0.092653
+          ],
+          [
+            0.009088,
+            0.047462
+          ],
+          [
+            0.018985,
+            0.072039
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.321152
+          ],
+          [
+            0.0,
+            0.271015
+          ],
+          [
+            0.0,
+            0.299283
+          ]
+        ]
+      },
+      {
+        "rep": 6,
+        "seed": 208660,
+        "unique_samples": 240,
+        "p_hat_global": 0.113306,
+        "p_hat_modes": [
+          0.088685,
+          0.014911,
+          0.016054
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          18,
+          12,
+          15
+        ],
+        "total_failures_found": 40,
+        "max_weight": 4.1794,
+        "ci_t_global": [
+          0.059338,
+          0.167275
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.408317
+        ],
+        "ci_t_modes": [
+          [
+            0.036982,
+            0.140388
+          ],
+          [
+            0.002109,
+            0.027713
+          ],
+          [
+            0.000771,
+            0.031337
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.380291
+          ],
+          [
+            0.0,
+            0.248057
+          ],
+          [
+            0.0,
+            0.252928
+          ]
+        ]
+      },
+      {
+        "rep": 7,
+        "seed": 209669,
+        "unique_samples": 240,
+        "p_hat_global": 0.121665,
+        "p_hat_modes": [
+          0.073675,
+          0.012515,
+          0.036213
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          19,
+          8,
+          31
+        ],
+        "total_failures_found": 54,
+        "max_weight": 4.8145,
+        "ci_t_global": [
+          0.071516,
+          0.171815
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.410936
+        ],
+        "ci_t_modes": [
+          [
+            0.027152,
+            0.120197
+          ],
+          [
+            0.000518,
+            0.024513
+          ],
+          [
+            0.017879,
+            0.054546
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.357494
+          ],
+          [
+            0.0,
+            0.244452
+          ],
+          [
+            0.0,
+            0.277671
+          ]
+        ]
+      },
+      {
+        "rep": 8,
+        "seed": 210678,
+        "unique_samples": 240,
+        "p_hat_global": 0.126486,
+        "p_hat_modes": [
+          0.098883,
+          0.018866,
+          0.009323
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          43,
+          10,
+          25
+        ],
+        "total_failures_found": 74,
+        "max_weight": 4.9863,
+        "ci_t_global": [
+          0.090272,
+          0.162699
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.394813
+        ],
+        "ci_t_modes": [
+          [
+            0.06577,
+            0.131996
+          ],
+          [
+            0.002068,
+            0.035663
+          ],
+          [
+            0.004118,
+            0.014528
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.362551
+          ],
+          [
+            0.0,
+            0.258015
+          ],
+          [
+            0.0,
+            0.231052
+          ]
+        ]
+      },
+      {
+        "rep": 9,
+        "seed": 211687,
+        "unique_samples": 240,
+        "p_hat_global": 0.080061,
+        "p_hat_modes": [
+          0.055238,
+          0.011965,
+          0.012858
+        ],
+        "discovered_modes": [
+          1,
+          1,
+          1
+        ],
+        "all_active_modes_hits": [
+          16,
+          7,
+          12
+        ],
+        "total_failures_found": 35,
+        "max_weight": 4.6448,
+        "ci_t_global": [
+          0.039778,
+          0.120344
+        ],
+        "ci_eb_global": [
+          0.0,
+          0.354505
+        ],
+        "ci_t_modes": [
+          [
+            0.017811,
+            0.092664
+          ],
+          [
+            0.000649,
+            0.023282
+          ],
+          [
+            0.000882,
+            0.024834
+          ]
+        ],
+        "ci_eb_modes": [
+          [
+            0.0,
+            0.325389
+          ],
+          [
+            0.0,
+            0.242879
+          ],
+          [
+            0.0,
+            0.244761
+          ]
+        ]
+      }
+    ]
+  }
+}

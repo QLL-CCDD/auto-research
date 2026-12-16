@@ -1,0 +1,273 @@
+{
+  "batch_id": "BATCH-NV3",
+  "track_id": "NV3",
+  "updated_at": "2026-12-13 17:38 CST",
+  "title": "去 VLA / 去 BC / 去扩散流场：具身连续控制在线 RL 训练动力学、课程重置与跨物理鲁棒优化（四步淘汰与 Top-1 定稿）",
+  "constraints": {
+    "no_vla": true,
+    "no_bc": true,
+    "no_diffusion_or_flow": true,
+    "robodojo_banned": true,
+    "avoid_active_ideas": [
+      "W2-07",
+      "W2-14"
+    ],
+    "compute_host": "l40s-1 (NVIDIA L40S 48GB, 224 vCPU, strict torch.float32, allow_tf32=False)",
+    "target_venues": [
+      "ICML 2027 Main Track",
+      "RSS 2027"
+    ]
+  },
+  "search_coverage": {
+    "independent_retrievers": 2,
+    "total_de_embodied_queries": 54,
+    "p_accept_catalogs_scanned": {
+      "ICML_2026": 6341,
+      "ICLR_2026": 5351,
+      "RSS_2026": 210,
+      "total_verified_accepted_papers": 11902
+    }
+  },
+  "candidates_funnel": [
+    {
+      "id": "NV3-C01",
+      "subtrack": "plasticity_critic",
+      "operator": "Contact-triggered Spectral Norm + ReDo neuron reset + LayerNorm",
+      "verdict": "RED",
+      "decision": "KILLED_0GPU",
+      "top_collision": [
+        "ReDo (ICML 2023)",
+        "SWD (ICLR 2026, OpenReview:5DpzzTPnJZ)",
+        "SPHERE (ICML 2026, OpenReview:hXyv6xeHkO)",
+        "FlashSAC (RSS 2026, 2604.04539)"
+      ]
+    },
+    {
+      "id": "NV3-C02",
+      "subtrack": "nonsmooth_bellman",
+      "operator": "Contact-cliff distributional Bellman projection (upgraded from scalar sigma(s,a) to Twin-Action Mixture HL-Gauss after CPU falsification)",
+      "verdict": "YELLOW",
+      "decision": "RESERVE_NEXT_NV3_02",
+      "top_collision": [
+        "DySEL (RLC 2026, 2607.01880)",
+        "AHL-Gaussian (ICLR 2025)",
+        "Stop Regressing (ICML 2024, 2403.03950)"
+      ]
+    },
+    {
+      "id": "NV3-C03",
+      "subtrack": "plasticity_critic",
+      "operator": "Curvature-gated asymmetric Polyak target network for cliff echoes",
+      "verdict": "RED",
+      "decision": "KILLED_0GPU",
+      "top_collision": [
+        "TARL (NeurIPS 2026, 2603.29501)",
+        "iS-QL (ICLR 2026, 2506.04398)",
+        "CrossQ (ICLR 2024)",
+        "AdaQN (2405.16195)"
+      ]
+    },
+    {
+      "id": "NV3-C04",
+      "subtrack": "reset_curriculum",
+      "operator": "TD-error / Regret prioritized reset state replay",
+      "verdict": "RED",
+      "decision": "KILLED_0GPU",
+      "top_collision": [
+        "PLR / ACCEL",
+        "TRACED (ICLR 2026, 2506.19997)",
+        "PACE (ICML 2026, OVlAgNFMfS)",
+        "SCOUT (NeurIPS 2026)"
+      ]
+    },
+    {
+      "id": "NV3-C05",
+      "subtrack": "reset_curriculum",
+      "operator": "PAIR-CHI2-RESET: Common-state paired controllable variance disentanglement + regularized reverse-chi2 occupancy-variance-bounded closed-form dual reset sampling",
+      "verdict": "GREEN_YELLOW",
+      "decision": "TOP1_PROMOTED_NV3_01",
+      "top_collision": [
+        "OmniReset (ICLR 2026)",
+        "SFL p(1-p) (NeurIPS 2024)",
+        "LPM (ICLR 2026)",
+        "DSAC-AID (ICML 2026, 2tcZ8Vl30Q)"
+      ]
+    },
+    {
+      "id": "NV3-C06",
+      "subtrack": "reset_curriculum",
+      "operator": "Success-constrained max-entropy reset expansion + feasibility filter",
+      "verdict": "RED",
+      "decision": "KILLED_0GPU",
+      "top_collision": [
+        "DORAEMON (ICLR 2024)",
+        "CURROT / SPDL",
+        "Mind Your Entropy (ICML 2026)"
+      ]
+    },
+    {
+      "id": "NV3-C07",
+      "subtrack": "dro_rl",
+      "operator": "Standard (s,a)-rectangular Wasserstein/KL robust SAC",
+      "verdict": "RED",
+      "decision": "KILLED_0GPU",
+      "top_collision": [
+        "DR-SAC (ICLR 2026, 2506.12622, P-Accept sim=0.5203)",
+        "WBSAC (2506.10167)",
+        "Stein VI DRC (RSS 2026, rss22/p061)"
+      ]
+    },
+    {
+      "id": "NV3-C08",
+      "subtrack": "dro_rl",
+      "operator": "Episode-constant non-rectangular dual DRO-RL for contact physics",
+      "verdict": "RED_ICML_NARROW_RSS",
+      "decision": "KILLED_0GPU_ICML",
+      "top_collision": [
+        "RSDR (NeurIPS 2026 Spotlight)",
+        "Non-rectangular RMDP (NeurIPS 2025)",
+        "DR-SPCRL (2511.05694)",
+        "EPOpt (ICLR 2017)"
+      ]
+    },
+    {
+      "id": "NV3-C09",
+      "subtrack": "dro_rl",
+      "operator": "Directional Wasserstein-1 / anisotropic Lipschitz critic regularization",
+      "verdict": "RED_ORIGINAL_NARROW_RSS",
+      "decision": "KILLED_0GPU_ORIGINAL",
+      "top_collision": [
+        "ALCP (2603.16180)",
+        "AMS (ICML 2026)",
+        "PPO-PGDLC (2404.13879)",
+        "SN-LCP (2504.08246)"
+      ]
+    }
+  ],
+  "top1_winner": {
+    "idea_id": "NV3-01",
+    "slug": "nv3_pair_chi2_reset",
+    "name": "PAIR-CHI2-RESET: Aleatoric-Disentangled & Reverse-Chi2 Occupancy-Variance-Bounded Reset Distribution Optimization",
+    "target_venues": [
+      "ICML 2027 Main Track",
+      "RSS 2027"
+    ],
+    "theoretical_anchors": [
+      "Theorem 1 (Contact-Cliff Noisy-TV Collapse): SFL p(1-p) = Var(R|s) = V_ctrl + V_ale attains its global maximum 0.25 at uncontrollable 50/50 aleatoric contact cliffs; paired common-state rollouts satisfy E[0.5*(R1-R2)^2] = V_ctrl(s; pi) with zero aleatoric bias.",
+      "Theorem 2 (Regularized Reverse-Chi2 Dual Barrier): Maximizing sum mu_i g_i - lam_eff * D_chi2(mu0 || mu) directly bounds the importance-sampling second moment E_mu[(mu0/mu)^2] = 1 + D_chi2(mu0||mu) <= 1 + 2*rho_max via the exact 1D closed-form square-root barrier mu_i* = mu0_i * sqrt(lam_eff / (eta* - g_i)) > 0, preventing both forgetting and G27 null-noise amplification."
+    ],
+    "cpu_verification_v2": {
+      "regime_mean_scores": {
+        "SFL_p1mp": [
+          0.0,
+          0.2442,
+          0.2335,
+          0.0
+        ],
+        "Paired_Ctrl_Var": [
+          0.0,
+          0.2521,
+          0.0042,
+          0.0
+        ],
+        "SNR_frontier_vs_noisyTV_SFL": 1.05,
+        "SNR_frontier_vs_noisyTV_Ours": 60.5
+      },
+      "distributions": {
+        "Uniform_OmniReset": {
+          "easy_mass_pct": 25.0,
+          "frontier_mass_pct": 25.0,
+          "noisy_tv_mass_pct": 25.0,
+          "unsolvable_mass_pct": 25.0,
+          "is_second_moment_E_w2": 1.0,
+          "min_coverage_ratio_mu_over_mu0": 1.0
+        },
+        "SFL_p1mp_unconstrained": {
+          "easy_mass_pct": 0.0,
+          "frontier_mass_pct": 51.12,
+          "noisy_tv_mass_pct": 48.88,
+          "unsolvable_mass_pct": 0.0,
+          "is_second_moment_E_w2": 59709.4103,
+          "min_coverage_ratio_mu_over_mu0": 0.0
+        },
+        "PLR_TDerr_unconstrained": {
+          "easy_mass_pct": 0.0,
+          "frontier_mass_pct": 50.58,
+          "noisy_tv_mass_pct": 49.42,
+          "unsolvable_mass_pct": 0.0,
+          "is_second_moment_E_w2": 122097.5762,
+          "min_coverage_ratio_mu_over_mu0": 0.0
+        },
+        "SFL_plus_RevChi2_no_disentangle": {
+          "easy_mass_pct": 10.88,
+          "frontier_mass_pct": 41.85,
+          "noisy_tv_mass_pct": 36.39,
+          "unsolvable_mass_pct": 10.88,
+          "is_second_moment_E_w2": 1.4897,
+          "min_coverage_ratio_mu_over_mu0": 0.4352
+        },
+        "Ours_PAIR_CHI2_RESET": {
+          "easy_mass_pct": 11.0,
+          "frontier_mass_pct": 66.92,
+          "noisy_tv_mass_pct": 11.07,
+          "unsolvable_mass_pct": 11.0,
+          "is_second_moment_E_w2": 2.0,
+          "min_coverage_ratio_mu_over_mu0": 0.4401
+        }
+      },
+      "ours_lam_eff": 0.07271,
+      "g27_zero_effect_null_50trials": {
+        "mean_tv_dist_from_uniform": 0.3564,
+        "mean_is_second_moment": 1.6104,
+        "mean_arbitrary_half_mass_pct": 49.43,
+        "std_arbitrary_half_mass_pct": 16.72,
+        "max_is_moment_bounded": true
+      }
+    },
+    "tier1_l40s_design": {
+      "python": "/root/gpufree-data/vla_flow_tts/venv_mw/bin/python",
+      "benchmark": "MetaWorld-v3 peg-insert-side-v3 (Clean 3D + Contact-Stochastic 3D dual regimes, M=64 unique reset states, 0% RoboDojo)",
+      "backbone": "SimBa-Residual + LayerNorm + AdamW (WD=1e-4) SAC, strict torch.float32, allow_tf32=False, .sum() logprob",
+      "fair_lr_sweep": [
+        0.0001,
+        0.0003,
+        0.001
+      ],
+      "arms": [
+        "arm0_uniform_omnireset",
+        "arm1_sfl_p1mp",
+        "arm2_plr_tderr",
+        "arm3_sfl_revchi2_ablation",
+        "arm4_ours_pair_chi2_reset"
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "estimated_wallclock_min": "22-32 min on L40S 48GB",
+      "fuse1_early_stop_min": 18
+    },
+    "cold_water_four_questions_prereg": {
+      "Q1_net_gain_over_tuned_baseline": "Pre-registered (not yet run on GPU); target +6 to +15 pp over max(Uniform, SFL, PLR, SFL+RevChi2) with matched 3-LR tuned SimBa-LN-WD SAC; >=+20 pp triggers EXPLOSIVE_GAIN_HOLD 7-step audit.",
+      "Q2_benchmark_headroom_and_breakdown": "Discriminative 25-75% zone on MetaWorld-v3 peg-insert-side-v3; Clean 3D and Contact-Stochastic 3D reported separately with n=64 unique states/seed, W-L, Holm-p, 95% cluster CI.",
+      "Q3_where_it_fails": "(1) Homogeneous zero-effect tasks degrade gracefully to Uniform (~0 pp); (2) Already saturated >90% tasks have no curriculum headroom; (3) Requires resettable parallel sim for CRN pairing (Sim-to-Real training stage only).",
+      "Q4_min_slice_sample_size": "M=64 unique initial states per seed (len(set(init_state_idx))==64 verified), 3 seeds => n=192 eval rollouts/arm per regime."
+    }
+  },
+  "reserve_next": {
+    "idea_id": "NV3-02",
+    "slug": "nv3_cliff_mix_hl",
+    "name": "CLIFF-MIX-HL: Anti-Mean-Collapse Twin-Action Mixture Distributional Bellman Projection at Contact Cliffs",
+    "cpu_verification_v2": {
+      "cliff_valley_dead_mass_scalar_HL": 0.2828,
+      "cliff_valley_dead_mass_mixture2_HL": 0.0,
+      "cliff_kl_scalar_HL": 11.9431,
+      "cliff_kl_mixture2_HL": 2.3532,
+      "smooth_region_kl_scalar_HL": 0.0003,
+      "smooth_region_kl_mixture2_HL": 0.0086,
+      "g27_smooth_null_kl_scalar": 0.00032,
+      "g27_smooth_null_kl_mixture2": 0.00832
+    }
+  }
+}

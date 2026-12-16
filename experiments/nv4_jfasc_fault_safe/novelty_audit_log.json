@@ -1,0 +1,247 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-15",
+      "idea_id": "NV4-17",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "id": "subagent_pathA_074d475d",
+          "role": "Q1控制分配/协方差重置RLS纯算子 + Q2神经动力学雅可比故障辨识 + Q3混合窗口污染 + Q4 OpenReview",
+          "queries": [
+            "loss of actuator effectiveness recursive least squares covariance resetting control allocation",
+            "adaptive safety control barrier function batch least squares identifier BaLSI",
+            "learned dynamics Jacobian actuator fault estimation safe RL safety filter",
+            "mixed regime window contamination sudden joint failure GRU history safe control",
+            "Readiness Barrier Functions control authority overactuated allocation",
+            "site:openreview.net fault-tolerant safe RL actuator failure DreamFLEX contrastive forward"
+          ]
+        },
+        {
+          "id": "subagent_pathB_501c07fa",
+          "role": "Q2 2024-2026顶会容错机器人控制与Safe RL + 本仓NV5-06/NV3-05/NV4墓碑错位核查",
+          "queries": [
+            "Joint-Health-Aware Reinforcement Learning Actuator Degradation HealthNet",
+            "DreamFLEX ICRA 2025 fault-aware quadrupedal locomotion anomaly",
+            "Contrastive Forward Prediction RL adaptive fault-tolerant legged robots CoRL 2025",
+            "Cerebellar-Inspired Residual Control Fault Recovery ICML 2026",
+            "Safe Control Nonlinear Systems Under Faults Attacks CBF 2207.05146",
+            "UMC MS-PPO Mixture-of-Experts RL fault-tolerant legged locomotion RMA"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2610.41348",
+          "canonical_id": "arXiv:2610.41348",
+          "title": "Joint-Health-Aware Reinforcement Learning for Robust Robot Control Under Actuator Degradation",
+          "venue": "arXiv 2026-10",
+          "primary_category": "cs.RO",
+          "published": "2026-10-30",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "HealthNet models actuator degradation as a continuous per-joint effectiveness vector estimated by a supervised history-window neural network without spatial safety constraints. NV4-17 trains its control-affine 1-step dynamics exclusively on 100% healthy data (zero fault supervision), uses excitation-gated changepoint-reset Jacobian inversion to avoid mixed-regime window contamination, generalizes zero-shot to unseen 2-joint combinations, and couples to hard-constrained Safe RL.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.41348"
+        },
+        {
+          "arxiv_id": "2502.05817",
+          "canonical_id": "arXiv:2502.05817",
+          "title": "DreamFLEX: Learning Fault-Aware Quadrupedal Locomotion Controller for Anomaly Situation in Rough Terrains",
+          "venue": "ICRA 2025 (main)",
+          "primary_category": "cs.RO",
+          "published": "2025",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DreamFLEX uses a supervised proprioceptive history encoder (FEMNet) for rough-terrain gait stability without external spatial safety constraints; it suffers mixed-regime window lag after sudden jumps and requires fault exposure for estimator training.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/pdf/2502.05817"
+        },
+        {
+          "arxiv_id": "2207.05146",
+          "canonical_id": "arXiv:2207.05146",
+          "title": "Safe Control for Nonlinear Systems Under Faults and Attacks Via Control Barrier Functions",
+          "venue": "arXiv 2022",
+          "primary_category": "eess.SY",
+          "published": "2022-07-11",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "FT-CBFs rely on known analytical control-affine dynamics, enumerated discrete fault modes, and SOS verification on low-dim systems. NV4-17 operates on 8-DoF contact-rich 3D robots without analytical dynamics and inverts continuous combinatorial multi-joint effectiveness vectors.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2207.05146"
+        },
+        {
+          "arxiv_id": "2408.01738",
+          "canonical_id": "arXiv:2408.01738",
+          "title": "Adaptive Safety with Control Barrier Functions and Triggered Batch Least-Squares Identifier",
+          "venue": "Automatica 2025",
+          "primary_category": "eess.SY",
+          "published": "2024-08-03",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "BaLSI-CBF assumes known analytical regressor basis functions and accumulates batch history for constant parametric uncertainty; NV4-17 learns a neural control-affine 1-step input matrix on high-DOF contact systems and uses excitation-gated selective covariance resetting for sudden mid-episode jumps.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2408.01738"
+        },
+        {
+          "arxiv_id": "2410.06570",
+          "canonical_id": "arXiv:2410.06570",
+          "title": "Disturbance Observer-based Control Barrier Functions with Residual Model Learning for Safe Reinforcement Learning",
+          "venue": "IROS 2025 (main)",
+          "primary_category": "cs.RO",
+          "published": "2025",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DOB-CBF with residual model learning treats mismatch as an additive disturbance, which cannot represent multiplicative loss of control authority (eta_i -> 0) and wastes corrective commands on dead actuators.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/pdf/2410.06570"
+        },
+        {
+          "arxiv_id": "2602.07227",
+          "canonical_id": "arXiv:2602.07227",
+          "title": "Cerebellar-Inspired Residual Control for Fault Recovery: From Inference-Time Adaptation to Structural Consolidation",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2026-02-06",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Cerebellar-inspired residual control adapts via slow inference-time additive action residuals without explicit per-channel effectiveness inversion or hard safety barrier constraints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.07227"
+        },
+        {
+          "arxiv_id": "2003.10028",
+          "canonical_id": "arXiv:2003.10028",
+          "title": "Robust Adaptive Control Barrier Functions: An Adaptive & Data-Driven Approach to Safety (Extended Version)",
+          "venue": "IEEE L-CSS 2021",
+          "primary_category": "eess.SY",
+          "published": "2020-03-22",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "RaCBF maintains continuous set-membership bounds for static/slowly varying analytical parameters rather than 1-3 step sudden combinatorial actuator loss in contact-rich 3D Safe RL.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2003.10028"
+        },
+        {
+          "arxiv_id": "2502.03035",
+          "canonical_id": "arXiv:2502.03035",
+          "title": "UMC: Unified Resilient Controller for Legged Robots with Joint Malfunctions",
+          "venue": "arXiv 2025",
+          "primary_category": "cs.RO",
+          "published": "2025-02-05",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "UMC uses two-stage fault-mask fine-tuning assuming external fault masks for detectable malfunctions and targets unconstrained locomotion rather than online continuous authority inversion for zero-violation Safe RL.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.03035"
+        },
+        {
+          "arxiv_id": "2512.00727",
+          "canonical_id": "arXiv:2512.00727",
+          "title": "Beyond Topology: A Morphological Symmetry Graph Representation for Locomotion Policy Learning",
+          "venue": "arXiv 2025",
+          "primary_category": "cs.RO",
+          "published": "2025-11-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MS-PPO leverages morphological symmetry GNN inductive bias for unconstrained locomotion robustness without explicit online fault identification or hard safety constraints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2512.00727"
+        },
+        {
+          "arxiv_id": "2606.25965",
+          "canonical_id": "arXiv:2606.25965",
+          "title": "Mixture-of-Experts RL for Fault-Tolerant Legged Locomotion",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.RO",
+          "published": "2026-06-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MoE fault-tolerant locomotion routes among discrete pre-trained single-fault experts using a supervised classifier, which cannot scale combinatorially to unseen multi-joint continuous degradation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.25965"
+        },
+        {
+          "arxiv_id": "2608.16335",
+          "canonical_id": "arXiv:2608.16335",
+          "title": "Readiness Barrier Functions: Forward-Invariant Control Authority for Overactuated Multirotor Allocation",
+          "venue": "arXiv / IEEE RA-L 2026",
+          "primary_category": "cs.RO",
+          "published": "2026-08-17",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Readiness Barrier Functions maintain pre-fault allocation authority reserves on analytical overactuated multirotors rather than post-fault neural Jacobian inversion.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.16335"
+        },
+        {
+          "arxiv_id": "2508.08153",
+          "canonical_id": "arXiv:2508.08153",
+          "title": "Robust Adaptive Discrete-Time Control Barrier Certificate",
+          "venue": "Automatica 2027",
+          "primary_category": "eess.SY",
+          "published": "2025-08-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Robust adaptive discrete-time CBF certificates assume known analytical affine parameterizations on low-dimensional systems.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2508.08153"
+        },
+        {
+          "arxiv_id": "2210.00474",
+          "canonical_id": "arXiv:2210.00474",
+          "title": "Saving the Limping: Fault-tolerant Quadruped Locomotion via Reinforcement Learning",
+          "venue": "arXiv 2022",
+          "primary_category": "cs.RO",
+          "published": "2022-10-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Saving the Limping uses teacher-student history distillation for unconstrained quadruped joint-locking recovery.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2210.00474"
+        },
+        {
+          "arxiv_id": "2107.04034",
+          "canonical_id": "arXiv:2107.04034",
+          "title": "RMA: Rapid Motor Adaptation for Legged Robots",
+          "venue": "RSS 2021",
+          "primary_category": "cs.LG",
+          "published": "2021-07-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "RMA distills privileged physical parameters into a 1D-CNN history adapter for unconstrained locomotion, suffering mixed-regime lag and combinatorial OOD degradation on sudden multi-joint faults.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2107.04034"
+        },
+        {
+          "arxiv_id": "2509.08241",
+          "canonical_id": "arXiv:2509.08241",
+          "title": "Sample-Efficient Online Control Policy Learning with Real-Time Recursive Model Updates",
+          "venue": "CoRL 2025 (poster)",
+          "primary_category": "cs.RO",
+          "published": "2025-09-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Recursive Koopman Learning updates full linear dynamics matrices online for slow non-stationarity without multiplicative actuator-channel inversion or hard safety constraints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.08241"
+        },
+        {
+          "arxiv_id": "2607.14488",
+          "canonical_id": "arXiv:2607.14488",
+          "title": "Safe Execution of RL Policies Via Acceleration-Based CBF-QP Constraint Enforcement for Real-World Robotic Deployments",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.RO",
+          "published": "2026-07-16",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Acc-CBF-QP enforces nominal acceleration constraints on RL policies without modeling or inverting sudden multiplicative actuator loss.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.14488"
+        }
+      ]
+    }
+  ]
+}

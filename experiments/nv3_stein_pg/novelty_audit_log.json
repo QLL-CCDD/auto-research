@@ -1,0 +1,88 @@
+{
+  "idea_id": "NV3-04",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "independent_retriever_a",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"action gradient\" twin OR ensemble critic SAC TD3 MGDA OR \"minimum norm\" OR \"convex hull\""},
+        {"category": "Q1_de_embodied", "query": "\"critic gradient\" OR \"action gradients\" \"gradient conflict\" SAC TD3 actor update"},
+        {"category": "Q1_de_embodied", "query": "\"action gradient\" \"disagreement\" OR \"orthogonal\" OR \"cosine\" \"twin critics\" OR \"Q1\" \"Q2\" TD3 SAC"},
+        {"category": "Q2_model_module", "query": "\"CG-PCR-QL\" OR (\"Symmetry\" 2026 critic gradient conflict reinforcement learning)"},
+        {"category": "Q2_model_module", "query": "\"Directional Ensemble Aggregation\" OR \"Adaptive Ensemble Aggregation\" critic reinforcement learning"},
+        {"category": "Q3_headline_paraphrase", "query": "(\"James-Stein\" OR \"Stein shrinkage\" OR \"MMSE shrinkage\") (\"actor-critic\" OR \"policy gradient\" OR \"twin critic\" OR \"SAC\" OR \"TD3\")"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"DAGA\" OR \"gradient aggregation\" critic actor reinforcement learning SAC TD3"}
+      ]
+    },
+    {
+      "name": "independent_retriever_b",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"ensemble\" \"action gradient\" OR \"action gradients\" \"actor\" \"critic\" reinforcement learning SAC TD3"},
+        {"category": "Q1_de_embodied", "query": "\"gradient\" \"min(Q_1, Q_2)\" OR \"min(Q1, Q2)\" \"actor\" \"bias\" OR \"discontinuity\" OR \"variance\" OR \"conflict\" SAC TD3"},
+        {"category": "Q2_model_module", "query": "\"2507.23501\" OR \"Adaptive Ensemble Aggregation for Actor-Critics\" Werge Kandemir"},
+        {"category": "Q2_model_module", "query": "\"Stabilizing the Q-Gradient Field\" OR \"Action-Gradient Alignment\" OR \"value-gradient mismatch\" reinforcement learning"},
+        {"category": "Q3_headline_paraphrase", "query": "(\"inner product\" OR \"dot product\" OR \"cosine\") (\"Q_1\" \"Q_2\" OR \"twin critic\") \"action gradient\" (\"gate\" OR \"reweight\" OR \"shrinkage\") \"actor\" RL"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"critics\" \"action gradient\" OR \"Q-gradient\" \"actor\" ensemble SAC TD3"}
+      ]
+    },
+    {
+      "name": "p_accept_catalog_scanner",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "P-Accept TF-IDF scan across ICML 2026 (6341), ICLR 2026 (5351), RSS 2026 (210) — top sim=0.2405, zero 1:1 collision with Empirical-Bayes James-Stein cross-inner-product action-gradient reweighting"}
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "DOI:10.3390/sym18111849",
+      "title": "Ratio-Constrained Offline Reinforcement Learning: Consensus-Gated Policy Improvement via Critic Gradient Agreement (CG-PCR-QL, Symmetry Nov 2026)",
+      "date": "2026-11",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "CG-PCR-QL is an offline RL composite system that uses cosine agreement to attenuate ensemble-mean gradients (which changes effective step size & SAC entropy balance). NV3-04 derives the closed-form Empirical-Bayes/James-Stein MMSE shrinkage ratio gamma = clip(<g1,g2>_+ / ||gbar||^2, 0, 1) (strictly outperforming cosine gating under single-critic spikes by O(1/||g_spike||)) and applies batch-mean-normalized state reweighting (mean w == 1) to the full SAC/TD3 actor loss, preserving exact MaxEnt fixed points, conservative potentials, and constant effective step size. Directly benchmarked against CosineGate in Tier-1."
+    },
+    {
+      "arxiv_id": "OpenReview:NOZkpd5aDo",
+      "title": "DAGA: Distributional Actor-Critic with Action-Gradient Alignment and Stability-Triggered Guidance (ICLR 2027 Submission)",
+      "date": "2026-09",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "DAGA identifies multi-critic value-gradient mismatch and modifies critic architecture/loss via Gaussian distributional critics + STG + AGPA second-order alignment. NV3-04 requires ZERO critic modification, ZERO distributional assumptions, and ZERO second-order backprop (create_graph=False), acting as a pure drop-in first-order Empirical-Bayes actor reweighting."
+    },
+    {
+      "arxiv_id": "2507.23501",
+      "title": "Adaptive / Directional Ensemble Aggregation for Actor-Critics (AEA/DEA, 2025-2026)",
+      "date": "2025-07",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "AEA/DEA operates purely in scalar Q-value space, which is blind to the empirical pathology where |Q1-Q2|/Q < 1% yet cos(grad_a Q1, grad_a Q2) = 0.15; NV3-04 operates directly on first-order action-gradient cross inner products and is benchmarked against scalar disagreement weighting."
+    },
+    {
+      "arxiv_id": "2601.22970",
+      "title": "Stabilizing the Q-Gradient Field for Policy Smoothness in Actor-Critic Methods (PAVE, ICML 2026 Spotlight)",
+      "date": "2026-01",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "PAVE regularizes single-critic cross-state mixed partials nabla_s nabla_a Q for temporal smoothness via critic loss modification; NV3-04 leaves critics untouched and reweights actor updates by same-state twin-critic gradient SNR."
+    },
+    {
+      "arxiv_id": "2110.01548",
+      "title": "Uncertainty-Based Offline Reinforcement Learning with Diversified Q-Ensemble (EDAC, NeurIPS 2021)",
+      "date": "2021-10",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "EDAC diversifies critic action gradients via second-order cosine penalty in offline RL; NV3-04 preserves unmodified independent online critics and uses first-order Stein SNR on the actor side."
+    },
+    {
+      "arxiv_id": "OpenReview:EBPO-2026",
+      "title": "Empirical Bayes / James-Stein Shrinkage Baselines for RLVR/GRPO (2025-2026)",
+      "date": "2026-01",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Prior RL uses of James-Stein shrinkage are restricted to scalar prompt reward baselines in LLM RLVR/GRPO, not continuous-control twin-critic action-gradient channels."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW"
+}

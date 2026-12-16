@@ -1,0 +1,112 @@
+{
+  "idea_id": "NV5-02",
+  "codename": "LIMIT-SURF-RL",
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-13",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "summary": "两路零共享上下文独立检索子代理（Searcher-E 17 条查询 + Searcher-F 14 条查询 = 31 条查询）联合 arXiv Official API 8/8 关键近邻验真（剔除核验不符的 2502.17226）与本地 0-Token P-Accept search-peers 四会扫描（RSS'26 Top-1=0.1598, IROS'25=0.2278, ICRA'25=0.2237, ICML'26=0.1481）。虽组件级存在 PhyPush (2605.26284)、Same Look Different Physics (2612.07122)、Push-Press-Slide (2603.12399)、Phys2Real (2510.11689)、RMA (2312.04670) 等近邻，但‘免力传感器尺度不变射影极限面（消去未知质量与绝对摩擦）带遗忘因子滑动门控在线 RLS 辨识 <-> 压力中心运动锥对齐连续 RL’闭环针对未知偏心质心与中途空间异质摩擦跳变的组合未见撞车。",
+      "p_accept_0token_scan": {
+        "RSS_2026_top1_sim": 0.1598,
+        "IROS_2025_top1_sim": 0.2278,
+        "ICRA_2025_top1_sim": 0.2237,
+        "ICML_2026_top1_sim": 0.1481
+      },
+      "searchers": [
+        {
+          "name": "Searcher-E (independent subagent 3cbe9e66 · non-prehensile pushing, limit surface & online sysid)",
+          "queries": [
+            "Q1: \"limit surface\" (\"online identification\" OR \"adaptive control\" OR \"reinforcement learning\") pushing manipulation",
+            "Q1: (\"center of mass\" OR \"center of pressure\" OR \"mass distribution\") (\"online estimation\" OR \"online identification\") planar pushing robot",
+            "Q2: \"non-prehensile\" \"pushing\" (\"unknown friction\" OR \"spatially varying friction\" OR \"heterogeneous friction\") reinforcement learning",
+            "Q2: \"motion cone\" (\"reinforcement learning\" OR \"adaptive\") planar pushing robot manipulation",
+            "Q3: \"sensorless\" \"pushing\" (\"friction\" OR \"center of mass\" OR \"inertial\") online adaptation robotics 2023..2026",
+            "Q3: \"forgetting factor\" OR \"recursive least squares\" \"pushing\" \"friction\" OR \"limit surface\" robotics",
+            "Q4: site:openreview.net (\"non-prehensile\" OR \"planar pushing\") (\"system identification\" OR \"friction\" OR \"center of mass\") RL"
+          ]
+        },
+        {
+          "name": "Searcher-F (independent subagent e8010fa6 · OpenReview, RMA & adaptive pushing RL sniper)",
+          "queries": [
+            "Q1: \"PhyPush\" OR \"Same Look, Different Physics\" OR \"Push, Press, Slide\" pushing physical identification arxiv",
+            "Q2: \"Rapid Motor Adaptation\" OR \"privileged teacher\" \"pushing\" OR \"non-prehensile\" manipulation RL",
+            "Q2: \"online system identification\" \"pushing\" \"without force sensor\" OR \"force-sensorless\" reinforcement learning",
+            "Q3: \"ellipsoidal limit surface\" \"reinforcement learning\" OR \"adaptive pushing\" 2020..2026",
+            "Q4: site:openreview.net \"limit surface\" OR \"motion cone\" reinforcement learning manipulation",
+            "Q4: site:openreview.net \"adaptive pushing\" OR \"online physical identification\" manipulation 2024 2025 2026"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2605.26284",
+          "title": "PhyPush: One Push is All You Need for Sensorless Physical Property Estimation with Physics-Guided Transformers",
+          "venue": "arXiv 2026-05",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "PhyPush 使用一次探索性推滑配合 Transformer 离线回归估计静态物体物理属性，假设全轨迹桌面摩擦与质心静态恒定；本课题针对无预先探测步、任务闭环内实时辨识且存在中途空间异质摩擦跳变的场景，在 Tier-1 中将 OneShot_SysID_MLP_SAC 列为直接强基线对照。"
+        },
+        {
+          "arxiv_id": "2612.07122",
+          "title": "Same Look, Different Physics: Active Online Physical Identification for Precise Manipulation",
+          "venue": "arXiv 2026-12",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "2612.07122 聚焦主动探测动作序列辨识固定物理参数；本课题无需专门主动探测阶段，利用推滑任务本身的准静态运动学曲率建立免力传感尺度不变射影极限面，配合遗忘因子在任务执行中连续跟踪中途压力中心突变。"
+        },
+        {
+          "arxiv_id": "2603.12399",
+          "title": "Push, Press, Slide: Mode-Aware Planar Contact Manipulation via Reduced-Order Models",
+          "venue": "arXiv 2026-03",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "2603.12399 基于已知物体物理参数的降阶接触模型规划推/压/滑模式切换，不解决未知偏心质心与中途空间异质摩擦跳变下的无力传感在线辨识与连续 RL 闭环控制。"
+        },
+        {
+          "arxiv_id": "2510.11689",
+          "title": "Phys2Real: Fusing VLM Priors with Interactive Online Adaptation for Uncertainty-Aware Sim-to-Real Manipulation",
+          "venue": "arXiv 2025-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Phys2Real 依赖 VLM 语义先验估计初始物理分布并做通用在线参数适配；本课题 100% 脱离 VLM/视觉语义先验，专攻外观完全相同的偏心刚体在纯本体/位姿观测下的尺度不变射影极限面闭式辨识与运动锥连续 RL。"
+        },
+        {
+          "arxiv_id": "2312.04670",
+          "title": "Rapid Motor Adaptation for Robotic Manipulator Arms",
+          "venue": "arXiv 2023 / ICRA 2024",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "RMA 通过黑盒历史编码器回归特权隐变量，受限于训练域内的质量/摩擦标度范围且无显式遗忘机制处理中途摩擦跳变；本课题在 Tier-1 中将扫 3 档 LR 的 RMA_Adapt_SAC_BestLR 列为正面强基线并专测 OOD 质量-摩擦外推。"
+        },
+        {
+          "arxiv_id": "1710.05724",
+          "title": "Reactive Planar Manipulation with Convex Hybrid MPC",
+          "venue": "arXiv 2017 / IJRR",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "经典凸混合 MPC 依赖精确已知的极限面椭球与摩擦系数离线参数；本课题无需先验已知参数且结合无力传感在线射影极限面辨识与连续 RL，处理未知大偏心与异质摩擦跳变。"
+        },
+        {
+          "arxiv_id": "2502.01546",
+          "title": "Dynamic object goal pushing with mobile manipulators through model-free constrained reinforcement learning",
+          "venue": "arXiv 2025-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "2502.01546 为无模型约束 RL 移动操作推滑，不含免力传感射影极限面在线辨识与运动锥压力中心前馈对齐，面对外观相同的对称未知偏心存在盲 DR 水床效应。"
+        },
+        {
+          "arxiv_id": "2411.08622",
+          "title": "Precision-Focused Reinforcement Learning Model for Robotic Object Pushing",
+          "venue": "arXiv 2024-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "2411.08622 聚焦标准均匀质心物体的高精度推滑奖励与策略设计，未处理未知大幅偏心质心与中途空间异质摩擦跳变。"
+        }
+      ],
+      "delta_boundary_summary": "本课题的核心差分边界为：(1) 理论消元：基于准静态椭球极限面曲率推导出对未知绝对质量 m 与绝对摩擦系数 mu 严格尺度不变的 3 参数射影极限面线性辨识方程，零力传感器、零特权观测；(2) 在线滑动门控遗忘 RLS：仅在真实推滑接触帧更新，带指数遗忘因子在 3-8 步内跟踪未知偏心质心与中途桌面异质摩擦跳变导致的压力中心漂移；(3) 压力中心运动锥参考系前馈对齐连续 SAC：将策略控制动作对齐至实时辨识压力中心系，零偏心下严格退化为几何中心系保障 G27 无损，同时在 OOD 质量/摩擦组合下保留尺度不变外推红利。",
+      "cpu_preflight_summary": "纯 CPU 刚体椭球极限面验算（19.9s）：G27 零偏心切面 Ours_LimitSurf_Cone 100.0% 无损（与 Classic_GeoCenter 100.0% / Classic_PID_IntegralYaw 100.0% 持平）；未知大偏心 c_y in [-7.5,+7.5]cm 切面 Ours 85.5% (CoM MAE 1.02mm) 显著击败最强经典钢人 Classic_PID_IntegralYaw 68.5% (+17.0 pp)、Classic_GeoCenter 34.5% (+51.0 pp) 与 Blind_Conservative_DR 4.5%。"
+    }
+  ]
+}

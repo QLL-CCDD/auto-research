@@ -1,0 +1,88 @@
+{
+  "idea_id": "NV3-03",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "independent_retriever_a",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"CVaR\" OR \"entropic\" \"policy gradient\" \"correlation\" OR \"covariance\" \"action\" \"weight\" OR \"baseline\" bias \"return\""},
+        {"category": "Q1_de_embodied", "query": "\"Expected return\" vs \"trajectory return\" \"CVaR\" OR \"DRO\" OR \"risk-sensitive\" \"domain randomization\" OR \"contextual\" RL"},
+        {"category": "Q1_de_embodied", "query": "\"policy gradient\" \"importance weight\" OR \"risk weight\" \"covariance\" OR \"correlated\" \"trajectory return\" \"baseline\" bias RL"},
+        {"category": "Q2_model_module", "query": "\"Distributionally Robust Domain Randomization with Learned Risk-Sensitive Dynamics Samplers\" \"asymmetric critic\" OR \"reverse-KL\""},
+        {"category": "Q2_model_module", "query": "\"Self-Paced Deep Reinforcement Learning\" \"V(s_0\" OR \"V(\" \"exp(\" OR \"KL\" \"context\" Klink"},
+        {"category": "Q3_headline_paraphrase", "query": "\"exp(-\" \"V(\" \"context\" OR \"dynamics\" \"domain randomization\" OR \"robust\" \"policy gradient\" OR \"reweight\""},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"domain randomization\" (\"DRO\" OR \"CVaR\" OR \"risk-sensitive\" OR \"KL\") (\"critic\" OR \"asymmetric\") 2024 OR 2025 OR 2026"}
+      ]
+    },
+    {
+      "name": "independent_retriever_b",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "CVaR policy gradient bias Tamar Chow Greenberg CeSoR"},
+        {"category": "Q1_de_embodied", "query": "\"exponential tilting\" OR \"entropic risk\" \"policy gradient\" \"domain randomization\" OR \"contextual MDP\""},
+        {"category": "Q2_model_module", "query": "\"asymmetric\" critic \"risk-sensitive\" OR \"CVaR\" OR \"DRO\" reinforcement learning"},
+        {"category": "Q2_model_module", "query": "\"Return Capping\" CVaR policy gradient ICML 2025 AND \"Predictive CVaR Policy Gradient\" Kim Min ICML 2024"},
+        {"category": "Q3_headline_paraphrase", "query": "\"Unbiased Asymmetric\" Baisero Amato VRDR Jiang ICLR 2022 non-rectangular robust MDP policy gradient"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"policy gradient\" (\"entropic risk\" OR \"exponential tilting\" OR \"CVaR\") (\"bias\" OR \"unbiased\" OR \"contextual\") 2024..2026"}
+      ]
+    },
+    {
+      "name": "p_accept_catalog_scanner",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "P-Accept TF-IDF scan of Action-Decoupled Non-Rectangular KL-DRO via Pre-Update Asymmetric Value Duals across ICML 2026 (6341), ICLR 2026 (5351), RSS 2026 (210) — top sim=0.27, zero 1:1 operator collision"}
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "OpenReview:NeurIPS2026-RSDR",
+      "title": "Distributionally Robust Domain Randomization with Learned Risk-Sensitive Dynamics Samplers (RSDR, NeurIPS 2026 Spotlight)",
+      "date": "2026-12",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "RSDR uses a learned reverse-KL parametric dynamics sampler q_psi(xi) + standard PPO with asymmetric critic (no action-weight covariance bias). NV3-03 formalizes the action-weight covariance bias of in-batch trajectory-return risk weighting and provides sampler-free pre-update frozen V_{phi_old}(o0,xi) regularized dual weights with explicit ESS floor exp(-delta) and G27 zero-shift auto-shrinkage, directly benchmarked head-to-head against RSDR."
+    },
+    {
+      "arxiv_id": "2004.11812",
+      "title": "Self-Paced Deep Reinforcement Learning (SPDL, NeurIPS 2020)",
+      "date": "2020-04",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "SPDL uses positive-temperature V(s0,c) KL-tilted sampling for optimistic curriculum learning; NV3-03 targets pessimistic non-rectangular KL-DRO gradient weighting with pre-update frozen V_{phi_old}(o0,xi), bias decomposition vs R(tau), and eta >= eta_min G27 null invariance."
+    },
+    {
+      "arxiv_id": "2205.05138",
+      "title": "Efficient Risk-Averse Reinforcement Learning (CeSoR, NeurIPS 2022)",
+      "date": "2022-05",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "CeSoR diagnoses CVaR-PG blindness to success and uses CEM environment sampling + soft-risk schedule; NV3-03 proves closed-form action-weight covariance bias in batch-reweighted DRO-PPO and solves it sampler-free via pre-update asymmetric critic duals."
+    },
+    {
+      "arxiv_id": "2604.10974",
+      "title": "Robust Adversarial Policy Optimization Under Dynamics Uncertainty (RAPO, 2026)",
+      "date": "2026-04",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "RAPO trains an auxiliary AdvNet and resamples dynamics ensembles; NV3-03 requires zero auxiliary adversary/sampler networks and reuses the pre-update asymmetric critic."
+    },
+    {
+      "arxiv_id": "1610.01283",
+      "title": "EPOpt: Learning Robust Neural Network Policies Using Model Ensembles (ICLR 2017)",
+      "date": "2016-10",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Classic worst-alpha trajectory-return filtering baseline directly benchmarked in Tier-1; suffers action-weight covariance bias and sample discarding."
+    },
+    {
+      "arxiv_id": "2509.26000",
+      "title": "Informed Asymmetric Actor-Critic: Leveraging Privileged Signals Beyond Full-State Access (ICML 2026)",
+      "date": "2025-09",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Establishes risk-neutral unbiased asymmetric critic foundation; does not study DRO or risk-weighted policy gradients."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW"
+}

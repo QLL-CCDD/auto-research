@@ -1,0 +1,810 @@
+{
+  "batch_id": "BATCH-NV4",
+  "track_id": "NV4",
+  "updated_at": "2026-12-13 CST",
+  "title": "去 VLA / 去 BC / 去扩散流 · 闭环物理安全控制屏障与主动稀有失效发现高吞吐选题调研",
+  "policy_compliance": {
+    "no_vla": true,
+    "no_bc": true,
+    "no_diffusion_flow": true,
+    "no_position_paper": true,
+    "robodojo_banned": true,
+    "strict_fp32": true,
+    "gpu_seconds_used_in_triage": 0.0,
+    "ledger_modified_in_survey_step": false,
+    "gates_enforced": [
+      "G14",
+      "G18",
+      "G22",
+      "G25",
+      "G27",
+      "G28",
+      "G29",
+      "G30",
+      "G31",
+      "G32",
+      "Veto-1",
+      "Veto-2",
+      "Veto-8"
+    ]
+  },
+  "cold_water_four_questions_prefill": {
+    "Q1_net_gain_target": "8题漏斗0-GPU淘汰4题RED+降格吸收1题，胜出3题(NV4-02/NV4-06/NV4-04)。首轮Top-1 INTENT-CBF目标相对最强基线(OSCBF/Global-KE-CBF 3-tier/Force-Only CBF/BD-03 Conformal)实现+8~+15 pp Safe-SR、近0%违约、且冻结率<15%。",
+    "Q2_resolution_zone_and_cluster_inference": "锁定公开3D MuJoCo 7-DoF Franka Panda(Robosuite 1.4.1) 25%-75%黄金分辨区；所有p值与95% CI按独立seed/批次簇(G29)计算，杜绝逐时间步伪重复。",
+    "Q3_where_it_fails": "INTENT-CBF在无时间压力/无高刚度冲击的宽松慢速场景会被Global-KE-CBF打平；MODE-CVIS若短视界前兆与最终崩溃相关度rho<0.6则方差缩减失效；DUAL-SLIDE在单约束弱耦合任务可能被CBF-RL标量残差打平。",
+    "Q4_min_slice_and_hyperparams_G30": "Tier-1最小样本n=150 CRN(5独立seed簇x30唯一初态)；全部显式披露刚度/阻尼/衰减率/混合比例eps/CV系数beta，严禁伪称零超参。"
+  },
+  "three_path_search_summary": {
+    "path1_control_theory_queries": 22,
+    "path2_or_statistics_queries": 22,
+    "path3_p_accept_catalogs_scanned": {
+      "ICML_2026": 6341,
+      "RSS_2026": 210,
+      "IROS_2025": 400,
+      "ICRA_2025": 398,
+      "total_accepted_papers": 7349
+    },
+    "arxiv_api_verified_count": 39,
+    "arxiv_id_hallucinations_caught_and_removed": [
+      "2511.14959 (Degenerations of cluster type varieties, removed)"
+    ]
+  },
+  "funnel_8_candidates": [
+    {
+      "id": "NV4-01",
+      "track": "A_Safety_Barrier",
+      "name": "Tangential-Circulation Anisotropic Dual CBF",
+      "verdict": "RED_KILL_0GPU",
+      "top_collisions": [
+        "2307.09901",
+        "2603.16074",
+        "2411.14908"
+      ],
+      "reason": "径向-切向分解与循环防死锁已被TCST'24与2026.03 arXiv:2603.16074正面占坑。"
+    },
+    {
+      "id": "NV4-02",
+      "track": "A_Safety_Barrier",
+      "name": "INTENT-CBF: Contact-Intent Decoupled Stratified Coupled-QP Barrier",
+      "verdict": "SURVIVED_TOP1_GO_TIER1",
+      "top_collisions": [
+        "2411.02186",
+        "2605.21138",
+        "2503.06736"
+      ],
+      "target_venues": [
+        "RSS 2027",
+        "IROS 2027"
+      ],
+      "delta_boundary": "正面引用Global-KE CBF/Implicit-Contact CBF/OSCBF，独家聚焦同紧密空间内禁碰易碎障碍与合法接触目标并存时的耦合双屏障KKT-QP递归可行性与C0预接触动能->接触态静力无缝拼接。"
+    },
+    {
+      "id": "NV4-03",
+      "track": "A_Safety_Barrier",
+      "name": "Local Heteroscedastic Online Adaptive Conformal CBF",
+      "verdict": "RED_KILL_0GPU",
+      "top_collisions": [
+        "2609.23280",
+        "2605.05497",
+        "2606.15366",
+        "2604.18482"
+      ],
+      "reason": "2026.04-09五路正面合围(ACP+CQR PCBF, OCS, ACoFi, OLCP, Robust Conformal CBF)。"
+    },
+    {
+      "id": "NV4-04",
+      "track": "A_Safety_Barrier",
+      "name": "DUAL-SLIDE: KKT Dual-Multiplier & Null-Space Safe Residual RL",
+      "verdict": "SURVIVED_RESERVE_3",
+      "top_collisions": [
+        "2510.14959",
+        "2604.23576",
+        "2609.15988"
+      ],
+      "target_venues": [
+        "ICML 2027 Main",
+        "RSS 2027"
+      ],
+      "delta_boundary": "必须证明多屏障耦合+各向异性惯量矩阵下KKT对偶乘子lambda*显著击败CBF-RL标量投影残差惩罚与CAPSULE。"
+    },
+    {
+      "id": "NV4-05",
+      "track": "B_Rare_Failure",
+      "name": "Barrier-Margin Defensive Sequential AIS",
+      "verdict": "DEMOTED_MERGED_INTO_NV4_06",
+      "top_collisions": [
+        "2508.00210",
+        "2610.07485",
+        "2412.02154"
+      ],
+      "reason": "单独做易触Veto-2(A+B换皮SAIS/CFI-GMM)，将其Owen防御性混合权重护栏吸收进NV4-06。"
+    },
+    {
+      "id": "NV4-06",
+      "track": "B_Rare_Failure",
+      "name": "MODE-CVIS: Contact-Mode Stratified Defensive MIS + Endogenous Short-Horizon CV",
+      "verdict": "SURVIVED_TOP2_RESERVE_NEXT",
+      "top_collisions": [
+        "2508.00210",
+        "2405.03834",
+        "2610.07485",
+        "2603.22126"
+      ],
+      "target_venues": [
+        "RSS 2027",
+        "ICML 2027 Main"
+      ],
+      "delta_boundary": "正面引用SAIS/CVIS/CFI-GMM/ROBOGATE，独家聚焦3D离散接触模式签名隐式分层覆盖多薄壳崩溃相界+零外部低保真引擎的同仿真器短视界截断内生无协方差CV。"
+    },
+    {
+      "id": "NV4-07",
+      "track": "B_Rare_Failure",
+      "name": "Sparse Critical-Window Path IS + Always-Valid Martingale CS",
+      "verdict": "RED_KILL_0GPU",
+      "top_collisions": [
+        "Nature 2023 D2RL",
+        "2611.09344",
+        "2607.08349"
+      ],
+      "reason": "前半直撞Nature 2023 D2RL/NADE稀疏临界步，后半直撞2026.11 Dejavu(2611.09344)与UAI'26 CIF。"
+    },
+    {
+      "id": "NV4-08",
+      "track": "B_Rare_Failure",
+      "name": "Gradient-Guided Boundary-Tracking Density-Corrected IS",
+      "verdict": "RED_KILL_0GPU",
+      "top_collisions": [
+        "2506.20185",
+        "2601.00107",
+        "2503.17796",
+        "2610.27442"
+      ],
+      "reason": "直撞2025-2026 ALDI-IS/L-BF-IS/GeoIS三篇强文且刚体多接触长时域物理梯度非光滑。"
+    }
+  ],
+  "cpu_g27_g29_verification": {
+    "main_audit": {
+      "elapsed_seconds": 6.096,
+      "trackA_g27_g29_null_control": {
+        "n_mc_null": 400,
+        "n_clusters": 12,
+        "nominal_alpha": 0.05,
+        "naive_step_iid_false_positive_rate": 0.76,
+        "cluster_valid_false_positive_rate": 0.05,
+        "cluster_95ci_coverage": 0.95,
+        "coverage_error_pp": 0.0,
+        "pass_g27_g29": true
+      },
+      "trackA_contact_antifreeze_toy": {
+        "nominal": {
+          "safe_sr_mean": 0.0,
+          "safe_sr_seed_std": 0.0,
+          "viol_rate_mean": 1.0,
+          "freeze_rate_mean": 0.0028,
+          "seed_srs": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pure_dist_cbf": {
+          "safe_sr_mean": 0.0,
+          "safe_sr_seed_std": 0.0,
+          "viol_rate_mean": 0.4688,
+          "freeze_rate_mean": 0.0223,
+          "seed_srs": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "bd03_static_conformal": {
+          "safe_sr_mean": 0.0,
+          "safe_sr_seed_std": 0.0,
+          "viol_rate_mean": 0.0188,
+          "freeze_rate_mean": 0.8393,
+          "seed_srs": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "global_ke_cbf": {
+          "safe_sr_mean": 0.9875,
+          "safe_sr_seed_std": 0.0231,
+          "viol_rate_mean": 0.0125,
+          "freeze_rate_mean": 0.0102,
+          "seed_srs": [
+            0.95,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.95,
+            1.0
+          ]
+        },
+        "intent_cbf": {
+          "safe_sr_mean": 0.9875,
+          "safe_sr_seed_std": 0.0231,
+          "viol_rate_mean": 0.0125,
+          "freeze_rate_mean": 0.0001,
+          "seed_srs": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.95,
+            0.95,
+            1.0
+          ]
+        }
+      },
+      "trackA_cluster_paired_t_vs_best_baseline": 0.0,
+      "trackB_mode_cvis_g27_g29_audit": {
+        "p_true": 0.005104,
+        "budget_full_rollouts": 200,
+        "n_replicates": 200,
+        "naive_mc": {
+          "mean": 0.0051,
+          "rmse": 0.005384,
+          "rel_rmse": 1.055
+        },
+        "unimodal_ce_ais": {
+          "mean": 0.00586,
+          "bias": 0.000756,
+          "rmse": 0.016092,
+          "both_modes_discovered_rate": 0.175
+        },
+        "mode_cvis": {
+          "mean": 0.005032,
+          "bias": -7.2e-05,
+          "rmse": 0.000945,
+          "rel_rmse": 0.185,
+          "variance_reduction_vs_mc": 32.63,
+          "both_modes_discovered_rate": 1.0,
+          "cluster_95ci_coverage": 0.96,
+          "coverage_error_pp": 1.0,
+          "pass_g27_g29": true
+        }
+      }
+    },
+    "coupled_qp_ablation_2p8s": {
+      "elapsed_s": 2.815,
+      "naive_sequential_intent_cbf": {
+        "safe_sr": 0.73,
+        "viol_rate": 0.27,
+        "freeze_rate": 0.0014,
+        "intervene_rate": 0.3073
+      },
+      "global_ke_cbf_safe": {
+        "safe_sr": 0.965,
+        "viol_rate": 0.0,
+        "freeze_rate": 0.0044,
+        "intervene_rate": 0.8309,
+        "mean_steps": 71.0
+      },
+      "intent_cbf_coupled_qp": {
+        "safe_sr": 1.0,
+        "viol_rate": 0.0,
+        "freeze_rate": 0.0011,
+        "intervene_rate": 0.589,
+        "mean_steps": 55.1
+      }
+    }
+  },
+  "verified_arxiv_references": {
+    "2307.09901": {
+      "arxiv_id": "2307.09901",
+      "versioned_id": "2307.09901v1",
+      "published": "2023-07-19",
+      "title": "Using Circulation to Mitigate Spurious Equilibria in Control Barrier Function -- Extended Version",
+      "authors_first3": [
+        "Vinicius Mariano Goncalves",
+        "Prashanth Krishnamurthy",
+        "Anthony Tzes"
+      ],
+      "url": "https://arxiv.org/abs/2307.09901",
+      "status": "VERIFIED_API"
+    },
+    "2411.02186": {
+      "arxiv_id": "2411.02186",
+      "versioned_id": "2411.02186v1",
+      "published": "2024-11-04",
+      "title": "Limiting Kinetic Energy through Control Barrier Functions: Analysis and Experimental Validation",
+      "authors_first3": [
+        "Federico Califano",
+        "Daniel Logmans",
+        "Wesley Roozing"
+      ],
+      "url": "https://arxiv.org/abs/2411.02186",
+      "status": "VERIFIED_API"
+    },
+    "2407.03569": {
+      "arxiv_id": "2407.03569",
+      "versioned_id": "2407.03569v2",
+      "published": "2024-07-04",
+      "title": "Safety-Critical Control with Uncertainty Quantification using Adaptive Conformal Prediction",
+      "authors_first3": [
+        "Hao Zhou",
+        "Yanze Zhang",
+        "Wenhao Luo"
+      ],
+      "url": "https://arxiv.org/abs/2407.03569",
+      "status": "VERIFIED_API"
+    },
+    "2606.15366": {
+      "arxiv_id": "2606.15366",
+      "versioned_id": "2606.15366v1",
+      "published": "2026-06-13",
+      "title": "Robust Conformal CBF and CLF Controllers via Iterative Policy Updates",
+      "authors_first3": [
+        "Omid Mirzaeedodangeh",
+        "Eliot Shekhtman",
+        "Nikolai Matni"
+      ],
+      "url": "https://arxiv.org/abs/2606.15366",
+      "status": "VERIFIED_API"
+    },
+    "2512.11908": {
+      "arxiv_id": "2512.11908",
+      "versioned_id": "2512.11908v4",
+      "published": "2025-12-10",
+      "title": "Safe Learning for Contact-Rich Robot Tasks: A Survey from Classical Learning-Based Methods to Safe Foundation Models",
+      "authors_first3": [
+        "Heng Zhang",
+        "Rui Dai",
+        "Gokhan Solak"
+      ],
+      "url": "https://arxiv.org/abs/2512.11908",
+      "status": "VERIFIED_API"
+    },
+    "2609.23280": {
+      "arxiv_id": "2609.23280",
+      "versioned_id": "2609.23280v1",
+      "published": "2026-09-20",
+      "title": "Safety-Critical Control under Uncertainty via Adaptive Conformal Quantile Prediction Intervals",
+      "authors_first3": [
+        "Hao Zhou",
+        "Yanze Zhang",
+        "Yiwei Lyu"
+      ],
+      "url": "https://arxiv.org/abs/2609.23280",
+      "status": "VERIFIED_API"
+    },
+    "2504.03038": {
+      "arxiv_id": "2504.03038",
+      "versioned_id": "2504.03038v7",
+      "published": "2025-04-03",
+      "title": "Learning to Adapt Control Barrier Functions Under Epistemic and Aleatoric Uncertainty",
+      "authors_first3": [
+        "Taekyung Kim",
+        "Robin Inho Kee",
+        "Dimitra Panagou"
+      ],
+      "url": "https://arxiv.org/abs/2504.03038",
+      "status": "VERIFIED_API"
+    },
+    "2503.09621": {
+      "arxiv_id": "2503.09621",
+      "versioned_id": "2503.09621v1",
+      "published": "2025-03-09",
+      "title": "Adaptive Deadlock Avoidance for Decentralized Multi-agent Systems via CBF-inspired Risk Measurement",
+      "authors_first3": [
+        "Yanze Zhang",
+        "Yiwei Lyu",
+        "Siwon Jo"
+      ],
+      "url": "https://arxiv.org/abs/2503.09621",
+      "status": "VERIFIED_API"
+    },
+    "2503.06736": {
+      "arxiv_id": "2503.06736",
+      "versioned_id": "2503.06736v3",
+      "published": "2025-03-09",
+      "title": "Safe, Task-Consistent Manipulation with Operational Space Control Barrier Functions",
+      "authors_first3": [
+        "Daniel Morton",
+        "Marco Pavone"
+      ],
+      "url": "https://arxiv.org/abs/2503.06736",
+      "status": "VERIFIED_API"
+    },
+    "2510.14959": {
+      "arxiv_id": "2510.14959",
+      "versioned_id": "2510.14959v6",
+      "published": "2025-10-16",
+      "title": "CBF-RL: Safety Filtering Reinforcement Learning in Training with Control Barrier Functions",
+      "authors_first3": [
+        "Lizhi Yang",
+        "Blake Werner",
+        "Massimiliano de Sa"
+      ],
+      "url": "https://arxiv.org/abs/2510.14959",
+      "status": "VERIFIED_API"
+    },
+    "2411.14908": {
+      "arxiv_id": "2411.14908",
+      "versioned_id": "2411.14908v1",
+      "published": "2024-11-22",
+      "title": "Reactive Robot Navigation Using Quasi-conformal Mappings and Control Barrier Functions",
+      "authors_first3": [
+        "Gennaro Notomista",
+        "Gary P. T. Choi",
+        "Matteo Saveriano"
+      ],
+      "url": "https://arxiv.org/abs/2411.14908",
+      "status": "VERIFIED_API"
+    },
+    "2605.28367": {
+      "arxiv_id": "2605.28367",
+      "versioned_id": "2605.28367v5",
+      "published": "2026-05-27",
+      "title": "Safety-Critical Adaptive Impedance Control via Nonsmooth Control Barrier Functions under State and Input Constraints",
+      "authors_first3": [
+        "Faisal Lawan",
+        "Xiaoran Han",
+        "Joaquin Carrasco"
+      ],
+      "url": "https://arxiv.org/abs/2605.28367",
+      "status": "VERIFIED_API"
+    },
+    "2501.09289": {
+      "arxiv_id": "2501.09289",
+      "versioned_id": "2501.09289v1",
+      "published": "2025-01-16",
+      "title": "Control Barrier Function-Based Safety Filters: Characterization of Undesired Equilibria, Unbounded Trajectories, and Limit Cycles",
+      "authors_first3": [
+        "Pol Mestres",
+        "Yiting Chen",
+        "Emiliano Dall'anese"
+      ],
+      "url": "https://arxiv.org/abs/2501.09289",
+      "status": "VERIFIED_API"
+    },
+    "2604.23576": {
+      "arxiv_id": "2604.23576",
+      "versioned_id": "2604.23576v1",
+      "published": "2026-04-26",
+      "title": "CAPSULE: Control-Theoretic Action Perturbations for Safe Uncertainty-Aware Reinforcement Learning",
+      "authors_first3": [
+        "Rahul Narava",
+        "Siddharth Verma",
+        "Ojas Jain"
+      ],
+      "url": "https://arxiv.org/abs/2604.23576",
+      "status": "VERIFIED_API"
+    },
+    "2605.05497": {
+      "arxiv_id": "2605.05497",
+      "versioned_id": "2605.05497v2",
+      "published": "2026-05-06",
+      "title": "Online Localized Conformal Prediction",
+      "authors_first3": [
+        "Yuheng Lai",
+        "Garvesh Raskutti"
+      ],
+      "url": "https://arxiv.org/abs/2605.05497",
+      "status": "VERIFIED_API"
+    },
+    "2504.17647": {
+      "arxiv_id": "2504.17647",
+      "versioned_id": "2504.17647v2",
+      "published": "2025-04-24",
+      "title": "Unifying Complementarity Constraints and Control Barrier Functions for Safe Whole-Body Robot Control",
+      "authors_first3": [
+        "Rafael I. Cabral Muchacho",
+        "Riddhiman Laha",
+        "Florian T. Pokorny"
+      ],
+      "url": "https://arxiv.org/abs/2504.17647",
+      "status": "VERIFIED_API"
+    },
+    "2603.16074": {
+      "arxiv_id": "2603.16074",
+      "versioned_id": "2603.16074v2",
+      "published": "2026-03-17",
+      "title": "Finite Boundary-Layer Residence Certificates for Non-Strict Control Barrier Functions",
+      "authors_first3": [
+        "Tianyu Han",
+        "Guangwei Wang",
+        "Bo Wang"
+      ],
+      "url": "https://arxiv.org/abs/2603.16074",
+      "status": "VERIFIED_API"
+    },
+    "2605.21138": {
+      "arxiv_id": "2605.21138",
+      "versioned_id": "2605.21138v3",
+      "published": "2026-05-20",
+      "title": "Safety-Critical Control for Smoothed Implicit Contact Dynamics",
+      "authors_first3": [
+        "Haegu Lee",
+        "Yitaek Kim",
+        "Christoffer Sloth"
+      ],
+      "url": "https://arxiv.org/abs/2605.21138",
+      "status": "VERIFIED_API"
+    },
+    "2609.15988": {
+      "arxiv_id": "2609.15988",
+      "versioned_id": "2609.15988v1",
+      "published": "2026-09-14",
+      "title": "ResSafe: Learning Safety Filtering with Residual Reinforcement Learning for Humanoids",
+      "authors_first3": [
+        "Gechen Qu",
+        "Tong Zhang",
+        "Bike Zhang"
+      ],
+      "url": "https://arxiv.org/abs/2609.15988",
+      "status": "VERIFIED_API"
+    },
+    "2503.17796": {
+      "arxiv_id": "2503.17796",
+      "versioned_id": "2503.17796v2",
+      "published": "2025-03-22",
+      "title": "Langevin Bi-fidelity Importance Sampling for Failure Probability Estimation",
+      "authors_first3": [
+        "Nuojin Cheng",
+        "Alireza Doostan"
+      ],
+      "url": "https://arxiv.org/abs/2503.17796",
+      "status": "VERIFIED_API"
+    },
+    "2603.22126": {
+      "arxiv_id": "2603.22126",
+      "versioned_id": "2603.22126v4",
+      "published": "2026-03-23",
+      "title": "ROBOGATE: Adaptive Failure Discovery for Safe Robot Policy Deployment via Two-Stage Boundary-Focused Sampling",
+      "authors_first3": [
+        "Azuki Kim"
+      ],
+      "url": "https://arxiv.org/abs/2603.22126",
+      "status": "VERIFIED_API"
+    },
+    "2503.17395": {
+      "arxiv_id": "2503.17395",
+      "versioned_id": "2503.17395v2",
+      "published": "2025-03-18",
+      "title": "CP-NCBF: A Conformal Prediction-based Approach to Synthesize Verified Neural Control Barrier Functions",
+      "authors_first3": [
+        "Manan Tayal",
+        "Aditya Singh",
+        "Pushpak Jagtap"
+      ],
+      "url": "https://arxiv.org/abs/2503.17395",
+      "status": "VERIFIED_API"
+    },
+    "2608.13819": {
+      "arxiv_id": "2608.13819",
+      "versioned_id": "2608.13819v1",
+      "published": "2026-08-13",
+      "title": "Control Barrier--Value Functions under Partial Observability: Safety Guarantees via Conformal Prediction",
+      "authors_first3": [
+        "Niloofar Jahanshahi",
+        "Mo Chen"
+      ],
+      "url": "https://arxiv.org/abs/2608.13819",
+      "status": "VERIFIED_API"
+    },
+    "2607.08349": {
+      "arxiv_id": "2607.08349",
+      "versioned_id": "2607.08349v1",
+      "published": "2026-07-09",
+      "title": "Certified Interventional Fidelity: Anytime-Valid, Adaptive Evaluation of Causal Claims in Mechanistic Interpretability",
+      "authors_first3": [
+        "Amir Asiaee"
+      ],
+      "url": "https://arxiv.org/abs/2607.08349",
+      "status": "VERIFIED_API"
+    },
+    "2611.09344": {
+      "arxiv_id": "2611.09344",
+      "versioned_id": "2611.09344v1",
+      "published": "2026-11-06",
+      "title": "Probably Safe Sim-to-Real Transfer with Lifetime Validity",
+      "authors_first3": [
+        "Rohan Tangri",
+        "Jan-Peter Calliess"
+      ],
+      "url": "https://arxiv.org/abs/2611.09344",
+      "status": "VERIFIED_API"
+    },
+    "2407.07320": {
+      "arxiv_id": "2407.07320",
+      "versioned_id": "2407.07320v2",
+      "published": "2024-07-10",
+      "title": "Flow to Rare Events: An Application of Normalizing Flow in Temporal Importance Sampling for Automated Vehicle Validation",
+      "authors_first3": [
+        "Yichun Ye",
+        "He Zhang",
+        "Ye Tian"
+      ],
+      "url": "https://arxiv.org/abs/2407.07320",
+      "status": "VERIFIED_API"
+    },
+    "2405.03834": {
+      "arxiv_id": "2405.03834",
+      "versioned_id": "2405.03834v2",
+      "published": "2024-05-06",
+      "title": "Covariance-free Bi-fidelity Control Variates Importance Sampling for Rare Event Reliability Analysis",
+      "authors_first3": [
+        "Promit Chakroborty",
+        "Somayajulu L. N. Dhulipala",
+        "Michael D. Shields"
+      ],
+      "url": "https://arxiv.org/abs/2405.03834",
+      "status": "VERIFIED_API"
+    },
+    "2506.20185": {
+      "arxiv_id": "2506.20185",
+      "versioned_id": "2506.20185v1",
+      "published": "2025-06-25",
+      "title": "Affine invariant interacting Langevin dynamics in Markov chain importance sampling for rare event estimation",
+      "authors_first3": [
+        "Jason Beh",
+        "Jérôme Morio",
+        "Florian Simatos"
+      ],
+      "url": "https://arxiv.org/abs/2506.20185",
+      "status": "VERIFIED_API"
+    },
+    "2608.26533": {
+      "arxiv_id": "2608.26533",
+      "versioned_id": "2608.26533v1",
+      "published": "2026-08-27",
+      "title": "Barrier Function Conformal Safety Clearance Certification with CVaR for Driving Trajectory Selection",
+      "authors_first3": [
+        "Pei Yu Chang",
+        "Qadeer Ahmed"
+      ],
+      "url": "https://arxiv.org/abs/2608.26533",
+      "status": "VERIFIED_API"
+    },
+    "2611.23685": {
+      "arxiv_id": "2611.23685",
+      "versioned_id": "2611.23685v1",
+      "published": "2026-11-18",
+      "title": "Measuring the Conservatism of Latent Safety Filters for World Models",
+      "authors_first3": [
+        "Johannes Mootz",
+        "Mani Amani",
+        "Reza Akhavian"
+      ],
+      "url": "https://arxiv.org/abs/2611.23685",
+      "status": "VERIFIED_API"
+    },
+    "2610.27442": {
+      "arxiv_id": "2610.27442",
+      "versioned_id": "2610.27442v2",
+      "published": "2026-10-20",
+      "title": "Geometry-informed importance sampling for rare events",
+      "authors_first3": [
+        "Qinyi Wang",
+        "Anya Katsevich",
+        "Shanyin Tong"
+      ],
+      "url": "https://arxiv.org/abs/2610.27442",
+      "status": "VERIFIED_API"
+    },
+    "2101.02786": {
+      "arxiv_id": "2101.02786",
+      "versioned_id": "2101.02786v1",
+      "published": "2021-01-07",
+      "title": "Ensemble approximate control variate estimators: Applications to multi-fidelity importance sampling",
+      "authors_first3": [
+        "Trung Pham",
+        "Alex A. Gorodetsky"
+      ],
+      "url": "https://arxiv.org/abs/2101.02786",
+      "status": "VERIFIED_API"
+    },
+    "2410.06570": {
+      "arxiv_id": "2410.06570",
+      "versioned_id": "2410.06570v1",
+      "published": "2024-10-09",
+      "title": "Disturbance Observer-based Control Barrier Functions with Residual Model Learning for Safe Reinforcement Learning",
+      "authors_first3": [
+        "Dvij Kalaria",
+        "Qin Lin",
+        "John M. Dolan"
+      ],
+      "url": "https://arxiv.org/abs/2410.06570",
+      "status": "VERIFIED_API"
+    },
+    "2604.18482": {
+      "arxiv_id": "2604.18482",
+      "versioned_id": "2604.18482v1",
+      "published": "2026-04-20",
+      "title": "Safe Control using Learned Safety Filters and Adaptive Conformal Inference",
+      "authors_first3": [
+        "Sacha Huriot",
+        "Ihab Tabbara",
+        "Hussein Sibai"
+      ],
+      "url": "https://arxiv.org/abs/2604.18482",
+      "status": "VERIFIED_API"
+    },
+    "2606.02307": {
+      "arxiv_id": "2606.02307",
+      "versioned_id": "2606.02307v1",
+      "published": "2026-06-01",
+      "title": "FATE-VLA:Failue-aware test generation for vision-language-action models",
+      "authors_first3": [
+        "Arusa Kanwal",
+        "Pablo Valle",
+        "Shaukat Ali"
+      ],
+      "url": "https://arxiv.org/abs/2606.02307",
+      "status": "VERIFIED_API"
+    },
+    "2610.07485": {
+      "arxiv_id": "2610.07485",
+      "versioned_id": "2610.07485v1",
+      "published": "2026-10-05",
+      "title": "Robust Importance Sampling for Rare Events via Constrained Gaussian Mixtures",
+      "authors_first3": [
+        "Paweł Lorek",
+        "Rafał Nowak",
+        "Rafał Topolnicki"
+      ],
+      "url": "https://arxiv.org/abs/2610.07485",
+      "status": "VERIFIED_API"
+    },
+    "2601.00107": {
+      "arxiv_id": "2601.00107",
+      "versioned_id": "2601.00107v2",
+      "published": "2025-12-31",
+      "title": "Affine Invariant Langevin Dynamics for rare-event sampling",
+      "authors_first3": [
+        "Deepyaman Chakraborty",
+        "Ruben Harris",
+        "Rupert Klein"
+      ],
+      "url": "https://arxiv.org/abs/2601.00107",
+      "status": "VERIFIED_API"
+    },
+    "2508.00210": {
+      "arxiv_id": "2508.00210",
+      "versioned_id": "2508.00210v1",
+      "published": "2025-07-31",
+      "title": "Efficient rare event estimation for multimodal and high-dimensional system reliability via subset adaptive importance sampling",
+      "authors_first3": [
+        "Sara Helal",
+        "Victor Elvira"
+      ],
+      "url": "https://arxiv.org/abs/2508.00210",
+      "status": "VERIFIED_API"
+    },
+    "2412.02154": {
+      "arxiv_id": "2412.02154",
+      "versioned_id": "2412.02154v1",
+      "published": "2024-12-03",
+      "title": "Failure Probability Estimation for Black-Box Autonomous Systems using State-Dependent Importance Sampling Proposals",
+      "authors_first3": [
+        "Harrison Delecki",
+        "Sydney M. Katz",
+        "Mykel J. Kochenderfer"
+      ],
+      "url": "https://arxiv.org/abs/2412.02154",
+      "status": "VERIFIED_API"
+    }
+  }
+}

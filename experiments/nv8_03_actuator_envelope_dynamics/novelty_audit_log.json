@@ -1,0 +1,143 @@
+{
+  "schema_version": "4.2",
+  "idea_id": "NV8-03",
+  "dir": "experiments/nv8_03_actuator_envelope_dynamics",
+  "stage": "ideation",
+  "date": "2026-12-15",
+  "audited_at": "2026-12-15T11:42:00+08:00",
+  "target_venues": ["RSS 2027", "IROS 2027", "ICML 2027"],
+  "verdict": "YELLOW",
+  "openreview_attribution_clean": true,
+  "prefetch_file": "experiments/nv8_03_actuator_envelope_dynamics/novelty_prefetched_candidates.json",
+  "searchers": [
+    {
+      "name": "batch_novelty_fetch_v42",
+      "scope": "arXiv + OpenReview + P-Accept 52k accepted conference catalog",
+      "queries": [
+        "closed-form action projection robotics",
+        "torque rate constrained action chunking",
+        "velocity bounded continuous action policy",
+        "safe action chunking manipulation",
+        "time-optimal trajectory neural action head",
+        "contact force constrained visuomotor policy"
+      ],
+      "unique_hits": 73
+    },
+    {
+      "name": "independent_research_agent_A",
+      "conversation_id": "83155d56-bfc0-423b-b0cb-14554d88f4d1",
+      "scope": "Q1_de_embodied + Q2_model_module",
+      "queries": [
+        "Q1_de_embodied: HardNet ShardNet HardFlow UniConFlow LDF TOPP-RA",
+        "Q2_model_module: DSAL CAP RoboPace PACS BSP NIAF CASF NSC SafePBDS"
+      ]
+    },
+    {
+      "name": "independent_research_agent_B",
+      "conversation_id": "b4bc165b-c527-4c3b-892d-d29fc295ccaf",
+      "scope": "Q3_headline_paraphrase + Q4_openreview",
+      "queries": [
+        "Q3_headline_paraphrase: torque rate constrained robot policy actuator saturation action chunking 2025 2026",
+        "Q4_openreview: site:openreview.net ActSafeGuard CAP ASAP RACE SafeFlowMatcher CoRL ICLR"
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2612.14443",
+      "title": "Dynamics-Supervised Continuous Action Learning",
+      "venue_year": "arXiv 2026-12",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "DSAL uses unconstrained closed-form physical-time ODE supervision without hardware torque-rate, actuator saturation, or contact-force envelopes."
+    },
+    {
+      "arxiv_id": "2609.11697",
+      "title": "ActSafeGuard: Differentiable and Training-Aligned Constraint Enforcement for Flow-Matching Policies",
+      "venue_year": "arXiv 2026-09",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Applies pointwise analytical ray-scaling inside multi-step flow-matching policies; lacks continuous-time coupled multi-order differential envelopes (torque-rate |dtau/dt| + C1/C2 lookahead braking) inside a 1-step continuous dynamical head. Pointwise direction-preserving ray scaling is explicitly benchmarked in Stage-0a."
+    },
+    {
+      "arxiv_id": "2611.38921",
+      "title": "Closed-form Action Projection for Constrained World Model Planning in Robotics",
+      "venue_year": "arXiv 2026-11 / OpenReview ICLR 2027",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "CAP performs discrete single-step post-hoc Euclidean projection onto velocity/contact-force feasible sets without horizon-wide lookahead braking or continuous-time trajectory reshaping. Explicitly tested in Stage-0a."
+    },
+    {
+      "arxiv_id": "2611.41794",
+      "title": "ASAP: Arbitrary-Step Safe Planning with MeanFlow and Control Barrier Functions",
+      "venue_year": "arXiv 2026-11 / OpenReview ICLR 2027 #48174",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Augments MeanFlow with step-aware affine CBF virtual controls for geometric obstacle avoidance at test time; does not handle hardware joint torque-rate saturation or coupled contact dynamics."
+    },
+    {
+      "arxiv_id": "2610.09696",
+      "title": "RoboPace: Contact-Aware Time-Optimal Retiming for Action-Chunk Policies",
+      "venue_year": "arXiv 2026-10",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Post-hoc TOPP-RA online time-scaling keeping geometric paths fixed; cannot jointly reshape geometric trajectories and temporal profiles inside a 1-step continuous head when tight actuator limits cause stall/infeasibility."
+    },
+    {
+      "arxiv_id": "2511.06385",
+      "title": "From Demonstrations to Safe Deployment: Path-Consistent Safety Filtering for Diffusion Policies",
+      "venue_year": "ICRA 2026 / arXiv 2025-11",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "PACS applies post-hoc Ruckig kinematic filtering and reachability braking along fixed diffusion paths without end-to-end torque-rate coupling."
+    },
+    {
+      "arxiv_id": "2610.39451",
+      "title": "Smooth Action Chunking via Movement-Primitive Representations for Imitation Learning",
+      "venue_year": "arXiv 2026-10",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Smooth movement-primitive basis with via-point conditioning; provides kinematic smoothness without hard hardware torque-rate or actuator saturation guarantees."
+    },
+    {
+      "arxiv_id": "2410.10807",
+      "title": "HardNet: Hard-Constrained Neural Networks with Universal Approximation Guarantees",
+      "venue_year": "arXiv 2024-10",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Generic pointwise static affine/convex output projection; NV8-03 must avoid reducing to pointwise HardNet+DSAL and focus on horizon-coupled differential dynamics."
+    },
+    {
+      "arxiv_id": "2607.09648",
+      "title": "B-spline Policy: Accelerating Manipulation Policies via B-spline Action Representations",
+      "venue_year": "arXiv 2026-07",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Continuous B-spline action representation without hard joint torque-rate or contact-force envelope guarantees."
+    },
+    {
+      "arxiv_id": "2612.03665",
+      "title": "Noise-Space Safety Corrector for Vision-Language-Action Models",
+      "venue_year": "arXiv 2026-12",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Test-time iterative CBF optimization in generative noise space; incurs iterative latency rather than 1-step closed-form continuous dynamics."
+    },
+    {
+      "arxiv_id": "OpenReview:ICLR2026-INsLvSCJ4z",
+      "title": "Time Optimal Execution of Action Chunk Policies Beyond Demonstration Speed (RACE)",
+      "venue_year": "ICLR 2026 Poster",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "External TOPP dynamics replanner targeting execution speedup beyond demo speed rather than 1-step envelope-embedded action heads."
+    },
+    {
+      "arxiv_id": "2610.30735",
+      "title": "When One Step Is Enough: An Empirical Study of Euler Integration in Flow-Matching Policies",
+      "venue_year": "CoRL 2026",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Shows 1-step Euler suffices for unconstrained flows; reinforces that NV8-03 must prove gains under hard physical actuator envelopes rather than raw inference speed."
+    }
+  ]
+}

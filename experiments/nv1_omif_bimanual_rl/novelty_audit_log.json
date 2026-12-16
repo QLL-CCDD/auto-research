@@ -1,0 +1,124 @@
+{
+  "idea_id": "NV1-08",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "nv1_primary_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"internal force\" OR \"nullspace\" OR \"absolute relative\" bimanual \"reinforcement learning\" manipulation 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"Uchiyama\" OR \"absolute relative\" \"internal force\" \"reinforcement learning\" bimanual \"IEEE Transactions on Robotics\" OR \"ICRA\" OR \"IROS\" 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "cat:cs.RO AND (ti:\"bimanual\" OR ti:\"dual-arm\") AND (\"force\" OR \"impedance\" OR \"compliance\" OR \"contact\") AND \"reinforcement learning\" AND submittedDate:[202501010000 TO 202612312359]"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "Orthogonal Motion and Internal-Force Subspace Online Reinforcement Learning for Bimanual Contact Manipulation"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"bimanual\" \"internal force\" OR \"nullspace\" \"reinforcement learning\" 2024 2025 2026"
+        },
+        {
+          "category": "Q2_p_accept_catalog",
+          "query": "P-Accept local 57,750 accepted papers scan (RSS 2026, IROS 2025, ICML 2026): Orthogonal Motion and Internal-Force Subspace Online RL"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"absolute-relative\" OR \"cooperative task space\" \"exploration covariance\" \"reinforcement learning\" 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"grasp matrix nullspace\" \"internal force\" \"online reinforcement learning\" OR \"SAC\" OR \"PPO\" 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "bimanual closed-chain contact-rich online reinforcement learning without demonstrations 2024 2025 2026"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "Dual-arm manipulation orthogonal motion internal force subspace structured exploration RL"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net bimanual dual-arm manipulation internal force impedance reinforcement learning 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "DA-VIL OR SYMDEX OR FLoRe OR Grasp2Twist bimanual contact reinforcement learning"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2410.19712",
+      "title": "DA-VIL: Adaptive Dual-Arm Manipulation with Reinforcement Learning and Variable Impedance Control in Changing Environments",
+      "date": "2024-10",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "DA-VIL (ICRA 2025) predicts variable impedance gains with RL fed into a QP torque solver for collaborative carrying, without Uchiyama-Dauchez orthogonal absolute-relative + grasp-nullspace internal-force action/exploration covariance decoupling or demonstration-free closed-chain relative insertion/lifting exploration."
+    },
+    {
+      "arxiv_id": "2610.36961",
+      "title": "Keeping Contact: Task-Adaptive Friction Margins for Bimanual Non-Prehensile Manipulation",
+      "date": "2026-10",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Keeping Contact (IEEE RA-L 2026) optimizes task-adaptive friction margins via model-based trajectory/contact planning; NV1-08 (OMIF-RL) is a model-free online RL action-space and exploration-covariance geometry (orthogonal absolute-motion + scaled/gated relative-internal-force subspace) requiring zero analytical object models or demonstrations."
+    },
+    {
+      "arxiv_id": "2609.32064",
+      "title": "Grasp2Twist: Learning Bimanual Dexterous Jar Opening by Reinforcement Learning",
+      "date": "2026-09",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Grasp2Twist trains task-specific bimanual dexterous jar-opening RL in independent joint space; NV1-08 introduces a general orthogonal absolute-relative & internal-force subspace parameterization with contact-gated exploration scale across bimanual contact tasks."
+    },
+    {
+      "arxiv_id": "2511.16330",
+      "title": "Safe and Optimal Variable Impedance Control via Certified Reinforcement Learning (C-GMS)",
+      "date": "2025-11",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "C-GMS (ICRA 2026) certifies single-arm DMP variable-impedance gains on a Lyapunov manifold; NV1-08 solves dual-arm antagonistic internal-force exploration noise in demonstration-free online RL via orthogonal motion/internal-force subspace decomposition."
+    },
+    {
+      "arxiv_id": "2609.10137",
+      "title": "Assembling Two Parts in One Hand",
+      "date": "2026-09",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "CoRL 2026 single-hand in-hand two-part assembly; distinct from dual-arm closed-chain orthogonal motion and internal-force subspace RL."
+    }
+  ],
+  "p_accept_local_catalog_scan": {
+    "RSS_2026_top1": {
+      "sim": 0.2424,
+      "title": "Force Policy: Learning Hybrid Force-Position Control Policy under Interaction Frame for Contact-Rich Manipulation"
+    },
+    "IROS_2025_top1": {
+      "sim": 0.2183,
+      "title": "A Planning Framework for Stable Robust Multi-Contact Manipulation"
+    },
+    "ICML_2026_top1": {
+      "sim": 0.3216,
+      "title": "Generative Online Reinforcement Learning"
+    }
+  },
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW",
+  "verdict_rationale": "Two independent unshared retrievers (12 logged canonical queries + 29 auxiliary isolated queries + local 57,750-paper P-Accept scan across RSS/IROS/ICML) found zero direct collision for Uchiyama-Dauchez orthogonal absolute-relative and internal-force subspace exploration in demonstration-free online RL (pure RL, zero VLA/BC/Diffusion). Assigned YELLOW (cleanest among 9 candidates) to explicitly cite DA-VIL (2410.19712), Keeping Contact (2610.36961), Force Policy (RSS 2026), and enforce strict Veto-1 comparison against Virtual-Center-6D + Constant-Squeeze and independent 3-LR-tuned SAC/PPO."
+}

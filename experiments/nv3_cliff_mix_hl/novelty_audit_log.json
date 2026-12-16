@@ -1,0 +1,85 @@
+{
+  "idea_id": "NV3-02",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "independent_retriever_a",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"HL-Gauss\" OR \"histogram loss\" adaptive bandwidth OR heteroscedastic OR distributional RL 2024 2025 2026"},
+        {"category": "Q1_de_embodied", "query": "(\"HL-Gauss\" OR \"distributional RL\") (\"heteroscedastic\" OR \"discontinuous\" OR \"piecewise\") (\"bandwidth\" OR \"sigma\" OR \"cliff\") 2024 2025 2026"},
+        {"category": "Q2_model_module", "query": "\"Learning the Supports for Categorical Critic in Reinforcement Learning\" arxiv OR openreview"},
+        {"category": "Q3_headline_paraphrase", "query": "(\"mixture\" OR \"bimodal\") \"HL-Gauss\" OR \"categorical distributional\" Bellman target smoothing \"contact\" OR \"discontinuous\" RL 2024 2025 2026"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"HL-Gauss\" OR \"categorical\" \"distributional\" \"bandwidth\" OR \"variance\" RL"}
+      ]
+    },
+    {
+      "name": "independent_retriever_b",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "\"Adaptive HL-Gaussian\" OR \"AHL-Gaussian\" OR (\"HL-Gauss\" \"adaptive\" \"sigma\" OR \"bandwidth\" OR \"heteroscedastic\")"},
+        {"category": "Q1_de_embodied", "query": "categorical distributional reinforcement learning bimodal target smoothing dead valley mean collapse 2024 2025 2026"},
+        {"category": "Q2_model_module", "query": "\"FastTD3\" OR \"SimBaV2\" \"HL-Gauss\" distributional critic continuous control 2025 2026"},
+        {"category": "Q3_headline_paraphrase", "query": "project before averaging mixture histogram loss distributional Bellman operator discontinuous Q 2024 2025 2026"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"DySEL\" OR \"AHL-Gaussian\" OR \"Categorical Regression\" OR \"Path-Coupled Bellman Flows\" 2025 2026"}
+      ]
+    },
+    {
+      "name": "p_accept_catalog_scanner",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "P-Accept TF-IDF scan of Anti-Mean-Collapse Twin-Action Mixture HL-Gauss across ICML 2026 (6341), ICLR 2026 (5351), RSS 2026 (210) — top sim=0.2509, zero 1:1 operator collision"}
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2403.03950",
+      "title": "Stop Regressing: Training Value Functions via Classification for Scalable Deep RL (ICML 2024)",
+      "date": "2024-03",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Establishes scalar-target HL-Gauss categorical cross-entropy; NV3-02 shows that projecting the scalar mean of target policy smoothing onto HL-Gauss creates 28-39% dead-valley probability mass at discontinuous contact cliffs, whereas projecting antithetic target samples before simplex mixing eliminates dead-valley mass and cuts cliff KL by 3.29x."
+    },
+    {
+      "arxiv_id": "2607.01880",
+      "title": "Learning the Supports for Categorical Critic in Reinforcement Learning (DySEL, RLC/RLJ 2026)",
+      "date": "2026-07",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "DySEL learns dynamic global support endpoints [v_min, v_max] to reduce truncation error, while still projecting a unimodal scalar target mean; NV3-02 holds exact support fixed and addresses bimodal cross-cliff mean-collapse inside the support, benchmarked directly against DySEL-style adaptive support."
+    },
+    {
+      "arxiv_id": "OpenReview:cGu5LtGcRD",
+      "title": "Adaptive HL-Gaussian: A Value Function Learning Method with Dynamic Support Adjustment (ICLR 2025)",
+      "date": "2025-01",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "AHL-Gaussian dynamically scales the global support interval; NV3-02 targets multi-modal Bellman backup distortion under target action smoothing/policy stochasticity across contact discontinuities."
+    },
+    {
+      "arxiv_id": "2502.15280",
+      "title": "Hyperspherical Normalization for Scalable Deep Reinforcement Learning (SimBaV2, ICML 2025 Spotlight)",
+      "date": "2025-02",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "SimBaV2 uses standard scalar HL-Gauss distributional critic on a hyperspherical residual backbone; NV3-02 builds directly on the SimBa-LN-WD backbone and replaces only the scalar-mean HL-Gauss backup operator with anti-mean-collapse antithetic mixture projection."
+    },
+    {
+      "arxiv_id": "2505.22642",
+      "title": "FastTD3: Simple, Fast, and Capable Reinforcement Learning for Humanoid Control (2025)",
+      "date": "2025-05",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "FastTD3 pairs TD3 target policy smoothing with C51/HL-Gauss distributional critics; NV3-02 explicitly fixes the mean-before-projection cliff smearing induced by TD3/SAC target smoothing."
+    },
+    {
+      "arxiv_id": "OpenReview:Ps58JvpLT7",
+      "title": "Path-Coupled Bellman Flows for Distributional Reinforcement Learning (ICML 2026)",
+      "date": "2026-07",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Uses continuous flow-based distributional Bellman operators; NV3-02 forbids flow/diffusion sampling and operates purely on closed-form categorical HL-Gauss simplex mixing with zero extra env steps."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW"
+}

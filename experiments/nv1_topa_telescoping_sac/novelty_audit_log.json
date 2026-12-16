@@ -1,0 +1,119 @@
+{
+  "idea_id": "NV1-38",
+  "slug": "nv1_topa_telescoping_sac",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "openreview_attribution_clean": true,
+  "title": "TOPA-SAC: KL-Gated On-Policy Soft-Return Telescoping Anchor for Suppressing Value Divergence in Contact-Rich Off-Policy RL",
+  "track": "NV1",
+  "target_venues": [
+    "ICML 2027 Main",
+    "RSS 2027"
+  ],
+  "verdict": "YELLOW",
+  "searchers": [
+    {
+      "name": "nv1_primary_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"rank collapse\" OR \"effective rank\" \"critic\" \"Soft Actor-Critic\" OR \"off-policy\" \"overestimation\" OR \"twin\" ICML NeurIPS ICLR 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"Rank Collapse Is Recoverable, Growing |Q| Is Not\" OR \"value divergence\" \"high-UTD\" \"Soft Actor-Critic\" 2025 2026 site:arxiv.org OR site:openreview.net"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"Monte Carlo\" \"upper bound\" OR \"envelope\" OR \"anchor\" \"overestimation\" \"Soft Actor-Critic\" OR \"off-policy\" 2023 2024 2025 2026 site:arxiv.org OR site:openreview.net"
+        },
+        {
+          "category": "Q2_categorical_check",
+          "query": "\"HL-Gauss\" \"adaptive\" OR \"dynamic\" \"support\" OR \"bins\" OR \"PopArt\" \"reinforcement learning\" 2024 2025 2026 site:arxiv.org OR site:openreview.net"
+        },
+        {
+          "category": "Q2_decorr_check",
+          "query": "\"Cross-Critic\" OR \"Twin Critic\" \"decorrelation\" OR \"diversity\" OR \"orthogonal\" \"online\" \"reinforcement learning\" SAC TD3 2023 2024 2025 2026"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b_2be530eb",
+      "queries": [
+        {
+          "category": "Q1_p_accept_catalog",
+          "query": "P-Accept 42-venue 57,750 accepted papers scan: On-policy telescoping soft-return integral anchor for value divergence in SAC"
+        },
+        {
+          "category": "Q2_pcl_audit",
+          "query": "PCL Path Consistency Learning arXiv:1702.08892v3 & Trust-PCL arXiv:1707.01891v3 exact equation comparison"
+        },
+        {
+          "category": "Q2_mcac_lql_audit",
+          "query": "MCAC arXiv:2210.07432v2 & Cal-QL arXiv:2303.05479v4 & LQL Long-Horizon Q-Learning arXiv:2605.05812v2"
+        },
+        {
+          "category": "Q3_2026_sac_multistep",
+          "query": "Revisiting Critic Estimation in SAC arXiv:2611.05666v1 & SACn arXiv:2512.13165v1 & T-SAC arXiv:2503.03660v4 & Meng MMDDPG arXiv:2006.12692v1"
+        },
+        {
+          "category": "Q4_arxiv_verify",
+          "query": "export.arxiv.org/api/query verification: 2609.32819v2 (Dormant but Not Diverging), 2611.05666v1, 2605.05812v2, 2403.05996v3, 2403.00514v2, 1702.08892v3"
+        }
+      ]
+    }
+  ],
+  "nearest_neighbors": [
+    {
+      "title": "Dormant but Not Diverging: Early Value Growth Forecasts Which Seeds Fail in High-UTD Soft Actor-Critic",
+      "venue": "arXiv preprint",
+      "year": 2026,
+      "arxiv_id": "2609.32819",
+      "verified": true,
+      "delta_boundary": "Diagnoses Q-climb / value divergence as the fatal unrecoverable failure mode in SAC and proposes early-stopping detection, but provides no Bellman-operator damping mechanism to prevent Q-climb."
+    },
+    {
+      "title": "Revisiting Critic Estimation in Soft Actor-Critic Algorithms",
+      "venue": "arXiv preprint / TMLR sub",
+      "year": 2026,
+      "arxiv_id": "2611.05666",
+      "verified": true,
+      "delta_boundary": "Replaces 1-step TD with soft lambda-returns; does not combine off-policy 1-step TD with a KL-gated fresh on-policy H-step telescoping damping anchor targeting low-frequency Q-climb bubbles."
+    },
+    {
+      "title": "Long-Horizon Q-Learning: Accurate Value Learning via n-Step Inequalities (LQL)",
+      "venue": "arXiv preprint",
+      "year": 2026,
+      "arxiv_id": "2605.05812",
+      "verified": true,
+      "delta_boundary": "Applies one-sided lower-bound n-step hinge inequalities on off-policy data to prevent underestimation; provides zero downward restoring force against positive Q-climb overestimation bubbles."
+    },
+    {
+      "title": "Bridging the Gap Between Value and Policy Based Reinforcement Learning (PCL)",
+      "venue": "NeurIPS",
+      "year": 2017,
+      "arxiv_id": "1702.08892",
+      "verified": true,
+      "delta_boundary": "Enforces soft-optimality path consistency jointly on (pi*, V*) along arbitrary off-policy paths; TOPA-SAC enforces bilateral soft policy-evaluation telescoping on fresh KL-gated trajectories solely for Critic damping on top of LayerNorm SAC."
+    },
+    {
+      "title": "Combatting Value Divergence in High-UTD Soft Actor-Critic (Unit-Ball Norm)",
+      "venue": "RLC",
+      "year": 2024,
+      "arxiv_id": "2403.05996",
+      "verified": true,
+      "delta_boundary": "Feature-level norm bounding; orthogonal to operator-level spectral bubble damping (we test TOPA-SAC on top of LayerNorm SAC and directly against Unit-Ball Norm)."
+    }
+  ],
+  "empirical_microscope_motivation": {
+    "script": "scratch/microscope_dexterous_sac.py",
+    "env": "AdroitHandPen-v1 (LayerNorm SAC, dorm=0.0%)",
+    "observed_pathology": "Even with LayerNorm and 0% dormant units, Q_mean explodes from +24.6 to +675.1 (Q_p99=+2387.9) while true episode return sits at -421.0, driving Critic grad p99 to 40,909.3."
+  },
+  "cpu_toy_verification": {
+    "script": "scratch/cpu_toy_nv1_38.py",
+    "elapsed_sec": 4.105,
+    "analytical_bubble_damping_ratio": "17.6x reduction (damping rate 0.01 -> 0.175 under H=40, gamma=0.99)",
+    "g27_unbiased_at_zero_bubble": true
+  }
+}

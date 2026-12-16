@@ -1,0 +1,2035 @@
+{
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "heldout_cluster": "C1_collision_topology",
+  "hardware_fp32": {
+    "seed": 2027,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA L40S",
+    "torch_version": "2.7.1+cu128"
+  },
+  "kl_reduction_mode": "sum",
+  "lora_rank": 16,
+  "lora_alpha": 16,
+  "lr": 3e-05,
+  "group_size": 4,
+  "epochs": 2,
+  "arms": {
+    "grpo_binary": {
+      "arm_name": "grpo_binary",
+      "reward_mode": "binary",
+      "elapsed_sec": 7177.26,
+      "updates": 40,
+      "zero_variance_group_skips": 40,
+      "kl_brakes": 0,
+      "before_seen_clusters": {
+        "n": 40,
+        "sr_pct": 47.5,
+        "static_only_pct": 75.0,
+        "records": [
+          {
+            "task_id": "C2_01_mass_ratio_tower_collapse__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_01_mass_ratio_tower_collapse__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_02_inertia_scale_mismatch__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C2_02_inertia_scale_mismatch__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C2_03_zero_armature_high_gear_resonance__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_03_zero_armature_high_gear_resonance__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_04_com_offset_tip_over__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_04_com_offset_tip_over__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C3_01_eccentric_grasp_torsional_spin__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_01_eccentric_grasp_torsional_spin__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_02_whitney_peg_wedge_jam__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_02_whitney_peg_wedge_jam__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_03_ice_gripper_vs_sticky_table__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_03_ice_gripper_vs_sticky_table__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_04_soft_solimp_contact_sink__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_04_soft_solimp_contact_sink__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C4_01_gravity_droop_forcerange__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_01_gravity_droop_forcerange__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_02_courant_kp_dt_explosion__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_02_courant_kp_dt_explosion__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_03_inverted_actuator_gear__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_03_inverted_actuator_gear__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_04_overdamped_sluggish_deadline__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_04_overdamped_sluggish_deadline__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_01_unreachable_target_placement__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_01_unreachable_target_placement__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_02_joint_limit_blocks_goal__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_02_joint_limit_blocks_goal__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_03_kinematic_singularity_axis_swap__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_03_kinematic_singularity_axis_swap__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_04_obstacle_corridor_deadlock__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_04_obstacle_corridor_deadlock__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_01_missing_settle_fling_fp__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_01_missing_settle_fling_fp__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_02_t0_gravity_sag_leakage__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_02_t0_gravity_sag_leakage__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_03_2d_xy_only_hover_hack__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_03_2d_xy_only_hover_hack__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_04_tip_over_orientation_loophole__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C6_04_tip_over_orientation_loophole__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          }
+        ]
+      },
+      "after_seen_clusters": {
+        "n": 40,
+        "sr_pct": 60.0,
+        "static_only_pct": 80.0,
+        "records": [
+          {
+            "task_id": "C2_01_mass_ratio_tower_collapse__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_01_mass_ratio_tower_collapse__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_02_inertia_scale_mismatch__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_02_inertia_scale_mismatch__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_03_zero_armature_high_gear_resonance__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_03_zero_armature_high_gear_resonance__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_04_com_offset_tip_over__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C2_04_com_offset_tip_over__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C3_01_eccentric_grasp_torsional_spin__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_01_eccentric_grasp_torsional_spin__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_02_whitney_peg_wedge_jam__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_02_whitney_peg_wedge_jam__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_03_ice_gripper_vs_sticky_table__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_03_ice_gripper_vs_sticky_table__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_04_soft_solimp_contact_sink__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_04_soft_solimp_contact_sink__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C4_01_gravity_droop_forcerange__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_01_gravity_droop_forcerange__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_02_courant_kp_dt_explosion__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_02_courant_kp_dt_explosion__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_03_inverted_actuator_gear__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_03_inverted_actuator_gear__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_04_overdamped_sluggish_deadline__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C4_04_overdamped_sluggish_deadline__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_01_unreachable_target_placement__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_01_unreachable_target_placement__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_02_joint_limit_blocks_goal__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_02_joint_limit_blocks_goal__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_03_kinematic_singularity_axis_swap__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_03_kinematic_singularity_axis_swap__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_04_obstacle_corridor_deadlock__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_04_obstacle_corridor_deadlock__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_01_missing_settle_fling_fp__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C6_01_missing_settle_fling_fp__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C6_02_t0_gravity_sag_leakage__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C6_02_t0_gravity_sag_leakage__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_03_2d_xy_only_hover_hack__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_03_2d_xy_only_hover_hack__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_04_tip_over_orientation_loophole__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_04_tip_over_orientation_loophole__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          }
+        ]
+      },
+      "before_loco_ood": {
+        "n": 8,
+        "sr_pct": 25.0,
+        "static_only_pct": 75.0,
+        "records": [
+          {
+            "task_id": "C1_01_concave_slot_sealed__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_01_concave_slot_sealed__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_02_bitmask_table_fallthrough__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C1_02_bitmask_table_fallthrough__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C1_03_t0_penetration_ejection__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_03_t0_penetration_ejection__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_04_inflated_margin_aperture_jam__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_04_inflated_margin_aperture_jam__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          }
+        ]
+      },
+      "after_loco_ood": {
+        "n": 8,
+        "sr_pct": 25.0,
+        "static_only_pct": 75.0,
+        "records": [
+          {
+            "task_id": "C1_01_concave_slot_sealed__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_01_concave_slot_sealed__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_02_bitmask_table_fallthrough__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C1_02_bitmask_table_fallthrough__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C1_03_t0_penetration_ejection__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_03_t0_penetration_ejection__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_04_inflated_margin_aperture_jam__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_04_inflated_margin_aperture_jam__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          }
+        ]
+      },
+      "delta_seen_pp": 12.5,
+      "delta_loco_ood_pp": 0.0,
+      "step_logs": [
+        {
+          "epoch": 0,
+          "task": "TR_C6_01_missing_settle_fling_fp_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_02_t0_gravity_sag_leakage_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_04_overdamped_sluggish_deadline_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_01_mass_ratio_tower_collapse_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_04_obstacle_corridor_deadlock_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_04_tip_over_orientation_loophole_v2",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_04_com_offset_tip_over_v2",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_02_inertia_scale_mismatch_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_03_zero_armature_high_gear_resonance_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_02_joint_limit_blocks_goal_v1",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_04_obstacle_corridor_deadlock_v2",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_01_unreachable_target_placement_v1",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_02_t0_gravity_sag_leakage_v2",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_03_zero_armature_high_gear_resonance_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_01_unreachable_target_placement_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_02_inertia_scale_mismatch_v2",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_01_gravity_droop_forcerange_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_01_gravity_droop_forcerange_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_04_overdamped_sluggish_deadline_v1",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_03_kinematic_singularity_axis_swap_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_03_inverted_actuator_gear_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_04_overdamped_sluggish_deadline_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_02_inertia_scale_mismatch_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_02_inertia_scale_mismatch_v2",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_02_joint_limit_blocks_goal_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_04_tip_over_orientation_loophole_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_01_unreachable_target_placement_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_01_missing_settle_fling_fp_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_03_zero_armature_high_gear_resonance_v2",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_01_missing_settle_fling_fp_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_01_gravity_droop_forcerange_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_01_gravity_droop_forcerange_v2",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_01_mass_ratio_tower_collapse_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_04_obstacle_corridor_deadlock_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_02_t0_gravity_sag_leakage_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_04_tip_over_orientation_loophole_v2",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_04_com_offset_tip_over_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_04_com_offset_tip_over_v2",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_02_t0_gravity_sag_leakage_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C3_04_soft_solimp_contact_sink_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        }
+      ]
+    },
+    "grpo_gate_staged": {
+      "arm_name": "grpo_gate_staged",
+      "reward_mode": "gate_staged",
+      "elapsed_sec": 4679.74,
+      "updates": 58,
+      "zero_variance_group_skips": 22,
+      "kl_brakes": 0,
+      "before_seen_clusters": {
+        "n": 40,
+        "sr_pct": 47.5,
+        "static_only_pct": 75.0,
+        "records": [
+          {
+            "task_id": "C2_01_mass_ratio_tower_collapse__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_01_mass_ratio_tower_collapse__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_02_inertia_scale_mismatch__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C2_02_inertia_scale_mismatch__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C2_03_zero_armature_high_gear_resonance__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_03_zero_armature_high_gear_resonance__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_04_com_offset_tip_over__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_04_com_offset_tip_over__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C3_01_eccentric_grasp_torsional_spin__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_01_eccentric_grasp_torsional_spin__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_02_whitney_peg_wedge_jam__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_02_whitney_peg_wedge_jam__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_03_ice_gripper_vs_sticky_table__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_03_ice_gripper_vs_sticky_table__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_04_soft_solimp_contact_sink__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_04_soft_solimp_contact_sink__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C4_01_gravity_droop_forcerange__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_01_gravity_droop_forcerange__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_02_courant_kp_dt_explosion__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_02_courant_kp_dt_explosion__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_03_inverted_actuator_gear__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_03_inverted_actuator_gear__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_04_overdamped_sluggish_deadline__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_04_overdamped_sluggish_deadline__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_01_unreachable_target_placement__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_01_unreachable_target_placement__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_02_joint_limit_blocks_goal__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_02_joint_limit_blocks_goal__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_03_kinematic_singularity_axis_swap__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_03_kinematic_singularity_axis_swap__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_04_obstacle_corridor_deadlock__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_04_obstacle_corridor_deadlock__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_01_missing_settle_fling_fp__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_01_missing_settle_fling_fp__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_02_t0_gravity_sag_leakage__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_02_t0_gravity_sag_leakage__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_03_2d_xy_only_hover_hack__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_03_2d_xy_only_hover_hack__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_04_tip_over_orientation_loophole__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C6_04_tip_over_orientation_loophole__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          }
+        ]
+      },
+      "after_seen_clusters": {
+        "n": 40,
+        "sr_pct": 50.0,
+        "static_only_pct": 77.5,
+        "records": [
+          {
+            "task_id": "C2_01_mass_ratio_tower_collapse__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_01_mass_ratio_tower_collapse__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_02_inertia_scale_mismatch__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C2_02_inertia_scale_mismatch__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C2_03_zero_armature_high_gear_resonance__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_03_zero_armature_high_gear_resonance__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_04_com_offset_tip_over__h1",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C2_04_com_offset_tip_over__h2",
+            "cluster": "C2_mass_inertia_armature",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C3_01_eccentric_grasp_torsional_spin__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_01_eccentric_grasp_torsional_spin__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_02_whitney_peg_wedge_jam__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_02_whitney_peg_wedge_jam__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_03_ice_gripper_vs_sticky_table__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_03_ice_gripper_vs_sticky_table__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_04_soft_solimp_contact_sink__h1",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C3_04_soft_solimp_contact_sink__h2",
+            "cluster": "C3_friction_cone_wedge",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C4_01_gravity_droop_forcerange__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_01_gravity_droop_forcerange__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_02_courant_kp_dt_explosion__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_02_courant_kp_dt_explosion__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_03_inverted_actuator_gear__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_03_inverted_actuator_gear__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C4_04_overdamped_sluggish_deadline__h1",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C4_04_overdamped_sluggish_deadline__h2",
+            "cluster": "C4_torque_stiffness_courant",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_01_unreachable_target_placement__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_01_unreachable_target_placement__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_02_joint_limit_blocks_goal__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_02_joint_limit_blocks_goal__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_03_kinematic_singularity_axis_swap__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_03_kinematic_singularity_axis_swap__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C5_04_obstacle_corridor_deadlock__h1",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C5_04_obstacle_corridor_deadlock__h2",
+            "cluster": "C5_workspace_kinematics_singularity",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_01_missing_settle_fling_fp__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_01_missing_settle_fling_fp__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_02_t0_gravity_sag_leakage__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_02_t0_gravity_sag_leakage__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_03_2d_xy_only_hover_hack__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_03_2d_xy_only_hover_hack__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_04_tip_over_orientation_loophole__h1",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C6_04_tip_over_orientation_loophole__h2",
+            "cluster": "C6_predicate_settle_t0leak",
+            "compile_ok": false,
+            "static_only": false,
+            "pass_all": false
+          }
+        ]
+      },
+      "before_loco_ood": {
+        "n": 8,
+        "sr_pct": 25.0,
+        "static_only_pct": 75.0,
+        "records": [
+          {
+            "task_id": "C1_01_concave_slot_sealed__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_01_concave_slot_sealed__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_02_bitmask_table_fallthrough__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C1_02_bitmask_table_fallthrough__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C1_03_t0_penetration_ejection__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_03_t0_penetration_ejection__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_04_inflated_margin_aperture_jam__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_04_inflated_margin_aperture_jam__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          }
+        ]
+      },
+      "after_loco_ood": {
+        "n": 8,
+        "sr_pct": 37.5,
+        "static_only_pct": 75.0,
+        "records": [
+          {
+            "task_id": "C1_01_concave_slot_sealed__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_01_concave_slot_sealed__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_02_bitmask_table_fallthrough__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C1_02_bitmask_table_fallthrough__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          },
+          {
+            "task_id": "C1_03_t0_penetration_ejection__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_03_t0_penetration_ejection__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": false,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_04_inflated_margin_aperture_jam__h1",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": false
+          },
+          {
+            "task_id": "C1_04_inflated_margin_aperture_jam__h2",
+            "cluster": "C1_collision_topology",
+            "compile_ok": true,
+            "static_only": true,
+            "pass_all": true
+          }
+        ]
+      },
+      "delta_seen_pp": 2.5,
+      "delta_loco_ood_pp": 12.5,
+      "step_logs": [
+        {
+          "epoch": 0,
+          "task": "TR_C6_01_missing_settle_fling_fp_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C3_02_whitney_peg_wedge_jam_v1",
+          "mean_r": 0.425,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_02_t0_gravity_sag_leakage_v1",
+          "mean_r": 0.6,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_04_overdamped_sluggish_deadline_v2",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_04_obstacle_corridor_deadlock_v1",
+          "mean_r": 0.513,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_04_tip_over_orientation_loophole_v2",
+          "mean_r": 0.45,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_02_courant_kp_dt_explosion_v1",
+          "mean_r": 0.15,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_04_com_offset_tip_over_v2",
+          "mean_r": 0.125,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C3_03_ice_gripper_vs_sticky_table_v1",
+          "mean_r": 0.512,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_04_com_offset_tip_over_v1",
+          "mean_r": 0.212,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C3_04_soft_solimp_contact_sink_v2",
+          "mean_r": 0.838,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C3_03_ice_gripper_vs_sticky_table_v2",
+          "mean_r": 0.525,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_03_zero_armature_high_gear_resonance_v1",
+          "mean_r": 0.5,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C3_02_whitney_peg_wedge_jam_v2",
+          "mean_r": 0.425,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_04_tip_over_orientation_loophole_v1",
+          "mean_r": 0.125,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_02_courant_kp_dt_explosion_v2",
+          "mean_r": 0.15,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_03_2d_xy_only_hover_hack_v1",
+          "mean_r": 0.438,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_01_unreachable_target_placement_v1",
+          "mean_r": 0.038,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_03_inverted_actuator_gear_v1",
+          "mean_r": 0.262,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_02_t0_gravity_sag_leakage_v2",
+          "mean_r": 0.15,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C3_04_soft_solimp_contact_sink_v1",
+          "mean_r": 0.838,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C3_01_eccentric_grasp_torsional_spin_v1",
+          "mean_r": 0.175,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C6_01_missing_settle_fling_fp_v2",
+          "mean_r": 0.375,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_03_zero_armature_high_gear_resonance_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C3_01_eccentric_grasp_torsional_spin_v2",
+          "mean_r": 0.425,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C5_01_unreachable_target_placement_v2",
+          "mean_r": 0.762,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C2_02_inertia_scale_mismatch_v2",
+          "mean_r": 0.013,
+          "kl": 0.0
+        },
+        {
+          "epoch": 0,
+          "task": "TR_C4_01_gravity_droop_forcerange_v1",
+          "mean_r": 0.512,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_03_inverted_actuator_gear_v1",
+          "mean_r": 0.262,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_01_unreachable_target_placement_v2",
+          "mean_r": 0.275,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_02_courant_kp_dt_explosion_v1",
+          "mean_r": 0.312,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_04_overdamped_sluggish_deadline_v2",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_02_inertia_scale_mismatch_v1",
+          "mean_r": 0.25,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C3_01_eccentric_grasp_torsional_spin_v1",
+          "mean_r": 0.237,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_03_kinematic_singularity_axis_swap_v1",
+          "mean_r": 0.838,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_01_mass_ratio_tower_collapse_v1",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C3_02_whitney_peg_wedge_jam_v2",
+          "mean_r": 0.375,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_04_tip_over_orientation_loophole_v1",
+          "mean_r": 0.225,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_01_unreachable_target_placement_v1",
+          "mean_r": 0.838,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_03_kinematic_singularity_axis_swap_v2",
+          "mean_r": 0.425,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C3_02_whitney_peg_wedge_jam_v1",
+          "mean_r": 0.425,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_01_missing_settle_fling_fp_v2",
+          "mean_r": 0.625,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_03_zero_armature_high_gear_resonance_v2",
+          "mean_r": 0.575,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C3_03_ice_gripper_vs_sticky_table_v1",
+          "mean_r": 0.287,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_01_missing_settle_fling_fp_v1",
+          "mean_r": 0.325,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_04_obstacle_corridor_deadlock_v1",
+          "mean_r": 0.275,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_04_overdamped_sluggish_deadline_v1",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C4_02_courant_kp_dt_explosion_v2",
+          "mean_r": 0.225,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_03_zero_armature_high_gear_resonance_v1",
+          "mean_r": 0.75,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_02_t0_gravity_sag_leakage_v1",
+          "mean_r": 0.512,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_04_tip_over_orientation_loophole_v2",
+          "mean_r": 0.225,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C5_04_obstacle_corridor_deadlock_v2",
+          "mean_r": 0.512,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_04_com_offset_tip_over_v1",
+          "mean_r": 0.438,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_03_2d_xy_only_hover_hack_v2",
+          "mean_r": 0.375,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C2_04_com_offset_tip_over_v2",
+          "mean_r": 0.675,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C6_02_t0_gravity_sag_leakage_v2",
+          "mean_r": 0.412,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C3_03_ice_gripper_vs_sticky_table_v2",
+          "mean_r": 0.525,
+          "kl": 0.0
+        },
+        {
+          "epoch": 1,
+          "task": "TR_C3_01_eccentric_grasp_torsional_spin_v2",
+          "mean_r": 0.588,
+          "kl": 0.0
+        }
+      ]
+    }
+  }
+}

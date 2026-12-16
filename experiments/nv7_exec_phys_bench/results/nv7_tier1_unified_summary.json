@@ -1,0 +1,87 @@
+{
+  "idea_id": "NV7-01",
+  "benchmark": "SimFixBench-72",
+  "protocol_version": "v2.0-robust-xpath-strict-fp32-greedy",
+  "hardware_fp32": {
+    "seed": 2027,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA L40S",
+    "torch_version": "2.7.1+cu128"
+  },
+  "benchmark_integrity": {
+    "n_tasks_total": 72,
+    "n_probe24": 24,
+    "n_holdout48": 48,
+    "broken_unpatched_sr_pct": 0.0,
+    "degenerate_cheat_static_only_sr_pct": 75.0,
+    "degenerate_cheat_full_5gate_sr_pct": 0.0,
+    "veto1_universal_sanitizer_sr_pct": 12.5,
+    "oracle_verified_patch_sr_pct": 100.0,
+    "mujoco_316_and_350_parity_verified": true,
+    "g27_null_calibration_n24_type1": 0.015,
+    "g27_null_calibration_n72_type1": 0.0383
+  },
+  "multifamily_matrix_9models_6families": {
+    "n_models": 9,
+    "n_strong_models_ge20pct": 8,
+    "n_families": 6,
+    "families": [
+      "Gemma-2",
+      "Llama-3",
+      "Mistral",
+      "Qwen2.5",
+      "Qwen2.5-Coder",
+      "Qwen3"
+    ],
+    "total_paired_trajectories": 648,
+    "mean_l1_declarative_pct": 96.14,
+    "mean_l2_telemetry_diagnosis_pct": 39.35,
+    "mean_l3_static_only_pct": 59.88,
+    "mean_l3_zero_5gate_pct": 39.97,
+    "mean_l3_react3_5gate_pct": 44.29,
+    "twoway_bootstrap_gap_l1_minus_l3_zero_pp": {
+      "mean": 56.2,
+      "ci95": [
+        39.16,
+        72.69
+      ]
+    },
+    "twoway_bootstrap_silent_failure_pp": {
+      "mean": 19.93,
+      "ci95": [
+        11.73,
+        29.63
+      ]
+    },
+    "split_half_reliability_l3_zero": 0.9434,
+    "l1_vs_l3_spearman_all9": 0.1053,
+    "l1_vs_l3_spearman_strong8": 0.1795,
+    "strongest_open_llm_name": "Llama-3.1-8B-Instruct",
+    "strongest_open_llm_l3_zero_pct": 59.72,
+    "strongest_open_llm_l3_react3_pct": 66.67
+  },
+  "rlvr_grpo_duel_holdout48": {
+    "backbone": "Qwen/Qwen2.5-3B-Instruct",
+    "heldout_loco_cluster": "C1_collision_topology",
+    "kl_reduction_mode": "sum",
+    "lora_rank": 16,
+    "lora_alpha": 16,
+    "base_step0_holdout48_sr_pct": 43.75,
+    "grpo_binary_holdout48_sr_pct": 54.17,
+    "grpo_gate_staged_holdout48_sr_pct": 47.92,
+    "base_step0_seen40_sr_pct": 47.5,
+    "grpo_binary_seen40_sr_pct": 60.0,
+    "grpo_gate_staged_seen40_sr_pct": 50.0,
+    "base_step0_loco_c1_sr_pct": 25.0,
+    "grpo_binary_loco_c1_sr_pct": 25.0,
+    "grpo_gate_staged_loco_c1_sr_pct": 37.5,
+    "delta_binary_vs_base_holdout48_pp": 10.42,
+    "delta_binary_vs_base_seen40_pp": 12.5,
+    "delta_binary_vs_staged_seen40_pp": 10.0
+  }
+}

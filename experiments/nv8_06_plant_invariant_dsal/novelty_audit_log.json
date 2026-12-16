@@ -1,0 +1,260 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-15",
+      "idea_id": "NV8-06",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "NV8-06 Novelty Q1-Q2",
+          "conversation_id": "fe2c9835-2f54-4c32-b52a-ce80a696a420",
+          "model": "inherit",
+          "scope": "Q1_de_embodied + Q2_model_module",
+          "verdict": "YELLOW",
+          "queries": [
+            "Q1_de_embodied: counterfactual action augmentation dynamics shift imitation learning offline demonstrations",
+            "Q1_de_embodied: in-context dynamics adaptation imitation learning state-action history zero-shot",
+            "Q1_de_embodied: time-scaling OR retiming actuator saturation imitation learning trajectory",
+            "Q1_de_embodied: anti-windup OR disturbance observer imitation learning manipulation zero-shot",
+            "Q1_de_embodied: Controller-Limit-Aware OR RESTA retiming imitation learning actuator saturation",
+            "Q2_model_module: robomimic OR robosuite dynamics shift controller stiffness payload imitation learning",
+            "Q2_model_module: action chunking OR diffusion policy dynamics adaptation controller shift gain payload"
+          ]
+        },
+        {
+          "name": "NV8-06 Novelty Q3-Q4",
+          "conversation_id": "83742995-c396-4048-baa1-c6d916709e35",
+          "model": "inherit",
+          "scope": "Q3_headline_paraphrase + Q4_openreview",
+          "verdict": "YELLOW",
+          "queries": [
+            "Q3_headline_paraphrase: zero-shot dynamics adaptation imitation learning action chunking diffusion policy",
+            "Q3_headline_paraphrase: payload stiffness actuator dynamics mismatch behavior cloning action chunking",
+            "Q3_headline_paraphrase: in-context system identification visuomotor imitation learning policy",
+            "Q4_openreview: site:openreview.net action chunking dynamics mismatch adaptation payload disturbance",
+            "Q4_openreview: site:openreview.net ICLR 2027 manipulation dynamics payload actuator stiffness policy",
+            "Q4_openreview: site:openreview.net CoRL 2026 SCOUT dynamics gap action-outcome feedback"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2611.30209",
+          "canonical_id": "arXiv:2611.30209",
+          "title": "RoboAda: Adapting Frozen Robot Policies at Test Time to Physics They Cannot See",
+          "venue": "arXiv 2026-11 (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-23",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "RoboAda is a test-time wrapper using a separate nominal IDM and chunk-level Bayesian hypothesis weighting without preserving demonstration contact residuals or saturation-preserving retiming; PI-DSAL compiles counterfactual inverse-plant synthesis (preserving contact residuals against Contact Windup) and saturation-preserving continuous-time retiming directly into a <2.2M 1-step continuous head with <1ms forward inference. Reproduced directly as steelman_roboada_idm in Stage-0.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.30209"
+        },
+        {
+          "arxiv_id": "2609.36182",
+          "canonical_id": "arXiv:2609.36182",
+          "title": "Test-Time Adaptation of Manipulation Policies Under Actuator Degradation",
+          "venue": "arXiv 2026-09 (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-09-28",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "TeAR requires onboard motor telemetry sensors (temperature, current, voltage) and applies hard-clipped single-step scaling (Eq. 6) without persistent bias, actuator lag, or saturation-preserving retiming; PI-DSAL uses zero telemetry/force sensors (proprioceptive-action history only) and replaces hard clipping with saturation-preserving continuous-time retiming synchronizing gripper timing. Directly ablated as ablation_tear_clip in Stage-0.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.36182"
+        },
+        {
+          "arxiv_id": "2611.00539",
+          "canonical_id": "arXiv:2611.00539",
+          "title": "Faster Imitation by Re-timing Demonstrations Within the Controller Limit",
+          "venue": "arXiv 2026-10 (cs.RO)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Targets faster-than-demonstration time compression under fixed nominal dynamics; PI-DSAL performs continuous-time dilation retiming under degraded/loaded counterfactual plants to prevent saturation clipping while synchronizing gripper transitions.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2611.00539"
+        },
+        {
+          "arxiv_id": "2612.14443",
+          "canonical_id": "arXiv:2612.14443",
+          "title": "Dynamics-Supervised Continuous Action Learning",
+          "venue": "arXiv 2026-12 (cs.RO)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Direct base paradigm (DSAL) assuming fixed nominal plant dynamics; fails under persistent load/stiffness/gain shifts (0%-16.7% SR on Square-PH). PI-DSAL extends DSAL with counterfactual inverse-plant supervision, contact-residual-preserving history conditioning, and saturation-preserving continuous-time retiming.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2612.14443"
+        },
+        {
+          "arxiv_id": "2609.37334",
+          "canonical_id": "arXiv:2609.37334",
+          "title": "Taming VLAs under Robot Execution Errors: Self-Compensation and Stress Testing",
+          "venue": "ICLR 2027 Submission (OpenReview: https://openreview.net/forum?id=nAxw22bhEb)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Requires deployment-time online LoRA gradient backpropagation on heavy VLAs; PI-DSAL is zero-gradient, zero-trial, <2.2M 1-step continuous-time in-context adaptation trained purely from nominal offline demonstrations.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2609.37334"
+        },
+        {
+          "arxiv_id": "2609.36107",
+          "canonical_id": "arXiv:2609.36107",
+          "title": "Scouting the Dynamics Gap: Test-Time Policy Adaptation via Action-Outcome Feedback",
+          "venue": "CoRL 2026 Accepted (OpenReview: https://openreview.net/forum?id=lTaPtGiUUc)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "SCOUT requires multi-dynamics environment rollouts for meta-training plus a coupled forward world model and test-time inner-loop gradient updates; PI-DSAL uses strictly single-domain nominal offline demos with zero multi-dynamics rollouts and zero test-time gradients.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2609.36107"
+        },
+        {
+          "arxiv_id": "2610.09696",
+          "canonical_id": "arXiv:2610.09696",
+          "title": "RoboPace: Contact-Aware Time-Optimal Retiming for Action-Chunk Policies",
+          "venue": "arXiv 2026-10 (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-10-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Online TOPP speed scheduler assuming known nominal robot dynamics; does not identify unknown gain/load/stiffness shifts.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.09696"
+        },
+        {
+          "arxiv_id": "2607.27890",
+          "canonical_id": "arXiv:2607.27890",
+          "title": "Static In, Dynamic Out: Counterfactual Action Augmentation for Moving Object Manipulation",
+          "venue": "arXiv 2026-07 (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-07-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Counterfactual geometric augmentation for moving target objects with external object-pose prediction, orthogonal to robot plant dynamics shifts.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.27890"
+        },
+        {
+          "arxiv_id": "2604.02523",
+          "canonical_id": "arXiv:2604.02523",
+          "title": "Tune to Learn: How Controller Gains Shape Robot Policy Learning",
+          "venue": "arXiv 2026-04 (cs.RO)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Empirical study on choosing fixed controller gains during training; does not address zero-shot adaptation to unseen deployment gain/load shifts.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2604.02523"
+        },
+        {
+          "arxiv_id": "2411.16959",
+          "canonical_id": "arXiv:2411.16959",
+          "title": "RoCoDA: Counterfactual Data Augmentation for Data-Efficient Robot Learning from Demonstrations",
+          "venue": "ICRA 2025",
+          "primary_category": "cs.RO",
+          "published": "2025-05-19",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SE(3) object-pose and distractor counterfactual augmentation; does not model actuator gain/bias/lag or saturation retiming.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2411.16959"
+        },
+        {
+          "arxiv_id": "2606.02280",
+          "canonical_id": "arXiv:2606.02280",
+          "title": "Dynamics Are Learned, Not Told: Semi-Supervised Discovery of Latent Dynamics Geometries For Zero-Shot Policy Adaptation",
+          "venue": "ICML 2026",
+          "primary_category": "cs.RO",
+          "published": "2026-09-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Online multi-dynamics RL in MuJoCo requiring multi-environment rollouts; PI-DSAL trains purely from nominal offline demos.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.02280"
+        },
+        {
+          "arxiv_id": "2602.07322",
+          "canonical_id": "arXiv:2602.07322",
+          "title": "Action-to-Action Flow Matching",
+          "venue": "RSS 2026",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Uses proprioceptive action history to warm-start nominal 1-step flow matching without plant-shift identification or saturation retiming.",
+          "g36_verified": false,
+          "url": "https://www.roboticsproceedings.org/rss22/p209.pdf"
+        },
+        {
+          "arxiv_id": "2506.07339",
+          "canonical_id": "arXiv:2506.07339",
+          "title": "Real-Time Execution of Action Chunking Flow Policies",
+          "venue": "NeurIPS 2025",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Inference-time flow inpainting for asynchronous latency under fixed nominal dynamics.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2506.07339"
+        },
+        {
+          "arxiv_id": "OpenReview:Jv0qc3b9nq",
+          "canonical_id": "OpenReview:Jv0qc3b9nq",
+          "title": "In-Context World Modeling for Robot Control (ICWM)",
+          "venue": "ICLR 2027 Submission #1256 (OpenReview: https://openreview.net/forum?id=Jv0qc3b9nq)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Multi-environment pretrained world model for viewpoint/morphology in-context adaptation; no pure-offline counterfactual inverse-plant or continuous saturation retiming.",
+          "g36_verified": false
+        }
+      ],
+      "queries": [
+        "Q1_de_embodied: counterfactual action augmentation dynamics shift imitation learning offline demonstrations",
+        "Q1_de_embodied: in-context dynamics adaptation imitation learning state-action history zero-shot",
+        "Q1_de_embodied: time-scaling OR retiming actuator saturation imitation learning trajectory",
+        "Q1_de_embodied: anti-windup OR disturbance observer imitation learning manipulation zero-shot",
+        "Q1_de_embodied: Controller-Limit-Aware OR RESTA retiming imitation learning actuator saturation",
+        "Q2_model_module: robomimic OR robosuite dynamics shift controller stiffness payload imitation learning",
+        "Q2_model_module: action chunking OR diffusion policy dynamics adaptation controller shift gain payload",
+        "Q3_headline_paraphrase: zero-shot dynamics adaptation imitation learning action chunking diffusion policy",
+        "Q3_headline_paraphrase: payload stiffness actuator dynamics mismatch behavior cloning action chunking",
+        "Q3_headline_paraphrase: in-context system identification visuomotor imitation learning policy",
+        "Q4_openreview: site:openreview.net action chunking dynamics mismatch adaptation payload disturbance",
+        "Q4_openreview: site:openreview.net ICLR 2027 manipulation dynamics payload actuator stiffness policy",
+        "Q4_openreview: site:openreview.net CoRL 2026 SCOUT dynamics gap action-outcome feedback"
+      ]
+    }
+  ],
+  "idea_id": "NV8-06",
+  "verdict": "YELLOW",
+  "openreview_attribution_clean": true,
+  "queries": [
+    "Q1_de_embodied: counterfactual action augmentation dynamics shift imitation learning offline demonstrations",
+    "Q1_de_embodied: in-context dynamics adaptation imitation learning state-action history zero-shot",
+    "Q1_de_embodied: time-scaling OR retiming actuator saturation imitation learning trajectory",
+    "Q1_de_embodied: anti-windup OR disturbance observer imitation learning manipulation zero-shot",
+    "Q1_de_embodied: Controller-Limit-Aware OR RESTA retiming imitation learning actuator saturation",
+    "Q2_model_module: robomimic OR robosuite dynamics shift controller stiffness payload imitation learning",
+    "Q2_model_module: action chunking OR diffusion policy dynamics adaptation controller shift gain payload",
+    "Q3_headline_paraphrase: zero-shot dynamics adaptation imitation learning action chunking diffusion policy",
+    "Q3_headline_paraphrase: payload stiffness actuator dynamics mismatch behavior cloning action chunking",
+    "Q3_headline_paraphrase: in-context system identification visuomotor imitation learning policy",
+    "Q4_openreview: site:openreview.net action chunking dynamics mismatch adaptation payload disturbance",
+    "Q4_openreview: site:openreview.net ICLR 2027 manipulation dynamics payload actuator stiffness policy",
+    "Q4_openreview: site:openreview.net CoRL 2026 SCOUT dynamics gap action-outcome feedback"
+  ]
+}

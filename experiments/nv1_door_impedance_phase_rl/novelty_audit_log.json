@@ -1,0 +1,164 @@
+{
+  "idea_id": "NV1-56",
+  "stage": "ideation",
+  "date": "2026-12-15",
+  "g36_arxiv_api_verified": true,
+  "g36_verified_count": 14,
+  "prefetched_candidates_file": "experiments/nv1_door_impedance_phase_rl/novelty_prefetched_candidates.json",
+  "searchers": [
+    {
+      "name": "independent_retriever_A_q1_q2",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "all:\"variable impedance\" AND all:\"reinforcement learning\" AND (all:\"action space\" OR all:\"parameterization\" OR all:\"reparameterization\")"},
+        {"category": "Q1_de_embodied", "query": "all:\"variable impedance\" AND all:\"reinforcement learning\" AND (all:\"force limit\" OR all:\"force-bounded\" OR all:\"power\" OR all:\"energy tank\" OR all:\"passivity\")"},
+        {"category": "Q1_de_embodied", "query": "(all:\"force limit\" OR all:\"force-limited\" OR all:\"force-bounded\" OR all:\"contact force\") AND all:\"reinforcement learning\" AND (all:\"impedance\" OR all:\"stiffness\")"},
+        {"category": "Q1_de_embodied", "query": "all:\"bilinear\" AND (all:\"stiffness\" OR all:\"impedance\") AND all:\"reinforcement learning\""},
+        {"category": "Q2_model_module", "query": "all:\"robosuite\" AND all:\"Door\" AND (all:\"friction\" OR all:\"force\" OR all:\"safety\" OR all:\"impedance\" OR all:\"contact\")"},
+        {"category": "Q2_model_module", "query": "all:\"door opening\" AND (all:\"variable impedance\" OR all:\"impedance\") AND all:\"reinforcement learning\""},
+        {"category": "Q2_model_module", "query": "all:\"contact-rich\" AND (all:\"impedance\" OR all:\"compliance\" OR all:\"force\") AND all:\"reinforcement learning\""}
+      ]
+    },
+    {
+      "name": "independent_retriever_B_q3_q4",
+      "queries": [
+        {"category": "Q3_headline_paraphrase", "query": "\"variable impedance\" \"reinforcement learning\" (\"force limit\" OR \"force bound\" OR \"force-bounded\" OR \"contact force\") (2025 OR 2026) arXiv"},
+        {"category": "Q3_headline_paraphrase", "query": "\"power-normalized\" OR \"force-bounded\" \"variable impedance\" reinforcement learning manipulation"},
+        {"category": "Q3_headline_paraphrase", "query": "(\"VICES\" OR \"variable_kp\" OR \"variable stiffness\") \"reinforcement learning\" (\"action space\" OR \"parameterization\" OR \"exploration\") (\"force\" OR \"contact\" OR \"safe\")"},
+        {"category": "Q3_headline_paraphrase", "query": "P-Accept local 57k accepted catalog scan: ICML, RSS, IROS, CoRL, ICRA"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"variable impedance\" (\"force limit\" OR \"contact force\" OR \"safe reinforcement learning\" OR \"passivity\")"},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"ICLR 2027\" (\"variable impedance\" OR \"impedance control\") \"reinforcement learning\""},
+        {"category": "Q4_openreview", "query": "site:openreview.net \"BARS-RL\" OR \"Closed-form Action Projection\" OR \"Constraint-Grounded Reinforcement Learning\""}
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2611.38921",
+      "title": "Closed-form Action Projection for Constrained World Model Planning in Robotics",
+      "date": "2026-11",
+      "venue": "arXiv / OpenReview ICLR 2027 Submission",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "CAP applies post-hoc closed-form coordinate clipping using privileged known F_max on a fixed-gain impedance controller; NV1-56 requires zero privileged F_max, targets variable-kp exploration under 10x unknown articulated hinge friction, and eliminates bilinear K_p * dx heavy-tail exploration collapse via forward isotropic reparameterization."
+    },
+    {
+      "arxiv_id": "2609.13516",
+      "title": "Constraint-Grounded Reinforcement Learning for Variable Impedance Control in Contact-Rich Robotic Insertion",
+      "date": "2026-09",
+      "venue": "arXiv 2026",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "CG-RL conditions policy inputs on explicit privileged F_max and clips a 1D scalar gain on CAD-calibrated insertion primitives; NV1-56 operates without privileged F_max or CAD primitives on 6-DoF articulated door manipulation and structurally decouples multi-axis K_p * dx bilinear exploration."
+    },
+    {
+      "arxiv_id": "2508.19607",
+      "title": "Impedance Primitive-augmented Hierarchical Reinforcement Learning for Sequential Tasks",
+      "date": "2025-08",
+      "venue": "ICRA 2025",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Combines scripted hierarchical affordance primitives with robosuite variable_kp without 10x unknown hinge stiction randomization, hard contact-force overload limits, or bilinear impedance reparameterization."
+    },
+    {
+      "arxiv_id": "1906.08880",
+      "title": "Variable Impedance Control in End-Effector Space: An Action Space for Reinforcement Learning in Contact-Rich Tasks",
+      "date": "2019-06",
+      "venue": "IROS 2019",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Standard VICES (robosuite variable_kp) samples K_p and dx independently, inducing heavy-tail bilinear spring force K_p * dx overload collapse under strict contact force ceilings; serves as our primary steelman baseline."
+    },
+    {
+      "arxiv_id": "2503.00287",
+      "title": "Passivity-Centric Safe Reinforcement Learning for Contact-Rich Robotic Tasks",
+      "date": "2025-03",
+      "venue": "Robotics and Autonomous Systems 2025",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Uses CMDP energy constraints and deployment energy-tank filters for passivity rather than forward action-space bilinear stiffness-displacement decoupling under unknown contact force ceilings."
+    },
+    {
+      "arxiv_id": "2406.13744",
+      "title": "SRL-VIC: A Variable Stiffness-Based Safe Reinforcement Learning for Contact-Rich Robotic Tasks",
+      "date": "2024-06",
+      "venue": "IEEE RA-L 2024",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Relies on a pretrained safety critic and separate recovery policy rather than zero-overhead action-space geometric decoupling."
+    },
+    {
+      "arxiv_id": "2511.16330",
+      "title": "Safe and Optimal Variable Impedance Control via Certified Reinforcement Learning",
+      "date": "2025-11",
+      "venue": "ICRA 2026",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Episodic DMP gain-manifold sampling for Lyapunov stability rather than step-level online RL under hard contact force limits."
+    },
+    {
+      "arxiv_id": "2604.19677",
+      "title": "Learning Hybrid-Control Policies for High-Precision In-Contact Manipulation Under Uncertainty",
+      "date": "2026-04",
+      "venue": "arXiv 2026",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Switches discrete per-axis force vs position modes rather than continuously reparameterizing variable-kp impedance."
+    },
+    {
+      "arxiv_id": "2609.21609",
+      "title": "Potential-Field Action Representation for Reinforcement Learning in Contact-Rich Manipulation",
+      "date": "2026-09",
+      "venue": "arXiv 2026",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Replaces Cartesian/VIC action space with potential-field direction parameters without contact force limits or bilinear exploration analysis."
+    },
+    {
+      "arxiv_id": "2607.21227",
+      "title": "FORGE-plus: Force-Budgeted Recovery for Contact-Rich Assembly with a Frozen LLM Supervisor",
+      "date": "2026-07",
+      "venue": "arXiv 2026",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Reports standard RL failures under strict force ceilings and adds an LLM supervisor for assembly recovery; NV1-56 addresses the root low-level variable-impedance exploration collapse purely within online RL."
+    },
+    {
+      "arxiv_id": "OpenReview:uvjYImnhyr",
+      "title": "BARS-RL: Bimanual Articulated-object manipulation under Resistance with Stabilization",
+      "date": "2026-09",
+      "venue": "ICLR 2027 Submission",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Addresses bimanual base-stabilization curricula without variable_kp impedance or bilinear exploration decoupling."
+    },
+    {
+      "arxiv_id": "2611.19153",
+      "title": "ImpedanceMimic: Learned Impedance as Action Space for Force-Accurate Motion Imitation",
+      "date": "2026-11",
+      "venue": "arXiv / ICLR 2027 Submission",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Physics-based humanoid motion imitation from reference trajectories without hard contact force ceilings."
+    },
+    {
+      "arxiv_id": "1907.07500",
+      "title": "Learning Variable Impedance Control for Contact Sensitive Tasks",
+      "date": "2019-07",
+      "venue": "IEEE RA-L 2020",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Joint-space VIC with impedance regularization rewards without hard contact-force overload limits or bilinear force-isotropic reparameterization."
+    },
+    {
+      "arxiv_id": "2003.00628",
+      "title": "Learning Force Control for Contact-rich Manipulation Tasks with Rigid Position-controlled Robots",
+      "date": "2020-03",
+      "venue": "IEEE RA-L / IROS 2020",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Admittance/parallel force-position control on rigid position-controlled arms rather than variable-kp bilinear decoupling."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW"
+}

@@ -1,0 +1,141 @@
+{
+  "idea_id": "NV4-11",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "slug": "nv4_tangent_cone_safelayer",
+  "method_name": "TC-BP (Moreau Tangent-Cone Projection Backpropagation for Safety-Filtered Online RL)",
+  "target_venues": ["ICML 2027 Main", "RSS 2027", "IROS 2027"],
+  "overall_verdict": "YELLOW",
+  "openreview_attribution_clean": true,
+  "searchers": [
+    {
+      "name": "independent_subagent_route_a_safe_rl_control_a06f8569",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "Safe Reinforcement Learning Action Projection Markgraf Krasowski Gros Althoff TMLR 2026 normal cone"},
+        {"category": "Q1_de_embodied", "query": "Escaping from Zero Gradient Frank-Wolfe Policy Optimization Lin UAI 2021 action constraints"},
+        {"category": "Q2_model_module", "query": "OptLayer BarrierNet Differentiable CBF QP Safety Layer reinforcement learning vanishing gradient"},
+        {"category": "Q2_model_module", "query": "Benchmarking Actor-Critic Deep RL Action Constraints Kasaura RA-L 2023 DPre DOpt"},
+        {"category": "Q3_headline_paraphrase", "query": "safety filter reinforcement learning projection deadlock credit assignment tangent cone"},
+        {"category": "Q4_openreview", "query": "site:openreview.net action projection safe reinforcement learning normal cone continuous action masking"}
+      ]
+    },
+    {
+      "name": "independent_subagent_route_b_ml_constrained_opt_d2d2c0a8",
+      "queries": [
+        {"category": "Q1_de_embodied", "query": "Inverting Gradients Hausknecht Stone ICLR 2016 box constraints polytope reinforcement learning"},
+        {"category": "Q1_de_embodied", "query": "SPIGOT Backpropagating through Structured Argmax Peng ACL 2018 tangent cone projection"},
+        {"category": "Q2_model_module", "query": "Leveraging Analytic Gradients Provably Safe RL Walter Althoff IEEE OJCS 2025 passthrough penalty"},
+        {"category": "Q2_model_module", "query": "Backpropagation through Combinatorial Algorithms Identity with Projection ICLR 2023"},
+        {"category": "Q3_headline_paraphrase", "query": "clipped action policy gradient CAPG Beta policy differentiable projection layer PROF Chen 2021"},
+        {"category": "Q4_openreview", "query": "site:openreview.net acceptance rejection action-constrained RL FlowPG RPO projection vanishing gradient"}
+      ]
+    }
+  ],
+  "closest_papers": [
+    {
+      "arxiv_id": "2509.12833",
+      "title": "Safe Reinforcement Learning using Action Projection: Safeguard the Policy or the Environment?",
+      "venue_year": "TMLR 2026",
+      "domain": "Safety-filtered RL (Pendulum, Quadrotor, Seeker, EMS)",
+      "cited": true,
+      "delta_boundary": "Markgraf et al. formalize SE-RL vs SP-RL normal-cone action aliasing and fix SP-RL via L2 projection penalty / Penalty Critic (introducing penalty bias and extra hyperparameter). TC-BP eliminates penalty bias with strictly zero extra hyperparameters (lambda=0) via Moreau tangent-cone backpropagation, preserving exact first-order KKT fixed points on active boundaries."
+    },
+    {
+      "arxiv_id": "2506.01665",
+      "title": "Leveraging Analytic Gradients in Provably Safe Reinforcement Learning",
+      "venue_year": "IEEE OJCS 2025",
+      "domain": "Differentiable-sim provably safe RL (Pendulum, Quadrotor, EMS)",
+      "cited": true,
+      "delta_boundary": "Walter et al. prove boundary projection Jacobian rank deficiency and test L2 distance penalty or unconstrained Identity passthrough STE. TC-BP strips unsafe normal-cone components via exact dual NNLS projection onto N_C(a_exec), preventing STE outward divergence while eliminating exact-KKT corner deadlock."
+    },
+    {
+      "arxiv_id": "2102.11055",
+      "title": "Escaping from Zero Gradient: Revisiting Action-Constrained Reinforcement Learning via Frank-Wolfe Policy Optimization",
+      "venue_year": "UAI 2021",
+      "domain": "Action-constrained MuJoCo continuous control and resource allocation",
+      "cited": true,
+      "delta_boundary": "Lin et al. avoid projection backpropagation altogether via decoupled state-wise Frank-Wolfe updates (NFWPO). TC-BP operates directly as a drop-in backward pass for standard end-to-end differentiable QP/CBF safety layers in off-policy SAC/TD3."
+    },
+    {
+      "arxiv_id": "2304.08743",
+      "title": "Benchmarking Actor-Critic Deep Reinforcement Learning Algorithms for Robotics Control with Action Constraints",
+      "venue_year": "IEEE RA-L 2023",
+      "domain": "MuJoCo robotics continuous control with coupled kinematic/torque/power action constraints",
+      "cited": true,
+      "delta_boundary": "Kasaura et al. benchmark DPre (SE-RL), DOpt (OptLayer), NFWPO, and radial/penalty variants, providing our exact standard MuJoCo constraint benchmark and steelman baselines; they do not evaluate Moreau tangent-cone backpropagation."
+    },
+    {
+      "arxiv_id": "1511.04143",
+      "title": "Deep Reinforcement Learning in Parameterized Action Space",
+      "venue_year": "ICLR 2016",
+      "domain": "RoboCup 2D soccer parameterized box-constrained actions",
+      "cited": true,
+      "delta_boundary": "Inverting Gradients handles decoupled static 1D box intervals via axis-wise scaling; TC-BP generalizes non-symmetric boundary escape rigorously to coupled state-dependent convex polytopes A(s)u <= b(s) using Moreau orthogonal decomposition."
+    },
+    {
+      "arxiv_id": "1805.04658",
+      "title": "Backpropagating through Structured Argmax using a SPIGOT",
+      "venue_year": "ACL 2018",
+      "domain": "Structured prediction / dependency parsing in NLP",
+      "cited": true,
+      "delta_boundary": "SPIGOT's eta->0+ limit recovers tangent-cone projection for discrete structured argmax supervision; TC-BP establishes its exact KKT fixed-point unbiasedness, multi-constraint corner deadlock elimination, and off-policy Critic coupling for continuous safety-filtered RL."
+    },
+    {
+      "arxiv_id": "2004.00915",
+      "title": "Safe Reinforcement Learning via Projection on a Safe Set: How to Achieve Optimality?",
+      "venue_year": "IFAC 2020",
+      "domain": "Constrained nonlinear / Robust MPC safe RL",
+      "cited": true,
+      "delta_boundary": "Analyzes optimality bias of safe-set projection in Q-learning/MPC; does not propose Moreau tangent-cone custom backward for deep actor-critic QP layers."
+    },
+    {
+      "arxiv_id": "2105.08881",
+      "title": "Enforcing Policy Feasibility Constraints through Differentiable Projection for Energy Optimization",
+      "venue_year": "ACM e-Energy 2021",
+      "domain": "HVAC and power-grid inverter control",
+      "cited": true,
+      "delta_boundary": "PROF adds L2 projection violation penalty; TC-BP avoids reward/loss penalty distortion via exact tangent-cone directional derivative."
+    },
+    {
+      "arxiv_id": "2205.15213",
+      "title": "Backpropagation through Combinatorial Algorithms: Identity with Projection Works",
+      "venue_year": "ICLR 2023",
+      "domain": "Combinatorial linear programming layers in supervised learning",
+      "cited": true,
+      "delta_boundary": "Targets discrete LP argmax in supervised tasks rather than continuous Euclidean QP safety filters in online RL."
+    },
+    {
+      "arxiv_id": "2406.03704",
+      "title": "Excluding the Irrelevant: Focusing Reinforcement Learning through Continuous Action Masking",
+      "venue_year": "NeurIPS 2024",
+      "domain": "2D/3D quadrotor control with zonotope/polytope action constraints",
+      "cited": true,
+      "delta_boundary": "Replaces Euclidean projection with ray/generator action masking requiring interior-point/zonotope representation; TC-BP fixes standard Euclidean CBF-QP safety filters directly."
+    },
+    {
+      "arxiv_id": "2503.12932",
+      "title": "Efficient Action-Constrained Reinforcement Learning via Acceptance-Rejection Method and Augmented MDPs",
+      "venue_year": "ICLR 2025",
+      "domain": "Action-constrained continuous RL (MuJoCo and resource allocation)",
+      "cited": true,
+      "delta_boundary": "Uses rejection sampling + augmented MDP self-loops to avoid QP layers, suffering low acceptance on tight/corner boundary states; TC-BP preserves deterministic hard QP feasibility with zero rejection overhead."
+    },
+    {
+      "arxiv_id": "1709.07643",
+      "title": "OptLayer - Practical Constrained Optimization for Deep Reinforcement Learning in the Real World",
+      "venue_year": "ICRA 2018",
+      "domain": "6-DoF robotic manipulator safe control",
+      "cited": true,
+      "delta_boundary": "Standard differentiable QP layer with exact KKT Jacobian (suffers normal-cone vanishing gradient at active corners)."
+    },
+    {
+      "arxiv_id": "2111.11277",
+      "title": "BarrierNet: A Safety-Guaranteed Layer for Neural Networks",
+      "venue_year": "IEEE T-RO 2023",
+      "domain": "Vision-based safe navigation and autonomous driving with differentiable CBFs",
+      "cited": true,
+      "delta_boundary": "Uses exact KKT implicit differentiation through CBF-QP layers, which zeroes out inward escape gradients in active normal cones."
+    }
+  ],
+  "verdict_rationale": "YELLOW (high-alert): Normal-cone Jacobian rank deficiency is established (Lin UAI 2021, Kasaura RA-L 2023, Walter IEEE OJCS 2025, Markgraf TMLR 2026), and tangent-cone projection connects to SPIGOT (ACL 2018) and 1D Inverting Gradients (ICLR 2016). Proceeding strictly to Gate-0 3D steelman probe with lambda=0 (zero penalty) against SE-RL (DPre), Exact KKT, 3-grid Penalty-SP-RL, and Identity STE."
+}

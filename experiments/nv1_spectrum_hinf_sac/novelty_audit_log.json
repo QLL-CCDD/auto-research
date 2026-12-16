@@ -1,0 +1,108 @@
+{
+  "idea_id": "NV1-14",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "nv1_primary_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "site:openreview.net (\"H-infinity\" OR \"L2-gain\" OR \"robustness level\") \"reinforcement learning\" \"conditioned\" OR \"spectrum\" OR \"online\" 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"conditioned\" \"robust reinforcement learning\" \"disturbance\" OR \"adversarial\" \"test-time\" OR \"online\" adaptation ICML OR ICLR OR NeurIPS OR L4DC 2024 2025 2026"
+        },
+        {
+          "category": "Q2_p_accept_catalog",
+          "query": "P-Accept local 57,750 accepted papers scan (RSS 2026, IROS 2025, ICML 2026): Continuous H-Infinity Dissipation Spectrum Actor-Critic with Online Disturbance-Energy Scheduling"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "Continuous H-infinity attenuation level conditioned soft actor-critic with residual disturbance scheduling"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"Learning H-Infinity\" OR \"DR-SAC\" OR \"Risk-Conditioned\" reinforcement learning"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b_cycle3",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"H-infinity\" \"conditioned policy\" OR \"continuous spectrum\" \"saddle-point\" reinforcement learning 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"L2-gain\" \"dissipation inequality\" \"actor-critic\" \"online scheduling\" OR \"hysteresis\" 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"DR-SAC\" OR \"RARL\" OR \"CRAC\" \"test-time\" robustness level switching reinforcement learning"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "Eliminating nominal waterbed tax in robust RL via disturbance-energy scheduled H-infinity spectrum"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"Non-Linear H-infinity\" OR \"CRAC\" OR \"Risk-Conditioned Reinforcement Learning\" 2024 2025 2026"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2404.14405",
+      "title": "Learning H-Infinity Locomotion Control",
+      "date": "2024-04",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "CoRL 2024 learns a single fixed-gamma H-infinity locomotion policy via adversarial disturbance, incurring a nominal performance waterbed tax; NV1-14 conditions a single lightweight SAC policy over the continuous dissipation spectrum rho in [0, 1] (rho=0 exact nominal optimal) and schedules rho online via baseline-deadzone-calibrated asymmetric hysteresis filtering of dynamics residuals."
+    },
+    {
+      "arxiv_id": "2506.12622",
+      "title": "DR-SAC: Distributionally Robust Soft Actor-Critic for Reinforcement Learning under Uncertainty",
+      "date": "2025-06",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "ICLR 2026 DR-SAC solves offline/fixed-radius KL distributionally robust SAC without online continuous attenuation scheduling or zero-mismatch nominal reversion; NV1-14 targets online adversarial H-infinity saddle-point spectrum with zero waterbed tax at nominal (G27)."
+    },
+    {
+      "arxiv_id": "2605.00667",
+      "title": "Augmented Lagrangian Multiplier Network for State-wise Safety in Reinforcement Learning (ALaM)",
+      "date": "2026-05",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "State-wise constrained RL via KKT Lagrangian multiplier network (blocked NV1-13); orthogonal to H-infinity L2-gain continuous robustness spectrum scheduling."
+    },
+    {
+      "arxiv_id": "2605.06149",
+      "title": "AdaGamma: State-Dependent Discounting for Temporal Adaptation in Reinforcement Learning",
+      "date": "2026-05",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "State-dependent discounting (blocked NV1-17); orthogonal to NV1-14."
+    }
+  ],
+  "p_accept_local_catalog_scan": {
+    "RSS_2026_top1": {
+      "sim": 0.1799,
+      "title": "Event-Driven Sleep-Wake Scheduling for Heterogeneous Robots under LTL Constraints"
+    },
+    "IROS_2025_top1": {
+      "sim": 0.1762,
+      "title": "meSch: Multi-Agent Energy-Aware Scheduling for Task Persistence"
+    },
+    "ICML_2026_top1": {
+      "sim": 0.3774,
+      "title": "Refined Analysis of Entropy-Regularized Actor-Critic"
+    }
+  },
+  "openreview_attribution_clean": true,
+  "verdict": "GREEN",
+  "verdict_rationale": "Two independent unshared retrievers (32 isolated queries + primary Q1-Q4 + local 57,750-paper P-Accept scan across RSS/IROS/ICML, RSS/IROS top-1 sim < 0.18) found zero 1:1 collision for continuous H-infinity dissipation spectrum SAC paired with nominal-deadzone-calibrated asymmetric hysteresis residual scheduling. Explicitly cites CoRL'24 Learning H-Infinity (2404.14405), ICLR'26 DR-SAC (2506.12622), and AAAI'24 Risk-Conditioned RL, and directly benchmarks against Fixed-Hinf-RARL, DR-SAC, 3-LR Nominal-SAC, and the strongest Veto-1 steelman (2-Policy HardSwitch)."
+}

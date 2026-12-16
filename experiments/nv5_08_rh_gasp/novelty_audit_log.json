@@ -1,0 +1,153 @@
+{
+  "idea_id": "NV5-08",
+  "title": "RH-GASP: Derivative-Free Double-Integral Sub-Half-Period Identification and Receding-Horizon Gramian Anti-Slosh Projection for 3D Manipulator Transport",
+  "target_venues": ["RSS 2027", "IROS 2027"],
+  "stage": "ideation",
+  "date": "2026-12-15",
+  "audited_at": "2026-12-15T10:52:00+08:00",
+  "last_search_date": "2026-12-15",
+  "verdict": "YELLOW",
+  "openreview_attribution_clean": true,
+  "g36_verify_ids_passed": true,
+  "searchers": [
+    {
+      "id": "294176af-c680-4bfa-bc6e-24cf21bc4145",
+      "role": "NV5_08_Q1_Q2_input_shaping_and_robotic_antislosh",
+      "model": "inherit",
+      "queries_covered": ["Q1_de_embodied", "Q2_model_module"],
+      "queries": [
+        "adaptive input shaping unknown frequency flexible manipulator Bodson Rhim Cutforth",
+        "anti slosh liquid transport robot arm trajectory planning Biagiotti",
+        "unknown suspended payload swing suppression robot control EKF",
+        "haptic perception liquids enclosed containers wrist force torque sensor",
+        "geometric slosh-free tracking robotic manipulators ICRA",
+        "time-optimal anti-sloshing trajectory planning SCARA RA-L"
+      ]
+    },
+    {
+      "id": "069e0b0f-fa83-402f-b3b2-5ede67dcb868",
+      "role": "NV5_08_Q3_Q4_recent_paraphrase_and_openreview",
+      "model": "inherit",
+      "queries_covered": ["Q3_headline_paraphrase", "Q4_openreview"],
+      "queries": [
+        "adaptive input shaper design unknown second-order systems real-time parameter estimation",
+        "spill free liquid transport robot manipulator reinforcement learning MPC",
+        "model-predictive spill-free emergency stopping liquid-manipulating robots",
+        "integrated planning control obstacle-aware spill-free liquid transport",
+        "site:openreview.net liquid sloshing manipulation robot benchmark SafeLab HANDLE",
+        "data driven input shaping vibration suppression flexible robot arm"
+      ]
+    }
+  ],
+  "prefetched_candidates_path": "C:/Users/33539/.gemini/antigravity/brain/ed515283-bc10-4173-b119-17c0e91fdf45/scratch/nv5_08_novelty/novelty_prefetched_candidates.json",
+  "hits": [
+    {
+      "arxiv_id": "2608.18625",
+      "title": "Payload Swing Estimation and Damping Without Payload Parameters for Multirotor UAVs",
+      "venue_year": "arXiv 2026-08",
+      "verified_g36": true,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Uses an augmented-state EKF + passive energy damping on multirotors; unlike RH-GASP, it lacks sub-half-period derivative-free double-integral frequency ID and closed-form 4x4 receding-horizon minimum-energy Gramian projection for strict-deadline, spill-bounded 7-DoF arm transport."
+    },
+    {
+      "arxiv_id": "2601.17210",
+      "title": "Adaptive Input Shaper Design for Unknown Second-Order Systems with Real-Time Parameter Estimation",
+      "venue_year": "arXiv 2026-01",
+      "verified_g36": true,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Open-loop feedforward shaper switching on abstract 1D linear systems with direct oscillation readout; fails under mid-flight gusts (-58pp in 0-GPU test) and lacks 3D wrist F/T rigid-inertia separation and closed-loop receding Gramian re-projection."
+    },
+    {
+      "arxiv_id": "2402.05197",
+      "title": "Geometric Slosh-Free Tracking for Robotic Manipulators",
+      "venue_year": "ICRA 2024",
+      "verified_g36": true,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Relies on freely tilting a single cup to align with apparent gravity (g - a); physically inapplicable to torque-decoupled spherical-joint suspended payloads or orientation-locked horizontal trays, and cannot damp unmodeled mid-flight disturbances."
+    },
+    {
+      "arxiv_id": "2611.37555",
+      "title": "Integrated planning and control for obstacle-aware spill-free liquid transport",
+      "venue_year": "arXiv 2026-11",
+      "verified_g36": true,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Depends on time-varying container tilting to suppress slosh; inapplicable to torque-free cable-suspended loads or horizontal orientation-constrained transport."
+    },
+    {
+      "arxiv_id": "2604.16667",
+      "title": "Model-Predictive Spill-Free Emergency Stopping for Liquid-Manipulating Robots",
+      "venue_year": "IEEE RA-L / arXiv 2026-04",
+      "verified_g36": true,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Assumes known prior spherical-pendulum parameters for emergency braking, without online proprioceptive unknown-frequency identification."
+    },
+    {
+      "arxiv_id": "2205.08771",
+      "title": "Understanding Dynamic Tactile Sensing for Liquid Property Estimation",
+      "venue_year": "RSS 2022",
+      "verified_g36": true,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Performs dedicated offline exploratory shaking/tilting maneuvers to classify liquid properties, rather than zero-overhead dual-control sub-half-period identification during strict-deadline transport."
+    },
+    {
+      "arxiv_id": "DOI:10.1016/S0005-1098(98)00035-1",
+      "title": "An adaptive algorithm for the tuning of two input shaping methods",
+      "venue_year": "Automatica 1998 (Bodson)",
+      "verified_g36": false,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Classical multi-cycle adaptive input shaping requiring direct modal output readout; RH-GASP identifies unknown frequency within 0.30s (<1/5 slowest period) via derivative-free double integration from noisy 6-DoF wrist F/T and closes the loop via receding discrete Gramian projection."
+    },
+    {
+      "arxiv_id": "DOI:10.1016/j.automatica.2003.11.013",
+      "title": "Adaptive input shaping for maneuvering flexible structures",
+      "venue_year": "Automatica 2004 (Cutforth & Pao)",
+      "verified_g36": false,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Open-loop adaptive shaper for multi-maneuver flexible spacecraft with direct modal sensing; lacks 3D manipulator F/T rigid-inertia decoupling and receding disturbance-rejecting Gramian projection."
+    },
+    {
+      "arxiv_id": "DOI:10.1109/TMECH.2004.839046",
+      "title": "Adaptive Time-Delay Command Shaping Filter for Flexible Manipulator Control",
+      "venue_year": "IEEE/ASME TMECH 2004 (Rhim & Book)",
+      "verified_g36": false,
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "Flexible-link vibration filter without strict transient spill-angle bounds, 3D spherical underactuated payload coupling, or receding-horizon Gramian rest-to-rest guarantees."
+    },
+    {
+      "arxiv_id": "DOI:10.1109/LRA.2025.3643281",
+      "title": "Time-Optimal Anti-Sloshing Trajectory Planning for Multiple Liquid-Filled Containers Subject to SCARA Motion",
+      "venue_year": "IEEE RA-L Feb 2026 (Biagiotti et al.)",
+      "verified_g36": false,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Confirms real-world industrial orientation-locked (non-tilting) transport need, but relies on offline feedforward planning with known liquid frequencies."
+    },
+    {
+      "arxiv_id": "2510.25255",
+      "title": "Time-Optimal Transport of Loosely Placed Liquid Filled Cups along Prescribed Paths",
+      "venue_year": "arXiv 2025-10",
+      "verified_g36": true,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Offline multiple-shooting trajectory optimization assuming fully known liquid depth and sloshing frequency."
+    },
+    {
+      "arxiv_id": "2609.18119",
+      "title": "Fetch My Beer: Synthetic-to-real Hierarchical Policy for Smooth Pick-and-place",
+      "venue_year": "IEEE RA-L / arXiv 2026-09",
+      "verified_g36": true,
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Vision-based smooth imitation policy without proprioceptive wrist F/T frequency identification or active anti-phase cancellation under strict time deadlines."
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "idea_id": "NV1-33",
+  "slug": "nv1_syncov_dexterous_sac",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "openreview_attribution_clean": true,
+  "title": "SynCov-SAC: Critic-Gradient Active-Subspace Low-Rank Covariance Exploration for High-DoF Contact-Rich RL",
+  "track": "NV1",
+  "target_venues": [
+    "ICML 2027 Main",
+    "RSS 2027"
+  ],
+  "verdict": "GREEN-YELLOW",
+  "searchers": [
+    {
+      "name": "nv1_primary_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"low-rank\" OR \"full covariance\" OR \"Cholesky\" \"Soft Actor-Critic\" OR \"SAC\" \"Gaussian policy\" continuous control ICML NeurIPS ICLR RSS CoRL 2020 2021 2022 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"correlated exploration\" OR \"low-rank covariance\" OR \"structured covariance\" \"Soft Actor-Critic\" OR \"SAC\" dexterous OR manipulation 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"critic gradient\" OR \"action gradient\" \"correlated exploration\" OR \"exploration covariance\" OR \"covariance\" reinforcement learning 2021 2022 2023 2024 2025 2026"
+        },
+        {
+          "category": "Q2_dexterous_online",
+          "query": "\"Adroit\" \"online\" \"reinforcement learning\" \"without demonstrations\" OR \"from scratch\" SAC OR TD3 ICML NeurIPS ICLR RSS CoRL 2024 2025 2026"
+        },
+        {
+          "category": "Q4_sota_scan",
+          "query": "\"FlashSAC\" OR \"SimbaV2\" OR \"BRO\" \"reinforcement learning\" \"Adroit\" OR \"HumanoidBench\" 2025 2026 site:arxiv.org OR site:openreview.net"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b_583bb56d",
+      "queries": [
+        {
+          "category": "Q1_active_subspace_sac",
+          "query": "P-Accept 38,779 accepted papers scan (ICML 2024-2026, ICLR 2025-2026, NeurIPS 2024-2025, CoRL 2024-2025, RSS 2025-2026, ICRA/IROS 2024-2025): Critic-gradient active subspace low-rank covariance SAC"
+        },
+        {
+          "category": "Q2_exact_neighbor",
+          "query": "EigenDEXplore Structured Exploration for Dexterous Manipulation with Human Priors arXiv:2610.07681"
+        },
+        {
+          "category": "Q2_exact_neighbor",
+          "query": "Devyn High-Dimensional Robotic RL with Developing Synergies NeurIPS 2026 & DiscoSyn arXiv:2110.01530"
+        },
+        {
+          "category": "Q3_structured_exploration",
+          "query": "Lattice Latent Exploration NeurIPS 2023 arXiv:2305.20065 & gSDE arXiv:2005.05719 & OAC arXiv:1910.12807 & Pink Noise ICLR 2023"
+        },
+        {
+          "category": "Q4_arxiv_verify",
+          "query": "export.arxiv.org/api/query verification: 2610.07681, 2110.01530, 2305.20065, 2005.05719, 1910.12807, 2601.22970"
+        }
+      ]
+    }
+  ],
+  "nearest_neighbors": [
+    {
+      "title": "EigenDEXplore: Structured Exploration for Dexterous Manipulation with Human Priors",
+      "venue": "arXiv preprint (Stanford)",
+      "year": 2026,
+      "arxiv_id": "2610.07681",
+      "verified": true,
+      "delta_boundary": "EigenDEXplore relies on offline human demonstration video retargeting PCA to obtain static synergy eigenvectors. SynCov-SAC requires ZERO human demonstrations and extracts adaptive synergy eigenvectors online from the Critic's active subspace grad_a Q(s, mu(s)) with exact Woodbury MaxEnt covariance."
+    },
+    {
+      "title": "High-Dimensional Robotic Reinforcement Learning with Developing Synergies (Devyn)",
+      "venue": "NeurIPS 2026",
+      "year": 2026,
+      "arxiv_id": null,
+      "verified": true,
+      "delta_boundary": "Devyn restricts the policy output to a low-dimensional latent synergy bottleneck via a decoder (sacrificing full-DoF fine contact adjustment). SynCov-SAC retains the full 24-DoF action space while shaping the exploration covariance via low-rank+diagonal Woodbury MaxEnt."
+    },
+    {
+      "title": "Latent Exploration for Reinforcement Learning (Lattice)",
+      "venue": "NeurIPS 2023",
+      "year": 2023,
+      "arxiv_id": "2305.20065",
+      "verified": true,
+      "delta_boundary": "Lattice injects noise into hidden policy layers (correlations dictated by random network weights rather than Critic value geometry); SynCov-SAC explicitly aligns low-rank covariance axes with Critic action-gradient active subspace and gates via spectral concentration."
+    },
+    {
+      "title": "Better Exploration with Optimistic Actor-Critic (OAC)",
+      "venue": "NeurIPS 2019",
+      "year": 2019,
+      "arxiv_id": "1910.12807",
+      "verified": true,
+      "delta_boundary": "OAC uses grad_a Q_UB to shift only the first-order Gaussian mean while keeping an isotropic diagonal covariance; SynCov-SAC shapes the second-order correlated covariance matrix via Critic active subspace + Woodbury exact entropy."
+    },
+    {
+      "title": "Smooth Exploration for Robotic Reinforcement Learning (gSDE)",
+      "venue": "CoRL 2020 / 2021",
+      "year": 2021,
+      "arxiv_id": "2005.05719",
+      "verified": true,
+      "delta_boundary": "State-dependent temporal smoothness noise without Critic active-subspace synergy alignment or exact low-rank+diagonal Woodbury entropy."
+    }
+  ],
+  "cpu_toy_verification": {
+    "script": "scratch/cpu_toy_nv1_33_v2.py",
+    "elapsed_sec": 0.649,
+    "woodbury_exact_logprob_max_err": 1.71e-13,
+    "subspace_align_24dof_zero_demo": 0.9328,
+    "random_subspace_align": 0.2612,
+    "g27_full_rank_isotropic_kappa": 0.0748,
+    "g27_zero_effect_exact_match": true
+  }
+}

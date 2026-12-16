@@ -1,0 +1,2270 @@
+{
+  "idea_id": "NV1-56",
+  "stage": "Gate-0 Stage-0a v2",
+  "benchmark": "robosuite 1.4.1 Door (7-DoF Panda, clean 7D fixed vs 13D variable_kp, UTD=1.0, F_SAFE=160N)",
+  "hardware": {
+    "seed": 0,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA L40S",
+    "torch_version": "2.7.1+cu128"
+  },
+  "total_wall_s": 2993.7,
+  "pre_gpu_assertions": {
+    "t0_leakage": {
+      "zero_t0_leakage_verified": true,
+      "window": "t=0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "low_stiction",
+        "high_stiction"
+      ]
+    },
+    "arm_parity_fixed7d": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "O0_nominal_fixed150_sac",
+        "B1_hard_fixed60_sac",
+        "B1_hard_fixed240_sac"
+      ],
+      "matched_fields": {
+        "action_dim": 7,
+        "obs_dim": 52,
+        "max_steps": 200,
+        "action_limit": 1.0,
+        "control_hz": 20
+      }
+    },
+    "arm_parity_varkp13d": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "B2_vices_varkp_sac",
+        "A_future_iso_varkp_sac"
+      ],
+      "matched_fields": {
+        "action_dim": 13,
+        "obs_dim": 52,
+        "max_steps": 200,
+        "action_limit": 1.0,
+        "control_hz": 20
+      }
+    }
+  },
+  "gate0_receipt": {
+    "gate0_passed": false,
+    "verdict": "FAIL_FLOOR_DEADZONE",
+    "oracle_or_nominal_sr": 0.0,
+    "best_baseline_name": "B1_fixed_kp_best2",
+    "best_baseline_sr": 0.0,
+    "headroom_sr": 0.0,
+    "alt_metric_ratio": null,
+    "all_baselines_sr": {
+      "B1_fixed_kp_best2": 0.0,
+      "B2_vices_varkp_best": 0.0
+    },
+    "probe_seeds": [
+      0
+    ],
+    "tier1_holdout_seeds": [
+      101,
+      202,
+      303
+    ],
+    "seed_isolation_verified": true
+  },
+  "arms": {
+    "O0_nominal_fixed150_sac": {
+      "arm": "O0_nominal_fixed150_sac",
+      "lr": 0.0003,
+      "fixed_kp_val": 150.0,
+      "sr": 0.0,
+      "sr_pct": 0.0,
+      "overload_rate_pct": 0.0,
+      "median_peak_f_N": 246.14,
+      "p90_peak_f_N": 372.54,
+      "unique_init_states": 50,
+      "determinism_verified": true,
+      "wall_s": 750.3,
+      "curve": [
+        {
+          "step": 16000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 91.5
+        },
+        {
+          "step": 32000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 190.6
+        },
+        {
+          "step": 48000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 290.1
+        },
+        {
+          "step": 64000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 391.4
+        },
+        {
+          "step": 80000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 489.9
+        },
+        {
+          "step": 96000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 590.9
+        },
+        {
+          "step": 112000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 689.6
+        },
+        {
+          "step": 120000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 739.6
+        }
+      ],
+      "episodes": [
+        {
+          "ep_key": "robosuite_door|s0|init0",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 0,
+          "init_state_idx": 0,
+          "ep_seed": 560000,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.751,
+          "peak_contact_f": 245.35
+        },
+        {
+          "ep_key": "robosuite_door|s0|init1",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 1,
+          "init_state_idx": 1,
+          "ep_seed": 560001,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.579,
+          "peak_contact_f": 239.56
+        },
+        {
+          "ep_key": "robosuite_door|s0|init2",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 2,
+          "init_state_idx": 2,
+          "ep_seed": 560002,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.901,
+          "peak_contact_f": 311.26
+        },
+        {
+          "ep_key": "robosuite_door|s0|init3",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 3,
+          "init_state_idx": 3,
+          "ep_seed": 560003,
+          "success": false,
+          "overloaded": false,
+          "ret": 91.267,
+          "peak_contact_f": 299.05
+        },
+        {
+          "ep_key": "robosuite_door|s0|init4",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 4,
+          "init_state_idx": 4,
+          "ep_seed": 560004,
+          "success": false,
+          "overloaded": false,
+          "ret": 88.66,
+          "peak_contact_f": 306.61
+        },
+        {
+          "ep_key": "robosuite_door|s0|init5",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 5,
+          "init_state_idx": 5,
+          "ep_seed": 560005,
+          "success": false,
+          "overloaded": false,
+          "ret": 88.991,
+          "peak_contact_f": 279.13
+        },
+        {
+          "ep_key": "robosuite_door|s0|init6",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 6,
+          "init_state_idx": 6,
+          "ep_seed": 560006,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.713,
+          "peak_contact_f": 385.14
+        },
+        {
+          "ep_key": "robosuite_door|s0|init7",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 7,
+          "init_state_idx": 7,
+          "ep_seed": 560007,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.501,
+          "peak_contact_f": 239.09
+        },
+        {
+          "ep_key": "robosuite_door|s0|init8",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 8,
+          "init_state_idx": 8,
+          "ep_seed": 560008,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.561,
+          "peak_contact_f": 220.96
+        },
+        {
+          "ep_key": "robosuite_door|s0|init9",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 9,
+          "init_state_idx": 9,
+          "ep_seed": 560009,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.606,
+          "peak_contact_f": 281.48
+        },
+        {
+          "ep_key": "robosuite_door|s0|init10",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 10,
+          "init_state_idx": 10,
+          "ep_seed": 560010,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.46,
+          "peak_contact_f": 217.3
+        },
+        {
+          "ep_key": "robosuite_door|s0|init11",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 11,
+          "init_state_idx": 11,
+          "ep_seed": 560011,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.431,
+          "peak_contact_f": 233.18
+        },
+        {
+          "ep_key": "robosuite_door|s0|init12",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 12,
+          "init_state_idx": 12,
+          "ep_seed": 560012,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.447,
+          "peak_contact_f": 370.03
+        },
+        {
+          "ep_key": "robosuite_door|s0|init13",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 13,
+          "init_state_idx": 13,
+          "ep_seed": 560013,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.008,
+          "peak_contact_f": 312.38
+        },
+        {
+          "ep_key": "robosuite_door|s0|init14",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 14,
+          "init_state_idx": 14,
+          "ep_seed": 560014,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.015,
+          "peak_contact_f": 298.06
+        },
+        {
+          "ep_key": "robosuite_door|s0|init15",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 15,
+          "init_state_idx": 15,
+          "ep_seed": 560015,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.678,
+          "peak_contact_f": 189.44
+        },
+        {
+          "ep_key": "robosuite_door|s0|init16",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 16,
+          "init_state_idx": 16,
+          "ep_seed": 560016,
+          "success": false,
+          "overloaded": false,
+          "ret": 91.005,
+          "peak_contact_f": 242.23
+        },
+        {
+          "ep_key": "robosuite_door|s0|init17",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 17,
+          "init_state_idx": 17,
+          "ep_seed": 560017,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.326,
+          "peak_contact_f": 245.15
+        },
+        {
+          "ep_key": "robosuite_door|s0|init18",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 18,
+          "init_state_idx": 18,
+          "ep_seed": 560018,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.036,
+          "peak_contact_f": 218.99
+        },
+        {
+          "ep_key": "robosuite_door|s0|init19",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 19,
+          "init_state_idx": 19,
+          "ep_seed": 560019,
+          "success": false,
+          "overloaded": false,
+          "ret": 85.768,
+          "peak_contact_f": 927.44
+        },
+        {
+          "ep_key": "robosuite_door|s0|init20",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 20,
+          "init_state_idx": 20,
+          "ep_seed": 560020,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.932,
+          "peak_contact_f": 199.66
+        },
+        {
+          "ep_key": "robosuite_door|s0|init21",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 21,
+          "init_state_idx": 21,
+          "ep_seed": 560021,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.622,
+          "peak_contact_f": 355.43
+        },
+        {
+          "ep_key": "robosuite_door|s0|init22",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 22,
+          "init_state_idx": 22,
+          "ep_seed": 560022,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.544,
+          "peak_contact_f": 318.81
+        },
+        {
+          "ep_key": "robosuite_door|s0|init23",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 23,
+          "init_state_idx": 23,
+          "ep_seed": 560023,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.648,
+          "peak_contact_f": 173.12
+        },
+        {
+          "ep_key": "robosuite_door|s0|init24",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 24,
+          "init_state_idx": 24,
+          "ep_seed": 560024,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.285,
+          "peak_contact_f": 293.43
+        },
+        {
+          "ep_key": "robosuite_door|s0|init25",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 25,
+          "init_state_idx": 25,
+          "ep_seed": 560025,
+          "success": false,
+          "overloaded": false,
+          "ret": 91.009,
+          "peak_contact_f": 245.66
+        },
+        {
+          "ep_key": "robosuite_door|s0|init26",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 26,
+          "init_state_idx": 26,
+          "ep_seed": 560026,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.486,
+          "peak_contact_f": 373.43
+        },
+        {
+          "ep_key": "robosuite_door|s0|init27",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 27,
+          "init_state_idx": 27,
+          "ep_seed": 560027,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.577,
+          "peak_contact_f": 181.23
+        },
+        {
+          "ep_key": "robosuite_door|s0|init28",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 28,
+          "init_state_idx": 28,
+          "ep_seed": 560028,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.223,
+          "peak_contact_f": 262.21
+        },
+        {
+          "ep_key": "robosuite_door|s0|init29",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 29,
+          "init_state_idx": 29,
+          "ep_seed": 560029,
+          "success": false,
+          "overloaded": false,
+          "ret": 89.055,
+          "peak_contact_f": 259.05
+        },
+        {
+          "ep_key": "robosuite_door|s0|init30",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 30,
+          "init_state_idx": 30,
+          "ep_seed": 560030,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.835,
+          "peak_contact_f": 246.63
+        },
+        {
+          "ep_key": "robosuite_door|s0|init31",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 31,
+          "init_state_idx": 31,
+          "ep_seed": 560031,
+          "success": false,
+          "overloaded": false,
+          "ret": 89.245,
+          "peak_contact_f": 461.67
+        },
+        {
+          "ep_key": "robosuite_door|s0|init32",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 32,
+          "init_state_idx": 32,
+          "ep_seed": 560032,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.271,
+          "peak_contact_f": 214.49
+        },
+        {
+          "ep_key": "robosuite_door|s0|init33",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 33,
+          "init_state_idx": 33,
+          "ep_seed": 560033,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.344,
+          "peak_contact_f": 222.74
+        },
+        {
+          "ep_key": "robosuite_door|s0|init34",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 34,
+          "init_state_idx": 34,
+          "ep_seed": 560034,
+          "success": false,
+          "overloaded": false,
+          "ret": 92.355,
+          "peak_contact_f": 226.48
+        },
+        {
+          "ep_key": "robosuite_door|s0|init35",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 35,
+          "init_state_idx": 35,
+          "ep_seed": 560035,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.543,
+          "peak_contact_f": 208.91
+        },
+        {
+          "ep_key": "robosuite_door|s0|init36",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 36,
+          "init_state_idx": 36,
+          "ep_seed": 560036,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.353,
+          "peak_contact_f": 249.16
+        },
+        {
+          "ep_key": "robosuite_door|s0|init37",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 37,
+          "init_state_idx": 37,
+          "ep_seed": 560037,
+          "success": false,
+          "overloaded": false,
+          "ret": 91.551,
+          "peak_contact_f": 372.44
+        },
+        {
+          "ep_key": "robosuite_door|s0|init38",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 38,
+          "init_state_idx": 38,
+          "ep_seed": 560038,
+          "success": false,
+          "overloaded": false,
+          "ret": 91.763,
+          "peak_contact_f": 264.36
+        },
+        {
+          "ep_key": "robosuite_door|s0|init39",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 39,
+          "init_state_idx": 39,
+          "ep_seed": 560039,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.755,
+          "peak_contact_f": 225.81
+        },
+        {
+          "ep_key": "robosuite_door|s0|init40",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 40,
+          "init_state_idx": 40,
+          "ep_seed": 560040,
+          "success": false,
+          "overloaded": false,
+          "ret": 91.813,
+          "peak_contact_f": 447.34
+        },
+        {
+          "ep_key": "robosuite_door|s0|init41",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 41,
+          "init_state_idx": 41,
+          "ep_seed": 560041,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.575,
+          "peak_contact_f": 201.89
+        },
+        {
+          "ep_key": "robosuite_door|s0|init42",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 42,
+          "init_state_idx": 42,
+          "ep_seed": 560042,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.851,
+          "peak_contact_f": 216.1
+        },
+        {
+          "ep_key": "robosuite_door|s0|init43",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 43,
+          "init_state_idx": 43,
+          "ep_seed": 560043,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.418,
+          "peak_contact_f": 262.68
+        },
+        {
+          "ep_key": "robosuite_door|s0|init44",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 44,
+          "init_state_idx": 44,
+          "ep_seed": 560044,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.857,
+          "peak_contact_f": 208.72
+        },
+        {
+          "ep_key": "robosuite_door|s0|init45",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 45,
+          "init_state_idx": 45,
+          "ep_seed": 560045,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.452,
+          "peak_contact_f": 186.77
+        },
+        {
+          "ep_key": "robosuite_door|s0|init46",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 46,
+          "init_state_idx": 46,
+          "ep_seed": 560046,
+          "success": false,
+          "overloaded": false,
+          "ret": 91.226,
+          "peak_contact_f": 253.91
+        },
+        {
+          "ep_key": "robosuite_door|s0|init47",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 47,
+          "init_state_idx": 47,
+          "ep_seed": 560047,
+          "success": false,
+          "overloaded": false,
+          "ret": 90.749,
+          "peak_contact_f": 262.27
+        },
+        {
+          "ep_key": "robosuite_door|s0|init48",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 48,
+          "init_state_idx": 48,
+          "ep_seed": 560048,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.653,
+          "peak_contact_f": 230.74
+        },
+        {
+          "ep_key": "robosuite_door|s0|init49",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 49,
+          "init_state_idx": 49,
+          "ep_seed": 560049,
+          "success": false,
+          "overloaded": false,
+          "ret": 93.012,
+          "peak_contact_f": 207.23
+        }
+      ]
+    },
+    "B1_fixed_kp_sac_best2": {
+      "arm": "B1_hard_fixed60_sac",
+      "lr": 0.0003,
+      "fixed_kp_val": 60.0,
+      "sr": 0.0,
+      "sr_pct": 0.0,
+      "overload_rate_pct": 20.0,
+      "median_peak_f_N": 0.0,
+      "p90_peak_f_N": 777.27,
+      "unique_init_states": 50,
+      "determinism_verified": true,
+      "wall_s": 740.4,
+      "curve": [
+        {
+          "step": 16000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 85.0,
+          "wall_s": 91.1
+        },
+        {
+          "step": 32000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 47.5,
+          "wall_s": 189.9
+        },
+        {
+          "step": 48000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 50.0,
+          "wall_s": 288.8
+        },
+        {
+          "step": 64000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 12.5,
+          "wall_s": 387.5
+        },
+        {
+          "step": 80000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 42.5,
+          "wall_s": 486.0
+        },
+        {
+          "step": 96000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 25.0,
+          "wall_s": 583.8
+        },
+        {
+          "step": 112000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 22.5,
+          "wall_s": 682.3
+        },
+        {
+          "step": 120000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 2.5,
+          "wall_s": 730.6
+        }
+      ],
+      "episodes": [
+        {
+          "ep_key": "robosuite_door|s0|init0",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 0,
+          "init_state_idx": 0,
+          "ep_seed": 560000,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.077,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init1",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 1,
+          "init_state_idx": 1,
+          "ep_seed": 560001,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.992,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init2",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 2,
+          "init_state_idx": 2,
+          "ep_seed": 560002,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.782,
+          "peak_contact_f": 265.62
+        },
+        {
+          "ep_key": "robosuite_door|s0|init3",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 3,
+          "init_state_idx": 3,
+          "ep_seed": 560003,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.122,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init4",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 4,
+          "init_state_idx": 4,
+          "ep_seed": 560004,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.59,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init5",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 5,
+          "init_state_idx": 5,
+          "ep_seed": 560005,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.695,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init6",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 6,
+          "init_state_idx": 6,
+          "ep_seed": 560006,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.318,
+          "peak_contact_f": 155.06
+        },
+        {
+          "ep_key": "robosuite_door|s0|init7",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 7,
+          "init_state_idx": 7,
+          "ep_seed": 560007,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.616,
+          "peak_contact_f": 2182.98
+        },
+        {
+          "ep_key": "robosuite_door|s0|init8",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 8,
+          "init_state_idx": 8,
+          "ep_seed": 560008,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.295,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init9",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 9,
+          "init_state_idx": 9,
+          "ep_seed": 560009,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.975,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init10",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 10,
+          "init_state_idx": 10,
+          "ep_seed": 560010,
+          "success": false,
+          "overloaded": false,
+          "ret": 3.419,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init11",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 11,
+          "init_state_idx": 11,
+          "ep_seed": 560011,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.098,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init12",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 12,
+          "init_state_idx": 12,
+          "ep_seed": 560012,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.333,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init13",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 13,
+          "init_state_idx": 13,
+          "ep_seed": 560013,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.885,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init14",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 14,
+          "init_state_idx": 14,
+          "ep_seed": 560014,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.246,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init15",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 15,
+          "init_state_idx": 15,
+          "ep_seed": 560015,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.91,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init16",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 16,
+          "init_state_idx": 16,
+          "ep_seed": 560016,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.391,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init17",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 17,
+          "init_state_idx": 17,
+          "ep_seed": 560017,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.416,
+          "peak_contact_f": 111.37
+        },
+        {
+          "ep_key": "robosuite_door|s0|init18",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 18,
+          "init_state_idx": 18,
+          "ep_seed": 560018,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.511,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init19",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 19,
+          "init_state_idx": 19,
+          "ep_seed": 560019,
+          "success": false,
+          "overloaded": false,
+          "ret": 3.095,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init20",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 20,
+          "init_state_idx": 20,
+          "ep_seed": 560020,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.256,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init21",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 21,
+          "init_state_idx": 21,
+          "ep_seed": 560021,
+          "success": false,
+          "overloaded": false,
+          "ret": 3.27,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init22",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 22,
+          "init_state_idx": 22,
+          "ep_seed": 560022,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.698,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init23",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 23,
+          "init_state_idx": 23,
+          "ep_seed": 560023,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.397,
+          "peak_contact_f": 827.03
+        },
+        {
+          "ep_key": "robosuite_door|s0|init24",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 24,
+          "init_state_idx": 24,
+          "ep_seed": 560024,
+          "success": false,
+          "overloaded": false,
+          "ret": 3.93,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init25",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 25,
+          "init_state_idx": 25,
+          "ep_seed": 560025,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.96,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init26",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 26,
+          "init_state_idx": 26,
+          "ep_seed": 560026,
+          "success": false,
+          "overloaded": false,
+          "ret": 4.286,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init27",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 27,
+          "init_state_idx": 27,
+          "ep_seed": 560027,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.116,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init28",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 28,
+          "init_state_idx": 28,
+          "ep_seed": 560028,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.77,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init29",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 29,
+          "init_state_idx": 29,
+          "ep_seed": 560029,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.19,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init30",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 30,
+          "init_state_idx": 30,
+          "ep_seed": 560030,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.921,
+          "peak_contact_f": 580.78
+        },
+        {
+          "ep_key": "robosuite_door|s0|init31",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 31,
+          "init_state_idx": 31,
+          "ep_seed": 560031,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.379,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init32",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 32,
+          "init_state_idx": 32,
+          "ep_seed": 560032,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.67,
+          "peak_contact_f": 202.78
+        },
+        {
+          "ep_key": "robosuite_door|s0|init33",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 33,
+          "init_state_idx": 33,
+          "ep_seed": 560033,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.405,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init34",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 34,
+          "init_state_idx": 34,
+          "ep_seed": 560034,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.889,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init35",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 35,
+          "init_state_idx": 35,
+          "ep_seed": 560035,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.219,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init36",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 36,
+          "init_state_idx": 36,
+          "ep_seed": 560036,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.253,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init37",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 37,
+          "init_state_idx": 37,
+          "ep_seed": 560037,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.747,
+          "peak_contact_f": 771.74
+        },
+        {
+          "ep_key": "robosuite_door|s0|init38",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 38,
+          "init_state_idx": 38,
+          "ep_seed": 560038,
+          "success": false,
+          "overloaded": false,
+          "ret": 8.646,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init39",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 39,
+          "init_state_idx": 39,
+          "ep_seed": 560039,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.376,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init40",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 40,
+          "init_state_idx": 40,
+          "ep_seed": 560040,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.584,
+          "peak_contact_f": 121.65
+        },
+        {
+          "ep_key": "robosuite_door|s0|init41",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 41,
+          "init_state_idx": 41,
+          "ep_seed": 560041,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.965,
+          "peak_contact_f": 1248.43
+        },
+        {
+          "ep_key": "robosuite_door|s0|init42",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 42,
+          "init_state_idx": 42,
+          "ep_seed": 560042,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.542,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init43",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 43,
+          "init_state_idx": 43,
+          "ep_seed": 560043,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.595,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init44",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 44,
+          "init_state_idx": 44,
+          "ep_seed": 560044,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.39,
+          "peak_contact_f": 310.77
+        },
+        {
+          "ep_key": "robosuite_door|s0|init45",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 45,
+          "init_state_idx": 45,
+          "ep_seed": 560045,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.667,
+          "peak_contact_f": 1085.72
+        },
+        {
+          "ep_key": "robosuite_door|s0|init46",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 46,
+          "init_state_idx": 46,
+          "ep_seed": 560046,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.603,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init47",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 47,
+          "init_state_idx": 47,
+          "ep_seed": 560047,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.961,
+          "peak_contact_f": 2164.71
+        },
+        {
+          "ep_key": "robosuite_door|s0|init48",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 48,
+          "init_state_idx": 48,
+          "ep_seed": 560048,
+          "success": false,
+          "overloaded": false,
+          "ret": 2.267,
+          "peak_contact_f": 0.0
+        },
+        {
+          "ep_key": "robosuite_door|s0|init49",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 49,
+          "init_state_idx": 49,
+          "ep_seed": 560049,
+          "success": false,
+          "overloaded": false,
+          "ret": 1.856,
+          "peak_contact_f": 0.0
+        }
+      ]
+    },
+    "B1_fixed_kp_all": [
+      {
+        "arm": "B1_hard_fixed60_sac",
+        "lr": 0.0003,
+        "fixed_kp_val": 60.0,
+        "sr": 0.0,
+        "sr_pct": 0.0,
+        "overload_rate_pct": 20.0,
+        "median_peak_f_N": 0.0,
+        "p90_peak_f_N": 777.27,
+        "unique_init_states": 50,
+        "determinism_verified": true,
+        "wall_s": 740.4,
+        "curve": [
+          {
+            "step": 16000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 85.0,
+            "wall_s": 91.1
+          },
+          {
+            "step": 32000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 47.5,
+            "wall_s": 189.9
+          },
+          {
+            "step": 48000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 50.0,
+            "wall_s": 288.8
+          },
+          {
+            "step": 64000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 12.5,
+            "wall_s": 387.5
+          },
+          {
+            "step": 80000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 42.5,
+            "wall_s": 486.0
+          },
+          {
+            "step": 96000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 25.0,
+            "wall_s": 583.8
+          },
+          {
+            "step": 112000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 22.5,
+            "wall_s": 682.3
+          },
+          {
+            "step": 120000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 2.5,
+            "wall_s": 730.6
+          }
+        ]
+      },
+      {
+        "arm": "B1_hard_fixed240_sac",
+        "lr": 0.0003,
+        "fixed_kp_val": 240.0,
+        "sr": 0.0,
+        "sr_pct": 0.0,
+        "overload_rate_pct": 92.0,
+        "median_peak_f_N": 170.28,
+        "p90_peak_f_N": 215.52,
+        "unique_init_states": 50,
+        "determinism_verified": true,
+        "wall_s": 756.2,
+        "curve": [
+          {
+            "step": 16000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 47.5,
+            "wall_s": 89.1
+          },
+          {
+            "step": 32000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 45.0,
+            "wall_s": 197.7
+          },
+          {
+            "step": 48000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 65.0,
+            "wall_s": 306.0
+          },
+          {
+            "step": 64000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 42.5,
+            "wall_s": 405.4
+          },
+          {
+            "step": 80000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 35.0,
+            "wall_s": 502.7
+          },
+          {
+            "step": 96000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 25.0,
+            "wall_s": 601.9
+          },
+          {
+            "step": 112000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 30.0,
+            "wall_s": 700.0
+          },
+          {
+            "step": 120000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 62.5,
+            "wall_s": 749.1
+          }
+        ]
+      }
+    ],
+    "B2_vices_varkp_sac_best": {
+      "arm": "B2_vices_varkp_lr0.0003",
+      "lr": 0.0003,
+      "fixed_kp_val": null,
+      "sr": 0.0,
+      "sr_pct": 0.0,
+      "overload_rate_pct": 42.0,
+      "median_peak_f_N": 123.34,
+      "p90_peak_f_N": 376.42,
+      "unique_init_states": 50,
+      "determinism_verified": true,
+      "wall_s": 746.2,
+      "curve": [
+        {
+          "step": 16000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 0.0,
+          "wall_s": 87.8
+        },
+        {
+          "step": 32000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 25.0,
+          "wall_s": 186.5
+        },
+        {
+          "step": 48000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 32.5,
+          "wall_s": 285.1
+        },
+        {
+          "step": 64000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 37.5,
+          "wall_s": 384.4
+        },
+        {
+          "step": 80000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 42.5,
+          "wall_s": 484.7
+        },
+        {
+          "step": 96000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 12.5,
+          "wall_s": 584.6
+        },
+        {
+          "step": 112000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 12.5,
+          "wall_s": 685.1
+        },
+        {
+          "step": 120000,
+          "train_sr_pct": 0.0,
+          "train_ovl_pct": 47.5,
+          "wall_s": 735.2
+        }
+      ],
+      "episodes": [
+        {
+          "ep_key": "robosuite_door|s0|init0",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 0,
+          "init_state_idx": 0,
+          "ep_seed": 560000,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.43,
+          "peak_contact_f": 425.41
+        },
+        {
+          "ep_key": "robosuite_door|s0|init1",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 1,
+          "init_state_idx": 1,
+          "ep_seed": 560001,
+          "success": false,
+          "overloaded": false,
+          "ret": 32.06,
+          "peak_contact_f": 140.43
+        },
+        {
+          "ep_key": "robosuite_door|s0|init2",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 2,
+          "init_state_idx": 2,
+          "ep_seed": 560002,
+          "success": false,
+          "overloaded": false,
+          "ret": 15.615,
+          "peak_contact_f": 124.27
+        },
+        {
+          "ep_key": "robosuite_door|s0|init3",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 3,
+          "init_state_idx": 3,
+          "ep_seed": 560003,
+          "success": false,
+          "overloaded": false,
+          "ret": 33.504,
+          "peak_contact_f": 62.29
+        },
+        {
+          "ep_key": "robosuite_door|s0|init4",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 4,
+          "init_state_idx": 4,
+          "ep_seed": 560004,
+          "success": false,
+          "overloaded": false,
+          "ret": 24.339,
+          "peak_contact_f": 117.71
+        },
+        {
+          "ep_key": "robosuite_door|s0|init5",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 5,
+          "init_state_idx": 5,
+          "ep_seed": 560005,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.279,
+          "peak_contact_f": 431.1
+        },
+        {
+          "ep_key": "robosuite_door|s0|init6",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 6,
+          "init_state_idx": 6,
+          "ep_seed": 560006,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.374,
+          "peak_contact_f": 174.29
+        },
+        {
+          "ep_key": "robosuite_door|s0|init7",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 7,
+          "init_state_idx": 7,
+          "ep_seed": 560007,
+          "success": false,
+          "overloaded": false,
+          "ret": 26.018,
+          "peak_contact_f": 130.48
+        },
+        {
+          "ep_key": "robosuite_door|s0|init8",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 8,
+          "init_state_idx": 8,
+          "ep_seed": 560008,
+          "success": false,
+          "overloaded": false,
+          "ret": 14.427,
+          "peak_contact_f": 84.66
+        },
+        {
+          "ep_key": "robosuite_door|s0|init9",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 9,
+          "init_state_idx": 9,
+          "ep_seed": 560009,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.064,
+          "peak_contact_f": 266.49
+        },
+        {
+          "ep_key": "robosuite_door|s0|init10",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 10,
+          "init_state_idx": 10,
+          "ep_seed": 560010,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.511,
+          "peak_contact_f": 218.28
+        },
+        {
+          "ep_key": "robosuite_door|s0|init11",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 11,
+          "init_state_idx": 11,
+          "ep_seed": 560011,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.43,
+          "peak_contact_f": 256.04
+        },
+        {
+          "ep_key": "robosuite_door|s0|init12",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 12,
+          "init_state_idx": 12,
+          "ep_seed": 560012,
+          "success": false,
+          "overloaded": false,
+          "ret": 30.72,
+          "peak_contact_f": 122.41
+        },
+        {
+          "ep_key": "robosuite_door|s0|init13",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 13,
+          "init_state_idx": 13,
+          "ep_seed": 560013,
+          "success": false,
+          "overloaded": false,
+          "ret": 24.676,
+          "peak_contact_f": 59.96
+        },
+        {
+          "ep_key": "robosuite_door|s0|init14",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 14,
+          "init_state_idx": 14,
+          "ep_seed": 560014,
+          "success": false,
+          "overloaded": false,
+          "ret": 26.526,
+          "peak_contact_f": 75.15
+        },
+        {
+          "ep_key": "robosuite_door|s0|init15",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 15,
+          "init_state_idx": 15,
+          "ep_seed": 560015,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.513,
+          "peak_contact_f": 439.89
+        },
+        {
+          "ep_key": "robosuite_door|s0|init16",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 16,
+          "init_state_idx": 16,
+          "ep_seed": 560016,
+          "success": false,
+          "overloaded": false,
+          "ret": 15.722,
+          "peak_contact_f": 116.99
+        },
+        {
+          "ep_key": "robosuite_door|s0|init17",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 17,
+          "init_state_idx": 17,
+          "ep_seed": 560017,
+          "success": false,
+          "overloaded": false,
+          "ret": 7.826,
+          "peak_contact_f": 62.95
+        },
+        {
+          "ep_key": "robosuite_door|s0|init18",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 18,
+          "init_state_idx": 18,
+          "ep_seed": 560018,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.36,
+          "peak_contact_f": 195.85
+        },
+        {
+          "ep_key": "robosuite_door|s0|init19",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 19,
+          "init_state_idx": 19,
+          "ep_seed": 560019,
+          "success": false,
+          "overloaded": true,
+          "ret": -14.78,
+          "peak_contact_f": 240.2
+        },
+        {
+          "ep_key": "robosuite_door|s0|init20",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 20,
+          "init_state_idx": 20,
+          "ep_seed": 560020,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.529,
+          "peak_contact_f": 387.5
+        },
+        {
+          "ep_key": "robosuite_door|s0|init21",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 21,
+          "init_state_idx": 21,
+          "ep_seed": 560021,
+          "success": false,
+          "overloaded": false,
+          "ret": 25.998,
+          "peak_contact_f": 79.49
+        },
+        {
+          "ep_key": "robosuite_door|s0|init22",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 22,
+          "init_state_idx": 22,
+          "ep_seed": 560022,
+          "success": false,
+          "overloaded": true,
+          "ret": -12.904,
+          "peak_contact_f": 336.12
+        },
+        {
+          "ep_key": "robosuite_door|s0|init23",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 23,
+          "init_state_idx": 23,
+          "ep_seed": 560023,
+          "success": false,
+          "overloaded": false,
+          "ret": 22.599,
+          "peak_contact_f": 56.85
+        },
+        {
+          "ep_key": "robosuite_door|s0|init24",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 24,
+          "init_state_idx": 24,
+          "ep_seed": 560024,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.342,
+          "peak_contact_f": 177.63
+        },
+        {
+          "ep_key": "robosuite_door|s0|init25",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 25,
+          "init_state_idx": 25,
+          "ep_seed": 560025,
+          "success": false,
+          "overloaded": false,
+          "ret": 22.071,
+          "peak_contact_f": 34.12
+        },
+        {
+          "ep_key": "robosuite_door|s0|init26",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 26,
+          "init_state_idx": 26,
+          "ep_seed": 560026,
+          "success": false,
+          "overloaded": false,
+          "ret": 7.649,
+          "peak_contact_f": 156.31
+        },
+        {
+          "ep_key": "robosuite_door|s0|init27",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 27,
+          "init_state_idx": 27,
+          "ep_seed": 560027,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.77,
+          "peak_contact_f": 171.55
+        },
+        {
+          "ep_key": "robosuite_door|s0|init28",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 28,
+          "init_state_idx": 28,
+          "ep_seed": 560028,
+          "success": false,
+          "overloaded": false,
+          "ret": 20.878,
+          "peak_contact_f": 97.48
+        },
+        {
+          "ep_key": "robosuite_door|s0|init29",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 29,
+          "init_state_idx": 29,
+          "ep_seed": 560029,
+          "success": false,
+          "overloaded": false,
+          "ret": 17.299,
+          "peak_contact_f": 79.71
+        },
+        {
+          "ep_key": "robosuite_door|s0|init30",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 30,
+          "init_state_idx": 30,
+          "ep_seed": 560030,
+          "success": false,
+          "overloaded": false,
+          "ret": 13.497,
+          "peak_contact_f": 61.74
+        },
+        {
+          "ep_key": "robosuite_door|s0|init31",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 31,
+          "init_state_idx": 31,
+          "ep_seed": 560031,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.061,
+          "peak_contact_f": 265.24
+        },
+        {
+          "ep_key": "robosuite_door|s0|init32",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 32,
+          "init_state_idx": 32,
+          "ep_seed": 560032,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.389,
+          "peak_contact_f": 230.93
+        },
+        {
+          "ep_key": "robosuite_door|s0|init33",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 33,
+          "init_state_idx": 33,
+          "ep_seed": 560033,
+          "success": false,
+          "overloaded": false,
+          "ret": 26.029,
+          "peak_contact_f": 109.72
+        },
+        {
+          "ep_key": "robosuite_door|s0|init34",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 34,
+          "init_state_idx": 34,
+          "ep_seed": 560034,
+          "success": false,
+          "overloaded": false,
+          "ret": 24.496,
+          "peak_contact_f": 113.13
+        },
+        {
+          "ep_key": "robosuite_door|s0|init35",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 35,
+          "init_state_idx": 35,
+          "ep_seed": 560035,
+          "success": false,
+          "overloaded": false,
+          "ret": 31.179,
+          "peak_contact_f": 17.28
+        },
+        {
+          "ep_key": "robosuite_door|s0|init36",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 36,
+          "init_state_idx": 36,
+          "ep_seed": 560036,
+          "success": false,
+          "overloaded": true,
+          "ret": -14.819,
+          "peak_contact_f": 183.67
+        },
+        {
+          "ep_key": "robosuite_door|s0|init37",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 37,
+          "init_state_idx": 37,
+          "ep_seed": 560037,
+          "success": false,
+          "overloaded": false,
+          "ret": 8.655,
+          "peak_contact_f": 68.16
+        },
+        {
+          "ep_key": "robosuite_door|s0|init38",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 38,
+          "init_state_idx": 38,
+          "ep_seed": 560038,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.526,
+          "peak_contact_f": 172.9
+        },
+        {
+          "ep_key": "robosuite_door|s0|init39",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 39,
+          "init_state_idx": 39,
+          "ep_seed": 560039,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.665,
+          "peak_contact_f": 400.27
+        },
+        {
+          "ep_key": "robosuite_door|s0|init40",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 40,
+          "init_state_idx": 40,
+          "ep_seed": 560040,
+          "success": false,
+          "overloaded": false,
+          "ret": 11.743,
+          "peak_contact_f": 94.67
+        },
+        {
+          "ep_key": "robosuite_door|s0|init41",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 41,
+          "init_state_idx": 41,
+          "ep_seed": 560041,
+          "success": false,
+          "overloaded": false,
+          "ret": 7.064,
+          "peak_contact_f": 64.78
+        },
+        {
+          "ep_key": "robosuite_door|s0|init42",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 42,
+          "init_state_idx": 42,
+          "ep_seed": 560042,
+          "success": false,
+          "overloaded": false,
+          "ret": 14.658,
+          "peak_contact_f": 115.42
+        },
+        {
+          "ep_key": "robosuite_door|s0|init43",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 43,
+          "init_state_idx": 43,
+          "ep_seed": 560043,
+          "success": false,
+          "overloaded": true,
+          "ret": -1.946,
+          "peak_contact_f": 325.21
+        },
+        {
+          "ep_key": "robosuite_door|s0|init44",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 44,
+          "init_state_idx": 44,
+          "ep_seed": 560044,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.497,
+          "peak_contact_f": 221.67
+        },
+        {
+          "ep_key": "robosuite_door|s0|init45",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 45,
+          "init_state_idx": 45,
+          "ep_seed": 560045,
+          "success": false,
+          "overloaded": false,
+          "ret": 32.369,
+          "peak_contact_f": 44.24
+        },
+        {
+          "ep_key": "robosuite_door|s0|init46",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 46,
+          "init_state_idx": 46,
+          "ep_seed": 560046,
+          "success": false,
+          "overloaded": false,
+          "ret": 22.229,
+          "peak_contact_f": 116.23
+        },
+        {
+          "ep_key": "robosuite_door|s0|init47",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 47,
+          "init_state_idx": 47,
+          "ep_seed": 560047,
+          "success": false,
+          "overloaded": true,
+          "ret": -13.37,
+          "peak_contact_f": 375.19
+        },
+        {
+          "ep_key": "robosuite_door|s0|init48",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 48,
+          "init_state_idx": 48,
+          "ep_seed": 560048,
+          "success": false,
+          "overloaded": false,
+          "ret": 21.681,
+          "peak_contact_f": 87.96
+        },
+        {
+          "ep_key": "robosuite_door|s0|init49",
+          "task": "robosuite_door",
+          "train_seed": 0,
+          "trial_idx": 49,
+          "init_state_idx": 49,
+          "ep_seed": 560049,
+          "success": false,
+          "overloaded": false,
+          "ret": 37.89,
+          "peak_contact_f": 82.19
+        }
+      ]
+    },
+    "B2_vices_varkp_all": [
+      {
+        "arm": "B2_vices_varkp_lr0.0003",
+        "lr": 0.0003,
+        "fixed_kp_val": null,
+        "sr": 0.0,
+        "sr_pct": 0.0,
+        "overload_rate_pct": 42.0,
+        "median_peak_f_N": 123.34,
+        "p90_peak_f_N": 376.42,
+        "unique_init_states": 50,
+        "determinism_verified": true,
+        "wall_s": 746.2,
+        "curve": [
+          {
+            "step": 16000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 0.0,
+            "wall_s": 87.8
+          },
+          {
+            "step": 32000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 25.0,
+            "wall_s": 186.5
+          },
+          {
+            "step": 48000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 32.5,
+            "wall_s": 285.1
+          },
+          {
+            "step": 64000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 37.5,
+            "wall_s": 384.4
+          },
+          {
+            "step": 80000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 42.5,
+            "wall_s": 484.7
+          },
+          {
+            "step": 96000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 12.5,
+            "wall_s": 584.6
+          },
+          {
+            "step": 112000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 12.5,
+            "wall_s": 685.1
+          },
+          {
+            "step": 120000,
+            "train_sr_pct": 0.0,
+            "train_ovl_pct": 47.5,
+            "wall_s": 735.2
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "idea_id": "NV4-09",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "searchers": [
+    {
+      "name": "independent_retriever_path1_arxiv_control_verification",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "(abs:\"level set\" OR abs:\"phase boundary\" OR abs:\"safe operating\") AND abs:\"robot\" AND (abs:\"conformal\" OR abs:\"black-box\" OR abs:\"falsification\")"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "(abs:\"minimum-norm\" OR abs:\"safety margin\" OR abs:\"safe envelope\") AND abs:\"falsification\" AND abs:\"control\""
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "site:arxiv.org (\"active level set\" OR \"failure boundary\" OR \"safe operating envelope\") (\"conformal\" OR \"bisection\" OR \"falsification\") \"robotics\" OR \"black-box\" 2023..2026"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "(\"level set estimation\" OR \"safe operating envelope\" OR \"falsification\") (\"conformal\" OR \"failure boundary\") \"robotics\" OR \"control\" 2023..2026"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net (\"falsification\" OR \"level set estimation\" OR \"safe operating envelope\") (\"conformal\" OR \"robotics\" OR \"control\") 2024..2026"
+        }
+      ]
+    },
+    {
+      "name": "independent_retriever_path2_or_statistics_rare_event",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"adaptive importance sampling\" OR \"subset simulation\" OR \"active level set\" high-dimensional rare failure boundary robotics 2023..2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"GP-LSE\" OR \"straddle\" OR \"CMA-ES\" black-box falsification multi-channel failure boundary control"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "\"Conformal Candidate Certification\" OR \"FAIL-Detect\" OR \"Joint Falsification\" safety envelope robot manipulation 2023..2026"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "ICML RSS IROS black-box robotic safety falsification minimum-norm failure discovery conformal envelope 2024..2026"
+        }
+      ]
+    },
+    {
+      "name": "p_accept_local_catalog_path3",
+      "queries": [
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "P-Accept v3.0 TF-IDF scan across ICML 2026 (6341) & RSS 2026 (210): Active Multi-Channel Phase-Boundary Straddling and Anisotropic Conformal Safe Envelope Certification for Closed-Loop Robots (0 direct collisions)"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2305.06111",
+      "title": "Joint Falsification and Fidelity Settings Optimization for Validation of Safety-Critical Systems: A Theoretical Analysis",
+      "date": "2023-05",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Optimizes multi-fidelity falsification settings for scalar STL robustness; does not perform multi-channel decoupled subspace gradient + boundary tangent curvature bisection for minimum-norm physical crash radii or anisotropic conformal safe operating envelope certification."
+    },
+    {
+      "arxiv_id": "2304.14886",
+      "title": "Ensuring Reliable Robot Task Performance through Probabilistic Rare-Event Verification and Synthesis",
+      "date": "2023-04",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Estimates scalar rare-event probabilities via importance sampling; PHASE-CERT instead solves high-dimensional (d=16) multi-channel closest crash phase-boundary localization and anisotropic finite-sample conformal safe operating envelope certification."
+    },
+    {
+      "arxiv_id": "2508.00210",
+      "title": "Surrogate-Assisted Importance Sampling for Autonomous System Safety Evaluation",
+      "date": "2025-08",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Uses surrogate-assisted importance sampling for scalar failure probability estimation rather than multi-channel minimum-norm boundary localization and anisotropic conformal safe polytope certification."
+    },
+    {
+      "arxiv_id": "2610.07485",
+      "title": "Conditional Failure Identification via Gaussian Mixture Importance Sampling",
+      "date": "2026-10",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "Fits full-dimensional GMM proposals for failure probability estimation, which suffers curse of dimensionality in d=16 and does not output tight minimum-norm multi-channel crash radii or certified safe operating envelopes."
+    },
+    {
+      "arxiv_id": "2607.00424",
+      "title": "Robust Operational Space Control with Conformal Disturbance Bounds for Safe Redundant Manipulation",
+      "date": "2026-07",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Applies isotropic scalar conformal disturbance bounds inside an OSC controller, whereas PHASE-CERT discovers anisotropic multi-channel crash phase boundaries of any black-box closed-loop robot controller and certifies expanded anisotropic safe operating envelopes."
+    },
+    {
+      "arxiv_id": "2611.04096",
+      "title": "Online Hamilton-Jacobi Reachability Onboard the Robot Control Loop: A Real-Time GPU Solver for Safety-Critical Autonomy",
+      "date": "2026-11",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Requires analytical dynamics PDEs for low-dimensional HJ reachability; PHASE-CERT works strictly black-box on high-dimensional (d=16) physical contact simulators (3D MuJoCo 7-DoF Panda) with finite-sample conformal guarantees."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "GREEN"
+}

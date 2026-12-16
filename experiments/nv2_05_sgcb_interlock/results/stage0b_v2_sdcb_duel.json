@@ -1,0 +1,58 @@
+{
+  "probe_name": "NV2_05_Stage0b_v2_SDCB_SingleSeedDuel",
+  "fp32_info": {
+    "seed": 777,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA L40S",
+    "torch_version": "2.7.1+cu128"
+  },
+  "arm_parity": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "ours_sdcb_ppo",
+      "ablation_no_hazard_barrier"
+    ],
+    "matched_fields": {
+      "action_dim": 3,
+      "obs_dim": 16,
+      "max_steps": 9,
+      "action_limit": 1.0,
+      "control_hz": 20
+    }
+  },
+  "arms": {
+    "ours_sdcb_ppo": {
+      "sr": 0.0,
+      "jam_rate": 0.8125,
+      "stage1_rate": 0.1875,
+      "per_regime_sr": {
+        "soft_delicate": 0.0,
+        "soft_heavy": 0.0,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.0
+      },
+      "train_last15_sr": 0.0083,
+      "wall_s": 517.9
+    },
+    "ablation_no_hazard_barrier": {
+      "sr": 0.0938,
+      "jam_rate": 0.9062,
+      "stage1_rate": 0.2969,
+      "per_regime_sr": {
+        "soft_delicate": 0.25,
+        "soft_heavy": 0.125,
+        "stiff_delicate": 0.0,
+        "stiff_heavy": 0.0
+      },
+      "train_last15_sr": 0.0917,
+      "wall_s": 338.8
+    }
+  },
+  "delta_ours_vs_ablation_pp": -9.38,
+  "total_wall_s": 858.3
+}

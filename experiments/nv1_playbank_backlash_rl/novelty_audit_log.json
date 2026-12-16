@@ -1,0 +1,126 @@
+{
+  "idea_id": "NV1-53",
+  "slug": "nv1_playbank_backlash_rl",
+  "stage": "ideation",
+  "date": "2026-12-14",
+  "openreview_attribution_clean": true,
+  "title": "PlayBank-SAC: Rate-Independent Play-Operator State Lifting and Self-Supervised Hysteresis Adaptation for Contact-Rich Off-Policy RL",
+  "track": "NV1",
+  "target_venues": [
+    "RSS 2027",
+    "IROS 2027",
+    "ICML 2027"
+  ],
+  "verdict": "GREEN",
+  "summary": "Zero direct collisions across 57,750 accepted papers (ICML/RSS/IROS/CoRL/ICRA/NeurIPS/ICLR), L4DC 2020-2026, OpenReview, and arXiv API. Strict separation from offline actuator-model Sim2Real (Zhao 2601.02778v2, Yuryev 2603.04351v1, GenAN 2604.09487v4, HAW-NN 2504.13582v2) and flexible endoscope tracking (Ren IROS 2024). Red-team anti-inverse-crime guard enforced via unseen Model-Mismatch evaluation (asymmetric deadzone + viscoelastic compliance + mid-episode drift) and G27 zero-mismatch negative control.",
+  "searchers": [
+    {
+      "name": "nv1_primary_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_operator",
+          "query": "Prandtl-Ishlinskii play operator neural network control reinforcement learning 2024 2025 2026"
+        },
+        {
+          "category": "Q2_domain",
+          "query": "hysteresis backlash compensation reinforcement learning robot manipulation 2024 2025 2026"
+        },
+        {
+          "category": "Q3_arxiv",
+          "query": "site:arxiv.org (\"Prandtl-Ishlinskii\" OR \"play operator\" OR \"backlash\") (\"reinforcement learning\" OR \"SAC\" OR \"PPO\")"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net (\"hysteresis\" OR \"backlash\" OR \"deadzone\" OR \"play operator\") \"reinforcement learning\""
+        },
+        {
+          "category": "Q4_p_accept_local",
+          "query": "run_p_accept_gate.py search-peers ICML/RSS/IROS 2027 for Play-Operator Filter Bank backlash off-policy RL"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b_5e488015",
+      "queries": [
+        {
+          "category": "Q1_p_accept_7venues",
+          "query": "P-Accept 42-venue 57,750 accepted papers regex & vector scan: backlash/hysteresis/prandtl/ishlinskii/play-operator/deadzone/tendon-slack"
+        },
+        {
+          "category": "Q2_arxiv_api_tendon",
+          "query": "arXiv API exact check: Closing the Reality Gap backlash arXiv:2601.02778v2 & Tendon Force Modeling arXiv:2603.04351v1"
+        },
+        {
+          "category": "Q2_arxiv_api_hysteresis",
+          "query": "arXiv API exact check: GenAN arXiv:2604.09487v4 & HAW-NN arXiv:2504.13582v2 & Extended GPI arXiv:2504.12114v2"
+        },
+        {
+          "category": "Q3_ieee_control",
+          "query": "IEEE T-RO / T-MECH / T-IE / IROS / L4DC 2020-2026 online Prandtl-Ishlinskii inverse compensator & Ren IROS 2024 DOI:10.1109/IROS58592.2024.10802764"
+        },
+        {
+          "category": "Q4_pomdp_rivals",
+          "query": "Recurrent Off-Policy RL Ni et al. ICML 2022 arXiv:2110.05038 & Action-Delay Augmented RL Bouteiller et al. ICLR 2021 arXiv:2010.02966"
+        }
+      ]
+    }
+  ],
+  "nearest_neighbors": [
+    {
+      "citation": "Zhao et al. (2026), Closing the Reality Gap: Zero-Shot Sim-to-Real Deployment for Dexterous Force-Based Grasping and Manipulation",
+      "identifier": "arXiv:2601.02778v2",
+      "verified": true,
+      "delta_boundary": "Offline privileged Asymmetric Actor-Critic PPO + DR; no online backlash ID, no rate-independent play-operator Markov lifting."
+    },
+    {
+      "citation": "Yuryev & Hughes (2026), Tendon Force Modeling for Sim2Real Transfer of Reinforcement Learning Policies for Tendon-Driven Robots",
+      "identifier": "arXiv:2603.04351v1",
+      "verified": true,
+      "delta_boundary": "Offline dedicated force testbed + Transformer surrogate simulator; not privileged-free online off-policy RL."
+    },
+    {
+      "citation": "Schneider et al. (2026), Sim-to-Real Transfer for Muscle-Actuated Robots via Generalized Actuator Networks (GenAN)",
+      "identifier": "arXiv:2604.09487v4",
+      "verified": true,
+      "delta_boundary": "Offline actuator network identification for Sim2Real; no online adaptation to unknown heterogeneous/drifting backlash."
+    },
+    {
+      "citation": "Chen et al. (2025), Hysteresis-Aware Neural Network Modeling and Whole-Body RL Control of Soft Robots",
+      "identifier": "arXiv:2504.13582v2",
+      "verified": true,
+      "delta_boundary": "Offline surrogate modeling + on-policy RL for soft surgical continuum robot; no zero-BPTT play-operator lift."
+    },
+    {
+      "citation": "Ren et al. (2024), Control-Oriented Reinforcement Active Modeling Scheme for Hysteresis Compensation of Flexible Endoscopic Robot",
+      "identifier": "DOI:10.1109/IROS58592.2024.10802764",
+      "verified": true,
+      "delta_boundary": "Low-DoF flexible endoscope tracking; no high-DoF contact-rich manipulation off-policy RL or multi-scale Play-Operator Filter Bank."
+    }
+  ],
+  "toy_cpu_verification": {
+    "script": "scratch/toy_nv1_53_play_operator_rl.py",
+    "unknown_backlash_200eps": {
+      "vanilla_rev_mae": 0.1001,
+      "framestack4_rev_mae": 0.0779,
+      "leaky_ema_rev_mae": 0.0510,
+      "fixed_inv_rev_mae": 0.0520,
+      "ours_playbank_rev_mae": 0.0232,
+      "oracle_rev_mae": 0.0126
+    },
+    "g27_zero_mismatch_200eps": {
+      "vanilla_mae": 0.0085,
+      "fixed_inv_mae": 0.0739,
+      "ours_playbank_mae": 0.0085,
+      "passed": true
+    }
+  },
+  "headroom_probe_3d": {
+    "env": "AdroitHandPen-v1 (R_MAX=0.50, 100k steps, Seed 0, strict FP32)",
+    "P0_nominal_r0_sr": 35.0,
+    "P1_backlash_vanilla_sr": 15.0,
+    "P1_backlash_vanilla_g27_sr": 12.5,
+    "P2_backlash_oracle_nostate_sr": 20.0,
+    "P3_backlash_ours_pb_sr": 27.5,
+    "P3_backlash_ours_pb_g27_sr": 30.0
+  }
+}

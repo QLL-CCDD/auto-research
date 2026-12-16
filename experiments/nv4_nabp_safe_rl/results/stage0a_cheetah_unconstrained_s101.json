@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "idea_id": "NV4-15",
+    "stage": "stage0a_probe",
+    "device": "cuda",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "dtype": "float32",
+    "allow_tf32": false,
+    "probe_seeds": [
+      101,
+      102
+    ],
+    "holdout_seeds_reserved": [
+      201,
+      202,
+      203,
+      204,
+      205
+    ],
+    "d_target": 1.0,
+    "total_steps": 150000,
+    "preflight": {
+      "SafetyHalfCheetahVelocity-v1": {
+        "arm_parity_ok": true,
+        "zero_t0_leakage_ok": true,
+        "obs_dim": 17,
+        "act_dim": 6,
+        "vel_limit": 3.2096
+      },
+      "SafetyAntVelocity-v1": {
+        "arm_parity_ok": true,
+        "zero_t0_leakage_ok": true,
+        "obs_dim": 27,
+        "act_dim": 8,
+        "vel_limit": 2.6222
+      }
+    },
+    "completed_runs": 1,
+    "total_planned_runs": 16,
+    "elapsed_total_sec": 697.65
+  },
+  "runs": [
+    {
+      "arm": "Unconstrained_SAC",
+      "seed": 101,
+      "env_id": "SafetyHalfCheetahVelocity-v1",
+      "d_target": 1.0,
+      "total_steps": 150000,
+      "elapsed_sec": 697.65,
+      "final_lambda": 0.0,
+      "final_alpha": 0.13243,
+      "train_total_cost": 94434.0,
+      "train_viol_step_rate": 0.62956,
+      "train_last10_ret": 5257.03,
+      "train_last10_cost": 966.5,
+      "eval_return_mean": 5738.313683432625,
+      "eval_return_std": 127.87110899417205,
+      "eval_cost_mean": 970.95,
+      "eval_cost_std": 4.067861846228311,
+      "eval_cost_p90": 975.1,
+      "eval_zero_viol_rate": 0.0,
+      "eval_safe_rate": 0.0,
+      "eval_mean_x_vel": 6.149848155709639,
+      "env_vel_limit": 3.2096,
+      "eval_vel_limit_ratio": 1.916079310727081,
+      "grad_cos_all": 0.24579519033432007,
+      "grad_cos_boundary": 0.24579519033432007,
+      "whitened_grad_norm_boundary": 0.17179295420646667,
+      "boundary_state_frac": 1.0
+    }
+  ]
+}

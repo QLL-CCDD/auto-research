@@ -1,0 +1,221 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-15",
+      "idea_id": "NV4-16",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "id": "subagent_pathA_46deca5c",
+          "role": "Q1去具身SVG(1)/MVE/MAGE纯算子 + Q2 Cost-Critic动作梯度 + Q3标题改写 + Q4 OpenReview",
+          "queries": [
+            "SVG(1) Stochastic Value Gradients one-step dynamics state value safe RL",
+            "MAGE action gradient estimator critic dynamics Jacobian reinforcement learning",
+            "cost critic gradient error flattening safe RL Safety-Gymnasium USC",
+            "Stabilizing the Q-Gradient Field PAVE ICML 2026 actor critic",
+            "model-free reward critic model-based safety critic asymmetric hybrid safe RL",
+            "site:openreview.net one-step dynamics safety critic gradient safe RL"
+          ]
+        },
+        {
+          "id": "subagent_pathB_3c0f50b9",
+          "role": "Q2 2024-2026顶会Model-Based/Hybrid Safe RL与全仓兄弟战线错位核查",
+          "queries": [
+            "DMO First Order Model-Based RL Decoupled Backpropagation CoRL 2025",
+            "FCSRL Feasibility Consistent Representation Learning Safe RL ICML 2024",
+            "LAMBDA ICLR 2022 SafeDreamer ICLR 2024 PIGDreamer SMBPO CMBPO",
+            "Learning Reward-Cost Balance Score-Based World Models USB-RL ICML 2026",
+            "TraCeS ICML 2026 COX-Q ICLR 2026 Safe-SLAC SHIELD DOB-CBF",
+            "site:openreview.net hybrid safe reinforcement learning auxiliary dynamics cost critic"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "1510.09142",
+          "canonical_id": "arXiv:1510.09142",
+          "title": "Learning Continuous Control Policies by Stochastic Value Gradients",
+          "venue": "NeurIPS 2015",
+          "primary_category": "cs.LG",
+          "published": "2015-10-30",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "SVG(1) backpropagates policy gradients through a 1-step dynamics model and state value V(s') for dense-reward unconstrained RL. NV4-16 exploits reward-safety information asymmetry: keeping dense reward Q_r(s,a) purely model-free to avoid model exploitation while factorizing only the sparse binary safety critic via inbound state cost V_c^in(s + f_phi(s,a)).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1510.09142"
+        },
+        {
+          "arxiv_id": "2004.14309",
+          "canonical_id": "arXiv:2004.14309",
+          "title": "How to Learn a Useful Critic? Model-based Action-Gradient-Estimator Policy Optimization",
+          "venue": "NeurIPS 2020",
+          "primary_category": "cs.AI",
+          "published": "2020-04-29",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "MAGE uses a 1-step dynamics model to supervise second-order action-gradient TD targets of a black-box Q(s,a) critic for dense rewards. NV4-16 directly factorizes the sparse safety critic as V_c^in(s + f_phi(s,a)) without second-order critic training or reward-side model bias.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2004.14309"
+        },
+        {
+          "arxiv_id": "2510.18478",
+          "canonical_id": "arXiv:2510.18478",
+          "title": "Safe But Not Sorry: Reducing Over-Conservatism in Safety Critics via Uncertainty-Aware Modulation",
+          "venue": "AAMAS 2026",
+          "primary_category": "cs.LG",
+          "published": "2025-10-21",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "USC diagnoses flat/noisy safety-critic action gradients on Safety-Gymnasium and modulates model-free Q_c via parameter uncertainty. NV4-16 addresses sparse-cost action-gradient collapse structurally by replacing the sparse action channel with densely supervised 1-step state-transition Jacobians.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.18478"
+        },
+        {
+          "arxiv_id": "2509.00215",
+          "canonical_id": "arXiv:2509.00215",
+          "title": "First Order Model-Based RL through Decoupled Backpropagation",
+          "venue": "CoRL 2025",
+          "primary_category": "cs.RO",
+          "published": "2025-08-29",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DMO decouples real-environment sampling from first-order backpropagation through learned dynamics for unconstrained dense-reward locomotion. NV4-16 introduces asymmetric reward-MF / safety-1-step-JF factorization specifically for sparse binary-cost Safe RL.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.00215"
+        },
+        {
+          "arxiv_id": "2405.11718",
+          "canonical_id": "arXiv:2405.11718",
+          "title": "Feasibility Consistent Representation Learning for Safe Reinforcement Learning",
+          "venue": "ICML 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-05-20",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "FCSRL uses 1-step transition and feasibility consistency as an auxiliary representation loss while keeping a black-box Q_c(z,a). NV4-16 explicitly routes policy safety gradients through the physical dynamics Jacobian df_phi/da and will benchmark directly against Aux-Dyn-Rep (Veto-1b).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2405.11718"
+        },
+        {
+          "arxiv_id": "2601.22970",
+          "canonical_id": "arXiv:2601.22970",
+          "title": "Stabilizing the Q-Gradient Field for Policy Smoothness in Actor-Critic Methods",
+          "venue": "ICML 2026 (Spotlight)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PAVE regularizes mixed partial derivatives of model-free Q(s,a) to smooth unconstrained policies. NV4-16 tackles sparse 1-bit safety supervision via 1-step dynamics Jacobian factorization rather than black-box smoothing.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.22970"
+        },
+        {
+          "arxiv_id": "1801.08757",
+          "canonical_id": "arXiv:1801.08757",
+          "title": "Safe Exploration in Continuous Action Spaces",
+          "venue": "arXiv 2018",
+          "primary_category": "cs.AI",
+          "published": "2018-01-26",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Safety Layer fits a linearized 1-step instantaneous cost model for online action projection on top of model-free RL, lacking long-horizon cumulative safety values V_c^in(s') and end-to-end actor gradient training.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1801.08757"
+        },
+        {
+          "arxiv_id": "2201.09802",
+          "canonical_id": "arXiv:2201.09802",
+          "title": "Constrained Policy Optimization via Bayesian World Models",
+          "venue": "ICLR 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-01-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "LAMBDA performs multi-step Bayesian world-model imagination for both reward and cost; NV4-16 uses zero multi-step rollouts, model-free reward critic, and 1-step real-state V_c^in.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2201.09802"
+        },
+        {
+          "arxiv_id": "2307.07176",
+          "canonical_id": "arXiv:2307.07176",
+          "title": "SafeDreamer: Safe Reinforcement Learning with World Models",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.LG",
+          "published": "2023-07-14",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SafeDreamer relies on heavy latent RSSM world models, observation reconstruction, and online MPC/CEM planning. NV4-16 uses lightweight state-space 1-step residual dynamics with zero online planning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2307.07176"
+        },
+        {
+          "arxiv_id": "1803.00101",
+          "canonical_id": "arXiv:1803.00101",
+          "title": "Model-Based Value Estimation for Efficient Model-Free Reinforcement Learning",
+          "venue": "ICML 2018 Workshop",
+          "primary_category": "cs.LG",
+          "published": "2018-02-28",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MVE uses H-step model rollouts to improve dense reward TD targets; NV4-16 trains V_c^in exclusively on 100% real transitions and uses 1-step dynamics solely for safety action gradients.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1803.00101"
+        },
+        {
+          "arxiv_id": "2005.08068",
+          "canonical_id": "arXiv:2005.08068",
+          "title": "Model-Augmented Actor-Critic: Backpropagating through Paths",
+          "venue": "ICLR 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-05-16",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MAAC backpropagates multi-step pathwise derivatives through learned dynamics for unconstrained dense-reward control, suffering reward model bias; NV4-16 tests symmetric Both-JF (SVG1/MAAC-H1) explicitly as a core ablation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2005.08068"
+        },
+        {
+          "arxiv_id": "2603.23889",
+          "canonical_id": "arXiv:2603.23889",
+          "title": "Off-Policy Safe Reinforcement Learning with Constrained Optimistic Exploration",
+          "venue": "ICLR 2026 (Poster)",
+          "primary_category": "cs.LG",
+          "published": "2026-03-25",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "COX-Q uses distributional quantile black-box cost critics and action-space MGDA in model-free safe RL without exploiting dense transition dynamics Jacobians.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.23889"
+        },
+        {
+          "arxiv_id": "2202.07789",
+          "canonical_id": "arXiv:2202.07789",
+          "title": "Safe Reinforcement Learning by Imagining the Near Future",
+          "venue": "NeurIPS 2021",
+          "primary_category": "cs.LG",
+          "published": "2022-02-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SMBPO augments replay data via short-horizon Dyna rollouts from probabilistic dynamics ensembles; NV4-16 uses no synthetic rollout transitions.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2202.07789"
+        },
+        {
+          "arxiv_id": "2504.12557",
+          "canonical_id": "arXiv:2504.12557",
+          "title": "TraCeS: Learning Per-Timestep Constraint-Violation Credit from Sparse Trajectory-Level Labels",
+          "venue": "ICML 2026 (Poster)",
+          "primary_category": "cs.LG",
+          "published": "2025-04-17",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TraCeS assigns per-step credit from trajectory-level binary labels, orthogonal to improving action-gradient SNR given step-level binary costs.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2504.12557"
+        }
+      ]
+    }
+  ]
+}

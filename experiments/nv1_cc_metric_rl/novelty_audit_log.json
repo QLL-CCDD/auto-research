@@ -1,0 +1,112 @@
+{
+  "idea_id": "NV1-01",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "nv1_primary_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"natural policy gradient\" OR \"Riemannian\" \"contact\" OR \"stiffness\" OR \"impedance\" reinforcement learning manipulation 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"contact stiffness\" \"Riemannian metric\" OR \"natural policy gradient\" \"exploration covariance\" manipulation 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "(cat:cs.RO OR cat:cs.LG OR cat:cs.SY) AND (\"contact\" OR \"hybrid\" OR \"nonsmooth\" OR \"complementarity\") AND (\"passivity\" OR \"Lyapunov\" OR \"variance\" OR \"impedance\") AND \"reinforcement learning\" AND submittedDate:[202501010000 TO 202612312359]"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "Shrinkage-Regularized Contact-Complementarity Metric Natural Policy Gradient for Anisotropic Manipulation"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"contact\" \"reinforcement learning\" (\"gradient variance\" OR \"nonsmooth\" OR \"piecewise\" OR \"Moreau\") 2024 2025 2026"
+        },
+        {
+          "category": "Q2_p_accept_catalog",
+          "query": "P-Accept local 57,750 accepted papers scan (RSS 2026, IROS 2025, ICML 2026): Contact-Complementarity Metric Natural Policy Gradient"
+        }
+      ]
+    },
+    {
+      "name": "isolated_redteam_retriever_b",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"Riemannian metric\" \"exploration covariance\" \"policy gradient\" OR \"SAC\" contact stiffness 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"pullback metric\" \"actor-critic\" OR \"natural policy gradient\" \"nonsmooth\" OR \"anisotropic\" 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"Geometric Reinforcement Learning\" SPD stiffness manifold Abu-Dakka Jaquier Rozo 2024 2025 2026"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "Online contact stiffness pullback metric preconditioned exploration for reinforcement learning manipulation"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"Riemannian\" \"policy gradient\" OR \"exploration covariance\" \"manipulation\" 2024 2025 2026"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2506.17868",
+      "title": "Geometric Contact Flows: Contactomorphisms for Dynamics and Control",
+      "date": "2025-06",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "ICML 2025 Geometric Contact Flows studies contactomorphic dynamical systems in geometric mechanics; NV1-01 uses online proprioceptive command-displacement compliance Gram matrices with Ledoit-Wolf shrinkage gating to precondition non-axis-aligned SAC exploration covariance with exact slogdet entropy."
+    },
+    {
+      "arxiv_id": "2511.16330",
+      "title": "Safe and Optimal Variable Impedance Control via Certified Reinforcement Learning (C-GMS)",
+      "date": "2025-11",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "C-GMS (ICRA 2026) places DMP impedance gains on a Lyapunov-stable SPD manifold; NV1-01 keeps standard Cartesian OSC_POSE action output and pulls back translational exploration covariance using online estimated environment contact compliance anisotropy."
+    },
+    {
+      "arxiv_id": "2609.13516",
+      "title": "Constraint-Grounded Reinforcement Learning for Variable Impedance Control in Contact-Rich Robotic Insertion",
+      "date": "2026-09",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Uses hardware force/torque feedback to project stiffness actions into safe bounds; NV1-01 requires zero F/T sensor (proprioceptive command-vs-displacement residual only) and acts as a differentiable pullback metric inside SAC exploration."
+    },
+    {
+      "arxiv_id": "2601.22970",
+      "title": "Stabilizing the Q-Gradient Field for Policy Smoothness in Actor-Critic Methods (PAVE)",
+      "date": "2026-01",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "PAVE (ICML 2026 Oral) regularizes the Critic Q-gradient field globally for action smoothness; NV1-01 targets rotated anisotropic contact manifolds via an online physical compliance pullback metric on the Actor exploration covariance with exact G27 free-space identity reversion."
+    }
+  ],
+  "p_accept_local_catalog_scan": {
+    "RSS_2026_top1": {
+      "sim": 0.3517,
+      "title": "Certifiable Gradient-Based Contact-Rich Manipulation via Smoothing-Error Reachable Tubes"
+    },
+    "IROS_2025_top1": {
+      "sim": 0.2745,
+      "title": "VibeCheck: Using Active Acoustic Tactile Sensing for Contact-Rich Manipulation"
+    },
+    "ICML_2026_top1": {
+      "sim": 0.3284,
+      "title": "Focus-Then-Contact: Speeding Up Robotic Contact-Rich Task Learning with Affordance-Guided Real-World Residual Reinforcement Learning"
+    }
+  },
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW",
+  "verdict_rationale": "Two independent unshared retrievers + P-Accept 57,750-paper scan found no direct collision for online proprioceptive compliance-Gram pullback metric with Ledoit-Wolf shrinkage gating and exact slogdet Jacobian SAC entropy. Assigned YELLOW to explicitly distinguish from SPD-output Geometric RL (Abu-Dakka/Jaquier), Geometric Contact Flows (2506.17868), and PAVE (2601.22970), and enforce strict Veto-1 comparison against FrameStack-4 DiagStd LN-SAC and 3-LR tuned Indep-SAC."
+}

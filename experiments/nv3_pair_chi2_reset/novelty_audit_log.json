@@ -1,0 +1,122 @@
+{
+  "idea_id": "NV3-01",
+  "stage": "ideation",
+  "date": "2026-12-13",
+  "searchers": [
+    {
+      "name": "independent_retriever_a",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"noisy TV\" OR \"aleatoric\" \"UED\" OR \"curriculum\" OR \"regret\" \"paired\" reinforcement learning 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"reset distribution\" OR \"initial state distribution\" \"chi-square\" OR \"f-divergence\" OR \"occupancy\" curriculum RL 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"DR-SPCRL\" OR \"Distributionally Robust Self-Paced Curriculum\" OR (\"paired rollouts\" \"aleatoric\" \"curriculum\" OR \"UED\" RL)"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "\"paired rollouts\" OR \"two rollouts\" \"aleatoric\" \"epistemic\" variance curriculum reinforcement learning"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "\"SCOUT\" \"reset\" curriculum reinforcement learning"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net (\"reset distribution\" OR \"initial state\" curriculum) (\"divergence\" OR \"regret\" OR \"aleatoric\") RL 2024 2025 2026"
+        }
+      ]
+    },
+    {
+      "name": "independent_retriever_b",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"learnability\" OR \"p(1-p)\" noisy TV aleatoric curriculum unsupervised environment design 2024 2025 2026"
+        },
+        {
+          "category": "Q1_de_embodied",
+          "query": "\"chi-square\" OR \"reverse chi-square\" importance sampling variance bound reset distribution RL 2024 2025 2026"
+        },
+        {
+          "category": "Q2_model_module",
+          "query": "\"OmniReset\" OR \"SFL\" OR \"LPM\" \"Noisy-TV\" reinforcement learning ICLR NeurIPS 2025 2026"
+        },
+        {
+          "category": "Q3_headline_paraphrase",
+          "query": "\"Luck Is Not Skill\" paired rollouts variance reduction reinforcement learning 2026"
+        },
+        {
+          "category": "Q4_openreview",
+          "query": "site:openreview.net \"TRACED\" OR \"DEGen\" OR \"SAMPLR\" OR \"PACE\" unsupervised environment design 2025 2026"
+        }
+      ]
+    },
+    {
+      "name": "p_accept_catalog_scanner",
+      "queries": [
+        {
+          "category": "Q1_de_embodied",
+          "query": "P-Accept TF-IDF scan across ICML 2026 (6341), ICLR 2026 (5351), RSS 2026 (210) = 11902 accepted papers"
+        }
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "arxiv_id": "2506.19997",
+      "title": "TRACED: Transition-aware Regret Approximation with Co-learnability for Environment Design (ICLR 2026)",
+      "date": "2026-01",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "TRACED augments regret with transition prediction error and co-learnability in UED but still conflates irreducible aleatoric contact-cliff variance with controllable policy sensitivity and lacks an explicit reverse-chi2 importance-weight second-moment barrier."
+    },
+    {
+      "arxiv_id": "2511.05694",
+      "title": "Distributionally Robust Self-Paced Curriculum Reinforcement Learning (DR-SPCRL)",
+      "date": "2025-11",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "DR-SPCRL paces robustness uncertainty budgets in continuous context spaces via f-divergence duality, whereas NV3-01 targets finite reset state banks with paired common-state variance disentanglement and reverse-chi2 occupancy-ratio variance barrier against forgetting."
+    },
+    {
+      "arxiv_id": "2407.02059",
+      "title": "No Regrets: Investigating and Improving Regret Approximations for Curriculum Discovery (SFL, NeurIPS 2024)",
+      "date": "2024-07",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "SFL introduces learnability p(1-p) for binary outcomes; we prove SFL achieves its global maximum 0.25 on uncontrollable 50/50 aleatoric contact cliffs (Noisy-TV collapse) and induces unbounded IS second moment E[w^2], whereas NV3-01 strictly separates controllable variance via CRN pairs and enforces a closed-form reverse-chi2 barrier."
+    },
+    {
+      "arxiv_id": "OpenReview:2tcZ8Vl30Q",
+      "title": "Taming Aleatoric Impulse in Off-Policy Reinforcement Learning (ICML 2026)",
+      "date": "2026-07",
+      "overlap_level": "low",
+      "cited": true,
+      "delta_boundary": "Orthogonal target: DSAC-AID disentangles aleatoric vs epistemic uncertainty inside critic Bellman backup, while NV3-01 disentangles controllable vs aleatoric outcome variance in reset distribution optimization."
+    },
+    {
+      "arxiv_id": "ICLR2026:OmniReset",
+      "title": "OmniReset: Emergent Dexterity via Diverse Resets and Large-Scale Reinforcement Learning (ICLR 2026)",
+      "date": "2026-01",
+      "overlap_level": "high",
+      "cited": true,
+      "delta_boundary": "OmniReset uses static uniform sampling over large reset banks without curriculum; NV3-01 uses OmniReset-style uniform reset as the primary baseline and proves adaptive controllable-variance + reverse-chi2 sampling improves sample efficiency without forgetting."
+    },
+    {
+      "arxiv_id": "ICLR2026:LPM",
+      "title": "Beyond Noisy-TVs: Noise-Robust Exploration via Learning Progress Monitoring (ICLR 2026)",
+      "date": "2026-01",
+      "overlap_level": "medium",
+      "cited": true,
+      "delta_boundary": "LPM requires dual auxiliary prediction networks tracking multi-step error deltas for exploration bonuses; NV3-01 requires zero auxiliary networks by using single-iteration CRN paired rollouts for exact zero-bias aleatoric cancellation coupled with reverse-chi2 occupancy-ratio dual projection."
+    }
+  ],
+  "openreview_attribution_clean": true,
+  "verdict": "YELLOW"
+}
