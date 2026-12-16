@@ -388,7 +388,9 @@ def train_mw_seed_task(
                     ema.update(model)
             sched.step()
 
-        eval_model = ema.ema_model if ema is not None else model
+        if ema is not None:
+            model.load_state_dict(ema.shadow)
+        eval_model = model
         eval_model.eval()
         param_counts[arm] = int(sum(p.numel() for p in eval_model.parameters()))
 
