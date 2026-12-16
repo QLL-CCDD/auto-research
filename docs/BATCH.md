@@ -24,9 +24,10 @@ python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batc
 python -X utf8 experiments/common/tier1_harness.py --api
 python -X utf8 experiments/common/stage0_3d_runners.py --self-test
 python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script run_probe.py --stage probe --script-args "--out_json {out}" --remote-json result.json --task <ID>_probe --node auto --dry-run
+python -X utf8 scripts/offline_queue/colab_remote.py submit --job-id <ID>_probe_<yyyymmddHHMM> --dir experiments/<dir> --stage probe --run-cmd 'python -u run_probe.py --out_json "$OUT_DIR/result.json"' --done-file result.json --require-key comparison --dry-run
 python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact
 ~~~
-（影子运行或模拟回放可设环境变量 `AUTO_RESEARCH_QUEUE_DIR` 或传 `--queue-dir` 完全隔离生产 `offline-queue`。）
+（影子运行或模拟回放可设环境变量 `AUTO_RESEARCH_QUEUE_DIR` 或传 `--queue-dir` 完全隔离生产 `offline-queue`。执行子代理可选“远端 Colab / `boden-4090d`（g1 Git 分支池）”与本机直连 GPU、`l40s-1`、本机 CDP Colab 并行作为算力节点，详见[远端 Colab 派单协议](COLAB_REMOTE.md)，其中 `colab_remote.py wait` 用 `run_command` 后台运行：`WaitMsBeforeAsync=1000`，`NotificationTimeoutSeconds=14400`。）
 
 - `survey` 按是否已有覆盖、缺口证据完整度、最低验证成本排序。问题筛选先过一次去名测试，删掉新术语后，给出有成本的失败、最强近邻的原文定位、尚未解决的边界、同预算钢人、单一证伪实验。优先小但能改变选择的问题。没有依据的“冷门”不加分。未执行查新时写未知，不能凭检索量判创新。
 - `review` 单独审核已有结果。两种只读入口都只向标准输出写 JSONL，不接派单器，不写台账，不补实验。审稿风险分别看近邻差异、证据可复核性和最强反对理由。模型评分不换算成录用率。没有原始数据时允许 HOLD。

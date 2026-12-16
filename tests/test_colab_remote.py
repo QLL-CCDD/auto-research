@@ -1,0 +1,422 @@
+"""Offline end-to-end tests for remote Colab (g1) Git-branch bridge using a local bare repo."""
+from __future__ import annotations
+
+import contextlib
+import datetime
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+if str(ROOT / "scripts/offline_queue") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts/offline_queue"))
+
+import colab_remote as cr
+
+
+def _git(cwd: Path, *args: str, input_bytes: bytes | None = None) -> str:
+    env = os.environ.copy()
+    env.update(
+        GIT_AUTHOR_NAME="Lei Qian",
+        GIT_AUTHOR_EMAIL="qlei34151@gmail.com",
+        GIT_COMMITTER_NAME="Lei Qian",
+        GIT_COMMITTER_EMAIL="qlei34151@gmail.com",
+        GIT_TERMINAL_PROMPT="0",
+    )
+    proc = subprocess.run(
+        ["git", *args],
+        cwd=str(cwd),
+        input=input_bytes,
+        stdin=subprocess.DEVNULL if input_bytes is None else None,
+        capture_output=True,
+        env=env,
+        check=True,
+    )
+    return proc.stdout.decode("utf-8", errors="replace").strip()
+
+
+class TestColabRemoteBridge(unittest.TestCase):
+    def setUp(self) -> None:
+        td = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(td.cleanup)
+        self.base = Path(td.name).resolve()
+        self.bare = self.base / "remote.git"
+        self.work = self.base / "work"
+        self.bare.mkdir()
+        self.work.mkdir()
+
+        _git(self.bare, "init", "--bare")
+        _git(self.work, "init", "-b", "main")
+        _git(self.work, "config", "user.name", "Lei Qian")
+        _git(self.work, "config", "user.email", "qlei34151@gmail.com")
+        _git(self.work, "remote", "add", "origin", str(self.bare))
+
+        self.exp_rel = "experiments/demo_probe"
+        self.exp_dir = self.work / self.exp_rel
+        self.exp_dir.mkdir(parents=True)
+        novelty = {
+            "stage": "gateA",
+            "date": str(datetime.date.today()),
+            "openreview_attribution_clean": True,
+            "searchers": [
+                {"id": "sA", "queries": ["q1", "q2", "q3", "q4", "q5"]},
+                {"id": "sB", "queries": ["q6", "q7", "q8", "q9", "q10"]},
+            ],
+        }
+        (self.exp_dir / "novelty_audit_log.json").write_text(
+            json.dumps(novelty, indent=2) + "\n", encoding="utf-8"
+        )
+        (self.exp_dir / "run_probe.py").write_text(
+            "import json, os, pathlib\n"
+            "out = pathlib.Path(os.environ['OUT_DIR']) / 'result.json'\n"
+            "out.write_text(json.dumps({'comparison': {'delta_pp': 6.5}}), encoding='utf-8')\n",
+            encoding="utf-8",
+        )
+        _git(self.work, "add", "--", f"{self.exp_rel}/novelty_audit_log.json", f"{self.exp_rel}/run_probe.py")
+        _git(self.work, "commit", "-m", "init probe experiment")
+        _git(self.work, "push", "-u", "origin", "main")
+        self.source_sha = _git(self.work, "rev-parse", "HEAD")
+
+    def _run_cli(self, *argv: str, mode: str | None = "explore") -> tuple[int, str, str]:
+        env_patch = {"AUTO_RESEARCH_MODE": mode} if mode is not None else {}
+        out_buf, err_buf = io.StringIO(), io.StringIO()
+        with patch.dict(os.environ, env_patch, clear=False):
+            if mode is None:
+                os.environ.pop("AUTO_RESEARCH_MODE", None)
+            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                rc = cr.main(["--repo", str(self.work), "--remote", "origin", *argv]) if False else cr.main(list(argv))
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    def _submit(self, job_id: str, *extra: str, mode: str | None = "explore") -> tuple[int, str, str]:
+        return self._run_cli(
+            "submit",
+            "--repo", str(self.work),
+            "--remote", "origin",
+            "--job-id", job_id,
+            "--dir", self.exp_rel,
+            "--stage", "probe",
+            "--gpu", "L4",
+            "--gpu-fallback", "A100,T4",
+            "--timeout-min", "45",
+            "--required-env", "WANDB_MODE",
+            "--setup-cmd", "pip --version",
+            "--smoke-cmd", "nvidia-smi -L",
+            "--run-cmd", 'python -u experiments/demo_probe/run_probe.py --out "$OUT_DIR/result.json"',
+            "--done-file", "result.json",
+            "--require-key", "comparison",
+            *extra,
+            mode=mode,
+        )
+
+    def _push_remote_result(
+        self,
+        job_id: str,
+        *,
+        status: str = "completed",
+        source_sha: str | None = None,
+        result_obj: dict | None = None,
+        extra_outside_file: tuple[str, bytes] | None = None,
+        orphan: bool = True,
+    ) -> str:
+        """Simulate remote g1 pushing colab-results/<job_id> to the bare repository."""
+        prefix = f"colab_bridge/results/{job_id}"
+        status_payload = {
+            "job_id": job_id,
+            "source_sha": self.source_sha if source_sha is None else source_sha,
+            "status": status,
+            "gpu_assigned": "L4",
+            "finished_at": "2026-12-16T09:30:00Z",
+        }
+        files: dict[str, bytes] = {
+            f"{prefix}/status.json": (json.dumps(status_payload, indent=2) + "\n").encode("utf-8"),
+            f"{prefix}/setup.log": b"setup ok\n",
+            f"{prefix}/smoke.log": b"GPU 0: NVIDIA L4\n",
+            f"{prefix}/run.log": b"trial finished\n",
+        }
+        if result_obj is not None:
+            files[f"{prefix}/result.json"] = (json.dumps(result_obj, indent=2) + "\n").encode("utf-8")
+        if extra_outside_file is not None:
+            files[extra_outside_file[0]] = extra_outside_file[1]
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as idx_dir:
+            env = os.environ.copy()
+            env.update(
+                GIT_INDEX_FILE=str(Path(idx_dir) / "index"),
+                GIT_AUTHOR_NAME="g1-runner",
+                GIT_AUTHOR_EMAIL="g1@remote.local",
+                GIT_COMMITTER_NAME="g1-runner",
+                GIT_COMMITTER_EMAIL="g1@remote.local",
+            )
+            if not orphan:
+                subprocess.run(["git", "read-tree", self.source_sha], cwd=str(self.bare), env=env, check=True)
+            for rel_path, content in files.items():
+                blob = subprocess.run(
+                    ["git", "hash-object", "-w", "--stdin"],
+                    cwd=str(self.bare), input=content, capture_output=True, env=env, check=True,
+                ).stdout.decode("utf-8").strip()
+                subprocess.run(
+                    ["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{rel_path}"],
+                    cwd=str(self.bare), env=env, check=True,
+                )
+            tree = subprocess.run(
+                ["git", "write-tree"], cwd=str(self.bare), capture_output=True, env=env, check=True,
+            ).stdout.decode("utf-8").strip()
+            parent_args = [] if orphan else ["-p", self.source_sha]
+            commit = subprocess.run(
+                ["git", "commit-tree", tree, *parent_args, "-m", f"result {job_id}"],
+                cwd=str(self.bare), capture_output=True, env=env, check=True,
+            ).stdout.decode("utf-8").strip()
+            subprocess.run(
+                ["git", "update-ref", f"refs/heads/colab-results/{job_id}", commit],
+                cwd=str(self.bare), env=env, check=True,
+            )
+            return commit
+
+    def test_submit_wait_collect_roundtrip_and_guards(self) -> None:
+        jid = "DEMO_probe_202612161715"
+
+        # 1) Guard: AUTO_RESEARCH_MODE != explore is rejected before touching remote
+        for bad_mode in (None, "review", "survey", "write"):
+            rc, _, err = self._submit(jid, mode=bad_mode)
+            self.assertEqual(rc, 2)
+            self.assertIn("AUTO_RESEARCH_MODE=explore", err)
+        self.assertEqual(_git(self.bare, "for-each-ref", "refs/heads/colab-jobs"), "")
+
+        # 2) Guard: secret values in --required-env or dirty worktree or unpushed commit are rejected
+        rc_env, _, err_env = self._submit(jid, "--required-env", "HF_TOKEN=secret_val")
+        self.assertEqual(rc_env, 2)
+        self.assertIn("required-env", err_env)
+
+        dirty_file = self.exp_dir / "uncommitted.txt"
+        dirty_file.write_text("dirty", encoding="utf-8")
+        rc_dirty, _, err_dirty = self._submit(jid)
+        self.assertEqual(rc_dirty, 2)
+        self.assertIn("not clean", err_dirty)
+        dirty_file.unlink()
+
+        # Commit locally without pushing -> source_sha not pushed must be blocked
+        (self.exp_dir / "local_only.py").write_text("X = 1\n", encoding="utf-8")
+        _git(self.work, "add", "--", f"{self.exp_rel}/local_only.py")
+        _git(self.work, "commit", "-m", "unpushed local commit")
+        rc_unpushed, _, err_unpushed = self._submit(jid)
+        self.assertEqual(rc_unpushed, 2)
+        self.assertIn("has not been pushed", err_unpushed)
+        _git(self.work, "push", "origin", "main")
+        self.source_sha = _git(self.work, "rev-parse", "HEAD")
+
+        # 3) Submit succeeds: single commit on top of source_sha, author Lei Qian, ONLY job.json added
+        rc_sub, out_sub, err_sub = self._submit(jid)
+        self.assertEqual(rc_sub, 0, err_sub)
+        self.assertIn("COLAB_REMOTE_SUBMITTED", out_sub)
+        self.assertEqual(_git(self.work, "rev-parse", "HEAD"), self.source_sha)  # local HEAD untouched
+
+        job_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid}")
+        parents = _git(self.bare, "rev-list", "--parents", "-n", "1", job_sha).split()
+        self.assertEqual(parents, [job_sha, self.source_sha])
+        author = _git(self.bare, "show", "-s", "--format=%an <%ae>", job_sha)
+        self.assertEqual(author, "Lei Qian <qlei34151@gmail.com>")
+        diff = _git(self.bare, "diff-tree", "--no-commit-id", "--name-status", "-r", self.source_sha, job_sha)
+        self.assertEqual(diff, f"A\tcolab_bridge/jobs/{jid}/job.json")
+
+        job_json = json.loads(_git(self.bare, "show", f"{job_sha}:colab_bridge/jobs/{jid}/job.json"))
+        self.assertEqual(
+            set(job_json.keys()),
+            {
+                "job_id", "source_sha", "experiment_dir", "gpu", "gpu_fallback",
+                "timeout_min", "required_env", "setup_cmd", "smoke_cmd",
+                "run_cmd", "artifacts", "done_criteria",
+            },
+        )
+        self.assertEqual(job_json["source_sha"], self.source_sha)
+        self.assertEqual(job_json["gpu_fallback"], ["A100", "T4"])
+        self.assertEqual(job_json["done_criteria"], {"file": "result.json", "require_keys": ["comparison"]})
+
+        # 4) Wait times out with exit code 3 before result branch appears, deleting nothing
+        rc_wait_to, _, _ = self._run_cli(
+            "wait", "--repo", str(self.work), "--remote", "origin",
+            "--job-id", jid, "--timeout-sec", "0.08", "--poll-sec", "0.03",
+            mode=None,
+        )
+        self.assertEqual(rc_wait_to, 3)
+        self.assertEqual(_git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid}"), job_sha)
+
+        # 5) Remote pushes colab-results/<job_id> -> wait returns 0 -> collect harvests artifacts + status.json
+        expected_result = {"comparison": {"ours_sr": 0.78, "dsal_sr": 0.61, "delta_pp": 17.0}}
+        res_sha = self._push_remote_result(jid, status="completed", result_obj=expected_result)
+
+        rc_wait_ok, out_wait, _ = self._run_cli(
+            "wait", "--repo", str(self.work), "--remote", "origin",
+            "--job-id", jid, "--timeout-sec", "2", "--poll-sec", "0.02",
+            mode=None,
+        )
+        self.assertEqual(rc_wait_ok, 0)
+        self.assertIn(res_sha, out_wait)
+
+        rc_col, out_col, err_col = self._run_cli(
+            "collect", "--repo", str(self.work), "--remote", "origin", "--job-id", jid, mode=None
+        )
+        self.assertEqual(rc_col, 0, err_col)
+        self.assertIn("COLAB_REMOTE_COLLECTED", out_col)
+
+        harvested = self.exp_dir / "results" / "result.json"
+        status_receipt = self.exp_dir / "results" / "colab_remote" / jid / "status.json"
+        smoke_log = self.exp_dir / "results" / "colab_remote" / jid / "smoke.log"
+        self.assertTrue(harvested.is_file())
+        self.assertEqual(json.loads(harvested.read_text(encoding="utf-8")), expected_result)
+        self.assertTrue(status_receipt.is_file())
+        self.assertEqual(json.loads(status_receipt.read_text(encoding="utf-8"))["status"], "completed")
+        self.assertIn("NVIDIA L4", smoke_log.read_text(encoding="utf-8"))
+
+    def test_duplicate_job_id_rejected(self) -> None:
+        jid = "DUP_probe_202612161716"
+        self.assertEqual(self._submit(jid)[0], 0)
+        first_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid}")
+        rc_dup, _, err_dup = self._submit(jid)
+        self.assertEqual(rc_dup, 2)
+        self.assertIn("duplicate job_id", err_dup)
+        self.assertEqual(_git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid}"), first_sha)
+
+    def test_non_completed_statuses_and_missing_done_keys_never_succeed(self) -> None:
+        sentinel = self.exp_dir / "results" / "result.json"
+        sentinel.parent.mkdir(parents=True, exist_ok=True)
+        sentinel.write_text('{"preserved": true}\n', encoding="utf-8")
+        _git(self.work, "add", "--", f"{self.exp_rel}/results/result.json")
+        _git(self.work, "commit", "-m", "seed existing result")
+        _git(self.work, "push", "origin", "main")
+        self.source_sha = _git(self.work, "rev-parse", "HEAD")
+
+        for st in ("blocked", "failed", "timeout"):
+            jid = f"NONOK_{st}_20261216"
+            self.assertEqual(self._submit(jid)[0], 0)
+            self._push_remote_result(jid, status=st, result_obj={"comparison": {"fake": 1}})
+            rc, _, err = self._run_cli("collect", "--repo", str(self.work), "--remote", "origin", "--job-id", jid)
+            self.assertNotEqual(rc, 0)
+            self.assertIn(st, err)
+            self.assertEqual(json.loads(sentinel.read_text(encoding="utf-8")), {"preserved": True})
+
+        # status=completed, but done_criteria required key 'comparison' is missing -> must fail
+        jid_missing = "MISSING_KEY_20261216"
+        self.assertEqual(self._submit(jid_missing)[0], 0)
+        self._push_remote_result(jid_missing, status="completed", result_obj={"partial_only": 123})
+        rc_m, _, err_m = self._run_cli("collect", "--repo", str(self.work), "--remote", "origin", "--job-id", jid_missing)
+        self.assertNotEqual(rc_m, 0)
+        self.assertIn("comparison", err_m)
+        self.assertEqual(json.loads(sentinel.read_text(encoding="utf-8")), {"preserved": True})
+
+    def test_source_sha_mismatch_and_boundary_escape_rejected(self) -> None:
+        jid_sha = "BADSHA_probe_20261216"
+        self.assertEqual(self._submit(jid_sha)[0], 0)
+        wrong_sha = "a" * 40 if self.source_sha != "a" * 40 else "b" * 40
+        self._push_remote_result(
+            jid_sha, status="completed", source_sha=wrong_sha, result_obj={"comparison": {"ok": 1}}
+        )
+        rc, _, err = self._run_cli("collect", "--repo", str(self.work), "--remote", "origin", "--job-id", jid_sha)
+        self.assertEqual(rc, 2)
+        self.assertIn("source_sha mismatch", err)
+        self.assertFalse((self.exp_dir / "results" / "result.json").exists())
+
+        # Result branch tries to smuggle a file outside colab_bridge/results/<job_id>/
+        jid_esc = "ESCAPE_probe_20261216"
+        self.assertEqual(self._submit(jid_esc)[0], 0)
+        self._push_remote_result(
+            jid_esc,
+            status="completed",
+            result_obj={"comparison": {"ok": 1}},
+            extra_outside_file=("scripts/injected.py", b"print('oops')\n"),
+            orphan=False,
+        )
+        rc_e, _, err_e = self._run_cli("collect", "--repo", str(self.work), "--remote", "origin", "--job-id", jid_esc)
+        self.assertEqual(rc_e, 2)
+        self.assertIn("outside", err_e)
+        self.assertFalse((self.exp_dir / "results" / "result.json").exists())
+
+    def test_cancel_appends_marker_and_blocks_collect(self) -> None:
+        jid = "CANCEL_probe_20261216"
+        self.assertEqual(self._submit(jid)[0], 0)
+        dispatch_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid}")
+
+        # Cancel requires AUTO_RESEARCH_MODE=explore
+        self.assertEqual(
+            self._run_cli("cancel", "--repo", str(self.work), "--remote", "origin", "--job-id", jid, mode="review")[0],
+            2,
+        )
+
+        rc_can, out_can, err_can = self._run_cli(
+            "cancel", "--repo", str(self.work), "--remote", "origin", "--job-id", jid, "--reason", "budget stop"
+        )
+        self.assertEqual(rc_can, 0, err_can)
+        self.assertIn("COLAB_REMOTE_CANCELLED", out_can)
+
+        cancel_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid}")
+        self.assertNotEqual(cancel_sha, dispatch_sha)
+        parents = _git(self.bare, "rev-list", "--parents", "-n", "1", cancel_sha).split()
+        self.assertEqual(parents, [cancel_sha, dispatch_sha])
+        diff = _git(self.bare, "diff-tree", "--no-commit-id", "--name-status", "-r", dispatch_sha, cancel_sha)
+        self.assertEqual(diff, f"A\tcolab_bridge/jobs/{jid}/CANCEL")
+        # Original job.json is still intact on the branch
+        self.assertEqual(
+            json.loads(_git(self.bare, "show", f"{cancel_sha}:colab_bridge/jobs/{jid}/job.json"))["job_id"],
+            jid,
+        )
+        # Idempotent second cancel returns 0 without adding a third commit
+        self.assertEqual(
+            self._run_cli("cancel", "--repo", str(self.work), "--remote", "origin", "--job-id", jid)[0],
+            0,
+        )
+        self.assertEqual(_git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid}"), cancel_sha)
+
+        # Even if a late result lands after CANCEL, collect must refuse it
+        self._push_remote_result(jid, status="completed", result_obj={"comparison": {"late": 1}})
+        rc_col, _, err_col = self._run_cli("collect", "--repo", str(self.work), "--remote", "origin", "--job-id", jid)
+        self.assertNotEqual(rc_col, 0)
+        self.assertIn("cancelled", err_col)
+        self.assertFalse((self.exp_dir / "results" / "result.json").exists())
+
+    def test_status_and_dedicated_boden_4090d_target(self) -> None:
+        jid_boden = "NV1_probe_boden_20261216"
+        rc_sub, _, err_sub = self._run_cli(
+            "submit",
+            "--repo", str(self.work),
+            "--remote", "origin",
+            "--job-id", jid_boden,
+            "--dir", self.exp_rel,
+            "--stage", "probe",
+            "--gpu", "boden-4090d",
+            "--timeout-min", "30",
+            "--run-cmd", 'python -u experiments/demo_probe/run_probe.py --out "$OUT_DIR/result.json"',
+            "--done-file", "result.json",
+            "--require-key", "comparison",
+        )
+        self.assertEqual(rc_sub, 0, err_sub)
+        job_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid_boden}")
+        job_json = json.loads(_git(self.bare, "show", f"{job_sha}:colab_bridge/jobs/{jid_boden}/job.json"))
+        self.assertEqual(job_json["gpu"], "boden-4090d")
+        self.assertEqual(job_json["gpu_fallback"], [])
+
+        # Read-only status works without AUTO_RESEARCH_MODE=explore
+        rc_st1, out_st1, _ = self._run_cli(
+            "status", "--repo", str(self.work), "--remote", "origin", "--json", mode=None
+        )
+        self.assertEqual(rc_st1, 0)
+        st1 = json.loads(out_st1)
+        self.assertEqual((st1["in_flight_count"], st1["ready_count"]), (1, 0))
+        self.assertEqual(st1["in_flight"][0]["job_id"], jid_boden)
+
+        self._push_remote_result(jid_boden, status="completed", result_obj={"comparison": {"gpu": "RTX 4090 D"}})
+        rc_st2, out_st2, _ = self._run_cli(
+            "status", "--repo", str(self.work), "--remote", "origin", mode="review"
+        )
+        self.assertEqual(rc_st2, 0)
+        self.assertIn("in_flight=0 ready=1", out_st2)
+
+
+if __name__ == "__main__":
+    unittest.main()

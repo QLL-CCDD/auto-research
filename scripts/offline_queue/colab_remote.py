@@ -1,0 +1,729 @@
+#!/usr/bin/env python3
+"""Git-branch dispatch, zero-LLM wait, cancel, and verified harvest for remote Colab (g1).
+
+Protocol (shared with remote g1 runner; does NOT touch local CDP run_remote_experiment.py):
+  - Submit : parent = <source_sha> (40-char pushed commit on clean worktree), adds one commit
+             containing ONLY `colab_bridge/jobs/<job_id>/job.json`, pushed to `colab-jobs/<job_id>`.
+  - Cancel : appends one commit adding `colab_bridge/jobs/<job_id>/CANCEL` to `colab-jobs/<job_id>`.
+  - Wait   : zero LLM tokens; polls `git ls-remote <remote> refs/heads/colab-results/<job_id>`
+             every 60s (configurable), returns 0 when present or 3 on timeout without deleting anything.
+  - Collect: fetches `colab-jobs/<job_id>` and `colab-results/<job_id>`, verifies boundary paths,
+             absence of CANCEL, `status.json` (`job_id`, `source_sha`, `status == "completed"`),
+             all declared `artifacts`, and `done_criteria` (`file` + `require_keys`), then copies
+             `artifacts` into `<experiment_dir>/results/` and preserves `status.json` (plus logs)
+             under `<experiment_dir>/results/colab_remote/<job_id>/`.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_REPO_ROOT = HERE.parents[1].resolve()
+if not (DEFAULT_REPO_ROOT / "scripts/audit_preflight.py").is_file():
+    DEFAULT_REPO_ROOT = (HERE.parent / "auto-research").resolve()
+if str(DEFAULT_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(DEFAULT_REPO_ROOT))
+
+JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
+ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+DEFAULT_AUTHOR_NAME = "Lei Qian"
+DEFAULT_AUTHOR_EMAIL = "qlei34151@gmail.com"
+
+
+def _invalid_number(value: str) -> Any:
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def _parse_json_bytes(raw: bytes, label: str) -> Any:
+    if raw.startswith(b"\xef\xbb\xbf") or raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        raise ValueError(f"BOM is forbidden in JSON ({label})")
+    try:
+        return json.loads(raw.decode("utf-8"), parse_constant=_invalid_number)
+    except Exception as exc:
+        raise ValueError(f"invalid UTF-8 JSON in {label}: {exc}") from exc
+
+
+def _atomic_write_bytes(dest: Path, data: bytes) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, dest)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
+def _validate_job_id(job_id: str) -> str:
+    jid = (job_id or "").strip()
+    if not JOB_ID_RE.fullmatch(jid):
+        raise ValueError(f"invalid job_id {job_id!r}: must match ^[A-Za-z0-9_-]+$")
+    return jid
+
+
+def _validate_rel_posix_path(raw_path: str, label: str) -> str:
+    s = (raw_path or "").strip()
+    if not s or "\\" in s or s.startswith("/"):
+        raise ValueError(f"unsafe {label} {raw_path!r}: expected relative POSIX path without backslashes")
+    p = PurePosixPath(s)
+    parts = p.parts
+    if not parts or any(part in ("", ".", "..") for part in parts):
+        raise ValueError(f"unsafe {label} {raw_path!r}: '.' or '..' segments are forbidden")
+    norm = p.as_posix()
+    if norm in ("status.json", "CANCEL", "job.json"):
+        raise ValueError(f"{label} {raw_path!r} collides with reserved protocol filename")
+    return norm
+
+
+def _require_explore_mode(action: str) -> None:
+    if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+        raise PermissionError(f"colab_remote {action} requires AUTO_RESEARCH_MODE=explore")
+
+
+def _git(
+    repo: Path,
+    args: list[str],
+    *,
+    remote_op: bool = False,
+    input_bytes: bytes | None = None,
+    extra_env: dict[str, str] | None = None,
+    timeout: int = 120,
+    check: bool = True,
+) -> subprocess.CompletedProcess[bytes]:
+    cmd = ["git"]
+    if remote_op:
+        cmd.extend(["-c", "http.sslBackend=openssl"])
+    cmd.extend(args)
+    env = os.environ.copy()
+    env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    if extra_env:
+        env.update(extra_env)
+    proc = subprocess.run(
+        cmd,
+        cwd=str(repo),
+        input=input_bytes,
+        stdin=subprocess.DEVNULL if input_bytes is None else None,
+        capture_output=True,
+        timeout=timeout,
+        env=env,
+    )
+    if check and proc.returncode != 0:
+        stderr = proc.stderr.decode("utf-8", errors="replace").strip()
+        stdout = proc.stdout.decode("utf-8", errors="replace").strip()
+        detail = stderr or stdout or f"rc={proc.returncode}"
+        raise RuntimeError(f"git {' '.join(args[:3])} failed: {detail}")
+    return proc
+
+
+def _run_preflight_strict(repo_root: Path, exp_dir: Path, stage: str) -> None:
+    from scripts import audit_preflight as ap
+
+    orig_root = ap.ROOT
+    try:
+        ap.ROOT = repo_root
+        rep = ap.audit_dir(exp_dir, strict=True)
+    finally:
+        ap.ROOT = orig_root
+    if stage == "probe" and not (exp_dir / "audit_manifest.json").exists():
+        rep.errors = [
+            e for e in rep.errors
+            if not (e.startswith("[G24] ") and " has no audit_manifest.json (" in e)
+        ]
+    failures = rep.errors + [
+        w for w in rep.warns if w.startswith(("[G5]", "[G6]", "[G8]", "[G14]", "[G34]"))
+    ]
+    if failures:
+        raise RuntimeError("PREFLIGHT_BLOCKED: " + "; ".join(failures[:3]))
+
+
+def _resolve_experiment_rel(repo_root: Path, raw_dir: str) -> tuple[Path, str]:
+    cand = Path(raw_dir)
+    exp_abs = (cand if cand.is_absolute() else (repo_root / cand)).resolve()
+    if not exp_abs.is_dir():
+        raise ValueError(f"missing experiment_dir: {exp_abs}")
+    if not exp_abs.is_relative_to(repo_root) or exp_abs == repo_root:
+        raise ValueError(f"experiment_dir {exp_abs} must be a subdirectory inside {repo_root}")
+    return exp_abs, exp_abs.relative_to(repo_root).as_posix()
+
+
+def _verify_clean_and_pushed(repo: Path, remote: str, requested_sha: str, job_id: str) -> str:
+    status_out = _git(repo, ["status", "--porcelain", "--untracked-files=normal"]).stdout.decode("utf-8", "replace").strip()
+    if status_out:
+        first_line = status_out.splitlines()[0]
+        raise ValueError(f"worktree is not clean (commit and push before submit): {first_line}")
+
+    head_sha = _git(repo, ["rev-parse", "--verify", "HEAD^{commit}"]).stdout.decode("utf-8").strip().lower()
+    if not SHA40_RE.fullmatch(head_sha):
+        raise ValueError(f"failed to resolve 40-char HEAD SHA: {head_sha!r}")
+
+    if requested_sha and requested_sha.upper() != "HEAD":
+        req = requested_sha.strip().lower()
+        if not SHA40_RE.fullmatch(req):
+            raise ValueError(f"source_sha must be a 40-char lowercase hex SHA (got {requested_sha!r})")
+        if req != head_sha:
+            raise ValueError(
+                f"source_sha {req} does not match checked-out clean HEAD {head_sha}; "
+                "check out source_sha cleanly so local preflight audits the exact dispatched tree"
+            )
+    source_sha = head_sha
+
+    ls_out = _git(repo, ["ls-remote", "--heads", remote], remote_op=True).stdout.decode("utf-8", "replace")
+    job_ref = f"refs/heads/colab-jobs/{job_id}"
+    res_ref = f"refs/heads/colab-results/{job_id}"
+    normal_remote_tips: list[str] = []
+    for line in ls_out.splitlines():
+        parts = line.strip().split()
+        if len(parts) != 2:
+            continue
+        sha, ref = parts[0].lower(), parts[1]
+        if ref == job_ref:
+            raise FileExistsError(f"duplicate job_id: {job_ref} already exists on remote {remote} ({sha})")
+        if ref == res_ref:
+            raise FileExistsError(f"duplicate job_id: {res_ref} already exists on remote {remote} ({sha})")
+        if not ref.startswith(("refs/heads/colab-jobs/", "refs/heads/colab-results/")):
+            normal_remote_tips.append(sha)
+
+    def _is_pushed_among(tips: list[str]) -> bool:
+        for tip in tips:
+            if tip == source_sha:
+                return True
+            chk = _git(repo, ["cat-file", "-e", f"{tip}^{{commit}}"], check=False)
+            if chk.returncode == 0:
+                anc = _git(repo, ["merge-base", "--is-ancestor", source_sha, tip], check=False)
+                if anc.returncode == 0:
+                    return True
+        return False
+
+    if not _is_pushed_among(normal_remote_tips):
+        if normal_remote_tips:
+            _git(repo, ["fetch", remote], remote_op=True, check=False)
+        if not _is_pushed_among(normal_remote_tips):
+            raise ValueError(f"source_sha {source_sha} has not been pushed to any branch on remote {remote}")
+
+    return source_sha
+
+
+def _commit_single_added_file(
+    repo: Path,
+    *,
+    parent_sha: str,
+    rel_posix_path: str,
+    content_bytes: bytes,
+    message: str,
+) -> str:
+    existing = _git(repo, ["cat-file", "-e", f"{parent_sha}:{rel_posix_path}"], check=False)
+    if existing.returncode == 0:
+        raise FileExistsError(f"{rel_posix_path} already exists in parent commit {parent_sha}")
+
+    blob_sha = _git(repo, ["hash-object", "-w", "--stdin"], input_bytes=content_bytes).stdout.decode("utf-8").strip()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        idx_env = {
+            "GIT_INDEX_FILE": str(Path(td) / "index"),
+            "GIT_AUTHOR_NAME": os.environ.get("COLAB_REMOTE_AUTHOR_NAME", DEFAULT_AUTHOR_NAME),
+            "GIT_AUTHOR_EMAIL": os.environ.get("COLAB_REMOTE_AUTHOR_EMAIL", DEFAULT_AUTHOR_EMAIL),
+            "GIT_COMMITTER_NAME": os.environ.get("COLAB_REMOTE_AUTHOR_NAME", DEFAULT_AUTHOR_NAME),
+            "GIT_COMMITTER_EMAIL": os.environ.get("COLAB_REMOTE_AUTHOR_EMAIL", DEFAULT_AUTHOR_EMAIL),
+        }
+        _git(repo, ["read-tree", parent_sha], extra_env=idx_env)
+        _git(
+            repo,
+            ["update-index", "--add", "--cacheinfo", f"100644,{blob_sha},{rel_posix_path}"],
+            extra_env=idx_env,
+        )
+        tree_sha = _git(repo, ["write-tree"], extra_env=idx_env).stdout.decode("utf-8").strip()
+        commit_sha = _git(
+            repo,
+            ["commit-tree", tree_sha, "-p", parent_sha, "-m", message],
+            extra_env=idx_env,
+        ).stdout.decode("utf-8").strip()
+
+    diff_check = _git(
+        repo,
+        ["diff-tree", "--no-commit-id", "--name-status", "-r", parent_sha, commit_sha],
+    ).stdout.decode("utf-8", "replace").strip()
+    if diff_check != f"A\t{rel_posix_path}":
+        raise RuntimeError(f"unexpected commit diff ({diff_check!r}); expected only A {rel_posix_path}")
+    return commit_sha
+
+
+def _build_job_payload(args: argparse.Namespace, job_id: str, source_sha: str, exp_rel: str) -> dict[str, Any]:
+    gpu = (args.gpu or "").strip()
+    if not gpu:
+        raise ValueError("--gpu must be non-empty")
+
+    fallbacks: list[str] = []
+    for item in args.gpu_fallback or []:
+        for tok in item.split(","):
+            t = tok.strip()
+            if t and t not in fallbacks:
+                fallbacks.append(t)
+
+    if args.timeout_min <= 0:
+        raise ValueError("--timeout-min must be a positive integer")
+
+    req_env: list[str] = []
+    for name in args.required_env or []:
+        n = name.strip()
+        if not ENV_NAME_RE.fullmatch(n):
+            raise ValueError(
+                f"invalid --required-env {name!r}: only variable names matching ^[A-Za-z_][A-Za-z0-9_]*$ are allowed (never pass values/secrets)"
+            )
+        if n not in req_env:
+            req_env.append(n)
+
+    run_cmd = (args.run_cmd or "").strip()
+    if not run_cmd:
+        raise ValueError("--run-cmd must be non-empty")
+
+    if args.done_criteria:
+        dc = _parse_json_bytes(args.done_criteria.encode("utf-8"), "--done-criteria")
+        if not isinstance(dc, dict):
+            raise ValueError("--done-criteria must decode to a JSON object")
+    else:
+        dc = {
+            "file": (args.done_file or "result.json").strip(),
+            "require_keys": list(args.require_key or []),
+        }
+
+    done_file = dc.get("file")
+    if done_file is not None:
+        if not isinstance(done_file, str) or not done_file.strip():
+            raise ValueError("done_criteria.file must be a non-empty relative path string")
+        dc["file"] = _validate_rel_posix_path(done_file, "done_criteria.file")
+    req_keys = dc.get("require_keys", [])
+    if not isinstance(req_keys, list) or any(not isinstance(k, str) or not k for k in req_keys):
+        raise ValueError("done_criteria.require_keys must be a list of non-empty strings")
+    dc["require_keys"] = req_keys
+
+    artifacts: list[str] = []
+    for raw_art in args.artifact or []:
+        norm_art = _validate_rel_posix_path(raw_art, "artifact")
+        if norm_art not in artifacts:
+            artifacts.append(norm_art)
+    if dc.get("file") and dc["file"] not in artifacts:
+        artifacts.append(dc["file"])
+    if not artifacts:
+        raise ValueError("at least one artifact (or done_criteria.file) is required")
+
+    return {
+        "job_id": job_id,
+        "source_sha": source_sha,
+        "experiment_dir": exp_rel,
+        "gpu": gpu,
+        "gpu_fallback": fallbacks,
+        "timeout_min": int(args.timeout_min),
+        "required_env": req_env,
+        "setup_cmd": args.setup_cmd or "",
+        "smoke_cmd": args.smoke_cmd or "",
+        "run_cmd": run_cmd,
+        "artifacts": artifacts,
+        "done_criteria": dc,
+    }
+
+
+def cmd_submit(args: argparse.Namespace) -> int:
+    repo = args.repo.resolve()
+    _require_explore_mode("submit")
+    job_id = _validate_job_id(args.job_id)
+    exp_abs, exp_rel = _resolve_experiment_rel(repo, args.dir)
+
+    # Validate payload structure early before git/network work (with placeholder sha if dry checking syntax)
+    _run_preflight_strict(repo, exp_abs, args.stage)
+    source_sha = _verify_clean_and_pushed(repo, args.remote, args.source_sha, job_id)
+    payload = _build_job_payload(args, job_id, source_sha, exp_rel)
+    job_bytes = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+    if args.dry_run:
+        print(job_bytes.decode("utf-8"), end="")
+        return 0
+
+    job_rel_path = f"colab_bridge/jobs/{job_id}/job.json"
+    commit_sha = _commit_single_added_file(
+        repo,
+        parent_sha=source_sha,
+        rel_posix_path=job_rel_path,
+        content_bytes=job_bytes,
+        message=f"chore(colab-job): dispatch {job_id}",
+    )
+    _git(
+        repo,
+        ["push", args.remote, f"{commit_sha}:refs/heads/colab-jobs/{job_id}"],
+        remote_op=True,
+    )
+    print(
+        f"COLAB_REMOTE_SUBMITTED job_id={job_id} source_sha={source_sha} "
+        f"job_sha={commit_sha} branch=colab-jobs/{job_id}"
+    )
+    return 0
+
+
+def cmd_cancel(args: argparse.Namespace) -> int:
+    repo = args.repo.resolve()
+    _require_explore_mode("cancel")
+    job_id = _validate_job_id(args.job_id)
+    local_ref = f"refs/colab_remote/jobs/{job_id}"
+    fetch_proc = _git(
+        repo,
+        ["fetch", "--no-tags", args.remote, f"+refs/heads/colab-jobs/{job_id}:{local_ref}"],
+        remote_op=True,
+        check=False,
+    )
+    if fetch_proc.returncode != 0:
+        raise RuntimeError(f"dispatch branch colab-jobs/{job_id} not found on remote {args.remote}")
+    tip_sha = _git(repo, ["rev-parse", "--verify", f"{local_ref}^{{commit}}"]).stdout.decode("utf-8").strip()
+
+    job_rel = f"colab_bridge/jobs/{job_id}/job.json"
+    if _git(repo, ["cat-file", "-e", f"{tip_sha}:{job_rel}"], check=False).returncode != 0:
+        raise RuntimeError(f"colab-jobs/{job_id} ({tip_sha}) is missing {job_rel}")
+
+    cancel_rel = f"colab_bridge/jobs/{job_id}/CANCEL"
+    if _git(repo, ["cat-file", "-e", f"{tip_sha}:{cancel_rel}"], check=False).returncode == 0:
+        print(f"COLAB_REMOTE_ALREADY_CANCELLED job_id={job_id} tip_sha={tip_sha}")
+        return 0
+
+    cancel_obj = {
+        "job_id": job_id,
+        "cancelled_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "reason": (args.reason or "cancelled by local dispatcher").strip(),
+    }
+    cancel_bytes = (json.dumps(cancel_obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    cancel_sha = _commit_single_added_file(
+        repo,
+        parent_sha=tip_sha,
+        rel_posix_path=cancel_rel,
+        content_bytes=cancel_bytes,
+        message=f"chore(colab-job): cancel {job_id}",
+    )
+    _git(
+        repo,
+        ["push", args.remote, f"{cancel_sha}:refs/heads/colab-jobs/{job_id}"],
+        remote_op=True,
+    )
+    print(f"COLAB_REMOTE_CANCELLED job_id={job_id} cancel_sha={cancel_sha} branch=colab-jobs/{job_id}")
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    repo = args.repo.resolve()
+    proc = _git(
+        repo,
+        ["ls-remote", "--heads", args.remote, "refs/heads/colab-jobs/*", "refs/heads/colab-results/*"],
+        remote_op=True,
+        timeout=30,
+    )
+    jobs: dict[str, str] = {}
+    results: dict[str, str] = {}
+    for line in proc.stdout.decode("utf-8", "replace").splitlines():
+        parts = line.strip().split()
+        if len(parts) != 2:
+            continue
+        sha, ref = parts[0].lower(), parts[1]
+        if ref.startswith("refs/heads/colab-jobs/"):
+            jobs[ref.removeprefix("refs/heads/colab-jobs/")] = sha
+        elif ref.startswith("refs/heads/colab-results/"):
+            results[ref.removeprefix("refs/heads/colab-results/")] = sha
+
+    in_flight = sorted(jid for jid in jobs if jid not in results)
+    ready = sorted(jid for jid in jobs if jid in results)
+    orphan_results = sorted(jid for jid in results if jid not in jobs)
+    summary = {
+        "remote": args.remote,
+        "in_flight_count": len(in_flight),
+        "ready_count": len(ready),
+        "in_flight": [{"job_id": jid, "job_sha": jobs[jid]} for jid in in_flight],
+        "ready": [{"job_id": jid, "job_sha": jobs[jid], "result_sha": results[jid]} for jid in ready],
+        "orphan_results": orphan_results,
+    }
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+    else:
+        in_str = ",".join(in_flight) if in_flight else "-"
+        rd_str = ",".join(ready[-5:]) if ready else "-"
+        print(
+            f"COLAB_REMOTE_STATUS in_flight={len(in_flight)} ready={len(ready)} "
+            f"active_jobs=[{in_str}] recent_ready=[{rd_str}]"
+        )
+    return 0
+
+
+def cmd_wait(args: argparse.Namespace) -> int:
+    repo = args.repo.resolve()
+    job_id = _validate_job_id(args.job_id)
+    if args.timeout_sec <= 0 or args.poll_sec <= 0:
+        raise ValueError("--timeout-sec and --poll-sec must be positive")
+
+    target_ref = f"refs/heads/colab-results/{job_id}"
+    deadline = time.monotonic() + float(args.timeout_sec)
+    while True:
+        proc = _git(repo, ["ls-remote", args.remote, target_ref], remote_op=True, check=False, timeout=30)
+        if proc.returncode == 0:
+            out = proc.stdout.decode("utf-8", "replace").strip()
+            for line in out.splitlines():
+                parts = line.split()
+                if len(parts) == 2 and parts[1] == target_ref and SHA40_RE.fullmatch(parts[0].lower()):
+                    print(f"COLAB_REMOTE_READY job_id={job_id} result_sha={parts[0].lower()}")
+                    return 0
+        else:
+            err = proc.stderr.decode("utf-8", "replace").strip()
+            print(f"COLAB_REMOTE_WAIT_WARN job_id={job_id} ls-remote rc={proc.returncode}: {err[:160]}", file=sys.stderr)
+
+        now = time.monotonic()
+        if now >= deadline:
+            print(f"COLAB_REMOTE_TIMEOUT job_id={job_id} timeout_sec={args.timeout_sec}", file=sys.stderr)
+            return 3
+        time.sleep(min(float(args.poll_sec), max(0.0, deadline - now)))
+
+
+def _verify_result_commit_boundary(repo: Path, result_sha: str, job_id: str) -> list[str]:
+    allowed_prefix = f"colab_bridge/results/{job_id}/"
+    parents_raw = _git(repo, ["rev-list", "--parents", "-n", "1", result_sha]).stdout.decode("utf-8").strip().split()
+    parents = parents_raw[1:]
+    if not parents:
+        all_files = _git(repo, ["ls-tree", "-r", "--name-only", result_sha]).stdout.decode("utf-8", "replace").splitlines()
+        outside = [f for f in all_files if f and not f.startswith(allowed_prefix)]
+    else:
+        outside = []
+        for p_sha in parents:
+            changed = _git(
+                repo,
+                ["diff-tree", "--no-commit-id", "--name-only", "-r", p_sha, result_sha],
+            ).stdout.decode("utf-8", "replace").splitlines()
+            outside.extend(f for f in changed if f and not f.startswith(allowed_prefix))
+    if outside:
+        raise ValueError(
+            f"result branch colab-results/{job_id} modified files outside {allowed_prefix}: {outside[:3]}"
+        )
+    scoped_files = [
+        f for f in _git(
+            repo,
+            ["ls-tree", "-r", "--name-only", result_sha, "--", allowed_prefix],
+        ).stdout.decode("utf-8", "replace").splitlines()
+        if f
+    ]
+    if not scoped_files:
+        raise ValueError(f"result branch colab-results/{job_id} contains no files under {allowed_prefix}")
+    return scoped_files
+
+
+def _read_git_blob(repo: Path, rev: str, rel_posix: str) -> bytes:
+    typ = _git(repo, ["cat-file", "-t", f"{rev}:{rel_posix}"], check=False)
+    if typ.returncode != 0 or typ.stdout.decode("utf-8", "replace").strip() != "blob":
+        raise FileNotFoundError(f"missing blob in {rev[:12]}: {rel_posix}")
+    return _git(repo, ["cat-file", "blob", f"{rev}:{rel_posix}"]).stdout
+
+
+def cmd_collect(args: argparse.Namespace) -> int:
+    repo = args.repo.resolve()
+    job_id = _validate_job_id(args.job_id)
+
+    job_ref_local = f"refs/colab_remote/jobs/{job_id}"
+    res_ref_local = f"refs/colab_remote/results/{job_id}"
+    f_job = _git(
+        repo,
+        ["fetch", "--no-tags", args.remote, f"+refs/heads/colab-jobs/{job_id}:{job_ref_local}"],
+        remote_op=True,
+        check=False,
+    )
+    if f_job.returncode != 0:
+        raise RuntimeError(f"dispatch branch colab-jobs/{job_id} not found on remote {args.remote}")
+    f_res = _git(
+        repo,
+        ["fetch", "--no-tags", args.remote, f"+refs/heads/colab-results/{job_id}:{res_ref_local}"],
+        remote_op=True,
+        check=False,
+    )
+    if f_res.returncode != 0:
+        raise RuntimeError(f"result branch colab-results/{job_id} not found on remote {args.remote}")
+
+    job_tip = _git(repo, ["rev-parse", "--verify", f"{job_ref_local}^{{commit}}"]).stdout.decode("utf-8").strip()
+    res_tip = _git(repo, ["rev-parse", "--verify", f"{res_ref_local}^{{commit}}"]).stdout.decode("utf-8").strip()
+
+    cancel_rel = f"colab_bridge/jobs/{job_id}/CANCEL"
+    if _git(repo, ["cat-file", "-e", f"{job_tip}:{cancel_rel}"], check=False).returncode == 0:
+        raise RuntimeError(f"job {job_id} was cancelled ({cancel_rel} present on colab-jobs/{job_id})")
+
+    job_raw = _read_git_blob(repo, job_tip, f"colab_bridge/jobs/{job_id}/job.json")
+    job_obj = _parse_json_bytes(job_raw, f"colab-jobs/{job_id}:job.json")
+    if not isinstance(job_obj, dict) or job_obj.get("job_id") != job_id:
+        raise ValueError(f"corrupt dispatch job.json on colab-jobs/{job_id}")
+    expected_sha = str(job_obj.get("source_sha") or "").lower()
+    if not SHA40_RE.fullmatch(expected_sha):
+        raise ValueError(f"invalid source_sha in dispatch job.json: {expected_sha!r}")
+    if args.expected_source_sha and args.expected_source_sha.strip().lower() != expected_sha:
+        raise ValueError(
+            f"--expected-source-sha {args.expected_source_sha} != dispatched source_sha {expected_sha}"
+        )
+
+    exp_abs, exp_rel = _resolve_experiment_rel(repo, args.dir or str(job_obj.get("experiment_dir") or ""))
+    if exp_rel != job_obj.get("experiment_dir"):
+        raise ValueError(
+            f"experiment_dir mismatch: requested {exp_rel!r} != dispatched {job_obj.get('experiment_dir')!r}"
+        )
+
+    scoped_files = _verify_result_commit_boundary(repo, res_tip, job_id)
+    res_prefix = f"colab_bridge/results/{job_id}/"
+    status_raw = _read_git_blob(repo, res_tip, f"{res_prefix}status.json")
+    status_obj = _parse_json_bytes(status_raw, f"colab-results/{job_id}:status.json")
+    if not isinstance(status_obj, dict):
+        raise ValueError("status.json must be a JSON object")
+
+    got_jid = status_obj.get("job_id")
+    if got_jid != job_id:
+        raise ValueError(f"status.json job_id mismatch: expected {job_id!r}, got {got_jid!r}")
+
+    got_sha = str(status_obj.get("source_sha") or "").lower()
+    if got_sha != expected_sha:
+        raise ValueError(f"status.json source_sha mismatch: dispatched {expected_sha}, got {got_sha!r}")
+
+    got_status = str(status_obj.get("status") or "")
+    if got_status != "completed":
+        reason = status_obj.get("reason") or status_obj.get("error") or status_obj.get("message") or ""
+        raise RuntimeError(f"remote job status is {got_status!r} (not 'completed') {reason}".strip())
+
+    artifacts = [_validate_rel_posix_path(a, "artifact") for a in (job_obj.get("artifacts") or [])]
+    dc = job_obj.get("done_criteria") or {}
+    if not isinstance(dc, dict):
+        raise ValueError("job.json done_criteria must be a JSON object")
+    done_file = dc.get("file")
+    req_keys = dc.get("require_keys") or []
+    if done_file is not None:
+        done_file = _validate_rel_posix_path(str(done_file), "done_criteria.file")
+        if done_file not in artifacts:
+            artifacts.append(done_file)
+    if not artifacts:
+        raise ValueError("no artifacts declared in job.json")
+
+    staged_artifacts: dict[str, bytes] = {}
+    for rel in artifacts:
+        raw = _read_git_blob(repo, res_tip, f"{res_prefix}{rel}")
+        if rel.lower().endswith(".json"):
+            parsed = _parse_json_bytes(raw, f"artifact:{rel}")
+            if not isinstance(parsed, (dict, list)) or not parsed:
+                raise ValueError(f"artifact {rel} is an empty or scalar JSON payload")
+        staged_artifacts[rel] = raw
+
+    if done_file is not None:
+        done_payload = _parse_json_bytes(staged_artifacts[done_file], f"done_criteria:{done_file}")
+        if not isinstance(done_payload, (dict, list)) or not done_payload:
+            raise ValueError(f"done_criteria file {done_file} is empty or invalid")
+        for req_k in req_keys:
+            if not isinstance(done_payload, dict) or done_payload.get(req_k) is None:
+                raise ValueError(f"done_criteria file {done_file} missing required key: {req_k!r}")
+
+    # Collect optional logs (e.g. setup.log / smoke.log / run.log) into the per-job receipt folder
+    staged_logs: dict[str, bytes] = {}
+    for full_rel in scoped_files:
+        sub = full_rel[len(res_prefix):]
+        if sub == "status.json" or sub in staged_artifacts:
+            continue
+        if "/" not in sub and sub.endswith((".log", ".txt")):
+            staged_logs[sub] = _read_git_blob(repo, res_tip, full_rel)
+
+    results_dir = exp_abs / "results"
+    receipt_dir = results_dir / "colab_remote" / job_id
+    for rel, raw in staged_artifacts.items():
+        _atomic_write_bytes(results_dir / Path(*PurePosixPath(rel).parts), raw)
+    _atomic_write_bytes(receipt_dir / "status.json", status_raw)
+    for log_name, log_raw in staged_logs.items():
+        _atomic_write_bytes(receipt_dir / log_name, log_raw)
+
+    print(
+        f"COLAB_REMOTE_COLLECTED job_id={job_id} source_sha={expected_sha} "
+        f"result_sha={res_tip} status_receipt={receipt_dir / 'status.json'} "
+        f"artifacts={','.join(staged_artifacts)}"
+    )
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        description="Git-branch remote Colab (g1) dispatcher, zero-LLM waiter, canceller, and verified harvester"
+    )
+    sub = p.add_subparsers(dest="subcmd", required=True)
+
+    def _add_common(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("--job-id", required=True, help="Job ID matching ^[A-Za-z0-9_-]+$, e.g. <ID>_<stage>_<yyyymmddHHMM>")
+        sp.add_argument("--remote", default="origin", help="Git remote name or URL/path (default: origin)")
+        sp.add_argument("--repo", type=Path, default=DEFAULT_REPO_ROOT, help="Local git repository root")
+
+    ps = sub.add_parser("submit", help="Run preflight, verify clean pushed source_sha, and push colab-jobs/<job_id>")
+    _add_common(ps)
+    ps.add_argument("--dir", required=True, help="Experiment directory (e.g. experiments/<slug>)")
+    ps.add_argument("--stage", choices=("probe", "confirm"), default="confirm", help="Preflight stage (use 'probe' for first probe)")
+    ps.add_argument("--source-sha", default="HEAD", help="40-char pushed source commit SHA (default: HEAD)")
+    ps.add_argument("--gpu", default="L4", help="Requested primary GPU tier (default: L4)")
+    ps.add_argument("--gpu-fallback", action="append", default=[], help="Fallback GPU tier(s), repeatable or comma-separated")
+    ps.add_argument("--timeout-min", type=int, default=60, help="Remote wall-clock timeout in minutes (default: 60)")
+    ps.add_argument("--required-env", action="append", default=[], help="Required env var NAME only (repeatable; values forbidden)")
+    ps.add_argument("--setup-cmd", default="", help="Optional environment setup shell command")
+    ps.add_argument("--smoke-cmd", default="", help="Optional fast smoke shell command before main run")
+    ps.add_argument("--run-cmd", required=True, help="Main shell command writing outputs under $OUT_DIR")
+    ps.add_argument("--artifact", action="append", default=[], help="Relative output file under $OUT_DIR to harvest (repeatable)")
+    ps.add_argument("--done-file", default="result.json", help="Primary JSON output filename under $OUT_DIR (default: result.json)")
+    ps.add_argument("--require-key", action="append", default=[], help="Required non-null top-level key in --done-file (repeatable)")
+    ps.add_argument("--done-criteria", default="", help="Full JSON override for done_criteria object")
+    ps.add_argument("--dry-run", action="store_true", help="Run preflight and remote checks, print job.json without pushing")
+
+    pw = sub.add_parser("wait", help="Zero-LLM poll git ls-remote every 60s until colab-results/<job_id> appears (timeout -> exit 3)")
+    _add_common(pw)
+    pw.add_argument("--timeout-sec", type=float, default=14400.0, help="Total wait timeout in seconds (default: 14400)")
+    pw.add_argument("--poll-sec", type=float, default=60.0, help="git ls-remote polling interval in seconds (default: 60)")
+
+    pc = sub.add_parser("collect", help="Fetch colab-results/<job_id>, verify status.json & done_criteria, copy artifacts to results/")
+    _add_common(pc)
+    pc.add_argument("--dir", default="", help="Optional experiment_dir cross-check against dispatched job.json")
+    pc.add_argument("--expected-source-sha", default="", help="Optional 40-char source_sha cross-check")
+
+    px = sub.add_parser("cancel", help="Append colab_bridge/jobs/<job_id>/CANCEL to colab-jobs/<job_id>")
+    _add_common(px)
+    px.add_argument("--reason", default="", help="Optional cancellation reason recorded in CANCEL")
+
+    pst = sub.add_parser("status", help="Read-only zero-LLM queue check of remote colab-jobs/* and colab-results/*")
+    pst.add_argument("--remote", default="origin", help="Git remote name or URL/path (default: origin)")
+    pst.add_argument("--repo", type=Path, default=DEFAULT_REPO_ROOT, help="Local git repository root")
+    pst.add_argument("--json", action="store_true", help="Output structured JSON status")
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.subcmd == "submit":
+            return cmd_submit(args)
+        if args.subcmd == "wait":
+            return cmd_wait(args)
+        if args.subcmd == "collect":
+            return cmd_collect(args)
+        if args.subcmd == "cancel":
+            return cmd_cancel(args)
+        if args.subcmd == "status":
+            return cmd_status(args)
+        parser.error(f"unknown subcommand {args.subcmd!r}")
+        return 2
+    except (PermissionError, ValueError, FileExistsError) as exc:
+        print(f"COLAB_REMOTE_REJECTED subcmd={args.subcmd}: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(f"COLAB_REMOTE_ERROR subcmd={args.subcmd}: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
