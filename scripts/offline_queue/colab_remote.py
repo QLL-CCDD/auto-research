@@ -418,6 +418,49 @@ def cmd_cancel(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_status(args: argparse.Namespace) -> int:
+    repo = args.repo.resolve()
+    proc = _git(
+        repo,
+        ["ls-remote", "--heads", args.remote, "refs/heads/colab-jobs/*", "refs/heads/colab-results/*"],
+        remote_op=True,
+        timeout=30,
+    )
+    jobs: dict[str, str] = {}
+    results: dict[str, str] = {}
+    for line in proc.stdout.decode("utf-8", "replace").splitlines():
+        parts = line.strip().split()
+        if len(parts) != 2:
+            continue
+        sha, ref = parts[0].lower(), parts[1]
+        if ref.startswith("refs/heads/colab-jobs/"):
+            jobs[ref.removeprefix("refs/heads/colab-jobs/")] = sha
+        elif ref.startswith("refs/heads/colab-results/"):
+            results[ref.removeprefix("refs/heads/colab-results/")] = sha
+
+    in_flight = sorted(jid for jid in jobs if jid not in results)
+    ready = sorted(jid for jid in jobs if jid in results)
+    orphan_results = sorted(jid for jid in results if jid not in jobs)
+    summary = {
+        "remote": args.remote,
+        "in_flight_count": len(in_flight),
+        "ready_count": len(ready),
+        "in_flight": [{"job_id": jid, "job_sha": jobs[jid]} for jid in in_flight],
+        "ready": [{"job_id": jid, "job_sha": jobs[jid], "result_sha": results[jid]} for jid in ready],
+        "orphan_results": orphan_results,
+    }
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+    else:
+        in_str = ",".join(in_flight) if in_flight else "-"
+        rd_str = ",".join(ready[-5:]) if ready else "-"
+        print(
+            f"COLAB_REMOTE_STATUS in_flight={len(in_flight)} ready={len(ready)} "
+            f"active_jobs=[{in_str}] recent_ready=[{rd_str}]"
+        )
+    return 0
+
+
 def cmd_wait(args: argparse.Namespace) -> int:
     repo = args.repo.resolve()
     job_id = _validate_job_id(args.job_id)
@@ -650,6 +693,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(px)
     px.add_argument("--reason", default="", help="Optional cancellation reason recorded in CANCEL")
 
+    pst = sub.add_parser("status", help="Read-only zero-LLM queue check of remote colab-jobs/* and colab-results/*")
+    pst.add_argument("--remote", default="origin", help="Git remote name or URL/path (default: origin)")
+    pst.add_argument("--repo", type=Path, default=DEFAULT_REPO_ROOT, help="Local git repository root")
+    pst.add_argument("--json", action="store_true", help="Output structured JSON status")
+
     return p
 
 
@@ -665,6 +713,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_collect(args)
         if args.subcmd == "cancel":
             return cmd_cancel(args)
+        if args.subcmd == "status":
+            return cmd_status(args)
         parser.error(f"unknown subcommand {args.subcmd!r}")
         return 2
     except (PermissionError, ValueError, FileExistsError) as exc:

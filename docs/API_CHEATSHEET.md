@@ -38,7 +38,7 @@ res = s0.run_two_stage_gate0(idea_id, exp_dir, benchmark_name, arm_configs, obs_
 - **`novelty_audit_log.json`（G14/G15/G36/G40）**：`batch_novelty_fetch.py --out-dir experiments/<dir> --build-audit-log -`（`stage`、`openreview_attribution_clean:true`、`>=2` `searchers` 合集 `>=10` 条、`high` 必 `cited:true`+`delta_boundary`）。
 - **`data_public/*.json`（G38/G39）**：支持 `defaults`/表级下传。来源 5 键 `source_arxiv_id, source_table_or_fig, extracted_metric_col, is_authors_primary_method, n_real_provenance`；计数 4 键 `n_real, n_proxy_rollouts, omitted_sibling_cols, truth_group`（交卡/写作清零）；次要列 `use:"diagnostic"`。
 
-## 4. 远端派单与批消费者 CLI
-- **单命令上卡（仅 `AUTO_RESEARCH_MODE=explore`，首探针 `--stage probe`）**：`python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script <run.py> --stage probe --script-args "--out_json {out}" --remote-json result.json --node auto --task "<ID>_probe" --summarize`
-- **薄窗编排 & 子代理简报 & 写稿**：`python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch` / `next-actions --state _scratch/batch` / `write-selected --state _scratch/batch --ideas ID1,ID2 --scope draft`
-- **紧凑巡检**：`python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact`
+## 4. 四路算力池派单与编排 CLI（`AUTO_RESEARCH_MODE=explore`，首探针 `--stage probe`）
+- **直连/`l40s-1`/本机Colab**：`python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script <run.py> --stage probe --script-args "--out_json {out}" --remote-json result.json --node auto --task "<ID>_probe" --summarize`
+- **远端 g1（`boden-4090d` / Colab `L4,A100,T4`）**：`scripts/offline_queue/colab_remote.py status` | `submit --job-id <ID>_probe_<ts> --dir experiments/<dir> --stage probe --gpu boden-4090d --run-cmd '... "$OUT_DIR/result.json"' --require-key comparison` → `wait` → `collect`
+- **编排/巡检**：`scripts/research_consumer.py run-batch|watch|next-actions|write-selected`；`scripts/offline_queue/wait_job_done.py --full-patrol --compact`
