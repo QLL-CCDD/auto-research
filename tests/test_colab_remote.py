@@ -615,10 +615,16 @@ class TestColabRemoteBridge(unittest.TestCase):
             "BODEN_NO_CARD": dict(boden, actual_gpu=None),
             "BODEN_WRONG_ECHO": dict(boden, requested_gpu="L4", actual_gpu=ok),
         }
+        # Fallback list G4,T4: G4 has no name pattern, which must not wave through a known wrong card.
+        bad["L4_FB_A100"] = dict(result_obj=res, actual_gpu="NVIDIA A100-SXM4-40GB", fallback_used=True)
         # Submit everything first: a harvest leaves results/ untracked and submit needs a clean tree.
         for jid in [*bad, "BODEN_OK"]:
-            self.assertEqual(self._submit_boden(jid)[0], 0)
+            if jid.startswith("L4_"):
+                self.assertEqual(self._submit(jid)[0], 0)
+            else:
+                self.assertEqual(self._submit_boden(jid)[0], 0)
         self.assertEqual(self._submit("L4_FALLBACK")[0], 0)
+        self.assertEqual(self._submit("L4_FB_G4")[0], 0)
         for jid, kw in bad.items():
             self._push_remote_result(jid, **kw)
             rc, _, err = self._collect(jid)
@@ -632,6 +638,10 @@ class TestColabRemoteBridge(unittest.TestCase):
         # A dispatched fallback is fine: L4 job, fallback G4,T4, ran on T4.
         self._push_remote_result("L4_FALLBACK", actual_gpu="Tesla T4", fallback_used=True, result_obj=res)
         self.assertEqual(self._collect("L4_FALLBACK")[0], 0)
+        # An unnamed card is accepted only because the allowed G4 tier has no name pattern.
+        self._push_remote_result("L4_FB_G4", actual_gpu="NVIDIA RTX PRO 6000 Blackwell Server Edition",
+                                 fallback_used=True, result_obj=res)
+        self.assertEqual(self._collect("L4_FB_G4")[0], 0)
 
     def test_snapshot_follows_git_add_rules(self) -> None:
         gone = self.exp_dir / "gone.py"
@@ -648,7 +658,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             link.symlink_to(outside)
         except OSError:  # Windows without symlink privilege
             link = None
-        (self.exp_dir / ".gitignore").write_text(".env\n*.pt\n", encoding="utf-8")
+        (self.exp_dir / ".gitignore").write_text("*.pt\n", encoding="utf-8")  # .env is skipped without a rule
         (self.exp_dir / ".env").write_text("PLACEHOLDER_ONLY", encoding="utf-8")
         (self.exp_dir / "toy.pt").write_bytes(b"tiny")
         (self.exp_dir / "kept.py").write_text("print(1)\n", encoding="utf-8")
@@ -669,7 +679,7 @@ class TestColabRemoteBridge(unittest.TestCase):
                                              extra_files=[self.exp_dir / "toy.pt"], push_if_needed=False)
         self.assertIn(f"{self.exp_rel}/toy.pt", _git(self.work, "ls-tree", "-r", "--name-only", snap2).splitlines())
 
-    def _runner(self, name: str, *extra: str, wait_rc: int = 3) -> tuple[int, str, str]:
+    def _runner(self, name: str, *extra: str, wait_rc: int = 3, wait=None) -> tuple[int, str, str]:
         import run_remote_experiment as runner
 
         dest = self.exp_dir / "results" / f"{name}.json"
@@ -682,7 +692,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             patch.object(runner, "REPO_ROOT", self.work),
             patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
             patch.object(runner, "_gpu_manager_call"),
-            patch.object(cr, "cmd_wait", return_value=wait_rc),
+            patch.object(cr, "cmd_wait", **({"side_effect": wait} if wait else {"return_value": wait_rc})),
             patch.object(sys, "argv", argv),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
@@ -721,6 +731,25 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertFalse(pending.exists())
         self.assertEqual(json.loads((self.exp_dir / "results" / "resume.json").read_text(encoding="utf-8")),
                          {"comparison": "seed=1"})
+
+    def test_inputs_edited_while_waiting_are_not_harvested(self) -> None:
+        import run_remote_experiment as runner
+
+        cfg = self.exp_dir / "config.json"
+        cfg.write_text('{"seed": 1}', encoding="utf-8")
+        def wait_then_edit(ns):  # the job finishes while the agent edits its config
+            jid = ns.job_id
+            job = json.loads(_git(self.bare, "show", f"refs/heads/colab-jobs/{jid}:colab_bridge/jobs/{jid}/job.json"))
+            self._push_remote_result(jid, source_sha=job["source_sha"], requested_gpu="boden-4090d",
+                                     actual_gpu="NVIDIA GeForce RTX 4090 D", result_obj={"comparison": "seed=1"})
+            cfg.write_text('{"seed": 2}', encoding="utf-8")
+            return 0
+
+        rc, _, err = self._runner("midwait", wait=wait_then_edit)
+        self.assertEqual(rc, 2)
+        self.assertIn("config.json", err)
+        self.assertTrue((self.exp_dir / "results" / "midwait.json.pending").is_file())
+        self.assertFalse((self.exp_dir / "results" / "midwait.json").exists())
 
     def test_windows_crlf_worktree_snapshot_normalizes_lf_and_enforces_scope_and_size_caps(self) -> None:
         # Ensure .gitattributes enforces LF normalization as in the production repository

@@ -225,7 +225,7 @@ MAX_SNAPSHOT_TOTAL_BYTES = 50 * 1024 * 1024
 _SNAPSHOT_EXCLUDE_GLOBS = (
     "**/__pycache__/**", "**/.pytest_cache/**", "**/.mypy_cache/**", "**/scratch/**",
     "**/*.pyc", "**/*.pyo", "**/*.pending", "**/*.pending.tmp", "**/*.lock", "**/*.log",
-    "**/.result.*", "**/novelty_prefetched_*", "**/*.tmp.*",
+    "**/.result.*", "**/novelty_prefetched_*", "**/*.tmp.*", "**/.env", "**/.env.*",
 )
 
 
@@ -725,7 +725,8 @@ def _read_git_blob(repo: Path, rev: str, rel_posix: str) -> bytes:
     return _git(repo, ["cat-file", "blob", f"{rev}:{rel_posix}"]).stdout
 
 
-# nvidia-smi names of the tiers the executor serves; a tier without an entry is checked by its receipt fields only.
+# nvidia-smi names of the tiers the executor serves. A card name matching none of them is accepted only when an
+# allowed tier has no entry here (e.g. G4).
 _GPU_NAME_RE = {"boden-4090d": r"4090\s*D\b", "T4": r"\bT4\b", "L4": r"\bL4\b", "A100": r"\bA100\b"}
 
 
@@ -741,7 +742,8 @@ def _check_actual_gpu(job_obj: dict[str, Any], status_obj: dict[str, Any]) -> No
     tiers = fallbacks if used_fb else [req]
     if not tiers:
         raise ValueError(f"job requested {req} without fallback but status reports fallback_used")
-    if all(t in _GPU_NAME_RE for t in tiers) and not any(re.search(_GPU_NAME_RE[t], actual, re.I) for t in tiers):
+    named = {t for t, rx in _GPU_NAME_RE.items() if re.search(rx, actual, re.I)}
+    if not (named & set(tiers) if named else any(t not in _GPU_NAME_RE for t in tiers)):
         raise ValueError(f"actual_gpu {actual!r} is not an allowed tier {tiers}")
 
 

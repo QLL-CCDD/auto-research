@@ -350,12 +350,10 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
     rdir = f"colab_bridge/{job_id}"
 
     setup_cmd = getattr(args, "setup_cmd", "") or ""
-    if state is not None:
-        if (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
-            print(f"destination reserved by another request: {pending}", file=sys.stderr)
-            return 2
-        # A resumed harvest must answer the inputs that were dispatched. Reservations made before these fields
-        # existed are checked on what they recorded.
+
+    def inputs_changed() -> bool:
+        """A harvest must answer the inputs that were dispatched (checked on resume and again before harvest).
+        Reservations made before these fields existed are checked on what they recorded."""
         changed = [k for k, now in (("env", remote_env), ("setup", setup_cmd), ("script", script_rel))
                    if k in state and state[k] != now]
         if state.get("source_sha"):
@@ -367,6 +365,13 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             print(f"REMOTE_JOB_INPUT_CHANGED job_id={job_id} changed={','.join(changed[:5])}: the dispatched job is "
                   f"kept; restore the inputs to resume, or cancel it (colab_remote.py cancel --job-id {job_id}) "
                   f"and remove {pending} before dispatching again", file=sys.stderr)
+        return bool(changed)
+
+    if state is not None:
+        if (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
+            print(f"destination reserved by another request: {pending}", file=sys.stderr)
+            return 2
+        if inputs_changed():
             return 2
         print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt} job_id={job_id}")
     else:
@@ -419,6 +424,8 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         if wait_rc:
             print(f"REMOTE_WAIT_FAILED attempt={attempt} wait_rc={wait_rc} job_id={job_id}", file=sys.stderr)
             return wait_rc
+        if inputs_changed():  # edited while the job ran: keep the reservation, harvest nothing
+            return 2
 
         try:
             info = g1.collect_job(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, dest_overrides={out_rel: local},
