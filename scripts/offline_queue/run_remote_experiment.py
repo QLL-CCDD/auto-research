@@ -71,14 +71,21 @@ GPU_MANAGER_CLI = Path(r"C:\Users\33539\gpu-manager\client.py")
 
 
 def _probe_l40s_counts() -> tuple[int, int] | None:
-    """(running, pending) on l40s-1 from the watcher's cached queue snapshot, or None if it cannot be read."""
+    """(running, pending) from a fresh, untruncated `status` of the l40s-1 queue.
+
+    None when the queue cannot be read or records no daemon (queued work would never start). Routing must not use
+    the watcher's 75 s cached `status | tail -n 25`: back-to-back dispatches all saw the same stale "nothing pending",
+    and active jobs listed above 25 finished ones were cut off.
+    """
     try:
         import wait_job_done as watcher
-        jobs = watcher.get_l40s_status(max_age_s=75).get("jobs") or []
-    except Exception as exc:
-        # The watcher refuses to cache a queue with no jobs at all; that queue is idle, not unreadable.
-        return (0, 0) if "(queue empty)" in str(exc) else None
-    states = [j.get("state") for j in jobs]
+        raw = watcher._exec_l40s(f"{NODE_PYTHON['l40s-1']} /workspace/auto_queue/gpu_queue_runner.py "
+                                 "--work_dir /workspace/auto_queue status")
+    except Exception:
+        return None
+    if not re.search(r"^Daemon PID: \d+", raw, re.M):
+        return None
+    states = [m.group(1).lower() for line in raw.splitlines() if (m := watcher.QUEUE_LINE_RE.match(line))]
     return states.count("running"), states.count("pending")
 
 
@@ -86,8 +93,9 @@ def _select_auto_node() -> str:
     """Pick a node for --node auto (钱磊, 2026-12-16): keep l40s-1 fed first, then an idle office-browser Colab,
     then boden-4090d (< 3 in flight), then platform Colab.
 
-    l40s-1 is chosen while its queue has nothing pending, so it never runs dry and at most one job waits there.
-    Other office SSH GPUs (AutoDL 5090s, lab 4090s) are used only with an explicit --node.
+    l40s-1 is chosen while its queue has nothing pending, so it never runs dry. That is a routing target, not a lock:
+    dispatches that read the queue before either one is added can both land there. Other office SSH GPUs (AutoDL
+    5090s, lab 4090s) are used only with an explicit --node.
     """
     l40s = _probe_l40s_counts()
     if l40s is not None and l40s[1] == 0:

@@ -880,14 +880,23 @@ class TestColabRemoteBridge(unittest.TestCase):
             self.assertTrue(runner.NODE_PYTHONPATH.get(host), f"missing PYTHONPATH for {host}")
         self.assertIn("pydeps_mw", runner.NODE_PYTHONPATH["l40s-1"])
 
-        # The counts come from the watcher's real snapshot shape: finished jobs and other states do not count.
-        snap = {"jobs": [{"state": s} for s in ("done", "running", "pending", "failed", "pending")]}
-        with patch.object(watcher, "get_l40s_status", return_value=snap):
-            self.assertEqual(runner._probe_l40s_counts(), (1, 2))
-        with patch.object(watcher, "get_l40s_status",
-                          side_effect=RuntimeError("Empty L40S queue output (refusing to overwrite cache): Daemon PID: 7 | Updated: x\n(queue empty)")):
+        # Counts come from a fresh, untruncated `status` (gpu_queue_runner.show_status format): finished jobs do not
+        # count, active jobs listed above many finished ones still do, and each routing decision reads the queue anew.
+        def status(daemon, *states):
+            rows = [f"  [{st:10s}] P{i} {'job_' + str(i):24s} | {'-':>8s} | item" for i, st in enumerate(states)]
+            return "\r\n".join([f"Daemon PID: {daemon} | Updated: 2026-12-16T22:00:00", *(rows or ["(queue empty)"])])
+
+        busy = status(7, "running", "pending", *["done"] * 25, "failed")
+        with patch.object(watcher, "_exec_l40s", return_value=busy) as remote:
+            self.assertEqual(runner._probe_l40s_counts(), (1, 1))
+            self.assertEqual(runner._probe_l40s_counts(), (1, 1))
+            self.assertEqual(remote.call_count, 2)
+            self.assertNotIn("tail", remote.call_args.args[0])
+        with patch.object(watcher, "_exec_l40s", return_value=status(7)):
             self.assertEqual(runner._probe_l40s_counts(), (0, 0))
-        with patch.object(watcher, "get_l40s_status", side_effect=RuntimeError("L40S jump failed: timeout")):
+        with patch.object(watcher, "_exec_l40s", return_value=status(None)):
+            self.assertIsNone(runner._probe_l40s_counts())  # no daemon: queued work would never start
+        with patch.object(watcher, "_exec_l40s", side_effect=RuntimeError("L40S jump failed: timeout")):
             self.assertIsNone(runner._probe_l40s_counts())
 
         def pick_auto(l40s):
