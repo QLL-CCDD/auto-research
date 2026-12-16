@@ -1644,8 +1644,8 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
             for cp, info in _open_claims(state_dir).items():
                 if info.get("status") not in ("DISPATCHED", "RUNNING"):
                     continue
-                if cp in procs and procs[cp][0].poll() is None and time.monotonic() - procs[cp][1] >= agent_timeout:
-                    procs[cp][0].kill()
+                if cp in procs and procs[cp][0].poll() is None and time.monotonic() - procs[cp][1] >= agent_timeout + 120:
+                    procs[cp][0].kill()  # the wrapper itself is stuck past its own agent timeout
                     procs[cp][0].wait()
                 rc = _attempt_exit(info)
                 own_dead = cp in procs and procs[cp][0].poll() is not None
@@ -1682,7 +1682,7 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
                                        receipt=act["receipt_path"])
                     proc = subprocess.Popen(
                         [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), "_attempt",
-                         claim0["attempt"], claim0["attempt_exit"], "--", *argv],
+                         claim0["attempt"], claim0["attempt_exit"], str(agent_timeout), "--", *argv],
                         stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                         env=env)
                 except OSError:
@@ -1838,15 +1838,26 @@ def run_hub_host(role: str, *, agent_cmd: str, queue_dir: Path | None = None, in
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
 def attempt_wrapper_main(argv: list[str]) -> int:
-    """`_attempt <attempt> <exit_path> -- <agent argv>`: run the agent and record its exit code for this attempt,
-    so any later host can tell a clean finish from a crash even if the host that started it is gone."""
-    attempt, exit_path = argv[0], Path(argv[1])
-    agent = argv[3:] if len(argv) > 2 and argv[2] == "--" else argv[2:]
+    """`_attempt <attempt> <exit_path> <timeout_s> -- <agent argv>`: run the agent, enforce its timeout itself
+    (kill the agent, record a non-zero exit) and record the exit code for this attempt, so any later host can tell
+    a clean finish from a crash even if the host that started it is gone. The agent's own PID is recorded next to
+    the exit file while it runs; processes the agent spawned itself may outlive a kill: check before retrying."""
+    attempt, exit_path, limit = argv[0], Path(argv[1]), float(argv[2])
+    agent = argv[4:] if len(argv) > 3 and argv[3] == "--" else argv[3:]
+    run_p = exit_path.with_name(exit_path.name.replace(".exit.json", ".run.json"))
     try:
-        rc = subprocess.run(agent, stdin=sys.stdin).returncode
+        proc = subprocess.Popen(agent, stdin=sys.stdin)
     except OSError as exc:
         sys.stderr.write(f"agent failed to start: {exc}\n")
         rc = 127
+    else:
+        atomic_write_json(run_p, {"attempt": attempt, "agent_pid": proc.pid, "wrapper_pid": os.getpid()})
+        try:
+            rc = proc.wait(timeout=limit)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            rc = -9
     atomic_write_json(exit_path, {"attempt": attempt, "rc": rc, "pid": os.getpid(),
                                   "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
     return rc

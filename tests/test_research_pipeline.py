@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
@@ -890,6 +891,44 @@ class Tests(unittest.TestCase):
         self.assertEqual(out["handled"][0]["outcome"], "error")
         items = queue._read_reviews(q / "review_queue.json")["items"]
         self.assertEqual(items[0]["status"], "PENDING")
+
+    def test_host_restart_respects_exit_codes(self):
+        """A restarted host never promotes a still-running attempt from its receipt alone (shenhe restart14d)."""
+        from scripts import research_consumer as consumer
+        for code in (17, 0):
+            d = self.tmp / f"rs{code}"
+            d.mkdir()
+            agent = d / "agent.py"
+            agent.write_text(
+                "from pathlib import Path\nimport json,sys,time\n"
+                "req=json.loads(Path(sys.argv[1]).read_text())\np=Path(sys.argv[2])\nr=Path(__file__).parent\n"
+                "i=req['item']['id']\n(r/(i+'.started')).touch()\n"
+                "tmp=p.with_suffix('.tmp')\ntmp.write_text(json.dumps(dict(key=req['key'],brief={'covered':True})))\ntmp.replace(p)\n"
+                "if i=='A':\n"
+                "    end=time.monotonic()+8\n"
+                "    while not (r/'release').exists() and time.monotonic()<end: time.sleep(.02)\n"
+                "    (r/'A.exited').touch()\n    sys.exit(int(sys.argv[3]))\n")
+            pool = d / "pool"
+            pool.write_text("".join(json.dumps(dict(id=i, version="v1", topic=i + " idea")) + "\n" for i in "AB"))
+            s = d / "s"
+            kw = dict(state_dir=s, queue_dir=d / "q", work_root=d / "w", max_agents=1, interval=.03, timeout=.8,
+                      agent_cmd=json.dumps([sys.executable, str(agent), "{request}", "{receipt}", str(code)]))
+            one = consumer.run_host(pool, **kw)
+            self.assertEqual(one["started"], ["A@v1:scope"])
+            two = consumer.run_host(pool, **kw)  # A still running: no promotion, no second agent
+            self.assertEqual((two["status"], two["started"]), ("TIMEOUT", []))
+            self.assertFalse((d / "B.started").exists() or (s / "A/v1/card.json").exists())
+            (d / "release").touch()
+            end = time.monotonic() + 5
+            while not (d / "A.exited").exists() and time.monotonic() < end:
+                time.sleep(.02)
+            time.sleep(.3)
+            last = consumer.run_host(pool, **dict(kw, timeout=3))
+            cards = list(s.glob("*/*/card.json"))
+            if code:
+                self.assertEqual((last["status"], last["started"], cards), ("NEEDS_RECONCILE", [], []))
+            else:
+                self.assertEqual((last["status"], last["started"], len(cards)), ("COMPLETED", ["B@v1:scope"], 2))
 
     def test_hub_host_backoff_and_wait_reviews(self):
         from scripts import research_consumer as consumer
