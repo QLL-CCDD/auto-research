@@ -489,7 +489,7 @@ def _build_sim_stage_artifacts_and_receipt(action: str, item: dict[str, Any], sp
     if action == "probe":
         probe = _sim_field("probe", item, spec, work_root)
         if not probe.get("duel_passed"):
-            return {"probe": probe}  # the agent stops: no Tier-1 after a failed probe
+            return {"probe": dict(probe, cost=float(spec.get("probe_cost", 0.5)))}  # the agent stops: no Tier-1
         return {"probe": probe, "pilot": _sim_field("pilot", item, spec, work_root)}
     if action == "confirm":
         return {"result": _sim_field("result", item, spec, work_root)}
@@ -914,19 +914,23 @@ def _run_batch_orchestrator(
                                                error=error, **extra))
 
     def committed(k: str, ev: dict[str, Any] | None) -> float:
-        """Spent plus reserved GPUh: an open probe reserves the plan cap, an open confirm its confirm cap."""
+        """Spent plus reserved GPUh: an open probe reserves the plan cap, an open confirm its confirm cap.
+        Costs are cumulative, so the latest stage's cost counts alone. A failed probe ends the idea and counts
+        its own cost; without a valid one (older receipts) it keeps the plan reservation."""
         w = work_of(k)
-        num = batch.number
+        spent = batch.valid_gpuh
         res, pilot, plan = w.get("result") or {}, w.get("pilot") or {}, w.get("plan") or {}
-        if num(res.get("cost")):
+        probe = w.get("probe") or {}
+        cap = float(plan["cost_cap"]) if batch.number(plan.get("cost_cap")) else 0.0
+        if probe.get("duel_passed") is False:
+            return float(probe["cost"]) if spent(probe.get("cost")) else cap
+        if spent(res.get("cost")):
             return float(res["cost"])
         act = (ev or {}).get("action")
-        if num(pilot.get("cost")):
+        if spent(pilot.get("cost")):
             extra = pilot.get("confirm_cost_cap") if act == "WAIT_CONFIRM" else 0
-            return float(pilot["cost"]) + (float(extra) if num(extra) else 0.0)
-        if act == "WAIT_PROBE" and num(plan.get("cost_cap")):
-            return float(plan["cost_cap"])
-        return 0.0
+            return float(pilot["cost"]) + (float(extra) if spent(extra) else 0.0)
+        return cap if act == "WAIT_PROBE" or probe else 0.0
 
     with _patch_attr(batch, "ROOT", wroot), _patch_attr(ap, "ROOT", wroot), \
             _patch_attr(queue, "STATE_DIR", qdir), \
@@ -1364,7 +1368,7 @@ STAGE_BRIEF = {
     "probe": _BRIEF_HEAD + (
         "- 先跑 Stage-0a（Oracle + 2 个对口强基线，`tier1_harness.evaluate_gate0_probe`），再同 seed 跑 Ours+1 消融\n"
         "- 上卡默认用 `run_remote_experiment.py --stage probe --node auto`（`auto` 按双 5090 空卡→实验室 4090 空卡→零排队 `l40s-1`→本机 Colab→`boden-4090d`→`colab-g1` 自动分流并挂载各机 3D 基准 `pydeps`；`l40s-1` 有排队时严禁硬编码 `--node l40s-1` 干等，守 G12 同实验全臂同卡）\n"
-        "- 严守 Stage-0 `<=0.75 GPUh` 标尺：探针不过立即如实只交 `probe`（`duel_passed: false`）止损腾槽，严禁单题占槽反复刷 >2 轮探针；过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
+        "- 严守 Stage-0 `<=0.75 GPUh` 标尺：探针不过立即如实只交 `probe`（`duel_passed: false`，含 `cost`：已花 GPUh）止损腾槽，严禁单题占槽反复刷 >2 轮探针；过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
     "confirm": _BRIEF_HEAD + (
         "- 只在留出集跑确认实验（Tier-2），用 `run_remote_experiment.py --node auto`（或显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同卡），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
         "- headline 必须与 audit_manifest.json 同名主项一致\n"),
@@ -1674,6 +1678,8 @@ def _receipt_problem(stage: str, rec: dict[str, Any]) -> str:
         need = ("oracle_or_nominal_sr", "baseline_srs", "probe_seeds", "tier1_holdout_seeds", "probe_state_ids", "holdout_state_ids")
         if not isinstance(inp, dict) or any(k not in inp for k in need):
             return f"probe.inputs needs {','.join(need)}"
+        if not pr["duel_passed"] and not (num(pr.get("cost")) and pr["cost"] >= 0):
+            return "failed probe needs probe.cost (GPUh spent so far, >= 0)"
         if pr["duel_passed"]:
             pl = rec.get("pilot")
             if not isinstance(pl, dict) or not isinstance(pl.get("passed"), bool) or not present(pl.get("source")) \

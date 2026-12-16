@@ -95,7 +95,7 @@ python -X utf8 scripts/offline_queue/wait_job_done.py --wait-reviews --role audi
 |步骤|谁做|回执字段|停止条件|
 |---|---|---|---|
 |`scope` 立项（0 GPU）|执行子代理。请求里的 `hints` 列出最相近的 L0 墓碑及死因|`brief`：loss、prior、gap、baseline、falsifier、covered，可选 crowding（近 12 个月同任务同约束同机制的直接近邻数，未查写 null）。`plan`：experiment（experiments/目录）、axis、unit、target、minimum、guard、split、cost_cap、stop，统计题加 statistical|covered=true 只交 brief；缺证 HOLD|
-|`probe` 探针+Tier-1|执行子代理|`probe`：inputs（`evaluate_gate0_probe` 真实入参，含 probe/holdout 初态指纹）、duel_passed、source。探针过了才跑 Tier-1 并交 `pilot`：passed、source、cost、confirm_cost_cap，统计题附 g37 完整回执|探针不过只交 probe，判 STOP|
+|`probe` 探针+Tier-1|执行子代理|`probe`：inputs（`evaluate_gate0_probe` 真实入参，含 probe/holdout 初态指纹）、duel_passed、source，不过时加 cost。探针过了才跑 Tier-1 并交 `pilot`：passed、source、cost、confirm_cost_cap，统计题附 g37 完整回执|探针不过只交 probe（含已花 cost），判 STOP|
 |初审|外部初审 hub|队列 verdict|非 PASS 即止，不花 Tier-2|
 |`confirm` 确认|执行子代理|`result`：headline（清单唯一同名主项）、estimate、ci、source、worst、guard_ok、cost（累计）|—|
 |总控|外部总控 hub|`checks.json` + 队列 verdict|refuted、缺复核或身份不符不出 WRITE_CANDIDATE|
