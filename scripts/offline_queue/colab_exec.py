@@ -22,18 +22,29 @@ import json
 import sys
 import time
 from pathlib import Path
-
-sys.path.insert(0, r"C:\Users\33539\Desktop\auto\colab-grabber")
-import cdp_client  # noqa: E402
+from urllib.parse import urlsplit
 
 
-def _open_colab_page(host: str = "127.0.0.1", port: int = 9222) -> cdp_client.CDPPage:
+def _open_colab_page(host: str = "127.0.0.1", port: int = 9222):
+    # Both the repository and the Windows offline-queue mirror support module callers.
+    here = Path(__file__).resolve().parent.parent
+    for folder in (here / "colab_grabber", here / "colab-grabber"):
+        if (folder / "cdp_client.py").is_file():
+            if str(folder) not in sys.path:
+                sys.path.insert(0, str(folder))
+            break
+    try:
+        import cdp_client
+    except ImportError as exc:
+        raise RuntimeError("Missing colab_grabber/cdp_client.py or its dependencies") from exc
     targets = [
         t for t in cdp_client.list_targets(host, port)
-        if t.get("type") == "page" and "colab.research.google.com" in (t.get("url") or "")
+        if t.get("type") == "page" and urlsplit(t.get("url") or "").hostname == "colab.research.google.com"
     ]
     if not targets:
         raise RuntimeError("未在 127.0.0.1:9222 找到已打开的 Google Colab 标签页")
+    if len(targets) > 1:
+        raise RuntimeError("多个 Colab 标签页，无法确定目标")
     return cdp_client.CDPPage(targets[0]["webSocketDebuggerUrl"], timeout=20.0)
 
 
@@ -52,16 +63,19 @@ def _run_code_in_cell0(code_str: str, timeout_s: int = 1800, poll_s: float = 3.0
               const cells = nb && (nb.getCells ? nb.getCells() : nb.cells);
               if (!cells || !cells.length) return 'NO_CELL';
               const c0 = cells[0];
+              const dom = document.querySelector('.cell.code');
+              if (!dom || document.querySelector('.cell') !== dom || !c0.setText) return 'NO_CODE_CELL';
+              if (dom.classList.contains('running') || dom.classList.contains('pending') ||
+                  c0.isRunning?.() || c0.isPending?.()) return 'CELL_IN_USE';
               if (c0.clearOutputs) c0.clearOutputs();
               c0.setText({code_json});
-              return 'OK';
+              return window.__COLAB_GRABBER__.runCellsByIndex([0])?.ok ? 'OK' : 'NOT_STARTED';
             }})()
             """
         )
         if set_ok != "OK":
             raise RuntimeError(f"设置 Colab Cell 0 代码失败: {set_ok}")
 
-        page.evaluate("window.__COLAB_GRABBER__.runCellsByIndex([0])")
         time.sleep(1.5)
 
         t0 = time.monotonic()
@@ -70,12 +84,17 @@ def _run_code_in_cell0(code_str: str, timeout_s: int = 1800, poll_s: float = 3.0
                 """
                 (() => {
                   const c0 = document.querySelector('.cell.code');
-                  if (!c0) return 0;
+                  if (!c0) return -1;
+                  const nb = window.colab.global.notebook;
+                  const cell = (nb.getCells ? nb.getCells() : nb.cells)[0];
+                  if (cell?.isRunning?.() || cell?.isPending?.()) return 1;
                   if (c0.classList.contains('running') || c0.classList.contains('pending')) return 1;
                   return 0;
                 })()
                 """
             )
+            if running == -1:
+                raise RuntimeError("Colab Cell 0 disappeared")
             if not running:
                 break
             time.sleep(max(1.5, poll_s))
@@ -91,10 +110,14 @@ def _run_code_in_cell0(code_str: str, timeout_s: int = 1800, poll_s: float = 3.0
               // Prefer model outputs JSON if available, fallback to DOM output text
               try {
                 const outs = c0.model && c0.model.outputs ? c0.model.outputs : null;
-                if (outs && outs.length) {
+                const recent = outs?.mostRecent?.();
+                const obj = recent && outs.getOutput(recent);
+                const items = obj?.items || obj?.outputItems || outs;
+                if (items && items.length) {
                   const chunks = [];
-                  for (const o of outs) {
-                    if (o.text) chunks.push(Array.isArray(o.text) ? o.text.join('') : String(o.text));
+                  for (const o of items) {
+                    const text = o.text ?? o.data?.['text/plain'];
+                    if (text != null) chunks.push(Array.isArray(text) ? text.join('') : String(text));
                     else if (o.ename) chunks.push(`${o.ename}: ${o.evalue}\\n${(o.traceback||[]).join('\\n')}`);
                   }
                   if (chunks.length) return chunks.join('');
@@ -106,12 +129,13 @@ def _run_code_in_cell0(code_str: str, timeout_s: int = 1800, poll_s: float = 3.0
             })()
             """
         )
-        return 0, str(out or "").strip()
+        output = str(out or "").strip()
+        return (1 if "Traceback (most recent call last)" in output else 0), output
     finally:
         page.close()
 
 
-def main() -> int:
+def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="通过本机 CDP 127.0.0.1:9222 零 Token 调用已连接 Colab GPU")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -125,7 +149,10 @@ def main() -> int:
     pf.add_argument("path", help="本地 Python 脚本路径")
     pf.add_argument("--timeout", type=int, default=3600)
 
-    args = p.parse_args()
+    args = p.parse_args(argv)
+    import os
+    if args.cmd != "status" and os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+        p.error("remote execution requires AUTO_RESEARCH_MODE=explore")
     if args.cmd == "status":
         page = _open_colab_page()
         try:
