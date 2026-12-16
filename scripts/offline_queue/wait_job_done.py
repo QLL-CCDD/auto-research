@@ -652,8 +652,12 @@ def _read_reviews(path):
     return data
 
 
+class ResolveRefused(Exception):
+    """Raised by a before_resolve hook to leave the ticket untouched (returns rc 5)."""
+
+
 def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_dir="",
-                        verdict="", note="", show_all=False, version=""):
+                        verdict="", note="", show_all=False, version="", before_resolve=None):
     """Version is immutable. Redelivery of the same item is idempotent."""
     path = REVIEW_QUEUE_FILE
     backup = path.with_suffix(".backup.json")
@@ -711,6 +715,12 @@ def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_d
                     return 3
                 if rec["status"] == "RESOLVED":
                     return 0 if rec.get("verdict") == verdict.strip() else 3
+                if before_resolve is not None:
+                    try:
+                        before_resolve(rec)  # under the queue lock: the ticket is still this PENDING version
+                    except ResolveRefused as exc:
+                        print(f"RESOLVE_REFUSED {iid} {role} {version}: {exc}", file=sys.stderr)
+                        return 5
                 rec.update(status="RESOLVED", verdict=verdict.strip(), updated_at=now,
                            note=note or rec.get("note", ""))
             data["updated_at"] = now

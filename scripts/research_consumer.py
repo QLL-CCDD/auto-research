@@ -1589,6 +1589,12 @@ def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
         return False
     official = claim_p.with_name(claim_p.name.replace(".claim.json", ".json"))
     with queue._state_lock(claim_p.with_name(claim_p.name.replace(".claim.json", ".claim"))):
+        try:
+            now = json.loads(claim_p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if now.get("attempt") != info.get("attempt") or now.get("key") != rec.get("key"):
+            return False  # the claim moved on to another attempt meanwhile
         if not official.exists():
             atomic_write_json(official, rec)
     return True
@@ -1616,64 +1622,64 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
                "AUTO_RESEARCH_AGENT_CMD": agent_cmd}
         while True:
             changed = False
-            # Settle every open claim: promote finished attempts; freeze our dead agents without a receipt.
+            # Our own agents: promote only after a clean exit (rc 0); otherwise freeze. Claims left by an earlier
+            # host (no exit evidence here) are promoted when their attempt receipt answers the claim's key.
             for cp, info in _open_claims(state_dir).items():
-                if info.get("status") in ("DISPATCHED", "RUNNING") and _promote(Path(cp), info):
-                    procs.pop(cp, None)
-                    changed = True
-                    continue
                 if cp in procs:
                     proc, t0 = procs[cp]
                     rc = proc.poll()
                     if rc is None and time.monotonic() - t0 >= agent_timeout:
                         proc.kill()
                         rc = -9
-                    if rc is not None:
-                        del procs[cp]
-                        changed = True
-                        if not _promote(Path(cp), info):
-                            atomic_write_json(Path(cp), dict(info, status="NEEDS_RECONCILE", exit_code=rc,
-                                                             note="agent exited without a valid receipt; check remote jobs before retrying"))
+                    if rc is None:
+                        continue
+                    del procs[cp]
+                    changed = True
+                    if rc != 0 or not _promote(Path(cp), info):
+                        atomic_write_json(Path(cp), dict(info, status="NEEDS_RECONCILE", exit_code=rc,
+                                                         note="agent did not finish cleanly with a valid receipt; check remote jobs before retrying"))
+                elif info.get("status") in ("DISPATCHED", "RUNNING") and _promote(Path(cp), info):
+                    changed = True
             res = run_batch_orchestrator(input_jsonl, **kw)
             open_claims = _open_claims(state_dir)
             frozen = sorted(k for k, v in open_claims.items() if v.get("status") == "NEEDS_RECONCILE")
             done = res.get("status") in ("COMPLETED", "BUDGET_EXHAUSTED")
-            if done or time.monotonic() >= deadline:
-                busy = [k for k, v in open_claims.items() if v.get("status") != "NEEDS_RECONCILE"]
-                status = res.get("status") if done and not open_claims else (
-                    "NEEDS_RECONCILE" if done and frozen and not busy else ("TIMEOUT" if not done else "PARTIAL_WAITING"))
-                if not done or not busy:
-                    return {"status": status, "started": started, "needs_reconcile": frozen,
-                            "open_claims": sorted(open_claims), "summary_path": res.get("summary_path")}
-            free = max_agents - len(open_claims)
+            out = {"started": started, "needs_reconcile": frozen, "open_claims": sorted(open_claims),
+                   "summary_path": res.get("summary_path")}
+            if done and not open_claims:
+                return dict(out, status=res.get("status"))
+            if time.monotonic() >= deadline:
+                return dict(out, status="NEEDS_RECONCILE" if frozen and len(frozen) == len(open_claims) else "TIMEOUT")
             waiting = {(w["id"], w["version"], w["action"][5:].lower()) for w in res.get("waiting", [])
                        if w.get("action") in ("WAIT_SCOPE", "WAIT_PROBE", "WAIT_CONFIRM")}
-            if free > 0 and waiting:
-                for act in emit_generic_actions(state_dir, qdir, limit=free, only=waiting, claimer="host",
-                                                attempt=True)["actions"]:
-                    brief = Path(act["brief_path"]).read_text(encoding="utf-8")
-                    log = open(logs / f"{act['id']}_{act['version']}_{act['stage']}_{act['attempt']}.log", "a",
-                               encoding="utf-8")
-                    try:
-                        proc = subprocess.Popen(
-                            _agent_argv(agent_cmd, brief=act["brief_path"], request=act["request_path"],
-                                        receipt=act["receipt_path"]),
-                            stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                            env=env)
-                    except OSError:
-                        Path(act["claim_path"]).unlink(missing_ok=True)  # never started: release, then stop
-                        raise
-                    try:
-                        proc.stdin.write(brief)
-                        proc.stdin.close()
-                    except OSError:
-                        pass
-                    claim = json.loads(Path(act["claim_path"]).read_text(encoding="utf-8"))
-                    atomic_write_json(Path(act["claim_path"]), dict(claim, status="RUNNING", host_pid=os.getpid(),
-                                                                    agent_pid=proc.pid))
-                    procs[act["claim_path"]] = (proc, time.monotonic())
-                    started.append(f"{act['id']}@{act['version']}:{act['stage']}")
-                    changed = True
+            while waiting and max_agents - len(_open_claims(state_dir)) > 0:
+                acts = emit_generic_actions(state_dir, qdir, limit=1, only=waiting, claimer="host", attempt=True)["actions"]
+                if not acts:
+                    break
+                act = acts[0]  # claim one, start it, then the next: a failed start leaves nothing half-claimed
+                brief = Path(act["brief_path"]).read_text(encoding="utf-8")
+                log = open(logs / f"{act['id']}_{act['version']}_{act['stage']}_{act['attempt']}.log", "a",
+                           encoding="utf-8")
+                try:
+                    proc = subprocess.Popen(
+                        _agent_argv(agent_cmd, brief=act["brief_path"], request=act["request_path"],
+                                    receipt=act["receipt_path"]),
+                        stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                        env=env)
+                except OSError:
+                    Path(act["claim_path"]).unlink(missing_ok=True)  # never started: release, then stop
+                    raise
+                try:
+                    proc.stdin.write(brief)
+                    proc.stdin.close()
+                except OSError:
+                    pass
+                claim = json.loads(Path(act["claim_path"]).read_text(encoding="utf-8"))
+                atomic_write_json(Path(act["claim_path"]), dict(claim, status="RUNNING", host_pid=os.getpid(),
+                                                                agent_pid=proc.pid))
+                procs[act["claim_path"]] = (proc, time.monotonic())
+                started.append(f"{act['id']}@{act['version']}:{act['stage']}")
+                changed = True
             if not changed:
                 time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
 
@@ -1733,16 +1739,31 @@ def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdi
     verdict = v.get("verdict")
     if verdict not in ("PASS", "HOLD", "STOP"):
         raise ValueError(f"verdict must be PASS/HOLD/STOP, got {verdict!r}")
+    ck = None
     if role == "controller" and verdict == "PASS":
         ck = json.loads(checks_p.read_text(encoding="utf-8"))
-        if not isinstance(ck, dict) or ck.get("evidence_version") != t["evidence_version"] or ck.get("reviewer") != reviewer:
-            raise ValueError("checks.json does not match this ticket or reviewer")
-        atomic_write_json(Path(t["state_dir"]) / "checks.json", ck)
+        if not isinstance(ck, dict) or ck.get("evidence_version") != t["evidence_version"]:
+            raise ValueError("checks.json does not match this ticket")
+
+    def publish(rec: dict[str, Any]) -> None:
+        # Runs inside the queue lock, only for the still-PENDING ticket of exactly this version.
+        if Path(rec.get("exp_dir") or "").resolve() != Path(t["state_dir"]).resolve():
+            raise queue.ResolveRefused("ticket now points at another state")
+        if _read_hub_uuid(qdir, role) != reviewer:
+            raise queue.ResolveRefused("hub identity changed during the review")
+        if ck is not None:
+            if ck.get("reviewer") != reviewer:
+                raise queue.ResolveRefused("checks reviewer is not the current hub")
+            atomic_write_json(Path(t["state_dir"]) / "checks.json", ck)
+
     with redirect_stdout(io.StringIO()):
         res_rc = queue.manage_review_queue("resolve", t["idea_id"], role, version=t["evidence_version"],
-                                           verdict=verdict, note=str(v.get("report") or verdict_p))
+                                           verdict=verdict, note=str(v.get("report") or verdict_p),
+                                           before_resolve=publish)
     if res_rc == 3:
         return "stale", "ticket superseded or already resolved differently"
+    if res_rc == 5:
+        return "error", "refused at resolve time (identity or state changed)"
     if res_rc != 0:
         raise ValueError(f"resolve failed rc={res_rc}")
     return "resolved", verdict
