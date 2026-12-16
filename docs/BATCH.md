@@ -1,6 +1,6 @@
 # 批量研究与审核入口
 
-默认由执行 Agent 读取研究委托、组装 JSONL、处理阶段回执。**额度默认不设上限，候选池快空时自动补题，单题交卡即停，连续探索不等挑题。** 一次明确写作委托可以覆盖多个具体题目和版本。未获授权时只汇总值得选择的题目、证据及其余题目的退出原因。分析策略见[审核规则](RESULT_REVIEW.md)和[结果卡](RESULT_CARD.md)。
+本文件是搜索对话用的管线工具说明，对话分工以 [ARCHITECTURE.md](ARCHITECTURE.md) 为准。默认由执行 Agent 读取研究委托、组装 JSONL、处理阶段回执。**额度默认不设上限，候选池快空时自动补题，单题交卡即停，连续探索不等挑题。** 一次明确写作委托可以覆盖多个具体题目和版本。未获授权时只汇总值得选择的题目、证据及其余题目的退出原因。分析策略见[审核规则](RESULT_REVIEW.md)和[结果卡](RESULT_CARD.md)。
 
 ## 运行边界
 
@@ -59,13 +59,15 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 队列中 HASH 取自该阶段 `evidence_version`。同一角色同一版本重试不加单。重审需新版本，同题同角色旧单标记 SUPERSEDED，迟到回复返回 3。无版本的历史待审记录需核实后重新按版本登记。损坏返回 4，停写保留原件。核对 `review_queue.backup.json` 和最近回执后以 `--restore-reviews` 恢复，健康队列禁止回滚。备份与主件之间若发生崩溃，须先核对最后一单。
 
-## 窗口分工与唤醒
+## 管线在各对话里的用法
 
-- **编排窗**（原 idea 调研管理）：每个 `--state` 只有一个。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions`（可用 `--subagent-model pro` 仅给 `probe`/`confirm` 执行子代理统一指定 Neon 档位，`flash`/`flash_lite` 等降级档位已拒绝；因嵌套 `inherit` 只继承直接父级，`scope` 与已授权写作阶段 `outline`/`draft`/`revise` 始终保持 `inherit`，确保初审、总控、查重两路检索与写稿均不受影响）→ 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。池子文件有改动（人工追加或补题追加）也会触发重跑，不用重挂 watch。
+对话分工以 [ARCHITECTURE.md](ARCHITECTURE.md) 为准，下面只说各对话怎么用这套管线。
+
+- **搜索对话里的管线循环**（开放搜索必用；重点方向可用，也可人工推进）：每个 `--state` 只有一个循环。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions`（可用 `--subagent-model pro` 仅给 `probe`/`confirm` 执行子代理统一指定 Neon 档位，`flash`/`flash_lite` 等降级档位已拒绝；因嵌套 `inherit` 只继承直接父级，`scope` 与已授权写作阶段 `outline`/`draft`/`revise` 始终保持 `inherit`，确保初审、总控、查重两路检索与写稿均不受影响）→ 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。池子文件有改动（人工追加或补题追加）也会触发重跑，不用重挂 watch。
 - **新问题回流**：`next-actions`（两种格式）输出里的 `leads` 列出各阶段回执报上来、还没处理的新问题（`lead_id`、topic、证据路径、出自哪份回执）。编排窗逐条按入池规则去重（台账、墓碑、全部候选池）：值得做的以新题号入池，`brief` 里写明来源 `lead_id` 与证据路径，然后 `research_consumer.py lead-done --state <state> --lead-id <lead_id> --decision pooled:<新题号>`；不入池的用 `--decision dropped:<理由>`。每条都要有处理记录（`<state>/leads_done.jsonl`），处理过的不再列出。新题照常走查重、Gate-0 和双审，并计入批预算。补题子代理（见下条）会先处理这些线索，所以开着自动补题时编排窗不必另外处理；需要时也可用只读的 `research_consumer.py leads --state <state>` 查看，不要拿 `next-actions` 做只读巡检（它会认领阶段单）。输出里出现 `leads_error` 表示 `leads_done.jsonl` 损坏：派单照常，线索暂不列出，修好该文件后再处理，不要重新补记或重复入池。
 - **自动补题（refill）**：未开始的候选少于 `--refill-below`（不限额的 live 批次默认等于 `--max-active`；限额批次和 simulator 默认 0；传 0 关闭；限额用完后不再开新补题单）时，管线开一张 0-GPU 补题单 `<state>/_refill/rNNN/refill.request.json`，和其他阶段一样经 `next-actions`/`host` 派给一个子代理。子代理先处理待结的新线索（`leads` → `lead-done`），再按墓碑经验和 lessons 找新题，只在 `--direction` 给的方向内找（不给则不设限），对本池、`--peer-pool` 给的其他线池子（可用通配，之后新开的对话自动算进来）、台账和墓碑去重，回执只交 `candidates`（只有 id/version/topic，字段见 AGENT_CONTRACT.md），不自己改池子。下一轮 `run-batch` 只收请求存在、key 对得上的回执（host 的 attempt 要先被宿主放行），把净新增的题追加进池子（带 `source: refill:rNNN`），照常立项、查重、Gate-0、双审；坏回执记进 `batch_ledger.json` 的 `refills` 并跳过。同一时间只开一张补题单；没有净新增时退避（30 分钟起翻倍，最长 4 小时），退避期间批次保持 `PARTIAL_WAITING`，到点 `watch` 自己重跑并发下一张，不会因为补空一次就结束。
-- **idea 总管**（统筹选题与方向）：按大方向开搜索对话，给每个对话定方向（`--direction`）、题号前缀、state 和去重范围（`--peer-pool`），在对话之间转交摘要和方向外线索。Codex 桌面端由总管用原生对话功能自动开（左栏可见；对话内部的子 agent 不要求可见），Antigravity 上由钱磊按模板开。总管自己不挂 watch/host，也不跑任何 state 的 `next-actions`。
-- **搜索对话（方向窗）**：每个大的调研方向开一个编排窗（自己的 `--state`、题号前缀和 `--direction`），出题、做初步实验、补题都在本窗；小的并行调研在本窗派子代理。方向窗用 `wait_job_done.py --enroll-lane` 登记方向（`--track`），彼此按登记表定向 `send_message`；方向外的新线索转给对应方向窗后记 `lead-done --decision dropped:转交<lane>`。Codex 方向对话开出即运行 `wait_job_done.py --enroll-lane <名> --cid <thread id> --track "<方向>" --runtime codex --state <当前批次 state 绝对路径>`（换批次重新登记），巡检 [3] 按它的 state 列出，停滞和冻结单在 [5] 告警。不同运行时之间不能 `send_message`：方向外线索交给同一运行时里 track 对得上的线，没有就交同一运行时的开放方向线。
+- **idea 总管**（统筹选题与方向）：按大方向开搜索对话，给每个对话定方向（`--direction`）、题号前缀、state 和去重范围（`--peer-pool`），在对话之间转交摘要和方向外线索。新的方向对话一律由 Codex 桌面端的总管用原生对话功能开（左栏可见；对话内部的子 agent 不要求可见）；Antigravity 上已开的方向窗沿用到钱磊叫停。总管自己不挂 watch/host，也不跑任何 state 的 `next-actions`。
+- **搜索对话（方向窗）**：每个大的调研方向开一个编排窗（自己的 `--state`、题号前缀和 `--direction`），出题、做初步实验、补题都在本窗；小的并行调研在本窗派子代理。方向窗用 `wait_job_done.py --enroll-lane` 登记方向（`--track`），彼此按登记表定向 `send_message`；方向外的新线索转给对应方向窗后记 `lead-done --decision dropped:转交<lane>`。Codex 方向对话由 `ar_watch.py bind` 绑定真实 thread ID，宿主在首次有实际 state 时自动运行 `wait_job_done.py --enroll-lane <名> --cid <thread id> --track "<方向>" --runtime codex --state <当前批次 state 绝对路径>`（换批次自动更新），巡检 [3] 按它的 state 列出，停滞和冻结单在 [5] 告警。不同运行时之间不能 `send_message`：方向外线索交给同一运行时里 track 对得上的线，没有就交同一运行时的开放方向线。
 - **初审 hub**（原审查窗口，`early_auditor_id.txt`）：每题一张票，读 `evidence.json` 并沿 source 复核关键证据、同预算强基线和剩余预算，给 PASS/HOLD/STOP 后按 `--evidence-version` 结单。
 - **总控 hub**（原主力主攻总控，`lead_controller_id.txt`）：Tier-2 之后审 `evidence_result.json`、原始文件和反例，先写 `checks.json` 再结单。WRITE_CANDIDATE 不自动写；用户授权后可派新上下文写稿，最终复核不让撰稿者自审。
 - **跨运行时送审**：所有运行时的方向线都把票登记进同一个 `review_queue.json`，由上面这一个初审、一个总控审。Codex 等发不了 `send_message` 给 hub 的线只登记、不通知，hub 挂零 token 的 `wait_job_done.py --wait-reviews --role <auditor|controller>`，有单即醒，逐单处理后再挂；Antigravity 方向窗照旧逐单 `send_message`。
@@ -75,7 +77,9 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 ## 其他运行时（GPT 等命令行代理）
 
-没有子代理工具和 send_message 的运行时（例如本机的 GPT 命令行），用两个零 token 宿主接入，与 Antigravity 共用同一套文件请求、回执和审稿队列。代理交付的字段、类型与例子见 [AGENT_CONTRACT.md](AGENT_CONTRACT.md)：
+**当前部署（GPT 包 watch-windows 0.2.1）**：GPT 线只跑 `host`，初审和总控由 Antigravity 的两个 hub 用 `--wait-reviews` 担任。下面的 `hub-host` 现在不用，只留给将来把某个审稿角色整体交给其他运行时的情况。
+
+没有子代理工具和 send_message 的运行时（例如本机的 GPT 命令行），用零 token 宿主接入，与 Antigravity 共用同一套文件请求、回执和审稿队列。代理交付的字段、类型与例子见 [AGENT_CONTRACT.md](AGENT_CONTRACT.md)：
 
 ~~~bash
 # 执行端（退出码 0 完成 / 3 超时 / 5 有隔离或待核）：每个请求起一个 agent 进程；{brief}/{request}/{receipt} 在拆分参数后替换，不经 shell；简报同时从 stdin 传入
