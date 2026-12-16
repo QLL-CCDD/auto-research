@@ -620,11 +620,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(ev["action"], "WAIT_SCOPE")
         na = consumer.emit_next_actions(sdir, qdir)
         self.assertEqual(na["count"], 1)
+        self.assertEqual(na["actions"][0]["subagent"]["Model"], "inherit")
         brief_txt = Path(na["actions"][0]["brief_path"]).read_text(encoding="utf-8")
         self.assertIn(ev["key"], brief_txt)
         self.assertNotIn("PAPER_WRITING", brief_txt)
         request = json.loads(Path(na["actions"][0]["request_path"]).read_text(encoding="utf-8"))
         self.assertNotIn("PAPER_WRITING", json.dumps(request, ensure_ascii=False))
+        # The orchestrator can assign one tier to all executor subagents.
+        batch.route({"id": "ISO-02", "version": "v1", "topic": "another"}, cfg)
+        na2 = consumer.emit_next_actions(sdir, qdir, subagent_model="gemini-neon")
+        self.assertEqual([a["subagent"]["Model"] for a in na2["actions"]], ["gemini-neon"])
 
     def test_stale_receipt_and_preflight_cache(self):
         self.make_experiment()

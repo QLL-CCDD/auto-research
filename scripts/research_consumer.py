@@ -1396,8 +1396,11 @@ def _guard_research_entry() -> None:
         raise ValueError("run-batch / watch / next-actions belong to an exploration task; this task is read-only or writing")
 
 
-def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[str, Any]:
-    """Emit self-contained per-idea subagent briefs (`Model="inherit"`, TypeName="self") to prevent O(N^2) single-window bloat."""
+def emit_next_actions(state_dir: Path, queue_dir: Path | None = None, subagent_model: str = "inherit") -> dict[str, Any]:
+    """Emit self-contained per-idea subagent briefs (TypeName="self") to prevent O(N^2) single-window bloat.
+
+    subagent_model: the tier the orchestrator assigns to executor subagents (default: inherit its own).
+    Auditor/controller hubs and the >=2 novelty research subagents are not affected by this setting."""
     _guard_research_entry()
     state_dir = state_dir.resolve()
     qdir = (queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve())
@@ -1421,7 +1424,7 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None) -> dict[st
             "id": iid,
             "version": ver,
             "stage": stage,
-            "subagent": {"TypeName": "self", "Model": "inherit", "Role": f"{iid} {stage} Executor"},
+            "subagent": {"TypeName": "self", "Model": subagent_model, "Role": f"{iid} {stage} Executor"},
             "request_path": str(req_p),
             "receipt_path": str(rec_p),
             "brief_path": str(brief_md),
@@ -1498,7 +1501,8 @@ def main(argv: list[str] | None = None) -> int:
     pwt.add_argument("--interval", type=float, default=60.0)
     pwt.add_argument("--timeout", type=float, default=14400.0)
 
-    pn = sub.add_parser("next-actions", help="导出当前待执行阶段的单题隔离 self 子代理简报（Model=inherit，防单窗多题上下文滚雪球）")
+    pn = sub.add_parser("next-actions", help="导出当前待执行阶段的单题隔离 self 子代理简报（防单窗多题上下文滚雪球）")
+    pn.add_argument("--subagent-model", default="inherit", help="执行子代理档位，由编排窗统一指定（默认继承编排窗）；不影响初审/总控与查重两路检索")
     pn.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     pn.add_argument("--queue-dir", type=Path)
 
@@ -1512,7 +1516,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if out.get("wake") else 3
 
     if args.cmd == "next-actions":
-        print(json.dumps(emit_next_actions(args.state, args.queue_dir), ensure_ascii=False, indent=2))
+        print(json.dumps(emit_next_actions(args.state, args.queue_dir, args.subagent_model), ensure_ascii=False, indent=2))
         return 0
 
     if args.cmd == "survey":
