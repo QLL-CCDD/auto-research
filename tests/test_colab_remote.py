@@ -456,14 +456,14 @@ class TestColabRemoteBridge(unittest.TestCase):
             "--max-wait", "1",
         ]
 
-        # Force _select_auto_node() to see no local SSH idle GPUs and no local CDP Colab -> falls back to boden-4090d
+        # Force _select_auto_node() to see no readable l40s-1 queue and no local CDP Colab -> falls back to boden-4090d
         with (
             patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
             patch.object(runner, "REPO_ROOT", self.work),
             patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
             patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
             patch.object(runner, "_gpu_manager_call") as gm_mock,
-            patch("urllib.request.build_opener", side_effect=OSError("no local 8765")),
+            patch.object(runner, "_probe_l40s_counts", return_value=None),
             patch.object(cr.time, "sleep"),
             patch.object(cr.time, "monotonic", side_effect=[0.0, 2.0]),
         ):
@@ -542,7 +542,7 @@ class TestColabRemoteBridge(unittest.TestCase):
                 patch.object(runner, "REPO_ROOT", self.work),
                 patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
                 patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
-                patch("urllib.request.build_opener", side_effect=OSError("no local 8765")),
+                patch.object(runner, "_probe_l40s_counts", return_value=None),
             ):
                 return runner._select_auto_node()
 
@@ -868,6 +868,43 @@ class TestColabRemoteBridge(unittest.TestCase):
             cr.stage_experiment_snapshot(self.work, "origin", self.exp_dir, self.exp_rel, "BIG_TOT", push_if_needed=False)
         for pf in part_files:
             pf.unlink()
+
+
+    def test_auto_feeds_l40s_then_boden_and_skips_other_office_gpus(self) -> None:
+        import run_remote_experiment as runner
+        import wait_job_done as watcher
+
+        # Office nodes run their benchmark interpreters, not a bare python3 without torch/mujoco.
+        for host in ("4090_first_use", "qianlei-2", "4090-A", "4090-B", "4090-C", "4090-D", "l40s-1"):
+            self.assertNotEqual(runner.NODE_PYTHON[host], "python3", host)
+            self.assertTrue(runner.NODE_PYTHONPATH.get(host), f"missing PYTHONPATH for {host}")
+        self.assertIn("pydeps_mw", runner.NODE_PYTHONPATH["l40s-1"])
+
+        # The counts come from the watcher's real snapshot shape: finished jobs and other states do not count.
+        snap = {"jobs": [{"state": s} for s in ("done", "running", "pending", "failed", "pending")]}
+        with patch.object(watcher, "get_l40s_status", return_value=snap):
+            self.assertEqual(runner._probe_l40s_counts(), (1, 2))
+        with patch.object(watcher, "get_l40s_status",
+                          side_effect=RuntimeError("Empty L40S queue output (refusing to overwrite cache): Daemon PID: 7 | Updated: x\n(queue empty)")):
+            self.assertEqual(runner._probe_l40s_counts(), (0, 0))
+        with patch.object(watcher, "get_l40s_status", side_effect=RuntimeError("L40S jump failed: timeout")):
+            self.assertIsNone(runner._probe_l40s_counts())
+
+        def pick_auto(l40s):
+            with (
+                patch.object(runner, "REPO_ROOT", self.work),
+                patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+                patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
+                patch.object(runner, "_probe_l40s_counts", return_value=l40s),
+                patch("urllib.request.build_opener", side_effect=AssertionError("auto must not pick office SSH GPUs")),
+            ):
+                return runner._select_auto_node()
+
+        # l40s-1 is fed while nothing waits there (idle, or one job running); a backlog sends work on to boden.
+        self.assertEqual(pick_auto((0, 0)), "l40s-1")
+        self.assertEqual(pick_auto((1, 0)), "l40s-1")
+        self.assertEqual(pick_auto((1, 1)), "boden-4090d")
+        self.assertEqual(pick_auto(None), "boden-4090d")
 
 
 if __name__ == "__main__":

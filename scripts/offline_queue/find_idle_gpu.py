@@ -9,14 +9,14 @@ import subprocess
 
 # Authorized candidate pool with verified Python environments (NEVER touch 4090_youxian1/2 or 48571)
 CANDIDATES = [
-    ("4090_first_use", "/root/miniconda3/envs/sim311/bin/python", ""),
-    ("qianlei-2", "/root/miniconda3/bin/python", ""),
-    ("4090-A", "/home/zhaobo/a2r-e10/py311/bin/python", ""),
-    ("4090-B", "/home/zhaobo/a2r-e10/py311/bin/python", "unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY;"),
-    ("4090-C", "/home/zhaobo/e10-v2rb/bin/python", ""),
-    ("4090-D", "/home/zhaobo/a2r-e10/py311/bin/python", "taskset -c 0-11,14-31"),
+    ("4090_first_use", "/root/miniconda3/bin/python", "PYTHONPATH=/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/ar_mw_pydeps"),
+    ("qianlei-2", "/root/miniconda3/bin/python", "PYTHONPATH=/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/nv9_pydeps:/root/nv4_pydeps_sg:/root/autodl-tmp/ar_mw_pydeps"),
+    ("4090-C", "/home/zhaobo/a2r-environments/envs/train-3de9461f2664/bin/python", "PYTHONPATH=/home/zhaobo/nv3_work/pydeps:/home/zhaobo/flipcup-progress-20261105/pydeps"),
+    ("4090-D", "/home/zhaobo/a2r-e10/py311/bin/python", "PYTHONPATH=/home/zhaobo/wave_mt50_sota/pydeps:/home/zhaobo/nv4_pydeps_sg taskset -c 0-11,14-31"),
+    ("4090-A", "/home/zhaobo/a2r-e10/py311/bin/python", "PYTHONPATH=/home/zhaobo/wave_mt50_sota/pydeps"),
+    ("4090-B", "/home/zhaobo/a2r-e10/py311/bin/python", "unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; PYTHONPATH=/home/zhaobo/wave_mt50_sota/pydeps"),
     ("4090-E", "/home/bozhao/a2r-e10/py311/bin/python", ""),
-    ("5090-A", "/home/zyl5090/a2r-e10/py311/bin/python", ""),
+    ("5090-A", "/home/zyl5090/a2r-e10/py311/bin/python", "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json"),
 ]
 
 
