@@ -36,9 +36,9 @@
 - **`qianlei-2`（RTX 5090 32GB）** 仅写了 `/root/miniconda3/bin/python`，未挂 `/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/nv9_pydeps:/root/nv4_pydeps_sg`。
 - **`l40s-1`（L40S 48GB）** 仅挂了 `/root/gpufree-data/pydeps`，漏挂 MetaWorld 依赖目录 `/root/gpufree-data/pydeps_mw`。
 
-### 根因 B：`--node auto` 缺少算力梯队排序与 `l40s-1` 空闲/拥塞感知
-- `_select_auto_node()` 按 `:8765` 返回顺序遍历，未优先挑选算力最强的双 RTX 5090（`4090_first_use`、`qianlei-2`）；
-- 未将零排队的 `l40s-1` 纳入自动候选，同时在子代理习惯性硬编码 `--node l40s-1` 时缺少拥塞告警与分流指引。
+### 根因 B：`--node auto` 与本地 `:8765` GPU Manager JSON Schema 三处字段错位（`auto` 直连选卡此前 100% 静默失效！）+ 缺少算力梯队排序
+- **重大真机发现**：本地 `:8765/api/overview` 实际返回的节点结构为 `n["state"] == "online"`、`n["data"]["gpus"]`、`g0["utilization"]`，而原 `_select_auto_node()` 读取的是不存在的 `n.get("online")`、`n.get("gpus")`、`g0.get("utilization_gpu", 100)`！导致 `not n.get("online")` 对全部 12 台节点永远为 `True`，**此前 `--node auto` 100% 跳过所有 SSH 直连 GPU（在 #16 前必抛 `no verified idle node`），迫使所有执行子代理放弃 `--node auto` 全部硬编码 `--node l40s-1`**！
+- 同时缺少双 RTX 5090（`4090_first_use`、`qianlei-2`）优先排序与零排队 `l40s-1` 感知。
 
 ### 根因 C：生产主工作树滞后于 `origin/main`
 - 主工作树停留在 `55125d8`（落后 `8c0df89` 13 个文件，且与本地 6 个脏台账文件 0 重叠），导致下午 9 道 `@v1` 未享受 PR #14 的回执结构护栏而集体缺 `plan` 变 `HOLD`，也无法直接使用 PR #15/#16 新增的本机 `colab`、`boden-4090d`、`colab-g1` 统一分流。

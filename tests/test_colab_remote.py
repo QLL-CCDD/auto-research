@@ -636,11 +636,23 @@ class TestColabRemoteBridge(unittest.TestCase):
             self.assertTrue(runner.NODE_PYTHONPATH.get(host), f"missing PYTHONPATH for {host}")
         self.assertIn("pydeps_mw", runner.NODE_PYTHONPATH["l40s-1"])
 
-        # When both a lab 4090 and a 5090 (4090_first_use) are idle in :8765, auto prioritizes the 5090 regardless of list order
+        # Verify real :8765/api/overview nested schema (state=='online', data.gpus, utilization) AND 5090 priority ordering
         fake_overview = {
             "nodes": [
-                {"id": "4090-D", "online": True, "active_records": [], "gpus": [{"memory_used_mib": 100, "utilization_gpu": 0}]},
-                {"id": "4090_first_use", "online": True, "active_records": [], "gpus": [{"memory_used_mib": 64, "utilization_gpu": 0}]},
+                {
+                    "id": "4090-D",
+                    "state": "online",
+                    "active_records": [],
+                    "queued_items": [],
+                    "data": {"gpus": [{"memory_used_mib": 100.0, "utilization": 0.0, "active_tasks": [], "queued_tasks": []}]},
+                },
+                {
+                    "id": "4090_first_use",
+                    "state": "online",
+                    "active_records": [],
+                    "queued_items": [],
+                    "data": {"gpus": [{"memory_used_mib": 64.0, "utilization": 0.0, "active_tasks": [], "queued_tasks": []}]},
+                },
             ]
         }
 

@@ -112,14 +112,20 @@ def _select_auto_node() -> str:
         idle_ssh: list[tuple[int, float, str]] = []
         for n in ov.get("nodes", []):
             nid = str(n.get("id") or "")
-            if nid not in NODE_PYTHON or nid in BANNED_NODES or nid in ("l40s-1", "colab") or not n.get("online"):
+            is_online = bool(n.get("online")) or (n.get("state") == "online")
+            if nid not in NODE_PYTHON or nid in BANNED_NODES or nid in ("l40s-1", "colab") or not is_online:
                 continue
-            gpus = n.get("gpus") or []
+            data_obj = n.get("data") if isinstance(n.get("data"), dict) else {}
+            gpus = n.get("gpus") or data_obj.get("gpus") or []
             active_recs = n.get("active_records") or []
-            if gpus and not active_recs:
+            queued_items = n.get("queued_items") or []
+            if gpus and not active_recs and not queued_items:
                 g0 = gpus[0]
+                if g0.get("active_tasks") or g0.get("queued_tasks"):
+                    continue
                 mem_mib = float(g0.get("memory_used_mib", 99999))
-                util_pct = float(g0.get("utilization_gpu", 100))
+                raw_util = g0.get("utilization") if g0.get("utilization") is not None else g0.get("utilization_gpu", 100)
+                util_pct = float(raw_util)
                 if mem_mib < 2500 and util_pct < 20:
                     idle_ssh.append((rank.get(nid, 99), mem_mib, nid))
         if idle_ssh:
