@@ -23,12 +23,27 @@
 |---|---|---|---|
 | idea 总管 | Codex 桌面端（GPT 包 watch-windows 0.2.1） | 原生开对话；`ledger_cli.py lessons`、`status --active`、各线 `pool.jsonl` 和 `nv_lanes.json`，用来定方向和去重范围 | 不挂 watch/host，不跑 `next-actions`，不当审稿人 |
 | 搜索对话·开放搜索 | Codex 的 GPT-B；Antigravity 的原批量编排窗 | 自动化管线：`research_consumer.py watch`→`next-actions`（Codex 用 `host`），自动补题 refill、`leads` 回流、`--peer-pool` 去重、`run_remote_experiment.py --node auto` | 不碰其他 state |
-| 搜索对话·重点方向 | 钱磊指定方向：Codex 的 F/Dxx，或已开的 Antigravity 方向窗 | 同一管线加 `--direction`。也可以像 15 号那样人工推进：`ledger_cli.py register` → Gate-0 探针 → `audit_preflight.py --strict` → `wait_job_done.py --enqueue-review --evidence-version <hash> --role auditor`（总控用 `controller`）送同一对 hub | 同上 |
+| 搜索对话·重点方向 | 钱磊指定方向：Codex 的 F/Dxx；Antigravity 上已开的方向窗沿用到钱磊叫停 | 同一管线加 `--direction`；也可以像 15 号那样人工推进，步骤见下文「重点方向人工推进」 | 同上 |
 | 冷静评审：初审 hub、总控 hub | Antigravity，全部搜索对话共用 | `wait_job_done.py --wait-reviews --role <role>` 有单即醒；`--resolve-review` 逐单结单；总控 PASS 前写 `checks.json` | 不看执行方自述，不替执行方补证据 |
 | 总监控 | Antigravity（原仓库总管），全仓唯一 | 30 分钟一次 `--full-patrol --compact`，用 `--batches` 看每个在跑的子 agent；队列管理见下节 | 不跑 `next-actions`/`watch`/`host`，不替审稿人结单 |
 | 管线升级 | 本地，钱磊直接交流 | 推 `local/<主题>` 分支开 Draft PR；主对话审查，hahastudio 回归，Astra 复核后合入 | 不直推 main |
 
-开窗即登记：每个搜索对话开窗时运行 `wait_job_done.py --enroll-lane <名> --cid <会话 ID> --track "<方向>"` 登记进 `nv_lanes.json`。Codex 对话另加 `--runtime codex --state <当前批次 state>`，换批次时重新登记。叫停时运行 `--retire-lane`。
+开窗即登记，所有搜索对话都登记进 `nv_lanes.json`：
+- Antigravity 搜索对话开窗时运行 `wait_job_done.py --enroll-lane <名> --cid <会话 ID> --track "<方向>"`。
+- Codex 方向对话用 `ar_watch.py bind` 绑定真实 thread ID。宿主在第一次出现实际 state 时自动登记（`--runtime codex --state`），换批次时自动更新。
+- 叫停时运行 `--retire-lane`。
+
+## 重点方向人工推进
+
+不走管线时，门禁一道不少，顺序如下：
+1. 立项：`ledger_cli.py register`、查 `lessons`，按 AGENTS.md §4 做双路查重，写 `novelty_audit_log.json`。
+2. 每次付费上卡前跑 `audit_preflight.py --strict <实验目录>`，要求 0 ERROR。
+3. 跑 Gate-0 两段式探针（AGENTS.md §2.2，至少 2 条强基线，探针种子与留出种子互斥），过了再跑 Tier-1。
+4. 送初审：把确认前证据写成该题该版本证据目录下的 `evidence.json`，内容口径同 `scripts/research_batch.py` 的打包（`id/version/brief/plan/probe/pilot`，有 `topic` 时一起带上），版本取这个包的摘要（同 `research_batch.digest`），证据一变就换新版本。然后在设了 `AUTO_RESEARCH_MODE=explore` 的子进程里，对共同的 `offline-queue` 运行：`wait_job_done.py --enqueue-review <题号> --role auditor --evidence-version <完整版本> --dir "<该题该版本证据目录的绝对路径>" --note evidence.json --cid <本对话 ID>`。
+5. 初审 PASS 后才跑 Tier-2。
+6. 送总控：在第 4 步的包里加上 `result`，写成 `evidence_result.json`，取新的版本，用 `--role controller --note evidence_result.json` 按同样方式登记。总控 PASS 前会自己写 `checks.json`。
+
+同一版本重复登记只返回 `ALREADY_PENDING`，不会改掉原来登记的路径。路径或内容写错时，换新版本重送。
 
 ## 对话之间交流
 
@@ -38,7 +53,7 @@
 
 ## 看得见、能点名
 
-- Codex 侧：idea 总管确认每个方向对话在左栏能看到，并回报链接。点名时，在该方向的控制目录运行 `ar_watch.py export <thread id>`，导出 `evidence.json`（原始材料）和 `conversation.json`（对话记录）两份。先把 `evidence.json` 交给评价方，等它形成判断后再给 `conversation.json`。
+- Codex 侧：idea 总管确认每个方向对话在左栏能看到，并回报链接。点名时，在该方向的控制目录运行 `ar_watch.py export <thread id>`，导出 `evidence.json`（原始材料的路径索引；不是正式审稿票里的同名证据包）和 `conversation.json`（对话记录）两份。先把 `evidence.json` 交给评价方，等它形成判断后再给 `conversation.json`。
 - Antigravity 侧：总监控给出会话 ID、`C:\Users\33539\.gemini\antigravity\brain\<会话ID>`、state 路径、`sent_tickets.jsonl`、`agent_logs` 和实验目录。只给路径，不附结论。
 
 ## 总监控的队列管理（现状）
@@ -47,8 +62,12 @@
   - boden 和平台 Colab 的单：在 `AUTO_RESEARCH_MODE=explore` 子进程里运行 `colab_remote.py cancel --job-id <ID>`。执行端收到后停掉，不是立即杀进程。
   - L40S 的待跑单：用 `QueueStore.mutate` 把它的 status 改成 `cancelled`。
   - 在跑的单：只按它自己的 pid 停。
-- 改派：先取消原单，再用 `run_remote_experiment.py --node <目标>` 重派。同一实验的全部对比臂仍须在同一张物理卡上跑（G12）。
-- 调序：L40S、boden、平台 Colab 目前都没有调序命令（未实现）。需要调序时，暂时用「取消后按新顺序重派」代替。执行端侧的调序还要和远端执行端一起补。
+- 取消标记只是请求，不是停机回执。改派或重排前，先核实以下几点，核不清就不重派：
+  - 原作业确实没启动，或确实已经停了（看执行端回执、`colab_remote.py status`、L40S 队列）。
+  - 原来的等待进程已经结束。
+  - 原证据保留，由原方向对账。
+- 改派：用新的 `--local-json` 和新的尝试，通过 `run_remote_experiment.py --node <目标>` 重派，并记下新旧作业的对应关系。同一实验的全部对比臂仍须在同一张物理卡上跑（G12）。
+- 调序：L40S、boden、平台 Colab 目前都没有调序命令（未实现）。暂时按上面改派的步骤取消后重派。执行端侧的调序还要和远端执行端一起补。
 - 卡要满又不挤爆：
   - L40S 保持有活：出现 `L40S_IDLE` 就查原因。
   - boden 最多 3 张卡，由执行端把关。
