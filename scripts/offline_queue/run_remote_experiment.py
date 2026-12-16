@@ -356,7 +356,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         )
         ns = argparse.Namespace(
             gpu=gpu_tier, gpu_fallback=list(fallbacks), timeout_min=timeout_min,
-            required_env=[], setup_cmd="", smoke_cmd="nvidia-smi -L", run_cmd=run_cmd,
+            required_env=[], setup_cmd=getattr(args, "setup_cmd", "") or "", smoke_cmd="nvidia-smi -L", run_cmd=run_cmd,
             artifact=[out_rel], done_file=out_rel, require_key=list(args.require_key),
             done_criteria="",
         )
@@ -445,6 +445,7 @@ def main() -> int:
     ap.add_argument("--interval", type=int, default=45)
     ap.add_argument("--max-wait", type=int, default=14400)
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")
+    ap.add_argument("--setup-cmd", default="", help="Optional setup shell command for remote g1 nodes (boden-4090d / colab-g1)")
     ap.add_argument("--dry-run", action="store_true", help="Run strict preflight and print the plan without SSH")
     ap.add_argument("--summarize", action="store_true", help="Include a short tier1_harness summary (requires NumPy)")
     ap.add_argument("--require-key", action="append", default=[], help="Required final JSON field (repeatable)")
