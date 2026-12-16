@@ -456,14 +456,14 @@ class TestColabRemoteBridge(unittest.TestCase):
             "--max-wait", "1",
         ]
 
-        # Force _select_auto_node() to see no local SSH idle GPUs and no local CDP Colab -> falls back to boden-4090d
+        # Force _select_auto_node() to see no readable l40s-1 queue and no local CDP Colab -> falls back to boden-4090d
         with (
             patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
             patch.object(runner, "REPO_ROOT", self.work),
             patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
             patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
             patch.object(runner, "_gpu_manager_call") as gm_mock,
-            patch("urllib.request.build_opener", side_effect=OSError("no local 8765")),
+            patch.object(runner, "_probe_l40s_counts", return_value=None),
             patch.object(cr.time, "sleep"),
             patch.object(cr.time, "monotonic", side_effect=[0.0, 2.0]),
         ):
@@ -542,7 +542,7 @@ class TestColabRemoteBridge(unittest.TestCase):
                 patch.object(runner, "REPO_ROOT", self.work),
                 patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
                 patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
-                patch("urllib.request.build_opener", side_effect=OSError("no local 8765")),
+                patch.object(runner, "_probe_l40s_counts", return_value=None),
             ):
                 return runner._select_auto_node()
 
@@ -868,6 +868,59 @@ class TestColabRemoteBridge(unittest.TestCase):
             cr.stage_experiment_snapshot(self.work, "origin", self.exp_dir, self.exp_rel, "BIG_TOT", push_if_needed=False)
         for pf in part_files:
             pf.unlink()
+
+
+    def test_auto_feeds_l40s_then_boden_and_skips_other_office_gpus(self) -> None:
+        import run_remote_experiment as runner
+        import wait_job_done as watcher
+
+        # Office nodes run their benchmark interpreters, not a bare python3 without torch/mujoco.
+        for host in ("4090_first_use", "qianlei-2", "4090-A", "4090-B", "4090-C", "4090-D", "l40s-1"):
+            self.assertNotEqual(runner.NODE_PYTHON[host], "python3", host)
+            self.assertTrue(runner.NODE_PYTHONPATH.get(host), f"missing PYTHONPATH for {host}")
+        self.assertIn("pydeps_mw", runner.NODE_PYTHONPATH["l40s-1"])
+
+        # Counts come from a fresh, untruncated `status` (gpu_queue_runner.show_status format): finished jobs do not
+        # count, active jobs listed above many finished ones still do, and each routing decision reads the queue anew.
+        def status(daemon, *states, alive=True):
+            rows = [f"  [{st:10s}] P{i} {'job_' + str(i):24s} | {'-':>8s} | item" for i, st in enumerate(states)]
+            lines = [f"Daemon PID: {daemon} | Updated: 2026-12-16T22:00:00", *(rows or ["(queue empty)"])]
+            return "\r\n".join([*lines, *(["L40S_DAEMON_ALIVE"] if alive else [])])
+
+        busy = status(7, "running", "pending", *["done"] * 25, "failed")
+        with patch.object(watcher, "_exec_l40s", return_value=busy) as remote:
+            self.assertEqual(runner._probe_l40s_counts(), (1, 1))
+            self.assertEqual(runner._probe_l40s_counts(), (1, 1))
+            self.assertEqual(remote.call_count, 2)
+            self.assertNotIn("tail", remote.call_args.args[0])
+            self.assertIn("/proc/$pid/cmdline", remote.call_args.args[0])
+        with patch.object(watcher, "_exec_l40s", return_value=status(7)):
+            self.assertEqual(runner._probe_l40s_counts(), (0, 0))
+        # A daemon that exited leaves its PID in queue_state.json; queued work would never start.
+        with (patch.object(watcher, "_exec_l40s", return_value=status(64, "pending", alive=False)),
+              contextlib.redirect_stderr(io.StringIO()) as err):
+            self.assertIsNone(runner._probe_l40s_counts())
+        self.assertIn("L40S_DAEMON_DOWN", err.getvalue())
+        with patch.object(watcher, "_exec_l40s", return_value=status(None, alive=False)):
+            self.assertIsNone(runner._probe_l40s_counts())
+        with patch.object(watcher, "_exec_l40s", side_effect=RuntimeError("L40S jump failed: timeout")):
+            self.assertIsNone(runner._probe_l40s_counts())
+
+        def pick_auto(l40s):
+            with (
+                patch.object(runner, "REPO_ROOT", self.work),
+                patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+                patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
+                patch.object(runner, "_probe_l40s_counts", return_value=l40s),
+                patch("urllib.request.build_opener", side_effect=AssertionError("auto must not pick office SSH GPUs")),
+            ):
+                return runner._select_auto_node()
+
+        # l40s-1 is fed while nothing waits there (idle, or one job running); a backlog sends work on to boden.
+        self.assertEqual(pick_auto((0, 0)), "l40s-1")
+        self.assertEqual(pick_auto((1, 0)), "l40s-1")
+        self.assertEqual(pick_auto((1, 1)), "boden-4090d")
+        self.assertEqual(pick_auto(None), "boden-4090d")
 
 
 if __name__ == "__main__":

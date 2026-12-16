@@ -314,6 +314,7 @@ class Bridge(unittest.TestCase):
             self.assertIn("missing receipt", self.dispatch("l40s-1")[1])
             self.assertEqual([c.args[0] for c in wait.call_args_list], ["j", "j"])
             add.assert_called_once()
+            self.assertTrue(add.call_args.args[0].startswith("env AUTO_RESEARCH_MODE=explore "))
             self.assertTrue(self.pending.exists())
 
     def test_read_only_and_duplicate_target(self):

@@ -26,13 +26,29 @@ if str(HERE) not in sys.path:
 
 BANNED_NODES = {"4090_youxian1", "4090_youxian2", "westd", "westd:48571", "featurize-3", "local"}
 NODE_PYTHON = {
-    "4090_first_use": "/root/miniconda3/envs/sim311/bin/python",
+    "4090_first_use": "/root/miniconda3/bin/python",
     "qianlei-2": "/root/miniconda3/bin/python",
-    "4090-A": "python3",
-    "4090-C": "python3",
-    "4090-D": "python3",
+    "4090-A": "/home/zhaobo/a2r-e10/py311/bin/python",
+    "4090-B": "/home/zhaobo/a2r-e10/py311/bin/python",
+    "4090-C": "/home/zhaobo/a2r-environments/envs/train-3de9461f2664/bin/python",
+    "4090-D": "/home/zhaobo/a2r-e10/py311/bin/python",
+    "4090-E": "/home/bozhao/a2r-e10/py311/bin/python",
+    "5090-A": "/home/zyl5090/a2r-e10/py311/bin/python",
     "l40s-1": "/opt/conda/bin/python",
     "colab": "python3",
+}
+NODE_PYTHONPATH = {
+    "4090_first_use": "/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/ar_mw_pydeps",
+    "qianlei-2": "/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/nv9_pydeps:/root/nv4_pydeps_sg:/root/autodl-tmp/ar_mw_pydeps",
+    "4090-A": "/home/zhaobo/wave_mt50_sota/pydeps",
+    "4090-B": "/home/zhaobo/wave_mt50_sota/pydeps",
+    "4090-C": "/home/zhaobo/nv3_work/pydeps:/home/zhaobo/flipcup-progress-20261105/pydeps",
+    "4090-D": "/home/zhaobo/wave_mt50_sota/pydeps:/home/zhaobo/nv4_pydeps_sg",
+    "l40s-1": "/root/gpufree-data/pydeps:/root/gpufree-data/pydeps_mw",
+}
+NODE_EXTRA_ENV: dict[str, tuple[str, ...]] = {
+    "4090-B": ("http_proxy=", "https_proxy=", "HTTP_PROXY=", "HTTPS_PROXY="),
+    "5090-A": ("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json",),
 }
 G1_REMOTE_NODES: dict[str, tuple[str, list[str]]] = {
     "boden-4090d": ("boden-4090d", []),
@@ -54,26 +70,46 @@ SSH_BASE_OPTS = [
 GPU_MANAGER_CLI = Path(r"C:\Users\33539\gpu-manager\client.py")
 
 
-def _select_auto_node() -> str:
-    """Pick an idle node across local SSH GPUs (:8765), local CDP Colab, and remote g1 (boden-4090d / colab-g1)."""
-    import urllib.request
+def _probe_l40s_counts() -> tuple[int, int] | None:
+    """(running, pending) from a fresh, untruncated `status` of the l40s-1 queue.
 
+    None when the queue cannot be read or its daemon is not running (queued work would never start). Routing must not use
+    the watcher's 75 s cached `status | tail -n 25`: back-to-back dispatches all saw the same stale "nothing pending",
+    and active jobs listed above 25 finished ones were cut off.
+    """
+    status = shlex.join([NODE_PYTHON["l40s-1"], "/workspace/auto_queue/gpu_queue_runner.py",
+                         "--work_dir", "/workspace/auto_queue", "status"])
+    # Read-only: print the queue, then confirm the recorded daemon PID is a live gpu_queue_runner daemon
+    # (queue_state.json keeps the PID after the daemon exits).
+    probe = (f'out=$({status}); printf "%s\\n" "$out"; '
+             'pid=$(printf "%s\\n" "$out" | sed -n "s/^Daemon PID: \\([0-9][0-9]*\\).*/\\1/p" | head -n 1); '
+             '[ -n "$pid" ] && tr "\\0" " " < "/proc/$pid/cmdline" 2>/dev/null | grep -q "gpu_queue_runner.* daemon" '
+             '&& echo L40S_DAEMON_ALIVE')
     try:
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open("http://127.0.0.1:8765/api/overview", timeout=2.5) as resp:
-            ov = json.loads(resp.read().decode("utf-8", "replace"))
-        for n in ov.get("nodes", []):
-            nid = str(n.get("id") or "")
-            if nid not in NODE_PYTHON or nid in BANNED_NODES or not n.get("online"):
-                continue
-            gpus = n.get("gpus") or []
-            active_recs = n.get("active_records") or []
-            if gpus and not active_recs:
-                g0 = gpus[0]
-                if float(g0.get("memory_used_mib", 99999)) < 2500 and float(g0.get("utilization_gpu", 100)) < 20:
-                    return nid
+        import wait_job_done as watcher
+        raw = watcher._exec_l40s(probe)
     except Exception:
-        pass
+        return None
+    if "L40S_DAEMON_ALIVE" not in raw:
+        if re.search(r"^Daemon PID: \d+", raw, re.M):
+            print("L40S_DAEMON_DOWN: l40s-1 records a daemon PID that is not a running gpu_queue_runner daemon; "
+                  "auto skips l40s-1 until the daemon is restarted", file=sys.stderr)
+        return None
+    states = [m.group(1).lower() for line in raw.splitlines() if (m := watcher.QUEUE_LINE_RE.match(line))]
+    return states.count("running"), states.count("pending")
+
+
+def _select_auto_node() -> str:
+    """Pick a node for --node auto (钱磊, 2026-12-16): keep l40s-1 fed first, then an idle office-browser Colab,
+    then boden-4090d (< 3 in flight), then platform Colab.
+
+    l40s-1 is chosen while its queue has nothing pending, so it never runs dry. That is a routing target, not a lock:
+    dispatches that read the queue before either one is added can both land there. Other office SSH GPUs (AutoDL
+    5090s, lab 4090s) are used only with an explicit --node.
+    """
+    l40s = _probe_l40s_counts()
+    if l40s is not None and l40s[1] == 0:
+        return "l40s-1"
 
     if COLAB_GRABBER_CLI.is_file():
         try:
@@ -181,7 +217,8 @@ def _launch(args, state, pending, uploads, command):
         slot = watcher.alloc_l40s_slot(args.task + "_" + state["attempt"][:12])
         job = state["job"] = slot["job_id"]
         rlog = f"/workspace/auto_queue/logs/{job}.log"
-        add = shlex.join([NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
+        # gpu_queue_runner.py refuses `add` outside explore mode; the login shell on l40s does not inherit ours.
+        add = shlex.join(["env", "AUTO_RESEARCH_MODE=explore", NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
                           "--work_dir", "/workspace/auto_queue", "add", "--id", job,
                           "--name", args.task, "--cmd", command, "--cwd", rdir,
                           "--priority", str(slot["priority"])])
@@ -462,7 +499,7 @@ def main() -> int:
     ap.add_argument("--dir", required=True, help="Experiment directory relative to repo (e.g. experiments/nv8_05_...)")
     ap.add_argument("--script", required=True, help="Local Python script to upload and run")
     ap.add_argument("--script-args", default="", help="CLI arguments passed to the remote Python script")
-    ap.add_argument("--node", default="auto", help="auto | 4090_first_use | qianlei-2 | 4090-A | 4090-C | 4090-D | l40s-1 | colab | boden-4090d | colab-g1")
+    ap.add_argument("--node", default="auto", help="auto | " + " | ".join(sorted({*NODE_PYTHON, *G1_REMOTE_NODES})))
     ap.add_argument("--gpu", default="0", help="CUDA_VISIBLE_DEVICES index on target node (default 0)")
     ap.add_argument("--task", required=True, help="Unique task name for GPU Manager & queue slot")
     ap.add_argument("--stage", choices=("probe", "confirm"), default="confirm",
@@ -601,9 +638,17 @@ def _dispatch(ap, args, script_path, local, pending, state):
     call = (attempt, files, argv, name)
     source = inspect.getsource(_remote_run) + f"\n_remote_run(*{call!r})"
     prefix = ["taskset", "-c", "0-11,14-31"] if node == "4090-D" else []
-    env = ["env", f"CUDA_VISIBLE_DEVICES={args.gpu}", "PYTHONUNBUFFERED=1"]
-    if node == "l40s-1":
-        env.append("PYTHONPATH=/root/gpufree-data/pydeps")
+    env = ["env", f"CUDA_VISIBLE_DEVICES={args.gpu}", "PYTHONUNBUFFERED=1", *NODE_EXTRA_ENV.get(node, ())]
+    if node in NODE_PYTHONPATH:
+        env.append(f"PYTHONPATH={NODE_PYTHONPATH[node]}")
+    if node == "l40s-1" and state is None and not args.dry_run:
+        counts = _probe_l40s_counts()
+        if counts is not None and counts[1] >= 1:
+            print(
+                f"L40S_CONGESTION_NOTICE running={counts[0]} pending={counts[1]}: "
+                "prefer `--node auto`, which sends work to boden-4090d or platform Colab while l40s-1 has a backlog",
+                file=sys.stderr,
+            )
     command = shlex.join([*env, *prefix, NODE_PYTHON[node], "-c", source])
     if args.dry_run:
         print(json.dumps(dict(preflight="PASS_STRICT", stage=args.stage, node=node, task=args.task,
