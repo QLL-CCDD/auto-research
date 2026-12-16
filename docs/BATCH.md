@@ -17,7 +17,7 @@ python -X utf8 scripts/research_consumer.py survey ideas.jsonl --out-md _scratch
 python -X utf8 scripts/research_consumer.py audit-incoming experiments/some_dir raw.log --out-md _scratch/batch/AUDIT.md
 python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch --max-active 4   # 默认不限额；--batch-budget-gpuh N 临时限额
 python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch [--subagent-model pro]   # probe/confirm 执行子代理档位（pro=Neon，默认 inherit；scope 与写作保持 inherit，禁 flash）
-python -X utf8 scripts/research_consumer.py watch pool.jsonl --state _scratch/batch --max-active 4 [--peer-pool <其他线 pool.jsonl> ...]   # 编排窗的零 token 等待；默认低水位自动补题（--refill-below，0 关闭）
+python -X utf8 scripts/research_consumer.py watch pool.jsonl --state _scratch/batch --max-active 4 [--direction "<本对话方向>"] [--peer-pool "_scratch/*/pool.jsonl" ...]   # 编排窗的零 token 等待；默认低水位自动补题（--refill-below，0 关闭）
 python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batch --ideas CAND-01,CAND-02 --scope draft
 
 # 省 Token 配套入口（0-Token API 速查 / 3D 探针底座 / 单命令远端派单 / 紧凑巡检）
@@ -26,6 +26,7 @@ python -X utf8 experiments/common/stage0_3d_runners.py --self-test
 python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/<dir> --script run_probe.py --stage probe --script-args "--out_json {out}" --remote-json result.json --task <ID>_probe --node auto --dry-run
 python -X utf8 scripts/offline_queue/colab_remote.py submit --job-id <ID>_probe_<yyyymmddHHMM> --dir experiments/<dir> --stage probe --run-cmd 'python -u run_probe.py --out_json "$OUT_DIR/result.json"' --done-file result.json --require-key comparison --dry-run
 python -X utf8 scripts/offline_queue/wait_job_done.py --full-patrol --compact
+python -X utf8 scripts/offline_queue/wait_job_done.py --batches   # 只读：各批次在途题、在跑子代理/宿主 agent（pid、日志）、无人认领的请求
 ~~~
 （影子运行或模拟回放可设环境变量 `AUTO_RESEARCH_QUEUE_DIR` 或传 `--queue-dir` 完全隔离生产 `offline-queue`。执行子代理可选“远端 Colab / `boden-4090d`（g1 Git 分支池）”与本机直连 GPU、`l40s-1`、本机 CDP Colab 并行作为算力节点，详见[远端 Colab 派单协议](COLAB_REMOTE.md)，其中 `colab_remote.py wait` 用 `run_command` 后台运行：`WaitMsBeforeAsync=1000`，`NotificationTimeoutSeconds=14400`。）
 
@@ -62,10 +63,12 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 - **编排窗**（原 idea 调研管理）：每个 `--state` 只有一个。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions`（可用 `--subagent-model pro` 仅给 `probe`/`confirm` 执行子代理统一指定 Neon 档位，`flash`/`flash_lite` 等降级档位已拒绝；因嵌套 `inherit` 只继承直接父级，`scope` 与已授权写作阶段 `outline`/`draft`/`revise` 始终保持 `inherit`，确保初审、总控、查重两路检索与写稿均不受影响）→ 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。池子文件有改动（人工追加或补题追加）也会触发重跑，不用重挂 watch。
 - **新问题回流**：`next-actions`（两种格式）输出里的 `leads` 列出各阶段回执报上来、还没处理的新问题（`lead_id`、topic、证据路径、出自哪份回执）。编排窗逐条按入池规则去重（台账、墓碑、全部候选池）：值得做的以新题号入池，`brief` 里写明来源 `lead_id` 与证据路径，然后 `research_consumer.py lead-done --state <state> --lead-id <lead_id> --decision pooled:<新题号>`；不入池的用 `--decision dropped:<理由>`。每条都要有处理记录（`<state>/leads_done.jsonl`），处理过的不再列出。新题照常走查重、Gate-0 和双审，并计入批预算。补题子代理（见下条）会先处理这些线索，所以开着自动补题时编排窗不必另外处理；需要时也可用只读的 `research_consumer.py leads --state <state>` 查看，不要拿 `next-actions` 做只读巡检（它会认领阶段单）。输出里出现 `leads_error` 表示 `leads_done.jsonl` 损坏：派单照常，线索暂不列出，修好该文件后再处理，不要重新补记或重复入池。
-- **自动补题（refill）**：未开始的候选少于 `--refill-below`（不限额的 live 批次默认等于 `--max-active`；限额批次和 simulator 默认 0；传 0 关闭；限额用完后不再开新补题单）时，管线开一张 0-GPU 补题单 `<state>/_refill/rNNN/refill.request.json`，和其他阶段一样经 `next-actions`/`host` 派给一个子代理。子代理先处理待结的新线索（`leads` → `lead-done`），再按墓碑经验和 lessons 找新题，对本池、`--peer-pool` 给的其他线池子、台账和墓碑去重，回执只交 `candidates`（只有 id/version/topic，字段见 AGENT_CONTRACT.md），不自己改池子。下一轮 `run-batch` 只收请求存在、key 对得上的回执（host 的 attempt 要先被宿主放行），把净新增的题追加进池子（带 `source: refill:rNNN`），照常立项、查重、Gate-0、双审；坏回执记进 `batch_ledger.json` 的 `refills` 并跳过。同一时间只开一张补题单；没有净新增时退避（30 分钟起翻倍，最长 4 小时），退避期间批次保持 `PARTIAL_WAITING`，到点 `watch` 自己重跑并发下一张，不会因为补空一次就结束。
+- **自动补题（refill）**：未开始的候选少于 `--refill-below`（不限额的 live 批次默认等于 `--max-active`；限额批次和 simulator 默认 0；传 0 关闭；限额用完后不再开新补题单）时，管线开一张 0-GPU 补题单 `<state>/_refill/rNNN/refill.request.json`，和其他阶段一样经 `next-actions`/`host` 派给一个子代理。子代理先处理待结的新线索（`leads` → `lead-done`），再按墓碑经验和 lessons 找新题，只在 `--direction` 给的方向内找（不给则不设限），对本池、`--peer-pool` 给的其他线池子（可用通配，之后新开的对话自动算进来）、台账和墓碑去重，回执只交 `candidates`（只有 id/version/topic，字段见 AGENT_CONTRACT.md），不自己改池子。下一轮 `run-batch` 只收请求存在、key 对得上的回执（host 的 attempt 要先被宿主放行），把净新增的题追加进池子（带 `source: refill:rNNN`），照常立项、查重、Gate-0、双审；坏回执记进 `batch_ledger.json` 的 `refills` 并跳过。同一时间只开一张补题单；没有净新增时退避（30 分钟起翻倍，最长 4 小时），退避期间批次保持 `PARTIAL_WAITING`，到点 `watch` 自己重跑并发下一张，不会因为补空一次就结束。
+- **搜索对话（方向窗）**：每个大的调研方向开一个编排窗（自己的 `--state`、题号前缀和 `--direction`），出题、做初步实验、补题都在本窗；小的并行调研在本窗派子代理。方向窗用 `wait_job_done.py --enroll-lane` 登记方向（`--track`），彼此按登记表定向 `send_message`；方向外的新线索转给对应方向窗后记 `lead-done --decision dropped:转交<lane>`。
 - **初审 hub**（原审查窗口，`early_auditor_id.txt`）：每题一张票，读 `evidence.json` 并沿 source 复核关键证据、同预算强基线和剩余预算，给 PASS/HOLD/STOP 后按 `--evidence-version` 结单。
 - **总控 hub**（原主力主攻总控，`lead_controller_id.txt`）：Tier-2 之后审 `evidence_result.json`、原始文件和反例，先写 `checks.json` 再结单。WRITE_CANDIDATE 不自动写；用户授权后可派新上下文写稿，最终复核不让撰稿者自审。
-- **仓库总管**：唯一 30 分钟 `--full-patrol --compact` 与台账、合并；不跑 `next-actions`，不并发跑同一 state 的 `run-batch`（`run-batch` 对同一 state 加锁排队）。
+- **仓库总管 / 总监控**：唯一 30 分钟 `--full-patrol --compact` 与台账、合并；不跑 `next-actions`，不并发跑同一 state 的 `run-batch`（`run-batch` 对同一 state 加锁排队）。巡检第 [5] 段列出各批次 state，告警 `BATCH_UNCLAIMED_STALL`（请求超过 `--stall-mins` 无人认领：编排窗或其 watch 已不在）、`BATCH_NEEDS_RECONCILE`（冻结单占位，需人工核对远端作业后处理）、`L40S_IDLE`（有 probe/confirm 在跑或待派而 L40S 空着）。`--batches` 给出每个在跑 agent 的明细，用于回答“开了几个子 agent、各在干什么”。
+- **合卡**：普通训练类派单可加 `--share-ok`（`run_remote_experiment.py` / `colab_remote.py submit`），job.json 带 `share_ok: true`，远端执行端按实测显存与利用率决定是否与别的单同卡合跑；不加则独占整卡。测墙钟、FPS、延迟的实验不要加。
 - **管线维护**：代码改动只走 PR，锁定 SHA 做离线回归后再合入。
 
 ## 其他运行时（GPT 等命令行代理）

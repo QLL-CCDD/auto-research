@@ -964,6 +964,7 @@ class Tests(unittest.TestCase):
         host = subprocess.run([sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py"), "host",
                                str(pool), "--state", str(st), "--queue-dir", str(d / "q"), "--work-root", str(w),
                                "--max-agents", "1", "--interval", "0.1", "--timeout", "15", "--refill-below", "1",
+                               "--direction", "contact slip",
                                "--agent-cmd", f"{sys.executable} {agent} {{request}} {{receipt}}"],
                               env=env, capture_output=True, text=True)
         self.assertEqual(host.returncode, 3, host.stdout + host.stderr)  # TIMEOUT: still exploring, not finished
@@ -979,6 +980,8 @@ class Tests(unittest.TestCase):
                                              "r002": {"added": [], "ignored": 0}})
         self.assertGreater(ledger["refill_retry_at"], time.time() + 600)
         self.assertFalse((st / "_refill/r003").exists())  # backing off, not looping
+        self.assertEqual(json.loads((st / "_refill/r001/refill.request.json").read_text(encoding="utf-8"))["direction"],
+                         "contact slip")
 
     def test_host_claims_only_current_work_and_old_attempts_cannot_land(self):
         from scripts import research_consumer as consumer
@@ -1193,7 +1196,7 @@ class Tests(unittest.TestCase):
         peer = d / "peer.jsonl"
         peer.write_text(json.dumps(dict(id="P1", topic="gamma slip", brief=dict(gap="hint"))) + "\n", encoding="utf-8")
         kw = dict(state_dir=d / "s", queue_dir=d / "q", work_root=d / "w", max_active=2, refill_below=2,
-                  peer_pools=(str(peer),))
+                  peer_pools=(str(d / "*.jsonl"),), direction="peg insertion recovery")  # glob: own pool left out
         (d / "e").mkdir()
         snap0 = consumer._watch_snapshot(d / "e", d / "e", pool)
         led = lambda: json.loads((d / "s/batch_ledger.json").read_text(encoding="utf-8"))  # noqa: E731
@@ -1202,7 +1205,8 @@ class Tests(unittest.TestCase):
             self.assertIn(dict(id="_refill", version="r001", action="WAIT_REFILL", budget_blocked=False), out["waiting"])
             self.assertEqual(out["status"], "PARTIAL_WAITING")
             req = json.loads((d / "s/_refill/r001/refill.request.json").read_text(encoding="utf-8"))
-            self.assertEqual((req["key"], req["pool_ids"], req["peer_pools"]), ("refill@r001", ["A"], [str(peer)]))
+            self.assertEqual((req["key"], req["pool_ids"], req["peer_pools"], req["direction"]),
+                             ("refill@r001", ["A"], [str(peer.resolve())], "peg insertion recovery"))
             acts = consumer.emit_generic_actions(d / "s", d / "q", stages=("refill",))["actions"]
             self.assertEqual([(a["stage"], a["needs"]) for a in acts], [("refill", ["web_search"])])
             self.assertIn(str(pool.resolve()), Path(acts[0]["request_path"]).read_text(encoding="utf-8"))
