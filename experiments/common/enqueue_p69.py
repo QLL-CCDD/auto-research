@@ -1,5 +1,8 @@
-﻿#!/usr/bin/env python3
-import subprocess
+#!/usr/bin/env python3
+import os, subprocess, sys
+if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+    print("historical enqueue script disabled: require AUTO_RESEARCH_MODE=explore", file=sys.stderr)
+    sys.exit(2)
 subprocess.run(["/opt/conda/bin/python", "-m", "py_compile", "/root/gpufree-data/auto_bench_pilots/bench01_dafc/run_stage3_3d_kappa_phase.py"], check=True)
 print("PY_COMPILE_OK")
 subprocess.run([

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -33,8 +34,13 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SHARED_STATE_DIR = Path(r"C:\Users\33539\Desktop\auto\offline-queue")
-STATE_DIR = SHARED_STATE_DIR if SHARED_STATE_DIR.is_dir() else HERE
+_ENV_QUEUE_DIR = os.environ.get("AUTO_RESEARCH_QUEUE_DIR", "").strip()
+if _ENV_QUEUE_DIR:
+    STATE_DIR = Path(_ENV_QUEUE_DIR).resolve()
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+else:
+    SHARED_STATE_DIR = Path(r"C:\Users\33539\Desktop\auto\offline-queue")
+    STATE_DIR = SHARED_STATE_DIR if SHARED_STATE_DIR.is_dir() else HERE
 CACHE_FILE = STATE_DIR / "l40s_queue_cache.json"
 LOCK_FILE = STATE_DIR / ".l40s_cache.lock"
 SLOT_LOCK_FILE = STATE_DIR / ".l40s_slot.lock"
@@ -633,104 +639,107 @@ def _scan_undelivered_for_cid(brain_dir: Path, cid: str, now: float) -> dict:
     return {"count": len(items), "oldest_min": round(oldest_min, 1), "conv_idle_min": round(conv_idle, 1), "items": items}
 
 
-def manage_review_queue(
-    action: str,
-    idea_id: str = "",
-    role: str = "auditor",
-    sender_cid: str = "",
-    exp_dir: str = "",
-    verdict: str = "",
-    note: str = "",
-    show_all: bool = False,
-) -> int:
-    """持久化跨窗待审/待交接登记簿（防止独立初审官或主攻总控窗口掉线换窗导致 send_message 未读丢单）。"""
-    now_iso = time.strftime("%Y-%m-%d %H:%M CST")
-    data: dict = {"updated_at": now_iso, "items": []}
-    if REVIEW_QUEUE_FILE.is_file():
-        try:
-            loaded = json.loads(REVIEW_QUEUE_FILE.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict) and isinstance(loaded.get("items"), list):
-                data = loaded
-        except Exception:
-            pass
-    items: list[dict] = data.setdefault("items", [])
-    role_norm = (role or "auditor").strip().lower()
-    iid = idea_id.strip().upper()
-
-    if action == "enqueue":
-        if not iid:
-            print("ERROR: --enqueue-review requires <IDEA_ID>", file=sys.stderr)
-            return 2
-        rec = next((x for x in items if x.get("idea_id") == iid and x.get("role") == role_norm), None)
-        if rec:
-            rec["status"] = "PENDING"
-            if sender_cid:
-                rec["sender_cid"] = sender_cid.strip()
-            if exp_dir:
-                rec["exp_dir"] = exp_dir.strip()
-            if note:
-                rec["note"] = note.strip()
-            rec["updated_at"] = now_iso
+@contextmanager
+def _state_lock(path):
+    """OS lock covers read, version check, snapshot and replace. Released on crash."""
+    with path.with_suffix(".lock").open("a+b") as fp:
+        if os.name == "nt":
+            import msvcrt
+            fp.seek(0)
+            msvcrt.locking(fp.fileno(), msvcrt.LK_LOCK, 1)
         else:
-            items.append({
-                "idea_id": iid,
-                "role": role_norm,
-                "status": "PENDING",
-                "sender_cid": sender_cid.strip(),
-                "exp_dir": exp_dir.strip(),
-                "note": note.strip(),
-                "submitted_at": now_iso,
-                "updated_at": now_iso,
-                "verdict": "",
-            })
-        data["updated_at"] = now_iso
-        _atomic_write_json(REVIEW_QUEUE_FILE, data)
-        print(f"REVIEW_ENQUEUED idea_id={iid} role={role_norm} sender={sender_cid or '-'} dir={exp_dir or '-'}")
-        return 0
+            import fcntl
+            fcntl.flock(fp.fileno(), fcntl.LOCK_EX)
+        yield
 
-    if action == "resolve":
-        if not iid:
-            print("ERROR: --resolve-review requires <IDEA_ID>", file=sys.stderr)
+
+def _read_reviews(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise ValueError("invalid review queue")
+    seen = set()
+    for rec in data["items"]:
+        if not isinstance(rec, dict) or rec.get("status") not in ("PENDING", "RESOLVED", "SUPERSEDED"):
+            raise ValueError("invalid review row")
+        key = (rec.get("idea_id"), rec.get("role"), rec.setdefault("version", "legacy"))
+        if not all(isinstance(x, str) and x for x in key) or key in seen:
+            raise ValueError("duplicate or invalid review key")
+        seen.add(key)
+        if rec["status"] != "RESOLVED":
+            rec["verdict"] = ""
+    return data
+
+
+def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_dir="",
+                        verdict="", note="", show_all=False, version=""):
+    """Version is immutable. Redelivery of the same item is idempotent."""
+    path = REVIEW_QUEUE_FILE
+    backup = path.with_suffix(".backup.json")
+    role, iid, version = role.strip().lower(), idea_id.strip().upper(), version.strip()
+    if action not in ("list", "restore", "enqueue", "resolve"):
+        return 2
+    if action in ("enqueue", "resolve"):
+        if not iid or role not in ("auditor", "controller") or not version or version == "legacy":
+            print("review requires id, auditor/controller and --evidence-version", file=sys.stderr)
             return 2
-        matched = [x for x in items if x.get("idea_id") == iid and (not role or x.get("role") == role_norm)]
-        if not matched:
-            items.append({
-                "idea_id": iid,
-                "role": role_norm,
-                "status": "RESOLVED",
-                "sender_cid": sender_cid.strip(),
-                "exp_dir": exp_dir.strip(),
-                "note": note.strip(),
-                "submitted_at": now_iso,
-                "updated_at": now_iso,
-                "verdict": verdict.strip() or "DONE",
-            })
-        else:
-            for rec in matched:
-                rec["status"] = "RESOLVED"
-                rec["verdict"] = verdict.strip() or "DONE"
-                if note:
-                    rec["note"] = note.strip()
-                rec["updated_at"] = now_iso
-        data["updated_at"] = now_iso
-        _atomic_write_json(REVIEW_QUEUE_FILE, data)
-        print(f"REVIEW_RESOLVED idea_id={iid} role={role_norm} verdict={verdict or 'DONE'}")
-        return 0
-
-    # list
-    filt = [
-        x for x in items
-        if (show_all or x.get("status") == "PENDING")
-        and (not role or role == "all" or x.get("role") == role_norm)
-    ]
-    print(f"REVIEW_QUEUE total_shown={len(filt)} (pending_total={sum(1 for x in items if x.get('status')=='PENDING')}):")
-    for x in filt:
-        print(
-            f"  [{x.get('status','?'):<8}] role={x.get('role','?'):<10} id={x.get('idea_id','?'):<8} "
-            f"sender={x.get('sender_cid','-')[:36]} dir={x.get('exp_dir','-')} "
-            f"at={x.get('updated_at','-')} verdict={x.get('verdict') or '-'} | {x.get('note','')[:90]}"
-        )
-    return 0
+        if action == "resolve" and not verdict.strip():
+            return 2
+    try:
+        with _state_lock(path):
+            if action == "restore":
+                restored = _read_reviews(backup)
+                if path.exists():
+                    try:
+                        _read_reviews(path)
+                    except ValueError:
+                        damaged = path.with_suffix(f".corrupt.{time.time_ns()}.json")
+                        damaged.write_bytes(path.read_bytes())
+                    else:
+                        return 2  # Never roll a healthy queue back.
+                _atomic_write_json(path, restored)
+                return 0
+            data = _read_reviews(path) if path.exists() or backup.exists() else {"items": []}
+            items = data["items"]
+            if action == "list":
+                for x in items:
+                    if (show_all or x["status"] == "PENDING") and role in ("all", x["role"]):
+                        print(f"[{x['status']}] {x['role']} {x['idea_id']}@{x['version']} "
+                              f"verdict={x.get('verdict') or '-'} sender={x.get('sender_cid', '')} "
+                              f"dir={x.get('exp_dir', '')} {x.get('note', '')[:90]}")
+                return 0
+            same = [x for x in items if x["idea_id"] == iid and x["role"] == role]
+            rec = next((x for x in same if x["version"] == version), None)
+            now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            if rec and rec["status"] == "SUPERSEDED":
+                print("STALE_REVIEW", iid, role, version, file=sys.stderr)
+                return 3
+            if action == "enqueue":
+                if rec:
+                    print("ALREADY_" + rec["status"], iid, role, version)
+                    return 0
+                for old in same:
+                    old["prior_verdict"] = old.get("verdict", "")
+                    old.update(status="SUPERSEDED", verdict="")
+                rec = dict(idea_id=iid, role=role, version=version, status="PENDING",
+                           sender_cid=sender_cid, exp_dir=exp_dir, submitted_at=now,
+                           updated_at=now, verdict="", note=note)
+                items.append(rec)
+            else:
+                if not rec:
+                    return 3
+                if rec["status"] == "RESOLVED":
+                    return 0 if rec.get("verdict") == verdict.strip() else 3
+                rec.update(status="RESOLVED", verdict=verdict.strip(), updated_at=now,
+                           note=note or rec.get("note", ""))
+            data["updated_at"] = now
+            _atomic_write_json(path, data)
+            _atomic_write_json(backup, data)
+            print(rec["status"], iid, role, version, rec["verdict"] or "-")
+            return 0
+    except (OSError, ValueError) as exc:
+        print(f"REVIEW_QUEUE_BLOCKED {exc} (preserved, verify backup before --restore-reviews)",
+              file=sys.stderr)
+        return 4
 
 
 def inspect_undelivered_cli(cid: str) -> int:
@@ -748,18 +757,21 @@ def load_nv_lanes() -> list[tuple[str, str, str]]:
         try:
             raw = json.loads(NV_LANES_FILE.read_text(encoding="utf-8"))
             lanes = []
-            for item in raw.get("lanes", raw if isinstance(raw, list) else []):
+            for item in raw if isinstance(raw, list) else raw["lanes"]:
                 if isinstance(item, dict) and item.get("active", True) and item.get("cid"):
                     lanes.append((str(item["name"]), str(item.get("tag") or item["name"]).lower(), str(item["cid"])))
-            if lanes:
-                return lanes
+            return lanes  # An empty active set is intentional after delivery.
         except Exception:
             pass
     return list(DEFAULT_NV_LANES)
 
 
 def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False) -> int:
-    """原子注册或退役探索战线至 offline-queue/nv_lanes.json（确保所有新开 Idea 战线开窗即自动接入 30m 防停滞催产网）。"""
+    with _state_lock(NV_LANES_FILE):
+        return _edit_lane(name, cid, track, retire)
+
+
+def _edit_lane(name, cid, track, retire):
     name_clean = name.strip()
     cid_clean = cid.strip()
     m_tag = re.match(r"^([a-zA-Z]+\d+)", name_clean)
@@ -770,15 +782,17 @@ def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False) -
     if NV_LANES_FILE.is_file():
         try:
             loaded = json.loads(NV_LANES_FILE.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict) and isinstance(loaded.get("lanes"), list):
-                data = loaded
-        except Exception:
-            pass
+            if not isinstance(loaded, dict) or not isinstance(loaded.get("lanes"), list):
+                raise ValueError("invalid lane registry")
+            data = loaded
+        except (OSError, ValueError) as exc:
+            print("LANE_BLOCKED", exc, file=sys.stderr)
+            return 4
 
     lanes: list[dict] = data.setdefault("lanes", [])
     target = next((x for x in lanes if (cid_clean and x.get("cid") == cid_clean) or (name_clean and x.get("name") == name_clean)), None)
     if retire:
-        if not target:
+        if not target or (cid_clean and target.get("cid") != cid_clean):
             print(f"LANE_NOT_FOUND name={name_clean} cid={cid_clean}", file=sys.stderr)
             return 1
         target["active"] = False
@@ -953,15 +967,36 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
             rq = json.loads(REVIEW_QUEUE_FILE.read_text(encoding="utf-8"))
             pend = [x for x in rq.get("items", []) if x.get("status") == "PENDING"]
             if pend:
-                summary = ", ".join(f"{x.get('role')}:{x.get('idea_id')}" for x in pend)
+                summary = ", ".join(f"{x.get('role')}:{x.get('idea_id')}@{x.get('version','legacy')}" for x in pend)
                 print(f"PENDING_REVIEW_QUEUE count={len(pend)} items=[{summary}]")
-        except Exception:
-            pass
+        except Exception as exc:
+            print("REVIEW_QUEUE_BLOCKED", exc)
     return 0
 
 
-def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False) -> int:
-    """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（默认复用 <=75s 新鲜共享缓存，传 --force-refresh 时强制跳板刷新；消灭多命令裂变与异步 manage_task 轮询）。"""
+def _check_hub_context_watermarks(brain_dir: Path, threshold_kb: float = 600.0) -> list[str]:
+    warns: list[str] = []
+    for role_tag, fn in (
+        ("repo_manager", "repo_manager_id.txt"),
+        ("lead_controller", "lead_controller_id.txt"),
+        ("cold_water_auditor", "early_auditor_id.txt"),
+    ):
+        fp = STATE_DIR / fn
+        if not fp.is_file():
+            continue
+        cid = fp.read_text(encoding="utf-8", errors="ignore").strip()
+        if not cid:
+            continue
+        tf = brain_dir / cid / ".system_generated" / "logs" / "transcript_full.jsonl"
+        if tf.is_file():
+            kb = tf.stat().st_size / 1024.0
+            if kb >= threshold_kb:
+                warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={threshold_kb:.0f}KB)")
+    return warns
+
+
+def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact: bool = False) -> int:
+    """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（支持 --compact 无异常时 <350B 极简心跳 + 中枢上下文水位告警）。"""
     import concurrent.futures
     import io
     import urllib.request
@@ -1040,6 +1075,33 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False) -> int:
         res_hl = f_hl.result()
         res_stalls = f_st.result()
 
+    brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
+    rot_warns = _check_hub_context_watermarks(brain_dir, threshold_kb=600.0)
+    rot_line = (
+        f"HUB_ROTATION_RECOMMENDED count={len(rot_warns)} targets={' '.join(rot_warns)} (rotate to fresh window to avoid O(N^2) context tax)"
+        if rot_warns
+        else ""
+    )
+
+    if compact:
+        has_alert = (
+            "NUDGE_REQUIRED count=0" not in res_stalls
+            or "UNDELIVERED_ALERT_REQUIRED count=0" not in res_stalls
+            or "PENDING_REVIEW_QUEUE" in res_stalls
+            or "REVIEW_QUEUE_BLOCKED" in res_stalls
+            or "DASHBOARD_8768: HTTP 200" not in res_hl
+            or any(err_tok in (res_l40s + res_colab + res_gm + res_hl) for err_tok in ("L40S_ERR:", "COLAB_ERR:", "GPUMGR_ERR:", "LEDGER_ERR:"))
+            or bool(rot_warns)
+        )
+        if not has_alert:
+            l40s_head = res_l40s.splitlines()[0] if res_l40s else "L40S_OK"
+            gm_head = res_gm.splitlines()[0] if res_gm else "GPU_OK"
+            led_head = next((ln for ln in res_hl.splitlines() if ln.startswith("LEDGER_SUMMARY")), "LEDGER_OK")
+            print(f"PATROL_COMPACT_OK | {l40s_head}")
+            print(f"POOL | {gm_head} | colab_idle={'schedulable_idle=True' in res_colab}")
+            print(f"STATE | {led_head} | stalls=0 undelivered=0 pending_reviews=0")
+            return 0
+
     print("=== [1] L40S QUEUE ===")
     print(res_l40s)
     print("=== [2] COLAB & GPU POOL ===")
@@ -1047,6 +1109,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False) -> int:
     print(res_gm)
     print("=== [3] NV LANES STALL & HANDSHAKE CHECK ===")
     print(res_stalls)
+    if rot_line:
+        print(rot_line)
     print("=== [4] DASHBOARD :8768 & ACTIVE LEDGER ===")
     print(res_hl)
     return 0
@@ -1066,12 +1130,15 @@ def main() -> int:
     p.add_argument("--enqueue-review", default="", help="持久化登记待初审/待总控交接课题 ID（防审查/总控窗口掉线丢单）")
     p.add_argument("--resolve-review", default="", help="初审官或总控结单销账课题 ID")
     p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
+    p.add_argument("--evidence-version", default="", help="Immutable evidence version for enqueue/resolve")
+    p.add_argument("--restore-reviews", action="store_true", help="Restore a verified snapshot only if missing/corrupt")
     p.add_argument("--role", default="all", help="配合 --enqueue-review/--resolve-review/--list-reviews 指定 auditor|controller|all")
     p.add_argument("--dir", default="", help="配合 --enqueue-review 传入实验目录路径（如 experiments/nv5_08_rh_gasp）")
     p.add_argument("--verdict", default="", help="配合 --resolve-review 传入裁决结果（如 PASS / MIRAGE_DETECTED / ACCEPTED）")
     p.add_argument("--note", default="", help="配合 --enqueue-review / --resolve-review 传入简注")
     p.add_argument("--all", action="store_true", help="配合 --list-reviews 显示含已结单的全部记录")
     p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 <3.5s 并行汇总全池算力、看板、台账与战线停滞")
+    p.add_argument("--compact", action="store_true", help="配合 --full-patrol：全绿无告警时仅返回 <350B 三行心跳，有告警自动展开")
     p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls / --full-patrol 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
     p.add_argument("--ssh-host", default="", help="直连 GPU 节点别名（如 4090-C / 4090-D）")
@@ -1086,28 +1153,33 @@ def main() -> int:
     p.add_argument("--max-wait", type=int, default=14400, help="最大等待秒数（默认 14400s = 4h）")
     args = p.parse_args()
 
+    if args.enroll_lane or args.retire_lane or args.alloc_l40s_slot or args.enqueue_review or args.resolve_review or args.restore_reviews:
+        if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+            p.error("mutation requires AUTO_RESEARCH_MODE=explore")
+    if args.restore_reviews:
+        return manage_review_queue("restore")
     if args.enroll_lane:
         return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False)
 
     if args.retire_lane:
-        return enroll_nv_lane(args.retire_lane, args.cid or args.retire_lane, retire=True)
+        return enroll_nv_lane(args.retire_lane, args.cid, retire=True)
 
     if args.inspect_undelivered:
         return inspect_undelivered_cli(args.inspect_undelivered)
 
     if args.enqueue_review:
         role_eff = "auditor" if args.role == "all" else args.role
-        return manage_review_queue("enqueue", idea_id=args.enqueue_review, role=role_eff, sender_cid=args.cid, exp_dir=args.dir, note=args.note)
+        return manage_review_queue("enqueue", version=args.evidence_version, idea_id=args.enqueue_review, role=role_eff, sender_cid=args.cid, exp_dir=args.dir, note=args.note)
 
     if args.resolve_review:
         role_eff = "" if args.role == "all" else args.role
-        return manage_review_queue("resolve", idea_id=args.resolve_review, role=role_eff, sender_cid=args.cid, exp_dir=args.dir, verdict=args.verdict, note=args.note)
+        return manage_review_queue("resolve", version=args.evidence_version, idea_id=args.resolve_review, role=role_eff, sender_cid=args.cid, exp_dir=args.dir, verdict=args.verdict, note=args.note)
 
     if args.list_reviews:
         return manage_review_queue("list", role=args.role, show_all=bool(args.all))
 
     if args.full_patrol:
-        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh))
+        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh), compact=bool(args.compact))
 
     if args.check_nv_stalls:
         return check_nv_stalls(args.stall_mins)

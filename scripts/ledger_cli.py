@@ -732,10 +732,9 @@ def _sync_eliminated_digest(ledger: dict, tags: dict) -> Path:
 def cmd_lessons(args: argparse.Namespace) -> int:
     ledger = json.loads(LEDGER_JSON.read_text(encoding="utf-8"))
     tags = json.loads(TAGS_JSON.read_text(encoding="utf-8"))
-    if args.sync_digest or not ELIMINATED_DIGEST_MD.is_file():
+    if args.sync_digest:
         dpath = _sync_eliminated_digest(ledger, tags)
-        if args.sync_digest:
-            print(f"ELIMINATED_DIGEST_SYNCED path={dpath} size={dpath.stat().st_size} B")
+        print(f"ELIMINATED_DIGEST_SYNCED path={dpath} size={dpath.stat().st_size} B")
 
     assigns = tags.get("assignments", {})
     tag_filter = _resolve_tag(args.tag) if args.tag else ""
@@ -863,6 +862,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    if args.cmd in ("register", "update", "stop") or getattr(args, "sync_digest", False):
+        if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+            parser.error("ledger writes require AUTO_RESEARCH_MODE=explore")
     return args.func(args)
 
 

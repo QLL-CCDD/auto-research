@@ -1,6 +1,6 @@
 # auto-research
 
-**默认自动调研与实验，交付结果卡后切下一题。** 收到已有实验结果时，只评估预期差距、最强质疑和写作价值。用户明确指定课题并要求写稿才进入论文流程。[执行规则、选题与管线改进](docs/RESULT_REVIEW.md) · [可复制结果卡](docs/RESULT_CARD.md)
+[运行批量管线与接入现有执行器](docs/BATCH.md) · **默认自动调研与实验，交付结果卡后切下一题。** 收到已有实验结果时，只评估预期差距、最强质疑和写作价值。用户明确指定课题并要求写稿才进入论文流程。[执行规则、选题与管线改进](docs/RESULT_REVIEW.md) · [可复制结果卡](docs/RESULT_CARD.md)
 
 > **🧨 v4.0 红队审计与反虚高科研治理（2026-12-13 生效 · 最高优先级）**：
 > - 全仓 59 条课题唯一事实源见 [**`docs/MASTER_IDEA_LEDGER.md`**](docs/MASTER_IDEA_LEDGER.md) 与 [`docs/ideas/master_idea_ledger.json`](docs/ideas/master_idea_ledger.json)。
