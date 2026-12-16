@@ -1,0 +1,21 @@
+{
+  "job_id": "NV1_pathA_boden_d2bd3e18ac3c",
+  "source_sha": "48f7b54e13575cbc5bba4114c29dc535e5d1646b",
+  "experiment_dir": "experiments/nv1_aniso_contact_push_rl",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 10,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'path_a_boden_smoke.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv1_aniso_contact_push_rl/_path_a_smoke_probe.py'\"'\"', *['\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "path_a_boden_smoke.json"
+  ],
+  "done_criteria": {
+    "file": "path_a_boden_smoke.json",
+    "require_keys": [
+      "comparison"
+    ]
+  }
+}
