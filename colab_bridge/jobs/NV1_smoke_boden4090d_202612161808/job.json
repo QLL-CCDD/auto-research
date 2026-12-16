@@ -1,0 +1,21 @@
+{
+  "job_id": "NV1_smoke_boden4090d_202612161808",
+  "source_sha": "9ee9a1afcd96deb4c1c917b3ee1f1429d87dbf34",
+  "experiment_dir": "experiments/nv1_aniso_contact_push_rl",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 15,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "nvidia-smi && python3 -c 'import json, os, pathlib, subprocess; gpu = subprocess.check_output([\"nvidia-smi\", \"--query-gpu=name\", \"--format=csv,noheader\"], text=True).strip(); out = pathlib.Path(os.environ[\"OUT_DIR\"]) / \"result.json\"; out.parent.mkdir(parents=True, exist_ok=True); out.write_text(json.dumps({\"comparison\": {\"smoke_ok\": True, \"gpu\": gpu}}, indent=2) + \"\\n\", encoding=\"utf-8\")'",
+  "artifacts": [
+    "result.json"
+  ],
+  "done_criteria": {
+    "file": "result.json",
+    "require_keys": [
+      "comparison"
+    ]
+  }
+}
