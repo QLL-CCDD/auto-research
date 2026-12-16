@@ -767,6 +767,24 @@ class Tests(unittest.TestCase):
         with patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"), self.assertRaisesRegex(ValueError, "authorization"):
             consumer.write_selected_candidates(state_dir=sdir, idea_specs=["A"], scope="draft")
 
+    def test_watch_wakes_only_on_work(self):
+        from scripts import research_consumer as consumer
+        d = self.tmp / "watch"
+        d.mkdir()
+        pool = d / "pool"
+        pool.write_text(json.dumps(dict(id="A", version="v1", topic="alpha")) + "\n")
+        kw = dict(state_dir=d / "s", queue_dir=d / "q", work_root=d / "w", interval=0.01, timeout=0.2)
+        with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+            first = consumer.watch_batch(pool, **kw)
+            self.assertTrue(first["wake"] and first["open_requests"] == 1)
+            consumer.emit_next_actions(d / "s", d / "q")  # the agent takes the scope request
+            self.assertEqual(consumer.watch_batch(pool, **kw), {"wake": False, "status": "TIMEOUT"})
+            req = json.loads((d / "s/A/v1/scope.request.json").read_text())
+            store(d / "s/A/v1/scope.json", dict(consumer._build_sim_stage_artifacts_and_receipt("scope", req["item"], {}, d / "w"), key=req["key"]))
+            woke = consumer.watch_batch(pool, **kw)  # receipt landed: re-run, a probe request appears
+            self.assertTrue(woke["wake"] and woke["open_requests"] == 1)
+            self.assertTrue((d / "s/A/v1/probe.request.json").exists())
+
     def test_scope_request_carries_real_tombstones(self):
         # The real ledger (85 L0 ideas) feeds the scope agent the closest causes of death, at 0 tokens.
         with patch.object(batch, "ROOT", self.real_root):

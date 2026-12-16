@@ -739,7 +739,80 @@ def _ikey(row: dict[str, Any]) -> str:
     return f"{row['id']}@{row['version']}"
 
 
-def run_batch_orchestrator(
+def run_batch_orchestrator(input_jsonl: Path, **kw: Any) -> dict[str, Any]:
+    """One orchestrator per state: concurrent callers on the same --state queue up behind this lock."""
+    state_dir = Path(kw["state_dir"]).resolve()
+    state_dir.mkdir(parents=True, exist_ok=True)
+    with queue._state_lock(state_dir / "orchestrator"):
+        return _run_batch_orchestrator(input_jsonl, **kw)
+
+
+def _watch_snapshot(state_dir: Path, qdir: Path) -> str:
+    """What can change between wakes: receipts/checks written by agents and this state's review verdicts."""
+    h = hashlib.sha256()
+    skip = {"subagent_briefs", "review_outbox", "_sim_queue"}
+    for p in sorted(state_dir.rglob("*.json")):
+        rel_parts = p.relative_to(state_dir).parts
+        if rel_parts[0] in skip or len(rel_parts) != 3:
+            continue
+        st = p.stat()
+        h.update(f"{'/'.join(rel_parts)}|{st.st_size}|{st.st_mtime_ns}\n".encode())
+    rq = qdir / "review_queue.json"
+    if rq.is_file():
+        for it in queue._read_reviews(rq)["items"]:
+            exp = Path(it.get("exp_dir") or "/nonexistent").resolve()
+            if exp.is_relative_to(state_dir):
+                h.update(f"{it['idea_id']}|{it['role']}|{it['version']}|{it['status']}|{it.get('verdict')}\n".encode())
+    return h.hexdigest()
+
+
+def _open_work(state_dir: Path) -> dict[str, int]:
+    """Requests nobody has claimed yet and review tickets written so far: what the orchestrator must hand out."""
+    reqs = sum(1 for r in state_dir.glob("*/*/*.request.json")
+               if not r.with_name(r.name.replace(".request.json", ".json")).exists()
+               and not r.with_name(r.name.replace(".request.json", ".claim.json")).exists())
+    tickets = len(list((state_dir / "review_outbox").glob("*.json"))) if (state_dir / "review_outbox").is_dir() else 0
+    return {"open_requests": reqs, "review_tickets": tickets}
+
+
+def watch_batch(input_jsonl: Path, *, interval: float = 60.0, timeout: float = 14400.0, **kw: Any) -> dict[str, Any]:
+    """Zero-token wait for the orchestrator window: re-runs run-batch with the same arguments only when an agent
+    receipt, checks.json or one of this state's review verdicts changed, and returns (waking the model) only when
+    there is something to hand out or report: new requests, new review tickets, new cards, new isolations, or
+    budget exhaustion / completion. Not a second scheduler: it is the orchestrator's own blocking call."""
+    state_dir = Path(kw["state_dir"]).resolve()
+    backend = kw.get("backend", "live")
+    qd = kw.get("queue_dir")
+    qdir = ((Path(qd).resolve() if qd else state_dir) / "_sim_queue") if backend == "sim" else \
+        (Path(qd).resolve() if qd else queue.STATE_DIR.resolve())
+    deadline = time.monotonic() + timeout
+    last_snap = None
+    while True:
+        snap = _watch_snapshot(state_dir, qdir) if state_dir.is_dir() else ""
+        if snap != last_snap:
+            ledger_p = state_dir / "batch_ledger.json"
+            before = json.loads(ledger_p.read_text(encoding="utf-8")) if ledger_p.is_file() else {}
+            before_open = _open_work(state_dir) if state_dir.is_dir() else {"open_requests": 0, "review_tickets": 0}
+            res = run_batch_orchestrator(input_jsonl, **kw)
+            after_open = _open_work(state_dir)
+            led = res["ledger"]
+            events = {
+                "new_cards": [k for k in led["completed"] if k not in before.get("completed", [])],
+                "new_errors": [e for e in led["isolated_errors"] if e not in before.get("isolated_errors", [])],
+                "open_requests": after_open["open_requests"],
+                "new_review_tickets": after_open["review_tickets"] - before_open["review_tickets"],
+                "status": res["status"],
+            }
+            if (events["new_cards"] or events["new_errors"] or events["open_requests"]
+                    or events["new_review_tickets"] > 0 or res["status"] in ("COMPLETED", "BUDGET_EXHAUSTED")):
+                return dict(events, wake=True, summary_path=res.get("summary_path"))
+            last_snap = _watch_snapshot(state_dir, qdir)
+        if time.monotonic() >= deadline:
+            return {"wake": False, "status": "TIMEOUT"}
+        time.sleep(interval)
+
+
+def _run_batch_orchestrator(
     input_jsonl: Path,
     *,
     state_dir: Path,
@@ -1404,11 +1477,30 @@ def main(argv: list[str] | None = None) -> int:
     pw.add_argument("--sim-spec", type=Path)
     pw.add_argument("--live-driver", type=Path)
 
+    pwt = sub.add_parser("watch", help="编排窗唯一的零 token 等待：回执/本 state 审稿变化才重跑 run-batch，有新请求/新审单/交卡/异常/预算耗尽才返回")
+    pwt.add_argument("input", type=Path)
+    pwt.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
+    pwt.add_argument("--queue-dir", type=Path)
+    pwt.add_argument("--work-root", type=Path, default=ROOT)
+    pwt.add_argument("--max-active", type=int, default=4)
+    pwt.add_argument("--batch-budget-gpuh", type=float, default=48.0)
+    pwt.add_argument("--backend", choices=("live", "sim"), default="live")
+    pwt.add_argument("--live-driver", type=Path)
+    pwt.add_argument("--interval", type=float, default=60.0)
+    pwt.add_argument("--timeout", type=float, default=14400.0)
+
     pn = sub.add_parser("next-actions", help="导出当前待执行阶段的单题隔离 self 子代理简报（Model=inherit，防单窗多题上下文滚雪球）")
     pn.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     pn.add_argument("--queue-dir", type=Path)
 
     args = p.parse_args(raw_argv)
+
+    if args.cmd == "watch":
+        out = watch_batch(args.input, state_dir=args.state, queue_dir=args.queue_dir, work_root=args.work_root,
+                          max_active=args.max_active, batch_budget_gpuh=args.batch_budget_gpuh, backend=args.backend,
+                          live_driver=args.live_driver, interval=args.interval, timeout=args.timeout)
+        print(json.dumps(out, ensure_ascii=False))
+        return 0 if out.get("wake") else 3
 
     if args.cmd == "next-actions":
         print(json.dumps(emit_next_actions(args.state, args.queue_dir), ensure_ascii=False, indent=2))

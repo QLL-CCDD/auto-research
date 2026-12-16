@@ -17,6 +17,7 @@ python -X utf8 scripts/research_consumer.py survey ideas.jsonl --out-md _scratch
 python -X utf8 scripts/research_consumer.py audit-incoming experiments/some_dir raw.log --out-md _scratch/batch/AUDIT.md
 python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch --max-active 4 --batch-budget-gpuh 36
 python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch
+python -X utf8 scripts/research_consumer.py watch pool.jsonl --state _scratch/batch --max-active 4 --batch-budget-gpuh 36   # 编排窗的零 token 等待
 python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batch --ideas CAND-01,CAND-02 --scope draft
 
 # 省 Token 配套入口（0-Token API 速查 / 3D 探针底座 / 单命令远端派单 / 紧凑巡检）
@@ -55,6 +56,14 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 ~~~
 
 队列中 HASH 取自该阶段 `evidence_version`。同一角色同一版本重试不加单。重审需新版本，同题同角色旧单标记 SUPERSEDED，迟到回复返回 3。无版本的历史待审记录需核实后重新按版本登记。损坏返回 4，停写保留原件。核对 `review_queue.backup.json` 和最近回执后以 `--restore-reviews` 恢复，健康队列禁止回滚。备份与主件之间若发生崩溃，须先核对最后一单。
+
+## 窗口分工与唤醒
+
+- **编排窗**（原 idea 调研管理）：每个 `--state` 只有一个。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions` → 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。候选池低水位时由编排窗补题，不再给长期调研窗口写提示词。
+- **初审 hub**（原审查窗口，`early_auditor_id.txt`）：每题一张票，读 `evidence.json` 并沿 source 复核关键证据、同预算强基线和剩余预算，给 PASS/HOLD/STOP 后按 `--evidence-version` 结单。
+- **总控 hub**（原主力主攻总控，`lead_controller_id.txt`）：Tier-2 之后审 `evidence_result.json`、原始文件和反例，先写 `checks.json` 再结单。WRITE_CANDIDATE 不自动写；用户授权后可派新上下文写稿，最终复核不让撰稿者自审。
+- **仓库总管**：唯一 30 分钟 `--full-patrol --compact` 与台账、合并；不跑 `next-actions`，不并发跑同一 state 的 `run-batch`（`run-batch` 对同一 state 加锁排队）。
+- **管线维护**：代码改动只走 PR，锁定 SHA 做离线回归后再合入。
 
 ## 三个工作请求与两道审稿
 
