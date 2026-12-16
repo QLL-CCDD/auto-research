@@ -799,6 +799,93 @@ class Tests(unittest.TestCase):
             consumer.watch_batch(pool, **dict(kw, state_dir=self.tmp / "ro"))
         self.assertFalse((self.tmp / "ro").exists())
 
+    def test_generic_runtime_host_and_hub_hosts(self):
+        """A runtime without subagents or send_message (e.g. a GPT CLI) runs a batch end to end via hosts."""
+        from scripts import research_consumer as consumer
+        d = self.tmp / "gpt"
+        d.mkdir()
+        q, st, w = d / "q", d / "s", d / "w"
+        q.mkdir()
+        (q / "early_auditor_id.txt").write_text("gpt-auditor\n", encoding="utf-8")
+        (q / "lead_controller_id.txt").write_text("gpt-controller\n", encoding="utf-8")
+        pool = d / "pool.jsonl"
+        pool.write_text(json.dumps(dict(id="G-01", version="v1", topic="alpha contact delay")) + "\n" +
+                        json.dumps(dict(id="G-02", version="v1", topic="beta grasp slip")) + "\n")
+        spec = d / "spec.json"
+        store(spec, {"ideas": {"G-02": {"covered": True}}})
+        agent = d / "agent.py"
+        agent.write_text(
+            "import json,os,sys\n"
+            f"sys.path.insert(0, {str(self.real_root)!r})\n"
+            "from scripts import research_consumer as c\n"
+            "req=json.load(open(sys.argv[1],encoding='utf-8'))\n"
+            "spec=json.load(open(os.environ['FAKE_SPEC'],encoding='utf-8'))['ideas'].get(req['item']['id'],{})\n"
+            "out=c._build_sim_stage_artifacts_and_receipt(req['action'],req['item'],spec,__import__('pathlib').Path(os.environ['FAKE_WORK']))\n"
+            "c.atomic_write_json(__import__('pathlib').Path(sys.argv[2]),dict(out,key=req['key']))\n", encoding="utf-8")
+        hub = d / "hub.py"
+        hub.write_text(
+            "import json,sys,pathlib\n"
+            f"sys.path.insert(0, {str(self.real_root)!r})\n"
+            "from scripts import research_consumer as c\n"
+            "t=json.load(open(sys.argv[1],encoding='utf-8'))\n"
+            "if t['role']=='controller':\n"
+            "  work=json.load(open(pathlib.Path(t['state_dir'])/'work.json',encoding='utf-8'))\n"
+            "  ck=c._build_sim_stage_artifacts_and_receipt('checks',work,{},pathlib.Path('.'))\n"
+            "  c.atomic_write_json(pathlib.Path(t['state_dir'])/'checks.json',dict(ck,evidence_version=t['evidence_version'],reviewer=t['reviewer']))\n"
+            "c.atomic_write_json(pathlib.Path(t['verdict_path']),{'verdict':'PASS','report':'r.md'})\n", encoding="utf-8")
+        env = {**os.environ, "FAKE_SPEC": str(spec), "FAKE_WORK": str(w), "AUTO_RESEARCH_QUEUE_DIR": str(q)}
+        env.pop("AUTO_RESEARCH_MODE", None)
+        cli = [sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py")]
+        hubs = [subprocess.Popen(cli + ["hub-host", "--role", r, "--queue-dir", str(q), "--interval", "0.2", "--timeout", "40",
+                                        "--agent-cmd", f"{sys.executable} {hub} {{ticket}}"], env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for r in ("auditor", "controller")]
+        host = subprocess.run(cli + ["host", str(pool), "--state", str(st), "--queue-dir", str(q), "--work-root", str(w),
+                                     "--max-agents", "1", "--interval", "0.2", "--timeout", "40",
+                                     "--agent-cmd", f"{sys.executable} {agent} {{request}} {{receipt}}"],
+                              env=env, capture_output=True, text=True)
+        for h in hubs:
+            h.kill()
+            h.communicate()
+        self.assertEqual(host.returncode, 0, host.stdout + host.stderr)
+        out = json.loads(host.stdout.strip().splitlines()[-1])
+        self.assertEqual(out["status"], "COMPLETED")
+        self.assertEqual(out["needs_reconcile"], [])
+        cards = {k: json.loads((st / k / "v1/card.json").read_text())["decision"] for k in ("G-01", "G-02")}
+        self.assertEqual(cards, {"G-01": "WRITE_CANDIDATE", "G-02": "STOP"})
+        # One agent per request, never twice.
+        self.assertEqual(sorted(out["started"]), ["G-01@v1:confirm", "G-01@v1:probe", "G-01@v1:scope", "G-02@v1:scope"])
+        # A second host on the same state is refused at once.
+        with self.assertRaisesRegex(RuntimeError, "another host"):
+            with consumer._HostLock(st / "orchestrator.host"):
+                with consumer._HostLock(st / "orchestrator.host"):
+                    pass
+
+    def test_hub_host_backoff_and_wait_reviews(self):
+        from scripts import research_consumer as consumer
+        q = self.tmp / "hq"
+        q.mkdir()
+        (q / "early_auditor_id.txt").write_text("gpt-auditor\n", encoding="utf-8")
+        cli = [sys.executable, "-X", "utf8", str(self.real_root / "scripts/offline_queue/wait_job_done.py")]
+        env = {**os.environ, "AUTO_RESEARCH_QUEUE_DIR": str(q), "AUTO_RESEARCH_MODE": "explore"}
+        r = subprocess.run(cli + ["--wait-reviews", "--role", "auditor", "--timeout", "0.1"], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 3)
+        for iid in ("BAD", "GOOD"):
+            subprocess.run(cli + ["--enqueue-review", iid, "--role", "auditor", "--evidence-version", "v" + iid, "--dir", str(q)],
+                           env=env, capture_output=True, text=True, check=True)
+        r = subprocess.run(cli + ["--wait-reviews", "--role", "auditor", "--timeout", "1"], env=env, capture_output=True, text=True)
+        self.assertEqual((r.returncode, len(r.stdout.strip().splitlines())), (0, 2))
+        hub = self.tmp / "hub_bad.py"
+        hub.write_text("import json,sys,pathlib\nt=json.load(open(sys.argv[1]))\n"
+                       "if t['idea_id']=='GOOD': pathlib.Path(t['verdict_path']).write_text(json.dumps({'verdict':'HOLD','report':'x'}))\n")
+        out = consumer.run_hub_host("auditor", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        res = {h["idea_id"]: h["resolved"] for h in out["handled"]}
+        self.assertEqual(res, {"BAD": False, "GOOD": True})  # a bad ticket does not block the next one
+        again = consumer.run_hub_host("auditor", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        self.assertEqual(again["handled"], [])  # BAD is cooling down (60 s), not re-woken at once
+        (q / "review_queue.json").write_text("{")
+        r = subprocess.run(cli + ["--wait-reviews", "--role", "auditor", "--timeout", "1"], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 4)
+
     def test_scope_request_carries_real_tombstones(self):
         # The real ledger (85 L0 ideas) feeds the scope agent the closest causes of death, at 0 tokens.
         with patch.object(batch, "ROOT", self.real_root):

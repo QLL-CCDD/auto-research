@@ -724,6 +724,71 @@ def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_d
         return 4
 
 
+def _ticket_key(rec) -> str:
+    return f"{rec['idea_id']}|{rec['role']}|{rec['version']}"
+
+
+def pending_reviews(role: str, *, now: float | None = None) -> list:
+    """This role's PENDING tickets not handed out yet (or whose retry cool-down has passed). Read-only."""
+    data = _read_reviews(REVIEW_QUEUE_FILE) if REVIEW_QUEUE_FILE.exists() else {"items": []}
+    seen_p = STATE_DIR / f"seen_reviews_{role}.json"
+    try:
+        seen = json.loads(seen_p.read_text(encoding="utf-8")) if seen_p.is_file() else {}
+    except (OSError, ValueError):
+        seen = {}
+    now = time.time() if now is None else now
+    out = []
+    for rec in data["items"]:
+        if rec["status"] != "PENDING" or rec["role"] != role:
+            continue
+        mark = seen.get(_ticket_key(rec), 0)
+        if float(mark.get("next", 0) if isinstance(mark, dict) else mark) > now:
+            continue
+        out.append(dict(idea_id=rec["idea_id"], role=rec["role"], evidence_version=rec["version"],
+                        evidence_path=str(Path(rec.get("exp_dir") or ".") / (rec.get("note") or "evidence.json")),
+                        state_dir=rec.get("exp_dir", ""), submitted_at=rec.get("submitted_at", "")))
+    return out
+
+
+def mark_review_seen(rec: dict, retry_after: float, error: str = "") -> int:
+    """Hand-out record for one ticket (written by the hub host, never by the read-only wait):
+    not offered again before retry_after (epoch seconds). Returns the attempt count so far."""
+    seen_p = STATE_DIR / f"seen_reviews_{rec['role']}.json"
+    with _state_lock(seen_p):
+        try:
+            seen = json.loads(seen_p.read_text(encoding="utf-8")) if seen_p.is_file() else {}
+        except (OSError, ValueError):
+            seen = {}
+        key = f"{rec['idea_id']}|{rec['role']}|{rec['evidence_version']}"
+        old = seen.get(key) if isinstance(seen.get(key), dict) else {}
+        attempts = int(old.get("attempts", 0)) + (1 if error else 0)
+        seen[key] = {"next": retry_after, "attempts": attempts, "error": error[:300]}
+        _atomic_write_json(seen_p, seen)
+        return attempts
+
+
+def wait_reviews(role: str, timeout: float = 14400.0, interval: float = 30.0) -> int:
+    """Zero-token blocking wait for a hub of any runtime. rc 0: tickets printed as JSON lines; 3: timeout; 4: queue unreadable."""
+    if role not in ("auditor", "controller"):
+        print("--wait-reviews needs --role auditor|controller", file=sys.stderr)
+        return 2
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            tickets = pending_reviews(role)
+        except (OSError, ValueError) as exc:
+            print(f"REVIEW_QUEUE_BLOCKED {exc} (preserved, verify backup before --restore-reviews)", file=sys.stderr)
+            return 4
+        if tickets:
+            for t in tickets:
+                print(json.dumps(t, ensure_ascii=False))
+            return 0
+        if time.monotonic() >= deadline:
+            print("WAIT_REVIEWS_TIMEOUT", role)
+            return 3
+        time.sleep(interval)
+
+
 def inspect_undelivered_cli(cid: str) -> int:
     brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
     info = _scan_undelivered_for_cid(brain_dir, cid.strip(), time.time())
@@ -1112,6 +1177,8 @@ def main() -> int:
     p.add_argument("--enqueue-review", default="", help="持久化登记待初审/待总控交接课题 ID（防审查/总控窗口掉线丢单）")
     p.add_argument("--resolve-review", default="", help="初审官或总控结单销账课题 ID")
     p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
+    p.add_argument("--wait-reviews", action="store_true", help="零 token 阻塞等待本角色新待审单（任意运行时的 hub 通用），配合 --role/--timeout")
+    p.add_argument("--timeout", type=float, default=14400.0, help="配合 --wait-reviews 的最长等待秒数")
     p.add_argument("--evidence-version", default="", help="Immutable evidence version for enqueue/resolve")
     p.add_argument("--restore-reviews", action="store_true", help="Restore a verified snapshot only if missing/corrupt")
     p.add_argument("--role", default="all", help="配合 --enqueue-review/--resolve-review/--list-reviews 指定 auditor|controller|all")
@@ -1159,6 +1226,9 @@ def main() -> int:
 
     if args.list_reviews:
         return manage_review_queue("list", role=args.role, show_all=bool(args.all))
+
+    if getattr(args, "wait_reviews", False):
+        return wait_reviews(args.role, timeout=args.timeout)
 
     if args.full_patrol:
         return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh), compact=bool(args.compact))

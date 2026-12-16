@@ -30,4 +30,4 @@
 3. **刀 ③ 四表 CLI + 墓碑查询 + Git 安全**：建实验目录当天必跑 `ledger_cli.py register`（查活题 `status --active`、**查死题墓碑 `lessons`**、解封 `update --unseal`、止损 `stop`，保 `unregistered_dirs=0`）；**禁直读/手改 120KB 四大台账**；共享树查态用 `git status -uno`，**禁 `git add -A / git stash / git reset --hard / git checkout -- .`**，仅 `git add -- <files>`。
 4. **刀 ④ 禁重写/禁整读大源码 + 3D 探针底座**：已存 `>5 KB` 文件**禁 `write_file(Overwrite=true)`，必用 `edit_file`**；查函数签名与 Schema 跑 `tier1_harness.py --api`（**禁 `read_file` 整读 `>30KB` 工具源码**）；`>15 KB` 实验必 `import tier1_harness`；读 `>15 KB` JSON 用 `--summarize <path>`。
 5. **刀 ⑤ 0-Token 预取组装**：查重跑 `batch_novelty_fetch.py` 产 `digest.md` 并用 `--build-audit-log -` 落盘，禁手写文献 JSON 脚本，查重子代理禁降级。
-6. **刀 ⑥ 禁广播/空回执、积压逐单即时回复 + 同回合并行**：规则变更静默写 `AGENTS.md`（非抢修**禁群发 `send_message`**），收单向通知直接执行**禁回“收到”**；**审查/总控遇多单积压严禁攒批等全完，必须处理完 1 单当回合立即 `send_message` 回复 1 单 + `--resolve-review` 防阻塞**；无依赖多工具同回合并行。
+6. **刀 ⑥ 禁广播/空回执、积压逐单即时回复 + 同回合并行**：规则变更静默写 `AGENTS.md`（非抢修**禁群发 `send_message`**），收单向通知直接执行**禁回“收到”**；**审查/总控遇多单积压严禁攒批等全完，必须处理完 1 单当回合立即 `send_message` 回复 1 单 + `--resolve-review` 防阻塞**（`hub-host` 以结单为回执）；无依赖多工具同回合并行。

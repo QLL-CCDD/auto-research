@@ -785,6 +785,13 @@ def watch_batch(input_jsonl: Path, *, interval: float = 60.0, timeout: float = 1
     qdir = ((Path(qd).resolve() if qd else state_dir) / "_sim_queue") if backend == "sim" else \
         (Path(qd).resolve() if qd else queue.STATE_DIR.resolve())
     _guard_research_entry()
+    state_dir.mkdir(parents=True, exist_ok=True)
+    with _HostLock(state_dir / "orchestrator.host"):
+        return _watch_loop(input_jsonl, qdir, interval, timeout, **kw)
+
+
+def _watch_loop(input_jsonl: Path, qdir: Path, interval: float, timeout: float, **kw: Any) -> dict[str, Any]:
+    state_dir = Path(kw["state_dir"]).resolve()
     deadline = time.monotonic() + timeout
     last_snap = None
     while True:
@@ -1446,6 +1453,250 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None, subagent_m
 
 
 # ---------------------------------------------------------------------------
+# Runtime-neutral execution: generic actions, executor host and hub host
+# (any CLI agent: the command template decides the runtime and the model)
+# ---------------------------------------------------------------------------
+STAGE_NEEDS = {
+    "scope": ["web_search", "two_independent_searchers"],
+    "probe": ["gpu_dispatch"],
+    "confirm": ["gpu_dispatch"],
+    "outline": ["write_authorized"], "draft": ["write_authorized"], "revise": ["write_authorized"],
+}
+GENERIC_NOTE = (
+    "\n- 运行时说明：两路查重必须互不共享上下文。没有子代理工具时，用环境变量 AUTO_RESEARCH_AGENT_CMD "
+    "里的同一命令另起两个独立进程分别检索，再合并。\n"
+)
+
+
+def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limit: int | None = None,
+                         stages: tuple[str, ...] = ("confirm", "probe", "scope"),
+                         claimer: str = "generic") -> dict[str, Any]:
+    """Like next-actions but with no runtime-specific fields: stage, key, paths, brief and what the stage needs.
+    Claims at most `limit` requests (confirm first, then probe, then scope), under the same lock as next-actions
+    and the driver path; never hands one request out twice. Writing requests are not included unless listed."""
+    _guard_research_entry()
+    state_dir = state_dir.resolve()
+    qdir = (queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve())
+    briefs_dir = state_dir / "subagent_briefs"
+    briefs_dir.mkdir(parents=True, exist_ok=True)
+    order = {st: i for i, st in enumerate(stages)}
+    candidates = sorted((c for c in claimable_requests(state_dir) if c[2] in order), key=lambda c: order[c[2]])
+    actions: list[dict[str, Any]] = []
+    for idir, vdir, stage, req_p, rec_p, claim_p in candidates:
+        if limit is not None and len(actions) >= limit:
+            break
+        with queue._state_lock(vdir / f"{stage}.claim"):
+            if rec_p.is_file() or claim_p.is_file():
+                continue
+            req_obj = json.loads(req_p.read_text(encoding="utf-8"))
+            atomic_write_json(claim_p, {"key": req_obj.get("key"), "stage": stage, "status": "DISPATCHED",
+                                        "claimer": claimer,
+                                        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        brief_md = briefs_dir / f"{idir.name}_{vdir.name}_{stage}.md"
+        atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
+            iid=idir.name, ver=vdir.name, stage=stage, req=req_p, rec=rec_p, key=req_obj.get("key")) + GENERIC_NOTE)
+        actions.append({"type": "STAGE", "id": idir.name, "version": vdir.name, "stage": stage,
+                        "key": req_obj.get("key"), "needs": STAGE_NEEDS.get(stage, []),
+                        "request_path": str(req_p), "receipt_path": str(rec_p), "brief_path": str(brief_md),
+                        "claim_path": str(claim_p)})
+    return {"count": len(actions), "actions": actions, "queue_dir": str(qdir)}
+
+
+def _agent_argv(template: str, **fields: str) -> list[str]:
+    """Split first, substitute after: a path with spaces stays one argument; never goes through a shell."""
+    import shlex
+    return [part.format(**fields) for part in shlex.split(template, posix=(os.name != "nt"))]
+
+
+class _HostLock:
+    """Non-blocking OS lock on its own file: one host per state, one hub host per queue+role.
+    A second process fails at once instead of waiting."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.fp = None
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fp = open(self.path, "a+b")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.fp.seek(0)
+                msvcrt.locking(self.fp.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.fp.close()
+            raise RuntimeError(f"another host already owns {self.path}")
+        return self
+
+    def __exit__(self, *_):
+        self.fp.close()
+
+
+def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval: float = 60.0,
+             timeout: float = 14400.0, agent_timeout: float = 6 * 3600.0, **kw: Any) -> dict[str, Any]:
+    """Executor host for runtimes without subagent tools (e.g. a GPT command line), zero model tokens itself.
+    Each pass: one run-batch, reap finished agents, claim up to the free agent slots (confirm > probe > scope) and
+    start one agent per request ({brief}/{request}/{receipt}; the brief also on stdin). Sleeps only when nothing
+    changed. An agent that exits without a receipt does NOT free its slot or budget: the claim becomes
+    NEEDS_RECONCILE (reported once) until a person checks remote jobs and deletes the claim. Claims RUNNING from a
+    previous host are only reported, never re-run or killed."""
+    _guard_research_entry()
+    state_dir = Path(kw["state_dir"]).resolve()
+    qd = kw.get("queue_dir")
+    qdir = Path(qd).resolve() if qd else queue.STATE_DIR.resolve()
+    logs = state_dir / "agent_logs"
+    with _HostLock(state_dir / "orchestrator.host"):
+        logs.mkdir(parents=True, exist_ok=True)
+        stale = [str(c) for c in state_dir.glob("*/*/*.claim.json")
+                 if json.loads(c.read_text(encoding="utf-8")).get("status") in ("RUNNING", "DISPATCHED")
+                 and not c.with_name(c.name.replace(".claim.json", ".json")).exists()]
+        running: dict[str, tuple[Any, dict[str, Any], float]] = {}
+        reconcile: list[dict[str, Any]] = []
+        started: list[str] = []
+        deadline = time.monotonic() + timeout
+        env = {**os.environ, "AUTO_RESEARCH_MODE": "explore", "AUTO_RESEARCH_QUEUE_DIR": str(qdir),
+               "AUTO_RESEARCH_AGENT_CMD": agent_cmd}
+        while True:
+            changed = False
+            for cp, (proc, act, t0) in list(running.items()):
+                rc = proc.poll()
+                if rc is None and time.monotonic() - t0 < agent_timeout:
+                    continue
+                if rc is None:
+                    proc.kill()
+                    rc = -9
+                del running[cp]
+                changed = True
+                if not Path(act["receipt_path"]).is_file():
+                    atomic_write_json(Path(cp), {"key": act["key"], "stage": act["stage"], "status": "NEEDS_RECONCILE",
+                                                 "exit_code": rc, "agent_pid": proc.pid,
+                                                 "note": "agent exited without receipt; check remote jobs, then delete this claim to retry"})
+                    reconcile.append({"id": act["id"], "stage": act["stage"], "exit_code": rc})
+            res = run_batch_orchestrator(input_jsonl, **kw)
+            free = max_agents - len(running)
+            if free > 0:
+                for act in emit_generic_actions(state_dir, qdir, limit=free, claimer="host")["actions"]:
+                    brief = Path(act["brief_path"]).read_text(encoding="utf-8")
+                    log = open(logs / f"{act['id']}_{act['version']}_{act['stage']}.log", "a", encoding="utf-8")
+                    proc = subprocess.Popen(
+                        _agent_argv(agent_cmd, brief=act["brief_path"], request=act["request_path"],
+                                    receipt=act["receipt_path"]),
+                        stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env)
+                    try:
+                        proc.stdin.write(brief)
+                        proc.stdin.close()
+                    except OSError:
+                        pass
+                    atomic_write_json(Path(act["claim_path"]), {"key": act["key"], "stage": act["stage"],
+                                                                "status": "RUNNING", "claimer": "host",
+                                                                "host_pid": os.getpid(), "agent_pid": proc.pid})
+                    running[act["claim_path"]] = (proc, act, time.monotonic())
+                    started.append(f"{act['id']}@{act['version']}:{act['stage']}")
+                    changed = True
+            done = res.get("status") in ("COMPLETED", "BUDGET_EXHAUSTED")
+            if (done and not running) or time.monotonic() >= deadline:
+                return {"status": res.get("status") if done else "TIMEOUT", "started": started,
+                        "needs_reconcile": reconcile, "running": [a["key"] for _, a, _ in running.values()],
+                        "stale_claims": stale, "summary_path": res.get("summary_path")}
+            if not changed:
+                time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+
+
+HUB_BRIEF = {
+    "auditor": (
+        "# 初审单 {idea_id} · {evidence_version}\n"
+        "- 证据：`{evidence_path}`（确认前证据包）。沿 source 复核原始数据、同预算强基线、探针与 Tier-1、剩余预算，不读执行者自述\n"
+        "- 只交文件，不要自己结单：把 {{\"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} "
+        "无 BOM 写到 `{verdict_path}`。宿主核对后统一结单\n"
+        "- 不写代码，不跑实验，不写论文\n"),
+    "controller": (
+        "# 总控单 {idea_id} · {evidence_version}\n"
+        "- 证据：`{evidence_path}`（含 Tier-2 实际结果）。核对原始文件、清单数值、最强反例和最差切片\n"
+        "- PASS 时先原子写 `{state_dir}/checks.json`：independent/fair/replayed/novel/holdout（true/false）、objection、report，"
+        "evidence_version=`{evidence_version}`，reviewer=`{reviewer}`；有效反例写 refuted=true，只剩一个疑点写 one_test\n"
+        "- 再把 {{\"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} 无 BOM 写到 `{verdict_path}`。"
+        "不要自己结单，宿主核对后统一结单。WRITE_CANDIDATE 不自动写\n"),
+}
+HUB_BACKOFF = (60.0, 300.0)  # after the 1st and 2nd failed attempt; the 3rd stops automatic retries
+
+
+def run_hub_host(role: str, *, agent_cmd: str, queue_dir: Path | None = None, interval: float = 30.0,
+                 timeout: float = 14400.0, agent_timeout: float = 3 * 3600.0, once: bool = False,
+                 backoff: tuple[float, ...] = HUB_BACKOFF) -> dict[str, Any]:
+    """Hub host for runtimes without send_message. The agent only writes a verdict file (and checks.json for a
+    controller PASS); the host validates and resolves the ticket itself, so the agent never edits the queue.
+    Failed tickets back off 60 s, then 300 s, then stop retrying with one alert; other tickets go on, and a new
+    evidence version is reviewed at once. Exactly one runtime may serve a role."""
+    if role not in HUB_BRIEF:
+        raise ValueError("role must be auditor or controller")
+    qdir = queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve()
+    handled: list[dict[str, Any]] = []
+    alerts: list[str] = []
+    with _patch_attr(queue, "STATE_DIR", qdir), _patch_attr(queue, "REVIEW_QUEUE_FILE", qdir / "review_queue.json"), \
+            _HostLock(qdir / f"hub_{role}.host"):
+        reviewer = _read_hub_uuid(qdir, role)
+        if not reviewer:
+            raise ValueError(f"{batch.HUB_FILES[role]} is not set: register this hub's identity first")
+        briefs = qdir / "hub_briefs"
+        briefs.mkdir(parents=True, exist_ok=True)
+        deadline = time.monotonic() + timeout
+        env = {**os.environ, "AUTO_RESEARCH_MODE": "explore", "AUTO_RESEARCH_QUEUE_DIR": str(qdir)}
+        while True:
+            try:
+                tickets = queue.pending_reviews(role)
+            except (OSError, ValueError) as exc:
+                return {"role": role, "handled": handled, "alerts": alerts + [f"queue unreadable: {exc}"], "rc": 4}
+            for t in tickets:
+                stem = f"{role}_{t['idea_id']}_{t['evidence_version']}"
+                brief_p, verdict_p = briefs / f"{stem}.md", briefs / f"{stem}.verdict.json"
+                verdict_p.unlink(missing_ok=True)
+                queue.mark_review_seen(t, time.time() + agent_timeout)  # in progress: not offered again meanwhile
+                atomic_write_text(brief_p, HUB_BRIEF[role].format(reviewer=reviewer, verdict_path=verdict_p, **t))
+                ticket_p = briefs / f"{stem}.ticket.json"
+                atomic_write_json(ticket_p, dict(t, reviewer=reviewer, verdict_path=str(verdict_p)))
+                try:
+                    rc = subprocess.run(_agent_argv(agent_cmd, brief=str(brief_p), ticket=str(ticket_p),
+                                                    verdict=str(verdict_p)),
+                                        input=brief_p.read_text(encoding="utf-8"), text=True, encoding="utf-8",
+                                        env=env, timeout=agent_timeout, capture_output=True).returncode
+                except subprocess.TimeoutExpired:
+                    rc = -9
+                error = ""
+                try:
+                    v = json.loads(verdict_p.read_text(encoding="utf-8"))
+                    verdict = v.get("verdict")
+                    if verdict not in ("PASS", "HOLD", "STOP"):
+                        raise ValueError(f"verdict must be PASS/HOLD/STOP, got {verdict!r}")
+                    if role == "controller" and verdict == "PASS":
+                        ck = json.loads((Path(t["state_dir"]) / "checks.json").read_text(encoding="utf-8"))
+                        if ck.get("evidence_version") != t["evidence_version"] or ck.get("reviewer") != reviewer:
+                            raise ValueError("checks.json does not match this ticket or reviewer")
+                    with redirect_stdout(io.StringIO()):
+                        res_rc = queue.manage_review_queue("resolve", t["idea_id"], role, version=t["evidence_version"],
+                                                           verdict=verdict, note=str(v.get("report") or verdict_p))
+                    if res_rc not in (0, 3):
+                        raise ValueError(f"resolve failed rc={res_rc}")
+                except (OSError, ValueError) as exc:
+                    error = f"agent rc={rc}: {exc}"
+                if error:
+                    prior = queue.mark_review_seen(t, 0, error)
+                    wait = backoff[prior - 1] if prior - 1 < len(backoff) else float("inf")
+                    queue.mark_review_seen(t, time.time() + wait if wait != float("inf") else 4102444800.0)
+                    if wait == float("inf"):
+                        alerts.append(f"{t['idea_id']} {role} {t['evidence_version'][:12]}: stopped after {prior} failures ({error})")
+                handled.append({"idea_id": t["idea_id"], "evidence_version": t["evidence_version"],
+                                "agent_rc": rc, "resolved": not error, "error": error})
+            if once or time.monotonic() >= deadline:
+                return {"role": role, "handled": handled, "alerts": alerts, "rc": 0}
+            if not tickets:
+                time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+
+
+# ---------------------------------------------------------------------------
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
 def main(argv: list[str] | None = None) -> int:
@@ -1501,8 +1752,30 @@ def main(argv: list[str] | None = None) -> int:
     pwt.add_argument("--interval", type=float, default=60.0)
     pwt.add_argument("--timeout", type=float, default=14400.0)
 
+    ph = sub.add_parser("host", help="无子代理工具的运行时（如 GPT 命令行）用：零 token 推进批次，按命令模板为每个请求起一个 agent 进程")
+    ph.add_argument("input", type=Path)
+    ph.add_argument("--agent-cmd", required=True, help="命令模板，可用 {brief}/{request}/{receipt}；简报同时经 stdin 传入")
+    ph.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
+    ph.add_argument("--queue-dir", type=Path)
+    ph.add_argument("--work-root", type=Path, default=ROOT)
+    ph.add_argument("--max-active", type=int, default=4)
+    ph.add_argument("--max-agents", type=int, default=2)
+    ph.add_argument("--batch-budget-gpuh", type=float, default=48.0)
+    ph.add_argument("--interval", type=float, default=60.0)
+    ph.add_argument("--timeout", type=float, default=14400.0)
+
+    phh = sub.add_parser("hub-host", help="无 send_message 的运行时当初审/总控：零 token 等本角色新单，每单起一个 agent 进程")
+    phh.add_argument("--role", required=True, choices=("auditor", "controller"))
+    phh.add_argument("--agent-cmd", required=True, help="命令模板，可用 {brief}/{ticket}/{verdict}；单据简报同时经 stdin 传入")
+    phh.add_argument("--queue-dir", type=Path)
+    phh.add_argument("--interval", type=float, default=30.0)
+    phh.add_argument("--timeout", type=float, default=14400.0)
+    phh.add_argument("--once", action="store_true")
+
     pn = sub.add_parser("next-actions", help="导出当前待执行阶段的单题隔离 self 子代理简报（防单窗多题上下文滚雪球）")
     pn.add_argument("--subagent-model", default="inherit", help="执行子代理档位，由编排窗统一指定（默认继承编排窗）；不影响初审/总控与查重两路检索")
+    pn.add_argument("--format", choices=("antigravity", "generic"), default="antigravity",
+                    help="generic：不含运行时专有字段，给任意运行时的适配器使用")
     pn.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     pn.add_argument("--queue-dir", type=Path)
 
@@ -1516,7 +1789,22 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if out.get("wake") else 3
 
     if args.cmd == "next-actions":
-        print(json.dumps(emit_next_actions(args.state, args.queue_dir, args.subagent_model), ensure_ascii=False, indent=2))
+        out = (emit_generic_actions(args.state, args.queue_dir) if args.format == "generic"
+               else emit_next_actions(args.state, args.queue_dir, args.subagent_model))
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "host":
+        out = run_host(args.input, agent_cmd=args.agent_cmd, max_agents=args.max_agents, interval=args.interval,
+                       timeout=args.timeout, state_dir=args.state, queue_dir=args.queue_dir, work_root=args.work_root,
+                       max_active=args.max_active, batch_budget_gpuh=args.batch_budget_gpuh)
+        print(json.dumps(out, ensure_ascii=False))
+        return 0 if out["status"] in ("COMPLETED", "BUDGET_EXHAUSTED") else 3
+
+    if args.cmd == "hub-host":
+        out = run_hub_host(args.role, agent_cmd=args.agent_cmd, queue_dir=args.queue_dir, interval=args.interval,
+                           timeout=args.timeout, once=args.once)
+        print(json.dumps(out, ensure_ascii=False))
         return 0
 
     if args.cmd == "survey":

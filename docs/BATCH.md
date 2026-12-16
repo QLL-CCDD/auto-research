@@ -65,6 +65,25 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 - **仓库总管**：唯一 30 分钟 `--full-patrol --compact` 与台账、合并；不跑 `next-actions`，不并发跑同一 state 的 `run-batch`（`run-batch` 对同一 state 加锁排队）。
 - **管线维护**：代码改动只走 PR，锁定 SHA 做离线回归后再合入。
 
+## 其他运行时（GPT 等命令行代理）
+
+没有子代理工具和 send_message 的运行时（例如本机的 GPT 命令行），用两个零 token 宿主接入，与 Antigravity 共用同一套文件请求、回执和审稿队列：
+
+~~~bash
+# 执行端：每个请求起一个 agent 进程；{brief}/{request}/{receipt} 在拆分参数后替换，不经 shell；简报同时从 stdin 传入
+python -X utf8 scripts/research_consumer.py host pool_gpt.jsonl --state _scratch/batch_gpt_<日期> --max-active 2 --max-agents 2 --batch-budget-gpuh <本运行时额度> --agent-cmd "<GPT 命令> {brief}"
+# 审稿端：等本角色新单，每单起一个 agent；agent 只写 {verdict}（controller PASS 另写 checks.json），由宿主校验后统一结单
+python -X utf8 scripts/research_consumer.py hub-host --role auditor --agent-cmd "<GPT 命令> {brief}"
+python -X utf8 scripts/offline_queue/wait_job_done.py --wait-reviews --role auditor   # 只读等待，rc 0 有单 / 3 超时 / 4 队列损坏
+~~~
+
+- 每个运行时用自己的 `--state`、自己的题号前缀（如 `G-`）和自己的 GPU 额度；同一道题不进两个 state。
+- 同一角色（初审或总控）只由一个运行时担任；担任方的 hub 身份写进对应 id 文件，宿主按它核对 `checks.json` 的 reviewer。
+- `host` 与 `watch` 对同一 state 互斥，同一队列同一角色只能有一个 `hub-host`，第二个进程立即报错退出。
+- agent 退出却没交回执：该请求的 claim 记为 `NEEDS_RECONCILE`，**不释放槽位和预算、不自动重派**；先核对远端作业（#10 的 `.pending`）再删 claim 重试。宿主重启时上一个宿主留下的 RUNNING claim 只报告，不重跑、不杀进程。
+- hub 失败的单依次冷却 60 s、300 s，第三次失败停止自动重试并告警一次；其他单照常处理，新证据版本立即可审。
+- Antigravity 的 hub 仍逐单 send_message 回复；`hub-host` 担任的 hub 以队列结单作为回执。
+
 ## 三个工作请求与两道审稿
 
 使用 `tests/test_research_pipeline.py` 中的 `fixture()`/`receipts()` 查看完整合成数据。只读审核可直接输入同结构，探索入口不导入已完成的实验字段。以下数值成本都用同一单位，默认 GPUh。
