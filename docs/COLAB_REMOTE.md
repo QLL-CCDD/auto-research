@@ -37,14 +37,15 @@
      4. 所有声明 `artifacts` 均存在（`.json` 无 BOM 且合法），且 `done_criteria` 指定文件包含全部非空 `require_keys`。
    - 仅当以上校验全部通过才返回 `0`，原子复制 `artifacts` 到 `<experiment_dir>/results/`，并将 `status.json`（及三份日志）保留在 `<experiment_dir>/results/colab_remote/<job_id>/status.json` 作为可追溯凭证。
 
-## 2. 四路算力池协同分流与 `G12` 同卡红线
+## 2. 路径 A 统一算力池接入（`run_remote_experiment.py` + 仓库总管巡检）与 `G12` 红线
 
-执行子代理可将本通道与本机现有三路算力**并列混用、按空闲分流**：
-1. **本机 SSH 直连 GPU 池**（`4090_first_use`、`qianlei-2`、`4090-A/C/D`）：`run_remote_experiment.py --node auto`（先看 `gpu-manager/client.py status`）。
-2. **`l40s-1` 48G 队列**：`run_remote_experiment.py --node l40s-1`（`pending >= 1` 时分流至其他通道）。
-3. **本机浏览器 CDP Colab**：`run_remote_experiment.py --node colab`（先看 `colab_exec.py status` 确认 `schedulable_idle=True`）。
-4. **远端 g1 Git 分支算力池（远端 Colab `T4/L4/A100` + `boden-4090d`）**：先跑 `colab_remote.py status` 查看远端 `in_flight` 队列；将实验脚本提交并推送到远端工作分支（保持工作树干净）后，调用 `colab_remote.py submit`（如 `--gpu boden-4090d` 或 `--gpu L4 --gpu-fallback A100,T4`），后台挂起 `wait`，完成后 `collect`。
-- **`G12` 硬红线**：**同一实验的全部对比臂必须在同一次 `job` 的同一物理 GPU 上一次跑完**（严禁把 `Ours` 派往 `boden-4090d` 而把基线派往 `T4` 或其他卡跨机拼表）；多路算力仅用于**不同课题**或**独立基准套件**之间的课题级并行。
+1. **统一单入口派单与 `--node auto` 自动分流**：
+   - `scripts/offline_queue/run_remote_experiment.py`（保持现有 `--node colab` 本机浏览器 CDP 路径完全不变）已原生支持 `--node boden-4090d`、`--node colab-g1`（及 `colab-l4` / `colab-a100` / `colab-t4`）。
+   - `--node auto` 自动按空闲优先级选卡：**① 本机 `:8765` 空闲 SSH 直连卡（5090/4090） → ② 本机空闲 CDP Colab（`colab`） → ③ 远端 8 卡 `boden-4090d`（`in_flight < 8`） → ④ 远端 Colab `colab-g1`（`in_flight < 12`）**。
+   - **多子代理共享树无污染快照（`--stage-exp`）**：通过 `run_remote_experiment.py`（或 `colab_remote.py submit --stage-exp`）派单时，使用临时 `GIT_INDEX_FILE` 基于远端主干**仅将当前 `<experiment_dir>/` 与 `experiments/common/` 打包为干净 40 位提交 `<source_sha>`** 推至 `colab-src/<job_id>`，完全不触碰本地 `HEAD`、`.git/index` 或共享树上其他课题的未入库文件，也不推 `main`；支持与直连节点一致的 `.pending` 超时续等与本地 `:8765` GPU 管理台 `start/finish` 登记。
+2. **仓库总管 30 分钟巡检自动纳管**：
+   - `scripts/offline_queue/wait_job_done.py --full-patrol [--compact]` 已并行查询 `colab_remote.py status`，在 `[2] COLAB & GPU POOL` 展示 `REMOTE_G1_POOL (boden-4090d + colab-g1)` 的 `in_flight` 与 `ready` 计数（`--compact` 心跳追加 `g1_inflight=<n>`）。
+3. **`G12` 硬红线**：**同一实验的全部对比臂必须在同一次 `job` 的同一物理 GPU 上一次跑完**（严禁跨 `boden-4090d`、Colab 与本机卡拆臂混拼结果或耗时）；多路算力仅用于**不同课题**或**独立基准套件**之间的并发分流。
 
 ## 3. 标准调用流程
 

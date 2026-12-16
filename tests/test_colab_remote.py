@@ -417,6 +417,109 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertEqual(rc_st2, 0)
         self.assertIn("in_flight=0 ready=1", out_st2)
 
+    def test_path_a_unified_runner_dirty_worktree_resume_and_auto_fallback(self) -> None:
+        import run_remote_experiment as runner
+
+        # Dirty unrelated directory + brand-new uncommitted script in target experiment_dir
+        unrelated = self.work / "experiments/other_parallel_idea"
+        unrelated.mkdir(parents=True)
+        (unrelated / "dirty_scratch.txt").write_text("unrelated work in progress", encoding="utf-8")
+
+        new_script = self.exp_dir / "run_uncommitted_probe.py"
+        new_script.write_text(
+            "import json, sys\n"
+            "with open(sys.argv[1], 'w', encoding='utf-8') as f:\n"
+            "    json.dump({'comparison': {'delta_pp': 9.2}}, f)\n",
+            encoding="utf-8",
+        )
+        out_local = self.exp_dir / "results" / "auto_boden.json"
+        pending_p = self.exp_dir / "results" / "auto_boden.json.pending"
+
+        argv = [
+            "run_remote_experiment.py",
+            "--dir", self.exp_rel,
+            "--script", "run_uncommitted_probe.py",
+            "--stage", "probe",
+            "--script-args", "{out}",
+            "--remote-json", "auto_boden.json",
+            "--local-json", str(out_local),
+            "--require-key", "comparison",
+            "--task", "AR27_boden_probe",
+            "--node", "auto",
+            "--interval", "1",
+            "--max-wait", "1",
+        ]
+
+        # Force _select_auto_node() to see no local SSH idle GPUs and no local CDP Colab -> falls back to boden-4090d
+        with (
+            patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
+            patch.object(runner, "REPO_ROOT", self.work),
+            patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+            patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
+            patch.object(runner, "_gpu_manager_call") as gm_mock,
+            patch("urllib.request.build_opener", side_effect=OSError("no local 8765")),
+            patch.object(cr.time, "sleep"),
+            patch.object(cr.time, "monotonic", side_effect=[0.0, 2.0]),
+        ):
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc1 = runner.main()
+
+        # 1) First call times out waiting (rc=3), preserving .pending and leaving local HEAD untouched
+        self.assertEqual(rc1, 3)
+        self.assertEqual(_git(self.work, "rev-parse", "HEAD"), self.source_sha)
+        self.assertTrue(pending_p.is_file())
+        p_state = json.loads(pending_p.read_text(encoding="utf-8"))
+        self.assertEqual(p_state["node"], "boden-4090d")
+        job_id = p_state["job"]
+        self.assertEqual(gm_mock.call_count, 1)
+        self.assertEqual(gm_mock.call_args.args[0][0], "start")
+
+        # Verify staged snapshot on remote contains our uncommitted script, NOT the unrelated dirty directory
+        job_tip = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{job_id}")
+        dispatched_job = json.loads(_git(self.bare, "show", f"{job_tip}:colab_bridge/jobs/{job_id}/job.json"))
+        staged_sha = dispatched_job["source_sha"]
+        self.assertEqual(dispatched_job["gpu"], "boden-4090d")
+        self.assertIn("run_uncommitted_probe.py", _git(self.bare, "ls-tree", "-r", "--name-only", staged_sha))
+        self.assertNotIn("other_parallel_idea", _git(self.bare, "ls-tree", "-r", "--name-only", staged_sha))
+
+        # 2) Simulate remote boden-4090d pushing colab-results/<job_id> for that staged_sha
+        prefix = f"colab_bridge/results/{job_id}"
+        expected_payload = {"comparison": {"delta_pp": 9.2, "gpu": "NVIDIA GeForce RTX 4090 D"}}
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as idx_dir:
+            env = dict(os.environ, GIT_INDEX_FILE=str(Path(idx_dir) / "index"),
+                       GIT_AUTHOR_NAME="g1", GIT_AUTHOR_EMAIL="g1@local",
+                       GIT_COMMITTER_NAME="g1", GIT_COMMITTER_EMAIL="g1@local")
+            for rpath, raw in {
+                f"{prefix}/status.json": json.dumps({"job_id": job_id, "source_sha": staged_sha, "status": "completed"}).encode(),
+                f"{prefix}/auto_boden.json": json.dumps(expected_payload).encode(),
+                f"{prefix}/run.log": b"ok\n",
+            }.items():
+                b = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=str(self.bare), input=raw, capture_output=True, env=env, check=True).stdout.decode().strip()
+                subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{b},{rpath}"], cwd=str(self.bare), env=env, check=True)
+            t = subprocess.run(["git", "write-tree"], cwd=str(self.bare), capture_output=True, env=env, check=True).stdout.decode().strip()
+            c = subprocess.run(["git", "commit-tree", t, "-m", "done"], cwd=str(self.bare), capture_output=True, env=env, check=True).stdout.decode().strip()
+            subprocess.run(["git", "update-ref", f"refs/heads/colab-results/{job_id}", c], cwd=str(self.bare), env=env, check=True)
+
+        # 3) Retry exact same command -> resumes existing job_id without re-dispatching, harvests result, clears .pending
+        out_buf = io.StringIO()
+        with (
+            patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
+            patch.object(runner, "REPO_ROOT", self.work),
+            patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+            patch.object(runner, "_gpu_manager_call") as gm_mock2,
+            patch.object(sys, "argv", argv),
+            contextlib.redirect_stdout(out_buf),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            rc2 = runner.main()
+
+        self.assertEqual(rc2, 0)
+        self.assertIn("REMOTE_JOB_RESUMED", out_buf.getvalue())
+        self.assertIn("REMOTE_JOB_HARVESTED", out_buf.getvalue())
+        self.assertFalse(pending_p.exists())
+        self.assertEqual(json.loads(out_local.read_text(encoding="utf-8")), expected_payload)
+        self.assertEqual(gm_mock2.call_args.args[0][0], "finish")
+
 
 if __name__ == "__main__":
     unittest.main()
