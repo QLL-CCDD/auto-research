@@ -1041,7 +1041,7 @@ def _run_batch_orchestrator(
             desk = sum(ev.get("action") in ("WAIT_SCOPE", "READY_FOR_PROBE") for ev in events.values())
             busy_ids = {row_by_key[a]["id"] for a in bledger["active"]}
             deferred: list[str] = []
-            while remaining and desk < 2 * max_active and used < batch_budget_gpuh:
+            while remaining and desk < 2 * max_active and (used < batch_budget_gpuh or (batch_budget_gpuh == 0 and used == 0)):
                 k = remaining.pop(0)
                 if row_by_key[k]["id"] in busy_ids:  # an older version of this ID is still running: wait for it
                     deferred.append(k)
@@ -1854,7 +1854,8 @@ def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdi
     ticket_p = adir / "ticket.json"
     atomic_write_json(ticket_p, {k: str(v) for k, v in fields.items()})
     try:
-        rc = subprocess.run(_agent_argv(agent_cmd, brief=str(brief_p), ticket=str(ticket_p), verdict=str(verdict_p)),
+        rc = subprocess.run(_agent_argv(agent_cmd, brief=str(brief_p), ticket=str(ticket_p), verdict=str(verdict_p),
+                                        attempt_dir=str(adir), hub_briefs=str(briefs)),
                             input=brief_p.read_text(encoding="utf-8"), text=True, encoding="utf-8", env=env,
                             timeout=agent_timeout, capture_output=True).returncode
     except subprocess.TimeoutExpired:
@@ -1921,13 +1922,14 @@ def run_hub_host(role: str, *, agent_cmd: str, queue_dir: Path | None = None, in
     _guard_research_entry()
     if role not in HUB_BRIEF:
         raise ValueError("role must be auditor or controller")
-    _check_agent_template(agent_cmd, ("brief", "ticket", "verdict"))
+    _check_agent_template(agent_cmd, ("brief", "ticket", "verdict", "attempt_dir", "hub_briefs"))
     qdir = queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve()
     handled: list[dict[str, Any]] = []
     alerts: list[str] = []
     with _patch_attr(queue, "STATE_DIR", qdir), _patch_attr(queue, "REVIEW_QUEUE_FILE", qdir / "review_queue.json"), \
             _HostLock(qdir / f"hub_{role}.host"):
         briefs = qdir / "hub_briefs"
+        briefs.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + timeout
         env = {**os.environ, "AUTO_RESEARCH_MODE": "review", "AUTO_RESEARCH_QUEUE_DIR": str(qdir)}
         while True:
@@ -2055,7 +2057,7 @@ def main(argv: list[str] | None = None) -> int:
 
     phh = sub.add_parser("hub-host", help="无 send_message 的运行时当初审/总控：零 token 等本角色新单，每单起一个 agent 进程")
     phh.add_argument("--role", required=True, choices=("auditor", "controller"))
-    phh.add_argument("--agent-cmd", required=True, help="命令模板，可用 {brief}/{ticket}/{verdict}；单据简报同时经 stdin 传入")
+    phh.add_argument("--agent-cmd", required=True, help="命令模板，可用 {brief}/{ticket}/{verdict}/{attempt_dir}/{hub_briefs}；单据简报同时经 stdin 传入")
     phh.add_argument("--queue-dir", type=Path)
     phh.add_argument("--interval", type=float, default=30.0)
     phh.add_argument("--timeout", type=float, default=14400.0)

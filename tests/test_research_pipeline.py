@@ -711,6 +711,12 @@ class Tests(unittest.TestCase):
         # Budget counts reservations: a 1 GPUh batch with 6 GPUh plans opens no paid request.
         self.assertEqual(out["status"], "BUDGET_EXHAUSTED")
         self.assertEqual(out["ledger"]["paid_dispatches"], {})
+        # A 0 GPUh batch still runs 0-GPU scope requests and blocks before paid probe (null brief/plan is treated as missing).
+        for tag, row0 in (("budget_zero", dict(A)), ("budget_zero_null", dict(A, brief=None, plan=None))):
+            out0 = run(tag, [row0], backend="sim", max_active=1, batch_budget_gpuh=0)
+            self.assertEqual(out0["status"], "BUDGET_EXHAUSTED", tag)
+            self.assertTrue((self.tmp / f"{tag}/s/A/v1/scope.json").is_file(), tag)
+            self.assertFalse((self.tmp / f"{tag}/s/A/v1/probe.request.json").exists(), tag)
         # One GPU slot is shared by probe and confirm.
         out = run("slots", [A, B], backend="sim", max_active=1, batch_budget_gpuh=100)
         self.assertEqual(out["status"], "COMPLETED")
@@ -850,13 +856,13 @@ class Tests(unittest.TestCase):
             "c.atomic_write_json(__import__('pathlib').Path(sys.argv[2]),dict(out,key=req['key']))\n", encoding="utf-8")
         hub = d / "hub.py"
         hub.write_text(
-            "import json,sys,pathlib\n"
+            "import json,os,sys,pathlib\n"
             f"sys.path.insert(0, {str(self.real_root)!r})\n"
             "from scripts import research_consumer as c\n"
             "t=json.load(open(sys.argv[1],encoding='utf-8'))\n"
             "if t['role']=='controller':\n"
             "  work=json.load(open(pathlib.Path(t['state_dir'])/'work.json',encoding='utf-8'))\n"
-            "  ck=c._build_sim_stage_artifacts_and_receipt('checks',work,{},pathlib.Path('.'))\n"
+            "  ck=c._build_sim_stage_artifacts_and_receipt('checks',work,{},pathlib.Path(os.environ['FAKE_WORK']))\n"
             "  c.atomic_write_json(pathlib.Path(t['checks_path']),dict(ck,evidence_version=t['evidence_version'],reviewer=t['reviewer']))\n"
             "v={k:t[k] for k in ('idea_id','role','evidence_version','attempt')}\n"
             "c.atomic_write_json(pathlib.Path(t['verdict_path']),dict(v,verdict='PASS',report='r.md'))\n", encoding="utf-8")
@@ -1012,17 +1018,19 @@ class Tests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             queue.manage_review_queue("enqueue", "C1", "controller", version="v1", exp_dir=str(st))
         hub = self.tmp / "hub_c.py"
-        hub.write_text("import json,sys,pathlib\nt=json.load(open(sys.argv[1]))\n"
+        hub.write_text("import json,os,sys,pathlib\n"
+                       "assert pathlib.Path(sys.argv[2]).is_dir() and pathlib.Path(sys.argv[3]).is_dir()\n"
+                       "t=json.load(open(sys.argv[1]))\n"
                        "pathlib.Path(t['checks_path']).write_text(json.dumps({'evidence_version':t['evidence_version'],'reviewer':t['reviewer']}))\n"
                        "v={k:t[k] for k in ('idea_id','role','evidence_version','attempt')}\n"
                        "pathlib.Path(t['verdict_path']).write_text(json.dumps(dict(v,verdict='PASS',report='r')))\n")
-        out = consumer.run_hub_host("controller", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        out = consumer.run_hub_host("controller", agent_cmd=f"{sys.executable} {hub} {{ticket}} {{attempt_dir}} {{hub_briefs}}", queue_dir=q, once=True)
         self.assertEqual(out["handled"][0]["outcome"], "error")
         self.assertIn("fields missing", out["handled"][0]["detail"])
         self.assertEqual(queue._read_reviews(q / "review_queue.json")["items"][0]["status"], "PENDING")
         self.assertFalse((st / "checks.json").exists())
         # A missing queue with a backup present is a broken queue, not an empty one.
-        (q / "review_queue.json").rename(q / "review_queue.backup.json")
+        (q / "review_queue.json").replace(q / "review_queue.backup.json")
         out = consumer.run_hub_host("controller", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
         self.assertEqual(out["rc"], 4)
 

@@ -73,7 +73,7 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 ~~~bash
 # 执行端（退出码 0 完成 / 3 超时 / 5 有隔离或待核）：每个请求起一个 agent 进程；{brief}/{request}/{receipt} 在拆分参数后替换，不经 shell；简报同时从 stdin 传入
 python -X utf8 scripts/research_consumer.py host pool_gpt.jsonl --state _scratch/batch_gpt_<日期> --max-active 2 --max-agents 2 --batch-budget-gpuh <本运行时额度> --agent-cmd "<GPT 命令> {brief}"
-# 审稿端：等本角色新单，每单起一个 agent；agent 只写 {verdict}（controller PASS 另写 checks.json），由宿主校验后统一结单
+# 审稿端：等本角色新单，每单起一个 agent（可用 {brief}/{ticket}/{verdict}/{attempt_dir}/{hub_briefs}，沙箱 -C 建议绑 {attempt_dir}）；agent 只写 {verdict}（controller PASS 另写 checks.json），由宿主校验后统一结单
 python -X utf8 scripts/research_consumer.py hub-host --role auditor --agent-cmd "<GPT 命令> {brief}"
 python -X utf8 scripts/offline_queue/wait_job_done.py --wait-reviews --role auditor   # 只读等待，rc 0 有单 / 3 超时 / 4 队列损坏
 ~~~
