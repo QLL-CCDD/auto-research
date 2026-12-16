@@ -622,8 +622,8 @@ class TestColabRemoteBridge(unittest.TestCase):
         for jid, kw in bad.items():
             self._push_remote_result(jid, **kw)
             rc, _, err = self._collect(jid)
-            self.assertNotEqual(rc, 0, jid)
-            self.assertIn("gpu", err)
+            self.assertEqual(rc, 2, jid)
+            self.assertIn("COLAB_REMOTE_REJECTED subcmd=collect", err)
             self.assertFalse((self.exp_dir / "results" / "result.json").exists(), jid)
             self.assertFalse((self.exp_dir / "results" / "colab_remote" / jid).exists(), jid)
 
