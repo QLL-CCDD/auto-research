@@ -1455,8 +1455,14 @@ def pending_leads(state_dir: Path) -> list[dict[str, Any]]:
     orchestrator has not settled with `lead-done` yet. Pure read; a malformed lead is skipped, never fails a receipt."""
     state_dir = state_dir.resolve()
     done_p = state_dir / LEADS_DONE
-    done = {json.loads(line).get("lead_id") for line in done_p.read_text(encoding="utf-8").splitlines()
-            if line.strip()} if done_p.is_file() else set()
+    done: set[str] = set()
+    for line in done_p.read_text(encoding="utf-8").splitlines() if done_p.is_file() else []:
+        if not line.strip():
+            continue
+        row = json.loads(line)  # torn tail -> ValueError, shown as leads_error by next-actions
+        if not isinstance(row, dict) or not isinstance(row.get("lead_id"), str):
+            raise ValueError(f"bad row in {LEADS_DONE}: {line[:80]!r}")
+        done.add(row["lead_id"])
     out: list[dict[str, Any]] = []
     for rec_p in sorted(state_dir.glob("*/*/*.json")):
         iid, ver, stage = rec_p.parent.parent.name, rec_p.parent.name, rec_p.stem
@@ -1499,6 +1505,7 @@ def record_lead_decision(state_dir: Path, lead_id: str, decision: str) -> dict[s
                "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         done_p = state_dir / LEADS_DONE
         old = done_p.read_text(encoding="utf-8") if done_p.is_file() else ""
+        old += "\n" if old and not old.endswith("\n") else ""
         atomic_write_text(done_p, old + json.dumps(row, ensure_ascii=False) + "\n")
     return row
 

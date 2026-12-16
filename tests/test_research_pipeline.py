@@ -1086,12 +1086,17 @@ class Tests(unittest.TestCase):
         self.assertIn('"pooled:A2"', (d / "s" / consumer.LEADS_DONE).read_text(encoding="utf-8"))
         with self.assertRaises(ValueError):  # settled once
             consumer.record_lead_decision(d / "s", "A@v1/scope#0", "dropped:again")
-        # a torn leads_done.jsonl must not cost a dispatch, nor quietly re-list settled leads
-        store(d / "s/B/v1/scope.request.json", {"key": "B@v1/scope"})
-        (d / "s" / consumer.LEADS_DONE).write_text('{"lead_id": "A@v1/sc', encoding="utf-8")
-        out = consumer.emit_generic_actions(d / "s", d / "q")
-        self.assertEqual((out["count"], out["leads"]), (1, []))
-        self.assertIn("leads_done.jsonl", out["leads_error"])
+        done_p = d / "s" / consumer.LEADS_DONE
+        done_p.write_text('{"lead_id": "Z@v1/scope#0", "decision": "dropped:x"}', encoding="utf-8")  # no final newline
+        consumer.record_lead_decision(d / "s", "A@v1/scope#0", "dropped:x")
+        self.assertEqual(consumer.pending_leads(d / "s"), [])
+        # a damaged leads_done.jsonl must not cost a dispatch, nor quietly re-list settled leads
+        for n, bad in enumerate(('{"lead_id": "A@v1/sc', "null", '{"lead_id": []}')):
+            store(d / f"s/B{n}/v1/scope.request.json", {"key": f"B{n}@v1/scope"})
+            done_p.write_text(bad, encoding="utf-8")
+            out = consumer.emit_generic_actions(d / "s", d / "q")
+            self.assertEqual((out["count"], out["leads"]), (1, []))
+            self.assertIn("leads_done.jsonl", out["leads_error"])
 
     def test_controller_checks_must_be_complete(self):
         from scripts import research_consumer as consumer
