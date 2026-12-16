@@ -1107,7 +1107,7 @@ def _one_batch_state(sd: Path, led: dict, now: float, stall_mins: float, detail:
             c = {"status": "UNREADABLE"}
         status = str(c.get("status") or "UNKNOWN")
         # A frozen claim stays frozen even when a receipt sits next to it (the host moved it aside or never promoted it).
-        if status == "PROMOTED" or (answered and status not in ("NEEDS_RECONCILE", "UNREADABLE")):
+        if status == "PROMOTED" or (answered and status in ("DISPATCHED", "RUNNING")):
             continue
         claims.append(dict(tag=tag, status=status, age_min=round((now - claim_p.stat().st_mtime) / 60),
                            pid=c.get("agent_pid"), claimer=str(c.get("claimer") or "subagent"),
@@ -1120,7 +1120,8 @@ def _one_batch_state(sd: Path, led: dict, now: float, stall_mins: float, detail:
     if stale:
         alerts.append(f"BATCH_UNCLAIMED_STALL state={sd} n={len(stale)} oldest={round(stale[-1][0] / 60)}m "
                       f"first={stale[-1][1]} (no agent took these: is the orchestrator window and its watch alive?)")
-    frozen = [c["tag"] for c in claims if c["status"] in ("NEEDS_RECONCILE", "UNREADABLE")]
+    # Anything but DISPATCHED/RUNNING (frozen, unreadable, no status) holds its slot and no host takes it over.
+    frozen = [c["tag"] for c in claims if c["status"] not in ("DISPATCHED", "RUNNING")]
     if frozen:
         alerts.append(f"BATCH_NEEDS_RECONCILE state={sd} {' '.join(frozen)} (slot held until checked by hand)")
     try:
@@ -1290,8 +1291,11 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
 
     # L40S is the first card to keep busy (钱磊): idle while research GPU work is in flight means routing or its
     # queue daemon is off, not a lack of work. Judged from a fresh full read, not the cached tail shown in [1].
+    live = l40s_live_counts()
+    live_line = ("L40S_LIVE unreadable" if live is None else
+                 f"L40S_LIVE running={live['running']} pending={live['pending']} "
+                 f"daemon={'up' if live['daemon_alive'] else 'DOWN pid=' + live['daemon_pid']}")
     if res_bt["gpu_work"]:
-        live = l40s_live_counts()
         if live is None:
             res_bt["alerts"].append("L40S_UNREADABLE (full queue read failed; cannot tell whether L40S is fed)")
         elif not live["daemon_alive"]:
@@ -1320,7 +1324,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             or bool(res_bt["alerts"])
         )
         if not has_alert:
-            l40s_head = res_l40s.splitlines()[0] if res_l40s else "L40S_OK"
+            l40s_head = live_line  # the fresh full read; [1]'s cached tail can miss active jobs
             gm_head = res_gm.splitlines()[0] if res_gm else "GPU_OK"
             led_head = next((ln for ln in res_hl.splitlines() if ln.startswith("LEDGER_SUMMARY")), "LEDGER_OK")
             m_g1 = re.search(r"in_flight=(\d+)", res_g1 or "")
@@ -1332,6 +1336,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             return 0
 
     print("=== [1] L40S QUEUE ===")
+    print(live_line)
     print(res_l40s)
     print("=== [2] COLAB & GPU POOL ===")
     print(res_colab)

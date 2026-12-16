@@ -864,13 +864,11 @@ class Tests(unittest.TestCase):
         out = queue.batch_states_summary(root, stall_mins=20, detail=True)
         rows = {Path(r["state"]).name: r for r in out["states"]}
         self.assertEqual(set(rows), {"batch_1216", "state", "odd"})  # 4 levels deep found, stale ledger skipped
-        self.assertEqual((rows["odd"]["active"], rows["odd"]["frozen"], rows["odd"]["running"]), (0, 3, 0))
+        self.assertEqual((rows["odd"]["active"], rows["odd"]["frozen"], rows["odd"]["running"]), (0, 4, 0))
         self.assertTrue(any(a.startswith("BATCH_LEDGER_UNREADABLE") and "broken" in a for a in out["alerts"]))
         odd_alert = next(a for a in out["alerts"] if "BATCH_NEEDS_RECONCILE" in a and "odd" in a)
-        for tag in ("O0@v1:probe", "O1@v1:probe", "O3@v1:probe"):
+        for tag in ("O0@v1:probe", "O1@v1:probe", "O2@v1:probe", "O3@v1:probe"):  # no status: no host takes it either
             self.assertIn(tag, odd_alert)
-        self.assertNotIn("O2@v1:probe", odd_alert)  # readable claim without a status: listed, not frozen
-        self.assertIn("O2@v1:probe", "\n".join(queue._batch_lines(out)))
         out["alerts"] = [a for a in out["alerts"] if "odd" not in a and "broken" not in a]
         del rows["odd"]
         ra = rows["batch_1216"]
@@ -1474,14 +1472,16 @@ class Tests(unittest.TestCase):
         buf_ok = io.StringIO()
         with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=_FakePool()), \
                 patch.object(queue, "_check_hub_context_watermarks", return_value=[]), \
+                patch.object(queue, "l40s_live_counts", return_value=dict(running=1, pending=0, daemon_alive=True, daemon_pid="7")), \
                 contextlib.redirect_stdout(buf_ok):
             self.assertEqual(queue.run_full_patrol(compact=True), 0)
-        self.assertIn("PATROL_COMPACT_OK", buf_ok.getvalue())
+        self.assertIn("PATROL_COMPACT_OK | L40S_LIVE running=1 pending=0 daemon=up", buf_ok.getvalue())
         self.assertLess(len(buf_ok.getvalue().encode("utf-8")), 350)
 
         buf_rot = io.StringIO()
         with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=_FakePool()), \
                 patch.object(queue, "_check_hub_context_watermarks", return_value=["repo_manager(1397a2a7:720KB>=600KB)"]), \
+                patch.object(queue, "l40s_live_counts", return_value=dict(running=1, pending=0, daemon_alive=True, daemon_pid="7")), \
                 contextlib.redirect_stdout(buf_rot):
             self.assertEqual(queue.run_full_patrol(compact=True), 0)
         self.assertIn("HUB_ROTATION_RECOMMENDED", buf_rot.getvalue())
