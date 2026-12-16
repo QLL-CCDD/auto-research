@@ -626,10 +626,35 @@ class Tests(unittest.TestCase):
         self.assertNotIn("PAPER_WRITING", brief_txt)
         request = json.loads(Path(na["actions"][0]["request_path"]).read_text(encoding="utf-8"))
         self.assertNotIn("PAPER_WRITING", json.dumps(request, ensure_ascii=False))
-        # The orchestrator can assign one tier to all executor subagents.
+        # Only probe/confirm take --subagent-model ('pro' / aliases 'neon','gemini-neon' -> 'pro');
+        # 'scope' and authorized writing stages stay 'inherit'; 'carbon', 'flash', 'flash_lite' and
+        # --scope-subagent-model are rejected BEFORE any request is claimed.
         batch.route({"id": "ISO-02", "version": "v1", "topic": "another"}, cfg)
-        na2 = consumer.emit_next_actions(sdir, qdir, subagent_model="gemini-neon")
-        self.assertEqual([a["subagent"]["Model"] for a in na2["actions"]], ["gemini-neon"])
+        for bad_tier in ("carbon", "flash", "flash_lite", "hydrogen", "unknown-model"):
+            with self.assertRaisesRegex(ValueError, "subagent_model"):
+                consumer.emit_next_actions(sdir, qdir, subagent_model=bad_tier)
+        self.assertFalse((sdir / "ISO-02/v1/scope.claim.json").exists())
+        with self.assertRaises(TypeError):
+            consumer.emit_next_actions(sdir, qdir, subagent_model="pro", scope_subagent_model="pro")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+            consumer.main(["next-actions", "--state", str(sdir), "--scope-subagent-model", "pro"])
+        self.assertNotEqual(cm.exception.code, 0)
+        self.assertFalse((sdir / "ISO-02/v1/scope.claim.json").exists())
+
+        na_scope = consumer.emit_next_actions(sdir, qdir, subagent_model="gemini-neon")
+        self.assertEqual([(a["stage"], a["subagent"]["Model"]) for a in na_scope["actions"]], [("scope", "inherit")])
+        self.make_experiment()
+        store(sdir / "ISO-02/v1/scope.json", dict(receipts("ISO-02")["scope"], key=json.loads((sdir / "ISO-02/v1/scope.request.json").read_text(encoding="utf-8"))["key"]))
+        self.assertEqual(batch.route({"id": "ISO-02", "version": "v1", "topic": "another"}, cfg)["action"], "WAIT_PROBE")
+        na_probe = consumer.emit_next_actions(sdir, qdir, subagent_model="gemini-neon")
+        self.assertEqual([(a["stage"], a["subagent"]["Model"]) for a in na_probe["actions"]], [("probe", "pro")])
+
+        # Authorized writing stages (e.g. draft) remain 'inherit' even when --subagent-model pro is passed.
+        store(sdir / "WR-01/v1/card.json", {"decision": "WRITE_CANDIDATE", "token": "WR-01@tok1"})
+        store(sdir / "WR-01/v1/draft.request.json", {"action": "draft", "key": "WR-01@tok1:draft", "item": {"id": "WR-01", "version": "v1"}})
+        (sdir / "write_grants.jsonl").write_text(json.dumps({"id": "WR-01", "version": "v1", "scope": "draft", "token": "WR-01@tok1"}) + "\n", encoding="utf-8")
+        na_draft = consumer.emit_next_actions(sdir, qdir, subagent_model="pro")
+        self.assertEqual([(a["id"], a["stage"], a["subagent"]["Model"]) for a in na_draft["actions"]], [("WR-01", "draft", "inherit")])
 
     def test_stale_receipt_and_preflight_cache(self):
         self.make_experiment()

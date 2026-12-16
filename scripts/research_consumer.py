@@ -1343,7 +1343,7 @@ _BRIEF_HEAD = (
 )
 STAGE_BRIEF = {
     "scope": _BRIEF_HEAD + (
-        "- 只做 0-GPU 立项：`ledger_cli.py lessons --query`、双路查重（`batch_novelty_fetch.py`）、找最强近邻与平凡基线\n"
+        "- 只做 0-GPU 立项：`ledger_cli.py lessons --query`、双路查重（`batch_novelty_fetch.py`{runtime_scope_hint}）、找最强近邻与平凡基线\n"
         "- 回执 `brief`（loss/prior/gap/baseline/falsifier/covered，可加 crowding=近 12 个月直接近邻数，未查写 null）"
         "与 `plan`（experiment=experiments/<dir>、axis、unit、target、minimum、guard、split、cost_cap、stop，统计题加 statistical）\n"
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
@@ -1396,12 +1396,47 @@ def _guard_research_entry() -> None:
         raise ValueError("run-batch / watch / next-actions belong to an exploration task; this task is read-only or writing")
 
 
-def emit_next_actions(state_dir: Path, queue_dir: Path | None = None, subagent_model: str = "inherit") -> dict[str, Any]:
-    """Emit self-contained per-idea subagent briefs (TypeName="self") to prevent O(N^2) single-window bloat.
+# ---------------------------------------------------------------------------
+# Antigravity Runtime Adapter (tier aliases, subagent payload & brief hints)
+# ---------------------------------------------------------------------------
+_ANTIGRAVITY_SUBAGENT_MODEL_ALIASES: dict[str, str] = {
+    "inherit": "inherit",
+    "pro": "pro",
+    "neon": "pro",
+    "gemini-neon": "pro",
+}
+_ANTIGRAVITY_SCOPE_HINT = "，派 >=2 路 `research` 子代理保持 `Model=\"inherit\"` 禁降级"
 
-    subagent_model: the tier the orchestrator assigns to executor subagents (default: inherit its own).
-    Auditor/controller hubs and the >=2 novelty research subagents are not affected by this setting."""
+
+def _resolve_antigravity_subagent_model(model: str) -> str:
+    """Normalize friendly tier names to Antigravity invoke_subagent enums; reject unknown or downgraded tiers."""
+    key = (model or "").strip().lower()
+    if key in _ANTIGRAVITY_SUBAGENT_MODEL_ALIASES:
+        return _ANTIGRAVITY_SUBAGENT_MODEL_ALIASES[key]
+    raise ValueError(
+        f"unsupported or downgraded subagent_model {model!r}; allowed values are "
+        "'inherit' or 'pro' (Neon; aliases: neon, gemini-neon)"
+    )
+
+
+def _build_antigravity_subagent_action(idea_id: str, stage: str, exec_model: str) -> dict[str, str]:
+    """Build Antigravity invoke_subagent payload. Only probe/confirm use exec_model; scope and writing stay inherit."""
+    stage_model = exec_model if stage in ("probe", "confirm") else "inherit"
+    return {"TypeName": "self", "Model": stage_model, "Role": f"{idea_id} {stage} Executor"}
+
+
+def emit_next_actions(
+    state_dir: Path,
+    queue_dir: Path | None = None,
+    subagent_model: str = "inherit",
+) -> dict[str, Any]:
+    """Emit self-contained per-idea subagent briefs to prevent O(N^2) single-window bloat.
+
+    subagent_model: tier assigned ONLY to probe/confirm executor subagents (default 'inherit'; 'pro' = Neon).
+    'scope' and authorized writing stages ('outline'/'draft'/'revise') always stay 'inherit' so nested
+    novelty searchers and manuscript drafting are never downgraded. Validated before claiming any request."""
     _guard_research_entry()
+    exec_model = _resolve_antigravity_subagent_model(subagent_model)
     state_dir = state_dir.resolve()
     qdir = (queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve())
     briefs_dir = state_dir / "subagent_briefs"
@@ -1418,13 +1453,14 @@ def emit_next_actions(state_dir: Path, queue_dir: Path | None = None, subagent_m
         ver = vdir.name
         brief_md = briefs_dir / f"{iid}_{ver}_{stage}.md"
         atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
-            iid=iid, ver=ver, stage=stage, req=req_p, rec=rec_p, key=req_obj.get("key")))
+            iid=iid, ver=ver, stage=stage, req=req_p, rec=rec_p, key=req_obj.get("key"),
+            runtime_scope_hint=_ANTIGRAVITY_SCOPE_HINT))
         actions.append({
             "type": "SUBAGENT_STAGE",
             "id": iid,
             "version": ver,
             "stage": stage,
-            "subagent": {"TypeName": "self", "Model": subagent_model, "Role": f"{iid} {stage} Executor"},
+            "subagent": _build_antigravity_subagent_action(iid, stage, exec_model),
             "request_path": str(req_p),
             "receipt_path": str(rec_p),
             "brief_path": str(brief_md),
@@ -1502,7 +1538,7 @@ def main(argv: list[str] | None = None) -> int:
     pwt.add_argument("--timeout", type=float, default=14400.0)
 
     pn = sub.add_parser("next-actions", help="导出当前待执行阶段的单题隔离 self 子代理简报（防单窗多题上下文滚雪球）")
-    pn.add_argument("--subagent-model", default="inherit", help="执行子代理档位，由编排窗统一指定（默认继承编排窗）；不影响初审/总控与查重两路检索")
+    pn.add_argument("--subagent-model", default="inherit", help="probe/confirm 执行子代理档位（默认 inherit；pro=Neon，禁 flash/flash_lite）；scope、写作与初审/总控保持 inherit")
     pn.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     pn.add_argument("--queue-dir", type=Path)
 
