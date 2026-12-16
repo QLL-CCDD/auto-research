@@ -51,7 +51,7 @@
 
 - `inputs` 必须含上面 6 个键，填 `tier1_harness.evaluate_gate0_probe` 的**真实入参**（指纹数与各自 seed 数相同，两组之间不得重复），不要填它的返回值。函数返回里的 `all_baselines_sr` 和入参 `baseline_srs` 名字不同。
 - 至少要有两个不同的强基线。探针 seed 和留出 seed 都不能为空，且互斥；每个 seed 对应一个真实初态指纹。
-- Stage-0a 不过就停：只交 `probe`（`duel_passed: false`），不开 Tier-1。过了，就在同 seed 上做双净胜，再跑 Tier-1，交 `pilot`。
+- Stage-0a 不过就停：只交 `probe`（`duel_passed: false`，并写 `cost`：到此为止的累计 GPUh，非负数字，计入批次预算），不开 Tier-1。过了，就在同 seed 上做双净胜，再跑 Tier-1，交 `pilot`。
 - `pilot.cost` 是到目前为止的累计 GPUh。`cost + confirm_cost_cap` 不能超过 `plan.cost_cap`。统计题要附完整的 `pilot.g37`。
 - 交回执前，`experiments/<slug>/audit_manifest.json` 要写好对应的 headline；confirm 请求发出前会对它做严格预检。
 - 远端派单只走 `scripts/offline_queue/run_remote_experiment.py`，用法见 `REMOTE_RUN.md`。首次探针加 `--stage probe`，先 `--dry-run` 一次。只有本次 rc=0、且输出 `REMOTE_JOB_HARVESTED`，才算结果。超时会保留 `.pending`，用同参数、同结果路径续收；没核清之前，不要换路径重派。基础设施故障不能写成科学 STOP。

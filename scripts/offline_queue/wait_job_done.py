@@ -1110,7 +1110,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         try:
             r = subprocess.run(
                 [sys.executable, "-X", "utf8", str(cr_script), "status", "--repo", str(repo_root)],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45,
             )
             if r.returncode == 0 and r.stdout.strip():
                 return r.stdout.strip().replace("COLAB_REMOTE_STATUS", "REMOTE_G1_POOL (boden-4090d + colab-g1)", 1)
