@@ -36,12 +36,16 @@ NODE_PYTHON = {
 }
 G1_REMOTE_NODES: dict[str, tuple[str, list[str]]] = {
     "boden-4090d": ("boden-4090d", []),
-    "colab-g1": ("L4", ["A100", "T4"]),
-    "colab-l4": ("L4", ["T4"]),
-    "colab-a100": ("A100", ["L4", "T4"]),
+    "colab-g1": ("L4", ["G4", "T4"]),
+    "colab-g4": ("G4", ["L4", "T4"]),
+    "colab-l4": ("L4", ["G4", "T4"]),
     "colab-t4": ("T4", []),
 }
 G1_REMOTE_ORIGIN = "origin"
+# Personal concurrency quota on shared 8-GPU boden-4090d host is strictly capped at 3 cards.
+BODEN_MAX_CONCURRENT = 3
+# Single-account Colab Pro+ pool (G4/L4/T4) comfortably sustains up to 2 concurrent GPU runtimes without queue starvation.
+COLAB_G1_MAX_CONCURRENT = 2
 COLAB_GRABBER_CLI = Path(r"C:\Users\33539\Desktop\auto\colab-grabber\colab_grabber.py")
 SSH_BASE_OPTS = [
     "-o", "BatchMode=yes",
@@ -88,11 +92,10 @@ def _select_auto_node() -> str:
 
     try:
         import colab_remote as g1
-        st = g1.query_remote_status(REPO_ROOT, G1_REMOTE_ORIGIN, timeout=10)
-        inflight = int(st.get("in_flight_count", 999))
-        if inflight < 8:
+        st = g1.query_remote_status(REPO_ROOT, G1_REMOTE_ORIGIN, timeout=10, inspect_in_flight=True)
+        if int(st.get("boden_in_flight_count", 999)) < BODEN_MAX_CONCURRENT:
             return "boden-4090d"
-        if inflight < 12:
+        if int(st.get("colab_in_flight_count", 999)) < COLAB_G1_MAX_CONCURRENT:
             return "colab-g1"
     except Exception:
         pass
@@ -320,11 +323,12 @@ def _build_g1_run_cmd(script_rel: str, script_args: list[str], out_rel: str) -> 
 
 
 def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: list[Path],
-                   script_args: list[str], out_rel: str, local: Path, pending: Path,
+                   explicit_extra: list[Path], script_args: list[str], out_rel: str, local: Path, pending: Path,
                    state: dict | None, attempt: str, request: str) -> int:
     import colab_remote as g1
 
     gpu_tier, fallbacks = G1_REMOTE_NODES[node]
+    remote_env = (getattr(args, "remote_env", "") or "").strip() or ("sim311" if gpu_tier == "boden-4090d" else "")
     exp_rel = exp_dir.relative_to(REPO_ROOT).as_posix()
     script_rel = script_path.relative_to(REPO_ROOT).as_posix()
     run_cmd = _build_g1_run_cmd(script_rel, script_args, out_rel)
@@ -334,7 +338,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         files = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
         print(json.dumps(dict(
             preflight="PASS_STRICT", stage=args.stage, node=node, task=args.task,
-            gpu=gpu_tier, gpu_fallback=fallbacks, remote_cmd=run_cmd,
+            gpu=gpu_tier, gpu_fallback=fallbacks, env=remote_env, remote_cmd=run_cmd,
             remote_dir=f"colab_bridge/{args.task}", remote_json=out_rel,
             local_json=str(local), uploads=list(files), require_key=args.require_key,
         )))
@@ -352,11 +356,12 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt} job_id={job_id}")
     else:
         source_sha = g1.stage_experiment_snapshot(
-            REPO_ROOT, G1_REMOTE_ORIGIN, exp_dir, exp_rel, job_id, extra_files=uploads, push_if_needed=True
+            REPO_ROOT, G1_REMOTE_ORIGIN, exp_dir, exp_rel, job_id, extra_files=explicit_extra, push_if_needed=True
         )
         ns = argparse.Namespace(
             gpu=gpu_tier, gpu_fallback=list(fallbacks), timeout_min=timeout_min,
-            required_env=[], setup_cmd=getattr(args, "setup_cmd", "") or "", smoke_cmd="nvidia-smi -L", run_cmd=run_cmd,
+            required_env=[], env=remote_env, setup_cmd=getattr(args, "setup_cmd", "") or "",
+            smoke_cmd="nvidia-smi -L", run_cmd=run_cmd,
             artifact=[out_rel], done_file=out_rel, require_key=list(args.require_key),
             done_criteria="",
         )
@@ -445,6 +450,7 @@ def main() -> int:
     ap.add_argument("--interval", type=int, default=45)
     ap.add_argument("--max-wait", type=int, default=14400)
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")
+    ap.add_argument("--remote-env", default="", help="Optional shared venv name on remote g1 nodes (boden-4090d defaults to 'sim311')")
     ap.add_argument("--setup-cmd", default="", help="Optional setup shell command for remote g1 nodes (boden-4090d / colab-g1)")
     ap.add_argument("--dry-run", action="store_true", help="Run strict preflight and print the plan without SSH")
     ap.add_argument("--summarize", action="store_true", help="Include a short tier1_harness summary (requires NumPy)")
@@ -532,7 +538,8 @@ def _dispatch(ap, args, script_path, local, pending, state):
     if not re.fullmatch(r"[A-Za-z0-9_./-]+\.json", name) or name.startswith("/") or ".." in name.split("/"):
         ap.error("expected an output .json under the attempt directory")
     rjson = f"{rdir}/{name}"
-    uploads = [script_path, *((REPO_ROOT / path).resolve() for path in args.extra_upload)]
+    explicit_extra = [(REPO_ROOT / path).resolve() for path in args.extra_upload]
+    uploads = [script_path, *explicit_extra]
     for common in ("tier1_harness.py", "stage0_3d_runners.py"):
         path = REPO_ROOT / "experiments" / "common" / common
         if path.is_file() and path not in uploads:
@@ -555,7 +562,7 @@ def _dispatch(ap, args, script_path, local, pending, state):
         inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key)]
         request = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
         try:
-            return _run_g1_remote(args, node, exp_dir, script_path, uploads, g1_args, name, local, pending, state, attempt, request)
+            return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request)
         except Exception as exc:
             reason = type(exc).__name__ if isinstance(exc, subprocess.SubprocessError) else str(exc)
             event = "REMOTE_JOB_PENDING" if pending.exists() else "REMOTE_JOB_FAILED"
