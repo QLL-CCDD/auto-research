@@ -76,12 +76,13 @@
 
 ```json
 {"key": "refill@r001", "candidates": [
-  {"id": "G-B-17", "version": "v1", "topic": "一句话问题：谁在什么条件下损失什么", "brief": {"prior": "最强近邻及原文定位", "baseline": "两条同预算强基线", "falsifier": "最便宜的反证实验"}}
+  {"id": "G-B-17", "version": "v1", "topic": "谁在什么条件下损失什么（一句话）。最强近邻：<论文+原文定位>；强基线：<两条>；最便宜反证：<实验与停止条件>；来源：<lead_id 与证据路径，若有>"}
 ]}
 ```
 
-- `candidates` 必须是列表，可以为空（没找到值得做的）。每项要有 `id`（字母开头，可含字母、数字、`_.-`，不与池子或本 state 已有题号重复）和非空 `topic`；`version` 默认 `v1`；`brief` 只写有出处的字段。不合格的条目只被忽略、计数，不影响其他条目。
-- 先跑 `research_consumer.py leads --state <state>` 处理待结线索：入池的写成候选并在 `brief` 注明 `lead_id` 与证据路径，每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`。
+- `candidates` 必须是列表，可以为空（没找到值得做的）。每项只有 `id`（字母开头，可含字母、数字、`_.-`）、`version`（默认 `v1`）和非空 `topic`。背景全部写进 `topic`；不交 `brief`，立项阶段会独立写 brief 并做双路查重。
+- 管线只追加净新增：题号或去术语后的问题指纹已在本池、本 state、`peer_pools` 或 L0 墓碑题号里的，只计数忽略。一张补题单没有净新增时，下一张会退避（30 分钟起，逐次翻倍，最长 4 小时）。
+- 先跑 `research_consumer.py leads --state <state>` 处理待结线索：入池的写成候选（`topic` 里注明 `lead_id` 与证据路径），每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`。
 - 不要自己改池子文件，不开 GPU，不建实验目录。新题之后照常由 scope 做双路查重。
 
 ## hub：初审（auditor）

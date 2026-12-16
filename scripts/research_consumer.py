@@ -798,9 +798,17 @@ def _watch_loop(input_jsonl: Path, qdir: Path, interval: float, timeout: float, 
     state_dir = Path(kw["state_dir"]).resolve()
     deadline = time.monotonic() + timeout
     last_snap = None
+    retried = None
     while True:
         snap = _watch_snapshot(state_dir, qdir, input_jsonl) if state_dir.is_dir() else ""
-        if snap != last_snap:
+        try:  # a refill back-off that ran out is a change too: re-run so the next refill request goes out
+            retry_at = json.loads((state_dir / "batch_ledger.json").read_text(encoding="utf-8")).get("refill_retry_at")
+        except (OSError, ValueError, AttributeError):
+            retry_at = None
+        due = bool(retry_at) and time.time() >= retry_at and retry_at != retried
+        if due:
+            retried = retry_at
+        if snap != last_snap or due:
             last_snap = snap  # what this run consumes; anything landing during the run shows up as a new change
             ledger_p = state_dir / "batch_ledger.json"
             before = json.loads(ledger_p.read_text(encoding="utf-8")) if ledger_p.is_file() else {}
@@ -844,7 +852,9 @@ def _run_batch_orchestrator(
     """Progress is tracked per ID@version. Only this state's own review tickets are touched.
     batch_budget_gpuh: inf (the default) means no batch cap. refill_below > 0 keeps the batch going: when fewer
     candidates than that are left unstarted, a 0-GPU `refill` request asks an agent for new ones (see REFILL_BRIEF)."""
-    unlimited = not math.isfinite(batch_budget_gpuh)
+    if batch_budget_gpuh != math.inf and not (math.isfinite(batch_budget_gpuh) and batch_budget_gpuh >= 0):
+        raise ValueError("batch_budget_gpuh must be a non-negative number, or inf for no cap")
+    unlimited = batch_budget_gpuh == math.inf
     wroot = (work_root or ROOT).resolve()
     state_dir = state_dir.resolve()
     state_dir.mkdir(parents=True, exist_ok=True)
@@ -862,7 +872,7 @@ def _run_batch_orchestrator(
 
     ledger_path = state_dir / "batch_ledger.json"
     bledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
-    if _ingest_refills(state_dir, input_jsonl, bledger):
+    if _ingest_refills(state_dir, input_jsonl, bledger, peer_pools, wroot):
         atomic_write_json(ledger_path, bledger)
 
     raw_rows: list[dict[str, Any]] = []
@@ -1195,10 +1205,17 @@ def _run_batch_orchestrator(
                     for k in bledger["active"] if k in row_by_key]
     not_started = [dict(id=row_by_key[k]["id"], version=row_by_key[k]["version"],
                         action="QUEUED" if unlimited else "NOT_STARTED_BUDGET") for k in remaining]
-    refill_wait = _refill_tick(state_dir, input_jsonl, bledger, len(remaining), refill_below, peer_pools,
-                               {row_by_key[k]["id"] for k in row_by_key})
+    if waiting_list or not_started:
+        status = "BUDGET_EXHAUSTED" if not unlimited and (not_started or any(w["budget_blocked"] for w in waiting_list)) \
+            and not any(w["action"].startswith("WAIT_") for w in waiting_list) else "PARTIAL_WAITING"
+    else:
+        status = "COMPLETED"
+    # Refill keeps an uncapped batch going; a capped one that ran out of budget asks for nothing new.
+    refill_wait = None if status == "BUDGET_EXHAUSTED" else _refill_tick(
+        state_dir, input_jsonl, bledger, len(remaining), refill_below, peer_pools, {row_by_key[k]["id"] for k in row_by_key})
     if refill_wait:
         waiting_list.append(refill_wait)
+        status = "PARTIAL_WAITING"
         atomic_write_json(ledger_path, bledger)
     summary_md = render_batch_summary_md(
         cards,
@@ -1208,11 +1225,6 @@ def _run_batch_orchestrator(
         metrics=bledger,
     )
     atomic_write_text(state_dir / "BATCH_SUMMARY.md", summary_md)
-    if waiting_list or not_started:
-        status = "BUDGET_EXHAUSTED" if not unlimited and (not_started or any(w["budget_blocked"] for w in waiting_list)) \
-            and not any(w["action"].startswith("WAIT_") for w in waiting_list) else "PARTIAL_WAITING"
-    else:
-        status = "COMPLETED"
     return {
         "status": status,
         "ticks": ticks,
@@ -1399,15 +1411,16 @@ STAGE_BRIEF["refill"] = (
     "# 补题 {ver}\n"
     "- 请求：`{req}`。pool 是本线候选池，want 是建议补几道，pool_ids 是池里已有题号，peer_pools 是其他线的候选池（只读）\n"
     "- 交付：UTF-8 无 BOM 原子写 `{rec}`，带 `\"key\": \"{key}\"`，`candidates` 是列表，每项 "
-    "`{{\"id\", \"version\": \"v1\", \"topic\": 一句话问题, \"brief\": {{只写有出处的字段}}}}`；找不到值得做的就交空列表。"
-    "不要自己改池子文件，管线会去重后追加；写完即退出\n"
-    "- 先看新线索：`python -X utf8 scripts/research_consumer.py leads --state <请求里的 state>`。值得做的写成候选，brief 注明 lead_id "
-    "和证据路径；每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`\n"
+    "`{{\"id\", \"version\": \"v1\", \"topic\"}}`；找不到值得做的就交空列表。topic 是给立项子代理的全部背景："
+    "一句话问题，加上最强近邻及原文定位、两条同预算强基线、最便宜的反证实验和停止条件、来源 lead_id 与证据路径（有就写）。"
+    "不交 brief（立项阶段独立写）。不要自己改池子文件，管线会去重后追加；写完即退出\n"
+    "- 先看新线索：`python -X utf8 scripts/research_consumer.py leads --state <请求里的 state>`。值得做的写成候选；"
+    "每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`\n"
     "- 方向不设限，只避开 AGENTS.md §1「选题口径」的禁区。用经验挑题、排序，不用来卡题：先读 `ledger_cli.py lessons`、"
     "docs/ELIMINATED_IDEAS_DIGEST.md、docs/FALSIFICATION_LESSONS.md。墓碑多死于加模块打不过调好的原版、3–15 行平凡基线打平、"
     "基准没有余量；优先选缺口能在公开 3D 基准上直接量出、两条同预算强基线明确、最便宜的反证实验最快出结果的问题\n"
     "- 去重：pool_ids、peer_pools、`ledger_cli.py status --active` 和墓碑；同一问题换名不算新题。题号沿用本池已有题号的前缀与编号规则，"
-    "不与台账或任何池重复。每道题写清谁在什么条件下损失什么、最强近邻做到哪、两条强基线和最便宜的反证实验；只做文献和代码调研，不开 GPU\n"
+    "不与台账或任何池重复（管线也会按题号和去术语后的问题指纹去重，重复的不计入）。只做文献和代码调研，不开 GPU\n"
 )
 
 
@@ -1483,66 +1496,119 @@ _REFILL_ID = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,63}")
 _REFILL_VER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,31}")
 
 
-def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any]) -> bool:
-    """Append the new candidates of each settled refill receipt to the pool, once per receipt. A candidate needs
-    an id usable as a directory name, a topic, and an id not yet in the pool or this state; the rest is ignored
-    (counted). Normal dedup and tombstone checks still run on the pool afterwards. True when the ledger changed."""
+REFILL_BACKOFF_S = (1800.0, 14400.0)  # wait after a refill that added nothing new: first, cap (doubles in between)
+
+
+def _jsonl_rows(path: Path) -> list[dict[str, Any]]:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    rows = []
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(r, dict):
+            rows.append(r)
+    return rows
+
+
+def _refill_backoff(bledger: dict[str, Any]) -> None:
+    wait = min(REFILL_BACKOFF_S[1], max(REFILL_BACKOFF_S[0], 2 * float(bledger.get("refill_backoff_s") or 0)))
+    bledger["refill_backoff_s"] = wait
+    bledger["refill_retry_at"] = time.time() + wait
+
+
+def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any], peer_pools: tuple[str, ...] = (),
+                    repo_root: Path | None = None) -> bool:
+    """Append the net-new candidates of each settled refill receipt to the pool, once per receipt. A receipt counts
+    only if its request exists and the key matches (a host attempt only once promoted); a broken one is recorded with
+    its error and skipped. A candidate is net-new when its id and its de-jargoned problem fingerprint are in neither
+    this pool, this state, the peer pools nor the L0 tombstone ids. Only id/version/topic are taken: the scope stage
+    writes the brief itself. A receipt that adds nothing starts a growing back-off. True when the ledger changed."""
     rdir = state_dir / REFILL_DIR
     done = bledger.setdefault("refills", {})
     todo = [r for r in sorted(rdir.glob("*/refill.json")) if r.parent.name not in done] if rdir.is_dir() else []
     if not todo:
         return False
     text = input_jsonl.read_text(encoding="utf-8") if input_jsonl.is_file() else ""
-    known = {p.name.upper() for p in state_dir.iterdir() if p.is_dir()}
-    for ln in text.splitlines():
-        try:
-            known.add(str(json.loads(ln).get("id") or "").strip().upper())
-        except (ValueError, AttributeError):
-            continue
+    existing = _jsonl_rows(input_jsonl) + [r for pp in peer_pools for r in _jsonl_rows(Path(pp))]
+    known_ids = {p.name.upper() for p in state_dir.iterdir() if p.is_dir()}
+    known_ids |= {str(r.get("id") or "").strip().upper() for r in existing}
+    known_ids |= {t["id"].upper() for t in load_l0_tombstones(repo_root)}
+    known_sigs = {_de_jargon_signature(r) for r in existing if r.get("topic") or r.get("brief")}
     new_lines: list[str] = []
+    changed = False
     for rec_p in todo:
+        tag = rec_p.parent.name
         try:
-            cands = json.loads(rec_p.read_text(encoding="utf-8")).get("candidates")
-        except (OSError, ValueError, AttributeError):
-            cands = None
+            claim_p = rec_p.parent / "refill.claim.json"
+            claim = json.loads(claim_p.read_text(encoding="utf-8")) if claim_p.is_file() else {}
+        except (OSError, ValueError):
+            claim = {}
+        if isinstance(claim, dict) and claim.get("attempt") and claim.get("status") != "PROMOTED":
+            continue  # a host attempt's receipt counts only once the host promoted it
+        req_p = rec_p.parent / "refill.request.json"
+        if not req_p.is_file():  # a stray receipt asked nothing of this state: record it, never back off for it
+            done[tag] = {"added": [], "ignored": 0, "error": "no refill request in this state"}
+            changed = True
+            continue
+        try:
+            req = json.loads(req_p.read_text(encoding="utf-8"))
+            rec = json.loads(rec_p.read_text(encoding="utf-8"))
+            if not isinstance(rec, dict) or not isinstance(req, dict) or rec.get("key") != req.get("key"):
+                raise ValueError("receipt does not answer a refill request of this state")
+            if not isinstance(rec.get("candidates"), list):
+                raise ValueError("candidates must be a list")
+        except (OSError, ValueError) as exc:
+            done[tag] = {"added": [], "ignored": 0, "error": str(exc)[:200]}
+            _refill_backoff(bledger)
+            changed = True
+            continue
         added, ignored = [], 0
-        for c in cands if isinstance(cands, list) else []:
-            iid = str(c.get("id") or "").strip() if isinstance(c, dict) else ""
-            ver = str(c.get("version") or "v1").strip() if isinstance(c, dict) else ""
-            topic = c.get("topic") if isinstance(c, dict) else None
-            if not (_REFILL_ID.fullmatch(iid) and _REFILL_VER.fullmatch(ver) and isinstance(topic, str) and topic.strip()) \
-                    or iid.upper() in known:
+        for c in rec["candidates"]:
+            c = c if isinstance(c, dict) else {}
+            iid, ver, topic = str(c.get("id") or "").strip(), str(c.get("version") or "v1").strip(), c.get("topic")
+            row = {"id": iid, "version": ver, "topic": topic.strip() if isinstance(topic, str) else ""}
+            sig = _de_jargon_signature(row)
+            if not (_REFILL_ID.fullmatch(iid) and _REFILL_VER.fullmatch(ver) and row["topic"]) \
+                    or iid.upper() in known_ids or sig in known_sigs:
                 ignored += 1
                 continue
-            known.add(iid.upper())
-            row = {"id": iid, "version": ver, "topic": topic.strip(), "source": f"refill:{rec_p.parent.name}"}
-            if isinstance(c.get("brief"), dict):
-                row["brief"] = c["brief"]
-            new_lines.append(json.dumps(row, ensure_ascii=False))
+            known_ids.add(iid.upper())
+            known_sigs.add(sig)
+            new_lines.append(json.dumps(dict(row, source=f"refill:{tag}"), ensure_ascii=False))
             added.append(iid)
-        done[rec_p.parent.name] = {"added": added, "ignored": ignored}
-        if not added:  # nothing new: do not ask again until another card or isolation lands
-            bledger["refill_empty_at"] = len(bledger.get("completed", [])) + len(bledger.get("isolated_errors", []))
+        done[tag] = {"added": added, "ignored": ignored}
+        changed = True
+        if added:
+            bledger.pop("refill_backoff_s", None)
+            bledger.pop("refill_retry_at", None)
+        else:
+            _refill_backoff(bledger)
     if new_lines:
         with input_jsonl.open("a", encoding="utf-8", newline="\n") as fp:  # one append: rows others add stay intact
             fp.write(("\n" if text and not text.endswith("\n") else "") + "\n".join(new_lines) + "\n")
-    return True
+    return changed
 
 
 def _refill_tick(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any], unstarted: int, refill_below: int,
                  peer_pools: tuple[str, ...], pool_ids: set[str]) -> dict[str, Any] | None:
     """Keep one refill request open while fewer than `refill_below` candidates wait unstarted. Returns the
-    waiting entry for it, or None (refill off, pool deep enough, or the last refill found nothing new)."""
+    waiting entry for it (or for the back-off after an empty refill), or None when refill is off or not needed."""
     rdir = state_dir / REFILL_DIR
-    reqs = sorted(rdir.glob("*/refill.request.json")) if rdir.is_dir() else []
-    for req_p in reqs:
-        if not (req_p.parent / "refill.json").is_file():
-            return {"id": REFILL_DIR, "version": req_p.parent.name, "action": "WAIT_REFILL", "budget_blocked": False}
+    tags = sorted(p.name for p in rdir.iterdir() if p.is_dir() and re.fullmatch(r"r\d+", p.name)) if rdir.is_dir() else []
+    for tag in tags:
+        if (rdir / tag / "refill.request.json").is_file() and not (rdir / tag / "refill.json").is_file():
+            return {"id": REFILL_DIR, "version": tag, "action": "WAIT_REFILL", "budget_blocked": False}
     if refill_below <= 0 or unstarted >= refill_below:
         return None
-    if bledger.get("refill_empty_at") == len(bledger.get("completed", [])) + len(bledger.get("isolated_errors", [])):
-        return None
-    tag = f"r{len(reqs) + 1:03d}"
+    if time.time() < float(bledger.get("refill_retry_at") or 0):
+        return {"id": REFILL_DIR, "version": "backoff", "action": "REFILL_BACKOFF", "budget_blocked": False,
+                "retry_at": bledger["refill_retry_at"]}
+    tag = f"r{max((int(t[1:]) for t in tags), default=0) + 1:03d}"
     atomic_write_json(rdir / tag / "refill.request.json", {
         "key": f"refill@{tag}", "stage": "refill", "pool": str(input_jsonl.resolve()), "state": str(state_dir),
         "want": min(4, max(2, refill_below - unstarted)), "pool_ids": sorted(pool_ids),
@@ -2171,8 +2237,15 @@ def attempt_wrapper_main(argv: list[str]) -> int:
     return rc
 
 
-_BUDGET_HELP = "本批 GPUh 上限；默认不设上限（钱磊 2026-12-16：额度默认全开），需要临时限额时再给"
-_REFILL_HELP = "未开始的候选少于这个数就发一张 0-GPU 补题单（refill）；默认等于 --max-active（simulator 默认 0），0 关闭"
+_BUDGET_HELP = "本批 GPUh 上限；默认不设上限（钱磊 2026-12-16：额度默认全开），需要临时限额时再给非负数"
+
+
+def _budget_arg(text: str) -> float:
+    v = float(text)
+    if v != math.inf and not (math.isfinite(v) and v >= 0):
+        raise argparse.ArgumentTypeError("--batch-budget-gpuh must be >= 0 (omit it for no cap)")
+    return v
+_REFILL_HELP = "未开始的候选少于这个数就发一张 0-GPU 补题单（refill）；不限额的 live 批次默认等于 --max-active，限额批次与 simulator 默认 0；0 关闭"
 _PEER_HELP = "其他线的候选池路径，补题时只读去重；可重复"
 
 
@@ -2200,7 +2273,7 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--queue-dir", type=Path, help="隔离队列目录（默认使用生产 offline-queue）")
     pr.add_argument("--work-root", type=Path, default=ROOT)
     pr.add_argument("--max-active", type=int, default=6)
-    pr.add_argument("--batch-budget-gpuh", type=float, default=math.inf, help=_BUDGET_HELP)
+    pr.add_argument("--batch-budget-gpuh", type=_budget_arg, default=math.inf, help=_BUDGET_HELP)
     pr.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
     pr.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
     pr.add_argument("--backend", choices=("live", "sim"), default="live")
@@ -2227,7 +2300,7 @@ def main(argv: list[str] | None = None) -> int:
     pwt.add_argument("--queue-dir", type=Path)
     pwt.add_argument("--work-root", type=Path, default=ROOT)
     pwt.add_argument("--max-active", type=int, default=6)
-    pwt.add_argument("--batch-budget-gpuh", type=float, default=math.inf, help=_BUDGET_HELP)
+    pwt.add_argument("--batch-budget-gpuh", type=_budget_arg, default=math.inf, help=_BUDGET_HELP)
     pwt.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
     pwt.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
     pwt.add_argument("--backend", choices=("live", "sim"), default="live")
@@ -2243,7 +2316,7 @@ def main(argv: list[str] | None = None) -> int:
     ph.add_argument("--work-root", type=Path, default=ROOT)
     ph.add_argument("--max-active", type=int, default=6)
     ph.add_argument("--max-agents", type=int, default=2)
-    ph.add_argument("--batch-budget-gpuh", type=float, default=math.inf, help=_BUDGET_HELP)
+    ph.add_argument("--batch-budget-gpuh", type=_budget_arg, default=math.inf, help=_BUDGET_HELP)
     ph.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
     ph.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
     ph.add_argument("--interval", type=float, default=60.0)
@@ -2274,8 +2347,9 @@ def main(argv: list[str] | None = None) -> int:
     pll.add_argument("--state", type=Path, required=True)
 
     args = p.parse_args(raw_argv)
-    if getattr(args, "refill_below", 0) is None:  # on by default for live batches, off for the simulator
-        args.refill_below = args.max_active if getattr(args, "backend", "live") == "live" else 0
+    if getattr(args, "refill_below", 0) is None:  # on by default for uncapped live batches only
+        args.refill_below = args.max_active if getattr(args, "backend", "live") == "live" \
+            and args.batch_budget_gpuh == math.inf else 0
 
     if args.cmd == "leads":
         print(json.dumps(pending_leads(args.state), ensure_ascii=False, indent=2))
