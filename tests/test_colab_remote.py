@@ -627,6 +627,51 @@ class TestColabRemoteBridge(unittest.TestCase):
         for pf in part_files:
             pf.unlink()
 
+    def test_ssh_node_pythonpath_registry_and_5090_priority_routing(self) -> None:
+        import run_remote_experiment as runner
+
+        # Lab 4090s must never point to bare system 'python3' without torch/mujoco
+        for host in ("4090_first_use", "qianlei-2", "4090-A", "4090-B", "4090-C", "4090-D", "l40s-1"):
+            self.assertNotEqual(runner.NODE_PYTHON[host], "python3", host)
+            self.assertTrue(runner.NODE_PYTHONPATH.get(host), f"missing PYTHONPATH for {host}")
+        self.assertIn("pydeps_mw", runner.NODE_PYTHONPATH["l40s-1"])
+
+        # When both a lab 4090 and a 5090 (4090_first_use) are idle in :8765, auto prioritizes the 5090 regardless of list order
+        fake_overview = {
+            "nodes": [
+                {"id": "4090-D", "online": True, "active_records": [], "gpus": [{"memory_used_mib": 100, "utilization_gpu": 0}]},
+                {"id": "4090_first_use", "online": True, "active_records": [], "gpus": [{"memory_used_mib": 64, "utilization_gpu": 0}]},
+            ]
+        }
+
+        class _FakeResp:
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return False
+            def read(self):
+                return json.dumps(fake_overview).encode("utf-8")
+
+        class _FakeOpener:
+            def open(self, *_a, **_kw):
+                return _FakeResp()
+
+        with patch("urllib.request.build_opener", return_value=_FakeOpener()):
+            self.assertEqual(runner._select_auto_node(), "4090_first_use")
+
+        # When SSH GPUs are busy, zero-queue l40s-1 (0 running, 0 pending) is selected before remote g1;
+        # once l40s-1 has queued/running work (1, 1), auto skips l40s-1 and fans out to boden-4090d!
+        with (
+            patch("urllib.request.build_opener", side_effect=OSError("no idle ssh")),
+            patch.object(runner, "REPO_ROOT", self.work),
+            patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+            patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
+        ):
+            with patch.object(runner, "_probe_l40s_counts", return_value=(0, 0)):
+                self.assertEqual(runner._select_auto_node(), "l40s-1")
+            with patch.object(runner, "_probe_l40s_counts", return_value=(1, 1)):
+                self.assertEqual(runner._select_auto_node(), "boden-4090d")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -26,14 +26,40 @@ if str(HERE) not in sys.path:
 
 BANNED_NODES = {"4090_youxian1", "4090_youxian2", "westd", "westd:48571", "featurize-3", "local"}
 NODE_PYTHON = {
-    "4090_first_use": "/root/miniconda3/envs/sim311/bin/python",
+    "4090_first_use": "/root/miniconda3/bin/python",
     "qianlei-2": "/root/miniconda3/bin/python",
-    "4090-A": "python3",
-    "4090-C": "python3",
-    "4090-D": "python3",
+    "4090-A": "/home/zhaobo/a2r-e10/py311/bin/python",
+    "4090-B": "/home/zhaobo/a2r-e10/py311/bin/python",
+    "4090-C": "/home/zhaobo/a2r-environments/envs/train-3de9461f2664/bin/python",
+    "4090-D": "/home/zhaobo/a2r-e10/py311/bin/python",
+    "4090-E": "/home/bozhao/a2r-e10/py311/bin/python",
+    "5090-A": "/home/zyl5090/a2r-e10/py311/bin/python",
     "l40s-1": "/opt/conda/bin/python",
     "colab": "python3",
 }
+NODE_PYTHONPATH = {
+    "4090_first_use": "/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/ar_mw_pydeps",
+    "qianlei-2": "/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/nv9_pydeps:/root/nv4_pydeps_sg:/root/autodl-tmp/ar_mw_pydeps",
+    "4090-A": "/home/zhaobo/wave_mt50_sota/pydeps",
+    "4090-B": "/home/zhaobo/wave_mt50_sota/pydeps",
+    "4090-C": "/home/zhaobo/nv3_work/pydeps:/home/zhaobo/flipcup-progress-20261105/pydeps",
+    "4090-D": "/home/zhaobo/wave_mt50_sota/pydeps:/home/zhaobo/nv4_pydeps_sg",
+    "l40s-1": "/root/gpufree-data/pydeps:/root/gpufree-data/pydeps_mw",
+}
+NODE_EXTRA_ENV: dict[str, tuple[str, ...]] = {
+    "4090-B": ("http_proxy=", "https_proxy=", "HTTP_PROXY=", "HTTPS_PROXY="),
+    "5090-A": ("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json",),
+}
+SSH_AUTO_PRIORITY = (
+    "4090_first_use",
+    "qianlei-2",
+    "4090-C",
+    "4090-D",
+    "4090-A",
+    "4090-B",
+    "4090-E",
+    "5090-A",
+)
 G1_REMOTE_NODES: dict[str, tuple[str, list[str]]] = {
     "boden-4090d": ("boden-4090d", []),
     "colab-g1": ("L4", ["G4", "T4"]),
@@ -56,26 +82,55 @@ SSH_BASE_OPTS = [
 GPU_MANAGER_CLI = Path(r"C:\Users\33539\gpu-manager\client.py")
 
 
+def _probe_l40s_counts() -> tuple[int, int] | None:
+    """Return (running_count, pending_count) on l40s-1 using cached watcher status, or None if unavailable."""
+    try:
+        import wait_job_done as watcher
+        info = watcher.get_l40s_status_cached(max_age_s=75)
+        if not isinstance(info, dict) or info.get("error"):
+            return None
+        running = int(info.get("running_count", info.get("active", 0)) or 0)
+        pending = int(info.get("pending_count", info.get("pending", 0)) or 0)
+        if "jobs" in info and ("running_count" not in info and "pending_count" not in info):
+            jobs = info.get("jobs") or []
+            running = sum(1 for j in jobs if j.get("status") == "running")
+            pending = sum(1 for j in jobs if j.get("status") == "pending")
+        return running, pending
+    except Exception:
+        return None
+
+
 def _select_auto_node() -> str:
-    """Pick an idle node across local SSH GPUs (:8765), local CDP Colab, and remote g1 (boden-4090d / colab-g1)."""
+    """Pick an idle node by tier: 5090/4090 SSH (:8765) -> zero-queue l40s-1 -> local Colab -> boden/colab-g1 -> low-queue l40s-1."""
     import urllib.request
 
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open("http://127.0.0.1:8765/api/overview", timeout=2.5) as resp:
             ov = json.loads(resp.read().decode("utf-8", "replace"))
+        rank = {name: idx for idx, name in enumerate(SSH_AUTO_PRIORITY)}
+        idle_ssh: list[tuple[int, float, str]] = []
         for n in ov.get("nodes", []):
             nid = str(n.get("id") or "")
-            if nid not in NODE_PYTHON or nid in BANNED_NODES or not n.get("online"):
+            if nid not in NODE_PYTHON or nid in BANNED_NODES or nid in ("l40s-1", "colab") or not n.get("online"):
                 continue
             gpus = n.get("gpus") or []
             active_recs = n.get("active_records") or []
             if gpus and not active_recs:
                 g0 = gpus[0]
-                if float(g0.get("memory_used_mib", 99999)) < 2500 and float(g0.get("utilization_gpu", 100)) < 20:
-                    return nid
+                mem_mib = float(g0.get("memory_used_mib", 99999))
+                util_pct = float(g0.get("utilization_gpu", 100))
+                if mem_mib < 2500 and util_pct < 20:
+                    idle_ssh.append((rank.get(nid, 99), mem_mib, nid))
+        if idle_ssh:
+            idle_ssh.sort()
+            return idle_ssh[0][2]
     except Exception:
         pass
+
+    l40s_counts = _probe_l40s_counts()
+    if l40s_counts is not None and l40s_counts == (0, 0):
+        return "l40s-1"
 
     if COLAB_GRABBER_CLI.is_file():
         try:
@@ -99,6 +154,9 @@ def _select_auto_node() -> str:
             return "colab-g1"
     except Exception:
         pass
+
+    if l40s_counts is not None and l40s_counts[1] < 2:
+        return "l40s-1"
 
     raise RuntimeError("no verified idle node; specify --node for a managed queue")
 
@@ -577,9 +635,17 @@ def _dispatch(ap, args, script_path, local, pending, state):
     call = (attempt, files, argv, name)
     source = inspect.getsource(_remote_run) + f"\n_remote_run(*{call!r})"
     prefix = ["taskset", "-c", "0-11,14-31"] if node == "4090-D" else []
-    env = ["env", f"CUDA_VISIBLE_DEVICES={args.gpu}", "PYTHONUNBUFFERED=1"]
-    if node == "l40s-1":
-        env.append("PYTHONPATH=/root/gpufree-data/pydeps")
+    env = ["env", f"CUDA_VISIBLE_DEVICES={args.gpu}", "PYTHONUNBUFFERED=1", *NODE_EXTRA_ENV.get(node, ())]
+    if node in NODE_PYTHONPATH:
+        env.append(f"PYTHONPATH={NODE_PYTHONPATH[node]}")
+    if node == "l40s-1" and args.node.strip() == "l40s-1" and state is None and not args.dry_run:
+        counts = _probe_l40s_counts()
+        if counts is not None and (counts[0] + counts[1]) >= 1:
+            print(
+                f"L40S_CONGESTION_NOTICE running={counts[0]} pending={counts[1]}: "
+                "prefer `--node auto` to fan out across idle 5090/4090/Colab/boden-4090d instead of queueing on l40s-1",
+                file=sys.stderr,
+            )
     command = shlex.join([*env, *prefix, NODE_PYTHON[node], "-c", source])
     if args.dry_run:
         print(json.dumps(dict(preflight="PASS_STRICT", stage=args.stage, node=node, task=args.task,

@@ -826,7 +826,7 @@ def _run_batch_orchestrator(
     state_dir: Path,
     queue_dir: Path | None = None,
     work_root: Path | None = None,
-    max_active: int = 4,
+    max_active: int = 6,
     batch_budget_gpuh: float = 48.0,
     backend: str = "live",
     sim_spec_path: Path | None = None,
@@ -1363,8 +1363,8 @@ STAGE_BRIEF = {
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
     "probe": _BRIEF_HEAD + (
         "- 先跑 Stage-0a（Oracle + 2 个对口强基线，`tier1_harness.evaluate_gate0_probe`），再同 seed 跑 Ours+1 消融\n"
-        "- 上卡用 `run_remote_experiment.py --stage probe --node auto`（首次探针尚无结果清单；`auto` 自动在直连空卡、本机 Colab、8 卡 `boden-4090d` 与 `colab-g1` 间选卡，也可显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同实验全臂同卡）\n"
-        "- 探针不过：只交 `probe`，不开 Tier-1。过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
+        "- 上卡默认用 `run_remote_experiment.py --stage probe --node auto`（`auto` 按双 5090 空卡→实验室 4090 空卡→零排队 `l40s-1`→本机 Colab→`boden-4090d`→`colab-g1` 自动分流并挂载各机 3D 基准 `pydeps`；`l40s-1` 有排队时严禁硬编码 `--node l40s-1` 干等，守 G12 同实验全臂同卡）\n"
+        "- 严守 Stage-0 `<=0.75 GPUh` 标尺：探针不过立即如实只交 `probe`（`duel_passed: false`）止损腾槽，严禁单题占槽反复刷 >2 轮探针；过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
     "confirm": _BRIEF_HEAD + (
         "- 只在留出集跑确认实验（Tier-2），用 `run_remote_experiment.py --node auto`（或显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同卡），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
         "- headline 必须与 audit_manifest.json 同名主项一致\n"),
@@ -2011,7 +2011,7 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     pr.add_argument("--queue-dir", type=Path, help="隔离队列目录（默认使用生产 offline-queue）")
     pr.add_argument("--work-root", type=Path, default=ROOT)
-    pr.add_argument("--max-active", type=int, default=4)
+    pr.add_argument("--max-active", type=int, default=6)
     pr.add_argument("--batch-budget-gpuh", type=float, default=48.0)
     pr.add_argument("--backend", choices=("live", "sim"), default="live")
     pr.add_argument("--sim-spec", type=Path)
@@ -2036,7 +2036,7 @@ def main(argv: list[str] | None = None) -> int:
     pwt.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     pwt.add_argument("--queue-dir", type=Path)
     pwt.add_argument("--work-root", type=Path, default=ROOT)
-    pwt.add_argument("--max-active", type=int, default=4)
+    pwt.add_argument("--max-active", type=int, default=6)
     pwt.add_argument("--batch-budget-gpuh", type=float, default=48.0)
     pwt.add_argument("--backend", choices=("live", "sim"), default="live")
     pwt.add_argument("--live-driver", type=Path)
@@ -2049,7 +2049,7 @@ def main(argv: list[str] | None = None) -> int:
     ph.add_argument("--state", type=Path, default=ROOT / "_scratch" / "batch")
     ph.add_argument("--queue-dir", type=Path)
     ph.add_argument("--work-root", type=Path, default=ROOT)
-    ph.add_argument("--max-active", type=int, default=4)
+    ph.add_argument("--max-active", type=int, default=6)
     ph.add_argument("--max-agents", type=int, default=2)
     ph.add_argument("--batch-budget-gpuh", type=float, default=48.0)
     ph.add_argument("--interval", type=float, default=60.0)
