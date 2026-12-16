@@ -711,11 +711,12 @@ class Tests(unittest.TestCase):
         # Budget counts reservations: a 1 GPUh batch with 6 GPUh plans opens no paid request.
         self.assertEqual(out["status"], "BUDGET_EXHAUSTED")
         self.assertEqual(out["ledger"]["paid_dispatches"], {})
-        # A 0 GPUh batch still runs 0-GPU scope requests and blocks before paid probe.
-        out0 = run("budget_zero", [dict(A, brief=None, plan=None)], backend="sim", max_active=1, batch_budget_gpuh=0)
-        self.assertEqual(out0["status"], "BUDGET_EXHAUSTED")
-        self.assertTrue((self.tmp / "budget_zero/s/A/v1/scope.json").is_file())
-        self.assertFalse((self.tmp / "budget_zero/s/A/v1/probe.request.json").exists())
+        # A 0 GPUh batch still runs 0-GPU scope requests and blocks before paid probe (null brief/plan is treated as missing).
+        for tag, row0 in (("budget_zero", dict(A)), ("budget_zero_null", dict(A, brief=None, plan=None))):
+            out0 = run(tag, [row0], backend="sim", max_active=1, batch_budget_gpuh=0)
+            self.assertEqual(out0["status"], "BUDGET_EXHAUSTED", tag)
+            self.assertTrue((self.tmp / f"{tag}/s/A/v1/scope.json").is_file(), tag)
+            self.assertFalse((self.tmp / f"{tag}/s/A/v1/probe.request.json").exists(), tag)
         # One GPU slot is shared by probe and confirm.
         out = run("slots", [A, B], backend="sim", max_active=1, batch_budget_gpuh=100)
         self.assertEqual(out["status"], "COMPLETED")
