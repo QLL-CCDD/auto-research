@@ -1,6 +1,7 @@
 """Offline transport replay. Only a fixture-copying Python process runs locally."""
 import contextlib
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -35,6 +36,7 @@ class Bridge(unittest.TestCase):
         self.addCleanup(stack.close)
         self.root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         self.output = self.root / "result.json"
+        self.pending = self.root / "result.json.pending"
         self.output.write_bytes(b'{"old":1}')
         self.src = self.root / "copy.py"
         self.src.write_text("import shutil, sys\nshutil.copyfile('sample.dat', sys.argv[1])\n")
@@ -99,14 +101,96 @@ class Bridge(unittest.TestCase):
         self.assertIn("exit=7", self.replay()[1])
         self.assertEqual(len(list(self.root.glob("*/.done"))), 2)
 
-    def test_old_destination_and_timeout(self):
+    @unittest.skipIf(os.name == "nt", "local stand-in for remote bash")
+    def test_flat_and_package_share_verified_module(self):
+        # A dependency-free common module exercises both imports without NumPy.
+        repo = self.root / "repo"
+        common = repo / "experiments/common"
+        common.mkdir(parents=True)
+        (common / "tier1_harness.py").write_text("VALUE = 42")
+        (common / "stage0_3d_runners.py").write_text("from experiments.common.tier1_harness import VALUE")
+        self.src.write_text(
+            "import os, stage0_3d_runners as flat\n"
+            "from experiments.common import stage0_3d_runners as pkg\n"
+            "assert pkg.VALUE == flat.VALUE == 42\n"
+            "assert os.path.samefile(pkg.__file__, flat.__file__)\n" + self.src.read_text())
+        with patch.object(runner, "REPO_ROOT", repo), patch.dict(os.environ, PYTHONPATH=""):
+            self.assertEqual(self.replay(), (0, ""))
+
+    def test_timeout_resume_and_late_receipt(self):
+        def complete(pid, marker, log, receipt, *args, **kwargs):
+            self.assertEqual((pid, Path(marker).parent.name), (42, state["attempt"]))
+            digest = hashlib.sha256(P81.read_bytes()).hexdigest()
+            Path(receipt).write_text(json.dumps([state["attempt"], 0, digest]))
+            return 0
+
+        def pull(args):
+            args.local_path.write_bytes(P81.read_bytes())
+            return 0
+
+        with (patch.object(sync, "cmd_upload", return_value=0) as upload,
+              patch.object(sync, "run_cell0", return_value="REMOTE_PID=42") as launch,
+              patch.object(watcher, "wait_colab_job", return_value=3) as wait,
+              patch.object(runner, "_select_auto_node", return_value="colab") as select,
+              patch.object(sync, "cmd_pull", side_effect=pull) as download):
+            self.assertEqual(self.dispatch("auto")[0], 3)
+            state = json.loads(self.pending.read_text())
+            self.assertEqual((state["pid"], state["node"]), (42, "colab"))
+            upload.reset_mock()
+            self.assertEqual(self.dispatch("auto")[0], 3)
+            self.assertEqual(self.manager.call_count, 1)
+            self.assertEqual(self.manager.call_args.args[0][0], "start")
+            download.assert_not_called()
+            self.assertEqual(self.dispatch("4090-A")[0], 2)
+            self.sample.write_bytes(b"changed")
+            self.assertEqual(self.dispatch()[0], 2)
+            self.sample.write_bytes(P81.read_bytes())
+            wait.side_effect = complete
+            self.assertEqual(self.dispatch("auto", "--max-wait", "60")[0], 0)
+            self.assertEqual(self.output.read_bytes(), P81.read_bytes())
+            self.assertFalse(self.pending.exists())
+            self.assertEqual([c.args[0][0] for c in self.manager.call_args_list], ["start", "finish"])
+            select.assert_called_once()
+            launch.assert_called_once()
+            upload.assert_not_called()
+
+    def test_launch_ack_lost_waits_for_same_marker(self):
         with (patch.object(sync, "cmd_upload", return_value=0),
-              patch.object(sync, "run_cell0", return_value="REMOTE_PID=42"),
-              patch.object(watcher, "wait_colab_job", return_value=3),
-              patch.object(sync, "cmd_pull") as pull):
+              patch.object(sync, "run_cell0", side_effect=TimeoutError) as launch,
+              patch.object(watcher, "wait_colab_job", return_value=3) as wait):
+            self.assertEqual(self.dispatch()[0], 1)
+            state = json.loads(self.pending.read_text())
+            self.assertIsNone(state["pid"])
             self.assertEqual(self.dispatch()[0], 3)
-            self.assertIn("failed", self.manager.call_args.args[0])
-            pull.assert_not_called()
+            self.assertEqual(wait.call_args.args[:2], (None, state["rdir"] + "/.done"))
+            launch.assert_called_once()
+            self.assertEqual(self.manager.call_count, 1)
+            self.assertTrue(self.pending.exists())
+
+    def test_queue_ack_lost_reuses_job(self):
+        with (patch.object(l40s_exec, "upload_file"),
+              patch.object(l40s_exec, "run_remote", return_value="") as add,
+              patch.object(watcher, "alloc_l40s_slot", return_value=dict(job_id="p7_test", priority=7)) as alloc,
+              patch.object(watcher, "wait_l40s_job", return_value=2) as wait):
+            self.assertIn("REMOTE_JOB_PENDING", self.dispatch("l40s-1")[1])
+            self.assertEqual(self.dispatch("l40s-1")[0], 2)
+            self.assertEqual(wait.call_args.args[0], "p7_test")
+            alloc.assert_called_once()
+            add.assert_called_once()
+            self.assertEqual(self.manager.call_count, 1)
+            self.assertTrue(self.pending.exists())
+
+    def test_concurrent_reconcile_refused(self):
+        def wait(*args, **kwargs):
+            self.assertEqual(self.dispatch()[0], 2)
+            return 3
+
+        with (patch.object(sync, "cmd_upload", return_value=0),
+              patch.object(sync, "run_cell0", return_value="REMOTE_PID=42") as launch,
+              patch.object(watcher, "wait_colab_job", side_effect=wait) as watcher_call):
+            self.assertEqual(self.dispatch()[0], 3)
+            launch.assert_called_once()
+            watcher_call.assert_called_once()
 
     def test_wrong_receipt_and_corrupt_pull(self):
         def wait(pid, marker, log, local, *args, **kwargs):
@@ -132,6 +216,7 @@ class Bridge(unittest.TestCase):
         with patch.object(sync, "run_cell0", return_value="OSError: upload failed") as cell:
             self.assertEqual(self.dispatch()[0], 1)
             self.assertEqual(cell.call_count, 1)
+            self.assertFalse(self.pending.exists())
             self.manager.assert_not_called()
 
     def test_empty_and_multiframe_integrity(self):
@@ -210,17 +295,26 @@ class Bridge(unittest.TestCase):
             self.assertEqual(call.call_count, 1)
             self.assertEqual(statuses, [False])
 
-    def test_ssh_timeout_and_failed_queue_job(self):
+    def test_ssh_timeout(self):
         proc = NS(stdout="REMOTE_PID=42")
         with (patch.object(runner.subprocess, "run", return_value=proc) as run,
               patch.object(watcher, "wait_ssh_job", return_value=3)):
             self.assertEqual(self.dispatch("4090-A")[0], 3)
+            self.assertEqual(self.dispatch("4090-A")[0], 3)
+            self.assertEqual(json.loads(self.pending.read_text())["pid"], 42)
             self.assertEqual(run.call_count, 3)
-        with (patch.object(l40s_exec, "upload_file"), patch.object(l40s_exec, "run_remote", return_value="Queued j "),
+
+    def test_failed_queue_job(self):
+        with (patch.object(l40s_exec, "upload_file"), patch.object(l40s_exec, "run_remote", return_value="Queued j ") as add,
               patch.object(watcher, "alloc_l40s_slot", return_value=dict(job_id="j", priority=3)),
-              patch.object(watcher, "wait_l40s_job", return_value=0),
+              patch.object(watcher, "wait_l40s_job", side_effect=[3, 0]) as wait,
               patch.object(l40s_exec, "download_file", side_effect=RuntimeError("missing receipt"))):
+            self.assertEqual(self.dispatch("l40s-1")[0], 3)
+            self.assertEqual(json.loads(self.pending.read_text())["job"], "j")
             self.assertIn("missing receipt", self.dispatch("l40s-1")[1])
+            self.assertEqual([c.args[0] for c in wait.call_args_list], ["j", "j"])
+            add.assert_called_once()
+            self.assertTrue(self.pending.exists())
 
     def test_read_only_and_duplicate_target(self):
         with patch.dict(os.environ, AUTO_RESEARCH_MODE="review"), self.assertRaises(SystemExit):

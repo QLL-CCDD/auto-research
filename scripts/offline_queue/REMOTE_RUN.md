@@ -10,10 +10,12 @@ python -X utf8 scripts/offline_queue/run_remote_experiment.py --dir experiments/
 ```
 
 - 首次探针传 `--stage probe`，允许尚无结果清单，仍检查查新记录和已有清单。默认 `--stage confirm` 要求完整的 `audit_manifest.json`。
-- 按实际脚本改输出参数名。`{out}` 会替换为此次任务的独立绝对路径，`--remote-dir` 是父目录。输入文件平铺在运行目录，依赖用 `--extra-upload`。固定写到其他目录、依赖完整项目结构或从旧输出续跑的脚本需先由本地适配。
+- 按实际脚本改输出参数名。`{out}` 会替换为此次任务的独立绝对路径，`--remote-dir` 是父目录。输入文件平铺在运行目录。远端校验哈希后，将已上传的 `tier1_harness.py` 和 `stage0_3d_runners.py` 硬链接到带 `__init__.py` 的 `experiments/common/`，兼容两种导入路径。其他依赖用 `--extra-upload`。固定写到其他目录、依赖完整项目结构或从旧输出续跑的脚本需先由本地适配。
 - 上卡前严格预检一次。`auto` 只选管理器确认空闲的 GPU 0，没找到就退出。直连、队列或 Colab 可显式指定。需由办公机配置 GPU Manager 并确认登记正常。已有浏览器、调度服务和远端依赖不会随 PR 部署。
 - 等待零模型调用。只有本次 `REMOTE_JOB_HARVESTED` 且进程返回 0 才交下游。按任务重复指定 `--require-key` 校验必需的顶层字段，默认只确认完整传输和非空 JSON 容器。实验成败留给结果审核。默认短回执，可选 `--summarize`（需 NumPy）。
 - P81 的 `run_p81_vlarl_cf.py` 在多阶段反复保存，最终 `comparison` 含 `STOP_FALSIFIED` 仍可正常收回。W2-01 的 `summary_p86_falsified.md` 记载 P83 任务提前中止，已有 `part2_methods` 可供复盘，不能冒充完整的 `comparison`。
-- 等待超时返回 3，不杀远端进程。先查返回的独立目录和进程状态，避免重复派单。失败保留先前本地结果。Colab 自动备份最近 8 KiB 日志，完整日志在远端 `run.log`，队列任务走其原日志。异常中断若遗留 `<结果>.pending`，核对其中任务路径并确认旧派单进程已退出后再清理。
+- 等待超时返回 3，不杀进程，不向 GPU Manager 报结束。启动确认丢失、回执缺失或下载损坏也保留 `<结果>.pending` 和原结果。文件记录任务、节点、attempt、远端目录、请求指纹和已知 PID 或队列 job。Colab 仅备份最近 8 KiB 日志，完整日志在远端 `run.log`，队列任务走原日志。
+- **同一办公机、同一结果路径重试原命令**，可以调大 `--max-wait`。有占位时直接等原任务，`auto` 不重选节点，PID 未知时只等该目录的 `.done`。输入内容、节点或参数冲突及并发领取返回 2。只有确认本次结束并收回相符文件，或确认本次已失败，才自动释放。已完成且不再有占位时，再运行会新派单。
+- 旧格式、损坏的占位或远端永久丢失回执时，先核对远端目录、PID 或队列记录，确认远端任务和本地收果进程均已结束，再归档占位并核销管理器记录。不要仅凭本地等待超时删占位或换输出路径重跑。不同办公机和不同结果路径之间没有全局互斥。
 
 离线回归运行 `python -X utf8 tests/test_remote_bridge.py`。Linux/macOS 可执行本地文件复制子进程来回放完整收果，Windows 跳过需要 bash 的部分。测试不访问浏览器、GPU 或真实队列。

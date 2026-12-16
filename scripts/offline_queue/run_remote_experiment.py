@@ -99,6 +99,7 @@ def _remote_run(attempt, files, argv, result):
     """Sent to the remote Python, independent of the dispatcher's dependencies."""
     import hashlib
     import json
+    import os
     from pathlib import Path
     import subprocess
     import sys
@@ -108,6 +109,14 @@ def _remote_run(attempt, files, argv, result):
 
     if any(sha(name) != expected for name, expected in files.items()):
         raise RuntimeError("input checksum mismatch")
+    # Keep legacy flat imports and package imports on the same verified bytes.
+    common = Path("experiments/common")
+    common.mkdir(parents=True, exist_ok=True)
+    for package in (common.parent, common):
+        (package / "__init__.py").touch()
+    for name in ("tier1_harness.py", "stage0_3d_runners.py"):
+        if name in files:
+            os.link(name, common / name)
     if Path(result).exists():
         raise FileExistsError(result)
     Path(result).parent.mkdir(parents=True, exist_ok=True)
@@ -119,62 +128,85 @@ def _remote_run(attempt, files, argv, result):
     sys.exit(rc or (0 if digest else 1))
 
 
-def _harvest(args, node, rdir, rjson, local, uploads, command, attempt):
+def _launch(args, state, pending, uploads, command):
+    """Reserve just before the first operation that might start remote work."""
     import wait_job_done as watcher
 
+    node, rdir = state["node"], state["rdir"]
     rlog = f"{rdir}/run.log"
-    marker = f"{rdir}/.done"
-    started = False
-    status = "failed"
-    rc = 1
-    with tempfile.TemporaryDirectory(dir=local.parent) as scratch:
-        receipt = Path(scratch) / "receipt"
-        result = Path(scratch) / "result"
-        try:
-            if node == "colab":
-                import colab_sync as sync
-                for src in uploads:
-                    if sync.cmd_upload(argparse.Namespace(local_path=src, remote_path=f"{rdir}/{src.name}")):
-                        raise RuntimeError(f"upload failed: {src.name}")
-                out = sync.run_cell0(f"""
+    if node == "colab":
+        import colab_sync as sync
+        for src in uploads:
+            if sync.cmd_upload(argparse.Namespace(local_path=src, remote_path=f"{rdir}/{src.name}")):
+                raise RuntimeError(f"upload failed: {src.name}")
+    elif node == "l40s-1":
+        import l40s_exec as queue
+        for src in uploads:
+            queue.upload_file(src, f"{rdir}/{src.name}")
+        slot = watcher.alloc_l40s_slot(args.task + "_" + state["attempt"][:12])
+        job = state["job"] = slot["job_id"]
+        rlog = f"/workspace/auto_queue/logs/{job}.log"
+        add = shlex.join([NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
+                          "--work_dir", "/workspace/auto_queue", "add", "--id", job,
+                          "--name", args.task, "--cmd", command, "--cwd", rdir,
+                          "--priority", str(slot["priority"])])
+    else:
+        ssh = ["ssh", "-n", *SSH_BASE_OPTS, node]
+        subprocess.run([*ssh, f"mkdir -p {rdir}"], check=True, timeout=20)
+        subprocess.run(["scp", *SSH_BASE_OPTS, *map(str, uploads), f"{node}:{rdir}/"],
+                       check=True, timeout=120)
+
+    with pending.open("x", encoding="utf-8") as handle:
+        json.dump(state, handle)
+    try:
+        if node == "colab":
+            out = sync.run_cell0(f"""
 import subprocess
 with open({rlog!r}, 'xb') as _log:
     _p = subprocess.Popen(['bash', '-c', {command!r}], cwd={rdir!r},
                           stdout=_log, stderr=subprocess.STDOUT, start_new_session=True)
 print('REMOTE_PID=' + str(_p.pid))
 """, timeout_s=60)
-            elif node == "l40s-1":
-                import l40s_exec as queue
-                for src in uploads:
-                    queue.upload_file(src, f"{rdir}/{src.name}")
-                slot = watcher.alloc_l40s_slot(args.task + "_" + attempt[:12])
-                job = slot["job_id"]
-                rlog = f"/workspace/auto_queue/logs/{job}.log"
-                add = shlex.join([NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
-                                  "--work_dir", "/workspace/auto_queue", "add", "--id", job,
-                                  "--name", args.task, "--cmd", command, "--cwd", rdir,
-                                  "--priority", str(slot["priority"])])
-                if f"Queued {job} " not in queue.run_remote(add, timeout=45):
-                    raise RuntimeError("missing queue acknowledgement")
-            else:
-                ssh = ["ssh", "-n", *SSH_BASE_OPTS, node]
-                subprocess.run([*ssh, f"mkdir -p {rdir}"], check=True, timeout=20)
-                subprocess.run(["scp", *SSH_BASE_OPTS, *map(str, uploads), f"{node}:{rdir}/"],
-                               check=True, timeout=120)
-                launch = f"cd {rdir} || exit 1; nohup bash -c {shlex.quote(command)} >run.log 2>&1 </dev/null & echo REMOTE_PID=$!"
-                out = subprocess.run([*ssh, launch], check=True, capture_output=True, text=True,
-                                     timeout=25).stdout
+        elif node == "l40s-1":
+            if f"Queued {job} " not in queue.run_remote(add, timeout=45):
+                raise RuntimeError("missing queue acknowledgement")
+            return
+        else:
+            launch = f"cd {rdir} || exit 1; nohup bash -c {shlex.quote(command)} >run.log 2>&1 </dev/null & echo REMOTE_PID=$!"
+            out = subprocess.run([*ssh, launch], check=True, capture_output=True, text=True,
+                                 timeout=25).stdout
+        match = re.fullmatch(r"REMOTE_PID=([1-9]\d*)", out.strip())
+        if not match:
+            raise RuntimeError("missing remote PID")
+        state["pid"] = int(match.group(1))
+        tmp = pending.with_suffix(".pending.tmp")
+        tmp.write_text(json.dumps(state), encoding="utf-8")
+        tmp.replace(pending)
+    finally:
+        # A lost acknowledgement can still mean a live job. Keep it accounted for.
+        _gpu_manager_call(["start", "--task", args.task, "--node", node, "--gpu", args.gpu,
+                           "--project", "auto-research", "--pid", str(state["pid"] or 0),
+                           "--vram-mib", str(args.vram_mib), "--log", rlog,
+                           "--note", "attempt=" + state["attempt"]])
 
-            pid = 0
-            if node != "l40s-1":
-                match = re.fullmatch(r"REMOTE_PID=([1-9]\d*)", out.strip())
-                if not match:
-                    raise RuntimeError("missing remote PID")
-                pid = int(match.group(1))
-            _gpu_manager_call(["start", "--task", args.task, "--node", node, "--gpu", args.gpu,
-                               "--project", "auto-research", "--pid", str(pid), "--vram-mib",
-                               str(args.vram_mib), "--log", rlog, "--note", f"attempt={attempt}"])
-            started = True
+
+def _harvest(args, state, pending, rjson, local):
+    import wait_job_done as watcher
+
+    node, rdir, attempt = state["node"], state["rdir"], state["attempt"]
+    pid, job = state["pid"], state["job"]
+    if node == "colab":
+        import colab_sync as sync
+    elif node == "l40s-1":
+        import l40s_exec as queue
+    rlog = f"{rdir}/run.log"
+    marker = f"{rdir}/.done"
+    terminal = False
+    status = "failed"
+    with tempfile.TemporaryDirectory(dir=local.parent) as scratch:
+        receipt = Path(scratch) / "receipt"
+        result = Path(scratch) / "result"
+        try:
             # The old watchers also return zero for PID death/failed queue jobs.
             # Watch the wrapper's terminal receipt, never an experiment checkpoint.
             interval = max(20, args.interval)
@@ -203,12 +235,16 @@ print('REMOTE_PID=' + str(_p.pid))
             if node != "colab":
                 pull(marker, receipt)
             identity, exit_code, digest = json.loads(receipt.read_text(encoding="utf-8"))
-            if identity != attempt or type(exit_code) is not int or exit_code != 0 or not digest:
+            if identity != attempt or type(exit_code) is not int:
+                raise RuntimeError("wrong completion receipt")
+            if exit_code != 0 or not digest:
+                terminal = True
                 raise RuntimeError(f"missing/failed completion receipt (exit={exit_code})")
             pull(rjson, result)
             raw = result.read_bytes()
             if hashlib.sha256(raw).hexdigest() != digest:
                 raise RuntimeError("result digest mismatch")
+            terminal = True
             payload = json.loads(raw.decode("utf-8"), parse_constant=_invalid_number)
             if not isinstance(payload, (dict, list)) or not payload:
                 raise ValueError("empty or invalid result")
@@ -224,9 +260,10 @@ print('REMOTE_PID=' + str(_p.pid))
                   f"sha256={digest} bytes={len(raw)} local_json={local}")
             return 0
         finally:
-            if started:
+            if terminal:
                 _gpu_manager_call(["finish", "--task", args.task, "--node", node, "--status", status,
                                    "--note", f"attempt={attempt} wait_rc={rc}"])
+                pending.unlink()
 
 
 def _invalid_number(value):
@@ -272,7 +309,45 @@ def main() -> int:
 
     _run_preflight_strict(exp_dir, args.stage)
 
-    node = _select_auto_node() if args.node == "auto" else args.node.strip()
+    local = (Path(args.local_json) if args.local_json else exp_dir / "results" / Path(args.remote_json).name).resolve()
+    pending = local.with_name(local.name + ".pending")
+    if args.dry_run:
+        return _dispatch(ap, args, script_path, local, pending, None)
+
+    # The OS releases this short-lived ownership on crash. The durable reservation
+    # survives until a matching remote receipt, including between CLI invocations.
+    key = hashlib.sha256(os.fsencode(os.path.normcase(str(local)))).hexdigest()
+    with (Path(tempfile.gettempdir()) / f"auto-research-{key}.lock").open("a+b") as guard:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print(f"destination busy: {local}", file=sys.stderr)
+            return 2
+        state = None
+        if pending.exists():
+            try:
+                state = json.loads(pending.read_text(encoding="utf-8"))
+                if (not isinstance(state, dict) or state.get("node") not in NODE_PYTHON
+                        or not re.fullmatch(r"[0-9a-f]{32}", state.get("attempt", ""))
+                        or not {"pid", "job", "request", "rdir", "task"} <= state.keys()
+                        or (state["pid"] is not None and (type(state["pid"]) is not int or state["pid"] <= 0))
+                        or (state["node"] == "l40s-1" and not re.fullmatch(r"[a-z0-9_]+", state["job"]))):
+                    raise ValueError
+            except (ValueError, TypeError, OSError):
+                print(f"unrecognized reservation: {pending}", file=sys.stderr)
+                return 2
+        return _dispatch(ap, args, script_path, local, pending, state)
+
+
+def _dispatch(ap, args, script_path, local, pending, state):
+    node = args.node.strip()
+    if node == "auto":
+        node = state["node"] if state else _select_auto_node()
     if node in BANNED_NODES:
         ap.error(f"node '{node}' is strictly banned by governance rules")
     if node not in NODE_PYTHON:
@@ -284,8 +359,7 @@ def main() -> int:
         args.summarizer = summarize_result_json
     if not re.fullmatch(r"\d+", args.gpu) or args.max_wait <= 0:
         ap.error("expected a single GPU index and a positive wait timeout")
-    # The suffix isolates retries even when task name and output path are reused.
-    attempt = uuid.uuid4().hex
+    attempt = state["attempt"] if state else uuid.uuid4().hex
     base = args.remote_dir.rstrip("/") or ("/workspace/auto_queue/jobs" if node == "l40s-1" else "/tmp/auto_research")
     if not re.fullmatch(r"/[a-zA-Z0-9_./-]+", base) or ".." in base.split("/"):
         ap.error("unsafe remote root")
@@ -298,7 +372,6 @@ def main() -> int:
     if not re.fullmatch(r"[A-Za-z0-9_./-]+\.json", name) or name.startswith("/") or ".." in name.split("/"):
         ap.error("expected an output .json under the attempt directory")
     rjson = f"{rdir}/{name}"
-    local = Path(args.local_json).resolve() if args.local_json else exp_dir / "results" / Path(name).name
     uploads = [script_path, *((REPO_ROOT / path).resolve() for path in args.extra_upload)]
     for common in ("tier1_harness.py", "stage0_3d_runners.py"):
         path = REPO_ROOT / "experiments" / "common" / common
@@ -330,22 +403,25 @@ def main() -> int:
         return 0
 
     local.parent.mkdir(parents=True, exist_ok=True)
-    lock = local.with_name(local.name + ".pending")
+    inputs = [args.task, args.stage, args.gpu, node, rjson, files, argv, sorted(args.require_key)]
+    request = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     try:
-        with lock.open("x", encoding="utf-8") as handle:
-            handle.write(f"{node} {rdir}\n")
-    except FileExistsError:
-        print(f"destination already reserved: {lock}", file=sys.stderr)
-        return 2
-    try:
-        return _harvest(args, node, rdir, rjson, local, uploads, command, attempt)
+        if state is None:
+            state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir,
+                         request=request, pid=None, job=None)
+            _launch(args, state, pending, uploads, command)
+        elif (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
+            print(f"destination reserved by another request: {pending}", file=sys.stderr)
+            return 2
+        else:
+            print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
+        return _harvest(args, state, pending, rjson, local)
     except Exception as exc:
         # A subprocess exception may include the entire command or notebook cell.
         reason = type(exc).__name__ if isinstance(exc, subprocess.SubprocessError) else str(exc)
-        print(f"REMOTE_JOB_FAILED node={node} dir={rdir}: {reason[:300]}", file=sys.stderr)
+        event = "REMOTE_JOB_PENDING" if pending.exists() else "REMOTE_JOB_FAILED"
+        print(f"{event} node={node} dir={rdir}: {reason[:300]}", file=sys.stderr)
         return 1
-    finally:
-        lock.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
