@@ -835,28 +835,40 @@ def inspect_undelivered_cli(cid: str) -> int:
     return 0
 
 
-def load_nv_lanes() -> list[tuple[str, str, str]]:
+def load_lane_records() -> list[dict]:
+    """Active lanes with their runtime (default antigravity) and, for other runtimes, the batch state they drive."""
     if NV_LANES_FILE.is_file():
         try:
             raw = json.loads(NV_LANES_FILE.read_text(encoding="utf-8"))
             lanes = []
             for item in raw if isinstance(raw, list) else raw["lanes"]:
                 if isinstance(item, dict) and item.get("active", True) and item.get("cid"):
-                    lanes.append((str(item["name"]), str(item.get("tag") or item["name"]).lower(), str(item["cid"])))
+                    lanes.append(dict(name=str(item["name"]), tag=str(item.get("tag") or item["name"]).lower(),
+                                      cid=str(item["cid"]), runtime=str(item.get("runtime") or "antigravity").lower(),
+                                      state=str(item.get("state") or "")))
             return lanes  # An empty active set is intentional after delivery.
         except Exception:
             pass
-    return list(DEFAULT_NV_LANES)
+    return [dict(name=n, tag=t, cid=c, runtime="antigravity", state="") for n, t, c in DEFAULT_NV_LANES]
 
 
-def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False) -> int:
+def load_nv_lanes() -> list[tuple[str, str, str]]:
+    return [(x["name"], x["tag"], x["cid"]) for x in load_lane_records()]
+
+
+def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False, runtime: str = "", state: str = "") -> int:
     with _state_lock(NV_LANES_FILE):
-        return _edit_lane(name, cid, track, retire)
+        return _edit_lane(name, cid, track, retire, runtime, state)
 
 
-def _edit_lane(name, cid, track, retire):
+def _edit_lane(name, cid, track, retire, runtime="", state=""):
     name_clean = name.strip()
     cid_clean = cid.strip()
+    runtime_clean = runtime.strip().lower()
+    state_clean = state.strip()
+    if runtime_clean and not re.match(r"^[a-z][a-z0-9_-]{0,31}$", runtime_clean):
+        print(f"ERROR: --runtime must be a short name such as codex, got {runtime!r}", file=sys.stderr)
+        return 2
     m_tag = re.match(r"^([a-zA-Z]+\d+)", name_clean)
     tag = (m_tag.group(1) if m_tag else name_clean).lower()
     now_iso = time.strftime("%Y-%m-%d %H:%M CST")
@@ -897,18 +909,41 @@ def _edit_lane(name, cid, track, retire):
         target["active"] = True
         target.pop("retired_at", None)
     else:
-        lanes.append({
+        target = {
             "name": name_clean,
             "tag": tag,
             "cid": cid_clean,
             "track": track or name_clean,
             "active": True,
-        })
+        }
+        lanes.append(target)
+    # A lane run by another runtime (a Codex desktop thread driving a host) is followed through its batch state.
+    if runtime_clean:
+        target["runtime"] = runtime_clean
+    if state_clean:
+        target["state"] = state_clean
     data["updated_at"] = now_iso
     _atomic_write_json(NV_LANES_FILE, data)
     active_cnt = sum(1 for x in lanes if x.get("active"))
-    print(f"NV_LANE_ENROLLED name={name_clean} tag={tag} cid={cid_clean} active_lanes={active_cnt}")
+    extra = "".join(f" {k}={target[k]}" for k in ("runtime", "state") if target.get(k))
+    print(f"NV_LANE_ENROLLED name={name_clean} tag={tag} cid={cid_clean}{extra} active_lanes={active_cnt}")
     return 0
+
+
+def _other_runtime_lane_line(lane: dict, now: float, stall_mins: float) -> str:
+    """A lane on another runtime has no Antigravity transcript or inbox and cannot be nudged by send_message: show its
+    batch state instead of MISSING. Its stalls and frozen claims are alerted in [5] like any other batch."""
+    head = f"  [{lane['runtime'].upper()}] {lane['name']} ({lane['cid']})"
+    sd = Path(lane["state"]) if lane["state"] else None
+    led = _json_or(sd / "batch_ledger.json", None) if sd else None
+    if not isinstance(led, dict):
+        return f"{head} | state={lane['state'] or '(not given)'} | no batch ledger yet"
+    try:
+        row = _one_batch_state(sd, led, now, stall_mins, False)[0]
+    except Exception as exc:
+        return f"{head} | state={sd} | unreadable: {type(exc).__name__}"
+    return (f"{head} | state={sd} | active={row['active']} agents={row['running']} unclaimed={row['unclaimed']} "
+            f"frozen={row['frozen']} quiet={row['quiet_min']}m")
 
 
 def check_nv_stalls(stall_mins: float = 20.0) -> int:
@@ -961,8 +996,12 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     print(f"HANDSHAKE_ROSTER repo_manager={repo_mgr_id} | lead_controller_2.0={lead_id} | cold_water_auditor={auditor_id}")
     stalled_list: list[str] = []
 
-    lanes = load_nv_lanes()
-    for name, tag, cid in lanes:
+    lanes = load_lane_records()
+    for lane in lanes:
+        name, tag, cid = lane["name"], lane["tag"], lane["cid"]
+        if lane["runtime"] != "antigravity":
+            print(_other_runtime_lane_line(lane, now, stall_mins))
+            continue
         tp = brain_dir / cid / ".system_generated" / "logs" / "transcript.jsonl"
         if not tp.is_file():
             print(f"  [{name}] MISSING transcript ({cid})")
@@ -1027,7 +1066,7 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
         ("HUB:repo_manager", repo_mgr_id),
         ("HUB:lead_controller", lead_id),
         ("HUB:cold_water_auditor", auditor_id),
-    ] + [(f"LANE:{nm}", c) for nm, _, c in lanes]
+    ] + [(f"LANE:{x['name']}", x["cid"]) for x in lanes if x["runtime"] == "antigravity"]
     for role_label, tcid in check_targets:
         uinfo = _scan_undelivered_for_cid(brain_dir, tcid, now)
         if uinfo["count"] > 0 and uinfo["oldest_min"] >= 5.0:
@@ -1364,6 +1403,8 @@ def main() -> int:
     p.add_argument("--retire-lane", default="", help="原子退役战线名称或 conversationId（置 active=false）")
     p.add_argument("--cid", default="", help="配合 --enroll-lane / --enqueue-review 传入对话 Conversation ID")
     p.add_argument("--track", default="", help="配合 --enroll-lane 传入赛道简述")
+    p.add_argument("--runtime", default="", help="配合 --enroll-lane：非 Antigravity 的战线写运行时名（如 codex），巡检按其 state 列出而非找 Antigravity 记录")
+    p.add_argument("--state", default="", help="配合 --enroll-lane --runtime：该战线当前批次 state 的绝对路径（换批次时重新登记）")
     p.add_argument("--inspect-undelivered", default="", help="读取指定掉线会话未投递收件箱（messages/undelivered）全文以便新窗口无损接棒")
     p.add_argument("--enqueue-review", default="", help="持久化登记待初审/待总控交接课题 ID（防审查/总控窗口掉线丢单）")
     p.add_argument("--resolve-review", default="", help="初审官或总控结单销账课题 ID")
@@ -1401,7 +1442,7 @@ def main() -> int:
     if args.restore_reviews:
         return manage_review_queue("restore")
     if args.enroll_lane:
-        return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False)
+        return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False, runtime=args.runtime, state=args.state)
 
     if args.retire_lane:
         return enroll_nv_lane(args.retire_lane, args.cid, retire=True)
