@@ -1470,42 +1470,68 @@ GENERIC_NOTE = (
 
 def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limit: int | None = None,
                          stages: tuple[str, ...] = ("confirm", "probe", "scope"),
-                         claimer: str = "generic") -> dict[str, Any]:
+                         only: set[tuple[str, str, str]] | None = None,
+                         claimer: str = "generic", attempt: bool = False) -> dict[str, Any]:
     """Like next-actions but with no runtime-specific fields: stage, key, paths, brief and what the stage needs.
     Claims at most `limit` requests (confirm first, then probe, then scope), under the same lock as next-actions
-    and the driver path; never hands one request out twice. Writing requests are not included unless listed."""
+    and the driver path; never hands one request out twice. `only` restricts claims to (id, version, stage)
+    triples the current run is actually waiting on, so stray request files are never picked up.
+    With attempt=True the agent gets its own attempt receipt path; the host promotes it after checking the key."""
     _guard_research_entry()
+    import uuid
     state_dir = state_dir.resolve()
     qdir = (queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve())
     briefs_dir = state_dir / "subagent_briefs"
     briefs_dir.mkdir(parents=True, exist_ok=True)
     order = {st: i for i, st in enumerate(stages)}
-    candidates = sorted((c for c in claimable_requests(state_dir) if c[2] in order), key=lambda c: order[c[2]])
+    candidates = sorted((c for c in claimable_requests(state_dir) if c[2] in order
+                         and (only is None or (c[0].name, c[1].name, c[2]) in only)), key=lambda c: order[c[2]])
     actions: list[dict[str, Any]] = []
     for idir, vdir, stage, req_p, rec_p, claim_p in candidates:
         if limit is not None and len(actions) >= limit:
             break
+        att = uuid.uuid4().hex[:12] if attempt else ""
+        att_rec = vdir / f"{stage}.attempt-{att}.json" if attempt else rec_p
         with queue._state_lock(vdir / f"{stage}.claim"):
             if rec_p.is_file() or claim_p.is_file():
                 continue
             req_obj = json.loads(req_p.read_text(encoding="utf-8"))
             atomic_write_json(claim_p, {"key": req_obj.get("key"), "stage": stage, "status": "DISPATCHED",
-                                        "claimer": claimer,
+                                        "claimer": claimer, "attempt": att, "attempt_receipt": str(att_rec),
                                         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
         brief_md = briefs_dir / f"{idir.name}_{vdir.name}_{stage}.md"
         atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
-            iid=idir.name, ver=vdir.name, stage=stage, req=req_p, rec=rec_p, key=req_obj.get("key")) + GENERIC_NOTE)
+            iid=idir.name, ver=vdir.name, stage=stage, req=req_p, rec=att_rec, key=req_obj.get("key")) + GENERIC_NOTE)
         actions.append({"type": "STAGE", "id": idir.name, "version": vdir.name, "stage": stage,
-                        "key": req_obj.get("key"), "needs": STAGE_NEEDS.get(stage, []),
-                        "request_path": str(req_p), "receipt_path": str(rec_p), "brief_path": str(brief_md),
-                        "claim_path": str(claim_p)})
+                        "key": req_obj.get("key"), "needs": STAGE_NEEDS.get(stage, []), "attempt": att,
+                        "request_path": str(req_p), "receipt_path": str(att_rec), "official_receipt": str(rec_p),
+                        "brief_path": str(brief_md), "claim_path": str(claim_p)})
     return {"count": len(actions), "actions": actions, "queue_dir": str(qdir)}
 
 
 def _agent_argv(template: str, **fields: str) -> list[str]:
-    """Split first, substitute after: a path with spaces stays one argument; never goes through a shell."""
+    """A JSON array is taken as the exact argv (safest on Windows: '["C:\\\\Program Files\\\\gpt\\\\agent.exe", "{brief}"]').
+    Otherwise the template is split first and substituted after, so a path with spaces stays one argument.
+    Never goes through a shell."""
     import shlex
-    return [part.format(**fields) for part in shlex.split(template, posix=(os.name != "nt"))]
+    t = template.strip()
+    if t.startswith("["):
+        parts = json.loads(t)
+        if not isinstance(parts, list) or not parts or not all(isinstance(x, str) for x in parts):
+            raise ValueError("agent argv JSON must be a non-empty list of strings")
+    elif os.name == "nt":
+        parts = [x[1:-1] if len(x) >= 2 and x[0] == x[-1] == '"' else x for x in shlex.split(t, posix=False)]
+    else:
+        parts = shlex.split(t)
+    return [part.format(**fields) for part in parts]
+
+
+def _check_agent_template(template: str, fields: tuple[str, ...]) -> None:
+    import shutil
+    argv = _agent_argv(template, **{f: f"<{f}>" for f in fields})
+    exe = argv[0]
+    if not (Path(exe).is_file() or shutil.which(exe)):
+        raise ValueError(f"agent executable not found: {exe}")
 
 
 class _HostLock:
@@ -1536,72 +1562,118 @@ class _HostLock:
         self.fp.close()
 
 
+def _open_claims(state_dir: Path) -> dict[str, dict[str, Any]]:
+    """Claims without an official receipt: in-flight (DISPATCHED/RUNNING) or frozen (NEEDS_RECONCILE)."""
+    out: dict[str, dict[str, Any]] = {}
+    for c in state_dir.glob("*/*/*.claim.json"):
+        if c.with_name(c.name.replace(".claim.json", ".json")).exists():
+            continue
+        try:
+            info = json.loads(c.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            info = {"status": "UNREADABLE"}
+        out[str(c)] = info
+    return out
+
+
+def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
+    """Move a finished attempt's receipt to the official path only if it answers this claim's key and attempt."""
+    att = info.get("attempt_receipt")
+    if not att or not Path(att).is_file():
+        return False
+    try:
+        rec = json.loads(Path(att).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(rec, dict) or rec.get("key") != info.get("key"):
+        return False
+    official = claim_p.with_name(claim_p.name.replace(".claim.json", ".json"))
+    with queue._state_lock(claim_p.with_name(claim_p.name.replace(".claim.json", ".claim"))):
+        if not official.exists():
+            atomic_write_json(official, rec)
+    return True
+
+
 def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval: float = 60.0,
              timeout: float = 14400.0, agent_timeout: float = 6 * 3600.0, **kw: Any) -> dict[str, Any]:
     """Executor host for runtimes without subagent tools (e.g. a GPT command line), zero model tokens itself.
-    Each pass: one run-batch, reap finished agents, claim up to the free agent slots (confirm > probe > scope) and
-    start one agent per request ({brief}/{request}/{receipt}; the brief also on stdin). Sleeps only when nothing
-    changed. An agent that exits without a receipt does NOT free its slot or budget: the claim becomes
-    NEEDS_RECONCILE (reported once) until a person checks remote jobs and deletes the claim. Claims RUNNING from a
-    previous host are only reported, never re-run or killed."""
+    Each pass: one run-batch; finished attempts are promoted (key-checked) to official receipts; open claims —
+    including those left by an earlier host — occupy agent slots until their receipt lands; only requests the
+    current run waits on are claimed. An agent that exits without a valid receipt freezes its claim as
+    NEEDS_RECONCILE (slot and budget kept, no automatic re-dispatch, listed on every start)."""
     _guard_research_entry()
+    _check_agent_template(agent_cmd, ("brief", "request", "receipt"))
     state_dir = Path(kw["state_dir"]).resolve()
     qd = kw.get("queue_dir")
     qdir = Path(qd).resolve() if qd else queue.STATE_DIR.resolve()
     logs = state_dir / "agent_logs"
     with _HostLock(state_dir / "orchestrator.host"):
         logs.mkdir(parents=True, exist_ok=True)
-        stale = [str(c) for c in state_dir.glob("*/*/*.claim.json")
-                 if json.loads(c.read_text(encoding="utf-8")).get("status") in ("RUNNING", "DISPATCHED")
-                 and not c.with_name(c.name.replace(".claim.json", ".json")).exists()]
-        running: dict[str, tuple[Any, dict[str, Any], float]] = {}
-        reconcile: list[dict[str, Any]] = []
+        procs: dict[str, tuple[Any, float]] = {}
         started: list[str] = []
         deadline = time.monotonic() + timeout
         env = {**os.environ, "AUTO_RESEARCH_MODE": "explore", "AUTO_RESEARCH_QUEUE_DIR": str(qdir),
                "AUTO_RESEARCH_AGENT_CMD": agent_cmd}
         while True:
             changed = False
-            for cp, (proc, act, t0) in list(running.items()):
-                rc = proc.poll()
-                if rc is None and time.monotonic() - t0 < agent_timeout:
+            # Settle every open claim: promote finished attempts; freeze our dead agents without a receipt.
+            for cp, info in _open_claims(state_dir).items():
+                if info.get("status") in ("DISPATCHED", "RUNNING") and _promote(Path(cp), info):
+                    procs.pop(cp, None)
+                    changed = True
                     continue
-                if rc is None:
-                    proc.kill()
-                    rc = -9
-                del running[cp]
-                changed = True
-                if not Path(act["receipt_path"]).is_file():
-                    atomic_write_json(Path(cp), {"key": act["key"], "stage": act["stage"], "status": "NEEDS_RECONCILE",
-                                                 "exit_code": rc, "agent_pid": proc.pid,
-                                                 "note": "agent exited without receipt; check remote jobs, then delete this claim to retry"})
-                    reconcile.append({"id": act["id"], "stage": act["stage"], "exit_code": rc})
+                if cp in procs:
+                    proc, t0 = procs[cp]
+                    rc = proc.poll()
+                    if rc is None and time.monotonic() - t0 >= agent_timeout:
+                        proc.kill()
+                        rc = -9
+                    if rc is not None:
+                        del procs[cp]
+                        changed = True
+                        if not _promote(Path(cp), info):
+                            atomic_write_json(Path(cp), dict(info, status="NEEDS_RECONCILE", exit_code=rc,
+                                                             note="agent exited without a valid receipt; check remote jobs before retrying"))
             res = run_batch_orchestrator(input_jsonl, **kw)
-            free = max_agents - len(running)
-            if free > 0:
-                for act in emit_generic_actions(state_dir, qdir, limit=free, claimer="host")["actions"]:
+            open_claims = _open_claims(state_dir)
+            frozen = sorted(k for k, v in open_claims.items() if v.get("status") == "NEEDS_RECONCILE")
+            done = res.get("status") in ("COMPLETED", "BUDGET_EXHAUSTED")
+            if done or time.monotonic() >= deadline:
+                busy = [k for k, v in open_claims.items() if v.get("status") != "NEEDS_RECONCILE"]
+                status = res.get("status") if done and not open_claims else (
+                    "NEEDS_RECONCILE" if done and frozen and not busy else ("TIMEOUT" if not done else "PARTIAL_WAITING"))
+                if not done or not busy:
+                    return {"status": status, "started": started, "needs_reconcile": frozen,
+                            "open_claims": sorted(open_claims), "summary_path": res.get("summary_path")}
+            free = max_agents - len(open_claims)
+            waiting = {(w["id"], w["version"], w["action"][5:].lower()) for w in res.get("waiting", [])
+                       if w.get("action") in ("WAIT_SCOPE", "WAIT_PROBE", "WAIT_CONFIRM")}
+            if free > 0 and waiting:
+                for act in emit_generic_actions(state_dir, qdir, limit=free, only=waiting, claimer="host",
+                                                attempt=True)["actions"]:
                     brief = Path(act["brief_path"]).read_text(encoding="utf-8")
-                    log = open(logs / f"{act['id']}_{act['version']}_{act['stage']}.log", "a", encoding="utf-8")
-                    proc = subprocess.Popen(
-                        _agent_argv(agent_cmd, brief=act["brief_path"], request=act["request_path"],
-                                    receipt=act["receipt_path"]),
-                        stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env)
+                    log = open(logs / f"{act['id']}_{act['version']}_{act['stage']}_{act['attempt']}.log", "a",
+                               encoding="utf-8")
+                    try:
+                        proc = subprocess.Popen(
+                            _agent_argv(agent_cmd, brief=act["brief_path"], request=act["request_path"],
+                                        receipt=act["receipt_path"]),
+                            stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                            env=env)
+                    except OSError:
+                        Path(act["claim_path"]).unlink(missing_ok=True)  # never started: release, then stop
+                        raise
                     try:
                         proc.stdin.write(brief)
                         proc.stdin.close()
                     except OSError:
                         pass
-                    atomic_write_json(Path(act["claim_path"]), {"key": act["key"], "stage": act["stage"],
-                                                                "status": "RUNNING", "claimer": "host",
-                                                                "host_pid": os.getpid(), "agent_pid": proc.pid})
-                    running[act["claim_path"]] = (proc, act, time.monotonic())
+                    claim = json.loads(Path(act["claim_path"]).read_text(encoding="utf-8"))
+                    atomic_write_json(Path(act["claim_path"]), dict(claim, status="RUNNING", host_pid=os.getpid(),
+                                                                    agent_pid=proc.pid))
+                    procs[act["claim_path"]] = (proc, time.monotonic())
                     started.append(f"{act['id']}@{act['version']}:{act['stage']}")
                     changed = True
-            done = res.get("status") in ("COMPLETED", "BUDGET_EXHAUSTED")
-            if (done and not running) or time.monotonic() >= deadline:
-                return {"status": res.get("status") if done else "TIMEOUT", "started": started,
-                        "needs_reconcile": reconcile, "running": [a["key"] for _, a, _ in running.values()],
-                        "stale_claims": stale, "summary_path": res.get("summary_path")}
             if not changed:
                 time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
 
@@ -1610,86 +1682,112 @@ HUB_BRIEF = {
     "auditor": (
         "# 初审单 {idea_id} · {evidence_version}\n"
         "- 证据：`{evidence_path}`（确认前证据包）。沿 source 复核原始数据、同预算强基线、探针与 Tier-1、剩余预算，不读执行者自述\n"
-        "- 只交文件，不要自己结单：把 {{\"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} "
+        "- 只交文件，不要自己结单：把 {{\"idea_id\": \"{idea_id}\", \"role\": \"auditor\", \"evidence_version\": \"{evidence_version}\", "
+        "\"attempt\": \"{attempt}\", \"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} "
         "无 BOM 写到 `{verdict_path}`。宿主核对后统一结单\n"
         "- 不写代码，不跑实验，不写论文\n"),
     "controller": (
         "# 总控单 {idea_id} · {evidence_version}\n"
         "- 证据：`{evidence_path}`（含 Tier-2 实际结果）。核对原始文件、清单数值、最强反例和最差切片\n"
-        "- PASS 时先原子写 `{state_dir}/checks.json`：independent/fair/replayed/novel/holdout（true/false）、objection、report，"
-        "evidence_version=`{evidence_version}`，reviewer=`{reviewer}`；有效反例写 refuted=true，只剩一个疑点写 one_test\n"
-        "- 再把 {{\"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} 无 BOM 写到 `{verdict_path}`。"
-        "不要自己结单，宿主核对后统一结单。WRITE_CANDIDATE 不自动写\n"),
+        "- PASS 时把复核写到 `{checks_path}`（不是正式位置，宿主核对后再放到正式位置）：independent/fair/replayed/novel/holdout（true/false）、"
+        "objection、report，evidence_version=`{evidence_version}`，reviewer=`{reviewer}`；有效反例写 refuted=true，只剩一个疑点写 one_test\n"
+        "- 再把 {{\"idea_id\": \"{idea_id}\", \"role\": \"controller\", \"evidence_version\": \"{evidence_version}\", \"attempt\": \"{attempt}\", "
+        "\"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} 无 BOM 写到 `{verdict_path}`。"
+        "不要自己结单。WRITE_CANDIDATE 不自动写\n"),
 }
 HUB_BACKOFF = (60.0, 300.0)  # after the 1st and 2nd failed attempt; the 3rd stops automatic retries
+_NEVER = 4102444800.0
+
+
+def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdir: Path, env: dict[str, str],
+                 agent_timeout: float) -> tuple[str, str]:
+    """One ticket, one attempt in its own directory. Returns (outcome, detail): resolved / stale / error."""
+    import uuid
+    attempt = uuid.uuid4().hex[:12]
+    reviewer = _read_hub_uuid(qdir, role)  # re-read: the hub may have been replaced
+    if not reviewer:
+        return "error", f"{batch.HUB_FILES[role]} is not set"
+    adir = briefs / f"{role}_{t['idea_id']}_{t['evidence_version']}" / attempt
+    adir.mkdir(parents=True, exist_ok=True)
+    verdict_p, checks_p = adir / "verdict.json", adir / "checks.json"
+    fields = dict(t, reviewer=reviewer, attempt=attempt, verdict_path=verdict_p, checks_path=checks_p)
+    brief_p = adir / "brief.md"
+    atomic_write_text(brief_p, HUB_BRIEF[role].format(**fields))
+    ticket_p = adir / "ticket.json"
+    atomic_write_json(ticket_p, {k: str(v) for k, v in fields.items()})
+    try:
+        rc = subprocess.run(_agent_argv(agent_cmd, brief=str(brief_p), ticket=str(ticket_p), verdict=str(verdict_p)),
+                            input=brief_p.read_text(encoding="utf-8"), text=True, encoding="utf-8", env=env,
+                            timeout=agent_timeout, capture_output=True).returncode
+    except subprocess.TimeoutExpired:
+        return "error", "agent timed out"
+    if rc != 0:
+        return "error", f"agent exited {rc}"
+    v = json.loads(verdict_p.read_text(encoding="utf-8"))
+    if not isinstance(v, dict):
+        raise ValueError("verdict.json is not an object")
+    for k, want in (("idea_id", t["idea_id"]), ("role", role), ("evidence_version", t["evidence_version"]),
+                    ("attempt", attempt)):
+        if v.get(k) != want:
+            raise ValueError(f"verdict {k}={v.get(k)!r} does not match this ticket ({want!r})")
+    verdict = v.get("verdict")
+    if verdict not in ("PASS", "HOLD", "STOP"):
+        raise ValueError(f"verdict must be PASS/HOLD/STOP, got {verdict!r}")
+    if role == "controller" and verdict == "PASS":
+        ck = json.loads(checks_p.read_text(encoding="utf-8"))
+        if not isinstance(ck, dict) or ck.get("evidence_version") != t["evidence_version"] or ck.get("reviewer") != reviewer:
+            raise ValueError("checks.json does not match this ticket or reviewer")
+        atomic_write_json(Path(t["state_dir"]) / "checks.json", ck)
+    with redirect_stdout(io.StringIO()):
+        res_rc = queue.manage_review_queue("resolve", t["idea_id"], role, version=t["evidence_version"],
+                                           verdict=verdict, note=str(v.get("report") or verdict_p))
+    if res_rc == 3:
+        return "stale", "ticket superseded or already resolved differently"
+    if res_rc != 0:
+        raise ValueError(f"resolve failed rc={res_rc}")
+    return "resolved", verdict
 
 
 def run_hub_host(role: str, *, agent_cmd: str, queue_dir: Path | None = None, interval: float = 30.0,
                  timeout: float = 14400.0, agent_timeout: float = 3 * 3600.0, once: bool = False,
                  backoff: tuple[float, ...] = HUB_BACKOFF) -> dict[str, Any]:
-    """Hub host for runtimes without send_message. The agent only writes a verdict file (and checks.json for a
-    controller PASS); the host validates and resolves the ticket itself, so the agent never edits the queue.
-    Failed tickets back off 60 s, then 300 s, then stop retrying with one alert; other tickets go on, and a new
-    evidence version is reviewed at once. Exactly one runtime may serve a role."""
+    """Hub host for runtimes without send_message. The agent runs with read-only permission (AUTO_RESEARCH_MODE=
+    review) and only writes files in its own attempt directory; the host checks rc, ticket identity, attempt and
+    (for a controller PASS) checks.json, then places checks and resolves itself. Failed tickets back off 60 s,
+    300 s, then stop with one alert; stale tickets are not retried; other tickets go on."""
+    _guard_research_entry()
     if role not in HUB_BRIEF:
         raise ValueError("role must be auditor or controller")
+    _check_agent_template(agent_cmd, ("brief", "ticket", "verdict"))
     qdir = queue_dir.resolve() if queue_dir else queue.STATE_DIR.resolve()
     handled: list[dict[str, Any]] = []
     alerts: list[str] = []
     with _patch_attr(queue, "STATE_DIR", qdir), _patch_attr(queue, "REVIEW_QUEUE_FILE", qdir / "review_queue.json"), \
             _HostLock(qdir / f"hub_{role}.host"):
-        reviewer = _read_hub_uuid(qdir, role)
-        if not reviewer:
-            raise ValueError(f"{batch.HUB_FILES[role]} is not set: register this hub's identity first")
         briefs = qdir / "hub_briefs"
-        briefs.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + timeout
-        env = {**os.environ, "AUTO_RESEARCH_MODE": "explore", "AUTO_RESEARCH_QUEUE_DIR": str(qdir)}
+        env = {**os.environ, "AUTO_RESEARCH_MODE": "review", "AUTO_RESEARCH_QUEUE_DIR": str(qdir)}
         while True:
             try:
                 tickets = queue.pending_reviews(role)
             except (OSError, ValueError) as exc:
                 return {"role": role, "handled": handled, "alerts": alerts + [f"queue unreadable: {exc}"], "rc": 4}
             for t in tickets:
-                stem = f"{role}_{t['idea_id']}_{t['evidence_version']}"
-                brief_p, verdict_p = briefs / f"{stem}.md", briefs / f"{stem}.verdict.json"
-                verdict_p.unlink(missing_ok=True)
                 queue.mark_review_seen(t, time.time() + agent_timeout)  # in progress: not offered again meanwhile
-                atomic_write_text(brief_p, HUB_BRIEF[role].format(reviewer=reviewer, verdict_path=verdict_p, **t))
-                ticket_p = briefs / f"{stem}.ticket.json"
-                atomic_write_json(ticket_p, dict(t, reviewer=reviewer, verdict_path=str(verdict_p)))
                 try:
-                    rc = subprocess.run(_agent_argv(agent_cmd, brief=str(brief_p), ticket=str(ticket_p),
-                                                    verdict=str(verdict_p)),
-                                        input=brief_p.read_text(encoding="utf-8"), text=True, encoding="utf-8",
-                                        env=env, timeout=agent_timeout, capture_output=True).returncode
-                except subprocess.TimeoutExpired:
-                    rc = -9
-                error = ""
-                try:
-                    v = json.loads(verdict_p.read_text(encoding="utf-8"))
-                    verdict = v.get("verdict")
-                    if verdict not in ("PASS", "HOLD", "STOP"):
-                        raise ValueError(f"verdict must be PASS/HOLD/STOP, got {verdict!r}")
-                    if role == "controller" and verdict == "PASS":
-                        ck = json.loads((Path(t["state_dir"]) / "checks.json").read_text(encoding="utf-8"))
-                        if ck.get("evidence_version") != t["evidence_version"] or ck.get("reviewer") != reviewer:
-                            raise ValueError("checks.json does not match this ticket or reviewer")
-                    with redirect_stdout(io.StringIO()):
-                        res_rc = queue.manage_review_queue("resolve", t["idea_id"], role, version=t["evidence_version"],
-                                                           verdict=verdict, note=str(v.get("report") or verdict_p))
-                    if res_rc not in (0, 3):
-                        raise ValueError(f"resolve failed rc={res_rc}")
-                except (OSError, ValueError) as exc:
-                    error = f"agent rc={rc}: {exc}"
-                if error:
-                    prior = queue.mark_review_seen(t, 0, error)
-                    wait = backoff[prior - 1] if prior - 1 < len(backoff) else float("inf")
-                    queue.mark_review_seen(t, time.time() + wait if wait != float("inf") else 4102444800.0)
-                    if wait == float("inf"):
-                        alerts.append(f"{t['idea_id']} {role} {t['evidence_version'][:12]}: stopped after {prior} failures ({error})")
+                    outcome, detail = _hub_attempt(role, t, agent_cmd, briefs, qdir, env, agent_timeout)
+                except Exception as exc:  # one bad ticket must not stop the next
+                    outcome, detail = "error", f"{type(exc).__name__}: {exc}"
+                if outcome == "error":
+                    prior = queue.mark_review_seen(t, 0, detail)
+                    wait = backoff[prior - 1] if prior - 1 < len(backoff) else None
+                    queue.mark_review_seen(t, time.time() + wait if wait is not None else _NEVER)
+                    if wait is None:
+                        alerts.append(f"{t['idea_id']} {role} {t['evidence_version'][:12]}: stopped after {prior} failures ({detail})")
+                elif outcome == "stale":
+                    queue.mark_review_seen(t, _NEVER)
                 handled.append({"idea_id": t["idea_id"], "evidence_version": t["evidence_version"],
-                                "agent_rc": rc, "resolved": not error, "error": error})
+                                "outcome": outcome, "detail": detail})
             if once or time.monotonic() >= deadline:
                 return {"role": role, "handled": handled, "alerts": alerts, "rc": 0}
             if not tickets:

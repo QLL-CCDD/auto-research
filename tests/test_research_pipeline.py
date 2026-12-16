@@ -831,8 +831,9 @@ class Tests(unittest.TestCase):
             "if t['role']=='controller':\n"
             "  work=json.load(open(pathlib.Path(t['state_dir'])/'work.json',encoding='utf-8'))\n"
             "  ck=c._build_sim_stage_artifacts_and_receipt('checks',work,{},pathlib.Path('.'))\n"
-            "  c.atomic_write_json(pathlib.Path(t['state_dir'])/'checks.json',dict(ck,evidence_version=t['evidence_version'],reviewer=t['reviewer']))\n"
-            "c.atomic_write_json(pathlib.Path(t['verdict_path']),{'verdict':'PASS','report':'r.md'})\n", encoding="utf-8")
+            "  c.atomic_write_json(pathlib.Path(t['checks_path']),dict(ck,evidence_version=t['evidence_version'],reviewer=t['reviewer']))\n"
+            "v={k:t[k] for k in ('idea_id','role','evidence_version','attempt')}\n"
+            "c.atomic_write_json(pathlib.Path(t['verdict_path']),dict(v,verdict='PASS',report='r.md'))\n", encoding="utf-8")
         env = {**os.environ, "FAKE_SPEC": str(spec), "FAKE_WORK": str(w), "AUTO_RESEARCH_QUEUE_DIR": str(q)}
         env.pop("AUTO_RESEARCH_MODE", None)
         cli = [sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py")]
@@ -850,6 +851,7 @@ class Tests(unittest.TestCase):
         out = json.loads(host.stdout.strip().splitlines()[-1])
         self.assertEqual(out["status"], "COMPLETED")
         self.assertEqual(out["needs_reconcile"], [])
+        self.assertEqual(out["open_claims"], [])
         cards = {k: json.loads((st / k / "v1/card.json").read_text())["decision"] for k in ("G-01", "G-02")}
         self.assertEqual(cards, {"G-01": "WRITE_CANDIDATE", "G-02": "STOP"})
         # One agent per request, never twice.
@@ -859,6 +861,35 @@ class Tests(unittest.TestCase):
             with consumer._HostLock(st / "orchestrator.host"):
                 with consumer._HostLock(st / "orchestrator.host"):
                     pass
+
+    def test_host_claims_only_current_work_and_old_attempts_cannot_land(self):
+        from scripts import research_consumer as consumer
+        d = self.tmp / "h2"
+        st, q = d / "s", d / "q"
+        q.mkdir(parents=True)
+        (q / "early_auditor_id.txt").write_text("hub\n", encoding="utf-8")
+        pool = d / "pool.jsonl"
+        pool.write_text("")
+        # A stray request outside the batch is never claimed, and an empty batch finishes.
+        store(st / "Z/v1/probe.request.json", {"action": "probe", "key": "Z@x:probe", "item": {}})
+        agent = d / "agent.py"
+        agent.write_text("import sys\n")
+        out = consumer.run_host(pool, agent_cmd=f"{sys.executable} {agent} {{receipt}}", interval=0.05, timeout=2,
+                                state_dir=st, queue_dir=q, work_root=d / "w", batch_budget_gpuh=0)
+        self.assertEqual((out["status"], out["started"]), ("COMPLETED", []))
+        self.assertFalse((st / "Z/v1/probe.claim.json").exists())
+        # Hub: an old attempt's late PASS lands in its own directory and is ignored by the new attempt.
+        with patch.object(queue, "STATE_DIR", q), patch.object(queue, "REVIEW_QUEUE_FILE", q / "review_queue.json"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            queue.manage_review_queue("enqueue", "T", "auditor", version="v9", exp_dir=str(d))
+        hub = d / "hub.py"
+        hub.write_text("import json,sys,pathlib\nt=json.load(open(sys.argv[1]))\n"
+                       "old=pathlib.Path(t['verdict_path']).parent.parent/'oldattempt'\nold.mkdir(exist_ok=True)\n"
+                       "(old/'verdict.json').write_text(json.dumps({'idea_id':'T','role':'auditor','evidence_version':'v9','attempt':'oldattempt','verdict':'PASS'}))\n")
+        out = consumer.run_hub_host("auditor", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        self.assertEqual(out["handled"][0]["outcome"], "error")
+        items = queue._read_reviews(q / "review_queue.json")["items"]
+        self.assertEqual(items[0]["status"], "PENDING")
 
     def test_hub_host_backoff_and_wait_reviews(self):
         from scripts import research_consumer as consumer
@@ -876,10 +907,12 @@ class Tests(unittest.TestCase):
         self.assertEqual((r.returncode, len(r.stdout.strip().splitlines())), (0, 2))
         hub = self.tmp / "hub_bad.py"
         hub.write_text("import json,sys,pathlib\nt=json.load(open(sys.argv[1]))\n"
-                       "if t['idea_id']=='GOOD': pathlib.Path(t['verdict_path']).write_text(json.dumps({'verdict':'HOLD','report':'x'}))\n")
+                       "v={k:t[k] for k in ('idea_id','role','evidence_version','attempt')}\n"
+                       "if t['idea_id']=='GOOD': pathlib.Path(t['verdict_path']).write_text(json.dumps(dict(v,verdict='HOLD',report='x')))\n"
+                       "if t['idea_id']=='BAD': pathlib.Path(t['verdict_path']).write_text('[]')\n")
         out = consumer.run_hub_host("auditor", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
-        res = {h["idea_id"]: h["resolved"] for h in out["handled"]}
-        self.assertEqual(res, {"BAD": False, "GOOD": True})  # a bad ticket does not block the next one
+        res = {h["idea_id"]: h["outcome"] for h in out["handled"]}
+        self.assertEqual(res, {"BAD": "error", "GOOD": "resolved"})  # a malformed verdict does not block the next one
         again = consumer.run_hub_host("auditor", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
         self.assertEqual(again["handled"], [])  # BAD is cooling down (60 s), not re-woken at once
         (q / "review_queue.json").write_text("{")
