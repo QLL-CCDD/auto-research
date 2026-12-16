@@ -529,7 +529,7 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertEqual(json.loads(out_local.read_text(encoding="utf-8")), expected_payload)
         self.assertEqual(gm_mock2.call_args.args[0][0], "finish")
 
-    def test_auto_node_respects_boden_3_card_cap_and_colab_g1_cap(self) -> None:
+    def test_auto_node_respects_boden_3_card_cap_and_leaves_colab_uncapped(self) -> None:
         import run_remote_experiment as runner
 
         self.assertNotIn("colab-a100", runner.G1_REMOTE_NODES)
@@ -556,10 +556,9 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertEqual(self._submit("BODEN_CAP_3", "--gpu", "boden-4090d", "--gpu-fallback", "")[0], 0)
         self.assertEqual(pick_auto(), "colab-g1")
 
-        # 2nd colab job arrives -> both boden (3/3) and colab-g1 (2/2) are full -> auto refuses
+        # More Colab jobs do not close Colab: the platform pool has no per-user cap, the executor queues instead.
         self.assertEqual(self._submit("COLAB_CAP_2", "--gpu", "G4", "--gpu-fallback", "T4")[0], 0)
-        with self.assertRaisesRegex(RuntimeError, "no verified idle node"):
-            pick_auto()
+        self.assertEqual(pick_auto(), "colab-g1")
 
         # Cancelling one boden job frees one boden slot -> auto selects boden-4090d again
         self.assertEqual(
@@ -575,8 +574,12 @@ class TestColabRemoteBridge(unittest.TestCase):
         self._bare_commit("refs/heads/colab-jobs/UNREADABLE_1", {"colab_bridge/jobs/UNREADABLE_1/job.json": b"{not json"})
         st = cr.query_remote_status(self.work, "origin", inspect_in_flight=True)
         self.assertEqual((st["boden_in_flight_count"], st["colab_in_flight_count"]), (3, 3))
-        with self.assertRaisesRegex(RuntimeError, "no verified idle node"):
-            pick_auto()
+        self.assertEqual(pick_auto(), "colab-g1")
+
+        # Only an unreadable remote status leaves auto without a verified node.
+        with patch.object(cr, "query_remote_status", side_effect=OSError("offline")):
+            with self.assertRaisesRegex(RuntimeError, "no verified idle node"):
+                pick_auto()
 
     def _bare_commit(self, ref: str, files: dict[str, bytes]) -> str:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as idx_dir:
