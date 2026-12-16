@@ -47,6 +47,7 @@
    - **3 卡硬上限由唯一执行端执行**：执行端开跑前查占卡，满 3 张时第 4 张排队。派单侧的计数只用于选路，并发选卡或显式 `--node boden-4090d` 可能多派，结果是排队，不会多占卡。
    - **多子代理共享树无污染 LF 规范化快照（`--stage-exp`）**：通过 `run_remote_experiment.py`（或 `colab_remote.py submit --stage-exp`）派单时，在临时 `GIT_INDEX_FILE` 上对当前 `<experiment_dir>/` 执行 `git add --all`，等同于把这个目录照常提交一次：遵守 `.gitignore`（如 `.env`、`*.pt`）与 `.gitattributes`（另加 `core.autocrlf=input`，CRLF 规范为 LF），本地已删的文件从快照中删去，符号链接按链接保存、不读取指向的内容；另跳过 `.env`、`.env.*`、`.pending`、`*.log`、`scratch/`、`novelty_prefetched_*`。显式 `--extra-upload` 文件即使被忽略也会加入。相对远端主干新增的内容限制单文件 `≤20 MiB`、合计 `≤50 MiB`，打包为干净 40 位提交 `<source_sha>` 推至 `colab-src/<job_id>`。完全不触碰本地 `HEAD`、`.git/index` 或共享树上其他课题的未入库文件，也不推 `main`。
    - **续收只认原输入**：`.pending` 记录派单的 `source_sha`、`env`、`setup_cmd` 与脚本相对路径。同参数重试时，以及等到结果、收果之前，若这几项变了，或实验目录（`results/` 除外）与显式 `--extra-upload` 文件相对派单快照有改动，返回 `2` 并列出改动，不收果，原单保留待核；恢复原输入即可续收，或先 `cancel` 原单并删除 `.pending` 再重派。#16 旧格式 `.pending`（没有记录这几项）无法核对，一律返回 `2` 不自动续收，需人工核对原单后处理。收果时核对派单分支的 `source_sha`。
+   - **合卡（`--share-ok`）**：派单加 `--share-ok` 时 job.json 带 `share_ok: true`，执行端按实测画像（显存峰值、利用率）判断能否与同卡其他单合跑，证据不足或超限就退回独占；不加则独占整卡。测墙钟、FPS、延迟的实验不要加。
 2. **仓库总管 30 分钟巡检自动纳管**：
    - `scripts/offline_queue/wait_job_done.py --full-patrol [--compact]` 已并行查询 `colab_remote.py status`，在 `[2] COLAB & GPU POOL` 展示 `REMOTE_G1_POOL (boden-4090d + colab-g1)` 的 `in_flight`（不含已取消）、`ready`、`boden`、`colab`、`cancelled` 计数（`--compact` 心跳追加 `g1_inflight=<n>`）。
 3. **`G12` 硬红线**：**同一实验的全部对比臂必须在同一次 `job` 的同一物理 GPU 上一次跑完**（严禁跨 `boden-4090d`、Colab 与本机卡拆臂混拼结果或耗时）；多路算力仅用于**不同课题**或**独立基准套件**之间的并发分流。

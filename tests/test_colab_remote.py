@@ -400,12 +400,14 @@ class TestColabRemoteBridge(unittest.TestCase):
             "--run-cmd", 'python -u experiments/demo_probe/run_probe.py --out "$OUT_DIR/result.json"',
             "--done-file", "result.json",
             "--require-key", "comparison",
+            "--share-ok",
         )
         self.assertEqual(rc_sub, 0, err_sub)
         job_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid_boden}")
         job_json = json.loads(_git(self.bare, "show", f"{job_sha}:colab_bridge/jobs/{jid_boden}/job.json"))
         self.assertEqual(job_json["gpu"], "boden-4090d")
         self.assertEqual(job_json["gpu_fallback"], [])
+        self.assertIs(job_json["share_ok"], True)  # opt-in packing; absent (exclusive GPU) by default
 
         # Read-only status works without AUTO_RESEARCH_MODE=explore
         rc_st1, out_st1, _ = self._run_cli(
@@ -454,6 +456,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             "--node", "auto",
             "--interval", "1",
             "--max-wait", "1",
+            "--share-ok",
         ]
 
         # Force _select_auto_node() to see no readable l40s-1 queue and no local CDP Colab -> falls back to boden-4090d
@@ -486,6 +489,7 @@ class TestColabRemoteBridge(unittest.TestCase):
         staged_sha = dispatched_job["source_sha"]
         self.assertEqual(dispatched_job["gpu"], "boden-4090d")
         self.assertEqual(dispatched_job.get("env"), "sim311")
+        self.assertIs(dispatched_job.get("share_ok"), True)
         self.assertIn("run_uncommitted_probe.py", _git(self.bare, "ls-tree", "-r", "--name-only", staged_sha))
         self.assertNotIn("other_parallel_idea", _git(self.bare, "ls-tree", "-r", "--name-only", staged_sha))
 
@@ -508,6 +512,23 @@ class TestColabRemoteBridge(unittest.TestCase):
             t = subprocess.run(["git", "write-tree"], cwd=str(self.bare), capture_output=True, env=env, check=True).stdout.decode().strip()
             c = subprocess.run(["git", "commit-tree", t, "-m", "done"], cwd=str(self.bare), capture_output=True, env=env, check=True).stdout.decode().strip()
             subprocess.run(["git", "update-ref", f"refs/heads/colab-results/{job_id}", c], cwd=str(self.bare), env=env, check=True)
+
+        # 2b) The packing permission is part of the job: a retry without --share-ok must not harvest a packed run
+        self.assertIs(json.loads(pending_p.read_text(encoding="utf-8"))["share_ok"], True)
+        err_flip = io.StringIO()
+        with (
+            patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
+            patch.object(runner, "REPO_ROOT", self.work),
+            patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+            patch.object(runner, "_gpu_manager_call"),
+            patch.object(sys, "argv", [a for a in argv if a != "--share-ok"]),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(err_flip),
+        ):
+            self.assertEqual(runner.main(), 2)
+        self.assertIn("changed=share_ok", err_flip.getvalue())
+        self.assertTrue(pending_p.is_file())
+        self.assertFalse(out_local.exists())
 
         # 3) Retry exact same command -> resumes existing job_id without re-dispatching, harvests result, clears .pending
         out_buf = io.StringIO()

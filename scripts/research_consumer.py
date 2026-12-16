@@ -18,6 +18,7 @@ Bridges `scripts/research_batch.py` (stage state machine & evidence gates) with 
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
 import io
 import json
@@ -848,6 +849,7 @@ def _run_batch_orchestrator(
     max_ticks: int = 80,
     refill_below: int = 0,
     peer_pools: tuple[str, ...] = (),
+    direction: str = "",
 ) -> dict[str, Any]:
     """Progress is tracked per ID@version. Only this state's own review tickets are touched.
     batch_budget_gpuh: inf (the default) means no batch cap. refill_below > 0 keeps the batch going: when fewer
@@ -1212,7 +1214,8 @@ def _run_batch_orchestrator(
         status = "COMPLETED"
     # Refill keeps an uncapped batch going; a capped one that ran out of budget asks for nothing new.
     refill_wait = None if status == "BUDGET_EXHAUSTED" else _refill_tick(
-        state_dir, input_jsonl, bledger, len(remaining), refill_below, peer_pools, {row_by_key[k]["id"] for k in row_by_key})
+        state_dir, input_jsonl, bledger, len(remaining), refill_below, peer_pools, {row_by_key[k]["id"] for k in row_by_key},
+        direction)
     if refill_wait:
         waiting_list.append(refill_wait)
         status = "PARTIAL_WAITING"
@@ -1399,10 +1402,10 @@ STAGE_BRIEF = {
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
     "probe": _BRIEF_HEAD + (
         "- 先跑 Stage-0a（Oracle + 2 个对口强基线，`tier1_harness.evaluate_gate0_probe`），再同 seed 跑 Ours+1 消融\n"
-        "- 上卡默认用 `run_remote_experiment.py --stage probe --node auto`（首次探针尚无结果清单；选卡顺序见 docs/COLAB_REMOTE.md §2.1，也可显式 `--node`；`l40s-1` 有排队时不要硬写 `--node l40s-1` 干等），守 G12 同实验全臂同卡\n"
+        "- 上卡默认用 `run_remote_experiment.py --stage probe --node auto`（首次探针尚无结果清单；选卡顺序见 docs/COLAB_REMOTE.md §2.1，也可显式 `--node`；`l40s-1` 有排队时不要硬写 `--node l40s-1` 干等），守 G12 同实验全臂同卡。普通训练加 `--share-ok` 允许执行端合卡，测时/FPS 类不加\n"
         "- 守 Stage-0 `<=0.75 GPUh`：探针不过立即只交 `probe`（`duel_passed: false`，含 `cost`：已花 GPUh）腾出槽位，不要单题占槽反复跑 2 轮以上探针；过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
     "confirm": _BRIEF_HEAD + (
-        "- 只在留出集跑确认实验（Tier-2），用 `run_remote_experiment.py --node auto`（或显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同卡），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
+        "- 只在留出集跑确认实验（Tier-2），用 `run_remote_experiment.py --node auto`（或显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同卡；普通训练可加 `--share-ok`），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
         "- headline 必须与 audit_manifest.json 同名主项一致\n"),
 }
 WRITE_BRIEF = _BRIEF_HEAD + (
@@ -1415,8 +1418,9 @@ STAGE_BRIEF["refill"] = (
     "一句话问题，加上最强近邻及原文定位、两条同预算强基线、最便宜的反证实验和停止条件、来源 lead_id 与证据路径（有就写）。"
     "不交 brief（立项阶段独立写）。不要自己改池子文件，管线会去重后追加；写完即退出\n"
     "- 先看新线索：`python -X utf8 scripts/research_consumer.py leads --state <请求里的 state>`。值得做的写成候选；"
-    "每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`\n"
-    "- 方向不设限，只避开 AGENTS.md §1「选题口径」的禁区。用经验挑题、排序，不用来卡题：先读 `ledger_cli.py lessons`、"
+    "每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`；请求里 direction 非空时，方向外的线索不记，留给编排窗转交\n"
+    "- 方向：请求里 direction 非空就只在这个方向及其相邻问题里找；为空则不设限。都只避开 AGENTS.md §1「选题口径」的禁区。"
+    "用经验挑题、排序，不用来卡题：先读 `ledger_cli.py lessons`、"
     "docs/ELIMINATED_IDEAS_DIGEST.md、docs/FALSIFICATION_LESSONS.md。墓碑多死于加模块打不过调好的原版、3–15 行平凡基线打平、"
     "基准没有余量；优先选缺口能在公开 3D 基准上直接量出、两条同预算强基线明确、最便宜的反证实验最快出结果的问题\n"
     "- 去重：pool_ids、peer_pools、`ledger_cli.py status --active` 和墓碑；同一问题换名不算新题。题号沿用本池已有题号的前缀与编号规则，"
@@ -1521,6 +1525,18 @@ def _refill_backoff(bledger: dict[str, Any]) -> None:
     bledger["refill_retry_at"] = time.time() + wait
 
 
+def _peer_pool_paths(peer_pools: tuple[str, ...], own: Path) -> list[Path]:
+    """--peer-pool entries as files; a glob pattern (e.g. `_scratch/*/pool.jsonl`) also picks up search conversations
+    opened later. This line's own pool is left out."""
+    own_r, out = own.resolve(), []
+    for pp in peer_pools:
+        for x in (sorted(glob.glob(pp)) if glob.has_magic(pp) else [pp]):
+            r = Path(x).resolve()
+            if r != own_r and r not in out:
+                out.append(r)
+    return out
+
+
 def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any], peer_pools: tuple[str, ...] = (),
                     repo_root: Path | None = None) -> bool:
     """Append the net-new candidates of each settled refill receipt to the pool, once per receipt. A receipt counts
@@ -1534,7 +1550,7 @@ def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any],
     if not todo:
         return False
     text = input_jsonl.read_text(encoding="utf-8") if input_jsonl.is_file() else ""
-    existing = _jsonl_rows(input_jsonl) + [r for pp in peer_pools for r in _jsonl_rows(Path(pp))]
+    existing = _jsonl_rows(input_jsonl) + [r for pp in _peer_pool_paths(peer_pools, input_jsonl) for r in _jsonl_rows(pp)]
     known_ids = {p.name.upper() for p in state_dir.iterdir() if p.is_dir()}
     known_ids |= {str(r.get("id") or "").strip().upper() for r in existing}
     known_ids |= {t["id"].upper() for t in load_l0_tombstones(repo_root)}
@@ -1598,7 +1614,7 @@ def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any],
 
 
 def _refill_tick(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any], unstarted: int, refill_below: int,
-                 peer_pools: tuple[str, ...], pool_ids: set[str]) -> dict[str, Any] | None:
+                 peer_pools: tuple[str, ...], pool_ids: set[str], direction: str = "") -> dict[str, Any] | None:
     """Keep one refill request open while fewer than `refill_below` candidates wait unstarted. Returns the
     waiting entry for it (or for the back-off after an empty refill), or None when refill is off or not needed."""
     rdir = state_dir / REFILL_DIR
@@ -1615,7 +1631,8 @@ def _refill_tick(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any], un
     atomic_write_json(rdir / tag / "refill.request.json", {
         "key": f"refill@{tag}", "stage": "refill", "pool": str(input_jsonl.resolve()), "state": str(state_dir),
         "want": min(4, max(2, refill_below - unstarted)), "pool_ids": sorted(pool_ids),
-        "peer_pools": [str(x) for x in peer_pools], "pending_leads": len(_leads_for_actions(state_dir)["leads"])})
+        "peer_pools": [str(x) for x in _peer_pool_paths(peer_pools, input_jsonl)], "direction": direction.strip(),
+        "pending_leads": len(_leads_for_actions(state_dir)["leads"])})
     return {"id": REFILL_DIR, "version": tag, "action": "WAIT_REFILL", "budget_blocked": False}
 
 
@@ -2249,7 +2266,8 @@ def _budget_arg(text: str) -> float:
         raise argparse.ArgumentTypeError("--batch-budget-gpuh must be >= 0 (omit it for no cap)")
     return v
 _REFILL_HELP = "未开始的候选少于这个数就发一张 0-GPU 补题单（refill）；不限额的 live 批次默认等于 --max-active，限额批次与 simulator 默认 0；0 关闭"
-_PEER_HELP = "其他线的候选池路径，补题时只读去重；可重复"
+_PEER_HELP = "其他线的候选池路径或通配（如 _scratch/*/pool.jsonl，之后新开的对话也算进来），补题时只读去重；可重复"
+_DIRECTION_HELP = "本对话的调研方向（一句话）；补题只在这个方向内找。不给则方向不设限"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2279,6 +2297,7 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--batch-budget-gpuh", type=_budget_arg, default=math.inf, help=_BUDGET_HELP)
     pr.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
     pr.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
+    pr.add_argument("--direction", default="", help=_DIRECTION_HELP)
     pr.add_argument("--backend", choices=("live", "sim"), default="live")
     pr.add_argument("--sim-spec", type=Path)
     pr.add_argument("--live-driver", type=Path)
@@ -2306,6 +2325,7 @@ def main(argv: list[str] | None = None) -> int:
     pwt.add_argument("--batch-budget-gpuh", type=_budget_arg, default=math.inf, help=_BUDGET_HELP)
     pwt.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
     pwt.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
+    pwt.add_argument("--direction", default="", help=_DIRECTION_HELP)
     pwt.add_argument("--backend", choices=("live", "sim"), default="live")
     pwt.add_argument("--live-driver", type=Path)
     pwt.add_argument("--interval", type=float, default=60.0)
@@ -2322,6 +2342,7 @@ def main(argv: list[str] | None = None) -> int:
     ph.add_argument("--batch-budget-gpuh", type=_budget_arg, default=math.inf, help=_BUDGET_HELP)
     ph.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
     ph.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
+    ph.add_argument("--direction", default="", help=_DIRECTION_HELP)
     ph.add_argument("--interval", type=float, default=60.0)
     ph.add_argument("--timeout", type=float, default=14400.0)
 
@@ -2366,7 +2387,7 @@ def main(argv: list[str] | None = None) -> int:
         out = watch_batch(args.input, state_dir=args.state, queue_dir=args.queue_dir, work_root=args.work_root,
                           max_active=args.max_active, batch_budget_gpuh=args.batch_budget_gpuh, backend=args.backend,
                           live_driver=args.live_driver, interval=args.interval, timeout=args.timeout,
-                          refill_below=args.refill_below, peer_pools=tuple(args.peer_pool))
+                          refill_below=args.refill_below, peer_pools=tuple(args.peer_pool), direction=args.direction)
         print(json.dumps(out, ensure_ascii=False))
         return 0 if out.get("wake") else 3
 
@@ -2380,7 +2401,7 @@ def main(argv: list[str] | None = None) -> int:
         out = run_host(args.input, agent_cmd=args.agent_cmd, max_agents=args.max_agents, interval=args.interval,
                        timeout=args.timeout, state_dir=args.state, queue_dir=args.queue_dir, work_root=args.work_root,
                        max_active=args.max_active, batch_budget_gpuh=args.batch_budget_gpuh,
-                       refill_below=args.refill_below, peer_pools=tuple(args.peer_pool))
+                       refill_below=args.refill_below, peer_pools=tuple(args.peer_pool), direction=args.direction)
         print(json.dumps(out, ensure_ascii=False))
         return {"COMPLETED": 0, "BUDGET_EXHAUSTED": 0, "TIMEOUT": 3}.get(out["status"], 5)
 
@@ -2439,6 +2460,7 @@ def main(argv: list[str] | None = None) -> int:
             max_ticks=args.max_ticks,
             refill_below=args.refill_below,
             peer_pools=tuple(args.peer_pool),
+            direction=args.direction,
         )
         summary_file = Path(res.get("summary_path", "")) if res.get("summary_path") else None
         if summary_file and summary_file.is_file():
