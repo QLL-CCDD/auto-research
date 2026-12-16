@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
@@ -823,6 +824,235 @@ class Tests(unittest.TestCase):
         with patch.dict(os.environ, AUTO_RESEARCH_MODE="review"), self.assertRaisesRegex(ValueError, "read-only"):
             consumer.watch_batch(pool, **dict(kw, state_dir=self.tmp / "ro"))
         self.assertFalse((self.tmp / "ro").exists())
+
+    def test_generic_runtime_host_and_hub_hosts(self):
+        """A runtime without subagents or send_message (e.g. a GPT CLI) runs a batch end to end via hosts."""
+        from scripts import research_consumer as consumer
+        d = self.tmp / "gpt"
+        d.mkdir()
+        q, st, w = d / "q", d / "s", d / "w"
+        q.mkdir()
+        (q / "early_auditor_id.txt").write_text("gpt-auditor\n", encoding="utf-8")
+        (q / "lead_controller_id.txt").write_text("gpt-controller\n", encoding="utf-8")
+        pool = d / "pool.jsonl"
+        pool.write_text(json.dumps(dict(id="G-01", version="v1", topic="alpha contact delay")) + "\n" +
+                        json.dumps(dict(id="G-02", version="v1", topic="beta grasp slip")) + "\n")
+        spec = d / "spec.json"
+        store(spec, {"ideas": {"G-02": {"covered": True}}})
+        agent = d / "agent.py"
+        agent.write_text(
+            "import json,os,sys\n"
+            f"sys.path.insert(0, {str(self.real_root)!r})\n"
+            "from scripts import research_consumer as c\n"
+            "req=json.load(open(sys.argv[1],encoding='utf-8'))\n"
+            "spec=json.load(open(os.environ['FAKE_SPEC'],encoding='utf-8'))['ideas'].get(req['item']['id'],{})\n"
+            "out=c._build_sim_stage_artifacts_and_receipt(req['action'],req['item'],spec,__import__('pathlib').Path(os.environ['FAKE_WORK']))\n"
+            "c.atomic_write_json(__import__('pathlib').Path(sys.argv[2]),dict(out,key=req['key']))\n", encoding="utf-8")
+        hub = d / "hub.py"
+        hub.write_text(
+            "import json,sys,pathlib\n"
+            f"sys.path.insert(0, {str(self.real_root)!r})\n"
+            "from scripts import research_consumer as c\n"
+            "t=json.load(open(sys.argv[1],encoding='utf-8'))\n"
+            "if t['role']=='controller':\n"
+            "  work=json.load(open(pathlib.Path(t['state_dir'])/'work.json',encoding='utf-8'))\n"
+            "  ck=c._build_sim_stage_artifacts_and_receipt('checks',work,{},pathlib.Path('.'))\n"
+            "  c.atomic_write_json(pathlib.Path(t['checks_path']),dict(ck,evidence_version=t['evidence_version'],reviewer=t['reviewer']))\n"
+            "v={k:t[k] for k in ('idea_id','role','evidence_version','attempt')}\n"
+            "c.atomic_write_json(pathlib.Path(t['verdict_path']),dict(v,verdict='PASS',report='r.md'))\n", encoding="utf-8")
+        env = {**os.environ, "FAKE_SPEC": str(spec), "FAKE_WORK": str(w), "AUTO_RESEARCH_QUEUE_DIR": str(q)}
+        env.pop("AUTO_RESEARCH_MODE", None)
+        cli = [sys.executable, "-X", "utf8", str(self.real_root / "scripts/research_consumer.py")]
+        hubs = [subprocess.Popen(cli + ["hub-host", "--role", r, "--queue-dir", str(q), "--interval", "0.2", "--timeout", "40",
+                                        "--agent-cmd", f"{sys.executable} {hub} {{ticket}}"], env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for r in ("auditor", "controller")]
+        host = subprocess.run(cli + ["host", str(pool), "--state", str(st), "--queue-dir", str(q), "--work-root", str(w),
+                                     "--max-agents", "1", "--interval", "0.2", "--timeout", "40",
+                                     "--agent-cmd", f"{sys.executable} {agent} {{request}} {{receipt}}"],
+                              env=env, capture_output=True, text=True)
+        for h in hubs:
+            h.kill()
+            h.communicate()
+        self.assertEqual(host.returncode, 0, host.stdout + host.stderr)
+        out = json.loads(host.stdout.strip().splitlines()[-1])
+        self.assertEqual(out["status"], "COMPLETED")
+        self.assertEqual(out["needs_reconcile"], [])
+        self.assertEqual(out["open_claims"], [])
+        cards = {k: json.loads((st / k / "v1/card.json").read_text())["decision"] for k in ("G-01", "G-02")}
+        self.assertEqual(cards, {"G-01": "WRITE_CANDIDATE", "G-02": "STOP"})
+        # One agent per request, never twice.
+        self.assertEqual(sorted(out["started"]), ["G-01@v1:confirm", "G-01@v1:probe", "G-01@v1:scope", "G-02@v1:scope"])
+        # A second host on the same state is refused at once.
+        with self.assertRaisesRegex(RuntimeError, "another host"):
+            with consumer._HostLock(st / "orchestrator.host"):
+                with consumer._HostLock(st / "orchestrator.host"):
+                    pass
+
+    def test_host_claims_only_current_work_and_old_attempts_cannot_land(self):
+        from scripts import research_consumer as consumer
+        d = self.tmp / "h2"
+        st, q = d / "s", d / "q"
+        q.mkdir(parents=True)
+        (q / "early_auditor_id.txt").write_text("hub\n", encoding="utf-8")
+        pool = d / "pool.jsonl"
+        pool.write_text("")
+        # A stray request outside the batch is never claimed, and an empty batch finishes.
+        store(st / "Z/v1/probe.request.json", {"action": "probe", "key": "Z@x:probe", "item": {}})
+        agent = d / "agent.py"
+        agent.write_text("import sys\n")
+        out = consumer.run_host(pool, agent_cmd=f"{sys.executable} {agent} {{receipt}}", interval=0.05, timeout=2,
+                                state_dir=st, queue_dir=q, work_root=d / "w", batch_budget_gpuh=0)
+        self.assertEqual((out["status"], out["started"]), ("COMPLETED", []))
+        self.assertFalse((st / "Z/v1/probe.claim.json").exists())
+        # Hub: an old attempt's late PASS lands in its own directory and is ignored by the new attempt.
+        with patch.object(queue, "STATE_DIR", q), patch.object(queue, "REVIEW_QUEUE_FILE", q / "review_queue.json"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            queue.manage_review_queue("enqueue", "T", "auditor", version="v9", exp_dir=str(d))
+        hub = d / "hub.py"
+        hub.write_text("import json,sys,pathlib\nt=json.load(open(sys.argv[1]))\n"
+                       "old=pathlib.Path(t['verdict_path']).parent.parent/'oldattempt'\nold.mkdir(exist_ok=True)\n"
+                       "(old/'verdict.json').write_text(json.dumps({'idea_id':'T','role':'auditor','evidence_version':'v9','attempt':'oldattempt','verdict':'PASS'}))\n")
+        out = consumer.run_hub_host("auditor", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        self.assertEqual(out["handled"][0]["outcome"], "error")
+        items = queue._read_reviews(q / "review_queue.json")["items"]
+        self.assertEqual(items[0]["status"], "PENDING")
+
+    def test_host_restart_respects_exit_codes(self):
+        """A restarted host never promotes a still-running attempt from its receipt alone (shenhe restart14d)."""
+        from scripts import research_consumer as consumer
+        for code in (17, 0):
+            d = self.tmp / f"rs{code}"
+            d.mkdir()
+            agent = d / "agent.py"
+            agent.write_text(
+                "from pathlib import Path\nimport json,sys,time\n"
+                "req=json.loads(Path(sys.argv[1]).read_text())\np=Path(sys.argv[2])\nr=Path(__file__).parent\n"
+                "i=req['item']['id']\n(r/(i+'.started')).touch()\n"
+                "tmp=p.with_suffix('.tmp')\ntmp.write_text(json.dumps(dict(key=req['key'],brief=dict(loss='l',prior='p',gap='g',baseline='b',falsifier='f',covered=True))))\ntmp.replace(p)\n"
+                "if i=='A':\n"
+                "    end=time.monotonic()+8\n"
+                "    while not (r/'release').exists() and time.monotonic()<end: time.sleep(.02)\n"
+                "    (r/'A.exited').touch()\n    sys.exit(int(sys.argv[3]))\n")
+            pool = d / "pool"
+            pool.write_text("".join(json.dumps(dict(id=i, version="v1", topic=i + " idea")) + "\n" for i in "AB"))
+            s = d / "s"
+            kw = dict(state_dir=s, queue_dir=d / "q", work_root=d / "w", max_agents=1, interval=.03, timeout=.8,
+                      agent_cmd=json.dumps([sys.executable, str(agent), "{request}", "{receipt}", str(code)]))
+            one = consumer.run_host(pool, **kw)
+            self.assertEqual(one["started"], ["A@v1:scope"])
+            two = consumer.run_host(pool, **kw)  # A still running: no promotion, no second agent
+            self.assertEqual((two["status"], two["started"]), ("TIMEOUT", []))
+            self.assertFalse((d / "B.started").exists() or (s / "A/v1/card.json").exists())
+            (d / "release").touch()
+            end = time.monotonic() + 5
+            while not (d / "A.exited").exists() and time.monotonic() < end:
+                time.sleep(.02)
+            time.sleep(.3)
+            last = consumer.run_host(pool, **dict(kw, timeout=3))
+            cards = list(s.glob("*/*/card.json"))
+            if code:
+                self.assertEqual((last["status"], last["started"], cards), ("NEEDS_RECONCILE", [], []))
+            else:
+                self.assertEqual((last["status"], last["started"], len(cards)), ("COMPLETED", ["B@v1:scope"], 2))
+
+    def test_host_rejects_malformed_and_bypassing_receipts(self):
+        """GPT-view review: a key-correct but empty receipt, or an agent writing the official receipt itself,
+        must not be accepted as success."""
+        from scripts import research_consumer as consumer
+        for mode in ("empty", "official"):
+            d = self.tmp / f"bad_{mode}"
+            d.mkdir()
+            agent = d / "agent.py"
+            agent.write_text(
+                "import json,sys,pathlib\nreq=json.load(open(sys.argv[1]))\np=pathlib.Path(sys.argv[2])\n"
+                + ("p.write_text(json.dumps({'key':req['key'],'brief':{}}))\n" if mode == "empty" else
+                   "off=pathlib.Path(sys.argv[1]).with_name('scope.json')\n"
+                   "off.write_text(json.dumps({'key':req['key'],'brief':dict(loss='l',prior='p',gap='g',baseline='b',falsifier='f',covered=True)}))\n"))
+            pool = d / "pool"
+            pool.write_text(json.dumps(dict(id="A", version="v1", topic="alpha")) + "\n")
+            with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+                out = consumer.run_host(pool, agent_cmd=json.dumps([sys.executable, str(agent), "{request}", "{receipt}"]),
+                                        state_dir=d / "s", queue_dir=d / "q", work_root=d / "w", interval=.05, timeout=3)
+            self.assertNotIn(out["status"], ("COMPLETED", "BUDGET_EXHAUSTED"), mode)
+            self.assertEqual(len(out["needs_reconcile"]), 1, mode)
+            self.assertFalse((d / "s/A/v1/card.json").exists(), mode)
+
+    def test_receipt_schema_and_staged_bypass(self):
+        from scripts import research_consumer as consumer
+        P = consumer._receipt_problem
+        b = dict(loss="l", prior="未知", gap="g", baseline="b", falsifier="f", covered=False)
+        self.assertEqual(P("scope", {"brief": b}), "")  # honest HOLD without a plan
+        self.assertTrue(P("scope", {"brief": {"covered": False}, "plan": {}}))
+        self.assertTrue(P("scope", {"brief": dict(b, prior="Table 2")}))  # full evidence needs a plan
+        self.assertTrue(P("probe", {"probe": {"duel_passed": False, "source": "s", "inputs": {}}}))
+        self.assertTrue(P("confirm", {"result": dict(estimate=1, cost=1, ci=[3, 1], guard_ok=True, headline="h", source="s", worst="w")}))
+        # A staged receipt never settles a host attempt claim.
+        d = self.tmp / "stg"
+        pool = d / "pool"
+        d.mkdir()
+        pool.write_text(json.dumps(dict(id="A", version="v1", topic="alpha")) + "\n")
+        kw = dict(state_dir=d / "s", queue_dir=d / "q", work_root=d / "w")
+        with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+            consumer.run_batch_orchestrator(pool, **kw)
+            act = consumer.emit_generic_actions(d / "s", d / "q", attempt=True)["actions"][0]
+            req = json.loads(Path(act["request_path"]).read_text())
+            store(Path(act["claim_path"]).with_name("scope.staged_receipt.json"),
+                  {"key": req["key"], "brief": dict(b, covered=True)})
+            consumer.run_batch_orchestrator(pool, **kw)
+        self.assertFalse((d / "s/A/v1/scope.json").exists())
+        self.assertFalse((d / "s/A/v1/card.json").exists())
+
+    def test_controller_checks_must_be_complete(self):
+        from scripts import research_consumer as consumer
+        q, st = self.tmp / "cq", self.tmp / "cs"
+        q.mkdir()
+        st.mkdir()
+        (q / "lead_controller_id.txt").write_text("hub-c\n", encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", q), patch.object(queue, "REVIEW_QUEUE_FILE", q / "review_queue.json"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            queue.manage_review_queue("enqueue", "C1", "controller", version="v1", exp_dir=str(st))
+        hub = self.tmp / "hub_c.py"
+        hub.write_text("import json,sys,pathlib\nt=json.load(open(sys.argv[1]))\n"
+                       "pathlib.Path(t['checks_path']).write_text(json.dumps({'evidence_version':t['evidence_version'],'reviewer':t['reviewer']}))\n"
+                       "v={k:t[k] for k in ('idea_id','role','evidence_version','attempt')}\n"
+                       "pathlib.Path(t['verdict_path']).write_text(json.dumps(dict(v,verdict='PASS',report='r')))\n")
+        out = consumer.run_hub_host("controller", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        self.assertEqual(out["handled"][0]["outcome"], "error")
+        self.assertIn("fields missing", out["handled"][0]["detail"])
+        self.assertEqual(queue._read_reviews(q / "review_queue.json")["items"][0]["status"], "PENDING")
+        self.assertFalse((st / "checks.json").exists())
+        # A missing queue with a backup present is a broken queue, not an empty one.
+        (q / "review_queue.json").rename(q / "review_queue.backup.json")
+        out = consumer.run_hub_host("controller", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        self.assertEqual(out["rc"], 4)
+
+    def test_hub_host_backoff_and_wait_reviews(self):
+        from scripts import research_consumer as consumer
+        q = self.tmp / "hq"
+        q.mkdir()
+        (q / "early_auditor_id.txt").write_text("gpt-auditor\n", encoding="utf-8")
+        cli = [sys.executable, "-X", "utf8", str(self.real_root / "scripts/offline_queue/wait_job_done.py")]
+        env = {**os.environ, "AUTO_RESEARCH_QUEUE_DIR": str(q), "AUTO_RESEARCH_MODE": "explore"}
+        r = subprocess.run(cli + ["--wait-reviews", "--role", "auditor", "--timeout", "0.1"], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 3)
+        for iid in ("BAD", "GOOD"):
+            subprocess.run(cli + ["--enqueue-review", iid, "--role", "auditor", "--evidence-version", "v" + iid, "--dir", str(q)],
+                           env=env, capture_output=True, text=True, check=True)
+        r = subprocess.run(cli + ["--wait-reviews", "--role", "auditor", "--timeout", "1"], env=env, capture_output=True, text=True)
+        self.assertEqual((r.returncode, len(r.stdout.strip().splitlines())), (0, 2))
+        hub = self.tmp / "hub_bad.py"
+        hub.write_text("import json,sys,pathlib\nt=json.load(open(sys.argv[1]))\n"
+                       "v={k:t[k] for k in ('idea_id','role','evidence_version','attempt')}\n"
+                       "if t['idea_id']=='GOOD': pathlib.Path(t['verdict_path']).write_text(json.dumps(dict(v,verdict='HOLD',report='x')))\n"
+                       "if t['idea_id']=='BAD': pathlib.Path(t['verdict_path']).write_text('[]')\n")
+        out = consumer.run_hub_host("auditor", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        res = {h["idea_id"]: h["outcome"] for h in out["handled"]}
+        self.assertEqual(res, {"BAD": "error", "GOOD": "resolved"})  # a malformed verdict does not block the next one
+        again = consumer.run_hub_host("auditor", agent_cmd=f"{sys.executable} {hub} {{ticket}}", queue_dir=q, once=True)
+        self.assertEqual(again["handled"], [])  # BAD is cooling down (60 s), not re-woken at once
+        (q / "review_queue.json").write_text("{")
+        r = subprocess.run(cli + ["--wait-reviews", "--role", "auditor", "--timeout", "1"], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 4)
 
     def test_scope_request_carries_real_tombstones(self):
         # The real ledger (85 L0 ideas) feeds the scope agent the closest causes of death, at 0 tokens.
