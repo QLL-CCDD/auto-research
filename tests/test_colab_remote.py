@@ -626,6 +626,7 @@ class TestColabRemoteBridge(unittest.TestCase):
                 self.assertEqual(self._submit_boden(jid)[0], 0)
         self.assertEqual(self._submit("L4_FALLBACK")[0], 0)
         self.assertEqual(self._submit("L4_FB_G4")[0], 0)
+        self.assertEqual(self._submit("ODD_TIER", "--gpu", "g4")[0], 0)
         for jid, kw in bad.items():
             self._push_remote_result(jid, **kw)
             rc, _, err = self._collect(jid)
@@ -639,6 +640,9 @@ class TestColabRemoteBridge(unittest.TestCase):
         # A dispatched fallback is fine: L4 job, fallback G4,T4, ran on T4.
         self._push_remote_result("L4_FALLBACK", actual_gpu="Tesla T4", fallback_used=True, result_obj=res)
         self.assertEqual(self._collect("L4_FALLBACK")[0], 0)
+        # A tier with no card-name rule (a direct submit's free-form --gpu) is never matched.
+        self._push_remote_result("ODD_TIER", requested_gpu="g4", actual_gpu="NVIDIA H100 80GB HBM3", result_obj=res)
+        self.assertEqual(self._collect("ODD_TIER")[0], 2)
         # Colab G4 reports the RTX PRO 6000.
         self._push_remote_result("L4_FB_G4", actual_gpu="NVIDIA RTX PRO 6000 Blackwell Server Edition",
                                  fallback_used=True, result_obj=res)
@@ -779,6 +783,21 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertIn("shared.json", err)
         self.assertTrue((self.exp_dir / "results" / "extra.json.pending").is_file())
         self.assertFalse((self.exp_dir / "results" / "extra.json").exists())
+
+        # An explicitly uploaded input under results/ is an input, not harvest output.
+        prior = self.exp_dir / "results" / "prior.json"
+        prior.write_text('{"seed": 1}', encoding="utf-8")
+
+        def wait_then_edit_prior(ns):
+            wait_then_edit(ns)
+            prior.write_text('{"seed": 2}', encoding="utf-8")
+            return 0
+
+        rel = f"{self.exp_rel}/results/prior.json"
+        rc, _, err = self._runner("next_stage", "--extra-upload", rel, wait=wait_then_edit_prior)
+        self.assertEqual(rc, 2)
+        self.assertIn("prior.json", err)
+        self.assertFalse((self.exp_dir / "results" / "next_stage.json").exists())
 
     def test_windows_crlf_worktree_snapshot_normalizes_lf_and_enforces_scope_and_size_caps(self) -> None:
         # Ensure .gitattributes enforces LF normalization as in the production repository

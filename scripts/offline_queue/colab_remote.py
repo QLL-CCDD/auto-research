@@ -362,8 +362,8 @@ def snapshot_drift(repo: Path, source_sha: str, exp_rel: str, extra_rels: list[s
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         tree = _stage_tree(repo, source_sha, exp_rel, extras, _index_env(td))
     out = _git(repo, ["diff-tree", "-r", "-z", "--name-only", "--no-commit-id", source_sha, tree, "--",
-                      exp_rel, *extras, f":(exclude,glob){exp_rel}/results/**"]).stdout.decode("utf-8", "replace")
-    return [p for p in out.split("\0") if p]
+                      exp_rel, *extras]).stdout.decode("utf-8", "replace")
+    return [p for p in out.split("\0") if p and (p in extras or not p.startswith(f"{exp_rel}/results/"))]
 
 
 def stage_experiment_snapshot(
@@ -726,8 +726,8 @@ def _read_git_blob(repo: Path, rev: str, rel_posix: str) -> bytes:
     return _git(repo, ["cat-file", "blob", f"{rev}:{rel_posix}"]).stdout
 
 
-# nvidia-smi names of the tiers the executor serves (Colab G4 = RTX PRO 6000 Blackwell). A card name matching none
-# of them is accepted only when an allowed tier has no entry here.
+# nvidia-smi names of the tiers the executor serves (Colab G4 = RTX PRO 6000 Blackwell). A card must be named by an
+# allowed tier; a new tier needs its name here first.
 _GPU_NAME_RE = {"boden-4090d": r"4090\s*D\b", "T4": r"\bT4\b", "L4": r"\bL4\b", "A100": r"\bA100\b",
                 "G4": r"RTX\s*PRO\s*6000"}
 
@@ -745,7 +745,7 @@ def _check_actual_gpu(job_obj: dict[str, Any], status_obj: dict[str, Any]) -> No
     if not tiers:
         raise ValueError(f"job requested {req} without fallback but status reports fallback_used")
     named = {t for t, rx in _GPU_NAME_RE.items() if re.search(rx, actual, re.I)}
-    if not (named & set(tiers) if named else any(t not in _GPU_NAME_RE for t in tiers)):
+    if not named & set(tiers):
         raise ValueError(f"actual_gpu {actual!r} is not an allowed tier {tiers}")
 
 
