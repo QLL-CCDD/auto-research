@@ -345,7 +345,7 @@ def advance(row, cfg, folder):
     if legacy:
         raise ValueError(f"six-stage state ({legacy[0]}) from the old router: use a new --state or version")
     for field in ("topic", "brief", "plan"):
-        if field in row:
+        if row.get(field) is not None:
             if field in data and data[field] != row[field]:
                 raise ValueError(f"changed {field}: use a new version")
             if field not in data and started(folder, "scope"):
