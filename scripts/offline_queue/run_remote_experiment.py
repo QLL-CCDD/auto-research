@@ -71,32 +71,25 @@ GPU_MANAGER_CLI = Path(r"C:\Users\33539\gpu-manager\client.py")
 
 
 def _probe_l40s_counts() -> tuple[int, int] | None:
-    """(running, pending) from a fresh, untruncated `status` of the l40s-1 queue.
+    """(running, pending) from a fresh, untruncated `status` of the l40s-1 queue (wait_job_done.l40s_live_counts).
 
     None when the queue cannot be read or its daemon is not running (queued work would never start). Routing must not use
     the watcher's 75 s cached `status | tail -n 25`: back-to-back dispatches all saw the same stale "nothing pending",
     and active jobs listed above 25 finished ones were cut off.
     """
-    status = shlex.join([NODE_PYTHON["l40s-1"], "/workspace/auto_queue/gpu_queue_runner.py",
-                         "--work_dir", "/workspace/auto_queue", "status"])
-    # Read-only: print the queue, then confirm the recorded daemon PID is a live gpu_queue_runner daemon
-    # (queue_state.json keeps the PID after the daemon exits).
-    probe = (f'out=$({status}); printf "%s\\n" "$out"; '
-             'pid=$(printf "%s\\n" "$out" | sed -n "s/^Daemon PID: \\([0-9][0-9]*\\).*/\\1/p" | head -n 1); '
-             '[ -n "$pid" ] && tr "\\0" " " < "/proc/$pid/cmdline" 2>/dev/null | grep -q "gpu_queue_runner.* daemon" '
-             '&& echo L40S_DAEMON_ALIVE')
     try:
         import wait_job_done as watcher
-        raw = watcher._exec_l40s(probe)
+        live = watcher.l40s_live_counts()
     except Exception:
         return None
-    if "L40S_DAEMON_ALIVE" not in raw:
-        if re.search(r"^Daemon PID: \d+", raw, re.M):
+    if live is None:
+        return None
+    if not live["daemon_alive"]:
+        if live["daemon_pid"].isdigit():
             print("L40S_DAEMON_DOWN: l40s-1 records a daemon PID that is not a running gpu_queue_runner daemon; "
                   "auto skips l40s-1 until the daemon is restarted", file=sys.stderr)
         return None
-    states = [m.group(1).lower() for line in raw.splitlines() if (m := watcher.QUEUE_LINE_RE.match(line))]
-    return states.count("running"), states.count("pending")
+    return live["running"], live["pending"]
 
 
 def _select_auto_node() -> str:
@@ -385,6 +378,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
     rdir = f"colab_bridge/{job_id}"
 
     setup_cmd = getattr(args, "setup_cmd", "") or ""
+    share_ok = bool(getattr(args, "share_ok", False))
 
     def inputs_changed() -> bool:
         """A harvest must answer the inputs that were dispatched (checked on resume and again before harvest).
@@ -394,6 +388,10 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         else:
             changed = [k for k, now in (("env", remote_env), ("setup", setup_cmd), ("script", script_rel))
                        if state[k] != now]
+            # A packed run is not an exclusive one (timing results differ): the flag is part of the job. Older
+            # reservations never set it, so they count as exclusive.
+            if bool(state.get("share_ok", False)) != share_ok:
+                changed.append("share_ok")
             g1._git(REPO_ROOT, ["fetch", "--no-tags", G1_REMOTE_ORIGIN,
                                 f"+refs/heads/colab-jobs/{job_id}:refs/colab_remote/jobs/{job_id}"],
                     remote_op=True, check=False)
@@ -421,7 +419,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             required_env=[], env=remote_env, setup_cmd=setup_cmd,
             smoke_cmd="nvidia-smi -L", run_cmd=run_cmd,
             artifact=[out_rel], done_file=out_rel, require_key=list(args.require_key),
-            done_criteria="", share_ok=bool(getattr(args, "share_ok", False)),
+            done_criteria="", share_ok=share_ok,
         )
         payload = g1._build_job_payload(ns, job_id, source_sha, exp_rel)
         job_bytes = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -433,7 +431,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             message=f"chore(colab-job): dispatch {job_id}",
         )
         state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir, request=request, pid=None, job=job_id,
-                     source_sha=source_sha, env=remote_env, setup=setup_cmd, script=script_rel)
+                     source_sha=source_sha, env=remote_env, setup=setup_cmd, script=script_rel, share_ok=share_ok)
         with pending.open("x", encoding="utf-8") as handle:
             json.dump(state, handle)
         try:

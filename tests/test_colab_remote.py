@@ -513,6 +513,23 @@ class TestColabRemoteBridge(unittest.TestCase):
             c = subprocess.run(["git", "commit-tree", t, "-m", "done"], cwd=str(self.bare), capture_output=True, env=env, check=True).stdout.decode().strip()
             subprocess.run(["git", "update-ref", f"refs/heads/colab-results/{job_id}", c], cwd=str(self.bare), env=env, check=True)
 
+        # 2b) The packing permission is part of the job: a retry without --share-ok must not harvest a packed run
+        self.assertIs(json.loads(pending_p.read_text(encoding="utf-8"))["share_ok"], True)
+        err_flip = io.StringIO()
+        with (
+            patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
+            patch.object(runner, "REPO_ROOT", self.work),
+            patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+            patch.object(runner, "_gpu_manager_call"),
+            patch.object(sys, "argv", [a for a in argv if a != "--share-ok"]),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(err_flip),
+        ):
+            self.assertEqual(runner.main(), 2)
+        self.assertIn("changed=share_ok", err_flip.getvalue())
+        self.assertTrue(pending_p.is_file())
+        self.assertFalse(out_local.exists())
+
         # 3) Retry exact same command -> resumes existing job_id without re-dispatching, harvests result, clears .pending
         out_buf = io.StringIO()
         with (

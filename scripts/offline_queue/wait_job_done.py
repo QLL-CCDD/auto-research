@@ -239,7 +239,7 @@ def get_l40s_status(max_age_s: float = 75.0, force_refresh: bool = False) -> dic
                     "elapsed": m.group(4).strip(),
                     "desc": m.group(5).strip(),
                 })
-        if not jobs:
+        if not jobs and "(queue empty)" not in raw:  # a real empty queue is a state, not an error
             raise RuntimeError(f"Empty L40S queue output (refusing to overwrite cache): {raw.strip()[:140]}")
         data = {
             "ts": time.time(),
@@ -256,6 +256,30 @@ def get_l40s_status(max_age_s: float = 75.0, force_refresh: bool = False) -> dic
                 LOCK_FILE.unlink(missing_ok=True)
             except OSError:
                 pass
+
+
+L40S_STATUS_CMD = "/opt/conda/bin/python /workspace/auto_queue/gpu_queue_runner.py --work_dir /workspace/auto_queue status"
+
+
+def l40s_live_counts() -> dict | None:
+    """Fresh, untruncated read of the l40s-1 queue, plus whether its recorded daemon PID is a live gpu_queue_runner
+    daemon (queue_state.json keeps the PID after the daemon exits). None when the queue cannot be read. Routing and the
+    patrol's L40S_IDLE use this, never the 75 s cached `status | tail -n 25` view: active jobs listed above 25 finished
+    ones were cut off there, and back-to-back callers all saw the same stale snapshot."""
+    probe = (f'out=$({L40S_STATUS_CMD}); printf "%s\\n" "$out"; '
+             'pid=$(printf "%s\\n" "$out" | sed -n "s/^Daemon PID: \\([0-9][0-9]*\\).*/\\1/p" | head -n 1); '
+             '[ -n "$pid" ] && tr "\\0" " " < "/proc/$pid/cmdline" 2>/dev/null | grep -q "gpu_queue_runner.* daemon" '
+             '&& echo L40S_DAEMON_ALIVE')
+    try:
+        raw = _exec_l40s(probe)
+    except Exception:
+        return None
+    pid = re.search(r"^Daemon PID: (\S+)", raw, re.M)
+    if not pid:
+        return None
+    states = [m.group(1).lower() for line in raw.splitlines() if (m := QUEUE_LINE_RE.match(line))]
+    return {"running": states.count("running"), "pending": states.count("pending"),
+            "daemon_alive": "L40S_DAEMON_ALIVE" in raw, "daemon_pid": pid.group(1)}
 
 
 def _extract_max_slot_num(jobs: list[dict]) -> int:
@@ -1057,12 +1081,71 @@ def _check_hub_context_watermarks(brain_dir: Path, threshold_kb: float = 600.0) 
 _BATCH_STAGES = ("scope", "probe", "confirm", "refill")
 
 
+def _json_or(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _one_batch_state(sd: Path, led: dict, now: float, stall_mins: float, detail: bool) -> tuple[dict, list[str], int]:
+    unclaimed, claims, bad = [], [], []
+    for req in sd.glob("*/*/*.request.json"):
+        stage = req.name[:-len(".request.json")]
+        if stage not in _BATCH_STAGES:
+            continue
+        tag = f"{req.parent.parent.name}@{req.parent.name}:{stage}"
+        claim_p = req.with_name(f"{stage}.claim.json")
+        answered = req.with_name(f"{stage}.json").exists()
+        if not claim_p.exists():
+            if not answered:
+                unclaimed.append((now - req.stat().st_mtime, tag))
+            continue
+        c = _json_or(claim_p, None)
+        if not isinstance(c, dict):
+            bad.append(tag)
+            c = {"status": "UNREADABLE"}
+        status = str(c.get("status") or "UNKNOWN")
+        # A frozen claim stays frozen even when a receipt sits next to it (the host moved it aside or never promoted it).
+        if status == "PROMOTED" or (answered and status not in ("NEEDS_RECONCILE", "UNREADABLE")):
+            continue
+        claims.append(dict(tag=tag, status=status, age_min=round((now - claim_p.stat().st_mtime) / 60),
+                           pid=c.get("agent_pid"), claimer=str(c.get("claimer") or "subagent"),
+                           log=str(sd / "agent_logs" / f"{tag.replace('@', '_').replace(':', '_')}_{c.get('attempt')}.log")
+                           if c.get("attempt") else ""))
+    gpu = sum(1 for c in claims if c["status"] in ("DISPATCHED", "RUNNING") and c["tag"].endswith((":probe", ":confirm"))) \
+        + sum(1 for _, t in unclaimed if t.endswith((":probe", ":confirm")))
+    alerts = []
+    stale = sorted((a, t) for a, t in unclaimed if a >= stall_mins * 60)
+    if stale:
+        alerts.append(f"BATCH_UNCLAIMED_STALL state={sd} n={len(stale)} oldest={round(stale[-1][0] / 60)}m "
+                      f"first={stale[-1][1]} (no agent took these: is the orchestrator window and its watch alive?)")
+    frozen = [c["tag"] for c in claims if c["status"] in ("NEEDS_RECONCILE", "UNREADABLE")]
+    if frozen:
+        alerts.append(f"BATCH_NEEDS_RECONCILE state={sd} {' '.join(frozen)} (slot held until checked by hand)")
+    try:
+        retry = float(led.get("refill_retry_at") or 0)
+    except (TypeError, ValueError):
+        retry = 0.0
+    n = lambda k: len(led.get(k) or []) if isinstance(led.get(k), (list, dict)) else 0  # noqa: E731
+    row = dict(state=str(sd), active=n("active"), cards=n("completed"), isolated=n("isolated_errors"),
+               unclaimed=len(unclaimed), running=sum(1 for c in claims if c["status"] in ("DISPATCHED", "RUNNING")),
+               frozen=len(frozen), refills=n("refills"),
+               refill_backoff_min=round((retry - now) / 60) if retry > now else 0,
+               quiet_min=round((now - (sd / "batch_ledger.json").stat().st_mtime) / 60))
+    if detail:
+        row["claims"] = claims
+        row["unclaimed_list"] = [t for _, t in sorted(unclaimed, reverse=True)]
+    return row, alerts, gpu
+
+
 def batch_states_summary(scratch: Path, stall_mins: float = 20.0, max_age_h: float = 72.0,
                          detail: bool = False) -> dict:
     """Read-only view of every v2 batch state under `scratch` (depth <= 4) whose ledger moved in the last
     `max_age_h`: active ideas, requests no agent has taken, open claims (an Antigravity subagent or a host agent
     process each) and refill. Alerts only for what blocks a lane on its own: requests nobody claimed for
-    `stall_mins` (the orchestrator window or its watch is gone) and frozen NEEDS_RECONCILE claims."""
+    `stall_mins` (the orchestrator window or its watch is gone) and frozen or unreadable claims. A damaged state is
+    reported by path and never hides the healthy ones."""
     now = time.time()
     states, alerts, gpu_work = [], [], 0
     ledgers = [x for depth in range(1, 5) for x in scratch.glob("/".join(["*"] * depth) + "/batch_ledger.json")]
@@ -1070,52 +1153,17 @@ def batch_states_summary(scratch: Path, stall_mins: float = 20.0, max_age_h: flo
         try:
             if now - led_p.stat().st_mtime > max_age_h * 3600:
                 continue
-            led = json.loads(led_p.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            alerts.append(f"BATCH_LEDGER_UNREADABLE {led_p}")
+            led = _json_or(led_p, None)
+            if not isinstance(led, dict):
+                alerts.append(f"BATCH_LEDGER_UNREADABLE {led_p}")
+                continue
+            row, row_alerts, gpu = _one_batch_state(led_p.parent, led, now, stall_mins, detail)
+        except Exception as exc:  # one broken state must not hide the others
+            alerts.append(f"BATCH_STATE_ERR {led_p.parent}: {type(exc).__name__}: {exc}")
             continue
-        sd = led_p.parent
-        unclaimed, claims = [], []
-        for req in sd.glob("*/*/*.request.json"):
-            stage = req.name[:-len(".request.json")]
-            if stage not in _BATCH_STAGES or req.with_name(f"{stage}.json").exists():
-                continue
-            claim_p = req.with_name(f"{stage}.claim.json")
-            tag = f"{req.parent.parent.name}@{req.parent.name}:{stage}"
-            if not claim_p.exists():
-                unclaimed.append((now - req.stat().st_mtime, tag))
-                continue
-            try:
-                c = json.loads(claim_p.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                c = {"status": "UNREADABLE"}
-            if c.get("status") == "PROMOTED":
-                continue
-            claims.append(dict(tag=tag, status=c.get("status"), age_min=round((now - claim_p.stat().st_mtime) / 60),
-                               pid=c.get("agent_pid"), claimer=c.get("claimer") or "subagent",
-                               log=str(sd / "agent_logs" / f"{tag.replace('@', '_').replace(':', '_')}_{c.get('attempt')}.log")
-                               if c.get("attempt") else ""))
-        gpu_work += sum(1 for c in claims if c["status"] in ("DISPATCHED", "RUNNING")
-                        and c["tag"].rsplit(":", 1)[1] in ("probe", "confirm")) + \
-            sum(1 for _, t in unclaimed if t.rsplit(":", 1)[1] in ("probe", "confirm"))
-        frozen = [c["tag"] for c in claims if c["status"] == "NEEDS_RECONCILE"]
-        stale = sorted((a, t) for a, t in unclaimed if a >= stall_mins * 60)
-        if stale:
-            alerts.append(f"BATCH_UNCLAIMED_STALL state={sd} n={len(stale)} oldest={round(stale[-1][0] / 60)}m "
-                          f"first={stale[-1][1]} (no agent took these: is the orchestrator window and its watch alive?)")
-        if frozen:
-            alerts.append(f"BATCH_NEEDS_RECONCILE state={sd} {' '.join(frozen)} (slot held until checked by hand)")
-        retry = float(led.get("refill_retry_at") or 0)
-        row = dict(state=str(sd), active=len(led.get("active") or []), cards=len(led.get("completed") or []),
-                   isolated=len(led.get("isolated_errors") or []), unclaimed=len(unclaimed),
-                   running=sum(1 for c in claims if c["status"] in ("DISPATCHED", "RUNNING")), frozen=len(frozen),
-                   refills=len(led.get("refills") or {}),
-                   refill_backoff_min=round((retry - now) / 60) if retry > now else 0,
-                   quiet_min=round((now - led_p.stat().st_mtime) / 60))
-        if detail:
-            row["claims"] = claims
-            row["unclaimed_list"] = [t for _, t in sorted(unclaimed, reverse=True)]
         states.append(row)
+        alerts += row_alerts
+        gpu_work += gpu
     return {"states": states, "alerts": alerts, "gpu_work": gpu_work}
 
 
@@ -1241,9 +1289,16 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         res_bt = f_bt.result()
 
     # L40S is the first card to keep busy (钱磊): idle while research GPU work is in flight means routing or its
-    # queue daemon is off, not a lack of work.
-    if res_l40s.startswith("L40S_QUEUE") and " active=0," in res_l40s and res_bt["gpu_work"]:
-        res_bt["alerts"].append(f"L40S_IDLE gpu_work={res_bt['gpu_work']} (check L40S_DAEMON_DOWN / --node auto)")
+    # queue daemon is off, not a lack of work. Judged from a fresh full read, not the cached tail shown in [1].
+    if res_bt["gpu_work"]:
+        live = l40s_live_counts()
+        if live is None:
+            res_bt["alerts"].append("L40S_UNREADABLE (full queue read failed; cannot tell whether L40S is fed)")
+        elif not live["daemon_alive"]:
+            res_bt["alerts"].append(f"L40S_DAEMON_DOWN pid={live['daemon_pid']} gpu_work={res_bt['gpu_work']} "
+                                    "(queued work never starts: restart the l40s-1 queue daemon)")
+        elif live["running"] + live["pending"] == 0:
+            res_bt["alerts"].append(f"L40S_IDLE gpu_work={res_bt['gpu_work']} (check why dispatches skip --node auto)")
 
     brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
     rot_warns = _check_hub_context_watermarks(brain_dir, threshold_kb=600.0)

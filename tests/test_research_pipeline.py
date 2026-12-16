@@ -851,9 +851,28 @@ class Tests(unittest.TestCase):
         old = root / "old_batch/batch_ledger.json"
         store(old, {"active": ["Z@v1"]})
         os.utime(old, (now - 5 * 86400, now - 5 * 86400))
+        # Damaged states are named by path and never hide the healthy ones.
+        broken = root / "broken"
+        store(broken / "batch_ledger.json", None)
+        odd = root / "odd"
+        store(odd / "batch_ledger.json", {"active": None, "refill_retry_at": "bad"})
+        for i, claim in enumerate((None, '{"status":', {}, {"status": "NEEDS_RECONCILE", "attempt": "z"})):
+            store(odd / f"O{i}/v1/probe.request.json", {})
+            cp = odd / f"O{i}/v1/probe.claim.json"
+            store(cp, claim) if not isinstance(claim, str) else cp.write_text(claim)
+        store(odd / "O3/v1/probe.json", {})  # frozen next to a receipt the host never promoted: still frozen
         out = queue.batch_states_summary(root, stall_mins=20, detail=True)
         rows = {Path(r["state"]).name: r for r in out["states"]}
-        self.assertEqual(set(rows), {"batch_1216", "state"})  # 4 levels deep found, stale ledger skipped
+        self.assertEqual(set(rows), {"batch_1216", "state", "odd"})  # 4 levels deep found, stale ledger skipped
+        self.assertEqual((rows["odd"]["active"], rows["odd"]["frozen"], rows["odd"]["running"]), (0, 3, 0))
+        self.assertTrue(any(a.startswith("BATCH_LEDGER_UNREADABLE") and "broken" in a for a in out["alerts"]))
+        odd_alert = next(a for a in out["alerts"] if "BATCH_NEEDS_RECONCILE" in a and "odd" in a)
+        for tag in ("O0@v1:probe", "O1@v1:probe", "O3@v1:probe"):
+            self.assertIn(tag, odd_alert)
+        self.assertNotIn("O2@v1:probe", odd_alert)  # readable claim without a status: listed, not frozen
+        self.assertIn("O2@v1:probe", "\n".join(queue._batch_lines(out)))
+        out["alerts"] = [a for a in out["alerts"] if "odd" not in a and "broken" not in a]
+        del rows["odd"]
         ra = rows["batch_1216"]
         self.assertEqual((ra["active"], ra["cards"], ra["unclaimed"], ra["running"], ra["frozen"], ra["refills"]),
                          (3, 1, 1, 1, 1, 1))
@@ -867,6 +886,14 @@ class Tests(unittest.TestCase):
         self.assertIn("B@v1:probe", text)
         self.assertIn("pid=4242", text)
         self.assertIn(str(a / "agent_logs" / "B_v1_probe_abc.log"), text)
+        # A genuinely empty L40S queue is a state, not L40S_ERR; garbage output still is an error.
+        with patch.object(queue, "CACHE_FILE", self.tmp / "l40s_cache.json"), \
+                patch.object(queue, "LOCK_FILE", self.tmp / ".l40s.lock"):
+            with patch.object(queue, "_exec_l40s", return_value="Daemon PID: 7 | Updated: now\n(queue empty)\n"):
+                self.assertEqual(queue.get_l40s_status(force_refresh=True)["jobs"], [])
+            with patch.object(queue, "_exec_l40s", return_value="bash: python: not found\n"), \
+                    self.assertRaises(RuntimeError):
+                queue.get_l40s_status(force_refresh=True)
         with patch.object(sys, "argv", ["wait_job_done.py", "--batches", str(root)]), \
                 contextlib.redirect_stdout(io.StringIO()) as buf:
             self.assertEqual(queue.main(), 0)
@@ -1459,24 +1486,23 @@ class Tests(unittest.TestCase):
             self.assertEqual(queue.run_full_patrol(compact=True), 0)
         self.assertIn("HUB_ROTATION_RECOMMENDED", buf_rot.getvalue())
 
-        # L40S idle while research GPU work is in flight is an alert (it must never stop); idle with no work is not.
-        idle_pool = _FakePool()
-        idle_pool.gpu_work = 1
-        real_submit = idle_pool.submit
-        def _idle_submit(fn, *a, **kw):
-            fut = real_submit(fn, *a, **kw)
-            if "l40s" in getattr(fn, "__name__", ""):
-                fut = Future()
-                fut.set_result("L40S_QUEUE (cached=True, active=0, pending=0, max_slot=P188):")
-            return fut
-        idle_pool.submit = _idle_submit
-        buf_idle = io.StringIO()
-        with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=idle_pool), \
-                patch.object(queue, "_check_hub_context_watermarks", return_value=[]), \
-                contextlib.redirect_stdout(buf_idle):
-            self.assertEqual(queue.run_full_patrol(compact=True), 0)
-        self.assertIn("L40S_IDLE gpu_work=1", buf_idle.getvalue())
-        self.assertNotIn("PATROL_COMPACT_OK", buf_idle.getvalue())
+        # L40S idle while research GPU work is in flight is an alert (it must never stop); judged from a fresh full
+        # read, so a running job hidden above 25 finished ones in the cached tail is not "idle".
+        def patrol_with(live):
+            pool = _FakePool()
+            pool.gpu_work = 1
+            buf = io.StringIO()
+            with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=pool), \
+                    patch.object(queue, "_check_hub_context_watermarks", return_value=[]), \
+                    patch.object(queue, "l40s_live_counts", return_value=live), contextlib.redirect_stdout(buf):
+                self.assertEqual(queue.run_full_patrol(compact=True), 0)
+            return buf.getvalue()
+        idle = patrol_with(dict(running=0, pending=0, daemon_alive=True, daemon_pid="7"))
+        self.assertIn("L40S_IDLE gpu_work=1", idle)
+        self.assertNotIn("PATROL_COMPACT_OK", idle)
+        self.assertIn("PATROL_COMPACT_OK", patrol_with(dict(running=1, pending=0, daemon_alive=True, daemon_pid="7")))
+        self.assertIn("L40S_DAEMON_DOWN pid=64", patrol_with(dict(running=0, pending=1, daemon_alive=False, daemon_pid="64")))
+        self.assertIn("L40S_UNREADABLE", patrol_with(None))
 
         # 4) Knife #5: 0-Token offline novelty audit log assembly via batch_novelty_fetch.py --build-audit-log -
         nov_dir = self.tmp / "experiments/nov_zero_tok"
