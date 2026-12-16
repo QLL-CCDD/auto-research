@@ -1,5 +1,9 @@
 # 审计档案（Audit Records）
 
+## 2026-12-16 · [BENCH-04 交接勘误与归档复核](2026-12-16_bench04_status.md)
+
+交接快照的 L3 行已过时。合并题维持停止投入，不再派工。
+
 ## 2026-12-15 · BENCH-01 ⊕ BENCH-04 最终收口
 
 [结果卡、止损逐项裁决和复算](2026-12-15_bench04_closeout/README.md) · [复审 #6 的原始快照](2026-12-15_bench04_reaudit/README.md)。旧返工单只供追溯，Position 名额已释放。
