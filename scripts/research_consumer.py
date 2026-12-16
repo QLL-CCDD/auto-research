@@ -1539,6 +1539,9 @@ def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any],
     known_ids |= {str(r.get("id") or "").strip().upper() for r in existing}
     known_ids |= {t["id"].upper() for t in load_l0_tombstones(repo_root)}
     known_sigs = {_de_jargon_signature(r) for r in existing if r.get("topic") or r.get("brief")}
+    # Candidates carry a topic only, so also match an older row on its topic alone (its brief changes the full one).
+    known_sigs |= {_de_jargon_signature({"topic": r["topic"]}) for r in existing if isinstance(r.get("topic"), str)
+                   and r["topic"].strip()}
     new_lines: list[str] = []
     changed = False
     for rec_p in todo:

@@ -1150,7 +1150,7 @@ class Tests(unittest.TestCase):
         pool = d / "pool.jsonl"
         pool.write_text(json.dumps(dict(id="A", version="v1", topic="alpha")), encoding="utf-8")  # no final newline
         peer = d / "peer.jsonl"
-        peer.write_text(json.dumps(dict(id="P1", topic="gamma slip")) + "\n", encoding="utf-8")
+        peer.write_text(json.dumps(dict(id="P1", topic="gamma slip", brief=dict(gap="hint"))) + "\n", encoding="utf-8")
         kw = dict(state_dir=d / "s", queue_dir=d / "q", work_root=d / "w", max_active=2, refill_below=2,
                   peer_pools=(str(peer),))
         (d / "e").mkdir()
