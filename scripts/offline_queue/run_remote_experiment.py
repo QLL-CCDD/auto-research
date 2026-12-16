@@ -199,7 +199,8 @@ def _launch(args, state, pending, uploads, command):
         slot = watcher.alloc_l40s_slot(args.task + "_" + state["attempt"][:12])
         job = state["job"] = slot["job_id"]
         rlog = f"/workspace/auto_queue/logs/{job}.log"
-        add = shlex.join([NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
+        # gpu_queue_runner.py refuses `add` outside explore mode; the login shell on l40s does not inherit ours.
+        add = shlex.join(["env", "AUTO_RESEARCH_MODE=explore", NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
                           "--work_dir", "/workspace/auto_queue", "add", "--id", job,
                           "--name", args.task, "--cmd", command, "--cwd", rdir,
                           "--priority", str(slot["priority"])])
