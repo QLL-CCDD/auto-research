@@ -421,7 +421,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             required_env=[], env=remote_env, setup_cmd=setup_cmd,
             smoke_cmd="nvidia-smi -L", run_cmd=run_cmd,
             artifact=[out_rel], done_file=out_rel, require_key=list(args.require_key),
-            done_criteria="",
+            done_criteria="", share_ok=bool(getattr(args, "share_ok", False)),
         )
         payload = g1._build_job_payload(ns, job_id, source_sha, exp_rel)
         job_bytes = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -513,6 +513,9 @@ def main() -> int:
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")
     ap.add_argument("--remote-env", default="", help="Optional shared venv name on remote g1 nodes (boden-4090d defaults to 'sim311')")
     ap.add_argument("--setup-cmd", default="", help="Optional setup shell command for remote g1 nodes (boden-4090d / colab-g1)")
+    ap.add_argument("--share-ok", action="store_true",
+                    help="g1 nodes: the executor may pack this job with others on one GPU (ordinary training only; "
+                         "never for wall-clock/FPS/latency measurements). Default: exclusive GPU")
     ap.add_argument("--dry-run", action="store_true", help="Run strict preflight and print the plan without SSH")
     ap.add_argument("--summarize", action="store_true", help="Include a short tier1_harness summary (requires NumPy)")
     ap.add_argument("--require-key", action="append", default=[], help="Required final JSON field (repeatable)")

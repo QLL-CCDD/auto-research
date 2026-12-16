@@ -400,12 +400,14 @@ class TestColabRemoteBridge(unittest.TestCase):
             "--run-cmd", 'python -u experiments/demo_probe/run_probe.py --out "$OUT_DIR/result.json"',
             "--done-file", "result.json",
             "--require-key", "comparison",
+            "--share-ok",
         )
         self.assertEqual(rc_sub, 0, err_sub)
         job_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid_boden}")
         job_json = json.loads(_git(self.bare, "show", f"{job_sha}:colab_bridge/jobs/{jid_boden}/job.json"))
         self.assertEqual(job_json["gpu"], "boden-4090d")
         self.assertEqual(job_json["gpu_fallback"], [])
+        self.assertIs(job_json["share_ok"], True)  # opt-in packing; absent (exclusive GPU) by default
 
         # Read-only status works without AUTO_RESEARCH_MODE=explore
         rc_st1, out_st1, _ = self._run_cli(
@@ -454,6 +456,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             "--node", "auto",
             "--interval", "1",
             "--max-wait", "1",
+            "--share-ok",
         ]
 
         # Force _select_auto_node() to see no readable l40s-1 queue and no local CDP Colab -> falls back to boden-4090d
@@ -486,6 +489,7 @@ class TestColabRemoteBridge(unittest.TestCase):
         staged_sha = dispatched_job["source_sha"]
         self.assertEqual(dispatched_job["gpu"], "boden-4090d")
         self.assertEqual(dispatched_job.get("env"), "sim311")
+        self.assertIs(dispatched_job.get("share_ok"), True)
         self.assertIn("run_uncommitted_probe.py", _git(self.bare, "ls-tree", "-r", "--name-only", staged_sha))
         self.assertNotIn("other_parallel_idea", _git(self.bare, "ls-tree", "-r", "--name-only", staged_sha))
 

@@ -1054,6 +1054,85 @@ def _check_hub_context_watermarks(brain_dir: Path, threshold_kb: float = 600.0) 
     return warns
 
 
+_BATCH_STAGES = ("scope", "probe", "confirm", "refill")
+
+
+def batch_states_summary(scratch: Path, stall_mins: float = 20.0, max_age_h: float = 72.0,
+                         detail: bool = False) -> dict:
+    """Read-only view of every v2 batch state under `scratch` (depth <= 4) whose ledger moved in the last
+    `max_age_h`: active ideas, requests no agent has taken, open claims (an Antigravity subagent or a host agent
+    process each) and refill. Alerts only for what blocks a lane on its own: requests nobody claimed for
+    `stall_mins` (the orchestrator window or its watch is gone) and frozen NEEDS_RECONCILE claims."""
+    now = time.time()
+    states, alerts, gpu_work = [], [], 0
+    ledgers = [x for depth in range(1, 5) for x in scratch.glob("/".join(["*"] * depth) + "/batch_ledger.json")]
+    for led_p in sorted(set(ledgers)):
+        try:
+            if now - led_p.stat().st_mtime > max_age_h * 3600:
+                continue
+            led = json.loads(led_p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            alerts.append(f"BATCH_LEDGER_UNREADABLE {led_p}")
+            continue
+        sd = led_p.parent
+        unclaimed, claims = [], []
+        for req in sd.glob("*/*/*.request.json"):
+            stage = req.name[:-len(".request.json")]
+            if stage not in _BATCH_STAGES or req.with_name(f"{stage}.json").exists():
+                continue
+            claim_p = req.with_name(f"{stage}.claim.json")
+            tag = f"{req.parent.parent.name}@{req.parent.name}:{stage}"
+            if not claim_p.exists():
+                unclaimed.append((now - req.stat().st_mtime, tag))
+                continue
+            try:
+                c = json.loads(claim_p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                c = {"status": "UNREADABLE"}
+            if c.get("status") == "PROMOTED":
+                continue
+            claims.append(dict(tag=tag, status=c.get("status"), age_min=round((now - claim_p.stat().st_mtime) / 60),
+                               pid=c.get("agent_pid"), claimer=c.get("claimer") or "subagent",
+                               log=str(sd / "agent_logs" / f"{tag.replace('@', '_').replace(':', '_')}_{c.get('attempt')}.log")
+                               if c.get("attempt") else ""))
+        gpu_work += sum(1 for c in claims if c["status"] in ("DISPATCHED", "RUNNING")
+                        and c["tag"].rsplit(":", 1)[1] in ("probe", "confirm")) + \
+            sum(1 for _, t in unclaimed if t.rsplit(":", 1)[1] in ("probe", "confirm"))
+        frozen = [c["tag"] for c in claims if c["status"] == "NEEDS_RECONCILE"]
+        stale = sorted((a, t) for a, t in unclaimed if a >= stall_mins * 60)
+        if stale:
+            alerts.append(f"BATCH_UNCLAIMED_STALL state={sd} n={len(stale)} oldest={round(stale[-1][0] / 60)}m "
+                          f"first={stale[-1][1]} (no agent took these: is the orchestrator window and its watch alive?)")
+        if frozen:
+            alerts.append(f"BATCH_NEEDS_RECONCILE state={sd} {' '.join(frozen)} (slot held until checked by hand)")
+        retry = float(led.get("refill_retry_at") or 0)
+        row = dict(state=str(sd), active=len(led.get("active") or []), cards=len(led.get("completed") or []),
+                   isolated=len(led.get("isolated_errors") or []), unclaimed=len(unclaimed),
+                   running=sum(1 for c in claims if c["status"] in ("DISPATCHED", "RUNNING")), frozen=len(frozen),
+                   refills=len(led.get("refills") or {}),
+                   refill_backoff_min=round((retry - now) / 60) if retry > now else 0,
+                   quiet_min=round((now - led_p.stat().st_mtime) / 60))
+        if detail:
+            row["claims"] = claims
+            row["unclaimed_list"] = [t for _, t in sorted(unclaimed, reverse=True)]
+        states.append(row)
+    return {"states": states, "alerts": alerts, "gpu_work": gpu_work}
+
+
+def _batch_lines(summary: dict) -> list[str]:
+    out = [f"BATCH_STATES n={len(summary['states'])} gpu_work={summary['gpu_work']}"]
+    for r in summary["states"]:
+        out.append(f"  {r['state']} | active={r['active']} cards={r['cards']} isolated={r['isolated']} "
+                   f"agents={r['running']} unclaimed={r['unclaimed']} frozen={r['frozen']} refills={r['refills']}"
+                   f"{' backoff=' + str(r['refill_backoff_min']) + 'm' if r['refill_backoff_min'] else ''} quiet={r['quiet_min']}m")
+        for c in r.get("claims", []):
+            out.append(f"    [{c['status']:<15}] {c['tag']} {c['age_min']}m by={c['claimer']}"
+                       f"{' pid=' + str(c['pid']) if c['pid'] else ''}{' log=' + c['log'] if c['log'] else ''}")
+        for t in r.get("unclaimed_list", []):
+            out.append(f"    [UNCLAIMED      ] {t}")
+    return out + summary["alerts"]
+
+
 def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact: bool = False) -> int:
     """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（支持 --compact 无异常时 <350B 极简心跳 + 中枢上下文水位告警）。"""
     import concurrent.futures
@@ -1133,6 +1212,12 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             out.append(f"LEDGER_ERR: {exc}")
         return "\n".join(out)
 
+    def _p_batches() -> dict:
+        try:
+            return batch_states_summary(repo_root / "_scratch", stall_mins=stall_mins)
+        except Exception as exc:
+            return {"states": [], "alerts": [f"BATCH_ERR: {exc}"], "gpu_work": 0}
+
     def _p_stalls() -> str:
         buf = io.StringIO()
         with redirect_stdout(buf):
@@ -1146,12 +1231,19 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         f_gm = ex.submit(_p_gpumgr)
         f_hl = ex.submit(_p_health_and_ledger)
         f_st = ex.submit(_p_stalls)
+        f_bt = ex.submit(_p_batches)
         res_l40s = f_l40s.result()
         res_colab = f_colab.result()
         res_g1 = f_g1.result()
         res_gm = f_gm.result()
         res_hl = f_hl.result()
         res_stalls = f_st.result()
+        res_bt = f_bt.result()
+
+    # L40S is the first card to keep busy (钱磊): idle while research GPU work is in flight means routing or its
+    # queue daemon is off, not a lack of work.
+    if res_l40s.startswith("L40S_QUEUE") and " active=0," in res_l40s and res_bt["gpu_work"]:
+        res_bt["alerts"].append(f"L40S_IDLE gpu_work={res_bt['gpu_work']} (check L40S_DAEMON_DOWN / --node auto)")
 
     brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
     rot_warns = _check_hub_context_watermarks(brain_dir, threshold_kb=600.0)
@@ -1170,6 +1262,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             or "DASHBOARD_8768: HTTP 200" not in res_hl
             or any(err_tok in (res_l40s + res_colab + res_gm + res_hl) for err_tok in ("L40S_ERR:", "COLAB_ERR:", "GPUMGR_ERR:", "LEDGER_ERR:"))
             or bool(rot_warns)
+            or bool(res_bt["alerts"])
         )
         if not has_alert:
             l40s_head = res_l40s.splitlines()[0] if res_l40s else "L40S_OK"
@@ -1179,7 +1272,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             g1_tag = f" | g1_inflight={m_g1.group(1)}" if m_g1 else ""
             print(f"PATROL_COMPACT_OK | {l40s_head}")
             print(f"POOL | {gm_head} | colab_idle={'schedulable_idle=True' in res_colab}{g1_tag}")
-            print(f"STATE | {led_head} | stalls=0 undelivered=0 pending_reviews=0")
+            print(f"STATE | {led_head} | stalls=0 undelivered=0 pending_reviews=0 | batches={len(res_bt['states'])} "
+                  f"agents={sum(r['running'] for r in res_bt['states'])} gpu_work={res_bt['gpu_work']}")
             return 0
 
     print("=== [1] L40S QUEUE ===")
@@ -1195,6 +1289,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         print(rot_line)
     print("=== [4] DASHBOARD :8768 & ACTIVE LEDGER ===")
     print(res_hl)
+    print("=== [5] V2 BATCH STATES ===")
+    print("\n".join(_batch_lines(res_bt)))
     return 0
 
 
@@ -1222,6 +1318,8 @@ def main() -> int:
     p.add_argument("--note", default="", help="配合 --enqueue-review / --resolve-review 传入简注")
     p.add_argument("--all", action="store_true", help="配合 --list-reviews 显示含已结单的全部记录")
     p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 <3.5s 并行汇总全池算力、看板、台账与战线停滞")
+    p.add_argument("--batches", default=None, nargs="?", const="",
+                   help="只读列出各 v2 批次 state：在途题、未认领请求、每个在跑的子代理/宿主 agent（pid 与日志）、补题；可传 _scratch 路径")
     p.add_argument("--compact", action="store_true", help="配合 --full-patrol：全绿无告警时仅返回 <350B 三行心跳，有告警自动展开")
     p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls / --full-patrol 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
@@ -1265,6 +1363,10 @@ def main() -> int:
     if getattr(args, "wait_reviews", False):
         return wait_reviews(args.role, timeout=args.timeout)
 
+    if args.batches is not None:
+        root = Path(args.batches) if args.batches else Path(r"c:\Users\33539\Desktop\auto\auto-research") / "_scratch"
+        print("\n".join(_batch_lines(batch_states_summary(root, stall_mins=args.stall_mins, detail=True))))
+        return 0
     if args.full_patrol:
         return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh), compact=bool(args.compact))
 

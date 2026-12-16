@@ -831,6 +831,47 @@ class Tests(unittest.TestCase):
             consumer.watch_batch(pool, **dict(kw, state_dir=self.tmp / "ro"))
         self.assertFalse((self.tmp / "ro").exists())
 
+    def test_patrol_batch_view_lists_agents_and_flags_stuck_lanes(self):
+        """The monitor sees every v2 state: in-flight agents (with pid/log), requests nobody took, frozen claims."""
+        root = self.tmp / "scratch"
+        now = time.time()
+        a, b = root / "batch_1216", root / "gpt_watch/GPT-B/b1/state"
+        store(a / "batch_ledger.json", {"active": ["A@v1", "B@v1", "C@v1"], "completed": ["D@v1"],
+                                         "isolated_errors": [], "refills": {"r001": {}}, "refill_retry_at": now + 1800})
+        store(a / "A/v1/scope.request.json", {})
+        os.utime(a / "A/v1/scope.request.json", (now - 1800, now - 1800))  # 30 min, nobody took it
+        store(a / "B/v1/probe.request.json", {})
+        store(a / "B/v1/probe.claim.json", {"status": "RUNNING", "claimer": "host", "attempt": "abc", "agent_pid": 4242})
+        store(a / "C/v1/scope.request.json", {})
+        store(a / "C/v1/scope.claim.json", {"status": "NEEDS_RECONCILE", "attempt": "x"})
+        store(a / "D/v1/scope.request.json", {})
+        store(a / "D/v1/scope.json", {})  # answered: not work
+        store(b / "batch_ledger.json", {"active": [], "completed": []})
+        store(b / "E/v1/confirm.request.json", {})  # fresh: unclaimed but not yet stuck
+        old = root / "old_batch/batch_ledger.json"
+        store(old, {"active": ["Z@v1"]})
+        os.utime(old, (now - 5 * 86400, now - 5 * 86400))
+        out = queue.batch_states_summary(root, stall_mins=20, detail=True)
+        rows = {Path(r["state"]).name: r for r in out["states"]}
+        self.assertEqual(set(rows), {"batch_1216", "state"})  # 4 levels deep found, stale ledger skipped
+        ra = rows["batch_1216"]
+        self.assertEqual((ra["active"], ra["cards"], ra["unclaimed"], ra["running"], ra["frozen"], ra["refills"]),
+                         (3, 1, 1, 1, 1, 1))
+        self.assertGreater(ra["refill_backoff_min"], 25)
+        self.assertEqual(out["gpu_work"], 2)  # B's probe in flight + E's confirm waiting
+        self.assertEqual(len(out["alerts"]), 2)
+        self.assertIn("BATCH_UNCLAIMED_STALL", out["alerts"][0])
+        self.assertIn("A@v1:scope", out["alerts"][0])
+        self.assertIn("BATCH_NEEDS_RECONCILE", out["alerts"][1])
+        text = "\n".join(queue._batch_lines(out))
+        self.assertIn("B@v1:probe", text)
+        self.assertIn("pid=4242", text)
+        self.assertIn(str(a / "agent_logs" / "B_v1_probe_abc.log"), text)
+        with patch.object(sys, "argv", ["wait_job_done.py", "--batches", str(root)]), \
+                contextlib.redirect_stdout(io.StringIO()) as buf:
+            self.assertEqual(queue.main(), 0)
+        self.assertIn("[UNCLAIMED      ] E@v1:confirm", buf.getvalue())
+
     def test_generic_runtime_host_and_hub_hosts(self):
         """A runtime without subagents or send_message (e.g. a GPT CLI) runs a batch end to end via hosts."""
         from scripts import research_consumer as consumer
@@ -1376,6 +1417,7 @@ class Tests(unittest.TestCase):
 
         # 3) Knife #1: Compact patrol <350B 3-line heartbeat when healthy, auto-expands on >600KB hub watermark
         class _FakePool:
+            gpu_work = 0
             def __enter__(self):
                 return self
             def __exit__(self, *_):
@@ -1391,6 +1433,8 @@ class Tests(unittest.TestCase):
                     fut.set_result("节点在线 7/12 | 远端可用空卡 1/5")
                 elif "health" in name:
                     fut.set_result('DASHBOARD_8768: HTTP 200 {"ok": true}\nLEDGER_SUMMARY total=123 | L5=0')
+                elif "batches" in name:
+                    fut.set_result({"states": [], "alerts": [], "gpu_work": self.gpu_work})
                 else:
                     fut.set_result("NUDGE_REQUIRED count=0\nUNDELIVERED_ALERT_REQUIRED count=0")
                 return fut
@@ -1410,6 +1454,25 @@ class Tests(unittest.TestCase):
                 contextlib.redirect_stdout(buf_rot):
             self.assertEqual(queue.run_full_patrol(compact=True), 0)
         self.assertIn("HUB_ROTATION_RECOMMENDED", buf_rot.getvalue())
+
+        # L40S idle while research GPU work is in flight is an alert (it must never stop); idle with no work is not.
+        idle_pool = _FakePool()
+        idle_pool.gpu_work = 1
+        real_submit = idle_pool.submit
+        def _idle_submit(fn, *a, **kw):
+            fut = real_submit(fn, *a, **kw)
+            if "l40s" in getattr(fn, "__name__", ""):
+                fut = Future()
+                fut.set_result("L40S_QUEUE (cached=True, active=0, pending=0, max_slot=P188):")
+            return fut
+        idle_pool.submit = _idle_submit
+        buf_idle = io.StringIO()
+        with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=idle_pool), \
+                patch.object(queue, "_check_hub_context_watermarks", return_value=[]), \
+                contextlib.redirect_stdout(buf_idle):
+            self.assertEqual(queue.run_full_patrol(compact=True), 0)
+        self.assertIn("L40S_IDLE gpu_work=1", buf_idle.getvalue())
+        self.assertNotIn("PATROL_COMPACT_OK", buf_idle.getvalue())
 
         # 4) Knife #5: 0-Token offline novelty audit log assembly via batch_novelty_fetch.py --build-audit-log -
         nov_dir = self.tmp / "experiments/nov_zero_tok"

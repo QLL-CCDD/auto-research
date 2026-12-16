@@ -552,6 +552,8 @@ def _build_job_payload(args: argparse.Namespace, job_id: str, source_sha: str, e
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", remote_env_name):
             raise ValueError(f"invalid --env {remote_env_name!r}: expected ^[A-Za-z0-9_.-]+$ (e.g. sim311)")
         payload["env"] = remote_env_name
+    if getattr(args, "share_ok", False):  # executor may pack this job with others on one GPU; absent = exclusive
+        payload["share_ok"] = True
     return payload
 
 
@@ -924,6 +926,9 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--timeout-min", type=int, default=60, help="Remote wall-clock timeout in minutes (default: 60)")
     ps.add_argument("--required-env", action="append", default=[], help="Required env var NAME only (repeatable; values forbidden)")
     ps.add_argument("--env", default="", help="Optional pre-provisioned remote venv name (e.g. 'sim311' on boden-4090d)")
+    ps.add_argument("--share-ok", action="store_true",
+                    help="Allow the executor to run this job on a GPU shared with other jobs (ordinary training only; "
+                         "never for wall-clock/FPS/latency measurements). Default: exclusive GPU")
     ps.add_argument("--setup-cmd", default="", help="Optional environment setup shell command")
     ps.add_argument("--smoke-cmd", default="", help="Optional fast smoke shell command before main run")
     ps.add_argument("--run-cmd", required=True, help="Main shell command writing outputs under $OUT_DIR")
