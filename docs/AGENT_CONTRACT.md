@@ -70,6 +70,20 @@
 - `estimate` 用计划里的同一单位，是带符号的效应：清单里有 `baseline_sr` 时，等于 `method_sr - baseline_sr`；单位是 fraction 时再乘以 100 换成 pp。允许的绝对误差是 0.005。
 - `ci` 是从小到大的两个数。`cost` 是包含前面各阶段的累计 GPUh，满足 `pilot.cost ≤ cost ≤ pilot.cost + confirm_cost_cap`。
 
+## refill（补题，0 GPU）
+
+请求 `_refill/rNNN/refill.request.json` 给出 `pool`（本线池子）、`want`（建议补几道）、`pool_ids`（池里已有题号）、`peer_pools`（其他线池子，只读）和 `state`。
+
+```json
+{"key": "refill@r001", "candidates": [
+  {"id": "G-B-17", "version": "v1", "topic": "一句话问题：谁在什么条件下损失什么", "brief": {"prior": "最强近邻及原文定位", "baseline": "两条同预算强基线", "falsifier": "最便宜的反证实验"}}
+]}
+```
+
+- `candidates` 必须是列表，可以为空（没找到值得做的）。每项要有 `id`（字母开头，可含字母、数字、`_.-`，不与池子或本 state 已有题号重复）和非空 `topic`；`version` 默认 `v1`；`brief` 只写有出处的字段。不合格的条目只被忽略、计数，不影响其他条目。
+- 先跑 `research_consumer.py leads --state <state>` 处理待结线索：入池的写成候选并在 `brief` 注明 `lead_id` 与证据路径，每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`。
+- 不要自己改池子文件，不开 GPU，不建实验目录。新题之后照常由 scope 做双路查重。
+
 ## hub：初审（auditor）
 
 读取同目录的 `ticket.json`，把其中的 `idea_id`、`role`、完整 `evidence_version`、`attempt` 原样回填到 verdict 里：

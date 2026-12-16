@@ -1,6 +1,6 @@
 # 批量研究与审核入口
 
-默认由执行 Agent 读取研究委托、组装 JSONL、处理阶段回执，用户只需给范围与预算。**单题交卡即停，连续探索不等挑题。** 一次明确写作委托可以覆盖多个具体题目和版本。未获授权时只汇总值得选择的题目、证据及其余题目的退出原因。分析策略见[审核规则](RESULT_REVIEW.md)和[结果卡](RESULT_CARD.md)。
+默认由执行 Agent 读取研究委托、组装 JSONL、处理阶段回执。**额度默认不设上限，候选池快空时自动补题，单题交卡即停，连续探索不等挑题。** 一次明确写作委托可以覆盖多个具体题目和版本。未获授权时只汇总值得选择的题目、证据及其余题目的退出原因。分析策略见[审核规则](RESULT_REVIEW.md)和[结果卡](RESULT_CARD.md)。
 
 ## 运行边界
 
@@ -15,9 +15,9 @@ python -X utf8 scripts/research_batch.py explore ideas.jsonl --state _scratch/ba
 # 本地消费者与编排入口（自动去重补位、单题子代理隔离、崩溃对账恢复、一屏汇总与免手填 token 批量写作绑定）
 python -X utf8 scripts/research_consumer.py survey ideas.jsonl --out-md _scratch/batch/SURVEY.md
 python -X utf8 scripts/research_consumer.py audit-incoming experiments/some_dir raw.log --out-md _scratch/batch/AUDIT.md
-python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch --max-active 4 --batch-budget-gpuh 36
+python -X utf8 scripts/research_consumer.py run-batch pool.jsonl --state _scratch/batch --max-active 4   # 默认不限额；--batch-budget-gpuh N 临时限额
 python -X utf8 scripts/research_consumer.py next-actions --state _scratch/batch [--subagent-model pro]   # probe/confirm 执行子代理档位（pro=Neon，默认 inherit；scope 与写作保持 inherit，禁 flash）
-python -X utf8 scripts/research_consumer.py watch pool.jsonl --state _scratch/batch --max-active 4 --batch-budget-gpuh 36   # 编排窗的零 token 等待
+python -X utf8 scripts/research_consumer.py watch pool.jsonl --state _scratch/batch --max-active 4 [--peer-pool <其他线 pool.jsonl> ...]   # 编排窗的零 token 等待；默认低水位自动补题（--refill-below，0 关闭）
 python -X utf8 scripts/research_consumer.py write-selected --state _scratch/batch --ideas CAND-01,CAND-02 --scope draft
 
 # 省 Token 配套入口（0-Token API 速查 / 3D 探针底座 / 单命令远端派单 / 紧凑巡检）
@@ -60,8 +60,9 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 ## 窗口分工与唤醒
 
-- **编排窗**（原 idea 调研管理）：每个 `--state` 只有一个。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions`（可用 `--subagent-model pro` 仅给 `probe`/`confirm` 执行子代理统一指定 Neon 档位，`flash`/`flash_lite` 等降级档位已拒绝；因嵌套 `inherit` 只继承直接父级，`scope` 与已授权写作阶段 `outline`/`draft`/`revise` 始终保持 `inherit`，确保初审、总控、查重两路检索与写稿均不受影响）→ 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。候选池低水位时由编排窗补题，不再给长期调研窗口写提示词。
-- **新问题回流**：`next-actions`（两种格式）输出里的 `leads` 列出各阶段回执报上来、还没处理的新问题（`lead_id`、topic、证据路径、出自哪份回执）。编排窗逐条按入池规则去重（台账、墓碑、全部候选池）：值得做的以新题号入池，`brief` 里写明来源 `lead_id` 与证据路径，然后 `research_consumer.py lead-done --state <state> --lead-id <lead_id> --decision pooled:<新题号>`；不入池的用 `--decision dropped:<理由>`。每条都要有处理记录（`<state>/leads_done.jsonl`），处理过的不再列出。新题照常走查重、Gate-0 和双审，并计入批预算。GPT `host` 等无人值守宿主只消费 `actions`，不处理线索，线索留在回执里；需要时用只读的 `research_consumer.py leads --state <state>` 查看，不要拿 `next-actions` 做只读巡检（它会认领阶段单）。输出里出现 `leads_error` 表示 `leads_done.jsonl` 损坏：派单照常，线索暂不列出，修好该文件后再处理，不要重新补记或重复入池。
+- **编排窗**（原 idea 调研管理）：每个 `--state` 只有一个。给方向、预算和候选池 JSONL，循环执行 `watch` → `next-actions`（可用 `--subagent-model pro` 仅给 `probe`/`confirm` 执行子代理统一指定 Neon 档位，`flash`/`flash_lite` 等降级档位已拒绝；因嵌套 `inherit` 只继承直接父级，`scope` 与已授权写作阶段 `outline`/`draft`/`revise` 始终保持 `inherit`，确保初审、总控、查重两路检索与写稿均不受影响）→ 为每个请求派子代理、把新审稿票发给对应 hub → 再 `watch`。`watch` 只在回执、`checks.json` 或本 state 的审稿结论变化时重跑 `run-batch`，只在有新请求、新审稿票、新卡、新异常、预算耗尽或全部完成时返回，其余时间不消耗 token。池子文件有改动（人工追加或补题追加）也会触发重跑，不用重挂 watch。
+- **新问题回流**：`next-actions`（两种格式）输出里的 `leads` 列出各阶段回执报上来、还没处理的新问题（`lead_id`、topic、证据路径、出自哪份回执）。编排窗逐条按入池规则去重（台账、墓碑、全部候选池）：值得做的以新题号入池，`brief` 里写明来源 `lead_id` 与证据路径，然后 `research_consumer.py lead-done --state <state> --lead-id <lead_id> --decision pooled:<新题号>`；不入池的用 `--decision dropped:<理由>`。每条都要有处理记录（`<state>/leads_done.jsonl`），处理过的不再列出。新题照常走查重、Gate-0 和双审，并计入批预算。补题子代理（见下条）会先处理这些线索，所以开着自动补题时编排窗不必另外处理；需要时也可用只读的 `research_consumer.py leads --state <state>` 查看，不要拿 `next-actions` 做只读巡检（它会认领阶段单）。输出里出现 `leads_error` 表示 `leads_done.jsonl` 损坏：派单照常，线索暂不列出，修好该文件后再处理，不要重新补记或重复入池。
+- **自动补题（refill）**：未开始的候选少于 `--refill-below`（`watch`/`host`/`run-batch` 默认等于 `--max-active`，simulator 默认 0，传 0 关闭）时，管线开一张 0-GPU 补题单 `<state>/_refill/rNNN/refill.request.json`，和其他阶段一样经 `next-actions`/`host` 派给一个子代理。子代理先处理待结的新线索（`leads` → `lead-done`），再按墓碑经验和 lessons 找新题，对本池、`--peer-pool` 给的其他线池子、台账和墓碑去重，回执只交 `candidates`（字段见 AGENT_CONTRACT.md），不自己改池子。下一轮 `run-batch` 把有效的新题追加进池子（带 `source: refill:rNNN`），照常查重、Gate-0、双审。同一时间只开一张补题单；一张补题单什么都没补到时，要等下一张卡或下一次隔离后才再开，避免空转。
 - **初审 hub**（原审查窗口，`early_auditor_id.txt`）：每题一张票，读 `evidence.json` 并沿 source 复核关键证据、同预算强基线和剩余预算，给 PASS/HOLD/STOP 后按 `--evidence-version` 结单。
 - **总控 hub**（原主力主攻总控，`lead_controller_id.txt`）：Tier-2 之后审 `evidence_result.json`、原始文件和反例，先写 `checks.json` 再结单。WRITE_CANDIDATE 不自动写；用户授权后可派新上下文写稿，最终复核不让撰稿者自审。
 - **仓库总管**：唯一 30 分钟 `--full-patrol --compact` 与台账、合并；不跑 `next-actions`，不并发跑同一 state 的 `run-batch`（`run-batch` 对同一 state 加锁排队）。
@@ -73,13 +74,13 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 ~~~bash
 # 执行端（退出码 0 完成 / 3 超时 / 5 有隔离或待核）：每个请求起一个 agent 进程；{brief}/{request}/{receipt} 在拆分参数后替换，不经 shell；简报同时从 stdin 传入
-python -X utf8 scripts/research_consumer.py host pool_gpt.jsonl --state _scratch/batch_gpt_<日期> --max-active 2 --max-agents 2 --batch-budget-gpuh <本运行时额度> --agent-cmd "<GPT 命令> {brief}"
+python -X utf8 scripts/research_consumer.py host pool_gpt.jsonl --state _scratch/batch_gpt_<日期> --max-active 2 --max-agents 2 [--peer-pool <其他线 pool.jsonl> ...] --agent-cmd "<GPT 命令> {brief}"   # 默认不限额、自动补题
 # 审稿端：等本角色新单，每单起一个 agent（可用 {brief}/{ticket}/{verdict}/{attempt_dir}/{hub_briefs}，沙箱 -C 建议绑 {attempt_dir}）；agent 只写 {verdict}（controller PASS 另写 checks.json），由宿主校验后统一结单
 python -X utf8 scripts/research_consumer.py hub-host --role auditor --agent-cmd "<GPT 命令> {brief}"
 python -X utf8 scripts/offline_queue/wait_job_done.py --wait-reviews --role auditor   # 只读等待，rc 0 有单 / 3 超时 / 4 队列损坏
 ~~~
 
-- 每个运行时用自己的 `--state`、自己的题号前缀（如 `G-`）和自己的 GPU 额度；同一道题不进两个 state。
+- 每个运行时用自己的 `--state`、自己的题号前缀（如 `G-`）；额度默认不设上限，需要时各自用 `--batch-budget-gpuh` 限额；同一道题不进两个 state。
 - 同一角色（初审或总控）只由一个运行时担任；担任方的 hub 身份写进对应 id 文件，宿主按它核对 `checks.json` 的 reviewer。
 - `host` 与 `watch` 对同一 state 互斥，同一队列同一角色只能有一个 `hub-host`，第二个进程立即报错退出。
 - 每次领单是一次独立 attempt，由一个小 wrapper 启动 agent 并在退出后记录该 attempt 的退出码。agent 只能写自己的 attempt 回执（`{receipt}`）；宿主（包括重启后的新宿主）只在退出码为 0、回执 key 与 attempt 都匹配时才放到正式位置，旧进程迟到的回执不会落地，没有退出记录的 claim 一律继续占位。宿主只领本轮批次正在等的请求，不扫磁盘上的散落请求。

@@ -1098,6 +1098,48 @@ class Tests(unittest.TestCase):
             self.assertEqual((out["count"], out["leads"]), (1, []))
             self.assertIn("leads_done.jsonl", out["leads_error"])
 
+    def test_low_pool_asks_for_refill_and_appends_new_candidates(self):
+        from scripts import research_consumer as consumer
+        d = self.tmp / "refill"
+        d.mkdir()
+        pool = d / "pool.jsonl"
+        pool.write_text(json.dumps(dict(id="A", version="v1", topic="alpha")), encoding="utf-8")  # no final newline
+        kw = dict(state_dir=d / "s", queue_dir=d / "q", work_root=d / "w", max_active=2, refill_below=2,
+                  peer_pools=(str(d / "peer.jsonl"),))
+        (d / "e").mkdir()
+        snap0 = consumer._watch_snapshot(d / "e", d / "e", pool)
+        with patch.object(consumer, "load_l0_tombstones", return_value=[]):
+            out = consumer.run_batch_orchestrator(pool, **kw)  # 0 unstarted left < 2: one refill request
+            self.assertIn(dict(id="_refill", version="r001", action="WAIT_REFILL", budget_blocked=False), out["waiting"])
+            self.assertEqual(out["status"], "PARTIAL_WAITING")
+            req = json.loads((d / "s/_refill/r001/refill.request.json").read_text(encoding="utf-8"))
+            self.assertEqual((req["key"], req["pool_ids"], req["peer_pools"]), ("refill@r001", ["A"], [str(d / "peer.jsonl")]))
+            acts = consumer.emit_generic_actions(d / "s", d / "q", stages=("refill",))["actions"]
+            self.assertEqual([(a["stage"], a["needs"]) for a in acts], [("refill", ["web_search"])])
+            self.assertIn(str(pool.resolve()), Path(acts[0]["request_path"]).read_text(encoding="utf-8"))
+            self.assertIn("lead-done", Path(acts[0]["brief_path"]).read_text(encoding="utf-8"))
+            self.assertTrue(consumer._receipt_problem("refill", {"candidates": "B"}))
+            self.assertEqual(consumer._receipt_problem("refill", {"candidates": []}), "")
+            consumer.run_batch_orchestrator(pool, **kw)  # still open: no second request
+            self.assertFalse((d / "s/_refill/r002").exists())
+            store(Path(acts[0]["receipt_path"]), {"key": "refill@r001", "candidates": [
+                dict(id="B", topic="beta", brief=dict(gap="g")), dict(id="a", topic="dup of A"),
+                dict(id="_x", topic="reserved"), dict(id="C"), "not an object"]})
+            consumer.run_batch_orchestrator(pool, **kw)
+            rows = [json.loads(x) for x in pool.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([(r["id"], r.get("source")) for r in rows], [("A", None), ("B", "refill:r001")])
+            self.assertEqual(rows[1]["brief"], {"gap": "g"})
+            self.assertTrue((d / "s/B/v1/scope.request.json").is_file())  # admitted in the same run
+            led = json.loads((d / "s/batch_ledger.json").read_text(encoding="utf-8"))
+            self.assertEqual(led["refills"]["r001"], {"added": ["B"], "ignored": 4})
+            self.assertTrue((d / "s/_refill/r002/refill.request.json").is_file())  # still low: ask again
+            store(d / "s/_refill/r002/refill.json", {"key": "refill@r002", "candidates": []})
+            consumer.run_batch_orchestrator(pool, **kw)
+            consumer.run_batch_orchestrator(pool, **kw)
+            self.assertFalse((d / "s/_refill/r003").exists())  # nothing new found: wait for the next card
+            self.assertEqual(len(pool.read_text(encoding="utf-8").splitlines()), 2)  # re-runs never re-append
+        self.assertNotEqual(snap0, consumer._watch_snapshot(d / "e", d / "e", pool))  # pool edits wake the watch
+
     def test_controller_checks_must_be_complete(self):
         from scripts import research_consumer as consumer
         q, st = self.tmp / "cq", self.tmp / "cs"

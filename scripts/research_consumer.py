@@ -748,9 +748,13 @@ def run_batch_orchestrator(input_jsonl: Path, **kw: Any) -> dict[str, Any]:
         return _run_batch_orchestrator(input_jsonl, **kw)
 
 
-def _watch_snapshot(state_dir: Path, qdir: Path) -> str:
-    """What can change between wakes: receipts/checks written by agents and this state's review verdicts."""
+def _watch_snapshot(state_dir: Path, qdir: Path, pool: Path | None = None) -> str:
+    """What can change between wakes: receipts/checks written by agents, this state's review verdicts and the pool
+    file itself (rows someone appends are picked up without re-hanging the watch)."""
     h = hashlib.sha256()
+    if pool is not None and pool.is_file():
+        st = pool.stat()
+        h.update(f"pool|{st.st_size}|{st.st_mtime_ns}\n".encode())
     skip = {"subagent_briefs", "review_outbox", "_sim_queue"}
     for p in sorted(state_dir.rglob("*.json")):
         rel_parts = p.relative_to(state_dir).parts
@@ -795,7 +799,7 @@ def _watch_loop(input_jsonl: Path, qdir: Path, interval: float, timeout: float, 
     deadline = time.monotonic() + timeout
     last_snap = None
     while True:
-        snap = _watch_snapshot(state_dir, qdir) if state_dir.is_dir() else ""
+        snap = _watch_snapshot(state_dir, qdir, input_jsonl) if state_dir.is_dir() else ""
         if snap != last_snap:
             last_snap = snap  # what this run consumes; anything landing during the run shows up as a new change
             ledger_p = state_dir / "batch_ledger.json"
@@ -827,15 +831,20 @@ def _run_batch_orchestrator(
     queue_dir: Path | None = None,
     work_root: Path | None = None,
     max_active: int = 6,
-    batch_budget_gpuh: float = 48.0,
+    batch_budget_gpuh: float = math.inf,
     backend: str = "live",
     sim_spec_path: Path | None = None,
     live_driver: Path | None = None,
     retire: tuple[str, str] | None = None,
     stop_after_ticks: int = 0,
     max_ticks: int = 80,
+    refill_below: int = 0,
+    peer_pools: tuple[str, ...] = (),
 ) -> dict[str, Any]:
-    """Progress is tracked per ID@version. Only this state's own review tickets are touched."""
+    """Progress is tracked per ID@version. Only this state's own review tickets are touched.
+    batch_budget_gpuh: inf (the default) means no batch cap. refill_below > 0 keeps the batch going: when fewer
+    candidates than that are left unstarted, a 0-GPU `refill` request asks an agent for new ones (see REFILL_BRIEF)."""
+    unlimited = not math.isfinite(batch_budget_gpuh)
     wroot = (work_root or ROOT).resolve()
     state_dir = state_dir.resolve()
     state_dir.mkdir(parents=True, exist_ok=True)
@@ -850,6 +859,11 @@ def _run_batch_orchestrator(
             hub_p = qdir / batch.HUB_FILES[role]
             if not hub_p.is_file():
                 hub_p.write_text(f"SIM-{role.upper()}-HUB\n", encoding="utf-8")
+
+    ledger_path = state_dir / "batch_ledger.json"
+    bledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
+    if _ingest_refills(state_dir, input_jsonl, bledger):
+        atomic_write_json(ledger_path, bledger)
 
     raw_rows: list[dict[str, Any]] = []
     parse_errors: list[dict[str, Any]] = []
@@ -870,8 +884,6 @@ def _run_batch_orchestrator(
     pool, dropped = deduplicate_candidates(raw_rows, repo_root=wroot)
     sim_spec = json.loads(sim_spec_path.read_text(encoding="utf-8")) if (sim_spec_path and sim_spec_path.is_file()) else {}
 
-    ledger_path = state_dir / "batch_ledger.json"
-    bledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
     for k, v in (("active", []), ("completed", []), ("isolated_errors", []), ("dispatch_counts", {}),
                  ("paid_dispatches", {}), ("stage_entered", {}), ("stage_completed", {}), ("recovered_from_disk", 0),
                  ("stale_reviews_blocked", 0), ("unauthorized_writes", 0), ("duplicate_paid_dispatches", 0),
@@ -1025,7 +1037,7 @@ def _run_batch_orchestrator(
                 need = float(need) if batch.number(need) else math.inf
                 if gpu_busy >= max_active:
                     break
-                if used + need > batch_budget_gpuh + 1e-9:
+                if not unlimited and used + need > batch_budget_gpuh + 1e-9:
                     budget_blocked.append(k)
                     continue
                 allowed.add((row_by_key[k]["id"], stage))
@@ -1045,7 +1057,8 @@ def _run_batch_orchestrator(
             desk = sum(ev.get("action") in ("WAIT_SCOPE", "READY_FOR_PROBE") for ev in events.values())
             busy_ids = {row_by_key[a]["id"] for a in bledger["active"]}
             deferred: list[str] = []
-            while remaining and desk < 2 * max_active and (used < batch_budget_gpuh or (batch_budget_gpuh == 0 and used == 0)):
+            while remaining and desk < 2 * max_active and (
+                    unlimited or used < batch_budget_gpuh or (batch_budget_gpuh == 0 and used == 0)):
                 k = remaining.pop(0)
                 if row_by_key[k]["id"] in busy_ids:  # an older version of this ID is still running: wait for it
                     deferred.append(k)
@@ -1180,8 +1193,13 @@ def _run_batch_orchestrator(
     waiting_list = [dict(id=row_by_key[k]["id"], version=row_by_key[k]["version"],
                          action=events.get(k, {}).get("action", "?"), budget_blocked=k in budget_blocked)
                     for k in bledger["active"] if k in row_by_key]
-    not_started = [dict(id=row_by_key[k]["id"], version=row_by_key[k]["version"], action="NOT_STARTED_BUDGET")
-                   for k in remaining]
+    not_started = [dict(id=row_by_key[k]["id"], version=row_by_key[k]["version"],
+                        action="QUEUED" if unlimited else "NOT_STARTED_BUDGET") for k in remaining]
+    refill_wait = _refill_tick(state_dir, input_jsonl, bledger, len(remaining), refill_below, peer_pools,
+                               {row_by_key[k]["id"] for k in row_by_key})
+    if refill_wait:
+        waiting_list.append(refill_wait)
+        atomic_write_json(ledger_path, bledger)
     summary_md = render_batch_summary_md(
         cards,
         waiting_items=waiting_list + not_started,
@@ -1191,8 +1209,8 @@ def _run_batch_orchestrator(
     )
     atomic_write_text(state_dir / "BATCH_SUMMARY.md", summary_md)
     if waiting_list or not_started:
-        status = "BUDGET_EXHAUSTED" if (not_started or any(w["budget_blocked"] for w in waiting_list)) and not any(
-            w["action"].startswith("WAIT_") for w in waiting_list) else "PARTIAL_WAITING"
+        status = "BUDGET_EXHAUSTED" if not unlimited and (not_started or any(w["budget_blocked"] for w in waiting_list)) \
+            and not any(w["action"].startswith("WAIT_") for w in waiting_list) else "PARTIAL_WAITING"
     else:
         status = "COMPLETED"
     return {
@@ -1377,6 +1395,20 @@ STAGE_BRIEF = {
 }
 WRITE_BRIEF = _BRIEF_HEAD + (
     "- 写作范围 `{stage}` 已获用户授权。先读 docs/PAPER_WRITING_AND_SEALING_GUIDE.md，只做所托范围\n")
+STAGE_BRIEF["refill"] = (
+    "# 补题 {ver}\n"
+    "- 请求：`{req}`。pool 是本线候选池，want 是建议补几道，pool_ids 是池里已有题号，peer_pools 是其他线的候选池（只读）\n"
+    "- 交付：UTF-8 无 BOM 原子写 `{rec}`，带 `\"key\": \"{key}\"`，`candidates` 是列表，每项 "
+    "`{{\"id\", \"version\": \"v1\", \"topic\": 一句话问题, \"brief\": {{只写有出处的字段}}}}`；找不到值得做的就交空列表。"
+    "不要自己改池子文件，管线会去重后追加；写完即退出\n"
+    "- 先看新线索：`python -X utf8 scripts/research_consumer.py leads --state <请求里的 state>`。值得做的写成候选，brief 注明 lead_id "
+    "和证据路径；每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`\n"
+    "- 方向不设限，只避开 AGENTS.md §1「选题口径」的禁区。用经验挑题、排序，不用来卡题：先读 `ledger_cli.py lessons`、"
+    "docs/ELIMINATED_IDEAS_DIGEST.md、docs/FALSIFICATION_LESSONS.md。墓碑多死于加模块打不过调好的原版、3–15 行平凡基线打平、"
+    "基准没有余量；优先选缺口能在公开 3D 基准上直接量出、两条同预算强基线明确、最便宜的反证实验最快出结果的问题\n"
+    "- 去重：pool_ids、peer_pools、`ledger_cli.py status --active` 和墓碑；同一问题换名不算新题。题号沿用本池已有题号的前缀与编号规则，"
+    "不与台账或任何池重复。每道题写清谁在什么条件下损失什么、最强近邻做到哪、两条强基线和最便宜的反证实验；只做文献和代码调研，不开 GPU\n"
+)
 
 
 def claimable_requests(state_dir: Path):
@@ -1403,7 +1435,8 @@ def claimable_requests(state_dir: Path):
             if not vdir.is_dir() or f"{idir.name}@{vdir.name}" in isolated:
                 continue
             # Research stages run until the card; writing stages only exist with a recorded user grant.
-            stages = [st for st in ("outline", "draft", "revise") if (idir.name, vdir.name, st) in granted] \
+            stages = ["refill"] if idir.name == REFILL_DIR else \
+                [st for st in ("outline", "draft", "revise") if (idir.name, vdir.name, st) in granted] \
                 if (vdir / "card.json").is_file() else list(batch.STAGES)
             for stage in stages:
                 req_p, rec_p, claim_p = (vdir / f"{stage}.request.json", vdir / f"{stage}.json", vdir / f"{stage}.claim.json")
@@ -1443,6 +1476,78 @@ def _build_antigravity_subagent_action(idea_id: str, stage: str, exec_model: str
     """Build Antigravity invoke_subagent payload. Only probe/confirm use exec_model; scope and writing stay inherit."""
     stage_model = exec_model if stage in ("probe", "confirm") else "inherit"
     return {"TypeName": "self", "Model": stage_model, "Role": f"{idea_id} {stage} Executor"}
+
+
+REFILL_DIR = "_refill"
+_REFILL_ID = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,63}")
+_REFILL_VER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,31}")
+
+
+def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any]) -> bool:
+    """Append the new candidates of each settled refill receipt to the pool, once per receipt. A candidate needs
+    an id usable as a directory name, a topic, and an id not yet in the pool or this state; the rest is ignored
+    (counted). Normal dedup and tombstone checks still run on the pool afterwards. True when the ledger changed."""
+    rdir = state_dir / REFILL_DIR
+    done = bledger.setdefault("refills", {})
+    todo = [r for r in sorted(rdir.glob("*/refill.json")) if r.parent.name not in done] if rdir.is_dir() else []
+    if not todo:
+        return False
+    text = input_jsonl.read_text(encoding="utf-8") if input_jsonl.is_file() else ""
+    known = {p.name.upper() for p in state_dir.iterdir() if p.is_dir()}
+    for ln in text.splitlines():
+        try:
+            known.add(str(json.loads(ln).get("id") or "").strip().upper())
+        except (ValueError, AttributeError):
+            continue
+    new_lines: list[str] = []
+    for rec_p in todo:
+        try:
+            cands = json.loads(rec_p.read_text(encoding="utf-8")).get("candidates")
+        except (OSError, ValueError, AttributeError):
+            cands = None
+        added, ignored = [], 0
+        for c in cands if isinstance(cands, list) else []:
+            iid = str(c.get("id") or "").strip() if isinstance(c, dict) else ""
+            ver = str(c.get("version") or "v1").strip() if isinstance(c, dict) else ""
+            topic = c.get("topic") if isinstance(c, dict) else None
+            if not (_REFILL_ID.fullmatch(iid) and _REFILL_VER.fullmatch(ver) and isinstance(topic, str) and topic.strip()) \
+                    or iid.upper() in known:
+                ignored += 1
+                continue
+            known.add(iid.upper())
+            row = {"id": iid, "version": ver, "topic": topic.strip(), "source": f"refill:{rec_p.parent.name}"}
+            if isinstance(c.get("brief"), dict):
+                row["brief"] = c["brief"]
+            new_lines.append(json.dumps(row, ensure_ascii=False))
+            added.append(iid)
+        done[rec_p.parent.name] = {"added": added, "ignored": ignored}
+        if not added:  # nothing new: do not ask again until another card or isolation lands
+            bledger["refill_empty_at"] = len(bledger.get("completed", [])) + len(bledger.get("isolated_errors", []))
+    if new_lines:
+        with input_jsonl.open("a", encoding="utf-8", newline="\n") as fp:  # one append: rows others add stay intact
+            fp.write(("\n" if text and not text.endswith("\n") else "") + "\n".join(new_lines) + "\n")
+    return True
+
+
+def _refill_tick(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any], unstarted: int, refill_below: int,
+                 peer_pools: tuple[str, ...], pool_ids: set[str]) -> dict[str, Any] | None:
+    """Keep one refill request open while fewer than `refill_below` candidates wait unstarted. Returns the
+    waiting entry for it, or None (refill off, pool deep enough, or the last refill found nothing new)."""
+    rdir = state_dir / REFILL_DIR
+    reqs = sorted(rdir.glob("*/refill.request.json")) if rdir.is_dir() else []
+    for req_p in reqs:
+        if not (req_p.parent / "refill.json").is_file():
+            return {"id": REFILL_DIR, "version": req_p.parent.name, "action": "WAIT_REFILL", "budget_blocked": False}
+    if refill_below <= 0 or unstarted >= refill_below:
+        return None
+    if bledger.get("refill_empty_at") == len(bledger.get("completed", [])) + len(bledger.get("isolated_errors", [])):
+        return None
+    tag = f"r{len(reqs) + 1:03d}"
+    atomic_write_json(rdir / tag / "refill.request.json", {
+        "key": f"refill@{tag}", "stage": "refill", "pool": str(input_jsonl.resolve()), "state": str(state_dir),
+        "want": min(4, max(2, refill_below - unstarted)), "pool_ids": sorted(pool_ids),
+        "peer_pools": [str(x) for x in peer_pools], "pending_leads": len(_leads_for_actions(state_dir)["leads"])})
+    return {"id": REFILL_DIR, "version": tag, "action": "WAIT_REFILL", "budget_blocked": False}
 
 
 LEADS_DONE = "leads_done.jsonl"
@@ -1575,6 +1680,7 @@ STAGE_NEEDS = {
     "probe": ["gpu_dispatch"],
     "confirm": ["gpu_dispatch"],
     "outline": ["write_authorized"], "draft": ["write_authorized"], "revise": ["write_authorized"],
+    "refill": ["web_search"],
 }
 GENERIC_NOTE = (
     "\n- 交付契约（必读，含各阶段回执字段、类型和例子）：docs/AGENT_CONTRACT.md。只写上面给的回执路径（JSON 对象，UTF-8 无 BOM，"
@@ -1592,7 +1698,7 @@ GENERIC_NOTE_STANDALONE = (
 
 
 def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limit: int | None = None,
-                         stages: tuple[str, ...] = ("confirm", "probe", "scope"),
+                         stages: tuple[str, ...] = ("confirm", "probe", "refill", "scope"),
                          only: set[tuple[str, str, str]] | None = None,
                          claimer: str = "generic", attempt: bool = False, with_leads: bool = True) -> dict[str, Any]:
     """Like next-actions but with no runtime-specific fields: stage, key, paths, brief and what the stage needs.
@@ -1760,6 +1866,8 @@ def _receipt_problem(stage: str, rec: dict[str, Any]) -> str:
                 isinstance(ci, list) and len(ci) == 2 and all(map(num, ci)) and ci[0] <= ci[1]) \
                 or not isinstance(r.get("guard_ok"), bool) or not all(present(r.get(k)) for k in ("headline", "source", "worst")):
             return "confirm receipt needs result with headline/source/worst, numeric estimate/cost, ordered two-number ci, boolean guard_ok"
+    elif stage == "refill" and not isinstance(rec.get("candidates"), list):
+        return "refill receipt needs candidates (a list, may be empty)"
     return ""
 
 
@@ -1853,7 +1961,7 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
             if time.monotonic() >= deadline:
                 return dict(out, status="NEEDS_RECONCILE" if frozen and len(frozen) == len(open_claims) else "TIMEOUT")
             waiting = {(w["id"], w["version"], w["action"][5:].lower()) for w in res.get("waiting", [])
-                       if w.get("action") in ("WAIT_SCOPE", "WAIT_PROBE", "WAIT_CONFIRM")}
+                       if w.get("action") in ("WAIT_SCOPE", "WAIT_PROBE", "WAIT_CONFIRM", "WAIT_REFILL")}
             while waiting and max_agents - len(_open_claims(state_dir)) > 0:
                 acts = emit_generic_actions(state_dir, qdir, limit=1, only=waiting, claimer="host", attempt=True,
                                             with_leads=False)["actions"]
@@ -2063,6 +2171,11 @@ def attempt_wrapper_main(argv: list[str]) -> int:
     return rc
 
 
+_BUDGET_HELP = "本批 GPUh 上限；默认不设上限（钱磊 2026-12-16：额度默认全开），需要临时限额时再给"
+_REFILL_HELP = "未开始的候选少于这个数就发一张 0-GPU 补题单（refill）；默认等于 --max-active（simulator 默认 0），0 关闭"
+_PEER_HELP = "其他线的候选池路径，补题时只读去重；可重复"
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv and raw_argv[0] == "_attempt":
@@ -2087,7 +2200,9 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--queue-dir", type=Path, help="隔离队列目录（默认使用生产 offline-queue）")
     pr.add_argument("--work-root", type=Path, default=ROOT)
     pr.add_argument("--max-active", type=int, default=6)
-    pr.add_argument("--batch-budget-gpuh", type=float, default=48.0)
+    pr.add_argument("--batch-budget-gpuh", type=float, default=math.inf, help=_BUDGET_HELP)
+    pr.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
+    pr.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
     pr.add_argument("--backend", choices=("live", "sim"), default="live")
     pr.add_argument("--sim-spec", type=Path)
     pr.add_argument("--live-driver", type=Path)
@@ -2112,7 +2227,9 @@ def main(argv: list[str] | None = None) -> int:
     pwt.add_argument("--queue-dir", type=Path)
     pwt.add_argument("--work-root", type=Path, default=ROOT)
     pwt.add_argument("--max-active", type=int, default=6)
-    pwt.add_argument("--batch-budget-gpuh", type=float, default=48.0)
+    pwt.add_argument("--batch-budget-gpuh", type=float, default=math.inf, help=_BUDGET_HELP)
+    pwt.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
+    pwt.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
     pwt.add_argument("--backend", choices=("live", "sim"), default="live")
     pwt.add_argument("--live-driver", type=Path)
     pwt.add_argument("--interval", type=float, default=60.0)
@@ -2126,7 +2243,9 @@ def main(argv: list[str] | None = None) -> int:
     ph.add_argument("--work-root", type=Path, default=ROOT)
     ph.add_argument("--max-active", type=int, default=6)
     ph.add_argument("--max-agents", type=int, default=2)
-    ph.add_argument("--batch-budget-gpuh", type=float, default=48.0)
+    ph.add_argument("--batch-budget-gpuh", type=float, default=math.inf, help=_BUDGET_HELP)
+    ph.add_argument("--refill-below", type=int, default=None, help=_REFILL_HELP)
+    ph.add_argument("--peer-pool", action="append", default=[], help=_PEER_HELP)
     ph.add_argument("--interval", type=float, default=60.0)
     ph.add_argument("--timeout", type=float, default=14400.0)
 
@@ -2155,6 +2274,8 @@ def main(argv: list[str] | None = None) -> int:
     pll.add_argument("--state", type=Path, required=True)
 
     args = p.parse_args(raw_argv)
+    if getattr(args, "refill_below", 0) is None:  # on by default for live batches, off for the simulator
+        args.refill_below = args.max_active if getattr(args, "backend", "live") == "live" else 0
 
     if args.cmd == "leads":
         print(json.dumps(pending_leads(args.state), ensure_ascii=False, indent=2))
@@ -2167,7 +2288,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "watch":
         out = watch_batch(args.input, state_dir=args.state, queue_dir=args.queue_dir, work_root=args.work_root,
                           max_active=args.max_active, batch_budget_gpuh=args.batch_budget_gpuh, backend=args.backend,
-                          live_driver=args.live_driver, interval=args.interval, timeout=args.timeout)
+                          live_driver=args.live_driver, interval=args.interval, timeout=args.timeout,
+                          refill_below=args.refill_below, peer_pools=tuple(args.peer_pool))
         print(json.dumps(out, ensure_ascii=False))
         return 0 if out.get("wake") else 3
 
@@ -2180,7 +2302,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "host":
         out = run_host(args.input, agent_cmd=args.agent_cmd, max_agents=args.max_agents, interval=args.interval,
                        timeout=args.timeout, state_dir=args.state, queue_dir=args.queue_dir, work_root=args.work_root,
-                       max_active=args.max_active, batch_budget_gpuh=args.batch_budget_gpuh)
+                       max_active=args.max_active, batch_budget_gpuh=args.batch_budget_gpuh,
+                       refill_below=args.refill_below, peer_pools=tuple(args.peer_pool))
         print(json.dumps(out, ensure_ascii=False))
         return {"COMPLETED": 0, "BUDGET_EXHAUSTED": 0, "TIMEOUT": 3}.get(out["status"], 5)
 
@@ -2237,6 +2360,8 @@ def main(argv: list[str] | None = None) -> int:
             retire=ret,
             stop_after_ticks=args.stop_after_ticks,
             max_ticks=args.max_ticks,
+            refill_below=args.refill_below,
+            peer_pools=tuple(args.peer_pool),
         )
         summary_file = Path(res.get("summary_path", "")) if res.get("summary_path") else None
         if summary_file and summary_file.is_file():
