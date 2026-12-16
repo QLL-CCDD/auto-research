@@ -1,0 +1,1506 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>代理评测能否替代真实试验</title><style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#e8eeef;color:#152d3b;font:16px/1.75 "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:940px;margin:26px auto}section{padding:40px 55px 35px;background:white;border-top:5px solid #142f3c;margin-bottom:22px;box-shadow:0 4px 22px #1434450b}nav,header,footer,.legend,.eyebrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}nav{padding:0 8px 18px;font-size:14px}a{color:#05675f;text-underline-offset:4px}nav a{text-decoration:none}header,footer,.eyebrow,small,figcaption{font-size:13px;color:#526875}header{border-bottom:1px solid #ccd9d9;padding-bottom:12px;letter-spacing:.8px}footer{margin-top:22px;border-top:1px solid #cbd9db;padding-top:12px}header b,.eyebrow b{color:#006b61}
+h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(30px,4.2vw,43px);letter-spacing:-1px;line-height:1.32;margin:18px 0 12px;font-weight:800}h2{font-size:26px;line-height:1.42;margin:9px 0 12px}h3{font-size:18px;margin:18px 0 4px}p+p{margin-top:9px}.lead{font-size:18px;color:#334c59;line-height:1.72}.eyebrow{margin:23px 0 0;font-weight:bold;letter-spacing:1px}em{font-style:normal;color:#006a5f}strong{font-weight:700}
+.band{background:#132f3e;color:#fff;display:grid;grid-template-columns:1fr 1fr 1.42fr;margin:19px 0 20px;padding:19px 22px;gap:15px;border-radius:8px;align-items:center}.band strong{font:700 30px/1.25 Arial,sans-serif;color:#96e6cf;display:block}.band span{font-size:14px}.band aside{border-left:1px solid #54717b;padding-left:18px;font-size:14px}
+figure{background:#f3f7f7;border:1px solid #e1ecec;border-radius:8px;padding:17px 22px;margin:16px 0}.legend{font-size:14px;margin-bottom:10px}.legend span{font-size:13px}.legend i{display:inline-block;width:10px;height:10px;background:#008575;margin:0 6px 0 12px;border-radius:2px}.legend i:last-child{background:#8296ae}
+.row{display:grid;grid-template-columns:110px 1fr 112px;align-items:center;column-gap:14px;padding:7px 0;font-size:14px}.row b{font-weight:500}.tracks{display:grid;gap:4px}.track{height:10px;background:#dde6e9;border-radius:2px;overflow:hidden}.track div{height:100%;background:#008575}.track:nth-child(2) div{background:#8296ae}.nums{text-align:right;font:bold 14px/1.5 Arial}.nums span{color:#486077;font-weight:400}figcaption{margin-top:9px;line-height:1.65}.note{background:#fdf5e7;border-left:3px solid #c78531;padding:12px 16px;margin-top:16px;font-size:15px;color:#66451d}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:18px 0 12px}.grid>div{border-top:2px solid #087969;padding-top:10px}.grid b{color:#006e62}.grid p{font-size:15px;margin-top:4px}
+details{margin-top:14px;border-top:1px solid #cfdbde;padding-top:10px}summary{cursor:pointer;font-weight:bold;font-size:15px;color:#06685e}details p{font-size:15px;margin-top:9px}details[open]>summary{margin-bottom:14px}code,pre{font:13px/1.65 ui-monospace,monospace;overflow-wrap:anywhere;background:#eff4f5}pre{white-space:pre-wrap;padding:14px}article{overflow-wrap:anywhere}article h1{font-size:25px}article h2{font-size:20px;margin-top:20px}article p,article li{font-size:15px}article table{display:block;overflow-x:auto;border-collapse:collapse;font-size:14px}td,th{padding:8px;border:1px solid #cbdada;min-width:100px}th{background:#e6f1ef}li+li{margin-top:7px}blockquote{margin:12px 0;padding-left:14px;border-left:3px solid #077}.case{border-left:3px solid #088477;background:#edf8f5;padding:12px 16px;margin:16px 0;font-size:15px}
+@media(max-width:680px){body{font-size:15px}main{margin:0}nav{padding:14px 17px;font-size:13px}section{padding:22px 18px}header,.eyebrow{font-size:12px;letter-spacing:0}.lead{font-size:16px}.band{padding:15px;grid-template-columns:1fr 1fr;gap:10px}.band strong{font-size:23px}.band aside{grid-column:1/-1;padding:10px 0 0;border:0;border-top:1px solid #52717b}.band span,.legend span{font-size:12px}figure{padding:13px 12px}.row{grid-template-columns:83px 1fr 78px;gap:6px;font-size:12px}.nums{font-size:12px}.grid{grid-template-columns:1fr;gap:12px}h2{font-size:23px}h3{font-size:17px}.legend i:first-child{margin-left:0}ul,ol{padding-left:22px}footer{gap:6px}}
+@page{size:A4;margin:0}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white;font-size:14px;line-height:1.64}main{margin:0;max-width:none}nav,details{display:none}section{box-shadow:none;break-before:page;padding:12mm 14mm 9mm;margin:0;min-height:296mm;display:flex;flex-direction:column}section:first-of-type{break-before:auto}footer{margin-top:auto}h1{font-size:34px}h2{font-size:23px}h3{font-size:16px}.lead{font-size:16px}.grid p,.case,.note{font-size:14px}.band strong{font-size:27px}figure{padding:14px 18px}.eyebrow{margin-top:17px}.case,.note{margin-bottom:13px}header,footer,figcaption{font-size:12px}a{text-decoration:none}}
+</style></head><body><main><section><header><b>评测方法　/　归档复核</b><span>BENCH-01 ⊕ BENCH-04　·　2026.12.16</span></header>
+<h1>代理评测能否替代真实试验？</h1>
+<p class="lead">选对策略、估准成功率和减少真实试验，需要分别举证。现有证据支持把这三种用途分开讨论，但还不能证明新规则能改善决策。</p>
+<div class="band"><div><strong>STOP</strong><span>停止通用认证与改题</span></div><div><strong>0 GPUh</strong><span>本轮只做 CPU 复核</span></div><aside>不直接投稿，不写稿，不转投。ICML 2027 Position 占用 0/1。未登记新 FALS。</aside></div>
+<h2>值得汇报的是一次能改变投入的检查</h2>
+<p>我们让代理与真值具有完全相同的成功概率，再检查检验会不会错判它们不一致。即使把退化情况都计入未拒绝，预算匹配的两个合成对照仍然超过原定的 4% 上限。</p>
+<figure><div class="legend"><b>误拒率 · 合成等率控制</b><span><i></i>观察值<i></i>原上限</span></div><div class="row"><b>双峰分布</b><div class="tracks"><div class="track"><div style="width:92.5%"></div></div><div class="track"><div style="width:10%"></div></div></div><div class="nums">37.00% <span>/ 4%</span></div></div><div class="row"><b>全等概率</b><div class="tracks"><div class="track"><div style="width:16.45%"></div></div><div class="track"><div style="width:10%"></div></div></div><div class="nums">6.58% <span>/ 4%</span></div></div><div class="row"><b>三组并列</b><div class="tracks"><div class="track"><div style="width:15.825%"></div></div><div class="track"><div style="width:10%"></div></div></div><div class="nums">6.33% <span>/ 4%</span></div></div><figcaption>横轴 0 至 40%。双峰为 74/200。后两项为 79/1,200 与 76/1,200，对应逐点 95% 区间下限 5.25% 与 5.02%。这些数字不能解释为真实系统的失效率。</figcaption></figure>
+<div class="grid"><div><b>七组公开真值能说明什么？</b><p>任一报警有 5 组，校正同组重复比较后为 4 组，再控制七组整体错误率后为 0 组。尚不能稳定支持至少三组失配，也不能断言代理有效。</p></div><div><b>选对策略仍可能估错绝对值</b><p>在已看过的 Can 分半回放中，所选策略后半遗憾为零，24 个策略平均高估 16.73 个百分点。没有未参与规则设计的独立确认集。</p></div></div>
+<div class="case"><b>向导师汇报的建议</b>　可以用它说明如何发现误拒过多并避免无效投入，保留反例、配对记录和重放程序。本题不单列算力或 token。要重启，须有独立样本，在同预算、计入拒答成本的条件下证明净收益。</div>
+<footer><span>研究快照　·　main @ fd6e902　·　归档</span><span><a href="https://github.com/QLL-CCDD/auto-research/pull/11">收口 PR #11 ↗</a>　<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-16_bench04_status.md">交接勘误 ↗</a></span></footer></section>
+<section id="evidence"><header><b>完整审计档案</b><span>最终裁决优先，历史建议仅供追溯</span></header>
+<h2>结果卡与证据原文</h2><p>下列材料内嵌在此文件中。点标题展开，原始大型 JSON 通过固定提交链接查阅。12 月 16 日交接快照中 L3 记录有误，以正式台账和勘误为准。</p>
+<details open><summary>01　最终结果卡、逐项止损与复现命令</summary><article><h1>BENCH-01 ⊕ BENCH-04 收口结果卡 · 2026-12-15 UTC</h1>
+<p><strong>原主张 STOP，直接投稿 NO_GO。改题停止投入。ICML 2027 Position 已释放（0/1）。新增 0 GPUh，未启动写稿。</strong></p>
+<ol>
+<li><strong>冷水四问</strong>　没有同成本净胜证据。实际预算的合成对照在 0.5 附近仍误拒过多。独立单位分别是模拟重复、公开真值组和 P2 共享初态列。训练胜负 W/L 不适用。</li>
+<li><strong>版本</strong>　<code>BENCH-04@5ca6a6f</code> 低于原标准。<code>BENCH-01</code> 维持 <code>L0_MERGED</code>，指向已转 <code>L0_STOPPED</code> 的 BENCH-04。原 21 项返工及后续写稿任务到此终止。</li>
+<li><strong>算账</strong>　主指标为完美同率代理误拒概率，越低越好。名义 2.5%，上限 4%。双峰实测 37%，超出 33 pp。一次合并题、一项改题资格盘点、零次新增方法对决。</li>
+<li><strong>价值</strong>　对需要选择部署策略的人，<a href="https://arxiv.org/pdf/2611.41627#page=34">Viola 等，附录 E.2 定理 7</a>已同时框定真值和代理两张表的采样误差。每格失覆盖率至多 α/(2KT)，无需格间独立，即可同时界定按任务选优和全局部署的真实遗憾，盒内上界可达。双侧噪声本身无新颖性。该定理不验证本检验的误拒控制、绝对率等效或省样本收益。</li>
+<li><strong>三条关键证据</strong>　同率反例击穿上限。严格保序也可被大量误拒。公开数据不能确立至少三组稳定失配。见下表及分组复算。</li>
+<li><strong>边界</strong>　同率要求各策略两侧成功概率相同，保序允许严格递增变换。未拒绝只说明当前试验未检出差异，不能推出等效、替代真值或节约试次。合成反例否决这版普遍保证，不能估计真实系统失效率。</li>
+<li><strong>决策</strong>　无需补测。用途分离有解释力，缺少独立材料证明它改进决策。G20 未完成，不新增 FALS。不进入次年 1 月里程碑，不转投、不启动下题。</li>
+<li><strong>交接</strong>　保留源码、二值试次、输入与结果 JSON、旧稿、负结果和<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/README.md">完整 #6 复审快照</a>。旧 GO、单测通过和录用估计只作历史记录。无新增独立审稿、总控 PASS 或写作授权。</li>
+</ol>
+<h2>最强反例与退化分母</h2>
+<p>沿用 <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md">12 月 21 日止损单</a>与 <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/experiments/bench04_wm_evaluator_audit/run_position_gateP1_unified_audit.py#L262">P1 原函数</a>。以下均为独立双样本二项<strong>合成控制</strong>。27/108 对应公开面板采用的预算模型，Nu=4n 是主分析假设，不能据此认定每个原始策略都实跑了该次数。区间为逐点 Clopper–Pearson 95%，无全网格同时覆盖承诺。</p>
+<table>
+<thead>
+<tr>
+<th>假设及概率形状</th>
+<th>K，n/Nu</th>
+<th>误拒 / 总数</th>
+<th>误拒率 [95%]</th>
+<th>观测恒定 / B=0 回退</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>等率，0.15、0.85 各五个</td>
+<td>10，15/150</td>
+<td>74/200</td>
+<td>37.00% [30.30%, 44.09%]</td>
+<td>0 / 0</td>
+<td><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/replay.txt">独立复算</a></td>
+</tr>
+<tr>
+<td>等率，全部 0.50</td>
+<td>6，27/108</td>
+<td>79/1200</td>
+<td>6.58% [5.25%, 8.14%]</td>
+<td>0 / 653</td>
+<td><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/budget.txt">独立复算</a></td>
+</tr>
+<tr>
+<td>等率，0.49、0.50、0.51 各两个</td>
+<td>6，27/108</td>
+<td>76/1200</td>
+<td>6.33% [5.02%, 7.86%]</td>
+<td>0 / 627</td>
+<td><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/budget.txt">独立复算</a></td>
+</tr>
+<tr>
+<td>保序，近阶跃</td>
+<td>12，25/25</td>
+<td>65/200</td>
+<td>32.50% [26.06%, 39.47%]</td>
+<td>0 / 不适用</td>
+<td><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/results.txt">#6 原日志</a></td>
+</tr>
+</tbody></table>
+<p>退化全部计为未拒绝，保留在分母内。固定 Louis EB、四位 τ、10000/500/300，算法种子分别为 82800+j、2029、2029，外层 75201、4418、4419。#6 同三组并列的另一轮 14/200 区间 [3.88%, 11.47%] 单独无定论，未合池。保序检验用 6000/400/250，真值均匀铺在 [0.08,0.92]，代理 <code>0.03 + 0.9·1[p&gt;0.5] + 0.02p</code> 严格递增。相同真值下线性压缩 0/200。近阶跃违反等率，65 次只针对保序检验解释。</p>
+<h2>逐项核对 Milestone 1</h2>
+<ul>
+<li><strong>双侧校准与 U8，已实现，验收失败。</strong> 新版已纳入有限代理预算，B=0 回退，旧单侧 15%–83.3% 和旧 13/15 不能沿用。<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_rework_redteam_AB.md">返工记录</a>中 U8 通过只覆盖所测形状。上表后两组等率反例已在原预算上超界。</li>
+<li><strong>P2 控制，已交付，限同引擎模拟。</strong> <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/experiments/bench04_wm_evaluator_audit/results/position_gateP2_confounder_free_ppi.json">P2 JSON</a> 的 <code>tasks</code> 有三个任务的 24×128 独立噪声双生和无噪声消融。双生等预算 10/20/40 的主法点估计为 0%–2%，128 时三项均未拒绝，单次判定不能估计误拒率。<code>wide_init_positive_phase</code> 仅 Lift，同时扩大位置范围并减噪，完美裁判下两臂平均试次相关 0.7821、0.6725。不能归因为单独改变初态或计入现实证据。旧 GPU 用时未重新核算。</li>
+<li><strong>清理面板，已实现。</strong> <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/experiments/bench04_wm_evaluator_audit/data_public/public_proxy_panels.json">公开输入</a> 中 WorldEval <code>neg_fid</code> 已标次要，WorldArena 跨平台表退出主池。旧 37 面板口径失效。沿用 #9 对逐行来源的警示，未补齐或重新认证外部来源。</li>
+<li><strong>至少三组现实证据，未证实。</strong> <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/experiments/bench04_wm_evaluator_audit/results/position_gateP1_unified_audit.json">P1 JSON</a> 的 <code>panels</code> 有 12 主项和 12 嵌套切片，主项 5/12 拒绝。按 <code>independent_real_unit_id</code> 合成 SimplerEnv 五任务（每组 VA、VM 共用真值）、WorldGym Bridge 一组、Ctrl-World 一组（SR 主项，IF 共享来源）。这是七组公开真值，不能当成七个独立研究机构或相互独立抽样。WorldGym 和 Ctrl-World 的跨任务池化还可能反映任务难度。<ul>
+<li><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/summary.txt">逐组重算</a>显示，按名义 0.025 询问组内是否有任一报警为 5/7。控制同表多次机会后为 4/7。再以七组为族做 Holm，最小调整 p=0.05586，连 0.05 下也为 0/7。校正不能修复原 p 的校准失效，零发现也不证明无失配。</li>
+<li>SimplerEnv 四次报警均出自 VA。仅 VM 加 WorldGym 和 Ctrl SR 为 1/7，改用 Nu=n 时任一报警为 3/7。两者仅作敏感性，均不替换原主轴。原清单没有规定 Holm 是唯一门槛，稳定性不足还来自预算、主项、原始分母和三值评分的不确定性。</li>
+</ul>
+</li>
+<li><strong>低样本功效，条件性支持。</strong> P2 <code>metrics_full24</code> 中 15 个窄域主臂按 128/128 先选出 8 个拒绝臂。固定代理 128，目标 n=10、20 时 <code>true_subsample_power_n*_louis_eb</code> 分别检出 172/1600（10.75%）和 606/1600（37.875%），B=0 为 6、0。每臂 200 次重抽共享原列，不能当成 1600 次独立现实试验。89.25% 仅为前一条件下漏检比例。簇方法在 n=10 的三组双生误拒 13%、10.5%、30%，不能以它的高检出率替换主法。</li>
+<li><strong>复现差异单列。</strong> <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/experiments/bench04_wm_evaluator_audit/run_position_gateP2_confounder_free_ppi.py#L1175">P2 入口</a> 的内层 200 与 <code>meta.b_in_at_128=300</code> 不一致。汇总 #6 两先验 3×7×2 的回放，200 下对象、p、区间分别变化 40、37、35 个，判定翻转 0/42。300 下 42 个全匹配。保留复现缺陷，不以此推翻判定。</li>
+</ul>
+<h2>唯一改题核验到此结束</h2>
+<p>BENCH-01 的源码审计、旧探针，BENCH-04 的 P0 合成控制、旧 MuJoCo 压测、公开汇总表、P2 窄域与宽域记录均已有用途或已看过结果。汇总表也没有可恢复的试次配对。#6 提到的 AutoEval 只是一手文献线索，仓内无隔离的该项确认集。没有找到未参与选择或规则设计且可独立计分的材料，没有追加采集。</p>
+<p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/split.txt">已有双向分半</a>中 Can ObsPert 前 64 列选出的策略在后 64 列实测遗憾为 0，24 策略均匀混合的有符号均差为 +16.732 pp。后半最佳实测策略本身有选择偏差。两个示例门槛叠加后，正向拒答 15/15，反向拒答 14/15，唯一放行仍超差。仅支持区分用途。新规则的独立损失、错误放行、拒答率和区间均未知。</p>
+<p><strong>未来重启所需证据。</strong> 原认证须重新通过上述校准与现实证据门槛。另题须有未见真值，先冻结单一用途、预算、损失、容差、拒答成本和对照，再证明在可用覆盖率下净收益的区间达到预设最低值。选策略对照代理 Top-1 与定理 7，估值对照简单偏差修正，省样本对照同成本真值均值和交叉拟合调权。只验证有数据支持的用途，另题收益不追认旧主张。</p>
+<h2>版本与复现</h2>
+<p><code>main@2bdcd32e7fc16699afb782a7c8809e97f558dda3</code>、<code>5ca6a6f8b0e195f477f43912b5e15d3a4c2bb30a</code> 和 <a href="https://github.com/QLL-CCDD/auto-research/pull/6">#6</a> 的 <code>32cca893f2c60a8b8a4cc8591832237dc87cc4ba</code> 在 BENCH-04 的 Git 树均为 <code>3dddddae1da37a7f2daca62ad65444b710db1108</code>。共享 harness 未变。#6 目录按原树 <code>786849210b880b44d889bfe358a11c5f6bf746ac</code> 保存。参照 <a href="https://github.com/QLL-CCDD/auto-research/pull/9">#9</a> 的 <code>c4db7e9</code> 绑定证据，不运行探索流水线。</p>
+<p>Python 3.11，NumPy 1.26.0，SciPy 1.15.3。以下命令从本目录运行。第三条核对 #6 日志中两份脚本及 P2 JSON 的 SHA-256，并核对 P1 输入哈希。其余历史复核命令见 <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/README.md">#6</a>。</p>
+<pre><code class="language-bash">export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python replay.py
+python budget.py
+python summarize.py
+</code></pre>
+</article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/README.md">固定版本原文 ↗</a></p></details>
+<details ><summary>02　勘误与台账核验</summary><article><h1>BENCH-01 ⊕ BENCH-04 归档复核与交接勘误</h1>
+<p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-16_window_cutover_snapshot.md">12 月 16 日交接快照</a> §2 中 BENCH-04 的 <code>L3_REWORK</code> 行误用了旧状态。请勿据此派工。保留原始交接记录以供追溯。</p>
+<p>在 <code>main@c9dbeab</code> 复核 <a href="https://github.com/QLL-CCDD/auto-research/pull/11">PR #11</a> 后的状态，BENCH-01 为 <code>L0_MERGED / MERGED_INTO_BENCH04</code>，BENCH-04 为 <code>L0_STOPPED</code>。ICML 2027 Position 占用 0/1。自被审版本以来 BENCH-04 目录仅新增 STOP_NOTE.md。没有新实验、改题确认集或重启授权。</p>
+<ul>
+<li><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/README.md">完整结果卡与复现命令</a> · <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/README.md">原复审脚本与日志</a> · <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md">原止损门槛</a></li>
+<li><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/replay.txt">双峰</a>及<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/budget.txt">预算匹配的等率控制</a>已否决此版本的普遍误拒上限。<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/summary.txt">分组与功效</a>不足以支持现实替代承诺。用途分离只保留为探索性观察。</li>
+<li>可汇报为评测质量控制案例，本题不申请新增 GPU 或 token。停止投入，未过 G20，不登记新 FALS。本勘误不变更台账、稿件或队列。</li>
+</ul>
+<p>在上述提交的仓库根目录复核</p>
+<pre><code class="language-sh">python scripts/ledger_cli.py status --id BENCH-01
+python scripts/ledger_cli.py status --id BENCH-04
+git diff --name-status 5ca6a6f c9dbeab -- experiments/bench04_wm_evaluator_audit
+</code></pre>
+</article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-16_bench04_status.md">固定版本原文 ↗</a></p></details>
+<details ><summary>03　历史复审 #6 全文</summary><article><h1>BENCH-01 ⊕ BENCH-04 返工版复审与投入决策</h1>
+<p>2026-12-15 · <a href="https://github.com/QLL-CCDD/auto-research/tree/5ca6a6f8b0e195f477f43912b5e15d3a4c2bb30a/experiments/bench04_wm_evaluator_audit">被审快照 5ca6a6f</a> · <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_position_dual_independent_audit.md">前次审计</a> · <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/checklist.md">后续课题可复制检查单</a></p>
+<p><strong>现稿 NO_GO。建议放弃通用认证门槛，保留一次有期限的改题验证。</strong> 维持现有返工状态，不据此登记新 FALS、变更台账或申请封版。两份外审均为 Borderline Reject（信心 4/5、5/5），第三份为 Reject（5/5）。至少一路读过旧返工单，三路又共用数据和部分统计函数，不能当作三个独立实验或录用率预测。</p>
+<h2>一、给下一轮的投入上限</h2>
+<p>建议把中心论点改成 <strong>论文必须按用途分别证明代理能选策略、能估计绝对成功率、能节省真实样本</strong>。一个相关系数或一个未拒绝标签不能授予三种用途。最便宜的反例来自现成的 24 策略数据。Can 的 Obs+Act 排名检验未拒绝，平均却高估 15.17 个百分点。Square 的 ObsPert 跨策略 r=0.972，策略内平均相关只有 0.175；每策略 20 次时固定 PPI 和 PPI++ 的中位有效样本倍数为 0.55、0.99。前者质疑替代真值，后者质疑节省样本。</p>
+<p>沿用<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md">上一轮的两道止损日期</a>，不延长周期，也不把新问题换成更宽松的验收。下列为建议，尚未完成。</p>
+<table>
+<thead>
+<tr>
+<th>截止</th>
+<th>只做会改变决策的验证</th>
+<th>停止条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2026-12-21</td>
+<td>不追加 GPU。先用现有二值记录和外部整数表，冻结每个用途的容许损失、分析单位、主方法、对照与预算。用未参加选择的试次或新来源检验对比。按旧清单复查校准和至少三组独立现实数据支持。</td>
+<td>当前的 4% 上限已被击穿。若到期仍未通过原门槛，或找不到区别于近邻的实际决策收益，释放 ICML Position 名额。仿真不能补足真机证据。</td>
+</tr>
+<tr>
+<td>2027-01-08</td>
+<td>仅在第一关通过后重做独立复审。给审稿人一页同成本比较，展示新规则改变了哪次选择、减少多少误差、在哪些任务主动放弃判断。</td>
+<td>仍只剩工具拼装、事后改轴或只修稿面，就停止 ICML 冲刺。可保留为复现资源，修复后再评估 TMLR 或 Workshop。</td>
+</tr>
+</tbody></table>
+<p><strong>最小比较设计。</strong> 选策略以同任务代理 Top-1 和 <a href="https://arxiv.org/pdf/2611.41627">Viola 的遗憾界</a> 为基线。估绝对率看每策略偏差的同时区间。省预算与等成本真实样本均值、交叉拟合调权基线比较。划分以共享初始条件为单位，选集和计分集分离。预报三类结果各自的错误接受率、拒答率和损失，防止全拒答获胜。只有汇总表时只验证可识别的量，不能还原配对协方差。已经用于设计方法的公开数据只作开发集。</p>
+<h2>二、三路证据合并后，哪些结论还成立</h2>
+<p>三份审查分别着重于 A 的近邻、种子与绝对偏差，B 的多簇、非线性与来源例外，C 的无预筛校准、效率反例和返回精度。下表区分历史报告、源码和本次合并时重跑的结果。没有从头训练、重置机器人或重采 MuJoCo 轨迹。所有偏差均为该版已保存记录的描述量。</p>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>证据与分歧</th>
+<th>裁定</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>上一轮两个 P0</td>
+<td>新版已模拟有限代理预算，并将 WorldEval 的负 FID 移至次要教学案例。原论文<a href="https://arxiv.org/pdf/2505.19017">表1 与 §4.3</a>的主方法均值 r≈0.942。</td>
+<td>这两处具体改动有效。不能据此推断新检验已校准。</td>
+</tr>
+<tr>
+<td>误拒控制</td>
+<td>A 在若干真实形状上看到低误拒，B 在双峰 5+5 并列、n=15、Nu=150 报 33.6%。C 在 n=27、Nu=108、K=6 下固定内部 seed=2029、外层 4418/4419，测得全等 79/1200、三组近邻并列 76/1200，退化计为未拒绝。</td>
+<td>阻断普遍的 4% 上限。按支持点、预算和算法种子分列，未复核的极值不作标题。另见下方统一重跑。</td>
+</tr>
+<tr>
+<td>保序原假设</td>
+<td>A 的近阶跃和 B 的聚簇 sigmoid 报高误拒。C 在均匀铺开的四种单调变换中最多 2/400。C 对结值代理的 720 种置换，边际对齐最大变化为 0，PAVA 诊断改变 718 次。</td>
+<td>等预算下未发现配对窥探。对齐不泄漏并不保证检验有效。不同曲线和真值形状不能取平均。不能把等率假设已为假时的拒绝叫作保序误拒。</td>
+</tr>
+<tr>
+<td>正例是否稳定</td>
+<td>B 按存档结果认为 VM 全通过。A 对 Coke VM Full6 换种子后约 88% 拒绝；C 用 70000–70023 得 24/24，高预算 50000/4000/1000 得 p=0.015，原为 0.02994。</td>
+<td>单次表中 5/5 ENV 成立，稳定保留正例的断言撤回。不要择种子。</td>
+</tr>
+<tr>
+<td>多重检验和统计单位</td>
+<td>存档主项 5/12、全部 10/24、组内任一拒绝 5/7、组内 Bonferroni 4/7、再 Holm 0/7，最小 0.05586。A 加大模拟次数后名义 27 试次的结论可能增强。</td>
+<td>0/7 也仅限存档设置。每个 Simpler 真值组有 VA 和 VM 两次机会；只取 VM、WorldGym、Ctrl SR 是另一问题，原预算为 1/7。预先指定。51 和 21 个池化单元内，同任务对分别只占 51/1275 与 21/210。</td>
+</tr>
+<tr>
+<td>绝对率与节约样本</td>
+<td>三任务 15 个窄域代理中 7 个 ENV 平均偏差均为正，范围 +5.37 至 +15.17 pp，3 个双生绝对平均偏差均不到 0.7 pp。<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/results.txt">重跑记录</a>按臂列出。</td>
+<td>τ 无法识别同向偏移。共享种子的逐策略结果不满足简单独立卡方的前提，不沿用极小 p 值作为背书。</td>
+</tr>
+<tr>
+<td>功效与 CRN</td>
+<td>@128 两法对 15 个主臂一致，8 项拒绝。对这 8 项固定代理 128、仅抽目标 10 次，主法检出 10.75%，cluster 法 66.875%。同条件三任务双生的 cluster 误拒为 13%、10.5%、30%。</td>
+<td>89.25% 是选择后的条件漏检比例，不能叫总体假阴性率。cluster 法不能直接替代。实施时应保留同列跨策略及跨环境依赖，显式说明要模拟的零假设。</td>
+</tr>
+<tr>
+<td>源码、JSON、验证器</td>
+<td>A/B 所见 791 格通过与 C 的注错后仍通过可同时成立。B 的比对用整个 Louis 对象计 21 项，不能推出 21 个 p 都错。</td>
+<td>逐字段回放见下。保留代码、有效参数、原始输入，单独核验判定翻转。</td>
+</tr>
+<tr>
+<td>受控实验的因果解释</td>
+<td>环境名参与外生随机流，环境内部策略共用 seed；RealTwin 的 ρ 约 0.18–0.20。Wide-Lift 同时放宽物体位置且减少外生噪声，只有 Lift。</td>
+<td>混杂尚存。若 Y 和双生在相同初态下条件独立同分布，则确定性初态函数的相关上限为 √Corr(Y,Y′)。有限样本相关估计不是已知上限，不能把跨策略均值当逐策略保证。</td>
+</tr>
+</tbody></table>
+<h3>为什么不能只把模拟次数调大</h3>
+<ol>
+<li><strong>假设错位。</strong> 等率检验不拒绝只表示证据不足。对每个策略实测率同时加一个常数而不触碰端点，τ 不变，绝对成功率已错。要主张可替代，必须先设用途相关的等价界。若仅为独立二项同率检验，可按策略条件于总成功数，用超几何生成对照。配对、三值和簇结构需另建模型。</li>
+<li><strong>固定阈值错误。</strong> 对独立未标注样本、固定权重 λ，令 Y 为真实结果、F 为代理，则 n 倍估计方差为 <code>Var(Y) + λ²(1+n/Nu)Var(F) − 2λ Cov(Y,F)</code>。λ=1 的获益门槛是 <code>ρ &gt; (1+n/Nu)√(Var(F)/Var(Y))/2</code>，仅适用于正方差。n=20、Nu=256，嵌套二值事件边际概率 0.50/0.18 时 ρ=0.469、理论 ESS=1.091 倍；改为 0.25/0.50 时 ρ=0.577、ESS=0.906 倍。两侧都能反转。样本自适应 <a href="https://arxiv.org/abs/2311.01453">PPI++</a> 另有估计成本。</li>
+<li><strong>用错覆盖目标。</strong> <a href="https://home.uchicago.edu/~amshaikh/webfiles/rankingsconf.pdf">Mogstad 等</a>全排名对应定理 3.3，并要求联合差覆盖。C 固定 10000 个高斯抽样、枚举 K=3、n=10、全 0.5 的计数，平均名次覆盖 97.76%，整个容许排名块仅 89.58%。近邻 (0.49,0.50,0.51) 在 n=2 仅 85.11%。已知二元裁判令 q=FP+Jp，若以同真率干净试验为参照，有效样本为 <code>nJ²p(1−p)/[q(1−q)]</code>。论文的简化仅适用于匹配方差尺度。表10的 7/17→5/17 是参数敏感性，未重判视频。</li>
+</ol>
+<h2>三、哪些一手来源会改变取舍</h2>
+<p>以下行号均对应被审快照。T 为 <code>manuscript_icml2027_position/main.tex</code>，A、B 为实验目录的 <code>run_position_gateP1_unified_audit.py</code>、<code>run_position_gateP2_confounder_free_ppi.py</code>。</p>
+<table>
+<thead>
+<tr>
+<th>来源 / 定位</th>
+<th>核对结果与处理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://arxiv.org/pdf/2611.41627">Viola §4、附录 E、定理 7</a>，T86–87</td>
+<td>已有工作模拟真实端采样、分析完美评估器，并用联合置信盒处理两侧试次不确定性下的选择遗憾。其核心几何结果和有限样本扩展要分别归因。不得以首次考虑双侧噪声卖新意。还能比较的是决策、估计和节约成本三种用途间的分歧。</td>
+</tr>
+<tr>
+<td><a href="https://arxiv.org/pdf/2503.24278">AutoEval 附录表 1–3</a>，T151</td>
+<td>表 2 人类真值与表 3 SIMPLER 共享四任务、六策略、每格 50 次。表 1 是自动判分。可补一个数据来源，不能自动加四家独立系统，且 Viola 已经用过。审查 PolaRiS 等边界例时应先定义“提供代理评测”与“存在可抽取表”两个标准。</td>
+</tr>
+<tr>
+<td><a href="https://arxiv.org/pdf/2405.05941">SimplerEnv 表 IV、脚注 2</a>，T428，A1472–1488、1774–1784</td>
+<td>RT-1 Begin 抽屉任务因安全问题两次后中止，代码对全行使用 27。仅把末项设为 2，Apple VA p 从 0.01397 到 0.04990；删末项则为 0.01796。不能从脚注推断每一子任务都独立获得两次试验。须列出中止、删项与可行预算情景。VA 变体与 VM 臂色也不保证同一有效预算。用 K=3 排列分辨率排除 WidowX，却汇总另外两个 K=3 系统，应统一纳排和分层分析。</td>
+</tr>
+<tr>
+<td><a href="https://arxiv.org/pdf/2506.00613">WorldGym 表 3、5</a>，T162、232，A1510–1576</td>
+<td>半分不是两个独立半步。单次恒为 0.5 时均值方差为 0，直接否定 Bin(20)/20 下界。Close-34 主模型 p=0.08383，原 JSON 中半分模型 p=0.01198，结论翻转；两者都不代表真实配对分布。RT-1 二元判分参数不可当作 Bridge 三值验证。</td>
+</tr>
+<tr>
+<td><a href="https://arxiv.org/pdf/2605.06311">VISER 表 5</a>、<a href="https://arxiv.org/pdf/2611.30555">RoboInF 式 6</a>、<a href="https://arxiv.org/pdf/2610.24587">LIBERO-Pro2.0 表 12–13</a></td>
+<td>VISER 的 27 个数对上但 5/9 任务名错配。JR 指联合成功。11/19 把 Hold 宏平均赢家与组合场景比较并删去全零场景，不能归因于只换恢复操作。</td>
+</tr>
+<tr>
+<td><a href="https://arxiv.org/pdf/2605.17912">WorldArena 2.0 表 8–9</a>、<a href="https://arxiv.org/pdf/2611.34130">WorldPhy 表 6b</a>、<a href="https://arxiv.org/pdf/2606.01600">RoboTrustBench 表 2、8–11</a></td>
+<td>Proxy–VLM 的 14 点加一次四个基线点即可从 r=0.768 变成 0.916。WorldPhy 为 4/7 点估计超过一半、0/7 显著超过一半。RoboTrustBench 警告在反事实及对抗场景不要按 Overall 排序。</td>
+</tr>
+<tr>
+<td><a href="https://icml.cc/Conferences/2027/AuthorInstructions">ICML 2027 Author Instructions</a> 和 <a href="https://icml.cc/Conferences/2027/CallForPositionPapers">Position 例外</a></td>
+<td>正文 8 页，有 Alternative Views 和 Impact。缺少必需的 AI Disclosure Statement。86 个引用键齐全不能证明所有出版状态；匿名稿和在审稿另核验。</td>
+</tr>
+</tbody></table>
+<h2>四、复现链如何失守</h2>
+<ul>
+<li>B1175–1176 传入内层 200，T421 和结果数据写 300。重跑三任务 ×（五代理、双生、无噪声）× 两先验。按 <strong>Louis 单独</strong>，200 下 21/21 个对象有差异，19 个 p 变化，21 个区间变化。按 <strong>两先验合并</strong>，40/42 个对象有差异，37 个 p 和 35 个区间变化，判定翻转 0。300 下全部 42 个对象一致。后续应在命令入口派生元数据，禁止写两份配置。</li>
+<li>A823 把 τ 先舍入到四位再查离散分布。表 4 第 16 行 0.3333 改回 1/3 后同种子 p 从 0.02595 变为 0.08184。单看印刷，13/501 应为 0.0259，先保留五位再转四位却印成 0.0260。前者改变检验输入，后者改变显示。A420–433 的零原子比较方向与 T421 文字相反，上界为原始分位数。</li>
+<li>复审对 <code>verify_manuscript_numbers.py</code> 做临时坏样本注入。0.942→9.942、71.76→11.76、92.0%→12.0% 共改 7 处仍报 791 格通过。第 2、9 表未解析，第 10 表下半有遗漏，第 3 表未断言判定文字。表 7 Can ObsPert 的 Top12 τ=0.615457 应印 0.615。覆盖清单应包括事实标签与拒绝方向。</li>
+<li><code>experiments/common/tier1_harness.py:366–391</code> 只测 collections，漏掉折线。图 1a 左侧区间和均值线，图 2 的 (3, 0.706749)、(40, 52.2) 等顶点在图例框内。图 3 同坐标点重叠，图 4 宽域星形配色应单独解释。不能用检测到零个散点遮挡替代视觉审查。</li>
+</ul>
+<h2>五、本次合并新增的验证</h2>
+<p><strong>用途分离的最小回放。</strong> <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/split.py">split.py</a> 将每个环境下 128 个初始条件按原列顺序分两半。每次只在一半按代理选冠军，另一半估目标遗憾和均匀混合 24 个策略的平均有符号偏差。相同种子的整列同步切分，代理并列冠军取平均。示意性界限为 τ≥0.70、平均偏差绝对值≤5 pp。该阈值由复审者用于展示用途差异，不是稿内检验，也不推荐作为通用门槛。</p>
+<ul>
+<li>Can ObsPert 在第一半 τ=0.7692，代理选择的冠军在另一半实测遗憾为 0，<strong>同时平均高估 16.73 pp</strong>。Square ObsPert 也在留出半零遗憾，平均高估 7.16 pp。</li>
+<li>按 τ 过线的主臂，正向 6 个中有 5 个在留出半偏差超界，交换两半为 5/5。再加上选择半偏差门槛，两个方向仅留下 0、1 个，后者仍超界。<strong>简单叠门槛没有被证明有价值</strong>。若不报拒答率，可以凭全拒答制造漂亮结果。</li>
+<li><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/split.txt">全部输出</a>另列三对双生。两折互换不产生独立新数据。目标遗憾以留出半的最佳实测策略为参照，含赢家偏差。所有记录之前已见，以上是回顾性诊断，没有证明新方法可推广。</li>
+</ul>
+<p><strong>统一预算反例。</strong> <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/recheck.py">recheck.py</a> 直接调用该版 P1、P2 函数，每个场景 200 组独立双样本，无 p 值预筛。等率 10000/500/300，保序 6000/400/250。用原稿四位 τ，保留退化重复。以下是<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/results.txt">实际输出</a>的逐点 95% 二项区间，不能解释为全网格同时区间。</p>
+<table>
+<thead>
+<tr>
+<th>真实分布与代理</th>
+<th>n / Nu</th>
+<th align="right">误拒次数</th>
+<th>误拒率及逐点区间</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>等率，0.49/0.50/0.51 各两个</td>
+<td>27 / 108</td>
+<td align="right">14/200</td>
+<td>7.0% [3.88%, 11.47%]</td>
+</tr>
+<tr>
+<td>等率，0.15 和 0.85 各五个</td>
+<td>15 / 150</td>
+<td align="right">74/200</td>
+<td>37.0% [30.30%, 44.09%]</td>
+</tr>
+<tr>
+<td>保序，12 策略均匀铺开，0.30+0.40p</td>
+<td>25 / 25</td>
+<td align="right">0/200</td>
+<td>0% [0%, 1.83%]</td>
+</tr>
+<tr>
+<td>保序，同一真值，0.03+0.9·1[p&gt;0.5]+0.02p</td>
+<td>25 / 25</td>
+<td align="right">65/200</td>
+<td>32.5% [26.06%, 39.47%]</td>
+</tr>
+<tr>
+<td>保序，九个近邻加 0.90 锚点，sigmoid(35(p−0.46))</td>
+<td>15 / 60</td>
+<td align="right">28/200</td>
+<td>14.0% [9.51%, 19.59%]</td>
+</tr>
+</tbody></table>
+<p>第一行单独不够确认超界，结合上文另一次 1200 次试验再判断。平滑线性压缩通过和陡变失败可同时成立。后两种代理仍严格递增。检验对象、采样模型和准入用途三个问题要分开回答。</p>
+<h3>复核命令</h3>
+<p>从本仓库包含该目录的提交运行。若实验代码已变化，应把本目录复制到 <code>5ca6a6f</code> 的临时检出中，并将前三个 SHA-256 和 <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/results.txt">results.txt</a> 对照。输出数字的方向为“代理减目标”。常规命令不包含仿真或训练，完整复核在计算节点用单进程运行约数分钟。</p>
+<pre><code class="language-bash">export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+cd docs/audits/2026-12-15_bench04_reaudit
+python recheck.py
+python -u recheck.py --full
+python split.py
+python test_risk_check.py
+</code></pre>
+<p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/checklist.md">检查单与通用误拒工具</a>可单独用于其他课题。历史审稿中的种子扫描、原论文人工复核、删项敏感性和图形目检不包含在这四条命令里。这里保留归纳、最小反例与本次重跑输出，未发布内部会话、原审稿人身份或训练资产。</p>
+</article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/README.md">固定版本原文 ↗</a></p></details>
+<details ><summary>04　复审检查单</summary><article><h1>后续课题可直接复用的反例检查单</h1>
+<p>在立项、扩实验和定稿三个节点各填一次。只选适用于本题的行，把证据写进现有审计记录。沿用 <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/RED_TEAM_AUDIT_GATES.md">G1–G41</a>，不改变已有状态、自动化或封版权限。<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/README.md">BENCH-04 复审</a>展示了一次已经过单测和逐格检查的失败。</p>
+<h2>立项时，写出会改变的决定</h2>
+<table>
+<thead>
+<tr>
+<th>检查时点</th>
+<th>最便宜的攻击</th>
+<th>失败后的动作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>查重，G14/36/40</td>
+<td>逐句对照最强近邻的定理、附录、代码和同一数据集。写出双方会给出不同动作的一个输入。</td>
+<td>只剩换术语或换估计量，暂停主线。缺具体输入时先找反例，先不训练。</td>
+</tr>
+<tr>
+<td>外部数据入库，G38/39</td>
+<td>按任务、策略、试次、真值来源和共同种子建键。逐格核对列名、单位、原表号、主次指标、脚注、中止和缺失。</td>
+<td>未知分母留未知。用合理上下界和删项复算，翻判则只能报告敏感。</td>
+</tr>
+<tr>
+<td>确定主结论，G4/7/19</td>
+<td>预先决定实验单位、主臂、可接受损失 δ、错误方向、成本和最小有意义差异。写清一个系统有几次被判失败的机会。</td>
+<td>不得把任一子臂失败当主方法失败。并列主检验先定校正规则和任务内指标。</td>
+</tr>
+</tbody></table>
+<p><strong>三种用途分别取证。</strong> 选策略看留出集 regret 或选错率；替代真值看绝对偏差、等价区间与裁判误差；节省样本看同预算样本外 MSE、覆盖率及实际成本。即使排名完全相同，逐项加 0.15 仍能让成功率失真。用这个反例检查论文有没有混用三种结论。</p>
+<h2>扩实验前，主动构造应该失败的输入</h2>
+<table>
+<thead>
+<tr>
+<th>检查时点</th>
+<th>最便宜的攻击</th>
+<th>失败后的动作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>检验校准，G27/37</td>
+<td>同分布双生同时扫真实与代理预算、全等、近邻、多簇、单锚点、接近 0/1、真实任务形状。另造同秩陡变和已知逆序。固定数据再换模拟种子。</td>
+<td>误拒超界就限制适用域或撤回规则。误拒低还要验证目标备择下的功效。不能用预筛缩短版单测替代发布路径。</td>
+</tr>
+<tr>
+<td>设计对照，G5/6/8/29</td>
+<td>锁住策略池、初始状态哈希、环境参数和每条随机流。用新数据选 Top-K，另一半计分。拆开噪声和任务范围的 2×2。</td>
+<td>两轴同动只写联合条件。配对实验以整簇为单位保留两侧联合设计，并在每次重复重做选择和拟合。</td>
+</tr>
+<tr>
+<td>决定能否放行，G19/30</td>
+<td>用解析边界、同成本简单基线和实测反例挑战硬阈值；特别检查方差不等、样本数不等、结值和零方差。</td>
+<td>双侧等价区间完全落在容忍带内才称等价。单侧非劣看损失上界；若区间跨界写证据不足。</td>
+</tr>
+<tr>
+<td>多重比较，G7/39</td>
+<td>对加一模拟 p，最小值为 1/(B+1)。先算组内与跨组首步门槛。例如 Bonferroni 2 项再 Holm 7 组，若最小值来自两项组，首步下限为 14/(B+1)。</td>
+<td>B=500 时下限 0.02794，达不到 0.025，但可低于 0.05。预算要能解析目标阈值，另报随机误差。不得选有利种子。</td>
+</tr>
+</tbody></table>
+<h3>可运行的小工具</h3>
+<p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/risk_check.py">风险检查脚本</a>只需 SciPy。每行输入一组独立重复的误拒数和总次数，包含退化和未拒绝的重复。以下为历史数据演示，不能把事后挑出的行解释为事前全域验证。</p>
+<pre><code class="language-bash">cd docs/audits/2026-12-15_bench04_reaudit
+python test_risk_check.py
+python risk_check.py --ceiling .04 --case control 11 300 --case flat 79 1200 --case near 76 1200
+</code></pre>
+<p>脚本对输入各组使用 Bonferroni 同时覆盖的 Clopper–Pearson 区间。预期最后一条命令退出 1。11/300 对应 [1.56%, 7.15%]，无法确认低于 4%；另两组下限 4.98%、4.76%，均超界。</p>
+<ul>
+<li><code>BREACH</code>，退出 1，至少一组下界超过限额。</li>
+<li><code>UNRESOLVED</code>，退出 3，无确定超界但至少一组区间跨限额。</li>
+<li><code>WITHIN</code>，退出 0，输入的每组上界均不超过限额。只适用于列出的固定网格。输入错误退出 2。</li>
+</ul>
+<p>这检验的是误拒风险，不能用于判断效应是否等价。不同组之间可共享随机数，<strong>组内</strong>重复须满足二项抽样假设。固定一次实测表的多次子抽样仅能评价条件行为。不要把重叠任务切片当独立样本，或在反复查看结果后按普通定样本区间停机。</p>
+<h2>定稿前，先证明验证器能够抓错</h2>
+<ol>
+<li><strong>G35</strong> 固定代码、输入、有效命令与环境哈希，从原始记录重建，分别统计对象、统计量、区间、标签差异。仅忽略事前列出的计时等元数据。区分原始采集、训练后回放和 JSON 对账。</li>
+<li><strong>G4/G41</strong> 让数据以全精度通过检验和聚合，仅渲染时舍入。正文、附录、子表、公式、图注和每个决策格建立来源映射。临时副本分别改错一个任务名、端点、判定、分母和正文数字，逐个断言程序按预期失败。未覆盖字段转人工核对。</li>
+<li><strong>G13/G41</strong> 用当届官方主会规则和赛道例外两张清单，核验披露、匿名、页数和附件。检查线段、标记、图例、文字、裁边，再看实际嵌入的 PDF。盲审前分开保存原始材料和自评。</li>
+<li><strong>G17/G40</strong> 跨审意见按数据生成机制、样本、随机种子、版本和分母对齐。主张相反就重跑最小反例，不按多数票判定。保留反驳作者与反驳审稿人的证据。</li>
+</ol>
+<h3>复制到现有审计记录</h3>
+<pre><code class="language-text">版本 / 输入哈希 / 运行命令 / 原始记录可得范围 =
+使用者将作出的决定 / 最强相邻方法原文定位 / 两者分歧的输入 =
+目标损失 / 容忍界 / 成本 / 预先确定的失败条件 =
+真实独立单位 / 共享组 / 选择集与计分集 / 早停例外 =
+主臂与切片 / 每组检验次数 / 校正与模拟精度 =
+零假设网格和置信区间 / 备择功效 / 控制变量 =
+坏样本注入及拦截记录 / 未覆盖项 / 输出证据路径 =
+结论可适用范围 / 尚缺证据 / 终止或转向日期 =
+</code></pre>
+</article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/checklist.md">固定版本原文 ↗</a></p></details>
+<details ><summary>收口复算　/　replay.txt</summary><article><pre>numpy 1.26.0 scipy 1.15.3
+P1 4a7c178a2e369572896150fd2e137a3c0cd94fa5e1c2e7f2d94b388f645cbde6
+bimodal replay 74 / 200, observed flat 0 B=0 fallback 0
+74/200 exact pointwise 95% [0.302970, 0.440946]
+79/1200 exact pointwise 95% [0.052464, 0.081376]
+76/1200 exact pointwise 95% [0.050221, 0.078633]
+65/200 exact pointwise 95% [0.260626, 0.394654]
+14/200 exact pointwise 95% [0.038796, 0.114660]
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/replay.txt">固定版本原文 ↗</a></p></details><details ><summary>收口复算　/　budget.txt</summary><article><pre>4418 [0.5 0.5 0.5 0.5 0.5 0.5] 79 / 1200, observed flat 0 B=0 fallback 653
+4419 [0.49 0.49 0.5  0.5  0.51 0.51] 76 / 1200, observed flat 0 B=0 fallback 627
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/budget.txt">固定版本原文 ↗</a></p></details><details ><summary>收口复算　/　summary.txt</summary><article><pre>P1 result 81861638e6fc3b163d7cbb42f7e31f569ee1de960bcf0190d8e935997b334e58 public 850f87edfb57102ca286a0c3865d44e639914f2b5ea630669366e4f0d16670e8
+SimplerEnv|Open Drawer (Contact) [0.00399, 1.0] Bonf 0.00798 Holm 0.05586
+SimplerEnv|Pick Coke Can (Coarse) [0.00599, 0.02994] Bonf 0.01198 Holm 0.07188
+SimplerEnv|Close Drawer (Contact) [0.00798, 0.02794] Bonf 0.01596 Holm 0.0798
+WorldGym|Bridge_17tasks [0.01796] Bonf 0.01796 Holm 0.0798
+SimplerEnv|Open Drawer + Apple (Contact-LH) [0.01397, 0.71657] Bonf 0.02794 Holm 0.08382
+SimplerEnv|Move Near (Coarse) [0.39321, 0.35529] Bonf 0.71058 Holm 1
+CtrlWorld|DROID_7tasks [0.73253] Bonf 0.73253 Holm 1
+primary, any, within, Holm(.05) 5 5 4 0
+P2 selected at 128 8 / 15
+10 detections 172 / 1600 B0 6
+20 detections 606 / 1600 B0 0
+P2 log 200 total, object, p, CI, verdict [42, 40, 37, 35, 0]
+P2 log 300 total, object, p, CI, verdict [42, 0, 0, 0, 0]
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/summary.txt">固定版本原文 ↗</a></p></details><details ><summary>收口复算　/　replay.py</summary><article><pre>"""CPU-only replay of the fixed BENCH-04 calibration counterexample from PR #6."""
+import hashlib
+from pathlib import Path
+import sys
+
+import numpy as np
+import scipy
+from scipy.stats import binomtest, kendalltau
+
+LAB = Path(__file__).resolve().parents[3] / "experiments/bench04_wm_evaluator_audit"
+sys.path.insert(0, str(LAB))
+import run_position_gateP1_unified_audit as p1
+
+
+def replay():
+    # PR #6 recheck.py, calibration(), case index 1. No screening or resampling.
+    rng = np.random.default_rng(75201)
+    rates = np.repeat([.15, .85], 5)
+    n, u = np.full(10, 15), np.full(10, 150)
+    flat = fallback = rejected = 0
+    for i in range(200):
+        x, y = rng.binomial(n, rates) / n, rng.binomial(u, rates) / u
+        if np.ptp(x) == 0 or np.ptp(y) == 0:
+            flat += 1
+            continue
+        theta, *_ = p1.empirical_bayes_shrink(x, n)
+        out = p1.simulate_oracle_null(
+            theta, n, round(float(kendalltau(x, y).statistic), 4),
+            seed=82800 + i, n_proxy_trials_vec=u, n_mc=10000, b_cal=500,
+            b_in=300, calibrate_prepivot=True, prior_mode="louis_eb", alpha=.025)
+        fallback += bool(out.get("underpowered_b0_fallback"))
+        rejected += out["verdict"] == "GENUINE_PROXY_FAILURE"
+    print("bimodal replay", rejected, "/ 200, observed flat", flat, "B=0 fallback", fallback)
+    assert rejected == 74
+
+
+if __name__ == "__main__":
+    print("numpy", np.__version__, "scipy", scipy.__version__)
+    digest = hashlib.sha256(Path(p1.__file__).read_bytes()).hexdigest()
+    print("P1", digest)
+    assert digest == "4a7c178a2e369572896150fd2e137a3c0cd94fa5e1c2e7f2d94b388f645cbde6"
+    replay()
+    # Intervals from fixed counts. No new simulations for these summaries.
+    for k, total in [(74, 200), (79, 1200), (76, 1200), (65, 200), (14, 200)]:
+        ci = binomtest(k, total).proportion_ci()
+        print(f"{k}/{total} exact pointwise 95% [{ci.low:.6f}, {ci.high:.6f}]")
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/replay.py">固定版本原文 ↗</a></p></details><details ><summary>收口复算　/　budget.py</summary><article><pre>"""Reconstruct the two PR #6 audit-C counts under the snapshot's P1 settings."""
+from replay import np, p1, kendalltau
+
+
+def check(rates, seed):
+    rng = np.random.default_rng(seed)
+    n, u = np.full(6, 27), np.full(6, 108)
+    flat = fallback = rejected = 0
+    for _ in range(1200):
+        x = rng.binomial(27, rates) / 27
+        y = rng.binomial(108, rates) / 108
+        if np.ptp(x) == 0 or np.ptp(y) == 0:
+            flat += 1
+            continue
+        theta = p1.empirical_bayes_shrink(x, n)[0]
+        out = p1.simulate_oracle_null(
+            theta, n, round(float(kendalltau(x, y).statistic), 4),
+            seed=2029, n_proxy_trials_vec=u, n_mc=10000, b_cal=500,
+            b_in=300, calibrate_prepivot=True, prior_mode="louis_eb", alpha=.025)
+        fallback += bool(out.get("underpowered_b0_fallback"))
+        rejected += out["verdict"] == "GENUINE_PROXY_FAILURE"
+    print(seed, rates, rejected, "/ 1200, observed flat", flat, "B=0 fallback", fallback)
+
+
+if __name__ == "__main__":
+    check(np.full(6, .5), 4418)
+    check(np.repeat([.49, .50, .51], 2), 4419)
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/budget.py">固定版本原文 ↗</a></p></details><details ><summary>收口复算　/　summarize.py</summary><article><pre>"""Read-only checks on the frozen public panel and simulation summaries."""
+from collections import defaultdict
+from hashlib import sha256
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LAB = HERE.parents[2] / "experiments/bench04_wm_evaluator_audit"
+LOG = HERE.parent / "2026-12-15_bench04_reaudit/results.txt"
+p1 = LAB / "results/position_gateP1_unified_audit.json"
+p2 = LAB / "results/position_gateP2_confounder_free_ppi.json"
+public = LAB / "data_public/public_proxy_panels.json"
+lines = LOG.read_text().splitlines()
+for line in lines[1:4]:
+    name, digest = line.split()
+    assert sha256((p2 if name == p2.name else LAB / name).read_bytes()).hexdigest() == digest
+a, b = (json.loads(f.read_bytes()) for f in (p1, p2))
+assert sha256(public.read_bytes()).hexdigest() == a["meta"]["data_public_sha256"]
+print("P1 result", sha256(p1.read_bytes()).hexdigest(), "public", a["meta"]["data_public_sha256"])
+primary = [p for p in a["panels"] if p["is_primary_unit"]]
+groups = defaultdict(list)
+for p in primary:
+    groups[p["independent_real_unit_id"]].append(p["oracle_null_louis_eb"]["p_deatt_one_sided"])
+assert [len(a["panels"]), len(primary), len(groups)] == [24, 12, 7]
+within = {g: min(1, len(ps) * min(ps)) for g, ps in groups.items()}
+holm = 0
+stored = {u["independent_real_unit_id"]: u for u in a["independent_real_unit_summary_G39"]["units"]}
+for i, (g, adjusted) in enumerate(sorted(within.items(), key=lambda pair: pair[1])):
+    holm = min(1, max(holm, (len(groups) - i) * adjusted))
+    assert round(holm, 5) == stored[g]["unit_holm_p_Mind"]
+    print(g, groups[g], "Bonf", round(adjusted, 5), "Holm", round(holm, 5))
+print("primary, any, within, Holm(.05)", sum(p &lt;= .025 for ps in groups.values() for p in ps),
+      sum(min(ps) &lt;= .025 for ps in groups.values()), sum(v &lt;= .025 for v in within.values()),
+      sum(u["unit_holm_p_Mind"] &lt;= .05 for u in stored.values()))
+
+fail = "GENUINE_PROXY_FAILURE"
+main = [m for task in b["tasks"].values() for name, m in task["metrics_full24"].items()
+        if name not in ("real_target_twin", "noiseless_target_delay1")]
+selected = [m for m in main if m["oracle_null_n_paired_louis_eb"]["verdict"] == fail]
+print("P2 selected at 128", len(selected), "/", len(main))
+for n in (10, 20):
+    key = f"true_subsample_power_n{n}_louis_eb"
+    rows = [m[key] for m in selected]
+    assert all(r["valid_reps"] == r["n_rep"] == 200 and r["n_proxy_budget"] == 128 for r in rows)
+    print(n, "detections", sum(round(2*r["detection_power_pct"]) for r in rows),
+          "/ 1600 B0", sum(r["b0_underpowered_reps"] for r in rows))
+for steps in (200, 300):
+    rows = [list(map(int, s.split()[-5:])) for s in lines if f" {steps} rows," in s]
+    assert len(rows) == 6
+    print("P2 log", steps, "total, object, p, CI, verdict", list(map(sum, zip(*rows))))
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_closeout/summarize.py">固定版本原文 ↗</a></p></details>
+<details ><summary>复审快照　/　results.txt</summary><article><pre>numpy 1.26.0 scipy 1.15.3
+run_position_gateP1_unified_audit.py 4a7c178a2e369572896150fd2e137a3c0cd94fa5e1c2e7f2d94b388f645cbde6
+run_position_gateP2_confounder_free_ppi.py 6a1b8bf439647016eec789c2132473cb443020d8597226c570c18dc19888a815
+position_gateP2_confounder_free_ppi.json 5f0f372204de9724cb2767a8f8b281ed188a2c9ff0e6264f3bc1be67cf835ec2
+fixed PPI 50 18 rho 0.468521 ESS ratio 1.091078
+fixed PPI 25 50 rho 0.57735 ESS ratio 0.90566
+square exact_phys_matched GENUINE_PROXY_FAILURE signed bias pp 8.789 max absolute pp 27.344
+square naive_forgiving_sim GENUINE_PROXY_FAILURE signed bias pp 7.292 max absolute pp 28.906
+square micropert_obs_only ATTENUATION_CONSISTENT signed bias pp 6.999 max absolute pp 16.406
+square micropert_act ATTENUATION_CONSISTENT signed bias pp 6.38 max absolute pp 21.094
+square micropert_obs_act ATTENUATION_CONSISTENT signed bias pp 5.371 max absolute pp 14.844
+square real_target_twin ATTENUATION_CONSISTENT signed bias pp -0.293 max absolute pp 14.844
+square louis_eb 200 rows, mismatch object/p/CI/verdict 7 7 7 7 0
+square louis_eb 300 rows, mismatch object/p/CI/verdict 7 0 0 0 0
+square plugin 200 rows, mismatch object/p/CI/verdict 7 5 5 0 0
+square plugin 300 rows, mismatch object/p/CI/verdict 7 0 0 0 0
+can exact_phys_matched GENUINE_PROXY_FAILURE signed bias pp 16.829 max absolute pp 49.219
+can naive_forgiving_sim GENUINE_PROXY_FAILURE signed bias pp 25.944 max absolute pp 52.344
+can micropert_obs_only ATTENUATION_CONSISTENT signed bias pp 13.997 max absolute pp 25.0
+can micropert_act GENUINE_PROXY_FAILURE signed bias pp 27.344 max absolute pp 60.156
+can micropert_obs_act ATTENUATION_CONSISTENT signed bias pp 15.169 max absolute pp 25.781
+can real_target_twin ATTENUATION_CONSISTENT signed bias pp -0.326 max absolute pp 7.812
+can louis_eb 200 rows, mismatch object/p/CI/verdict 7 7 6 7 0
+can louis_eb 300 rows, mismatch object/p/CI/verdict 7 0 0 0 0
+can plugin 200 rows, mismatch object/p/CI/verdict 7 7 6 7 0
+can plugin 300 rows, mismatch object/p/CI/verdict 7 0 0 0 0
+lift exact_phys_matched GENUINE_PROXY_FAILURE signed bias pp 18.294 max absolute pp 38.281
+lift naive_forgiving_sim GENUINE_PROXY_FAILURE signed bias pp 20.638 max absolute pp 42.969
+lift micropert_obs_only ATTENUATION_CONSISTENT signed bias pp 14.323 max absolute pp 32.031
+lift micropert_act GENUINE_PROXY_FAILURE signed bias pp 18.815 max absolute pp 41.406
+lift micropert_obs_act ATTENUATION_CONSISTENT signed bias pp 12.923 max absolute pp 26.562
+lift real_target_twin ATTENUATION_CONSISTENT signed bias pp 0.651 max absolute pp 12.5
+lift louis_eb 200 rows, mismatch object/p/CI/verdict 7 7 6 7 0
+lift louis_eb 300 rows, mismatch object/p/CI/verdict 7 0 0 0 0
+lift plugin 200 rows, mismatch object/p/CI/verdict 7 7 7 7 0
+lift plugin 300 rows, mismatch object/p/CI/verdict 7 0 0 0 0
+eq/ties n/Nu 27 108 rejects 14 / 200 flat observed 0 pointwise 95% 0.0388 0.1147
+eq/bimodal n/Nu 15 150 rejects 74 / 200 flat observed 0 pointwise 95% 0.303 0.4409
+rank/linear n/Nu 25 25 rejects 0 / 200 flat observed 0 pointwise 95% 0.0 0.0183
+rank/step n/Nu 25 25 rejects 65 / 200 flat observed 0 pointwise 95% 0.2606 0.3947
+rank/sigmoid n/Nu 15 60 rejects 28 / 200 flat observed 0 pointwise 95% 0.0951 0.1959
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/results.txt">固定版本原文 ↗</a></p></details><details ><summary>复审快照　/　split.txt</summary><article><pre>Retrospective only. All decisions use unrounded numbers.
+fold 0 task arm tau_select bias_select_pp bias_score_pp regret_score_pp
+square exact_phys_matched 0.7625 +10.156 +7.422 7.812
+square naive_forgiving_sim 0.7206 +9.180 +5.404 0.000
+square micropert_obs_only 0.8148 +6.836 +7.161 0.000
+square micropert_act 0.7846 +6.966 +5.794 0.000
+square micropert_obs_act 0.8625 +6.315 +4.427 0.000
+square real_target_twin 0.8015 +0.065 -0.651 0.000
+can exact_phys_matched 0.4469 +15.104 +18.555 0.000
+can naive_forgiving_sim 0.4348 +24.023 +27.865 7.812
+can micropert_obs_only 0.7692 +11.263 +16.732 0.000
+can micropert_act 0.3651 +26.237 +28.451 9.896
+can micropert_obs_act 0.6940 +15.104 +15.234 9.375
+can real_target_twin 0.8508 +0.195 -0.846 4.688
+lift exact_phys_matched 0.4721 +14.844 +21.745 9.635
+lift naive_forgiving_sim 0.4360 +16.992 +24.284 8.008
+lift micropert_obs_only 0.6845 +10.612 +18.034 0.000
+lift micropert_act 0.3376 +15.365 +22.266 2.187
+lift micropert_obs_act 0.6090 +9.570 +16.276 0.781
+lift real_target_twin 0.7612 -0.846 +2.148 1.562
+15 main arms only. Test within tolerance: 1
+rank kept 6 outside 5 deferred_within 0
+bias kept 0 outside 0 deferred_within 1
+both kept 0 outside 0 deferred_within 1
+fold 1 task arm tau_select bias_select_pp bias_score_pp regret_score_pp
+square exact_phys_matched 0.6987 +7.422 +10.156 12.500
+square naive_forgiving_sim 0.7236 +5.404 +9.180 0.000
+square micropert_obs_only 0.8222 +7.161 +6.836 0.000
+square micropert_act 0.7821 +5.794 +6.966 0.000
+square micropert_obs_act 0.7556 +4.427 +6.315 0.000
+square real_target_twin 0.8172 -0.651 +0.065 0.000
+can exact_phys_matched 0.5777 +18.555 +15.104 11.979
+can naive_forgiving_sim 0.5441 +27.865 +24.023 14.583
+can micropert_obs_only 0.6966 +16.732 +11.263 0.000
+can micropert_act 0.4732 +28.451 +26.237 15.625
+can micropert_obs_act 0.6941 +15.234 +15.104 0.000
+can real_target_twin 0.7790 -0.846 +0.195 3.125
+lift exact_phys_matched 0.5452 +21.745 +14.844 5.990
+lift naive_forgiving_sim 0.5419 +24.284 +16.992 4.464
+lift micropert_obs_only 0.6855 +18.034 +10.612 1.562
+lift micropert_act 0.3484 +22.266 +15.365 2.604
+lift micropert_obs_act 0.7355 +16.276 +9.570 1.562
+lift real_target_twin 0.7421 +2.148 -0.846 1.562
+15 main arms only. Test within tolerance: 0
+rank kept 5 outside 5 deferred_within 0
+bias kept 1 outside 1 deferred_within 0
+both kept 1 outside 1 deferred_within 0
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/split.txt">固定版本原文 ↗</a></p></details><details ><summary>复审快照　/　recheck.py</summary><article><pre>"""Frozen 5ca6a6f regression examples. Prints observations, never certifies a paper."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+import scipy
+from scipy.stats import binomtest, kendalltau
+
+LAB = Path(__file__).resolve().parents[3] / "experiments/bench04_wm_evaluator_audit"
+sys.path.insert(0, str(LAB))
+import run_position_gateP1_unified_audit as a
+import run_position_gateP2_confounder_free_ppi as b
+
+P2 = LAB / "results/position_gateP2_confounder_free_ppi.json"
+
+
+def provenance():
+    print("numpy", np.__version__, "scipy", scipy.__version__)
+    for path in (Path(a.__file__), Path(b.__file__), P2):
+        print(path.name, hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def calibration():
+    # No p-value prefilter. Keep flat observed draws as non-rejections.
+    near = np.linspace(.08, .92, 12)
+    anchor = np.r_[np.linspace(.40, .52, 9), .90]
+    tests = [
+        ("eq/ties", np.repeat([.49, .50, .51], 2), 27, 108),
+        ("eq/bimodal", np.repeat([.15, .85], 5), 15, 150),
+        ("rank/linear", near, 25, 25),
+        ("rank/step", near, 25, 25),
+        ("rank/sigmoid", anchor, 15, 60),
+    ]
+    for i, (label, p, n, u) in enumerate(tests):
+        q = p
+        if label == "rank/linear":
+            q = .30 + .40*p
+        if label == "rank/step":
+            q = .03 + .9*(p &gt; .50) + .02*p
+        if label == "rank/sigmoid":
+            q = 1 / (1 + np.exp(-35*(p - .46)))
+        if label.startswith("rank"):
+            assert np.all(np.diff(q) &gt; 0)
+        rng = np.random.default_rng(75200 + i)
+        nr, nu = np.full(len(p), n), np.full(len(p), u)
+        rejects = flat = 0
+        reps = 200
+        for j in range(reps):
+            x = rng.binomial(n, p)/n
+            y = rng.binomial(u, q)/u
+            if np.ptp(x) == 0 or np.ptp(y) == 0:
+                flat += 1
+                continue
+            tau = round(float(kendalltau(x, y).statistic), 4)  # match snapshot
+            seed = 82800 + j
+            if label.startswith("rank"):
+                out = a.simulate_rank_preservation_null(
+                    x, y, nr, nu, tau, seed=seed, n_mc=6000, b_cal=400, b_in=250)
+            else:
+                out = a.simulate_oracle_null(
+                    a.empirical_bayes_shrink(x, nr)[0], nr, tau, seed=seed,
+                    n_proxy_trials_vec=nu, n_mc=10000, b_cal=500, b_in=300,
+                    calibrate_prepivot=True)
+            rejects += out["verdict"] == "GENUINE_PROXY_FAILURE"
+        ci = binomtest(rejects, reps).proportion_ci()
+        print(label, "n/Nu", n, u, "rejects", rejects, "/", reps,
+              "flat observed", flat, "pointwise 95%", round(ci.low, 4), round(ci.high, 4),
+              flush=True)
+
+
+def paired_records(full):
+    tasks = json.loads(P2.read_text(encoding="utf-8"))["tasks"]
+    for task, data in tasks.items():
+        names = data["policy_names"]
+        real = np.array([data["raw_binary_trials_real"][k] for k in names])
+        assert real.shape == (24, 128)
+        cnt = Counter()
+        for arm, metrics in data["metrics_full24"].items():
+            raw = data["raw_binary_trials_proxy_paired"][arm]
+            proxy = np.array([raw[k] for k in names])
+            assert proxy.shape == real.shape
+            ref = metrics["oracle_null_n_paired_louis_eb"]
+            if arm != "noiseless_target_delay1":
+                delta = 100 * (proxy - real).mean(axis=1)
+                print(task, arm, ref["verdict"], "signed bias pp", round(delta.mean(), 3),
+                      "max absolute pp", round(abs(delta).max(), 3))
+            if not full:
+                continue
+            tau = float(kendalltau(real.mean(axis=1), proxy.mean(axis=1)).statistic)
+            for prior in ("louis_eb", "plugin"):
+                ref = metrics["oracle_null_n_paired_" + prior]
+                for steps in (200, 300):
+                    out = b.oracle_null_deattenuation(
+                        real.mean(axis=1), tau, n_trials=128, n_mc=5000, seed=2027,
+                        prior=prior, n_proxy_trials=128, calibrate_prepivot=True,
+                        b_cal=500, b_in=steps)
+                    cnt[prior, steps, "rows"] += 1
+                    cnt[prior, steps, "object"] += ref != out
+                    for key in ("p_deatt_one_sided", "tau_oracle_ci95", "verdict"):
+                        cnt[prior, steps, key] += ref[key] != out[key]
+        if full:
+            for prior in ("louis_eb", "plugin"):
+                for steps in (200, 300):
+                    print(task, prior, steps, "rows, mismatch object/p/CI/verdict",
+                          *[cnt[prior, steps, k] for k in
+                            ("rows", "object", "p_deatt_one_sided", "tau_oracle_ci95", "verdict")])
+
+
+def efficiency():
+    # Population of 100 equiprobable atoms, nested events Y and F.
+    for m, k in ((50, 18), (25, 50)):
+        y, f = m/100, k/100
+        vy, vf = y*(1-y), f*(1-f)
+        cov = min(y, f) - y*f
+        rho = cov / np.sqrt(vy*vf)
+        gain = vy / (vy + (1+20/256)*vf - 2*cov)
+        print("fixed PPI", m, k, "rho", round(rho, 6), "ESS ratio", round(gain, 6))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--full", action="store_true", help="replay P2 and simulate nulls")
+    args = parser.parse_args()
+    provenance()
+    efficiency()
+    paired_records(args.full)
+    if args.full:
+        calibration()
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/recheck.py">固定版本原文 ↗</a></p></details><details ><summary>复审快照　/　split.py</summary><article><pre>"""Retrospective illustration. Raw rows are policies, columns are shared seeds."""
+import json
+from pathlib import Path
+import numpy as np
+from scipy.stats import kendalltau
+
+LAB = Path(__file__).resolve().parents[3] / "experiments/bench04_wm_evaluator_audit"
+ARMS = ("exact_phys_matched", "naive_forgiving_sim", "micropert_obs_only",
+        "micropert_act", "micropert_obs_act")
+RANK_MIN = .70
+BIAS_MAX = .05
+
+
+def summarize(y, f, select, score):
+    y0, f0 = y[:, select].mean(1), f[:, select].mean(1)
+    y1, f1 = y[:, score].mean(1), f[:, score].mean(1)
+    # Absolute mean signed error estimates bias of the uniform policy mixture,
+    # not mean absolute error across policies. Average over tied proxy winners.
+    tau = kendalltau(y0, f0).statistic
+    winners = f0 == f0.max()
+    regret = y1.max() - y1[winners].mean()
+    return tau, (f0-y0).mean(), (f1-y1).mean(), regret
+
+
+def main():
+    tasks = json.loads((LAB / "results/position_gateP2_confounder_free_ppi.json")
+                       .read_text(encoding="utf-8"))["tasks"]
+    print("Retrospective only. All decisions use unrounded numbers.")
+    for fold, (select, score) in enumerate(((slice(0, 64), slice(64, 128)),
+                                              (slice(64, 128), slice(0, 64)))):
+        print("fold", fold, "task arm tau_select bias_select_pp bias_score_pp regret_score_pp")
+        rows = []
+        for task, td in tasks.items():
+            names = td["policy_names"]
+            y = np.asarray([td["raw_binary_trials_real"][p] for p in names])
+            for arm in ARMS + ("real_target_twin",):
+                table = td["raw_binary_trials_proxy_paired"][arm]
+                f = np.asarray([table[p] for p in names])
+                assert y.shape == f.shape == (24, 128)
+                tau, b0, b1, regret = summarize(y, f, select, score)
+                print(task, arm, f"{tau:.4f} {100*b0:+.3f} {100*b1:+.3f} {100*regret:.3f}")
+                if arm in ARMS:
+                    rows.append((tau, b0, b1))
+        assert len(rows) == 15
+        tau, b0, b1 = np.array(rows).T
+        within = np.abs(b1) &lt;= BIAS_MAX
+        rank = tau &gt;= RANK_MIN
+        bias = np.abs(b0) &lt;= BIAS_MAX
+        print("15 main arms only. Test within tolerance:", int(within.sum()))
+        for name, keep in (("rank", rank), ("bias", bias), ("both", rank &amp; bias)):
+            print(name, "kept", int(keep.sum()), "outside", int((keep &amp; ~within).sum()),
+                  "deferred_within", int((~keep &amp; within).sum()))
+
+
+if __name__ == "__main__":
+    main()
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/split.py">固定版本原文 ↗</a></p></details><details ><summary>复审快照　/　risk_check.py</summary><article><pre>"""Interpret independent null-replicate counts. No repository or training dependency."""
+import argparse
+
+from scipy.stats import binomtest
+
+
+def check(rows, ceiling, confidence):
+    """Bonferroni simultaneous Clopper-Pearson intervals over a fixed test grid."""
+    if not rows or not 0 &lt; ceiling &lt; 1 or not 0 &lt; confidence &lt; 1:
+        raise ValueError("Require rows, 0 &lt; ceiling &lt; 1 and 0 &lt; confidence &lt; 1")
+    if len({name for name, _, _ in rows}) != len(rows):
+        raise ValueError("Each setting needs a distinct name")
+    level = 1 - (1 - confidence) / len(rows)
+    if level == 1:
+        raise ValueError("Confidence too close to one for this grid")
+    results = []
+    for name, errors, total in rows:
+        if not name.strip() or not 0 &lt;= errors &lt;= total or total &lt; 1:
+            raise ValueError("Expected NAME and 0 &lt;= ERRORS &lt;= TOTAL with TOTAL positive")
+        ci = binomtest(errors, total).proportion_ci(confidence_level=level, method="exact")
+        status = "BREACH" if ci.low &gt; ceiling else "WITHIN" if ci.high &lt;= ceiling else "UNRESOLVED"
+        results.append((name, errors, total, ci.low, ci.high, status))
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case", nargs=3, action="append", required=True,
+                        metavar=("NAME", "ERRORS", "TOTAL"))
+    parser.add_argument("--ceiling", required=True, type=float)
+    parser.add_argument("--confidence", default=.95, type=float)
+    args = parser.parse_args()
+    try:
+        rows = [(name, int(e), int(n)) for name, e, n in args.case]
+    except ValueError as err:
+        parser.error(str(err))
+    try:
+        results = check(rows, args.ceiling, args.confidence)
+    except ValueError as err:
+        parser.error(str(err))
+    print(f"family confidence={args.confidence:g}  cases={len(rows)}  ceiling={args.ceiling:g}")
+    for name, e, n, lo, hi, status in results:
+        print(f"{name}  {e}/{n}  [{lo:.6f}, {hi:.6f}]  {status}")
+    if any(r[-1] == "BREACH" for r in results):
+        return 1
+    return 3 if any(r[-1] == "UNRESOLVED" for r in results) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/risk_check.py">固定版本原文 ↗</a></p></details><details ><summary>复审快照　/　test_risk_check.py</summary><article><pre>import unittest
+
+from risk_check import check
+
+
+class RiskCheckTest(unittest.TestCase):
+    def test_three_states_and_endpoints(self):
+        labels = check([("ok", 0, 1000), ("bad", 100, 100), ("uncertain", 11, 300)], .04, .95)
+        self.assertEqual([r[-1] for r in labels], ["WITHIN", "BREACH", "UNRESOLVED"])
+        self.assertEqual(labels[0][3], 0)
+        self.assertEqual(labels[1][4], 1)
+
+    def test_no_pass_from_too_few_null_draws(self):
+        self.assertEqual(check([("small", 0, 20)], .04, .95)[0][-1], "UNRESOLVED")
+
+    def test_family_and_single(self):
+        cases = [("ties", 76, 1200), ("flat", 79, 1200)]
+        both = check(cases, .04, .95)
+        one = check(cases[:1], .04, .95)
+        self.assertLess(both[0][3], one[0][3])
+        self.assertGreater(both[0][4], one[0][4])
+        self.assertEqual([r[-1] for r in both], ["BREACH", "BREACH"])
+
+    def test_bad_inputs(self):
+        for rows in ([], [("x", 0, 0)], [("x", 1, 1)]*2, [("x", -1, 3)], [("x", 4, 3)]):
+            with self.assertRaises(ValueError):
+                check(rows, .04, .95)
+
+
+if __name__ == "__main__":
+    unittest.main()
+</pre></article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_reaudit/test_risk_check.py">固定版本原文 ↗</a></p></details>
+<details ><summary>历史记录　/　原始止损清单</summary><article><h1><code>BENCH-01 ⊕ BENCH-04</code>（ICML 2027 Position）返工任务单与止损验收清单</h1>
+<blockquote>
+<p><strong>依据</strong>：双路独立审计合并报告 <a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_position_dual_independent_audit.md"><code>2026-12-14_bench04_position_dual_independent_audit.md</code></a>（<code>NO_GO</code>，<code>P0=2 / P1=11 / P2=8</code>）<br><strong>目标截稿日</strong>：ICML 2027 Position Paper Track（摘要 <code>2027-01-14</code> / 全文 <code>2027-01-22</code>，正文 <code>≤ 8.00</code> 页 + <code>Impact Statement</code>）<br><strong>预计总返工成本</strong>：约 <code>1–1.5 周</code>（其中 GPU 算力仅需 <code>~2–3 GPUh</code> 跑 <code>Gate P2</code> 孪生正对照与宽场景/无噪消融，其余全部为 <code>&lt; 1 min</code> 0-GPU CPU 脚本与文本重构）。</p>
+</blockquote>
+<hr>
+<h2>一、两道硬性止损关卡（Stop-Loss Milestones）</h2>
+<table>
+<thead>
+<tr>
+<th>节点日期</th>
+<th>必交产物</th>
+<th>量化放行标准（Pass Criteria）</th>
+<th>未达标处置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Milestone 1</strong>&lt;br&gt;<code>2026-12-21</code></td>
+<td>1. 升级双样本校准后的 <code>run_position_gateP1_unified_audit.py</code>（含 <code>U8</code> 正对照单测）；&lt;br&gt;2. <code>Gate P2</code> 新增独立 <code>env_tag=&quot;real_target_twin&quot;</code> 的 24×128 孪生运行 + 无噪 target 消融 + 宽场景高 $\rho_{\mathrm{trial}}$ 正向对照（≤ 3 GPUh）；&lt;br&gt;3. 清理 <code>WorldEval-FID</code> 错位后的新面板汇总 JSON</td>
+<td>① 孪生完美代理在所有真实 $(n_{\mathrm{real}}, N_u)$ 配置下的第一类错误率落回 <code>≤ 4.0%</code>（名义 <code>2.5%</code>）；&lt;br&gt;② 剔除 <code>WorldEval-FID</code> 后，按独立真实数据集计仍至少有 <strong>≥ 3 组独立真实数据集</strong>（如 <code>SimplerEnv</code>、<code>WorldGym Pooled-51</code>、<code>Gate P2</code>）稳定检出代理失配，且 $n=10\text{--}20$ 低检出功效结论保持成立</td>
+<td>立即止损降级投 <strong>TMLR</strong> 或 <strong>ICML/RSS Workshop</strong>，释放 ICML 2027 Position Track 唯一配额</td>
+</tr>
+<tr>
+<td><strong>Milestone 2</strong>&lt;br&gt;<code>2027-01-08</code></td>
+<td>1. 全文重构完稿 PDF（含 <code>Viola 2611.41627</code> 正面划界、Noise Ceiling 归功、全部图表重绘）；&lt;br&gt;2. <code>novelty_audit_log.json</code> 刷新至 <code>stage=&quot;pre_deadline&quot;</code>（含被审语料组合指纹检索）；&lt;br&gt;3. 新一轮无上下文独立红队复审 + 同赛道校准盲评</td>
+<td>① 无新增直接撞车“双侧有限样本校准检验协议”的同期论文；&lt;br&gt;② 独立冷读审稿人能用一句话清晰说出本文相对 <code>Viola 2611.41627</code> 与 <code>ICLR #50440</code> 的不可替代实操增量；&lt;br&gt;③ <code>audit_preflight.py --strict</code>、<code>lint_repo_hygiene.py --strict</code> 与全表单元格校验脚本 <code>0 ERROR</code></td>
+<td>若与新出预印本撞车或无法与 Viola 拉开区分度，转投 TMLR</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>二、逐项返工任务单（按优先级分派，精确到文件、行号与验收断言）</h2>
+<h3>A. 阻断级硬伤闭环（<code>P0-1</code>、<code>P0-2</code> —— 必须 100% 清零）</h3>
+<h4><code>[TASK-P0-1]</code> 将前向零检验升级为校准过的双侧有限样本零包络，并补入真孪生正对照</h4>
+<ul>
+<li><strong>涉及文件与行号</strong>：<ul>
+<li><code>experiments/bench04_wm_evaluator_audit/run_position_gateP1_unified_audit.py:224-281</code>（<code>simulate_oracle_null</code>）、<code>284-360</code>（<code>analyze_panel</code>）、<code>658-713</code>（<code>run_unit_tests</code>）</li>
+<li><code>experiments/bench04_wm_evaluator_audit/run_position_gateP2_confounder_free_ppi.py:115-208</code>（<code>oracle_null_deattenuation</code>, <code>subsample_n_detection_power</code>）、<code>720-835</code></li>
+<li><code>experiments/bench04_wm_evaluator_audit/wm_evalcard/auditor.py</code></li>
+<li><code>experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.tex:65, 120, 126-138, 146-175, 328-331, 446-545</code></li>
+</ul>
+</li>
+<li><strong>具体修法</strong>：<ol>
+<li>在 <code>simulate_oracle_null</code> 与 <code>oracle_null_deattenuation</code> 中显式引入代理侧采样预算参数 <code>n_proxy_trials: Optional[int]</code>：当 <code>n_proxy_trials</code> 有限时（<code>WorldGym</code> $N_u=10$、<code>Ctrl-World</code> $N_u=20$、<code>Gate P2</code> $N_u=128$；<code>WorldArena 2.0</code> 原文未声明则并报 $N_u \in {n, 100}$ 敏感性区间），每次蒙特卡洛同时独立抽样 $\hat{p}_k^{(b)} \sim \mathrm{Bin}(n_k, \tilde{p}<em>k)/n_k$ 与 $\hat{S}<em>k^{(b)} \sim \mathrm{Bin}(N</em>{u,k}, \tilde{p}<em>k)/N</em>{u,k}$ 计算 $\tau_b(\hat{S}^{(b)}, \hat{p}^{(b)})$；并校正 plug-in/EB 二阶估计偏差（如 bootstrap studentization 或精确校准分位数）使有限 $N_u$ 下第一类错误率对齐名义 $2.5%$（可选并报容差零假设 $\tau</em>{\mathrm{true}} \ge 1 - \delta$）。</li>
+<li>在 <code>Gate P2</code> 中用独立盐值 <code>env_tag=&quot;real_target_twin&quot;</code>（物理配置与 <code>real_target_gt</code> 100% 相同，仅外生传感/执行噪声流独立）跑完 <code>24 × 128</code> 试次，作为主文与图 1b 的<strong>实验正对照基线</strong>（同时展示完美孪生代理在 $n \in {10, 20, 40, 128}$ 下的实测误报率曲线）。</li>
+<li>同步更新全文所有受影响的统计数字（如 <code>Gate P2</code> <code>@128 FAIL</code> 从 <code>13/15</code> 更新为校准后的 <code>9/15</code> 及对应的掩盖率/检出率，31 个有效公开面板更新为 <code>10–13/31</code> 并按独立数据集分层汇总）。</li>
+</ol>
+</li>
+<li><strong>验收标准</strong>：<ul>
+<li><code>twin_splithalf.py</code>、<code>finite_Nu_param.py</code> 与 <code>Gate P2</code> <code>real_target_twin</code> 在新检验下的误判率全部 <code>≤ 4.0%</code>（<code>--unit_test</code> 新增 <code>U8</code> 硬断言，不过直接 <code>AssertionError</code>）。</li>
+</ul>
+</li>
+</ul>
+<h4><code>[TASK-P0-2]</code> 纠正 <code>WorldEval</code> 审计靶标错位</h4>
+<ul>
+<li><strong>涉及文件与行号</strong>：<ul>
+<li><code>experiments/bench04_wm_evaluator_audit/data_public/public_proxy_panels.json</code>（<code>worldeval_2505_19017</code> 节）</li>
+<li><code>experiments/bench04_wm_evaluator_audit/run_position_gateP1_unified_audit.py:815-828</code></li>
+<li><code>experiments/bench04_wm_evaluator_audit/manuscript_icml2027_position/main.tex:171, 246, 255-268</code>（Table 2）、<code>470-476</code>（Table 4 #23–28）</li>
+</ul>
+</li>
+<li><strong>具体修法</strong>（二选一或组合）：<ul>
+<li><strong>方案 A（推荐）</strong>：将附录 Table 3 的 6 个 <code>FID</code> 面板从“世界模型主评测器胜负面板池”中移出（主面板池减为 31 面板，或在 <code>WorldEval</code> 论文/公开附录能提取到 <code>Gemini-2.0</code> 主评测器逐策略散点数据时改为审计其主评测器），并将 Table 3 <code>FID</code> 数据单独移入第 3.1 节作为 <strong>Proposition 3.1（无界视频距离指标 <code>-FID</code> 在 6/9 零成功率检查点上的零底相关性膨胀，且与 <code>WorldEval</code> 原文 §4.3 自述局限完全印证）</strong> 的正面教学案例！</li>
+<li><strong>方案 B</strong>：若保留在附录全表中，必须将所有面板 ID 与正文表述明确改名为 <code>WorldEval-FID (secondary cheap metric)</code>，在正文明文引用 <code>WorldEval</code> §4.3（<em>&quot;effectiveness diminishes for intricate tasks like Table Busing&quot;</em>）对该次要指标的自我免责，<strong>严禁在任何位置写 <code>&quot;WorldEval collapses&quot;</code></strong>，并在 Table 2 中区分 <code>WorldEval (Policy2Vec + Gemini-2.0 primary judge, avg r=0.942)</code> 与 <code>WorldEval (Appendix FID pre-filter)</code>。</li>
+</ul>
+</li>
+<li><strong>验收标准</strong>：<ul>
+<li><code>grep -n &quot;WorldEval Task&quot; main.tex</code> 零未限定 <code>-FID</code> 的主系统崩溃指称；<code>data_public/public_proxy_panels.json</code> 新增 <code>extracted_metric_col: &quot;neg_fid&quot;</code> 与 <code>is_authors_primary_method: false</code> 元数据。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3>B. 重要方法学、文献、消融与版面缺陷闭环（<code>P1-1</code> 至 <code>P1-11</code>）</h3>
+<table>
+<thead>
+<tr>
+<th>工单号</th>
+<th>对应缺陷</th>
+<th>精确文件与行号</th>
+<th>具体修法</th>
+<th>验收标准</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>TASK-P1-1</code></td>
+<td>漏引 Viola <code>2611.41627</code> 且查重日志停留在 <code>gateA</code></td>
+<td><code>main.tex:86-112</code>（Scope &amp; Attribution）、<code>references.bib</code>、<code>novelty_audit_log.json</code></td>
+<td>补引 <code>viola2026ninetysix</code>（<code>arXiv:2611.41627</code>），在 Scope 框与 Section 2 明确对比：Viola 假设印刷比例无误差推导最坏几何后悔上界（<code>evalceil</code>），本文解决有限试次 $(n, N_u)$ 与有噪 VLM 评委（$\kappa_J$）下的统计去衰减检验与配对试次 PPI 相变；用 <code>batch_novelty_fetch.py</code> 刷新 <code>novelty_audit_log.json</code> 至 <code>stage=&quot;freeze&quot;</code>（截稿前 14 天再刷 <code>pre_deadline</code>）。</td>
+<td><code>references.bib</code> 与 <code>main.tex</code> 含 <code>2611.41627</code>；<code>novelty_audit_log.json</code> <code>stage</code> 为 <code>freeze</code> 且含语料组合指纹查询。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-2</code></td>
+<td>37 面板伪重复与 <code>&quot;not double counting&quot;</code> 失实表述</td>
+<td><code>main.tex:65, 146-175</code>、<code>run_position_gateP1_unified_audit.py</code></td>
+<td>删除 <code>main.tex:166</code> 的 <code>&quot;not a double-counting artifact&quot;</code>；将主文 headline 改为<strong>按独立真实结果向量（约 10–11 组独立真机实验表）分层汇总</strong>，把 <code>Top-4</code>、<code>Close-34</code>、<code>Pour10/Wipe10</code> 明确归为附录条件子集敏感性分析，不与全量面板直接相加凑总分母，也不跨相关面板套独立假设的 Holm-FWER。</td>
+<td>摘要与 Table 1 首列主指标均以独立真实数据集为单位，子集切片单列于旁。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-3</code></td>
+<td><code>WorldGym</code> 17-task <code>Bin(20)</code> 误称 <code>&quot;exact&quot;</code> 且对 $B$ 自由度/$N_u$ 敏感</td>
+<td><code>main.tex:172, 258</code>（Table 2）、<code>run_position_gateP1_unified_audit.py:768-814</code></td>
+<td>删除 <code>&quot;exact half-step grid&quot;</code> 措辞，说明 <code>{0, 0.5, 1}</code> 单试次三值打分的真实方差介于 Bhatia–Davis 上界 <code>Bin(10)/10</code> 与独立半步下界 <code>Bin(20)/20</code> 之间；并报跨任务池化 $B$（$df=34$）与双样本 $N_u=10$ 下的敏感性结果（<code>Pooled df=34 + N_u=10</code> 下 <code>Bin(10)</code> $p=0.138$ <code>ENV</code>、<code>Bin(20)</code> $p=0.005$ <code>FAIL</code>），在正文与 Table 2 诚实定性为<strong>模型假设敏感的统计边界情形（Boundary / Inconclusive）</strong>，撤回“已证实失败”定性。</td>
+<td><code>main.tex</code> 无 <code>&quot;exact half-step&quot;</code>，Table 2 <code>WorldGym</code> 17-task 标为边界敏感而非单边失败。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-4</code></td>
+<td><code>Gate P2</code> 24 策略共享 CRN 种子/噪声流致独立二项 null 偏宽</td>
+<td><code>run_position_gateP2_confounder_free_ppi.py:151-208, 653</code>、<code>main.tex:328-331</code></td>
+<td>在 <code>Gate P2</code> 子抽样功效分析中改用（或并报）<strong>按列（episode seed 簇）有放回/无放回重抽样的配对经验零分布（Cluster / Paired-Seed Bootstrap Null）</strong>，消除策略间 CRN 正相关（实测种子均值 SD 为独立二项的 <code>1.30x–1.76x</code>）对独立二项 null 的展宽偏差，并在正文披露 CRN 设计。</td>
+<td><code>P2</code> JSON 同时输出独立二项 null 与配对列重抽样 null 下的误报率与检出率。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-5</code></td>
+<td><code>Ctrl-World</code> vs <code>VISER</code> 跨任务 pooling 双标、未说明反推 $n=20$、漏报 <code>IF</code> 列</td>
+<td><code>main.tex:170, 207, 255-268</code>、<code>data_public/public_proxy_panels.json</code></td>
+<td>① 明确区分“单策略跨任务难度相关（<code>VISER</code> $K_{\mathrm{policy}}=1$，零策略对比对）”与“多策略×多任务混池（<code>Ctrl-World</code> $3\times 7=21$，仍混入任务难度方差）”；② 对 <code>Ctrl-World</code> 补算其逐任务 $K=3$ 平均 $\tau$（与 <code>WorldGym</code> 同口径），补报同表 <code>Instruction Following</code> 列（$r=0.968, \text{MMRV}=0$），并注明 $n=20$ 系由 <code>0.05</code> 刻度反推、$\tau$ 系本文自算。</td>
+<td><code>Ctrl-World</code> 同时含 <code>SR</code> 与 <code>IF</code> 两列及逐任务均值，明确标注 <code>n=20 (inferred)</code>。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-6</code></td>
+<td>两条“Certification Laws”包装过度且缺经典 Noise Ceiling 归功</td>
+<td><code>main.tex:86-95, 123-138, 180-228</code>、<code>references.bib</code></td>
+<td>① 将“Two Analytical Certification Laws”降调为“Analytical Diagnostics / Operational Lemmas”，把 <code>Prop 3.1</code>（注明系 point-biserial 无界极限，并补充 $[0,1]$ 有界代理 $S_f=0$ 时的非渐近闭式项）与 <code>Prop 3.2</code>（明确冠名 <code>after Bross 1954; Rogan &amp; Gladen 1978</code>，注明 $n_{\mathrm{eff}}=\kappa_J^2 n$ 为局部替代近似且在 $\mathrm{MDE}&gt;100\text{ pp}$ 时改用精确二项功效或标 <code>Vacuous (&gt;100 pp)</code>）压缩至约半页；② 补引心理测量/计算神经 <strong>Noise Ceiling</strong>（Spearman 1904; Nili et al. 2014; Schrimpf et al. 2018）与计量排序置信集（Mogstad et al. 2024），腾出篇幅强化 Position Track 核心社区行动路线图与反方辩论。</td>
+<td><code>Prop 3.1/3.2</code> 篇幅压缩、无 <code>&gt;100 pp</code> 裸 Wald 数字、已引 Spearman/Nili/Mogstad。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-7</code></td>
+<td>Section 5.2 $s_0$ 可解释方差天花板（3%–17%）未点破，缺无噪 target 与宽场景正向对照</td>
+<td><code>run_position_gateP2_confounder_free_ppi.py:570-630</code>、<code>main.tex:322-365</code></td>
+<td>① 在 Section 5.2 正文直接用紧凑 4 行微表列出 <code>Target</code>（1 步延迟 + 独立传感/执行噪声）与 5 个代理的物理差异（避免将 <code>ExactPhys</code> 误读为零失配）；② 给出 $s_0$ 可重复性上限解释（窄桌面出生框 + 400 步独立执行噪声使 $s_0$ 仅占单试次方差 &lt;17%）；③ 补跑 <strong>无噪 target 消融</strong>（分离“随机执行噪声”与“确定性接触分岔”）以及 <strong>1 组宽初始位姿/多场景协变量正向对照</strong>（展示当场景异质性推高 $\rho_{\mathrm{trial}} &gt; 0.55$ 时 PPI++ 效率跃升至 $&gt;1.5\times$，与 <code>SureSim</code>/<code>SCAPE</code> 形成双向相变闭环）。</td>
+<td>Section 5.2 含代理扰动定义表、无噪消融与 $\rho_{\mathrm{trial}}&gt;0.5$ 正向相变点。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-8</code></td>
+<td><code>Gate P2</code> 附录 Table 5 <code>Top-12</code> 固定按 <code>NaiveSim</code> 选取且零披露</td>
+<td><code>run_position_gateP2_confounder_free_ppi.py:804-805</code>、<code>main.tex:518-545</code></td>
+<td>将主 <code>Top-12</code> 指标改为按真实目标环境 <code>real_target_gt</code> 的前 12 名竞争策略计算（并可在括号或补充列并报各代理自身预测 Top-12），在表注中明确写明选择基准。</td>
+<td><code>P2</code> 代码与 Table 5 显式使用并说明 <code>real_target_gt</code> Top-12。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-9</code></td>
+<td>小 $K$（$K=3,4$）Louis-EB 方差估计不稳定及 $B=0$ 返回 <code>UNCOMPUTABLE</code> 静默丢分母</td>
+<td><code>run_position_gateP1_unified_audit.py:200-248</code>、<code>run_position_gateP2_confounder_free_ppi.py:104-195</code>、<code>main.tex:425-442</code></td>
+<td>① 明文规定当 $s_{\hat{p}}^2 \le \bar{v} \Rightarrow B=0$（观测方差完全落入二项抽样噪声内）时，确定性归入 <code>ATTENUATION_CONSISTENT (Underpowered)</code>，禁止返回 <code>UNCOMPUTABLE</code> 并从 <code>valid_reps</code> 分母剔除（消除 <code>Can@n=10</code> <code>198/200</code> 偏置）；② 对 $K \le 4$ 面板同时对 $B$ 做不确定性传播或规定以连续 Jeffreys / 跨任务池化 $B$ 为主。</td>
+<td><code>valid_reps == 200/200</code> 全满，Appendix A.3 写明 $B=0$ 确定性回退规则。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-10</code></td>
+<td>图 3a 图例遮挡数据点 + 全文 10+ 处 <code>× –0.88×</code> 负号粘连 + 图 1b/4b 压线</td>
+<td><code>manuscript_icml2027_position/build_figures.py:126, 286, 342</code>、<code>main.tex:317, 335, 559-561, 589</code></td>
+<td>① <code>build_figures.py</code>：将 Fig 3a 图例移至坐标轴上方框外 <code>bbox_to_anchor=(0.5, 1.15)</code> 或下扩 <code>ylim</code>，彻底露出 <code>SimplerEnv VM</code> 在 $\tau=0.000$ 与 $+0.333$ 的两个绿点；微调 Fig 1b 注释框与 Fig 4b 图例避开折线与基准虚线，并统一 Fig 4b 图注范围与所画曲线；② <code>main.tex</code>：全局将 <code>$A\times\text{--}B\times$</code> 替换为 <code>$A{\times}\text{--}B{\times}$</code>（消除 <code>0.41 × –0.88×</code> 负号错觉）。</td>
+<td>150-DPI 渲染目检 0 图例遮点、0 压线、<code>main.tex</code> 零裸 <code>\times\text{--}</code>。</td>
+</tr>
+<tr>
+<td><code>TASK-P1-11</code></td>
+<td>跨平台 CRLF/LF 哈希不一致、<code>audit_preflight.py</code> 误报与 <code>verify_manuscript_numbers.py</code> 未扫表格</td>
+<td><code>scripts/audit_preflight.py</code>、<code>scripts/lint_repo_hygiene.py</code>、<code>verify_manuscript_numbers.py</code></td>
+<td><strong>前两项仓库工具已在本 PR #5 直接修复落地</strong>；返工重封版时统一用 <code>git cat-file blob HEAD:&lt;path&gt; | sha256sum</code>（LF）记录哈希，并将 <code>scan_tables.py</code> 的全表逐单元格比对逻辑并入 <code>verify_manuscript_numbers.py</code>。</td>
+<td>Windows 与 Linux 双平台跑 <code>audit_preflight.py</code> 与 <code>lint_repo_hygiene.py</code> 均 <code>0 ERROR</code>。</td>
+</tr>
+</tbody></table>
+<hr>
+<h3>C. 轻微抛光项清单（<code>P2-1</code> 至 <code>P2-8</code> —— 随完稿一并顺手清零）</h3>
+<ol>
+<li><strong><code>[TASK-P2-1]</code></strong> <code>main.tex:359</code>（Table 3）：<code>Lift | ActPert</code> 的 <code>.35/.61</code> 修正为 <code>.35/.60</code>（原始 $r=0.6046$，避免从附录 <code>.605</code> 二次舍入），并将第 5 列混合“掩盖率 / 误警率”拆开或统一为同一方向（如统一报 <code>Det@10</code> 检出/误报率）。</li>
+<li><strong><code>[TASK-P2-2]</code></strong> <code>manuscript_icml2027_position/icml2027.sty:161</code>：关注 ICML 2027 官方宏包发布（当前占位文件第 161 行仍含 <code>Seoul, South Korea. PMLR 306</code> 2026 地点字符串，盲审模式虽不印出，正式提交前须替换为官方 <code>icml2027.sty</code>）。</li>
+<li><strong><code>[TASK-P2-3]</code></strong> <code>references.bib</code>：将 <code>anon2026reliabilityfloor</code>（<code>J2Yg9vJcYb</code>）更新为实名发表版 <strong>Tautik Agrahari &amp; Jeff Joji (TMLR 2026)</strong>；更新 <code>zhu2024irasim</code> 为新版标题 <em>IRASim...</em>；核实 <code>badithela2026suresim</code> 会议状态；补齐 <code>oh2026position</code> 的 <code>arXiv:2605.17273</code> 链接；将 <code>fan2026woweval</code> 标题还原为精确原名 <em>Wow, wo, val!...</em>。</li>
+<li><strong><code>[TASK-P2-4]</code></strong> <code>main.tex</code> &amp; <code>Gate P2</code>：将 <code>ExactPhys</code> 更名为 <code>NoiselessZeroDelaySim</code>（或 <code>NominalPhys</code>），避免读者误以为它与含 1 步延迟和噪声的 <code>real_target_gt</code> 具有完全相同的马尔可夫转移核。</li>
+<li><strong><code>[TASK-P2-5]</code></strong> <code>main.tex:255-268</code>（Table 2）：明确说明 9 个被审系统中哪些具备逐策略公开散点进入了 Check 1 定量面板检验、哪些因原论文未开源逐策略表仅作协议/结构审计。</li>
+<li><strong><code>[TASK-P2-6]</code></strong> <code>main.tex:373</code>：为 Check 1 中的经验退化阈值 $q_{0.025} &lt; 0.45$ 补充统计功效含义说明（或直接用检验对目标效应量 $\Delta\tau$ 的统计功效 $&lt; 80%$ 替代硬编码常数 <code>0.45</code>）。</li>
+<li><strong><code>[TASK-P2-7]</code></strong> <code>build_figures.py</code>（Fig 1a）&amp; <code>main.tex:395</code>：① Fig 1a 横轴为 4 个离散先验类别，去掉误导连续趋势的折线改为分组柱状/点图；② 微调正文间距 5–10 行或加 <code>\newpage</code>，避免 <code>Impact Statement</code> 在第 8 页底部仅留 4 行跨页断段；③ 将 <code>fig3_*.pdf</code> 与 <code>fig4_*.pdf</code> 的文件名和正文图号对齐，清理 <code>figures/fig1_five_stage_cascade.*</code> 与 <code>results/gateA_wm_audit.json</code> 等废弃历史文件。</li>
+<li><strong><code>[TASK-P2-8]</code></strong> <code>run_position_gateP2_confounder_free_ppi.py</code>：将 <code>--unit_test</code> 打印横幅 <code>Running U1-U5</code> 更正为 <code>Running U1-U6</code>。</li>
+</ol>
+</article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md">固定版本原文 ↗</a></p></details>
+<details ><summary>历史记录　/　返工审计</summary><article><h1><code>BENCH-04</code>（ICML 2027 Position）返工后双路独立双盲法医红队 A/B 审计归档</h1>
+<ul>
+<li><strong>审计日期</strong>：<code>2026-12-15</code></li>
+<li><strong>红队模式</strong>：2 路无共享上下文独立双盲 <code>Model=&quot;inherit&quot;</code> 法医审稿人，仅投喂 <code>main.tex</code>、<code>main.pdf</code>、实验/绘图源码、<code>results/*.json</code>、<code>data_public/*.json</code> 及官方一手 arXiv <code>.tex</code> 源码，严禁投喂任何作者自评/摘要。</li>
+<li><strong>初审结论</strong>：红队 A <code>NO_GO</code>（P0=1, P1=6, P2=8）；红队 B <code>NO_GO</code>（P0=2, P1=6, P2=3）。所有缺陷均为纯 CPU 统计口径、一手构念归组与文本/版面问题，零 GPU 重跑即可 100% 闭环修复。</li>
+</ul>
+<hr>
+<h2>红队 A 摘要（统计、代码、数据对账与排版）</h2>
+<ul>
+<li><strong>P0-1</strong>：<code>simulate_oracle_null</code> 内层 <code>b_in=300</code> 未加 <code>(1+cnt)/(B+1)</code> 平滑导致 Plug-in 先验 10/32 面板出现零原子不可拒绝 bug（<code>obs_tau=-1.0</code> 仍判 <code>ENV</code>），且线性插值 <code>q025_cal</code> 与离散 <code>p_cal &lt;= alpha</code> 不完全等价（导致 Table 4 Row #30 / #16 出现 <code>tau_obs vs CI</code> 矛盾）。</li>
+<li><strong>P1-1</strong>：<code>Wide-Lift</code> 正向相变对照组正文遗漏披露同步降低 3× 外生噪声（<code>obs=0.002, act=0.008</code>）。</li>
+<li><strong>P1-2</strong>：<code>WorldGym</code> 17-task <code>df=2 Bin(20)</code> 硬编码传入 <code>n=10</code> 而非 <code>n_eff=20</code>（L1108 / L368）。</li>
+<li><strong>P1-3</strong>：<code>WorldArena 2.0</code> 正文误写 <code>$B \approx 0$</code>（实测 <code>0.338–0.625</code>）、敏感性带翻转描述不准及 <code>b_cal=200</code> 导致 Holm 地板偏粗。</li>
+<li><strong>P1-4</strong>：Gate P2 <code>oracle_null_deattenuation</code> 在 <code>p_raw &gt; 0.20</code> 时跳过 prepivoting 却仍标 <code>prepivoted: True</code>。</li>
+<li><strong>P1-5</strong>：正文孪生 Type-I 写 <code>0.0%–3.7%</code> 与自家 U8 <code>4.0%</code> 冲突；Can <code>RealTwin</code> <code>rho_twin</code> 正文写 <code>0.184</code>（二次舍入，一次舍入应 <code>0.183</code>）；24 策略网格描述应区分 <code>w=128</code>（无 dropout/强 wd）与 4 个 <code>w=256</code> 正则化模型。</li>
+<li><strong>P1-6</strong>：<code>VideoPhy-2</code> (<code>0.26</code> 仅限 prior baselines，自训 <code>AutoEval=0.37</code>) 与 <code>WorldPhy</code> (<code>0/7 baseline evaluators</code> 而非 <code>generators</code>) 表述微调。</li>
+<li><strong>P2-1..8</strong>：Table 2 末行微碰、Eq (2) 编号掉行、Fig 2b 橙框压 10 pp 线、Fig 2/3b 引理号统一 <code>Lemma 3.1/3.2</code>、<code>\times/</code> 改 <code>{\times}/</code>、Appendix A.3 参数精确对齐、清理 <code>Ctrl-World</code> 硬编码旧摘要、<code>verify_manuscript_numbers.py</code> 补全 4 先验 + 散文数字 + <code>tau_obs &lt; ci_lo &lt;-&gt; FAIL</code> 充要断言。</li>
+</ul>
+<h2>红队 B 摘要（外部一手 <code>.tex</code> 溯源、文献划界与 Position 定位）</h2>
+<ul>
+<li><strong>一手数值核对</strong>：SimplerEnv、WorldEval、WorldGym、Ctrl-World、WorldArena 2.0、dWorldEval 全部 <strong>100% 逐位无错抄</strong>；86/86 条 BibTeX 零幽灵零未引。</li>
+<li><strong>P0-1 (G39)</strong>：<code>Ctrl-World</code> 的 IF 与 SR 系同一批 20 条真机轨迹的嵌套标注（$\mathrm{SR}\le\mathrm{IF}$），不得拆作 $M_{\mathrm{ind}}$ 中 2 个独立真机结果表，须合并为 1 个独立单元（SR 为主、IF 为同单元伴随列）。</li>
+<li><strong>P0-2 (G38)</strong>：<code>WorldArena 2.0</code> <code>tab:engine_planner</code> 排的是 6 个世界模型在跨任务/跨机器人平台上的描述性能力（原作者 L755 明文免责），非同任务策略评测代理，须移出 Check 1 定量代理策略主池；诚实以真正提供逐策略真机-代理成对表的 **3 套系统（$M_{\mathrm{ind}}=7$ 独立真机任务表，24 面板）**为主分母，并将“公开成对表匮乏”升格为强 Position 论据。</li>
+<li><strong>P1-1</strong>：<code>WorldArena 2.0</code> WM-RL 锚点复制应准确表述为 <code>across reward-design pairs</code>，并注明原作者已在 <code>tab:wm_only_correlations</code> 主动排除复制锚点作为主比较。</li>
+<li><strong>P1-2</strong>：同红队 A P1-1（<code>Wide-Lift</code> 双因素披露）。</li>
+<li><strong>P1-3</strong>：<code>dWorldEval</code> Appendix A.2 L58 已注明统一 <code>n=20 sim / 30 real</code>，修正 Table 2 措辞。</li>
+<li><strong>P1-5</strong>：正文写明 SimplerEnv $K \ge 4$ 纳入标准（解释单列排除 WidowX Bridge $K=3$），附录披露 <code>RT-1 (Begin)</code> 在 Drawer 的 2-trial 安全截断与 VA 7–9 变体多倍放大。</li>
+<li><strong>P1-6</strong>：补强单调偏移代理（monotone-but-biased proxy）讨论，并深化与 <code>Viola (arXiv:2611.41627)</code> 的互补对比。</li>
+<li><strong>P2-1..3</strong>：<code>novelty_audit_log.json</code> 中 <code>2603.08546</code> 改 <code>cited: false</code>；<code>references.bib</code> 更新 <code>guo2025ctrlworld</code> (ICLR 2026) 与 <code>angelopoulos2024ppipp</code> (ICML 2024)；<code>public_proxy_panels.json</code> 修正 <code>WorldArena 2.0</code> 表行号为 <code>main.tex:L420-450</code>。</li>
+</ul>
+<hr>
+<h2>复检闭环裁决（2026-12-15 13:24）</h2>
+<p>两路无共享上下文独立双盲红队均已完成源码、JSON、单元测试、独立小样本压测及编译后 <code>main.pdf</code>（17 页、正文 7.98 页）逐页复检：</p>
+<table>
+<thead>
+<tr>
+<th>独立红队</th>
+<th>复检裁决</th>
+<th>残余缺陷计数</th>
+<th>关键实测验证摘要</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>红队 A</strong> (<code>cfe5f71a</code>)</td>
+<td><strong><code>GO</code></strong></td>
+<td><code>P0=0 / P1=0 / P2=0</code></td>
+<td><code>gateP1 --unit_test</code> 9/9 PASS（U8 孪生 Type-I=<code>3.7%&lt;=4.0%</code>，U9 PASS）；<code>gateP2 --unit_test</code> 7/7 PASS（U7 分半孪生=<code>1.0%</code>）；遍历 P1 96 格 + FID 24 格 + P2 42 格 = 162 格 <strong>0 例 IFF 违例</strong>；<code>obs_tau=-1.0</code> 8/8 100% 拒绝；独立小样本压测 <code>K=6,n=27 -&gt; 0.4%</code>、<code>K=6,n=10 -&gt; 1.6%</code>、<code>K=24,n=10 -&gt; 1.5%</code>；<code>verify_manuscript_numbers.py</code> 551 格 0 DIFF；<code>0 Overfull \hbox</code>；正文严控 Page 8 底部、Impact Statement 居 Page 9 左栏顶。</td>
+</tr>
+<tr>
+<td><strong>红队 B</strong> (<code>65a3f770</code>)</td>
+<td><strong><code>GO</code></strong></td>
+<td><code>P0=0 / P1=0 / P2=0</code></td>
+<td><code>Ctrl-World</code> SR/IF 合并为单独立单元（G39）；跨平台 <code>WorldArena 2.0</code> 移出 Check 1 主池（G38），新主池为 <strong>3/9 系统、24 面板（12 主+12 切片）、$M_{\mathrm{ind}}=7$</strong>（5/7 主 $N_u$ 拒绝，3/7 保守 $N_u=n$ 拒绝，表内 Bonferroni+7 表 Holm 最强 <code>p=0.0559</code>）；旧口径全文正则扫描 0 残留；86 条 BibTeX 0 幽灵 0 未引。</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>P-Accept v3.0 同赛道离线盲审（最终 18 页成稿复测，<code>STANDARD PROTOCOL VERIFIED</code>）</strong>：沿用经 arXiv 核验下载的 10 篇正式录用 <code>ICML 2026 Position Paper Track</code> 全文 PDF（13–20 页），对含新增 Table 5（$H_{0,\mathrm{rank}}$）与 Appendix E / Table 10（Mogstad 2024 同时排名置信集）的最终 18 页 <code>main.pdf</code> 执行全流程零泄漏隔离盲审（<code>K=10, M=3</code>, 全内页视觉脱敏 + 独立维度分叉 + <code>#2/#5/#8</code> 双向正反辩论），产出 <code>experiments/bench04_wm_evaluator_audit/p_accept_icml2027_position/p_accept_icml2027_zh.pdf</code>：<strong><code>Strong Accept</code></strong>（由补表前 <code>Accept</code> 升档）· 标称 $P(\text{Accept})=93.7%$（90% CI <code>[81.7%, 98.4%]</code>，G40 低相似度 <code>mean_sim=0.136</code> 折算约 <code>79%–84%</code>）· $P_{\text{1-shot}}=76.4%$（折算约 <code>61%–66%</code>）· 六维均 <code>100.0%</code> 同行百分位（均值排名 <code>1.00/11</code>, $\sigma_{\mathrm{perm}}=0.000$）· <code>#2/#5/#8</code> 双向对决 <strong><code>3/3</code> 全胜</strong>（100% 换位一致，均优势 <code>+2.17 / 3</code>）。</li>
+</ul>
+<hr>
+<h2>增量增补项法医复核裁决（2026-12-15 11:27，0-GPU 补齐 Top-1 / Top-2）</h2>
+<p>按用户指示补齐 <strong>① 24 面板单调保序零假设敏感性检验 $H_{0,\mathrm{rank}}$ + PAVA 拟合（<code>U10</code> / Table 5）</strong> 与 <strong>② Check 3 Mogstad et al. (2024) 95% 同时排名置信集实算（<code>U11</code> / Appendix E / Table 10）</strong> 后，由红队 A（<code>cfe5f71a</code>）完成独立代码、统计压测、全表对账与 18 页成稿逐页目检：</p>
+<table>
+<thead>
+<tr>
+<th>独立红队</th>
+<th>增量复核裁决</th>
+<th>残余缺陷计数</th>
+<th>关键实测验证摘要</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>红队 A</strong> (<code>cfe5f71a</code>)</td>
+<td><strong><code>GO</code></strong></td>
+<td><code>P0=0 / P1=0 / P2=0</code></td>
+<td>① <strong>$H_{0,\mathrm{rank}}$ 零窥探与压测</strong>：<code>_rank_align_marginal</code> 对 <code>s_obs</code> 做 20 次随机置换输出逐位一致（<code>atol=1e-15</code>）；PAVA 满足单调与逐块 KKT 均值条件；<code>U10</code> 良性压缩 $g(p)=0.30+0.40p$ 误拒率由 <code>60.0%</code> 压至 <strong><code>0.5% &lt;= 4.0%</code></strong>，独立非线性压测 $g(p)=0.25+0.5\sqrt{p}$ 为 <strong><code>0.7%</code></strong>；24/24 面板原始浮点与 Table 5 三位小数 <strong>0 例 IFF 违例</strong>（<code>3/7</code> 独立表 / <code>4/12</code> 主面板 / <code>8/24</code> 全表保持拒绝）。&lt;br&gt;② <strong>Mogstad (2024) 覆盖率压测</strong>：<code>U11</code> <strong><code>100.0% &gt;= 93.0%</code></strong>；独立边界压测近距 <code>99.3%</code>、小样本 <code>100.0%</code>、全相等边界 <code>92.7%</code>；Table 10 全格与 JSON 100% 一致。&lt;br&gt;③ <strong>零回归与版面</strong>：<code>gateP1 --unit_test</code> <strong>11/11 PASS（U1–U11）</strong>；<code>verify_manuscript_numbers.py</code> <strong>791 格 0 DIFF</strong>；<code>audit_preflight.py --strict</code> <strong>0 ERROR</strong>；<code>main.log</code> <strong>0 Overfull <code>\hbox</code>、0 Undefined</strong>；18 页 <code>main.pdf</code> 实拍确认正文严格止于第 8 页底部（$\le 8.00$ 页），第 9 页左栏顶部为 <code>Impact Statement</code>，Table 5（p15）与 Table 10（p18）无溢出压线。</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>台账与封版状态</strong>：当前台账严格保持 <code>L3_REWORK</code>（严禁自封 <code>L5_SEALED</code>），等待用户最终复审拍板是否封版/提交。</li>
+</ul>
+</article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-15_bench04_rework_redteam_AB.md">固定版本原文 ↗</a></p></details>
+<details ><summary>历史记录　/　双路初审</summary><article><h1>BENCH-01 ⊕ BENCH-04 ICML 2027 Position 稿 · 双路独立审计合并报告（2026-12-14）</h1>
+<ul>
+<li><strong>审计对象</strong>：<code>experiments/bench04_wm_evaluator_audit/</code>，封版提交为 <code>65bb5f2</code> / <code>fed3078</code>。两路审计都基于 <code>main@26b100d</code> 只读进行，该目录在此之后没有变动。</li>
+<li><strong>审计方式</strong>：两路审计互不共享上下文（审计 A 在 <code>LAPTOP-4477N05S</code>，审计 B 在 <code>g1</code> / <code>autodl-ql-2</code>）。两路都在各自完成第 1–4 步之后，才打开 <code>redteam_audit_signoff.md</code> 与 <code>p_accept_review/</code>。两路成稿后通过书面往来逐条对齐，分歧均已经实跑复核后达成一致。</li>
+<li><strong>复现脚本与原始输出</strong>：<a href="https://github.com/QLL-CCDD/auto-research/tree/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_audit_sims/"><code>2026-12-14_bench04_audit_sims/</code></a>（共 11 个 0-GPU 复现脚本、图 3a 图例遮挡截图，以及 <code>outputs/</code> 下全部 12 份完整原始 <code>.txt</code> 输出）。</li>
+<li><strong>两路完整原始记录与往来对账</strong>：<a href="https://github.com/QLL-CCDD/auto-research/tree/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_dual_audit_trail/"><code>2026-12-14_bench04_dual_audit_trail/</code></a>（含审计 A/B 各自首轮盲审报告与评分原文、执行与误判复盘日志、74 篇引文核验与 37 面板双样本重算可行性评估、4 篇被审/近邻论文官方 arXiv <code>.tex</code> 逐行引文核验、5 封跨机对账信件原文、管线漏洞根因与 <code>G37–G41</code> 设计说明）。</li>
+<li><strong>返工分派任务单与止损节点</strong>：<a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_rework_tasklist_and_stoploss.md"><code>2026-12-14_bench04_rework_tasklist_and_stoploss.md</code></a>（精确到文件与行号的 21 项修改工单 + <code>12-21</code> / <code>01-08</code> 两道硬止损线）。</li>
+</ul>
+<h2>1. 合并裁决</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>法医门禁</td>
+<td><strong>NO_GO</strong>（当前封版稿不宜直接投稿）</td>
+</tr>
+<tr>
+<td>ICML 2027 Position 档位</td>
+<td><strong>Borderline Reject</strong></td>
+</tr>
+<tr>
+<td>当前单次投稿录用概率</td>
+<td><strong>约 20–35%</strong>。审计 A 估 20–30%，审计 B 修正后估 25–35%。</td>
+</tr>
+<tr>
+<td>截稿（2027-01-22）前闭环 2 项 P0 与 Top-3 后</td>
+<td><strong>约 40–55%（Borderline Accept）</strong></td>
+</tr>
+<tr>
+<td>缺陷计数</td>
+<td><strong>P0 = 2 / P1 = 11 / P2 = 8</strong></td>
+</tr>
+</tbody></table>
+<p><strong>最大拒稿风险</strong>：全文 headline 数字（19/37、13/15、n=10 时 75.9% 被掩盖）都建立在 forward oracle null 上。但这个检验在代理本身也是有限次 rollout 估计的现实条件下，第一类错误率失控，而论文一个正对照都没有做。审稿人只要跑一次“孪生代理”实验，就会触发一票否决。</p>
+<p><strong>做得扎实的部分（两路一致）</strong>：</p>
+<ul>
+<li>数据与代码真值高度一致。我们逐位比对了 Table 1、Table 3–6 与 JSON，共 630+ 个数，零偏差（仅一处舍入，见 P2-1）。</li>
+<li>Gate P1 全量重跑后与交付 JSON 逐字节一致。</li>
+<li>原红队修复的 3 个 P0（单侧与双侧口径混写、τ@128 对 null@10 错配、RNG 未加盐）复核确认已修好。</li>
+<li>74 条参考文献经联网核验，零幻觉、零僵尸。</li>
+<li>署名边界写得诚实，正面反例保留得比较充分。</li>
+</ul>
+<h2>2. 真值与复现核验</h2>
+<table>
+<thead>
+<tr>
+<th>核验项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>run_position_gateP1_unified_audit.py --unit_test</code></td>
+<td>PASS，7/7</td>
+</tr>
+<tr>
+<td><code>run_position_gateP2_confounder_free_ppi.py --unit_test</code></td>
+<td>PASS，6/6（横幅写 U1–U5，实际跑了 U6）</td>
+</tr>
+<tr>
+<td><code>verify_manuscript_numbers.py</code></td>
+<td>PASS，21/21。但它只做子串匹配，没有覆盖任何一张表。</td>
+</tr>
+<tr>
+<td><code>scripts/audit_preflight.py</code></td>
+<td>Linux（g1）上 0 ERROR；Windows 上 <strong>1 ERROR</strong>（G13 找不到 Impact Statement）。根因见 P1-11。</td>
+</tr>
+<tr>
+<td><code>main.pdf</code> SHA-256</td>
+<td>与声明值 <code>191c5089…</code> 一致</td>
+</tr>
+<tr>
+<td><code>main.tex</code> / P1 JSON SHA-256</td>
+<td>声明值 <code>b0b9740b…</code> / <code>775cbd9b…</code> 只在 CRLF 检出下成立。git blob（LF）的值是 <code>19ed0035…</code> / <code>a2d5a203…</code>，所以 Linux 上 <code>lint_repo_hygiene.py</code> Check 1 会失败。</td>
+</tr>
+<tr>
+<td>P2 JSON SHA-256</td>
+<td>声明值 <code>fbdddcc8…</code> 只与 git blob（LF）一致。三个文件的哈希口径不统一。</td>
+</tr>
+<tr>
+<td>P2 代码</td>
+<td>以下各项均确认属实：env-salted RNG（P2:210-213）、匹配 n 的无放回子抽样（P2:151-207）、<code>allow_tf32=False</code>（P2:540-542）、不使用 RoboDojo。</td>
+</tr>
+<tr>
+<td>页数</td>
+<td>正文在第 8 页右栏结束，Impact Statement 位于第 8 页末，References 从第 9 页开始，合规。</td>
+</tr>
+</tbody></table>
+<h2>3. P0（阻断投稿）</h2>
+<h3>P0-1　核心检验忽略有限代理方差（N_u→∞）且没有正对照，第一类错误率失控</h3>
+<p><strong>位置</strong>：<code>main.tex</code> L65、L120、L126–129、L328–329；<code>run_position_gateP1_unified_audit.py:224-281</code>；<code>run_position_gateP2_confounder_free_ppi.py:115-149, 819</code>。</p>
+<p><code>simulate_oracle_null</code> 只对真实端抽 Bin(n, p̃)，把代理分数当成无噪声的真值。论文仅在 L120 一笔带过（“would further attenuate τ”），没有意识到这个方向恰好让 “genuine failure” 的判定反保守。</p>
+<p><strong>实证一：孪生正对照</strong>（<code>twin_splithalf.py</code>）</p>
+<p>把 target 自身 128 列随机切成两半，一半当“代理”、一半当“真实”，得到一个在分布上完美的代理，再直接调用论文的 Louis-EB null。被判为 GENUINE_PROXY_FAILURE 的比例（名义值 2.5%）：</p>
+<table>
+<thead>
+<tr>
+<th>任务</th>
+<th>n=64</th>
+<th>n=10</th>
+<th>n=20</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Square</td>
+<td>28.5%</td>
+<td>37.5%</td>
+<td>42.0%</td>
+</tr>
+<tr>
+<td>Can</td>
+<td>22.5%</td>
+<td>33.0%</td>
+<td>29.5%</td>
+</tr>
+<tr>
+<td>Lift</td>
+<td>37.0%</td>
+<td>15.0%</td>
+<td>28.5%</td>
+</tr>
+</tbody></table>
+<p><strong>实证二：与 Det@n 同设计的孪生对照</strong>（<code>twin_detn_matched.py</code>）</p>
+<p>代理取其余 128−n 列的均值。孪生的误报率如下：</p>
+<table>
+<thead>
+<tr>
+<th>任务</th>
+<th>n=10</th>
+<th>n=20</th>
+<th>n=40</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Square</td>
+<td>8.0%</td>
+<td>7.0%</td>
+<td>11.0%</td>
+</tr>
+<tr>
+<td>Can</td>
+<td>7.5%</td>
+<td>6.0%</td>
+<td>11.0%</td>
+</tr>
+<tr>
+<td>Lift</td>
+<td>1.5%</td>
+<td>12.0%</td>
+<td>23.5%</td>
+</tr>
+</tbody></table>
+<p>论文中以下三格被判 FAIL，但检出率与完美孪生不可区分：</p>
+<table>
+<thead>
+<tr>
+<th>格子</th>
+<th>论文 Det@10/20/40</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Square ActPert</td>
+<td>7.5 / 11.5 / 15.5</td>
+</tr>
+<tr>
+<td>Can ObsPert</td>
+<td>8.1 / 11.5 / 8.5</td>
+</tr>
+<tr>
+<td>Can Obs+Act</td>
+<td>7.6 / 14.0 / 12.5</td>
+</tr>
+</tbody></table>
+<p>注意：n=40 时孪生的代理样本缩到 88，还叠加了互斥切分带来的有限总体负相关，所以 n=40 一列的数值偏高。</p>
+<p><strong>实证三：参数模拟</strong>（<code>finite_Nu_param.py</code>，完美代理 + 有限 N_u）</p>
+<table>
+<thead>
+<tr>
+<th>面板</th>
+<th>N_u=∞</th>
+<th>N_u=10n</th>
+<th>N_u=3n</th>
+<th>N_u=n</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>WorldGym pooled-51</td>
+<td>7.0%</td>
+<td>32.3%</td>
+<td>51.7%</td>
+<td><strong>83.3%</strong></td>
+</tr>
+<tr>
+<td>Ctrl-World pooled-21</td>
+<td>3.7%</td>
+<td>10.0%</td>
+<td>18.3%</td>
+<td><strong>44.7%</strong></td>
+</tr>
+<tr>
+<td>SimplerEnv Pick Coke Full-6</td>
+<td>2.3%</td>
+<td>3.0%</td>
+<td>3.3%</td>
+<td>10.3%</td>
+</tr>
+</tbody></table>
+<ul>
+<li>审计 B 读了原文 <code>.tex</code>，确认实际就是 N_u = n_real：<ul>
+<li>WorldGym（<code>2506.00613/experiment.tex:49</code>）：“simulate each of the 10 real-world trials by using the original initial frame”，即 N_u = 10。</li>
+<li>Ctrl-World（<code>2510.10125/sec/3Exp.tex:169</code>）：“initialize real-world and world model rollouts with the same initial observations”，即 1:1 配对。</li>
+</ul>
+</li>
+<li>WorldGym 一行在 N_u=∞ 时仍有 7.0%，说明 plug-in 式的 Louis 先验本身也会让检验偏离名义水平。</li>
+</ul>
+<p><strong>实证四：按 Gate P2 实际代理预算（N_u=128）做双样本重算</strong>（<code>two_sample_reaudit.py</code>，由审计 B 编写，审计 A 本机复跑一致）</p>
+<p>在 n=128 下判为 FAIL 的格子从 <strong>13/15 降到 9/15</strong>。翻转为 ENV 的 4 格是：Square ActPert、Can ObsPert、Can Obs+Act、Lift ObsPert。Lift Obs+Act 的 τ=0.714，阈值为 0.715，处在边界上。</p>
+<p>这个重算没有建模代理与 target 共用初始 seed 的 CRN 配对。但论文实测的 ρ_trial ≤ 0.175，配对带来的帮助很小，不影响结论方向。</p>
+<p><strong>后果</strong>：19/37、13/15、24.1%/75.9% 在重新校准之前都不可解读。</p>
+<h3>P0-2　WorldEval 面板审计的对象错位</h3>
+<p><strong>位置</strong>：<code>run_position_gateP1_unified_audit.py:819-823</code>；<code>main.tex</code> L171、L246，Table 4 #23–28。</p>
+<ul>
+<li>代码取的 <code>neg_fid</code> 来自 WorldEval 附录的 checkpoint 对比表（<code>2505.19017/appendix.tex:15-44</code>），是 FID。</li>
+<li>WorldEval 的主评测器是 “Policy2Vec + Gemini-2.0 成功判定器”，主表 avg r = 0.942。</li>
+<li>原文第 4.3 节（<code>neurips_2025.tex:335</code>）已经明文声明 FID 只是“cheap metric … for simpler tasks”，并说它在 Table Busing 这类复杂任务上效果明显下降。</li>
+<li>原表的 “Succ.” 确认是 40-trial 真实成功率：所有值都是 1/40 的整数倍，<code>appendix.tex:13</code> 写的是 “FID exhibits a strong correlation with real-world task success rates”。</li>
+<li>本稿却把结果写成 “WorldEval Task A collapses to τ=0.000 … 80 pp regret”，并在 Table 2 中列为 WorldEval 已证实的失败模式。如果审稿人恰好是 WorldEval 的作者，可以直接一票否决。</li>
+</ul>
+<h2>4. P1（强烈建议修改）</h2>
+<ol>
+<li><strong>撞车与查重</strong>：漏引 arXiv 2611.41627（Viola，“Ninety-Six Percent Correct…”，2026-11-30；早期版本投 ICLR 2027 后撤回，OpenReview <code>jfCJOU1Jly</code>）。它用同一批 WorldGym、SIMPLER、Ctrl-World、WorldEval 表论证“相关系数不能保证 regret”。它的技术与本稿不重叠（没有二项 null、Youden-J、PPI gate），但主张与选表高度重叠，必须引用并划界。另外建议核查 OpenReview 上的 <code>aI4Dxf0xSG</code>、<code>qleevFDXIh</code> 和 arXiv 2610.33565。<code>novelty_audit_log.json</code> 的 stage 仍是 <code>gateA</code>（2026-12-13），需要在 2027-01-08 之后刷新为 <code>pre_deadline</code>。</li>
+<li><strong>伪重复</strong>：37 个面板只对应约 12 组独立真实向量。SimplerEnv 的 VA/VM、Full-6/Top-4 共用 5 组真实数据，WorldArena2 共用 2–4 组。因此 51.4% 这类占比不能作流行率解读。L166 “confirming the split is not a double-counting artifact” 的说法不成立，应按独立数据集分层报告。</li>
+<li><strong>WorldGym 17-task 属于边界情形</strong>：<ul>
+<li>Bin(20)/20 被称为 “exact half-step grid”（L172，P1:813），这是错的。WorldGym 单试次的打分是 {0, 0.5, 1}（<code>2506.00613/appendix.tex:88-99</code>），Bin(20)/20 等价于假设同一试次的两个半分相互独立，是最反保守的模型。</li>
+<li>这个结论同时对三件事敏感：B 的估计自由度（逐任务 df=2 时 p=0.041，判 ENV；跨任务池化 df=34 时 p=0.0123，判 FAIL），半分网格的假设，以及有限 N_u=10。</li>
+<li>所以 Table 2（L247）把它列为“已证实失败”不成立，应改写为“统计上不可区分的边界情形”。</li>
+</ul>
+</li>
+<li><strong>CRN 共享噪声导致 null 被错设</strong>：P2:653 让 24 个策略对同一 seed 共用同一噪声流。实测跨种子难度的标准差是独立二项期望的 1.30–1.76 倍。null 按策略间独立来算，因而偏宽，掩盖率被高估。这一点与 P0-1 方向相反，两者叠加使掩盖率的量级无法解读，必须用正对照与负对照一起校准。</li>
+<li><strong>Ctrl-World 的标准前后不一</strong>：<ul>
+<li>Ctrl-World 的跨任务 pooled-21 被当作旗舰正例（L170），而 VISER 的跨任务 pooling 却受到批评（L207、L245）。</li>
+<li>原文没有写明 n=20（是从 0.05 的步长反推出来的），也没有给出任何相关系数，pooled-21 的 τ 是本稿自己构造的。</li>
+<li>本稿只取了 SR 列，没有提同表的 Instruction Following 列（r=0.968，MMRV=0）。</li>
+<li>pooled 面板上的 Top-1 regret（Ctrl-World、WorldGym 都是 0.0 pp）没有意义。</li>
+</ul>
+</li>
+<li><strong>两条 “Certification Laws” 包装过度</strong>：<ul>
+<li>Prop 3.1 的推导我们逐行复核过，是正确的。但它只是 point-biserial 相关在 Δ_F→∞ 时的极限，只在无界尺度下成立，而审计主体是 [0,1] 成功率加 Kendall τ。L184、L206 中 “m=1 把 −0.79 拉到 +0.943” 只在这个极限下成立。</li>
+<li>Prop 3.2 就是 Rogan–Gladen 加 Wald MDE。n_eff = κ²n 只是近似（方差取在 p̃ 而非 p 处，L428 却写 “establishing”）。MDE 超过 100 pp 说明 Wald 近似在 n=10 时已经失效。</li>
+<li>论文没有引用 Noise Ceiling（Spearman 1904；Nili et al. 2014；Schrimpf et al. 2018）与排序置信集（Mogstad et al. 2024）这两个源头文献，统计背景的审稿人会说本稿是“给经典方法重新命名”。</li>
+</ul>
+</li>
+<li><strong>5.2 节剪刀差的外部效度不足</strong>：<ul>
+<li>初始状态 s0 只解释 5–15% 的试次方差，这给 ρ_trial 设了一个天花板。另一方面，ρ_trial ≤ 0.175 时 PPI++ 的增益上限 1/(1−ρ²) ≈ 1.03，这直接由 PPI++ 理论推出，算不上新发现。</li>
+<li>“contact bifurcation” 这个因果解释没有经过检验：target 注入了 σ_act = 0.025 的独立噪声和 1 步延迟，论文没有做无噪声 target 的消融，也没有宽场景（ρ_trial &gt; 0.5）的正向相变对照。</li>
+<li>5 种代理的扰动参数只写在附录 C.1。“ExactPhys” 在正文里看起来像完美代理，读者会困惑它为什么也失败。</li>
+</ul>
+</li>
+<li><strong>Top-12 选取未披露</strong>：P2:804-805 写死按 NaiveSim 选 Top-12，正文没有说明。若改按 <code>real_target_gt</code> 选，Can ObsPert 的 τ12 会从 +.831 跌到 +.626。</li>
+<li><strong>小 K 下的 Louis-EB</strong>：K=3 或 4 时没有计入 B 的估计不确定性。B=0 时 p̃ 退化成常数，τ 变成 0/0。在 Gate P2 中，Can 的 n=10 有 2/200 次被判 <code>UNCOMPUTABLE</code>，并被静默剔出分母。</li>
+<li><strong>图表与排版</strong>：<ul>
+<li><strong>图 3a 的图例遮住了 SimplerEnv VM 在 τ=0.000 和 0.333 的两个点</strong>（截图 <code>2026-12-14_bench04_audit_sims/fig3a_legend_occlusion.png</code>），与图注 “No positive axes are hidden” 矛盾。</li>
+<li>全文 10 余处 <code>$0.41\times\text{--}0.88\times$</code>（L317、L335、L559-561、L589）渲染成 “0.41 × –0.88×”，看起来像乘以负数。</li>
+<li>图 1b 的文本框、图 4b 的图例压线。</li>
+</ul>
+</li>
+<li><strong>工具链与封版台账</strong>：<ul>
+<li>CRLF 与 LF 哈希口径不一致（见第 2 节）。</li>
+<li><code>audit_preflight.py:98-103</code> 用 <code>except Exception: return &quot;&quot;</code> 静默吞掉了 <code>pdftotext</code> 缺失的异常，因此同一份 PDF 在不同平台上结论不同。</li>
+<li><code>verify_manuscript_numbers.py</code> 只做 21 个子串匹配，没有覆盖表格。</li>
+<li>原红队签字记录中的 “preflight 0 ERROR” 不能在所有平台上复现。</li>
+</ul>
+</li>
+</ol>
+<h2>5. P2（抛光）</h2>
+<ol>
+<li>Table 3 中 Lift ActPert 的 r=0.6046 被二次舍入成 <code>.61</code>，应为 <code>.60</code>。同一列里混写了掩盖率（“Fail (83.5%)”）和检出率（“Env (3.5% det)”）。Table 5 图注 “Zero proxy rows are omitted” 语义不清。</li>
+<li><code>icml2027.sty</code> 是 2026 版改名而来，第 161 行仍是 “Seoul, South Korea. PMLR 306”。官方样式发布后需要替换。</li>
+<li><code>references.bib</code>：<ul>
+<li><code>anon2026reliabilityfloor</code> 的作者已公开（Agrahari &amp; Joji，TMLR 2026），不应写作 Anonymous。</li>
+<li>IRASim 用的是旧标题，WoW 应改为原题 “Wow, wo, val!”。</li>
+<li>Oh 与 Vandergrift 两条缺 arXiv 号。</li>
+<li>SureSim 的 “ICRA 2026” 尚未核实。</li>
+</ul>
+</li>
+<li>“ExactPhys” 命名有误导性：它没有延迟和噪声，并不“exact”。</li>
+<li>“9 audited systems” 中只有 5 个真正跑了 Check 1，dWorldEval、WoW、WiW、VISER 只做了定性审计。</li>
+<li>Check 1 中 q_{0.025} &lt; 0.45 是没有理论依据的经验阈值，应改为等价检验或容差 null。</li>
+<li>图 1a 用虚线把互不相关的类别面板连起来；Impact Statement 在第 8 页与第 9 页之间断段。</li>
+<li>P2 单测横幅写 U1–U5，实际跑了 U6；<code>figures/</code> 与 <code>results/</code> 下残留未引用的旧过程文件；fig3 与 fig4 的 PDF 文件名与正文图号对调。</li>
+</ol>
+<h2>6. 与原审计的对照</h2>
+<ul>
+<li><strong>原双路红队（双 GO）过于乐观</strong>：上面两项 P0 以及 P1-1 到 P1-5、P1-8 到 P1-10 都没有发现。它修好的 3 个 P0 确认已经修好。</li>
+<li><strong>P-Accept 给的 71.6%（Accept）偏高约 30–40 pp</strong>：<ul>
+<li>10 个对照同行全部是 ICML 2026 主会论文，没有 1 篇 Position，平均主题相似度只有 0.162，是靠 “proxy” 这类关键词凑上的。</li>
+<li>评审离线运行、不能联网，发现不了 Viola。</li>
+<li>它把 N_u 问题列为第 1 号缺口，却没有量化杀伤力，仍判 Accept。</li>
+<li>它的文字诊断（N_u、Prop 3.1 是初等结果、MuJoCo 定义藏在附录、K=4 时 EB 不稳）与本审计一致，并不苛刻。</li>
+</ul>
+</li>
+</ul>
+<h2>7. Top-3 高杠杆修改（截稿 2027-01-22 前）</h2>
+<p><strong>1. 把核心检验改成“双样本、经过校准”的版本，并补正对照（对应 P0-1、P1-3、P1-4、P1-9）。</strong></p>
+<ul>
+<li><code>simulate_oracle_null</code> 加入 <code>n_proxy_trials</code>，同时抽 Bin(N_u, p̃)/N_u 和 Bin(n, p̃)/n。CRN 设计下改用配对的参数或置换 bootstrap。</li>
+<li>在 P2 中用新的 <code>env_tag</code> 重跑一遍 <code>real_target_gt</code>，作为孪生完美代理（3 个任务约 2 GPU·h），报告检验的 size 和 power 曲线。</li>
+<li>在此基础上重算 19/37、13/15 和掩盖率。B=0 时一律判为 “Underpowered/ENV”，不要剔出分母。</li>
+<li>把 “genuine failure” 改述为“拒绝完美代理 null”。更好的做法是改用容差 null（例如 τ ≥ τ_oracle − δ），这样最大的否决点会变成卖点。</li>
+</ul>
+<p><strong>2. 清理数据与署名（对应 P0-2、P1-1、P1-2、P1-5）。</strong></p>
+<ul>
+<li>WorldEval 面板改名为 “FID（WorldEval 的次要指标）”，并撤回 “WorldEval 失败” 的表述；如果能拿到主评测器的逐 checkpoint 数据，就改用它。</li>
+<li>Ctrl-World 注明 n 与 τ 的来源，补上 IF 列；跨任务 pooling 统一标准，pooled 面板不报 Top-1。</li>
+<li>37 个面板改为按约 12 组独立数据集分层报告。</li>
+<li>补引 Viola 2611.41627、Noise Ceiling 与 Mogstad et al. 2024，并划清边界；刷新 <code>novelty_audit_log.json</code>。</li>
+</ul>
+<p><strong>3. 按 Position track 的写法重构，并修好图表（对应 P1-6、P1-7、P1-10）。</strong></p>
+<ul>
+<li>把两条 “Laws” 降格为附带经典出处的 Lemma 框，压缩到半页左右。腾出的篇幅写清楚“社区应改变的具体实践”（报告清单或 EvalCard），并加强反方论证。</li>
+<li>5.2 节把扰动参数写进正文，补一个无噪声 target 消融和一组宽场景下 ρ_trial &gt; 0.5 的正向相变对照，把单向否定 PPI 改为双向定界。</li>
+<li>修好图 3a 的图例遮挡、<code>\times\text{--}</code> 负号粘连、Table 3 的舍入以及工具链的哈希与 preflight 问题。</li>
+</ul>
+<h2>8. 复现</h2>
+<pre><code class="language-bash">D=experiments/bench04_wm_evaluator_audit
+S=docs/audits/2026-12-14_bench04_audit_sims
+python -X utf8 $S/twin_splithalf.py                    $D   # P0-1 实证一：切半孪生正对照（误判 15–42%）
+python -X utf8 $S/twin_detn_matched.py                 $D   # P0-1 实证二：匹配 Det@n 孪生对照
+python -X utf8 $S/finite_Nu_param.py                   $D   # P0-1 实证三：有限 N_u 参数模拟（WorldGym 83.3%）
+python -X utf8 $S/two_sample_reaudit.py                $D   # P0-1 实证四：Gate P2 双样本重算（13/15 → 9/15）
+python -X utf8 $S/reaudit37_twosample.py               $D   # P0-1/P0-2 实证五：37 面板双样本重算与存活评估（19/37 → 10–13/31）
+python -X utf8 $S/forensic_audit_verify.py             $D   # 全量 75 子管线与真值逐位复算
+python -X utf8 $S/scan_tables.py                       $D   # Table 3/4/5 全单元格扫描（检出 Table 3 .61 舍入偏差）
+python -X utf8 $S/s0_seed_variance_decomposition.py    $D   # P1-4/P1-7：s_0 跨种子难度方差分解（1.30–1.76x SD，ICC &lt;9%）
+python -X utf8 $S/worldgym_pooled_df34_and_b0_audit.py $D   # P1-3/P1-9：WorldGym df=34 池化 B 与 Can@n=10 B=0 丢分母复现
+python -X utf8 $S/top12_selection_bias_audit.py        $D   # P1-8：Top-12 按 NaiveSim vs real_target_gt vs Self 对比
+python -X utf8 $S/crlf_hygiene_and_preflight_check.py  $D   # P1-11：CRLF/LF 封版哈希与历史 preflight pdftotext 差异复现
+</code></pre>
+<p>各脚本完整原始输出均已保存在 <a href="https://github.com/QLL-CCDD/auto-research/tree/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_audit_sims/outputs/"><code>2026-12-14_bench04_audit_sims/outputs/</code></a>；固定随机种子脚本在审计 A（Windows，Python 3.12，NumPy 2.4，SciPy 1.17）与审计 B（<code>autodl-ql-2</code>，Linux，Python 3.11，NumPy 2.2，SciPy 1.15）两台机器上输出逐行一致。</p>
+</article><p><a href="https://github.com/QLL-CCDD/auto-research/blob/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/docs/audits/2026-12-14_bench04_position_dual_independent_audit.md">固定版本原文 ↗</a></p></details>
+<footer>档案版本 fd6e902　·　审核对象 5ca6a6f　·　仅供追溯 <a href="https://github.com/QLL-CCDD/auto-research/tree/fd6e90227f14e43bfa5bc334e785cc76b93fe1fc/experiments/bench04_wm_evaluator_audit">原始材料及源码 ↗</a></footer></section></main></body></html>
