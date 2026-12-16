@@ -380,6 +380,43 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertIn("cancelled", err_col)
         self.assertFalse((self.exp_dir / "results" / "result.json").exists())
 
+    def test_status_and_dedicated_boden_4090d_target(self) -> None:
+        jid_boden = "NV1_probe_boden_20261216"
+        rc_sub, _, err_sub = self._run_cli(
+            "submit",
+            "--repo", str(self.work),
+            "--remote", "origin",
+            "--job-id", jid_boden,
+            "--dir", self.exp_rel,
+            "--stage", "probe",
+            "--gpu", "boden-4090d",
+            "--timeout-min", "30",
+            "--run-cmd", 'python -u experiments/demo_probe/run_probe.py --out "$OUT_DIR/result.json"',
+            "--done-file", "result.json",
+            "--require-key", "comparison",
+        )
+        self.assertEqual(rc_sub, 0, err_sub)
+        job_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid_boden}")
+        job_json = json.loads(_git(self.bare, "show", f"{job_sha}:colab_bridge/jobs/{jid_boden}/job.json"))
+        self.assertEqual(job_json["gpu"], "boden-4090d")
+        self.assertEqual(job_json["gpu_fallback"], [])
+
+        # Read-only status works without AUTO_RESEARCH_MODE=explore
+        rc_st1, out_st1, _ = self._run_cli(
+            "status", "--repo", str(self.work), "--remote", "origin", "--json", mode=None
+        )
+        self.assertEqual(rc_st1, 0)
+        st1 = json.loads(out_st1)
+        self.assertEqual((st1["in_flight_count"], st1["ready_count"]), (1, 0))
+        self.assertEqual(st1["in_flight"][0]["job_id"], jid_boden)
+
+        self._push_remote_result(jid_boden, status="completed", result_obj={"comparison": {"gpu": "RTX 4090 D"}})
+        rc_st2, out_st2, _ = self._run_cli(
+            "status", "--repo", str(self.work), "--remote", "origin", mode="review"
+        )
+        self.assertEqual(rc_st2, 0)
+        self.assertIn("in_flight=0 ready=1", out_st2)
+
 
 if __name__ == "__main__":
     unittest.main()
