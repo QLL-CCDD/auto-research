@@ -1076,6 +1076,9 @@ class Tests(unittest.TestCase):
         for lead_id, decision in (("A@v1/scope#0", "maybe"), ("A@v1/scope#0", "dropped: "), ("A@v1/scope#1", "dropped:typo")):
             with self.assertRaises(ValueError):
                 consumer.record_lead_decision(d / "s", lead_id, decision)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(consumer.main(["leads", "--state", str(d / "s")]), 0)
+        self.assertEqual(json.loads(out.getvalue()), pending)
         with contextlib.redirect_stdout(io.StringIO()):
             rc = consumer.main(["lead-done", "--state", str(d / "s"), "--lead-id", "A@v1/scope#0", "--decision", "pooled:A2"])
         self.assertEqual(rc, 0)

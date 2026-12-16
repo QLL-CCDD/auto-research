@@ -2134,7 +2134,14 @@ def main(argv: list[str] | None = None) -> int:
     pld.add_argument("--lead-id", required=True)
     pld.add_argument("--decision", required=True)
 
+    pll = sub.add_parser("leads", help="只读列出各阶段回执报上来、还没 lead-done 的新线索（不认领任何阶段单）")
+    pll.add_argument("--state", type=Path, required=True)
+
     args = p.parse_args(raw_argv)
+
+    if args.cmd == "leads":
+        print(json.dumps(pending_leads(args.state), ensure_ascii=False, indent=2))
+        return 0
 
     if args.cmd == "lead-done":
         print(json.dumps(record_lead_decision(args.state, args.lead_id, args.decision), ensure_ascii=False))
