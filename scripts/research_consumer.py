@@ -1498,6 +1498,7 @@ def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limi
             req_obj = json.loads(req_p.read_text(encoding="utf-8"))
             atomic_write_json(claim_p, {"key": req_obj.get("key"), "stage": stage, "status": "DISPATCHED",
                                         "claimer": claimer, "attempt": att, "attempt_receipt": str(att_rec),
+                                        "attempt_exit": str(vdir / f"{stage}.attempt-{att}.exit.json") if attempt else "",
                                         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
         brief_md = briefs_dir / f"{idir.name}_{vdir.name}_{stage}.md"
         atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
@@ -1576,8 +1577,23 @@ def _open_claims(state_dir: Path) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _attempt_exit(info: dict[str, Any]) -> int | None:
+    """Exit code the attempt wrapper recorded for this exact attempt, or None if it has not finished."""
+    p = info.get("attempt_exit")
+    if not p or not Path(p).is_file():
+        return None
+    try:
+        rec = json.loads(Path(p).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return rec.get("rc") if isinstance(rec, dict) and rec.get("attempt") == info.get("attempt") else None
+
+
 def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
-    """Move a finished attempt's receipt to the official path only if it answers this claim's key and attempt."""
+    """Move a finished attempt's receipt to the official path only after the attempt exited 0 and the receipt
+    answers this claim's key and attempt."""
+    if _attempt_exit(info) != 0:
+        return False
     att = info.get("attempt_receipt")
     if not att or not Path(att).is_file():
         return False
@@ -1622,24 +1638,24 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
                "AUTO_RESEARCH_AGENT_CMD": agent_cmd}
         while True:
             changed = False
-            # Our own agents: promote only after a clean exit (rc 0); otherwise freeze. Claims left by an earlier
-            # host (no exit evidence here) are promoted when their attempt receipt answers the claim's key.
+            # Every attempt runs under a wrapper that records its exit code. Promote only on rc 0 with a matching
+            # receipt; any other finished attempt freezes. Unfinished attempts (ours or an earlier host's) keep
+            # their slot. Our wrapper timing out is killed and frozen.
             for cp, info in _open_claims(state_dir).items():
-                if cp in procs:
-                    proc, t0 = procs[cp]
-                    rc = proc.poll()
-                    if rc is None and time.monotonic() - t0 >= agent_timeout:
-                        proc.kill()
-                        rc = -9
-                    if rc is None:
-                        continue
-                    del procs[cp]
-                    changed = True
-                    if rc != 0 or not _promote(Path(cp), info):
-                        atomic_write_json(Path(cp), dict(info, status="NEEDS_RECONCILE", exit_code=rc,
-                                                         note="agent did not finish cleanly with a valid receipt; check remote jobs before retrying"))
-                elif info.get("status") in ("DISPATCHED", "RUNNING") and _promote(Path(cp), info):
-                    changed = True
+                if info.get("status") not in ("DISPATCHED", "RUNNING"):
+                    continue
+                if cp in procs and procs[cp][0].poll() is None and time.monotonic() - procs[cp][1] >= agent_timeout:
+                    procs[cp][0].kill()
+                    procs[cp][0].wait()
+                rc = _attempt_exit(info)
+                own_dead = cp in procs and procs[cp][0].poll() is not None
+                if rc is None and not own_dead:
+                    continue
+                procs.pop(cp, None)
+                changed = True
+                if rc != 0 or not _promote(Path(cp), info):
+                    atomic_write_json(Path(cp), dict(info, status="NEEDS_RECONCILE", exit_code=rc,
+                                                     note="attempt did not finish cleanly with a valid receipt; check remote jobs before retrying"))
             res = run_batch_orchestrator(input_jsonl, **kw)
             open_claims = _open_claims(state_dir)
             frozen = sorted(k for k, v in open_claims.items() if v.get("status") == "NEEDS_RECONCILE")
@@ -1660,10 +1676,13 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
                 brief = Path(act["brief_path"]).read_text(encoding="utf-8")
                 log = open(logs / f"{act['id']}_{act['version']}_{act['stage']}_{act['attempt']}.log", "a",
                            encoding="utf-8")
+                claim0 = json.loads(Path(act["claim_path"]).read_text(encoding="utf-8"))
                 try:
+                    argv = _agent_argv(agent_cmd, brief=act["brief_path"], request=act["request_path"],
+                                       receipt=act["receipt_path"])
                     proc = subprocess.Popen(
-                        _agent_argv(agent_cmd, brief=act["brief_path"], request=act["request_path"],
-                                    receipt=act["receipt_path"]),
+                        [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), "_attempt",
+                         claim0["attempt"], claim0["attempt_exit"], "--", *argv],
                         stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                         env=env)
                 except OSError:
@@ -1818,8 +1837,25 @@ def run_hub_host(role: str, *, agent_cmd: str, queue_dir: Path | None = None, in
 # ---------------------------------------------------------------------------
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
+def attempt_wrapper_main(argv: list[str]) -> int:
+    """`_attempt <attempt> <exit_path> -- <agent argv>`: run the agent and record its exit code for this attempt,
+    so any later host can tell a clean finish from a crash even if the host that started it is gone."""
+    attempt, exit_path = argv[0], Path(argv[1])
+    agent = argv[3:] if len(argv) > 2 and argv[2] == "--" else argv[2:]
+    try:
+        rc = subprocess.run(agent, stdin=sys.stdin).returncode
+    except OSError as exc:
+        sys.stderr.write(f"agent failed to start: {exc}\n")
+        rc = 127
+    atomic_write_json(exit_path, {"attempt": attempt, "rc": rc, "pid": os.getpid(),
+                                  "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    return rc
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] == "_attempt":
+        return attempt_wrapper_main(raw_argv[1:])
     if raw_argv and raw_argv[0] == "_worker":
         return worker_entry_main(raw_argv[1:])
 

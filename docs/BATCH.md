@@ -80,7 +80,7 @@ python -X utf8 scripts/offline_queue/wait_job_done.py --wait-reviews --role audi
 - 每个运行时用自己的 `--state`、自己的题号前缀（如 `G-`）和自己的 GPU 额度；同一道题不进两个 state。
 - 同一角色（初审或总控）只由一个运行时担任；担任方的 hub 身份写进对应 id 文件，宿主按它核对 `checks.json` 的 reviewer。
 - `host` 与 `watch` 对同一 state 互斥，同一队列同一角色只能有一个 `hub-host`，第二个进程立即报错退出。
-- 每次领单是一次独立 attempt：agent 只能写自己的 attempt 回执（`{receipt}`），宿主核对 key 与 attempt 后才放到正式位置，旧进程迟到的回执不会落地。宿主只领本轮批次正在等的请求，不扫磁盘上的散落请求。
+- 每次领单是一次独立 attempt，由一个小 wrapper 启动 agent 并在退出后记录该 attempt 的退出码。agent 只能写自己的 attempt 回执（`{receipt}`）；宿主（包括重启后的新宿主）只在退出码为 0、回执 key 与 attempt 都匹配时才放到正式位置，旧进程迟到的回执不会落地，没有退出记录的 claim 一律继续占位。宿主只领本轮批次正在等的请求，不扫磁盘上的散落请求。
 - 未结束的 claim（含上一个宿主留下的）一律占用 agent 槽位，直到回执落地；agent 退出却没交有效回执时，claim 记为 `NEEDS_RECONCILE`，**不释放槽位和预算、不自动重派**，每次启动都会列出。核对远端作业（#10 的 `.pending`）确认已结束后再删 claim 重试。
 - Windows 上建议用 JSON 数组写 `--agent-cmd`（如 `["C:\\Program Files\\gpt\\agent.exe", "{brief}"]`），避免引号被二次转义；宿主启动前先检查可执行文件存在。
 - `hub-host` 的 agent 以只读权限（`AUTO_RESEARCH_MODE=review`）运行，只在自己的 attempt 目录写 verdict（需回填票号、角色、完整版本和 attempt）及总控 PASS 时的 checks；宿主核对 rc=0 与上述字段后放置 checks 并结单，已被取代的旧票不再重试。
