@@ -34,6 +34,19 @@ NODE_PYTHON = {
     "l40s-1": "/opt/conda/bin/python",
     "colab": "python3",
 }
+G1_REMOTE_NODES: dict[str, tuple[str, list[str]]] = {
+    "boden-4090d": ("boden-4090d", []),
+    "colab-g1": ("L4", ["G4", "T4"]),
+    "colab-g4": ("G4", ["L4", "T4"]),
+    "colab-l4": ("L4", ["G4", "T4"]),
+    "colab-t4": ("T4", []),
+}
+G1_REMOTE_ORIGIN = "origin"
+# Personal concurrency quota on shared 8-GPU boden-4090d host is strictly capped at 3 cards.
+BODEN_MAX_CONCURRENT = 3
+# Single-account Colab Pro+ pool (G4/L4/T4) comfortably sustains up to 2 concurrent GPU runtimes without queue starvation.
+COLAB_G1_MAX_CONCURRENT = 2
+COLAB_GRABBER_CLI = Path(r"C:\Users\33539\Desktop\auto\colab-grabber\colab_grabber.py")
 SSH_BASE_OPTS = [
     "-o", "BatchMode=yes",
     "-o", "ConnectTimeout=10",
@@ -44,7 +57,7 @@ GPU_MANAGER_CLI = Path(r"C:\Users\33539\gpu-manager\client.py")
 
 
 def _select_auto_node() -> str:
-    """Pick an idle non-banned node from local GPU Manager (:8765)."""
+    """Pick an idle node across local SSH GPUs (:8765), local CDP Colab, and remote g1 (boden-4090d / colab-g1)."""
     import urllib.request
 
     try:
@@ -63,6 +76,30 @@ def _select_auto_node() -> str:
                     return nid
     except Exception:
         pass
+
+    if COLAB_GRABBER_CLI.is_file():
+        try:
+            r_cb = subprocess.run(
+                [sys.executable, "-X", "utf8", str(COLAB_GRABBER_CLI), "--daemon-status"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=4,
+            )
+            if r_cb.returncode == 0:
+                cb = json.loads(r_cb.stdout)
+                if cb.get("cdp_online") and cb.get("schedulable_idle") and not cb.get("active_background_job"):
+                    return "colab"
+        except Exception:
+            pass
+
+    try:
+        import colab_remote as g1
+        st = g1.query_remote_status(REPO_ROOT, G1_REMOTE_ORIGIN, timeout=10, inspect_in_flight=True)
+        if int(st.get("boden_in_flight_count", 999)) < BODEN_MAX_CONCURRENT:
+            return "boden-4090d"
+        if int(st.get("colab_in_flight_count", 999)) < COLAB_G1_MAX_CONCURRENT:
+            return "colab-g1"
+    except Exception:
+        pass
+
     raise RuntimeError("no verified idle node; specify --node for a managed queue")
 
 
@@ -270,12 +307,138 @@ def _invalid_number(value):
     raise ValueError(f"invalid JSON number {value}")
 
 
+def _build_g1_run_cmd(script_rel: str, script_args: list[str], out_rel: str) -> str:
+    py_body = (
+        "import os, pathlib, subprocess, sys; "
+        f"out = str(pathlib.Path(os.environ['OUT_DIR']) / {out_rel!r}); "
+        "pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); "
+        f"argv = [{script_rel!r}, *{script_args!r}]; "
+        "argv = [a.replace('{out}', out) for a in argv]; "
+        "sep = os.pathsep; "
+        "pp = f'.{sep}experiments/common' + (sep + os.environ['PYTHONPATH'] if os.environ.get('PYTHONPATH') else ''); "
+        "env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONPATH=pp); "
+        "sys.exit(subprocess.call([sys.executable, '-u', *argv], env=env))"
+    )
+    return f"python3 -u -c {shlex.quote(py_body)}"
+
+
+def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: list[Path],
+                   explicit_extra: list[Path], script_args: list[str], out_rel: str, local: Path, pending: Path,
+                   state: dict | None, attempt: str, request: str) -> int:
+    import colab_remote as g1
+
+    gpu_tier, fallbacks = G1_REMOTE_NODES[node]
+    remote_env = (getattr(args, "remote_env", "") or "").strip() or ("sim311" if gpu_tier == "boden-4090d" else "")
+    exp_rel = exp_dir.relative_to(REPO_ROOT).as_posix()
+    script_rel = script_path.relative_to(REPO_ROOT).as_posix()
+    run_cmd = _build_g1_run_cmd(script_rel, script_args, out_rel)
+    timeout_min = max(5, (int(args.max_wait) + 59) // 60)
+
+    if args.dry_run:
+        files = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
+        print(json.dumps(dict(
+            preflight="PASS_STRICT", stage=args.stage, node=node, task=args.task,
+            gpu=gpu_tier, gpu_fallback=fallbacks, env=remote_env, remote_cmd=run_cmd,
+            remote_dir=f"colab_bridge/{args.task}", remote_json=out_rel,
+            local_json=str(local), uploads=list(files), require_key=args.require_key,
+        )))
+        return 0
+
+    local.parent.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "_", args.task).strip("_")[:36] or "job"
+    job_id = state["job"] if state else f"{slug}_{attempt[:12]}"
+    rdir = f"colab_bridge/{job_id}"
+
+    if state is not None:
+        if (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
+            print(f"destination reserved by another request: {pending}", file=sys.stderr)
+            return 2
+        print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt} job_id={job_id}")
+    else:
+        source_sha = g1.stage_experiment_snapshot(
+            REPO_ROOT, G1_REMOTE_ORIGIN, exp_dir, exp_rel, job_id, extra_files=explicit_extra, push_if_needed=True
+        )
+        ns = argparse.Namespace(
+            gpu=gpu_tier, gpu_fallback=list(fallbacks), timeout_min=timeout_min,
+            required_env=[], env=remote_env, setup_cmd=getattr(args, "setup_cmd", "") or "",
+            smoke_cmd="nvidia-smi -L", run_cmd=run_cmd,
+            artifact=[out_rel], done_file=out_rel, require_key=list(args.require_key),
+            done_criteria="",
+        )
+        payload = g1._build_job_payload(ns, job_id, source_sha, exp_rel)
+        job_bytes = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        commit_sha = g1._commit_single_added_file(
+            REPO_ROOT,
+            parent_sha=source_sha,
+            rel_posix_path=f"colab_bridge/jobs/{job_id}/job.json",
+            content_bytes=job_bytes,
+            message=f"chore(colab-job): dispatch {job_id}",
+        )
+        state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir,
+                     request=request, pid=None, job=job_id)
+        with pending.open("x", encoding="utf-8") as handle:
+            json.dump(state, handle)
+        try:
+            g1._git(REPO_ROOT, ["push", G1_REMOTE_ORIGIN, f"{commit_sha}:refs/heads/colab-jobs/{job_id}"], remote_op=True)
+        finally:
+            _gpu_manager_call([
+                "start", "--task", args.task, "--node", node, "--gpu", args.gpu,
+                "--project", "auto-research", "--pid", "0",
+                "--vram-mib", str(args.vram_mib), "--log", f"colab-results/{job_id}",
+                "--note", f"job_id={job_id} attempt={attempt}",
+            ])
+
+    # Reconcile interrupted push if reservation existed before branch landed on remote
+    chk_ls = g1._git(REPO_ROOT, ["ls-remote", G1_REMOTE_ORIGIN, f"refs/heads/colab-jobs/{job_id}"], remote_op=True, check=False)
+    if chk_ls.returncode == 0 and not chk_ls.stdout.strip():
+        raise RuntimeError(f"pending reservation {job_id} missing colab-jobs/{job_id} on remote; inspect before removing {pending}")
+
+    terminal = False
+    fin_status = "failed"
+    poll_sec = float(min(60, max(1, int(args.interval))))
+    wait_rc = g1.cmd_wait(argparse.Namespace(
+        repo=REPO_ROOT, remote=G1_REMOTE_ORIGIN, job_id=job_id,
+        timeout_sec=float(args.max_wait), poll_sec=poll_sec,
+    ))
+    try:
+        if wait_rc:
+            print(f"REMOTE_WAIT_FAILED attempt={attempt} wait_rc={wait_rc} job_id={job_id}", file=sys.stderr)
+            return wait_rc
+
+        try:
+            info = g1.collect_job(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, dest_overrides={out_rel: local})
+        except (ValueError, RuntimeError, FileNotFoundError) as exc:
+            # Result branch landed on remote, so terminal outcome is known unless fetch itself failed
+            msg = str(exc)
+            if "not found on remote" not in msg and "git fetch" not in msg:
+                terminal = True
+            raise
+
+        terminal = True
+        raw = info["artifacts_bytes"][out_rel]
+        digest = hashlib.sha256(raw).hexdigest()
+        if args.summarizer:
+            summary = args.summarizer(local, max_depth=2)
+            print(summary if len(summary.encode("utf-8")) <= 1800 else "Summary exceeds 1800 bytes; see result file")
+        fin_status = "completed"
+        print(f"REMOTE_JOB_HARVESTED node={node} task={args.task} attempt={attempt} "
+              f"job_id={job_id} sha256={digest} bytes={len(raw)} local_json={local}")
+        return 0
+    finally:
+        if terminal and pending.exists():
+            _gpu_manager_call([
+                "finish", "--task", args.task, "--node", node, "--status", fin_status,
+                "--note", f"job_id={job_id} attempt={attempt} wait_rc={wait_rc}",
+            ])
+            pending.unlink()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Dispatch a single experiment and verify its result")
     ap.add_argument("--dir", required=True, help="Experiment directory relative to repo (e.g. experiments/nv8_05_...)")
     ap.add_argument("--script", required=True, help="Local Python script to upload and run")
     ap.add_argument("--script-args", default="", help="CLI arguments passed to the remote Python script")
-    ap.add_argument("--node", default="auto", help="auto | 4090_first_use | qianlei-2 | 4090-A | 4090-C | 4090-D | l40s-1 | colab")
+    ap.add_argument("--node", default="auto", help="auto | 4090_first_use | qianlei-2 | 4090-A | 4090-C | 4090-D | l40s-1 | colab | boden-4090d | colab-g1")
     ap.add_argument("--gpu", default="0", help="CUDA_VISIBLE_DEVICES index on target node (default 0)")
     ap.add_argument("--task", required=True, help="Unique task name for GPU Manager & queue slot")
     ap.add_argument("--stage", choices=("probe", "confirm"), default="confirm",
@@ -287,6 +450,8 @@ def main() -> int:
     ap.add_argument("--interval", type=int, default=45)
     ap.add_argument("--max-wait", type=int, default=14400)
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")
+    ap.add_argument("--remote-env", default="", help="Optional shared venv name on remote g1 nodes (boden-4090d defaults to 'sim311')")
+    ap.add_argument("--setup-cmd", default="", help="Optional setup shell command for remote g1 nodes (boden-4090d / colab-g1)")
     ap.add_argument("--dry-run", action="store_true", help="Run strict preflight and print the plan without SSH")
     ap.add_argument("--summarize", action="store_true", help="Include a short tier1_harness summary (requires NumPy)")
     ap.add_argument("--require-key", action="append", default=[], help="Required final JSON field (repeatable)")
@@ -332,11 +497,12 @@ def main() -> int:
         if pending.exists():
             try:
                 state = json.loads(pending.read_text(encoding="utf-8"))
-                if (not isinstance(state, dict) or state.get("node") not in NODE_PYTHON
+                if (not isinstance(state, dict) or (state.get("node") not in NODE_PYTHON and state.get("node") not in G1_REMOTE_NODES)
                         or not re.fullmatch(r"[0-9a-f]{32}", state.get("attempt", ""))
                         or not {"pid", "job", "request", "rdir", "task"} <= state.keys()
                         or (state["pid"] is not None and (type(state["pid"]) is not int or state["pid"] <= 0))
-                        or (state["node"] == "l40s-1" and not re.fullmatch(r"[a-z0-9_]+", state["job"]))):
+                        or (state["node"] == "l40s-1" and not re.fullmatch(r"[a-z0-9_]+", state["job"] or ""))
+                        or (state["node"] in G1_REMOTE_NODES and not re.fullmatch(r"[A-Za-z0-9_-]+", state["job"] or ""))):
                     raise ValueError
             except (ValueError, TypeError, OSError):
                 print(f"unrecognized reservation: {pending}", file=sys.stderr)
@@ -350,8 +516,8 @@ def _dispatch(ap, args, script_path, local, pending, state):
         node = state["node"] if state else _select_auto_node()
     if node in BANNED_NODES:
         ap.error(f"node '{node}' is strictly banned by governance rules")
-    if node not in NODE_PYTHON:
-        ap.error(f"unsupported node '{node}'; expected one of {sorted(NODE_PYTHON)}")
+    if node not in NODE_PYTHON and node not in G1_REMOTE_NODES:
+        ap.error(f"unsupported node '{node}'; expected one of {sorted({*NODE_PYTHON, *G1_REMOTE_NODES})}")
 
     args.summarizer = None
     if args.summarize:
@@ -372,7 +538,8 @@ def _dispatch(ap, args, script_path, local, pending, state):
     if not re.fullmatch(r"[A-Za-z0-9_./-]+\.json", name) or name.startswith("/") or ".." in name.split("/"):
         ap.error("expected an output .json under the attempt directory")
     rjson = f"{rdir}/{name}"
-    uploads = [script_path, *((REPO_ROOT / path).resolve() for path in args.extra_upload)]
+    explicit_extra = [(REPO_ROOT / path).resolve() for path in args.extra_upload]
+    uploads = [script_path, *explicit_extra]
     for common in ("tier1_harness.py", "stage0_3d_runners.py"):
         path = REPO_ROOT / "experiments" / "common" / common
         if path.is_file() and path not in uploads:
@@ -383,6 +550,25 @@ def _dispatch(ap, args, script_path, local, pending, state):
             or local in uploads or local.suffix != ".json"):
         ap.error("missing, duplicate, unsafe or conflicting input/output path")
     files = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
+    if node in G1_REMOTE_NODES:
+        exp_dir = (REPO_ROOT / args.dir).resolve()
+        if not exp_dir.is_relative_to(REPO_ROOT) or any(not u.is_relative_to(REPO_ROOT) for u in uploads):
+            ap.error(f"node '{node}' requires --dir and uploads to reside inside {REPO_ROOT}")
+        g1_args: list[str] = []
+        for arg in shlex.split(args.script_args):
+            if args.remote_json.startswith("/") and (arg == args.remote_json or arg.endswith("=" + args.remote_json)):
+                arg = arg.removesuffix(args.remote_json) + "{out}"
+            g1_args.append(arg)
+        inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key)]
+        request = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+        try:
+            return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request)
+        except Exception as exc:
+            reason = type(exc).__name__ if isinstance(exc, subprocess.SubprocessError) else str(exc)
+            event = "REMOTE_JOB_PENDING" if pending.exists() else "REMOTE_JOB_FAILED"
+            print(f"{event} node={node} task={args.task}: {reason[:300]}", file=sys.stderr)
+            return 1
+
     argv = [script_path.name]
     for arg in shlex.split(args.script_args):
         if args.remote_json.startswith("/") and (arg == args.remote_json or arg.endswith("=" + args.remote_json)):

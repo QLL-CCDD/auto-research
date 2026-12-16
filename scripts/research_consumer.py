@@ -1363,10 +1363,10 @@ STAGE_BRIEF = {
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
     "probe": _BRIEF_HEAD + (
         "- 先跑 Stage-0a（Oracle + 2 个对口强基线，`tier1_harness.evaluate_gate0_probe`），再同 seed 跑 Ours+1 消融\n"
-        "- 若用 `run_remote_experiment.py` 派首次探针，传 `--stage probe`（此时还没有结果清单）\n"
+        "- 上卡用 `run_remote_experiment.py --stage probe --node auto`（首次探针尚无结果清单；`auto` 自动在直连空卡、本机 Colab、8 卡 `boden-4090d` 与 `colab-g1` 间选卡，也可显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同实验全臂同卡）\n"
         "- 探针不过：只交 `probe`，不开 Tier-1。过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
     "confirm": _BRIEF_HEAD + (
-        "- 只在留出集跑确认实验（Tier-2），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
+        "- 只在留出集跑确认实验（Tier-2），用 `run_remote_experiment.py --node auto`（或显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同卡），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
         "- headline 必须与 audit_manifest.json 同名主项一致\n"),
 }
 WRITE_BRIEF = _BRIEF_HEAD + (

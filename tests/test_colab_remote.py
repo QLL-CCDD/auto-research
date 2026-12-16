@@ -104,7 +104,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             "--dir", self.exp_rel,
             "--stage", "probe",
             "--gpu", "L4",
-            "--gpu-fallback", "A100,T4",
+            "--gpu-fallback", "G4,T4",
             "--timeout-min", "45",
             "--required-env", "WANDB_MODE",
             "--setup-cmd", "pip --version",
@@ -236,7 +236,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             },
         )
         self.assertEqual(job_json["source_sha"], self.source_sha)
-        self.assertEqual(job_json["gpu_fallback"], ["A100", "T4"])
+        self.assertEqual(job_json["gpu_fallback"], ["G4", "T4"])
         self.assertEqual(job_json["done_criteria"], {"file": "result.json", "require_keys": ["comparison"]})
 
         # 4) Wait times out with exit code 3 before result branch appears, deleting nothing
@@ -416,6 +416,216 @@ class TestColabRemoteBridge(unittest.TestCase):
         )
         self.assertEqual(rc_st2, 0)
         self.assertIn("in_flight=0 ready=1", out_st2)
+
+    def test_path_a_unified_runner_dirty_worktree_resume_and_auto_fallback(self) -> None:
+        import run_remote_experiment as runner
+
+        # Dirty unrelated directory + brand-new uncommitted script in target experiment_dir
+        unrelated = self.work / "experiments/other_parallel_idea"
+        unrelated.mkdir(parents=True)
+        (unrelated / "dirty_scratch.txt").write_text("unrelated work in progress", encoding="utf-8")
+
+        new_script = self.exp_dir / "run_uncommitted_probe.py"
+        new_script.write_text(
+            "import json, sys\n"
+            "with open(sys.argv[1], 'w', encoding='utf-8') as f:\n"
+            "    json.dump({'comparison': {'delta_pp': 9.2}}, f)\n",
+            encoding="utf-8",
+        )
+        out_local = self.exp_dir / "results" / "auto_boden.json"
+        pending_p = self.exp_dir / "results" / "auto_boden.json.pending"
+
+        argv = [
+            "run_remote_experiment.py",
+            "--dir", self.exp_rel,
+            "--script", "run_uncommitted_probe.py",
+            "--stage", "probe",
+            "--script-args", "{out}",
+            "--remote-json", "auto_boden.json",
+            "--local-json", str(out_local),
+            "--require-key", "comparison",
+            "--task", "AR27_boden_probe",
+            "--node", "auto",
+            "--interval", "1",
+            "--max-wait", "1",
+        ]
+
+        # Force _select_auto_node() to see no local SSH idle GPUs and no local CDP Colab -> falls back to boden-4090d
+        with (
+            patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
+            patch.object(runner, "REPO_ROOT", self.work),
+            patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+            patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
+            patch.object(runner, "_gpu_manager_call") as gm_mock,
+            patch("urllib.request.build_opener", side_effect=OSError("no local 8765")),
+            patch.object(cr.time, "sleep"),
+            patch.object(cr.time, "monotonic", side_effect=[0.0, 2.0]),
+        ):
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc1 = runner.main()
+
+        # 1) First call times out waiting (rc=3), preserving .pending and leaving local HEAD untouched
+        self.assertEqual(rc1, 3)
+        self.assertEqual(_git(self.work, "rev-parse", "HEAD"), self.source_sha)
+        self.assertTrue(pending_p.is_file())
+        p_state = json.loads(pending_p.read_text(encoding="utf-8"))
+        self.assertEqual(p_state["node"], "boden-4090d")
+        job_id = p_state["job"]
+        self.assertEqual(gm_mock.call_count, 1)
+        self.assertEqual(gm_mock.call_args.args[0][0], "start")
+
+        # Verify staged snapshot on remote contains our uncommitted script, NOT the unrelated dirty directory
+        job_tip = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{job_id}")
+        dispatched_job = json.loads(_git(self.bare, "show", f"{job_tip}:colab_bridge/jobs/{job_id}/job.json"))
+        staged_sha = dispatched_job["source_sha"]
+        self.assertEqual(dispatched_job["gpu"], "boden-4090d")
+        self.assertEqual(dispatched_job.get("env"), "sim311")
+        self.assertIn("run_uncommitted_probe.py", _git(self.bare, "ls-tree", "-r", "--name-only", staged_sha))
+        self.assertNotIn("other_parallel_idea", _git(self.bare, "ls-tree", "-r", "--name-only", staged_sha))
+
+        # 2) Simulate remote boden-4090d pushing colab-results/<job_id> for that staged_sha
+        prefix = f"colab_bridge/results/{job_id}"
+        expected_payload = {"comparison": {"delta_pp": 9.2, "gpu": "NVIDIA GeForce RTX 4090 D"}}
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as idx_dir:
+            env = dict(os.environ, GIT_INDEX_FILE=str(Path(idx_dir) / "index"),
+                       GIT_AUTHOR_NAME="g1", GIT_AUTHOR_EMAIL="g1@local",
+                       GIT_COMMITTER_NAME="g1", GIT_COMMITTER_EMAIL="g1@local")
+            for rpath, raw in {
+                f"{prefix}/status.json": json.dumps({"job_id": job_id, "source_sha": staged_sha, "status": "completed"}).encode(),
+                f"{prefix}/auto_boden.json": json.dumps(expected_payload).encode(),
+                f"{prefix}/run.log": b"ok\n",
+            }.items():
+                b = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=str(self.bare), input=raw, capture_output=True, env=env, check=True).stdout.decode().strip()
+                subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{b},{rpath}"], cwd=str(self.bare), env=env, check=True)
+            t = subprocess.run(["git", "write-tree"], cwd=str(self.bare), capture_output=True, env=env, check=True).stdout.decode().strip()
+            c = subprocess.run(["git", "commit-tree", t, "-m", "done"], cwd=str(self.bare), capture_output=True, env=env, check=True).stdout.decode().strip()
+            subprocess.run(["git", "update-ref", f"refs/heads/colab-results/{job_id}", c], cwd=str(self.bare), env=env, check=True)
+
+        # 3) Retry exact same command -> resumes existing job_id without re-dispatching, harvests result, clears .pending
+        out_buf = io.StringIO()
+        with (
+            patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
+            patch.object(runner, "REPO_ROOT", self.work),
+            patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+            patch.object(runner, "_gpu_manager_call") as gm_mock2,
+            patch.object(sys, "argv", argv),
+            contextlib.redirect_stdout(out_buf),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            rc2 = runner.main()
+
+        self.assertEqual(rc2, 0)
+        self.assertIn("REMOTE_JOB_RESUMED", out_buf.getvalue())
+        self.assertIn("REMOTE_JOB_HARVESTED", out_buf.getvalue())
+        self.assertFalse(pending_p.exists())
+        self.assertEqual(json.loads(out_local.read_text(encoding="utf-8")), expected_payload)
+        self.assertEqual(gm_mock2.call_args.args[0][0], "finish")
+
+    def test_auto_node_respects_boden_3_card_cap_and_colab_g1_cap(self) -> None:
+        import run_remote_experiment as runner
+
+        self.assertNotIn("colab-a100", runner.G1_REMOTE_NODES)
+        for _, (tier, fb) in runner.G1_REMOTE_NODES.items():
+            self.assertNotEqual(tier, "A100")
+            self.assertNotIn("A100", fb)
+
+        def pick_auto() -> str:
+            with (
+                patch.object(runner, "REPO_ROOT", self.work),
+                patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
+                patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
+                patch("urllib.request.build_opener", side_effect=OSError("no local 8765")),
+            ):
+                return runner._select_auto_node()
+
+        # 2 boden jobs + 1 L4 job in flight -> boden has 2 (< 3) so auto still selects boden-4090d
+        for i in (1, 2):
+            self.assertEqual(self._submit(f"BODEN_CAP_{i}", "--gpu", "boden-4090d", "--gpu-fallback", "")[0], 0)
+        self.assertEqual(self._submit("COLAB_CAP_1", "--gpu", "L4", "--gpu-fallback", "G4,T4")[0], 0)
+        self.assertEqual(pick_auto(), "boden-4090d")
+
+        # 3rd boden job arrives -> boden reaches 3-card personal quota, auto MUST NOT select boden-4090d
+        self.assertEqual(self._submit("BODEN_CAP_3", "--gpu", "boden-4090d", "--gpu-fallback", "")[0], 0)
+        self.assertEqual(pick_auto(), "colab-g1")
+
+        # 2nd colab job arrives -> both boden (3/3) and colab-g1 (2/2) are full -> auto refuses
+        self.assertEqual(self._submit("COLAB_CAP_2", "--gpu", "G4", "--gpu-fallback", "T4")[0], 0)
+        with self.assertRaisesRegex(RuntimeError, "no verified idle node"):
+            pick_auto()
+
+        # Cancelling one boden job frees one boden slot -> auto selects boden-4090d again
+        self.assertEqual(
+            self._run_cli("cancel", "--repo", str(self.work), "--remote", "origin", "--job-id", "BODEN_CAP_3")[0],
+            0,
+        )
+        self.assertEqual(pick_auto(), "boden-4090d")
+
+    def test_windows_crlf_worktree_snapshot_normalizes_lf_and_enforces_scope_and_size_caps(self) -> None:
+        # Ensure .gitattributes enforces LF normalization as in the production repository
+        gitattr = self.work / ".gitattributes"
+        gitattr.write_bytes(b"* text=auto eol=lf\n")
+        common_dir = self.work / "experiments" / "common"
+        common_dir.mkdir(parents=True, exist_ok=True)
+        common_py = common_dir / "tier1_harness.py"
+        common_py.write_bytes(b"# shared harness line 1\nDEF = 42\n")
+        extra_py = self.work / "scripts" / "helper_util.py"
+        extra_py.parent.mkdir(parents=True, exist_ok=True)
+        extra_py.write_bytes(b"HELPER = 1\n")
+        _git(self.work, "add", "--", ".gitattributes", "experiments/common/tier1_harness.py", "scripts/helper_util.py")
+        _git(self.work, "commit", "-m", "add gitattributes and common")
+        _git(self.work, "push", "origin", "main")
+        base_sha = _git(self.work, "rev-parse", "HEAD")
+
+        # Simulate Windows CRLF checkout on untouched files + local modification to common_py (outside exp_dir)
+        for untouched in (self.exp_dir / "run_probe.py", self.exp_dir / "novelty_audit_log.json"):
+            lf_bytes = untouched.read_bytes().replace(b"\r\n", b"\n")
+            untouched.write_bytes(lf_bytes.replace(b"\n", b"\r\n"))
+        common_py.write_bytes(b"# shared harness line 1\r\nDEF = 999\r\n")  # outside exp_dir & not in extra_files!
+
+        # Populate ignored files inside exp_dir
+        (self.exp_dir / "scratch").mkdir(exist_ok=True)
+        (self.exp_dir / "scratch" / "temp.bin").write_bytes(b"scratch")
+        (self.exp_dir / "debug.log").write_bytes(b"log")
+        (self.exp_dir / "novelty_prefetched_digest.md").write_bytes(b"digest")
+        (self.exp_dir / "results").mkdir(exist_ok=True)
+        (self.exp_dir / "results" / "out.json.pending").write_bytes(b"{}")
+
+        # Add ONE genuinely changed CRLF file inside exp_dir
+        changed_script = self.exp_dir / "new_crlf_probe.py"
+        changed_script.write_bytes(b"import sys\r\nprint('hello')\r\n")
+
+        snap_sha = cr.stage_experiment_snapshot(
+            self.work, "origin", self.exp_dir, self.exp_rel, "CRLF_SNAP_01", push_if_needed=False
+        )
+        self.assertNotEqual(snap_sha, base_sha)
+        diff_lines = _git(self.work, "diff-tree", "--no-commit-id", "--name-status", "-r", base_sha, snap_sha).splitlines()
+        # ONLY the genuinely added file appears in git diff vs base_sha! Untouched CRLF files, common_py, and skipped files do NOT appear.
+        self.assertEqual(diff_lines, [f"A\t{self.exp_rel}/new_crlf_probe.py"])
+
+        # Verify stored blob in snapshot is pure LF (no CR bytes)
+        raw_blob = subprocess.run(
+            ["git", "cat-file", "blob", f"{snap_sha}:{self.exp_rel}/new_crlf_probe.py"],
+            cwd=str(self.work), capture_output=True, check=True,
+        ).stdout
+        self.assertNotIn(b"\r", raw_blob)
+        self.assertEqual(raw_blob, b"import sys\nprint('hello')\n")
+
+        # Verify >20 MiB single-file cap and >50 MiB total cap
+        big_single = self.exp_dir / "oversize_single.bin"
+        big_single.write_bytes(b"x" * (20 * 1024 * 1024 + 1))
+        with self.assertRaisesRegex(ValueError, "20 MiB"):
+            cr.stage_experiment_snapshot(self.work, "origin", self.exp_dir, self.exp_rel, "BIG_1", push_if_needed=False)
+        big_single.unlink()
+
+        part_files = []
+        for idx in range(3):
+            pf = self.exp_dir / f"chunk_{idx}.bin"
+            pf.write_bytes(b"y" * (18 * 1024 * 1024))
+            part_files.append(pf)
+        with self.assertRaisesRegex(ValueError, "50 MiB"):
+            cr.stage_experiment_snapshot(self.work, "origin", self.exp_dir, self.exp_rel, "BIG_TOT", push_if_needed=False)
+        for pf in part_files:
+            pf.unlink()
 
 
 if __name__ == "__main__":
