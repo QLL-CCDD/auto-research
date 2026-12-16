@@ -263,7 +263,11 @@ class Tests(unittest.TestCase):
         rec = {x["name"]: x for x in queue.load_lane_records()}
         self.assertEqual((rec["GPT-D01"]["runtime"], rec["GPT-D01"]["state"]), ("codex", str(sd2)))
         import urllib.request
-        for state, want in ((sd2, "no batch ledger yet"), (sd, "active=1 agents=0 unclaimed=0 frozen=0")):
+        sd3 = self.tmp / "gpt_watch/GPT-D01/QC/state"
+        sd3.mkdir(parents=True)
+        (sd3 / "batch_ledger.json").write_text("bad", encoding="utf-8")
+        for state, want in ((sd2, "no batch ledger yet"), (sd3, "batch ledger unreadable (see [5])"),
+                            (sd, "active=1 agents=0 unclaimed=0 frozen=0")):
             queue.enroll_nv_lane("GPT-D01", "019b2f00-thread", state=str(state))
             buf = io.StringIO()
             with patch.object(queue, "get_l40s_status", return_value={"jobs": []}), \
@@ -275,6 +279,8 @@ class Tests(unittest.TestCase):
             self.assertIn(f"[CODEX] GPT-D01 (019b2f00-thread) | state={state} | {want}", out)
             self.assertNotIn("MISSING transcript (019b2f00-thread)", out)
             self.assertIn("[NV2] MISSING transcript (b)", out)  # Antigravity lanes are checked as before
+            self.assertIn("all 1 active Antigravity lanes", out)  # the Codex lane is not counted as checked here
+            self.assertIn("1 other-runtime lanes are listed above", out)
             self.assertNotIn("019b2f00-thread", [c.args[1] for c in scan.call_args_list])
 
     def test_batch(self):

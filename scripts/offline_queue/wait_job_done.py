@@ -935,9 +935,11 @@ def _other_runtime_lane_line(lane: dict, now: float, stall_mins: float) -> str:
     batch state instead of MISSING. Its stalls and frozen claims are alerted in [5] like any other batch."""
     head = f"  [{lane['runtime'].upper()}] {lane['name']} ({lane['cid']})"
     sd = Path(lane["state"]) if lane["state"] else None
-    led = _json_or(sd / "batch_ledger.json", None) if sd else None
-    if not isinstance(led, dict):
+    if sd is None or not (sd / "batch_ledger.json").is_file():
         return f"{head} | state={lane['state'] or '(not given)'} | no batch ledger yet"
+    led = _json_or(sd / "batch_ledger.json", None)
+    if not isinstance(led, dict):
+        return f"{head} | state={sd} | batch ledger unreadable (see [5])"
     try:
         row = _one_batch_state(sd, led, now, stall_mins, False)[0]
     except Exception as exc:
@@ -1058,7 +1060,9 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
             "(action: send_message wakeup immediately — subagents/watchers may have dropped on service restart)"
         )
     else:
-        print(f"NUDGE_REQUIRED count=0 (all {len(lanes)} active NV lanes running or within {stall_mins:.0f}m window)")
+        n_ag = sum(1 for x in lanes if x["runtime"] == "antigravity")
+        other = f"; {len(lanes) - n_ag} other-runtime lanes are listed above, their stalls are in [5]" if len(lanes) > n_ag else ""
+        print(f"NUDGE_REQUIRED count=0 (all {n_ag} active Antigravity lanes running or within {stall_mins:.0f}m window{other})")
 
     # 4) Undelivered inbox check across governance hubs & active lanes (detects unloaded/offline windows!)
     undeliv_alerts: list[str] = []
