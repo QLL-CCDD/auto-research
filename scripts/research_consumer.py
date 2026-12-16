@@ -1447,6 +1447,7 @@ def _build_antigravity_subagent_action(idea_id: str, stage: str, exec_model: str
 
 LEADS_DONE = "leads_done.jsonl"
 _NOT_IDEA_DIRS = ("review_outbox", "subagent_briefs", "_sim_queue")
+_LEAD_FIELDS = ("topic", "evidence", "why_unsolved")
 
 
 def pending_leads(state_dir: Path) -> list[dict[str, Any]]:
@@ -1467,13 +1468,21 @@ def pending_leads(state_dir: Path) -> list[dict[str, Any]]:
             continue
         for n, lead in enumerate(leads[:3] if isinstance(leads, list) else []):
             if not isinstance(lead, dict) or not all(isinstance(lead.get(k), str) and lead[k].strip()
-                                                     for k in ("topic", "evidence")):
+                                                     for k in _LEAD_FIELDS):
                 continue
             lead_id = f"{iid}@{ver}/{stage}#{n}"
             if lead_id not in done:
-                out.append({"lead_id": lead_id, "topic": lead["topic"].strip(), "evidence": lead["evidence"].strip(),
-                            "why_unsolved": str(lead.get("why_unsolved") or "").strip(), "receipt": str(rec_p)})
+                out.append({"lead_id": lead_id, **{k: lead[k].strip() for k in _LEAD_FIELDS}, "receipt": str(rec_p)})
     return out
+
+
+def _leads_for_actions(state_dir: Path) -> dict[str, Any]:
+    """Leads ride along with next-actions but must never cost a dispatch: requests are already claimed by now, so a
+    damaged leads_done.jsonl only yields a warning (nothing is re-listed as pending; fix the file, then `leads`)."""
+    try:
+        return {"leads": pending_leads(state_dir)}
+    except (OSError, ValueError) as exc:
+        return {"leads": [], "leads_error": f"{state_dir / LEADS_DONE}: {exc}"}
 
 
 def record_lead_decision(state_dir: Path, lead_id: str, decision: str) -> dict[str, Any]:
@@ -1488,10 +1497,9 @@ def record_lead_decision(state_dir: Path, lead_id: str, decision: str) -> dict[s
             raise ValueError(f"no pending lead {lead_id!r} in {state_dir}")
         row = {"lead_id": lead_id, "decision": f"{kind}:{detail.strip()}",
                "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-        with (state_dir / LEADS_DONE).open("a", encoding="utf-8") as fp:
-            fp.write(json.dumps(row, ensure_ascii=False) + "\n")
-            fp.flush()
-            os.fsync(fp.fileno())
+        done_p = state_dir / LEADS_DONE
+        old = done_p.read_text(encoding="utf-8") if done_p.is_file() else ""
+        atomic_write_text(done_p, old + json.dumps(row, ensure_ascii=False) + "\n")
     return row
 
 
@@ -1548,7 +1556,7 @@ def emit_next_actions(
                     "evidence_version": item["version"],
                     "target_hub_cid": _read_hub_uuid(qdir, item["role"]) or "UNREGISTERED_HUB",
                 })
-    return {"count": len(actions), "actions": actions, "leads": pending_leads(state_dir)}
+    return {"count": len(actions), "actions": actions, **_leads_for_actions(state_dir)}
 
 
 # ---------------------------------------------------------------------------
@@ -1579,7 +1587,7 @@ GENERIC_NOTE_STANDALONE = (
 def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limit: int | None = None,
                          stages: tuple[str, ...] = ("confirm", "probe", "scope"),
                          only: set[tuple[str, str, str]] | None = None,
-                         claimer: str = "generic", attempt: bool = False) -> dict[str, Any]:
+                         claimer: str = "generic", attempt: bool = False, with_leads: bool = True) -> dict[str, Any]:
     """Like next-actions but with no runtime-specific fields: stage, key, paths, brief and what the stage needs.
     Claims at most `limit` requests (confirm first, then probe, then scope), under the same lock as next-actions
     and the driver path; never hands one request out twice. `only` restricts claims to (id, version, stage)
@@ -1616,7 +1624,8 @@ def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limi
                         "key": req_obj.get("key"), "needs": STAGE_NEEDS.get(stage, []), "attempt": att,
                         "request_path": str(req_p), "receipt_path": str(att_rec), "official_receipt": str(rec_p),
                         "brief_path": str(brief_md), "claim_path": str(claim_p)})
-    return {"count": len(actions), "actions": actions, "queue_dir": str(qdir), "leads": pending_leads(state_dir)}
+    return {"count": len(actions), "actions": actions, "queue_dir": str(qdir),
+            **(_leads_for_actions(state_dir) if with_leads else {})}
 
 
 def _agent_argv(template: str, **fields: str) -> list[str]:
@@ -1839,7 +1848,8 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
             waiting = {(w["id"], w["version"], w["action"][5:].lower()) for w in res.get("waiting", [])
                        if w.get("action") in ("WAIT_SCOPE", "WAIT_PROBE", "WAIT_CONFIRM")}
             while waiting and max_agents - len(_open_claims(state_dir)) > 0:
-                acts = emit_generic_actions(state_dir, qdir, limit=1, only=waiting, claimer="host", attempt=True)["actions"]
+                acts = emit_generic_actions(state_dir, qdir, limit=1, only=waiting, claimer="host", attempt=True,
+                                            with_leads=False)["actions"]
                 if not acts:
                     break
                 act = acts[0]  # claim one, start it, then the next: a failed start leaves nothing half-claimed

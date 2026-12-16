@@ -1059,7 +1059,7 @@ class Tests(unittest.TestCase):
         brief = dict(loss="l", prior="未知", gap="g", baseline="b", falsifier="f", covered=True)
         leads = [dict(topic="chatter only above 200 Hz control", evidence="experiments/a/probe_log.json",
                       why_unsolved="no measurement in prior work"),
-                 dict(topic="no evidence path"), "not an object"]
+                 dict(topic="no evidence path"), dict(topic="t", evidence="e", why_unsolved=33), "not an object"]
         with patch.object(consumer, "load_l0_tombstones", return_value=[]):
             consumer.run_batch_orchestrator(pool, **kw)
             act = consumer.emit_generic_actions(d / "s", d / "q")["actions"][0]
@@ -1086,6 +1086,12 @@ class Tests(unittest.TestCase):
         self.assertIn('"pooled:A2"', (d / "s" / consumer.LEADS_DONE).read_text(encoding="utf-8"))
         with self.assertRaises(ValueError):  # settled once
             consumer.record_lead_decision(d / "s", "A@v1/scope#0", "dropped:again")
+        # a torn leads_done.jsonl must not cost a dispatch, nor quietly re-list settled leads
+        store(d / "s/B/v1/scope.request.json", {"key": "B@v1/scope"})
+        (d / "s" / consumer.LEADS_DONE).write_text('{"lead_id": "A@v1/sc', encoding="utf-8")
+        out = consumer.emit_generic_actions(d / "s", d / "q")
+        self.assertEqual((out["count"], out["leads"]), (1, []))
+        self.assertIn("leads_done.jsonl", out["leads_error"])
 
     def test_controller_checks_must_be_complete(self):
         from scripts import research_consumer as consumer
