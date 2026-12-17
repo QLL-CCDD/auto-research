@@ -1922,6 +1922,8 @@ def _receipt_problem(stage: str, rec: dict[str, Any]) -> str:
     """Structure docs/AGENT_CONTRACT.md requires from each stage receipt. '' when acceptable. A scientific stop
     (covered brief, failed probe) or an honest HOLD (brief fields written as 未知, no plan) is acceptable."""
     num, present = batch.number, batch.present
+    if rec.get("status") == "NEEDS_RECONCILE":
+        return "attempt explicitly needs reconciliation; no scientific result"
     if stage == "scope":
         b = rec.get("brief")
         if not isinstance(b, dict) or not isinstance(b.get("covered"), bool):
@@ -1975,17 +1977,19 @@ def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
     if not isinstance(rec, dict) or rec.get("key") != info.get("key"):
         return False
     problem = _receipt_problem(info.get("stage", ""), rec)
-    if problem:
-        atomic_write_json(claim_p, dict(info, status="NEEDS_RECONCILE", exit_code=0, note=f"malformed receipt: {problem}"))
-        return False
     official = claim_p.with_name(claim_p.name.replace(".claim.json", ".json"))
     with queue._state_lock(claim_p.with_name(claim_p.name.replace(".claim.json", ".claim"))):
         try:
             now = json.loads(claim_p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return False
-        if now.get("attempt") != info.get("attempt") or now.get("key") != rec.get("key"):
+        if (now.get("attempt") != info.get("attempt") or now.get("key") != rec.get("key")
+                or now.get("status") not in ("DISPATCHED", "RUNNING")):
             return False  # the claim moved on to another attempt meanwhile
+        if problem:
+            note = problem if rec.get("status") == "NEEDS_RECONCILE" else f"malformed receipt: {problem}"
+            atomic_write_json(claim_p, dict(now, status="NEEDS_RECONCILE", exit_code=0, note=note))
+            return False
         if official.exists():
             official.replace(official.with_name(official.name + f".bypass-{int(time.time())}"))
             atomic_write_json(claim_p, dict(now, status="NEEDS_RECONCILE",
@@ -2034,10 +2038,15 @@ def run_host(input_jsonl: Path, *, agent_cmd: str, max_agents: int = 2, interval
                 procs.pop(cp, None)
                 changed = True
                 if rc != 0 or not _promote(Path(cp), info):
-                    cur = json.loads(Path(cp).read_text(encoding="utf-8"))
-                    if cur.get("status") != "NEEDS_RECONCILE":  # keep a more specific reason already written
-                        atomic_write_json(Path(cp), dict(cur, status="NEEDS_RECONCILE", exit_code=rc,
-                                                         note="attempt did not finish cleanly with a valid receipt; check remote jobs before retrying"))
+                    claim = Path(cp)
+                    with queue._state_lock(claim.with_suffix("")):
+                        if not claim.is_file():
+                            continue
+                        cur = json.loads(claim.read_text(encoding="utf-8"))
+                        if (cur.get("status") in ("RUNNING", "DISPATCHED")
+                                and cur.get("attempt") == info.get("attempt") and cur.get("key") == info.get("key")):
+                            atomic_write_json(claim, dict(cur, status="NEEDS_RECONCILE", exit_code=rc,
+                                                           note="attempt did not finish cleanly with a valid receipt; check remote jobs before retrying"))
             res = run_batch_orchestrator(input_jsonl, **kw)
             open_claims = _open_claims(state_dir)
             frozen = sorted(k for k, v in open_claims.items() if v.get("status") == "NEEDS_RECONCILE")
