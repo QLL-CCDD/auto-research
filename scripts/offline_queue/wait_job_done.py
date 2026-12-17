@@ -987,7 +987,7 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace=""):
               f"(stop that conversation first, then pass --replace {target.get('cid')}; or pick another name)",
               file=sys.stderr)
         return 5
-    if target and not runtime_clean and old_rt != "antigravity":
+    if target and target.get("cid") != cid_clean and not runtime_clean and old_rt != "antigravity":
         target.pop("runtime", None)  # handed back to an Antigravity window: it is followed by transcript again
         target.pop("state", None)
     if target:
@@ -1671,13 +1671,16 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
     for r in ("auditor", "controller"):
         cur = _id_text(STATE_DIR / ROLE_ID_FILES[r])
         owner = _json_or(watch_dir / f"hub-{r}" / "owner.json", {})
-        if cur and isinstance(owner, dict) and owner.get("thread_id") == cur:
-            hub_live[r] = f"hub-{r}" in hubs and hubs[f"hub-{r}"]["status"] in _CODEX_LIVE and hubs[f"hub-{r}"]["age"] <= 120.0
-            continue
+        service = f"hub-{r}" in hubs and hubs[f"hub-{r}"]["status"] in _CODEX_LIVE and hubs[f"hub-{r}"]["age"] <= 120.0
         beat = _json_or(STATE_DIR / f"hub_wait_{r}.json", {})
-        hub_live[r] = bool(cur) and isinstance(beat, dict) and beat.get("cid") == cur \
+        waiting = bool(cur) and isinstance(beat, dict) and beat.get("cid") == cur \
             and now_p - float(beat.get("at") or 0) <= 5400.0
-        if cur and role_runtime(r) not in ("", "unknown", "codex"):
+        other = bool(cur) and role_runtime(r) not in ("", "unknown", "codex")
+        if cur and isinstance(owner, dict) and owner.get("thread_id") == cur:
+            hub_live[r] = service
+        else:
+            hub_live[r] = waiting if other else (service or waiting)
+        if other:
             res_cx["alerts"] = [a for a in res_cx["alerts"] if a != f"CODEX_REPLACED hub-{r}"
                                 and not a.startswith(f"CODEX_REPLACED hub-{r}:")]
     hubs_on = all(hub_live.get(r, False) for r in pend_roles)

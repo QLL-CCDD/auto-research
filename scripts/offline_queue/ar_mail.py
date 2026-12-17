@@ -116,7 +116,10 @@ def send(sender: str, to: str, subject: str, body: str = "", refs: list[str] | N
     out = {"id": msg["id"], "to": to, "pushed": False}
     if to == "remote" and push:
         try:
-            out["pushed"] = bool(push_outbox(qdir=qdir, repo=repo, remote=remote).get("pushed"))
+            res = push_outbox(qdir=qdir, repo=repo, remote=remote)
+            out["pushed"] = msg["id"] in res["pushed"]
+            if not out["pushed"]:
+                out["push_error"] = (res["errors"] or ["not pushed"])[0][:200]
         except Exception as exc:  # stays queued; patrol/sync retries
             out["push_error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
     return out
