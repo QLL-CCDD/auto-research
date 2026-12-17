@@ -77,7 +77,7 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 ## 其他运行时（GPT 等命令行代理）
 
-**当前部署（GPT 包 watch-windows 0.2.1）**：GPT 线只跑 `host`，初审和总控由 Antigravity 的两个 hub 用 `--wait-reviews` 担任。下面的 `hub-host` 现在不用，只留给将来把某个审稿角色整体交给其他运行时的情况。
+**当前部署（GPT 包 watch-windows 0.2.3，2026-12-17 起全部在 Codex）**：GPT 线只跑 `host`。初审和总控是两个 Codex 审稿对话，各由 GPT 包的审稿服务运行下面的 `hub-host`，每张票起一个新的 `codex exec`，只看原始证据。Antigravity 的 `--wait-reviews` hub 已停用。
 
 没有子代理工具和 send_message 的运行时（例如本机的 GPT 命令行），用零 token 宿主接入，与 Antigravity 共用同一套文件请求、回执和审稿队列。代理交付的字段、类型与例子见 [AGENT_CONTRACT.md](AGENT_CONTRACT.md)：
 
