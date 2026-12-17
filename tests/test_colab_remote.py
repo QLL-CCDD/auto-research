@@ -944,5 +944,123 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertEqual(pick_auto(None), "boden-4090d")
 
 
+def _lock_tree_read_only(root: Path) -> list[tuple[Path, int]]:
+    saved = []
+    for p in [root, *root.rglob("*")]:
+        saved.append((p, p.stat().st_mode))
+    for p, mode in reversed(saved):
+        os.chmod(p, mode & ~0o222)
+    return saved
+
+
+class TestBridgeWithReadOnlyGitDir(unittest.TestCase):
+    """Codex `--sandbox workspace-write` keeps `.git` read-only, so `git fetch` could not write FETCH_HEAD and no
+    boden/Colab job left the office machine (PR #37 follow-up). The bridge must then work from its private git dir
+    under the git-ignored `_scratch/` without writing anything into the real `.git`."""
+
+    setUp_base = TestColabRemoteBridge.setUp
+    _run_cli = TestColabRemoteBridge._run_cli
+    _submit = TestColabRemoteBridge._submit
+    _push_remote_result = TestColabRemoteBridge._push_remote_result
+
+    def setUp(self) -> None:
+        self.setUp_base()
+        (self.work / ".gitignore").write_text("_scratch/\n", encoding="utf-8")
+        _git(self.work, "add", "--", ".gitignore")
+        _git(self.work, "commit", "-m", "ignore scratch")
+        _git(self.work, "push", "origin", "main")
+        self.source_sha = _git(self.work, "rev-parse", "HEAD")
+        self.git_dir = self.work / ".git"
+        self.real_refs_before = _git(self.work, "for-each-ref")
+        cr._BRIDGE_ENV_CACHE.clear()
+        self.addCleanup(cr._BRIDGE_ENV_CACHE.clear)
+        if os.name != "nt" and os.geteuid() != 0:
+            saved = _lock_tree_read_only(self.git_dir)
+            self.addCleanup(lambda: [os.chmod(p, m) for p, m in saved])
+            self.auto_detected = True
+        else:  # chmod does not stop writes here: force the private git dir instead
+            env = patch.dict(os.environ, {"AR_GIT_BRIDGE": "1"})
+            env.start()
+            self.addCleanup(env.stop)
+            self.auto_detected = False
+
+    def _bridge_git(self, *args: str) -> str:
+        bridge = self.work / cr.BRIDGE_GIT_DIR_REL
+        return subprocess.run(["git", "--git-dir", str(bridge), *args], capture_output=True, check=True,
+                              stdin=subprocess.DEVNULL).stdout.decode("utf-8").strip()
+
+    def test_submit_cancel_collect_and_snapshot_never_write_real_git_dir(self) -> None:
+        if self.auto_detected:
+            self.assertEqual(set(cr._bridge_env(self.work)), {"GIT_DIR", "GIT_WORK_TREE"})
+        jid = "RO_probe_202612170900"
+        rc_sub, out_sub, err_sub = self._submit(jid)
+        self.assertEqual(rc_sub, 0, err_sub)
+        self.assertIn("COLAB_REMOTE_SUBMITTED", out_sub)
+        job_sha = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid}")
+        self.assertEqual(_git(self.bare, "rev-list", "--parents", "-n", "1", job_sha).split(), [job_sha, self.source_sha])
+        self.assertEqual(_git(self.bare, "show", "-s", "--format=%an <%ae>", job_sha), "Lei Qian <qlei34151@gmail.com>")
+
+        jid2 = "RO_cancel_202612170901"
+        self.assertEqual(self._submit(jid2)[0], 0)  # before collect: harvested results make the worktree dirty
+
+        expected = {"comparison": {"delta_pp": 6.5}}
+        self._push_remote_result(jid, result_obj=expected)
+        rc_col, out_col, err_col = self._run_cli("collect", "--repo", str(self.work), "--remote", "origin",
+                                                 "--job-id", jid, mode=None)
+        self.assertEqual(rc_col, 0, err_col)
+        self.assertEqual(json.loads((self.exp_dir / "results" / "result.json").read_text(encoding="utf-8")), expected)
+
+        rc_can, out_can, err_can = self._run_cli("cancel", "--repo", str(self.work), "--remote", "origin",
+                                                 "--job-id", jid2)
+        self.assertEqual(rc_can, 0, err_can)
+        tip = _git(self.bare, "rev-parse", f"refs/heads/colab-jobs/{jid2}")
+        self.assertEqual(_git(self.bare, "diff-tree", "--no-commit-id", "--name-status", "-r", f"{tip}^", tip),
+                         f"A\tcolab_bridge/jobs/{jid2}/CANCEL")
+
+        # Path A: snapshot of a dirty experiment dir (git add into a temporary index) also needs object writes.
+        (self.exp_dir / "kept.py").write_text("print(1)\n", encoding="utf-8")
+        snap = cr.stage_experiment_snapshot(self.work, "origin", self.exp_dir, self.exp_rel, "RO_SNAP")
+        self.assertEqual(_git(self.bare, "rev-parse", "refs/heads/colab-src/RO_SNAP"), snap)
+        self.assertIn(f"{self.exp_rel}/kept.py", _git(self.bare, "ls-tree", "-r", "--name-only", snap).splitlines())
+
+        # Nothing was written into the real git dir; the private one borrows its objects.
+        self.assertEqual(_git(self.work, "for-each-ref"), self.real_refs_before)
+        self.assertFalse((self.git_dir / "FETCH_HEAD").exists())
+        self.assertNotIn("_scratch", _git(self.work, "status", "--porcelain", "--untracked-files=all"))
+        self.assertIn((self.git_dir / "objects").resolve().as_posix(),
+                      (self.work / cr.BRIDGE_GIT_DIR_REL / "objects/info/alternates").read_text(encoding="utf-8"))
+        self.assertEqual(self._bridge_git("cat-file", "-t", self.source_sha), "commit")
+
+    def test_writable_git_dir_keeps_using_it(self) -> None:
+        cr._BRIDGE_ENV_CACHE.clear()
+        other = self.base / "plain"
+        other.mkdir()
+        _git(other, "init", "-b", "main")
+        with patch.dict(os.environ, {"AR_GIT_BRIDGE": ""}):
+            self.assertEqual(cr._bridge_env(other), {})
+        self.assertFalse((other / cr.BRIDGE_GIT_DIR_REL).exists())
+
+    def test_denied_git_dir_probe_returns_once_and_selects_bridge(self) -> None:
+        """Windows deny-ACL case (chmod cannot simulate it): one refused create must mean read-only, no retries."""
+        cr._BRIDGE_ENV_CACHE.clear()
+        other = self.base / "denied"
+        other.mkdir()
+        _git(other, "init", "-b", "main")
+        real_open, calls = os.open, []
+        git_dir = str((other / ".git").resolve())
+
+        def deny(path, *a, **k):
+            if str(path).startswith(git_dir):
+                calls.append(path)
+                raise PermissionError(13, "Access is denied", str(path))
+            return real_open(path, *a, **k)
+
+        with patch.dict(os.environ, {"AR_GIT_BRIDGE": ""}), patch.object(cr.os, "open", deny):
+            env = cr._bridge_env(other)
+        self.assertEqual(Path(env["GIT_DIR"]), (other / cr.BRIDGE_GIT_DIR_REL).resolve())
+        self.assertEqual(len(calls), 1)  # one refused create is enough: no retries, no further probes
+        self.assertTrue((other / cr.BRIDGE_GIT_DIR_REL / "HEAD").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
