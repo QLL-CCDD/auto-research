@@ -1187,6 +1187,8 @@ class Tests(unittest.TestCase):
         store(exit_file, dict(attempt="x", rc=0))
         valid = dict(receipts()["probe"], key=info["key"])
         self.assertEqual(c._receipt_problem("probe", valid), "")
+        for phase in ("NOT_DISPATCHED", "SOURCE_UNCONFIRMED", "JOB_UNCONFIRMED"):
+            self.assertIn("no scientific result", c._receipt_problem("probe", dict(valid, status=phase)))
         for record in (dict(key=info["key"]), valid):
             store(claim, info)
             store(receipt, dict(record, status="NEEDS_RECONCILE", reason="blocked before dispatch"))

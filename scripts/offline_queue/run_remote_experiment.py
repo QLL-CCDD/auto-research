@@ -376,6 +376,12 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
     slug = re.sub(r"[^A-Za-z0-9_-]+", "_", args.task).strip("_")[:36] or "job"
     job_id = state["job"] if state else f"{slug}_{attempt[:12]}"
     rdir = f"colab_bridge/{job_id}"
+    journal = local.with_name(local.name + ".dispatch")
+    identity = dict(node=node, attempt=attempt, job=job_id, request=request)
+
+    def record(phase: str, **fields) -> None:
+        data = json.dumps(dict(identity, phase=phase, **fields), sort_keys=True).encode("utf-8")
+        g1._atomic_write_bytes(journal, data)
 
     setup_cmd = getattr(args, "setup_cmd", "") or ""
     share_ok = bool(getattr(args, "share_ok", False))
@@ -399,8 +405,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
                                          [e.relative_to(REPO_ROOT).as_posix() for e in explicit_extra])
         if changed:
             print(f"REMOTE_JOB_INPUT_CHANGED job_id={job_id} changed={','.join(changed[:5])}: the dispatched job is "
-                  f"kept; restore the inputs to resume, or cancel it (colab_remote.py cancel --job-id {job_id}) "
-                  f"and remove {pending} before dispatching again", file=sys.stderr)
+                  f"kept; verify the original inputs and reconcile {pending} before any further action", file=sys.stderr)
         return bool(changed)
 
     if state is not None:
@@ -411,6 +416,17 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             return 2
         print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt} job_id={job_id}")
     else:
+        # The destination lock is held. Reserve the local identity before any remote mutation.
+        # A crash leaves a durable stop even when no .pending could be written.
+        with journal.open("x", encoding="utf-8") as handle:
+            json.dump(dict(identity, phase="CHECKING"), handle)
+        try:
+            g1.preflight_dispatch(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, stage_source=True)
+        except g1.DispatchUnavailable as exc:
+            record("NOT_DISPATCHED", reason=str(exc))
+            print(f"REMOTE_NOT_DISPATCHED job_id={job_id} reason={exc}", file=sys.stderr)
+            return 2
+        record("SOURCE_UNCONFIRMED")
         source_sha = g1.stage_experiment_snapshot(
             REPO_ROOT, G1_REMOTE_ORIGIN, exp_dir, exp_rel, job_id, extra_files=explicit_extra, push_if_needed=True
         )
@@ -432,22 +448,24 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         )
         state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir, request=request, pid=None, job=job_id,
                      source_sha=source_sha, env=remote_env, setup=setup_cmd, script=script_rel, share_ok=share_ok)
+        record("JOB_UNCONFIRMED", source_sha=source_sha)
         with pending.open("x", encoding="utf-8") as handle:
             json.dump(state, handle)
-        try:
-            g1._git(REPO_ROOT, ["push", G1_REMOTE_ORIGIN, f"{commit_sha}:refs/heads/colab-jobs/{job_id}"], remote_op=True)
-        finally:
-            _gpu_manager_call([
-                "start", "--task", args.task, "--node", node, "--gpu", args.gpu,
-                "--project", "auto-research", "--pid", "0",
-                "--vram-mib", str(args.vram_mib), "--log", f"colab-results/{job_id}",
-                "--note", f"job_id={job_id} attempt={attempt}",
-            ])
+        g1._git(REPO_ROOT, ["push", G1_REMOTE_ORIGIN, f"{commit_sha}:refs/heads/colab-jobs/{job_id}"], remote_op=True)
+        _gpu_manager_call([
+            "start", "--task", args.task, "--node", node, "--gpu", args.gpu,
+            "--project", "auto-research", "--pid", "0",
+            "--vram-mib", str(args.vram_mib), "--log", f"colab-results/{job_id}",
+            "--note", f"job_id={job_id} attempt={attempt}",
+        ])
+        record("SUBMITTED", source_sha=source_sha)
 
     # Reconcile interrupted push if reservation existed before branch landed on remote
     chk_ls = g1._git(REPO_ROOT, ["ls-remote", G1_REMOTE_ORIGIN, f"refs/heads/colab-jobs/{job_id}"], remote_op=True, check=False)
-    if chk_ls.returncode == 0 and not chk_ls.stdout.strip():
-        raise RuntimeError(f"pending reservation {job_id} missing colab-jobs/{job_id} on remote; inspect before removing {pending}")
+    if chk_ls.returncode != 0:
+        raise RuntimeError(f"cannot verify remote job {job_id}; keep reservation")
+    if not chk_ls.stdout.strip():
+        raise RuntimeError(f"pending reservation {job_id} missing colab-jobs/{job_id} on remote; retain {pending}")
 
     terminal = False
     fin_status = "failed"
@@ -463,22 +481,16 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         if inputs_changed():  # edited while the job ran: keep the reservation, harvest nothing
             return 2
 
-        try:
-            info = g1.collect_job(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, dest_overrides={out_rel: local},
-                                  expected_source_sha=state.get("source_sha", ""))
-        except (ValueError, RuntimeError, FileNotFoundError) as exc:
-            # Result branch landed on remote, so terminal outcome is known unless fetch itself failed
-            msg = str(exc)
-            if "not found on remote" not in msg and "git fetch" not in msg:
-                terminal = True
-            raise
-
-        terminal = True
+        # A result ref alone establishes neither provenance nor successful completion.
+        info = g1.collect_job(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, dest_overrides={out_rel: local},
+                              expected_source_sha=state.get("source_sha", ""))
         raw = info["artifacts_bytes"][out_rel]
         digest = hashlib.sha256(raw).hexdigest()
         if args.summarizer:
             summary = args.summarizer(local, max_depth=2)
             print(summary if len(summary.encode("utf-8")) <= 1800 else "Summary exceeds 1800 bytes; see result file")
+        record("HARVESTED", source_sha=state["source_sha"], result_sha256=digest)
+        terminal = True
         fin_status = "completed"
         print(f"REMOTE_JOB_HARVESTED node={node} task={args.task} attempt={attempt} "
               f"job_id={job_id} sha256={digest} bytes={len(raw)} local_json={local}")
@@ -515,9 +527,12 @@ def main() -> int:
                     help="g1 nodes: the executor may pack this job with others on one GPU (ordinary training only; "
                          "never for wall-clock/FPS/latency measurements). Default: exclusive GPU")
     ap.add_argument("--dry-run", action="store_true", help="Run strict preflight and print the plan without SSH")
+    ap.add_argument("--resume-only", action="store_true", help="Require an existing reservation; never dispatch a new job")
     ap.add_argument("--summarize", action="store_true", help="Include a short tier1_harness summary (requires NumPy)")
     ap.add_argument("--require-key", action="append", default=[], help="Required final JSON field (repeatable)")
     args = ap.parse_args()
+    if args.resume_only and args.dry_run:
+        ap.error("--resume-only cannot be combined with --dry-run")
 
     if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
         ap.error("remote experiment dispatch requires AUTO_RESEARCH_MODE=explore")
@@ -568,6 +583,25 @@ def main() -> int:
                     raise ValueError
             except (ValueError, TypeError, OSError):
                 print(f"unrecognized reservation: {pending}", file=sys.stderr)
+                return 2
+        if args.resume_only and state is None:
+            print("REMOTE_RECONCILE_REQUIRED: no reservation to resume", file=sys.stderr)
+            return 2
+        if (state and state["node"] in G1_REMOTE_NODES
+                and not all(k in state for k in ("source_sha", "env", "setup", "script"))):
+            print("REMOTE_JOB_INPUT_CHANGED: reservation-without-recorded-inputs", file=sys.stderr)
+            return 2
+        # Check before --node auto can reroute a repeated request to a different pool.
+        journal = local.with_name(local.name + ".dispatch")
+        if journal.exists() or journal.is_symlink():
+            try:
+                entry = json.loads(journal.read_bytes())
+                if (not state or not isinstance(entry, dict)
+                        or entry.get("phase") not in ("JOB_UNCONFIRMED", "SUBMITTED")
+                        or any(entry.get(k) != state[k] for k in ("node", "attempt", "job", "request", "source_sha"))):
+                    raise ValueError
+            except (OSError, ValueError, KeyError):
+                print(f"REMOTE_RECONCILE_REQUIRED: {journal}", file=sys.stderr)
                 return 2
         return _dispatch(ap, args, script_path, local, pending, state)
 

@@ -70,6 +70,38 @@ def _atomic_write_bytes(dest: Path, data: bytes) -> None:
                 pass
 
 
+class DispatchUnavailable(RuntimeError):
+    """Only fixed reason codes may cross the worker/log boundary."""
+
+
+def preflight_dispatch(repo: Path, remote: str, job_id: str, *, stage_source: bool) -> None:
+    """Check non-interactive receive-pack access without creating refs. Server hooks may still reject a real push."""
+    job_id = _validate_job_id(job_id)
+    refs = [f"refs/heads/colab-jobs/{job_id}"]
+    if stage_source:
+        refs.append(f"refs/heads/colab-src/{job_id}")
+    try:
+        # The read-only bridge borrows objects and has no checked out HEAD of its own.
+        head = _plain_git(repo, ["rev-parse", "--verify", "HEAD^{commit}"])
+        if not re.fullmatch(r"[0-9a-f]{40}", head):
+            raise DispatchUnavailable("LOCAL_HEAD_UNKNOWN")
+        proc = _git(repo, ["push", "--dry-run", "--porcelain", "--no-follow-tags", remote,
+                           *(f"{head}:{ref}" for ref in refs)], remote_op=True, timeout=30, check=False,
+                    extra_env={"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"})
+    except (OSError, subprocess.SubprocessError, RuntimeError):
+        raise DispatchUnavailable("PUSH_CHECK_UNAVAILABLE") from None
+    if proc.returncode:
+        err = proc.stderr.lower()
+        denied = any(word in err for word in (b"authentication failed", b"could not read username",
+                     b"permission denied", b"access denied", b"403", b"terminal prompts disabled"))
+        raise DispatchUnavailable("AUTH_OR_ACCESS_DENIED" if denied else "PUSH_CHECK_FAILED")
+    # Accept only the exact proposed new refs. Never infer write access from ls-remote.
+    changes = [line.split("\t")[:2] for line in proc.stdout.decode("utf-8", "replace").splitlines()
+               if "\t" in line]
+    if sorted(changes) != sorted([["*", f"{head}:{ref}"] for ref in refs]):
+        raise DispatchUnavailable("UNVERIFIED_PUSH_PLAN")
+
+
 def _validate_job_id(job_id: str) -> str:
     jid = (job_id or "").strip()
     if not JOB_ID_RE.fullmatch(jid):
@@ -223,6 +255,8 @@ def _git(
     env.update(bridge)
     if extra_env:
         env.update(extra_env)
+    if remote_op:
+        env.update(GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
     proc = subprocess.run(
         cmd,
         cwd=str(repo),
@@ -233,6 +267,8 @@ def _git(
         env=env,
     )
     if check and proc.returncode != 0:
+        if remote_op and args[0] == "push":
+            raise RuntimeError(f"git push unconfirmed (exit {proc.returncode}); reconcile remote refs before retrying")
         stderr = proc.stderr.decode("utf-8", errors="replace").strip()
         stdout = proc.stdout.decode("utf-8", errors="replace").strip()
         detail = stderr or stdout or f"rc={proc.returncode}"
@@ -335,7 +371,7 @@ MAX_SNAPSHOT_TOTAL_BYTES = 50 * 1024 * 1024
 # Never shipped even when not git-ignored (pathspec globs under the experiment directory).
 _SNAPSHOT_EXCLUDE_GLOBS = (
     "**/__pycache__/**", "**/.pytest_cache/**", "**/.mypy_cache/**", "**/scratch/**",
-    "**/*.pyc", "**/*.pyo", "**/*.pending", "**/*.pending.tmp", "**/*.lock", "**/*.log",
+    "**/*.pyc", "**/*.pyo", "**/*.pending", "**/*.pending.tmp", "**/*.dispatch", "**/*.lock", "**/*.log",
     "**/.result.*", "**/novelty_prefetched_*", "**/*.tmp.*", "**/.env", "**/.env.*",
 )
 
@@ -677,11 +713,15 @@ def cmd_submit(args: argparse.Namespace) -> int:
     # Validate payload structure early before git/network work (with placeholder sha if dry checking syntax)
     _run_preflight_strict(repo, exp_abs, args.stage)
     if getattr(args, "stage_exp", False):
+        if not args.dry_run:
+            preflight_dispatch(repo, args.remote, job_id, stage_source=True)
         source_sha = stage_experiment_snapshot(
             repo, args.remote, exp_abs, exp_rel, job_id, push_if_needed=not args.dry_run
         )
     else:
         source_sha = _verify_clean_and_pushed(repo, args.remote, args.source_sha, job_id)
+        if not args.dry_run:
+            preflight_dispatch(repo, args.remote, job_id, stage_source=False)
     payload = _build_job_payload(args, job_id, source_sha, exp_rel)
     job_bytes = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
