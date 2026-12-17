@@ -1040,6 +1040,27 @@ class TestBridgeWithReadOnlyGitDir(unittest.TestCase):
             self.assertEqual(cr._bridge_env(other), {})
         self.assertFalse((other / cr.BRIDGE_GIT_DIR_REL).exists())
 
+    def test_denied_git_dir_probe_returns_once_and_selects_bridge(self) -> None:
+        """Windows deny-ACL case (chmod cannot simulate it): one refused create must mean read-only, no retries."""
+        cr._BRIDGE_ENV_CACHE.clear()
+        other = self.base / "denied"
+        other.mkdir()
+        _git(other, "init", "-b", "main")
+        real_open, calls = os.open, []
+        git_dir = str((other / ".git").resolve())
+
+        def deny(path, *a, **k):
+            if str(path).startswith(git_dir):
+                calls.append(path)
+                raise PermissionError(13, "Access is denied", str(path))
+            return real_open(path, *a, **k)
+
+        with patch.dict(os.environ, {"AR_GIT_BRIDGE": ""}), patch.object(cr.os, "open", deny):
+            env = cr._bridge_env(other)
+        self.assertEqual(Path(env["GIT_DIR"]), (other / cr.BRIDGE_GIT_DIR_REL).resolve())
+        self.assertLessEqual(len(calls), 3)  # one attempt per probed directory
+        self.assertTrue((other / cr.BRIDGE_GIT_DIR_REL / "HEAD").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

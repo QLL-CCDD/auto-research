@@ -107,22 +107,32 @@ BRIDGE_GIT_DIR_REL = "_scratch/git_bridge.git"
 _BRIDGE_ENV_CACHE: dict[str, dict[str, str]] = {}
 
 
+def _clean_git_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+                                                           "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
 def _plain_git(repo: Path, args: list[str]) -> str:
     proc = subprocess.run(["git", *args], cwd=str(repo), stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
-                          env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+                          env=_clean_git_env())
     if proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.decode('utf-8', 'replace').strip()}")
     return proc.stdout.decode("utf-8", "replace").strip()
 
 
 def _dir_writable(path: Path) -> bool:
+    """One create attempt. Not tempfile.mkstemp: on Windows it retries every PermissionError while os.access(W_OK)
+    (blind to deny ACLs) says the directory is writable, i.e. it would spin forever on a read-only .git."""
+    probe = path / f".ar-write-probe-{os.getpid()}-{os.urandom(8).hex()}"
     try:
-        fd, name = tempfile.mkstemp(prefix=".ar-write-probe-", dir=str(path))
+        fd = os.open(str(probe), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except OSError:
         return False
     os.close(fd)
     try:
-        os.unlink(name)
+        os.unlink(probe)
     except OSError:
         pass
     return True
@@ -138,7 +148,7 @@ def _bridge_env(repo: Path) -> dict[str, str]:
     if mode != "0":
         git_dir = Path(_plain_git(repo, ["rev-parse", "--absolute-git-dir"]))
         common = Path(_plain_git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]))
-        if mode == "1" or not (_dir_writable(git_dir) and _dir_writable(common / "objects")):
+        if mode == "1" or not all(_dir_writable(d) for d in {git_dir, common, common / "objects"}):
             top = Path(_plain_git(repo, ["rev-parse", "--show-toplevel"]))
             env = {"GIT_DIR": str(_ensure_bridge_dir(top, common)), "GIT_WORK_TREE": str(top)}
     _BRIDGE_ENV_CACHE[key] = env
@@ -146,20 +156,30 @@ def _bridge_env(repo: Path) -> dict[str, str]:
 
 
 def _ensure_bridge_dir(top: Path, common: Path) -> Path:
-    """Create (once, race-safe) the bare bridge git dir; refresh its alternates and config include every call."""
+    """Create (once, race-safe) the bare bridge git dir and refresh its alternates, config include and exclude
+    (once per process: _bridge_env caches). Repository hooks and sparse-checkout do not apply to the bridge.
+    Objects already present in the real repository are not copied: should its gc drop an unreachable one a bridge
+    ref points to, git reports a bad object; delete _scratch/git_bridge.git and the next call rebuilds it from the
+    remote."""
     bridge = top / BRIDGE_GIT_DIR_REL
     if not (bridge / "HEAD").is_file():
         bridge.parent.mkdir(parents=True, exist_ok=True)
         tmp = Path(tempfile.mkdtemp(prefix="git_bridge.tmp-", dir=str(bridge.parent)))
         subprocess.run(["git", "init", "-q", "--bare", str(tmp)], check=True, capture_output=True, timeout=60,
-                       stdin=subprocess.DEVNULL)
-        try:
-            os.replace(tmp, bridge)
-        except OSError:
+                       stdin=subprocess.DEVNULL, env=_clean_git_env())
+        for attempt in range(4):
+            try:
+                os.replace(tmp, bridge)
+                break
+            except OSError:
+                if (bridge / "HEAD").is_file():  # another process created it first
+                    break
+                if attempt == 3:
+                    raise
+                time.sleep(0.2)  # Windows: a scanner may still hold the fresh directory
+        if tmp.exists():
             import shutil
-            shutil.rmtree(tmp, ignore_errors=True)  # another process created it first
-            if not (bridge / "HEAD").is_file():
-                raise
+            shutil.rmtree(tmp, ignore_errors=True)
     alt = bridge / "objects" / "info" / "alternates"
     want_alt = (common / "objects").resolve().as_posix() + "\n"
     if not alt.is_file() or alt.read_text(encoding="utf-8") != want_alt:
