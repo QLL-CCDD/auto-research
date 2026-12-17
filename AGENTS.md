@@ -1,4 +1,5 @@
 # Auto-Research v4.2
+> Codex 开窗、降档、换窗与后台任务按 [模型分工与换窗](docs/ARCHITECTURE.md#codex-模型分工与换窗) 执行。核心科研判断、正式查重和双审用 Astra High，常规管理用 Sol Medium，唯一总监控用 Sol Low。
 > 每轮先 `Set-Location c:\Users\33539\Desktop\auto\auto-research`。详见 `docs/AGENTS_FULL_REFERENCE.md`、`docs/RED_TEAM_AUDIT_GATES.md`。
 > **对话分工以 `docs/ARCHITECTURE.md` 为准；`docs/BATCH.md` 是搜索对话用的管线工具**。限定调研或来件审核只读。批量探索额度默认全开，逐题交卡、池子低水位自动补题；仅用户明确点名课题及范围才由 `write-selected` 自动绑版本哈希写作（可批量授权）。研究阶段不读写作指南。
 
