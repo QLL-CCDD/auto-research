@@ -1177,6 +1177,37 @@ class Tests(unittest.TestCase):
         self.assertEqual(scenario("neg", dict(cost=-.5), None, (6, 11.99, 12)), ([False, False, True], {None}))
         self.assertEqual(scenario("old", {}, None, (6, 11.99, 12)), ([False, False, True], {None}))
 
+    def test_explicit_reconciliation_cannot_promote_or_replace_a_new_attempt(self):
+        from scripts import research_consumer as c
+        d = self.tmp / "blocked" / "A" / "v1"
+        claim, receipt, exit_file = d / "probe.claim.json", d / "probe.attempt-x.json", d / "exit.json"
+        info = dict(key="A@v1:probe", stage="probe", status="RUNNING", attempt="x",
+                    attempt_exit=str(exit_file), attempt_receipt=str(receipt))
+        store(claim, info)
+        store(exit_file, dict(attempt="x", rc=0))
+        valid = dict(receipts()["probe"], key=info["key"])
+        self.assertEqual(c._receipt_problem("probe", valid), "")
+        for record in (dict(key=info["key"]), valid):
+            store(claim, info)
+            store(receipt, dict(record, status="NEEDS_RECONCILE", reason="blocked before dispatch"))
+            original = receipt.read_bytes()
+            self.assertFalse(c._promote(claim, info))
+            frozen = claim.read_bytes()
+            self.assertEqual(json.loads(frozen)["status"], "NEEDS_RECONCILE")
+            self.assertIn("no scientific result", json.loads(frozen)["note"])
+            self.assertEqual(receipt.read_bytes(), original)
+            self.assertFalse(c._promote(claim, info))
+            self.assertEqual(frozen, claim.read_bytes())
+            store(receipt, valid)
+            self.assertFalse(c._promote(claim, info))
+            self.assertEqual(frozen, claim.read_bytes())
+            self.assertFalse((d / "probe.json").exists())
+        store(claim, dict(info, attempt="y"))
+        newer = claim.read_bytes()
+        store(receipt, dict(key=info["key"], probe={}))
+        self.assertFalse(c._promote(claim, info))
+        self.assertEqual(newer, claim.read_bytes())
+
     def test_receipt_schema_and_staged_bypass(self):
         from scripts import research_consumer as consumer
         P = consumer._receipt_problem
