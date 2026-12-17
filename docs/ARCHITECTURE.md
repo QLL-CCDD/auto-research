@@ -21,17 +21,17 @@
 
 | 角色 | 在哪 | 用的工具 | 不做 |
 |---|---|---|---|
-| idea 总管 | Codex 桌面端（GPT 包 watch-windows 0.2.3） | 原生开对话，也负责开总监控和两个审稿对话；`ledger_cli.py lessons`、`status --active`、各线 `pool.jsonl` 和 `nv_lanes.json`，用来定方向和去重范围 | 不挂 watch/host，不跑 `next-actions`，不当审稿人 |
-| 搜索对话·开放搜索 | Codex 的 GPT-B | 自动化管线：`research_consumer.py watch`→`next-actions`（Codex 用 `host`），自动补题 refill、`leads` 回流、`--peer-pool` 去重、`run_remote_experiment.py --node auto` | 不碰其他 state |
-| 搜索对话·重点方向 | 钱磊指定方向：Codex 的 F/Dxx | 同一管线加 `--direction`；也可以像 15 号那样人工推进，步骤见下文「重点方向人工推进」 | 同上 |
-| 冷静评审：初审 hub、总控 hub | Codex 桌面端的两个审稿对话，全部搜索对话共用 | 各配 GPT 包的审稿服务，跑 `research_consumer.py hub-host`：没有票时不调用模型，每张票起一个新的 `codex exec`，只看原始证据写 verdict（总控 PASS 另写 checks），服务核对后在队列锁内结单。审稿对话本身负责登记、看护和抽查 | 不看执行方自述，不替执行方补证据，不逐单代审 |
-| 总监控 | Codex 桌面端，全仓唯一 | 对话内定时任务每 30 分钟跑一次 `--full-patrol --compact`，用 `--batches` 看每个在跑的子 agent；队列管理见下节 | 不跑 `next-actions`/`watch`/`host`，不替审稿人结单 |
+| idea 总管 | Codex 桌面端（GPT 包 watch-windows 0.2.3）；Antigravity 也可，此时只能开 Antigravity 对话 | 原生开对话，也负责开总监控和两个审稿对话；`ledger_cli.py lessons`、`status --active`、各线 `pool.jsonl` 和 `nv_lanes.json`，用来定方向和去重范围 | 不挂 watch/host，不跑 `next-actions`，不当审稿人 |
+| 搜索对话·开放搜索 | Codex 的 GPT-B，或 Antigravity 开放窗 | 自动化管线：`research_consumer.py watch`→`next-actions`（Codex 用 `host`），自动补题 refill、`leads` 回流、`--peer-pool` 去重、`run_remote_experiment.py --node auto` | 不碰其他 state |
+| 搜索对话·重点方向 | 钱磊指定方向：Codex 的 F/Dxx，或 Antigravity 方向窗 | 同一管线加 `--direction`；也可以像 15 号那样人工推进，步骤见下文「重点方向人工推进」 | 同上 |
+| 冷静评审：初审 hub、总控 hub | 每个角色全机只有一个，在 Codex 或 Antigravity 都可，全部搜索对话共用 | Codex：各配 GPT 包的审稿服务，跑 `research_consumer.py hub-host`：没有票时不调用模型，每张票起一个新的 `codex exec`，只看原始证据写 verdict（总控 PASS 另写 checks），服务核对后在队列锁内结单；审稿对话本身负责登记、看护和抽查。Antigravity：`--bind-role` 登记后挂 `--wait-reviews --role <角色> --cid <本对话 ID>` 零 token 等单，逐单审、逐单 `--resolve-review` | 不看执行方自述，不替执行方补证据，不逐单代审 |
+| 总监控 | Codex 或 Antigravity，全仓唯一（`--bind-role monitor`） | Codex 用对话内定时任务、Antigravity 用 `schedule`，每 30 分钟跑一次 `--full-patrol --compact`，用 `--batches` 看每个在跑的子 agent；队列管理见下节 | 不跑 `next-actions`/`watch`/`host`，不替审稿人结单 |
 | 管线升级 | 本地，钱磊直接交流 | 推 `local/<主题>` 分支开 Draft PR；主对话审查，hahastudio 回归，独立复核后合入 | 不直推 main |
 
-2026-12-17 起 Antigravity 不再使用，上表各角色都在 Codex 桌面端运行，部署和提示词见 GPT 包 watch-windows 0.2.3（总监控 `04-monitor.txt`，审稿对话 `06-hub.txt`）。Antigravity 旧方向窗由总监控盘点后退役，在途题由 idea 总管按方向交给 Codex 的线，从当前阶段人工推进。
+上表每个角色都可以在 Codex 或 Antigravity 上开，两边可以同时有对话在跑（钱磊 2026-12-17：管线以后在 Antigravity 和本地 GPT 上都跑）。Codex 侧的部署和提示词见 GPT 包 watch-windows 0.2.3（总监控 `04-monitor.txt`，审稿对话 `06-hub.txt`）。两边共用的规矩见下文「两个运行时同时跑」。
 
 开窗即登记，所有搜索对话都登记进 `nv_lanes.json`：
-- Antigravity 搜索对话开窗时运行 `wait_job_done.py --enroll-lane <名> --cid <会话 ID> --track "<方向>"`。
+- Antigravity 搜索对话开窗时运行 `wait_job_done.py --enroll-lane <名> --cid <会话 ID> --track "<方向>"`。线名已被另一运行时的对话占着时返回 `LANE_HELD_BY_OTHER_RUNTIME`（返回码 5），不会被顶掉；确认原对话已停，再加 `--replace <原 ID>` 接手，或换个线名。
 - Codex 方向对话用 `ar_watch.py bind` 绑定真实 thread ID。宿主在第一次出现实际 state 时自动登记（`--runtime codex --state`），换批次时自动更新。
 - 叫停时运行 `--retire-lane`。
 
@@ -49,9 +49,43 @@
 
 ## 对话之间交流
 
-- 同一运行时内定向传话：Antigravity 之间用 `send_message`，Codex 之间用原生对话。一条消息只说一件事，附摘要、原文定位和证据路径。
-- 不同运行时之间不能直接传话。方向外线索交给同一运行时里 track 对得上的对话；对不上的，交给同一运行时的开放搜索。审稿票走共用的 `offline-queue\review_queue.json`，hub 自己醒来接单。
-- 所有线共用一份 `offline-queue`，里面有审稿队列、L40S 发号锁和战线表。
+所有线共用一份 `offline-queue`，里面有审稿队列、L40S 发号锁、战线表和信箱。一条消息只说一件事，附摘要、原文定位和证据路径；不群发。
+
+- **同一运行时内**：照旧，Antigravity 之间用 `send_message`，Codex 之间用原生对话。
+- **跨运行时，以及和 still.fail 之间**：用共用信箱 `scripts/offline_queue/ar_mail.py`（`send`、`ack`、`sync` 要在设了 `AUTO_RESEARCH_MODE=explore` 的子进程里运行；`inbox`、`wait` 不用）。
+  - 地址：角色 `idea-manager`、`monitor`、`auditor`、`controller`、`upgrade`、`remote`（still.fail 主对话），或 `nv_lanes.json` 里活跃线的 `name`：Codex 线登记为 `GPT-B`、`GPT-F`、`GPT-D01` 这样，Antigravity 窗是它 `--enroll-lane` 时用的名字。写错或已退役的地址直接报错，不会投进没人看的箱子。
+  - 发：`ar_mail.py send --from <自己的角色或线名> --to <地址> --subject "<一件事>" [--body ... | --body-file ...] [--ref <证据路径>]`。正文不超过 4000 字，长材料写文件给路径。
+  - 收：`ar_mail.py inbox --to <自己>`；处理完 `ar_mail.py ack --to <自己> <id>`。
+  - **Antigravity 对话**：开窗后挂一个后台 `ar_mail.py wait --to <自己>`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`），不耗 token，来信时结束并唤醒对话；读、处理、ack 后重新挂上。
+  - **Codex 对话**：每轮开始先看一次 `inbox`。Codex 对话不能被后台进程唤醒，由总监控在巡检时转告（见下）。
+  - **总监控**：`--full-patrol --compact` 有未读信时多出一行 `MAIL | unread <地址>=<封数>`，超过 60 分钟没处理报 `MAIL_STALE`。收件人在 Codex 上，用原生对话提醒它看信箱；在 Antigravity 上而一小时没醒，按掉线窗口处理（报钱磊换窗）。总监控的信由它自己每轮看。
+- 方向外线索：先交给 track 对得上的线，不管它在哪个运行时；对不上的交给开放搜索。审稿票不走信箱，照旧走 `review_queue.json`。
+
+## 远程和本地传话
+
+still.fail 上的主对话（`remote`）和办公机之间，经 GitHub 上的专用分支来回，不需要钱磊转述：
+- 办公机 → still.fail：`ar_mail.py send --to remote ...` 立即把信推到 `ar-mail/up/<id>`（推不上就留在本地，下次同步重推）。主对话的推送巡检看到后读信、处理，结论在 still.fail 对话里报给钱磊，需要办公机做的就回信。
+- still.fail → 办公机：主对话把信推到 `ar-mail/down/<id>`（信里写明收件地址）。办公机上任何一次 `wait` 或总监控巡检都会顺带同步（全机共用一个 5 分钟限频），把信投进对应信箱后删掉远端分支，同一封不会投两次；地址不认识的投给总监控。
+- 远端执行端（boden、平台 Colab）有异常时，经主对话回信给总监控。
+- 仓库是公开的：信里不写密钥、密码、未发表的全文，只写结论和路径。
+- 第一次使用前运行一次 `ar_mail.py sync` 建好信箱目录；没有信箱目录时巡检显示 `MAIL | off`，不做远程同步。有信箱目录后，`wait` 和巡检会顺带收远程信（删掉已投递的 `ar-mail/down/` 分支）。
+- 同一封信重推得到同一个提交，网络中断后重推不会被拒；推送和收信各自只允许一个进程在做，其他进程跳过本轮，信留在发件箱等下一轮。
+
+## 两个运行时同时跑
+
+| 共用的东西 | 规矩 | 由谁保证 |
+|---|---|---|
+| 战线表 `nv_lanes.json` | 一个线名只属于一个对话。Codex 线之间交接用 `ar_watch.py rehome`；跨运行时接手必须 `--replace <原 ID>` | `--enroll-lane` 拒绝跨运行时顶替（返回码 5） |
+| 初审、总控、总监控 | 每个角色全机一个，在哪个运行时都行。id 文件（`early_auditor_id.txt`、`lead_controller_id.txt`、`repo_manager_id.txt`）就是登记：Codex 审稿对话用 `ar_watch.py hub-bind`，其他运行时用 `wait_job_done.py --bind-role <角色> --cid <ID> [--runtime antigravity] [--replace <原 ID>]` | 已登记别人时两个命令都要 `--replace`；研究线和另一角色的 ID 被拒绝。被顶替的 GPT 审稿服务进 `REPLACED` 停审；`--wait-reviews --cid` 发现 id 文件不是自己时返回 6，停止接单 |
+| 审稿队列 | 两边共用一份，版本化、锁内结单 | 未改 |
+| 审稿是否有人接 | 巡检按 id 文件判断当前由谁审：GPT 审稿服务看它的心跳；其他运行时看 `--wait-reviews --cid` 写的心跳（90 分钟内算在岗）。不在岗且有待审票立即告警，在岗时待审超过 60 分钟才告警 | `--full-patrol` |
+| L40S 发号、`--node auto` 选卡、boden 3 卡上限 | 两边同一套 | 未改 |
+| 台账 | 只用 `ledger_cli.py` | 未改 |
+| 换窗提醒 | Antigravity 看对话记录大小，Codex 看实际上下文占比 | `--full-patrol` |
+
+已知的边界：
+- Codex 对话不能被后台进程唤醒，它收信靠总监控转告或自己每轮看信箱；总监控在 Antigravity 上时，转告不到 Codex 对话，只能在巡检里看到 `MAIL_STALE`，报钱磊。
+- Codex 的 Idea 总管只能开 Codex 对话；要开 Antigravity 方向窗，由钱磊在 Antigravity 开，开窗即 `--enroll-lane`。
 
 ## 看得见、能点名
 

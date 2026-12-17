@@ -1,0 +1,328 @@
+"""Shared mailbox (ar_mail.py) and the runtime-neutral role/lane registration in wait_job_done.py.
+
+Runs offline: the "GitHub" side of the remote bridge is a local bare repository.
+"""
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts/offline_queue"))
+import ar_mail  # noqa: E402
+import wait_job_done as queue  # noqa: E402
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=str(cwd), check=True, capture_output=True).stdout.decode().strip()
+
+
+class MailboxTests(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self.q = self.tmp / "q"
+        self.q.mkdir()
+        (self.q / "nv_lanes.json").write_text(json.dumps({"lanes": [
+            {"name": "B", "cid": "codex-b", "runtime": "codex", "active": True},
+            {"name": "NV9", "cid": "ag-nv9", "active": True},
+            {"name": "OLD", "cid": "ag-old", "active": False}]}), encoding="utf-8")
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def test_send_inbox_ack_and_addresses(self):
+        res = ar_mail.send("idea-manager", "NV9", "lead for you", "rows 3-5", ["experiments/x/notes.md"], qdir=self.q)
+        self.assertEqual(res["to"], "NV9")
+        rows = ar_mail.inbox("NV9", qdir=self.q)
+        self.assertEqual([r["subject"] for r in rows], ["lead for you"])
+        self.assertEqual(rows[0]["refs"], ["experiments/x/notes.md"])
+        # roles and active lanes only: a retired lane or a typo is refused, never silently dropped
+        for bad in ("OLD", "nv9", "monitr", "../x", ""):
+            with self.assertRaises(ValueError):
+                ar_mail.send("monitor", bad, "x", qdir=self.q)
+        with self.assertRaises(ValueError):
+            ar_mail.send("monitor", "B", "x", "y" * (ar_mail.MAX_BODY + 1), qdir=self.q)
+        with self.assertRaises(ValueError):
+            ar_mail.send("monitor", "B", "", qdir=self.q)
+        self.assertEqual(ar_mail.ack("NV9", [res["id"]], "done", qdir=self.q), [res["id"]])
+        self.assertEqual(ar_mail.ack("NV9", [res["id"]], qdir=self.q), [res["id"]])  # idempotent
+        self.assertEqual(ar_mail.inbox("NV9", qdir=self.q), [])
+        done = ar_mail.inbox("NV9", include_done=True, qdir=self.q)
+        self.assertEqual(done[0]["state"], "done")
+        self.assertEqual(done[0]["ack_note"], "done")
+        with self.assertRaises(FileNotFoundError):
+            ar_mail.ack("NV9", ["20261217T000000Z-deadbeef"], qdir=self.q)
+
+    def test_wait_is_zero_token_and_wakes_on_mail(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(ar_mail.wait("monitor", timeout=0.2, interval=0.05, qdir=self.q, sync_remote=False), 3)
+        self.assertIn("MAIL_WAIT_TIMEOUT", buf.getvalue())
+        ar_mail.send("auditor", "monitor", "ticket stuck", qdir=self.q)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(ar_mail.wait("monitor", timeout=5, interval=0.05, qdir=self.q, sync_remote=False), 0)
+        self.assertIn("subject: ticket stuck", buf.getvalue())
+
+    def test_patrol_line_flags_mail_unread_for_an_hour(self):
+        res = ar_mail.send("monitor", "B", "please rebase", qdir=self.q)
+        line, alerts = ar_mail.patrol_line(qdir=self.q)
+        self.assertEqual((line, alerts), ("MAIL | unread B=1", []))
+        f = self.q / "mail/B/new" / f"{res['id']}.json"
+        old = time.time() - 3700
+        os.utime(f, (old, old))
+        _, alerts = ar_mail.patrol_line(qdir=self.q)
+        self.assertEqual(len(alerts), 1)
+        self.assertTrue(alerts[0].startswith("MAIL_STALE B n=1"))
+
+    def test_remote_bridge_round_trip(self):
+        bare = self.tmp / "origin.git"
+        git(self.tmp, "init", "-q", "--bare", str(bare))
+        office = self.tmp / "office"
+        g1 = self.tmp / "g1"
+        for d in (office, g1):
+            git(self.tmp, "init", "-q", str(d))
+            git(d, "remote", "add", "origin", str(bare))
+        # office -> still.fail
+        res = ar_mail.send("monitor", "remote", "office table ready", "see path", ["offline-queue/x.md"],
+                           qdir=self.q, repo=office)
+        self.assertTrue(res["pushed"], res)
+        heads = git(office, "ls-remote", "--heads", "origin")
+        self.assertIn(f"refs/heads/ar-mail/up/{res['id']}", heads)
+        self.assertEqual(ar_mail.inbox("remote", qdir=self.q), [])  # pushed mail leaves the outbox
+        git(g1, "fetch", "-q", "origin", f"refs/heads/ar-mail/up/{res['id']}")
+        up = json.loads(git(g1, "show", f"FETCH_HEAD:ar_mail/{res['id']}.json"))
+        self.assertEqual((up["from"], up["subject"]), ("monitor", "office table ready"))
+        # still.fail -> office: one message to a lane, one to an unknown address (lands with the monitor)
+        ids = []
+        for to in ("NV9", "nobody"):
+            mid = ar_mail.new_id()
+            ids.append(mid)
+            payload = json.dumps({"id": mid, "from": "remote", "to": to, "subject": "reply " + to, "body": "ok",
+                                  "reply_to": res["id"]}).encode()
+            sha = ar_mail._root_commit(g1, f"ar_mail/{mid}.json", payload, "down", "2026-12-17T00:00:00Z")
+            git(g1, "push", "-q", "origin", f"{sha}:refs/heads/ar-mail/down/{mid}")
+        out = ar_mail.pull_remote(qdir=self.q, repo=office)
+        self.assertEqual(out["errors"], [])
+        self.assertEqual(sorted(out["deleted"]), sorted(ids))
+        nv9 = ar_mail.inbox("NV9", qdir=self.q)
+        self.assertEqual((nv9[0]["subject"], nv9[0]["origin"], nv9[0]["reply_to"]), ("reply NV9", "remote", res["id"]))
+        mon = ar_mail.inbox("monitor", qdir=self.q)
+        self.assertEqual(mon[0]["undeliverable_to"], "nobody")
+        self.assertNotIn("ar-mail/down", git(office, "ls-remote", "--heads", "origin"))
+        # a branch whose delete failed earlier is not delivered twice
+        sha = ar_mail._root_commit(g1, f"ar_mail/{ids[0]}.json", b'{"to": "NV9", "subject": "dup"}', "down",
+                                   "2026-12-17T00:00:01Z")
+        git(g1, "push", "-q", "origin", f"{sha}:refs/heads/ar-mail/down/{ids[0]}")
+        ar_mail.pull_remote(qdir=self.q, repo=office)
+        self.assertEqual(len(ar_mail.inbox("NV9", qdir=self.q)), 1)
+        # a commit carrying anything but its one message file is refused and left for inspection
+        mid = ar_mail.new_id()
+        env = dict(os.environ, GIT_INDEX_FILE=str(self.tmp / "idx"))
+        for rel in (f"ar_mail/{mid}.json", "scripts/evil.py"):
+            b = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=g1, input=b"{}", capture_output=True,
+                               check=True).stdout.decode().strip()
+            subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{b},{rel}"], cwd=g1, env=env,
+                           check=True)
+        tree = subprocess.run(["git", "write-tree"], cwd=g1, env=env, capture_output=True, check=True).stdout.decode().strip()
+        bad = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", tree, "-m", "x"],
+                             cwd=g1, capture_output=True, check=True).stdout.decode().strip()
+        git(g1, "push", "-q", "origin", f"{bad}:refs/heads/ar-mail/down/{mid}")
+        out = ar_mail.pull_remote(qdir=self.q, repo=office)
+        self.assertEqual(len(out["errors"]), 1)
+        self.assertIn(f"ar-mail/down/{mid}", git(office, "ls-remote", "--heads", "origin"))
+        # a push whose acknowledgement was lost (message still in the outbox) is retried as the same commit
+        res2 = ar_mail.send("monitor", "remote", "retry me", qdir=self.q, repo=office, push=False)
+        first = ar_mail.push_outbox(qdir=self.q, repo=office)
+        self.assertEqual(first["pushed"], [res2["id"]])
+        done_f = self.q / "mail/remote/done" / f"{res2['id']}.json"
+        msg = json.loads(done_f.read_text(encoding="utf-8"))
+        for k in ("acked_at", "ack_note", "state"):
+            msg.pop(k, None)
+        (self.q / "mail/remote/new" / f"{res2['id']}.json").write_text(json.dumps(msg), encoding="utf-8")
+        done_f.unlink()
+        again = ar_mail.push_outbox(qdir=self.q, repo=office)
+        self.assertEqual((again["pushed"], again["errors"]), ([res2["id"]], []))
+
+    def test_ack_moves_a_corrupt_message_out_of_the_inbox(self):
+        box = self.q / "mail/monitor/new"
+        box.mkdir(parents=True)
+        mid = "20261217T000000Z-0badf00d"
+        (box / f"{mid}.json").write_text("[1, 2]", encoding="utf-8")
+        rows = ar_mail.inbox("monitor", qdir=self.q)
+        self.assertEqual(rows[0]["corrupt"], "id mismatch or not an object")
+        self.assertEqual(ar_mail.ack("monitor", [mid], qdir=self.q), [mid])
+        self.assertEqual(ar_mail.inbox("monitor", qdir=self.q), [])
+
+    def test_unreadable_lane_registry_is_not_taken_for_no_lanes(self):
+        (self.q / "nv_lanes.json").write_text("{broken", encoding="utf-8")
+        with self.assertRaises(ar_mail.RegistryUnreadable):
+            ar_mail.check_address("NV9", qdir=self.q)
+        self.assertEqual(ar_mail.check_address("monitor", qdir=self.q), "monitor")
+
+    def test_package_import_shares_one_queue_module(self):
+        sys.path.insert(0, str(ROOT))
+        try:
+            from scripts.offline_queue import ar_mail as pkg_mail
+            from scripts.offline_queue import wait_job_done as pkg_queue
+        finally:
+            sys.path.remove(str(ROOT))
+        self.assertIs(pkg_mail.wq, pkg_queue)
+
+    def test_failed_push_stays_queued(self):
+        res = ar_mail.send("monitor", "remote", "no network", qdir=self.q, repo=self.tmp / "missing")
+        self.assertFalse(res["pushed"])
+        self.assertIn("push_error", res)
+        self.assertEqual(len(ar_mail.inbox("remote", qdir=self.q)), 1)
+
+
+class RoleAndLaneRegistrationTests(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.q = Path(self._td.name)
+        self.patches = [patch.object(queue, "STATE_DIR", self.q),
+                        patch.object(queue, "NV_LANES_FILE", self.q / "nv_lanes.json")]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self._td.cleanup()
+
+    def run_q(self, fn, *a, **kw):
+        err, out = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            rc = fn(*a, **kw)
+        return rc, out.getvalue() + err.getvalue()
+
+    def test_lane_is_not_taken_across_runtimes_silently(self):
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03", "jepa", runtime="codex",
+                                    state="/w/D03/state")[0], 0)
+        # Codex -> Codex handover (ar_watch rehome) keeps working
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex")[0], 0)
+        rc, txt = self.run_q(queue.enroll_nv_lane, "D03", "ag-window", "jepa")
+        self.assertEqual(rc, 5)
+        self.assertIn("LANE_HELD_BY_OTHER_RUNTIME", txt)
+        rec = queue.load_lane_records()[0]
+        self.assertEqual((rec["cid"], rec["runtime"]), ("codex-d03b", "codex"))
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "ag-window", "jepa", replace="codex-d03b")[0], 0)
+        rec = queue.load_lane_records()[0]
+        self.assertEqual((rec["cid"], rec["runtime"], rec["state"]), ("ag-window", "antigravity", ""))
+        # and back to Codex only with --replace too
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-new", runtime="codex")[0], 5)
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-new", runtime="codex", replace="ag-window")[0], 0)
+
+    def test_bind_role_one_conversation_per_role_across_runtimes(self):
+        self.assertEqual(self.run_q(queue.bind_role, "auditor", "ag-auditor-1")[0], 0)
+        self.assertEqual((self.q / "early_auditor_id.txt").read_text(encoding="utf-8"), "ag-auditor-1")
+        self.assertEqual(queue.role_runtime("auditor"), "antigravity")
+        rc, txt = self.run_q(queue.bind_role, "auditor", "codex-auditor")
+        self.assertEqual(rc, 5)
+        self.assertIn("--replace ag-auditor-1", txt)
+        self.assertEqual(self.run_q(queue.bind_role, "auditor", "codex-auditor", "codex", "ag-auditor-1")[0], 0)
+        self.assertEqual(queue.role_runtime("auditor"), "codex")
+        self.assertEqual(self.run_q(queue.bind_role, "controller", "codex-auditor")[0], 5)  # one role per thread
+        queue.enroll_nv_lane("NV9", "ag-nv9", "x")
+        self.assertEqual(self.run_q(queue.bind_role, "monitor", "ag-nv9")[0], 5)  # lanes are not reviewers
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "NV10", "codex-auditor", "x")[0], 5)  # nor the reverse
+        self.assertEqual(self.run_q(queue.bind_role, "monitor", "ag-monitor")[0], 0)
+        (self.q / "lead_controller_id.txt").write_text("hand-written-id", encoding="utf-8")
+        self.assertEqual(queue.role_runtime("controller"), "unknown")
+
+    def test_wait_reviews_refuses_a_hub_that_is_not_registered(self):
+        (self.q / "early_auditor_id.txt").write_text("codex-auditor", encoding="utf-8")
+        with patch.object(queue, "REVIEW_QUEUE_FILE", self.q / "review_queue.json"):
+            rc, txt = self.run_q(queue.wait_reviews, "auditor", timeout=0.1, interval=0.05, cid="ag-auditor")
+            self.assertEqual(rc, 6)
+            self.assertIn("HUB_NOT_REGISTERED", txt)
+            self.assertFalse((self.q / "hub_wait_auditor.json").exists())
+            rc, txt = self.run_q(queue.wait_reviews, "auditor", timeout=0.1, interval=0.05, cid="codex-auditor")
+            self.assertEqual(rc, 3)
+            beat = json.loads((self.q / "hub_wait_auditor.json").read_text(encoding="utf-8"))
+            self.assertEqual(beat["cid"], "codex-auditor")
+            # without --cid the old behaviour stays (hubs deployed before this change)
+            self.assertEqual(self.run_q(queue.wait_reviews, "auditor", timeout=0.1, interval=0.05)[0], 3)
+
+    def test_patrol_accepts_a_hub_on_either_runtime_and_shows_mail(self):
+        from concurrent.futures import Future
+        import concurrent.futures
+
+        class _FakePool:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def submit(self, fn, *a, **kw):
+                fut = Future()
+                name = getattr(fn, "__name__", "")
+                if "l40s" in name:
+                    fut.set_result("L40S_QUEUE (cached=True, active=1, pending=0, max_slot=P188):")
+                elif "colab" in name:
+                    fut.set_result("COLAB_STATUS cdp=True schedulable_idle=True")
+                elif "gpumgr" in name:
+                    fut.set_result("GPU ok")
+                elif "health" in name:
+                    fut.set_result('DASHBOARD_8768: HTTP 200 {"ok": true}\nLEDGER_SUMMARY total=1')
+                elif "batches" in name:
+                    fut.set_result({"states": [], "alerts": [], "gpu_work": 0})
+                else:
+                    fut.set_result("NUDGE_REQUIRED count=0\nUNDELIVERED_ALERT_REQUIRED count=0")
+                return fut
+
+        w = self.q / "watch"
+        hub = w / "hub-auditor"
+        hub.mkdir(parents=True)
+        (hub / "owner.json").write_text(json.dumps({"thread_id": "codex-aud"}), encoding="utf-8")
+        (hub / "status.json").write_text(json.dumps({"status": "REPLACED", "reason": "early_auditor_id.txt names ag-aud"}),
+                                         encoding="utf-8")
+        submitted = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 300))
+        (self.q / "review_queue.json").write_text(json.dumps({"items": [
+            {"idea_id": "X-1", "role": "auditor", "version": "v1", "status": "PENDING", "submitted_at": submitted}]}),
+            encoding="utf-8")
+        self.run_q(queue.bind_role, "auditor", "ag-aud")
+        queue._hub_wait_beat("auditor", "ag-aud")
+        ar_mail.send("auditor", "monitor", "please look at X-1 inputs", qdir=self.q)
+
+        def patrol():
+            buf = io.StringIO()
+            with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=_FakePool()), \
+                    patch.object(queue, "REVIEW_QUEUE_FILE", self.q / "review_queue.json"), \
+                    patch.object(queue, "_check_hub_context_watermarks", return_value=[]), \
+                    patch.object(queue, "l40s_live_counts",
+                                 return_value=dict(running=1, pending=0, daemon_alive=True, daemon_pid="7")), \
+                    patch.object(ar_mail, "sync", return_value={"push": {"pushed": [], "errors": []},
+                                                                "pull": {"delivered": [], "deleted": [], "errors": []}}), \
+                    patch.dict(os.environ, {"AUTO_RESEARCH_WATCH_DIR": str(w)}), contextlib.redirect_stdout(buf):
+                self.assertEqual(queue.run_full_patrol(compact=True), 0)
+            return buf.getvalue()
+
+        with patch.object(ar_mail.wq, "STATE_DIR", self.q):
+            ok = patrol()
+            self.assertIn("PATROL_COMPACT_OK", ok)
+            self.assertIn("MAIL | unread monitor=1", ok)
+            self.assertNotIn("CODEX_REPLACED", ok)
+            # the Antigravity hub stopped waiting long ago: the ticket has nobody to take it
+            beat = json.loads((self.q / "hub_wait_auditor.json").read_text(encoding="utf-8"))
+            beat["at"] -= 7200
+            (self.q / "hub_wait_auditor.json").write_text(json.dumps(beat), encoding="utf-8")
+            stale = patrol()
+            self.assertNotIn("PATROL_COMPACT_OK", stale)
+            self.assertIn("REVIEW_BACKLOG count=1", stale)
+            # an id file nobody accounts for keeps the GPT service's REPLACED an alert
+            (self.q / "role_bindings.json").unlink()
+            self.assertIn("CODEX_REPLACED hub-auditor", patrol())
+
+
+if __name__ == "__main__":
+    unittest.main()
