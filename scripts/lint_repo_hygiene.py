@@ -29,6 +29,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __package__:
+    from .ledger_cli import ALLOWED_ID_RE
+else:
+    from ledger_cli import ALLOWED_ID_RE
+
 ROOT = Path(__file__).resolve().parent.parent
 
 REQUIRED_CAPPED_FILES = [
@@ -172,7 +177,7 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
         errs.append(f"[Check 2] L5 IDs in idea_tags.json {sorted(tag_l5)} != sealed_vault {sorted(vault_ids)}")
 
     md_ledger = (ROOT / "docs" / "MASTER_IDEA_LEDGER.md").read_text(encoding="utf-8")
-    md_ledger_ids = set(re.findall(r"^\|\s*`L[0-5][^`]*`\s*\|\s*\*\*`([A-Z0-9-]+)`\*\*\s*\|", md_ledger, re.M))
+    md_ledger_ids = set(re.findall(r"^\|\s*`L[0-5][^`]*`\s*\|\s*\*\*`([A-Z0-9_-]+)`\*\*\s*\|", md_ledger, re.M))
     if md_ledger_ids != ledger_set:
         errs.append(
             f"[Check 2] MASTER_IDEA_LEDGER.md mismatch: missing={sorted(ledger_set - md_ledger_ids)}, extra={sorted(md_ledger_ids - ledger_set)}"
@@ -180,7 +185,7 @@ def check_four_way_consistency(ledger: dict) -> list[str]:
 
     md_tax = (ROOT / "docs" / "IDEA_TAXONOMY_AND_AUDIT_INDEX.md").read_text(encoding="utf-8")
     sec2 = md_tax.split("## 二、", 1)[-1].split("## 三、", 1)[0] if "## 二、" in md_tax else md_tax
-    tax_ids = set(re.findall(r"`((?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD|NV[0-9]+|RSS|IROS)-[0-9]+)`", sec2))
+    tax_ids = set(re.findall(rf"`({ALLOWED_ID_RE.pattern})`", sec2))
     if tax_ids != ledger_set:
         errs.append(
             f"[Check 2] IDEA_TAXONOMY_AND_AUDIT_INDEX.md Sec.2 mismatch: missing={sorted(ledger_set - tax_ids)}, extra={sorted(tax_ids - ledger_set)}"

@@ -45,7 +45,12 @@ ELIMINATED_DIGEST_MD = ROOT / "docs" / "ELIMINATED_IDEAS_DIGEST.md"
 FALS_MD = ROOT / "docs" / "FALSIFICATION_LESSONS.md"
 LOCK_FILE = ROOT / "docs" / "ideas" / ".ledger.lock"
 
-ALLOWED_ID_RE = re.compile(r"^(?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD|NV[0-9]+|RSS|IROS)-[0-9]+$")
+# Watch 0.2.3 generates lane/batch/sequence and lane/batch/refill/sequence IDs.
+# The batch contract also documents short lane/sequence IDs.
+ALLOWED_ID_RE = re.compile(
+    r"(?:(?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD|NV[0-9]+|RSS|IROS)-[0-9]+"
+    r"|G-(?:B|F|D[A-Z0-9]{1,7})-(?:[0-9]+|[A-Z0-9][A-Z0-9_-]{0,39}(?:-R[0-9]+)?-[0-9]{3,}))"
+)
 
 TAG_TO_LABEL = {
     "noise_flow": "🌀噪声与流场",
@@ -186,7 +191,7 @@ def _sync_master_md(idea: dict) -> None:
     replaced = False
     last_active_idx = None
     last_table_idx = None
-    any_row_re = re.compile(r"^\|\s*`(L[0-5][^`]*)`\s*\|\s*\*\*`([A-Z0-9-]+)`\*\*\s*\|")
+    any_row_re = re.compile(r"^\|\s*`(L[0-5][^`]*)`\s*\|\s*\*\*`([A-Z0-9_-]+)`\*\*\s*\|")
 
     for idx, line in enumerate(lines):
         if row_re.match(line):
@@ -362,7 +367,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_register(args: argparse.Namespace) -> int:
     iid = args.id.strip()
-    if not ALLOWED_ID_RE.match(iid):
+    if not ALLOWED_ID_RE.fullmatch(iid):
         print(f"ERROR: 非法 ID '{iid}'，必须匹配 {ALLOWED_ID_RE.pattern}", file=sys.stderr)
         return 2
     primary_tag = _resolve_tag(args.primary_tag)
