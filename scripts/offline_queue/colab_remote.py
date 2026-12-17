@@ -17,6 +17,8 @@ Protocol (shared with remote g1 runner; does NOT touch local CDP run_remote_expe
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
+from contextvars import ContextVar
 import datetime as dt
 import json
 import os
@@ -96,6 +98,43 @@ def _require_explore_mode(action: str) -> None:
         raise PermissionError(f"colab_remote {action} requires AUTO_RESEARCH_MODE=explore")
 
 
+_transport: ContextVar[tuple[Path, Path] | None] = ContextVar("g1_transport", default=None)
+
+
+@contextmanager
+def isolated_transport(repo: Path):
+    """Use the checkout as read-only input. Keep Git metadata for one bridge invocation in temp."""
+    repo = repo.resolve()
+    if any(os.environ.get(k) for k in ("GIT_DIR", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_WORK_TREE")):
+        raise ValueError("isolated transport needs a normal checkout without Git directory overrides")
+
+    def git_path(*args: str) -> Path:
+        return Path(os.fsdecode(_git(repo, ["rev-parse", "--path-format=absolute", *args]).stdout.strip()))
+
+    common = git_path("--git-common-dir")
+    objects = git_path("--git-path", "objects")
+    hooks = git_path("--git-path", "hooks")
+    head = _git(repo, ["rev-parse", "--verify", "HEAD^{commit}"]).stdout.decode("ascii").strip()
+    with tempfile.TemporaryDirectory(prefix="g1-transport-", ignore_cleanup_errors=True) as td:
+        scratch = Path(td).resolve()
+        _git(repo, ["init", "--bare", str(scratch)])
+        # Retain the repository's remote, attributes, excludes and hooks. No URL or credentials are copied.
+        _git(repo, ["--git-dir", str(scratch), "config", "include.path", (common / "config").as_posix()])
+        _git(repo, ["--git-dir", str(scratch), "config", "core.hooksPath", hooks.as_posix()])
+        for name in ("exclude", "attributes"):
+            source = common / "info" / name
+            if source.is_file():
+                (scratch / "info" / name).write_bytes(source.read_bytes())
+        (scratch / "objects/info/alternates").write_text(objects.as_posix() + "\n", encoding="utf-8", newline="\n")
+        token = _transport.set((repo, scratch))
+        try:
+            # Advertise the local base when fetching a newer remote tip, including on a fresh resume.
+            _git(repo, ["update-ref", "refs/transport/base", head])
+            yield
+        finally:
+            _transport.reset(token)
+
+
 def _git(
     repo: Path,
     args: list[str],
@@ -107,10 +146,15 @@ def _git(
     check: bool = True,
 ) -> subprocess.CompletedProcess[bytes]:
     cmd = ["git"]
+    transport = _transport.get()
+    if transport is not None and repo.resolve() == transport[0]:
+        cmd.extend(["--git-dir", str(transport[1]), "--work-tree", str(transport[0])])
     if remote_op:
         cmd.extend(["-c", "http.sslBackend=openssl"])
     cmd.extend(args)
     env = os.environ.copy()
+    if transport is not None:
+        env.pop("GIT_INDEX_FILE", None)
     env.setdefault("GIT_TERMINAL_PROMPT", "0")
     if extra_env:
         env.update(extra_env)

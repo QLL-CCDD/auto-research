@@ -2,6 +2,8 @@
 
 办公机优先从当前仓库运行。Windows 独立副本需一起更新本目录的 Python 文件，旁边保留同级的 `auto-research/` 与 `colab-grabber/`。不要替换在跑进程。这里的 `--node colab` 指办公机浏览器的本地 CDP，需有一个已连接的 Colab 标签页、已加载 grabber 和专用的首个代码单元，执行时会清空并重写该单元（`colab_exec.py status` 仅读状态）。远端 g1 算力池（`boden-4090d` 个人配额上限 3 卡，与远端 Colab `colab-g1` / `colab-g4` / `colab-l4` / `colab-t4`，池内仅 `G4/L4/T4`）已通过路径 A 统一接入 `run_remote_experiment.py`：`--node auto` 按“`l40s-1`（队列无 pending 时）→ 本机空闲 CDP `colab` → 远端 `boden-4090d`（活跃 `boden-4090d` 在途单 `< 3`）→ `colab-g1`（平台 Colab 不设张数上限，执行端只在有派单时开机、没有空闲 Colab 时排队）”顺序自动选卡，通过 `colab_remote.py` 的临时 `GIT_INDEX_FILE` 按 `.gitattributes` 规范化 LF 后**仅将当前实验目录与显式 `--extra-upload` 文件**（单文件 `≤20 MiB`、合计 `≤50 MiB`）推至 `colab-src/<job_id>` 并派发 `colab-jobs/<job_id>`（`boden-4090d` 默认携带 `"env": "sim311"` 复用预装共享 venv；不触碰本地 `HEAD` 与其他课题未入库文件，支持 `.pending` 超时续等与 `:8765` 登记；同实验全对比臂须守 `G12` 同卡跑完，底层协议见 `docs/COLAB_REMOTE.md`）。
 
+`run_remote_experiment.py` 通过 Git 桥选卡、派单及收果时，每次调用使用独立临时 Git 目录。共享仓库提供只读对象、配置和实验输入，临时目录承载 `FETCH_HEAD`、传输引用及新对象。重启后根据原 `.pending` 和远端分支续收。运行账户仍须有临时目录写权限和原远端读写权限。不要改共享 `.git` 权限或清理既有占位来重试。
+
 在已授权的探索任务中，示例先用 `--dry-run`。调研、只读审核和写稿流程不调用此命令。
 
 ```powershell

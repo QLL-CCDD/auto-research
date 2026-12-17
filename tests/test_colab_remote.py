@@ -425,6 +425,33 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertEqual(rc_st2, 0)
         self.assertIn("in_flight=0 ready=1", out_st2)
 
+    def test_isolated_bridge_fetches_new_main_without_mutating_checkout(self) -> None:
+        tree = _git(self.bare, "rev-parse", "main^{tree}")
+        latest = _git(self.bare, "commit-tree", tree, "-p", self.source_sha, "-m", "remote advance")
+        _git(self.bare, "update-ref", "refs/heads/main", latest)
+        meta = self.work / ".git"
+        (meta / "FETCH_HEAD").write_bytes(b"do not modify\n")
+        (meta / "info/exclude").write_text("private-scratch.txt\n", encoding="utf-8")
+        (self.exp_dir / "private-scratch.txt").write_text("local only", encoding="utf-8")
+        (self.exp_dir / "fresh.py").write_text("print(1)\n", encoding="utf-8")
+
+        def contents():
+            return {str(p.relative_to(meta)): p.read_bytes() for p in meta.rglob("*") if p.is_file()}
+
+        before = contents()
+        with cr.isolated_transport(self.work):
+            source = cr.stage_experiment_snapshot(self.work, "origin", self.exp_dir, self.exp_rel, "transport_test")
+            scratch = Path(cr._git(self.work, ["rev-parse", "--absolute-git-dir"]).stdout.decode().strip())
+            self.assertNotEqual(scratch, meta)
+            self.assertTrue((scratch / "FETCH_HEAD").exists())
+        self.assertFalse(scratch.exists())
+        self.assertEqual(contents(), before)
+        self.assertEqual(_git(self.bare, "rev-parse", source + "^"), latest)
+        paths = _git(self.bare, "ls-tree", "-r", "--name-only", source)
+        self.assertIn("fresh.py", paths)
+        self.assertNotIn("private-scratch.txt", paths)
+        self.assertEqual(cr._git(self.work, ["rev-parse", "HEAD"]).stdout.decode().strip(), self.source_sha)
+
     def test_path_a_unified_runner_dirty_worktree_resume_and_auto_fallback(self) -> None:
         import run_remote_experiment as runner
 

@@ -119,7 +119,8 @@ def _select_auto_node() -> str:
 
     try:
         import colab_remote as g1
-        st = g1.query_remote_status(REPO_ROOT, G1_REMOTE_ORIGIN, timeout=10, inspect_in_flight=True)
+        with g1.isolated_transport(REPO_ROOT):
+            st = g1.query_remote_status(REPO_ROOT, G1_REMOTE_ORIGIN, timeout=10, inspect_in_flight=True)
         if int(st.get("boden_in_flight_count", 999)) < BODEN_MAX_CONCURRENT:
             return "boden-4090d"
         # Platform Colab has no per-user cap: the executor opens a VM only for a dispatched job and queues it otherwise.
@@ -624,7 +625,9 @@ def _dispatch(ap, args, script_path, local, pending, state):
         inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key)]
         request = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
         try:
-            return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request)
+            import colab_remote as g1
+            with g1.isolated_transport(REPO_ROOT):
+                return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request)
         except Exception as exc:
             reason = type(exc).__name__ if isinstance(exc, subprocess.SubprocessError) else str(exc)
             event = "REMOTE_JOB_PENDING" if pending.exists() else "REMOTE_JOB_FAILED"
