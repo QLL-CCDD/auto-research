@@ -108,7 +108,7 @@ class MailboxTests(unittest.TestCase):
             ids.append(mid)
             payload = json.dumps({"id": mid, "from": "remote", "to": to, "subject": "reply " + to, "body": "ok",
                                   "reply_to": res["id"]}).encode()
-            sha = ar_mail._root_commit(g1, f"ar_mail/{mid}.json", payload, "down")
+            sha = ar_mail._root_commit(g1, f"ar_mail/{mid}.json", payload, "down", "2026-12-17T00:00:00Z")
             git(g1, "push", "-q", "origin", f"{sha}:refs/heads/ar-mail/down/{mid}")
         out = ar_mail.pull_remote(qdir=self.q, repo=office)
         self.assertEqual(out["errors"], [])
@@ -119,7 +119,8 @@ class MailboxTests(unittest.TestCase):
         self.assertEqual(mon[0]["undeliverable_to"], "nobody")
         self.assertNotIn("ar-mail/down", git(office, "ls-remote", "--heads", "origin"))
         # a branch whose delete failed earlier is not delivered twice
-        sha = ar_mail._root_commit(g1, f"ar_mail/{ids[0]}.json", b'{"to": "NV9", "subject": "dup"}', "down")
+        sha = ar_mail._root_commit(g1, f"ar_mail/{ids[0]}.json", b'{"to": "NV9", "subject": "dup"}', "down",
+                                   "2026-12-17T00:00:01Z")
         git(g1, "push", "-q", "origin", f"{sha}:refs/heads/ar-mail/down/{ids[0]}")
         ar_mail.pull_remote(qdir=self.q, repo=office)
         self.assertEqual(len(ar_mail.inbox("NV9", qdir=self.q)), 1)
@@ -138,6 +139,43 @@ class MailboxTests(unittest.TestCase):
         out = ar_mail.pull_remote(qdir=self.q, repo=office)
         self.assertEqual(len(out["errors"]), 1)
         self.assertIn(f"ar-mail/down/{mid}", git(office, "ls-remote", "--heads", "origin"))
+        # a push whose acknowledgement was lost (message still in the outbox) is retried as the same commit
+        res2 = ar_mail.send("monitor", "remote", "retry me", qdir=self.q, repo=office, push=False)
+        first = ar_mail.push_outbox(qdir=self.q, repo=office)
+        self.assertEqual(first["pushed"], [res2["id"]])
+        done_f = self.q / "mail/remote/done" / f"{res2['id']}.json"
+        msg = json.loads(done_f.read_text(encoding="utf-8"))
+        for k in ("acked_at", "ack_note", "state"):
+            msg.pop(k, None)
+        (self.q / "mail/remote/new" / f"{res2['id']}.json").write_text(json.dumps(msg), encoding="utf-8")
+        done_f.unlink()
+        again = ar_mail.push_outbox(qdir=self.q, repo=office)
+        self.assertEqual((again["pushed"], again["errors"]), ([res2["id"]], []))
+
+    def test_ack_moves_a_corrupt_message_out_of_the_inbox(self):
+        box = self.q / "mail/monitor/new"
+        box.mkdir(parents=True)
+        mid = "20261217T000000Z-0badf00d"
+        (box / f"{mid}.json").write_text("[1, 2]", encoding="utf-8")
+        rows = ar_mail.inbox("monitor", qdir=self.q)
+        self.assertEqual(rows[0]["corrupt"], "id mismatch or not an object")
+        self.assertEqual(ar_mail.ack("monitor", [mid], qdir=self.q), [mid])
+        self.assertEqual(ar_mail.inbox("monitor", qdir=self.q), [])
+
+    def test_unreadable_lane_registry_is_not_taken_for_no_lanes(self):
+        (self.q / "nv_lanes.json").write_text("{broken", encoding="utf-8")
+        with self.assertRaises(ar_mail.RegistryUnreadable):
+            ar_mail.check_address("NV9", qdir=self.q)
+        self.assertEqual(ar_mail.check_address("monitor", qdir=self.q), "monitor")
+
+    def test_package_import_shares_one_queue_module(self):
+        sys.path.insert(0, str(ROOT))
+        try:
+            from scripts.offline_queue import ar_mail as pkg_mail
+            from scripts.offline_queue import wait_job_done as pkg_queue
+        finally:
+            sys.path.remove(str(ROOT))
+        self.assertIs(pkg_mail.wq, pkg_queue)
 
     def test_failed_push_stays_queued(self):
         res = ar_mail.send("monitor", "remote", "no network", qdir=self.q, repo=self.tmp / "missing")
@@ -151,8 +189,7 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
         self._td = tempfile.TemporaryDirectory()
         self.q = Path(self._td.name)
         self.patches = [patch.object(queue, "STATE_DIR", self.q),
-                        patch.object(queue, "NV_LANES_FILE", self.q / "nv_lanes.json"),
-                        patch.object(queue, "ROLE_BINDINGS_FILE", self.q / "role_bindings.json")]
+                        patch.object(queue, "NV_LANES_FILE", self.q / "nv_lanes.json")]
         for p in self.patches:
             p.start()
 
@@ -196,6 +233,7 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
         self.assertEqual(self.run_q(queue.bind_role, "controller", "codex-auditor")[0], 5)  # one role per thread
         queue.enroll_nv_lane("NV9", "ag-nv9", "x")
         self.assertEqual(self.run_q(queue.bind_role, "monitor", "ag-nv9")[0], 5)  # lanes are not reviewers
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "NV10", "codex-auditor", "x")[0], 5)  # nor the reverse
         self.assertEqual(self.run_q(queue.bind_role, "monitor", "ag-monitor")[0], 0)
         (self.q / "lead_controller_id.txt").write_text("hand-written-id", encoding="utf-8")
         self.assertEqual(queue.role_runtime("controller"), "unknown")
@@ -263,7 +301,8 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
                     patch.object(queue, "_check_hub_context_watermarks", return_value=[]), \
                     patch.object(queue, "l40s_live_counts",
                                  return_value=dict(running=1, pending=0, daemon_alive=True, daemon_pid="7")), \
-                    patch.object(ar_mail, "sync", return_value={"skipped": True}), \
+                    patch.object(ar_mail, "sync", return_value={"push": {"pushed": [], "errors": []},
+                                                                "pull": {"delivered": [], "deleted": [], "errors": []}}), \
                     patch.dict(os.environ, {"AUTO_RESEARCH_WATCH_DIR": str(w)}), contextlib.redirect_stdout(buf):
                 self.assertEqual(queue.run_full_patrol(compact=True), 0)
             return buf.getvalue()

@@ -52,8 +52,8 @@
 所有线共用一份 `offline-queue`，里面有审稿队列、L40S 发号锁、战线表和信箱。一条消息只说一件事，附摘要、原文定位和证据路径；不群发。
 
 - **同一运行时内**：照旧，Antigravity 之间用 `send_message`，Codex 之间用原生对话。
-- **跨运行时，以及和 still.fail 之间**：用共用信箱 `scripts/offline_queue/ar_mail.py`（在设了 `AUTO_RESEARCH_MODE=explore` 的子进程里运行）。
-  - 地址：角色 `idea-manager`、`monitor`、`auditor`、`controller`、`upgrade`、`remote`（still.fail 主对话），或 `nv_lanes.json` 里的活跃线名（B、F、D03、NV9……）。写错或已退役的地址直接报错，不会投进没人看的箱子。
+- **跨运行时，以及和 still.fail 之间**：用共用信箱 `scripts/offline_queue/ar_mail.py`（`send`、`ack`、`sync` 要在设了 `AUTO_RESEARCH_MODE=explore` 的子进程里运行；`inbox`、`wait` 不用）。
+  - 地址：角色 `idea-manager`、`monitor`、`auditor`、`controller`、`upgrade`、`remote`（still.fail 主对话），或 `nv_lanes.json` 里活跃线的 `name`：Codex 线登记为 `GPT-B`、`GPT-F`、`GPT-D01` 这样，Antigravity 窗是它 `--enroll-lane` 时用的名字。写错或已退役的地址直接报错，不会投进没人看的箱子。
   - 发：`ar_mail.py send --from <自己的角色或线名> --to <地址> --subject "<一件事>" [--body ... | --body-file ...] [--ref <证据路径>]`。正文不超过 4000 字，长材料写文件给路径。
   - 收：`ar_mail.py inbox --to <自己>`；处理完 `ar_mail.py ack --to <自己> <id>`。
   - **Antigravity 对话**：开窗后挂一个后台 `ar_mail.py wait --to <自己>`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`），不耗 token，来信时结束并唤醒对话；读、处理、ack 后重新挂上。
@@ -68,7 +68,8 @@ still.fail 上的主对话（`remote`）和办公机之间，经 GitHub 上的�
 - still.fail → 办公机：主对话把信推到 `ar-mail/down/<id>`（信里写明收件地址）。办公机上任何一次 `wait` 或总监控巡检都会顺带同步（全机共用一个 5 分钟限频），把信投进对应信箱后删掉远端分支，同一封不会投两次；地址不认识的投给总监控。
 - 远端执行端（boden、平台 Colab）有异常时，经主对话回信给总监控。
 - 仓库是公开的：信里不写密钥、密码、未发表的全文，只写结论和路径。
-- 第一次使用前运行一次 `ar_mail.py sync` 建好信箱目录；没有信箱目录时巡检显示 `MAIL | off`，不做远程同步。
+- 第一次使用前运行一次 `ar_mail.py sync` 建好信箱目录；没有信箱目录时巡检显示 `MAIL | off`，不做远程同步。有信箱目录后，`wait` 和巡检会顺带收远程信（删掉已投递的 `ar-mail/down/` 分支）。
+- 同一封信重推得到同一个提交，网络中断后重推不会被拒；推送和收信各自只允许一个进程在做，其他进程跳过本轮，信留在发件箱等下一轮。
 
 ## 两个运行时同时跑
 

@@ -805,14 +805,25 @@ def mark_review_seen(rec: dict, retry_after: float, error: str = "") -> int:
 
 
 ROLE_ID_FILES = {"auditor": "early_auditor_id.txt", "controller": "lead_controller_id.txt", "monitor": "repo_manager_id.txt"}
-ROLE_BINDINGS_FILE = STATE_DIR / "role_bindings.json"
+
+
+def _bindings_file() -> Path:
+    return STATE_DIR / "role_bindings.json"  # resolved at call time: follows a redirected STATE_DIR
 
 
 def _id_text(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8-sig").strip()
-    except OSError:
-        return ""
+    """'' only when the file is absent. Windows: a reader can meet the writer's os.replace, so PermissionError is
+    retried; any other read failure raises instead of passing for 'nobody registered'."""
+    for n in range(6):
+        try:
+            return path.read_text(encoding="utf-8-sig").strip()
+        except FileNotFoundError:
+            return ""
+        except PermissionError:
+            if n == 5:
+                raise
+            time.sleep(0.05 * (n + 1))
+    return ""
 
 
 def role_runtime(role: str) -> str:
@@ -822,7 +833,7 @@ def role_runtime(role: str) -> str:
     if not cur:
         return ""
     try:
-        rec = json.loads(ROLE_BINDINGS_FILE.read_text(encoding="utf-8")).get(role) or {}
+        rec = json.loads(_bindings_file().read_text(encoding="utf-8-sig")).get(role) or {}
         if rec.get("cid") == cur:
             return str(rec.get("runtime") or "unknown")
     except (OSError, ValueError, AttributeError):
@@ -834,11 +845,15 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
     """Register a conversation of any runtime as auditor, controller or monitor (one per role across runtimes).
     A GPT review service whose thread is no longer named by the id file reports REPLACED and stops reviewing."""
     role, cid, runtime = role.strip().lower(), cid.strip(), (runtime.strip().lower() or "antigravity")
+    if not re.match(r"^[a-z][a-z0-9_-]{0,31}$", runtime):
+        print(f"--runtime must be a short name such as antigravity or codex, got {runtime!r}", file=sys.stderr)
+        return 2
     if role not in ROLE_ID_FILES or not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid):
         print("--bind-role needs auditor|controller|monitor and --cid <conversation id>", file=sys.stderr)
         return 2
     idf = STATE_DIR / ROLE_ID_FILES[role]
-    with _state_lock(ROLE_BINDINGS_FILE):
+    bfile = _bindings_file()
+    with _state_lock(bfile):
         for other, fname in ROLE_ID_FILES.items():
             if other != role and _id_text(STATE_DIR / fname) == cid:
                 print(f"ROLE_BIND_REFUSED {cid} already serves as {other}", file=sys.stderr)
@@ -852,16 +867,17 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
             print(f"ROLE_BIND_REFUSED {idf.name} names {cur}; once it is stopped pass --replace {cur}", file=sys.stderr)
             return 5
         try:
-            data = json.loads(ROLE_BINDINGS_FILE.read_text(encoding="utf-8")) if ROLE_BINDINGS_FILE.is_file() else {}
+            data = json.loads(bfile.read_text(encoding="utf-8-sig")) if bfile.is_file() else {}
             data = data if isinstance(data, dict) else {}
         except ValueError:
             data = {}
         data[role] = {"cid": cid, "runtime": runtime, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                       "replaced": cur if cur != cid else ""}
+        idf.parent.mkdir(parents=True, exist_ok=True)
         tmp = idf.with_name(f"{idf.name}.{os.getpid()}.tmp")
         tmp.write_text(cid, encoding="utf-8")
         os.replace(tmp, idf)
-        _atomic_write_json(ROLE_BINDINGS_FILE, data)
+        _atomic_write_json(bfile, data)
     print(f"ROLE_BOUND role={role} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
     return 0
 
@@ -882,7 +898,10 @@ def wait_reviews(role: str, timeout: float = 14400.0, interval: float = 30.0, ci
     deadline = time.monotonic() + timeout
     while True:
         if cid:
-            cur = _id_text(STATE_DIR / ROLE_ID_FILES[role])
+            try:
+                cur = _id_text(STATE_DIR / ROLE_ID_FILES[role])
+            except OSError:
+                cur = cid  # unreadable for a moment: keep waiting, check again next round
             if cur != cid:
                 print(f"HUB_NOT_REGISTERED role={role} id_file={cur or '(empty)'} cid={cid} "
                       f"(run --bind-role {role} --cid {cid} [--replace <old>] or stop this hub)")
@@ -979,6 +998,13 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace=""):
     if not name_clean or not cid_clean:
         print("ERROR: --enroll-lane requires both lane name and --cid <conversation_id>", file=sys.stderr)
         return 2
+    for role_name, fname in ROLE_ID_FILES.items():
+        if _id_text(STATE_DIR / fname) == cid_clean:
+            print(f"LANE_REFUSED {cid_clean} is registered as {role_name}; a lane needs its own conversation",
+                  file=sys.stderr)
+            return 5
+    if runtime_clean == "antigravity":
+        runtime_clean = ""  # the default runtime is stored as no runtime field
     old_rt = str((target or {}).get("runtime") or "antigravity").lower()
     if (target and target.get("active", True) and target.get("cid") != cid_clean
             and old_rt != (runtime_clean or "antigravity") and replace.strip() != target.get("cid")):
@@ -1498,7 +1524,7 @@ def _batch_lines(summary: dict) -> list[str]:
 
 def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact: bool = False,
                     review_stall_mins: float = 60.0) -> int:
-    """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（--compact 无异常时只出三行心跳，W 下有 Codex 线时加一行 CODEX；含中枢上下文水位告警）。"""
+    """单命令并行完成仓库管理 30 分钟全池巡检（--compact 无异常时只出三行心跳，W 下有 Codex 线时加一行 CODEX，有未读信时加一行 MAIL；含中枢上下文水位告警）。"""
     import concurrent.futures
     import io
     import urllib.request
@@ -1595,12 +1621,15 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         if not (STATE_DIR / "mail").is_dir():
             return "MAIL | off (run ar_mail.py sync once to enable)", []
         try:
-            import ar_mail
-            res = ar_mail.sync(min_interval=ar_mail.SYNC_MIN_INTERVAL_S)
-            errs = [] if res.get("skipped") else res["push"]["errors"] + res["pull"]["errors"]
+            if __package__:
+                from . import ar_mail
+            else:
+                import ar_mail
+            res = ar_mail.sync(qdir=STATE_DIR, min_interval=ar_mail.SYNC_MIN_INTERVAL_S)
+            errs = res["push"]["errors"] + res["pull"]["errors"]
             if errs:
                 alerts.append(f"MAIL_SYNC_ERR {len(errs)}: {errs[0][:100]}")
-            line, stale = ar_mail.patrol_line()
+            line, stale = ar_mail.patrol_line(qdir=STATE_DIR)
             return line, alerts + stale
         except Exception as exc:
             return "MAIL | unreadable", [f"MAIL_ERR {type(exc).__name__}: {str(exc)[:100]}"]
@@ -1669,13 +1698,22 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
     now_p = time.time()
     hub_live: dict = {}
     for r in ("auditor", "controller"):
-        cur = _id_text(STATE_DIR / ROLE_ID_FILES[r])
+        try:
+            cur = _id_text(STATE_DIR / ROLE_ID_FILES[r])
+        except OSError:
+            cur = "(unreadable)"
         owner = _json_or(watch_dir / f"hub-{r}" / "owner.json", {})
         service = f"hub-{r}" in hubs and hubs[f"hub-{r}"]["status"] in _CODEX_LIVE and hubs[f"hub-{r}"]["age"] <= 120.0
         beat = _json_or(STATE_DIR / f"hub_wait_{r}.json", {})
-        waiting = bool(cur) and isinstance(beat, dict) and beat.get("cid") == cur \
-            and now_p - float(beat.get("at") or 0) <= 5400.0
-        other = bool(cur) and role_runtime(r) not in ("", "unknown", "codex")
+        try:
+            beat_age = now_p - float(beat.get("at") or 0) if isinstance(beat, dict) else float("inf")
+        except (TypeError, ValueError):
+            beat_age = float("inf")
+        waiting = bool(cur) and isinstance(beat, dict) and beat.get("cid") == cur and beat_age <= 5400.0
+        try:
+            other = bool(cur) and role_runtime(r) not in ("", "unknown", "codex")
+        except OSError:
+            other = False
         if cur and isinstance(owner, dict) and owner.get("thread_id") == cur:
             hub_live[r] = service
         else:
@@ -1749,9 +1787,9 @@ def main() -> int:
     p.add_argument("--check-nv-stalls", action="store_true", help="巡检 NV1–NV5 是否存在无在跑作业且停滞超时的战线")
     p.add_argument("--enroll-lane", default="", help="原子注册新自动探索战线名称（如 NV9 / NV3-2.0）至 nv_lanes.json，需配合 --cid")
     p.add_argument("--retire-lane", default="", help="原子退役战线名称或 conversationId（置 active=false）")
-    p.add_argument("--cid", default="", help="配合 --enroll-lane / --enqueue-review 传入对话 Conversation ID")
+    p.add_argument("--cid", default="", help="配合 --enroll-lane / --enqueue-review / --bind-role / --wait-reviews 传入本对话 ID")
     p.add_argument("--track", default="", help="配合 --enroll-lane 传入赛道简述")
-    p.add_argument("--runtime", default="", help="配合 --enroll-lane：非 Antigravity 的战线写运行时名（如 codex），巡检按其 state 列出而非找 Antigravity 记录")
+    p.add_argument("--runtime", default="", help="配合 --enroll-lane / --bind-role：运行时名（antigravity 默认，codex 等），战线按其 state 列出")
     p.add_argument("--state", default="", help="配合 --enroll-lane --runtime：该战线当前批次 state 的绝对路径（换批次时重新登记）")
     p.add_argument("--inspect-undelivered", default="", help="读取指定掉线会话未投递收件箱（messages/undelivered）全文以便新窗口无损接棒")
     p.add_argument("--enqueue-review", default="", help="持久化登记待初审/待总控交接课题 ID（防审查/总控窗口掉线丢单）")
@@ -1759,7 +1797,7 @@ def main() -> int:
     p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
     p.add_argument("--bind-role", default="", help="登记任意运行时的 auditor|controller|monitor 对话（配合 --cid，--runtime 默认 antigravity；已有别人时须 --replace 原 ID）")
     p.add_argument("--replace", default="", help="配合 --bind-role / --enroll-lane：确认原对话已停后接替它的 ID")
-    p.add_argument("--wait-reviews", action="store_true", help="零 token 阻塞等待本角色新待审单（任意运行时的 hub 通用），配合 --role/--timeout")
+    p.add_argument("--wait-reviews", action="store_true", help="零 token 阻塞等待本角色新待审单（任意运行时的 hub 通用），配合 --role/--timeout；带 --cid 时 id 文件不是自己即返回 6 并写在岗心跳")
     p.add_argument("--timeout", type=float, default=14400.0, help="配合 --wait-reviews 的最长等待秒数")
     p.add_argument("--evidence-version", default="", help="Immutable evidence version for enqueue/resolve")
     p.add_argument("--restore-reviews", action="store_true", help="Restore a verified snapshot only if missing/corrupt")
