@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import calendar
 from contextlib import contextmanager
 import json
 import os
@@ -1100,25 +1101,206 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     return 0
 
 
-def _check_hub_context_watermarks(brain_dir: Path, threshold_kb: float = 600.0) -> list[str]:
+def _check_hub_context_watermarks(brain_dir: Path, threshold_kb: float = 600.0, codex_ratio: float = 0.6) -> list[str]:
     warns: list[str] = []
     for role_tag, fn in (
         ("repo_manager", "repo_manager_id.txt"),
         ("lead_controller", "lead_controller_id.txt"),
         ("cold_water_auditor", "early_auditor_id.txt"),
     ):
-        fp = STATE_DIR / fn
-        if not fp.is_file():
+        try:
+            fp = STATE_DIR / fn
+            if not fp.is_file():
+                continue
+            cid = fp.read_text(encoding="utf-8-sig", errors="ignore").strip()
+            if not cid:
+                continue
+            tf = brain_dir / cid / ".system_generated" / "logs" / "transcript_full.jsonl"
+            if tf.is_file():
+                kb = tf.stat().st_size / 1024.0
+                if kb >= threshold_kb:
+                    warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={threshold_kb:.0f}KB)")
+                continue
+        except OSError:
             continue
-        cid = fp.read_text(encoding="utf-8", errors="ignore").strip()
-        if not cid:
-            continue
-        tf = brain_dir / cid / ".system_generated" / "logs" / "transcript_full.jsonl"
-        if tf.is_file():
-            kb = tf.stat().st_size / 1024.0
-            if kb >= threshold_kb:
-                warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={threshold_kb:.0f}KB)")
+        ctx = _codex_context_tokens(cid)
+        if ctx and ctx[0] >= codex_ratio * ctx[1]:
+            warns.append(f"{role_tag}({cid[:8]}:{ctx[0] // 1000}k/{ctx[1] // 1000}k tokens)")
     return warns
+
+
+def _codex_sessions_root() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex")) / "sessions"
+
+
+def _codex_context_tokens(cid: str, root: Path | None = None) -> tuple[int, int] | None:
+    """(tokens the next turn starts from, model context window) of a Codex desktop thread, read from the latest
+    token_count event in the tail of its newest rollout file; None when not found or unreadable. Rollout size is
+    not used: the file keeps everything before a compaction, the context does not."""
+    try:
+        root = _codex_sessions_root() if root is None else root
+        if not cid or not re.fullmatch(r"[0-9A-Za-z_-]{8,64}", cid) or not root.is_dir():
+            return None
+        files = sorted(root.rglob(f"rollout-*-{cid}.jsonl"), key=lambda f: f.stat().st_mtime)
+        if not files:
+            return None
+        with files[-1].open("rb") as fh:
+            fh.seek(max(0, fh.seek(0, 2) - 262144))
+            lines = fh.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        if '"token_count"' not in line:
+            continue
+        try:
+            info = (json.loads(line).get("payload") or {}).get("info") or {}
+            last = info.get("last_token_usage") or {}
+            used = int(last.get("total_tokens") or 0) or (int(last.get("input_tokens") or 0)
+                                                          + int(last.get("output_tokens") or 0))
+            window = int(info.get("model_context_window") or 0)
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if used > 0 and window > 0:
+            return used, window
+    return None
+
+
+# States of a lane or review service under W the monitor must act on (ar_watch.py 0.2.3).
+_CODEX_BAD = {"ALERT", "BLOCKED", "ERROR", "QUEUE_BLOCKED", "REPLACED", "UNBOUND", "REBIND_REQUIRED",
+              "CHECKOUT_BLOCKED", "NEEDS_RECONCILE", "COMPLETED_WITH_ERRORS"}
+_CODEX_LIVE = {"WAITING", "RUNNING"}  # a review service that takes tickets
+
+
+def _read_status(path: Path) -> dict:
+    """status.json is replaced every 20 s; on Windows a reader can meet the replace, so retry briefly."""
+    for attempt in range(3):
+        try:
+            st = json.loads(path.read_text(encoding="utf-8-sig"))
+            if not isinstance(st, dict):
+                raise ValueError("status.json is not an object")
+            return st
+        except PermissionError:
+            if attempt == 2:
+                raise
+            time.sleep(0.05)
+    raise OSError("unreachable")
+
+
+def codex_watch_summary(watch_dir: Path, *, now: float | None = None, hours: float = 24.0,
+                        stale_s: float = 120.0) -> dict:
+    """One read of the Codex control root W: each lane/hub status.json (state, heartbeat age, its own alerts) and
+    the token usage ar_watch recorded per CLI session in <dir>/sessions/*.json over the last `hours`. Alerts are the
+    states the monitor must act on, an automatic pause, a heartbeat older than `stale_s` on a folder that is not
+    STOPPED/PAUSED, and a deployed folder (settings.json) that never wrote a status. Never raises on one bad file."""
+    now = time.time() if now is None else now
+    res: dict = {"dirs": [], "alerts": [], "usage": {}, "sessions": 0, "found": watch_dir.is_dir()}
+    if not res["found"]:
+        return res
+    cutoff = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - hours * 3600))
+    folders = sorted(x for x in watch_dir.iterdir()
+                     if x.is_dir() and ((x / "status.json").is_file() or (x / "settings.json").is_file()))
+    for d in folders:
+        st: dict = {}
+        if not (d / "status.json").is_file():
+            state, age = "NO_STATUS", 0.0
+        else:
+            try:
+                st = _read_status(d / "status.json")
+                state = str(st.get("status") or "?")
+                age = now - (d / "status.json").stat().st_mtime
+            except (OSError, ValueError):
+                state, age = "UNREADABLE", 0.0
+        nr = st.get("needs_reconcile")
+        own = st.get("alerts") if isinstance(st.get("alerts"), list) else []
+        reason = str(st.get("reason") or "")
+        row = dict(name=d.name, status=state, age=age, needs_reconcile=len(nr) if isinstance(nr, list) else 0,
+                   alerts=len(own), reason=reason[:120])
+        res["dirs"].append(row)
+        if state in _CODEX_BAD or state in ("UNREADABLE", "NO_STATUS"):
+            res["alerts"].append(f"CODEX_{state} {d.name}" + (f": {reason[:80]}" if reason else ""))
+        elif state == "PAUSED" and not reason.startswith("manual pause"):
+            res["alerts"].append(f"CODEX_AUTO_PAUSED {d.name}: {reason[:80]}")
+        elif state not in ("STOPPED", "PAUSED") and age > stale_s:
+            res["alerts"].append(f"CODEX_STALE {d.name} heartbeat {age / 60:.0f}m")
+        if own and state != "ALERT":
+            res["alerts"].append(f"CODEX_ALERT {d.name} ({len(own)})")
+        if st.get("unregistered_hubs"):
+            res["alerts"].append(f"CODEX_UNREGISTERED_HUBS {d.name}: {st['unregistered_hubs']}"[:160])
+        if st.get("enrollment_error"):
+            res["alerts"].append(f"CODEX_ENROLLMENT_ERROR {d.name}: {str(st['enrollment_error'])[:80]}")
+        try:
+            sessions = list((d / "sessions").glob("*.json")) if (d / "sessions").is_dir() else []
+        except OSError:
+            sessions = []
+        for f in sessions:
+            if f.name[:15] < cutoff:
+                continue
+            try:
+                rec = json.loads(f.read_text(encoding="utf-8-sig"))
+                usage = rec.get("usage") or {}
+                if not isinstance(usage, dict):
+                    continue
+                vals = [int(usage.get(k) or 0) for k in ("input_tokens", "cached_input_tokens", "output_tokens")]
+                role = str(rec.get("role") or "?")
+            except (OSError, ValueError, TypeError, AttributeError):
+                continue
+            res["sessions"] += 1
+            u = res["usage"].setdefault(role, {"n": 0, "input": 0, "cached": 0, "output": 0})
+            u["n"] += 1
+            u["input"] += vals[0]
+            u["cached"] += vals[1]
+            u["output"] += vals[2]
+    return res
+
+
+def _codex_lines(res: dict, *, compact: bool) -> list[str]:
+    if not res["found"]:
+        return ["CODEX_WATCH none"]
+    m = lambda v: f"{v / 1e6:.1f}M"
+    tot = {k: sum(u[k] for u in res["usage"].values()) for k in ("input", "cached", "output")}
+    states = " ".join(f"{d['name']}={d['status']}" for d in res["dirs"])
+    head = (f"CODEX | {states or 'no lanes'} | tok24h in={m(tot['input'])} cached={m(tot['cached'])} "
+            f"out={m(tot['output'])} n={res['sessions']}")
+    if compact:
+        return [head]
+    lines = [head]
+    for d in res["dirs"]:
+        lines.append(f"  [{d['status']:<16}] {d['name']} heartbeat {d['age']:.0f}s ago"
+                     + (f" needs_reconcile={d['needs_reconcile']}" if d["needs_reconcile"] else "")
+                     + (f" alerts={d['alerts']}" if d["alerts"] else "")
+                     + (f" reason={d['reason']}" if d["reason"] else ""))
+    for role, u in sorted(res["usage"].items(), key=lambda kv: -kv[1]["input"]):
+        lines.append(f"  tok24h {role:<10} n={u['n']} in={m(u['input'])} cached={m(u['cached'])} out={m(u['output'])}")
+    lines += [f"  {a}" for a in res["alerts"]]
+    return lines
+
+
+def _review_backlog(now: float | None = None) -> tuple[int, float, set]:
+    """(PENDING tickets, age in minutes of the oldest one, roles that have PENDING tickets) of the shared review
+    queue. An unreadable or malformed queue counts as one ticket of unknown age (so it alerts) and never raises."""
+    now = time.time() if now is None else now
+    try:
+        if not REVIEW_QUEUE_FILE.is_file():
+            return 0, 0.0, set()
+        items = json.loads(REVIEW_QUEUE_FILE.read_text(encoding="utf-8-sig")).get("items")
+        if not isinstance(items, list):
+            raise ValueError("items is not a list")
+        ages, roles = [], set()
+        for x in items:
+            if not isinstance(x, dict):
+                raise ValueError("ticket is not an object")
+            if x.get("status") != "PENDING":
+                continue
+            roles.add(str(x.get("role") or ""))
+            try:
+                ages.append((now - calendar.timegm(time.strptime(str(x.get("submitted_at", "")),
+                                                                 "%Y-%m-%dT%H:%M:%SZ"))) / 60.0)
+            except (ValueError, OverflowError):
+                ages.append(float("inf"))
+        return len(ages), (max(ages) if ages else 0.0), roles
+    except (OSError, ValueError, TypeError, AttributeError):
+        return 1, float("inf"), {"?"}
+
 
 
 _BATCH_STAGES = ("scope", "probe", "confirm", "refill")
@@ -1225,8 +1407,9 @@ def _batch_lines(summary: dict) -> list[str]:
     return out + summary["alerts"]
 
 
-def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact: bool = False) -> int:
-    """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（支持 --compact 无异常时 <350B 极简心跳 + 中枢上下文水位告警）。"""
+def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact: bool = False,
+                    review_stall_mins: float = 60.0) -> int:
+    """单命令 <3.5s 并行完成仓库管理 30 分钟全池巡检（--compact 无异常时只出三行心跳，W 下有 Codex 线时加一行 CODEX；含中枢上下文水位告警）。"""
     import concurrent.futures
     import io
     import urllib.request
@@ -1348,18 +1531,36 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             res_bt["alerts"].append(f"L40S_IDLE gpu_work={res_bt['gpu_work']} (check why dispatches skip --node auto)")
 
     brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
-    rot_warns = _check_hub_context_watermarks(brain_dir, threshold_kb=600.0)
+    try:
+        rot_warns = _check_hub_context_watermarks(brain_dir, threshold_kb=600.0)
+    except Exception as exc:  # the only patrol must not die on one unreadable thread file
+        rot_warns = [f"watermark_error({type(exc).__name__})"]
     rot_line = (
         f"HUB_ROTATION_RECOMMENDED count={len(rot_warns)} targets={' '.join(rot_warns)} (rotate to fresh window to avoid O(N^2) context tax)"
         if rot_warns
         else ""
     )
 
+    # Codex control root W: lane/hub heartbeats and 24h token use in one read, so the monitor does not open each
+    # status.json. With the review services on, PENDING tickets are normal; only a backlog older than
+    # review_stall_mins (or an unhealthy hub, reported by the CODEX line) is an alert.
+    watch_dir = Path(os.environ.get("AUTO_RESEARCH_WATCH_DIR") or (repo_root.parent / ".cache" / "gpt-pipeline" / "watch"))
+    try:
+        res_cx = codex_watch_summary(watch_dir)
+    except Exception as exc:
+        res_cx = {"found": True, "dirs": [], "alerts": [f"CODEX_ERR: {exc}"], "usage": {}, "sessions": 0}
+    pend_n, pend_age, pend_roles = _review_backlog()
+    hubs = {d["name"]: d for d in res_cx["dirs"]}
+    hubs_on = all(f"hub-{r}" in hubs and hubs[f"hub-{r}"]["status"] in _CODEX_LIVE
+                  and hubs[f"hub-{r}"]["age"] <= 120.0 for r in pend_roles)
+    review_alert = pend_n > 0 and (not hubs_on or pend_age >= review_stall_mins)
+
     if compact:
         has_alert = (
             "NUDGE_REQUIRED count=0" not in res_stalls
             or "UNDELIVERED_ALERT_REQUIRED count=0" not in res_stalls
-            or "PENDING_REVIEW_QUEUE" in res_stalls
+            or review_alert
+            or bool(res_cx["alerts"])
             or "REVIEW_QUEUE_BLOCKED" in res_stalls
             or "DASHBOARD_8768: HTTP 200" not in res_hl
             or any(err_tok in (res_l40s + res_colab + res_gm + res_hl) for err_tok in ("L40S_ERR:", "COLAB_ERR:", "GPUMGR_ERR:", "LEDGER_ERR:"))
@@ -1374,8 +1575,10 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             g1_tag = f" | g1_inflight={m_g1.group(1)}" if m_g1 else ""
             print(f"PATROL_COMPACT_OK | {l40s_head}")
             print(f"POOL | {gm_head} | colab_idle={'schedulable_idle=True' in res_colab}{g1_tag}")
-            print(f"STATE | {led_head} | stalls=0 undelivered=0 pending_reviews=0 | batches={len(res_bt['states'])} "
+            print(f"STATE | {led_head} | stalls=0 undelivered=0 pending_reviews={pend_n} | batches={len(res_bt['states'])} "
                   f"agents={sum(r['running'] for r in res_bt['states'])} gpu_work={res_bt['gpu_work']}")
+            if res_cx["found"]:
+                print("\n".join(_codex_lines(res_cx, compact=True)))
             return 0
 
     print("=== [1] L40S QUEUE ===")
@@ -1394,6 +1597,11 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
     print(res_hl)
     print("=== [5] V2 BATCH STATES ===")
     print("\n".join(_batch_lines(res_bt)))
+    print("=== [6] CODEX LANES & REVIEW SERVICES ===")
+    print("\n".join(_codex_lines(res_cx, compact=False)))
+    if review_alert:
+        print(f"REVIEW_BACKLOG count={pend_n} oldest={pend_age:.0f}m roles={','.join(sorted(pend_roles))} "
+              f"(services_live={hubs_on}, threshold {review_stall_mins:.0f}m)")
     return 0
 
 
@@ -1425,7 +1633,9 @@ def main() -> int:
     p.add_argument("--full-patrol", action="store_true", help="仓库管理 30m 巡检专用：单命令 <3.5s 并行汇总全池算力、看板、台账与战线停滞")
     p.add_argument("--batches", default=None, nargs="?", const="",
                    help="只读列出各 v2 批次 state：在途题、未认领请求、每个在跑的子代理/宿主 agent（pid 与日志）、补题；可传 _scratch 路径")
-    p.add_argument("--compact", action="store_true", help="配合 --full-patrol：全绿无告警时仅返回 <350B 三行心跳，有告警自动展开")
+    p.add_argument("--compact", action="store_true", help="配合 --full-patrol：全绿无告警时只出三行心跳（W 下有 Codex 线时加一行 CODEX），有告警自动展开")
+    p.add_argument("--review-stall-mins", type=float, default=60.0,
+                   help="配合 --full-patrol：审稿服务在跑时，最老的待审票超过这么多分钟才算告警（默认 60）")
     p.add_argument("--stall-mins", type=float, default=20.0, help="配合 --check-nv-stalls / --full-patrol 的停滞催产阈值分钟数（默认 20）")
     p.add_argument("--l40s-job", default="", help="阻塞等待 l40s-1 指定 job_id/priority 完赛后单次退出")
     p.add_argument("--ssh-host", default="", help="直连 GPU 节点别名（如 4090-C / 4090-D）")
@@ -1473,7 +1683,8 @@ def main() -> int:
         print("\n".join(_batch_lines(batch_states_summary(root, stall_mins=args.stall_mins, detail=True))))
         return 0
     if args.full_patrol:
-        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh), compact=bool(args.compact))
+        return run_full_patrol(stall_mins=args.stall_mins, force_l40s=bool(args.force_refresh), compact=bool(args.compact),
+                               review_stall_mins=args.review_stall_mins)
 
     if args.check_nv_stalls:
         return check_nv_stalls(args.stall_mins)

@@ -68,6 +68,11 @@ class Tests(unittest.TestCase):
             p = patch.object(obj, name, value)
             p.start()
             self.addCleanup(p.stop)
+        # Never read the office machine's real Codex control root or threads from a test.
+        env = patch.dict(os.environ, {"AUTO_RESEARCH_WATCH_DIR": str(self.tmp / "no_watch"),
+                                      "CODEX_HOME": str(self.tmp / "no_codex")})
+        env.start()
+        self.addCleanup(env.stop)
         self.real_root = Path(__file__).resolve().parents[1]
         (self.tmp / "hub").mkdir()
         (self.tmp / "hub/lead_controller_id.txt").write_text("controller-hub\n", encoding="utf-8")
@@ -1567,6 +1572,123 @@ class Tests(unittest.TestCase):
         audit.check_novelty(nov_dir, rep_nov, required=True)
         self.assertEqual(rep_nov.errors, [])
 
+
+    def test_codex_patrol_folds_status_usage_and_review_backlog(self):
+        """All dialogues on Codex: the 30-minute patrol reads W once (lane/hub state, its own alerts, automatic
+        pauses, stale heartbeats, 24h token use); a fresh ticket stays compact only while the service of its role
+        takes tickets; the rotation watermark reads a Codex thread's context from its rollout. One bad file never
+        breaks the patrol."""
+        import concurrent.futures
+        from concurrent.futures import Future
+        w = self.tmp / "watch"
+        now = time.time()
+
+        def put(name, **st):
+            (w / name).mkdir(parents=True, exist_ok=True)
+            (w / name / "status.json").write_text(json.dumps(st), encoding="utf-8")
+        put("B", status="ACTIVE")
+        put("hub-auditor", status="WAITING")
+        put("hub-controller", status="RUNNING", alerts=[])
+        sess = w / "B" / "sessions"
+        sess.mkdir()
+        fresh = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 600))
+        old = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 3 * 86400))
+        (sess / f"{fresh}-aaaaaaaaaaaa.json").write_text(json.dumps({"role": "probe", "usage": {"input_tokens": 2_000_000,
+                                  "cached_input_tokens": 1_500_000, "output_tokens": 40_000}}), encoding="utf-8")
+        (sess / f"{fresh}-cccccccccccc.json").write_text(json.dumps({"role": "probe", "usage": ["bad"]}), encoding="utf-8")
+        (sess / f"{fresh}-dddddddddddd.json").write_text(json.dumps({"role": "probe", "usage": {"input_tokens": "x"}}),
+                                                          encoding="utf-8")
+        (sess / f"{old}-bbbbbbbbbbbb.json").write_text(json.dumps({"role": "probe", "usage": {"input_tokens": 9_000_000}}),
+                                                        encoding="utf-8")
+        res = queue.codex_watch_summary(w, now=now)
+        self.assertEqual(res["alerts"], [])
+        self.assertEqual(res["usage"]["probe"], {"n": 1, "input": 2_000_000, "cached": 1_500_000, "output": 40_000})
+        self.assertIn("tok24h in=2.0M cached=1.5M out=0.0M n=1", queue._codex_lines(res, compact=True)[0])
+
+        # States ar_watch 0.2.3 actually writes that need the monitor.
+        put("D01", status="REBIND_REQUIRED", reason="protected paths differ")
+        put("D02", status="NEEDS_RECONCILE", needs_reconcile=["c1"])
+        put("D03", status="PAUSED", reason="RuntimeError boom")
+        put("D04", status="PAUSED", reason="manual pause, keep in-flight attempts")
+        put("D05", status="ACTIVE", unregistered_hubs=["controller"])
+        (w / "D06").mkdir()
+        (w / "D06" / "settings.json").write_text("{}", encoding="utf-8")
+        put("hub-controller", status="RUNNING", alerts=[{"idea": "X"}])
+        os.utime(w / "hub-auditor" / "status.json", (now - 600, now - 600))
+        alerts = queue.codex_watch_summary(w, now=now)["alerts"]
+        for want in ("CODEX_REBIND_REQUIRED D01", "CODEX_NEEDS_RECONCILE D02", "CODEX_AUTO_PAUSED D03",
+                     "CODEX_UNREGISTERED_HUBS D05", "CODEX_NO_STATUS D06", "CODEX_ALERT hub-controller (1)",
+                     "CODEX_STALE hub-auditor"):
+            self.assertTrue(any(a.startswith(want) for a in alerts), (want, alerts))
+        self.assertFalse(any("D04" in a for a in alerts))
+        for name in ("D01", "D02", "D03", "D04", "D05"):
+            (w / name / "status.json").unlink()
+        (w / "D06" / "settings.json").unlink()
+        put("hub-controller", status="RUNNING", alerts=[])
+        os.utime(w / "hub-auditor" / "status.json", None)
+
+        class _Pool:
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return False
+            def submit(self, fn, *a, **kw):
+                fut, name = Future(), getattr(fn, "__name__", "")
+                fut.set_result({"states": [], "alerts": [], "gpu_work": 0} if "batches" in name else
+                               'DASHBOARD_8768: HTTP 200 {"ok": true}\nLEDGER_SUMMARY total=1' if "health" in name else
+                               "NUDGE_REQUIRED count=0\nUNDELIVERED_ALERT_REQUIRED count=0\n"
+                               "PENDING_REVIEW_QUEUE count=1 items=[x]" if "stalls" in name else
+                               "COLAB_STATUS schedulable_idle=True" if "colab" in name else "OK")
+                return fut
+
+        def patrol(submitted, role="auditor", raw=None):
+            queue.REVIEW_QUEUE_FILE.write_text(raw if raw is not None else json.dumps({"items": [{"idea_id": "X",
+                "role": role, "version": "v1", "status": "PENDING",
+                "submitted_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(submitted))}]}), encoding="utf-8")
+            buf = io.StringIO()
+            with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=_Pool()), \
+                    patch.object(queue, "_check_hub_context_watermarks", return_value=[]), \
+                    patch.object(queue, "l40s_live_counts", return_value=dict(running=1, pending=0, daemon_alive=True, daemon_pid="7")), \
+                    patch.dict(os.environ, {"AUTO_RESEARCH_WATCH_DIR": str(w)}), contextlib.redirect_stdout(buf):
+                self.assertEqual(queue.run_full_patrol(compact=True), 0)
+            return buf.getvalue()
+        ok = patrol(now - 300)
+        self.assertIn("PATROL_COMPACT_OK", ok)
+        self.assertIn("pending_reviews=1", ok)
+        self.assertIn("CODEX | B=ACTIVE hub-auditor=WAITING hub-controller=RUNNING", ok)
+        late = patrol(now - 2 * 3600)
+        self.assertNotIn("PATROL_COMPACT_OK", late)
+        self.assertIn("REVIEW_BACKLOG count=1", late)
+        self.assertIn("=== [6] CODEX LANES & REVIEW SERVICES ===", late)
+        # The service of the ticket's role is stopped: a fresh ticket alerts at once.
+        put("hub-controller", status="STOPPED")
+        self.assertIn("REVIEW_BACKLOG count=1 oldest=5m roles=controller", patrol(now - 300, role="controller"))
+        self.assertIn("PATROL_COMPACT_OK", patrol(now - 300, role="auditor"))
+        (w / "hub-controller" / "status.json").unlink()
+        self.assertNotIn("PATROL_COMPACT_OK", patrol(now - 300, role="controller"))
+        put("hub-controller", status="WAITING")
+        self.assertIn("REVIEW_BACKLOG", patrol(0, raw=json.dumps({"items": None})))
+        self.assertIn("REVIEW_BACKLOG", patrol(0, raw=json.dumps({"items": ["bad"]})))
+
+        cid = "019b2c3d-4e5f-7a8b-9c0d-1e2f_3a4b5c6d"
+        roll = self.tmp / "codex" / "sessions" / "2026" / "12" / "17"
+        roll.mkdir(parents=True)
+        def tc(total):
+            return json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": {
+                "last_token_usage": {"input_tokens": total - 1000, "output_tokens": 1000, "total_tokens": total},
+                "model_context_window": 272_000}}})
+        filler = json.dumps({"type": "response_item", "payload": {"text": "x" * 1000}})
+        (roll / f"rollout-2026-12-17T00-00-00-{cid}.jsonl").write_text(
+            "\n".join([json.dumps({"type": "session_meta"}), tc(50_000)] + [filler] * 300 + [tc(100_000), filler, tc(180_000)])
+            + "\n", encoding="utf-8")
+        self.assertEqual(queue._codex_context_tokens(cid, self.tmp / "codex" / "sessions"), (180_000, 272_000))
+        self.assertIsNone(queue._codex_context_tokens("missing-thread-id", self.tmp / "codex" / "sessions"))
+        queue.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        (queue.STATE_DIR / "repo_manager_id.txt").write_text("\ufeff" + cid + "\n", encoding="utf-8")
+        with patch.dict(os.environ, {"CODEX_HOME": str(self.tmp / "codex")}):
+            warns = queue._check_hub_context_watermarks(self.tmp / "no-antigravity")
+            self.assertEqual(warns, ["repo_manager(019b2c3d:180k/272k tokens)"])
+            self.assertEqual(queue._check_hub_context_watermarks(self.tmp / "no-antigravity", codex_ratio=0.7), [])
 
 if __name__ == "__main__":
     unittest.main()

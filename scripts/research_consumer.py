@@ -1774,6 +1774,9 @@ GENERIC_NOTE = (
     "- 两路查重必须互不共享上下文：没有子代理工具时，按 docs/AGENT_CONTRACT.md 的“两路独立查重”另起两个独立进程。\n"
     "- 远端派单只走 scripts/offline_queue/run_remote_experiment.py（见 scripts/offline_queue/REMOTE_RUN.md），超时保留 .pending 续收，"
     "不得换路径重派，也不得把基础设施故障写成科学 STOP。\n"
+    "- 省 token：等远端作业只用这一条命令阻塞等到结束（加 --summarize）；命令还在跑时按工具允许的最长间隔等它的输出，"
+    "不要短间隔反复查看、tail 日志或另写轮询脚本。读大 JSON 用 experiments/common/tier1_harness.py --summarize <path>，查接口用 tier1_harness.py --api 和 "
+    "docs/API_CHEATSHEET.md，不整读 >30 KB 的源码和四张台账（用 ledger_cli.py）。\n"
 )
 
 
