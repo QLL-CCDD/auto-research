@@ -21,12 +21,14 @@
 
 | 角色 | 在哪 | 用的工具 | 不做 |
 |---|---|---|---|
-| idea 总管 | Codex 桌面端（GPT 包 watch-windows 0.2.1） | 原生开对话；`ledger_cli.py lessons`、`status --active`、各线 `pool.jsonl` 和 `nv_lanes.json`，用来定方向和去重范围 | 不挂 watch/host，不跑 `next-actions`，不当审稿人 |
-| 搜索对话·开放搜索 | Codex 的 GPT-B；Antigravity 的原批量编排窗 | 自动化管线：`research_consumer.py watch`→`next-actions`（Codex 用 `host`），自动补题 refill、`leads` 回流、`--peer-pool` 去重、`run_remote_experiment.py --node auto` | 不碰其他 state |
-| 搜索对话·重点方向 | 钱磊指定方向：Codex 的 F/Dxx；Antigravity 上已开的方向窗沿用到钱磊叫停 | 同一管线加 `--direction`；也可以像 15 号那样人工推进，步骤见下文「重点方向人工推进」 | 同上 |
-| 冷静评审：初审 hub、总控 hub | Antigravity，全部搜索对话共用 | `wait_job_done.py --wait-reviews --role <role>` 有单即醒；`--resolve-review` 逐单结单；总控 PASS 前写 `checks.json` | 不看执行方自述，不替执行方补证据 |
-| 总监控 | Antigravity（原仓库总管），全仓唯一 | 30 分钟一次 `--full-patrol --compact`，用 `--batches` 看每个在跑的子 agent；队列管理见下节 | 不跑 `next-actions`/`watch`/`host`，不替审稿人结单 |
-| 管线升级 | 本地，钱磊直接交流 | 推 `local/<主题>` 分支开 Draft PR；主对话审查，hahastudio 回归，Astra 复核后合入 | 不直推 main |
+| idea 总管 | Codex 桌面端（GPT 包 watch-windows 0.2.3） | 原生开对话，也负责开总监控和两个审稿对话；`ledger_cli.py lessons`、`status --active`、各线 `pool.jsonl` 和 `nv_lanes.json`，用来定方向和去重范围 | 不挂 watch/host，不跑 `next-actions`，不当审稿人 |
+| 搜索对话·开放搜索 | Codex 的 GPT-B | 自动化管线：`research_consumer.py watch`→`next-actions`（Codex 用 `host`），自动补题 refill、`leads` 回流、`--peer-pool` 去重、`run_remote_experiment.py --node auto` | 不碰其他 state |
+| 搜索对话·重点方向 | 钱磊指定方向：Codex 的 F/Dxx | 同一管线加 `--direction`；也可以像 15 号那样人工推进，步骤见下文「重点方向人工推进」 | 同上 |
+| 冷静评审：初审 hub、总控 hub | Codex 桌面端的两个审稿对话，全部搜索对话共用 | 各配 GPT 包的审稿服务，跑 `research_consumer.py hub-host`：没有票时不调用模型，每张票起一个新的 `codex exec`，只看原始证据写 verdict（总控 PASS 另写 checks），服务核对后在队列锁内结单。审稿对话本身负责登记、看护和抽查 | 不看执行方自述，不替执行方补证据，不逐单代审 |
+| 总监控 | Codex 桌面端，全仓唯一 | 对话内定时任务每 30 分钟跑一次 `--full-patrol --compact`，用 `--batches` 看每个在跑的子 agent；队列管理见下节 | 不跑 `next-actions`/`watch`/`host`，不替审稿人结单 |
+| 管线升级 | 本地，钱磊直接交流 | 推 `local/<主题>` 分支开 Draft PR；主对话审查，hahastudio 回归，独立复核后合入 | 不直推 main |
+
+2026-12-17 起 Antigravity 不再使用，上表各角色都在 Codex 桌面端运行，部署和提示词见 GPT 包 watch-windows 0.2.3（总监控 `04-monitor.txt`，审稿对话 `06-hub.txt`）。Antigravity 旧方向窗由总监控盘点后退役，在途题由 idea 总管按方向交给 Codex 的线，从当前阶段人工推进。
 
 开窗即登记，所有搜索对话都登记进 `nv_lanes.json`：
 - Antigravity 搜索对话开窗时运行 `wait_job_done.py --enroll-lane <名> --cid <会话 ID> --track "<方向>"`。
