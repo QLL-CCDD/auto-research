@@ -804,13 +804,90 @@ def mark_review_seen(rec: dict, retry_after: float, error: str = "") -> int:
         return attempts
 
 
-def wait_reviews(role: str, timeout: float = 14400.0, interval: float = 30.0) -> int:
-    """Zero-token blocking wait for a hub of any runtime. rc 0: tickets printed as JSON lines; 3: timeout; 4: queue unreadable."""
+ROLE_ID_FILES = {"auditor": "early_auditor_id.txt", "controller": "lead_controller_id.txt", "monitor": "repo_manager_id.txt"}
+ROLE_BINDINGS_FILE = STATE_DIR / "role_bindings.json"
+
+
+def _id_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8-sig").strip()
+    except OSError:
+        return ""
+
+
+def role_runtime(role: str) -> str:
+    """Runtime of the conversation the role's id file names: `codex` when a GPT review service owns it, the runtime
+    given to --bind-role otherwise, `unknown` when nobody recorded it (e.g. an id file written by hand)."""
+    cur = _id_text(STATE_DIR / ROLE_ID_FILES[role])
+    if not cur:
+        return ""
+    try:
+        rec = json.loads(ROLE_BINDINGS_FILE.read_text(encoding="utf-8")).get(role) or {}
+        if rec.get("cid") == cur:
+            return str(rec.get("runtime") or "unknown")
+    except (OSError, ValueError, AttributeError):
+        pass
+    return "unknown"
+
+
+def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = "") -> int:
+    """Register a conversation of any runtime as auditor, controller or monitor (one per role across runtimes).
+    A GPT review service whose thread is no longer named by the id file reports REPLACED and stops reviewing."""
+    role, cid, runtime = role.strip().lower(), cid.strip(), (runtime.strip().lower() or "antigravity")
+    if role not in ROLE_ID_FILES or not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid):
+        print("--bind-role needs auditor|controller|monitor and --cid <conversation id>", file=sys.stderr)
+        return 2
+    idf = STATE_DIR / ROLE_ID_FILES[role]
+    with _state_lock(ROLE_BINDINGS_FILE):
+        for other, fname in ROLE_ID_FILES.items():
+            if other != role and _id_text(STATE_DIR / fname) == cid:
+                print(f"ROLE_BIND_REFUSED {cid} already serves as {other}", file=sys.stderr)
+                return 5
+        if any(x["cid"] == cid for x in load_lane_records()):
+            print(f"ROLE_BIND_REFUSED {cid} runs a research lane; reviewers and the monitor need their own conversation",
+                  file=sys.stderr)
+            return 5
+        cur = _id_text(idf)
+        if cur and cur not in (cid, "UNREGISTERED_HUB") and replace.strip() != cur:
+            print(f"ROLE_BIND_REFUSED {idf.name} names {cur}; once it is stopped pass --replace {cur}", file=sys.stderr)
+            return 5
+        try:
+            data = json.loads(ROLE_BINDINGS_FILE.read_text(encoding="utf-8")) if ROLE_BINDINGS_FILE.is_file() else {}
+            data = data if isinstance(data, dict) else {}
+        except ValueError:
+            data = {}
+        data[role] = {"cid": cid, "runtime": runtime, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                      "replaced": cur if cur != cid else ""}
+        tmp = idf.with_name(f"{idf.name}.{os.getpid()}.tmp")
+        tmp.write_text(cid, encoding="utf-8")
+        os.replace(tmp, idf)
+        _atomic_write_json(ROLE_BINDINGS_FILE, data)
+    print(f"ROLE_BOUND role={role} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
+    return 0
+
+
+def _hub_wait_beat(role: str, cid: str) -> None:
+    try:
+        _atomic_write_json(STATE_DIR / f"hub_wait_{role}.json", {"cid": cid, "pid": os.getpid(), "at": time.time()})
+    except OSError:
+        pass  # a heartbeat must never stop a hub from taking tickets
+
+
+def wait_reviews(role: str, timeout: float = 14400.0, interval: float = 30.0, cid: str = "") -> int:
+    """Zero-token blocking wait for a hub of any runtime. rc 0: tickets printed as JSON lines; 3: timeout; 4: queue
+    unreadable; 6: --cid given and the role's id file names another conversation (do not review under its name)."""
     if role not in ("auditor", "controller"):
         print("--wait-reviews needs --role auditor|controller", file=sys.stderr)
         return 2
     deadline = time.monotonic() + timeout
     while True:
+        if cid:
+            cur = _id_text(STATE_DIR / ROLE_ID_FILES[role])
+            if cur != cid:
+                print(f"HUB_NOT_REGISTERED role={role} id_file={cur or '(empty)'} cid={cid} "
+                      f"(run --bind-role {role} --cid {cid} [--replace <old>] or stop this hub)")
+                return 6
+            _hub_wait_beat(role, cid)
         try:
             tickets = pending_reviews(role)
         except (OSError, ValueError) as exc:
@@ -857,12 +934,13 @@ def load_nv_lanes() -> list[tuple[str, str, str]]:
     return [(x["name"], x["tag"], x["cid"]) for x in load_lane_records()]
 
 
-def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False, runtime: str = "", state: str = "") -> int:
+def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False, runtime: str = "", state: str = "",
+                   replace: str = "") -> int:
     with _state_lock(NV_LANES_FILE):
-        return _edit_lane(name, cid, track, retire, runtime, state)
+        return _edit_lane(name, cid, track, retire, runtime, state, replace)
 
 
-def _edit_lane(name, cid, track, retire, runtime="", state=""):
+def _edit_lane(name, cid, track, retire, runtime="", state="", replace=""):
     name_clean = name.strip()
     cid_clean = cid.strip()
     runtime_clean = runtime.strip().lower()
@@ -901,6 +979,17 @@ def _edit_lane(name, cid, track, retire, runtime="", state=""):
     if not name_clean or not cid_clean:
         print("ERROR: --enroll-lane requires both lane name and --cid <conversation_id>", file=sys.stderr)
         return 2
+    old_rt = str((target or {}).get("runtime") or "antigravity").lower()
+    if (target and target.get("active", True) and target.get("cid") != cid_clean
+            and old_rt != (runtime_clean or "antigravity") and replace.strip() != target.get("cid")):
+        # Antigravity and Codex share this registry: a lane run on one runtime is never taken by the other silently.
+        print(f"LANE_HELD_BY_OTHER_RUNTIME name={target.get('name')} cid={target.get('cid')} runtime={old_rt} "
+              f"(stop that conversation first, then pass --replace {target.get('cid')}; or pick another name)",
+              file=sys.stderr)
+        return 5
+    if target and not runtime_clean and old_rt != "antigravity":
+        target.pop("runtime", None)  # handed back to an Antigravity window: it is followed by transcript again
+        target.pop("state", None)
     if target:
         target["name"] = name_clean
         target["tag"] = tag
@@ -1499,6 +1588,27 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             check_nv_stalls(stall_mins=stall_mins)
         return buf.getvalue().strip()
 
+    def _p_mail() -> tuple[str, list[str]]:
+        # Shared mailbox of all runtimes and the still.fail side: push/pull remote mail (rate-limited, shared with
+        # waiting conversations), then one line of unread counts. Mail unread for an hour is an alert.
+        alerts: list[str] = []
+        if not (STATE_DIR / "mail").is_dir():
+            return "MAIL | off (run ar_mail.py sync once to enable)", []
+        try:
+            import ar_mail
+            res = ar_mail.sync(min_interval=ar_mail.SYNC_MIN_INTERVAL_S)
+            errs = [] if res.get("skipped") else res["push"]["errors"] + res["pull"]["errors"]
+            if errs:
+                alerts.append(f"MAIL_SYNC_ERR {len(errs)}: {errs[0][:100]}")
+            line, stale = ar_mail.patrol_line()
+            return line, alerts + stale
+        except Exception as exc:
+            return "MAIL | unreadable", [f"MAIL_ERR {type(exc).__name__}: {str(exc)[:100]}"]
+
+    import threading
+    mail_res: list = []
+    t_mail = threading.Thread(target=lambda: mail_res.append(_p_mail()), daemon=True)
+    t_mail.start()
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         f_l40s = ex.submit(_p_l40s)
         f_colab = ex.submit(_p_colab)
@@ -1514,6 +1624,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         res_hl = f_hl.result()
         res_stalls = f_st.result()
         res_bt = f_bt.result()
+    t_mail.join(timeout=150)
+    mail_line, mail_alerts = mail_res[0] if mail_res else ("MAIL | sync still running", ["MAIL_SYNC_SLOW (>150s)"])
 
     # L40S is the first card to keep busy (钱磊): idle while research GPU work is in flight means routing or its
     # queue daemon is off, not a lack of work. Judged from a fresh full read, not the cached tail shown in [1].
@@ -1551,8 +1663,24 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         res_cx = {"found": True, "dirs": [], "alerts": [f"CODEX_ERR: {exc}"], "usage": {}, "sessions": 0}
     pend_n, pend_age, pend_roles = _review_backlog()
     hubs = {d["name"]: d for d in res_cx["dirs"]}
-    hubs_on = all(f"hub-{r}" in hubs and hubs[f"hub-{r}"]["status"] in _CODEX_LIVE
-                  and hubs[f"hub-{r}"]["age"] <= 120.0 for r in pend_roles)
+    # A role is reviewed by whichever runtime its id file names: a GPT review service under W, or a conversation
+    # (Antigravity, or any runtime) blocked in --wait-reviews --cid. A GPT service replaced by such a conversation
+    # is expected to sit in REPLACED; it is an alert only when the id file names nobody we can account for.
+    now_p = time.time()
+    hub_live: dict = {}
+    for r in ("auditor", "controller"):
+        cur = _id_text(STATE_DIR / ROLE_ID_FILES[r])
+        owner = _json_or(watch_dir / f"hub-{r}" / "owner.json", {})
+        if cur and isinstance(owner, dict) and owner.get("thread_id") == cur:
+            hub_live[r] = f"hub-{r}" in hubs and hubs[f"hub-{r}"]["status"] in _CODEX_LIVE and hubs[f"hub-{r}"]["age"] <= 120.0
+            continue
+        beat = _json_or(STATE_DIR / f"hub_wait_{r}.json", {})
+        hub_live[r] = bool(cur) and isinstance(beat, dict) and beat.get("cid") == cur \
+            and now_p - float(beat.get("at") or 0) <= 5400.0
+        if cur and role_runtime(r) not in ("", "unknown", "codex"):
+            res_cx["alerts"] = [a for a in res_cx["alerts"] if a != f"CODEX_REPLACED hub-{r}"
+                                and not a.startswith(f"CODEX_REPLACED hub-{r}:")]
+    hubs_on = all(hub_live.get(r, False) for r in pend_roles)
     review_alert = pend_n > 0 and (not hubs_on or pend_age >= review_stall_mins)
 
     if compact:
@@ -1566,6 +1694,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             or any(err_tok in (res_l40s + res_colab + res_gm + res_hl) for err_tok in ("L40S_ERR:", "COLAB_ERR:", "GPUMGR_ERR:", "LEDGER_ERR:"))
             or bool(rot_warns)
             or bool(res_bt["alerts"])
+            or bool(mail_alerts)
         )
         if not has_alert:
             l40s_head = live_line  # the fresh full read; [1]'s cached tail can miss active jobs
@@ -1579,6 +1708,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
                   f"agents={sum(r['running'] for r in res_bt['states'])} gpu_work={res_bt['gpu_work']}")
             if res_cx["found"]:
                 print("\n".join(_codex_lines(res_cx, compact=True)))
+            if "unread none" not in mail_line and not mail_line.startswith("MAIL | off"):
+                print(mail_line)
             return 0
 
     print("=== [1] L40S QUEUE ===")
@@ -1602,6 +1733,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
     if review_alert:
         print(f"REVIEW_BACKLOG count={pend_n} oldest={pend_age:.0f}m roles={','.join(sorted(pend_roles))} "
               f"(services_live={hubs_on}, threshold {review_stall_mins:.0f}m)")
+    print("=== [7] MAIL (all runtimes + still.fail) ===")
+    print("\n".join([mail_line] + [f"  {a}" for a in mail_alerts]))
     return 0
 
 
@@ -1621,6 +1754,8 @@ def main() -> int:
     p.add_argument("--enqueue-review", default="", help="持久化登记待初审/待总控交接课题 ID（防审查/总控窗口掉线丢单）")
     p.add_argument("--resolve-review", default="", help="初审官或总控结单销账课题 ID")
     p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
+    p.add_argument("--bind-role", default="", help="登记任意运行时的 auditor|controller|monitor 对话（配合 --cid，--runtime 默认 antigravity；已有别人时须 --replace 原 ID）")
+    p.add_argument("--replace", default="", help="配合 --bind-role / --enroll-lane：确认原对话已停后接替它的 ID")
     p.add_argument("--wait-reviews", action="store_true", help="零 token 阻塞等待本角色新待审单（任意运行时的 hub 通用），配合 --role/--timeout")
     p.add_argument("--timeout", type=float, default=14400.0, help="配合 --wait-reviews 的最长等待秒数")
     p.add_argument("--evidence-version", default="", help="Immutable evidence version for enqueue/resolve")
@@ -1650,13 +1785,15 @@ def main() -> int:
     p.add_argument("--max-wait", type=int, default=14400, help="最大等待秒数（默认 14400s = 4h）")
     args = p.parse_args()
 
-    if args.enroll_lane or args.retire_lane or args.alloc_l40s_slot or args.enqueue_review or args.resolve_review or args.restore_reviews:
+    if (args.enroll_lane or args.retire_lane or args.alloc_l40s_slot or args.enqueue_review or args.resolve_review
+            or args.restore_reviews or args.bind_role):
         if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
             p.error("mutation requires AUTO_RESEARCH_MODE=explore")
     if args.restore_reviews:
         return manage_review_queue("restore")
     if args.enroll_lane:
-        return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False, runtime=args.runtime, state=args.state)
+        return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False, runtime=args.runtime, state=args.state,
+                              replace=args.replace)
 
     if args.retire_lane:
         return enroll_nv_lane(args.retire_lane, args.cid, retire=True)
@@ -1676,7 +1813,10 @@ def main() -> int:
         return manage_review_queue("list", role=args.role, show_all=bool(args.all))
 
     if getattr(args, "wait_reviews", False):
-        return wait_reviews(args.role, timeout=args.timeout)
+        return wait_reviews(args.role, timeout=args.timeout, cid=args.cid)
+
+    if args.bind_role:
+        return bind_role(args.bind_role, args.cid, args.runtime, args.replace)
 
     if args.batches is not None:
         root = Path(args.batches) if args.batches else Path(r"c:\Users\33539\Desktop\auto\auto-research") / "_scratch"
