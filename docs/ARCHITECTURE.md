@@ -70,6 +70,6 @@
 - 调序：L40S、boden、平台 Colab 目前都没有调序命令（未实现）。暂时按上面改派的步骤取消后重派。执行端侧的调序还要和远端执行端一起补。
 - 卡要满又不挤爆：
   - L40S 保持有活：出现 `L40S_IDLE` 就查原因。
-  - boden 最多 3 张卡，由执行端把关。
+  - boden 最多 3 张卡，由执行端把关。8 卡机占满时改派 `boden-4090d-4cards-1`，两台合计算。
   - Codex 线的在途位用 `watch\<短码>\capacity.json`（带 `expires`）调整。
   - Antigravity 线让对应窗口调 `--max-active`。
