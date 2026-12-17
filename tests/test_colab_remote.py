@@ -866,9 +866,11 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertEqual(diff_lines, [f"A\t{self.exp_rel}/new_crlf_probe.py"])
 
         # Verify stored blob in snapshot is pure LF (no CR bytes)
+        # Windows patch.dict restores empty GIT_CONFIG_VALUE_n in os.environ but can drop it
+        # from the native process environment. Pass the full mapping, as in _git above.
         raw_blob = subprocess.run(
             ["git", "cat-file", "blob", f"{snap_sha}:{self.exp_rel}/new_crlf_probe.py"],
-            cwd=str(self.work), capture_output=True, check=True,
+            cwd=str(self.work), capture_output=True, check=True, env=os.environ.copy(),
         ).stdout
         self.assertNotIn(b"\r", raw_blob)
         self.assertEqual(raw_blob, b"import sys\nprint('hello')\n")
@@ -987,7 +989,7 @@ class TestBridgeWithReadOnlyGitDir(unittest.TestCase):
     def _bridge_git(self, *args: str) -> str:
         bridge = self.work / cr.BRIDGE_GIT_DIR_REL
         return subprocess.run(["git", "--git-dir", str(bridge), *args], capture_output=True, check=True,
-                              stdin=subprocess.DEVNULL).stdout.decode("utf-8").strip()
+                              stdin=subprocess.DEVNULL, env=os.environ.copy()).stdout.decode("utf-8").strip()
 
     def test_submit_cancel_collect_and_snapshot_never_write_real_git_dir(self) -> None:
         if self.auto_detected:
