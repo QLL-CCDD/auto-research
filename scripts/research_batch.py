@@ -54,6 +54,55 @@ def ready(plan):
             and plan["target"] >= plan["minimum"] and plan["cost_cap"] >= 0)
 
 
+def _specific(value):
+    return present(value) and value.strip().casefold() not in {"待核", "待验证", "待定", "todo", "tbd", "none", "-"}
+
+
+def paper_problem(paper):
+    """Check the proposal's structure. Only an independent scope review can establish its scientific merit."""
+    if not isinstance(paper, dict):
+        return "paper"
+    for field in ("hypothesis", "importance", "delta", "simple", "prediction", "falsifier", "transfer"):
+        if not _specific(paper.get(field)):
+            return field
+    for name in ("anchor", "nearest"):
+        ref = paper.get(name)
+        if not isinstance(ref, dict) or not all(_specific(ref.get(k)) for k in ("url", "locator", "finding")):
+            return name
+        if not re.fullmatch(r"https?://[^\s/]+/\S+", ref["url"]):
+            return name + ".url"
+    if not _specific(paper["anchor"].get("venue")):
+        return "anchor.venue"
+    if paper["prediction"].strip() == paper["falsifier"].strip():
+        return "falsifier"
+    return ""
+
+
+def scope_problem(row):
+    if not row.get("paper_required") and "paper" not in row:
+        return ""  # already-issued requests keep their original contract
+    brief = row.get("brief", {})
+    review = brief.get("paper_review")
+    if isinstance(review, dict) and review.get("verdict") == "hold":
+        reason = review.get("objection")
+        return str(reason)[:240] if _specific(reason) else "立项反方审查未通过"
+    problem = paper_problem(row.get("paper", brief.get("paper")))
+    if problem:
+        return "论文假说缺项 " + problem
+    if not isinstance(review, dict) or review.get("verdict") != "test":
+        return "缺独立立项评估"
+    if review.get("evidence") not in ("matched_public", "local_replay"):
+        return "缺同条件损失证据"
+    if not number(review.get("loss_value")) or review["loss_value"] <= 0:
+        return "缺可核对的正损失量"
+    for k in ("source", "unit", "boundary", "objection", "control", "negative", "holdout", "feasibility"):
+        if not _specific(review.get(k)):
+            return "立项评估缺项 " + k
+    if review["control"].strip() == review["negative"].strip():
+        return "缺独立负对照"
+    return ""
+
+
 def screen(row):
     brief = row.get("brief", {})
     missing = [k for k in BRIEF if not present(brief.get(k))]
@@ -64,11 +113,12 @@ def screen(row):
 def rank_key(row):
     try:
         view = screen(row)
-        # Complete problem evidence first, then fewer recent direct neighbours, then cheaper falsification.
-        # crowding is a count the scope agent reports; unknown is never treated as novel. Never a probability.
-        crowd = row.get("brief", {}).get("crowding")
+        # Prefer reproducible evidence. Neighbour counts describe search coverage, not scientific merit.
+        review = row.get("brief", {}).get("paper_review")
+        evidence = review.get("evidence") if isinstance(review, dict) else None
+        priority = 0 if evidence == "local_replay" else 1 if evidence == "matched_public" else 2
         return (view["covered"], len(view["missing"]),
-                max(crowd, 1) if number(crowd) and crowd >= 0 else math.inf,
+                priority,
                 view["cost"] if number(view["cost"]) else math.inf, str(row["id"]))
     except (ValueError, KeyError, AttributeError, TypeError):
         return (True, 99, math.inf, math.inf, "")
@@ -93,6 +143,8 @@ def card(row, reason=None):
         return dict(out, reason=reason)
     if view["covered"] or checks.get("refuted") is True:
         return dict(out, decision="STOP", reason="近邻已覆盖或核心主张已被证伪")
+    if problem := scope_problem(row):
+        return dict(out, reason=problem)
     if view["missing"] or row.get("brief", {}).get("covered") is not False or not ready(plan):
         return dict(out, reason="缺问题证据或事前计划")
     if plan.get("statistical") and not validate_g37(row.get("pilot", {}).get("g37"), strict_full=False):
@@ -355,7 +407,9 @@ def advance(row, cfg, folder):
               if (folder / n).exists()]
     if legacy:
         raise ValueError(f"six-stage state ({legacy[0]}) from the old router: use a new --state or version")
-    for field in ("topic", "brief", "plan"):
+    if not work.exists() and getattr(cfg, "require_paper", False) and not started(folder, "scope"):
+        data["paper_required"] = True
+    for field in ("topic", "paper", "brief", "plan"):
         if row.get(field) is not None:
             if field in data and data[field] != row[field]:
                 raise ValueError(f"changed {field}: use a new version")
@@ -405,6 +459,8 @@ def advance(row, cfg, folder):
         if wait:
             return wait
     view = screen(data)
+    if not view["covered"] and (problem := scope_problem(data)):
+        return finish(problem)
     if view["covered"] or view["missing"] or data["brief"].get("covered") is not False:
         return finish()
     if not ready(data.get("plan") or {}):
@@ -435,8 +491,9 @@ def advance(row, cfg, folder):
     if not (number(spent) and number(remaining) and 0 <= spent <= cap and 0 <= remaining <= cap - spent):
         return finish("确认阶段剩余预算未核实或不足")
     before = {k: data[k] for k in ("id", "version", "brief", "plan", "probe", "pilot")}
-    if "topic" in data:
-        before["topic"] = data["topic"]
+    for field in ("topic", "paper", "paper_required"):
+        if field in data:
+            before[field] = data[field]
     audit_id = digest(before)
     verdict = approval(iid, "auditor", audit_id, _packet(folder, "evidence.json", before))
     if verdict == "PENDING":
@@ -555,6 +612,7 @@ def main():
     parser.add_argument("--scope", choices=("outline", "draft", "revise"))
     parser.add_argument("--retire", nargs=2, metavar=("LANE", "CID"))
     cfg = parser.parse_args()
+    cfg.require_paper = cfg.mode == "explore"
     if cfg.mode == "write" and not (cfg.authorize and cfg.scope):
         parser.error("write needs explicit --authorize ID@HASH and --scope")
     if cfg.timeout < 1 or cfg.follow_sec < 0:

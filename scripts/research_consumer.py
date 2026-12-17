@@ -915,7 +915,8 @@ def _run_batch_orchestrator(
     child_env_base = os.environ.copy()
     child_env_base["AUTO_RESEARCH_QUEUE_DIR"] = str(qdir)
     closed = lambda iid, data, stage: False  # noqa: E731
-    cfg = SimpleNamespace(mode="explore", state=state_dir, authorize=[], worker=None, scope=None, timeout=300, gate=closed)
+    cfg = SimpleNamespace(mode="explore", state=state_dir, authorize=[], worker=None, scope=None, timeout=300, gate=closed,
+                          require_paper=backend == "live")
     spawn_worker = backend == "sim" or bool(live_driver)
     budget_blocked: list[str] = []
     ticks = 0
@@ -963,7 +964,7 @@ def _run_batch_orchestrator(
 
         def route_one(k: str) -> dict[str, Any] | None:
             row = row_by_key[k]
-            explore_in = {f: row[f] for f in ("id", "version", "topic", "brief", "plan") if f in row}
+            explore_in = {f: row[f] for f in ("id", "version", "topic", "paper", "brief", "plan") if f in row}
             try:
                 try:
                     ev = batch.route(explore_in, cfg)
@@ -1397,6 +1398,9 @@ _BRIEF_HEAD = (
 STAGE_BRIEF = {
     "scope": _BRIEF_HEAD + (
         "- 只做 0-GPU 立项：`ledger_cli.py lessons --query`、双路查重（`batch_novelty_fetch.py`{runtime_scope_hint}）、找最强近邻与平凡基线\n"
+        "- item 有 paper_required 或 paper 时，按 docs/AGENT_CONTRACT.md 独立核查论文主张，重查近邻原文、损失分母及部署条件。"
+        "在 brief.paper_review 写最强拒稿理由、能区分解释的同预算对照、预言无增益的负对照及留出检验。缺证交 hold，不补造数据。"
+        "仅换任务、表征诊断无法改变决策、简单方法能解释收益均不足以立项。只为本题负责，不要求同批共享问题。\n"
         "- 回执 `brief`（loss/prior/gap/baseline/falsifier/covered，可加 crowding=近 12 个月直接近邻数，未查写 null）"
         "与 `plan`（experiment=experiments/<dir>、axis、unit、target、minimum、guard、split、cost_cap、stop，统计题加 statistical）\n"
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
@@ -1414,12 +1418,14 @@ STAGE_BRIEF["refill"] = (
     "# 补题 {ver}\n"
     "- 请求：`{req}`。pool 是本线候选池，want 是建议补几道，pool_ids 是池里已有题号，peer_pools 是其他线的候选池（只读）\n"
     "- 交付：UTF-8 无 BOM 原子写 `{rec}`，带 `\"key\": \"{key}\"`，`candidates` 是列表，每项 "
-    "`{{\"id\", \"version\": \"v1\", \"topic\"}}`；找不到值得做的就交空列表。topic 是给立项子代理的全部背景："
-    "一句话问题，加上最强近邻及原文定位、两条同预算强基线、最便宜的反证实验和停止条件、来源 lead_id 与证据路径（有就写）。"
+    "按 docs/AGENT_CONTRACT.md 交 id、version、topic，新请求 paper_policy=1 必交 paper。"
+    "同批可并行提出多个独立科学问题，不限一个假说，不为凑数拆成任务。先去掉环境名写清可证伪的论文主张，换场景并入验证。"
+    "从已录用论文借鉴具体论证，再找最强近邻和未解决的实际损失。优先证据扎实、差异明确、可复现的小贡献。"
+    "列出平凡解释、同预算强基线、区分性预测、停止条件和留出检验。查不到就少交或交空列表。"
     "不交 brief（立项阶段独立写）。不要自己改池子文件，管线会去重后追加；写完即退出\n"
     "- 先看新线索：`python -X utf8 scripts/research_consumer.py leads --state <请求里的 state>`。值得做的写成候选；"
     "每条都用 `lead-done` 记 `pooled:<新题号>` 或 `dropped:<理由>`；请求里 direction 非空时，方向外的线索不记，留给编排窗转交\n"
-    "- 方向：请求里 direction 非空就只在这个方向及其相邻问题里找；为空则不设限。都只避开 AGENTS.md §1「选题口径」的禁区。"
+    "- 方向：请求里 direction 非空就只在这个方向内找；为空则不设限。遵守 AGENTS.md 选题口径。"
     "用经验挑题、排序，不用来卡题：先读 `ledger_cli.py lessons`、"
     "docs/ELIMINATED_IDEAS_DIGEST.md、docs/FALSIFICATION_LESSONS.md。墓碑多死于加模块打不过调好的原版、3–15 行平凡基线打平、"
     "基准没有余量；优先选缺口能在公开 3D 基准上直接量出、两条同预算强基线明确、最便宜的反证实验最快出结果的问题\n"
@@ -1537,13 +1543,19 @@ def _peer_pool_paths(peer_pools: tuple[str, ...], own: Path) -> list[Path]:
     return out
 
 
+def _hypothesis_key(paper: Any) -> str:
+    """Conservative exact match after punctuation/case normalization. Semantic overlap still needs scope review."""
+    value = paper.get("hypothesis") if isinstance(paper, dict) else None
+    return re.sub(r"[\W_]+", "", value.casefold()) if isinstance(value, str) else ""
+
+
 def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any], peer_pools: tuple[str, ...] = (),
                     repo_root: Path | None = None) -> bool:
     """Append the net-new candidates of each settled refill receipt to the pool, once per receipt. A receipt counts
     only if its request exists and the key matches (a host attempt only once promoted); a broken one is recorded with
     its error and skipped. A candidate is net-new when its id and its de-jargoned problem fingerprint are in neither
-    this pool, this state, the peer pools nor the L0 tombstone ids. Only id/version/topic are taken: the scope stage
-    writes the brief itself. A receipt that adds nothing starts a growing back-off. True when the ledger changed."""
+    this pool, this state, the peer pools nor the L0 tombstone ids. New requests also carry a paper hypothesis,
+    never a pre-approved brief or plan. Empty receipts trigger a growing back-off."""
     rdir = state_dir / REFILL_DIR
     done = bledger.setdefault("refills", {})
     todo = [r for r in sorted(rdir.glob("*/refill.json")) if r.parent.name not in done] if rdir.is_dir() else []
@@ -1555,6 +1567,7 @@ def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any],
     known_ids |= {str(r.get("id") or "").strip().upper() for r in existing}
     known_ids |= {t["id"].upper() for t in load_l0_tombstones(repo_root)}
     known_sigs = {_de_jargon_signature(r) for r in existing if r.get("topic") or r.get("brief")}
+    hypotheses = {_hypothesis_key(r.get("paper")) for r in existing}
     # Candidates carry a topic only, so also match an older row on its topic alone (its brief changes the full one).
     known_sigs |= {_de_jargon_signature({"topic": r["topic"]}) for r in existing if isinstance(r.get("topic"), str)
                    and r["topic"].strip()}
@@ -1587,6 +1600,7 @@ def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any],
             changed = True
             continue
         added, ignored = [], 0
+        rejected: dict[str, int] = {}
         for c in rec["candidates"]:
             c = c if isinstance(c, dict) else {}
             iid, ver, topic = str(c.get("id") or "").strip(), str(c.get("version") or "v1").strip(), c.get("topic")
@@ -1596,11 +1610,25 @@ def _ingest_refills(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any],
                     or iid.upper() in known_ids or sig in known_sigs:
                 ignored += 1
                 continue
+            if "paper_policy" in req:
+                paper = c.get("paper")
+                key = _hypothesis_key(paper)
+                problem = batch.paper_problem(paper) if req["paper_policy"] == 1 else "unknown_policy"
+                if not problem and (not key or key in hypotheses):
+                    problem = "duplicate_hypothesis" if key else "hypothesis"
+                if problem:
+                    rejected[problem] = rejected.get(problem, 0) + 1
+                    ignored += 1
+                    continue
+                hypotheses.add(key)
+                row["paper"] = paper
             known_ids.add(iid.upper())
             known_sigs.add(sig)
             new_lines.append(json.dumps(dict(row, source=f"refill:{tag}"), ensure_ascii=False))
             added.append(iid)
         done[tag] = {"added": added, "ignored": ignored}
+        if rejected:
+            done[tag]["paper_rejections"] = rejected
         changed = True
         if added:
             bledger.pop("refill_backoff_s", None)
@@ -1630,7 +1658,7 @@ def _refill_tick(state_dir: Path, input_jsonl: Path, bledger: dict[str, Any], un
     tag = f"r{max((int(t[1:]) for t in tags), default=0) + 1:03d}"
     atomic_write_json(rdir / tag / "refill.request.json", {
         "key": f"refill@{tag}", "stage": "refill", "pool": str(input_jsonl.resolve()), "state": str(state_dir),
-        "want": min(4, max(2, refill_below - unstarted)), "pool_ids": sorted(pool_ids),
+        "want": min(4, max(2, refill_below - unstarted)), "pool_ids": sorted(pool_ids), "paper_policy": 1,
         "peer_pools": [str(x) for x in _peer_pool_paths(peer_pools, input_jsonl)], "direction": direction.strip(),
         "pending_leads": len(_leads_for_actions(state_dir)["leads"])})
     return {"id": REFILL_DIR, "version": tag, "action": "WAIT_REFILL", "budget_blocked": False}
@@ -1932,6 +1960,9 @@ def _receipt_problem(stage: str, rec: dict[str, Any]) -> str:
         if missing:
             return f"brief must write every field (use 未知 when unknown): {','.join(missing)}"
         complete = all(present(b.get(k)) for k in batch.BRIEF)
+        review = b.get("paper_review")
+        if isinstance(review, dict) and review.get("verdict") == "hold" and "plan" not in rec:
+            return ""
         if b["covered"] is False and complete:
             if not isinstance(rec.get("plan"), dict) or not batch.ready(rec["plan"]) or not present(rec["plan"].get("experiment")):
                 return "uncovered brief with full evidence needs a complete plan (experiment/axis/unit/guard/split/stop, numeric target>=minimum, cost_cap>=0)"
