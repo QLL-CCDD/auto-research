@@ -1058,7 +1058,7 @@ class TestBridgeWithReadOnlyGitDir(unittest.TestCase):
         with patch.dict(os.environ, {"AR_GIT_BRIDGE": ""}), patch.object(cr.os, "open", deny):
             env = cr._bridge_env(other)
         self.assertEqual(Path(env["GIT_DIR"]), (other / cr.BRIDGE_GIT_DIR_REL).resolve())
-        self.assertLessEqual(len(calls), 3)  # one attempt per probed directory
+        self.assertEqual(len(calls), 1)  # one refused create is enough: no retries, no further probes
         self.assertTrue((other / cr.BRIDGE_GIT_DIR_REL / "HEAD").is_file())
 
 

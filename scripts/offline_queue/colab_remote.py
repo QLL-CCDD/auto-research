@@ -167,19 +167,21 @@ def _ensure_bridge_dir(top: Path, common: Path) -> Path:
         tmp = Path(tempfile.mkdtemp(prefix="git_bridge.tmp-", dir=str(bridge.parent)))
         subprocess.run(["git", "init", "-q", "--bare", str(tmp)], check=True, capture_output=True, timeout=60,
                        stdin=subprocess.DEVNULL, env=_clean_git_env())
-        for attempt in range(4):
-            try:
-                os.replace(tmp, bridge)
-                break
-            except OSError:
-                if (bridge / "HEAD").is_file():  # another process created it first
+        try:
+            for attempt in range(4):
+                try:
+                    os.replace(tmp, bridge)
                     break
-                if attempt == 3:
-                    raise
-                time.sleep(0.2)  # Windows: a scanner may still hold the fresh directory
-        if tmp.exists():
-            import shutil
-            shutil.rmtree(tmp, ignore_errors=True)
+                except OSError:
+                    if (bridge / "HEAD").is_file():  # another process created it first
+                        break
+                    if attempt == 3:
+                        raise
+                    time.sleep(0.2)  # Windows: a scanner may still hold the fresh directory
+        finally:
+            if tmp.exists():
+                import shutil
+                shutil.rmtree(tmp, ignore_errors=True)
     alt = bridge / "objects" / "info" / "alternates"
     want_alt = (common / "objects").resolve().as_posix() + "\n"
     if not alt.is_file() or alt.read_text(encoding="utf-8") != want_alt:
@@ -215,10 +217,10 @@ def _git(
     if remote_op:
         cmd.extend(["-c", "http.sslBackend=openssl"])
     cmd.extend(args)
-    env = os.environ.copy()
+    bridge = {} if worktree_check else _bridge_env(repo)
+    env = _clean_git_env() if bridge else os.environ.copy()
     env.setdefault("GIT_TERMINAL_PROMPT", "0")
-    if not worktree_check:
-        env.update(_bridge_env(repo))
+    env.update(bridge)
     if extra_env:
         env.update(extra_env)
     proc = subprocess.run(
