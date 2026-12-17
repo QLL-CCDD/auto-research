@@ -50,7 +50,8 @@ python -X utf8 C:\Users\33539\Desktop\auto\offline-queue\gpu_queue.py submit --l
 $py = (Get-Command pythonw).Source   # 本机为 E:\miniconda3\pythonw.exe
 $act = New-ScheduledTaskAction -Execute $py -Argument '"C:\Users\33539\Desktop\auto\offline-queue\gpuq_tick.pyw"' -WorkingDirectory 'C:\Users\33539\Desktop\auto\offline-queue'
 $trg = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
-$set = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -StartWhenAvailable
+$set = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden
+# 办公机是笔记本：默认设置在电池供电时不触发（12-18 实测踩坑），必须放开电池条件
 Register-ScheduledTask -TaskName AutoResearch-GPUQ-Dispatcher -Action $act -Trigger $trg -Settings $set -Force
 ```
 
