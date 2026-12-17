@@ -254,22 +254,24 @@ def fetch_openalex_query(query: str, per_page: int = 8) -> list[dict[str, Any]]:
     return out
 
 
-def fetch_p_accept_local(title: str, abstract: str, venues: list[str], top_k: int = 10) -> list[dict[str, Any]]:
+def fetch_p_accept_local(title: str, abstract: str, venues: list[str], top_k: int = 10,
+                         *, failures: dict[str, str] | None = None) -> list[dict[str, Any]]:
     if not (title.strip() or abstract.strip()):
         return []
     gate_py = ROOT / "scripts" / "run_p_accept_gate.py"
+    venues = list(dict.fromkeys(v.strip().upper() for v in venues if v.strip()))
     if not gate_py.exists():
+        if failures is not None:
+            failures.update(dict.fromkeys(venues, "gate missing"))
         return []
     hdr_re = re.compile(r"^([A-Z0-9\-]+)\s+(\d{4})\s+accepted peers", re.I)
     item_re = re.compile(r"^\s*\d+\s+([0-9.]+)\s+(\S+)\s+(.+)$")
     url_re = re.compile(r"^\s+(https?://\S+)\s*$")
 
-    def _one_venue(v_raw: str) -> list[dict[str, Any]]:
-        v_clean = v_raw.strip().upper()
-        if not v_clean:
-            return []
+    def _one_venue(v_clean: str) -> tuple[list[dict[str, Any]], str]:
         cmd = [
             sys.executable,
+            "-X", "utf8",
             str(gate_py),
             "search-peers",
             "--venue",
@@ -281,14 +283,20 @@ def fetch_p_accept_local(title: str, abstract: str, venues: list[str], top_k: in
             "--abstract",
             abstract or title,
         ]
-        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45)
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            return [], type(exc).__name__
         if res.returncode != 0:
-            return []
+            return [], f"exit {res.returncode}"
         yr = ""
+        malformed = False
         v_items: list[dict[str, Any]] = []
         for ln in res.stdout.splitlines():
             mh = hdr_re.match(ln.strip())
             if mh:
+                if mh.group(1).upper() != v_clean:
+                    return [], "venue mismatch"
                 yr = mh.group(2)
                 continue
             mu = url_re.match(ln)
@@ -302,7 +310,7 @@ def fetch_p_accept_local(title: str, abstract: str, venues: list[str], top_k: in
                     v_items[-1]["canonical_id"] = f"arXiv:{aid}"
                 continue
             mi = item_re.match(ln)
-            if mi:
+            if mi and yr and re.fullmatch(r"\d+(?:\.\d+)?", mi.group(1)):
                 sim, tier, ptitle = float(mi.group(1)), mi.group(2), mi.group(3).strip()
                 venue_str = f"{v_clean} {yr} ({tier})".strip()
                 v_items.append(
@@ -323,11 +331,17 @@ def fetch_p_accept_local(title: str, abstract: str, venues: list[str], top_k: in
                         "matched_queries": [f"p_accept:{v_clean}"],
                     }
                 )
-        return v_items
+            elif re.match(r"^\s*\d+\s", ln):
+                malformed = True
+        if not yr or malformed or not v_items:
+            return v_items, "incomplete or unrecognized results"
+        return v_items, ""
 
     out: list[dict[str, Any]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, max(1, len(venues)))) as ex:
-        for chunk in ex.map(_one_venue, venues):
+        for venue, (chunk, error) in zip(venues, ex.map(_one_venue, venues)):
+            if error and failures is not None:
+                failures[venue] = error
             out.extend(chunk)
     return out
 
@@ -432,27 +446,30 @@ def render_compact_digest_md(payload: dict[str, Any], abstract_chars: int = 200)
     供双路独立 research 子代理零遗漏通览全量候选后再对高疑近邻精读全文/PDF/代码仓（零检索缩水）。
     """
     cands = payload.get("candidates") or []
+    failed = payload.get("p_accept_venues_failed") or {}
     lines = [
-        "# Prefetched Novelty Candidates Digest (100% Lossless Coverage)",
+        "# Prefetched Novelty Candidates Digest",
         f"- **Generated**: `{payload.get('generated_at', '')}` | **Queries**: `{payload.get('queries_executed', 0)}` | "
         f"**Raw Hits**: `{payload.get('raw_hits_before_dedup', 0)}` -> **Unique**: `{len(cands)}`",
         f"- **P-Accept Venues Scanned**: `{', '.join(payload.get('p_accept_venues_scanned') or []) or 'none'}`",
         "- **Full Metadata & Uncut Abstracts**: `novelty_prefetched_candidates.json` (read full abstracts/PDFs/OpenReview/code for top suspects)",
         "",
-        "---",
+        "ID [category] date | venue | similarity (if available) | query hits | title. Missing abstract: check source.",
     ]
+    if failed:
+        lines.insert(3, "**P-Accept INCOMPLETE** " + ", ".join(f"{v} ({why})" for v, why in failed.items()))
     for idx, c in enumerate(cands, start=1):
         cid = c.get("canonical_id") or c.get("arxiv_id") or f"item_{idx}"
-        cat = f" `[{c['primary_category']}]`" if c.get("primary_category") else ""
+        cat = f" [{c['primary_category']}]" if c.get("primary_category") else ""
         pub = c.get("published") or "?"
         venue = c.get("venue") or "unknown"
-        sim = f" · `sim={float(c['p_accept_tfidf_sim']):.3f}`" if "p_accept_tfidf_sim" in c else ""
+        sim = f"|sim={float(c['p_accept_tfidf_sim']):.3f}" if "p_accept_tfidf_sim" in c else ""
         m_qs = c.get("matched_queries") or []
         title = " ".join(str(c.get("title") or "").split())
         abs_raw = " ".join(str(c.get("abstract") or "").split())
-        abs_snip = (abs_raw[:abstract_chars] + ("..." if len(abs_raw) > abstract_chars else "")) if abs_raw else "(no abstract in index; check URL/OpenAlex/PDF)"
-        lines.append(f"{idx}. **{cid}**{cat} ({pub} · {venue}{sim} · `q_hits={len(m_qs)}`) — **{title}**")
-        lines.append(f"   - {abs_snip}")
+        lines.append(f"{idx}. {cid}{cat} {pub}|{venue}{sim}|q={len(m_qs)}|{title}")
+        if abs_raw:
+            lines.append("   " + abs_raw[:abstract_chars] + ("..." if len(abs_raw) > abstract_chars else ""))
     return "\n".join(lines) + "\n"
 
 
@@ -696,8 +713,12 @@ def main() -> int:
             except Exception as exc:
                 errors.append(f"{tag} -> {str(exc)[:100]}")
 
-    venues = [v.strip() for v in args.venues.split(",") if v.strip()]
-    p_acc_items = fetch_p_accept_local(args.title, args.abstract, venues, top_k=args.p_accept_top)
+    venues = list(dict.fromkeys(v.strip().upper() for v in args.venues.split(",") if v.strip()))
+    if not (args.title.strip() or args.abstract.strip()):
+        venues = []
+    failures: dict[str, str] = {}
+    p_acc_items = fetch_p_accept_local(args.title, args.abstract, venues, top_k=args.p_accept_top, failures=failures)
+    errors.extend(f"p_accept:{v} -> {why}" for v, why in failures.items())
     collected.extend(p_acc_items)
 
     # 对 OpenAlex 中带 arXiv ID 但尚未经 arXiv API 获取学科分类的条目，自动做一次批量 G36 官方 API 补核！
@@ -733,7 +754,8 @@ def main() -> int:
         "queries_executed": len(queries),
         "queries": queries,
         "q5_corpus_triplet_queries": q5_queries,
-        "p_accept_venues_scanned": venues if (args.title or args.abstract) else [],
+        "p_accept_venues_scanned": [v for v in venues if v not in failures],
+        "p_accept_venues_failed": failures,
         "raw_hits_before_dedup": len(collected),
         "unique_candidates_count": len(deduped),
         "transient_warnings": errors,
@@ -746,7 +768,8 @@ def main() -> int:
         _atomic_write_text(digest_path, render_compact_digest_md(payload))
 
     print(
-        f"BATCH_NOVELTY_OK | queries={len(queries)} | raw_hits={len(collected)} -> unique={len(deduped)} | "
+        f"BATCH_NOVELTY_{'PARTIAL' if errors else 'OK'} | queries={len(queries)} | raw_hits={len(collected)} -> unique={len(deduped)} | "
+        f"warnings={len(errors)} | p_accept_failed={','.join(failures) or '-'} | "
         f"elapsed={elapsed}s | saved={out_path or 'stdout_only'} | digest={digest_path or 'none'}"
     )
     for idx, c in enumerate(deduped[: args.print_top], start=1):

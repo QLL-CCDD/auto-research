@@ -32,10 +32,15 @@
 
 ### 两路独立查重
 
-1. 先跑 `python -X utf8 scripts/batch_novelty_fetch.py --out-dir experiments/<slug> --title "..." --abstract "..." [--benchmarks "B1,B2,B3"] --query "q1" ...`，生成 `novelty_prefetched_digest.md`。
+1. 父任务先跑 `python -X utf8 scripts/batch_novelty_fetch.py --out-dir experiments/<slug> --print-top 0 --title "..." --abstract "..." [--benchmarks "B1,B2,B3"] --query "q1" ...`，生成 `novelty_prefetched_digest.md`。同题同阶段同输入只预取一次。`PARTIAL` 时按 JSON 的 `transient_warnings` 和 `p_accept_venues_failed` 核实缺口，失败不能算无近邻。恢复后再核验，题目、阶段、来源版本或检索条件变化需更新。两路均通读完整索引、自主扩检并精读高疑全文与代码。
 2. 两路检索必须**互不共享上下文**。没有子代理工具时，用 `AUTO_RESEARCH_AGENT_CMD` 里同一个代理程序，各起一个独立进程（先展开模板里的占位符）。两个进程只共享题目和 digest，各自写自己的结果文件，不互看结论，不再递归派生，不写主回执，不派 GPU。
 3. 合并两路结果，总计至少 10 条查询、至少 2 个 searcher。跑 `--verify-ids`，再用 `--build-audit-log -` 落盘：stage 写 ideation 或 gateA，`openreview_attribution_clean: true`，`high` 重叠项要写 `cited:true` 和 `delta_boundary`。结论为 RED 时，只交 `covered: true` 的 brief 并止损。
 4. 断网，或者只跑出一路时，不要补造结果，直接以非 0 退出。
+
+### 交接与交叉复核
+
+- 调研按独立分支交文件，父任务按来源和论文编号去重，保留两路归属、反例与不同解释。消息只传题号、阶段、版本、路径和待决差异。每票及时单独回复，已交回执无需再广播。以请求 key、证据版本和角色区分事件。使用宿主等待、`--wait-reviews` 或 `ar_mail.py wait`，避免用对话反复读取空队列。超时、父进程消失或末次状态不明时核对原进程、锁、回执和远端作业，不自动杀进程、释放或重派。
+- 初审只看确认前证据，总控独立核对留出结果。各自先记录最强反例、原始证据位置和可推翻判断的观测，再对照分歧。证据不足不得 PASS。同版本不加开对话反复求通过。按既有门禁处理必要的独立排雷、授权复查和失败重试，保留原始异议。编号、工具或者回执故障单列，不能写成科学止损。
 
 ## probe（Gate-0 探针，加 Tier-1）
 

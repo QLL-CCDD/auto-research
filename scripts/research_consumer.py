@@ -1397,6 +1397,7 @@ _BRIEF_HEAD = (
 STAGE_BRIEF = {
     "scope": _BRIEF_HEAD + (
         "- 只做 0-GPU 立项：`ledger_cli.py lessons --query`、双路查重（`batch_novelty_fetch.py`{runtime_scope_hint}）、找最强近邻与平凡基线\n"
+        "- 父任务按题目和检索条件统一预取（--print-top 0），核实缺源。两路各通读同一全量 digest，独立扩检、精读、举反例；不重复跑同条件 P-Accept，不互看结论。交结果路径和缺口\n"
         "- 回执 `brief`（loss/prior/gap/baseline/falsifier/covered，可加 crowding=近 12 个月直接近邻数，未查写 null）"
         "与 `plan`（experiment=experiments/<dir>、axis、unit、target、minimum、guard、split、cost_cap、stop，统计题加 statistical）\n"
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
@@ -1412,6 +1413,7 @@ WRITE_BRIEF = _BRIEF_HEAD + (
     "- 写作范围 `{stage}` 已获用户授权。先读 docs/PAPER_WRITING_AND_SEALING_GUIDE.md，只做所托范围\n")
 STAGE_BRIEF["refill"] = (
     "# 补题 {ver}\n"
+    "- 先按池、活题与墓碑去重再调研。候选初筛默认由本进程完成，不提前派两路立项查重。按原文定位交接，正式立项仍须独立复核\n"
     "- 请求：`{req}`。pool 是本线候选池，want 是建议补几道，pool_ids 是池里已有题号，peer_pools 是其他线的候选池（只读）\n"
     "- 交付：UTF-8 无 BOM 原子写 `{rec}`，带 `\"key\": \"{key}\"`，`candidates` 是列表，每项 "
     "`{{\"id\", \"version\": \"v1\", \"topic\"}}`；找不到值得做的就交空列表。topic 是给立项子代理的全部背景："
@@ -1771,7 +1773,6 @@ STAGE_NEEDS = {
 GENERIC_NOTE = (
     "\n- 交付契约（必读，含各阶段回执字段、类型和例子）：docs/AGENT_CONTRACT.md。只写上面给的回执路径（JSON 对象，UTF-8 无 BOM，"
     "先写同目录临时文件再 os.replace），原样带回 key；不要写正式回执、claim、队列，不要用 stdout 代交；全部成功才以 0 退出。\n"
-    "- 两路查重必须互不共享上下文：没有子代理工具时，按 docs/AGENT_CONTRACT.md 的“两路独立查重”另起两个独立进程。\n"
     "- 远端派单只走 scripts/offline_queue/run_remote_experiment.py（见 scripts/offline_queue/REMOTE_RUN.md），超时保留 .pending 续收，"
     "不得换路径重派，也不得把基础设施故障写成科学 STOP。\n"
     "- 省 token：等远端作业只用这一条命令阻塞等到结束（加 --summarize）；命令还在跑时按工具允许的最长间隔等它的输出，"
@@ -1821,7 +1822,8 @@ def emit_generic_actions(state_dir: Path, queue_dir: Path | None = None, *, limi
         brief_md = briefs_dir / f"{idir.name}_{vdir.name}_{stage}{'_' + att if att else ''}.md"
         atomic_write_text(brief_md, STAGE_BRIEF.get(stage, WRITE_BRIEF).format(
             iid=idir.name, ver=vdir.name, stage=stage, req=req_p, rec=att_rec, key=req_obj.get("key"),
-            runtime_scope_hint="，两路检索互不共享上下文") + (GENERIC_NOTE if attempt else GENERIC_NOTE_STANDALONE))
+            runtime_scope_hint="，两路检索互不共享上下文。没有子代理工具时按 docs/AGENT_CONTRACT.md 另起两个独立进程"
+        ) + (GENERIC_NOTE if attempt else GENERIC_NOTE_STANDALONE))
         actions.append({"type": "STAGE", "id": idir.name, "version": vdir.name, "stage": stage,
                         "key": req_obj.get("key"), "needs": STAGE_NEEDS.get(stage, []), "attempt": att,
                         "request_path": str(req_p), "receipt_path": str(att_rec), "official_receipt": str(rec_p),
@@ -2091,6 +2093,7 @@ HUB_BRIEF = {
     "auditor": (
         "# 初审单 {idea_id} · {evidence_version}\n"
         "- 证据：`{evidence_path}`（确认前证据包）。沿 source 复核原始数据、同预算强基线、探针与 Tier-1、剩余预算，不读执行者自述\n"
+        "- 在报告中定位最强反例与原始证据，写明什么观测会推翻判断。证据不足用 HOLD，流程故障单列\n"
         "- 只交文件，不要自己结单：把 {{\"idea_id\": \"{idea_id}\", \"role\": \"auditor\", \"evidence_version\": \"{evidence_version}\", "
         "\"attempt\": \"{attempt}\", \"verdict\": \"PASS|HOLD|STOP\", \"report\": \"<报告路径>\", \"reason\": \"一行理由\"}} "
         "无 BOM 写到 `{verdict_path}`。宿主核对后统一结单\n"
@@ -2098,6 +2101,7 @@ HUB_BRIEF = {
     "controller": (
         "# 总控单 {idea_id} · {evidence_version}\n"
         "- 证据：`{evidence_path}`（含 Tier-2 实际结果）。核对原始文件、清单数值、最强反例和最差切片\n"
+        "- 先从原始证据独立判断，再核对分歧。报告注明能推翻判断的观测，前审通过不能代替复核\n"
         "- PASS 时把复核写到 `{checks_path}`（不是正式位置，宿主核对后再放到正式位置）：independent/fair/replayed/novel/holdout（true/false）、"
         "objection、report，evidence_version=`{evidence_version}`，reviewer=`{reviewer}`；有效反例写 refuted=true，只剩一个疑点写 one_test\n"
         "- 再把 {{\"idea_id\": \"{idea_id}\", \"role\": \"controller\", \"evidence_version\": \"{evidence_version}\", \"attempt\": \"{attempt}\", "
