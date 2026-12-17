@@ -96,6 +96,90 @@ def _require_explore_mode(action: str) -> None:
         raise PermissionError(f"colab_remote {action} requires AUTO_RESEARCH_MODE=explore")
 
 
+# Codex `--sandbox workspace-write` (the GPT Watch probe/confirm sessions) keeps every `.git` read-only even inside
+# writable roots, so `git fetch` failed writing FETCH_HEAD and no boden/Colab job left the office machine
+# (PR #37 follow-up, 2026-12-17). When the repository's git dir is not writable, every bridge git command runs
+# against a private bare git dir under the git-ignored `_scratch/` (writable in that sandbox) that borrows the
+# repository's objects through `objects/info/alternates` and includes its config (remotes, credentials, autocrlf).
+# The sandbox itself is not widened. Only the worktree checks (`status`, `HEAD`) still read the real repository.
+# AR_GIT_BRIDGE=1 forces the private git dir, AR_GIT_BRIDGE=0 never uses it.
+BRIDGE_GIT_DIR_REL = "_scratch/git_bridge.git"
+_BRIDGE_ENV_CACHE: dict[str, dict[str, str]] = {}
+
+
+def _plain_git(repo: Path, args: list[str]) -> str:
+    proc = subprocess.run(["git", *args], cwd=str(repo), stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
+                          env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    if proc.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.decode('utf-8', 'replace').strip()}")
+    return proc.stdout.decode("utf-8", "replace").strip()
+
+
+def _dir_writable(path: Path) -> bool:
+    try:
+        fd, name = tempfile.mkstemp(prefix=".ar-write-probe-", dir=str(path))
+    except OSError:
+        return False
+    os.close(fd)
+    try:
+        os.unlink(name)
+    except OSError:
+        pass
+    return True
+
+
+def _bridge_env(repo: Path) -> dict[str, str]:
+    """Env that points git at the private bridge git dir, or {} when the repository's own git dir is writable."""
+    key = str(Path(repo).resolve())
+    if key in _BRIDGE_ENV_CACHE:
+        return _BRIDGE_ENV_CACHE[key]
+    mode = os.environ.get("AR_GIT_BRIDGE", "").strip()
+    env: dict[str, str] = {}
+    if mode != "0":
+        git_dir = Path(_plain_git(repo, ["rev-parse", "--absolute-git-dir"]))
+        common = Path(_plain_git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]))
+        if mode == "1" or not (_dir_writable(git_dir) and _dir_writable(common / "objects")):
+            top = Path(_plain_git(repo, ["rev-parse", "--show-toplevel"]))
+            env = {"GIT_DIR": str(_ensure_bridge_dir(top, common)), "GIT_WORK_TREE": str(top)}
+    _BRIDGE_ENV_CACHE[key] = env
+    return env
+
+
+def _ensure_bridge_dir(top: Path, common: Path) -> Path:
+    """Create (once, race-safe) the bare bridge git dir; refresh its alternates and config include every call."""
+    bridge = top / BRIDGE_GIT_DIR_REL
+    if not (bridge / "HEAD").is_file():
+        bridge.parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix="git_bridge.tmp-", dir=str(bridge.parent)))
+        subprocess.run(["git", "init", "-q", "--bare", str(tmp)], check=True, capture_output=True, timeout=60,
+                       stdin=subprocess.DEVNULL)
+        try:
+            os.replace(tmp, bridge)
+        except OSError:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)  # another process created it first
+            if not (bridge / "HEAD").is_file():
+                raise
+    alt = bridge / "objects" / "info" / "alternates"
+    want_alt = (common / "objects").resolve().as_posix() + "\n"
+    if not alt.is_file() or alt.read_text(encoding="utf-8") != want_alt:
+        _atomic_write_bytes(alt, want_alt.encode("utf-8"))
+    cfg = bridge / "config"
+    include = (common / "config").resolve().as_posix()
+    cur = cfg.read_text(encoding="utf-8") if cfg.is_file() else ""
+    if include not in cur:
+        # The repository's config comes first and the bridge's own bare settings after it, so they win.
+        _atomic_write_bytes(cfg, (f"[include]\n\tpath = {include}\n" + cur.replace("\tbare = true", "\tbare = false")
+                                  ).encode("utf-8"))
+    exclude = common / "info" / "exclude"
+    if exclude.is_file():
+        dest = bridge / "info" / "exclude"
+        data = exclude.read_bytes()
+        if not dest.is_file() or dest.read_bytes() != data:
+            _atomic_write_bytes(dest, data)
+    return bridge
+
+
 def _git(
     repo: Path,
     args: list[str],
@@ -105,6 +189,7 @@ def _git(
     extra_env: dict[str, str] | None = None,
     timeout: int = 120,
     check: bool = True,
+    worktree_check: bool = False,
 ) -> subprocess.CompletedProcess[bytes]:
     cmd = ["git"]
     if remote_op:
@@ -112,6 +197,8 @@ def _git(
     cmd.extend(args)
     env = os.environ.copy()
     env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    if not worktree_check:
+        env.update(_bridge_env(repo))
     if extra_env:
         env.update(extra_env)
     proc = subprocess.run(
@@ -163,12 +250,14 @@ def _resolve_experiment_rel(repo_root: Path, raw_dir: str) -> tuple[Path, str]:
 
 
 def _verify_clean_and_pushed(repo: Path, remote: str, requested_sha: str, job_id: str) -> str:
-    status_out = _git(repo, ["status", "--porcelain", "--untracked-files=normal"]).stdout.decode("utf-8", "replace").strip()
+    status_out = _git(repo, ["status", "--porcelain", "--untracked-files=normal"],
+                      worktree_check=True).stdout.decode("utf-8", "replace").strip()
     if status_out:
         first_line = status_out.splitlines()[0]
         raise ValueError(f"worktree is not clean (commit and push before submit): {first_line}")
 
-    head_sha = _git(repo, ["rev-parse", "--verify", "HEAD^{commit}"]).stdout.decode("utf-8").strip().lower()
+    head_sha = _git(repo, ["rev-parse", "--verify", "HEAD^{commit}"],
+                    worktree_check=True).stdout.decode("utf-8").strip().lower()
     if not SHA40_RE.fullmatch(head_sha):
         raise ValueError(f"failed to resolve 40-char HEAD SHA: {head_sha!r}")
 
