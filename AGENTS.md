@@ -1,6 +1,6 @@
 # Auto-Research v4.2
 > 每轮先 `Set-Location c:\Users\33539\Desktop\auto\auto-research`。详见 `docs/AGENTS_FULL_REFERENCE.md`、`docs/RED_TEAM_AUDIT_GATES.md`。
-> **对话分工以 `docs/ARCHITECTURE.md` 为准；`docs/BATCH.md` 是搜索对话用的管线工具**。限定调研或来件审核只读。批量探索额度默认全开，逐题交卡、池子低水位自动补题；仅用户明确点名课题及范围才由 `write-selected` 自动绑版本哈希写作（可批量授权）。研究阶段不读写作指南。
+> **对话分工以 `docs/ARCHITECTURE.md` 为准；用卡入 `docs/GPU_QUEUE.md` 队列**。限定调研或来件审核只读。批量探索额度默认全开，逐题交卡、池子低水位自动补题；仅用户明确点名课题及范围才由 `write-selected` 自动绑版本哈希写作（可批量授权）。研究阶段不读写作指南。
 
 ## 1. 投递矩阵、选题硬禁令与禁用基准
 - **顶会矩阵**：① **`ICML 2027`**（`01-14`/`01-22`）：同届 Position 硬配额 **1 篇**（`BENCH-01⊕04` [已止损](docs/audits/2026-12-15_bench04_closeout/README.md)，名额已释放，当前 0/1）；`W2-14` 已 `L0_FALSIFIED`，`W2-07` 转 `SALVAGE_TO_ROBOTICS`；② **`RSS 2027`** & **`IROS 2027`**（物理接触、闭环控制与机器人系统主力出口）。`G1–G41` 跨会强制；撤稿 `VLA-06/VLA-02/CA-01` 禁复燃；**禁引未证实 `FALS-31`**，负结果升 `FALS` 前必过 `G20` 排雷，**禁删生成 JSON 的 `.py` 源码（`G35`）**。

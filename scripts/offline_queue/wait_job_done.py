@@ -1312,8 +1312,11 @@ def codex_watch_summary(watch_dir: Path, *, now: float | None = None, hours: flo
     if not res["found"]:
         return res
     cutoff = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - hours * 3600))
+    # A folder with a RETIRED marker belongs to a runtime that was switched off (2026-12-18: back to the
+    # Antigravity roles; its scheduled task is disabled); its frozen status.json is history, not an alert.
     folders = sorted(x for x in watch_dir.iterdir()
-                     if x.is_dir() and ((x / "status.json").is_file() or (x / "settings.json").is_file()))
+                     if x.is_dir() and not (x / "RETIRED").exists()
+                     and ((x / "status.json").is_file() or (x / "settings.json").is_file()))
     for d in folders:
         st: dict = {}
         if not (d / "status.json").is_file():
@@ -1638,6 +1641,14 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
     mail_res: list = []
     t_mail = threading.Thread(target=lambda: mail_res.append(_p_mail()), daemon=True)
     t_mail.start()
+    try:  # unified GPU task queue (gpu_queue.py): local file read only
+        if __package__:
+            from . import gpu_queue
+        else:
+            import gpu_queue
+        gq_lines, gq_alerts = gpu_queue.status_lines()
+    except Exception as exc:  # the only patrol must not die on the queue file
+        gq_lines, gq_alerts = ["GPUQ | unreadable"], [f"GPUQ_ERR {type(exc).__name__}: {str(exc)[:100]}"]
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         f_l40s = ex.submit(_p_l40s)
         f_colab = ex.submit(_p_colab)
@@ -1736,6 +1747,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             or bool(rot_warns)
             or bool(res_bt["alerts"])
             or bool(mail_alerts)
+            or bool(gq_alerts)
         )
         if not has_alert:
             l40s_head = live_line  # the fresh full read; [1]'s cached tail can miss active jobs
@@ -1751,6 +1763,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
                 print("\n".join(_codex_lines(res_cx, compact=True)))
             if "unread none" not in mail_line and not mail_line.startswith("MAIL | off"):
                 print(mail_line)
+            print(gq_lines[0])
             return 0
 
     print("=== [1] L40S QUEUE ===")
@@ -1776,6 +1789,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
               f"(services_live={hubs_on}, threshold {review_stall_mins:.0f}m)")
     print("=== [7] MAIL (all runtimes + still.fail) ===")
     print("\n".join([mail_line] + [f"  {a}" for a in mail_alerts]))
+    print("=== [8] GPU TASK QUEUE (gpu_queue.py) ===")
+    print("\n".join(gq_lines + [f"  {a}" for a in gq_alerts]))
     return 0
 
 
