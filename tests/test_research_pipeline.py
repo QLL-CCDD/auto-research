@@ -1117,6 +1117,68 @@ class Tests(unittest.TestCase):
             else:
                 self.assertEqual((last["status"], last["started"], len(cards)), ("COMPLETED", ["B@v1:scope"], 2))
 
+    def test_atomic_state_write_retries_windows_contention(self):
+        from scripts import research_consumer as consumer
+
+        replace = os.replace
+        busy = PermissionError("temporarily held open")
+        busy.winerror = 5
+        for writer in (consumer.atomic_write_json, queue._atomic_write_json):
+            with self.subTest(writer=writer.__module__):
+                target = self.tmp / "state.json"
+                store(target, {"previous": True})
+
+                with patch.object(os, "replace") as mocked, \
+                        patch.object(time, "sleep") as sleep:
+                    def replace_with_contention(source, destination):
+                        if mocked.call_count < 3:
+                            raise busy
+                        self.assertEqual(json.loads(target.read_bytes()), {"previous": True})
+                        self.assertEqual(json.loads(source.read_bytes()), {"next": True})
+                        replace(source, destination)
+
+                    mocked.side_effect = replace_with_contention
+                    writer(target, {"next": True})
+                    self.assertEqual(mocked.call_count, 3)
+                    self.assertEqual(sleep.call_count, 2)
+                self.assertEqual(json.loads(target.read_bytes()), {"next": True})
+
+                with patch.object(os, "replace", side_effect=busy) as mocked, patch.object(time, "sleep"):
+                    with self.assertRaises(PermissionError):
+                        writer(target, {"discard": True})
+                    self.assertEqual(mocked.call_count, 5)
+                self.assertEqual(json.loads(target.read_bytes()), {"next": True})
+
+    def test_frozen_invalid_probe_ignores_late_replacement_receipt(self):
+        from scripts import research_consumer as consumer
+
+        state = self.tmp / "state"
+        stage = state / "G-F-TEST-001" / "v1"
+        claim = stage / "probe.claim.json"
+        attempt = self.tmp / "attempt"
+        exit_record, receipt = attempt / "exit.json", attempt / "receipt.json"
+        info = dict(status="RUNNING", stage="probe", key="probe-key", attempt="one",
+                    attempt_exit=str(exit_record), attempt_receipt=str(receipt))
+        store(claim, info)
+        store(exit_record, {"attempt": "one", "rc": 0})
+        store(receipt, {"key": "probe-key", "probe": {}})
+        self.assertFalse(consumer._promote(claim, info))
+        frozen = claim.read_bytes()
+        self.assertEqual(json.loads(frozen)["status"], "NEEDS_RECONCILE")
+
+        store(receipt, dict(receipts()["probe"], key="probe-key"))
+        pool = self.tmp / "pool.jsonl"
+        pool.write_text("", encoding="utf-8")
+        out = consumer.run_host(
+            pool, state_dir=state, queue_dir=self.tmp / "queue", work_root=self.tmp,
+            agent_cmd=json.dumps([sys.executable, "--version"]), max_agents=1,
+            batch_budget_gpuh=0, interval=.01, timeout=.1,
+        )
+        self.assertEqual((out["status"], out["started"]), ("NEEDS_RECONCILE", []))
+        self.assertEqual(out["needs_reconcile"], [str(claim)])
+        self.assertEqual(claim.read_bytes(), frozen)
+        self.assertFalse((stage / "probe.json").exists() or (stage / "card.json").exists())
+
     def test_host_rejects_malformed_and_bypassing_receipts(self):
         """GPT-view review: a key-correct but empty receipt, or an agent writing the official receipt itself,
         must not be accepted as success."""
@@ -1307,7 +1369,8 @@ class Tests(unittest.TestCase):
                              ("refill@r001", ["A"], [str(peer.resolve())], "peg insertion recovery"))
             acts = consumer.emit_generic_actions(d / "s", d / "q", stages=("refill",))["actions"]
             self.assertEqual([(a["stage"], a["needs"]) for a in acts], [("refill", ["web_search"])])
-            self.assertIn(str(pool.resolve()), Path(acts[0]["request_path"]).read_text(encoding="utf-8"))
+            dispatched = json.loads(Path(acts[0]["request_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(dispatched["pool"], str(pool.resolve()))
             self.assertIn("lead-done", Path(acts[0]["brief_path"]).read_text(encoding="utf-8"))
             self.assertTrue(consumer._receipt_problem("refill", {"candidates": "B"}))
             self.assertEqual(consumer._receipt_problem("refill", {"candidates": []}), "")

@@ -78,12 +78,26 @@ JUMPS = [
 QUEUE_LINE_RE = re.compile(r"^\s*\[(\w+)\s*\]\s+(P\d+)\s+(\S+)\s+\|\s+([^|]+)\|\s+(.*)$")
 
 
+def replace_state_file(source: Path, target: Path) -> None:
+    """Retry transient Windows access/share errors without removing the target."""
+    delays = (0.025, 0.05, 0.1, 0.2)
+    for delay in delays:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32, 33):
+                raise
+            time.sleep(delay)
+    os.replace(source, target)
+
+
 def _atomic_write_json(path: Path, data: dict) -> None:
     tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    os.replace(tmp, path)
+    replace_state_file(tmp, path)
 
 
 def _ordered_jumps() -> list[tuple[str, str]]:

@@ -54,7 +54,7 @@ def atomic_write_text(path: Path, text: str) -> None:
     tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    os.replace(tmp, path)
+    queue.replace_state_file(tmp, path)
 
 
 def atomic_write_json(path: Path, data: Any) -> None:
@@ -1898,7 +1898,7 @@ def _open_claims(state_dir: Path) -> dict[str, dict[str, Any]]:
         if official.exists():
             with queue._state_lock(c.with_name(c.name.replace(".claim.json", ".claim"))):
                 if official.exists():
-                    official.replace(official.with_name(official.name + f".bypass-{int(time.time())}"))
+                    queue.replace_state_file(official, official.with_name(official.name + f".bypass-{int(time.time())}"))
                 info = dict(info, status="NEEDS_RECONCILE",
                             note="official receipt written outside the host's promotion; moved aside, check before retrying")
                 atomic_write_json(c, info)
@@ -1991,7 +1991,7 @@ def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
             atomic_write_json(claim_p, dict(now, status="NEEDS_RECONCILE", exit_code=0, note=note))
             return False
         if official.exists():
-            official.replace(official.with_name(official.name + f".bypass-{int(time.time())}"))
+            queue.replace_state_file(official, official.with_name(official.name + f".bypass-{int(time.time())}"))
             atomic_write_json(claim_p, dict(now, status="NEEDS_RECONCILE",
                                             note="official receipt appeared outside the host's promotion; moved aside"))
             return False
