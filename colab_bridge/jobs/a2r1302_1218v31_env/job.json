@@ -1,0 +1,22 @@
+{
+  "job_id": "a2r1302_1218v31_env",
+  "source_sha": "7708c7397e02f3cc569331979ff2a1892f0f6b9c",
+  "experiment_dir": "experiments/nv1_aniso_contact_push_rl",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 40,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python - <<'PY'\nimport sys,json,shutil,os,pathlib,importlib.util as iu\nfrom pathlib import Path\nd={'home':str(Path.home()),'cwd':str(Path.cwd()),'py':sys.executable,'ffmpeg':shutil.which('ffmpeg'),'gpu':os.getenv('CUDA_VISIBLE_DEVICES')}\nfor k in ['isaacsim','isaaclab','a2r','warp','huggingface_hub','torch']:\n s=iu.find_spec(k)\n d[k]=s.origin if s else None\nfor p in [Path.home(),Path('/workspace'),Path('/data'),Path('/mnt'),Path('/root/autodl-tmp'),Path('/opt'),Path.home()/'contact_rl/factory']:\n try:d[str(p)]=[x.name for x in p.iterdir() if any(a in x.name.lower() for a in ['1302','isaac','qll','a2r','apple','warp','sim311','contact_rl'])][:50]\n except OSError:pass\nif d['huggingface_hub']:\n import huggingface_hub as h\n d['auth']=bool(h.get_token())\n print('hf',h.constants.ENDPOINT.split('@')[-1].split('/')[-1])\nprint(d)\n(Path(os.environ['OUT_DIR'])/'result.json').write_text(json.dumps(dict(comparison=d)))\nPY",
+  "artifacts": [
+    "result.json"
+  ],
+  "done_criteria": {
+    "file": "result.json",
+    "require_keys": [
+      "comparison"
+    ]
+  },
+  "env": "sim311"
+}
