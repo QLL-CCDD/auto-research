@@ -17,7 +17,7 @@
    python -X utf8 Q\wait_job_done.py --enroll-lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --track "{{TRACK}}"
    ```
    返回码 5 说明线名被别的对话占着：确认原对话已停后加 `--replace <原ID>`，确认不了就发信给 `idea-manager`。
-2. 后台挂 `python -X utf8 Q\ar_mail.py wait --to {{LANE}}`。
+2. 后台只挂一个等待：有在队任务时挂 `python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`，它同时看信箱；手上没有任务时挂 `python -X utf8 Q\ar_mail.py wait --to {{LANE}}`。
 3. 查墓碑：`python -X utf8 R\scripts\ledger_cli.py lessons --query "<本方向关键词>"`；查活题：`ledger_cli.py status --active`。接手存量题前先看它的 state 和结果文件，原单原位收尾，不重复派单。
 4. 立即开始下面的闭环。**不要停下来等人挑题。**
 
@@ -38,18 +38,21 @@
    $env:AUTO_RESEARCH_MODE='explore'
    python -X utf8 Q\gpu_queue.py submit --lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --topic <题号> --stage probe --priority 40 --est-gpuh <估计> -- --dir experiments/<目录> --script experiments/<目录>/<脚本>.py --task <唯一任务名> --remote-json <结果>.json --script-args "..." --vram-mib <显存>
    ```
-   - 入队后后台挂 `python -X utf8 Q\gpu_queue.py wait --id <任务号>` 等结果。同一对比的全部臂放在同一个脚本里（G12）。
+   - 入队时用 `--needs` 写明依赖的包（如 `--needs robosuite,robomimic` 或 `--needs metaworld`），分发器只会派到已核实装齐这些包的节点。
+   - 同一题的 Stage-0 正式版本最多 2 个（不同 `--task`）。第二版还不过，先判断是不是基准本身的问题：Oracle 练不出来是地板，强基线已经追平 Oracle 是天花板，这两种都应换任务或止损，不要继续改版。确实需要再跑，先发信征得 `idea-manager` 同意，再加 `--override`。基础设施失败用 `gpu_queue.py retry`，不计入版本。
+   - 入队后只挂一个合并等待：`python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`。本线任一任务结束或有来信就醒，醒来时输出里已带结果路径和 Gate-0 判定摘要，不必再去整读结果文件。有这个等待在时，不再单独挂 `ar_mail wait`。同一对比的全部臂放在同一个脚本里（G12）。
+   - 禁止直连 ssh 看卡或看日志，也不要 `manage_task status` 轮询。日志在 `Q\gpu_task_logs\<任务号>.log`，只在失败时读尾部。
    - 等待超过 25 分钟时，用 0 GPU 准备下一题的查重和 Stage-0a。
 4. **送初审**（Tier-1 过了、Tier-2 之前）
-   - 把确认前的证据按 `scripts/research_batch.py` 的口径写成 `<题目录>\review\<版本>\evidence.json`，字段为 `id/version/brief/plan/probe/pilot`，有 `topic` 时一并写入。
-   - 版本号：`python -X utf8 -c "import json,sys;sys.path.insert(0,'scripts');import research_batch as rb;print(rb.digest(json.load(open(r'<evidence.json>',encoding='utf-8'))))"`。证据一变，就换新版本重送。
-   - 登记：
+   - 先自查契约：`python -X utf8 Q\make_evidence.py check --scope <scope.json> --probe <results\stage0_probe.json> --pilot <tier1.json>`。报 `CONTRACT_FAIL` 时，字段问题当场补齐；科学否决就止损。
+   - 再生成证据包：`make_evidence.py build --id <题号> --version-tag v1 --out-dir <题目录>\review --scope ... --probe ... --pilot ... --measured-gpuh-topic <题号>`。它会写好 `evidence.json`、按任务队列实测回填成本、打印完整版本号和登记命令。不要手写 evidence。证据一变就换新版本重送。
+   - 登记（命令由 build 打印）：
      ```powershell
      $env:AUTO_RESEARCH_MODE='explore'
      python -X utf8 Q\wait_job_done.py --enqueue-review <题号> --role auditor --evidence-version <完整版本> --dir "<该版本证据目录绝对路径>" --note evidence.json --cid $env:ANTIGRAVITY_CONVERSATION_ID
      ```
    - **不死等审稿**：送审后继续做下一题。初审裁决会通过信箱发到 `{{LANE}}`。
-5. **初审 PASS 后跑 Tier-2**（留出种子，`--stage confirm --priority 30` 入队）。跑完把 `result` 加进证据包，写成 `evidence_result.json`，取新版本，用 `--role controller --note evidence_result.json` 送总控。总控 PASS 后就是交卡。
+5. **初审 PASS 后跑 Tier-2**（留出种子，`--stage confirm --priority 30` 入队）。跑完用 `make_evidence.py build ... --result <tier2.json>` 生成 `evidence_result.json` 和新版本，按它打印的命令送总控（`--role controller`）。总控 PASS 后就是交卡。
 6. **交卡或止损**：每张卡（WRITE_CANDIDATE / ONE_TEST / HOLD / STOP）都给 `idea-manager` 发一封摘要信，写明题号、结论、证据路径和方向外线索。证伪就执行 `ledger_cli.py stop --id <题号> --reason "<铁证>" --level L0_FALSIFIED`，负结果升级为 FALS 前先过 G20 排雷。然后马上开下一题。
 7. **补题**：手里没题时，先在本方向内自己补：查 `lessons`、检索新近文献、看本线的 leads。连续 3 题证伪或方向明显没有余量时，发信给 `idea-manager` 申请 ROTATE。
 

@@ -30,7 +30,9 @@ python -X utf8 C:\Users\33539\Desktop\auto\offline-queue\gpu_queue.py submit --l
 - 优先级数字越小越先：Tier-2 确认建议 30，Stage-0 探针 40，其余 50。仓库管理可以随时调整。
 - **G12**：同一个对比的全部臂放在同一个脚本里跑，作为一个任务；确实要拆成多个任务时，后面的任务加 `--same-node-as <前一个任务号>`。
 - 测墙钟、FPS、延迟的任务不要加 `--share-ok`；普通训练可以加，允许和其他 share_ok 任务在有余量的卡上合跑（每卡最多 2 个）。
-- 入队后挂等待：`python -X utf8 ...\gpu_queue.py wait --id T0012`（run_command：`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`）。返回 0 表示完成，结果在 `local_json`；返回 1 表示失败或取消，原因看日志。
+- 入队后挂等待：推荐 `python -X utf8 ...\gpu_queue.py wait --lane <线名>`。本线任一任务结束或有来信就醒（返回 0 / 5），醒来时一并输出结果路径和 Gate-0 判定摘要（`stage_stopped`、`gate0_passed`、`oracle`、`baselines`）。也可以用 `wait --id T0012` 等单个任务。run_command 设 `WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`。返回 1 表示失败或取消，原因看日志。
+- `--needs robosuite,robomimic` / `--needs metaworld`：只派到已核实装齐这些包的节点。能力表在 `gpu_queue_config.json` 的 `capabilities` 里，默认值来自 12-16 校准矩阵：4090-A/B/C/D 只有 metaworld，没有 robosuite。
+- 同一题的 Stage-0 正式版本（不同 `--task`）最多 2 个（`probe_versions_max`），超出返回 4。确实需要再跑时，经 idea 总管同意加 `--override "理由"`。基础设施失败用 `retry`，不计入版本数。
 
 ## 分发器怎么选卡
 

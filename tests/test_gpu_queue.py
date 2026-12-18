@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import importlib
+import io
 import json
 import os
+from contextlib import redirect_stdout
 from pathlib import Path
 import sys
 import tempfile
@@ -130,6 +132,47 @@ class GpuQueueTest(unittest.TestCase):
             self.assertEqual((t["status"], t["node_pref"]), ("pending", "4090-C"))  # remote still owns it: resume
         finally:
             pend.unlink(missing_ok=True)
+
+    def test_needs_routing_and_probe_cap(self):
+        cfg = self.q.config()
+        gm = {n: dict(ok=True, util=0, used=100, free=30000, active=[]) for n in ("4090-A", "qianlei-2")}
+        with mock.patch.object(self.q, "_gpu_overview", return_value=gm):
+            pool = self.q._Pool({"tasks": []}, cfg)
+        t = dict(vram_mib=6000, share_ok=False, needs=["robosuite"])
+        self.assertFalse(pool.ssh_ok("4090-A", t))      # no robosuite on lab 4090s
+        self.assertTrue(pool.ssh_ok("qianlei-2", t))
+        self.assertTrue(pool.ssh_ok("4090-A", dict(t, needs=["metaworld"])))
+        self.assertEqual(self.submit(1, "--needs", "robosuite", "--node", "4090-A"), 2)
+        # Stage-0 formal versions per topic are capped; a third --task needs --override
+        for n in (1, 2):
+            args = [a.replace("{n}", str(n)) for a in ARGS]
+            self.assertEqual(self.q.main(["submit", "--lane", "NV1", "--topic", "NV1-99", "--no-check", *args]), 0)
+        args = [a.replace("{n}", "3") for a in ARGS]
+        self.assertEqual(self.q.main(["submit", "--lane", "NV1", "--topic", "NV1-99", "--no-check", *args]), 4)
+        self.assertEqual(self.q.main(["submit", "--lane", "NV1", "--topic", "NV1-99", "--no-check",
+                                      "--override", "idea-manager ok", *args]), 0)
+
+    def test_lane_wait_returns_on_end_with_digest(self):
+        lj_path = Path(self.tmp.name, "res", "out_1.json")
+        lj_path.parent.mkdir(parents=True)
+        lj_path.write_text(json.dumps({"stage_stopped": "Stage-0a", "gate0": {"gate0_passed": False},
+                                       "probe_receipt": {"inputs": {"oracle_or_nominal_sr": 0.02,
+                                                                    "baseline_srs": {"sac": 0.0}}}}),
+                           encoding="utf-8")
+        self.submit(1, "--no-check")
+        self.q.mutate(lambda d: d["tasks"][0]["argv"].extend(["--local-json", str(lj_path)]))
+        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="4090-A", started_at=time.time()))
+        import threading
+        threading.Timer(0.3, lambda: self.q.mutate(lambda d: d["tasks"][0].update(status="done", rc=0))).start()
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = self.q.main(["wait", "--lane", "NV1", "--interval", "1", "--timeout", "20", "--no-mail"])
+        out = buf.getvalue()
+        self.assertEqual(rc, 0)
+        self.assertIn("GPUQ_DONE id=T0001", out)
+        self.assertIn("stage_stopped=Stage-0a", out)
+        self.assertIn("gate0_passed=False", out)
+        self.assertIn("oracle=0.02", out)
 
     def test_patrol_lines(self):
         lines, alerts = self.q.status_lines()
