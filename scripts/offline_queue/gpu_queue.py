@@ -58,6 +58,20 @@ DEFAULT_CONFIG = {
     "max_attempts": 3,            # 远端仍在跑 / runner 掉线时自动续收的次数
     "runner_stale_s": 600,        # runner 心跳超过这么久没更新视为掉线
     "dispatcher_stale_s": 300,
+    "probe_versions_max": 2,     # 同题 Stage-0 正式版本上限（不同 --task），超出要 --override（idea 总管放行）
+    # 节点已核实的包（2026-12-16 RCA 校准矩阵）。submit --needs 的包必须都在列表里才会派到该节点；
+    # 未列出的节点视为未核实，只接不带 --needs 的任务。
+    "capabilities": {
+        "4090_first_use": ["torch", "mujoco", "gymnasium", "robosuite", "robomimic", "metaworld"],
+        "qianlei-2": ["torch", "mujoco", "gymnasium", "robosuite", "robomimic", "metaworld"],
+        "l40s-1": ["torch", "mujoco", "gymnasium", "robosuite", "robomimic", "metaworld"],
+        "4090-A": ["torch", "mujoco", "gymnasium", "metaworld"],
+        "4090-B": ["torch", "mujoco", "gymnasium", "metaworld"],
+        "4090-C": ["torch", "mujoco", "gymnasium", "metaworld"],
+        "4090-D": ["torch", "mujoco", "gymnasium", "metaworld"],
+        "4090-E": ["torch", "gymnasium"],
+        "5090-A": ["torch", "gymnasium"],
+    },
 }
 
 
@@ -255,6 +269,22 @@ def cmd_submit(a) -> int:
     if _opt(argv, "--vram-mib") is None:
         argv += ["--vram-mib", str(vram)]
     task_name = _opt(argv, "--task")
+    needs = sorted({x.strip() for x in (a.needs or "").split(",") if x.strip()})
+    cfg = config()
+    if a.node != "auto" and needs and a.node in cfg["capabilities"] \
+            and not set(needs) <= set(cfg["capabilities"][a.node]):
+        print(f"GPUQ_NODE_LACKS {a.node} needs={','.join(needs)} has={','.join(cfg['capabilities'][a.node])}",
+              file=sys.stderr)
+        return 2
+    if stage == "probe" and not a.override:
+        seen = {t["argv_task"] for t in load()["tasks"]
+                if t["topic"] == a.topic and t["stage"] == "probe" and t["status"] != "cancelled"}
+        if task_name not in seen and len(seen) >= cfg["probe_versions_max"]:
+            print(f"GPUQ_PROBE_CAP topic={a.topic} versions={len(seen)}>={cfg['probe_versions_max']}: "
+                  "Stage-0 正式版本已到上限。先核对是不是基准地板/天花板（换任务或止损）；"
+                  "确需再跑，征得 idea 总管同意后加 --override \"理由\"。基础设施失败请用 retry，不计入版本。",
+                  file=sys.stderr)
+            return 4
 
     if not a.no_check:
         # Preflight and argument check now (same strict preflight run_remote_experiment does), so a broken
@@ -278,6 +308,7 @@ def cmd_submit(a) -> int:
         t = dict(id=tid, status="pending", lane=a.lane, cid=a.cid, topic=a.topic, stage=stage,
                  priority=int(a.priority), est_gpuh=a.est_gpuh, vram_mib=vram, node_pref=a.node,
                  same_node_as=a.same_node_as or "", share_ok=bool(a.share_ok or "--share-ok" in argv),
+                 needs=needs, override=a.override or "",
                  argv=argv, argv_task=task_name, node="", runner_pid=None, attempts=0,
                  created_at=_now(), started_at=None, ended_at=None, rc=None, note=a.note or "",
                  history=[])
@@ -290,24 +321,89 @@ def cmd_submit(a) -> int:
     if tag == "TASK_NAME_BUSY":
         print("  same --task already queued with different args; cancel it or use a new --task", file=sys.stderr)
         return 3
-    print(f"  wait: python -X utf8 {HERE / 'gpu_queue.py'} wait --id {t['id']}  "
-          "(run_command: WaitMsBeforeAsync=1000, NotificationTimeoutSeconds=14400)")
+    print(f"  wait: python -X utf8 {HERE / 'gpu_queue.py'} wait --lane {t['lane']}  "
+          "(本线任一任务结束或有来信就醒；run_command: WaitMsBeforeAsync=1000, NotificationTimeoutSeconds=14400)")
     return 0
 
 
+def _result_digest(lj: Path | None, limit: int = 600) -> str:
+    """One line about the landed result so the lane need not open the file: Gate-0 verdict when present."""
+    if not lj or not lj.is_file():
+        return "result: (no local json)"
+    try:
+        r = json.loads(lj.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return f"result: unreadable {lj}"
+    if not isinstance(r, dict):
+        return f"result: {type(r).__name__} ({lj.stat().st_size} B)"
+    g = r.get("gate0") if isinstance(r.get("gate0"), dict) else {}
+    parts = []
+    for k in ("stage_stopped", "gate0_passed", "duel_passed"):
+        v = r.get(k, g.get(k))
+        if v is not None:
+            parts.append(f"{k}={v}")
+    pr = r.get("probe_receipt") if isinstance(r.get("probe_receipt"), dict) else {}
+    inp = pr.get("inputs") if isinstance(pr.get("inputs"), dict) else {}
+    if "oracle_or_nominal_sr" in inp:
+        parts.append(f"oracle={inp['oracle_or_nominal_sr']}")
+    if isinstance(inp.get("baseline_srs"), dict):
+        parts.append("baselines=" + ",".join(f"{k}:{v}" for k, v in list(inp["baseline_srs"].items())[:4]))
+    for k in ("ours_sr", "ablation_sr"):
+        if k in pr:
+            parts.append(f"{k}={pr[k]}")
+    if not parts:
+        parts.append("keys=" + ",".join(list(r.keys())[:12]))
+    return ("result: " + " ".join(parts))[:limit]
+
+
+def _final_line(t: dict) -> str:
+    lj = _local_json(t["argv"])
+    out = (f"GPUQ_{t['status'].upper()} id={t['id']} lane={t['lane']} topic={t['topic']} stage={t['stage']} "
+           f"node={t['node'] or '-'} rc={t['rc']} local_json={lj}")
+    if t["status"] == "done":
+        out += f"\n  {_result_digest(lj)}"
+    out += f"\n  log={QUEUE_DIR / LOG_DIR / (t['id'] + '.log')}"
+    if t.get("note"):
+        out += f"\n  note: {t['note']}"
+    return out
+
+
 def cmd_wait(a) -> int:
+    """--id: one task. --lane: wake on the first task of the lane that ends after now, or on unread mail for the
+    lane (one merged wait per lane instead of one wake per job; 12-18 token audit W2/W3)."""
+    if not a.id and not a.lane:
+        print("GPUQ_BAD_ARGS: wait needs --id or --lane", file=sys.stderr)
+        return 2
     deadline = _now() + a.timeout
+    done_before = {t["id"] for t in load()["tasks"] if t["status"] in TERMINAL} if a.lane else set()
     while True:
-        t = _find(load(), a.id)
-        if t["status"] in TERMINAL:
-            lj = _local_json(t["argv"])
-            print(f"GPUQ_{t['status'].upper()} id={t['id']} topic={t['topic']} node={t['node'] or '-'} rc={t['rc']} "
-                  f"local_json={lj} log={QUEUE_DIR / LOG_DIR / (t['id'] + '.log')}")
-            if t.get("note"):
-                print(f"  note: {t['note']}")
-            return 0 if t["status"] == "done" else 1
+        if a.id:
+            t = _find(load(), a.id)
+            if t["status"] in TERMINAL:
+                print(_final_line(t))
+                return 0 if t["status"] == "done" else 1
+        else:
+            ts = load()["tasks"]
+            ended = [t for t in ts if t["lane"] == a.lane and t["status"] in TERMINAL and t["id"] not in done_before]
+            if ended:
+                for t in ended:
+                    print(_final_line(t))
+                live = [t for t in ts if t["lane"] == a.lane and t["status"] not in TERMINAL]
+                print(f"GPUQ_LANE {a.lane} still_open={len(live)} " + " ".join(f"{t['id']}:{t['status']}" for t in live))
+                return 0
+            if not a.no_mail:
+                try:
+                    sys.path.insert(0, str(HERE))
+                    import ar_mail  # noqa: PLC0415
+                    unread = ar_mail.inbox(a.lane, qdir=QUEUE_DIR)
+                except Exception:  # noqa: BLE001 - unknown address or no mailbox: queue only
+                    unread = []
+                if unread:
+                    print(f"GPUQ_LANE_MAIL {a.lane} unread={len(unread)} "
+                          + " | ".join(f"{m.get('id')} {m.get('from')}: {str(m.get('subject'))[:60]}" for m in unread[:5]))
+                    return 5
         if _now() > deadline:
-            print(f"GPUQ_WAIT_TIMEOUT id={t['id']} status={t['status']} node={t['node'] or '-'}")
+            print(f"GPUQ_WAIT_TIMEOUT {'id=' + a.id if a.id else 'lane=' + a.lane}")
             return 3
         time.sleep(a.interval)
 
@@ -542,6 +638,10 @@ class _Pool:
     def on_node(self, node: str) -> list[dict]:
         return [t for t in self.running if t["node"] == node]
 
+    def capable(self, node: str, t: dict) -> bool:
+        needs = set(t.get("needs") or ())
+        return not needs or needs <= set(self.cfg["capabilities"].get(node, ()))
+
     def l40s_ok(self) -> bool:
         if any(t["node"] == "l40s-1" and _now() - (t["started_at"] or 0) < self.cfg["l40s_settle_s"] for t in self.running):
             return False
@@ -557,7 +657,7 @@ class _Pool:
 
     def ssh_ok(self, node: str, t: dict) -> bool:
         g = self.gm.get(node)
-        if not g or not g.get("ok") or node in BANNED:
+        if not g or not g.get("ok") or node in BANNED or not self.capable(node, t):
             return False
         mine = self.on_node(node)
         mine_names = {x["argv_task"] for x in mine}
@@ -619,11 +719,11 @@ class _Pool:
             return pref if self.ssh_ok(pref, t) else None
         for node in self.cfg["order"]:
             if node == "l40s-1":
-                if self.l40s_ok():
+                if self.capable(node, t) and self.l40s_ok():
                     return node
             elif node == "remote":
                 r = self.remote()
-                if r:
+                if r and self.capable(r, t):
                     return r
             elif self.ssh_ok(node, t):
                 return node
@@ -782,13 +882,17 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--node", default="auto", help="auto（默认）或指定节点")
     s.add_argument("--same-node-as", default="", help="与某任务同卡（G12：同一对比拆成多个任务时用）")
     s.add_argument("--share-ok", action="store_true", help="允许与其他 share_ok 任务合跑（测墙钟/FPS 的禁用）")
+    s.add_argument("--needs", default="", help="任务依赖的包，逗号分隔（robosuite,robomimic,metaworld,mani_skill）；只派到已核实装齐的节点")
+    s.add_argument("--override", default="", help="超出 Stage-0 版本上限时的放行理由（须 idea 总管同意）")
     s.add_argument("--no-check", action="store_true", help="跳过入队时的 dry-run 预检")
     s.add_argument("--note", default="")
     s.add_argument("rre_args", nargs=argparse.REMAINDER)
     s.set_defaults(fn=cmd_submit)
 
-    s = sp.add_parser("wait", help="零 token 等任务结束")
-    s.add_argument("--id", required=True)
+    s = sp.add_parser("wait", help="零 token 等：--id 等单个任务；--lane 等本线任一任务结束或有来信（推荐）")
+    s.add_argument("--id", default="")
+    s.add_argument("--lane", default="")
+    s.add_argument("--no-mail", action="store_true", help="--lane 时不看信箱")
     s.add_argument("--timeout", type=int, default=14400)
     s.add_argument("--interval", type=int, default=30)
     s.set_defaults(fn=cmd_wait)
