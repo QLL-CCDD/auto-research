@@ -1047,6 +1047,14 @@ class Tests(unittest.TestCase):
                                              "r002": {"added": [], "ignored": 0}})
         self.assertGreater(ledger["refill_retry_at"], time.time() + 600)
         self.assertFalse((st / "_refill/r003").exists())  # backing off, not looping
+        briefs = st / "subagent_briefs"
+        for stage in ("scope", "refill"):
+            paths = list(briefs.glob(f"*_{stage}_*.md"))
+            self.assertTrue(paths)
+            for path in paths:
+                brief = path.read_text(encoding="utf-8")
+                self.assertEqual("另起两个独立进程" in brief, stage == "scope")
+                self.assertEqual("--print-top 0" in brief, stage == "scope")
         self.assertEqual(json.loads((st / "_refill/r001/refill.request.json").read_text(encoding="utf-8"))["direction"],
                          "contact slip")
 
@@ -1307,7 +1315,8 @@ class Tests(unittest.TestCase):
                              ("refill@r001", ["A"], [str(peer.resolve())], "peg insertion recovery"))
             acts = consumer.emit_generic_actions(d / "s", d / "q", stages=("refill",))["actions"]
             self.assertEqual([(a["stage"], a["needs"]) for a in acts], [("refill", ["web_search"])])
-            self.assertIn(str(pool.resolve()), Path(acts[0]["request_path"]).read_text(encoding="utf-8"))
+            dispatched = json.loads(Path(acts[0]["request_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(dispatched["pool"], str(pool.resolve()))
             self.assertIn("lead-done", Path(acts[0]["brief_path"]).read_text(encoding="utf-8"))
             self.assertTrue(consumer._receipt_problem("refill", {"candidates": "B"}))
             self.assertEqual(consumer._receipt_problem("refill", {"candidates": []}), "")
@@ -1635,6 +1644,11 @@ class Tests(unittest.TestCase):
         self.assertEqual(res["alerts"], [])
         self.assertEqual(res["usage"]["probe"], {"n": 1, "input": 2_000_000, "cached": 1_500_000, "output": 40_000})
         self.assertIn("tok24h in=2.0M cached=1.5M out=0.0M n=1", queue._codex_lines(res, compact=True)[0])
+        (sess / f"{fresh}-pending.json").write_text(json.dumps(
+            {"role": "scope", "children": ["first", "second", "first"], "usage": {}}), encoding="utf-8")
+        snap = queue.codex_watch_summary(w, now=now)
+        self.assertEqual(snap["sessions"], 1)
+        self.assertIn("parent_only missing=3 children_recorded=2", queue._codex_lines(snap, compact=True)[0])
 
         # States ar_watch 0.2.3 actually writes that need the monitor.
         put("D01", status="REBIND_REQUIRED", reason="protected paths differ")

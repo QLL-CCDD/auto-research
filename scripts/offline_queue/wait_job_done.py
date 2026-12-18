@@ -1308,7 +1308,9 @@ def codex_watch_summary(watch_dir: Path, *, now: float | None = None, hours: flo
     states the monitor must act on, an automatic pause, a heartbeat older than `stale_s` on a folder that is not
     STOPPED/PAUSED, and a deployed folder (settings.json) that never wrote a status. Never raises on one bad file."""
     now = time.time() if now is None else now
-    res: dict = {"dirs": [], "alerts": [], "usage": {}, "sessions": 0, "found": watch_dir.is_dir()}
+    res: dict = {"dirs": [], "alerts": [], "usage": {}, "sessions": 0, "usage_missing": 0,
+                 "children": 0, "found": watch_dir.is_dir()}
+    children: set[str] = set()
     if not res["found"]:
         return res
     cutoff = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - hours * 3600))
@@ -1352,12 +1354,16 @@ def codex_watch_summary(watch_dir: Path, *, now: float | None = None, hours: flo
                 continue
             try:
                 rec = json.loads(f.read_text(encoding="utf-8-sig"))
-                usage = rec.get("usage") or {}
-                if not isinstance(usage, dict):
+                if isinstance(rec.get("children"), list):
+                    children.update(t for t in rec["children"] if isinstance(t, str) and t)
+                usage = rec.get("usage")
+                if not isinstance(usage, dict) or usage.get("input_tokens") is None:
+                    res["usage_missing"] += 1
                     continue
                 vals = [int(usage.get(k) or 0) for k in ("input_tokens", "cached_input_tokens", "output_tokens")]
                 role = str(rec.get("role") or "?")
-            except (OSError, ValueError, TypeError, AttributeError):
+            except (OSError, ValueError, TypeError, AttributeError, OverflowError):
+                res["usage_missing"] += 1
                 continue
             res["sessions"] += 1
             u = res["usage"].setdefault(role, {"n": 0, "input": 0, "cached": 0, "output": 0})
@@ -1365,6 +1371,7 @@ def codex_watch_summary(watch_dir: Path, *, now: float | None = None, hours: flo
             u["input"] += vals[0]
             u["cached"] += vals[1]
             u["output"] += vals[2]
+    res["children"] = len(children)
     return res
 
 
@@ -1375,7 +1382,8 @@ def _codex_lines(res: dict, *, compact: bool) -> list[str]:
     tot = {k: sum(u[k] for u in res["usage"].values()) for k in ("input", "cached", "output")}
     states = " ".join(f"{d['name']}={d['status']}" for d in res["dirs"])
     head = (f"CODEX | {states or 'no lanes'} | tok24h in={m(tot['input'])} cached={m(tot['cached'])} "
-            f"out={m(tot['output'])} n={res['sessions']}")
+            f"out={m(tot['output'])} n={res['sessions']} parent_only missing={res['usage_missing']} "
+            f"children_recorded={res['children']}")
     if compact:
         return [head]
     lines = [head]
