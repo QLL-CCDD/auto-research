@@ -26,6 +26,20 @@ def store(path, data):
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
+def paper_fixture(hypothesis="Same progress hides different remaining control authority"):
+    return dict(hypothesis=hypothesis, importance="failed recovery", delta="delayed effect under matched progress",
+                simple="direct recurrent classifier", prediction="gap on delayed actions",
+                falsifier="rule ties", transfer="hold out new targets",
+                anchor=dict(venue="Test 2026", url="https://example.org/a", locator="Table 1", finding="action gap"),
+                nearest=dict(url="https://example.org/b", locator="Sec 3", finding="immediate response"))
+
+
+def review_fixture():
+    return dict(verdict="test", evidence="matched_public", source="fixture Table 1", loss_value=8, unit="pp",
+                boundary="no delayed outcomes", objection="more supervision", control="label-matched GRU",
+                negative="no effect on instantaneous actions", holdout="new task", feasibility="existing setup")
+
+
 def fixture(iid="TEST"):
     return dict(id=iid, version="v1",
                 brief=dict(loss="late contact", prior="paper Table 2", gap="bursts",
@@ -341,7 +355,10 @@ class Tests(unittest.TestCase):
                 if request.exists() and not receipt.exists():
                     calls.append(stage)
                     key = json.loads(request.read_text())["key"]
-                    store(receipt, dict(receipts()[stage], key=key))
+                    answer = dict(receipts()[stage], key=key)
+                    if stage == "scope":
+                        answer["brief"].update(paper=paper_fixture(), paper_review=review_fixture())
+                    store(receipt, answer)
                     return
             rec = queue._read_reviews(queue.REVIEW_QUEUE_FILE)["items"][-1]
             self.assertEqual(rec["status"], "PENDING")
@@ -859,7 +876,9 @@ class Tests(unittest.TestCase):
             consumer.emit_next_actions(d / "s", d / "q")  # the agent takes the scope request
             self.assertEqual(consumer.watch_batch(pool, **kw), {"wake": False, "status": "TIMEOUT"})
             req = json.loads((d / "s/A/v1/scope.request.json").read_text())
-            store(d / "s/A/v1/scope.json", dict(consumer._build_sim_stage_artifacts_and_receipt("scope", req["item"], {}, d / "w"), key=req["key"]))
+            answer = consumer._build_sim_stage_artifacts_and_receipt("scope", req["item"], {}, d / "w")
+            answer["brief"].update(paper=paper_fixture(), paper_review=review_fixture())
+            store(d / "s/A/v1/scope.json", dict(answer, key=req["key"]))
             woke = consumer.watch_batch(pool, **kw)  # receipt landed: re-run, a probe request appears
             self.assertTrue(woke["wake"] and woke["open_requests"] == 1)
             self.assertTrue((d / "s/A/v1/probe.request.json").exists())
@@ -961,6 +980,7 @@ class Tests(unittest.TestCase):
             "req=json.load(open(sys.argv[1],encoding='utf-8'))\n"
             "spec=json.load(open(os.environ['FAKE_SPEC'],encoding='utf-8'))['ideas'].get(req['item']['id'],{})\n"
             "out=c._build_sim_stage_artifacts_and_receipt(req['action'],req['item'],spec,__import__('pathlib').Path(os.environ['FAKE_WORK']))\n"
+            f"if req['action']=='scope': out['brief'].update(paper={paper_fixture()!r},paper_review={review_fixture()!r})\n"
             "c.atomic_write_json(__import__('pathlib').Path(sys.argv[2]),dict(out,key=req['key']))\n", encoding="utf-8")
         hub = d / "hub.py"
         hub.write_text(
@@ -1021,7 +1041,7 @@ class Tests(unittest.TestCase):
             "out=pathlib.Path(sys.argv[2])\n"
             "if req.get('stage')=='refill':\n"
             "  first=not (pathlib.Path(req['state'])/'_refill'/'r001'/'refill.json').exists()\n"
-            "  c.atomic_write_json(out,dict(key=req['key'],candidates=[dict(id='G-03',topic='gamma slip under load')] if first else []))\n"
+            f"  c.atomic_write_json(out,dict(key=req['key'],candidates=[dict(id='G-03',topic='gamma slip under load',paper={paper_fixture()!r})] if first else []))\n"
             "else:\n"
             "  spec=json.load(open(os.environ['FAKE_SPEC'],encoding='utf-8'))['ideas'].get(req['item']['id'],{})\n"
             "  c.atomic_write_json(out,dict(c._build_sim_stage_artifacts_and_receipt(req['action'],req['item'],spec,pathlib.Path(os.environ['FAKE_WORK'])),key=req['key']))\n",
@@ -1148,6 +1168,8 @@ class Tests(unittest.TestCase):
         def scenario(tag, probe_extra, pilot, limits):
             state, pool = self.tmp / f"state_{tag}", self.tmp / f"pool_{tag}.jsonl"
             a, b = [dict(id=k, version="v1", topic=k, **receipts()["scope"]) for k in ("A", "B")]
+            for item in (a, b):
+                item["brief"].update(paper=paper_fixture(item["id"] + " hypothesis"), paper_review=review_fixture())
             pool.write_text(json.dumps(a) + "\n" + json.dumps(b) + "\n", encoding="utf-8")
 
             def run(limit):
@@ -1285,6 +1307,72 @@ class Tests(unittest.TestCase):
             self.assertEqual((out["count"], out["leads"]), (1, []))
             self.assertIn("leads_done.jsonl", out["leads_error"])
 
+    def test_paper_refill_keeps_independent_questions_and_groups_repeated_tests(self):
+        from scripts import research_consumer as consumer
+        sd, pool, peer, ledger = self.tmp / "s", self.tmp / "p.jsonl", self.tmp / "peer.jsonl", {}
+        peer.write_text(json.dumps(dict(id="X", topic="external", paper=paper_fixture("Peer hypothesis"))))
+        root = sd / "_refill/r001"
+        store(root / "refill.request.json", dict(key="one", paper_policy=1))
+        store(root / "refill.json", dict(key="one", candidates=[
+            dict(id="A", topic="sweep", paper=paper_fixture("Order changes contact")),
+            dict(id="B", topic="tilt", paper=paper_fixture("Goal cue leaks dynamics")),
+            dict(id="C", topic="pour", paper=paper_fixture("ORDER changes contact!")),
+            dict(id="D", topic="turn", paper=paper_fixture("Peer hypothesis")),
+            dict(id="E", topic="task only"),
+            dict(id="F", topic="weak", paper=dict(paper_fixture(), delta="未知")),
+            dict(id="G", topic="no citation", paper=dict(paper_fixture(), anchor={})),
+        ]))
+        self.assertTrue(consumer._ingest_refills(sd, pool, ledger, (str(peer),), self.tmp))
+        self.assertEqual(ledger["refills"]["r001"], dict(added=["A", "B"], ignored=5,
+                         paper_rejections=dict(duplicate_hypothesis=2, paper=1, delta=1, anchor=1)))
+        self.assertFalse(consumer._ingest_refills(sd, pool, ledger, (str(peer),), self.tmp))
+        store(sd / "_refill/r002/refill.request.json", dict(key="old"))
+        store(sd / "_refill/r002/refill.json", dict(key="old", candidates=[dict(id="Z", topic="legacy")]))
+        consumer._ingest_refills(sd, pool, ledger, (), self.tmp)
+        self.assertEqual([json.loads(line)["id"] for line in pool.read_text().splitlines()], ["A", "B", "Z"])
+
+    def test_paper_review_fails_closed_before_any_probe(self):
+        from scripts import research_consumer as consumer
+        self.cfg.mode = "explore"
+        self.cfg.require_paper = True
+        self.cfg.gate = lambda *a: False
+        for iid, review in (("OK", review_fixture()), ("MISSING", None),
+                            ("BAD", dict(review_fixture(), loss_value=True)),
+                            ("WEAK", dict(review_fixture(), evidence="different_task")),
+                            ("HOLD", dict(verdict="hold", objection="rule matches")),
+                            ("NULL", dict(review_fixture(), negative="未知"))):
+            row = dict(id=iid, version="v1", topic="question", paper=paper_fixture())
+            req = batch.route(row, self.cfg)
+            folder = self.cfg.state / iid / "v1"
+            with self.assertRaisesRegex(ValueError, "changed paper"):
+                batch.route(dict(row, paper=paper_fixture("changed")), self.cfg)
+            ans = dict(receipts(iid)["scope"], key=req["key"])
+            ans["brief"]["paper_review"] = review
+            if iid == "HOLD":
+                ans.pop("plan")
+                self.assertEqual(consumer._receipt_problem("scope", ans), "")
+            store(folder / "scope.json", ans)
+            event = batch.route(row, self.cfg)
+            if iid == "OK":
+                self.assertEqual(event["action"], "READY_FOR_PROBE")
+            else:
+                self.assertEqual(event["decision"], "HOLD")
+                self.assertFalse((folder / "probe.request.json").exists())
+                self.assertEqual(batch.route(row, self.cfg), event)
+
+    def test_paper_priority_and_legacy_continuity(self):
+        a, b = fixture("A"), fixture("B")
+        a["brief"].update(crowding=1, paper_review=review_fixture())
+        b["brief"].update(crowding=20, paper_review=dict(review_fixture(), evidence="local_replay"))
+        self.assertLess(batch.rank_key(b), batch.rank_key(a))
+        self.cfg.mode = "explore"
+        self.cfg.gate = lambda *a: False
+        row = dict(id="OLD", version="v1", topic="existing")
+        req = batch.route(row, self.cfg)
+        self.cfg.require_paper = True
+        store(self.cfg.state / "OLD/v1/scope.json", dict(receipts("OLD")["scope"], key=req["key"]))
+        self.assertEqual(batch.route(row, self.cfg)["action"], "READY_FOR_PROBE")
+
     def test_low_pool_asks_for_refill_and_appends_new_candidates(self):
         from scripts import research_consumer as consumer
         d = self.tmp / "refill"
@@ -1307,7 +1395,8 @@ class Tests(unittest.TestCase):
                              ("refill@r001", ["A"], [str(peer.resolve())], "peg insertion recovery"))
             acts = consumer.emit_generic_actions(d / "s", d / "q", stages=("refill",))["actions"]
             self.assertEqual([(a["stage"], a["needs"]) for a in acts], [("refill", ["web_search"])])
-            self.assertIn(str(pool.resolve()), Path(acts[0]["request_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(str(pool.resolve()), json.loads(Path(acts[0]["request_path"]).read_text(encoding="utf-8"))["pool"])
+            self.assertEqual(req["paper_policy"], 1)
             self.assertIn("lead-done", Path(acts[0]["brief_path"]).read_text(encoding="utf-8"))
             self.assertTrue(consumer._receipt_problem("refill", {"candidates": "B"}))
             self.assertEqual(consumer._receipt_problem("refill", {"candidates": []}), "")
@@ -1316,12 +1405,15 @@ class Tests(unittest.TestCase):
             # Receipts without a matching request never feed the pool; they are recorded, not fatal.
             store(d / "s/_refill/r777/refill.json", {"key": "refill@r777", "candidates": [dict(id="GHOST", topic="x")]})
             store(Path(acts[0]["receipt_path"]), {"key": "refill@r001", "candidates": [
-                dict(id="B", topic="beta drift", brief=dict(covered=True)), dict(id="a", topic="dup id of A"),
+                dict(id="B", topic="beta drift", paper=paper_fixture(), brief=dict(covered=True)), dict(id="a", topic="dup id of A"),
                 dict(id="A2", topic="alpha"), dict(id="D", topic="gamma slip"), dict(id="T-9", topic="tomb id"),
                 dict(id="_x", topic="reserved"), dict(id="C"), "not an object"]})
             consumer.run_batch_orchestrator(pool, **kw)
             rows = [json.loads(x) for x in pool.read_text(encoding="utf-8").splitlines()]
-            self.assertEqual(rows[1:], [dict(id="B", version="v1", topic="beta drift", source="refill:r001")])  # no brief
+            self.assertEqual(rows[1:], [dict(id="B", version="v1", topic="beta drift", paper=paper_fixture(), source="refill:r001")])
+            item = json.loads((d / "s/B/v1/scope.request.json").read_text(encoding="utf-8"))["item"]
+            self.assertEqual(item["paper"], paper_fixture())
+            self.assertTrue(item["paper_required"])
             self.assertTrue((d / "s/B/v1/scope.request.json").is_file())  # admitted in the same run, scope still runs
             self.assertEqual(led()["refills"]["r001"], {"added": ["B"], "ignored": 7})
             self.assertIn("error", led()["refills"]["r777"])
@@ -1424,7 +1516,7 @@ class Tests(unittest.TestCase):
 
     def test_probe_slots_go_to_best_evidence_first(self):
         from scripts import research_consumer as consumer
-        # Two ideas with complete scope evidence; B has fewer recent direct neighbours. One GPU slot.
+        # B has a replay and more neighbours. Evidence quality takes priority over rarity.
         qdir, sdir, work = self.tmp / "q", self.tmp / "s", self.tmp / "w"
         rows = [dict(id="A", version="v1", topic="alpha"), dict(id="B", version="v1", topic="beta")]
         inbox = self.tmp / "pool.jsonl"
@@ -1438,7 +1530,11 @@ class Tests(unittest.TestCase):
             def fake(stage, item, spec, root, real=consumer._build_sim_stage_artifacts_and_receipt):
                 out = real(stage, item, spec, root)
                 if stage == "scope":
-                    out["brief"]["crowding"] = {"A": 9, "B": 1}[item["id"]]
+                    review = review_fixture()
+                    if item["id"] == "B":
+                        review["evidence"] = "local_replay"
+                    out["brief"].update(crowding={"A": 1, "B": 9}[item["id"]],
+                                        paper=paper_fixture(item["topic"]), paper_review=review)
                 if stage == "probe" and not first:
                     first.append(item["id"])
                 return out
