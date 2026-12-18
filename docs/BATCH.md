@@ -77,6 +77,8 @@ python scripts/offline_queue/wait_job_done.py --resolve-review EX-01 --role audi
 
 ## 其他运行时（GPT 等命令行代理）
 
+Codex 开窗、子代理和工作阶段按 [模型分工与换窗](ARCHITECTURE.md#codex-模型分工与换窗) 分配。Watch 0.2.3 的 CLI 启动参数固定为 Astra High，补题分档依赖包侧适配。升级验收同时核对真实进程的模型与推理参数、审稿身份和唯一巡检。用控制根的 `overview.html` 进入各线 `board.html`，按「会话 ID / 子代理」定位，点「资料」「记录」「答复」看原始材料。缺失状态按未知处理。
+
 **当前部署（GPT 包 watch-windows 0.2.3；2026-12-17 起 Antigravity 和 Codex 都可以跑）**：GPT 线只跑 `host`。初审和总控在 Codex 上时，是两个 Codex 审稿对话，各由 GPT 包的审稿服务运行下面的 `hub-host`，每张票起一个新的 `codex exec`，只看原始证据；换到 Antigravity 上时，用 `--bind-role` 接替，被接替的审稿服务显示 `REPLACED` 并停审。
 
 没有子代理工具和 send_message 的运行时（例如本机的 GPT 命令行），用零 token 宿主接入，与 Antigravity 共用同一套文件请求、回执和审稿队列。代理交付的字段、类型与例子见 [AGENT_CONTRACT.md](AGENT_CONTRACT.md)：
