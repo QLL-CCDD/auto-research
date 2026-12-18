@@ -1772,7 +1772,8 @@ GENERIC_NOTE = (
     "\n- 交付契约（必读，含各阶段回执字段、类型和例子）：docs/AGENT_CONTRACT.md。只写上面给的回执路径（JSON 对象，UTF-8 无 BOM，"
     "先写同目录临时文件再 os.replace），原样带回 key；不要写正式回执、claim、队列，不要用 stdout 代交；全部成功才以 0 退出。\n"
     "- 两路查重必须互不共享上下文：没有子代理工具时，按 docs/AGENT_CONTRACT.md 的“两路独立查重”另起两个独立进程。\n"
-    "- 远端派单只走 scripts/offline_queue/run_remote_experiment.py（见 scripts/offline_queue/REMOTE_RUN.md），超时保留 .pending 续收，"
+    "- 远端派单只走 scripts/offline_queue/run_remote_experiment.py（见 scripts/offline_queue/REMOTE_RUN.md），超时保留 .pending，原参数加 --resume-only 续收。"
+    "未派、需对账或费用未知时，保留 .dispatch 及已有占位，回执顶层 status=NEEDS_RECONCILE，"
     "不得换路径重派，也不得把基础设施故障写成科学 STOP。\n"
     "- 省 token：等远端作业只用这一条命令阻塞等到结束（加 --summarize）；命令还在跑时按工具允许的最长间隔等它的输出，"
     "不要短间隔反复查看、tail 日志或另写轮询脚本。读大 JSON 用 experiments/common/tier1_harness.py --summarize <path>，查接口用 tier1_harness.py --api 和 "
@@ -1918,11 +1919,14 @@ def _attempt_exit(info: dict[str, Any]) -> int | None:
     return rec.get("rc") if isinstance(rec, dict) and rec.get("attempt") == info.get("attempt") else None
 
 
+_RECONCILE_STATUSES = ("NEEDS_RECONCILE", "NOT_DISPATCHED", "SOURCE_UNCONFIRMED", "JOB_UNCONFIRMED")
+
+
 def _receipt_problem(stage: str, rec: dict[str, Any]) -> str:
     """Structure docs/AGENT_CONTRACT.md requires from each stage receipt. '' when acceptable. A scientific stop
     (covered brief, failed probe) or an honest HOLD (brief fields written as 未知, no plan) is acceptable."""
     num, present = batch.number, batch.present
-    if rec.get("status") == "NEEDS_RECONCILE":
+    if rec.get("status") in _RECONCILE_STATUSES:
         return "attempt explicitly needs reconciliation; no scientific result"
     if stage == "scope":
         b = rec.get("brief")
@@ -1987,7 +1991,7 @@ def _promote(claim_p: Path, info: dict[str, Any]) -> bool:
                 or now.get("status") not in ("DISPATCHED", "RUNNING")):
             return False  # the claim moved on to another attempt meanwhile
         if problem:
-            note = problem if rec.get("status") == "NEEDS_RECONCILE" else f"malformed receipt: {problem}"
+            note = problem if rec.get("status") in _RECONCILE_STATUSES else f"malformed receipt: {problem}"
             atomic_write_json(claim_p, dict(now, status="NEEDS_RECONCILE", exit_code=0, note=note))
             return False
         if official.exists():

@@ -729,6 +729,72 @@ class TestColabRemoteBridge(unittest.TestCase):
             rc = runner.main()
         return rc, out.getvalue(), err.getvalue()
 
+    def test_noninteractive_denial_never_stages_or_retries(self) -> None:
+        real_git = cr._git
+        probes = []
+
+        def deny(repo, args, **kwargs):
+            if args[0] == "push":
+                self.assertIn("--dry-run", args)
+                self.assertEqual(kwargs["extra_env"]["GIT_TERMINAL_PROMPT"], "0")
+                probes.append(args)
+                return subprocess.CompletedProcess(args, 128, b"", b"could not read Username: private-test-string")
+            return real_git(repo, args, **kwargs)
+
+        before = _git(self.bare, "for-each-ref")
+        with patch.object(cr, "_git", side_effect=deny), patch.object(cr, "stage_experiment_snapshot") as stage:
+            rc, _, err = self._runner("denied")
+            self.assertEqual(rc, 2)
+            self.assertIn("REMOTE_NOT_DISPATCHED", err)
+            self.assertNotIn("private-test-string", err)
+            self.assertEqual(self._runner("denied", "--node", "auto")[0], 2)
+            self.assertEqual(self._runner("unknown", "--resume-only")[0], 2)
+            stage.assert_not_called()
+        self.assertEqual(len(probes), 1)
+        journal = self.exp_dir / "results/denied.json.dispatch"
+        self.assertEqual(json.loads(journal.read_bytes())["phase"], "NOT_DISPATCHED")
+        self.assertNotIn("private-test-string", journal.read_text())
+        self.assertFalse(journal.with_suffix(".pending").exists())
+        self.assertEqual(_git(self.bare, "for-each-ref"), before)
+
+    def test_push_check_cannot_treat_unknown_as_authorized(self) -> None:
+        with patch.object(cr, "_git", return_value=subprocess.CompletedProcess([], 0, b"", b"")):
+            self.assertRaisesRegex(cr.DispatchUnavailable, "UNVERIFIED_PUSH_PLAN",
+                                   cr.preflight_dispatch, self.work, "origin", "no_plan", stage_source=True)
+        with patch.object(cr, "_git", side_effect=subprocess.TimeoutExpired("git", 30)):
+            self.assertRaisesRegex(cr.DispatchUnavailable, "UNAVAILABLE",
+                                   cr.preflight_dispatch, self.work, "origin", "timeout", stage_source=True)
+
+    def test_source_rejection_and_lost_job_ack_never_redispatch(self) -> None:
+        with patch.object(cr, "stage_experiment_snapshot", side_effect=RuntimeError("source unknown")) as stage:
+            self.assertEqual(self._runner("source")[0], 1)
+            self.assertEqual(self._runner("source")[0], 2)
+            self.assertEqual(stage.call_count, 1)
+        out = self.exp_dir / "results"
+        self.assertEqual(json.loads((out / "source.json.dispatch").read_bytes())["phase"], "SOURCE_UNCONFIRMED")
+        self.assertFalse((out / "source.json.pending").exists())
+        push = cr._git
+        calls = []
+
+        def lose_ack(repo, args, **kwargs):
+            result = push(repo, args, **kwargs)
+            if args[0] == "push" and "--dry-run" not in args and ":refs/heads/colab-jobs/" in args[-1]:
+                calls.append(args[-1])
+                raise subprocess.TimeoutExpired("git", 30)
+            return result
+
+        with patch.object(cr, "_git", side_effect=lose_ack):
+            self.assertEqual(self._runner("lost")[0], 1)
+            pending = out / "lost.json.pending"
+            saved = pending.read_bytes()
+            with patch.object(cr, "preflight_dispatch", side_effect=AssertionError("resume must skip new push checks")):
+                self.assertEqual(self._runner("lost", "--resume-only")[0], 3)
+                with patch.object(cr, "collect_job", side_effect=ValueError("unverified result")):
+                    self.assertEqual(self._runner("lost", wait_rc=0)[0], 1)
+            self.assertEqual(saved, pending.read_bytes())
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(json.loads((out / "lost.json.dispatch").read_bytes())["phase"], "JOB_UNCONFIRMED")
+
     def test_resume_harvests_only_for_the_dispatched_inputs(self) -> None:
         cfg = self.exp_dir / "config.json"
         cfg.write_text('{"seed": 1}', encoding="utf-8")
@@ -760,6 +826,10 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertFalse(pending.exists())
         self.assertEqual(json.loads((self.exp_dir / "results" / "resume.json").read_text(encoding="utf-8")),
                          {"comparison": "seed=1"})
+        with patch.object(cr, "preflight_dispatch") as check:
+            self.assertEqual(self._runner("resume")[0], 2)
+            check.assert_not_called()
+        self.assertEqual(json.loads((self.exp_dir / "results/resume.json.dispatch").read_bytes())["phase"], "HARVESTED")
 
     def test_inputs_edited_while_waiting_are_not_harvested(self) -> None:
         import run_remote_experiment as runner
