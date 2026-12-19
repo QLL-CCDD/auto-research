@@ -2153,9 +2153,10 @@ def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdi
     verdict = v.get("verdict")
     if verdict not in ("PASS", "HOLD", "STOP", "REJECT"):
         raise ValueError(f"verdict must be PASS/HOLD/STOP/REJECT, got {verdict!r}")
-    if verdict in ("HOLD", "STOP", "REJECT"):
-        if not batch.present(v.get("reason")) or not batch.present(v.get("report")):
-            raise ValueError(f"{verdict} verdict requires non-empty reason and report")
+    if verdict == "REJECT" and (not batch.present(v.get("reason")) or not batch.present(v.get("report"))):
+        raise ValueError("REJECT verdict requires non-empty reason and report")
+    if verdict in ("HOLD", "STOP") and not (batch.present(v.get("reason")) or batch.present(v.get("report"))):
+        raise ValueError(f"{verdict} verdict requires non-empty reason or report")
     ck = None
     if role == "controller" and verdict == "PASS":
         ck = json.loads(checks_p.read_text(encoding="utf-8"))

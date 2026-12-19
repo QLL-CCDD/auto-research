@@ -1026,10 +1026,10 @@ def status_line() -> str:
         host_state = f"up({age:.0f}s)"
     else:
         host_state = f"DOWN({age / 60:.0f}m)"
+    rec_part = f" reconcile={len(rec)}" if rec else ""
     return (f"GPTB | host={host_state} "
             f"running={len(run)} done={sum(1 for j in jobs.values() if j['status'] == 'done')} "
-            f"retry={sum(1 for j in jobs.values() if j['status'] == 'retry')} "
-            f"reconcile={len(rec)}")
+            f"retry={sum(1 for j in jobs.values() if j['status'] == 'retry')}{rec_part}")
 
 
 def main(argv=None) -> int:

@@ -1870,7 +1870,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         _reqs = [m for m in _gb.ar_mail.inbox("gpt", qdir=STATE_DIR) if _gb.is_request(m)] if (STATE_DIR / "mail").is_dir() else []
         if "CONFIG_ERROR" in gb_line:
             gq_alerts.append(f"GPTB_CONFIG_ERROR {gb_line} (修复 offline-queue\\gpt_bridge_config.json)")
-        elif "reconcile=" in gb_line and not gb_line.endswith("reconcile=0"):
+        elif "reconcile=" in gb_line:
             gq_alerts.append(f"GPTB_RECONCILE_NEEDED {gb_line} (查 gpt_bridge_state.json 与原队列作业)")
         if _reqs and ("host=never" in gb_line or "DOWN" in gb_line):
             gq_alerts.append(f"GPTB_HOST_DOWN requests={len(_reqs)} (查计划任务 AutoResearch-GPT-Bridge 与 gpt_bridge.log)")
