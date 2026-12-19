@@ -48,7 +48,7 @@ LOCK_FILE = ROOT / "docs" / "ideas" / ".ledger.lock"
 # Watch 0.2.3 generates lane/batch/sequence and lane/batch/refill/sequence IDs.
 # The batch contract also documents short lane/sequence IDs.
 ALLOWED_ID_RE = re.compile(
-    r"(?:(?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD|NV[0-9]+|RSS|IROS)-[0-9]+"
+    r"(?:(?:VLA|VAL|WILD|REF|BENCH|RUA|FRONTIER|W2|CA|BD|NV[0-9]+|AR[0-9]+|RSS|IROS)-[0-9]+"
     r"|G-(?:B|F|D[A-Z0-9]{1,7})-(?:[0-9]+|[A-Z0-9][A-Z0-9_-]{0,39}(?:-R[0-9]+)?-[0-9]{3,}))"
 )
 

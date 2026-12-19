@@ -404,6 +404,14 @@ def advance(row, cfg, folder):
         wait = take("scope", ("brief",), hints=tombstone_hints(data))
         if wait:
             return wait
+    elif "plan" not in data:
+        # A brief pre-filled in the batch row skipped the merge above, so the scope receipt's plan was never read
+        # (12-16: nine v1 cards went HOLD with a complete plan sitting in scope.json). Merge it only when the
+        # receipt answers exactly this data; anything else keeps the old outcome (incomplete plan -> card).
+        rec = json.loads((folder / "scope.json").read_text(encoding="utf-8"))
+        if isinstance(rec, dict) and rec.get("key") == f"{iid}@{digest(data)}:scope" and isinstance(rec.get("plan"), dict):
+            data["plan"] = rec["plan"]
+            save()
     view = screen(data)
     if view["covered"] or view["missing"] or data["brief"].get("covered") is not False:
         return finish()
