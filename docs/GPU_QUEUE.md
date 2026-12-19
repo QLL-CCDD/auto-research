@@ -29,10 +29,10 @@ python -X utf8 C:\Users\33539\Desktop\auto\offline-queue\gpu_queue.py submit --l
 - 同一个 `--task` 在队里只能有一个；参数完全相同重复提交返回 `GPUQ_ALREADY_QUEUED`，不会重复派单。
 - 优先级数字越小越先：Tier-2 确认建议 30，Stage-0 探针 40，其余 50。仓库管理可以随时调整。
 - **G12**：同一个对比的全部臂放在同一个脚本里跑，作为一个任务；确实要拆成多个任务时，后面的任务加 `--same-node-as <前一个任务号>`。
-- 测墙钟、FPS、延迟的任务不要加 `--share-ok`；普通训练可以加，允许和其他 share_ok 任务在有余量的卡上合跑（每卡最多 2 个）。
-- 入队后挂等待：推荐 `python -X utf8 ...\gpu_queue.py wait --lane <线名>`。本线任一任务结束或有来信就醒（返回 0 / 5），醒来时一并输出结果路径和 Gate-0 判定摘要（`stage_stopped`、`gate0_passed`、`oracle`、`baselines`）。也可以用 `wait --id T0012` 等单个任务。run_command 设 `WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`。返回 1 表示失败或取消，原因看日志。
-- `--needs robosuite,robomimic` / `--needs metaworld`：只派到已核实装齐这些包的节点。能力表在 `gpu_queue_config.json` 的 `capabilities` 里，默认值来自 12-16 校准矩阵：4090-A/B/C/D 只有 metaworld，没有 robosuite。
-- 同一题的 Stage-0 正式版本（不同 `--task`）最多 2 个（`probe_versions_max`），超出返回 4。确实需要再跑时，经 idea 总管同意加 `--override "理由"`。基础设施失败用 `retry`，不计入版本数。
+- **阶段与正式版本计数（P1-02）**：支持 `--stage probe|tier1|confirm`、`--plan-version v1`、`--suite <套件>`、`--substage 0a|0b|tier1|confirm`、`--timing`（计时任务强制独占，严禁合跑）。Stage-0 正式方案上限（默认 2 版）按 `(topic, plan_version)` 计数：同版拆套件/0a+0b、Tier-1 与基建 `retry` 不扣第二版。
+- **持久化防漏醒等待（P0-03）**：推荐 `python -X utf8 Q\gpu_queue.py wait --lane <线名>`（基于 `lane_cursors.json` 按 `task_id#attempt` 持久化未消费终态，彻底消除两次等待/换窗/处理来信之间漏醒；支持 `--manual-ack` + `ack-lane` 崩溃安全消费；信箱异常单报并退避，不静默视为空）。
+- **真实环境能力与隔离表（P0-02）**：能力记录含节点、解释器、环境版本、实测时间与 `isolated_packages`（见 `node_capabilities.json`；如 `4090-A` 当前隔离 `mujoco/metaworld`，复测通过才恢复）。自动、指定、同卡、重试、改派统一走同一前置过滤，未知能力不接带 `--needs` 的任务，远端兜底遍历全部候选，登记前置防无记录启动。
+- **跳板与远端分层诊断（P1-07）**：L40S 跳板（`4090-A/D/C`）标注最后验证时间、缓存年龄与失败原因，全跳板失联标 `UNKNOWN` 告警，不写成空闲且不自动重派已有远端 ID 的在途任务；Colab 须同时满足 CDP 在线与运行时就绪，boden 须区分通道通与执行端接单。
 
 ## 分发器怎么选卡
 
@@ -40,7 +40,7 @@ python -X utf8 C:\Users\33539\Desktop\auto\offline-queue\gpu_queue.py submit --l
 
 1. **自愈**：runner 掉线（进程没了、心跳超过 10 分钟没更新）时，结果已落盘就记完成，否则自动重新入队；远端还占着预约（`.pending`）就派回原节点续收同一次尝试，不会重复起作业。超过 3 次记失败并在巡检报警。
 2. **按优先级放卡**，一题放不下不挡后面的题。auto 的顺序（可在 `offline-queue\gpu_queue_config.json` 改 `order`）：
-   `l40s-1`（其队列 pending=0 时）→ 空闲的实验室 4090（A/C/D/B/E/5090-A）→ 空闲的 5090（`4090_first_use`、`qianlei-2`）→ 远端兜底（本机 Colab → boden-4090d 不超过 3 张 → 平台 Colab）。
+   `l40s-1`（其队列 pending=0 时）→ 空闲的实验室 4090（A/C/D/B/E/5090-A）→ 远端兜底（本机 Colab → boden-4090d 不超过 3 张 → 平台 Colab）。（原 AutoDL 卡已于 2026-12-20 全部停用删除。）
    「空闲」按本地 GPU 管理台 `:8765` 判断：GPU0 没有登记任务（a2r 等别人的任务只要登记了就不会被占），利用率 ≤15%，显存占用 ≤2.5 GiB，剩余显存够这个任务。要给 a2r 留卡，从 `order` 里删掉对应节点即可。
 3. 每个任务起一个独立 runner 进程，执行一次 `run_remote_experiment.py --node <选中的卡>`。上传、预检、GPU 管理台登记、等待、收果都照旧由它完成。runner 不依赖分发器存活。
 
@@ -65,7 +65,7 @@ Register-ScheduledTask -TaskName AutoResearch-GPUQ-Dispatcher -Action $act -Trig
 |---|---|---|
 | 看队列 | `list`（`--all` 含历史，`--json`） | 第一行是摘要，后面每行一个任务：状态、优先级、线/题号、所在卡、已等多久 |
 | 调序 | `prio --id T0012 --priority 20` | 立即生效，下一轮按新顺序放卡 |
-| 改派 | `move --id T0012 --node qianlei-2` | 只改 pending 的任务；已有远端预约的只能回原节点 |
+| 改派 | `move --id T0012 --node 4090-D` | 只改 pending 的任务；已有远端预约的只能回原节点 |
 | 取消 | `cancel --id T0012 --why "..."` | pending 直接取消；running 会停掉本地 runner，并尽量停远端（SSH 节点 kill 远端 PID，boden/平台 Colab 发 cancel，L40S 提示人工）。**取消是请求不是停机回执**：改派前先核实远端确实停了，改派用新的 `--local-json` 重新入队 |
 | 重试 | `retry --id T0012` | 只对 failed/cancelled |
 

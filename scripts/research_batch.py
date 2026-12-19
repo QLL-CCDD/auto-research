@@ -89,6 +89,14 @@ def card(row, reason=None):
         [c.get("cost") for c in (obs, row.get("pilot") or {}, probe)]
     if any(map(valid_gpuh, costs)):
         out["actual_cost"] = next(c for c in costs if valid_gpuh(c))
+    out["write_authorized"] = False  # P0-06: no card state ever auto-authorizes paper writing
+    if isinstance(row.get("advisory_evidence"), list):
+        out["advisory_evidence"] = list(row["advisory_evidence"])
+    # P0-06: explicit REJECT handling (governance/integrity violation escalation, never silent scientific STOP).
+    raw_verdict = str(checks.get("raw_verdict") or checks.get("verdict") or "").strip().upper()
+    if raw_verdict == "REJECT":
+        return dict(out, decision="HOLD", escalation="VIOLATION_REJECT", raw_verdict="REJECT",
+                    reason=checks.get("report") or checks.get("objection") or "审查裁决 REJECT（违规/造假升级，禁止静默归为科学失败）")
     if reason:
         return dict(out, reason=reason)
     if view["covered"] or checks.get("refuted") is True:
@@ -232,30 +240,112 @@ def validate_probe(probe):
     args = probe["inputs"]
     keys = ("oracle_or_nominal_sr", "baseline_srs", "probe_seeds", "tier1_holdout_seeds",
             "probe_state_ids", "holdout_state_ids", "alt_metric_ratio")
-    receipt = th.evaluate_gate0_probe(**{k: args[k] for k in keys if k in args})
+def _compute_duel_alt_ratio(duel_alt: dict, baseline_keys: set[str]) -> float:
+    """Recompute worst-case alternative-metric duel ratio from raw values (P0-04)."""
+    if not isinstance(duel_alt, dict):
+        raise ValueError("duel_alt must be an object with metric/direction/ours/ablation/baselines")
+    metric = str(duel_alt.get("metric") or "").strip()
+    direction = str(duel_alt.get("direction") or "").strip().lower()
+    if not metric or direction not in ("higher", "lower"):
+        raise ValueError("duel_alt requires non-empty metric and direction in ('higher', 'lower')")
+    if not (number(duel_alt.get("ours")) and number(duel_alt.get("ablation"))):
+        raise ValueError("duel_alt requires numeric ours and ablation")
+    baselines = duel_alt.get("baselines")
+    if not isinstance(baselines, dict) or set(baselines.keys()) != baseline_keys or not baselines:
+        raise ValueError("duel_alt.baselines keys must match inputs.baseline_srs exactly")
+    if not all(number(v) for v in baselines.values()):
+        raise ValueError("duel_alt.baselines values must be finite numbers")
+    o_val, a_val = float(duel_alt["ours"]), float(duel_alt["ablation"])
+    b_vals = [float(v) for v in baselines.values()]
+    if direction == "higher":
+        best_b = max(b_vals)
+        if best_b <= 0 or a_val <= 0:
+            raise ValueError("duel_alt(higher) requires positive baseline and ablation values")
+        return min(o_val / best_b, o_val / a_val)
+    best_b = min(b_vals)
+    if o_val <= 0:
+        raise ValueError("duel_alt(lower) requires positive ours value")
+    return min(best_b / o_val, a_val / o_val)
+
+
+def diagnose_probe(probe: dict) -> dict:
+    """Classify probe receipt into PASS | CONTRACT_MISSING | INFRA_ERROR | SCIENCE_FAIL (P0-04).
+
+    Never turns missing fields or infrastructure failures into a scientific L0 failure.
+    """
+    from experiments.common import tier1_harness as th
+    if not isinstance(probe, dict) or not probe:
+        return {"status": "CONTRACT_MISSING", "reason": "probe 为空或非对象"}
+    if probe.get("infra_error") or str(probe.get("status", "")).lower() in ("infra_failed", "infra_error", "timeout", "oom"):
+        return {"status": "INFRA_ERROR", "reason": str(probe.get("infra_error") or probe.get("error") or probe.get("status"))}
+    args = probe.get("inputs")
+    if not isinstance(args, dict):
+        return {"status": "CONTRACT_MISSING", "reason": "probe.inputs 缺失"}
+    keys = ("oracle_or_nominal_sr", "baseline_srs", "probe_seeds", "tier1_holdout_seeds",
+            "probe_state_ids", "holdout_state_ids", "min_oracle_sr", "min_gap", "alt_ratio", "min_alt_ratio")
+    try:
+        receipt = th.evaluate_gate0_probe(**{k: args[k] for k in keys if k in args})
+    except (KeyError, TypeError, ValueError, AssertionError) as exc:
+        return {"status": "CONTRACT_MISSING", "reason": f"gate0 inputs invalid: {exc}"}
     if not receipt["gate0_passed"]:
-        return False
-    if "obs_by_regime" in probe:
-        th.assert_zero_t0_leakage(probe["obs_by_regime"], atol=float(probe.get("t0_atol", 1e-6)))
-    if "arm_configs" in probe:
-        th.assert_arm_parity(probe["arm_configs"])
+        return {"status": "SCIENCE_FAIL", "reason": "Gate-0 余量或 Oracle 门槛未通过（有效实验负结果）"}
+    try:
+        if "obs_by_regime" in probe:
+            th.assert_zero_t0_leakage(probe["obs_by_regime"], atol=float(probe.get("t0_atol", 1e-6)))
+        if "arm_configs" in probe:
+            th.assert_arm_parity(probe["arm_configs"])
+    except (KeyError, TypeError, ValueError, AssertionError) as exc:
+        return {"status": "CONTRACT_MISSING", "reason": f"probe guard assertion failed: {exc}"}
     if not present(probe.get("source")) or type(probe.get("duel_passed")) is not bool:
-        raise ValueError("missing duel evidence")
-    if "ours_sr" in probe or "ablation_sr" in probe or "duel_alt_ratio" in probe:
-        best_base = max(float(v) for v in args["baseline_srs"].values())
-        duel_ratio = probe.get("duel_alt_ratio")
-        ratio_ok = number(duel_ratio) and duel_ratio >= 2.0
-        sr_ok = False
-        if number(probe.get("ours_sr")) and number(probe.get("ablation_sr")):
-            ours_sr, abl_sr = float(probe["ours_sr"]), float(probe["ablation_sr"])
-            if not (0.0 <= ours_sr <= 1.0 and 0.0 <= abl_sr <= 1.0):
-                raise ValueError("probe duel SR must be in [0.0, 1.0]")
-            sr_ok = (ours_sr - best_base >= 0.05 - 1e-9) and (ours_sr - abl_sr >= 0.05 - 1e-9)
+        return {"status": "CONTRACT_MISSING", "reason": "missing duel evidence (source/duel_passed)"}
+
+    base_map = args.get("baseline_srs") or {}
+    best_base = max(float(v) for v in base_map.values())
+    sr_ok = False
+    if number(probe.get("ours_sr")) and number(probe.get("ablation_sr")):
+        ours_sr, abl_sr = float(probe["ours_sr"]), float(probe["ablation_sr"])
+        if not (0.0 <= ours_sr <= 1.0 and 0.0 <= abl_sr <= 1.0):
+            return {"status": "CONTRACT_MISSING", "reason": "probe duel SR must be in [0.0, 1.0]"}
+        sr_ok = (ours_sr - best_base >= 0.05 - 1e-9) and (ours_sr - abl_sr >= 0.05 - 1e-9)
+
+    ratio_ok = False
+    has_raw_alt = "duel_alt" in probe and probe["duel_alt"] is not None
+    has_bare_ratio = "duel_alt_ratio" in probe and probe["duel_alt_ratio"] is not None
+    if has_raw_alt:
+        try:
+            computed = _compute_duel_alt_ratio(probe["duel_alt"], set(base_map.keys()))
+        except ValueError as exc:
+            return {"status": "CONTRACT_MISSING", "reason": f"duel_alt invalid: {exc}"}
+        if has_bare_ratio:
+            if not number(probe["duel_alt_ratio"]):
+                return {"status": "CONTRACT_MISSING", "reason": "duel_alt_ratio non-numeric"}
+            if abs(float(probe["duel_alt_ratio"]) - computed) > 1e-3 * max(1.0, abs(computed)):
+                return {"status": "CONTRACT_MISSING",
+                        "reason": f"duel_alt_ratio={probe['duel_alt_ratio']} contradicts recomputed {computed:.4f}"}
+        ratio_ok = computed >= 2.0 - 1e-9
+    elif has_bare_ratio:
+        if not sr_ok:
+            # Legacy bare ratio without raw duel_alt: cannot verify -> CONTRACT_MISSING (do NOT falsely mark L0!)
+            return {"status": "CONTRACT_MISSING",
+                    "reason": "legacy duel_alt_ratio present without raw duel_alt (metric/direction/ours/ablation/baselines); backfill raw values"}
+        # If pure SR already passes, do not falsely kill a legacy package that merely carried an extra duel_alt_ratio.
+
+    if "ours_sr" in probe or "ablation_sr" in probe or has_raw_alt or has_bare_ratio:
         if not (sr_ok or ratio_ok):
-            return False
+            return {"status": "SCIENCE_FAIL", "reason": "Stage-0b 双净胜未达标（有效实验负结果）"}
     if not probe["duel_passed"]:
+        return {"status": "SCIENCE_FAIL", "reason": "probe.duel_passed 为 false（有效实验负结果）"}
+    return {"status": "PASS", "reason": "ok", "sr_ok": sr_ok, "ratio_ok": ratio_ok}
+
+
+def validate_probe(probe):
+    """Backward-compatible boolean wrapper over diagnose_probe (raises ValueError on CONTRACT_MISSING)."""
+    res = diagnose_probe(probe)
+    if res["status"] == "PASS":
+        return True
+    if res["status"] == "SCIENCE_FAIL":
         return False
-    return True
+    raise ValueError(f"{res['status']}: {res['reason']}")
 
 
 def preflight(data, final=False, folder=None, before_results=False):
@@ -279,9 +369,8 @@ def preflight(data, final=False, folder=None, before_results=False):
                         [ledger.st_size, ledger.st_mtime_ns] if ledger else None])
         if cache.is_file() and cache.read_text(encoding="utf-8") == stamp:
             return
-    report = ap.audit_dir(directory, strict=True)
-    if before_results:
-        report.errors = [e for e in report.errors if "has no audit_manifest.json" not in e]
+    stage = "probe" if before_results else "confirm"
+    report = ap.audit_dir(directory, strict=True, stage=stage)
     # Public-data provenance only blocks what depends on it: the final card and writing.
     blocking = ("[G5]", "[G6]", "[G8]", "[G14]", "[G34]")
     failures = report.errors + [w for w in report.warns if w.startswith(blocking) or (

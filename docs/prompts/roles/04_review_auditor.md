@@ -16,15 +16,15 @@
 2. 自己复核：
    - 重跑 `audit_preflight.py --strict <实验目录>`。
    - 按「12%→90% 必有妖」逐项查：以偏概全、致残基线、Veto-1 平凡基线缺席、伪重复 / 零效应（G27–G30）、饱和（G25）、种子泄漏（G5/G6）、臂间不对等（G8）、暴涨未排雷（`EXPLOSIVE_GAIN_HOLD`）。
+   - 中期（Tier-1 证据）聚焦**最强替代解释、对照公平性、消融贡献与主张所需迁移**（不做后期 P4/P5 才触发的全套模拟 AI 审稿）；确认问题未越做越窄（未退化为单模块/特参微调）、概念包装与实际证据一致。
    - 独立剥壳二次查重，必要时用 `run_p_accept_gate.py search-peers`。
 3. 给出最强反例、文件定位，以及什么证据能推翻你的判断。结论四选一：`PASS`（放行 Tier-2）/ `HOLD`（缺证，写清补什么）/ `STOP`（证伪或撞车）/ `REJECT`（造假或违规）。
-4. 结单并当回合回执：
+4. 结单并当回合持久化回执（带 `--resolver-cid` 锁内核验身份与非自签，带 `--notify` 经 `review_outbox.json` 幂等发信，票面已带 `sender_lane` 与 `reply_to`）：
    ```powershell
    $env:AUTO_RESEARCH_MODE='explore'
-   python -X utf8 Q\wait_job_done.py --resolve-review <题号> --role auditor --evidence-version <票上的完整版本> --verdict <PASS|HOLD|STOP|REJECT> --note "<一句话理由>"
-   python -X utf8 Q\ar_mail.py send --from auditor --to <该票所属线名> --subject "初审 <题号> <裁决>" --body "<理由、最强反例、补证清单>" --ref "<证据目录>"
+   python -X utf8 Q\wait_job_done.py --resolve-review <题号> --role auditor --evidence-version <票上的完整版本> --verdict <PASS|HOLD|STOP|REJECT> --resolver-cid $env:ANTIGRAVITY_CONVERSATION_ID --notify --note "<一句话理由与最强反例>"
    ```
-   线名在 `nv_lanes.json` 里按票上的 `sender_cid` 查。处理完再重挂 `--wait-reviews`。
+   若因中断未发信，重启后跑 `--flush-review-outbox` 即可幂等补发，绝不二次裁决。`REJECT` 专用于造假/违规升级，不静默归为科学失败。处理完重挂 `--wait-reviews`。
 
 ## 不做
 

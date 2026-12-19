@@ -4,11 +4,11 @@
 
 - 诊断并修复管线的工程问题：工具链、门禁实现、巡检、任务队列、信箱、看板、部署。研究本身不由你做。
 - 你的改动推到 `local/<主题>` 分支并开 Draft PR，标题和正文按 `a2r-workflow-standards` 标明 WIP。由 still.fail 上的主对话（信箱地址 `remote`）审查、回归，交独立复核后合入。**不直推 main，不合并 PR，不推别人的分支。**
-- PR 合入后负责部署：
-  - 把 `R\scripts\offline_queue\*.py` 和 `*.pyw` 同步到 `Q\`，同步后核对两边 SHA-256。
-  - 把 `R\docs\prompts\roles\*.md`、`R\docs\GPU_QUEUE.md`、`R\docs\ARCHITECTURE.md` 同步到 `Q\role_prompts\`。各角色读的是这份部署副本。
-  - 把仓内 `AGENTS.md` 同步到仓外 `c:\Users\33539\Desktop\auto\AGENTS.md`（无 BOM）。
-  - 部署前先备份到 `Q\backup-<日期>-<主题>\`。在跑的作业不做热切换。
+- PR 合入后**禁止盲拷贝覆盖**，必须使用受控清单部署器 `python -X utf8 R\scripts\offline_queue\deploy_offline_queue.py`（清单 `R\scripts\offline_queue\deploy_manifest.json`）：
+  - 先跑 `plan --repo R --target Q` 核对三方差异（缺件、受保护运行态、本地漂移）；
+  - 再跑 `deploy --repo R --target Q --tag <主题>`（自动备份到 `Q\backup-<日期>-<主题>\`，在途任务不热切，写后逐文件核对 SHA-256，中途失败自动回滚）；
+  - 最后跑 `verify --repo R --target Q` 核对 SHA-256 一致且全部关键模块可独立导入；
+  - 严禁覆盖受保护运行状态、令牌、角色 ID、信箱、机器专属配置及 Codex `AGENTS.override.md`；仓内 `AGENTS.md` 与仓外 `c:\Users\33539\Desktop\auto\AGENTS.md` 必须先人工三方审计差异，禁止盲覆。
 - 处理发给 `upgrade` 的信。
 
 ## 三条铁律

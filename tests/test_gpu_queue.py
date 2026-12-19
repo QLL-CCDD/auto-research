@@ -94,12 +94,13 @@ class GpuQueueTest(unittest.TestCase):
         self.submit(1)
         self.submit(2)
         self.assertEqual(self.q.main(["prio", "--id", "T0002", "--priority", "5"]), 0)
-        self.assertEqual(self.q.main(["move", "--id", "T0001", "--node", "qianlei-2"]), 0)
+        self.assertEqual(self.q.main(["move", "--id", "T0001", "--node", "4090-D"]), 0)
+        self.assertEqual(self.q.main(["move", "--id", "T0001", "--node", "qianlei-2"]), 2)
         self.assertEqual(self.q.main(["move", "--id", "T0001", "--node", "4090_youxian1"]), 2)
         self.assertEqual(self.q.main(["cancel", "--id", "T0002", "--why", "dup"]), 0)
         ts = {t["id"]: t for t in self.tasks()}
         self.assertEqual((ts["T0001"]["node_pref"], ts["T0002"]["status"], ts["T0002"]["priority"]),
-                         ("qianlei-2", "cancelled", 5))
+                         ("4090-D", "cancelled", 5))
         self.assertEqual(self.q.main(["retry", "--id", "T0002"]), 0)
         self.assertEqual(self.q.load()["tasks"][1]["status"], "pending")
 
@@ -135,13 +136,14 @@ class GpuQueueTest(unittest.TestCase):
 
     def test_needs_routing_and_probe_cap(self):
         cfg = self.q.config()
-        gm = {n: dict(ok=True, util=0, used=100, free=30000, active=[]) for n in ("4090-A", "qianlei-2")}
+        gm = {n: dict(ok=True, util=0, used=100, free=30000, active=[]) for n in ("4090-A", "4090-D", "qianlei-2")}
         with mock.patch.object(self.q, "_gpu_overview", return_value=gm):
             pool = self.q._Pool({"tasks": []}, cfg)
         t = dict(vram_mib=6000, share_ok=False, needs=["robosuite"])
         self.assertFalse(pool.ssh_ok("4090-A", t))      # no robosuite on lab 4090s
-        self.assertTrue(pool.ssh_ok("qianlei-2", t))
-        self.assertTrue(pool.ssh_ok("4090-A", dict(t, needs=["metaworld"])))
+        self.assertFalse(pool.ssh_ok("qianlei-2", t))   # AutoDL removed & banned
+        self.assertFalse(pool.ssh_ok("4090-A", dict(t, needs=["metaworld"])))  # isolated on 4090-A
+        self.assertTrue(pool.ssh_ok("4090-D", dict(t, needs=["metaworld"])))
         self.assertEqual(self.submit(1, "--needs", "robosuite", "--node", "4090-A"), 2)
         # Stage-0 formal versions per topic are capped; a third --task needs --override
         for n in (1, 2):

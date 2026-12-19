@@ -4,7 +4,7 @@
 
 ## 1. 投递矩阵、选题硬禁令与禁用基准
 - **顶会矩阵**：① **`ICML 2027`**（`01-14`/`01-22`）：同届 Position 硬配额 **1 篇**（`BENCH-01⊕04` [已止损](docs/audits/2026-12-15_bench04_closeout/README.md)，名额已释放，当前 0/1）；`W2-14` 已 `L0_FALSIFIED`，`W2-07` 转 `SALVAGE_TO_ROBOTICS`；② **`RSS 2027`** & **`IROS 2027`**（物理接触、闭环控制与机器人系统主力出口）。`G1–G41` 跨会强制；撤稿 `VLA-06/VLA-02/CA-01` 禁复燃；**禁引未证实 `FALS-31`**，负结果升 `FALS` 前必过 `G20` 排雷，**禁删生成 JSON 的 `.py` 源码（`G35`）**。
-- **选题口径（钱磊 2026-12-16）**：以稳定中稿为目的，不求颠覆；方向不设限，优先尚未解决、审稿人陌生但讲得通的缺口。**只设禁区**：VLA、BC/模仿/SFT 刷榜、action chunk、flow/diffusion 动作头及其换名变体；训/改 `3B+` 基模；无物理机制的噪声微调；已撤稿及墓碑里实质相同的切口（其余墓碑只作排序避坑，先查 `lessons`）。**先量余量再想方法**：墓碑多死于加模块打不过调好的原版、3–15 行平凡基线打平、基准无余量。实验中的新问题写进回执 `leads`，去重后另立新题。
+- **选题口径（钱磊 2026-12-16；2026-12-20 接入调研总原则）**：以稳定中稿为目的，不求颠覆；调研与筛题详遵 `offline-queue/role_prompts/IDEA_RESEARCH_PRINCIPLES.md`（六大来源、三层次防走窄与适度收口、阶段化审核、10 项 Idea 卡片与横向比较表、区分方法失败与问题失败）。**只设禁区**：VLA、BC/模仿/SFT 刷榜、action chunk、flow/diffusion 动作头及其换名变体；训/改 `3B+` 基模；无物理机制的噪声微调；已撤稿及墓碑里实质相同的切口（其余墓碑只作排序避坑，先查 `lessons`）。**先量余量再想方法**：墓碑多死于加模块打不过调好的原版、3–15 行平凡基线打平、基准无余量。实验中的新问题写进回执 `leads`，去重后另立新题。
 - **基准上下限（禁 `RoboDojo` `G22`）**：**下限禁手搓玩具 XML**；**默认自驱 `≤2` 套公开 3D 基准**（1主力+1跨套件：`ManiSkill3/RoboMimic/MetaWorld-MT50/LIBERO-10·Pro·Plus·CF/RLBench/RoboTwin/SimplerEnv/CALVIN`；**`>2` 套重装列为通关前报用户拍板可选项**）。
 
 ## 2. 全自动永动闭环、淘汰墓碑避坑与 Gate-0 3D 强基线探针
@@ -13,8 +13,8 @@
 3. **上卡前 10s 三项硬断言**：① `tier1_harness.assert_zero_t0_leakage(obs_by_regime, atol=1e-6)`（禁 $t=0$ 沉降/穿透/微偏移泄密）；② `tier1_harness.assert_arm_parity(arm_configs)`（严校 `action_dim/obs_dim/max_steps/action_limit/control_hz` 五键一致，**禁给基线锁轴/降频/设虚拟障碍** `G8`）；③ 预检由路由器在每次付费请求前自动跑 `audit_preflight --strict`（`0 ERROR` 且 `G5/G6/G8/G14/G34 WARN` 清零；同输入同文件当天只跑一次，证据一变自动重跑；交卡与写作时 `data_public` 的 `G38/G39` 也必须清零），执行代理无需另跑或自报。
 
 ## 3. 全池 GPU 无差别满载、三级可负担算力硬标尺与公平红线
-- **全池单卡与三级算力标尺**：`l40s-1`(48G `/workspace/auto_queue`，`gymnasium` 加 `PYTHONPATH=/root/gpufree-data/pydeps`)、`4090_first_use`(`qianlei-1`, 5090 32G)、`qianlei-2`(5090 32G)、`4090-A~E`(24G)、`5090-A`、`Colab Pro+` 空闲拉满（`l40s-1` `pending≥1` 速分流；优先 `VectorEnv`+大 Batch）。**单卡 `FP32` 标尺（禁DDP/玩具/百卡画饼）**：**Stage-0 `≤0.75 GPUh` → Tier-1 `2–6 GPUh` → 全篇 `12–36 GPUh`（封顶 `48 GPUh`，`10M–100M` 真视觉闭环；通关前多榜经批准可扩）**。
-- **禁区、余量合跑与登记**：禁碰 `4090_youxian1(50734)`、`4090_youxian2(50646)`、`westd:48571`、`featurize-3`（`B/E/5090-A` 关机免空探）；**用卡一律经 `docs/GPU_QUEUE.md` 任务队列**（`gpu_queue.py submit`，分发器选空卡并由 `run_remote_experiment.py` 登记 `client.py start|finish`），不自行 SSH 挑卡；有余量的卡上轻量任务可 `--share-ok` 合跑，严禁挤占致吞吐下降或 OOM，测墙钟/FPS 须独占（`4090-D` 由脚本加 `taskset -c 0-11,14-31`）。
+- **全池单卡与三级算力标尺**：`l40s-1`(48G `/workspace/auto_queue`，`gymnasium` 加 `PYTHONPATH=/root/gpufree-data/pydeps`)、`4090-A~E`(24G)、`5090-A`、`boden-4090d`、`Colab Pro+` 空闲拉满（AutoDL 全部节点已于 2026-12-20 停用删除；`l40s-1` `pending≥1` 速分流；优先 `VectorEnv`+大 Batch）。**单卡 `FP32` 标尺（禁DDP/玩具/百卡画饼）**：**Stage-0 `≤0.75 GPUh` → Tier-1 `2–6 GPUh` → 全篇 `12–36 GPUh`（封顶 `48 GPUh`，`10M–100M` 真视觉闭环；通关前多榜经批准可扩）**。
+- **禁区、余量合跑与登记**：禁碰已停用 AutoDL（`4090_first_use`、`qianlei-2`、`4090_youxian1/2`、`westd:48571`）与 `featurize-3`（`B/E/5090-A` 关机免空探）；**用卡一律经 `docs/GPU_QUEUE.md` 任务队列**（`offline-queue\gpu_queue.py submit`，分发器选空卡并由 `run_remote_experiment.py` 登记 `client.py start|finish`），不自行 SSH 挑卡；有余量的卡上轻量任务可 `--share-ok` 合跑，严禁挤占致吞吐下降或 OOM，测墙钟/FPS 须独占（`4090-D` 由脚本加 `taskset -c 0-11,14-31`）。
 - **数值与同卡（`G12`）**：严格 `torch.float32`（`allow_tf32=False`，禁 bf16/fp16）；**同实验全对比臂必在同一物理 GPU 跑完**（禁跨卡混拼延迟或轨迹）；Python 原子写**无 BOM UTF-8** JSON（禁 PowerShell `>`）。
 
 ## 4. 双路去壳查重、赛道 `Veto-1` 基线、反暴涨排雷与冷水披露（G4–G40）
@@ -25,7 +25,7 @@
 - **Tier-2、L3 返工、初审或总控 PASS 均不触发写稿、论文出图、编译、全文盲审或封版。获对应任务授权后先读全并执行 `docs/PAPER_WRITING_AND_SEALING_GUIDE.md`。**
 
 ## 5. 六把省 Token 与多代理安全快刀（全对话硬禁令）
-1. **刀 ① 禁盲轮询 `schedule` + 紧凑巡检 + 原子发号**：执行线**禁挂周期 `schedule`**（仅仓库总管留唯一 30m `--full-patrol --compact`，`>600KB` 换薄窗）；统一调仓库内 `python scripts\offline_queue\wait_job_done.py`：入队 `--alloc-l40s-slot <slug>`；秒查 `--l40s-status`（75s 缓存，`WaitMsBeforeAsync: 10000`）；监听 `--l40s-job` / `--ssh-host` / `--colab-wait`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`）。
+1. **刀 ① 禁盲轮询 `schedule` + 紧凑巡检 + 受控部署入口**：执行线**禁挂周期 `schedule`**（仅仓库总管留唯一 30m `--full-patrol --compact`，超安全交接点换窗）；统一调已部署的 `C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py`（由 `deploy_offline_queue.py` 按清单同步与 SHA-256 校验，禁盲拷贝旧仓覆盖）：秒查 `--l40s-status`（75s 缓存，`WaitMsBeforeAsync: 10000`）；方向线只挂一个 `offline-queue\gpu_queue.py wait --lane <线名>`（无任务时挂 `ar_mail.py wait`，`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`）。
 2. **刀 ② 单命令上卡收果 + `WaitMsBeforeAsync=10000` + 备胎重叠**：`≤10s` 短命令必设 `WaitMsBeforeAsync: 10000`；远端 `>10s` 命令 `nohup <cmd> > <log> 2>&1 & echo PID=$!` 脱钩（未完**禁轮询 `manage_task(status)`**）；等 `>25m` 作业时用 0-GPU 备妥下一题查重+Stage-0a。
 3. **刀 ③ 四表 CLI + 墓碑查询 + Git 安全**：建实验目录当天必跑 `ledger_cli.py register`（查活题 `status --active`、**查死题墓碑 `lessons`**、解封 `update --unseal`、止损 `stop`，保 `unregistered_dirs=0`）；**禁直读/手改 120KB 四大台账**；共享树查态用 `git status -uno`，**禁 `git add -A / git stash / git reset --hard / git checkout -- .`**，仅 `git add -- <files>`。
 4. **刀 ④ 禁重写/禁整读大源码 + 3D 探针底座**：已存 `>5 KB` 文件**禁 `write_file(Overwrite=true)`，必用 `edit_file`**；查函数签名与 Schema 跑 `tier1_harness.py --api`（**禁 `read_file` 整读 `>30KB` 工具源码**）；`>15 KB` 实验必 `import tier1_harness`；读 `>15 KB` JSON 用 `--summarize <path>`。

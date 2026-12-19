@@ -10,7 +10,7 @@
 
 ## 硬规矩
 
-1. 全程简体中文，引用文件附 `file:///` 链接。Antigravity 的规则是仓外 `C:\Users\33539\Desktop\auto\AGENTS.md`，已在你的系统提示里，**不要再 read_file 它**。先读 `Q\role_prompts\ARCHITECTURE.md` 的「现行部署」一节和 `Q\role_prompts\RESEARCH_NORMS.md`（调研与实验规范）。`C:\Users\33539\Desktop\auto\AGENTS.override.md` 是 GPT/Codex 的规则，由 Codex 维护，Antigravity 不读也不改。
+1. 全程简体中文，引用文件附 `file:///` 链接。Antigravity 的规则是仓外 `C:\Users\33539\Desktop\auto\AGENTS.md`，已在你的系统提示里，**不要再 read_file 它**。先读 `Q\role_prompts\ARCHITECTURE.md` 的「现行部署」一节、`Q\role_prompts\RESEARCH_NORMS.md`（调研与实验规范），以及 `Q\role_prompts\IDEA_RESEARCH_PRINCIPLES.md`（Idea 调研与筛选总原则，选题/方向线/审查必读）。`C:\Users\33539\Desktop\auto\AGENTS.override.md` 是 GPT/Codex 的规则，由 Codex 维护，Antigravity 不读也不改。
 2. 改状态的命令，都在先设了 `$env:AUTO_RESEARCH_MODE='explore'` 的同一条命令里运行。包括：`--enroll-lane`、`--retire-lane`、`--bind-role`、`--enqueue-review`、`--resolve-review`、`ledger_cli register/update/stop`、`gpu_queue submit/prio/cancel/move/retry`、`ar_mail send/ack`。
 3. 用卡只走任务队列（`Q\role_prompts\GPU_QUEUE.md`），不要自己挑卡、自己 SSH 起作业。
 4. 只有仓库管理可以挂周期 `schedule`。其他角色的等待一律用零 token 的后台命令：`run_command` 设 `WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`，命令结束就会唤醒本对话。不要盲目轮询 `manage_task status`。
@@ -38,6 +38,8 @@
 - 积压多封时，处理完一封就当回合回复一封，不攒批。
 - `send_message` 只在确认对方在线时作补充，不能作为唯一渠道：对方窗口没加载时，信会躺在 `undelivered` 里。
 
-## 换窗
+## 换窗（P1-06 / P2-02，防自指与双写）
 
-对话记录超过约 600 KB（巡检会报 `HUB_ROTATION_RECOMMENDED`，也可以自己留意），先把职责、绑定、在途任务和证据路径写成交接文件 `Q\handover-<角色或线名>-<日期>.md`，再发信给 `idea-manager`（审查窗口和仓库管理发给 `monitor`，同时报钱磊）申请开新窗。新窗用 `--replace <旧ID>` 接手登记。旧窗只做收尾，不再接新活。
+- **预警信号与安全交接点**：Antigravity 对话以 transcript 体积约 **600 KB** 为换窗预警（巡检会报 `HUB_ROTATION_RECOMMENDED`），不在任务执行半途强切，等当前原子动作落盘后进入安全交接点。
+- **标准六步交接流程**：① 停止接新单 → ② 对账未消费终态与待发回执 → ③ 写短交接文件 `Q\handover-<角色或线名>-<日期>.md`（≤3 KB，只保留：**活跃任务键、当前证据版本、未决票据、在途作业、下一步动作、禁止重做项**）→ ④ 旧窗交权停止 → ⑤ 新窗以 `--replace <旧ID>` 条件接管绑定（同运行时和跨运行时均必须 `--replace`，防双写）→ ⑥ 新窗读回绑定与交接文件后恢复一次等待。
+- **禁止自指申请**：方向线和审查窗口换窗发信给 `idea-manager`（同时报钱磊）；**`idea 总管` 与 `仓库管理` 自身换窗直接报钱磊（或由已获授权的非本人协调方代开），绝不向自己发申请**。旧窗交权后不再接新活。

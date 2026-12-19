@@ -634,7 +634,14 @@ def manuscript_dirs(idir: Path) -> list[Path]:
     return sorted(set(out))
 
 
-def audit_dir(idir: Path, strict: bool) -> Report:
+def audit_dir(idir: Path, strict: bool, stage: str = "confirm") -> Report:
+    """Audit one experiment directory.
+
+    stage:
+      - 'probe': first Stage-0 probe before results exist; ONLY a missing audit_manifest.json
+        (G24) is permitted here. All other strict checks (G5/G6/G8/G14/G20/G34, code, novelty) stay enforced.
+      - 'tier1' / 'confirm': full strict check including mandatory audit_manifest.json.
+    """
     r = Report(rel(idir))
     mdirs = manuscript_dirs(idir)
     for md in mdirs:
@@ -643,7 +650,11 @@ def audit_dir(idir: Path, strict: bool) -> Report:
     check_shell_wrappers(idir, r)
     check_public_data_provenance(idir, r, strict=bool(mdirs))
     check_results(idir, r, [md / "main.tex" for md in mdirs if (md / "main.tex").exists()])
-    check_manifest(idir, r, required=strict or bool(mdirs))
+    manifest_required = (strict or bool(mdirs)) and not (stage == "probe" and not (idir / "audit_manifest.json").exists())
+    check_manifest(idir, r, required=manifest_required)
+    if stage == "probe" and not (idir / "audit_manifest.json").exists():
+        # Suppress the G24 missing-manifest warning on first probe only; keep all other G24 errors if manifest exists.
+        r.warns = [w for w in r.warns if not (w.startswith("[G24] ") and "has no audit_manifest.json" in w)]
     check_novelty(
         idir,
         r,
@@ -683,13 +694,15 @@ def main() -> int:
     ap.add_argument("dirs", nargs="*")
     ap.add_argument("--active", action="store_true", help="audit every active idea dir from the ledger")
     ap.add_argument("--strict", action="store_true", help="missing manifest/novelty log is an ERROR even without a manuscript")
+    ap.add_argument("--stage", choices=("probe", "tier1", "confirm"), default="confirm",
+                    help="stage-aware preflight: probe permits missing audit_manifest.json before first results exist")
     ap.add_argument("--json", help="write machine-readable report")
     a = ap.parse_args()
     targets = [Path(x).resolve() for x in a.dirs] + (active_dirs() if a.active else [])
     if not targets:
         ap.print_help()
         return 2
-    reports = [audit_dir(t, a.strict) for t in targets]
+    reports = [audit_dir(t, a.strict, stage=a.stage) for t in targets]
     n_err = 0
     for r in reports:
         print(f"\n=== {r.target}: {len(r.errors)} ERROR / {len(r.warns)} WARN")

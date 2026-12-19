@@ -1,76 +1,65 @@
-# Antigravity → GPT 委托协议（GPT_BRIDGE）
+# Antigravity → GPT 委托协议（GPT_BRIDGE · 2026-12-20 加固版）
 
-钱磊 2026-12-18：选题、立项、初步实验和初步自查都在 Antigravity 方向调研子对话里做。推进实验后交审查窗口检查；没问题、有了雏形，再交给 GPT 复核、做实验验证或帮忙跑分支。GPT 的意见回传给方向线和审查窗口，方向线据此自动修改实验，继续推进，或判断是否终止。GPT 不找 idea。
+选题、立项、初步实验和初步自查都在 Antigravity 方向调研子对话里做。推进实验后交审查窗口检查；有了雏形，再通过结构化权限合同委托 GPT 复核、分析、复现或跑分支。GPT 不找 idea，不替审稿窗口结单，不直接改台账等级。
 
-两边只通过仓库文件、`ar_mail` 信箱（地址 `gpt`）和仓库管理的巡检交流。规则分开加载：Antigravity 的工作区规则是仓外 `C:\Users\33539\Desktop\auto\AGENTS.md`；Codex 在同一目录优先读自己的 `AGENTS.override.md`，不读 `AGENTS.md`。`AGENTS.override.md` 由 Codex 自己维护，Antigravity 不改。
+两边只通过仓库文件、`ar_mail` 信箱（地址 `gpt`）和仓库管理巡检交流。规则严格分离：Antigravity 读仓外 `C:\Users\33539\Desktop\auto\AGENTS.md`；Codex 读自己的 `AGENTS.override.md`（由 Codex 维护，Antigravity 不读不改）。
 
-## 什么时候委托
+---
 
-| 时机 | 委托方 | kind | 目的 |
-|---|---|---|---|
-| 初审 PASS 后、Tier-2 之前 | 方向线 | `cross_check` | 独立复核确认前证据：查最强反例、复算关键数值、找有没有漏掉的平凡基线 |
-| Tier-2 跑完、送总控之前或之后 | 方向线或总控 | `validate` | 在另一张卡或另一套种子上复现主结果 |
-| 有几个改法要并行试 | 方向线 | `branch_run` | 每个分支一份委托，GPT 在独立分支上实现并入队跑 |
-| 结果看不懂，或卡在瓶颈 | 方向线 | `analyze` | 分析原始数据，给出改进方向，必须附证据 |
+## 一、四类委托的最小权限合同（由宿主代码级强制执行）
 
-委托不是门禁：初审和总控照常结单，GPT 的回执作为附加证据交给审查窗口参考。
+| kind | 允许时机与必填输入 | 最小权限与宿主强制约束 |
+|---|---|---|
+| `cross_check` | 初审 PASS 后、Tier-2 确认前；需冻结证据与反例问题 | **只读（`--sandbox read-only`，禁联网）**、`budget_gpuh: 0`；禁执行者自审；由宿主核验后代写 `reply.json`/`reply.md` |
+| `analyze` | 已有结果或卡瓶颈；需版本、数据路径与待判别问题 | **只读（`--sandbox read-only`，禁联网）**、`budget_gpuh: 0`；只输出分析与可证伪建议（附最小验证与停止条件），不执行建议 |
+| `validate` | 明确交接的复现；必填 `stage: probe\|confirm`（`confirm` 须独立初审 PASS 凭据）与比较口径 | `budget_gpuh > 0`；**禁改留出切分或种子**（除非授权计划显式含 `seed_override_authorized`）；整组对比同卡（G12） |
+| `branch_run` | 并行试改法；每分支独立请求，必填 `isolated_workdir` 或 `branch`（如 `gpt/<topic>-<short>`）与共享预算上限 `shared_budget_cap` | 实现权限（`allow_write`）与上卡权限（`allow_gpu`）分离；仅写隔离区，禁改原 `results/` 或推 `main`；同题多分支累计预算受硬上限约束 |
 
-## 委托（方向线写）
+未满足权限合同的请求（路径越界/`..` 逃逸、跨题路径、发件身份不符、过期 `due`、零预算请求上卡、未授权改种子、分支累计超限、自审、同请求键不同证据摘要），宿主**零实派**直接生成 `BLOCKED` 回执并列明缺项。
 
-1. 在实验目录下建 `gpt/<请求号>/request.md`（不超过 4 KB），请求号如 `NV12-03-cc1`。开头写清以下字段：
+---
 
-   ```markdown
-   ---
-   id: NV12-03-cc1
-   kind: cross_check | validate | branch_run | analyze
-   topic: NV12-03
-   from: NV12            # 回执寄回的地址（线名或 auditor/controller）
-   evidence: [experiments/nv12_03_x/review/<版本>/evidence.json, experiments/nv12_03_x/results/stage0_probe.json]
-   budget_gpuh: 1.0       # 上限；0 表示只读分析
-   allowed: [读源码与结果, 复算, gpu_queue 入队 <=N 个任务, 新建分支 gpt/NV12-03-*]
-   forbidden: [改台账, 结审稿票, 改原实验目录的 results/, 推 main]
-   deliverables: [reply.md 结论与证据, reply.json]
-   due: 2026-12-19 12:00
-   ---
-   要回答的问题（逐条，可证伪）……
-   ```
+## 二、委托写法（方向线写）
 
-2. 发信：
-   ```powershell
-   $env:AUTO_RESEARCH_MODE='explore'
-   python -X utf8 Q\ar_mail.py send --from <线名> --to gpt --subject "[GPT委托][cross_check] NV12-03 <一句话>" --ref experiments/nv12_03_x/gpt/NV12-03-cc1/request.md
-   ```
+在实验目录下建 `gpt/<请求号>/request.md`（≤4 KB），使用严格 front-matter（保留路径中的 `#行号` / `#键` 定位）：
 
-3. 方向线不空等：继续做别的题。回执会寄到线名信箱，`gpu_queue.py wait --lane <线名>` 收到信会唤醒对话。
-
-## 回执（GPT 写）
-
-在同一目录写 `reply.md`（结论在前、证据路径在后）和 `reply.json`：
-
-```json
-{"id": "NV12-03-cc1", "kind": "cross_check", "verdict": "OK | ISSUES | BLOCKED | DONE",
- "summary": "一句话结论", "findings": [{"claim": "...", "evidence": "路径#行或键", "severity": "fatal|major|minor"}],
- "next": ["建议的下一步（可证伪）"], "artifacts": ["新结果或分支名"], "gpuh": 0.4}
+```markdown
+---
+id: NV12-03-cc1
+kind: cross_check
+topic: NV12-03
+from: NV12
+evidence: ["experiments/nv12_03_x/review/<版本>/evidence.json", "experiments/nv12_03_x/results/stage0_probe.json#probe_receipt"]
+budget_gpuh: 0
+due: 2026-12-21 12:00
+---
+1. 核对 Oracle 种子与留出集是否严格互斥。
+2. 指出最强替代解释或遗漏的平凡基线。
 ```
 
-然后 `ar_mail send --from gpt --to <from> --subject "[GPT回执][<kind>] <topic> <verdict>" --ref <reply.md>`，并 ack 委托信。
+发信后不空等（继续推进别的工作）：
+```powershell
+$env:AUTO_RESEARCH_MODE='explore'
+python -X utf8 Q\ar_mail.py send --from <线名> --to gpt --subject "[GPT委托][cross_check] NV12-03 <一句话>" --ref experiments/nv12_03_x/gpt/NV12-03-cc1/request.md
+```
 
-## 方向线收到回执后
+---
 
-- `OK` / `DONE`：把 `reply.json` 路径写进下一版证据包（`make_evidence.py build` 的 `topic` 或说明里），继续推进。
-- `ISSUES`：逐条处理 `findings`，属于数据问题的修实验，属于主张过宽的收窄主张。处理完换新证据版本，必要时重送初审。出现 `fatal` 且无法修复时，按门禁止损。
-- `BLOCKED`：看原因。环境或资源问题交仓库管理；委托写得不清楚就改写后重发。
-- 是否终止由方向线根据证据判断，结论记入交卡摘要并发给 `idea-manager`。
+## 三、回执与唯一发信约定（消除双重回信与旧回执）
 
-## 仓库管理
+- **GPT 只交产物，禁止自己调 `ar_mail send` 或 `ar_mail ack`**，由宿主唯一验收集成、发回执信并 ack 委托信。
+- **隔离 `attempt` 目录**：每次执行分配唯一 `attempt_id`，宿主只验收本轮隔离产物（只读类从最终输出 JSON 经宿主代写；可写类写入 `<请求目录>/attempts/<attempt_id>/reply.json` 与 `reply.md`），且要求 `rc == 0`、`id/kind/attempt_id/evidence_digest` 全部一致后才原子晋升到 `<请求目录>/reply.json`，彻底杜绝吃旧回执或把异常退出当成功。
+- **结果卡决策四元字段（P2-03）**：`summary` 与 `next` 直接指向行动——「能支持什么｜最强反例｜下一项及成本｜两种结果各怎么做」；若两种结果不改变行动则删去补测建议。
+- **超时与重启防重派**：发生超时或宿主重启时，先查 `gpu_tasks.json` 是否仍有该请求在跑或待跑作业；若有则置 `reconcile_needed` 挂起对账，绝不盲重派。失败兜底成本显式标 `"gpuh": null, "gpuh_status": "unknown"`，不写 `0.0` 掩盖未知消耗。
+- **迟到重大反证**：若 `findings` 含 `severity: "fatal"`，宿主在回执标 `[LATE_FATAL_REAUDIT]` 并抄送 `auditor` 与 `monitor` 触发对应版本重审；原收件线已退役时自动转交 `monitor`。
 
-- 巡检第 [8] 段多一行 `GPTB | host=up/DOWN running=…`。信箱里有委托、但宿主心跳超过 5 分钟时，报 `GPTB_HOST_DOWN`。
-- GPT 入队的任务在队列里显示为 `lane=gpt`，和其他任务一样排队、调序。
+---
 
-## GPT 委托宿主（Antigravity 侧部署）
+## 四、配置、心跳与状态分离（宿主运维）
 
-Codex 对话不能被后台进程唤醒，Codex 自己的规则也不允许它另开监听。所以由 Antigravity 侧负责「把委托交到 GPT 手上」这一步：
-- `offline-queue\gpt_bridge_host.py` 由计划任务 `AutoResearch-GPT-Bridge` 每分钟跑一轮（`gptb_tick.pyw`）。信箱里没有 `[GPT委托]` 信时不做任何事，零 token。
-- 每份委托起一次 `codex exec`：工作目录为仓外 `auto`，这样 Codex 加载的是它自己的 `AGENTS.override.md`；沙箱为 `workspace-write`，可联网；模型取 `offline-queue\gpt_bridge.json`，默认 gpt-6.3-astra high。
-- 宿主核对 `reply.json` 后，代发回执信并 ack 委托信。失败重试 1 次；第二次仍失败就写一份 `BLOCKED` 回执寄回。
-- 停用：`Disable-ScheduledTask AutoResearch-GPT-Bridge`，或在 `gpt_bridge.json` 中写 `{"enabled": false}`。不是 `[GPT委托]` 的信留在信箱里，给 GPT 桌面对话或钱磊处理。
+`offline-queue\gpt_bridge_host.py` 由计划任务 `AutoResearch-GPT-Bridge` 每分钟跑一轮（`gptb_tick.pyw`），无 `[GPT委托]` 时零 token：
+
+- **配置文件（只读，永不被宿主覆写）**：`offline-queue\gpt_bridge_config.json`（可选字段：`enabled`, `codex`, `model`, `effort`, `timeout_s`, `max_parallel`, `max_attempts`, `topic_branch_budget_cap_gpuh`）。配置损坏或 `enabled` 非布尔时宿主立即停止新增派发并在巡检报 `CONFIG_ERROR`。
+- **心跳文件（宿主专写）**：`offline-queue\gpt_bridge_heartbeat.json`。
+- **状态文件**：`offline-queue\gpt_bridge_state.json`（按业务请求键 `by_request_key` + `evidence_digest` 去重）。
+- **停用**：`Disable-ScheduledTask AutoResearch-GPT-Bridge`，或在 `gpt_bridge_config.json` 中写 `{"enabled": false}`。

@@ -22,18 +22,18 @@
    - 冷水四问能不能回答。
    - headline 能否和 `audit_manifest.json` 对上。
    - 最强近邻和 Veto-1 对照是否同预算、同调优。
+   - 复核论文成文完整性：确认三层次（科学问题/核心机制/推广验证）闭环、主张与证据完全一致（无过度包装）、结果卡含四元决策行（能支持什么｜最强反例｜下一项及成本｜两分支行动）；仅当成熟度 P4/P5 且通过 `staged_review_gate.py` 门控（CI 下界 > 0 且 ≥ minimum、≥2h 间隔、每次至多 1 项）时才考虑完整模拟 AI 审稿。
 3. 结论四选一：`PASS` / `HOLD` / `STOP` / `REJECT`。**PASS 之前**，先在该票证据目录写 `checks.json`（无 BOM UTF-8，用 Python 原子写）：
    ```json
    {"evidence_version": "<票上的完整版本>", "reviewer": "<你的会话ID>", "independent": true, "fair": true, "replayed": true, "novel": true, "holdout": true, "objection": "<最强反对意见>", "report": "<一段结论：缺口、效果、最可能被拒的一条>"}
    ```
    五项里任何一项不能确认为 true，就不能 PASS。
-4. 结单并当回合回执：
+4. 结单并当回合持久化回执（带 `--resolver-cid` 锁内核验身份、非自签与 `checks.json` 一致性，带 `--notify` 经 `review_outbox.json` 幂等发信；再用 `make_evidence.py decide` 产出统一结果卡结论，`write_authorized` 恒为 `false`）：
    ```powershell
    $env:AUTO_RESEARCH_MODE='explore'
-   python -X utf8 Q\wait_job_done.py --resolve-review <题号> --role controller --evidence-version <完整版本> --verdict <PASS|HOLD|STOP|REJECT> --note "<一句话>"
-   python -X utf8 Q\ar_mail.py send --from controller --to <该票所属线名> --subject "总控 <题号> <裁决>" --body "<结论与依据>" --ref "<证据目录>"
+   python -X utf8 Q\wait_job_done.py --resolve-review <题号> --role controller --evidence-version <完整版本> --verdict <PASS|HOLD|STOP|REJECT> --resolver-cid $env:ANTIGRAVITY_CONVERSATION_ID --notify --note "<一句话结论>"
    ```
-   PASS 的题同时抄送 `idea-manager`。处理完重挂 `--wait-reviews`。
+   PASS 的题同时抄送 `idea-manager`（附决策四元行）。`REJECT` 专用于违规升级，绝不静默归为科学失败。处理完重挂 `--wait-reviews`。
 
 ## 不做
 

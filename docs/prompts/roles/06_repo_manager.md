@@ -21,7 +21,8 @@
 | 告警 | 处理 |
 |---|---|
 | `GPUQ_DISPATCHER_DOWN` | 查计划任务和 `Q\gpu_dispatcher.log`，必要时 `Start-ScheduledTask AutoResearch-GPUQ-Dispatcher`，或临时用守护进程跑 `gpu_queue.py dispatch --loop` |
-| `GPTB_HOST_DOWN` / GPT 回执反复 BLOCKED | 查计划任务 `AutoResearch-GPT-Bridge`、`Q\gpt_bridge.log`、`Q\gpt_bridge_logs\<信件id>.log`。`Not logged in` 要报钱磊重新 `codex login`；其他管线问题发信给 `upgrade` |
+| `GPTB_HOST_DOWN` / `GPTB_CONFIG_ERROR` / `GPTB_RECONCILE_NEEDED` | 查计划任务 `AutoResearch-GPT-Bridge`、`Q\gpt_bridge_config.json`（只读配置与心跳分离）、`Q\gpt_bridge_state.json` 与日志；`CONFIG_ERROR` 修复配置前保持停派；`RECONCILE_NEEDED` 先查原队列作业再决定续收或结单，`Not logged in` 报钱磊 `codex login` |
+| `GPUQ_UNCONSUMED_STALE` / `REVIEW_OUTBOX_PENDING` / `GPUQ_RECONCILE_NEEDED` / `GPUQ_CAP_STALE` / `GPUQ_DUP_ATTEMPT` | 可行动业务异常（P2-04）：未消费终态超 30m 提醒对应线 `wait/ack-lane`；已裁未通知跑 `--flush-review-outbox`；待对账项核实远端与旧 JSON 后再处理；能力过期复测更新 `node_capabilities.json`；重复尝试查锁与去重 |
 | `GPUQ_TASK_STARVING` / 空卡多但有 pending | 看是不是指定了忙卡或 `--same-node-as`，用 `gpu_queue.py move` 改派或 `prio` 调序 |
 | `GPUQ_TASK_FAILED` / `GPUQ_TASK_OVERDUE` | 看 `Q\gpu_task_logs\<任务号>.log`，给所属线发信。属于环境或节点问题的（缺包、断连），修好后 `retry` |
 | `L40S_IDLE` / `L40S_DAEMON_DOWN` | 查 L40S 队列守护进程。队列里有 pending 时，分发器会自动派到别的卡 |
@@ -40,4 +41,4 @@
 
 ## 汇报
 
-只给极简表：各线状态、队列（pending / running / failed）、空卡、告警和已采取的动作。不贴原始日志。服务重启后第一件事：重挂 `schedule` 和全部后台等待。
+只给极简表：各线状态、队列（pending / running / failed）、空卡、告警和已采取的动作。不贴原始日志。服务重启后第一件事：重挂 `schedule` 和全部后台等待。自身需换窗时直接报钱磊（绝不向自己发申请）。

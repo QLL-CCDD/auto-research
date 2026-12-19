@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dynamic idle GPU finder across all authorized SSH hosts (excluding 4090_youxian1/2 & 48571)."""
+"""Dynamic idle GPU finder across all authorized lab SSH hosts (AutoDL removed 2026-12-20)."""
 from __future__ import annotations
 
 import concurrent.futures
@@ -7,10 +7,8 @@ import json
 import os
 import subprocess
 
-# Authorized candidate pool with verified Python environments (NEVER touch 4090_youxian1/2 or 48571)
+# Authorized candidate pool with verified Python environments (AutoDL instances removed 2026-12-20)
 CANDIDATES = [
-    ("4090_first_use", "/root/miniconda3/bin/python", "PYTHONPATH=/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/ar_mw_pydeps"),
-    ("qianlei-2", "/root/miniconda3/bin/python", "PYTHONPATH=/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/nv9_pydeps:/root/nv4_pydeps_sg:/root/autodl-tmp/ar_mw_pydeps"),
     ("4090-C", "/home/zhaobo/a2r-environments/envs/train-3de9461f2664/bin/python", "PYTHONPATH=/home/zhaobo/nv3_work/pydeps:/home/zhaobo/flipcup-progress-20261105/pydeps"),
     ("4090-D", "/home/zhaobo/a2r-e10/py311/bin/python", "PYTHONPATH=/home/zhaobo/wave_mt50_sota/pydeps:/home/zhaobo/nv4_pydeps_sg taskset -c 0-11,14-31"),
     ("4090-A", "/home/zhaobo/a2r-e10/py311/bin/python", "PYTHONPATH=/home/zhaobo/wave_mt50_sota/pydeps"),

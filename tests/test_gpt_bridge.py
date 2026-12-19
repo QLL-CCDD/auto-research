@@ -1,4 +1,4 @@
-"""GPT bridge host: [GPT委托] mail -> one codex exec -> checked reply.json -> reply mail (2026-12-18)."""
+"""Isolated regression tests for GPT bridge host: P0-07, P0-08 (4 kinds pos/neg), P0-09."""
 from __future__ import annotations
 
 import importlib
@@ -10,78 +10,275 @@ import tempfile
 import unittest
 from unittest import mock
 
-OQ = Path(__file__).resolve().parents[1] / "scripts" / "offline_queue"
+REPO = Path(__file__).resolve().parents[1]
+OQ = REPO / "scripts" / "offline_queue"
 sys.path.insert(0, str(OQ))
 
-REQ = """---
-id: NV12-03-cc1
-kind: cross_check
-topic: NV12-03
-from: auditor
-budget_gpuh: 0
----
-复核 Stage-0a 的 Oracle 是否可信。
-"""
+
+def _write_req(path: Path, front: dict, body: str = "请核查并按协议返回 JSON。") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = ["---"]
+    for k, v in front.items():
+        if isinstance(v, list):
+            lines.append(f"{k}: {json.dumps(v, ensure_ascii=False)}")
+        elif isinstance(v, bool):
+            lines.append(f"{k}: {'true' if v else 'false'}")
+        else:
+            lines.append(f"{k}: {v}")
+    lines.append("---")
+    lines.append(body)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
 
 
-class GptBridgeTest(unittest.TestCase):
+class GptBridgeHardenedTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.q = Path(self.tmp.name, "q")
-        self.q.mkdir()
+        self.root = Path(self.tmp.name)
+        self.q = self.root / "q"
+        self.repo = self.root / "repo"
+        self.q.mkdir(parents=True)
+        (self.repo / "experiments" / "nv12_03_demo" / "results").mkdir(parents=True)
+        (self.repo / "experiments" / "nv12_03_demo" / "results" / "stage0.json").write_text('{"sr": 0.6}', encoding="utf-8")
+        assert "offline-queue" not in str(self.q).lower()
         self.env = mock.patch.dict(os.environ, {"AUTO_RESEARCH_QUEUE_DIR": str(self.q), "AUTO_RESEARCH_MODE": "explore"})
         self.env.start()
         import ar_mail
         import gpt_bridge_host
         self.mail = importlib.reload(ar_mail)
         self.gb = importlib.reload(gpt_bridge_host)
-        self.req = Path(self.tmp.name, "exp", "gpt", "NV12-03-cc1", "request.md")
-        self.req.parent.mkdir(parents=True)
-        self.req.write_text(REQ, encoding="utf-8")
-        self.mail.send("NV12", "gpt", "[GPT委托][cross_check] NV12-03 复核", refs=[str(self.req)], push=False, qdir=self.q)
-        self.mail.send("NV12", "gpt", "随便问问", push=False, qdir=self.q)  # not a request: left alone
+        # Point repo/workdir in isolated config
+        (self.q / self.gb.CONFIG_FILE).write_text(json.dumps({
+            "enabled": True,
+            "model": "custom-astra-test",
+            "effort": "medium",
+            "repo": str(self.repo),
+            "workdir": str(self.root),
+            "max_parallel": 2,
+            "max_attempts": 2,
+            "topic_branch_budget_cap_gpuh": 3.0,
+        }, indent=2), encoding="utf-8")
+        # Enroll active lane NV12
+        (self.q / "nv_lanes.json").write_text(json.dumps({
+            "lanes": [{"name": "NV12", "tag": "nv12", "cid": "lane12", "track": "demo", "active": True}]
+        }), encoding="utf-8")
 
     def tearDown(self):
         self.env.stop()
         self.tmp.cleanup()
 
-    def run_tick(self, write_reply):
-        def fake_run(argv, **kw):
-            self.assertIn("--add-dir", argv)
-            self.assertIn("NV12-03-cc1", kw["input"].decode("utf-8"))
-            if write_reply:
-                (self.req.parent / "reply.json").write_text(json.dumps(
-                    {"id": "NV12-03-cc1", "kind": "cross_check", "verdict": "ISSUES", "summary": "Oracle 种子与留出重叠"}),
-                    encoding="utf-8")
-                (self.req.parent / "reply.md").write_text("# ISSUES\n", encoding="utf-8")
-            return mock.Mock(returncode=0)
-
-        def spawn(mid):  # run the worker in-process instead of a detached process
+    def _run_tick_with_fake(self, fake_run):
+        def spawn(mid):
             with mock.patch.object(self.gb.subprocess, "run", side_effect=fake_run), \
-                    mock.patch.object(self.gb, "resolve_codex", return_value="codex.exe"):
+                 mock.patch.object(self.gb, "resolve_codex", return_value="codex.exe"):
                 self.gb.main(["run", "--mail", mid])
             return 4242
         return self.gb.tick(spawn=spawn)
 
-    def test_reply_is_checked_and_mailed_back(self):
-        ev = self.run_tick(write_reply=True)
-        self.assertTrue(any(e.startswith("STARTED") for e in ev))
-        back = self.mail.inbox("auditor", qdir=self.q)
-        self.assertEqual(len(back), 1)
-        self.assertIn("ISSUES", back[0]["subject"])
-        left = self.mail.inbox("gpt", qdir=self.q)
-        self.assertEqual([m["subject"] for m in left], ["随便问问"])  # request acked, other mail kept
-        self.assertEqual(self.gb.tick(spawn=lambda mid: self.fail("no second run")), [])  # idempotent
+    # ---------------- P0-07 ----------------
+    def test_p007_config_preserved_disabled_and_corrupt(self):
+        cfg_p = self.q / self.gb.CONFIG_FILE
+        before_bytes = cfg_p.read_bytes()
+        # Two consecutive ticks must leave config byte-identical and write heartbeat separately
+        self.gb.tick(spawn=lambda mid: self.fail("no jobs"))
+        self.gb.tick(spawn=lambda mid: self.fail("no jobs"))
+        self.assertEqual(cfg_p.read_bytes(), before_bytes)
+        self.assertTrue((self.q / self.gb.HEARTBEAT_FILE).is_file())
+        self.assertIn("up(", self.gb.status_line())
 
-    def test_no_reply_twice_becomes_blocked(self):
-        self.run_tick(write_reply=False)
-        self.assertEqual(self.mail.inbox("auditor", qdir=self.q), [])  # first failure: retry later
-        self.gb._mutate(lambda st: [j.update(not_before=0) for j in st["jobs"].values()])
-        self.run_tick(write_reply=False)
-        back = self.mail.inbox("auditor", qdir=self.q)
-        self.assertEqual(len(back), 1)
-        self.assertIn("BLOCKED", back[0]["subject"])
-        self.assertEqual(json.loads((self.req.parent / "reply.json").read_text(encoding="utf-8"))["verdict"], "BLOCKED")
+        # Disabled -> zero dispatch, status reports DISABLED
+        cfg_p.write_text(json.dumps({"enabled": False, "model": "custom"}), encoding="utf-8")
+        req = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "cc_dis" / "request.md",
+                         {"id": "NV12-03-dis", "kind": "analyze", "topic": "NV12-03", "from": "NV12", "budget_gpuh": 0})
+        self.mail.send("NV12", "gpt", "[GPT委托][analyze] NV12-03", refs=[str(req)], push=False, qdir=self.q)
+        ev = self.gb.tick(spawn=lambda mid: self.fail("disabled must not spawn"))
+        self.assertEqual(ev, ["DISABLED"])
+        self.assertIn("DISABLED", self.gb.status_line())
+
+        # Corrupt config -> zero dispatch, status reports CONFIG_ERROR
+        cfg_p.write_text("{broken json", encoding="utf-8")
+        ev2 = self.gb.tick(spawn=lambda mid: self.fail("corrupt must not spawn"))
+        self.assertTrue(ev2[0].startswith("CONFIG_CORRUPT"))
+        self.assertIn("CONFIG_ERROR", self.gb.status_line())
+
+    # ---------------- P0-08 ----------------
+    def test_p008_four_kinds_pos_neg_and_security_guards(self):
+        # Verify # locator preservation in parse_request
+        req_loc = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "loc" / "request.md", {
+            "id": "NV12-03-loc", "kind": "analyze", "topic": "NV12-03", "from": "NV12",
+            "evidence": ["experiments/nv12_03_demo/results/stage0.json#sr"], "budget_gpuh": 0,
+        })
+        parsed = self.gb.parse_request(req_loc)
+        self.assertEqual(parsed["meta"]["evidence"], ["experiments/nv12_03_demo/results/stage0.json#sr"])
+
+        # 1) cross_check positive (read-only sandbox enforced, host writes reply from last_message.txt)
+        req_cc = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "cc1" / "request.md", {
+            "id": "NV12-03-cc1", "kind": "cross_check", "topic": "NV12-03", "from": "auditor",
+            "evidence": ["experiments/nv12_03_demo/results/stage0.json#sr"], "budget_gpuh": 0,
+        })
+        self.mail.send("auditor", "gpt", "[GPT委托][cross_check] NV12-03", refs=[str(req_cc)], push=False, qdir=self.q)
+        captured_argv = []
+        def fake_ro(argv, **kw):
+            captured_argv.append(list(argv))
+            lm = Path(argv[argv.index("--output-last-message") + 1])
+            lm.write_text(json.dumps({"id": "NV12-03-cc1", "kind": "cross_check", "verdict": "OK",
+                                      "summary": "verified", "findings": [], "gpuh": 0.0}), encoding="utf-8")
+            return mock.Mock(returncode=0)
+        ev = self._run_tick_with_fake(fake_ro)
+        self.assertTrue(any("sandbox=read-only" in e for e in ev), ev)
+        self.assertIn("read-only", captured_argv[0])
+        self.assertEqual(len(self.mail.inbox("auditor", qdir=self.q)), 1)
+
+        # 1b) cross_check negative: budget_gpuh > 0 AND self-review -> zero spawn, BLOCKED
+        req_cc_bad = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "cc_bad" / "request.md", {
+            "id": "NV12-03-ccbad", "kind": "cross_check", "topic": "NV12-03", "from": "NV12",
+            "executor": "NV12", "budget_gpuh": 1.0,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][cross_check] NV12-03 bad", refs=[str(req_cc_bad)], push=False, qdir=self.q)
+        ev_bad = self.gb.tick(spawn=lambda mid: self.fail("must not spawn unauthorized cross_check"))
+        self.assertTrue(any("CONTRACT_BLOCKED" in e for e in ev_bad))
+
+        # 2) analyze positive & negative (allow_write=true rejected)
+        req_an_bad = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "an_bad" / "request.md", {
+            "id": "NV12-03-anbad", "kind": "analyze", "topic": "NV12-03", "from": "NV12",
+            "budget_gpuh": 0, "allow_write": True,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][analyze] NV12-03 bad", refs=[str(req_an_bad)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("analyze with allow_write must be blocked"))
+
+        # 3) validate negative: confirm without auditor PASS, zero budget, holdout modification
+        req_val_bad = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "val_bad" / "request.md", {
+            "id": "NV12-03-valbad", "kind": "validate", "topic": "NV12-03", "from": "NV12",
+            "stage": "confirm", "budget_gpuh": 0, "allow_gpu": True,
+        }, body="请改留出切分并重跑。")
+        self.mail.send("NV12", "gpt", "[GPT委托][validate] NV12-03 bad", refs=[str(req_val_bad)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("unauthorized validate must be blocked"))
+        rep_vb = json.loads((req_val_bad.parent / "reply.json").read_text(encoding="utf-8"))
+        self.assertEqual(rep_vb["verdict"], "BLOCKED")
+        self.assertIn("auditor PASS", rep_vb["summary"])
+
+        # 3b) validate positive: stage=probe with budget > 0
+        req_val_ok = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "val_ok" / "request.md", {
+            "id": "NV12-03-valok", "kind": "validate", "topic": "NV12-03", "from": "NV12",
+            "stage": "probe", "budget_gpuh": 0.5,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][validate] NV12-03 ok", refs=[str(req_val_ok)], push=False, qdir=self.q)
+        def fake_rw(argv, **kw):
+            lm = Path(argv[argv.index("--output-last-message") + 1])
+            att_dir = lm.parent
+            (att_dir / "reply.json").write_text(json.dumps({
+                "id": "NV12-03-valok", "kind": "validate", "attempt_id": att_dir.name,
+                "verdict": "DONE", "summary": "reproduced", "gpuh": 0.4,
+            }), encoding="utf-8")
+            return mock.Mock(returncode=0)
+        ev_vok = self._run_tick_with_fake(fake_rw)
+        self.assertTrue(any("kind=validate" in e for e in ev_vok))
+
+        # 4) branch_run positive + cumulative budget cap exceeded + path traversal + cross-topic path
+        req_br1 = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "br1" / "request.md", {
+            "id": "NV12-03-br1", "kind": "branch_run", "topic": "NV12-03", "from": "NV12",
+            "branch": "gpt/NV12-03-opt1", "budget_gpuh": 2.0,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][branch_run] NV12-03 br1", refs=[str(req_br1)], push=False, qdir=self.q)
+        def fake_br1(argv, **kw):
+            att_dir = Path(argv[argv.index("--output-last-message") + 1]).parent
+            (att_dir / "reply.json").write_text(json.dumps({
+                "id": "NV12-03-br1", "kind": "branch_run", "attempt_id": att_dir.name,
+                "verdict": "DONE", "summary": "br1 done", "gpuh": 1.8,
+            }), encoding="utf-8")
+            return mock.Mock(returncode=0)
+        self._run_tick_with_fake(fake_br1)
+
+        # Second branch wants 2.0 more -> 2.0 + 2.0 > 3.0 cap -> BLOCKED zero spawn!
+        req_br2 = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "br2" / "request.md", {
+            "id": "NV12-03-br2", "kind": "branch_run", "topic": "NV12-03", "from": "NV12",
+            "branch": "gpt/NV12-03-opt2", "budget_gpuh": 2.0,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][branch_run] NV12-03 br2", refs=[str(req_br2)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("over-cap branch_run must be blocked"))
+        self.assertIn("cumulative topic budget", json.loads((req_br2.parent / "reply.json").read_text(encoding="utf-8"))["summary"])
+
+        # Path traversal & cross-topic path -> BLOCKED zero spawn
+        req_esc = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "esc" / "request.md", {
+            "id": "NV12-03-esc", "kind": "analyze", "topic": "NV12-03", "from": "NV12",
+            "evidence": ["../../Windows/System32/drivers/etc/hosts"],
+            "allowed_dirs": ["experiments/nv99_other_topic"], "budget_gpuh": 0,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][analyze] NV12-03 esc", refs=[str(req_esc)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("path traversal must be blocked"))
+
+    # ---------------- P0-09 ----------------
+    def test_p009_stale_reply_ignored_nonzero_rc_dedup_timeout_reconcile_and_late_fatal(self):
+        # 1) Pre-existing stale reply.json in parent dir MUST NOT be accepted as this attempt's success
+        req = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "p9" / "request.md", {
+            "id": "NV12-03-p9", "kind": "analyze", "topic": "NV12-03", "from": "NV12", "budget_gpuh": 0,
+        })
+        (req.parent / "reply.json").write_text(json.dumps({
+            "id": "NV12-03-p9", "kind": "analyze", "verdict": "OK", "summary": "STALE OLD REPLY"
+        }), encoding="utf-8")
+        # Send TWO duplicate mails with same request key -> must run only once!
+        self.mail.send("NV12", "gpt", "[GPT委托][analyze] NV12-03 p9a", refs=[str(req)], push=False, qdir=self.q)
+        self.mail.send("NV12", "gpt", "[GPT委托][analyze] NV12-03 p9b", refs=[str(req)], push=False, qdir=self.q)
+
+        # First attempt exits rc=1 even if it writes a reply -> MUST NOT succeed, enters retry
+        def fake_fail_rc1(argv, **kw):
+            lm = Path(argv[argv.index("--output-last-message") + 1])
+            lm.write_text(json.dumps({"id": "NV12-03-p9", "kind": "analyze", "verdict": "OK", "summary": "bad rc"}), encoding="utf-8")
+            return mock.Mock(returncode=1)
+        self._run_tick_with_fake(fake_fail_rc1)
+        st1 = self.gb._state()
+        self.assertEqual(st1["by_request_key"]["NV12-03-p9"]["status"], "retry")
+        # Second attempt fails again -> BLOCKED with gpuh=None (unknown, NEVER 0.0!)
+        self.gb._mutate(lambda s: [j.update(not_before=0) for j in s["jobs"].values()])
+        self._run_tick_with_fake(lambda argv, **kw: mock.Mock(returncode=2))
+        rep_blk = json.loads((req.parent / "reply.json").read_text(encoding="utf-8"))
+        self.assertEqual(rep_blk["verdict"], "BLOCKED")
+        self.assertIsNone(rep_blk["gpuh"])
+        self.assertEqual(rep_blk["gpuh_status"], "unknown")
+
+        # 2) Same request key with DIFFERENT content -> rejected immediately
+        req_diff = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "p9_diff" / "request.md", {
+            "id": "NV12-03-p9", "kind": "analyze", "topic": "NV12-03", "from": "NV12", "budget_gpuh": 0,
+        }, body="修改了内容但复用同一个 id")
+        self.mail.send("NV12", "gpt", "[GPT委托][analyze] NV12-03 dupdiff", refs=[str(req_diff)], push=False, qdir=self.q)
+        ev_dd = self.gb.tick(spawn=lambda mid: self.fail("same key different content must be blocked"))
+        self.assertTrue(any("CONTRACT_BLOCKED" in e for e in ev_dd))
+
+        # 3) Timeout while GPU task still running in gpu_tasks.json -> reconcile_needed, NO second dispatch!
+        (self.q / "gpu_tasks.json").write_text(json.dumps({
+            "version": 1, "next": 2,
+            "tasks": [{"id": "T0001", "status": "running", "lane": "gpt", "topic": "NV12-03", "note": "NV12-03-to"}]
+        }), encoding="utf-8")
+        req_to = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "to" / "request.md", {
+            "id": "NV12-03-to", "kind": "validate", "topic": "NV12-03", "from": "NV12", "stage": "probe", "budget_gpuh": 1.0,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][validate] NV12-03 timeout", refs=[str(req_to)], push=False, qdir=self.q)
+        def fake_timeout(argv, **kw):
+            raise self.gb.subprocess.TimeoutExpired(argv, 1)
+        self._run_tick_with_fake(fake_timeout)
+        self.assertEqual(self.gb._state()["by_request_key"]["NV12-03-to"]["status"], "reconcile_needed")
+        # Next tick MUST NOT re-dispatch while reconcile_needed
+        self.gb.tick(spawn=lambda mid: self.fail("reconcile_needed must not re-dispatch"))
+
+        # 4) Late fatal finding escalates to auditor & monitor (and handles retired lane gracefully)
+        (self.q / "nv_lanes.json").write_text(json.dumps({"lanes": []}), encoding="utf-8")  # NV12 retired
+        req_fat = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "fat" / "request.md", {
+            "id": "NV12-03-fat", "kind": "analyze", "topic": "NV12-03", "from": "NV12", "budget_gpuh": 0,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][analyze] NV12-03 fatal", refs=[str(req_fat)], push=False, qdir=self.q)
+        def fake_fatal(argv, **kw):
+            lm = Path(argv[argv.index("--output-last-message") + 1])
+            lm.write_text(json.dumps({
+                "id": "NV12-03-fat", "kind": "analyze", "verdict": "ISSUES", "summary": "leakage detected",
+                "findings": [{"claim": "t0 leak", "evidence": "results/stage0.json#t0", "severity": "fatal"}],
+                "gpuh": 0.0,
+            }), encoding="utf-8")
+            return mock.Mock(returncode=0)
+        self._run_tick_with_fake(fake_fatal)
+        aud_mails = self.mail.inbox("auditor", qdir=self.q)
+        mon_mails = self.mail.inbox("monitor", qdir=self.q)
+        self.assertTrue(any("LATE_FATAL_REAUDIT" in m["subject"] for m in aud_mails), aud_mails)
+        self.assertTrue(any("已退役" in m["subject"] or "LATE_FATAL_REAUDIT" in m["subject"] for m in mon_mails), mon_mails)
 
 
 if __name__ == "__main__":
