@@ -5,6 +5,7 @@ import importlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -111,6 +112,12 @@ class GptBridgeHardenedTest(unittest.TestCase):
         parsed = self.gb.parse_request(req_loc)
         self.assertEqual(parsed["meta"]["evidence"], ["experiments/nv12_03_demo/results/stage0.json#sr"])
 
+        def _extract_contract_fields(kw: dict) -> tuple[str, str]:
+            raw = (kw.get("input") or b"").decode("utf-8", "replace")
+            m_att = re.search(r"attempt_id=([A-Za-z0-9_]+)", raw)
+            m_dig = re.search(r'"evidence_digest":\s*"([0-9a-fA-F]+)"', raw)
+            return (m_att.group(1) if m_att else ""), (m_dig.group(1) if m_dig else "")
+
         # 1) cross_check positive (read-only sandbox enforced, host writes reply from last_message.txt)
         req_cc = _write_req(self.repo / "experiments" / "nv12_03_demo" / "gpt" / "cc1" / "request.md", {
             "id": "NV12-03-cc1", "kind": "cross_check", "topic": "NV12-03", "from": "auditor",
@@ -120,8 +127,10 @@ class GptBridgeHardenedTest(unittest.TestCase):
         captured_argv = []
         def fake_ro(argv, **kw):
             captured_argv.append(list(argv))
+            att_id, ev_dig = _extract_contract_fields(kw)
             lm = Path(argv[argv.index("--output-last-message") + 1])
-            lm.write_text(json.dumps({"id": "NV12-03-cc1", "kind": "cross_check", "verdict": "OK",
+            lm.write_text(json.dumps({"id": "NV12-03-cc1", "kind": "cross_check", "attempt_id": att_id,
+                                      "evidence_digest": ev_dig, "verdict": "OK",
                                       "summary": "verified", "findings": [], "gpuh": 0.0}), encoding="utf-8")
             return mock.Mock(returncode=0)
         ev = self._run_tick_with_fake(fake_ro)
@@ -164,11 +173,12 @@ class GptBridgeHardenedTest(unittest.TestCase):
         })
         self.mail.send("NV12", "gpt", "[GPT委托][validate] NV12-03 ok", refs=[str(req_val_ok)], push=False, qdir=self.q)
         def fake_rw(argv, **kw):
+            att_id, ev_dig = _extract_contract_fields(kw)
             lm = Path(argv[argv.index("--output-last-message") + 1])
             att_dir = lm.parent
             (att_dir / "reply.json").write_text(json.dumps({
-                "id": "NV12-03-valok", "kind": "validate", "attempt_id": att_dir.name,
-                "verdict": "DONE", "summary": "reproduced", "gpuh": 0.4,
+                "id": "NV12-03-valok", "kind": "validate", "attempt_id": att_id,
+                "evidence_digest": ev_dig, "verdict": "DONE", "summary": "reproduced", "gpuh": 0.4,
             }), encoding="utf-8")
             return mock.Mock(returncode=0)
         ev_vok = self._run_tick_with_fake(fake_rw)
@@ -181,10 +191,11 @@ class GptBridgeHardenedTest(unittest.TestCase):
         })
         self.mail.send("NV12", "gpt", "[GPT委托][branch_run] NV12-03 br1", refs=[str(req_br1)], push=False, qdir=self.q)
         def fake_br1(argv, **kw):
+            att_id, ev_dig = _extract_contract_fields(kw)
             att_dir = Path(argv[argv.index("--output-last-message") + 1]).parent
             (att_dir / "reply.json").write_text(json.dumps({
-                "id": "NV12-03-br1", "kind": "branch_run", "attempt_id": att_dir.name,
-                "verdict": "DONE", "summary": "br1 done", "gpuh": 1.8,
+                "id": "NV12-03-br1", "kind": "branch_run", "attempt_id": att_id,
+                "evidence_digest": ev_dig, "verdict": "DONE", "summary": "br1 done", "gpuh": 1.8,
             }), encoding="utf-8")
             return mock.Mock(returncode=0)
         self._run_tick_with_fake(fake_br1)
@@ -269,7 +280,7 @@ class GptBridgeHardenedTest(unittest.TestCase):
         def fake_fatal(argv, **kw):
             lm = Path(argv[argv.index("--output-last-message") + 1])
             lm.write_text(json.dumps({
-                "id": "NV12-03-fat", "kind": "analyze", "verdict": "ISSUES", "summary": "leakage detected",
+                "id": "NV12-03-fat", "verdict": "ISSUES", "summary": "leakage detected",
                 "findings": [{"claim": "t0 leak", "evidence": "results/stage0.json#t0", "severity": "fatal"}],
                 "gpuh": 0.0,
             }), encoding="utf-8")
@@ -279,6 +290,175 @@ class GptBridgeHardenedTest(unittest.TestCase):
         mon_mails = self.mail.inbox("monitor", qdir=self.q)
         self.assertTrue(any("LATE_FATAL_REAUDIT" in m["subject"] for m in aud_mails), aud_mails)
         self.assertTrue(any("已退役" in m["subject"] or "LATE_FATAL_REAUDIT" in m["subject"] for m in mon_mails), mon_mails)
+
+    # ---------------- Codex PR #45 review regression fixes (items 1, 2, 3) ----------------
+    def test_codex_review_validate_confirm_auditor_pass_verification(self):
+        exp_gpt = self.repo / "experiments" / "nv12_03_demo" / "gpt"
+        ev_ver = "sha256:ev-v1-20261220"
+
+        # 1a) Non-existent auditor_pass_ref MUST be rejected
+        req_missing = _write_req(exp_gpt / "vc_missing" / "request.md", {
+            "id": "NV12-03-vcmiss", "kind": "validate", "topic": "NV12-03", "from": "NV12",
+            "stage": "confirm", "evidence_version": ev_ver, "budget_gpuh": 1.0,
+            "auditor_pass_ref": "experiments/nv12_03_demo/review/does_not_exist.json",
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][validate] missing ref", refs=[str(req_missing)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("non-existent auditor_pass_ref must be blocked"))
+        rep = json.loads((req_missing.parent / "reply.json").read_text(encoding="utf-8"))
+        self.assertEqual(rep["verdict"], "BLOCKED")
+        self.assertIn("file not found", rep["summary"])
+
+        # 1b) Wrong topic in auditor_pass_ref MUST be rejected
+        wrong_topic = self.repo / "experiments" / "nv12_03_demo" / "review" / "pass_wrong_topic.json"
+        wrong_topic.parent.mkdir(parents=True, exist_ok=True)
+        wrong_topic.write_text(json.dumps({
+            "idea_id": "NV99-01", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+            "evidence_version": ev_ver, "resolver_cid": "auditor-real-01", "submitter_cid": "lane12",
+        }), encoding="utf-8")
+        req_wt = _write_req(exp_gpt / "vc_wt" / "request.md", {
+            "id": "NV12-03-vcwt", "kind": "validate", "topic": "NV12-03", "from": "NV12",
+            "stage": "confirm", "evidence_version": ev_ver, "budget_gpuh": 1.0,
+            "auditor_pass_ref": str(wrong_topic),
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][validate] wrong topic", refs=[str(req_wt)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("wrong topic pass_ref must be blocked"))
+        self.assertIn("topic mismatch", json.loads((req_wt.parent / "reply.json").read_text(encoding="utf-8"))["summary"])
+
+        # 1c) Wrong evidence_version in auditor_pass_ref MUST be rejected
+        wrong_ver = self.repo / "experiments" / "nv12_03_demo" / "review" / "pass_wrong_ver.json"
+        wrong_ver.write_text(json.dumps({
+            "idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+            "evidence_version": "sha256:stale-old-version", "resolver_cid": "auditor-real-01",
+        }), encoding="utf-8")
+        req_wv = _write_req(exp_gpt / "vc_wv" / "request.md", {
+            "id": "NV12-03-vcwv", "kind": "validate", "topic": "NV12-03", "from": "NV12",
+            "stage": "confirm", "evidence_version": ev_ver, "budget_gpuh": 1.0,
+            "auditor_pass_ref": str(wrong_ver),
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][validate] wrong ver", refs=[str(req_wv)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("wrong evidence_version pass_ref must be blocked"))
+        self.assertIn("evidence_version mismatch", json.loads((req_wv.parent / "reply.json").read_text(encoding="utf-8"))["summary"])
+
+        # 1d) Non-independent reviewer (same as submitter/sender) or non-auditor role MUST be rejected
+        self_signed = self.repo / "experiments" / "nv12_03_demo" / "review" / "pass_self.json"
+        self_signed.write_text(json.dumps({
+            "idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+            "evidence_version": ev_ver, "resolver_cid": "NV12", "submitter_cid": "NV12",
+        }), encoding="utf-8")
+        req_ss = _write_req(exp_gpt / "vc_ss" / "request.md", {
+            "id": "NV12-03-vcss", "kind": "validate", "topic": "NV12-03", "from": "NV12",
+            "stage": "confirm", "evidence_version": ev_ver, "budget_gpuh": 1.0,
+            "auditor_pass_ref": str(self_signed),
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][validate] self-signed", refs=[str(req_ss)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("self-signed pass_ref must be blocked"))
+        self.assertIn("not independent", json.loads((req_ss.parent / "reply.json").read_text(encoding="utf-8"))["summary"])
+
+        # 1e) Valid real independent auditor PASS file -> ACCEPTED
+        valid_pass = self.repo / "experiments" / "nv12_03_demo" / "review" / "pass_valid.json"
+        valid_pass.write_text(json.dumps({
+            "idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+            "evidence_version": ev_ver, "resolver_cid": "49fc7a6c-auditor-independent", "submitter_cid": "lane12",
+        }), encoding="utf-8")
+        req_ok = _write_req(exp_gpt / "vc_ok" / "request.md", {
+            "id": "NV12-03-vcok", "kind": "validate", "topic": "NV12-03", "from": "NV12",
+            "stage": "confirm", "evidence_version": ev_ver, "budget_gpuh": 1.0,
+            "auditor_pass_ref": str(valid_pass),
+        })
+        parsed = self.gb.parse_request(req_ok)
+        ok, errs, contract = self.gb.validate_contract(
+            req_ok, parsed, {"from": "NV12"}, self.gb.config(), self.gb._state()
+        )
+        self.assertTrue(ok, errs)
+        self.assertEqual(contract["sandbox_mode"], "workspace-write")
+        # 1f) Reuse existing valid review_queue.json auditor PASS directly (no extra proof file or hash copy needed)
+        (self.q / "review_queue.json").write_text(json.dumps({
+            "items": [{
+                "idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+                "evidence_version": ev_ver, "resolver_cid": "49fc7a6c-auditor-independent", "submitter_cid": "lane12",
+            }]
+        }), encoding="utf-8")
+        req_reuse = _write_req(exp_gpt / "vc_reuse" / "request.md", {
+            "id": "NV12-03-vcreuse", "kind": "validate", "topic": "NV12-03", "from": "NV12",
+            "stage": "confirm", "budget_gpuh": 1.0,
+        })
+        ok_r, errs_r, _ = self.gb.validate_contract(
+            req_reuse, self.gb.parse_request(req_reuse), {"from": "NV12"}, self.gb.config(), self.gb._state()
+        )
+        self.assertTrue(ok_r, errs_r)
+
+    def test_codex_review_branch_run_allow_write_false_enforces_readonly_sandbox(self):
+        exp_gpt = self.repo / "experiments" / "nv12_03_demo" / "gpt"
+        # 2a) branch_run allow_write=false + budget_gpuh > 0 -> blocked (cannot dispatch GPU without write)
+        req_conflict = _write_req(exp_gpt / "br_ro_gpu" / "request.md", {
+            "id": "NV12-03-brrogpu", "kind": "branch_run", "topic": "NV12-03", "from": "NV12",
+            "branch": "gpt/NV12-03-ro", "allow_write": False, "budget_gpuh": 0.5,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][branch_run] ro+gpu conflict", refs=[str(req_conflict)], push=False, qdir=self.q)
+        self.gb.tick(spawn=lambda mid: self.fail("branch_run allow_write=false + budget>0 must be blocked"))
+        self.assertIn("read-only sandbox", json.loads((req_conflict.parent / "reply.json").read_text(encoding="utf-8"))["summary"])
+
+        # 2b) branch_run allow_write=false + budget_gpuh=0 -> MUST pass --sandbox read-only (NOT workspace-write!)
+        req_ro = _write_req(exp_gpt / "br_ro_ok" / "request.md", {
+            "id": "NV12-03-brrook", "kind": "branch_run", "topic": "NV12-03", "from": "NV12",
+            "branch": "gpt/NV12-03-ro", "allow_write": False, "budget_gpuh": 0,
+        })
+        self.mail.send("NV12", "gpt", "[GPT委托][branch_run] ro dryrun", refs=[str(req_ro)], push=False, qdir=self.q)
+        captured_argv = []
+        def fake_br_ro(argv, **kw):
+            captured_argv.append(list(argv))
+            lm = Path(argv[argv.index("--output-last-message") + 1])
+            lm.write_text(json.dumps({
+                "id": "NV12-03-brrook",
+                "verdict": "OK", "summary": "read-only dryrun verified", "gpuh": 0.0,
+            }), encoding="utf-8")
+            return mock.Mock(returncode=0)
+        ev = self._run_tick_with_fake(fake_br_ro)
+        self.assertTrue(any("sandbox=read-only" in e for e in ev), ev)
+        self.assertEqual(len(captured_argv), 1)
+        sb_idx = captured_argv[0].index("--sandbox")
+        self.assertEqual(captured_argv[0][sb_idx + 1], "read-only")
+        self.assertNotIn("workspace-write", captured_argv[0])
+        self.assertNotIn(str(self.q), captured_argv[0])
+        self.assertFalse(any("sandbox_workspace_write" in tok for tok in captured_argv[0]))
+        rep = json.loads((req_ro.parent / "reply.json").read_text(encoding="utf-8"))
+        self.assertEqual(rep["verdict"], "OK")
+
+    def test_codex_review_valid_attempt_reply_binds_missing_and_rejects_conflicts(self):
+        att_dir = self.root / "att_strict"
+        att_dir.mkdir(parents=True)
+        contract = {
+            "id": "NV12-03-strict",
+            "kind": "analyze",
+            "sandbox_mode": "read-only",
+            "evidence_digest": "a" * 64,
+        }
+        attempt_id = "a1_12345678"
+        base = {
+            "id": "NV12-03-strict",
+            "kind": "analyze",
+            "attempt_id": attempt_id,
+            "evidence_digest": "a" * 64,
+            "verdict": "OK",
+            "summary": "all present",
+            "gpuh": 0.0,
+        }
+        # Omitting machine fields (kind / attempt_id / evidence_digest) -> host safely binds from isolated attempt
+        for drop_key in ("kind", "attempt_id", "evidence_digest"):
+            omitted = dict(base)
+            omitted.pop(drop_key)
+            (att_dir / "reply.json").write_text(json.dumps(omitted), encoding="utf-8")
+            bound = self.gb._valid_attempt_reply(att_dir, contract, attempt_id)
+            self.assertIsNotNone(bound, f"omitted {drop_key} should be host-bound")
+            self.assertEqual(bound["kind"], "analyze")
+            self.assertEqual(bound["attempt_id"], attempt_id)
+            self.assertEqual(bound["evidence_digest"], "a" * 64)
+        # Explicitly provided conflicting value or wrong type -> MUST still be rejected
+        for bad_key, bad_val in (("kind", "cross_check"), ("attempt_id", "a1_wrong"), ("evidence_digest", "b" * 64), ("kind", 123)):
+            bad = dict(base)
+            bad[bad_key] = bad_val
+            (att_dir / "reply.json").write_text(json.dumps(bad), encoding="utf-8")
+            self.assertIsNone(self.gb._valid_attempt_reply(att_dir, contract, attempt_id), f"conflict {bad_key}={bad_val} must fail")
 
 
 if __name__ == "__main__":

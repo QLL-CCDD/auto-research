@@ -20,13 +20,27 @@ import json
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-if not (ROOT / "scripts" / "research_batch.py").is_file():  # deployed copy under offline-queue
-    ROOT = Path(__file__).resolve().parent.parent / "auto-research"
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+if not (ROOT / "experiments").is_dir():  # deployed copy under offline-queue
+    ROOT = HERE.parent / "auto-research"
+if (HERE / "research_batch.py").is_file():
+    # Deployed runtime prefers its co-deployed research_batch.py so repo/offline-queue never drift
+    sys.path.insert(0, str(HERE))
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.append(str(ROOT / "scripts"))
 
 import research_batch as rb  # noqa: E402
+
+_REQUIRED_RB_ATTRS = ("BRIEF", "PLAN", "card", "diagnose_probe", "digest", "number", "present", "ready", "screen", "validate_g37")
+_missing_rb = [name for name in _REQUIRED_RB_ATTRS if not hasattr(rb, name)]
+if _missing_rb:
+    raise RuntimeError(
+        f"research_batch version mismatch ({getattr(rb, '__file__', '?')}): missing {', '.join(_missing_rb)}; "
+        f"re-run deploy_offline_queue.py deploy so make_evidence.py and research_batch.py stay in sync"
+    )
 
 Q_DEFAULT = Path(r"C:\Users\33539\Desktop\auto\offline-queue")
 

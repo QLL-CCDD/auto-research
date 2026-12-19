@@ -466,11 +466,18 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     elif kind == "validate":
         if allow_gpu and budget <= 0:
             errors.append("validate with GPU execution requires budget_gpuh > 0 (zero-budget GPU request blocked)")
+        if not allow_write and (allow_gpu or budget > 0):
+            errors.append("validate with allow_write=false forbids GPU dispatch / budget_gpuh > 0")
         stage = str(meta.get("stage") or "").strip().lower()
         if stage not in ("probe", "confirm"):
             errors.append(f"validate requires explicit stage='probe'|'confirm' (got {stage!r})")
-        if stage == "confirm" and not (meta.get("auditor_pass_ref") or _has_auditor_pass(topic)):
-            errors.append("validate stage=confirm requires independent auditor PASS proof (auditor_pass_ref or review_queue PASS)")
+        if stage == "confirm":
+            ok_pass, pass_err = _verify_auditor_pass_proof(
+                topic=topic, meta=meta, sender_meta=sender_meta, sender_mail=sender_mail,
+                allowed_roots=allowed_roots + [QUEUE_DIR.resolve()],
+            )
+            if not ok_pass:
+                errors.append(pass_err)
         # Forbid holdout/seed modification unless explicitly authorized in allowed plan
         allowed_str = " ".join(str(x).lower() for x in (meta.get("allowed") or []))
         if any(tok in lower_body for tok in ("change_holdout", "modify_holdout", "change_seeds", "改留出", "改种子")):
@@ -486,6 +493,8 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
             errors.append("branch_run with allow_gpu=true requires budget_gpuh > 0")
         if budget > 0 and meta.get("allow_gpu") is False:
             errors.append("branch_run has budget_gpuh > 0 while allow_gpu=false (separate code-write vs GPU auth)")
+        if not allow_write and (allow_gpu or budget > 0):
+            errors.append("branch_run with allow_write=false enforces read-only sandbox and forbids GPU dispatch (budget_gpuh must be 0)")
         # Cumulative shared branch budget cap across all branch_run jobs of the same topic
         shared_cap = float(meta.get("shared_budget_cap") or cfg.get("topic_branch_budget_cap_gpuh", 6.0))
         used_budget = 0.0
@@ -503,8 +512,10 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     if existing_rk and existing_rk.get("evidence_digest") and existing_rk["evidence_digest"] != ev_digest:
         errors.append(f"DUPLICATE_KEY_CONTENT_MISMATCH: request id={rid} already bound to digest {existing_rk['evidence_digest'][:12]}")
 
-    sandbox_mode = "read-only" if kind in READONLY_KINDS else "workspace-write"
-    network_access = False if kind in READONLY_KINDS else bool(allow_gpu)
+    effective_allow_write = bool(allow_write and kind not in READONLY_KINDS)
+    effective_allow_gpu = bool(allow_gpu and effective_allow_write and budget > 0)
+    sandbox_mode = "workspace-write" if effective_allow_write else "read-only"
+    network_access = bool(effective_allow_gpu) if sandbox_mode == "workspace-write" else False
 
     contract = {
         "id": rid,
@@ -512,8 +523,8 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
         "topic": topic,
         "from": sender_meta,
         "budget_gpuh": max(0.0, budget),
-        "allow_gpu": bool(allow_gpu and kind not in READONLY_KINDS and budget > 0),
-        "allow_write": bool(allow_write and kind not in READONLY_KINDS),
+        "allow_gpu": effective_allow_gpu,
+        "allow_write": effective_allow_write,
         "sandbox_mode": sandbox_mode,
         "network_access": network_access,
         "evidence_digest": ev_digest,
@@ -522,15 +533,133 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     return (len(errors) == 0), errors, contract
 
 
-def _has_auditor_pass(topic: str) -> bool:
+def _match_auditor_pass_record(
+    rec: dict,
+    *,
+    topic: str,
+    expected_version: str,
+    disallowed_identities: set[str],
+) -> tuple[bool, str]:
+    if not isinstance(rec, dict):
+        return False, "auditor PASS proof record is not a JSON object"
+    role = str(rec.get("role") or "").strip().lower()
+    if role != "auditor":
+        return False, f"auditor PASS proof requires role='auditor' (got {role!r})"
+    status = str(rec.get("status") or "RESOLVED").strip().upper()
+    if status != "RESOLVED":
+        return False, f"auditor PASS proof status must be RESOLVED (got {status!r})"
+    verdict = str(rec.get("verdict") or "").strip().upper()
+    if verdict != "PASS":
+        return False, f"auditor PASS proof verdict must be PASS (got {verdict!r})"
+    rec_topic = str(rec.get("idea_id") or rec.get("topic") or "").strip()
+    if not rec_topic or rec_topic.upper() != topic.upper():
+        return False, f"auditor PASS proof topic mismatch ({rec_topic!r} != {topic!r})"
+    rec_ver = str(rec.get("evidence_version") or "").strip()
+    if not rec_ver:
+        return False, "auditor PASS proof missing evidence_version"
+    if expected_version and rec_ver != expected_version:
+        return False, f"auditor PASS proof evidence_version mismatch ({rec_ver!r} != {expected_version!r})"
+    reviewer = str(rec.get("resolver_cid") or rec.get("reviewer") or rec.get("auditor_cid") or "").strip()
+    if not reviewer:
+        return False, "auditor PASS proof missing independent reviewer/resolver_cid identity"
+    rec_submitters = {
+        str(rec.get(k) or "").strip().lower()
+        for k in ("submitter_cid", "sender_cid", "executor", "author", "sender_lane")
+        if str(rec.get(k) or "").strip()
+    }
+    if reviewer.lower() in disallowed_identities or reviewer.lower() in rec_submitters:
+        return False, f"auditor PASS proof reviewer {reviewer!r} is not independent of submitter/executor"
+    return True, ""
+
+
+def _verify_auditor_pass_proof(
+    *,
+    topic: str,
+    meta: dict,
+    sender_meta: str,
+    sender_mail: str,
+    allowed_roots: list[Path],
+) -> tuple[bool, str]:
+    """Verify real independent auditor PASS proof (file existence, topic, version if specified, independent reviewer).
+
+    Reuses existing valid independent auditor PASS records directly from review_queue.json when
+    auditor_pass_ref is omitted, without forcing manual re-copying of long evidence_version hashes.
+    """
+    expected_ver = str(meta.get("evidence_version") or "").strip()
+    disallowed = {
+        str(x).strip().lower()
+        for x in (
+            sender_meta,
+            sender_mail,
+            meta.get("executor"),
+            meta.get("submitter_cid"),
+            meta.get("sender_cid"),
+            meta.get("author"),
+        )
+        if str(x or "").strip()
+    }
+    ref_raw = str(meta.get("auditor_pass_ref") or "").strip()
+    if ref_raw:
+        ok_p, resolved, err_p = _safe_under_roots(ref_raw, allowed_roots)
+        if not ok_p or resolved is None:
+            return False, f"validate stage=confirm invalid auditor_pass_ref: {err_p}"
+        if not resolved.is_file():
+            return False, f"validate stage=confirm auditor_pass_ref file not found: {ref_raw}"
+        try:
+            payload = json.loads(resolved.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            return False, f"validate stage=confirm auditor_pass_ref unreadable JSON: {exc}"
+        candidates: list[dict] = []
+        if isinstance(payload, dict) and isinstance(payload.get("items"), list):
+            candidates = [it for it in payload["items"] if isinstance(it, dict)]
+        elif isinstance(payload, dict):
+            candidates = [payload]
+        elif isinstance(payload, list):
+            candidates = [it for it in payload if isinstance(it, dict)]
+        if not candidates:
+            return False, f"validate stage=confirm auditor_pass_ref contains no valid review records: {ref_raw}"
+        last_err = "no matching auditor PASS record"
+        for rec in candidates:
+            ok_r, err_r = _match_auditor_pass_record(
+                rec, topic=topic, expected_version=expected_ver, disallowed_identities=disallowed,
+            )
+            if ok_r:
+                return True, ""
+            last_err = err_r
+        return False, f"validate stage=confirm auditor_pass_ref rejected: {last_err}"
+
+    # Fallback only when auditor_pass_ref is omitted: verify real review_queue.json auditor PASS entry
+    rq = QUEUE_DIR / "review_queue.json"
+    if not rq.is_file():
+        return False, "validate stage=confirm requires independent auditor PASS proof (auditor_pass_ref or review_queue PASS)"
+    try:
+        d = json.loads(rq.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False, "validate stage=confirm review_queue.json unreadable"
+    for it in (d.get("items") or []):
+        if isinstance(it, dict):
+            ok_r, _ = _match_auditor_pass_record(
+                it, topic=topic, expected_version=expected_ver, disallowed_identities=disallowed,
+            )
+            if ok_r:
+                return True, ""
+    return False, (
+        f"validate stage=confirm requires matching independent auditor PASS in review_queue.json "
+        f"(topic={topic}, evidence_version={expected_ver})"
+    )
+
+
+def _has_auditor_pass(topic: str, evidence_version: str = "") -> bool:
     rq = QUEUE_DIR / "review_queue.json"
     if not rq.is_file():
         return False
     try:
         d = json.loads(rq.read_text(encoding="utf-8-sig"))
         for it in d.get("items", []):
-            if str(it.get("idea_id", "")).upper() == topic.upper() and it.get("role") == "auditor" \
-                    and it.get("status") == "RESOLVED" and str(it.get("verdict", "")).upper() == "PASS":
+            ok_r, _ = _match_auditor_pass_record(
+                it, topic=topic, expected_version=evidence_version, disallowed_identities=set(),
+            )
+            if ok_r:
                 return True
     except (OSError, ValueError):
         pass
@@ -546,8 +675,8 @@ BRIEF = """这是一份来自 Antigravity 的明确交接（委托）。你是 a
 - 本轮隔离尝试目录：{attempt_dir}（attempt_id={attempt_id}）
 - 回执要求：
   - {write_instruction}
-  - 必填 JSON 字段：
-    {{"id": "{rid}", "kind": "{kind}", "attempt_id": "{attempt_id}", "evidence_digest": "{ev_digest}", "verdict": "OK|ISSUES|BLOCKED|DONE", "summary": "一句话", "findings": [{{"claim": "", "evidence": "路径#行或键", "severity": "fatal|major|minor"}}], "next": [""], "artifacts": [""], "gpuh": 0.0}}
+  - 核心 JSON 字段（kind/attempt_id/evidence_digest 由宿主自动绑定，若自填须与本单一致）：
+    {{"id": "{rid}", "verdict": "OK|ISSUES|BLOCKED|DONE", "summary": "一句话", "findings": [{{"claim": "", "evidence": "路径#行或键", "severity": "fatal|major|minor"}}], "next": [""], "artifacts": [""], "gpuh": 0.0}}
   - **禁止自己调用 ar_mail send 或 ar_mail ack**！宿主核对本轮隔离产物后唯一发信并 ack。
 - {gpu_instruction}
 - 无法完成时返回 verdict=BLOCKED，summary 写清缺项；未知成本时 gpuh 填 null。
@@ -641,10 +770,11 @@ def cmd_run(a) -> int:
     rid = contract["id"]
     kind = contract["kind"]
 
-    if kind in READONLY_KINDS:
+    is_readonly = (contract.get("sandbox_mode") == "read-only") or (kind in READONLY_KINDS)
+    if is_readonly:
         write_instruction = (
             f"你是只读模式（read-only），不可修改仓库。请将最终回复直接输出为一个 JSON 对象（或 ```json ... ``` 代码块），"
-            f"由宿主核验后代为写入 `{req.parent}\\reply.json` 和 `reply.md`。"
+            f"由宿主自动绑定本轮机器字段并代为写入 `{req.parent}\\reply.json` 和 `reply.md`。"
         )
         gpu_instruction = "严禁提交任何用卡任务或修改任何文件。"
     else:
@@ -696,7 +826,12 @@ def cmd_run(a) -> int:
 
 
 def _valid_attempt_reply(attempt_dir: Path, contract: dict, attempt_id: str) -> dict | None:
-    """P0-09: validate ONLY this isolated attempt's output; stale parent reply.json is NEVER accepted."""
+    """P0-09: validate ONLY this isolated attempt's output; stale parent reply.json is NEVER accepted.
+
+    Host binds machine fields (kind, attempt_id, evidence_digest) from this isolated attempt so GPT
+    is not forced to transcribe 64-char hashes; however, if the reply explicitly provides any of
+    those fields and it conflicts with the active task, the reply is still rejected.
+    """
     cand_paths = [attempt_dir / "reply.json"]
     rep = None
     for p in cand_paths:
@@ -706,7 +841,8 @@ def _valid_attempt_reply(attempt_dir: Path, contract: dict, attempt_id: str) -> 
                 break
             except (OSError, ValueError):
                 return None
-    if rep is None and contract["kind"] in READONLY_KINDS:
+    is_readonly = (contract.get("sandbox_mode") == "read-only") or (contract.get("kind") in READONLY_KINDS)
+    if rep is None and is_readonly:
         lm = attempt_dir / "last_message.txt"
         if lm.is_file():
             rep = _extract_json_from_text(lm.read_text(encoding="utf-8-sig"))
@@ -714,19 +850,16 @@ def _valid_attempt_reply(attempt_dir: Path, contract: dict, attempt_id: str) -> 
         return None
     if rep.get("id") != contract["id"] or rep.get("verdict") not in VERDICTS:
         return None
-    if rep.get("kind") and rep.get("kind") != contract["kind"]:
-        return None
-    if rep.get("attempt_id") and rep.get("attempt_id") != attempt_id:
-        return None
-    if rep.get("evidence_digest") and rep.get("evidence_digest") != contract["evidence_digest"]:
-        return None
-    # Stamp verified metadata
+    for field, expected in (("kind", contract["kind"]), ("attempt_id", attempt_id), ("evidence_digest", contract["evidence_digest"])):
+        if field in rep and rep[field] not in (None, ""):
+            if not isinstance(rep[field], str) or rep[field] != expected:
+                return None
     rep = dict(rep)
     rep["kind"] = contract["kind"]
     rep["attempt_id"] = attempt_id
     rep["evidence_digest"] = contract["evidence_digest"]
     if "gpuh" not in rep:
-        rep["gpuh"] = 0.0 if contract["kind"] in READONLY_KINDS else None
+        rep["gpuh"] = 0.0 if is_readonly else None
     return rep
 
 

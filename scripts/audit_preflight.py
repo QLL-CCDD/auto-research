@@ -29,7 +29,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+_DEFAULT_ROOT = Path(__file__).resolve().parent.parent
+ROOT = _DEFAULT_ROOT if (_DEFAULT_ROOT / "experiments").is_dir() else (_DEFAULT_ROOT / "auto-research")
 LEDGER = ROOT / "docs" / "ideas" / "master_idea_ledger.json"
 ACTIVE_STATUSES = {
     "ACTIVE", "IN_PROGRESS", "L3_REWORK", "SALVAGE_TO_ROBOTICS",

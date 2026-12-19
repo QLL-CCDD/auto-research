@@ -139,6 +139,70 @@ class TestDeployOfflineQueue(unittest.TestCase):
         for bad in ("4090_first_use", "qianlei-2"):
             self.assertNotIn(bad, src_l40s)
 
+    def test_deployed_make_evidence_isolated_from_stale_main_repo(self):
+        import shutil
+        import subprocess
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            target = root / "offline-queue"
+            stale_repo = root / "auto-research"
+            (stale_repo / "scripts").mkdir(parents=True)
+            (stale_repo / "experiments" / "common").mkdir(parents=True)
+            shutil.copy2(REPO / "experiments" / "common" / "tier1_harness.py",
+                         stale_repo / "experiments" / "common" / "tier1_harness.py")
+            # Simulate an older main-repo research_batch.py missing diagnose_probe
+            (stale_repo / "scripts" / "research_batch.py").write_text(
+                "BRIEF = ('loss',)\nPLAN = ('axis',)\n"
+                "def screen(x): return {'missing': []}\n"
+                "def ready(p): return True\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(dq.deploy(REPO, target, self.manifest, tag="init")["ok"])
+            # 1) Deployed verify must pass using co-deployed research_batch.py & audit_preflight.py
+            ver = dq.verify_deploy(REPO, target, self.manifest, check_imports=True)
+            self.assertTrue(ver["ok"], ver)
+            # 2) Direct CLI invocation of deployed make_evidence.py check with probe must NOT hit AttributeError
+            scope_p = root / "scope.json"
+            probe_p = root / "probe.json"
+            scope_p.write_text(json.dumps({
+                "brief": {"loss": "a", "prior": "b", "gap": "c", "baseline": "d", "falsifier": "e", "covered": False},
+                "plan": {"axis": "sr", "unit": "ep", "guard": "g", "stop": "s", "split": "seed",
+                         "target": 0.2, "minimum": 0.05, "cost_cap": 10.0, "experiment": "experiments/demo"},
+            }), encoding="utf-8")
+            probe_p.write_text(json.dumps({
+                "inputs": {
+                    "oracle_or_nominal_sr": 0.85,
+                    "baseline_srs": {"b1": 0.50, "b2": 0.45},
+                    "probe_seeds": [1, 2, 3],
+                    "tier1_holdout_seeds": [11, 12, 13],
+                    "probe_state_ids": ["ps1", "ps2", "ps3"],
+                    "holdout_state_ids": ["hs1", "hs2", "hs3"],
+                },
+                "source": "results/stage0_probe.json",
+                "duel_passed": True,
+                "ours_sr": 0.65,
+                "ablation_sr": 0.55,
+            }), encoding="utf-8")
+            r = subprocess.run(
+                [sys.executable, "-X", "utf8", str(target / "make_evidence.py"), "check",
+                 "--scope", str(scope_p), "--probe", str(probe_p)],
+                cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("AttributeError", r.stderr)
+            # 3) Negative: if co-deployed research_batch.py is removed and falls back to stale repo,
+            #    make_evidence MUST fail loudly on version mismatch (and verify_deploy catches it).
+            (target / "research_batch.py").unlink()
+            r_bad = subprocess.run(
+                [sys.executable, "-X", "utf8", str(target / "make_evidence.py"), "check",
+                 "--scope", str(scope_p), "--probe", str(probe_p)],
+                cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+            )
+            self.assertNotEqual(r_bad.returncode, 0)
+            self.assertIn("version mismatch", r_bad.stderr)
+            ver_bad = dq.verify_deploy(REPO, target, self.manifest, check_imports=True)
+            self.assertFalse(ver_bad["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

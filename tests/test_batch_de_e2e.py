@@ -271,7 +271,7 @@ class TestBatchDEAndFullE2E(unittest.TestCase):
             ar_mail.send("NV12", "gpt", "[GPT委托][cross_check] NV12-01 复核", refs=[str(req_cc)], push=False, qdir=q)
             def fake_cc(argv, **kw):
                 lm = Path(argv[argv.index("--output-last-message") + 1])
-                lm.write_text(json.dumps({"id": "NV12-01-cc1", "kind": "cross_check", "verdict": "OK",
+                lm.write_text(json.dumps({"id": "NV12-01-cc1", "verdict": "OK",
                                           "summary": "seeds verified disjoint", "findings": [], "gpuh": 0.0}), encoding="utf-8")
                 return mock.Mock(returncode=0)
             def spawn_inproc(mid):

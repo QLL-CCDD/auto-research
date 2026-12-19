@@ -304,17 +304,41 @@ def verify_deploy(repo: Path, target: Path, manifest: dict[str, Any], *, check_i
     import_errors: dict[str, str] = {}
     if check_imports and not plan["missing_src"]:
         mods = list(manifest.get("import_check_modules") or [])
+        # Do NOT inject repo/ or repo/scripts into sys.path: deployed target must be self-consistent
+        # against the actual runtime import path (catches stale main-repo dependency drift).
         code = (
-            "import importlib, json, sys\n"
+            "import importlib, inspect, json, sys\n"
             f"sys.path.insert(0, {str(target.resolve())!r})\n"
-            f"sys.path.insert(0, {str(repo.resolve())!r})\n"
-            f"sys.path.insert(0, {str((repo.resolve() / 'scripts'))!r})\n"
+            f"sys.path.append({str(repo.resolve())!r})\n"
             "errs = {}\n"
+            "loaded = {}\n"
             f"for m in {mods!r}:\n"
             "    try:\n"
-            "        importlib.import_module(m)\n"
+            "        loaded[m] = importlib.import_module(m)\n"
             "    except Exception as e:\n"
             "        errs[m] = f'{type(e).__name__}: {e}'\n"
+            "if 'make_evidence' in loaded:\n"
+            "    try:\n"
+            "        me = loaded['make_evidence']\n"
+            "        rb_file = str(getattr(me.rb, '__file__', ''))\n"
+            f"        if {str(target.resolve())!r}.lower() not in rb_file.lower():\n"
+            "            errs['make_evidence:rb_source'] = f'expected co-deployed research_batch, got {rb_file}'\n"
+            "        elif not hasattr(me.rb, 'diagnose_probe'):\n"
+            "            errs['make_evidence:diagnose_probe'] = f'missing diagnose_probe on {rb_file}'\n"
+            "        else:\n"
+            "            _ = me.check({}, {}, {'inputs': {'oracle_or_nominal_sr': 0.8, 'baseline_srs': {'b1': 0.4}, 'probe_seeds': [1, 2], 'tier1_holdout_seeds': [3, 4]}, 'source': 'smoke.json', 'duel_passed': True, 'ours_sr': 0.6, 'ablation_sr': 0.5}, None, None)\n"
+            "    except Exception as e:\n"
+            "        errs['make_evidence:smoke'] = f'{type(e).__name__}: {e}'\n"
+            "if 'run_remote_experiment' in loaded:\n"
+            "    try:\n"
+            "        ap_mod = loaded['run_remote_experiment']._load_audit_preflight()\n"
+            "        ap_file = str(getattr(ap_mod, '__file__', ''))\n"
+            f"        if {str(target.resolve())!r}.lower() not in ap_file.lower():\n"
+            "            errs['run_remote_experiment:ap_source'] = f'expected co-deployed audit_preflight, got {ap_file}'\n"
+            "        elif 'stage' not in inspect.signature(ap_mod.audit_dir).parameters:\n"
+            "            errs['run_remote_experiment:audit_dir'] = f'audit_dir missing stage param on {ap_file}'\n"
+            "    except Exception as e:\n"
+            "        errs['run_remote_experiment:smoke'] = f'{type(e).__name__}: {e}'\n"
             "print(json.dumps(errs, ensure_ascii=False))\n"
         )
         env = dict(os.environ, AUTO_RESEARCH_QUEUE_DIR=str(target.resolve()), PYTHONUTF8="1")

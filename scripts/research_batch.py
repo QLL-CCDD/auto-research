@@ -16,9 +16,15 @@ import time
 if __package__:
     from .offline_queue import wait_job_done as queue
 else:
-    from offline_queue import wait_job_done as queue
+    try:
+        from offline_queue import wait_job_done as queue
+    except ImportError:
+        import wait_job_done as queue
 
-ROOT = Path(__file__).resolve().parents[1]
+_DEFAULT_ROOT = Path(__file__).resolve().parents[1]
+ROOT = _DEFAULT_ROOT if (_DEFAULT_ROOT / "experiments").is_dir() else (_DEFAULT_ROOT / "auto-research")
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
 BRIEF = ("loss", "prior", "gap", "baseline", "falsifier")
 PLAN = ("axis", "unit", "guard", "stop", "split")
 FIELDS = ("brief", "plan", "probe", "pilot", "result", "checks")
@@ -353,7 +359,10 @@ def preflight(data, final=False, folder=None, before_results=False):
 
     before_results: the first probe has no results yet, so a missing audit_manifest.json is not an error there.
     """
-    from scripts import audit_preflight as ap
+    try:
+        import audit_preflight as ap
+    except ImportError:
+        from scripts import audit_preflight as ap
     name = data["plan"].get("experiment")
     if not present(name):
         raise ValueError("plan needs experiment path")

@@ -12,8 +12,8 @@
 |---|---|---|
 | `cross_check` | 初审 PASS 后、Tier-2 确认前；需冻结证据与反例问题 | **只读（`--sandbox read-only`，禁联网）**、`budget_gpuh: 0`；禁执行者自审；由宿主核验后代写 `reply.json`/`reply.md` |
 | `analyze` | 已有结果或卡瓶颈；需版本、数据路径与待判别问题 | **只读（`--sandbox read-only`，禁联网）**、`budget_gpuh: 0`；只输出分析与可证伪建议（附最小验证与停止条件），不执行建议 |
-| `validate` | 明确交接的复现；必填 `stage: probe\|confirm`（`confirm` 须独立初审 PASS 凭据）与比较口径 | `budget_gpuh > 0`；**禁改留出切分或种子**（除非授权计划显式含 `seed_override_authorized`）；整组对比同卡（G12） |
-| `branch_run` | 并行试改法；每分支独立请求，必填 `isolated_workdir` 或 `branch`（如 `gpt/<topic>-<short>`）与共享预算上限 `shared_budget_cap` | 实现权限（`allow_write`）与上卡权限（`allow_gpu`）分离；仅写隔离区，禁改原 `results/` 或推 `main`；同题多分支累计预算受硬上限约束 |
+| `validate` | 明确交接的复现；必填 `stage: probe\|confirm`（`confirm` 默认直接复用 `review_queue.json` 已有真实独立初审 PASS；若显式指定 `auditor_pass_ref` 或 `evidence_version` 则严格校验文件存在、题号、版本与非自审身份）与比较口径 | `budget_gpuh > 0`；**禁改留出切分或种子**（除非授权计划显式含 `seed_override_authorized`）；整组对比同卡（G12）；`allow_write: false` 时强制 `--sandbox read-only` 且禁上卡 |
+| `branch_run` | 并行试改法；每分支独立请求，必填 `isolated_workdir` 或 `branch`（如 `gpt/<topic>-<short>`）与共享预算上限 `shared_budget_cap` | 实现权限（`allow_write`）与上卡权限（`allow_gpu`）分离；**`allow_write: false` 时强制落盘 `--sandbox read-only` 且禁上卡/禁联网**；仅写隔离区，禁改原 `results/` 或推 `main`；同题多分支累计预算受硬上限约束 |
 
 未满足权限合同的请求（路径越界/`..` 逃逸、跨题路径、发件身份不符、过期 `due`、零预算请求上卡、未授权改种子、分支累计超限、自审、同请求键不同证据摘要），宿主**零实派**直接生成 `BLOCKED` 回执并列明缺项。
 
@@ -48,7 +48,7 @@ python -X utf8 Q\ar_mail.py send --from <线名> --to gpt --subject "[GPT委托]
 ## 三、回执与唯一发信约定（消除双重回信与旧回执）
 
 - **GPT 只交产物，禁止自己调 `ar_mail send` 或 `ar_mail ack`**，由宿主唯一验收集成、发回执信并 ack 委托信。
-- **隔离 `attempt` 目录**：每次执行分配唯一 `attempt_id`，宿主只验收本轮隔离产物（只读类从最终输出 JSON 经宿主代写；可写类写入 `<请求目录>/attempts/<attempt_id>/reply.json` 与 `reply.md`），且要求 `rc == 0`、`id/kind/attempt_id/evidence_digest` 全部一致后才原子晋升到 `<请求目录>/reply.json`，彻底杜绝吃旧回执或把异常退出当成功。
+- **隔离 `attempt` 目录与机器字段自动绑定**：每次执行分配唯一 `attempt_id`，宿主只验收本轮隔离产物（`sandbox_mode=read-only` 时从最终输出 JSON 经宿主代写；`workspace-write` 时写入 `<请求目录>/attempts/<attempt_id>/reply.json` 与 `reply.md`），要求 `rc == 0` 且 `id`/`verdict` 合法。`kind`、`attempt_id`、`evidence_digest` 由宿主基于本轮隔离尝试自动绑定（不强制 GPT 手工抄写）；若回执主动提供了这些字段但与当前任务冲突，仍严格拒收。
 - **结果卡决策四元字段（P2-03）**：`summary` 与 `next` 直接指向行动——「能支持什么｜最强反例｜下一项及成本｜两种结果各怎么做」；若两种结果不改变行动则删去补测建议。
 - **超时与重启防重派**：发生超时或宿主重启时，先查 `gpu_tasks.json` 是否仍有该请求在跑或待跑作业；若有则置 `reconcile_needed` 挂起对账，绝不盲重派。失败兜底成本显式标 `"gpuh": null, "gpuh_status": "unknown"`，不写 `0.0` 掩盖未知消耗。
 - **迟到重大反证**：若 `findings` 含 `severity: "fatal"`，宿主在回执标 `[LATE_FATAL_REAUDIT]` 并抄送 `auditor` 与 `monitor` 触发对应版本重审；原收件线已退役时自动转交 `monitor`。

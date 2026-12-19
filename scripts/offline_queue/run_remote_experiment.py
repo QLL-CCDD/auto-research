@@ -148,10 +148,35 @@ def _gpu_manager_call(args_list: list[str]) -> tuple[bool, str, str]:
         return False, "", f"{type(exc).__name__}: {exc}"
 
 
-def _run_preflight_strict(exp_dir: Path, stage: str = "confirm") -> None:
+def _load_audit_preflight():
+    """Prefer co-deployed offline-queue/audit_preflight.py before falling back to repo scripts/."""
+    if (HERE / "audit_preflight.py").is_file():
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import audit_preflight as ap
+        return ap
     from scripts import audit_preflight as ap
+    return ap
 
-    rep = ap.audit_dir(exp_dir, strict=True, stage=stage)
+
+def _run_preflight_strict(exp_dir: Path, stage: str = "confirm") -> None:
+    import inspect
+
+    ap = _load_audit_preflight()
+    orig_root = getattr(ap, "ROOT", None)
+    try:
+        if orig_root is not None:
+            ap.ROOT = REPO_ROOT
+        sig = inspect.signature(ap.audit_dir)
+        if "stage" in sig.parameters:
+            rep = ap.audit_dir(exp_dir, strict=True, stage=stage)
+        else:
+            rep = ap.audit_dir(exp_dir, strict=True)
+            if stage == "probe" and not (exp_dir / "audit_manifest.json").exists():
+                rep.errors = [e for e in rep.errors if not (e.startswith("[G24]") and "audit_manifest.json" in e)]
+    finally:
+        if orig_root is not None:
+            ap.ROOT = orig_root
     failures = rep.errors + [w for w in rep.warns if w.startswith(("[G5]", "[G6]", "[G8]", "[G14]", "[G34]"))]
     if failures:
         raise RuntimeError("PREFLIGHT_BLOCKED: " + "; ".join(failures[:3]))

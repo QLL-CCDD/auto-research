@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "manifest_version": "2026-12-20.1",
+  "manifest_version": "2026-12-20.2",
   "description": "Explicit controlled deployment manifest from auto-research repository to offline-queue runtime directory.",
   "never_auto_sync": [
     "AGENTS.md",
@@ -62,6 +62,7 @@
   ],
   "import_check_modules": [
     "ar_mail",
+    "audit_preflight",
     "colab_exec",
     "colab_remote",
     "colab_sync",
@@ -71,6 +72,7 @@
     "gpu_queue",
     "l40s_exec",
     "make_evidence",
+    "research_batch",
     "run_remote_experiment",
     "staged_review_gate",
     "wait_job_done"
@@ -92,6 +94,8 @@
     {"src": "scripts/offline_queue/staged_review_gate.py", "dst": "staged_review_gate.py", "group": "scripts"},
     {"src": "scripts/offline_queue/wait_job_done.py", "dst": "wait_job_done.py", "group": "scripts"},
     {"src": "scripts/make_evidence.py", "dst": "make_evidence.py", "group": "scripts"},
+    {"src": "scripts/research_batch.py", "dst": "research_batch.py", "group": "scripts"},
+    {"src": "scripts/audit_preflight.py", "dst": "audit_preflight.py", "group": "scripts"},
     {"src": "docs/prompts/roles/00_common.md", "dst": "role_prompts/00_common.md", "group": "prompts"},
     {"src": "docs/prompts/roles/01_pipeline_upgrade.md", "dst": "role_prompts/01_pipeline_upgrade.md", "group": "prompts"},
     {"src": "docs/prompts/roles/02_idea_manager.md", "dst": "role_prompts/02_idea_manager.md", "group": "prompts"},
