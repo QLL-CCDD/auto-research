@@ -1,0 +1,312 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-20",
+      "idea_id": "NV103-01",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "subagent_pathA_q1_q2_4b12203d",
+          "model": "inherit",
+          "role": "Q1 de-embodied operator + Q2 DreamerV3/TD-MPC2/HL-Gauss/SimBa source verification",
+          "queries": [
+            "symlog categorical critic HL-Gauss",
+            "exponential tilting moment matching projection RL",
+            "DreamerV3 symexp twohot implementation",
+            "TD-MPC2 two_hot_inv symlog decoding",
+            "DySEL learning supports categorical critic",
+            "general non-linear Bellman equations Jensen bias"
+          ]
+        },
+        {
+          "name": "subagent_pathB_q3_q4_q5_853eef7c",
+          "model": "inherit",
+          "role": "Q3 headline paraphrase + Q4 OpenReview 2024-2027 + Q5 MuJoCo/DMControl/MetaWorld categorical critic",
+          "queries": [
+            "categorical critic overestimation bias without max",
+            "bellman operator divergence smoothing kernel symlog",
+            "site:openreview.net HL-Gauss categorical value critic",
+            "site:openreview.net symlog two-hot distributional RL",
+            "MuJoCo DMControl MetaWorld categorical critic HL-Gauss",
+            "Simulus M3 symlog HL-Gauss world model"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2502.11537",
+          "canonical_id": "arXiv:2502.11537",
+          "title": "Simulus: Combining Improvements in Sample-Efficient World Model Agents",
+          "venue": "arXiv / OpenReview preprint (2025)",
+          "primary_category": "cs.LG",
+          "published": "2025-02-17",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Closest engineering neighbor that combines symlog with HL-Gauss (128 bins) in world-model value/reward heads, but uses naive inner-expectation decoding symexp(p^T z) without identifying the two-sided Jensen bootstrap distortion (inner underestimation vs outer gamma*exp(sigma^2/2) divergence) or proposing minimum-KL exponentially tilted expectation-preserving projection (ET-HLG). Included directly as steelman baseline Simulus_Inner_HLG.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.11537"
+        },
+        {
+          "arxiv_id": "2403.03950",
+          "canonical_id": "arXiv:2403.03950",
+          "title": "Stop Regressing: Training Value Functions via Classification for Scalable Deep RL",
+          "venue": "ICML 2024 (Oral)",
+          "primary_category": "cs.LG",
+          "published": "2024-03-06",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Introduces HL-Gauss strictly on uniform linear supports [v_min, v_max] with zero mention of symlog/symexp nonlinear grids, two-sided Jensen bias, gamma*exp(sigma^2/2) fixed-policy divergence, or exponential tilting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2403.03950"
+        },
+        {
+          "arxiv_id": "2301.04104",
+          "canonical_id": "arXiv:2301.04104",
+          "title": "Mastering Diverse Domains through World Models",
+          "venue": "arXiv 2023 / Nature 2025",
+          "primary_category": "cs.AI",
+          "published": "2023-01-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Source inspection confirms DreamerV3 uses outer expectation with value-space 2-bin linear two-hot on symexp bins (zero expectation bias, zero Gaussian smoothing); ET-HLG preserves full multi-bin HL-Gauss ordinal smoothing while retaining exact expectation conservation via minimum-KL tilting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2301.04104"
+        },
+        {
+          "arxiv_id": "2310.16828",
+          "canonical_id": "arXiv:2310.16828",
+          "title": "TD-MPC2: Scalable, Robust World Models for Continuous Control",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.LG",
+          "published": "2023-10-25",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Source inspection confirms TD-MPC2 uses symlog-space two-hot with inner-expectation decoding symexp(p^T z), exhibiting severe concave underestimation under stochastic/sparse high returns; does not use HL-Gauss or expectation-preserving tilting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2310.16828"
+        },
+        {
+          "arxiv_id": "2607.01880",
+          "canonical_id": "arXiv:2607.01880",
+          "title": "Learning the Supports for Categorical Critic in Reinforcement Learning",
+          "venue": "RLC 2026 / arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-07-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DySEL learns dynamic endpoints [v_min, v_max] for uniform linear HL-Gauss to reduce boundary truncation error; orthogonal to interior nonlinear symlog Jensen bootstrap distortion and minimum-KL exponential tilting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.01880"
+        },
+        {
+          "arxiv_id": "2502.15280",
+          "canonical_id": "arXiv:2502.15280",
+          "title": "Hyperspherical Normalization for Scalable Deep Reinforcement Learning",
+          "venue": "ICML 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-02-21",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SimBaV2 uses linear C51 support [-5, 5] with running reward scaling instead of symlog supports; serves as our linear-support competing route baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.15280"
+        },
+        {
+          "arxiv_id": "2402.13425",
+          "canonical_id": "arXiv:2402.13425",
+          "title": "Investigating the Histogram Loss in Regression",
+          "venue": "JMLR 2026",
+          "primary_category": "cs.LG",
+          "published": "2024-02-20",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Analyzes supervised non-bootstrapped regression bias of uniform linear HL-Gauss; does not study nonlinear symlog grids, RL Bellman fixed-policy amplification gamma*exp(sigma^2/2), or exponential tilting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.13425"
+        },
+        {
+          "arxiv_id": "1805.11593",
+          "canonical_id": "arXiv:1805.11593",
+          "title": "Observe and Look Further: Achieving Consistent Performance on Atari",
+          "venue": "arXiv 2018",
+          "primary_category": "cs.LG",
+          "published": "2018-05-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Studies scalar MSE invertible value rescaling h(x) and single-sided stochastic underestimation; does not involve categorical smoothing kernels, deterministic no-max divergence gamma*exp(sigma^2/2), or I-projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1805.11593"
+        },
+        {
+          "arxiv_id": "1907.03687",
+          "canonical_id": "arXiv:1907.03687",
+          "title": "General non-linear Bellman equations",
+          "venue": "arXiv 2019",
+          "primary_category": "cs.LG",
+          "published": "2019-07-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Analyzes scalar nonlinear Bellman operators under stochastic transitions (zero bias in deterministic MDPs); does not cover categorical smoothing kernels or deterministic outer-expectation divergence.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1907.03687"
+        },
+        {
+          "arxiv_id": "1802.08163",
+          "canonical_id": "arXiv:1802.08163",
+          "title": "An Analysis of Categorical Distributional Reinforcement Learning",
+          "venue": "AISTATS 2018",
+          "primary_category": "stat.ML",
+          "published": "2018-02-22",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Proves mean-preservation of the 2-bin Cramer projection Pi_C; ET-HLG generalizes exact mean-preserving categorical projection from 2-bin linear interpolation to arbitrary smooth HL-Gauss priors on nonlinear supports via minimum-KL I-projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1802.08163"
+        },
+        {
+          "arxiv_id": "1707.06887",
+          "canonical_id": "arXiv:1707.06887",
+          "title": "A Distributional Perspective on Reinforcement Learning",
+          "venue": "ICML 2017",
+          "primary_category": "cs.LG",
+          "published": "2017-07-21",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Linear C51 categorical RL with 2-bin projection; no symlog nonlinear grid or HL-Gauss smoothing.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1707.06887"
+        },
+        {
+          "arxiv_id": "2410.08896",
+          "canonical_id": "arXiv:2410.08896",
+          "title": "MAD-TD: Model-Augmented Data stabilizes High Update Ratio RL",
+          "venue": "ICLR 2025 (OpenReview 6RtRsg8ZV1)",
+          "primary_category": "cs.LG",
+          "published": "2024-10-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Uses linear HL-Gauss with manually tuned task-dependent bounds [-150*AR, 150*AR]; highlights the practical need for scale-free symlog HL-Gauss without bootstrap divergence.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.08896"
+        },
+        {
+          "arxiv_id": "2410.09754",
+          "canonical_id": "arXiv:2410.09754",
+          "title": "SimBa: Simplicity Bias for Scaling Up Parameters in Deep Reinforcement Learning",
+          "venue": "ICLR 2025 (OpenReview jXLiDKsuDo)",
+          "primary_category": "cs.LG",
+          "published": "2024-10-13",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Uses scalar MSE critic with residual architecture and RSNorm; no categorical critic or symlog projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.09754"
+        },
+        {
+          "arxiv_id": "2505.23150",
+          "canonical_id": "arXiv:2505.23150",
+          "title": "Bigger, Regularized, Categorical: High-Capacity Value Functions are Efficient Multi-Task Learners",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-05-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Studies high-capacity categorical critics for multi-task MetaWorld/DMControl without analyzing symlog two-sided Jensen bias or exponential tilting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.23150"
+        },
+        {
+          "arxiv_id": "1602.07714",
+          "canonical_id": "arXiv:1602.07714",
+          "title": "Learning values across many orders of magnitude",
+          "venue": "NeurIPS 2016",
+          "primary_category": "cs.LG",
+          "published": "2016-02-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "PopArt adaptive affine output normalization for scalar MSE critics; non-stationary running statistics baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1602.07714"
+        },
+        {
+          "arxiv_id": "2406.06309",
+          "canonical_id": "arXiv:2406.06309",
+          "title": "Is Value Functions Estimation with Classification Plug-and-play for Offline Reinforcement Learning?",
+          "venue": "TMLR 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-06-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Empirical offline RL audit of linear HL-Gauss sensitivity to support range; no symlog Jensen theory or exponential tilting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2406.06309"
+        },
+        {
+          "arxiv_id": "2608.02181",
+          "canonical_id": "arXiv:2608.02181",
+          "title": "Start Classifying: Categorical Critics for LLM Reinforcement Learning",
+          "venue": "COLM 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-08-03",
+          "overlap_level": "none",
+          "cited": true,
+          "delta_boundary": "Bounded binary-reward on-policy LLM PPO with linear HL-Gauss; no symlog or off-policy TD divergence.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.02181"
+        },
+        {
+          "arxiv_id": "2609.32819",
+          "canonical_id": "arXiv:2609.32819",
+          "title": "Dormant but Not Diverging: Early Value Growth Forecasts Which Seeds Fail in High-UTD Soft Actor-Critic",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.AI",
+          "published": "2026-09-26",
+          "overlap_level": "none",
+          "cited": true,
+          "delta_boundary": "Early-warning Q-climb monitor for scalar MSE high-UTD SAC; orthogonal to categorical symlog projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.32819"
+        },
+        {
+          "arxiv_id": "2310.17805",
+          "canonical_id": "arXiv:2310.17805",
+          "title": "Reward Scale Robustness for Proximal Policy Optimization via DreamerV3 Tricks",
+          "venue": "arXiv 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-10-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Ports DreamerV3 2-bin symexp twohot to PPO without HL-Gauss smoothing or exponential tilting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2310.17805"
+        },
+        {
+          "arxiv_id": "OpenReview:cGu5LtGcRD",
+          "canonical_id": "OpenReview:cGu5LtGcRD",
+          "title": "Adaptive HL-Gaussian: A Value Function Learning Method with Dynamic Support Adjustment",
+          "venue": "ICLR 2025 Submission (OpenReview cGu5LtGcRD, Reject)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "OpenReview attribution preserved: adjusts linear uniform HL-Gauss support endpoints dynamically; orthogonal to nonlinear symlog Jensen distortion and ET-HLG.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "OpenReview:ICLR2027-Sub12837",
+          "canonical_id": "OpenReview:ICLR2027-Sub12837",
+          "title": "Categorical Regression in REBEL: Rate Preservation, Boundary Bias, and No General Robustness",
+          "venue": "ICLR 2027 Under Review (OpenReview Submission #12837)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "OpenReview attribution preserved: analyzes boundary winsorization bias in offline REBEL regression; distinct from off-policy TD symlog two-sided Jensen divergence and ET-HLG.",
+          "g36_verified": false
+        }
+      ]
+    }
+  ]
+}
