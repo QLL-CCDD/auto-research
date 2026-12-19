@@ -1,0 +1,22 @@
+{
+  "job_id": "nv202_01_stage0a_v2c_causal_b9938d28acc3",
+  "source_sha": "3a335a62a14af6fe6c583e4ce904bbdaaaeb3b61",
+  "experiment_dir": "experiments/nv202_01_jepa_local_jer",
+  "gpu": "L4",
+  "gpu_fallback": [
+    "G4",
+    "T4"
+  ],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_v2c_causal.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv202_01_jepa_local_jer/run_stage0a_v2_causal.py'\"'\"', *['\"'\"'--seeds'\"'\"', '\"'\"'0,1'\"'\"', '\"'\"'--epochs'\"'\"', '\"'\"'50'\"'\"', '\"'\"'--batch-size'\"'\"', '\"'\"'256'\"'\"', '\"'\"'--out'\"'\"', '\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_v2c_causal.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_v2c_causal.json",
+    "require_keys": []
+  }
+}
