@@ -1,0 +1,24 @@
+{
+  "job_id": "CONN_colabL4_202612192036",
+  "source_sha": "688d66fc6254fb32eb7c1d1b3d9fea526a690eb4",
+  "experiment_dir": "experiments/nv1_aniso_contact_push_rl",
+  "gpu": "L4",
+  "gpu_fallback": [
+    "G4",
+    "T4"
+  ],
+  "timeout_min": 15,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "nvidia-smi -L && python3 - <<'PY'\nimport json, os, pathlib, subprocess\ngpu = subprocess.check_output([\"nvidia-smi\", \"--query-gpu=name,memory.total,driver_version\", \"--format=csv,noheader\"], text=True).strip()\ninfo = {\"smoke_ok\": True, \"gpu\": gpu}\ntry:\n    import torch\n    torch.backends.cuda.matmul.allow_tf32 = False\n    torch.backends.cudnn.allow_tf32 = False\n    a = torch.randn(512, 512, device=\"cuda\", dtype=torch.float32)\n    s = (a @ a).sum().item()\n    info.update(torch=torch.__version__, cuda=torch.cuda.is_available(), fp32_matmul_finite=(s == s and abs(s) != float(\"inf\")))\nexcept Exception as e:\n    info.update(torch_error=repr(e)[:300])\nout = pathlib.Path(os.environ[\"OUT_DIR\"]) / \"result.json\"\nout.parent.mkdir(parents=True, exist_ok=True)\nout.write_text(json.dumps({\"comparison\": info}, indent=2) + \"\\n\", encoding=\"utf-8\")\nPY",
+  "artifacts": [
+    "result.json"
+  ],
+  "done_criteria": {
+    "file": "result.json",
+    "require_keys": [
+      "comparison"
+    ]
+  }
+}
