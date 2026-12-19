@@ -212,12 +212,25 @@ def resolve_codex(cfg: dict) -> str:
         return p
     try:
         out = subprocess.run(["powershell", "-NoProfile", "-Command",
-                              "(Get-CimInstance Win32_Process -Filter \"Name='codex.exe'\" | "
-                              "Where-Object { $_.ExecutablePath -like '*WindowsApps*' } | Select-Object -First 1).ExecutablePath"],
+                              "$p=(Get-CimInstance Win32_Process -Filter \"Name='codex.exe'\" | "
+                              "Where-Object { $_.ExecutablePath -like '*WindowsApps*' } | Select-Object -First 1).ExecutablePath; "
+                              "if (-not $p) { $i=(Get-AppxPackage -Name OpenAI.Codex | Sort-Object Version -Descending | "
+                              "Select-Object -First 1).InstallLocation; if ($i) { $p=Join-Path $i 'app\\resources\\codex.exe' } }; $p"],
                              capture_output=True, text=True, timeout=30).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         out = ""
-    return out if out and Path(out).is_file() else p
+    cache = QUEUE_DIR / "gpt_bridge_codex_path.txt"
+    if out and Path(out).is_file():
+        try:
+            cache.write_text(out, encoding="utf-8")  # remembered for when the desktop app is closed
+        except OSError:
+            pass
+        return out
+    try:
+        cached = cache.read_text(encoding="utf-8").strip()
+    except OSError:
+        cached = ""
+    return cached if cached and Path(cached).is_file() else p
 
 
 def cmd_run(a) -> int:

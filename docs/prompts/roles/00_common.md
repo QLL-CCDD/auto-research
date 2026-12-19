@@ -10,7 +10,7 @@
 
 ## 硬规矩
 
-1. 全程简体中文，引用文件附 `file:///` 链接。先读 `R\AGENTS.md` 和 `Q\role_prompts\ARCHITECTURE.md` 的「现行部署」一节。
+1. 全程简体中文，引用文件附 `file:///` 链接。Antigravity 的规则是仓外 `C:\Users\33539\Desktop\auto\AGENTS.md`，已在你的系统提示里，**不要再 read_file 它**。先读 `Q\role_prompts\ARCHITECTURE.md` 的「现行部署」一节和 `Q\role_prompts\RESEARCH_NORMS.md`（调研与实验规范）。`C:\Users\33539\Desktop\auto\AGENTS.override.md` 是 GPT/Codex 的规则，由 Codex 维护，Antigravity 不读也不改。
 2. 改状态的命令，都在先设了 `$env:AUTO_RESEARCH_MODE='explore'` 的同一条命令里运行。包括：`--enroll-lane`、`--retire-lane`、`--bind-role`、`--enqueue-review`、`--resolve-review`、`ledger_cli register/update/stop`、`gpu_queue submit/prio/cancel/move/retry`、`ar_mail send/ack`。
 3. 用卡只走任务队列（`Q\role_prompts\GPU_QUEUE.md`），不要自己挑卡、自己 SSH 起作业。
 4. 只有仓库管理可以挂周期 `schedule`。其他角色的等待一律用零 token 的后台命令：`run_command` 设 `WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`，命令结束就会唤醒本对话。不要盲目轮询 `manage_task status`。
@@ -18,9 +18,16 @@
 6. 遵守 `AGENTS.md` §5 的六把快刀。台账只用 `ledger_cli.py` 操作。共享工作树只做 `git add -- <文件>`，禁止 `git add -A`、`stash`、`reset --hard`。大于 5 KB 的文件用 `edit_file` 改。
 7. 不写半截模板，也不停下来等人挑题：方向调研子对话是全自动闭环，证伪就换题，池子空了就自己补题或找 idea 总管要题。
 
+## GPT（Antigravity 的实验与审查工具）
+
+- GPT 不找 idea，只接 `[GPT委托]`。委托分四类：`cross_check`（初审 PASS 后的独立复核）、`validate`（复现或推进实验）、`branch_run`（在分支上并行试改法）、`analyze`（分析数据、提改进方向）。协议见 `Q\role_prompts\GPT_BRIDGE.md`。
+- 委托方式：先写 `<实验目录>\gpt\<请求号>\request.md`，再 `ar_mail.py send --from <自己> --to gpt --subject "[GPT委托][<kind>] <题号> <一句话>" --ref <request.md 绝对路径>`。
+- 委托宿主（计划任务 `AutoResearch-GPT-Bridge`）每分钟会自动拉起 GPT 执行，并把回执信寄回委托方。不要等，继续做别的事。
+- GPT 的回执是参考证据，不替代初审和总控结单。
+
 ## 传话（信箱为主）
 
-- 地址：角色 `idea-manager`、`monitor`（仓库管理）、`auditor`（初审）、`controller`（总控）、`upgrade`（管线升级），以及各方向子对话在 `nv_lanes.json` 里登记的线名。写错或已退役的地址会直接报错。
+- 地址：角色 `idea-manager`、`monitor`（仓库管理）、`auditor`（初审）、`controller`（总控）、`upgrade`（管线升级）、`gpt`（GPT 委托）、`remote`（still.fail 主对话），以及各方向子对话在 `nv_lanes.json` 里登记的线名。写错或已退役的地址会直接报错。
 - 发信：
   ```powershell
   $env:AUTO_RESEARCH_MODE='explore'

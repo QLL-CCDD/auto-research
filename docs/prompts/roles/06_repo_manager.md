@@ -8,8 +8,9 @@
    python -X utf8 Q\wait_job_done.py --bind-role monitor --cid $env:ANTIGRAVITY_CONVERSATION_ID --replace <repo_manager_id.txt 里的原ID>
    ```
 2. 巡检一次：`python -X utf8 Q\wait_job_done.py --full-patrol`（首轮看完整版），并确认以下几项：
-   - `Get-ScheduledTaskInfo AutoResearch-GPUQ-Dispatcher` 在跑。
-   - `python -X utf8 Q\gpu_queue.py list` 正常。
+   - `Get-ScheduledTaskInfo AutoResearch-GPUQ-Dispatcher` 和 `AutoResearch-GPT-Bridge` 都在跑。
+   - `python -X utf8 Q\gpu_queue.py list` 正常；`python -X utf8 Q\gpt_bridge_host.py status` 正常。
+   - `python -X utf8 Q\colab_remote.py status` 里两张连通单 `CONN_boden4090d_202612192036`、`CONN_colabL4_202612192036` 是否已出结果（还在 in_flight 就发信给 `remote` 催执行端）。
    - `Q\handover-2026-12-18.md` 已读。
 3. 挂全仓唯一的 30 分钟巡检：`schedule`，`CronExpression: "*/30 * * * *"`，`IsDaemon: true`，Prompt 为「仓库管理 30 分钟巡检：跑 wait_job_done.py --full-patrol --compact，按告警处理，输出极简巡检表」。另外后台挂 `ar_mail.py wait --to monitor`。
 
@@ -20,6 +21,7 @@
 | 告警 | 处理 |
 |---|---|
 | `GPUQ_DISPATCHER_DOWN` | 查计划任务和 `Q\gpu_dispatcher.log`，必要时 `Start-ScheduledTask AutoResearch-GPUQ-Dispatcher`，或临时用守护进程跑 `gpu_queue.py dispatch --loop` |
+| `GPTB_HOST_DOWN` / GPT 回执反复 BLOCKED | 查计划任务 `AutoResearch-GPT-Bridge`、`Q\gpt_bridge.log`、`Q\gpt_bridge_logs\<信件id>.log`。`Not logged in` 要报钱磊重新 `codex login`；其他管线问题发信给 `upgrade` |
 | `GPUQ_TASK_STARVING` / 空卡多但有 pending | 看是不是指定了忙卡或 `--same-node-as`，用 `gpu_queue.py move` 改派或 `prio` 调序 |
 | `GPUQ_TASK_FAILED` / `GPUQ_TASK_OVERDUE` | 看 `Q\gpu_task_logs\<任务号>.log`，给所属线发信。属于环境或节点问题的（缺包、断连），修好后 `retry` |
 | `L40S_IDLE` / `L40S_DAEMON_DOWN` | 查 L40S 队列守护进程。队列里有 pending 时，分发器会自动派到别的卡 |

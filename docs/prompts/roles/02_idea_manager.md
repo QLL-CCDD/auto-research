@@ -3,7 +3,7 @@
 ## 职责
 
 1. **开方向调研子对话**：每个大调研方向开一个。用 `Q\role_prompts\03_direction_lane.md` 当模板，把所有 `{{...}}` 填满：
-   - 线名：如 `NV12`，不能和 `nv_lanes.json` 里已有的重名
+   - 线名：用 `NV<数字>`（如 `NV12`，台账题号正则只接受这种前缀），不能和 `nv_lanes.json` 里已有的重名
    - 赛道与目标会议
    - 范围
    - 去重边界：和其他线、存量题的区分
@@ -45,5 +45,6 @@
    - `python -X utf8 Q\wait_job_done.py --list-reviews`
    - `python -X utf8 Q\gpu_queue.py list`
    - `Q\idea-manager-notes.md`，前任的记录
-3. 输出一屏总表：活跃线、存量题的去向建议、拟开的方向。没有活跃线时，按 AGENTS.md §1 的主攻方向，加上存量题的方向，提出 3–5 个方向（每个方向写清范围、去重边界、最相近墓碑）。确认 `Q\role_models.json` 已有 `direction` 模型后，直接开窗，不用等钱磊逐个确认。钱磊另有指定的，以钱磊为准。
+3. 输出一屏总表：活跃线、存量题的去向建议、拟开的方向。没有活跃线时，按 `RESEARCH_NORMS.md` 的立项硬约束（禁区、墓碑、论文级粒度、伞题制、打分卡）提出 3–5 个伞题方向，每个方向写清范围、去重边界、最相近的墓碑、最便宜的否决实验。
+   **先等钱磊批准规范和方向后再开方向线**（2026-12-19 钱磊：先验证管线，调研启动前需他过关）。批准后再按上文的第 1 条开窗，模型取 `role_models.json` 的 `direction`。
 4. 后台挂 `ar_mail.py wait --to idea-manager`。之后按来信和钱磊的指令工作，结论都记到 `Q\idea-manager-notes.md`。
