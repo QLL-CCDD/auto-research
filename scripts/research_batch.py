@@ -288,7 +288,8 @@ def diagnose_probe(probe: dict) -> dict:
     if not isinstance(args, dict):
         return {"status": "CONTRACT_MISSING", "reason": "probe.inputs 缺失"}
     keys = ("oracle_or_nominal_sr", "baseline_srs", "probe_seeds", "tier1_holdout_seeds",
-            "probe_state_ids", "holdout_state_ids", "min_oracle_sr", "min_gap", "alt_ratio", "min_alt_ratio")
+            "probe_state_ids", "holdout_state_ids", "alt_metric_ratio")
+    # Thresholds (min_solvable_sr/min_headroom_sr/min_alt_ratio) stay at the harness defaults: a receipt never sets them.
     try:
         receipt = th.evaluate_gate0_probe(**{k: args[k] for k in keys if k in args})
     except (KeyError, TypeError, ValueError, AssertionError) as exc:
