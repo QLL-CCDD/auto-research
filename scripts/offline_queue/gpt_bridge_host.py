@@ -554,12 +554,18 @@ def _match_auditor_pass_record(
     rec_topic = str(rec.get("idea_id") or rec.get("topic") or "").strip()
     if not rec_topic or rec_topic.upper() != topic.upper():
         return False, f"auditor PASS proof topic mismatch ({rec_topic!r} != {topic!r})"
-    rec_ver = str(rec.get("evidence_version") or "").strip()
+    versions = {str(rec[k]).strip() for k in ("version", "evidence_version") if str(rec.get(k) or "").strip()}
+    if len(versions) > 1:
+        return False, "auditor PASS proof has conflicting evidence_version fields"
+    rec_ver = next(iter(versions), "")
     if not rec_ver:
         return False, "auditor PASS proof missing evidence_version"
     if expected_version and rec_ver != expected_version:
         return False, f"auditor PASS proof evidence_version mismatch ({rec_ver!r} != {expected_version!r})"
-    reviewer = str(rec.get("resolver_cid") or rec.get("reviewer") or rec.get("auditor_cid") or "").strip()
+    reviewers = {str(rec[k]).strip() for k in ("resolved_by", "resolver_cid", "reviewer", "auditor_cid") if str(rec.get(k) or "").strip()}
+    if len(reviewers) > 1:
+        return False, "auditor PASS proof has conflicting reviewer fields"
+    reviewer = next(iter(reviewers), "")
     if not reviewer:
         return False, "auditor PASS proof missing independent reviewer/resolver_cid identity"
     rec_submitters = {
