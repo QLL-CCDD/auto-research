@@ -1,0 +1,22 @@
+{
+  "job_id": "nv103_01_stage0a_hc_b8bf8a2628ff",
+  "source_sha": "3b88c2f036c66ed885c06646a278b3476114a29d",
+  "experiment_dir": "experiments/nv103_01_et_hlg",
+  "gpu": "L4",
+  "gpu_fallback": [
+    "G4",
+    "T4"
+  ],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_hc.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv103_01_et_hlg/run_stage0a_mujoco.py'\"'\"', *['\"'\"'--env'\"'\"', '\"'\"'HalfCheetah'\"'\"', '\"'\"'--seeds'\"'\"', '\"'\"'0,1'\"'\"', '\"'\"'--steps'\"'\"', '\"'\"'80000'\"'\"', '\"'\"'--utd'\"'\"', '\"'\"'2'\"'\"', '\"'\"'--burst_prob'\"'\"', '\"'\"'0.1'\"'\"', '\"'\"'--num_bins'\"'\"', '\"'\"'51'\"'\"', '\"'\"'--z_max'\"'\"', '\"'\"'10.0'\"'\"', '\"'\"'--sigma_ratio'\"'\"', '\"'\"'0.75'\"'\"', '\"'\"'--sr_threshold'\"'\"', '\"'\"'3000.0'\"'\"', '\"'\"'--out'\"'\"', '\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_hc.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_hc.json",
+    "require_keys": []
+  }
+}
