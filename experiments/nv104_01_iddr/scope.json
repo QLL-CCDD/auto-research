@@ -1,0 +1,30 @@
+{
+  "id": "NV104-01",
+  "lane": "NV104",
+  "track": "线性递推与状态空间模型的谱几何与记忆机理 · ICLR 2027",
+  "brief": {
+    "science_question": "固定状态线性递推模型（SSM/Mamba、Gated DeltaNet、DeltaProduct、GLA）为何在单独执行状态追踪时可用实数负特征值或复数旋转达近 100% 精度，但一旦与高干扰联想记忆并发执行（如 CST-AR 或代码变量追踪），其 4x-8x 长度外推立刻断崖崩塌？该崩塌是否源于实数区间 [-1, 1] 门控切换的‘过零耗散陷阱’（未饱和门控误差致奇异值按 (1-delta)^(rho*T) 指数塌缩）与多头 BPTT‘优化期跨头谱拥挤’，能否在严格相等的总状态预算下以正交双谱解耦（SO(2)/SO(d) 保范追踪头 + 耗散 Delta 联想头 + 跨谱门控读出）彻底消除？",
+    "loss": "现有负特征值线性递推（ICLR 2025 Oral UvTo3tVBk2、DeltaProduct 2502.10297、Gated DeltaNet）的状态转移受限于实数区间 [-1, 1]：从 +1 切换到 -1 必穿过 0 点，在并发干扰下轻微门控未饱和误差 delta 经 rho*T 步放大为 (1-delta)^(rho*T) 指数坍缩；复数 SSM（Mamba-3 ICLR 2026 Oral HwCvaJOiCj 等）仍将衰减门与复旋转乘性耦合于同头；且多头模型在 BPTT 优化期出现跨头谱拥挤，导致无损群状态追踪（|lambda|===1）与耗散联想记忆（|lambda|<1）相互牵制。",
+    "prior": "ICLR 2025 Oral Negative Eigenvalues (arXiv:2411.12537 / OpenReview:UvTo3tVBk2); DeltaProduct (arXiv:2502.10297); Complex KDA (arXiv:2609.24797); Mamba-3 (arXiv:2603.15569 / OpenReview:HwCvaJOiCj); Oscillatory Delta Networks / ODN-SO(2) (OpenReview:NXWLaiiJKm, ICLR 2027 Sub 22662); Integral DeltaNet (OpenReview:2RuXSrvuem, ICLR 2027 Sub 11995); AUSSM (arXiv:2507.05238); Python REPL State Tracking (arXiv:2602.14814); Error Control Dynamics (arXiv:2605.07755); SpectralShift (arXiv:2609.14320); MDN (arXiv:2605.05838); Gated DeltaNet (arXiv:2412.06464); Hymba (arXiv:2411.13676); Kalman Linear Attention (arXiv:2602.10743).",
+    "gap": "双路独立查重（YELLOW）确认尚无工作提出按头硬约束双谱正交解耦（|lambda|===1 保范旋转追踪头 + |lambda|<1 耗散 Delta 记忆头 + 跨谱门控读出）以解决并发状态追踪+高干扰联想记忆的外推崩塌：现有强近邻要么受限于实数[-1,1]过零耗散（Grazzi et al. / DeltaProduct / GDN / Integral DeltaNet / SpectralShift），要么将旋转与衰减/擦写耦合在同一头内导致并发谱拥挤（Mamba-3 / Complex KDA / ODN-SO(2) / MDN），要么仅做层间深度交替而非同层按头正交解耦+跨谱门控读出（AUSSM+Mamba），要么依赖 O(T) Softmax KV Cache 打破纯固定状态 O(1) 递推（Hymba）。",
+    "mechanism": "提出 IDDR（Isometric-Dissipative Dual-Spectrum Recurrence）：在严格相等的总状态维度、状态字节与参数量预算下，将多头线性递推按头正交拆分为两类物理约束子空间——(1) 严格单位圆保范旋转头（2x2 SO(2) 块或 Givens/Cayley SO(d) 旋转，|lambda|===1，状态在 +1 与 -1 间沿复单位圆连续旋转永不穿过原点 0，免疫未饱和门控指数衰减，同时保持 O(L) 并行 Associative Scan）；(2) 标准耗散 Delta/门控联想记忆头（|lambda| in [0,1)，专司键值覆盖、擦除与抗干扰检索）；(3) 轻量跨谱门控读出（Cross-Spectral Gated Readout），允许状态追踪头与联想记忆头在输出端协同融合而互不污染递推谱。",
+    "transfer_scope": "首套可控基准：并发状态追踪+多查询联想检索 CST-AR（训练 L=64 -> 4x-8x 外推 L=128/256/512，含模计数/S_3 群追踪 + 并发 MQAR + 干扰比例 rho in {0%, 50%, 70%}）；首套余量通过后扩展至第二套公开基准 Python REPL 代码变量追踪扩展集（arXiv:2602.14814）及跨 3 类骨干（Gated DeltaNet / DeltaProduct / Complex SSM / GLA）与 60M-125M 代码/语言模型（TinyStories / Python-Edu），并补充冻结公开 <=1.3B 预训练线性模型的实测特征值谱分布诊断。",
+    "baseline": "严格同总状态尺寸与参数量、独立 3 档 LR 调优的强基线：(1) 标准多头 Gated DeltaNet（beta in [0,2] 覆盖负特征值）；(2) DeltaProduct（n_h=2 多步 Householder 反射）；(3) Coupled Complex-Delta / ODN-SO(2) 风格同头耦合基线（每头同时含 SO(2) 旋转 + 衰减门 + Delta 擦写，直面回应 Mamba-3 / Complex KDA / ODN 质疑）；(4) Coupled Complex SSM（类 Mamba-3 衰减-旋转乘性耦合）；(5) 最毒平凡基线 Veto-1 Static-Split Real（手工硬拆一半实数负特征值头固定衰减 alpha===1 + 一半标准 Gated DeltaNet）；(6) 层间交替消融（类 AUSSM+Delta）与无跨谱门控读取消融；(7) 同预算特权路由 Oracle（显式 task_stream 路由）作为问题可解性上界。",
+    "falsifier": "(1) Stage-0a 首套基准 CST-AR（L=64->256/512, rho=50%/70%）中，特权路由 Oracle SR < 0.60，或 3-LR 调优的 Gated DeltaNet / Coupled Complex-Delta(ODN-style) / Coupled Complex SSM 相对 Oracle 未出现 >=15 pp 外推崩塌缺口（GATE0_NO_HEADROOM）；(2) Stage-0b 中 IDDR 无法在同状态预算下对全部强基线（含 Coupled Complex-Delta 与最毒平凡基线 Static-Split Real）及核心消融（无跨谱门控/层间交替）取得 >=+5.0 pp 双净胜；(3) 实测特征值谱未呈现过零收缩或跨头谱拥挤现象；(4) 单任务护栏（纯状态追踪或纯 MQAR）出现显著退化（CI 下界 < -2.0 pp）。",
+    "top_risk": "(1) 2026-2027 同期复数/旋转耦合竞品（Mamba-3 / Complex KDA / ODN-SO(2)）已将特征值放上复平面，若同头耦合复旋转+Delta 能靠 BPTT 自动学会部分头 r_t->1、部分头 r_t<1 而打平 IDDR，则双谱硬解耦无效（对策：Stage-0a/0b 直接纳入 Coupled Complex-Delta / ODN-SO(2) 为头号钢人基线正面决胜）；(2) 最毒平凡基线 Static-Split Real（锁死一半实数头 alpha===1）直接打平 IDDR（对策：Stage-0b 正面对决并对比未饱和门控下的奇异值衰减）；(3) 非阿贝尔群 S_3/S_5 需非交换 Givens/Cayley SO(d) 而非纯 2x2 SO(2)（对策：明确区分阿贝尔 SO(2) 与非阿贝尔 SO(d) 块旋转，并诚实遵循 arXiv:2605.07755 声明不突破有限精度仿射漂移极限）。",
+    "recommendation": "优先验证（NV104 第一顺位；双路独立查重完成裁决 YELLOW，非 RED；立即启动首套基准 CST-AR 的单卡 FP32 Stage-0a/0b 探针正面检验 Gated DeltaNet / Coupled Complex-Delta / Static-Split Real 缺口与双净胜）",
+    "covered": false
+  },
+  "plan": {
+    "experiment": "experiments/nv104_01_iddr",
+    "axis": "concurrent_extrapolation_accuracy_4x_8x",
+    "unit": "accuracy_pp",
+    "target": 15.0,
+    "minimum": 5.0,
+    "cost_cap": 30.0,
+    "guard": "严格匹配总状态字节与参数量（差异 < 1%）；单任务纯状态追踪与纯 MQAR 护栏相对最强基线无统计显著退化（CI 下界 > -2.0 pp）；同卡 FP32 --timing 实测单步墙钟开销增幅可控",
+    "stop": "Stage-0a 首套 CST-AR 外推（4x-8x）中 Oracle SR < 0.60 或最强 3-LR 基线与 Oracle 缺口 < 15 pp，或 Stage-0b IDDR 无法在同预算下净胜最强基线及最毒平凡基线 Static-Split Real 至少 +5.0 pp",
+    "split": "probe_seeds=[0,1] 用于 Stage-0a/0b 现象、谱拥挤诊断与机制快筛；holdout_seeds=[100,101,102,103,104] 严格互斥留出用于 Tier-1/Tier-2；首套基准余量通过后再启动第二套公开基准（Python REPL 变量追踪 + 小型语言/代码模型）",
+    "closure": "CST-AR（阿贝尔+非阿贝尔群 x MQAR x 干扰扫描）+ Python REPL 变量追踪 + 跨 3 类骨干（Gated DeltaNet / DeltaProduct / Complex SSM / GLA）+ 60M-125M 代码/语言模型 + 冻结公开 <=1.3B 线性模型谱拥挤实测诊断完成即主动收口"
+  }
+}
