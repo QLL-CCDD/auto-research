@@ -124,13 +124,22 @@ class GpuQueueTest(unittest.TestCase):
             def wait(self, timeout=None):
                 return self.rc
         try:
-            pend.write_text("{}", encoding="utf-8")
+            pend.write_text(json.dumps({"attempt": "a" * 32}), encoding="utf-8")
             with mock.patch.object(self.q.subprocess, "Popen", return_value=P(1)):
                 self.q.main(["run", "--id", "T0001", "--token", "zzz"])  # stale runner: ignored
                 self.assertEqual(self.tasks()[0]["status"], "running")
                 self.q.main(["run", "--id", "T0001", "--token", "abc"])
             t = self.tasks()[0]
             self.assertEqual((t["status"], t["node_pref"]), ("pending", "4090-C"))  # remote still owns it: resume
+            self.assertEqual(t["resume_attempt"], "a" * 32)
+            with mock.patch.object(self.q, "_gpu_overview", return_value={}):
+                pool = self.q._Pool(self.q.load(), self.q.config())
+                self.assertEqual(pool.pick(t, self.q.load()), "4090-C")
+            self.q.mutate(lambda d: d["tasks"][0].update(status="running", attempts=2, started_at=time.time()))
+            with mock.patch.object(self.q.subprocess, "Popen", return_value=P(3)) as popen:
+                self.q.main(["run", "--id", "T0001", "--token", "abc"])
+            self.assertEqual(popen.call_args.args[0][-2:], ["--resume-attempt", "a" * 32])
+            self.assertEqual(self.tasks()[0]["status"], "pending")
         finally:
             pend.unlink(missing_ok=True)
 

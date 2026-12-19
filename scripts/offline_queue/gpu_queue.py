@@ -397,10 +397,18 @@ def _opt(argv: list[str], name: str) -> str | None:
 def _local_json(argv: list[str]) -> Path | None:
     lj, rj, dr = _opt(argv, "--local-json"), _opt(argv, "--remote-json"), _opt(argv, "--dir")
     if lj:
-        return Path(lj).resolve()
+        return (REPO_ROOT / lj).resolve()
     if rj and dr:
         return ((REPO_ROOT / dr).resolve() / "results" / Path(rj).name).resolve()
     return None
+
+
+def _pending_attempt(path: Path) -> str:
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        return str(state.get("attempt") or "") if isinstance(state, dict) else ""
+    except (OSError, ValueError):
+        return ""
 
 
 def _pid_alive(pid) -> bool:
@@ -792,6 +800,9 @@ def cmd_retry(a) -> int:
             if not ok_cap:
                 return t, f"GPUQ_NODE_LACKS {t['node_pref']} {reason}"
         t["history"].append(dict(at=_now(), ev="retry", by=a.by))
+        lj = _local_json(t["argv"])
+        if lj and not lj.with_name(lj.name + ".pending").exists():
+            t.pop("resume_attempt", None)
         t.update(status="pending", runner_pid=None, rc=None, ended_at=None, started_at=None,
                  reconcile_needed=False, note=f"manual retry by {a.by}")
         return t, "ok"
@@ -804,11 +815,15 @@ def cmd_retry(a) -> int:
 
 def cmd_run(a) -> int:
     t = _find(load(), a.id)
+    if t["status"] != "running" or t.get("run_token") != a.token:
+        return 1
     cfg = config()
     logs = QUEUE_DIR / LOG_DIR
     logs.mkdir(parents=True, exist_ok=True)
     alive = logs / f"{t['id']}.alive"
     argv = [sys.executable, "-X", "utf8", str(RRE), *t["argv"], "--node", t["node"]]
+    if t.get("resume_attempt"):
+        argv.extend(["--resume-attempt", t["resume_attempt"]])
     with open(logs / f"{t['id']}.log", "ab") as log:
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} attempt {t['attempts']} node={t['node']}\n".encode())
         log.write((shlex.join(argv) + "\n").encode("utf-8", "replace"))
@@ -825,12 +840,7 @@ def cmd_run(a) -> int:
     lj = _local_json(t["argv"])
     pend_file = lj.with_name(lj.name + ".pending") if lj else None
     still_remote = bool(pend_file and pend_file.exists())
-    remote_attempt = ""
-    if pend_file and pend_file.exists():
-        try:
-            remote_attempt = str(json.loads(pend_file.read_text(encoding="utf-8")).get("attempt") or "")
-        except (OSError, ValueError):
-            pass
+    remote_attempt = _pending_attempt(pend_file) if still_remote else ""
     t_end = _now()
 
     def fn(d):
@@ -859,13 +869,14 @@ def cmd_run(a) -> int:
         })
         if rc == 0:
             x.update(status="done", ended_at=t_end, runner_pid=None, result_sha256=_file_sha256(lj))
-        elif rc == 1 and still_remote and x["attempts"] < cfg["max_attempts"]:
+        elif (rc in (1, 3) and remote_attempt and x["attempts"] < cfg["max_attempts"]
+              and (not x.get("resume_attempt") or x["resume_attempt"] == remote_attempt)):
             # Remote job still owns the reservation (e.g. max-wait hit): requeue on the same node; the next run
             # resumes the same attempt instead of launching a second one.
-            x.update(status="pending", node_pref=x["node"], runner_pid=None, started_at=None,
+            x.update(status="pending", node_pref=x["node"], resume_attempt=remote_attempt, runner_pid=None, started_at=None,
                      note=f"remote still running, auto-resume #{x['attempts'] + 1} on {x['node']}")
         else:
-            x.update(status="failed", ended_at=t_end, runner_pid=None,
+            x.update(status="failed", ended_at=t_end, runner_pid=None, reconcile_needed=still_remote,
                      note=f"rc={rc}{' (remote reservation kept)' if still_remote else ''}; see log")
         return x
     x = mutate(fn)
@@ -1021,6 +1032,10 @@ class _Pool:
         return self.ssh_ok(node, t)
 
     def pick(self, t: dict, d: dict) -> str | None:
+        if t.get("resume_attempt"):
+            # Collection needs no idle GPU. The runner verifies the reservation under its output lock.
+            node = t.get("node")
+            return node if node and node not in BANNED and node == t["node_pref"] else None
         if t.get("same_node_as"):
             ref = next((x for x in d["tasks"] if x["id"] == t["same_node_as"]), None)
             if not ref or not ref.get("node"):
@@ -1091,6 +1106,7 @@ def dispatch_pass(dry: bool = False) -> list[str]:
             elif still_remote and t["attempts"] < cfg["max_attempts"]:
                 # Remote reservation exists: resume same remote attempt on its original node only.
                 t.update(status="pending", node_pref=t["node"], runner_pid=None, started_at=None,
+                         resume_attempt=t.get("resume_attempt") or _pending_attempt(lj.with_name(lj.name + ".pending")),
                          note="runner lost; auto-requeued (resumes the same remote attempt)")
             elif not still_remote and lj and lj.is_file() and not fresh_result:
                 # Stale file found at output path without fresh match: never falsely mark done, isolate for reconciliation.

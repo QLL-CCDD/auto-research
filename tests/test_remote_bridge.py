@@ -12,6 +12,8 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
 
+MANAGER_OK = (True, '{"ok":true,"record":{"id":"rec-test"}}', "")
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/offline_queue"))
 import colab_exec
@@ -42,7 +44,7 @@ class Bridge(unittest.TestCase):
         self.src.write_text("import shutil, sys\nshutil.copyfile('sample.dat', sys.argv[1])\n")
         self.sample = self.root / "sample.dat"
         self.sample.write_bytes(P81.read_bytes())
-        self.manager = stack.enter_context(patch.object(runner, "_gpu_manager_call"))
+        self.manager = stack.enter_context(patch.object(runner, "_gpu_manager_call", return_value=MANAGER_OK))
         self.real_preflight = runner._run_preflight_strict
         self.preflight = stack.enter_context(patch.object(runner, "_run_preflight_strict"))
         stack.enter_context(patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"))
@@ -138,8 +140,9 @@ class Bridge(unittest.TestCase):
             self.assertEqual((state["pid"], state["node"]), (42, "colab"))
             upload.reset_mock()
             self.assertEqual(self.dispatch("auto")[0], 3)
-            self.assertEqual(self.manager.call_count, 1)
-            self.assertEqual(self.manager.call_args.args[0][0], "start")
+            self.assertEqual([c.args[0][0] for c in self.manager.call_args_list], ["start", "update"])
+            self.assertEqual(state["manager_id"], "rec-test")
+            self.assertEqual(self.manager.call_args.args[0][1:5], ["--id", "rec-test", "--pid", "42"])
             download.assert_not_called()
             self.assertEqual(self.dispatch("4090-A")[0], 2)
             self.sample.write_bytes(b"changed")
@@ -149,7 +152,8 @@ class Bridge(unittest.TestCase):
             self.assertEqual(self.dispatch("auto", "--max-wait", "60")[0], 0)
             self.assertEqual(self.output.read_bytes(), P81.read_bytes())
             self.assertFalse(self.pending.exists())
-            self.assertEqual([c.args[0][0] for c in self.manager.call_args_list], ["start", "finish"])
+            self.assertEqual([c.args[0][0] for c in self.manager.call_args_list], ["start", "update", "finish"])
+            self.assertEqual(self.manager.call_args.args[0][1:3], ["--id", "rec-test"])
             select.assert_called_once()
             launch.assert_called_once()
             upload.assert_not_called()
@@ -166,6 +170,26 @@ class Bridge(unittest.TestCase):
             launch.assert_called_once()
             self.assertEqual(self.manager.call_count, 1)
             self.assertTrue(self.pending.exists())
+
+    def test_resume_only_never_launches_after_lost_or_replaced_reservation(self):
+        with patch.object(runner, "_launch") as launch:
+            self.assertEqual(self.dispatch("4090-A", "--resume-attempt", "a" * 32)[0], 2)
+            self.pending.write_text(json.dumps(dict(attempt="b" * 32, pid=42, job=None, task="test",
+                                                    request="r", node="4090-A", rdir="/tmp/test")))
+            self.assertEqual(self.dispatch("4090-A", "--resume-attempt", "a" * 32)[0], 2)
+            launch.assert_not_called()
+            self.manager.assert_not_called()
+
+    def test_ssh_lost_ack_preserves_the_reservation(self):
+        with (patch.object(runner.subprocess, "run", side_effect=[None, None, TimeoutError()]) as run,
+              patch.object(watcher, "wait_ssh_job", return_value=3) as wait):
+            self.assertEqual(self.dispatch("4090-D")[0], 1)
+            state = json.loads(self.pending.read_text())
+            self.assertEqual(state["registration_state"], "uncertain")
+            self.assertEqual(self.dispatch("4090-D", "--resume-attempt", state["attempt"])[0], 3)
+            self.assertEqual(run.call_count, 3)
+            self.assertEqual(wait.call_args.args[:3], ("4090-D", None, state["rdir"] + "/.done"))
+            self.manager.assert_called_once()
 
     def test_queue_ack_lost_reuses_job(self):
         with (patch.object(l40s_exec, "upload_file"),
