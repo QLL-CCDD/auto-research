@@ -1,0 +1,32 @@
+{
+  "id": "NV202-01",
+  "lane": "NV202",
+  "track": "JEPA 表征动力学与局部功能几何",
+  "title": "Predictor-Induced Local Jacobian Collapse in JEPAs and Low-Cost JVP Functional Rank Regularization",
+  "novelty_status": "YELLOW_CLEARED",
+  "brief": {
+    "science_question": "承接 ICML 2026 (arXiv:2602.03282) 关于“全局几何不预测组合属性绑定、关键在局部 Jacobian Effective Rank (JER)”的诊断留白：在固定编码器深度/初始化（剥离 2602.12384 深度自然谱分离）且全局各向同性/协方差满秩指标（LeJEPA/SIGReg、SACReg、SADL）全部达标时，JEPA 跨块 Predictor 预测梯度是否会相对无 Predictor 双视角基线额外压扁编码器输入-输出局部 JER 并损害组合属性绑定？能否以低开销正交 JVP 局部功能秩正则在训练期因果修复而不伤害标准线性语义表征？",
+    "loss": "现有 JEPA 防坍缩正则（LeJEPA/SIGReg 2511.08544、SACReg 2609.35288、SADL 2611.21596、PolarReg 2611.31216）只约束全局输出分布或批次特征协方差谱；跨块潜预测训练中 Predictor 梯度会额外压扁编码器输入-输出局部 Jacobian 奇异值谱（JER），导致组合属性绑定与细粒度感知显著退化，且 2602.03282 未测任何 JEPA 模型亦无训练期修复算子。",
+    "prior": "Global Geometry Is Not Enough (2602.03282, ICML 2026); LeJEPA (2511.08544); λ-JEPA/SACReg (2609.35288); SADL (2611.21596); GPE (2607.17673); IRVAE (ICLR 2022, OpenReview:mQxt8l7JL04); Why Deep Jacobian Spectra Separate (2602.12384); Drive vs. Decay (2610.02344); HamJEPA (2605.20107); JEPA-SCORE (2510.05949)",
+    "gap": "① 2602.03282 为纯冻结事后诊断（Table 12 未含任何 JEPA 模型，将训练期正则留作 Future Work）；② 全局反坍缩家族（SIGReg/SACReg/SADL/PolarReg）均不约束输入→输出局部 Jacobian 谱；③ 剥壳纯算子先驱 IRVAE/GeoAE 针对生成式 Decoder 施加强制局部等距，而判别/预测式 JEPA Encoder 需要局部去相关+奇异值地板（保留语义不变性而非刚性等距），且尚未在 JEPA Predictor 耦合下验证低开销修复。",
+    "mechanism": "① 机制解构：在固定编码器深度/初始化与全局协方差满秩下，定量剥离并刻画 JEPA 跨块 Predictor 梯度相对无 Predictor 基线（VICReg/Barlow Twins）额外压扁局部 JER 的动力学机制；② 低开销训练期修复算子（LFRR, Local Functional Rank Regularization）：免完整 Jacobian，每步仅采样 K=2-4 个正交输入方向做前向 JVP（或二阶中心有限差分 JVP）构造 KxK 局部 Gram 矩阵，联合施加非对角去相关（促成因子局部正交）与对数奇异值地板约束（防止单方向压扁，同时不强迫刚性等距以免破坏语义不变性），严格控制额外墙钟开销 <=15-20%。",
+    "transfer_scope": "首套载体：纯 PyTorch 轻量骨干（ViT-Tiny / ResNet-18）在受控多因子组合属性绑定视觉基准（Shapes3D / 合成受控多属性绑定场景，同时测量单属性线探与多属性联合绑定）验证“有 Predictor 额外压扁 JER + LFRR 恢复”；首套 Stage-0a 余量与机制通过后再启第二套公开自然图基准（Waterbirds / CIFAR-100 / ImageNet-100 细粒度与属性组合），最终冻结核心机制跨 LeJEPA、I-JEPA 与 LeWM 三类 JEPA 编码器验证。",
+    "baseline": "标准 LeJEPA (SIGReg)、I-JEPA (EMA)、SACReg (2609.35288 骨干协方差谱正则)、VICReg/Barlow Twins（无 Predictor 全局满秩对照）、IRVAE-style 局部等距 JVP 正则（剥壳纯算子消融对照），及 3 条必测杀手 Veto-1：① 输入端轻量高斯噪声 / Random Erasing（一阶隐式 Jacobian 正则，3 行）；② 线性 Predictor 或 Predictor 谱归一化（5 行）；③ 调高 SIGReg lambda / 投影数 M 与 2-layer MLP 下游探针（5 行）。",
+    "falsifier": "① Stage-0a 首套基准中在全局 eRank/SIGReg 达标下，带 Predictor 的 LeJEPA/I-JEPA 并未比无 Predictor 的同骨干 VICReg/Barlow Twins 或监督 Oracle 出现显著局部 JER 退化，或组合绑定缺口 <15 pp（且 Oracle <60%）；② Stage-0b 任意一条 3-5 行 Veto-1（输入高斯噪声、线性/谱归一化 Predictor、调高 SIGReg lambda）或 SACReg / IRVAE 刚性等距直接打平，使 LFRR 净胜 <+5.0 pp；③ 同卡 FP32 --timing 实测训练额外墙钟耗时 >+20%，或标准单属性/全局线性探针护栏 CI 下界 <-2.0 pp。",
+    "top_risk": "① 同架构下 JEPA Predictor 相对无 Predictor VICReg 并未额外压扁 JER（仅深度自然分离主导）；② 输入高斯噪声或线性/谱归一化 Predictor 或直接套用 IRVAE 局部等距 JVP 即可打平；③ 额外 JVP 开销超过 20% 或现象在自然图基准消失。",
+    "recommendation": "优先验证（双路独立查重 YELLOW 放行，已承接 2602.03282 并锁定 Predictor 坍缩机理 + LFRR 算子边界，立即启动首套 Stage-0a 探针）",
+    "covered": false
+  },
+  "plan": {
+    "experiment": "experiments/nv202_01_jepa_local_jer",
+    "axis": "compositional_binding_acc_pp",
+    "unit": "pp",
+    "target": 8.0,
+    "minimum": 5.0,
+    "cost_cap": 28.0,
+    "guard": "同卡 FP32 --timing 实测训练墙钟额外开销 <= +20%，且标准单属性/全局分类线性探针相对标准 LeJEPA CI 下界 > -2.0 pp",
+    "stop": "Stage-0a 首套公开基准 Oracle < 0.60 或缺口 < 0.15 或无 Predictor 诱发的额外 JER 退化，或 Stage-0b 对最强基线/Veto-1/消融净胜 < +5.0 pp",
+    "split": "probe_seeds=[0,1] 仅用于 Stage-0a/0b 现象与机制快筛；holdout_seeds=[100,101,102,103,104] 严格互斥留出用于 Tier-1/Tier-2；首套基准余量与机制通过后再启第二套公开自然图基准",
+    "closure": "首套受控组合绑定基准 + 第二套公开自然图基准 + 跨 LeJEPA/I-JEPA/LeWM 三骨架冻结机制验证 + 同卡墙钟护栏与失败边界分析全部完成即主动收口"
+  }
+}

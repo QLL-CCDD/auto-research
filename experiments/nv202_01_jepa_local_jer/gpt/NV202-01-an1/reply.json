@@ -1,0 +1,73 @@
+{
+ "id": "NV202-01-an1",
+ "verdict": "ISSUES",
+ "summary": "仅支持全局高秩及白噪声局部高秩不足以保证组合绑定，当前 Stage-0a 不支持 Predictor 诱发语义 JER 坍缩｜最强反例是 SACReg_JEPA 相对 VICReg 同时提高 JER 16.20 和绑定 7.98 pp，LeJEPA 的低 JER 也未伴随平均绑定下降｜建议冻结 Stage-0b，另行授权一次公开受控载体四臂判别，硬上限 0.5 GPUh｜收敛且匹配全局几何后若出现可归因的语义秩与绑定双下降才进入 LFRR，否则满足排除判据即 L0 STOP 并交回 JEPA-04，载体未达标则仅判未决。",
+ "findings": [
+  {
+   "claim": "Gate-0 的 82.79 pp 余量成立，但机制标志存在逻辑缺陷。代码只要求 LeJEPA 或 SACReg 任一臂 JER 低于 VICReg 的 90%，未要求全局几何达标、绑定同步下降或梯度归因。LeJEPA−VICReg 的 JER 为 −3.8530，绑定却为 +0.23 pp。SACReg−VICReg 的 JER 为 +16.1972，绑定为 +7.98 pp。两个 Predictor 臂给出相反的几何方向，不能据此晋级。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L832-L862；experiments/nv202_01_jepa_local_jer/results/stage0a_probe.json#gate0,mechanism_diagnosis,arms；experiments/nv202_01_jepa_local_jer/scope.json#brief.science_question,plan.stop",
+   "severity": "major"
+  },
+  {
+   "claim": "逐种子复算进一步削弱原解释。LeJEPA−VICReg 的绑定为 [−0.20,+0.65] pp，胜负 1/1，JER 为 [−4.3483,−3.3575]。SACReg−VICReg 的绑定为 [+7.60,+8.35] pp，JER 为 [+15.9305,+16.4639]，均为 2/2 同向改善。最差反例是种子 0 的 LeJEPA，JER 下降 59.5% 而绑定只降 0.20 pp。以上为两种子的观察范围，无法给出可靠的跨训练种子 95% 区间。默认每臂训练 12000、探针拟合 4000、测试 2000、交换 500 对、JER 48 图×32 方向，实际样本参数未完整写入 JSON。两种子共用同一测试集，不能合计为 4000 个独立测试场景。已有指纹使用 10000+s 的四图，实际数据由 50001–50004 固定生成，不能据此证明未来确认集的实际隔离。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/results/stage0a_probe.json#arms.*.per_seed,splits；experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L694-L758,L773-L830",
+   "severity": "major"
+  },
+  {
+   "claim": "整物遮挡确实造成部分不可预测，但不足以解释普遍失效。8×8 网格上独立抽两个 3×3 块，再从并集删补至恰好 16 个目标 patch。按脚本生成分布进行只读几何复算，枚举 36² 种块位置，以超几何概率处理删补，对物体中心按 1/16 px 分格，并对像素支持集取内外包络。单物体全遮约 4.94%–5.14%，任意相交约 64.73%–65.04%，部分可见约 59.59%–60.10%，有相交时仅约 7.6%–7.9% 全遮。最差为半径 7 的方块，全遮约 9.42%–9.62%。这些是设计分布推算，未记录实际训练遮挡率。颜色和形状均无放回抽样，另一物体可排除各一个候选，即使全遮也并非完全独立。全遮时剩余颜色仍不可唯一恢复，形状还受遮挡选择偏差影响。目标本身是含全图上下文的特征，不能将隐藏物体像素的不确定性直接等同于整个 JEPA 目标不可预测。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L69-L145,L241-L278,L366-L402,L643-L665",
+   "severity": "major"
+  },
+  {
+   "claim": "更值得优先排查的是预测目标由背景主导。对同一生成分布按物体面积和各 patch 入选概率数值积分，预计每个物体约 193 个前景像素，其中约 63 个落入目标，16×64 个目标像素中约 87.7% 属于背景。该比例是几何估计，不能替代前景 token 的实测梯度份额。平滑背景、位置编码及共享上下文都提供易预测信号，当前训练对所有目标 token 等权 MSE，未记录前景覆盖、轮廓可见率及分层损失。建议先检验模型是否主要拟合这些易预测成分。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L102-L130,L257-L274,L293-L308,L366-L391,L643-L665",
+   "severity": "major"
+  },
+  {
+   "claim": "VICReg 存在明显的颜色统计捷径。torch.roll 是逐批共享的循环平移，严格保持平移前的像素直方图，随后仅有逐图 ±8% 亮度扰动和标准差 0.02 的噪声。颜色比例、色相及物体面积仍高度稳定。VICReg 的颜色袋 99.45%、绑定 9.15%、交换相对距离 0.2621 与此相容，种子 0 的交换距离仅 0.0956、预测翻转率 16.8%。尚不能断言网络只使用颜色直方图，因为形状面积、半径和明暗也会改变颜色分布。现有交换对保持属性集合，却不保证逐颜色像素计数相同。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L155-L194,L348-L363,L394-L402,L668-L675；experiments/nv202_01_jepa_local_jer/results/stage0a_probe.json#arms.VICReg_NoPred",
+   "severity": "major"
+  },
+  {
+   "claim": "现有指标不能证明三个 SSL 臂完全未学到单物体形状。binding 是颜色排序后的 12 类有序形状对，均匀猜测为 8.33%。color_bag 是独立六分类头，bag_exact 则是另一个八位 BCE 头所有位同时正确，未约束恰好选择两个形状。两头准确率不能直接相除。若颜色四位全对、形状四位随机，逐位准确率期望约 75%，与三个 SSL 臂的 73.57%、75.86%、75.03% 接近，支持形状读出薄弱的怀疑。SACReg 的绑定 MLP 从 17.13% 提到 21.10%，说明仍有部分可读信息。必须补单物体四分类、形状袋六分类以及已知两袋时的二选一绑定，分离识别失败、读出失败和真正绑定失败。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L52-L66,L132-L145,L492-L554；experiments/nv202_01_jepa_local_jer/results/stage0a_probe.json#arms.*.binding_linear_acc,arms.*.binding_mlp_acc,arms.*.bag_attr_acc,arms.*.bag_exact_acc",
+   "severity": "major"
+  },
+  {
+   "claim": "SIGReg 臂的全局几何不满足核心假设前提。192 维中 eRank 仅 20.4243，对照 SACReg 180.3030、VICReg 160.6155。实现使用六个频点、64/32 个随机投影，统计量乘样本数，系数为 0.25/0.05，无法仅凭系数判断梯度过弱。最后一批加权正则损失约 0.37–0.39，预测损失约 0.42–0.52，也不能证明两者梯度平衡。full_tok[:,::4,:] 在行优先 8×8 网格永远只取第 0、4 列，[:512] 在默认批量下只覆盖前 32 张图，位置偏差明确。SACReg 共用这一抽样却达高秩，故固定抽样不能单独解释差距。直接协方差 logdet 屏障、随机切片估计、梯度尺度和训练收敛均为混杂项。应以均匀随机 token、独立验证谱、梯度范数及夹角排查，禁止把低秩直接归因于 Predictor。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L314-L345,L418-L430,L643-L667,L677-L691；experiments/nv202_01_jepa_local_jer/results/stage0a_probe.json#arms.LeJEPA_SIGReg.per_seed,arms.SACReg_JEPA.global_erank,arms.VICReg_NoPred.global_erank",
+   "severity": "major"
+  },
+  {
+   "claim": "现有 JEPA 臂是同一在线编码器全图 stop-gradient 目标加跨块 Transformer Predictor 和两种自定义正则；未实现独立 EMA 教师，也未提供标准 LeJEPA 配方一致性或收敛曲线。VICReg 同时更换了输入视图、目标、损失和预测结构。即使同骨干、同初始化、同轮数，也无法隔离 Predictor 梯度。当前 parity 检查只核对五个通用字段，不能证明训练信息和优化条件匹配。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L583-L691,L730-L748；experiments/nv202_01_jepa_local_jer/results/stage0a_probe.json#arm_parity,arms.*.per_seed；experiments/nv202_01_jepa_local_jer/scope.json#brief.baseline",
+   "severity": "major"
+  },
+  {
+   "claim": "高白噪声 JER 不足以推出语义敏感性。实际测量是逐图对高斯矩阵 QR 后得到 Q，计算全图平均池化编码器 JQ 的奇异值参与率 (Σσ)²/Σσ²，上限为 32，属于随机投影谱而非完整 Jacobian 秩。各向同性 Q 对输入正交旋转分布不变，将同一奇异谱从轮廓方向旋转到背景方向可保持该统计量分布，却彻底改变语义响应。SACReg 的 JER 23.3511 为 Oracle 7.9860 的 2.92 倍，绑定却低 82.79 pp；交换翻转率 89.7% 也只说明预测改变，未验证交换前后均正确。结果足以否决白噪声 JER 作为充分代理，但尚未实测背景放大，也未训练过最大化 JER 的 LFRR，不能宣称其已造成噪声放大。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L276-L278,L433-L489,L556-L567,L794-L795；experiments/nv202_01_jepa_local_jer/results/stage0a_probe.json#arms.SACReg_JEPA,arms.Oracle_Supervised",
+   "severity": "major"
+  },
+  {
+   "claim": "原轮 Tesla T4 总计 4281.12 秒，约 1.1892 GPUh，按各臂两种子训练时间求和约 3858.66 秒。原配置直接复跑超过拟议 0.5 GPUh 上限约 2.38 倍。结果只保存最后一个 minibatch 的损失，没有学习曲线，60 epoch 不能视作已经收敛。新载体吞吐与达标时间未知。本轮只读分析实际新增 GPUh 为 0。",
+   "evidence": "experiments/nv202_01_jepa_local_jer/results/stage0a_probe.json#gpu_name,total_wall_s,arms.*.train_wall_s；experiments/nv202_01_jepa_local_jer/run_stage0a_probe.py#L630-L691,L774-L870",
+   "severity": "minor"
+  }
+ ],
+ "next": [
+  "决策四元行：保留全局谱与组合绑定脱钩这一观察，撤回现阶段的 Predictor 因果解释｜SACReg 带 Predictor 仍在两个种子上同时提高局部秩和绑定，Oracle 又以低秩近乎满分｜仅建议另行授权一次 ≤0.5 GPUh 的 Stage-0a 判别，不启动 LFRR｜若全局达标后语义 JER 与绑定出现一致且可归因的下降，进入 Stage-0b；若排除有意义的双下降，L0 STOP，交选题方切换 JEPA-04。",
+  "载体与数据。首选公开 Shapes3D 原图构造预先冻结的双物体配对派生任务，明确披露派生协议。让物体足够大，固定背景、视角、尺度等干扰因素后交换物体颜色，按源图及配对组隔离训练、探针、测试和确认集。每个预测目标至少包含前景且保留可见的同物体轮廓，建议目标覆盖该物体 20%–50%，报告实际覆盖分布。实例标注只用于离线构造统一采样协议和评估，所有 SSL 臂获得相同输入信息。用归一化颜色直方图和面积统计作为零训练或廉价线性对照，若其已能解决绑定则弃用该配对协议。首套未通过前暂不启动 CIFAR-100。",
+  "四臂最小设计。A 为同骨干监督 Oracle，B 为充分调好的无 Predictor VICReg，C 为按参考配方核对的 EMA I-JEPA，D 为 C 的梯度路径干预。C/D 同初始化、批次、掩码、EMA、优化器、损失和前向预测。令 h 为上下文，P 为 Predictor，R 为固定、无参数、按目标邻域聚合上下文的映射。D 使用 P(sg(h)) + α(R(h)−sg(R(h)))，sg 表示停止梯度。前向值及 Predictor 参数梯度保持不变，编码器接收固定路径替代梯度；α 按同期原路径与替代路径梯度范数之比停止梯度校准并记录，避免用简单断梯度使编码器失去学习信号。D 是机制干预，不能冒充标准方法。B/C 比较生态效应，C/D 比较预测器反传路径。四臂优先完成一种标准 JEPA 的因果判别，不能同时声称已验证标准 LeJEPA 和 I-JEPA；若选题方优先 LeJEPA，则将 C/D 成对替换为经核验且确有该预测路径的配方。",
+  "有效性门槛。固定 probe seeds 0、1，留出 100–104 不动，同卡严格 FP32，按独立样本配对并冻结诊断方向。建议预注册训练末段连续三次验证单属性变化 ≤1 pp、损失无持续显著下降，B/C/D 单物体形状与颜色均 ≥80%，全局 eRank/D ≥0.75，C/D 的 eRank/D 相差 ≤0.05，并检查协方差尾谱和特征尺度。以上为建议的新门槛。Oracle ≥60% 且对最强有效 SSL 的主轴余量 ≥15 pp 沿用 scope。任何收敛或全局门槛未过则停止该载体，不作问题证伪。报告所有臂、形状类别、可见率、尺度和最差切片。",
+  "语义几何诊断。固定相同图像和方向，分开测量可见物体轮廓及局部结构方向 Qs、背景及光照等干扰方向 Qn、原全像素随机方向 Qw。优先用同场景的微小结构变化或局部轮廓位移构造 Qs，按输入能量和支持面积匹配负对照并正交化。离散换形和颜色交换作为有限干预单列，不伪称无穷小切向量。分别报告 PR(JQs)、平均响应能量 Es=||JQs||F²/K、En 和 Es/(En+ε)，同时报告正确交换配对率及给定颜色袋和形状袋的二选一绑定准确率。若只有 Qw 提高或 En 增大而语义读出无改善，否决该代理目标。对同检查点额外做不落盘的单步梯度方向诊断，比较原反传与替代路径对验证集 Es、语义 PR 和绑定损失的一阶变化，检验是否确由预测梯度造成衰减。",
+  "预算与统计。建议硬分配 120 秒预检和吞吐标定、1320 秒四臂两种子训练、300 秒冻结探针和结构化 JVP、60 秒收尾，总计 1800 秒即 0.5 GPUh，属于上限估算。仅在预检推算可达平台期时继续，不能为赶时限缩短强基线至未收敛。按独立源场景组做配对重抽，重拟合探针，给出每种子净差、95% 场景条件区间、胜负及最差组，不把方向数或交换对两端当独立分母。两种子只作机制快筛。超时或区间过宽均记未决，不扩预算。",
+  "预注册科学判据。令 ΔJ=1−PRs(C)/PRs(D)，ΔB=Bind(D)−Bind(C)，并同步比较 B−C。建议以 10% 相对语义秩下降和 5 pp 绑定下降为最小有意义效应。仅当两种子方向一致、C 相对 D 及 B 同时达到双下降、配对区间排除零、语义能量与正确交换指标支持且全局护栏通过，才允许讨论修复。若有效载体上 C 相对 D 和 B 的 ΔJ 上界均小于 10%，或绑定损害上界均小于 5 pp，或出现稳定反向优势，则针对当前预注册机制建议 L0 STOP 并交回 JEPA-04。仅有 VICReg 与 JEPA 差异而 C/D 无差异时，停止 Predictor 特异性主张。若只有随机 JER 变化则不晋级。区间覆盖有意义效应时保留未决，不能把不显著当等效。单架构停止属于本题预算下的操作性决策，不外推所有 JEPA。",
+  "仅在机制通过后讨论 LFRR。建议从无标签局部结构扰动或保持背景一致的邻近视图构造 K=2–4 个正交方向，令 U=JθQs，G=UᵀU，D=diag(G)+εI，H=D^(−1/2)GD^(−1/2)。候选正则为 L=λ||offdiag(H)||F²/[K(K−1)]+μ/K·Σi[log τ−log(σi(U)+ε)]₊²。τ 由预先冻结的健康参考响应尺度设定并停止梯度，按特征尺度归一化，避免仅靠放大输出越过地板。可在预测梯度确使语义能量下降的更新上启用，例如以停止梯度的指示量 1{〈∇θLpred,∇θEs〉>0} 门控。门控计算和二阶反传均计入耗时。真实实例标签不得作为本方法独享的训练信息，若只能靠标注方向起效，则降为机制诊断。",
+  "Stage-0b 否决边界。该算子只限制结构子空间的方向冗余和低于地板的奇异值，不要求全部奇异值等于 1。与相同方向的刚性等距 ||G−I||F²、等能量高斯噪声或 Random Erasing、线性或谱归一化 Predictor、增强 SIGReg 投影与权重、SACReg、两层 MLP 读出及去掉地板或去掉去相关的消融公平比较。若最强简单方案打平、主轴双净胜不足 5 pp、同卡 FP32 墙钟额外开销超过 20%，或单属性及标准线性探针护栏 CI 下界未高于 −2 pp，按 scope 停止 LFRR。此项不计入本次建议的 0.5 GPUh 判别预算，未获授权、未执行。"
+ ],
+ "artifacts": [],
+ "gpuh": 0.0,
+ "kind": "analyze",
+ "attempt_id": "a1_12d11700",
+ "evidence_digest": "93ee4e516aa27923d2d96545313656bbc689f4776738926d82dbf3237749d241"
+}
