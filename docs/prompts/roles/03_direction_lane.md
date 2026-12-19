@@ -30,7 +30,7 @@
    - **双路查重**：`python -X utf8 R\scripts\batch_novelty_fetch.py --out-dir <题目录> --title "..." --abstract "..." --query "..." [--benchmarks "B1,B2"]`。派至少 2 路互不共享上下文的 `research` 子代理（`Model="inherit"`，不得减少条数），先通读 `novelty_prefetched_digest.md`，再精读高疑原文，取并集至少 10 条，覆盖 Q1–Q5；然后 `--verify-ids`，用 `--build-audit-log -` 落盘 `novelty_audit_log.json`。判 RED 就 0 GPU 止损。
    - **台账登记**：建目录当天 `ledger_cli.py register --id <题号> --name ... --pool {{LANE}} --primary-tag ... --dir experiments/<目录> --thesis "..." --conv $env:ANTIGRAVITY_CONVERSATION_ID`。
 2. **Gate-0 两段式探针与阶段预检**（AGENTS.md §2.2，探针种子与留出种子互斥）
-   - Stage-0a 只判余量（Oracle + 2 条对口强基线，`tier1_harness.evaluate_gate0_probe`）；Stage-0b 同 seed 跑 Ours + 1 个消融，判双净胜（SR `≥+5pp` 或提供 `duel_alt` 原值复算倍率 `≥2×`）。
+   - **渐进双套验证（2026-12-20 批准）**：Stage-0a **先在首套公开 3D 基准验证余量通过后，再启动第二套基准**（避免首套即证伪时白跑第二套）；只判余量（Oracle + 2 条对口强基线，`tier1_harness.evaluate_gate0_probe`）；Stage-0b 同 seed 跑 Ours + 1 个消融，判双净胜（SR `≥+5pp` 或提供 `duel_alt` 原值复算倍率 `≥2×`）。
    - 上卡前跑 `tier1_harness` 三项硬断言，并跑 `audit_preflight.py --strict --stage probe <实验目录>`（首轮探针仅放行尚未生成的 G24 清单，其余硬门禁全保留；Tier-1/确认阶段用 `--stage confirm` 必检 `audit_manifest.json`）。
 3. **用卡一律入队**（`Q\role_prompts\GPU_QUEUE.md`），不要自己挑卡：
    ```powershell
