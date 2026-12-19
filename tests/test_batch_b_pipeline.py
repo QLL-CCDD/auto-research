@@ -294,6 +294,16 @@ class TestP004PreflightAndDuelAlt(unittest.TestCase):
         p_inf = {"infra_error": "CUDA OOM on 4090-D"}
         self.assertEqual(rb.diagnose_probe(p_inf)["status"], "INFRA_ERROR")
 
+    def test_gate0_alt_metric_ratio_kept_and_thresholds_not_receipt_settable(self):
+        # Small SR headroom (<0.15): Gate-0 passes only through the >=2x alternative-metric ratio.
+        inp = dict(_base_probe_inputs(), baseline_srs={"sac_3lr": 0.75, "veto1_ema": 0.70})
+        duel = {"ours_sr": 0.81, "ablation_sr": 0.75, "duel_passed": True, "source": "res.json"}
+        self.assertEqual(rb.diagnose_probe(dict(duel, inputs=dict(inp, alt_metric_ratio=2.5)))["status"], "PASS")
+        self.assertEqual(rb.diagnose_probe(dict(duel, inputs=inp))["status"], "SCIENCE_FAIL")
+        # A receipt cannot lower the gate thresholds.
+        loose = dict(inp, alt_metric_ratio=1.2, min_alt_ratio=1.0, min_headroom_sr=0.0, min_solvable_sr=0.0)
+        self.assertEqual(rb.diagnose_probe(dict(duel, inputs=loose))["status"], "SCIENCE_FAIL")
+
 
 class TestP005ReviewRoutingAndIdempotentOutbox(unittest.TestCase):
     def test_routing_anti_self_sign_stale_hub_and_crash_outbox_recovery(self):
