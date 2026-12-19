@@ -1,0 +1,33 @@
+{
+  "id": "NV201-01",
+  "title": "Spectral-Anchored and Support-Gated Online Adaptation of Pretrained TD-JEPA",
+  "lane": "NV201",
+  "track": "[im-jepa] RL+JEPA与TD-JEPA在线适应",
+  "brief": {
+    "science_question": "当离线无奖励预训练的多策略潜预测后继表征（TD-JEPA / FB）转入在线稀疏奖励微调时，如何突破离线行为数据的覆盖上限，同时防止单任务在线轨迹诱发后继特征基有效秩谱坍缩与零样本价值几何遗忘？",
+    "loss": "离线预训练 TD-JEPA（arXiv:2510.00739）与 Sparse-TD-JEPA（2610.14400）受限于离线数据集覆盖上限（如 OGBench cube-single 零样本约 34.2%）；直接全量解冻微调在线稀疏奖励任务会诱发后继特征基有效秩坍缩与表征灾难性退化（2612.24160），而完全冻结主干（如 ReLA 2504.07896）无法表征在线新探索到的 OOD 状态转移。",
+    "prior": "TD-JEPA (2510.00739, ICLR 2026 Oral), Fast Adaptation with BFMs / ReLA & LoLA (2504.07896, RLC 2025), AdaBFM (2612.13513, reward-free dynamics shift), U2O RL (2408.14785), ANCHOR (2611.02177), Sparse-TD-JEPA (2610.14400), Spectral Alignment in FB (2603.20103), SingularClip (2608.18319)",
+    "gap": "现有工作要么纯离线零样本（TD-JEPA / Sparse-TD-JEPA / One-Step FB），要么冻结主干仅做残差 Critic 或 z 空间搜索（ReLA / LoLA），要么聚焦无奖励动力学漂移（AdaBFM）；尚无工作针对预训练 TD-JEPA 在线稀疏奖励微调时的后继基有效秩谱坍缩与 OOD 覆盖缺口建立诊断机制，并提出支持度门控残差与后继基谱锚定在线适应。",
+    "mechanism": "支持度门控残差与后继基谱锚定在线适应（Support-Gated Residual & Spectral-Anchored Online Adaptation）：在离线高支持域通过轻量协方差/子空间谱锚定保持预训练多策略后继基有效秩与零样本价值几何，仅对在线探索到的高预测残差/高新奇度 OOD 转移经支持度门控激活残差表征与后继校正更新。",
+    "transfer_scope": "首套公开 3D 基准 OGBench（cube-single-play / antmaze-stitch 本体稀疏操控与导航）验证余量与主效应；冻结核心机制后扩展至第二套公开基准（ExoRL->online 稀疏控制或 MetaWorld 稀疏操控）与跨后继表征骨架（TD-JEPA / Sparse-TD-JEPA / FB）。",
+    "baseline": "RLPD (50/50 混合回放+LayerNorm)、TD-JEPA Zero-Shot、TD-JEPA Full Unfrozen Fine-Tuning、ReLA (Frozen TD-JEPA + Residual Critic, 2504.07896)、Veto-1① 50/50 离线无奖励混采继续算原 TD-JEPA+Ortho 损失（5 行）、Veto-1② 编码器 0.1x LR + Warmup（3 行）、Veto-1③ Frozen TD-JEPA + 无门控残差（10 行）、Veto-1④ L2-SP 参数锚定。",
+    "falsifier": "Stage-0a 若 OGBench 离线零样本已 >=85% 饱和或在线上限 <60% 死区，或 Naive Full-FT 不发生有效秩坍缩/表征退化，或 5 行 50/50 混采+原 TD-JEPA 损失 / ReLA 冻结残差直接打满上限使剩余缺口 <15 pp；Stage-0b 若主方法相对最强 Veto-1 净胜 <+5.0 pp 或未超越去门控/去谱锚定消融，立刻证伪止损或区分方法失败 vs 问题失败。",
+    "top_risk": "审稿人质疑等价于 50/50 离线混采保留原 TD-JEPA 辅助损失、ReLA 冻结残差头或普通 L2-SP 参数锚定；须同卡同预算正面打分并展示后继基有效秩演化、OOD 残差分层与零样本遗忘保护的双轴归因证据。",
+    "recommendation": "优先验证（双路查重判定 YELLOW 无 RED 撞车，立即执行 OGBench 首套 Stage-0a 现象与余量探针）。",
+    "covered": false,
+    "crowding": 5
+  },
+  "plan": {
+    "experiment": "experiments/nv201_01_tdjepa_o2o",
+    "axis": "online_sparse_adaptation_sr_pp",
+    "unit": "pp",
+    "target": 10.0,
+    "minimum": 5.0,
+    "cost_cap": 32.0,
+    "guard": "零样本未微调任务保持（退化 <= 5pp）且单卡 FP32 训练步时开销 <= +20%，同卡 G12，无饱和区假增益（G25）",
+    "stop": "Stage-0a oracle_sr < 0.60 或缺口 < 0.15 即停；Stage-0b 相对最强 Veto-1 与消融任一未净胜 >= +5.0 pp 即停",
+    "split": "探针种子 probe_seeds=[0, 1] 与 Tier-1/2 留出种子 holdout_seeds=[101, 202, 303] 严格互斥（配对初态指纹 SHA-256 去重，每评估点 n>=50 独立回合）",
+    "closure": "在 OGBench（操作+导航）与第二套公开基准（ExoRL/MetaWorld）及跨后继骨干（TD-JEPA/FB）上完成留出确认与完整消融/谱分析即可收口成文，不无限扩载。",
+    "statistical": false
+  }
+}

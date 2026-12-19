@@ -1,0 +1,273 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-20",
+      "idea_id": "NV201-01",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "research_route_a_99a541cf",
+          "role": "Q1_de_embodied + Q3_headline_paraphrase + Q5_corpus_triplet",
+          "queries": [
+            "TD-JEPA offline to online",
+            "successor representation spectral collapse online",
+            "offline to online reinforcement learning representation collapse",
+            "support gated residual online RL",
+            "effective rank collapse online finetuning RL",
+            "OGBench ExoRL MetaWorld offline to online adaptation"
+          ]
+        },
+        {
+          "name": "research_route_b_6d0b01f9",
+          "role": "Q2_model_module + Q4_openreview_deep_dive",
+          "queries": [
+            "TD-JEPA 2510.00739 online fine-tuning",
+            "forward backward representation online finetuning ReLA LoLA",
+            "site:openreview.net TD-JEPA online adaptation",
+            "site:openreview.net forward backward successor representation online finetuning",
+            "site:openreview.net zero-shot RL behavioral foundation model online adaptation"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2510.00739",
+          "canonical_id": "arXiv:2510.00739",
+          "title": "TD-JEPA: Latent-predictive Representations for Zero-Shot Reinforcement Learning",
+          "venue": "ICLR 2026 Oral (OpenReview: SzXDuBN8M1)",
+          "primary_category": "cs.LG",
+          "published": "2025-10-01",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Original TD-JEPA focuses on offline reward-free pretraining and zero-shot evaluation (with only basic frozen vs full-FT TD3 probes in Sec 5.4); does not diagnose successor-basis effective-rank spectral collapse under sparse online fine-tuning or propose support-gated residual & spectral-anchored adaptation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.00739"
+        },
+        {
+          "arxiv_id": "2504.07896",
+          "canonical_id": "arXiv:2504.07896",
+          "title": "Fast Adaptation with Behavioral Foundation Models",
+          "venue": "RLC 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-04-10",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "ReLA and LoLA completely freeze pretrained BFM weights and only learn a residual critic or search in latent z space, hence remain bounded by offline dataset coverage; NV201-01 adapts representations on OOD online transitions while spectrally anchoring the in-support successor basis.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2504.07896"
+        },
+        {
+          "arxiv_id": "2612.13513",
+          "canonical_id": "arXiv:2612.13513",
+          "title": "Adaptive Behavioral Foundation Models: Continual Training from Reward-Free Experience",
+          "venue": "NeurIPS 2026 Workshop (OpenReview: ap4x1kArGy)",
+          "primary_category": "cs.LG",
+          "published": "2026-12-08",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "AdaBFM adapts TD-JEPA via reward-free continual training under dynamics shift using causal context ensembles; NV201-01 targets sparse task-reward online fine-tuning under fixed dynamics, solving single-task gradient-induced successor spectral collapse via spectral anchoring and support gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2612.13513"
+        },
+        {
+          "arxiv_id": "2408.14785",
+          "canonical_id": "arXiv:2408.14785",
+          "title": "Unsupervised-to-Online Reinforcement Learning",
+          "venue": "arXiv 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-08-27",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "U2O RL establishes the general unsupervised-offline-to-online RL workflow using HILP/skill pretraining, without diagnosing TD-JEPA successor-basis spectral collapse or proposing support-gated OOD residual updates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2408.14785"
+        },
+        {
+          "arxiv_id": "2611.02177",
+          "canonical_id": "arXiv:2611.02177",
+          "title": "ANCHOR: KL-Anchored Adaptation for Stable Offline-to-Online RL",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-11-01",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "ANCHOR applies policy action-distribution KL anchoring and conservative residual critics for single-task O2O RL without offline replay; NV201-01 anchors multi-policy successor-basis spectral geometry in latent space and gates residual updates by state-transition support.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.02177"
+        },
+        {
+          "arxiv_id": "2610.14400",
+          "canonical_id": "arXiv:2610.14400",
+          "title": "Sparse-TD-JEPA: Improving Zero-Shot Reinforcement Learning With Sparse Latent Task Representations",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-10-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Sparse-TD-JEPA adds L1 sparsity to the task encoder strictly during offline pretraining for zero-shot regression, with no online fine-tuning or OOD coverage adaptation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.14400"
+        },
+        {
+          "arxiv_id": "2603.20103",
+          "canonical_id": "arXiv:2603.20103",
+          "title": "Spectral Alignment in Forward-Backward Representations via Temporal Abstraction",
+          "venue": "arXiv 2026 (OpenReview: AFjkc6mikXM)",
+          "primary_category": "cs.LG",
+          "published": "2026-03-20",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Addresses high-rank dynamics vs low-rank FB spectral mismatch during offline pretraining by lowering effective rank via temporal abstraction; NV201-01 addresses the opposite pathology of excessive rank collapse during single-task online fine-tuning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.20103"
+        },
+        {
+          "arxiv_id": "2608.18319",
+          "canonical_id": "arXiv:2608.18319",
+          "title": "SingularClip: Preventing Spectral Collapse to Maintain Plasticity in Continual and Reinforcement Learning",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-08-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SingularClip clips weight singular values for generic continual-learning plasticity without preserving a pretrained multi-policy successor subspace or support-gated OOD adaptation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.18319"
+        },
+        {
+          "arxiv_id": "2612.24160",
+          "canonical_id": "arXiv:2612.24160",
+          "title": "From Offline Trajectories to Online Adaptation: A Multimodal JEPA Pretraining Study on Pokemon Red",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-12-15",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Empirically observes catastrophic representation degradation when fully fine-tuning offline multimodal JEPA in online RL (frozen outperforms full-FT), validating our motivation without proposing a spectral-anchored or support-gated adaptation algorithm.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2612.24160"
+        },
+        {
+          "arxiv_id": "2602.11399",
+          "canonical_id": "arXiv:2602.11399",
+          "title": "Can We Really Learn One Representation to Optimize All Rewards?",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-02-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "One-Step FB decouples offline FB pretraining to remove policy-representation circularity; online fine-tuning is only shown as initialization without spectral-collapse diagnosis or adaptation mechanism.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.11399"
+        },
+        {
+          "arxiv_id": "2611.10553",
+          "canonical_id": "arXiv:2611.10553",
+          "title": "Meta-Reinforcement Learning with Zero-Shot Reinforcement Learning",
+          "venue": "NeurIPS 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-11-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MetaBFM combines meta-RL and zero-shot RL for cross-environment test-time context interpolation, orthogonal to single-environment weight unfreezing spectral collapse in TD-JEPA.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.10553"
+        },
+        {
+          "arxiv_id": "2602.10539",
+          "canonical_id": "arXiv:2602.10539",
+          "title": "What Makes Value Learning Efficient in Residual Reinforcement Learning?",
+          "venue": "ICML 2026 Spotlight",
+          "primary_category": "cs.LG",
+          "published": "2026-02-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Studies value cold-start in frozen-base residual RL for generic single-task policies rather than multi-policy successor-basis representation collapse in TD-JEPA.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.10539"
+        },
+        {
+          "arxiv_id": "2610.32657",
+          "canonical_id": "arXiv:2610.32657",
+          "title": "DT-JEPA: Learning to Predict Future Representations for Decision-Making",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-10-23",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DT-JEPA combines Decision Transformer sequence modeling with probabilistic future latent prediction, distinct from TD-JEPA successor-feature factorization and spectral anchoring.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.32657"
+        },
+        {
+          "arxiv_id": "2610.15429",
+          "canonical_id": "arXiv:2610.15429",
+          "title": "World Modeling through Spectral Alignment",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-10-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SpecWM aligns offline visual world-model encoders to explicit similarity kernels for CEM planning rather than online sparse-reward fine-tuning of successor features.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.15429"
+        },
+        {
+          "arxiv_id": "2302.02948",
+          "canonical_id": "arXiv:2302.02948",
+          "title": "Efficient Online Reinforcement Learning with Offline Data",
+          "venue": "ICML 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-07-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "RLPD uses 50/50 symmetric offline-online replay and LayerNorm ensembles for single-task online RL; included as primary O2O oracle/strong baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2302.02948"
+        },
+        {
+          "arxiv_id": "2303.05479",
+          "canonical_id": "arXiv:2303.05479",
+          "title": "Cal-QL: Calibrated Offline RL Pre-Training for Efficient Online Fine-Tuning",
+          "venue": "NeurIPS 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-03-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Cal-QL calibrates conservative offline Q-values for single-task O2O RL without multi-policy successor representations or spectral anchoring.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2303.05479"
+        },
+        {
+          "arxiv_id": "OpenReview:H0kTYp9zf6",
+          "canonical_id": "https://openalex.org/W7236518032",
+          "title": "Unsupervised Zero-Shot Reinforcement Learning via Dual-Value Forward-Backward Representation",
+          "venue": "ICLR 2025 (OpenReview: H0kTYp9zf6)",
+          "primary_category": "",
+          "published": "2025-05-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DVFB addresses exploration coverage during online unsupervised pretraining rather than offline-pretrained TD-JEPA fine-tuning under sparse single-task rewards.",
+          "g36_verified": false,
+          "url": "https://openalex.org/W7236518032"
+        },
+        {
+          "arxiv_id": "P-Accept:ICML2026:anchoredpolicyoptimizationmitiga",
+          "canonical_id": "P-Accept:ICML2026:anchoredpolicyoptimizationmitiga",
+          "title": "Anchored Policy Optimization: Mitigating Exploration Collapse via Support-Constrained Rectification",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "LLM RLVR discrete-token policy probability support rectification; terminology overlap only, completely different domain and operator.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=EOEI74ZtA4"
+        }
+      ],
+      "summary": "Two independent research subagents (Route A Q1/Q3/Q5, Route B Q2/Q4 OpenReview) audited 104 prefetched candidates (arXiv + P-Accept corpus) plus targeted OpenReview/arXiv searches. No RED direct collision. Five high-overlap neighbors (TD-JEPA 2510.00739, ReLA/LoLA 2504.07896, AdaBFM 2612.13513, U2O RL 2408.14785, ANCHOR 2611.02177) are explicitly cited with delta boundaries and incorporated as mandatory Stage-0 steelman/Veto-1 comparators."
+    }
+  ]
+}
