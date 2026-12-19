@@ -1,0 +1,30 @@
+{
+  "id": "NV101-03",
+  "lane": "NV101",
+  "track": "二阶与谱预条件优化器训练动力学 · ICLR 2027",
+  "brief": {
+    "science_question": "标准解耦权重衰减（AdamW / MuonW 中的标量 -eta*lambda*W）在参数矩阵空间中同时施加了“活跃梯度子空间内的阻尼正则（维持可塑性与旋转平衡）”与“正交零空间内的被动擦除（抹杀历史任务、长尾类或已学特征）”。这两个物理效应能否通过在线低秩梯度子空间拆分（lambda_parallel, lambda_perp）彻底解耦，并统一刻画持续学习遗忘、长尾尾部坍缩与 Grokking 泛化延迟三类核心训练动力学？",
+    "loss": "主流解耦权重衰减（AdamW, MuonW）以及近期坐标级门控改进（Cautious Weight Decay, ICLR 2026）仍把权重衰减作为标量或逐坐标规则作用于整个参数矩阵，未区分当前任务/高频样本激活的“活跃右/左梯度子空间 U_r”与承载历史知识/长尾特征的“正交零空间 U_r^perp”。在持续学习与长尾训练中，提高标量 lambda 会加速零空间旧知识指数衰减，降低 lambda 又会诱发活跃子空间权重膨胀与可塑性丧失；连显式采用正交梯度投影（OGD/SplitLoRA）的方法也忽略了标量 WD 在零空间中持续暗中擦除旧权重。",
+    "prior": "Cautious Weight Decay (arXiv:2510.12402, ICLR 2026, Gwe6gbGng5); Grokking on the Weight-Decay Clock (arXiv:2607.23967); Coupled Weight Decay Inflates Forgetting in Continual Learning (arXiv:2612.24452); Spectral-Aware CWD for Muon (SA-CWD, 2026); Spectral Weight Decay (arXiv:2610.11730); AdamO / Decoupled Orthogonal Dynamics (arXiv:2602.05136); Weight Decay Improves LM Plasticity (arXiv:2602.11137, ICML 2026); FADE (arXiv:2604.27063); AlphaDecay (arXiv:2506.14562, NeurIPS 2025); CoSO (arXiv:2505.11816, NeurIPS 2025); Muon-OGD (arXiv:2605.08949)",
+    "gap": "现有工作均未在无任务 ID、无回放、严格解耦 AdamW/MuonW 共享密集权重矩阵内部，将权重衰减显式拆解为在线低秩活跃输入/右梯度子空间 U_r 与正交零空间的二元旋转不变算子 -(lambda_parallel W P_parallel + lambda_perp W P_perp)。arXiv:2607.23967 仅被动分析标量 WD 的零空间 Grokking 时钟；arXiv:2612.24452 仅指出 Coupled Adam 对显式零梯度多头行的擦除；CWD/SA-CWD 为单旋钮符号/极因子锥门控；AdamO (2602.05136) 仅拆分参数 1D 径向 vs 球面切空间。尚无工作以统一双旋钮算子打通持续学习/长尾 (lambda_parallel >> lambda_perp) 与 Grokking (lambda_perp >> lambda_parallel) 的几何对偶相图。",
+    "mechanism": "对每个 2D 权重矩阵 W (d_out x d_in)，用在线低秩 Oja/QR 追踪输入激活协方差 X^T X 或梯度右奇异子空间 G^T G 的活跃主子空间 U_r (d_in x r, r << d_in)，构造投影 P_parallel = U_r U_r^T 与 P_perp = I - P_parallel（满足对历史零空间输入 x_old ⊥ U_r 有 (W P_parallel) x_old = 0，零输出漂移；摊销额外开销 < 2%），将解耦权重衰减拆为：W <- W - eta * (lambda_parallel W P_parallel + lambda_perp W P_perp) - eta * Step(G)。在持续学习与长尾中取 lambda_parallel > 0, lambda_perp = 0（保留活跃子空间可塑性与旋转平衡，消除共享矩阵内部正交零空间擦除）；在 Grokking 中扫描 (lambda_parallel, lambda_perp) 二维因果相图并与持续学习形成几何对偶。",
+    "transfer_scope": "首套公开基准：单卡 FP32 下 10-Task Split-CIFAR-100（全 2D 线性层 ViT-Tiny/Small 零 BN 漂移，严格 decoupled AdamW & MuonW，非活跃任务头显式置零防 2612.24452 伪影，同步测 Task-IL/Linear-Probe 共享主干保持度与 OGD 正交叠加）+ 模运算 Grokking 二维 (lambda_parallel, lambda_perp) 对偶相图；首套余量通过后再扩展至第二套公开基准（CIFAR-100-LT 长尾 + 30M-50M GPT-2 序贯微调）。",
+    "baseline": "独立 3 档 LR × 全 lambda 网格扫参（含 lambda=0）的严格 decoupled AdamW 与 MuonW、Cautious Weight Decay (arXiv:2510.12402, ICLR 2026)、SA-CWD (Muon 侧谱感知 CWD)；以及 3 条必测杀手 Veto-1 平凡基线：① 极简 Rank-1 当前输入/梯度右主方向投影 WD（3 行）；② Activity/v_t-Gated Elementwise WD（按 Adam 二阶矩 v_t 归一化逐元素门控衰减，3 行）；③ 标量 lambda=0 无权重衰减基线。",
+    "falsifier": "① Stage-0a 首套 Split-CIFAR-100（严格 decoupled AdamW / MuonW，共享主干）中，标量 lambda 扫参（含 lambda=0）未呈现“高 lambda 提升可塑性/泛化 vs 低 lambda 减少旧任务遗忘”的显著权衡余量（即遗忘 98% 来自梯度覆写而非被动擦除，GATE0_NO_HEADROOM）；② Stage-0b 中 SDWD 无法在主轴上显著净胜最优标量 AdamW/MuonW、1 行代码 CWD (2510.12402)、v_t-Gated Elementwise WD 与 Rank-1 消融；③ 同卡 FP32 --timing 实测端到端单步墙钟增幅 > +10%，或在标准 i.i.d. 单任务护栏上 CI 下界 < -0.5 pp。",
+    "top_risk": "① 常规 decoupled AdamW 下 eta*lambda*T 较小导致共享主干被动擦除占比偏小（对策：Stage-0a 首测真实 AdamW/MuonW 全 lambda 扫描与 OGD/长程下的被动擦除占比，无余量即刻止损）；② 1 行代码 CWD (2510.12402) 或 3 行 v_t-Gated 逐元素门控直接打平低秩矩阵子空间投影（对策：Stage-0b 直接正面硬刚，败于逐元素门控立刻止损）；③ Grokking 理论已被 2607.23967 占坑（对策：明确引用 2607.23967，将 Grokking 定位为对偶因果相图验证而非理论首创）。",
+    "recommendation": "优先验证（双路独立查重均判 YELLOW、无同构算子撞车；立即提交首套公开基准 Stage-0a 探针验证标量 WD 可塑性-遗忘余量）",
+    "covered": false
+  },
+  "plan": {
+    "experiment": "experiments/nv101_03_sdwd",
+    "axis": "continual_avg_acc_and_forgetting_pp",
+    "unit": "pp",
+    "target": 5.0,
+    "minimum": 2.5,
+    "cost_cap": 24.0,
+    "guard": "同卡 FP32 --timing 实测端到端单步墙钟增幅 <= +10%，且标准 i.i.d. CIFAR-100 单任务护栏上相对最优标量 WD 精度 CI 下界 > -0.5 pp",
+    "stop": "Stage-0a 中标量 lambda 扫参（含 lambda=0）无显著可塑性-遗忘余量，或 Stage-0b SDWD 败于最优标量 AdamW/MuonW、Cautious WD 或 3 行 Rank-1/坐标掩码 Veto-1",
+    "split": "probe_seeds=[0,1] 用于 Stage-0a/0b 快筛；holdout_seeds=[100,101,102,103,104] 严格互斥留出用于 Tier-1/Tier-2；首套基准通过后再启第二套公开基准",
+    "closure": "二维 (lambda_parallel, lambda_perp) Grokking 因果相图 + 首套 Split-CIFAR-100（AdamW & MuonW 双底座 + 与 OGD 正交叠加）+ 第二套 CIFAR-100-LT / 序贯 LM 微调 + 墙钟护栏完成即收口"
+  }
+}
