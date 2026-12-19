@@ -17,6 +17,20 @@
 
 开放搜索和重点方向的两个设计还是可以保留的，重点方向就是我人工开的特殊的搜索 idea 和进行实验的对话；开放搜索就是之前管线的自动化 auto research。
 
+## 现行部署（钱磊 2026-12-18：回到 15 号的 Antigravity 五角色）
+
+12-17 起全部搬到 Codex 后，各线、两个审稿服务、总监控先后停摆，巡检用的还是过期的部署副本，一直报假绿（诊断见 `docs/audits/2026-12-18_pipeline_restore.md`）。从 12-18 起回到 15 号的做法：五类对话都开在 Antigravity 上，左栏能看到。对话之间传话一律走共用信箱 `ar_mail.py`：发信方 `send`，收信方在后台挂着 `wait`，信一到就被唤醒。这样收件对话即使没打开也收得到，不再出现 15 号那种 `send_message` 投给未加载窗口、信躺在 `undelivered` 里的问题。`send_message` 只在对方确定在线时作补充。审稿票照旧走 `review_queue.json`，由审稿窗口挂 `--wait-reviews` 接收。要用卡的工作统一走 [GPU_QUEUE.md](GPU_QUEUE.md) 的任务队列。Codex 的计划任务已经停用，各目录标了 `RETIRED`，巡检不再把它们当告警。下文「各角色用什么工具」中关于 Codex 的说明暂停使用，保留下来是为了以后可能切回。
+
+| 角色 | 几个 | 登记 | 常驻循环 | 不做 |
+|---|---|---|---|---|
+| 管线升级 | 1 | 无 | 钱磊直接交流；改动推 `local/<主题>` 分支、开 Draft PR；合入后把 `scripts/offline_queue/*.py` 同步到 `offline-queue\`，把仓内 AGENTS.md 同步到仓外 | 不直推 main，不跑科研 |
+| idea 总管 | 1 | `idea_manager_id.txt` | 用 ConversationService 开方向调研子对话（左栏可见），每个方向写清范围、去重边界和最相近的墓碑；收各线摘要，转交方向外线索；池子快空或某线证伪就开新方向或换题 | 不跑实验，不审稿 |
+| 方向调研子对话 | 每个大方向 1 个 | `--enroll-lane <线名> --cid` | 立项双路查重 → Gate-0 → Tier-1 → 送初审 → Tier-2 → 送总控；要用卡就 `gpu_queue.py submit` 入队，再挂 `wait`；送审后挂 `ar_mail.py wait` 或直接接着做下一题 | 不碰别的线的 state，不替审稿人结单 |
+| 审查窗口·初审 / 审查窗口·总控 | 各 1 | `--bind-role auditor/controller --cid [--replace]` | 挂 `--wait-reviews --role <角色> --cid` 零 token 等单；每单只看原始证据，逐单 `--resolve-review` 并当回合 `send_message` 回执原线 | 不看执行方自述，不替执行方补证据 |
+| 仓库管理（总监控） | 1 | `--bind-role monitor --cid [--replace]` | 盯住分发器计划任务 `AutoResearch-GPUQ-Dispatcher`；`schedule` 每 30 分钟跑一次 `--full-patrol --compact`；按告警催线（`NUDGE_REQUIRED`）、管队列（调序、取消、改派、重试）、转告未读信、提醒换窗 | 不跑 `next-actions`，不替审稿人结单 |
+
+各角色的启动提示词见 `docs/prompts/roles/`（五个文件，开窗时直接复制使用）。
+
 ## 各角色用什么工具
 
 | 角色 | 在哪 | 用的工具 | 不做 |
@@ -93,6 +107,8 @@ still.fail 上的主对话（`remote`）和办公机之间，经 GitHub 上的�
 - Antigravity 侧：总监控给出会话 ID、`C:\Users\33539\.gemini\antigravity\brain\<会话ID>`、state 路径、`sent_tickets.jsonl`、`agent_logs` 和实验目录。只给路径，不附结论。
 
 ## 总监控的队列管理（现状）
+
+> 2026-12-18 起，用卡任务都走 [GPU_QUEUE.md](GPU_QUEUE.md)：仓库管理用 `gpu_queue.py list/prio/cancel/move/retry` 调序、取消、改派、重试；分发器在 L40S、空闲 4090/5090、本机 Colab、boden、平台 Colab 之间自动放卡，并能自愈（runner 掉线或远端仍在跑时自动续收）。下面的手工步骤只适用于不经队列、直接派出去的单。
 
 - 取消：
   - boden 和平台 Colab 的单：在 `AUTO_RESEARCH_MODE=explore` 子进程里运行 `colab_remote.py cancel --job-id <ID>`。执行端收到后停掉，不是立即杀进程。

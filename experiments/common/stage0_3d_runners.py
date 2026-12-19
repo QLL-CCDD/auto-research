@@ -425,7 +425,30 @@ def run_two_stage_gate0(
     s0b = stage0b_duel_fn(list(probe_seeds))
     ours_sr = float(s0b["ours_sr"])
     abl_sr = float(s0b["ablation_sr"])
+    duel_alt_spec = s0b.get("duel_alt") if isinstance(s0b.get("duel_alt"), dict) else None
     duel_alt = s0b.get("duel_alt_ratio")
+    if duel_alt_spec is not None:
+        # Recompute ratio from raw worst-case duel margin (P0-04)
+        direction = str(duel_alt_spec.get("direction", "")).lower()
+        o_val = float(duel_alt_spec["ours"])
+        a_val = float(duel_alt_spec["ablation"])
+        b_map = duel_alt_spec.get("baselines") or {}
+        if set(b_map.keys()) != set(baseline_srs.keys()) or not b_map:
+            raise ValueError("duel_alt.baselines keys must exactly match baseline_srs")
+        b_vals = [float(v) for v in b_map.values()]
+        if direction == "higher":
+            best_b = max(b_vals)
+            if best_b <= 0 or a_val <= 0:
+                raise ValueError("higher-is-better duel_alt requires positive baseline/ablation values")
+            computed_ratio = min(o_val / best_b, o_val / a_val)
+        elif direction == "lower":
+            best_b = min(b_vals)
+            if o_val <= 0:
+                raise ValueError("lower-is-better duel_alt requires positive ours value")
+            computed_ratio = min(best_b / o_val, a_val / o_val)
+        else:
+            raise ValueError(f"duel_alt.direction must be 'higher' or 'lower', got {direction!r}")
+        duel_alt = float(computed_ratio)
     best_base = max(baseline_srs.values())
     sr_win = (ours_sr - best_base >= min_duel_gain - 1e-9) and (ours_sr - abl_sr >= min_duel_gain - 1e-9)
     ratio_win = (duel_alt is not None) and (float(duel_alt) >= min_alt_ratio)
@@ -439,6 +462,14 @@ def run_two_stage_gate0(
         "duel_passed": duel_ok,
         "source": probe_rel,
     }
+    if duel_alt_spec is not None:
+        probe_rec["duel_alt"] = {
+            "metric": str(duel_alt_spec.get("metric", "")),
+            "direction": str(duel_alt_spec["direction"]).lower(),
+            "ours": float(duel_alt_spec["ours"]),
+            "ablation": float(duel_alt_spec["ablation"]),
+            "baselines": {str(k): float(v) for k, v in duel_alt_spec["baselines"].items()},
+        }
     if duel_alt is not None:
         probe_rec["duel_alt_ratio"] = float(duel_alt)
 

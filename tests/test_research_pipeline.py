@@ -699,6 +699,44 @@ class Tests(unittest.TestCase):
         na_draft = consumer.emit_next_actions(sdir, qdir, subagent_model="pro")
         self.assertEqual([(a["id"], a["stage"], a["subagent"]["Model"]) for a in na_draft["actions"]], [("WR-01", "draft", "inherit")])
 
+    def test_make_evidence_contract_and_build(self):
+        # Local receipt check uses the router's own judges; build reproduces the router's evidence digest.
+        sys.path.insert(0, str(self.real_root / "scripts"))
+        import make_evidence as me
+        r = receipts()
+        brief, plan = r["scope"]["brief"], r["scope"]["plan"]
+        self.assertEqual(me.check(brief, plan, r["probe"]["probe"], r["probe"]["pilot"], None), [])
+        bad = {k: v for k, v in brief.items() if k != "loss"}
+        self.assertTrue(any("loss" in e for e in me.check(bad, plan, None, None, None)))
+        self.assertTrue(any("duel_passed" in e for e in me.check(
+            brief, plan, {k: v for k, v in r["probe"]["probe"].items() if k != "duel_passed"}, None, None)))
+        d = self.tmp / "me"
+        d.mkdir()
+        for k, v in (("scope", r["scope"]), ("probe", r["probe"]), ("pilot", r["probe"])):
+            store(d / f"{k}.json", v)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = me.main(["build", "--id", "TEST", "--version-tag", "v1", "--out-dir", str(d / "review"),
+                          "--scope", str(d / "scope.json"), "--probe", str(d / "probe.json"), "--pilot", str(d / "pilot.json")])
+        self.assertEqual(rc, 0, buf.getvalue())
+        before = dict(id="TEST", version="v1", brief=brief, plan=plan, probe=r["probe"]["probe"], pilot=r["probe"]["pilot"])
+        self.assertIn(f"version={batch.digest(before)}", buf.getvalue())
+
+    def test_prefilled_brief_still_merges_scope_plan(self):
+        # 12-16: a brief pre-filled in the batch row made advance() skip the scope receipt, so its plan was
+        # never merged and nine v1 cards went HOLD with a complete plan in scope.json.
+        self.make_experiment()
+        cfg = self.cfg
+        cfg.mode = "explore"
+        brief = receipts()["scope"]["brief"]
+        row = dict(id="TEST", version="v3", brief=brief)
+        folder = cfg.state / "TEST/v3"
+        ev = batch.route(row, cfg)
+        self.assertEqual(ev["action"], "WAIT_SCOPE")
+        store(folder / "scope.json", dict(receipts()["scope"], key=ev["key"]))
+        self.assertEqual(batch.route(row, cfg)["action"], "WAIT_PROBE")
+        self.assertEqual(json.loads((folder / "work.json").read_text())["plan"], receipts()["scope"]["plan"])
+
     def test_stale_receipt_and_preflight_cache(self):
         self.make_experiment()
         cfg = self.cfg

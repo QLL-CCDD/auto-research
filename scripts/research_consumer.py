@@ -1402,10 +1402,10 @@ STAGE_BRIEF = {
         "- 近邻已覆盖就只交 brief（covered=true），不写 plan。不加载写作指南\n"),
     "probe": _BRIEF_HEAD + (
         "- 先跑 Stage-0a（Oracle + 2 个对口强基线，`tier1_harness.evaluate_gate0_probe`），再同 seed 跑 Ours+1 消融\n"
-        "- 上卡默认用 `run_remote_experiment.py --stage probe --node auto`（首次探针尚无结果清单；选卡顺序见 docs/COLAB_REMOTE.md §2.1，也可显式 `--node`；`l40s-1` 有排队时不要硬写 `--node l40s-1` 干等），守 G12 同实验全臂同卡。普通训练加 `--share-ok` 允许执行端合卡，测时/FPS 类不加\n"
+        "- 上卡默认走已部署任务队列 `offline-queue/gpu_queue.py submit --stage probe ...`（底层由分发器调 `run_remote_experiment.py`；首次探针尚无结果清单；选卡规则见 docs/GPU_QUEUE.md），守 G12 同实验全臂同卡。普通训练加 `--share-ok` 允许执行端合卡，测时/FPS 类不加\n"
         "- 守 Stage-0 `<=0.75 GPUh`：探针不过立即只交 `probe`（`duel_passed: false`，含 `cost`：已花 GPUh）腾出槽位，不要单题占槽反复跑 2 轮以上探针；过了再跑 Tier-1，交 `probe` 与 `pilot`（passed/source/cost/confirm_cost_cap，统计题附 g37 完整回执）\n"),
     "confirm": _BRIEF_HEAD + (
-        "- 只在留出集跑确认实验（Tier-2），用 `run_remote_experiment.py --node auto`（或显式 `--node boden-4090d|colab-g1|l40s-1|colab`，守 G12 同卡；普通训练可加 `--share-ok`），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
+        "- 只在留出集跑确认实验（Tier-2），经已部署任务队列 `offline-queue/gpu_queue.py submit --stage confirm --priority 30 ...` 入队（底层由分发器调 `run_remote_experiment.py`，守 G12 同卡；普通训练可加 `--share-ok`），交 `result`（headline/estimate/ci/source/worst/guard_ok/cost）\n"
         "- headline 必须与 audit_manifest.json 同名主项一致\n"),
 }
 WRITE_BRIEF = _BRIEF_HEAD + (
@@ -1772,7 +1772,7 @@ GENERIC_NOTE = (
     "\n- 交付契约（必读，含各阶段回执字段、类型和例子）：docs/AGENT_CONTRACT.md。只写上面给的回执路径（JSON 对象，UTF-8 无 BOM，"
     "先写同目录临时文件再 os.replace），原样带回 key；不要写正式回执、claim、队列，不要用 stdout 代交；全部成功才以 0 退出。\n"
     "- 两路查重必须互不共享上下文：没有子代理工具时，按 docs/AGENT_CONTRACT.md 的“两路独立查重”另起两个独立进程。\n"
-    "- 远端派单只走 scripts/offline_queue/run_remote_experiment.py（见 scripts/offline_queue/REMOTE_RUN.md），超时保留 .pending 续收，"
+    "- 普通方向线用卡一律经已部署任务队列 `offline-queue/gpu_queue.py submit`（底层由分发器调用 `run_remote_experiment.py`，见 docs/GPU_QUEUE.md），超时保留 .pending 续收，"
     "不得换路径重派，也不得把基础设施故障写成科学 STOP。\n"
     "- 省 token：等远端作业只用这一条命令阻塞等到结束（加 --summarize）；命令还在跑时按工具允许的最长间隔等它的输出，"
     "不要短间隔反复查看、tail 日志或另写轮询脚本。读大 JSON 用 experiments/common/tier1_harness.py --summarize <path>，查接口用 tier1_harness.py --api 和 "
@@ -2151,8 +2151,12 @@ def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdi
         if v.get(k) != want:
             raise ValueError(f"verdict {k}={v.get(k)!r} does not match this ticket ({want!r})")
     verdict = v.get("verdict")
-    if verdict not in ("PASS", "HOLD", "STOP"):
-        raise ValueError(f"verdict must be PASS/HOLD/STOP, got {verdict!r}")
+    if verdict not in ("PASS", "HOLD", "STOP", "REJECT"):
+        raise ValueError(f"verdict must be PASS/HOLD/STOP/REJECT, got {verdict!r}")
+    if verdict == "REJECT" and (not batch.present(v.get("reason")) or not batch.present(v.get("report"))):
+        raise ValueError("REJECT verdict requires non-empty reason and report")
+    if verdict in ("HOLD", "STOP") and not (batch.present(v.get("reason")) or batch.present(v.get("report"))):
+        raise ValueError(f"{verdict} verdict requires non-empty reason or report")
     ck = None
     if role == "controller" and verdict == "PASS":
         ck = json.loads(checks_p.read_text(encoding="utf-8"))

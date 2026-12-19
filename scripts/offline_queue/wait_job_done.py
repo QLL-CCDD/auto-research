@@ -70,9 +70,9 @@ def _load_l40s_pw() -> str:
     raise RuntimeError("Missing L40S password: set L40S_SSH_PASSWORD or create offline-queue/.l40s_secret")
 
 JUMPS = [
-    ("4090_first_use", "/root/miniconda3/envs/sim311/bin/python"),
-    ("qianlei-2", "/root/miniconda3/bin/python"),
     ("4090-A", "python3"),
+    ("4090-D", "python3"),
+    ("4090-C", "python3"),
 ]
 
 QUEUE_LINE_RE = re.compile(r"^\s*\[(\w+)\s*\]\s+(P\d+)\s+(\S+)\s+\|\s+([^|]+)\|\s+(.*)$")
@@ -187,6 +187,65 @@ else:
         except Exception as exc:
             last_err = f"[{jhost}] {str(exc)[:100]}"
     raise RuntimeError(f"L40S jump failed: {last_err}")
+
+
+def probe_l40s_health(max_cache_age_s: float = 300.0) -> dict:
+    """P1-07: layered L40S health probe recording jump_used, jump_errors, cache_age_s, last_verified_at.
+
+    When all jumps fail or cache is stale, explicitly reports status='UNKNOWN', schedulable=False,
+    allow_redispatch_inflight=False (NEVER reports failure as idle and NEVER re-dispatches in-flight jobs).
+    """
+    now = time.time()
+    cache_age = None
+    last_verified = ""
+    if CACHE_FILE.is_file():
+        try:
+            c = json.loads(CACHE_FILE.read_text(encoding="utf-8-sig"))
+            ts = float(c.get("ts") or 0)
+            if ts > 0:
+                cache_age = round(max(0.0, now - ts), 1)
+                last_verified = str(c.get("updated_iso") or "")
+        except (OSError, ValueError):
+            pass
+    try:
+        live = l40s_live_counts()
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "status": "UNKNOWN",
+            "schedulable": False,
+            "allow_redispatch_inflight": False,
+            "cache_age_s": cache_age,
+            "last_verified_at": last_verified,
+            "error": f"{type(exc).__name__}: {str(exc)[:160]}",
+        }
+    if live is None:
+        return {
+            "status": "UNKNOWN",
+            "schedulable": False,
+            "allow_redispatch_inflight": False,
+            "cache_age_s": cache_age,
+            "last_verified_at": last_verified,
+            "error": "all L40S jump hosts unreachable or queue unreadable",
+        }
+    if not live.get("daemon_alive"):
+        return {
+            "status": "DEGRADED",
+            "schedulable": False,
+            "allow_redispatch_inflight": False,
+            "cache_age_s": 0.0,
+            "last_verified_at": time.strftime("%Y-%m-%d %H:%M:%S CST", time.localtime(now)),
+            "error": f"daemon_alive=False pid={live.get('daemon_pid', '-')}",
+            "live": live,
+        }
+    return {
+        "status": "AVAILABLE",
+        "schedulable": int(live.get("pending") or 0) == 0,
+        "allow_redispatch_inflight": False,
+        "cache_age_s": 0.0,
+        "last_verified_at": time.strftime("%Y-%m-%d %H:%M:%S CST", time.localtime(now)),
+        "error": "",
+        "live": live,
+    }
 
 
 def get_l40s_status(max_age_s: float = 75.0, force_refresh: bool = False) -> dict:
@@ -681,9 +740,85 @@ class ResolveRefused(Exception):
     """Raised by a before_resolve hook to leave the ticket untouched (returns rc 5)."""
 
 
+def _resolve_lane_for_cid(cid: str) -> str:
+    """Resolve a unique lane name from nv_lanes.json for a given cid (returns '' if ambiguous or missing)."""
+    cid_c = (cid or "").strip()
+    if not cid_c:
+        return ""
+    matches = [x.get("name", "") for x in load_lane_records() if x.get("cid") == cid_c and x.get("name")]
+    uniq = sorted(set(matches))
+    return uniq[0] if len(uniq) == 1 else ""
+
+
+def _review_outbox_path() -> Path:
+    return STATE_DIR / "review_outbox.json"
+
+
+def _load_review_outbox() -> dict:
+    p = _review_outbox_path()
+    if not p.is_file():
+        return {"items": {}}
+    try:
+        d = json.loads(p.read_text(encoding="utf-8-sig"))
+        return d if isinstance(d, dict) and isinstance(d.get("items"), dict) else {"items": {}}
+    except (OSError, ValueError):
+        return {"items": {}}
+
+
+def flush_review_outbox(*, qdir: Path | None = None) -> dict:
+    """P0-05: idempotently deliver persisted review verdict notifications, routing retired addresses to monitor."""
+    q = (qdir or STATE_DIR).resolve()
+    outbox_p = q / "review_outbox.json"
+    sent: list[str] = []
+    errors: list[str] = []
+    with _state_lock(outbox_p):
+        try:
+            d = json.loads(outbox_p.read_text(encoding="utf-8-sig")) if outbox_p.is_file() else {"items": {}}
+        except (OSError, ValueError):
+            d = {"items": {}}
+        items = d.setdefault("items", {})
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import ar_mail  # noqa: PLC0415
+        for key, item in list(items.items()):
+            if item.get("status") == "SENT":
+                continue
+            target = item.get("reply_to") or item.get("sender_lane") or "monitor"
+            try:
+                mid = ar_mail.send(
+                    item["role"], target, item["subject"], item["body"],
+                    refs=[item["ref"]] if item.get("ref") else [], push=False, qdir=q,
+                )
+                item.update(status="SENT", delivered_to=target, mail_id=mid,
+                            sent_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                sent.append(key)
+            except ValueError:
+                # Retired or unknown lane -> route to monitor so verdict is never lost
+                try:
+                    mid = ar_mail.send(
+                        item["role"], "monitor", f"{item['subject']}（原收件 {target} 已退役/不可达）",
+                        item["body"], refs=[item["ref"]] if item.get("ref") else [], push=False, qdir=q,
+                    )
+                    item.update(status="SENT", delivered_to="monitor", mail_id=mid,
+                                sent_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                    sent.append(key)
+                except Exception as exc:  # noqa: BLE001
+                    item["last_error"] = str(exc)[:200]
+                    errors.append(f"{key}: {exc}")
+            except Exception as exc:  # noqa: BLE001
+                item["last_error"] = str(exc)[:200]
+                errors.append(f"{key}: {exc}")
+        _atomic_write_json(outbox_p, d)
+    return {"sent": sent, "errors": errors}
+
+
 def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_dir="",
-                        verdict="", note="", show_all=False, version="", before_resolve=None):
-    """Version is immutable. Redelivery of the same item is idempotent."""
+                        verdict="", note="", show_all=False, version="", before_resolve=None,
+                        sender_lane="", resolver_cid="", notify=False):
+    """Version is immutable. Redelivery of the same item is idempotent.
+
+    P0-05: persists stable sender_lane/reply_to, enforces active role/generation and anti-self-sign checks under lock,
+    and atomically persists verdict notification into review_outbox.json for idempotent delivery.
+    """
     path = REVIEW_QUEUE_FILE
     backup = path.with_suffix(".backup.json")
     role, iid, version = role.strip().lower(), idea_id.strip().upper(), version.strip()
@@ -715,7 +850,8 @@ def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_d
                 for x in items:
                     if (show_all or x["status"] == "PENDING") and role in ("all", x["role"]):
                         print(f"[{x['status']}] {x['role']} {x['idea_id']}@{x['version']} "
-                              f"verdict={x.get('verdict') or '-'} sender={x.get('sender_cid', '')} "
+                              f"verdict={x.get('verdict') or '-'} lane={x.get('sender_lane') or '-'} "
+                              f"reply_to={x.get('reply_to') or '-'} sender={x.get('sender_cid', '')} "
                               f"dir={x.get('exp_dir', '')} {x.get('note', '')[:90]}")
                 return 0
             same = [x for x in items if x["idea_id"] == iid and x["role"] == role]
@@ -731,28 +867,96 @@ def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_d
                 for old in same:
                     old["prior_verdict"] = old.get("verdict", "")
                     old.update(status="SUPERSEDED", verdict="")
+                lane_res = (sender_lane or "").strip() or _resolve_lane_for_cid(sender_cid)
+                reply_to = lane_res or "monitor"
                 rec = dict(idea_id=iid, role=role, version=version, status="PENDING",
-                           sender_cid=sender_cid, exp_dir=exp_dir, submitted_at=now,
-                           updated_at=now, verdict="", note=note)
+                           sender_cid=sender_cid, sender_lane=lane_res, reply_to=reply_to,
+                           exp_dir=exp_dir, submitted_at=now, updated_at=now, verdict="", note=note)
                 items.append(rec)
             else:
                 if not rec:
                     return 3
+                v_clean = verdict.strip()
                 if rec["status"] == "RESOLVED":
-                    return 0 if rec.get("verdict") == verdict.strip() else 3
+                    return 0 if rec.get("verdict") == v_clean else 3
+                # P0-05: verify active role owner, generation, non-self-sign, and controller PASS checks.json under lock
+                eff_resolver = (resolver_cid or "").strip()
+                cur_owner = _id_text(STATE_DIR / ROLE_ID_FILES[role]) if role in ROLE_ID_FILES else ""
+                if eff_resolver:
+                    if cur_owner and eff_resolver != cur_owner:
+                        print(f"RESOLVE_REFUSED {iid} {role} {version}: stale reviewer cid={eff_resolver} != active={cur_owner}",
+                              file=sys.stderr)
+                        return 5
+                    if rec.get("sender_cid") and eff_resolver == rec.get("sender_cid"):
+                        print(f"RESOLVE_REFUSED {iid} {role} {version}: submitter cannot self-approve ({eff_resolver})",
+                              file=sys.stderr)
+                        return 5
+                    if rec.get("sender_lane"):
+                        lane_cids = {x.get("cid") for x in load_lane_records() if x.get("name") == rec.get("sender_lane")}
+                        if eff_resolver in lane_cids:
+                            print(f"RESOLVE_REFUSED {iid} {role} {version}: lane owner cannot self-approve", file=sys.stderr)
+                            return 5
+                    if role == "controller" and v_clean.upper() == "PASS" and rec.get("exp_dir"):
+                        cp = Path(rec["exp_dir"]) / "checks.json"
+                        if not cp.is_file():
+                            print(f"RESOLVE_REFUSED {iid} {role} {version}: controller PASS requires checks.json", file=sys.stderr)
+                            return 5
+                        try:
+                            ch = json.loads(cp.read_text(encoding="utf-8-sig"))
+                        except (OSError, ValueError) as exc:
+                            print(f"RESOLVE_REFUSED {iid} {role} {version}: unreadable checks.json ({exc})", file=sys.stderr)
+                            return 5
+                        if ch.get("evidence_version") != version or ch.get("reviewer") != eff_resolver:
+                            print(f"RESOLVE_REFUSED {iid} {role} {version}: checks.json version/reviewer mismatch", file=sys.stderr)
+                            return 5
+                        if not all(ch.get(k) is True for k in ("independent", "fair", "replayed", "novel", "holdout")):
+                            print(f"RESOLVE_REFUSED {iid} {role} {version}: checks.json 5 boolean gates not all true", file=sys.stderr)
+                            return 5
                 if before_resolve is not None:
                     try:
                         before_resolve(rec)  # under the queue lock: the ticket is still this PENDING version
                     except ResolveRefused as exc:
                         print(f"RESOLVE_REFUSED {iid} {role} {version}: {exc}", file=sys.stderr)
                         return 5
-                rec.update(status="RESOLVED", verdict=verdict.strip(), updated_at=now,
+                # Record binding generation for auditability
+                gen = 0
+                try:
+                    bdata = json.loads(_bindings_file().read_text(encoding="utf-8-sig"))
+                    gen = int((bdata.get(role) or {}).get("generation") or 0)
+                except (OSError, ValueError, TypeError):
+                    pass
+                rec.update(status="RESOLVED", verdict=v_clean, updated_at=now,
+                           resolved_by=eff_resolver or cur_owner, resolved_generation=gen,
                            note=note or rec.get("note", ""))
+                # Persist idempotent outbox notification atomically before releasing lock
+                outbox_p = _review_outbox_path()
+                ob = _load_review_outbox()
+                tkey = _ticket_key(rec)
+                if tkey not in ob["items"]:
+                    r_lane = rec.get("sender_lane") or _resolve_lane_for_cid(rec.get("sender_cid", ""))
+                    r_to = rec.get("reply_to") or r_lane or "monitor"
+                    ob["items"][tkey] = {
+                        "ticket_key": tkey,
+                        "idea_id": iid,
+                        "role": role,
+                        "version": version,
+                        "verdict": v_clean,
+                        "sender_lane": r_lane,
+                        "reply_to": r_to,
+                        "subject": f"{'初审' if role == 'auditor' else '总控'} {iid} {v_clean}",
+                        "body": f"裁决: {v_clean}\n版本: {version}\n理由: {note or rec.get('note', '')}",
+                        "ref": rec.get("exp_dir", ""),
+                        "status": "PENDING_SEND",
+                        "created_at": now,
+                    }
+                    _atomic_write_json(outbox_p, ob)
             data["updated_at"] = now
             _atomic_write_json(path, data)
             _atomic_write_json(backup, data)
             print(rec["status"], iid, role, version, rec["verdict"] or "-")
-            return 0
+        if action == "resolve" and notify:
+            flush_review_outbox(qdir=STATE_DIR)
+        return 0
     except (OSError, ValueError) as exc:
         print(f"REVIEW_QUEUE_BLOCKED {exc} (preserved, verify backup before --restore-reviews)",
               file=sys.stderr)
@@ -781,9 +985,12 @@ def pending_reviews(role: str, *, now: float | None = None) -> list:
         mark = seen.get(_ticket_key(rec), 0)
         if float(mark.get("next", 0) if isinstance(mark, dict) else mark) > now:
             continue
+        s_lane = rec.get("sender_lane") or _resolve_lane_for_cid(rec.get("sender_cid", ""))
+        r_to = rec.get("reply_to") or s_lane or "monitor"
         out.append(dict(idea_id=rec["idea_id"], role=rec["role"], evidence_version=rec["version"],
                         evidence_path=str(Path(rec.get("exp_dir") or ".") / (rec.get("note") or "evidence.json")),
-                        state_dir=rec.get("exp_dir", ""), submitted_at=rec.get("submitted_at", "")))
+                        state_dir=rec.get("exp_dir", ""), submitted_at=rec.get("submitted_at", ""),
+                        sender_cid=rec.get("sender_cid", ""), sender_lane=s_lane, reply_to=r_to))
     return out
 
 
@@ -871,7 +1078,10 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
             data = data if isinstance(data, dict) else {}
         except ValueError:
             data = {}
-        data[role] = {"cid": cid, "runtime": runtime, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        prev_gen = int((data.get(role) or {}).get("generation") or 0) if isinstance(data.get(role), dict) else 0
+        new_gen = prev_gen if (cur == cid and prev_gen > 0) else (prev_gen + 1)
+        data[role] = {"cid": cid, "runtime": runtime, "generation": new_gen,
+                      "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                       "replaced": cur if cur != cid else ""}
         idf.parent.mkdir(parents=True, exist_ok=True)
         tmp = idf.with_name(f"{idf.name}.{os.getpid()}.tmp")
@@ -1007,9 +1217,10 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace=""):
         runtime_clean = ""  # the default runtime is stored as no runtime field
     old_rt = str((target or {}).get("runtime") or "antigravity").lower()
     if (target and target.get("active", True) and target.get("cid") != cid_clean
-            and old_rt != (runtime_clean or "antigravity") and replace.strip() != target.get("cid")):
-        # Antigravity and Codex share this registry: a lane run on one runtime is never taken by the other silently.
-        print(f"LANE_HELD_BY_OTHER_RUNTIME name={target.get('name')} cid={target.get('cid')} runtime={old_rt} "
+            and replace.strip() != target.get("cid")):
+        # P1-06: require conditional --replace <old_cid> for BOTH cross-runtime and same-runtime lane handover to prevent dual-write.
+        code_tag = "LANE_HELD_BY_OTHER_RUNTIME" if old_rt != (runtime_clean or "antigravity") else "LANE_HELD_BY_OTHER_CID"
+        print(f"{code_tag} name={target.get('name')} cid={target.get('cid')} runtime={old_rt} "
               f"(stop that conversation first, then pass --replace {target.get('cid')}; or pick another name)",
               file=sys.stderr)
         return 5
@@ -1312,8 +1523,11 @@ def codex_watch_summary(watch_dir: Path, *, now: float | None = None, hours: flo
     if not res["found"]:
         return res
     cutoff = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - hours * 3600))
+    # A folder with a RETIRED marker belongs to a runtime that was switched off (2026-12-18: back to the
+    # Antigravity roles; its scheduled task is disabled); its frozen status.json is history, not an alert.
     folders = sorted(x for x in watch_dir.iterdir()
-                     if x.is_dir() and ((x / "status.json").is_file() or (x / "settings.json").is_file()))
+                     if x.is_dir() and not (x / "RETIRED").exists()
+                     and ((x / "status.json").is_file() or (x / "settings.json").is_file()))
     for d in folders:
         st: dict = {}
         if not (d / "status.json").is_file():
@@ -1638,6 +1852,38 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
     mail_res: list = []
     t_mail = threading.Thread(target=lambda: mail_res.append(_p_mail()), daemon=True)
     t_mail.start()
+    try:  # unified GPU task queue (gpu_queue.py): local file read only
+        if __package__:
+            from . import gpu_queue
+        else:
+            import gpu_queue
+        gq_lines, gq_alerts = gpu_queue.status_lines()
+    except Exception as exc:  # the only patrol must not die on the queue file
+        gq_lines, gq_alerts = ["GPUQ | unreadable"], [f"GPUQ_ERR {type(exc).__name__}: {str(exc)[:100]}"]
+    try:  # GPT delegation host (docs/GPT_BRIDGE.md): local file reads only
+        if __package__:
+            from . import gpt_bridge_host as _gb
+        else:
+            import gpt_bridge_host as _gb
+        gb_line = _gb.status_line()
+        gq_lines.append(gb_line)
+        _reqs = [m for m in _gb.ar_mail.inbox("gpt", qdir=STATE_DIR) if _gb.is_request(m)] if (STATE_DIR / "mail").is_dir() else []
+        if "CONFIG_ERROR" in gb_line:
+            gq_alerts.append(f"GPTB_CONFIG_ERROR {gb_line} (修复 offline-queue\\gpt_bridge_config.json)")
+        elif "reconcile=" in gb_line:
+            gq_alerts.append(f"GPTB_RECONCILE_NEEDED {gb_line} (查 gpt_bridge_state.json 与原队列作业)")
+        if _reqs and ("host=never" in gb_line or "DOWN" in gb_line):
+            gq_alerts.append(f"GPTB_HOST_DOWN requests={len(_reqs)} (查计划任务 AutoResearch-GPT-Bridge 与 gpt_bridge.log)")
+    except Exception as exc:  # noqa: BLE001
+        gq_alerts.append(f"GPTB_ERR {type(exc).__name__}: {str(exc)[:100]}")
+    # P2-04: check review_outbox.json for resolved-but-unnotified verdicts
+    try:
+        ob = _load_review_outbox()
+        unsent = [k for k, v in (ob.get("items") or {}).items() if v.get("status") != "SENT"]
+        if unsent:
+            gq_alerts.append(f"REVIEW_OUTBOX_PENDING count={len(unsent)} keys={','.join(unsent[:4])} (跑 --flush-review-outbox)")
+    except Exception as exc:  # noqa: BLE001
+        gq_alerts.append(f"REVIEW_OUTBOX_ERR {type(exc).__name__}: {str(exc)[:100]}")
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         f_l40s = ex.submit(_p_l40s)
         f_colab = ex.submit(_p_colab)
@@ -1736,6 +1982,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             or bool(rot_warns)
             or bool(res_bt["alerts"])
             or bool(mail_alerts)
+            or bool(gq_alerts)
         )
         if not has_alert:
             l40s_head = live_line  # the fresh full read; [1]'s cached tail can miss active jobs
@@ -1751,6 +1998,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
                 print("\n".join(_codex_lines(res_cx, compact=True)))
             if "unread none" not in mail_line and not mail_line.startswith("MAIL | off"):
                 print(mail_line)
+            print("\n".join(gq_lines))
             return 0
 
     print("=== [1] L40S QUEUE ===")
@@ -1776,6 +2024,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
               f"(services_live={hubs_on}, threshold {review_stall_mins:.0f}m)")
     print("=== [7] MAIL (all runtimes + still.fail) ===")
     print("\n".join([mail_line] + [f"  {a}" for a in mail_alerts]))
+    print("=== [8] GPU TASK QUEUE (gpu_queue.py) ===")
+    print("\n".join(gq_lines + [f"  {a}" for a in gq_alerts]))
     return 0
 
 
@@ -1794,6 +2044,10 @@ def main() -> int:
     p.add_argument("--inspect-undelivered", default="", help="读取指定掉线会话未投递收件箱（messages/undelivered）全文以便新窗口无损接棒")
     p.add_argument("--enqueue-review", default="", help="持久化登记待初审/待总控交接课题 ID（防审查/总控窗口掉线丢单）")
     p.add_argument("--resolve-review", default="", help="初审官或总控结单销账课题 ID")
+    p.add_argument("--lane", default="", help="配合 --enqueue-review 传入稳定战线名 sender_lane")
+    p.add_argument("--resolver-cid", default="", help="配合 --resolve-review 锁内复核当前审查官身份与非自签")
+    p.add_argument("--notify", action="store_true", help="配合 --resolve-review 在结单后立即投递 review_outbox 回执信")
+    p.add_argument("--flush-review-outbox", action="store_true", help="幂等补发 review_outbox.json 中已裁未通知的审稿回执")
     p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
     p.add_argument("--bind-role", default="", help="登记任意运行时的 auditor|controller|monitor 对话（配合 --cid，--runtime 默认 antigravity；已有别人时须 --replace 原 ID）")
     p.add_argument("--replace", default="", help="配合 --bind-role / --enroll-lane：确认原对话已停后接替它的 ID")
@@ -1827,9 +2081,13 @@ def main() -> int:
     args = p.parse_args()
 
     if (args.enroll_lane or args.retire_lane or args.alloc_l40s_slot or args.enqueue_review or args.resolve_review
-            or args.restore_reviews or args.bind_role):
+            or args.restore_reviews or args.bind_role or args.flush_review_outbox):
         if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
             p.error("mutation requires AUTO_RESEARCH_MODE=explore")
+    if args.flush_review_outbox:
+        res = flush_review_outbox(qdir=STATE_DIR)
+        print(json.dumps(res, ensure_ascii=False))
+        return 0 if not res["errors"] else 1
     if args.restore_reviews:
         return manage_review_queue("restore")
     if args.enroll_lane:
@@ -1844,11 +2102,14 @@ def main() -> int:
 
     if args.enqueue_review:
         role_eff = "auditor" if args.role == "all" else args.role
-        return manage_review_queue("enqueue", version=args.evidence_version, idea_id=args.enqueue_review, role=role_eff, sender_cid=args.cid, exp_dir=args.dir, note=args.note)
+        return manage_review_queue("enqueue", version=args.evidence_version, idea_id=args.enqueue_review, role=role_eff,
+                                   sender_cid=args.cid, sender_lane=args.lane, exp_dir=args.dir, note=args.note)
 
     if args.resolve_review:
         role_eff = "" if args.role == "all" else args.role
-        return manage_review_queue("resolve", version=args.evidence_version, idea_id=args.resolve_review, role=role_eff, sender_cid=args.cid, exp_dir=args.dir, verdict=args.verdict, note=args.note)
+        return manage_review_queue("resolve", version=args.evidence_version, idea_id=args.resolve_review, role=role_eff,
+                                   sender_cid=args.cid, resolver_cid=args.resolver_cid or args.cid,
+                                   exp_dir=args.dir, verdict=args.verdict, note=args.note, notify=bool(args.notify))
 
     if args.list_reviews:
         return manage_review_queue("list", role=args.role, show_all=bool(args.all))

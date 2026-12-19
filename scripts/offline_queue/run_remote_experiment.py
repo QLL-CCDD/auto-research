@@ -24,10 +24,11 @@ if str(REPO_ROOT) not in sys.path:
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-BANNED_NODES = {"4090_youxian1", "4090_youxian2", "westd", "westd:48571", "featurize-3", "local"}
+BANNED_NODES = {
+    "4090_first_use", "qianlei", "qianlei-1", "qianlei-2", "5090_westc", "5090_westd",
+    "4090_youxian1", "4090_youxian2", "westd", "westd:48571", "featurize-3", "local",
+}
 NODE_PYTHON = {
-    "4090_first_use": "/root/miniconda3/bin/python",
-    "qianlei-2": "/root/miniconda3/bin/python",
     "4090-A": "/home/zhaobo/a2r-e10/py311/bin/python",
     "4090-B": "/home/zhaobo/a2r-e10/py311/bin/python",
     "4090-C": "/home/zhaobo/a2r-environments/envs/train-3de9461f2664/bin/python",
@@ -38,8 +39,6 @@ NODE_PYTHON = {
     "colab": "python3",
 }
 NODE_PYTHONPATH = {
-    "4090_first_use": "/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/ar_mw_pydeps",
-    "qianlei-2": "/root/autodl-tmp/nv3_pydeps:/root/autodl-tmp/nv5_pydeps:/root/autodl-tmp/nv9_pydeps:/root/nv4_pydeps_sg:/root/autodl-tmp/ar_mw_pydeps",
     "4090-A": "/home/zhaobo/wave_mt50_sota/pydeps",
     "4090-B": "/home/zhaobo/wave_mt50_sota/pydeps",
     "4090-C": "/home/zhaobo/nv3_work/pydeps:/home/zhaobo/flipcup-progress-20261105/pydeps",
@@ -97,8 +96,8 @@ def _select_auto_node() -> str:
     then boden-4090d (< 3 in flight), then platform Colab.
 
     l40s-1 is chosen while its queue has nothing pending, so it never runs dry. That is a routing target, not a lock:
-    dispatches that read the queue before either one is added can both land there. Other office SSH GPUs (AutoDL
-    5090s, lab 4090s) are used only with an explicit --node.
+    dispatches that read the queue before either one is added can both land there. Other office SSH GPUs (lab 4090s)
+    are used only with an explicit --node.
     """
     l40s = _probe_l40s_counts()
     if l40s is not None and l40s[1] == 0:
@@ -130,9 +129,9 @@ def _select_auto_node() -> str:
     raise RuntimeError("no verified idle node; specify --node for a managed queue")
 
 
-def _gpu_manager_call(args_list: list[str]) -> None:
+def _gpu_manager_call(args_list: list[str]) -> tuple[bool, str, str]:
     if not GPU_MANAGER_CLI.is_file():
-        return
+        return True, "NO_CLI", ""
     env = os.environ.copy()
     env["NO_PROXY"] = "127.0.0.1,localhost"
     try:
@@ -142,18 +141,42 @@ def _gpu_manager_call(args_list: list[str]) -> None:
         )
         if r.returncode:
             print(f"GPU_MANAGER_WARN {args_list[0]} rc={r.returncode}", file=sys.stderr)
+            return False, r.stdout.strip(), r.stderr.strip()
+        return True, r.stdout.strip(), r.stderr.strip()
     except (OSError, subprocess.TimeoutExpired) as exc:
         print(f"GPU_MANAGER_WARN {args_list[0]} {type(exc).__name__}", file=sys.stderr)
+        return False, "", f"{type(exc).__name__}: {exc}"
+
+
+def _load_audit_preflight():
+    """Prefer co-deployed offline-queue/audit_preflight.py before falling back to repo scripts/."""
+    if (HERE / "audit_preflight.py").is_file():
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import audit_preflight as ap
+        return ap
+    from scripts import audit_preflight as ap
+    return ap
 
 
 def _run_preflight_strict(exp_dir: Path, stage: str = "confirm") -> None:
-    from scripts import audit_preflight as ap
+    import inspect
 
-    rep = ap.audit_dir(exp_dir, strict=True)
-    # The first probe produces the numbers for the manifest. Keep all other gates.
-    if stage == "probe" and not (exp_dir / "audit_manifest.json").exists():
-        rep.errors = [e for e in rep.errors if not (
-            e.startswith("[G24] ") and " has no audit_manifest.json (" in e)]
+    ap = _load_audit_preflight()
+    orig_root = getattr(ap, "ROOT", None)
+    try:
+        if orig_root is not None:
+            ap.ROOT = REPO_ROOT
+        sig = inspect.signature(ap.audit_dir)
+        if "stage" in sig.parameters:
+            rep = ap.audit_dir(exp_dir, strict=True, stage=stage)
+        else:
+            rep = ap.audit_dir(exp_dir, strict=True)
+            if stage == "probe" and not (exp_dir / "audit_manifest.json").exists():
+                rep.errors = [e for e in rep.errors if not (e.startswith("[G24]") and "audit_manifest.json" in e)]
+    finally:
+        if orig_root is not None:
+            ap.ROOT = orig_root
     failures = rep.errors + [w for w in rep.warns if w.startswith(("[G5]", "[G6]", "[G8]", "[G14]", "[G34]"))]
     if failures:
         raise RuntimeError("PREFLIGHT_BLOCKED: " + "; ".join(failures[:3]))
@@ -221,8 +244,20 @@ def _launch(args, state, pending, uploads, command):
         subprocess.run(["scp", *SSH_BASE_OPTS, *map(str, uploads), f"{node}:{rdir}/"],
                        check=True, timeout=120)
 
+    # P0-02: pre-register reservation BEFORE launching any remote GPU process.
+    reg_ok, reg_out, reg_err = _gpu_manager_call([
+        "start", "--task", args.task, "--node", node, "--gpu", args.gpu,
+        "--project", "auto-research", "--pid", "0",
+        "--vram-mib", str(args.vram_mib), "--log", rlog,
+        "--note", f"attempt={state['attempt']} state=reserving",
+    ])
+    if not reg_ok and not getattr(args, "allow_unregistered", False):
+        raise RuntimeError(f"GPU_MANAGER_REGISTER_FAILED: refusing untracked launch on {node}: {reg_err or reg_out}")
+    state["registration_state"] = "reserved" if reg_ok else "unregistered_override"
+
     with pending.open("x", encoding="utf-8") as handle:
         json.dump(state, handle)
+    launched_remote = False
     try:
         if node == "colab":
             out = sync.run_cell0(f"""
@@ -232,27 +267,51 @@ with open({rlog!r}, 'xb') as _log:
                           stdout=_log, stderr=subprocess.STDOUT, start_new_session=True)
 print('REMOTE_PID=' + str(_p.pid))
 """, timeout_s=60)
+            launched_remote = True
         elif node == "l40s-1":
+            launched_remote = True
             if f"Queued {job} " not in queue.run_remote(add, timeout=45):
                 raise RuntimeError("missing queue acknowledgement")
+            state["registration_state"] = "registered"
+            tmp = pending.with_suffix(".pending.tmp")
+            tmp.write_text(json.dumps(state), encoding="utf-8")
+            tmp.replace(pending)
             return
         else:
             launch = f"cd {rdir} || exit 1; nohup bash -c {shlex.quote(command)} >run.log 2>&1 </dev/null & echo REMOTE_PID=$!"
+            launched_remote = True
             out = subprocess.run([*ssh, launch], check=True, capture_output=True, text=True,
                                  timeout=25).stdout
         match = re.fullmatch(r"REMOTE_PID=([1-9]\d*)", out.strip())
         if not match:
             raise RuntimeError("missing remote PID")
         state["pid"] = int(match.group(1))
+        upd_ok, _, _ = _gpu_manager_call([
+            "start", "--task", args.task, "--node", node, "--gpu", args.gpu,
+            "--project", "auto-research", "--pid", str(state["pid"]),
+            "--vram-mib", str(args.vram_mib), "--log", rlog,
+            "--note", f"attempt={state['attempt']} state=running",
+        ])
+        state["registration_state"] = "registered" if upd_ok else "uncertain"
         tmp = pending.with_suffix(".pending.tmp")
         tmp.write_text(json.dumps(state), encoding="utf-8")
         tmp.replace(pending)
-    finally:
-        # A lost acknowledgement can still mean a live job. Keep it accounted for.
-        _gpu_manager_call(["start", "--task", args.task, "--node", node, "--gpu", args.gpu,
-                           "--project", "auto-research", "--pid", str(state["pid"] or 0),
-                           "--vram-mib", str(args.vram_mib), "--log", rlog,
-                           "--note", "attempt=" + state["attempt"]])
+    except Exception:
+        if not launched_remote:
+            # Never started remote execution: cleanly release reservation and remove pending.
+            _gpu_manager_call(["finish", "--task", args.task, "--node", node, "--status", "failed",
+                               "--note", f"launch aborted before remote start attempt={state['attempt']}"])
+            pending.unlink(missing_ok=True)
+        else:
+            # Launch may have reached remote: isolate for reconciliation, never blind-relaunch.
+            state["registration_state"] = "uncertain"
+            try:
+                tmp = pending.with_suffix(".pending.tmp")
+                tmp.write_text(json.dumps(state), encoding="utf-8")
+                tmp.replace(pending)
+            except OSError:
+                pass
+        raise
 
 
 def _harvest(args, state, pending, rjson, local):
@@ -500,8 +559,10 @@ def main() -> int:
     ap.add_argument("--node", default="auto", help="auto | " + " | ".join(sorted({*NODE_PYTHON, *G1_REMOTE_NODES})))
     ap.add_argument("--gpu", default="0", help="CUDA_VISIBLE_DEVICES index on target node (default 0)")
     ap.add_argument("--task", required=True, help="Unique task name for GPU Manager & queue slot")
-    ap.add_argument("--stage", choices=("probe", "confirm"), default="confirm",
+    ap.add_argument("--stage", choices=("probe", "tier1", "confirm"), default="confirm",
                     help="Only the initial probe may start before its results manifest exists")
+    ap.add_argument("--allow-unregistered", action="store_true",
+                    help="Debug override: allow launching even if GPU Manager pre-registration fails")
     ap.add_argument("--remote-dir", default="", help="Parent directory for isolated attempts")
     ap.add_argument("--remote-json", required=True, help="Expected remote output JSON path (or filename under remote-dir)")
     ap.add_argument("--local-json", default="", help="Local destination JSON path (defaults to <dir>/results/<remote-json-name>)")

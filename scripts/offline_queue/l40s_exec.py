@@ -1,4 +1,4 @@
-"""Lightweight reliable SSH/SFTP wrapper for l40s-1 (via 4090_first_use jump)."""
+"""Lightweight reliable SSH/SFTP wrapper for l40s-1 (via lab 4090 jump)."""
 from __future__ import annotations
 
 import argparse
@@ -81,9 +81,9 @@ else:
     sys.stdout.write(out)
 """
     jumps = [
-        ("4090_first_use", "/root/miniconda3/envs/sim311/bin/python"),
-        ("qianlei-2", "/root/miniconda3/bin/python"),
         ("4090-A", "python3"),
+        ("4090-D", "python3"),
+        ("4090-C", "python3"),
     ]
     last_err = ""
     for jhost, jpy in jumps:
