@@ -1345,7 +1345,7 @@ class Tests(unittest.TestCase):
                              ("refill@r001", ["A"], [str(peer.resolve())], "peg insertion recovery"))
             acts = consumer.emit_generic_actions(d / "s", d / "q", stages=("refill",))["actions"]
             self.assertEqual([(a["stage"], a["needs"]) for a in acts], [("refill", ["web_search"])])
-            self.assertIn(str(pool.resolve()), Path(acts[0]["request_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(json.loads(Path(acts[0]["request_path"]).read_text(encoding="utf-8"))["pool"], str(pool.resolve()))
             self.assertIn("lead-done", Path(acts[0]["brief_path"]).read_text(encoding="utf-8"))
             self.assertTrue(consumer._receipt_problem("refill", {"candidates": "B"}))
             self.assertEqual(consumer._receipt_problem("refill", {"candidates": []}), "")
@@ -1587,7 +1587,11 @@ class Tests(unittest.TestCase):
                 contextlib.redirect_stdout(buf_ok):
             self.assertEqual(queue.run_full_patrol(compact=True), 0)
         self.assertIn("PATROL_COMPACT_OK | L40S_LIVE running=1 pending=0 daemon=up", buf_ok.getvalue())
-        self.assertLess(len(buf_ok.getvalue().encode("utf-8")), 350)
+        lines = buf_ok.getvalue().splitlines()
+        self.assertLess(len("\n".join(lines[:3]).encode("utf-8")), 350)
+        self.assertTrue(any(line.startswith("GPUQ |") for line in lines))
+        self.assertTrue(any(line.startswith("GPTB |") for line in lines))
+        self.assertLess(len(buf_ok.getvalue().encode("utf-8")), 512)
 
         buf_rot = io.StringIO()
         with patch.object(concurrent.futures, "ThreadPoolExecutor", return_value=_FakePool()), \

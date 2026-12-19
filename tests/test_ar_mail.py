@@ -207,8 +207,9 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
     def test_lane_is_not_taken_across_runtimes_silently(self):
         self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03", "jepa", runtime="codex",
                                     state="/w/D03/state")[0], 0)
-        # Codex -> Codex handover (ar_watch rehome) keeps working
-        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex")[0], 0)
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex")[0], 5)
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex", replace="wrong")[0], 5)
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex", replace="codex-d03")[0], 0)
         rc, txt = self.run_q(queue.enroll_nv_lane, "D03", "ag-window", "jepa")
         self.assertEqual(rc, 5)
         self.assertIn("LANE_HELD_BY_OTHER_RUNTIME", txt)

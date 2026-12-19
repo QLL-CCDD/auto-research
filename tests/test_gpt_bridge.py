@@ -292,6 +292,32 @@ class GptBridgeHardenedTest(unittest.TestCase):
         self.assertTrue(any("已退役" in m["subject"] or "LATE_FATAL_REAUDIT" in m["subject"] for m in mon_mails), mon_mails)
 
     # ---------------- Codex PR #45 review regression fixes (items 1, 2, 3) ----------------
+    def test_confirm_reuses_real_review_queue(self):
+        import wait_job_done as q
+        ticket = self.q / "review_queue.json"
+        with mock.patch.multiple(q, STATE_DIR=self.q, REVIEW_QUEUE_FILE=ticket,
+                                 NV_LANES_FILE=self.q / "nv_lanes.json"):
+            fields = dict(idea_id="NV12-03", role="auditor", sender_lane="NV12", sender_cid="lane12")
+            self.assertEqual(q.manage_review_queue("enqueue", version="v1", **fields), 0)
+            self.assertEqual(q.manage_review_queue("resolve", version="v1", resolver_cid="reviewer-01",
+                                                    verdict="PASS", **fields), 0)
+            def accepted(**meta):
+                return self.gb._verify_auditor_pass_proof(topic="NV12-03", meta=meta, sender_meta="NV12",
+                                                          sender_mail="NV12", allowed_roots=[self.q])[0]
+
+            self.assertTrue(accepted())
+            self.assertTrue(accepted(evidence_version="v1"))
+            self.assertTrue(accepted(auditor_pass_ref=str(ticket)))
+            self.assertFalse(accepted(evidence_version="wrong"))
+            self.assertFalse(accepted(executor="reviewer-01"))
+            rec = json.loads(ticket.read_text(encoding="utf-8"))["items"][0]
+            for extra in ({"evidence_version": "wrong"}, {"reviewer": "other"}):
+                alt = self.q / "conflict.json"
+                alt.write_text(json.dumps(dict(rec, **extra)), encoding="utf-8")
+                self.assertFalse(accepted(auditor_pass_ref=str(alt)))
+            self.assertEqual(q.manage_review_queue("enqueue", version="v2", **fields), 0)
+            self.assertFalse(accepted(evidence_version="v1"))
+
     def test_codex_review_validate_confirm_auditor_pass_verification(self):
         exp_gpt = self.repo / "experiments" / "nv12_03_demo" / "gpt"
         ev_ver = "sha256:ev-v1-20261220"
