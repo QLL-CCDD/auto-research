@@ -43,7 +43,7 @@ else:
         sys.path.insert(0, str(HERE))
     import wait_job_done as wq  # noqa: E402  (shared queue dir and lane registry)
 
-ROLES = ("idea-manager", "monitor", "auditor", "controller", "upgrade", "remote")
+ROLES = ("idea-manager", "monitor", "auditor", "controller", "upgrade", "remote", "gpt")  # gpt: Codex executor (docs/GPT_BRIDGE.md)
 ADDR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
 ID_RE = re.compile(r"^\d{8}T\d{6}Z-[a-z0-9]{8}$")
 CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")

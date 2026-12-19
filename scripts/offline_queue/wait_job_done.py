@@ -1649,6 +1649,17 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         gq_lines, gq_alerts = gpu_queue.status_lines()
     except Exception as exc:  # the only patrol must not die on the queue file
         gq_lines, gq_alerts = ["GPUQ | unreadable"], [f"GPUQ_ERR {type(exc).__name__}: {str(exc)[:100]}"]
+    try:  # GPT delegation host (docs/GPT_BRIDGE.md): local file reads only
+        if __package__:
+            from . import gpt_bridge_host as _gb
+        else:
+            import gpt_bridge_host as _gb
+        gq_lines.append(_gb.status_line())
+        _reqs = [m for m in _gb.ar_mail.inbox("gpt", qdir=STATE_DIR) if _gb.is_request(m)] if (STATE_DIR / "mail").is_dir() else []
+        if _reqs and ("host=never" in gq_lines[-1] or "DOWN" in gq_lines[-1]):
+            gq_alerts.append(f"GPTB_HOST_DOWN requests={len(_reqs)} (查计划任务 AutoResearch-GPT-Bridge 与 gpt_bridge.log)")
+    except Exception as exc:  # noqa: BLE001
+        gq_alerts.append(f"GPTB_ERR {type(exc).__name__}: {str(exc)[:100]}")
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         f_l40s = ex.submit(_p_l40s)
         f_colab = ex.submit(_p_colab)
@@ -1763,7 +1774,7 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
                 print("\n".join(_codex_lines(res_cx, compact=True)))
             if "unread none" not in mail_line and not mail_line.startswith("MAIL | off"):
                 print(mail_line)
-            print(gq_lines[0])
+            print("\n".join(gq_lines))
             return 0
 
     print("=== [1] L40S QUEUE ===")
