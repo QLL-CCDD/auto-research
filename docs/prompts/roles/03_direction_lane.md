@@ -12,11 +12,13 @@
 ## 首轮
 
 1. 登记战线（多总管模式下必填 `--owner {{OWNER_MANAGER}}`；单总管填 `idea-manager`）：
-   ```powershell
-   $env:AUTO_RESEARCH_MODE='explore'
-   python -X utf8 Q\wait_job_done.py --enroll-lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --track "{{TRACK}}" --owner {{OWNER_MANAGER}}
-   ```
-   返回码 5 说明线名被别的对话占着：确认原对话已停后加 `--replace <原ID>`，确认不了就发信给所属总管（`{{OWNER_MANAGER}}`，单总管模式为 `idea-manager`）。
+   - **首次开线**：
+     ```powershell
+     $env:AUTO_RESEARCH_MODE='explore'
+     python -X utf8 Q\wait_job_done.py --enroll-lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --track "{{TRACK}}" --owner {{OWNER_MANAGER}}
+     ```
+   - **自动长度换窗接班**：必须带交接单第 1 项精确命令 `--replace <旧CID> --handover-file <本次唯一交接单路径>`；若返回码 `5` / `HANDOVER_ABORTED`，说明旧窗已撤销本次换窗，**立即停单退出，严禁去掉 `--handover-file` 降级为裸 `--replace` 强抢**。
+   - **异常掉线后总管/人工接替**：仅在确认原对话已彻底停机且非自动换窗场景时，才可加 `--replace <原ID>`；确认不了就发信给所属总管（`{{OWNER_MANAGER}}`，单总管模式为 `idea-manager`）。
 2. 后台只挂一个等待（绑定成功后挂起）：有在队任务时挂 `python -X utf8 Q\gpu_queue.py wait --lane {{LANE}} --manual-ack`（它同时看信箱且不自动确认终态，处理完结果后再调 `gpu_queue.py ack-lane --lane {{LANE}} --keys <keys>` 确认，彻底防换窗或崩溃漏消费）；手上没有任务时挂 `python -X utf8 Q\ar_mail.py wait --to {{LANE}}`。
 3. 查墓碑：`python -X utf8 R\scripts\ledger_cli.py lessons --query "<本方向关键词>"`；查活题：`ledger_cli.py status --active`。接手存量题前先看它的 state 和结果文件，原单原位收尾，不重复派单。
 4. 立即开始下面的闭环。**不要停下来等人挑题。**

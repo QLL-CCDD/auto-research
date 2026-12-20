@@ -476,7 +476,7 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
 
     def test_handover_lock_prevents_late_takeover_after_abort(self):
         # 1) Role (monitor): old aborts handover under lock -> late new bind_role with --handover-file MUST fail (rc=5)
-        hf_mon = self.q / "handover-monitor-2026-12-20-old11111.md"
+        hf_mon = self.q / "handover-monitor-2026-12-20-old11111-1111aaaa.md"
         hf_mon.write_text("# handover", encoding="utf-8")
         with patch.object(queue, "STATE_DIR", self.q), patch.object(queue, "NV_LANES_FILE", self.q / "nv_lanes.json"):
             self.assertEqual(queue.bind_role("monitor", "cid-old-1111"), 0)
@@ -490,7 +490,7 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-old-1111")
 
             # 2) Reverse order: new wins lock first -> old abort_handover MUST return 5 (HANDOVER_ALREADY_TAKEN_OVER)
-            hf_mon2 = self.q / "handover-monitor-2026-12-20-old11112.md"
+            hf_mon2 = self.q / "handover-monitor-2026-12-20-old11112-2222bbbb.md"
             hf_mon2.write_text("# handover2", encoding="utf-8")
             self.assertEqual(
                 queue.bind_role("monitor", "cid-new-2222", replace="cid-old-1111", handover_file=str(hf_mon2)),
@@ -501,7 +501,7 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-new-2222")
 
             # 3) Lane (NV104): old aborts handover under NV_LANES_FILE lock -> late enroll_nv_lane MUST fail (rc=5)
-            hf_lane = self.q / "handover-NV104-2026-12-20-old33333.md"
+            hf_lane = self.q / "handover-NV104-2026-12-20-old33333-3333cccc.md"
             hf_lane.write_text("# lane handover", encoding="utf-8")
             self.assertEqual(queue.enroll_nv_lane("NV104", "cid-lane-3333", track="t", owner="im-iclr"), 0)
             self.assertEqual(queue.abort_handover(str(hf_lane), "cid-lane-3333", lane="NV104"), 0)
@@ -608,15 +608,32 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
                 5,
             )
 
-            # 9) P1-1b & P1-1c: Typo / nonexistent handover returns rc=2 (never fake 0); cross-role file refused
+            # 9) P1-1b & P1-1c: Typo / nonexistent handover returns rc=2 (never fake 0); missing 8-hex rejected;
+            #    cross-role AND prefix-overlapping owner names strictly rejected
             self.assertEqual(
-                queue.abort_handover(str(self.q / "handover-monitor-typo-9999.md"), "cid-good-b222", role="monitor"),
+                queue.abort_handover(
+                    str(self.q / "handover-monitor-2026-12-20-good2222-9999aaaa.md"),
+                    "cid-good-b222",
+                    role="monitor",
+                ),
                 2,
             )
             self.assertEqual(
-                queue.abort_handover(str(self.q / "handover-NV104-typo-9999.md"), "cid-lane-4444", lane="NV104"),
+                queue.abort_handover(
+                    str(self.q / "handover-NV104-2026-12-20-lane4444-9999bbbb.md"),
+                    "cid-lane-4444",
+                    lane="NV104",
+                ),
                 2,
             )
+            # Legacy filename missing 8-hex attempt suffix is rejected
+            hf_nohex = self.q / "handover-monitor-2026-12-20-good2222.md"
+            hf_nohex.write_text("# missing hex", encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("monitor", "cid-nohex-1", replace="cid-good-b222", handover_file=str(hf_nohex)),
+                5,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_nohex), "cid-good-b222", role="monitor"), 2)
             # Idempotent re-abort of already-aborted file still returns 0
             self.assertEqual(queue.abort_handover(str(hf_upg), "cid-upg-new2", role="upgrade"), 0)
             # Cross-role misuse: monitor handover cannot be used or aborted by upgrade / NV104
@@ -633,6 +650,37 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             )
             self.assertEqual(queue.abort_handover(str(hf_cross), "cid-upg-new2", role="upgrade"), 2)
             self.assertTrue(hf_cross.is_file())
+            # Exact owner parsing blocks prefix-overlapping names:
+            # idea-manager vs idea-manager-1, im-foo vs im-foo-bar, NV104 vs NV104-extra
+            self.assertEqual(queue.bind_role("idea-manager", "cid-imbase-1"), 0)
+            hf_im1_ov = self.q / "handover-idea-manager-1-2026-12-20-old11111-a1b2c3d4.md"
+            hf_im1_ov.write_text("# idea-manager-1 only", encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("idea-manager", "cid-imbase-2", replace="cid-imbase-1", handover_file=str(hf_im1_ov)),
+                5,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_im1_ov), "cid-imbase-1", role="idea-manager"), 2)
+            self.assertTrue(hf_im1_ov.is_file())
+
+            self.assertEqual(queue.bind_role("im-foo", "cid-imfoo-1"), 0)
+            hf_foobar_ov = self.q / "handover-im-foo-bar-2026-12-20-old22222-b2c3d4e5.md"
+            hf_foobar_ov.write_text("# im-foo-bar only", encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("im-foo", "cid-imfoo-2", replace="cid-imfoo-1", handover_file=str(hf_foobar_ov)),
+                5,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_foobar_ov), "cid-imfoo-1", role="im-foo"), 2)
+            self.assertTrue(hf_foobar_ov.is_file())
+
+            hf_nv_ov = self.q / "handover-NV104-extra-2026-12-20-old33333-c3d4e5f6.md"
+            hf_nv_ov.write_text("# NV104-extra only", encoding="utf-8")
+            self.assertEqual(
+                queue.enroll_nv_lane("NV104", "cid-lane-7777", track="t", replace="cid-lane-4444",
+                                     handover_file=str(hf_nv_ov)),
+                5,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_nv_ov), "cid-lane-4444", lane="NV104"), 2)
+            self.assertTrue(hf_nv_ov.is_file())
 
             # 10) P1-3 & P2-b: Legacy hyphen manager alias is honored by bind_role/abort_handover and cleanly migrated;
             #     corrupt unrelated manager file does NOT break bind_role("upgrade", ...)
@@ -692,6 +740,28 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             )
             warns = queue._check_hub_context_watermarks(brain)
             self.assertTrue(any("lead_controller(ab1234:" in w and "[SOFT]" in w for w in warns), warns)
+
+            # 13) P1-3a: Target role read failure (persistent PermissionError) MUST block with rc=4 for bind & abort
+            orig_id_text = queue._id_text
+            def _fail_target_alias(path):
+                if path.name.lower() == "idea_manager_im_iclr_id.txt":
+                    raise PermissionError("persistent lock on target role id")
+                return orig_id_text(path)
+            hf_perm = self.q / "handover-im-iclr-2026-12-20-immi1111-1234abcd.md"
+            hf_perm.write_text("# perm test", encoding="utf-8")
+            with patch.object(queue, "_id_text", side_effect=_fail_target_alias):
+                self.assertEqual(queue.bind_role("im-iclr", "cid-im-blocked", replace="cid-wrong-999"), 4)
+                self.assertEqual(queue.abort_handover(str(hf_perm), "cid-im-migrated", role="im-iclr"), 4)
+            self.assertTrue(hf_perm.is_file())
+
+            # 14) P1-3b: Windows case-variant alias (idea_manager_im_CASE_id.txt -> idea_manager_im_case_id.txt)
+            #     MUST NOT unlink the just-written canonical ID file!
+            upper_alias = self.q / "idea_manager_im_CASE_id.txt"
+            upper_alias.write_text("cid-case-old1", encoding="utf-8")
+            self.assertEqual(queue.bind_role("im-case", "cid-case-new1", replace="cid-case-old1"), 0)
+            canon_case = self.q / "idea_manager_im_case_id.txt"
+            self.assertTrue(canon_case.is_file())
+            self.assertEqual(canon_case.read_text(encoding="utf-8").strip(), "cid-case-new1")
 
 
 if __name__ == "__main__":

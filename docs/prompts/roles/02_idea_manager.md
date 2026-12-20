@@ -38,7 +38,7 @@
 ## 首轮
 
 1. **多总管独立编号/地址与同锁 ID 登记**：
-   - 每个专项总管拥有独立地址与编号，统一走同锁绑定命令 `$env:AUTO_RESEARCH_MODE='explore'; python -X utf8 Q\wait_job_done.py --bind-role <im-slug|idea-manager-编号|idea-manager> --cid $env:ANTIGRAVITY_CONVERSATION_ID [--replace <旧CID> --handover-file <唯一交接单路径>]`（自动无 BOM 原子写入 `Q\idea_manager_im_<slug>_id.txt` / `Q\idea_manager_<编号>_id.txt` / `Q\idea_manager_id.txt`，严禁无锁手工覆写）。若为接班窗，绑定成功后同步更新 `Q\idea_manager_codex_threads.json` 的 `manager_cid` 并继续 `resume` 原专属持久 Codex 顾问（严禁另起新线程）。
+   - 每个专项总管拥有独立地址与编号，统一走同锁绑定命令 `$env:AUTO_RESEARCH_MODE='explore'; python -X utf8 Q\wait_job_done.py --bind-role <总管地址> --cid $env:ANTIGRAVITY_CONVERSATION_ID`（自动无 BOM 原子写入 `Q\idea_manager_im_<slug>_id.txt` / `Q\idea_manager_<编号>_id.txt` / `Q\idea_manager_id.txt`，严禁无锁手工覆写）。**自动换窗接班**必须带 `--replace <旧CID> --handover-file <本次唯一交接单路径>`（若返回码 `5`/`HANDOVER_ABORTED` 立即停单退出，严禁降级为裸 `--replace`），绑定返回 0 后同步更新 `Q\idea_manager_codex_threads.json` 的 `manager_cid` 并继续 `resume` 原专属持久 Codex 顾问（严禁另起新线程）。
    - 各自维护专属笔记 `Q\idea-manager-notes-<slug>.md` 与互不重叠的 `NV` 号段，互不覆盖。
 2. **后台零 token 事件驱动自动唤醒与全自动权限（钱磊 2026-12-20 授权）**：
    - 后台常驻挂自己专属的 `python -X utf8 Q\ar_mail.py wait --to <自己的总管地址>`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`，不挂 `schedule`）。开出下属方向线时务必明确要求其 `--owner <自己的总管地址>` 且所有汇报/交卡/备案信直发 `--to <自己的总管地址>`（`ar_mail` 按 `--to` 直投对应信箱，不会自动改投）；若 4 小时超时则轻量巡检名下各线后立刻重挂 `wait`。

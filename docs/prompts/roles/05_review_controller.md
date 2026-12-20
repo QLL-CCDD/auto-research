@@ -2,11 +2,13 @@
 
 ## 首轮
 
-1. 登记角色（id 文件里是别人时，确认对方已停后加 `--replace <原ID>`）：
-   ```powershell
-   $env:AUTO_RESEARCH_MODE='explore'
-   python -X utf8 Q\wait_job_done.py --bind-role controller --cid $env:ANTIGRAVITY_CONVERSATION_ID --replace <lead_controller_id.txt 里的原ID>
-   ```
+1. 登记角色（严格区分三种场景，绑定返回 0 后才可挂监听）：
+   - **自动长度换窗接班**：必须同时携带交接单第 1 项的 `--replace <旧CID> --handover-file <本次唯一交接单路径>`（若返回码 `5`/`HANDOVER_ABORTED` 说明旧窗已撤销本次换窗，**立即停单退出，严禁去掉 `--handover-file` 降级为裸 `--replace`**）：
+     ```powershell
+     $env:AUTO_RESEARCH_MODE='explore'
+     python -X utf8 Q\wait_job_done.py --bind-role controller --cid $env:ANTIGRAVITY_CONVERSATION_ID --replace <旧CID> --handover-file <本次唯一交接单路径>
+     ```
+   - **首次登记 / 异常掉线人工接替**：首次登记省略 `--replace`；仅在确认原服务/旧窗已彻底停机且非自动换窗场景时，才可使用裸 `--replace <原ID>`。
    **顺序不能反**：旧总控手上已 PASS、但还没写 `checks.json` 的票，要先交接完再登记。因为 `checks.json` 里的 `reviewer` 必须等于 `lead_controller_id.txt`。
 2. 校准：读 `R\docs\RED_TEAM_AUDIT_GATES.md`、`R\docs\RESULT_REVIEW.md`、`R\docs\RESULT_CARD.md`；用 `--list-reviews` 看有没有积压。
 3. 后台挂 `python -X utf8 Q\wait_job_done.py --wait-reviews --role controller --cid $env:ANTIGRAVITY_CONVERSATION_ID --timeout 14400`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`），再挂 `ar_mail.py wait --to controller`。返回码 6 表示已被接手，停止接单并报钱磊。

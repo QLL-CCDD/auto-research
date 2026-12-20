@@ -1156,7 +1156,12 @@ def role_runtime(role: str) -> str:
     return "unknown"
 
 
-_HANDOVER_FILE_RE = re.compile(r"^handover-[A-Za-z0-9._-]{1,96}\.md$")
+_HANDOVER_STRUCT_RE = re.compile(
+    r"^handover-(?P<owner>[A-Za-z0-9][A-Za-z0-9._-]{0,47})-"
+    r"(?P<date>\d{4}-\d{2}-\d{2})-"
+    r"(?P<cid_prefix>[A-Za-z0-9_-]{6,16})-"
+    r"(?P<attempt>[0-9a-fA-F]{8})\.md$"
+)
 _MANAGER_ID_FILE_RE = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
 
 
@@ -1206,7 +1211,8 @@ def _manager_alias_files(role_canon: str) -> list[Path]:
 
 
 def _role_effective_id(role_canon: str, id_fname: str) -> tuple[str, list[Path], list[str]]:
-    """Resolve effective CID for role_canon, honoring legacy hyphen/underscore manager alias files identically to ar_mail."""
+    """Resolve effective CID for role_canon, honoring legacy hyphen/underscore manager alias files identically to ar_mail.
+    Raises OSError / UnicodeDecodeError if any target role ID file cannot be read (caller MUST block with rc=4)."""
     canonical = STATE_DIR / id_fname
     if role_canon in ROLE_ID_FILES or role_canon in ("upgrade", "idea-manager"):
         cur = _id_text(canonical)
@@ -1217,10 +1223,7 @@ def _role_effective_id(role_canon: str, id_fname: str) -> tuple[str, list[Path],
     effective = ""
     distinct: list[str] = []
     for fp in files:
-        try:
-            c = _id_text(fp)
-        except (OSError, UnicodeDecodeError):
-            continue
+        c = _id_text(fp)
         if c:
             effective = c
             if c not in distinct:
@@ -1264,10 +1267,13 @@ def _resolve_handover_path(handover_file: str, owner_tag: str = "") -> Path | No
         state_root = STATE_DIR.resolve()
     except OSError:
         return None
-    if res.parent != state_root or not _HANDOVER_FILE_RE.fullmatch(res.name):
+    if res.parent != state_root:
+        return None
+    m = _HANDOVER_STRUCT_RE.fullmatch(res.name)
+    if not m:
         return None
     tag_clean = owner_tag.strip().lower()
-    if tag_clean and not res.name.lower().startswith(f"handover-{tag_clean}-"):
+    if tag_clean and m.group("owner").lower() != tag_clean:
         return None
     return res
 
@@ -1309,7 +1315,11 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
             print(f"ROLE_BIND_REFUSED {cid} runs a research lane; governance roles need their own conversation",
                   file=sys.stderr)
             return 5
-        cur, alias_files, distinct_cids = _role_effective_id(role_canon, id_fname)
+        try:
+            cur, alias_files, distinct_cids = _role_effective_id(role_canon, id_fname)
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"ROLE_ID_UNREADABLE role={role_canon} err={exc}", file=sys.stderr)
+            return 4
         if len(distinct_cids) > 1 and replace.strip() != cur:
             print(
                 f"ROLE_BIND_REFUSED conflicting alias files for {role_canon} (effective={cur}, all={distinct_cids}); "
@@ -1335,11 +1345,23 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
         tmp.write_text(cid, encoding="utf-8")
         os.replace(tmp, idf)
         for fp in alias_files:
-            if fp.name != idf.name:
-                try:
-                    fp.unlink(missing_ok=True)
-                except OSError:
-                    pass
+            try:
+                if fp == idf or (fp.exists() and idf.exists() and os.path.samefile(fp, idf)):
+                    continue
+            except OSError:
+                if fp == idf or fp.name.lower() == idf.name.lower():
+                    continue
+            try:
+                fp.unlink(missing_ok=True)
+            except OSError:
+                pass
+        try:
+            if _id_text(idf) != cid:
+                print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} file={idf.name}", file=sys.stderr)
+                return 4
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} err={exc}", file=sys.stderr)
+            return 4
         _atomic_write_json(bfile, data)
     print(f"ROLE_BOUND role={role_canon} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
     return 0
@@ -1376,7 +1398,11 @@ def abort_handover(handover_file: str, cid: str, role: str = "", lane: str = "")
             return 2
         aborted = hf.with_name(hf.name + ".aborted")
         with _state_lock(_bindings_file()), _state_lock(NV_LANES_FILE):
-            cur, _, _ = _role_effective_id(role_canon, id_fname)
+            try:
+                cur, _, _ = _role_effective_id(role_canon, id_fname)
+            except (OSError, UnicodeDecodeError) as exc:
+                print(f"ROLE_ID_UNREADABLE role={role_canon} err={exc}", file=sys.stderr)
+                return 4
             if cur != cid_clean:
                 print(f"HANDOVER_ALREADY_TAKEN_OVER role={role_canon} owner={cur} != {cid_clean}", file=sys.stderr)
                 return 5
