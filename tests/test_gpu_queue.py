@@ -287,12 +287,60 @@ class GpuQueueTest(unittest.TestCase):
         self.assertEqual(t_cur["status"], "running")
         self.assertEqual(t_cur["runner_pid"], 9999)
         self.assertFalse(t_cur["reconcile_needed"])
-        #    3b) matching active token fails closed and marks reconcile_needed=True without launching
+        #    3b) P1-C mid-flight token switch: entry check passes with tok-active, then another runner takes over before mutate(_abort_res)
+        orig_mutate = self.q.mutate
+        switched = {"done": False}
+        def racing_mutate(fn):
+            if not switched["done"]:
+                switched["done"] = True
+                orig_mutate(lambda d: d["tasks"][0].update(run_token="tok-new-owner", runner_pid=8888))
+            return orig_mutate(fn)
+        with mock.patch.object(self.q, "mutate", side_effect=racing_mutate), \
+             mock.patch.object(self.q.subprocess, "Popen", side_effect=lambda cmd, **kw: spawned.append(list(cmd))):
+            rc_race = self.q.cmd_run(mock.Mock(id="T0001", token="tok-active"))
+        self.assertEqual(rc_race, 1)
+        t_after_race = self.q.load()["tasks"][0]
+        self.assertEqual(t_after_race["status"], "running")
+        self.assertEqual(t_after_race["run_token"], "tok-new-owner")
+        self.assertEqual(t_after_race["runner_pid"], 8888)
+        self.assertFalse(t_after_race["reconcile_needed"])
+        #    3c) matching active token fails closed and marks reconcile_needed=True without launching
         with mock.patch.object(self.q.subprocess, "Popen", side_effect=lambda cmd, **kw: spawned.append(list(cmd))):
-            rc = self.q.cmd_run(mock.Mock(id="T0001", token="tok-active"))
+            rc = self.q.cmd_run(mock.Mock(id="T0001", token="tok-new-owner"))
         self.assertEqual(rc, 2)
         self.assertEqual(len(spawned), 0)
         self.assertTrue(self.q.load()["tasks"][0]["reconcile_needed"])
+
+        # 4) P1-B race 1: concurrent .pending deletion right after validation inside cmd_retry MUST NOT drop resume_attempt
+        self.q.mutate(lambda d: (
+            d["tasks"][0].pop("resume_attempt", None),
+            d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto",
+                                 attempt_records=[{"attempt": 1, "remote_attempt": att1, "node": "l40s-1", "rc": 1}]),
+        ))
+        res_p.write_text(json.dumps(valid_res), encoding="utf-8")
+        orig_val = self.q._valid_l40s_reservation
+        def val_and_unlink(info, t_row):
+            out = orig_val(info, t_row)
+            res_p.unlink(missing_ok=True)
+            return out
+        with mock.patch.object(self.q, "_valid_l40s_reservation", side_effect=val_and_unlink):
+            self.assertEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
+        self.assertEqual(self.q.load()["tasks"][0].get("resume_attempt"), att1)
+
+        # 5) P1-B race 2: dispatch_pass recon with unreadable/vanished .pending marks failed+reconcile_needed (never unbound pending)
+        res_p.write_text("{corrupt", encoding="utf-8")
+        self.q.mutate(lambda d: (
+            d["tasks"][0].pop("resume_attempt", None),
+            d["tasks"][0].update(status="running", node="l40s-1", attempts=1, runner_pid=999999,
+                                 started_at=time.time() - 9999, reconcile_needed=False),
+        ))
+        with mock.patch.object(self.q, "_pid_alive", return_value=False), \
+             mock.patch.object(self.q, "_gpu_overview", return_value={}):
+            self.q.dispatch_pass(dry=False)
+        t_rec = self.q.load()["tasks"][0]
+        self.assertEqual(t_rec["status"], "failed")
+        self.assertTrue(t_rec["reconcile_needed"])
+        res_p.unlink(missing_ok=True)
 
     def test_l40s_cmd_run_forwards_and_normalizes_resource_flags(self):
         spawned: list[list[str]] = []

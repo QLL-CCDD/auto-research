@@ -525,6 +525,45 @@ class Bridge(unittest.TestCase):
             self.assertTrue(pending.exists())
             gm.assert_not_called()
 
+    def test_l40s_exclusive_refuses_non_exclusive_or_unproven_reservation(self):
+        # 1) First launch with --share-ok persists l40s_resource='light' and returns rc=3 (still running)
+        def fake_launch(args, state, pend, uploads, command):
+            state["l40s_resource"] = runner._l40s_effective_resource(args)
+            state["job"] = "p1099_t_res"
+            pend.write_text(json.dumps(state), encoding="utf-8")
+
+        with (patch.object(runner, "_probe_l40s_counts", return_value=(0, 0)),
+              patch.object(runner, "_launch", side_effect=fake_launch) as launch_m,
+              patch.object(runner, "_harvest", return_value=3) as harvest_m):
+            rc1, _ = self.dispatch("l40s-1", "--vram-mib", "2048", "--share-ok")
+            self.assertEqual(rc1, 3)
+            self.assertEqual(launch_m.call_count, 1)
+            self.assertEqual(harvest_m.call_count, 1)
+            saved = json.loads(self.pending.read_text(encoding="utf-8"))
+            self.assertEqual(saved["l40s_resource"], "light")
+
+            # 2) Exclusive request MUST refuse resuming the 'light' reservation (rc=2, no harvest/launch)
+            rc2, err2 = self.dispatch("l40s-1", "--vram-mib", "2048", "--l40s-resource", "exclusive")
+            self.assertEqual(rc2, 2)
+            self.assertIn("resource mode mismatch", err2)
+            self.assertEqual(launch_m.call_count, 1)
+            self.assertEqual(harvest_m.call_count, 1)
+
+            # 3) Legacy reservation without l40s_resource MUST also be refused by exclusive request (rc=2)
+            saved.pop("l40s_resource", None)
+            self.pending.write_text(json.dumps(saved), encoding="utf-8")
+            rc3, err3 = self.dispatch("l40s-1", "--vram-mib", "2048", "--l40s-resource", "exclusive")
+            self.assertEqual(rc3, 2)
+            self.assertIn("unproven", err3)
+            self.assertEqual(harvest_m.call_count, 1)
+
+            # 4) Exclusive reservation resumes cleanly under matching exclusive request
+            saved["l40s_resource"] = "exclusive"
+            self.pending.write_text(json.dumps(saved), encoding="utf-8")
+            rc4, _ = self.dispatch("l40s-1", "--vram-mib", "2048", "--l40s-resource", "exclusive")
+            self.assertEqual(rc4, 3)
+            self.assertEqual(harvest_m.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -852,6 +852,7 @@ def cmd_retry(a) -> int:
         # A retained L40S receipt is a collection request, even when the GPU is full.
         lj = _local_json(t["argv"])
         reservation = lj.with_name(lj.name + ".pending") if lj else None
+        bound_l40s_res = False
         if t.get("node") == "l40s-1" and reservation and reservation.exists():
             try:
                 info = json.loads(reservation.read_text(encoding="utf-8"))
@@ -862,10 +863,11 @@ def cmd_retry(a) -> int:
                 return t, val
             t["node_pref"] = "l40s-1"
             t["resume_attempt"] = val
+            bound_l40s_res = True
         elif t.get("node") == "l40s-1" and t.get("resume_attempt"):
             return t, "missing reservation for resume_attempt; reconcile before retry"
         t["history"].append(dict(at=_now(), ev="retry", by=a.by))
-        if lj and not lj.with_name(lj.name + ".pending").exists():
+        if not bound_l40s_res and lj and not lj.with_name(lj.name + ".pending").exists():
             t.pop("resume_attempt", None)
         t.update(status="pending", runner_pid=None, rc=None, ended_at=None, started_at=None,
                  reconcile_needed=False, note=f"manual retry by {a.by}")
@@ -958,6 +960,7 @@ def cmd_run(a) -> int:
             "cost_source": "queue_wall_clock",
         })
         if rc == 0:
+            x.pop("resume_attempt", None)
             x.update(status="done", ended_at=t_end, runner_pid=None, result_sha256=_file_sha256(lj))
         elif (rc in (1, 3) and remote_attempt and x["attempts"] < cfg["max_attempts"]
               and (not x.get("resume_attempt") or x["resume_attempt"] == remote_attempt)):
@@ -966,6 +969,9 @@ def cmd_run(a) -> int:
             x.update(status="pending", node_pref=x["node"], resume_attempt=remote_attempt, runner_pid=None, started_at=None,
                      note=f"remote still running, auto-resume #{x['attempts'] + 1} on {x['node']}")
         else:
+            if not still_remote:
+                # Confirmed terminal exit where RRE cleaned up .pending: allow future manual fresh retry.
+                x.pop("resume_attempt", None)
             x.update(status="failed", ended_at=t_end, runner_pid=None, reconcile_needed=still_remote,
                      note=f"rc={rc}{' (remote reservation kept)' if still_remote else ''}; see log")
         return x
@@ -1195,9 +1201,14 @@ def dispatch_pass(dry: bool = False) -> list[str]:
                          note="runner lost after verified fresh result landed")
             elif still_remote and t["attempts"] < cfg["max_attempts"]:
                 # Remote reservation exists: resume same remote attempt on its original node only.
-                t.update(status="pending", node_pref=t["node"], runner_pid=None, started_at=None,
-                         resume_attempt=t.get("resume_attempt") or _pending_attempt(lj.with_name(lj.name + ".pending")),
-                         note="runner lost; auto-requeued (resumes the same remote attempt)")
+                res_att = t.get("resume_attempt") or _pending_attempt(lj.with_name(lj.name + ".pending"))
+                if res_att and re.fullmatch(r"[0-9a-f]{32}", res_att):
+                    t.update(status="pending", node_pref=t["node"], runner_pid=None, started_at=None,
+                             resume_attempt=res_att,
+                             note="runner lost; auto-requeued (resumes the same remote attempt)")
+                else:
+                    t.update(status="failed", ended_at=_now(), runner_pid=None, reconcile_needed=True,
+                             note="runner lost with unreadable/disappeared reservation attempt; reconcile required before retry")
             elif not still_remote and lj and lj.is_file() and not fresh_result:
                 # Stale file found at output path without fresh match: never falsely mark done, isolate for reconciliation.
                 t.update(status="failed", ended_at=_now(), runner_pid=None, reconcile_needed=True,

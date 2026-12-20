@@ -254,6 +254,13 @@ def _finish_registration(state, status, note):
         print(f"GPU_MANAGER_FINISH_FAILED attempt={state['attempt']} target={target}", file=sys.stderr)
 
 
+def _l40s_effective_resource(args) -> str:
+    resource = getattr(args, "l40s_resource", "auto")
+    if resource == "auto" and getattr(args, "share_ok", False) and 0 < args.vram_mib <= 4096:
+        return "light"
+    return resource
+
+
 def _launch(args, state, pending, uploads, command):
     """Reserve just before the first operation that might start remote work."""
     import wait_job_done as watcher
@@ -273,9 +280,8 @@ def _launch(args, state, pending, uploads, command):
         job = state["job"] = slot["job_id"]
         rlog = f"/workspace/auto_queue/logs/{job}.log"
         # gpu_queue_runner.py refuses `add` outside explore mode; the login shell on l40s does not inherit ours.
-        resource = getattr(args, "l40s_resource", "auto")
-        if resource == "auto" and getattr(args, "share_ok", False) and 0 < args.vram_mib <= 4096:
-            resource = "light"
+        resource = _l40s_effective_resource(args)
+        state["l40s_resource"] = resource
         add = shlex.join(["env", "AUTO_RESEARCH_MODE=explore", NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
                           "--work_dir", "/workspace/auto_queue", "add", "--id", job,
                           "--name", args.task, "--cmd", command, "--cwd", rdir,
@@ -755,10 +761,22 @@ def _dispatch(ap, args, script_path, local, pending, state):
         if state is None:
             state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir,
                          request=request, pid=None, job=None)
+            if node == "l40s-1":
+                state["l40s_resource"] = _l40s_effective_resource(args)
             _launch(args, state, pending, uploads, command)
         elif (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
             print(f"destination reserved by another request: {pending}", file=sys.stderr)
             return 2
+        elif node == "l40s-1":
+            req_res = _l40s_effective_resource(args)
+            prev_res = state.get("l40s_resource")
+            if (req_res == "exclusive" and prev_res != "exclusive") or (prev_res is not None and prev_res != req_res):
+                print(
+                    f"destination L40S resource mode mismatch (requested={req_res}, reserved={prev_res or 'unproven'}): {pending}",
+                    file=sys.stderr,
+                )
+                return 2
+            print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
         else:
             print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
         return _harvest(args, state, pending, rjson, local)
