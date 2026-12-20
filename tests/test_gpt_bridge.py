@@ -298,19 +298,28 @@ class GptBridgeHardenedTest(unittest.TestCase):
         with mock.patch.multiple(q, STATE_DIR=self.q, REVIEW_QUEUE_FILE=ticket,
                                  NV_LANES_FILE=self.q / "nv_lanes.json"):
             fields = dict(idea_id="NV12-03", role="auditor", sender_lane="NV12", sender_cid="lane12")
-            self.assertEqual(q.manage_review_queue("enqueue", version="v1", **fields), 0)
-            self.assertEqual(q.manage_review_queue("resolve", version="v1", resolver_cid="reviewer-01",
+            # 0) Unregistered auditor (missing early_auditor_id.txt) resolving even with resolver_cid MUST NOT verify/pass confirm
+            self.assertEqual(q.manage_review_queue("enqueue", version="v0", **fields), 0)
+            self.assertEqual(q.manage_review_queue("resolve", version="v0", resolver_cid="other-01",
                                                     verdict="PASS", **fields), 0)
             def accepted(**meta):
                 return self.gb._verify_auditor_pass_proof(topic="NV12-03", meta=meta, sender_meta="NV12",
                                                           sender_mail="NV12", allowed_roots=[self.q])[0]
+            self.assertFalse(accepted(evidence_version="v0"))
+            self.assertFalse(accepted())
+
+            # 1) Registered active auditor resolving with matching resolver_cid sets resolver_verified=True and passes confirm
+            (self.q / "early_auditor_id.txt").write_text("reviewer-01", encoding="utf-8")
+            self.assertEqual(q.manage_review_queue("enqueue", version="v1", **fields), 0)
+            self.assertEqual(q.manage_review_queue("resolve", version="v1", resolver_cid="reviewer-01",
+                                                    verdict="PASS", **fields), 0)
 
             self.assertTrue(accepted())
             self.assertTrue(accepted(evidence_version="v1"))
             self.assertTrue(accepted(auditor_pass_ref=str(ticket)))
             self.assertFalse(accepted(evidence_version="wrong"))
             self.assertFalse(accepted(executor="reviewer-01"))
-            rec = json.loads(ticket.read_text(encoding="utf-8"))["items"][0]
+            rec = [it for it in json.loads(ticket.read_text(encoding="utf-8"))["items"] if it["version"] == "v1"][0]
             for extra in (
                 {"evidence_version": "wrong"},
                 {"reviewer": "other"},
@@ -322,16 +331,19 @@ class GptBridgeHardenedTest(unittest.TestCase):
                 alt = self.q / "conflict.json"
                 alt.write_text(json.dumps(dict(rec, **extra)), encoding="utf-8")
                 self.assertFalse(accepted(auditor_pass_ref=str(alt)), extra)
-            # Legacy/unverified resolved_by-only record (without lock-verified resolver_cid/resolver_verified) MUST be rejected
-            unverified_rec = {
-                "idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
-                "version": "v1", "resolved_by": "registered-auditor-cid",
-            }
-            unv_f = self.q / "unverified.json"
-            unv_f.write_text(json.dumps(unverified_rec), encoding="utf-8")
-            self.assertFalse(accepted(auditor_pass_ref=str(unv_f)))
+            # Legacy queue record missing resolver_verified (even with resolver_cid or reviewer) MUST be rejected
+            for legacy_row in (
+                {"idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+                 "version": "v1", "resolved_by": "reviewer-01"},
+                {"idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+                 "version": "v1", "resolver_cid": "reviewer-01"},
+                {"idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+                 "version": "v1", "reviewer": "reviewer-01"},
+            ):
+                unv_q = self.q / "unverified_queue.json"
+                unv_q.write_text(json.dumps({"items": [legacy_row]}), encoding="utf-8")
+                self.assertFalse(accepted(auditor_pass_ref=str(unv_q)), legacy_row)
             # Resolving without resolver_cid even when an active auditor id file exists MUST NOT satisfy confirm
-            (self.q / "early_auditor_id.txt").write_text("registered-auditor-cid", encoding="utf-8")
             self.assertEqual(q.manage_review_queue("enqueue", version="v2", **fields), 0)
             self.assertFalse(accepted(evidence_version="v1"))
             self.assertEqual(q.manage_review_queue("resolve", version="v2", verdict="PASS", **fields), 0)
@@ -421,7 +433,8 @@ class GptBridgeHardenedTest(unittest.TestCase):
         (self.q / "review_queue.json").write_text(json.dumps({
             "items": [{
                 "idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
-                "evidence_version": ev_ver, "resolver_cid": "49fc7a6c-auditor-independent", "submitter_cid": "lane12",
+                "evidence_version": ev_ver, "resolver_cid": "49fc7a6c-auditor-independent",
+                "resolver_verified": True, "submitter_cid": "lane12",
             }]
         }), encoding="utf-8")
         req_reuse = _write_req(exp_gpt / "vc_reuse" / "request.md", {

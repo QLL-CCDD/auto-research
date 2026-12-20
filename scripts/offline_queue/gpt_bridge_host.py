@@ -617,6 +617,7 @@ def _match_auditor_pass_record(
     topic: str,
     expected_version: str,
     disallowed_identities: set[str],
+    require_lock_verified: bool = False,
 ) -> tuple[bool, str]:
     if not isinstance(rec, dict):
         return False, "auditor PASS proof record is not a JSON object"
@@ -650,7 +651,10 @@ def _match_auditor_pass_record(
         return False, f"auditor PASS proof missing or invalid evidence_version ({rec_ver!r})"
     if expected_version and rec_ver != expected_version:
         return False, f"auditor PASS proof evidence_version mismatch ({rec_ver!r} != {expected_version!r})"
-    if "resolver_verified" in rec and rec.get("resolver_verified") is not True:
+    if require_lock_verified:
+        if rec.get("resolver_verified") is not True:
+            return False, "auditor PASS proof in review_queue requires lock-verified resolver_verified=True"
+    elif "resolver_verified" in rec and rec.get("resolver_verified") is not True:
         return False, "auditor PASS proof resolver identity was not verified under queue lock"
     reviewers: set[str] = set()
     explicit_reviewer = False
@@ -718,8 +722,9 @@ def _verify_auditor_pass_proof(
             payload = json.loads(resolved.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as exc:
             return False, f"validate stage=confirm auditor_pass_ref unreadable JSON: {exc}"
+        is_queue_envelope = isinstance(payload, dict) and isinstance(payload.get("items"), list)
         candidates: list[dict] = []
-        if isinstance(payload, dict) and isinstance(payload.get("items"), list):
+        if is_queue_envelope:
             candidates = [it for it in payload["items"] if isinstance(it, dict)]
         elif isinstance(payload, dict):
             candidates = [payload]
@@ -731,6 +736,7 @@ def _verify_auditor_pass_proof(
         for rec in candidates:
             ok_r, err_r = _match_auditor_pass_record(
                 rec, topic=topic, expected_version=expected_ver, disallowed_identities=disallowed,
+                require_lock_verified=is_queue_envelope,
             )
             if ok_r:
                 return True, ""
@@ -749,6 +755,7 @@ def _verify_auditor_pass_proof(
         if isinstance(it, dict):
             ok_r, _ = _match_auditor_pass_record(
                 it, topic=topic, expected_version=expected_ver, disallowed_identities=disallowed,
+                require_lock_verified=True,
             )
             if ok_r:
                 return True, ""
@@ -767,6 +774,7 @@ def _has_auditor_pass(topic: str, evidence_version: str = "") -> bool:
         for it in d.get("items", []):
             ok_r, _ = _match_auditor_pass_record(
                 it, topic=topic, expected_version=evidence_version, disallowed_identities=set(),
+                require_lock_verified=True,
             )
             if ok_r:
                 return True

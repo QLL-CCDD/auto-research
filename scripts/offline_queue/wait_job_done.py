@@ -1029,10 +1029,11 @@ def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_d
                     gen = int((bdata.get(role) or {}).get("generation") or 0)
                 except (OSError, ValueError, TypeError):
                     pass
+                is_verified = bool(eff_resolver and cur_owner and eff_resolver == cur_owner)
                 rec.update(status="RESOLVED", verdict=v_clean, updated_at=now,
                            resolved_by=eff_resolver,
                            resolver_cid=eff_resolver,
-                           resolver_verified=bool(eff_resolver),
+                           resolver_verified=is_verified,
                            resolved_generation=gen,
                            note=note or rec.get("note", ""))
                 # Persist idempotent outbox notification atomically before releasing lock
