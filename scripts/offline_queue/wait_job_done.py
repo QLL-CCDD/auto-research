@@ -1561,12 +1561,45 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     return 0
 
 
-def _check_hub_context_watermarks(brain_dir: Path, threshold_kb: float = 600.0, codex_ratio: float = 0.6) -> list[str]:
+def _antigravity_context_tokens(log_dir: Path) -> int | None:
+    """Latest real context token count (input_tokens + cache_read_tokens) from tail of transcript.jsonl.
+    Returns None when transcript has no token metadata or is unreadable."""
+    for fname in ("transcript.jsonl", "transcript_full.jsonl"):
+        tf = log_dir / fname
+        if not tf.is_file():
+            continue
+        try:
+            with tf.open("rb") as fh:
+                fh.seek(max(0, fh.seek(0, 2) - 262144))
+                lines = fh.read().decode("utf-8", "replace").splitlines()
+        except OSError:
+            continue
+        for line in reversed(lines):
+            if '"input_tokens"' not in line and '"cache_read_tokens"' not in line:
+                continue
+            try:
+                obj = json.loads(line)
+                tok = int(obj.get("input_tokens") or 0) + int(obj.get("cache_read_tokens") or 0)
+            except (ValueError, TypeError, AttributeError):
+                continue
+            if tok > 0:
+                return tok
+    return None
+
+
+def _check_hub_context_watermarks(
+    brain_dir: Path,
+    threshold_kb: float = 1000.0,
+    codex_ratio: float = 0.6,
+    soft_tokens: int = 550_000,
+    hard_tokens: int = 750_000,
+) -> list[str]:
     warns: list[str] = []
     for role_tag, fn in (
         ("repo_manager", "repo_manager_id.txt"),
         ("lead_controller", "lead_controller_id.txt"),
         ("cold_water_auditor", "early_auditor_id.txt"),
+        ("pipeline_optimizer", "pipeline_optimizer_id.txt"),
     ):
         try:
             fp = STATE_DIR / fn
@@ -1575,8 +1608,18 @@ def _check_hub_context_watermarks(brain_dir: Path, threshold_kb: float = 600.0, 
             cid = fp.read_text(encoding="utf-8-sig", errors="ignore").strip()
             if not cid:
                 continue
-            tf = brain_dir / cid / ".system_generated" / "logs" / "transcript_full.jsonl"
-            if tf.is_file():
+            log_dir = brain_dir / cid / ".system_generated" / "logs"
+            tf_compact = log_dir / "transcript.jsonl"
+            tf_full = log_dir / "transcript_full.jsonl"
+            if tf_compact.is_file() or tf_full.is_file():
+                tok = _antigravity_context_tokens(log_dir)
+                if tok is not None:
+                    if tok >= hard_tokens:
+                        warns.append(f"{role_tag}({cid[:8]}:{tok // 1000}k>={hard_tokens // 1000}k tokens [HARD])")
+                    elif tok >= soft_tokens:
+                        warns.append(f"{role_tag}({cid[:8]}:{tok // 1000}k>={soft_tokens // 1000}k tokens [SOFT])")
+                    continue
+                tf = tf_compact if tf_compact.is_file() else tf_full
                 kb = tf.stat().st_size / 1024.0
                 if kb >= threshold_kb:
                     warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={threshold_kb:.0f}KB)")
@@ -2053,7 +2096,9 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
 
     brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
     try:
-        rot_warns = _check_hub_context_watermarks(brain_dir, threshold_kb=600.0)
+        rot_warns = _check_hub_context_watermarks(
+            brain_dir, threshold_kb=1000.0, soft_tokens=550_000, hard_tokens=750_000
+        )
     except Exception as exc:  # the only patrol must not die on one unreadable thread file
         rot_warns = [f"watermark_error({type(exc).__name__})"]
     rot_line = (
