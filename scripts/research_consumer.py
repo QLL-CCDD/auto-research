@@ -2187,6 +2187,7 @@ def _hub_attempt(role: str, t: dict[str, Any], agent_cmd: str, briefs: Path, qdi
     with redirect_stdout(io.StringIO()):
         res_rc = queue.manage_review_queue("resolve", t["idea_id"], role, version=t["evidence_version"],
                                            verdict=verdict, note=str(v.get("report") or verdict_p),
+                                           resolver_cid=(reviewer if role == "auditor" else ""),
                                            before_resolve=publish)
     if res_rc == 3:
         return "stale", "ticket superseded or already resolved differently"

@@ -207,8 +207,9 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
     def test_lane_is_not_taken_across_runtimes_silently(self):
         self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03", "jepa", runtime="codex",
                                     state="/w/D03/state")[0], 0)
-        # Codex -> Codex handover (ar_watch rehome) keeps working
-        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex")[0], 0)
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex")[0], 5)
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex", replace="wrong")[0], 5)
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "D03", "codex-d03b", "jepa", runtime="codex", replace="codex-d03")[0], 0)
         rc, txt = self.run_q(queue.enroll_nv_lane, "D03", "ag-window", "jepa")
         self.assertEqual(rc, 5)
         self.assertIn("LANE_HELD_BY_OTHER_RUNTIME", txt)
@@ -405,6 +406,15 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             warns = queue._check_hub_context_watermarks(brain)
             self.assertEqual(len(warns), 1)
             self.assertIn(">=1000KB", warns[0])
+
+        # 5) Nested usage.{input_tokens, cache_read_tokens} compatibility
+        cid_nested = "cid-nested-usage-570k"
+        write_tr(cid_nested, [json.dumps({"usage": {"input_tokens": 4000, "cache_read_tokens": 566_000}})])
+        (self.q / "pipeline_optimizer_id.txt").write_text(cid_nested, encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q):
+            warns = queue._check_hub_context_watermarks(brain)
+            self.assertEqual(len(warns), 1)
+            self.assertIn("570k>=550k tokens [SOFT]", warns[0])
 
 
 if __name__ == "__main__":

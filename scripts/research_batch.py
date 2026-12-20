@@ -360,10 +360,10 @@ def preflight(data, final=False, folder=None, before_results=False):
 
     before_results: the first probe has no results yet, so a missing audit_manifest.json is not an error there.
     """
-    try:
+    if __package__:
+        from . import audit_preflight as ap
+    else:
         import audit_preflight as ap
-    except ImportError:
-        from scripts import audit_preflight as ap
     name = data["plan"].get("experiment")
     if not present(name):
         raise ValueError("plan needs experiment path")

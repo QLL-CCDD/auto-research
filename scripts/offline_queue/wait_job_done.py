@@ -1029,8 +1029,12 @@ def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_d
                     gen = int((bdata.get(role) or {}).get("generation") or 0)
                 except (OSError, ValueError, TypeError):
                     pass
+                is_verified = bool(eff_resolver and cur_owner and eff_resolver == cur_owner)
                 rec.update(status="RESOLVED", verdict=v_clean, updated_at=now,
-                           resolved_by=eff_resolver or cur_owner, resolved_generation=gen,
+                           resolved_by=eff_resolver,
+                           resolver_cid=eff_resolver,
+                           resolver_verified=is_verified,
+                           resolved_generation=gen,
                            note=note or rec.get("note", ""))
                 # Persist idempotent outbox notification atomically before releasing lock
                 outbox_p = _review_outbox_path()
@@ -1579,8 +1583,17 @@ def _antigravity_context_tokens(log_dir: Path) -> int | None:
                 continue
             try:
                 obj = json.loads(line)
-                tok = int(obj.get("input_tokens") or 0) + int(obj.get("cache_read_tokens") or 0)
-            except (ValueError, TypeError, AttributeError):
+                if not isinstance(obj, dict):
+                    continue
+                usage = obj.get("usage") if isinstance(obj.get("usage"), dict) else {}
+                in_tok = obj.get("input_tokens")
+                if in_tok is None:
+                    in_tok = usage.get("input_tokens")
+                cr_tok = obj.get("cache_read_tokens")
+                if cr_tok is None:
+                    cr_tok = usage.get("cache_read_tokens")
+                tok = int(in_tok or 0) + int(cr_tok or 0)
+            except (ValueError, TypeError, AttributeError, OverflowError):
                 continue
             if tok > 0:
                 return tok
@@ -2034,7 +2047,12 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             from . import gpu_queue
         else:
             import gpu_queue
-        gq_lines, gq_alerts = gpu_queue.status_lines()
+        _prev_gq_dir = gpu_queue.QUEUE_DIR
+        gpu_queue.QUEUE_DIR = STATE_DIR
+        try:
+            gq_lines, gq_alerts = gpu_queue.status_lines()
+        finally:
+            gpu_queue.QUEUE_DIR = _prev_gq_dir
     except Exception as exc:  # the only patrol must not die on the queue file
         gq_lines, gq_alerts = ["GPUQ | unreadable"], [f"GPUQ_ERR {type(exc).__name__}: {str(exc)[:100]}"]
     try:  # GPT delegation host (docs/GPT_BRIDGE.md): local file reads only
@@ -2042,7 +2060,12 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             from . import gpt_bridge_host as _gb
         else:
             import gpt_bridge_host as _gb
-        gb_line = _gb.status_line()
+        _prev_gb_dir = _gb.QUEUE_DIR
+        _gb.QUEUE_DIR = STATE_DIR
+        try:
+            gb_line = _gb.status_line()
+        finally:
+            _gb.QUEUE_DIR = _prev_gb_dir
         gq_lines.append(gb_line)
         _reqs = [m for m in _gb.ar_mail.inbox("gpt", qdir=STATE_DIR) if _gb.is_request(m)] if (STATE_DIR / "mail").is_dir() else []
         if "CONFIG_ERROR" in gb_line:

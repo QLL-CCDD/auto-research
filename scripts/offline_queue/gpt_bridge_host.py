@@ -602,40 +602,84 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     return (len(errors) == 0), errors, contract
 
 
+def _strict_str_field(rec: dict, key: str) -> tuple[bool, str]:
+    val = rec.get(key)
+    if val is None:
+        return True, ""
+    if not isinstance(val, str):
+        return False, f"auditor PASS proof field {key!r} must be a string"
+    return True, val.strip()
+
+
 def _match_auditor_pass_record(
     rec: dict,
     *,
     topic: str,
     expected_version: str,
     disallowed_identities: set[str],
+    require_lock_verified: bool = False,
 ) -> tuple[bool, str]:
     if not isinstance(rec, dict):
         return False, "auditor PASS proof record is not a JSON object"
-    role = str(rec.get("role") or "").strip().lower()
-    if role != "auditor":
-        return False, f"auditor PASS proof requires role='auditor' (got {role!r})"
-    status = str(rec.get("status") or "RESOLVED").strip().upper()
-    if status != "RESOLVED":
-        return False, f"auditor PASS proof status must be RESOLVED (got {status!r})"
-    verdict = str(rec.get("verdict") or "").strip().upper()
-    if verdict != "PASS":
-        return False, f"auditor PASS proof verdict must be PASS (got {verdict!r})"
-    rec_topic = str(rec.get("idea_id") or rec.get("topic") or "").strip()
+    ok, role = _strict_str_field(rec, "role")
+    if not ok or role.lower() != "auditor":
+        return False, f"auditor PASS proof requires role='auditor' (got {rec.get('role')!r})"
+    ok, status = _strict_str_field(rec, "status")
+    if not ok or status.upper() != "RESOLVED":
+        return False, f"auditor PASS proof status must be explicit 'RESOLVED' (got {rec.get('status')!r})"
+    ok, verdict = _strict_str_field(rec, "verdict")
+    if not ok or verdict.upper() != "PASS":
+        return False, f"auditor PASS proof verdict must be PASS (got {rec.get('verdict')!r})"
+    ok_iid, rec_iid = _strict_str_field(rec, "idea_id")
+    ok_top, rec_top = _strict_str_field(rec, "topic")
+    if not ok_iid or not ok_top:
+        return False, "auditor PASS proof topic/idea_id must be a string"
+    rec_topic = rec_iid or rec_top
     if not rec_topic or rec_topic.upper() != topic.upper():
         return False, f"auditor PASS proof topic mismatch ({rec_topic!r} != {topic!r})"
-    rec_ver = str(rec.get("evidence_version") or "").strip()
-    if not rec_ver:
-        return False, "auditor PASS proof missing evidence_version"
+    versions: set[str] = set()
+    for k in ("version", "evidence_version"):
+        ok_v, val_v = _strict_str_field(rec, k)
+        if not ok_v:
+            return False, val_v
+        if val_v:
+            versions.add(val_v)
+    if len(versions) > 1:
+        return False, "auditor PASS proof has conflicting evidence_version fields"
+    rec_ver = next(iter(versions), "")
+    if not rec_ver or rec_ver.lower() == "legacy":
+        return False, f"auditor PASS proof missing or invalid evidence_version ({rec_ver!r})"
     if expected_version and rec_ver != expected_version:
         return False, f"auditor PASS proof evidence_version mismatch ({rec_ver!r} != {expected_version!r})"
-    reviewer = str(rec.get("resolver_cid") or rec.get("reviewer") or rec.get("auditor_cid") or "").strip()
+    if require_lock_verified:
+        if rec.get("resolver_verified") is not True:
+            return False, "auditor PASS proof in review_queue requires lock-verified resolver_verified=True"
+    elif "resolver_verified" in rec and rec.get("resolver_verified") is not True:
+        return False, "auditor PASS proof resolver identity was not verified under queue lock"
+    reviewers: set[str] = set()
+    explicit_reviewer = False
+    for k in ("resolved_by", "resolver_cid", "reviewer", "auditor_cid"):
+        ok_r, val_r = _strict_str_field(rec, k)
+        if not ok_r:
+            return False, val_r
+        if val_r:
+            reviewers.add(val_r)
+            if k != "resolved_by":
+                explicit_reviewer = True
+    if len(reviewers) > 1:
+        return False, "auditor PASS proof has conflicting reviewer fields"
+    reviewer = next(iter(reviewers), "")
     if not reviewer:
         return False, "auditor PASS proof missing independent reviewer/resolver_cid identity"
-    rec_submitters = {
-        str(rec.get(k) or "").strip().lower()
-        for k in ("submitter_cid", "sender_cid", "executor", "author", "sender_lane")
-        if str(rec.get(k) or "").strip()
-    }
+    if not explicit_reviewer and rec.get("resolver_verified") is not True:
+        return False, "auditor PASS proof resolved_by requires lock-verified resolver identity"
+    rec_submitters: set[str] = set()
+    for k in ("submitter_cid", "sender_cid", "executor", "author", "sender_lane"):
+        ok_s, val_s = _strict_str_field(rec, k)
+        if not ok_s:
+            return False, val_s
+        if val_s:
+            rec_submitters.add(val_s.lower())
     if reviewer.lower() in disallowed_identities or reviewer.lower() in rec_submitters:
         return False, f"auditor PASS proof reviewer {reviewer!r} is not independent of submitter/executor"
     return True, ""
@@ -678,19 +722,35 @@ def _verify_auditor_pass_proof(
             payload = json.loads(resolved.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as exc:
             return False, f"validate stage=confirm auditor_pass_ref unreadable JSON: {exc}"
-        candidates: list[dict] = []
-        if isinstance(payload, dict) and isinstance(payload.get("items"), list):
+        rq_resolved = (QUEUE_DIR / "review_queue.json").resolve()
+        is_queue_file = resolved.resolve() == rq_resolved or resolved.name.lower() == "review_queue.json"
+        if is_queue_file:
+            if not (isinstance(payload, dict) and isinstance(payload.get("items"), list)):
+                return False, f"validate stage=confirm review_queue.json has invalid structure: {ref_raw}"
             candidates = [it for it in payload["items"] if isinstance(it, dict)]
-        elif isinstance(payload, dict):
-            candidates = [payload]
-        elif isinstance(payload, list):
-            candidates = [it for it in payload if isinstance(it, dict)]
+            require_lock_verified = True
+        else:
+            if isinstance(payload, dict) and "items" in payload:
+                if not isinstance(payload.get("items"), list):
+                    return False, f"validate stage=confirm invalid review queue envelope (items must be list): {ref_raw}"
+                candidates = [it for it in payload["items"] if isinstance(it, dict)]
+                require_lock_verified = True
+            elif isinstance(payload, dict):
+                candidates = [payload]
+                require_lock_verified = False
+            elif isinstance(payload, list):
+                candidates = [it for it in payload if isinstance(it, dict)]
+                require_lock_verified = False
+            else:
+                candidates = []
+                require_lock_verified = False
         if not candidates:
             return False, f"validate stage=confirm auditor_pass_ref contains no valid review records: {ref_raw}"
         last_err = "no matching auditor PASS record"
         for rec in candidates:
             ok_r, err_r = _match_auditor_pass_record(
                 rec, topic=topic, expected_version=expected_ver, disallowed_identities=disallowed,
+                require_lock_verified=require_lock_verified,
             )
             if ok_r:
                 return True, ""
@@ -709,6 +769,7 @@ def _verify_auditor_pass_proof(
         if isinstance(it, dict):
             ok_r, _ = _match_auditor_pass_record(
                 it, topic=topic, expected_version=expected_ver, disallowed_identities=disallowed,
+                require_lock_verified=True,
             )
             if ok_r:
                 return True, ""
@@ -727,6 +788,7 @@ def _has_auditor_pass(topic: str, evidence_version: str = "") -> bool:
         for it in d.get("items", []):
             ok_r, _ = _match_auditor_pass_record(
                 it, topic=topic, expected_version=evidence_version, disallowed_identities=set(),
+                require_lock_verified=True,
             )
             if ok_r:
                 return True
