@@ -1030,7 +1030,10 @@ def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_d
                 except (OSError, ValueError, TypeError):
                     pass
                 rec.update(status="RESOLVED", verdict=v_clean, updated_at=now,
-                           resolved_by=eff_resolver or cur_owner, resolved_generation=gen,
+                           resolved_by=eff_resolver,
+                           resolver_cid=eff_resolver,
+                           resolver_verified=bool(eff_resolver),
+                           resolved_generation=gen,
                            note=note or rec.get("note", ""))
                 # Persist idempotent outbox notification atomically before releasing lock
                 outbox_p = _review_outbox_path()
@@ -1589,7 +1592,7 @@ def _antigravity_context_tokens(log_dir: Path) -> int | None:
                 if cr_tok is None:
                     cr_tok = usage.get("cache_read_tokens")
                 tok = int(in_tok or 0) + int(cr_tok or 0)
-            except (ValueError, TypeError, AttributeError):
+            except (ValueError, TypeError, AttributeError, OverflowError):
                 continue
             if tok > 0:
                 return tok

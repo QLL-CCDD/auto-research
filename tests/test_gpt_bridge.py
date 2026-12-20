@@ -311,12 +311,32 @@ class GptBridgeHardenedTest(unittest.TestCase):
             self.assertFalse(accepted(evidence_version="wrong"))
             self.assertFalse(accepted(executor="reviewer-01"))
             rec = json.loads(ticket.read_text(encoding="utf-8"))["items"][0]
-            for extra in ({"evidence_version": "wrong"}, {"reviewer": "other"}):
+            for extra in (
+                {"evidence_version": "wrong"},
+                {"reviewer": "other"},
+                {"version": "legacy", "evidence_version": None},
+                {"version": ["v1"]},
+                {"resolved_by": {"id": "lane12"}},
+                {"status": None},
+            ):
                 alt = self.q / "conflict.json"
                 alt.write_text(json.dumps(dict(rec, **extra)), encoding="utf-8")
-                self.assertFalse(accepted(auditor_pass_ref=str(alt)))
+                self.assertFalse(accepted(auditor_pass_ref=str(alt)), extra)
+            # Legacy/unverified resolved_by-only record (without lock-verified resolver_cid/resolver_verified) MUST be rejected
+            unverified_rec = {
+                "idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+                "version": "v1", "resolved_by": "registered-auditor-cid",
+            }
+            unv_f = self.q / "unverified.json"
+            unv_f.write_text(json.dumps(unverified_rec), encoding="utf-8")
+            self.assertFalse(accepted(auditor_pass_ref=str(unv_f)))
+            # Resolving without resolver_cid even when an active auditor id file exists MUST NOT satisfy confirm
+            (self.q / "early_auditor_id.txt").write_text("registered-auditor-cid", encoding="utf-8")
             self.assertEqual(q.manage_review_queue("enqueue", version="v2", **fields), 0)
             self.assertFalse(accepted(evidence_version="v1"))
+            self.assertEqual(q.manage_review_queue("resolve", version="v2", verdict="PASS", **fields), 0)
+            self.assertFalse(accepted(evidence_version="v2"))
+            self.assertFalse(accepted())
 
     def test_codex_review_validate_confirm_auditor_pass_verification(self):
         exp_gpt = self.repo / "experiments" / "nv12_03_demo" / "gpt"
