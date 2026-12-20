@@ -417,18 +417,21 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertIn("570k>=550k tokens [SOFT]", warns[0])
 
         # 6) Dynamic scan of idea_manager*_id.txt: im-iclr, legacy single idea-manager, numbered manager,
-        #    dedup by normalized role & CID, UTF-8 BOM support, and rejection of invalid filenames / traversal / corrupt UTF-8
+        #    alias conflict parity with ar_mail.manager_id_map() (empty alias & lower-token different-CID alias must NOT shadow 760K),
+        #    dedup by CID, UTF-8 BOM support, and rejection of invalid filenames / traversal / corrupt UTF-8
         (self.q / "pipeline_optimizer_id.txt").unlink()
         cid_im = "cid-im-iclr-760k"
+        cid_im_low = "cid-im-iclr-420k"
         cid_single = "cid-single-im-560k"
         cid_num = "cid-num-im1-580k"
         write_tr(cid_im, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 755_000})])
+        write_tr(cid_im_low, [json.dumps({"input_tokens": 2000, "cache_read_tokens": 418_000})])
         write_tr(cid_single, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 555_000})])
         write_tr(cid_num, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 575_000})])
-        # UTF-8 BOM on valid manager ID file
+        # UTF-8 BOM on canonical manager ID file (sorts AFTER '-' so matches ar_mail.manager_id_map() last-valid-wins)
         (self.q / "idea_manager_im_iclr_id.txt").write_bytes(("\ufeff" + cid_im + "\n").encode("utf-8"))
-        # Alias filename normalizing to the same role im-iclr -> must dedup (no duplicate warning)
-        (self.q / "idea_manager_im-iclr_id.txt").write_text(cid_im, encoding="utf-8")
+        # Case 6a: Empty alias file idea_manager_im-iclr_id.txt must NOT shadow canonical 760K file
+        (self.q / "idea_manager_im-iclr_id.txt").write_text("", encoding="utf-8")
         # Legacy single idea_manager_id.txt & numbered manager
         (self.q / "idea_manager_id.txt").write_text(cid_single, encoding="utf-8")
         (self.q / "idea_manager_1_id.txt").write_text(cid_num, encoding="utf-8")
@@ -449,6 +452,12 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertNotIn("idea-manager-2(", joined)
             self.assertNotIn("evil", joined)
             self.assertNotIn("corrupt", joined)
+        # Case 6b: Different-CID 420K alias file idea_manager_im-iclr_id.txt must match ar_mail.manager_id_map() -> 760K wins
+        (self.q / "idea_manager_im-iclr_id.txt").write_text(cid_im_low, encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q):
+            warns_b = queue._check_hub_context_watermarks(brain)
+            self.assertEqual(len(warns_b), 3, warns_b)
+            self.assertIn("im-iclr(cid-im-i:760k>=750k tokens [HARD])", "\n".join(warns_b))
 
 
 if __name__ == "__main__":

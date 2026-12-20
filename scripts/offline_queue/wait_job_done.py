@@ -1608,47 +1608,65 @@ def _check_hub_context_watermarks(
     hard_tokens: int = 750_000,
 ) -> list[str]:
     warns: list[str] = []
-    role_files: list[tuple[str, str]] = [
+    cid_re = re.compile(r"^[0-9A-Za-z_-]{8,64}$")
+    mgr_re = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
+    addr_re = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
+    brain_root = brain_dir.resolve()
+
+    def _read_valid_cid(fp: Path) -> str | None:
+        if not fp.is_file():
+            return None
+        try:
+            cid = fp.read_text(encoding="utf-8-sig").strip()
+            if not cid or not cid_re.fullmatch(cid):
+                return None
+            cid_dir = (brain_root / cid).resolve()
+            if cid_dir.parent != brain_root:
+                return None
+            return cid
+        except (OSError, UnicodeDecodeError):
+            return None
+
+    role_cids: list[tuple[str, str]] = []
+    seen_roles: set[str] = set()
+    for role_tag, fn in (
         ("repo_manager", "repo_manager_id.txt"),
         ("lead_controller", "lead_controller_id.txt"),
         ("cold_water_auditor", "early_auditor_id.txt"),
         ("pipeline_optimizer", "pipeline_optimizer_id.txt"),
-    ]
-    mgr_re = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
-    addr_re = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
-    cid_re = re.compile(r"^[0-9A-Za-z_-]{8,64}$")
-    seen_roles: set[str] = {r for r, _ in role_files}
+    ):
+        cid = _read_valid_cid(STATE_DIR / fn)
+        seen_roles.add(role_tag)
+        if cid:
+            role_cids.append((role_tag, cid))
     try:
-        if (STATE_DIR / "idea_manager_id.txt").is_file():
-            role_files.append(("idea-manager", "idea_manager_id.txt"))
-            seen_roles.add("idea-manager")
+        # Mirror ar_mail.manager_id_map(): validate CID before binding normalized address; last valid file wins.
+        mgr_resolved: dict[str, str] = {}
+        single_cid = _read_valid_cid(STATE_DIR / "idea_manager_id.txt")
+        if single_cid:
+            mgr_resolved["idea-manager"] = single_cid
         for fp in sorted(STATE_DIR.glob("idea_manager_*_id.txt")):
             m = mgr_re.match(fp.name)
             if not m or not fp.is_file():
                 continue
             tag = m.group(1).lower().replace("_", "-")
             rtag = tag if tag.startswith("im-") else f"idea-manager-{tag}"
-            if not addr_re.match(rtag) or rtag in seen_roles:
+            if not addr_re.match(rtag) or rtag in seen_roles or rtag == "idea-manager":
                 continue
-            role_files.append((rtag, fp.name))
-            seen_roles.add(rtag)
+            cid = _read_valid_cid(fp)
+            if cid:
+                mgr_resolved[rtag] = cid
+        for rtag, cid in mgr_resolved.items():
+            role_cids.append((rtag, cid))
     except OSError:
         pass
     seen_cids: set[str] = set()
-    brain_root = brain_dir.resolve()
-    for role_tag, fn in role_files:
+    for role_tag, cid in role_cids:
+        if cid in seen_cids:
+            continue
+        seen_cids.add(cid)
         try:
-            fp = STATE_DIR / fn
-            if not fp.is_file():
-                continue
-            cid = fp.read_text(encoding="utf-8-sig").strip()
-            if not cid or not cid_re.fullmatch(cid) or cid in seen_cids:
-                continue
-            cid_dir = (brain_root / cid).resolve()
-            if cid_dir.parent != brain_root:
-                continue
-            seen_cids.add(cid)
-            log_dir = cid_dir / ".system_generated" / "logs"
+            log_dir = brain_root / cid / ".system_generated" / "logs"
             tf_compact = log_dir / "transcript.jsonl"
             tf_full = log_dir / "transcript_full.jsonl"
             if tf_compact.is_file() or tf_full.is_file():
@@ -1664,7 +1682,7 @@ def _check_hub_context_watermarks(
                 if kb >= threshold_kb:
                     warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={threshold_kb:.0f}KB)")
                 continue
-        except (OSError, UnicodeDecodeError):
+        except OSError:
             continue
         ctx = _codex_context_tokens(cid)
         if ctx and ctx[0] >= codex_ratio * ctx[1]:

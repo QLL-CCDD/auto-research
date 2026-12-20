@@ -44,16 +44,16 @@
 - **全角色长度换窗自动自接续授权（钱磊 2026-12-20 明确授权）**：凡因**上下文长度触线**引起的换窗，**所有 Antigravity 角色（方向线 `NV*`、分总管 `im-*`/`idea-manager`、初审 `auditor`、总控 `controller`、仓库管理 `monitor`、管线升级 `upgrade`）一律在安全交接点由本窗直接调用本机 `ConversationService/CreateConversation` 自动拉起下一代新窗无缝接棒**，无需停单等钱磊拍板或发信干等总管代开。“禁自指”仅指禁止向自己发 `ar_mail` 申请换窗；仅当某窗口**异常掉线/卡死无法自救**时，才由对应分总管、仓库管理或钱磊代开替换窗。
 - **交接完善七步硬检查清单（顺序不可颠倒，防漏消费、防双写、防丢状态）**：
   1. **安全节点停新落盘**：完成当前原子动作（写文件/入队/结单/发回执；**总控必须先把已 PASS 票的 `checks.json` 与 `--resolve-review --notify` 全部写完再交权**），停止接新单。
-  2. **先清零旧窗后台监听（防终态漏消费与双写）**：执行 `manage_task(list)` 并结束旧窗自身的全部监听（`gpu_queue wait`、`ar_mail wait`、`--wait-reviews`、`schedule`；**切勿杀远端 GPU 作业**）。**必须先停监听再对账**，彻底消除对账后、停监听前 `gpu_queue wait` 自动确认新到终态导致漏消费的窗口（如已使用 `--manual-ack`，须将未 `ack-lane` 的终态键一并写入交接单）。
-  3. **停监听后执行最终全量状态对账**：核对 `ar_mail.py inbox --to <自己>` 未读信、`gpu_queue.py list` 在途作业与未消费终态、`gpt_bridge_host.py status` 在途委托及 `wait_job_done.py --list-reviews` 未决审稿票。
+  2. **先清零旧窗后台监听（防终态漏消费与双写）**：执行 `manage_task(list)` 并结束旧窗自身的全部监听（`gpu_queue wait`、`ar_mail wait`、`--wait-reviews`、`schedule`；**切勿杀远端 GPU 作业**）。方向线日常应使用 `gpu_queue.py wait --lane <线名> --manual-ack` 并在实际处理完终态后再调 `ack-lane` 确认；**必须先停监听再对账**，同时检查停监听前已返回但尚未处理的等待输出，彻底杜绝自动 ACK 漏消费窗口。
+  3. **停监听后执行最终全量状态对账**：核对 `ar_mail.py inbox --to <自己>` 未读信、`gpu_queue.py list --all` 全量作业（不限于默认 6 小时窗口）、方向线补跑一次 `gpu_queue.py wait --lane <线名> --manual-ack --timeout 1`（基于 `lane_cursors.json` 的 `unconsumed_for_lane` 完整列出全部未确认终态键与未读信，且不消费游标）、`gpt_bridge_host.py status` 在途委托及 `wait_job_done.py --list-reviews` 未决审稿票。
   4. **写齐 8 项完整交接单**：写入 `Q\handover-<角色或线名>-<YYYY-MM-DD>-<旧CID前8位>.md`（推荐 ≤4 KB，带旧 CID 短码防同日多次换窗覆盖；**8 项必填不得留白**）：
      - ① 旧窗 CID、角色专属 ID 文件 / 战线名 / 号段 / owner 及精确接管命令（`--enroll-lane/--bind-role --replace <旧CID>`，或对 `idea_manager_*_id.txt` / `pipeline_optimizer_id.txt` 先校验当前内容等于 `<旧CID>` 再无 BOM 覆写防并发覆盖）；
      - ② 专属笔记路径、原方向设定文件路径（如 `Q\lane_prompts\<线名>.md`）与持久 Codex 顾问 `thread_id`（如有，明确要求继续 `resume` 复用、严禁新建线程）；
      - ③ 活跃任务键与各分支现状；
      - ④ 当前证据版本哈希与关键文件路径；
      - ⑤ 未读信件与未决票据清单；
-     - ⑥ 在途 GPU / GPT 作业表（含 `Txxxx`、节点、`.pending` 路径、未 `ack-lane` 键）；
-     - ⑦ 新窗首轮必须执行的接管命令、必挂监听集合与前 3 步动作（各角色监听集合：方向线=`gpu_queue wait` 或 `ar_mail wait`；分总管/管线升级=`ar_mail wait`；初审/总控=`--wait-reviews` + `ar_mail wait`；仓库管理=唯一 30m `schedule` + `ar_mail wait`；**必须绑定/覆写成功后才挂起监听**）；
+     - ⑥ 在途 GPU / GPT 作业表（含 `Txxxx`、节点、`.pending` 路径、未 `ack-lane` 键及已返回但待处理结果）；
+     - ⑦ 新窗首轮必须执行的接管命令、必挂监听集合与前 3 步动作（各角色监听集合：方向线=`gpu_queue wait --manual-ack` 或 `ar_mail wait`；分总管/管线升级=`ar_mail wait`；初审/总控=`--wait-reviews` + `ar_mail wait`；仓库管理=唯一 30m `schedule` + `ar_mail wait`；**必须绑定/覆写成功后才挂起监听**）；
      - ⑧ 永久禁止重做 / 已止损避坑清单。
   5. **自动拉起新窗（使用单引号顶格 here-string 防 PowerShell 转义坑）**：调用本机 `ConversationService/CreateConversation`（模型默认 `gemini-4-neon-high` 或取 `Q\role_models.json`，带上 `projectId` 保证左栏可见；把 `<...>` 替换为真实值后执行，注意 `@'` 与 `'@` 必须顶格无前导空格）：
 ```powershell
@@ -70,7 +70,8 @@ $b = @{title='<清晰标题，如 方向·NV104(v2) ...>'; model='gemini-4-neon-
 if ($env:ANTIGRAVITY_PROJECT_ID) { $b.projectId = $env:ANTIGRAVITY_PROJECT_ID }
 Invoke-RestMethod -Method Post -Uri "http://$env:ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation" -Headers $h -Body ([Text.Encoding]::UTF8.GetBytes(($b | ConvertTo-Json -Depth 5)))
 ```
-  6. **落地验活、失败恢复与备案**：
-     - 确认 API 返回有效新 `conversation_id`：若创建失败则重试 1 次；仍失败时**必须立刻恢复旧窗自身后台监听**并发信/汇报钱磊或所属分总管，绝不让岗位空窗；
-     - 创建成功后，核查新窗是否完成 ID 文件 / `nv_lanes.json` 接管（可在输出 `ROTATED_TO=<新CID>` + 交接单路径后由新窗接续；方向线向实际所属分总管 `--to <im-*>` 发一封极简交接备案信，单总管模式发 `idea-manager`，免回复；若新窗未能接管，下一轮 30 分钟巡检的 `NUDGE_REQUIRED` / `MAIL_STALE` / `HUB_ROTATION_RECOMMENDED` 将触发兜底告警并由分总管或钱磊介入）。
-  7. **旧窗彻底封存**：确认已成功交权拉起新窗后，旧窗绝不再接新单或改写任何 ID 文件、台账、队列或信箱。
+  6. **确认接管成功后再封存（失败/超时立即恢复旧窗监听）**：
+     - 若 `CreateConversation` 调用失败，重试 1 次；仍失败时**立刻恢复旧窗自身全部后台监听**（含仓库管理 30m `schedule`）并汇报钱磊或所属总管；
+     - 创建返回 `<新CID>` 后，等待约 45–90 秒做一次归属核验（检查 `Q\nv_lanes.json` 或对应 `Q\*_id.txt` 是否已切换为 `<新CID>`）：**确认已切换为 `<新CID>` 后**再输出 `ROTATED_TO=<新CID>` + 交接单路径进入封存，方向线向实际所属总管（`--to <所属总管地址>`，兼容 `im-*` / `idea-manager-<编号>` / `idea-manager`）发极简备案信（免回复）；
+     - 若核验仍指向 `<旧CID>`（新窗接管超时或启动失败），**旧窗不得封存**——立即恢复旧窗全部后台监听（尤其是仓库管理已停掉的唯一 30m `schedule`），并发信/汇报钱磊或所属总管排查新窗首轮日志（30 分钟巡检仅作辅助兜底，不替代旧窗接管核验）。
+  7. **旧窗彻底封存**：仅在第 6 步确认绑定已切换至 `<新CID>` 后，旧窗彻底停单封存，绝不再接新活或改写任何 ID 文件、台账、队列或信箱。
