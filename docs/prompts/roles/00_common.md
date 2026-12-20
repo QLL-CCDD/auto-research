@@ -27,7 +27,7 @@
 
 ## 传话（信箱为主）
 
-- 地址：角色 `idea-manager`、`monitor`（仓库管理）、`auditor`（初审）、`controller`（总控）、`upgrade`（管线升级）、`gpt`（GPT 委托）、`remote`（still.fail 主对话），以及各方向子对话在 `nv_lanes.json` 里登记的线名。写错或已退役的地址会直接报错。
+- 地址：角色 `idea-manager`、各已登记分总管独立地址（`Q\idea_manager_im_<slug>_id.txt` → `im-<slug>` 如 `im-iclr`/`im-jepa`/`im-a2rsim`，或 `Q\idea_manager_<编号或名>_id.txt` → `idea-manager-<编号或名>`）、`monitor`（仓库管理）、`auditor`（初审）、`controller`（总控）、`upgrade`（管线升级）、`gpt`（GPT 委托）、`remote`（still.fail 主对话），以及各方向子对话在 `nv_lanes.json` 里登记的线名。写错或已退役的地址会直接报错；多总管模式下发给 `idea-manager` 的方向线来信会自动按归属路由到对应分总管，但各线应优先直接发给自己的分总管地址。
 - 发信：
   ```powershell
   $env:AUTO_RESEARCH_MODE='explore'
@@ -42,4 +42,4 @@
 
 - **预警信号与安全交接点**：Antigravity 对话以 transcript 体积约 **600 KB** 为换窗预警（巡检会报 `HUB_ROTATION_RECOMMENDED`），不在任务执行半途强切，等当前原子动作落盘后进入安全交接点。
 - **标准六步交接流程**：① 停止接新单 → ② 对账未消费终态与待发回执 → ③ 写短交接文件 `Q\handover-<角色或线名>-<日期>.md`（≤3 KB，只保留：**活跃任务键、当前证据版本、未决票据、在途作业、下一步动作、禁止重做项**）→ ④ 旧窗交权停止 → ⑤ 新窗以 `--replace <旧ID>` 条件接管绑定（同运行时和跨运行时均必须 `--replace`，防双写）→ ⑥ 新窗读回绑定与交接文件后恢复一次等待。
-- **禁止自指申请**：方向线和审查窗口换窗发信给 `idea-manager`（同时报钱磊）；**`idea 总管` 与 `仓库管理` 自身换窗直接报钱磊（或由已获授权的非本人协调方代开），绝不向自己发申请**。旧窗交权后不再接新活。
+- **禁止自指申请与总管自主换窗权限（钱磊 2026-12-20 授权）**：方向线和审查窗口换窗发信给对应分总管（如 `im-iclr`/`im-jepa`/`im-a2rsim`，无分总管时发 `idea-manager`）；**各 `idea 总管` 达到安全换窗水位（~550k tokens 或 ~600 KB）时已获自主换窗权限——完成本轮原子落盘、写好短交接单 `Q\handover-<总管地址>-<日期>.md` 后，可直接调用 `ConversationService/CreateConversation` 启动下一代总管窗接班（新窗首轮原子覆写自己的 `Q\idea_manager_<tag>_id.txt` 并重挂 `ar_mail wait --to <总管地址>`），旧窗随即将自己停接新单，绝不向自己发换窗申请、也无需干等人工手动开窗**；`仓库管理` 自身换窗直接报钱磊（或由已获授权总管代开）。旧窗交权后不再接新活。

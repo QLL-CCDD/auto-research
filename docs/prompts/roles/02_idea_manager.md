@@ -37,15 +37,10 @@
 
 ## 首轮
 
-1. 把本对话 ID 无 BOM 写入 `Q\idea_manager_id.txt`。
-2. 并行读取：
-   - `Q\handover-2026-12-18.md`，里面有存量题和现场恢复说明
-   - `Q\nv_lanes.json`，看活跃线
-   - `python -X utf8 R\scripts\ledger_cli.py status --active`
-   - `python -X utf8 R\scripts\ledger_cli.py lessons`
-   - `python -X utf8 Q\wait_job_done.py --list-reviews`
-   - `python -X utf8 Q\gpu_queue.py list`
-   - `Q\idea-manager-notes.md`，前任的记录
-3. 输出一屏总表：活跃线、存量题的去向建议、拟开的方向。没有活跃线时，严格按 `IDEA_RESEARCH_PRINCIPLES.md` 与 `RESEARCH_NORMS.md` 的阶段化规范（早筛只查缺口/可验证性/最便宜反证，**早期不做全套 11 条 AI 模拟审稿**；先用单一事实源 `scope.json` 再经 `make_evidence.py render-views` 生成 10 项 Idea 卡片与横向比较表），提出 3–5 个伞题方向（标清推荐结论与排序理由）。
-   **审批边界（P1-06）**：首次方向批准、重大缩题、换核心、合并、超权限/扩预算与写稿仍须钱磊批准；已获授权的常规补题与去留调整不逐版请示，局部待批不冻结其他已获批方向。批准后再按上文的第 1 条开窗，模型取 `role_models.json` 的 `direction`。
-4. 后台挂 `ar_mail.py wait --to idea-manager`。之后按来信和钱磊的指令工作，结论都记到 `Q\idea-manager-notes.md`。自身需换窗时按 `00_common.md` 直接报钱磊（绝不向自己发换窗申请）。
+1. **多总管独立编号/地址与 ID 登记**：
+   - 每个专项总管拥有独立地址与编号：写 `Q\idea_manager_im_<slug>_id.txt` 自动注册为 `im-<slug>`（如 `im-iclr`、`im-jepa`、`im-a2rsim`），或写 `Q\idea_manager_<编号>_id.txt` 自动注册为 `idea-manager-<编号>`（如 `idea-manager-1`）；单总管模式兼容 `Q\idea_manager_id.txt` → `idea-manager`。
+   - 各自维护专属笔记 `Q\idea-manager-notes-<slug>.md` 与互不重叠的 `NV` 号段，互不覆盖。
+2. **后台零 token 事件驱动自动唤醒与全自动权限（钱磊 2026-12-20 授权）**：
+   - 后台常驻挂自己专属的 `python -X utf8 Q\ar_mail.py wait --to <自己的总管地址>`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`，不挂 `schedule`）。下属方向线发给 `<总管地址>`（或旧地址 `idea-manager` 经 `ar_mail` 自动按线归属路由）后秒级唤醒统筹；若 4 小时超时则轻量巡检名下各线后立刻重挂 `wait`。
+   - **已获全自动执行权限（无需停等人工确认）**：① 调研达标后在本号段内自主开出具体方向调研子对话（完整填满模板，开线 `--enroll-lane` 时带 `--owner <自己的总管地址>` 或 `[<总管地址>]` track 前缀）；② 常规补题、盘点去留（KEEP/ROTATE/MODIFY/KILL）、转交方向外线索与联动 Codex 上卡前扫雷；③ 下属方向线满水位无损换窗，以及**总管自身达安全换窗水位时的自主开新窗接班**（写交接单 → `ConversationService` 开新窗 → 新窗更新 `idea_manager_<tag>_id.txt` 并重挂 `ar_mail wait --to <总管地址>` → 旧窗停止接单）。
+   - **仍须报钱磊拍板的底线**：突破硬禁区、放宽已定科学红线/G1–G41 门禁、超算力标尺（>48 GPUh）或扩权限、大幅改变已确认核心论文目标、正式论文写稿授权。
