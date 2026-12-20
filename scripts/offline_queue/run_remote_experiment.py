@@ -429,6 +429,9 @@ def _harvest(args, state, pending, rjson, local):
             if terminal:
                 _finish_registration(state, status, f"attempt={attempt} wait_rc={rc}")
                 pending.unlink()
+                if status != "completed":
+                    print(f"REMOTE_JOB_TERMINAL_RELEASED node={node} attempt={attempt} status={status}",
+                          file=sys.stderr)
 
 
 def _invalid_number(value):

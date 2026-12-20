@@ -361,16 +361,37 @@ class GpuQueueTest(unittest.TestCase):
         self.assertEqual(t_lost.get("resume_attempt"), att1)
         self.assertNotEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
 
-        # 7) Contrast: confirmed terminal failure (RRE unlinks .pending and logs REMOTE_JOB_FAILED, rc=1) clears resume_attempt
+        # 7) Counterexample: .pending vanishes after validation + generic REMOTE_JOB_FAILED (rc=1, no terminal release marker)
+        #    MUST STILL preserve resume_attempt and refuse unbound retry.
         res_p.write_text(json.dumps(valid_res), encoding="utf-8")
         self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=3,
+                                                     started_at=time.time(), run_token="tok-rre-generic-fail",
+                                                     resume_attempt=att1, reconcile_needed=False))
+        def fake_rre_generic_fail(cmd, **kw):
+            res_p.unlink(missing_ok=True)
+            kw["stdout"].write(b"REMOTE_JOB_FAILED node=l40s-1 dir=/workspace/runs/x: scratch unavailable\n")
+            kw["stdout"].flush()
+            m = mock.Mock(pid=5556)
+            m.wait.return_value = 1
+            return m
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_rre_generic_fail):
+            self.assertEqual(self.q.cmd_run(mock.Mock(id="T0001", token="tok-rre-generic-fail")), 1)
+        t_gen = self.q.load()["tasks"][0]
+        self.assertEqual(t_gen["status"], "failed")
+        self.assertTrue(t_gen["reconcile_needed"])
+        self.assertEqual(t_gen.get("resume_attempt"), att1)
+        self.assertNotEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
+
+        # 8) Contrast: _harvest confirmed terminal release (REMOTE_JOB_TERMINAL_RELEASED with matching attempt, rc=1) clears binding
+        res_p.write_text(json.dumps(valid_res), encoding="utf-8")
+        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=4,
                                                      started_at=time.time(), run_token="tok-rre-term",
                                                      resume_attempt=att1, reconcile_needed=False))
         def fake_rre_confirmed_fail(cmd, **kw):
             res_p.unlink(missing_ok=True)
-            kw["stdout"].write(b"REMOTE_JOB_FAILED node=l40s-1 dir=/workspace/runs/x: terminal error\n")
+            kw["stdout"].write(f"REMOTE_JOB_TERMINAL_RELEASED node=l40s-1 attempt={att1} status=failed\n".encode())
             kw["stdout"].flush()
-            m = mock.Mock(pid=5556)
+            m = mock.Mock(pid=5557)
             m.wait.return_value = 1
             return m
         with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_rre_confirmed_fail):

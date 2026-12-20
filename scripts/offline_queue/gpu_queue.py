@@ -935,16 +935,18 @@ def cmd_run(a) -> int:
     pend_file = lj.with_name(lj.name + ".pending") if lj else None
     still_remote = bool(pend_file and pend_file.exists())
     remote_attempt = _pending_attempt(pend_file) if still_remote else ""
-    confirmed_remote_failed = False
-    if rc == 1 and not still_remote:
+    confirmed_terminal_attempt = ""
+    bound_resume = t.get("resume_attempt") or ""
+    if rc == 1 and not still_remote and bound_resume:
         try:
             with open(log_path, "rb") as rf:
                 rf.seek(log_start)
                 attempt_out = rf.read().decode("utf-8", "replace")
-            marker = f"REMOTE_JOB_FAILED node={t['node']} dir="
-            confirmed_remote_failed = any(ln.startswith(marker) for ln in attempt_out.splitlines())
+            marker = f"REMOTE_JOB_TERMINAL_RELEASED node={t['node']} attempt={bound_resume} "
+            if any(ln.startswith(marker) for ln in attempt_out.splitlines()):
+                confirmed_terminal_attempt = bound_resume
         except OSError:
-            confirmed_remote_failed = False
+            confirmed_terminal_attempt = ""
     t_end = _now()
 
     def fn(d):
@@ -981,15 +983,15 @@ def cmd_run(a) -> int:
             x.update(status="pending", node_pref=x["node"], resume_attempt=remote_attempt, runner_pid=None, started_at=None,
                      note=f"remote still running, auto-resume #{x['attempts'] + 1} on {x['node']}")
         else:
-            had_resume = bool(x.get("resume_attempt"))
-            if not still_remote and confirmed_remote_failed:
-                # Confirmed terminal exit where RRE cleaned up .pending and emitted REMOTE_JOB_FAILED.
+            cur_resume = x.get("resume_attempt") or ""
+            if cur_resume and not still_remote and confirmed_terminal_attempt == cur_resume:
+                # Confirmed terminal exit where _harvest verified terminal=True, unlinked .pending, and emitted marker.
                 x.pop("resume_attempt", None)
                 need_recon = False
             else:
                 # Preserve resume_attempt and require reconciliation whenever reservation remains OR a bound
-                # resume failed without confirmed remote termination (e.g. rc=2 reservation disappeared before lock).
-                need_recon = bool(still_remote or had_resume)
+                # resume failed without confirmed _harvest terminal release for this exact attempt.
+                need_recon = bool(still_remote or cur_resume)
             x.update(status="failed", ended_at=t_end, runner_pid=None, reconcile_needed=need_recon,
                      note=f"rc={rc}{' (remote reservation kept)' if still_remote else ''}; see log")
         return x
