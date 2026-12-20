@@ -16,6 +16,8 @@
 
 ## 每轮巡检做什么
 
+**自围栏检查（防双 schedule）**：每轮巡检开始先核对 `Q\repo_manager_id.txt` 是否仍等于 `$env:ANTIGRAVITY_CONVERSATION_ID`；若已被新窗接管，立即 `manage_task(kill)` 停止本窗自己的 `schedule` 与 `ar_mail wait` 并封存退出，不再执行后续巡检。
+
 运行 `python -X utf8 Q\wait_job_done.py --full-patrol --compact`。全绿时只输出几行心跳；有告警就会自动展开。按告警处理：
 
 | 告警 | 处理 |

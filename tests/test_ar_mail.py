@@ -459,6 +459,21 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual(len(warns_b), 3, warns_b)
             self.assertIn("im-iclr(cid-im-i:760k>=750k tokens [HARD])", "\n".join(warns_b))
 
+        # Case 6c: Transient PermissionError on first read of idea_manager_im_iclr_id.txt retries and still catches 760K HARD
+        orig_read_text = Path.read_text
+        flaky_state = {"tripped": False}
+        def flaky_read_text(self_path, *a, **kw):
+            if self_path.name == "idea_manager_im_iclr_id.txt" and not flaky_state["tripped"]:
+                flaky_state["tripped"] = True
+                raise PermissionError("transient atomic replace")
+            return orig_read_text(self_path, *a, **kw)
+        with patch.object(queue, "STATE_DIR", self.q), \
+             patch.object(Path, "read_text", autospec=True, side_effect=flaky_read_text), \
+             patch.object(queue.time, "sleep"):
+            warns_c = queue._check_hub_context_watermarks(brain)
+            self.assertTrue(flaky_state["tripped"])
+            self.assertIn("im-iclr(cid-im-i:760k>=750k tokens [HARD])", "\n".join(warns_c))
+
 
 if __name__ == "__main__":
     unittest.main()

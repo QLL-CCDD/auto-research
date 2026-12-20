@@ -1616,15 +1616,28 @@ def _check_hub_context_watermarks(
     def _read_valid_cid(fp: Path) -> str | None:
         if not fp.is_file():
             return None
+        raw = None
+        for n in range(6):
+            try:
+                raw = fp.read_text(encoding="utf-8-sig")
+                break
+            except PermissionError:
+                if n == 5:
+                    return None
+                time.sleep(0.05 * (n + 1))
+            except (OSError, UnicodeDecodeError):
+                return None
+        if raw is None:
+            return None
         try:
-            cid = fp.read_text(encoding="utf-8-sig").strip()
+            cid = raw.strip()
             if not cid or not cid_re.fullmatch(cid):
                 return None
             cid_dir = (brain_root / cid).resolve()
             if cid_dir.parent != brain_root:
                 return None
             return cid
-        except (OSError, UnicodeDecodeError):
+        except OSError:
             return None
 
     role_cids: list[tuple[str, str]] = []
