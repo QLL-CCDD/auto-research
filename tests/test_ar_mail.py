@@ -763,6 +763,46 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertTrue(canon_case.is_file())
             self.assertEqual(canon_case.read_text(encoding="utf-8").strip(), "cid-case-new1")
 
+            # 15) P1-3a (directory enumeration failure): os.scandir PermissionError on target dynamic manager
+            #     MUST propagate and return rc=4 for BOTH bind_role and abort_handover (never silently treat as empty!)
+            (self.q / "idea_manager_im_case_id.txt").unlink()
+            leg_scan = self.q / "idea_manager_im-scan_id.txt"
+            leg_scan.write_text("cid-scan-old1", encoding="utf-8")
+            hf_scan = self.q / "handover-im-scan-2026-12-20-scan1111-abcd1234.md"
+            hf_scan.write_text("# scan test", encoding="utf-8")
+            with patch.object(queue.os, "scandir", side_effect=PermissionError("dir enum blocked")):
+                self.assertEqual(queue.bind_role("im-scan", "cid-scan-new1", replace="cid-wrong-999"), 4)
+                self.assertEqual(queue.abort_handover(str(hf_scan), "cid-scan-old1", role="im-scan"), 4)
+            self.assertTrue(hf_scan.is_file())
+
+            # 16) P1-3b (rollback on post-write readback failure): os.replace succeeds, then readback fails ->
+            #     bind_role returns 4 AND rolls back repo_manager_id.txt to prior owner so old window abort_handover returns 0!
+            hf_rb = self.q / "handover-monitor-2026-12-20-good2222-beef1234.md"
+            hf_rb.write_text("# rollback test", encoding="utf-8")
+            before_bindings = json.loads((self.q / "role_bindings.json").read_text(encoding="utf-8"))
+            real_id_text = queue._id_text
+            tripped = {"post_write": False}
+            def _fail_post_write_readback(path):
+                val = real_id_text(path)
+                if path.name == "repo_manager_id.txt" and val == "cid-rb-new999":
+                    tripped["post_write"] = True
+                    raise PermissionError("simulated AV lock on post-write readback")
+                return val
+            with patch.object(queue, "_id_text", side_effect=_fail_post_write_readback):
+                self.assertEqual(
+                    queue.bind_role("monitor", "cid-rb-new999", replace="cid-good-b222", handover_file=str(hf_rb)),
+                    4,
+                )
+            self.assertTrue(tripped["post_write"])
+            # Rolled back cleanly: both id file AND role_bindings.json still point to cid-good-b222
+            self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-good-b222")
+            after_bindings = json.loads((self.q / "role_bindings.json").read_text(encoding="utf-8"))
+            self.assertEqual(after_bindings["monitor"]["cid"], before_bindings["monitor"]["cid"])
+            # Old window can now cleanly abort handover (rc=0) instead of being misclassified as taken over!
+            self.assertEqual(queue.abort_handover(str(hf_rb), "cid-good-b222", role="monitor"), 0)
+            self.assertFalse(hf_rb.exists())
+            self.assertTrue(hf_rb.with_name(hf_rb.name + ".aborted").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

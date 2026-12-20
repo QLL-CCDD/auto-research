@@ -1191,23 +1191,26 @@ def _resolve_bindable_role(role: str) -> tuple[str, str] | None:
 
 
 def _manager_alias_files(role_canon: str) -> list[Path]:
-    """All idea_manager_*_id.txt files in STATE_DIR normalizing to role_canon (sorted, matching ar_mail.manager_id_map)."""
-    if not STATE_DIR.is_dir():
-        return []
-    matched: list[Path] = []
+    """All idea_manager_*_id.txt files in STATE_DIR normalizing to role_canon (sorted, matching ar_mail.manager_id_map).
+    Uses os.scandir() directly so enumeration OSError (e.g. PermissionError) propagates instead of silently returning []."""
+    entries: list[tuple[str, Path]] = []
     try:
-        candidates = sorted(STATE_DIR.glob("idea_manager_*_id.txt"))
-    except OSError:
+        it = os.scandir(STATE_DIR)
+    except FileNotFoundError:
         return []
-    for p in candidates:
-        m = _MANAGER_ID_FILE_RE.match(p.name)
-        if not m or not p.is_file():
-            continue
-        tag = m.group(1).lower().replace("_", "-")
-        addr = tag if tag.startswith("im-") else f"idea-manager-{tag}"
-        if addr == role_canon:
-            matched.append(p)
-    return matched
+    with it:
+        for entry in it:
+            if not entry.is_file():
+                continue
+            m = _MANAGER_ID_FILE_RE.match(entry.name)
+            if not m:
+                continue
+            tag = m.group(1).lower().replace("_", "-")
+            addr = tag if tag.startswith("im-") else f"idea-manager-{tag}"
+            if addr == role_canon:
+                entries.append((entry.name, Path(entry.path)))
+    entries.sort(key=lambda kv: kv[0])
+    return [p for _, p in entries]
 
 
 def _role_effective_id(role_canon: str, id_fname: str) -> tuple[str, list[Path], list[str]]:
@@ -1341,9 +1344,38 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
                             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                             "replaced": cur if cur != cid else ""}
         idf.parent.mkdir(parents=True, exist_ok=True)
+        prev_idf_bytes: bytes | None = None
+        if idf.is_file():
+            try:
+                prev_idf_bytes = idf.read_bytes()
+            except OSError as exc:
+                print(f"ROLE_ID_UNREADABLE role={role_canon} err={exc}", file=sys.stderr)
+                return 4
+
+        def _rollback_idf() -> None:
+            try:
+                if prev_idf_bytes is None:
+                    idf.unlink(missing_ok=True)
+                else:
+                    rb = idf.with_name(f"{idf.name}.{os.getpid()}.rb.tmp")
+                    rb.write_bytes(prev_idf_bytes)
+                    os.replace(rb, idf)
+            except OSError:
+                pass
+
         tmp = idf.with_name(f"{idf.name}.{os.getpid()}.tmp")
         tmp.write_text(cid, encoding="utf-8")
         os.replace(tmp, idf)
+        try:
+            if _id_text(idf) != cid:
+                _rollback_idf()
+                print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} file={idf.name}", file=sys.stderr)
+                return 4
+            _atomic_write_json(bfile, data)
+        except (OSError, UnicodeDecodeError) as exc:
+            _rollback_idf()
+            print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} err={exc}", file=sys.stderr)
+            return 4
         for fp in alias_files:
             try:
                 if fp == idf or (fp.exists() and idf.exists() and os.path.samefile(fp, idf)):
@@ -1355,14 +1387,6 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
                 fp.unlink(missing_ok=True)
             except OSError:
                 pass
-        try:
-            if _id_text(idf) != cid:
-                print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} file={idf.name}", file=sys.stderr)
-                return 4
-        except (OSError, UnicodeDecodeError) as exc:
-            print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} err={exc}", file=sys.stderr)
-            return 4
-        _atomic_write_json(bfile, data)
     print(f"ROLE_BOUND role={role_canon} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
     return 0
 
