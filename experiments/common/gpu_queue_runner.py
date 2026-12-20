@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone, timedelta
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import json
 import os
 from pathlib import Path
@@ -26,9 +30,26 @@ class QueueStore:
         (self.work_dir / "logs").mkdir(parents=True, exist_ok=True)
         self.state_path = self.work_dir / "queue_state.json"
         self.lock_path = self.work_dir / "queue.lock"
+        self._lock_fh = None
 
     def _acquire_lock(self, timeout_s: float = 10.0) -> None:
         t0 = time.time()
+        if fcntl is not None:
+            fh = self.lock_path.open("a+", encoding="utf-8")
+            while True:
+                try:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fh.seek(0)
+                    fh.truncate()
+                    fh.write(str(os.getpid()))
+                    fh.flush()
+                    self._lock_fh = fh
+                    return
+                except OSError:
+                    if time.time() - t0 > timeout_s:
+                        fh.close()
+                        raise TimeoutError("queue lock is held by a live process")
+                    time.sleep(0.05)
         while True:
             try:
                 fd = os.open(str(self.lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -38,8 +59,9 @@ class QueueStore:
             except FileExistsError:
                 if time.time() - t0 > timeout_s:
                     try:
-                        owner = int(self.lock_path.read_text())
-                    except FileNotFoundError:
+                        owner = int(self.lock_path.read_text(encoding="utf-8").strip())
+                    except (FileNotFoundError, ValueError):
+                        self.lock_path.unlink(missing_ok=True)
                         continue
                     if proc_birth(owner):
                         raise TimeoutError("queue lock is held by a live process")
@@ -47,6 +69,16 @@ class QueueStore:
                 time.sleep(0.05)
 
     def _release_lock(self) -> None:
+        if fcntl is not None and self._lock_fh is not None:
+            fh = self._lock_fh
+            self._lock_fh = None
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+            finally:
+                fh.close()
+            return
         try:
             self.lock_path.unlink(missing_ok=True)
         except OSError:
@@ -59,7 +91,7 @@ class QueueStore:
 
     def save(self, state: dict[str, Any]) -> None:
         state["updated_at"] = now_cst()
-        tmp = self.state_path.with_suffix(".tmp")
+        tmp = self.state_path.with_name(f"{self.state_path.name}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, self.state_path)
 
@@ -250,8 +282,14 @@ def run_daemon(store, poll_s=0.5):
                 raise RuntimeError("another daemon still owns the queue")
         for j in st["jobs"]:
             if j["status"]=="running":
-                j.setdefault("lane",resource(j))
-                j.setdefault("birth",proc_birth(j.get("pid")))
+                if not j.get("pid"):
+                    # Unidentified legacy running row: hold slot conservatively as exclusive until receipt/reconcile.
+                    j["lane"]="exclusive"
+                    j["unidentified_pid"]=True
+                    print(f"[{now_cst()}] [warn] inherited running job {j['id']} has no pid; holding slot conservatively",flush=True)
+                else:
+                    j.setdefault("lane",resource(j))
+                    j.setdefault("birth",proc_birth(j.get("pid")))
                 live[j["id"]]=(dict(j),None)
         st["daemon_pid"]=os.getpid()
     store.mutate(init)
@@ -271,6 +309,10 @@ def run_daemon(store, poll_s=0.5):
         for jid,(j,p) in list(live.items()):
             if p is not None:
                 rc=p.poll()
+                if rc is None:
+                    continue
+            elif not j.get("pid"):
+                rc=receipt(j)
                 if rc is None:
                     continue
             else:
@@ -301,7 +343,11 @@ def run_daemon(store, poll_s=0.5):
         candidate=choose(active,pending,idle(s),pair,serial)
         if not candidate or stop:
             continue
-        def claim(st):
+        r_fd, w_fd = os.pipe()
+        os.set_inheritable(r_fd, True)
+        spawned: list[subprocess.Popen] = []
+        def claim_and_spawn(st):
+            nonlocal r_fd
             if st["daemon_pid"]!=os.getpid() or stop:
                 return None
             if {r["id"] for r in st["jobs"] if r["status"]=="running"} != set(live):
@@ -310,8 +356,28 @@ def run_daemon(store, poll_s=0.5):
                        (store.work_dir/"serial.only").exists())
             if not row or row["id"]!=candidate["id"]:
                 return None
-            row.update(status="running",started_at=now_cst(),lane=resource(row),
-                       launch_epoch=time.time(),overlap_with=list(live))
+            lane=resource(row)
+            cmd=row["cmd"]
+            gate=f'IFS= read -r _ar_go <&{r_fd}; [ "$_ar_go" = "GO" ] || exit 99; exec {r_fd}<&-; '
+            if lane=="cpu":
+                argv=["nice","-n","10","bash","-lc",gate+cpu_command(cmd)]
+            else:
+                argv=["bash","-lc",gate+cmd]
+            try:
+                with open(row["log"],"ab",buffering=0) as log:
+                    log.write(f"\n=== [{now_cst()}] START {row['id']} lane={lane} overlap={list(live)} ===\n".encode())
+                    proc=subprocess.Popen(argv,cwd=row["cwd"],stdout=log,stderr=subprocess.STDOUT,
+                                          env=dict(os.environ,PYTHONUNBUFFERED="1"),pass_fds=(r_fd,))
+            except OSError as e:
+                print(f"launch failed {row['id']}: {e}",flush=True)
+                row.update(status="failed",returncode=127,finished_at=now_cst(),elapsed_s=0.0,pid=None)
+                return None
+            os.close(r_fd)
+            r_fd=None
+            spawned.append(proc)
+            row.update(status="running",started_at=now_cst(),lane=lane,
+                       launch_epoch=time.time(),overlap_with=list(live),
+                       pid=proc.pid,birth=proc_birth(proc.pid))
             if active:
                 prior=next(r for r in st["jobs"] if r["id"]==active[0]["id"])
                 prior.setdefault("overlap_with",[]).append(row["id"])
@@ -319,28 +385,20 @@ def run_daemon(store, poll_s=0.5):
                     prior["paired"]=active[0]["paired"]=row["paired"]=True
                     row["admission_util_pct"]=history.copy()
             return dict(row)
-        j=store.mutate(claim)
-        if not j:
-            continue
-        cmd=j["cmd"]
-        argv=["bash","-lc",cmd]
-        if j["lane"]=="cpu":
-            argv=["nice","-n","10","bash","-lc",cpu_command(cmd)]
         try:
-            with open(j["log"],"ab",buffering=0) as log:
-                log.write(f"\n=== [{now_cst()}] START {j['id']} lane={j['lane']} overlap={list(live)} ===\n".encode())
-                p=subprocess.Popen(argv,cwd=j["cwd"],stdout=log,stderr=subprocess.STDOUT,
-                                   env=dict(os.environ,PYTHONUNBUFFERED="1"))
-        except OSError as e:
-            print(f"launch failed {j['id']}: {e}",flush=True)
-            finish(j,127)
-            continue
-        j.update(pid=p.pid,birth=proc_birth(p.pid))
-        live[j["id"]]=(j,p)
-        def mark(st):
-            row=next(r for r in st["jobs"] if r["id"]==j["id"] and r["status"]=="running")
-            row.update(pid=j["pid"],birth=j["birth"])
-        store.mutate(mark)
+            j=store.mutate(claim_and_spawn)
+            if not j or not spawned:
+                continue
+            p=spawned[0]
+            live[j["id"]]=(j,p)
+            os.write(w_fd, b"GO\n")
+            os.close(w_fd)
+            w_fd=None
+        finally:
+            if r_fd is not None:
+                os.close(r_fd)
+            if w_fd is not None:
+                os.close(w_fd)
         print(f"[{now_cst()}] Launched job {j['id']} (pid={p.pid}) lane={j['lane']} overlap={j['overlap_with']}",flush=True)
         history.clear()
         next_check=0

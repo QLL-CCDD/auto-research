@@ -534,7 +534,7 @@ def wait_l40s_job(target: str, interval_s: int, max_wait_s: int) -> int:
                         f"L40S_JOB_FINISHED job={latest['job_id']} priority={latest['priority']} "
                         f"state={latest['state']} elapsed={latest['elapsed']}"
                     )
-                    if latest["state"] in ("failed", "cancelled", "killed", "error"):
+                    if latest["state"] in ("failed", "cancelled", "killed", "error", "interrupted"):
                         return 4
                     return 0
             elif len(jobs) >= 3 and not ever_seen:

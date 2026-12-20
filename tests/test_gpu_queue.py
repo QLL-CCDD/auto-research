@@ -202,8 +202,8 @@ class GpuQueueTest(unittest.TestCase):
         self.assertFalse(pool.ssh_ok("4090-D", t))   # registered foreign task (e.g. a2r)
         self.assertFalse(pool.ssh_ok("4090_youxian1", t))
 
-    def test_l40s_retry_locks_pending_node_and_forwards_resource_flags(self):
-        # 1) Retry with a valid l40s-1 .pending reservation locks node_pref="l40s-1" for collection
+    def test_l40s_retry_locks_pending_node_and_validates_reservation(self):
+        # 1) Retry with a valid 32-hex l40s-1 .pending reservation locks node_pref & binds resume_attempt
         lj = Path(self.tmp.name, "res", "p1015.json")
         lj.parent.mkdir(parents=True, exist_ok=True)
         res_p = lj.with_name(lj.name + ".pending")
@@ -213,20 +213,42 @@ class GpuQueueTest(unittest.TestCase):
             d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto", rc=3),
         ))
         t_task = self.q.load()["tasks"][0]["argv_task"]
-        res_p.write_text(json.dumps({
-            "node": "l40s-1", "task": t_task, "attempt": "att123", "job": "p1015_job"
-        }), encoding="utf-8")
+        att1 = "a" * 32
+        valid_res = {
+            "node": "l40s-1", "task": t_task, "attempt": att1, "job": "p1015_job",
+            "pid": None, "request": "req1", "rdir": "/workspace/runs/" + att1,
+        }
+        res_p.write_text(json.dumps(valid_res), encoding="utf-8")
         self.assertEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
         t0 = self.q.load()["tasks"][0]
         self.assertEqual(t0["status"], "pending")
         self.assertEqual(t0["node_pref"], "l40s-1")
+        self.assertEqual(t0["resume_attempt"], att1)
 
-        # 2) Mismatched reservation refuses retry instead of silently dropping or re-dispatching
-        self.q.mutate(lambda d: d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto"))
-        res_p.write_text(json.dumps({"node": "l40s-1", "task": "wrong_task", "attempt": "a", "job": "j"}), encoding="utf-8")
-        self.assertNotEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
+        # 2) Invalid attempt format ("att123"), mismatched task, or mismatched resume_attempt all refuse retry
+        for bad_patch in (
+            {"attempt": "att123"},
+            {"task": "wrong_task"},
+            {"attempt": "b" * 32},  # differs from bound resume_attempt=att1
+            {"job": "BAD-JOB!"},
+        ):
+            self.q.mutate(lambda d: d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto"))
+            bad = dict(valid_res, **bad_patch)
+            res_p.write_text(json.dumps(bad), encoding="utf-8")
+            self.assertNotEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
 
-        # 3) cmd_run forwards --l40s-resource exclusive for timing tasks and --share-ok for shareable tasks
+        # 3) If .pending disappears before cmd_run for a resume_attempt task, cmd_run fails closed (never re-launches)
+        res_p.unlink()
+        spawned: list[list[str]] = []
+        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=2,
+                                                     started_at=time.time(), run_token="tok-missing"))
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=lambda cmd, **kw: spawned.append(list(cmd))):
+            rc = self.q.cmd_run(mock.Mock(id="T0001", token="tok-missing"))
+        self.assertEqual(rc, 2)
+        self.assertEqual(len(spawned), 0)
+        self.assertTrue(self.q.load()["tasks"][0]["reconcile_needed"])
+
+    def test_l40s_cmd_run_forwards_and_normalizes_resource_flags(self):
         spawned: list[list[str]] = []
         def fake_popen(cmd, **kw):
             spawned.append(list(cmd))
@@ -234,19 +256,68 @@ class GpuQueueTest(unittest.TestCase):
             m.wait.return_value = 0
             return m
         self.submit(2, "--no-check")
-        self.q.mutate(lambda d: d["tasks"][1].update(status="running", node="l40s-1", attempts=1, started_at=time.time(),
-                                                     timing_exclusive=True, share_ok=True))
+        # Include an existing --l40s-resource=cpu to verify timing_exclusive normalizes without duplicates
+        self.q.mutate(lambda d: (
+            d["tasks"][0]["argv"].append("--l40s-resource=cpu"),
+            d["tasks"][0].update(status="running", node="l40s-1", attempts=1, started_at=time.time(),
+                                 run_token="tok-1", timing_exclusive=True, share_ok=True),
+        ))
         with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_popen):
-            self.q.cmd_run(mock.Mock(id="T0002", token=""))
-        self.q.mutate(lambda d: d["tasks"][1].update(status="running", node="l40s-1", attempts=2, started_at=time.time(),
-                                                     timing_exclusive=False, share_ok=True))
+            rc1 = self.q.cmd_run(mock.Mock(id="T0001", token="tok-1"))
+        self.assertEqual(rc1, 0)
+        self.q.mutate(lambda d: (
+            d["tasks"][0]["argv"][:] == d["tasks"][0]["argv"],
+            d["tasks"][0].update(status="running", node="l40s-1", attempts=2, started_at=time.time(),
+                                 run_token="tok-2", timing_exclusive=False, share_ok=True),
+        ))
+        self.q.mutate(lambda d: d["tasks"][0]["argv"].remove("--l40s-resource=cpu"))
         with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_popen):
-            self.q.cmd_run(mock.Mock(id="T0002", token=""))
-        self.assertIn("--l40s-resource", spawned[0])
+            rc2 = self.q.cmd_run(mock.Mock(id="T0001", token="tok-2"))
+        self.assertEqual(rc2, 0)
+        self.assertEqual(len(spawned), 2)
+        self.assertEqual(spawned[0].count("--l40s-resource"), 1)
         self.assertIn("exclusive", spawned[0])
+        self.assertNotIn("--l40s-resource=cpu", spawned[0])
         self.assertNotIn("--share-ok", spawned[0])
         self.assertIn("--share-ok", spawned[1])
         self.assertNotIn("--l40s-resource", spawned[1])
+
+    def test_wait_l40s_job_returns_4_on_interrupted(self):
+        import wait_job_done as wjd
+        snap = {"jobs": [{"job_id": "p1099_demo", "priority": "P1099", "state": "interrupted", "elapsed": "12.0s"}]}
+        with mock.patch.object(wjd, "get_l40s_status", return_value=snap):
+            self.assertEqual(wjd.wait_l40s_job("p1099_demo", interval_s=1, max_wait_s=5), 4)
+
+    def test_gpu_queue_runner_dual_sched_and_store_lock(self):
+        root = HERE.parent
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        from experiments.common import gpu_queue_runner as gqr
+
+        # 1) QueueStore handles stale empty lock file without crashing with ValueError
+        wdir = Path(self.tmp.name) / "gqr"
+        store = gqr.QueueStore(wdir)
+        store.lock_path.write_text("", encoding="utf-8")
+        if gqr.fcntl is None:
+            store._acquire_lock(timeout_s=0.01)
+            store._release_lock()
+        job = gqr.add_job(store, "j1", "demo", "echo hi", str(wdir), 10, False, resource_kind="light")
+        self.assertEqual(job["resource"], "light")
+
+        # 2) Scheduling matrix: CPU+GPU, light+light paired, exclusive barrier, serial.only, legacy missing resource
+        p_cpu = {"id": "c1", "name": "c", "cmd": "echo c", "cwd": str(wdir), "priority": 10, "added_at": "1", "resource": "cpu"}
+        p_light = {"id": "l1", "name": "l", "cmd": "echo l", "cwd": str(wdir), "priority": 10, "added_at": "2", "resource": "light"}
+        p_gpu = {"id": "g1", "name": "g", "cmd": "echo g", "cwd": str(wdir), "priority": 10, "added_at": "3", "resource": "gpu"}
+        p_legacy = {"id": "x1", "name": "x", "cmd": "echo x", "cwd": str(wdir), "priority": 5, "added_at": "0"}
+        self.assertEqual(gqr.resource(p_legacy), "exclusive")
+        # Exclusive barrier blocks lower-priority backfill
+        self.assertIsNone(gqr.choose([{"id": "a", "lane": "cpu"}], [p_legacy, p_gpu], gpu_idle=True, can_pair=False))
+        # CPU + GPU allowed when GPU is idle; blocked under serial.only
+        self.assertEqual(gqr.choose([{"id": "a", "lane": "gpu"}], [p_cpu], gpu_idle=False, can_pair=False)["id"], "c1")
+        self.assertIsNone(gqr.choose([{"id": "a", "lane": "gpu"}], [p_cpu], gpu_idle=False, can_pair=False, serial=True))
+        # Bounded light + light pairing only when can_pair=True and not already paired
+        self.assertEqual(gqr.choose([{"id": "a", "lane": "light"}], [p_light], gpu_idle=False, can_pair=True)["id"], "l1")
+        self.assertIsNone(gqr.choose([{"id": "a", "lane": "light", "paired": True}], [p_light], gpu_idle=False, can_pair=True))
 
 
 if __name__ == "__main__":

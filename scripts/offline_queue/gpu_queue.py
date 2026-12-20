@@ -16,6 +16,7 @@ import json
 import os
 from contextlib import contextmanager
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -779,6 +780,43 @@ def cmd_move(a) -> int:
     return 0 if msg == "ok" else 3
 
 
+def _valid_l40s_reservation(info: object, t: dict) -> tuple[bool, str]:
+    if not isinstance(info, dict):
+        return False, "reservation mismatch; reconcile before retry"
+    if (info.get("node") != "l40s-1"
+            or info.get("task") != t.get("argv_task")
+            or not {"pid", "job", "request", "rdir", "task"} <= info.keys()
+            or not isinstance(info.get("attempt"), str)
+            or not re.fullmatch(r"[0-9a-f]{32}", info["attempt"])
+            or not isinstance(info.get("job"), str)
+            or not re.fullmatch(r"[a-z0-9_]+", info["job"])
+            or (info["pid"] is not None and (type(info["pid"]) is not int or info["pid"] <= 0))):
+        return False, "reservation mismatch; reconcile before retry"
+    prev_resume = t.get("resume_attempt")
+    if prev_resume and prev_resume != info["attempt"]:
+        return False, "reservation mismatch; reconcile before retry"
+    for ev in t.get("history") or []:
+        hist_att = ev.get("remote_attempt") or ev.get("resume_attempt")
+        if hist_att and hist_att != info["attempt"]:
+            return False, "reservation mismatch; reconcile before retry"
+    return True, info["attempt"]
+
+
+def _strip_opt(argv: list[str], flag: str) -> list[str]:
+    out: list[str] = []
+    i = 0
+    while i < len(argv):
+        if argv[i] == flag:
+            i += 2
+            continue
+        if argv[i].startswith(flag + "="):
+            i += 1
+            continue
+        out.append(argv[i])
+        i += 1
+    return out
+
+
 def cmd_retry(a) -> int:
     cfg = config()
 
@@ -798,12 +836,15 @@ def cmd_retry(a) -> int:
         if t.get("node") == "l40s-1" and reservation and reservation.exists():
             try:
                 info = json.loads(reservation.read_text(encoding="utf-8"))
-                if (info.get("node") != "l40s-1" or info.get("task") != t.get("argv_task")
-                        or not info.get("attempt") or not info.get("job")):
-                    return t, "reservation mismatch; reconcile before retry"
-            except (OSError, ValueError, AttributeError):
+            except (OSError, ValueError):
                 return t, "unreadable reservation; reconcile before retry"
+            ok_res, val = _valid_l40s_reservation(info, t)
+            if not ok_res:
+                return t, val
             t["node_pref"] = "l40s-1"
+            t["resume_attempt"] = val
+        elif t.get("node") == "l40s-1" and t.get("resume_attempt"):
+            return t, "missing reservation for resume_attempt; reconcile before retry"
         t["history"].append(dict(at=_now(), ev="retry", by=a.by))
         t.update(status="pending", runner_pid=None, rc=None, ended_at=None, started_at=None,
                  reconcile_needed=False, note=f"manual retry by {a.by}")
@@ -821,9 +862,28 @@ def cmd_run(a) -> int:
     logs = QUEUE_DIR / LOG_DIR
     logs.mkdir(parents=True, exist_ok=True)
     alive = logs / f"{t['id']}.alive"
+    # Fail closed if an L40S collection retry lost or mutated its .pending receipt before execution.
+    if t.get("node") == "l40s-1" and t.get("resume_attempt"):
+        lj_pre = _local_json(t["argv"])
+        res_pre = lj_pre.with_name(lj_pre.name + ".pending") if lj_pre else None
+        ok_pre = False
+        if res_pre and res_pre.exists():
+            try:
+                ok_pre, _ = _valid_l40s_reservation(json.loads(res_pre.read_text(encoding="utf-8")), t)
+            except (OSError, ValueError):
+                ok_pre = False
+        if not ok_pre:
+            def _abort_res(d):
+                x = _find(d, t["id"])
+                x["history"].append(dict(at=_now(), ev="failed", node=t["node"], rc=2, note="reservation_lost"))
+                x.update(status="failed", rc=2, ended_at=_now(), runner_pid=None, reconcile_needed=True,
+                         note="missing/mismatched reservation for resume_attempt; reconcile before retry")
+            mutate(_abort_res)
+            return 2
     argv = [sys.executable, "-X", "utf8", str(RRE), *t["argv"], "--node", t["node"]]
     if t["node"] == "l40s-1":
         if t.get("timing_exclusive"):
+            argv = _strip_opt(argv, "--l40s-resource")
             argv.extend(["--l40s-resource", "exclusive"])
         elif t.get("share_ok") and "--share-ok" not in argv:
             argv.append("--share-ok")
