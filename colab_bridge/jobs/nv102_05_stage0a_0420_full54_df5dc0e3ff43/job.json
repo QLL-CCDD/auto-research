@@ -1,0 +1,22 @@
+{
+  "job_id": "nv102_05_stage0a_0420_full54_df5dc0e3ff43",
+  "source_sha": "9ddb134e5d7fbad016431f9d42590d6094f4d536",
+  "experiment_dir": "experiments/nv102_05_disjoint_path_mgm",
+  "gpu": "L4",
+  "gpu_fallback": [
+    "G4",
+    "T4"
+  ],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_0420_full54.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv102_05_disjoint_path_mgm/run_stage0a_r9.py'\"'\"', *['\"'\"'--out'\"'\"', '\"'\"'{out}'\"'\"', '\"'\"'--k-graphs'\"'\"', '\"'\"'8'\"'\"', '\"'\"'--groups-per-cat'\"'\"', '\"'\"'3'\"'\"', '\"'\"'--pair-tau'\"'\"', '\"'\"'0.25'\"'\"', '\"'\"'--max-instances'\"'\"', '\"'\"'0'\"'\"', '\"'\"'--srlg-milp-sample'\"'\"', '\"'\"'500'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_0420_full54.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_0420_full54.json",
+    "require_keys": []
+  }
+}
