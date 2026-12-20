@@ -1,0 +1,30 @@
+{
+  "id": "NV102-03",
+  "lane": "NV102",
+  "track": "非平稳分布漂移下的在线统计证书与测试时鲁棒适应 · ICLR 2027",
+  "brief": {
+    "science_question": "当系统同时服务 K 条异构且非平稳演化的并行预测流，并在满足全局长期覆盖 >= 1 - alpha 与每条子流最坏 SLA 覆盖底线 >= 1 - alpha_max 的双重约束下最小化平均预测集尺寸时，为何 Uniform-ACI 必然产生 20%–60% 预测集虚胖而 Global-Pooled-ACI 必然发生难流覆盖倾倒崩塌（跌至 40%–60%）？能否通过无标签有限差分边际集长压缩斜率估计与全局/逐流双层原始-对偶乘子（PD-MSCA）在线均衡 KKT 边际斜率，同时严格保证全局覆盖、逐流 SLA 与次线性动态遗憾？",
+    "loss": "实际部署（多摄像头/多传感器/多区域电力负荷/多州风控流）天然由 K 条异质非平稳并行流组成，不同子流在给定覆盖水平下的预测集边际扩张代价（-d|C_k|/d alpha_k）可相差 10x–50x 且随时间轮换。Uniform-ACI 对每流死守相同 alpha_k = alpha，被迫为高噪流付出巨额预测集膨胀；Global-Pooled-ACI 共享单一阈值 q_t，将全部误覆盖倾倒至高噪/漂移子流导致单流覆盖跌穿 40%–60%（严重违反单流 SLA）。现有分组/多任务共形预测（Mondrian CP / Group-Conditional OCP / COLA / TA-CQR / CASCADE-CRC）分别要求等额分组覆盖、单流双尾分配或静态离线校准，未解决非平稳并行流的在线 KKT 效率-SLA 联合优化。",
+    "prior": "O2CP (arXiv:2508.13362); LaCQF (AAAI 2027, arXiv:2612.07369); CPL (NeurIPS 2024, arXiv:2406.18814); COLA (Biometrika 2026, arXiv:2511.12065); Primal-Dual Online Conformal Selection (arXiv:2605.14953); STACI (NeurIPS 2025, arXiv:2503.04981); COP (ICLR 2026, arXiv:2512.07770); Questioning Coverage-Length / Prejudicial Trick (ICML 2026, arXiv:2601.21455); UP-OCP (ICML 2026, arXiv:2602.03168); G-OCP (arXiv:2606.00419); MVP (NeurIPS 2022, arXiv:2206.01067); LCP-TS (AAAI 2024, arXiv:2304.01075); Price of Hard Coverage (arXiv:2611.22646); TA-CQR (arXiv:2604.25202); LAC (Sadinle et al., JASA 2019)",
+    "gap": "双路独立查重（YELLOW，14 篇 G36 核验近邻）确认无 1:1 撞车：O2CP (2508.13362) 面向单序列多步 horizon；LaCQF (2612.07369) 针对单单元上下分位数无跨流全局配额转移；CPL (2406.18814) 与 COLA (2511.12065) 为离线可交换静态校准；2605.14953 为单流老虎机选择。PD-MSCA 填补非平稳 K 条并行异构流的在线全局覆盖 + 逐流 SLA 双重对抗 O(1/T) 确定性覆盖界与无标签边际集长压缩斜率 KKT 水注均衡缺口，并正面回应 ICML 2026 (2601.21455) Prejudicial Trick 质疑（以硬性 SLA 地板与确定性斜率分配 + 集长稳定性指标封堵无底线倾倒）。",
+    "mechanism": "PD-MSCA 采用“外层截断单纯形 KKT 边际斜率水注 + 内层无截断精确 ACI 追踪”双层解耦架构（彻底规避 2605.14953 警示的“截断对偶变量破坏 ACI telescoping”雷区）：① 内层每条流 k 执行无截断 ACI 更新 q_{k,t+1} = q_{k,t} + gamma*(E_{k,t} - alpha_{k,t})；② 外层在截断单纯形 Delta_SLA = {alpha in [alpha_min, alpha_max]^K : mean(alpha) = alpha_global} 上维护动态误差配额，利用当前无标签输入与流 k 因果经验分位数邻域计算 100% 无标签边际集长压缩斜率 s_hat_{k,t} = (|C_{k,t}(q^+)| - |C_{k,t}(q^-)|) / (2*delta_alpha)（EMA 平滑），执行截断单纯形精确水注投影（唯一全局对偶乘子 lambda_t + 逐流 SLA 影子价格 mu_{k,t} >= 0）。该结构对任意对抗非平稳序列均无条件成立确定性 O(1/T) 全局覆盖界、确定性 O(1/T) 逐流 SLA 底线界与 O(sqrt(T) + P_T) 动态 KKT 集长遗憾界。",
+    "transfer_scope": "首套公开基准：CIFAR-100 冻结 ResNet-50 构造 K=10 条异构非平稳轮换并行视觉流（严格图像级互斥：前 5,000 测试图 probe_pool vs 后 5,000 holdout_pool；同步覆盖 APS、跨流异构温度未校准 LAC 与温和异质度谱系，单卡 FP32）；首套过关后扩展至第二套跨模态公开基准（多区域异构回归/时序流 Electricity/Weather/California-Housing 与多州表格流 Folktables）。",
+    "baseline": "① Uniform_ACI（每流独立 ACI 守 1-alpha）；② Uniform_DtACI（每流独立多步长 DtACI）；③ Global_Pooled_ACI（全局单阈值，击穿难流 SLA）；④ Clamped_Global_q_ACI（最毒强基线：共享阈值空间 q_global + 逐流 alpha_max 底线钳位，直击 Sadinle 2019 / CPL 阈值等价性风险！）；⑤ Greedy_Floor_Heuristic（按滑动集长排序直接把难流推至 alpha_max 地板的 2-Tier 启发式，回应 ICML 2026 2601.21455 质疑）；⑥ Size_Prop_Heuristic（5 行零阶按 |C_{k,t}| 比例分配 Veto-1c）；⑦ PD_MSCA_NoSLA（去 SLA 约束消融）；⑧ Offline_Oracle_KKT（事后最优分段静态 KKT 天花板）。",
+    "falsifier": "① G27 零异质负对照（K 条完全同分布 i.i.d. 流）下 PD-MSCA 集长相对 Uniform_ACI 膨胀 > +3% 或违背覆盖/SLA；② Stage-0a 首套异构并行流中 Uniform_ACI 相对 Offline_Oracle_KKT 集长虚胖 < 15% 或 Global_Pooled_ACI 未击穿单流 SLA；③ Stage-0b 中 PD-MSCA 在满足全局覆盖 >= 1-alpha - 1pp 与全流最坏 SLA >= 1-alpha_max - 1.5pp 的双护栏下，相对 Uniform_ACI 压缩 < 15%，或未能同时击败 Clamped_Global_q_ACI、Greedy_Floor_Heuristic 与 5 行 Size_Prop_Heuristic (Veto-1c)。",
+    "top_risk": "① Sadinle (2019) 贝叶斯最优阈值等价性导致 Clamped_Global_q_ACI 在校准良好的 LAC 上逼近最优（对策：Stage-0 同步实测 APS 与异构温度/未校准 LAC，并在 Where It Fails 中诚实界定校准良好 LAC 下的等价退化边界）；② ICML 2026 (2601.21455) Prejudicial Trick 质疑与 Greedy_Floor 启发式竞争（对策：同表硬刚 Greedy_Floor 并汇报逐流最坏 SLA 与集长稳定性 Interval Stability）；③ 离散分类集长有限差分斜率估计在突变漂移处的滞后（对策：在非平稳周期轮换流上实测瞬态波动与消融）。",
+    "recommendation": "优先验证（已完成双路独立查重 YELLOW 复核与 14 篇 G36 核验，采用外层截断单纯形+内层无截断 ACI 精确对抗覆盖架构，立即提交首套 10-流并行 Stage-0a/0b 探针）",
+    "covered": false
+  },
+  "plan": {
+    "experiment": "experiments/nv102_03_pd_msca",
+    "axis": "avg_set_size_reduction_under_global_and_sla_constraints",
+    "unit": "pct_reduction",
+    "target": 25.0,
+    "minimum": 15.0,
+    "cost_cap": 10.0,
+    "guard": "全局长期覆盖 >= 1-alpha - 1.0 pp 且全部 K 条子流最坏覆盖 >= 1-alpha_max - 1.5 pp；G27 同分布零异质负对照下集长相对 Uniform_ACI 增幅 <= +3% 且无覆盖违约；单卡 FP32 严格确定性",
+    "stop": "Stage-0a Uniform_ACI 相对 Offline_Oracle_KKT 集长虚胖 < 15%，或 Stage-0b PD-MSCA 在双覆盖护栏下无法同时显著击败 Uniform_ACI、Clamped_Global_ACI 与 5 行 Size_Prop_Heuristic (Veto-1c)",
+    "split": "probe_seeds=[0,1,2]（CIFAR-100 前 5,000 测试图）用于 Stage-0a/0b 现象、G27 负对照与机制消融；holdout_seeds=[100,101,102,103,104]（后 5,000 测试图，图像级严格互斥）用于 Tier-1/Tier-2",
+    "closure": "双跨模态公开基准（视觉 CIFAR-100/ImageNet-C 多域并行流 + 时序/表格异构并行回归流）× APS/LAC/回归残差 × G27 零异质检验 × 完整三定理证明（全局覆盖/单流 SLA/动态 KKT 遗憾）完备即主动收口"
+  }
+}
