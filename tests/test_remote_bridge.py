@@ -325,6 +325,61 @@ class Bridge(unittest.TestCase):
         self.assertEqual(self.dispatch()[0], 2)
         self.manager.assert_not_called()
 
+    def test_l40s_direct_ssh_first_and_jump_fallback_aggregates_errors(self):
+        # 1) l40s_exec: direct paramiko succeeds without invoking ssh jump subprocess
+        with (patch.object(l40s_exec, "_run_remote_direct", return_value="DIRECT_OK\n") as direct,
+              patch.object(l40s_exec.subprocess, "run") as jump_run):
+            self.assertEqual(l40s_exec.run_remote("echo hi"), "DIRECT_OK\n")
+            direct.assert_called_once()
+            jump_run.assert_not_called()
+
+        # 2) l40s_exec: direct failure falls back to jumps; all failures aggregated (not masked by last jump)
+        fail_proc = NS(returncode=255, stdout="", stderr="ssh: connect timed out")
+        with (patch.object(l40s_exec, "_load_l40s_pw", return_value="pw"),
+              patch.object(l40s_exec, "_run_remote_direct", side_effect=OSError("direct reset")),
+              patch.object(l40s_exec.subprocess, "run", return_value=fail_proc) as jump_run):
+            with self.assertRaises(RuntimeError) as ctx:
+                l40s_exec.run_remote("echo hi")
+            msg = str(ctx.exception)
+            self.assertIn("[direct]", msg)
+            self.assertIn("[4090-A", msg)
+            self.assertIn("[4090-D", msg)
+            self.assertIn("[4090-C", msg)
+            self.assertIn("ConnectTimeout=20", jump_run.call_args_list[0].args[0])
+
+        # 3) l40s_exec upload/download prefer direct SFTP; ENOENT does not trigger jump fallback
+        src_f = self.root / "payload.txt"
+        src_f.write_text("hello", encoding="utf-8")
+        dst_f = self.root / "pulled.txt"
+        with (patch.object(l40s_exec, "_upload_file_direct", return_value="UPLOADED ok") as up_d,
+              patch.object(l40s_exec, "run_remote") as rr):
+            self.assertEqual(l40s_exec.upload_file(src_f, "/tmp/p.txt"), "UPLOADED ok")
+            up_d.assert_called_once()
+            rr.assert_not_called()
+        with (patch.object(l40s_exec, "_download_file_direct", side_effect=FileNotFoundError("no such file")),
+              patch.object(l40s_exec, "run_remote") as rr):
+            with self.assertRaises(FileNotFoundError):
+                l40s_exec.download_file("/tmp/missing.txt", dst_f)
+            rr.assert_not_called()
+
+        # 4) wait_job_done._exec_l40s: direct first, jump fallback with ConnectTimeout=20 and full error list
+        with (patch.object(watcher, "_exec_l40s_direct", return_value="Daemon PID: 9\n(queue empty)\n") as w_dir,
+              patch.object(watcher.subprocess, "run") as w_jump):
+            self.assertIn("Daemon PID: 9", watcher._exec_l40s("status"))
+            w_dir.assert_called_once()
+            w_jump.assert_not_called()
+        with (patch.object(watcher, "_load_l40s_pw", return_value="pw"),
+              patch.object(watcher, "_exec_l40s_direct", side_effect=TimeoutError("direct timeout")),
+              patch.object(watcher.subprocess, "run", return_value=fail_proc) as w_jump):
+            with self.assertRaises(RuntimeError) as ctx:
+                watcher._exec_l40s("status")
+            msg = str(ctx.exception)
+            self.assertIn("[direct]", msg)
+            self.assertIn("[4090-A", msg)
+            self.assertIn("[4090-D", msg)
+            self.assertIn("[4090-C", msg)
+            self.assertIn("ConnectTimeout=20", w_jump.call_args_list[0].args[0])
+
 
 if __name__ == "__main__":
     unittest.main()
