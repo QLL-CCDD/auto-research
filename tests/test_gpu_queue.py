@@ -124,13 +124,22 @@ class GpuQueueTest(unittest.TestCase):
             def wait(self, timeout=None):
                 return self.rc
         try:
-            pend.write_text("{}", encoding="utf-8")
+            pend.write_text(json.dumps({"attempt": "a" * 32}), encoding="utf-8")
             with mock.patch.object(self.q.subprocess, "Popen", return_value=P(1)):
                 self.q.main(["run", "--id", "T0001", "--token", "zzz"])  # stale runner: ignored
                 self.assertEqual(self.tasks()[0]["status"], "running")
                 self.q.main(["run", "--id", "T0001", "--token", "abc"])
             t = self.tasks()[0]
             self.assertEqual((t["status"], t["node_pref"]), ("pending", "4090-C"))  # remote still owns it: resume
+            self.assertEqual(t["resume_attempt"], "a" * 32)
+            with mock.patch.object(self.q, "_gpu_overview", return_value={}):
+                pool = self.q._Pool(self.q.load(), self.q.config())
+                self.assertEqual(pool.pick(t, self.q.load()), "4090-C")
+            self.q.mutate(lambda d: d["tasks"][0].update(status="running", attempts=2, started_at=time.time()))
+            with mock.patch.object(self.q.subprocess, "Popen", return_value=P(3)) as popen:
+                self.q.main(["run", "--id", "T0001", "--token", "abc"])
+            self.assertEqual(popen.call_args.args[0][-2:], ["--resume-attempt", "a" * 32])
+            self.assertEqual(self.tasks()[0]["status"], "pending")
         finally:
             pend.unlink(missing_ok=True)
 
@@ -237,13 +246,50 @@ class GpuQueueTest(unittest.TestCase):
             res_p.write_text(json.dumps(bad), encoding="utf-8")
             self.assertNotEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
 
-        # 3) If .pending disappears before cmd_run for a resume_attempt task, cmd_run fails closed (never re-launches)
+        # 2b) P1-A counterexample: first manual retry (no resume_attempt yet) with attempt_records=[att1] rejects valid att2
+        att2 = "c" * 32
+        self.q.mutate(lambda d: (
+            d["tasks"][0].pop("resume_attempt", None),
+            d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto",
+                                 attempt_records=[{"attempt": 1, "remote_attempt": att1, "node": "l40s-1", "rc": 1}]),
+        ))
+        res_p.write_text(json.dumps(dict(valid_res, attempt=att2)), encoding="utf-8")
+        self.assertNotEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
+
+        # 2c) P1-B: valid retry with matching att1 forwards --resume-attempt att1 to RRE under destination lock
+        res_p.write_text(json.dumps(valid_res), encoding="utf-8")
+        self.assertEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
+        spawned_ok: list[list[str]] = []
+        def fake_popen_ok(cmd, **kw):
+            spawned_ok.append(list(cmd))
+            m = mock.Mock(pid=4321)
+            m.wait.return_value = 0
+            return m
+        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=2,
+                                                     started_at=time.time(), run_token="tok-ok"))
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_popen_ok):
+            self.assertEqual(self.q.cmd_run(mock.Mock(id="T0001", token="tok-ok")), 0)
+        self.assertEqual(len(spawned_ok), 1)
+        idx_ra = spawned_ok[0].index("--resume-attempt")
+        self.assertEqual(spawned_ok[0][idx_ra + 1], att1)
+
+        # 3) If .pending disappears before cmd_run for a resume_attempt task:
+        #    3a) P1-C: stale token runner MUST NOT clobber active runner's status/runner_pid
         res_p.unlink()
         spawned: list[list[str]] = []
-        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=2,
-                                                     started_at=time.time(), run_token="tok-missing"))
+        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=3, runner_pid=9999,
+                                                     started_at=time.time(), run_token="tok-active",
+                                                     resume_attempt=att1, reconcile_needed=False))
         with mock.patch.object(self.q.subprocess, "Popen", side_effect=lambda cmd, **kw: spawned.append(list(cmd))):
-            rc = self.q.cmd_run(mock.Mock(id="T0001", token="tok-missing"))
+            rc_stale = self.q.cmd_run(mock.Mock(id="T0001", token="tok-stale"))
+        self.assertEqual(rc_stale, 1)
+        t_cur = self.q.load()["tasks"][0]
+        self.assertEqual(t_cur["status"], "running")
+        self.assertEqual(t_cur["runner_pid"], 9999)
+        self.assertFalse(t_cur["reconcile_needed"])
+        #    3b) matching active token fails closed and marks reconcile_needed=True without launching
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=lambda cmd, **kw: spawned.append(list(cmd))):
+            rc = self.q.cmd_run(mock.Mock(id="T0001", token="tok-active"))
         self.assertEqual(rc, 2)
         self.assertEqual(len(spawned), 0)
         self.assertTrue(self.q.load()["tasks"][0]["reconcile_needed"])
