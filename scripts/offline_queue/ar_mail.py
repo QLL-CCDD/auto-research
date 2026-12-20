@@ -402,6 +402,7 @@ def _git(repo: Path, args: list[str], data: bytes | None = None, env: dict | Non
     cmd = ["git", "-c", "http.sslBackend=openssl"] + args if os.name == "nt" else ["git"] + args
     e = dict(os.environ, GIT_TERMINAL_PROMPT="0", **(env or {}))
     p = subprocess.run(cmd, cwd=str(repo), input=data, capture_output=True, timeout=timeout, env=e,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                        stdin=None if data is not None else subprocess.DEVNULL)
     if check and p.returncode:
         raise RuntimeError(f"git {' '.join(args[:2])}: {(p.stderr or p.stdout).decode('utf-8', 'replace')[:200]}")
