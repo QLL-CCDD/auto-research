@@ -460,6 +460,74 @@ class GptBridgeHardenedTest(unittest.TestCase):
             (att_dir / "reply.json").write_text(json.dumps(bad), encoding="utf-8")
             self.assertIsNone(self.gb._valid_attempt_reply(att_dir, contract, attempt_id), f"conflict {bad_key}={bad_val} must fail")
 
+    def test_submanager_scoped_delegation_and_ledger_exact_dir_matching(self):
+        # Register two sub-managers via existing ID file convention + legacy & explicit owned lanes
+        (self.q / "idea_manager_im_iclr_id.txt").write_text("cid-iclr", encoding="utf-8")
+        (self.q / "idea_manager_im_jepa_id.txt").write_text("cid-jepa", encoding="utf-8")
+        (self.q / "nv_lanes.json").write_text(json.dumps({"lanes": [
+            {"name": "NV101", "tag": "nv101", "cid": "c101", "track": "[im-iclr] legacy track", "active": True},
+            {"name": "NV105", "tag": "nv105", "cid": "c105", "track": "explicit owner", "owner": "im-iclr", "active": True},
+            {"name": "NV201", "tag": "nv201", "cid": "c201", "track": "[im-jepa] jepa lane", "active": True},
+            {"name": "NV302", "tag": "nv302", "cid": "c302", "track": "unowned lane", "active": True},
+        ]}), encoding="utf-8")
+
+        # Register NV302-01 in master_idea_ledger.json pointing to experiments/nv302_physprobe_debug/
+        ledger_p = self.repo / "docs" / "ideas" / "master_idea_ledger.json"
+        ledger_p.parent.mkdir(parents=True, exist_ok=True)
+        ledger_p.write_text(json.dumps({"ideas": [
+            {"id": "NV302-01", "artifacts": ["experiments/nv302_physprobe_debug/"]},
+        ]}), encoding="utf-8")
+
+        cfg = self.gb.load_config_info()["config"]
+        state = {"by_request_key": {}, "jobs": {}}
+
+        # 1) Positive: sub-manager delegating for its own legacy-track lane (NV101) and explicit-owner lane (NV105)
+        for lane_name, tid in (("NV101", "NV101-01"), ("NV105", "NV105-01")):
+            req = _write_req(self.repo / "experiments" / f"{tid.lower().replace('-', '_')}_demo" / "gpt" / "ok1" / "request.md", {
+                "id": f"{tid}-an1", "kind": "analyze", "topic": tid, "from": lane_name, "budget_gpuh": 0,
+            })
+            ok, errs, _ = self.gb.validate_contract(req, self.gb.parse_request(req), {"from": "im-iclr"}, cfg, state)
+            self.assertTrue(ok, f"expected owned lane {lane_name} allowed, got {errs}")
+
+        # 2) Negative: sub-manager im-iclr MUST NOT delegate for im-jepa's lane (NV201) or unowned lane (NV302)
+        for foreign_lane, tid in (("NV201", "NV201-01"), ("NV302", "NV302-01")):
+            exp_name = "nv302_physprobe_debug" if tid == "NV302-01" else "nv201_01_demo"
+            req = _write_req(self.repo / "experiments" / exp_name / "gpt" / "bad1" / "request.md", {
+                "id": f"{tid}-bad", "kind": "analyze", "topic": tid, "from": foreign_lane, "budget_gpuh": 0,
+            })
+            ok, errs, _ = self.gb.validate_contract(req, self.gb.parse_request(req), {"from": "im-iclr"}, cfg, state)
+            self.assertFalse(ok)
+            self.assertTrue(any("not the owner" in e for e in errs), errs)
+
+        # 3) Positive: registered topic NV302-01 matches its exact ledger dir experiments/nv302_physprobe_debug
+        req_reg = _write_req(self.repo / "experiments" / "nv302_physprobe_debug" / "gpt" / "reg_ok" / "request.md", {
+            "id": "NV302-01-an1", "kind": "analyze", "topic": "NV302-01", "from": "NV302",
+            "allowed_dirs": ["experiments/nv302_physprobe_debug"], "budget_gpuh": 0,
+        })
+        ok, errs, _ = self.gb.validate_contract(req_reg, self.gb.parse_request(req_reg), {"from": "NV302"}, cfg, state)
+        self.assertTrue(ok, errs)
+
+        # 4) Negative: registered topic NV302-01 MUST reject any other dir (even nv302_01_other or nv302_010)
+        for bad_dir in ("nv302_01_other", "nv302_010"):
+            req_bad = _write_req(self.repo / "experiments" / bad_dir / "gpt" / "reg_bad" / "request.md", {
+                "id": f"NV302-01-bad-{bad_dir}", "kind": "analyze", "topic": "NV302-01", "from": "NV302", "budget_gpuh": 0,
+            })
+            ok, errs, _ = self.gb.validate_contract(req_bad, self.gb.parse_request(req_bad), {"from": "NV302"}, cfg, state)
+            self.assertFalse(ok, f"registered topic must reject {bad_dir}")
+
+        # 5) Unregistered topic boundary match: NV302-02 matches nv302_02_demo, MUST NOT match nv302_020 or nv302_020_foo
+        req_unreg_ok = _write_req(self.repo / "experiments" / "nv302_02_demo" / "gpt" / "u_ok" / "request.md", {
+            "id": "NV302-02-an1", "kind": "analyze", "topic": "NV302-02", "from": "NV302", "budget_gpuh": 0,
+        })
+        ok, errs, _ = self.gb.validate_contract(req_unreg_ok, self.gb.parse_request(req_unreg_ok), {"from": "NV302"}, cfg, state)
+        self.assertTrue(ok, errs)
+        for prefix_trap in ("nv302_020", "nv302_020_other"):
+            req_trap = _write_req(self.repo / "experiments" / prefix_trap / "gpt" / "u_trap" / "request.md", {
+                "id": f"NV302-02-trap-{prefix_trap}", "kind": "analyze", "topic": "NV302-02", "from": "NV302", "budget_gpuh": 0,
+            })
+            ok, errs, _ = self.gb.validate_contract(req_trap, self.gb.parse_request(req_trap), {"from": "NV302"}, cfg, state)
+            self.assertFalse(ok, f"unregistered NV302-02 must NOT match {prefix_trap}")
+
 
 if __name__ == "__main__":
     unittest.main()
