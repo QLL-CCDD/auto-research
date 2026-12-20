@@ -407,6 +407,15 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual(len(warns), 1)
             self.assertIn(">=1000KB", warns[0])
 
+        # 5) Nested usage.{input_tokens, cache_read_tokens} compatibility
+        cid_nested = "cid-nested-usage-570k"
+        write_tr(cid_nested, [json.dumps({"usage": {"input_tokens": 4000, "cache_read_tokens": 566_000}})])
+        (self.q / "pipeline_optimizer_id.txt").write_text(cid_nested, encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q):
+            warns = queue._check_hub_context_watermarks(brain)
+            self.assertEqual(len(warns), 1)
+            self.assertIn("570k>=550k tokens [SOFT]", warns[0])
+
 
 if __name__ == "__main__":
     unittest.main()
