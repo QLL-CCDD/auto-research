@@ -83,8 +83,10 @@ def _exec_channel_output(cli, shell_cmd: str, timeout: int) -> tuple[str, str, i
     dispatched = False
     try:
         chan.settimeout(float(timeout))
-        chan.exec_command(shell_cmd)
+        # Mark dispatched BEFORE exec_command: if the SSH exec request reaches the server
+        # and the connection drops before paramiko receives the reply, we must NOT replay via jump.
         dispatched = True
+        chan.exec_command(shell_cmd)
         out_chunks: list[bytes] = []
         err_chunks: list[bytes] = []
         deadline = time.monotonic() + max(1.0, float(timeout))
@@ -175,6 +177,7 @@ def _run_remote_once(
             errors.append(f"[direct] {type(exc).__name__}: {str(exc)[:160]}")
 
     pw = _load_l40s_pw()
+    sent_tag = "__L40S_SENT__"
     exit_tag = "__L40S_EXIT_CODE__="
     timeout_tag = "__L40S_DISPATCHED_TIMEOUT__"
     remote_py = f"""
@@ -208,6 +211,8 @@ else:
                 if (not sent) and (b"password:" in buf.lower()):
                     os.write(fd, ({pw!r} + "\\n").encode())
                     sent = True
+                    sys.stdout.write("{sent_tag}\\n")
+                    sys.stdout.flush()
             except OSError:
                 break
         else:
@@ -252,17 +257,18 @@ else:
                 errors="replace",
                 timeout=timeout + 30,
             )
+            raw_out = proc.stdout or ""
+            was_sent = sent_tag in raw_out
             if proc.returncode == 0:
                 if proc.stderr.strip():
                     sys.stderr.write(proc.stderr)
-                out = proc.stdout
-                if timeout_tag in out:
+                if timeout_tag in raw_out:
                     if not allow_fallback_after_dispatch:
                         raise CommandDispatchedError(f"[{jhost}] remote command timed out after dispatch (outcome unknown)")
                     errors.append(f"[{jhost}] dispatched timeout")
                     continue
                 rc_val: int | None = None
-                lines = out.splitlines(keepends=True)
+                lines = [ln for ln in raw_out.splitlines(keepends=True) if ln.strip() != sent_tag]
                 for idx in range(len(lines) - 1, -1, -1):
                     s = lines[idx].strip()
                     if s.startswith(exit_tag):
@@ -276,9 +282,26 @@ else:
                     if check and rc_val != 0:
                         raise RemoteCommandError(rc_val, clean_out, proc.stderr)
                     return clean_out
+                if was_sent and not allow_fallback_after_dispatch:
+                    raise CommandDispatchedError(
+                        f"[{jhost}] remote command sent to l40s-1 but lost exit marker (outcome unknown)"
+                    )
                 errors.append(f"[{jhost}] missing remote exit marker: {clean_out.strip()[:140]}")
                 continue
+            if was_sent and not allow_fallback_after_dispatch:
+                raise CommandDispatchedError(
+                    f"[{jhost} rc={proc.returncode}] jump failed after command was sent to l40s-1 (outcome unknown)"
+                )
             errors.append(f"[{jhost} rc={proc.returncode}] {proc.stderr.strip()[:160]}")
+        except subprocess.TimeoutExpired as exc:
+            partial = exc.stdout or ""
+            if isinstance(partial, bytes):
+                partial = partial.decode("utf-8", errors="replace")
+            if (sent_tag in partial or timeout_tag in partial) and not allow_fallback_after_dispatch:
+                raise CommandDispatchedError(
+                    f"[{jhost}] subprocess timed out after command was sent to l40s-1 (outcome unknown)"
+                ) from exc
+            errors.append(f"[{jhost}] TimeoutExpired: {str(exc)[:160]}")
         except (RemoteCommandError, CommandDispatchedError):
             raise
         except Exception as exc:
@@ -383,16 +406,18 @@ def _download_file_direct(remote_path: str, local_path: Path, timeout: int = 120
     try:
         sftp = cli.open_sftp()
         sftp.get_channel().settimeout(float(timeout))
+        # Distinguish genuine remote ENOENT (via sftp.stat) from local temp-file OSError
         try:
-            sftp.get(remote_path, str(tmp))
+            sftp.stat(remote_path)
         except OSError as exc:
-            tmp.unlink(missing_ok=True)
             if isinstance(exc, FileNotFoundError) or getattr(exc, "errno", None) == errno.ENOENT:
                 raise FileNotFoundError(f"Remote file not found on l40s-1: {remote_path}") from exc
             raise
-        except Exception:
+        try:
+            sftp.get(remote_path, str(tmp))
+        except Exception as exc:
             tmp.unlink(missing_ok=True)
-            raise
+            raise RuntimeError(f"SFTP transfer failed for existing remote file {remote_path}: {exc}") from exc
         tmp.replace(local_path)
         size = local_path.stat().st_size
         return f"DOWNLOADED {remote_path} -> {local_path} ({size} bytes, direct-sftp)"

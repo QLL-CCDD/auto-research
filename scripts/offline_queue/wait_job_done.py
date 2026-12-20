@@ -521,7 +521,8 @@ def wait_l40s_job(target: str, interval_s: int, max_wait_s: int) -> int:
         try:
             snap = get_l40s_status(max_age_s=min(45.0, interval_s * 0.6))
             jobs = snap.get("jobs", [])
-            by_id = [j for j in jobs if needle in j["job_id"].lower()]
+            exact = [j for j in jobs if j["job_id"].lower() == needle]
+            by_id = exact if exact else [j for j in jobs if needle in j["job_id"].lower()]
             matched = by_id if by_id else [j for j in jobs if needle == j["priority"].lower()]
             if matched:
                 ever_seen = True

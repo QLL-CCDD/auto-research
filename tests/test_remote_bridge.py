@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace as NS
@@ -416,10 +417,61 @@ class Bridge(unittest.TestCase):
                 watcher._exec_l40s("status")
             w_jump.assert_not_called()
 
+        # 5) Direct _exec_channel_output marks dispatched BEFORE exec_command (mid-exec drop -> CommandDispatchedError)
+        fake_chan = Mock()
+        fake_chan.exec_command.side_effect = RuntimeError("SSHException during exec reply")
+        fake_transport = Mock(is_active=Mock(return_value=True), open_session=Mock(return_value=fake_chan))
+        fake_cli = Mock(get_transport=Mock(return_value=fake_transport))
+        with (patch.object(l40s_exec, "_connect_direct", return_value=fake_cli),
+              patch.object(l40s_exec.subprocess, "run") as jump_run):
+            with self.assertRaises(l40s_exec.CommandDispatchedError):
+                l40s_exec.run_remote("gpu_queue_runner.py add ...")
+            jump_run.assert_not_called()
+
+        # 6) Jump path: SENT without EXIT marker (rc=0) MUST NOT replay on next jump
+        sent_no_exit = NS(returncode=0, stdout="__L40S_SENT__\npartial output", stderr="")
+        with (patch.object(l40s_exec, "_load_l40s_pw", return_value="pw"),
+              patch.object(l40s_exec, "_run_remote_direct", side_effect=OSError("direct down")),
+              patch.object(l40s_exec.subprocess, "run", return_value=sent_no_exit) as jump_run):
+            with self.assertRaises(l40s_exec.CommandDispatchedError):
+                l40s_exec.run_remote("gpu_queue_runner.py add ...")
+            self.assertEqual(jump_run.call_count, 1)
+
+        # 7) Jump path: TimeoutExpired AFTER SENT MUST NOT replay on next jump
+        t_exc = subprocess.TimeoutExpired(cmd="ssh", timeout=30, output="__L40S_SENT__\n")
+        with (patch.object(l40s_exec, "_load_l40s_pw", return_value="pw"),
+              patch.object(l40s_exec, "_run_remote_direct", side_effect=OSError("direct down")),
+              patch.object(l40s_exec.subprocess, "run", side_effect=t_exc) as jump_run):
+            with self.assertRaises(l40s_exec.CommandDispatchedError):
+                l40s_exec.run_remote("gpu_queue_runner.py add ...")
+            self.assertEqual(jump_run.call_count, 1)
+
+        # 8) Jump path: missing marker BEFORE SENT (never authenticated) DOES fall back to next jump
+        pre_auth_fail = NS(returncode=0, stdout="Connection closed by remote host", stderr="")
+        ok_proc = NS(returncode=0, stdout="__L40S_SENT__\nOK\n__L40S_EXIT_CODE__=0\n", stderr="")
+        with (patch.object(l40s_exec, "_load_l40s_pw", return_value="pw"),
+              patch.object(l40s_exec, "_run_remote_direct", side_effect=OSError("direct down")),
+              patch.object(l40s_exec.subprocess, "run", side_effect=[pre_auth_fail, ok_proc]) as jump_run):
+            self.assertEqual(l40s_exec.run_remote("echo ok").strip(), "OK")
+            self.assertEqual(jump_run.call_count, 2)
+
+        # 9) _download_file_direct: local ENOENT during sftp.get after sftp.stat succeeds is RuntimeError, not remote FileNotFoundError
+        fake_sftp = Mock()
+        fake_sftp.stat.return_value = object()
+        fake_sftp.get.side_effect = FileNotFoundError("local tmp vanished")
+        fake_cli2 = Mock(open_sftp=Mock(return_value=fake_sftp))
+        with patch.object(l40s_exec, "_connect_direct", return_value=fake_cli2):
+            with self.assertRaises(RuntimeError) as ctx:
+                l40s_exec._download_file_direct("/remote/.done", self.root / "local.done")
+            self.assertNotIsInstance(ctx.exception, FileNotFoundError)
+
     def test_l40s_terminal_failed_without_done_releases_pending(self):
-        # wait_l40s_job distinguishes terminal state=failed (rc=4) from done (rc=0)
+        # wait_l40s_job prefers exact job_id match over same-prefix older job and distinguishes failed (4) vs done (0)
         with patch.object(watcher, "get_l40s_status", return_value={
-            "jobs": [{"job_id": "p1011_x", "priority": "P1011", "state": "failed", "elapsed": "0.5s"}]
+            "jobs": [
+                {"job_id": "p1011_x_old", "priority": "P1010", "state": "done", "elapsed": "5s"},
+                {"job_id": "p1011_x", "priority": "P1011", "state": "failed", "elapsed": "0.5s"},
+            ]
         }):
             self.assertEqual(watcher.wait_l40s_job("p1011_x", 30, 60), 4)
         with patch.object(watcher, "get_l40s_status", return_value={
