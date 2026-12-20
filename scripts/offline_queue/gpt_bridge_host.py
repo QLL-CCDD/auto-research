@@ -722,21 +722,35 @@ def _verify_auditor_pass_proof(
             payload = json.loads(resolved.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as exc:
             return False, f"validate stage=confirm auditor_pass_ref unreadable JSON: {exc}"
-        is_queue_envelope = isinstance(payload, dict) and isinstance(payload.get("items"), list)
-        candidates: list[dict] = []
-        if is_queue_envelope:
+        rq_resolved = (QUEUE_DIR / "review_queue.json").resolve()
+        is_queue_file = resolved.resolve() == rq_resolved or resolved.name.lower() == "review_queue.json"
+        if is_queue_file:
+            if not (isinstance(payload, dict) and isinstance(payload.get("items"), list)):
+                return False, f"validate stage=confirm review_queue.json has invalid structure: {ref_raw}"
             candidates = [it for it in payload["items"] if isinstance(it, dict)]
-        elif isinstance(payload, dict):
-            candidates = [payload]
-        elif isinstance(payload, list):
-            candidates = [it for it in payload if isinstance(it, dict)]
+            require_lock_verified = True
+        else:
+            if isinstance(payload, dict) and "items" in payload:
+                if not isinstance(payload.get("items"), list):
+                    return False, f"validate stage=confirm invalid review queue envelope (items must be list): {ref_raw}"
+                candidates = [it for it in payload["items"] if isinstance(it, dict)]
+                require_lock_verified = True
+            elif isinstance(payload, dict):
+                candidates = [payload]
+                require_lock_verified = False
+            elif isinstance(payload, list):
+                candidates = [it for it in payload if isinstance(it, dict)]
+                require_lock_verified = False
+            else:
+                candidates = []
+                require_lock_verified = False
         if not candidates:
             return False, f"validate stage=confirm auditor_pass_ref contains no valid review records: {ref_raw}"
         last_err = "no matching auditor PASS record"
         for rec in candidates:
             ok_r, err_r = _match_auditor_pass_record(
                 rec, topic=topic, expected_version=expected_ver, disallowed_identities=disallowed,
-                require_lock_verified=is_queue_envelope,
+                require_lock_verified=require_lock_verified,
             )
             if ok_r:
                 return True, ""

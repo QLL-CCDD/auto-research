@@ -343,6 +343,16 @@ class GptBridgeHardenedTest(unittest.TestCase):
                 unv_q = self.q / "unverified_queue.json"
                 unv_q.write_text(json.dumps({"items": [legacy_row]}), encoding="utf-8")
                 self.assertFalse(accepted(auditor_pass_ref=str(unv_q)), legacy_row)
+            # Explicit review_queue.json with non-envelope shapes (single object / list / items=None) MUST be rejected
+            saved_q_txt = ticket.read_text(encoding="utf-8")
+            try:
+                base_row = {"idea_id": "NV12-03", "role": "auditor", "status": "RESOLVED", "verdict": "PASS",
+                            "version": "v1", "resolver_cid": "reviewer-01"}
+                for bad_shape in (base_row, [base_row], dict(base_row, items=None)):
+                    ticket.write_text(json.dumps(bad_shape), encoding="utf-8")
+                    self.assertFalse(accepted(auditor_pass_ref=str(ticket)), bad_shape)
+            finally:
+                ticket.write_text(saved_q_txt, encoding="utf-8")
             # Resolving without resolver_cid even when an active auditor id file exists MUST NOT satisfy confirm
             self.assertEqual(q.manage_review_queue("enqueue", version="v2", **fields), 0)
             self.assertFalse(accepted(evidence_version="v1"))
