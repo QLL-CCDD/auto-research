@@ -1,0 +1,20 @@
+{
+  "job_id": "nv103_02_stage0a_ks_v1_8e0612cfa1b2",
+  "source_sha": "e878078cbc03d39f9e5c7874f77bd09a9f78fdd2",
+  "experiment_dir": "experiments/nv103_02_bbl_pde",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_probe_ks.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv103_02_bbl_pde/run_stage0a_probe.py'\"'\"', *['\"'\"'--out_json'\"'\"', '\"'\"'{out}'\"'\"', '\"'\"'--pdes'\"'\"', '\"'\"'ks_1d'\"'\"', '\"'\"'--probe-seeds'\"'\"', '\"'\"'0,1,2'\"'\"', '\"'\"'--modes'\"'\"', '\"'\"'43'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_probe_ks.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_probe_ks.json",
+    "require_keys": []
+  },
+  "env": "sim311"
+}
