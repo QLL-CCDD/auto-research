@@ -1,0 +1,85 @@
+[NV104-04] substage=0a conditional_0b=True backbones=['selective_ssm'] unified_bos=True device=cuda (NVIDIA L4) fp32_strict=True
+[NV104-04] PASS unit_tests: {'scan_fwd_max_err': 3.814697265625e-06, 'scan_bwd_max_err': 3.814697265625e-05, 'ssm_gauge_max_abs_err': 4.172325134277344e-07, 'ssm_linear_self_merge_err': 1.28337, 'ssm_polegauge_df_self_merge_err': 5.066394805908203e-07, 'ssm_polegauge_cal_self_merge_err': 1.687556505203247e-06, 'h2_neg_cross_counterexample_a_star': 0.94736, 'h2_unit_caseA_long_pole': 0.99499, 'h2_unit_caseB_short_pole': 0.65302, 'h2_finite_horizon_ir_cmp': {'a_star': 0.994999, 'rel_ir_err_free_gain': 0.011108, 'rel_ir_err_rank1_svd': 0.011677, 'rel_ir_err_routed_bc': 0.726282, 'rel_ir_err_linear_avg': 0.943222}}
+[NV104-04] PASS REAL assert_zero_t0_leakage & zero seq overlap: {'probe_unique_seqs': 1664, 'holdout_unique_seqs': 4160, 'probe_holdout_overlap': 0}
+
+[NV104-04][Stage-0a] === Backbone=selective_ssm seed=0 unified_bos=True ===
+  [Shortcuts] {'test_long_last_value': 0.2373, 'test_short_last_value': 0.4189, 'test_long_local_win8': 0.125, 'test_short_local_win8': 1.0}
+  [Experts] Base L=31.1% S=26.7% | ExpL L=32.4% S=20.4% | ExpS L=23.2% S=44.7% | Joint L=32.4% S=46.1% (HM=38.0%)
+  [Freeze-Decay-FT] ExpL_frz L=32.5% | ExpS_frz S=46.4% | LinAvg(frz) L=29.1% S=43.2% HM=34.7%
+  [Cross Pole Divergence on cal_mix] active_tau_ratio_p90=6.029x (active=78/192, energy=80.5%) | input_shift_same_model_p90=7.511x
+  [Counterfactuals] {'delay_curve_long': {'expert_L': {'delay_64': 0.3281, 'delay_112': 0.3291, 'delay_160': 0.3145}, 'expert_S': {'delay_64': 0.2227, 'delay_112': 0.2256, 'delay_160': 0.2363}, 'linear_avg': {'delay_64': 0.2891, 'delay_112': 0.2842, 'delay_160': 0.2773}}, 'clean_history_short': {'expert_L': {'test_short_with_stale_hist': 0.2041, 'cf_short_clean_hist': 0.196, 'stale_hist_interference_pp': -0.81}, 'expert_S': {'test_short_with_stale_hist': 0.4466, 'cf_short_clean_hist': 0.4437, 'stale_hist_interference_pp': -0.29}, 'linear_avg': {'test_short_with_stale_hist': 0.444, 'cf_short_clean_hist': 0.4326, 'stale_hist_interference_pp': -1.14}}}
+  [Stage-0a Standard Baselines — Default Fixed Params]
+    linear_avg                         | L= 28.4%  S= 44.4%  HM= 34.7%  Mean= 36.4%
+    ta_default                         | L= 28.4%  S= 44.4%  HM= 34.7%  Mean= 36.4%
+    ties_default                       | L= 26.7%  S= 45.4%  HM= 33.6%  Mean= 36.0%
+    dare_default                       | L= 26.1%  S= 44.8%  HM= 33.0%  Mean= 35.5%
+    polar_residual_avg                 | L= 28.6%  S= 44.3%  HM= 34.7%  Mean= 36.5%
+    orthomerge_w0_default              | L= 29.2%  S= 44.3%  HM= 35.2%  Mean= 36.7%
+    regmean_default                    | L= 24.8%  S= 44.1%  HM= 31.7%  Mean= 34.4%
+  [Stage-0a Standard Baselines — Equal-Budget <=9 Val-Tuned]
+    tuned_linear                       | L= 29.5%  S= 42.7%  HM= 34.9%  Mean= 36.1%
+    task_arithmetic                    | L= 30.4%  S= 41.4%  HM= 35.1%  Mean= 35.9%
+    asymmetric_ta                      | L= 30.4%  S= 41.4%  HM= 35.1%  Mean= 35.9%
+    ties_merging                       | L= 27.1%  S= 44.7%  HM= 33.7%  Mean= 35.9%
+    dare_ta                            | L= 27.8%  S= 44.3%  HM= 34.2%  Mean= 36.1%
+    dare_ta_allparam                   | L= 28.4%  S= 43.3%  HM= 34.3%  Mean= 35.8%
+    orthomerge_w0                      | L= 29.8%  S= 42.9%  HM= 35.2%  Mean= 36.4%
+    regmean                            | L= 28.7%  S= 43.5%  HM= 34.6%  Mean= 36.1%
+  [Stage-0a P0-6 Bidirectional Causal Transplants]
+    lin_plus_expL_logA_only            | L= 28.7%  S= 44.0%  HM= 34.8%  Mean= 36.4%
+    lin_plus_expL_dt_only              | L= 31.3%  S= 34.6%  HM= 32.9%  Mean= 33.0%
+    lin_plus_expL_full_decay           | L= 31.2%  S= 33.5%  HM= 32.3%  Mean= 32.3%
+    lin_plus_expS_logA_only            | L= 28.2%  S= 44.9%  HM= 34.7%  Mean= 36.6%
+    lin_plus_expS_full_decay           | L= 25.8%  S= 44.7%  HM= 32.7%  Mean= 35.3%
+    expL_plus_lin_logA_only            | L= 32.5%  S= 20.9%  HM= 25.5%  Mean= 26.7%
+    expL_plus_lin_dt_only              | L= 32.4%  S= 30.8%  HM= 31.6%  Mean= 31.6%
+    expL_plus_lin_full_decay           | L= 32.4%  S= 32.1%  HM= 32.2%  Mean= 32.2%
+    expS_plus_lin_full_decay           | L= 24.9%  S= 44.5%  HM= 31.9%  Mean= 34.7%
+    lin_plus_expL_ffn_head             | L= 28.8%  S= 43.6%  HM= 34.7%  Mean= 36.2%
+    lin_plus_expS_ffn_head             | L= 27.5%  S= 44.9%  HM= 34.1%  Mean= 36.2%
+    lin_plus_expL_BC                   | L= 31.3%  S= 37.4%  HM= 34.1%  Mean= 34.4%
+    lin_plus_expS_BC                   | L= 25.3%  S= 44.9%  HM= 32.4%  Mean= 35.1%
+  [Causal Summary] {'linear_avg_gap_long_pp': 3.96, 'lin_plus_expL_full_decay_gain_pp': 2.73, 'lin_plus_expL_full_decay_explained_frac': 0.6914, 'lin_plus_expL_logA_only_gain_pp': 0.29, 'lin_plus_expL_dt_only_gain_pp': 2.88, 'lin_plus_expL_BC_gain_pp': 2.93, 'lin_plus_expL_ffn_head_gain_pp': 0.39, 'expL_plus_lin_full_decay_drop_pp': 0.0, 'expL_plus_lin_logA_only_drop_pp': -0.15}
+
+[NV104-04][Stage-0a] === Backbone=selective_ssm seed=1 unified_bos=True ===
+  [Shortcuts] {'test_long_last_value': 0.2324, 'test_short_last_value': 0.4128, 'test_long_local_win8': 0.125, 'test_short_local_win8': 1.0}
+  [Experts] Base L=29.4% S=25.5% | ExpL L=32.6% S=20.4% | ExpS L=19.9% S=45.3% | Joint L=32.2% S=46.3% (HM=38.0%)
+  [Freeze-Decay-FT] ExpL_frz L=32.3% | ExpS_frz S=46.1% | LinAvg(frz) L=28.7% S=42.0% HM=34.1%
+  [Cross Pole Divergence on cal_mix] active_tau_ratio_p90=5.707x (active=75/192, energy=80.1%) | input_shift_same_model_p90=8.47x
+  [Counterfactuals] {'delay_curve_long': {'expert_L': {'delay_64': 0.3184, 'delay_112': 0.3203, 'delay_160': 0.3125}, 'expert_S': {'delay_64': 0.1953, 'delay_112': 0.2168, 'delay_160': 0.207}, 'linear_avg': {'delay_64': 0.2842, 'delay_112': 0.2705, 'delay_160': 0.2773}}, 'clean_history_short': {'expert_L': {'test_short_with_stale_hist': 0.2038, 'cf_short_clean_hist': 0.2135, 'stale_hist_interference_pp': 0.98}, 'expert_S': {'test_short_with_stale_hist': 0.4531, 'cf_short_clean_hist': 0.4574, 'stale_hist_interference_pp': 0.42}, 'linear_avg': {'test_short_with_stale_hist': 0.4421, 'cf_short_clean_hist': 0.4346, 'stale_hist_interference_pp': -0.75}}}
+  [Stage-0a Standard Baselines — Default Fixed Params]
+    linear_avg                         | L= 26.7%  S= 44.2%  HM= 33.3%  Mean= 35.4%
+    ta_default                         | L= 26.7%  S= 44.2%  HM= 33.3%  Mean= 35.4%
+    ties_default                       | L= 25.0%  S= 45.7%  HM= 32.3%  Mean= 35.3%
+    dare_default                       | L= 24.6%  S= 44.6%  HM= 31.7%  Mean= 34.6%
+    polar_residual_avg                 | L= 27.1%  S= 44.0%  HM= 33.6%  Mean= 35.6%
+    orthomerge_w0_default              | L= 27.7%  S= 43.8%  HM= 33.9%  Mean= 35.8%
+    regmean_default                    | L= 25.2%  S= 45.3%  HM= 32.4%  Mean= 35.3%
+  [Stage-0a Standard Baselines — Equal-Budget <=9 Val-Tuned]
+    tuned_linear                       | L= 28.7%  S= 41.7%  HM= 34.0%  Mean= 35.2%
+    task_arithmetic                    | L= 29.4%  S= 40.3%  HM= 34.0%  Mean= 34.9%
+    asymmetric_ta                      | L= 29.4%  S= 40.3%  HM= 34.0%  Mean= 34.9%
+    ties_merging                       | L= 26.7%  S= 43.7%  HM= 33.2%  Mean= 35.2%
+    dare_ta                            | L= 27.0%  S= 44.2%  HM= 33.5%  Mean= 35.6%
+    dare_ta_allparam                   | L= 27.1%  S= 43.7%  HM= 33.4%  Mean= 35.4%
+    orthomerge_w0                      | L= 28.9%  S= 42.3%  HM= 34.3%  Mean= 35.6%
+    regmean                            | L= 29.1%  S= 42.5%  HM= 34.5%  Mean= 35.8%
+  [Stage-0a P0-6 Bidirectional Causal Transplants]
+    lin_plus_expL_logA_only            | L= 27.6%  S= 44.1%  HM= 34.0%  Mean= 35.9%
+    lin_plus_expL_dt_only              | L= 29.9%  S= 33.6%  HM= 31.6%  Mean= 31.7%
+    lin_plus_expL_full_decay           | L= 30.2%  S= 31.8%  HM= 31.0%  Mean= 31.0%
+    lin_plus_expS_logA_only            | L= 26.7%  S= 44.4%  HM= 33.3%  Mean= 35.5%
+    lin_plus_expS_full_decay           | L= 24.7%  S= 45.8%  HM= 32.1%  Mean= 35.2%
+    expL_plus_lin_logA_only            | L= 32.5%  S= 21.1%  HM= 25.6%  Mean= 26.8%
+    expL_plus_lin_dt_only              | L= 31.6%  S= 29.2%  HM= 30.3%  Mean= 30.4%
+    expL_plus_lin_full_decay           | L= 31.8%  S= 29.9%  HM= 30.8%  Mean= 30.9%
+    expS_plus_lin_full_decay           | L= 22.9%  S= 45.5%  HM= 30.5%  Mean= 34.2%
+    lin_plus_expL_ffn_head             | L= 27.4%  S= 43.6%  HM= 33.7%  Mean= 35.5%
+    lin_plus_expS_ffn_head             | L= 25.5%  S= 44.9%  HM= 32.5%  Mean= 35.2%
+    lin_plus_expL_BC                   | L= 30.9%  S= 33.7%  HM= 32.3%  Mean= 32.3%
+    lin_plus_expS_BC                   | L= 24.4%  S= 45.4%  HM= 31.7%  Mean= 34.9%
+  [Causal Summary] {'linear_avg_gap_long_pp': 5.91, 'lin_plus_expL_full_decay_gain_pp': 3.52, 'lin_plus_expL_full_decay_explained_frac': 0.595, 'lin_plus_expL_logA_only_gain_pp': 0.98, 'lin_plus_expL_dt_only_gain_pp': 3.22, 'lin_plus_expL_BC_gain_pp': 4.25, 'lin_plus_expL_ffn_head_gain_pp': 0.78, 'expL_plus_lin_full_decay_drop_pp': 0.73, 'expL_plus_lin_logA_only_drop_pp': 0.05}
+
+[NV104-04][selective_ssm] STRICT ALL-AND Gate-0a: PASS=False | checks={'c1_experts_solvable_ge_75': False, 'c2_joint_capacity_ge_60_60_hm65': False, 'c3_std_headroom_ge_15pp': False, 'c4_active_pole_div_p90_ge_2x': True, 'c5_causal_decay_recovery_ge_5pp_and_30pct': False, 'c6_tier1_harness_gate0_passed': False}
+[NV104-04][selective_ssm] HARD-ABORT before Stage-0b: Gate-0a FAILED! Saving honest Stage-0a receipt.
+[NV104-04] Saved results cleanly to stage0a_ssm_v1.json
