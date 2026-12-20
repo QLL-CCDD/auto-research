@@ -323,6 +323,39 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             (self.q / "role_bindings.json").unlink()
             self.assertIn("CODEX_REPLACED hub-auditor", patrol())
 
+    def test_multi_idea_manager_addresses_and_lane_owner_compat(self):
+        # Positive: existing idea_manager_*_id.txt files become independent mailbox addresses
+        (self.q / "idea_manager_im_iclr_id.txt").write_text("cid-iclr-0001", encoding="utf-8")
+        (self.q / "idea_manager_im_jepa_id.txt").write_text("cid-jepa-0002", encoding="utf-8")
+        (self.q / "idea_manager_alpha_id.txt").write_text("cid-alpha-0003", encoding="utf-8")
+        # Negative: empty file must NOT register an address
+        (self.q / "idea_manager_im_empty_id.txt").write_text("   \n", encoding="utf-8")
+
+        self.assertEqual(ar_mail.manager_names(self.q), {"im-iclr", "im-jepa", "idea-manager-alpha"})
+        # Send/inbox/ack work independently; legacy idea-manager still works
+        ar_mail.send("monitor", "im-iclr", "iclr ping", qdir=self.q)
+        ar_mail.send("monitor", "idea-manager", "legacy ping", qdir=self.q)
+        self.assertEqual(len(ar_mail.inbox("im-iclr", qdir=self.q)), 1)
+        self.assertEqual(len(ar_mail.inbox("im-jepa", qdir=self.q)), 0)
+        self.assertEqual(len(ar_mail.inbox("idea-manager", qdir=self.q)), 1)
+        # Negative: unregistered manager raises ValueError
+        with self.assertRaises(ValueError):
+            ar_mail.check_address("im-unknown", self.q)
+
+        # Compatibility: existing lane with "[im-iclr] ..." track needs NO re-enrollment; new lane supports --owner
+        (self.q / "nv_lanes.json").write_text(json.dumps({"lanes": [
+            {"name": "NV101", "tag": "nv101", "cid": "lane-101", "track": "[im-iclr] opt dynamics", "active": True},
+            {"name": "NV999", "tag": "nv999", "cid": "lane-999", "track": "[not-a-mgr] misc", "active": True},
+        ]}), encoding="utf-8")
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "NV201", "lane-201", "jepa track", owner="im-jepa")[0], 0)
+        # Negative: refusing to enroll a sub-manager's own CID as a lane
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "NV109", "cid-iclr-0001", "bad")[0], 5)
+
+        owners = ar_mail.lane_owners(self.q)
+        self.assertEqual(owners.get("NV101"), "im-iclr")
+        self.assertEqual(owners.get("NV201"), "im-jepa")
+        self.assertNotIn("NV999", owners)
+
 
 if __name__ == "__main__":
     unittest.main()

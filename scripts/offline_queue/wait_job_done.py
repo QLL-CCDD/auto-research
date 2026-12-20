@@ -1163,19 +1163,40 @@ def load_nv_lanes() -> list[tuple[str, str, str]]:
     return [(x["name"], x["tag"], x["cid"]) for x in load_lane_records()]
 
 
+def _manager_id_map() -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not STATE_DIR.is_dir():
+        return out
+    for p in sorted(STATE_DIR.glob("idea_manager_*_id.txt")):
+        m = re.match(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$", p.name)
+        if not m or not p.is_file():
+            continue
+        cid = _id_text(p)
+        if not cid:
+            continue
+        tag = m.group(1).lower().replace("_", "-")
+        addr = tag if tag.startswith("im-") else f"idea-manager-{tag}"
+        out[addr] = cid
+    return out
+
+
 def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False, runtime: str = "", state: str = "",
-                   replace: str = "") -> int:
+                   replace: str = "", owner: str = "") -> int:
     with _state_lock(NV_LANES_FILE):
-        return _edit_lane(name, cid, track, retire, runtime, state, replace)
+        return _edit_lane(name, cid, track, retire, runtime, state, replace, owner)
 
 
-def _edit_lane(name, cid, track, retire, runtime="", state="", replace=""):
+def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner=""):
     name_clean = name.strip()
     cid_clean = cid.strip()
     runtime_clean = runtime.strip().lower()
     state_clean = state.strip()
+    owner_clean = owner.strip()
     if runtime_clean and not re.match(r"^[a-z][a-z0-9_-]{0,31}$", runtime_clean):
         print(f"ERROR: --runtime must be a short name such as codex, got {runtime!r}", file=sys.stderr)
+        return 2
+    if owner_clean and not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$", owner_clean):
+        print(f"ERROR: --owner must be a valid manager address such as im-iclr, got {owner!r}", file=sys.stderr)
         return 2
     m_tag = re.match(r"^([a-zA-Z]+\d+)", name_clean)
     tag = (m_tag.group(1) if m_tag else name_clean).lower()
@@ -1211,6 +1232,11 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace=""):
     for role_name, fname in ROLE_ID_FILES.items():
         if _id_text(STATE_DIR / fname) == cid_clean:
             print(f"LANE_REFUSED {cid_clean} is registered as {role_name}; a lane needs its own conversation",
+                  file=sys.stderr)
+            return 5
+    for mgr_name, mgr_cid in _manager_id_map().items():
+        if mgr_cid == cid_clean:
+            print(f"LANE_REFUSED {cid_clean} is registered as manager {mgr_name}; a lane needs its own conversation",
                   file=sys.stderr)
             return 5
     if runtime_clean == "antigravity":
@@ -1249,10 +1275,12 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace=""):
         target["runtime"] = runtime_clean
     if state_clean:
         target["state"] = state_clean
+    if owner_clean:
+        target["owner"] = owner_clean
     data["updated_at"] = now_iso
     _atomic_write_json(NV_LANES_FILE, data)
     active_cnt = sum(1 for x in lanes if x.get("active"))
-    extra = "".join(f" {k}={target[k]}" for k in ("runtime", "state") if target.get(k))
+    extra = "".join(f" {k}={target[k]}" for k in ("owner", "runtime", "state") if target.get(k))
     print(f"NV_LANE_ENROLLED name={name_clean} tag={tag} cid={cid_clean}{extra} active_lanes={active_cnt}")
     return 0
 
@@ -1322,7 +1350,9 @@ def check_nv_stalls(stall_mins: float = 20.0) -> int:
     except Exception:
         pass
 
-    print(f"HANDSHAKE_ROSTER repo_manager={repo_mgr_id} | lead_controller_2.0={lead_id} | cold_water_auditor={auditor_id}")
+    mgrs = _manager_id_map()
+    mgr_suffix = f" | managers={','.join(sorted(mgrs))}" if mgrs else ""
+    print(f"HANDSHAKE_ROSTER repo_manager={repo_mgr_id} | lead_controller_2.0={lead_id} | cold_water_auditor={auditor_id}{mgr_suffix}")
     stalled_list: list[str] = []
 
     lanes = load_lane_records()
@@ -2039,6 +2069,7 @@ def main() -> int:
     p.add_argument("--retire-lane", default="", help="原子退役战线名称或 conversationId（置 active=false）")
     p.add_argument("--cid", default="", help="配合 --enroll-lane / --enqueue-review / --bind-role / --wait-reviews 传入本对话 ID")
     p.add_argument("--track", default="", help="配合 --enroll-lane 传入赛道简述")
+    p.add_argument("--owner", default="", help="配合 --enroll-lane 传入所属分总管地址（如 im-iclr / im-jepa / im-a2rsim）")
     p.add_argument("--runtime", default="", help="配合 --enroll-lane / --bind-role：运行时名（antigravity 默认，codex 等），战线按其 state 列出")
     p.add_argument("--state", default="", help="配合 --enroll-lane --runtime：该战线当前批次 state 的绝对路径（换批次时重新登记）")
     p.add_argument("--inspect-undelivered", default="", help="读取指定掉线会话未投递收件箱（messages/undelivered）全文以便新窗口无损接棒")
@@ -2092,7 +2123,7 @@ def main() -> int:
         return manage_review_queue("restore")
     if args.enroll_lane:
         return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False, runtime=args.runtime, state=args.state,
-                              replace=args.replace)
+                              replace=args.replace, owner=args.owner)
 
     if args.retire_lane:
         return enroll_nv_lane(args.retire_lane, args.cid, retire=True)
