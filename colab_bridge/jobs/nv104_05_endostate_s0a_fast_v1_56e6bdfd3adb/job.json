@@ -1,0 +1,26 @@
+{
+  "job_id": "nv104_05_endostate_s0a_fast_v1_56e6bdfd3adb",
+  "source_sha": "7d687070aa1c3b7f7e273bfffc5fde8895e54a08",
+  "experiment_dir": "experiments/nv104_05_endostate_hop",
+  "gpu": "L4",
+  "gpu_fallback": [
+    "G4",
+    "T4"
+  ],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_fast_v1.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv104_05_endostate_hop/run_stage0.py'\"'\"', *['\"'\"'--substage'\"'\"', '\"'\"'0a-fast'\"'\"', '\"'\"'--probe-seeds'\"'\"', '\"'\"'0,1'\"'\"', '\"'\"'--steps'\"'\"', '\"'\"'1500'\"'\"', '\"'\"'--out'\"'\"', '\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_fast_v1.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_fast_v1.json",
+    "require_keys": [
+      "strict_gate0a",
+      "probe_receipt"
+    ]
+  },
+  "share_ok": true
+}
