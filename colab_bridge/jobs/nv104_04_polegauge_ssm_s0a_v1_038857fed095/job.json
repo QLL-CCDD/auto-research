@@ -1,0 +1,26 @@
+{
+  "job_id": "nv104_04_polegauge_ssm_s0a_v1_038857fed095",
+  "source_sha": "2d9581f8d5da500aa05d1a57ec25c4b0b3fbea9d",
+  "experiment_dir": "experiments/nv104_04_polegauge_merge",
+  "gpu": "L4",
+  "gpu_fallback": [
+    "G4",
+    "T4"
+  ],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_ssm_v1.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv104_04_polegauge_merge/run_stage0.py'\"'\"', *['\"'\"'--substage'\"'\"', '\"'\"'0a'\"'\"', '\"'\"'--conditional-0b'\"'\"', '\"'\"'--backbones'\"'\"', '\"'\"'selective_ssm'\"'\"', '\"'\"'--probe-seeds'\"'\"', '\"'\"'0,1'\"'\"', '\"'\"'--out'\"'\"', '\"'\"'stage0a_ssm_v1.json'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_ssm_v1.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_ssm_v1.json",
+    "require_keys": [
+      "strict_gate0a_by_backbone",
+      "probe_receipt"
+    ]
+  },
+  "share_ok": true
+}
