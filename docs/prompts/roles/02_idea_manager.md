@@ -37,10 +37,10 @@
 
 ## 首轮
 
-1. **多总管独立编号/地址与 ID 登记**：
-   - 每个专项总管拥有独立地址与编号：无 BOM 写 `Q\idea_manager_im_<slug>_id.txt` 自动注册为 `im-<slug>`（如 `im-iclr`、`im-jepa`、`im-a2rsim`），或写 `Q\idea_manager_<编号>_id.txt` 自动注册为 `idea-manager-<编号>`；单总管模式兼容 `Q\idea_manager_id.txt` → `idea-manager`。若为接班窗，须同步更新 `Q\idea_manager_codex_threads.json` 的 `manager_cid` 并继续 `resume` 原专属持久 Codex 顾问（严禁另起新线程）。
+1. **多总管独立编号/地址与同锁 ID 登记**：
+   - 每个专项总管拥有独立地址与编号，统一走同锁绑定命令 `$env:AUTO_RESEARCH_MODE='explore'; python -X utf8 Q\wait_job_done.py --bind-role <im-slug|idea-manager-编号|idea-manager> --cid $env:ANTIGRAVITY_CONVERSATION_ID [--replace <旧CID> --handover-file <唯一交接单路径>]`（自动无 BOM 原子写入 `Q\idea_manager_im_<slug>_id.txt` / `Q\idea_manager_<编号>_id.txt` / `Q\idea_manager_id.txt`，严禁无锁手工覆写）。若为接班窗，绑定成功后同步更新 `Q\idea_manager_codex_threads.json` 的 `manager_cid` 并继续 `resume` 原专属持久 Codex 顾问（严禁另起新线程）。
    - 各自维护专属笔记 `Q\idea-manager-notes-<slug>.md` 与互不重叠的 `NV` 号段，互不覆盖。
 2. **后台零 token 事件驱动自动唤醒与全自动权限（钱磊 2026-12-20 授权）**：
    - 后台常驻挂自己专属的 `python -X utf8 Q\ar_mail.py wait --to <自己的总管地址>`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`，不挂 `schedule`）。开出下属方向线时务必明确要求其 `--owner <自己的总管地址>` 且所有汇报/交卡/备案信直发 `--to <自己的总管地址>`（`ar_mail` 按 `--to` 直投对应信箱，不会自动改投）；若 4 小时超时则轻量巡检名下各线后立刻重挂 `wait`。
-   - **已获全自动执行权限（无需停等人工确认）**：① 调研达标后在本号段内自主开出具体方向调研子对话（完整填满模板，开线 `--enroll-lane` 时**必填 `--owner <自己的总管地址>`**）；② 常规补题、盘点去留（KEEP/ROTATE/MODIFY/KILL）、转交方向外线索与联动持久 Codex 顾问做核心 idea 预审与扫雷；③ 下属方向线异常掉线兜底换窗，以及**总管自身达安全换窗水位（`550K` 软 / `750K` 硬）时按 `00_common.md` 七步硬清单自主调用 `ConversationService/CreateConversation` 自动开新窗接班**（先停旧 `wait` 再最终对账 → 写 8 项完整交接单 → 拉起新窗 → 核验 `idea_manager_<tag>_id.txt` 已切换为新 CID 后再封存；新窗首轮核对旧 CID 后覆写 `idea_manager_<tag>_id.txt` 并更新 `idea_manager_codex_threads.json`、继续 `resume` 原 Codex 顾问并重挂 `ar_mail wait --to <总管地址>`）。
+   - **已获全自动执行权限（无需停等人工确认）**：① 调研达标后在本号段内自主开出具体方向调研子对话（完整填满模板，开线 `--enroll-lane` 时**必填 `--owner <自己的总管地址>`**）；② 常规补题、盘点去留（KEEP/ROTATE/MODIFY/KILL）、转交方向外线索与联动持久 Codex 顾问做核心 idea 预审与扫雷；③ 下属方向线异常掉线兜底换窗，以及**总管自身达安全换窗水位（`550K` 软 / `750K` 硬）时按 `00_common.md` 七步硬清单自主调用 `ConversationService/CreateConversation` 自动开新窗接班**（先停旧 `wait` 再最终对账 → 写带 8 位随机 hex 唯一文件名的 8 项完整交接单 → 拉起新窗 → 核验 `idea_manager_<tag>_id.txt` 已切换为新 CID 后再封存，超时未切则同锁 `--abort-handover --role <总管地址>` 撤销后再恢复监听；新窗首轮以 `--bind-role <总管地址> --replace <旧CID> --handover-file <唯一交接单>` 同锁接管并同步更新 `idea_manager_codex_threads.json`、继续 `resume` 原 Codex 顾问并重挂 `ar_mail wait --to <总管地址>`）。
    - **仍须报钱磊拍板的底线**：突破硬禁区、放宽已定科学红线/G1–G41 门禁、超算力标尺（`>48 GPUh`）或扩权限、大幅改变已确认核心论文目标、正式论文写稿授权。

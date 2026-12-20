@@ -514,7 +514,7 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual(lanes[0]["cid"], "cid-lane-3333")
 
             # 4) Reverse order for lane: new wins lock first -> old abort_handover returns 5
-            hf_lane2 = self.q / "handover-NV104-2026-12-20-old33334.md"
+            hf_lane2 = self.q / "handover-NV104-2026-12-20-old33334-b2c3d4e5.md"
             hf_lane2.write_text("# lane handover 2", encoding="utf-8")
             self.assertEqual(
                 queue.enroll_nv_lane("NV104", "cid-lane-4444", track="t", replace="cid-lane-3333",
@@ -524,6 +524,76 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual(queue.abort_handover(str(hf_lane2), "cid-lane-3333", lane="NV104"), 5)
             lanes = json.loads((self.q / "nv_lanes.json").read_text(encoding="utf-8"))["lanes"]
             self.assertEqual(lanes[0]["cid"], "cid-lane-4444")
+
+            # 5) Strict handover filename allowlist: abort_handover / bind_role MUST refuse non-handover state files
+            self.assertEqual(queue.abort_handover(str(self.q / "repo_manager_id.txt"), "cid-new-2222", role="monitor"), 2)
+            self.assertEqual(queue.abort_handover(str(self.q / "nv_lanes.json"), "cid-lane-4444", lane="NV104"), 2)
+            self.assertEqual(
+                queue.bind_role("monitor", "cid-evil-9999", replace="cid-new-2222",
+                                handover_file=str(self.q / "repo_manager_id.txt")),
+                5,
+            )
+            self.assertTrue((self.q / "repo_manager_id.txt").is_file())
+            self.assertTrue((self.q / "nv_lanes.json").is_file())
+            self.assertFalse((self.q / "repo_manager_id.txt.aborted").exists())
+
+            # 6) Same-day retry with unique attempt hex: aborted attempt A CANNOT resurrect via retry B's new file
+            hf_a = self.q / "handover-monitor-2026-12-20-new22222-aaaa1111.md"
+            hf_b = self.q / "handover-monitor-2026-12-20-new22222-bbbb2222.md"
+            hf_a.write_text("# attempt A", encoding="utf-8")
+            self.assertEqual(queue.abort_handover(str(hf_a), "cid-new-2222", role="monitor"), 0)
+            hf_b.write_text("# attempt B", encoding="utf-8")
+            # Late A using its own aborted filename still MUST fail (rc=5)
+            self.assertEqual(
+                queue.bind_role("monitor", "cid-late-a111", replace="cid-new-2222", handover_file=str(hf_a)),
+                5,
+            )
+            # Retry B using its distinct unique filename succeeds (rc=0)
+            self.assertEqual(
+                queue.bind_role("monitor", "cid-good-b222", replace="cid-new-2222", handover_file=str(hf_b)),
+                0,
+            )
+            self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-good-b222")
+
+            # 7) Sub-manager (im-iclr) & pipeline upgrade (upgrade) share the exact same locked bind_role/abort_handover
+            self.assertEqual(queue.bind_role("im-iclr", "cid-im-old1"), 0)
+            self.assertEqual((self.q / "idea_manager_im_iclr_id.txt").read_text(encoding="utf-8").strip(), "cid-im-old1")
+            hf_im1 = self.q / "handover-im-iclr-2026-12-20-imold111-1111aaaa.md"
+            hf_im1.write_text("# im handover 1", encoding="utf-8")
+            self.assertEqual(queue.abort_handover(str(hf_im1), "cid-im-old1", role="im-iclr"), 0)
+            self.assertEqual(
+                queue.bind_role("im-iclr", "cid-im-new1", replace="cid-im-old1", handover_file=str(hf_im1)),
+                5,
+            )
+            hf_im2 = self.q / "handover-im-iclr-2026-12-20-imold111-2222bbbb.md"
+            hf_im2.write_text("# im handover 2", encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("im-iclr", "cid-im-new2", replace="cid-im-old1", handover_file=str(hf_im2)),
+                0,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_im2), "cid-im-old1", role="im-iclr"), 5)
+            self.assertEqual((self.q / "idea_manager_im_iclr_id.txt").read_text(encoding="utf-8").strip(), "cid-im-new2")
+
+            self.assertEqual(queue.bind_role("upgrade", "cid-upg-old1"), 0)
+            self.assertEqual((self.q / "pipeline_optimizer_id.txt").read_text(encoding="utf-8").strip(), "cid-upg-old1")
+            # Cross-role conflict refused: cannot reuse im-iclr CID as upgrade or as a lane
+            self.assertEqual(queue.bind_role("upgrade", "cid-im-new2", replace="cid-upg-old1"), 5)
+            self.assertEqual(queue.enroll_nv_lane("NV109", "cid-upg-old1", track="t"), 5)
+            hf_upg = self.q / "handover-upgrade-2026-12-20-upgold11-3333cccc.md"
+            hf_upg.write_text("# upgrade handover", encoding="utf-8")
+            self.assertEqual(queue.abort_handover(str(hf_upg), "cid-upg-old1", role="upgrade"), 0)
+            self.assertEqual(
+                queue.bind_role("upgrade", "cid-upg-new1", replace="cid-upg-old1", handover_file=str(hf_upg)),
+                5,
+            )
+            hf_upg2 = self.q / "handover-upgrade-2026-12-20-upgold11-4444dddd.md"
+            hf_upg2.write_text("# upgrade handover 2", encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("upgrade", "cid-upg-new2", replace="cid-upg-old1", handover_file=str(hf_upg2)),
+                0,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_upg2), "cid-upg-old1", role="upgrade"), 5)
+            self.assertEqual((self.q / "pipeline_optimizer_id.txt").read_text(encoding="utf-8").strip(), "cid-upg-new2")
 
 
 if __name__ == "__main__":

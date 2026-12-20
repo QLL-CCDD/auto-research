@@ -1156,6 +1156,53 @@ def role_runtime(role: str) -> str:
     return "unknown"
 
 
+_HANDOVER_FILE_RE = re.compile(r"^handover-[A-Za-z0-9._-]{1,96}\.md$")
+
+
+def _resolve_bindable_role(role: str) -> tuple[str, str] | None:
+    """Resolve any lock-bound non-lane role to (canonical_role, id_filename)."""
+    r = (role or "").strip().lower()
+    if not r:
+        return None
+    if r in ROLE_ID_FILES:
+        return r, ROLE_ID_FILES[r]
+    if r in ("upgrade", "pipeline_optimizer"):
+        return "upgrade", "pipeline_optimizer_id.txt"
+    if r == "idea-manager":
+        return "idea-manager", "idea_manager_id.txt"
+    m_im = re.fullmatch(r"im-([a-z0-9][a-z0-9_-]{0,36})", r)
+    if m_im:
+        slug_raw = m_im.group(1)
+        return f"im-{slug_raw.replace('_', '-')}", f"idea_manager_im_{slug_raw.replace('-', '_')}_id.txt"
+    m_mgr = re.fullmatch(r"idea-manager-([a-z0-9][a-z0-9_-]{0,36})", r)
+    if m_mgr:
+        tag_raw = m_mgr.group(1)
+        tag_us = tag_raw.replace("-", "_")
+        if tag_us == "im" or tag_us.startswith("im_"):
+            return None
+        return f"idea-manager-{tag_raw.replace('_', '-')}", f"idea_manager_{tag_us}_id.txt"
+    return None
+
+
+def _all_bound_role_cids() -> dict[str, str]:
+    """Current non-empty CIDs across all fixed and dynamic non-lane roles."""
+    out: dict[str, str] = {}
+    for role_name, fname in (
+        ("auditor", "early_auditor_id.txt"),
+        ("controller", "lead_controller_id.txt"),
+        ("monitor", "repo_manager_id.txt"),
+        ("upgrade", "pipeline_optimizer_id.txt"),
+        ("idea-manager", "idea_manager_id.txt"),
+    ):
+        c = _id_text(STATE_DIR / fname)
+        if c:
+            out[role_name] = c
+    for mgr_name, mgr_cid in _manager_id_map().items():
+        if mgr_cid:
+            out[mgr_name] = mgr_cid
+    return out
+
+
 def _resolve_handover_path(handover_file: str) -> Path | None:
     raw = (handover_file or "").strip()
     if not raw:
@@ -1164,40 +1211,48 @@ def _resolve_handover_path(handover_file: str) -> Path | None:
     if not p.is_absolute():
         p = STATE_DIR / p
     try:
+        if p.is_symlink():
+            return None
         res = p.resolve()
         state_root = STATE_DIR.resolve()
     except OSError:
         return None
-    if res.parent != state_root or res.name.endswith(".aborted"):
+    if res.parent != state_root or not _HANDOVER_FILE_RE.fullmatch(res.name):
         return None
     return res
 
 
 def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = "", handover_file: str = "") -> int:
-    """Register a conversation of any runtime as auditor, controller or monitor (one per role across runtimes).
+    """Register a conversation of any runtime as auditor, controller, monitor, upgrade, idea-manager or im-<slug>.
     A GPT review service whose thread is no longer named by the id file reports REPLACED and stops reviewing."""
-    role, cid, runtime = role.strip().lower(), cid.strip(), (runtime.strip().lower() or "antigravity")
+    cid, runtime = cid.strip(), (runtime.strip().lower() or "antigravity")
     if not re.match(r"^[a-z][a-z0-9_-]{0,31}$", runtime):
         print(f"--runtime must be a short name such as antigravity or codex, got {runtime!r}", file=sys.stderr)
         return 2
-    if role not in ROLE_ID_FILES or not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid):
-        print("--bind-role needs auditor|controller|monitor and --cid <conversation id>", file=sys.stderr)
+    resolved = _resolve_bindable_role(role)
+    if resolved is None or not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid):
+        print(
+            "--bind-role needs auditor|controller|monitor|upgrade|idea-manager|im-<slug>|idea-manager-<tag> "
+            "and --cid <conversation id>",
+            file=sys.stderr,
+        )
         return 2
-    idf = STATE_DIR / ROLE_ID_FILES[role]
+    role_canon, id_fname = resolved
+    idf = STATE_DIR / id_fname
     bfile = _bindings_file()
     with _state_lock(bfile):
         if handover_file.strip():
             hf = _resolve_handover_path(handover_file)
             if hf is None or not hf.is_file():
-                print(f"HANDOVER_ABORTED role={role} file={handover_file!r} (missing/aborted/outside state dir)",
+                print(f"HANDOVER_ABORTED role={role_canon} file={handover_file!r} (missing/aborted/invalid handover filename)",
                       file=sys.stderr)
                 return 5
-        for other, fname in ROLE_ID_FILES.items():
-            if other != role and _id_text(STATE_DIR / fname) == cid:
+        for other, other_cid in _all_bound_role_cids().items():
+            if other != role_canon and other_cid == cid:
                 print(f"ROLE_BIND_REFUSED {cid} already serves as {other}", file=sys.stderr)
                 return 5
         if any(x["cid"] == cid for x in load_lane_records()):
-            print(f"ROLE_BIND_REFUSED {cid} runs a research lane; reviewers and the monitor need their own conversation",
+            print(f"ROLE_BIND_REFUSED {cid} runs a research lane; governance roles need their own conversation",
                   file=sys.stderr)
             return 5
         cur = _id_text(idf)
@@ -1209,17 +1264,17 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
             data = data if isinstance(data, dict) else {}
         except ValueError:
             data = {}
-        prev_gen = int((data.get(role) or {}).get("generation") or 0) if isinstance(data.get(role), dict) else 0
+        prev_gen = int((data.get(role_canon) or {}).get("generation") or 0) if isinstance(data.get(role_canon), dict) else 0
         new_gen = prev_gen if (cur == cid and prev_gen > 0) else (prev_gen + 1)
-        data[role] = {"cid": cid, "runtime": runtime, "generation": new_gen,
-                      "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                      "replaced": cur if cur != cid else ""}
+        data[role_canon] = {"cid": cid, "runtime": runtime, "generation": new_gen,
+                            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            "replaced": cur if cur != cid else ""}
         idf.parent.mkdir(parents=True, exist_ok=True)
         tmp = idf.with_name(f"{idf.name}.{os.getpid()}.tmp")
         tmp.write_text(cid, encoding="utf-8")
         os.replace(tmp, idf)
         _atomic_write_json(bfile, data)
-    print(f"ROLE_BOUND role={role} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
+    print(f"ROLE_BOUND role={role_canon} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
     return 0
 
 
@@ -1232,27 +1287,35 @@ def abort_handover(handover_file: str, cid: str, role: str = "", lane: str = "")
         role_clean = ""
     lane_clean = lane.strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid_clean) or bool(role_clean) == bool(lane_clean):
-        print("--abort-handover requires --cid <old_cid> and exactly one of --role <auditor|controller|monitor> or --lane <lane>",
-              file=sys.stderr)
+        print(
+            "--abort-handover requires --cid <old_cid> and exactly one of "
+            "--role <auditor|controller|monitor|upgrade|idea-manager|im-<slug>|idea-manager-<tag>> or --lane <lane>",
+            file=sys.stderr,
+        )
         return 2
     hf = _resolve_handover_path(handover_file)
     if hf is None:
-        print(f"HANDOVER_INVALID file={handover_file!r} (must reside in STATE_DIR and not end with .aborted)",
-              file=sys.stderr)
+        print(
+            f"HANDOVER_INVALID file={handover_file!r} "
+            "(must be handover-<name>.md residing directly in STATE_DIR)",
+            file=sys.stderr,
+        )
         return 2
     aborted = hf.with_name(hf.name + ".aborted")
     if role_clean:
-        if role_clean not in ROLE_ID_FILES:
+        resolved = _resolve_bindable_role(role_clean)
+        if resolved is None:
             print(f"--abort-handover invalid --role {role_clean!r}", file=sys.stderr)
             return 2
+        role_canon, id_fname = resolved
         with _state_lock(_bindings_file()):
-            cur = _id_text(STATE_DIR / ROLE_ID_FILES[role_clean])
+            cur = _id_text(STATE_DIR / id_fname)
             if cur != cid_clean:
-                print(f"HANDOVER_ALREADY_TAKEN_OVER role={role_clean} owner={cur} != {cid_clean}", file=sys.stderr)
+                print(f"HANDOVER_ALREADY_TAKEN_OVER role={role_canon} owner={cur} != {cid_clean}", file=sys.stderr)
                 return 5
             if hf.is_file():
                 os.replace(hf, aborted)
-        print(f"HANDOVER_ABORTED_OK role={role_clean} cid={cid_clean} file={aborted.name}")
+        print(f"HANDOVER_ABORTED_OK role={role_canon} cid={cid_clean} file={aborted.name}")
         return 0
     with _state_lock(NV_LANES_FILE):
         try:
@@ -1415,14 +1478,9 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner
             print(f"HANDOVER_ABORTED lane={name_clean} file={handover_file!r} (missing/aborted/outside state dir)",
                   file=sys.stderr)
             return 5
-    for role_name, fname in ROLE_ID_FILES.items():
-        if _id_text(STATE_DIR / fname) == cid_clean:
+    for role_name, role_cid in _all_bound_role_cids().items():
+        if role_cid == cid_clean:
             print(f"LANE_REFUSED {cid_clean} is registered as {role_name}; a lane needs its own conversation",
-                  file=sys.stderr)
-            return 5
-    for mgr_name, mgr_cid in _manager_id_map().items():
-        if mgr_cid == cid_clean:
-            print(f"LANE_REFUSED {cid_clean} is registered as manager {mgr_name}; a lane needs its own conversation",
                   file=sys.stderr)
             return 5
     if runtime_clean == "antigravity":
@@ -2388,7 +2446,7 @@ def main() -> int:
     p.add_argument("--notify", action="store_true", help="配合 --resolve-review 在结单后立即投递 review_outbox 回执信")
     p.add_argument("--flush-review-outbox", action="store_true", help="幂等补发 review_outbox.json 中已裁未通知的审稿回执")
     p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
-    p.add_argument("--bind-role", default="", help="登记任意运行时的 auditor|controller|monitor 对话（配合 --cid，--runtime 默认 antigravity；已有别人时须 --replace 原 ID）")
+    p.add_argument("--bind-role", default="", help="登记任意运行时的 auditor|controller|monitor|upgrade|idea-manager|im-<slug>|idea-manager-<tag> 对话（配合 --cid，已有别人时须 --replace 原 ID）")
     p.add_argument("--replace", default="", help="配合 --bind-role / --enroll-lane：确认原对话已停后接替它的 ID")
     p.add_argument("--handover-file", default="", help="配合 --bind-role / --enroll-lane：锁内校验该交接单仍有效（未被 --abort-handover 撤销），防超时迟到接管")
     p.add_argument("--abort-handover", default="", help="与 --bind-role / --enroll-lane 同锁：若仍归 --cid 所有则原子撤销交接单为 .aborted（返回 0），已被接管返回 5")

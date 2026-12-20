@@ -19,8 +19,8 @@
 
 ## 首轮
 
-1. 把本对话 ID 无 BOM 写入 `Q\pipeline_optimizer_id.txt`：
-   `[IO.File]::WriteAllText('C:\Users\33539\Desktop\auto\offline-queue\pipeline_optimizer_id.txt', $env:ANTIGRAVITY_CONVERSATION_ID)`
+1. 同锁登记本对话为 `upgrade`（原子写入无 BOM `Q\pipeline_optimizer_id.txt`；接班时加 `--replace <旧CID> --handover-file <唯一交接单路径>`）：
+   `$env:AUTO_RESEARCH_MODE='explore'; python -X utf8 C:\Users\33539\Desktop\auto\offline-queue\wait_job_done.py --bind-role upgrade --cid $env:ANTIGRAVITY_CONVERSATION_ID`
 2. 并行执行：
    - `git -c http.sslBackend=openssl fetch origin; git log --oneline -3 origin/main`
    - `python -X utf8 Q\wait_job_done.py --full-patrol --compact`
