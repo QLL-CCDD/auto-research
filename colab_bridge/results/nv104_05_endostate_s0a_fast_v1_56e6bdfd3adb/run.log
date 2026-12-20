@@ -1,0 +1,27 @@
+[NV104-05] substage=0a-fast device=cuda (NVIDIA L4) fp32_strict=True steps=1500
+[NV104-05] PASS unit_tests: {'chunkwise_fwd_max_err': 7.152557373046875e-07, 'chunkwise_state_max_err': 8.344650268554688e-07, 'chunkwise_bwd_max_err': 2.9459595680236816e-05, 'l_endo_normalized_sanity': 1.9361, 'synthetic_6hop_naive_abs_cos': 0.2549, 'synthetic_6hop_endo_cos': 1.0}
+[NV104-05] PASS REAL t=0 & overlap={'probe_unique_seqs': 7680, 'holdout_unique_seqs': 19200, 'probe_holdout_seq_overlap': 0, 'probe_holdout_graph_overlap': 0} | anti-shortcut={'test_h8': {'last_edge_val_acc': 0.0938, 'first_edge_val_acc': 0.0781, 'best_fixed_edge_pos_acc': 0.0977, 'copy_start_acc': 0.0, 'one_hop_only_acc': 0.0, 'reverse_2hop_hit_acc': 0.0547}, 'test_h12': {'last_edge_val_acc': 0.0742, 'first_edge_val_acc': 0.0977, 'best_fixed_edge_pos_acc': 0.0977, 'copy_start_acc': 0.0, 'one_hop_only_acc': 0.0, 'reverse_2hop_hit_acc': 0.0}, 'test_rev_h8': {'last_edge_val_acc': 0.0039, 'first_edge_val_acc': 0.2109, 'best_fixed_edge_pos_acc': 0.2109, 'copy_start_acc': 0.0, 'one_hop_only_acc': 0.0, 'reverse_2hop_hit_acc': 0.0664}, 'test_sink_h6': {'last_edge_val_acc': 0.0859, 'first_edge_val_acc': 0.0781, 'best_fixed_edge_pos_acc': 0.1055, 'copy_start_acc': 0.0, 'one_hop_only_acc': 0.0, 'reverse_2hop_hit_acc': 0.0, 'longest_chain_no_query_acc': 0.5}}
+
+[NV104-05][Stage-0a-fast] === seed=0 (Protocol A: random functional graph H in {2,4,6,8}) ===
+      [100-step timing] oracle_gdn_L10 lr=0.0015: 162.39 ms/step -> est 243.6s for 1500 steps
+    oracle_gdn_L10               | P=1374k MACs= 71.0M ms64=41.17 | H2= 10.5% H4= 10.5% | H6= 10.5% H8=  8.2% (Deep=  9.4%, RevDeep=  6.4%)
+      [100-step timing] std_gdn_L4 lr=0.0015: 67.38 ms/step -> est 101.1s for 1500 steps
+    std_gdn_L4                   | P= 566k MACs= 28.4M ms64=17.11 | H2= 11.7% H4= 14.1% | H6=  8.6% H8=  9.8% (Deep=  9.2%, RevDeep=  6.8%)
+  [QUERY-FREE S_ctx Edge Top-1 Diag on std_gdn_L4] final={'sctx_write_key_top1_best_head': 0.1328, 'sctx_write_key_top1_all_heads': 0.1283, 'sctx_indep_query_top1_best_head': 0.096, 'sctx_indep_query_top1_all_heads': 0.0904, 'sctx_cos_Sk_v_edges_only': 0.8064, 'sctx_same_entity_qv_abs_cos': 0.1795} | best_k=0.5703 best_q=0.1094
+      [100-step timing] std_deltaproduct_L4 lr=0.0015: 99.33 ms/step -> est 149.0s for 1500 steps
+    std_deltaproduct_L4          | P= 705k MACs= 37.8M ms64=24.75 | H2= 12.9% H4= 12.1% | H6= 12.1% H8=  6.2% (Deep=  9.2%, RevDeep=  7.8%)
+      [100-step timing] deep_gdn_L8_param_matched lr=0.0015: 128.9 ms/step -> est 193.4s for 1500 steps
+    deep_gdn_L8_param_matched    | P= 582k MACs= 29.7M ms64=33.12 | H2= 12.5% H4= 12.5% | H6= 11.7% H8=  8.2% (Deep= 10.0%, RevDeep=  6.4%)
+      [100-step timing] deep_dp_L8_param_matched lr=0.0015: 191.62 ms/step -> est 287.4s for 1500 steps
+    deep_dp_L8_param_matched     | P= 556k MACs= 30.2M ms64=50.49 | H2= 10.5% H4= 12.9% | H6= 11.3% H8=  7.4% (Deep=  9.4%, RevDeep=  9.4%)
+
+[NV104-05][Stage-0a-fast] === seed=1 (Protocol A: random functional graph H in {2,4,6,8}) ===
+    oracle_gdn_L10               | P=1374k MACs= 71.0M ms64=42.90 | H2=  8.6% H4= 10.9% | H6=  7.0% H8=  8.6% (Deep=  7.8%, RevDeep=  7.0%)
+    std_gdn_L4                   | P= 566k MACs= 28.4M ms64=16.92 | H2= 10.9% H4= 12.5% | H6=  9.0% H8=  7.0% (Deep=  8.0%, RevDeep=  6.1%)
+  [QUERY-FREE S_ctx Edge Top-1 Diag on std_gdn_L4] final={'sctx_write_key_top1_best_head': 0.1451, 'sctx_write_key_top1_all_heads': 0.1339, 'sctx_indep_query_top1_best_head': 0.1083, 'sctx_indep_query_top1_all_heads': 0.0915, 'sctx_cos_Sk_v_edges_only': 0.8104, 'sctx_same_entity_qv_abs_cos': 0.1265} | best_k=0.5647 best_q=0.1083
+    std_deltaproduct_L4          | P= 705k MACs= 37.8M ms64=25.44 | H2=  9.0% H4= 10.5% | H6= 12.1% H8=  9.0% (Deep= 10.5%, RevDeep=  6.6%)
+    deep_gdn_L8_param_matched    | P= 582k MACs= 29.7M ms64=33.84 | H2=  9.8% H4=  9.4% | H6=  8.2% H8=  8.6% (Deep=  8.4%, RevDeep=  6.2%)
+    deep_dp_L8_param_matched     | P= 556k MACs= 30.2M ms64=51.11 | H2= 11.3% H4=  9.8% | H6=  7.4% H8=  8.2% (Deep=  7.8%, RevDeep=  7.0%)
+
+[NV104-05] STRICT ALL-AND Gate-0a-fast: PASS=False | {'all_and_gate0a_passed': False, 'checks': {'c1_oracle_gdn_L10_deep_ge_80': False, 'c2_l4_steelmen_id_short_ge_80': False, 'c3_frontier_headroom_ge_15pp_both_seeds': False, 'c4_sctx_real_edge_top1_ge_70': False, 'c5_tier1_harness_gate0_passed': False}, 'oracle_gdn_L10_deep': 0.0859, 'best_frontier_baseline': 'std_deltaproduct_L4', 'best_frontier_deep': 0.0987, 'headroom_vs_best_frontier_pp': -1.28, 'sctx_best_layer_write_key_top1': 0.5675, 'sctx_final_layer_write_key_top1': 0.1311, 'sctx_final_layer_indep_query_top1': 0.091}
+[NV104-05] Saved results cleanly to /home/dk/.stillfail/remote/sessions/51fe9f21e3c956df1a94620791c075c51a9a6e0ce7fce23fc85fefaea87535d1/work/auto-research-6e5b34-s6/colab_bridge/results/nv104_05_endostate_s0a_fast_v1_56e6bdfd3adb/stage0a_fast_v1.json
