@@ -52,6 +52,7 @@ def probe_host(item: tuple[str, str, str], reg: dict[str, str]) -> dict:
                 host,
                 "nvidia-smi --query-gpu=index,name,memory.used,memory.total,utilization.gpu,temperature.gpu --format=csv,noheader,nounits",
             ],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=9,
         )
         if r.returncode != 0 or not r.stdout.strip():

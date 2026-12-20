@@ -97,6 +97,10 @@ def _ordered_jumps() -> list[tuple[str, str]]:
     return list(JUMPS)
 
 
+class _L40SRemoteExitError(RuntimeError):
+    """Remote command executed on l40s-1 and exited non-zero; do not silently mask via jump retries."""
+
+
 def _exec_l40s_direct(b64_cmd: str, timeout: int = 25) -> str:
     import paramiko  # lazy import so jump fallback works when paramiko is absent
 
@@ -153,11 +157,15 @@ def _exec_l40s_direct(b64_cmd: str, timeout: int = 25) -> str:
                 if not chunk:
                     break
                 err_chunks.append(chunk)
-            chan.recv_exit_status()
+            rc = chan.recv_exit_status()
             out = b"".join(out_chunks).decode("utf-8", errors="replace")
-            if not out.strip() and err_chunks:
-                err_txt = b"".join(err_chunks).decode("utf-8", errors="replace").strip()
-                raise RuntimeError(err_txt[:160] or "empty stdout")
+            err_txt = b"".join(err_chunks).decode("utf-8", errors="replace").strip()
+            if rc < 0:
+                raise RuntimeError("direct SSH connection dropped before exit status")
+            if rc != 0:
+                raise _L40SRemoteExitError(f"direct remote rc={rc}: {(err_txt or out.strip())[:160]}")
+            if not out.strip() and err_txt:
+                raise RuntimeError(err_txt[:160])
             return out
         finally:
             try:
@@ -194,6 +202,8 @@ def _exec_l40s(cmd: str, timeout: int = 25) -> str:
             if direct_out.strip() and not has_inner_err:
                 return direct_out
             errors.append(f"[direct] {(direct_out.strip() if has_inner_err else 'empty output')[:140]}")
+        except _L40SRemoteExitError:
+            raise
         except Exception as exc:
             errors.append(f"[direct] {type(exc).__name__}: {str(exc)[:140]}")
 
@@ -253,6 +263,7 @@ else:
                     "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
                     jhost, f"{jpy} -",
                 ],
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 input=remote_py,
                 capture_output=True,
                 text=True,
@@ -416,8 +427,8 @@ def l40s_live_counts() -> dict | None:
     ones were cut off there, and back-to-back callers all saw the same stale snapshot."""
     probe = (f'out=$({L40S_STATUS_CMD}); printf "%s\\n" "$out"; '
              'pid=$(printf "%s\\n" "$out" | sed -n "s/^Daemon PID: \\([0-9][0-9]*\\).*/\\1/p" | head -n 1); '
-             '[ -n "$pid" ] && tr "\\0" " " < "/proc/$pid/cmdline" 2>/dev/null | grep -q "gpu_queue_runner.* daemon" '
-             '&& echo L40S_DAEMON_ALIVE')
+             '{ [ -n "$pid" ] && tr "\\0" " " < "/proc/$pid/cmdline" 2>/dev/null | grep -q "gpu_queue_runner.* daemon" '
+             '&& echo L40S_DAEMON_ALIVE; } || true')
     try:
         raw = _exec_l40s(probe)
     except Exception:
@@ -522,6 +533,8 @@ def wait_l40s_job(target: str, interval_s: int, max_wait_s: int) -> int:
                         f"L40S_JOB_FINISHED job={latest['job_id']} priority={latest['priority']} "
                         f"state={latest['state']} elapsed={latest['elapsed']}"
                     )
+                    if latest["state"] in ("failed", "cancelled", "killed", "error"):
+                        return 4
                     return 0
             elif len(jobs) >= 3 and not ever_seen:
                 miss_streak += 1
@@ -557,6 +570,7 @@ def wait_ssh_job(host: str, pid: int | None, remote_json: str | None, remote_log
                     "-o", "ServerAliveInterval=4", "-o", "ServerAliveCountMax=1",
                     host, probe_cmd,
                 ],
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=12,
             )
             if r.returncode == 0:
@@ -568,6 +582,7 @@ def wait_ssh_job(host: str, pid: int | None, remote_json: str | None, remote_log
                     if remote_log:
                         tr = subprocess.run(
                             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, f"tail -n 15 {remote_log} 2>/dev/null"],
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
                         )
                         tail_txt = tr.stdout.strip()

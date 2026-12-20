@@ -33,6 +33,23 @@ def _load_l40s_pw() -> str:
     raise RuntimeError("Missing L40S password: set L40S_SSH_PASSWORD or create offline-queue/.l40s_secret")
 
 
+class CommandDispatchedError(RuntimeError):
+    """Remote command was already sent; outcome/receipt is unknown so callers must NOT blindly re-dispatch."""
+
+
+class RemoteCommandError(RuntimeError):
+    """Remote command ran to completion and exited with a non-zero return code."""
+
+    def __init__(self, returncode: int, stdout: str = "", stderr: str = "", message: str = ""):
+        self.returncode = int(returncode)
+        self.stdout = stdout
+        self.stderr = stderr
+        detail = message or f"remote command exited with rc={self.returncode}"
+        if stderr.strip():
+            detail += f": {stderr.strip()[:200]}"
+        super().__init__(detail)
+
+
 def _direct_disabled() -> bool:
     return os.environ.get("L40S_FORCE_JUMP", "").strip().lower() in ("1", "true", "yes")
 
@@ -58,13 +75,16 @@ def _connect_direct(timeout: int = 15):
 
 
 def _exec_channel_output(cli, shell_cmd: str, timeout: int) -> tuple[str, str, int]:
+    # Pre-dispatch phase: transport/session errors here are safe for fallback.
     transport = cli.get_transport()
     if transport is None or not transport.is_active():
         raise RuntimeError("SSH transport inactive")
     chan = transport.open_session(timeout=max(5, min(20, int(timeout))))
+    dispatched = False
     try:
         chan.settimeout(float(timeout))
         chan.exec_command(shell_cmd)
+        dispatched = True
         out_chunks: list[bytes] = []
         err_chunks: list[bytes] = []
         deadline = time.monotonic() + max(1.0, float(timeout))
@@ -83,7 +103,7 @@ def _exec_channel_output(cli, shell_cmd: str, timeout: int) -> tuple[str, str, i
             if chan.exit_status_ready() and not chan.recv_ready() and not chan.recv_stderr_ready():
                 break
             if time.monotonic() >= deadline:
-                raise TimeoutError(f"direct SSH command timed out after {timeout}s")
+                raise CommandDispatchedError(f"direct SSH command timed out after {timeout}s (outcome unknown)")
             if not got_data:
                 time.sleep(0.05)
         while chan.recv_ready():
@@ -97,11 +117,21 @@ def _exec_channel_output(cli, shell_cmd: str, timeout: int) -> tuple[str, str, i
                 break
             err_chunks.append(chunk)
         rc = chan.recv_exit_status()
+        if rc < 0:
+            raise CommandDispatchedError("direct SSH connection lost before exit status was received")
         return (
             b"".join(out_chunks).decode("utf-8", errors="replace"),
             b"".join(err_chunks).decode("utf-8", errors="replace"),
             rc,
         )
+    except CommandDispatchedError:
+        raise
+    except Exception as exc:
+        if dispatched:
+            raise CommandDispatchedError(
+                f"direct SSH transport failed after command dispatch: {type(exc).__name__}: {str(exc)[:160]}"
+            ) from exc
+        raise
     finally:
         try:
             chan.close()
@@ -109,12 +139,14 @@ def _exec_channel_output(cli, shell_cmd: str, timeout: int) -> tuple[str, str, i
             pass
 
 
-def _run_remote_direct(b64_cmd: str, timeout: int = 90) -> str:
+def _run_remote_direct(b64_cmd: str, timeout: int = 90, check: bool = True) -> str:
     cli = _connect_direct(timeout=min(20, timeout))
     try:
-        out, err, _rc = _exec_channel_output(cli, f"echo {b64_cmd} | base64 -d | bash -l", timeout=timeout)
+        out, err, rc = _exec_channel_output(cli, f"echo {b64_cmd} | base64 -d | bash -l", timeout=timeout)
         if err.strip():
             sys.stderr.write(err)
+        if check and rc != 0:
+            raise RemoteCommandError(rc, out, err)
         return out
     finally:
         try:
@@ -123,15 +155,28 @@ def _run_remote_direct(b64_cmd: str, timeout: int = 90) -> str:
             pass
 
 
-def _run_remote_once(b64_cmd: str, timeout: int = 90) -> str:
+def _run_remote_once(
+    b64_cmd: str,
+    timeout: int = 90,
+    check: bool = True,
+    allow_fallback_after_dispatch: bool = False,
+) -> str:
     errors: list[str] = []
     if not _direct_disabled():
         try:
-            return _run_remote_direct(b64_cmd, timeout=timeout)
+            return _run_remote_direct(b64_cmd, timeout=timeout, check=check)
+        except RemoteCommandError:
+            raise
+        except CommandDispatchedError as exc:
+            if not allow_fallback_after_dispatch:
+                raise
+            errors.append(f"[direct] {type(exc).__name__}: {str(exc)[:160]}")
         except Exception as exc:
             errors.append(f"[direct] {type(exc).__name__}: {str(exc)[:160]}")
 
     pw = _load_l40s_pw()
+    exit_tag = "__L40S_EXIT_CODE__="
+    timeout_tag = "__L40S_DISPATCHED_TIMEOUT__"
     remote_py = f"""
 import os, pty, select, time, sys
 
@@ -145,11 +190,12 @@ if pid == 0:
         "-o", "ConnectTimeout=15",
         "-o", "ServerAliveInterval=15",
         f"{USER}@{HOST}",
-        "echo {b64_cmd} | base64 -d | bash -l",
+        "echo {b64_cmd} | base64 -d | bash -l; printf '\\n{exit_tag}%d\\n' $?",
     ])
 else:
     buf = b""
     sent = False
+    timed_out = False
     t0 = time.time()
     while time.time() - t0 < {timeout}:
         r, _, _ = select.select([fd], [], [], 0.3)
@@ -168,6 +214,8 @@ else:
             wpid, _ = os.waitpid(pid, os.WNOHANG)
             if wpid != 0:
                 break
+    else:
+        timed_out = True
     try:
         os.waitpid(pid, 0)
     except ChildProcessError:
@@ -178,6 +226,8 @@ else:
         nl = out.find("\\n", idx)
         if nl != -1:
             out = out[nl + 1:]
+    if timed_out and sent:
+        out += "\\n{timeout_tag}\\n"
     sys.stdout.write(out)
 """
     jumps = [
@@ -194,6 +244,7 @@ else:
                     jhost,
                     f"{jpy} -",
                 ],
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 input=remote_py,
                 capture_output=True,
                 text=True,
@@ -204,27 +255,66 @@ else:
             if proc.returncode == 0:
                 if proc.stderr.strip():
                     sys.stderr.write(proc.stderr)
-                return proc.stdout
+                out = proc.stdout
+                if timeout_tag in out:
+                    if not allow_fallback_after_dispatch:
+                        raise CommandDispatchedError(f"[{jhost}] remote command timed out after dispatch (outcome unknown)")
+                    errors.append(f"[{jhost}] dispatched timeout")
+                    continue
+                rc_val: int | None = None
+                lines = out.splitlines(keepends=True)
+                for idx in range(len(lines) - 1, -1, -1):
+                    s = lines[idx].strip()
+                    if s.startswith(exit_tag):
+                        raw_rc = s[len(exit_tag):].strip()
+                        if raw_rc.lstrip("-").isdigit():
+                            rc_val = int(raw_rc)
+                            del lines[idx]
+                            break
+                clean_out = "".join(lines)
+                if rc_val is not None:
+                    if check and rc_val != 0:
+                        raise RemoteCommandError(rc_val, clean_out, proc.stderr)
+                    return clean_out
+                errors.append(f"[{jhost}] missing remote exit marker: {clean_out.strip()[:140]}")
+                continue
             errors.append(f"[{jhost} rc={proc.returncode}] {proc.stderr.strip()[:160]}")
+        except (RemoteCommandError, CommandDispatchedError):
+            raise
         except Exception as exc:
             errors.append(f"[{jhost}] {type(exc).__name__}: {str(exc)[:160]}")
     raise RuntimeError(f"L40S exec failed: {'; '.join(errors)}")
 
 
-def run_remote(cmd: str, timeout: int = 90) -> str:
+def run_remote(
+    cmd: str,
+    timeout: int = 90,
+    check: bool = True,
+    allow_fallback_after_dispatch: bool = False,
+) -> str:
     b64_cmd = base64.b64encode(cmd.encode("utf-8")).decode("ascii")
     if len(b64_cmd) <= 50000:
-        return _run_remote_once(b64_cmd, timeout=timeout)
+        return _run_remote_once(
+            b64_cmd,
+            timeout=timeout,
+            check=check,
+            allow_fallback_after_dispatch=allow_fallback_after_dispatch,
+        )
     # Chunk large payloads cleanly via /tmp file to stay well below MAX_ARG_STRLEN
     tmp_id = f"/tmp/_l40s_{abs(hash(b64_cmd)) % 1000000}.b64"
-    _run_remote_once(base64.b64encode(f"rm -f {tmp_id}".encode()).decode("ascii"), timeout=30)
+    _run_remote_once(base64.b64encode(f"rm -f {tmp_id}".encode()).decode("ascii"), timeout=30, check=True)
     chunk_size = 40000
     for i in range(0, len(b64_cmd), chunk_size):
         chunk = b64_cmd[i : i + chunk_size]
         step = f"printf '%s' '{chunk}' >> {tmp_id}"
-        _run_remote_once(base64.b64encode(step.encode()).decode("ascii"), timeout=30)
+        _run_remote_once(base64.b64encode(step.encode()).decode("ascii"), timeout=30, check=True)
     exec_step = f"base64 -d {tmp_id} | bash -l; rc=$?; rm -f {tmp_id}; exit $rc"
-    return _run_remote_once(base64.b64encode(exec_step.encode()).decode("ascii"), timeout=timeout)
+    return _run_remote_once(
+        base64.b64encode(exec_step.encode()).decode("ascii"),
+        timeout=timeout,
+        check=check,
+        allow_fallback_after_dispatch=allow_fallback_after_dispatch,
+    )
 
 
 def _upload_file_direct(local_path: Path, remote_path: str, timeout: int = 90) -> str:
@@ -277,10 +367,12 @@ def upload_file(local_path: Path, remote_path: str) -> str:
             pass
     raw = local_path.read_bytes()
     b64 = base64.b64encode(raw).decode("ascii")
-    # Write via base64 chunks cleanly over SSH
+    # Write via base64 chunks cleanly over SSH (check=True ensures silent drops raise)
     parent = str(Path(remote_path).parent).replace("\\", "/")
-    cmd = f"mkdir -p {parent} && cat <<'__B64_EOF__' | base64 -d > {remote_path}\n{b64}\n__B64_EOF__\nls -lh {remote_path}"
-    return run_remote(cmd, timeout=90)
+    q_parent = shlex.quote(parent)
+    q_remote = shlex.quote(remote_path)
+    cmd = f"mkdir -p {q_parent} && cat <<'__B64_EOF__' | base64 -d > {q_remote}\n{b64}\n__B64_EOF__\nls -lh {q_remote}"
+    return run_remote(cmd, timeout=90, check=True)
 
 
 def _download_file_direct(remote_path: str, local_path: Path, timeout: int = 120) -> str:
@@ -326,7 +418,17 @@ def download_file(remote_path: str, local_path: Path) -> str:
             pass
     marker = "__B64_DL_BEGIN__"
     end_marker = "__B64_DL_END__"
-    out = run_remote(f"printf '{marker}\\n' && base64 -w0 {remote_path} && printf '\\n{end_marker}\\n'", timeout=120)
+    enoent_marker = "__B64_DL_ENOENT__"
+    q_remote = shlex.quote(remote_path)
+    out = run_remote(
+        f"if [ ! -e {q_remote} ]; then printf '{enoent_marker}\\n'; exit 0; fi; "
+        f"printf '{marker}\\n' && base64 -w0 {q_remote} && printf '\\n{end_marker}\\n'",
+        timeout=120,
+        check=True,
+        allow_fallback_after_dispatch=True,
+    )
+    if enoent_marker in out:
+        raise FileNotFoundError(f"Remote file not found on l40s-1: {remote_path}")
     if marker not in out or end_marker not in out:
         raise RuntimeError(f"Failed to download {remote_path}: {out[:400]}")
     b64_payload = out.split(marker, 1)[1].split(end_marker, 1)[0].strip()
@@ -351,15 +453,20 @@ def main() -> None:
     p_dl.add_argument("remote")
     p_dl.add_argument("local")
     args = ap.parse_args()
-    import os
     if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
         ap.error("remote operations require AUTO_RESEARCH_MODE=explore")
-    if args.act == "exec":
-        print(run_remote(args.cmd, timeout=args.timeout))
-    elif args.act == "upload":
-        print(upload_file(Path(args.local), args.remote))
-    elif args.act == "download":
-        print(download_file(args.remote, Path(args.local)))
+    try:
+        if args.act == "exec":
+            print(run_remote(args.cmd, timeout=args.timeout))
+        elif args.act == "upload":
+            print(upload_file(Path(args.local), args.remote))
+        elif args.act == "download":
+            print(download_file(args.remote, Path(args.local)))
+    except RemoteCommandError as exc:
+        if exc.stdout:
+            sys.stdout.write(exc.stdout)
+        print(f"L40S_REMOTE_ERROR: {exc}", file=sys.stderr)
+        sys.exit(exc.returncode or 1)
 
 
 if __name__ == "__main__":

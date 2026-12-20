@@ -380,6 +380,75 @@ class Bridge(unittest.TestCase):
             self.assertIn("[4090-C", msg)
             self.assertIn("ConnectTimeout=20", w_jump.call_args_list[0].args[0])
 
+    def test_l40s_no_jump_fallback_after_dispatch_and_nonzero_exit(self):
+        # 1) Post-dispatch receipt loss MUST NOT fall back to jump hosts (prevents double queue add)
+        with (patch.object(l40s_exec, "_run_remote_direct",
+                           side_effect=l40s_exec.CommandDispatchedError("lost receipt")),
+              patch.object(l40s_exec.subprocess, "run") as jump_run):
+            with self.assertRaises(l40s_exec.CommandDispatchedError):
+                l40s_exec.run_remote("gpu_queue_runner.py add ...")
+            jump_run.assert_not_called()
+
+        # 2) Direct non-zero remote exit code raises RemoteCommandError and MUST NOT fall back to jump
+        with (patch.object(l40s_exec, "_run_remote_direct",
+                           side_effect=l40s_exec.RemoteCommandError(7, "out", "boom")),
+              patch.object(l40s_exec.subprocess, "run") as jump_run):
+            with self.assertRaises(l40s_exec.RemoteCommandError) as ctx:
+                l40s_exec.run_remote("false")
+            self.assertEqual(ctx.exception.returncode, 7)
+            jump_run.assert_not_called()
+
+        # 3) Jump fallback preserves remote non-zero exit code via marker and stops without trying next jump
+        rc_proc = NS(returncode=0, stdout="partial\n__L40S_EXIT_CODE__=3\n", stderr="err")
+        with (patch.object(l40s_exec, "_load_l40s_pw", return_value="pw"),
+              patch.object(l40s_exec, "_run_remote_direct", side_effect=OSError("connect refused")),
+              patch.object(l40s_exec.subprocess, "run", return_value=rc_proc) as jump_run):
+            with self.assertRaises(l40s_exec.RemoteCommandError) as ctx:
+                l40s_exec.run_remote("false")
+            self.assertEqual(ctx.exception.returncode, 3)
+            self.assertEqual(jump_run.call_count, 1)
+
+        # 4) wait_job_done._exec_l40s does not mask remote non-zero exit via jump retries
+        with (patch.object(watcher, "_exec_l40s_direct",
+                           side_effect=watcher._L40SRemoteExitError("direct remote rc=2")),
+              patch.object(watcher.subprocess, "run") as w_jump):
+            with self.assertRaises(watcher._L40SRemoteExitError):
+                watcher._exec_l40s("status")
+            w_jump.assert_not_called()
+
+    def test_l40s_terminal_failed_without_done_releases_pending(self):
+        # wait_l40s_job distinguishes terminal state=failed (rc=4) from done (rc=0)
+        with patch.object(watcher, "get_l40s_status", return_value={
+            "jobs": [{"job_id": "p1011_x", "priority": "P1011", "state": "failed", "elapsed": "0.5s"}]
+        }):
+            self.assertEqual(watcher.wait_l40s_job("p1011_x", 30, 60), 4)
+        with patch.object(watcher, "get_l40s_status", return_value={
+            "jobs": [{"job_id": "p1011_x", "priority": "P1011", "state": "done", "elapsed": "12s"}]
+        }):
+            self.assertEqual(watcher.wait_l40s_job("p1011_x", 30, 60), 0)
+
+        # _harvest: wait_l40s_job=4 + missing .done (FileNotFoundError) -> terminal failure, unlink .pending
+        pending = self.output.with_name(self.output.name + ".pending")
+        state = {"node": "l40s-1", "rdir": "/workspace/auto_queue/jobs/abc", "attempt": "abc", "pid": None, "job": "p1011_x"}
+        pending.write_text(json.dumps(state), encoding="utf-8")
+        args = NS(task="t1", interval=30, max_wait=60, require_key=[], summarizer=None)
+        with (patch.object(watcher, "wait_l40s_job", return_value=4),
+              patch.object(l40s_exec, "download_file", side_effect=FileNotFoundError("no .done")),
+              patch.object(runner, "_gpu_manager_call", return_value=(True, "", "")) as gm):
+            with self.assertRaisesRegex(RuntimeError, "terminally failed before writing .done"):
+                runner._harvest(args, state, pending, "/workspace/auto_queue/jobs/abc/out.json", self.output)
+            self.assertFalse(pending.exists())
+            gm.assert_called_once()
+            self.assertIn("failed", gm.call_args.args[0])
+
+        # Contrast: wait_l40s_job=3 (still running) keeps .pending untouched
+        pending.write_text(json.dumps(state), encoding="utf-8")
+        with (patch.object(watcher, "wait_l40s_job", return_value=3),
+              patch.object(runner, "_gpu_manager_call", return_value=(True, "", "")) as gm):
+            self.assertEqual(runner._harvest(args, state, pending, "/workspace/auto_queue/jobs/abc/out.json", self.output), 3)
+            self.assertTrue(pending.exists())
+            gm.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
