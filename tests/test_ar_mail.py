@@ -844,6 +844,30 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-good-b222")
             self.assertEqual(queue.abort_handover(str(hf_df), "cid-good-b222", role="monitor"), 0)
 
+            # 18) Double fault: metadata replace fails AND rollback replace is blocked by file lock ->
+            #     rb_tmp recovery backup MUST be preserved byte-for-byte (not deleted by cleanup!)
+            hf_dbl = self.q / "handover-monitor-2026-12-20-good2222-cafe1234.md"
+            hf_dbl.write_text("# double fault test", encoding="utf-8")
+            orig_bytes = (self.q / "repo_manager_id.txt").read_bytes()
+            def _fail_bfile_and_rb_replace(src, dst):
+                src_name = Path(src).name
+                dst_name = Path(dst).name
+                if dst_name == "role_bindings.json":
+                    raise OSError(28, "simulated bfile replace failure")
+                if src_name.endswith(".rb.tmp"):
+                    raise PermissionError("simulated lock blocking rollback replace")
+                return orig_os_replace(src, dst)
+            with patch.object(queue.os, "replace", side_effect=_fail_bfile_and_rb_replace):
+                self.assertEqual(
+                    queue.bind_role("monitor", "cid-dbl-new99", replace="cid-good-b222", handover_file=str(hf_dbl)),
+                    4,
+                )
+            rb_backups = list(self.q.glob("repo_manager_id.txt.*.rb.tmp"))
+            self.assertEqual(len(rb_backups), 1, f"expected preserved rollback backup, got {rb_backups}")
+            self.assertEqual(rb_backups[0].read_bytes(), orig_bytes)
+            # Other staged tmp files were cleaned up
+            self.assertEqual(list(self.q.glob("role_bindings.json.*.tmp")), [])
+
 
 if __name__ == "__main__":
     unittest.main()

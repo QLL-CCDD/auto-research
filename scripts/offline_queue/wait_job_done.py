@@ -1357,8 +1357,8 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
         rb_tmp = idf.with_name(f"{idf.name}.{pid}.rb.tmp") if prev_idf_bytes is not None else None
         bfile_tmp = bfile.with_name(f"{bfile.name}.{pid}.tmp")
 
-        def _cleanup_staged() -> None:
-            for st in (idf_tmp, rb_tmp, bfile_tmp):
+        def _cleanup_staged(keep_rb: bool = False) -> None:
+            for st in (idf_tmp, None if keep_rb else rb_tmp, bfile_tmp):
                 if st is not None:
                     try:
                         st.unlink(missing_ok=True)
@@ -1399,14 +1399,14 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
             return 4
         try:
             if _id_text(idf) != cid:
-                _rollback_idf()
-                _cleanup_staged()
+                rb_ok = _rollback_idf()
+                _cleanup_staged(keep_rb=not rb_ok)
                 print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} file={idf.name}", file=sys.stderr)
                 return 4
             os.replace(bfile_tmp, bfile)
         except (OSError, UnicodeError) as exc:
-            _rollback_idf()
-            _cleanup_staged()
+            rb_ok = _rollback_idf()
+            _cleanup_staged(keep_rb=not rb_ok)
             print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} err={exc}", file=sys.stderr)
             return 4
         if rb_tmp is not None:
