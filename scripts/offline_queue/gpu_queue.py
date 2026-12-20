@@ -916,10 +916,12 @@ def cmd_run(a) -> int:
             argv.extend(["--l40s-resource", "exclusive"])
         elif t.get("share_ok") and "--share-ok" not in argv:
             argv.append("--share-ok")
-    with open(logs / f"{t['id']}.log", "ab") as log:
+    log_path = logs / f"{t['id']}.log"
+    with open(log_path, "ab") as log:
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} attempt {t['attempts']} node={t['node']}\n".encode())
         log.write((shlex.join(argv) + "\n").encode("utf-8", "replace"))
         log.flush()
+        log_start = log.tell()
         p = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                              env=_explore_env(), cwd=str(REPO_ROOT))
         while True:
@@ -933,6 +935,16 @@ def cmd_run(a) -> int:
     pend_file = lj.with_name(lj.name + ".pending") if lj else None
     still_remote = bool(pend_file and pend_file.exists())
     remote_attempt = _pending_attempt(pend_file) if still_remote else ""
+    confirmed_remote_failed = False
+    if rc == 1 and not still_remote:
+        try:
+            with open(log_path, "rb") as rf:
+                rf.seek(log_start)
+                attempt_out = rf.read().decode("utf-8", "replace")
+            marker = f"REMOTE_JOB_FAILED node={t['node']} dir="
+            confirmed_remote_failed = any(ln.startswith(marker) for ln in attempt_out.splitlines())
+        except OSError:
+            confirmed_remote_failed = False
     t_end = _now()
 
     def fn(d):
@@ -969,10 +981,16 @@ def cmd_run(a) -> int:
             x.update(status="pending", node_pref=x["node"], resume_attempt=remote_attempt, runner_pid=None, started_at=None,
                      note=f"remote still running, auto-resume #{x['attempts'] + 1} on {x['node']}")
         else:
-            if not still_remote:
-                # Confirmed terminal exit where RRE cleaned up .pending: allow future manual fresh retry.
+            had_resume = bool(x.get("resume_attempt"))
+            if not still_remote and confirmed_remote_failed:
+                # Confirmed terminal exit where RRE cleaned up .pending and emitted REMOTE_JOB_FAILED.
                 x.pop("resume_attempt", None)
-            x.update(status="failed", ended_at=t_end, runner_pid=None, reconcile_needed=still_remote,
+                need_recon = False
+            else:
+                # Preserve resume_attempt and require reconciliation whenever reservation remains OR a bound
+                # resume failed without confirmed remote termination (e.g. rc=2 reservation disappeared before lock).
+                need_recon = bool(still_remote or had_resume)
+            x.update(status="failed", ended_at=t_end, runner_pid=None, reconcile_needed=need_recon,
                      note=f"rc={rc}{' (remote reservation kept)' if still_remote else ''}; see log")
         return x
     x = mutate(fn)

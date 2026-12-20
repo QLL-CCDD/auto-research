@@ -342,6 +342,45 @@ class GpuQueueTest(unittest.TestCase):
         self.assertTrue(t_rec["reconcile_needed"])
         res_p.unlink(missing_ok=True)
 
+        # 6) P1-B race 3: precheck passes, then .pending vanishes before RRE locks -> RRE returns rc=2:
+        #    cmd_run MUST keep resume_attempt, mark reconcile_needed=True, and refuse subsequent retry.
+        res_p.write_text(json.dumps(valid_res), encoding="utf-8")
+        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=2,
+                                                     started_at=time.time(), run_token="tok-rre-rc2",
+                                                     resume_attempt=att1, reconcile_needed=False))
+        def fake_rre_lost_res(cmd, **kw):
+            res_p.unlink(missing_ok=True)
+            m = mock.Mock(pid=5555)
+            m.wait.return_value = 2
+            return m
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_rre_lost_res):
+            self.assertEqual(self.q.cmd_run(mock.Mock(id="T0001", token="tok-rre-rc2")), 1)
+        t_lost = self.q.load()["tasks"][0]
+        self.assertEqual(t_lost["status"], "failed")
+        self.assertTrue(t_lost["reconcile_needed"])
+        self.assertEqual(t_lost.get("resume_attempt"), att1)
+        self.assertNotEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
+
+        # 7) Contrast: confirmed terminal failure (RRE unlinks .pending and logs REMOTE_JOB_FAILED, rc=1) clears resume_attempt
+        res_p.write_text(json.dumps(valid_res), encoding="utf-8")
+        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=3,
+                                                     started_at=time.time(), run_token="tok-rre-term",
+                                                     resume_attempt=att1, reconcile_needed=False))
+        def fake_rre_confirmed_fail(cmd, **kw):
+            res_p.unlink(missing_ok=True)
+            kw["stdout"].write(b"REMOTE_JOB_FAILED node=l40s-1 dir=/workspace/runs/x: terminal error\n")
+            kw["stdout"].flush()
+            m = mock.Mock(pid=5556)
+            m.wait.return_value = 1
+            return m
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_rre_confirmed_fail):
+            self.assertEqual(self.q.cmd_run(mock.Mock(id="T0001", token="tok-rre-term")), 1)
+        t_term = self.q.load()["tasks"][0]
+        self.assertEqual(t_term["status"], "failed")
+        self.assertFalse(t_term["reconcile_needed"])
+        self.assertIsNone(t_term.get("resume_attempt"))
+        self.assertEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
+
     def test_l40s_cmd_run_forwards_and_normalizes_resource_flags(self):
         spawned: list[list[str]] = []
         def fake_popen(cmd, **kw):
