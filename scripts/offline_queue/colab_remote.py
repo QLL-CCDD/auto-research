@@ -116,6 +116,7 @@ def _clean_git_env() -> dict[str, str]:
 
 def _plain_git(repo: Path, args: list[str]) -> str:
     proc = subprocess.run(["git", *args], cwd=str(repo), stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                           env=_clean_git_env())
     if proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.decode('utf-8', 'replace').strip()}")
@@ -166,6 +167,7 @@ def _ensure_bridge_dir(top: Path, common: Path) -> Path:
         bridge.parent.mkdir(parents=True, exist_ok=True)
         tmp = Path(tempfile.mkdtemp(prefix="git_bridge.tmp-", dir=str(bridge.parent)))
         subprocess.run(["git", "init", "-q", "--bare", str(tmp)], check=True, capture_output=True, timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                        stdin=subprocess.DEVNULL, env=_clean_git_env())
         try:
             for attempt in range(4):
@@ -225,6 +227,7 @@ def _git(
         env.update(extra_env)
     proc = subprocess.run(
         cmd,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         cwd=str(repo),
         input=input_bytes,
         stdin=subprocess.DEVNULL if input_bytes is None else None,
