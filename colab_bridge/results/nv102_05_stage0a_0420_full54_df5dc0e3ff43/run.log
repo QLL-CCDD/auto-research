@@ -1,0 +1,106 @@
+[data] Downloading SPair-71k atomically from https://cvlab.postech.ac.kr/research/SPair-71k/data/SPair-71k.tar.gz ...
+[data] Verified & saved 227.0 MB in 7.2s
+[data] Safe-extracting /tmp/nv102_05_spair_cache/SPair-71k.tar.gz ...
+/home/dk/.stillfail/remote/sessions/51fe9f21e3c956df1a94620791c075c51a9a6e0ce7fce23fc85fefaea87535d1/work/auto-research-6e5b34-s4/experiments/nv102_05_disjoint_path_mgm/run_stage0a_r9.py:108: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+  tar.extractall(path=dest)
+Downloading: "https://download.pytorch.org/models/resnet50-11ad3fa6.pth" to /root/.cache/torch/hub/checkpoints/resnet50-11ad3fa6.pth
+  0%|          | 0.00/97.8M [00:00<?, ?B/s] 20%|██        | 19.9M/97.8M [00:00<00:00, 208MB/s] 43%|████▎     | 42.1M/97.8M [00:00<00:00, 223MB/s] 66%|██████▌   | 64.4M/97.8M [00:00<00:00, 227MB/s] 88%|████████▊ | 86.1M/97.8M [00:00<00:00, 224MB/s]100%|██████████| 97.8M/97.8M [00:00<00:00, 223MB/s]
+[cache] Built & verified R9 cache: 1770 unique images across 18 cats in 23.16s
+[P0-8 Permutation Invariance] {'passed': True, 'mode': 'exact_edgewise_inverse_permutation', 'max_abs_diff': 3.1209274276022825e-08, 'max_diff_by_key': {'raw_sim': 2.9802322387695312e-08, 'c3': 0.0, 'c4': 0.0, 'r_eff_in_comp': 3.1209274276022825e-08, 'menger_unit': 0.0, 'menger_wt': 2.9802322387695312e-08, 'edp_rm_pair': 0.0}, 'spectral_and_ppm_max_diff': {'matcheig_score': 3.4416913763379853e-15, 'matchfame_score': 0.21330060646968035}, 'n_edges_checked': 263}
+[stage0a-r9] Extracting topology & faithful classic algorithms on 54 strictly disjoint instances...
+
+=== PRIORITY #1: MENGER RESIDUAL VARIATION ===
+{
+  "n_edges": 12206,
+  "positive_rate_pct": 33.36883499918073,
+  "delta_path_nonzero_pct": 93.70801245289202,
+  "delta_path_mean": 2.884892675733246,
+  "delta_path_p90": 5.0,
+  "delta_path_pos_minus_neg": -0.8416590570182212,
+  "delta_bottleneck_nonzero_pct": 3.3426183844011144,
+  "delta_bottleneck_mean": 0.03883336064230706,
+  "delta_bottleneck_p90": 0.0,
+  "delta_bottleneck_pos_minus_neg": -0.015169486636497354
+}
+
+=== P0-3 REALIZABLE REFERENCES ===
+{
+  "mean_init_recall": 37.9,
+  "filter_f1_ceiling": 54.15,
+  "realizable_recovery_ref_f1": 75.84,
+  "obs_graph_reachable_ref_f1": 99.34
+}
+
+=== CRITERION C2 (STRICT MATCHED STRATA + CLUSTER BOOTSTRAP 95% CI) ===
+  Menger: {"feature": "menger_unit", "status": "INCONCLUSIVE", "weighted_diff_pp": null, "ci95_lo_pp": null, "ci95_hi_pp": null, "n_valid_strata": 0}
+  SRLG  : {"feature": "greedy_srlg_lb", "status": "OK", "weighted_diff_pp": 8.006056928675392, "ci95_lo_pp": 4.040894446288795, "ci95_hi_pp": 12.228508549639775, "n_valid_strata": 69, "n_boot_valid": 300}
+
+================ DUAL BOARDS (PRIMARY=Full Recovery; RealizableRecRef=75.84%, ObsReachRef=99.34%, FilterCeil=54.15%, N=54) ================
+  Pairwise_Hungarian       | RecF1=35.45% | FiltF1=34.27% | AUROC=0.5848 | AP=0.4007
+  MatchEIG_Official        | RecF1=35.73% | Native=35.93% | FiltF1=34.86% | AUROC=0.6363 | AP=0.4489
+  MatchFAME_Official       | RecF1=33.49% | Native=33.03% | FiltF1=34.58% | AUROC=0.6603 | AP=0.4880
+  Cycle_Voting_C3C4        | RecF1=35.77% | FiltF1=35.42% | AUROC=0.6616 | AP=0.4762
+  C4_Heuristic             | RecF1=34.23% | FiltF1=35.80% | AUROC=0.6833 | AP=0.5069
+  TwoHop_Affinity_Fusion   | RecF1=34.10% | FiltF1=35.42% | AUROC=0.6880 | AP=0.5070
+  Wilson_RST_NoSelf        | RecF1=33.68% | FiltF1=35.24% | AUROC=0.6685 | AP=0.4917
+  Direct_MaxFlow_MinCut    | RecF1=35.00% | FiltF1=33.80% | AUROC=0.5755 | AP=0.3924
+  Direct_Greedy_SRLG_LB    | RecF1=35.73% | FiltF1=35.22% | AUROC=0.6357 | AP=0.4430
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+/usr/local/lib/python3.13/dist-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet.
+  warnings.warn(
+
+=== 6-ARM NESTED TABULAR ATTRIBUTION (TRUE NESTED CATEGORY 3-FOLD CV; PRIMARY=RecF1) ===
+  GBDT_Base_Local          | RecF1=36.20% | FiltF1=35.12% | AUROC=0.6218 | AP=0.4209 | RecFolds=[28.93, 42.8, 36.87]
+  GBDT_Base_Global         | RecF1=36.72% | FiltF1=36.37% | AUROC=0.7141 | AP=0.5211 | RecFolds=[29.44, 43.17, 37.57]
+  GBDT_Plus_Menger         | RecF1=36.88% | FiltF1=36.23% | AUROC=0.7224 | AP=0.5355 | RecFolds=[29.25, 43.52, 37.88]
+  GBDT_Plus_SRLG           | RecF1=36.72% | FiltF1=35.99% | AUROC=0.7134 | AP=0.5164 | RecFolds=[29.17, 43.17, 37.82]
+  GBDT_Plus_Both           | RecF1=36.91% | FiltF1=36.21% | AUROC=0.7216 | AP=0.5361 | RecFolds=[29.59, 43.34, 37.81]
+  GBDT_Cond_Shuffle        | RecF1=36.79% | FiltF1=36.30% | AUROC=0.7163 | AP=0.5243 | RecFolds=[29.3, 43.3, 37.78]
+  MLP_Base_Global          | RecF1=36.27% | FiltF1=35.28% | AUROC=0.6586 | AP=0.4685 | RecFolds=[28.36, 42.47, 37.99]
+  MLP_Plus_Both            | RecF1=35.35% | FiltF1=35.38% | AUROC=0.6683 | AP=0.4814 | RecFolds=[28.61, 41.82, 35.61]
+Traceback (most recent call last):
+  File "/home/dk/.stillfail/remote/sessions/51fe9f21e3c956df1a94620791c075c51a9a6e0ce7fce23fc85fefaea87535d1/work/auto-research-6e5b34-s4/experiments/nv102_05_disjoint_path_mgm/run_stage0a_r9.py", line 2137, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/dk/.stillfail/remote/sessions/51fe9f21e3c956df1a94620791c075c51a9a6e0ce7fce23fc85fefaea87535d1/work/auto-research-6e5b34-s4/experiments/nv102_05_disjoint_path_mgm/run_stage0a_r9.py", line 2057, in main
+    gate0_receipt = th.evaluate_gate0_probe(
+        oracle_or_nominal_sr=realizable_rec_ref_f1,
+    ...<6 lines>...
+        holdout_state_ids=holdout_fps,
+    )
+  File "/home/dk/.stillfail/remote/sessions/51fe9f21e3c956df1a94620791c075c51a9a6e0ce7fce23fc85fefaea87535d1/work/auto-research-6e5b34-s4/experiments/common/tier1_harness.py", line 789, in evaluate_gate0_probe
+    raise ValueError("Gate-0 requires one initial state fingerprint per seed")
+ValueError: Gate-0 requires one initial state fingerprint per seed
