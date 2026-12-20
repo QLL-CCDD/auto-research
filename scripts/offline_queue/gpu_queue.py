@@ -702,6 +702,7 @@ def _stop_remote(t: dict) -> str:
             r = subprocess.run(["ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
                                 "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
                                 node, f"kill {pid} 2>/dev/null; sleep 1; kill -0 {pid} 2>/dev/null && echo ALIVE || echo STOPPED"],
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                capture_output=True, text=True, timeout=40)
             return f"ssh {node} kill {pid}: {r.stdout.strip() or r.stderr.strip()[:80]}"
     except Exception as exc:  # noqa: BLE001 - report, never crash the monitor

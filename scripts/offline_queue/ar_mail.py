@@ -45,6 +45,8 @@ else:
 
 ROLES = ("idea-manager", "monitor", "auditor", "controller", "upgrade", "remote", "gpt")  # gpt: Codex executor (docs/GPT_BRIDGE.md)
 ADDR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
+MANAGER_ID_FILE_RE = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
+LANE_TRACK_OWNER_RE = re.compile(r"^\[([A-Za-z0-9][A-Za-z0-9._-]{0,47})\]")
 ID_RE = re.compile(r"^\d{8}T\d{6}Z-[a-z0-9]{8}$")
 CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
 MAX_SUBJECT, MAX_BODY, MAX_REFS, MAX_REF, MAX_BLOB = 120, 4000, 8, 300, 64 * 1024
@@ -122,6 +124,81 @@ def _box_lock(box: Path):
     raise TimeoutError(f"mailbox {box.name} busy")
 
 
+def manager_id_map(qdir: Path | None = None) -> dict[str, str]:
+    """Discover registered sub-managers from existing `idea_manager_<tag>_id.txt` files (zero extra registry).
+
+    Naming rule:
+    - `idea_manager_im_<slug>_id.txt` -> `im-<slug>` (e.g. `im-iclr`, `im-jepa`, `im-a2rsim`)
+    - other `idea_manager_<slug>_id.txt` -> `idea-manager-<slug>` (avoids role/lane collisions)
+    Legacy `idea_manager_id.txt` stays mapped to built-in `idea-manager`.
+    """
+    base = _qdir(qdir)
+    out: dict[str, str] = {}
+    if not base.is_dir():
+        return out
+    try:
+        candidates = sorted(base.glob("idea_manager_*_id.txt"))
+    except OSError:
+        return out
+    for p in candidates:
+        m = MANAGER_ID_FILE_RE.match(p.name)
+        if not m or not p.is_file():
+            continue
+        try:
+            cid = _read_text(p).strip()
+        except OSError:
+            continue
+        if not cid:
+            continue
+        tag = m.group(1).lower().replace("_", "-")
+        addr = tag if tag.startswith("im-") else f"idea-manager-{tag}"
+        if ADDR_RE.match(addr) and addr not in ROLES:
+            out[addr] = cid
+    return out
+
+
+def manager_names(qdir: Path | None = None) -> set[str]:
+    return set(manager_id_map(qdir).keys())
+
+
+def lane_owner(lane: dict, known_managers: set[str] | None = None) -> str:
+    """Resolve owning manager for a lane record: explicit `owner` first, then legacy `[<manager>]` track prefix."""
+    if not isinstance(lane, dict):
+        return ""
+    explicit = str(lane.get("owner") or lane.get("owner_manager") or "").strip()
+    if explicit:
+        if known_managers is None or explicit == "idea-manager" or explicit in known_managers:
+            return explicit
+        return ""
+    track = str(lane.get("track") or "").strip()
+    m = LANE_TRACK_OWNER_RE.match(track)
+    if m:
+        cand = m.group(1).strip()
+        if known_managers is None or cand == "idea-manager" or cand in known_managers:
+            return cand
+    return ""
+
+
+def lane_owners(qdir: Path | None = None) -> dict[str, str]:
+    """Return {active_lane_name: owning_manager} from nv_lanes.json (supports explicit owner and legacy [tag] track)."""
+    p = _qdir(qdir) / "nv_lanes.json"
+    if not p.exists():
+        return {}
+    try:
+        raw = json.loads(_read_text(p))
+        rows = raw if isinstance(raw, list) else raw.get("lanes", [])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise RegistryUnreadable(f"{p}: {type(exc).__name__}") from exc
+    known = manager_names(qdir)
+    out: dict[str, str] = {}
+    for r in rows:
+        if isinstance(r, dict) and r.get("active", True) and r.get("name"):
+            owner = lane_owner(r, known_managers=known)
+            if owner:
+                out[str(r["name"])] = owner
+    return out
+
+
 def lane_names(qdir: Path | None = None) -> set[str]:
     p = _qdir(qdir) / "nv_lanes.json"
     if not p.exists():
@@ -138,10 +215,10 @@ def check_address(addr: str, qdir: Path | None = None) -> str:
     addr = (addr or "").strip()
     if addr in ROLES:
         return addr
-    if ADDR_RE.match(addr) and addr in lane_names(qdir):
+    if ADDR_RE.match(addr) and (addr in manager_names(qdir) or addr in lane_names(qdir)):
         return addr
-    raise ValueError(f"unknown mail address {addr!r}: use a role ({', '.join(ROLES)}) or an active lane name "
-                     "of nv_lanes.json (Codex lanes are GPT-B, GPT-F, GPT-Dxx)")
+    raise ValueError(f"unknown mail address {addr!r}: use a role ({', '.join(ROLES)}), a registered idea manager "
+                     "(idea_manager_*_id.txt), or an active lane name of nv_lanes.json (Codex lanes are GPT-B, GPT-F, GPT-Dxx)")
 
 
 def _box(addr: str, qdir: Path | None = None) -> Path:

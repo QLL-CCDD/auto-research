@@ -240,8 +240,9 @@ def _launch(args, state, pending, uploads, command):
                           "--priority", str(slot["priority"])])
     else:
         ssh = ["ssh", "-n", *SSH_BASE_OPTS, node]
-        subprocess.run([*ssh, f"mkdir -p {rdir}"], check=True, timeout=20)
+        subprocess.run([*ssh, f"mkdir -p {rdir}"], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, timeout=20)
         subprocess.run(["scp", *SSH_BASE_OPTS, *map(str, uploads), f"{node}:{rdir}/"],
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                        check=True, timeout=120)
 
     # P0-02: pre-register reservation BEFORE launching any remote GPU process.
@@ -280,7 +281,7 @@ print('REMOTE_PID=' + str(_p.pid))
         else:
             launch = f"cd {rdir} || exit 1; nohup bash -c {shlex.quote(command)} >run.log 2>&1 </dev/null & echo REMOTE_PID=$!"
             launched_remote = True
-            out = subprocess.run([*ssh, launch], check=True, capture_output=True, text=True,
+            out = subprocess.run([*ssh, launch], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, capture_output=True, text=True,
                                  timeout=25).stdout
         match = re.fullmatch(r"REMOTE_PID=([1-9]\d*)", out.strip())
         if not match:
@@ -334,12 +335,16 @@ def _harvest(args, state, pending, rjson, local):
             # The old watchers also return zero for PID death/failed queue jobs.
             # Watch the wrapper's terminal receipt, never an experiment checkpoint.
             interval = max(20, args.interval)
+            l40s_terminal_failed = False
             if node == "colab":
                 log = local.with_name(f"{local.name}.{attempt}.log")
                 rc = watcher.wait_colab_job(pid, marker, rlog, str(receipt), str(log),
                                            interval, 180, args.max_wait, log_tail_bytes=8192)
             elif node == "l40s-1":
                 rc = watcher.wait_l40s_job(job, max(30, interval), args.max_wait)
+                if rc == 4:
+                    l40s_terminal_failed = True
+                    rc = 0
             else:
                 rc = watcher.wait_ssh_job(node, pid, marker, rlog, interval, args.max_wait)
             if rc:
@@ -354,10 +359,20 @@ def _harvest(args, state, pending, rjson, local):
                     queue.download_file(src, dst)
                 else:
                     subprocess.run(["scp", *SSH_BASE_OPTS, f"{node}:{src}", str(dst)],
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                    check=True, timeout=90)
 
             if node != "colab":
-                pull(marker, receipt)
+                try:
+                    pull(marker, receipt)
+                except FileNotFoundError:
+                    if l40s_terminal_failed:
+                        terminal = True
+                        raise RuntimeError(
+                            f"l40s-1 job terminally failed before writing .done "
+                            f"(job={job}, log=/workspace/auto_queue/logs/{job}.log)"
+                        )
+                    raise
             identity, exit_code, digest = json.loads(receipt.read_text(encoding="utf-8"))
             if identity != attempt or type(exit_code) is not int:
                 raise RuntimeError("wrong completion receipt")

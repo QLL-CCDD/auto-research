@@ -371,6 +371,62 @@ def _topic_slug(topic: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", topic.lower()).strip("_")
 
 
+def _registered_topic_exp_dirs(topic: str, repo_root: Path) -> set[str]:
+    """Return exact experiment directory names registered for `topic` in docs/ideas/master_idea_ledger.json."""
+    topic_low = str(topic or "").strip().lower()
+    if not topic_low:
+        return set()
+    ledger_p = repo_root / "docs" / "ideas" / "master_idea_ledger.json"
+    if not ledger_p.is_file():
+        return set()
+    try:
+        raw = json.loads(ledger_p.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return set()
+    rows = raw if isinstance(raw, list) else (raw.get("ideas") if isinstance(raw, dict) else [])
+    if not isinstance(rows, list):
+        return set()
+    dirs: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("id") or "").strip().lower() != topic_low:
+            continue
+        cands: list[str] = []
+        arts = row.get("artifacts")
+        if isinstance(arts, list):
+            cands.extend(str(a) for a in arts if a)
+        elif isinstance(arts, str) and arts:
+            cands.append(arts)
+        for key in ("dir", "experiment_dir", "path"):
+            v = row.get(key)
+            if isinstance(v, str) and v.strip():
+                cands.append(v.strip())
+        for c in cands:
+            norm = c.replace("\\", "/").strip().lower()
+            m = re.search(r"(?:^|/)experiments/([^/]+)", norm)
+            if m and m.group(1) and m.group(1) != "common":
+                dirs.add(m.group(1))
+    return dirs
+
+
+def _exp_dir_matches_topic(exp_dir: str, topic: str, registered_dirs: set[str]) -> bool:
+    """Match an `experiments/<exp_dir>` name against `topic`.
+
+    - If `topic` is registered in the ledger with experiment dir(s), require exact membership.
+    - Otherwise fall back to token-boundary slug match so `NV302-01` cannot match `nv302_010`.
+    """
+    exp_low = str(exp_dir or "").strip().lower()
+    if not exp_low:
+        return False
+    if registered_dirs:
+        return exp_low in registered_dirs
+    tslug = _topic_slug(topic)
+    if not tslug:
+        return True
+    return bool(re.search(rf"(?:^|_){re.escape(tslug)}(?:$|_)", exp_low))
+
+
 def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state: dict) -> tuple[bool, list[str], dict]:
     """P0-08: strict executable permission contract check for all 4 GPT delegation kinds."""
     meta = parsed["meta"]
@@ -392,9 +448,22 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     if not sender_meta:
         errors.append("missing required meta.from")
     elif sender_mail and sender_meta != sender_mail and sender_mail not in ("upgrade", "monitor", "idea-manager"):
-        # Allow auditor/controller/lane identity match; reject spoofed unrelated sender
-        if not (sender_meta in ("auditor", "controller") and sender_mail in ("auditor", "controller")):
-            errors.append(f"sender identity mismatch: mail.from={sender_mail!r} != meta.from={sender_meta!r}")
+        # Allow auditor/controller peer handoff; for registered sub-managers, allow ONLY their own owned lanes.
+        is_review_pair = sender_meta in ("auditor", "controller") and sender_mail in ("auditor", "controller")
+        is_sub_mgr = sender_mail in ar_mail.manager_names(QUEUE_DIR)
+        if not is_review_pair:
+            if is_sub_mgr:
+                try:
+                    owners = ar_mail.lane_owners(QUEUE_DIR)
+                except Exception:
+                    owners = {}
+                if owners.get(sender_meta) != sender_mail:
+                    errors.append(
+                        f"sub-manager {sender_mail!r} is not the owner of lane {sender_meta!r} "
+                        f"(owner={owners.get(sender_meta) or 'none'})"
+                    )
+            else:
+                errors.append(f"sender identity mismatch: mail.from={sender_mail!r} != meta.from={sender_meta!r}")
 
     # Budget parsing
     raw_budget = meta.get("budget_gpuh", 0)
@@ -431,7 +500,7 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     allowed_dirs = meta.get("allowed_dirs") or []
     if isinstance(allowed_dirs, str):
         allowed_dirs = _parse_list_value(allowed_dirs)
-    tslug = _topic_slug(topic)
+    reg_exp_dirs = _registered_topic_exp_dirs(topic, repo_root)
     for ad in allowed_dirs:
         ok_p, resolved, err_p = _safe_under_roots(str(ad), allowed_roots)
         if not ok_p:
@@ -440,13 +509,13 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
             # Block cross-topic experiment writes
             rel_low = str(resolved).replace("\\", "/").lower()
             m_exp = re.search(r"/experiments/([^/]+)", rel_low)
-            if m_exp and tslug and tslug not in m_exp.group(1) and not rel_low.endswith("/common"):
+            if m_exp and not rel_low.endswith("/common") and not _exp_dir_matches_topic(m_exp.group(1), topic, reg_exp_dirs):
                 errors.append(f"cross-topic path forbidden for topic={topic}: {ad}")
 
     # Check request directory itself is not cross-topic
     req_low = str(req_path.resolve()).replace("\\", "/").lower()
     m_req_exp = re.search(r"/experiments/([^/]+)", req_low)
-    if m_req_exp and tslug and tslug not in m_req_exp.group(1):
+    if m_req_exp and not _exp_dir_matches_topic(m_req_exp.group(1), topic, reg_exp_dirs):
         errors.append(f"request path belongs to another topic dir ({m_req_exp.group(1)} vs {topic})")
 
     # Kind-specific permission contract enforcement

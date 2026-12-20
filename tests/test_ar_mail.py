@@ -324,6 +324,89 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             (self.q / "role_bindings.json").unlink()
             self.assertIn("CODEX_REPLACED hub-auditor", patrol())
 
+    def test_multi_idea_manager_addresses_and_lane_owner_compat(self):
+        # Positive: existing idea_manager_*_id.txt files become independent mailbox addresses
+        (self.q / "idea_manager_im_iclr_id.txt").write_text("cid-iclr-0001", encoding="utf-8")
+        (self.q / "idea_manager_im_jepa_id.txt").write_text("cid-jepa-0002", encoding="utf-8")
+        (self.q / "idea_manager_alpha_id.txt").write_text("cid-alpha-0003", encoding="utf-8")
+        # Negative: empty file must NOT register an address
+        (self.q / "idea_manager_im_empty_id.txt").write_text("   \n", encoding="utf-8")
+
+        self.assertEqual(ar_mail.manager_names(self.q), {"im-iclr", "im-jepa", "idea-manager-alpha"})
+        # Send/inbox/ack work independently; legacy idea-manager still works
+        ar_mail.send("monitor", "im-iclr", "iclr ping", qdir=self.q)
+        ar_mail.send("monitor", "idea-manager", "legacy ping", qdir=self.q)
+        self.assertEqual(len(ar_mail.inbox("im-iclr", qdir=self.q)), 1)
+        self.assertEqual(len(ar_mail.inbox("im-jepa", qdir=self.q)), 0)
+        self.assertEqual(len(ar_mail.inbox("idea-manager", qdir=self.q)), 1)
+        # Negative: unregistered manager raises ValueError
+        with self.assertRaises(ValueError):
+            ar_mail.check_address("im-unknown", self.q)
+
+        # Compatibility: existing lane with "[im-iclr] ..." track needs NO re-enrollment; new lane supports --owner
+        (self.q / "nv_lanes.json").write_text(json.dumps({"lanes": [
+            {"name": "NV101", "tag": "nv101", "cid": "lane-101", "track": "[im-iclr] opt dynamics", "active": True},
+            {"name": "NV999", "tag": "nv999", "cid": "lane-999", "track": "[not-a-mgr] misc", "active": True},
+        ]}), encoding="utf-8")
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "NV201", "lane-201", "jepa track", owner="im-jepa")[0], 0)
+        # Negative: refusing to enroll a sub-manager's own CID as a lane
+        self.assertEqual(self.run_q(queue.enroll_nv_lane, "NV109", "cid-iclr-0001", "bad")[0], 5)
+
+        owners = ar_mail.lane_owners(self.q)
+        self.assertEqual(owners.get("NV101"), "im-iclr")
+        self.assertEqual(owners.get("NV201"), "im-jepa")
+        self.assertNotIn("NV999", owners)
+
+    def test_hub_context_watermark_prefers_real_tokens_with_kb_fallback(self):
+        brain = self.q / "brain"
+        cid_ok = "cid-under-550k"
+        cid_soft = "cid-soft-580k"
+        cid_hard = "cid-hard-780k"
+        cid_fb = "cid-fallback-kb"
+
+        def write_tr(cid: str, lines: list[str], fname: str = "transcript.jsonl") -> Path:
+            d = brain / cid / ".system_generated" / "logs"
+            d.mkdir(parents=True, exist_ok=True)
+            p = d / fname
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return p
+
+        # 1) Real tokens 420k < 550k -> NO warning even if transcript_full.jsonl is > 1000 KB!
+        write_tr(cid_ok, [json.dumps({"input_tokens": 2000, "cache_read_tokens": 418_000})], "transcript.jsonl")
+        write_tr(cid_ok, ["x" * (1100 * 1024)], "transcript_full.jsonl")
+        (self.q / "repo_manager_id.txt").write_text(cid_ok, encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q):
+            self.assertEqual(queue._check_hub_context_watermarks(brain), [])
+
+        # 2) Soft threshold (>= 550k, < 750k) -> [SOFT]
+        write_tr(cid_soft, [json.dumps({"input_tokens": 3000, "cache_read_tokens": 577_000})])
+        (self.q / "repo_manager_id.txt").write_text(cid_soft, encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q):
+            warns = queue._check_hub_context_watermarks(brain)
+            self.assertEqual(len(warns), 1)
+            self.assertIn("580k>=550k tokens [SOFT]", warns[0])
+
+        # 3) Hard threshold (>= 750k) -> [HARD]
+        write_tr(cid_hard, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 775_000})])
+        (self.q / "pipeline_optimizer_id.txt").write_text(cid_hard, encoding="utf-8")
+        (self.q / "repo_manager_id.txt").unlink()
+        with patch.object(queue, "STATE_DIR", self.q):
+            warns = queue._check_hub_context_watermarks(brain)
+            self.assertEqual(len(warns), 1)
+            self.assertIn("pipeline_optimizer", warns[0])
+            self.assertIn("780k>=750k tokens [HARD]", warns[0])
+
+        # 4) Fallback to KB ONLY when no token metadata exists: 800 KB ok, 1050 KB warns
+        write_tr(cid_fb, [json.dumps({"type": "NOTE", "content": "a" * (800 * 1024)})])
+        (self.q / "pipeline_optimizer_id.txt").write_text(cid_fb, encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q):
+            self.assertEqual(queue._check_hub_context_watermarks(brain), [])
+        write_tr(cid_fb, [json.dumps({"type": "NOTE", "content": "a" * (1050 * 1024)})])
+        with patch.object(queue, "STATE_DIR", self.q):
+            warns = queue._check_hub_context_watermarks(brain)
+            self.assertEqual(len(warns), 1)
+            self.assertIn(">=1000KB", warns[0])
+
 
 if __name__ == "__main__":
     unittest.main()
