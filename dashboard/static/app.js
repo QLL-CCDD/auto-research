@@ -45,6 +45,7 @@
   const state = {
     snap: null,
     view: "overview",
+    overviewStarOnly: false,
     search: "",
     masterFilter: "active",      // active | all | rework | staged | stopped
     masterVenue: "all",          // all | ICML | ROBOTICS
@@ -96,6 +97,60 @@
       ...(state.snap.contrarian_pool || []),
     ];
     return [...merged.filter((x) => !x.is_falsified), ...merged.filter((x) => x.is_falsified)];
+  }
+
+  const STAR_STORAGE_KEY = "ar_paper_ready_stars_v1";
+
+  function loadManualStars() {
+    try {
+      const raw = localStorage.getItem(STAR_STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveManualStars(set) {
+    try {
+      localStorage.setItem(STAR_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const manualStars = loadManualStars();
+
+  function isAutoPaperReady(item) {
+    if (!item || item.is_falsified) return false;
+    if (["sealed", "high_potential", "rework"].includes(item.stage_code)) return true;
+    const statusBlob = `${item.master_status || ""} ${item.status_label || ""} ${item.sac_verdict || ""} ${item.evidence_level || ""}`.toUpperCase();
+    if (/SALVAGE|FALSIFIED|STOPPED|KILLED|RESERVE/.test(statusBlob)) return false;
+    return /WRITE_CANDIDATE|PAPER_READY|SAC_GREEN_LIT|MANUSCRIPT_DRAFT|READY_TO_WRITE/.test(statusBlob);
+  }
+
+  function isPaperReady(item) {
+    if (!item || item.is_falsified) return false;
+    return isAutoPaperReady(item) || manualStars.has(item.id);
+  }
+
+  function renderPaperStar(item, interactive = true) {
+    if (!item || item.is_falsified) return "";
+    const auto = isAutoPaperReady(item);
+    const manual = manualStars.has(item.id);
+    const starred = auto || manual;
+    if (!interactive) {
+      return starred
+        ? `<span class="paper-star-pill" title="${auto ? "已进入即将成文/主力阶段（系统自动星标）" : "已标记为即将成文"}">★ 即将成文</span>`
+        : "";
+    }
+    if (starred) {
+      const title = auto
+        ? "已进入即将成文/主力阶段（系统自动星标）"
+        : "已标记为即将成文（点击取消星标）";
+      return `<button type="button" class="paper-star-btn is-starred ${auto ? "is-auto" : ""}" data-toggle-star="${esc(item.id)}" data-stop-card="1" title="${esc(title)}" aria-label="${esc(title)}">★ 即将成文</button>`;
+    }
+    return `<button type="button" class="paper-star-btn" data-toggle-star="${esc(item.id)}" data-stop-card="1" title="标记为即将成文 ★" aria-label="标记为即将成文">☆</button>`;
   }
 
   function findIdeaById(id) {
@@ -500,8 +555,15 @@
     const k = s.kpis;
     const all = findAllIdeas();
     const active = all.filter((x) => !x.is_falsified);
-    const reworkList = active.filter((x) => x.stage_code === "rework" || x.stage_code === "sealed");
-    const pipelineList = active.filter((x) => x.stage_code !== "rework" && x.stage_code !== "sealed");
+    const starredItems = active.filter((x) => isPaperReady(x));
+    const orderedActive = [
+      ...starredItems,
+      ...active.filter((x) => !isPaperReady(x)),
+    ];
+    if (state.overviewStarOnly && !starredItems.length) {
+      state.overviewStarOnly = false;
+    }
+    const visibleActive = state.overviewStarOnly ? starredItems : orderedActive;
 
     const nowMs = Date.now();
     const daysTo = (iso) => Math.max(0, Math.ceil((new Date(iso).getTime() - nowMs) / 86400000));
@@ -552,7 +614,7 @@
         <div class="kpi-card tone-rust" data-nav="master">
           <div class="kpi-label">现役主攻与在途梯队</div>
           <div class="kpi-value">${active.length}</div>
-          <div class="kpi-sub">L3 核心重构 ${k.active_rework_count || 0} · 在途实测 ${k.active_staged_count || 0} · 储备 ${k.active_reserve_count || 0}</div>
+          <div class="kpi-sub">★ 即将成文 ${starredItems.length} · 在途实测 ${k.active_staged_count || 0} · 储备 ${k.active_reserve_count || 0}</div>
         </div>
         <div class="kpi-card tone-indigo" data-nav="ideas">
           <div class="kpi-label">全仓纳管总课题 (SSOT)</div>
@@ -577,12 +639,17 @@
       </section>`;
 
     const renderActiveRow = (it) => {
-      const cls = it.stage_code === "rework" ? "is-rework" : it.stage_code === "reserve" ? "is-reserve" : "is-staged";
+      const starred = isPaperReady(it);
+      const cls = [
+        it.stage_code === "rework" ? "is-rework" : it.stage_code === "reserve" ? "is-reserve" : "is-staged",
+        starred ? "is-paper-ready" : "",
+      ].filter(Boolean).join(" ");
       return `
         <article class="active-row-card ${cls}" data-open-idea="${esc(it.id)}">
           <div class="arc-top">
             <div class="arc-badges">
               <span class="idea-id">${esc(it.id)}</span>
+              ${renderPaperStar(it, true)}
               ${stageBadge(it)}
               ${renderVenueTags(it)}
               ${it.primary_category ? `<span class="badge badge-muted">${esc(it.primary_category.icon)} ${esc(it.primary_category.short || it.primary_category.label)}</span>` : ""}
@@ -601,36 +668,25 @@
     };
 
     const activeBoardHtml = `
-      <div class="grid-2" style="margin-bottom:16px;">
-        <section class="section-card" style="margin-bottom:0;">
-          <div class="section-head">
-            <div>
-              <h2 class="section-title">🔧 核心重构主力梯队 (${reworkList.length})</h2>
-              <div class="section-meta">合并 Position (BENCH-01⊕04) + W2-07 (转具身轨 RSS/CoRL/IROS)</div>
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-ghost small" data-open-doc="ext_vla_noise_audit">PR #4 法医终审</button>
-              <button type="button" class="btn btn-ghost small" data-open-doc="guide_position">重构指导书</button>
-            </div>
+      <section class="section-card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">🚀 现役主攻与在途梯队 (${active.length})${starredItems.length ? ` <span class="paper-star-pill" style="margin-left:6px;vertical-align:middle;">★ 即将成文 ${starredItems.length}</span>` : ""}</h2>
+            <div class="section-meta">去 VLA 永动战线与具身 RSS/IROS 并行实测 · 即将成文课题自动置顶并打 ★（点击卡片 ☆ 也可手动标星）</div>
           </div>
-          <div class="active-stack">
-            ${reworkList.map(renderActiveRow).join("") || `<div class="muted small">暂无重构项</div>`}
-          </div>
-        </section>
-
-        <section class="section-card" style="margin-bottom:0;">
-          <div class="section-head">
-            <div>
-              <h2 class="section-title">🚀 去 VLA 永动战线 & 具身 RSS/IROS 梯队 (${pipelineList.length})</h2>
-              <div class="section-meta">NV1–NV5 + W2-14 并行实测 · 完赛诚实止损项实时呈现在下方 24h 动态流</div>
-            </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${
+              starredItems.length
+                ? `<button type="button" class="btn ${state.overviewStarOnly ? "btn-primary" : "btn-ghost"} small" data-toggle-star-filter="1">★ 仅看即将成文 (${starredItems.length})</button>`
+                : ""
+            }
             <button type="button" class="btn btn-ghost small" data-nav="ideas">进入审核台</button>
           </div>
-          <div class="active-stack">
-            ${pipelineList.map(renderActiveRow).join("") || `<div class="muted small">暂无在途课题</div>`}
-          </div>
-        </section>
-      </div>`;
+        </div>
+        <div class="active-grid">
+          ${visibleActive.map(renderActiveRow).join("") || `<div class="muted small">暂无在途课题</div>`}
+        </div>
+      </section>`;
 
     const recentList = s.recent_activity || [];
     const todayPrefix = (s.generated_at || "").slice(5, 10); // MM-DD
@@ -657,6 +713,7 @@
                     <div class="act-head-left">
                       <span class="act-time ${isFresh ? "is-fresh" : ""}">${esc(shortTime)}</span>
                       <span class="idea-id">${esc(act.id)}</span>
+                      ${renderPaperStar(act, false)}
                       ${stageBadge(act)}
                     </div>
                     ${renderV4GatePills(act, false)}
@@ -990,6 +1047,7 @@
         <div class="idea-top">
           <div class="idea-id-row">
             <span class="idea-id">${esc(item.id)}</span>
+            ${renderPaperStar(item, true)}
             ${poolBadge(item.pool)}
             ${renderVenueTags(item)}
             ${prioBadge}
@@ -2205,6 +2263,34 @@
       state.expReportIdx = 0;
       render();
       window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const toggleStarBtn = t.closest("[data-toggle-star]");
+    if (toggleStarBtn) {
+      ev.stopPropagation();
+      const id = toggleStarBtn.dataset.toggleStar;
+      const item = findIdeaById(id);
+      if (item && isAutoPaperReady(item)) {
+        showToast(`${id} 已达即将成文/主力阶段（系统自动标星）`);
+        return;
+      }
+      if (manualStars.has(id)) {
+        manualStars.delete(id);
+        showToast(`已取消 ${id} 的即将成文星标`);
+      } else {
+        manualStars.add(id);
+        showToast(`已为 ${id} 打上 ★ 即将成文星标`);
+      }
+      saveManualStars(manualStars);
+      render();
+      return;
+    }
+
+    const starFilterBtn = t.closest("[data-toggle-star-filter]");
+    if (starFilterBtn) {
+      state.overviewStarOnly = !state.overviewStarOnly;
+      render();
       return;
     }
 
