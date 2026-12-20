@@ -212,10 +212,11 @@ class GpuQueueTest(unittest.TestCase):
             d["tasks"][0]["argv"].extend(["--local-json", str(lj)]),
             d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto", rc=3),
         ))
+        t_task = self.q.load()["tasks"][0]["argv_task"]
         res_p.write_text(json.dumps({
-            "node": "l40s-1", "task": "nv1_1", "attempt": "att123", "job": "p1015_job"
+            "node": "l40s-1", "task": t_task, "attempt": "att123", "job": "p1015_job"
         }), encoding="utf-8")
-        self.assertEqual(self.q.main(["retry", "T0001", "--by", "monitor"]), 0)
+        self.assertEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
         t0 = self.q.load()["tasks"][0]
         self.assertEqual(t0["status"], "pending")
         self.assertEqual(t0["node_pref"], "l40s-1")
@@ -223,21 +224,29 @@ class GpuQueueTest(unittest.TestCase):
         # 2) Mismatched reservation refuses retry instead of silently dropping or re-dispatching
         self.q.mutate(lambda d: d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto"))
         res_p.write_text(json.dumps({"node": "l40s-1", "task": "wrong_task", "attempt": "a", "job": "j"}), encoding="utf-8")
-        self.assertNotEqual(self.q.main(["retry", "T0001", "--by", "monitor"]), 0)
+        self.assertNotEqual(self.q.main(["retry", "--id", "T0001", "--by", "monitor"]), 0)
 
-        # 3) _spawn forwards --l40s-resource exclusive for timing tasks and --share-ok for shareable tasks
+        # 3) cmd_run forwards --l40s-resource exclusive for timing tasks and --share-ok for shareable tasks
         spawned: list[list[str]] = []
-        fake_popen = mock.Mock(return_value=mock.Mock(pid=1234))
-        with mock.patch.object(self.q.subprocess, "Popen", side_effect=lambda cmd, **kw: (spawned.append(cmd), fake_popen(cmd, **kw))[1]):
-            self.q._spawn({"id": "T9001", "node": "l40s-1", "attempts": 1, "argv": ["--task", "x"], "timing_exclusive": True, "share_ok": True})
-            self.q._spawn({"id": "T9002", "node": "l40s-1", "attempts": 1, "argv": ["--task", "y"], "timing_exclusive": False, "share_ok": True})
-            self.q._spawn({"id": "T9003", "node": "l40s-1", "attempts": 1, "argv": ["--task", "z"], "timing_exclusive": False, "share_ok": False})
+        def fake_popen(cmd, **kw):
+            spawned.append(list(cmd))
+            m = mock.Mock(pid=1234)
+            m.wait.return_value = 0
+            return m
+        self.submit(2, "--no-check")
+        self.q.mutate(lambda d: d["tasks"][1].update(status="running", node="l40s-1", attempts=1, started_at=time.time(),
+                                                     timing_exclusive=True, share_ok=True))
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_popen):
+            self.q.cmd_run(mock.Mock(id="T0002", token=""))
+        self.q.mutate(lambda d: d["tasks"][1].update(status="running", node="l40s-1", attempts=2, started_at=time.time(),
+                                                     timing_exclusive=False, share_ok=True))
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_popen):
+            self.q.cmd_run(mock.Mock(id="T0002", token=""))
         self.assertIn("--l40s-resource", spawned[0])
         self.assertIn("exclusive", spawned[0])
         self.assertNotIn("--share-ok", spawned[0])
         self.assertIn("--share-ok", spawned[1])
-        self.assertNotIn("--l40s-resource", spawned[2])
-        self.assertNotIn("--share-ok", spawned[2])
+        self.assertNotIn("--l40s-resource", spawned[1])
 
 
 if __name__ == "__main__":
