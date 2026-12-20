@@ -357,6 +357,50 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
         self.assertEqual(owners.get("NV201"), "im-jepa")
         self.assertNotIn("NV999", owners)
 
+    def test_legacy_idea_manager_auto_routes_to_owning_sub_manager(self):
+        # Register both named (im-*) and numbered (idea-manager-1, im-04) sub-managers
+        (self.q / "idea_manager_im_iclr_id.txt").write_text("cid-iclr", encoding="utf-8")
+        (self.q / "idea_manager_im_jepa_id.txt").write_text("cid-jepa", encoding="utf-8")
+        (self.q / "idea_manager_im_a2rsim_id.txt").write_text("cid-a2rsim", encoding="utf-8")
+        (self.q / "idea_manager_1_id.txt").write_text("cid-num-1", encoding="utf-8")
+        (self.q / "idea_manager_im_04_id.txt").write_text("cid-num-4", encoding="utf-8")
+        self.assertEqual(
+            ar_mail.manager_names(self.q),
+            {"im-iclr", "im-jepa", "im-a2rsim", "idea-manager-1", "im-04"},
+        )
+        (self.q / "nv_lanes.json").write_text(json.dumps({"lanes": [
+            {"name": "NV102", "tag": "nv102", "cid": "c102", "track": "[im-iclr] tta", "active": True},
+            {"name": "NV201", "tag": "nv201", "cid": "c201", "track": "rl-jepa", "owner": "im-jepa", "active": True},
+            {"name": "NV302", "tag": "nv302", "cid": "c302", "track": "[im-a2rsim] probe", "active": True},
+        ]}), encoding="utf-8")
+
+        # 1) Lane sends to legacy `idea-manager` -> auto-routed to owning sub-manager
+        r1 = ar_mail.send("NV102", "idea-manager", "[NV102] STOP card", qdir=self.q)
+        self.assertEqual(r1["to"], "im-iclr")
+        self.assertEqual(r1.get("routed_from"), "idea-manager")
+        self.assertEqual(len(ar_mail.inbox("im-iclr", qdir=self.q)), 1)
+        self.assertEqual(len(ar_mail.inbox("idea-manager", qdir=self.q)), 0)
+
+        r2 = ar_mail.send("NV302", "idea-manager", "handover request", qdir=self.q)
+        self.assertEqual(r2["to"], "im-a2rsim")
+        self.assertEqual(len(ar_mail.inbox("im-a2rsim", qdir=self.q)), 1)
+
+        # 2) Explicit `[<manager>]` tag in subject overrides and routes directly (including numbered manager)
+        r3 = ar_mail.send("monitor", "idea-manager", "[idea-manager-1] status check", qdir=self.q)
+        self.assertEqual(r3["to"], "idea-manager-1")
+        self.assertEqual(len(ar_mail.inbox("idea-manager-1", qdir=self.q)), 1)
+
+        # 3) Controller cc to `idea-manager` mentioning lane/topic `NV201-01` -> routes to `im-jepa`
+        r4 = ar_mail.send("controller", "idea-manager", "PASS NV201-01 ready", qdir=self.q)
+        self.assertEqual(r4["to"], "im-jepa")
+        self.assertEqual(len(ar_mail.inbox("im-jepa", qdir=self.q)), 1)
+
+        # 4) Untagged non-lane generic mail stays in legacy `idea-manager` (backwards compatible)
+        r5 = ar_mail.send("monitor", "idea-manager", "generic legacy ping", qdir=self.q)
+        self.assertEqual(r5["to"], "idea-manager")
+        self.assertNotIn("routed_from", r5)
+        self.assertEqual(len(ar_mail.inbox("idea-manager", qdir=self.q)), 1)
+
     def test_hub_context_watermark_prefers_real_tokens_with_kb_fallback(self):
         brain = self.q / "brain"
         cid_ok = "cid-under-550k"

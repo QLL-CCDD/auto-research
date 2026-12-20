@@ -263,13 +263,55 @@ def make_message(sender: str, to: str, subject: str, body: str, refs: list[str] 
             "reply_to": reply_to, "sent_at": _now_iso(), "origin": origin}
 
 
+def resolve_manager_recipient(sender: str, to: str, subject: str = "", body: str = "", qdir: Path | None = None) -> str:
+    """When sending to legacy `idea-manager` under multi-manager mode, auto-route to the owning sub-manager.
+
+    Priority:
+      1) Explicit `[<manager>]` tag in subject matching a registered sub-manager;
+      2) `sender` is an active lane whose owner is a registered sub-manager;
+      3) Subject (or leading body) names exactly one active lane's owning sub-manager (e.g. controller cc `NV201-01`);
+      4) Fallback to `idea-manager` (preserves legacy single-manager mode and untagged messages).
+    """
+    if to != "idea-manager":
+        return to
+    mgrs = manager_names(qdir)
+    if not mgrs:
+        return to
+    subj = str(subject or "")
+    for tag in re.findall(r"\[([A-Za-z0-9][A-Za-z0-9._-]{0,47})\]", subj):
+        low = tag.strip().lower()
+        if low in mgrs:
+            return low
+    try:
+        owners = lane_owners(qdir)
+    except RegistryUnreadable:
+        owners = {}
+    if sender in owners and owners[sender] in mgrs:
+        return owners[sender]
+    probe_text = subj + "\n" + str(body or "")[:300]
+    matched_owners: set[str] = set()
+    for lname, owner in owners.items():
+        if owner not in mgrs:
+            continue
+        if re.search(rf"(?<![A-Za-z0-9_]){re.escape(lname)}(?:-[0-9]+)?(?![A-Za-z0-9_])", probe_text):
+            matched_owners.add(owner)
+    if len(matched_owners) == 1:
+        return next(iter(matched_owners))
+    return to
+
+
 def send(sender: str, to: str, subject: str, body: str = "", refs: list[str] | None = None, reply_to: str = "",
          push: bool = True, qdir: Path | None = None, repo: Path | None = None, remote: str = "origin") -> dict:
-    to = check_address(to, qdir)
-    msg = make_message(sender, to, subject, body, refs, reply_to)
-    _write_new(_box(to, qdir) / "new" / f"{msg['id']}.json", msg)
-    out = {"id": msg["id"], "to": to, "pushed": False}
-    if to == "remote" and push:
+    requested_to = check_address(to, qdir)
+    actual_to = resolve_manager_recipient(sender, requested_to, subject, body, qdir)
+    msg = make_message(sender, actual_to, subject, body, refs, reply_to)
+    if actual_to != requested_to:
+        msg["routed_from"] = requested_to
+    _write_new(_box(actual_to, qdir) / "new" / f"{msg['id']}.json", msg)
+    out = {"id": msg["id"], "to": actual_to, "pushed": False}
+    if actual_to != requested_to:
+        out["routed_from"] = requested_to
+    if actual_to == "remote" and push:
         try:
             res = push_outbox(qdir=qdir, repo=repo, remote=remote)
             out["pushed"] = msg["id"] in res["pushed"]

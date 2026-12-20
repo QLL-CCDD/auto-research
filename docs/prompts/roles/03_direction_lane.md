@@ -14,9 +14,9 @@
 1. 登记战线：
    ```powershell
    $env:AUTO_RESEARCH_MODE='explore'
-   python -X utf8 Q\wait_job_done.py --enroll-lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --track "{{TRACK}}"
+   python -X utf8 Q\wait_job_done.py --enroll-lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --track "{{TRACK}}" [--owner {{OWNER_MANAGER}}]
    ```
-   返回码 5 说明线名被别的对话占着：确认原对话已停后加 `--replace <原ID>`，确认不了就发信给 `idea-manager`。
+   返回码 5 说明线名被别的对话占着：确认原对话已停后加 `--replace <原ID>`，确认不了就发信给所属总管（`{{OWNER_MANAGER}}`，单总管时 `idea-manager`）。
 2. 后台只挂一个等待：有在队任务时挂 `python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`，它同时看信箱；手上没有任务时挂 `python -X utf8 Q\ar_mail.py wait --to {{LANE}}`。
 3. 查墓碑：`python -X utf8 R\scripts\ledger_cli.py lessons --query "<本方向关键词>"`；查活题：`ledger_cli.py status --active`。接手存量题前先看它的 state 和结果文件，原单原位收尾，不重复派单。
 4. 立即开始下面的闭环。**不要停下来等人挑题。**
@@ -45,8 +45,8 @@
    - 生成证据包：`make_evidence.py build --id <题号> --version-tag v1 --lane {{LANE}} --out-dir <题目录>\review --scope ... --probe ... --pilot ... --measured-gpuh-topic <题号>`（按阶段分账不串总账），按打印的命令带 `--lane {{LANE}}` 登记初审。
    - **不死等审稿**：送审后继续做下一题。初审裁决会经持久化 `review_outbox` 自动发到 `{{LANE}}` 信箱。
 5. **初审 PASS 后跑 Tier-2**（留出种子，`--stage confirm --priority 30` 入队；可选按 `GPT_BRIDGE.md` 权限合同发 `[GPT委托]` 复核）。跑完用 `make_evidence.py build ... --result <tier2.json> --repo-root R`（必须含 `headline/source/estimate/ci/worst/guard_ok/cost` 及 `audit_manifest.json` 对齐）生成 `evidence_result.json` 送总控。总控 PASS 并产出 `checks.json` 后，用 `make_evidence.py decide` 统一出结果卡结论（附四元决策行；`write_authorized` 恒为 `false`）。
-6. **交卡、止损与衍生问题**：每张卡（WRITE_CANDIDATE / ONE_TEST / HOLD / STOP；若审查裁决 `REJECT` 须单列违规升级，绝不静默算科学失败）都给 `idea-manager` 发一封摘要信（附决策四元行、证据路径与方向外/衍生线索）。仅有效科学负结果才执行 `ledger_cli.py stop --id <题号> --reason "<铁证>" --level L0_FALSIFIED`。**区分方法失败与研究问题失败**；凡涉及已确定核心 Idea 的大幅收窄、替换、合并或目标变更，先发信给 `idea-manager` 转报钱磊决定。然后马上开下一题。
-7. **补题**：手里没题时，先在本方向内自己补：查 `lessons`、检索新近文献、看本线的 leads。连续 3 题证伪或方向明显没有余量时，发信给 `idea-manager` 申请 ROTATE。
+6. **交卡、止损与衍生问题**：每张卡（WRITE_CANDIDATE / ONE_TEST / HOLD / STOP；若审查裁决 `REJECT` 须单列违规升级，绝不静默算科学失败）都直接给所属总管（`--to {{OWNER_MANAGER}}`，未指定时发 `idea-manager` 由 `ar_mail` 自动按归属路由）发一封摘要信（附决策四元行、证据路径与方向外/衍生线索）。仅有效科学负结果才执行 `ledger_cli.py stop --id <题号> --reason "<铁证>" --level L0_FALSIFIED`。**区分方法失败与研究问题失败**；凡涉及已确定核心 Idea 的大幅收窄、替换、合并或目标变更，先发信给所属总管转报钱磊决定。然后马上开下一题。
+7. **补题**：手里没题时，先在本方向内自己补：查 `lessons`、检索新近文献、看本线的 leads。连续 3 题证伪或方向明显没有余量时，发信给所属总管（`--to {{OWNER_MANAGER}}`）申请 ROTATE。
 
 ## 红线
 
