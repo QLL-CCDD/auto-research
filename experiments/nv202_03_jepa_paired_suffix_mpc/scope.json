@@ -1,0 +1,32 @@
+{
+  "id": "NV202-03",
+  "lane": "NV202",
+  "track": "JEPA 表征动力学与规划灵敏度",
+  "title": "Suffix-Dependent First-Action Ranking Bias and Paired-Suffix CRN Evaluation in Frozen JEPA MPC",
+  "novelty_status": "YELLOW_CLEARED",
+  "brief": {
+    "science_question": "在冻结单模型 JEPA 潜世界模型（LeWorldModel / DINO-WM）切换至单动作块重规划协议（receding_horizon=1，每次仅执行首个 5 步动作块）后，标准采样规划器（CEM）的首动作排序是否存在可测量的后缀依赖偏差（suffix-dependent first-action ranking bias），以及这种偏差是否导致真实闭环物理决策损失（first-action regret）？在严格等前向算力预算 N=M*K 下，共享后缀池（CRN 配对均值评估）能否相对标准 CEM、独立后缀均值、3 行固定 CEM 均值后缀扩大首动作采样（D 臂）与短视界 CEM 带来真实的闭环物理首动作遗憾下降？",
+    "loss": "官方 LeWM（2603.19312）默认 receding_horizon=5（执行全 25 步开环动作，50 步仅规划 2 次），掩盖了标准闭环 MPC 仅执行首动作块、丢弃后缀时的结构错配；现有诊断与修复工作分别面向空间分解（2610.05550）、全轨迹 Search vs Scoring（2611.25347）、多模型截断带验证（OpenReview ICLR2027 Sub56279 EliteCert）、终端帧坍缩（Sub61891 Resolution Collapse）、大候选池 argmin 过度生成前缀邻接重构（2607.23602 / Sub432 ASAR）及重训并行模型（Fast-LeWM 2606.26217 / PACE-WM 2611.27173），尚无工作在冻结单模型 receding_horizon=1 协议下解剖首动作与未来后缀的耦合偏差及真实闭环首动作 regret，也未检验接触临界区共享开环后缀均值相对 Q*(z,a)=min_u C(z,a,u) 的协方差相变与偏差-方差权衡。",
+    "prior": "LeWorldModel (2603.19312); iCEM (2008.06389); Variance Reduction in MCTS (Veness et al., NeurIPS 2011); Search or Scoring? (2611.25347); ASAR (2607.23602 / OpenReview:ICLR2027:Sub432); EliteCert (OpenReview:ICLR2027:Sub56279); Resolution Collapse (OpenReview:ICLR2027:Sub61891); When Low Prediction Error Misleads Planning (2610.05550); The Planning Limits of Latent World Models (2609.39235); Fast-LeWM (2606.26217); PACE-WM (2611.27173); Better Predictors Not Necessarily Better Plans (Zenodo:23144571); Online Latent Surprise in LeWM (Zenodo:25289733); ELVIS (RSS 2026); dsCEM (2510.05706); BAMPC (2610.14064); DINO-WM (2411.04983); PLDM (2502.14819)",
+    "gap": "现有工作均以完整多步序列为原子打分单位，或在随机外生环境下用 CRN（Veness 2011）、或用重训/多模型验证器/示范检索。尚未有研究在确定性冻结 JEPA 单动作块重规划（receding_horizon=1）中，将内生规划后缀与首动作显式解耦，按接触前/中/后分层量化共享后缀协方差、配对方差缩减、与真实闭环首动作 regret，并在严格等前向预算下正面检验共享后缀 CRN 均值 vs 独立后缀均值 vs 3 行固定 CEM 均值后缀扩大首动作（D 臂）。",
+    "mechanism": "严格等前向预算 N=M*K（Stage-0a 预注册 M=16, K=4, N=64，主代价仅预注册均值，严禁事前扫 CVaR/softmin/截尾），从相同 CEM 提议分布抽取 M 个候选首动作块并配对同一组 K 条共享后缀池构造 M*K 配对代价矩阵 C_{i,j}，通过跨共享后缀均值（后续视证据决定是否保留条件共享噪声或部分后缀配对）隔离后缀采样噪声对首动作排序的混杂，零重训、零额外验证器、零示范检索。",
+    "transfer_scope": "首套公开非地板载体：官方开源预训练冻结检查点 quentinll/lewm-cube + swm/OGBCube-v0（H=5, action_block=5, 全臂统一 receding_horizon=1, 单卡严格 FP32）；首套通过全部 5 条硬止损红线且配对方差缩减、接触区真实首动作排序改善、平凡后缀方案留有余量三者同时成立后，再进 Stage-0b（补 iCEM / 短视界 / Warm-Start / MPPI 与等墙钟闭环）及第二套公开检查点（quentinll/lewm-reacher / lewm-pusht / DINO-WM）。",
+    "baseline": "A: 标准 64 候选 CEM（衡首动作覆盖代价）；B: 16x4 独立后缀均值（隔离边际化）；D（头号 3 行杀手平替）: 固定 CEM 均值后缀 cem_mean[1:] + 扩大首动作采样至 N=64；Stage-0b 进一步强制对照短视界 CEM（对标 Sub61891）、iCEM (2008.06389)、Warm-Start CEM、MPPI 及 ASAR (2607.23602) 前缀平滑参考。",
+    "falsifier": "命中以下任一预注册红线立即 STOP：(a) 接触关键区共享后缀协方差 <= 0 或配对方差降幅 < 20% 且排序无改善 -> STOP CRN；(b) 排序 Kendall tau 更稳但真实物理首动作 regret 未降 -> STOP 当前机制；(c) D 臂固定均值后缀或短视界 CEM 打平 -> STOP 方法；(d) 共享后缀均值系统性排斥真实可成功的接触首动作 -> STOP 开环共享；(e) 新协议 receding_horizon=1 下 Oracle < 60% 或强基线余量 < 15 pp -> STOP 当前载体。",
+    "top_risk": "① 共享开环后缀均值奖励对随机后续的容忍度而非闭环最优可达性 Q*(z,a)=min_u C(z,a,u)，在 Cube 接触分岔区出现协方差归零/为负或排序反噬；② 3 行固定 CEM 均值后缀（D 臂）直接消除后缀噪声并保留更大首动作覆盖，直接打平共享后缀边际化；③ 切至 receding_horizon=1 后因终端代价到达时间推移导致基准余量异常。",
+    "recommendation": "优先验证（im-jepa 与 Codex 顾问联合拍板 CONDITIONAL GO，双路独立查重均判 YELLOW 无 RED 撞车，先跑官方 quentinll/lewm-cube 10 分钟四臂 Stage-0a 真实首动作反事实探针）",
+    "covered": false
+  },
+  "plan": {
+    "experiment": "experiments/nv202_03_jepa_paired_suffix_mpc",
+    "axis": "first_action_regret_and_closed_loop_sr",
+    "unit": "pp",
+    "target": 8.0,
+    "minimum": 5.0,
+    "cost_cap": 24.0,
+    "guard": "单卡严格 FP32、全臂统一 receding_horizon=1、严格等前向预算 N=M*K，Stage-0a 主代价仅预注册均值且必须按接触前/中/后分层直测真实物理首动作 regret 与闭环 SR（绝不把 Kendall tau 当充分代理），必胜 D 臂固定均值后缀、B 臂独立后缀均值、A 臂标准 CEM、短视界 CEM 与 iCEM",
+    "stop": "命中五条预注册硬红线之一立即 STOP：接触区协方差<=0或方差降<20%且排序无改善 / 真实首动作 regret 不降 / D 臂固定均值后缀或短视界打平 / 共享后缀系统排斥真可成功接触首动作 / 新协议 Oracle<60% 或余量<15pp",
+    "split": "probe_seeds=[0,1,2]（24-32 独立初态 × 3 组独立后缀池）仅用于 Stage-0a/0b 快筛；holdout_seeds=[100,101,102,103,104] 严格互斥留出用于 Tier-1/Tier-2；首套 quentinll/lewm-cube 过关后再启第二套公开检查点",
+    "closure": "官方 quentinll/lewm-cube（receding_horizon=1）+ 第二套跨任务/跨冻结检查点 + 完整等预算与等墙钟对照（Std-CEM / Indep-Suffix / FixedMean-Suffix D 臂 / Short-Horizon / iCEM / Warm-Start / MPPI / ASAR 参考）+ 接触分层协方差与失败边界分析全部完成即主动收口"
+  }
+}
