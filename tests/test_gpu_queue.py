@@ -202,6 +202,43 @@ class GpuQueueTest(unittest.TestCase):
         self.assertFalse(pool.ssh_ok("4090-D", t))   # registered foreign task (e.g. a2r)
         self.assertFalse(pool.ssh_ok("4090_youxian1", t))
 
+    def test_l40s_retry_locks_pending_node_and_forwards_resource_flags(self):
+        # 1) Retry with a valid l40s-1 .pending reservation locks node_pref="l40s-1" for collection
+        lj = Path(self.tmp.name, "res", "p1015.json")
+        lj.parent.mkdir(parents=True, exist_ok=True)
+        res_p = lj.with_name(lj.name + ".pending")
+        self.submit(1, "--no-check")
+        self.q.mutate(lambda d: (
+            d["tasks"][0]["argv"].extend(["--local-json", str(lj)]),
+            d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto", rc=3),
+        ))
+        res_p.write_text(json.dumps({
+            "node": "l40s-1", "task": "nv1_1", "attempt": "att123", "job": "p1015_job"
+        }), encoding="utf-8")
+        self.assertEqual(self.q.main(["retry", "T0001", "--by", "monitor"]), 0)
+        t0 = self.q.load()["tasks"][0]
+        self.assertEqual(t0["status"], "pending")
+        self.assertEqual(t0["node_pref"], "l40s-1")
+
+        # 2) Mismatched reservation refuses retry instead of silently dropping or re-dispatching
+        self.q.mutate(lambda d: d["tasks"][0].update(status="failed", node="l40s-1", node_pref="auto"))
+        res_p.write_text(json.dumps({"node": "l40s-1", "task": "wrong_task", "attempt": "a", "job": "j"}), encoding="utf-8")
+        self.assertNotEqual(self.q.main(["retry", "T0001", "--by", "monitor"]), 0)
+
+        # 3) _spawn forwards --l40s-resource exclusive for timing tasks and --share-ok for shareable tasks
+        spawned: list[list[str]] = []
+        fake_popen = mock.Mock(return_value=mock.Mock(pid=1234))
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=lambda cmd, **kw: (spawned.append(cmd), fake_popen(cmd, **kw))[1]):
+            self.q._spawn({"id": "T9001", "node": "l40s-1", "attempts": 1, "argv": ["--task", "x"], "timing_exclusive": True, "share_ok": True})
+            self.q._spawn({"id": "T9002", "node": "l40s-1", "attempts": 1, "argv": ["--task", "y"], "timing_exclusive": False, "share_ok": True})
+            self.q._spawn({"id": "T9003", "node": "l40s-1", "attempts": 1, "argv": ["--task", "z"], "timing_exclusive": False, "share_ok": False})
+        self.assertIn("--l40s-resource", spawned[0])
+        self.assertIn("exclusive", spawned[0])
+        self.assertNotIn("--share-ok", spawned[0])
+        self.assertIn("--share-ok", spawned[1])
+        self.assertNotIn("--l40s-resource", spawned[2])
+        self.assertNotIn("--share-ok", spawned[2])
+
 
 if __name__ == "__main__":
     unittest.main()

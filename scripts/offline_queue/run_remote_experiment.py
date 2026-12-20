@@ -234,10 +234,13 @@ def _launch(args, state, pending, uploads, command):
         job = state["job"] = slot["job_id"]
         rlog = f"/workspace/auto_queue/logs/{job}.log"
         # gpu_queue_runner.py refuses `add` outside explore mode; the login shell on l40s does not inherit ours.
+        resource = getattr(args, "l40s_resource", "auto")
+        if resource == "auto" and getattr(args, "share_ok", False) and 0 < args.vram_mib <= 4096:
+            resource = "light"
         add = shlex.join(["env", "AUTO_RESEARCH_MODE=explore", NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
                           "--work_dir", "/workspace/auto_queue", "add", "--id", job,
                           "--name", args.task, "--cmd", command, "--cwd", rdir,
-                          "--priority", str(slot["priority"])])
+                          "--priority", str(slot["priority"]), "--resource", resource])
     else:
         ssh = ["ssh", "-n", *SSH_BASE_OPTS, node]
         subprocess.run([*ssh, f"mkdir -p {rdir}"], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, timeout=20)
@@ -587,6 +590,8 @@ def main() -> int:
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")
     ap.add_argument("--remote-env", default="", help="Optional shared venv name on remote g1 nodes (boden-4090d defaults to 'sim311')")
     ap.add_argument("--setup-cmd", default="", help="Optional setup shell command for remote g1 nodes (boden-4090d / colab-g1)")
+    ap.add_argument("--l40s-resource", choices=("auto", "cpu", "exclusive"), default="auto",
+                    help="L40S only: cpu for verified CPU-only jobs, exclusive for timing, auto otherwise")
     ap.add_argument("--share-ok", action="store_true",
                     help="g1 nodes: the executor may pack this job with others on one GPU (ordinary training only; "
                          "never for wall-clock/FPS/latency measurements). Default: exclusive GPU")

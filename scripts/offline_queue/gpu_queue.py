@@ -792,6 +792,18 @@ def cmd_retry(a) -> int:
             ok_cap, reason = check_needs(t["node_pref"], t.get("needs") or [], cfg)
             if not ok_cap:
                 return t, f"GPUQ_NODE_LACKS {t['node_pref']} {reason}"
+        # A retained L40S receipt is a collection request, even when the GPU is full.
+        lj = _local_json(t["argv"])
+        reservation = lj.with_name(lj.name + ".pending") if lj else None
+        if t.get("node") == "l40s-1" and reservation and reservation.exists():
+            try:
+                info = json.loads(reservation.read_text(encoding="utf-8"))
+                if (info.get("node") != "l40s-1" or info.get("task") != t.get("argv_task")
+                        or not info.get("attempt") or not info.get("job")):
+                    return t, "reservation mismatch; reconcile before retry"
+            except (OSError, ValueError, AttributeError):
+                return t, "unreadable reservation; reconcile before retry"
+            t["node_pref"] = "l40s-1"
         t["history"].append(dict(at=_now(), ev="retry", by=a.by))
         t.update(status="pending", runner_pid=None, rc=None, ended_at=None, started_at=None,
                  reconcile_needed=False, note=f"manual retry by {a.by}")
@@ -810,6 +822,11 @@ def cmd_run(a) -> int:
     logs.mkdir(parents=True, exist_ok=True)
     alive = logs / f"{t['id']}.alive"
     argv = [sys.executable, "-X", "utf8", str(RRE), *t["argv"], "--node", t["node"]]
+    if t["node"] == "l40s-1":
+        if t.get("timing_exclusive"):
+            argv.extend(["--l40s-resource", "exclusive"])
+        elif t.get("share_ok") and "--share-ok" not in argv:
+            argv.append("--share-ok")
     with open(logs / f"{t['id']}.log", "ab") as log:
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} attempt {t['attempts']} node={t['node']}\n".encode())
         log.write((shlex.join(argv) + "\n").encode("utf-8", "replace"))
