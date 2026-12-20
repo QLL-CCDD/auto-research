@@ -11,13 +11,15 @@
 
 ## 首轮
 
-1. 登记战线：
-   ```powershell
-   $env:AUTO_RESEARCH_MODE='explore'
-   python -X utf8 Q\wait_job_done.py --enroll-lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --track "{{TRACK}}"
-   ```
-   返回码 5 说明线名被别的对话占着：确认原对话已停后加 `--replace <原ID>`，确认不了就发信给 `idea-manager`。
-2. 后台只挂一个等待：有在队任务时挂 `python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`，它同时看信箱；手上没有任务时挂 `python -X utf8 Q\ar_mail.py wait --to {{LANE}}`。
+1. 登记战线（多总管模式下必填 `--owner {{OWNER_MANAGER}}`；单总管填 `idea-manager`）：
+   - **首次开线**：
+     ```powershell
+     $env:AUTO_RESEARCH_MODE='explore'
+     python -X utf8 Q\wait_job_done.py --enroll-lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --track "{{TRACK}}" --owner {{OWNER_MANAGER}}
+     ```
+   - **自动长度换窗接班**：必须带交接单第 1 项精确命令 `--replace <旧CID> --handover-file <本次唯一交接单路径>`；若返回码 `5` / `HANDOVER_ABORTED`，说明旧窗已撤销本次换窗，**立即停单退出，严禁去掉 `--handover-file` 降级为裸 `--replace` 强抢**。
+   - **异常掉线后总管/人工接替**：仅在确认原对话已彻底停机且非自动换窗场景时，才可加 `--replace <原ID>`；确认不了就发信给所属总管（`{{OWNER_MANAGER}}`，单总管模式为 `idea-manager`）。
+2. 后台只挂一个等待（绑定成功后挂起）：有在队任务时挂 `python -X utf8 Q\gpu_queue.py wait --lane {{LANE}} --manual-ack`（它同时看信箱且不自动确认终态，处理完结果后再调 `gpu_queue.py ack-lane --lane {{LANE}} --keys <keys>` 确认，彻底防换窗或崩溃漏消费）；手上没有任务时挂 `python -X utf8 Q\ar_mail.py wait --to {{LANE}}`。
 3. 查墓碑：`python -X utf8 R\scripts\ledger_cli.py lessons --query "<本方向关键词>"`；查活题：`ledger_cli.py status --active`。接手存量题前先看它的 state 和结果文件，原单原位收尾，不重复派单。
 4. 立即开始下面的闭环。**不要停下来等人挑题。**
 
@@ -39,17 +41,18 @@
    ```
    - 入队时用 `--needs` 写明依赖包（分发器按 `node_capabilities.json` 真实能力表与异常隔离表筛卡）；测墙钟/FPS 任务必加 `--timing`（强制独占卡）；Tier-1 用 `--stage tier1`，Tier-2 确认用 `--stage confirm --priority 30`。
    - 同一题的 Stage-0 正式方案上限为 2 版（按 `--plan-version` 计数：同版拆套件/0a+0b、Tier-1 与基础设施 `retry` 均不扣第二版）；第三正式方案须先征得 `idea-manager` 同意再加 `--override`。
-   - 入队后只挂一个合并等待：`python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`（基于持久化 `lane_cursors.json` 零漏醒；如需崩溃安全事务消费可加 `--manual-ack` 并在处理完后 `gpu_queue.py ack-lane --lane {{LANE}} --keys ...`）。禁止直连 ssh 看卡或 `manage_task status` 轮询。
+   - 入队后只挂一个合并等待：`python -X utf8 Q\gpu_queue.py wait --lane {{LANE}} --manual-ack`（基于持久化 `lane_cursors.json` 零漏醒，实际处理完后再调 `gpu_queue.py ack-lane --lane {{LANE}} --keys ...` 确认消费）。禁止直连 ssh 看卡或 `manage_task status` 轮询。
 4. **送初审**（Tier-1 过了、Tier-2 之前）
    - 先自查契约：`python -X utf8 Q\make_evidence.py check --scope <scope.json> --probe <results\stage0_probe.json> --pilot <tier1.json>`（明确区分 `CONTRACT_MISSING` 补字段、`INFRA_ERROR` 排障重试、`SCIENCE_FAIL` 才记科学止损）。
    - 生成证据包：`make_evidence.py build --id <题号> --version-tag v1 --lane {{LANE}} --out-dir <题目录>\review --scope ... --probe ... --pilot ... --measured-gpuh-topic <题号>`（按阶段分账不串总账），按打印的命令带 `--lane {{LANE}}` 登记初审。
    - **不死等审稿**：送审后继续做下一题。初审裁决会经持久化 `review_outbox` 自动发到 `{{LANE}}` 信箱。
 5. **初审 PASS 后跑 Tier-2**（留出种子，`--stage confirm --priority 30` 入队；可选按 `GPT_BRIDGE.md` 权限合同发 `[GPT委托]` 复核）。跑完用 `make_evidence.py build ... --result <tier2.json> --repo-root R`（必须含 `headline/source/estimate/ci/worst/guard_ok/cost` 及 `audit_manifest.json` 对齐）生成 `evidence_result.json` 送总控。总控 PASS 并产出 `checks.json` 后，用 `make_evidence.py decide` 统一出结果卡结论（附四元决策行；`write_authorized` 恒为 `false`）。
-6. **交卡、止损与衍生问题**：每张卡（WRITE_CANDIDATE / ONE_TEST / HOLD / STOP；若审查裁决 `REJECT` 须单列违规升级，绝不静默算科学失败）都给 `idea-manager` 发一封摘要信（附决策四元行、证据路径与方向外/衍生线索）。仅有效科学负结果才执行 `ledger_cli.py stop --id <题号> --reason "<铁证>" --level L0_FALSIFIED`。**区分方法失败与研究问题失败**；凡涉及已确定核心 Idea 的大幅收窄、替换、合并或目标变更，先发信给 `idea-manager` 转报钱磊决定。然后马上开下一题。
-7. **补题**：手里没题时，先在本方向内自己补：查 `lessons`、检索新近文献、看本线的 leads。连续 3 题证伪或方向明显没有余量时，发信给 `idea-manager` 申请 ROTATE。
+6. **交卡、止损与衍生问题**：每张卡（WRITE_CANDIDATE / ONE_TEST / HOLD / STOP；若审查裁决 `REJECT` 须单列违规升级，绝不静默算科学失败）都直接给实际所属总管（`--to {{OWNER_MANAGER}}`，单总管模式填 `idea-manager`；`ar_mail` 按 `--to` 直投，不自动改投）发一封摘要信（附决策四元行、证据路径与方向外/衍生线索）。仅有效科学负结果才执行 `ledger_cli.py stop --id <题号> --reason "<铁证>" --level L0_FALSIFIED`。**区分方法失败与研究问题失败**；凡涉及已确定核心 Idea 的大幅收窄、替换、合并或目标变更，先发信给实际所属总管转报钱磊决定。然后马上开下一题。
+7. **补题**：手里没题时，先在本方向内自己补：查 `lessons`、检索新近文献、看本线的 leads。连续 3 题证伪或方向明显没有余量时，发信给所属总管（`--to {{OWNER_MANAGER}}`）申请 ROTATE。
 
 ## 红线
 
 - 遵守 AGENTS.md 的选题禁令、禁用基准、G1–G41 和 `EXPLOSIVE_GAIN_HOLD` 七步排雷。出现暴涨，先暂挂，交第二个独立代理复核。
 - Tier-2 结果、初审或总控 PASS 都不触发写稿；写稿要钱磊点名授权。
 - 不碰别的线的 state，不替审稿人结单，不挂 `schedule`。
+- **长度换窗全自动自接续**：上下文达 `550K` 软 / `750K` 硬水位（兜底 `1000 KB`）时，在当前原子步骤落盘后**直接按 `00_common.md` 七步硬检查清单**执行（先停旧窗 `wait` → 最终对账 → 写齐带 8 位随机 hex 唯一文件名的 8 项交接单含 `Q\lane_prompts\{{LANE}}.md` 与在途作业 → 自主调用 `ConversationService/CreateConversation` 拉起下一代 `{{LANE}}` 窗，首轮 `--enroll-lane {{LANE}} --replace <旧CID> --handover-file <本次唯一交接单路径>` 同锁接管成功后再重挂唯一 `wait`），并向实际所属总管（`--to {{OWNER_MANAGER}}`，单总管模式填 `idea-manager`）发极简备案信后旧窗彻底封存；不再停单干等总管或钱磊代开。

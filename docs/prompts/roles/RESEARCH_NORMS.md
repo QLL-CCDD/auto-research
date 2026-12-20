@@ -8,12 +8,12 @@
 
 | 职责分类 | 角色名 | 数量 | 入口提示词 | 唯一写入者 | 禁止事项 | 换窗/接替方 |
 |---|---|---|---|---|---|---|
-| 运行职责 1 | **idea 总管** | 1 | `02_idea_manager.md` | `idea_manager_id.txt`、`idea-manager-notes.md`、`lane_prompts/*.md` | 不跑实验、不审稿、不挂 `schedule`、不改他线 state | 授权非本人协调方，无授权报钱磊（禁自指） |
-| 运行职责 2 | **方向调研子对话** | 每大方向 1 个 | `03_direction_lane.md` | 本线实验目录与回执 | 不碰他线 state、不自审、不绕队列直连挑卡、不挂 `schedule` | `idea 总管`（停接单→对账→交权→`--replace`） |
-| 运行职责 3 | **审查窗口·初审** | 1 | `04_review_auditor.md` | `early_auditor_id.txt`、`review_queue.json`(auditor) | 不看执行方自述、不补证据、不跑实验、不审 Tier-2、不挂 `schedule` | `idea 总管` 或钱磊（强制 `--replace <旧ID>`） |
-| 运行职责 4 | **审查窗口·总控** | 1 | `05_review_controller.md` | `lead_controller_id.txt`、`checks.json`、`review_queue.json`(controller) | 不看自述、不跑实验、不替初审、不挂 `schedule`、PASS 不等于授权写稿 | `idea 总管` 或钱磊（强制 `--replace <旧ID>`） |
-| 运行职责 5 | **仓库管理（总监控）** | 1 | `06_repo_manager.md` | `repo_manager_id.txt`、唯一 30m `schedule`、队列调序/改派/取消/重试 | 不跑 `next-actions/watch/host`、不替审稿结单、不越权指派选题 | 报钱磊（禁自指） |
-| 工程维护 6 | **管线升级** | 1 | `01_pipeline_upgrade.md` | `pipeline_optimizer_id.txt`、`local/*` PR、受控清单部署 `deploy_offline_queue.py` | 不直推 `main`、不接管实验、不改 Codex `AGENTS.override.md`、不盲覆 `AGENTS.md` | 钱磊直接开窗替换 |
+| 运行职责 1 | **idea 总管** | 每专项 1 个 | `02_idea_manager.md` | `idea_manager_*_id.txt`、`idea-manager-notes-*.md`、`lane_prompts/*.md` | 不跑实验、不审稿、不挂 `schedule`、不改他线 state | 长度换窗：本窗按七步清单自主 `CreateConversation` 自接续；掉线：钱磊（禁向自己发信） |
+| 运行职责 2 | **方向调研子对话** | 每大方向 1 个 | `03_direction_lane.md` | 本线实验目录与回执 | 不碰他线 state、不自审、不绕队列直连挑卡、不挂 `schedule` | 长度换窗：本窗按七步清单自主自接续并备案分总管（强制 `--replace`）；掉线：分总管 |
+| 运行职责 3 | **审查窗口·初审** | 1 | `04_review_auditor.md` | `early_auditor_id.txt`、`review_queue.json`(auditor) | 不看执行方自述、不补证据、不跑实验、不审 Tier-2、不挂 `schedule` | 长度换窗：本窗按七步清单自主自接续（强制 `--replace`）；掉线：`idea 总管` 或钱磊 |
+| 运行职责 4 | **审查窗口·总控** | 1 | `05_review_controller.md` | `lead_controller_id.txt`、`checks.json`、`review_queue.json`(controller) | 不看自述、不跑实验、不替初审、不挂 `schedule`、PASS 不等于授权写稿 | 长度换窗：写完 `checks.json` 后本窗自主自接续（强制 `--replace`）；掉线：`idea 总管` 或钱磊 |
+| 运行职责 5 | **仓库管理（总监控）** | 1 | `06_repo_manager.md` | `repo_manager_id.txt`、唯一 30m `schedule`、队列调序/改派/取消/重试 | 不跑 `next-actions/watch/host`、不替审稿结单、不越权指派选题 | 长度换窗：清旧 `schedule` 后本窗自主自接续（强制 `--replace`）；掉线：钱磊（禁向自己发信） |
+| 工程维护 6 | **管线升级** | 1 | `01_pipeline_upgrade.md` | `pipeline_optimizer_id.txt`、`local/*` PR、受控清单部署 `deploy_offline_queue.py` | 不直推 `main`、不接管实验、不改 Codex `AGENTS.override.md`、不盲覆 `AGENTS.md` | 长度换窗：本窗按七步清单自主自接续；掉线：钱磊 |
 
 - **GPT（Codex）定位**：Antigravity 的执行与审查工具，不找 idea，仅通过 `gpt` 信箱按 [GPT_BRIDGE.md](GPT_BRIDGE.md) 权限合同承接 `cross_check / analyze / validate / branch_run` 四类 `[GPT委托]`；回执仅作附加证据，不替代初审/总控结单。
 
@@ -72,7 +72,7 @@
 
 ## 四、省 Token 纪律、上下文交接与决策汇报（P2-02 / P2-03）
 
-- **预警信号与安全交接点（不做虚假单位换算）**：Antigravity 窗以 transcript 体积约 **600 KB** 为换窗预警（Codex 窗按实际上下文占比），在当前单步原子操作完成后进入安全交接点。
-- **短交接模板（≤3 KB，只留 6 项）**：① 活跃任务键（`Txxxx#try`）；② 当前证据版本哈希；③ 未决审稿票号；④ 在途远端作业 ID；⑤ 下一步唯一动作；⑥ 禁止重做项。
+- **预警信号、全自动自接续与安全交接点**：Antigravity 窗优先按真实上下文 token（`input_tokens + cache_read_tokens`）计数，**`550K` 软预警 / `750K` 硬预警**（无 token 元数据时按 **`1000 KB`** 兜底；Codex 窗按实际上下文占比 `60%`）。凡上下文长度触线，**所有角色均已获授权**在当前单步原子操作完成后直接按 `00_common.md` 七步硬清单自主调用 `ConversationService/CreateConversation` 拉起下一代新窗无缝接续，不再停单等人工或上级开窗。
+- **交接单必填 8 项（≤4 KB，缺一不可）**：① 旧窗 CID、专属 ID 文件 / 战线名 / 号段 / owner 与精确同锁接管命令（统一使用带 `--replace <旧CID> --handover-file <本次唯一 8 位随机 hex 交接单路径>` 的 `--bind-role` / `--enroll-lane`，严禁无锁手工覆写）；② 专属笔记与持久 Codex 顾问 `thread_id`（如有，必须继续 `resume` 复用）；③ 活跃任务键（`Txxxx#try`）；④ 当前证据版本哈希与关键路径；⑤ 未读信件与未决审稿票号；⑥ 在途远端作业 ID 与 `.pending`；⑦ 新窗首轮接管与前 3 步动作；⑧ 永久禁止重做 / 已止损项。
 - **结果卡决策四元行（P2-03）**：每份结论或建议保留一行 `能支持什么 | 最强反例 | 下一项及成本 | 两种结果各怎么做`；若两种结果不改变行动，直接删去该补测建议。
 - **汇报口径**：阶段汇报置顶《冷水四问》（净增益、主证区间、Where It Fails、样本量）；巡检只报各阶段成功率、队列与可行动异常，不贴原始日志。

@@ -1156,47 +1156,358 @@ def role_runtime(role: str) -> str:
     return "unknown"
 
 
-def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = "") -> int:
-    """Register a conversation of any runtime as auditor, controller or monitor (one per role across runtimes).
+_HANDOVER_STRUCT_RE = re.compile(
+    r"^handover-(?P<owner>[A-Za-z0-9][A-Za-z0-9._-]{0,47})-"
+    r"(?P<date>\d{4}-\d{2}-\d{2})-"
+    r"(?P<cid_prefix>[A-Za-z0-9_-]{6,16})-"
+    r"(?P<attempt>[0-9a-fA-F]{8})\.md$"
+)
+_MANAGER_ID_FILE_RE = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
+
+
+def _resolve_bindable_role(role: str) -> tuple[str, str] | None:
+    """Resolve any lock-bound non-lane role to (canonical_role, id_filename)."""
+    r = (role or "").strip().lower()
+    if not r:
+        return None
+    if r in ROLE_ID_FILES:
+        return r, ROLE_ID_FILES[r]
+    if r in ("upgrade", "pipeline_optimizer"):
+        return "upgrade", "pipeline_optimizer_id.txt"
+    if r == "idea-manager":
+        return "idea-manager", "idea_manager_id.txt"
+    m_im = re.fullmatch(r"im-([a-z0-9][a-z0-9_-]{0,36})", r)
+    if m_im:
+        slug_raw = m_im.group(1)
+        return f"im-{slug_raw.replace('_', '-')}", f"idea_manager_im_{slug_raw.replace('-', '_')}_id.txt"
+    m_mgr = re.fullmatch(r"idea-manager-([a-z0-9][a-z0-9_-]{0,36})", r)
+    if m_mgr:
+        tag_raw = m_mgr.group(1)
+        tag_us = tag_raw.replace("-", "_")
+        if tag_us == "im" or tag_us.startswith("im_"):
+            return None
+        return f"idea-manager-{tag_raw.replace('_', '-')}", f"idea_manager_{tag_us}_id.txt"
+    return None
+
+
+def _manager_alias_files(role_canon: str) -> list[Path]:
+    """All idea_manager_*_id.txt files in STATE_DIR normalizing to role_canon (sorted, matching ar_mail.manager_id_map).
+    Uses os.scandir() directly so enumeration OSError (e.g. PermissionError) propagates instead of silently returning []."""
+    entries: list[tuple[str, Path]] = []
+    try:
+        it = os.scandir(STATE_DIR)
+    except FileNotFoundError:
+        return []
+    with it:
+        for entry in it:
+            if not entry.is_file():
+                continue
+            m = _MANAGER_ID_FILE_RE.match(entry.name)
+            if not m:
+                continue
+            tag = m.group(1).lower().replace("_", "-")
+            addr = tag if tag.startswith("im-") else f"idea-manager-{tag}"
+            if addr == role_canon:
+                entries.append((entry.name, Path(entry.path)))
+    entries.sort(key=lambda kv: kv[0])
+    return [p for _, p in entries]
+
+
+def _role_effective_id(role_canon: str, id_fname: str) -> tuple[str, list[Path], list[str]]:
+    """Resolve effective CID for role_canon, honoring legacy hyphen/underscore manager alias files identically to ar_mail.
+    Raises OSError / UnicodeDecodeError if any target role ID file cannot be read (caller MUST block with rc=4)."""
+    canonical = STATE_DIR / id_fname
+    if role_canon in ROLE_ID_FILES or role_canon in ("upgrade", "idea-manager"):
+        cur = _id_text(canonical)
+        return cur, [canonical], ([cur] if cur else [])
+    files = _manager_alias_files(role_canon)
+    if canonical.is_file() and canonical not in files:
+        files.append(canonical)
+    effective = ""
+    distinct: list[str] = []
+    for fp in files:
+        c = _id_text(fp)
+        if c:
+            effective = c
+            if c not in distinct:
+                distinct.append(c)
+    return effective, files, distinct
+
+
+def _all_bound_role_cids() -> dict[str, str]:
+    """Current non-empty CIDs across all fixed and dynamic non-lane roles (tolerating corrupt unrelated files)."""
+    out: dict[str, str] = {}
+    for role_name, fname in (
+        ("auditor", "early_auditor_id.txt"),
+        ("controller", "lead_controller_id.txt"),
+        ("monitor", "repo_manager_id.txt"),
+        ("upgrade", "pipeline_optimizer_id.txt"),
+        ("idea-manager", "idea_manager_id.txt"),
+    ):
+        try:
+            c = _id_text(STATE_DIR / fname)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if c:
+            out[role_name] = c
+    for mgr_name, mgr_cid in _manager_id_map().items():
+        if mgr_cid:
+            out[mgr_name] = mgr_cid
+    return out
+
+
+def _resolve_handover_path(handover_file: str, owner_tag: str = "") -> Path | None:
+    raw = (handover_file or "").strip()
+    if not raw:
+        return None
+    p = Path(raw)
+    if not p.is_absolute():
+        p = STATE_DIR / p
+    try:
+        if p.is_symlink():
+            return None
+        res = p.resolve()
+        state_root = STATE_DIR.resolve()
+    except OSError:
+        return None
+    if res.parent != state_root:
+        return None
+    m = _HANDOVER_STRUCT_RE.fullmatch(res.name)
+    if not m:
+        return None
+    tag_clean = owner_tag.strip().lower()
+    if tag_clean and m.group("owner").lower() != tag_clean:
+        return None
+    return res
+
+
+def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = "", handover_file: str = "") -> int:
+    """Register a conversation of any runtime as auditor, controller, monitor, upgrade, idea-manager or im-<slug>.
     A GPT review service whose thread is no longer named by the id file reports REPLACED and stops reviewing."""
-    role, cid, runtime = role.strip().lower(), cid.strip(), (runtime.strip().lower() or "antigravity")
+    cid, runtime = cid.strip(), (runtime.strip().lower() or "antigravity")
     if not re.match(r"^[a-z][a-z0-9_-]{0,31}$", runtime):
         print(f"--runtime must be a short name such as antigravity or codex, got {runtime!r}", file=sys.stderr)
         return 2
-    if role not in ROLE_ID_FILES or not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid):
-        print("--bind-role needs auditor|controller|monitor and --cid <conversation id>", file=sys.stderr)
+    resolved = _resolve_bindable_role(role)
+    if resolved is None or not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid):
+        print(
+            "--bind-role needs auditor|controller|monitor|upgrade|idea-manager|im-<slug>|idea-manager-<tag> "
+            "and --cid <conversation id>",
+            file=sys.stderr,
+        )
         return 2
-    idf = STATE_DIR / ROLE_ID_FILES[role]
+    role_canon, id_fname = resolved
+    idf = STATE_DIR / id_fname
     bfile = _bindings_file()
-    with _state_lock(bfile):
-        for other, fname in ROLE_ID_FILES.items():
-            if other != role and _id_text(STATE_DIR / fname) == cid:
+    with _state_lock(bfile), _state_lock(NV_LANES_FILE):
+        if handover_file.strip():
+            hf = _resolve_handover_path(handover_file, owner_tag=role_canon)
+            aborted = hf.with_name(hf.name + ".aborted") if hf is not None else None
+            if hf is None or not hf.is_file() or (aborted is not None and aborted.exists()):
+                print(
+                    f"HANDOVER_ABORTED role={role_canon} file={handover_file!r} "
+                    "(missing/aborted/tombstoned/invalid handover filename)",
+                    file=sys.stderr,
+                )
+                return 5
+        for other, other_cid in _all_bound_role_cids().items():
+            if other != role_canon and other_cid == cid:
                 print(f"ROLE_BIND_REFUSED {cid} already serves as {other}", file=sys.stderr)
                 return 5
         if any(x["cid"] == cid for x in load_lane_records()):
-            print(f"ROLE_BIND_REFUSED {cid} runs a research lane; reviewers and the monitor need their own conversation",
+            print(f"ROLE_BIND_REFUSED {cid} runs a research lane; governance roles need their own conversation",
                   file=sys.stderr)
             return 5
-        cur = _id_text(idf)
+        try:
+            cur, alias_files, distinct_cids = _role_effective_id(role_canon, id_fname)
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"ROLE_ID_UNREADABLE role={role_canon} err={exc}", file=sys.stderr)
+            return 4
+        if len(distinct_cids) > 1 and replace.strip() != cur:
+            print(
+                f"ROLE_BIND_REFUSED conflicting alias files for {role_canon} (effective={cur}, all={distinct_cids}); "
+                f"pass --replace {cur} to migrate cleanly",
+                file=sys.stderr,
+            )
+            return 5
         if cur and cur not in (cid, "UNREGISTERED_HUB") and replace.strip() != cur:
-            print(f"ROLE_BIND_REFUSED {idf.name} names {cur}; once it is stopped pass --replace {cur}", file=sys.stderr)
+            print(f"ROLE_BIND_REFUSED {role_canon} names {cur}; once it is stopped pass --replace {cur}", file=sys.stderr)
             return 5
         try:
             data = json.loads(bfile.read_text(encoding="utf-8-sig")) if bfile.is_file() else {}
             data = data if isinstance(data, dict) else {}
         except ValueError:
             data = {}
-        prev_gen = int((data.get(role) or {}).get("generation") or 0) if isinstance(data.get(role), dict) else 0
+        prev_gen = int((data.get(role_canon) or {}).get("generation") or 0) if isinstance(data.get(role_canon), dict) else 0
         new_gen = prev_gen if (cur == cid and prev_gen > 0) else (prev_gen + 1)
-        data[role] = {"cid": cid, "runtime": runtime, "generation": new_gen,
-                      "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                      "replaced": cur if cur != cid else ""}
+        data[role_canon] = {"cid": cid, "runtime": runtime, "generation": new_gen,
+                            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            "replaced": cur if cur != cid else ""}
         idf.parent.mkdir(parents=True, exist_ok=True)
-        tmp = idf.with_name(f"{idf.name}.{os.getpid()}.tmp")
-        tmp.write_text(cid, encoding="utf-8")
-        os.replace(tmp, idf)
-        _atomic_write_json(bfile, data)
-    print(f"ROLE_BOUND role={role} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
+        prev_idf_bytes: bytes | None = None
+        if idf.is_file():
+            try:
+                prev_idf_bytes = idf.read_bytes()
+            except OSError as exc:
+                print(f"ROLE_ID_UNREADABLE role={role_canon} err={exc}", file=sys.stderr)
+                return 4
+
+        pid = os.getpid()
+        idf_tmp = idf.with_name(f"{idf.name}.{pid}.tmp")
+        rb_tmp = idf.with_name(f"{idf.name}.{pid}.rb.tmp") if prev_idf_bytes is not None else None
+        bfile_tmp = bfile.with_name(f"{bfile.name}.{pid}.tmp")
+
+        def _cleanup_staged(keep_rb: bool = False) -> None:
+            for st in (idf_tmp, None if keep_rb else rb_tmp, bfile_tmp):
+                if st is not None:
+                    try:
+                        st.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+
+        # Phase 1 (pre-stage): serialize metadata + pre-write all temp files (including rollback backup)
+        # BEFORE mutating any live file so disk-full or UnicodeEncodeError never causes a half-commit.
+        try:
+            bfile_bytes = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+            idf_bytes = cid.encode("utf-8")
+            if rb_tmp is not None and prev_idf_bytes is not None:
+                rb_tmp.write_bytes(prev_idf_bytes)
+            idf_tmp.write_bytes(idf_bytes)
+            bfile_tmp.write_bytes(bfile_bytes)
+        except (OSError, ValueError, TypeError, UnicodeError) as exc:
+            _cleanup_staged()
+            print(f"ROLE_BIND_STAGE_FAILED role={role_canon} err={exc}", file=sys.stderr)
+            return 4
+
+        def _rollback_idf() -> bool:
+            try:
+                if rb_tmp is not None:
+                    os.replace(rb_tmp, idf)
+                else:
+                    idf.unlink(missing_ok=True)
+                return True
+            except OSError as rb_exc:
+                print(f"ROLE_BIND_ROLLBACK_FAILED role={role_canon} err={rb_exc}", file=sys.stderr)
+                return False
+
+        # Phase 2 (commit): atomic renames + readback verification; any failure rolls back via pre-staged rb_tmp.
+        try:
+            os.replace(idf_tmp, idf)
+        except OSError as exc:
+            _cleanup_staged()
+            print(f"ROLE_BIND_COMMIT_FAILED role={role_canon} err={exc}", file=sys.stderr)
+            return 4
+        try:
+            if _id_text(idf) != cid:
+                rb_ok = _rollback_idf()
+                _cleanup_staged(keep_rb=not rb_ok)
+                print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} file={idf.name}", file=sys.stderr)
+                return 4
+            os.replace(bfile_tmp, bfile)
+        except (OSError, UnicodeError) as exc:
+            rb_ok = _rollback_idf()
+            _cleanup_staged(keep_rb=not rb_ok)
+            print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} err={exc}", file=sys.stderr)
+            return 4
+        if rb_tmp is not None:
+            try:
+                rb_tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+        for fp in alias_files:
+            try:
+                if fp == idf or (fp.exists() and idf.exists() and os.path.samefile(fp, idf)):
+                    continue
+            except OSError:
+                if fp == idf or fp.name.lower() == idf.name.lower():
+                    continue
+            try:
+                fp.unlink(missing_ok=True)
+            except OSError:
+                pass
+    print(f"ROLE_BOUND role={role_canon} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
+    return 0
+
+
+def abort_handover(handover_file: str, cid: str, role: str = "", lane: str = "") -> int:
+    """Atomically revoke a pending handover file under the same global lock order as bind_role/enroll_nv_lane.
+    Returns 0 if old cid still owns the role/lane and the handover is revoked; 5 if taken over; 2 if invalid/missing."""
+    cid_clean = cid.strip()
+    role_clean = role.strip().lower()
+    if role_clean == "all":
+        role_clean = ""
+    lane_clean = lane.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid_clean) or bool(role_clean) == bool(lane_clean):
+        print(
+            "--abort-handover requires --cid <old_cid> and exactly one of "
+            "--role <auditor|controller|monitor|upgrade|idea-manager|im-<slug>|idea-manager-<tag>> or --lane <lane>",
+            file=sys.stderr,
+        )
+        return 2
+    if role_clean:
+        resolved = _resolve_bindable_role(role_clean)
+        if resolved is None:
+            print(f"--abort-handover invalid --role {role_clean!r}", file=sys.stderr)
+            return 2
+        role_canon, id_fname = resolved
+        hf = _resolve_handover_path(handover_file, owner_tag=role_canon)
+        if hf is None:
+            print(
+                f"HANDOVER_INVALID file={handover_file!r} "
+                f"(must be handover-{role_canon}-<...>.md residing directly in STATE_DIR)",
+                file=sys.stderr,
+            )
+            return 2
+        aborted = hf.with_name(hf.name + ".aborted")
+        with _state_lock(_bindings_file()), _state_lock(NV_LANES_FILE):
+            try:
+                cur, _, _ = _role_effective_id(role_canon, id_fname)
+            except (OSError, UnicodeDecodeError) as exc:
+                print(f"ROLE_ID_UNREADABLE role={role_canon} err={exc}", file=sys.stderr)
+                return 4
+            if cur != cid_clean:
+                print(f"HANDOVER_ALREADY_TAKEN_OVER role={role_canon} owner={cur} != {cid_clean}", file=sys.stderr)
+                return 5
+            if hf.is_file():
+                os.replace(hf, aborted)
+            elif not aborted.is_file():
+                print(
+                    f"HANDOVER_NOT_FOUND role={role_canon} file={hf.name} (neither handover file nor .aborted exists)",
+                    file=sys.stderr,
+                )
+                return 2
+        print(f"HANDOVER_ABORTED_OK role={role_canon} cid={cid_clean} file={aborted.name}")
+        return 0
+    hf = _resolve_handover_path(handover_file, owner_tag=lane_clean)
+    if hf is None:
+        print(
+            f"HANDOVER_INVALID file={handover_file!r} "
+            f"(must be handover-{lane_clean}-<...>.md residing directly in STATE_DIR)",
+            file=sys.stderr,
+        )
+        return 2
+    aborted = hf.with_name(hf.name + ".aborted")
+    with _state_lock(_bindings_file()), _state_lock(NV_LANES_FILE):
+        try:
+            loaded = json.loads(NV_LANES_FILE.read_text(encoding="utf-8")) if NV_LANES_FILE.is_file() else {"lanes": []}
+            lanes = loaded.get("lanes", []) if isinstance(loaded, dict) else []
+        except (OSError, ValueError) as exc:
+            print("LANE_BLOCKED", exc, file=sys.stderr)
+            return 4
+        target = next((x for x in lanes if x.get("name") == lane_clean and x.get("active", True)), None)
+        cur = (target or {}).get("cid") or ""
+        if cur != cid_clean:
+            print(f"HANDOVER_ALREADY_TAKEN_OVER lane={lane_clean} owner={cur} != {cid_clean}", file=sys.stderr)
+            return 5
+        if hf.is_file():
+            os.replace(hf, aborted)
+        elif not aborted.is_file():
+            print(
+                f"HANDOVER_NOT_FOUND lane={lane_clean} file={hf.name} (neither handover file nor .aborted exists)",
+                file=sys.stderr,
+            )
+            return 2
+    print(f"HANDOVER_ABORTED_OK lane={lane_clean} cid={cid_clean} file={aborted.name}")
     return 0
 
 
@@ -1276,10 +1587,13 @@ def _manager_id_map() -> dict[str, str]:
     if not STATE_DIR.is_dir():
         return out
     for p in sorted(STATE_DIR.glob("idea_manager_*_id.txt")):
-        m = re.match(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$", p.name)
+        m = _MANAGER_ID_FILE_RE.match(p.name)
         if not m or not p.is_file():
             continue
-        cid = _id_text(p)
+        try:
+            cid = _id_text(p)
+        except (OSError, UnicodeDecodeError):
+            continue
         if not cid:
             continue
         tag = m.group(1).lower().replace("_", "-")
@@ -1289,12 +1603,12 @@ def _manager_id_map() -> dict[str, str]:
 
 
 def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False, runtime: str = "", state: str = "",
-                   replace: str = "", owner: str = "") -> int:
-    with _state_lock(NV_LANES_FILE):
-        return _edit_lane(name, cid, track, retire, runtime, state, replace, owner)
+                   replace: str = "", owner: str = "", handover_file: str = "") -> int:
+    with _state_lock(_bindings_file()), _state_lock(NV_LANES_FILE):
+        return _edit_lane(name, cid, track, retire, runtime, state, replace, owner, handover_file)
 
 
-def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner=""):
+def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner="", handover_file=""):
     name_clean = name.strip()
     cid_clean = cid.strip()
     runtime_clean = runtime.strip().lower()
@@ -1337,14 +1651,19 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner
     if not name_clean or not cid_clean:
         print("ERROR: --enroll-lane requires both lane name and --cid <conversation_id>", file=sys.stderr)
         return 2
-    for role_name, fname in ROLE_ID_FILES.items():
-        if _id_text(STATE_DIR / fname) == cid_clean:
-            print(f"LANE_REFUSED {cid_clean} is registered as {role_name}; a lane needs its own conversation",
-                  file=sys.stderr)
+    if handover_file.strip():
+        hf = _resolve_handover_path(handover_file, owner_tag=name_clean)
+        aborted = hf.with_name(hf.name + ".aborted") if hf is not None else None
+        if hf is None or not hf.is_file() or (aborted is not None and aborted.exists()):
+            print(
+                f"HANDOVER_ABORTED lane={name_clean} file={handover_file!r} "
+                "(missing/aborted/tombstoned/invalid handover filename)",
+                file=sys.stderr,
+            )
             return 5
-    for mgr_name, mgr_cid in _manager_id_map().items():
-        if mgr_cid == cid_clean:
-            print(f"LANE_REFUSED {cid_clean} is registered as manager {mgr_name}; a lane needs its own conversation",
+    for role_name, role_cid in _all_bound_role_cids().items():
+        if role_cid == cid_clean:
+            print(f"LANE_REFUSED {cid_clean} is registered as {role_name}; a lane needs its own conversation",
                   file=sys.stderr)
             return 5
     if runtime_clean == "antigravity":
@@ -1608,20 +1927,78 @@ def _check_hub_context_watermarks(
     hard_tokens: int = 750_000,
 ) -> list[str]:
     warns: list[str] = []
+    cid_re = re.compile(r"^[0-9A-Za-z_-]{6,64}$")
+    mgr_re = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
+    addr_re = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
+    brain_root = brain_dir.resolve()
+
+    def _read_valid_cid(fp: Path) -> str | None:
+        if not fp.is_file():
+            return None
+        raw = None
+        for n in range(6):
+            try:
+                raw = fp.read_text(encoding="utf-8-sig")
+                break
+            except PermissionError:
+                if n == 5:
+                    return None
+                time.sleep(0.05 * (n + 1))
+            except (OSError, UnicodeDecodeError):
+                return None
+        if raw is None:
+            return None
+        try:
+            cid = raw.strip()
+            if not cid or not cid_re.fullmatch(cid):
+                return None
+            cid_dir = (brain_root / cid).resolve()
+            if cid_dir.parent != brain_root:
+                return None
+            return cid
+        except OSError:
+            return None
+
+    role_cids: list[tuple[str, str]] = []
+    seen_roles: set[str] = set()
     for role_tag, fn in (
         ("repo_manager", "repo_manager_id.txt"),
         ("lead_controller", "lead_controller_id.txt"),
         ("cold_water_auditor", "early_auditor_id.txt"),
         ("pipeline_optimizer", "pipeline_optimizer_id.txt"),
     ):
+        cid = _read_valid_cid(STATE_DIR / fn)
+        seen_roles.add(role_tag)
+        if cid:
+            role_cids.append((role_tag, cid))
+    try:
+        # Mirror ar_mail.manager_id_map(): validate CID before binding normalized address; last valid file wins.
+        mgr_resolved: dict[str, str] = {}
+        single_cid = _read_valid_cid(STATE_DIR / "idea_manager_id.txt")
+        if single_cid:
+            mgr_resolved["idea-manager"] = single_cid
+        for fp in sorted(STATE_DIR.glob("idea_manager_*_id.txt")):
+            m = mgr_re.match(fp.name)
+            if not m or not fp.is_file():
+                continue
+            tag = m.group(1).lower().replace("_", "-")
+            rtag = tag if tag.startswith("im-") else f"idea-manager-{tag}"
+            if not addr_re.match(rtag) or rtag in seen_roles or rtag == "idea-manager":
+                continue
+            cid = _read_valid_cid(fp)
+            if cid:
+                mgr_resolved[rtag] = cid
+        for rtag, cid in mgr_resolved.items():
+            role_cids.append((rtag, cid))
+    except OSError:
+        pass
+    seen_cids: set[str] = set()
+    for role_tag, cid in role_cids:
+        if cid in seen_cids:
+            continue
+        seen_cids.add(cid)
         try:
-            fp = STATE_DIR / fn
-            if not fp.is_file():
-                continue
-            cid = fp.read_text(encoding="utf-8-sig", errors="ignore").strip()
-            if not cid:
-                continue
-            log_dir = brain_dir / cid / ".system_generated" / "logs"
+            log_dir = brain_root / cid / ".system_generated" / "logs"
             tf_compact = log_dir / "transcript.jsonl"
             tf_full = log_dir / "transcript_full.jsonl"
             if tf_compact.is_file() or tf_full.is_file():
@@ -2252,8 +2629,10 @@ def main() -> int:
     p.add_argument("--notify", action="store_true", help="配合 --resolve-review 在结单后立即投递 review_outbox 回执信")
     p.add_argument("--flush-review-outbox", action="store_true", help="幂等补发 review_outbox.json 中已裁未通知的审稿回执")
     p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
-    p.add_argument("--bind-role", default="", help="登记任意运行时的 auditor|controller|monitor 对话（配合 --cid，--runtime 默认 antigravity；已有别人时须 --replace 原 ID）")
+    p.add_argument("--bind-role", default="", help="登记任意运行时的 auditor|controller|monitor|upgrade|idea-manager|im-<slug>|idea-manager-<tag> 对话（配合 --cid，已有别人时须 --replace 原 ID）")
     p.add_argument("--replace", default="", help="配合 --bind-role / --enroll-lane：确认原对话已停后接替它的 ID")
+    p.add_argument("--handover-file", default="", help="配合 --bind-role / --enroll-lane：锁内校验该交接单仍有效（未被 --abort-handover 撤销），防超时迟到接管")
+    p.add_argument("--abort-handover", default="", help="与 --bind-role / --enroll-lane 同锁：若仍归 --cid 所有则原子撤销交接单为 .aborted（返回 0），已被接管返回 5")
     p.add_argument("--wait-reviews", action="store_true", help="零 token 阻塞等待本角色新待审单（任意运行时的 hub 通用），配合 --role/--timeout；带 --cid 时 id 文件不是自己即返回 6 并写在岗心跳")
     p.add_argument("--timeout", type=float, default=14400.0, help="配合 --wait-reviews 的最长等待秒数")
     p.add_argument("--evidence-version", default="", help="Immutable evidence version for enqueue/resolve")
@@ -2284,9 +2663,11 @@ def main() -> int:
     args = p.parse_args()
 
     if (args.enroll_lane or args.retire_lane or args.alloc_l40s_slot or args.enqueue_review or args.resolve_review
-            or args.restore_reviews or args.bind_role or args.flush_review_outbox):
+            or args.restore_reviews or args.bind_role or args.flush_review_outbox or args.abort_handover):
         if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
             p.error("mutation requires AUTO_RESEARCH_MODE=explore")
+    if args.abort_handover:
+        return abort_handover(args.abort_handover, args.cid, role=args.role, lane=args.lane)
     if args.flush_review_outbox:
         res = flush_review_outbox(qdir=STATE_DIR)
         print(json.dumps(res, ensure_ascii=False))
@@ -2295,7 +2676,7 @@ def main() -> int:
         return manage_review_queue("restore")
     if args.enroll_lane:
         return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False, runtime=args.runtime, state=args.state,
-                              replace=args.replace, owner=args.owner)
+                              replace=args.replace, owner=args.owner, handover_file=args.handover_file)
 
     if args.retire_lane:
         return enroll_nv_lane(args.retire_lane, args.cid, retire=True)
@@ -2321,7 +2702,7 @@ def main() -> int:
         return wait_reviews(args.role, timeout=args.timeout, cid=args.cid)
 
     if args.bind_role:
-        return bind_role(args.bind_role, args.cid, args.runtime, args.replace)
+        return bind_role(args.bind_role, args.cid, args.runtime, args.replace, handover_file=args.handover_file)
 
     if args.batches is not None:
         root = Path(args.batches) if args.batches else Path(r"c:\Users\33539\Desktop\auto\auto-research") / "_scratch"

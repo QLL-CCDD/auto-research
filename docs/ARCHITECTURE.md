@@ -23,8 +23,8 @@
 
 | 角色 | 几个 | 登记 | 常驻循环 | 不做 |
 |---|---|---|---|---|
-| 管线升级 | 1 | 无 | 钱磊直接交流；改动推 `local/<主题>` 分支、开 Draft PR；合入后把 `scripts/offline_queue/*.py` 同步到 `offline-queue\`，把仓内 AGENTS.md 同步到仓外 | 不直推 main，不跑科研 |
-| idea 总管 | 1 | `idea_manager_id.txt` | 用 ConversationService 开方向调研子对话（左栏可见），每个方向写清范围、去重边界和最相近的墓碑；收各线摘要，转交方向外线索；池子快空或某线证伪就开新方向或换题 | 不跑实验，不审稿 |
+| 管线升级 | 1 | `pipeline_optimizer_id.txt` | 钱磊直接交流；改动推 `local/<主题>` 分支、开 Draft PR，与只读 Codex（`gpt-6.3-astra`）独立交叉复核获 `APPROVE` 后报钱磊确认合入，再用 `deploy_offline_queue.py`（`plan → deploy → verify`）受控部署到 `offline-queue\` | 不未经确认合入 main，不跑科研 |
+| idea 总管 | 每专项 1 个 | `idea_manager_*_id.txt`（单总管 `idea_manager_id.txt`） | 用 ConversationService 开方向调研子对话（左栏可见），每个方向写清范围、去重边界和最相近的墓碑；收各线摘要，转交方向外线索；池子快空或某线证伪就开新方向或换题；核心判断前先 `resume` 专属持久 Codex 顾问 | 不跑实验，不审稿 |
 | 方向调研子对话 | 每个大方向 1 个 | `--enroll-lane <线名> --cid` | 立项双路查重 → Gate-0 → Tier-1 → 送初审 → Tier-2 → 送总控；要用卡就 `gpu_queue.py submit` 入队，再挂 `wait`；送审后挂 `ar_mail.py wait` 或直接接着做下一题 | 不碰别的线的 state，不替审稿人结单 |
 | 审查窗口·初审 / 审查窗口·总控 | 各 1 | `--bind-role auditor/controller --cid [--replace]` | 挂 `--wait-reviews --role <角色> --cid` 零 token 等单；每单只看原始证据，逐单 `--resolve-review` 并当回合 `send_message` 回执原线 | 不看执行方自述，不替执行方补证据 |
 | 仓库管理（总监控） | 1 | `--bind-role monitor --cid [--replace]` | 盯住分发器计划任务 `AutoResearch-GPUQ-Dispatcher`；`schedule` 每 30 分钟跑一次 `--full-patrol --compact`；按告警催线（`NUDGE_REQUIRED`）、管队列（调序、取消、改派、重试）、转告未读信、提醒换窗 | 不跑 `next-actions`，不替审稿人结单 |
@@ -67,7 +67,7 @@
 
 - **同一运行时内**：照旧，Antigravity 之间用 `send_message`，Codex 之间用原生对话。
 - **跨运行时，以及和 still.fail 之间**：用共用信箱 `scripts/offline_queue/ar_mail.py`（`send`、`ack`、`sync` 要在设了 `AUTO_RESEARCH_MODE=explore` 的子进程里运行；`inbox`、`wait` 不用）。
-  - 地址：角色 `idea-manager`、`monitor`、`auditor`、`controller`、`upgrade`、`remote`（still.fail 主对话），或 `nv_lanes.json` 里活跃线的 `name`：Codex 线登记为 `GPT-B`、`GPT-F`、`GPT-D01` 这样，Antigravity 窗是它 `--enroll-lane` 时用的名字。写错或已退役的地址直接报错，不会投进没人看的箱子。
+  - 地址：角色 `idea-manager`（单总管模式）、各已登记分总管独立地址（`idea_manager_im_<slug>_id.txt` → `im-<slug>`，如 `im-iclr`/`im-jepa`/`im-a2rsim`；或 `idea_manager_<编号>_id.txt` → `idea-manager-<编号>`）、`monitor`、`auditor`、`controller`、`upgrade`、`gpt`、`remote`（still.fail 主对话），或 `nv_lanes.json` 里活跃线的 `name`：Codex 线登记为 `GPT-B`、`GPT-F`、`GPT-D01` 这样，Antigravity 窗是它 `--enroll-lane` 时用的名字。写错或已退役的地址直接报错，不会投进没人看的箱子；`ar_mail` 按 `--to` 直投目标信箱，不自动改投。
   - 发：`ar_mail.py send --from <自己的角色或线名> --to <地址> --subject "<一件事>" [--body ... | --body-file ...] [--ref <证据路径>]`。正文不超过 4000 字，长材料写文件给路径。
   - 收：`ar_mail.py inbox --to <自己>`；处理完 `ar_mail.py ack --to <自己> <id>`。
   - **Antigravity 对话**：开窗后挂一个后台 `ar_mail.py wait --to <自己>`（`WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`），不耗 token，来信时结束并唤醒对话；读、处理、ack 后重新挂上。
@@ -95,7 +95,7 @@ still.fail 上的主对话（`remote`）和办公机之间，经 GitHub 上的�
 | 审稿是否有人接 | 巡检按 id 文件判断当前由谁审：GPT 审稿服务看它的心跳；其他运行时看 `--wait-reviews --cid` 写的心跳（90 分钟内算在岗）。不在岗且有待审票立即告警，在岗时待审超过 60 分钟才告警 | `--full-patrol` |
 | L40S 发号、`--node auto` 选卡、boden 3 卡上限 | 两边同一套 | 未改 |
 | 台账 | 只用 `ledger_cli.py` | 未改 |
-| 换窗提醒 | Antigravity 看对话记录大小，Codex 看实际上下文占比 | `--full-patrol` |
+| 换窗提醒与自接续 | Antigravity 优先按真实上下文 token（`550K` 软 / `750K` 硬，无 token 时 `1000 KB` 兜底），长度触线由本窗按 `00_common.md` 七步硬清单自主调 `ConversationService` 开新窗交接；Codex 看实际上下文占比（`60%`），通过 Codex 原生新线程 / `ar_watch.py rehome` 换窗 | `--full-patrol` |
 
 已知的边界：
 - Codex 对话不能被后台进程唤醒，它收信靠总监控转告或自己每轮看信箱；总监控在 Antigravity 上时，转告不到 Codex 对话，只能在巡检里看到 `MAIL_STALE`，报钱磊。
