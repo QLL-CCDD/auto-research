@@ -13,6 +13,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+MANAGER_OK = (True, '{"ok":true,"record":{"id":"rec-test"}}', "")
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -465,7 +467,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             patch.object(runner, "REPO_ROOT", self.work),
             patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
             patch.object(runner, "COLAB_GRABBER_CLI", self.work / "nonexistent_grabber.py"),
-            patch.object(runner, "_gpu_manager_call") as gm_mock,
+            patch.object(runner, "_gpu_manager_call", return_value=MANAGER_OK) as gm_mock,
             patch.object(runner, "_probe_l40s_counts", return_value=None),
             patch.object(cr.time, "sleep"),
             patch.object(cr.time, "monotonic", side_effect=[0.0, 2.0]),
@@ -520,7 +522,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
             patch.object(runner, "REPO_ROOT", self.work),
             patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
-            patch.object(runner, "_gpu_manager_call"),
+            patch.object(runner, "_gpu_manager_call", return_value=MANAGER_OK),
             patch.object(sys, "argv", [a for a in argv if a != "--share-ok"]),
             contextlib.redirect_stdout(io.StringIO()),
             contextlib.redirect_stderr(err_flip),
@@ -536,7 +538,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
             patch.object(runner, "REPO_ROOT", self.work),
             patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
-            patch.object(runner, "_gpu_manager_call") as gm_mock2,
+            patch.object(runner, "_gpu_manager_call", return_value=MANAGER_OK) as gm_mock2,
             patch.object(sys, "argv", argv),
             contextlib.redirect_stdout(out_buf),
             contextlib.redirect_stderr(io.StringIO()),
@@ -708,7 +710,7 @@ class TestColabRemoteBridge(unittest.TestCase):
                                              extra_files=[self.exp_dir / "toy.pt"], push_if_needed=False)
         self.assertIn(f"{self.exp_rel}/toy.pt", _git(self.work, "ls-tree", "-r", "--name-only", snap2).splitlines())
 
-    def _runner(self, name: str, *extra: str, wait_rc: int = 3, wait=None) -> tuple[int, str, str]:
+    def _runner(self, name: str, *extra: str, wait_rc: int = 3, wait=None, registration=MANAGER_OK) -> tuple[int, str, str]:
         import run_remote_experiment as runner
 
         dest = self.exp_dir / "results" / f"{name}.json"
@@ -720,7 +722,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"),
             patch.object(runner, "REPO_ROOT", self.work),
             patch.object(runner, "G1_REMOTE_ORIGIN", str(self.bare)),
-            patch.object(runner, "_gpu_manager_call"),
+            patch.object(runner, "_gpu_manager_call", return_value=registration),
             patch.object(cr, "cmd_wait", **({"side_effect": wait} if wait else {"return_value": wait_rc})),
             patch.object(sys, "argv", argv),
             contextlib.redirect_stdout(out),
@@ -728,6 +730,13 @@ class TestColabRemoteBridge(unittest.TestCase):
         ):
             rc = runner.main()
         return rc, out.getvalue(), err.getvalue()
+
+    def test_manager_failure_never_publishes_remote_job(self):
+        rc, _, err = self._runner("no_register", "--node", "colab-g1", registration=(False, "", "offline"))
+        self.assertEqual(rc, 1)
+        self.assertIn("GPU_MANAGER_REGISTER_FAILED", err)
+        self.assertFalse((self.exp_dir / "results/no_register.json.pending").exists())
+        self.assertFalse(_git(self.bare, "for-each-ref", "refs/heads/colab-jobs/"))
 
     def test_resume_harvests_only_for_the_dispatched_inputs(self) -> None:
         cfg = self.exp_dir / "config.json"
@@ -898,7 +907,10 @@ class TestColabRemoteBridge(unittest.TestCase):
         import wait_job_done as watcher
 
         # Office nodes run their benchmark interpreters, not a bare python3 without torch/mujoco.
-        for host in ("4090_first_use", "qianlei-2", "4090-A", "4090-B", "4090-C", "4090-D", "l40s-1"):
+        for retired in ("4090_first_use", "qianlei-2"):
+            self.assertIn(retired, runner.BANNED_NODES)
+            self.assertNotIn(retired, runner.NODE_PYTHON)
+        for host in ("4090-A", "4090-B", "4090-C", "4090-D", "l40s-1"):
             self.assertNotEqual(runner.NODE_PYTHON[host], "python3", host)
             self.assertTrue(runner.NODE_PYTHONPATH.get(host), f"missing PYTHONPATH for {host}")
         self.assertIn("pydeps_mw", runner.NODE_PYTHONPATH["l40s-1"])

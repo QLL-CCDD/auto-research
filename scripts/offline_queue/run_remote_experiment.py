@@ -131,7 +131,7 @@ def _select_auto_node() -> str:
 
 def _gpu_manager_call(args_list: list[str]) -> tuple[bool, str, str]:
     if not GPU_MANAGER_CLI.is_file():
-        return True, "NO_CLI", ""
+        return False, "", "GPU Manager client unavailable"
     env = os.environ.copy()
     env["NO_PROXY"] = "127.0.0.1,localhost"
     try:
@@ -215,6 +215,52 @@ def _remote_run(attempt, files, argv, result):
     sys.exit(rc or (0 if digest else 1))
 
 
+def _reserve(args, state, pending, log):
+    """Register once before publishing a job. Keep the manager ID across reconnects."""
+    ok, output, err = _gpu_manager_call([
+        "start", "--task", args.task, "--node", state["node"], "--gpu", args.gpu,
+        "--project", "auto-research", "--pid", "0", "--vram-mib", str(args.vram_mib),
+        "--log", log, "--note", f"attempt={state['attempt']} job={state.get('job')} state=reserving",
+    ])
+    if ok:
+        try:
+            rid = json.loads(output)["record"]["id"]
+            if not isinstance(rid, str) or not rid.strip():
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise RuntimeError("GPU_MANAGER_REGISTER_FAILED: missing record id, check manager before retry")
+        state.update(manager_id=rid, registration_state="reserved")
+    elif getattr(args, "allow_unregistered", False):
+        state["registration_state"] = "unregistered_override"
+    else:
+        raise RuntimeError(f"GPU_MANAGER_REGISTER_FAILED: refusing untracked launch on {state['node']}: {err or output}")
+
+    try:
+        with pending.open("x", encoding="utf-8") as handle:
+            json.dump(state, handle)
+    except Exception:
+        _finish_registration(state, "failed", "cannot persist reservation before launch")
+        raise
+
+
+def _finish_registration(state, status, note):
+    if state.get("registration_state") == "unregistered_override":
+        return
+    # Reservations written by older runners only stored task and node.
+    target = (["--id", state["manager_id"]] if state.get("manager_id") else
+              ["--task", state["task"], "--node", state["node"]])
+    ok, _, _ = _gpu_manager_call(["finish", *target, "--status", status, "--note", note])
+    if not ok:
+        print(f"GPU_MANAGER_FINISH_FAILED attempt={state['attempt']} target={target}", file=sys.stderr)
+
+
+def _l40s_effective_resource(args) -> str:
+    resource = getattr(args, "l40s_resource", "auto")
+    if resource == "auto" and getattr(args, "share_ok", False) and 0 < args.vram_mib <= 4096:
+        return "light"
+    return resource
+
+
 def _launch(args, state, pending, uploads, command):
     """Reserve just before the first operation that might start remote work."""
     import wait_job_done as watcher
@@ -234,10 +280,12 @@ def _launch(args, state, pending, uploads, command):
         job = state["job"] = slot["job_id"]
         rlog = f"/workspace/auto_queue/logs/{job}.log"
         # gpu_queue_runner.py refuses `add` outside explore mode; the login shell on l40s does not inherit ours.
+        resource = _l40s_effective_resource(args)
+        state["l40s_resource"] = resource
         add = shlex.join(["env", "AUTO_RESEARCH_MODE=explore", NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
                           "--work_dir", "/workspace/auto_queue", "add", "--id", job,
                           "--name", args.task, "--cmd", command, "--cwd", rdir,
-                          "--priority", str(slot["priority"])])
+                          "--priority", str(slot["priority"]), "--resource", resource])
     else:
         ssh = ["ssh", "-n", *SSH_BASE_OPTS, node]
         subprocess.run([*ssh, f"mkdir -p {rdir}"], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, timeout=20)
@@ -245,20 +293,8 @@ def _launch(args, state, pending, uploads, command):
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                        check=True, timeout=120)
 
-    # P0-02: pre-register reservation BEFORE launching any remote GPU process.
-    reg_ok, reg_out, reg_err = _gpu_manager_call([
-        "start", "--task", args.task, "--node", node, "--gpu", args.gpu,
-        "--project", "auto-research", "--pid", "0",
-        "--vram-mib", str(args.vram_mib), "--log", rlog,
-        "--note", f"attempt={state['attempt']} state=reserving",
-    ])
-    if not reg_ok and not getattr(args, "allow_unregistered", False):
-        raise RuntimeError(f"GPU_MANAGER_REGISTER_FAILED: refusing untracked launch on {node}: {reg_err or reg_out}")
-    state["registration_state"] = "reserved" if reg_ok else "unregistered_override"
-
-    with pending.open("x", encoding="utf-8") as handle:
-        json.dump(state, handle)
-    launched_remote = False
+    _reserve(args, state, pending, rlog)
+    # A lost response can follow a successful launch. Keep the same marker and never launch twice.
     try:
         if node == "colab":
             out = sync.run_cell0(f"""
@@ -268,50 +304,41 @@ with open({rlog!r}, 'xb') as _log:
                           stdout=_log, stderr=subprocess.STDOUT, start_new_session=True)
 print('REMOTE_PID=' + str(_p.pid))
 """, timeout_s=60)
-            launched_remote = True
         elif node == "l40s-1":
-            launched_remote = True
             if f"Queued {job} " not in queue.run_remote(add, timeout=45):
                 raise RuntimeError("missing queue acknowledgement")
-            state["registration_state"] = "registered"
+            if state.get("manager_id"):
+                state["registration_state"] = "registered"
             tmp = pending.with_suffix(".pending.tmp")
             tmp.write_text(json.dumps(state), encoding="utf-8")
             tmp.replace(pending)
             return
         else:
             launch = f"cd {rdir} || exit 1; nohup bash -c {shlex.quote(command)} >run.log 2>&1 </dev/null & echo REMOTE_PID=$!"
-            launched_remote = True
             out = subprocess.run([*ssh, launch], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, capture_output=True, text=True,
                                  timeout=25).stdout
         match = re.fullmatch(r"REMOTE_PID=([1-9]\d*)", out.strip())
         if not match:
             raise RuntimeError("missing remote PID")
         state["pid"] = int(match.group(1))
-        upd_ok, _, _ = _gpu_manager_call([
-            "start", "--task", args.task, "--node", node, "--gpu", args.gpu,
-            "--project", "auto-research", "--pid", str(state["pid"]),
-            "--vram-mib", str(args.vram_mib), "--log", rlog,
-            "--note", f"attempt={state['attempt']} state=running",
-        ])
-        state["registration_state"] = "registered" if upd_ok else "uncertain"
+        if state.get("manager_id"):
+            upd_ok, _, _ = _gpu_manager_call([
+                "update", "--id", state["manager_id"], "--pid", str(state["pid"]),
+                "--note", f"attempt={state['attempt']} state=running",
+            ])
+            state["registration_state"] = "registered" if upd_ok else "uncertain"
         tmp = pending.with_suffix(".pending.tmp")
         tmp.write_text(json.dumps(state), encoding="utf-8")
         tmp.replace(pending)
     except Exception:
-        if not launched_remote:
-            # Never started remote execution: cleanly release reservation and remove pending.
-            _gpu_manager_call(["finish", "--task", args.task, "--node", node, "--status", "failed",
-                               "--note", f"launch aborted before remote start attempt={state['attempt']}"])
-            pending.unlink(missing_ok=True)
-        else:
-            # Launch may have reached remote: isolate for reconciliation, never blind-relaunch.
+        if state.get("manager_id"):
             state["registration_state"] = "uncertain"
-            try:
-                tmp = pending.with_suffix(".pending.tmp")
-                tmp.write_text(json.dumps(state), encoding="utf-8")
-                tmp.replace(pending)
-            except OSError:
-                pass
+        try:
+            tmp = pending.with_suffix(".pending.tmp")
+            tmp.write_text(json.dumps(state), encoding="utf-8")
+            tmp.replace(pending)
+        except OSError:
+            pass
         raise
 
 
@@ -400,9 +427,11 @@ def _harvest(args, state, pending, rjson, local):
             return 0
         finally:
             if terminal:
-                _gpu_manager_call(["finish", "--task", args.task, "--node", node, "--status", status,
-                                   "--note", f"attempt={attempt} wait_rc={rc}"])
+                _finish_registration(state, status, f"attempt={attempt} wait_rc={rc}")
                 pending.unlink()
+                if status != "completed":
+                    print(f"REMOTE_JOB_TERMINAL_RELEASED node={node} attempt={attempt} status={status}",
+                          file=sys.stderr)
 
 
 def _invalid_number(value):
@@ -506,17 +535,8 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         )
         state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir, request=request, pid=None, job=job_id,
                      source_sha=source_sha, env=remote_env, setup=setup_cmd, script=script_rel, share_ok=share_ok)
-        with pending.open("x", encoding="utf-8") as handle:
-            json.dump(state, handle)
-        try:
-            g1._git(REPO_ROOT, ["push", G1_REMOTE_ORIGIN, f"{commit_sha}:refs/heads/colab-jobs/{job_id}"], remote_op=True)
-        finally:
-            _gpu_manager_call([
-                "start", "--task", args.task, "--node", node, "--gpu", args.gpu,
-                "--project", "auto-research", "--pid", "0",
-                "--vram-mib", str(args.vram_mib), "--log", f"colab-results/{job_id}",
-                "--note", f"job_id={job_id} attempt={attempt}",
-            ])
+        _reserve(args, state, pending, f"colab-results/{job_id}")
+        g1._git(REPO_ROOT, ["push", G1_REMOTE_ORIGIN, f"{commit_sha}:refs/heads/colab-jobs/{job_id}"], remote_op=True)
 
     # Reconcile interrupted push if reservation existed before branch landed on remote
     chk_ls = g1._git(REPO_ROOT, ["ls-remote", G1_REMOTE_ORIGIN, f"refs/heads/colab-jobs/{job_id}"], remote_op=True, check=False)
@@ -559,10 +579,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         return 0
     finally:
         if terminal and pending.exists():
-            _gpu_manager_call([
-                "finish", "--task", args.task, "--node", node, "--status", fin_status,
-                "--note", f"job_id={job_id} attempt={attempt} wait_rc={wait_rc}",
-            ])
+            _finish_registration(state, fin_status, f"job_id={job_id} attempt={attempt} wait_rc={wait_rc}")
             pending.unlink()
 
 
@@ -576,6 +593,7 @@ def main() -> int:
     ap.add_argument("--task", required=True, help="Unique task name for GPU Manager & queue slot")
     ap.add_argument("--stage", choices=("probe", "tier1", "confirm"), default="confirm",
                     help="Only the initial probe may start before its results manifest exists")
+    ap.add_argument("--resume-attempt", help="Only collect this existing attempt; never launch new work")
     ap.add_argument("--allow-unregistered", action="store_true",
                     help="Debug override: allow launching even if GPU Manager pre-registration fails")
     ap.add_argument("--remote-dir", default="", help="Parent directory for isolated attempts")
@@ -587,6 +605,8 @@ def main() -> int:
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")
     ap.add_argument("--remote-env", default="", help="Optional shared venv name on remote g1 nodes (boden-4090d defaults to 'sim311')")
     ap.add_argument("--setup-cmd", default="", help="Optional setup shell command for remote g1 nodes (boden-4090d / colab-g1)")
+    ap.add_argument("--l40s-resource", choices=("auto", "cpu", "exclusive"), default="auto",
+                    help="L40S only: cpu for verified CPU-only jobs, exclusive for timing, auto otherwise")
     ap.add_argument("--share-ok", action="store_true",
                     help="g1 nodes: the executor may pack this job with others on one GPU (ordinary training only; "
                          "never for wall-clock/FPS/latency measurements). Default: exclusive GPU")
@@ -645,6 +665,9 @@ def main() -> int:
             except (ValueError, TypeError, OSError):
                 print(f"unrecognized reservation: {pending}", file=sys.stderr)
                 return 2
+        if args.resume_attempt and (not state or state["attempt"] != args.resume_attempt):
+            print(f"remote reservation missing or changed: {pending}", file=sys.stderr)
+            return 2
         return _dispatch(ap, args, script_path, local, pending, state)
 
 
@@ -741,10 +764,22 @@ def _dispatch(ap, args, script_path, local, pending, state):
         if state is None:
             state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir,
                          request=request, pid=None, job=None)
+            if node == "l40s-1":
+                state["l40s_resource"] = _l40s_effective_resource(args)
             _launch(args, state, pending, uploads, command)
         elif (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
             print(f"destination reserved by another request: {pending}", file=sys.stderr)
             return 2
+        elif node == "l40s-1":
+            req_res = _l40s_effective_resource(args)
+            prev_res = state.get("l40s_resource")
+            if (req_res == "exclusive" and prev_res != "exclusive") or (prev_res is not None and prev_res != req_res):
+                print(
+                    f"destination L40S resource mode mismatch (requested={req_res}, reserved={prev_res or 'unproven'}): {pending}",
+                    file=sys.stderr,
+                )
+                return 2
+            print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
         else:
             print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
         return _harvest(args, state, pending, rjson, local)

@@ -13,6 +13,8 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
 
+MANAGER_OK = (True, '{"ok":true,"record":{"id":"rec-test"}}', "")
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/offline_queue"))
 import colab_exec
@@ -43,7 +45,7 @@ class Bridge(unittest.TestCase):
         self.src.write_text("import shutil, sys\nshutil.copyfile('sample.dat', sys.argv[1])\n")
         self.sample = self.root / "sample.dat"
         self.sample.write_bytes(P81.read_bytes())
-        self.manager = stack.enter_context(patch.object(runner, "_gpu_manager_call"))
+        self.manager = stack.enter_context(patch.object(runner, "_gpu_manager_call", return_value=MANAGER_OK))
         self.real_preflight = runner._run_preflight_strict
         self.preflight = stack.enter_context(patch.object(runner, "_run_preflight_strict"))
         stack.enter_context(patch.dict(os.environ, AUTO_RESEARCH_MODE="explore"))
@@ -139,8 +141,9 @@ class Bridge(unittest.TestCase):
             self.assertEqual((state["pid"], state["node"]), (42, "colab"))
             upload.reset_mock()
             self.assertEqual(self.dispatch("auto")[0], 3)
-            self.assertEqual(self.manager.call_count, 1)
-            self.assertEqual(self.manager.call_args.args[0][0], "start")
+            self.assertEqual([c.args[0][0] for c in self.manager.call_args_list], ["start", "update"])
+            self.assertEqual(state["manager_id"], "rec-test")
+            self.assertEqual(self.manager.call_args.args[0][1:5], ["--id", "rec-test", "--pid", "42"])
             download.assert_not_called()
             self.assertEqual(self.dispatch("4090-A")[0], 2)
             self.sample.write_bytes(b"changed")
@@ -150,7 +153,8 @@ class Bridge(unittest.TestCase):
             self.assertEqual(self.dispatch("auto", "--max-wait", "60")[0], 0)
             self.assertEqual(self.output.read_bytes(), P81.read_bytes())
             self.assertFalse(self.pending.exists())
-            self.assertEqual([c.args[0][0] for c in self.manager.call_args_list], ["start", "finish"])
+            self.assertEqual([c.args[0][0] for c in self.manager.call_args_list], ["start", "update", "finish"])
+            self.assertEqual(self.manager.call_args.args[0][1:3], ["--id", "rec-test"])
             select.assert_called_once()
             launch.assert_called_once()
             upload.assert_not_called()
@@ -167,6 +171,26 @@ class Bridge(unittest.TestCase):
             launch.assert_called_once()
             self.assertEqual(self.manager.call_count, 1)
             self.assertTrue(self.pending.exists())
+
+    def test_resume_only_never_launches_after_lost_or_replaced_reservation(self):
+        with patch.object(runner, "_launch") as launch:
+            self.assertEqual(self.dispatch("4090-A", "--resume-attempt", "a" * 32)[0], 2)
+            self.pending.write_text(json.dumps(dict(attempt="b" * 32, pid=42, job=None, task="test",
+                                                    request="r", node="4090-A", rdir="/tmp/test")))
+            self.assertEqual(self.dispatch("4090-A", "--resume-attempt", "a" * 32)[0], 2)
+            launch.assert_not_called()
+            self.manager.assert_not_called()
+
+    def test_ssh_lost_ack_preserves_the_reservation(self):
+        with (patch.object(runner.subprocess, "run", side_effect=[None, None, TimeoutError()]) as run,
+              patch.object(watcher, "wait_ssh_job", return_value=3) as wait):
+            self.assertEqual(self.dispatch("4090-D")[0], 1)
+            state = json.loads(self.pending.read_text())
+            self.assertEqual(state["registration_state"], "uncertain")
+            self.assertEqual(self.dispatch("4090-D", "--resume-attempt", state["attempt"])[0], 3)
+            self.assertEqual(run.call_count, 3)
+            self.assertEqual(wait.call_args.args[:3], ("4090-D", None, state["rdir"] + "/.done"))
+            self.manager.assert_called_once()
 
     def test_queue_ack_lost_reuses_job(self):
         with (patch.object(l40s_exec, "upload_file"),
@@ -481,7 +505,7 @@ class Bridge(unittest.TestCase):
 
         # _harvest: wait_l40s_job=4 + missing .done (FileNotFoundError) -> terminal failure, unlink .pending
         pending = self.output.with_name(self.output.name + ".pending")
-        state = {"node": "l40s-1", "rdir": "/workspace/auto_queue/jobs/abc", "attempt": "abc", "pid": None, "job": "p1011_x"}
+        state = {"node": "l40s-1", "task": "t1", "rdir": "/workspace/auto_queue/jobs/abc", "attempt": "abc", "pid": None, "job": "p1011_x"}
         pending.write_text(json.dumps(state), encoding="utf-8")
         args = NS(task="t1", interval=30, max_wait=60, require_key=[], summarizer=None)
         with (patch.object(watcher, "wait_l40s_job", return_value=4),
@@ -500,6 +524,45 @@ class Bridge(unittest.TestCase):
             self.assertEqual(runner._harvest(args, state, pending, "/workspace/auto_queue/jobs/abc/out.json", self.output), 3)
             self.assertTrue(pending.exists())
             gm.assert_not_called()
+
+    def test_l40s_exclusive_refuses_non_exclusive_or_unproven_reservation(self):
+        # 1) First launch with --share-ok persists l40s_resource='light' and returns rc=3 (still running)
+        def fake_launch(args, state, pend, uploads, command):
+            state["l40s_resource"] = runner._l40s_effective_resource(args)
+            state["job"] = "p1099_t_res"
+            pend.write_text(json.dumps(state), encoding="utf-8")
+
+        with (patch.object(runner, "_probe_l40s_counts", return_value=(0, 0)),
+              patch.object(runner, "_launch", side_effect=fake_launch) as launch_m,
+              patch.object(runner, "_harvest", return_value=3) as harvest_m):
+            rc1, _ = self.dispatch("l40s-1", "--vram-mib", "2048", "--share-ok")
+            self.assertEqual(rc1, 3)
+            self.assertEqual(launch_m.call_count, 1)
+            self.assertEqual(harvest_m.call_count, 1)
+            saved = json.loads(self.pending.read_text(encoding="utf-8"))
+            self.assertEqual(saved["l40s_resource"], "light")
+
+            # 2) Exclusive request MUST refuse resuming the 'light' reservation (rc=2, no harvest/launch)
+            rc2, err2 = self.dispatch("l40s-1", "--vram-mib", "2048", "--l40s-resource", "exclusive")
+            self.assertEqual(rc2, 2)
+            self.assertIn("resource mode mismatch", err2)
+            self.assertEqual(launch_m.call_count, 1)
+            self.assertEqual(harvest_m.call_count, 1)
+
+            # 3) Legacy reservation without l40s_resource MUST also be refused by exclusive request (rc=2)
+            saved.pop("l40s_resource", None)
+            self.pending.write_text(json.dumps(saved), encoding="utf-8")
+            rc3, err3 = self.dispatch("l40s-1", "--vram-mib", "2048", "--l40s-resource", "exclusive")
+            self.assertEqual(rc3, 2)
+            self.assertIn("unproven", err3)
+            self.assertEqual(harvest_m.call_count, 1)
+
+            # 4) Exclusive reservation resumes cleanly under matching exclusive request
+            saved["l40s_resource"] = "exclusive"
+            self.pending.write_text(json.dumps(saved), encoding="utf-8")
+            rc4, _ = self.dispatch("l40s-1", "--vram-mib", "2048", "--l40s-resource", "exclusive")
+            self.assertEqual(rc4, 3)
+            self.assertEqual(harvest_m.call_count, 2)
 
 
 if __name__ == "__main__":
