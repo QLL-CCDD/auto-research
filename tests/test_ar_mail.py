@@ -416,16 +416,39 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual(len(warns), 1)
             self.assertIn("570k>=550k tokens [SOFT]", warns[0])
 
-        # 6) Dynamic scan of idea_manager_im_*_id.txt (e.g. im-iclr) real token watermark
+        # 6) Dynamic scan of idea_manager*_id.txt: im-iclr, legacy single idea-manager, numbered manager,
+        #    dedup by normalized role & CID, UTF-8 BOM support, and rejection of invalid filenames / traversal / corrupt UTF-8
         (self.q / "pipeline_optimizer_id.txt").unlink()
         cid_im = "cid-im-iclr-760k"
+        cid_single = "cid-single-im-560k"
+        cid_num = "cid-num-im1-580k"
         write_tr(cid_im, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 755_000})])
-        (self.q / "idea_manager_im_iclr_id.txt").write_text(cid_im, encoding="utf-8")
+        write_tr(cid_single, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 555_000})])
+        write_tr(cid_num, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 575_000})])
+        # UTF-8 BOM on valid manager ID file
+        (self.q / "idea_manager_im_iclr_id.txt").write_bytes(("\ufeff" + cid_im + "\n").encode("utf-8"))
+        # Alias filename normalizing to the same role im-iclr -> must dedup (no duplicate warning)
+        (self.q / "idea_manager_im-iclr_id.txt").write_text(cid_im, encoding="utf-8")
+        # Legacy single idea_manager_id.txt & numbered manager
+        (self.q / "idea_manager_id.txt").write_text(cid_single, encoding="utf-8")
+        (self.q / "idea_manager_1_id.txt").write_text(cid_num, encoding="utf-8")
+        # Duplicate CID in another manager file -> must not emit duplicate warning
+        (self.q / "idea_manager_2_id.txt").write_text(cid_num, encoding="utf-8")
+        # Non-canonical filename, path traversal CID, and corrupt UTF-8 -> all safely ignored
+        (self.q / "idea_managerbad_id.txt").write_text(cid_im, encoding="utf-8")
+        (self.q / "idea_manager_im_evil_id.txt").write_text("..\\escape", encoding="utf-8")
+        (self.q / "idea_manager_im_corrupt_id.txt").write_bytes(b"\xff\xfe" + cid_im.encode("ascii"))
         with patch.object(queue, "STATE_DIR", self.q):
             warns = queue._check_hub_context_watermarks(brain)
-            self.assertEqual(len(warns), 1)
-            self.assertIn("im-iclr", warns[0])
-            self.assertIn("760k>=750k tokens [HARD]", warns[0])
+            self.assertEqual(len(warns), 3, warns)
+            joined = "\n".join(warns)
+            self.assertIn("im-iclr(", joined)
+            self.assertIn("760k>=750k tokens [HARD]", joined)
+            self.assertIn("idea-manager(", joined)
+            self.assertIn("idea-manager-1(", joined)
+            self.assertNotIn("idea-manager-2(", joined)
+            self.assertNotIn("evil", joined)
+            self.assertNotIn("corrupt", joined)
 
 
 if __name__ == "__main__":

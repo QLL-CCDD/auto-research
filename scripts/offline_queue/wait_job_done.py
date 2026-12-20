@@ -1614,31 +1614,41 @@ def _check_hub_context_watermarks(
         ("cold_water_auditor", "early_auditor_id.txt"),
         ("pipeline_optimizer", "pipeline_optimizer_id.txt"),
     ]
-    seen_fns = {fn for _, fn in role_files}
+    mgr_re = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
+    addr_re = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
+    cid_re = re.compile(r"^[0-9A-Za-z_-]{8,64}$")
+    seen_roles: set[str] = {r for r, _ in role_files}
     try:
-        for fp in sorted(STATE_DIR.glob("idea_manager*_id.txt")):
-            if fp.name in seen_fns or not fp.is_file():
+        if (STATE_DIR / "idea_manager_id.txt").is_file():
+            role_files.append(("idea-manager", "idea_manager_id.txt"))
+            seen_roles.add("idea-manager")
+        for fp in sorted(STATE_DIR.glob("idea_manager_*_id.txt")):
+            m = mgr_re.match(fp.name)
+            if not m or not fp.is_file():
                 continue
-            stem = fp.name[:-len("_id.txt")]
-            if stem == "idea_manager":
-                rtag = "idea_manager"
-            elif stem.startswith("idea_manager_im_"):
-                rtag = "im-" + stem[len("idea_manager_im_"):].replace("_", "-")
-            else:
-                rtag = stem
+            tag = m.group(1).lower().replace("_", "-")
+            rtag = tag if tag.startswith("im-") else f"idea-manager-{tag}"
+            if not addr_re.match(rtag) or rtag in seen_roles:
+                continue
             role_files.append((rtag, fp.name))
-            seen_fns.add(fp.name)
+            seen_roles.add(rtag)
     except OSError:
         pass
+    seen_cids: set[str] = set()
+    brain_root = brain_dir.resolve()
     for role_tag, fn in role_files:
         try:
             fp = STATE_DIR / fn
             if not fp.is_file():
                 continue
-            cid = fp.read_text(encoding="utf-8-sig", errors="ignore").strip()
-            if not cid:
+            cid = fp.read_text(encoding="utf-8-sig").strip()
+            if not cid or not cid_re.fullmatch(cid) or cid in seen_cids:
                 continue
-            log_dir = brain_dir / cid / ".system_generated" / "logs"
+            cid_dir = (brain_root / cid).resolve()
+            if cid_dir.parent != brain_root:
+                continue
+            seen_cids.add(cid)
+            log_dir = cid_dir / ".system_generated" / "logs"
             tf_compact = log_dir / "transcript.jsonl"
             tf_full = log_dir / "transcript_full.jsonl"
             if tf_compact.is_file() or tf_full.is_file():
@@ -1654,7 +1664,7 @@ def _check_hub_context_watermarks(
                 if kb >= threshold_kb:
                     warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={threshold_kb:.0f}KB)")
                 continue
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             continue
         ctx = _codex_context_tokens(cid)
         if ctx and ctx[0] >= codex_ratio * ctx[1]:
