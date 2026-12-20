@@ -1352,30 +1352,68 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
                 print(f"ROLE_ID_UNREADABLE role={role_canon} err={exc}", file=sys.stderr)
                 return 4
 
-        def _rollback_idf() -> None:
-            try:
-                if prev_idf_bytes is None:
-                    idf.unlink(missing_ok=True)
-                else:
-                    rb = idf.with_name(f"{idf.name}.{os.getpid()}.rb.tmp")
-                    rb.write_bytes(prev_idf_bytes)
-                    os.replace(rb, idf)
-            except OSError:
-                pass
+        pid = os.getpid()
+        idf_tmp = idf.with_name(f"{idf.name}.{pid}.tmp")
+        rb_tmp = idf.with_name(f"{idf.name}.{pid}.rb.tmp") if prev_idf_bytes is not None else None
+        bfile_tmp = bfile.with_name(f"{bfile.name}.{pid}.tmp")
 
-        tmp = idf.with_name(f"{idf.name}.{os.getpid()}.tmp")
-        tmp.write_text(cid, encoding="utf-8")
-        os.replace(tmp, idf)
+        def _cleanup_staged() -> None:
+            for st in (idf_tmp, rb_tmp, bfile_tmp):
+                if st is not None:
+                    try:
+                        st.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+
+        # Phase 1 (pre-stage): serialize metadata + pre-write all temp files (including rollback backup)
+        # BEFORE mutating any live file so disk-full or UnicodeEncodeError never causes a half-commit.
+        try:
+            bfile_bytes = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+            idf_bytes = cid.encode("utf-8")
+            if rb_tmp is not None and prev_idf_bytes is not None:
+                rb_tmp.write_bytes(prev_idf_bytes)
+            idf_tmp.write_bytes(idf_bytes)
+            bfile_tmp.write_bytes(bfile_bytes)
+        except (OSError, ValueError, TypeError, UnicodeError) as exc:
+            _cleanup_staged()
+            print(f"ROLE_BIND_STAGE_FAILED role={role_canon} err={exc}", file=sys.stderr)
+            return 4
+
+        def _rollback_idf() -> bool:
+            try:
+                if rb_tmp is not None:
+                    os.replace(rb_tmp, idf)
+                else:
+                    idf.unlink(missing_ok=True)
+                return True
+            except OSError as rb_exc:
+                print(f"ROLE_BIND_ROLLBACK_FAILED role={role_canon} err={rb_exc}", file=sys.stderr)
+                return False
+
+        # Phase 2 (commit): atomic renames + readback verification; any failure rolls back via pre-staged rb_tmp.
+        try:
+            os.replace(idf_tmp, idf)
+        except OSError as exc:
+            _cleanup_staged()
+            print(f"ROLE_BIND_COMMIT_FAILED role={role_canon} err={exc}", file=sys.stderr)
+            return 4
         try:
             if _id_text(idf) != cid:
                 _rollback_idf()
+                _cleanup_staged()
                 print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} file={idf.name}", file=sys.stderr)
                 return 4
-            _atomic_write_json(bfile, data)
-        except (OSError, UnicodeDecodeError) as exc:
+            os.replace(bfile_tmp, bfile)
+        except (OSError, UnicodeError) as exc:
             _rollback_idf()
+            _cleanup_staged()
             print(f"ROLE_BIND_VERIFY_FAILED role={role_canon} err={exc}", file=sys.stderr)
             return 4
+        if rb_tmp is not None:
+            try:
+                rb_tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
         for fp in alias_files:
             try:
                 if fp == idf or (fp.exists() and idf.exists() and os.path.samefile(fp, idf)):

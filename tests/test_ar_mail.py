@@ -803,6 +803,47 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertFalse(hf_rb.exists())
             self.assertTrue(hf_rb.with_name(hf_rb.name + ".aborted").is_file())
 
+            # 17) P1-3b (disk-full during staging & metadata UTF-8 encode error):
+            #     Pre-staging MUST fail cleanly with rc=4 BEFORE touching live idf or role_bindings.json!
+            hf_df = self.q / "handover-monitor-2026-12-20-good2222-dead1234.md"
+            hf_df.write_text("# disk full test", encoding="utf-8")
+            orig_write_bytes = Path.write_bytes
+            def _fail_bfile_stage(self_p, raw):
+                if self_p.name.startswith("role_bindings.json.") and self_p.name.endswith(".tmp"):
+                    raise OSError(28, "no space left on device")
+                return orig_write_bytes(self_p, raw)
+            with patch.object(Path, "write_bytes", autospec=True, side_effect=_fail_bfile_stage):
+                self.assertEqual(
+                    queue.bind_role("monitor", "cid-df-new999", replace="cid-good-b222", handover_file=str(hf_df)),
+                    4,
+                )
+            self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-good-b222")
+            # Surrogate codepoint in existing role_bindings.json triggers UnicodeEncodeError in Stage Phase -> rc=4, untouched idf
+            bfile_p = self.q / "role_bindings.json"
+            saved_bfile_text = bfile_p.read_text(encoding="utf-8")
+            bad_bdata = json.loads(saved_bfile_text)
+            bad_bdata["other"] = {"value": "\ud800"}
+            bfile_p.write_text(json.dumps(bad_bdata, ensure_ascii=True), encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("monitor", "cid-enc-new99", replace="cid-good-b222", handover_file=str(hf_df)),
+                4,
+            )
+            self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-good-b222")
+            bfile_p.write_text(saved_bfile_text, encoding="utf-8")
+            # Metadata os.replace failure after idf commit rolls back via pre-staged rb_tmp without needing new disk writes!
+            orig_os_replace = queue.os.replace
+            def _fail_bfile_replace(src, dst):
+                if Path(dst).name == "role_bindings.json":
+                    raise OSError(28, "simulated replace failure")
+                return orig_os_replace(src, dst)
+            with patch.object(queue.os, "replace", side_effect=_fail_bfile_replace):
+                self.assertEqual(
+                    queue.bind_role("monitor", "cid-rep-new99", replace="cid-good-b222", handover_file=str(hf_df)),
+                    4,
+                )
+            self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-good-b222")
+            self.assertEqual(queue.abort_handover(str(hf_df), "cid-good-b222", role="monitor"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
