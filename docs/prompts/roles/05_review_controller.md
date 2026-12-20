@@ -37,4 +37,4 @@
 
 ## 不做
 
-PASS 不等于授权写稿：写稿、出图、封版要钱磊点名，按 `PAPER_WRITING_AND_SEALING_GUIDE.md` 执行。不跑实验，不替初审结单，不挂 `schedule`。上下文达 `550K` 软 / `750K` 硬水位时，**必须先把手上已 PASS 票的 `checks.json` 与 `--resolve-review --notify` 全部落盘**，再按 `00_common.md` 七步硬清单清旧监听并自主调用 `ConversationService` 拉起下一代总控窗（首轮 `--bind-role controller --replace <旧CID>` 接管并重挂 `--wait-reviews` 与 `ar_mail wait --to controller`）。
+PASS 不等于授权写稿：写稿、出图、封版要钱磊点名，按 `PAPER_WRITING_AND_SEALING_GUIDE.md` 执行。不跑实验，不替初审结单，不挂 `schedule`。上下文达 `550K` 软 / `750K` 硬水位时，**必须先把手上已 PASS 票的 `checks.json` 与 `--resolve-review --notify` 全部落盘**，再按 `00_common.md` 七步硬清单清旧监听并自主调用 `ConversationService` 拉起下一代总控窗（首轮 `--bind-role controller --replace <旧CID> --handover-file <本次唯一交接单路径>` 同锁接管并重挂 `--wait-reviews` 与 `ar_mail wait --to controller`）。

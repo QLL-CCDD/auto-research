@@ -28,4 +28,4 @@
 
 ## 不做
 
-不跑实验，不写稿，不替总控审 Tier-2 结果，不挂 `schedule`。上下文达 `550K` 软 / `750K` 硬水位时，先结清手上当前审稿单并落盘 `--notify`，再按 `00_common.md` 七步硬清单清旧后台监听并自主调用 `ConversationService` 拉起下一代初审窗（首轮 `--bind-role auditor --replace <旧CID>` 接管并重挂 `--wait-reviews` 与 `ar_mail wait --to auditor`）。
+不跑实验，不写稿，不替总控审 Tier-2 结果，不挂 `schedule`。上下文达 `550K` 软 / `750K` 硬水位时，先结清手上当前审稿单并落盘 `--notify`，再按 `00_common.md` 七步硬清单清旧后台监听并自主调用 `ConversationService` 拉起下一代初审窗（首轮 `--bind-role auditor --replace <旧CID> --handover-file <本次唯一交接单路径>` 同锁接管并重挂 `--wait-reviews` 与 `ar_mail wait --to auditor`）。

@@ -1157,6 +1157,7 @@ def role_runtime(role: str) -> str:
 
 
 _HANDOVER_FILE_RE = re.compile(r"^handover-[A-Za-z0-9._-]{1,96}\.md$")
+_MANAGER_ID_FILE_RE = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
 
 
 def _resolve_bindable_role(role: str) -> tuple[str, str] | None:
@@ -1184,8 +1185,51 @@ def _resolve_bindable_role(role: str) -> tuple[str, str] | None:
     return None
 
 
+def _manager_alias_files(role_canon: str) -> list[Path]:
+    """All idea_manager_*_id.txt files in STATE_DIR normalizing to role_canon (sorted, matching ar_mail.manager_id_map)."""
+    if not STATE_DIR.is_dir():
+        return []
+    matched: list[Path] = []
+    try:
+        candidates = sorted(STATE_DIR.glob("idea_manager_*_id.txt"))
+    except OSError:
+        return []
+    for p in candidates:
+        m = _MANAGER_ID_FILE_RE.match(p.name)
+        if not m or not p.is_file():
+            continue
+        tag = m.group(1).lower().replace("_", "-")
+        addr = tag if tag.startswith("im-") else f"idea-manager-{tag}"
+        if addr == role_canon:
+            matched.append(p)
+    return matched
+
+
+def _role_effective_id(role_canon: str, id_fname: str) -> tuple[str, list[Path], list[str]]:
+    """Resolve effective CID for role_canon, honoring legacy hyphen/underscore manager alias files identically to ar_mail."""
+    canonical = STATE_DIR / id_fname
+    if role_canon in ROLE_ID_FILES or role_canon in ("upgrade", "idea-manager"):
+        cur = _id_text(canonical)
+        return cur, [canonical], ([cur] if cur else [])
+    files = _manager_alias_files(role_canon)
+    if canonical.is_file() and canonical not in files:
+        files.append(canonical)
+    effective = ""
+    distinct: list[str] = []
+    for fp in files:
+        try:
+            c = _id_text(fp)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if c:
+            effective = c
+            if c not in distinct:
+                distinct.append(c)
+    return effective, files, distinct
+
+
 def _all_bound_role_cids() -> dict[str, str]:
-    """Current non-empty CIDs across all fixed and dynamic non-lane roles."""
+    """Current non-empty CIDs across all fixed and dynamic non-lane roles (tolerating corrupt unrelated files)."""
     out: dict[str, str] = {}
     for role_name, fname in (
         ("auditor", "early_auditor_id.txt"),
@@ -1194,7 +1238,10 @@ def _all_bound_role_cids() -> dict[str, str]:
         ("upgrade", "pipeline_optimizer_id.txt"),
         ("idea-manager", "idea_manager_id.txt"),
     ):
-        c = _id_text(STATE_DIR / fname)
+        try:
+            c = _id_text(STATE_DIR / fname)
+        except (OSError, UnicodeDecodeError):
+            continue
         if c:
             out[role_name] = c
     for mgr_name, mgr_cid in _manager_id_map().items():
@@ -1203,7 +1250,7 @@ def _all_bound_role_cids() -> dict[str, str]:
     return out
 
 
-def _resolve_handover_path(handover_file: str) -> Path | None:
+def _resolve_handover_path(handover_file: str, owner_tag: str = "") -> Path | None:
     raw = (handover_file or "").strip()
     if not raw:
         return None
@@ -1218,6 +1265,9 @@ def _resolve_handover_path(handover_file: str) -> Path | None:
     except OSError:
         return None
     if res.parent != state_root or not _HANDOVER_FILE_RE.fullmatch(res.name):
+        return None
+    tag_clean = owner_tag.strip().lower()
+    if tag_clean and not res.name.lower().startswith(f"handover-{tag_clean}-"):
         return None
     return res
 
@@ -1240,12 +1290,16 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
     role_canon, id_fname = resolved
     idf = STATE_DIR / id_fname
     bfile = _bindings_file()
-    with _state_lock(bfile):
+    with _state_lock(bfile), _state_lock(NV_LANES_FILE):
         if handover_file.strip():
-            hf = _resolve_handover_path(handover_file)
-            if hf is None or not hf.is_file():
-                print(f"HANDOVER_ABORTED role={role_canon} file={handover_file!r} (missing/aborted/invalid handover filename)",
-                      file=sys.stderr)
+            hf = _resolve_handover_path(handover_file, owner_tag=role_canon)
+            aborted = hf.with_name(hf.name + ".aborted") if hf is not None else None
+            if hf is None or not hf.is_file() or (aborted is not None and aborted.exists()):
+                print(
+                    f"HANDOVER_ABORTED role={role_canon} file={handover_file!r} "
+                    "(missing/aborted/tombstoned/invalid handover filename)",
+                    file=sys.stderr,
+                )
                 return 5
         for other, other_cid in _all_bound_role_cids().items():
             if other != role_canon and other_cid == cid:
@@ -1255,9 +1309,16 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
             print(f"ROLE_BIND_REFUSED {cid} runs a research lane; governance roles need their own conversation",
                   file=sys.stderr)
             return 5
-        cur = _id_text(idf)
+        cur, alias_files, distinct_cids = _role_effective_id(role_canon, id_fname)
+        if len(distinct_cids) > 1 and replace.strip() != cur:
+            print(
+                f"ROLE_BIND_REFUSED conflicting alias files for {role_canon} (effective={cur}, all={distinct_cids}); "
+                f"pass --replace {cur} to migrate cleanly",
+                file=sys.stderr,
+            )
+            return 5
         if cur and cur not in (cid, "UNREGISTERED_HUB") and replace.strip() != cur:
-            print(f"ROLE_BIND_REFUSED {idf.name} names {cur}; once it is stopped pass --replace {cur}", file=sys.stderr)
+            print(f"ROLE_BIND_REFUSED {role_canon} names {cur}; once it is stopped pass --replace {cur}", file=sys.stderr)
             return 5
         try:
             data = json.loads(bfile.read_text(encoding="utf-8-sig")) if bfile.is_file() else {}
@@ -1273,14 +1334,20 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
         tmp = idf.with_name(f"{idf.name}.{os.getpid()}.tmp")
         tmp.write_text(cid, encoding="utf-8")
         os.replace(tmp, idf)
+        for fp in alias_files:
+            if fp.name != idf.name:
+                try:
+                    fp.unlink(missing_ok=True)
+                except OSError:
+                    pass
         _atomic_write_json(bfile, data)
     print(f"ROLE_BOUND role={role_canon} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
     return 0
 
 
 def abort_handover(handover_file: str, cid: str, role: str = "", lane: str = "") -> int:
-    """Atomically revoke a pending handover file under the same lock as bind_role/enroll_nv_lane.
-    Returns 0 if old cid still owns the role/lane and the handover is revoked; returns 5 if already taken over."""
+    """Atomically revoke a pending handover file under the same global lock order as bind_role/enroll_nv_lane.
+    Returns 0 if old cid still owns the role/lane and the handover is revoked; 5 if taken over; 2 if invalid/missing."""
     cid_clean = cid.strip()
     role_clean = role.strip().lower()
     if role_clean == "all":
@@ -1293,31 +1360,46 @@ def abort_handover(handover_file: str, cid: str, role: str = "", lane: str = "")
             file=sys.stderr,
         )
         return 2
-    hf = _resolve_handover_path(handover_file)
-    if hf is None:
-        print(
-            f"HANDOVER_INVALID file={handover_file!r} "
-            "(must be handover-<name>.md residing directly in STATE_DIR)",
-            file=sys.stderr,
-        )
-        return 2
-    aborted = hf.with_name(hf.name + ".aborted")
     if role_clean:
         resolved = _resolve_bindable_role(role_clean)
         if resolved is None:
             print(f"--abort-handover invalid --role {role_clean!r}", file=sys.stderr)
             return 2
         role_canon, id_fname = resolved
-        with _state_lock(_bindings_file()):
-            cur = _id_text(STATE_DIR / id_fname)
+        hf = _resolve_handover_path(handover_file, owner_tag=role_canon)
+        if hf is None:
+            print(
+                f"HANDOVER_INVALID file={handover_file!r} "
+                f"(must be handover-{role_canon}-<...>.md residing directly in STATE_DIR)",
+                file=sys.stderr,
+            )
+            return 2
+        aborted = hf.with_name(hf.name + ".aborted")
+        with _state_lock(_bindings_file()), _state_lock(NV_LANES_FILE):
+            cur, _, _ = _role_effective_id(role_canon, id_fname)
             if cur != cid_clean:
                 print(f"HANDOVER_ALREADY_TAKEN_OVER role={role_canon} owner={cur} != {cid_clean}", file=sys.stderr)
                 return 5
             if hf.is_file():
                 os.replace(hf, aborted)
+            elif not aborted.is_file():
+                print(
+                    f"HANDOVER_NOT_FOUND role={role_canon} file={hf.name} (neither handover file nor .aborted exists)",
+                    file=sys.stderr,
+                )
+                return 2
         print(f"HANDOVER_ABORTED_OK role={role_canon} cid={cid_clean} file={aborted.name}")
         return 0
-    with _state_lock(NV_LANES_FILE):
+    hf = _resolve_handover_path(handover_file, owner_tag=lane_clean)
+    if hf is None:
+        print(
+            f"HANDOVER_INVALID file={handover_file!r} "
+            f"(must be handover-{lane_clean}-<...>.md residing directly in STATE_DIR)",
+            file=sys.stderr,
+        )
+        return 2
+    aborted = hf.with_name(hf.name + ".aborted")
+    with _state_lock(_bindings_file()), _state_lock(NV_LANES_FILE):
         try:
             loaded = json.loads(NV_LANES_FILE.read_text(encoding="utf-8")) if NV_LANES_FILE.is_file() else {"lanes": []}
             lanes = loaded.get("lanes", []) if isinstance(loaded, dict) else []
@@ -1331,6 +1413,12 @@ def abort_handover(handover_file: str, cid: str, role: str = "", lane: str = "")
             return 5
         if hf.is_file():
             os.replace(hf, aborted)
+        elif not aborted.is_file():
+            print(
+                f"HANDOVER_NOT_FOUND lane={lane_clean} file={hf.name} (neither handover file nor .aborted exists)",
+                file=sys.stderr,
+            )
+            return 2
     print(f"HANDOVER_ABORTED_OK lane={lane_clean} cid={cid_clean} file={aborted.name}")
     return 0
 
@@ -1411,10 +1499,13 @@ def _manager_id_map() -> dict[str, str]:
     if not STATE_DIR.is_dir():
         return out
     for p in sorted(STATE_DIR.glob("idea_manager_*_id.txt")):
-        m = re.match(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$", p.name)
+        m = _MANAGER_ID_FILE_RE.match(p.name)
         if not m or not p.is_file():
             continue
-        cid = _id_text(p)
+        try:
+            cid = _id_text(p)
+        except (OSError, UnicodeDecodeError):
+            continue
         if not cid:
             continue
         tag = m.group(1).lower().replace("_", "-")
@@ -1425,7 +1516,7 @@ def _manager_id_map() -> dict[str, str]:
 
 def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False, runtime: str = "", state: str = "",
                    replace: str = "", owner: str = "", handover_file: str = "") -> int:
-    with _state_lock(NV_LANES_FILE):
+    with _state_lock(_bindings_file()), _state_lock(NV_LANES_FILE):
         return _edit_lane(name, cid, track, retire, runtime, state, replace, owner, handover_file)
 
 
@@ -1473,10 +1564,14 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner
         print("ERROR: --enroll-lane requires both lane name and --cid <conversation_id>", file=sys.stderr)
         return 2
     if handover_file.strip():
-        hf = _resolve_handover_path(handover_file)
-        if hf is None or not hf.is_file():
-            print(f"HANDOVER_ABORTED lane={name_clean} file={handover_file!r} (missing/aborted/outside state dir)",
-                  file=sys.stderr)
+        hf = _resolve_handover_path(handover_file, owner_tag=name_clean)
+        aborted = hf.with_name(hf.name + ".aborted") if hf is not None else None
+        if hf is None or not hf.is_file() or (aborted is not None and aborted.exists()):
+            print(
+                f"HANDOVER_ABORTED lane={name_clean} file={handover_file!r} "
+                "(missing/aborted/tombstoned/invalid handover filename)",
+                file=sys.stderr,
+            )
             return 5
     for role_name, role_cid in _all_bound_role_cids().items():
         if role_cid == cid_clean:
@@ -1744,7 +1839,7 @@ def _check_hub_context_watermarks(
     hard_tokens: int = 750_000,
 ) -> list[str]:
     warns: list[str] = []
-    cid_re = re.compile(r"^[0-9A-Za-z_-]{8,64}$")
+    cid_re = re.compile(r"^[0-9A-Za-z_-]{6,64}$")
     mgr_re = re.compile(r"^idea_manager_([A-Za-z0-9][A-Za-z0-9_-]{0,40})_id\.txt$")
     addr_re = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
     brain_root = brain_dir.resolve()

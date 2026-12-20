@@ -43,4 +43,4 @@
 
 ## 汇报
 
-只给极简表：各线状态、队列（pending / running / failed）、空卡、告警和已采取的动作。不贴原始日志。服务重启后第一件事：重挂 `schedule` 和全部后台等待。自身上下文达 `550K` 软 / `750K` 硬水位时，按 `00_common.md` 七步硬清单写齐交接单、取消旧窗 `schedule` 与 `ar_mail wait` 后自主调用 `ConversationService` 拉起下一代仓库管理窗（首轮 `--bind-role monitor --replace <旧CID>` 并重挂唯一 30m `schedule` 与 `ar_mail wait --to monitor`），旧窗彻底封存（绝不向自己发换窗申请）。
+只给极简表：各线状态、队列（pending / running / failed）、空卡、告警和已采取的动作。不贴原始日志。服务重启后第一件事：重挂 `schedule` 和全部后台等待。自身上下文达 `550K` 软 / `750K` 硬水位时，按 `00_common.md` 七步硬清单写齐交接单、取消旧窗 `schedule` 与 `ar_mail wait` 后自主调用 `ConversationService` 拉起下一代仓库管理窗（首轮 `--bind-role monitor --replace <旧CID> --handover-file <本次唯一交接单路径>` 同锁接管并重挂唯一 30m `schedule` 与 `ar_mail wait --to monitor`），旧窗彻底封存（绝不向自己发换窗申请）。

@@ -53,4 +53,4 @@
 - 遵守 AGENTS.md 的选题禁令、禁用基准、G1–G41 和 `EXPLOSIVE_GAIN_HOLD` 七步排雷。出现暴涨，先暂挂，交第二个独立代理复核。
 - Tier-2 结果、初审或总控 PASS 都不触发写稿；写稿要钱磊点名授权。
 - 不碰别的线的 state，不替审稿人结单，不挂 `schedule`。
-- **长度换窗全自动自接续**：上下文达 `550K` 软 / `750K` 硬水位（兜底 `1000 KB`）时，在当前原子步骤落盘后**直接按 `00_common.md` 七步硬检查清单**执行（先停旧窗 `wait` → 最终对账 → 写齐 8 项交接单含 `Q\lane_prompts\{{LANE}}.md` 与在途作业 → 自主调用 `ConversationService/CreateConversation` 拉起下一代 `{{LANE}}` 窗，首轮 `--enroll-lane {{LANE}} --replace <旧CID>` 接管成功后再重挂唯一 `wait`），并向实际所属总管（`--to {{OWNER_MANAGER}}`，单总管模式填 `idea-manager`）发极简备案信后旧窗彻底封存；不再停单干等总管或钱磊代开。
+- **长度换窗全自动自接续**：上下文达 `550K` 软 / `750K` 硬水位（兜底 `1000 KB`）时，在当前原子步骤落盘后**直接按 `00_common.md` 七步硬检查清单**执行（先停旧窗 `wait` → 最终对账 → 写齐带 8 位随机 hex 唯一文件名的 8 项交接单含 `Q\lane_prompts\{{LANE}}.md` 与在途作业 → 自主调用 `ConversationService/CreateConversation` 拉起下一代 `{{LANE}}` 窗，首轮 `--enroll-lane {{LANE}} --replace <旧CID> --handover-file <本次唯一交接单路径>` 同锁接管成功后再重挂唯一 `wait`），并向实际所属总管（`--to {{OWNER_MANAGER}}`，单总管模式填 `idea-manager`）发极简备案信后旧窗彻底封存；不再停单干等总管或钱磊代开。

@@ -595,6 +595,104 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual(queue.abort_handover(str(hf_upg2), "cid-upg-old1", role="upgrade"), 5)
             self.assertEqual((self.q / "pipeline_optimizer_id.txt").read_text(encoding="utf-8").strip(), "cid-upg-new2")
 
+            # 8) P1-1a: Recreating a file with the SAME name after abort MUST still be blocked by .aborted tombstone
+            hf_a.write_text("# recreated same name", encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("monitor", "cid-resurrect-1", replace="cid-good-b222", handover_file=str(hf_a)),
+                5,
+            )
+            hf_lane.write_text("# recreated lane same name", encoding="utf-8")
+            self.assertEqual(
+                queue.enroll_nv_lane("NV104", "cid-lane-5555", track="t", replace="cid-lane-4444",
+                                     handover_file=str(hf_lane)),
+                5,
+            )
+
+            # 9) P1-1b & P1-1c: Typo / nonexistent handover returns rc=2 (never fake 0); cross-role file refused
+            self.assertEqual(
+                queue.abort_handover(str(self.q / "handover-monitor-typo-9999.md"), "cid-good-b222", role="monitor"),
+                2,
+            )
+            self.assertEqual(
+                queue.abort_handover(str(self.q / "handover-NV104-typo-9999.md"), "cid-lane-4444", lane="NV104"),
+                2,
+            )
+            # Idempotent re-abort of already-aborted file still returns 0
+            self.assertEqual(queue.abort_handover(str(hf_upg), "cid-upg-new2", role="upgrade"), 0)
+            # Cross-role misuse: monitor handover cannot be used or aborted by upgrade / NV104
+            hf_cross = self.q / "handover-monitor-2026-12-20-good2222-eeee5555.md"
+            hf_cross.write_text("# monitor only", encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("upgrade", "cid-upg-new3", replace="cid-upg-new2", handover_file=str(hf_cross)),
+                5,
+            )
+            self.assertEqual(
+                queue.enroll_nv_lane("NV104", "cid-lane-6666", track="t", replace="cid-lane-4444",
+                                     handover_file=str(hf_cross)),
+                5,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_cross), "cid-upg-new2", role="upgrade"), 2)
+            self.assertTrue(hf_cross.is_file())
+
+            # 10) P1-3 & P2-b: Legacy hyphen manager alias is honored by bind_role/abort_handover and cleanly migrated;
+            #     corrupt unrelated manager file does NOT break bind_role("upgrade", ...)
+            (self.q / "idea_manager_im_iclr_id.txt").unlink()
+            legacy_alias = self.q / "idea_manager_im-iclr_id.txt"
+            legacy_alias.write_text("cid-legacy-im", encoding="utf-8")
+            (self.q / "idea_manager_im_corrupt_id.txt").write_bytes(b"\xff\xfe\x00bad")
+            # Wrong --replace MUST be refused even when only legacy alias exists
+            self.assertEqual(queue.bind_role("im-iclr", "cid-im-migrated", replace="cid-wrong-999"), 5)
+            # abort_handover sees legacy alias owner
+            hf_leg = self.q / "handover-im-iclr-2026-12-20-legacy11-ffff6666.md"
+            hf_leg.write_text("# legacy abort", encoding="utf-8")
+            self.assertEqual(queue.abort_handover(str(hf_leg), "cid-legacy-im", role="im-iclr"), 0)
+            # Controlled migration with correct --replace succeeds and cleans up legacy alias
+            self.assertEqual(queue.bind_role("im-iclr", "cid-im-migrated", replace="cid-legacy-im"), 0)
+            self.assertEqual((self.q / "idea_manager_im_iclr_id.txt").read_text(encoding="utf-8").strip(), "cid-im-migrated")
+            self.assertFalse(legacy_alias.exists())
+            # Unrelated upgrade bind tolerates corrupt manager file
+            self.assertEqual(queue.bind_role("upgrade", "cid-upg-new4", replace="cid-upg-new2"), 0)
+
+            # 11) P1-4: Real concurrent bind_role vs enroll_nv_lane for the SAME CID under shared global lock order
+            import threading
+            same_cid = "cid-race-7777"
+            barrier = threading.Barrier(2)
+            rcs: list[int] = []
+            rc_lock = threading.Lock()
+
+            def _run_role():
+                barrier.wait()
+                r = queue.bind_role("auditor", same_cid)
+                with rc_lock:
+                    rcs.append(r)
+
+            def _run_lane():
+                barrier.wait()
+                r = queue.enroll_nv_lane("NV999", same_cid, track="race")
+                with rc_lock:
+                    rcs.append(r)
+
+            t1 = threading.Thread(target=_run_role)
+            t2 = threading.Thread(target=_run_lane)
+            t1.start()
+            t2.start()
+            t1.join(timeout=15)
+            t2.join(timeout=15)
+            self.assertEqual(sorted(rcs), [0, 5], f"expected exactly one winner under shared lock, got {rcs}")
+
+            # 12) P2-a: 6-char CID bound by bind_role is also monitored by _check_hub_context_watermarks
+            short_cid = "ab1234"
+            self.assertEqual(queue.bind_role("controller", short_cid), 0)
+            brain = self.q / "brain_short"
+            log_dir = brain / short_cid / ".system_generated" / "logs"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            (log_dir / "transcript.jsonl").write_text(
+                json.dumps({"input_tokens": 5000, "cache_read_tokens": 560_000}) + "\n",
+                encoding="utf-8",
+            )
+            warns = queue._check_hub_context_watermarks(brain)
+            self.assertTrue(any("lead_controller(ab1234:" in w and "[SOFT]" in w for w in warns), warns)
+
 
 if __name__ == "__main__":
     unittest.main()
