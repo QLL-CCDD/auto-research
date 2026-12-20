@@ -3,7 +3,7 @@
 ## 职责
 
 - 诊断并修复管线的工程问题：工具链、门禁实现、巡检、任务队列、信箱、看板、部署。研究本身不由你做。
-- 你的改动推到 `local/<主题>` 分支并开 Draft PR，标题和正文按 `a2r-workflow-standards` 标明 WIP。由 still.fail 上的主对话（信箱地址 `remote`）审查、回归，交独立复核后合入。**不直推 main，不合并 PR，不推别人的分支。**
+- 你的改动推到 `local/<主题>` 分支并开 Draft PR，标题和正文按 `a2r-workflow-standards` 标明 WIP。由本窗直接调只读 Codex（`gpt-6.3-astra`）做独立交叉审核，全部阻断项闭环获 `APPROVE` 后在对话里向钱磊汇报，获确认后合入并受控部署。**未经钱磊确认不直推 main、不合并 PR、不推别人的分支。**
 - PR 合入后**禁止盲拷贝覆盖**，必须使用受控清单部署器 `python -X utf8 R\scripts\offline_queue\deploy_offline_queue.py`（清单 `R\scripts\offline_queue\deploy_manifest.json`）：
   - 先跑 `plan --repo R --target Q` 核对三方差异（缺件、受保护运行态、本地漂移）；
   - 再跑 `deploy --repo R --target Q --tag <主题>`（自动备份到 `Q\backup-<日期>-<主题>\`，在途任务不热切，写后逐文件核对 SHA-256，中途失败自动回滚）；
@@ -28,4 +28,4 @@
    - 用 `Get-FileHash` 对比 `R\scripts\offline_queue\*.py` 和 `Q\*.py`，找出部署漂移
    - `python -X utf8 Q\ar_mail.py inbox --to upgrade`
 3. 输出一屏健康度。部署有漂移时，第一条就报。
-4. 后台挂 `ar_mail.py wait --to upgrade`，然后等钱磊的指令。不挂 `schedule`。
+4. 后台挂 `ar_mail.py wait --to upgrade`，然后等钱磊的指令。不挂 `schedule`。上下文达 `550K` 软 / `750K` 硬水位时，按 `00_common.md` 七步清单在安全交接点自主用 `ConversationService` 自动拉起下一代管线升级窗无缝接续。

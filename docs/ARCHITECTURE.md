@@ -95,7 +95,7 @@ still.fail 上的主对话（`remote`）和办公机之间，经 GitHub 上的�
 | 审稿是否有人接 | 巡检按 id 文件判断当前由谁审：GPT 审稿服务看它的心跳；其他运行时看 `--wait-reviews --cid` 写的心跳（90 分钟内算在岗）。不在岗且有待审票立即告警，在岗时待审超过 60 分钟才告警 | `--full-patrol` |
 | L40S 发号、`--node auto` 选卡、boden 3 卡上限 | 两边同一套 | 未改 |
 | 台账 | 只用 `ledger_cli.py` | 未改 |
-| 换窗提醒 | Antigravity 看对话记录大小，Codex 看实际上下文占比 | `--full-patrol` |
+| 换窗提醒与自接续 | Antigravity 优先按真实上下文 token（`550K` 软 / `750K` 硬，无 token 时 `1000 KB` 兜底），Codex 看实际上下文占比（`60%`）；长度触线由各角色按 `00_common.md` 七步硬清单自主调 `ConversationService` 开新窗交接 | `--full-patrol` |
 
 已知的边界：
 - Codex 对话不能被后台进程唤醒，它收信靠总监控转告或自己每轮看信箱；总监控在 Antigravity 上时，转告不到 Codex 对话，只能在巡检里看到 `MAIL_STALE`，报钱磊。

@@ -416,6 +416,17 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertEqual(len(warns), 1)
             self.assertIn("570k>=550k tokens [SOFT]", warns[0])
 
+        # 6) Dynamic scan of idea_manager_im_*_id.txt (e.g. im-iclr) real token watermark
+        (self.q / "pipeline_optimizer_id.txt").unlink()
+        cid_im = "cid-im-iclr-760k"
+        write_tr(cid_im, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 755_000})])
+        (self.q / "idea_manager_im_iclr_id.txt").write_text(cid_im, encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q):
+            warns = queue._check_hub_context_watermarks(brain)
+            self.assertEqual(len(warns), 1)
+            self.assertIn("im-iclr", warns[0])
+            self.assertIn("760k>=750k tokens [HARD]", warns[0])
+
 
 if __name__ == "__main__":
     unittest.main()

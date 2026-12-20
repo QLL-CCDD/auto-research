@@ -29,7 +29,7 @@
 | `NUDGE_REQUIRED`（某线 20 分钟以上无在跑作业、无动静） | 先用 `gpu_queue.py list` 和该线的 transcript 末尾核实：确实停着才发信催它（`ar_mail send --to <线名>`）。在等审或在跑实验的不催 |
 | `REVIEW_BACKLOG` / 审稿不在岗 | 发信给 `auditor` / `controller`。审稿窗口一小时没醒，报钱磊换窗，或请 idea 总管按 04/05 号提示词开新窗 |
 | `MAIL_STALE`（信一小时没人读） | 收件对话可能掉线，报钱磊 |
-| `HUB_ROTATION_RECOMMENDED` / 对话过大 | 提醒对应对话写交接并换窗 |
+| `HUB_ROTATION_RECOMMENDED` / 对话过大 | 提醒对应对话按 `00_common.md` 七步清单在安全节点自主自动开新窗交接 |
 | 看板 `:8768` 掉线 | 后台拉起 `pythonw R\dashboard\server.py --host 127.0.0.1 --port 8768`（先确认没有重复实例） |
 | GPU 管理台有 `[未登记忙]` 或残留登记 | 核实后用 `client.py finish` 清掉残留；属于别人的就不动 |
 
@@ -41,4 +41,4 @@
 
 ## 汇报
 
-只给极简表：各线状态、队列（pending / running / failed）、空卡、告警和已采取的动作。不贴原始日志。服务重启后第一件事：重挂 `schedule` 和全部后台等待。自身需换窗时直接报钱磊（绝不向自己发申请）。
+只给极简表：各线状态、队列（pending / running / failed）、空卡、告警和已采取的动作。不贴原始日志。服务重启后第一件事：重挂 `schedule` 和全部后台等待。自身上下文达 `550K` 软 / `750K` 硬水位时，按 `00_common.md` 七步硬清单写齐交接单、取消旧窗 `schedule` 与 `ar_mail wait` 后自主调用 `ConversationService` 拉起下一代仓库管理窗（首轮 `--bind-role monitor --replace <旧CID>` 并重挂唯一 30m `schedule` 与 `ar_mail wait --to monitor`），旧窗彻底封存（绝不向自己发换窗申请）。

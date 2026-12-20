@@ -38,8 +38,37 @@
 - 积压多封时，处理完一封就当回合回复一封，不攒批。
 - `send_message` 只在确认对方在线时作补充，不能作为唯一渠道：对方窗口没加载时，信会躺在 `undelivered` 里。
 
-## 换窗（P1-06 / P2-02，防自指与双写）
+## 换窗（P1-06 / P2-02，上下文长度全自动自接续与交接完善标准）
 
-- **预警信号与安全交接点**：Antigravity 对话以 transcript 体积约 **600 KB** 为换窗预警（巡检会报 `HUB_ROTATION_RECOMMENDED`），不在任务执行半途强切，等当前原子动作落盘后进入安全交接点。
-- **标准六步交接流程**：① 停止接新单 → ② 对账未消费终态与待发回执 → ③ 写短交接文件 `Q\handover-<角色或线名>-<日期>.md`（≤3 KB，只保留：**活跃任务键、当前证据版本、未决票据、在途作业、下一步动作、禁止重做项**）→ ④ 旧窗交权停止 → ⑤ 新窗以 `--replace <旧ID>` 条件接管绑定（同运行时和跨运行时均必须 `--replace`，防双写）→ ⑥ 新窗读回绑定与交接文件后恢复一次等待。
-- **禁止自指申请**：方向线和审查窗口换窗发信给 `idea-manager`（同时报钱磊）；**`idea 总管` 与 `仓库管理` 自身换窗直接报钱磊（或由已获授权的非本人协调方代开），绝不向自己发申请**。旧窗交权后不再接新活。
+- **统一水位与安全交接点**：Antigravity 对话优先按真实上下文 token（`input_tokens + cache_read_tokens`）计数，**`550K` 软预警 / `750K` 硬预警**（仅当 `transcript.jsonl` 无 token 元数据时按 **`1000 KB`** 兜底；废除旧 `600 KB` 口径）；Codex 窗按实际上下文占比 `60%`。巡检会报 `HUB_ROTATION_RECOMMENDED`。不在任务执行半途强切，等当前原子动作落盘后进入安全交接点。
+- **全角色长度换窗自动自接续授权（钱磊 2026-12-20 明确授权）**：凡因**上下文长度触线**引起的换窗，**所有角色（方向线 `NV*`、分总管 `im-*`/`idea-manager`、初审 `auditor`、总控 `controller`、仓库管理 `monitor`、管线升级 `upgrade`）一律在安全交接点由本窗直接调用本机 `ConversationService/CreateConversation` 自动拉起下一代新窗无缝接棒**，无需停单等钱磊拍板或发信干等总管代开。“禁自指”仅指禁止向自己发 `ar_mail` 申请换窗；仅当某窗口**异常掉线/卡死无法自救**时，才由对应分总管、仓库管理或钱磊代开替换窗。
+- **交接完善七步硬检查清单（缺一不可，防丢状态、防双写、防漏监听）**：
+  1. **安全节点停新落盘**：完成当前原子动作（写文件/入队/结单/发回执；**总控必须先把已 PASS 票的 `checks.json` 写完再交权**），停止接新单。
+  2. **全量状态对账**：核对 `ar_mail.py inbox --to <自己>` 未读信、`gpu_queue.py list` 在途作业、`gpt_bridge_host.py status` 在途委托及 `review_queue` 未决审稿票。
+  3. **完整交接单落盘**：写 `Q\handover-<角色或线名>-<YYYY-MM-DD>.md`（推荐 ≤4 KB，**8 项必填不得留白**）：
+     - ① 旧窗 CID、角色专属 ID 文件 / 战线名 / 号段 / owner 及精确接管命令（`--replace <旧CID>` 或无 BOM 覆写 ID 文件）；
+     - ② 专属笔记路径与持久 Codex 顾问 `thread_id`（如有，明确要求继续 `resume` 复用、严禁新建线程）；
+     - ③ 活跃任务键与各分支现状；
+     - ④ 当前证据版本哈希与关键文件路径；
+     - ⑤ 未读信件与未决票据清单；
+     - ⑥ 在途 GPU / GPT 作业表（含 `Txxxx`、节点、`.pending` 路径）；
+     - ⑦ 新窗首轮必须执行的接管命令与前 3 步动作；
+     - ⑧ 永久禁止重做 / 已止损避坑清单。
+  4. **清零旧窗后台监听**：执行 `manage_task(list)` 并结束旧窗自己的 `ar_mail wait` / `gpu_queue wait` / `--wait-reviews` / `schedule`（**切勿**杀远端 GPU 作业），彻底杜绝旧新双窗同时消费信箱或游标。
+  5. **自动拉起新窗（携带完整上下文与首轮验收动作）**：用本机 `ConversationService/CreateConversation` 拉起下一代窗（模型默认 `gemini-4-neon-high` 或取 `Q\role_models.json`，带上 `projectId` 保证左栏可见）：
+     ```powershell
+     $h=@{'Content-Type'='application/json';'Connect-Protocol-Version'='1';'x-antigravity-csrf-token'=$env:ANTIGRAVITY_CSRF_TOKEN}
+     $prompt = @"
+     你现在担任 <角色名与线名/地址>（vN 接班窗），无缝接班因上下文触线交权的旧窗 `<旧CID>`。
+     首轮必须按顺序完成以下 4 步，全部落盘后再继续推进业务：
+     1. 必读规范与交接单：`Q\role_prompts\00_common.md`、`<对应角色入口提示词>`、`Q\handover-<角色或线名>-<YYYY-MM-DD>.md`（以及专属笔记/原方向设定文件，如有）；
+     2. 原子接管绑定：执行交接单中的 `--enroll-lane ... --replace <旧CID>` 或 `--bind-role ... --replace <旧CID>` 或无 BOM 覆写专属 `*_id.txt`（分总管须同步更新 `Q\idea_manager_codex_threads.json` 的 `manager_cid`）；
+     3. 立即重挂本角色唯一后台等待（`gpu_queue.py wait` / `ar_mail.py wait` / `--wait-reviews` / 仓库管理唯一 30m `schedule`）；
+     4. 简短回读确认 6 项核心交接状态（含未读信、在途作业、持久 Codex `thread_id` 与禁止重做项）后立刻接续推进下一步动作。
+     "@
+     $b=@{title="<清晰标题，如 方向·NV104(v2) ...>"; model="gemini-4-neon-high"; prompt=@(@{text=$prompt})}
+     if($env:ANTIGRAVITY_PROJECT_ID){ $b.projectId=$env:ANTIGRAVITY_PROJECT_ID }
+     Invoke-RestMethod -Method Post -Uri "http://$env:ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation" -Headers $h -Body ([Text.Encoding]::UTF8.GetBytes(($b|ConvertTo-Json -Depth 5)))
+     ```
+  6. **落地验活与备案**：确认 API 返回有效新 `conversation_id` 后，在本旧窗输出 `ROTATED_TO=<新CID>` 与交接单路径；方向线顺手向所属分总管（`--to <im-*>`）发一封极简交接备案信（含新旧 CID 与交接单路径，免回复）。
+  7. **旧窗彻底封存**：旧窗交权后绝不再接新单或改写任何 ID 文件/台账/队列；若新窗 2 分钟内未完成接管，巡检 `NUDGE_REQUIRED` / `HUB_ROTATION_RECOMMENDED` 自动兜底告警。

@@ -1608,12 +1608,29 @@ def _check_hub_context_watermarks(
     hard_tokens: int = 750_000,
 ) -> list[str]:
     warns: list[str] = []
-    for role_tag, fn in (
+    role_files: list[tuple[str, str]] = [
         ("repo_manager", "repo_manager_id.txt"),
         ("lead_controller", "lead_controller_id.txt"),
         ("cold_water_auditor", "early_auditor_id.txt"),
         ("pipeline_optimizer", "pipeline_optimizer_id.txt"),
-    ):
+    ]
+    seen_fns = {fn for _, fn in role_files}
+    try:
+        for fp in sorted(STATE_DIR.glob("idea_manager*_id.txt")):
+            if fp.name in seen_fns or not fp.is_file():
+                continue
+            stem = fp.name[:-len("_id.txt")]
+            if stem == "idea_manager":
+                rtag = "idea_manager"
+            elif stem.startswith("idea_manager_im_"):
+                rtag = "im-" + stem[len("idea_manager_im_"):].replace("_", "-")
+            else:
+                rtag = stem
+            role_files.append((rtag, fp.name))
+            seen_fns.add(fp.name)
+    except OSError:
+        pass
+    for role_tag, fn in role_files:
         try:
             fp = STATE_DIR / fn
             if not fp.is_file():
