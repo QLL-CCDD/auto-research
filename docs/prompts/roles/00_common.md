@@ -47,7 +47,7 @@
   2. **先清零旧窗后台监听（防终态漏消费与双写）**：执行 `manage_task(list)` 并结束旧窗自身的全部监听（`gpu_queue wait`、`ar_mail wait`、`--wait-reviews`、`schedule`；**切勿杀远端 GPU 作业**）。方向线日常应使用 `gpu_queue.py wait --lane <线名> --manual-ack` 并在实际处理完终态后再调 `ack-lane` 确认；**必须先停监听再对账**，同时检查停监听前已返回但尚未处理的等待输出，彻底杜绝自动 ACK 漏消费窗口。
   3. **停监听后执行最终全量状态对账**：核对 `ar_mail.py inbox --to <自己>` 完整未读信、`gpu_queue.py list --all` 全量作业（不限于默认 6 小时窗口）、方向线补跑一次 `gpu_queue.py wait --lane <线名> --manual-ack --timeout 1`（基于 `lane_cursors.json` 的 `unconsumed_for_lane` 检查未确认终态键且不消费游标；注意有未确认终态时会提前返回，未读信完整清单始终以 `ar_mail.py inbox --to <自己>` 为准）、`gpt_bridge_host.py status` 在途委托及 `wait_job_done.py --list-reviews` 未决审稿票。
   4. **写齐 8 项完整交接单**：写入 `Q\handover-<角色或线名>-<YYYY-MM-DD>-<旧CID前8位>.md`（推荐 ≤4 KB，带旧 CID 短码防同日多次换窗覆盖；**8 项必填不得留白**）：
-     - ① 旧窗 CID、角色专属 ID 文件 / 战线名 / 号段 / owner 及精确接管命令（`--enroll-lane/--bind-role --replace <旧CID>`，或对 `idea_manager_*_id.txt` / `pipeline_optimizer_id.txt` 先校验当前内容等于 `<旧CID>` 再无 BOM 覆写防并发覆盖）；
+     - ① 旧窗 CID、角色专属 ID 文件 / 战线名 / 号段 / owner 及精确接管命令（`--enroll-lane/--bind-role --replace <旧CID> --handover-file <本交接单路径>`，由锁内原子校验交接单未被撤销；对 `idea_manager_*_id.txt` / `pipeline_optimizer_id.txt` 先校验当前内容等于 `<旧CID>` 且交接单未 `.aborted` 再无 BOM 覆写）；
      - ② 专属笔记路径、原方向设定文件路径（如 `Q\lane_prompts\<线名>.md`）与持久 Codex 顾问 `thread_id`（如有，明确要求继续 `resume` 复用、严禁新建线程）；
      - ③ 活跃任务键与各分支现状；
      - ④ 当前证据版本哈希与关键文件路径；
@@ -62,7 +62,7 @@ $prompt = @'
 你现在担任 <角色名与线名/地址>（vN 接班窗），无缝接班因上下文触线交权的旧窗 <旧CID>。
 首轮必须按顺序完成以下 4 步，全部落盘后再继续推进业务：
 1. 必读规范与交接单：C:\Users\33539\Desktop\auto\offline-queue\role_prompts\00_common.md、<对应角色入口提示词>、<本次 8 项交接单绝对路径>（以及专属笔记/原方向设定文件，如有）；若该交接单文件不存在或已被改为 .aborted，说明本次换窗已中止，立即停单退出且严禁执行绑定；
-2. 条件接管绑定：执行交接单第 1 项的 --replace <旧CID> 绑定命令；若为分总管/管线升级窗，先核对专属 *_id.txt 当前内容仍为 <旧CID> 且交接单未中止再无 BOM 覆写为 $env:ANTIGRAVITY_CONVERSATION_ID（分总管须同步更新 offline-queue\idea_manager_codex_threads.json 的 manager_cid）；
+2. 同锁条件接管绑定：执行交接单第 1 项带 --replace <旧CID> --handover-file <本次 8 项交接单绝对路径> 的绑定命令（若返回码 5/HANDOVER_ABORTED 说明旧窗已撤销本次换窗，立即退出严禁挂监听）；若为分总管/管线升级窗，先核对专属 *_id.txt 当前内容仍为 <旧CID> 且交接单未中止再无 BOM 覆写为 $env:ANTIGRAVITY_CONVERSATION_ID（分总管须同步更新 offline-queue\idea_manager_codex_threads.json 的 manager_cid）；
 3. 绑定确认成功后再挂起交接单第 7 项规定的本角色全部后台监听（严禁跳过绑定直接抢挂监听）；
 4. 逐项回读确认交接单全部 8 项状态（含未读信、在途作业、持久 Codex thread_id 与禁止重做项）后立刻接续推进下一步动作。
 '@
@@ -73,5 +73,5 @@ Invoke-RestMethod -Method Post -Uri "http://$env:ANTIGRAVITY_LS_ADDRESS/product.
   6. **确认接管成功后再封存（失败/超时防迟到双写恢复）**：
      - 若 `CreateConversation` 调用失败（无 `<新CID>` 产生），重试 1 次；仍失败时**立刻恢复旧窗自身全部后台监听**（含仓库管理 30m `schedule`）并汇报钱磊或所属总管；
      - 创建返回 `<新CID>` 后，等待约 45–90 秒核验 `Q\nv_lanes.json` 或对应 `Q\*_id.txt` 是否已切换为 `<新CID>`：**确认已切换为 `<新CID>` 后**再输出 `ROTATED_TO=<新CID>` + 交接单路径进入封存，方向线向实际所属总管（`--to <所属总管地址>`，兼容 `im-*` / `idea-manager-<编号>` / `idea-manager`）发极简备案信（免回复）；
-     - 若 90 秒后仍指向 `<旧CID>`，先检查 `brain\<新CID>\.system_generated\logs\transcript.jsonl`：若新窗仍在正常跑首轮，再等待一次 60 秒复查；若新窗已停滞/报错未接管，**先使本次换窗授权失效**——将交接单原子重命名为 `*.md.aborted` 并向 `<新CID>` 发 `send_message` 声明中止接管，随后**再次复核** `Q\nv_lanes.json` / `Q\*_id.txt`（若此时已切给 `<新CID>` 则立即封存旧窗；仅确认仍属 `<旧CID>` 时才恢复旧窗监听并汇报钱磊/所属总管）。此外各角色（尤其是仓库管理每次 `schedule` 触发时）在执行前须自检 ID/战线仍等于本窗 `$env:ANTIGRAVITY_CONVERSATION_ID`，若已被顶替立即清理自身全部后台任务与 `schedule` 并停单（自围栏，彻底杜绝迟到双写；30 分钟巡检仅作辅助兜底）。
+     - 若 90 秒后仍指向 `<旧CID>`，先检查 `brain\<新CID>\.system_generated\logs\transcript.jsonl`：若新窗仍在正常跑首轮，再等待一次 60 秒复查；若新窗已停滞/报错未接管，**先在同一把绑定锁内原子撤销本次换窗授权**：对 `auditor/controller/monitor` 或方向线执行 `wait_job_done.py --abort-handover <交接单路径> --cid <旧CID> --role <role>|--lane <lane>`（同锁校验仍属 `<旧CID>` 后将交接单重命名为 `.aborted`，使迟到的 `--replace --handover-file` 必然返回 `5` 失败；若返回 `5`/`HANDOVER_ALREADY_TAKEN_OVER` 说明新窗已抢先接管成功，旧窗立即封存）；仅当 `--abort-handover` 返回 `0`（分总管/管线升级窗则重命名 `.aborted` 并复核 `*_id.txt` 仍为 `<旧CID>`）并向 `<新CID>` 发 `send_message` 声明中止后，才恢复旧窗监听并汇报钱磊/所属总管。同时保留各角色自围栏检查（特别是仓库管理每轮 `schedule` 触发先验 `repo_manager_id.txt == $env:ANTIGRAVITY_CONVERSATION_ID`）作双保险；30 分钟巡检仅作辅助兜底。
   7. **旧窗彻底封存**：仅在第 6 步确认绑定已切换至 `<新CID>` 后，旧窗彻底停单封存，绝不再接新活或改写任何 ID 文件、台账、队列或信箱。

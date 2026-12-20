@@ -1156,7 +1156,24 @@ def role_runtime(role: str) -> str:
     return "unknown"
 
 
-def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = "") -> int:
+def _resolve_handover_path(handover_file: str) -> Path | None:
+    raw = (handover_file or "").strip()
+    if not raw:
+        return None
+    p = Path(raw)
+    if not p.is_absolute():
+        p = STATE_DIR / p
+    try:
+        res = p.resolve()
+        state_root = STATE_DIR.resolve()
+    except OSError:
+        return None
+    if res.parent != state_root or res.name.endswith(".aborted"):
+        return None
+    return res
+
+
+def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = "", handover_file: str = "") -> int:
     """Register a conversation of any runtime as auditor, controller or monitor (one per role across runtimes).
     A GPT review service whose thread is no longer named by the id file reports REPLACED and stops reviewing."""
     role, cid, runtime = role.strip().lower(), cid.strip(), (runtime.strip().lower() or "antigravity")
@@ -1169,6 +1186,12 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
     idf = STATE_DIR / ROLE_ID_FILES[role]
     bfile = _bindings_file()
     with _state_lock(bfile):
+        if handover_file.strip():
+            hf = _resolve_handover_path(handover_file)
+            if hf is None or not hf.is_file():
+                print(f"HANDOVER_ABORTED role={role} file={handover_file!r} (missing/aborted/outside state dir)",
+                      file=sys.stderr)
+                return 5
         for other, fname in ROLE_ID_FILES.items():
             if other != role and _id_text(STATE_DIR / fname) == cid:
                 print(f"ROLE_BIND_REFUSED {cid} already serves as {other}", file=sys.stderr)
@@ -1197,6 +1220,55 @@ def bind_role(role: str, cid: str, runtime: str = "antigravity", replace: str = 
         os.replace(tmp, idf)
         _atomic_write_json(bfile, data)
     print(f"ROLE_BOUND role={role} cid={cid} runtime={runtime}" + (f" replaced={cur}" if cur and cur != cid else ""))
+    return 0
+
+
+def abort_handover(handover_file: str, cid: str, role: str = "", lane: str = "") -> int:
+    """Atomically revoke a pending handover file under the same lock as bind_role/enroll_nv_lane.
+    Returns 0 if old cid still owns the role/lane and the handover is revoked; returns 5 if already taken over."""
+    cid_clean = cid.strip()
+    role_clean = role.strip().lower()
+    if role_clean == "all":
+        role_clean = ""
+    lane_clean = lane.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", cid_clean) or bool(role_clean) == bool(lane_clean):
+        print("--abort-handover requires --cid <old_cid> and exactly one of --role <auditor|controller|monitor> or --lane <lane>",
+              file=sys.stderr)
+        return 2
+    hf = _resolve_handover_path(handover_file)
+    if hf is None:
+        print(f"HANDOVER_INVALID file={handover_file!r} (must reside in STATE_DIR and not end with .aborted)",
+              file=sys.stderr)
+        return 2
+    aborted = hf.with_name(hf.name + ".aborted")
+    if role_clean:
+        if role_clean not in ROLE_ID_FILES:
+            print(f"--abort-handover invalid --role {role_clean!r}", file=sys.stderr)
+            return 2
+        with _state_lock(_bindings_file()):
+            cur = _id_text(STATE_DIR / ROLE_ID_FILES[role_clean])
+            if cur != cid_clean:
+                print(f"HANDOVER_ALREADY_TAKEN_OVER role={role_clean} owner={cur} != {cid_clean}", file=sys.stderr)
+                return 5
+            if hf.is_file():
+                os.replace(hf, aborted)
+        print(f"HANDOVER_ABORTED_OK role={role_clean} cid={cid_clean} file={aborted.name}")
+        return 0
+    with _state_lock(NV_LANES_FILE):
+        try:
+            loaded = json.loads(NV_LANES_FILE.read_text(encoding="utf-8")) if NV_LANES_FILE.is_file() else {"lanes": []}
+            lanes = loaded.get("lanes", []) if isinstance(loaded, dict) else []
+        except (OSError, ValueError) as exc:
+            print("LANE_BLOCKED", exc, file=sys.stderr)
+            return 4
+        target = next((x for x in lanes if x.get("name") == lane_clean and x.get("active", True)), None)
+        cur = (target or {}).get("cid") or ""
+        if cur != cid_clean:
+            print(f"HANDOVER_ALREADY_TAKEN_OVER lane={lane_clean} owner={cur} != {cid_clean}", file=sys.stderr)
+            return 5
+        if hf.is_file():
+            os.replace(hf, aborted)
+    print(f"HANDOVER_ABORTED_OK lane={lane_clean} cid={cid_clean} file={aborted.name}")
     return 0
 
 
@@ -1289,12 +1361,12 @@ def _manager_id_map() -> dict[str, str]:
 
 
 def enroll_nv_lane(name: str, cid: str, track: str = "", retire: bool = False, runtime: str = "", state: str = "",
-                   replace: str = "", owner: str = "") -> int:
+                   replace: str = "", owner: str = "", handover_file: str = "") -> int:
     with _state_lock(NV_LANES_FILE):
-        return _edit_lane(name, cid, track, retire, runtime, state, replace, owner)
+        return _edit_lane(name, cid, track, retire, runtime, state, replace, owner, handover_file)
 
 
-def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner=""):
+def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner="", handover_file=""):
     name_clean = name.strip()
     cid_clean = cid.strip()
     runtime_clean = runtime.strip().lower()
@@ -1337,6 +1409,12 @@ def _edit_lane(name, cid, track, retire, runtime="", state="", replace="", owner
     if not name_clean or not cid_clean:
         print("ERROR: --enroll-lane requires both lane name and --cid <conversation_id>", file=sys.stderr)
         return 2
+    if handover_file.strip():
+        hf = _resolve_handover_path(handover_file)
+        if hf is None or not hf.is_file():
+            print(f"HANDOVER_ABORTED lane={name_clean} file={handover_file!r} (missing/aborted/outside state dir)",
+                  file=sys.stderr)
+            return 5
     for role_name, fname in ROLE_ID_FILES.items():
         if _id_text(STATE_DIR / fname) == cid_clean:
             print(f"LANE_REFUSED {cid_clean} is registered as {role_name}; a lane needs its own conversation",
@@ -2312,6 +2390,8 @@ def main() -> int:
     p.add_argument("--list-reviews", action="store_true", help="查看持久化待审/待交接队列")
     p.add_argument("--bind-role", default="", help="登记任意运行时的 auditor|controller|monitor 对话（配合 --cid，--runtime 默认 antigravity；已有别人时须 --replace 原 ID）")
     p.add_argument("--replace", default="", help="配合 --bind-role / --enroll-lane：确认原对话已停后接替它的 ID")
+    p.add_argument("--handover-file", default="", help="配合 --bind-role / --enroll-lane：锁内校验该交接单仍有效（未被 --abort-handover 撤销），防超时迟到接管")
+    p.add_argument("--abort-handover", default="", help="与 --bind-role / --enroll-lane 同锁：若仍归 --cid 所有则原子撤销交接单为 .aborted（返回 0），已被接管返回 5")
     p.add_argument("--wait-reviews", action="store_true", help="零 token 阻塞等待本角色新待审单（任意运行时的 hub 通用），配合 --role/--timeout；带 --cid 时 id 文件不是自己即返回 6 并写在岗心跳")
     p.add_argument("--timeout", type=float, default=14400.0, help="配合 --wait-reviews 的最长等待秒数")
     p.add_argument("--evidence-version", default="", help="Immutable evidence version for enqueue/resolve")
@@ -2342,9 +2422,11 @@ def main() -> int:
     args = p.parse_args()
 
     if (args.enroll_lane or args.retire_lane or args.alloc_l40s_slot or args.enqueue_review or args.resolve_review
-            or args.restore_reviews or args.bind_role or args.flush_review_outbox):
+            or args.restore_reviews or args.bind_role or args.flush_review_outbox or args.abort_handover):
         if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
             p.error("mutation requires AUTO_RESEARCH_MODE=explore")
+    if args.abort_handover:
+        return abort_handover(args.abort_handover, args.cid, role=args.role, lane=args.lane)
     if args.flush_review_outbox:
         res = flush_review_outbox(qdir=STATE_DIR)
         print(json.dumps(res, ensure_ascii=False))
@@ -2353,7 +2435,7 @@ def main() -> int:
         return manage_review_queue("restore")
     if args.enroll_lane:
         return enroll_nv_lane(args.enroll_lane, args.cid, args.track, retire=False, runtime=args.runtime, state=args.state,
-                              replace=args.replace, owner=args.owner)
+                              replace=args.replace, owner=args.owner, handover_file=args.handover_file)
 
     if args.retire_lane:
         return enroll_nv_lane(args.retire_lane, args.cid, retire=True)
@@ -2379,7 +2461,7 @@ def main() -> int:
         return wait_reviews(args.role, timeout=args.timeout, cid=args.cid)
 
     if args.bind_role:
-        return bind_role(args.bind_role, args.cid, args.runtime, args.replace)
+        return bind_role(args.bind_role, args.cid, args.runtime, args.replace, handover_file=args.handover_file)
 
     if args.batches is not None:
         root = Path(args.batches) if args.batches else Path(r"c:\Users\33539\Desktop\auto\auto-research") / "_scratch"

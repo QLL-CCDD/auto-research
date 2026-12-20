@@ -474,6 +474,57 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             self.assertTrue(flaky_state["tripped"])
             self.assertIn("im-iclr(cid-im-i:760k>=750k tokens [HARD])", "\n".join(warns_c))
 
+    def test_handover_lock_prevents_late_takeover_after_abort(self):
+        # 1) Role (monitor): old aborts handover under lock -> late new bind_role with --handover-file MUST fail (rc=5)
+        hf_mon = self.q / "handover-monitor-2026-12-20-old11111.md"
+        hf_mon.write_text("# handover", encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q), patch.object(queue, "NV_LANES_FILE", self.q / "nv_lanes.json"):
+            self.assertEqual(queue.bind_role("monitor", "cid-old-1111"), 0)
+            self.assertEqual(queue.abort_handover(str(hf_mon), "cid-old-1111", role="monitor"), 0)
+            self.assertFalse(hf_mon.exists())
+            self.assertTrue(hf_mon.with_name(hf_mon.name + ".aborted").is_file())
+            self.assertEqual(
+                queue.bind_role("monitor", "cid-new-2222", replace="cid-old-1111", handover_file=str(hf_mon)),
+                5,
+            )
+            self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-old-1111")
+
+            # 2) Reverse order: new wins lock first -> old abort_handover MUST return 5 (HANDOVER_ALREADY_TAKEN_OVER)
+            hf_mon2 = self.q / "handover-monitor-2026-12-20-old11112.md"
+            hf_mon2.write_text("# handover2", encoding="utf-8")
+            self.assertEqual(
+                queue.bind_role("monitor", "cid-new-2222", replace="cid-old-1111", handover_file=str(hf_mon2)),
+                0,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_mon2), "cid-old-1111", role="monitor"), 5)
+            self.assertTrue(hf_mon2.is_file())
+            self.assertEqual((self.q / "repo_manager_id.txt").read_text(encoding="utf-8").strip(), "cid-new-2222")
+
+            # 3) Lane (NV104): old aborts handover under NV_LANES_FILE lock -> late enroll_nv_lane MUST fail (rc=5)
+            hf_lane = self.q / "handover-NV104-2026-12-20-old33333.md"
+            hf_lane.write_text("# lane handover", encoding="utf-8")
+            self.assertEqual(queue.enroll_nv_lane("NV104", "cid-lane-3333", track="t", owner="im-iclr"), 0)
+            self.assertEqual(queue.abort_handover(str(hf_lane), "cid-lane-3333", lane="NV104"), 0)
+            self.assertEqual(
+                queue.enroll_nv_lane("NV104", "cid-lane-4444", track="t", replace="cid-lane-3333",
+                                     owner="im-iclr", handover_file=str(hf_lane)),
+                5,
+            )
+            lanes = json.loads((self.q / "nv_lanes.json").read_text(encoding="utf-8"))["lanes"]
+            self.assertEqual(lanes[0]["cid"], "cid-lane-3333")
+
+            # 4) Reverse order for lane: new wins lock first -> old abort_handover returns 5
+            hf_lane2 = self.q / "handover-NV104-2026-12-20-old33334.md"
+            hf_lane2.write_text("# lane handover 2", encoding="utf-8")
+            self.assertEqual(
+                queue.enroll_nv_lane("NV104", "cid-lane-4444", track="t", replace="cid-lane-3333",
+                                     owner="im-iclr", handover_file=str(hf_lane2)),
+                0,
+            )
+            self.assertEqual(queue.abort_handover(str(hf_lane2), "cid-lane-3333", lane="NV104"), 5)
+            lanes = json.loads((self.q / "nv_lanes.json").read_text(encoding="utf-8"))["lanes"]
+            self.assertEqual(lanes[0]["cid"], "cid-lane-4444")
+
 
 if __name__ == "__main__":
     unittest.main()
