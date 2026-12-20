@@ -1,0 +1,21 @@
+{
+  "job_id": "nv202_03_stage0a_lewm_cube_rh1_v1_r2_3ac6c1dd36f1",
+  "source_sha": "651b6f60131e2bd716d7f64571683ad915bb5b3a",
+  "experiment_dir": "experiments/nv202_03_jepa_paired_suffix_mpc",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_probe_r2.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv202_03_jepa_paired_suffix_mpc/run_stage0a_probe.py'\"'\"', *['\"'\"'--seeds'\"'\"', '\"'\"'0,1,2'\"'\"', '\"'\"'--n-scenes'\"'\"', '\"'\"'24'\"'\"', '\"'\"'--n-pools'\"'\"', '\"'\"'3'\"'\"', '\"'\"'--m-first'\"'\"', '\"'\"'16'\"'\"', '\"'\"'--k-suffix'\"'\"', '\"'\"'4'\"'\"', '\"'\"'--cem-steps'\"'\"', '\"'\"'10'\"'\"', '\"'\"'--warm-steps'\"'\"', '\"'\"'4'\"'\"', '\"'\"'--out'\"'\"', '\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_probe_r2.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_probe_r2.json",
+    "require_keys": []
+  },
+  "env": "sim311",
+  "share_ok": true
+}
