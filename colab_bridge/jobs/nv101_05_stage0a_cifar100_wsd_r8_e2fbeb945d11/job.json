@@ -1,0 +1,24 @@
+{
+  "job_id": "nv101_05_stage0a_cifar100_wsd_r8_e2fbeb945d11",
+  "source_sha": "c5d68e72c9f32c688175ef3e26bbb7fc9fda8149",
+  "experiment_dir": "experiments/nv101_05_cohema",
+  "gpu": "L4",
+  "gpu_fallback": [
+    "G4",
+    "T4"
+  ],
+  "timeout_min": 180,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_cifar100_wsd_r8.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv101_05_cohema/run_stage0a_probe.py'\"'\"', *['\"'\"'--seeds'\"'\"', '\"'\"'0,1'\"'\"', '\"'\"'--epochs'\"'\"', '\"'\"'70'\"'\"', '\"'\"'--warmup-epochs'\"'\"', '\"'\"'5'\"'\"', '\"'\"'--batch-size'\"'\"', '\"'\"'128'\"'\"', '\"'\"'--lr'\"'\"', '\"'\"'0.003'\"'\"', '\"'\"'--wd'\"'\"', '\"'\"'0.01'\"'\"', '\"'\"'--out'\"'\"', '\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_cifar100_wsd_r8.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_cifar100_wsd_r8.json",
+    "require_keys": [
+      "probe_receipt"
+    ]
+  }
+}
