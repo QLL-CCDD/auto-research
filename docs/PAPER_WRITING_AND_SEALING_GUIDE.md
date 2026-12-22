@@ -12,23 +12,36 @@
    - **`ICML 2027`**（摘要 `2027-01-14` / 全文 `2027-01-22`）：必须使用当届官方 `icml2027.sty` 双盲匿名宏包，**正文严格 `≤ 8.00` 页**（不含参考文献与附录），正文末尾/参考文献前**必含 `Impact Statement` 专节**；同届 Position Track 全仓硬配额 **1 篇**，且 Position 稿件**参考文献必须 `≥ 30–40` 篇（`G23`）**。
    - **`RSS 2027`**（兼顾 `CoRL`）：官方双盲匿名模板，**正文严格 `≤ 8.00` 页**（不含参考文献与附录），重原创物理/控制/学习机制与强机器人基线。
    - **`IROS 2027`**（兼顾 `ICRA`）：IEEE `ieeeconf.cls` 双栏模板，**总篇幅严格 `≤ 8.00` 页（含参考文献，严禁内嵌长附录）**，且**必配 1–3 分钟高质量闭环仿真/真机补充视频（`Supplementary Video`）**。
-2. **PDF 编译期零污染扫描（`G13 / G21 / G22`）**：
+2. **结构化初稿与 LaTeX 排版插件（`Solved-paper-writing` + Antigravity `solved-paper-writing` 插件）**：
+   - 获写稿授权后，可通过桥接脚本 `scripts/run_paper_writing_bridge.py`（或 Antigravity `solved-paper-writing` 技能）完成脚手架初始化、实证素材聚合、免 Key 真引文核验（OpenAlex / CrossRef / arXiv）、沙箱编译（`pdflatex -no-shell-escape` + `bibtex` + `150 DPI` 逐页 PNG）与 Overleaf ZIP 导出：
+     ```powershell
+     # 1) 初始化 experiments/<dir>/manuscript_<venue>/ 并自动聚合 manifest/results/novelty_audit_log
+     python -X utf8 scripts/run_paper_writing_bridge.py prepare experiments/<dir> --venue icml2026 --title "<英文标题>" --authorize-write "<授权token或说明>"
+     # 2) （可选）全自动 5 阶段起草初稿（默认禁用 preview-mode，严禁占位数据；支持 gemini-cli / codex-cli / claude-cli / BYOK）
+     python -X utf8 scripts/run_paper_writing_bridge.py write experiments/<dir> --venue icml2026 --title "<英文标题>" --provider gemini-cli --tier balanced --authorize-write "<授权token或说明>"
+     # 3) 沙箱编译 + 150 DPI 逐页渲染 + 版式合规与 G13/G41 审计
+     python -X utf8 scripts/run_paper_writing_bridge.py compile experiments/<dir>/manuscript_icml2026 --venue icml2026
+     # 4) 配合 research_consumer.py write-selected 自动驱动写作
+     python -X utf8 scripts/research_consumer.py write-selected --state <state> --ideas <ID> --scope draft --live-driver scripts/run_paper_writing_bridge.py
+     ```
+   - 亦可采用 **Antigravity 原生协作写稿**（`prepare` → `verify-cites` → 直接编辑 `sections/*.tex` → `compile` + 目检 `build_pages/p-*.png` → `export-zip`）或启动交互式 Web Studio（`serve --port 8816`）。**生成内容仅为初稿，仍须人工审校并完整通过下文第 2–5 节全部门禁与双核封版。**
+3. **PDF 编译期零污染扫描（`G13 / G21 / G22`）**：
    - 编译生成的 `main.pdf` 全文严禁残留：① 任何占位符（`Pending`、`TODO`、`TBD`、`auto-populated`、`XXX`）；② 仓库内部脚本名或中间 JSON 文件名（`*.py`、`run_gate*`、`verified_*.json`）；③ 未解析引用或裸 `\label` 标签（`??`、印出裸 `tab:` / `fig:` / `sec:` / `eq:`）；④ 内部台账代号（如 `NV1-53`、`W2-07`、`BENCH-04`、`CA-01`）；⑤ 本地绝对路径（如 `C:\Users\...` 或 `/workspace/...`，确保外部干净目录 `git clone` 不依赖 gitignore 数据即可一键复现 `G21`）；⑥ 已禁用基准（核心证据严禁含 `RoboDojo` `G22`）。
    - **跨稿组合一致性（`G16`）**：同一会议投递多稿时，抽取 `(骨干, 基准, 算子)` 结论方向不得自相矛盾，同赛道标题与行文结构严禁套同一模板。
 
 ---
 
-## 1.5 按章节验收（仅授权写作后；不另设页码或附录长度门槛）
+## 1.5 按章节验收与中稿级叙事/数字密度硬标准（仅授权写作后；已固化至 `conformance.py`）
 
-只遵守当届官方格式与篇幅，不另规定内容必须落在哪一页，也不限制附录页数。每个章节按它的作用验收；章节可以合并。
+只遵守当届官方格式与篇幅，不另规定内容必须落在哪一页，也不限制附录页数。每个章节按它的作用验收；章节可以合并。**全篇叙事以中稿为核心目标，优先选择最能证明核心结论的主实验与关键消融进入正文，严禁在各节反复自我贬损或逐段免责**（实验环境仅在 Setup 中性交代 1–2 句，范围边界统一收口至 Conclusion 第 2 段点到为止）。写作风格与实战范例详见 [SOLVER_PAPER_WRITING_GUIDE.md](SOLVER_PAPER_WRITING_GUIDE.md)。
 
-1. **摘要与引言**：用一项可核实的现象说明问题为什么重要、现有方法为什么仍有缺口、核心发现会改变哪一个决定。读者只看开头就能复述问题和增量。
-2. **相关工作与贡献边界**：正面对比最可能否定新意的近邻，逐项写清假设、可用信息、成本、它已有的能力和我们新增的能力。删掉方法名后仍能说清贡献。
-3. **方法或核心论证**：把触发条件、失效机制、最小干预、可证伪预测串成一条线，写明必要假设，不加无关复杂度。立场稿还要回应最强反方、采用成本和例外。
-4. **实验与结果分析**：每条主张都对应同预算强基线、核心消融、独立样本量、效果与区间、最差条件和替代解释；正文就足以判断主结论；选择集与留出集分开写。
-5. **局限与失败案例**：写明哪些结果会改变推荐、哪些场景不能外推。影响主结论的限制放在对应正文处。
-6. **附录**：每一节注明支撑哪条主张或用于复现。保留必要证明、配置、完整对照、负例、稳健性与数据来源；只删重复和无关延伸，不为缩短篇幅隐藏失败臂、关键证据或限制。
-7. **两遍审查**：第一遍只看正文，独立复述动机、新意和最强反方；第二遍从每条主张反查正文、附录、配置、原始 JSON 与代码，核对数值、单位、样本、图例和失败条件。证据没变就复用上次核验记录。
+1. **摘要与引言（低数字密度 + 高屋建瓴洞见）**：用一项可核实的现象说明问题为什么重要、现有方法为什么仍有缺口、核心发现会改变哪一个决定。**硬门禁**：Abstract 仅留 `1–3` 个标志性宏观数字（**`≤ 3.5` 数字/百词**，严禁统计 `[lo, hi]` 置信区间方括号与分号 `;`），加粗核心方法/基线名，且紧凑收束于首页左栏内；Introduction 按真实贡献条数（通常 2–4 条）凝练规律与设计准则，不抄表内数字与 CI。
+2. **相关工作与贡献边界**：正面对比最可能否定新意的近邻，逐项写清假设、可用信息、成本、它已有的能力和我们新增的能力。删掉方法名后仍能说清贡献；正文不堆砌难以记忆的单字母内部代号。
+3. **方法或核心论证**：把触发条件、失效机制、最小干预、可证伪预测串成一条线，写明必要假设，不加无关复杂度；具体网格尺寸、节点计数、断言分支与次要配置放附录。立场稿还要回应最强反方、采用成本和例外。
+4. **实验与结果分析（问题驱动 + 图表载数字、正文讲因果）**：围绕清晰的核心研究问题（RQ）或核心主张组织，主表精选最能证明核心结论的主实验与关键消融（次要/历史基线、冗长队列清单、完整配对 CI 与扩展诊断干净收纳至 `sections/07_appendix.tex`，不隐藏臂 `G4`）；**硬门禁**：Experiments 正文（剔除表格与符号公式）数字密度 **软目标 `≤ 5`、硬上限 `≤ 7.5` 数字/百词**，不复读表内数字与 CI；硬件与运行环境仅在 Setup 中用 1–2 句中性交代，严禁逐段重复免责，文末可配简明 *Design Takeaways*。
+5. **结论与局限（极简 2 短段，严禁自我拆台清单）**：**硬门禁**：`05_conclusion.tex` 压缩为 **2 短段（软目标 `120–180` 词、硬上限 `≤ 220` 词，`≤ 4.5` 数字/百词）**——第 1 段（3–4 句，零数字堆砌）凝练核心洞见与设计启发；第 2 段（3–4 句，中性且面向未来）概括当前范围边界并指出未来扩展方向；局限性段落**严禁**出现 `(i)–(iv)/(v)` 或 `≥ 4` 条长篇自我否决/自我拆台清单。
+6. **附录与防删除硬门禁（`07_appendix.tex`）**：每一节注明支撑正文哪一小节/主张或用于复现。保留完整证明、配置、全臂表、完整配对 CI、负例、稳健性与数据来源；`main_template.tex` 已默认挂载 `\IfFileExists{sections/07_appendix.tex}`，凡正文引用 `Appendix`/`\cref{app:...}`，`conformance.py` 硬性校验 `07_appendix.tex` 存在、非空且已挂载进 `main.tex`，自动润色阶段禁止删表或腰斩附录；精简主表时同步更新 `verify_manuscript_numbers.py` 覆检正文+附录全部表格（`G41-3`）。
+7. **版式防污与两遍审查**：自动化门禁 `conformance.py` 同步拦截正文/图注中的 Markdown 残留（`**bold**` / 裸反引号）、缺核心章节与悬空引用；`workspace.py` 自动转义标题特殊字符（`& % _ #`）；`writer.py` 落实图表三态（`REAL / PREVIEW_TARGET / MISSING`），严禁非预览模式将缺失数据标 `REAL` 或补 `0.0`；`run_paper_writing_bridge.py` 禁止缺作者/年份文献伪造 `Anonymous/2025` 写入 `VerifiedReference`，且 `compile`/`write`/`live-driver` 退出码严格绑定 `compile.ok & conformance.passed & preflight.ok`。若正文在末页左栏自然收束，可去除 `Impact Statement` 前多余 `\clearpage` 避免半空页，附录尾表优先 `table*` 合并防孤页。150 DPI 逐页目检除 `G41-2` 图例零遮挡外，必查**散点标注引线不压字**。
 
 改动本节只影响写作与写作审查，不得改变选题排序、实验放行或结果卡。
 
