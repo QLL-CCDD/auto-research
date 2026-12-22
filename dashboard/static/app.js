@@ -33,11 +33,13 @@
   };
 
   const VIEW_META = {
-    overview:    { title: "总览驾驶舱",         sub: "ICML · RSS · IROS 双轨冲刺 · 现役主力与 NV1–NV5 永动线 · 全池 GPU 实时态势" },
+    overview:    { title: "Idea 概览与进展",   sub: "核心构想 · 现有方法缺陷 · 拟定改进 · 实测阶段与下一实验 · 已止损课题自动归档沉底" },
+    cockpit:     { title: "管线态势驾驶舱",     sub: "ICML · RSS · IROS 双轨冲刺 · 现役主力与全池 GPU 实时态势" },
     master:      { title: "全量台账 · v4.0 门禁", sub: "唯一事实源 master_idea_ledger.json 全量同步 · 三路查重 / 对账单 / 红队门禁矩阵" },
     ideas:       { title: "Idea 池与审核台",    sub: "按赛道、7 大方向与审核状态筛选全量课题 · 一站式人工批注与指令导出" },
     experiments: { title: "实验报告与资产",     sub: "现役实验目录、查重日志、结果 JSON、300-DPI 图表与 Report-Transit 监控页" },
     papers:      { title: "文献库与调研批次",   sub: "全量去重 2026 顶会文献台账 · 专项批次调研报告 (BATCH A–E / NV) · 本地 PDF 直读" },
+    good_papers: { title: "好论文调研",         sub: "ICLR 2027 单卡可复现高分精华（已剔除纯 VLA / 大算力 WAM & LLM / 无关领域）· Idea 概览图解 · 核心方法 · 局限与迁移切口" },
     docs:        { title: "v4.0 规范与审计报告", sub: "防撞车与反虚高协议 · G1–G36 红队门禁 · PR #4 双路法医终审与重构指导书" },
     reviews:     { title: "我的批注与指令导出", sub: "集中管理人工审核意见与优先级，一键生成可粘贴给 Agent 的 Markdown 指令" },
   };
@@ -2121,13 +2123,20 @@
     });
 
     const area = $("contentArea");
-    if (state.view === "overview") area.innerHTML = renderOverview();
+    if (state.view === "overview") area.innerHTML = `<div class="ir-home-shell" id="ideaOverviewHome"></div>`;
+    else if (state.view === "cockpit") area.innerHTML = renderOverview();
     else if (state.view === "master") area.innerHTML = renderMasterLedgerView();
     else if (state.view === "ideas") area.innerHTML = renderIdeasView();
     else if (state.view === "experiments") area.innerHTML = renderExperimentsView();
+    else if (state.view === "good_papers") {
+      area.innerHTML = `<div id="goodPapersRoot"></div>`;
+      window.mountGoodPapers?.(area.querySelector("#goodPapersRoot"), state.search);
+      return;
+    }
     else if (state.view === "papers") area.innerHTML = renderPapersView();
     else if (state.view === "docs") area.innerHTML = renderDocsView();
     else if (state.view === "reviews") area.innerHTML = renderReviewsView();
+    window.mountIdeaReports?.(area, state.view, state.search, state.snap);
   }
 
   async function loadSnapshot(notify = false) {
@@ -2470,7 +2479,7 @@
 
   $("globalSearch").addEventListener("input", (e) => {
     state.search = e.target.value;
-    if (state.view === "overview" && state.search.trim()) {
+    if (state.view === "cockpit" && state.search.trim()) {
       state.view = "master";
       state.masterFilter = "all";
     }

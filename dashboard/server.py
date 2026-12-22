@@ -20,8 +20,10 @@ DB_PATH = DASH_DIR / "reviews.db"
 sys.path.insert(0, str(DASH_DIR))
 import parser as repo_parser  # noqa: E402
 from reviews_db import ReviewStore  # noqa: E402
+from good_papers_api import GoodPapersIndex  # noqa: E402
 
 _PARSER_MTIME = (DASH_DIR / "parser.py").stat().st_mtime if (DASH_DIR / "parser.py").exists() else 0.0
+GOOD_PAPERS = GoodPapersIndex(REPO_ROOT)
 
 ALLOWED_EXTS = {
     ".pdf", ".png", ".jpg", ".jpeg", ".svg", ".webp",
@@ -110,6 +112,50 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if path == "/api/health":
             self._send_json({"ok": True, "repo_root": str(REPO_ROOT)})
+            return
+
+        if path == "/api/good-papers/stats":
+            try:
+                self._send_json(GOOD_PAPERS.get_stats())
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=500)
+            return
+
+        if path == "/api/good-papers/list":
+            try:
+                scope = (qs.get("scope") or ["all"])[0]
+                area = (qs.get("area") or [""])[0]
+                sub_domain = (qs.get("sub_domain") or [""])[0]
+                min_score = float((qs.get("min_score") or ["3.0"])[0])
+                q = (qs.get("q") or [""])[0]
+                sort = (qs.get("sort") or ["curated_score"])[0]
+                page = int((qs.get("page") or ["1"])[0])
+                page_size = int((qs.get("page_size") or ["24"])[0])
+                ids_raw = (qs.get("ids") or [None])[0]
+                ids = [x for x in ids_raw.split(",") if x] if ids_raw is not None else None
+                res = GOOD_PAPERS.query_list(
+                    scope=scope,
+                    area=area,
+                    sub_domain=sub_domain,
+                    min_score=min_score,
+                    q=q,
+                    sort=sort,
+                    ids=ids,
+                    page=page,
+                    page_size=page_size,
+                )
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=500)
+            return
+
+        if path == "/api/good-papers/detail":
+            pid = (qs.get("id") or [""])[0].strip()
+            paper = GOOD_PAPERS.get_detail(pid) if pid else None
+            if not paper:
+                self._send_json({"ok": False, "error": "Paper not found"}, status=404)
+                return
+            self._send_json({"ok": True, "paper": paper})
             return
 
         if path == "/api/snapshot":
@@ -252,6 +298,29 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 }
                 tags_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 self._send_json({"ok": True, "item_id": item_id, "assignment": data["assignments"][item_id]})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if path == "/api/good-papers/delete":
+            try:
+                body = self._read_json_body()
+                pid = str(body.get("id", "")).strip()
+                if not pid:
+                    raise ValueError("id is required")
+                res = GOOD_PAPERS.delete_paper(pid)
+                self._send_json(res, status=200 if res.get("ok") else 404)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if path == "/api/good-papers/restore":
+            try:
+                body = self._read_json_body()
+                pid = str(body.get("id", "")).strip() or None
+                restore_all = bool(body.get("all", False))
+                res = GOOD_PAPERS.restore_paper(paper_id=pid, restore_all=restore_all)
+                self._send_json(res)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, status=400)
             return
