@@ -1,0 +1,20 @@
+{
+  "job_id": "nv505_04_s0a_planA_v2_b12696fc3d2a",
+  "source_sha": "7828ad2185c82fac04794abcf3d7e647df747c2a",
+  "experiment_dir": "experiments/nv505_04_scv_dreamer/stage0a_planA",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_planA_v2.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv505_04_scv_dreamer/stage0a_planA/probe.py'\"'\"', *['\"'\"'--output'\"'\"', '\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_planA_v2.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_planA_v2.json",
+    "require_keys": []
+  },
+  "env": "sim311"
+}
