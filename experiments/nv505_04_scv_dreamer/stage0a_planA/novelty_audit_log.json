@@ -1,0 +1,222 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-24",
+      "idea_id": "NV505-04",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "path_a_q1q2_operator_dreamer_flash",
+          "model": "flash",
+          "queries": [
+            "Q1_de_embodied: Q-Prop 1611.02247 off-policy critic control variate policy gradient",
+            "Q1_de_embodied: RELAX 1711.00123 control variates black-box gradient estimation",
+            "Q1_de_embodied: Tucker 1802.10031 mirage action-dependent baselines RL",
+            "Q1_de_embodied: OHR 2610.24188 on reparameterizing the score function",
+            "Q1_de_embodied: IPG 1706.00387 SVG 1510.09142 MuProp 1511.05176",
+            "Q2_model_module: DreamerV3 2301.04104 REINFORCE vs dynamics backprop continuous control",
+            "Q2_model_module: MFPG 2503.05696 2610.02505 variance-optimal control variates 2610.04766"
+          ]
+        },
+        {
+          "name": "path_b_q3q4q5_openreview_mujoco_flash",
+          "model": "flash",
+          "queries": [
+            "Q3_headline_paraphrase: variance reduction world model imagination unbiased policy gradient",
+            "Q3_headline_paraphrase: discrete latent world model straight-through gradient continuous control",
+            "Q4_openreview: site:openreview.net DreamerV3 control variate pathwise REINFORCE ICLR ICML",
+            "Q4_openreview: DCWM 2503.00653 REPPO 2507.11019 shrinkage baselines 2511.03710",
+            "Q5_corpus_triplet: DreamerV3 MuJoCo DMControl actor policy gradient imagination",
+            "Q5_corpus_triplet: CAST 2609.08853 Off-OAB 2405.02572 HyLI 2611.15744"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2301.04104",
+          "canonical_id": "arXiv:2301.04104",
+          "title": "Mastering Diverse Domains through World Models",
+          "venue": "arXiv (cs.AI)",
+          "primary_category": "cs.AI",
+          "published": "2023-01-10",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DreamerV3 abandons dynamics backpropagation in continuous control and reverts to pure REINFORCE; SCV-Dreamer preserves DreamerV3 world model and unbiased REINFORCE objective while adding a frozen 1-step expected-prior smooth surrogate control variate with LOO alpha* fallback.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2301.04104"
+        },
+        {
+          "arxiv_id": "1611.02247",
+          "canonical_id": "arXiv:1611.02247",
+          "title": "Q-Prop: Sample-Efficient Policy Gradient with An Off-Policy Critic",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2016-11-07",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Q-Prop trains a separate off-policy Q network and uses first-order linear Taylor expansion; SCV-Dreamer requires zero extra networks, reusing the frozen discrete RSSM for a nonlinear C-infty 1-step expected-prior surrogate with exact tanh-squashed reparameterization and LOO alpha* in [0,1].",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1611.02247"
+        },
+        {
+          "arxiv_id": "2610.24188",
+          "canonical_id": "arXiv:2610.24188",
+          "title": "On Reparameterizing the Score Function",
+          "venue": "arXiv",
+          "primary_category": "cs.LG",
+          "published": "2026-10-16",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "OHR relaxes discrete conditioning prefixes in autoregressive sequence/LLM models; SCV-Dreamer targets continuous-control discrete-latent RSSM imagination via a zero-STE 1-step expected-prior surrogate and LOO shrinkage.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.24188"
+        },
+        {
+          "arxiv_id": "1711.00123",
+          "canonical_id": "arXiv:1711.00123",
+          "title": "Backpropagation through the Void: Optimizing control variates for black-box gradient estimation",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2017-10-31",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "RELAX trains an auxiliary neural surrogate by minimizing gradient variance for general black-box objectives; SCV-Dreamer reuses the frozen RSSM 1-step expected-prior forward pass with zero extra learnable surrogate parameters.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1711.00123"
+        },
+        {
+          "arxiv_id": "1802.10031",
+          "canonical_id": "arXiv:1802.10031",
+          "title": "The Mirage of Action-Dependent Baselines in Reinforcement Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2018-02-27",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Tucker et al. show learned action-dependent baselines can fail to beat state baselines due to fitting noise; SCV-Dreamer uses the existing frozen RSSM surrogate and clipped LOO alpha* in [0,1] that safely falls back to REINFORCE when correlation is weak.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1802.10031"
+        },
+        {
+          "arxiv_id": "1706.00387",
+          "canonical_id": "arXiv:1706.00387",
+          "title": "Interpolated Policy Gradient: Merging On-Policy and Off-Policy Gradient Estimation for Deep Reinforcement Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2017-06-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "IPG mixes on-policy REINFORCE and biased off-policy DPG with fixed weights; SCV-Dreamer is strictly unbiased for imagination lambda-return gradients with closed-form LOO alpha*.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1706.00387"
+        },
+        {
+          "arxiv_id": "1510.09142",
+          "canonical_id": "arXiv:1510.09142",
+          "title": "Learning Continuous Control Policies by Stochastic Value Gradients",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2015-10-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SVG directly backpropagates biased value gradients through learned Gaussian dynamics without REINFORCE correction; SCV-Dreamer uses the 1-step expected-prior path strictly as a zero-bias control variate.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1510.09142"
+        },
+        {
+          "arxiv_id": "1511.05176",
+          "canonical_id": "arXiv:1511.05176",
+          "title": "MuProp: Unbiased Backpropagation for Stochastic Neural Networks",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2015-11-16",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MuProp uses first-order Taylor mean-field control variates for stochastic networks; SCV-Dreamer applies exact tanh-squashed reparameterization to the nonlinear 1-step expected-prior RSSM surrogate.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1511.05176"
+        },
+        {
+          "arxiv_id": "2610.04766",
+          "canonical_id": "arXiv:2610.04766",
+          "title": "Variance-Optimal Control Variates for Learning with Black-box Feedback",
+          "venue": "arXiv",
+          "primary_category": "cs.LG",
+          "published": "2026-10-03",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Studies projection-based control variates for general black-box feedback with shared parameters; SCV-Dreamer specifically resolves discrete-latent RSSM imagination bias-variance tradeoff via zero-STE 1-step expected prior.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.04766"
+        },
+        {
+          "arxiv_id": "2503.05696",
+          "canonical_id": "arXiv:2503.05696",
+          "title": "A Multi-Fidelity Control Variate Approach for Policy Gradient Estimation",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-03-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MFPG couples an external low-fidelity simulator with high-fidelity real environment rollouts; SCV-Dreamer operates purely inside single-model DreamerV3 imagination.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.05696"
+        },
+        {
+          "arxiv_id": "2503.00653",
+          "canonical_id": "arXiv:2503.00653",
+          "title": "Discrete Codebook World Models for Continuous Control",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-03-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DCWM replaces continuous latents with FSQ discrete codebooks and MPC planning; SCV-Dreamer improves unbiased actor policy gradient estimation inside categorical RSSM imagination.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.00653"
+        },
+        {
+          "arxiv_id": "2609.08853",
+          "canonical_id": "arXiv:2609.08853",
+          "title": "CAST: Alternating State-Value Targets and Expanded Policy Gradients for Model-Based Reinforcement Learning",
+          "venue": "arXiv",
+          "primary_category": "cs.RO",
+          "published": "2026-09-08",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "CAST alternates planning and imagination targets for critic learning; SCV-Dreamer constructs a zero-STE 1-step expected-prior control variate for actor policy gradients.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.08853"
+        },
+        {
+          "arxiv_id": "2507.11019",
+          "canonical_id": "arXiv:2507.11019",
+          "title": "Relative Entropy Pathwise Policy Optimization",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-07-15",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "REPPO uses KL-constrained pathwise gradients through a learned Q function rather than unbiased REINFORCE control variates in discrete-latent RSSM imagination.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2507.11019"
+        },
+        {
+          "arxiv_id": "2405.02572",
+          "canonical_id": "arXiv:2405.02572",
+          "title": "Off-OAB: Off-Policy Policy Gradient Method with Optimal Action-Dependent Baseline",
+          "venue": "IEEE Transactions on Neural Networks and Learning Systems",
+          "primary_category": "cs.LG",
+          "published": "2025-07-24",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Off-OAB estimates action-dependent baselines for model-free off-policy importance-sampled gradients without world-model 1-step expected-prior surrogates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2405.02572"
+        }
+      ]
+    }
+  ]
+}
