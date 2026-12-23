@@ -1,0 +1,20 @@
+{
+  "job_id": "NV502-04_s0a_calibrate_11bbc0ec0e54",
+  "source_sha": "ec4de81dee630225662bc3b438371a9e6696ca00",
+  "experiment_dir": "experiments/nv502_04_fisher_rls_wm",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "python -c 'import dm_control, mujoco, huggingface_hub' 2>/dev/null || pip install -q dm_control mujoco huggingface_hub",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_calibrate.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv502_04_fisher_rls_wm/run_stage0a_probe.py'\"'\"', *['\"'\"'--phase'\"'\"', '\"'\"'calibrate'\"'\"', '\"'\"'--tasks'\"'\"', '\"'\"'cheetah-run,walker-run'\"'\"', '\"'\"'--soft-stop-seconds'\"'\"', '\"'\"'300'\"'\"', '\"'\"'--out-json'\"'\"', '\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_calibrate.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_calibrate.json",
+    "require_keys": []
+  },
+  "env": "sim311"
+}
