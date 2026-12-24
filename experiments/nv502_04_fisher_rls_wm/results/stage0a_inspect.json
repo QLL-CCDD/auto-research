@@ -1,0 +1,349 @@
+{
+  "topic": "NV502-04",
+  "phase": "inspect",
+  "status": "completed_inspect",
+  "env_versions": {
+    "python": "3.13.18",
+    "executable": "/usr/bin/python3",
+    "torch": "2.14.1+cu130",
+    "mujoco": "MISSING: No module named 'mujoco'",
+    "dm_control": "MISSING: No module named 'dm_control'",
+    "huggingface_hub": "1.33.0",
+    "gymnasium": "1.4.0",
+    "cuda_available": true,
+    "gpu_name": "Tesla T4"
+  },
+  "fp32_enforcement": {
+    "seed": 42,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "Tesla T4",
+    "torch_version": "2.14.1+cu130"
+  },
+  "seed_manifest_verification": {
+    "manifest_path": "/tmp/auto_research/587a7a92835742218566244ad5e2fb72/seed_manifest.json",
+    "manifest_sha256": "c991e24e39fd727032f27541623b205f7dabfc18d6375b765d59e200bab3a539",
+    "probe_count": 20,
+    "holdout_count": 50,
+    "intersection_count": 0,
+    "disjoint_verified": true,
+    "probe_seeds_sha256": "e402ce49f441df76972de65b1f09585da157911ebfbfdf4c4438eb5e20aec145",
+    "holdout_seeds_sha256": "28e60ac38b1b5d71a5f84ecbf3abd609bf7d5a53f23182d2b564d16d540a0b80"
+  },
+  "checkpoint_audit": {
+    "source_uri": "hf://nicklashansen/tdmpc2/multitask/mt80-5M.pt",
+    "local_path": "/root/.cache/huggingface/hub/blobs/46/46ef7524e098c330ffbad6c813e745404a1ec60ab01697c4bd6e58d94173e0a1",
+    "file_size_mb": 32.65,
+    "sha256": "13de7137316bea24f5655c040aa28efe60332732c6c136b28f3c18e140ff8605",
+    "repo_files_sample": [
+      ".gitattributes",
+      "README.md",
+      "dmcontrol/acrobot-swingup-1.pt",
+      "dmcontrol/acrobot-swingup-2.pt",
+      "dmcontrol/acrobot-swingup-3.pt",
+      "dmcontrol/cartpole-balance-1.pt",
+      "dmcontrol/cartpole-balance-2.pt",
+      "dmcontrol/cartpole-balance-3.pt",
+      "dmcontrol/cartpole-balance-sparse-1.pt",
+      "dmcontrol/cartpole-balance-sparse-2.pt",
+      "dmcontrol/cartpole-balance-sparse-3.pt",
+      "dmcontrol/cartpole-swingup-1.pt",
+      "dmcontrol/cartpole-swingup-2.pt",
+      "dmcontrol/cartpole-swingup-3.pt",
+      "dmcontrol/cartpole-swingup-sparse-1.pt",
+      "dmcontrol/cartpole-swingup-sparse-2.pt",
+      "dmcontrol/cartpole-swingup-sparse-3.pt",
+      "dmcontrol/cheetah-jump-1.pt",
+      "dmcontrol/cheetah-jump-2.pt",
+      "dmcontrol/cheetah-jump-3.pt",
+      "dmcontrol/cheetah-run-1.pt",
+      "dmcontrol/cheetah-run-2.pt",
+      "dmcontrol/cheetah-run-3.pt",
+      "dmcontrol/cheetah-run-back-1.pt",
+      "dmcontrol/cheetah-run-back-2.pt",
+      "dmcontrol/cheetah-run-back-3.pt",
+      "dmcontrol/cheetah-run-backwards-1.pt",
+      "dmcontrol/cheetah-run-backwards-2.pt",
+      "dmcontrol/cheetah-run-backwards-3.pt",
+      "dmcontrol/cheetah-run-front-1.pt",
+      "dmcontrol/cheetah-run-front-2.pt",
+      "dmcontrol/cheetah-run-front-3.pt",
+      "dmcontrol/cup-catch-1.pt",
+      "dmcontrol/cup-catch-2.pt",
+      "dmcontrol/cup-catch-3.pt",
+      "dmcontrol/cup-spin-1.pt",
+      "dmcontrol/cup-spin-2.pt",
+      "dmcontrol/cup-spin-3.pt",
+      "dmcontrol/dog-run-1.pt",
+      "dmcontrol/dog-run-2.pt"
+    ],
+    "top_level_keys": [
+      "metadata",
+      "model"
+    ],
+    "num_state_dict_tensors": 61,
+    "inferred_latent_dim": 512,
+    "cfg_summary": {},
+    "shapes": {
+      "task": {
+        "_task_emb.weight": [
+          80,
+          96
+        ]
+      },
+      "encoder": {
+        "_encoder.state.0.bias": [
+          256
+        ],
+        "_encoder.state.0.ln.bias": [
+          256
+        ],
+        "_encoder.state.0.ln.weight": [
+          256
+        ],
+        "_encoder.state.0.weight": [
+          256,
+          135
+        ],
+        "_encoder.state.1.bias": [
+          512
+        ],
+        "_encoder.state.1.ln.bias": [
+          512
+        ],
+        "_encoder.state.1.ln.weight": [
+          512
+        ],
+        "_encoder.state.1.weight": [
+          512,
+          256
+        ]
+      },
+      "dynamics": {
+        "_dynamics.0.bias": [
+          512
+        ],
+        "_dynamics.0.ln.bias": [
+          512
+        ],
+        "_dynamics.0.ln.weight": [
+          512
+        ],
+        "_dynamics.0.weight": [
+          512,
+          614
+        ],
+        "_dynamics.1.bias": [
+          512
+        ],
+        "_dynamics.1.ln.bias": [
+          512
+        ],
+        "_dynamics.1.ln.weight": [
+          512
+        ],
+        "_dynamics.1.weight": [
+          512,
+          512
+        ],
+        "_dynamics.2.bias": [
+          512
+        ],
+        "_dynamics.2.ln.bias": [
+          512
+        ],
+        "_dynamics.2.ln.weight": [
+          512
+        ],
+        "_dynamics.2.weight": [
+          512,
+          512
+        ]
+      },
+      "reward": {
+        "_reward.0.bias": [
+          512
+        ],
+        "_reward.0.ln.bias": [
+          512
+        ],
+        "_reward.0.ln.weight": [
+          512
+        ],
+        "_reward.0.weight": [
+          512,
+          614
+        ],
+        "_reward.1.bias": [
+          512
+        ],
+        "_reward.1.ln.bias": [
+          512
+        ],
+        "_reward.1.ln.weight": [
+          512
+        ],
+        "_reward.1.weight": [
+          512,
+          512
+        ],
+        "_reward.2.bias": [
+          101
+        ],
+        "_reward.2.weight": [
+          101,
+          512
+        ]
+      },
+      "q": {
+        "_Qs.params.0": [
+          5,
+          512,
+          614
+        ],
+        "_Qs.params.1": [
+          5,
+          512
+        ],
+        "_Qs.params.2": [
+          5,
+          512
+        ],
+        "_Qs.params.3": [
+          5,
+          512
+        ],
+        "_Qs.params.4": [
+          5,
+          512,
+          512
+        ],
+        "_Qs.params.5": [
+          5,
+          512
+        ],
+        "_Qs.params.6": [
+          5,
+          512
+        ],
+        "_Qs.params.7": [
+          5,
+          512
+        ],
+        "_Qs.params.8": [
+          5,
+          101,
+          512
+        ],
+        "_Qs.params.9": [
+          5,
+          101
+        ],
+        "_target_Qs.params.0": [
+          5,
+          512,
+          614
+        ],
+        "_target_Qs.params.1": [
+          5,
+          512
+        ],
+        "_target_Qs.params.2": [
+          5,
+          512
+        ],
+        "_target_Qs.params.3": [
+          5,
+          512
+        ],
+        "_target_Qs.params.4": [
+          5,
+          512,
+          512
+        ],
+        "_target_Qs.params.5": [
+          5,
+          512
+        ],
+        "_target_Qs.params.6": [
+          5,
+          512
+        ],
+        "_target_Qs.params.7": [
+          5,
+          512
+        ],
+        "_target_Qs.params.8": [
+          5,
+          101,
+          512
+        ],
+        "_target_Qs.params.9": [
+          5,
+          101
+        ]
+      },
+      "pi": {
+        "_pi.0.bias": [
+          512
+        ],
+        "_pi.0.ln.bias": [
+          512
+        ],
+        "_pi.0.ln.weight": [
+          512
+        ],
+        "_pi.0.weight": [
+          512,
+          608
+        ],
+        "_pi.1.bias": [
+          512
+        ],
+        "_pi.1.ln.bias": [
+          512
+        ],
+        "_pi.1.ln.weight": [
+          512
+        ],
+        "_pi.1.weight": [
+          512,
+          512
+        ],
+        "_pi.2.bias": [
+          12
+        ],
+        "_pi.2.weight": [
+          12,
+          512
+        ]
+      }
+    },
+    "counts": {
+      "dynamics": 12,
+      "encoder": 8,
+      "reward": 10,
+      "q": 20,
+      "pi": 10
+    }
+  },
+  "dmc_tasks_audit": {
+    "walker-run": {
+      "ok": false,
+      "error": "ModuleNotFoundError(\"No module named 'dm_control'\")"
+    },
+    "cheetah-run": {
+      "ok": false,
+      "error": "ModuleNotFoundError(\"No module named 'dm_control'\")"
+    },
+    "quadruped-walk": {
+      "ok": false,
+      "error": "ModuleNotFoundError(\"No module named 'dm_control'\")"
+    }
+  },
+  "wall_seconds": 8.0
+}

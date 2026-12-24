@@ -1,0 +1,167 @@
+{
+  "stage": "Stage-0a",
+  "subject": {
+    "comparator": "诊断上界参照（非可部署基线）：True-Physics Dynamics Oracle（冻结 R,Q,pi + 真物理一步步进后经冻结 enc 重编码）。必配 Veto-1 强基线：原版冻结 TD-MPC2 (无适配)、无学习 MPPI 规划器鲁棒化 (关闭过时冻结先验 num_pi_trajs=0 / 调采样方差与视野)、动作空间闭式仿射缩放+偏置校准 (ALRA 风格零反传版)、物理观测状态空间 10 行线性残差 RLS + 冻结 enc 重编码、3 行预激活 logit EMA 偏置、欧氏潜空间岭回归 RLS；Stage-0b/Tier-1 增配 5 步 L2-SP 在线梯度微调末层 (类 JEPA-TTT) 与无加权 CLR-RLS 消融。",
+    "hypothesis_id": "fisher-rls-v1",
+    "idea": "NV502-04",
+    "mechanism": "Fisher-RLS (Fisher-Rao Pre-SimNorm Closed-Form Recursive Identification): 对冻结 TD-MPC2 动力学网络 d_0(z_t, a_t) = SimNorm(l_0(z_t, a_t))（先 1 分钟实测核验官方检查点实际 latent_dim / simnorm_dim / horizon），在预激活 logits 空间引入低维线性修正 Delta l_{t+1} = Phi(z_t, a_t) theta（p <= 32）。特征基 Phi 严格零数据泄露：(1) 预激活自主漂移基 phi_drift = l_{t+1}^{nom} - l_t；(2) 对官方冻结动力学末层线性头权重 W_dyn^{out} 做离线 SVD 取前 k 个左奇异向量构造零泄露输出子空间 U_k，参数化常量外力偏置与低秩动作交互基。最小化一步 KL 散度局部二阶代理，其精确一阶驻点（无需 log(z+eps)）给出分块对角 Softmax Fisher 阵 G_t = blockdiag(diag(z_{t+1,g}^{nom}) - z_{t+1,g}^{nom}(z_{t+1,g}^{nom})^T) 加权的广义残差 e_t = z_{t+1}^{obs} - z_{t+1}^{nom}，自动抑制稀疏尾部近零分量噪声；采用稳态非衰减先验递推 S_t = rho S_{t-1} + Phi_t^T G_t Phi_t, b_t = rho b_{t-1} + Phi_t^T e_t, H_t = lambda I + S_t >= lambda I, theta_t = H_t^{-1} b_t（p <= 32 Cholesky < 0.05 ms），保证任意 t >= 0 严格强凸、零平凡零解、无偏移自动锚定 theta=0。",
+    "original_endpoint": "当官方冻结的 SimNorm 隐空间世界模型（nicklashansen/tdmpc2 mt80/mt30 检查点）部署到发生未知非执行器物理参数偏移（强质量/惯量增大、高阻尼、高滑移摩擦、外力偏置）的原生 3D 力矩控制 MuJoCo 环境（DMControl 首套主力，Stage-0a 通过后再启 Meta-World）时，在仅修复动力学而冻结 R/Q/pi 的设定下是否真实存在可恢复余量？在 5-30 步极少在线交互与零反向传播约束下，为何无加权 CLR/欧氏潜空间残差会遭遇 SimNorm 稀疏单纯形逆 Fisher 尾噪爆炸或流形越界，而基于精确分块 Softmax Fisher 信息阵 G(z)=diag(z)-zz^T、稳态非衰减先验 H_t=lambda I + S_t 与冻结动力学末层权重离线 SVD 零泄露子空间 U_k 的 Fisher-Rao 预激活闭式递归最小二乘（Fisher-RLS）能否显著超越强无学习基线（动作仿射校准、物理状态空间 RLS、去先验 MPPI 鲁棒化、欧氏 RLS）恢复闭环 MPPI 性能？",
+    "scope": "单卡 FP32（allow_tf32=False, L40S 48G / 4090 24G）直接加载官方现成冻结权重 nicklashansen/tdmpc2（mt80 / mt30 检查点，0 GPUh 预训练成本，严禁 VLA/BC/action-chunk/flow-diffusion），默认不超过 2 套原生 3D MuJoCo 公开基准：首套主力为力矩控制 DMControl（walker-run / cheetah-run / quadruped-walk，每步持续受质量/阻尼/摩擦物理激励），严格满足 AGENTS.md §2.2（Stage-0a 通过后再启第二套跨套件 Meta-World）。每回合仅允许 5-30 步在线真实交互辨识，Stage-0a <= 0.40 GPUh（申请平移原 0.75 GPUh / 3600s CPU 上限），全篇总预算 <= 16 GPUh（封顶 24 GPUh）。",
+    "target": "fisher_rls_frozen_tdmpc2_dmc_nonactuator_shift_mppi_return"
+  },
+  "research": {
+    "response": {
+      "path": "experiments/nv502_04_fisher_rls_wm/strategy_review_s0a/response.json",
+      "sha256": "9861bd2266e60b44ae42c97e3ad152892d044146d9a73950496e51a73c44f532"
+    },
+    "session": {
+      "path": "experiments/nv502_04_fisher_rls_wm/strategy_review_s0a/session.json",
+      "sha256": "611e4e9fbd172bf14bb3c08dfd01adc353a92a625a59c2d5c788bd8a2a83830e"
+    },
+    "case": null,
+    "conversation_id": "5b445eb3-44ce-4918-8ae6-e2d4f2448308",
+    "expires_at": null,
+    "dimensions": {
+      "neighbors": {
+        "excerpt": "`NV502-04` 处于“冻结世界模型测试时极少步适配”与“冻结表征 + 闭式递归最小二乘（RLS）”两条拥挤赛道的交汇处；虽然尚未检索到与“TD-MPC2 预激活分块 Softmax Fisher-RLS”逐项重合的公开论文，但其方法本体在优化侧等价于带遗忘因子与固定正则先验的单步在线高斯-牛顿 / 递归迭代重加权最小二乘（Online Gauss-Newton / Recursive IRLS for Multinomial Softmax），而在世界模型测试时适配侧已面临 `ALRA`、`FDT+LRA`、`CLAW`、`ACTUS`、`Sandwich-Residuals`、`Few-Shot Residual Adaptation` 与 `OpTTA` 等高密度近期近邻的包围——**如果不能在实测中对“动作仿射 + 欧氏 RLS + 状态空间 RLS”展现出明确且不可替代的闭环优势，差异化将迅速坍缩为“给已知在线 Softmax 二阶更新套一个 TD-MPC2 壳”。**",
+        "sources": [
+          "https://arxiv.org/abs/2310.16828",
+          "https://openreview.net/forum?id=r5DF75OXlT",
+          "https://arxiv.org/abs/2603.11638",
+          "https://arxiv.org/abs/2609.12278",
+          "https://arxiv.org/abs/2611.23620",
+          "https://arxiv.org/abs/2610.35636"
+        ]
+      },
+      "nonlearning": {
+        "excerpt": "在 `NV502-04` 选定的首套主力基准——**state-based DMControl 力矩控制**上，最强无学习/零反传竞争对手并不是“欧氏潜空间 RLS”，而是**“物理观测状态空间 10 行线性残差 RLS + 官方冻结 `enc` 重编码”**与**“去先验/调方差 MPPI + 动作空间闭式仿射校准”**的组合。因为 state-based DMControl 直接暴露低维广义坐标与速度 $s_t=(q_t,\\dot{q}_t)$（17–78 维），刚体动力学偏移（质量、阻尼、摩擦、外力）在物理加速度/速度增量空间几乎天然低维线性，且经冻结 `enc(\\hat{s}_{t+1})` 重编码后 **100% 自动落在 SimNorm 流形内部、零尾噪、零潜空间子空间猜测误差**；该基线极有可能把 `True-Physics Dynamics Oracle` 的可恢复余量吃到 `< 5%` 以内，从而直接杀死潜空间 `Fisher-RLS` 的存在必要性。",
+        "sources": [
+          "https://arxiv.org/abs/2205.06908",
+          "https://arxiv.org/abs/1611.03537",
+          "https://doi.org/10.5281/zenodo.20162473",
+          "https://openreview.net/forum?id=r5DF75OXlT"
+        ]
+      },
+      "alternatives": {
+        "excerpt": "如果最终工程/科学目标是“让机器人在 5–30 步交互内恢复强物理偏移下的闭环控制”，**“冻结 $R,Q,\\pi$、只修世界模型动力学”本身可能是选错了主战场**。跨范式替代至少有三条更直接且已获广泛验证的路线：（1）**规划/价值联合感知适配**（在测试时把规划回报/乐观代价或 $Q$ 值误差纳入更新，解决 $H=3$ 终端 $Q$ 错配）；（2）**隐变量上下文推断 / 特权信息蒸馏（RMA / CLAW 类）**（把动力学识别前置为离线特权对齐或超网络摊销，测试时前向零优化适配）；（3）**元学习快速适应（GrBAL / MAML-MBRL）**或**无世界模型显式自适应控制（物理残差 RLS + 经典控制/直接策略）**。这些替代方案与 `NV502-04` 的根本分界在于：它们承认“强物理偏移会同时改变最优价值地形 $Q^*(s,a)$ 与最优策略拓扑”，而 `NV502-04` 硬锁定了冻结 $Q/\\pi$。",
+        "sources": [
+          "https://arxiv.org/abs/2002.04523",
+          "https://arxiv.org/abs/2610.35636",
+          "https://arxiv.org/abs/2107.04034",
+          "https://arxiv.org/abs/1803.11347",
+          "https://arxiv.org/abs/2609.12278"
+        ]
+      },
+      "mathematics": {
+        "excerpt": "相比已止损的 `NV502-03`，`NV502-04` 确实在局部 $\\theta=0$ 处修补了 `clr(z+eps)` 的对数奇异与先验衰减漏洞（稳态先验 $H_t = \\lambda I + S_t \\succeq \\lambda I$ 严格正定，一阶梯度与二阶 Hessian 表达式在 $\\theta=0$ 处代数正确），但**仍存在四处足以导致机制失效或退化的数学/架构暗礁**，均为高危推论且急需实测证伪：",
+        "sources": [
+          "https://arxiv.org/abs/2310.16828",
+          "https://github.com/nicklashansen/tdmpc2",
+          "https://arxiv.org/abs/2510.13704",
+          "https://arxiv.org/abs/2002.04523"
+        ]
+      },
+      "cost": {
+        "excerpt": "从算法本身看，0 GPUh 预训练 + 在线 $p\\le 32$ Cholesky 求解（单步 $<0.05\\text{ ms}$）确实属于极轻算力路线，但**真实墙钟瓶颈不在 RLS，而在严格 FP32（`allow_tf32=False`）下 `TD-MPC2` 大规模 MPPI 闭环推理（每环境步 6 次迭代 × 512 采样 × $H=3$ 步动力学 + 5-Q 集成评估）与官方大模型尺寸（若公开多任务权重仅为 48M/317M）叠加**：在 500 决策步/回合（DMControl 1000 步、`action_repeat=2`）下，1 个评估回合需执行约 $500 \\times 6 \\times 512 \\times 3 \\approx 4.6 \\times 10^6$ 次潜状态前向推断；若是 48M 模型 + 禁用 TF32 的 FP32 串行环境，单回合可能耗时 15–40 秒，20 seeds × 3 任务 × 6 基线 × 4 偏移档位（1440 回合）仅串行就可能消耗 **6–16 小时**，直接击穿 Stage-0 `0.40 GPUh` 窗口！因此在不核实“官方公开权重最小可用尺寸（5M vs 19M vs 48M）+ 能否 `VectorEnv` 批量化 MPPI 推理 + 单回合 FP32 实测秒数”之前，所有预算估算都只是乐观推论。",
+        "sources": [
+          "https://github.com/nicklashansen/tdmpc2",
+          "https://huggingface.co/nicklashansen/tdmpc2"
+        ]
+      },
+      "contribution": {
+        "excerpt": "按当前立项叙事（state-based DMControl + 冻结 TD-MPC2 + 预激活单步 Fisher-RLS），**即使跑出温和正收益，向 `RSS 2027` / `ICML 2027` 冲击的贡献纵深也偏薄、易遭两面夹击**：（1）在 **ML 顶会（ICML）**，审稿人会立即指出该递推式本质是已知的带阻尼/遗忘因子单步 Online Gauss-Newton for Softmax（无收敛性/遗憾界或非线性大偏移误差保证），且依赖单个具体框架 `TD-MPC2` 的 `SimNorm` 层，泛用性窄；（2）在 **机器人顶会（RSS/IROS）**，审稿人会质疑为何在状态完全可观的 3D 刚体 MuJoCo 中绕远路去 512 维黑盒潜空间做辨识而不是直接在物理状态空间做辨识（或为何不直接在更贴近真机/视觉遮挡的部分可观 POMDP 世界模型上验证），以及缺少真机或高保真物理系统闭环。**只有当实测同时证明两件事——① 官方 `TD-MPC2` 确有强 SimNorm 稀疏性导致欧氏/无加权方法显著崩坏，且 ② `Fisher-RLS` 在强非执行器偏移下对“动作仿射 + 物理状态 RLS + 去先验 MPPI”都打出不可替代的大幅净胜（且无偏移 0 退化）——该机制才具备 RSS/IROS 2027 扎实的录用说服力。**",
+        "sources": [
+          "https://arxiv.org/abs/2205.06908",
+          "https://arxiv.org/abs/2107.04034",
+          "https://arxiv.org/abs/2603.11638",
+          "https://arxiv.org/abs/2611.23620"
+        ]
+      }
+    }
+  },
+  "decision": {
+    "state": "baseline_once",
+    "reason": "独立空白外审结论为 baseline_once：严格遵守仅 DMControl 单套基准授权边界，在进入任何新方法开发前，仅允许一次低成本（<=0.40 GPUh，<=1800s CPU，严格 FP32 allow_tf32=False，0 反向传播，不编写 Fisher-RLS）纯无学习基线 + True-Physics Dynamics Oracle + 官方权重规格与 SimNorm 稀疏度体检判别。",
+    "gates": null,
+    "review": {
+      "response": {
+        "path": "experiments/nv502_04_fisher_rls_wm/strategy_review_s0a/response.json",
+        "sha256": "9861bd2266e60b44ae42c97e3ad152892d044146d9a73950496e51a73c44f532"
+      },
+      "session": {
+        "path": "experiments/nv502_04_fisher_rls_wm/strategy_review_s0a/session.json",
+        "sha256": "611e4e9fbd172bf14bb3c08dfd01adc353a92a625a59c2d5c788bd8a2a83830e"
+      },
+      "case": null,
+      "conversation_id": "5b445eb3-44ce-4918-8ae6-e2d4f2448308",
+      "expires_at": null,
+      "dimensions": {
+        "neighbors": {
+          "excerpt": "`NV502-04` 处于“冻结世界模型测试时极少步适配”与“冻结表征 + 闭式递归最小二乘（RLS）”两条拥挤赛道的交汇处；虽然尚未检索到与“TD-MPC2 预激活分块 Softmax Fisher-RLS”逐项重合的公开论文，但其方法本体在优化侧等价于带遗忘因子与固定正则先验的单步在线高斯-牛顿 / 递归迭代重加权最小二乘（Online Gauss-Newton / Recursive IRLS for Multinomial Softmax），而在世界模型测试时适配侧已面临 `ALRA`、`FDT+LRA`、`CLAW`、`ACTUS`、`Sandwich-Residuals`、`Few-Shot Residual Adaptation` 与 `OpTTA` 等高密度近期近邻的包围——**如果不能在实测中对“动作仿射 + 欧氏 RLS + 状态空间 RLS”展现出明确且不可替代的闭环优势，差异化将迅速坍缩为“给已知在线 Softmax 二阶更新套一个 TD-MPC2 壳”。**",
+          "sources": [
+            "https://arxiv.org/abs/2310.16828",
+            "https://openreview.net/forum?id=r5DF75OXlT",
+            "https://arxiv.org/abs/2603.11638",
+            "https://arxiv.org/abs/2609.12278",
+            "https://arxiv.org/abs/2611.23620",
+            "https://arxiv.org/abs/2610.35636"
+          ]
+        },
+        "nonlearning": {
+          "excerpt": "在 `NV502-04` 选定的首套主力基准——**state-based DMControl 力矩控制**上，最强无学习/零反传竞争对手并不是“欧氏潜空间 RLS”，而是**“物理观测状态空间 10 行线性残差 RLS + 官方冻结 `enc` 重编码”**与**“去先验/调方差 MPPI + 动作空间闭式仿射校准”**的组合。因为 state-based DMControl 直接暴露低维广义坐标与速度 $s_t=(q_t,\\dot{q}_t)$（17–78 维），刚体动力学偏移（质量、阻尼、摩擦、外力）在物理加速度/速度增量空间几乎天然低维线性，且经冻结 `enc(\\hat{s}_{t+1})` 重编码后 **100% 自动落在 SimNorm 流形内部、零尾噪、零潜空间子空间猜测误差**；该基线极有可能把 `True-Physics Dynamics Oracle` 的可恢复余量吃到 `< 5%` 以内，从而直接杀死潜空间 `Fisher-RLS` 的存在必要性。",
+          "sources": [
+            "https://arxiv.org/abs/2205.06908",
+            "https://arxiv.org/abs/1611.03537",
+            "https://doi.org/10.5281/zenodo.20162473",
+            "https://openreview.net/forum?id=r5DF75OXlT"
+          ]
+        },
+        "alternatives": {
+          "excerpt": "如果最终工程/科学目标是“让机器人在 5–30 步交互内恢复强物理偏移下的闭环控制”，**“冻结 $R,Q,\\pi$、只修世界模型动力学”本身可能是选错了主战场**。跨范式替代至少有三条更直接且已获广泛验证的路线：（1）**规划/价值联合感知适配**（在测试时把规划回报/乐观代价或 $Q$ 值误差纳入更新，解决 $H=3$ 终端 $Q$ 错配）；（2）**隐变量上下文推断 / 特权信息蒸馏（RMA / CLAW 类）**（把动力学识别前置为离线特权对齐或超网络摊销，测试时前向零优化适配）；（3）**元学习快速适应（GrBAL / MAML-MBRL）**或**无世界模型显式自适应控制（物理残差 RLS + 经典控制/直接策略）**。这些替代方案与 `NV502-04` 的根本分界在于：它们承认“强物理偏移会同时改变最优价值地形 $Q^*(s,a)$ 与最优策略拓扑”，而 `NV502-04` 硬锁定了冻结 $Q/\\pi$。",
+          "sources": [
+            "https://arxiv.org/abs/2002.04523",
+            "https://arxiv.org/abs/2610.35636",
+            "https://arxiv.org/abs/2107.04034",
+            "https://arxiv.org/abs/1803.11347",
+            "https://arxiv.org/abs/2609.12278"
+          ]
+        },
+        "mathematics": {
+          "excerpt": "相比已止损的 `NV502-03`，`NV502-04` 确实在局部 $\\theta=0$ 处修补了 `clr(z+eps)` 的对数奇异与先验衰减漏洞（稳态先验 $H_t = \\lambda I + S_t \\succeq \\lambda I$ 严格正定，一阶梯度与二阶 Hessian 表达式在 $\\theta=0$ 处代数正确），但**仍存在四处足以导致机制失效或退化的数学/架构暗礁**，均为高危推论且急需实测证伪：",
+          "sources": [
+            "https://arxiv.org/abs/2310.16828",
+            "https://github.com/nicklashansen/tdmpc2",
+            "https://arxiv.org/abs/2510.13704",
+            "https://arxiv.org/abs/2002.04523"
+          ]
+        },
+        "cost": {
+          "excerpt": "从算法本身看，0 GPUh 预训练 + 在线 $p\\le 32$ Cholesky 求解（单步 $<0.05\\text{ ms}$）确实属于极轻算力路线，但**真实墙钟瓶颈不在 RLS，而在严格 FP32（`allow_tf32=False`）下 `TD-MPC2` 大规模 MPPI 闭环推理（每环境步 6 次迭代 × 512 采样 × $H=3$ 步动力学 + 5-Q 集成评估）与官方大模型尺寸（若公开多任务权重仅为 48M/317M）叠加**：在 500 决策步/回合（DMControl 1000 步、`action_repeat=2`）下，1 个评估回合需执行约 $500 \\times 6 \\times 512 \\times 3 \\approx 4.6 \\times 10^6$ 次潜状态前向推断；若是 48M 模型 + 禁用 TF32 的 FP32 串行环境，单回合可能耗时 15–40 秒，20 seeds × 3 任务 × 6 基线 × 4 偏移档位（1440 回合）仅串行就可能消耗 **6–16 小时**，直接击穿 Stage-0 `0.40 GPUh` 窗口！因此在不核实“官方公开权重最小可用尺寸（5M vs 19M vs 48M）+ 能否 `VectorEnv` 批量化 MPPI 推理 + 单回合 FP32 实测秒数”之前，所有预算估算都只是乐观推论。",
+          "sources": [
+            "https://github.com/nicklashansen/tdmpc2",
+            "https://huggingface.co/nicklashansen/tdmpc2"
+          ]
+        },
+        "contribution": {
+          "excerpt": "按当前立项叙事（state-based DMControl + 冻结 TD-MPC2 + 预激活单步 Fisher-RLS），**即使跑出温和正收益，向 `RSS 2027` / `ICML 2027` 冲击的贡献纵深也偏薄、易遭两面夹击**：（1）在 **ML 顶会（ICML）**，审稿人会立即指出该递推式本质是已知的带阻尼/遗忘因子单步 Online Gauss-Newton for Softmax（无收敛性/遗憾界或非线性大偏移误差保证），且依赖单个具体框架 `TD-MPC2` 的 `SimNorm` 层，泛用性窄；（2）在 **机器人顶会（RSS/IROS）**，审稿人会质疑为何在状态完全可观的 3D 刚体 MuJoCo 中绕远路去 512 维黑盒潜空间做辨识而不是直接在物理状态空间做辨识（或为何不直接在更贴近真机/视觉遮挡的部分可观 POMDP 世界模型上验证），以及缺少真机或高保真物理系统闭环。**只有当实测同时证明两件事——① 官方 `TD-MPC2` 确有强 SimNorm 稀疏性导致欧氏/无加权方法显著崩坏，且 ② `Fisher-RLS` 在强非执行器偏移下对“动作仿射 + 物理状态 RLS + 去先验 MPPI”都打出不可替代的大幅净胜（且无偏移 0 退化）——该机制才具备 RSS/IROS 2027 扎实的录用说服力。**",
+          "sources": [
+            "https://arxiv.org/abs/2205.06908",
+            "https://arxiv.org/abs/2107.04034",
+            "https://arxiv.org/abs/2603.11638",
+            "https://arxiv.org/abs/2611.23620"
+          ]
+        }
+      }
+    },
+    "baseline": {
+      "item": "s0a-dmc-baseline-oracle-probe",
+      "scope": "单卡 FP32（allow_tf32=False）仅在 DMControl 单套基准（严禁触碰 Meta-World）上执行两步合单判别：(1) 1-2 分钟核验官方 nicklashansen/tdmpc2 最小可用 mt30/mt80 检查点规格（model_size/latent_dim/simnorm_dim/horizon/NormedLinear LayerNorm）、统计 SimNorm 稀疏度分布与 FP32 MPPI 单回合墙钟耗时（按实测自适应选择 2 任务如 walker-run + cheetah-run × 独立 probe_seeds n=10~20 以严控在 <=0.40 GPUh 内）；(2) 在无偏移 ID 与强非执行器偏移（3x/5x 质量、高阻尼、高滑移摩擦）上同卡同 seed 实测原版冻结 TD-MPC2、True-Physics Dynamics Oracle（冻结 R,Q,pi + 真物理一步步进 + 冻结 enc 重编码，仅作理论上限诊断）、去先验/调方差 MPPI（num_pi_trajs=0）、动作空间闭式仿射校准、物理状态空间 10 行线性残差 RLS + 冻结 enc、预激活 logit EMA 与欧氏潜空间岭回归 RLS；不实现 Fisher-RLS 新算法。",
+      "method": "nonlearning_numerical",
+      "cost_limit": "<= 0.40 GPUh, <= 1800s CPU, 严格 FP32 allow_tf32=False, 0 反向传播, 仅 DMControl 单套",
+      "stop": "若强非执行器偏移平均掉点 < 15%，或 True-Physics Dynamics Oracle 相对无适配提升 < 12%，或任一无学习基线距 Dynamics Oracle 缺口 < 5%，或 SimNorm 无明显稀疏尾部且欧氏 RLS 缺口已很小，或无偏移 ID 掉点 > 2% 且无法自锚定，则立即止损 NV502-04。",
+      "evidence": [
+        "experiments/nv502_04_fisher_rls_wm/strategy_review_s0a/response_text.md"
+      ]
+    }
+  }
+}

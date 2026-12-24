@@ -1,0 +1,47 @@
+{
+  "id": "NV502-04",
+  "lane": "NV502",
+  "track": "[im-jepawm] 冻结JEPA/隐空间世界模型测试时在线物理适配与递归系统辨识 · ICML/RSS/IROS",
+  "brief": {
+    "covered": false,
+    "science_question": "当官方冻结的 SimNorm 隐空间世界模型（nicklashansen/tdmpc2 mt80/mt30 检查点）部署到发生未知非执行器物理参数偏移（强质量/惯量增大、高阻尼、高滑移摩擦、外力偏置）的原生 3D 力矩控制 MuJoCo 环境（DMControl 首套主力，Stage-0a 通过后再启 Meta-World）时，在仅修复动力学而冻结 R/Q/pi 的设定下是否真实存在可恢复余量？在 5-30 步极少在线交互与零反向传播约束下，为何无加权 CLR/欧氏潜空间残差会遭遇 SimNorm 稀疏单纯形逆 Fisher 尾噪爆炸或流形越界，而基于精确分块 Softmax Fisher 信息阵 G(z)=diag(z)-zz^T、稳态非衰减先验 H_t=lambda I + S_t 与冻结动力学末层权重离线 SVD 零泄露子空间 U_k 的 Fisher-Rao 预激活闭式递归最小二乘（Fisher-RLS）能否显著超越强无学习基线（动作仿射校准、物理状态空间 RLS、去先验 MPPI 鲁棒化、欧氏 RLS）恢复闭环 MPPI 性能？",
+    "claim_type": "mechanism_and_method",
+    "overturned_targets": [
+      "ALRA (OpenReview:r5DF75OXlT) / ACTUS (arXiv:2611.23620) 纯动作空间校准边界: 检验并修正“动作空间仿射残差或动作雅可比切空间足以覆盖冻结世界模型物理偏移”的局限——尽管 ALRA 在 50x 阻尼与 0.2x 质量上有效，但在强惯量/大质量（如 3x-10x）等自主动力学偏移下，真实潜状态漂移包含正交于动作输入空间的自主演化分量，需结合 Fisher-Rao 预激活漂移基与低秩子空间辨识。",
+      "欧氏潜空间残差 / 无加权 CLR 回归与高维在线梯度微调 (JEPA-TTT arXiv:2610.00722): 揭示在 SimNorm 稀疏分组概率单纯形上，欧氏潜残差破坏流形合法性、无加权 CLR(z+eps) 触发 1/z_i 级逆 Fisher 尾噪爆炸且协方差奇异，而 5-30 步在线反向传播在高维参数空间易过拟合；必须以局部 KL 二阶 Fisher-Rao 度量加权与稳态非衰减先验实现无尾噪闭式更新。"
+    ],
+    "premortem_triviality": "若在官方冻结 TD-MPC2 权重的 DMControl 力矩控制基准（walker-run/cheetah-run/quadruped-walk，强质量/阻尼/摩擦偏移）上，(a) 冻结基线掉点 < 15% 或 True-Physics Dynamics Oracle（冻结 R,Q,pi + 真物理一步步进）相对无适配提升 < 12%（瓶颈在冻结 Q/pi）；或 (b) 极简无学习基线（关闭冻结 pi 提案/调 MPPI 方差、动作空间闭式仿射校准 ALRA-style、物理状态空间 10 行 RLS + 冻结 enc、预激活 logit EMA 或欧氏岭回归 RLS）距 Dynamics Oracle 缺口 < 5%；或 (c) 无偏移 ID 掉点 > 2% 且无法自锚定，则 Fisher-RLS 机制不成立，Stage-0a 立即止损。",
+    "peer_mean_sim": 0.1787,
+    "loss": "官方冻结 SimNorm 潜空间世界模型（TD-MPC2）在强非执行器物理偏移（大质量/高阻尼/高滑移摩擦）下闭环 MPPI 性能显著下降；但在仅 5-30 步极少在线交互中，欧氏潜残差破坏概率单纯形、无加权 CLR 残差因 SimNorm 稀疏性遭遇 1/z_i 逆 Fisher 尾噪爆炸、纯动作仿射校准在强惯量自主漂移下受限，而在线反向传播微调在极小样本下过拟合且增加推理延迟。",
+    "prior": "TD-MPC2 (Hansen et al., ICLR 2024, arXiv:2310.16828); Neural-Fly (O'Connell et al., Science Robotics 2022, arXiv:2205.06908); FDT+LRA (IROS 2026, arXiv:2603.11638); ALRA (NeurIPS 2026 Workshop, OpenReview:r5DF75OXlT); ACTUS (arXiv:2611.23620); Few-Shot Residual Adaptation (arXiv:2611.13592); OpTTA (arXiv:2610.35636); JEPA-TTT (arXiv:2610.00722); Sandwich-Residuals (arXiv:2609.21740); SC2-WM (ICML 2026, OpenReview:PQtwLElwdg); Simplicial Embeddings (ICLR 2026, arXiv:2510.13704); Information Geometry & Softmax Fisher-Rao Natural Gradient.",
+    "gap": "现有冻结世界模型在线物理适配方法要么仅作用于动作输入/动作切空间（ALRA/ACTUS），要么在显式状态空间做闭式 RLS（Neural-Fly/FDT+LRA），要么依赖多步反向传播更新网络权重（JEPA-TTT/OpTTA/Few-Shot Residual），尚未在 SimNorm 分组概率单纯形预激活 logits 上建立无需 log(z+eps) 的精确局部 KL / Fisher-Rao 加权闭式 Gauss-Newton RLS（伴随稳态非衰减先验 H_t = lambda I + S_t 与冻结末层权重离线 SVD 零泄露子空间 U_k），也未系统分离并量化冻结 R/Q/pi 下的 True-Physics Dynamics Oracle 可恢复上界。",
+    "mechanism": "Fisher-RLS (Fisher-Rao Pre-SimNorm Closed-Form Recursive Identification): 对冻结 TD-MPC2 动力学网络 d_0(z_t, a_t) = SimNorm(l_0(z_t, a_t))（先 1 分钟实测核验官方检查点实际 latent_dim / simnorm_dim / horizon），在预激活 logits 空间引入低维线性修正 Delta l_{t+1} = Phi(z_t, a_t) theta（p <= 32）。特征基 Phi 严格零数据泄露：(1) 预激活自主漂移基 phi_drift = l_{t+1}^{nom} - l_t；(2) 对官方冻结动力学末层线性头权重 W_dyn^{out} 做离线 SVD 取前 k 个左奇异向量构造零泄露输出子空间 U_k，参数化常量外力偏置与低秩动作交互基。最小化一步 KL 散度局部二阶代理，其精确一阶驻点（无需 log(z+eps)）给出分块对角 Softmax Fisher 阵 G_t = blockdiag(diag(z_{t+1,g}^{nom}) - z_{t+1,g}^{nom}(z_{t+1,g}^{nom})^T) 加权的广义残差 e_t = z_{t+1}^{obs} - z_{t+1}^{nom}，自动抑制稀疏尾部近零分量噪声；采用稳态非衰减先验递推 S_t = rho S_{t-1} + Phi_t^T G_t Phi_t, b_t = rho b_{t-1} + Phi_t^T e_t, H_t = lambda I + S_t >= lambda I, theta_t = H_t^{-1} b_t（p <= 32 Cholesky < 0.05 ms），保证任意 t >= 0 严格强凸、零平凡零解、无偏移自动锚定 theta=0。",
+    "transfer_scope": "单卡 FP32（allow_tf32=False, L40S 48G / 4090 24G）直接加载官方现成冻结权重 nicklashansen/tdmpc2（mt80 / mt30 检查点，0 GPUh 预训练成本，严禁 VLA/BC/action-chunk/flow-diffusion），默认不超过 2 套原生 3D MuJoCo 公开基准：首套主力为力矩控制 DMControl（walker-run / cheetah-run / quadruped-walk，每步持续受质量/阻尼/摩擦物理激励），严格满足 AGENTS.md §2.2（Stage-0a 通过后再启第二套跨套件 Meta-World）。每回合仅允许 5-30 步在线真实交互辨识，Stage-0a <= 0.40 GPUh（申请平移原 0.75 GPUh / 3600s CPU 上限），全篇总预算 <= 16 GPUh（封顶 24 GPUh）。",
+    "baseline": "诊断上界参照（非可部署基线）：True-Physics Dynamics Oracle（冻结 R,Q,pi + 真物理一步步进后经冻结 enc 重编码）。必配 Veto-1 强基线：原版冻结 TD-MPC2 (无适配)、无学习 MPPI 规划器鲁棒化 (关闭过时冻结先验 num_pi_trajs=0 / 调采样方差与视野)、动作空间闭式仿射缩放+偏置校准 (ALRA 风格零反传版)、物理观测状态空间 10 行线性残差 RLS + 冻结 enc 重编码、3 行预激活 logit EMA 偏置、欧氏潜空间岭回归 RLS；Stage-0b/Tier-1 增配 5 步 L2-SP 在线梯度微调末层 (类 JEPA-TTT) 与无加权 CLR-RLS 消融。",
+    "falsifier": "(1) Stage-0a 纯无学习判别（<= 0.40 GPUh，DMControl 首套）若发现官方冻结 TD-MPC2 强偏移掉点 < 15%，或 True-Physics Dynamics Oracle 相对无适配提升 < 12%（瓶颈在冻结 Q/pi），立即止损；(2) 若任一极简无学习基线（去先验 MPPI、动作仿射校准、物理状态空间 RLS、预激活 logit EMA、欧氏 RLS）距 Dynamics Oracle 缺口 < 5%，立即止损；(3) 若无偏移 ID 掉点 > 2% 且无法自锚定，或 Stage-0b 中 Fisher-RLS 相对最强无学习基线与欧氏/无加权 CLR 消融无 >= +5.0 pp 闭环净胜，立即止损。",
+    "top_risk": "(1) 冻结 TD-MPC2 的奖励头 R(z,a)、价值头 Q(z,a) 与策略先验 pi(z) 未适配，若强质量/摩擦偏移改变最优控制策略拓扑，仅修复动力学 d(z,a) 的理论天花板可能受限，必须首轮用 True-Physics Dynamics Oracle 实测封顶；(2) 在状态完全可观的 DMControl 上，低维物理状态空间 10 行 RLS + 冻结 enc 重编码与动作仿射校准非常强，必须正面硬碰硬检验是否存在真实余量；(3) 官方 mt80/mt30 不同档位（5M/19M/48M）latent_dim 与严格 FP32 MPPI 墙钟耗时需在首分钟实测核定。",
+    "recommendation": "先完成双路独立查重、make_evidence.py check 与台账登记 NV502-04，申请平移原未动用的 Stage-0 0.75 GPUh / 3600s CPU 预算授权，再严格按独立外审与 Codex Astra High 规划先执行仅 DMControl 单套基准的 Stage-0a 纯无学习余量 + Dynamics Oracle 判别（<= 0.40 GPUh）。",
+    "peer_sim_justification": "P-Accept 顶会录用库 Top-15 均相似度=0.1787（全 50 候选均值 0.1264），最高命中直接对口机器人/世界模型顶会 RSS 2026 Simulation Distillation (sim=0.237)、CoRL 2025 DiWA (sim=0.241)、ICRA 2025 (sim=0.225) 与 ICML 2026 Fisher Alignment (sim=0.183)；因交叉融合 SimNorm 概率单纯形 Fisher-Rao 信息几何与递归物理辨识，词面相似度适中，主投 RSS 2027 / IROS 2027 载体完全对口。"
+  },
+  "plan": {
+    "experiment": "experiments/nv502_04_fisher_rls_wm",
+    "target_venue": "RSS 2027",
+    "ml_models": [
+      "Official Frozen TD-MPC2 mt80/mt30 SimNorm Latent World Model (FP32, 0 GPUh pretraining)",
+      "Fisher-RLS (Closed-Form Fisher-Rao Pre-SimNorm Gauss-Newton RLS with Steady-State Prior & Zero-Leakage SVD Basis)"
+    ],
+    "public_benchmark": [
+      "DMControl 3D MuJoCo torque-controlled locomotion (primary suite: walker-run, cheetah-run, quadruped-walk under mass/friction/damping shifts)",
+      "Meta-World 3D MuJoCo manipulation (secondary cross-suite strictly after Stage-0a pass)"
+    ],
+    "axis": "fisher_rls_frozen_tdmpc2_dmc_nonactuator_shift_mppi_return",
+    "unit": "closed_loop_mppi_normalized_return_and_success_under_physics_shift",
+    "target": 0.05,
+    "minimum": 0.05,
+    "cost_cap": 16.0,
+    "guard": "严格单卡 FP32（allow_tf32=False）、同卡对比、零 t=0 泄密（assert_zero_t0_leakage）、五键一致（assert_arm_parity）、probe_seeds 与 holdout_seeds 严格互斥、零反向传播优先与无从头训练，同时报告无偏移 ID 护栏（掉点 < 2%）与 True-Physics Dynamics Oracle 理论天花板。",
+    "stop": "Stage-0a（<= 0.40 GPUh 实限，申请平移 0.75 GPUh 上限）先在 DMControl 单套基准完成官方权重规格体检、SimNorm 稀疏度统计、True-Physics Dynamics Oracle 上界与强无学习 Veto-1 判别；若无余量即止损；通过后进入 Stage-0b（Fisher-RLS vs 欧氏 RLS / 无加权 CLR-RLS / 最强无学习基线双净胜 >= +5.0%）与 Tier-1/Tier-2（通过后再启 Meta-World 跨套件）；产出支撑 RSS/IROS/ICML 2027 正文的决定性证据并经 Codex Astra High 验收即收口。",
+    "split": "独立 probe_seeds（Stage-0a n=20）与 holdout_seeds（Tier-1/2 n>=50）严格互斥切分；物理初态 SHA-256 去重；按无偏移 ID / 执行器增益偏移 / 非执行器质量阻尼摩擦偏移分层报告并计算配对簇 Bootstrap 95% CI 与最差切片。",
+    "closure": "产出通过 Codex Astra High 独立验收的无 BOM UTF-8 JSON 实测证据、DMControl 与跨套件 Meta-World 闭环 MPPI 对比表、5-30 步在线辨识收敛曲线、以及 Fisher-Rao 加权 vs 欧氏/无加权 CLR 与稳态先验单因素消融后结案。"
+  }
+}

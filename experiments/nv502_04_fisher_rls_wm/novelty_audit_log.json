@@ -1,0 +1,228 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-23",
+      "idea_id": "NV502-04",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "Searcher A De-Embodied Operator & InfoGeo (7b222106)",
+          "model": "flash",
+          "tracks": [
+            "Q1_de_embodied",
+            "Q3_headline_paraphrase"
+          ],
+          "queries": [
+            "Fisher-Rao recursive least squares latent world model",
+            "natural gradient RLS softmax simplex logits online system identification",
+            "information geometry online system identification RL",
+            "Neural-Fly FDT+LRA frozen representation online RLS physics shift",
+            "closed-form test-time dynamics identification latent world model",
+            "recursive least squares frozen world model DMControl"
+          ]
+        },
+        {
+          "name": "Searcher B World Model TTA & OpenReview (fdd601c0)",
+          "model": "flash",
+          "tracks": [
+            "Q2_model_module",
+            "Q4_openreview",
+            "Q5_corpus_triplet"
+          ],
+          "queries": [
+            "frozen TD-MPC2 test-time dynamics adaptation physics shift",
+            "ACTUS ALRA Few-Shot Residual Sandwich-Residuals frozen world model",
+            "JEPA-TTT OpTTA test-time adaptation latent world model planning",
+            "site:openreview.net ALRA r5DF75OXlT frozen world model adaptation",
+            "site:openreview.net TD-MPC2 SimNorm continual adaptation dynamics shift",
+            "DMControl Meta-World TD-MPC2 physics shift test-time adaptation"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "OpenReview:r5DF75OXlT",
+          "canonical_id": "OpenReview:r5DF75OXlT",
+          "title": "ALRA: Action-Latent Residual Adaptation for World Models",
+          "venue": "NeurIPS 2026 Workshop (OpenReview:r5DF75OXlT)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "ALRA 仅在动作潜空间施加 210 参仿射残差（需梯度优化），在强惯量/大质量自主偏移下受限；NV502-04 在 TD-MPC2 SimNorm 预激活 logits 上结合自主漂移基与冻结末层 SVD 零泄露子空间，用精确分块 Softmax Fisher-Rao 加权做 5-30 步零反传闭式 RLS，并将动作仿射校准列为 Veto-1 必打基线。",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "2603.11638",
+          "canonical_id": "arXiv:2603.11638",
+          "title": "Learn Structure, Adapt on the Fly: Multi-Scale Residual Learning and Online Adaptation for Aerial Manipulators",
+          "venue": "arXiv:2603.11638 / IROS 2026",
+          "primary_category": "cs.RO",
+          "published": "2026-03-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "FDT+LRA 在显式物理变量令牌化 Transformer 潜空间外挂 LRA 做标准欧氏 RLS；NV502-04 面向官方冻结 TD-MPC2 SimNorm 概率单纯形世界模型，采用精确块对角 Softmax Fisher 信息阵加权消除尾部 1/z_i 噪声，并采用稳态非衰减先验 H_t=lambda I+S_t 与冻结末层 SVD 零泄露子空间 U_k。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.11638"
+        },
+        {
+          "arxiv_id": "2611.23620",
+          "canonical_id": "arXiv:2611.23620",
+          "title": "How Uncertain Is My Action? Self-Correcting Visual Planning with Frozen World Models",
+          "venue": "arXiv:2611.23620",
+          "primary_category": "cs.RO",
+          "published": "2026-11-17",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "ACTUS 聚焦指令动作与执行动作偏差的动作空间/切空间逆向自校正；NV502-04 聚焦强质量/阻尼/摩擦等非执行器自主动力学偏移，在预激活 logits 空间引入自主漂移基与 Fisher-Rao 闭式 RLS。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.23620"
+        },
+        {
+          "arxiv_id": "2611.13592",
+          "canonical_id": "arXiv:2611.13592",
+          "title": "Few-Shot Residual Adaptation of Pretrained Latent World Models",
+          "venue": "arXiv:2611.13592",
+          "primary_category": "cs.RO",
+          "published": "2026-11-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "该工作在数个回合内通过预测器内部与输出 MLP 双点残差做梯度微调；NV502-04 限定于单回合初期 5-30 步、全程零反向传播、零额外 MLP 旁路。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.13592"
+        },
+        {
+          "arxiv_id": "2609.21740",
+          "canonical_id": "arXiv:2609.21740",
+          "title": "Sandwich-Residuals: Parameter-Efficient Test-time Adaptation of World Models",
+          "venue": "arXiv:2609.21740",
+          "primary_category": "cs.RO",
+          "published": "2026-09-18",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Sandwich-Residuals 在冻结世界模型预测器前后插入轻量残差网络并用在线梯度微调；NV502-04 不插神经网络旁路且全程零反传，以精确 Softmax Fisher 曲率加权与稳态先验防止极小样本过拟合。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.21740"
+        },
+        {
+          "arxiv_id": "2610.00722",
+          "canonical_id": "arXiv:2610.00722",
+          "title": "JEPA-TTT: Persistent Test-Time Training of Latent World Models for Planning under Dynamics Shifts",
+          "venue": "arXiv:2610.00722",
+          "primary_category": "cs.LG",
+          "published": "2026-09-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "JEPA-TTT 使用密集回放池跨数百回合持续反向传播微调预测器权重；NV502-04 采用单步流式零反传闭式更新（无回放池、无权重修改），并在 Stage-0b/Tier-1 对比 5 步 L2-SP 末层在线微调。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.00722"
+        },
+        {
+          "arxiv_id": "2205.06908",
+          "canonical_id": "arXiv:2205.06908",
+          "title": "Neural-Fly Enables Rapid Learning for Agile Flight in Strong Winds",
+          "venue": "Science Robotics 2022",
+          "primary_category": "cs.RO",
+          "published": "2022-05-13",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Neural-Fly 离线用 DAIML 训练显式外力基函数并在线在欧氏力残差空间做 RLS 复合自适应；NV502-04 面向通用官方冻结 TD-MPC2 SimNorm 隐空间世界模型，在概率单纯形预激活 logits 上执行块对角 Fisher-Rao 加权闭式 RLS。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2205.06908"
+        },
+        {
+          "arxiv_id": "2610.35636",
+          "canonical_id": "arXiv:2610.35636",
+          "title": "Adapt for Planning, Not just Prediction: Optimistic Test-Time World Model Adaptation",
+          "venue": "arXiv:2610.35636",
+          "primary_category": "cs.LG",
+          "published": "2026-10-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "OpTTA 在测试时梯度更新中加入规划器乐观代价项；NV502-04 聚焦零反传信息几何闭式辨识，并在 Stage-0a 用 True-Physics Dynamics Oracle 直接分离预测误差修复与冻结 R/Q/pi 规划头错配。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.35636"
+        },
+        {
+          "arxiv_id": "2310.16828",
+          "canonical_id": "arXiv:2310.16828",
+          "title": "TD-MPC2: Scalable, Robust World Models for Continuous Control",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-05-31",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "基础冻结底座模型（SimNorm 隐空间与 mt30/mt80 公开权重），本身无测试时在线物理辨识机制。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2310.16828"
+        },
+        {
+          "arxiv_id": "2510.13704",
+          "canonical_id": "arXiv:2510.13704",
+          "title": "Simplicial Embeddings Improve Sample Efficiency in Actor-Critic Agents",
+          "venue": "arXiv / ICLR 2026",
+          "primary_category": "cs.LG",
+          "published": "2025-10-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "研究训练期单纯形嵌入表征学习；NV502-04 不做任何训练，而是利用已冻结 SimNorm 单纯形流形几何导出测试时闭式 Fisher-Rao 辨识律。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.13704"
+        },
+        {
+          "arxiv_id": "doi:10.5281/zenodo.20162473",
+          "canonical_id": "DOI:10.5281/zenodo.20162473",
+          "title": "Better Predictions, Worse Plans: Persistent Test-Time Adaptation of JEPA World Models under Dynamics Shift",
+          "venue": "Zenodo Preprint 2026-05",
+          "primary_category": "",
+          "published": "2026-05-13",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "揭示预测误差下降不必然带来规划变好，且调优冻结规划器本身可能很强；NV502-04 据此在 Stage-0a 强制设置去先验/调优 MPPI 与 True-Physics Dynamics Oracle 诊断基线。",
+          "g36_verified": false,
+          "url": "https://doi.org/10.5281/zenodo.20162473"
+        },
+        {
+          "arxiv_id": "2610.17434",
+          "canonical_id": "arXiv:2610.17434",
+          "title": "World-T3: Test-Time Training as Persistent Memory for Real-Time Video World Models",
+          "venue": "arXiv:2610.17434",
+          "primary_category": "cs.CV",
+          "published": "2026-10-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "将标准 RLS 用于视频生成世界模型的相机位姿键值记忆，与连续力矩物理动力学辨识无关。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.17434"
+        },
+        {
+          "arxiv_id": "2503.02552",
+          "canonical_id": "arXiv:2503.02552",
+          "title": "World Models for Anomaly Detection during Model-Based Reinforcement Learning Inference",
+          "venue": "IROS 2025",
+          "primary_category": "cs.RO",
+          "published": "2025",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "利用 MBRL 世界模型预测误差做 OOD 异常检测与急停，不进行在线动力学修复与继续控制。",
+          "g36_verified": true,
+          "url": "https://arxiv.org/pdf/2503.02552"
+        },
+        {
+          "arxiv_id": "OpenReview:PQtwLElwdg",
+          "canonical_id": "OpenReview:PQtwLElwdg",
+          "title": "SC2-WM: Self-Correcting Closed-Loop World Models",
+          "venue": "ICML 2026 (OpenReview:PQtwLElwdg)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "面向视觉语言导航（VLN-CE）的闭环自纠错，非连续力矩控制 SimNorm 预激活 Fisher-RLS 辨识。",
+          "g36_verified": false
+        }
+      ]
+    }
+  ]
+}
