@@ -1098,7 +1098,12 @@ def _build_g1_run_cmd(script_rel: str, script_args: list[str], out_rel: str,
         f"argv = [{script_rel!r}, *{script_args!r}]",
         "argv = [a.replace('{out}', out) for a in argv]",
         "sep = os.pathsep",
-        "pp = f'.{sep}experiments/common' + (sep + os.environ['PYTHONPATH'] if os.environ.get('PYTHONPATH') else '')",
+        "_cwd = pathlib.Path.cwd().resolve()",
+        "_sdir = pathlib.Path(argv[0]).resolve().parent",
+        "_pp_items = [str(_cwd), str(_cwd / 'experiments' / 'common'), str(_sdir)]",
+        "if (_sdir / 'scripts').is_dir(): _pp_items.append(str(_sdir / 'scripts'))",
+        "if os.environ.get('PYTHONPATH'): _pp_items.append(os.environ['PYTHONPATH'])",
+        "pp = sep.join(dict.fromkeys(_pp_items))",
         "env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONPATH=pp)",
         "for _k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY'):",
         "    _v = (env.get(_k) or '').strip()",
@@ -1508,10 +1513,31 @@ def _dispatch(ap, args, script_path, local, pending, state):
     rjson = f"{rdir}/{name}"
     explicit_extra = [(REPO_ROOT / path).resolve() for path in args.extra_upload]
     uploads = [script_path, *explicit_extra]
+    g1_extra = list(explicit_extra)
+    if len({src.name for src in uploads}) != len(uploads):
+        ap.error("missing, duplicate, unsafe or conflicting input/output path")
+    repo_res = REPO_ROOT.resolve()
     for common in ("tier1_harness.py", "stage0_3d_runners.py"):
-        path = REPO_ROOT / "experiments" / "common" / common
-        if path.is_file() and path not in uploads:
+        raw_common = repo_res / "experiments" / "common" / common
+        if not os.path.lexists(raw_common):
+            continue
+        path = raw_common.resolve()
+        if path != raw_common or not path.is_file():
+            ap.error(f"redirected or invalid shared common helper path: {raw_common}")
+        # Always include canonical experiments/common helper in G1 snapshot & drift list
+        # even when a same-SHA copy exists in the workdir (G1 preserves repo-relative paths).
+        if path not in g1_extra:
+            g1_extra.append(path)
+        same_name = [u for u in uploads if u.name == path.name]
+        if not same_name:
             uploads.append(path)
+        else:
+            existing = same_name[0]
+            if existing != path:
+                if not existing.is_file():
+                    ap.error("missing, duplicate, unsafe or conflicting input/output path")
+                if hashlib.sha256(existing.read_bytes()).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest():
+                    ap.error(f"conflicting override of shared common helper {path.name}: sha256 mismatch with experiments/common/{path.name}")
     if (len({src.name for src in uploads}) != len(uploads) or
             any(not src.is_file() or not re.fullmatch(r"[\w.-]+", src.name)
                 or src.name in {".done", ".done.tmp", "run.log", name} for src in uploads)
@@ -1541,7 +1567,7 @@ def _dispatch(ap, args, script_path, local, pending, state):
             hashlib.sha256(json.dumps(legacy_inputs_v2, sort_keys=True).encode()).hexdigest(),
         )
         try:
-            return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request, legacy_requests=legacy_requests)
+            return _run_g1_remote(args, node, exp_dir, script_path, uploads, g1_extra, g1_args, name, local, pending, state, attempt, request, legacy_requests=legacy_requests)
         except Exception as exc:
             reason = type(exc).__name__ if isinstance(exc, subprocess.SubprocessError) else str(exc)
             event = "REMOTE_JOB_PENDING" if pending.exists() else "REMOTE_JOB_FAILED"
