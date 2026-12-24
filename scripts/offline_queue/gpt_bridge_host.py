@@ -1543,9 +1543,9 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             if raw_cpu is not None:
                 if not _is_finite_number(raw_cpu) or float(raw_cpu) < 0:
                     raise ValueError(f"invalid non-finite or negative cpu_seconds={raw_cpu!r} for {tid}")
-                cpu_s = float(raw_cpu)
+                reported_cpu_s = float(raw_cpu)
             else:
-                cpu_s = 0.0
+                reported_cpu_s = None
 
         node = str(t.get("node") or "")
         remote_job_id, remote_dur_s = (None, None)
@@ -1595,6 +1595,13 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             )
         if not _is_finite_number(billed_s) or billed_s <= 0:
             raise ValueError(f"non-positive or non-finite billed_seconds={billed_s!r} for {tid}")
+        if reported_cpu_s is not None:
+            cpu_s = reported_cpu_s
+            cpu_source = "reported"
+        else:
+            # Missing cpu_seconds must never be silently booked as 0.0; conservatively bill verified wall duration.
+            cpu_s = billed_s
+            cpu_source = "wall_clock_fallback"
         total_billed_s += billed_s
         total_cpu_s += cpu_s
         task_gpuh = max(1e-6, round(billed_s / 3600.0, 6))
@@ -1609,10 +1616,12 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             "remote_duration_sec": remote_dur_s,
             "billed_seconds": round(billed_s, 3),
             "cpu_seconds": round(cpu_s, 6),
+            "cpu_seconds_source": cpu_source,
             "actual_gpuh": task_gpuh,
         })
 
     total_gpuh = max(1e-6, round(total_billed_s / 3600.0, 6))
+    cpu_sources = {p["cpu_seconds_source"] for p in task_proofs}
     proof = {
         "schema_version": 1,
         "request": rk,
@@ -1622,6 +1631,7 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
         "harvest_status": task_proofs[0]["harvest_status"] if len({p["harvest_status"] for p in task_proofs}) == 1 else "infrastructure",
         "billed_seconds": round(total_billed_s, 3),
         "cpu_seconds": round(total_cpu_s, 6),
+        "cpu_seconds_source": next(iter(cpu_sources)) if len(cpu_sources) == 1 else "mixed",
         "actual_gpuh": total_gpuh,
         "tasks": task_proofs,
         "at": _now(),
@@ -4146,9 +4156,19 @@ def _advance_local(cfg, spawn, events, only=None):
     if not (controller_dir / "general_local.py").is_file():
         return
     runtime_dir = repo_root / GENERAL_RUNTIME_DIR
-    areas = [runtime_dir / "general" / only / "codex_handoff.json"] if only else sorted(
-        (runtime_dir / "general").glob("*/codex_handoff.json"))
-    if not any(path.is_file() for path in areas):
+    gen_dir = runtime_dir / "general"
+    if only:
+        topic_dirs = [gen_dir / only] if any(
+            (gen_dir / only / name).is_file() for name in ("codex_handoff.json", "handoff_tx.json")
+        ) else []
+    else:
+        seen_dirs: dict[str, Path] = {}
+        for pattern in ("*/codex_handoff.json", "*/handoff_tx.json"):
+            for marker in sorted(gen_dir.glob(pattern)):
+                if marker.is_file():
+                    seen_dirs.setdefault(marker.parent.name, marker.parent)
+        topic_dirs = [seen_dirs[name] for name in sorted(seen_dirs)]
+    if not topic_dirs:
         return
     controller = _local_controller(cfg)
     import general_local
@@ -4186,13 +4206,13 @@ def _advance_local(cfg, spawn, events, only=None):
         if pid is not None:
             events.append(f"LOCAL_STARTED {rid} pid={pid}")
 
-    for handoff in areas:
-        if not handoff.is_file():
+    for topic_dir in topic_dirs:
+        if not any((topic_dir / name).is_file() for name in ("codex_handoff.json", "handoff_tx.json")):
             continue
         try:
-            general_local.advance(controller, handoff.parent.name, enqueue)
-        except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
-            events.append(f"LOCAL_WAIT {handoff.parent.name}: {exc}")
+            general_local.advance(controller, topic_dir.name, enqueue)
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+            events.append(f"LOCAL_WAIT {topic_dir.name}: {exc}")
 
 
 def _kick_local(topic):

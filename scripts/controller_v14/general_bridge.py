@@ -17,6 +17,11 @@ EXECUTION_ROUTE = "astra_high_v1"
 MOTHER_PLAN = "astra_mother_v1"
 
 
+class ResourceCostMismatch(ValueError):
+    """Raised when self-reported execution GPU cost conflicts with gpu_tasks.json."""
+    pass
+
+
 def load_host(repository, *, prefer_deployed=True):
     if prefer_deployed:
         queue = Path(os.environ.get("AUTO_RESEARCH_QUEUE_DIR") or repository.parent / "offline-queue")
@@ -335,6 +340,175 @@ class Bridge:
                     f"reconciled harvest GPU queue actual_gpuh ({verified_rh_gpuh:.6f}) does not match "
                     f"Bridge settled actual_gpuh ({bridge_actual!r}) for {request_id}"
                 )
+
+    def verify_collected_gpu_cost(self, topic, request_id, reported_gpu_hours, *, budget_gpu_hours=0.0):
+        """Cross-check self-reported execution GPUh against gpu_tasks.json; raise ResourceCostMismatch on discrepancy."""
+        import math
+
+        def _fin(v):
+            return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
+
+        if not _fin(reported_gpu_hours) or float(reported_gpu_hours) < 0.0:
+            raise ResourceCostMismatch(
+                f"execution receipt for {request_id} has invalid non-finite or negative gpuh={reported_gpu_hours!r}"
+            )
+        rep_gpuh = float(reported_gpu_hours)
+        path = self.state_path.parent / "gpu_tasks.json"
+        if not path.exists():
+            if float(budget_gpu_hours or 0.0) > 0.0:
+                raise ResourceCostMismatch(
+                    f"gpu_tasks.json is missing while verifying collected GPU cost for {request_id}; "
+                    "cost marked unknown and held for reconciliation"
+                )
+            return rep_gpuh
+        try:
+            tasks = read_object(path.read_bytes()).get("tasks")
+        except (OSError, ValueError) as exc:
+            raise ResourceCostMismatch(
+                f"gpu_tasks.json unreadable while verifying collected GPU cost for {request_id}: {exc}"
+            ) from None
+        if not isinstance(tasks, list):
+            raise ResourceCostMismatch(
+                f"gpu_tasks.json has invalid tasks payload while verifying collected GPU cost for {request_id}"
+            )
+        matched = [row for row in tasks if isinstance(row, dict) and queue_row_belongs_to(row, request_id)]
+        if not matched:
+            return rep_gpuh
+
+        total_min_gpuh = 0.0
+        executed_gpu_ids: list[str] = []
+        for row in matched:
+            tid = str(row.get("id") or "<unknown>")
+            status = row.get("status")
+            if status in {"pending", "queued", "running", "allocating"} or row.get("reconcile_needed") is True:
+                raise ResourceCostMismatch(
+                    f"GPU queue row {tid} for {request_id} is still active or reconcile_needed (status={status!r}); "
+                    "cannot accept self-reported GPU cost"
+                )
+            if status not in {"done", "failed", "cancelled"}:
+                raise ResourceCostMismatch(
+                    f"GPU queue row {tid} for {request_id} has unexpected status={status!r}; "
+                    "cost marked unknown and held for reconciliation"
+                )
+            if self._row_is_verified_zero_cost_cancelled(row):
+                continue
+
+            recs = row.get("attempt_records") or []
+            if not isinstance(recs, list):
+                raise ResourceCostMismatch(f"GPU queue row {tid} for {request_id} has malformed attempt_records")
+            raw_attempts = row.get("attempts")
+            cur_attempt = (
+                raw_attempts
+                if isinstance(raw_attempts, int) and not isinstance(raw_attempts, bool) and raw_attempts > 0
+                else None
+            )
+            positive_rec_walls: list[float] = []
+            prior_rec_walls: list[float] = []
+            for r in recs:
+                if not isinstance(r, dict):
+                    continue
+                rw = r.get("wall_s")
+                if _fin(rw) and float(rw) > 0.0:
+                    w = float(rw)
+                    positive_rec_walls.append(w)
+                    r_att = r.get("attempt")
+                    is_final = (
+                        cur_attempt is not None
+                        and isinstance(r_att, int)
+                        and not isinstance(r_att, bool)
+                        and r_att == cur_attempt
+                    )
+                    if not is_final:
+                        prior_rec_walls.append(w)
+
+            raw_actual = row.get("actual_gpuh")
+            if raw_actual is not None:
+                if not _fin(raw_actual) or float(raw_actual) < 0.0:
+                    raise ResourceCostMismatch(
+                        f"GPU queue row {tid} for {request_id} has invalid actual_gpuh={raw_actual!r}"
+                    )
+                actual_val = float(raw_actual)
+            else:
+                actual_val = None
+
+            est_val = float(row["est_gpuh"]) if _fin(row.get("est_gpuh")) else 0.0
+            vram_val = float(row["vram_mib"]) if _fin(row.get("vram_mib")) else 0.0
+            if actual_val is not None and actual_val > 0.0:
+                total_min_gpuh += actual_val
+                executed_gpu_ids.append(tid)
+                continue
+
+            # No explicit positive actual_gpuh on the queue row: inspect verified local JSON wall_seconds + prior attempts
+            harvest_wall_s = 0.0
+            argv = row.get("argv")
+            if isinstance(argv, list) and all(isinstance(tok, str) for tok in argv) and hasattr(self.host, "_resolve_task_local_json"):
+                try:
+                    lj = self.host._resolve_task_local_json(argv, self.repository)
+                except (OSError, ValueError):
+                    lj = None
+                if lj is not None and lj.is_file() and lj.resolve().is_relative_to(self.repository.resolve()):
+                    try:
+                        hobj = read_object(lj.read_bytes())
+                    except (OSError, ValueError):
+                        hobj = None
+                    if isinstance(hobj, dict):
+                        rw_h = hobj.get("wall_seconds")
+                        if _fin(rw_h) and float(rw_h) > 0.0:
+                            harvest_wall_s = float(rw_h)
+
+            if harvest_wall_s > 0.0:
+                total_min_gpuh += (harvest_wall_s + sum(prior_rec_walls)) / 3600.0
+                executed_gpu_ids.append(tid)
+            elif prior_rec_walls:
+                total_min_gpuh += sum(prior_rec_walls) / 3600.0
+                executed_gpu_ids.append(tid)
+            elif status == "done" and (est_val > 0.0 or vram_val > 0.0 or positive_rec_walls):
+                executed_gpu_ids.append(tid)
+            elif status in {"failed", "cancelled"} and positive_rec_walls and actual_val != 0.0:
+                executed_gpu_ids.append(tid)
+
+        if executed_gpu_ids and rep_gpuh <= 0.0:
+            raise ResourceCostMismatch(
+                f"GPU queue records executed GPU task(s) {executed_gpu_ids} for {request_id}, "
+                f"but receipt self-reported gpuh={rep_gpuh}; cost marked unknown and held for reconciliation"
+            )
+        if total_min_gpuh > 0.0 and rep_gpuh + 1e-4 + 1e-9 < total_min_gpuh:
+            raise ResourceCostMismatch(
+                f"GPU queue verified cost ({total_min_gpuh:.6f} GPUh across {executed_gpu_ids}) exceeds "
+                f"self-reported gpuh ({rep_gpuh:.6f}) for {request_id}; cost marked unknown and held for reconciliation"
+            )
+        return rep_gpuh
+
+    def mark_unknown_cost(self, request_id, reason):
+        """Record unknown cost (actual_gpuh=None, status=reconcile_needed) in Bridge state for reconciliation."""
+        from general_store import atomic, encoded
+
+        note_tag = f"cost_mismatch: {str(reason)[:240]}"
+
+        def _apply(st):
+            rk_row = (st.get("by_request_key") or {}).get(request_id)
+            if isinstance(rk_row, dict):
+                rk_row["actual_gpuh"] = None
+                rk_row["status"] = "reconcile_needed"
+                old = str(rk_row.get("note") or "")
+                if note_tag not in old:
+                    rk_row["note"] = f"{old} | {note_tag}".strip(" |")
+                mid = rk_row.get("primary_mail")
+                job = (st.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
+                if isinstance(job, dict):
+                    job["actual_gpuh"] = None
+                    job["status"] = "reconcile_needed"
+                    jold = str(job.get("note") or "")
+                    if note_tag not in jold:
+                        job["note"] = f"{jold} | {note_tag}".strip(" |")
+
+        if (hasattr(self.host, "_mutate") and hasattr(self.host, "QUEUE_DIR")
+                and Path(self.host.QUEUE_DIR).resolve() == self.state_path.parent.resolve()):
+            self.host._mutate(_apply)
+        elif self.state_path.is_file():
+            st = read_object(self.state_path.read_bytes())
+            _apply(st)
+            atomic(self.state_path, encoded(st))
 
     def lane(self, direction):
         queue = self.state_path.parent
