@@ -53,7 +53,9 @@ NODE_EXTRA_ENV: dict[str, tuple[str, ...]] = {
 }
 G1_REMOTE_NODES: dict[str, tuple[str, list[str]]] = {
     "boden-4090d": ("boden-4090d", []),
-    "colab-g1": ("L4", ["G4", "T4"]),
+    # The still.fail executor may also run a colab-g1 job on a free boden 4090 D (AutoResearch total <= 3 cards,
+    # enforced there); collect only accepts the dispatched tiers, so boden must be listed (钱磊 2026-12-24).
+    "colab-g1": ("L4", ["G4", "T4", "boden-4090d"]),
     "colab-g4": ("G4", ["L4", "T4"]),
     "colab-l4": ("L4", ["G4", "T4"]),
     "colab-t4": ("T4", []),
@@ -1226,7 +1228,13 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
     import colab_remote as g1
 
     gpu_tier, fallbacks = G1_REMOTE_NODES[node]
-    remote_env = (getattr(args, "remote_env", "") or "").strip() or ("sim311" if gpu_tier == "boden-4090d" else "")
+    fallbacks = list(fallbacks)
+    explicit_env = (getattr(args, "remote_env", "") or "").strip()
+    # boden's system Python has no torch: any job that may land there names the sim311 env (Colab ignores it).
+    remote_env = explicit_env or ("sim311" if "boden-4090d" in (gpu_tier, *fallbacks) else "")
+    if state and not explicit_env and isinstance(state.get("env"), str):
+        # A reservation made before this default changed keeps its recorded env, so it still resumes.
+        remote_env = state["env"]
     exp_rel = exp_dir.relative_to(REPO_ROOT).as_posix()
     script_rel = script_path.relative_to(REPO_ROOT).as_posix()
     # --remote-timeout 0 means unlimited for the inner watchdog (never kill long jobs at local --max-wait).
