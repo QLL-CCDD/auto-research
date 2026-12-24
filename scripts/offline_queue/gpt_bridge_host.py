@@ -325,7 +325,9 @@ def build_codex_argv(
                 raise ValueError(iso_err)
             roots = [str(iso_resolved)]
         elif topic_dir:
-            ok_iso, iso_resolved, iso_err = _safe_isolated_workdir(Path(cfg["repo"]), contract.get("isolated_workdir") or "")
+            ok_iso, iso_resolved, iso_err = _safe_isolated_workdir(
+                Path(cfg["repo"]), contract.get("isolated_workdir") or "", require_nested=True
+            )
             if not ok_iso or iso_resolved is None:
                 raise ValueError(iso_err)
             isolated_parent = iso_resolved.parent
@@ -1175,7 +1177,8 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
     # Always verify gpu_tasks.json even when a receipt claims gpuh=0 so no active/unverified
     # or non-zero GPU queue task can be silently reconciled to zero cost.
     store = QUEUE_DIR / "gpu_tasks.json"
-    queue_clear = True
+    # If allow_gpu=True and no verified zero-cost receipt exists, a missing gpu_tasks.json cannot prove zero GPU cost.
+    queue_clear = True if (verified_receipt is not None or contract.get("allow_gpu") is not True) else False
     monitor_verified_pre_remote_cancel = False
     if store.is_file():
         try:
@@ -1201,11 +1204,29 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                     )
                     for task in matching_tasks
                 )
+                cancelled_zero_gpu_only = bool(matching_tasks) and all(
+                    task.get("status") == "cancelled"
+                    and task.get("reconcile_needed") is not True
+                    and _is_finite_number(task.get("actual_gpuh"))
+                    and float(task.get("actual_gpuh")) == 0.0
+                    and _is_finite_number(task.get("est_gpuh", 0.0))
+                    and float(task.get("est_gpuh", 0.0)) == 0.0
+                    and _is_finite_number(task.get("vram_mib", 0))
+                    and float(task.get("vram_mib", 0)) == 0.0
+                    for task in matching_tasks
+                )
             else:
                 queue_clear = False
+                cancelled_zero_gpu_only = False
         except (OSError, ValueError, KeyError, TypeError):
             queue_clear = False
-    if not (queue_clear or monitor_verified_pre_remote_cancel):
+            cancelled_zero_gpu_only = False
+    else:
+        cancelled_zero_gpu_only = False
+    if verified_receipt is not None:
+        if not (queue_clear or monitor_verified_pre_remote_cancel or cancelled_zero_gpu_only):
+            raise ValueError(f"refusing to zero-reconcile request {rk}: gpu_tasks.json still has unverified or non-zero GPU tasks")
+    elif not (queue_clear or monitor_verified_pre_remote_cancel):
         raise ValueError(f"refusing to zero-reconcile request {rk}: gpu_tasks.json still has unverified or non-zero GPU tasks")
     if verified_receipt is None:
         # A signed CPU-only local attempt is an explicit no-GPU authority. A manager's
@@ -1305,12 +1326,18 @@ def _is_finite_number(val) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
 
 
-def _safe_isolated_workdir(repo_root: Path, raw: str) -> tuple[bool, Path | None, str]:
+def _safe_isolated_workdir(repo_root: Path, raw: str, *, require_nested: bool = False) -> tuple[bool, Path | None, str]:
+    from pathlib import PureWindowsPath
+
     iso = str(raw or "").strip()
     if not iso:
         return False, None, "isolated_workdir is empty"
+    if "\\" in iso or re.match(r"^[A-Za-z]:", iso) or iso.startswith(("/", "\\")):
+        return False, None, f"isolated_workdir must be a forward-slash relative path without drive/root: {iso!r}"
     p = Path(iso)
-    if p.is_absolute() or p.drive or iso.startswith(("/", "\\")) or ".." in p.parts:
+    wp = PureWindowsPath(iso)
+    if (p.is_absolute() or p.drive or wp.is_absolute() or wp.drive or wp.root
+            or ".." in p.parts or ".." in wp.parts):
         return False, None, f"isolated_workdir must be a relative path within repo without traversal: {iso!r}"
     if iso.strip().lower() in ("main", "origin/main"):
         return False, None, f"isolated_workdir forbids protected branch name: {iso!r}"
@@ -1321,6 +1348,8 @@ def _safe_isolated_workdir(repo_root: Path, raw: str) -> tuple[bool, Path | None
         return False, None, f"isolated_workdir unresolvable ({iso!r}): {exc}"
     if not resolved.is_relative_to(repo_res) or resolved == repo_res:
         return False, None, f"isolated_workdir escapes repo root: {iso!r}"
+    if require_nested and resolved.parent == repo_res:
+        return False, None, f"isolated_workdir must be nested below repo root (cannot expose repo root as parent): {iso!r}"
     return True, resolved, ""
 
 
@@ -1518,14 +1547,19 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             float(r["wall_s"]) for r in recs
             if isinstance(r, dict) and _is_finite_number(r.get("wall_s")) and float(r["wall_s"]) > 0
         ]
-        if rec_walls:
-            candidates_s.append(sum(rec_walls))
-        if not candidates_s:
+        # attempt_records[].wall_s includes local queue-wait time (e.g. G1/Colab pending wait), so for a single
+        # attempt we trust verified execution durations (wall_s / remote_dur_s). Only when prior retries exist
+        # (len(rec_walls) > 1) do we add prior-attempt durations; when both execution durations are missing, fall back
+        # conservatively to sum(rec_walls).
+        if candidates_s:
+            billed_s = max(candidates_s) + (sum(rec_walls[:-1]) if len(rec_walls) > 1 else 0.0)
+        elif rec_walls:
+            billed_s = sum(rec_walls)
+        else:
             raise ValueError(
                 f"cannot determine positive finite GPU duration for {tid} (wall_seconds={raw_wall!r}); "
                 "zero-duration settlement is disallowed in reconcile-harvest"
             )
-        billed_s = max(candidates_s)
         if not _is_finite_number(billed_s) or billed_s <= 0:
             raise ValueError(f"non-positive or non-finite billed_seconds={billed_s!r} for {tid}")
         total_billed_s += billed_s
@@ -2185,7 +2219,7 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
         if not iso_dir:
             errors.append("branch_run requires isolated_workdir or branch (e.g. gpt/<topic>-<short>)")
         else:
-            ok_iso, _, iso_err = _safe_isolated_workdir(repo_root, iso_dir)
+            ok_iso, _, iso_err = _safe_isolated_workdir(repo_root, iso_dir, require_nested=bool(local and allow_write))
             if not ok_iso:
                 errors.append(f"branch_run invalid branch/workdir: {iso_err}")
         if allow_gpu and budget <= 0:
@@ -2216,9 +2250,11 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     if kind != "branch_run":
         iso_extra = str(meta.get("isolated_workdir") or meta.get("branch") or "").strip()
         if iso_extra:
-            ok_iso, _, iso_err = _safe_isolated_workdir(repo_root, iso_extra)
+            ok_iso, _, iso_err = _safe_isolated_workdir(repo_root, iso_extra, require_nested=bool(local and allow_write))
             if not ok_iso:
                 errors.append(f"{kind} invalid isolated_workdir/branch: {iso_err}")
+        elif local and allow_write and kind not in READONLY_KINDS:
+            errors.append(f"{kind} with local_handoff and allow_write=true requires non-empty nested isolated_workdir")
 
     ev_digest = compute_evidence_digest(meta, body, req_path, repo_root)
     # P0-09: duplicate request key with different evidence_digest MUST be rejected
@@ -3047,7 +3083,9 @@ def _execute_job(mid, job, cfg):
             )
         if job.get("local_handoff"):
             contract = {**contract, "local_topic_dir": str(area)}
-            ok_iso, iso_resolved, iso_err = _safe_isolated_workdir(Path(cfg["repo"]), contract.get("isolated_workdir") or "")
+            ok_iso, iso_resolved, iso_err = _safe_isolated_workdir(
+                Path(cfg["repo"]), contract.get("isolated_workdir") or "", require_nested=True
+            )
             if not ok_iso or iso_resolved is None:
                 raise ValueError(iso_err)
             isolated_parent = iso_resolved.parent
@@ -3459,7 +3497,8 @@ def _finish(mid: str, rc: int, *, note=None, expected_attempt=None, expected_wor
         _release_slot(mid, job, rc, "reconcile_needed", note=f"Original Bridge reply could not be promoted: {exc}",
                       expected_worker_pid=expected_worker_pid)
         return
-    rep_gpuh = rep.get("gpuh") if type(rep.get("gpuh")) in (int, float) else None
+    raw_gpuh = rep.get("gpuh")
+    rep_gpuh = float(raw_gpuh) if _is_finite_number(raw_gpuh) and float(raw_gpuh) >= 0.0 else None
     if _release_slot(mid, job, rc, "done", verdict=rep["verdict"], actual_gpuh=rep_gpuh, reply_sha256=sha,
                      expected_worker_pid=expected_worker_pid):
         try:

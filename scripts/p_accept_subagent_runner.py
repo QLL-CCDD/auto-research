@@ -138,7 +138,7 @@ def chunk_prompt_text(full_txt: str, max_bytes: int = 36000) -> list[str]:
             chunks.append(cur)
             break
         # Binary-search the largest character prefix whose UTF-8 byte length <= max_bytes
-        lo, hi = 1, len(cur)
+        lo, hi = 1, min(len(cur), max_bytes)
         while lo < hi:
             mid = (lo + hi + 1) // 2
             if len(cur[:mid].encode("utf-8")) <= max_bytes:

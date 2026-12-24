@@ -813,38 +813,87 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
                 "request": str(req_p), "attempt_id": "a1", "status": "running", "worker_pid": 11,
                 "recovery_generation": 0, "contract": {"id": "NV1-01-b2", "allow_write": False, "allow_gpu": False},
             }
-            for bad_gpuh in ("not_a_num", -1.0, float("nan"), True):
+            for bad_gpuh in ("not_a_num", -1.0, float("nan"), float("inf"), float("-inf"), True):
                 captured.clear()
                 with mock.patch.object(gbh, "_local_completion", return_value=(None, {"verdict": "OK", "gpuh": bad_gpuh}, None)), \
                      mock.patch.object(gbh, "_state", return_value={"jobs": {"m1": dict(job)}}), \
                      mock.patch.object(gbh, "_publish_reply", return_value="sha1"), \
                      mock.patch.object(gbh, "_release_slot", side_effect=lambda *a, **kw: captured.append(kw.get("actual_gpuh"))):
                     gbh._finish_local("m1", job, 0)
-                self.assertEqual(captured, [None], f"bad_gpuh={bad_gpuh!r}")
+                self.assertEqual(captured, [None], f"_finish_local bad_gpuh={bad_gpuh!r}")
+
+            # _finish ALSO sanitizes Inf / -Inf / NaN / negative / bool / non-numeric gpuh to None
+            for bad_gpuh in ("not_a_num", -0.5, float("nan"), float("inf"), float("-inf"), True):
+                captured.clear()
+                with mock.patch.object(gbh, "config", return_value=cfg), \
+                     mock.patch.object(gbh, "_valid_attempt_reply", return_value={"verdict": "OK", "gpuh": bad_gpuh}), \
+                     mock.patch.object(gbh, "_state", return_value={"jobs": {"m1": dict(job)}}), \
+                     mock.patch.object(gbh, "_publish_reply", return_value="sha1"), \
+                     mock.patch.object(gbh, "_release_slot", side_effect=lambda *a, **kw: (captured.append(kw.get("actual_gpuh")), False)[1]):
+                    gbh._finish("m1", 0)
+                self.assertEqual(captured, [None], f"_finish bad_gpuh={bad_gpuh!r}")
+            captured.clear()
+            with mock.patch.object(gbh, "config", return_value=cfg), \
+                 mock.patch.object(gbh, "_valid_attempt_reply", return_value={"verdict": "OK", "gpuh": 0.25}), \
+                 mock.patch.object(gbh, "_state", return_value={"jobs": {"m1": dict(job)}}), \
+                 mock.patch.object(gbh, "_publish_reply", return_value="sha1"), \
+                 mock.patch.object(gbh, "_release_slot", side_effect=lambda *a, **kw: (captured.append(kw.get("actual_gpuh")), False)[1]):
+                gbh._finish("m1", 0)
+            self.assertEqual(captured, [0.25])
 
     def test_60_3_isolated_workdir_rejects_absolute_and_escape_paths(self):
         import gpt_bridge_host as gbh
 
         with tempfile.TemporaryDirectory() as td:
-            repo = (Path(td).resolve()) / "repo"
+            td_root = Path(td).resolve()
+            repo = td_root / "repo"
+            outside = td_root / "outside_dir"
             repo.mkdir()
-            for bad in ("/tmp/escape", "C:\\Windows\\System32", "../outside", "a/../../outside", "main", "origin/main", ""):
+            outside.mkdir()
+            for bad in (
+                "/tmp/escape",
+                "C:\\Windows\\System32",
+                "C:x",
+                "\\\\host\\share\\x",
+                "a\\..\\..\\x",
+                "../outside",
+                "a/../../outside",
+                "main",
+                "origin/main",
+                "",
+            ):
                 ok, _, _ = gbh._safe_isolated_workdir(repo, bad)
                 self.assertFalse(ok, f"should reject {bad!r}")
-            ok_good, resolved, _ = gbh._safe_isolated_workdir(repo, "gpt/NV1-01-w1")
+            # Single-segment top-level path must be rejected when require_nested=True (would expose repo root as parent)
+            self.assertFalse(gbh._safe_isolated_workdir(repo, "top_only", require_nested=True)[0])
+            ok_good, resolved, _ = gbh._safe_isolated_workdir(repo, "gpt/NV1-01-w1", require_nested=True)
             self.assertTrue(ok_good)
             self.assertTrue(resolved.is_relative_to(repo))
 
-            # _build_codex_argv refuses absolute isolated_workdir in workspace-write mode
-            contract = {
-                "id": "NV1-01-abs", "kind": "branch_run", "topic": "NV1-01",
-                "sandbox_mode": "workspace-write", "network_access": False, "allow_gpu": False,
-                "local_topic_dir": str(repo / "t"), "isolated_workdir": str(repo.parent / "abs_out"),
-            }
-            with self.assertRaises(ValueError):
-                gbh.build_codex_argv({"codex": "codex", "repo": str(repo), "workdir": str(repo)},
-                                     contract, {"model": "m", "effort": "high"},
-                                     repo / "req.md", repo / "att", repo / "att" / "last.txt")
+            # Symlink inside repo pointing outside repo MUST be rejected
+            link_path = repo / "gpt" / "escape_link"
+            link_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.symlink(outside, link_path, target_is_directory=True)
+            except OSError:
+                # Windows without Developer Mode/SeCreateSymbolicLinkPrivilege: simulate resolved target outside repo
+                real_resolve = Path.resolve
+                with mock.patch.object(Path, "resolve", lambda p: outside if p.name == "escape_link" else real_resolve(p)):
+                    self.assertFalse(gbh._safe_isolated_workdir(repo, "gpt/escape_link")[0])
+            else:
+                self.assertFalse(gbh._safe_isolated_workdir(repo, "gpt/escape_link")[0])
+
+            # _build_codex_argv refuses absolute and single-segment isolated_workdir in workspace-write mode
+            for bad_iso in (str(repo.parent / "abs_out"), "C:x", "\\\\host\\x", "single_seg"):
+                contract = {
+                    "id": "NV1-01-abs", "kind": "branch_run", "topic": "NV1-01",
+                    "sandbox_mode": "workspace-write", "network_access": False, "allow_gpu": False,
+                    "local_topic_dir": str(repo / "t"), "isolated_workdir": bad_iso,
+                }
+                with self.assertRaises(ValueError, msg=f"build_codex_argv must reject {bad_iso!r}"):
+                    gbh.build_codex_argv({"codex": "codex", "repo": str(repo), "workdir": str(repo)},
+                                         contract, {"model": "m", "effort": "high"},
+                                         repo / "req.md", repo / "att", repo / "att" / "last.txt")
 
     def test_60_suggestions_mother_log_corrupt_and_readonly_retry_cas_and_harvest_atomic(self):
         import gpt_bridge_host as gbh
@@ -892,7 +941,12 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
             (td_p / gbh.STATE).write_text(json.dumps(bst), encoding="utf-8")
             with mock.patch.object(gbh, "QUEUE_DIR", td_p):
                 _, _, proof = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, qdata)
-                self.assertEqual(proof["billed_seconds"], 300.0)
+                # Prior failed attempt (120s) + verified final execution wall_seconds (60s) = 180s
+                self.assertEqual(proof["billed_seconds"], 180.0)
+                # Single attempt with long local queue-wait (4500s) MUST NOT overwrite verified execution wall_seconds (60s)
+                q_single = {"tasks": [dict(qdata["tasks"][0], attempt_records=[{"wall_s": 4500.0}])]}
+                _, _, proof_single = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_single)
+                self.assertEqual(proof_single["billed_seconds"], 60.0)
                 # Inject queue-row sha mismatch inside _verify_harvest_actual_cost_candidate proof -> pre-validation aborts BEFORE bridge mutation
                 bad_proof = dict(proof, tasks=[dict(proof["tasks"][0], harvest_sha256="0" * 64)])
                 with mock.patch.object(gbh, "_verify_harvest_actual_cost_candidate", return_value=(bst["by_request_key"]["NV1-01-h1"], bst["jobs"]["m1"], bad_proof)):
