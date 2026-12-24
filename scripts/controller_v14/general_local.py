@@ -1,0 +1,1551 @@
+"""Advance a one-time general handoff on the existing GPT Bridge worker."""
+
+import base64
+import copy
+from datetime import datetime, timezone
+import json
+import math
+import os
+from pathlib import Path
+import re
+
+from general import RESOURCES, add_costs, effective_budget, exceeds, pointer, timestamp
+from general_store import atomic, encoded, evidence, immutable, lock, scoped
+from plan_gate import read_object
+from plan_science import description, fields, merge_acceptance_opportunities, text
+from plan_strategy import digest, stopped, utc_stamp
+
+
+HANDOFF = "codex_handoff.json"
+RESULT = "codex_result.json"
+REOPEN_TX = "reopen_tx.json"
+
+REVIEW_KIND_ENGINEERING = "engineering"
+REVIEW_KIND_SCIENTIFIC = "scientific"
+MAX_CONSECUTIVE_ENG_RETRIES = 4
+MAX_ENG_SINGLE_GPUH = 0.15
+MAX_ENG_STREAK_GPUH = 0.35
+_GPUH_EPS = 1e-9
+_CODE_EXTS = {".py", ".sh", ".ps1", ".cu", ".cpp", ".c", ".h"}
+_WORK_SEG_RE = re.compile(r"gpt-work/[A-Za-z0-9._-]+/")
+
+
+class OriginUnavailable(ValueError):
+    pass
+
+
+INSTRUCTIONS = {
+    "plan": "本次是自主交接。probe 默认 code_edit，允许 Astra High 执行端在隔离区处理工程问题。"
+            "ready 的 mainline、alternative 和 confirm 项，control 必须包含原始 subject.comparator 逐字原文。"
+            "分别写明本批实测项和未测项。与获准科学协议存在冲突时交回复核；"
+            "不改科学协议的纯基础设施/依赖/传输/编码小故障（单次<=0.15 GPUh、连续<=4批且累计<0.35 GPUh，实耗照记不清零）"
+            "可在授权总预算内直接续修，严禁因单次付费工程失败即交回方向窗。"
+            "后续批次复用 prior_batch。无值得做的实验可用 OK，general 仅带 "
+            "continuation={decision:stop 或 review,reason:具体证据与判断,stage:null}。",
+    "execution": "在隔离区自修实现、依赖、编码、日志和回归，优先复用现有环境与依赖缓存，安装设时限。"
+                 "先复现具体故障，完成最小修复后运行原回归，当前尝试内恢复获准工作。"
+                 "冻结协议、预算、基线和切分。未跑出有效科学结果时按实测报告 not_run 或 infrastructure，"
+                 "并提交补丁、脚本或失败日志原件。队列入队或费用不明先对账。",
+    "accept": "general 另需 continuation={decision,reason,stage}。decision 取 continue、stop 或 review。"
+              "只在有证据支持的原题潜力且有余量时 continue；不改科学协议的纯基础设施/依赖/传输故障在预算与断路器内应 continue 留在 Codex 自修，"
+              "保持阶段用 stage=null，已验收阶段可提出下一阶段。"
+              "科学红灯、物理建模/协议冲突、重大改向、预算耗尽、连修耗尽或证据不可解时用 review；收口或止损用 stop。零 GPU 工程未跑不计科研版本。",
+}
+
+
+def validate_continuation(value):
+    if (not fields(value, {"decision", "reason", "stage"})
+            or value["decision"] not in {"continue", "stop", "review"} or not text(value["reason"])
+            or (value["stage"] is not None and (value["decision"] != "continue" or not text(value["stage"])
+                or "\n" in value["stage"] or len(value["stage"]) > 80))):
+        raise ValueError("local acceptance requires a scoped continuation decision and reason")
+
+
+def handoff(controller, topic, research, due, extra_evidence=None):
+    if utc_stamp(due) <= datetime.now(timezone.utc):
+        raise ValueError("handoff deadline has expired")
+    with controller.transaction(topic, shared=True) as (area, state):
+        pack = state["pack"]
+        session = os.environ.get("AUTO_RESEARCH_DIRECTION_SESSION") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+        if (os.environ.get("AUTO_RESEARCH_MODE") != "explore"
+                or os.environ.get("AUTO_RESEARCH_DIRECTION") != pack["direction"]
+                or session != controller.direction_session(state)):
+            raise ValueError("handoff requires the bound Antigravity direction in explore mode")
+        controller.check_direction(state)
+        if state.get("local_handoff"):
+            raise ValueError("the once-only Codex handoff was already accepted; use status or reopen-handoff after outcome=review")
+        if state["requests"] or state["batch"] or state["history"] or stopped(area, topic):
+            raise ValueError("handoff is only for a fresh registration without legacy requests or a stop")
+        registration = area / "registration.json"
+        if registration.read_bytes() != encoded(pack):
+            raise ValueError("original registration changed")
+        authority = {"schema_version": 1, "topic": topic, "direction": pack["direction"],
+                     "direction_session": session, "generation": state["generation"],
+                     "registration": pointer(controller.repository, registration),
+                     "authorization": pack["authorization"], "due": due, "research": research}
+        if extra_evidence:
+            authority["extra_evidence"] = list(extra_evidence)
+        raw = encoded(authority)
+        state["local_handoff"] = digest(raw)
+        local = type(controller)(controller.root, repository=controller.repository, bridge=controller.bridge,
+                                 ledger=controller.ledger, local=True)
+        local.prepare_plan(area, state, topic, research, due, extra_evidence=extra_evidence)
+        # Flush state.json before exposing codex_handoff.json to prevent lockless reader SHA mismatch.
+        atomic(area / "state.json", encoded(state))
+        immutable(area / HANDOFF, raw)
+        return {"topic": topic, "handoff": pointer(controller.repository, area / HANDOFF),
+                "request": state["pending_plan"], "due": due}
+
+
+def _finalize_reopen_tx(controller, area):
+    """Idempotently complete an interrupted reopen commit journal before any local advance runs."""
+    tx_path = area / REOPEN_TX
+    if not tx_path.is_file():
+        return False
+    if tx_path.resolve() != tx_path:
+        raise ValueError("redirected reopen commit journal")
+    tx = read_object(tx_path.read_bytes())
+    if tx.get("topic") != area.name or tx.get("schema_version") not in {1, 2}:
+        raise ValueError("unknown reopen commit journal identity")
+    archive_dir = controller.repository / tx["archive_dir"]
+    if archive_dir.resolve() != archive_dir or archive_dir.parent != area / "reopens":
+        raise ValueError("invalid reopen transaction archive directory")
+    state_path = area / "state.json"
+    state = read_state(area)
+    state_raw = state_path.read_bytes()
+    state_sha = digest(state_raw)
+    new_raw = base64.b64decode(tx["new_handoff_b64"].encode("ascii"), validate=True)
+    new_handoff = read_object(new_raw)
+    if digest(new_raw) != tx["new_handoff_sha256"] or new_handoff.get("topic") != area.name:
+        raise ValueError("corrupted reopen commit journal handoff")
+    if tx["schema_version"] == 2:
+        next_raw = base64.b64decode(tx["next_state_b64"].encode("ascii"), validate=True)
+        next_state = read_object(next_raw)
+        if (digest(next_raw) != tx["next_state_sha256"]
+                or state_sha not in {tx["previous_state_sha256"], tx["next_state_sha256"]}
+                or next_state.get("local_handoff") != tx["new_handoff_sha256"]
+                or next_state["pack"]["topic"] != area.name):
+            raise ValueError("reopen commit journal conflicts with the original or next topic state")
+    else:
+        # The old journal has no replayable state. It can only finish a proven committed state.
+        if state.get("local_handoff") != tx["new_handoff_sha256"]:
+            raise OriginUnavailable("legacy reopen journal cannot prove state was committed")
+        next_state = state
+        next_raw = state_raw
+    committed = (next_state.get("local_reopens") or [{}])[-1]
+    if (committed.get("archive_dir") != tx["archive_dir"]
+            or committed.get("new_handoff_sha256") != tx["new_handoff_sha256"]
+            or committed.get("index") != tx["reopen_index"]):
+        raise ValueError("reopen commit journal does not match the approved handoff")
+    previous = {
+        HANDOFF: committed.get("previous_handoff_sha256"),
+        RESULT: committed.get("previous_result_sha256"),
+        "codex_result_delivery.json": tx.get("previous_delivery_sha256"),
+    }
+    preserved = []
+    for fname in (HANDOFF, RESULT, "codex_result_delivery.json"):
+        src = area / fname
+        dst = archive_dir / fname
+        if src.resolve() != src or dst.resolve() != dst:
+            raise ValueError("redirected original reopen evidence")
+        src_sha = digest(src.read_bytes()) if src.is_file() else None
+        dst_sha = digest(dst.read_bytes()) if dst.is_file() else None
+        expected = previous[fname]
+        if tx["schema_version"] == 1 and fname == "codex_result_delivery.json":
+            expected = dst_sha or src_sha
+        new_handoff_already_written = fname == HANDOFF and src_sha == tx["new_handoff_sha256"]
+        if ((src_sha is not None and src_sha != expected and not new_handoff_already_written)
+                or (dst_sha is not None and dst_sha != expected)
+                or expected is not None and dst_sha != expected and src_sha != expected):
+            raise ValueError(f"original reopen evidence changed: {fname}")
+        if src_sha == expected and expected is not None and dst_sha is None:
+            preserved.append((src, dst))
+    rks = list(tx.get("archived_zero_rks") or [])
+    if "required_known_zero_rks" in tx:
+        req_known_rks = list(tx.get("required_known_zero_rks") or [])
+    else:
+        rebuilt: list[str] = []
+        rbs = next_state.get("reopened_batches") or []
+        matching_rb = next((rb for rb in reversed(rbs) if rb.get("reopen_index") == tx.get("reopen_index")), None)
+        if rks and matching_rb is None:
+            raise ValueError("legacy reopen commit journal cannot prove started request identity for zero-cost archival")
+        if isinstance(matching_rb, dict):
+            rh_costs = matching_rb.get("reconciled_actual_costs") or {}
+            for slot in ((matching_rb.get("batch") or {}).get("items") or {}).values():
+                if slot.get("status") == "started":
+                    rid = slot.get("request")
+                    if not rid:
+                        raise ValueError("archived started slot missing request id in reopen commit journal")
+                    if rid not in rh_costs and rid not in rebuilt:
+                        rebuilt.append(rid)
+        req_known_rks = rebuilt
+    allow_no_gpu = bool(tx.get("allow_unknown_without_reply"))
+    if rks and hasattr(controller.bridge.host, "precheck_zero_cost_archived_requests"):
+        controller.bridge.host.precheck_zero_cost_archived_requests(
+            rks, allow_unknown_without_reply=allow_no_gpu, require_known_rks=req_known_rks,
+        )
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    for src, dst in preserved:
+        immutable(dst, src.read_bytes())
+    if state_raw != next_raw:
+        atomic(state_path, next_raw)
+    if rks and hasattr(controller.bridge.host, "reconcile_zero_cost_archived_requests"):
+        controller.bridge.host.reconcile_zero_cost_archived_requests(
+            rks, tx.get("zero_reason") or "zero-cost archived via reopen",
+            allow_unknown_without_reply=allow_no_gpu, require_known_rks=req_known_rks,
+        )
+    for fname in (RESULT, "codex_result_delivery.json"):
+        p = area / fname
+        if p.is_file():
+            p.unlink()
+    handoff_p = area / HANDOFF
+    if not handoff_p.is_file() or digest(handoff_p.read_bytes()) != tx["new_handoff_sha256"]:
+        atomic(handoff_p, new_raw)
+    tx_path.unlink(missing_ok=True)
+    return True
+
+
+def reopen_handoff(controller, topic, research, due, record, extra_evidence=None):
+    """Reopen a local handoff closed with outcome='review' using a manager recovery/amendment record."""
+    if utc_stamp(due) <= datetime.now(timezone.utc):
+        raise ValueError("reopen-handoff deadline has expired")
+    with controller.transaction(topic, shared=True) as (area, state):
+        if (area / REOPEN_TX).exists():
+            raise OriginUnavailable("the original reopen transaction must be recovered before reopening again")
+        pack = state["pack"]
+        session = os.environ.get("AUTO_RESEARCH_DIRECTION_SESSION") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+        if (os.environ.get("AUTO_RESEARCH_MODE") != "explore"
+                or os.environ.get("AUTO_RESEARCH_DIRECTION") != pack["direction"]
+                or session != controller.direction_session(state)):
+            raise ValueError("reopen-handoff requires the bound Antigravity direction in explore mode")
+        controller.check_pack(pack, topic)
+        controller.check_direction(state)
+        if stopped(area, topic):
+            raise ValueError("stopped topic cannot reopen local handoff")
+        old_handoff_sha = state.get("local_handoff")
+        handoff_path = area / HANDOFF
+        result_path = area / RESULT
+        if not old_handoff_sha or not handoff_path.is_file() or not result_path.is_file():
+            raise ValueError("reopen-handoff requires a closed local handoff with codex_result.json")
+        if handoff_path.resolve() != handoff_path or result_path.resolve() != result_path:
+            raise ValueError("redirected local handoff or result file")
+        old_handoff_raw = handoff_path.read_bytes()
+        if digest(old_handoff_raw) != old_handoff_sha:
+            raise ValueError("original local handoff changed")
+        result_raw = result_path.read_bytes()
+        result_obj = read_object(result_raw)
+        result_sha = digest(result_raw)
+        if result_obj.get("outcome") != "review":
+            raise ValueError(f"reopen-handoff only allows outcome='review' (got {result_obj.get('outcome')!r})")
+        registration = area / "registration.json"
+        if registration.read_bytes() != encoded(pack):
+            raise ValueError("original registration changed")
+
+        queue = controller.bridge.state_path.parent
+        active, manager = controller.bridge.lane(pack["direction"])
+        if (not description(record, {"path", "sha256"})
+                or not record["path"].startswith(f"general_recoveries/{topic}/")):
+            raise ValueError("reopen-handoff requires a deployed manager recovery record under general_recoveries/<topic>/")
+        approval = read_object(evidence(queue, record, [queue / "general_recoveries"]))
+        issuer = approval.get("issued_by")
+        if (approval.get("status") != "APPROVED"
+                or issuer not in {manager, "controller", "idea-manager"}
+                or not text(issuer) or issuer in {active, pack["owner"], state["executor"], state["hub"]}
+                or approval.get("topic") != topic
+                or approval.get("generation") != state["generation"]
+                or approval.get("direction_session") != active
+                or not text(approval.get("source")) or not text(approval.get("unavailable"))):
+            raise ValueError("manager recovery record does not authorize reopening this local handoff")
+
+        # Unified Bridge & GPU-queue reconciliation before mutating any state or archiving prior batch
+        bstate = controller.bridge.state(required=bool(state["requests"]))
+        by_rk = bstate.get("by_request_key") or {}
+        jobs_map_reopen = bstate.get("jobs") or {}
+
+        def _is_reconciled_harvest_rk(rk_id: str) -> bool:
+            row = by_rk.get(rk_id)
+            if not isinstance(row, dict) or row.get("status") != "done":
+                return False
+            mid = row.get("primary_mail")
+            job = jobs_map_reopen.get(mid) if isinstance(mid, str) else None
+            if not isinstance(job, dict) or job.get("status") != "done":
+                return False
+            actual = row.get("actual_gpuh")
+            rh = row.get("reconciled_harvest")
+            if not (isinstance(actual, (int, float)) and not isinstance(actual, bool)
+                    and math.isfinite(float(actual)) and float(actual) > 0):
+                return False
+            if not isinstance(rh, dict):
+                return False
+            cpu = rh.get("cpu_seconds", 0.0)
+            if not (isinstance(cpu, (int, float)) and not isinstance(cpu, bool)
+                    and math.isfinite(float(cpu)) and float(cpu) >= 0):
+                return False
+            return (
+                rh.get("request") == rk_id
+                and rh.get("harvest_status") in {"infrastructure", "not_run", "failed", "stop_frozen"}
+                and bool(rh.get("task_ids"))
+            )
+
+        prior_plan_id = state.get("pending_plan")
+        prior_accept_id = state.get("pending_acceptance")
+        batch = state.get("batch")
+        zse_verified = approval.get("zero_side_effect_verified") is True
+        bound = False
+        if prior_plan_id and prior_plan_id in state["requests"]:
+            prior_rec = state["requests"][prior_plan_id]
+            if (approval.get("request") == prior_plan_id
+                    and approval.get("request_sha256") == prior_rec["request_sha256"]):
+                bound = True
+        if not bound and prior_accept_id and prior_accept_id in state["requests"]:
+            acc_rec = state["requests"][prior_accept_id]
+            if (approval.get("request") == prior_accept_id
+                    and approval.get("request_sha256") == acc_rec["request_sha256"]):
+                bound = True
+        if not bound and batch:
+            for slot in (batch.get("items") or {}).values():
+                exec_id = slot.get("request")
+                if (exec_id and exec_id in state["requests"]
+                        and approval.get("request") == exec_id
+                        and approval.get("request_sha256") == state["requests"][exec_id]["request_sha256"]
+                        and (zse_verified or _is_reconciled_harvest_rk(exec_id))):
+                    bound = True
+                    break
+        if not bound and approval.get("result_sha256") == result_sha:
+            bound = True
+        if not bound:
+            raise ValueError(
+                "manager recovery record must bind the prior pending_plan/pending_acceptance request_sha256, "
+                "a zero_side_effect_verified or harvest-reconciled execution request_sha256, or codex_result.json result_sha256"
+            )
+
+        running_rks = [
+            rk for rk, row in by_rk.items()
+            if row.get("topic") == topic and row.get("status") == "running"
+        ]
+        if running_rks:
+            raise ValueError(f"cannot reopen-handoff while Bridge requests are still running: {running_rks}")
+
+        reconciled_harvest_rks: list[str] = []
+        if batch is not None:
+            active_execs = [
+                k for k, slot in (batch.get("items") or {}).items()
+                if slot.get("status") in {"requested", "started"}
+                and not (slot.get("request") and _is_reconciled_harvest_rk(slot.get("request")))
+            ]
+            if active_execs and not zse_verified:
+                raise ValueError(
+                    "reopen-handoff with requested/started batch items requires zero_side_effect_verified=true "
+                    "or host harvest-reconciled actual-cost settlement"
+                )
+            blocking_reported = [
+                k for k, slot in (batch.get("items") or {}).items()
+                if slot.get("status") == "reported"
+                and not (
+                    slot.get("outcome") in {"infrastructure", "not_run"}
+                    and slot.get("cost", {}).get("gpu_hours") == 0
+                    and zse_verified
+                )
+            ]
+            if blocking_reported:
+                raise ValueError(
+                    f"cannot archive batch with already reported items before acceptance: {blocking_reported}"
+                )
+            checked_reqs: set[str] = set()
+            for slot in (batch.get("items") or {}).values():
+                req_id = slot.get("request")
+                if slot.get("status") == "started" and not req_id:
+                    raise ValueError("started batch slot missing request id; cannot archive safely")
+                if not req_id or req_id in checked_reqs:
+                    continue
+                checked_reqs.add(req_id)
+                rk_row = by_rk.get(req_id)
+                is_rh = _is_reconciled_harvest_rk(req_id)
+                if is_rh:
+                    reconciled_harvest_rks.append(req_id)
+                if slot.get("status") == "started" and not isinstance(rk_row, dict):
+                    raise ValueError(
+                        f"Bridge record missing for started execution request {req_id}; cannot verify zero side effect"
+                    )
+                if (rk_row or {}).get("status") == "reconcile_needed" and not zse_verified:
+                    raise ValueError(f"cannot archive unreconciled execution request {req_id} without zero_side_effect_verified=true")
+                slot_gpu = float((slot.get("contract") or {}).get("budget", {}).get("gpu_hours") or 0)
+                controller.bridge.ensure_gpu_available(
+                    topic,
+                    req_id,
+                    required=(slot_gpu > 0 or is_rh),
+                    allow_verified_zero_cost_cancelled=zse_verified,
+                    allow_verified_reconciled_harvest=is_rh,
+                )
+
+        if approval.get("clear_protocol_amendment") is True:
+            amendment = None
+        elif "protocol_amendment" in approval and approval.get("protocol_amendment") is not None:
+            amendment = approval.get("protocol_amendment")
+            if not (text(amendment) or (isinstance(amendment, dict) and bool(amendment))):
+                raise ValueError("protocol_amendment must be a non-empty string or object when provided")
+        else:
+            amendment = state.get("active_protocol_amendment")
+
+        # Transactional preparation on a deep copy BEFORE moving/removing any original files (P0-2)
+        next_state = copy.deepcopy(state)
+        reopens = list(next_state.get("local_reopens") or [])
+        reopen_idx = len(reopens) + 1
+        archive_dir = area / "reopens" / f"r{reopen_idx:02d}_{old_handoff_sha[:8]}"
+
+        if prior_plan_id and prior_plan_id in next_state["requests"]:
+            next_state["requests"][prior_plan_id]["reopened_replaced"] = reopen_idx
+        if prior_accept_id and prior_accept_id in next_state["requests"]:
+            next_state["requests"][prior_accept_id]["reopened_replaced"] = reopen_idx
+        next_state["pending_plan"] = None
+        next_state["pending_acceptance"] = None
+        next_state.pop("planning_terminal", None)
+        if batch is not None:
+            archived_batches = list(next_state.get("reopened_batches") or [])
+            batch_rec = {
+                "reopen_index": reopen_idx,
+                "after_history_len": len(next_state.get("history") or []),
+                "batch": copy.deepcopy(batch),
+                "record": record,
+            }
+            if reconciled_harvest_rks:
+                already_booked = set(next_state.get("reconciled_harvest_rks") or [])
+                booked_tids = set(next_state.get("reconciled_harvest_tids") or [])
+                spent = next_state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
+                booked_details: dict[str, dict] = {}
+                for rh_rk in reconciled_harvest_rks:
+                    rk_row = by_rk.get(rh_rk) or {}
+                    rh_meta = rk_row.get("reconciled_harvest") or {}
+                    tids = [str(tid) for tid in (rh_meta.get("task_ids") or []) if str(tid)]
+                    overlap = sorted(set(tids) & booked_tids)
+                    if rh_rk not in already_booked and overlap:
+                        raise ValueError(f"reconciled harvest task_ids already booked by another request: {overlap}")
+                    add_gpu = float(rk_row.get("actual_gpuh") or 0.0)
+                    add_cpu = float(rh_meta.get("cpu_seconds") or 0.0)
+                    if rh_rk not in already_booked:
+                        spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + add_gpu, 6)
+                        spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
+                        already_booked.add(rh_rk)
+                        booked_tids.update(tids)
+                    booked_details[rh_rk] = {
+                        "actual_gpuh": add_gpu,
+                        "cpu_seconds": add_cpu,
+                        "task_ids": tids,
+                        "harvest_status": rh_meta.get("harvest_status"),
+                    }
+                next_state["reconciled_harvest_rks"] = sorted(already_booked)
+                next_state["reconciled_harvest_tids"] = sorted(booked_tids)
+                batch_rec["reconciled_actual_costs"] = booked_details
+            archived_batches.append(batch_rec)
+            next_state["reopened_batches"] = archived_batches
+            next_state["batch"] = None
+
+        authority = {
+            "schema_version": 1, "topic": topic, "direction": pack["direction"],
+            "direction_session": session, "generation": next_state["generation"],
+            "registration": pointer(controller.repository, registration),
+            "authorization": pack["authorization"], "due": due, "research": research,
+            "reopen_index": reopen_idx,
+            "previous_handoff_sha256": old_handoff_sha,
+            "previous_result_sha256": result_sha,
+            "reopen_approval": record,
+        }
+        if extra_evidence:
+            authority["extra_evidence"] = list(extra_evidence)
+        if amendment is not None:
+            authority["protocol_amendment"] = amendment
+            next_state["active_protocol_amendment"] = amendment
+        else:
+            next_state.pop("active_protocol_amendment", None)
+
+        raw = encoded(authority)
+        new_sha = digest(raw)
+        next_state["local_handoff"] = new_sha
+        reopens.append({
+            "index": reopen_idx, "at": timestamp(),
+            "previous_handoff_sha256": old_handoff_sha,
+            "previous_result_sha256": result_sha,
+            "new_handoff_sha256": new_sha,
+            "approval": record,
+            "archive_dir": archive_dir.relative_to(controller.repository).as_posix(),
+        })
+        next_state["local_reopens"] = reopens
+
+        local = type(controller)(controller.root, repository=controller.repository, bridge=controller.bridge,
+                                 ledger=controller.ledger, local=True)
+        override_c = {"override_analyze_cap": True} if approval.get("override_analyze_cap", True) else None
+        # Pre-compute archived zero-side-effect execution keys and preflight Bridge zero-cost eligibility BEFORE commit.
+        # NEVER zero-reconcile any request already settled via host harvest actual-cost reconciliation.
+        archived_zero_rks = []
+        required_known_zero_rks = []
+        rh_set = set(reconciled_harvest_rks)
+        if batch is not None and zse_verified:
+            for slot in (batch.get("items") or {}).values():
+                rid = slot.get("request")
+                if not rid or rid in rh_set:
+                    continue
+                is_zero_slot = (
+                    slot.get("status") in {"requested", "started"}
+                    or (
+                        slot.get("status") == "reported"
+                        and slot.get("outcome") in {"infrastructure", "not_run"}
+                        and slot.get("cost", {}).get("gpu_hours") == 0
+                    )
+                )
+                if is_zero_slot and rid not in archived_zero_rks:
+                    archived_zero_rks.append(rid)
+                if slot.get("status") == "started" and rid not in required_known_zero_rks:
+                    required_known_zero_rks.append(rid)
+            if archived_zero_rks and hasattr(controller.bridge.host, "precheck_zero_cost_archived_requests"):
+                controller.bridge.host.precheck_zero_cost_archived_requests(
+                    archived_zero_rks, allow_unknown_without_reply=True,
+                    require_known_rks=required_known_zero_rks,
+                )
+
+        # Validate and build the next plan BEFORE mutating/moving any prior files.
+        local.prepare_plan(
+            area, next_state, topic, research, due,
+            extra_evidence=extra_evidence,
+            override_contract=override_c,
+            protocol_amendment=amendment,
+        )
+
+        # Durable transactional commit journal: survive crash between state.json, archive, RESULT removal, HANDOFF swap, and host reconciliation.
+        next_raw = encoded(next_state)
+        delivery = area / "codex_result_delivery.json"
+        tx_payload = {
+            "schema_version": 2,
+            "topic": topic,
+            "reopen_index": reopen_idx,
+            "archive_dir": archive_dir.relative_to(controller.repository).as_posix(),
+            "new_handoff_sha256": new_sha,
+            "new_handoff_b64": base64.b64encode(raw).decode("ascii"),
+            "previous_state_sha256": digest((area / "state.json").read_bytes()),
+            "next_state_sha256": digest(next_raw),
+            "next_state_b64": base64.b64encode(next_raw).decode("ascii"),
+            "previous_delivery_sha256": digest(delivery.read_bytes()) if delivery.is_file() else None,
+            "archived_zero_rks": archived_zero_rks,
+            "required_known_zero_rks": required_known_zero_rks,
+            "allow_unknown_without_reply": True,
+            "zero_reason": f"zero-cost archived via {topic} reopen r{reopen_idx:02d} (zero_side_effect_verified=true)",
+        }
+        atomic(area / REOPEN_TX, encoded(tx_payload))
+        atomic(area / "state.json", next_raw)
+        state.clear()
+        state.update(next_state)
+        _finalize_reopen_tx(controller, area)
+        return {
+            "topic": topic, "reopen_index": reopen_idx,
+            "handoff": pointer(controller.repository, area / HANDOFF),
+            "request": state["pending_plan"], "due": due,
+            "archived_to": archive_dir.relative_to(controller.repository).as_posix(),
+        }
+
+
+def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=False):
+    """Single-step monitor recovery for pure engineering-review blocks without waking direction or mutating protocol."""
+    if utc_stamp(due) <= datetime.now(timezone.utc):
+        raise ValueError("ops-recover deadline has expired")
+    if not text(reason):
+        raise ValueError("ops-recover requires a non-empty operational recovery reason")
+    with controller.transaction(topic, shared=True) as (area, state):
+        if (area / REOPEN_TX).exists():
+            raise OriginUnavailable("the original reopen transaction must be recovered before ops-recover")
+        pack = state["pack"]
+        queue = controller.bridge.state_path.parent
+        active, _ = controller.bridge.lane(pack["direction"])
+        dir_env_sess = (os.environ.get("AUTO_RESEARCH_DIRECTION_SESSION") or "").strip()
+        ag_env_cid = (os.environ.get("ANTIGRAVITY_CONVERSATION_ID") or "").strip()
+        mon_file = queue / "repo_manager_id.txt"
+        mon_cid = mon_file.read_text(encoding="utf-8").strip() if mon_file.is_file() else ""
+        if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+            raise ValueError("ops-recover requires AUTO_RESEARCH_MODE=explore")
+        if not mon_cid:
+            raise ValueError("ops-recover requires a deployed repo_manager_id.txt")
+        present_sessions = [s for s in (dir_env_sess, ag_env_cid) if s]
+        if not present_sessions:
+            raise ValueError("ops-recover requires a bound monitor session ID")
+        if dir_env_sess and ag_env_cid and dir_env_sess != ag_env_cid:
+            raise ValueError("ops-recover conflicting session environment variables")
+        forbidden_identities = {
+            active, controller.direction_session(state), pack["owner"], state["executor"], state["hub"],
+        }
+        for sess in present_sessions:
+            if sess in forbidden_identities:
+                raise ValueError("ops-recover cannot be invoked by the bound direction session or executor")
+            if sess != mon_cid:
+                raise ValueError("ops-recover session does not match repo_manager_id.txt")
+
+        controller.check_pack(pack, topic)
+        controller.check_direction(state)
+        if stopped(area, topic):
+            raise ValueError("stopped topic cannot run ops-recover")
+        if controller.strategy(topic)["triggers"]:
+            raise ValueError("ops-recover cannot bypass active strategic red-light triggers")
+        if state.get("planning_terminal"):
+            raise ValueError("ops-recover cannot reopen a scientific planning_terminal review")
+
+        old_handoff_sha = state.get("local_handoff")
+        handoff_path = area / HANDOFF
+        result_path = area / RESULT
+        if not old_handoff_sha or not handoff_path.is_file() or not result_path.is_file():
+            raise ValueError("ops-recover requires a closed local handoff with codex_result.json")
+        if handoff_path.resolve() != handoff_path or result_path.resolve() != result_path:
+            raise ValueError("redirected local handoff or result file")
+        old_handoff_raw = handoff_path.read_bytes()
+        if digest(old_handoff_raw) != old_handoff_sha:
+            raise ValueError("original local handoff changed")
+        old_handoff = read_object(old_handoff_raw)
+        result_raw = result_path.read_bytes()
+        result_obj = read_object(result_raw)
+        result_sha = digest(result_raw)
+        if result_obj.get("outcome") != "review":
+            raise ValueError(f"ops-recover only allows outcome='review' (got {result_obj.get('outcome')!r})")
+
+        prior_plan_id = state.get("pending_plan")
+        prior_accept_id = state.get("pending_acceptance")
+        batch = state.get("batch")
+        if (result_obj.get("topic") != topic
+                or result_obj.get("handoff_sha256") != old_handoff_sha
+                or result_obj.get("pending_plan") != prior_plan_id
+                or result_obj.get("pending_acceptance") != prior_accept_id
+                or result_obj.get("batch") != batch
+                or not text(result_obj.get("finished_at"))):
+            raise ValueError("codex_result.json does not match the current closed local handoff and pending state")
+
+        bstate = controller.bridge.state(required=bool(state["requests"]))
+        by_rk = bstate.get("by_request_key") or {}
+        jobs_map = bstate.get("jobs") or {}
+
+        def _is_reconciled_harvest_rk(rk_id: str) -> bool:
+            row = by_rk.get(rk_id)
+            if not isinstance(row, dict) or row.get("status") != "done":
+                return False
+            mid = row.get("primary_mail")
+            job = jobs_map.get(mid) if isinstance(mid, str) else None
+            if not isinstance(job, dict) or job.get("status") != "done":
+                return False
+            actual = row.get("actual_gpuh")
+            rh = row.get("reconciled_harvest")
+            if not (isinstance(actual, (int, float)) and not isinstance(actual, bool)
+                    and math.isfinite(float(actual)) and float(actual) > 0):
+                return False
+            if not isinstance(rh, dict):
+                return False
+            cpu = rh.get("cpu_seconds", 0.0)
+            if not (isinstance(cpu, (int, float)) and not isinstance(cpu, bool)
+                    and math.isfinite(float(cpu)) and float(cpu) >= 0):
+                return False
+            return (
+                rh.get("request") == rk_id
+                and rh.get("harvest_status") in {"infrastructure", "not_run", "failed", "stop_frozen"}
+                and bool(rh.get("task_ids"))
+            )
+
+        def _is_bound_eng_rk(rk_id: str, *, expected_attempt: str | None = None) -> bool:
+            rec = state["requests"].get(rk_id)
+            row = by_rk.get(rk_id)
+            if not isinstance(rec, dict) or not isinstance(row, dict):
+                return False
+            contract = rec.get("contract") or {}
+            att = row.get("attempt_id")
+            if (not isinstance(att, str) or not re.fullmatch(r"a[1-9]\d*_[a-f0-9]{8}", att)
+                    or (expected_attempt is not None and att != expected_attempt)):
+                return False
+            if (row.get("topic") != topic
+                    or row.get("local_handoff") != old_handoff_sha
+                    or row.get("evidence_digest") != contract.get("evidence_digest")):
+                return False
+            mid = row.get("primary_mail")
+            job = jobs_map.get(mid) if isinstance(mid, str) else None
+            if (mid != "local-" + rk_id or not isinstance(job, dict)
+                    or job.get("attempt_id") != att
+                    or job.get("local_handoff") != old_handoff_sha
+                    or job.get("contract") != contract):
+                return False
+            if row.get("status") == "reconcile_needed" and job.get("status") == "reconcile_needed":
+                return True
+            return _is_reconciled_harvest_rk(rk_id) and job.get("status") == "done"
+
+        review_kind = result_obj.get("review_kind")
+        if review_kind == REVIEW_KIND_SCIENTIFIC:
+            raise ValueError("ops-recover cannot reopen review_kind='scientific'; route to direction for scientific review")
+
+        # Always require concrete, generation-bound evidence of an active reconcile_needed/harvest request.
+        pending_pairs: list[tuple[str, str | None]] = [(rk, None) for rk in (prior_plan_id, prior_accept_id) if rk]
+        if batch:
+            for slot in (batch.get("items") or {}).values():
+                if slot.get("status") == "started" and not slot.get("request"):
+                    raise ValueError("started batch slot missing request id; cannot run ops-recover")
+                if slot.get("request") and slot.get("status") in {"requested", "started"}:
+                    pending_pairs.append((slot["request"], slot.get("attempt") if slot.get("status") == "started" else None))
+        has_eng_rk = any(_is_bound_eng_rk(rk, expected_attempt=att) for rk, att in pending_pairs)
+        if not has_eng_rk:
+            raise ValueError("ops-recover requires an active generation-bound reconcile_needed or harvest-reconciled engineering request")
+
+        registration = area / "registration.json"
+        if registration.read_bytes() != encoded(pack):
+            raise ValueError("original registration changed")
+
+        running_rks = [
+            rk for rk, row in by_rk.items()
+            if row.get("topic") == topic and row.get("status") == "running"
+        ]
+        if running_rks:
+            raise ValueError(f"cannot ops-recover while Bridge requests are still running: {running_rks}")
+
+        # Case A: readonly pending_acceptance failed on an already-reported batch (may hold completed scientific data!).
+        # Preserve the batch intact and re-arm acceptance directly instead of discarding reported work.
+        accept_only_recovery = (
+            prior_accept_id is not None
+            and batch is not None
+            and not any(slot.get("status") in {"requested", "started"} for slot in (batch.get("items") or {}).values())
+            and _is_bound_eng_rk(prior_accept_id)
+            and (by_rk.get(prior_accept_id) or {}).get("status") == "reconcile_needed"
+        )
+
+        zse_verified = bool(zero_side_effect_verified)
+        reconciled_harvest_rks: list[str] = []
+        if batch is not None and not accept_only_recovery:
+            if any(slot.get("outcome") == "completed" for slot in (batch.get("items") or {}).values()):
+                raise ValueError("ops-recover cannot archive a batch with completed scientific items")
+            active_execs = [
+                k for k, slot in (batch.get("items") or {}).items()
+                if slot.get("status") in {"requested", "started"}
+                and not (slot.get("request") and _is_reconciled_harvest_rk(slot.get("request")))
+            ]
+            if active_execs and not zse_verified:
+                raise ValueError(
+                    "ops-recover with requested/started batch items requires --zero-side-effect-verified "
+                    "or host harvest-reconciled actual-cost settlement"
+                )
+            blocking_reported = [
+                k for k, slot in (batch.get("items") or {}).items()
+                if slot.get("status") == "reported"
+                and not (
+                    slot.get("outcome") in {"infrastructure", "not_run"}
+                    and slot.get("cost", {}).get("gpu_hours") == 0
+                    and zse_verified
+                )
+            ]
+            if blocking_reported:
+                raise ValueError(
+                    f"cannot archive batch with already reported items before acceptance: {blocking_reported}"
+                )
+            checked_reqs: set[str] = set()
+            for slot in (batch.get("items") or {}).values():
+                req_id = slot.get("request")
+                if slot.get("status") == "started" and not req_id:
+                    raise ValueError("started batch slot missing request id; cannot run ops-recover")
+                if not req_id or req_id in checked_reqs:
+                    continue
+                checked_reqs.add(req_id)
+                rk_row = by_rk.get(req_id)
+                is_rh = _is_reconciled_harvest_rk(req_id)
+                if is_rh:
+                    reconciled_harvest_rks.append(req_id)
+                if slot.get("status") == "started":
+                    if not isinstance(rk_row, dict):
+                        raise ValueError(
+                            f"Bridge record missing for started execution request {req_id}; cannot verify zero side effect"
+                        )
+                    if not _is_bound_eng_rk(req_id, expected_attempt=slot.get("attempt")):
+                        raise ValueError(
+                            f"started execution request {req_id} failed generation/attempt binding check"
+                        )
+                if (rk_row or {}).get("status") == "reconcile_needed" and not zse_verified:
+                    raise ValueError(f"cannot archive unreconciled execution request {req_id} without --zero-side-effect-verified")
+                slot_gpu = float((slot.get("contract") or {}).get("budget", {}).get("gpu_hours") or 0)
+                controller.bridge.ensure_gpu_available(
+                    topic,
+                    req_id,
+                    required=(slot_gpu > 0 or is_rh),
+                    allow_verified_zero_cost_cancelled=zse_verified,
+                    allow_verified_reconciled_harvest=is_rh,
+                )
+
+        # Enforce the unified engineering circuit-breaker on ALL batch-archiving ops_recover paths (paid AND 0-GPU).
+        if batch is not None and not accept_only_recovery:
+            batch_rh_gpuh = sum(float((by_rk.get(rk) or {}).get("actual_gpuh") or 0.0) for rk in reconciled_harvest_rks)
+            if batch_rh_gpuh > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
+                raise ValueError(
+                    f"ops-recover harvest batch cost ({batch_rh_gpuh:.4f} GPUh) exceeds single-batch circuit-breaker "
+                    f"({MAX_ENG_SINGLE_GPUH} GPUh); escalate to scientific review"
+                )
+            streak_batches, streak_gpuh = _trailing_engineering_streak(state)
+            if (streak_batches + 1) >= MAX_CONSECUTIVE_ENG_RETRIES or (streak_gpuh + batch_rh_gpuh) >= MAX_ENG_STREAK_GPUH - _GPUH_EPS:
+                raise ValueError(
+                    f"ops-recover would exceed engineering circuit-breaker "
+                    f"(batches={streak_batches + 1}/{MAX_CONSECUTIVE_ENG_RETRIES}, "
+                    f"streak_gpuh={streak_gpuh + batch_rh_gpuh:.4f}/{MAX_ENG_STREAK_GPUH}); escalate to scientific review"
+                )
+
+        # Strictly inherit frozen scientific inputs from the prior handoff without modification.
+        research = copy.deepcopy(old_handoff["research"])
+        extra_evidence = list(old_handoff.get("extra_evidence") or []) or None
+        amendment = state.get("active_protocol_amendment")
+        if amendment is None:
+            amendment = old_handoff.get("protocol_amendment")
+
+        next_state = copy.deepcopy(state)
+        reopens = list(next_state.get("local_reopens") or [])
+        reopen_idx = len(reopens) + 1
+        archive_dir = area / "reopens" / f"r{reopen_idx:02d}_{old_handoff_sha[:8]}"
+        # Deterministic audit object inside authority (no wall-clock timestamp) so retry after pre-tx crash is byte-identical.
+        ops_audit_det = {
+            "ops_recovery": True,
+            "issued_by": "monitor",
+            "mode": "accept_only" if accept_only_recovery else "replan",
+            "reason": str(reason).strip(),
+            "result_sha256": result_sha,
+            "result_finished_at": result_obj["finished_at"],
+            "zero_side_effect_verified": zse_verified,
+        }
+        ops_audit_log = dict(ops_audit_det, at=timestamp())
+
+        if prior_plan_id and prior_plan_id in next_state["requests"]:
+            next_state["requests"][prior_plan_id]["reopened_replaced"] = reopen_idx
+        if prior_accept_id and prior_accept_id in next_state["requests"]:
+            next_state["requests"][prior_accept_id]["reopened_replaced"] = reopen_idx
+        next_state["pending_plan"] = None
+        next_state["pending_acceptance"] = None
+        if batch is not None and not accept_only_recovery:
+            archived_batches = list(next_state.get("reopened_batches") or [])
+            batch_rec = {
+                "reopen_index": reopen_idx,
+                "after_history_len": len(next_state.get("history") or []),
+                "batch": copy.deepcopy(batch),
+                "ops_recovery": ops_audit_log,
+            }
+            if reconciled_harvest_rks:
+                already_booked = set(next_state.get("reconciled_harvest_rks") or [])
+                booked_tids = set(next_state.get("reconciled_harvest_tids") or [])
+                spent = next_state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
+                booked_details: dict[str, dict] = {}
+                for rh_rk in reconciled_harvest_rks:
+                    rk_row = by_rk.get(rh_rk) or {}
+                    rh_meta = rk_row.get("reconciled_harvest") or {}
+                    tids = [str(tid) for tid in (rh_meta.get("task_ids") or []) if str(tid)]
+                    overlap = sorted(set(tids) & booked_tids)
+                    if rh_rk not in already_booked and overlap:
+                        raise ValueError(f"reconciled harvest task_ids already booked by another request: {overlap}")
+                    add_gpu = float(rk_row.get("actual_gpuh") or 0.0)
+                    add_cpu = float(rh_meta.get("cpu_seconds") or 0.0)
+                    if rh_rk not in already_booked:
+                        spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + add_gpu, 6)
+                        spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
+                        already_booked.add(rh_rk)
+                        booked_tids.update(tids)
+                    booked_details[rh_rk] = {
+                        "actual_gpuh": add_gpu,
+                        "cpu_seconds": add_cpu,
+                        "task_ids": tids,
+                        "harvest_status": rh_meta.get("harvest_status"),
+                    }
+                next_state["reconciled_harvest_rks"] = sorted(already_booked)
+                next_state["reconciled_harvest_tids"] = sorted(booked_tids)
+                batch_rec["reconciled_actual_costs"] = booked_details
+            archived_batches.append(batch_rec)
+            next_state["reopened_batches"] = archived_batches
+            next_state["batch"] = None
+
+        authority = {
+            "schema_version": 1, "topic": topic, "direction": pack["direction"],
+            "direction_session": controller.direction_session(state), "generation": next_state["generation"],
+            "registration": pointer(controller.repository, registration),
+            "authorization": pack["authorization"], "due": due, "research": research,
+            "reopen_index": reopen_idx,
+            "previous_handoff_sha256": old_handoff_sha,
+            "previous_result_sha256": result_sha,
+            "ops_recovery": ops_audit_det,
+        }
+        if extra_evidence:
+            authority["extra_evidence"] = list(extra_evidence)
+        if amendment is not None:
+            authority["protocol_amendment"] = amendment
+            next_state["active_protocol_amendment"] = amendment
+
+        raw = encoded(authority)
+        new_sha = digest(raw)
+        next_state["local_handoff"] = new_sha
+        reopens.append({
+            "index": reopen_idx, "at": ops_audit_log["at"],
+            "previous_handoff_sha256": old_handoff_sha,
+            "previous_result_sha256": result_sha,
+            "new_handoff_sha256": new_sha,
+            "ops_recovery": ops_audit_log,
+            "archive_dir": archive_dir.relative_to(controller.repository).as_posix(),
+        })
+        next_state["local_reopens"] = reopens
+
+        local = type(controller)(controller.root, repository=controller.repository, bridge=controller.bridge,
+                                 ledger=controller.ledger, local=True)
+        archived_zero_rks = []
+        required_known_zero_rks = []
+        rh_set = set(reconciled_harvest_rks)
+        if batch is not None and not accept_only_recovery and zse_verified:
+            for slot in (batch.get("items") or {}).values():
+                rid = slot.get("request")
+                if not rid or rid in rh_set:
+                    continue
+                is_zero_slot = (
+                    slot.get("status") in {"requested", "started"}
+                    or (
+                        slot.get("status") == "reported"
+                        and slot.get("outcome") in {"infrastructure", "not_run"}
+                        and slot.get("cost", {}).get("gpu_hours") == 0
+                    )
+                )
+                if is_zero_slot and rid not in archived_zero_rks:
+                    archived_zero_rks.append(rid)
+                if slot.get("status") == "started" and rid not in required_known_zero_rks:
+                    required_known_zero_rks.append(rid)
+            if archived_zero_rks and hasattr(controller.bridge.host, "precheck_zero_cost_archived_requests"):
+                controller.bridge.host.precheck_zero_cost_archived_requests(
+                    archived_zero_rks, allow_unknown_without_reply=True,
+                    require_known_rks=required_known_zero_rks,
+                )
+
+        if accept_only_recovery:
+            local.prepare_acceptance(area, next_state, due)
+            armed_req = next_state["pending_acceptance"]
+        else:
+            local.prepare_plan(
+                area, next_state, topic, research, due,
+                extra_evidence=extra_evidence,
+                override_contract={"override_analyze_cap": True},
+                protocol_amendment=amendment,
+            )
+            armed_req = next_state["pending_plan"]
+
+        next_raw = encoded(next_state)
+        delivery = area / "codex_result_delivery.json"
+        tx_payload = {
+            "schema_version": 2,
+            "topic": topic,
+            "reopen_index": reopen_idx,
+            "archive_dir": archive_dir.relative_to(controller.repository).as_posix(),
+            "new_handoff_sha256": new_sha,
+            "new_handoff_b64": base64.b64encode(raw).decode("ascii"),
+            "previous_state_sha256": digest((area / "state.json").read_bytes()),
+            "next_state_sha256": digest(next_raw),
+            "next_state_b64": base64.b64encode(next_raw).decode("ascii"),
+            "previous_delivery_sha256": digest(delivery.read_bytes()) if delivery.is_file() else None,
+            "archived_zero_rks": archived_zero_rks,
+            "required_known_zero_rks": required_known_zero_rks,
+            "allow_unknown_without_reply": True,
+            "zero_reason": f"zero-cost archived via {topic} ops-recover r{reopen_idx:02d} (monitor verified)",
+        }
+        atomic(area / REOPEN_TX, encoded(tx_payload))
+        atomic(area / "state.json", next_raw)
+        state.clear()
+        state.update(next_state)
+        _finalize_reopen_tx(controller, area)
+        return {
+            "topic": topic, "reopen_index": reopen_idx, "ops_recovery": True,
+            "mode": ops_audit_det["mode"],
+            "handoff": pointer(controller.repository, area / HANDOFF),
+            "request": armed_req, "due": due,
+            "archived_to": archive_dir.relative_to(controller.repository).as_posix(),
+        }
+
+
+def read_state(area):
+    path = area / "state.json"
+    if path.resolve() != path:
+        raise ValueError("redirected topic state")
+    return read_object(path.read_bytes())
+
+
+def validate_binding(controller, area, state, *, require_live_direction=True):
+    handoff_path = area / HANDOFF
+    if handoff_path.resolve() != handoff_path or (area / RESULT).exists():
+        raise ValueError("local handoff is closed or redirected")
+    raw = handoff_path.read_bytes()
+    handoff = read_object(raw)
+    pack = state["pack"]
+    if (not state.get("local_handoff") or digest(raw) != state["local_handoff"]
+            or handoff["topic"] != pack["topic"] or handoff["direction"] != pack["direction"]
+            or handoff["direction_session"] not in {controller.direction_session(state),
+                                                     *(entry["from"] for entry in state["handoffs"])}
+            or handoff["authorization"] != pack["authorization"]
+            or evidence(controller.repository, handoff["registration"], [area]) != encoded(pack)):
+        raise ValueError("local handoff does not match the frozen registration and origin")
+    if require_live_direction:
+        try:
+            controller.check_direction(state)
+        except (OSError, ValueError) as exc:
+            raise OriginUnavailable(f"Waiting for confirmed direction rebind: {exc}") from exc
+    return handoff
+
+
+def publish_result(controller, area, state, outcome, reason, *, review_kind=None):
+    accepted = state.get("accepted")
+    record = {"schema_version": 1, "topic": state["pack"]["topic"], "outcome": outcome, "reason": reason,
+              "handoff_sha256": state["local_handoff"], "direction": state["pack"]["direction"],
+              "direction_session": controller.direction_session(state), "finished_at": timestamp(),
+              "spent": state["spent"], "accepted": accepted["acceptance"] if accepted else None,
+              "closeout": accepted["closeout"] if accepted else None,
+              "pending_plan": state["pending_plan"], "pending_acceptance": state["pending_acceptance"],
+              "batch": state["batch"], "history": [entry["acceptance"] for entry in state["history"]]}
+    if outcome == "review":
+        record["review_kind"] = review_kind or REVIEW_KIND_SCIENTIFIC
+    if state.get("planning_terminal"):
+        record["planning_terminal"] = state["planning_terminal"]
+    immutable(area / RESULT, encoded(record))
+
+
+def deliver(controller, area):
+    """Publish one terminal notice: engineering reviews go to monitor (bypassing direction lock); others to direction."""
+    receipt = area / "codex_result_delivery.json"
+    if receipt.exists():
+        return
+    queue = controller.bridge.state_path.parent
+    record = read_object((area / RESULT).read_bytes())
+    mail = controller.bridge.host.ar_mail
+    is_eng_review = (record.get("outcome") == "review" and record.get("review_kind") == REVIEW_KIND_ENGINEERING)
+    if is_eng_review:
+        to = mail.check_address("monitor", queue)
+        subject = f"[GPT工程运维] {record['topic']} engineering-review"
+        session_tag = "monitor"
+    else:
+        active, _ = controller.bridge.lane(record["direction"])
+        state = read_state(area)
+        if active != controller.direction_session(state):
+            raise OriginUnavailable("Terminal result awaits confirmed direction rebind")
+        to = mail.check_address(record["direction"], queue)
+        subject = f"[GPT自主实验] {record['topic']} {record['outcome']}"
+        session_tag = active
+    msg = mail.make_message("gpt", to, subject, record["reason"][:2500], [str(area / RESULT)])
+    stamp = utc_stamp(record["finished_at"]).strftime("%Y%m%dT%H%M%SZ")
+    mid = stamp + "-" + record["handoff_sha256"][:8]
+    msg["id"], msg["sent_at"] = mid, record["finished_at"]
+    box = mail._box(to, queue)
+    with mail._box_lock(box):
+        for status in ("new", "done"):
+            path = box / status / f"{mid}.json"
+            if path.is_file():
+                found = read_object(path.read_bytes())
+                if not all(found.get(key) == value for key, value in msg.items()):
+                    raise ValueError("terminal notice conflicts with the original mailbox receipt")
+                break
+        else:
+            mail._write_new(box / "new" / f"{mid}.json", msg)
+    immutable(receipt, encoded({"id": mid, "to": to, "session": session_tag}))
+
+
+def validate_request(controller, area, state, rec, *, recovery=False):
+    authority = validate_binding(controller, area, state)
+    topic, role, rid = rec["topic"], rec["role"], rec["id"]
+    if rec.get("local_handoff") != state["local_handoff"] or rec.get("mail"):
+        raise ValueError("request was not armed by this local handoff")
+    if stopped(area, topic) and role != "accept":
+        raise ValueError("topic stopped before dispatch")
+    path = controller.repository / rec["request"]
+    if path.resolve() != path or digest(path.read_bytes()) != rec["request_sha256"]:
+        raise ValueError("local request or original evidence has changed")
+    if controller.bridge.inspect(path, authority["direction"], local=True) != rec["contract"]:
+        raise ValueError("Bridge contract changed before local dispatch")
+    if role == "execution":
+        batch = state["batch"]
+        selected = [] if batch is None else [item for item, slot in batch["items"].items()
+                                             if slot.get("request") == rid and (
+                                                 slot["status"] == "requested"
+                                                 or recovery and slot["status"] == "started")]
+        if len(selected) != 1:
+            raise ValueError("no signed current local execution request")
+        controller.active_item(area, state, selected[0])
+        if rec["contract"]["allow_gpu"] and not recovery:
+            controller.bridge.ensure_gpu_available(topic, rid)
+    elif state["pending_plan" if role == "plan" else "pending_acceptance"] != rid:
+        raise ValueError("request is outside the current local batch")
+    return path
+
+
+def _original_start_token(attempt_dir, marker, log):
+    token_path = attempt_dir / "start-token.json"
+    if token_path.resolve() != token_path:
+        raise ValueError("original start-token file is redirected")
+    if token_path.is_file():
+        item = read_object(token_path.read_bytes())
+        if (item.get("request"), item.get("attempt")) != (marker["request"], marker["attempt"]):
+            raise ValueError("original start-token file has a conflicting identity")
+        token = item.get("token")
+        if text(token) and digest(token.encode()) == marker["token_sha256"]:
+            return token
+        raise ValueError("original start-token file does not match the start marker")
+    if log.resolve() == log and log.is_file():
+        matching = False
+        with log.open("r", encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                if line.startswith("=== "):
+                    matching = f" ({marker['attempt']}) profile=" in line
+                elif matching and line.startswith("{") and '"item.completed"' in line:
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    item = event.get("item", {})
+                    if (not isinstance(item, dict) or item.get("type") != "command_execution"
+                            or not re.search(r"\bgeneral\.py\b[^\r\n]*\bstart\b", str(item.get("command", "")), re.I)):
+                        continue
+                    for output in str(item.get("aggregated_output", "")).splitlines():
+                        if not output.lstrip().startswith("{"):
+                            continue
+                        try:
+                            result = json.loads(output)
+                        except ValueError:
+                            continue
+                        if not isinstance(result, dict):
+                            continue
+                        if result.get("ok") is True and isinstance(result.get("result"), dict):
+                            result = result["result"]
+                        token = result.get("token")
+                        if ((result.get("topic"), result.get("item"), result.get("attempt"))
+                                == (marker["topic"], marker["item"], marker["attempt"])
+                                and text(token) and digest(token.encode()) == marker["token_sha256"]):
+                            return token
+    raise ValueError("original start token is unavailable")
+
+
+def validate_recovery(controller, area, state, rec, job, *, receipt_only=False):
+    """Bind recovery to the original local request; never claim a replacement."""
+    if (area / REOPEN_TX).exists():
+        raise OriginUnavailable("local handoff has an unfinished reopen transaction")
+    authority = validate_binding(controller, area, state)
+    rid, attempt, role = rec["id"], job["attempt_id"], rec["role"]
+    topic = state["pack"]["topic"]
+    path = controller.repository / rec["request"]
+    if (job.get("sender") != "codex-local" or job.get("request") != str(path)
+            or rec.get("local_handoff") != job.get("local_handoff") or rec.get("mail")
+            or job.get("contract") != rec["contract"] or rec["contract"].get("topic") != topic
+            or not re.fullmatch(r"a[1-9]\d*_[a-f0-9]{8}", attempt)
+            or path.resolve() != path or digest(path.read_bytes()) != rec["request_sha256"]):
+        raise ValueError("recovery does not match the original local request")
+    attempt_dir = path.parent / "attempts" / attempt
+    if attempt_dir.resolve() != attempt_dir:
+        raise ValueError("redirected original attempt directory")
+    batch = state["batch"]
+    selected = [] if batch is None else [(item, slot) for item, slot in batch["items"].items()
+                                         if slot.get("request") == rid and slot["status"] in {"requested", "started"}]
+    if role == "execution" and len(selected) != 1:
+        raise ValueError("original execution is no longer the current signed item")
+    if role in {"plan", "accept"} and state[
+            "pending_plan" if role == "plan" else "pending_acceptance"] != rid:
+        raise ValueError("original read-only request is no longer current")
+    if receipt_only:
+        if role == "execution" and (selected[0][1]["status"] != "started" or selected[0][1]["attempt"] != attempt):
+            raise ValueError("original execution receipt has no corresponding start")
+        return {"path": path, "mode": "receipt"}
+    if utc_stamp(authority["due"]) <= datetime.now(timezone.utc):
+        raise ValueError("original handoff deadline has elapsed")
+    if role != "accept":
+        strategy = controller.strategy(topic)
+        if strategy["stopped"] or strategy["triggers"]:
+            raise ValueError("original research is stopped or awaiting strategic review")
+    validate_request(controller, area, state, rec, recovery=True)
+    if role in {"plan", "accept"}:
+        return {"path": path, "mode": role}
+    if role != "execution":
+        raise ValueError("unrecognized original recovery role")
+    item, slot = selected[0]
+    if exceeds(add_costs(state["spent"], slot["contract"]["budget"]),
+               effective_budget(state, area=area, repository=controller.repository)):
+        raise ValueError("original item no longer fits the authorized cumulative budget")
+    workdir = scoped(controller.repository, slot["workdir"])
+    start_path = path.with_name("start.json")
+    if (start_path.resolve() != start_path or (path.parent / "start-denied.json").exists()):
+        raise ValueError("original start is denied or redirected")
+    queue = controller.bridge.state_path.parent
+    intent = attempt_dir / "gpu-submission.json"
+    if intent.resolve() != intent:
+        raise ValueError("redirected original GPU submission journal")
+    rows = []
+    if rec["contract"]["allow_gpu"]:
+        store = queue / "gpu_tasks.json"
+        snapshot = read_object(store.read_bytes())
+        tasks, next_id = snapshot.get("tasks"), snapshot.get("next")
+        if (not isinstance(tasks, list) or type(next_id) is not int or next_id < 1
+                or any(not isinstance(row, dict) or not re.fullmatch(r"T\d+", str(row.get("id", "")))
+                       or not 0 < int(row["id"][1:]) < next_id for row in tasks)
+                or len({row["id"] for row in tasks}) != len(tasks)):
+            raise ValueError("original GPU queue snapshot is unavailable")
+        rows = [row for row in tasks if row.get("argv_task") == rid]
+        if any(rid in str(row.get("note") or "") and row.get("argv_task") != rid for row in tasks):
+            raise ValueError("GPU queue note matches the request without its exact task identity")
+        if len(rows) > 1:
+            raise ValueError("original request has ambiguous GPU queue records")
+        if any(row.get("topic") == topic and row not in rows
+               and (row.get("status") not in {"done", "failed", "cancelled"} or row.get("reconcile_needed"))
+               for row in tasks):
+            raise ValueError("another same-topic GPU request is running or unreconciled")
+    if slot["status"] == "requested":
+        if start_path.exists() or workdir.exists() or intent.exists() or rows:
+            raise ValueError("an original start or submission is only partially committed")
+        return {"path": path, "mode": "unstarted"}
+    marker = read_object(start_path.read_bytes())
+    expected = dict(topic=topic, item=item, event=batch["event"], request=rid, attempt=attempt,
+                    token_sha256=slot["token_sha256"])
+    if slot["attempt"] != attempt or any(marker.get(key) != value for key, value in expected.items()):
+        raise ValueError("start marker and signed item do not identify this attempt")
+    token = _original_start_token(attempt_dir, marker, queue / "gpt_bridge_logs" / f"local-{rid}.log")
+    if rows:
+        row = rows[0]
+        queue_id = row.get("id")
+        binding = row.get("codex_general")
+        if (row.get("topic") != topic or row.get("lane") != "gpt"
+                or not isinstance(queue_id, str) or not re.fullmatch(r"T\d+", queue_id)
+                or sum(other.get("id") == queue_id for other in tasks) != 1
+                or binding is not None and (
+                    not isinstance(binding, dict)
+                    or (binding.get("topic"), binding.get("request"), binding.get("attempt")) !=
+                    (topic, rid, attempt))):
+            raise ValueError("GPU queue row does not bind this original attempt")
+        if intent.exists():
+            journal = read_object(intent.read_bytes())
+            if ((journal.get("topic"), journal.get("request"), journal.get("attempt")) != (topic, rid, attempt)
+                    or journal.get("id") not in (None, queue_id)
+                    or binding is not None and journal.get("payload_sha256") != binding.get("payload_sha256")):
+                raise ValueError("original GPU submission journal conflicts with its queue row")
+        if row.get("status") not in {"done", "failed", "cancelled"} or row.get("reconcile_needed"):
+            raise OriginUnavailable(f"waiting for verified terminal state of original GPU job {queue_id}")
+        from general_bridge import load_queue, reservation_path
+
+        pending = reservation_path(load_queue(queue, controller.repository), row.get("argv") or [])
+        if pending is None or not pending.is_relative_to(workdir):
+            raise OriginUnavailable("original GPU output path could not be verified")
+        if os.path.lexists(pending) or any(root.is_dir() and any(root.rglob("*.pending"))
+                                            for root in (workdir, attempt_dir)):
+            raise OriginUnavailable(f"waiting for original remote reservation of GPU job {queue_id}")
+        return {"path": path, "mode": "collect_gpu", "token": token, "gpu_id": queue_id}
+    if intent.exists():
+        if not rec["contract"]["allow_gpu"] or intent.resolve() != intent:
+            raise ValueError("unexpected or redirected GPU submission intent")
+        from general_gpu_resume import can_retry_intent
+
+        if not can_retry_intent(queue, intent):
+            raise OriginUnavailable("original GPU submission intent remains unverified")
+    if any(root.is_dir() and any(root.rglob("*.pending")) for root in (workdir, attempt_dir)):
+        raise OriginUnavailable("original execution has an unresolved reservation")
+    prep = attempt_dir / "local-prep.json"
+    if prep.resolve() != prep:
+        raise ValueError("original local preparation marker is redirected")
+    expected_prep = dict(schema_version=1, phase="local_preparation", request=rid, attempt=attempt,
+                         packet_sha256=rec["packet"]["sha256"], token_sha256=slot["token_sha256"],
+                         workdir=slot["workdir"])
+    if read_object(prep.read_bytes()) != expected_prep:
+        raise ValueError("original local preparation checkpoint could not be verified")
+    return {"path": path, "mode": "local_prep", "token": token}
+
+
+def _slot_code_signature(items):
+    """Content-only SHA-256 multiset across code artifacts (invariant to item key and filename)."""
+    sig = []
+    for k in sorted(items.keys()):
+        arts = (items[k] or {}).get("artifacts") or []
+        for a in arts:
+            if not isinstance(a, dict):
+                continue
+            p = str(a.get("path") or "")
+            sha = str(a.get("sha256") or "")
+            if Path(p).suffix.lower() in _CODE_EXTS and sha:
+                sig.append(sha)
+    return tuple(sorted(set(sig)))
+
+
+def _slot_findings_signature(items):
+    """Normalized findings signature across all items (invariant to item key and full path separators)."""
+    norm = []
+    for k in sorted(items.keys()):
+        finds = (items[k] or {}).get("findings") or []
+        for f in finds:
+            unified = str(f).replace("\\", "/").strip()
+            s = _WORK_SEG_RE.sub("gpt-work/<rk>/", unified)
+            if s:
+                norm.append(s)
+    return tuple(sorted(set(norm)))
+
+
+def _batch_unchanged_paid_repeat(prev_items, last_items):
+    """Circuit-breaker: stop if two consecutive paid engineering batches changed no script/finding."""
+    prev_gpu = sum(float((s.get("cost") or {}).get("gpu_hours") or 0.0) for s in prev_items.values())
+    last_gpu = sum(float((s.get("cost") or {}).get("gpu_hours") or 0.0) for s in last_items.values())
+    if prev_gpu <= 0.0 or last_gpu <= 0.0:
+        return False
+    prev_code = _slot_code_signature(prev_items)
+    last_code = _slot_code_signature(last_items)
+    if prev_code and last_code:
+        return prev_code == last_code
+    if not prev_code and not last_code:
+        prev_f = _slot_findings_signature(prev_items)
+        last_f = _slot_findings_signature(last_items)
+        return bool(last_f) and prev_f == last_f
+    return False
+
+
+def _trailing_engineering_streak(state):
+    """Count trailing consecutive non-completed engineering batches & GPUh across history + ops/harvest reopened batches."""
+    history = state.get("history") or []
+    last_completed_idx = -1
+    for idx, entry in enumerate(history):
+        items = entry.get("items") or {}
+        if any(slot.get("outcome") == "completed" for slot in items.values()):
+            last_completed_idx = idx
+    streak_batches = 0
+    streak_gpuh = 0.0
+    for entry in history[last_completed_idx + 1:]:
+        items = entry.get("items") or {}
+        if not items:
+            continue
+        streak_batches += 1
+        for slot in items.values():
+            gpuh = (slot.get("cost") or {}).get("gpu_hours", 0.0)
+            if isinstance(gpuh, (int, float)) and not isinstance(gpuh, bool) and math.isfinite(float(gpuh)):
+                streak_gpuh += max(0.0, float(gpuh))
+    min_hist_len = last_completed_idx + 1
+    for rb in (state.get("reopened_batches") or []):
+        after_h = rb.get("after_history_len")
+        if isinstance(after_h, int) and after_h < min_hist_len:
+            continue
+        costs = rb.get("reconciled_actual_costs")
+        ops_meta = rb.get("ops_recovery")
+        is_ops_batch = isinstance(ops_meta, dict) and ops_meta.get("ops_recovery") is True
+        rb_gpuh = 0.0
+        if isinstance(costs, dict) and costs:
+            rb_gpuh = sum(
+                max(0.0, float(meta.get("actual_gpuh") or 0.0))
+                for meta in costs.values()
+                if isinstance(meta, dict)
+                and isinstance(meta.get("actual_gpuh"), (int, float))
+                and not isinstance(meta.get("actual_gpuh"), bool)
+                and math.isfinite(float(meta.get("actual_gpuh")))
+            )
+        if rb_gpuh > 0.0 or is_ops_batch:
+            streak_batches += 1
+            streak_gpuh += rb_gpuh
+    return streak_batches, streak_gpuh
+
+
+def can_retry_engineering(controller, state):
+    """Allow up to 4 consecutive engineering self-repair batches within budget & safety circuit-breakers."""
+    history = state.get("history") or []
+    if not history:
+        return False
+    last = history[-1].get("items") or {}
+    if not last:
+        return False
+
+    topic = state["pack"]["topic"]
+    area = controller.path(topic)
+    cap = effective_budget(state, area=area, repository=controller.repository)
+    if exceeds(state["spent"], cap) or not any(state["spent"][k] < cap[k] for k in RESOURCES):
+        return False
+
+    hist_streak_batches = 0
+    for batch_entry in reversed(history):
+        items = batch_entry.get("items") or {}
+        if not items or any(slot.get("outcome") == "completed" for slot in items.values()):
+            break
+        batch_gpuh = 0.0
+        for slot in items.values():
+            if slot.get("outcome") not in {"not_run", "infrastructure"}:
+                return False
+            gpuh = (slot.get("cost") or {}).get("gpu_hours", 0.0)
+            if not (isinstance(gpuh, (int, float)) and not isinstance(gpuh, bool)
+                    and math.isfinite(float(gpuh)) and float(gpuh) >= 0.0):
+                return False
+            if float(gpuh) > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
+                return False
+            batch_gpuh += float(gpuh)
+        if batch_gpuh > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
+            return False
+        hist_streak_batches += 1
+
+    if hist_streak_batches == 0:
+        return False
+    total_streak_batches, total_streak_gpuh = _trailing_engineering_streak(state)
+    if total_streak_batches >= MAX_CONSECUTIVE_ENG_RETRIES or total_streak_gpuh >= MAX_ENG_STREAK_GPUH - _GPUH_EPS:
+        return False
+    if hist_streak_batches >= 2 and _batch_unchanged_paid_repeat(history[-2]["items"], last):
+        return False
+
+    for slot in last.values():
+        slot_gpu = float((slot.get("cost") or {}).get("gpu_hours") or 0.0)
+        controller.bridge.ensure_gpu_available(
+            topic,
+            slot["request"],
+            required=slot["contract"]["budget"]["gpu_hours"] > 0,
+            accounted_gpu_hours=(slot_gpu if slot_gpu > 0.0 else None),
+        )
+    return True
+
+
+def advance(controller, topic, enqueue):
+    """Perform durable local transitions until the next model attempt or terminal result."""
+    area = controller.path(topic)
+    try:
+        with lock(area / ".lock"):
+            if (area / REOPEN_TX).is_file():
+                _finalize_reopen_tx(controller, area)
+            state = read_state(area)
+            result_exists = (area / RESULT).exists()
+    except OSError as exc:
+        raise OriginUnavailable(f"Topic transaction lock busy; deferring local advance: {exc}") from exc
+    if not state.get("local_handoff"):
+        return
+    if result_exists:
+        deliver(controller, area)
+        return
+
+    def conclude(outcome, reason, *, review_kind=None):
+        publish_result(controller, area, state, outcome, reason, review_kind=review_kind)
+        deliver(controller, area)
+
+    try:
+        # Validate handoff integrity without blocking engineering reconcile_needed delivery on direction rotation.
+        authority = validate_binding(controller, area, state, require_live_direction=False)
+        due = authority["due"]
+        batch = state["batch"]
+        current = state["pending_plan"] or state["pending_acceptance"]
+        if batch and not current:
+            current = next((slot["request"] for slot in batch["items"].values()
+                            if slot["status"] in {"requested", "started"}), None)
+        expired = utc_stamp(due) <= datetime.now(timezone.utc)
+        if current:
+            rec = state["requests"][current]
+            bridge = controller.bridge.state()
+            row = bridge.get("by_request_key", {}).get(current, {})
+            status = row.get("status")
+            if status == "reconcile_needed":
+                conclude("review", f"{current}: {row.get('note', 'original attempt needs resource reconciliation')}",
+                         review_kind=REVIEW_KIND_ENGINEERING)
+                return
+            if status == "expired":
+                conclude("expired", f"Deadline reached during readonly local retry for {current}")
+                return
+            if status == "local_retry":
+                if expired:
+                    conclude("expired", f"Deadline reached during readonly local retry for {current}")
+                return
+            if status in {"running", "recovery_pending"}:
+                return
+        # From this point onward (scientific progression / dispatching new work), require live direction binding.
+        try:
+            controller.check_direction(state)
+        except (OSError, ValueError) as exc:
+            raise OriginUnavailable(f"Waiting for confirmed direction rebind: {exc}") from exc
+
+        if state.get("planning_terminal"):
+            decision = state["planning_terminal"]["continuation"]
+            conclude("stopped" if decision["decision"] == "stop" else "review",
+                     "本轮规划未派实验。" + decision["reason"],
+                     review_kind=(None if decision["decision"] == "stop" else REVIEW_KIND_SCIENTIFIC))
+            return
+        if current:
+            rec = state["requests"][current]
+            bridge = controller.bridge.state()
+            row = bridge.get("by_request_key", {}).get(current, {})
+            status = row.get("status")
+            if status == "done":
+                if rec["role"] == "execution":
+                    try:
+                        controller.collect(topic)
+                    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                        job = bridge.get("jobs", {}).get(row.get("primary_mail"), {})
+                        if not job.get("resume_mode"):
+                            raise
+                        raise OriginUnavailable(f"Original recovered execution receipt is still unresolved: {exc}") from exc
+                elif rec["role"] == "accept":
+                    controller.accept(topic)
+                elif stopped(area, topic):
+                    conclude("stopped", "A registered stop prevents signing the pending plan")
+                    return
+                else:
+                    controller.sign(topic)
+                return advance(controller, topic, enqueue)
+            if stopped(area, topic) and rec["role"] != "accept":
+                conclude("stopped", "A registered stop prevents the pending request from starting")
+            elif expired:
+                conclude("expired", f"Deadline reached before dispatching {current}")
+            elif status in {None, "retry"}:
+                enqueue(controller, area, state, rec)
+            else:
+                raise ValueError(f"unexpected Bridge state for {current}: {status}")
+            return
+
+        strategy = controller.strategy(topic)
+        if batch:
+            if expired:
+                conclude("expired", "Handoff deadline reached after the last original execution attempt")
+                return
+            pause = bool(strategy["triggers"] or strategy["stopped"])
+            ready = next((item for item, slot in batch["items"].items() if slot["status"] == "ready"), None)
+            if ready and not pause:
+                controller.execution_request(topic, ready, due)
+            else:
+                controller.acceptance_request(topic, due, close_unstarted=pause)
+            return advance(controller, topic, enqueue)
+
+        if strategy["stopped"]:
+            conclude("stopped", "Registered strategic stop")
+        elif strategy["triggers"]:
+            signals = strategy["triggers"].values()
+            rules = sorted({signal["rule"] for signal in signals})
+            lead = min(signals, key=lambda signal: signal["rule"])
+            conclude("review", "战略复评 " + ", ".join(rules) + "。" + lead["finding"][:500],
+                     review_kind=REVIEW_KIND_SCIENTIFIC)
+        elif expired:
+            conclude("expired", "Handoff deadline reached")
+        else:
+            last = state["history"][-1]
+            continuation = last["continuation"]
+            if continuation["decision"] != "continue":
+                conclude("completed" if continuation["decision"] == "stop" else "review",
+                         continuation["reason"],
+                         review_kind=(None if continuation["decision"] == "stop" else REVIEW_KIND_SCIENTIFIC))
+                return
+            acceptance = read_object(evidence(controller.repository, last["acceptance"], [area]))
+            opportunities = merge_acceptance_opportunities(last["prepare"]["science"]["opportunities"],
+                                                             acceptance["opportunities"])
+            if not any(entry["state"] == "open" for entry in opportunities.values()):
+                conclude("completed", "Accepted evidence leaves no open research opportunity")
+                return
+            cap = effective_budget(state, area=area, repository=controller.repository)
+            if not any(state["spent"][key] < cap[key] for key in RESOURCES):
+                conclude("review", "Authorized resource budget exhausted; open opportunity awaits manager G amend-budget",
+                         review_kind=REVIEW_KIND_SCIENTIFIC)
+                return
+            if not any(slot.get("outcome") == "completed" for slot in last["items"].values()):
+                if not can_retry_engineering(controller, state):
+                    conclude("review", "Engineering repair is exhausted or circuit-breaker tripped; awaiting scientific decision",
+                             review_kind=REVIEW_KIND_SCIENTIFIC)
+                    return
+            research = dict(authority["research"])
+            stage = continuation["stage"] or state["accepted"]["research_stage"]
+            if stage is not None:
+                research["stage"] = stage
+            amendment = authority.get("protocol_amendment")
+            if amendment is None:
+                amendment = state.get("active_protocol_amendment")
+            controller.plan_request(
+                topic, research, due,
+                extra_evidence=authority.get("extra_evidence"),
+                protocol_amendment=amendment,
+            )
+            return advance(controller, topic, enqueue)
+    except OriginUnavailable:
+        raise
+    except (ValueError, RuntimeError, KeyError, TypeError, AttributeError) as exc:
+        if (area / RESULT).exists():
+            raise
+        conclude("review", str(exc), review_kind=REVIEW_KIND_SCIENTIFIC)
+
+
+def controller_for(host, cfg):
+    from general import Controller
+    from general_bridge import Bridge
+    from general_store import RUNTIME_REL
+
+    repo = Path(cfg["repo"]).resolve()
+    runtime_rel = getattr(host, "GENERAL_RUNTIME_DIR", getattr(host, "GENERAL_CONTROLLER_DIR", RUNTIME_REL))
+    return Controller(repo / runtime_rel, repository=repo, bridge=Bridge(repo, host=host, configuration=cfg), local=True)

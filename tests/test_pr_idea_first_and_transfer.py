@@ -1141,6 +1141,26 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
             self.assertTrue((iso_dir / "review_outbox.json").is_file())
             self.assertFalse((fake_state / "review_outbox.json").exists())
 
+    def test_controller_v14_code_and_runtime_dir_decoupling(self):
+        import gpt_bridge_host as gbh
+
+        self.assertEqual(gbh.GENERAL_CONTROLLER_DIR, Path("scripts", "controller_v14"))
+        self.assertEqual(gbh.GENERAL_RUNTIME_DIR, Path("_scratch", "codex_a2r_physics_20261218", "controller_v14"))
+        self.assertNotEqual(gbh.GENERAL_CONTROLLER_DIR, gbh.GENERAL_RUNTIME_DIR)
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td).resolve()
+            # Prefers tracked scripts/controller_v14 when present
+            tracked = repo / gbh.GENERAL_CONTROLLER_DIR
+            tracked.mkdir(parents=True)
+            (tracked / "general_local.py").write_text("# tracked\n", encoding="utf-8")
+            self.assertEqual(gbh._controller_code_dir(repo), tracked)
+            # Falls back to legacy runtime dir only if tracked code dir lacks general_local.py
+            (tracked / "general_local.py").unlink()
+            legacy = repo / gbh.GENERAL_RUNTIME_DIR
+            legacy.mkdir(parents=True)
+            (legacy / "general_local.py").write_text("# legacy\n", encoding="utf-8")
+            self.assertEqual(gbh._controller_code_dir(repo), legacy)
+
 
 if __name__ == "__main__":
     unittest.main()
