@@ -1,0 +1,81 @@
+{
+ "reproduced": 12,
+ "module": "f970c40c3b65604fb28ec76aa0074976c388905c256b6e3b974c940b92e0b5d6",
+ "guard": "975b57eb34cb92df2c6b638955ac86673f2c8c1d793200add2d9cf767a4480ce",
+ "guarded_error": "no verified hopper/metadata.json, abort before any dependent download",
+ "guarded_attempts": 3,
+ "remaining_guard": true,
+ "resumed": [
+  [
+   "hopper",
+   "metadata.json",
+   0
+  ],
+  [
+   "walker2d",
+   "metadata.json",
+   0
+  ],
+  [
+   "hopper",
+   "main_data.hdf5",
+   0
+  ],
+  [
+   "hopper",
+   "main_data.hdf5",
+   1048576
+  ],
+  [
+   "walker2d",
+   "main_data.hdf5",
+   0
+  ],
+  [
+   "walker2d",
+   "main_data.hdf5",
+   1048576
+  ]
+ ],
+ "verified": {
+  "hopper_metadata.json": "28a2dc4dfa9d152be726b7726eec5c817fa3be984f1b60393cad215625a600b6",
+  "hopper_main_data.hdf5": "17c1b07d01ce461bb9b2866ad0356c542678b66b886b5ed6c066733a75c52c84",
+  "walker2d_metadata.json": "41e1b9a5560eaffdc414a97c2ccf004535e50a10dd1855bbb386980e10cd686b",
+  "walker2d_main_data.hdf5": "f90c7cf09bb410713422b6e8a4bb554ffc295940491d0ecb8d1974cea2c68e10"
+ },
+ "rejections": [
+  "hopper_metadata.json",
+  "hopper_main_data.hdf5",
+  "walker2d_metadata.json",
+  "walker2d_main_data.hdf5"
+ ],
+ "common_dry": [
+  {
+   "case": "identical",
+   "rc": 0,
+   "stderr": "",
+   "uploads": [
+    "compatible_entry.py",
+    "run.py",
+    "assets.py",
+    "preflight.py",
+    "world.py",
+    "diagnose.py",
+    "calibration.py",
+    "policy.py",
+    "training_checkpoint.py",
+    "resume.py",
+    "tier1_harness.py",
+    "stage0_3d_runners.py"
+   ],
+   "preflight": "PASS_STRICT"
+  },
+  {
+   "case": "mismatch",
+   "rc": 2,
+   "stderr": "               [--remote-timeout REMOTE_TIMEOUT]\n                                [--remote-cpu-limit REMOTE_CPU_LIMIT]\n                                [--extra-upload EXTRA_UPLOAD]\n                                [--remote-env REMOTE_ENV]\n                                [--setup-cmd SETUP_CMD]\n                                [--l40s-resource {auto,cpu,exclusive}]\n                                [--share-ok] [--dry-run] [--summarize]\n                                [--require-key REQUIRE_KEY]\nrun_remote_experiment.py: error: conflicting override of shared common helper tier1_harness.py: sha256 mismatch with experiments/common/tier1_harness.py\n"
+  }
+ ],
+ "passed": true,
+ "children_cpu": 0.796875
+}
