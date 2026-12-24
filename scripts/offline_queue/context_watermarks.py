@@ -401,15 +401,25 @@ def _ready_marker_path(qdir: Path, new_cid: str) -> Path:
     return qdir / ROTATIONS_DIR / f"{new_cid}.ready.json"
 
 
-def _is_successor_ready(role: str, target: str, new_cid: str, qdir: Path) -> tuple[bool, str]:
+def _is_successor_ready(role: str, target: str, new_cid: str, qdir: Path, *, from_cid: str = "") -> tuple[bool, str]:
     if not new_cid:
         return False, ""
-    bound = _current_bound_cid(role, target, qdir)
+    canon = canonical_role(role)
+    bound = _current_bound_cid(canon, target, qdir)
     if bound and bound.lower() == new_cid.lower():
         return True, "binding_switched"
     marker = _ready_marker_path(qdir, new_cid)
     if marker.is_file():
-        return True, "ready_marker"
+        data = _read_json(marker, None)
+        if not isinstance(data, dict):
+            return False, ""
+        m_role = canonical_role(str(data.get("role") or ""))
+        m_target = str(data.get("target") or "")
+        m_new = str(data.get("new_cid") or "")
+        m_from = str(data.get("from_cid") or "")
+        if m_role == canon and m_target == target and m_new.lower() == new_cid.lower():
+            if not from_cid or m_from.lower() == from_cid.lower():
+                return True, "ready_marker"
     return False, ""
 
 
@@ -478,8 +488,8 @@ def _build_takeover_prompt(
         mail_addr = target if target else "idea-manager"
         wait_cmd = f"python -X utf8 {q_str}\\ar_mail.py wait --to {mail_addr} --timeout 14400"
         extra_rules = (
-            f"3. **一切从核心 Idea 与 ICML 中稿出发（2026-12-24 钱磊拍板）**：① **全组统一目标 = ICML 2027**（禁改挂 RSS/IROS）；② **以核心科学问题为界，不按算力/硬件切割 Idea，0-GPU 绝不比合理用 GPU 更受欢迎**；③ **取消 GPU 卡时硬上限**，只要实验还能说明科学现象或核心证据可按批追加卡时（轻量训练 Stage-0 可直批 1.5–3.0+ GPUh）；④ 吸收 `6dec1a06` 顶会实验设计铁律（1 个锋利洞见 + 2–4 张决定性主图表 + Scaling/正交轴/同验收门公平对照），**全线至少使用 Neon High，充分发挥 Codex 执行端快速推进实验的分工优势**。\n"
-            f"4. 读取 `{mail_addr}` 信箱与对应方向索引，接续未决事项（含为换窗方向窗批量签发 `general_handoffs/<题号>.json` 以无缝衔接在途课题 `G rebind`）。\n"
+            f"3. **找 Idea 先看真问题与可行性，包装放后面（2026-12-24 钱磊拍板）**：① **全组统一目标 = ICML 2027**（禁改挂 RSS/IROS）；② **以核心科学问题为界，不按算力/硬件切割 Idea，0-GPU 绝不比合理用 GPU 更受欢迎**；③ **取消 GPU 卡时硬上限**，只要实验还能说明科学现象或核心证据可按批追加卡时（轻量训练 Stage-0 可直批 1.5–3.0+ GPUh）；④ 优先借鉴顶会真中稿论文的实验可行性、追查上游工作谱系并独立解剖实验与上游漏洞（不盲信作者自述 Limitation），概念名与叙事包装放到跑出扎实证据后在收口成文阶段再做；**全线至少使用 Neon High，充分发挥 Codex 全 Astra High 执行端快速推进实验的分工优势**。\n"
+            f"4. 读取 `{mail_addr}` 信箱与对应方向索引，接续未决事项（仅在旧在途实际绑定失效且符合原授权时办理 `G rebind`，其余旧在途按原键静态接续）。\n"
             "5. 挂唯一 0-Token 监听进入待机（严禁挂 `schedule`）。"
         )
     elif canon == "direction":
@@ -494,8 +504,8 @@ def _build_takeover_prompt(
         )
         wait_cmd = f"python -X utf8 {q_str}\\ar_mail.py wait --to {target} --timeout 14400"
         extra_rules = (
-            f"3. **一切从核心 Idea 与 ICML 中稿出发（`scientific_design.md` + `6dec1a06` + 2026-12-24 钱磊拍板）**：① **全部投稿目标统一为 ICML 2027**（禁降级改挂 RSS/IROS）；② **以核心科学问题为界，严禁按算力/硬件切割 Idea，0-GPU 相比合理使用 GPU 绝无任何偏好**；③ **取消 GPU 卡时硬上限**（轻量训练探针可批 1.5–3.0+ GPUh，只要实验仍能说明现象即可按批继续用卡）；④ 锚定 1 个锋利洞见与 2–4 张决定性主图表（Scaling/难度阶梯、正交轴、同验收/回退门剥离学习净增益、盈亏平衡曲线），少讲防御性条款，切忌陷入局部细碎调参。\n"
-            f"4. **Antigravity + Codex 清晰分工与一次性 `G handoff` 闭环**：你（至少 `gemini-4-neon-high`）专攻调研、提炼核心 Idea、双路查重、立项、独立外审与红灯复评；新题完成后执行一次 `G handoff <题号> --research <原调研包> --due <带时区截止>`（`outcome=review` 修订重开用 `G reopen-handoff`，`protocol_amendment` 已全链路透传），由 Codex 执行端（Astra High + Sol High）围绕 Idea 本地自驱推进多批实验、自修普通工程问题并验收，批内零发信、禁止双派；**本窗接班后须先对交接单所列在途课题向总管申请 `general_handoffs/<题号>.json` 并执行 `G rebind` 保持 Codex 绑定不中断**。\n"
+            f"3. **找 Idea 先看真问题与可行性，包装放后面（2026-12-24 钱磊拍板）**：① **全部投稿目标统一为 ICML 2027**（禁降级改挂 RSS/IROS）；② **以核心科学问题为界，严禁按算力/硬件切割 Idea，0-GPU 相比合理使用 GPU 绝无任何偏好**；③ **取消 GPU 卡时硬上限**（轻量训练探针可批 1.5–3.0+ GPUh，只要实验仍能说明现象即可按批继续用卡）；④ 借鉴近期顶会真中稿论文的实验可行性、深挖上游工作谱系并独立解剖实验与上游漏洞（不盲信作者自述 Limitation），概念包装放到出硬证据后的收口成文阶段，实验服务主主张与 2–4 张决定性主图表。\n"
+            f"4. **Antigravity + Codex 清晰分工（`MOTHER-LOOP-1224`）**：你（至少 `gemini-4-neon-high`）专攻选题调研、可行性核查、双路查重、立项、独立外审、授权预算与红灯复评；新题完成后执行一次 `G handoff <题号> --research <原调研包> --due <带时区截止>`（`outcome=review` 修订重开用 `G reopen-handoff`），题交一次后由 Codex 独占实验实施（一题一持久 Astra High 规划母窗 + Astra High 隔离执行端自修 + 独立只读 Astra High 验收 + 授权内续批），批内零发信、禁止双派；**旧在途课题一律按原键静态接续，仅在实际绑定失效且符合原授权时向总管申请 `G rebind`**。\n"
             f"5. 检查 `{target}` 未读信箱与交接单中的 `G status` / 在途作业，先消费已到结果再按原授权继续推进（绝不重复提交已开工任务）。\n"
             "6. 仅剩等待事件时挂唯一 0-Token 监听（严禁挂 `schedule`）。"
         )
@@ -702,13 +712,13 @@ def rotate_conversation(
             st["rotations"][key] = rec
             _atomic_json(q / ROTATION_STATE_FILE, st)
 
-    # Wait outside lock until successor takes over binding or writes READY marker
+    # Wait outside lock until successor takes over binding or writes verified READY marker
     t0 = _now()
     deadline = t0 + max(0, timeout_s)
-    ready_ok, ready_via = _is_successor_ready(canon, target, new_cid, q)
+    ready_ok, ready_via = _is_successor_ready(canon, target, new_cid, q, from_cid=from_cid)
     while not ready_ok and _now() < deadline:
         time.sleep(2.0)
-        ready_ok, ready_via = _is_successor_ready(canon, target, new_cid, q)
+        ready_ok, ready_via = _is_successor_ready(canon, target, new_cid, q, from_cid=from_cid)
 
     with _file_lock(q):
         st = _load_rotation_state(q)
@@ -747,84 +757,93 @@ def rotate_conversation(
 
 
 def ack_ready(role: str, target: str, from_cid: str, new_cid: str, qdir: Path | None = None) -> dict[str, Any]:
+    """Validate takeover identity inside the rotation lock BEFORE writing ready marker or committing completion."""
     q = Path(qdir) if qdir else DEFAULT_QUEUE_DIR
     canon = canonical_role(role)
     marker = _ready_marker_path(q, new_cid)
-    payload = {
-        "role": canon,
-        "target": target,
-        "from_cid": from_cid,
-        "new_cid": new_cid,
-        "at": _iso_now(),
-    }
-    _atomic_json(marker, payload)
     key = f"{target}:{from_cid}"
-    try:
-        with _file_lock(q):
-            st = _load_rotation_state(q)
-            rec = st["rotations"].get(key)
-            if isinstance(rec, dict) and str(rec.get("new_cid") or "").lower() == new_cid.lower():
-                rec["status"] = "completed"
-                rec["ready_via"] = "ack_ready"
-                rec["completed_at"] = _iso_now()
-                rec["updated_at"] = _iso_now()
-                _atomic_json(q / ROTATION_STATE_FILE, st)
-    except Exception:
-        pass
+    with _file_lock(q):
+        st = _load_rotation_state(q)
+        rec = st["rotations"].get(key)
+        bound_now = _current_bound_cid(canon, target, q)
+        matched_rec = (
+            isinstance(rec, dict)
+            and canonical_role(str(rec.get("role") or "")) == canon
+            and str(rec.get("target") or "") == target
+            and str(rec.get("from_cid") or "").lower() == from_cid.lower()
+            and str(rec.get("new_cid") or "").lower() == new_cid.lower()
+        )
+        matched_bound = bool(bound_now and bound_now.lower() == new_cid.lower())
+        if not matched_rec and not matched_bound:
+            raise ValueError(
+                f"ROTATE_ACK_MISMATCH: refused unverified ack-ready for role={canon} target={target} "
+                f"from={from_cid[:8]} new={new_cid[:8]}"
+            )
+        payload = {
+            "role": canon,
+            "target": target,
+            "from_cid": from_cid,
+            "new_cid": new_cid,
+            "at": _iso_now(),
+        }
+        _atomic_json(marker, payload)
+        if matched_rec:
+            rec["status"] = "completed"
+            rec["ready_via"] = "ack_ready"
+            rec["completed_at"] = _iso_now()
+            rec["updated_at"] = _iso_now()
+            _atomic_json(q / ROTATION_STATE_FILE, st)
     return payload
 
 
 def check_stalled_rotations(qdir: Path | None = None, stall_s: float | None = None) -> list[str]:
-    """Return ROTATION_STALLED alert tokens; auto-completes entries whose binding already switched."""
+    """Return ROTATION_STALLED alert tokens; reads & updates rotation_state.json atomically inside one lock."""
     q = Path(qdir) if qdir else DEFAULT_QUEUE_DIR
     pol = load_policy(q)
     limit_s = float(stall_s if stall_s is not None else pol.get("rotation_stall_alert_s", 300))
     st_path = q / ROTATION_STATE_FILE
     if not st_path.is_file():
         return []
-    st = _load_rotation_state(q)
-    changed = False
     stalled: list[str] = []
-    now = _now()
-    for key, rec in list((st.get("rotations") or {}).items()):
-        if not isinstance(rec, dict):
-            continue
-        status = str(rec.get("status") or "")
-        if status == "completed":
-            continue
-        role = str(rec.get("role") or "default")
-        target = str(rec.get("target") or key.split(":")[0])
-        new_cid = str(rec.get("new_cid") or "")
-        from_cid = str(rec.get("from_cid") or "")
-        if new_cid:
-            ok, how = _is_successor_ready(role, target, new_cid, q)
-            if ok:
+    with _file_lock(q, timeout_s=5.0):
+        st = _load_rotation_state(q)
+        changed = False
+        now = _now()
+        for key, rec in list((st.get("rotations") or {}).items()):
+            if not isinstance(rec, dict):
+                continue
+            status = str(rec.get("status") or "")
+            if status == "completed":
+                continue
+            role = str(rec.get("role") or "default")
+            target = str(rec.get("target") or key.split(":")[0])
+            new_cid = str(rec.get("new_cid") or "")
+            from_cid = str(rec.get("from_cid") or "")
+            if new_cid:
+                ok, how = _is_successor_ready(role, target, new_cid, q, from_cid=from_cid)
+                if ok:
+                    rec["status"] = "completed"
+                    rec["ready_via"] = how
+                    rec["completed_at"] = _iso_now()
+                    rec["updated_at"] = _iso_now()
+                    changed = True
+                    continue
+            # If current binding already moved to a newer window other than from_cid, mark superseded
+            cur_bound = _current_bound_cid(role, target, q)
+            if cur_bound and from_cid and cur_bound.lower() != from_cid.lower():
                 rec["status"] = "completed"
-                rec["ready_via"] = how
+                rec["ready_via"] = f"superseded_by:{cur_bound[:8]}"
                 rec["completed_at"] = _iso_now()
                 rec["updated_at"] = _iso_now()
                 changed = True
                 continue
-        # If current binding already moved to a newer window other than from_cid, mark superseded
-        cur_bound = _current_bound_cid(role, target, q)
-        if cur_bound and from_cid and cur_bound.lower() != from_cid.lower():
-            rec["status"] = "completed"
-            rec["ready_via"] = f"superseded_by:{cur_bound[:8]}"
-            rec["completed_at"] = _iso_now()
-            rec["updated_at"] = _iso_now()
-            changed = True
-            continue
-        age_s = now - float(rec.get("created_ts") or 0.0)
-        if status == "failed" or age_s >= limit_s:
-            stalled.append(
-                f"{target}({from_cid[:8]}->{new_cid[:8] or 'none'}:{status}:{int(age_s)}s)"
-            )
-    if changed:
-        try:
-            with _file_lock(q, timeout_s=3.0):
-                _atomic_json(st_path, st)
-        except Exception:
-            pass
+            age_s = now - float(rec.get("created_ts") or 0.0)
+            if status == "failed" or age_s >= limit_s:
+                stalled.append(
+                    f"{target}({from_cid[:8]}->{new_cid[:8] or 'none'}:{status}:{int(age_s)}s)"
+                )
+        if changed:
+            _atomic_json(st_path, st)
     return stalled
 
 

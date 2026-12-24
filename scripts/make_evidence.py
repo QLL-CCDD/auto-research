@@ -329,6 +329,8 @@ def render_views_from_scope(scope_obj: dict) -> dict:
     g42_targets = _g42_nonempty_list(brief.get("overturned_targets"))
     g42_premortem = brief.get("premortem_triviality") or ""
     g42_sim = brief.get("peer_mean_sim")
+    upstream_lineage = str(brief.get("upstream_lineage") or "").strip()
+    independent_flaw = str(brief.get("independent_flaw_analysis") or "").strip()
     hero_concept = str(brief.get("hero_concept") or plan.get("hero_concept") or "").strip()
     ac_pitch = str(brief.get("ac_champion_pitch") or plan.get("ac_champion_pitch") or "").strip()
     decisive_figs = _g42_nonempty_list(plan.get("decisive_figures") or brief.get("decisive_figures"))
@@ -347,35 +349,37 @@ def render_views_from_scope(scope_obj: dict) -> dict:
     if rb.number(g42_sim):
         risk_extra.append(f"search-peers 均相似度：{float(g42_sim):.3f}")
     risk_suffix = ("；" + "；".join(risk_extra)) if risk_extra else ""
+    lineage_suffix = f"；上游谱系与融合：{upstream_lineage}" if upstream_lineage else ""
+    flaw_suffix = f"；独立实验/上游漏洞解剖：{independent_flaw}" if independent_flaw else ""
     card_lines = [f"# Idea 卡片 · {cid}（source_digest={scope_digest[:12]}）"]
-    if hero_concept or ac_pitch or decisive_figs:
-        card_lines.append(
-            f"0. **【核心推荐首栏 · 人类 AC 力保测试】**概念名：`{hero_concept or '待凝练'}`"
-            f"；AC 力保理由：{ac_pitch or '待补'}"
-            + (f"；正文 2–4 张决定性主图表：{' / '.join(decisive_figs[:4])}" if decisive_figs else "")
-        )
     card_lines.extend([
         f"1. **核心科学问题**：{brief.get('science_question') or brief.get('loss') or '未填'}",
-        f"2. **现有方法的局限**：{brief.get('loss') or '未填'}",
-        f"3. **已有研究与剩余缺口**：近邻：{brief.get('prior') or '未填'}；缺口：{brief.get('gap') or '未填'}{target_suffix}",
+        f"2. **现有方法的局限（不盲信作者自述）**：{brief.get('loss') or '未填'}{flaw_suffix}",
+        f"3. **已有研究、上游谱系与剩余缺口**：近邻：{brief.get('prior') or '未填'}{lineage_suffix}；缺口：{brief.get('gap') or '未填'}{target_suffix}",
         f"4. **核心机制**：{brief.get('mechanism') or brief.get('gap') or '未填'}",
         f"5. **推广能力与载体**：载体：{plan.get('experiment') or '未填'}；推广：{brief.get('transfer_scope') or plan.get('split') or '未填'}{carrier_suffix}",
         f"6. **最小判别实验**：强对照：{brief.get('baseline') or '未填'}；否决条件：{brief.get('falsifier') or plan.get('stop') or '未填'}",
         f"7. **完整实验可行性**：主轴 `{plan.get('axis') or '-'}`（目标 `{plan.get('target')}` / 底线 `{plan.get('minimum')}`），预算上限 `{plan.get('cost_cap')}` GPUh",
-        f"8. **论文成文潜力与护栏**：护栏：{plan.get('guard') or '未填'}；收口：{plan.get('closure') or '证据足以支撑一篇完整论文即收口'}",
+        f"8. **论文成文潜力与护栏**：护栏：{plan.get('guard') or '未填'}；收口：{plan.get('closure') or '证据足以支撑一篇完整论文即收口'}" + (f"；核心主图表：{' / '.join(decisive_figs[:4])}" if decisive_figs else ""),
         f"9. **最大拒稿风险**：{brief.get('top_risk') or brief.get('falsifier') or '待中期核查'}{risk_suffix}",
         f"10. **推荐结论**：{brief.get('recommendation') or ('淘汰（已覆盖）' if brief.get('covered') is True else '优先验证')}",
     ])
+    if hero_concept or ac_pitch:
+        card_lines.append(
+            f"11. **后期成文包装（可选，收口阶段精炼）**：概念名 `{hero_concept or '待凝练'}`"
+            + (f"；成文核心卖点：{ac_pitch}" if ac_pitch else "")
+        )
     card_md = "\n".join(card_lines)
     row = {
         "id": cid,
         "source_digest": scope_digest,
-        "hero_concept": hero_concept[:80],
-        "ac_champion_pitch": ac_pitch[:120],
+        "upstream_lineage": upstream_lineage[:100],
+        "independent_flaw": independent_flaw[:120],
         "problem": str(brief.get("science_question") or brief.get("loss") or "")[:80],
         "axis": str(plan.get("axis") or ""),
         "baseline": str(brief.get("baseline") or "")[:80],
         "cost_cap": plan.get("cost_cap"),
+        "hero_concept": hero_concept[:80],
         "recommendation": str(brief.get("recommendation") or ("淘汰" if brief.get("covered") is True else "优先验证")),
     }
     return {"id": cid, "source_digest": scope_digest, "idea_card_md": card_md, "comparison_row": row}

@@ -405,6 +405,103 @@ def _local_json(argv: list[str]) -> Path | None:
     return None
 
 
+def _general_gpt_key(lane, topic, task) -> bool:
+    return bool(lane == "gpt" and isinstance(topic, str) and isinstance(task, str)
+                and re.fullmatch(r"NV[1-9]\d*-\d{2,}", topic)
+                and re.fullmatch(re.escape(topic) + r"-general-execution-\d{4,}-[0-9a-f]{10}", task))
+
+
+def _general_gpt_task(t: dict) -> bool:
+    return _general_gpt_key(t.get("lane"), t.get("topic"), t.get("argv_task"))
+
+
+def _general_pending_file(t: dict) -> Path | None:
+    result = _local_json(t.get("argv") or [])
+    return result.with_name(result.name + ".pending") if result else None
+
+
+def _general_first_dispatch(t: dict) -> bool:
+    pending = _general_pending_file(t)
+    return (pending is not None and t.get("attempts") == 0 and not t.get("node")
+            and not t.get("resume_attempt") and not t.get("attempt_records")
+            and not t.get("reconcile_needed") and not os.path.lexists(pending)
+            and not os.path.lexists(_local_json(t["argv"]))
+            and not any(item.get("ev") == "dispatch" for item in t.get("history") or []))
+
+
+def _general_reservation_attempt(t: dict) -> str | None:
+    pending = _general_pending_file(t)
+    node = t.get("node")
+    if pending is None or pending.resolve() != pending or not node or node in BANNED:
+        return None
+    try:
+        state = json.loads(pending.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, dict):
+        return None
+    attempt = state.get("attempt")
+    rdir = state.get("rdir")
+    pid = state.get("pid")
+    job = state.get("job")
+    if (not isinstance(attempt, str) or not re.fullmatch(r"[0-9a-f]{32}", attempt)
+            or not isinstance(state.get("request"), str) or not re.fullmatch(r"[0-9a-f]{64}", state["request"])
+            or state.get("task") != t["argv_task"] or _opt(t["argv"], "--task") != t["argv_task"]
+            or state.get("node") != node
+            or not {"pid", "job", "request", "rdir", "task"} <= state.keys()
+            or not isinstance(rdir, str)):
+        return None
+    if node in G1_NODES:
+        slug = re.sub(r"[^A-Za-z0-9_-]+", "_", t["argv_task"]).strip("_")[:36]
+        expected_job = f"{slug}_{attempt[:12]}"
+        if job != expected_job or rdir != f"colab_bridge/{expected_job}" or pid is not None:
+            return None
+    elif not rdir.startswith("/") or not rdir.endswith("/" + attempt):
+        return None
+    elif node == "l40s-1":
+        slug = re.sub(r"[^a-zA-Z0-9_]+", "_", t["argv_task"]).lower()
+        if (not _valid_l40s_reservation(state, t)[0]
+                or not re.fullmatch(r"p[1-9]\d*_" + re.escape(f"{slug}_{attempt[:12]}"), job)):
+            return None
+    elif type(pid) is not int or pid <= 0:
+        return None
+    tracked = t.get("resume_attempt")
+    if tracked and tracked != attempt:
+        return None
+    for record in (t.get("attempt_records") or []) + (t.get("history") or []):
+        old_attempt = record.get("remote_attempt")
+        if isinstance(old_attempt, str) and re.fullmatch(r"[0-9a-f]{32}", old_attempt):
+            if old_attempt != attempt or record.get("node") not in (None, "", node):
+                return None
+    return attempt
+
+
+def _general_harvest_logged(t: dict, log: Path, sha256: str) -> bool:
+    if not sha256:
+        return False
+    try:
+        with log.open("rb") as stream:
+            stream.seek(max(0, log.stat().st_size - 65536))
+            tail = stream.read().decode("utf-8", "replace")
+    except OSError:
+        return False
+    header = f" attempt {t['attempts']} node={t['node']}"
+    start = tail.rfind("\n=== ")
+    if start < 0:
+        return False
+    section = tail[start + 1:].splitlines()
+    if not section[0].endswith(header):
+        return False
+    pattern = (r"REMOTE_JOB_HARVESTED node=" + re.escape(t["node"]) + r" task=" + re.escape(t["argv_task"])
+               + r" attempt=([0-9a-f]{32})(?: job_id=\S+)? sha256=" + re.escape(sha256) + r" bytes=\d+ local_json=.+")
+    matches = [match[1] for line in section[1:] if (match := re.fullmatch(pattern, line))]
+    return len(matches) == 1 and t.get("resume_attempt") in (None, "", matches[0])
+
+
+def _general_hold(t: dict, note: str) -> None:
+    t.update(status="failed", ended_at=_now(), runner_pid=None, reconcile_needed=True, note=note)
+
+
 def _pending_attempt(path: Path) -> str:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -577,6 +674,13 @@ def cmd_submit(a) -> int:
             return 2
 
     def add(d):
+        if _general_gpt_key(a.lane, a.topic, task_name):
+            originals = [t for t in d["tasks"] if t.get("argv_task") == task_name]
+            if originals:
+                original = originals[0]
+                exact = (len(originals) == 1 and _general_gpt_task(original) and original["argv"] == argv
+                         and original.get("stage") == stage and original.get("est_gpuh") == a.est_gpuh)
+                return ("ALREADY_QUEUED" if exact else "GENERAL_TASK_CONFLICT", original)
         if stage == "probe" and not a.override:
             version_key = plan_version or task_name
             reached_in_lock, seen_cnt_in_lock = _probe_cap_reached(d["tasks"], a.topic, version_key, cfg)
@@ -610,6 +714,12 @@ def cmd_submit(a) -> int:
     if tag == "TASK_NAME_BUSY":
         print("  same --task already queued with different args; cancel it or use a new --task", file=sys.stderr)
         return 3
+    if tag == "GENERAL_TASK_CONFLICT":
+        print("  general execution key already exists; reconcile the original task ID", file=sys.stderr)
+        return 3
+    if _general_gpt_task(t):
+        print(f"  wait: python -X utf8 {HERE / 'gpu_queue.py'} wait --id {t['id']}")
+        return 0
     print(f"  wait: python -X utf8 {HERE / 'gpu_queue.py'} wait --lane {t['lane']}  "
           "(本线任一任务结束或有来信就醒；run_command: WaitMsBeforeAsync=1000, NotificationTimeoutSeconds=14400)")
     return 0
@@ -791,10 +901,23 @@ def _stop_remote(t: dict) -> tuple[bool, str]:
         if node == "l40s-1":
             return False, f"l40s job={job}: cancel requested (verify l40s terminal state in queue before reuse)"
         if node and isinstance(pid, int) and pid > 0:
-            # Send SIGTERM to wrapper so its signal handler cleanly kills the child process group; wait up to 5s.
+            # Send SIGTERM to wrapper so its signal handler cleanly kills the child process group; wait up to 5s,
+            # then verify BOTH wrapper pid AND entire process group (and .done cleanup_confirmed if written) are clean.
+            rdir_q = shlex.quote(str(st.get("rdir") or ""))
+            att_q = shlex.quote(str(st.get("attempt") or ""))
+            remote_stop_sh = (
+                f"kill -TERM {pid} 2>/dev/null; "
+                f"for i in 1 2 3 4 5; do kill -0 {pid} 2>/dev/null || break; sleep 1; done; "
+                f"if kill -0 {pid} 2>/dev/null || kill -0 -{pid} 2>/dev/null; then echo ALIVE; exit 0; fi; "
+                f"if [ -n {rdir_q} ] && [ -f {rdir_q}/.done ]; then "
+                f"python3 -c \"import json,sys; v=json.load(open(sys.argv[1])); "
+                f"ok=(isinstance(v,list) and v and v[0]==sys.argv[2] and (len(v)<4 or bool(v[3]))); "
+                f"print('STOPPED' if ok else 'CLEANUP_UNCONFIRMED')\" {rdir_q}/.done {att_q} 2>/dev/null || echo CLEANUP_UNCONFIRMED; "
+                f"else echo STOPPED; fi"
+            )
             r = subprocess.run(["ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
                                 "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
-                                node, f"kill -TERM {pid} 2>/dev/null; for i in 1 2 3 4 5; do kill -0 {pid} 2>/dev/null || break; sleep 1; done; kill -0 {pid} 2>/dev/null && echo ALIVE || echo STOPPED"],
+                                node, remote_stop_sh],
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                capture_output=True, text=True, timeout=40)
             out_lines = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
@@ -823,7 +946,16 @@ def _kill_tree(pid) -> None:
 def cmd_cancel(a) -> int:
     t0 = _find(load(), a.id)
     lj0 = _local_json(t0.get("argv") or [])
-    has_pend0 = bool(lj0 and lj0.with_name(lj0.name + ".pending").exists())
+    pend0 = lj0.with_name(lj0.name + ".pending") if lj0 else None
+    has_pend0 = bool(pend0 and pend0.exists())
+    persisted_job_id = str(t0.get("remote_job_id") or "").strip()
+    if has_pend0:
+        try:
+            st0 = json.loads(pend0.read_text(encoding="utf-8"))
+            if isinstance(st0, dict) and st0.get("job"):
+                persisted_job_id = str(st0.get("job")).strip()
+        except (OSError, ValueError):
+            pass
     had_remote_work = bool(
         t0["status"] == "running"
         or has_pend0
@@ -844,7 +976,10 @@ def cmd_cancel(a) -> int:
         t = _find(d, a.id)
         if t["status"] in TERMINAL:
             return t, "already terminal"
-        t["history"].append(dict(at=_now(), ev="cancel", by=a.by, why=a.why, remote=note, confirmed_stopped=confirmed_stopped))
+        t["history"].append(dict(at=_now(), ev="cancel", by=a.by, why=a.why, remote=note,
+                                 confirmed_stopped=confirmed_stopped, remote_job_id=persisted_job_id or None))
+        if persisted_job_id:
+            t["remote_job_id"] = persisted_job_id
         t.update(status="cancelled", ended_at=_now(),
                  reconcile_needed=(bool(t.get("reconcile_needed")) or (not confirmed_stopped)),
                  note=f"cancelled by {a.by}: {a.why} {note}".strip())
@@ -941,18 +1076,54 @@ def _strip_opt(argv: list[str], flag: str) -> list[str]:
 
 
 def cmd_reconcile(a) -> int:
-    """Clear reconcile_needed on a terminal (cancelled/failed) task WITHOUT re-queuing it for execution."""
+    """Clear reconcile_needed on a failed/cancelled task WITHOUT re-queuing it for execution.
+
+    When --drop-pending is passed, acquires run_remote_experiment's exact output lock and verifies
+    that the .pending reservation belongs to this exact (task, node, attempt) before deleting it (P0).
+    """
+    import hashlib
+    import tempfile
+
     def fn(d):
         t = _find(d, a.id)
-        if t["status"] not in TERMINAL:
-            return t, f"only terminal tasks can be reconciled (status={t['status']})"
+        if t["status"] not in ("failed", "cancelled"):
+            return t, f"only failed/cancelled tasks can be reconciled (status={t['status']})"
         lj = _local_json(t.get("argv") or [])
         pend = lj.with_name(lj.name + ".pending") if lj else None
         if pend and pend.exists():
-            if getattr(a, "drop_pending", False):
-                pend.unlink(missing_ok=True)
-            else:
-                return t, f"reservation still exists ({pend}); verify remote stopped & remove it or pass --drop-pending"
+            if not getattr(a, "drop_pending", False):
+                return t, f"reservation still exists ({pend}); verify remote stopped & pass --drop-pending"
+            # Acquire the same output file lock used by run_remote_experiment.py to avoid racing an active runner.
+            key = hashlib.sha256(os.fsencode(os.path.normcase(str(lj.resolve())))).hexdigest()
+            lock_path = Path(tempfile.gettempdir()) / f"auto-research-{key}.lock"
+            try:
+                with lock_path.open("a+b") as guard:
+                    try:
+                        if os.name == "nt":
+                            import msvcrt
+                            msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
+                        else:
+                            import fcntl
+                            fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except OSError:
+                        return t, f"output lock busy ({lj}); active runner owns reservation"
+                    try:
+                        st = json.loads(pend.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        return t, f"unreadable reservation ({pend}); inspect manually before deleting"
+                    if not isinstance(st, dict):
+                        return t, "invalid reservation payload; refusing to delete"
+                    if st.get("task") != t.get("argv_task"):
+                        return t, f"reservation task mismatch ({st.get('task')} != {t.get('argv_task')}); refusing to delete another task's reservation"
+                    if t.get("node") and st.get("node") != t.get("node"):
+                        return t, f"reservation node mismatch ({st.get('node')} != {t.get('node')}); refusing to delete"
+                    if t.get("resume_attempt") and st.get("attempt") != t.get("resume_attempt"):
+                        return t, f"reservation attempt mismatch ({st.get('attempt')} != {t.get('resume_attempt')}); refusing to delete"
+                    if st.get("job") and not t.get("remote_job_id"):
+                        t["remote_job_id"] = str(st.get("job")).strip()
+                    pend.unlink(missing_ok=True)
+            except OSError as exc:
+                return t, f"lock/unlink failed: {type(exc).__name__}"
         t["history"].append(dict(at=_now(), ev="reconcile", by=a.by, note=getattr(a, "note", "") or ""))
         t["reconcile_needed"] = False
         if getattr(a, "note", ""):
@@ -971,6 +1142,14 @@ def cmd_retry(a) -> int:
         t = _find(d, a.id)
         if t["status"] not in ("failed", "cancelled"):
             return t, f"status={t['status']}"
+        if _general_gpt_task(t):
+            attempt = _general_reservation_attempt(t)
+            if not attempt:
+                return t, "original general execution reservation is missing or mismatched; reconcile the original ID"
+            t["history"].append(dict(at=_now(), ev="retry", by=a.by, bound_resume=True))
+            t.update(status="pending", node_pref=t["node"], resume_attempt=attempt, runner_pid=None,
+                     rc=None, ended_at=None, started_at=None, reconcile_needed=False, note=f"collection retry by {a.by}")
+            return t, "ok"
         if t.get("node_pref") and t["node_pref"] != "auto":
             if t["node_pref"] in BANNED:
                 return t, f"GPUQ_BANNED_NODE {t['node_pref']}"
@@ -1052,8 +1231,22 @@ def cmd_run(a) -> int:
                      note="timing_exclusive conflicts with share_ok; refusing shared execution")
             return True
         return 2 if mutate(_abort_timing_conflict) else 1
+    # Refuse an unbound general-execution retry before starting any runner.
+    if _general_gpt_task(t):
+        bound = t.get("resume_attempt")
+        pending = _general_pending_file(t)
+        safe = (bool(bound) and bound == _general_reservation_attempt(t)) or (
+            not bound and t.get("attempts") == 1 and pending is not None and not os.path.lexists(pending)
+            and not os.path.lexists(_local_json(t["argv"])))
+        if not safe:
+            def reject(dd):
+                row = _find(dd, a.id)
+                if row["status"] == "running" and row.get("run_token") == a.token:
+                    _general_hold(row, "original general execution reservation is missing or mismatched")
+            mutate(reject)
+            return 2
     # Fail closed if an L40S collection retry lost or mutated its .pending receipt before execution.
-    if t.get("node") == "l40s-1" and t.get("resume_attempt"):
+    elif t.get("node") == "l40s-1" and t.get("resume_attempt"):
         lj_pre = _local_json(t["argv"])
         res_pre = lj_pre.with_name(lj_pre.name + ".pending") if lj_pre else None
         ok_pre = False
@@ -1141,7 +1334,9 @@ def cmd_run(a) -> int:
         if rc == 0:
             x.pop("resume_attempt", None)
             x.update(status="done", ended_at=t_end, runner_pid=None, result_sha256=_file_sha256(lj))
-        elif (rc in (1, 3) and remote_attempt and x["attempts"] < cfg["max_attempts"]
+        elif (rc in (1, 3) and remote_attempt
+              and (_general_reservation_attempt(x) == remote_attempt if _general_gpt_task(x)
+                   else x["attempts"] < cfg["max_attempts"])
               and (not x.get("resume_attempt") or x["resume_attempt"] == remote_attempt)):
             # Remote job still owns the reservation (e.g. max-wait hit): requeue on the same node; the next run
             # resumes the same attempt instead of launching a second one.
@@ -1328,7 +1523,9 @@ class _Pool:
                     and e.get("requested_gpu") in ("boden-4090d", "unknown")
                 }
                 self._remote["boden_done_ids"] = {
-                    str(j) for j in ((st.get("ready") or []) + (st.get("orphan_results") or [])) if j
+                    str(j.get("job_id") if isinstance(j, dict) else j)
+                    for j in ((st.get("ready") or []) + (st.get("orphan_results") or []))
+                    if (j.get("job_id") if isinstance(j, dict) else j)
                 }
                 self._remote["g1"] = bool(st.get("executor_ready", True))
             except Exception:  # noqa: BLE001
@@ -1341,9 +1538,9 @@ class _Pool:
             return False
         remote_ids = set(rem.get("boden_ids") or ())
         done_ids = set(rem.get("boden_done_ids") or ())
-        now_ts = _now()
-        cancel_grace_s = float(self.cfg.get("boden_cancel_grace_s", 900))
-        # Include running Boden tasks AND recently cancelled/failed Boden tasks whose remote terminal branch has NOT yet landed.
+        # Include running Boden tasks AND cancelled/failed Boden tasks whose remote terminal branch has NOT yet landed.
+        # Only release a cancelled/failed slot when we have a verified job_id matching remote ready/orphan_results
+        # (never drop an unknown-identity or still-exiting cancel solely by a blind timer).
         local_occupants: list[dict] = list(self.on_node("boden-4090d"))
         seen_tids = {row.get("id") for row in local_occupants}
         for row in self.all_tasks:
@@ -1355,19 +1552,16 @@ class _Pool:
                 has_pend = bool(pend and pend.exists())
                 if not (row.get("reconcile_needed") is True or has_pend):
                     continue
-                job_id = None
+                job_id = str(row.get("remote_job_id") or "").strip() or None
                 if has_pend:
                     try:
-                        job_id = json.loads(pend.read_text(encoding="utf-8")).get("job")
+                        p_job = json.loads(pend.read_text(encoding="utf-8")).get("job")
+                        if p_job:
+                            job_id = str(p_job).strip()
                     except (OSError, ValueError):
-                        job_id = None
-                # Auto-release capacity slot once remote result branch landed for this exact job_id.
+                        pass
+                # Auto-release capacity slot ONLY once remote result branch landed for this exact job_id.
                 if job_id and job_id in done_ids:
-                    continue
-                # If no .pending remains and cancel/fail aged past grace window without appearing in remote in_flight,
-                # do not permanently deadlock boden_max (status_lines still surfaces GPUQ_RECONCILE_NEEDED for audit).
-                ended_at = float(row.get("ended_at") or 0)
-                if not has_pend and ended_at > 0 and (now_ts - ended_at) > cancel_grace_s and (not job_id or job_id not in remote_ids):
                     continue
                 local_occupants.append(row)
                 seen_tids.add(row.get("id"))
@@ -1378,12 +1572,14 @@ class _Pool:
         for row in local_occupants:
             lj = _local_json(row.get("argv") or [])
             pend = lj.with_name(lj.name + ".pending") if lj else None
-            job_id = None
+            job_id = str(row.get("remote_job_id") or "").strip() or None
             if pend and pend.is_file():
                 try:
-                    job_id = json.loads(pend.read_text(encoding="utf-8")).get("job")
+                    p_job = json.loads(pend.read_text(encoding="utf-8")).get("job")
+                    if p_job:
+                        job_id = str(p_job).strip()
                 except (OSError, ValueError):
-                    job_id = None
+                    pass
             if job_id and job_id in remote_ids:
                 continue
             if job_id:
@@ -1432,6 +1628,8 @@ class _Pool:
         return self.ssh_ok(node, t)
 
     def pick(self, t: dict, d: dict) -> str | None:
+        if _general_gpt_task(t) and not _general_first_dispatch(t):
+            return t["node"] if _general_reservation_attempt(t) else None
         if t.get("resume_attempt"):
             # Collection needs no idle GPU. The runner verifies the reservation under its output lock.
             node = t.get("node")
@@ -1464,6 +1662,14 @@ def dispatch_pass(dry: bool = False) -> list[str]:
     # 1) reconcile runners that died without recording an exit (crash, reboot, killed dispatcher tree)
     def recon(d):
         for t in d["tasks"]:
+            if t["status"] == "pending" and _general_gpt_task(t) and not _general_first_dispatch(t):
+                attempt = _general_reservation_attempt(t)
+                if attempt:
+                    t.update(resume_attempt=attempt, node_pref=t["node"])
+                else:
+                    _general_hold(t, "original general execution reservation is missing or mismatched")
+                    events.append(f"RECONCILED {t['id']} -> failed")
+                continue
             if t["status"] != "running":
                 continue
             alive_f = logs / f"{t['id']}.alive"
@@ -1500,9 +1706,20 @@ def dispatch_pass(dry: bool = False) -> list[str]:
                     fresh_result = bool(mtime_ok and sha_changed and meta_ok and cur_sha)
                 except OSError:
                     fresh_result = False
-            if fresh_result:
-                t.update(status="done", ended_at=_now(), runner_pid=None, result_sha256=_file_sha256(lj),
+            is_general = _general_gpt_task(t)
+            if fresh_result and (not is_general or _general_harvest_logged(t, logs / f"{t['id']}.log", cur_sha)):
+                t.update(status="done", ended_at=_now(), runner_pid=None, result_sha256=cur_sha,
                          note="runner lost after verified fresh result landed")
+                if is_general:
+                    t.pop("resume_attempt", None)
+                    t["reconcile_needed"] = False
+            elif is_general:
+                attempt = _general_reservation_attempt(t)
+                if attempt:
+                    t.update(status="pending", node_pref=t["node"], runner_pid=None, started_at=None,
+                             resume_attempt=attempt, note="runner lost; collecting the original remote attempt")
+                else:
+                    _general_hold(t, "runner lost without the original reservation or verified result")
             elif still_remote and t["attempts"] < cfg["max_attempts"]:
                 # Remote reservation exists: resume same remote attempt on its original node only.
                 res_att = t.get("resume_attempt") or _pending_attempt(lj.with_name(lj.name + ".pending"))
@@ -1550,6 +1767,14 @@ def dispatch_pass(dry: bool = False) -> list[str]:
             t = _find(dd, tid)
             if t["status"] != "pending":
                 return None
+            if _general_gpt_task(t):
+                duplicates = sum(row.get("argv_task") == t["argv_task"] for row in dd["tasks"])
+                attempt = _general_reservation_attempt(t)
+                if duplicates != 1 or (not _general_first_dispatch(t) and (not attempt or node != t["node"])):
+                    _general_hold(t, "duplicate general execution key or original reservation changed before dispatch")
+                    return None
+                if attempt:
+                    t.update(resume_attempt=attempt, node_pref=node)
             lj = _local_json(t["argv"])
             t.update(status="running", node=node, started_at=_now(), attempts=t["attempts"] + 1, runner_pid=-1,
                      run_token=uuid.uuid4().hex, pre_existing_sha256=_file_sha256(lj), reconcile_needed=False)

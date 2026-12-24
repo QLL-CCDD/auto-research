@@ -493,12 +493,12 @@ HF_TRANSFER_REPO = (os.environ.get("AUTO_RESEARCH_HF_TRANSFER_REPO") or "Lei9999
 HF_TRANSFER_REPO_TYPE = "dataset"
 HF_PUBLIC_SAFE_SUFFIXES = {
     ".pt", ".pth", ".ckpt", ".safetensors", ".onnx", ".npz", ".npy", ".bin",
-    ".h5", ".hdf5", ".parquet", ".tar", ".tgz", ".gz", ".zip",
-    ".xml", ".obj", ".stl", ".glb", ".gltf", ".urdf", ".mjcf", ".mp4", ".png", ".jpg",
+    ".h5", ".hdf5", ".obj", ".stl", ".glb", ".gltf", ".urdf", ".mjcf",
 }
+HF_ARCHIVE_SUFFIXES = {".tar", ".tgz", ".gz", ".zip"}
 HF_SENSITIVE_NAME_TOKENS = (
-    "secret", "token", "apikey", "api_key", "credential", "passwd", "password",
-    "private", "id_rsa", "id_ed25519", ".env", ".pem", ".p12", ".key",
+    "secret", "token", "key", "cred", "passwd", "password", "auth",
+    "private", "id_rsa", "id_ed25519", ".env", ".pem", ".p12", ".cookie", ".session",
 )
 
 
@@ -506,12 +506,47 @@ def _hf_transfer_enabled() -> bool:
     return (os.environ.get("AUTO_RESEARCH_DISABLE_HF_TRANSFER") or "").strip().lower() not in ("1", "true", "yes")
 
 
+def _load_public_hf_manifest() -> set[str] | None:
+    manifest = (os.environ.get("AUTO_RESEARCH_HF_PUBLIC_MANIFEST") or "").strip()
+    if not manifest:
+        return None
+    p = Path(manifest)
+    if not p.is_file():
+        return set()
+    allowed: set[str] = set()
+    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        tok = line.strip()
+        if tok and not tok.startswith("#"):
+            allowed.add(tok.lower())
+    return allowed
+
+
 def _is_safe_for_public_hf(src: Path) -> bool:
-    """Allow only non-sensitive binary model/data/mesh payloads onto the public HF transfer hub (never secrets/code/json)."""
+    """Allow only non-sensitive binary model/tensor/mesh payloads onto the public HF transfer hub.
+
+    - Any sensitive filename token or multi-suffix archive/secret chain (e.g. .tar.gz, .env.bin) is rejected.
+    - Archives (.zip/.tar/.gz/.tgz) are rejected by default unless AUTO_RESEARCH_HF_ALLOW_ARCHIVES=1 is set.
+    - If AUTO_RESEARCH_HF_PUBLIC_MANIFEST is set, only files explicitly listed by filename or sha256 are allowed.
+    """
     low = src.name.lower()
     if any(tok in low for tok in HF_SENSITIVE_NAME_TOKENS):
         return False
-    return src.suffix.lower() in HF_PUBLIC_SAFE_SUFFIXES
+    suffixes = [s.lower() for s in src.suffixes]
+    if not suffixes:
+        return False
+    if any(s in {".env", ".pem", ".p12", ".key", ".cookie", ".session"} for s in suffixes):
+        return False
+    manifest = _load_public_hf_manifest()
+    if manifest is not None:
+        if low not in manifest:
+            if not src.is_file():
+                return False
+            digest = hashlib.sha256(src.read_bytes()).hexdigest().lower()
+            if digest not in manifest:
+                return False
+    if any(s in HF_ARCHIVE_SUFFIXES for s in suffixes):
+        return (os.environ.get("AUTO_RESEARCH_HF_ALLOW_ARCHIVES") or "").strip().lower() in ("1", "true", "yes")
+    return suffixes[-1] in HF_PUBLIC_SAFE_SUFFIXES
 
 
 def _ssh_transfer_timeout(num_bytes: int) -> int:
@@ -1182,7 +1217,7 @@ def _build_g1_run_cmd(script_rel: str, script_args: list[str], out_rel: str,
 
 def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: list[Path],
                    explicit_extra: list[Path], script_args: list[str], out_rel: str, local: Path, pending: Path,
-                   state: dict | None, attempt: str, request: str, legacy_request: str = "") -> int:
+                   state: dict | None, attempt: str, request: str, legacy_requests: tuple[str, ...] = ()) -> int:
     import colab_remote as g1
 
     gpu_tier, fallbacks = G1_REMOTE_NODES[node]
@@ -1194,8 +1229,14 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
     remote_cpu_limit_s = int(args.remote_cpu_limit) if args.remote_cpu_limit > 0 else 0
     run_cmd = _build_g1_run_cmd(script_rel, script_args, out_rel,
                                 wall_timeout_s=remote_timeout_s, cpu_limit_s=remote_cpu_limit_s)
-    # G1 job.json schema requires a positive integer timeout_min for the executor wrapper.
-    timeout_min = max(5, (int(remote_timeout_s if remote_timeout_s > 0 else args.max_wait) + 59) // 60)
+    # Decouple G1 job.json timeout_min completely from local --max-wait:
+    # when remote_timeout=0 (unlimited), use AUTO_RESEARCH_G1_DEFAULT_TIMEOUT_MIN (default 1440 min = 24h).
+    default_g1_timeout_min = max(720, int(os.environ.get("AUTO_RESEARCH_G1_DEFAULT_TIMEOUT_MIN") or 1440))
+    timeout_min = (
+        max(5, (remote_timeout_s + 59) // 60)
+        if remote_timeout_s > 0
+        else default_g1_timeout_min
+    )
 
     if args.dry_run:
         files = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
@@ -1242,13 +1283,14 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         return bool(changed)
 
     if state is not None:
-        is_legacy = "request_schema_version" not in state
-        req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and legacy_request and state["request"] == legacy_request)
+        sv = int(state.get("request_schema_version") or 1)
+        is_legacy = sv < 3
+        req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and state["request"] in legacy_requests)
         if not req_ok or (state["task"], state["node"], state["rdir"]) != (args.task, node, rdir):
             print(f"destination reserved by another request: {pending}", file=sys.stderr)
             return 2
         if is_legacy:
-            print(f"REMOTE_JOB_LEGACY_RESUME node={node} attempt={attempt} job_id={job_id}")
+            print(f"REMOTE_JOB_LEGACY_RESUME schema=v{sv} node={node} attempt={attempt} job_id={job_id}")
         if inputs_changed():
             return 2
         print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt} job_id={job_id}")
@@ -1272,7 +1314,7 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             content_bytes=job_bytes,
             message=f"chore(colab-job): dispatch {job_id}",
         )
-        state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir, request=request, request_schema_version=2,
+        state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir, request=request, request_schema_version=3,
                      pid=None, job=job_id,
                      source_sha=source_sha, env=remote_env, setup=setup_cmd, script=script_rel, share_ok=share_ok)
         _reserve(args, state, pending, f"colab-results/{job_id}")
@@ -1301,7 +1343,8 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             info = g1.collect_job(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, dest_overrides={out_rel: local},
                                   expected_source_sha=state.get("source_sha", ""))
         except (ValueError, RuntimeError, FileNotFoundError) as exc:
-            # Result branch landed on remote, so terminal outcome is known unless fetch failed OR cleanup was unconfirmed (rc=142).
+            # Result branch landed on remote; inspect structured status.json/result.json in addition to exception text
+            # so exit_code=142 or cleanup_confirmed=False NEVER releases registration or deletes .pending (P1).
             msg = str(exc)
             cleanup_unconfirmed = (
                 "group_cleanup_incomplete" in msg
@@ -1310,6 +1353,19 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
                 or "code 142" in msg
                 or "exit 142" in msg
             )
+            if not cleanup_unconfirmed:
+                for rel_meta in (f"colab_bridge/results/{job_id}/status.json", f"colab_bridge/results/{job_id}/result.json"):
+                    sh = g1._git(REPO_ROOT, ["show", f"refs/colab_remote/results/{job_id}:{rel_meta}"], check=False)
+                    if sh.returncode == 0:
+                        try:
+                            meta = json.loads(sh.stdout.decode("utf-8", "replace"))
+                            if isinstance(meta, dict):
+                                ec = meta.get("exit_code", meta.get("rc", meta.get("returncode")))
+                                if ec == 142 or meta.get("cleanup_confirmed") is False:
+                                    cleanup_unconfirmed = True
+                                    break
+                        except ValueError:
+                            pass
             if not cleanup_unconfirmed and "not found on remote" not in msg and "git fetch" not in msg:
                 terminal = True
             raise
@@ -1475,11 +1531,17 @@ def _dispatch(ap, args, script_path, local, pending, state):
         remote_cpu_limit_s = int(args.remote_cpu_limit) if args.remote_cpu_limit > 0 else 0
         inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key),
                   remote_timeout_s, remote_cpu_limit_s, bool(args.share_ok)]
-        legacy_inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key)]
+        legacy_inputs_v1 = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key)]
+        # v2 (484fd72) mistakenly hashed max_wait when remote_timeout==0; allow pure --resume-attempt collection only.
+        legacy_inputs_v2 = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key),
+                            (args.remote_timeout if args.remote_timeout > 0 else args.max_wait), remote_cpu_limit_s, bool(args.share_ok)]
         request = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
-        legacy_request = hashlib.sha256(json.dumps(legacy_inputs, sort_keys=True).encode()).hexdigest()
+        legacy_requests = (
+            hashlib.sha256(json.dumps(legacy_inputs_v1, sort_keys=True).encode()).hexdigest(),
+            hashlib.sha256(json.dumps(legacy_inputs_v2, sort_keys=True).encode()).hexdigest(),
+        )
         try:
-            return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request, legacy_request=legacy_request)
+            return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request, legacy_requests=legacy_requests)
         except Exception as exc:
             reason = type(exc).__name__ if isinstance(exc, subprocess.SubprocessError) else str(exc)
             event = "REMOTE_JOB_PENDING" if pending.exists() else "REMOTE_JOB_FAILED"
@@ -1523,13 +1585,18 @@ def _dispatch(ap, args, script_path, local, pending, state):
     eff_res = _l40s_effective_resource(args) if node == "l40s-1" else ""
     inputs = [args.task, args.stage, args.gpu, node, rjson, files, argv, sorted(args.require_key),
               remote_timeout_s, remote_cpu_limit_s, eff_res, bool(args.share_ok)]
-    legacy_inputs = [args.task, args.stage, args.gpu, node, rjson, files, argv, sorted(args.require_key)]
+    legacy_inputs_v1 = [args.task, args.stage, args.gpu, node, rjson, files, argv, sorted(args.require_key)]
+    legacy_inputs_v2 = [args.task, args.stage, args.gpu, node, rjson, files, argv, sorted(args.require_key),
+                        (args.remote_timeout if args.remote_timeout > 0 else args.max_wait), remote_cpu_limit_s, eff_res, bool(args.share_ok)]
     request = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
-    legacy_request = hashlib.sha256(json.dumps(legacy_inputs, sort_keys=True).encode()).hexdigest()
+    legacy_requests = (
+        hashlib.sha256(json.dumps(legacy_inputs_v1, sort_keys=True).encode()).hexdigest(),
+        hashlib.sha256(json.dumps(legacy_inputs_v2, sort_keys=True).encode()).hexdigest(),
+    )
     try:
         if state is None:
             state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir,
-                         request=request, request_schema_version=2, pid=None, job=None)
+                         request=request, request_schema_version=3, pid=None, job=None)
             if node == "l40s-1":
                 state["l40s_resource"] = _l40s_effective_resource(args)
             _launch(args, state, pending, uploads, command)
@@ -1543,13 +1610,14 @@ def _dispatch(ap, args, script_path, local, pending, state):
                         file=sys.stderr,
                     )
                     return 2
-            is_legacy = "request_schema_version" not in state
-            req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and state["request"] == legacy_request)
+            sv = int(state.get("request_schema_version") or 1)
+            is_legacy = sv < 3
+            req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and state["request"] in legacy_requests)
             if not req_ok or (state["task"], state["node"], state["rdir"]) != (args.task, node, rdir):
                 print(f"destination reserved by another request: {pending}", file=sys.stderr)
                 return 2
             if is_legacy:
-                print(f"REMOTE_JOB_LEGACY_RESUME node={node} attempt={attempt}")
+                print(f"REMOTE_JOB_LEGACY_RESUME schema=v{sv} node={node} attempt={attempt}")
             else:
                 print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
         return _harvest(args, state, pending, rjson, local)

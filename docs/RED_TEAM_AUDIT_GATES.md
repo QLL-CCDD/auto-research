@@ -34,7 +34,7 @@
 | G11 | 统计口径 | MDE 带功效项 z_{1−β}；N≤10 的 τ/r 附 CI 或精确置换 p；标明 std 的 ddof；多重比较做 Holm；eRank 按 Roy–Vetterli 定义 | — | BENCH-01 MDE 低估约 51%、eRank 用 S² |
 | G12 | 跨硬件 / 跨稿混用 | 同一句对比引用的 JSON 必须来自同一 GPU/精度/max_steps；正文引用的文件必须在本稿数据目录内 | — | VLA-02 5090 vs L40S；BENCH-01 引用 bench02 JSON |
 | G13 | 编译期合规扫描（按目标会议适配） | PDF 中的 Pending/auto-populated/`*.py`/`verified_*`/原始 label/内部代号/本地路径；**ICML**：必含 `Impact Statement`、正文 ≤8 页、`icml2027.sty`；**RSS/CoRL**：正文 ≤8 页、官方双盲匿名模板；**IROS/ICRA**：IEEE `ieeeconf` 总长 ≤8 页（含参考文献，无内嵌长附录）+ 必附闭环操作补充视频 `Supplementary Video` | P | CA-01 占位段；BENCH-04 缺 Impact Statement、印出 `tab:` 与 `run_gateB`；VLA-02 `verified_vla02_stats.json` |
-| G14 | 撞车复查四节点 | 立项、Gate-A、封版、截稿前 14 天各查一次；HIGH 重叠必须引用并写 `delta_boundary` | P / L | W2-07 ↔ 2609.34599；VLA-06 ↔ 2610.30735；CA-01 ↔ 2610.37196 |
+| G14 | 撞车复查四节点 | 立项、Gate-A、封版、截稿前 14 天各查一次；2026-12 前前置文献 HIGH 重叠必须引用并写 `delta_boundary`（2026-12 同期公开预印本 `arXiv:2612.*` 按钱磊拍板属独立并行同期工作，豁免强制引用且不牵制主线） | P / L | W2-07 ↔ 2609.34599；VLA-06 ↔ 2610.30735；CA-01 ↔ 2610.37196 |
 | G15 | 思想来源 | 课题源自审稿意见/他人在审稿的，正文必须致谢；不得把在审匿名稿当批判靶子 | P（log 字段） | CA-01 ↔ Reviewer 3bcr |
 | G16 | 组合冲突 | 同一会议多稿：抽取 (骨干, 基准, 算子) 结论方向，方向相反报警；同 Track 标题/结构相似度检测 | — | VLA-06 × CA-01（z=0、Medoid 结论相反）；BENCH-01 × 04 同模板 |
 | G17 | 封版前独立红队 | `sealed_vault` 只收 `independent_red_team_passed=true` 且附 `red_team_report` 的稿件；红队不得看自评文档，且至少 2 路 | L | 5/5 原封版被击穿 |
