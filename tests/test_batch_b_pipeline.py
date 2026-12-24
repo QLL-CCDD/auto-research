@@ -421,13 +421,15 @@ class TestP006CardSeparationAndP102P105(unittest.TestCase):
 
     def test_p102_plan_version_cap_and_p105_cost_separation(self):
         with tempfile.TemporaryDirectory() as td, isolated_queue(td) as q:
-            # Same plan_version=v1 across 2 suites + 0a/0b + tier1 -> does NOT consume 2nd formal version!
+            # Same plan_version=v1 across 2 suites + 0a/0b + tier1 -> does NOT consume extra formal versions; cap is 4!
             for task, stage, pv, suite, sub in [
                 ("nv12_v1_s1_0a", "probe", "v1", "metaworld", "0a"),
                 ("nv12_v1_s2_0a", "probe", "v1", "robosuite", "0a"),
                 ("nv12_v1_s1_0b", "probe", "v1", "metaworld", "0b"),
                 ("nv12_v1_t1", "tier1", "v1", "metaworld", "tier1"),
                 ("nv12_v2_s1_0a", "probe", "v2", "metaworld", "0a"),
+                ("nv12_v3_s1_0a", "probe", "v3", "metaworld", "0a"),
+                ("nv12_v4_s1_0a", "probe", "v4", "metaworld", "0a"),
             ]:
                 with contextlib.redirect_stdout(io.StringIO()):
                     rc = gq.main(["submit", "--lane", "NV12", "--topic", "NV12-01", "--stage", stage,
@@ -435,13 +437,13 @@ class TestP006CardSeparationAndP102P105(unittest.TestCase):
                                   "--dir", "experiments/x", "--script", "experiments/x/run.py",
                                   "--task", task, "--remote-json", f"{task}.json"])
                 self.assertEqual(rc, 0, f"failed on {task}")
-            # 3rd formal plan_version v3 without --override MUST be rejected with rc 4!
+            # 5th formal plan_version v5 without --override MUST be rejected with rc 4!
             with contextlib.redirect_stderr(io.StringIO()):
-                rc3 = gq.main(["submit", "--lane", "NV12", "--topic", "NV12-01", "--stage", "probe",
-                               "--plan-version", "v3", "--no-check", "--",
+                rc5 = gq.main(["submit", "--lane", "NV12", "--topic", "NV12-01", "--stage", "probe",
+                               "--plan-version", "v5", "--no-check", "--",
                                "--dir", "experiments/x", "--script", "experiments/x/run.py",
-                               "--task", "nv12_v3_0a", "--remote-json", "v3.json"])
-            self.assertEqual(rc3, 4)
+                               "--task", "nv12_v5_0a", "--remote-json", "v5.json"])
+            self.assertEqual(rc5, 4)
 
             # P1-05: cost_ledger separates stages, deduplicates resumed remote_attempt, never returns 0 on missing topic
             d = gq.load()

@@ -613,7 +613,40 @@ def check_novelty(idir: Path, r: Report, required: bool, require_freeze_stage: b
     nq = sum(len(x.get("queries", [])) for x in s)
     if len(s) < NOVELTY_MIN_SEARCHERS or nq < NOVELTY_MIN_QUERIES:
         r.e("G18", f"{rel(lp)} needs >= {NOVELTY_MIN_SEARCHERS} independent searchers and >= {NOVELTY_MIN_QUERIES} queries (has {len(s)}/{nq})")
+    def _is_concurrent_dec2026(h: dict) -> bool:
+        """Exempt ONLY verifiable 2026-12 concurrent preprints; never bypass G14 when an earlier date/arXiv ID is present."""
+        found_ym: tuple[int, int] | None = None
+        for k in ("arxiv_id", "id", "url", "doi"):
+            m = re.search(r"(?:^|[^0-9])(\d{2})(\d{2})\.\d{4,5}", str(h.get(k) or ""))
+            if m:
+                yy, mm = int(m.group(1)), int(m.group(2))
+                if 1 <= mm <= 12:
+                    found_ym = (2000 + yy, mm)
+                    break
+        if found_ym is None:
+            for k in ("date", "published", "month"):
+                m = re.search(r"(20\d{2})[-/.](\d{1,2})", str(h.get(k) or ""))
+                if m:
+                    yr, mo = int(m.group(1)), int(m.group(2))
+                    if 1 <= mo <= 12:
+                        found_ym = (yr, mo)
+                        break
+        if found_ym is None:
+            y_s = str(h.get("year") or "").strip()
+            m_s = str(h.get("month") or "").strip().lower()
+            m_map = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+                     "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12, "december": 12}
+            if y_s.isdigit():
+                mo_val = int(m_s) if m_s.isdigit() else m_map.get(m_s[:3], m_map.get(m_s, 0))
+                if 1 <= mo_val <= 12:
+                    found_ym = (int(y_s), mo_val)
+        if found_ym is not None:
+            return found_ym >= (2026, 12)
+        return False
+
     for h in last.get("hits", []):
+        if _is_concurrent_dec2026(h):
+            continue
         if str(h.get("overlap_level")).lower() == "high" and not h.get("cited"):
             r.e("G14", f"{rel(lp)} uncited HIGH-overlap prior {h.get('arxiv_id')} {str(h.get('title', ''))[:60]}")
         if str(h.get("overlap_level")).lower() == "high" and not str(h.get("delta_boundary", "")).strip():

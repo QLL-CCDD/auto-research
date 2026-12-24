@@ -100,6 +100,71 @@ else:
     return 0
 
 
+def pull_tail(remote_path: str, local_path: str | Path, max_bytes: int = 0) -> int:
+    """Chunked pull of the trailing `max_bytes` of a remote file (or full file when max_bytes <= 0).
+
+    Locks a consistent `[start_offset, end_offset)` byte slice on the first frame so active growing
+    log files still pass exact SHA-256 verification without ever overflowing a single Cell 0 stdout.
+    """
+    if max_bytes <= 0:
+        return cmd_pull(argparse.Namespace(remote_path=str(remote_path), local_path=str(local_path)))
+    remote = str(remote_path)
+    token = uuid.uuid4().hex
+    data = bytearray()
+    start_offset: int | None = None
+    target_len: int | None = None
+    digest: str | None = None
+    while target_len is None or len(data) < target_len:
+        cur_read_offset = 0 if start_offset is None else (start_offset + len(data))
+        rem = max_bytes if target_len is None else (target_len - len(data))
+        want = min(CHUNK_BYTES, max(0, rem))
+        code = f"""
+import base64, pathlib, hashlib
+_p = pathlib.Path({remote!r})
+if not _p.is_file():
+    print('MISSING', {token!r})
+else:
+    _sz = _p.stat().st_size
+    if {start_offset is None!r}:
+        _start = max(0, _sz - {int(max_bytes)})
+        _total = _sz - _start
+        with _p.open('rb') as _f:
+            _f.seek(_start)
+            _all = _f.read(_total)
+        _dg = hashlib.sha256(_all).hexdigest()
+        _chunk = _all[:{want}]
+        print({token!r}, _start, _total, _dg, base64.b64encode(_chunk).decode('ascii') or '-')
+    else:
+        with _p.open('rb') as _f:
+            _f.seek({cur_read_offset})
+            _chunk = _f.read({want})
+        print({token!r}, {start_offset}, {target_len}, '-', base64.b64encode(_chunk).decode('ascii') or '-')
+"""
+        out = run_cell0(code, timeout_s=60).strip()
+        if out == f"MISSING {token}":
+            return 2
+        parts = out.split()
+        if len(parts) != 5 or parts[0] != token:
+            return 1
+        if start_offset is None:
+            start_offset, target_len, digest = int(parts[1]), int(parts[2]), parts[3]
+        elif int(parts[1]) != start_offset or int(parts[2]) != target_len:
+            return 1
+        chunk = b"" if parts[4] == "-" else base64.b64decode(parts[4], validate=True)
+        expected_chunk = min(CHUNK_BYTES, target_len - len(data))
+        if len(chunk) != expected_chunk:
+            return 1
+        data.extend(chunk)
+    if hashlib.sha256(data).hexdigest() != digest:
+        return 1
+    dst = Path(local_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + f".{token}.part")
+    tmp.write_bytes(data)
+    tmp.replace(dst)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)

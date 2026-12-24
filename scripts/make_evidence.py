@@ -80,6 +80,89 @@ def _result_part(obj) -> dict:
     return obj["result"] if isinstance(obj.get("result"), dict) else obj
 
 
+_G42_ML_VENUES = ("icml", "neurips", "iclr")
+_G42_DIAGNOSTIC_TYPES = ("diagnostic", "benchmark", "analysis", "phenomenon", "empirical_phenomenon")
+_G42_SYNTHETIC_ONLY = frozenset({"none", "synthetic_only", "self_made", "toy", "internal_only", "无", "自造"})
+_G42_PEER_SIM_WARN_THRESHOLD = 0.15
+
+
+def _g42_nonempty_list(val) -> list[str]:
+    if isinstance(val, list):
+        return [str(x).strip() for x in val if rb.present(str(x)) and str(x).strip().lower() not in _G42_SYNTHETIC_ONLY]
+    if isinstance(val, str) and rb.present(val) and val.strip().lower() not in _G42_SYNTHETIC_ONLY:
+        parts = [p.strip() for p in val.replace("；", ";").split(";") if p.strip()]
+        return [p for p in parts if rb.present(p) and p.lower() not in _G42_SYNTHETIC_ONLY]
+    return []
+
+
+def check_g42(brief: dict, plan: dict) -> list[str]:
+    """G42: Anti-triviality (1+1=2), target-venue carrier alignment, and 0-GPU peer-similarity guard.
+
+    Strictly backward-compatible with legacy scopes that omit G42 fields; fail-closed whenever
+    claim_type, target_venue, or peer_mean_sim is declared. Does not trigger or replace P4/P5
+    full simulated AI review (aligned with P1-01 and P1-04).
+    """
+    errs: list[str] = []
+    if not isinstance(brief, dict):
+        brief = {}
+    if not isinstance(plan, dict):
+        plan = {}
+
+    # G42-A: Diagnostic / benchmark / phenomenon claims must name >=2 concrete published targets overturned
+    #        and supply a 1-sentence anti-triviality pre-mortem.
+    ctype = str(brief.get("claim_type") or "").strip().lower()
+    if ctype and any(tok in ctype for tok in _G42_DIAGNOSTIC_TYPES):
+        targets = _g42_nonempty_list(brief.get("overturned_targets"))
+        if len(targets) < 2:
+            errs.append(
+                "[G42_NO_OVERTURNED_TARGET] 诊断/现象/基准类课题必须在 brief.overturned_targets 具名至少 2 条"
+                "被直接推翻或修正的已发表论文(arXiv/顶会ID)或公开榜单结论（禁止自造沙箱重述教科书 1+1=2 常识）"
+            )
+        if not rb.present(brief.get("premortem_triviality")):
+            errs.append(
+                "[G42_MISSING_PREMORTEM] 诊断/现象/基准类课题必须填写 brief.premortem_triviality（一句 0-GPU 预验尸："
+                "假设实验全按预期成功，为何不会被一句“教科书已知常识”拒稿）"
+            )
+
+    # G42-B: Pure ML venues (ICML/NeurIPS/ICLR non-Position) require real ML models and public benchmarks
+    #        whenever declared (or explicitly disallow zero/synthetic-only carriers).
+    venue_raw = str(
+        plan.get("target_venue") or plan.get("venue")
+        or brief.get("target_venue") or brief.get("venue")
+        or ""
+    ).strip().lower()
+    is_ml_venue = any(v in venue_raw for v in _G42_ML_VENUES) and ("position" not in venue_raw)
+    if is_ml_venue:
+        if "ml_models" in plan or "ml_model_count" in plan:
+            ml_list = _g42_nonempty_list(plan.get("ml_models"))
+            ml_cnt = plan.get("ml_model_count")
+            zero_ml = (rb.number(ml_cnt) and float(ml_cnt) <= 0) or ("ml_models" in plan and len(ml_list) == 0)
+            if zero_ml:
+                errs.append(
+                    "[G42_VENUE_CARRIER_MISMATCH] 目标顶会为纯 ML 会议（ICML/NeurIPS/ICLR 非 Position），"
+                    "但 plan.ml_models / ml_model_count 为空或 0；须纳入主流学习型模型对照，或改挂对口力学/机器人仿真出口"
+                )
+        if "public_benchmark" in plan or "public_benchmark_count" in plan:
+            bm_list = _g42_nonempty_list(plan.get("public_benchmark"))
+            bm_cnt = plan.get("public_benchmark_count")
+            zero_bm = (rb.number(bm_cnt) and float(bm_cnt) <= 0) or ("public_benchmark" in plan and len(bm_list) == 0)
+            if zero_bm:
+                errs.append(
+                    "[G42_VENUE_CARRIER_MISMATCH] 目标顶会为纯 ML 会议（ICML/NeurIPS/ICLR 非 Position），"
+                    "但 plan.public_benchmark / public_benchmark_count 为空或纯自造合成沙箱；须接入公开基准或改挂对口出口"
+                )
+
+    # G42-C: 0-GPU search-peers low-similarity early warning (< 0.15 requires explicit justification).
+    sim = brief.get("peer_mean_sim")
+    if rb.number(sim) and float(sim) < _G42_PEER_SIM_WARN_THRESHOLD:
+        if not rb.present(brief.get("peer_sim_justification")):
+            errs.append(
+                f"[G42_LOW_PEER_SIMILARITY] 立项 search-peers 均相似度 peer_mean_sim={float(sim):.3f} < "
+                f"{_G42_PEER_SIM_WARN_THRESHOLD:.2f}（赛道载体疑似错配）；须补充 brief.peer_sim_justification 说明或调整目标会议"
+            )
+    return errs
+
+
 def check(brief: dict, plan: dict, probe: dict | None, pilot: dict | None, result: dict | None,
           *, require_stages: tuple[str, ...] = (), repo_root: Path | None = None) -> list[str]:
     """Problems the router would turn into a HOLD/STOP card, in its own words. Empty list = passes the contract."""
@@ -100,6 +183,7 @@ def check(brief: dict, plan: dict, probe: dict | None, pilot: dict | None, resul
                 + (["target<minimum 或 cost_cap<0"] if not miss and not nums else [])))
         if plan and not rb.present(plan.get("experiment")):
             errs.append("[CONTRACT_MISSING] plan.experiment 缺（experiments/<目录>）")
+        errs.extend(check_g42(brief, plan))
     if "probe" in require_stages and probe is None:
         errs.append("[CONTRACT_MISSING] 缺 probe 阶段输入（初审/总控证据包必须包含 probe）")
     if "pilot" in require_stages and pilot is None:
@@ -239,26 +323,63 @@ def render_views_from_scope(scope_obj: dict) -> dict:
     brief, plan = _scope_parts(scope_obj)
     cid = str(scope_obj.get("id") or plan.get("experiment") or "CANDIDATE")
     scope_digest = rb.digest({"brief": brief, "plan": plan})
-    card_md = "\n".join([
-        f"# Idea 卡片 · {cid}（source_digest={scope_digest[:12]}）",
+    g42_venue = plan.get("target_venue") or brief.get("target_venue") or ""
+    g42_bm = plan.get("public_benchmark")
+    g42_ml = plan.get("ml_models")
+    g42_targets = _g42_nonempty_list(brief.get("overturned_targets"))
+    g42_premortem = brief.get("premortem_triviality") or ""
+    g42_sim = brief.get("peer_mean_sim")
+    upstream_lineage = str(brief.get("upstream_lineage") or "").strip()
+    independent_flaw = str(brief.get("independent_flaw_analysis") or "").strip()
+    hero_concept = str(brief.get("hero_concept") or plan.get("hero_concept") or "").strip()
+    ac_pitch = str(brief.get("ac_champion_pitch") or plan.get("ac_champion_pitch") or "").strip()
+    decisive_figs = _g42_nonempty_list(plan.get("decisive_figures") or brief.get("decisive_figures"))
+    carrier_extra = []
+    if g42_venue:
+        carrier_extra.append(f"目标会议：{g42_venue}")
+    if g42_bm is not None:
+        carrier_extra.append(f"公开基准：{g42_bm}")
+    if g42_ml is not None:
+        carrier_extra.append(f"ML 模型：{g42_ml}")
+    carrier_suffix = ("；" + "；".join(carrier_extra)) if carrier_extra else ""
+    target_suffix = f"；被推翻/修正靶子({len(g42_targets)})：{' / '.join(g42_targets[:4])}" if g42_targets else ""
+    risk_extra = []
+    if g42_premortem:
+        risk_extra.append(f"0-GPU 反常识预验尸：{g42_premortem}")
+    if rb.number(g42_sim):
+        risk_extra.append(f"search-peers 均相似度：{float(g42_sim):.3f}")
+    risk_suffix = ("；" + "；".join(risk_extra)) if risk_extra else ""
+    lineage_suffix = f"；上游谱系与融合：{upstream_lineage}" if upstream_lineage else ""
+    flaw_suffix = f"；独立实验/上游漏洞解剖：{independent_flaw}" if independent_flaw else ""
+    card_lines = [f"# Idea 卡片 · {cid}（source_digest={scope_digest[:12]}）"]
+    card_lines.extend([
         f"1. **核心科学问题**：{brief.get('science_question') or brief.get('loss') or '未填'}",
-        f"2. **现有方法的局限**：{brief.get('loss') or '未填'}",
-        f"3. **已有研究与剩余缺口**：近邻：{brief.get('prior') or '未填'}；缺口：{brief.get('gap') or '未填'}",
+        f"2. **现有方法的局限（不盲信作者自述）**：{brief.get('loss') or '未填'}{flaw_suffix}",
+        f"3. **已有研究、上游谱系与剩余缺口**：近邻：{brief.get('prior') or '未填'}{lineage_suffix}；缺口：{brief.get('gap') or '未填'}{target_suffix}",
         f"4. **核心机制**：{brief.get('mechanism') or brief.get('gap') or '未填'}",
-        f"5. **推广能力与载体**：载体：{plan.get('experiment') or '未填'}；推广：{brief.get('transfer_scope') or plan.get('split') or '未填'}",
+        f"5. **推广能力与载体**：载体：{plan.get('experiment') or '未填'}；推广：{brief.get('transfer_scope') or plan.get('split') or '未填'}{carrier_suffix}",
         f"6. **最小判别实验**：强对照：{brief.get('baseline') or '未填'}；否决条件：{brief.get('falsifier') or plan.get('stop') or '未填'}",
         f"7. **完整实验可行性**：主轴 `{plan.get('axis') or '-'}`（目标 `{plan.get('target')}` / 底线 `{plan.get('minimum')}`），预算上限 `{plan.get('cost_cap')}` GPUh",
-        f"8. **论文成文潜力与护栏**：护栏：{plan.get('guard') or '未填'}；收口：{plan.get('closure') or '证据足以支撑一篇完整论文即收口'}",
-        f"9. **最大拒稿风险**：{brief.get('top_risk') or brief.get('falsifier') or '待中期核查'}",
+        f"8. **论文成文潜力与护栏**：护栏：{plan.get('guard') or '未填'}；收口：{plan.get('closure') or '证据足以支撑一篇完整论文即收口'}" + (f"；核心主图表：{' / '.join(decisive_figs[:4])}" if decisive_figs else ""),
+        f"9. **最大拒稿风险**：{brief.get('top_risk') or brief.get('falsifier') or '待中期核查'}{risk_suffix}",
         f"10. **推荐结论**：{brief.get('recommendation') or ('淘汰（已覆盖）' if brief.get('covered') is True else '优先验证')}",
     ])
+    if hero_concept or ac_pitch:
+        card_lines.append(
+            f"11. **后期成文包装（可选，收口阶段精炼）**：概念名 `{hero_concept or '待凝练'}`"
+            + (f"；成文核心卖点：{ac_pitch}" if ac_pitch else "")
+        )
+    card_md = "\n".join(card_lines)
     row = {
         "id": cid,
         "source_digest": scope_digest,
+        "upstream_lineage": upstream_lineage[:100],
+        "independent_flaw": independent_flaw[:120],
         "problem": str(brief.get("science_question") or brief.get("loss") or "")[:80],
         "axis": str(plan.get("axis") or ""),
         "baseline": str(brief.get("baseline") or "")[:80],
         "cost_cap": plan.get("cost_cap"),
+        "hero_concept": hero_concept[:80],
         "recommendation": str(brief.get("recommendation") or ("淘汰" if brief.get("covered") is True else "优先验证")),
     }
     return {"id": cid, "source_digest": scope_digest, "idea_card_md": card_md, "comparison_row": row}
@@ -280,7 +401,37 @@ def format_decision_line(card: dict, *, followup: dict | None = None) -> str:
     return f"{support} | 最强反例: {counter} | 下一项及成本: {nxt_part} | 两分支行动: {branch_part}"
 
 
-def decide_card(evidence: dict, checks: dict, *, advisory_evidence: list[dict] | None = None) -> dict:
+def _load_core_review(path_str: str | None) -> dict | None:
+    """Load core-claim re-review status from either a review directory or a JSON summary file."""
+    if not path_str:
+        return None
+    p = Path(path_str).resolve()
+    if p.is_dir():
+        try:
+            try:
+                from offline_queue import core_claim_review as ccr_mod
+            except ImportError:
+                import core_claim_review as ccr_mod  # type: ignore
+            info = ccr_mod.inspect_core_review(p)
+            info["required"] = True
+            info["review_dir"] = str(p)
+            return info
+        except Exception as exc:
+            return {"required": True, "status": f"inspect_error:{exc}", "review_dir": str(p)}
+    obj = json.loads(p.read_text(encoding="utf-8-sig"))
+    if isinstance(obj, dict):
+        obj.setdefault("required", True)
+        return obj
+    return {"required": True, "status": "invalid_core_review_file"}
+
+
+def decide_card(
+    evidence: dict,
+    checks: dict,
+    *,
+    advisory_evidence: list[dict] | None = None,
+    core_claim_review: dict | None = None,
+) -> dict:
     """P0-06: unified result-card decision reusing research_batch.card, keeping review PASS, card verdict and writing auth distinct."""
     ev_ver = rb.digest(evidence)
     if checks.get("evidence_version") and checks["evidence_version"] != ev_ver:
@@ -295,6 +446,8 @@ def decide_card(evidence: dict, checks: dict, *, advisory_evidence: list[dict] |
     row["checks"] = checks
     if advisory_evidence:
         row["advisory_evidence"] = advisory_evidence
+    if core_claim_review is not None:
+        row["core_claim_review"] = core_claim_review
     card = rb.card(row)
     card["evidence_version"] = ev_ver
     card["write_authorized"] = False
@@ -321,10 +474,12 @@ def main(argv=None) -> int:
             s.add_argument("--measured-gpuh-topic", default="", help="按任务队列实测生成成本分账的题号")
             s.add_argument("--queue-dir", default=str(Q_DEFAULT))
             s.add_argument("--advisory", action="append", default=[], help="附加参考证据路径（如 GPT reply.json，不替代 checks.json）")
+            s.add_argument("--core-review", default="", help="可选：核心贡献变化专项重审目录或状态 JSON（独立于 P4/P5 模拟审稿与正式票据）")
     dec = sp.add_parser("decide", help="复用 research_batch.card 统一产出结果卡结论（不授权写稿）")
     dec.add_argument("--evidence", required=True)
     dec.add_argument("--checks", required=True)
     dec.add_argument("--advisory", action="append", default=[])
+    dec.add_argument("--core-review", default="", help="可选：核心贡献变化专项重审目录或状态 JSON（未通过时阻断旧结论带入与推荐写作）")
     rv = sp.add_parser("render-views", help="P1-03: 从单一事实源 scope.json 生成 10 项 Idea 卡片与横向比较行")
     rv.add_argument("--scope", required=True)
     rv.add_argument("--out-card", default="")
@@ -341,7 +496,8 @@ def main(argv=None) -> int:
         ev = _load(a.evidence)
         ch = _load(a.checks)
         adv = [{"path": p, "role": "advisory"} for p in a.advisory]
-        card = decide_card(ev, ch, advisory_evidence=adv)
+        ccr = _load_core_review(a.core_review) if a.core_review else None
+        card = decide_card(ev, ch, advisory_evidence=adv, core_claim_review=ccr)
         print(json.dumps(card, ensure_ascii=False, indent=2))
         return 0 if card.get("decision") in ("WRITE_CANDIDATE", "ONE_TEST", "HOLD", "STOP") else 1
 
@@ -381,6 +537,8 @@ def main(argv=None) -> int:
         ev["cost_ledger"] = cost_breakdown
     if a.advisory:
         ev["advisory_evidence"] = [{"path": p, "role": "advisory"} for p in a.advisory]
+    if a.core_review:
+        ev["core_claim_review"] = _load_core_review(a.core_review)
     name = "evidence.json"
     if result is not None:
         ev["result"] = result

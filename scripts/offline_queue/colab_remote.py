@@ -939,7 +939,15 @@ def collect_job(
     got_status = str(status_obj.get("status") or "")
     if got_status != "completed":
         reason = status_obj.get("reason") or status_obj.get("error") or status_obj.get("message") or ""
-        raise RuntimeError(f"remote job status is {got_status!r} (not 'completed') {reason}".strip())
+        extra_bits: list[str] = []
+        for k in ("exit_code", "rc", "returncode"):
+            if status_obj.get(k) is not None:
+                extra_bits.append(f"exit_code={status_obj.get(k)}")
+                break
+        if status_obj.get("cleanup_confirmed") is False:
+            extra_bits.append("cleanup_confirmed=False")
+        extra_str = (" " + " ".join(extra_bits)) if extra_bits else ""
+        raise RuntimeError(f"remote job status is {got_status!r} (not 'completed') {reason}{extra_str}".strip())
     _check_actual_gpu(job_obj, status_obj)
 
     artifacts = [_validate_rel_posix_path(a, "artifact") for a in (job_obj.get("artifacts") or [])]

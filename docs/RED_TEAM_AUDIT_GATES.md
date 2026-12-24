@@ -8,11 +8,11 @@
 
 | 节点 | 必过门禁 | 执行者 |
 |---|---|---|
-| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.7 万篇顶会录用库）、G22、G36（arXiv API 标题+任务域强核验）、G38（公开表一手 `.tex` 溯源）、G40（语料组合指纹查重） | 立项 agent + 1 个独立检索 agent |
+| 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.7 万篇顶会录用库）、G22、G36（arXiv API 标题+任务域强核验）、G38（公开表一手 `.tex` 溯源）、G40（语料组合指纹查重）、**G42（反 1+1=2 具名靶子 + 目标顶会载体对齐 + `search-peers` 相似度预检）** | 立项 agent + 1 个独立检索 agent |
 | 上卡前（Gate-A 代码审） | G1、G2、G5、G6、G8、G20、G21、G33（Adam 单位 RMS 步长同构）、G34（`.sh`↔`.py` 参数一致与首轮步长护栏）、G35（源码入库）、G37（统计检验双侧有限样本正对照） + `scripts/audit_preflight.py <dir>` 无 ERROR | 写代码的 agent 自查 + 审码 agent |
 | 出结果后（自动探索终点） | G3、G4、G7、G11、G19、G24、G25（`audit_manifest.json`）、G35（负结果入 `FALS` 前必过 `G20` 排雷）、G39（独立数据单元分母）。按[结果审核](RESULT_REVIEW.md)复算并交卡，未核标明原因 | 实验 agent，再由另一个 agent 复核 |
 | 用户点名要求写稿后 | [写作指南](PAPER_WRITING_AND_SEALING_GUIDE.md)及 G41（排版反粘连与全表单元格解析）。复用原始数据，论文新增数字也要核验 | 写作与复核分离 |
-| 封版前 | 全部 G1–G41；G14/G40 重查（stage=freeze）；G17 独立红队验真（含拆一手 `.tex`） → G31/G40 `P-Accept` 同赛道锚定盲审验站位 | **不共享上下文**的红队 agent（≥2 路）+ 离线盲审插件 |
+| 封版前 | 全部 G1–G43（含 G43 双向实证覆盖度核查）；G14/G40 重查（stage=freeze）；G17 独立红队验真（含拆一手 `.tex`） → G31/G40 `P-Accept` 同赛道锚定盲审验站位 | **不共享上下文**的红队 agent（≥2 路）+ 离线盲审插件 |
 | 截稿前 14 天内 | G14 再查（stage=pre_deadline）、G13、G16 | 红队 agent |
 
 “自动”一列：`P` = `scripts/audit_preflight.py` 会报，`L` = `scripts/lint_repo_hygiene.py` v4 会报，`—` = 需要人或 agent 判断。
@@ -34,7 +34,7 @@
 | G11 | 统计口径 | MDE 带功效项 z_{1−β}；N≤10 的 τ/r 附 CI 或精确置换 p；标明 std 的 ddof；多重比较做 Holm；eRank 按 Roy–Vetterli 定义 | — | BENCH-01 MDE 低估约 51%、eRank 用 S² |
 | G12 | 跨硬件 / 跨稿混用 | 同一句对比引用的 JSON 必须来自同一 GPU/精度/max_steps；正文引用的文件必须在本稿数据目录内 | — | VLA-02 5090 vs L40S；BENCH-01 引用 bench02 JSON |
 | G13 | 编译期合规扫描（按目标会议适配） | PDF 中的 Pending/auto-populated/`*.py`/`verified_*`/原始 label/内部代号/本地路径；**ICML**：必含 `Impact Statement`、正文 ≤8 页、`icml2027.sty`；**RSS/CoRL**：正文 ≤8 页、官方双盲匿名模板；**IROS/ICRA**：IEEE `ieeeconf` 总长 ≤8 页（含参考文献，无内嵌长附录）+ 必附闭环操作补充视频 `Supplementary Video` | P | CA-01 占位段；BENCH-04 缺 Impact Statement、印出 `tab:` 与 `run_gateB`；VLA-02 `verified_vla02_stats.json` |
-| G14 | 撞车复查四节点 | 立项、Gate-A、封版、截稿前 14 天各查一次；HIGH 重叠必须引用并写 `delta_boundary` | P / L | W2-07 ↔ 2609.34599；VLA-06 ↔ 2610.30735；CA-01 ↔ 2610.37196 |
+| G14 | 撞车复查四节点 | 立项、Gate-A、封版、截稿前 14 天各查一次；2026-12 前前置文献 HIGH 重叠必须引用并写 `delta_boundary`（2026-12 同期公开预印本 `arXiv:2612.*` 按钱磊拍板属独立并行同期工作，豁免强制引用且不牵制主线） | P / L | W2-07 ↔ 2609.34599；VLA-06 ↔ 2610.30735；CA-01 ↔ 2610.37196 |
 | G15 | 思想来源 | 课题源自审稿意见/他人在审稿的，正文必须致谢；不得把在审匿名稿当批判靶子 | P（log 字段） | CA-01 ↔ Reviewer 3bcr |
 | G16 | 组合冲突 | 同一会议多稿：抽取 (骨干, 基准, 算子) 结论方向，方向相反报警；同 Track 标题/结构相似度检测 | — | VLA-06 × CA-01（z=0、Medoid 结论相反）；BENCH-01 × 04 同模板 |
 | G17 | 封版前独立红队 | `sealed_vault` 只收 `independent_red_team_passed=true` 且附 `red_team_report` 的稿件；红队不得看自评文档，且至少 2 路 | L | 5/5 原封版被击穿 |
@@ -62,6 +62,8 @@
 | G39 | 独立数据单元分母与防伪重复 | 含嵌套子集切片（`Full6/Top4`、`All9/NonZero`、`51/Close34`）或多代理共享同一真实结果向量的元审计，摘要、结论与主表 headline 必须以**独立真实结果表数 $M_{\mathrm{ind}}$** 为主分母（派生切片单列敏感性），严禁把相关切片直接相加凑总分母或跨相关面板套独立 Holm-FWER，更禁止声称 `"not double counting"` | — / L | `BENCH-04 P1-2`：37 个面板背后仅约 12 组独立真实结果向量（PR #5） |
 | G40 | 封版查重阶段硬锁、语料组合指纹与 `P-Accept` 同赛道锚定 | ① 拟入 `L5` / `sealed_vault` 的条目，`novelty_audit_log.json` 的 `stage` 必须已刷新至 `freeze` 或 `pre_deadline`（停在 `gateA` 严禁封版）；② 元审计/基准论文查重必须加搜“3 个以上被审基准名组合指纹”（如 `"WorldGym" "SIMPLER" "Ctrl-World"`）；③ Position Track 投稿跑 `P-Accept` 必须使用同赛道 Position/Benchmark 录用锚点（若用普通技术文代锚必须标红跨赛道虚高风险并下调校准） | L / P | `BENCH-04 P1-1`：查重停在 `gateA` 漏检早两周上线的同语料论文 `Viola 2611.41627`；`P-Accept` 用 10 篇普通技术文代锚虚高至 71.6%（PR #5） |
 | G41 | LaTeX 数学短横反粘连、图例零遮挡与全表逐格校验 | ① `.tex` 数学模式内禁止裸写 `\times\text{--}`（须加花括号 `{\times}\text{--}`，防渲染成“乘以负数” `× –0.88`）；② 矢量图图例/注释框严禁覆盖任何真实散点或折线（尤其是极端值点）；③ `verify_manuscript_numbers.py` 必须解析全部 `\begin{tabular}` 单元格对 JSON 原始值做一次舍入校验（禁从附录二次进位） | P（`G41` 正则）+ — | `BENCH-04 P1-10 & P2-1`：Fig 3a 图例遮死 `SimplerEnv VM` $\tau{=}0, 0.333$ 两点；全文 10+ 处 `0.41 × –0.88×`；Table 3 `.6046 -> .61` 二次舍入（PR #5） |
+| G42 | 反“1+1=2 常识/自造沙箱”与目标顶会载体对齐（按题型分治） | ① 仅 `diagnostic/benchmark/analysis/phenomenon` 类课题须在 `scope.json` 具名列出 **≥2 条**被直接推翻或修正的已发表论文(arXiv/顶会ID)或公开榜单结论（`overturned_targets`）并附 1 句 0-GPU 反常识预验尸（`premortem_triviality`），**方法创新题聚焦“真实瓶颈 + 强基线缺口”，不硬逼凑推翻靶子**；② 目标为纯 ML 顶会（`ICML/NeurIPS/ICLR` 非 Position）须含真实学习型模型与公开基准（纯力学/数值求解器改挂对口出口）；③ 立项 `search-peers` 均相似度 `<0.15` 须显式说明或调整出口（0 额外模型调用，不提前触发 P4/P5 模拟审稿） | P（`make_evidence.py check` + `core_claim_review.py`） | `NV10-04 (DIS)`：全篇 0 个 ML 模型、0 篇被推翻已发表论文、`search-peers mean_sim=0.103`，虽 Clarity 90%/Methodology 77%、300 项数字零误差，仍被 `P-Accept` 判 `0.6%` Reject（2026-12-23） |
+| G43 | 实证覆盖度与避免过于局部（Confirm/封版前双向护栏） | 与“防过度防御”互补，防研究实证过于局部、测试量偏薄（不适用于探索期，不适用项可说明理由豁免）：① **模型多样性（Advisory 软建议，严禁设死线）**：涉及预训练 VLM/LLM/世界模型/骨干的主张，算力与开源权重允许时建议覆盖多个独立模型家族/架构，但**不设固定模型数量硬死线**；须如实区分“有效非塌缩模型”与“零样本直接塌缩下限”，严禁拿塌缩模型充数；② **差异化任务覆盖**：核心 GPU 实证避免仅停留在 1 个最简单物体任务（如仅 `Lift`），尽量在 **≥2 个机理有实质差异的任务或难度阶梯**上验证，排查跨任务失效或偏差翻转；③ **核心设定稳健性对照**：结论依赖帧数/Prompt/关键推理设定时，主模型补 **≥1 组低成本稳健性对照**；④ **现成冻结神经载体实测**：主张覆盖学习型世界模型或神经代理且盘上已有成熟开源冻结权重（约 1–2 GPUh 零微调前向可测，不碰 `3B+` 训练红线）时，优先补齐 **≥1 组真实冻结神经载体**端到端实测 | —（Confirm / 封版前权威度体检；① 为软建议披露核查，非硬阻断死线） | `BENCH-04 (CertSplit)`：早期仅 1 个有效 8B VLM + 1 个 100% 塌缩 0.5B 模型、单测 `Wide-Lift` 且未跑盘上现成 `DINO-WM`；补 ~3.5 GPUh 前向实验后挖出跨任务符号反转 `+21.1pp -> -55.5pp`、三门正交与 `DINO-WM` 双向验证（2026-12-24） |
 
 ## 使用方式
 

@@ -128,18 +128,19 @@ DEFAULT_NODE_ENV = {
 DEFAULT_CONFIG = {
     # auto 选卡顺序。"remote" 代表 run_remote_experiment 的远端兜底（本机 Colab → boden(<3) → 平台 Colab）。
     # 实验室 4090 和 5090 只在「空闲」时用：无登记任务、利用率与显存占用都低于阈值。要给 a2r 留卡就把节点从这里删掉。
-    "order": ["l40s-1", "4090-A", "4090-C", "4090-D", "4090-B", "4090-E", "5090-A", "remote"],
+    "order": ["l40s-1", "4090-D", "remote", "4090-A", "4090-C", "4090-B", "4090-E", "5090-A"],
     "idle_util_pct": 15,
     "idle_used_mib": 2500,
+    "node_idle_used_mib": {"4090-D": 7000, "4090-A": 10000},
     "share_max_tasks": 2,        # 同卡合跑上限（仅双方都 share_ok）
     "share_max_util_pct": 60,
     "l40s_settle_s": 180,         # 刚派到 L40S 的单在其队列里出现前，不再往 L40S 派
-    "boden_max": 3,
+    "boden_max": 4,
     "max_attempts": 3,            # 远端仍在跑 / runner 掉线时自动续收的次数
     "runner_stale_s": 600,        # runner 心跳超过这么久没更新视为掉线
     "dispatcher_stale_s": 300,
     "capability_stale_days": 14,  # 能力实测超过此天数在巡检报过期
-    "probe_versions_max": 2,      # 同题 Stage-0 正式方案版本上限（按 topic + plan_version），超出要 --override
+    "probe_versions_max": 4,      # 同题 Stage-0 正式方案版本上限（按 topic + plan_version），超出要 --override
     # 节点已核实的包（可被 node_capabilities.json / gpu_queue_config.json 覆盖）。
     "capabilities": {
         "l40s-1": ["torch", "mujoco", "gymnasium", "robosuite", "robomimic", "metaworld"],
@@ -404,6 +405,103 @@ def _local_json(argv: list[str]) -> Path | None:
     return None
 
 
+def _general_gpt_key(lane, topic, task) -> bool:
+    return bool(lane == "gpt" and isinstance(topic, str) and isinstance(task, str)
+                and re.fullmatch(r"NV[1-9]\d*-\d{2,}", topic)
+                and re.fullmatch(re.escape(topic) + r"-general-execution-\d{4,}-[0-9a-f]{10}", task))
+
+
+def _general_gpt_task(t: dict) -> bool:
+    return _general_gpt_key(t.get("lane"), t.get("topic"), t.get("argv_task"))
+
+
+def _general_pending_file(t: dict) -> Path | None:
+    result = _local_json(t.get("argv") or [])
+    return result.with_name(result.name + ".pending") if result else None
+
+
+def _general_first_dispatch(t: dict) -> bool:
+    pending = _general_pending_file(t)
+    return (pending is not None and t.get("attempts") == 0 and not t.get("node")
+            and not t.get("resume_attempt") and not t.get("attempt_records")
+            and not t.get("reconcile_needed") and not os.path.lexists(pending)
+            and not os.path.lexists(_local_json(t["argv"]))
+            and not any(item.get("ev") == "dispatch" for item in t.get("history") or []))
+
+
+def _general_reservation_attempt(t: dict) -> str | None:
+    pending = _general_pending_file(t)
+    node = t.get("node")
+    if pending is None or pending.resolve() != pending or not node or node in BANNED:
+        return None
+    try:
+        state = json.loads(pending.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, dict):
+        return None
+    attempt = state.get("attempt")
+    rdir = state.get("rdir")
+    pid = state.get("pid")
+    job = state.get("job")
+    if (not isinstance(attempt, str) or not re.fullmatch(r"[0-9a-f]{32}", attempt)
+            or not isinstance(state.get("request"), str) or not re.fullmatch(r"[0-9a-f]{64}", state["request"])
+            or state.get("task") != t["argv_task"] or _opt(t["argv"], "--task") != t["argv_task"]
+            or state.get("node") != node
+            or not {"pid", "job", "request", "rdir", "task"} <= state.keys()
+            or not isinstance(rdir, str)):
+        return None
+    if node in G1_NODES:
+        slug = re.sub(r"[^A-Za-z0-9_-]+", "_", t["argv_task"]).strip("_")[:36]
+        expected_job = f"{slug}_{attempt[:12]}"
+        if job != expected_job or rdir != f"colab_bridge/{expected_job}" or pid is not None:
+            return None
+    elif not rdir.startswith("/") or not rdir.endswith("/" + attempt):
+        return None
+    elif node == "l40s-1":
+        slug = re.sub(r"[^a-zA-Z0-9_]+", "_", t["argv_task"]).lower()
+        if (not _valid_l40s_reservation(state, t)[0]
+                or not re.fullmatch(r"p[1-9]\d*_" + re.escape(f"{slug}_{attempt[:12]}"), job)):
+            return None
+    elif type(pid) is not int or pid <= 0:
+        return None
+    tracked = t.get("resume_attempt")
+    if tracked and tracked != attempt:
+        return None
+    for record in (t.get("attempt_records") or []) + (t.get("history") or []):
+        old_attempt = record.get("remote_attempt")
+        if isinstance(old_attempt, str) and re.fullmatch(r"[0-9a-f]{32}", old_attempt):
+            if old_attempt != attempt or record.get("node") not in (None, "", node):
+                return None
+    return attempt
+
+
+def _general_harvest_logged(t: dict, log: Path, sha256: str) -> bool:
+    if not sha256:
+        return False
+    try:
+        with log.open("rb") as stream:
+            stream.seek(max(0, log.stat().st_size - 65536))
+            tail = stream.read().decode("utf-8", "replace")
+    except OSError:
+        return False
+    header = f" attempt {t['attempts']} node={t['node']}"
+    start = tail.rfind("\n=== ")
+    if start < 0:
+        return False
+    section = tail[start + 1:].splitlines()
+    if not section[0].endswith(header):
+        return False
+    pattern = (r"REMOTE_JOB_HARVESTED node=" + re.escape(t["node"]) + r" task=" + re.escape(t["argv_task"])
+               + r" attempt=([0-9a-f]{32})(?: job_id=\S+)? sha256=" + re.escape(sha256) + r" bytes=\d+ local_json=.+")
+    matches = [match[1] for line in section[1:] if (match := re.fullmatch(pattern, line))]
+    return len(matches) == 1 and t.get("resume_attempt") in (None, "", matches[0])
+
+
+def _general_hold(t: dict, note: str) -> None:
+    t.update(status="failed", ended_at=_now(), runner_pid=None, reconcile_needed=True, note=note)
+
+
 def _pending_attempt(path: Path) -> str:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -447,6 +545,32 @@ def _explore_env() -> dict:
 
 # ---------------------------------------------------------------- commands: lanes
 
+def _version_consumes_slot(row: dict) -> bool:
+    """Whether a probe task row still occupies a Stage-0 plan-version slot (P1-4c)."""
+    st_val = row.get("status")
+    if st_val in ("failed", "cancelled"):
+        # Only release a probe version slot when reconciled clean, no leftover .pending reservation, and no output JSON.
+        if row.get("reconcile_needed") is True:
+            return True
+        lj = _local_json(row.get("argv") or [])
+        if lj and (lj.with_name(lj.name + ".pending").exists() or lj.is_file()):
+            return True
+        return False
+    return True
+
+
+def _probe_cap_reached(tasks: list[dict], topic: str, version_key: str, cfg: dict, *, exclude_tid: str = "") -> tuple[bool, int]:
+    seen = {
+        (row.get("plan_version") or row["argv_task"])
+        for row in tasks
+        if row.get("id") != exclude_tid
+        and row.get("topic") == topic
+        and row.get("stage") == "probe"
+        and _version_consumes_slot(row)
+    }
+    return (version_key not in seen and len(seen) >= cfg["probe_versions_max"]), len(seen)
+
+
 def cmd_submit(a) -> int:
     if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
         print("GPUQ_DENIED: submit requires AUTO_RESEARCH_MODE=explore", file=sys.stderr)
@@ -479,26 +603,60 @@ def cmd_submit(a) -> int:
     task_name = _opt(argv, "--task")
     needs = sorted({x.strip() for x in (a.needs or "").split(",") if x.strip()})
     timing_exclusive = bool(getattr(a, "timing", False))
-    share_ok = False if timing_exclusive else bool(a.share_ok or "--share-ok" in argv)
+    if timing_exclusive and (bool(a.share_ok) or "--share-ok" in argv):
+        print("GPUQ_BAD_ARGS: --timing conflicts with --share-ok (timing runs must be exclusive)", file=sys.stderr)
+        return 2
+    share_ok = bool(a.share_ok or "--share-ok" in argv)
     plan_version = (getattr(a, "plan_version", "") or "").strip()
     suite = (getattr(a, "suite", "") or "").strip()
     substage = (getattr(a, "substage", "") or "").strip()
     cfg = config()
+    # Role-based token-guard (2026-12-24, shared with wait_job_done.py via context_watermarks.py):
+    # - SOFT..HARD: allow submit (never interrupt active experiments), emit auto-rotate hint.
+    # - >=HARD: block ONLY new managed GPU submissions (wait/query/collect/handover stay unblocked),
+    #   and point directly to zero-gap `context_watermarks.py rotate`.
+    if getattr(a, "cid", "") and not a.override:
+        try:
+            if str(HERE) not in sys.path:
+                sys.path.insert(0, str(HERE))
+            import context_watermarks as _cw_gq
+            _ev = _cw_gq.evaluate_cid_watermark(
+                str(a.cid).strip(),
+                qdir=QUEUE_DIR,
+                role_hint="direction" if getattr(a, "lane", "") else None,
+            )
+            _cur_tok = _ev.get("tokens")
+            _soft_tok = int(_ev["soft"])
+            _hard_tok = int(cfg.get("context_hard_tokens") or _ev["hard"])
+            _role_tag = _ev.get("role", "direction")
+            _target_name = getattr(a, "lane", "") or _ev.get("target") or _role_tag
+            if _cur_tok is not None and _cur_tok >= _hard_tok:
+                print(
+                    f"GPUQ_CONTEXT_OVER_HARD_CAP cid={str(a.cid)[:8]} role={_role_tag} tokens={_cur_tok:,d}>={_hard_tok:,d}: "
+                    "当前对话上下文已达本角色硬换窗水位，已拒绝新增 GPU 提交（等待/收果/查询不受限）。"
+                    f"请先写 ≤2KB 交接单，再运行 `python -X utf8 C:\\Users\\33539\\Desktop\\auto\\offline-queue\\context_watermarks.py rotate --role {_role_tag} --target {_target_name} --from-cid {str(a.cid).strip()} --handover <交接单路径>` "
+                    "待 ROTATE_READY 后交接退出；紧急收尾可加 --override \"rotating\"。",
+                    file=sys.stderr,
+                )
+                return 5
+            if _cur_tok is not None and _cur_tok >= _soft_tok:
+                print(
+                    f"GPUQ_CONTEXT_SOFT_ROTATE_HINT cid={str(a.cid)[:8]} role={_role_tag} tokens={_cur_tok:,d}>={_soft_tok:,d} (hard={_hard_tok:,d}): "
+                    f"本单已放行不中断实验；建议本批提交后趁等待前执行 `context_watermarks.py rotate --role {_role_tag} --target {_target_name} --handover <交接单>` 无缝自旋接班。",
+                    file=sys.stderr,
+                )
+        except Exception:
+            pass
     if a.node != "auto" and needs:
         ok_cap, reason = check_needs(a.node, needs, cfg)
         if not ok_cap:
             print(f"GPUQ_NODE_LACKS {a.node} {reason}", file=sys.stderr)
             return 2
     if stage == "probe" and not a.override:
-        # P1-02: count formal plan versions per topic; multiple suites / 0a+0b / retries sharing plan_version do not consume extra versions.
         version_key = plan_version or task_name
-        seen = {
-            (t.get("plan_version") or t["argv_task"])
-            for t in load()["tasks"]
-            if t["topic"] == a.topic and t["stage"] == "probe" and t["status"] != "cancelled"
-        }
-        if version_key not in seen and len(seen) >= cfg["probe_versions_max"]:
-            print(f"GPUQ_PROBE_CAP topic={a.topic} versions={len(seen)}>={cfg['probe_versions_max']}: "
+        reached, seen_cnt = _probe_cap_reached(load()["tasks"], a.topic, version_key, cfg)
+        if reached:
+            print(f"GPUQ_PROBE_CAP topic={a.topic} versions={seen_cnt}>={cfg['probe_versions_max']}: "
                   "Stage-0 正式版本已到上限。先核对是不是基准地板/天花板（换任务或止损）；"
                   "确需再跑，征得 idea 总管同意后加 --override \"理由\"。基础设施失败请用 retry，不计入版本。",
                   file=sys.stderr)
@@ -516,6 +674,18 @@ def cmd_submit(a) -> int:
             return 2
 
     def add(d):
+        if _general_gpt_key(a.lane, a.topic, task_name):
+            originals = [t for t in d["tasks"] if t.get("argv_task") == task_name]
+            if originals:
+                original = originals[0]
+                exact = (len(originals) == 1 and _general_gpt_task(original) and original["argv"] == argv
+                         and original.get("stage") == stage and original.get("est_gpuh") == a.est_gpuh)
+                return ("ALREADY_QUEUED" if exact else "GENERAL_TASK_CONFLICT", original)
+        if stage == "probe" and not a.override:
+            version_key = plan_version or task_name
+            reached_in_lock, seen_cnt_in_lock = _probe_cap_reached(d["tasks"], a.topic, version_key, cfg)
+            if reached_in_lock:
+                return ("PROBE_CAP", {"seen": seen_cnt_in_lock})
         for t in d["tasks"]:
             if t.get("argv_task") == task_name and t["status"] not in TERMINAL:
                 if t["argv"] == argv:
@@ -535,11 +705,21 @@ def cmd_submit(a) -> int:
         return ("QUEUED", t)
 
     tag, t = mutate(add)
+    if tag == "PROBE_CAP":
+        print(f"GPUQ_PROBE_CAP topic={a.topic} versions={t['seen']}>={cfg['probe_versions_max']}: "
+              "Stage-0 正式版本已到上限（锁内复核）。", file=sys.stderr)
+        return 4
     print(f"GPUQ_{tag} id={t['id']} status={t['status']} lane={t['lane']} topic={t['topic']} "
           f"priority={t['priority']} node_pref={t['node_pref']}")
     if tag == "TASK_NAME_BUSY":
         print("  same --task already queued with different args; cancel it or use a new --task", file=sys.stderr)
         return 3
+    if tag == "GENERAL_TASK_CONFLICT":
+        print("  general execution key already exists; reconcile the original task ID", file=sys.stderr)
+        return 3
+    if _general_gpt_task(t):
+        print(f"  wait: python -X utf8 {HERE / 'gpu_queue.py'} wait --id {t['id']}")
+        return 0
     print(f"  wait: python -X utf8 {HERE / 'gpu_queue.py'} wait --lane {t['lane']}  "
           "(本线任一任务结束或有来信就醒；run_command: WaitMsBeforeAsync=1000, NotificationTimeoutSeconds=14400)")
     return 0
@@ -689,34 +869,66 @@ def cmd_list(a) -> int:
     return 0
 
 
-def _stop_remote(t: dict) -> str:
-    """Best effort stop of the remote side recorded in run_remote_experiment's .pending reservation."""
+def _stop_remote(t: dict) -> tuple[bool, str]:
+    """Structured remote stop for a task's .pending reservation.
+
+    Returns (confirmed_stopped, note). Only returns confirmed_stopped=True when the task was provably never
+    dispatched or the remote node explicitly confirmed process termination with exit code 0 and 'STOPPED' (P0-1b).
+    """
     lj = _local_json(t["argv"])
     pend = lj.with_name(lj.name + ".pending") if lj else None
     if not pend or not pend.exists():
-        return "no remote reservation"
+        never_dispatched = (
+            int(t.get("attempts") or 0) == 0
+            and not (t.get("node") or "").strip()
+            and not (t.get("resume_attempt") or "").strip()
+        )
+        if never_dispatched:
+            return True, "never dispatched (no remote reservation)"
+        return False, "missing remote reservation after prior dispatch; reconcile required"
     try:
         st = json.loads(pend.read_text(encoding="utf-8"))
+        if not isinstance(st, dict):
+            raise ValueError("reservation not a JSON object")
     except (OSError, ValueError):
-        return f"unreadable reservation {pend}"
+        return False, f"unreadable reservation {pend}"
     node, pid, job = st.get("node"), st.get("pid"), st.get("job")
     try:
         if node in G1_NODES and job:
             r = subprocess.run([sys.executable, "-X", "utf8", str(HERE / "colab_remote.py"), "cancel", "--job-id", job],
                                capture_output=True, text=True, env=_explore_env(), timeout=120)
-            return f"g1 cancel requested job={job} rc={r.returncode} (executor stops it; not instant)"
+            return False, f"g1 cancel requested job={job} rc={r.returncode} (awaiting remote terminal confirmation)"
         if node == "l40s-1":
-            return f"l40s job={job}: cancel it in the l40s queue by hand (docs/ARCHITECTURE.md 队列管理)"
+            return False, f"l40s job={job}: cancel requested (verify l40s terminal state in queue before reuse)"
         if node and isinstance(pid, int) and pid > 0:
+            # Send SIGTERM to wrapper so its signal handler cleanly kills the child process group; wait up to 5s,
+            # then verify BOTH wrapper pid AND entire process group (and .done cleanup_confirmed if written) are clean.
+            rdir_q = shlex.quote(str(st.get("rdir") or ""))
+            att_q = shlex.quote(str(st.get("attempt") or ""))
+            remote_stop_sh = (
+                f"kill -TERM {pid} 2>/dev/null; "
+                f"for i in 1 2 3 4 5; do kill -0 {pid} 2>/dev/null || break; sleep 1; done; "
+                f"if kill -0 {pid} 2>/dev/null || kill -0 -{pid} 2>/dev/null; then echo ALIVE; exit 0; fi; "
+                f"if [ -n {rdir_q} ] && [ -f {rdir_q}/.done ]; then "
+                f"python3 -c \"import json,sys; v=json.load(open(sys.argv[1])); "
+                f"ok=(isinstance(v,list) and v and v[0]==sys.argv[2] and (len(v)<4 or bool(v[3]))); "
+                f"print('STOPPED' if ok else 'CLEANUP_UNCONFIRMED')\" {rdir_q}/.done {att_q} 2>/dev/null || echo CLEANUP_UNCONFIRMED; "
+                f"else echo STOPPED; fi"
+            )
             r = subprocess.run(["ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
                                 "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
-                                node, f"kill {pid} 2>/dev/null; sleep 1; kill -0 {pid} 2>/dev/null && echo ALIVE || echo STOPPED"],
+                                node, remote_stop_sh],
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                capture_output=True, text=True, timeout=40)
-            return f"ssh {node} kill {pid}: {r.stdout.strip() or r.stderr.strip()[:80]}"
+            out_lines = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
+            last_tok = out_lines[-1] if out_lines else ""
+            if r.returncode == 0 and last_tok == "STOPPED":
+                return True, f"ssh {node} kill {pid}: STOPPED"
+            detail = (r.stdout.strip() or r.stderr.strip())[:80]
+            return False, f"ssh {node} kill {pid} unconfirmed rc={r.returncode}: {detail or 'no output'}"
     except Exception as exc:  # noqa: BLE001 - report, never crash the monitor
-        return f"remote stop failed: {type(exc).__name__}"
-    return f"reservation without remote pid ({pend})"
+        return False, f"remote stop failed: {type(exc).__name__}"
+    return False, f"reservation without remote pid ({pend})"
 
 
 def _kill_tree(pid) -> None:
@@ -733,21 +945,48 @@ def _kill_tree(pid) -> None:
 
 def cmd_cancel(a) -> int:
     t0 = _find(load(), a.id)
-    note = ""
+    lj0 = _local_json(t0.get("argv") or [])
+    pend0 = lj0.with_name(lj0.name + ".pending") if lj0 else None
+    has_pend0 = bool(pend0 and pend0.exists())
+    persisted_job_id = str(t0.get("remote_job_id") or "").strip()
+    if has_pend0:
+        try:
+            st0 = json.loads(pend0.read_text(encoding="utf-8"))
+            if isinstance(st0, dict) and st0.get("job"):
+                persisted_job_id = str(st0.get("job")).strip()
+        except (OSError, ValueError):
+            pass
+    had_remote_work = bool(
+        t0["status"] == "running"
+        or has_pend0
+        or (t0.get("resume_attempt") or "").strip()
+        or int(t0.get("attempts") or 0) > 0
+        or (t0.get("node") or "").strip()
+    )
     if t0["status"] == "running":
         _kill_tree(t0.get("runner_pid"))
-        note = _stop_remote(t0)
+    if t0["status"] in TERMINAL:
+        confirmed_stopped, note = True, "already terminal"
+    elif had_remote_work:
+        confirmed_stopped, note = _stop_remote(t0)
+    else:
+        confirmed_stopped, note = True, "never dispatched"
 
     def fn(d):
         t = _find(d, a.id)
         if t["status"] in TERMINAL:
             return t, "already terminal"
-        t["history"].append(dict(at=_now(), ev="cancel", by=a.by, why=a.why, remote=note))
-        t.update(status="cancelled", ended_at=_now(), note=f"cancelled by {a.by}: {a.why} {note}".strip())
+        t["history"].append(dict(at=_now(), ev="cancel", by=a.by, why=a.why, remote=note,
+                                 confirmed_stopped=confirmed_stopped, remote_job_id=persisted_job_id or None))
+        if persisted_job_id:
+            t["remote_job_id"] = persisted_job_id
+        t.update(status="cancelled", ended_at=_now(),
+                 reconcile_needed=(bool(t.get("reconcile_needed")) or (not confirmed_stopped)),
+                 note=f"cancelled by {a.by}: {a.why} {note}".strip())
         return t, "ok"
 
     t, msg = mutate(fn)
-    print(f"GPUQ_CANCEL id={t['id']} {msg} | {t['note']}")
+    print(f"GPUQ_CANCEL id={t['id']} {msg} reconcile_needed={t.get('reconcile_needed')} | {t['note']}")
     print("  取消是请求不是停机回执：改派前先核实远端确实停了（docs/ARCHITECTURE.md）；改派用新的 --local-json。")
     return 0
 
@@ -836,6 +1075,66 @@ def _strip_opt(argv: list[str], flag: str) -> list[str]:
     return out
 
 
+def cmd_reconcile(a) -> int:
+    """Clear reconcile_needed on a failed/cancelled task WITHOUT re-queuing it for execution.
+
+    When --drop-pending is passed, acquires run_remote_experiment's exact output lock and verifies
+    that the .pending reservation belongs to this exact (task, node, attempt) before deleting it (P0).
+    """
+    import hashlib
+    import tempfile
+
+    def fn(d):
+        t = _find(d, a.id)
+        if t["status"] not in ("failed", "cancelled"):
+            return t, f"only failed/cancelled tasks can be reconciled (status={t['status']})"
+        lj = _local_json(t.get("argv") or [])
+        pend = lj.with_name(lj.name + ".pending") if lj else None
+        if pend and pend.exists():
+            if not getattr(a, "drop_pending", False):
+                return t, f"reservation still exists ({pend}); verify remote stopped & pass --drop-pending"
+            # Acquire the same output file lock used by run_remote_experiment.py to avoid racing an active runner.
+            key = hashlib.sha256(os.fsencode(os.path.normcase(str(lj.resolve())))).hexdigest()
+            lock_path = Path(tempfile.gettempdir()) / f"auto-research-{key}.lock"
+            try:
+                with lock_path.open("a+b") as guard:
+                    try:
+                        if os.name == "nt":
+                            import msvcrt
+                            msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
+                        else:
+                            import fcntl
+                            fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except OSError:
+                        return t, f"output lock busy ({lj}); active runner owns reservation"
+                    try:
+                        st = json.loads(pend.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        return t, f"unreadable reservation ({pend}); inspect manually before deleting"
+                    if not isinstance(st, dict):
+                        return t, "invalid reservation payload; refusing to delete"
+                    if st.get("task") != t.get("argv_task"):
+                        return t, f"reservation task mismatch ({st.get('task')} != {t.get('argv_task')}); refusing to delete another task's reservation"
+                    if t.get("node") and st.get("node") != t.get("node"):
+                        return t, f"reservation node mismatch ({st.get('node')} != {t.get('node')}); refusing to delete"
+                    if t.get("resume_attempt") and st.get("attempt") != t.get("resume_attempt"):
+                        return t, f"reservation attempt mismatch ({st.get('attempt')} != {t.get('resume_attempt')}); refusing to delete"
+                    if st.get("job") and not t.get("remote_job_id"):
+                        t["remote_job_id"] = str(st.get("job")).strip()
+                    pend.unlink(missing_ok=True)
+            except OSError as exc:
+                return t, f"lock/unlink failed: {type(exc).__name__}"
+        t["history"].append(dict(at=_now(), ev="reconcile", by=a.by, note=getattr(a, "note", "") or ""))
+        t["reconcile_needed"] = False
+        if getattr(a, "note", ""):
+            t["note"] = f"{t.get('note', '')} | reconciled by {a.by}: {a.note}".strip(" |")
+        return t, "ok"
+
+    t, msg = mutate(fn)
+    print(f"GPUQ_RECONCILE id={t['id']} status={t['status']} reconcile_needed={t.get('reconcile_needed')} {msg}")
+    return 0 if msg == "ok" else 3
+
+
 def cmd_retry(a) -> int:
     cfg = config()
 
@@ -843,16 +1142,24 @@ def cmd_retry(a) -> int:
         t = _find(d, a.id)
         if t["status"] not in ("failed", "cancelled"):
             return t, f"status={t['status']}"
+        if _general_gpt_task(t):
+            attempt = _general_reservation_attempt(t)
+            if not attempt:
+                return t, "original general execution reservation is missing or mismatched; reconcile the original ID"
+            t["history"].append(dict(at=_now(), ev="retry", by=a.by, bound_resume=True))
+            t.update(status="pending", node_pref=t["node"], resume_attempt=attempt, runner_pid=None,
+                     rc=None, ended_at=None, started_at=None, reconcile_needed=False, note=f"collection retry by {a.by}")
+            return t, "ok"
         if t.get("node_pref") and t["node_pref"] != "auto":
             if t["node_pref"] in BANNED:
                 return t, f"GPUQ_BANNED_NODE {t['node_pref']}"
             ok_cap, reason = check_needs(t["node_pref"], t.get("needs") or [], cfg)
             if not ok_cap:
                 return t, f"GPUQ_NODE_LACKS {t['node_pref']} {reason}"
-        # A retained L40S receipt is a collection request, even when the GPU is full.
+        # A retained reservation is a pure collection request for the same remote attempt.
         lj = _local_json(t["argv"])
         reservation = lj.with_name(lj.name + ".pending") if lj else None
-        bound_l40s_res = False
+        bound_resume_res = False
         if t.get("node") == "l40s-1" and reservation and reservation.exists():
             try:
                 info = json.loads(reservation.read_text(encoding="utf-8"))
@@ -863,11 +1170,37 @@ def cmd_retry(a) -> int:
                 return t, val
             t["node_pref"] = "l40s-1"
             t["resume_attempt"] = val
-            bound_l40s_res = True
+            bound_resume_res = True
         elif t.get("node") == "l40s-1" and t.get("resume_attempt"):
             return t, "missing reservation for resume_attempt; reconcile before retry"
-        t["history"].append(dict(at=_now(), ev="retry", by=a.by))
-        if not bound_l40s_res and lj and not lj.with_name(lj.name + ".pending").exists():
+        elif reservation and reservation.exists() and t.get("node"):
+            try:
+                info = json.loads(reservation.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return t, "unreadable reservation; reconcile before retry"
+            att = info.get("attempt") if isinstance(info, dict) else ""
+            if (isinstance(info, dict) and info.get("node") == t.get("node")
+                    and info.get("task") == t.get("argv_task")
+                    and isinstance(att, str) and re.fullmatch(r"[0-9a-f]{32}", att)
+                    and (not t.get("resume_attempt") or t.get("resume_attempt") == att)):
+                t["node_pref"] = t["node"]
+                t["resume_attempt"] = att
+                bound_resume_res = True
+            else:
+                return t, "reservation mismatch; reconcile before retry"
+
+        if t.get("reconcile_needed") and not bound_resume_res and not getattr(a, "reconciled", False):
+            return t, "reconcile_needed=True: verify remote stopped / clean reservation first, then pass --reconciled"
+
+        # Re-enforce Stage-0 probe version cap in-lock when retry would start a fresh attempt (P1-4c).
+        if not bound_resume_res and t.get("stage") == "probe" and not t.get("override"):
+            version_key = t.get("plan_version") or t["argv_task"]
+            reached, seen_cnt = _probe_cap_reached(d["tasks"], t["topic"], version_key, cfg, exclude_tid=t["id"])
+            if reached:
+                return t, f"GPUQ_PROBE_CAP topic={t['topic']} versions={seen_cnt}>={cfg['probe_versions_max']}: retry blocked"
+
+        t["history"].append(dict(at=_now(), ev="retry", by=a.by, bound_resume=bound_resume_res, reconciled=bool(getattr(a, "reconciled", False))))
+        if not bound_resume_res and lj and not lj.with_name(lj.name + ".pending").exists():
             t.pop("resume_attempt", None)
         t.update(status="pending", runner_pid=None, rc=None, ended_at=None, started_at=None,
                  reconcile_needed=False, note=f"manual retry by {a.by}")
@@ -887,8 +1220,33 @@ def cmd_run(a) -> int:
     logs = QUEUE_DIR / LOG_DIR
     logs.mkdir(parents=True, exist_ok=True)
     alive = logs / f"{t['id']}.alive"
+    # Fail closed if a queued task violates timing-exclusive vs share-ok parity (guards legacy queue entries, P1-4a).
+    if t.get("timing_exclusive") and (t.get("share_ok") or "--share-ok" in (t.get("argv") or [])):
+        def _abort_timing_conflict(d):
+            x = _find(d, t["id"])
+            if x["status"] != "running" or x.get("run_token") != a.token:
+                return False
+            x["history"].append(dict(at=_now(), ev="failed", node=t["node"], rc=2, note="timing_share_conflict"))
+            x.update(status="failed", rc=2, ended_at=_now(), runner_pid=None, reconcile_needed=False,
+                     note="timing_exclusive conflicts with share_ok; refusing shared execution")
+            return True
+        return 2 if mutate(_abort_timing_conflict) else 1
+    # Refuse an unbound general-execution retry before starting any runner.
+    if _general_gpt_task(t):
+        bound = t.get("resume_attempt")
+        pending = _general_pending_file(t)
+        safe = (bool(bound) and bound == _general_reservation_attempt(t)) or (
+            not bound and t.get("attempts") == 1 and pending is not None and not os.path.lexists(pending)
+            and not os.path.lexists(_local_json(t["argv"])))
+        if not safe:
+            def reject(dd):
+                row = _find(dd, a.id)
+                if row["status"] == "running" and row.get("run_token") == a.token:
+                    _general_hold(row, "original general execution reservation is missing or mismatched")
+            mutate(reject)
+            return 2
     # Fail closed if an L40S collection retry lost or mutated its .pending receipt before execution.
-    if t.get("node") == "l40s-1" and t.get("resume_attempt"):
+    elif t.get("node") == "l40s-1" and t.get("resume_attempt"):
         lj_pre = _local_json(t["argv"])
         res_pre = lj_pre.with_name(lj_pre.name + ".pending") if lj_pre else None
         ok_pre = False
@@ -976,7 +1334,9 @@ def cmd_run(a) -> int:
         if rc == 0:
             x.pop("resume_attempt", None)
             x.update(status="done", ended_at=t_end, runner_pid=None, result_sha256=_file_sha256(lj))
-        elif (rc in (1, 3) and remote_attempt and x["attempts"] < cfg["max_attempts"]
+        elif (rc in (1, 3) and remote_attempt
+              and (_general_reservation_attempt(x) == remote_attempt if _general_gpt_task(x)
+                   else x["attempts"] < cfg["max_attempts"])
               and (not x.get("resume_attempt") or x["resume_attempt"] == remote_attempt)):
             # Remote job still owns the reservation (e.g. max-wait hit): requeue on the same node; the next run
             # resumes the same attempt instead of launching a second one.
@@ -1016,7 +1376,7 @@ def _spawn_runner(tid: str, token: str) -> int:
 # ---------------------------------------------------------------- node selection
 
 def _gpu_overview() -> dict[str, dict]:
-    """node id -> {state, util, used, free, active} for GPU 0, from the local GPU manager (no SSH)."""
+    """node id -> {state, ok, gpus: {idx: {telemetry_ok, util, used, free, active}}, ...} from local GPU manager."""
     try:
         req = urllib.request.Request(GPU_MANAGER_URL)
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -1026,15 +1386,32 @@ def _gpu_overview() -> dict[str, dict]:
         return {}
     out = {}
     for n in data.get("nodes", []):
-        gpus = ((n.get("data") or {}).get("gpus") or [])
-        g0 = next((g for g in gpus if g.get("index") == 0), None)
+        gpus_raw = ((n.get("data") or {}).get("gpus") or [])
+        gpu_map: dict[int, dict] = {}
+        for g in gpus_raw:
+            try:
+                idx = int(g.get("index"))
+            except (TypeError, ValueError):
+                continue
+            u_raw, used_raw, free_raw = g.get("utilization"), g.get("memory_used_mib"), g.get("memory_free_mib")
+            telemetry_ok = (u_raw is not None and used_raw is not None and free_raw is not None)
+            gpu_map[idx] = dict(
+                telemetry_ok=telemetry_ok,
+                util=float(u_raw or 0),
+                used=float(used_raw or 0),
+                free=float(free_raw or 0),
+                active=[x.get("task") or x.get("task_name") or str(x) for x in (g.get("active_tasks") or [])],
+            )
+        g0 = gpu_map.get(0)
         if not g0:
-            out[n.get("id")] = dict(state=n.get("state"), ok=False)
+            out[n.get("id")] = dict(state=n.get("state"), ok=False, gpus=gpu_map)
             continue
-        out[n.get("id")] = dict(state=n.get("state"), ok=n.get("state") == "online",
-                                util=float(g0.get("utilization") or 0), used=float(g0.get("memory_used_mib") or 0),
-                                free=float(g0.get("memory_free_mib") or 0),
-                                active=[x.get("task") or x.get("task_name") or str(x) for x in (g0.get("active_tasks") or [])])
+        out[n.get("id")] = dict(
+            state=n.get("state"),
+            ok=n.get("state") == "online",
+            gpus=gpu_map,
+            **g0,
+        )
     return out
 
 
@@ -1042,6 +1419,7 @@ class _Pool:
     def __init__(self, d: dict, cfg: dict):
         self.cfg = cfg
         self.gm = _gpu_overview()
+        self.all_tasks = list(d["tasks"])
         self.running = [t for t in d["tasks"] if t["status"] == "running"]
         self._l40s = None
         self._remote = None
@@ -1068,15 +1446,47 @@ class _Pool:
         return self._l40s
 
     def ssh_ok(self, node: str, t: dict) -> bool:
-        g = self.gm.get(node)
-        if not g or not g.get("ok") or node in BANNED or not self.capable(node, t):
+        node_info = self.gm.get(node)
+        if not node_info or not node_info.get("ok") or node in BANNED or not self.capable(node, t):
             return False
-        mine = self.on_node(node)
+        # Inspect telemetry for the ACTUAL requested GPU index (default 0), never silently substitute GPU 0 (P1-4a).
+        try:
+            req_gpu = int(_opt(t.get("argv") or [], "--gpu") or "0")
+        except ValueError:
+            return False
+        gpus_map = node_info.get("gpus")
+        if isinstance(gpus_map, dict):
+            g = gpus_map.get(req_gpu)
+            if not g:
+                return False
+        elif req_gpu == 0:
+            g = node_info
+        else:
+            return False
+        mine = [x for x in self.on_node(node) if int(_opt(x.get("argv") or [], "--gpu") or "0") == req_gpu]
         mine_names = {x.get("argv_task", "") for x in mine}
         foreign = [x for x in g["active"] if not any(n and n in x for n in mine_names)]
+        base_idle_used = float(self.cfg.get("idle_used_mib", 2500))
+        is_timing = bool(t.get("timing_exclusive"))
+        # Strict exclusive guard for wall-clock timing tasks: require live telemetry, <=5% util, and hard <=2500 MiB (P1-4a).
+        if is_timing:
+            if t.get("share_ok") or "--share-ok" in (t.get("argv") or []):
+                return False
+            if not g.get("telemetry_ok", False):
+                return False
+            node_used_cap = min(2500.0, base_idle_used)
+            util_cap = min(5.0, float(self.cfg["idle_util_pct"]))
+            free_margin = 1024
+        else:
+            node_used_cap = max(
+                base_idle_used,
+                float((self.cfg.get("node_idle_used_mib") or {}).get(node, 0)),
+            )
+            util_cap = float(self.cfg["idle_util_pct"])
+            free_margin = 2048 if node_used_cap > base_idle_used else 1024
         if not mine:
-            return (not foreign and g["util"] <= self.cfg["idle_util_pct"] and g["used"] <= self.cfg["idle_used_mib"]
-                    and g["free"] >= t["vram_mib"] + 1024)
+            return (not foreign and g["util"] <= util_cap and g["used"] <= node_used_cap
+                    and g["free"] >= t["vram_mib"] + free_margin)
         # 合跑：双方都 share_ok 且非计时独占、未超上限、算力与显存仍有余量（AGENTS §3 / P0-02）
         if t.get("timing_exclusive") or any(x.get("timing_exclusive") for x in mine):
             return False
@@ -1087,7 +1497,7 @@ class _Pool:
 
     def _probe_remote(self) -> dict:
         if self._remote is None:
-            self._remote = {"colab": False, "boden": 999, "g1": False}
+            self._remote = {"colab": False, "boden": 999, "boden_ids": set(), "boden_done_ids": set(), "g1": False}
             try:
                 sys.path.insert(0, str(HERE))
                 import run_remote_experiment as rre  # noqa: PLC0415
@@ -1106,10 +1516,80 @@ class _Pool:
                 import colab_remote as g1  # noqa: PLC0415
                 st = g1.query_remote_status(REPO_ROOT, "origin", timeout=10, inspect_in_flight=True)
                 self._remote["boden"] = int(st.get("boden_in_flight_count", 999))
+                self._remote["boden_ids"] = {
+                    str(e.get("job_id"))
+                    for e in (st.get("in_flight") or [])
+                    if isinstance(e, dict) and e.get("job_id")
+                    and e.get("requested_gpu") in ("boden-4090d", "unknown")
+                }
+                self._remote["boden_done_ids"] = {
+                    str(j.get("job_id") if isinstance(j, dict) else j)
+                    for j in ((st.get("ready") or []) + (st.get("orphan_results") or []))
+                    if (j.get("job_id") if isinstance(j, dict) else j)
+                }
                 self._remote["g1"] = bool(st.get("executor_ready", True))
             except Exception:  # noqa: BLE001
                 pass
         return self._remote
+
+    def _boden_has_capacity(self) -> bool:
+        rem = self._probe_remote()
+        if not rem.get("g1"):
+            return False
+        remote_ids = set(rem.get("boden_ids") or ())
+        done_ids = set(rem.get("boden_done_ids") or ())
+        # Include running Boden tasks AND cancelled/failed Boden tasks whose remote terminal branch has NOT yet landed.
+        # Only release a cancelled/failed slot when we have a verified job_id matching remote ready/orphan_results
+        # (never drop an unknown-identity or still-exiting cancel solely by a blind timer).
+        local_occupants: list[dict] = list(self.on_node("boden-4090d"))
+        seen_tids = {row.get("id") for row in local_occupants}
+        for row in self.all_tasks:
+            if row.get("id") in seen_tids or row.get("node") != "boden-4090d":
+                continue
+            if row.get("status") in ("cancelled", "failed"):
+                lj = _local_json(row.get("argv") or [])
+                pend = lj.with_name(lj.name + ".pending") if lj else None
+                has_pend = bool(pend and pend.exists())
+                if not (row.get("reconcile_needed") is True or has_pend):
+                    continue
+                job_id = str(row.get("remote_job_id") or "").strip() or None
+                if has_pend:
+                    try:
+                        p_job = json.loads(pend.read_text(encoding="utf-8")).get("job")
+                        if p_job:
+                            job_id = str(p_job).strip()
+                    except (OSError, ValueError):
+                        pass
+                # Auto-release capacity slot ONLY once remote result branch landed for this exact job_id.
+                if job_id and job_id in done_ids:
+                    continue
+                local_occupants.append(row)
+                seen_tids.add(row.get("id"))
+        if len(local_occupants) >= self.cfg["boden_max"]:
+            return False
+        local_unseen = 0
+        seen_unseen_jobs: set[str] = set()
+        for row in local_occupants:
+            lj = _local_json(row.get("argv") or [])
+            pend = lj.with_name(lj.name + ".pending") if lj else None
+            job_id = str(row.get("remote_job_id") or "").strip() or None
+            if pend and pend.is_file():
+                try:
+                    p_job = json.loads(pend.read_text(encoding="utf-8")).get("job")
+                    if p_job:
+                        job_id = str(p_job).strip()
+                except (OSError, ValueError):
+                    pass
+            if job_id and job_id in remote_ids:
+                continue
+            if job_id:
+                if job_id in seen_unseen_jobs:
+                    continue
+                seen_unseen_jobs.add(job_id)
+            # Local task not yet visible in remote git snapshot (or cancelling job hidden from remote in_flight)
+            local_unseen += 1
+        base_remote = len(remote_ids) if remote_ids else int(rem.get("boden", 999))
+        return (base_remote + local_unseen) < self.cfg["boden_max"]
 
     def remote_candidates(self) -> list[str]:
         """All currently available remote fallback nodes in priority order (so capable() filters across all of them)."""
@@ -1117,9 +1597,7 @@ class _Pool:
         out: list[str] = []
         if rem["colab"] and not self.on_node("colab"):
             out.append("colab")
-        mine_boden = [t for t in self.on_node("boden-4090d") if _now() - (t["started_at"] or 0) < 600]
-        if rem["g1"] and rem["boden"] + len(mine_boden) < self.cfg["boden_max"] \
-                and len(self.on_node("boden-4090d")) < self.cfg["boden_max"]:
+        if self._boden_has_capacity():
             out.append("boden-4090d")
         if rem["g1"]:
             out.append("colab-g1")
@@ -1140,14 +1618,18 @@ class _Pool:
         if node == "l40s-1":
             return True if explicit else self.l40s_ok()
         if node == "boden-4090d":
-            return len(self.on_node(node)) < self.cfg["boden_max"]
+            return self._boden_has_capacity()
         if node in ("colab", "colab-g1", "colab-g4", "colab-l4", "colab-t4"):
-            if node == "colab" and self.on_node("colab"):
-                return False
-            return True
+            if node == "colab":
+                if self.on_node("colab"):
+                    return False
+                return bool(self._probe_remote().get("colab"))
+            return bool(self._probe_remote().get("g1"))
         return self.ssh_ok(node, t)
 
     def pick(self, t: dict, d: dict) -> str | None:
+        if _general_gpt_task(t) and not _general_first_dispatch(t):
+            return t["node"] if _general_reservation_attempt(t) else None
         if t.get("resume_attempt"):
             # Collection needs no idle GPU. The runner verifies the reservation under its output lock.
             node = t.get("node")
@@ -1180,6 +1662,14 @@ def dispatch_pass(dry: bool = False) -> list[str]:
     # 1) reconcile runners that died without recording an exit (crash, reboot, killed dispatcher tree)
     def recon(d):
         for t in d["tasks"]:
+            if t["status"] == "pending" and _general_gpt_task(t) and not _general_first_dispatch(t):
+                attempt = _general_reservation_attempt(t)
+                if attempt:
+                    t.update(resume_attempt=attempt, node_pref=t["node"])
+                else:
+                    _general_hold(t, "original general execution reservation is missing or mismatched")
+                    events.append(f"RECONCILED {t['id']} -> failed")
+                continue
             if t["status"] != "running":
                 continue
             alive_f = logs / f"{t['id']}.alive"
@@ -1216,9 +1706,20 @@ def dispatch_pass(dry: bool = False) -> list[str]:
                     fresh_result = bool(mtime_ok and sha_changed and meta_ok and cur_sha)
                 except OSError:
                     fresh_result = False
-            if fresh_result:
-                t.update(status="done", ended_at=_now(), runner_pid=None, result_sha256=_file_sha256(lj),
+            is_general = _general_gpt_task(t)
+            if fresh_result and (not is_general or _general_harvest_logged(t, logs / f"{t['id']}.log", cur_sha)):
+                t.update(status="done", ended_at=_now(), runner_pid=None, result_sha256=cur_sha,
                          note="runner lost after verified fresh result landed")
+                if is_general:
+                    t.pop("resume_attempt", None)
+                    t["reconcile_needed"] = False
+            elif is_general:
+                attempt = _general_reservation_attempt(t)
+                if attempt:
+                    t.update(status="pending", node_pref=t["node"], runner_pid=None, started_at=None,
+                             resume_attempt=attempt, note="runner lost; collecting the original remote attempt")
+                else:
+                    _general_hold(t, "runner lost without the original reservation or verified result")
             elif still_remote and t["attempts"] < cfg["max_attempts"]:
                 # Remote reservation exists: resume same remote attempt on its original node only.
                 res_att = t.get("resume_attempt") or _pending_attempt(lj.with_name(lj.name + ".pending"))
@@ -1266,6 +1767,14 @@ def dispatch_pass(dry: bool = False) -> list[str]:
             t = _find(dd, tid)
             if t["status"] != "pending":
                 return None
+            if _general_gpt_task(t):
+                duplicates = sum(row.get("argv_task") == t["argv_task"] for row in dd["tasks"])
+                attempt = _general_reservation_attempt(t)
+                if duplicates != 1 or (not _general_first_dispatch(t) and (not attempt or node != t["node"])):
+                    _general_hold(t, "duplicate general execution key or original reservation changed before dispatch")
+                    return None
+                if attempt:
+                    t.update(resume_attempt=attempt, node_pref=node)
             lj = _local_json(t["argv"])
             t.update(status="running", node=node, started_at=_now(), attempts=t["attempts"] + 1, runner_pid=-1,
                      run_token=uuid.uuid4().hex, pre_existing_sha256=_file_sha256(lj), reconcile_needed=False)
@@ -1438,7 +1947,8 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_status)
 
     for name, fn, extra in (("cancel", cmd_cancel, "why"), ("prio", cmd_prio, "priority"),
-                            ("move", cmd_move, "node"), ("retry", cmd_retry, None)):
+                            ("move", cmd_move, "node"), ("retry", cmd_retry, "retry"),
+                            ("reconcile", cmd_reconcile, "reconcile")):
         s = sp.add_parser(name)
         s.add_argument("--id", required=True)
         s.add_argument("--by", default="monitor")
@@ -1448,6 +1958,11 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--priority", type=int, required=True)
         elif extra == "node":
             s.add_argument("--node", required=True)
+        elif extra == "retry":
+            s.add_argument("--reconciled", action="store_true", help="显式确认已核实远端停机与清理后重试 reconcile_needed 任务")
+        elif extra == "reconcile":
+            s.add_argument("--note", default="", help="对账确认备注（仅清除 reconcile_needed，不重新排队）")
+            s.add_argument("--drop-pending", action="store_true", help="已核实远端终态后同步移除残留 .pending 文件")
         s.set_defaults(fn=fn)
 
     s = sp.add_parser("dispatch", help="分发器：--loop 常驻（仓库管理以守护进程拉起）")
@@ -1462,7 +1977,7 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_run)
 
     a = ap.parse_args(argv)
-    if a.cmd in ("cancel", "prio", "move", "retry", "dispatch") and os.environ.get("AUTO_RESEARCH_MODE") != "explore" \
+    if a.cmd in ("cancel", "prio", "move", "retry", "reconcile", "dispatch") and os.environ.get("AUTO_RESEARCH_MODE") != "explore" \
             and not getattr(a, "dry_run", False):
         print(f"GPUQ_DENIED: {a.cmd} requires AUTO_RESEARCH_MODE=explore", file=sys.stderr)
         return 2
