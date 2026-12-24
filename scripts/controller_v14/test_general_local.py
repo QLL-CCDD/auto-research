@@ -1355,6 +1355,124 @@ class LocalFlowTests(unittest.TestCase):
         self.assertEqual(self.host._state()["by_request_key"][exec_id]["actual_gpuh"], 0.0)
         self.assertEqual(len(enqueued), 1)
 
+    @unittest.skipUnless(os.name == "nt", "Windows write slot only")
+    def test_gpu_wait_id_accepts_real_ps_preamble_and_rejects_injections(self):
+        self.setup_local(windows_write_parallel=1, windows_write_stagger_s=0, max_parallel=4)
+        q_posix = self.queue.as_posix()
+        q_win = str(self.queue)
+        # 1) Real Codex single-line PowerShell wrapper with shlex mixed quotes, $q expansion, and Select-Object pipe
+        real_shlex = (
+            '"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '
+            "'[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
+            f"Set-Location C:'\"\\Users\\33539\\Desktop\\auto\\auto-research; \"'$q='\"'{q_posix}'; "
+            "\"'$env:Path='\"'E:\\miniconda3;'+\"'$env:Path; "
+            'python -B -X utf8 "$q/gpu_queue.py" wait --id T0213 | Select-Object -Last 60\''
+        )
+        self.assertEqual(self.host._gpu_wait_id(real_shlex), "T0213")
+        # 2) Multi-line PowerShell preamble with Resolve-Path and .Replace (authentic shlex-quoted form)
+        import shlex
+        ps_multiline = (
+            "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n"
+            "Set-Location C:\\work\\repo\n"
+            '$w="experiments/nv504/run-0026"\n'
+            "$p=$w.Replace('0026','0024')\n"
+            '$env:PYTHONPATH="$(Resolve-Path "$w/remote");$(Resolve-Path "$p/native")"\n'
+            f'python -B -X utf8 "{q_posix}/gpu_queue.py" wait --id T0212'
+        )
+        real_multiline = (
+            '"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '
+            + shlex.quote(ps_multiline)
+        )
+        self.assertEqual(self.host._gpu_wait_id(real_multiline), "T0212")
+        # 3) Backslash Windows path + single-line preamble
+        real_win = (
+            f'Set-Location C:\\work; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); '
+            f'$env:AUTO_RESEARCH_MODE=\'explore\'; python -B -X utf8 "{q_win}\\gpu_queue.py" wait --id T0211'
+        )
+        self.assertEqual(self.host._gpu_wait_id(real_win), "T0211")
+        # 4) Negative security / injection cases must all return None
+        negatives = [
+            f'python -B "{q_posix}/gpu_queue.py" wait --id T0213; Get-ChildItem',
+            f'python -B "{q_posix}/gpu_queue.py" wait --id T0213 | Out-File evil.txt',
+            f'python -B "{q_posix}/gpu_queue.py" wait --id T0213 > evil.txt',
+            f'Get-ChildItem; python -B "{q_posix}/gpu_queue.py" wait --id T0213',
+            f'$x="$(Remove-Item foo)"; python -B "{q_posix}/gpu_queue.py" wait --id T0213',
+            f'$q="{q_posix}"; python -B "$q/gpu_queue.py" wait --id T0213 && whoami',
+            'python -B "relative/gpu_queue.py" wait --id T0213',
+            f'python -B "{q_posix}/gpu_queue.py" wait --id T0213 | ForEach-Object {{ $_ }}',
+        ]
+        for bad in negatives:
+            self.assertIsNone(self.host._gpu_wait_id(bad), f"Expected None for {bad!r}")
+
+    @unittest.skipUnless(os.name == "nt", "Windows write slot only")
+    def test_distinct_verified_gpu_waits_release_proportional_write_slots(self):
+        self.setup_local(windows_write_parallel=1, windows_write_stagger_s=0, max_parallel=4)
+        logs_dir = self.queue / self.host.LOGS
+        logs_dir.mkdir(exist_ok=True)
+        q_posix = self.queue.as_posix()
+
+        def make_waiting_job(topic, seq, tid, attempt):
+            rid = f"{topic}-general-execution-{seq:04d}-0123456789"
+            contract = dict(id=rid, topic=topic, allow_write=True, allow_gpu=True)
+            job = {"contract": contract, "local_handoff": "fixture", "attempt_id": attempt}
+            cmd = (
+                f'$q=\'{q_posix}\'; python -B -X utf8 "$q/gpu_queue.py" '
+                f"wait --id {tid} | Select-Object -Last 60"
+            )
+            prefix = f"=== 2026-12-25 03:00:00 attempt 1 ({attempt}) profile=astra_high_coding\n"
+            ev = json.dumps({"type": "item.started", "item": {"id": "item_1", "type": "command_execution", "command": cmd}})
+            (logs_dir / f"local-{rid}.log").write_text(prefix + ev + "\n", encoding="utf-8")
+            row = dict(id=tid, lane="gpt", topic=topic, argv_task=rid, status="running")
+            return job, row
+
+        job_a, row_a = make_waiting_job("NV77-01", 2, "T0301", "a1_1111aaaa")
+        job_b, row_b = make_waiting_job("NV77-02", 3, "T0302", "a1_2222bbbb")
+        self.save(self.queue / "gpu_tasks.json", {"tasks": [row_a, row_b]})
+        new_contract = dict(id="NV77-03-general-execution-0001-abcdef1234", topic="NV77-03", allow_write=True, allow_gpu=True)
+        with patch.object(self.host, "_runner_alive", return_value=True):
+            # Two distinct GPU-waiting jobs release 2 slots -> active_writes = 2 - 2 = 0 < limit(1) -> allowed
+            self.assertEqual(self.host._verified_gpu_wait_count([job_a, job_b]), 2)
+            self.assertTrue(self.host._can_dispatch(new_contract, [job_a, job_b], self.cfg, local=True))
+            # Duplicate same (topic, rid) only counts once -> active_writes = 2 - 1 = 1 >= limit(1) -> blocked
+            self.assertEqual(self.host._verified_gpu_wait_count([job_a, job_a]), 1)
+            self.assertFalse(self.host._can_dispatch(new_contract, [job_a, job_a], self.cfg, local=True))
+            # Respect max_parallel=4 even when all running jobs are waiting
+            self.assertFalse(self.host._can_dispatch(new_contract, [job_a, job_b, job_a, job_b], self.cfg, local=True))
+
+    def test_advance_local_fifo_and_kick_local_prevent_alphabetical_starvation(self):
+        self.setup_local(windows_write_parallel=1, windows_write_stagger_s=0, max_parallel=4)
+        runtime_gen = self.repo / self.host.GENERAL_RUNTIME_DIR / "general"
+        for name, rid, mtime in [
+            ("NV10-01", "NV10-01-general-execution-0008-aaaaaaaaaa", 1798142000.0),
+            ("NV99-09", "NV99-09-general-execution-0002-bbbbbbbbbb", 1798130000.0),
+            ("NV55-05", "NV55-05-general-execution-0003-cccccccccc", 1798135000.0),
+        ]:
+            tdir = runtime_gen / name
+            req_dir = tdir / "bridge" / rid
+            req_dir.mkdir(parents=True, exist_ok=True)
+            (tdir / "codex_handoff.json").write_text("{}", encoding="utf-8")
+            (tdir / "state.json").write_text(
+                json.dumps({"batch": {"items": {"main": {"status": "requested", "request": rid}}}}),
+                encoding="utf-8",
+            )
+            req_file = req_dir / "request.md"
+            req_file.write_text("fixture", encoding="utf-8")
+            os.utime(req_file, (mtime, mtime))
+
+        visited = []
+        with patch.object(general_local, "advance", side_effect=lambda ctl, topic, enq: visited.append(topic)):
+            self.host._advance_local(self.cfg, self.spawn, [])
+        self.assertEqual(visited, ["NV99-09", "NV55-05", "NV10-01"])
+
+        # _kick_local(finishing_topic) must advance globally in FIFO order instead of passing only=topic.
+        kicked_only = []
+        with (
+            patch.object(self.host, "load_config_info", return_value={"ok": True, "status": "enabled", "config": self.cfg}),
+            patch.object(self.host, "_advance_local", side_effect=lambda cfg, sp, ev, only=None: kicked_only.append(only)),
+        ):
+            self.host._kick_local("NV10-01")
+        self.assertEqual(kicked_only, [None])
+
 
 if __name__ == "__main__":
     unittest.main()
