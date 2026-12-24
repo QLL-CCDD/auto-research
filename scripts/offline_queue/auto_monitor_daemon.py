@@ -60,6 +60,7 @@ def _extract_alert_lines(out: str) -> list[str]:
         "GPUQ_DISPATCHER_DOWN",
         "GPUQ_TASK_FAILED",
         "GPUQ_TASK_OVERDUE",
+        "GPUQ_TASK_STALLED_CPU_WAIT",
         "GPUQ_TASK_STARVING",
         "GPUQ_UNCONSUMED_STALE",
         "GPUQ_RECONCILE_NEEDED",

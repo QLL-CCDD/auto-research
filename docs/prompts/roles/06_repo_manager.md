@@ -25,6 +25,7 @@
 | `GPUQ_UNCONSUMED_STALE` / `REVIEW_OUTBOX_PENDING` / `GPUQ_RECONCILE_NEEDED` / `GPUQ_CAP_STALE` / `GPUQ_DUP_ATTEMPT` | 可行动业务异常（P2-04）：未消费终态超 30m 提醒对应线 `wait/ack-lane`；已裁未通知跑 `--flush-review-outbox`；待对账项核实远端与旧 JSON 后再处理；能力过期复测更新 `node_capabilities.json`；重复尝试查锁与去重 |
 | `GPUQ_TASK_STARVING` / 空卡多但有 pending | **钱磊铁律：有空卡就用，绝不浪费算力。** 核查 `4090-D` / `4090-A` / `boden-4090d` / `Colab` 真实可用状态；若任务锁死忙卡（如 `l40s-1` 排队拥堵）或无必要 `--same-node-as`，立即用 `gpu_queue.py move <任务号> --node auto`（或直接分流至 `4090-D` / `boden-4090d` / `colab`）及 `prio` 调序；同步排查僵尸 `:8765` 登记、残留 `colab_active_job.json` 或过严显存阈值 |
 | `GPUQ_TASK_FAILED` / `GPUQ_TASK_OVERDUE` | 看 `Q\gpu_task_logs\<任务号>.log`，给所属线发信。属于环境或节点问题的（缺包、断连），修好后 `retry` |
+| `GPUQ_TASK_STALLED_CPU_WAIT` | 非阻断提醒（连续两次巡检 GPU 利用率 ≤2% 且显存无增长）：先查对应任务日志确认是否陷入慢速 CPU 解码/数据预处理空转，必要时提醒所属线优化，**切勿盲目 cancel** |
 | `L40S_IDLE` / `L40S_DAEMON_DOWN` | 查 L40S 队列守护进程。队列里有 pending 时，分发器会自动派到别的卡 |
 | `NUDGE_REQUIRED`（某线 20 分钟以上无在跑作业、无动静） | 先用 `gpu_queue.py list` 和该线的 transcript 末尾核实：确实停着才发信催它（`ar_mail send --to <线名>`）。在等审或在跑实验的不催 |
 | `REVIEW_BACKLOG` / 审稿不在岗 | 发信给 `auditor` / `controller`。审稿窗口一小时没醒，报钱磊换窗，或请 idea 总管按 04/05 号提示词开新窗 |

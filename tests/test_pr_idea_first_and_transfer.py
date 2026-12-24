@@ -594,6 +594,121 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
             self.assertIn("'experiments' / 'common'", body)
             self.assertIn("_sdir / 'scripts'", body)
 
+    def test_p_accept_subagent_runner_atomic_cache_resume_and_corrupt_recovery(self):
+        import p_accept_subagent_runner as par
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            scratch = td_p / "cache"
+            # 1) Atomic cache write + reload hit + corrupt file recovery
+            self.assertIsNone(par.load_cached_response(scratch, "stageA", "ck_001"))
+            fp = par.save_cached_response(scratch, "stageA", "ck_001", {"rank": [1, 2], "score": 0.9})
+            self.assertTrue(fp.is_file())
+            hit = par.load_cached_response(scratch, "stageA", "ck_001")
+            self.assertEqual(hit, {"rank": [1, 2], "score": 0.9})
+            # Simulated truncated write on crash -> ignored cleanly (returns None so task re-runs)
+            fp.write_text("{corrupt_half_json", encoding="utf-8")
+            self.assertIsNone(par.load_cached_response(scratch, "stageA", "ck_001"))
+            # 2) extract_json_obj handles plain JSON, fenced JSON, and wrapped JSON
+            self.assertEqual(par.extract_json_obj('{"ok": true}'), {"ok": True})
+            self.assertEqual(par.extract_json_obj("Result:\n```json\n{\"a\": 1}\n```"), {"a": 1})
+            self.assertEqual(par.extract_json_obj("prefix {\"b\": 2} suffix"), {"b": 2})
+            # 3) prepare_wave_items chunks long prompts and copies blind images
+            img = td_p / "src_img.png"
+            img.write_bytes(b"\x89PNGfake")
+            tasks_p = td_p / "tasks.json"
+            tasks_p.write_text(json.dumps({
+                "stage": "stageB",
+                "tasks": [{"task_id": "t0", "cache_key": "k0", "system_prompt": "SYS", "user_prompt": "U" * 40000, "image_paths": [str(img)]}],
+            }), encoding="utf-8")
+            stage, items = par.prepare_wave_items(tasks_p, scratch, 1)
+            self.assertEqual(stage, "stageB")
+            self.assertEqual(len(items), 1)
+            self.assertGreaterEqual(len(items[0]["part_files"]), 2)
+            self.assertEqual(len(items[0]["blind_imgs"]), 1)
+            self.assertTrue(Path(items[0]["blind_imgs"][0]).is_file())
+            cmd = par.build_eval_cmd(td_p, target="experiments/demo", auth="DEMO@abc", venue="ICML", year=2027,
+                                     k=10, permutations=3, track="position", lang="zh", out_dir=td_p / "out")
+            self.assertIn("--authorize-evaluate", cmd)
+            self.assertIn("position", cmd)
+            # 4) run_workflow entrypoint compiles cleanly with PyCF_ALLOW_TOP_LEVEL_AWAIT
+            import ast as _ast
+            import asyncio as _asyncio
+            wf_src = (REPO / "scripts" / "p_accept_workflow.py").read_text(encoding="utf-8")
+            compile(wf_src, "p_accept_workflow.py", "exec", flags=_ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+            # 5) End-to-end resumable workflow skips cached task and runs only uncached task
+            out_dir = td_p / "out_wf"
+            sub_dir = out_dir / ".p_accept_subagent"
+            sub_dir.mkdir(parents=True)
+            wf_cache = sub_dir / "workflow_cache"
+            par.save_cached_response(wf_cache, "stageA", "ck_done", {"score": 8.5, "from_cache": True})
+            (sub_dir / "tasks.json").write_text(json.dumps({
+                "stage": "stageA",
+                "tasks": [
+                    {"task_id": "t0", "cache_key": "ck_done", "system_prompt": "S", "user_prompt": "U0", "image_paths": []},
+                    {"task_id": "t1", "cache_key": "ck_todo", "system_prompt": "S", "user_prompt": "U1", "image_paths": []},
+                ],
+            }), encoding="utf-8")
+            agent_roles = []
+            submitted = {}
+
+            async def fake_agent(prompt, schema=None, role="", type_name="research", model="inherit"):
+                agent_roles.append(role)
+                return '{"score": 7.0, "fresh": true}'
+
+            async def fake_parallel(items, fn):
+                return [await fn(it) for it in items]
+
+            def fake_submit(t_p, r_p):
+                submitted.update(json.loads(r_p.read_text(encoding="utf-8")))
+                return 0, "submitted 2", ""
+
+            def fake_eval():
+                (out_dir / "p_accept_icml2027_zh.md").write_text("# P-Accept Report\nOK\n", encoding="utf-8")
+                return 0, "done", ""
+
+            res = _asyncio.run(par.execute_resumable_workflow(
+                {"repo_root": str(td_p), "target": "experiments/demo", "auth": "DEMO@abc",
+                 "venue": "ICML", "year": 2027, "k": 10, "permutations": 3, "track": "main",
+                 "lang": "zh", "out_dir": str(out_dir)},
+                agent=fake_agent, parallel=fake_parallel, eval_runner=fake_eval, submit_runner=fake_submit,
+            ))
+            self.assertEqual(res["cache_hits"], 1)
+            self.assertEqual(res["executed"], 1)
+            self.assertEqual(len(agent_roles), 1)
+            self.assertEqual(submitted["ck_done"], {"score": 8.5, "from_cache": True})
+            self.assertEqual(submitted["ck_todo"], {"score": 7.0, "fresh": True})
+
+    def test_gpu_stalled_cpu_wait_two_strike_non_blocking_alert(self):
+        import auto_monitor_daemon as amd
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            run = [{
+                "id": "T999", "lane": "NV504", "topic": "NV504-10", "node": "4090-D",
+                "status": "running", "vram_mib": 4000, "started_at": 1000.0,
+                "argv": ["--gpu", "0", "--local-json", str(td_p / "o.json")],
+            }]
+            cfg = dict(gq.DEFAULT_CONFIG)
+            with mock.patch.object(gq, "QUEUE_DIR", td_p):
+                # 1) <10m runtime: no alert
+                with mock.patch.object(gq, "_gpu_overview", return_value={"4090-D": {"ok": True, "gpus": {0: {"telemetry_ok": True, "util": 0.0, "used": 200.0}}}}):
+                    self.assertEqual(gq._check_stalled_cpu_wait(run, 1500.0, cfg), [])
+                # 2) >=10m first strike: record baseline, no alert yet
+                with mock.patch.object(gq, "_gpu_overview", return_value={"4090-D": {"ok": True, "gpus": {0: {"telemetry_ok": True, "util": 0.0, "used": 200.0}}}}):
+                    self.assertEqual(gq._check_stalled_cpu_wait(run, 1700.0, cfg), [])
+                # 3) VRAM ramped up (+500 MiB, loading model): resets baseline, no alert
+                with mock.patch.object(gq, "_gpu_overview", return_value={"4090-D": {"ok": True, "gpus": {0: {"telemetry_ok": True, "util": 0.0, "used": 700.0}}}}):
+                    self.assertEqual(gq._check_stalled_cpu_wait(run, 2100.0, cfg), [])
+                # 4) >=5m later still util=0% and flat VRAM: emits non-blocking GPUQ_TASK_STALLED_CPU_WAIT
+                with mock.patch.object(gq, "_gpu_overview", return_value={"4090-D": {"ok": True, "gpus": {0: {"telemetry_ok": True, "util": 0.0, "used": 710.0}}}}):
+                    alerts = gq._check_stalled_cpu_wait(run, 2450.0, cfg)
+                    self.assertEqual(len(alerts), 1)
+                    self.assertIn("GPUQ_TASK_STALLED_CPU_WAIT T999", alerts[0])
+                    self.assertEqual(run[0]["status"], "running")  # never auto-cancelled
+                    self.assertEqual(len(amd._extract_alert_lines(alerts[0])), 1)
+                # 5) GPU utilization recovers -> clears alert & sample
+                with mock.patch.object(gq, "_gpu_overview", return_value={"4090-D": {"ok": True, "gpus": {0: {"telemetry_ok": True, "util": 65.0, "used": 5000.0}}}}):
+                    self.assertEqual(gq._check_stalled_cpu_wait(run, 2500.0, cfg), [])
+
 
 if __name__ == "__main__":
     unittest.main()
