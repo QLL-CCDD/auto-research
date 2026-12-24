@@ -9,7 +9,7 @@
 | 角色 | 命令 |
 |---|---|
 | 方向调研子对话 | `submit` 入队 → 后台挂 `wait --id` 零 token 等结果 → 收果后按门禁继续 |
-| 仓库管理 | 确认分发器计划任务在跑（巡检 `--full-patrol` 第 [8] 段）；`list` / `prio` / `cancel` / `move` / `retry` 管队列 |
+| 仓库管理 | 确认分发器计划任务在跑（巡检 `--full-patrol` 第 [8] 段）；`list` / `prio` / `cancel` / `move` / `retry` / `reconcile` 管队列 |
 | 其他角色 | 只读 `list`，不改队列 |
 
 除 `list`、`status`、`wait` 外，其余命令都要在设了 `AUTO_RESEARCH_MODE=explore` 的子进程里运行。
@@ -29,7 +29,7 @@ python -X utf8 C:\Users\33539\Desktop\auto\offline-queue\gpu_queue.py submit --l
 - 同一个 `--task` 在队里只能有一个；参数完全相同重复提交返回 `GPUQ_ALREADY_QUEUED`，不会重复派单。
 - 优先级数字越小越先：Tier-2 确认建议 30，Stage-0 探针 40，其余 50。仓库管理可以随时调整。
 - **G12**：同一个对比的全部臂放在同一个脚本里跑，作为一个任务；确实要拆成多个任务时，后面的任务加 `--same-node-as <前一个任务号>`。
-- **阶段与正式版本计数（P1-02）**：支持 `--stage probe|tier1|confirm`、`--plan-version v1`、`--suite <套件>`、`--substage 0a|0b|tier1|confirm`、`--timing`（计时任务强制独占，严禁合跑）。Stage-0 正式方案上限（默认 2 版）按 `(topic, plan_version)` 计数：同版拆套件/0a+0b、Tier-1 与基建 `retry` 不扣第二版。
+- **阶段与正式版本计数（P1-02）**：支持 `--stage probe|tier1|confirm`、`--plan-version v1`、`--suite <套件>`、`--substage 0a|0b|tier1|confirm`、`--timing`（计时任务强制独占，严禁合跑）。Stage-0 正式方案上限（默认 4 版）按 `(topic, plan_version)` 计数：同版拆套件/0a+0b、Tier-1 与基建 `retry` 不扣新版本；已核实终态的取消/失败单可用 `reconcile --id <TID>` 清 `reconcile_needed` 而不重新排队。
 - **持久化防漏醒等待（P0-03）**：推荐 `python -X utf8 Q\gpu_queue.py wait --lane <线名>`（基于 `lane_cursors.json` 按 `task_id#attempt` 持久化未消费终态，彻底消除两次等待/换窗/处理来信之间漏醒；支持 `--manual-ack` + `ack-lane` 崩溃安全消费；信箱异常单报并退避，不静默视为空）。
 - **真实环境能力与隔离表（P0-02）**：能力记录含节点、解释器、环境版本、实测时间与 `isolated_packages`（见 `node_capabilities.json`；如 `4090-A` 当前隔离 `mujoco/metaworld`，复测通过才恢复）。自动、指定、同卡、重试、改派统一走同一前置过滤，未知能力不接带 `--needs` 的任务，远端兜底遍历全部候选，登记前置防无记录启动。
 - **跳板与远端分层诊断（P1-07）**：L40S 跳板（`4090-A/D/C`）标注最后验证时间、缓存年龄与失败原因，全跳板失联标 `UNKNOWN` 告警，不写成空闲且不自动重派已有远端 ID 的在途任务；Colab 须同时满足 CDP 在线与运行时就绪，boden 须区分通道通与执行端接单。

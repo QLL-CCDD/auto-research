@@ -371,50 +371,54 @@ class RoleAndLaneRegistrationTests(unittest.TestCase):
             p.write_text("\n".join(lines) + "\n", encoding="utf-8")
             return p
 
-        # 1) Real tokens 420k < 550k -> NO warning even if transcript_full.jsonl is > 1000 KB!
+        # 1) Real tokens 420k < 500k (monitor soft) -> NO warning even if transcript_full.jsonl is > 1400 KB!
         write_tr(cid_ok, [json.dumps({"input_tokens": 2000, "cache_read_tokens": 418_000})], "transcript.jsonl")
-        write_tr(cid_ok, ["x" * (1100 * 1024)], "transcript_full.jsonl")
+        write_tr(cid_ok, ["x" * (1500 * 1024)], "transcript_full.jsonl")
         (self.q / "repo_manager_id.txt").write_text(cid_ok, encoding="utf-8")
         with patch.object(queue, "STATE_DIR", self.q):
             self.assertEqual(queue._check_hub_context_watermarks(brain), [])
 
-        # 2) Soft threshold (>= 550k, < 750k) -> [SOFT]
+        # 2) Soft threshold for monitor (>= 500k, < 600k) -> [SOFT]
         write_tr(cid_soft, [json.dumps({"input_tokens": 3000, "cache_read_tokens": 577_000})])
         (self.q / "repo_manager_id.txt").write_text(cid_soft, encoding="utf-8")
         with patch.object(queue, "STATE_DIR", self.q):
             warns = queue._check_hub_context_watermarks(brain)
             self.assertEqual(len(warns), 1)
-            self.assertIn("580k>=550k tokens [SOFT]", warns[0])
+            self.assertIn("580k>=500k tokens [SOFT]", warns[0])
 
-        # 3) Hard threshold (>= 750k) -> [HARD]
+        # 3) Hard threshold for controller (>= 600k) -> [HARD]; upgrade(pipeline_optimizer) is disabled (manual rotation)
         write_tr(cid_hard, [json.dumps({"input_tokens": 5000, "cache_read_tokens": 775_000})])
         (self.q / "pipeline_optimizer_id.txt").write_text(cid_hard, encoding="utf-8")
         (self.q / "repo_manager_id.txt").unlink()
         with patch.object(queue, "STATE_DIR", self.q):
+            self.assertEqual(queue._check_hub_context_watermarks(brain), [])
+        (self.q / "pipeline_optimizer_id.txt").unlink()
+        (self.q / "lead_controller_id.txt").write_text(cid_hard, encoding="utf-8")
+        with patch.object(queue, "STATE_DIR", self.q):
             warns = queue._check_hub_context_watermarks(brain)
             self.assertEqual(len(warns), 1)
-            self.assertIn("pipeline_optimizer", warns[0])
-            self.assertIn("780k>=750k tokens [HARD]", warns[0])
+            self.assertIn("lead_controller", warns[0])
+            self.assertIn("780k>=600k tokens [HARD]", warns[0])
 
-        # 4) Fallback to KB ONLY when no token metadata exists: 800 KB ok, 1050 KB warns
+        # 4) Fallback to KB ONLY when no token metadata exists (controller fallback_kb=1400): 800 KB ok, 1500 KB warns
         write_tr(cid_fb, [json.dumps({"type": "NOTE", "content": "a" * (800 * 1024)})])
-        (self.q / "pipeline_optimizer_id.txt").write_text(cid_fb, encoding="utf-8")
+        (self.q / "lead_controller_id.txt").write_text(cid_fb, encoding="utf-8")
         with patch.object(queue, "STATE_DIR", self.q):
             self.assertEqual(queue._check_hub_context_watermarks(brain), [])
-        write_tr(cid_fb, [json.dumps({"type": "NOTE", "content": "a" * (1050 * 1024)})])
+        write_tr(cid_fb, [json.dumps({"type": "NOTE", "content": "a" * (1500 * 1024)})])
         with patch.object(queue, "STATE_DIR", self.q):
             warns = queue._check_hub_context_watermarks(brain)
             self.assertEqual(len(warns), 1)
-            self.assertIn(">=1000KB", warns[0])
+            self.assertIn(">=1400KB", warns[0])
 
         # 5) Nested usage.{input_tokens, cache_read_tokens} compatibility
         cid_nested = "cid-nested-usage-570k"
         write_tr(cid_nested, [json.dumps({"usage": {"input_tokens": 4000, "cache_read_tokens": 566_000}})])
-        (self.q / "pipeline_optimizer_id.txt").write_text(cid_nested, encoding="utf-8")
+        (self.q / "lead_controller_id.txt").write_text(cid_nested, encoding="utf-8")
         with patch.object(queue, "STATE_DIR", self.q):
             warns = queue._check_hub_context_watermarks(brain)
             self.assertEqual(len(warns), 1)
-            self.assertIn("570k>=550k tokens [SOFT]", warns[0])
+            self.assertIn("570k>=500k tokens [SOFT]", warns[0])
 
 
 if __name__ == "__main__":

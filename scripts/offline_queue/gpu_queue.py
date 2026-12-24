@@ -940,6 +940,30 @@ def _strip_opt(argv: list[str], flag: str) -> list[str]:
     return out
 
 
+def cmd_reconcile(a) -> int:
+    """Clear reconcile_needed on a terminal (cancelled/failed) task WITHOUT re-queuing it for execution."""
+    def fn(d):
+        t = _find(d, a.id)
+        if t["status"] not in TERMINAL:
+            return t, f"only terminal tasks can be reconciled (status={t['status']})"
+        lj = _local_json(t.get("argv") or [])
+        pend = lj.with_name(lj.name + ".pending") if lj else None
+        if pend and pend.exists():
+            if getattr(a, "drop_pending", False):
+                pend.unlink(missing_ok=True)
+            else:
+                return t, f"reservation still exists ({pend}); verify remote stopped & remove it or pass --drop-pending"
+        t["history"].append(dict(at=_now(), ev="reconcile", by=a.by, note=getattr(a, "note", "") or ""))
+        t["reconcile_needed"] = False
+        if getattr(a, "note", ""):
+            t["note"] = f"{t.get('note', '')} | reconciled by {a.by}: {a.note}".strip(" |")
+        return t, "ok"
+
+    t, msg = mutate(fn)
+    print(f"GPUQ_RECONCILE id={t['id']} status={t['status']} reconcile_needed={t.get('reconcile_needed')} {msg}")
+    return 0 if msg == "ok" else 3
+
+
 def cmd_retry(a) -> int:
     cfg = config()
 
@@ -1278,7 +1302,7 @@ class _Pool:
 
     def _probe_remote(self) -> dict:
         if self._remote is None:
-            self._remote = {"colab": False, "boden": 999, "boden_ids": set(), "g1": False}
+            self._remote = {"colab": False, "boden": 999, "boden_ids": set(), "boden_done_ids": set(), "g1": False}
             try:
                 sys.path.insert(0, str(HERE))
                 import run_remote_experiment as rre  # noqa: PLC0415
@@ -1303,6 +1327,9 @@ class _Pool:
                     if isinstance(e, dict) and e.get("job_id")
                     and e.get("requested_gpu") in ("boden-4090d", "unknown")
                 }
+                self._remote["boden_done_ids"] = {
+                    str(j) for j in ((st.get("ready") or []) + (st.get("orphan_results") or [])) if j
+                }
                 self._remote["g1"] = bool(st.get("executor_ready", True))
             except Exception:  # noqa: BLE001
                 pass
@@ -1312,7 +1339,11 @@ class _Pool:
         rem = self._probe_remote()
         if not rem.get("g1"):
             return False
-        # Include both running tasks AND cancelled/failed Boden tasks awaiting terminal confirmation or keeping .pending (P1-4b).
+        remote_ids = set(rem.get("boden_ids") or ())
+        done_ids = set(rem.get("boden_done_ids") or ())
+        now_ts = _now()
+        cancel_grace_s = float(self.cfg.get("boden_cancel_grace_s", 900))
+        # Include running Boden tasks AND recently cancelled/failed Boden tasks whose remote terminal branch has NOT yet landed.
         local_occupants: list[dict] = list(self.on_node("boden-4090d"))
         seen_tids = {row.get("id") for row in local_occupants}
         for row in self.all_tasks:
@@ -1320,13 +1351,28 @@ class _Pool:
                 continue
             if row.get("status") in ("cancelled", "failed"):
                 lj = _local_json(row.get("argv") or [])
-                has_pend = bool(lj and lj.with_name(lj.name + ".pending").exists())
-                if row.get("reconcile_needed") is True or has_pend:
-                    local_occupants.append(row)
-                    seen_tids.add(row.get("id"))
+                pend = lj.with_name(lj.name + ".pending") if lj else None
+                has_pend = bool(pend and pend.exists())
+                if not (row.get("reconcile_needed") is True or has_pend):
+                    continue
+                job_id = None
+                if has_pend:
+                    try:
+                        job_id = json.loads(pend.read_text(encoding="utf-8")).get("job")
+                    except (OSError, ValueError):
+                        job_id = None
+                # Auto-release capacity slot once remote result branch landed for this exact job_id.
+                if job_id and job_id in done_ids:
+                    continue
+                # If no .pending remains and cancel/fail aged past grace window without appearing in remote in_flight,
+                # do not permanently deadlock boden_max (status_lines still surfaces GPUQ_RECONCILE_NEEDED for audit).
+                ended_at = float(row.get("ended_at") or 0)
+                if not has_pend and ended_at > 0 and (now_ts - ended_at) > cancel_grace_s and (not job_id or job_id not in remote_ids):
+                    continue
+                local_occupants.append(row)
+                seen_tids.add(row.get("id"))
         if len(local_occupants) >= self.cfg["boden_max"]:
             return False
-        remote_ids = set(rem.get("boden_ids") or ())
         local_unseen = 0
         seen_unseen_jobs: set[str] = set()
         for row in local_occupants:
@@ -1676,7 +1722,8 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_status)
 
     for name, fn, extra in (("cancel", cmd_cancel, "why"), ("prio", cmd_prio, "priority"),
-                            ("move", cmd_move, "node"), ("retry", cmd_retry, "retry")):
+                            ("move", cmd_move, "node"), ("retry", cmd_retry, "retry"),
+                            ("reconcile", cmd_reconcile, "reconcile")):
         s = sp.add_parser(name)
         s.add_argument("--id", required=True)
         s.add_argument("--by", default="monitor")
@@ -1688,6 +1735,9 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--node", required=True)
         elif extra == "retry":
             s.add_argument("--reconciled", action="store_true", help="显式确认已核实远端停机与清理后重试 reconcile_needed 任务")
+        elif extra == "reconcile":
+            s.add_argument("--note", default="", help="对账确认备注（仅清除 reconcile_needed，不重新排队）")
+            s.add_argument("--drop-pending", action="store_true", help="已核实远端终态后同步移除残留 .pending 文件")
         s.set_defaults(fn=fn)
 
     s = sp.add_parser("dispatch", help="分发器：--loop 常驻（仓库管理以守护进程拉起）")
@@ -1702,7 +1752,7 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_run)
 
     a = ap.parse_args(argv)
-    if a.cmd in ("cancel", "prio", "move", "retry", "dispatch") and os.environ.get("AUTO_RESEARCH_MODE") != "explore" \
+    if a.cmd in ("cancel", "prio", "move", "retry", "reconcile", "dispatch") and os.environ.get("AUTO_RESEARCH_MODE") != "explore" \
             and not getattr(a, "dry_run", False):
         print(f"GPUQ_DENIED: {a.cmd} requires AUTO_RESEARCH_MODE=explore", file=sys.stderr)
         return 2

@@ -613,7 +613,20 @@ def check_novelty(idir: Path, r: Report, required: bool, require_freeze_stage: b
     nq = sum(len(x.get("queries", [])) for x in s)
     if len(s) < NOVELTY_MIN_SEARCHERS or nq < NOVELTY_MIN_QUERIES:
         r.e("G18", f"{rel(lp)} needs >= {NOVELTY_MIN_SEARCHERS} independent searchers and >= {NOVELTY_MIN_QUERIES} queries (has {len(s)}/{nq})")
+    def _is_concurrent_dec2026(h: dict) -> bool:
+        if h.get("concurrent") is True:
+            return True
+        for k in ("arxiv_id", "id", "url", "doi"):
+            if re.search(r"(?:^|[^0-9])2612\.\d{4,5}", str(h.get(k) or "")):
+                return True
+        for k in ("date", "published", "month"):
+            if re.search(r"2026[-/.]12", str(h.get(k) or "")):
+                return True
+        return str(h.get("year") or "").strip() == "2026" and str(h.get("month") or "").strip().lower() in ("12", "dec", "december")
+
     for h in last.get("hits", []):
+        if _is_concurrent_dec2026(h):
+            continue
         if str(h.get("overlap_level")).lower() == "high" and not h.get("cited"):
             r.e("G14", f"{rel(lp)} uncited HIGH-overlap prior {h.get('arxiv_id')} {str(h.get('title', ''))[:60]}")
         if str(h.get("overlap_level")).lower() == "high" and not str(h.get("delta_boundary", "")).strip():

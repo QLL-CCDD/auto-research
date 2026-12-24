@@ -182,13 +182,15 @@ class Bridge(unittest.TestCase):
             self.manager.assert_not_called()
 
     def test_ssh_lost_ack_preserves_the_reservation(self):
-        with (patch.object(runner.subprocess, "run", side_effect=[None, None, TimeoutError()]) as run,
+        with (patch.object(runner, "_upload_ssh_assets") as up,
+              patch.object(runner.subprocess, "run", side_effect=TimeoutError()) as run,
               patch.object(watcher, "wait_ssh_job", return_value=3) as wait):
             self.assertEqual(self.dispatch("4090-D")[0], 1)
             state = json.loads(self.pending.read_text())
             self.assertEqual(state["registration_state"], "uncertain")
             self.assertEqual(self.dispatch("4090-D", "--resume-attempt", state["attempt"])[0], 3)
-            self.assertEqual(run.call_count, 3)
+            self.assertEqual(up.call_count, 1)
+            self.assertEqual(run.call_count, 1)
             self.assertEqual(wait.call_args.args[:3], ("4090-D", None, state["rdir"] + "/.done"))
             self.manager.assert_called_once()
 
@@ -240,7 +242,7 @@ class Bridge(unittest.TestCase):
     def test_bad_upload_never_launches(self):
         with patch.object(sync, "run_cell0", return_value="OSError: upload failed") as cell:
             self.assertEqual(self.dispatch()[0], 1)
-            self.assertEqual(cell.call_count, 1)
+            self.assertEqual(cell.call_count, 2)  # 1 initial upload + 1 pre-launch retry, never launches
             self.assertFalse(self.pending.exists())
             self.manager.assert_not_called()
 
@@ -311,7 +313,11 @@ class Bridge(unittest.TestCase):
                     f"0 if int(pid) == {os.getpid()} else (_ for _ in ()).throw(OSError())",
                 )
             payload = execute(code)
-            statuses.append(json.loads(payload.split("__COLAB_PROBE__")[1])["finished"])
+            if "__COLAB_PROBE_BEGIN__" in payload:
+                raw_json = payload.split("__COLAB_PROBE_BEGIN__", 1)[1].split("__COLAB_PROBE_END__", 1)[0]
+                statuses.append(json.loads(raw_json)["finished"])
+            elif "__COLAB_PROBE__" in payload:
+                statuses.append(json.loads(payload.split("__COLAB_PROBE__")[1])["finished"])
             return True, payload
         with (patch.object(watcher, "_colab_safe_probe", side_effect=probe) as call,
               patch.object(watcher.time, "monotonic", side_effect=[0, 1, 1, 10]),
@@ -322,12 +328,14 @@ class Bridge(unittest.TestCase):
 
     def test_ssh_timeout(self):
         proc = NS(stdout="REMOTE_PID=42")
-        with (patch.object(runner.subprocess, "run", return_value=proc) as run,
+        with (patch.object(runner, "_upload_ssh_assets") as up,
+              patch.object(runner.subprocess, "run", return_value=proc) as run,
               patch.object(watcher, "wait_ssh_job", return_value=3)):
             self.assertEqual(self.dispatch("4090-A")[0], 3)
             self.assertEqual(self.dispatch("4090-A")[0], 3)
             self.assertEqual(json.loads(self.pending.read_text())["pid"], 42)
-            self.assertEqual(run.call_count, 3)
+            self.assertEqual(up.call_count, 1)
+            self.assertEqual(run.call_count, 1)
 
     def test_failed_queue_job(self):
         with (patch.object(l40s_exec, "upload_file"), patch.object(l40s_exec, "run_remote", return_value="Queued j ") as add,
@@ -557,12 +565,13 @@ class Bridge(unittest.TestCase):
             self.assertIn("unproven", err3)
             self.assertEqual(harvest_m.call_count, 1)
 
-            # 4) Exclusive reservation resumes cleanly under matching exclusive request
-            saved["l40s_resource"] = "exclusive"
-            self.pending.write_text(json.dumps(saved), encoding="utf-8")
+            # 4) Exclusive reservation created under matching exclusive request resumes cleanly
+            self.pending.unlink(missing_ok=True)
+            rc4_init, _ = self.dispatch("l40s-1", "--vram-mib", "2048", "--l40s-resource", "exclusive")
+            self.assertEqual(rc4_init, 3)
             rc4, _ = self.dispatch("l40s-1", "--vram-mib", "2048", "--l40s-resource", "exclusive")
             self.assertEqual(rc4, 3)
-            self.assertEqual(harvest_m.call_count, 2)
+            self.assertEqual(harvest_m.call_count, 3)
 
 
 if __name__ == "__main__":

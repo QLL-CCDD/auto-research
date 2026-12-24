@@ -491,10 +491,27 @@ L40S_BLOB_CACHE_DIR = "/workspace/auto_queue/.blob_cache"
 SSH_LARGE_FILE_BYTES = 1024 * 1024  # >= 1 MiB uses Hugging Face public transfer hub + remote content-addressed cache
 HF_TRANSFER_REPO = (os.environ.get("AUTO_RESEARCH_HF_TRANSFER_REPO") or "Lei9999/large-file-transfer").strip()
 HF_TRANSFER_REPO_TYPE = "dataset"
+HF_PUBLIC_SAFE_SUFFIXES = {
+    ".pt", ".pth", ".ckpt", ".safetensors", ".onnx", ".npz", ".npy", ".bin",
+    ".h5", ".hdf5", ".parquet", ".tar", ".tgz", ".gz", ".zip",
+    ".xml", ".obj", ".stl", ".glb", ".gltf", ".urdf", ".mjcf", ".mp4", ".png", ".jpg",
+}
+HF_SENSITIVE_NAME_TOKENS = (
+    "secret", "token", "apikey", "api_key", "credential", "passwd", "password",
+    "private", "id_rsa", "id_ed25519", ".env", ".pem", ".p12", ".key",
+)
 
 
 def _hf_transfer_enabled() -> bool:
     return (os.environ.get("AUTO_RESEARCH_DISABLE_HF_TRANSFER") or "").strip().lower() not in ("1", "true", "yes")
+
+
+def _is_safe_for_public_hf(src: Path) -> bool:
+    """Allow only non-sensitive binary model/data/mesh payloads onto the public HF transfer hub (never secrets/code/json)."""
+    low = src.name.lower()
+    if any(tok in low for tok in HF_SENSITIVE_NAME_TOKENS):
+        return False
+    return src.suffix.lower() in HF_PUBLIC_SAFE_SUFFIXES
 
 
 def _ssh_transfer_timeout(num_bytes: int) -> int:
@@ -503,15 +520,19 @@ def _ssh_transfer_timeout(num_bytes: int) -> int:
 
 
 def _ensure_hf_large_blobs(large_files: list[Path], expected_hashes: dict[str, str]) -> list[tuple[str, str, str]]:
-    """Ensure every >=1 MiB file exists in public HF dataset repo under blobs/<sha256>/<filename>.
+    """Ensure every approved >=1 MiB binary asset exists in public HF dataset repo under blobs/<sha256>/<filename>.
 
     Content-addressed: each unique binary is uploaded once globally and pulled directly by all remote GPU nodes.
+    Compatible with both huggingface_hub 0.x and 1.x.
     """
-    import httpx
     import huggingface_hub
-    from huggingface_hub.utils import set_client_factory
 
-    set_client_factory(lambda: httpx.Client(timeout=httpx.Timeout(300.0, connect=30.0), follow_redirects=True))
+    try:
+        import httpx
+        from huggingface_hub.utils import set_client_factory
+        set_client_factory(lambda: httpx.Client(timeout=httpx.Timeout(300.0, connect=30.0), follow_redirects=True))
+    except (ImportError, AttributeError):
+        pass
     api = huggingface_hub.HfApi()
     ensured: list[tuple[str, str, str]] = []
     seen_rel: set[str] = set()
@@ -696,12 +717,14 @@ def _upload_ssh_assets(ssh: list[str], node: str, rdir: str, uploads: list[Path]
             subprocess.run([*ssh, " && ".join(link_cmds)], creationflags=no_win, check=True, timeout=30)
 
         if missing_large:
-            if _hf_transfer_enabled():
-                items = _ensure_hf_large_blobs(missing_large, expected_hashes)
+            hf_eligible = [s for s in missing_large if _is_safe_for_public_hf(s)] if _hf_transfer_enabled() else []
+            direct_large = [s for s in missing_large if s not in hf_eligible]
+            if hf_eligible:
+                items = _ensure_hf_large_blobs(hf_eligible, expected_hashes)
                 py_fetch = _build_remote_hf_fetch_script(
                     HF_TRANSFER_REPO, items, SSH_BLOB_CACHE_DIR, rdir, prefer_mirror=True
                 )
-                total_bytes = sum(s.stat().st_size for s in missing_large)
+                total_bytes = sum(s.stat().st_size for s in hf_eligible)
                 pull_timeout = max(300, min(1800, int(total_bytes / (250 * 1024)) + 240))
                 r_pull = subprocess.run(
                     [*ssh, f"python3 -u -c {shlex.quote(py_fetch)}"],
@@ -711,8 +734,8 @@ def _upload_ssh_assets(ssh: list[str], node: str, rdir: str, uploads: list[Path]
                 if r_pull.returncode != 0 or "HF_PULL_OK" not in (r_pull.stdout or ""):
                     err_detail = (r_pull.stderr or r_pull.stdout or f"rc={r_pull.returncode}").strip()[-260:]
                     raise RuntimeError(f"pre-launch HF pull failed on {node}: {err_detail}")
-            else:
-                for src in missing_large:
+            if direct_large:
+                for src in direct_large:
                     sha = expected_hashes[src.name]
                     blob = f"{SSH_BLOB_CACHE_DIR}/{sha}"
                     dst = f"{rdir}/{src.name}"
@@ -796,17 +819,16 @@ def _upload_ssh_assets(ssh: list[str], node: str, rdir: str, uploads: list[Path]
         raise RuntimeError(f"pre-launch remote upload checksum mismatch on {node}: {', '.join(mismatched[:5])}")
 
 
-def _launch(args, state, pending, uploads, command, expected_hashes=None):
+def _launch(args, state, pending, uploads, command):
     """Reserve just before the first operation that might start remote work."""
     import wait_job_done as watcher
 
     node, rdir = state["node"], state["rdir"]
     rlog = f"{rdir}/run.log"
-    if expected_hashes is None:
-        expected_hashes = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
+    expected_hashes = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
     if node == "colab":
         import colab_sync as sync
-        large_cb = [s for s in uploads if s.stat().st_size >= SSH_LARGE_FILE_BYTES] if _hf_transfer_enabled() else []
+        large_cb = [s for s in uploads if s.stat().st_size >= SSH_LARGE_FILE_BYTES and _is_safe_for_public_hf(s)] if _hf_transfer_enabled() else []
         small_cb = [s for s in uploads if s not in large_cb]
         if large_cb:
             items = _ensure_hf_large_blobs(large_cb, expected_hashes)
@@ -828,7 +850,7 @@ def _launch(args, state, pending, uploads, command, expected_hashes=None):
                 raise RuntimeError(f"upload failed: {src.name}")
     elif node == "l40s-1":
         import l40s_exec as queue
-        large_l40 = [s for s in uploads if s.stat().st_size >= SSH_LARGE_FILE_BYTES] if _hf_transfer_enabled() else []
+        large_l40 = [s for s in uploads if s.stat().st_size >= SSH_LARGE_FILE_BYTES and _is_safe_for_public_hf(s)] if _hf_transfer_enabled() else []
         small_l40 = [s for s in uploads if s not in large_l40]
         if large_l40:
             items = _ensure_hf_large_blobs(large_l40, expected_hashes)
@@ -855,20 +877,18 @@ def _launch(args, state, pending, uploads, command, expected_hashes=None):
         job = state["job"] = slot["job_id"]
         rlog = f"/workspace/auto_queue/logs/{job}.log"
         # gpu_queue_runner.py refuses `add` outside explore mode; the login shell on l40s does not inherit ours.
+        # Pass ONLY arguments supported by experiments/common/gpu_queue_runner.py `add`; inner _remote_run enforces
+        # explicit --remote-timeout / --remote-cpu-limit and PGID cleanup.
         resource = _l40s_effective_resource(args)
         state["l40s_resource"] = resource
-        remote_timeout_s = args.remote_timeout if args.remote_timeout > 0 else args.max_wait
-        state["remote_timeout_s"] = remote_timeout_s
-        # Give outer L40S queue runner +30s grace so inner _remote_run watchdog always cleans PGID and writes .done first.
-        outer_timeout_s = remote_timeout_s + 30
+        if args.remote_timeout > 0:
+            state["remote_timeout_s"] = int(args.remote_timeout)
+        if args.remote_cpu_limit > 0:
+            state["remote_cpu_limit_s"] = int(args.remote_cpu_limit)
         add_argv = ["env", "AUTO_RESEARCH_MODE=explore", NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
                     "--work_dir", "/workspace/auto_queue", "add", "--id", job,
                     "--name", args.task, "--cmd", command, "--cwd", rdir,
-                    "--priority", str(slot["priority"]), "--resource", resource,
-                    "--timeout-s", str(outer_timeout_s)]
-        if args.remote_cpu_limit > 0:
-            state["remote_cpu_limit_s"] = args.remote_cpu_limit
-            add_argv.extend(["--max-cpu-s", str(args.remote_cpu_limit + 30)])
+                    "--priority", str(slot["priority"]), "--resource", resource]
         add = shlex.join(add_argv)
     else:
         ssh = ["ssh", "-n", *SSH_BASE_OPTS, node]
@@ -1169,11 +1189,13 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
     remote_env = (getattr(args, "remote_env", "") or "").strip() or ("sim311" if gpu_tier == "boden-4090d" else "")
     exp_rel = exp_dir.relative_to(REPO_ROOT).as_posix()
     script_rel = script_path.relative_to(REPO_ROOT).as_posix()
-    remote_timeout_s = args.remote_timeout if args.remote_timeout > 0 else args.max_wait
-    remote_cpu_limit_s = args.remote_cpu_limit if args.remote_cpu_limit > 0 else 0
+    # --remote-timeout 0 means unlimited for the inner watchdog (never kill long jobs at local --max-wait).
+    remote_timeout_s = int(args.remote_timeout) if args.remote_timeout > 0 else 0
+    remote_cpu_limit_s = int(args.remote_cpu_limit) if args.remote_cpu_limit > 0 else 0
     run_cmd = _build_g1_run_cmd(script_rel, script_args, out_rel,
                                 wall_timeout_s=remote_timeout_s, cpu_limit_s=remote_cpu_limit_s)
-    timeout_min = max(5, (int(remote_timeout_s) + 59) // 60)
+    # G1 job.json schema requires a positive integer timeout_min for the executor wrapper.
+    timeout_min = max(5, (int(remote_timeout_s if remote_timeout_s > 0 else args.max_wait) + 59) // 60)
 
     if args.dry_run:
         files = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
@@ -1328,9 +1350,9 @@ def main() -> int:
     ap.add_argument("--interval", type=int, default=45)
     ap.add_argument("--max-wait", type=int, default=14400)
     ap.add_argument("--remote-timeout", type=int, default=0,
-                    help="L40S remote hard wall-clock timeout in seconds (0 = reuse --max-wait)")
+                    help="Explicit remote hard wall-clock timeout in seconds (0 = unlimited; never reuses local --max-wait)")
     ap.add_argument("--remote-cpu-limit", type=int, default=0,
-                    help="L40S remote hard process-group CPU seconds cap (0 = unlimited)")
+                    help="Explicit remote hard process-group CPU seconds cap (0 = unlimited)")
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")
     ap.add_argument("--remote-env", default="", help="Optional shared venv name on remote g1 nodes (boden-4090d defaults to 'sim311')")
     ap.add_argument("--setup-cmd", default="", help="Optional setup shell command for remote g1 nodes (boden-4090d / colab-g1)")
@@ -1449,8 +1471,8 @@ def _dispatch(ap, args, script_path, local, pending, state):
             if args.remote_json.startswith("/") and (arg == args.remote_json or arg.endswith("=" + args.remote_json)):
                 arg = arg.removesuffix(args.remote_json) + "{out}"
             g1_args.append(arg)
-        remote_timeout_s = args.remote_timeout if args.remote_timeout > 0 else args.max_wait
-        remote_cpu_limit_s = args.remote_cpu_limit if args.remote_cpu_limit > 0 else 0
+        remote_timeout_s = int(args.remote_timeout) if args.remote_timeout > 0 else 0
+        remote_cpu_limit_s = int(args.remote_cpu_limit) if args.remote_cpu_limit > 0 else 0
         inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key),
                   remote_timeout_s, remote_cpu_limit_s, bool(args.share_ok)]
         legacy_inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key)]
@@ -1469,8 +1491,9 @@ def _dispatch(ap, args, script_path, local, pending, state):
         if args.remote_json.startswith("/") and (arg == args.remote_json or arg.endswith("=" + args.remote_json)):
             arg = arg.removesuffix(args.remote_json) + rjson
         argv.append(arg.replace("{out}", rjson))
-    remote_timeout_s = args.remote_timeout if args.remote_timeout > 0 else args.max_wait
-    remote_cpu_limit_s = args.remote_cpu_limit if args.remote_cpu_limit > 0 else 0
+    # --remote-timeout 0 means unlimited (never hard-kill remote jobs when local --max-wait expires).
+    remote_timeout_s = int(args.remote_timeout) if args.remote_timeout > 0 else 0
+    remote_cpu_limit_s = int(args.remote_cpu_limit) if args.remote_cpu_limit > 0 else 0
     call = (attempt, files, argv, name, remote_timeout_s, remote_cpu_limit_s)
     source = inspect.getsource(_remote_run) + f"\n_remote_run(*{call!r})"
     prefix = ["taskset", "-c", "0-11,14-31"] if node == "4090-D" else []
@@ -1490,7 +1513,7 @@ def _dispatch(ap, args, script_path, local, pending, state):
         print(json.dumps(dict(preflight="PASS_STRICT", stage=args.stage, node=node, task=args.task,
                               remote_cmd=shlex.join([*env, *prefix, NODE_PYTHON[node], "-u", *argv]),
                               remote_dir=rdir, remote_json=rjson,
-                              remote_timeout_s=remote_timeout_s,
+                              remote_timeout_s=remote_timeout_s if remote_timeout_s > 0 else None,
                               remote_cpu_limit_s=remote_cpu_limit_s if remote_cpu_limit_s > 0 else None,
                               remote_hard_stop=True,
                               local_json=str(local), uploads=list(files), require_key=args.require_key)))
@@ -1509,14 +1532,9 @@ def _dispatch(ap, args, script_path, local, pending, state):
                          request=request, request_schema_version=2, pid=None, job=None)
             if node == "l40s-1":
                 state["l40s_resource"] = _l40s_effective_resource(args)
-            _launch(args, state, pending, uploads, command, expected_hashes=files)
+            _launch(args, state, pending, uploads, command)
         else:
-            is_legacy = "request_schema_version" not in state
-            req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and state["request"] == legacy_request)
-            if not req_ok or (state["task"], state["node"], state["rdir"]) != (args.task, node, rdir):
-                print(f"destination reserved by another request: {pending}", file=sys.stderr)
-                return 2
-            if node == "l40s-1":
+            if node == "l40s-1" and (state["task"], state["node"], state["rdir"]) == (args.task, node, rdir):
                 req_res = _l40s_effective_resource(args)
                 prev_res = state.get("l40s_resource")
                 if (req_res == "exclusive" and prev_res != "exclusive") or (prev_res is not None and prev_res != req_res):
@@ -1525,6 +1543,11 @@ def _dispatch(ap, args, script_path, local, pending, state):
                         file=sys.stderr,
                     )
                     return 2
+            is_legacy = "request_schema_version" not in state
+            req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and state["request"] == legacy_request)
+            if not req_ok or (state["task"], state["node"], state["rdir"]) != (args.task, node, rdir):
+                print(f"destination reserved by another request: {pending}", file=sys.stderr)
+                return 2
             if is_legacy:
                 print(f"REMOTE_JOB_LEGACY_RESUME node={node} attempt={attempt}")
             else:

@@ -220,12 +220,16 @@ def run_once() -> int:
 
     is_ok = (rc == 0) and out.lstrip().startswith("PATROL_COMPACT_OK")
     alert_lines = [] if is_ok else _extract_alert_lines(out)
+    # Never silently swallow a non-zero patrol crash/traceback or wipe dedup state when no keyword line matched.
+    if (not is_ok) and (not alert_lines):
+        tail_line = next((ln.strip() for ln in reversed(out.splitlines()) if ln.strip()), "no output")
+        alert_lines = [f"PATROL_CRASH rc={rc}: {tail_line[:180]}"]
 
     notified = False
     suppressed_reason = ""
     if alert_lines:
-        urgent_lines = [ln for ln in alert_lines if _is_urgent_alert(ln)]
-        normal_lines = [ln for ln in alert_lines if not _is_urgent_alert(ln)]
+        urgent_lines = [ln for ln in alert_lines if _is_urgent_alert(ln) or ln.startswith("PATROL_CRASH")]
+        normal_lines = [ln for ln in alert_lines if ln not in urgent_lines]
 
         # Fast-lane ops/rotation alerts (15m cooldown, isolated from normal 60m dedup)
         if urgent_lines:

@@ -2352,6 +2352,8 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
 
     # L40S is the first card to keep busy (钱磊): idle while research GPU work is in flight means routing or its
     # queue daemon is off, not a lack of work. Judged from a fresh full read, not the cached tail shown in [1].
+    if not isinstance(live, dict):
+        live = None
     live_line = ("L40S_LIVE unreadable" if live is None else
                  f"L40S_LIVE running={live['running']} pending={live['pending']} "
                  f"daemon={'up' if live['daemon_alive'] else 'DOWN pid=' + live['daemon_pid']}")
