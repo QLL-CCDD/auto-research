@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "topic": "NV501-07",
+  "benchmark": "Safety-Gymnasium pure MuJoCo (SafetyCarGoal2-v0 primary, SafetyPointPush1-v0 secondary) with shared frozen lightweight Ensemble MLP world model",
+  "checkpoint": "Shared frozen 5-member state-space Ensemble MLP world model (trained 5-10 min FP32 on mixed exploration data, identical checkpoint shared across all planning arms)",
+  "created_at_utc": "2026-12-23T21:38:00Z",
+  "created_before_any_gpu_eval": true,
+  "probe_seeds": [
+    9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008,
+    9009, 9010, 9011, 9012, 9013, 9014, 9015, 9016,
+    9017, 9018, 9019, 9020, 9021, 9022, 9023, 9024
+  ],
+  "holdout_seeds": [
+    9501, 9502, 9503, 9504, 9505, 9506, 9507, 9508, 9509, 9510,
+    9511, 9512, 9513, 9514, 9515, 9516, 9517, 9518, 9519, 9520,
+    9521, 9522, 9523, 9524, 9525, 9526, 9527, 9528, 9529, 9530,
+    9531, 9532, 9533, 9534, 9535, 9536, 9537, 9538, 9539, 9540,
+    9541, 9542, 9543, 9544, 9545, 9546, 9547, 9548, 9549, 9550
+  ],
+  "probe_count": 24,
+  "holdout_count": 50,
+  "mutual_exclusivity_verified": true,
+  "notes": "Frozen by NV501 Gen5 prior to any GPU rollout (0.00 GPUh). Stage-0 exclusively uses probe_seeds (24 paired episodes); holdout_seeds (50 paired episodes) are strictly reserved and untouched in Stage-0."
+}
