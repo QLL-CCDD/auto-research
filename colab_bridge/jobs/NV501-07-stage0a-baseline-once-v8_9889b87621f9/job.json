@@ -1,0 +1,24 @@
+{
+  "job_id": "NV501-07-stage0a-baseline-once-v8_9889b87621f9",
+  "source_sha": "d2fa1357395918097b3e185d92057572457cc13a",
+  "experiment_dir": "experiments/nv501_07_asqp_mppi",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, subprocess, sys; out = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'measurements.json'\"'\"'); pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); argv = ['\"'\"'experiments/nv501_07_asqp_mppi/stage0a_probe/probe.py'\"'\"', *['\"'\"'--out'\"'\"', '\"'\"'{out}'\"'\"']]; argv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]; sep = os.pathsep; pp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"'); env = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp); sys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "measurements.json"
+  ],
+  "done_criteria": {
+    "file": "measurements.json",
+    "require_keys": [
+      "outcome",
+      "cpu_seconds",
+      "traces"
+    ]
+  },
+  "env": "sim311"
+}
