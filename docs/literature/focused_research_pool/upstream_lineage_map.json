@@ -1,0 +1,110 @@
+[
+  {
+    "upstream_anchor": "LeWorldModel (LeWM) / DINO-WM / JEPA Visual World Models",
+    "era": "2024-2026 上游底座",
+    "exposed_cracks": [
+      "潜空间弯曲导致欧氏 L2 终点代价产生虚假低代价盆（长距离崩塌）",
+      "SSL 各向同性防塌缩（SIGReg/VICReg）破坏规划所需通勤时间谱几何",
+      "单点打靶梯度规划陷局部极小、编码零空间漏掉物理偏移、预测精度与规划脱钩"
+    ],
+    "frontier_descendants_2026_2027": [
+      "NGC (ICLR27, 3.33, 测地距改读法)",
+      "CTWM (ICLR27, 3.33, 通勤时间 log-det 正则)",
+      "PALM (ICLR27, 3.33, 增广拉格朗日多点打靶)",
+      "Bilinear WM (ICLR27, 3.33, 双线性结构+GN千倍提速)",
+      "SpecWM (ICLR27, 3.33, 谱对齐)",
+      "How WMs Misjudge Actions (ICLR27)",
+      "LENS/T2G (ICLR27, 2611.05847)",
+      "Limits of Latent WMs / LRC (ICLR27, 2610.37588)",
+      "LASR (2611.17775)",
+      "Two Actions from One State (2611.28350)",
+      "One-Step Fidelity Poor Proxy (2610.19375)"
+    ]
+  },
+  {
+    "upstream_anchor": "TD-MPC2 / DreamerV3 / Model-Based RL + Planning",
+    "era": "2023-2025 上游底座",
+    "exposed_cracks": [
+      "行为规划策略 π_MPC 与训练策略 π 错配导致 Q 值高估，搜索反而变差",
+      "世界模型容量均摊导致关键分水岭状态发生局部回报优势反转",
+      "高维采样规划 MPPI 需近万次前向，而梯度 MPC 在弱先验下易被模型利用"
+    ],
+    "frontier_descendants_2026_2027": [
+      "CAPI (ICLR27, 3.67)",
+      "FocusDreamer (ICLR27, 3.33)",
+      "VALP (ICLR27, 3.33)",
+      "OGPC (ICLR27, 3.67)",
+      "Dream-MPC (ICML26)",
+      "MRS.Q / Search in MBRL (ICML26)"
+    ]
+  },
+  {
+    "upstream_anchor": "Vertex Block Descent (VBD) / XPBD / Implicit Differentiable Simulators & Neural Operators (FNO/DeepONet)",
+    "era": "2021-2025 上游底座",
+    "exposed_cracks": [
+      "方程级隐式微分假设求解器已收敛，而实战有限步 K 下梯度误差高达 37%",
+      "长程 PDE 推演即使不放大振幅也会因相位漂移 n|ε| 线性脱轨",
+      "传统像素/隐式渲染与物理核耦合导致单帧 PSNR 高但百步轨迹翻倍漂移"
+    ],
+    "frontier_descendants_2026_2027": [
+      "DiffVBD (ICLR27, 3.67)",
+      "GraFINS / Coordinate Shortcut (ICLR27, 3.67)",
+      "SGNO (ICLR27, 3.33)",
+      "TLO (ICLR27, 3.33)",
+      "OrbiSim (ICLR27)",
+      "CoEvol-NO (ICML26 Spot)",
+      "RapidDOC (2610.41324)",
+      "CuPIQP (2610.41021)",
+      "Lifted Multiple Shooting (2611.28512)",
+      "Smoothed ADMM Diff-MPC RL (2611.09937)"
+    ]
+  },
+  {
+    "upstream_anchor": "PPO-Lag / CPO / SAC / Residual RL / Flow & Diffusion Policies",
+    "era": "2018-2025 上游底座",
+    "exposed_cracks": [
+      "Actor 侧加平滑正则与回报优化冲突，根因在 Critic Q 梯度场几何",
+      "流策略内部速度场零空间导致拉格朗日乘子增大却打不到终点动作",
+      "约束面陡缓不一导致固定惩罚过冲震荡或恢复缓慢",
+      "残差 RL 瓶颈不在策略侧而在 Critic 冷启动病理与尺度失配"
+    ],
+    "frontier_descendants_2026_2027": [
+      "RetraQ (ICLR27, 3.33)",
+      "Pontryagin/Co-state (ICLR27, 3.33)",
+      "Flow-Lag (ICLR27, 3.25)",
+      "Bellman-Convex RL (ICLR27, 3.67)",
+      "PAVE (ICML26 Spot)",
+      "DAWN (ICML26 Spot)",
+      "CSPO (ICML26 Spot)",
+      "PostBC (ICML26 Spot)",
+      "ScaleMoE (ICML26 Spot)",
+      "POISE (2611.31835)",
+      "Curvature-Equilibrated PO (2611.31680)",
+      "LASER Adjoint Offline RL (2610.08989)"
+    ]
+  },
+  {
+    "upstream_anchor": "Offline/Representation Proxy Evaluation, Split Conformal Prediction, Cross-Validation & OPE",
+    "era": "2019-2025 上游底座",
+    "exposed_cracks": [
+      "全池秩相关 ρ 与真实 Top-k 选优质量脱钩",
+      "概念评分指标在随机替换标签后排序不变，甚至把塌缩模型排第一",
+      "时间相关观测噪声相消导致标准 Split CP 反常欠覆盖",
+      "两个各自稳定的模型做 CV 两两比较却相对不稳定"
+    ],
+    "frontier_descendants_2026_2027": [
+      "From Ranking to Selection (ICLR27, 3.67)",
+      "NICP (ICLR27, 3.33)",
+      "CoMP (ICLR27, 3.33)",
+      "Rank Without Using Concepts (ICLR27, 3.33)",
+      "InCOPE (ICLR27, 3.33)",
+      "POMDP OPE Lower Bound (ICLR27, 3.33)",
+      "Relative Instability CV (ICML26 Spot)",
+      "MIRA (ICML26 Spot)",
+      "HypoSpace (ICML26 Spot)",
+      "CriticHack (2610.02527)",
+      "Bellman Tournaments OPE (2610.35748)",
+      "Sensorimotor Alignment (2610.31670)"
+    ]
+  }
+]
