@@ -193,7 +193,8 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
             receipt = general.pointer(self.repo, art)
             return packet, returned, host_reply, receipt
 
-        # (A) Queue records actual_gpuh=0.5, receipt self-reports 0.0 -> rejected, marked unknown, held!
+        # (A) Queue records actual_gpuh=0.5, receipt self-reports 0.0 -> rejected, marked unknown (reconcile_needed),
+        #     and MUST NOT write permanent strategic stop.json (so monitor ops_recover remains unblocked).
         summary_a = setup_attempt(0.0, [{
             "id": "T1", "topic": "NV77-03", "argv_task": rk, "status": "done",
             "reconcile_needed": False, "actual_gpuh": 0.5, "attempts": 1, "attempt_records": [],
@@ -204,7 +205,7 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         st_a = json.loads((area / "state.json").read_bytes())
         self.assertEqual(st_a["spent"]["gpu_hours"], 0.0)
         self.assertEqual(st_a["batch"]["items"]["p1"]["status"], "started")
-        self.assertTrue(plan_strategy.stopped(area, "NV77-03"))
+        self.assertFalse(plan_strategy.stopped(area, "NV77-03"))
         bs_a = json.loads(self.state_path.read_bytes())
         self.assertIsNone(bs_a["by_request_key"][rk]["actual_gpuh"])
         self.assertEqual(bs_a["by_request_key"][rk]["status"], "reconcile_needed")
@@ -218,6 +219,7 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         with patch.object(ctrl, "summary", return_value=summary_b):
             with self.assertRaises(ResourceCostMismatch):
                 ctrl.collect("NV77-03")
+        self.assertFalse(plan_strategy.stopped(area, "NV77-03"))
 
         # (C) Queue normal done row with --local-json wall_seconds=1800 (0.5 GPUh) & receipt claims 0.05 -> rejected!
         summary_c = setup_attempt(0.05, [{
@@ -230,7 +232,25 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
             with self.assertRaises(ResourceCostMismatch):
                 ctrl.collect("NV77-03")
 
-        # (D) Honest receipt gpuh=0.5 matching queue actual_gpuh=0.5 succeeds and triggers budget overrun hold (budget=0.25)
+        # (D) Multi-retry task with long remote queue wait in attempt_records (4500s + 3600s) and actual execution
+        #     wall_seconds=120s (0.0333 GPUh) reporting gpuh=0.035 MUST PASS (queue wait never counted as GPU time).
+        art_short = workdir / "out_short.json"
+        self.save(art_short, {"status": "completed", "wall_seconds": 120.0})
+        summary_wait = setup_attempt(0.035, [{
+            "id": "T3b", "topic": "NV77-03", "argv_task": rk, "status": "done",
+            "reconcile_needed": False, "actual_gpuh": None, "vram_mib": 4000, "attempts": 2,
+            "argv": ["--local-json", art_short.relative_to(self.repo).as_posix()],
+            "attempt_records": [
+                {"attempt": 1, "wall_s": 4500.0, "rc": 3, "resumed": True},
+                {"attempt": 2, "wall_s": 3600.0, "rc": 0, "resumed": False},
+            ],
+        }], slot_budget_gpu=0.25)
+        with patch.object(ctrl, "summary", return_value=summary_wait):
+            res_wait = ctrl.collect("NV77-03")
+        self.assertAlmostEqual(res_wait["spent"]["gpu_hours"], 0.035, places=6)
+        self.assertFalse(plan_strategy.stopped(area, "NV77-03"))
+
+        # (E) Honest receipt gpuh=0.5 matching queue actual_gpuh=0.5 succeeds and triggers budget overrun hold (budget=0.25)
         summary_d = setup_attempt(0.5, [{
             "id": "T4", "topic": "NV77-03", "argv_task": rk, "status": "done",
             "reconcile_needed": False, "actual_gpuh": 0.5, "attempts": 1, "attempt_records": [],
@@ -292,6 +312,25 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         batches2, gpuh2 = general_local._trailing_engineering_streak(st, controller=ctrl, area=area)
         self.assertEqual((batches2, gpuh2), (0, 0.0))
 
+        # Legitimate completed auxiliary batch (baseline/Stage-0 calibration) ALSO resets streak & does NOT trip M3/S2
+        acc_aux_ok = area / "plans" / "acceptance" / "ev_aux_ok.json"
+        self.save(acc_aux_ok, {"paths": {"p1": {"impact": "not_run", "failure_scope": "none"}}})
+        aux_entry = {
+            "items": {"i1": {"request": "rk_aux", "outcome": "completed", "cost": {"gpu_hours": 0.10, "cpu_seconds": 10}}},
+            "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
+            "acceptance": general.pointer(self.repo, acc_aux_ok),
+        }
+        aux_spoof = {
+            "items": {"i1": {"request": "rk_aux_bad", "outcome": "completed", "cost": {"gpu_hours": 0.10, "cpu_seconds": 10}}},
+            "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
+            "acceptance": general.pointer(self.repo, acc_not_run),  # failure_scope="implementation"
+        }
+        self.assertTrue(general_local._batch_has_verified_science(aux_entry, controller=ctrl, area=area))
+        self.assertFalse(general_local._batch_has_verified_science(aux_spoof, controller=ctrl, area=area))
+        st["history"] = [infra_entry, aux_entry]
+        self.assertEqual(general_local._trailing_engineering_streak(st, controller=ctrl, area=area), (0, 0.0))
+        self.assertEqual(general_local._engineering_sign_streak(st, controller=ctrl, area=area), (False, 0.0))
+
     # --- Fix 3: sign / execution_contracts enforces 0.15 single / 0.35 streak caps BEFORE signing ---
     def test_3_sign_enforces_single_and_streak_engineering_gpu_caps(self):
         exp, row, pack, _ = self._make_topic("NV77-05", gpuh_budget=5.0)
@@ -328,6 +367,14 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         # 0.01 GPUh allowed (<= 0.15 and 0.34 + 0.01 <= 0.35)
         ctrl.execution_contracts("NV77-05", st, plan, tasks, ["i1"], make_contracts(0.01))
 
+        # After a legitimately completed auxiliary batch (e.g. baseline / Stage-0 calibration), signing an authorized
+        # scientific GPU batch (>0.15 GPUh, e.g. 2.0 GPUh) MUST succeed (M3 regression guard).
+        st["history"].append({
+            "items": {"aux": {"outcome": "completed", "cost": {"gpu_hours": 0.10, "cpu_seconds": 10}}},
+            "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
+        })
+        ctrl.execution_contracts("NV77-05", st, plan, tasks, ["i1"], make_contracts(2.0))
+
     # --- Fix 4: ledger_cli TimeoutExpired in one topic does not stall remaining topics in _advance_local ---
     def test_4_ledger_timeout_in_one_topic_does_not_stall_other_topics(self):
         _, row1, pack1, res1 = self._make_topic("NV77-01")
@@ -363,6 +410,33 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         self.assertTrue(any("LOCAL_WAIT NV77-01" in e and "timed out" in e for e in events), events)
         self.assertFalse((ctrl.path("NV77-01") / general_local.RESULT).exists())
         self.assertTrue(any("NV77-02" in mid for mid in spawned), spawned)
+
+        # S1: Huge integer 10**400 must not crash number() / _is_finite_number() / verify_collected_gpu_cost()
+        #     with unhandled OverflowError, and an OverflowError in one topic must not stall other topics in _advance_local.
+        huge = 10 ** 400
+        self.assertFalse(plan_strategy.number(huge))
+        self.assertFalse(self.host._is_finite_number(huge))
+        with self.assertRaises(ResourceCostMismatch):
+            self.bridge.verify_collected_gpu_cost("NV77-01", h1["request"], huge)
+        self.save(self.queue / "gpu_tasks.json", {"tasks": [{
+            "id": "T_BIG", "topic": "NV77-01", "argv_task": h1["request"], "status": "done",
+            "reconcile_needed": False, "actual_gpuh": huge, "attempts": 1, "attempt_records": [],
+        }]})
+        with self.assertRaises(ResourceCostMismatch):
+            self.bridge.verify_collected_gpu_cost("NV77-01", h1["request"], 0.1)
+
+        def overflow_ledger(_repo, topic):
+            if topic == "NV77-01":
+                raise OverflowError("simulated huge int overflow")
+            return rows[topic]
+
+        local_ctrl_ov = general.Controller(self.m, repository=self.repo, bridge=self.bridge, ledger=overflow_ledger, local=True)
+        events_ov = []
+        with patch.object(self.host, "_local_controller", return_value=local_ctrl_ov), \
+             patch.object(self.host, "_launch_reserved", return_value=125):
+            # Must not raise OverflowError out of _advance_local
+            self.host._advance_local(self.cfg, lambda *a: None, events_ov)
+        self.assertTrue((ctrl.path("NV77-01") / general_local.RESULT).is_file())
 
     # --- Fix 5: handoff() crash between state.json and codex_handoff.json recovers cleanly ---
     def test_5_handoff_half_write_recovers_via_host_tick_and_idempotent_retry(self):
@@ -449,6 +523,28 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         _, _, proof2 = self.host._verify_harvest_actual_cost_candidate(bst, rk, self.repo, qdata)
         self.assertEqual(proof2["cpu_seconds"], 15.5)
         self.assertEqual(proof2["cpu_seconds_source"], "reported")
+
+        # M1: failed task with NO local-json file MUST NOT crash with UnboundLocalError or leak prior task's cpu_seconds
+        missing_path = self.repo / "experiments" / "nv77_08" / "missing_harvest.json"
+        q_failed_only = {"tasks": [{
+            "id": "T100", "status": "failed", "argv_task": rk, "note": rk, "node": "4090-D",
+            "argv": ["--local-json", missing_path.relative_to(self.repo).as_posix()],
+            "reconcile_needed": False, "attempts": 1,
+            "attempt_records": [{"attempt": 1, "wall_s": 120.0, "rc": 1}],
+        }]}
+        _, _, proof_fail = self.host._verify_harvest_actual_cost_candidate(bst, rk, self.repo, q_failed_only)
+        self.assertEqual(proof_fail["billed_seconds"], 120.0)
+        self.assertEqual(proof_fail["cpu_seconds"], 120.0)
+        self.assertEqual(proof_fail["cpu_seconds_source"], "wall_clock_fallback")
+
+        # Multi-task: task 1 has reported cpu_seconds=15.5, task 2 is failed with no local-json (wall_s=120.0) ->
+        # task 2 MUST use wall_clock_fallback=120.0 (total 135.5, source='mixed'), never leaking task 1's 15.5!
+        q_two = {"tasks": [qdata["tasks"][0], q_failed_only["tasks"][0]]}
+        _, _, proof_two = self.host._verify_harvest_actual_cost_candidate(bst, rk, self.repo, q_two)
+        self.assertEqual(proof_two["tasks"][0]["cpu_seconds"], 15.5)
+        self.assertEqual(proof_two["tasks"][1]["cpu_seconds"], 120.0)
+        self.assertEqual(proof_two["cpu_seconds"], 135.5)
+        self.assertEqual(proof_two["cpu_seconds_source"], "mixed")
 
 
 if __name__ == "__main__":

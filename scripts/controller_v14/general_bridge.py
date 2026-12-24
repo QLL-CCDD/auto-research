@@ -346,7 +346,12 @@ class Bridge:
         import math
 
         def _fin(v):
-            return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
+            if not isinstance(v, (int, float)) or isinstance(v, bool):
+                return False
+            try:
+                return math.isfinite(float(v))
+            except OverflowError:
+                return False
 
         if not _fin(reported_gpu_hours) or float(reported_gpu_hours) < 0.0:
             raise ResourceCostMismatch(
@@ -358,7 +363,7 @@ class Bridge:
             if float(budget_gpu_hours or 0.0) > 0.0:
                 raise ResourceCostMismatch(
                     f"gpu_tasks.json is missing while verifying collected GPU cost for {request_id}; "
-                    "cost marked unknown and held for reconciliation"
+                    "cost marked unknown for reconciliation"
                 )
             return rep_gpuh
         try:
@@ -388,7 +393,7 @@ class Bridge:
             if status not in {"done", "failed", "cancelled"}:
                 raise ResourceCostMismatch(
                     f"GPU queue row {tid} for {request_id} has unexpected status={status!r}; "
-                    "cost marked unknown and held for reconciliation"
+                    "cost marked unknown for reconciliation"
                 )
             if self._row_is_verified_zero_cost_cancelled(row):
                 continue
@@ -396,30 +401,11 @@ class Bridge:
             recs = row.get("attempt_records") or []
             if not isinstance(recs, list):
                 raise ResourceCostMismatch(f"GPU queue row {tid} for {request_id} has malformed attempt_records")
-            raw_attempts = row.get("attempts")
-            cur_attempt = (
-                raw_attempts
-                if isinstance(raw_attempts, int) and not isinstance(raw_attempts, bool) and raw_attempts > 0
-                else None
-            )
-            positive_rec_walls: list[float] = []
-            prior_rec_walls: list[float] = []
-            for r in recs:
-                if not isinstance(r, dict):
-                    continue
-                rw = r.get("wall_s")
-                if _fin(rw) and float(rw) > 0.0:
-                    w = float(rw)
-                    positive_rec_walls.append(w)
-                    r_att = r.get("attempt")
-                    is_final = (
-                        cur_attempt is not None
-                        and isinstance(r_att, int)
-                        and not isinstance(r_att, bool)
-                        and r_att == cur_attempt
-                    )
-                    if not is_final:
-                        prior_rec_walls.append(w)
+            positive_rec_walls = [
+                float(r["wall_s"])
+                for r in recs
+                if isinstance(r, dict) and _fin(r.get("wall_s")) and float(r["wall_s"]) > 0.0
+            ]
 
             raw_actual = row.get("actual_gpuh")
             if raw_actual is not None:
@@ -438,7 +424,8 @@ class Bridge:
                 executed_gpu_ids.append(tid)
                 continue
 
-            # No explicit positive actual_gpuh on the queue row: inspect verified local JSON wall_seconds + prior attempts
+            # Only accumulate verified GPU execution durations (settled actual_gpuh or harvest wall_seconds);
+            # NEVER add raw attempt_records[].wall_s into total_min_gpuh because it includes remote queue wait.
             harvest_wall_s = 0.0
             argv = row.get("argv")
             if isinstance(argv, list) and all(isinstance(tok, str) for tok in argv) and hasattr(self.host, "_resolve_task_local_json"):
@@ -457,10 +444,7 @@ class Bridge:
                             harvest_wall_s = float(rw_h)
 
             if harvest_wall_s > 0.0:
-                total_min_gpuh += (harvest_wall_s + sum(prior_rec_walls)) / 3600.0
-                executed_gpu_ids.append(tid)
-            elif prior_rec_walls:
-                total_min_gpuh += sum(prior_rec_walls) / 3600.0
+                total_min_gpuh += harvest_wall_s / 3600.0
                 executed_gpu_ids.append(tid)
             elif status == "done" and (est_val > 0.0 or vram_val > 0.0 or positive_rec_walls):
                 executed_gpu_ids.append(tid)
@@ -470,12 +454,13 @@ class Bridge:
         if executed_gpu_ids and rep_gpuh <= 0.0:
             raise ResourceCostMismatch(
                 f"GPU queue records executed GPU task(s) {executed_gpu_ids} for {request_id}, "
-                f"but receipt self-reported gpuh={rep_gpuh}; cost marked unknown and held for reconciliation"
+                f"but receipt self-reported gpuh={rep_gpuh}; cost marked unknown for reconciliation"
             )
-        if total_min_gpuh > 0.0 and rep_gpuh + 1e-4 + 1e-9 < total_min_gpuh:
+        tol_gpuh = max(0.005, 0.02 * total_min_gpuh)
+        if total_min_gpuh > 0.0 and rep_gpuh + tol_gpuh < total_min_gpuh:
             raise ResourceCostMismatch(
-                f"GPU queue verified cost ({total_min_gpuh:.6f} GPUh across {executed_gpu_ids}) exceeds "
-                f"self-reported gpuh ({rep_gpuh:.6f}) for {request_id}; cost marked unknown and held for reconciliation"
+                f"GPU queue verified execution cost ({total_min_gpuh:.6f} GPUh across {executed_gpu_ids}) exceeds "
+                f"self-reported gpuh ({rep_gpuh:.6f}) for {request_id}; cost marked unknown for reconciliation"
             )
         return rep_gpuh
 

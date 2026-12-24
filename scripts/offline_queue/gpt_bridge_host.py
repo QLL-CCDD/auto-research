@@ -1331,7 +1331,12 @@ HARVEST_INFRA_STATUSES = {"infrastructure", "not_run", "failed", "stop_frozen"}
 
 def _is_finite_number(val) -> bool:
     import math
-    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(float(val))
+    except OverflowError:
+        return False
 
 
 def _safe_isolated_workdir(repo_root: Path, raw: str, *, require_nested: bool = False) -> tuple[bool, Path | None, str]:
@@ -1478,6 +1483,7 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
     total_cpu_s = 0.0
     task_proofs: list[dict] = []
     for t in matching:
+        reported_cpu_s = None
         tid = str(t.get("id") or "")
         if not tid:
             raise ValueError(f"matched queue task for {rk} missing task id")
@@ -1502,7 +1508,7 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             hstat = "failed"
             wall_s = None
             raw_wall = None
-            cpu_s = 0.0
+            reported_cpu_s = None
         else:
             if not lj.is_file() or lj.resolve() != lj:
                 raise ValueError(f"harvest file missing or redirected for {tid}: {lj}")
@@ -4211,7 +4217,7 @@ def _advance_local(cfg, spawn, events, only=None):
             continue
         try:
             general_local.advance(controller, topic_dir.name, enqueue)
-        except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError, ArithmeticError, subprocess.SubprocessError) as exc:
             events.append(f"LOCAL_WAIT {topic_dir.name}: {exc}")
 
 

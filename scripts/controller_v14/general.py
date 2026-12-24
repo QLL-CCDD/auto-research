@@ -1116,8 +1116,8 @@ class Controller:
                     budget_gpu_hours=slot["contract"]["budget"]["gpu_hours"],
                 )
             except ResourceCostMismatch as exc:
+                # Mark Bridge cost unknown (reconcile_needed) so monitor ops_recover can recover without permanent stop.json.
                 self.bridge.mark_unknown_cost(slot["request"], str(exc))
-                plan_strategy.persist_holds(area, topic, {}, str(exc))
                 raise
             attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot["attempt"]
             for ref in returned["artifacts"]:

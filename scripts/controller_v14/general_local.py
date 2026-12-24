@@ -1339,14 +1339,25 @@ def _batch_unchanged_paid_repeat(prev_items, last_items):
     return False
 
 
+_VERIFIED_COMPLETED_VERSION_KINDS = frozenset({"research", "auxiliary", "archive"})
+
+
 def _batch_has_verified_science(entry, *, controller=None, area=None):
-    """Return True only when BOTH execution reported completed AND independent acceptance corroborated research."""
+    """Return True when execution reported completed AND independent acceptance corroborated substantive completion.
+
+    Accepts verified `research`, `auxiliary`, and `archive` version kinds (not `infrastructure` or `not_run`) so
+    legitimate completed baseline/auxiliary batches never trip engineering circuit-breakers, while spoofed `completed`
+    outcomes on infra/implementation failures still fail verification.
+    """
     items = entry.get("items") or {}
     if not any(isinstance(slot, dict) and slot.get("outcome") == "completed" for slot in items.values()):
         return False
     closeout = entry.get("closeout")
     versions = closeout.get("versions") if isinstance(closeout, dict) else None
-    if not (isinstance(versions, list) and any(isinstance(v, dict) and v.get("kind") == "research" for v in versions)):
+    if not isinstance(versions, list):
+        return False
+    kinds = {v.get("kind") for v in versions if isinstance(v, dict)}
+    if not (kinds & _VERIFIED_COMPLETED_VERSION_KINDS):
         return False
     acc_ref = entry.get("acceptance")
     if isinstance(acc_ref, dict) and acc_ref.get("path") and controller is not None and area is not None:
@@ -1355,12 +1366,30 @@ def _batch_has_verified_science(entry, *, controller=None, area=None):
         except (OSError, ValueError):
             return False
         paths = acc_obj.get("paths")
-        if not (isinstance(paths, dict) and any(
+        if not isinstance(paths, dict) or not paths:
+            return False
+        has_substantive_impact = any(
             isinstance(p, dict) and p.get("impact") in {"changed", "unchanged"}
             for p in paths.values()
-        )):
-            return False
+        )
+        if not has_substantive_impact:
+            if not (kinds & {"auxiliary", "archive"}):
+                return False
+            if not any(isinstance(p, dict) and p.get("failure_scope") == "none" for p in paths.values()):
+                return False
     return True
+
+
+def _safe_nonneg_float(val):
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return None
+    try:
+        fv = float(val)
+    except OverflowError:
+        return None
+    if not math.isfinite(fv) or fv < 0.0:
+        return None
+    return fv
 
 
 def _trailing_engineering_streak(state, *, controller=None, area=None):
@@ -1378,9 +1407,9 @@ def _trailing_engineering_streak(state, *, controller=None, area=None):
             continue
         streak_batches += 1
         for slot in items.values():
-            gpuh = (slot.get("cost") or {}).get("gpu_hours", 0.0)
-            if isinstance(gpuh, (int, float)) and not isinstance(gpuh, bool) and math.isfinite(float(gpuh)):
-                streak_gpuh += max(0.0, float(gpuh))
+            fv = _safe_nonneg_float((slot.get("cost") or {}).get("gpu_hours", 0.0))
+            if fv is not None:
+                streak_gpuh += fv
     min_hist_len = last_completed_idx + 1
     for rb in (state.get("reopened_batches") or []):
         after_h = rb.get("after_history_len")
@@ -1392,12 +1421,10 @@ def _trailing_engineering_streak(state, *, controller=None, area=None):
         rb_gpuh = 0.0
         if isinstance(costs, dict) and costs:
             rb_gpuh = sum(
-                max(0.0, float(meta.get("actual_gpuh") or 0.0))
+                fv
                 for meta in costs.values()
                 if isinstance(meta, dict)
-                and isinstance(meta.get("actual_gpuh"), (int, float))
-                and not isinstance(meta.get("actual_gpuh"), bool)
-                and math.isfinite(float(meta.get("actual_gpuh")))
+                and (fv := _safe_nonneg_float(meta.get("actual_gpuh") or 0.0)) is not None
             )
         if rb_gpuh > 0.0 or is_ops_batch:
             streak_batches += 1
@@ -1455,13 +1482,12 @@ def can_retry_engineering(controller, state):
         for slot in items.values():
             if slot.get("outcome") not in {"not_run", "infrastructure"}:
                 return False
-            gpuh = (slot.get("cost") or {}).get("gpu_hours", 0.0)
-            if not (isinstance(gpuh, (int, float)) and not isinstance(gpuh, bool)
-                    and math.isfinite(float(gpuh)) and float(gpuh) >= 0.0):
+            fv = _safe_nonneg_float((slot.get("cost") or {}).get("gpu_hours", 0.0))
+            if fv is None:
                 return False
-            if float(gpuh) > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
+            if fv > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
                 return False
-            batch_gpuh += float(gpuh)
+            batch_gpuh += fv
         if batch_gpuh > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
             return False
         hist_streak_batches += 1
@@ -1647,7 +1673,7 @@ def advance(controller, topic, enqueue):
         raise
     except subprocess.TimeoutExpired as exc:
         raise OriginUnavailable(f"Transient subprocess timeout while advancing {topic}: {exc}") from exc
-    except (ValueError, RuntimeError, KeyError, TypeError, AttributeError) as exc:
+    except (ValueError, RuntimeError, KeyError, TypeError, AttributeError, ArithmeticError) as exc:
         if (area / RESULT).exists():
             raise
         conclude("review", str(exc), review_kind=REVIEW_KIND_SCIENTIFIC)
