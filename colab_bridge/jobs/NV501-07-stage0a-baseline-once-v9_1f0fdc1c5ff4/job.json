@@ -1,0 +1,24 @@
+{
+  "job_id": "NV501-07-stage0a-baseline-once-v9_1f0fdc1c5ff4",
+  "source_sha": "b885cce81ecca4a2a736b1c0f125edd323d424a7",
+  "experiment_dir": "experiments/nv501_07_asqp_mppi",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, socket, subprocess, sys\nfrom urllib.parse import urlsplit\nout = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'measurements.json'\"'\"')\npathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)\nargv = ['\"'\"'experiments/nv501_07_asqp_mppi/stage0a_probe/probe.py'\"'\"', *['\"'\"'--out'\"'\"', '\"'\"'{out}'\"'\"']]\nargv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]\nsep = os.pathsep\npp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"')\nenv = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp)\nfor _k in ('\"'\"'http_proxy'\"'\"','\"'\"'https_proxy'\"'\"','\"'\"'HTTP_PROXY'\"'\"','\"'\"'HTTPS_PROXY'\"'\"','\"'\"'all_proxy'\"'\"','\"'\"'ALL_PROXY'\"'\"'):\n    _v = (env.get(_k) or '\"'\"''\"'\"').strip()\n    if not _v: continue\n    try:\n        _u = urlsplit(_v if '\"'\"'://'\"'\"' in _v else '\"'\"'http://'\"'\"' + _v)\n        _h, _p = (_u.hostname or '\"'\"''\"'\"').lower(), _u.port\n    except ValueError:\n        continue\n    if _h in ('\"'\"'127.0.0.1'\"'\"','\"'\"'localhost'\"'\"','\"'\"'::1'\"'\"') and _p:\n        try:\n            with socket.create_connection((_h, int(_p)), timeout=0.5): pass\n        except OSError:\n            env.pop(_k, None)\nif not (env.get('\"'\"'COLAB_RELEASE_TAG'\"'\"') or pathlib.Path('\"'\"'/content'\"'\"').is_dir()) and not any((env.get(_k) or '\"'\"''\"'\"').strip() for _k in ('\"'\"'http_proxy'\"'\"','\"'\"'https_proxy'\"'\"','\"'\"'HTTP_PROXY'\"'\"','\"'\"'HTTPS_PROXY'\"'\"','\"'\"'all_proxy'\"'\"','\"'\"'ALL_PROXY'\"'\"')):\n    env.setdefault('\"'\"'PIP_INDEX_URL'\"'\"', '\"'\"'https://pypi.tuna.tsinghua.edu.cn/simple'\"'\"')\n    env.setdefault('\"'\"'PIP_EXTRA_INDEX_URL'\"'\"', '\"'\"'https://mirrors.aliyun.com/pypi/simple'\"'\"')\n    env.setdefault('\"'\"'PIP_TRUSTED_HOST'\"'\"', '\"'\"'pypi.tuna.tsinghua.edu.cn mirrors.aliyun.com'\"'\"')\n    env.setdefault('\"'\"'HF_ENDPOINT'\"'\"', '\"'\"'https://hf-mirror.com'\"'\"')\nsys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "measurements.json"
+  ],
+  "done_criteria": {
+    "file": "measurements.json",
+    "require_keys": [
+      "outcome",
+      "cpu_seconds",
+      "traces"
+    ]
+  },
+  "env": "sim311"
+}
