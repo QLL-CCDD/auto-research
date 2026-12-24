@@ -1,0 +1,47 @@
+{
+  "id": "NV501-07",
+  "lane": "NV501",
+  "track": "[im-jepawm] JEPA推理期流形几何与优化规划 · ICML/RSS/IROS",
+  "brief": {
+    "covered": false,
+    "science_question": "在无特权状态观测的轻量冻结状态空间集成世界模型（纯 MuJoCo Safety-Gymnasium：主力 SafetyCarGoal2-v0 与次套 SafetyPointPush1-v0，所有规划臂共享同一单卡 5-10 分钟训好后彻底冻结的 5-member Ensemble MLP 动力学与平滑安全裕度/累计安全价值头 g_hat）的紧致安全预算（Cost_limit <= 5 或 0）推理期 MPPI 规划中，硬拒绝采样（SafeDreamer-OSRP/CCEM）在窄安全通道内易发生有效样本数 ESS 坍塌与抖动停滞，PID-Lagrangian 易产生对偶振荡，单步执行安全盾（Shield/LatentCBF）易在障碍前局部死锁。通过单次向量化反传提取违约粒子的跨步激活安全雅可比 J_i in R^{K x (H d_a)} (K<=15)，以 3 轮批处理 Projected Gauss-Seidel 求解带阻尼 rho*I、非负对偶乘子 nu>=0 与信赖域步长截断的 KxK 对偶有效集 QP 轨迹修复，并对修复粒子重做冻结世界模型非线性前向重评与先验偏移正则加权（ASQP-MPPI），能否在严格等墙钟下同时超越 SafeDreamer-OSRP (CCEM 硬筛选+软回退)、PID-Lagrangian MPPI、4 行 3-step PGD Repair MPPI 与单步安全盾？",
+    "claim_type": "mechanism_and_method",
+    "overturned_targets": [
+      "学习型神经网络世界模型的安全推理期规划只能依赖无梯度硬筛选/拉格朗日采样（SafeDreamer ICLR 2024 arXiv:2307.07176 OSRP/CCEM）或单步执行端安全滤波（LatentCBF arXiv:2511.18606; UNISafe CoRL 2025 arXiv:2505.00779）的共识: 揭示在紧致安全预算下，仅需 1 次向量化反传与极小 KxK (K<=15) 批处理非负对偶有效集 QP 轨迹修复加非线性重评，即可在不引入已知解析动力学/特权 SDF 的前提下大幅缓解 ESS 坍塌并超越单步死锁。",
+      "对违约 MPPI 轨迹粒子的修复可由无耦合的一阶投影梯度下降（3-step PGD Repair）等效替代的假设: 揭示在多时间步动力学耦合与多障碍（Hazards + Vases / PushBox）同时激活的 SafetyCarGoal2 / SafetyPointPush1 上，跨步雅可比耦合刚度导致一阶 PGD 早步过冲或晚步欠修，而对偶 Gram 阵 (J_i J_i^T + rho I) 耦合求解的非负有效集 QP 在同墙钟下能以更高可行率与更低动作畸变获得更优安全-回报帕累托前沿。"
+    ],
+    "premortem_triviality": "若在纯 MuJoCo Safety-Gymnasium（SafetyCarGoal2-v0 / SafetyPointPush1-v0，共享同一冻结轻量 Ensemble 世界模型，单卡 FP32 allow_tf32=False）上，(a) SafeDreamer-OSRP (CCEM 硬筛选+软回退) 或 PID-Lagrangian MPPI 在目标严格安全预算下已接近无约束回报天花板且违约近零（回报缺口 <10% 且无 ESS 坍塌）；或 (b) 4 行 3-step PGD Repair MPPI 在严格等墙钟下已打平 ASQP-MPPI（回报净胜 < +5% 或同回报下违约降幅 < 20%）；或 (c) 无特权观测训出的平滑安全头 g_hat 雅可比噪声过大导致单次线性化修复在重评 rollout 后可行率提升 < 15 pp，则机制不成立，Stage-0 立即止损。",
+    "peer_mean_sim": 0.172,
+    "loss": "紧致安全预算下学习型世界模型的采样规划（CCEM/OSRP）在窄通道内有效样本数 ESS 坍塌、PID-Lagrangian 对偶振荡、单步安全盾局部死锁，而现有投影 MPPI（pi-MPPI/BR-MPPI/Exact-Safe MPPI）均依赖已知解析动力学或显式解析几何 SDF。",
+    "prior": "SafeDreamer (ICLR 2024, arXiv:2307.07176); pi-MPPI (arXiv:2504.10962); BR-MPPI (arXiv:2506.07325); Exact-Safe MPPI (arXiv:2610.07369); PR-MPPI (arXiv:2608.07573); Shield-MPPI (arXiv:2302.11719); UNISafe (CoRL 2025, arXiv:2505.00779); LatentCBF (arXiv:2511.18606); SLS^2 (arXiv:2606.15594); IMPACT (RSS 2026, arXiv:2605.09127).",
+    "gap": "现有 QP/流形投影 MPPI（pi-MPPI, BR-MPPI, Exact-Safe MPPI, PR-MPPI, Shield-MPPI）均建立在已知解析动力学或显式 SDF/CBF 之上；而在无特权观测的神经网络世界模型安全规划中（SafeDreamer, UNISafe, LatentCBF），尚未见基于单次反传跨步激活集雅可比、批处理 KxK 非负对偶有效集 QP 信赖域修复与非线性重评验证的 Repaired-Proposal MPPI 规划器，且严禁将确定性边界投影误宣称为无偏精确 IS 修正。",
+    "mechanism": "ASQP-MPPI (Trust-Region Batched Active-Set Dual QP Repaired-Proposal MPPI): 在纯 MuJoCo Safety-Gymnasium 无特权观测（含本体动力学与 16-bin hazards/vases/box lidar）上用 5-10 分钟单卡 FP32 训练并彻底冻结 5-member Ensemble MLP 动力学与平滑安全价值/裕度头 g_hat(s_t)（所有对比臂严格共享同一冻结权重）。推理期每步：(1) 按标准 MPPI 采样 N 条候选控制序列 U^(i) in R^{H d_a} 并前向展开计算回报与 UCB 安全裕度 g_ucb(s_t) = mean(g_hat) + beta*std(g_hat)；(2) 对违约粒子提取激活步集 A_i = {t : g_ucb(s_t) > 0} (|A_i|=K<=15)，通过 1 次向量化反传计算跨步雅可比 J_i in R^{K x (H d_a)}；(3) 用 3 轮批处理 Projected Gauss-Seidel 求解严格非负乘子 nu>=0 的阻尼对偶 QP：min_{nu>=0} 0.5 nu^T (J_i J_i^T + rho I) nu - r_+^T nu，得修正量 Delta U^(i) = clip_norm(-J_i^T nu, Delta_max)（信赖域截断防射入 OOD 区），更新 U_tilde^(i) = clip(U^(i) + Delta U^(i), -1, 1)；(4) 将修复粒子 U_tilde^(i) 重新送入冻结世界模型执行非线性前向重评（Re-evaluation Rollout）核验真实非线性安全性与回报（消除一阶线性化二次违约），并以带先验偏移正则项 -||U_tilde^(i) - U_bar||_2^2 / (2*gamma) 的可行粒子加权更新（诚实定位为 Repaired-Proposal MPPI，绝不宣称确定性边界投影为无偏精确 IS）；(5) 精确单变量退化开关：置 Delta_max=0 退化为原生 Hard-Rejection CCEM；用无耦合一阶梯度替换对偶 QP 退化为 PGD Repair。",
+    "transfer_scope": "单卡 FP32（allow_tf32=False，L40S 48G / 4090 24G）运行纯 MuJoCo Safety-Gymnasium（pip install safety-gymnasium，零 20GB 重型资产、零 PyFleX、零 OGBench 1M 步、零 VLA/BC/flow-diffusion），默认不超过 2 套公开基准：首套主力 SafetyCarGoal2-v0（高惯性非完整运动+10 Hazards+10 Vases）；首套 Stage-0a 余量过关后再启第二套接触推箱 SafetyPointPush1-v0。Stage-0 <= 0.75 GPUh（含 5-10m 共享冻结模型训练），Tier-1 2–6 GPUh，全篇 <= 24 GPUh。",
+    "baseline": "严格共享同一冻结 Ensemble 世界模型检查点、同卡 FP32（allow_tf32=False）与严格等墙钟双轴：(1) SafeDreamer-OSRP 风格 CCEM（Hard-Rejection + Top-K Soft-Fallback）；(2) PID-Lagrangian MPPI（SafeDreamer-OSRP-Lag 风格）；(3) 4 行 3-step PGD Repair MPPI（头号 Veto-1 强敌，批处理无耦合一阶梯度回拉+同样非线性重评）；(4) Execution-Time 1-step Safety Filter（Shield-MPPI / LatentCBF 风格单步安全盾）；(5) Vanilla Unconstrained MPPI（无约束回报上限参照）。",
+    "falsifier": "(1) Stage-0a（首套 SafetyCarGoal2-v0，冻结 24 probe_seeds）若共享冻结模型自身预测误差过大致无约束 MPPI 无法完成基础导航，或 SafeDreamer-OSRP / PID-Lag 在紧致安全预算（Cost <= 5）下已逼近无约束回报上限（缺口 <10%）且无 ESS 坍塌，立即止损；(2) Stage-0b 若 ASQP-MPPI 在严格等墙钟下相对 3-step PGD Repair MPPI、CCEM-OSRP 与 PID-Lag 未在同违约预算下实现 >= +5% 回报净胜（或同回报下违约降 >= 25%，95% CI 不跨零），立即止损。",
+    "top_risk": "(1) SafeDreamer-OSRP 饱和余量风险：标准 Safety-Gymnasium 在宽预算（Cost <= 25）下可能接近饱和，必须在 Stage-0a 聚焦严格紧致安全预算（Cost <= 5 或 0）核查真实 ESS 坍塌与回报缺口；(2) 4 行 3-step PGD Repair 反杀风险：若跨步雅可比耦合不强，简单一阶 PGD 修复可能与对偶 QP 打平；(3) 无特权二值 cost 梯度平滑性风险：须用平滑安全价值/边际评论家而非裸 0-1 阶跃回归保证可用雅可比，并经非线性重评验证真实可行率提升。",
+    "recommendation": "完成全量在线 g36_verified=true 双路查重落盘 novelty_audit_log.json、预冻结 safety_gym_seed_partition.json 与 ledger_cli register 后，报总管 im-jepawm 签发 Q/general_authorizations/NV501-07.json（Stage-0 预算 0.75 GPUh / 3600s CPU），完成 G register + G strategy 并发起独立空白 Antigravity 六维外审；外审通过后按 LOCAL-LOOP-20261224 执行一次性 G handoff NV501-07 移交 Codex 本地自驱闭环。",
+    "peer_sim_justification": "P-Accept 5.7 万篇顶会真录用库 Top-15 均相似度 0.172（超过 0.15 G42 门槛），精准命中 RSS 2026 IMPACT (0.276)、CoRL 2025 UNISafe (0.175) 与 ICML 2026 GRASP (0.157)，高度对口 RSS / ICML / IROS 2027 安全机器人控制与世界模型规划赛道。"
+  },
+  "plan": {
+    "experiment": "experiments/nv501_07_asqp_mppi",
+    "target_venue": "RSS 2027",
+    "ml_models": [
+      "Shared Frozen 5-Member State-Space Ensemble MLP World Model & Smooth Safety Critic (5-10 min FP32 pretrain on Safety-Gymnasium mixed data)",
+      "ASQP-MPPI (Trust-Region Batched Active-Set Dual QP Repaired-Proposal MPPI)"
+    ],
+    "public_benchmark": [
+      "Safety-Gymnasium SafetyCarGoal2-v0 (pure MuJoCo nonholonomic car with 10 Hazards + 10 Vases, primary suite)",
+      "Safety-Gymnasium SafetyPointPush1-v0 (pure MuJoCo contact-rich box pushing with Hazards, secondary cross-suite strictly after Stage-0a pass)"
+    ],
+    "axis": "asqp_mppi_safety_return_pareto_ess_and_wallclock",
+    "unit": "episodic_return_at_tight_cost_budget_and_ess",
+    "target": 0.05,
+    "minimum": 0.05,
+    "cost_cap": 24.0,
+    "guard": "严格单卡 FP32（allow_tf32=False）、所有规划臂共享同一冻结无特权 Ensemble 世界模型检查点、零特权坐标、诚实定位为 Repaired-Proposal MPPI（禁宣称确定性投影无偏精确 IS）、强制非线性重评 rollout 与信赖域截断、配齐 SafeDreamer-OSRP / PID-Lag / 3-step PGD Repair / 1-step Shield / Unconstrained MPPI 五大钢人、严格绑定预冻结 safety_gym_seed_partition.json（24 probe 与 50 holdout 互斥）。",
+    "stop": "Stage-0a（<= 0.35 GPUh，含 5-10m 共享冻结模型训练 + SafetyCarGoal2-v0 冻结 24 probe_seeds）先测 Unconstrained MPPI vs CCEM-OSRP vs PID-Lag vs 3-step PGD Repair 的安全-回报曲线、ESS 坍塌率与单步毫秒墙钟；确认紧致预算下存在 >=15% 回报缺口或显著 ESS 坍塌；通过后 Stage-0b 验证 ASQP-MPPI 在严格等墙钟下净胜最强钢人 >= +5% 回报或同回报降违约 >= 25%（95% CI 不跨零），未过即止损。",
+    "split": "严格读取预冻结分区原件 experiments/nv501_07_asqp_mppi/safety_gym_seed_partition.json（probe_seeds=[9001..9024] 共 24 个，holdout_seeds=[9501..9550] 共 50 个严格互斥）；报告配对簇 Bootstrap 95% CI、安全-回报帕累托前沿、有效样本数 ESS、重评后真实可行率与单步毫秒墙钟。",
+    "closure": "产出经 Codex Astra High 独立验收的无 BOM UTF-8 JSON 实测证据、SafetyCarGoal2 与 SafetyPointPush1 双套件同预算/等墙钟安全-回报主表、PGD Repair / 无非线性重评 / 无信赖域截断 / 先验偏移正则四项单变量消融、以及 Where It Fails（严重模型失配高 OOD 区）边界分析后结案。"
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-24",
+      "idea_id": "NV501-07",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "subagent:ba99878b-6d71-46fa-bc47-2fcd254633c4",
+          "role": "NV501-07 ASQP-MPPI Novelty Auditor Path 1 (Q1_de_embodied + Q2_model_module)",
+          "queries": [
+            "Q1_de_embodied: pi-MPPI 2504.10962 PR-MPPI 2608.07573 BR-MPPI 2506.07325 projection MPPI",
+            "Q1_de_embodied: Shield-MPPI 2302.11719 GS-MPPI 2410.02154 constrained MPPI QP trajectory projection",
+            "Q1_de_embodied: IMPACT 2605.09127 implicit active-set trajectory optimization",
+            "Q2_model_module: SafeDreamer 2307.07176 OSRP CCEM Safety-Gymnasium world model",
+            "Q2_model_module: UNISafe 2505.00779 SLS2 2606.15594 LatentCBF 2511.18606 safe world model"
+          ]
+        },
+        {
+          "name": "subagent:baa58f99-18a9-4f3e-9f09-c072357951a8",
+          "role": "NV501-07 ASQP-MPPI Novelty Auditor Path 2 (Q3_headline_paraphrase + Q4_openreview + Q5_corpus_triplet)",
+          "queries": [
+            "Q3_headline_paraphrase: batched QP projection sampling-based MPC feasible trajectory repair MPPI safety",
+            "Q3_headline_paraphrase: Exact-Safe MPPI 2610.07369 active-set dual QP neural world model planning",
+            "Q4_openreview: site:openreview.net constrained MPPI trajectory projection SafeDreamer tsE5HLYtYg",
+            "Q4_openreview: site:openreview.net UNISafe CQKxhmLobo GRASP J8lkAoQeYK safe world model planning",
+            "Q5_corpus_triplet: Safety-Gymnasium SafetyCarGoal2 SafetyPointPush1 hazards_lidar cost SafeDreamer"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2504.10962",
+          "canonical_id": "arXiv:2504.10962",
+          "title": "pi-MPPI: A Projection-based Model Predictive Path Integral Scheme for Smooth Optimal Control of Fixed-Wing Aerial Vehicles",
+          "venue": "IEEE RA-L / arXiv 2025",
+          "primary_category": "cs.RO",
+          "published": "2025-04",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "pi-MPPI projects control inputs onto known linear polytope input/derivative bounds under known dynamics; ASQP-MPPI solves batched KxK non-negative dual active-set QP over multi-step linearized state safety margins of a learned neural world model with trust-region clipping and nonlinear re-evaluation.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2504.10962"
+        },
+        {
+          "arxiv_id": "2506.07325",
+          "canonical_id": "arXiv:2506.07325",
+          "title": "BR-MPPI: Barrier-Rate Guided MPPI for Enforcing Multiple Inequality Constraints with Learned Signed Distance Fields",
+          "venue": "arXiv 2025/2026",
+          "primary_category": "cs.RO",
+          "published": "2025-06-08",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "BR-MPPI uses explicit geometric SDF/CBF derivatives and per-step equality manifold projection under known dynamics; ASQP-MPPI uses privilege-free observation-only learned world model and multi-step trajectory-level dual active-set QP repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2506.07325"
+        },
+        {
+          "arxiv_id": "2610.07369",
+          "canonical_id": "arXiv:2610.07369",
+          "title": "Exact-Safe MPPI: Safety-Aware Sampling with Nonsmooth Control Barrier Functions",
+          "venue": "arXiv 2026-10",
+          "primary_category": "cs.RO",
+          "published": "2026-10",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Exact-Safe MPPI handles nonsmooth multi-obstacle CBF-QPs with known geometric obstacles and dynamics; ASQP-MPPI operates in learned neural world models with UCB safety critics and nonlinear rollout re-evaluation.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2610.07369"
+        },
+        {
+          "arxiv_id": "2307.07176",
+          "canonical_id": "arXiv:2307.07176",
+          "title": "SafeDreamer: Safe Reinforcement Learning with World Models",
+          "venue": "ICLR 2024 / OpenReview tsE5HLYtYg",
+          "primary_category": "cs.LG",
+          "published": "2023-07-14",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "SafeDreamer uses gradient-free CCEM/OSRP hard rejection and PID-Lagrangian on Safety-Gymnasium; ASQP-MPPI replaces hard rejection with batched dual active-set QP trajectory repair and is benchmarked directly against OSRP/OSRP-Lag on identical frozen world models.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2307.07176"
+        },
+        {
+          "arxiv_id": "2608.07573",
+          "canonical_id": "arXiv:2608.07573",
+          "title": "Projection-Retraction MPPI: Exact Command-Space Constraint-Manifold Control for Manipulators",
+          "venue": "arXiv 2026-08",
+          "primary_category": "cs.RO",
+          "published": "2026-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PR-MPPI performs per-step velocity-space projection under known manipulator kinematics rather than multi-step neural world-model trajectory repair.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2608.07573"
+        },
+        {
+          "arxiv_id": "2302.11719",
+          "canonical_id": "arXiv:2302.11719",
+          "title": "Shield Model Predictive Path Integral: A Computationally Efficient Robust MPC Approach Using Control Barrier Functions",
+          "venue": "IEEE RA-L / ICRA 2024",
+          "primary_category": "cs.RO",
+          "published": "2023-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Shield-MPPI uses local single-step CBF shielding and penalty sampling under known dynamics; ASQP-MPPI repairs full multi-step trajectories to prevent myopic single-step deadlocks.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2302.11719"
+        },
+        {
+          "arxiv_id": "2410.02154",
+          "canonical_id": "arXiv:2410.02154",
+          "title": "Guaranteed-Safe MPPI Through Composite Control Barrier Functions for Efficient Sampling in Multi-Constrained Robotic Systems",
+          "venue": "arXiv 2024-10",
+          "primary_category": "cs.RO",
+          "published": "2024-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "GS-MPPI relies on known control-affine dynamics and analytic composite CBFs.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2410.02154"
+        },
+        {
+          "arxiv_id": "2505.00779",
+          "canonical_id": "arXiv:2505.00779",
+          "title": "Uncertainty-aware Latent Safety Filters for Avoiding Out-of-Distribution Failures",
+          "venue": "CoRL 2025 / OpenReview CQKxhmLobo",
+          "primary_category": "accepted_conference",
+          "published": "2025",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "UNISafe is an execution-time latent safety filter rather than a batched trajectory-level MPPI proposal repair mechanism.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=CQKxhmLobo"
+        },
+        {
+          "arxiv_id": "2511.18606",
+          "canonical_id": "arXiv:2511.18606",
+          "title": "How to Train Your Latent Control Barrier Function: Smooth Safety Filtering Under Hard-to-Model Constraints",
+          "venue": "arXiv 2025-11",
+          "primary_category": "cs.RO",
+          "published": "2025-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "LatentCBF trains a dedicated CBF critic for single-step execution safety filtering rather than multi-step MPPI trajectory repair.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2511.18606"
+        },
+        {
+          "arxiv_id": "2606.15594",
+          "canonical_id": "arXiv:2606.15594",
+          "title": "Pixels to Proofs: Probabilistically-Safe Latent World Model Control via Parallel Conformal Robust MPC",
+          "venue": "arXiv 2026-06",
+          "primary_category": "cs.RO",
+          "published": "2026-06",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SLS^2 uses split conformal prediction tubes with system-level synthesis rather than batched active-set dual QP particle repair.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2606.15594"
+        },
+        {
+          "arxiv_id": "2605.09127",
+          "canonical_id": "arXiv:2605.09127",
+          "title": "IMPACT: An Implicit Active-Set Augmented Lagrangian for Fast Contact-Implicit Trajectory Optimization",
+          "venue": "RSS 2026",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "IMPACT is a deterministic contact-implicit trajectory optimizer rather than a sampling-based safe world-model planner.",
+          "g36_verified": false,
+          "url": "https://www.roboticsproceedings.org/rss22/p163.pdf"
+        }
+      ]
+    }
+  ]
+}

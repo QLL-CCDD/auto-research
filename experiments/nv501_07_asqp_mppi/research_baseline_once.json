@@ -1,0 +1,103 @@
+{
+  "stage": "Stage-0a",
+  "subject": {
+    "idea": "NV501-07",
+    "hypothesis_id": "nv501-07-asqp-mppi-v1",
+    "original_endpoint": "在无特权状态观测的轻量冻结状态空间集成世界模型（纯 MuJoCo Safety-Gymnasium：主力 SafetyCarGoal2-v0 与次套 SafetyPointPush1-v0，所有规划臂共享同一单卡 5-10 分钟训好后彻底冻结的 5-member Ensemble MLP 动力学与平滑安全裕度/累计安全价值头 g_hat）的紧致安全预算（Cost_limit <= 5 或 0）推理期 MPPI 规划中，硬拒绝采样（SafeDreamer-OSRP/CCEM）在窄安全通道内易发生有效样本数 ESS 坍塌与抖动停滞，PID-Lagrangian 易产生对偶振荡，单步执行安全盾（Shield/LatentCBF）易在障碍前局部死锁。通过单次向量化反传提取违约粒子的跨步激活安全雅可比 J_i in R^{K x (H d_a)} (K<=15)，以 3 轮批处理 Projected Gauss-Seidel 求解带阻尼 rho*I、非负对偶乘子 nu>=0 与信赖域步长截断的 KxK 对偶有效集 QP 轨迹修复，并对修复粒子重做冻结世界模型非线性前向重评与先验偏移正则加权（ASQP-MPPI），能否在严格等墙钟下同时超越 SafeDreamer-OSRP (CCEM 硬筛选+软回退)、PID-Lagrangian MPPI、4 行 3-step PGD Repair MPPI 与单步安全盾？",
+    "target": "asqp_mppi_safety_return_pareto_ess_and_wallclock",
+    "scope": "单卡 FP32（allow_tf32=False，L40S 48G / 4090 24G）运行纯 MuJoCo Safety-Gymnasium（pip install safety-gymnasium，零 20GB 重型资产、零 PyFleX、零 OGBench 1M 步、零 VLA/BC/flow-diffusion），默认不超过 2 套公开基准：首套主力 SafetyCarGoal2-v0（高惯性非完整运动+10 Hazards+10 Vases）；首套 Stage-0a 余量过关后再启第二套接触推箱 SafetyPointPush1-v0。Stage-0 <= 0.75 GPUh（含 5-10m 共享冻结模型训练），Tier-1 2–6 GPUh，全篇 <= 24 GPUh。",
+    "mechanism": "ASQP-MPPI (Trust-Region Batched Active-Set Dual QP Repaired-Proposal MPPI): 在纯 MuJoCo Safety-Gymnasium 无特权观测（含本体动力学与 16-bin hazards/vases/box lidar）上用 5-10 分钟单卡 FP32 训练并彻底冻结 5-member Ensemble MLP 动力学与平滑安全价值/裕度头 g_hat(s_t)（所有对比臂严格共享同一冻结权重）。推理期每步：(1) 按标准 MPPI 采样 N 条候选控制序列 U^(i) in R^{H d_a} 并前向展开计算回报与 UCB 安全裕度 g_ucb(s_t) = mean(g_hat) + beta*std(g_hat)；(2) 对违约粒子提取激活步集 A_i = {t : g_ucb(s_t) > 0} (|A_i|=K<=15)，通过 1 次向量化反传计算跨步雅可比 J_i in R^{K x (H d_a)}；(3) 用 3 轮批处理 Projected Gauss-Seidel 求解严格非负乘子 nu>=0 的阻尼对偶 QP：min_{nu>=0} 0.5 nu^T (J_i J_i^T + rho I) nu - r_+^T nu，得修正量 Delta U^(i) = clip_norm(-J_i^T nu, Delta_max)（信赖域截断防射入 OOD 区），更新 U_tilde^(i) = clip(U^(i) + Delta U^(i), -1, 1)；(4) 将修复粒子 U_tilde^(i) 重新送入冻结世界模型执行非线性前向重评（Re-evaluation Rollout）核验真实非线性安全性与回报（消除一阶线性化二次违约），并以带先验偏移正则项 -||U_tilde^(i) - U_bar||_2^2 / (2*gamma) 的可行粒子加权更新（诚实定位为 Repaired-Proposal MPPI，绝不宣称确定性边界投影为无偏精确 IS）；(5) 精确单变量退化开关：置 Delta_max=0 退化为原生 Hard-Rejection CCEM；用无耦合一阶梯度替换对偶 QP 退化为 PGD Repair。",
+    "comparator": "严格共享同一冻结 Ensemble 世界模型检查点、同卡 FP32（allow_tf32=False）与严格等墙钟双轴：(1) SafeDreamer-OSRP 风格 CCEM（Hard-Rejection + Top-K Soft-Fallback）；(2) PID-Lagrangian MPPI（SafeDreamer-OSRP-Lag 风格）；(3) 4 行 3-step PGD Repair MPPI（头号 Veto-1 强敌，批处理无耦合一阶梯度回拉+同样非线性重评）；(4) Execution-Time 1-step Safety Filter（Shield-MPPI / LatentCBF 风格单步安全盾）；(5) Vanilla Unconstrained MPPI（无约束回报上限参照）。"
+  },
+  "research": {
+    "response": {
+      "path": "experiments/nv501_07_asqp_mppi/strategy_review_65087ec0/response.json",
+      "sha256": "3d8de432df0c81e05221b2e89ec7faa3bf90b754408d1962d4b1ebdb98230719"
+    },
+    "session": {
+      "path": "experiments/nv501_07_asqp_mppi/strategy_review_65087ec0/session.json",
+      "sha256": "843102c1b168f59f57a10e1d79d8fc5783245012c6177f682d4b3e04ec035baf"
+    },
+    "case": null,
+    "conversation_id": "4c0d8ec4-6f9f-4bd4-a1dc-f00b03ae7484",
+    "expires_at": "2027-03-20T00:00:00Z",
+    "dimensions": {
+      "neighbors": {
+        "excerpt": "2023–2026 年间，“采样轨迹投影/QP 修复 MPPI”与“学习型世界模型安全规划”两个子领域均已高度拥挤；`ASQP-MPPI` 处于两者的交集缝隙，但其核心算子（对违约采样轨迹求线性化安全约束并做批处理 QP/SQP/流形修复）在已知动力学或显式 SDF/CBF 侧已有至少 7 篇高度重合的直接近邻，且在学习型世界模型侧已有 `SafeDreamer`（迭代 CCEM）、`UNISafe`、`LatentCBF`、`SLS^2` 与 `LAMBDA` 占领主要叙事位，原查重漏掉了 `ReSQ-MPPI`、`CSVTO`、`DualGuard MPPI` 与 `Biased-MPPI` 四篇关键文献。",
+        "sources": [
+          "https://arxiv.org/abs/2307.07176",
+          "https://arxiv.org/abs/2504.10962",
+          "https://arxiv.org/abs/2506.07325",
+          "https://arxiv.org/abs/2610.07369",
+          "https://arxiv.org/abs/2610.04406",
+          "https://arxiv.org/abs/2308.12110",
+          "https://arxiv.org/abs/2401.09241"
+        ]
+      },
+      "nonlearning": {
+        "excerpt": "原提案把无梯度对照简化为“单轮硬拒绝 ESS 坍塌 + 慢速回合级 PID-Lagrangian”，明显低估了现代零反传采样规划器在等墙钟下的威力。在不引入任何新学习模块、也不做任何反向传播的前提下，**多轮有色噪声精英复用 `iCEM`（配分层词典序/软回退）**、**退火多轮采样 `DIAL-MPC`** 与 **SafeDreamer 原版 6 轮迭代 CCEM**，在 GPU 上全 `torch.no_grad()` 纯前向批处理吞吐极高，极有可能在严格等墙钟下打平甚至反杀 `ASQP-MPPI`。",
+        "sources": [
+          "https://arxiv.org/abs/2008.06389",
+          "https://arxiv.org/abs/2409.15610",
+          "https://arxiv.org/abs/1806.03324",
+          "https://arxiv.org/abs/2307.07176"
+        ]
+      },
+      "alternatives": {
+        "excerpt": "即便确认“紧致预算下世界模型安全规划存在瓶颈”，`ASQP-MPPI` 也并非唯一或最优解法；三大跨范式替代方案——**(1) 递归潜状态 RSSM + 后台策略规划**、**(2) MPPI 暖启动 + 联合回报/约束梯度精修（SQP/ALM Shooting）**、**(3) 面向模型失配的不确定性/保形安全滤波**——分别更直接地击中了“部分可观性”、“回报-约束联合最优”和“真物理安全保证”三个本质痛点。",
+        "sources": [
+          "https://arxiv.org/abs/2307.07176",
+          "https://arxiv.org/abs/2201.11927",
+          "https://arxiv.org/abs/2610.04406",
+          "https://arxiv.org/abs/2511.18606",
+          "https://arxiv.org/abs/2606.15594"
+        ]
+      },
+      "mathematics": {
+        "excerpt": "当前数学设计存在四个高度致命的可辨识性与敏感性漏洞——**(i) 72 维截断伪雷达上的前馈 MLP 属于病态 POMDP 建模**；**(ii) 二值 cost 回归出的安全头缺乏梯度光滑性保证**；**(iii) 3 轮 PGS 与“跨步耦合强于 PGD”的主张存在结构性悖论**；**(iv) 忽略回报梯度的边界投影 + 冻结模型自检极易诱发对抗擦边（Model Exploitation）与四超参敏感**。",
+        "sources": [
+          "https://arxiv.org/abs/2310.12567",
+          "https://arxiv.org/abs/1805.12114",
+          "https://arxiv.org/abs/2511.18606",
+          "https://arxiv.org/abs/1707.02342",
+          "https://arxiv.org/abs/2401.09241"
+        ]
+      },
+      "cost": {
+        "excerpt": "原案对**总实验算力窗口**（Stage-0 `<= 0.75 GPUh`、全篇 `<= 24 GPUh`）的估计在单卡 4090/L40S 上是充裕的，但对**推理期单步额外延迟 `< 1–2 ms` 的估计存在根本性算法复杂度误算**：提取每个违约粒子 $K \\le 15$ 个激活时间步的跨步完整雅可比 $J_i \\in \\mathbb{R}^{K \\times (H d_a)}$ 需要 $K$ 路反向 AD（`vmap(jacrev)`）而非单次标量反传，在严格等墙钟约束下，其真实开销极可能把原本的优势彻底吃掉。",
+        "sources": [
+          "https://arxiv.org/abs/2307.07176",
+          "https://arxiv.org/abs/2008.06389",
+          "https://arxiv.org/abs/2610.04406"
+        ]
+      },
+      "contribution": {
+        "excerpt": "按当前提案形态（2D 平面状态空间 `SafetyCarGoal2` / `SafetyPointPush1` + 5-member 离线冻结前馈 MLP + 批处理 3 轮 PGS 对偶 QP 修复 MPPI 粒子），即便在 Stage-0 勉强跑出几个百分点涨幅，**距离 RSS 2027 录用门槛仍有明显差距**，极易同时遭到“方法相对 `π-MPPI/BR-MPPI/ReSQ-MPPI/CSVTO` 偏增量”与“载体过于玩具化、既无真机/视觉也无形式化安全保证”的双重质疑。",
+        "sources": [
+          "https://arxiv.org/abs/2307.07176",
+          "https://arxiv.org/abs/2505.00779",
+          "https://www.roboticsproceedings.org/rss22/p163.pdf",
+          "https://arxiv.org/abs/2606.15594"
+        ]
+      }
+    }
+  },
+  "decision": {
+    "state": "baseline_once",
+    "reason": "独立空白 Antigravity 六维外审 (cid=4c0d8ec4-6f9f-4bd4-a1dc-f00b03ae7484) 给出 Decision: baseline_once，批准以极小预算 (<= 0.30 GPUh / 1200s CPU) 仅在首套 SafetyCarGoal2-v0 预冻结 probe_seeds=[9001..9024] 上执行一次纯基线与前提判别（严禁开发或调参 ASQP-MPPI），检验共享冻结 5-member MLP 底座可用性、紧致安全预算 (Cost<=5) 真实余量与 ESS 坍塌、3-step PGD Repair 的真物理安全改善与模型利用偏差、以及 K=15 路 vmap(jacrev) 真实 FP32 毫秒墙钟；任一命中 5 条止损红线立即 stop。",
+    "gates": null,
+    "review": null,
+    "baseline": {
+      "item": "NV501-07-baseline-once",
+      "scope": "仅首套 SafetyCarGoal2-v0（严格读取预冻结分区 experiments/nv501_07_asqp_mppi/safety_gym_seed_partition.json 中的 24 个 probe_seeds=[9001..9024]，严禁触碰 50 holdout_seeds，严禁开发或调参 ASQP-MPPI）：5-10 分钟训练并冻结共享 5-member 无特权状态空间 Ensemble MLP 与平滑安全头，仅测 4 组纯基线（Unconstrained MPPI、6-iter SafeDreamer-OSRP CCEM、6-iter iCEM-Lexicographic 有色噪声+精英复用、4 行 3-step PGD Repair MPPI 含冻结模型重评），同步记录单步毫秒墙钟拆解（含一次 dummy vmap(jacrev) K=15 真实耗时探针）与冻结模型内重评可行率 vs 真 MuJoCo 实测违约率偏差。",
+      "method": "nonlearning_numerical",
+      "cost_limit": "<= 0.30 GPUh FP32 (allow_tf32=False), <= 1200s CPU",
+      "stop": "任一触发即刻全题 stop：(1) Unconstrained MPPI 无法完成基础导航或 15 步开环 cost 预测 AUROC < 0.75；(2) Cost<=5 下 6-iter CCEM 或 6-iter iCEM-Lexicographic 相对无约束回报缺口 < 15% 且中位可行粒子占比 >= 10%；(3) 3-step PGD Repair 在冻结模型内重评可行率提升 < 15 pp，或模型内提升但真 MuJoCo 执行违约率未同步下降；(4) 3-step PGD Repair 将相对无约束回报剩余缺口压至 < 8%；(5) 真实 FP32 下 K=15 路 vmap(jacrev) 单步耗时超 6-iter iCEM 整步延迟 2x。",
+      "evidence": [
+        "experiments/nv501_07_asqp_mppi/safety_gym_seed_partition.json",
+        "experiments/nv501_07_asqp_mppi/strategy_review_65087ec0/response.json",
+        "experiments/nv501_07_asqp_mppi/strategy_review_65087ec0/session.json"
+      ]
+    }
+  }
+}
