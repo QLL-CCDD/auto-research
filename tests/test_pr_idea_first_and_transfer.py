@@ -804,6 +804,16 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
                 }]}), encoding="utf-8")
                 gbh._verify_zero_cost_candidate(st, "NV1-01-r1")
 
+                # Without a signed receipt and with allow_gpu=True + missing gpu_tasks.json, MUST reject with unknown actual_gpuh
+                (att_dir / "reply.json").unlink()
+                (td_p / "gpu_tasks.json").unlink()
+                st_gpu = {
+                    "by_request_key": dict(st["by_request_key"]),
+                    "jobs": {"m1": {**st["jobs"]["m1"], "contract": {**st["jobs"]["m1"]["contract"], "allow_gpu": True}}},
+                }
+                with self.assertRaisesRegex(ValueError, "unknown actual_gpuh"):
+                    gbh._verify_zero_cost_candidate(st_gpu, "NV1-01-r1", allow_unknown_without_reply=True)
+
     def test_60_2_finish_local_and_budget_guard_reject_invalid_gpuh(self):
         import gpt_bridge_host as gbh
 

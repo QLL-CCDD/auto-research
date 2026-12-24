@@ -1235,9 +1235,7 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
     if verified_receipt is not None:
         if not (queue_clear or monitor_verified_pre_remote_cancel or cancelled_zero_gpu_only):
             raise ValueError(f"refusing to zero-reconcile request {rk}: gpu_tasks.json still has unverified or non-zero GPU tasks")
-    elif not (queue_clear or monitor_verified_pre_remote_cancel):
-        raise ValueError(f"refusing to zero-reconcile request {rk}: gpu_tasks.json still has unverified or non-zero GPU tasks")
-    if verified_receipt is None:
+    else:
         # A signed CPU-only local attempt is an explicit no-GPU authority. A manager's
         # broad recovery flag alone cannot convert a GPU-capable unknown cost to zero.
         binding = (job or {}).get("local_handoff")
