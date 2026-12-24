@@ -269,17 +269,30 @@ class TestBatchDEAndFullE2E(unittest.TestCase):
                 encoding="utf-8",
             )
             ar_mail.send("NV12", "gpt", "[GPT委托][cross_check] NV12-01 复核", refs=[str(req_cc)], push=False, qdir=q)
-            def fake_cc(argv, **kw):
+            captured_cc_argv = []
+            def fake_cc_popen(argv, **kw):
+                captured_cc_argv.append(list(argv))
                 lm = Path(argv[argv.index("--output-last-message") + 1])
                 lm.write_text(json.dumps({"id": "NV12-01-cc1", "verdict": "OK",
                                           "summary": "seeds verified disjoint", "findings": [], "gpuh": 0.0}), encoding="utf-8")
-                return mock.Mock(returncode=0)
+                class _DoneProc:
+                    pid = 9999
+                    def wait(self, timeout=None):
+                        return 0
+                    def poll(self):
+                        return 0
+                    def kill(self):
+                        pass
+                return _DoneProc()
             def spawn_inproc(mid):
-                with mock.patch.object(gbh.subprocess, "run", side_effect=fake_cc), \
+                with mock.patch.object(gbh.subprocess, "Popen", side_effect=fake_cc_popen), \
                      mock.patch.object(gbh, "resolve_codex", return_value="codex.exe"):
                     gbh.main(["run", "--mail", mid])
                 return 9999
             gbh.tick(spawn=spawn_inproc)
+            self.assertEqual(len(captured_cc_argv), 1)
+            sb_i = captured_cc_argv[0].index("--sandbox")
+            self.assertEqual(captured_cc_argv[0][sb_i + 1], "read-only")
             self.assertTrue((req_cc.parent / "reply.json").is_file())
 
             # 7) Tier-2 confirm result + audit_manifest.json -> build evidence_result.json -> controller checks.json -> decide WRITE_CANDIDATE -> idea-manager receives card

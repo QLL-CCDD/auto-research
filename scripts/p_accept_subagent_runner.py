@@ -30,6 +30,8 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import uuid
 from typing import Any
 
 
@@ -48,12 +50,29 @@ def default_p_accept_exe(repo_root: pathlib.Path) -> pathlib.Path:
 
 
 def atomic_write_json(path: pathlib.Path, obj: Any, *, indent: int | None = None) -> None:
-    """Atomically write UTF-8 (no BOM) JSON so server restarts never leave truncated cache files."""
+    """Atomically write UTF-8 (no BOM) JSON so server restarts or concurrent writers never leave truncated cache files."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
     payload = json.dumps(obj, ensure_ascii=False, indent=indent)
-    tmp.write_text(payload, encoding="utf-8")
-    os.replace(tmp, path)
+    try:
+        tmp.write_text(payload, encoding="utf-8")
+        last_err: OSError | None = None
+        for attempt in range(5):
+            try:
+                os.replace(tmp, path)
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.05 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 def extract_json_obj(raw_text: str) -> dict[str, Any]:
@@ -107,19 +126,32 @@ def save_cached_response(scratch_base: pathlib.Path, stage: str, cache_key: str,
 
 
 def chunk_prompt_text(full_txt: str, max_bytes: int = 36000) -> list[str]:
+    """Split text into chunks strictly <= max_bytes in UTF-8 encoding, preferring newline boundaries."""
+    if max_bytes < 4:
+        raise ValueError("max_bytes must be >= 4")
     if len(full_txt.encode("utf-8")) <= max_bytes:
         return [full_txt]
     chunks: list[str] = []
     cur = full_txt
-    while len(cur.encode("utf-8")) > max_bytes:
-        cut = min(len(cur) - 1, max(1000, max_bytes - 6000))
-        nl = cur.find("\n", cut)
-        if nl == -1 or nl > cut + 4000:
-            nl = cut
-        chunks.append(cur[:nl])
-        cur = cur[nl:]
-    if cur:
-        chunks.append(cur)
+    while cur:
+        if len(cur.encode("utf-8")) <= max_bytes:
+            chunks.append(cur)
+            break
+        # Binary-search the largest character prefix whose UTF-8 byte length <= max_bytes
+        lo, hi = 1, min(len(cur), max_bytes)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if len(cur[:mid].encode("utf-8")) <= max_bytes:
+                lo = mid
+            else:
+                hi = mid - 1
+        limit = lo
+        # Prefer cutting at the last newline within [limit * 0.5, limit]
+        min_nl = max(1, limit // 2)
+        nl = cur.rfind("\n", min_nl, limit)
+        cut = (nl + 1) if nl != -1 else limit
+        chunks.append(cur[:cut])
+        cur = cur[cut:]
     return chunks
 
 
@@ -317,10 +349,30 @@ async def execute_resumable_workflow(
     total_cached = 0
     total_executed = 0
 
+    def _existing_report_is_compliant(md_path: pathlib.Path) -> bool:
+        if not md_path.is_file() or md_path.stat().st_size == 0:
+            return False
+        for cand in (
+            md_path.with_suffix(".json"),
+            out_dir / f"p_accept_{venue.lower()}{year}.json",
+            out_dir / "result.json",
+        ):
+            if cand.is_file():
+                try:
+                    jobj = json.loads(cand.read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError):
+                    return False
+                if isinstance(jobj, dict) and isinstance(jobj.get("protocol_audit"), dict):
+                    if jobj["protocol_audit"].get("compliant") is not True:
+                        return False
+        return True
+
     for wave in range(1, max_waves + 1):
         if report_md.is_file():
-            _log(f"Report already generated: {report_md}")
-            break
+            if _existing_report_is_compliant(report_md):
+                _log(f"Report already generated and compliant: {report_md}")
+                break
+            raise RuntimeError(f"Existing report failed protocol compliance check: {report_md}")
         if not tasks_path.is_file():
             rc, so, se = run_eval()
             _log(f"Wave {wave} eval rc={rc}")

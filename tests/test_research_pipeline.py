@@ -1564,8 +1564,10 @@ class Tests(unittest.TestCase):
                 return False
             def submit(self, fn, *a, **kw):
                 fut = Future()
-                name = getattr(fn, "__name__", "")
-                if "l40s" in name:
+                name = getattr(fn, "__name__", "") or getattr(fn, "_mock_name", "")
+                if fn is queue.l40s_live_counts or name == "l40s_live_counts":
+                    fut.set_result(fn(*a, **kw))
+                elif "l40s" in name:
                     fut.set_result("L40S_QUEUE (cached=True, active=1, pending=0, max_slot=P188):")
                 elif "colab" in name:
                     fut.set_result("COLAB_STATUS cdp=True daemon_alive=True connected=True schedulable_idle=True")
@@ -1706,7 +1708,11 @@ class Tests(unittest.TestCase):
             def __exit__(self, *_):
                 return False
             def submit(self, fn, *a, **kw):
-                fut, name = Future(), getattr(fn, "__name__", "")
+                fut = Future()
+                name = getattr(fn, "__name__", "") or getattr(fn, "_mock_name", "")
+                if fn is queue.l40s_live_counts or name == "l40s_live_counts":
+                    fut.set_result(fn(*a, **kw))
+                    return fut
                 fut.set_result({"states": [], "alerts": [], "gpu_work": 0} if "batches" in name else
                                'DASHBOARD_8768: HTTP 200 {"ok": true}\nLEDGER_SUMMARY total=1' if "health" in name else
                                "NUDGE_REQUIRED count=0\nUNDELIVERED_ALERT_REQUIRED count=0\n"
@@ -1731,8 +1737,9 @@ class Tests(unittest.TestCase):
         self.assertIn("CODEX | B=ACTIVE hub-auditor=WAITING hub-controller=RUNNING", ok)
         late = patrol(now - 2 * 3600)
         self.assertNotIn("PATROL_COMPACT_OK", late)
+        self.assertIn("PATROL_COMPACT_ALERTS", late)
         self.assertIn("REVIEW_BACKLOG count=1", late)
-        self.assertIn("=== [6] CODEX LANES & REVIEW SERVICES ===", late)
+        self.assertIn("CODEX | B=ACTIVE hub-auditor=WAITING hub-controller=RUNNING", late)
         # The service of the ticket's role is stopped: a fresh ticket alerts at once.
         put("hub-controller", status="STOPPED")
         self.assertIn("REVIEW_BACKLOG count=1 oldest=5m roles=controller", patrol(now - 300, role="controller"))

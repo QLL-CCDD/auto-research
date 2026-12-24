@@ -897,6 +897,7 @@ DEFAULT_NV_LANES = [
 ]
 NV_LANES_FILE = STATE_DIR / "nv_lanes.json"
 REVIEW_QUEUE_FILE = STATE_DIR / "review_queue.json"
+_DEFAULT_REVIEW_QUEUE_FILE = REVIEW_QUEUE_FILE
 
 
 def _scan_undelivered_for_cid(brain_dir: Path, cid: str, now: float) -> dict:
@@ -983,6 +984,8 @@ def _resolve_lane_for_cid(cid: str) -> str:
 
 
 def _review_outbox_path() -> Path:
+    if REVIEW_QUEUE_FILE != _DEFAULT_REVIEW_QUEUE_FILE:
+        return REVIEW_QUEUE_FILE.parent / "review_outbox.json"
     return STATE_DIR / "review_outbox.json"
 
 
@@ -1191,7 +1194,7 @@ def manage_review_queue(action, idea_id="", role="auditor", sender_cid="", exp_d
             _atomic_write_json(backup, data)
             print(rec["status"], iid, role, version, rec["verdict"] or "-")
         if action == "resolve" and notify:
-            flush_review_outbox(qdir=STATE_DIR)
+            flush_review_outbox(qdir=_review_outbox_path().parent)
         return 0
     except (OSError, ValueError) as exc:
         print(f"REVIEW_QUEUE_BLOCKED {exc} (preserved, verify backup before --restore-reviews)",

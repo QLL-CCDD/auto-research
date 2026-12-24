@@ -40,7 +40,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
     def test_probe_versions_max_default_4_and_cancelled_reconcile_slot(self):
         self.assertEqual(gq.DEFAULT_CONFIG["probe_versions_max"], 4)
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             rows = [
                 {"id": f"T{i}", "topic": "NV9", "stage": "probe", "plan_version": f"v{i}",
                  "argv_task": f"v{i}", "status": "done", "argv": ["--local-json", str(td_p / f"x{i}.json")]}
@@ -61,7 +61,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_p0_1a_harvest_retains_reservation_when_cleanup_unconfirmed(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             pend = td_p / "out.json.pending"
             state = {
                 "node": "4090-A", "attempt": "a" * 32, "rdir": "/tmp/x",
@@ -87,7 +87,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_p0_1b_stop_remote_structured_confirmation(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             local_out = td_p / "out.json"
             pend = td_p / "out.json.pending"
             pend.write_text(json.dumps({"node": "4090-A", "attempt": "a" * 32, "rdir": "/tmp/x", "pid": 123}), encoding="utf-8")
@@ -120,7 +120,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
             self.assertFalse(pool.ssh_ok("4090-D", {"vram_mib": 4000, "timing_exclusive": False, "share_ok": False, "argv": ["--gpu", "2"]}))
 
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             d_boden = {"tasks": [
                 {"id": "T10", "status": "cancelled", "node": "boden-4090d", "reconcile_needed": True, "argv": ["--local-json", str(td_p / "b10.json")]},
                 {"id": "T11", "status": "running", "node": "boden-4090d", "argv": ["--local-json", str(td_p / "b11.json")]},
@@ -171,7 +171,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
         captured = []
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             src = td_p / "run.py"
             src.write_text("print('ok')\n", encoding="utf-8")
             pend = td_p / "out.json.pending"
@@ -215,7 +215,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_remote_timeout_zero_unlimited_and_reconcile_clears_without_requeue(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             # 1) Boden cancelled job whose job_id landed in remote ready_ids frees boden_max slot
             p10 = td_p / "b10.json.pending"
             p10.write_text(json.dumps({"job": "job_done_10"}), encoding="utf-8")
@@ -247,7 +247,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_public_hf_policy_blocks_archives_double_suffix_sensitive_and_honors_manifest(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             p_ok = td_p / "weights.pt"
             p_ok.write_bytes(b"pt-data")
             p_zip = td_p / "bundle.zip"
@@ -277,7 +277,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_g1_timeout_min_decoupled_and_structured_142_preserves_pending(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             exp_dir = td_p / "experiments" / "nv_test"
             exp_dir.mkdir(parents=True)
             script = exp_dir / "run.py"
@@ -325,7 +325,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_legacy_v2_resume_allowed_only_with_explicit_resume_attempt(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             exp_dir = td_p / "experiments" / "nv_v2"
             exp_dir.mkdir(parents=True)
             script = exp_dir / "run.py"
@@ -382,7 +382,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
         # Unknown job_id on cancelled Boden row MUST remain occupied even long after ended_at (no blind 15m timer)
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             d_boden = {"tasks": [
                 {"id": "T10", "status": "cancelled", "node": "boden-4090d", "reconcile_needed": True,
                  "ended_at": 1, "argv": ["--local-json", str(td_p / "missing_pending.json")]},
@@ -398,7 +398,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_reconcile_drop_pending_requires_terminal_and_matching_identity(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             out = td_p / "shared.json"
             pend = td_p / "shared.json.pending"
             other_state = {"task": "OTHER_TASK", "node": "4090-D", "attempt": "1" * 32, "pid": 12}
@@ -426,7 +426,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_ssh_stop_remote_checks_pgid_and_cleanup_confirmed(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             local_out = td_p / "out.json"
             pend = td_p / "out.json.pending"
             pend.write_text(json.dumps({"node": "4090-A", "attempt": "e" * 32, "rdir": "/tmp/x", "pid": 321}), encoding="utf-8")
@@ -503,7 +503,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
         req = "NV504-09-general-execution-0010-674d5eb2d2"
         att = "8" * 32
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             out = td_p / "result.json"
             pend = td_p / "result.json.pending"
             argv = ["--dir", td_p.as_posix(), "--script", "runner.py", "--task", req,
@@ -543,7 +543,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
 
     def test_tier1_harness_dedup_tamper_guard_and_g1_absolute_pythonpath(self):
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             common_dir = td_p / "experiments" / "common"
             common_dir.mkdir(parents=True)
             common_h = common_dir / "tier1_harness.py"
@@ -597,7 +597,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
     def test_p_accept_subagent_runner_atomic_cache_resume_and_corrupt_recovery(self):
         import p_accept_subagent_runner as par
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             scratch = td_p / "cache"
             # 1) Atomic cache write + reload hit + corrupt file recovery
             self.assertIsNone(par.load_cached_response(scratch, "stageA", "ck_001"))
@@ -681,7 +681,7 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
     def test_gpu_stalled_cpu_wait_two_strike_non_blocking_alert(self):
         import auto_monitor_daemon as amd
         with tempfile.TemporaryDirectory() as td:
-            td_p = Path(td)
+            td_p = Path(td).resolve()
             run = [{
                 "id": "T999", "lane": "NV504", "topic": "NV504-10", "node": "4090-D",
                 "status": "running", "vram_mib": 4000, "started_at": 1000.0,
@@ -740,6 +740,406 @@ class TestColabG1BodenFallback(unittest.TestCase):
         # in-flight jobs reserved with env="" must still resume (inputs_changed compares env)
         self.assertEqual(self._dry({"env": ""})["env"], "")
         self.assertEqual(rre.G1_REMOTE_NODES["colab-l4"], ("L4", ["G4", "T4"]))
+
+
+class TestPr62AuditFixesRegression(unittest.TestCase):
+    """Targeted regressions for PR #56/#58/#59/#60 review follow-ups."""
+
+    def test_60_1_zero_reconcile_checks_gpu_tasks_even_with_zero_receipt(self):
+        import gpt_bridge_host as gbh
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td).resolve()
+            req_dir = td_p / "req"
+            att_dir = req_dir / "attempts" / "a1"
+            att_dir.mkdir(parents=True)
+            req_p = req_dir / "request.md"
+            req_p.write_text("---\nid: NV1-01-r1\nkind: branch_run\ntopic: NV1-01\nfrom: NV1\n---\nbody\n", encoding="utf-8")
+            rep = {
+                "id": "NV1-01-r1", "kind": "branch_run", "attempt_id": "a1", "evidence_digest": "d" * 64,
+                "verdict": "BLOCKED", "summary": "infra", "gpuh": 0.0,
+                "general": {"role": "execution", "outcome": "infrastructure"},
+            }
+            (att_dir / "reply.json").write_text(json.dumps(rep), encoding="utf-8")
+            (td_p / "gpu_tasks.json").write_text(json.dumps({
+                "tasks": [{"id": "T0099", "status": "done", "argv_task": "NV1-01-r1", "note": "NV1-01-r1", "actual_gpuh": 1.2}]
+            }), encoding="utf-8")
+            st = {
+                "by_request_key": {
+                    "NV1-01-r1": {
+                        "primary_mail": "m1", "status": "reconcile_needed", "attempt_id": "a1",
+                        "evidence_digest": "d" * 64, "kind": "branch_run", "topic": "NV1-01", "budget_gpuh": 1.0,
+                    }
+                },
+                "jobs": {
+                    "m1": {
+                        "status": "reconcile_needed", "attempt_id": "a1", "request": str(req_p),
+                        "contract": {"id": "NV1-01-r1", "evidence_digest": "d" * 64, "topic": "NV1-01"},
+                    }
+                },
+            }
+            with mock.patch.object(gbh, "QUEUE_DIR", td_p):
+                with self.assertRaisesRegex(ValueError, "gpu_tasks.json"):
+                    gbh._verify_zero_cost_candidate(st, "NV1-01-r1")
+
+                # Cancelled row missing explicit est_gpuh / vram_mib or with positive attempt wall_s MUST be rejected
+                for bad_task in (
+                    {"id": "T0101", "status": "cancelled", "argv_task": "NV1-01-r1", "note": "NV1-01-r1",
+                     "reconcile_needed": False, "actual_gpuh": 0.0, "vram_mib": 0},
+                    {"id": "T0102", "status": "cancelled", "argv_task": "NV1-01-r1", "note": "NV1-01-r1",
+                     "reconcile_needed": False, "actual_gpuh": 0.0, "est_gpuh": 0.0},
+                    {"id": "T0103", "status": "cancelled", "argv_task": "NV1-01-r1", "note": "NV1-01-r1",
+                     "reconcile_needed": False, "actual_gpuh": 0.0, "est_gpuh": 0.0, "vram_mib": 0,
+                     "attempt_records": [{"attempt": 1, "wall_s": 12.5}]},
+                ):
+                    (td_p / "gpu_tasks.json").write_text(json.dumps({"tasks": [bad_task]}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "gpu_tasks.json", msg=f"should reject {bad_task}"):
+                        gbh._verify_zero_cost_candidate(st, "NV1-01-r1")
+
+                # Explicit 0-GPU cancelled preflight row with no positive wall_s IS allowed alongside a signed 0-cost receipt
+                (td_p / "gpu_tasks.json").write_text(json.dumps({"tasks": [{
+                    "id": "T0104", "status": "cancelled", "argv_task": "NV1-01-r1", "note": "NV1-01-r1",
+                    "reconcile_needed": False, "actual_gpuh": 0.0, "est_gpuh": 0.0, "vram_mib": 0,
+                    "attempts": 1, "attempt_records": [{"attempt": 1, "node": "l40s-1"}],
+                }]}), encoding="utf-8")
+                gbh._verify_zero_cost_candidate(st, "NV1-01-r1")
+
+                # Without a signed receipt and with allow_gpu=True + missing gpu_tasks.json, MUST reject with unknown actual_gpuh
+                (att_dir / "reply.json").unlink()
+                (td_p / "gpu_tasks.json").unlink()
+                st_gpu = {
+                    "by_request_key": dict(st["by_request_key"]),
+                    "jobs": {"m1": {**st["jobs"]["m1"], "contract": {**st["jobs"]["m1"]["contract"], "allow_gpu": True}}},
+                }
+                with self.assertRaisesRegex(ValueError, "unknown actual_gpuh"):
+                    gbh._verify_zero_cost_candidate(st_gpu, "NV1-01-r1", allow_unknown_without_reply=True)
+
+    def test_60_2_finish_local_and_budget_guard_reject_invalid_gpuh(self):
+        import gpt_bridge_host as gbh
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td).resolve()
+            repo = td_p / "repo"
+            exp = repo / "experiments" / "nv1_01_demo" / "gpt" / "b1"
+            exp.mkdir(parents=True)
+            req_p = exp / "request.md"
+            req_p.write_text("---\nid: NV1-01-b2\nkind: branch_run\ntopic: NV1-01\nfrom: NV1\nbranch: gpt/NV1-01-b2\nbudget_gpuh: 1.0\n---\nbody\n", encoding="utf-8")
+            (td_p / "nv_lanes.json").write_text(json.dumps({"lanes": [{"name": "NV1", "active": True}]}), encoding="utf-8")
+            bad_state = {
+                "by_request_key": {
+                    "NV1-01-b1": {"topic": "NV1-01", "kind": "branch_run", "status": "done", "budget_gpuh": 2.5, "actual_gpuh": "bad_str"},
+                },
+                "jobs": {},
+            }
+            cfg = {"repo": str(repo), "workdir": str(td_p), "topic_branch_budget_cap_gpuh": 3.0}
+            with mock.patch.object(gbh, "QUEUE_DIR", td_p):
+                ok, errs, _ = gbh.validate_contract(req_p, gbh.parse_request(req_p), {"from": "NV1"}, cfg, bad_state)
+            self.assertFalse(ok)
+            self.assertTrue(any("cumulative topic budget exceeded" in e for e in errs), errs)
+
+            # _finish_local sanitizes non-numeric/negative/bool gpuh to None before _release_slot
+            captured = []
+            att = req_p.parent / "attempts" / "a1"
+            att.mkdir(parents=True)
+            job = {
+                "request": str(req_p), "attempt_id": "a1", "status": "running", "worker_pid": 11,
+                "recovery_generation": 0, "contract": {"id": "NV1-01-b2", "allow_write": False, "allow_gpu": False},
+            }
+            for bad_gpuh in ("not_a_num", -1.0, float("nan"), float("inf"), float("-inf"), True):
+                captured.clear()
+                with mock.patch.object(gbh, "_local_completion", return_value=(None, {"verdict": "OK", "gpuh": bad_gpuh}, None)), \
+                     mock.patch.object(gbh, "_state", return_value={"jobs": {"m1": dict(job)}}), \
+                     mock.patch.object(gbh, "_publish_reply", return_value="sha1"), \
+                     mock.patch.object(gbh, "_release_slot", side_effect=lambda *a, **kw: captured.append(kw.get("actual_gpuh"))):
+                    gbh._finish_local("m1", job, 0)
+                self.assertEqual(captured, [None], f"_finish_local bad_gpuh={bad_gpuh!r}")
+
+            # _finish ALSO sanitizes Inf / -Inf / NaN / negative / bool / non-numeric gpuh to None
+            for bad_gpuh in ("not_a_num", -0.5, float("nan"), float("inf"), float("-inf"), True):
+                captured.clear()
+                with mock.patch.object(gbh, "config", return_value=cfg), \
+                     mock.patch.object(gbh, "_valid_attempt_reply", return_value={"verdict": "OK", "gpuh": bad_gpuh}), \
+                     mock.patch.object(gbh, "_state", return_value={"jobs": {"m1": dict(job)}}), \
+                     mock.patch.object(gbh, "_publish_reply", return_value="sha1"), \
+                     mock.patch.object(gbh, "_release_slot", side_effect=lambda *a, **kw: (captured.append(kw.get("actual_gpuh")), False)[1]):
+                    gbh._finish("m1", 0)
+                self.assertEqual(captured, [None], f"_finish bad_gpuh={bad_gpuh!r}")
+            captured.clear()
+            with mock.patch.object(gbh, "config", return_value=cfg), \
+                 mock.patch.object(gbh, "_valid_attempt_reply", return_value={"verdict": "OK", "gpuh": 0.25}), \
+                 mock.patch.object(gbh, "_state", return_value={"jobs": {"m1": dict(job)}}), \
+                 mock.patch.object(gbh, "_publish_reply", return_value="sha1"), \
+                 mock.patch.object(gbh, "_release_slot", side_effect=lambda *a, **kw: (captured.append(kw.get("actual_gpuh")), False)[1]):
+                gbh._finish("m1", 0)
+            self.assertEqual(captured, [0.25])
+
+    def test_60_3_isolated_workdir_rejects_absolute_and_escape_paths(self):
+        import gpt_bridge_host as gbh
+
+        with tempfile.TemporaryDirectory() as td:
+            td_root = Path(td).resolve()
+            repo = td_root / "repo"
+            outside = td_root / "outside_dir"
+            repo.mkdir()
+            outside.mkdir()
+            for bad in (
+                "/tmp/escape",
+                "C:\\Windows\\System32",
+                "C:x",
+                "\\\\host\\share\\x",
+                "a\\..\\..\\x",
+                "../outside",
+                "a/../../outside",
+                ".git",
+                ".git/x",
+                "main",
+                "origin/main",
+                "",
+            ):
+                ok, _, _ = gbh._safe_isolated_workdir(repo, bad)
+                self.assertFalse(ok, f"should reject {bad!r}")
+            # Single-segment top-level path must be rejected when require_nested=True (would expose repo root as parent)
+            self.assertFalse(gbh._safe_isolated_workdir(repo, "top_only", require_nested=True)[0])
+            ok_good, resolved, _ = gbh._safe_isolated_workdir(repo, "gpt/NV1-01-w1", require_nested=True)
+            self.assertTrue(ok_good)
+            self.assertTrue(resolved.is_relative_to(repo))
+
+            # Symlink inside repo pointing outside repo MUST be rejected
+            link_path = repo / "gpt" / "escape_link"
+            link_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.symlink(outside, link_path, target_is_directory=True)
+            except OSError:
+                # Windows without Developer Mode/SeCreateSymbolicLinkPrivilege: simulate resolved target outside repo
+                real_resolve = Path.resolve
+                with mock.patch.object(Path, "resolve", lambda p: outside if p.name == "escape_link" else real_resolve(p)):
+                    self.assertFalse(gbh._safe_isolated_workdir(repo, "gpt/escape_link")[0])
+            else:
+                self.assertFalse(gbh._safe_isolated_workdir(repo, "gpt/escape_link")[0])
+
+            # _build_codex_argv refuses absolute and single-segment isolated_workdir in workspace-write mode
+            for bad_iso in (str(repo.parent / "abs_out"), "C:x", "\\\\host\\x", "single_seg"):
+                contract = {
+                    "id": "NV1-01-abs", "kind": "branch_run", "topic": "NV1-01",
+                    "sandbox_mode": "workspace-write", "network_access": False, "allow_gpu": False,
+                    "local_topic_dir": str(repo / "t"), "isolated_workdir": bad_iso,
+                }
+                with self.assertRaises(ValueError, msg=f"build_codex_argv must reject {bad_iso!r}"):
+                    gbh.build_codex_argv({"codex": "codex", "repo": str(repo), "workdir": str(repo)},
+                                         contract, {"model": "m", "effort": "high"},
+                                         repo / "req.md", repo / "att", repo / "att" / "last.txt")
+
+    def test_60_suggestions_mother_log_corrupt_and_readonly_retry_cas_and_harvest_atomic(self):
+        import gpt_bridge_host as gbh
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td).resolve()
+            # 1) _mother_log_telemetry safely handles truncated JSON line
+            log_p = td_p / "m.log"
+            log_p.write_text(
+                "=== 2026-12-25 attempt 1 (att1) profile=astra_high_analysis model=gpt-6.3-astra effort=high sandbox=read-only ===\n"
+                '{"type":"thread.started","thread_id":"broken_truncated\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(gbh._mother_log_telemetry(log_p, "att1"), {})
+
+            # 2) _set_local_readonly_retry succeeds even when job['pid'] changed/cleared
+            st = {
+                "jobs": {"m1": {"attempt_id": "a1", "status": "running", "worker_pid": 55, "pid": 999, "recovery_generation": 0,
+                                "contract": {"id": "NV1-01-r"}}},
+                "by_request_key": {"NV1-01-r": {"primary_mail": "m1", "attempt_id": "a1", "status": "running"}},
+            }
+            prev = {"attempt_id": "a1", "status": "running", "worker_pid": 55, "pid": None, "recovery_generation": 0,
+                    "contract": {"id": "NV1-01-r"}}
+            with mock.patch.object(gbh, "_mutate", side_effect=lambda fn: fn(st)):
+                self.assertTrue(gbh._set_local_readonly_retry("m1", prev, 1, "transient"))
+            self.assertEqual(st["jobs"]["m1"]["status"], "local_retry")
+
+            # 3) _verify_harvest_actual_cost_candidate sums prior attempts by attempt number (not position)
+            #    AND reconcile_harvest_actual_cost does not mutate bridge state if queue row has conflicting actual_gpuh
+            hpath = td_p / "harvest.json"
+            hbytes = json.dumps({"request": "NV1-01-h1", "status": "failed", "wall_seconds": 60.0}).encode("utf-8")
+            hpath.write_bytes(hbytes)
+            hsha = hashlib.sha256(hbytes).hexdigest()
+            qdata = {"tasks": [{
+                "id": "T0100", "status": "done", "argv_task": "NV1-01-h1", "note": "NV1-01-h1",
+                "argv": ["--local-json", str(hpath)], "result_sha256": hsha, "node": "4090-D",
+                "reconcile_needed": False, "attempts": 2,
+                "attempt_records": [{"attempt": 1, "wall_s": 120.0}, {"attempt": 2, "wall_s": 180.0}],
+            }]}
+            (td_p / "gpu_tasks.json").write_text(json.dumps(qdata), encoding="utf-8")
+            bst = {
+                "jobs": {"m1": {"status": "reconcile_needed", "attempt_id": "a1", "contract": {"id": "NV1-01-h1"}}},
+                "by_request_key": {"NV1-01-h1": {"primary_mail": "m1", "status": "reconcile_needed", "attempt_id": "a1"}},
+            }
+            (td_p / gbh.STATE).write_text(json.dumps(bst), encoding="utf-8")
+            with mock.patch.object(gbh, "QUEUE_DIR", td_p):
+                _, _, proof = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, qdata)
+                # Prior failed attempt (attempt=1, 120s) + verified final execution wall_seconds (60s) = 180s
+                self.assertEqual(proof["billed_seconds"], 180.0)
+                # Runner lost on attempt=2 (no attempt=2 record written): attempts=2, only attempt=1 (3600s) + wall_seconds=60s -> 3660s
+                q_lost = {"tasks": [dict(qdata["tasks"][0], attempts=2, attempt_records=[{"attempt": 1, "wall_s": 3600.0}])]}
+                _, _, proof_lost = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_lost)
+                self.assertEqual(proof_lost["billed_seconds"], 3660.0)
+                # Attempt=2 record with wall_s=0 must NOT drop attempt=1 (120s)
+                q_zero_last = {"tasks": [dict(qdata["tasks"][0], attempts=2, attempt_records=[{"attempt": 1, "wall_s": 120.0}, {"attempt": 2, "wall_s": 0.0}])]}
+                _, _, proof_zero_last = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_zero_last)
+                self.assertEqual(proof_zero_last["billed_seconds"], 180.0)
+                # Record missing `attempt` field is conservatively treated as non-final and summed (100s + 60s = 160s)
+                q_no_att = {"tasks": [dict(qdata["tasks"][0], attempts=1, attempt_records=[{"wall_s": 100.0}])]}
+                _, _, proof_no_att = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_no_att)
+                self.assertEqual(proof_no_att["billed_seconds"], 160.0)
+                # Single attempt (attempts=1, attempt=1) with long local queue-wait (4500s) trusts verified wall_seconds (60s)
+                q_single = {"tasks": [dict(qdata["tasks"][0], attempts=1, attempt_records=[{"attempt": 1, "wall_s": 4500.0}])]}
+                _, _, proof_single = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_single)
+                self.assertEqual(proof_single["billed_seconds"], 60.0)
+                # Inject queue-row sha mismatch inside _verify_harvest_actual_cost_candidate proof -> pre-validation aborts BEFORE bridge mutation
+                bad_proof = dict(proof, tasks=[dict(proof["tasks"][0], harvest_sha256="0" * 64)])
+                with mock.patch.object(gbh, "_verify_harvest_actual_cost_candidate", return_value=(bst["by_request_key"]["NV1-01-h1"], bst["jobs"]["m1"], bad_proof)):
+                    with self.assertRaisesRegex(ValueError, "sha256 mismatch"):
+                        gbh.reconcile_harvest_actual_cost("NV1-01-h1", td_p, apply=True)
+                # Bridge state remains untouched (no split-brain)
+                after = json.loads((td_p / gbh.STATE).read_text(encoding="utf-8"))
+                self.assertEqual(after["by_request_key"]["NV1-01-h1"]["status"], "reconcile_needed")
+
+    def test_59_1_corrupt_stall_samples_readonly_list_and_dedup_key(self):
+        import auto_monitor_daemon as amd
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td).resolve()
+            (td_p / gq.STALL_SAMPLES_FILE).write_text("{corrupt json", encoding="utf-8")
+            run = [{"id": "T777", "lane": "NV1", "topic": "NV1-01", "node": "4090-D", "status": "running",
+                    "vram_mib": 4000, "started_at": 100.0, "argv": ["--gpu", "0"]}]
+            with mock.patch.object(gq, "QUEUE_DIR", td_p):
+                # Corrupt samples file + bad telemetry string must NOT raise SystemExit or ValueError
+                with mock.patch.object(gq, "_gpu_overview", return_value={"4090-D": {"ok": True, "gpus": {0: {"telemetry_ok": True, "util": "bad", "used": None}}}}):
+                    self.assertEqual(gq._check_stalled_cpu_wait(run, 1000.0, dict(gq.DEFAULT_CONFIG)), [])
+                # status_lines(..., check_stall=False) never calls _check_stalled_cpu_wait
+                gq._atomic_write(td_p / gq.STORE, {"next": 2, "tasks": run})
+                with mock.patch.object(gq, "_check_stalled_cpu_wait", side_effect=AssertionError("must skip on check_stall=False")):
+                    gq.status_lines(gq.load(), check_stall=False)
+            # Monitor alert dedup key ignores fluctuating run/util/used/idle_span
+            a1 = "GPUQ_TASK_STALLED_CPU_WAIT T777 NV1/NV1-01 @4090-D:gpu0 run=12m util=0% used=200MiB idle_span=5m (hint)"
+            a2 = "GPUQ_TASK_STALLED_CPU_WAIT T777 NV1/NV1-01 @4090-D:gpu0 run=48m util=1% used=205MiB idle_span=41m (hint)"
+            self.assertEqual(amd._parse_alert_keys(a1), amd._parse_alert_keys(a2))
+
+    def test_59_2_l40s_auto_rewrite_before_gpu_check_and_explicit_lock_respected(self):
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td).resolve()
+            with mock.patch.object(gq, "QUEUE_DIR", td_p), \
+                 mock.patch.dict(os.environ, {"AUTO_RESEARCH_MODE": "explore"}):
+                rc = gq.main([
+                    "submit", "--lane", "NV1", "--topic", "NV1-01", "--node", "l40s-1", "--no-check", "--",
+                    "--dir", "experiments/d", "--script", "s.py", "--task", "t1", "--remote-json", "o.json", "--gpu", "1",
+                ])
+                self.assertEqual(rc, 2)
+            # _Pool.pick respects explicit node_pref="l40s-1" (e.g. after `move --node l40s-1`) without silent fallback
+            cfg = dict(gq.DEFAULT_CONFIG, order=["l40s-1", "4090-D"])
+            with mock.patch.object(gq, "_gpu_overview", return_value={"4090-D": {"ok": True, "state": "online", "telemetry_ok": True, "util": 0.0, "used": 100.0, "free": 20000.0, "active": []}}):
+                pool = gq._Pool({"tasks": []}, cfg)
+                with mock.patch.object(pool, "check_candidate", side_effect=lambda n, t, explicit=False: n == "4090-D"):
+                    picked = pool.pick({"id": "T1", "node_pref": "l40s-1", "override": "", "same_node_as": ""}, {"tasks": []})
+                    self.assertIsNone(picked)
+
+    def test_59_3_p_accept_utf8_chunk_limit_and_noncompliant_report_guard(self):
+        import asyncio as _asyncio
+        import p_accept_subagent_runner as par
+
+        cjk_txt = ("中文测试句子带换行\n" * 600) + ("😀" * 1000)
+        parts = par.chunk_prompt_text(cjk_txt, max_bytes=1024)
+        self.assertEqual("".join(parts), cjk_txt)
+        for p in parts:
+            self.assertLessEqual(len(p.encode("utf-8")), 1024)
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td).resolve()
+            out_dir = td_p / "out_nc"
+            out_dir.mkdir()
+            (out_dir / "p_accept_icml2027_zh.md").write_text("# Old Report\n", encoding="utf-8")
+            (out_dir / "p_accept_icml2027_zh.json").write_text(json.dumps({"protocol_audit": {"compliant": False}}), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "protocol compliance"):
+                _asyncio.run(par.execute_resumable_workflow(
+                    {"repo_root": str(td_p), "target": "experiments/demo", "auth": "D@a",
+                     "venue": "ICML", "year": 2027, "k": 10, "permutations": 3, "track": "main",
+                     "lang": "zh", "out_dir": str(out_dir)},
+                    agent=mock.AsyncMock(), parallel=mock.AsyncMock(),
+                ))
+
+    def test_56_b2_hf_transfer_failure_falls_back_to_direct_upload(self):
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td).resolve()
+            big = td_p / "weights.pt"
+            big.write_bytes(b"W" * 16)
+            sha = hashlib.sha256(b"W" * 16).hexdigest()
+
+            # 1) SSH fallback to scp
+            scp_calls = []
+            def fake_ssh_run(cmd, **kw):
+                if cmd[0] == "scp":
+                    scp_calls.append(cmd)
+                    return mock.Mock(returncode=0, stdout="", stderr="")
+                cmd_s = " ".join(cmd)
+                if "sha256sum" in cmd_s and "weights.pt" in cmd_s:
+                    return mock.Mock(returncode=0, stdout=f"{sha}  /tmp/r/weights.pt\n", stderr="")
+                return mock.Mock(returncode=0, stdout="", stderr="")
+
+            with mock.patch.object(rre, "SSH_LARGE_FILE_BYTES", 8), \
+                 mock.patch.object(rre, "_hf_transfer_enabled", return_value=True), \
+                 mock.patch.object(rre, "_ensure_hf_large_blobs", side_effect=RuntimeError("HF 503")), \
+                 mock.patch.object(rre.subprocess, "run", side_effect=fake_ssh_run):
+                rre._upload_ssh_assets(["ssh", "4090-D"], "4090-D", "/tmp/r", [big], {"weights.pt": sha})
+            self.assertEqual(len(scp_calls), 1)
+
+            # 2) L40S fallback to queue.upload_file
+            uploaded_l40 = []
+            fake_queue = mock.Mock()
+            fake_queue.upload_file = mock.Mock(side_effect=lambda s, d: uploaded_l40.append((s.name, d)))
+            fake_queue.run_remote = mock.Mock(return_value="Queued p1_t1 ")
+            fake_watcher = mock.Mock()
+            fake_watcher.alloc_l40s_slot = mock.Mock(return_value={"job_id": "p1_t1", "priority": 100})
+            args_l40 = argparse.Namespace(task="t1", gpu="0", vram_mib=4096, share_ok=False, l40s_resource="auto",
+                                          remote_timeout=0, remote_cpu_limit=0, max_wait=600, allow_unregistered=True)
+            state_l40 = {"node": "l40s-1", "rdir": "/workspace/auto_queue/jobs/a", "attempt": "a" * 32,
+                         "task": "t1", "request": "r", "pid": None, "job": None}
+            with mock.patch.object(rre, "SSH_LARGE_FILE_BYTES", 8), \
+                 mock.patch.object(rre, "_hf_transfer_enabled", return_value=True), \
+                 mock.patch.object(rre, "_ensure_hf_large_blobs", side_effect=RuntimeError("HF down")), \
+                 mock.patch.dict(sys.modules, {"l40s_exec": fake_queue, "wait_job_done": fake_watcher}), \
+                 mock.patch.object(rre, "_reserve"):
+                rre._launch(args_l40, state_l40, td_p / "l40.pending", [big], "python3 run.py")
+            self.assertEqual(uploaded_l40, [("weights.pt", "/workspace/auto_queue/jobs/a/weights.pt")])
+
+            # 3) Colab fallback to sync.cmd_upload
+            uploaded_cb = []
+            fake_sync = mock.Mock()
+            fake_sync.cmd_upload = mock.Mock(side_effect=lambda ns: (uploaded_cb.append(ns.local_path.name), 0)[1])
+            fake_sync.run_cell0 = mock.Mock(return_value="REMOTE_PID=12345\n")
+            state_cb = {"node": "colab", "rdir": "/tmp/cb/a", "attempt": "b" * 32,
+                        "task": "t2", "request": "r", "pid": None, "job": None}
+            with mock.patch.object(rre, "SSH_LARGE_FILE_BYTES", 8), \
+                 mock.patch.object(rre, "_hf_transfer_enabled", return_value=True), \
+                 mock.patch.object(rre, "_ensure_hf_large_blobs", side_effect=RuntimeError("HF down")), \
+                 mock.patch.dict(sys.modules, {"colab_sync": fake_sync, "wait_job_done": fake_watcher}), \
+                 mock.patch.object(rre, "_reserve"), \
+                 mock.patch.object(rre, "_gpu_manager_call", return_value=(True, "", "")):
+                rre._launch(args_l40, state_cb, td_p / "cb.pending", [big], "python3 run.py")
+            self.assertEqual(uploaded_cb, ["weights.pt"])
+
+    def test_review_outbox_follows_redirected_review_queue_file(self):
+        import wait_job_done as wjd
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td).resolve()
+            fake_state = td_p / "prod_state"
+            iso_dir = td_p / "iso_test"
+            fake_state.mkdir()
+            iso_dir.mkdir()
+            with mock.patch.object(wjd, "STATE_DIR", fake_state), \
+                 mock.patch.object(wjd, "REVIEW_QUEUE_FILE", iso_dir / "review_queue.json"):
+                self.assertEqual(wjd.manage_review_queue("enqueue", "NV9-01", "auditor", version="v1"), 0)
+                self.assertEqual(wjd.manage_review_queue("resolve", "NV9-01", "auditor", version="v1", verdict="PASS"), 0)
+            self.assertTrue((iso_dir / "review_outbox.json").is_file())
+            self.assertFalse((fake_state / "review_outbox.json").exists())
 
 
 if __name__ == "__main__":

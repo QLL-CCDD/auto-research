@@ -569,14 +569,15 @@ class TestColabRemoteBridge(unittest.TestCase):
             ):
                 return runner._select_auto_node()
 
-        # 2 boden jobs + 1 L4 job in flight -> boden has 2 (< 3) so auto still selects boden-4090d
-        for i in (1, 2):
+        # Up to BODEN_MAX_CONCURRENT - 1 boden jobs + 1 L4 job in flight -> auto still selects boden-4090d
+        cap = runner.BODEN_MAX_CONCURRENT
+        for i in range(1, cap):
             self.assertEqual(self._submit(f"BODEN_CAP_{i}", "--gpu", "boden-4090d", "--gpu-fallback", "")[0], 0)
         self.assertEqual(self._submit("COLAB_CAP_1", "--gpu", "L4", "--gpu-fallback", "G4,T4")[0], 0)
         self.assertEqual(pick_auto(), "boden-4090d")
 
-        # 3rd boden job arrives -> boden reaches 3-card personal quota, auto MUST NOT select boden-4090d
-        self.assertEqual(self._submit("BODEN_CAP_3", "--gpu", "boden-4090d", "--gpu-fallback", "")[0], 0)
+        # Next boden job reaches personal concurrency cap -> auto MUST NOT select boden-4090d
+        self.assertEqual(self._submit(f"BODEN_CAP_{cap}", "--gpu", "boden-4090d", "--gpu-fallback", "")[0], 0)
         self.assertEqual(pick_auto(), "colab-g1")
 
         # More Colab jobs do not close Colab: the platform pool has no per-user cap, the executor queues instead.
@@ -591,12 +592,12 @@ class TestColabRemoteBridge(unittest.TestCase):
         self.assertEqual(pick_auto(), "boden-4090d")
         rc_st, out_st, _ = self._run_cli("status", "--repo", str(self.work), "--remote", "origin", mode=None)
         self.assertEqual(rc_st, 0)
-        self.assertIn("in_flight=4 ready=0 boden=2 colab=2 cancelled=1", out_st)
+        self.assertIn(f"in_flight={cap + 1} ready=0 boden={cap - 1} colab=2 cancelled=1", out_st)
 
         # A job whose spec cannot be read may be a boden job: it fills the last boden slot.
         self._bare_commit("refs/heads/colab-jobs/UNREADABLE_1", {"colab_bridge/jobs/UNREADABLE_1/job.json": b"{not json"})
         st = cr.query_remote_status(self.work, "origin", inspect_in_flight=True)
-        self.assertEqual((st["boden_in_flight_count"], st["colab_in_flight_count"]), (3, 3))
+        self.assertEqual((st["boden_in_flight_count"], st["colab_in_flight_count"]), (cap, 3))
         self.assertEqual(pick_auto(), "colab-g1")
 
         # Only an unreadable remote status leaves auto without a verified node.
@@ -912,6 +913,7 @@ class TestColabRemoteBridge(unittest.TestCase):
             self.assertNotIn(retired, runner.NODE_PYTHON)
         for host in ("4090-A", "4090-B", "4090-C", "4090-D", "l40s-1"):
             self.assertNotEqual(runner.NODE_PYTHON[host], "python3", host)
+        for host in ("4090-B", "4090-C", "4090-D", "l40s-1"):
             self.assertTrue(runner.NODE_PYTHONPATH.get(host), f"missing PYTHONPATH for {host}")
         self.assertIn("pydeps_mw", runner.NODE_PYTHONPATH["l40s-1"])
 

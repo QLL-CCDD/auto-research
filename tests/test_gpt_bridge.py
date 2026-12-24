@@ -69,8 +69,42 @@ class GptBridgeHardenedTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def _run_tick_with_fake(self, fake_run):
+        def fake_popen(argv, **kw):
+            stdin = kw.get("stdin")
+            prompt_bytes = stdin.read() if stdin is not None and hasattr(stdin, "read") else b""
+            call_kw = {**kw, "input": prompt_bytes}
+            try:
+                res = fake_run(argv, **call_kw)
+            except self.gb.subprocess.TimeoutExpired:
+                class _TimeoutProc:
+                    pid = 4242
+                    def __init__(self):
+                        self._killed = False
+                    def wait(self, timeout=None):
+                        if self._killed:
+                            return -9
+                        raise self.gb.subprocess.TimeoutExpired(argv, timeout or 1)
+                    def poll(self):
+                        return -9 if self._killed else None
+                    def kill(self):
+                        self._killed = True
+                return _TimeoutProc()
+            stdout = kw.get("stdout")
+            if stdout is not None and hasattr(stdout, "flush"):
+                stdout.flush()
+            rc = getattr(res, "returncode", 0)
+            class _DoneProc:
+                pid = 4242
+                def wait(self, timeout=None):
+                    return rc
+                def poll(self):
+                    return rc
+                def kill(self):
+                    pass
+            return _DoneProc()
+
         def spawn(mid):
-            with mock.patch.object(self.gb.subprocess, "run", side_effect=fake_run), \
+            with mock.patch.object(self.gb.subprocess, "Popen", side_effect=fake_popen), \
                  mock.patch.object(self.gb, "resolve_codex", return_value="codex.exe"):
                 self.gb.main(["run", "--mail", mid])
             return 4242
@@ -266,7 +300,15 @@ class GptBridgeHardenedTest(unittest.TestCase):
         self.mail.send("NV12", "gpt", "[GPT委托][validate] NV12-03 timeout", refs=[str(req_to)], push=False, qdir=self.q)
         def fake_timeout(argv, **kw):
             raise self.gb.subprocess.TimeoutExpired(argv, 1)
-        self._run_tick_with_fake(fake_timeout)
+        cfg_p = self.q / self.gb.CONFIG_FILE
+        saved_cfg = cfg_p.read_text(encoding="utf-8")
+        cfg_obj = json.loads(saved_cfg)
+        cfg_obj["timeout_s"] = 0
+        cfg_p.write_text(json.dumps(cfg_obj, indent=2), encoding="utf-8")
+        try:
+            self._run_tick_with_fake(fake_timeout)
+        finally:
+            cfg_p.write_text(saved_cfg, encoding="utf-8")
         self.assertEqual(self.gb._state()["by_request_key"]["NV12-03-to"]["status"], "reconcile_needed")
         # Next tick MUST NOT re-dispatch while reconcile_needed
         self.gb.tick(spawn=lambda mid: self.fail("reconcile_needed must not re-dispatch"))
