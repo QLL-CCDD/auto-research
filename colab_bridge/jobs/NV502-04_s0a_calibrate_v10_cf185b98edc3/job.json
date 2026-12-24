@@ -1,0 +1,20 @@
+{
+  "job_id": "NV502-04_s0a_calibrate_v10_cf185b98edc3",
+  "source_sha": "e420038d48ef76497782acb3288237b86a8ba8da",
+  "experiment_dir": "experiments/nv502_04_fisher_rls_wm",
+  "gpu": "boden-4090d",
+  "gpu_fallback": [],
+  "timeout_min": 240,
+  "required_env": [],
+  "setup_cmd": "",
+  "smoke_cmd": "nvidia-smi -L",
+  "run_cmd": "python3 -u -c 'import os, pathlib, socket, subprocess, sys\nfrom urllib.parse import urlsplit\nout = str(pathlib.Path(os.environ['\"'\"'OUT_DIR'\"'\"']) / '\"'\"'stage0a_calibrate_v10.json'\"'\"')\npathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)\nargv = ['\"'\"'experiments/nv502_04_fisher_rls_wm/run_stage0a_probe.py'\"'\"', *['\"'\"'--phase'\"'\"', '\"'\"'calibrate'\"'\"', '\"'\"'--tasks'\"'\"', '\"'\"'cheetah-run,walker-run'\"'\"', '\"'\"'--soft-stop-seconds'\"'\"', '\"'\"'480'\"'\"', '\"'\"'--out-json'\"'\"', '\"'\"'{out}'\"'\"']]\nargv = [a.replace('\"'\"'{out}'\"'\"', out) for a in argv]\nsep = os.pathsep\npp = f'\"'\"'.{sep}experiments/common'\"'\"' + (sep + os.environ['\"'\"'PYTHONPATH'\"'\"'] if os.environ.get('\"'\"'PYTHONPATH'\"'\"') else '\"'\"''\"'\"')\nenv = dict(os.environ, PYTHONUNBUFFERED='\"'\"'1'\"'\"', PYTHONPATH=pp)\nfor _k in ('\"'\"'http_proxy'\"'\"','\"'\"'https_proxy'\"'\"','\"'\"'HTTP_PROXY'\"'\"','\"'\"'HTTPS_PROXY'\"'\"','\"'\"'all_proxy'\"'\"','\"'\"'ALL_PROXY'\"'\"'):\n    _v = (env.get(_k) or '\"'\"''\"'\"').strip()\n    if not _v: continue\n    try:\n        _u = urlsplit(_v if '\"'\"'://'\"'\"' in _v else '\"'\"'http://'\"'\"' + _v)\n        _h, _p = (_u.hostname or '\"'\"''\"'\"').lower(), _u.port\n    except ValueError:\n        continue\n    if _h in ('\"'\"'127.0.0.1'\"'\"','\"'\"'localhost'\"'\"','\"'\"'::1'\"'\"') and _p:\n        try:\n            with socket.create_connection((_h, int(_p)), timeout=0.5): pass\n        except OSError:\n            env.pop(_k, None)\nif not (env.get('\"'\"'COLAB_RELEASE_TAG'\"'\"') or pathlib.Path('\"'\"'/content'\"'\"').is_dir()) and not any((env.get(_k) or '\"'\"''\"'\"').strip() for _k in ('\"'\"'http_proxy'\"'\"','\"'\"'https_proxy'\"'\"','\"'\"'HTTP_PROXY'\"'\"','\"'\"'HTTPS_PROXY'\"'\"','\"'\"'all_proxy'\"'\"','\"'\"'ALL_PROXY'\"'\"')):\n    env.setdefault('\"'\"'PIP_INDEX_URL'\"'\"', '\"'\"'https://pypi.tuna.tsinghua.edu.cn/simple'\"'\"')\n    env.setdefault('\"'\"'PIP_EXTRA_INDEX_URL'\"'\"', '\"'\"'https://mirrors.aliyun.com/pypi/simple'\"'\"')\n    env.setdefault('\"'\"'PIP_TRUSTED_HOST'\"'\"', '\"'\"'pypi.tuna.tsinghua.edu.cn mirrors.aliyun.com'\"'\"')\n    env.setdefault('\"'\"'HF_ENDPOINT'\"'\"', '\"'\"'https://hf-mirror.com'\"'\"')\nsys.exit(subprocess.call([sys.executable, '\"'\"'-u'\"'\"', *argv], env=env))'",
+  "artifacts": [
+    "stage0a_calibrate_v10.json"
+  ],
+  "done_criteria": {
+    "file": "stage0a_calibrate_v10.json",
+    "require_keys": []
+  },
+  "env": "sim311"
+}
