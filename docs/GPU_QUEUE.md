@@ -81,3 +81,4 @@ Register-ScheduledTask -TaskName AutoResearch-GPUQ-Dispatcher -Action $act -Trig
 - 直接调用 `run_remote_experiment.py`（不经队列）仍然可用，作为兜底，但会绕开排队和改派，**方向调研子对话默认一律走队列**。
 - L40S 自己的远端队列、boden/平台 Colab 的执行端不变；分发器只是决定往哪儿派。
 - FP32、同卡、`client.py` 登记、禁派节点等规矩不变，由 `run_remote_experiment.py` 保证。
+- **长评测按臂原子断点建议**：预计墙钟超过 30 分钟的多模型/多臂评测脚本，推荐按模型或按臂原子落盘 `ckpt_<arm>.json`（先写临时文件再 `os.replace`），重跑或续收时自动跳过已完成臂秒续，与单进程训练存档互补。

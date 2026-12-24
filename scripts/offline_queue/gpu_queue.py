@@ -119,9 +119,12 @@ DEFAULT_NODE_ENV = {
     "colab-g1": {
         "interpreter": "python3",
         "env_version": "colab-platform-l4",
-        "verified_at": "2026-12-19T17:20:00Z",
+        "verified_at": "2026-12-24T17:45:00Z",
         "packages": ["torch", "mujoco", "gymnasium", "metaworld"],
-        "isolated_packages": {},
+        "isolated_packages": {
+            "mujoco": "2026-12-24 T0181 (NV504-10) py313 remote env missing mujoco; re-verify before restoring",
+            "metaworld": "2026-12-24 T0181 (NV504-10) py313 remote env missing mujoco/metaworld; re-verify before restoring",
+        },
     },
 }
 
@@ -131,7 +134,7 @@ DEFAULT_CONFIG = {
     "order": ["l40s-1", "4090-D", "remote", "4090-A", "4090-C", "4090-B", "4090-E", "5090-A"],
     "idle_util_pct": 15,
     "idle_used_mib": 2500,
-    "node_idle_used_mib": {"4090-D": 7000, "4090-A": 10000},
+    "node_idle_used_mib": {"4090-D": 7000, "4090-A": 12500},
     "share_max_tasks": 2,        # 同卡合跑上限（仅双方都 share_ok）
     "share_max_util_pct": 60,
     "l40s_settle_s": 180,         # 刚派到 L40S 的单在其队列里出现前，不再往 L40S 派
@@ -152,7 +155,7 @@ DEFAULT_CONFIG = {
         "5090-A": ["torch", "gymnasium"],
         "boden-4090d": ["torch", "mujoco", "gymnasium", "metaworld"],
         "colab": ["torch", "gymnasium"],
-        "colab-g1": ["torch", "mujoco", "gymnasium", "metaworld"],
+        "colab-g1": ["torch", "gymnasium"],  # mujoco/metaworld 在 DEFAULT_NODE_ENV 中隔离，复测通过后恢复
     },
     "node_env": DEFAULT_NODE_ENV,
 }
@@ -597,6 +600,13 @@ def cmd_submit(a) -> int:
     if a.node != "auto" and (a.node in BANNED):
         print(f"GPUQ_BANNED_NODE {a.node}", file=sys.stderr)
         return 2
+    if a.node == "l40s-1" and not (a.same_node_as or "").strip() and not (a.override or "").strip():
+        print(
+            "GPUQ_L40S_AUTO_ROUTED: 未声明 --same-node-as（且无 --override），已自动转为 --node auto"
+            "（l40s-1 空闲时仍首选，正忙时自动分流至其他空卡，避免硬塞干等）。",
+            file=sys.stderr,
+        )
+        a.node = "auto"
     vram = int(_opt(argv, "--vram-mib") or a.vram_mib)
     if _opt(argv, "--vram-mib") is None:
         argv += ["--vram-mib", str(vram)]
@@ -1433,6 +1443,8 @@ class _Pool:
         return ok
 
     def l40s_ok(self) -> bool:
+        if self.on_node("l40s-1"):
+            return False
         if any(t["node"] == "l40s-1" and _now() - (t["started_at"] or 0) < self.cfg["l40s_settle_s"] for t in self.running):
             return False
         if self._l40s is None:
@@ -1440,7 +1452,7 @@ class _Pool:
                 sys.path.insert(0, str(HERE))
                 import wait_job_done as w  # noqa: PLC0415
                 live = w.l40s_live_counts()
-                self._l40s = bool(live and live["daemon_alive"] and live["pending"] == 0)
+                self._l40s = bool(live and live["daemon_alive"] and live["running"] == 0 and live["pending"] == 0)
             except Exception:  # noqa: BLE001
                 self._l40s = False
         return self._l40s
@@ -1524,7 +1536,7 @@ class _Pool:
                 }
                 self._remote["boden_done_ids"] = {
                     str(j.get("job_id") if isinstance(j, dict) else j)
-                    for j in ((st.get("ready") or []) + (st.get("orphan_results") or []))
+                    for j in ((st.get("ready") or []) + (st.get("orphan_results") or []) + (st.get("cancelled") or []))
                     if (j.get("job_id") if isinstance(j, dict) else j)
                 }
                 self._remote["g1"] = bool(st.get("executor_ready", True))
@@ -1560,8 +1572,8 @@ class _Pool:
                             job_id = str(p_job).strip()
                     except (OSError, ValueError):
                         pass
-                # Auto-release capacity slot ONLY once remote result branch landed for this exact job_id.
-                if job_id and job_id in done_ids:
+                # Auto-release capacity slot ONLY once remote terminal branch (ready/orphan/cancelled) landed and not in_flight.
+                if job_id and job_id in done_ids and job_id not in remote_ids:
                     continue
                 local_occupants.append(row)
                 seen_tids.add(row.get("id"))
@@ -1643,7 +1655,12 @@ class _Pool:
             return want if self.check_candidate(want, t, explicit=(want == "l40s-1")) else None
         pref = t["node_pref"]
         if pref != "auto":
-            return pref if self.check_candidate(pref, t, explicit=True) else None
+            # 未声明 same_node_as 且无 override 的 l40s-1 任务：空闲时优先用 l40s-1，正忙时降级走 auto 分流（不硬塞干等）
+            if pref == "l40s-1" and not t.get("override"):
+                if self.check_candidate("l40s-1", t, explicit=False):
+                    return "l40s-1"
+            else:
+                return pref if self.check_candidate(pref, t, explicit=True) else None
         for node in self.cfg["order"]:
             if node == "remote":
                 r = self.remote(t)
@@ -1817,6 +1834,83 @@ def cmd_dispatch(a) -> int:
 
 # ---------------------------------------------------------------- patrol
 
+STALL_SAMPLES_FILE = "gpu_stall_samples.json"
+
+
+def _check_stalled_cpu_wait(run: list[dict], now: float, cfg: dict) -> list[str]:
+    """Emit non-blocking GPUQ_TASK_STALLED_CPU_WAIT warnings via local :8765 telemetry (never auto-kills)."""
+    samples_path = QUEUE_DIR / STALL_SAMPLES_FILE
+    prev_raw = _read_json(samples_path, {})
+    prev = prev_raw if isinstance(prev_raw, dict) else {}
+    min_run_s = float(cfg.get("stall_cpu_wait_min_run_s", 600))
+    confirm_gap_s = float(cfg.get("stall_cpu_wait_confirm_s", 300))
+    max_util = float(cfg.get("stall_cpu_wait_max_util_pct", 2.0))
+    vram_growth_mib = float(cfg.get("stall_cpu_wait_vram_growth_mib", 128.0))
+
+    gpu_candidates = [
+        t for t in run
+        if (t.get("vram_mib") or 0) > 0
+        and t.get("node") not in (None, "", "l40s-1", "colab", "colab-g1", "boden-4090d")
+        and _opt(t.get("argv") or [], "--l40s-resource") != "cpu"
+        and t.get("started_at")
+    ]
+    if not gpu_candidates:
+        if prev:
+            try:
+                _atomic_write(samples_path, {})
+            except OSError:
+                pass
+        return []
+
+    gm = _gpu_overview()
+    if not isinstance(gm, dict) or not gm:
+        return []
+
+    next_samples: dict[str, dict] = {}
+    alerts: list[str] = []
+    for t in gpu_candidates:
+        tid = str(t.get("id") or "")
+        node = str(t.get("node") or "")
+        run_s = now - float(t["started_at"])
+        if run_s < min_run_s:
+            continue
+        node_info = gm.get(node)
+        if not isinstance(node_info, dict) or not node_info.get("ok"):
+            continue
+        try:
+            req_gpu = int(_opt(t.get("argv") or [], "--gpu") or "0")
+        except ValueError:
+            continue
+        gpus_map = node_info.get("gpus")
+        g = gpus_map.get(req_gpu) if isinstance(gpus_map, dict) else (node_info if req_gpu == 0 else None)
+        if not isinstance(g, dict) or not g.get("telemetry_ok", False):
+            continue
+        util = float(g.get("util", 100.0))
+        used = float(g.get("used", 0.0))
+        if util > max_util:
+            continue
+        old = prev.get(tid) if isinstance(prev.get(tid), dict) else None
+        if old is None or used > float(old.get("used_mib", 0.0)) + vram_growth_mib:
+            # First observation or VRAM still ramping up (e.g. model loading): record baseline without alerting.
+            next_samples[tid] = {"first_at": now, "last_at": now, "used_mib": used, "util": util, "hits": 1}
+            continue
+        first_at = float(old.get("first_at", now))
+        hits = int(old.get("hits", 1)) + 1
+        next_samples[tid] = {"first_at": first_at, "last_at": now, "used_mib": used, "util": util, "hits": hits}
+        if now - first_at >= confirm_gap_s:
+            alerts.append(
+                f"GPUQ_TASK_STALLED_CPU_WAIT {tid} {t.get('lane')}/{t.get('topic')} @{node}:gpu{req_gpu} "
+                f"run={run_s / 60:.0f}m util={util:.0f}% used={used:.0f}MiB idle_span={(now - first_at) / 60:.0f}m "
+                "(请查日志确认是否CPU预处理空转，勿盲杀)"
+            )
+    if next_samples != prev:
+        try:
+            _atomic_write(samples_path, next_samples)
+        except OSError:
+            pass
+    return alerts
+
+
 def status_lines(d: dict | None = None) -> tuple[list[str], list[str]]:
     """Lines and alerts for wait_job_done --full-patrol section [8]."""
     d = d or load()
@@ -1840,6 +1934,9 @@ def status_lines(d: dict | None = None) -> tuple[list[str], list[str]]:
         mw = int(_opt(t["argv"], "--max-wait") or 14400)
         if t["started_at"] and now - t["started_at"] > mw + 3600:
             alerts.append(f"GPUQ_TASK_OVERDUE {t['id']} {t['lane']}/{t['topic']} @{t['node']} {(now - t['started_at']) / 3600:.1f}h")
+    # Non-blocking GPU 0%-util idle detection (reuses local :8765 telemetry; NEVER auto-cancels).
+    # Requires >=10m runtime AND two consecutive patrol observations (>=5m apart) with util<=2% and no VRAM growth.
+    alerts.extend(_check_stalled_cpu_wait(run, now, cfg))
     for t in pend:
         if now - t["created_at"] > 6 * 3600:
             alerts.append(f"GPUQ_TASK_STARVING {t['id']} {t['lane']}/{t['topic']} pref={t['node_pref']} "
