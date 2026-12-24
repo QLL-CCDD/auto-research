@@ -13,6 +13,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 HERE = Path(__file__).resolve().parent
@@ -39,7 +40,8 @@ NODE_PYTHON = {
     "colab": "python3",
 }
 NODE_PYTHONPATH = {
-    "4090-A": "/home/zhaobo/wave_mt50_sota/pydeps",
+    # 4090-A's /home/zhaobo/wave_mt50_sota/pydeps contains cpython-312 numpy/mujoco binaries incompatible with py311;
+    # keep 4090-A on its clean native py311 site-packages (numpy 1.26.0 + torch 2.7.0+cu128).
     "4090-B": "/home/zhaobo/wave_mt50_sota/pydeps",
     "4090-C": "/home/zhaobo/nv3_work/pydeps:/home/zhaobo/flipcup-progress-20261105/pydeps",
     "4090-D": "/home/zhaobo/wave_mt50_sota/pydeps:/home/zhaobo/nv4_pydeps_sg",
@@ -57,8 +59,8 @@ G1_REMOTE_NODES: dict[str, tuple[str, list[str]]] = {
     "colab-t4": ("T4", []),
 }
 G1_REMOTE_ORIGIN = "origin"
-# Personal concurrency quota on shared 8-GPU boden-4090d host is strictly capped at 3 cards.
-BODEN_MAX_CONCURRENT = 3
+# Personal concurrency quota on shared 8-GPU boden-4090d host (aligned with gpu_queue_config.json boden_max=4).
+BODEN_MAX_CONCURRENT = 4
 COLAB_GRABBER_CLI = Path(r"C:\Users\33539\Desktop\auto\colab-grabber\colab_grabber.py")
 SSH_BASE_OPTS = [
     "-o", "BatchMode=yes",
@@ -182,14 +184,237 @@ def _run_preflight_strict(exp_dir: Path, stage: str = "confirm") -> None:
         raise RuntimeError("PREFLIGHT_BLOCKED: " + "; ".join(failures[:3]))
 
 
-def _remote_run(attempt, files, argv, result):
+def _remote_run(attempt, files, argv, result, wall_timeout_s=0, cpu_limit_s=0):
     """Sent to the remote Python, independent of the dispatcher's dependencies."""
     import hashlib
     import json
     import os
     from pathlib import Path
+    import signal
+    import socket
     import subprocess
     import sys
+    import time
+    from urllib.parse import urlsplit
+
+    def _prepare_network_env():
+        env = dict(os.environ)
+        proxy_keys = ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY")
+        cleared = []
+        for key in proxy_keys:
+            val = (env.get(key) or "").strip()
+            if not val:
+                continue
+            try:
+                parsed = urlsplit(val if "://" in val else "http://" + val)
+                host = (parsed.hostname or "").lower()
+                port = parsed.port
+            except ValueError:
+                continue
+            if host in ("127.0.0.1", "localhost", "::1") and port:
+                try:
+                    with socket.create_connection((host, int(port)), timeout=0.5):
+                        pass
+                except OSError:
+                    env.pop(key, None)
+                    cleared.append(f"{key}({host}:{port})")
+        if cleared:
+            print(f"[remote-net] cleared unreachable local proxy: {', '.join(cleared)}", file=sys.stderr, flush=True)
+        is_colab = bool(env.get("COLAB_RELEASE_TAG") or Path("/content").is_dir())
+        has_live_proxy = any((env.get(k) or "").strip() for k in proxy_keys)
+        if not is_colab and not has_live_proxy:
+            env.setdefault("PIP_INDEX_URL", "https://pypi.tuna.tsinghua.edu.cn/simple")
+            env.setdefault("PIP_EXTRA_INDEX_URL", "https://mirrors.aliyun.com/pypi/simple")
+            env.setdefault("PIP_TRUSTED_HOST", "pypi.tuna.tsinghua.edu.cn mirrors.aliyun.com")
+            env.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
+        return env
+
+    def _pgid_alive(pgid):
+        if os.name != "posix" or not pgid:
+            return False
+        try:
+            os.killpg(pgid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+
+    def _pgid_cpu_seconds(pgid, seen_cpu):
+        if os.name != "posix" or not Path("/proc").is_dir():
+            return 0.0
+        clk = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+        live_children_ticks = 0
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                stat_txt = (entry / "stat").read_text(encoding="ascii", errors="ignore")
+                rp = stat_txt.rfind(")")
+                if rp == -1:
+                    continue
+                fields = stat_txt[rp + 2:].split()
+                if len(fields) < 20:
+                    continue
+                if int(fields[2]) != pgid:
+                    continue
+                pid_key = (int(entry.name), int(fields[19]))
+                self_ticks = int(fields[11]) + int(fields[12])
+                if self_ticks > seen_cpu.get(pid_key, 0):
+                    seen_cpu[pid_key] = self_ticks
+                live_children_ticks += self_ticks + int(fields[13]) + int(fields[14])
+            except (OSError, ValueError):
+                continue
+        peak_ticks = max(sum(seen_cpu.values()), live_children_ticks)
+        return peak_ticks / float(clk or 100)
+
+    def _kill_group(proc, pgid):
+        if os.name == "posix" and pgid:
+            try:
+                os.killpg(pgid, signal.SIGTERM)
+            except OSError:
+                pass
+            deadline = time.monotonic() + 3.0
+            while _pgid_alive(pgid) and time.monotonic() < deadline:
+                proc.poll()
+                time.sleep(0.1)
+            if _pgid_alive(pgid):
+                try:
+                    os.killpg(pgid, signal.SIGKILL)
+                except OSError:
+                    pass
+                deadline2 = time.monotonic() + 2.0
+                while _pgid_alive(pgid) and time.monotonic() < deadline2:
+                    proc.poll()
+                    time.sleep(0.1)
+            try:
+                proc.wait(timeout=1.0)
+            except Exception:
+                pass
+            return not _pgid_alive(pgid)
+        try:
+            proc.terminate()
+            proc.wait(timeout=3.0)
+        except Exception:
+            try:
+                proc.kill()
+                proc.wait(timeout=2.0)
+            except Exception:
+                pass
+        return proc.poll() is not None
+
+    def _run_with_limits(cmd, env):
+        w_lim = int(wall_timeout_s or 0)
+        c_lim = int(cpu_limit_s or 0)
+        popen_kw = dict(env=env)
+        if os.name == "posix":
+            popen_kw["start_new_session"] = True
+            if c_lim > 0:
+                def _apply_rlimit():
+                    try:
+                        import resource
+                        resource.setrlimit(resource.RLIMIT_CPU, (c_lim, c_lim + 5))
+                    except Exception as exc:
+                        print(f"[remote-hard-stop] warn: RLIMIT_CPU failed: {exc}", file=sys.stderr, flush=True)
+                popen_kw["preexec_fn"] = _apply_rlimit
+        cancel_sig = [0]
+        def _on_term(signum, _frame):
+            cancel_sig[0] = signum
+        old_handlers = {}
+        for sname in ("SIGTERM", "SIGINT"):
+            sig = getattr(signal, sname, None)
+            if sig is not None:
+                try:
+                    old_handlers[sig] = signal.getsignal(sig)
+                    signal.signal(sig, _on_term)
+                except Exception:
+                    pass
+        proc = subprocess.Popen(cmd, **popen_kw)
+        t0 = time.monotonic()
+        pgid = proc.pid if os.name == "posix" else None
+        seen_cpu = {}
+        rc_final = 1
+        cleanup_confirmed = True
+
+        def _poll_with_rusage():
+            if os.name == "posix" and hasattr(os, "wait4"):
+                try:
+                    wpid, wstatus, ru = os.wait4(proc.pid, os.WNOHANG)
+                except ChildProcessError:
+                    return proc.poll(), 0.0
+                if wpid == 0:
+                    return None, 0.0
+                if os.WIFSIGNALED(wstatus):
+                    rc_val = -os.WTERMSIG(wstatus)
+                elif os.WIFEXITED(wstatus):
+                    rc_val = os.WEXITSTATUS(wstatus)
+                else:
+                    rc_val = 1
+                proc.returncode = rc_val
+                ru_cpu = float(getattr(ru, "ru_utime", 0.0)) + float(getattr(ru, "ru_stime", 0.0))
+                return rc_val, ru_cpu
+            return proc.poll(), 0.0
+
+        try:
+            while True:
+                if cancel_sig[0]:
+                    print(f"[remote-hard-stop] wrapper received signal={cancel_sig[0]}; killing process group", file=sys.stderr, flush=True)
+                    cleaned = _kill_group(proc, pgid)
+                    if not cleaned:
+                        cleanup_confirmed = False
+                        print("[remote-hard-stop] group_cleanup_incomplete after cancel", file=sys.stderr, flush=True)
+                    rc_final = 128 + cancel_sig[0]
+                    break
+                rc_now, ru_cpu = _poll_with_rusage()
+                if rc_now is not None:
+                    if rc_now < 0:
+                        print(f"[remote-hard-stop] child terminated by signal {-rc_now}", file=sys.stderr, flush=True)
+                    # Final CPU check using kernel wait4 rusage + /proc pgid peak before publishing success.
+                    if c_lim > 0:
+                        pg_cpu = _pgid_cpu_seconds(pgid, seen_cpu) if pgid is not None else 0.0
+                        final_cpu = max(ru_cpu, pg_cpu)
+                        if final_cpu >= c_lim:
+                            print(f"[remote-hard-stop] cpu_limit_s={c_lim} exceeded on exit (final_cpu={final_cpu:.2f}s)", file=sys.stderr, flush=True)
+                            rc_now = 137
+                    # Even if main child exited normally or via RLIMIT_CPU, sweep any surviving group members before finalizing.
+                    if pgid and _pgid_alive(pgid):
+                        print("[remote-hard-stop] sweeping lingering child process group after main exit", file=sys.stderr, flush=True)
+                        cleaned = _kill_group(proc, pgid)
+                        if not cleaned:
+                            cleanup_confirmed = False
+                            print("[remote-hard-stop] group_cleanup_incomplete after main exit", file=sys.stderr, flush=True)
+                            rc_final = 137
+                            break
+                    rc_final = rc_now
+                    break
+                if w_lim > 0 and (time.monotonic() - t0) >= w_lim:
+                    print(f"[remote-hard-stop] wall_timeout_s={w_lim} exceeded; killing process group", file=sys.stderr, flush=True)
+                    cleaned = _kill_group(proc, pgid)
+                    if not cleaned:
+                        cleanup_confirmed = False
+                        print("[remote-hard-stop] group_cleanup_incomplete after wall_timeout", file=sys.stderr, flush=True)
+                    rc_final = 124
+                    break
+                if c_lim > 0 and pgid is not None:
+                    used_cpu = _pgid_cpu_seconds(pgid, seen_cpu)
+                    if used_cpu >= c_lim:
+                        print(f"[remote-hard-stop] cpu_limit_s={c_lim} exceeded ({used_cpu:.1f}s); killing process group", file=sys.stderr, flush=True)
+                        cleaned = _kill_group(proc, pgid)
+                        if not cleaned:
+                            cleanup_confirmed = False
+                            print("[remote-hard-stop] group_cleanup_incomplete after cpu_limit", file=sys.stderr, flush=True)
+                        rc_final = 137
+                        break
+                time.sleep(0.5)
+        finally:
+            for sig, prev in old_handlers.items():
+                try:
+                    signal.signal(sig, prev)
+                except Exception:
+                    pass
+        return rc_final, cleanup_confirmed
 
     def sha(path):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -207,12 +432,12 @@ def _remote_run(attempt, files, argv, result):
     if Path(result).exists():
         raise FileExistsError(result)
     Path(result).parent.mkdir(parents=True, exist_ok=True)
-    rc = subprocess.call([sys.executable, "-u", *argv])
-    digest = sha(result) if not rc and Path(result).is_file() else None
+    rc, cleanup_confirmed = _run_with_limits([sys.executable, "-u", *argv], _prepare_network_env())
+    digest = sha(result) if (not rc and cleanup_confirmed and Path(result).is_file()) else None
     tmp = Path(".done.tmp")
-    tmp.write_text(json.dumps([attempt, rc, digest]), encoding="utf-8")
+    tmp.write_text(json.dumps([attempt, rc, digest, bool(cleanup_confirmed)]), encoding="utf-8")
     tmp.replace(".done")
-    sys.exit(rc or (0 if digest else 1))
+    sys.exit(rc or (0 if (digest and cleanup_confirmed) else 1))
 
 
 def _reserve(args, state, pending, log):
@@ -261,37 +486,393 @@ def _l40s_effective_resource(args) -> str:
     return resource
 
 
-def _launch(args, state, pending, uploads, command):
+SSH_BLOB_CACHE_DIR = "/tmp/auto_research/.blob_cache"
+L40S_BLOB_CACHE_DIR = "/workspace/auto_queue/.blob_cache"
+SSH_LARGE_FILE_BYTES = 1024 * 1024  # >= 1 MiB uses Hugging Face public transfer hub + remote content-addressed cache
+HF_TRANSFER_REPO = (os.environ.get("AUTO_RESEARCH_HF_TRANSFER_REPO") or "Lei9999/large-file-transfer").strip()
+HF_TRANSFER_REPO_TYPE = "dataset"
+
+
+def _hf_transfer_enabled() -> bool:
+    return (os.environ.get("AUTO_RESEARCH_DISABLE_HF_TRANSFER") or "").strip().lower() not in ("1", "true", "yes")
+
+
+def _ssh_transfer_timeout(num_bytes: int) -> int:
+    """Scale SSH/SCP transfer timeout by payload size (min 180s, ~150 KB/s conservative floor, max 1800s)."""
+    return max(180, min(1800, int(num_bytes / (150 * 1024)) + 150))
+
+
+def _ensure_hf_large_blobs(large_files: list[Path], expected_hashes: dict[str, str]) -> list[tuple[str, str, str]]:
+    """Ensure every >=1 MiB file exists in public HF dataset repo under blobs/<sha256>/<filename>.
+
+    Content-addressed: each unique binary is uploaded once globally and pulled directly by all remote GPU nodes.
+    """
+    import httpx
+    import huggingface_hub
+    from huggingface_hub.utils import set_client_factory
+
+    set_client_factory(lambda: httpx.Client(timeout=httpx.Timeout(300.0, connect=30.0), follow_redirects=True))
+    api = huggingface_hub.HfApi()
+    ensured: list[tuple[str, str, str]] = []
+    seen_rel: set[str] = set()
+    for src in large_files:
+        sha = expected_hashes[src.name].lower()
+        rel_path = f"blobs/{sha}/{src.name}"
+        ensured.append((src.name, sha, rel_path))
+        if rel_path in seen_rel:
+            continue
+        seen_rel.add(rel_path)
+        exists = False
+        for try_i in range(1, 4):
+            try:
+                exists = bool(api.file_exists(repo_id=HF_TRANSFER_REPO, filename=rel_path, repo_type=HF_TRANSFER_REPO_TYPE))
+                break
+            except Exception as exc:
+                if try_i == 3:
+                    raise RuntimeError(f"HF_LARGE_TRANSFER_CHECK_FAILED ({HF_TRANSFER_REPO}/{rel_path}): {type(exc).__name__}: {exc}") from exc
+                time.sleep(2.0 * try_i)
+        if exists:
+            continue
+        last_exc: Exception | None = None
+        for try_i in range(1, 4):
+            try:
+                api.upload_file(
+                    path_or_fileobj=str(src),
+                    path_in_repo=rel_path,
+                    repo_id=HF_TRANSFER_REPO,
+                    repo_type=HF_TRANSFER_REPO_TYPE,
+                    commit_message=f"blob: {src.name} ({sha[:12]})",
+                )
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+                if try_i < 3:
+                    time.sleep(3.0 * try_i)
+        if last_exc is not None:
+            raise RuntimeError(
+                f"HF_LARGE_TRANSFER_UPLOAD_FAILED ({src.name}, {src.stat().st_size}B -> {HF_TRANSFER_REPO}/{rel_path}): "
+                f"{type(last_exc).__name__}: {last_exc}"
+            ) from last_exc
+    return ensured
+
+
+def _build_remote_hf_fetch_script(
+    repo_id: str,
+    items: list[tuple[str, str, str]],
+    cache_dir: str,
+    rdir: str,
+    *,
+    prefer_mirror: bool = True,
+) -> str:
+    """Self-contained zero-dependency remote Python script to pull content-addressed blobs from public HF hub."""
+    bases = (
+        ["https://hf-mirror.com", "https://huggingface.co"]
+        if prefer_mirror
+        else ["https://huggingface.co", "https://hf-mirror.com"]
+    )
+    return "\n".join([
+        "import hashlib, os, pathlib, shutil, socket, subprocess, sys, time, urllib.parse, urllib.request, uuid",
+        "from urllib.parse import urlsplit",
+        f"REPO = {repo_id!r}",
+        f"ITEMS = {items!r}",
+        f"CACHE = pathlib.Path({cache_dir!r})",
+        f"RDIR = pathlib.Path({rdir!r})",
+        f"BASES = {bases!r}",
+        "CACHE.mkdir(parents=True, exist_ok=True)",
+        "RDIR.mkdir(parents=True, exist_ok=True)",
+        "for _k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY'):",
+        "    _v = (os.environ.get(_k) or '').strip()",
+        "    if not _v: continue",
+        "    try:",
+        "        _u = urlsplit(_v if '://' in _v else 'http://' + _v)",
+        "        _h, _p = (_u.hostname or '').lower(), _u.port",
+        "    except ValueError:",
+        "        continue",
+        "    if _h in ('127.0.0.1','localhost','::1') and _p:",
+        "        try:",
+        "            with socket.create_connection((_h, int(_p)), timeout=0.5): pass",
+        "        except OSError:",
+        "            os.environ.pop(_k, None)",
+        "def _sha256_file(p):",
+        "    h = hashlib.sha256()",
+        "    with open(p, 'rb') as f:",
+        "        while True:",
+        "            b = f.read(1024 * 1024)",
+        "            if not b: break",
+        "            h.update(b)",
+        "    return h.hexdigest()",
+        "def _stage(blob, dst):",
+        "    if dst.exists() or dst.is_symlink(): dst.unlink()",
+        "    try: os.link(blob, dst)",
+        "    except OSError: shutil.copy2(blob, dst)",
+        "curl_bin = shutil.which('curl')",
+        "for name, exp_sha, rel_path in ITEMS:",
+        "    blob = CACHE / exp_sha",
+        "    dst = RDIR / name",
+        "    if blob.is_file() and _sha256_file(blob) == exp_sha:",
+        "        _stage(blob, dst)",
+        "        continue",
+        "    ok = False",
+        "    last_err = ''",
+        "    qrel = urllib.parse.quote(rel_path, safe='/')",
+        "    for attempt_idx in range(1, 4):",
+        "        for base in BASES:",
+        "            url = f'{base}/datasets/{REPO}/resolve/main/{qrel}'",
+        "            part = CACHE / f'{exp_sha}.{os.getpid()}.{uuid.uuid4().hex[:8]}.part'",
+        "            try:",
+        "                if curl_bin:",
+        "                    r = subprocess.run([curl_bin, '-fsSL', '--retry', '2', '--connect-timeout', '20', '--max-time', '600', '-o', str(part), url], capture_output=True, text=True)",
+        "                    if r.returncode != 0:",
+        "                        raise RuntimeError((r.stderr or r.stdout or f'curl rc={r.returncode}').strip()[:160])",
+        "                else:",
+        "                    req = urllib.request.Request(url, headers={'User-Agent': 'auto-research-hf-pull/1.0'})",
+        "                    with urllib.request.urlopen(req, timeout=60) as resp, open(part, 'wb') as out:",
+        "                        shutil.copyfileobj(resp, out, length=1024 * 1024)",
+        "                got = _sha256_file(part)",
+        "                if got != exp_sha:",
+        "                    raise RuntimeError(f'sha mismatch got={got[:12]} exp={exp_sha[:12]}')",
+        "                os.replace(part, blob)",
+        "                _stage(blob, dst)",
+        "                ok = True",
+        "                break",
+        "            except Exception as exc:",
+        "                last_err = f'{base}: {type(exc).__name__}: {exc}'",
+        "                try: part.unlink(missing_ok=True)",
+        "                except OSError: pass",
+        "        if ok: break",
+        "        time.sleep(2.0 * attempt_idx)",
+        "    if not ok:",
+        "        raise RuntimeError(f'HF_REMOTE_PULL_FAILED {name}: {last_err[:220]}')",
+        "print('HF_PULL_OK', len(ITEMS))",
+    ])
+
+
+def _upload_ssh_assets(ssh: list[str], node: str, rdir: str, uploads: list[Path], expected_hashes: dict[str, str]) -> None:
+    """Pre-reservation resilient SSH asset staging: HF public transfer hub for >=1 MiB blobs, single-RTT tar for small files, and full SHA-256 verification."""
+    import io
+    import tarfile
+
+    no_win = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.run(
+        [*ssh, f"mkdir -p {shlex.quote(rdir)} {shlex.quote(SSH_BLOB_CACHE_DIR)}"],
+        creationflags=no_win, check=True, timeout=25,
+    )
+    large: list[Path] = []
+    small: list[Path] = []
+    for src in uploads:
+        if src.stat().st_size >= SSH_LARGE_FILE_BYTES:
+            large.append(src)
+        else:
+            small.append(src)
+
+    # 1) Large assets (>=1 MiB): check remote content-addressed blob cache first; on miss, sync via public HF hub & pull from hf-mirror/huggingface.
+    cached_ok: set[str] = set()
+    if large:
+        cache_paths = [f"{SSH_BLOB_CACHE_DIR}/{expected_hashes[s.name]}" for s in large]
+        probe_cmd = "for p in " + " ".join(shlex.quote(p) for p in cache_paths) + "; do [ -f \"$p\" ] && sha256sum \"$p\" || true; done"
+        pr = subprocess.run(
+            [*ssh, probe_cmd], creationflags=no_win, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45
+        )
+        if pr.returncode == 0:
+            for line in pr.stdout.splitlines():
+                parts = line.strip().split(None, 1)
+                if len(parts) == 2:
+                    got_sha, got_path = parts[0].lower(), parts[1].strip()
+                    if got_path.endswith("/" + got_sha):
+                        cached_ok.add(got_sha)
+
+        link_cmds: list[str] = []
+        missing_large: list[Path] = []
+        for src in large:
+            sha = expected_hashes[src.name]
+            blob = f"{SSH_BLOB_CACHE_DIR}/{sha}"
+            dst = f"{rdir}/{src.name}"
+            if sha in cached_ok:
+                link_cmds.append(f"(ln -f {shlex.quote(blob)} {shlex.quote(dst)} 2>/dev/null || cp -f {shlex.quote(blob)} {shlex.quote(dst)})")
+            else:
+                missing_large.append(src)
+        if link_cmds:
+            subprocess.run([*ssh, " && ".join(link_cmds)], creationflags=no_win, check=True, timeout=30)
+
+        if missing_large:
+            if _hf_transfer_enabled():
+                items = _ensure_hf_large_blobs(missing_large, expected_hashes)
+                py_fetch = _build_remote_hf_fetch_script(
+                    HF_TRANSFER_REPO, items, SSH_BLOB_CACHE_DIR, rdir, prefer_mirror=True
+                )
+                total_bytes = sum(s.stat().st_size for s in missing_large)
+                pull_timeout = max(300, min(1800, int(total_bytes / (250 * 1024)) + 240))
+                r_pull = subprocess.run(
+                    [*ssh, f"python3 -u -c {shlex.quote(py_fetch)}"],
+                    creationflags=no_win, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    timeout=pull_timeout,
+                )
+                if r_pull.returncode != 0 or "HF_PULL_OK" not in (r_pull.stdout or ""):
+                    err_detail = (r_pull.stderr or r_pull.stdout or f"rc={r_pull.returncode}").strip()[-260:]
+                    raise RuntimeError(f"pre-launch HF pull failed on {node}: {err_detail}")
+            else:
+                for src in missing_large:
+                    sha = expected_hashes[src.name]
+                    blob = f"{SSH_BLOB_CACHE_DIR}/{sha}"
+                    dst = f"{rdir}/{src.name}"
+                    part = f"{blob}.{os.getpid()}.{uuid.uuid4().hex[:8]}.part"
+                    t_out = _ssh_transfer_timeout(src.stat().st_size)
+                    last_exc: Exception | None = None
+                    for attempt_idx in range(1, 4):
+                        try:
+                            subprocess.run(
+                                ["scp", *SSH_BASE_OPTS, str(src), f"{node}:{part}"],
+                                creationflags=no_win, check=True, timeout=t_out,
+                            )
+                            promote_cmd = (
+                                f"got=$(sha256sum {shlex.quote(part)} | awk '{{print $1}}'); "
+                                f"if [ \"$got\" = {shlex.quote(sha)} ]; then "
+                                f"mv -f {shlex.quote(part)} {shlex.quote(blob)} && "
+                                f"(ln -f {shlex.quote(blob)} {shlex.quote(dst)} 2>/dev/null || cp -f {shlex.quote(blob)} {shlex.quote(dst)}); "
+                                f"else rm -f {shlex.quote(part)}; echo HASH_MISMATCH; exit 1; fi"
+                            )
+                            subprocess.run([*ssh, promote_cmd], creationflags=no_win, check=True, timeout=45)
+                            last_exc = None
+                            break
+                        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+                            last_exc = exc
+                            subprocess.run([*ssh, f"rm -f {shlex.quote(part)}"], creationflags=no_win, timeout=20, check=False)
+                            if attempt_idx < 3:
+                                time.sleep(3.0 * attempt_idx)
+                    if last_exc is not None:
+                        raise RuntimeError(f"pre-launch SSH upload failed for {src.name} ({src.stat().st_size}B) after 3 attempts: {type(last_exc).__name__}") from last_exc
+
+    # 2) Small assets (<1 MiB): single-RTT tar.gz stream over ssh first, fallback to batched scp on failure.
+    if small:
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+            for src in small:
+                tf.add(src, arcname=src.name)
+        tar_bytes = buf.getvalue()
+        small_bytes = sum(s.stat().st_size for s in small)
+        t_out = _ssh_transfer_timeout(small_bytes)
+        streamed = False
+        try:
+            r_tar = subprocess.run(
+                ["ssh", *SSH_BASE_OPTS, node, f"tar -xzf - -C {shlex.quote(rdir)}"],
+                input=tar_bytes, creationflags=no_win, capture_output=True, timeout=min(120, t_out),
+            )
+            streamed = (r_tar.returncode == 0)
+        except subprocess.TimeoutExpired:
+            streamed = False
+        if not streamed:
+            last_exc = None
+            for attempt_idx in range(1, 4):
+                try:
+                    subprocess.run(
+                        ["scp", *SSH_BASE_OPTS, *map(str, small), f"{node}:{rdir}/"],
+                        creationflags=no_win, check=True, timeout=t_out,
+                    )
+                    last_exc = None
+                    break
+                except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+                    last_exc = exc
+                    if attempt_idx < 3:
+                        time.sleep(2.0 * attempt_idx)
+            if last_exc is not None:
+                raise RuntimeError(f"pre-launch SSH small-asset upload failed after 3 attempts: {type(last_exc).__name__}") from last_exc
+
+    # 3) Final remote SHA-256 verification of EVERY staged file before _reserve() allocates GPU accounting.
+    verify_paths = " ".join(shlex.quote(f"{rdir}/{s.name}") for s in uploads)
+    vr = subprocess.run(
+        [*ssh, f"sha256sum {verify_paths}"],
+        creationflags=no_win, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+    )
+    if vr.returncode != 0:
+        raise RuntimeError(f"pre-launch remote checksum check failed on {node}: {vr.stderr.strip()[:160]}")
+    remote_hashes: dict[str, str] = {}
+    for line in vr.stdout.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2:
+            remote_hashes[Path(parts[1].strip()).name] = parts[0].lower()
+    mismatched = [name for name, exp in expected_hashes.items() if remote_hashes.get(name) != exp.lower()]
+    if mismatched:
+        raise RuntimeError(f"pre-launch remote upload checksum mismatch on {node}: {', '.join(mismatched[:5])}")
+
+
+def _launch(args, state, pending, uploads, command, expected_hashes=None):
     """Reserve just before the first operation that might start remote work."""
     import wait_job_done as watcher
 
     node, rdir = state["node"], state["rdir"]
     rlog = f"{rdir}/run.log"
+    if expected_hashes is None:
+        expected_hashes = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
     if node == "colab":
         import colab_sync as sync
-        for src in uploads:
-            if sync.cmd_upload(argparse.Namespace(local_path=src, remote_path=f"{rdir}/{src.name}")):
+        large_cb = [s for s in uploads if s.stat().st_size >= SSH_LARGE_FILE_BYTES] if _hf_transfer_enabled() else []
+        small_cb = [s for s in uploads if s not in large_cb]
+        if large_cb:
+            items = _ensure_hf_large_blobs(large_cb, expected_hashes)
+            py_fetch = _build_remote_hf_fetch_script(
+                HF_TRANSFER_REPO, items, SSH_BLOB_CACHE_DIR, rdir, prefer_mirror=False
+            )
+            out_cb = sync.run_cell0(py_fetch, timeout_s=600)
+            if "HF_PULL_OK" not in (out_cb or ""):
+                raise RuntimeError(f"colab HF large-file pull failed: {(out_cb or '')[-200:]}")
+        for src in small_cb:
+            ok_up = False
+            for attempt_idx in range(1, 3):
+                if sync.cmd_upload(argparse.Namespace(local_path=src, remote_path=f"{rdir}/{src.name}")) == 0:
+                    ok_up = True
+                    break
+                if attempt_idx < 2:
+                    time.sleep(2.0)
+            if not ok_up:
                 raise RuntimeError(f"upload failed: {src.name}")
     elif node == "l40s-1":
         import l40s_exec as queue
-        for src in uploads:
-            queue.upload_file(src, f"{rdir}/{src.name}")
+        large_l40 = [s for s in uploads if s.stat().st_size >= SSH_LARGE_FILE_BYTES] if _hf_transfer_enabled() else []
+        small_l40 = [s for s in uploads if s not in large_l40]
+        if large_l40:
+            items = _ensure_hf_large_blobs(large_l40, expected_hashes)
+            py_fetch = _build_remote_hf_fetch_script(
+                HF_TRANSFER_REPO, items, L40S_BLOB_CACHE_DIR, rdir, prefer_mirror=True
+            )
+            out_l40 = queue.run_remote(f"python3 -u -c {shlex.quote(py_fetch)}", timeout=900)
+            if "HF_PULL_OK" not in (out_l40 or ""):
+                raise RuntimeError(f"l40s HF large-file pull failed: {(out_l40 or '')[-200:]}")
+        for src in small_l40:
+            last_exc = None
+            for attempt_idx in range(1, 3):
+                try:
+                    queue.upload_file(src, f"{rdir}/{src.name}")
+                    last_exc = None
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    if attempt_idx < 2:
+                        time.sleep(2.0)
+            if last_exc is not None:
+                raise RuntimeError(f"l40s upload failed for {src.name}: {type(last_exc).__name__}") from last_exc
         slot = watcher.alloc_l40s_slot(args.task + "_" + state["attempt"][:12])
         job = state["job"] = slot["job_id"]
         rlog = f"/workspace/auto_queue/logs/{job}.log"
         # gpu_queue_runner.py refuses `add` outside explore mode; the login shell on l40s does not inherit ours.
         resource = _l40s_effective_resource(args)
         state["l40s_resource"] = resource
-        add = shlex.join(["env", "AUTO_RESEARCH_MODE=explore", NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
-                          "--work_dir", "/workspace/auto_queue", "add", "--id", job,
-                          "--name", args.task, "--cmd", command, "--cwd", rdir,
-                          "--priority", str(slot["priority"]), "--resource", resource])
+        remote_timeout_s = args.remote_timeout if args.remote_timeout > 0 else args.max_wait
+        state["remote_timeout_s"] = remote_timeout_s
+        # Give outer L40S queue runner +30s grace so inner _remote_run watchdog always cleans PGID and writes .done first.
+        outer_timeout_s = remote_timeout_s + 30
+        add_argv = ["env", "AUTO_RESEARCH_MODE=explore", NODE_PYTHON[node], "/workspace/auto_queue/gpu_queue_runner.py",
+                    "--work_dir", "/workspace/auto_queue", "add", "--id", job,
+                    "--name", args.task, "--cmd", command, "--cwd", rdir,
+                    "--priority", str(slot["priority"]), "--resource", resource,
+                    "--timeout-s", str(outer_timeout_s)]
+        if args.remote_cpu_limit > 0:
+            state["remote_cpu_limit_s"] = args.remote_cpu_limit
+            add_argv.extend(["--max-cpu-s", str(args.remote_cpu_limit + 30)])
+        add = shlex.join(add_argv)
     else:
         ssh = ["ssh", "-n", *SSH_BASE_OPTS, node]
-        subprocess.run([*ssh, f"mkdir -p {rdir}"], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, timeout=20)
-        subprocess.run(["scp", *SSH_BASE_OPTS, *map(str, uploads), f"{node}:{rdir}/"],
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                       check=True, timeout=120)
+        _upload_ssh_assets(ssh, node, rdir, uploads, expected_hashes)
 
     _reserve(args, state, pending, rlog)
     # A lost response can follow a successful launch. Keep the same marker and never launch twice.
@@ -365,8 +946,10 @@ def _harvest(args, state, pending, rjson, local):
             l40s_terminal_failed = False
             if node == "colab":
                 log = local.with_name(f"{local.name}.{attempt}.log")
+                # Keep colab_active_job marker asserted until final large JSON pull + SHA-256 verification finish below.
                 rc = watcher.wait_colab_job(pid, marker, rlog, str(receipt), str(log),
-                                           interval, 180, args.max_wait, log_tail_bytes=8192)
+                                           interval, 180, args.max_wait, log_tail_bytes=8192,
+                                           keep_active_on_finish=True)
             elif node == "l40s-1":
                 rc = watcher.wait_l40s_job(job, max(30, interval), args.max_wait)
                 if rc == 4:
@@ -400,9 +983,19 @@ def _harvest(args, state, pending, rjson, local):
                             f"(job={job}, log=/workspace/auto_queue/logs/{job}.log)"
                         )
                     raise
-            identity, exit_code, digest = json.loads(receipt.read_text(encoding="utf-8"))
+            receipt_vals = json.loads(receipt.read_text(encoding="utf-8"))
+            if not isinstance(receipt_vals, list) or len(receipt_vals) not in (3, 4):
+                raise RuntimeError("wrong completion receipt")
+            identity, exit_code, digest = receipt_vals[0], receipt_vals[1], receipt_vals[2]
+            cleanup_confirmed = True if len(receipt_vals) == 3 else bool(receipt_vals[3])
             if identity != attempt or type(exit_code) is not int:
                 raise RuntimeError("wrong completion receipt")
+            if not cleanup_confirmed:
+                # Never release GPU registration or unlink .pending when process-group cleanup was unconfirmed (P0-1a).
+                raise RuntimeError(
+                    f"REMOTE_GROUP_CLEANUP_INCOMPLETE (exit={exit_code}): process group cleanup unconfirmed; "
+                    "reservation retained for reconciliation"
+                )
             if exit_code != 0 or not digest:
                 terminal = True
                 raise RuntimeError(f"missing/failed completion receipt (exit={exit_code})")
@@ -426,6 +1019,8 @@ def _harvest(args, state, pending, rjson, local):
                   f"sha256={digest} bytes={len(raw)} local_json={local}")
             return 0
         finally:
+            if node == "colab":
+                watcher._clear_colab_active_marker("harvested" if status == "completed" else status)
             if terminal:
                 _finish_registration(state, status, f"attempt={attempt} wait_rc={rc}")
                 pending.unlink()
@@ -438,32 +1033,147 @@ def _invalid_number(value):
     raise ValueError(f"invalid JSON number {value}")
 
 
-def _build_g1_run_cmd(script_rel: str, script_args: list[str], out_rel: str) -> str:
-    py_body = (
-        "import os, pathlib, subprocess, sys; "
-        f"out = str(pathlib.Path(os.environ['OUT_DIR']) / {out_rel!r}); "
-        "pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True); "
-        f"argv = [{script_rel!r}, *{script_args!r}]; "
-        "argv = [a.replace('{out}', out) for a in argv]; "
-        "sep = os.pathsep; "
-        "pp = f'.{sep}experiments/common' + (sep + os.environ['PYTHONPATH'] if os.environ.get('PYTHONPATH') else ''); "
-        "env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONPATH=pp); "
-        "sys.exit(subprocess.call([sys.executable, '-u', *argv], env=env))"
-    )
+def _build_g1_run_cmd(script_rel: str, script_args: list[str], out_rel: str,
+                      wall_timeout_s: int = 0, cpu_limit_s: int = 0) -> str:
+    py_body = "\n".join([
+        "import os, pathlib, signal, socket, subprocess, sys, time",
+        "from urllib.parse import urlsplit",
+        f"out = str(pathlib.Path(os.environ['OUT_DIR']) / {out_rel!r})",
+        "pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)",
+        f"argv = [{script_rel!r}, *{script_args!r}]",
+        "argv = [a.replace('{out}', out) for a in argv]",
+        "sep = os.pathsep",
+        "pp = f'.{sep}experiments/common' + (sep + os.environ['PYTHONPATH'] if os.environ.get('PYTHONPATH') else '')",
+        "env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONPATH=pp)",
+        "for _k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY'):",
+        "    _v = (env.get(_k) or '').strip()",
+        "    if not _v: continue",
+        "    try:",
+        "        _u = urlsplit(_v if '://' in _v else 'http://' + _v)",
+        "        _h, _p = (_u.hostname or '').lower(), _u.port",
+        "    except ValueError:",
+        "        continue",
+        "    if _h in ('127.0.0.1','localhost','::1') and _p:",
+        "        try:",
+        "            with socket.create_connection((_h, int(_p)), timeout=0.5): pass",
+        "        except OSError:",
+        "            env.pop(_k, None)",
+        "if not (env.get('COLAB_RELEASE_TAG') or pathlib.Path('/content').is_dir()) and not any((env.get(_k) or '').strip() for _k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY')):",
+        "    env.setdefault('PIP_INDEX_URL', 'https://pypi.tuna.tsinghua.edu.cn/simple')",
+        "    env.setdefault('PIP_EXTRA_INDEX_URL', 'https://mirrors.aliyun.com/pypi/simple')",
+        "    env.setdefault('PIP_TRUSTED_HOST', 'pypi.tuna.tsinghua.edu.cn mirrors.aliyun.com')",
+        "    env.setdefault('HF_ENDPOINT', 'https://hf-mirror.com')",
+        f"_wlim, _clim = {int(wall_timeout_s or 0)}, {int(cpu_limit_s or 0)}",
+        "_kw = dict(env=env)",
+        "if os.name == 'posix':",
+        "    _kw['start_new_session'] = True",
+        "    if _clim > 0:",
+        "        def _rl():",
+        "            try:",
+        "                import resource; resource.setrlimit(resource.RLIMIT_CPU, (_clim, _clim + 5))",
+        "            except Exception as _e: print(f'[remote-hard-stop] warn: RLIMIT_CPU failed: {_e}', file=sys.stderr, flush=True)",
+        "        _kw['preexec_fn'] = _rl",
+        "_csig = [0]",
+        "def _on_sig(sn, _fr): _csig[0] = sn",
+        "for _sn in ('SIGTERM','SIGINT'):",
+        "    _sg = getattr(signal, _sn, None)",
+        "    if _sg is not None:",
+        "        try: signal.signal(_sg, _on_sig)",
+        "        except Exception: pass",
+        "_p = subprocess.Popen([sys.executable, '-u', *argv], **_kw)",
+        "_t0, _pg, _seen = time.monotonic(), (_p.pid if os.name == 'posix' else None), {}",
+        "def _alive():",
+        "    if os.name != 'posix' or not _pg: return False",
+        "    try: os.killpg(_pg, 0); return True",
+        "    except ProcessLookupError: return False",
+        "    except PermissionError: return True",
+        "    except OSError: return False",
+        "def _kg():",
+        "    if os.name == 'posix' and _pg:",
+        "        try: os.killpg(_pg, signal.SIGTERM)",
+        "        except OSError: pass",
+        "        _dl = time.monotonic() + 3.0",
+        "        while _alive() and time.monotonic() < _dl: _p.poll(); time.sleep(0.1)",
+        "        if _alive():",
+        "            try: os.killpg(_pg, signal.SIGKILL)",
+        "            except OSError: pass",
+        "            _dl2 = time.monotonic() + 2.0",
+        "            while _alive() and time.monotonic() < _dl2: _p.poll(); time.sleep(0.1)",
+        "        try: _p.wait(timeout=1.0)",
+        "        except Exception: pass",
+        "        return not _alive()",
+        "    try: _p.terminate(); _p.wait(timeout=3.0)",
+        "    except Exception:",
+        "        try: _p.kill(); _p.wait(timeout=2.0)",
+        "        except Exception: pass",
+        "    return _p.poll() is not None",
+        "def _pcpu():",
+        "    if os.name != 'posix' or not pathlib.Path('/proc').is_dir(): return 0.0",
+        "    _clk = os.sysconf('SC_CLK_TCK') if hasattr(os, 'sysconf') else 100",
+        "    _lc = 0",
+        "    for _e in pathlib.Path('/proc').iterdir():",
+        "        if not _e.name.isdigit(): continue",
+        "        try:",
+        "            _s = (_e / 'stat').read_text(encoding='ascii', errors='ignore'); _r = _s.rfind(')')",
+        "            if _r == -1: continue",
+        "            _f = _s[_r+2:].split()",
+        "            if len(_f) >= 20 and int(_f[2]) == _pg:",
+        "                _k = (int(_e.name), int(_f[19])); _st = int(_f[11]) + int(_f[12])",
+        "                if _st > _seen.get(_k, 0): _seen[_k] = _st",
+        "                _lc += _st + int(_f[13]) + int(_f[14])",
+        "        except (OSError, ValueError): continue",
+        "    return max(sum(_seen.values()), _lc) / float(_clk or 100)",
+        "def _poll4():",
+        "    if os.name == 'posix' and hasattr(os, 'wait4'):",
+        "        try: _wp, _ws, _ru = os.wait4(_p.pid, os.WNOHANG)",
+        "        except ChildProcessError: return _p.poll(), 0.0",
+        "        if _wp == 0: return None, 0.0",
+        "        _rc = (-os.WTERMSIG(_ws) if os.WIFSIGNALED(_ws) else (os.WEXITSTATUS(_ws) if os.WIFEXITED(_ws) else 1))",
+        "        _p.returncode = _rc",
+        "        return _rc, float(getattr(_ru, 'ru_utime', 0.0)) + float(getattr(_ru, 'ru_stime', 0.0))",
+        "    return _p.poll(), 0.0",
+        "while True:",
+        "    if _csig[0]:",
+        "        print(f'[remote-hard-stop] wrapper signal={_csig[0]}; killing process group', file=sys.stderr, flush=True)",
+        "        if not _kg(): print('[remote-hard-stop] group_cleanup_incomplete', file=sys.stderr, flush=True); sys.exit(142)",
+        "        sys.exit(128 + _csig[0])",
+        "    _rc, _ru_cpu = _poll4()",
+        "    if _rc is not None:",
+        "        if _rc < 0: print(f'[remote-hard-stop] child terminated by signal {-_rc}', file=sys.stderr, flush=True)",
+        "        if _clim > 0:",
+        "            _fcpu = max(_ru_cpu, _pcpu() if _pg is not None else 0.0)",
+        "            if _fcpu >= _clim: print(f'[remote-hard-stop] cpu_limit_s={_clim} exceeded on exit (final_cpu={_fcpu:.2f}s)', file=sys.stderr, flush=True); _rc = 137",
+        "        if _alive():",
+        "            print('[remote-hard-stop] sweeping lingering child process group', file=sys.stderr, flush=True)",
+        "            if not _kg(): print('[remote-hard-stop] group_cleanup_incomplete', file=sys.stderr, flush=True); sys.exit(142)",
+        "        sys.exit(_rc)",
+        "    if _wlim > 0 and (time.monotonic() - _t0) >= _wlim:",
+        "        print(f'[remote-hard-stop] wall_timeout_s={_wlim} exceeded; killing process group', file=sys.stderr, flush=True)",
+        "        if not _kg(): print('[remote-hard-stop] group_cleanup_incomplete', file=sys.stderr, flush=True); sys.exit(142)",
+        "        sys.exit(124)",
+        "    if _clim > 0 and _pg is not None and _pcpu() >= _clim:",
+        "        print(f'[remote-hard-stop] cpu_limit_s={_clim} exceeded; killing process group', file=sys.stderr, flush=True)",
+        "        if not _kg(): print('[remote-hard-stop] group_cleanup_incomplete', file=sys.stderr, flush=True); sys.exit(142)",
+        "        sys.exit(137)",
+        "    time.sleep(0.5)",
+    ])
     return f"python3 -u -c {shlex.quote(py_body)}"
 
 
 def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: list[Path],
                    explicit_extra: list[Path], script_args: list[str], out_rel: str, local: Path, pending: Path,
-                   state: dict | None, attempt: str, request: str) -> int:
+                   state: dict | None, attempt: str, request: str, legacy_request: str = "") -> int:
     import colab_remote as g1
 
     gpu_tier, fallbacks = G1_REMOTE_NODES[node]
     remote_env = (getattr(args, "remote_env", "") or "").strip() or ("sim311" if gpu_tier == "boden-4090d" else "")
     exp_rel = exp_dir.relative_to(REPO_ROOT).as_posix()
     script_rel = script_path.relative_to(REPO_ROOT).as_posix()
-    run_cmd = _build_g1_run_cmd(script_rel, script_args, out_rel)
-    timeout_min = max(5, (int(args.max_wait) + 59) // 60)
+    remote_timeout_s = args.remote_timeout if args.remote_timeout > 0 else args.max_wait
+    remote_cpu_limit_s = args.remote_cpu_limit if args.remote_cpu_limit > 0 else 0
+    run_cmd = _build_g1_run_cmd(script_rel, script_args, out_rel,
+                                wall_timeout_s=remote_timeout_s, cpu_limit_s=remote_cpu_limit_s)
+    timeout_min = max(5, (int(remote_timeout_s) + 59) // 60)
 
     if args.dry_run:
         files = {src.name: hashlib.sha256(src.read_bytes()).hexdigest() for src in uploads}
@@ -471,6 +1181,9 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             preflight="PASS_STRICT", stage=args.stage, node=node, task=args.task,
             gpu=gpu_tier, gpu_fallback=fallbacks, env=remote_env, remote_cmd=run_cmd,
             remote_dir=f"colab_bridge/{args.task}", remote_json=out_rel,
+            remote_timeout_s=remote_timeout_s,
+            remote_cpu_limit_s=remote_cpu_limit_s if remote_cpu_limit_s > 0 else None,
+            remote_hard_stop=True,
             local_json=str(local), uploads=list(files), require_key=args.require_key,
         )))
         return 0
@@ -507,9 +1220,13 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         return bool(changed)
 
     if state is not None:
-        if (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
+        is_legacy = "request_schema_version" not in state
+        req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and legacy_request and state["request"] == legacy_request)
+        if not req_ok or (state["task"], state["node"], state["rdir"]) != (args.task, node, rdir):
             print(f"destination reserved by another request: {pending}", file=sys.stderr)
             return 2
+        if is_legacy:
+            print(f"REMOTE_JOB_LEGACY_RESUME node={node} attempt={attempt} job_id={job_id}")
         if inputs_changed():
             return 2
         print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt} job_id={job_id}")
@@ -533,7 +1250,8 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             content_bytes=job_bytes,
             message=f"chore(colab-job): dispatch {job_id}",
         )
-        state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir, request=request, pid=None, job=job_id,
+        state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir, request=request, request_schema_version=2,
+                     pid=None, job=job_id,
                      source_sha=source_sha, env=remote_env, setup=setup_cmd, script=script_rel, share_ok=share_ok)
         _reserve(args, state, pending, f"colab-results/{job_id}")
         g1._git(REPO_ROOT, ["push", G1_REMOTE_ORIGIN, f"{commit_sha}:refs/heads/colab-jobs/{job_id}"], remote_op=True)
@@ -561,9 +1279,16 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
             info = g1.collect_job(REPO_ROOT, G1_REMOTE_ORIGIN, job_id, dest_overrides={out_rel: local},
                                   expected_source_sha=state.get("source_sha", ""))
         except (ValueError, RuntimeError, FileNotFoundError) as exc:
-            # Result branch landed on remote, so terminal outcome is known unless fetch itself failed
+            # Result branch landed on remote, so terminal outcome is known unless fetch failed OR cleanup was unconfirmed (rc=142).
             msg = str(exc)
-            if "not found on remote" not in msg and "git fetch" not in msg:
+            cleanup_unconfirmed = (
+                "group_cleanup_incomplete" in msg
+                or "exit_code=142" in msg
+                or "rc=142" in msg
+                or "code 142" in msg
+                or "exit 142" in msg
+            )
+            if not cleanup_unconfirmed and "not found on remote" not in msg and "git fetch" not in msg:
                 terminal = True
             raise
 
@@ -602,6 +1327,10 @@ def main() -> int:
     ap.add_argument("--vram-mib", type=int, default=6000)
     ap.add_argument("--interval", type=int, default=45)
     ap.add_argument("--max-wait", type=int, default=14400)
+    ap.add_argument("--remote-timeout", type=int, default=0,
+                    help="L40S remote hard wall-clock timeout in seconds (0 = reuse --max-wait)")
+    ap.add_argument("--remote-cpu-limit", type=int, default=0,
+                    help="L40S remote hard process-group CPU seconds cap (0 = unlimited)")
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")
     ap.add_argument("--remote-env", default="", help="Optional shared venv name on remote g1 nodes (boden-4090d defaults to 'sim311')")
     ap.add_argument("--setup-cmd", default="", help="Optional setup shell command for remote g1 nodes (boden-4090d / colab-g1)")
@@ -720,10 +1449,15 @@ def _dispatch(ap, args, script_path, local, pending, state):
             if args.remote_json.startswith("/") and (arg == args.remote_json or arg.endswith("=" + args.remote_json)):
                 arg = arg.removesuffix(args.remote_json) + "{out}"
             g1_args.append(arg)
-        inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key)]
+        remote_timeout_s = args.remote_timeout if args.remote_timeout > 0 else args.max_wait
+        remote_cpu_limit_s = args.remote_cpu_limit if args.remote_cpu_limit > 0 else 0
+        inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key),
+                  remote_timeout_s, remote_cpu_limit_s, bool(args.share_ok)]
+        legacy_inputs = [args.task, args.stage, args.gpu, node, name, files, g1_args, sorted(args.require_key)]
         request = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+        legacy_request = hashlib.sha256(json.dumps(legacy_inputs, sort_keys=True).encode()).hexdigest()
         try:
-            return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request)
+            return _run_g1_remote(args, node, exp_dir, script_path, uploads, explicit_extra, g1_args, name, local, pending, state, attempt, request, legacy_request=legacy_request)
         except Exception as exc:
             reason = type(exc).__name__ if isinstance(exc, subprocess.SubprocessError) else str(exc)
             event = "REMOTE_JOB_PENDING" if pending.exists() else "REMOTE_JOB_FAILED"
@@ -735,7 +1469,9 @@ def _dispatch(ap, args, script_path, local, pending, state):
         if args.remote_json.startswith("/") and (arg == args.remote_json or arg.endswith("=" + args.remote_json)):
             arg = arg.removesuffix(args.remote_json) + rjson
         argv.append(arg.replace("{out}", rjson))
-    call = (attempt, files, argv, name)
+    remote_timeout_s = args.remote_timeout if args.remote_timeout > 0 else args.max_wait
+    remote_cpu_limit_s = args.remote_cpu_limit if args.remote_cpu_limit > 0 else 0
+    call = (attempt, files, argv, name, remote_timeout_s, remote_cpu_limit_s)
     source = inspect.getsource(_remote_run) + f"\n_remote_run(*{call!r})"
     prefix = ["taskset", "-c", "0-11,14-31"] if node == "4090-D" else []
     env = ["env", f"CUDA_VISIBLE_DEVICES={args.gpu}", "PYTHONUNBUFFERED=1", *NODE_EXTRA_ENV.get(node, ())]
@@ -754,34 +1490,45 @@ def _dispatch(ap, args, script_path, local, pending, state):
         print(json.dumps(dict(preflight="PASS_STRICT", stage=args.stage, node=node, task=args.task,
                               remote_cmd=shlex.join([*env, *prefix, NODE_PYTHON[node], "-u", *argv]),
                               remote_dir=rdir, remote_json=rjson,
+                              remote_timeout_s=remote_timeout_s,
+                              remote_cpu_limit_s=remote_cpu_limit_s if remote_cpu_limit_s > 0 else None,
+                              remote_hard_stop=True,
                               local_json=str(local), uploads=list(files), require_key=args.require_key)))
         return 0
 
     local.parent.mkdir(parents=True, exist_ok=True)
-    inputs = [args.task, args.stage, args.gpu, node, rjson, files, argv, sorted(args.require_key)]
+    eff_res = _l40s_effective_resource(args) if node == "l40s-1" else ""
+    inputs = [args.task, args.stage, args.gpu, node, rjson, files, argv, sorted(args.require_key),
+              remote_timeout_s, remote_cpu_limit_s, eff_res, bool(args.share_ok)]
+    legacy_inputs = [args.task, args.stage, args.gpu, node, rjson, files, argv, sorted(args.require_key)]
     request = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    legacy_request = hashlib.sha256(json.dumps(legacy_inputs, sort_keys=True).encode()).hexdigest()
     try:
         if state is None:
             state = dict(task=args.task, node=node, attempt=attempt, rdir=rdir,
-                         request=request, pid=None, job=None)
+                         request=request, request_schema_version=2, pid=None, job=None)
             if node == "l40s-1":
                 state["l40s_resource"] = _l40s_effective_resource(args)
-            _launch(args, state, pending, uploads, command)
-        elif (state["request"], state["task"], state["node"], state["rdir"]) != (request, args.task, node, rdir):
-            print(f"destination reserved by another request: {pending}", file=sys.stderr)
-            return 2
-        elif node == "l40s-1":
-            req_res = _l40s_effective_resource(args)
-            prev_res = state.get("l40s_resource")
-            if (req_res == "exclusive" and prev_res != "exclusive") or (prev_res is not None and prev_res != req_res):
-                print(
-                    f"destination L40S resource mode mismatch (requested={req_res}, reserved={prev_res or 'unproven'}): {pending}",
-                    file=sys.stderr,
-                )
-                return 2
-            print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
+            _launch(args, state, pending, uploads, command, expected_hashes=files)
         else:
-            print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
+            is_legacy = "request_schema_version" not in state
+            req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and state["request"] == legacy_request)
+            if not req_ok or (state["task"], state["node"], state["rdir"]) != (args.task, node, rdir):
+                print(f"destination reserved by another request: {pending}", file=sys.stderr)
+                return 2
+            if node == "l40s-1":
+                req_res = _l40s_effective_resource(args)
+                prev_res = state.get("l40s_resource")
+                if (req_res == "exclusive" and prev_res != "exclusive") or (prev_res is not None and prev_res != req_res):
+                    print(
+                        f"destination L40S resource mode mismatch (requested={req_res}, reserved={prev_res or 'unproven'}): {pending}",
+                        file=sys.stderr,
+                    )
+                    return 2
+            if is_legacy:
+                print(f"REMOTE_JOB_LEGACY_RESUME node={node} attempt={attempt}")
+            else:
+                print(f"REMOTE_JOB_RESUMED node={node} attempt={attempt}")
         return _harvest(args, state, pending, rjson, local)
     except Exception as exc:
         # A subprocess exception may include the entire command or notebook cell.

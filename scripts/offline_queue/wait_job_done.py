@@ -634,6 +634,59 @@ def _clear_colab_active_marker(reason: str = "finished") -> None:
         pass
 
 
+_COLAB_INLINE_B64_MAX_BYTES = 4096
+_COLAB_PROBE_BEGIN = "__COLAB_PROBE_BEGIN__"
+_COLAB_PROBE_END = "__COLAB_PROBE_END__"
+
+
+def _parse_colab_probe_output(out: str) -> tuple[dict | None, str]:
+    """Parse delimited pure-ASCII probe payload; immune to DOM line-wraps and Unicode line separators."""
+    text = str(out or "")
+    if _COLAB_PROBE_BEGIN in text:
+        after = text.split(_COLAB_PROBE_BEGIN, 1)[1]
+        if _COLAB_PROBE_END not in after:
+            return None, f"truncated_missing_end_marker(len={len(text)})"
+        raw_json = after.split(_COLAB_PROBE_END, 1)[0].strip()
+        try:
+            cand = json.loads(raw_json)
+        except Exception:
+            # Pure-ASCII JSON never contains raw CR/LF; strip any visual wraps injected by DOM fallback.
+            cleaned = raw_json.replace("\r", "").replace("\n", "")
+            try:
+                cand = json.loads(cleaned)
+            except Exception as exc:
+                return None, f"json_decode_error({type(exc).__name__}: {str(exc)[:80]}, len={len(raw_json)})"
+        if isinstance(cand, dict) and "finished" in cand:
+            return cand, "ok"
+        return None, "missing_finished_key"
+    if "__COLAB_PROBE__" in text:
+        # Backwards-compatible fallback; split on '\n' only (never .splitlines() which breaks on U+2028/U+2029).
+        payload_str = text.split("__COLAB_PROBE__", 1)[1].lstrip().split("\n", 1)[0].strip()
+        try:
+            cand = json.loads(payload_str)
+        except Exception as exc:
+            return None, f"legacy_json_decode_error({type(exc).__name__}: {str(exc)[:80]}, len={len(payload_str)})"
+        if isinstance(cand, dict) and "finished" in cand:
+            return cand, "ok"
+        return None, "legacy_missing_finished_key"
+    return None, "missing_probe_marker"
+
+
+def _colab_pull_file_chunked(remote_path: str, local_path: str, *, tail_bytes: int = 0) -> bool:
+    """Pull remote Colab file safely via 32KB chunked SHA-256 transfer."""
+    try:
+        if __package__:
+            from . import colab_sync
+        else:
+            import colab_sync
+        if tail_bytes > 0 and hasattr(colab_sync, "pull_tail"):
+            return colab_sync.pull_tail(remote_path, local_path, max_bytes=tail_bytes) == 0
+        return colab_sync.cmd_pull(argparse.Namespace(remote_path=remote_path, local_path=local_path)) == 0
+    except Exception as exc:
+        sys.stderr.write(f"[warn] colab chunked pull error ({remote_path}): {exc}\n")
+        return False
+
+
 def wait_colab_job(
     pid: int | None,
     remote_json: str | None,
@@ -644,13 +697,17 @@ def wait_colab_job(
     backup_every_s: int,
     max_wait_s: int,
     log_tail_bytes: int = 0,
+    keep_active_on_finish: bool = False,
 ) -> int:
-    """零 LLM Token 监听 Colab start_new_session 后台作业：定期静默备份日志/结果，完赛单次退出唤醒 Agent。"""
+    """零 LLM Token 监听 Colab start_new_session 后台作业：状态探针与大文件分块拉回解耦，防 JSON 截断死循环。"""
     if not pid and not remote_json:
         print("ERROR: --colab-wait 模式下必须至少提供 --pid 或 --remote-json", file=sys.stderr)
         return 2
     t0 = time.monotonic()
     last_backup = 0.0
+    consecutive_parse_fail = 0
+    minimal_probe = False
+    keep_marker_alive = False
     started_iso = time.strftime("%Y-%m-%d %H:%M:%S")
     _write_colab_active_marker({
         "active": True,
@@ -675,6 +732,8 @@ pid = {pid!r}
 r_json = {remote_json!r}
 r_log = {remote_log!r}
 do_pull = {do_full_pull!r}
+minimal = {minimal_probe!r}
+inline_max = {_COLAB_INLINE_B64_MAX_BYTES!r}
 
 alive = False
 if pid is not None:
@@ -689,30 +748,51 @@ if pid is not None:
     except OSError:
         alive = False
 
-j_exists = bool(r_json and pathlib.Path(r_json).is_file() and pathlib.Path(r_json).stat().st_size > 2)
+j_path = pathlib.Path(r_json) if r_json else None
+j_size = j_path.stat().st_size if (j_path and j_path.is_file()) else 0
+j_exists = bool(j_size > 2)
+l_path = pathlib.Path(r_log) if r_log else None
+l_size = l_path.stat().st_size if (l_path and l_path.is_file()) else 0
 finished = (not alive) if pid is not None else j_exists
 
-res = {{"alive": alive, "json_ready": j_exists, "finished": finished, "log_tail": "", "log_b64": "", "json_b64": ""}}
-if r_log and pathlib.Path(r_log).is_file():
-    with pathlib.Path(r_log).open("rb") as log_file:
-        if {log_tail_bytes!r}:
-            log_file.seek(max(0, os.fstat(log_file.fileno()).st_size - {log_tail_bytes!r}))
-        raw_log = log_file.read()
-    res["log_tail"] = raw_log[-2500:].decode("utf-8", errors="replace")
-    if (do_pull or finished) and {bool(local_log)!r}:
-        res["log_b64"] = base64.b64encode(raw_log).decode("ascii")
-if j_exists and (do_pull or finished) and {bool(local_json)!r}:
-    res["json_b64"] = base64.b64encode(pathlib.Path(r_json).read_bytes()).decode("ascii")
-print("__COLAB_PROBE__" + json.dumps(res, ensure_ascii=False))
+res = {{
+    "alive": alive,
+    "json_ready": j_exists,
+    "finished": finished,
+    "log_size": l_size,
+    "json_size": j_size,
+    "log_tail": "",
+    "log_b64": "",
+    "json_b64": "",
+}}
+if not minimal:
+    if l_path and l_size > 0:
+        with l_path.open("rb") as log_file:
+            seek_cap = {log_tail_bytes!r} or inline_max
+            read_lim = min(seek_cap, inline_max)
+            log_file.seek(max(0, l_size - read_lim))
+            tail_raw = log_file.read(read_lim)
+        res["log_tail"] = tail_raw[-1200:].decode("utf-8", errors="replace")
+        if (do_pull or finished) and {bool(local_log)!r} and l_size <= inline_max:
+            res["log_b64"] = base64.b64encode(tail_raw).decode("ascii")
+    if j_exists and (do_pull or finished) and {bool(local_json)!r} and j_size <= inline_max:
+        res["json_b64"] = base64.b64encode(j_path.read_bytes()).decode("ascii")
+print({_COLAB_PROBE_BEGIN!r} + json.dumps(res, ensure_ascii=True) + {_COLAB_PROBE_END!r})
 """.strip()
 
             try:
                 ok, out = _colab_safe_probe(probe_script, timeout_s=60)
-                if ok and "__COLAB_PROBE__" in out:
-                    payload_str = out.split("__COLAB_PROBE__", 1)[1].strip().splitlines()[0]
-                    info = json.loads(payload_str)
+                parsed_info, parse_reason = _parse_colab_probe_output(out)
+                if parsed_info is not None:
+                    consecutive_parse_fail = 0
+                    info = parsed_info
+                    if not ok:
+                        sys.stderr.write(
+                            f"[warn] colab probe returned structured payload with rc!=0 (len={len(out)}); continuing with parsed status\n"
+                        )
                     _write_colab_active_marker({
-                        "active": not bool(info.get("finished")),
+                        # Keep marker active until terminal receipt/result pull finishes so daemon never reuses runtime mid-pull.
+                        "active": True,
                         "watcher_pid": os.getpid(),
                         "remote_pid": pid,
                         "remote_log": remote_log or "",
@@ -723,31 +803,78 @@ print("__COLAB_PROBE__" + json.dumps(res, ensure_ascii=False))
                         "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                         "remote_alive": bool(info.get("alive")),
                     })
-                    if info.get("log_b64") and local_log:
-                        lp = Path(local_log)
-                        lp.parent.mkdir(parents=True, exist_ok=True)
-                        lp.write_bytes(base64.b64decode(info["log_b64"]))
-                        last_backup = now_m
-                    if info.get("json_b64") and local_json:
-                        jp = Path(local_json)
-                        jp.parent.mkdir(parents=True, exist_ok=True)
-                        tmp_jp = jp.with_name(f"{jp.name}.tmp.{os.getpid()}")
-                        tmp_jp.write_bytes(base64.b64decode(info["json_b64"]))
-                        os.replace(tmp_jp, jp)
-                        last_backup = now_m
+                    want_pull = bool(do_full_pull or info.get("finished"))
+                    if want_pull and local_log and remote_log and int(info.get("log_size") or 0) > 0:
+                        if info.get("log_b64"):
+                            lp = Path(local_log)
+                            lp.parent.mkdir(parents=True, exist_ok=True)
+                            lp.write_bytes(base64.b64decode(info["log_b64"]))
+                            last_backup = now_m
+                        else:
+                            if _colab_pull_file_chunked(remote_log, local_log, tail_bytes=log_tail_bytes):
+                                last_backup = now_m
+                    json_synced = not (info.get("json_ready") and local_json)
+                    if want_pull and info.get("json_ready") and local_json and remote_json:
+                        if info.get("json_b64"):
+                            jp = Path(local_json)
+                            jp.parent.mkdir(parents=True, exist_ok=True)
+                            tmp_jp = jp.with_name(f"{jp.name}.tmp.{os.getpid()}")
+                            tmp_jp.write_bytes(base64.b64decode(info["json_b64"]))
+                            os.replace(tmp_jp, jp)
+                            last_backup = now_m
+                            json_synced = True
+                        else:
+                            if _colab_pull_file_chunked(remote_json, local_json, tail_bytes=0):
+                                last_backup = now_m
+                                json_synced = True
+                            elif info.get("finished"):
+                                # One immediate retry for terminal receipt/result pull before deferring to next poll.
+                                time.sleep(1.5)
+                                if _colab_pull_file_chunked(remote_json, local_json, tail_bytes=0):
+                                    last_backup = now_m
+                                    json_synced = True
                     if do_full_pull:
                         last_backup = now_m
                     if info.get("finished"):
-                        _clear_colab_active_marker("finished")
-                        print(
-                            f"COLAB_JOB_FINISHED pid={pid} json_ready={info.get('json_ready')} "
-                            f"pid_exited={not info.get('alive')} local_json={local_json or '-'}"
-                        )
-                        if info.get("log_tail"):
-                            print("\n".join(info["log_tail"].strip().splitlines()[-15:]))
-                        return 0
+                        if not json_synced:
+                            sys.stderr.write(
+                                f"[warn] colab job finished but chunked pull of {remote_json} failed; retrying next poll\n"
+                            )
+                        else:
+                            if keep_active_on_finish:
+                                keep_marker_alive = True
+                            else:
+                                _clear_colab_active_marker("finished")
+                            print(
+                                f"COLAB_JOB_FINISHED pid={pid} json_ready={info.get('json_ready')} "
+                                f"pid_exited={not info.get('alive')} local_json={local_json or '-'}"
+                            )
+                            tail_src = info.get("log_tail") or ""
+                            if not tail_src and local_log and Path(local_log).is_file():
+                                try:
+                                    tail_src = Path(local_log).read_text(encoding="utf-8", errors="replace")[-2000:]
+                                except OSError:
+                                    tail_src = ""
+                            if tail_src:
+                                print("\n".join(tail_src.strip().splitlines()[-15:]))
+                            return 0
                 else:
-                    sys.stderr.write(f"[warn] colab probe skipped/transient: {out[:120]}\n")
+                    is_cdp_transient = any(
+                        tok in out for tok in ("CELL_IN_USE", "未在 127.0.0.1:9222", "Colab 当前未处于已连接状态", "COLAB_EXEC_TIMEOUT")
+                    )
+                    if not is_cdp_transient:
+                        consecutive_parse_fail += 1
+                        if consecutive_parse_fail >= 2 and not minimal_probe:
+                            minimal_probe = True
+                            sys.stderr.write(
+                                "[warn] colab probe switching to minimal status-only probe after repeated parse failures\n"
+                            )
+                    tail_preview = out[-80:] if len(out) > 120 else ""
+                    sys.stderr.write(
+                        f"[warn] colab probe skipped/transient (ok={ok}, reason={parse_reason}, "
+                        f"len={len(out)}, streak={consecutive_parse_fail}, minimal={minimal_probe}): "
+                        f"{out[:120]!r}" + (f" ... {tail_preview!r}\n" if tail_preview else "\n")
+                    )
             except Exception as exc:
                 sys.stderr.write(f"[warn] colab poll error: {exc}\n")
 
@@ -757,7 +884,8 @@ print("__COLAB_PROBE__" + json.dumps(res, ensure_ascii=False))
         print(f"COLAB_WAIT_TIMEOUT pid={pid} after {max_wait_s}s", file=sys.stderr)
         return 3
     finally:
-        _clear_colab_active_marker("exited")
+        if not keep_marker_alive:
+            _clear_colab_active_marker("exited")
 
 
 DEFAULT_NV_LANES = [
@@ -1602,47 +1730,150 @@ def _antigravity_context_tokens(log_dir: Path) -> int | None:
 
 def _check_hub_context_watermarks(
     brain_dir: Path,
-    threshold_kb: float = 1000.0,
-    codex_ratio: float = 0.6,
-    soft_tokens: int = 550_000,
-    hard_tokens: int = 750_000,
+    threshold_kb: float | None = None,
+    codex_ratio: float | None = None,
+    soft_tokens: int | None = None,
+    hard_tokens: int | None = None,
 ) -> list[str]:
     warns: list[str] = []
+    targets: list[tuple[str, str]] = []
+    seen_cids: set[str] = set()
+
+    cw = None
+    policy = None
+    try:
+        if str(Path(__file__).resolve().parent) not in sys.path:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import context_watermarks as _cw
+        cw = _cw
+        policy = _cw.load_policy(STATE_DIR)
+    except Exception:
+        cw = None
+        policy = None
+
+    eff_codex_ratio = (
+        float(codex_ratio)
+        if codex_ratio is not None
+        else float((policy or {}).get("codex_ratio", 0.45))
+    )
+
+    def _add_target(tag: str, cid: str) -> None:
+        cid = (cid or "").strip()
+        if not cid or cid in seen_cids:
+            return
+        seen_cids.add(cid)
+        targets.append((tag, cid))
+
+    # 1) Fixed hub roles
     for role_tag, fn in (
         ("repo_manager", "repo_manager_id.txt"),
         ("lead_controller", "lead_controller_id.txt"),
         ("cold_water_auditor", "early_auditor_id.txt"),
         ("pipeline_optimizer", "pipeline_optimizer_id.txt"),
+        ("idea_manager", "idea_manager_id.txt"),
     ):
         try:
             fp = STATE_DIR / fn
-            if not fp.is_file():
-                continue
-            cid = fp.read_text(encoding="utf-8-sig", errors="ignore").strip()
-            if not cid:
-                continue
+            if fp.is_file():
+                _add_target(role_tag, fp.read_text(encoding="utf-8-sig", errors="ignore").strip())
+        except OSError:
+            pass
+
+    # 2) Sub-managers (idea_manager_*_id.txt -> im-iclr / im-jepa / im-a2rsim etc.)
+    try:
+        for fp in sorted(STATE_DIR.glob("idea_manager_*_id.txt")):
+            tag = fp.stem.replace("idea_manager_", "").replace("_id", "").replace("_", "-")
+            _add_target(tag, fp.read_text(encoding="utf-8-sig", errors="ignore").strip())
+    except OSError:
+        pass
+
+    # 3) Active direction lanes from nv_lanes.json
+    try:
+        lp = STATE_DIR / "nv_lanes.json"
+        if lp.is_file():
+            ldata = json.loads(lp.read_text(encoding="utf-8-sig"))
+            for ln in (ldata.get("lanes") or []):
+                if isinstance(ln, dict) and ln.get("active") and ln.get("cid"):
+                    _add_target(f"lane:{ln.get('name', '?')}", str(ln["cid"]))
+    except (OSError, ValueError):
+        pass
+
+    for role_tag, cid in targets:
+        try:
             log_dir = brain_dir / cid / ".system_generated" / "logs"
             tf_compact = log_dir / "transcript.jsonl"
             tf_full = log_dir / "transcript_full.jsonl"
             if tf_compact.is_file() or tf_full.is_file():
+                if cw is not None and soft_tokens is None and hard_tokens is None and threshold_kb is None:
+                    ev = cw.evaluate_cid_watermark(
+                        cid, qdir=STATE_DIR, brain_dir=brain_dir, tag_hint=role_tag, policy=policy
+                    )
+                    if ev.get("warn"):
+                        warns.append(str(ev["warn"]))
+                    continue
+                if cw is not None:
+                    _, r_soft, r_hard, r_kb = cw.role_limits(role_tag, policy)
+                else:
+                    r_soft, r_hard, r_kb = 220_000, 300_000, 650.0
+                eff_soft = int(soft_tokens) if soft_tokens is not None else r_soft
+                eff_hard = int(hard_tokens) if hard_tokens is not None else r_hard
+                eff_kb = float(threshold_kb) if threshold_kb is not None else r_kb
                 tok = _antigravity_context_tokens(log_dir)
                 if tok is not None:
-                    if tok >= hard_tokens:
-                        warns.append(f"{role_tag}({cid[:8]}:{tok // 1000}k>={hard_tokens // 1000}k tokens [HARD])")
-                    elif tok >= soft_tokens:
-                        warns.append(f"{role_tag}({cid[:8]}:{tok // 1000}k>={soft_tokens // 1000}k tokens [SOFT])")
+                    if tok >= eff_hard:
+                        warns.append(f"{role_tag}({cid[:8]}:{tok // 1000}k>={eff_hard // 1000}k tokens [HARD])")
+                    elif tok >= eff_soft:
+                        warns.append(f"{role_tag}({cid[:8]}:{tok // 1000}k>={eff_soft // 1000}k tokens [SOFT])")
                     continue
                 tf = tf_compact if tf_compact.is_file() else tf_full
                 kb = tf.stat().st_size / 1024.0
-                if kb >= threshold_kb:
-                    warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={threshold_kb:.0f}KB)")
+                if kb >= eff_kb:
+                    warns.append(f"{role_tag}({cid[:8]}:{kb:.0f}KB>={eff_kb:.0f}KB)")
                 continue
         except OSError:
             continue
         ctx = _codex_context_tokens(cid)
-        if ctx and ctx[0] >= codex_ratio * ctx[1]:
+        if ctx and ctx[0] >= eff_codex_ratio * ctx[1]:
             warns.append(f"{role_tag}({cid[:8]}:{ctx[0] // 1000}k/{ctx[1] // 1000}k tokens)")
     return warns
+
+
+def _check_unauthorized_schedules(brain_dir: Path) -> list[str]:
+    """Detect non-monitor active conversations that invoked schedule in recent transcript tail."""
+    alerts: list[str] = []
+    mon_cid = ""
+    try:
+        mp = STATE_DIR / "repo_manager_id.txt"
+        if mp.is_file():
+            mon_cid = mp.read_text(encoding="utf-8-sig", errors="ignore").strip()
+    except OSError:
+        pass
+    check_list: list[tuple[str, str]] = []
+    try:
+        for fp in sorted(STATE_DIR.glob("idea_manager*_id.txt")):
+            cid = fp.read_text(encoding="utf-8-sig", errors="ignore").strip()
+            if cid and cid != mon_cid:
+                check_list.append((fp.stem.replace("_id", ""), cid))
+        lp = STATE_DIR / "nv_lanes.json"
+        if lp.is_file():
+            for ln in (json.loads(lp.read_text(encoding="utf-8-sig")).get("lanes") or []):
+                if isinstance(ln, dict) and ln.get("active") and ln.get("cid") and ln["cid"] != mon_cid:
+                    check_list.append((f"lane:{ln.get('name', '?')}", str(ln["cid"])))
+    except (OSError, ValueError):
+        pass
+    for tag, cid in check_list:
+        tf = brain_dir / cid / ".system_generated" / "logs" / "transcript.jsonl"
+        if not tf.is_file():
+            continue
+        try:
+            with tf.open("rb") as fh:
+                fh.seek(max(0, fh.seek(0, 2) - 131072))
+                tail = fh.read().decode("utf-8", "replace")
+            if '"name": "schedule"' in tail or '"name":"schedule"' in tail:
+                alerts.append(f"{tag}({cid[:8]})")
+        except OSError:
+            continue
+    return alerts
 
 
 def _codex_sessions_root() -> Path:
@@ -1983,11 +2214,14 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         try:
             r = subprocess.run(
                 [sys.executable, "-X", "utf8", str(cr_script), "status", "--repo", str(repo_root)],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45,
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=4 if compact else 20,
             )
             if r.returncode == 0 and r.stdout.strip():
                 return r.stdout.strip().replace("COLAB_REMOTE_STATUS", "REMOTE_G1_POOL (boden-4090d + colab-g1)", 1)
             return f"REMOTE_G1_WARN: {(r.stderr or r.stdout).strip()[:120]}"
+        except subprocess.TimeoutExpired:
+            return "REMOTE_G1_POOL (timeout-skipped)" if compact else "REMOTE_G1_WARN: timeout"
         except Exception as exc:
             return f"REMOTE_G1_WARN: {exc}"
 
@@ -2084,8 +2318,9 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             gq_alerts.append(f"REVIEW_OUTBOX_PENDING count={len(unsent)} keys={','.join(unsent[:4])} (跑 --flush-review-outbox)")
     except Exception as exc:  # noqa: BLE001
         gq_alerts.append(f"REVIEW_OUTBOX_ERR {type(exc).__name__}: {str(exc)[:100]}")
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         f_l40s = ex.submit(_p_l40s)
+        f_live = ex.submit(l40s_live_counts)
         f_colab = ex.submit(_p_colab)
         f_g1 = ex.submit(_p_g1_remote)
         f_gm = ex.submit(_p_gpumgr)
@@ -2093,18 +2328,30 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
         f_st = ex.submit(_p_stalls)
         f_bt = ex.submit(_p_batches)
         res_l40s = f_l40s.result()
+        live = f_live.result()
         res_colab = f_colab.result()
         res_g1 = f_g1.result()
         res_gm = f_gm.result()
         res_hl = f_hl.result()
         res_stalls = f_st.result()
         res_bt = f_bt.result()
-    t_mail.join(timeout=150)
-    mail_line, mail_alerts = mail_res[0] if mail_res else ("MAIL | sync still running", ["MAIL_SYNC_SLOW (>150s)"])
+    t_mail.join(timeout=8 if compact else 150)
+    if mail_res:
+        mail_line, mail_alerts = mail_res[0]
+    elif compact:
+        try:
+            if __package__:
+                from . import ar_mail as _am_fast
+            else:
+                import ar_mail as _am_fast
+            mail_line, mail_alerts = _am_fast.patrol_line(qdir=STATE_DIR)
+        except Exception:
+            mail_line, mail_alerts = ("MAIL | local-pending", ["MAIL_ERR compact fallback failed"])
+    else:
+        mail_line, mail_alerts = ("MAIL | sync still running", ["MAIL_SYNC_SLOW (>150s)"])
 
     # L40S is the first card to keep busy (钱磊): idle while research GPU work is in flight means routing or its
     # queue daemon is off, not a lack of work. Judged from a fresh full read, not the cached tail shown in [1].
-    live = l40s_live_counts()
     live_line = ("L40S_LIVE unreadable" if live is None else
                  f"L40S_LIVE running={live['running']} pending={live['pending']} "
                  f"daemon={'up' if live['daemon_alive'] else 'DOWN pid=' + live['daemon_pid']}")
@@ -2119,14 +2366,34 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
 
     brain_dir = Path(r"C:\Users\33539\.gemini\antigravity\brain")
     try:
-        rot_warns = _check_hub_context_watermarks(
-            brain_dir, threshold_kb=1000.0, soft_tokens=550_000, hard_tokens=750_000
-        )
+        rot_warns = _check_hub_context_watermarks(brain_dir)
     except Exception as exc:  # the only patrol must not die on one unreadable thread file
         rot_warns = [f"watermark_error({type(exc).__name__})"]
+    rot_stalled: list[str] = []
+    try:
+        if str(Path(__file__).resolve().parent) not in sys.path:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import context_watermarks as _cw_patrol
+        rot_stalled = _cw_patrol.check_stalled_rotations(STATE_DIR)
+    except Exception:
+        rot_stalled = []
+    try:
+        sched_warns = _check_unauthorized_schedules(brain_dir)
+    except Exception:
+        sched_warns = []
     rot_line = (
-        f"HUB_ROTATION_RECOMMENDED count={len(rot_warns)} targets={' '.join(rot_warns)} (rotate to fresh window to avoid O(N^2) context tax)"
+        f"HUB_ROTATION_RECOMMENDED count={len(rot_warns)} targets={' '.join(rot_warns)} (use context_watermarks.py rotate for zero-gap takeover)"
         if rot_warns
+        else ""
+    )
+    rot_stalled_line = (
+        f"ROTATION_STALLED count={len(rot_stalled)} targets={' '.join(rot_stalled)} (successor not READY; keep old window alive or rescue)"
+        if rot_stalled
+        else ""
+    )
+    sched_line = (
+        f"UNAUTHORIZED_SCHEDULE count={len(sched_warns)} targets={' '.join(sched_warns)} (non-monitor windows MUST NOT call schedule)"
+        if sched_warns
         else ""
     )
 
@@ -2182,16 +2449,18 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
             or "DASHBOARD_8768: HTTP 200" not in res_hl
             or any(err_tok in (res_l40s + res_colab + res_gm + res_hl) for err_tok in ("L40S_ERR:", "COLAB_ERR:", "GPUMGR_ERR:", "LEDGER_ERR:"))
             or bool(rot_warns)
+            or bool(rot_stalled)
+            or bool(sched_warns)
             or bool(res_bt["alerts"])
             or bool(mail_alerts)
             or bool(gq_alerts)
         )
+        l40s_head = live_line  # the fresh full read; [1]'s cached tail can miss active jobs
+        gm_head = res_gm.splitlines()[0] if res_gm else "GPU_OK"
+        led_head = next((ln for ln in res_hl.splitlines() if ln.startswith("LEDGER_SUMMARY")), "LEDGER_OK")
+        m_g1 = re.search(r"in_flight=(\d+)", res_g1 or "")
+        g1_tag = f" | g1_inflight={m_g1.group(1)}" if m_g1 else ""
         if not has_alert:
-            l40s_head = live_line  # the fresh full read; [1]'s cached tail can miss active jobs
-            gm_head = res_gm.splitlines()[0] if res_gm else "GPU_OK"
-            led_head = next((ln for ln in res_hl.splitlines() if ln.startswith("LEDGER_SUMMARY")), "LEDGER_OK")
-            m_g1 = re.search(r"in_flight=(\d+)", res_g1 or "")
-            g1_tag = f" | g1_inflight={m_g1.group(1)}" if m_g1 else ""
             print(f"PATROL_COMPACT_OK | {l40s_head}")
             print(f"POOL | {gm_head} | colab_idle={'schedulable_idle=True' in res_colab}{g1_tag}")
             print(f"STATE | {led_head} | stalls=0 undelivered=0 pending_reviews={pend_n} | batches={len(res_bt['states'])} "
@@ -2202,6 +2471,37 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
                 print(mail_line)
             print("\n".join(gq_lines))
             return 0
+        # Compact alert mode: keep summary + exact alert lines only (~0.6-1KB instead of 4.2KB full dump)
+        print(f"PATROL_COMPACT_ALERTS | {l40s_head}")
+        print(f"POOL | {gm_head} | colab_idle={'schedulable_idle=True' in res_colab}{g1_tag}")
+        print(f"STATE | {led_head} | pending_reviews={pend_n} | batches={len(res_bt['states'])} "
+              f"agents={sum(r['running'] for r in res_bt['states'])} gpu_work={res_bt['gpu_work']}")
+        if res_cx["found"]:
+            print("\n".join(_codex_lines(res_cx, compact=True)))
+        if "unread none" not in mail_line and not mail_line.startswith("MAIL | off"):
+            print(mail_line)
+        print("\n".join(gq_lines))
+        for ln in res_stalls.splitlines():
+            s = ln.strip()
+            if any(k in s for k in ("NUDGE_REQUIRED", "UNDELIVERED_ALERT_REQUIRED", "REVIEW_QUEUE_BLOCKED")) and "count=0" not in s:
+                print(s)
+        for ln in (rot_line, rot_stalled_line, sched_line):
+            if ln:
+                print(ln)
+        if "DASHBOARD_8768: HTTP 200" not in res_hl:
+            for ln in res_hl.splitlines():
+                if "DASHBOARD_8768" in ln:
+                    print(ln.strip())
+        for blob in (res_l40s, res_colab, res_gm, res_hl):
+            for ln in blob.splitlines():
+                if any(tok in ln for tok in ("L40S_ERR:", "COLAB_ERR:", "GPUMGR_ERR:", "LEDGER_ERR:")):
+                    print(ln.strip())
+        if review_alert:
+            print(f"REVIEW_BACKLOG count={pend_n} oldest={pend_age:.0f}m roles={','.join(sorted(pend_roles))} "
+                  f"(services_live={hubs_on}, threshold {review_stall_mins:.0f}m)")
+        for a in list(res_bt["alerts"]) + list(res_cx["alerts"]) + list(mail_alerts) + list(gq_alerts):
+            print(a)
+        return 0
 
     print("=== [1] L40S QUEUE ===")
     print(live_line)
@@ -2215,6 +2515,10 @@ def run_full_patrol(stall_mins: float = 20.0, force_l40s: bool = False, compact:
     print(res_stalls)
     if rot_line:
         print(rot_line)
+    if rot_stalled_line:
+        print(rot_stalled_line)
+    if sched_line:
+        print(sched_line)
     print("=== [4] DASHBOARD :8768 & ACTIVE LEDGER ===")
     print(res_hl)
     print("=== [5] V2 BATCH STATES ===")

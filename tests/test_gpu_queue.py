@@ -154,11 +154,11 @@ class GpuQueueTest(unittest.TestCase):
         self.assertFalse(pool.ssh_ok("4090-A", dict(t, needs=["metaworld"])))  # isolated on 4090-A
         self.assertTrue(pool.ssh_ok("4090-D", dict(t, needs=["metaworld"])))
         self.assertEqual(self.submit(1, "--needs", "robosuite", "--node", "4090-A"), 2)
-        # Stage-0 formal versions per topic are capped; a third --task needs --override
-        for n in (1, 2):
+        # Stage-0 formal versions per topic are capped at 4; a 5th --task needs --override
+        for n in (1, 2, 3, 4):
             args = [a.replace("{n}", str(n)) for a in ARGS]
             self.assertEqual(self.q.main(["submit", "--lane", "NV1", "--topic", "NV1-99", "--no-check", *args]), 0)
-        args = [a.replace("{n}", "3") for a in ARGS]
+        args = [a.replace("{n}", "5") for a in ARGS]
         self.assertEqual(self.q.main(["submit", "--lane", "NV1", "--topic", "NV1-99", "--no-check", *args]), 4)
         self.assertEqual(self.q.main(["submit", "--lane", "NV1", "--topic", "NV1-99", "--no-check",
                                       "--override", "idea-manager ok", *args]), 0)
@@ -410,12 +410,19 @@ class GpuQueueTest(unittest.TestCase):
             m.wait.return_value = 0
             return m
         self.submit(2, "--no-check")
-        # Include an existing --l40s-resource=cpu to verify timing_exclusive normalizes without duplicates
+        # Conflicting legacy entry (timing_exclusive=True + share_ok=True) MUST fail closed in cmd_run (P1-4a)
         self.q.mutate(lambda d: (
             d["tasks"][0]["argv"].append("--l40s-resource=cpu"),
             d["tasks"][0].update(status="running", node="l40s-1", attempts=1, started_at=time.time(),
-                                 run_token="tok-1", timing_exclusive=True, share_ok=True),
+                                 run_token="tok-conflict", timing_exclusive=True, share_ok=True),
         ))
+        with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_popen):
+            rc_bad = self.q.cmd_run(mock.Mock(id="T0001", token="tok-conflict"))
+        self.assertEqual(rc_bad, 2)
+        self.assertEqual(len(spawned), 0)
+        # Valid timing_exclusive=True + share_ok=False normalizes --l40s-resource=cpu -> exclusive without duplicates
+        self.q.mutate(lambda d: d["tasks"][0].update(status="running", node="l40s-1", attempts=1, started_at=time.time(),
+                                                     run_token="tok-1", timing_exclusive=True, share_ok=False))
         with mock.patch.object(self.q.subprocess, "Popen", side_effect=fake_popen):
             rc1 = self.q.cmd_run(mock.Mock(id="T0001", token="tok-1"))
         self.assertEqual(rc1, 0)

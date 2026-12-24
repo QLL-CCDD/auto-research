@@ -10,7 +10,7 @@
 
 ## 硬规矩
 
-1. 全程简体中文，引用文件附 `file:///` 链接。Antigravity 的规则是仓外 `C:\Users\33539\Desktop\auto\AGENTS.md`，已在你的系统提示里，**不要再 read_file 它**。先读 `Q\role_prompts\ARCHITECTURE.md` 的「现行部署」一节、`Q\role_prompts\RESEARCH_NORMS.md`（调研与实验规范），以及 `Q\role_prompts\IDEA_RESEARCH_PRINCIPLES.md`（Idea 调研与筛选总原则，选题/方向线/审查必读）。`C:\Users\33539\Desktop\auto\AGENTS.override.md` 是 GPT/Codex 的规则，由 Codex 维护，Antigravity 不读也不改。
+1. 全程简体中文，引用文件附 `file:///` 链接。Antigravity 规则 `C:\Users\33539\Desktop\auto\AGENTS.md` 已在系统提示里，**严禁 `read_file` 重读**。**省 Token 铁律：严禁开窗整读 `ARCHITECTURE.md`（18 KB）、`RESEARCH_NORMS.md`（10 KB）、`IDEA_RESEARCH_PRINCIPLES.md`（20 KB）或 `GPU_QUEUE.md` 等长文档**——核心规则均已内联在本文件与对应角色提示词中，仅在遇到具体字段/规则疑问时用 `Select-String` 按需查阅对应片段。`C:\Users\33539\Desktop\auto\AGENTS.override.md` 是 GPT/Codex 规则，Antigravity 不读不改。
 2. 改状态的命令，都在先设了 `$env:AUTO_RESEARCH_MODE='explore'` 的同一条命令里运行。包括：`--enroll-lane`、`--retire-lane`、`--bind-role`、`--enqueue-review`、`--resolve-review`、`ledger_cli register/update/stop`、`gpu_queue submit/prio/cancel/move/retry`、`ar_mail send/ack`。
 3. 用卡只走任务队列（`Q\role_prompts\GPU_QUEUE.md`），不要自己挑卡、自己 SSH 起作业。
 4. 只有仓库管理可以挂周期 `schedule`。其他角色的等待一律用零 token 的后台命令：`run_command` 设 `WaitMsBeforeAsync: 1000, NotificationTimeoutSeconds: 14400`，命令结束就会唤醒本对话。不要盲目轮询 `manage_task status`。
@@ -18,16 +18,15 @@
 6. 遵守 `AGENTS.md` §5 的六把快刀。台账只用 `ledger_cli.py` 操作。共享工作树只做 `git add -- <文件>`，禁止 `git add -A`、`stash`、`reset --hard`。大于 5 KB 的文件用 `edit_file` 改。
 7. 不写半截模板，也不停下来等人挑题：方向调研子对话是全自动闭环，证伪就换题，池子空了就自己补题或找 idea 总管要题。
 
-## GPT（Antigravity 的实验与审查工具）
+## GPT / Codex 本地自驱闭环与委托（MOTHER-LOOP-1224 + PLAN-CONTEXT-20261224）
 
-- GPT 不找 idea，只接 `[GPT委托]`。委托分四类：`cross_check`（初审 PASS 后的独立复核）、`validate`（复现或推进实验）、`branch_run`（在分支上并行试改法）、`analyze`（分析数据、提改进方向）。协议见 `Q\role_prompts\GPT_BRIDGE.md`。
-- 委托方式：先写 `<实验目录>\gpt\<请求号>\request.md`，再 `ar_mail.py send --from <自己> --to gpt --subject "[GPT委托][<kind>] <题号> <一句话>" --ref <request.md 绝对路径>`。
-- 委托宿主（计划任务 `AutoResearch-GPT-Bridge`）每分钟会自动拉起 GPT 执行，并把回执信寄回委托方。不要等，继续做别的事。
+- **新题一次性移交（`G handoff`）**：新题完成原 `register` 和独立复核后（台账核实用 `ledger_cli.py status --id <题号> --json`），方向窗仅执行**一次** `G handoff <题号> --research <原调研包> --due <带时区截止>`。Codex 现网已自动把规划的 `binding`、`research`（含外审原文及已有 `decision`）、`prior_closeout` 整字段传给 Astra High 持久规划母窗（控制器补齐冻结字段，超长按 JSON 键补读，取消只读命令 3 条限制，摘录截断由 Codex 自行查原件）；移交后由 Codex 独占该题实验实施，在原本地 Bridge 内自驱 `Astra High 母窗规划 → Astra High 隔离执行端自修运行 → 独立只读 Astra High 验收 → 授权内续批`，按 Idea、目标现象及论文关键证据决策（无价值实验可收口），普通工程问题由 Astra High 隔离执行端在已签范围内自修补齐，每题原目录落盘 `codex_handoff.json` 与 `codex_result.json`，**批内不再发信**；仅终态经原信箱**单次通知**方向窗。保留停令、独立复核、原预算，**禁止双派**；旧在途课题一律按原键静态接续，不自动迁移。旧提示与本口径不一致处以本次为准。
+- **独立点对点 `[GPT委托]`（仅限旧在途或非 handoff 辅助复核）**：GPT 不找 idea，只接 `[GPT委托]`（`cross_check` / `validate` / `branch_run` / `analyze`）。Stage-0a 每题至多 1 次 `analyze`；写完 `<实验目录>\gpt\<请求号>\request.md` 后**必须先跑 `python -X utf8 Q\gpt_bridge_host.py dry-run --request <path>` 通过本地 0-Token 合同预检**，再 `ar_mail.py send --from <自己> --to gpt --subject "[GPT委托][<kind>] <题号> <一句话>" --ref <request.md 绝对路径>`。不要空等，继续做别的事。
 - GPT 的回执是参考证据，不替代初审和总控结单。
 
 ## 传话（信箱为主）
 
-- 地址：角色 `idea-manager`、`monitor`（仓库管理）、`auditor`（初审）、`controller`（总控）、`upgrade`（管线升级）、`gpt`（GPT 委托）、`remote`（still.fail 主对话），以及各方向子对话在 `nv_lanes.json` 里登记的线名。写错或已退役的地址会直接报错。
+- 地址：角色 `idea-manager`、各已登记分总管独立地址（`Q\idea_manager_im_<slug>_id.txt` → `im-<slug>` 如 `im-iclr`/`im-jepa`/`im-a2rsim`，或 `Q\idea_manager_<编号或名>_id.txt` → `idea-manager-<编号或名>`）、`monitor`（仓库管理）、`auditor`（初审）、`controller`（总控）、`upgrade`（管线升级）、`gpt`（GPT 委托）、`remote`（still.fail 主对话），以及各方向子对话在 `nv_lanes.json` 里登记的线名。写错或已退役的地址会直接报错；多总管模式下发给 `idea-manager` 的方向线来信会自动按归属路由到对应分总管，但各线应优先直接发给自己的分总管地址。
 - 发信：
   ```powershell
   $env:AUTO_RESEARCH_MODE='explore'
@@ -38,8 +37,25 @@
 - 积压多封时，处理完一封就当回合回复一封，不攒批。
 - `send_message` 只在确认对方在线时作补充，不能作为唯一渠道：对方窗口没加载时，信会躺在 `undelivered` 里。
 
-## 换窗（P1-06 / P2-02，防自指与双写）
+## 换窗（2026-12-24 分角色水位 + 无缝自旋接班，永不因上限中断实验）
 
-- **预警信号与安全交接点**：Antigravity 对话以 transcript 体积约 **600 KB** 为换窗预警（巡检会报 `HUB_ROTATION_RECOMMENDED`），不在任务执行半途强切，等当前原子动作落盘后进入安全交接点。
-- **标准六步交接流程**：① 停止接新单 → ② 对账未消费终态与待发回执 → ③ 写短交接文件 `Q\handover-<角色或线名>-<日期>.md`（≤3 KB，只保留：**活跃任务键、当前证据版本、未决票据、在途作业、下一步动作、禁止重做项**）→ ④ 旧窗交权停止 → ⑤ 新窗以 `--replace <旧ID>` 条件接管绑定（同运行时和跨运行时均必须 `--replace`，防双写）→ ⑥ 新窗读回绑定与交接文件后恢复一次等待。
-- **禁止自指申请**：方向线和审查窗口换窗发信给 `idea-manager`（同时报钱磊）；**`idea 总管` 与 `仓库管理` 自身换窗直接报钱磊（或由已获授权的非本人协调方代开），绝不向自己发申请**。旧窗交权后不再接新活。
+- **分角色软/硬水位（共享真相源 `Q\context_watermarks.py` + `Q\context_watermarks.json`）**：
+  - 高频 `NV*` 方向窗 / 活跃 `im-*` 总管 / 其余默认：**`600K` 软限（`[SOFT]`） / `700K` 硬限（`[HARD]`）**（`SOFT..HARD` 放行当前实验提交并提示自旋换窗，`>=HARD` 仅拦截新增 GPU 提交，查询/等待/收果/交接永不拦截）。
+  - 仓库管理（`monitor`）/ 跨方向总控（`controller`）：**`320K / 420K`**；独立冷审查（`auditor`）：**`220K / 300K`**；管线升级（`upgrade`）：**无自动换窗限制（由钱磊手动换）**。
+- **防上下文暴涨两条硬规**：
+  - 方向主窗**禁止直接批量 `search_web`**，统一交 `research` 子代理汇总回传；
+  - 新窗接班**不再重复整读 `00_common.md`**（共同纪律已在 `AGENTS.md`）。
+- **`/compact` vs 自动开新窗选型**：
+  - **无人值守（方向窗、总管、`monitor`、`upgrade`）一律自动开新窗口（自旋接班）**，禁止依赖需人工触发的 `/compact`；
+  - 仅在用户人工在场交互调试、希望保留同窗语境时由用户手动输入 `/compact`；独立审查或历史污染一律开新窗。
+- **零断档自旋接班闭环（严禁旧窗在候任窗 `READY` 前提前停机）**：
+  1. 触达本角色 `SOFT`（或预计下一轮跨越 `HARD`）时，完成当前原子落盘并写 `≤2 KB` 交接单 `Q\handover-<角色或线名>-<日期>.md`：
+     - **首部重心（必须保留且置顶）**：**宏观 Idea 与目标顶会定位** + **以中稿为核心的故事主线**（核心科学主张、拟铸概念、正文 2–4 个关键决定性证据的当前进度、还差哪块关键拼图即可收口成文）。
+     - **精简状态（只留关键指针）**：在途任务/请求键、当前证据版本、最高杠杆下一步、已证伪禁重做项。
+     - **防跑偏红线**：**不要在交接单或后续动作中过分执着于局部细碎调参优化，也不要教条式拘泥于之前调研规范里的繁琐实验理念**；一切服务于“把核心中稿故事讲硬、尽早达标收口或果断止损”。
+  2. 直接运行一键幂等接班命令：
+     ```powershell
+     python -X utf8 C:\Users\33539\Desktop\auto\offline-queue\context_watermarks.py rotate --role <direction|idea_manager|monitor|upgrade> --target <线名或角色名> --handover <交接单路径> --wait-ready 120
+     ```
+  3. **只有返回 `ROTATE_READY`（已核实新窗完成绑定切换或写入 `READY` 回执）后，旧窗方可停止接新活并退出**；若返回 `ROTATE_PENDING_RECOVERY`，旧窗**严禁提前停机**，须保持最低限度收果/运维并等待守护告警或二次接班。
+- **全部活跃角色均已获自旋换窗授权（钱磊 2026-12-24 确认）**：任何角色（含方向窗、专项总管、`monitor`、`upgrade`）均直接走 `context_watermarks.py rotate` 幂等自旋接班，绝不向自己发申请、也绝不干等人工开窗造成实验或运维断档。
