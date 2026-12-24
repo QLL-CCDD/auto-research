@@ -12,7 +12,7 @@
 
 ## 研究窗在作决定时报告
 
-每次授权核心构想审查、选下一步或收束前，对照[原题](../../../docs/handoff/a2r_solvers/ideas.md)、上次双方实际审过的命题和本次要证明的命题。没有已审命题就注明首次。对象、方法或机制、最强对照、价值来源、目标量、适用范围任意一项发生实质变化，就在当前 progress.md 独行记录，并在**同一检查点**沿原交接路径交当前唯一 HUB，附证据和反例。无需等到下个版本、下一拍、成熟阶段或实验末期。
+每次授权核心构想审查、选下一步或收束前，对照[原题](../../docs/handoff/a2r_solvers/ideas.md)、上次双方实际审过的命题和本次要证明的命题。没有已审命题就注明首次。对象、方法或机制、最强对照、价值来源、目标量、适用范围任意一项发生实质变化，就在当前 progress.md 独行记录，并在**同一检查点**沿原交接路径交当前唯一 HUB，附证据和反例。无需等到下个版本、下一拍、成熟阶段或实验末期。
 
 `核心重审｜变化项｜旧主张→新主张｜最强对照、原件和失败边界｜待双向复核`
 
@@ -20,7 +20,7 @@
 
 ## 总控、阶段检查和换窗
 
-- 在研究窗报告时即处理。原小时心跳的无参 pulse.py 查漏，换窗的 focus.py control 复查。两者只读生效以来在推线各版 progress.md 标记及 [review.py](../core_review/review.py) 的 status。完整查看用 `python -B -X utf8 M/focus.py core`，M 为本目录。按[原登记目录](../core_review/)的 README.md 和 review.py 核最新状态，脚本只定位，退出 0 只表示读取成功。
+- 在研究窗报告时即处理。原小时心跳的无参 pulse.py 查漏，换窗的 focus.py control 复查。两者只读生效以来在推线各版 progress.md 标记及 `_scratch/codex_a2r_physics_20261218/core_review/review.py` 的 status。完整查看用 `python -B -X utf8 C/focus.py core`（代码目录 `C` 为 `scripts/controller_v14`，运行态目录 `M` 为 `_scratch/codex_a2r_physics_20261218/controller_v14`）。按运行态同级 `core_review/` 的 README.md 和 review.py 核最新状态，脚本只定位，退出 0 只表示读取成功。
 - HUB 每次还要逐版核未审增量、纠错、阶段主张及最强简单解释。无标记但有变化时当场补判并转审，不能等研究窗补写。缺件、状态失败、送达不明或冲突，记待核并对原件和原回合查证。程序不投递，不补签，不修改停令或调度。
 - 对账按 [events.jsonl](renewal_20261219/events.jsonl) 原键留 core_review_link。核 case.json 的题号、办理人、命题与清单后记录 lane、marker_ref（如 CPL/v545/progress.md#3）、marker_sha256（去掉“核心重审｜”及其前缀，字段各自去首尾空白、以全角竖线连接后取 UTF-8 SHA-256）、case_id 和原件。focus.py core 显示标记及指纹。改动、未关联或缺案显示待核，语义去重由 HUB 判。没有实质变化的重放沿原单，不重复登记。状态异常、交棒或封存前在 core_review 目录用 `python -B -X utf8 review.py status --verify` 核清单，pending 仍是待收。
 - 在原接续单和下一代接续单保留本页入口、题号、上次实审命题、本次差异、证据指纹、各方实收和原件、分歧与下一动作。交棒前后按同一请求逐项核实，未完只续收。去重按命题实质和证据，历史标记与一次投递都不能证明已审。不同命题不得沿用旧结论。

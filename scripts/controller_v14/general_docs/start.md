@@ -1,6 +1,6 @@
 # 两个平台怎么启动
 
-在 Antigravity 的 C:/Users/33539/Desktop/auto 项目新对话里启动一次即可。无需预开 Codex 对话。使用[项目技能](../../../../../.agents/skills/start-research-line/SKILL.md)和[通用操作手册](launch.md)。方向可以很宽，无须先起题号，也无需把调研报告转贴给 Codex。
+在 Antigravity 的 C:/Users/33539/Desktop/auto 项目新对话里启动一次即可。无需预开 Codex 对话。使用[项目技能](../../../../.agents/skills/start-research-line/SKILL.md)和[通用操作手册](launch.md)。方向可以很宽，无须先起题号，也无需把调研报告转贴给 Codex。
 
 > 我想研究〈方向〉。按 start-research-line 自动推进。
 

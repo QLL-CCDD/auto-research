@@ -45,4 +45,4 @@
 
 以上判断复用原字段。给对方的摘要先说发现，再给关键证据和下一步。涉及限制时，只提会改变结论或行动的那一项。
 
-依据包括[选题与研究原则](../../../../../offline-queue/role_prompts/IDEA_RESEARCH_PRINCIPLES.md)、[低算力实验设计](../../../../docs/LOW_COMPUTE_ALGORITHMIC_IDEA_PLAYBOOK.md)、[论文关键证据](../../../../docs/TOP_VENUE_WRITING_PLAYBOOK.md)、[结果审查](../../../../docs/RESULT_REVIEW.md)、[贡献类型与判据](../../../../docs/CODEX_STAGE_REVIEW.md)、[失败复盘](../../../../../offline-queue/wm_failure_reflections.md)和[研究取舍](../plans/research_decisions.md)。
+依据包括[选题与研究原则](../../../../offline-queue/role_prompts/IDEA_RESEARCH_PRINCIPLES.md)、[低算力实验设计](../../../docs/LOW_COMPUTE_ALGORITHMIC_IDEA_PLAYBOOK.md)、[论文关键证据](../../../docs/TOP_VENUE_WRITING_PLAYBOOK.md)、[结果审查](../../../docs/RESULT_REVIEW.md)、[贡献类型与判据](../../../docs/CODEX_STAGE_REVIEW.md)、[失败复盘](../../../../offline-queue/wm_failure_reflections.md)和研究取舍（运行态 `plans/research_decisions.md`）。

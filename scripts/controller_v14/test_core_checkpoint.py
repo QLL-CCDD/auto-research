@@ -102,3 +102,24 @@ class Core(TestCase):
             for code in pulse.LANES.keys() - pulse.AUTO_HOLD.keys():
                 focus.active_lane_hint(code)
             self.assertEqual(hint.call_count, len(pulse.LANES.keys() - pulse.AUTO_HOLD.keys()))
+
+    def test_default_root_points_to_runtime_parent_not_scripts(self):
+        from controller_paths import runtime_root
+
+        expected_root = runtime_root(Path(cp.__file__).resolve().parent).parent
+        self.assertEqual(cp.ROOT, expected_root)
+        self.assertNotEqual(cp.ROOT, Path(cp.__file__).resolve().parent.parent)
+        self.assertEqual(cp.ROOT.parts[-2:], ("_scratch", "codex_a2r_physics_20261218"))
+
+        # Calling cp.show without root= uses cp.ROOT dynamically and succeeds when linked cleanly
+        self.progress(545, MARK)
+        log = self.root / "controller_v14" / "renewal_20261219" / "events.jsonl"
+        log.parent.mkdir(parents=True)
+        found, _ = cp.marks(self.root, {"CPL"})
+        (_, text), refs = next(iter(found.items()))
+        event = dict(event="core_review_link", marker_ref=refs[0], lane="CPL",
+                     marker_sha256=cp.sha256(text.encode()).hexdigest(), case_id="NV10-01-v545")
+        log.write_text(cp.json.dumps(event), encoding="utf-8")
+        self.script.write_text("print('NV10-01-v545 pending')\n", encoding="utf-8")
+        with patch.object(cp, "ROOT", self.root), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cp.show({"CPL"}), 0, out.getvalue())

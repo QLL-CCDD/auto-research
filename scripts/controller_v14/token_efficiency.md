@@ -1,6 +1,6 @@
 # 五线模型分工与等待 · 2026-12-22
 
-限已有授权，M 为本目录。建窗与交棒前按 [transfer 末条](renewal_20261219/transfer.md)、最新绑定、停令和原单末版收束证据核范围。仅续推获准且未收束的线。交付待验不等于实验在推。禁止新增巡检、监听、定时、广播、唤醒停令线或调整预算与验收。
+限已有授权，代码目录 C 为 scripts/controller_v14，运行态目录 M 为 _scratch/codex_a2r_physics_20261218/controller_v14。建窗与交棒前按 [transfer 末条](renewal_20261219/transfer.md)、最新绑定、停令和原单末版收束证据核范围。仅续推获准且未收束的线。交付待验不等于实验在推。禁止新增巡检、监听、定时、广播、唤醒停令线或调整预算与验收。
 
 ## 分工和等待
 
@@ -23,7 +23,7 @@
 
 按用户 19:15 追加决定，原 5 小时任务在独立分析成功后同时创建在推线、总控、监察的空白候任窗。原 HUB 先交研究窗、再归还总控和监察。交接窗核旧窗已结束和映射后才通知新 HUB 恢复同 ID 原心跳。例行交棒只按最新绑定与 transfer 末条，旧批次留作证据，不据旧 ID 派发。
 
-机械检查用已验证的本机 Python 3.11+，避开 WindowsApps 占位符。运行 `E:/miniconda3/python.exe -B -X utf8 M/focus.py control` 核三表、角色唯一性、原心跳 ID、频率、状态、目标及交接末行。计划暂停切换时显式加 `--expect PAUSED`。此项只读，不代替原生末轮、交接与回执。将静态检查、原 pulse、必要的到期检查合并，原生五窗一次批取最小状态，冲突才展开。收尾重新取证。OBS 仅核新事件，禁止为证明已换窗制造任务。
+机械检查用已验证的本机 Python 3.11+，避开 WindowsApps 占位符。运行 `E:/miniconda3/python.exe -B -X utf8 C/focus.py control` 核三表、角色唯一性、原心跳 ID、频率、状态、目标及交接末行。计划暂停切换时显式加 `--expect PAUSED`。此项只读，不代替原生末轮、交接与回执。将静态检查、原 pulse、必要的到期检查合并，原生五窗一次批取最小状态，冲突才展开。收尾重新取证。OBS 仅核新事件，禁止为证明已换窗制造任务。
 
 每拍仍核五窗、全部增量和更正、在途与登记、归档、六份报告同步、独立审查、OBS、原有筛选和收尾验收。先用一次原 pulse 加原生元数据，合并读取同批材料。无变化项保留已核版本、实核依据和未决，不复制全文。空闲、异常、版本缺口、时间冲突、补写和未兑现事项沿原程序深入检查。不能凭缓存、标题或进程状态判完成。
 
@@ -34,11 +34,12 @@
 仅供经授权的现有工作。以下为 PowerShell，版本号换成实际版本。常规读一次即可，无需在已有流程上再跑一遍。
 
 ```powershell
+$C = 'scripts/controller_v14'
 $M = '_scratch/codex_a2r_physics_20261218/controller_v14'
 $python = 'E:/miniconda3/python.exe'
-& $python -B -X utf8 "$M/focus.py" lane CPL v666 --chars 2000
-& $python -B -X utf8 "$M/focus.py" read "$M/continuity.md" --section '研究窗在本回合做完一项时'
-& $python -B -X utf8 "$M/focus.py" due CPL
+& $python -B -X utf8 "$C/focus.py" lane CPL v666 --chars 2000
+& $python -B -X utf8 "$C/focus.py" read "$C/continuity.md" --section '研究窗在本回合做完一项时'
+& $python -B -X utf8 "$C/focus.py" due CPL
 ```
 
 lane 可接一个或多个版本号（如 lane CPL v665 v666 --chars 6500），批取 progress、brief、版本报告，不给版本时只列最高版同号目录。read 可合并多份本线文本。仅原字节完全相同或已完整显示的字符前缀才引用，路径和摘要仍分列。lane 默认正文共 4000 字符，read 默认 3200 字符，可用 --chars 改变。退出 2 表示截断，按提示用 read 单文件和 --offset 接续，章节模式须保留 --section，核摘要一致。退出 3 表示缺件、变化或读取失败，按原件核实。due 仅在需批看标题时代替逐个打开，复用 pulse 的待核列表，不替代更正检查。任何缺项、摘要变化或科学判断均回到原件。

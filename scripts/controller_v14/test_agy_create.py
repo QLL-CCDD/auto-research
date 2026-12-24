@@ -74,3 +74,25 @@ class CreateConversation(unittest.TestCase):
                                   dict(self.env, ANTIGRAVITY_CONVERSATION_ID=""))
             http.assert_not_called()
         self.assertFalse(self.directory.exists())
+
+    def test_default_intents_dir_uses_runtime_root_not_code_dir(self):
+        from controller_paths import runtime_root
+
+        code_dir = Path(agy_create.__file__).resolve().parent
+        expected = runtime_root(code_dir) / "agy_create_intents"
+        self.assertEqual(agy_create.INTENTS_DIR, expected)
+        self.assertFalse(agy_create.INTENTS_DIR.is_relative_to(code_dir))
+
+        prompt_p = self.queue / "prompt.md"
+        prompt_p.write_text("只答中文", encoding="utf-8")
+        seen = {}
+
+        def fake_create(body, role, key, directory, env):
+            seen["directory"] = directory
+            return {"status": "created", "conversation_id": self.cid, "model_requested": body["model"]}
+
+        with patch.object(agy_create, "QUEUE", self.queue), \
+             patch.object(agy_create, "create", side_effect=fake_create):
+            rc = agy_create.main(["--role", "direction", "--key", "k1", "--title", "模拟", "--prompt", str(prompt_p)])
+        self.assertEqual(rc, 0)
+        self.assertEqual(seen["directory"], expected)

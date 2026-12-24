@@ -8,7 +8,7 @@
 
 **每次签发和验收先问，哪种结果会改变对用户原始问题的判断？** 按[研究取舍与验收](plans/research_decisions.md)执行。先在同一在推线内比较主攻、历史高潜力未决机会与暂不行动。停止失败实现时保留尚未否定的机制。每批必须留下判断变化或无增量的明确记录。连续两批同路径无增量，暂停同类试验，换版本、执行人或插入辅助项不清零。重访须说明新增判别信息。用户停令即刻生效。
 
-2026-12-22 用户新令。仅适用于 Auto 的 A2R 五线。替代旧文中的“子窗自选下一版、连续自由扩版、事后再规划”。原预算、停令、物理约束、隔离、独立留出和审查仍有效。M 为本目录，R 为 M/renewal_20261219，H 为 docs/handoff/a2r_solvers。
+2026-12-22 用户新令。仅适用于 Auto 的 A2R 五线。替代旧文中的“子窗自选下一版、连续自由扩版、事后再规划”。原预算、停令、物理约束、隔离、独立留出和审查仍有效。代码目录 C 为 scripts/controller_v14，运行态目录 M 为 _scratch/codex_a2r_physics_20261218/controller_v14，R 为 M/renewal_20261219，H 为 docs/handoff/a2r_solvers。
 
 ## 每五小时独立分析窗的标题
 
@@ -33,7 +33,7 @@
 
 从 [overview.md](plans/overview.md) 和上批实际验收恢复长期假设、最终能力、最强反证、未解机会、停止的实现及重访条件。首次接管只按已授权且在推的原件补当前判断。资源优先用于决定主张的主攻和强反证，辅助项列阻碍及结束条件。以目标量、可作用空间、可支付代价和反例解释优先级。未知如实写，不能靠版本数或代理指标替代。
 
-1. 核最新用户指令、原题、当前三表和 transfer 末条、各线原单及收束实物、纠错、在途作业和上次已审命题。母窗先独立对照 [H/ideas.md](../../../docs/handoff/a2r_solvers/ideas.md) 与真实证据，再看空白分析和监察意见，写清采纳或否决的依据。不能把阶段卡、临时解法或最好看的指标替换成原始目标。
+1. 核最新用户指令、原题、当前三表和 transfer 末条、各线原单及收束实物、纠错、在途作业和上次已审命题。母窗先独立对照 [H/ideas.md](../../docs/handoff/a2r_solvers/ideas.md) 与真实证据，再看空白分析和监察意见，写清采纳或否决的依据。不能把阶段卡、临时解法或最好看的指标替换成原始目标。
 2. 维护 `M/plans/overview.md`，仅为仍在推的方向写原主张、当前可支持范围、最强审稿质疑与反例、最缺哪条证据、下一项如何改变判断、成本与状态。按 12 月 22 日用户最新范围，DIS、DAM、BUD 暂不总结或展开历史，PRE 补单收束后只核原交稿验收。独立分析、母窗与监察均沿用此范围。停令线沿用必要状态记录，未获用户新授权不再纳入实验规划。首轮按需参考[切换核对单](plans/transition.md)，之后只按增量更新。
 3. 按论文证据价值排序。优先能推翻核心解释的强对照、排除预算或输入优势的对照、验证机制必要性的消融、未见对象整轨迁移、失败边界与真实代价。保留负结果和不同解释。若两种结果走同一路，先查复用和停止条件。没有胜率估算依据时不报中稿概率，不为显著性挑样本。未冻结的探索不能伪装成独立确认。
 4. 只对可执行的线签发 `M/plans/current/<CODE>.json`。每项指明样本身份和独立分母、强简单法与最强现有基线、同信息同预算、留出限制、主要指标及阈值来源、退化护栏、正反结果各触发什么、代价上限、产物和停损。正式 confirm 仍需独立初审 PASS。核一次已有证据足以解决的事项，不重复跑。计划通过不等于上卡许可。
@@ -49,14 +49,15 @@
 - 母窗在 `auto-research` 根目录执行下列命令（示例中的变量填实值）。仅校验通过、原工作已对账、无冲突时才沿原 `prepare → sent → accepted` 送达当前唯一执行窗。投递含计划路径、计划 ID、此次完整事件键、准许项号、版本边界、回执位置与停止条件。接单、实际启动、产物、验收分别留证。送达未知先查原件与末轮，不重发。
 
 ```powershell
+$C = 'scripts/controller_v14'
 $M = '_scratch/codex_a2r_physics_20261218/controller_v14'
 $py = 'E:/miniconda3/python.exe'
-& $py -B -X utf8 "$M/plan_gate.py" check CPL --key $evidenceKey
+& $py -B -X utf8 "$C/plan_gate.py" check CPL --key $evidenceKey
 # 子窗在母窗登记本事件 accepted 后，开工时只对本项调用一次 start
 # 只读预检可用 check，预检不能代替 start
-& $py -B -X utf8 "$M/plan_gate.py" check CPL --item $taskId --event $eventKey
+& $py -B -X utf8 "$C/plan_gate.py" check CPL --item $taskId --event $eventKey
 if ($LASTEXITCODE -eq 0) {
-    & $py -B -X utf8 "$M/plan_gate.py" start CPL --item $taskId --event $eventKey
+    & $py -B -X utf8 "$C/plan_gate.py" start CPL --item $taskId --event $eventKey
 }
 ```
 

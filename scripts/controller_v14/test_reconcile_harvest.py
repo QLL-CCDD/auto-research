@@ -18,7 +18,10 @@ from general_store import find_repo_root  # noqa: E402
 
 
 def _load_host():
-    return gb.load_host(find_repo_root(HERE))
+    repo = find_repo_root(HERE)
+    host = gb.load_host(repo, prefer_deployed=False)
+    assert Path(host.__file__).resolve().is_relative_to(repo.resolve()), host.__file__
+    return host
 
 
 class TestReconcileHarvestActualCost(unittest.TestCase):

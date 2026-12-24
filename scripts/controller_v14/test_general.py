@@ -23,7 +23,8 @@ SOURCE = find_repo_root(HERE)
 class GeneralFlowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.host = load_host(SOURCE)
+        cls.host = load_host(SOURCE, prefer_deployed=False)
+        assert Path(cls.host.__file__).resolve().is_relative_to(SOURCE.resolve()), cls.host.__file__
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

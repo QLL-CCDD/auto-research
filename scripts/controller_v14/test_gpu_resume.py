@@ -20,8 +20,7 @@ from plan_strategy import digest
 
 
 _REPO = find_repo_root(Path(__file__).resolve().parent)
-_DEPLOYED_Q = _REPO.parent / "offline-queue"
-SOURCE = _DEPLOYED_Q if (_DEPLOYED_Q / "gpu_queue.py").is_file() else (_REPO / "scripts" / "offline_queue")
+SOURCE = _REPO / "scripts" / "offline_queue"
 TOPIC = "NV504-09"
 REQUEST = f"{TOPIC}-general-execution-0010-674d5eb2d2"
 ATTEMPT = "a1_64141d85"

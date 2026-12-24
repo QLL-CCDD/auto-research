@@ -17,10 +17,13 @@ EXECUTION_ROUTE = "astra_high_v1"
 MOTHER_PLAN = "astra_mother_v1"
 
 
-def load_host(repository):
-    queue = Path(os.environ.get("AUTO_RESEARCH_QUEUE_DIR") or repository.parent / "offline-queue")
-    deployed = queue / "gpt_bridge_host.py"
-    path = deployed if deployed.is_file() else repository / "scripts" / "offline_queue" / "gpt_bridge_host.py"
+def load_host(repository, *, prefer_deployed=True):
+    if prefer_deployed:
+        queue = Path(os.environ.get("AUTO_RESEARCH_QUEUE_DIR") or repository.parent / "offline-queue")
+        deployed = queue / "gpt_bridge_host.py"
+        path = deployed if deployed.is_file() else repository / "scripts" / "offline_queue" / "gpt_bridge_host.py"
+    else:
+        path = repository / "scripts" / "offline_queue" / "gpt_bridge_host.py"
     spec = importlib.util.spec_from_file_location("general_existing_bridge", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

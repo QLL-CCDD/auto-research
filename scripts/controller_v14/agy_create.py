@@ -11,10 +11,11 @@ from pathlib import Path
 import re
 
 
-from controller_paths import find_repo_root
+from controller_paths import find_repo_root, runtime_root
 
 HERE = Path(__file__).resolve().parent
 REPO = find_repo_root(HERE)
+INTENTS_DIR = runtime_root(HERE) / "agy_create_intents"
 QUEUE = Path(os.environ.get("AUTO_RESEARCH_QUEUE_DIR") or (REPO.parent / "offline-queue"))
 ENDPOINT = "/product.v1.ConversationService/CreateConversation"
 ROLES = ("direction", "idea_manager", "review")
@@ -131,7 +132,7 @@ def main(argv=None):
         title = args.title if args.title_file is None else project_text(args.title_file).strip()
         body = payload(QUEUE, args.role, title, project_text(args.prompt))
         result = ({"status": "dry_run", "role": args.role, "model_requested": body["model"]} if args.dry_run
-                  else create(body, args.role, args.key, HERE / "agy_create_intents", os.environ))
+                  else create(body, args.role, args.key, INTENTS_DIR, os.environ))
     except (OSError, ValueError) as exc:
         print(json.dumps({"status": "blocked", "reason": str(exc)}, ensure_ascii=False))
         return 1

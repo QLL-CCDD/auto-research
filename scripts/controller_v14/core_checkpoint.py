@@ -6,7 +6,9 @@ import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parent.parent
+from controller_paths import runtime_root
+
+ROOT = runtime_root(Path(__file__).resolve().parent).parent
 # Include the version open when the user introduced the rule, even after rotation.
 START = {"CPL": 544, "PRE": 889, "DIS": 1278, "DAM": 928, "BUD": 460}
 MARK = re.compile(r"核心重审\s*[｜|]")
@@ -99,7 +101,9 @@ def reconcile(root, found, output, lanes):
     return errors
 
 
-def show(lanes, detail=False, root=ROOT):
+def show(lanes, detail=False, root=None):
+    if root is None:
+        root = ROOT
     found, errors = marks(root, lanes)
     print("核心重审｜逐项核原题、上次实审和本次证据，漏标也查。历史标记只定位，按 core_checkpoint.md 对账，勿重派。")
     items = list(found.items())

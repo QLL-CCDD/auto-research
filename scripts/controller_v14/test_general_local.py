@@ -23,7 +23,7 @@ class LocalFlowTests(unittest.TestCase):
     ptr = test_general.GeneralFlowTests.ptr
     save = staticmethod(test_general.GeneralFlowTests.save)
     plan_answer = test_general.GeneralFlowTests.plan_answer
-    host = test_general.load_host(test_general.SOURCE)
+    host = test_general.load_host(test_general.SOURCE, prefer_deployed=False)
 
     def setup_local(self, **settings):
         self.m = self.repo / self.host.GENERAL_RUNTIME_DIR

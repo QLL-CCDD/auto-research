@@ -148,6 +148,17 @@ class Example:
         return Training(model, optimizer, step, finish, data, sampler, environment, scheduler, scaler)
 
 
+def _worker_command(*extra):
+    if __name__ == "__main__":
+        return [sys.executable, "-B", __file__, *extra]
+    parent_dir = str(Path(__file__).resolve().parent)
+    code = (
+        f"import sys; sys.path.insert(0, {parent_dir!r}); "
+        f"import {__name__} as _m; _m._cli(sys.argv[1:])"
+    )
+    return [sys.executable, "-B", "-c", code, *extra]
+
+
 def forbidden():
     raise AssertionError("This invocation already had a result or should have stopped")
 
@@ -183,8 +194,8 @@ class TrainingCheckpointTests(unittest.TestCase):
     def test_process_exit_recovers_every_training_state(self):
         baseline = Example()
         expected = run_training(Path(self.base.name) / "baseline", IDENTITY, self.schedule, baseline.build)
-        process = subprocess.run([sys.executable, "-B", __file__, "--crash", str(self.directory),
-                                  repr(self.schedule.deadline_unix)], capture_output=True, timeout=45)
+        process = subprocess.run(_worker_command("--crash", str(self.directory),
+                                 repr(self.schedule.deadline_unix)), capture_output=True, timeout=45)
         self.assertEqual(process.returncode, 27, process.stderr.decode(errors="replace"))
         resumed = Example()
         actual = self.run_example(resumed, resume_only=True)
@@ -300,16 +311,16 @@ class TrainingCheckpointTests(unittest.TestCase):
 
     def test_concurrent_process_does_not_train(self):
         def build():
-            process = subprocess.run([sys.executable, "-B", __file__, "--lock-probe", str(self.directory),
-                                      repr(self.schedule.deadline_unix)], capture_output=True, timeout=45)
+            process = subprocess.run(_worker_command("--lock-probe", str(self.directory),
+                                     repr(self.schedule.deadline_unix)), capture_output=True, timeout=45)
             self.assertEqual(process.returncode, 31, process.stderr.decode(errors="replace"))
             return Example().build()
 
         self.assertEqual(run_training(self.directory, IDENTITY, self.schedule, build).step, 8)
 
     def supervised(self, action, **kwargs):
-        command = [sys.executable, "-B", __file__, action, str(self.directory),
-                   repr(self.schedule.deadline_unix)]
+        command = _worker_command(action, str(self.directory),
+                                  repr(self.schedule.deadline_unix))
         return supervise_training(command, self.directory, IDENTITY, self.schedule, **kwargs)
 
     def test_supervisor_recovers_after_real_unexpected_exit(self):
@@ -376,20 +387,24 @@ def supervised_worker(action, path, schedule):
         native_exit()
 
 
+def _cli(argv):
+    action, path, deadline = argv
+    schedule = CheckpointSchedule(8, 3, float(deadline), True)
+    if action == "--crash":
+        run_training(path, IDENTITY, schedule, Example(crash_step=5, hard_exit=True).build)
+    elif action == "--lock-probe":
+        try:
+            run_training(path, IDENTITY, schedule, forbidden)
+        except CheckpointError as exc:
+            if "exclusive checkpoint lock" in str(exc):
+                sys.exit(31)
+            raise
+    else:
+        supervised_worker(action, path, schedule)
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 4:
-        action, path, deadline = sys.argv[1:]
-        schedule = CheckpointSchedule(8, 3, float(deadline), True)
-        if action == "--crash":
-            run_training(path, IDENTITY, schedule, Example(crash_step=5, hard_exit=True).build)
-        elif action == "--lock-probe":
-            try:
-                run_training(path, IDENTITY, schedule, forbidden)
-            except CheckpointError as exc:
-                if "exclusive checkpoint lock" in str(exc):
-                    sys.exit(31)
-                raise
-        else:
-            supervised_worker(action, path, schedule)
+        _cli(sys.argv[1:])
     else:
         unittest.main()

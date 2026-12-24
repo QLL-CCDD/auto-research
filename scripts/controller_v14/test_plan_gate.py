@@ -22,7 +22,7 @@ class PlanGateTests(unittest.TestCase):
     def setUp(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        data = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        data = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         self.root = root = data / "_scratch" / "case-set" / "controller"
         self.repo = root.resolve().parents[2]
         self.reports = data / "reports"

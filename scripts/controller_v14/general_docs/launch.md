@@ -1,6 +1,6 @@
 # 从一个方向开始 · Antigravity 专项总管与方向窗
 
-工作区 C:/Users/33539/Desktop/auto，R 为其下 auto-research，Q 为同级 offline-queue。先进入 R。M 为 R/_scratch/codex_a2r_physics_20261218/controller_v14。下文 G 表示 `E:/miniconda3/python.exe -B -X utf8 <M>/general.py`，尖括号均替换为实值，时间使用带时区的 ISO 时间。这里只办理用户授权的新研究方向，演练到只读核对为止。
+工作区 C:/Users/33539/Desktop/auto，R 为其下 auto-research，Q 为同级 offline-queue。先进入 R。代码目录 C 为 R/scripts/controller_v14，运行态目录 M 为 R/_scratch/codex_a2r_physics_20261218/controller_v14。下文 G 表示 `E:/miniconda3/python.exe -B -X utf8 <C>/general.py`，尖括号均替换为实值，时间使用带时区的 ISO 时间。这里只办理用户授权的新研究方向，演练到只读核对为止。
 
 ## 用户只说一次
 
@@ -21,7 +21,7 @@
 总管直接执行，不让用户代办。标题文件仅一行，传入的 key 是该职责、方向与代次的固定 ASCII 标识。同一代次仅创建一次，不按时钟变化生成新键。模型按 role_models.json 的 direction、idea_manager 或 review 读取。各空缺角色使用各自完整的提示词。角色签发与接班授权仍依原规则。
 
 ```text
-E:/miniconda3/python.exe -B -X utf8 <M>/agy_create.py --role direction --key <稳定键> --prompt <完整方向提示词.md> --title-file <单行标题.txt>
+E:/miniconda3/python.exe -B -X utf8 <C>/agy_create.py --role direction --key <稳定键> --prompt <完整方向提示词.md> --title-file <单行标题.txt>
 python -X utf8 <Q>/ar_mail.py wait --to <总管自己的地址> --timeout <距下一待办截止的正秒数>
 ```
 
