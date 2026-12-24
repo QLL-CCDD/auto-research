@@ -16,8 +16,10 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 import datetime as _dt
+import errno
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -39,23 +41,944 @@ CONFIG_FILE = "gpt_bridge_config.json"
 HEARTBEAT_FILE = "gpt_bridge_heartbeat.json"
 LEGACY_FILE = "gpt_bridge.json"
 STATE = "gpt_bridge_state.json"
+THREADS_FILE = "gpt_bridge_threads.json"
 LOGS = "gpt_bridge_logs"
 
 VERDICTS = ("OK", "ISSUES", "BLOCKED", "DONE")
 KINDS = ("cross_check", "validate", "branch_run", "analyze")
 READONLY_KINDS = ("cross_check", "analyze")
+GENERAL_CONTROLLER_DIR = Path("_scratch", "codex_a2r_physics_20261218", "controller_v14")
+GENERAL_EXECUTION_ROUTE = "astra_high_v1"
+GENERAL_MOTHER_PLAN = "astra_mother_v1"
+CLI_START_TRANSIENT = -30
+GENERAL_EXECUTION_PROFILES = {
+    "code_edit": "astra_high_coding",
+    "debug": "astra_high_coding",
+    "script_repro": "astra_high_coding",
+    "run_only": "astra_high_run_only",
+}
 DEFAULTS = {
     "enabled": True,
     "codex": "",
     "model": "gpt-6.3-astra",
     "effort": "high",
+    "effort_by_kind": {
+        "analyze": "high",
+        "cross_check": "high",
+        "validate": "high",
+        "branch_run": "high",
+    },
+    "model_by_profile": {
+        "astra_high_analysis": "gpt-6.3-astra",
+        "astra_high_judgment": "gpt-6.3-astra",
+        "astra_high_coding": "gpt-6.3-astra",
+        "astra_high_run_only": "gpt-6.3-astra",
+        "sol_high_coding": "gpt-6.2-sol",
+        "sol_high_run_only": "gpt-6.2-sol",
+    },
+    "effort_by_profile": {
+        "astra_high_analysis": "high",
+        "astra_high_judgment": "high",
+        "astra_high_coding": "high",
+        "astra_high_run_only": "high",
+        "sol_high_coding": "high",
+        "sol_high_run_only": "high",
+    },
     "workdir": str(REPO.parent),
     "repo": str(REPO),
     "timeout_s": 6 * 3600,
     "max_parallel": 2,
+    "windows_write_parallel": 1,
+    "windows_write_stagger_s": 45,
+    "stall_warn_s": 120,
+    "stall_timeout_s": 1200,
+    "exit_grace_s": 45,
     "max_attempts": 2,
-    "topic_branch_budget_cap_gpuh": 6.0,
+    "topic_branch_budget_cap_gpuh": 999.0,
+    "stage0a_analyze_cap_per_topic": 1,
+    "context_pack_max_bytes": 16000,
+    "require_evidence_files_exist": True,
+    "thread_reuse_enabled": True,
+    "thread_reuse_ttl_s": 600,
+    "thread_reuse_max_tokens": 120000,
+    "thread_reuse_max_turns": 4,
+    "local_readonly_retry_delay_s": 10,
 }
+
+_JUDGMENT_HINTS = (
+    "科学判断", "独立判断", "反例", "替代解释", "新颖性", "成文价值", "归因", "机制",
+    "机理", "假说", "证伪", "盲审", "审稿", "可辨识", "novelty", "counterexample",
+    "falsif", "scientific", "hypothesis", "attribution", "publishable", "judgment",
+)
+_CODING_HINTS = (
+    "写码", "改码", "编程", "调试", "修复脚本", "补脚本", "复算脚本", "实现脚本",
+    "重构", "修bug", "patch", "refactor", "debug", "implement", "script", "code_edit",
+    "coding", "fix bug",
+)
+_RUN_ONLY_HINTS = (
+    "只运行", "仅运行", "原样复现", "重跑", "run_only", "replay only", "re-run only",
+)
+
+
+_NEGATION_CLAUSE_RE = re.compile(
+    r"(?:不做|不涉及|无需|不要|不含|免做|不进行|禁止|勿做|不负责|no\s+|without\s+|skip\s+|do\s+not\s+)"
+    r"[^，。；;\n,.!！?？]{0,24}",
+    flags=re.IGNORECASE,
+)
+_THESIS_BG_RE = re.compile(r"\[\[THESIS_BG\]\].*?\[\[/THESIS_BG\]\]", flags=re.S)
+
+
+def _strip_background_blocks(text: str) -> str:
+    """Remove frozen thesis background blocks so research-story wording does not misroute task classification."""
+    return _THESIS_BG_RE.sub(" ", str(text or ""))
+
+
+def _strip_negated_clauses(text: str) -> str:
+    """Remove negated clauses like '不做科学判断' / 'without scientific judgment' before hint matching."""
+    return _NEGATION_CLAUSE_RE.sub(" ", _strip_background_blocks(text))
+
+
+def _general_execution_profile_matches(route: dict, task_mode: str) -> bool:
+    expected = GENERAL_EXECUTION_PROFILES.get(str(task_mode))
+    return (
+        expected is not None
+        and isinstance(route, dict)
+        and not route.get("blocked_hybrid")
+        and (route.get("profile"), route.get("model"), route.get("effort"))
+        == (expected, "gpt-6.3-astra", "high")
+    )
+
+
+def resolve_model_and_effort(
+    kind: str,
+    meta: dict,
+    body: str,
+    cfg: dict,
+    contract: dict,
+) -> dict:
+    """Shared model/effort routing for both dry-run and real codex exec argv.
+
+    Policy (2026-12-22):
+    - Inspects ONLY pure request body (never metadata/paths containing 'script' etc.).
+    - Strips negated clauses so '只实现复算脚本，不做科学判断' routes cleanly to gpt-6.2-sol high.
+    - analyze / cross_check / independent scientific judgment -> gpt-6.3-astra high.
+    - execution on a validated general request marked astra_high_v1 -> gpt-6.3-astra high.
+    - other explicit coding / debugging / repro script (without judgment) -> gpt-6.2-sol high.
+    - Genuine mixed/hybrid tasks (coding + scientific judgment) are flagged `blocked_hybrid=True` so
+      pre-execution gates reject them and require splitting responsibilities before launch.
+    """
+    k = str(kind or "").strip().lower()
+    model_map = dict(DEFAULTS["model_by_profile"])
+    if isinstance(cfg.get("model_by_profile"), dict):
+        model_map.update(cfg["model_by_profile"])
+    eff_prof_map = dict(DEFAULTS["effort_by_profile"])
+    if isinstance(cfg.get("effort_by_profile"), dict):
+        eff_prof_map.update(cfg["effort_by_profile"])
+    eff_kind_map = cfg.get("effort_by_kind") if isinstance(cfg.get("effort_by_kind"), dict) else {}
+
+    warnings: list[str] = []
+    blocked_hybrid = False
+    explicit_mode = str(
+        meta.get("task_mode") or meta.get("execution_profile") or meta.get("work_type") or ""
+    ).strip().lower()
+    # Use ONLY pure body (not metadata/paths), and strip negated clauses before keyword matching
+    body_positive = _strip_negated_clauses(str(body or "")).lower()
+
+    if k in ("analyze", "cross_check"):
+        profile = "astra_high_analysis"
+        reason = f"kind={k} requires independent analysis/judgment (Astra 6.3 High)"
+        if explicit_mode in ("code_edit", "coding", "debug", "script_repro", "run_only"):
+            warnings.append(f"kind={k} ignores coding mode '{explicit_mode}' and stays on Astra 6.3 High")
+    elif k in ("validate", "branch_run"):
+        has_judgment = any(h in body_positive for h in _JUDGMENT_HINTS)
+        has_coding = any(h in body_positive for h in _CODING_HINTS)
+        has_run_only = any(h in body_positive for h in _RUN_ONLY_HINTS)
+
+        if explicit_mode in ("science_judgment", "judgment", "analysis", "scientific"):
+            if has_coding:
+                profile = "astra_high_judgment"
+                blocked_hybrid = True
+                reason = "explicit science_judgment mixed with coding instructions -> split required"
+                warnings.append("HYBRID_SPLIT_REQUIRED: 科学判断与接令写码混合，须拆分为 Astra 6.3 High(判断) 与 Sol 6.2 High(写码) 两单")
+            else:
+                profile = "astra_high_judgment"
+                reason = f"explicit task_mode={explicit_mode} -> Astra 6.3 High"
+        elif explicit_mode in ("hybrid", "mixed"):
+            profile = "astra_high_judgment"
+            blocked_hybrid = True
+            reason = "explicit hybrid task -> rejected before execution; split responsibilities required"
+            warnings.append("HYBRID_SPLIT_REQUIRED: 混合任务(判断+写码)执行前退回，须拆分为独立判断(Astra 6.3 High)与接令写码(Sol 6.2 High)两单")
+        elif explicit_mode in ("code_edit", "coding", "debug", "script_repro"):
+            if has_judgment:
+                profile = "astra_high_judgment"
+                blocked_hybrid = True
+                reason = f"task_mode={explicit_mode} conflicts with positive scientific-judgment request in body -> split required"
+                warnings.append("HYBRID_SPLIT_REQUIRED: 写码单正文含正向科学判断/反例要求，执行前退回拆分职责")
+            else:
+                profile = "sol_high_coding"
+                reason = f"explicit instructed coding/script task_mode={explicit_mode} -> Sol 6.2 High"
+        elif explicit_mode == "run_only":
+            if has_judgment:
+                profile = "astra_high_judgment"
+                blocked_hybrid = True
+                reason = "task_mode=run_only conflicts with positive scientific-judgment request in body -> split required"
+                warnings.append("HYBRID_SPLIT_REQUIRED: run_only 正文含正向科学判断要求，执行前退回拆分职责")
+            else:
+                profile = "sol_high_run_only"
+                reason = "explicit run_only reproduction -> Sol 6.2 High"
+        else:
+            if has_judgment and has_coding:
+                profile = "astra_high_judgment"
+                blocked_hybrid = True
+                reason = "inferred hybrid (judgment + coding) -> rejected before execution; split required"
+                warnings.append("HYBRID_SPLIT_REQUIRED: 检测到判断+写码混合职责，执行前退回，须拆单并显式声明 task_mode")
+            elif has_judgment:
+                profile = "astra_high_judgment"
+                reason = "inferred scientific judgment -> Astra 6.3 High"
+            elif has_coding:
+                profile = "sol_high_coding"
+                reason = "inferred instructed coding/debug/script task -> Sol 6.2 High"
+            elif has_run_only:
+                profile = "sol_high_run_only"
+                reason = "inferred run_only reproduction without scientific judgment -> Sol 6.2 High"
+            else:
+                profile = "astra_high_judgment"
+                reason = "default conservative routing for unspecified validate/branch_run -> Astra 6.3 High"
+                warnings.append("未声明 task_mode 且非纯编程/纯运行，保守分配 Astra 6.3 High（建议在 front-matter 显式写 task_mode）")
+    else:
+        profile = "astra_high_analysis"
+        reason = f"fallback for unknown kind={k} -> Astra 6.3 High"
+
+    general_profile = GENERAL_EXECUTION_PROFILES.get(explicit_mode)
+    if (contract.get("execution_route") == GENERAL_EXECUTION_ROUTE
+            and general_profile and profile in {"sol_high_coding", "sol_high_run_only"}):
+        profile = general_profile
+        reason = f"general execution task_mode={explicit_mode} -> Astra 6.3 High"
+        model = str(model_map[profile]).strip()
+        effort = str(eff_prof_map[profile]).strip()
+    else:
+        model = str(model_map.get(profile) or cfg.get("model") or "gpt-6.3-astra").strip()
+        effort = str(eff_prof_map.get(profile) or eff_kind_map.get(k) or cfg.get("effort") or "high").strip()
+
+    return {
+        "profile": profile,
+        "model": model,
+        "effort": effort,
+        "reason": reason,
+        "warnings": warnings,
+        "blocked_hybrid": blocked_hybrid,
+    }
+
+
+def build_codex_argv(
+    cfg: dict,
+    contract: dict,
+    route: dict,
+    last_msg_path: Path,
+    req_path: Path,
+    attempt_dir: Path,
+    resume_thread_id: str | None = None,
+) -> list[str]:
+    """Build exact codex exec argv using the shared route object.
+
+    When resume_thread_id is supplied, emits `codex -a never exec [exec-opts] resume [resume-opts] <id> -`
+    so sandbox/workdir/add-dir flags stay enforced while reusing short-TTL prompt cache.
+    """
+    if resume_thread_id:
+        argv = [
+            cfg["codex"], "-a", "never", "exec",
+            "-C", cfg["workdir"],
+            "--sandbox", contract["sandbox_mode"],
+        ]
+        if contract["sandbox_mode"] == "workspace-write":
+            argv += [
+                "-c", f"sandbox_workspace_write.network_access={'true' if contract['network_access'] else 'false'}",
+                "--add-dir", str(QUEUE_DIR), "--add-dir", cfg["repo"], "--add-dir", str(attempt_dir),
+            ]
+        else:
+            argv += ["--add-dir", cfg["repo"], "--add-dir", str(req_path.parent)]
+        argv += [
+            "resume",
+            "-m", route["model"],
+            "-c", f'model_reasoning_effort="{route["effort"]}"',
+            "--skip-git-repo-check",
+            "--output-last-message", str(last_msg_path),
+            "--json",
+            resume_thread_id,
+            "-",
+        ]
+        return argv
+
+    topic_dir = contract.get("local_topic_dir")
+    receipt_only = contract.get("receipt_only_recovery")
+    workdir = str(attempt_dir) if receipt_only else topic_dir or cfg["workdir"]
+    argv = [
+        cfg["codex"], "-a", "never", "exec", "-m", route["model"],
+        "-c", f'model_reasoning_effort="{route["effort"]}"', "-C", workdir, "--skip-git-repo-check",
+        "--sandbox", contract["sandbox_mode"], "--output-last-message", str(last_msg_path),
+    ]
+    if contract["sandbox_mode"] == "workspace-write":
+        argv += ["-c", f"sandbox_workspace_write.network_access={'true' if contract['network_access'] else 'false'}"]
+        if receipt_only:
+            roots = [str(Path(cfg["repo"]) / contract["isolated_workdir"])]
+        elif topic_dir:
+            isolated_parent = (Path(cfg["repo"]) / contract["isolated_workdir"]).parent
+            roots = [str(QUEUE_DIR)] if contract["allow_gpu"] else []
+            roots.append(str(isolated_parent))
+        else:
+            roots = [str(QUEUE_DIR), cfg["repo"], str(attempt_dir)]
+        for root in dict.fromkeys(roots):
+            argv += ["--add-dir", root]
+    else:
+        argv += ["--add-dir", cfg["repo"], "--add-dir", str(req_path.parent)]
+    for key, value in contract.get("gpu_submission_identity", {}).items():
+        argv += ["-c", f"shell_environment_policy.set.{key}={json.dumps(value)}"]
+    argv += ["--json", "-"]
+    return argv
+
+
+def _thread_scope_key(contract: dict, route: dict) -> str | None:
+    """Strict allowlist for short-TTL thread reuse: ONLY read-only `analyze` (never cross_check, confirm, or workspace-write)."""
+    topic = str(contract.get("topic") or "").strip()
+    if not topic:
+        return None
+    if str(contract.get("sandbox_mode") or "") != "read-only":
+        return None
+    if str(contract.get("kind") or "").strip().lower() != "analyze":
+        return None
+    if str(contract.get("stage") or "").strip().lower() == "confirm":
+        return None
+    if contract.get("fresh_thread") is True:
+        return None
+    profile = str(route.get("profile") or "")
+    model = str(route.get("model") or "")
+    effort = str(route.get("effort") or "")
+    return f"{topic}|analyze|{profile}|{model}|{effort}|read-only"
+
+
+def _pid_is_alive(pid: int | None) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            import ctypes
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not handle:
+                return False
+            try:
+                code = ctypes.c_ulong()
+                if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                    return code.value == STILL_ACTIVE
+                return False
+            finally:
+                ctypes.windll.kernel32.CloseHandle(handle)
+        except Exception:
+            return True
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _read_threads() -> dict:
+    p = QUEUE_DIR / THREADS_FILE
+    if not p.is_file():
+        return {"schema_version": 1, "scopes": {}}
+    try:
+        d = json.loads(p.read_text(encoding="utf-8-sig"))
+        if isinstance(d, dict) and isinstance(d.get("scopes"), dict):
+            return d
+    except (OSError, ValueError):
+        pass
+    return {"schema_version": 1, "scopes": {}}
+
+
+def _mother_log_telemetry(path, attempt_id):
+    """Read only the last invocation for this exact read-only Astra attempt."""
+    if path.resolve() != path or not path.is_file():
+        return {}
+    marker = re.compile(
+        rf"^=== [^\n]+ attempt \d+ \({re.escape(attempt_id)}\) "
+        r"profile=astra_high_analysis model=gpt-6\.3-astra effort=high sandbox=read-only(?: |$)"
+    )
+    events = []
+    thread_ids = set()
+    matching = False
+    with path.open("r", encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if line.startswith("=== "):
+                matching = bool(marker.match(line))
+                events = []
+                thread_ids = set()
+            elif matching and line.startswith("{") and any(
+                    key in line for key in ('"thread.started"', '"token_count"', '"turn.completed"')):
+                events.append(line)
+                event = json.loads(line)
+                if isinstance(event, dict) and event.get("type") == "thread.started":
+                    thread_id = event.get("thread_id")
+                    if not isinstance(thread_id, str):
+                        return {}
+                    thread_ids.add(thread_id)
+    if len(thread_ids) != 1:
+        return {}
+    telemetry = _parse_codex_json_telemetry("".join(events).encode("utf-8"))
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", telemetry.get("thread_id") or ""):
+        return {}
+    return telemetry
+
+
+def _accepted_batch_planning_receipt(area, records, batch):
+    """Recover the frozen planning pointer from an older acceptance packet."""
+    receipt = batch.get("receipt") or {}
+    if not receipt.get("path") or not receipt.get("sha256"):
+        return {}
+    repo = area.parents[len(GENERAL_CONTROLLER_DIR.parts) + 1]
+    reply_path = repo / receipt["path"]
+    rid = reply_path.parent.name
+    rec = records.get(rid, {})
+    packet_path = area / "bridge" / rid / "input.json"
+    reply_expected = packet_path.with_name("reply.json")
+    plan_path = area / "batches" / batch["event"] / "plan.json"
+    prepare = batch["prepare"]
+    if (rec.get("role") != "accept" or rec.get("topic") != area.name
+            or reply_path != reply_expected or reply_path.resolve() != reply_path
+            or plan_path.resolve() != plan_path or not plan_path.is_relative_to(area / "batches")
+            or packet_path.resolve() != packet_path
+            or rec["packet"]["path"] != packet_path.relative_to(repo).as_posix()):
+        return {}
+    try:
+        raw = packet_path.read_bytes()
+        if (hashlib.sha256(raw).hexdigest() != rec["packet"]["sha256"]
+                or hashlib.sha256(reply_path.read_bytes()).hexdigest() != receipt["sha256"]
+                or hashlib.sha256(plan_path.read_bytes()).hexdigest() != prepare["plan_sha256"]):
+            return {}
+        packet = json.loads(raw)
+        if (packet.get("role") != "accept" or packet.get("request_id") != rid
+                or packet.get("event") != batch["event"]
+                or packet.get("plan") != {"path": plan_path.relative_to(repo).as_posix(),
+                                           "sha256": prepare["plan_sha256"]}):
+            return {}
+        return packet.get("planning_receipt", {})
+    except (OSError, KeyError, TypeError, ValueError):
+        return {}
+
+
+def _inherit_mother_thread(topic, area):
+    """Adopt only an original, delivered planning attempt from this topic."""
+    state_path = area / "state.json"
+    if state_path.resolve() != state_path or not state_path.is_file():
+        return {}
+    state = _state()
+    controller_state = json.loads(state_path.read_text(encoding="utf-8-sig"))
+    records = controller_state["requests"]
+    batches = [controller_state.get("batch"), *controller_state.get("history", []),
+               *(entry.get("batch") for entry in controller_state.get("reopened_batches", []))]
+    plan_serial = re.compile(re.escape(topic) + r"-plan-(\d{4,})\Z")
+    serial = re.compile(re.escape(topic) + r"-general-plan-(\d{4,})-[a-f0-9]{10}\Z")
+    signed = {}
+    for batch in batches:
+        if batch and (match := plan_serial.fullmatch(batch.get("prepare", {}).get("plan_id", ""))):
+            signed[int(match[1])] = batch
+    terminal = controller_state.get("planning_terminal", {})
+    if terminal and (match := serial.fullmatch(terminal.get("request", ""))):
+        signed[int(match[1])] = {"planning_receipt": terminal.get("receipt")}
+    if not signed:
+        return {}
+    latest = max(signed)
+    batch = signed[latest]
+    receipt = batch.get("planning_receipt") or _accepted_batch_planning_receipt(area, records, batch)
+    receipt_path = receipt.get("path")
+    if not receipt_path:
+        return {}
+    rid = Path(receipt_path).parent.name
+    match = serial.fullmatch(rid)
+    if not match or int(match[1]) != latest or rid not in records:
+        return {}
+    repo = area.parents[len(GENERAL_CONTROLLER_DIR.parts) + 1]
+    if repo / receipt_path != area / "bridge" / rid / "reply.json":
+        return {}
+    return _verified_mother_attempt(topic, area, rid, records[rid], state, reply_sha=receipt.get("sha256"))
+
+
+def _verified_mother_attempt(topic, area, rid, rec, state, *, reply_sha=None, candidate=None):
+    """Verify session provenance separately from any scientific signing decision."""
+    if rec.get("topic") != topic or rec.get("role") != "plan" or not rec.get("local_handoff"):
+        return {}
+    mid = "local-" + rid
+    row = state["by_request_key"].get(rid, {})
+    job = state["jobs"].get(mid, {})
+    attempt = job.get("attempt_id", "")
+    contract = rec["contract"]
+    route = contract.get("route", {})
+    req = area / "bridge" / rid / "request.md"
+    reply = req.with_name("reply.json")
+    if reply_sha is None and candidate is None:
+        return {}
+    if (row.get("primary_mail") != mid or row.get("attempt_id") != attempt
+            or not re.fullmatch(r"a[1-9]\d*_[a-f0-9]{8}", attempt)
+            or row.get("status") != "done" or row.get("topic") != topic
+            or row.get("evidence_digest") != contract.get("evidence_digest")
+            or job.get("request") != str(req) or job.get("contract") != contract
+            or job.get("status") != "done" or job.get("rc") != 0 or job.get("local_receipt") is not True
+            or job.get("verdict") not in {"OK", "DONE"} or job.get("local_handoff") != rec["local_handoff"]
+            or not job.get("reply_sha256") or (reply_sha is not None and job["reply_sha256"] != reply_sha)
+            or contract.get("sandbox_mode") != "read-only"
+            or (route.get("profile"), route.get("model"), route.get("effort"))
+            != ("astra_high_analysis", "gpt-6.3-astra", "high")
+            or req.resolve() != req or reply.resolve() != reply):
+        return {}
+    try:
+        if candidate is not None:
+            repo = area.parents[len(GENERAL_CONTROLLER_DIR.parts) + 1]
+            input_path = req.with_name("input.json")
+            attempt_dir = req.parent / "attempts" / attempt
+            if (candidate.get("source_attempt") != attempt or rec.get("id") != rid
+                    or contract.get("id") != rid or contract.get("topic") != topic
+                    or rec.get("kind") != "analyze" or contract.get("kind") != "analyze"
+                    or row.get("kind") != "analyze" or row.get("local_handoff") != rec["local_handoff"]
+                    or job.get("sender") != "codex-local" or contract.get("planning_route") != GENERAL_MOTHER_PLAN
+                    or contract.get("allow_write") is not False or contract.get("allow_gpu") is not False
+                    or contract.get("budget_gpuh") != 0 or route.get("blocked_hybrid")
+                    or rec.get("request") != req.relative_to(repo).as_posix()
+                    or rec["packet"]["path"] != input_path.relative_to(repo).as_posix()
+                    or any(path.resolve() != path for path in (input_path, attempt_dir / "reply.json",
+                                                               attempt_dir / "last_message.txt"))):
+                return {}
+            raw_packet = input_path.read_bytes()
+            packet = json.loads(raw_packet)
+            if (hashlib.sha256(raw_packet).hexdigest()
+                    != rec["packet"]["sha256"] or rec["packet"]["sha256"] != contract.get("planning_packet_sha256")
+                    or (packet.get("role"), packet.get("request_id"), packet.get("planning_route"))
+                    != ("plan", rid, GENERAL_MOTHER_PLAN)):
+                return {}
+        if (hashlib.sha256(req.read_bytes()).hexdigest() != rec["request_sha256"]
+                or hashlib.sha256(reply.read_bytes()).hexdigest() != job.get("reply_sha256")):
+            return {}
+        result = _valid_attempt_reply(req.parent / "attempts" / attempt, contract, attempt)
+        if not result or result["verdict"] != job["verdict"] or json.loads(reply.read_bytes()) != result:
+            return {}
+        payload = result.get("general")
+        if (not isinstance(payload, dict) or payload.get("role") != "plan"
+                or payload.get("packet_sha256") != rec["packet"]["sha256"]):
+            return {}
+        telemetry = _mother_log_telemetry(QUEUE_DIR / LOGS / (mid + ".log"), attempt)
+        if candidate is not None and telemetry.get("thread_id") != candidate.get("thread_id"):
+            return {}
+        return {**telemetry, "last_request_id": rid, "source_attempt": attempt} if telemetry else {}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return {}
+
+
+def _confirm_mother_candidate(topic, area, record):
+    candidate = record.get("candidate")
+    if not isinstance(candidate, dict):
+        return {}
+    rid = candidate.get("last_request_id", "")
+    thread = candidate.get("thread_id", "")
+    if (not isinstance(rid, str) or not isinstance(thread, str)
+            or not re.fullmatch(re.escape(topic) + r"-general-plan-\d{4,}-[a-f0-9]{10}", rid)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", thread)
+            or record.get("thread_id") not in (None, thread)):
+        return {}
+    state_path = area / "state.json"
+    if state_path.resolve() != state_path or not state_path.is_file():
+        return {}
+    try:
+        rec = json.loads(state_path.read_bytes())["requests"][rid]
+        return _verified_mother_attempt(topic, area, rid, rec, _state(), candidate=candidate)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return {}
+
+
+def _mother_lease_is_live(record):
+    if not record.get("lease") or not _pid_is_alive(record.get("lease_pid")):
+        return False
+    previous = record.get("lease_pid_stamp")
+    current = _process_stamp(record.get("lease_pid")) if previous is not None else None
+    return previous is None or current is None or previous == current
+
+
+def _rotate_mother(record, reason):
+    if record.get("thread_id"):
+        record.setdefault("history", []).append({
+            key: record.get(key) for key in ("generation", "thread_id", "last_request_id", "source_attempt")
+        } | {"reason": reason, "at": _now()})
+        record["generation"] += 1
+    for key in ("thread_id", "last_context_tokens", "model_context_window", "last_request_id", "source_attempt"):
+        record.pop(key, None)
+    record["reason"] = reason
+
+
+def _adopt_mothers(topics, repo_root, *, dry_run):
+    if any(not re.fullmatch(r"NV\d+-\d{2,}", topic) for topic in topics):
+        raise ValueError("adopt-mothers requires explicit NV topic IDs")
+
+    def adopt(data):
+        mothers = data.setdefault("mothers", {})
+        report = {}
+        changed = False
+        for topic in dict.fromkeys(topics):
+            area = repo_root / GENERAL_CONTROLLER_DIR / "general" / topic
+            if topic in mothers:
+                record = mothers[topic]
+                result = record
+                status = "existing" if record.get("thread_id") else "unavailable"
+                if not record.get("thread_id") and not _mother_lease_is_live(record):
+                    confirmed = _confirm_mother_candidate(topic, area, record)
+                    if confirmed:
+                        result = confirmed
+                        status = "verified" if dry_run else "adopted"
+                        record.update(confirmed, reason="verified_mother_session")
+                        record.pop("candidate", None)
+                        changed = True
+            else:
+                result = _inherit_mother_thread(topic, area) if (area / "state.json").is_file() else {}
+                status = "verified" if dry_run else "adopted"
+                if result:
+                    mothers[topic] = {"generation": 1, "history": [], "reason": "inherited", **result}
+                    changed = True
+                else:
+                    status = "unavailable"
+            report[topic] = {"status": status, **{key: result.get(key) for key in
+                                                ("thread_id", "last_request_id", "source_attempt")}}
+        if changed and not dry_run:
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+        return report
+
+    if dry_run:
+        return adopt(_read_threads())
+    with _lock("gpt_bridge_threads.lock", blocking=True, timeout=10.0) as got:
+        if not got:
+            raise RuntimeError("mother-window mapping lock is busy")
+        return adopt(_read_threads())
+
+
+def _acquire_mother_thread(topic, area, attempt_id):
+    with _lock("gpt_bridge_threads.lock", blocking=True, timeout=10.0) as got:
+        if not got:
+            return None, None, "mother_lock_busy"
+        data = _read_threads()
+        mothers = data.setdefault("mothers", {})
+        if topic not in mothers:
+            inherited = _inherit_mother_thread(topic, area)
+            mothers[topic] = {"generation": 1, "history": [], **inherited}
+            mothers[topic]["reason"] = "inherited" if inherited else "first_plan"
+        record = mothers[topic]
+        if record.get("lease"):
+            if _mother_lease_is_live(record):
+                return None, None, "mother_in_use"
+            record["stale_lease_reclaimed_at"] = _now()
+        confirmed = _confirm_mother_candidate(topic, area, record)
+        if confirmed:
+            record.update(confirmed)
+            record.pop("candidate", None)
+        tokens = record.get("last_context_tokens")
+        window = record.get("model_context_window")
+        if isinstance(tokens, int) and isinstance(window, int) and window > 0 and tokens >= window:
+            _rotate_mother(record, "context_capacity")
+        lease = f"{attempt_id}:{os.getpid()}:{int(_now() * 1e6)}"
+        record.update(lease=lease, lease_pid=os.getpid(), lease_pid_stamp=_process_stamp(os.getpid()))
+        _atomic(QUEUE_DIR / THREADS_FILE, data)
+        return record.get("thread_id"), lease, record["reason"]
+
+
+def _release_mother_thread(topic, lease, rid, attempt, telemetry, ok, rotation):
+    with _lock("gpt_bridge_threads.lock", blocking=True, timeout=10.0) as got:
+        if not got:
+            return
+        data = _read_threads()
+        record = data.get("mothers", {}).get(topic, {})
+        if not lease or record.get("lease") != lease:
+            return
+        if rotation:
+            _rotate_mother(record, rotation)
+        thread = telemetry.get("thread_id")
+        if ok and re.fullmatch(r"[A-Za-z0-9_-]{8,128}", thread or ""):
+            record["candidate"] = {"thread_id": thread, "last_request_id": rid, "source_attempt": attempt}
+        record.update(lease=None, lease_pid=None, lease_pid_stamp=None)
+        _atomic(QUEUE_DIR / THREADS_FILE, data)
+
+
+def _mother_resume_failure(raw):
+    lines = raw.decode("utf-8", errors="replace").splitlines()
+    errors = []
+    for line in lines:
+        if line.lower().startswith("error:"):
+            errors.append(line)
+        elif line.startswith("{"):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict) and event.get("type") in {"error", "turn.failed"}:
+                errors.append(line)
+    text = "\n".join(errors).lower()
+    if re.search(r"context[_ ]length[_ ]exceeded|context window (?:is )?(?:full|exceeded)|maximum context length", text):
+        return "context_limit"
+    if re.search(r"(?:thread|session) (?:was )?not found|could not find (?:thread|session)|no rollout found", text):
+        return "original_thread_unavailable"
+    return None
+
+
+def _acquire_reusable_thread(scope_key: str | None, cfg: dict, attempt_id: str) -> tuple[str | None, str | None, str, bool]:
+    """Atomically claim a valid reusable thread_id with lease ownership; returns (thread_id, lease_id, reason, scope_busy)."""
+    if not scope_key or not cfg.get("thread_reuse_enabled", True):
+        return None, None, "disabled_or_unscoped", False
+    ttl_s = max(0.0, float(cfg.get("thread_reuse_ttl_s", 600) or 0))
+    max_tokens = int(cfg.get("thread_reuse_max_tokens", 120000) or 0)
+    max_turns = int(cfg.get("thread_reuse_max_turns", 4) or 0)
+    if ttl_s <= 0:
+        return None, None, "ttl_zero", False
+    stale_cap = max(float(cfg.get("timeout_s", 6 * 3600) or 21600) + 300.0, ttl_s)
+    with _lock("gpt_bridge_threads.lock", blocking=True, timeout=10.0) as got:
+        if not got:
+            return None, None, "lock_busy", True
+        data = _read_threads()
+        rec = data["scopes"].get(scope_key)
+        now = _now()
+        lease_id = f"{attempt_id}:{os.getpid()}:{int(now * 1e6)}"
+        if not isinstance(rec, dict) or not rec.get("thread_id"):
+            data["scopes"][scope_key] = {
+                "thread_id": None,
+                "in_use_by": attempt_id,
+                "lease_id": lease_id,
+                "lease_pid": os.getpid(),
+                "in_use_since": now,
+            }
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+            return None, lease_id, "miss", False
+        if rec.get("in_use_by"):
+            in_use_since = float(rec.get("in_use_since") or 0.0)
+            holder_alive = _pid_is_alive(rec.get("lease_pid"))
+            if holder_alive and (now - in_use_since) < stale_cap:
+                return None, None, "in_use", True
+            # Dead holder or exceeded timeout: reclaim scope cleanly as fresh
+            data["scopes"][scope_key] = {
+                "thread_id": None,
+                "in_use_by": attempt_id,
+                "lease_id": lease_id,
+                "lease_pid": os.getpid(),
+                "in_use_since": now,
+            }
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+            return None, lease_id, "reclaimed_stale_lease", False
+        age = now - float(rec.get("last_used_at") or 0.0)
+        if age < 0 or age > ttl_s:
+            data["scopes"][scope_key] = {
+                "thread_id": None,
+                "in_use_by": attempt_id,
+                "lease_id": lease_id,
+                "lease_pid": os.getpid(),
+                "in_use_since": now,
+            }
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+            return None, lease_id, f"expired({int(age)}s>{int(ttl_s)}s)", False
+        last_tokens = rec.get("last_context_tokens")
+        if last_tokens is None:
+            data["scopes"][scope_key] = {
+                "thread_id": None,
+                "in_use_by": attempt_id,
+                "lease_id": lease_id,
+                "lease_pid": os.getpid(),
+                "in_use_since": now,
+            }
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+            return None, lease_id, "telemetry_missing_rotate", False
+        last_tokens = int(last_tokens)
+        win_tokens = int(rec.get("model_context_window") or 0)
+        est_next_delta = int(cfg.get("thread_reuse_est_next_delta", 35000) or 0)
+        win_ratio = float(cfg.get("thread_reuse_window_ratio", 0.75) or 0.75)
+        try:
+            if str(HERE) not in sys.path:
+                sys.path.insert(0, str(HERE))
+            import context_watermarks as _cw_gb
+            win_ratio = float(_cw_gb.load_policy(QUEUE_DIR).get("codex_reuse_window_ratio", win_ratio))
+        except Exception:
+            pass
+        if win_tokens > 0 and (last_tokens + est_next_delta) >= int(win_tokens * win_ratio):
+            data["scopes"][scope_key] = {
+                "thread_id": None,
+                "in_use_by": attempt_id,
+                "lease_id": lease_id,
+                "lease_pid": os.getpid(),
+                "in_use_since": now,
+            }
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+            return None, lease_id, f"window_ratio_rotate({last_tokens}+{est_next_delta}>={int(win_tokens * win_ratio)})", False
+        if max_tokens > 0 and last_tokens >= max_tokens:
+            data["scopes"][scope_key] = {
+                "thread_id": None,
+                "in_use_by": attempt_id,
+                "lease_id": lease_id,
+                "lease_pid": os.getpid(),
+                "in_use_since": now,
+            }
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+            return None, lease_id, f"tokens_full({last_tokens}>={max_tokens})", False
+        turns = int(rec.get("turns") or 0)
+        if max_turns > 0 and turns >= max_turns:
+            data["scopes"][scope_key] = {
+                "thread_id": None,
+                "in_use_by": attempt_id,
+                "lease_id": lease_id,
+                "lease_pid": os.getpid(),
+                "in_use_since": now,
+            }
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+            return None, lease_id, f"turns_cap({turns}>={max_turns})", False
+        rec["in_use_by"] = attempt_id
+        rec["lease_id"] = lease_id
+        rec["lease_pid"] = os.getpid()
+        rec["in_use_since"] = now
+        _atomic(QUEUE_DIR / THREADS_FILE, data)
+        return str(rec["thread_id"]), lease_id, f"hit(age={int(age)}s,tok={last_tokens},turns={turns})", False
+
+
+def _release_or_update_thread(
+    scope_key: str | None,
+    lease_id: str | None,
+    *,
+    thread_id: str | None = None,
+    telemetry: dict | None = None,
+    reused: bool = False,
+    ok: bool = False,
+    topic: str = "",
+    rid: str = "",
+) -> None:
+    if not scope_key or not lease_id:
+        return
+    telem = telemetry or {}
+    with _lock("gpt_bridge_threads.lock", blocking=True, timeout=10.0) as got:
+        if not got:
+            return
+        data = _read_threads()
+        prev = data["scopes"].get(scope_key)
+        if not isinstance(prev, dict) or prev.get("lease_id") != lease_id:
+            # Strict ownership check: never overwrite or delete another concurrent owner's thread
+            return
+        if ok and thread_id:
+            prev_turns = int(prev.get("turns") or 0) if (reused and prev.get("thread_id") == thread_id) else 0
+            data["scopes"][scope_key] = {
+                "thread_id": thread_id,
+                "topic": topic,
+                "last_request_id": rid,
+                "last_used_at": _now(),
+                "last_context_tokens": telem.get("last_context_tokens"),
+                "context_source": telem.get("context_source", "missing"),
+                "model_context_window": telem.get("model_context_window"),
+                "turn_input_tokens": int(telem.get("turn_input_tokens") or 0),
+                "turn_output_tokens": int(telem.get("turn_output_tokens") or 0),
+                "turn_cached_input_tokens": int(telem.get("turn_cached_input_tokens") or 0),
+                "turns": prev_turns + 1,
+                "in_use_by": None,
+                "lease_id": None,
+                "lease_pid": None,
+                "in_use_since": None,
+            }
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+        else:
+            data["scopes"].pop(scope_key, None)
+            _atomic(QUEUE_DIR / THREADS_FILE, data)
+
+
+def _read_codex_session_last_context(thread_id: str | None) -> tuple[int | None, int | None]:
+    """Read last-call context total_tokens and model_context_window from local Codex session JSONL."""
+    if not thread_id or not re.fullmatch(r"[A-Za-z0-9\-_]{8,128}", thread_id):
+        return None, None
+    codex_home = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
+    sessions_dir = codex_home / "sessions"
+    if not sessions_dir.is_dir():
+        return None, None
+    matches = sorted(sessions_dir.rglob(f"*{thread_id}*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if not matches:
+        return None, None
+    last_total = None
+    ctx_window = None
+    try:
+        for line in matches[0].read_text(encoding="utf-8", errors="replace").splitlines():
+            if '"token_count"' not in line:
+                continue
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(ev, dict) or ev.get("type") != "event_msg":
+                continue
+            payload = ev.get("payload")
+            if not isinstance(payload, dict) or payload.get("type") != "token_count":
+                continue
+            info = payload.get("info")
+            if not isinstance(info, dict):
+                continue
+            if isinstance(info.get("model_context_window"), int):
+                ctx_window = info["model_context_window"]
+            ltu = info.get("last_token_usage")
+            if isinstance(ltu, dict) and isinstance(ltu.get("total_tokens"), int) and ltu["total_tokens"] > 0:
+                last_total = ltu["total_tokens"]
+    except OSError:
+        return None, None
+    return last_total, ctx_window
+
+
+def _parse_codex_json_telemetry(raw_bytes: bytes, fallback_thread_id: str | None = None) -> dict:
+    """Extract thread_id, turn cumulative tokens, and true last-call context tokens."""
+    tid = fallback_thread_id
+    turn_in = 0
+    turn_out = 0
+    turn_cached = 0
+    explicit_last_ctx = None
+    explicit_ctx_window = None
+    for line in raw_bytes.decode("utf-8", errors="replace").splitlines():
+        s = line.strip()
+        if not s.startswith("{"):
+            continue
+        try:
+            ev = json.loads(s)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("type") == "thread.started" and isinstance(ev.get("thread_id"), str) and ev["thread_id"].strip():
+            tid = ev["thread_id"].strip()
+        elif ev.get("type") == "event_msg" and isinstance(ev.get("payload"), dict):
+            pl = ev["payload"]
+            if pl.get("type") == "token_count" and isinstance(pl.get("info"), dict):
+                info = pl["info"]
+                if isinstance(info.get("model_context_window"), int):
+                    explicit_ctx_window = info["model_context_window"]
+                ltu = info.get("last_token_usage")
+                if isinstance(ltu, dict) and isinstance(ltu.get("total_tokens"), int) and ltu["total_tokens"] > 0:
+                    explicit_last_ctx = ltu["total_tokens"]
+        elif ev.get("type") == "turn.completed" and isinstance(ev.get("usage"), dict):
+            u = ev["usage"]
+            turn_in = int(u.get("input_tokens") or 0)
+            turn_out = int(u.get("output_tokens") or 0)
+            turn_cached = int(u.get("cached_input_tokens") or 0)
+            if isinstance(u.get("last_context_tokens"), int) and u["last_context_tokens"] > 0:
+                explicit_last_ctx = u["last_context_tokens"]
+
+    last_ctx = explicit_last_ctx
+    ctx_window = explicit_ctx_window
+    source = "event_msg" if last_ctx is not None else "missing"
+    if last_ctx is None and tid:
+        sess_ctx, sess_win = _read_codex_session_last_context(tid)
+        if sess_ctx is not None:
+            last_ctx = sess_ctx
+            source = "session_jsonl"
+        if sess_win is not None:
+            ctx_window = sess_win
+    return {
+        "thread_id": tid,
+        "last_context_tokens": last_ctx,
+        "context_source": source,
+        "model_context_window": ctx_window,
+        "turn_input_tokens": turn_in,
+        "turn_output_tokens": turn_out,
+        "turn_cached_input_tokens": turn_cached,
+    }
 
 
 def _now() -> float:
@@ -190,6 +1113,506 @@ def _mutate(fn):
         return out
 
 
+def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_reply: bool = False) -> tuple[dict | None, dict | None]:
+    """Validate that a single request key can safely be zero-reconciled without wiping unknown/positive GPU cost."""
+    row = (st.get("by_request_key") or {}).get(rk)
+    if not isinstance(row, dict):
+        return None, None
+    mid = row.get("primary_mail")
+    job = (st.get("jobs") or {}).get(mid) if mid else None
+    if row.get("status") in {"running", "recovery_pending"} or (
+            isinstance(job, dict) and job.get("status") in {"running", "recovery_pending"}):
+        raise ValueError(f"refusing to zero-reconcile active Bridge request: {rk}")
+    prev_actual = row.get("actual_gpuh")
+    for actual in (prev_actual, (job or {}).get("actual_gpuh")):
+        if actual is not None and (type(actual) not in (int, float) or actual != 0):
+            raise ValueError(f"refusing to zero-reconcile request {rk} with non-zero or invalid actual_gpuh={actual!r}")
+    req_raw = (job or {}).get("request") if isinstance(job, dict) else None
+    verified_receipt = None
+    contract = (job or {}).get("contract", {})
+    if req_raw:
+        req_p = Path(req_raw)
+        candidates = [req_p.with_name("reply.json")]
+        att_id = row.get("attempt_id") or ((job or {}).get("attempt_id") if isinstance(job, dict) else None)
+        candidates.extend(sorted((req_p.parent / "attempts").glob("*/reply.json")))
+        for rep_p in candidates:
+            if rep_p.is_file():
+                try:
+                    if rep_p.resolve() != rep_p:
+                        raise ValueError("redirected original reply")
+                    rep = json.loads(rep_p.read_text(encoding="utf-8-sig"))
+                    if not isinstance(rep, dict):
+                        raise ValueError("original reply is not an object")
+                except (OSError, ValueError) as exc:
+                    raise ValueError(f"refusing to zero-reconcile request {rk}: unreadable original reply ({exc})") from None
+                gpuh = rep.get("gpuh")
+                if type(gpuh) not in (int, float) or float(gpuh) != 0.0:
+                    raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has gpuh={gpuh!r}")
+                gen = rep.get("general")
+                parent_reply = rep_p == candidates[0]
+                fields = {"attempt_id": att_id, "evidence_digest": row.get("evidence_digest"), "kind": row.get("kind")}
+                if (rep.get("id") != rk or not all(fields.values()) or contract.get("id") != rk
+                        or contract.get("evidence_digest") != fields["evidence_digest"]
+                        or (job or {}).get("attempt_id") != att_id
+                        or (not parent_reply and rep_p.parent.name != att_id)
+                        or any((parent_reply or key in rep) and rep.get(key) != expect for key, expect in fields.items())
+                        or not isinstance(gen, dict) or gen.get("role") != "execution"
+                        or gen.get("outcome") not in {"infrastructure", "not_run"}):
+                    raise ValueError(f"refusing to zero-reconcile request {rk}: original reply identity or outcome is unverified")
+                normalized = {**rep, **fields}
+                if verified_receipt is not None and verified_receipt != normalized:
+                    raise ValueError(f"refusing to zero-reconcile request {rk}: original receipts conflict")
+                verified_receipt = normalized
+    if verified_receipt is None:
+        # A signed CPU-only local attempt is an explicit no-GPU authority. A manager's
+        # broad recovery flag alone cannot convert a GPU-capable unknown cost to zero.
+        store = QUEUE_DIR / "gpu_tasks.json"
+        queue_clear = True
+        monitor_verified_pre_remote_cancel = False
+        if store.is_file():
+            try:
+                tasks = json.loads(store.read_bytes())["tasks"]
+                if isinstance(tasks, list) and all(isinstance(task, dict) for task in tasks):
+                    matching_tasks = [
+                        task for task in tasks
+                        if any(rk in str(task.get(field, "")) for field in ("argv_task", "note"))
+                    ]
+                    queue_clear = not matching_tasks
+                    monitor_verified_pre_remote_cancel = bool(matching_tasks) and all(
+                        task.get("status") == "cancelled"
+                        and task.get("reconcile_needed") is not True
+                        and task.get("confirmed_never_entered_remote") is True
+                        and type(task.get("actual_gpuh")) in (int, float)
+                        and float(task.get("actual_gpuh")) == 0.0
+                        and not task.get("attempt_records")
+                        and not task.get("resume_attempt")
+                        and isinstance(task.get("history"), list)
+                        and any(
+                            isinstance(ev, dict) and ev.get("ev") == "cancel" and ev.get("by") == "monitor"
+                            for ev in task.get("history", [])
+                        )
+                        for task in matching_tasks
+                    )
+                else:
+                    queue_clear = False
+            except (OSError, ValueError, KeyError, TypeError):
+                queue_clear = False
+        binding = (job or {}).get("local_handoff")
+        original_sender = (job or {}).get("sender")
+        origin_ok = (original_sender == "codex-local" and row.get("local_handoff") == binding) if binding else (
+            original_sender and original_sender == contract.get("from") and not row.get("local_handoff"))
+        identity_ok = (
+            (allow_unknown_without_reply or prev_actual == 0) and isinstance(job, dict) and origin_ok
+            and row.get("attempt_id") == job.get("attempt_id") and contract.get("id") == rk
+            and row.get("topic") == contract.get("topic")
+            and row.get("evidence_digest") == contract.get("evidence_digest")
+        )
+        cpu_only = (
+            identity_ok
+            and contract.get("allow_gpu") is False and contract.get("network_access") is False
+            and contract.get("budget_gpuh") == 0 and row.get("budget_gpuh", 0) == 0
+            and queue_clear
+        )
+        pre_remote_cancelled_gpu = identity_ok and monitor_verified_pre_remote_cancel
+        monitor_unsubmitted_gpu = (
+            identity_ok
+            and queue_clear
+            and row.get("monitor_verified_unsubmitted_zero_gpu") is True
+            and (job or {}).get("monitor_verified_unsubmitted_zero_gpu") is True
+            and type(prev_actual) in (int, float) and float(prev_actual) == 0.0
+        )
+        if not (cpu_only or pre_remote_cancelled_gpu or monitor_unsubmitted_gpu):
+            raise ValueError(f"refusing to zero-reconcile request {rk} with unknown actual_gpuh and no zero-cost proof")
+    return row, (job if isinstance(job, dict) else None)
+
+
+def precheck_zero_cost_archived_requests(
+    request_keys: list[str],
+    *,
+    allow_unknown_without_reply: bool = False,
+    require_known_rks: list[str] | set[str] | None = None,
+) -> None:
+    """Read-only preflight verifying every key is eligible for zero-cost archival BEFORE committing state."""
+    st = _state()
+    req_known = {str(k).strip() for k in (require_known_rks or ()) if str(k).strip()}
+    for rk in [str(k).strip() for k in (request_keys or []) if str(k).strip()]:
+        row, job = _verify_zero_cost_candidate(st, rk, allow_unknown_without_reply=allow_unknown_without_reply)
+        if rk in req_known and (row is None or not isinstance(job, dict)):
+            raise ValueError(f"Bridge record missing for started request {rk}; cannot zero-reconcile")
+
+
+def reconcile_zero_cost_archived_requests(
+    request_keys: list[str],
+    reason: str,
+    *,
+    allow_unknown_without_reply: bool = False,
+    require_known_rks: list[str] | set[str] | None = None,
+) -> list[str]:
+    """Atomically zero-reconcile archived zero-side-effect branch_run requests after strict per-request verification."""
+    keys = [str(k).strip() for k in (request_keys or []) if str(k).strip()]
+    if not keys:
+        return []
+    req_known = {str(k).strip() for k in (require_known_rks or ()) if str(k).strip()}
+
+    def _apply(st: dict) -> list[str]:
+        checked: list[tuple[str, dict, dict | None]] = []
+        for rk in keys:
+            row, job = _verify_zero_cost_candidate(st, rk, allow_unknown_without_reply=allow_unknown_without_reply)
+            if rk in req_known and (row is None or not isinstance(job, dict)):
+                raise ValueError(f"Bridge record missing for started request {rk}; cannot zero-reconcile")
+            if row is not None:
+                checked.append((rk, row, job))
+        updated: list[str] = []
+        for rk, row, job in checked:
+            row["status"] = "done"
+            row["actual_gpuh"] = 0.0
+            row["zero_side_effect_archived"] = True
+            row["ended"] = row.get("ended") or _now()
+            old_note = str(row.get("note") or "")
+            if reason not in old_note:
+                row["note"] = f"{reason} | {old_note}".strip(" |")
+            if isinstance(job, dict):
+                job["status"] = "done"
+                job["zero_side_effect_archived"] = True
+                job["ended"] = job.get("ended") or _now()
+                jnote = str(job.get("note") or "")
+                if reason not in jnote:
+                    job["note"] = f"{reason} | {jnote}".strip(" |")
+            updated.append(rk)
+        return updated
+
+    return _mutate(_apply)
+
+
+HARVEST_INFRA_STATUSES = {"infrastructure", "not_run", "failed", "stop_frozen"}
+
+
+def _is_finite_number(val) -> bool:
+    import math
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+
+
+def _opt_from_argv(argv: list[str], flag: str) -> str:
+    for i, tok in enumerate(argv or []):
+        if tok == flag and i + 1 < len(argv):
+            return str(argv[i + 1])
+        if tok.startswith(flag + "="):
+            return tok.split("=", 1)[1]
+    return ""
+
+
+def _resolve_task_local_json(argv: list[str], repo_root: Path) -> Path | None:
+    raw = _opt_from_argv(argv, "--local-json")
+    if not raw:
+        rjson = _opt_from_argv(argv, "--remote-json")
+        rdir = _opt_from_argv(argv, "--dir")
+        if rjson and rdir:
+            raw = str(Path(rdir) / "results" / Path(rjson).name)
+    if not raw:
+        return None
+    p = Path(raw)
+    return p if p.is_absolute() else (repo_root / p)
+
+
+def _read_g1_remote_duration(repo_root: Path, task_id: str, rk: str, expected_sha: str) -> tuple[str | None, float | None]:
+    """Read verified remote duration_sec ONLY when REMOTE_JOB_HARVESTED binds exact task + sha256 + job_id."""
+    job_id: str | None = None
+    log_p = QUEUE_DIR / "gpu_task_logs" / f"{task_id}.log"
+    if log_p.is_file():
+        try:
+            for line in log_p.read_text(encoding="utf-8", errors="replace").splitlines():
+                if "REMOTE_JOB_HARVESTED" not in line:
+                    continue
+                m_task = re.search(r"\btask=([^\s]+)", line)
+                m_sha = re.search(r"\bsha256=([0-9a-fA-F]{64})\b", line)
+                m_job = re.search(r"\bjob_id=([^\s]+)", line)
+                if (m_task and m_task.group(1) == rk
+                        and m_sha and m_sha.group(1).lower() == expected_sha.lower()
+                        and m_job):
+                    job_id = m_job.group(1).strip()
+        except OSError:
+            pass
+    if not job_id:
+        return None, None
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(repo_root), "show",
+             f"refs/colab_remote/results/{job_id}:colab_bridge/results/{job_id}/status.json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            st = json.loads(r.stdout)
+            if isinstance(st, dict) and st.get("job_id") == job_id:
+                dur = st.get("duration_sec")
+                if _is_finite_number(dur) and float(dur) > 0:
+                    return job_id, float(dur)
+    except Exception:
+        pass
+    return job_id, None
+
+
+def _task_belongs_strictly_to_request(t: dict, rk: str) -> bool:
+    """Match by explicit argv_task or codex_general.request; never allow note match to override a foreign argv_task."""
+    argv_task = str(t.get("argv_task") or "").strip()
+    cg_req = str((t.get("codex_general") or {}).get("request") or "").strip()
+    if argv_task or cg_req:
+        if argv_task and argv_task != rk:
+            return False
+        if cg_req and cg_req != rk:
+            return False
+        return argv_task == rk or cg_req == rk
+    pat = re.compile(r"(?<![\w-])" + re.escape(rk) + r"(?![\w-])")
+    return bool(pat.search(str(t.get("note") or "")))
+
+
+def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qdata: dict) -> tuple[dict, dict, dict]:
+    """Machine-verify a reconcile_needed execution request that already harvested a terminal infrastructure failure."""
+    row = (st.get("by_request_key") or {}).get(rk)
+    if not isinstance(row, dict):
+        raise ValueError(f"unknown Bridge request key: {rk}")
+    mid = row.get("primary_mail")
+    job = (st.get("jobs") or {}).get(mid) if mid else None
+    if not isinstance(job, dict):
+        raise ValueError(f"missing primary job record for request key: {rk}")
+    if row.get("status") != "reconcile_needed" or job.get("status") != "reconcile_needed":
+        raise ValueError(
+            f"request {rk} is not reconcile_needed (row={row.get('status')!r}, job={job.get('status')!r})"
+        )
+    if row.get("actual_gpuh") is not None or job.get("actual_gpuh") is not None:
+        raise ValueError(f"request {rk} already has actual_gpuh recorded; refusing overwrite")
+    for pkey in ("pid", "worker_pid"):
+        pv = job.get(pkey)
+        if isinstance(pv, int) and not isinstance(pv, bool) and pv > 0 and _pid_alive(pv):
+            raise ValueError(f"request {rk} still has live local {pkey}={pv}")
+
+    tasks = qdata.get("tasks") if isinstance(qdata, dict) else None
+    if not isinstance(tasks, list):
+        raise ValueError("gpu_tasks.json unreadable")
+    matching = [t for t in tasks if isinstance(t, dict) and _task_belongs_strictly_to_request(t, rk)]
+    if not matching:
+        raise ValueError(f"no GPU queue task strictly bound to {rk}; use zero-cost path only if verified unsubmitted")
+
+    # Prevent cross-request double-claiming of the same queue task_id
+    claimed_tids: dict[str, str] = {}
+    for other_rk, other_row in (st.get("by_request_key") or {}).items():
+        if other_rk == rk or not isinstance(other_row, dict):
+            continue
+        rh_other = other_row.get("reconciled_harvest")
+        if isinstance(rh_other, dict):
+            for c_tid in rh_other.get("task_ids") or []:
+                claimed_tids[str(c_tid)] = str(other_rk)
+
+    total_billed_s = 0.0
+    total_cpu_s = 0.0
+    task_proofs: list[dict] = []
+    for t in matching:
+        tid = str(t.get("id") or "")
+        if not tid:
+            raise ValueError(f"matched queue task for {rk} missing task id")
+        if tid in claimed_tids:
+            raise ValueError(f"queue task {tid} already reconciled by another request {claimed_tids[tid]}")
+        if t.get("status") not in ("done", "failed") or t.get("reconcile_needed") is True:
+            raise ValueError(
+                f"queue task {tid} for {rk} is not a clean terminal done/failed row "
+                f"(status={t.get('status')!r}, reconcile_needed={t.get('reconcile_needed')!r})"
+            )
+        if t.get("actual_gpuh") is not None:
+            raise ValueError(f"queue task {tid} already has actual_gpuh={t.get('actual_gpuh')!r}; refusing overwrite")
+        argv = t.get("argv") if isinstance(t.get("argv"), list) else []
+        lj = _resolve_task_local_json(argv, repo_root)
+        if lj is None:
+            raise ValueError(f"queue task {tid} missing --local-json path")
+        pend = lj.with_name(lj.name + ".pending")
+        if os.path.lexists(pend):
+            raise ValueError(f"queue task {tid} still has active reservation: {pend}")
+        if t.get("status") == "failed" and not lj.is_file():
+            sha = ""
+            hstat = "failed"
+            wall_s = None
+            raw_wall = None
+            cpu_s = 0.0
+        else:
+            if not lj.is_file() or lj.resolve() != lj:
+                raise ValueError(f"harvest file missing or redirected for {tid}: {lj}")
+            raw = lj.read_bytes()
+            sha = hashlib.sha256(raw).hexdigest()
+            expected_sha = str(t.get("result_sha256") or "").lower()
+            if not expected_sha or sha != expected_sha:
+                raise ValueError(f"harvest sha256 mismatch for {tid}: disk={sha[:12]} != queue={expected_sha[:12]}")
+            try:
+                hobj = json.loads(raw.decode("utf-8-sig"))
+            except ValueError as exc:
+                raise ValueError(f"unreadable harvest JSON for {tid}: {exc}") from None
+            if not isinstance(hobj, dict):
+                raise ValueError(f"harvest JSON for {tid} must be an object")
+            hreq = hobj.get("request")
+            cg_bound = (
+                isinstance(t.get("codex_general"), dict)
+                and t["codex_general"].get("request") == rk
+                and t.get("argv_task") == rk
+            )
+            if isinstance(hreq, str):
+                if hreq != rk:
+                    raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
+            elif hreq is not None or not cg_bound:
+                raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
+            hstat = str(hobj.get("status") or "").strip().lower()
+            if hstat not in HARVEST_INFRA_STATUSES:
+                raise ValueError(
+                    f"harvest status for {tid} is {hstat!r}; only {sorted(HARVEST_INFRA_STATUSES)} "
+                    "infrastructure/failure harvests may be reconciled without full scientific acceptance"
+                )
+            raw_wall = hobj.get("wall_seconds")
+            if raw_wall is not None and (not _is_finite_number(raw_wall) or float(raw_wall) < 0):
+                raise ValueError(f"invalid non-finite or negative wall_seconds={raw_wall!r} for {tid}")
+            wall_s = float(raw_wall) if raw_wall is not None and float(raw_wall) > 0 else None
+
+            raw_cpu = hobj.get("cpu_seconds")
+            if raw_cpu is not None:
+                if not _is_finite_number(raw_cpu) or float(raw_cpu) < 0:
+                    raise ValueError(f"invalid non-finite or negative cpu_seconds={raw_cpu!r} for {tid}")
+                cpu_s = float(raw_cpu)
+            else:
+                cpu_s = 0.0
+
+        node = str(t.get("node") or "")
+        remote_job_id, remote_dur_s = (None, None)
+        if node in ("colab-g1", "boden-4090d"):
+            remote_job_id, remote_dur_s = _read_g1_remote_duration(repo_root, tid, rk, sha)
+
+        candidates_s = [v for v in (wall_s, remote_dur_s) if v is not None and v > 0]
+        if not candidates_s:
+            recs = t.get("attempt_records") or []
+            rec_walls = [
+                float(r["wall_s"]) for r in recs
+                if isinstance(r, dict) and _is_finite_number(r.get("wall_s")) and float(r["wall_s"]) > 0
+            ]
+            if rec_walls:
+                candidates_s.append(sum(rec_walls))
+        if not candidates_s:
+            raise ValueError(
+                f"cannot determine positive finite GPU duration for {tid} (wall_seconds={raw_wall!r}); "
+                "zero-duration settlement is disallowed in reconcile-harvest"
+            )
+        billed_s = max(candidates_s)
+        if not _is_finite_number(billed_s) or billed_s <= 0:
+            raise ValueError(f"non-positive or non-finite billed_seconds={billed_s!r} for {tid}")
+        total_billed_s += billed_s
+        total_cpu_s += cpu_s
+        task_gpuh = max(1e-6, round(billed_s / 3600.0, 6))
+        task_proofs.append({
+            "task_id": tid,
+            "node": node,
+            "remote_job_id": remote_job_id,
+            "harvest_path": lj.relative_to(repo_root).as_posix() if lj.is_relative_to(repo_root) else str(lj),
+            "harvest_sha256": sha,
+            "harvest_status": hstat,
+            "wall_seconds": wall_s,
+            "remote_duration_sec": remote_dur_s,
+            "billed_seconds": round(billed_s, 3),
+            "cpu_seconds": round(cpu_s, 6),
+            "actual_gpuh": task_gpuh,
+        })
+
+    total_gpuh = max(1e-6, round(total_billed_s / 3600.0, 6))
+    proof = {
+        "schema_version": 1,
+        "request": rk,
+        "task_ids": [p["task_id"] for p in task_proofs],
+        "harvest_sha256": task_proofs[0]["harvest_sha256"] if len(task_proofs) == 1 else "",
+        "harvest_sha256_by_task": {p["task_id"]: p["harvest_sha256"] for p in task_proofs},
+        "harvest_status": task_proofs[0]["harvest_status"] if len({p["harvest_status"] for p in task_proofs}) == 1 else "infrastructure",
+        "billed_seconds": round(total_billed_s, 3),
+        "cpu_seconds": round(total_cpu_s, 6),
+        "actual_gpuh": total_gpuh,
+        "tasks": task_proofs,
+        "at": _now(),
+    }
+    return row, job, proof
+
+
+def reconcile_harvest_actual_cost(rk: str, repo_root: Path, *, apply: bool = False, note: str = "") -> dict:
+    """Verify and (when apply=True) atomically settle a reconcile_needed request using its harvested actual cost.
+
+    Holds both QUEUE_DIR/gpu_queue.lock and Bridge state lock on the SAME QUEUE_DIR to eliminate TOCTOU races
+    and prevent cross-directory writes during isolated testing.
+    """
+    rk = str(rk).strip()
+    if not rk:
+        raise ValueError("--request must be non-empty")
+    store_p = QUEUE_DIR / "gpu_tasks.json"
+    if not store_p.is_file():
+        raise ValueError("gpu_tasks.json missing; cannot verify harvested actual cost")
+
+    with _lock("gpu_tasks.lock", blocking=True) as got_qlock:
+        if not got_qlock:
+            raise RuntimeError("GPUQ_LOCK_TIMEOUT: could not acquire gpu_tasks.lock")
+        qdata = json.loads(store_p.read_text(encoding="utf-8-sig"))
+        if not apply:
+            st = _state()
+            _, _, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata)
+            return {"applied": False, "proof": proof}
+
+        # Support idempotent queue-row completion if Bridge already settled this exact harvest proof previously.
+        def _apply_bridge(st: dict) -> tuple[dict, bool]:
+            existing_row = (st.get("by_request_key") or {}).get(rk)
+            if (isinstance(existing_row, dict)
+                    and existing_row.get("status") == "done"
+                    and isinstance(existing_row.get("reconciled_harvest"), dict)
+                    and existing_row["reconciled_harvest"].get("request") == rk):
+                return existing_row["reconciled_harvest"], True
+            row, job, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata)
+            gpuh = proof["actual_gpuh"]
+            tag = f"harvest-reconciled actual_gpuh={gpuh:.6f} ({proof['harvest_status']}, tasks={','.join(proof['task_ids'])})"
+            if note.strip():
+                tag = f"{tag}: {note.strip()}"
+            row["status"] = "done"
+            row["actual_gpuh"] = gpuh
+            row["reconciled_harvest"] = proof
+            row["ended"] = row.get("ended") or _now()
+            old_note = str(row.get("note") or "")
+            if tag not in old_note:
+                row["note"] = f"{tag} | {old_note}".strip(" |")
+            job["status"] = "done"
+            job["actual_gpuh"] = gpuh
+            job["reconciled_harvest"] = proof
+            job["ended"] = job.get("ended") or _now()
+            jnote = str(job.get("note") or "")
+            if tag not in jnote:
+                job["note"] = f"{tag} | {jnote}".strip(" |")
+            return proof, False
+
+        proof, already_settled = _apply_bridge_result = _mutate(_apply_bridge)
+
+        # Re-verify identity, terminal state, SHA-256, and actual_gpuh inside the SAME gpu_queue.lock before writing QUEUE_DIR/gpu_tasks.json.
+        by_tid = {p["task_id"]: p for p in proof["tasks"]}
+        matched_ids: set[str] = set()
+        for t in qdata.get("tasks") or []:
+            if not isinstance(t, dict):
+                continue
+            tid = str(t.get("id") or "")
+            if tid not in by_tid:
+                continue
+            p = by_tid[tid]
+            if not _task_belongs_strictly_to_request(t, rk):
+                raise ValueError(f"queue sync identity mismatch for {tid}: does not belong to {rk}")
+            if t.get("status") not in ("done", "failed") or t.get("reconcile_needed") is True:
+                raise ValueError(f"queue sync status mismatch for {tid}: status={t.get('status')!r}")
+            if t.get("status") == "done" and str(t.get("result_sha256") or "").lower() != str(p["harvest_sha256"]).lower():
+                raise ValueError(f"queue sync sha256 mismatch for {tid}")
+            prev_cost = t.get("actual_gpuh")
+            if prev_cost is not None and (not _is_finite_number(prev_cost) or abs(float(prev_cost) - float(p["actual_gpuh"])) > 1e-9):
+                raise ValueError(f"queue sync conflicting actual_gpuh for {tid}: {prev_cost!r} != {p['actual_gpuh']!r}")
+            t["actual_gpuh"] = p["actual_gpuh"]
+            t["harvest_reconciled"] = True
+            matched_ids.add(tid)
+        missing_ids = sorted(set(by_tid) - matched_ids)
+        if missing_ids:
+            raise ValueError(f"queue sync missing reconciled task rows: {missing_ids}")
+        _atomic(store_p, qdata)
+    return {"applied": True, "idempotent_queue_sync": already_settled, "proof": proof}
+
+
 def _pid_alive(pid) -> bool:
     try:
         pid = int(pid)
@@ -212,6 +1635,108 @@ def _pid_alive(pid) -> bool:
         return True
     except OSError:
         return False
+
+
+def _process_stamp(pid):
+    """Read a birth identity for the process, which stays distinct across PID reuse."""
+    if type(pid) is not int or pid <= 0:
+        return None
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        api = ctypes.WinDLL("kernel32", use_last_error=True)
+        api.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        api.OpenProcess.restype = wintypes.HANDLE
+        api.CloseHandle.argtypes = (wintypes.HANDLE,)
+        timestamps = [wintypes.FILETIME() for _ in range(4)]
+        api.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+        handle = api.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return None
+        try:
+            if api.GetProcessTimes(handle, *(ctypes.byref(value) for value in timestamps)):
+                birth = timestamps[0]
+                return (birth.dwHighDateTime << 32) | birth.dwLowDateTime
+        finally:
+            api.CloseHandle(handle)
+        return None
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+        return int(stat.rsplit(")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _machine_boot():
+    """Return the kernel boot identity, plus Windows legacy process timing evidence."""
+    if os.name != "nt":
+        try:
+            boot_id = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+            return {"id": str(uuid.UUID(boot_id))}
+        except (OSError, ValueError):
+            return {}
+    import ctypes as c
+
+    class BootEnvironment(c.Structure):
+        _fields_ = [("guid", c.c_ubyte * 16), ("firmware", c.c_uint), ("flags", c.c_ulonglong)]
+
+    try:
+        query = c.WinDLL("ntdll").NtQuerySystemInformation
+        query.argtypes = (c.c_int, c.c_void_p, c.c_ulong, c.c_void_p)
+        query.restype = c.c_long
+        boot = BootEnvironment()
+        times = (c.c_longlong * 6)()
+        identity = {}
+        if query(90, c.byref(boot), c.sizeof(boot), None) == 0 and any(boot.guid):
+            identity["id"] = str(uuid.UUID(bytes_le=bytes(boot.guid)))
+        if query(3, c.byref(times), c.sizeof(times), None) == 0 and 0 < times[0] < times[1]:
+            ticks = c.WinDLL("kernel32").GetTickCount64
+            ticks.argtypes = ()
+            ticks.restype = c.c_ulonglong
+            identity.update(filetime=times[0], uptime_ms=ticks())
+        return identity
+    except (AttributeError, OSError, ValueError):
+        return {}
+
+
+def _interrupted_by_boot(job, boot):
+    previous = job.get("worker_boot") or job.get("reserved_boot") or {}
+    if previous.get("id") and boot.get("id"):
+        return previous["id"] != boot["id"]
+    born = job.get("worker_stamp") or job.get("pid_stamp")
+    # Older Windows workers have a kernel process FILETIME and no persisted boot GUID.
+    # When the current BootTime is later, require an original start timestamp as corroboration.
+    if os.name != "nt" or type(born) is not int or type(boot.get("filetime")) is not int:
+        return False
+    started = job.get("started")
+    if type(started) not in (int, float) or born < 116444736000000000:
+        return False
+    if not born < boot["filetime"] or not started < boot["filetime"] / 10_000_000 - 11_644_473_600:
+        return False
+    if previous.get("filetime") == boot["filetime"]:
+        return False
+    return not previous or (type(previous.get("uptime_ms")) is int
+                            and type(boot.get("uptime_ms")) is int
+                            and boot["uptime_ms"] < previous["uptime_ms"])
+
+
+def _runner_alive(job):
+    if job.get("worker_claim_required") and not job.get("worker_pid"):
+        return False
+    pid = job.get("worker_pid") or job.get("pid")
+    if not _pid_alive(pid):
+        return False
+    actual = _process_stamp(pid)
+    expected = job.get("worker_stamp") if job.get("worker_pid") else job.get("pid_stamp")
+    if expected is not None and actual is not None:
+        return expected == actual
+    if os.name == "nt" and actual is not None and job.get("started"):
+        # Historical jobs had only a PID. A replacement process created well after
+        # the launch window cannot be the original worker.
+        born_at = actual / 10_000_000 - 11_644_473_600
+        return born_at <= job["started"] + 60
+    return True
 
 
 # ---------------------------------------------------------------- request parsing & contract (P0-08)
@@ -334,6 +1859,12 @@ def compute_evidence_digest(meta: dict, body: str, req_path: Path, repo_root: Pa
     h.update(b"\x00")
     h.update(str(meta.get("topic", "")).encode("utf-8"))
     h.update(b"\x00")
+    if "execution_route" in meta:
+        h.update(f"execution_route={meta['execution_route']}".encode("utf-8"))
+        h.update(b"\x00")
+    if "planning_route" in meta:
+        h.update(f"planning_route={meta['planning_route']}".encode("utf-8"))
+        h.update(b"\x00")
     h.update(body.strip().encode("utf-8"))
     ev_list = meta.get("evidence") or []
     if isinstance(ev_list, str):
@@ -345,7 +1876,10 @@ def compute_evidence_digest(meta: dict, body: str, req_path: Path, repo_root: Pa
         h.update(b"\x00")
         h.update(f"{base_str}#{loc}".encode("utf-8"))
         if full.is_file():
-            h.update(hashlib.sha256(full.read_bytes()).hexdigest().encode("ascii"))
+            try:
+                h.update(hashlib.sha256(full.read_bytes()).hexdigest().encode("ascii"))
+            except OSError as exc:
+                h.update(f"unreadable:{type(exc).__name__}".encode("ascii"))
     return h.hexdigest()
 
 
@@ -427,7 +1961,7 @@ def _exp_dir_matches_topic(exp_dir: str, topic: str, registered_dirs: set[str]) 
     return bool(re.search(rf"(?:^|_){re.escape(tslug)}(?:$|_)", exp_low))
 
 
-def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state: dict) -> tuple[bool, list[str], dict]:
+def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state: dict, *, local=False) -> tuple[bool, list[str], dict]:
     """P0-08: strict executable permission contract check for all 4 GPT delegation kinds."""
     meta = parsed["meta"]
     body = parsed["body"]
@@ -445,6 +1979,8 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
         errors.append(f"invalid kind={kind!r}; expected one of {KINDS}")
     if not topic:
         errors.append("missing required meta.topic")
+    if bool(meta.get("local_handoff")) != local:
+        errors.append("request must be delivered through its registered local or mailbox path")
     if not sender_meta:
         errors.append("missing required meta.from")
     elif sender_mail and sender_meta != sender_mail and sender_mail not in ("upgrade", "monitor", "idea-manager"):
@@ -492,10 +2028,28 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     ev_list = meta.get("evidence") or []
     if isinstance(ev_list, str):
         ev_list = _parse_list_value(ev_list)
+    req_ev_exist = bool(cfg.get("require_evidence_files_exist", True))
     for ev_item in ev_list:
-        ok_p, _, err_p = _safe_under_roots(str(ev_item), allowed_roots)
+        ok_p, resolved_ev, err_p = _safe_under_roots(str(ev_item), allowed_roots)
         if not ok_p:
             errors.append(err_p)
+        elif req_ev_exist and resolved_ev is not None:
+            if not resolved_ev.is_file():
+                errors.append(f"evidence file missing: {ev_item}")
+            elif resolved_ev.stat().st_size == 0:
+                errors.append(f"evidence file empty: {ev_item}")
+            else:
+                try:
+                    with open(resolved_ev, "rb") as _evf:
+                        _evf.read(1)
+                except OSError as exc:
+                    errors.append(f"evidence file unreadable ({ev_item}): {exc}")
+                else:
+                    if resolved_ev.suffix.lower() == ".json":
+                        try:
+                            json.loads(resolved_ev.read_text(encoding="utf-8-sig"))
+                        except (OSError, ValueError) as exc:
+                            errors.append(f"evidence JSON invalid ({ev_item}): {exc}")
 
     allowed_dirs = meta.get("allowed_dirs") or []
     if isinstance(allowed_dirs, str):
@@ -522,6 +2076,7 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     allow_gpu = bool(meta.get("allow_gpu", budget > 0))
     allow_write = bool(meta.get("allow_write", kind in ("validate", "branch_run")))
     lower_body = (body + "\n" + json.dumps(meta, ensure_ascii=False)).lower()
+    lower_body_route = (_strip_background_blocks(body) + "\n" + json.dumps(meta, ensure_ascii=False)).lower()
 
     if kind in READONLY_KINDS:
         if budget > 0 or meta.get("allow_gpu") is True:
@@ -532,6 +2087,30 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
             # Prevent submitter self-review if reviewer matches author/executor
             if meta.get("executor") and str(meta["executor"]).strip() == sender_meta:
                 errors.append("cross_check forbids executor self-review")
+        elif kind == "analyze":
+            # Token-guard (2026-12-21): cap repeated early Stage-0a analyze calls per topic
+            cap = int(cfg.get("stage0a_analyze_cap_per_topic", 1) or 0)
+            topic_up = topic.upper()
+            is_test_topic = topic_up.startswith(("PING", "BRIDGE-VERIFY", "TEST"))
+            subj_low = str(msg.get("subject") or "").lower()
+            is_early_s0a = (
+                any(tok in (subj_low + " " + lower_body_route[:800]) for tok in ("stage-0a", "stage0a", "stage 0a"))
+                and not any(tok in (subj_low + " " + lower_body_route[:800]) for tok in ("stage-0b", "stage0b", "tier-1", "tier1", "tier-2", "tier2", "explosive_gain"))
+            )
+            if cap > 0 and is_early_s0a and not is_test_topic and not local and meta.get("override_analyze_cap") is not True:
+                prev_cnt = sum(
+                    1
+                    for rk, rec in (state.get("by_request_key") or {}).items()
+                    if rk != rid
+                    and str(rec.get("topic") or "").strip().lower() == topic.lower()
+                    and rec.get("kind") == "analyze"
+                    and rec.get("status") not in ("rejected",)
+                )
+                if prev_cnt >= cap:
+                    errors.append(
+                        f"stage0a analyze cap reached for topic={topic} (prev={prev_cnt}>={cap}); "
+                        "finish local preflight/Stage-0b first or set override_analyze_cap: true with manager approval"
+                    )
     elif kind == "validate":
         if allow_gpu and budget <= 0:
             errors.append("validate with GPU execution requires budget_gpuh > 0 (zero-budget GPU request blocked)")
@@ -564,14 +2143,21 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
             errors.append("branch_run has budget_gpuh > 0 while allow_gpu=false (separate code-write vs GPU auth)")
         if not allow_write and (allow_gpu or budget > 0):
             errors.append("branch_run with allow_write=false enforces read-only sandbox and forbids GPU dispatch (budget_gpuh must be 0)")
-        # Cumulative shared branch budget cap across all branch_run jobs of the same topic
-        shared_cap = float(meta.get("shared_budget_cap") or cfg.get("topic_branch_budget_cap_gpuh", 6.0))
+        # Cumulative shared budget cap across paid GPU jobs of the same topic
+        shared_cap = float(meta.get("shared_budget_cap") or cfg.get("topic_branch_budget_cap_gpuh", 999.0))
         used_budget = 0.0
         for rk, rec in (state.get("by_request_key") or {}).items():
             if rk == rid:
                 continue
-            if rec.get("topic") == topic and rec.get("kind") == "branch_run" and rec.get("status") != "rejected":
-                used_budget += float(rec.get("budget_gpuh") or 0.0)
+            if rec.get("topic") == topic and rec.get("kind") in ("branch_run", "validate") and rec.get("status") != "rejected":
+                st_rk = rec.get("status")
+                if st_rk == "reconciled_not_run" and rec.get("actual_gpuh") in (None, 0, 0.0):
+                    used_budget += 0.0
+                elif st_rk == "done" and rec.get("actual_gpuh") is not None:
+                    used_budget += float(rec["actual_gpuh"])
+                else:
+                    # Running, reconcile_needed, or done-with-unknown-cost conservatively keeps full reservation
+                    used_budget += float(rec.get("budget_gpuh") or 0.0)
         if budget > 0 and used_budget + budget > shared_cap + 1e-9:
             errors.append(f"branch_run cumulative topic budget exceeded: used={used_budget:.2f} + req={budget:.2f} > cap={shared_cap:.2f} GPUh")
 
@@ -580,6 +2166,9 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     existing_rk = (state.get("by_request_key") or {}).get(rid)
     if existing_rk and existing_rk.get("evidence_digest") and existing_rk["evidence_digest"] != ev_digest:
         errors.append(f"DUPLICATE_KEY_CONTENT_MISMATCH: request id={rid} already bound to digest {existing_rk['evidence_digest'][:12]}")
+
+    if "fresh_thread" in meta and not isinstance(meta.get("fresh_thread"), bool):
+        errors.append("fresh_thread must be a boolean")
 
     effective_allow_write = bool(allow_write and kind not in READONLY_KINDS)
     effective_allow_gpu = bool(allow_gpu and effective_allow_write and budget > 0)
@@ -598,7 +2187,65 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
         "network_access": network_access,
         "evidence_digest": ev_digest,
         "isolated_workdir": str(meta.get("isolated_workdir") or meta.get("branch") or ""),
+        "stage": str(meta.get("stage") or "").strip(),
+        "fresh_thread": bool(meta.get("fresh_thread") is True),
+        "executor": str(meta.get("executor") or "").strip(),
     }
+    if "planning_route" in meta:
+        input_path = req_path.with_name("input.json")
+        expected_path = repo_root / GENERAL_CONTROLLER_DIR / "general" / topic / "bridge" / rid / "request.md"
+        packet = {}
+        packet_sha = None
+        digests = re.findall(r"\bpacket_sha256=([a-f0-9]{64})(?![a-f0-9])", _strip_background_blocks(body))
+        if (req_path == expected_path and req_path.resolve() == req_path and input_path.resolve() == input_path
+                and input_path.relative_to(repo_root).as_posix() in ev_list and len(digests) == 1):
+            try:
+                with input_path.open("rb") as stream:
+                    raw_packet = stream.read(_PLAN_PACKET_LIMIT + 1)
+                if len(raw_packet) <= _PLAN_PACKET_LIMIT:
+                    packet = json.loads(raw_packet)
+                    packet_sha = hashlib.sha256(raw_packet).hexdigest()
+            except (OSError, ValueError):
+                pass
+        if (meta["planning_route"] != GENERAL_MOTHER_PLAN or not local or kind != "analyze"
+                or not re.fullmatch(r"NV\d+-\d{2,}", topic)
+                or not re.fullmatch(re.escape(topic) + r"-general-plan-\d{4,}-[a-f0-9]{10}", rid)
+                or "evidence_digest" in meta or contract["fresh_thread"]
+                or not packet_sha or digests != [packet_sha] or not isinstance(packet, dict)
+                or (packet.get("planning_route"), packet.get("request_id"), packet.get("role"))
+                != (GENERAL_MOTHER_PLAN, rid, "plan")):
+            errors.append("planning_route is reserved for the original local mother-window planning packet")
+        else:
+            contract.update(planning_route=GENERAL_MOTHER_PLAN, planning_packet_sha256=packet_sha)
+    if "execution_route" in meta:
+        route_version = meta["execution_route"]
+        task_mode = meta.get("task_mode")
+        expected_path = repo_root / GENERAL_CONTROLLER_DIR / "general" / topic / "bridge" / rid / "request.md"
+        if (route_version != GENERAL_EXECUTION_ROUTE
+                or not re.fullmatch(r"NV\d+-\d{2,}", topic)
+                or not re.fullmatch(re.escape(topic) + r"-general-execution-\d{4,}-[a-f0-9]{10}", rid)
+                or req_path != expected_path or req_path.resolve() != req_path
+                or kind not in ("validate", "branch_run") or not effective_allow_write
+                or str(task_mode) not in GENERAL_EXECUTION_PROFILES
+                or "evidence_digest" in meta):
+            errors.append("execution_route is reserved for a versioned general execution request")
+        else:
+            contract["execution_route"] = route_version
+
+    route = resolve_model_and_effort(kind, meta, body, cfg, contract)
+    contract["route"] = route
+    if route.get("blocked_hybrid"):
+        if "execution_route" in contract:
+            errors.append(f"HYBRID_SPLIT_REQUIRED: {route['reason']} (split independent judgment from execution)")
+        else:
+            errors.append(
+                f"HYBRID_SPLIT_REQUIRED: {route['reason']} (split into independent judgment on Astra 6.3 High and instructed coding on Sol 6.2 High)"
+            )
+    elif "execution_route" in contract and not _general_execution_profile_matches(route, meta["task_mode"]):
+        errors.append("general execution request resolved to the wrong model profile")
+    if ("planning_route" in contract and (route["profile"], route["model"], route["effort"])
+            != ("astra_high_analysis", "gpt-6.3-astra", "high")):
+        errors.append("local mother-window planning resolved to the wrong model profile")
     return (len(errors) == 0), errors, contract
 
 
@@ -799,22 +2446,237 @@ def _has_auditor_pass(topic: str, evidence_version: str = "") -> bool:
 
 # ---------------------------------------------------------------- worker (P0-08 / P0-09)
 
-BRIEF = """这是一份来自 Antigravity 的明确交接（委托）。你是 auto-research 的 GPT 执行与审查执行端，按你自己的规则（AGENTS.override.md）办理。
-先进入仓库 {repo}。严格遵守权限合同：kind={kind}、sandbox={sandbox}、allow_gpu={allow_gpu}、budget_gpuh={budget_gpuh}。
+BRIEF = """auto-research 已授权委托。按本地 AGENTS.override.md 和合同工作。
+仓库 {repo}。合同 kind={kind}、sandbox={sandbox}、allow_gpu={allow_gpu}、budget_gpuh={budget_gpuh}。
 
-- 委托文件：{req}
-- 本轮隔离尝试目录：{attempt_dir}（attempt_id={attempt_id}）
-- 回执要求：
-  - {write_instruction}
-  - 核心 JSON 字段（kind/attempt_id/evidence_digest 由宿主自动绑定，若自填须与本单一致）：
-    {{"id": "{rid}", "verdict": "OK|ISSUES|BLOCKED|DONE", "summary": "一句话", "findings": [{{"claim": "", "evidence": "路径#行或键", "severity": "fatal|major|minor"}}], "next": [""], "artifacts": [""], "gpuh": 0.0}}
-  - **禁止自己调用 ar_mail send 或 ar_mail ack**！宿主核对本轮隔离产物后唯一发信并 ack。
+- 委托 {req}，本轮隔离目录 {attempt_dir}（attempt_id={attempt_id}）。
+- 先用预提取证据。遇到截断或缺项，按路径、行或键补查必要原件。大文件按相关片段或 JSON 键读取，相关只读查询可合并执行。沿用已加载的规则内容。
+- {write_instruction}
+- 回执 JSON 字段如下。kind、attempt_id、evidence_digest 由宿主绑定，提供时须与本轮一致。
+  {{"id": "{rid}", "verdict": "OK|ISSUES|BLOCKED|DONE", "summary": "一句话", "findings": [{{"claim": "", "evidence": "路径#行或键", "severity": "fatal|major|minor"}}], "next": [""], "artifacts": [""], "gpuh": 0.0}}
+- 宿主负责发信与签收。科学负结果和未决也按已有证据正常交付。遇到影响办理的缺项用 BLOCKED 并写明，成本未知填 null。
 - {gpu_instruction}
-- 无法完成时返回 verdict=BLOCKED，summary 写清缺项；未知成本时 gpuh 填 null。
 
 ==== 委托全文 ====
 {text}
+{context_pack_section}
 """
+
+
+def _compact_json_obj(obj, depth: int = 0, max_depth: int = 4, max_list: int = 6):
+    """Recursively shrink large JSON structures while preserving scalar metrics and keys."""
+    if depth >= max_depth:
+        if isinstance(obj, dict):
+            return f"<dict keys={list(obj.keys())[:8]}>"
+        if isinstance(obj, list):
+            return f"<list len={len(obj)}>"
+        return obj
+    if isinstance(obj, dict):
+        out = {}
+        for i, (k, v) in enumerate(obj.items()):
+            if i >= 40:
+                out["__truncated_keys__"] = len(obj) - 40
+                break
+            out[k] = _compact_json_obj(v, depth + 1, max_depth, max_list)
+        return out
+    if isinstance(obj, list):
+        if len(obj) <= max_list:
+            return [_compact_json_obj(x, depth + 1, max_depth, max_list) for x in obj]
+        head = [_compact_json_obj(x, depth + 1, max_depth, max_list) for x in obj[:3]]
+        tail = [_compact_json_obj(x, depth + 1, max_depth, max_list) for x in obj[-1:]]
+        return head + [f"<... {len(obj) - 4} items omitted ...>"] + tail
+    if isinstance(obj, str) and len(obj) > 300:
+        return obj[:300] + f"...<len={len(obj)}>"
+    return obj
+
+
+def _extract_json_locator(data, locator: str):
+    cur = data
+    for part in [p for p in re.split(r"[./]", locator.strip()) if p]:
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+            cur = cur[int(part)]
+        else:
+            return None
+    return cur
+
+
+_PLAN_KEYS = (
+    "binding", "research.subject", "research.decision", "research.research",
+    "research.stage", "prior_closeout", "protocol_amendment", "effective_budget",
+)
+_PLAN_INLINE_LIMIT = 32_000
+_PLAN_PACKET_LIMIT = 2 * 1024 * 1024
+
+
+def _plan_context(meta, body, req_path, repo_root, evidence, *, max_bytes=_PLAN_INLINE_LIMIT):
+    """Keep controller-bound reply fields exact, independently of evidence excerpts."""
+    topic, rid = str(meta.get("topic", "")), str(meta.get("id", ""))
+    if (meta.get("kind") != "analyze" or not re.fullmatch(r"NV\d+-\d{2,}", topic)
+            or not re.fullmatch(re.escape(topic) + r"-general-plan-\d{4,}-[a-f0-9]{10}", rid)
+            or req_path.parts[-5:] != ("general", topic, "bridge", rid, "request.md")
+            or not req_path.is_relative_to(repo_root) or req_path.resolve() != req_path):
+        return None, None, ""
+
+    path = req_path.with_name("input.json")
+    reference = path.relative_to(repo_root).as_posix()
+    heading = f"\n==== 规划继承字段（原始 {reference}） ====\n"
+    keys = "、".join(_PLAN_KEYS)
+    fallback = f"按原件中的 JSON 键核对 {keys}；证据摘录只供定位。\n"
+    applicable = any(_safe_under_roots(str(item), [repo_root])[1] == path and not _split_locator(str(item))[1]
+                     for item in evidence)
+    digests = re.findall(r"\bpacket_sha256\s*=\s*([a-f0-9]{64})(?![a-f0-9])", _strip_background_blocks(body))
+    if not applicable or path.resolve() != path or len(digests) != 1:
+        return path, None, heading + "委托未提供可核验的完整规划包引用。" + fallback
+
+    # The topic record freezes these two files independently of contextual evidence
+    # that can legitimately change between an old receipt and a later inspection.
+    state_path = req_path.parents[2] / "state.json"
+    record = None
+    if state_path.resolve() == state_path and state_path.is_file():
+        try:
+            record = json.loads(state_path.read_text(encoding="utf-8-sig"))["requests"].get(rid)
+        except (OSError, ValueError, AttributeError, KeyError, TypeError):
+            pass
+    if isinstance(record, dict):
+        try:
+            request_matches = hashlib.sha256(req_path.read_bytes()).hexdigest() == record["request_sha256"]
+            packet_matches = record["packet"]["path"] == reference and record["packet"]["sha256"] == digests[0]
+        except (OSError, KeyError, TypeError):
+            request_matches = packet_matches = False
+        if not request_matches or not packet_matches:
+            return path, None, heading + "委托或规划包与 controller 原登记摘要不一致。请核对原件。\n"
+
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(_PLAN_PACKET_LIMIT + 1)
+        if len(raw) > _PLAN_PACKET_LIMIT:
+            return path, None, heading + "规划包超过内联读取范围。" + fallback
+        if hashlib.sha256(raw).hexdigest() != digests[0]:
+            return path, None, heading + "规划包摘要与委托不一致。请核对原件及摘要。\n"
+        packet = json.loads(raw.decode("utf-8-sig"))
+    except (OSError, UnicodeError, ValueError, RecursionError):
+        return path, None, heading + "宿主未能读取原规划包。" + fallback
+    if (not isinstance(packet, dict) or packet.get("role", "plan") != "plan"
+            or packet.get("request_id", rid) != rid):
+        return path, None, heading + "规划包的角色或请求键与委托不一致。请核对原件。\n"
+
+    exact, omitted, missing = {}, [], []
+    research = packet.get("research")
+    for key in _PLAN_KEYS:
+        parent, _, name = key.rpartition(".")
+        source = research if parent else packet
+        if not isinstance(source, dict) or name not in source:
+            if key not in {"research.decision", "research.stage", "protocol_amendment"}:
+                missing.append(key)
+            continue
+        candidate = dict(exact)
+        if parent:
+            candidate[parent] = {**candidate.get(parent, {}), name: source[name]}
+        else:
+            candidate[name] = source[name]
+        if len(json.dumps(candidate, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            omitted.append(key)
+        else:
+            exact = candidate
+
+    mother = meta.get("planning_route") == GENERAL_MOTHER_PLAN
+    if mother:
+        directions = "下列原件约束本轮判断。控制器自动绑定身份、目标、调研、前次验收与已有决策。"
+    else:
+        directions = ("下列值来自已核摘要。将 binding 展开进 plan，把 research 下的 subject、research、已有 decision "
+                      "分别原样填入 strategy 同名键，并把 prior_closeout 原样填进 strategy.closeout。")
+    lines = [heading, directions]
+    if exact:
+        lines.extend(("```json", json.dumps(exact, ensure_ascii=False, separators=(",", ":")), "```"))
+    if omitted:
+        action = "完整补读" if mother else "完整补读后再填"
+        lines.append(f"以下键超出内联额度，请按键{action}：" + "、".join(omitted) + "。")
+    if missing:
+        lines.append("包内未找到以下键，请查原件确认：" + "、".join(missing) + "。")
+    if isinstance(research, dict) and "decision" not in research:
+        lines.append("本包未给定 research.decision，按原委托形成战略决定。")
+    remaining = {key: value for key, value in packet.items() if key not in {"binding", "research", "prior_closeout", "protocol_amendment"}}
+    return path, remaining, "\n".join(lines) + "\n"
+
+
+def _clip_utf8(text: str, max_bytes: int) -> str:
+    return text.encode("utf-8")[:max_bytes].decode("utf-8", errors="ignore")
+
+
+def _build_context_pack(meta: dict, req_path: Path, repo_root: Path, max_bytes: int = 16000, *, request_body="") -> str:
+    """0-Token pre-extractor: inline compact excerpts of declared evidence files so GPT avoids 10+ blind shell reads."""
+    ev_list = meta.get("evidence") or []
+    if isinstance(ev_list, str):
+        ev_list = _parse_list_value(ev_list)
+    plan_input, plan_excerpt, plan_context = _plan_context(meta, request_body, req_path, repo_root, ev_list)
+    if not ev_list or max_bytes <= 0:
+        return plan_context
+    allowed_roots = [repo_root.resolve(), repo_root.parent.resolve(), req_path.parent.resolve()]
+    chunks: list[str] = []
+    heading = "\n==== 预提取证据包（宿主 0-Token 生成，优先直接据此作答） ====\n"
+    used = len(heading.encode("utf-8"))
+    per_item_cap = max(1500, min(4200, max_bytes // max(1, len(ev_list))))
+
+    for raw_ev in ev_list:
+        raw_s = str(raw_ev).strip()
+        if not raw_s:
+            continue
+        base, loc = _split_locator(raw_s)
+        ok_p, resolved, _ = _safe_under_roots(raw_s, allowed_roots)
+        if not ok_p or resolved is None or not resolved.is_file():
+            continue
+        is_plan_input = resolved == plan_input or plan_input is not None and repo_root / base == plan_input
+        if is_plan_input and (plan_excerpt is None or loc):
+            continue
+        header = f"\n--- EVIDENCE: {raw_s} ({resolved.stat().st_size} B) ---\n"
+        body = ""
+        try:
+            suf = resolved.suffix.lower()
+            if suf == ".json":
+                data = plan_excerpt if is_plan_input else json.loads(resolved.read_text(encoding="utf-8-sig"))
+                sub = _extract_json_locator(data, loc) if loc else data
+                if sub is None:
+                    sub = data
+                raw_dump = json.dumps(sub, ensure_ascii=False, indent=1)
+                if len(raw_dump.encode("utf-8")) > per_item_cap:
+                    raw_dump = json.dumps(_compact_json_obj(sub), ensure_ascii=False, indent=1)
+                body = _clip_utf8(raw_dump, per_item_cap)
+                if body != raw_dump:
+                    body += "\n...<json truncated by host context_pack>"
+            else:
+                lines = resolved.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+                m_rng = re.match(r"^L?(\d+)(?:[-–]L?(\d+))?$", loc, re.I) if loc else None
+                if m_rng:
+                    s_ln = max(1, int(m_rng.group(1)))
+                    e_ln = min(len(lines), int(m_rng.group(2)) if m_rng.group(2) else s_ln + 80)
+                    excerpt = "\n".join(f"{i}: {lines[i - 1]}" for i in range(s_ln, e_ln + 1))
+                elif len(lines) <= 140:
+                    excerpt = "\n".join(f"{i + 1}: {ln}" for i, ln in enumerate(lines))
+                else:
+                    head = [f"{i + 1}: {lines[i]}" for i in range(95)]
+                    tail = [f"{i + 1}: {lines[i]}" for i in range(len(lines) - 35, len(lines))]
+                    excerpt = "\n".join(head + [f"... ({len(lines) - 130} lines omitted; total {len(lines)} lines) ..."] + tail)
+                body = _clip_utf8(excerpt, per_item_cap)
+                if body != excerpt:
+                    body += "\n...<text truncated by host context_pack>"
+        except Exception as exc:
+            body = f"<pre-extract error: {type(exc).__name__}: {exc}>"
+
+        block = header + body + "\n"
+        if used + len(block.encode("utf-8")) > max_bytes:
+            rem = max_bytes - used
+            if rem > 400:
+                suffix = "\n...<context_pack total cap reached>\n"
+                chunks.append(_clip_utf8(block, rem - len(suffix.encode("utf-8"))) + suffix)
+            break
+        chunks.append(block)
+        used += len(block.encode("utf-8"))
+
+    if not chunks:
+        return plan_context
+    return plan_context + heading + "".join(chunks)
 
 
 def resolve_codex(cfg: dict) -> str:
@@ -827,7 +2689,8 @@ def resolve_codex(cfg: dict) -> str:
                               "Where-Object { $_.ExecutablePath -like '*WindowsApps*' } | Select-Object -First 1).ExecutablePath; "
                               "if (-not $p) { $i=(Get-AppxPackage -Name OpenAI.Codex | Sort-Object Version -Descending | "
                               "Select-Object -First 1).InstallLocation; if ($i) { $p=Join-Path $i 'app\\resources\\codex.exe' } }; $p"],
-                             capture_output=True, text=True, timeout=30).stdout.strip()
+                             capture_output=True, text=True, timeout=30,
+                             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         out = ""
     cache = QUEUE_DIR / "gpt_bridge_codex_path.txt"
@@ -865,39 +2728,223 @@ def _extract_json_from_text(text: str) -> dict | None:
     return None
 
 
-def _has_active_gpu_work(topic: str, rid: str) -> list[str]:
+def _has_active_gpu_work(topic: str, rid: str, *, require_store=False) -> list[str]:
     """P0-09: before retrying after timeout/crash, check if gpu_tasks.json still holds active work for this request."""
     store = QUEUE_DIR / "gpu_tasks.json"
     if not store.is_file():
-        return []
+        return ["gpu_tasks_missing"] if require_store else []
     try:
-        d = json.loads(store.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
+        tasks = json.loads(store.read_text(encoding="utf-8-sig"))["tasks"]
+        if not isinstance(tasks, list) or any(not isinstance(row, dict) for row in tasks):
+            return ["gpu_tasks_unreadable"]
+    except (OSError, ValueError, TypeError, KeyError):
         return ["gpu_tasks_unreadable"]
     active = []
-    for t in d.get("tasks", []):
-        if t.get("status") in ("running", "pending") and t.get("lane") == "gpt":
-            if t.get("topic") == topic or (rid and rid in str(t.get("note") or "")) or (rid and rid in str(t.get("argv_task") or "")):
-                active.append(f"{t['id']}:{t['status']}@{t.get('node') or '-'}")
+    for t in tasks:
+        related = (t.get("topic") == topic and t.get("lane") == "gpt"
+                   or rid and (rid in str(t.get("note") or "") or rid in str(t.get("argv_task") or "")))
+        if related and (t.get("status") not in {"done", "failed", "cancelled"} or t.get("reconcile_needed")):
+            active.append(f"{t.get('id')}:{t.get('status')}@{t.get('node') or '-'}")
     return active
 
 
+def _known_no_active_gpu(req, *, require_store):
+    try:
+        meta = parse_request(req)["meta"]
+        if meta.get("allow_gpu") is False:
+            return True
+        return not _has_active_gpu_work(meta["topic"], meta["id"], require_store=require_store)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _run_codex(argv, prompt, log, log_path, offset, env, cfg, attempt_dir, req):
+    """Track CLI progress and bound inactivity without ending queue jobs."""
+    warning = float(cfg["stall_warn_s"])
+    stall = float(cfg["stall_timeout_s"])
+    began = progress = time.monotonic()
+    count = 0
+    warned = False
+    seen = set()
+    completed = None
+
+    def publish(phase, now):
+        try:
+            _atomic(attempt_dir / "progress.json", {"phase": phase, "updated_at": _now(),
+                    "elapsed_s": round(now - began, 1), "idle_s": round(now - progress, 1),
+                    "progress_events": count})
+        except OSError:
+            pass
+
+    prompt_path = attempt_dir / "prompt.stdin"
+    runner = None
+    try:
+        prompt_path.write_bytes(prompt)
+        with prompt_path.open("rb") as source:
+            runner = subprocess.Popen(argv, stdin=source, stdout=log, stderr=subprocess.STDOUT, env=env,
+                                      creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+        publish("starting", began)
+        while True:
+            try:
+                rc = runner.wait(timeout=2)
+                publish("exited", time.monotonic())
+                return rc
+            except subprocess.TimeoutExpired:
+                pass
+            now = time.monotonic()
+            with log_path.open("rb") as trace:
+                trace.seek(offset)
+                for line in trace:
+                    if not line.endswith(b"\n"):
+                        break
+                    offset += len(line)
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(event, dict):
+                        continue
+                    if event.get("type") == "turn.completed":
+                        completed = now
+                    item = event.get("item") or {}
+                    if not isinstance(item, dict):
+                        continue
+                    useful = (event.get("type") == "thread.started" or event.get("type") == "item.completed"
+                              and item.get("type") in {"command_execution", "file_change", "mcp_tool_call", "web_search"})
+                    kind = item.get("type")
+                    command = str(item.get("command") or "")
+                    if kind == "mcp_tool_call" and re.search(r"(?:wait|poll|sleep)", str(item.get("tool") or ""), re.I):
+                        continue
+                    if kind == "command_execution" and (not item.get("aggregated_output")
+                            or re.search(r"(?i)\b(?:start-sleep|wait-process|sleep|wait_job_done)\b", command)):
+                        continue
+                    payload = (kind, command, str(item.get("server")), str(item.get("tool")), str(item.get("changes")))
+                    if not useful or payload in seen:
+                        continue
+                    seen.add(payload)
+                    progress = now
+                    count += 1
+                    warned = False
+            claimed = (req.parent / "start.json").exists()
+            if completed is not None and now - completed >= float(cfg["exit_grace_s"]):
+                publish("completed_cli_exit_timeout", now)
+                return -11
+            if warning > 0 and now - progress >= warning and not warned:
+                publish("waiting_after_start" if claimed else "no_progress", now)
+                warned = True
+            elif not warned:
+                publish("running" if count else "starting", now)
+            hard_timeout = now - began >= float(cfg["timeout_s"])
+            soft_timeout = stall > 0 and now - progress >= stall and _known_no_active_gpu(req, require_store=claimed)
+            if hard_timeout or soft_timeout:
+                # This process is the Codex CLI. The detached GPU executor is never killed here.
+                publish("runtime_timeout" if hard_timeout else "stall_timeout", now)
+                return -9 if hard_timeout else -10
+    except OSError as exc:
+        log.write(f"codex launch or progress IO failed: {exc}\n".encode("utf-8"))
+        if runner is not None:
+            return -1
+        if getattr(exc, "winerror", None) in {32, 33, 1450, 1460} or exc.errno in {
+            errno.EAGAIN, errno.EBUSY, errno.ETIMEDOUT,
+        }:
+            return CLI_START_TRANSIENT
+        return 127
+    finally:
+        # Act only on the direct Codex CLI child, never on a process group or GPU job.
+        if runner is not None and runner.poll() is None:
+            try:
+                runner.kill()
+                runner.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        try:
+            prompt_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def cmd_run(a) -> int:
-    cfg_info = load_config_info()
-    if not cfg_info["ok"] or cfg_info["status"] == "disabled":
+    mid = a.mail
+    job = _state()["jobs"].get(mid)
+    attempt = getattr(a, "attempt", None)
+    if (not job or job.get("status") != "running" or attempt and attempt != job.get("attempt_id")
+            or not _claim_worker(mid, job)):
         return 2
-    cfg = cfg_info["config"]
-    cfg["codex"] = resolve_codex(cfg)
-    st = _state()
-    job = st["jobs"].get(a.mail)
-    if not job:
-        return 2
+    job = _state()["jobs"][mid]
+    rc, note = -1, None
+    try:
+        info = load_config_info()
+        if not info["ok"] or info["status"] == "disabled":
+            note = "Bridge configuration stopped this worker before model launch"
+            rc = 127
+        else:
+            cfg = info["config"]
+            cfg["codex"] = resolve_codex(cfg)
+            rc = _execute_job(mid, job, cfg)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:
+        note = f"Bridge worker interrupted: {exc}"
+    finally:
+        try:
+            if job.get("local_handoff") and rc == 0:
+                try:
+                    _record_local_completion(job)
+                except (OSError, ValueError):
+                    pass
+            _finish(mid, rc, note=note, expected_attempt=job["attempt_id"],
+                    expected_worker_pid=job.get("worker_pid"))
+        finally:
+            if job.get("local_handoff"):
+                _kick_local(job["contract"]["topic"])
+    return 0
+
+
+def _execute_job(mid, job, cfg):
+    recovery = None
+    if job.get("local_handoff"):
+        local = _local_controller(cfg)
+        area = local.path(job["contract"]["topic"])
+        import general_local
+        state = general_local.read_state(area)
+        record = state["requests"][job["contract"]["id"]]
+        if job.get("resume_mode"):
+            with general_local.lock(area / ".lock"):
+                recovery = general_local.validate_recovery(local, area, general_local.read_state(area), record, job)
+            if recovery["mode"] != job["resume_mode"]:
+                raise ValueError("original recovery evidence changed before execution")
+            verified_path = recovery["path"]
+        else:
+            verified_path = general_local.validate_request(local, area, state, record)
+        if record.get("local_handoff") != job["local_handoff"] or str(verified_path) != job["request"]:
+            raise ValueError("worker request does not match its local handoff")
     req = Path(job["request"])
     contract = job["contract"]
     attempt_id = job["attempt_id"]
-    attempt_dir = req.parent / "attempts" / attempt_id
-    attempt_dir.mkdir(parents=True, exist_ok=True)
     r = parse_request(req)
+    meta = r["meta"]
+    if "execution_route" in meta or "execution_route" in contract:
+        if (meta.get("execution_route") != GENERAL_EXECUTION_ROUTE
+                or contract.get("execution_route") != GENERAL_EXECUTION_ROUTE
+                or not _general_execution_profile_matches(contract.get("route"), meta.get("task_mode"))):
+            raise ValueError("worker has the wrong frozen general execution model profile")
+        state_path = req.parents[2] / "state.json"
+        recorded = json.loads(state_path.read_text(encoding="utf-8-sig"))["requests"][contract["id"]]
+        if (recorded["role"] != "execution" or recorded["contract"] != contract
+                or recorded["request"] != req.relative_to(Path(cfg["repo"]).resolve()).as_posix()
+                or recorded["request_sha256"] != hashlib.sha256(req.read_bytes()).hexdigest()):
+            raise ValueError("worker does not match the original general execution request")
+    attempt_dir = req.parent / "attempts" / attempt_id
+    if attempt_dir.resolve() != attempt_dir:
+        raise ValueError("redirected original attempt")
+    attempt_dir.mkdir(parents=True, exist_ok=True)
+    if recovery:
+        interrupted = attempt_dir / f"interrupted-{job['recovery_generation']}"
+        interrupted.mkdir(exist_ok=True)
+        for name in ("reply.json", "reply.md", "last_message.txt", "host-completion.json"):
+            original, archive = attempt_dir / name, interrupted / name
+            if original.exists():
+                if original.resolve() != original or archive.exists():
+                    raise ValueError("original recovery output cannot be archived uniquely")
+                os.replace(original, archive)
     rid = contract["id"]
     kind = contract["kind"]
 
@@ -907,17 +2954,73 @@ def cmd_run(a) -> int:
             f"你是只读模式（read-only），不可修改仓库。请将最终回复直接输出为一个 JSON 对象（或 ```json ... ``` 代码块），"
             f"由宿主自动绑定本轮机器字段并代为写入 `{req.parent}\\reply.json` 和 `reply.md`。"
         )
-        gpu_instruction = "严禁提交任何用卡任务或修改任何文件。"
+        gpu_instruction = "只读分析并交 JSON；用卡和文件写入由获准的其他角色处理。"
     else:
         write_instruction = (
             f"完成后必须将无 BOM UTF-8 回执写入本轮隔离目录 `{attempt_dir}\\reply.json` 和 `{attempt_dir}\\reply.md`。"
             f"不要覆写上层旧 reply.json（由宿主核验后统一晋升）。"
         )
-        gpu_instruction = (
-            f"用卡（仅 allow_gpu=True 时）：在 AUTO_RESEARCH_MODE=explore 下调用 "
-            f"`python -X utf8 {QUEUE_DIR}\\gpu_queue.py submit --lane gpt --topic {contract['topic']} --note {rid} -- ...`；"
-            f"仅可在指定隔离目录/分支 `{contract.get('isolated_workdir')}` 内修改，严禁改原 results/ 或推 main。"
+        if job.get("local_handoff"):
+            gpu_tool = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR / "general_gpu_resume.py"
+            gpu_instruction = (
+                f"获准用卡只通过 `python -B -X utf8 \"{gpu_tool}\" submit-once --lane gpt --topic {contract['topic']} "
+                f"--note {rid} --stage {contract['stage']} --est-gpuh <估计> ... -- --task {rid} ...`。"
+                f"阻塞等待用 `python -B -X utf8 \"{QUEUE_DIR / 'gpu_queue.py'}\" wait --id <原队列ID>`，"
+                "按原 ID 跟踪和收果，终态不再次提交。"
+                "长训练复制 controller_v14/training_checkpoint.py 随原任务上传，按 general_docs/training_checkpoint.md "
+                "在同题、原请求、原尝试及同协议/输入指纹下保存和恢复全状态和已完成结果。"
+                "确认原进程已经起训后传 resume_only=True。"
+            )
+        else:
+            gpu_instruction = (
+                f"用卡（仅 allow_gpu=True 时）：在 AUTO_RESEARCH_MODE=explore 下调用 "
+                f"`python -X utf8 {QUEUE_DIR}\\gpu_queue.py submit --lane gpt --topic {contract['topic']} --note {rid} -- ...`；"
+            )
+        gpu_instruction += (
+            f"修改只写指定隔离目录/分支 `{contract.get('isolated_workdir')}`。"
+            "按合同使用受管队列的进程组隔离、远端 --remote-timeout 和适用的 --remote-cpu-limit。"
         )
+        if os.name == "nt":
+            gpu_instruction += (
+                "Windows：优先复用现成 Python 和依赖。依赖初始化或安装串行进行，使用缓存和有限重试。"
+                "PowerShell 中文输出先设置 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)。"
+                "沙箱初始化等待时不要并发重复发 shell 命令或切换到 Computer Use。"
+            )
+        if job.get("local_handoff"):
+            contract = {**contract, "local_topic_dir": str(area)}
+            isolated_parent = (Path(cfg["repo"]) / contract["isolated_workdir"]).parent
+            isolated_parent.mkdir(parents=True, exist_ok=True)
+
+    if recovery:
+        mode = recovery["mode"]
+        recovery_instruction = "宿主确认本机已重启。接续原委托、原尝试及已有实物。"
+        if mode in {"local_prep", "collect_gpu"}:
+            recovery_instruction += (
+                "原 start 已登记，跳过委托中的 start 命令。"
+                f"原令牌为 {recovery['token']}，仅用于绑定原回执，勿输出到终端或交给队列。"
+            )
+        if mode == "local_prep":
+            recovery_instruction += "检查原隔离区已有脚本、产物和检查点，只恢复仍未完成的本地准备和获准的首次提交。"
+        if mode == "collect_gpu":
+            recovery_instruction += (
+                f"原 GPU 作业 {recovery['gpu_id']} 已达终态。只从原作业收集本地已有产物、核实成本并写原回执。"
+                "禁止再次提交、重训或修改队列。费用缺件保持未决。"
+            )
+            contract.update(allow_gpu=False, network_access=False, receipt_only_recovery=True)
+        gpu_instruction = recovery_instruction + " " + gpu_instruction if mode != "collect_gpu" else recovery_instruction
+
+    ctx_pack = _build_context_pack(
+        r["meta"], req, Path(cfg["repo"]), max_bytes=int(cfg.get("context_pack_max_bytes", 16000) or 16000),
+        request_body=r["body"],
+    )
+    if ctx_pack:
+        try:
+            (attempt_dir / "context_pack.md").write_text(ctx_pack, encoding="utf-8")
+        except OSError:
+            pass
+
+    route = contract.get("route") or resolve_model_and_effort(kind, r.get("meta") or {}, r.get("body") or "", cfg, contract)
+    run_effort = route["effort"]
 
     brief = BRIEF.format(
         repo=cfg["repo"], kind=kind, sandbox=contract["sandbox_mode"],
@@ -925,35 +3028,147 @@ def cmd_run(a) -> int:
         req=req, attempt_dir=attempt_dir, attempt_id=attempt_id,
         write_instruction=write_instruction, gpu_instruction=gpu_instruction,
         rid=rid, ev_digest=contract["evidence_digest"], text=r["text"][:12000],
+        context_pack_section=ctx_pack,
     )
     logs = QUEUE_DIR / LOGS
     logs.mkdir(parents=True, exist_ok=True)
+    log_path = logs / f"{mid}.log"
     last_msg_path = attempt_dir / "last_message.txt"
+    if job.get("local_handoff") and not is_readonly and contract["allow_gpu"] and (
+            not recovery or recovery["mode"] in {"unstarted", "local_prep"}):
+        contract["gpu_submission_identity"] = dict(
+            CODEX_GENERAL_GPU_REQUEST=rid, CODEX_GENERAL_GPU_ATTEMPT=attempt_id,
+            CODEX_GENERAL_GPU_MAIL=mid, CODEX_GENERAL_GPU_TOPIC=contract["topic"],
+        )
 
-    argv = [cfg["codex"], "-a", "never", "exec", "-m", cfg["model"],
-            "-c", f'model_reasoning_effort="{cfg["effort"]}"', "-C", cfg["workdir"], "--skip-git-repo-check",
-            "--sandbox", contract["sandbox_mode"], "--output-last-message", str(last_msg_path)]
-    if contract["sandbox_mode"] == "workspace-write":
-        argv += ["-c", f"sandbox_workspace_write.network_access={'true' if contract['network_access'] else 'false'}",
-                 "--add-dir", str(QUEUE_DIR), "--add-dir", cfg["repo"], "--add-dir", str(attempt_dir)]
+    mother = contract.get("planning_route") == GENERAL_MOTHER_PLAN
+    scope_key = None
+    if mother:
+        if not job.get("local_handoff") or not is_readonly:
+            raise ValueError("mother-window planning must run as a local read-only request")
+        resume_tid, lease_id, reuse_reason = _acquire_mother_thread(contract["topic"], req.parents[2], attempt_id)
+        if not lease_id:
+            raise RuntimeError(f"mother-window lease is unavailable: {reuse_reason}")
+        if recovery and recovery["mode"] == "plan" and not resume_tid:
+            try:
+                telemetry = _mother_log_telemetry(log_path, attempt_id)
+                interrupted_thread = telemetry.get("thread_id")
+                mothers = _read_threads().get("mothers", {})
+                own = mothers.get(contract["topic"], {})
+                retired = {row.get("thread_id") for row in own.get("history", [])}
+                elsewhere = {row.get("thread_id") for topic, row in mothers.items() if topic != contract["topic"]}
+                if interrupted_thread and interrupted_thread not in (retired | elsewhere):
+                    resume_tid, reuse_reason = interrupted_thread, "original_interrupted_mother_turn"
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
     else:
-        # Read-only kinds: no workspace write, no network escalation
-        argv += ["--add-dir", cfg["repo"], "--add-dir", str(req.parent)]
-    argv += ["--json", "-"]
+        scope_key = _thread_scope_key(contract, route)
+        resume_tid, lease_id, reuse_reason, _ = _acquire_reusable_thread(scope_key, cfg, attempt_id)
+    argv = build_codex_argv(cfg, contract, route, last_msg_path, req, attempt_dir, resume_thread_id=resume_tid)
 
-    env = dict(os.environ, AUTO_RESEARCH_MODE="explore", AUTO_RESEARCH_QUEUE_DIR=str(QUEUE_DIR), PYTHONUTF8="1")
-    with open(logs / f"{a.mail}.log", "ab") as log:
-        log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} attempt {job['attempts']} ({attempt_id}) sandbox={contract['sandbox_mode']}\n".encode())
+    env = dict(os.environ, AUTO_RESEARCH_MODE="explore", AUTO_RESEARCH_QUEUE_DIR=str(QUEUE_DIR),
+               PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PIP_DISABLE_PIP_VERSION_CHECK="1",
+               PIP_NO_INPUT="1", PIP_DEFAULT_TIMEOUT="45", PIP_RETRIES="1")
+    if job.get("local_handoff"):
+        for key in ("AUTO_RESEARCH_DIRECTION", "AUTO_RESEARCH_DIRECTION_SESSION", "ANTIGRAVITY_CONVERSATION_ID", "AUTO_RESEARCH_ROLE"):
+            env.pop(key, None)
+        if not is_readonly:
+            env["PIP_CACHE_DIR"] = str(isolated_parent / ".pip-cache")
+            for key in ("REQUEST", "ATTEMPT", "MAIL", "TOPIC"):
+                env.pop("CODEX_GENERAL_GPU_" + key, None)
+            env.update(contract.get("gpu_submission_identity", {}))
+    def _invoke(call_argv: list[str], mode_tag: str, used_tid: str | None) -> tuple[int, bytes]:
+        with open(log_path, "ab") as log:
+            log.write(
+                f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} attempt {job['attempts']} ({attempt_id}) "
+                f"profile={route['profile']} model={route['model']} effort={run_effort} sandbox={contract['sandbox_mode']} "
+                f"thread_mode={mode_tag} thread_id={used_tid or 'new'} reuse={reuse_reason}\n".encode()
+            )
+            log.flush()
+            start_pos = log.tell()
+            call_rc = _run_codex(call_argv, brief.encode("utf-8"), log, log_path, start_pos, env,
+                                 cfg, attempt_dir, req)
+            log.flush()
+        if job.get("local_handoff") and call_rc == 0:
+            try:
+                _record_local_completion(job)
+            except (OSError, ValueError):
+                pass
         try:
-            rc = subprocess.run(argv, input=brief.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT,
-                                env=env, timeout=float(cfg["timeout_s"])).returncode
-        except subprocess.TimeoutExpired:
-            rc = -9
-        except OSError as exc:
-            log.write(f"codex failed to start: {exc}\n".encode())
-            rc = 127
-    _finish(a.mail, rc)
-    return 0
+            with open(log_path, "rb") as rf:
+                rf.seek(start_pos)
+                delta = rf.read()
+        except OSError:
+            delta = b""
+        return call_rc, delta
+
+    retried_start = False
+
+    def invoke_with_start_retry(call_argv, mode_tag, used_tid):
+        nonlocal retried_start
+        result = _invoke(call_argv, mode_tag, used_tid)
+        if result[0] != CLI_START_TRANSIENT or retried_start or not job.get("local_handoff"):
+            return result
+        if not is_readonly:
+            workdir = Path(cfg["repo"]) / contract["isolated_workdir"]
+            if (workdir.exists() or (req.parent / "start.json").exists()
+                    or (req.parent / "start-denied.json").exists()):
+                return result
+        # Reload the original authority and due date before a repeat of a failed process creation.
+        if recovery:
+            current = general_local.validate_recovery(local, area, general_local.read_state(area), record, job)
+            if current != recovery:
+                return result
+        else:
+            general_local.validate_request(local, area, general_local.read_state(area), record)
+        retried_start = True
+        return _invoke(call_argv, mode_tag + "_prelaunch_retry", used_tid)
+
+    reused_now = bool(resume_tid)
+    rc = 127
+    rep_ok = False
+    telem: dict = {}
+    rotation = None
+    try:
+        rc, delta_bytes = invoke_with_start_retry(argv, "resume" if reused_now else "fresh", resume_tid)
+        if rc == -11 and _valid_attempt_reply(attempt_dir, contract, attempt_id) is not None:
+            rc = 0
+        rep_ok = _valid_attempt_reply(attempt_dir, contract, attempt_id) is not None if rc == 0 else False
+
+        # A mother window rotates only when the original thread cannot be used.
+        # Ordinary read-only analysis retains the existing cache fallback.
+        if mother and reused_now and not rep_ok and rc not in (0, -9):
+            rotation = _mother_resume_failure(delta_bytes)
+        if is_readonly and reused_now and not rep_ok and rc not in (-9, CLI_START_TRANSIENT) and (not mother or rotation):
+            try:
+                last_msg_path.unlink(missing_ok=True)
+                (attempt_dir / "reply.json").unlink(missing_ok=True)
+            except OSError:
+                pass
+            reused_now = False
+            resume_tid = None
+            fresh_argv = build_codex_argv(cfg, contract, route, last_msg_path, req, attempt_dir, resume_thread_id=None)
+            rc, delta_bytes = invoke_with_start_retry(fresh_argv, "fresh_fallback", None)
+            if rc == -11 and _valid_attempt_reply(attempt_dir, contract, attempt_id) is not None:
+                rc = 0
+            rep_ok = _valid_attempt_reply(attempt_dir, contract, attempt_id) is not None if rc == 0 else False
+
+        telem = _parse_codex_json_telemetry(delta_bytes, fallback_thread_id=resume_tid)
+    finally:
+        try:
+            if mother:
+                reply = _valid_attempt_reply(attempt_dir, contract, attempt_id) if rep_ok else None
+                _release_mother_thread(contract["topic"], lease_id, rid, attempt_id, telem,
+                                       bool(reply and reply["verdict"] in {"OK", "DONE"}), rotation)
+            else:
+                _release_or_update_thread(
+                    scope_key, lease_id, thread_id=telem.get("thread_id"), telemetry=telem,
+                    reused=reused_now, ok=rep_ok, topic=contract["topic"], rid=rid,
+                )
+        except (OSError, RuntimeError, ValueError, SystemExit):
+            # Cache bookkeeping cannot prevent releasing the model slot.
+            pass
+    return rc
 
 
 def _valid_attempt_reply(attempt_dir: Path, contract: dict, attempt_id: str) -> dict | None:
@@ -976,7 +3191,10 @@ def _valid_attempt_reply(attempt_dir: Path, contract: dict, attempt_id: str) -> 
     if rep is None and is_readonly:
         lm = attempt_dir / "last_message.txt"
         if lm.is_file():
-            rep = _extract_json_from_text(lm.read_text(encoding="utf-8-sig"))
+            try:
+                rep = _extract_json_from_text(lm.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                return None
     if not isinstance(rep, dict):
         return None
     if rep.get("id") != contract["id"] or rep.get("verdict") not in VERDICTS:
@@ -989,6 +3207,16 @@ def _valid_attempt_reply(attempt_dir: Path, contract: dict, attempt_id: str) -> 
     rep["kind"] = contract["kind"]
     rep["attempt_id"] = attempt_id
     rep["evidence_digest"] = contract["evidence_digest"]
+    if contract.get("planning_route") == GENERAL_MOTHER_PLAN:
+        general = rep.get("general")
+        if general is None and rep["verdict"] == "BLOCKED":
+            general = {}
+        if not isinstance(general, dict):
+            return None
+        frozen = {"role": "plan", "packet_sha256": contract["planning_packet_sha256"]}
+        if any(key in general and general[key] != value for key, value in frozen.items()):
+            return None
+        rep["general"] = {**general, **frozen}
     if "gpuh" not in rep:
         rep["gpuh"] = 0.0 if is_readonly else None
     return rep
@@ -1031,10 +3259,88 @@ def _deliver_reply_and_ack(mid: str, job: dict, rep: dict, req_dir: Path) -> Non
         _mutate(lambda st: st["jobs"][mid].update(mail_acked=True))
 
 
-def _finish(mid: str, rc: int) -> None:
+_UNSET_CAS = object()
+
+
+def _release_slot(mid, job, rc, status, *, note=None, verdict=None, actual_gpuh=None, reply_sha256=None,
+                  expected_worker_pid=_UNSET_CAS):
+    rid, attempt = job["contract"]["id"], job["attempt_id"]
+
+    def release(state):
+        current = state["jobs"].get(mid)
+        if (not current or current["status"] != job["status"] or current["attempt_id"] != attempt
+                or current.get("recovery_generation") != job.get("recovery_generation")):
+            return False
+        if expected_worker_pid is not _UNSET_CAS and current.get("worker_pid") != expected_worker_pid:
+            return False
+        update = {"status": status, "note": note, "verdict": verdict}
+        if status == "retry":
+            current["not_before"] = _now() + 300
+        else:
+            update["ended"] = _now()
+        current.update(update, pid=None, worker_pid=None, rc=rc)
+        if job.get("local_handoff"):
+            current["local_receipt"] = status == "done"
+        if reply_sha256:
+            current["reply_sha256"] = reply_sha256
+        indexed = state["by_request_key"].get(rid)
+        if indexed and indexed.get("primary_mail") == mid and indexed.get("attempt_id") == attempt:
+            indexed.update(update, actual_gpuh=actual_gpuh)
+        return True
+    return _mutate(release)
+
+
+def _publish_reply(req, attempt_dir, rep):
+    reply = req.parent / "reply.json"
+    _atomic(reply, rep)
+    md = attempt_dir / "reply.md"
+    try:
+        (req.parent / "reply.md").write_text(md.read_text(encoding="utf-8-sig") if md.is_file() else
+                                             f"# {rep['verdict']}\n\n{rep.get('summary', '')}\n", encoding="utf-8")
+    except (OSError, UnicodeError):
+        # A markdown rendering failure cannot invalidate the machine receipt.
+        pass
+    return hashlib.sha256(reply.read_bytes()).hexdigest()
+
+
+def _deliver_done(mid):
+    """Legacy mail delivery is independently recoverable after slot release."""
+    with _lock(f"{LOGS}/{mid}.delivery.lock", blocking=False) as got:
+        if not got:
+            return
+        job = _state()["jobs"].get(mid)
+        if not job or job["status"] != "done" or job.get("local_handoff") or job.get("mail_acked"):
+            return
+        if job.get("reply_sent"):
+            try:
+                ar_mail.ack("gpt", [mid], note="deferred ack recovery", qdir=QUEUE_DIR)
+            except (FileNotFoundError, ValueError):
+                pass
+            _mutate(lambda s: s["jobs"][mid].update(mail_acked=True))
+            return
+        sha = job.get("reply_sha256")
+        if not sha:
+            return
+        req_dir = Path(job["request"]).parent
+        raw = (req_dir / "reply.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != sha:
+            raise ValueError("promoted Bridge reply changed before delivery")
+        _deliver_reply_and_ack(mid, job, json.loads(raw), req_dir)
+
+
+def _finish(mid: str, rc: int, *, note=None, expected_attempt=None, expected_worker_pid=_UNSET_CAS) -> None:
     cfg = config()
     st = _state()
-    job = st["jobs"][mid]
+    job = st["jobs"].get(mid)
+    if not job or job["status"] != "running":
+        return
+    if expected_attempt is not None and job.get("attempt_id") != expected_attempt:
+        return
+    if expected_worker_pid is not _UNSET_CAS and job.get("worker_pid") != expected_worker_pid:
+        return
+    if job.get("local_handoff"):
+        _finish_local(mid, job, rc, note, expected_worker_pid=expected_worker_pid)
+        return
     req = Path(job["request"])
     contract = job["contract"]
     rid = contract["id"]
@@ -1045,22 +3351,27 @@ def _finish(mid: str, rc: int) -> None:
     rep = _valid_attempt_reply(attempt_dir, contract, attempt_id) if rc == 0 else None
 
     if rep is None:
-        # P0-09: timeout / lost runner -> check active GPU queue work BEFORE any retry!
+        # P0-09 & write-safety guard: check active GPU work OR write-task execution artifacts before any retry!
         active_gpu = _has_active_gpu_work(contract["topic"], rid)
-        if active_gpu or (rc == -9 and contract["allow_gpu"]):
-            reason = (f"timeout/lost with active or uncertain GPU work ({', '.join(active_gpu) or 'gpu_allowed_timeout'}); "
+        is_readonly_task = (contract.get("sandbox_mode") == "read-only") or (contract.get("kind") in READONLY_KINDS)
+        write_artifacts = []
+        if not is_readonly_task:
+            if (req.parent / "start.json").exists():
+                write_artifacts.append("start.json")
+            iso_rel = str(contract.get("isolated_workdir") or "").strip()
+            if iso_rel:
+                iso_path = Path(cfg["repo"]) / iso_rel
+                if iso_path.exists():
+                    write_artifacts.append(f"workdir:{iso_rel}")
+        if active_gpu or write_artifacts or (rc in {-1, -9, -10, -11} and not is_readonly_task):
+            details = ", ".join(active_gpu + write_artifacts) or "write_or_gpu_timeout"
+            reason = (f"timeout/failure with active GPU or write side effects ({details}); "
                       f"suspended for reconciliation without re-dispatch")
-            def hold_reconcile(s):
-                s["jobs"][mid].update(status="reconcile_needed", rc=rc, pid=None, note=reason)
-                s["by_request_key"][rid].update(status="reconcile_needed", note=reason)
-            _mutate(hold_reconcile)
+            _release_slot(mid, job, rc, "reconcile_needed", note=reason, expected_worker_pid=expected_worker_pid)
             return
 
         if job["attempts"] < int(cfg["max_attempts"]):
-            def mark_retry(s):
-                s["jobs"][mid].update(status="retry", rc=rc, pid=None, not_before=_now() + 300)
-                s["by_request_key"][rid].update(status="retry")
-            _mutate(mark_retry)
+            _release_slot(mid, job, rc, "retry", note=note, expected_worker_pid=expected_worker_pid)
             return
 
         rep = {
@@ -1076,20 +3387,24 @@ def _finish(mid: str, rc: int) -> None:
             "gpuh": None,
             "gpuh_status": "unknown",
         }
-    # Atomically promote verified reply to request dir
-    _atomic(req.parent / "reply.json", rep)
-    md_src = attempt_dir / "reply.md"
-    if md_src.is_file():
-        (req.parent / "reply.md").write_text(md_src.read_text(encoding="utf-8-sig"), encoding="utf-8")
-    else:
-        (req.parent / "reply.md").write_text(f"# {rep['verdict']}\n\n{rep.get('summary', '')}\n", encoding="utf-8")
-
-    _deliver_reply_and_ack(mid, _state()["jobs"][mid], rep, req.parent)
-
-    def mark_done(s):
-        s["jobs"][mid].update(status="done", verdict=rep["verdict"], rc=rc, pid=None, ended=_now())
-        s["by_request_key"][rid].update(status="done", verdict=rep["verdict"], ended=_now())
-    _mutate(mark_done)
+    cur_job = _state()["jobs"].get(mid)
+    if (not cur_job or cur_job.get("status") != "running" or cur_job.get("attempt_id") != attempt_id
+            or (expected_worker_pid is not _UNSET_CAS and cur_job.get("worker_pid") != expected_worker_pid)):
+        return
+    try:
+        sha = _publish_reply(req, attempt_dir, rep)
+    except (OSError, ValueError) as exc:
+        _release_slot(mid, job, rc, "reconcile_needed", note=f"Original Bridge reply could not be promoted: {exc}",
+                      expected_worker_pid=expected_worker_pid)
+        return
+    rep_gpuh = rep.get("gpuh") if type(rep.get("gpuh")) in (int, float) else None
+    if _release_slot(mid, job, rc, "done", verdict=rep["verdict"], actual_gpuh=rep_gpuh, reply_sha256=sha,
+                     expected_worker_pid=expected_worker_pid):
+        try:
+            _deliver_done(mid)
+        except (OSError, RuntimeError, ValueError):
+            # The existing tick resumes mail delivery from the committed receipt.
+            pass
 
 
 def _reject_before_spawn(mid: str, msg: dict, req_path: Path | None, rid: str, kind: str, topic: str, reasons: list[str]) -> None:
@@ -1131,17 +3446,650 @@ def _reject_before_spawn(mid: str, msg: dict, req_path: Path | None, rid: str, k
 
 # ---------------------------------------------------------------- tick
 
+def _spawn_via_cim(cmd: list[str]) -> int | None:
+    """Spawn a detached Windows process via Win32_Process.Create (escapes Task Scheduler Job Objects)."""
+    cmdline = subprocess.list2cmdline(cmd)
+    # Build PowerShell single-quoted literal safely
+    ps_cmd = cmdline.replace("'", "''")
+    ps_cwd = str(Path(__file__).resolve().parent).replace("'", "''")
+    script = (
+        f"$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create "
+        f"-Arguments @{{CommandLine='{ps_cmd}'; CurrentDirectory='{ps_cwd}'}}; "
+        f"if ($r.ReturnValue -eq 0 -and $r.ProcessId -gt 0) {{ Write-Output $r.ProcessId }}"
+    )
+    try:
+        out = subprocess.check_output(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=0x08000000, timeout=15, text=True,
+        ).strip()
+        pid = int(out.splitlines()[-1].strip()) if out else 0
+        return pid if pid > 0 else None
+    except Exception:
+        return None
+
+
 def _spawn(mid: str) -> int:
-    cmd = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), "run", "--mail", mid]
+    attempt = _state()["jobs"][mid]["attempt_id"]
+    cmd = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), "run", "--mail", mid, "--attempt", attempt]
     kw = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
               env=dict(os.environ, AUTO_RESEARCH_QUEUE_DIR=str(QUEUE_DIR)))
     if os.name == "nt":
         base = 0x00000008 | 0x00000200
         try:
             return subprocess.Popen(cmd, creationflags=base | 0x01000000, **kw).pid
-        except OSError:
+        except OSError as exc:
+            cim_pid = _spawn_via_cim(cmd)
+            if cim_pid is not None:
+                return cim_pid
+            try:
+                warn_log = QUEUE_DIR / LOGS / "spawn_warnings.log"
+                warn_log.parent.mkdir(parents=True, exist_ok=True)
+                with warn_log.open("a", encoding="utf-8") as fh:
+                    stamp = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+                    fh.write(f"[{stamp}] mid={mid} breakaway_failed={exc!r} cim_fallback=failed using_base_flags\n")
+            except OSError:
+                pass
             return subprocess.Popen(cmd, creationflags=base, **kw).pid
     return subprocess.Popen(cmd, start_new_session=True, **kw).pid
+
+
+def _launch_reserved(mid, attempt, spawn, events):
+    try:
+        pid = spawn(mid)
+        if type(pid) is not int or pid <= 0:
+            raise OSError("worker launch did not return a process ID")
+    except OSError as exc:
+        current = _state()["jobs"][mid]
+        if current["attempt_id"] == attempt and current.get("worker_pid") and _runner_alive(current):
+            return current["worker_pid"]
+        _finish(mid, 127, note=f"Worker launch failed: {exc}",
+                expected_attempt=attempt, expected_worker_pid=current.get("worker_pid"))
+        events.append(f"SPAWN_FAILED {mid}: {exc}")
+        return None
+    stamp = _process_stamp(pid)
+
+    def set_pid(state):
+        job = state["jobs"][mid]
+        if job["status"] == "running" and job["attempt_id"] == attempt:
+            job.update(pid=pid, pid_stamp=stamp)
+    _mutate(set_pid)
+    return pid
+
+
+def _local_controller(cfg):
+    controller_dir = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR
+    if str(controller_dir) not in sys.path:
+        sys.path.insert(0, str(controller_dir))
+    from general_local import controller_for
+    return controller_for(sys.modules[__name__], cfg)
+
+
+def _claim_worker(mid, previous):
+    pid = os.getpid()
+    stamp = _process_stamp(pid)
+
+    def claim(state):
+        job = state["jobs"][mid]
+        if job["status"] != "running" or job.get("worker_pid") or job["attempt_id"] != previous["attempt_id"]:
+            return False
+        job.update(worker_pid=pid, worker_stamp=stamp)
+        if job.get("local_handoff"):
+            job["worker_boot"] = _machine_boot()
+        return True
+    return _mutate(claim)
+
+
+def _local_completion(job):
+    contract, attempt = job["contract"], job["attempt_id"]
+    path = Path(job["request"]).parent / "attempts" / attempt
+    if path.resolve() != path or any((path / name).resolve() != path / name
+                                    for name in ("reply.json", "last_message.txt")):
+        return path, None, None
+    reply = _valid_attempt_reply(path, contract, attempt)
+    if not reply:
+        return path, None, None
+    if job.get("resume_mode") and contract.get("allow_write") and (
+            type(reply.get("gpuh")) not in {int, float} or not math.isfinite(reply["gpuh"]) or reply["gpuh"] < 0):
+        return path, None, None
+    record = dict(rc=0, request=contract["id"], attempt=attempt, evidence_digest=contract["evidence_digest"],
+                  recovery_generation=job.get("recovery_generation"),
+                  reply_sha256=hashlib.sha256(json.dumps(
+                      reply, sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf-8")).hexdigest())
+    return path, reply, record
+
+
+def _record_local_completion(job):
+    path, _, completion = _local_completion(job)
+    journal = path / "host-completion.json"
+    if completion and journal.resolve() == journal:
+        _atomic(journal, completion)
+
+
+def _recover_completed_local(job):
+    try:
+        path, reply, completion = _local_completion(job)
+        journal = path / "host-completion.json"
+        if not completion or journal.resolve() != journal:
+            return None
+        recorded = json.loads(journal.read_bytes())
+        return reply if recorded == completion else None
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
+def _set_recovery_pending(mid, previous, reason, *, confirmed_boot=None):
+    def park(state):
+        job = state["jobs"].get(mid)
+        rid = previous["contract"]["id"]
+        row = state["by_request_key"].get(rid)
+        if (not job or not row or job.get("attempt_id") != previous["attempt_id"]
+                or job.get("status") != previous["status"] or row.get("status") != previous["status"]
+                or row.get("primary_mail") != mid or row.get("attempt_id") != previous["attempt_id"]
+                or job.get("worker_pid") != previous.get("worker_pid")
+                or job.get("recovery_generation") != previous.get("recovery_generation")):
+            return False
+        job.update(status="recovery_pending", pid=None, worker_pid=None, note=reason)
+        if confirmed_boot:
+            job["boot_recovery"] = dict(attempt=previous["attempt_id"], observed=confirmed_boot,
+                                        previous=previous.get("worker_boot") or previous.get("reserved_boot"),
+                                        process_stamp=previous.get("worker_stamp") or previous.get("pid_stamp"))
+        row.update(status="recovery_pending", note=reason)
+        return True
+    return _mutate(park)
+
+
+def _set_local_readonly_retry(mid, previous, rc, reason, delay_s=10):
+    def park_retry(state):
+        job = state["jobs"].get(mid)
+        rid = previous["contract"]["id"]
+        row = state["by_request_key"].get(rid)
+        if (not job or not row or job.get("attempt_id") != previous["attempt_id"]
+                or job.get("status") != previous["status"] or row.get("status") != previous["status"]
+                or row.get("primary_mail") != mid or row.get("attempt_id") != previous["attempt_id"]
+                or job.get("worker_pid") != previous.get("worker_pid")
+                or job.get("pid") != previous.get("pid")
+                or job.get("recovery_generation") != previous.get("recovery_generation")):
+            return False
+        retries = int(job.get("local_transient_retries") or 0) + 1
+        note = f"Auto-retrying readonly local transient exit (rc={rc}, retry {retries}/2): {reason}"
+        job.update(
+            status="local_retry",
+            pid=None,
+            worker_pid=None,
+            rc=rc,
+            local_transient_retries=retries,
+            not_before=_now() + max(0, int(delay_s)),
+            note=note,
+        )
+        row.update(status="local_retry", note=note)
+        return True
+    return _mutate(park_retry)
+
+
+def _finish_local(mid, job, rc, reason=None, *, expected_worker_pid=_UNSET_CAS):
+    req = Path(job["request"])
+    contract = job["contract"]
+    attempt = req.parent / "attempts" / job["attempt_id"]
+    cas_wpid = job.get("worker_pid") if expected_worker_pid is _UNSET_CAS else expected_worker_pid
+    _, rep, _ = _local_completion(job) if rc == 0 else (None, None, None)
+    if rep is None:
+        reason = reason or f"Original local attempt exited without a verified reply (rc={rc}); see {LOGS}/{mid}.log"
+        if job.get("resume_mode"):
+            _set_recovery_pending(mid, job, reason)
+            return
+        is_readonly_transient = (
+            contract.get("allow_write") is not True
+            and contract.get("allow_gpu") is not True
+            and rc != 0
+            and rc != CLI_START_TRANSIENT
+            and int(job.get("local_transient_retries") or 0) < 2
+        )
+        if is_readonly_transient:
+            delay_s = 10
+            try:
+                info = load_config_info()
+                if info.get("ok"):
+                    delay_s = int(info["config"].get("local_readonly_retry_delay_s", 10))
+            except Exception:
+                delay_s = 10
+            # Never fall through to _release_slot if CAS fails (another worker already claimed or moved this job).
+            _set_local_readonly_retry(mid, job, rc, reason, delay_s=delay_s)
+            return
+        _release_slot(mid, job, rc, "reconcile_needed", note=reason + "。保留原键待对账。",
+                      verdict="BLOCKED", expected_worker_pid=cas_wpid)
+        return
+    # Verify worker CAS BEFORE publishing parent reply.json so a stale worker can never overwrite a live attempt's receipt.
+    live_job = _state()["jobs"].get(mid)
+    if (not live_job or live_job.get("status") != job["status"]
+            or live_job.get("attempt_id") != job["attempt_id"]
+            or live_job.get("worker_pid") != cas_wpid
+            or live_job.get("recovery_generation") != job.get("recovery_generation")):
+        return
+    try:
+        sha = _publish_reply(req, attempt, rep)
+    except (OSError, ValueError) as exc:
+        if _recover_completed_local(job):
+            _set_recovery_pending(mid, job, f"Original receipt awaits publication: {exc}")
+            return
+        _release_slot(mid, job, rc, "reconcile_needed", note=f"Original local reply could not be promoted: {exc}",
+                      expected_worker_pid=cas_wpid)
+        return
+    _release_slot(mid, job, rc, "done", verdict=rep["verdict"], actual_gpuh=rep.get("gpuh"),
+                  reply_sha256=sha, expected_worker_pid=cas_wpid)
+
+
+def _gpu_wait_id(command):
+    """Recognize a standalone queue wait, optionally wrapped by PowerShell."""
+    if not isinstance(command, str):
+        return None
+    shell = re.fullmatch(r'(?is)"[^"]*powershell(?:\.exe)?"\s+-Command\s+([\'"])(.*)\1', command.strip())
+    lines = (shell[2] if shell else command).strip().splitlines()
+    if not lines:
+        return None
+    for line in lines[:-1]:
+        if (line.strip() != "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)"
+                and not re.fullmatch(r"(?i)Set-Location\s+[A-Za-z0-9_./:\\ -]+", line.strip())):
+            return None
+    match = re.fullmatch(
+        r'''(?ix)(?:&\s+)?(?:"[^"]*python(?:\.exe)?"|'[^']*python(?:\.exe)?'|\S*python(?:\.exe)?)
+        (?:\s+-B)?(?:\s+-X\s+utf8)?\s+(?P<script>"[^"]+"|'[^']+'|\S+)
+        \s+wait\s+--id\s+(?P<id>T\d+)(?:\s+--(?:timeout|interval)\s+\d+){0,2}''', lines[-1].strip())
+    if not match:
+        return None
+    script = Path(match["script"].strip("\"'"))
+    if not script.is_absolute() or script.resolve() != (QUEUE_DIR / "gpu_queue.py").resolve():
+        return None
+    return match["id"].upper()
+
+
+def _pending_gpu_wait(path, attempt_id):
+    """Read every event in the current invocation using bounded memory."""
+    if path.resolve() != path or not path.is_file():
+        return None
+    active = {}
+    matched_attempt = False
+    with path.open("rb") as stream:
+        marker = b"\n=== "
+        end = stream.seek(0, os.SEEK_END)
+        start = end
+        overlap = b""
+        while start:
+            stop = start
+            start = max(0, stop - 512 * 1024)
+            stream.seek(start)
+            block = stream.read(stop - start) + overlap
+            index = block.rfind(marker)
+            if index >= 0:
+                start += index + 1
+                break
+            overlap = block[:len(marker) - 1]
+        stream.seek(start)
+        for line in stream:
+            if not line.endswith(b"\n"):
+                return None
+            if line.startswith(b"=== "):
+                matched_attempt = f" ({attempt_id}) profile=".encode() in line
+                active.clear()
+                continue
+            if not matched_attempt or not line.startswith(b"{"):
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                return None
+            if not isinstance(event, dict):
+                continue
+            kind = event.get("type")
+            item = event.get("item")
+            if kind in {"turn.failed", "turn.completed"}:
+                active.clear()
+            elif isinstance(item, dict) and isinstance(item.get("id"), str):
+                if kind == "item.started":
+                    active[item["id"]] = _gpu_wait_id(item.get("command")) if item.get("type") == "command_execution" else None
+                elif kind == "item.completed":
+                    active.pop(item["id"], None)
+    if matched_attempt and len(active) == 1:
+        return next(iter(active.values()))
+    return None
+
+
+def _has_verified_gpu_wait(writes):
+    path = QUEUE_DIR / "gpu_tasks.json"
+    try:
+        rows = json.loads(path.read_bytes())["tasks"]
+        if not isinstance(rows, list):
+            return False
+        for job in writes:
+            contract = job["contract"]
+            rid = contract.get("id", "")
+            topic = contract.get("topic", "")
+            attempt = job.get("attempt_id", "")
+            if (not job.get("local_handoff") or contract.get("allow_gpu") is not True
+                    or not re.fullmatch(r"NV\d+-\d{2,}", topic)
+                    or not re.fullmatch(re.escape(topic) + r"-general-execution-\d{4,}-[a-f0-9]{10}", rid)
+                    or not re.fullmatch(r"a[1-9]\d*_[a-f0-9]{8}", attempt)
+                    or not _runner_alive(job)):
+                continue
+            candidates = [row for row in rows if row.get("status") in {"pending", "running"}
+                          and (row.get("lane"), row.get("topic"), row.get("argv_task")) == ("gpt", topic, rid)]
+            if len(candidates) != 1 or candidates[0].get("reconcile_needed"):
+                continue
+            wait_id = _pending_gpu_wait(QUEUE_DIR / LOGS / f"local-{rid}.log", attempt)
+            if wait_id and candidates[0].get("id") == wait_id:
+                return True
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    return False
+
+
+def _can_dispatch(contract, running_jobs, cfg, *, local=False):
+    if len(running_jobs) >= int(cfg["max_parallel"]):
+        return False
+    if os.name == "nt" and contract["allow_write"]:
+        writes = [job for job in running_jobs if job["contract"]["allow_write"]]
+        limit = int(cfg["windows_write_parallel"])
+        if len(writes) > limit or (len(writes) == limit and not (local and _has_verified_gpu_wait(writes))):
+            return False
+        if not local and any(not job.get("local_handoff") for job in writes):
+            return False
+        return not any(_now() - job.get("started", 0) < float(cfg["windows_write_stagger_s"]) for job in writes)
+    return True
+
+
+def _continue_local_recovery(mid, previous, cfg, spawn, events, boot):
+    """Advance one original local attempt on the existing Bridge tick."""
+    import_path = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR / "general_local.py"
+    if not import_path.is_file():
+        return
+    contract, attempt = previous["contract"], previous["attempt_id"]
+    topic, rid = contract["topic"], contract["id"]
+    if mid != "local-" + rid:
+        return
+    controller = _local_controller(cfg)
+    import general_local
+
+    area = controller.path(topic)
+    launch = False
+    try:
+        with general_local.lock(area / ".lock"):
+            if (area / general_local.RESULT).exists() or (area / general_local.REOPEN_TX).exists():
+                return
+            scoped_state = general_local.read_state(area)
+            rec = scoped_state["requests"][rid]
+            if rec.get("local_handoff") != previous.get("local_handoff") or rec["contract"] != contract:
+                return
+            row = _state()["by_request_key"].get(rid, {})
+            if (row.get("primary_mail") != mid or row.get("attempt_id") != attempt
+                    or row.get("status") != previous["status"]
+                    or row.get("local_handoff") != previous["local_handoff"]
+                    or row.get("evidence_digest") != contract["evidence_digest"]):
+                return
+            if previous["status"] == "running" and _runner_alive(previous):
+                return
+            recovered_reply = _recover_completed_local(previous)
+            if recovered_reply:
+                general_local.validate_recovery(controller, area, scoped_state, rec, previous, receipt_only=True)
+                _finish_local(mid, previous, 0)
+                events.append(f"LOCAL_RECEIPT_RECOVERED {rid} {attempt}")
+                return
+            if previous["status"] == "running":
+                if not _interrupted_by_boot(previous, boot):
+                    if previous.get("resume_mode"):
+                        _set_recovery_pending(mid, previous, "Recovered worker was lost within its boot")
+                    else:
+                        _finish(mid, -1, expected_attempt=previous["attempt_id"],
+                                expected_worker_pid=previous.get("worker_pid"))
+                        events.append(f"RUNNER_LOST {mid}")
+                    return
+                if not _set_recovery_pending(mid, previous, "Waiting to verify the original attempt after reboot",
+                                             confirmed_boot=boot):
+                    return
+                previous = _state()["jobs"][mid]
+            proof = previous.get("boot_recovery", {})
+            if proof.get("attempt") != attempt or not proof.get("observed"):
+                return
+            prior_boot = previous.get("resume_boot") or {}
+            if not boot.get("id") and not boot.get("filetime"):
+                return
+            if prior_boot and (prior_boot.get("id") == boot.get("id") if boot.get("id")
+                               else prior_boot.get("filetime") == boot.get("filetime")):
+                return
+            verified = general_local.validate_recovery(controller, area, scoped_state, rec, previous)
+
+            def reserve(state):
+                job = state["jobs"].get(mid)
+                row = state["by_request_key"].get(rid)
+                running = [item for item in state["jobs"].values() if item["status"] == "running"]
+                if (not job or not row or job != previous or job["status"] != "recovery_pending"
+                        or row.get("status") != "recovery_pending" or row.get("primary_mail") != mid
+                        or row.get("attempt_id") != attempt or row.get("local_handoff") != job["local_handoff"]
+                        or row.get("evidence_digest") != contract["evidence_digest"]
+                        or any(item["contract"]["topic"] == topic for item in running)
+                        or not _can_dispatch(contract, running, cfg, local=True)):
+                    return False
+                job.update(status="running", pid=-1, worker_pid=None, reserved_boot=boot,
+                           worker_boot=None, started=_now(), resume_boot=boot,
+                           resume_mode=verified["mode"], recovery_generation=int(job.get("recovery_generation") or 0) + 1)
+                row.update(status="running", note="Resuming the same original attempt after reboot")
+                return True
+
+            launch = _mutate(reserve)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:
+        current = _state()["jobs"].get(mid, {})
+        if current.get("status") == "recovery_pending" and current.get("note") != str(exc):
+            _set_recovery_pending(mid, current, str(exc))
+            events.append(f"LOCAL_RECOVERY_WAIT {rid}: {exc}")
+    if launch:
+        pid = _launch_reserved(mid, attempt, spawn, events)
+        if pid is not None:
+            events.append(f"LOCAL_RESUMED {rid} {attempt} pid={pid}")
+
+
+def _dispatch_local_readonly_retry(mid, previous, cfg, spawn, events, boot):
+    """Re-dispatch a readonly local plan/accept attempt after a transient process crash (max 2 retries)."""
+    contract = previous.get("contract") or {}
+    if contract.get("allow_write") is True or contract.get("allow_gpu") is True:
+        return
+    import_path = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR / "general_local.py"
+    if not import_path.is_file():
+        return
+    topic, rid = contract.get("topic", ""), contract.get("id", "")
+    if not topic or not rid or mid != "local-" + rid:
+        return
+    controller = _local_controller(cfg)
+    import general_local
+
+    area = controller.path(topic)
+    new_attempt = None
+    try:
+        with general_local.lock(area / ".lock"):
+            if (area / general_local.REOPEN_TX).exists():
+                return
+            if (area / general_local.RESULT).exists():
+                _release_slot(mid, previous, previous.get("rc", -1), "expired",
+                              note="Topic already closed with codex_result.json; cleared stale local_retry",
+                              verdict="BLOCKED", expected_worker_pid=previous.get("worker_pid"))
+                return
+            scoped_state = general_local.read_state(area)
+            rec = scoped_state["requests"].get(rid)
+            if not rec or rec.get("local_handoff") != previous.get("local_handoff") or rec["contract"] != contract:
+                return
+            if general_local.stopped(area, topic) and rec.get("role") != "accept":
+                _release_slot(mid, previous, previous.get("rc", -1), "reconcile_needed",
+                              note="Topic stopped before readonly local retry", verdict="BLOCKED",
+                              expected_worker_pid=previous.get("worker_pid"))
+                return
+            # If the handoff/request deadline already expired during backoff, close both Bridge indexes as expired
+            # immediately (even before not_before elapses) so no stale local_retry lingers after advance() writes expired.
+            try:
+                handoff_due = general_local.read_object((area / general_local.HANDOFF).read_bytes()).get("due")
+                if handoff_due and general_local.utc_stamp(handoff_due) <= _dt.datetime.now(_dt.timezone.utc):
+                    _release_slot(mid, previous, previous.get("rc", -1), "expired",
+                                  note="Deadline reached during readonly local retry; closed as expired",
+                                  verdict="BLOCKED", expected_worker_pid=previous.get("worker_pid"))
+                    events.append(f"LOCAL_READONLY_RETRY_EXPIRED {rid}")
+                    return
+            except (OSError, ValueError):
+                pass
+            if _now() < previous.get("not_before", 0):
+                return
+            try:
+                general_local.validate_request(controller, area, scoped_state, rec)
+            except general_local.OriginUnavailable as wait_exc:
+                # Temporary direction rotation / rebind wait: keep local_retry pending without escalating to reconcile_needed.
+                events.append(f"LOCAL_READONLY_RETRY_WAIT {rid}: {wait_exc}")
+                return
+            except ValueError as val_exc:
+                _release_slot(mid, previous, previous.get("rc", -1), "reconcile_needed",
+                              note=f"Readonly local retry aborted (permanent validation error): {val_exc}",
+                              verdict="BLOCKED", expected_worker_pid=previous.get("worker_pid"))
+                events.append(f"LOCAL_READONLY_RETRY_ABORTED {rid}: {val_exc}")
+                return
+
+            def reserve(state):
+                nonlocal new_attempt
+                job = state["jobs"].get(mid)
+                row = state["by_request_key"].get(rid)
+                running = [item for item in state["jobs"].values() if item["status"] == "running"]
+                if (not job or not row or job != previous or job.get("status") != "local_retry"
+                        or row.get("status") != "local_retry" or row.get("primary_mail") != mid
+                        or row.get("attempt_id") != previous["attempt_id"]
+                        or row.get("local_handoff") != job.get("local_handoff")
+                        or row.get("evidence_digest") != contract.get("evidence_digest")
+                        or any(item["contract"]["topic"] == topic for item in running)
+                        or not _can_dispatch(contract, running, cfg, local=True)):
+                    return False
+                next_att_num = int(job.get("attempts") or 1) + 1
+                cand_attempt = f"a{next_att_num}_{uuid.uuid4().hex[:8]}"
+                job.update(
+                    status="running",
+                    attempts=next_att_num,
+                    attempt_id=cand_attempt,
+                    pid=-1,
+                    worker_pid=None,
+                    worker_claim_required=True,
+                    reserved_boot=boot,
+                    worker_boot=None,
+                    started=_now(),
+                    note=f"Retrying readonly local attempt ({job.get('local_transient_retries', 1)}/2)",
+                )
+                job.pop("not_before", None)
+                row.update(
+                    status="running",
+                    attempt_id=cand_attempt,
+                    note=job["note"],
+                )
+                new_attempt = cand_attempt
+                return True
+
+            if not _mutate(reserve):
+                new_attempt = None
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:
+        events.append(f"LOCAL_READONLY_RETRY_WAIT {rid}: {exc}")
+        return
+    if new_attempt:
+        pid = _launch_reserved(mid, new_attempt, spawn, events)
+        if pid is not None:
+            events.append(f"LOCAL_READONLY_RETRY {rid} {new_attempt} pid={pid}")
+
+
+def _advance_local(cfg, spawn, events, only=None):
+    controller_dir = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR
+    if not (controller_dir / "general_local.py").is_file():
+        return
+    areas = [controller_dir / "general" / only / "codex_handoff.json"] if only else sorted(
+        (controller_dir / "general").glob("*/codex_handoff.json"))
+    if not any(path.is_file() for path in areas):
+        return
+    controller = _local_controller(cfg)
+    import general_local
+
+    def enqueue(ctl, area, state, rec):
+        current = _state()
+        active = [job for job in current["jobs"].values() if job["status"] == "running"]
+        contract, rid = rec["contract"], rec["id"]
+        if rid in current["by_request_key"] or not _can_dispatch(contract, active, cfg, local=True):
+            return
+        if any(job["contract"]["topic"] == contract["topic"] for job in active):
+            return
+        req = general_local.validate_request(ctl, area, state, rec)
+        attempt = "a1_" + uuid.uuid4().hex[:8]
+        mid = "local-" + rid
+
+        def start(bridge_state):
+            if rid in bridge_state["by_request_key"] or mid in bridge_state["jobs"]:
+                return False
+            running = [job for job in bridge_state["jobs"].values() if job["status"] == "running"]
+            if (not _can_dispatch(contract, running, cfg, local=True)
+                    or any(job["contract"]["topic"] == contract["topic"] for job in running)):
+                return False
+            bridge_state["jobs"][mid] = dict(request=str(req), sender="codex-local", subject=rid,
+                                             local_handoff=state["local_handoff"], status="running", attempts=1,
+                                             attempt_id=attempt, contract=contract, started=_now(), pid=-1,
+                                             worker_claim_required=True, reserved_boot=_machine_boot())
+            bridge_state["by_request_key"][rid] = dict(primary_mail=mid, topic=contract["topic"],
+                kind=contract["kind"], evidence_digest=contract["evidence_digest"], budget_gpuh=contract["budget_gpuh"],
+                local_handoff=state["local_handoff"], status="running", attempt_id=attempt)
+            return True
+        if not _mutate(start):
+            return
+        pid = _launch_reserved(mid, attempt, spawn, events)
+        if pid is not None:
+            events.append(f"LOCAL_STARTED {rid} pid={pid}")
+
+    for handoff in areas:
+        if not handoff.is_file():
+            continue
+        try:
+            general_local.advance(controller, handoff.parent.name, enqueue)
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            events.append(f"LOCAL_WAIT {handoff.parent.name}: {exc}")
+
+
+def _kick_local(topic):
+    with _lock("gpt_bridge.lock", blocking=False) as got:
+        if got:
+            info = load_config_info()
+            if not info["ok"] or info["status"] == "disabled":
+                return
+            events = []
+            _advance_local(info["config"], _spawn, events, only=topic)
+            for event in events:
+                print(event, flush=True)
+
+
+def _legacy_general_retry_needs_reconcile(mid, job):
+    """Detect a previously attempted start in the current original execution only."""
+    contract = job.get("contract", {})
+    rid = contract.get("id", "")
+    if (job.get("local_handoff") or not contract.get("allow_write")
+            or not re.fullmatch(r"NV\d+-\d{2,}-general-execution-\d{4,}-[a-f0-9]{10}", rid)):
+        return False
+    request = Path(job["request"])
+    if (request.parent / "start.json").exists() or job.get("rc") in {-1, -9, -10, -11, -1073741510, 3221225786}:
+        return True
+    attempt = job.get("attempt_id")
+    try:
+        with (QUEUE_DIR / LOGS / f"{mid}.log").open(encoding="utf-8", errors="replace") as log:
+            current = False
+            for line in log:
+                if line.startswith("=== "):
+                    current = f"({attempt}) profile=" in line
+                if not current or not line.startswith("{"):
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                item = row.get("item") if isinstance(row, dict) else None
+                if isinstance(item, dict) and item.get("type") == "command_execution":
+                    command = str(item.get("command") or "")
+                    if re.search(r"general\.py\b[^\r\n]*\bstart\b", command, re.I):
+                        return True
+    except OSError:
+        return False
+    return False
 
 
 def tick(spawn=_spawn) -> list[str]:
@@ -1160,27 +4108,47 @@ def tick(spawn=_spawn) -> list[str]:
     try:
         mails = ar_mail.inbox("gpt", qdir=QUEUE_DIR)
     except Exception as exc:  # noqa: BLE001
-        return [f"INBOX_ERR {type(exc).__name__}: {exc}"]
+        mails = []
+        events.append(f"INBOX_ERR {type(exc).__name__}: {exc}")
 
     st = _state()
     jobs = st["jobs"]
+    boot = _machine_boot()
     # 1) Complete interrupted post-reply ack or recover lost runners
     for mid, j in list(jobs.items()):
-        if j.get("status") == "done" and j.get("reply_sent") and not j.get("mail_acked"):
+        if j.get("status") == "done" and not j.get("local_handoff") and not j.get("mail_acked"):
             try:
-                ar_mail.ack("gpt", [mid], note="deferred ack recovery", qdir=QUEUE_DIR)
-            except (FileNotFoundError, ValueError):
-                pass
-            _mutate(lambda s, mid=mid: s["jobs"][mid].update(mail_acked=True))
-            events.append(f"ACK_RECOVERED {mid}")
-        elif j.get("status") == "running" and not _pid_alive(j.get("pid")) and _now() - j.get("started", 0) > 60:
-            _finish(mid, -1)
-            events.append(f"RUNNER_LOST {mid}")
+                _deliver_done(mid)
+            except (OSError, RuntimeError, ValueError) as exc:
+                events.append(f"MAIL_WAIT {mid}: {exc}")
+        elif (j.get("status") == "running" and not _runner_alive(j)
+              and _now() - j.get("started", 0) > 60):
+            if j.get("local_handoff"):
+                _continue_local_recovery(mid, j, cfg, spawn, events, boot)
+            else:
+                _finish(mid, -1, expected_attempt=j.get("attempt_id"), expected_worker_pid=j.get("worker_pid"))
+                events.append(f"RUNNER_LOST {mid}")
+        elif j.get("status") == "recovery_pending" and j.get("local_handoff"):
+            _continue_local_recovery(mid, j, cfg, spawn, events, boot)
+        elif j.get("status") == "local_retry" and j.get("local_handoff"):
+            _dispatch_local_readonly_retry(mid, j, cfg, spawn, events, boot)
+        elif j.get("status") == "retry" and _legacy_general_retry_needs_reconcile(mid, j):
+            def hold_retry(state):
+                job = state["jobs"][mid]
+                if job["status"] != "retry" or job["attempt_id"] != j["attempt_id"]:
+                    return
+                reason = "Original general start was attempted or its worker was interrupted; no redispatch"
+                job.update(status="reconcile_needed", pid=None, note=reason)
+                request = state["by_request_key"].get(job["contract"]["id"])
+                if request and request.get("primary_mail") == mid:
+                    request.update(status="reconcile_needed", note=reason)
+            _mutate(hold_retry)
+            events.append(f"LEGACY_START_RECONCILE {mid}")
 
     st = _state()
     jobs = st["jobs"]
     by_rk = st["by_request_key"]
-    running = sum(1 for j in jobs.values() if j["status"] == "running")
+    running_jobs = [j for j in jobs.values() if j["status"] == "running"]
 
     for m in mails:
         if m.get("corrupt") or not is_request(m):
@@ -1189,16 +4157,10 @@ def tick(spawn=_spawn) -> list[str]:
         j = jobs.get(mid)
         if j:
             if j["status"] in ("running", "done", "reconcile_needed"):
-                if j["status"] == "done" and not j.get("mail_acked"):
-                    try:
-                        ar_mail.ack("gpt", [mid], note="already done", qdir=QUEUE_DIR)
-                    except (FileNotFoundError, ValueError):
-                        pass
-                    _mutate(lambda s, mid=mid: s["jobs"][mid].update(mail_acked=True))
                 continue
             if j["status"] == "retry" and _now() < j.get("not_before", 0):
                 continue
-        if running >= int(cfg["max_parallel"]):
+        if len(running_jobs) >= int(cfg["max_parallel"]):
             break
 
         req = _request_path(m)
@@ -1213,11 +4175,20 @@ def tick(spawn=_spawn) -> list[str]:
             _reject_before_spawn(mid, m, req, "", "?", "", [f"request.md unreadable: {exc}"])
             events.append(f"BAD_REQUEST {mid}")
             continue
+        if parsed["meta"].get("local_handoff"):
+            try:
+                ar_mail.ack("gpt", [mid], note="local handoff does not accept mailbox delivery", qdir=QUEUE_DIR)
+            except (FileNotFoundError, ValueError):
+                pass
+            events.append(f"LOCAL_MAIL_IGNORED {mid}")
+            continue
 
         ok_c, errs_c, contract = validate_contract(req, parsed, m, cfg, st)
         if not ok_c:
             _reject_before_spawn(mid, m, req, contract["id"], contract["kind"], contract["topic"], errs_c)
             events.append(f"CONTRACT_BLOCKED {mid}")
+            continue
+        if not _can_dispatch(contract, running_jobs, cfg):
             continue
 
         # P0-09: business request key deduplication across duplicate mails
@@ -1236,28 +4207,41 @@ def tick(spawn=_spawn) -> list[str]:
         attempt_id = f"a{attempt_num}_{uuid.uuid4().hex[:8]}"
 
         def start(s, m=m, req=req, contract=contract, rid=rid, attempt_num=attempt_num, attempt_id=attempt_id):
+            running = [job for job in s["jobs"].values() if job["status"] == "running"]
+            previous = s["jobs"].get(m["id"])
+            indexed = s["by_request_key"].get(rid)
+            if (not _can_dispatch(contract, running, cfg)
+                    or previous and (previous["status"] != "retry" or previous["attempts"] != attempt_num - 1)
+                    or indexed and indexed["primary_mail"] != m["id"]):
+                return False
             s["jobs"][m["id"]] = dict(
                 request=str(req), sender=m.get("from", ""), subject=m.get("subject", ""),
                 status="running", attempts=attempt_num, attempt_id=attempt_id,
                 contract=contract, started=_now(), pid=-1, reply_sent=False, mail_acked=False,
+                worker_claim_required=True,
             )
             s["by_request_key"][rid] = dict(
                 primary_mail=m["id"], topic=contract["topic"], kind=contract["kind"],
                 budget_gpuh=contract["budget_gpuh"], evidence_digest=contract["evidence_digest"],
                 status="running", attempt_id=attempt_id,
             )
-        _mutate(start)
+            return True
+        if not _mutate(start):
+            continue
+        pid = _launch_reserved(mid, attempt_id, spawn, events)
         st = _state()
+        jobs = st["jobs"]
         by_rk = st["by_request_key"]
-        pid = spawn(mid)
-        _mutate(lambda s, mid=mid, pid=pid: s["jobs"][mid].update(pid=pid))
-        running += 1
-        events.append(f"STARTED {mid} pid={pid} kind={contract['kind']} sandbox={contract['sandbox_mode']}")
+        running_jobs = [job for job in jobs.values() if job["status"] == "running"]
+        if pid is not None:
+            events.append(f"STARTED {mid} pid={pid} kind={contract['kind']} sandbox={contract['sandbox_mode']}")
 
+    _advance_local(cfg, spawn, events)
+    jobs = _state()["jobs"]
     # P0-07: write heartbeat ONLY to HEARTBEAT_FILE (NEVER touches CONFIG_FILE or LEGACY_FILE!)
     _atomic(QUEUE_DIR / HEARTBEAT_FILE, dict(
-        at=_now(), pid=os.getpid(), status="ok", running=running,
-        reconcile_needed=sum(1 for j in _state()["jobs"].values() if j.get("status") == "reconcile_needed"),
+        at=_now(), pid=os.getpid(), status="ok", running=sum(1 for j in jobs.values() if j.get("status") == "running"),
+        reconcile_needed=sum(1 for j in jobs.values() if j.get("status") == "reconcile_needed"),
         events=events[-20:],
     ))
     return events
@@ -1303,7 +4287,85 @@ def main(argv=None) -> int:
     sp.add_parser("status")
     r = sp.add_parser("run")
     r.add_argument("--mail", required=True)
+    r.add_argument("--attempt")
+    dr = sp.add_parser("dry-run", help="发信前 0-Token 本地预检 request.md 权限合同与 context_pack 体积")
+    dr.add_argument("--request", required=True)
+    dr.add_argument("--from-lane", default="")
+    dr.add_argument("--subject", default="")
+    adopt = sp.add_parser("adopt-mothers", help="核验并登记指定题号的已有实验母窗")
+    adopt.add_argument("topics", nargs="+")
+    apply_mode = adopt.add_mutually_exclusive_group(required=True)
+    apply_mode.add_argument("--dry-run", action="store_true")
+    apply_mode.add_argument("--apply", action="store_true")
+    rh = sp.add_parser("reconcile-harvest", help="按已落盘收果文件与远端状态核验实耗，结账 reconcile_needed 基础设施失败单（绝不清零）")
+    rh.add_argument("--request", required=True, help="Bridge request key (e.g. NV504-10-general-execution-0011-...)")
+    rh.add_argument("--note", default="", help="Optional audit note")
+    rh_mode = rh.add_mutually_exclusive_group(required=True)
+    rh_mode.add_argument("--dry-run", action="store_true")
+    rh_mode.add_argument("--apply", action="store_true")
     a = ap.parse_args(argv)
+    if a.cmd == "reconcile-harvest":
+        info = load_config_info()
+        if not info["ok"]:
+            print(info["warning"], file=sys.stderr)
+            return 3
+        repo_root = Path(info["config"]["repo"]).resolve()
+        try:
+            res = reconcile_harvest_actual_cost(a.request, repo_root, apply=a.apply, note=a.note)
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"RECONCILE_HARVEST_ERROR: {exc}", file=sys.stderr)
+            return 3
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "adopt-mothers":
+        info = load_config_info()
+        if not info["ok"]:
+            print(info["warning"], file=sys.stderr)
+            return 3
+        repo_root = Path(info["config"]["repo"]).resolve()
+        try:
+            report = _adopt_mothers(a.topics, repo_root, dry_run=a.dry_run)
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 3
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 3 if any(row["status"] == "unavailable" for row in report.values()) else 0
+    if a.cmd == "dry-run":
+        cfg_info = load_config_info()
+        cfg = cfg_info["config"]
+        req_p = Path(a.request).resolve()
+        if not req_p.is_file():
+            print(f"DRY_RUN_FAIL: request file not found: {req_p}")
+            return 2
+        parsed = parse_request(req_p)
+        msg = {
+            "from": a.from_lane or str(parsed["meta"].get("from") or ""),
+            "subject": a.subject or f"[GPT委托][{parsed['meta'].get('kind', '?')}] {parsed['meta'].get('topic', '')}",
+        }
+        ok_c, errs_c, contract = validate_contract(req_p, parsed, msg, cfg, _state())
+        ctx_pack = _build_context_pack(
+            parsed["meta"], req_p, Path(cfg["repo"]), max_bytes=int(cfg.get("context_pack_max_bytes", 16000) or 16000),
+            request_body=parsed["body"],
+        )
+        route = contract.get("route") or resolve_model_and_effort(
+            contract["kind"], parsed["meta"], parsed.get("body") or "", cfg, contract
+        )
+        if ok_c:
+            print(
+                f"DRY_RUN_OK id={contract['id']} kind={contract['kind']} "
+                f"profile={route['profile']} model={route['model']} effort={route['effort']} "
+                f"sandbox={contract['sandbox_mode']} context_pack_bytes={len(ctx_pack.encode('utf-8'))} "
+                f"reason={route['reason']}"
+            )
+            for w in route["warnings"]:
+                print(f"  WARN: {w}")
+            return 0
+        print(
+            f"DRY_RUN_BLOCKED (profile={route['profile']} model={route['model']} effort={route['effort']}):"
+        )
+        for e in errs_c:
+            print(f"  - {e}")
+        return 3
     if a.cmd == "status":
         print(status_line())
         for k, j in _state()["jobs"].items():
