@@ -782,6 +782,28 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "gpu_tasks.json"):
                     gbh._verify_zero_cost_candidate(st, "NV1-01-r1")
 
+                # Cancelled row missing explicit est_gpuh / vram_mib or with positive attempt wall_s MUST be rejected
+                for bad_task in (
+                    {"id": "T0101", "status": "cancelled", "argv_task": "NV1-01-r1", "note": "NV1-01-r1",
+                     "reconcile_needed": False, "actual_gpuh": 0.0, "vram_mib": 0},
+                    {"id": "T0102", "status": "cancelled", "argv_task": "NV1-01-r1", "note": "NV1-01-r1",
+                     "reconcile_needed": False, "actual_gpuh": 0.0, "est_gpuh": 0.0},
+                    {"id": "T0103", "status": "cancelled", "argv_task": "NV1-01-r1", "note": "NV1-01-r1",
+                     "reconcile_needed": False, "actual_gpuh": 0.0, "est_gpuh": 0.0, "vram_mib": 0,
+                     "attempt_records": [{"attempt": 1, "wall_s": 12.5}]},
+                ):
+                    (td_p / "gpu_tasks.json").write_text(json.dumps({"tasks": [bad_task]}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "gpu_tasks.json", msg=f"should reject {bad_task}"):
+                        gbh._verify_zero_cost_candidate(st, "NV1-01-r1")
+
+                # Explicit 0-GPU cancelled preflight row with no positive wall_s IS allowed alongside a signed 0-cost receipt
+                (td_p / "gpu_tasks.json").write_text(json.dumps({"tasks": [{
+                    "id": "T0104", "status": "cancelled", "argv_task": "NV1-01-r1", "note": "NV1-01-r1",
+                    "reconcile_needed": False, "actual_gpuh": 0.0, "est_gpuh": 0.0, "vram_mib": 0,
+                    "attempts": 1, "attempt_records": [{"attempt": 1, "node": "l40s-1"}],
+                }]}), encoding="utf-8")
+                gbh._verify_zero_cost_candidate(st, "NV1-01-r1")
+
     def test_60_2_finish_local_and_budget_guard_reject_invalid_gpuh(self):
         import gpt_bridge_host as gbh
 
@@ -858,6 +880,8 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
                 "a\\..\\..\\x",
                 "../outside",
                 "a/../../outside",
+                ".git",
+                ".git/x",
                 "main",
                 "origin/main",
                 "",
@@ -921,7 +945,7 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
                 self.assertTrue(gbh._set_local_readonly_retry("m1", prev, 1, "transient"))
             self.assertEqual(st["jobs"]["m1"]["status"], "local_retry")
 
-            # 3) _verify_harvest_actual_cost_candidate includes sum(attempt_records) even when wall_seconds > 0
+            # 3) _verify_harvest_actual_cost_candidate sums prior attempts by attempt number (not position)
             #    AND reconcile_harvest_actual_cost does not mutate bridge state if queue row has conflicting actual_gpuh
             hpath = td_p / "harvest.json"
             hbytes = json.dumps({"request": "NV1-01-h1", "status": "failed", "wall_seconds": 60.0}).encode("utf-8")
@@ -930,8 +954,8 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
             qdata = {"tasks": [{
                 "id": "T0100", "status": "done", "argv_task": "NV1-01-h1", "note": "NV1-01-h1",
                 "argv": ["--local-json", str(hpath)], "result_sha256": hsha, "node": "4090-D",
-                "reconcile_needed": False,
-                "attempt_records": [{"wall_s": 120.0}, {"wall_s": 180.0}],
+                "reconcile_needed": False, "attempts": 2,
+                "attempt_records": [{"attempt": 1, "wall_s": 120.0}, {"attempt": 2, "wall_s": 180.0}],
             }]}
             (td_p / "gpu_tasks.json").write_text(json.dumps(qdata), encoding="utf-8")
             bst = {
@@ -941,10 +965,22 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
             (td_p / gbh.STATE).write_text(json.dumps(bst), encoding="utf-8")
             with mock.patch.object(gbh, "QUEUE_DIR", td_p):
                 _, _, proof = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, qdata)
-                # Prior failed attempt (120s) + verified final execution wall_seconds (60s) = 180s
+                # Prior failed attempt (attempt=1, 120s) + verified final execution wall_seconds (60s) = 180s
                 self.assertEqual(proof["billed_seconds"], 180.0)
-                # Single attempt with long local queue-wait (4500s) MUST NOT overwrite verified execution wall_seconds (60s)
-                q_single = {"tasks": [dict(qdata["tasks"][0], attempt_records=[{"wall_s": 4500.0}])]}
+                # Runner lost on attempt=2 (no attempt=2 record written): attempts=2, only attempt=1 (3600s) + wall_seconds=60s -> 3660s
+                q_lost = {"tasks": [dict(qdata["tasks"][0], attempts=2, attempt_records=[{"attempt": 1, "wall_s": 3600.0}])]}
+                _, _, proof_lost = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_lost)
+                self.assertEqual(proof_lost["billed_seconds"], 3660.0)
+                # Attempt=2 record with wall_s=0 must NOT drop attempt=1 (120s)
+                q_zero_last = {"tasks": [dict(qdata["tasks"][0], attempts=2, attempt_records=[{"attempt": 1, "wall_s": 120.0}, {"attempt": 2, "wall_s": 0.0}])]}
+                _, _, proof_zero_last = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_zero_last)
+                self.assertEqual(proof_zero_last["billed_seconds"], 180.0)
+                # Record missing `attempt` field is conservatively treated as non-final and summed (100s + 60s = 160s)
+                q_no_att = {"tasks": [dict(qdata["tasks"][0], attempts=1, attempt_records=[{"wall_s": 100.0}])]}
+                _, _, proof_no_att = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_no_att)
+                self.assertEqual(proof_no_att["billed_seconds"], 160.0)
+                # Single attempt (attempts=1, attempt=1) with long local queue-wait (4500s) trusts verified wall_seconds (60s)
+                q_single = {"tasks": [dict(qdata["tasks"][0], attempts=1, attempt_records=[{"attempt": 1, "wall_s": 4500.0}])]}
                 _, _, proof_single = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_single)
                 self.assertEqual(proof_single["billed_seconds"], 60.0)
                 # Inject queue-row sha mismatch inside _verify_harvest_actual_cost_candidate proof -> pre-validation aborts BEFORE bridge mutation

@@ -15,7 +15,7 @@
 | `validate` | 明确交接的复现；必填 `stage: probe\|confirm`（`confirm` 默认直接复用 `review_queue.json` 已有真实独立初审 PASS；若显式指定 `auditor_pass_ref` 或 `evidence_version` 则严格校验文件存在、题号、版本与非自审身份）与比较口径 | `budget_gpuh > 0`；**禁改留出切分或种子**（除非授权计划显式含 `seed_override_authorized`）；整组对比同卡（G12）；`allow_write: false` 时强制 `--sandbox read-only` 且禁上卡 |
 | `branch_run` | 并行试改法；每分支独立请求，必填 `isolated_workdir` 或 `branch`（如 `gpt/<topic>-<short>`）与共享预算上限 `shared_budget_cap` | 实现权限（`allow_write`）与上卡权限（`allow_gpu`）分离；**`allow_write: false` 时强制落盘 `--sandbox read-only` 且禁上卡/禁联网**；仅写隔离区，禁改原 `results/` 或推 `main`；同题多分支累计预算受硬上限约束 |
 
-未满足权限合同的请求（路径越界/`..` 逃逸、跨题路径、发件身份不符、过期 `due`、零预算请求上卡、未授权改种子、分支累计超限、自审、同请求键不同证据摘要），宿主**零实派**直接生成 `BLOCKED` 回执并列明缺项。
+未满足权限合同的请求（路径越界/`..` 逃逸、跨题路径、发件身份不符、过期 `due`、零预算请求上卡、未授权改种子、分支累计超限、自审、同请求键不同证据摘要），宿主**零实派**直接生成 `BLOCKED` 回执并列明缺项。任意 `kind` 若填写 `isolated_workdir` 或 `branch`，必须使用仓库内正斜杠（`/`）相对路径，且禁止填写 `main`、`origin/main` 或 `.git/...` 路径（`local_handoff` 写模式须为仓库根下至少两级的嵌套路径）。
 
 ---
 

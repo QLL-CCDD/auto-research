@@ -1209,10 +1209,19 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                     and task.get("reconcile_needed") is not True
                     and _is_finite_number(task.get("actual_gpuh"))
                     and float(task.get("actual_gpuh")) == 0.0
-                    and _is_finite_number(task.get("est_gpuh", 0.0))
-                    and float(task.get("est_gpuh", 0.0)) == 0.0
-                    and _is_finite_number(task.get("vram_mib", 0))
-                    and float(task.get("vram_mib", 0)) == 0.0
+                    and _is_finite_number(task.get("est_gpuh"))
+                    and float(task.get("est_gpuh")) == 0.0
+                    and _is_finite_number(task.get("vram_mib"))
+                    and float(task.get("vram_mib")) == 0.0
+                    and isinstance(task.get("attempt_records", []), list)
+                    and all(
+                        isinstance(r, dict)
+                        and (
+                            r.get("wall_s") is None
+                            or (_is_finite_number(r.get("wall_s")) and float(r.get("wall_s")) == 0.0)
+                        )
+                        for r in (task.get("attempt_records") or [])
+                    )
                     for task in matching_tasks
                 )
             else:
@@ -1348,6 +1357,9 @@ def _safe_isolated_workdir(repo_root: Path, raw: str, *, require_nested: bool = 
         return False, None, f"isolated_workdir unresolvable ({iso!r}): {exc}"
     if not resolved.is_relative_to(repo_res) or resolved == repo_res:
         return False, None, f"isolated_workdir escapes repo root: {iso!r}"
+    rel_parts = resolved.relative_to(repo_res).parts
+    if rel_parts and rel_parts[0].lower() == ".git":
+        return False, None, f"isolated_workdir forbids .git metadata path: {iso!r}"
     if require_nested and resolved.parent == repo_res:
         return False, None, f"isolated_workdir must be nested below repo root (cannot expose repo root as parent): {iso!r}"
     return True, resolved, ""
@@ -1541,18 +1553,40 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
         if node in ("colab-g1", "boden-4090d"):
             remote_job_id, remote_dur_s = _read_g1_remote_duration(repo_root, tid, rk, sha)
 
+        raw_attempts = t.get("attempts")
+        cur_attempt = (
+            raw_attempts
+            if isinstance(raw_attempts, int) and not isinstance(raw_attempts, bool) and raw_attempts > 0
+            else None
+        )
         candidates_s = [v for v in (wall_s, remote_dur_s) if v is not None and v > 0]
         recs = t.get("attempt_records") or []
-        rec_walls = [
-            float(r["wall_s"]) for r in recs
-            if isinstance(r, dict) and _is_finite_number(r.get("wall_s")) and float(r["wall_s"]) > 0
-        ]
-        # attempt_records[].wall_s includes local queue-wait time (e.g. G1/Colab pending wait), so for a single
-        # attempt we trust verified execution durations (wall_s / remote_dur_s). Only when prior retries exist
-        # (len(rec_walls) > 1) do we add prior-attempt durations; when both execution durations are missing, fall back
-        # conservatively to sum(rec_walls).
+        rec_walls: list[float] = []
+        prior_rec_walls: list[float] = []
+        for r in recs:
+            if not isinstance(r, dict):
+                continue
+            rw = r.get("wall_s")
+            if not (_is_finite_number(rw) and float(rw) > 0):
+                continue
+            w = float(rw)
+            rec_walls.append(w)
+            r_att = r.get("attempt")
+            is_final_attempt = (
+                cur_attempt is not None
+                and isinstance(r_att, int)
+                and not isinstance(r_att, bool)
+                and r_att == cur_attempt
+            )
+            if not is_final_attempt:
+                prior_rec_walls.append(w)
+        # attempt_records[].wall_s includes local queue-wait time (e.g. G1/Colab pending wait), so for the final
+        # execution attempt (attempt == t["attempts"]) we trust verified execution durations (wall_s / remote_dur_s).
+        # Every other positive attempt_record (including records missing `attempt` or tasks missing `attempts`) is
+        # conservatively summed as prior-attempt cost so runner-lost retries without a final attempt_record are never
+        # under-billed. When verified execution durations are absent, fall back to sum(rec_walls).
         if candidates_s:
-            billed_s = max(candidates_s) + (sum(rec_walls[:-1]) if len(rec_walls) > 1 else 0.0)
+            billed_s = max(candidates_s) + sum(prior_rec_walls)
         elif rec_walls:
             billed_s = sum(rec_walls)
         else:
