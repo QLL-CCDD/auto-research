@@ -3858,6 +3858,10 @@ _PS_VAR_REPLACE_RE = re.compile(
     r"""(?i)^\$[A-Za-z_][A-Za-z0-9_]*\.Replace\(\s*(?:'[^']*'|"[^"$`]+")\s*,\s*(?:'[^']*'|"[^"$`]+")\s*\)$"""
 )
 _PS_VAR_REF_RE = re.compile(r"(?i)^\$(?:env:)?[A-Za-z_][A-Za-z0-9_]*$")
+_PS_READ_JSON_RE = re.compile(
+    r"""(?i)^\$[A-Za-z_][A-Za-z0-9_]*\s*=\s*Get-Content\s+(?:-(?:Raw|Encoding\s+[A-Za-z0-9_-]+)\s+)*"""
+    r"""(?:"[^"`><|&;]+"|'[^'`><|&;]+')\s*\|\s*ConvertFrom-Json$"""
+)
 _PS_VAR_INTERP_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 
 
@@ -4059,7 +4063,11 @@ def _validate_ps_double_quoted(raw: str) -> tuple[bool, bool]:
 def _parse_safe_ps_preamble(stmt: str, env_vars: dict[str, str]) -> bool:
     """Validate a single side-effect-free PowerShell preamble statement and record static string vars."""
     s = stmt.strip()
-    if not s or any(bad in s for bad in ("`", ">", "<", "|", "&")):
+    if not s or any(bad in s for bad in ("`", ">", "<", "&")):
+        return False
+    if _PS_READ_JSON_RE.fullmatch(s):
+        return True
+    if "|" in s:
         return False
     if _PS_ENCODING_RE.fullmatch(s) or _PS_SET_LOC_RE.fullmatch(s):
         return True

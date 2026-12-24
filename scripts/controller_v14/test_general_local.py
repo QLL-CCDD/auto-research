@@ -1384,9 +1384,10 @@ class LocalFlowTests(unittest.TestCase):
             + shlex.quote(ps_multiline)
         )
         self.assertEqual(self.host._gpu_wait_id(real_multiline), "T0212")
-        # 3) Backslash Windows path + single-line preamble
+        # 3) Backslash Windows path + single-line preamble + read-only Get-Content | ConvertFrom-Json
         real_win = (
             f'Set-Location C:\\work; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); '
+            f'$inp=Get-Content -Raw -Encoding UTF8 "$req/input.json"|ConvertFrom-Json; '
             f'$env:AUTO_RESEARCH_MODE=\'explore\'; python -B -X utf8 "{q_win}\\gpu_queue.py" wait --id T0211'
         )
         self.assertEqual(self.host._gpu_wait_id(real_win), "T0211")
