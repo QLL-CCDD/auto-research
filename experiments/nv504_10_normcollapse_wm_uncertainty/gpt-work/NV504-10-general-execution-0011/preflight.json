@@ -1,0 +1,385 @@
+{
+ "manifest_sha256": "abe36b9fcc32dda0f9784fa76f315defe337c7502f363b056c35a36d5a6640e5",
+ "python": "3.12.13",
+ "packages": {
+  "numpy": "2.4.4",
+  "gymnasium": "1.2.3",
+  "mujoco": "3.2.3",
+  "h5py": "3.15.1",
+  "glfw": "2.10.0",
+  "PyOpenGL": "3.1.10"
+ },
+ "scope": "preflight only; declared arm spec is not a runtime arm check",
+ "split": "candidate only: numeric episode order, default_rng(42) per task, first floor(0.85 N) train",
+ "invariant": "all episodes must belong to train or val_calib; every collection seed intersection persists under any such partition",
+ "held_out_resets": 0,
+ "probe_eval_resets": 0,
+ "training": false,
+ "results": {
+  "hopper": {
+   "dataset": "mujoco/hopper/medium-v0",
+   "minari_version": "0.5.2",
+   "requires": [
+    "mujoco==3.2.3",
+    "gymnasium>=1.0.0"
+   ],
+   "upstream_commit": "8e62dc7f7fcb4a19f8f869c65402d4bb60049117",
+   "hdf5_sha256": "17c1b07d01ce461bb9b2866ad0356c542678b66b886b5ed6c066733a75c52c84",
+   "hdf5_size": 139555224,
+   "metadata_blob": "cdbf1c71375631a8dda5b70f603d3270fcf92d93",
+   "metadata_sha256": "28a2dc4dfa9d152be726b7726eec5c817fa3be984f1b60393cad215625a600b6",
+   "spec": {
+    "id": "Hopper-v5",
+    "entry_point": "gymnasium.envs.mujoco.hopper_v5:HopperEnv",
+    "reward_threshold": 3800.0,
+    "nondeterministic": false,
+    "max_episode_steps": 1000,
+    "order_enforce": true,
+    "disable_env_checker": false,
+    "kwargs": {},
+    "additional_wrappers": [],
+    "vector_entry_point": null
+   },
+   "frame_skip": 4,
+   "dt": 0.008,
+   "config": {
+    "obs_dim": 11,
+    "action_dim": 3,
+    "action_limit": 1.0,
+    "max_steps": 1000,
+    "control_hz": 125.0
+   },
+   "reset_source_sha256": "95180dc4f986e89dd8a3394b809d2972f09bcab38d9670c258ed612298e328d3",
+   "observation": "qpos[1:] + clipped qvel",
+   "reset_noise": 0.005,
+   "declared_arms_only": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+     "Post",
+     "Raw",
+     "CLR_or_unit",
+     "Cumulative",
+     "PETS",
+     "PETS+CLR",
+     "MOBILE",
+     "IsoGauge-Prop",
+     "State-MOPO-H5"
+    ],
+    "matched_fields": {
+     "action_dim": 3,
+     "obs_dim": 11,
+     "max_steps": 1000,
+     "action_limit": 1.0,
+     "control_hz": 125.0
+    }
+   },
+   "episodes": 1327,
+   "steps": 999404,
+   "seeds": [
+    123,
+    1449
+   ],
+   "unique": 1327,
+   "all_seeds_equal_123_plus_id": true,
+   "split_sizes": [
+    1127,
+    200
+   ],
+   "split_disjoint": true,
+   "holdout_hits": {
+    "all": [],
+    "train": [],
+    "val_calib": []
+   },
+   "probe_hits": [],
+   "holdout_conflicting_ids": [],
+   "map_sha256": "ba9bbe05745e95d3717fc3523b90e674c46a3664bfbae99d5e720e79664b2251",
+   "smoke": [
+    {
+     "episode": 0,
+     "seed": 123,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 9.126965849759472e-11,
+     "next_maxabs": 8.881784197001252e-16,
+     "steps_checked": 15,
+     "reward_abs": 1.2293455142753373e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 189,
+     "seed": 312,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 3.911559964819844e-11,
+     "next_maxabs": 4.440892098500626e-16,
+     "steps_checked": 15,
+     "reward_abs": 1.862645593320167e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 378,
+     "seed": 501,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 1.974403973648009e-10,
+     "next_maxabs": 8.881784197001252e-16,
+     "steps_checked": 15,
+     "reward_abs": 1.974403973648009e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 568,
+     "seed": 691,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 1.3969836398786128e-10,
+     "next_maxabs": 8.881784197001252e-16,
+     "steps_checked": 15,
+     "reward_abs": 1.3969836398786128e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 757,
+     "seed": 880,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 8.661305006540942e-11,
+     "next_maxabs": 6.661338147750939e-16,
+     "steps_checked": 15,
+     "reward_abs": 9.499490083442197e-11,
+     "same_flags": true
+    },
+    {
+     "episode": 947,
+     "seed": 1070,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 1.1175871339474952e-10,
+     "next_maxabs": 3.552713678800501e-15,
+     "steps_checked": 15,
+     "reward_abs": 1.7881396363605973e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 1136,
+     "seed": 1259,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 7.450584593726717e-11,
+     "next_maxabs": 8.881784197001252e-16,
+     "steps_checked": 15,
+     "reward_abs": 1.3224776829190432e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 1326,
+     "seed": 1449,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 4.656608432185294e-11,
+     "next_maxabs": 4.440892098500626e-16,
+     "steps_checked": 15,
+     "reward_abs": 1.732259891085164e-10,
+     "same_flags": true
+    }
+   ],
+   "smoke_t0": {
+    "zero_t0_leakage_verified": true,
+    "window": "t=0",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+     "file",
+     "reset"
+    ]
+   },
+   "rotated_seed_negative_control_min_maxabs": 0.005426724143347701,
+   "smoke_pass": true
+  },
+  "walker2d": {
+   "dataset": "mujoco/walker2d/medium-v0",
+   "minari_version": "0.5.2",
+   "requires": [
+    "mujoco==3.2.3",
+    "gymnasium>=1.0.0"
+   ],
+   "upstream_commit": "8e62dc7f7fcb4a19f8f869c65402d4bb60049117",
+   "hdf5_sha256": "f90c7cf09bb410713422b6e8a4bb554ffc295940491d0ecb8d1974cea2c68e10",
+   "hdf5_size": 210762366,
+   "metadata_blob": "15f6c98de6f51364d7dca02a503b75dcc0db5652",
+   "metadata_sha256": "41e1b9a5560eaffdc414a97c2ccf004535e50a10dd1855bbb386980e10cd686b",
+   "spec": {
+    "id": "Walker2d-v5",
+    "entry_point": "gymnasium.envs.mujoco.walker2d_v5:Walker2dEnv",
+    "reward_threshold": null,
+    "nondeterministic": false,
+    "max_episode_steps": 1000,
+    "order_enforce": true,
+    "disable_env_checker": false,
+    "kwargs": {},
+    "additional_wrappers": [],
+    "vector_entry_point": null
+   },
+   "frame_skip": 4,
+   "dt": 0.008,
+   "config": {
+    "obs_dim": 17,
+    "action_dim": 6,
+    "action_limit": 1.0,
+    "max_steps": 1000,
+    "control_hz": 125.0
+   },
+   "reset_source_sha256": "95180dc4f986e89dd8a3394b809d2972f09bcab38d9670c258ed612298e328d3",
+   "observation": "qpos[1:] + clipped qvel",
+   "reset_noise": 0.005,
+   "declared_arms_only": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+     "Post",
+     "Raw",
+     "CLR_or_unit",
+     "Cumulative",
+     "PETS",
+     "PETS+CLR",
+     "MOBILE",
+     "IsoGauge-Prop",
+     "State-MOPO-H5"
+    ],
+    "matched_fields": {
+     "action_dim": 6,
+     "obs_dim": 17,
+     "max_steps": 1000,
+     "action_limit": 1.0,
+     "control_hz": 125.0
+    }
+   },
+   "episodes": 1044,
+   "steps": 999613,
+   "seeds": [
+    123,
+    1166
+   ],
+   "unique": 1044,
+   "all_seeds_equal_123_plus_id": true,
+   "split_sizes": [
+    887,
+    157
+   ],
+   "split_disjoint": true,
+   "holdout_hits": {
+    "all": [],
+    "train": [],
+    "val_calib": []
+   },
+   "probe_hits": [],
+   "holdout_conflicting_ids": [],
+   "map_sha256": "a5e5750e9a0871c726f5193463394131b32a604e7a4f03ebcb395af3f5ab687b",
+   "smoke": [
+    {
+     "episode": 0,
+     "seed": 123,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 3.390013825210758e-10,
+     "next_maxabs": 1.2434497875801753e-14,
+     "steps_checked": 15,
+     "reward_abs": 4.13507228458343e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 149,
+     "seed": 272,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 2.942979193676365e-10,
+     "next_maxabs": 2.930988785010413e-14,
+     "steps_checked": 15,
+     "reward_abs": 3.2782598857750145e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 298,
+     "seed": 421,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 2.980227176152539e-11,
+     "next_maxabs": 5.284661597215745e-14,
+     "steps_checked": 15,
+     "reward_abs": 4.2840760106077624e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 447,
+     "seed": 570,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 2.495944562141972e-10,
+     "next_maxabs": 7.460698725481052e-14,
+     "steps_checked": 15,
+     "reward_abs": 3.725294794865164e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 596,
+     "seed": 719,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 3.7625436100086063e-10,
+     "next_maxabs": 5.773159728050814e-14,
+     "steps_checked": 15,
+     "reward_abs": 4.3585896003506264e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 745,
+     "seed": 868,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 7.823108827409442e-11,
+     "next_maxabs": 2.042810365310288e-14,
+     "steps_checked": 15,
+     "reward_abs": 4.619359894597608e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 894,
+     "seed": 1017,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 3.911554413704721e-10,
+     "next_maxabs": 1.4210854715202004e-14,
+     "steps_checked": 15,
+     "reward_abs": 3.911554413704721e-10,
+     "same_flags": true
+    },
+    {
+     "episode": 1043,
+     "seed": 1166,
+     "reset_maxabs": 0.0,
+     "one_step_obs": 0.0,
+     "one_step_reward": 1.0803347105792227e-10,
+     "next_maxabs": 6.639133687258436e-14,
+     "steps_checked": 15,
+     "reward_abs": 3.799796033376879e-10,
+     "same_flags": true
+    }
+   ],
+   "smoke_t0": {
+    "zero_t0_leakage_verified": true,
+    "window": "t=0",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+     "file",
+     "reset"
+    ]
+   },
+   "rotated_seed_negative_control_min_maxabs": 0.006633992391099691,
+   "smoke_pass": true
+  }
+ },
+ "status": "METADATA_CHECK_ONLY",
+ "wall_seconds": 5.063000000000102,
+ "cpu_seconds": 4.078125
+}

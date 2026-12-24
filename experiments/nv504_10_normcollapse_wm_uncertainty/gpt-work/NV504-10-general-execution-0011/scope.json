@@ -1,0 +1,43 @@
+{
+  "id": "NV504-10",
+  "lane": "NV504",
+  "track": "[im-jepawm] 推理加速不确定性护盾与异常外挂 · ICML 2027",
+  "brief": {
+    "claim_type": "method_and_diagnosis",
+    "science_question": "现代自回归潜世界模型普遍在潜转移输出端采用强收缩归一化投影（如 TD-MPC2 的分组 Softmax 单纯形投影 SimNorm 或 Dreamer/RSSM 的 LayerNorm）以抑制潜范数爆炸。在多步 OOD 想象 rollout（H=1..15）中，这类归一化投影在饱和区的雅可比奇异值急剧收缩，是否会诱发反常识的「视野认识论坍塌（Horizon Epistemic Collapse）」——即真实状态误差随视野 H 单调发散，而 Post-Norm 集成方差却呈倒 U 形先升后跌（越远越自信），从而击穿依赖集成不确定性惩罚的 Offline MBRL 长视野悲观规划？能否通过商空间去规范（Gauge-Free Pre-Norm 分解：消除 SimNorm 平移规范与 LayerNorm 仿射规范并分离方向分歧与收缩饱和度）联合多步非收缩不确定性递推校准（IsoGauge-WM），在长视野 OOD 误差排序与 Offline MBRL 闭环回报上显著超越 Post-Norm 集成、Raw Pre-Norm、HAUWM 视野正则与 1 行无学习去规范基线？",
+    "loss": "主流潜世界模型（TD-MPC2 arXiv:2310.16828、RWM-U arXiv:2504.16680、UNISafe arXiv:2505.00779、MOPO arXiv:2005.13239）默认将归一化后的 Post-Norm 潜空间集成方差作为单调增长的认知不确定性惩罚信号；然而在 OOD 远步区域，预激活幅值增大使 SimNorm 雅可比 J_sm(u)=diag(p)-pp^T 按 O(exp(-margin/tau)) 指数收缩、LayerNorm 雅可比按 O(1/sigma_u) 收缩，导致 Post-Norm 集成方差反向塌缩向零；另一方面，直接取 Raw Pre-Norm 方差会受 Softmax 平移规范 u+c*1 与 LayerNorm 尺度规范严重污染，且因自回归每步必须过投影输入下一步，单步 Pre-Norm 丢失了前序步被投影擦除的累积状态不确定性。",
+    "prior": "Not all world models can doubt (arXiv:2611.34830); Learning to Be Uncertain / HAUWM (ICLR 2026, OpenReview:pZuZWRuPyi); Coherent Moment Propagation / CoMP (arXiv:2611.26855, OpenReview:pJA2beWZvY); The Intervention Gap in Latent World Models (arXiv:2608.29998); RWM-U (arXiv:2504.16680); Uncertainty-aware Latent Safety Filters (CoRL 2025, arXiv:2505.00779); ELVIS (RSS 2026, arXiv:2605.04709); Offline RL with Universal Horizon Models / UHM (ICML 2026, arXiv:2605.15603); VPFlow (arXiv:2610.27280); MC-ETM (arXiv:2602.02900); Hallucination in World Models is Predictable and Preventable (arXiv:2606.27326); MOPO (NeurIPS 2020, arXiv:2005.13239); MOReL (NeurIPS 2020, arXiv:2005.05951); MOBILE (ICML 2023); SNGP (NeurIPS 2020, arXiv:2006.10108); DDU (CVPR 2023, arXiv:2102.11582); TD-MPC2 (ICLR 2024, arXiv:2310.16828); On the Epistemic Uncertainty of Overparametrized Neural Networks (ICML 2026, OpenReview:oiMjaUbSWp)",
+    "gap": "现有工作（arXiv:2611.34830）将 DreamerV3 不确定性衰减归因于循环上下文平滑与像素重建面积加权；HAUWM（ICLR 2026）在无动作视频预训练中靠额外正则强拉远步方差；SNGP/DDU 仅针对单步分类编码器特征塌缩；CoMP 仅针对扩散策略单步采样内的 ODE 积分步数 T。尚无工作在纯无解码器前馈自回归潜世界模型上揭示由 SimNorm/LayerNorm 饱和雅可比引起的长视野集成方差倒 U 形坍塌（Horizon Epistemic Collapse），也缺乏严格区分规范不变群的商空间去规范分解与跨步非收缩不确定性递推校准机制。",
+    "mechanism": "两阶段现象证伪与几何-递推双层机制（IsoGauge-WM）：(1) Stage-0a 现象先行诊断（单卡 FP32，<= 1.8 GPUh）：在现代 MuJoCo>=3.0 离线 3D 连续控制基准（Minari MuJoCo-v4: hopper-medium / walker2d-medium / halfcheetah-medium 及/或 OGBench 3D antmaze-medium-navigate）上，从零训练纯无解码器前馈 K=5 Ensemble 潜世界模型（分别配置 SimNorm 与 LayerNorm 两种主流投影，严格剥离循环平滑与像素重建以正交切割 arXiv:2611.34830），扫描想象视野 H=1..15 与 OOD 动作偏离度，实测：① 真实多步潜/状态误差单调上升；② Post-Norm 集成方差是否呈倒 U 形塌缩或 OOD Spearman 排序崩溃；③ Raw Pre-Norm 是否受平移/尺度规范严重污染；(2) Stage-0b / Tier-1 核心学习机制（IsoGauge-Prop）：① 商空间去规范分解：对 SimNorm 按每组零均值投影 P_perp u_g = u_g - mean(u_g) 消除平移规范并显式抽取方向分歧与雅可比收缩率 kappa_g = ||J_sm(u_g)||，对 LayerNorm 同步剥离平移+正尺度规范并抽取径向幅值收缩因子 1/sigma_u；② 多步非收缩不确定性递推与轻量校准头：维护跨步累积不确定性状态 s_h = gamma_prop(z_h, a_h, kappa_h) * s_{h-1} + sigma_gf,h，利用离线数据集留出验证轨迹（零额外环境交互）上的多步真实预测误差自监督训练轻量 2 层传播校准头，替换 Offline MBRL（MOPO/SAC-in-Imagination，完全冻结共享世界模型底座）的悲观惩罚项 r_tilde_h = r_hat_h - lambda * u_h。",
+    "transfer_scope": "主力第一公开 3D 套件：Minari MuJoCo-v4 现代离线连续控制基准（原生支持 mujoco>=3.0 + gymnasium，零 mujoco-py 依赖：mujoco/hopper/medium-v0、mujoco/walker2d/medium-v0、mujoco/halfcheetah/medium-v0 及 medium-replay 档，与经典 MOPO/MOBILE 协议等价）；第二公开跨套件基准（Stage-0 通过后扩展）：OGBench 3D 离线控制（如 antmaze-medium-navigate-v0 / cube-single-play-v0，总公开套件 <= 2，与组内所有活题 NV501-08 / NV502-05 / NV504-09 / NV505-05 完全正交零重叠）。",
+    "baseline": "同物理 GPU 严格 FP32 (allow_tf32=False)、完全共享同一预训练 K=5 Ensemble 潜世界模型底座与同等 Offline MBRL 策略优化预算：(1) Post-Norm Ensemble Disagreement（标准 MOPO / RWM-U 潜空间悲观惩罚）；(2) Veto-1 Raw Pre-Norm Ensemble Variance（未去平移/尺度规范的 1 行预激活方差）；(3) Veto-1 1-Line Gauge-Free Pre-Norm Variance（仅单步去规范，无跨步非收缩传播）；(4) Veto-1 1-Line Cumulative Gauge-Free Variance（无学习直接累加 sum_{j=1}^h sigma_gf,j）；(5) Veto-1 Fixed Exponential Horizon Scaling（alpha^h * sigma_1，扫最优 alpha）；(6) HAUWM-style Horizon-Calibrated Uncertainty Loss（训练期显式拉大远步方差正则）；(7) MOBILE-style Model-Bellman Inconsistency（跨机制强基线，检验直接用 Q-Bellman 分歧度能否绕开动力学投影坍塌）。",
+    "overturned_targets": [
+      "TD-MPC2 (ICLR 2024, arXiv:2310.16828) 与基于潜空间集成方差的 Offline MBRL（RWM-U arXiv:2504.16680 / UNISafe arXiv:2505.00779 / MOPO arXiv:2005.13239）隐含前提：推翻“SimNorm/LayerNorm 仅提供无害数值稳定、归一化后的潜空间集成方差随想象视野 H 单调反映 OOD 误差”的默认假设，揭示饱和雅可比诱发的倒 U 形 Horizon Epistemic Collapse。",
+      "Not all world models can doubt (arXiv:2611.34830)：修正“潜世界模型不确定性衰减主要源于 RSSM 循环上下文平滑与像素重建面积加权”的归因边界，证明即便在纯前馈、无循环、无像素解码器的 SimNorm/LayerNorm 潜动力学上，输出端归一化投影的几何收缩本身即可独立诱发长视野 OOD 过自信坍塌。"
+    ],
+    "premortem_triviality": "若在 Stage-0a 实测中，SimNorm / LayerNorm 潜世界模型在 H=1..15 的 OOD 想象 rollout 下 Post-Norm 集成方差并未出现显著倒 U 形塌缩或 OOD 误差排序退化（相对 Gauge-Free 相关性落差 < 0.10 且 OOD AUROC 差距 < 0.05），或在 Stage-0b Offline MBRL 闭环评测中 1 行无学习 Gauge-Free Pre-Norm（或简单累加 / MOBILE Model-Bellman 不一致性）已与 IsoGauge-Prop 打平（差距 < +5%），说明现象不成立或学习传播头无净增益，立即诚实止损或精简。",
+    "falsifier": "Stage-0a（单卡 FP32，<= 1.8 GPUh，独立验证轨迹与 OOD 扰动集，与测试种子互斥）须同时证真：(1) 在纯无解码器前馈 K=5 SimNorm 与 LayerNorm 潜世界模型上，随着想象视野 H=1..15 与 OOD 偏移增大，真实多步预测误差单调上升而 Post-Norm 集成方差出现明确倒 U 形塌缩或 OOD Spearman 相关性较 Gauge-Free 落后 >= 0.12（AUROC 落后 >= 0.06）；(2) Raw Pre-Norm 方差在分布内明显受规范自由度污染（ID 虚高导致 OOD AUROC 显著低于 Gauge-Free >= 0.05）；(3) 多步非收缩传播在 H=10, 15 下对多步误差的校准 NLL 与 Spearman 相关性显著优于单步 Gauge-Free。任一不成立即止损。Stage-0b / Tier-1 须在共享冻结底座的 Offline MBRL 独立留出测试（n>=50 episodes, 3-5 seeds）上净胜 Post-Norm MOPO、Raw Pre-Norm、1-Line Gauge-Free、Fixed-Exp、HAUWM 与 MOBILE >= +5% 归一化回报（95% CI 不跨零），并展现随视野 H=3->15 抗崩溃 Scaling 优势。",
+    "peer_mean_sim": 0.224,
+    "covered": false
+  },
+  "plan": {
+    "target_venue": "ICML 2027",
+    "ml_models": [
+      "Decoder-free autoregressive K=5 Ensemble Latent World Models with SimNorm (TD-MPC2 style) and LayerNorm (Dreamer style) projections + lightweight self-supervised multi-step non-contractive uncertainty propagation & calibration head (IsoGauge-Prop) coupled with Offline MBRL actor-critic"
+    ],
+    "public_benchmark": [
+      "Minari MuJoCo-v4 offline 3D continuous control (modern mujoco>=3.0 D4RL equivalent: hopper-medium, walker2d-medium, halfcheetah-medium, medium-replay)",
+      "OGBench 3D offline control (secondary cross-suite validation: antmaze-medium-navigate-v0 / cube-single-play-v0, total <= 2 suites)"
+    ],
+    "experiment": "experiments/nv504_10_normcollapse_wm_uncertainty",
+    "axis": "offline_mbrl_normalized_return_pct",
+    "unit": "pct",
+    "target": 12.0,
+    "minimum": 5.0,
+    "cost_cap": 20.0,
+    "guard": "严格单卡 FP32 (allow_tf32=False)；Offline MBRL 阶段所有不确定性方法共享完全相同的冻结预训练 K=5 世界模型权重、同离线数据集、同策略优化器超参框架与同悲观系数扫描预算（剥离不确定性信号净增益）；校准头仅使用离线数据集内留出验证片段，严禁任何在线环境交互泄漏。",
+    "stop": "Stage-0a（<= 1.8 GPUh）若 Post-Norm 在 H=1..15 OOD 想象下未出现显著倒 U 坍塌/排序退化（与 Gauge-Free 相关性差 < 0.12 且 AUROC 差 < 0.06），立即止损；Stage-0b 若共享底座 Offline MBRL 闭环回报未能净胜全部 Veto-1 基线（含 1-Line Gauge-Free、Cumulative Gauge-Free、HAUWM、MOBILE）>= +5%，立即止损。",
+    "split": "离线数据集按轨迹级严格互斥划分：train_trajs (85%) 用于世界模型集成训练，val_calib_trajs (15%) 专用于 Stage-0a 诊断与轻量传播头自监督校准；闭环策略评测严格使用独立留出环境种子 holdout_eval_seeds=[100..149]（50 episodes × 3-5 training seeds）。",
+    "closure": "四张 ICML 2027 决定性主图表：(1) Fig.1 反常识现象铁证（H=1..15 真实误差单调爆炸 vs Post-Norm 集成方差倒 U 形坍塌 vs SimNorm/LayerNorm 雅可比奇异值收缩曲线）；(2) Fig.2 第二正交轴：长视野 OOD 幻觉检出 AUROC 与误差-不确定性 Spearman 相关性（剥离去规范 + 跨步传播相对 Raw Pre-Norm / 1-Line Gauge-Free / HAUWM 的净增益）；(3) Fig.3 共享世界模型底座 Offline MBRL 主表与视野 Scaling 阶梯（H=3, 5, 10, 15 下基线因远步幻觉崩盘 vs IsoGauge-WM 稳定提升）；(4) Fig.4 计算开销-性能盈亏平衡曲线（对比 K=5 IsoGauge-WM vs K=20 大集成）与 Where It Fails（极窄数据集全成员 h=1 共享偏置边界）。"
+  }
+}
