@@ -1398,6 +1398,8 @@ class LocalFlowTests(unittest.TestCase):
             f'python -B "{q_posix}/gpu_queue.py" wait --id T0213 > evil.txt',
             f'Get-ChildItem; python -B "{q_posix}/gpu_queue.py" wait --id T0213',
             f'$x="$(Remove-Item foo)"; python -B "{q_posix}/gpu_queue.py" wait --id T0213',
+            f'$x=Get-Content -Raw "$(Start-Process calc.exe)"|ConvertFrom-Json; python -B "{q_posix}/gpu_queue.py" wait --id T0213',
+            f'$x=Get-Content -Raw "$(Invoke-Expression $cmd)"|ConvertFrom-Json; python -B "{q_posix}/gpu_queue.py" wait --id T0213',
             f'$q="{q_posix}"; python -B "$q/gpu_queue.py" wait --id T0213 && whoami',
             'python -B "relative/gpu_queue.py" wait --id T0213',
             f'python -B "{q_posix}/gpu_queue.py" wait --id T0213 | ForEach-Object {{ $_ }}',

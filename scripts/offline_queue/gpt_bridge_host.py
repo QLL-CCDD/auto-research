@@ -3860,7 +3860,7 @@ _PS_VAR_REPLACE_RE = re.compile(
 _PS_VAR_REF_RE = re.compile(r"(?i)^\$(?:env:)?[A-Za-z_][A-Za-z0-9_]*$")
 _PS_READ_JSON_RE = re.compile(
     r"""(?i)^\$[A-Za-z_][A-Za-z0-9_]*\s*=\s*Get-Content\s+(?:-(?:Raw|Encoding\s+[A-Za-z0-9_-]+)\s+)*"""
-    r"""(?:"[^"`><|&;]+"|'[^'`><|&;]+')\s*\|\s*ConvertFrom-Json$"""
+    r"""(?P<path>"[^"`><|&;]+"|'[^'`><|&;]+')\s*\|\s*ConvertFrom-Json$"""
 )
 _PS_VAR_INTERP_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 
@@ -4065,7 +4065,12 @@ def _parse_safe_ps_preamble(stmt: str, env_vars: dict[str, str]) -> bool:
     s = stmt.strip()
     if not s or any(bad in s for bad in ("`", ">", "<", "&")):
         return False
-    if _PS_READ_JSON_RE.fullmatch(s):
+    m_json = _PS_READ_JSON_RE.fullmatch(s)
+    if m_json:
+        raw_path = m_json.group("path")
+        if raw_path.startswith('"'):
+            ok_q, _ = _validate_ps_double_quoted(raw_path)
+            return ok_q
         return True
     if "|" in s:
         return False
