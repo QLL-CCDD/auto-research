@@ -541,6 +541,59 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
                 self.assertEqual((r2["status"], r2["node"], r2["resume_attempt"]), ("running", "4090-D", att))
                 runner_mock.assert_called_once()
 
+    def test_tier1_harness_dedup_tamper_guard_and_g1_absolute_pythonpath(self):
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            common_dir = td_p / "experiments" / "common"
+            common_dir.mkdir(parents=True)
+            common_h = common_dir / "tier1_harness.py"
+            common_h.write_text("# official tier1 harness\nVALUE = 1\n", encoding="utf-8")
+
+            exp_dir = td_p / "experiments" / "nv_demo"
+            (exp_dir / "scripts").mkdir(parents=True)
+            script = exp_dir / "entry.py"
+            script.write_text("print('hi')\n", encoding="utf-8")
+            same_copy = exp_dir / "scripts" / "tier1_harness.py"
+            same_copy.write_bytes(common_h.read_bytes())
+            local = exp_dir / "results" / "out.json"
+
+            def make_args(extra_list, node="4090-D"):
+                return argparse.Namespace(
+                    dir="experiments/nv_demo", script="entry.py", script_args="{out}", node=node, gpu="0",
+                    task="t_dedup", stage="probe", resume_attempt=None, allow_unregistered=True,
+                    remote_dir="", remote_json="out.json", local_json=str(local), vram_mib=4000,
+                    interval=10, max_wait=600, remote_timeout=600, remote_cpu_limit=600,
+                    extra_upload=extra_list, remote_env="", setup_cmd="", l40s_resource="auto",
+                    share_ok=False, dry_run=True, summarize=False, require_key=[],
+                )
+
+            ap = argparse.ArgumentParser()
+            with mock.patch.object(rre, "REPO_ROOT", td_p):
+                # 1) Same-SHA workdir copy deduplicates cleanly on both SSH and G1,
+                #    while G1 STILL passes canonical experiments/common/tier1_harness.py to _run_g1_remote
+                rc1 = rre._dispatch(ap, make_args(["experiments/nv_demo/scripts/tier1_harness.py"]), script, local, local.with_name("out.json.pending"), None)
+                self.assertEqual(rc1, 0)
+                captured_g1_extra = []
+                with mock.patch.object(rre, "_run_g1_remote", side_effect=lambda *a, **kw: (captured_g1_extra.append(list(a[5])), 0)[1]):
+                    rc_g1_same = rre._dispatch(ap, make_args(["experiments/nv_demo/scripts/tier1_harness.py"], node="colab-g1"), script, local, local.with_name("out.json.pending"), None)
+                self.assertEqual(rc_g1_same, 0)
+                self.assertIn(common_h.resolve(), captured_g1_extra[0])
+                # 2) Explicit experiments/common/tier1_harness.py passes cleanly
+                rc2 = rre._dispatch(ap, make_args(["experiments/common/tier1_harness.py"], node="colab-g1"), script, local, local.with_name("out.json.pending"), None)
+                self.assertEqual(rc2, 0)
+                # 3) Tampered workdir copy with different SHA-256 is rejected
+                same_copy.write_text("# tampered\nVALUE = 999\n", encoding="utf-8")
+                with self.assertRaises(SystemExit):
+                    rre._dispatch(ap, make_args(["experiments/nv_demo/scripts/tier1_harness.py"]), script, local, local.with_name("out.json.pending"), None)
+
+            # 4) G1 run_cmd uses resolved absolute PYTHONPATH entries for cwd, experiments/common, script_dir, and scripts/
+            import shlex as _shlex
+            cmd = rre._build_g1_run_cmd("experiments/nv_demo/entry.py", ["{out}"], "out.json", wall_timeout_s=60, cpu_limit_s=60)
+            body = _shlex.split(cmd)[-1]
+            self.assertIn("pathlib.Path.cwd().resolve()", body)
+            self.assertIn("'experiments' / 'common'", body)
+            self.assertIn("_sdir / 'scripts'", body)
+
 
 if __name__ == "__main__":
     unittest.main()
