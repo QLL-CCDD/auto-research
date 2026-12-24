@@ -1,0 +1,535 @@
+"""Read-only integration with the existing GPT Bridge host."""
+
+from datetime import datetime, timezone
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+from plan_gate import read_object
+from plan_strategy import digest
+
+
+ATTEMPT = re.compile(r"a[1-9]\d*_[a-f0-9]{8}\Z")
+EXECUTION_ROUTE = "astra_high_v1"
+MOTHER_PLAN = "astra_mother_v1"
+
+
+def load_host(repository):
+    queue = Path(os.environ.get("AUTO_RESEARCH_QUEUE_DIR") or repository.parent / "offline-queue")
+    deployed = queue / "gpt_bridge_host.py"
+    path = deployed if deployed.is_file() else repository / "scripts" / "offline_queue" / "gpt_bridge_host.py"
+    spec = importlib.util.spec_from_file_location("general_existing_bridge", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_queue_file(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ValueError("original deployed GPU queue code could not be loaded")
+    module = importlib.util.module_from_spec(spec)
+    if str(path.parent) not in sys.path:
+        sys.path.insert(0, str(path.parent))
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_queue(directory, repository, *, require_deployed=True):
+    path = directory / "gpu_queue.py"
+    if require_deployed and not path.is_file():
+        raise ValueError("original deployed GPU queue entry point is missing")
+    if path.is_file() and path.resolve() == path:
+        queue = load_queue_file(path, "general_deployed_gpu_queue")
+        if require_deployed and (queue.QUEUE_DIR.resolve() != directory or queue.REPO_ROOT.resolve() != repository):
+            raise ValueError("deployed GPU queue is bound to a different store or repository")
+        return queue
+    if require_deployed:
+        raise ValueError("original deployed GPU queue entry point is redirected")
+    from controller_paths import find_repo_root
+    source = find_repo_root(Path(__file__).resolve().parent) / "scripts" / "offline_queue" / "gpu_queue.py"
+    queue = load_queue_file(source, "general_gpu_queue_paths")
+    queue.REPO_ROOT = repository
+    return queue
+
+
+def reservation_path(queue, argv):
+    output = queue._local_json(argv)
+    return output.with_name(output.name + ".pending") if output else None
+
+
+def queue_row_belongs_to(row, request):
+    if row.get("argv_task") == request or (row.get("codex_general") or {}).get("request") == request:
+        return True
+    return bool(re.search(r"(?<![\w-])" + re.escape(request) + r"(?![\w-])", str(row.get("note", ""))))
+
+
+def request_bytes(meta, body):
+    def value(entry):
+        if isinstance(entry, (list, bool)):
+            return json.dumps(entry, ensure_ascii=False)
+        text = str(entry)
+        if not text or "\n" in text or "\r" in text:
+            raise ValueError("invalid GPT Bridge front-matter value")
+        return text
+
+    front = "\n".join(f"{key}: {value(entry)}" for key, entry in meta.items())
+    raw = f"---\n{front}\n---\n{body.strip()}\n".encode("utf-8")
+    if len(raw) > 4096:
+        raise ValueError("GPT Bridge request exceeds 4 KB; freeze details in its evidence packet")
+    return raw
+
+
+class Bridge:
+    def __init__(self, repository, host=None, state_path=None, configuration=None):
+        self.repository = repository
+        self.host = host or load_host(repository)
+        self.state_path = state_path or self.host.QUEUE_DIR / self.host.STATE
+        self.configuration = configuration
+
+    def state(self, *, required=False):
+        try:
+            return read_object(self.state_path.read_bytes())
+        except FileNotFoundError:
+            if required:
+                raise ValueError("GPT Bridge host state is missing; reconcile original delivery") from None
+            return {}
+
+    def config(self):
+        if self.configuration is not None:
+            return self.configuration
+        info = self.host.load_config_info()
+        if not info["ok"] or info["status"] == "disabled":
+            raise ValueError("existing GPT Bridge is disabled or has invalid configuration")
+        return dict(info["config"], repo=str(self.repository))
+
+    def inspect(self, path, direction, *, local=False):
+        parsed = self.host.parse_request(path)
+        meta = parsed["meta"]
+        ok, errors, contract = self.host.validate_contract(
+            path, parsed, {"from": direction, "subject": f"[GPT委托][{meta['kind']}] {meta['topic']}"},
+            self.config(), self.state(), **({"local": True} if local else {}))
+        if not ok:
+            raise ValueError("existing GPT Bridge contract rejected: " + "; ".join(errors))
+        route = contract["route"]
+        if meta["kind"] in {"analyze", "cross_check"}:
+            matches = (route["profile"], route["model"], route["effort"]) == (
+                "astra_high_analysis", "gpt-6.3-astra", "high")
+        elif "execution_route" in meta:
+            expected_profile = "astra_high_run_only" if meta.get("task_mode") == "run_only" else "astra_high_coding"
+            matches = (
+                meta["execution_route"] == contract.get("execution_route") == EXECUTION_ROUTE
+                and (route["profile"], route["model"], route["effort"])
+                == (expected_profile, "gpt-6.3-astra", "high")
+            )
+        else:
+            matches = (route["model"], route["effort"]) == ("gpt-6.2-sol", "high")
+        if not matches:
+            raise ValueError("existing GPT Bridge contract resolved to the wrong model profile")
+        return contract
+
+    def _l40s_jobs_are_terminal(self, job_ids):
+        """Verify every exact remote job ID against the deployed L40S queue's status rows."""
+        queue = self.state_path.parent
+        l40s_mod_path = queue / "l40s_exec.py"
+        watcher_path = queue / "wait_job_done.py"
+        if not all(path.is_file() for path in (l40s_mod_path, watcher_path)):
+            return False
+        try:
+            mod = load_queue_file(l40s_mod_path, "general_l40s_exec_probe")
+            watcher = load_queue_file(watcher_path, "general_l40s_queue_format")
+            out = mod.run_remote(watcher.L40S_STATUS_CMD, timeout=20)
+        except Exception:
+            return False
+        states = {job: [] for job in job_ids}
+        for line in str(out or "").splitlines():
+            matched = watcher.QUEUE_LINE_RE.match(line)
+            if matched and matched[3] in states:
+                states[matched[3]].append(matched[1].lower())
+        return all(len(matches) == 1 and matches[0] in {"done", "failed", "cancelled"}
+                   for matches in states.values())
+
+    def _row_is_verified_zero_cost_cancelled(self, row):
+        if row.get("status") != "cancelled" or row.get("reconcile_needed") is True:
+            return False
+        argv = row.get("argv")
+        if not isinstance(argv, list) or not argv or not all(isinstance(token, str) for token in argv):
+            return False
+        options = [part.split("=", 1)[0] for part in argv]
+        if any(options.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json")):
+            return False
+        queue = load_queue(self.state_path.parent, self.repository, require_deployed=False)
+        output = queue._local_json(argv)
+        pending = reservation_path(queue, argv)
+        if output is None or os.path.lexists(output) or os.path.lexists(pending):
+            return False
+        history = row.get("history")
+        records, attempts = row.get("attempt_records"), row.get("attempts")
+        actual = row.get("actual_gpuh")
+        if "actual_gpuh" in row and (type(actual) not in (int, float) or actual != 0):
+            return False
+        if (not isinstance(history, list) or not all(isinstance(entry, dict) for entry in history)
+                or not isinstance(records, list) or not all(isinstance(entry, dict) for entry in records)
+                or type(attempts) is not int or attempts < 0 or row.get("resume_attempt")):
+            return False
+        # Monitor-verified pre-remote upload cancellation (never entered remote queue, zero output, zero reservation, actual_gpuh == 0.0).
+        if (row.get("confirmed_never_entered_remote") is True
+                and type(actual) in (int, float) and float(actual) == 0.0
+                and not records
+                and any(entry.get("ev") == "cancel" and entry.get("by") == "monitor" for entry in history)):
+            return True
+        est_raw, vram_raw = row.get("est_gpuh"), row.get("vram_mib")
+        # Require explicit numeric zeros; missing/null telemetry is NEVER treated as zero cost.
+        if type(est_raw) not in (int, float) or float(est_raw) != 0.0:
+            return False
+        if type(vram_raw) is not int or vram_raw != 0:
+            return False
+        if attempts == 0:
+            return (not any(row.get(key) for key in ("node", "runner_pid", "started_at")) and not records
+                    and not any(entry.get("ev") in {"dispatch", "exit", "runner_lost", "retry"} for entry in history)
+                    and any(entry.get("ev") == "cancel" and entry.get("confirmed_stopped") is True
+                            for entry in history))
+        if (type(actual) not in (int, float) or actual != 0 or len(records) != attempts
+                or sorted(record.get("attempt") for record in records if type(record.get("attempt")) is int)
+                != list(range(1, attempts + 1))):
+            return False
+        job_ids = set()
+        for record in records:
+            job = record.get("remote_job_id")
+            if (record.get("node") != "l40s-1" or not isinstance(job, str)
+                    or not re.fullmatch(r"p\d+_[A-Za-z0-9_-]+", job) or job in job_ids):
+                return False
+            job_ids.add(job)
+        return self._l40s_jobs_are_terminal(job_ids)
+
+    def _row_is_verified_reconciled_harvest(self, row, request_id):
+        """Allow reopening past a terminal done/failed GPU queue row ONLY after host harvest-reconcile proved positive finite actual cost."""
+        import math
+        if row.get("status") not in {"done", "failed"} or row.get("reconcile_needed") is True:
+            return False
+        argv_task = str(row.get("argv_task") or "").strip()
+        cg_req = str((row.get("codex_general") or {}).get("request") or "").strip()
+        if (argv_task and argv_task != request_id) or (cg_req and cg_req != request_id):
+            return False
+        argv = row.get("argv")
+        if not isinstance(argv, list) or not argv or not all(isinstance(token, str) for token in argv):
+            return False
+        queue = load_queue(self.state_path.parent, self.repository, require_deployed=False)
+        pending = reservation_path(queue, argv)
+        if pending is None or os.path.lexists(pending):
+            return False
+        bstate = self.state()
+        rk_row = (bstate.get("by_request_key") or {}).get(request_id)
+        if not isinstance(rk_row, dict) or rk_row.get("status") != "done":
+            return False
+        mid = rk_row.get("primary_mail")
+        job_row = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
+        if not isinstance(job_row, dict) or job_row.get("status") != "done":
+            return False
+        actual = rk_row.get("actual_gpuh")
+        if not (isinstance(actual, (int, float)) and not isinstance(actual, bool) and math.isfinite(float(actual)) and float(actual) > 0):
+            return False
+        rh = rk_row.get("reconciled_harvest")
+        if not isinstance(rh, dict):
+            return False
+        if rh.get("request") != request_id or rh.get("harvest_status") not in {"infrastructure", "not_run", "failed", "stop_frozen"}:
+            return False
+        tid = str(row.get("id") or "")
+        if not tid or tid not in (rh.get("task_ids") or []):
+            return False
+        expected_sha = (rh.get("harvest_sha256_by_task") or {}).get(tid) or rh.get("harvest_sha256")
+        if row.get("status") == "done":
+            if not expected_sha or str(row.get("result_sha256") or "").lower() != str(expected_sha).lower():
+                return False
+        else:
+            if row.get("harvest_reconciled") is not True:
+                return False
+        row_ag = row.get("actual_gpuh")
+        if not (isinstance(row_ag, (int, float)) and not isinstance(row_ag, bool)
+                and math.isfinite(float(row_ag)) and float(row_ag) >= 0.0):
+            return False
+        return True
+
+    def ensure_gpu_available(
+        self,
+        topic,
+        request_id,
+        *,
+        required=True,
+        allow_verified_zero_cost_cancelled=False,
+        allow_verified_reconciled_harvest=False,
+        accounted_gpu_hours=None,
+    ):
+        import math
+        path = self.state_path.parent / "gpu_tasks.json"
+        accounted_ok = (
+            isinstance(accounted_gpu_hours, (int, float))
+            and not isinstance(accounted_gpu_hours, bool)
+            and math.isfinite(float(accounted_gpu_hours))
+            and float(accounted_gpu_hours) > 0.0
+        )
+        if not path.exists():
+            if required or allow_verified_reconciled_harvest or accounted_ok:
+                raise ValueError("original GPU queue state is missing; cannot authorize a GPU start or reconcile harvest")
+            return
+        tasks = read_object(path.read_bytes()).get("tasks")
+        if not isinstance(tasks, list):
+            raise ValueError("original GPU queue state is unavailable for reconciliation")
+        verified_rh_ids: set[str] = set()
+        verified_rh_gpuh = 0.0
+        matched_accounted_gpuh = 0.0
+        for row in tasks:
+            same_request = queue_row_belongs_to(row, request_id)
+            same_topic_active = row.get("topic") == topic and row.get("status") in {
+                "pending", "queued", "running", "allocating"}
+            same_topic_reconcile = row.get("topic") == topic and row.get("reconcile_needed") is True
+            if same_topic_active or same_topic_reconcile:
+                raise ValueError("original GPU queue already records active or unreconciled topic work")
+            if same_request:
+                if allow_verified_zero_cost_cancelled and self._row_is_verified_zero_cost_cancelled(row):
+                    continue
+                if allow_verified_reconciled_harvest and self._row_is_verified_reconciled_harvest(row, request_id):
+                    verified_rh_ids.add(str(row.get("id") or ""))
+                    verified_rh_gpuh += float(row.get("actual_gpuh") or 0.0)
+                    continue
+                if (accounted_ok
+                        and row.get("status") in {"done", "failed", "cancelled"}
+                        and row.get("reconcile_needed") is not True):
+                    if self._row_is_verified_zero_cost_cancelled(row):
+                        continue
+                    ag = row.get("actual_gpuh")
+                    if not (isinstance(ag, (int, float)) and not isinstance(ag, bool)
+                            and math.isfinite(float(ag)) and float(ag) >= 0.0):
+                        raise ValueError(
+                            f"terminal GPU queue row {row.get('id')} for {request_id} lacks finite actual_gpuh"
+                        )
+                    matched_accounted_gpuh += float(ag)
+                    continue
+                raise ValueError("original GPU queue already records this request or active topic work")
+        if accounted_ok and matched_accounted_gpuh > float(accounted_gpu_hours) + 1e-4 + 1e-9:
+            raise ValueError(
+                f"GPU queue terminal cost ({matched_accounted_gpuh:.6f} GPUh) exceeds accounted slot cost "
+                f"({float(accounted_gpu_hours):.6f} GPUh) for {request_id}"
+            )
+        if allow_verified_reconciled_harvest:
+            bstate = self.state()
+            rk_row = (bstate.get("by_request_key") or {}).get(request_id) or {}
+            rh = rk_row.get("reconciled_harvest")
+            expected_ids = [str(tid) for tid in ((rh or {}).get("task_ids") or []) if str(tid)]
+            if not expected_ids or set(expected_ids) != verified_rh_ids:
+                raise ValueError(
+                    f"reconciled harvest task set incomplete or missing in gpu_tasks.json for {request_id}: "
+                    f"expected={sorted(set(expected_ids))}, verified={sorted(verified_rh_ids)}"
+                )
+            bridge_actual = rk_row.get("actual_gpuh")
+            if (not isinstance(bridge_actual, (int, float)) or isinstance(bridge_actual, bool)
+                    or not math.isfinite(float(bridge_actual))
+                    or abs(verified_rh_gpuh - float(bridge_actual)) > 1e-4 + 1e-9):
+                raise ValueError(
+                    f"reconciled harvest GPU queue actual_gpuh ({verified_rh_gpuh:.6f}) does not match "
+                    f"Bridge settled actual_gpuh ({bridge_actual!r}) for {request_id}"
+                )
+
+    def lane(self, direction):
+        queue = self.state_path.parent
+        raw = json.loads((queue / "nv_lanes.json").read_text(encoding="utf-8-sig"))
+        lanes = raw if isinstance(raw, list) else raw["lanes"]
+        found = [lane for lane in lanes if lane.get("name") == direction and lane.get("active", True) is True]
+        if len(found) != 1 or not isinstance(found[0].get("cid"), str) or not found[0]["cid"].strip():
+            raise ValueError("no unique active origin lane/session in the deployed queue registry")
+        managers = self.host.ar_mail.manager_names(queue)
+        return found[0]["cid"], self.host.ar_mail.lane_owner(found[0], managers)
+
+    def unused_delivery(self, record):
+        path = self.repository / record["request"]
+        state = self.state()
+        if (record["id"] in state.get("by_request_key", {})
+                or any(Path(job.get("request", "")).resolve() == path
+                       for job in state.get("jobs", {}).values())):
+            raise ValueError("Bridge host already knows this request; reconcile its original delivery")
+        for mail in self.host.ar_mail.inbox("gpt", include_done=True, qdir=self.state_path.parent):
+            for ref in mail.get("refs") or []:
+                pointer = Path(ref)
+                if not pointer.is_absolute():
+                    pointer = self.repository / pointer
+                if pointer.resolve() == path:
+                    raise ValueError("existing Bridge mailbox record; reconcile the original delivery")
+
+    def expired_readonly(self, record, *, allow_terminal_done=False):
+        """Observe an expired (or terminally done invalid-receipt) request that can no longer start a host attempt."""
+        contract = record["contract"]
+        if (record["role"] not in {"plan", "accept"} or contract.get("sandbox_mode") != "read-only"
+                or contract.get("allow_gpu") is not False or contract.get("allow_write") is not False
+                or contract.get("budget_gpuh") != 0):
+            raise ValueError("only an expired read-only planning or acceptance request can be replaced")
+        path = self.repository / record["request"]
+        if path.resolve() != path or digest(path.read_bytes()) != record["request_sha256"]:
+            raise ValueError("original Bridge request changed")
+        parsed = self.host.parse_request(path)
+        if self.host.compute_evidence_digest(parsed["meta"], parsed["body"], path, self.repository) != record["evidence_digest"]:
+            raise ValueError("frozen Bridge evidence changed")
+        due = self.host._parse_due(parsed["meta"].get("due"))
+        if due is None:
+            raise ValueError("original read-only Bridge deadline has not expired")
+        expired = due < datetime.now(timezone.utc).timestamp()
+        if not expired and not allow_terminal_done:
+            raise ValueError("original read-only Bridge deadline has not expired")
+        state = self.state(required=True)
+        jobs, by_request = state.get("jobs"), state.get("by_request_key")
+        if not all(isinstance(mapping, dict) and all(isinstance(row, dict) for row in mapping.values())
+                   for mapping in (jobs, by_request)):
+            raise ValueError("original Bridge host state is invalid; reconcile the original")
+        request = by_request.get(record["id"], {})
+        matches = [(mail, job) for mail, job in jobs.items()
+                   if Path(job.get("request", "")).resolve() == path]
+        if len(matches) > 1:
+            raise ValueError("multiple original host jobs need reconciliation")
+        mail, job = matches[0] if matches else (None, {})
+        status = job.get("status")
+        if (request and (request.get("primary_mail") != mail or request.get("status") != status
+                         or request.get("topic") != record["topic"] or request.get("kind") != record["kind"]
+                         or request.get("evidence_digest") != record["evidence_digest"]
+                         or request.get("attempt_id") != job.get("attempt_id"))
+                or (job and not request and (status, job.get("attempts"), job.get("verdict")) != ("done", 0, "BLOCKED"))
+                or (job and job.get("sender") != record["direction"])
+                or (job and record.get("mail") and record["mail"]["id"] != mail)
+                or status not in {None, "running", "retry", "reconcile_needed", "done"}):
+            raise ValueError("original host request or attempt is inconsistent")
+        if not expired and not (status == "done" and job.get("reply_sent") is True and job.get("mail_acked") is True):
+            raise ValueError("original read-only Bridge deadline has not expired")
+        if status == "running":
+            pid = job.get("pid")
+            if type(pid) is not int or pid <= 0 or self.host._pid_alive(pid):
+                raise ValueError("original reviewer may still be running")
+        reply = path.with_name("reply.json")
+        if reply.resolve() != reply:
+            raise ValueError("redirected original Bridge reply")
+        return {"status": status, "mail": mail, "attempt": job.get("attempt_id"),
+                "verdict": job.get("verdict"), "rc": job.get("rc"),
+                "counted_analyzes": sorted(rid for rid, row in by_request.items()
+                                           if row.get("kind") == "analyze"
+                                           and str(row.get("topic", "")).strip().casefold() == record["topic"].casefold()
+                                           and row.get("status") != "rejected"),
+                "reply_sha256": digest(reply.read_bytes()) if reply.is_file() else None}
+
+    def receipt(self, record, status, *, attempt=None, check_due=True):
+        path = self.repository / record["request"]
+        if path.resolve() != path or digest(path.read_bytes()) != record["request_sha256"]:
+            raise ValueError("original Bridge request changed")
+        parsed = self.host.parse_request(path)
+        meta = parsed["meta"]
+        expected = record["evidence_digest"]
+        if self.host.compute_evidence_digest(meta, parsed["body"], path, self.repository) != expected:
+            raise ValueError("frozen Bridge evidence changed")
+        if status == "running" and check_due:
+            due = self.host._parse_due(meta.get("due"))
+            if due is None or due <= datetime.now(timezone.utc).timestamp():
+                raise ValueError("Bridge execution request expired")
+        state = self.state(required=True)
+        request = state.get("by_request_key", {}).get(record["id"], {})
+        job = state.get("jobs", {}).get(request.get("primary_mail"), {})
+        contract = job.get("contract", {})
+        frozen_contract = record["contract"]
+        accepted = request.get("attempt_id")
+        binding = record.get("local_handoff")
+        origin_matches = (job.get("sender") == record["direction"] if binding is None else
+                          job.get("sender") == "codex-local" and job.get("local_handoff") == binding)
+        if (request.get("status") != status or job.get("status") != status
+                or (record.get("mail") and record["mail"]["id"] != request.get("primary_mail"))
+                or not isinstance(accepted, str) or not ATTEMPT.fullmatch(accepted)
+                or job.get("attempt_id") != accepted or (attempt is not None and accepted != attempt)
+                or Path(job.get("request", "")).resolve() != path.resolve()
+                or not origin_matches
+                or request.get("topic") != record["topic"] or request.get("kind") != record["kind"]
+                or request.get("evidence_digest") != expected
+                or ("execution_route" in frozen_contract and (
+                    contract.get("execution_route") != frozen_contract["execution_route"]
+                    or contract.get("route") != frozen_contract["route"]))
+                or ("planning_route" in frozen_contract and (
+                    contract.get("planning_route") != frozen_contract["planning_route"]
+                    or contract.get("planning_packet_sha256") != frozen_contract["planning_packet_sha256"]
+                    or contract.get("route") != frozen_contract["route"]))
+                or any(contract.get(name) != frozen_contract[name] for name in (
+                    "id", "topic", "kind", "evidence_digest", "from", "budget_gpuh", "allow_gpu", "allow_write"))):
+            raise ValueError(f"Bridge does not record this exact request/attempt as {status}; reconcile the original")
+        return path, job, accepted
+
+    def reply(self, record, *, require_delivery=True):
+        path, job, attempt = self.receipt(record, "done")
+        reply_path = path.parent / "reply.json"
+        attempt_path = path.parent / "attempts" / attempt
+        if (reply_path.resolve() != reply_path or attempt_path.resolve() != attempt_path
+                or any(p.resolve() != p for p in (attempt_path / "reply.json", attempt_path / "last_message.txt"))):
+            raise ValueError("redirected Bridge receipt or original attempt")
+        published = read_object(reply_path.read_bytes())
+        original = self.host._valid_attempt_reply(
+            attempt_path, record["contract"], attempt)
+        allowed_verdicts = {"OK", "DONE"}
+        general_payload = published.get("general")
+        accept_with_closeout = (
+            record.get("role") == "accept"
+            and isinstance(general_payload, dict)
+            and isinstance(general_payload.get("acceptance"), dict)
+            and isinstance(general_payload.get("closeout"), dict)
+        )
+        local_blocked = bool(record.get("local_handoff") and record.get("role") in {"plan", "accept"}
+                             and published.get("verdict") == "BLOCKED" and not accept_with_closeout)
+        if (record.get("role") == "execution"
+                and isinstance(general_payload, dict)
+                and general_payload.get("outcome") in {"infrastructure", "not_run"}):
+            allowed_verdicts = {"OK", "DONE", "BLOCKED"}
+        elif accept_with_closeout or local_blocked:
+            allowed_verdicts = {"OK", "DONE", "BLOCKED"}
+        if (job.get("rc") != 0 or (record.get("local_handoff") and not job.get("local_receipt"))
+                or (require_delivery and not record.get("local_handoff") and (
+                job.get("reply_sent") is not True or job.get("mail_acked") is not True))
+                or not isinstance(original, dict) or published != original
+                or job.get("verdict") != published.get("verdict") or published.get("verdict") not in allowed_verdicts
+                or (published.get("verdict") != "BLOCKED" and not accept_with_closeout and any(
+                    isinstance(finding, dict) and finding.get("severity") == "fatal"
+                    for finding in published.get("findings", [])))):
+            raise ValueError("Bridge reply is missing, failed, fatal, unacknowledged, or differs from its actual attempt")
+        if local_blocked:
+            if isinstance(general_payload, dict) and (
+                    general_payload.get("role") != record["role"]
+                    or general_payload.get("packet_sha256") != record["packet"]["sha256"]):
+                raise ValueError("blocked Bridge reply does not bind this research packet and role")
+            reason = str(published.get("summary", "")).strip()[:500]
+            raise ValueError(reason or "原只读回执未给出阻塞原因")
+        summary = published.get("general", published.get("summary"))
+        if isinstance(summary, str):
+            summary = read_object(summary.encode("utf-8"))
+        elif isinstance(summary, dict):
+            summary = read_object(json.dumps(summary, ensure_ascii=False).encode("utf-8"))
+        else:
+            raise ValueError("Bridge reply lacks the structured summary")
+        return summary, published, reply_path
+
+    def rejected(self, record):
+        path = self.repository / record["request"]
+        if digest(path.read_bytes()) != record["request_sha256"]:
+            raise ValueError("original Bridge request changed")
+        state = self.state(required=True)
+        published = read_object((path.parent / "reply.json").read_bytes())
+        matching = [job for job in state.get("jobs", {}).values()
+                    if Path(job.get("request", "")).resolve() == path.resolve()
+                    and job.get("sender") == record["direction"] and job.get("status") == "done"
+                    and job.get("verdict") == "BLOCKED" and job.get("reply_sent") is True
+                    and job.get("mail_acked") is True]
+        if (len(matching) != 1 or published.get("id") != record["id"] or published.get("kind") != record["kind"]
+                or published.get("verdict") != "BLOCKED"):
+            raise ValueError("no definitive original Bridge rejection; leave unresolved for reconciliation")
+        job = matching[0]
+        if job.get("attempts") == 0:
+            confirmed = published.get("gpuh_status") == "zero_not_dispatched"
+        else:
+            path, job, attempt = self.receipt(record, "done")
+            original = self.host._valid_attempt_reply(path.parent / "attempts" / attempt, record["contract"], attempt)
+            confirmed = record["role"] != "execution" or original == published
+        if not confirmed or (record["role"] == "execution" and (
+                type(published.get("gpuh")) not in (int, float) or published["gpuh"] != 0)):
+            raise ValueError("original execution cost or rejection is uncertain; retain reservation")
+        return path.parent / "reply.json"

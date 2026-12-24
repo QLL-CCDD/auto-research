@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "plan_id": "CPL-example-only",
+  "code": "CPL",
+  "generation": "example-not-active",
+  "hub": "example-not-bound",
+  "owner": "example-not-bound",
+  "evidence_key": "CPL-v710-0000000000000000",
+  "idea": "A2R-CPL",
+  "hypothesis_id": "CPL-coupled-trajectory",
+  "original_endpoint": "在既定交换预算下，降低两端相对于物理参考的整轨误差。",
+  "hypothesis": "在给定交换代价下，预测器的作用体现在双端相对参考的整轨误差。",
+  "evidence_gap": "接近另一种等待方案能否解释为接近物理参考？先核已有数据。",
+  "idea_change": "none",
+  "stage": "exploration",
+  "value": {
+    "upside": {
+      "source": "识别与物理参考的差距是否来自预测干预",
+      "unit": "unknown"
+    },
+    "cost": "只读存量证据，一个子窗回合",
+    "alternative": "沿用原报告并等待新的独立证据，接受当前归因未决",
+    "why_now": "下一次取舍依赖可比性，存量数据足以做对账"
+  },
+  "previous_acceptance": null,
+  "independent_feedback": {
+    "opinions": [],
+    "no_opinion_reason": "示例：当前未收到与这个存量对账相关的独立意见"
+  },
+  "opportunities": [
+    {
+      "id": "CPL-observable-predictor",
+      "claim": "可见信息支持的预测能改善物理参考下的双端整轨误差",
+      "potential": "high",
+      "state": "open",
+      "revisit": "原协议可比并保留独立底样时重估",
+      "review": null,
+      "deferred_reason": "示例待签，尚无可投递的研究项"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "reconcile",
+      "status": "pending",
+      "actor": "lane_owner",
+      "purpose": "recheck",
+      "evidence_target": "确定原协议文件能否支持对物理参考的逐底样整轨比较",
+      "opportunity_id": "CPL-observable-predictor",
+      "path_id": "CPL-original-protocol-recheck",
+      "path_basis": "原输入、原三参考和独立底样的存量配对复核",
+      "followup": null,
+      "objective": "只读对账旧版本两种先后与各臂产物，核查重复与缺失。",
+      "control": "原协议的强解析、简单预测、学习对照和三参考",
+      "fair_inputs": "原输入、前史、层数、交换包与计分边界分别核对",
+      "independent_denominator": "六底样分组，质量、顺序和时间步不增加独立分母",
+      "budget": "仅已有文件对账，不新增仿真、训练或 GPU 开销",
+      "deliverables": ["原版 progress.md 中的逐臂对账和证据路径"],
+      "criteria": "核对全部预期项和输入指纹，缺件明确列出，不能把缺件算作通过",
+      "falsifier": "输入或前史不一致时无法归因于单次预测干预",
+      "decisions": {
+        "support": {"action": "advance", "judgment": "保留按物理参考独立复核的候选"},
+        "refute": {"action": "stop", "judgment": "撤回原协议下对预测干预的归因"},
+        "unresolved": {"action": "hold", "judgment": "记录缺件和不可比较范围，待母窗取舍"}
+      },
+      "stop": "发现重复占用、协议冲突、待审变更或停令即停",
+      "prerequisites": []
+    }
+  ]
+}

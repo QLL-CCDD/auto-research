@@ -47,7 +47,8 @@ LOGS = "gpt_bridge_logs"
 VERDICTS = ("OK", "ISSUES", "BLOCKED", "DONE")
 KINDS = ("cross_check", "validate", "branch_run", "analyze")
 READONLY_KINDS = ("cross_check", "analyze")
-GENERAL_CONTROLLER_DIR = Path("_scratch", "codex_a2r_physics_20261218", "controller_v14")
+GENERAL_CONTROLLER_DIR = Path("scripts", "controller_v14")
+GENERAL_RUNTIME_DIR = Path("_scratch", "codex_a2r_physics_20261218", "controller_v14")
 GENERAL_EXECUTION_ROUTE = "astra_high_v1"
 GENERAL_MOTHER_PLAN = "astra_mother_v1"
 CLI_START_TRANSIENT = -30
@@ -446,7 +447,7 @@ def _accepted_batch_planning_receipt(area, records, batch):
     receipt = batch.get("receipt") or {}
     if not receipt.get("path") or not receipt.get("sha256"):
         return {}
-    repo = area.parents[len(GENERAL_CONTROLLER_DIR.parts) + 1]
+    repo = area.parents[len(GENERAL_RUNTIME_DIR.parts) + 1]
     reply_path = repo / receipt["path"]
     rid = reply_path.parent.name
     rec = records.get(rid, {})
@@ -508,7 +509,7 @@ def _inherit_mother_thread(topic, area):
     match = serial.fullmatch(rid)
     if not match or int(match[1]) != latest or rid not in records:
         return {}
-    repo = area.parents[len(GENERAL_CONTROLLER_DIR.parts) + 1]
+    repo = area.parents[len(GENERAL_RUNTIME_DIR.parts) + 1]
     if repo / receipt_path != area / "bridge" / rid / "reply.json":
         return {}
     return _verified_mother_attempt(topic, area, rid, records[rid], state, reply_sha=receipt.get("sha256"))
@@ -543,7 +544,7 @@ def _verified_mother_attempt(topic, area, rid, rec, state, *, reply_sha=None, ca
         return {}
     try:
         if candidate is not None:
-            repo = area.parents[len(GENERAL_CONTROLLER_DIR.parts) + 1]
+            repo = area.parents[len(GENERAL_RUNTIME_DIR.parts) + 1]
             input_path = req.with_name("input.json")
             attempt_dir = req.parent / "attempts" / attempt
             if (candidate.get("source_attempt") != attempt or rec.get("id") != rid
@@ -632,7 +633,7 @@ def _adopt_mothers(topics, repo_root, *, dry_run):
         report = {}
         changed = False
         for topic in dict.fromkeys(topics):
-            area = repo_root / GENERAL_CONTROLLER_DIR / "general" / topic
+            area = repo_root / GENERAL_RUNTIME_DIR / "general" / topic
             if topic in mothers:
                 record = mothers[topic]
                 result = record
@@ -2320,7 +2321,7 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     }
     if "planning_route" in meta:
         input_path = req_path.with_name("input.json")
-        expected_path = repo_root / GENERAL_CONTROLLER_DIR / "general" / topic / "bridge" / rid / "request.md"
+        expected_path = repo_root / GENERAL_RUNTIME_DIR / "general" / topic / "bridge" / rid / "request.md"
         packet = {}
         packet_sha = None
         digests = re.findall(r"\bpacket_sha256=([a-f0-9]{64})(?![a-f0-9])", _strip_background_blocks(body))
@@ -2347,7 +2348,7 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
     if "execution_route" in meta:
         route_version = meta["execution_route"]
         task_mode = meta.get("task_mode")
-        expected_path = repo_root / GENERAL_CONTROLLER_DIR / "general" / topic / "bridge" / rid / "request.md"
+        expected_path = repo_root / GENERAL_RUNTIME_DIR / "general" / topic / "bridge" / rid / "request.md"
         if (route_version != GENERAL_EXECUTION_ROUTE
                 or not re.fullmatch(r"NV\d+-\d{2,}", topic)
                 or not re.fullmatch(re.escape(topic) + r"-general-execution-\d{4,}-[a-f0-9]{10}", rid)
@@ -3088,13 +3089,13 @@ def _execute_job(mid, job, cfg):
             f"不要覆写上层旧 reply.json（由宿主核验后统一晋升）。"
         )
         if job.get("local_handoff"):
-            gpu_tool = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR / "general_gpu_resume.py"
+            gpu_tool = _controller_code_dir(Path(cfg["repo"])) / "general_gpu_resume.py"
             gpu_instruction = (
                 f"获准用卡只通过 `python -B -X utf8 \"{gpu_tool}\" submit-once --lane gpt --topic {contract['topic']} "
                 f"--note {rid} --stage {contract['stage']} --est-gpuh <估计> ... -- --task {rid} ...`。"
                 f"阻塞等待用 `python -B -X utf8 \"{QUEUE_DIR / 'gpu_queue.py'}\" wait --id <原队列ID>`，"
                 "按原 ID 跟踪和收果，终态不再次提交。"
-                "长训练复制 controller_v14/training_checkpoint.py 随原任务上传，按 general_docs/training_checkpoint.md "
+                "长训练复制 scripts/controller_v14/training_checkpoint.py 随原任务上传，按 scripts/controller_v14/general_docs/training_checkpoint.md "
                 "在同题、原请求、原尝试及同协议/输入指纹下保存和恢复全状态和已完成结果。"
                 "确认原进程已经起训后传 resume_only=True。"
             )
@@ -3650,8 +3651,19 @@ def _launch_reserved(mid, attempt, spawn, events):
     return pid
 
 
+def _controller_code_dir(repo_root: Path) -> Path:
+    """Resolve tracked controller_v14 code directory, falling back to legacy runtime dir only if needed."""
+    tracked = Path(repo_root) / GENERAL_CONTROLLER_DIR
+    if (tracked / "general_local.py").is_file():
+        return tracked
+    legacy = Path(repo_root) / GENERAL_RUNTIME_DIR
+    if (legacy / "general_local.py").is_file():
+        return legacy
+    return tracked
+
+
 def _local_controller(cfg):
-    controller_dir = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR
+    controller_dir = _controller_code_dir(Path(cfg["repo"]))
     if str(controller_dir) not in sys.path:
         sys.path.insert(0, str(controller_dir))
     from general_local import controller_for
@@ -3933,7 +3945,7 @@ def _can_dispatch(contract, running_jobs, cfg, *, local=False):
 
 def _continue_local_recovery(mid, previous, cfg, spawn, events, boot):
     """Advance one original local attempt on the existing Bridge tick."""
-    import_path = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR / "general_local.py"
+    import_path = _controller_code_dir(Path(cfg["repo"])) / "general_local.py"
     if not import_path.is_file():
         return
     contract, attempt = previous["contract"], previous["attempt_id"]
@@ -4025,7 +4037,7 @@ def _dispatch_local_readonly_retry(mid, previous, cfg, spawn, events, boot):
     contract = previous.get("contract") or {}
     if contract.get("allow_write") is True or contract.get("allow_gpu") is True:
         return
-    import_path = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR / "general_local.py"
+    import_path = _controller_code_dir(Path(cfg["repo"])) / "general_local.py"
     if not import_path.is_file():
         return
     topic, rid = contract.get("topic", ""), contract.get("id", "")
@@ -4129,11 +4141,13 @@ def _dispatch_local_readonly_retry(mid, previous, cfg, spawn, events, boot):
 
 
 def _advance_local(cfg, spawn, events, only=None):
-    controller_dir = Path(cfg["repo"]) / GENERAL_CONTROLLER_DIR
+    repo_root = Path(cfg["repo"])
+    controller_dir = _controller_code_dir(repo_root)
     if not (controller_dir / "general_local.py").is_file():
         return
-    areas = [controller_dir / "general" / only / "codex_handoff.json"] if only else sorted(
-        (controller_dir / "general").glob("*/codex_handoff.json"))
+    runtime_dir = repo_root / GENERAL_RUNTIME_DIR
+    areas = [runtime_dir / "general" / only / "codex_handoff.json"] if only else sorted(
+        (runtime_dir / "general").glob("*/codex_handoff.json"))
     if not any(path.is_file() for path in areas):
         return
     controller = _local_controller(cfg)
