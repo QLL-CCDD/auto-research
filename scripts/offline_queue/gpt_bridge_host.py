@@ -320,9 +320,15 @@ def build_codex_argv(
     if contract["sandbox_mode"] == "workspace-write":
         argv += ["-c", f"sandbox_workspace_write.network_access={'true' if contract['network_access'] else 'false'}"]
         if receipt_only:
-            roots = [str(Path(cfg["repo"]) / contract["isolated_workdir"])]
+            ok_iso, iso_resolved, iso_err = _safe_isolated_workdir(Path(cfg["repo"]), contract.get("isolated_workdir") or "")
+            if not ok_iso or iso_resolved is None:
+                raise ValueError(iso_err)
+            roots = [str(iso_resolved)]
         elif topic_dir:
-            isolated_parent = (Path(cfg["repo"]) / contract["isolated_workdir"]).parent
+            ok_iso, iso_resolved, iso_err = _safe_isolated_workdir(Path(cfg["repo"]), contract.get("isolated_workdir") or "")
+            if not ok_iso or iso_resolved is None:
+                raise ValueError(iso_err)
+            isolated_parent = iso_resolved.parent
             roots = [str(QUEUE_DIR)] if contract["allow_gpu"] else []
             roots.append(str(isolated_parent))
         else:
@@ -415,8 +421,11 @@ def _mother_log_telemetry(path, attempt_id):
                 thread_ids = set()
             elif matching and line.startswith("{") and any(
                     key in line for key in ('"thread.started"', '"token_count"', '"turn.completed"')):
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    return {}
                 events.append(line)
-                event = json.loads(line)
                 if isinstance(event, dict) and event.get("type") == "thread.started":
                     thread_id = event.get("thread_id")
                     if not isinstance(thread_id, str):
@@ -1163,40 +1172,44 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                 if verified_receipt is not None and verified_receipt != normalized:
                     raise ValueError(f"refusing to zero-reconcile request {rk}: original receipts conflict")
                 verified_receipt = normalized
+    # Always verify gpu_tasks.json even when a receipt claims gpuh=0 so no active/unverified
+    # or non-zero GPU queue task can be silently reconciled to zero cost.
+    store = QUEUE_DIR / "gpu_tasks.json"
+    queue_clear = True
+    monitor_verified_pre_remote_cancel = False
+    if store.is_file():
+        try:
+            tasks = json.loads(store.read_bytes())["tasks"]
+            if isinstance(tasks, list) and all(isinstance(task, dict) for task in tasks):
+                matching_tasks = [
+                    task for task in tasks
+                    if any(rk in str(task.get(field, "")) for field in ("argv_task", "note"))
+                ]
+                queue_clear = not matching_tasks
+                monitor_verified_pre_remote_cancel = bool(matching_tasks) and all(
+                    task.get("status") == "cancelled"
+                    and task.get("reconcile_needed") is not True
+                    and task.get("confirmed_never_entered_remote") is True
+                    and type(task.get("actual_gpuh")) in (int, float)
+                    and float(task.get("actual_gpuh")) == 0.0
+                    and not task.get("attempt_records")
+                    and not task.get("resume_attempt")
+                    and isinstance(task.get("history"), list)
+                    and any(
+                        isinstance(ev, dict) and ev.get("ev") == "cancel" and ev.get("by") == "monitor"
+                        for ev in task.get("history", [])
+                    )
+                    for task in matching_tasks
+                )
+            else:
+                queue_clear = False
+        except (OSError, ValueError, KeyError, TypeError):
+            queue_clear = False
+    if not (queue_clear or monitor_verified_pre_remote_cancel):
+        raise ValueError(f"refusing to zero-reconcile request {rk}: gpu_tasks.json still has unverified or non-zero GPU tasks")
     if verified_receipt is None:
         # A signed CPU-only local attempt is an explicit no-GPU authority. A manager's
         # broad recovery flag alone cannot convert a GPU-capable unknown cost to zero.
-        store = QUEUE_DIR / "gpu_tasks.json"
-        queue_clear = True
-        monitor_verified_pre_remote_cancel = False
-        if store.is_file():
-            try:
-                tasks = json.loads(store.read_bytes())["tasks"]
-                if isinstance(tasks, list) and all(isinstance(task, dict) for task in tasks):
-                    matching_tasks = [
-                        task for task in tasks
-                        if any(rk in str(task.get(field, "")) for field in ("argv_task", "note"))
-                    ]
-                    queue_clear = not matching_tasks
-                    monitor_verified_pre_remote_cancel = bool(matching_tasks) and all(
-                        task.get("status") == "cancelled"
-                        and task.get("reconcile_needed") is not True
-                        and task.get("confirmed_never_entered_remote") is True
-                        and type(task.get("actual_gpuh")) in (int, float)
-                        and float(task.get("actual_gpuh")) == 0.0
-                        and not task.get("attempt_records")
-                        and not task.get("resume_attempt")
-                        and isinstance(task.get("history"), list)
-                        and any(
-                            isinstance(ev, dict) and ev.get("ev") == "cancel" and ev.get("by") == "monitor"
-                            for ev in task.get("history", [])
-                        )
-                        for task in matching_tasks
-                    )
-                else:
-                    queue_clear = False
-            except (OSError, ValueError, KeyError, TypeError):
-                queue_clear = False
         binding = (job or {}).get("local_handoff")
         original_sender = (job or {}).get("sender")
         origin_ok = (original_sender == "codex-local" and row.get("local_handoff") == binding) if binding else (
@@ -1290,6 +1303,25 @@ HARVEST_INFRA_STATUSES = {"infrastructure", "not_run", "failed", "stop_frozen"}
 def _is_finite_number(val) -> bool:
     import math
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+
+
+def _safe_isolated_workdir(repo_root: Path, raw: str) -> tuple[bool, Path | None, str]:
+    iso = str(raw or "").strip()
+    if not iso:
+        return False, None, "isolated_workdir is empty"
+    p = Path(iso)
+    if p.is_absolute() or p.drive or iso.startswith(("/", "\\")) or ".." in p.parts:
+        return False, None, f"isolated_workdir must be a relative path within repo without traversal: {iso!r}"
+    if iso.strip().lower() in ("main", "origin/main"):
+        return False, None, f"isolated_workdir forbids protected branch name: {iso!r}"
+    repo_res = repo_root.resolve()
+    try:
+        resolved = (repo_res / p).resolve()
+    except OSError as exc:
+        return False, None, f"isolated_workdir unresolvable ({iso!r}): {exc}"
+    if not resolved.is_relative_to(repo_res) or resolved == repo_res:
+        return False, None, f"isolated_workdir escapes repo root: {iso!r}"
+    return True, resolved, ""
 
 
 def _opt_from_argv(argv: list[str], flag: str) -> str:
@@ -1481,14 +1513,13 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             remote_job_id, remote_dur_s = _read_g1_remote_duration(repo_root, tid, rk, sha)
 
         candidates_s = [v for v in (wall_s, remote_dur_s) if v is not None and v > 0]
-        if not candidates_s:
-            recs = t.get("attempt_records") or []
-            rec_walls = [
-                float(r["wall_s"]) for r in recs
-                if isinstance(r, dict) and _is_finite_number(r.get("wall_s")) and float(r["wall_s"]) > 0
-            ]
-            if rec_walls:
-                candidates_s.append(sum(rec_walls))
+        recs = t.get("attempt_records") or []
+        rec_walls = [
+            float(r["wall_s"]) for r in recs
+            if isinstance(r, dict) and _is_finite_number(r.get("wall_s")) and float(r["wall_s"]) > 0
+        ]
+        if rec_walls:
+            candidates_s.append(sum(rec_walls))
         if not candidates_s:
             raise ValueError(
                 f"cannot determine positive finite GPU duration for {tid} (wall_seconds={raw_wall!r}); "
@@ -1553,6 +1584,43 @@ def reconcile_harvest_actual_cost(rk: str, repo_root: Path, *, apply: bool = Fal
             _, _, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata)
             return {"applied": False, "proof": proof}
 
+        def _validate_queue_rows(check_proof: dict) -> dict[str, dict]:
+            by_tid_local = {p["task_id"]: p for p in check_proof["tasks"]}
+            matched: dict[str, dict] = {}
+            for t in qdata.get("tasks") or []:
+                if not isinstance(t, dict):
+                    continue
+                tid = str(t.get("id") or "")
+                if tid not in by_tid_local:
+                    continue
+                p = by_tid_local[tid]
+                if not _task_belongs_strictly_to_request(t, rk):
+                    raise ValueError(f"queue sync identity mismatch for {tid}: does not belong to {rk}")
+                if t.get("status") not in ("done", "failed") or t.get("reconcile_needed") is True:
+                    raise ValueError(f"queue sync status mismatch for {tid}: status={t.get('status')!r}")
+                if t.get("status") == "done" and str(t.get("result_sha256") or "").lower() != str(p["harvest_sha256"]).lower():
+                    raise ValueError(f"queue sync sha256 mismatch for {tid}")
+                prev_cost = t.get("actual_gpuh")
+                if prev_cost is not None and (not _is_finite_number(prev_cost) or abs(float(prev_cost) - float(p["actual_gpuh"])) > 1e-9):
+                    raise ValueError(f"queue sync conflicting actual_gpuh for {tid}: {prev_cost!r} != {p['actual_gpuh']!r}")
+                matched[tid] = t
+            missing = sorted(set(by_tid_local) - set(matched))
+            if missing:
+                raise ValueError(f"queue sync missing reconciled task rows: {missing}")
+            return matched
+
+        # Validate queue rows BEFORE mutating Bridge state so a failing queue sync never leaves split-brain state.
+        st_pre = _state()
+        existing_pre = (st_pre.get("by_request_key") or {}).get(rk)
+        if (isinstance(existing_pre, dict)
+                and existing_pre.get("status") == "done"
+                and isinstance(existing_pre.get("reconciled_harvest"), dict)
+                and existing_pre["reconciled_harvest"].get("request") == rk):
+            _validate_queue_rows(existing_pre["reconciled_harvest"])
+        else:
+            _, _, pre_proof = _verify_harvest_actual_cost_candidate(st_pre, rk, repo_root, qdata)
+            _validate_queue_rows(pre_proof)
+
         # Support idempotent queue-row completion if Bridge already settled this exact harvest proof previously.
         def _apply_bridge(st: dict) -> tuple[dict, bool]:
             existing_row = (st.get("by_request_key") or {}).get(rk)
@@ -1582,33 +1650,14 @@ def reconcile_harvest_actual_cost(rk: str, repo_root: Path, *, apply: bool = Fal
                 job["note"] = f"{tag} | {jnote}".strip(" |")
             return proof, False
 
-        proof, already_settled = _apply_bridge_result = _mutate(_apply_bridge)
+        proof, already_settled = _mutate(_apply_bridge)
 
-        # Re-verify identity, terminal state, SHA-256, and actual_gpuh inside the SAME gpu_queue.lock before writing QUEUE_DIR/gpu_tasks.json.
+        # Re-verify identity, terminal state, SHA-256, and actual_gpuh inside the SAME gpu_tasks.lock before writing QUEUE_DIR/gpu_tasks.json.
         by_tid = {p["task_id"]: p for p in proof["tasks"]}
-        matched_ids: set[str] = set()
-        for t in qdata.get("tasks") or []:
-            if not isinstance(t, dict):
-                continue
-            tid = str(t.get("id") or "")
-            if tid not in by_tid:
-                continue
-            p = by_tid[tid]
-            if not _task_belongs_strictly_to_request(t, rk):
-                raise ValueError(f"queue sync identity mismatch for {tid}: does not belong to {rk}")
-            if t.get("status") not in ("done", "failed") or t.get("reconcile_needed") is True:
-                raise ValueError(f"queue sync status mismatch for {tid}: status={t.get('status')!r}")
-            if t.get("status") == "done" and str(t.get("result_sha256") or "").lower() != str(p["harvest_sha256"]).lower():
-                raise ValueError(f"queue sync sha256 mismatch for {tid}")
-            prev_cost = t.get("actual_gpuh")
-            if prev_cost is not None and (not _is_finite_number(prev_cost) or abs(float(prev_cost) - float(p["actual_gpuh"])) > 1e-9):
-                raise ValueError(f"queue sync conflicting actual_gpuh for {tid}: {prev_cost!r} != {p['actual_gpuh']!r}")
-            t["actual_gpuh"] = p["actual_gpuh"]
+        matched_rows = _validate_queue_rows(proof)
+        for tid, t in matched_rows.items():
+            t["actual_gpuh"] = by_tid[tid]["actual_gpuh"]
             t["harvest_reconciled"] = True
-            matched_ids.add(tid)
-        missing_ids = sorted(set(by_tid) - matched_ids)
-        if missing_ids:
-            raise ValueError(f"queue sync missing reconciled task rows: {missing_ids}")
         _atomic(store_p, qdata)
     return {"applied": True, "idempotent_queue_sync": already_settled, "proof": proof}
 
@@ -2135,8 +2184,10 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
         iso_dir = str(meta.get("isolated_workdir") or meta.get("branch") or "").strip()
         if not iso_dir:
             errors.append("branch_run requires isolated_workdir or branch (e.g. gpt/<topic>-<short>)")
-        if iso_dir and (".." in Path(iso_dir).parts or iso_dir.strip().lower() in ("main", "origin/main")):
-            errors.append(f"branch_run invalid branch/workdir: {iso_dir}")
+        else:
+            ok_iso, _, iso_err = _safe_isolated_workdir(repo_root, iso_dir)
+            if not ok_iso:
+                errors.append(f"branch_run invalid branch/workdir: {iso_err}")
         if allow_gpu and budget <= 0:
             errors.append("branch_run with allow_gpu=true requires budget_gpuh > 0")
         if budget > 0 and meta.get("allow_gpu") is False:
@@ -2151,15 +2202,23 @@ def validate_contract(req_path: Path, parsed: dict, msg: dict, cfg: dict, state:
                 continue
             if rec.get("topic") == topic and rec.get("kind") in ("branch_run", "validate") and rec.get("status") != "rejected":
                 st_rk = rec.get("status")
-                if st_rk == "reconciled_not_run" and rec.get("actual_gpuh") in (None, 0, 0.0):
+                act_v = rec.get("actual_gpuh")
+                if st_rk == "reconciled_not_run" and (act_v is None or (_is_finite_number(act_v) and float(act_v) == 0.0)):
                     used_budget += 0.0
-                elif st_rk == "done" and rec.get("actual_gpuh") is not None:
-                    used_budget += float(rec["actual_gpuh"])
+                elif st_rk == "done" and _is_finite_number(act_v) and float(act_v) >= 0.0:
+                    used_budget += float(act_v)
                 else:
-                    # Running, reconcile_needed, or done-with-unknown-cost conservatively keeps full reservation
+                    # Running, reconcile_needed, or done-with-unknown/invalid-cost conservatively keeps full reservation
                     used_budget += float(rec.get("budget_gpuh") or 0.0)
         if budget > 0 and used_budget + budget > shared_cap + 1e-9:
             errors.append(f"branch_run cumulative topic budget exceeded: used={used_budget:.2f} + req={budget:.2f} > cap={shared_cap:.2f} GPUh")
+
+    if kind != "branch_run":
+        iso_extra = str(meta.get("isolated_workdir") or meta.get("branch") or "").strip()
+        if iso_extra:
+            ok_iso, _, iso_err = _safe_isolated_workdir(repo_root, iso_extra)
+            if not ok_iso:
+                errors.append(f"{kind} invalid isolated_workdir/branch: {iso_err}")
 
     ev_digest = compute_evidence_digest(meta, body, req_path, repo_root)
     # P0-09: duplicate request key with different evidence_digest MUST be rejected
@@ -2988,7 +3047,10 @@ def _execute_job(mid, job, cfg):
             )
         if job.get("local_handoff"):
             contract = {**contract, "local_topic_dir": str(area)}
-            isolated_parent = (Path(cfg["repo"]) / contract["isolated_workdir"]).parent
+            ok_iso, iso_resolved, iso_err = _safe_isolated_workdir(Path(cfg["repo"]), contract.get("isolated_workdir") or "")
+            if not ok_iso or iso_resolved is None:
+                raise ValueError(iso_err)
+            isolated_parent = iso_resolved.parent
             isolated_parent.mkdir(parents=True, exist_ok=True)
 
     if recovery:
@@ -3608,7 +3670,6 @@ def _set_local_readonly_retry(mid, previous, rc, reason, delay_s=10):
                 or job.get("status") != previous["status"] or row.get("status") != previous["status"]
                 or row.get("primary_mail") != mid or row.get("attempt_id") != previous["attempt_id"]
                 or job.get("worker_pid") != previous.get("worker_pid")
-                or job.get("pid") != previous.get("pid")
                 or job.get("recovery_generation") != previous.get("recovery_generation")):
             return False
         retries = int(job.get("local_transient_retries") or 0) + 1
@@ -3675,7 +3736,9 @@ def _finish_local(mid, job, rc, reason=None, *, expected_worker_pid=_UNSET_CAS):
         _release_slot(mid, job, rc, "reconcile_needed", note=f"Original local reply could not be promoted: {exc}",
                       expected_worker_pid=cas_wpid)
         return
-    _release_slot(mid, job, rc, "done", verdict=rep["verdict"], actual_gpuh=rep.get("gpuh"),
+    raw_gpuh = rep.get("gpuh")
+    safe_gpuh = float(raw_gpuh) if _is_finite_number(raw_gpuh) and float(raw_gpuh) >= 0.0 else None
+    _release_slot(mid, job, rc, "done", verdict=rep["verdict"], actual_gpuh=safe_gpuh,
                   reply_sha256=sha, expected_worker_pid=cas_wpid)
 
 

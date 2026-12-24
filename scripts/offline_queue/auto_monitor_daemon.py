@@ -142,6 +142,13 @@ def _parse_alert_keys(line: str) -> list[tuple[str, str, str]]:
         target = parts[1] if len(parts) > 1 else "unknown"
         return [(cat, target, _sev_of(s))]
 
+    if cat == "GPUQ_TASK_STALLED_CPU_WAIT":
+        parts = s.split()
+        tid = parts[1] if len(parts) > 1 else "unknown"
+        node_tok = next((p for p in parts[2:] if p.startswith("@")), "")
+        stable_tgt = f"{tid}{node_tok}" if node_tok else tid
+        return [(cat, stable_tgt, _sev_of(s))]
+
     cleaned = re.sub(r"\b(?:n|count|oldest|age|msgs)=\S+", "", s)
     cleaned = re.sub(r"\b\d+(?:\.\d+)?[smhkM]\b", "<V>", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()

@@ -97,7 +97,7 @@ def _probe_l40s_counts() -> tuple[int, int] | None:
 
 def _select_auto_node() -> str:
     """Pick a node for --node auto (钱磊, 2026-12-16): keep l40s-1 fed first, then an idle office-browser Colab,
-    then boden-4090d (< 3 in flight), then platform Colab.
+    then boden-4090d (< BODEN_MAX_CONCURRENT in flight), then platform Colab.
 
     l40s-1 is chosen while its queue has nothing pending, so it never runs dry. That is a routing target, not a lock:
     dispatches that read the queue before either one is added can both land there. Other office SSH GPUs (lab 4090s)
@@ -757,20 +757,27 @@ def _upload_ssh_assets(ssh: list[str], node: str, rdir: str, uploads: list[Path]
             hf_eligible = [s for s in missing_large if _is_safe_for_public_hf(s)] if _hf_transfer_enabled() else []
             direct_large = [s for s in missing_large if s not in hf_eligible]
             if hf_eligible:
-                items = _ensure_hf_large_blobs(hf_eligible, expected_hashes)
-                py_fetch = _build_remote_hf_fetch_script(
-                    HF_TRANSFER_REPO, items, SSH_BLOB_CACHE_DIR, rdir, prefer_mirror=True
-                )
-                total_bytes = sum(s.stat().st_size for s in hf_eligible)
-                pull_timeout = max(300, min(1800, int(total_bytes / (250 * 1024)) + 240))
-                r_pull = subprocess.run(
-                    [*ssh, f"python3 -u -c {shlex.quote(py_fetch)}"],
-                    creationflags=no_win, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                    timeout=pull_timeout,
-                )
-                if r_pull.returncode != 0 or "HF_PULL_OK" not in (r_pull.stdout or ""):
-                    err_detail = (r_pull.stderr or r_pull.stdout or f"rc={r_pull.returncode}").strip()[-260:]
-                    raise RuntimeError(f"pre-launch HF pull failed on {node}: {err_detail}")
+                try:
+                    items = _ensure_hf_large_blobs(hf_eligible, expected_hashes)
+                    py_fetch = _build_remote_hf_fetch_script(
+                        HF_TRANSFER_REPO, items, SSH_BLOB_CACHE_DIR, rdir, prefer_mirror=True
+                    )
+                    total_bytes = sum(s.stat().st_size for s in hf_eligible)
+                    pull_timeout = max(300, min(1800, int(total_bytes / (250 * 1024)) + 240))
+                    r_pull = subprocess.run(
+                        [*ssh, f"python3 -u -c {shlex.quote(py_fetch)}"],
+                        creationflags=no_win, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        timeout=pull_timeout,
+                    )
+                    if r_pull.returncode != 0 or "HF_PULL_OK" not in (r_pull.stdout or ""):
+                        err_detail = (r_pull.stderr or r_pull.stdout or f"rc={r_pull.returncode}").strip()[-260:]
+                        raise RuntimeError(f"pre-launch HF pull failed on {node}: {err_detail}")
+                except Exception as exc:
+                    print(
+                        f"HF_TRANSFER_FALLBACK node={node} files={len(hf_eligible)} reason={str(exc)[:220]} -> falling back to direct scp",
+                        file=sys.stderr,
+                    )
+                    direct_large = [*hf_eligible, *direct_large]
             if direct_large:
                 for src in direct_large:
                     sha = expected_hashes[src.name]
@@ -868,13 +875,20 @@ def _launch(args, state, pending, uploads, command):
         large_cb = [s for s in uploads if s.stat().st_size >= SSH_LARGE_FILE_BYTES and _is_safe_for_public_hf(s)] if _hf_transfer_enabled() else []
         small_cb = [s for s in uploads if s not in large_cb]
         if large_cb:
-            items = _ensure_hf_large_blobs(large_cb, expected_hashes)
-            py_fetch = _build_remote_hf_fetch_script(
-                HF_TRANSFER_REPO, items, SSH_BLOB_CACHE_DIR, rdir, prefer_mirror=False
-            )
-            out_cb = sync.run_cell0(py_fetch, timeout_s=600)
-            if "HF_PULL_OK" not in (out_cb or ""):
-                raise RuntimeError(f"colab HF large-file pull failed: {(out_cb or '')[-200:]}")
+            try:
+                items = _ensure_hf_large_blobs(large_cb, expected_hashes)
+                py_fetch = _build_remote_hf_fetch_script(
+                    HF_TRANSFER_REPO, items, SSH_BLOB_CACHE_DIR, rdir, prefer_mirror=False
+                )
+                out_cb = sync.run_cell0(py_fetch, timeout_s=600)
+                if "HF_PULL_OK" not in (out_cb or ""):
+                    raise RuntimeError(f"colab HF large-file pull failed: {(out_cb or '')[-200:]}")
+            except Exception as exc:
+                print(
+                    f"HF_TRANSFER_FALLBACK node=colab files={len(large_cb)} reason={str(exc)[:220]} -> falling back to direct upload",
+                    file=sys.stderr,
+                )
+                small_cb = [*large_cb, *small_cb]
         for src in small_cb:
             ok_up = False
             for attempt_idx in range(1, 3):
@@ -890,13 +904,20 @@ def _launch(args, state, pending, uploads, command):
         large_l40 = [s for s in uploads if s.stat().st_size >= SSH_LARGE_FILE_BYTES and _is_safe_for_public_hf(s)] if _hf_transfer_enabled() else []
         small_l40 = [s for s in uploads if s not in large_l40]
         if large_l40:
-            items = _ensure_hf_large_blobs(large_l40, expected_hashes)
-            py_fetch = _build_remote_hf_fetch_script(
-                HF_TRANSFER_REPO, items, L40S_BLOB_CACHE_DIR, rdir, prefer_mirror=True
-            )
-            out_l40 = queue.run_remote(f"python3 -u -c {shlex.quote(py_fetch)}", timeout=900)
-            if "HF_PULL_OK" not in (out_l40 or ""):
-                raise RuntimeError(f"l40s HF large-file pull failed: {(out_l40 or '')[-200:]}")
+            try:
+                items = _ensure_hf_large_blobs(large_l40, expected_hashes)
+                py_fetch = _build_remote_hf_fetch_script(
+                    HF_TRANSFER_REPO, items, L40S_BLOB_CACHE_DIR, rdir, prefer_mirror=True
+                )
+                out_l40 = queue.run_remote(f"python3 -u -c {shlex.quote(py_fetch)}", timeout=900)
+                if "HF_PULL_OK" not in (out_l40 or ""):
+                    raise RuntimeError(f"l40s HF large-file pull failed: {(out_l40 or '')[-200:]}")
+            except Exception as exc:
+                print(
+                    f"HF_TRANSFER_FALLBACK node=l40s-1 files={len(large_l40)} reason={str(exc)[:220]} -> falling back to direct upload",
+                    file=sys.stderr,
+                )
+                small_l40 = [*large_l40, *small_l40]
         for src in small_l40:
             last_exc = None
             for attempt_idx in range(1, 3):
@@ -1299,7 +1320,10 @@ def _run_g1_remote(args, node: str, exp_dir: Path, script_path: Path, uploads: l
         sv = int(state.get("request_schema_version") or 1)
         is_legacy = sv < 3
         req_ok = (state["request"] == request) or (is_legacy and bool(args.resume_attempt) and state["request"] in legacy_requests)
-        if not req_ok or (state["task"], state["node"], state["rdir"]) != (args.task, node, rdir):
+        same_target = (state["task"], state["node"], state["rdir"]) == (args.task, node, rdir)
+        if not req_ok or not same_target:
+            if same_target and inputs_changed():
+                return 2
             print(f"destination reserved by another request: {pending}", file=sys.stderr)
             return 2
         if is_legacy:
@@ -1419,7 +1443,8 @@ def main() -> int:
     ap.add_argument("--interval", type=int, default=45)
     ap.add_argument("--max-wait", type=int, default=14400)
     ap.add_argument("--remote-timeout", type=int, default=0,
-                    help="Explicit remote hard wall-clock timeout in seconds (0 = unlimited; never reuses local --max-wait)")
+                    help="Explicit remote hard wall-clock timeout in seconds (0 = unlimited on SSH/L40S/Colab; "
+                         "on G1 remote nodes boden-4090d/colab-g1 defaults to 24h=1440m with 12h floor; never reuses local --max-wait)")
     ap.add_argument("--remote-cpu-limit", type=int, default=0,
                     help="Explicit remote hard process-group CPU seconds cap (0 = unlimited)")
     ap.add_argument("--extra-upload", action="append", default=[], help="Additional local files to upload into remote-dir")

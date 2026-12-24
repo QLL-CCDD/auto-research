@@ -588,6 +588,13 @@ def cmd_submit(a) -> int:
     if _opt(argv, "--node") is not None:
         print("GPUQ_BAD_ARGS: put the node in submit --node, not in the run_remote_experiment args", file=sys.stderr)
         return 2
+    if a.node == "l40s-1" and not (a.same_node_as or "").strip() and not (a.override or "").strip():
+        print(
+            "GPUQ_L40S_AUTO_ROUTED: 未声明 --same-node-as（且无 --override），已自动转为 --node auto"
+            "（l40s-1 空闲时仍首选，正忙时自动分流至其他空卡，避免硬塞干等）。",
+            file=sys.stderr,
+        )
+        a.node = "auto"
     if _opt(argv, "--gpu") not in (None, "0") and a.node == "auto":
         print("GPUQ_BAD_ARGS: --gpu other than 0 needs an explicit submit --node", file=sys.stderr)
         return 2
@@ -600,13 +607,6 @@ def cmd_submit(a) -> int:
     if a.node != "auto" and (a.node in BANNED):
         print(f"GPUQ_BANNED_NODE {a.node}", file=sys.stderr)
         return 2
-    if a.node == "l40s-1" and not (a.same_node_as or "").strip() and not (a.override or "").strip():
-        print(
-            "GPUQ_L40S_AUTO_ROUTED: 未声明 --same-node-as（且无 --override），已自动转为 --node auto"
-            "（l40s-1 空闲时仍首选，正忙时自动分流至其他空卡，避免硬塞干等）。",
-            file=sys.stderr,
-        )
-        a.node = "auto"
     vram = int(_opt(argv, "--vram-mib") or a.vram_mib)
     if _opt(argv, "--vram-mib") is None:
         argv += ["--vram-mib", str(vram)]
@@ -872,7 +872,7 @@ def cmd_list(a) -> int:
     if a.json:
         print(json.dumps(rows, ensure_ascii=False, indent=1))
         return 0
-    for ln in status_lines(d)[0]:
+    for ln in status_lines(d, check_stall=False)[0]:
         print(ln)
     for t in rows:
         print(_line(t, now))
@@ -1655,12 +1655,7 @@ class _Pool:
             return want if self.check_candidate(want, t, explicit=(want == "l40s-1")) else None
         pref = t["node_pref"]
         if pref != "auto":
-            # 未声明 same_node_as 且无 override 的 l40s-1 任务：空闲时优先用 l40s-1，正忙时降级走 auto 分流（不硬塞干等）
-            if pref == "l40s-1" and not t.get("override"):
-                if self.check_candidate("l40s-1", t, explicit=False):
-                    return "l40s-1"
-            else:
-                return pref if self.check_candidate(pref, t, explicit=True) else None
+            return pref if self.check_candidate(pref, t, explicit=True) else None
         for node in self.cfg["order"]:
             if node == "remote":
                 r = self.remote(t)
@@ -1839,20 +1834,37 @@ STALL_SAMPLES_FILE = "gpu_stall_samples.json"
 
 def _check_stalled_cpu_wait(run: list[dict], now: float, cfg: dict) -> list[str]:
     """Emit non-blocking GPUQ_TASK_STALLED_CPU_WAIT warnings via local :8765 telemetry (never auto-kills)."""
+    import math
+
+    def _finite_float(val, default=None):
+        if isinstance(val, bool) or val is None:
+            return default
+        try:
+            f = float(val)
+        except (TypeError, ValueError):
+            return default
+        return f if math.isfinite(f) else default
+
     samples_path = QUEUE_DIR / STALL_SAMPLES_FILE
-    prev_raw = _read_json(samples_path, {})
-    prev = prev_raw if isinstance(prev_raw, dict) else {}
-    min_run_s = float(cfg.get("stall_cpu_wait_min_run_s", 600))
-    confirm_gap_s = float(cfg.get("stall_cpu_wait_confirm_s", 300))
-    max_util = float(cfg.get("stall_cpu_wait_max_util_pct", 2.0))
-    vram_growth_mib = float(cfg.get("stall_cpu_wait_vram_growth_mib", 128.0))
+    prev: dict = {}
+    if samples_path.is_file():
+        try:
+            prev_raw = json.loads(samples_path.read_text(encoding="utf-8-sig"))
+            if isinstance(prev_raw, dict):
+                prev = prev_raw
+        except (OSError, ValueError, TypeError):
+            prev = {}
+    min_run_s = _finite_float(cfg.get("stall_cpu_wait_min_run_s", 600), 600.0)
+    confirm_gap_s = _finite_float(cfg.get("stall_cpu_wait_confirm_s", 300), 300.0)
+    max_util = _finite_float(cfg.get("stall_cpu_wait_max_util_pct", 2.0), 2.0)
+    vram_growth_mib = _finite_float(cfg.get("stall_cpu_wait_vram_growth_mib", 128.0), 128.0)
 
     gpu_candidates = [
         t for t in run
         if (t.get("vram_mib") or 0) > 0
         and t.get("node") not in (None, "", "l40s-1", "colab", "colab-g1", "boden-4090d")
         and _opt(t.get("argv") or [], "--l40s-resource") != "cpu"
-        and t.get("started_at")
+        and _finite_float(t.get("started_at")) is not None
     ]
     if not gpu_candidates:
         if prev:
@@ -1871,7 +1883,10 @@ def _check_stalled_cpu_wait(run: list[dict], now: float, cfg: dict) -> list[str]
     for t in gpu_candidates:
         tid = str(t.get("id") or "")
         node = str(t.get("node") or "")
-        run_s = now - float(t["started_at"])
+        started_at = _finite_float(t.get("started_at"))
+        if started_at is None:
+            continue
+        run_s = now - started_at
         if run_s < min_run_s:
             continue
         node_info = gm.get(node)
@@ -1885,22 +1900,26 @@ def _check_stalled_cpu_wait(run: list[dict], now: float, cfg: dict) -> list[str]
         g = gpus_map.get(req_gpu) if isinstance(gpus_map, dict) else (node_info if req_gpu == 0 else None)
         if not isinstance(g, dict) or not g.get("telemetry_ok", False):
             continue
-        util = float(g.get("util", 100.0))
-        used = float(g.get("used", 0.0))
-        if util > max_util:
+        util = _finite_float(g.get("util"))
+        used = _finite_float(g.get("used"))
+        if util is None or used is None or util > max_util:
             continue
         old = prev.get(tid) if isinstance(prev.get(tid), dict) else None
-        if old is None or used > float(old.get("used_mib", 0.0)) + vram_growth_mib:
-            # First observation or VRAM still ramping up (e.g. model loading): record baseline without alerting.
+        old_used = _finite_float(old.get("used_mib")) if old is not None else None
+        old_first = _finite_float(old.get("first_at")) if old is not None else None
+        if old is None or old_used is None or old_first is None or used > old_used + vram_growth_mib:
+            # First observation, corrupt sample, or VRAM still ramping up: record baseline without alerting.
             next_samples[tid] = {"first_at": now, "last_at": now, "used_mib": used, "util": util, "hits": 1}
             continue
-        first_at = float(old.get("first_at", now))
-        hits = int(old.get("hits", 1)) + 1
-        next_samples[tid] = {"first_at": first_at, "last_at": now, "used_mib": used, "util": util, "hits": hits}
-        if now - first_at >= confirm_gap_s:
+        try:
+            hits = max(1, int(old.get("hits", 1))) + 1
+        except (TypeError, ValueError):
+            hits = 2
+        next_samples[tid] = {"first_at": old_first, "last_at": now, "used_mib": used, "util": util, "hits": hits}
+        if now - old_first >= confirm_gap_s:
             alerts.append(
                 f"GPUQ_TASK_STALLED_CPU_WAIT {tid} {t.get('lane')}/{t.get('topic')} @{node}:gpu{req_gpu} "
-                f"run={run_s / 60:.0f}m util={util:.0f}% used={used:.0f}MiB idle_span={(now - first_at) / 60:.0f}m "
+                f"run={run_s / 60:.0f}m util={util:.0f}% used={used:.0f}MiB idle_span={(now - old_first) / 60:.0f}m "
                 "(请查日志确认是否CPU预处理空转，勿盲杀)"
             )
     if next_samples != prev:
@@ -1911,7 +1930,7 @@ def _check_stalled_cpu_wait(run: list[dict], now: float, cfg: dict) -> list[str]
     return alerts
 
 
-def status_lines(d: dict | None = None) -> tuple[list[str], list[str]]:
+def status_lines(d: dict | None = None, *, check_stall: bool = True) -> tuple[list[str], list[str]]:
     """Lines and alerts for wait_job_done --full-patrol section [8]."""
     d = d or load()
     cfg = config()
@@ -1936,7 +1955,8 @@ def status_lines(d: dict | None = None) -> tuple[list[str], list[str]]:
             alerts.append(f"GPUQ_TASK_OVERDUE {t['id']} {t['lane']}/{t['topic']} @{t['node']} {(now - t['started_at']) / 3600:.1f}h")
     # Non-blocking GPU 0%-util idle detection (reuses local :8765 telemetry; NEVER auto-cancels).
     # Requires >=10m runtime AND two consecutive patrol observations (>=5m apart) with util<=2% and no VRAM growth.
-    alerts.extend(_check_stalled_cpu_wait(run, now, cfg))
+    if check_stall:
+        alerts.extend(_check_stalled_cpu_wait(run, now, cfg))
     for t in pend:
         if now - t["created_at"] > 6 * 3600:
             alerts.append(f"GPUQ_TASK_STARVING {t['id']} {t['lane']}/{t['topic']} pref={t['node_pref']} "
