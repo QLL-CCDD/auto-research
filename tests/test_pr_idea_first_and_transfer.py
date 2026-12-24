@@ -709,6 +709,38 @@ class TestIdeaFirstWatermarksAndTransfer(unittest.TestCase):
                 with mock.patch.object(gq, "_gpu_overview", return_value={"4090-D": {"ok": True, "gpus": {0: {"telemetry_ok": True, "util": 65.0, "used": 5000.0}}}}):
                     self.assertEqual(gq._check_stalled_cpu_wait(run, 2500.0, cfg), [])
 
+class TestColabG1BodenFallback(unittest.TestCase):
+    def _dry(self, state, remote_env=""):
+        import contextlib, io
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            exp = root / "experiments" / "nv_demo"
+            exp.mkdir(parents=True)
+            script = exp / "entry.py"
+            script.write_text("print('hi')\n", encoding="utf-8")
+            local = exp / "results" / "out.json"
+            args = argparse.Namespace(remote_env=remote_env, remote_timeout=600, remote_cpu_limit=600,
+                                      dry_run=True, stage="probe", task="t_bf", require_key=[])
+            buf = io.StringIO()
+            with mock.patch.object(rre, "REPO_ROOT", root), contextlib.redirect_stdout(buf):
+                rc = rre._run_g1_remote(args, "colab-g1", exp, script, [script], [], ["{out}"], "out.json",
+                                        local, local.with_name("out.json.pending"), state, "a" * 32, "req")
+            self.assertEqual(rc, 0)
+            return json.loads(buf.getvalue().strip().splitlines()[-1])
+
+    def test_colab_g1_lists_boden_fallback_with_sim311(self):
+        out = self._dry(None)
+        self.assertEqual(out["gpu"], "L4")
+        self.assertEqual(out["gpu_fallback"], ["G4", "T4", "boden-4090d"])
+        self.assertEqual(out["env"], "sim311")
+        # an explicit env still wins
+        self.assertEqual(self._dry(None, remote_env="custom")["env"], "custom")
+
+    def test_colab_g1_reservation_before_change_keeps_recorded_env(self):
+        # in-flight jobs reserved with env="" must still resume (inputs_changed compares env)
+        self.assertEqual(self._dry({"env": ""})["env"], "")
+        self.assertEqual(rre.G1_REMOTE_NODES["colab-l4"], ("L4", ["G4", "T4"]))
+
 
 if __name__ == "__main__":
     unittest.main()
