@@ -1,0 +1,82 @@
+{
+  "idea_id": "AR106-03",
+  "title": "VCL-LTL: Value-Coupled Lookahead Potential Shaping for Zero-Shot Multi-Stage LTL Manipulation RL",
+  "stage": "probe",
+  "verdict": "HARD_STOP",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "precision": "torch.float32 (allow_tf32=False)",
+  "gpu_hardware": "NVIDIA GeForce RTX 4090 D (beijin-4090D-8-node-01)",
+  "probe_seeds": [
+    101,
+    102,
+    103
+  ],
+  "holdout_seeds_reserved": [
+    201,
+    202,
+    203,
+    204,
+    205
+  ],
+  "headlines": [
+    {
+      "name": "OGBench_scene_ZS_SR_Ours_vs_StrongestStage0a_Veto0d",
+      "benchmark": "OGBench scene-play-v0 (native 40D UR5e+Robotiq, unseen depth-3 LTL)",
+      "json_path": "experiments/remote_20261225_AR106_03_vcl_ltl/results/stage0_ogbench_scene_merged.json",
+      "json_keys": {
+        "baseline": "eval.arms.Veto0d_AutomatonVI_Plato.sr_pct",
+        "method": "eval.arms.Ours_VCL_LTL.sr_pct"
+      },
+      "baseline_sr": 22.7778,
+      "method_sr": 18.8889,
+      "n": 180,
+      "unique_init_states": 180
+    },
+    {
+      "name": "OGBench_scene_ZS_SR_Ours_vs_Baseline_PlatoLTL",
+      "benchmark": "OGBench scene-play-v0 (native 40D UR5e+Robotiq, unseen depth-3 LTL)",
+      "json_path": "experiments/remote_20261225_AR106_03_vcl_ltl/results/stage0_ogbench_scene_merged.json",
+      "json_keys": {
+        "baseline": "eval.arms.Baseline_PlatoLTL.sr_pct",
+        "method": "eval.arms.Ours_VCL_LTL.sr_pct"
+      },
+      "baseline_sr": 11.1111,
+      "method_sr": 18.8889,
+      "n": 180,
+      "unique_init_states": 180,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Baseline_PlatoLTL is 11.1% (<20% threshold) on unseen depth-3 zero-shot closed-t0 OGBench scene-play-v0 due to its -0.1341 stage-crossing cliff and 23.9% dead-end rate; Ours_VCL_LTL reaches 18.9% (+7.8 pp) with identical network/hyperparams/seeds, NOT an explosive mirage, and still FAILS Stage-0b HARD-STOP because Veto0d_AutomatonVI_Plato reaches 22.8% (+3.9 pp above Ours_VCL_LTL)."
+    },
+    {
+      "name": "OGBench_scene_ZS_SR_Ours_vs_FairControl_Veto0i",
+      "benchmark": "OGBench scene-play-v0 (native 40D UR5e+Robotiq, unseen depth-3 LTL)",
+      "json_path": "experiments/remote_20261225_AR106_03_vcl_ltl/results/stage0_ogbench_scene_merged.json",
+      "json_keys": {
+        "baseline": "eval.arms.Veto0i_FairStageOffset.sr_pct",
+        "method": "eval.arms.Ours_VCL_LTL.sr_pct"
+      },
+      "baseline_sr": 6.6667,
+      "method_sr": 18.8889,
+      "n": 180,
+      "unique_init_states": 180,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Single-variable control Veto0i_FairStageOffset (V_gate===1) gets 6.7% due to 1/N stage-gradient dilution and 42.2% dead-end rate; Ours_VCL_LTL reaches 18.9% (+12.2 pp over Veto0i) on identical architecture/seeds, but overall Stage-0b verdict is HARD_STOP because Veto0d_AutomatonVI_Plato reaches 22.8% and dead-end rate remains 42.2%."
+    },
+    {
+      "name": "Part0_6D_DiagMDP_DeadEnd_Ours_vs_Veto0i",
+      "benchmark": "6D Coupled Manipulation-Kinematics Diagnostic MDP (N=2)",
+      "json_path": "experiments/remote_20261225_AR106_03_vcl_ltl/results/stage0a_part0_diag_mdp_v3.json",
+      "json_keys": {
+        "baseline": "empirical_n2.Veto0i_FairStageOffset.dead_rate_pct",
+        "method": "empirical_n2.Ours_VCL_LTL.dead_rate_pct"
+      },
+      "baseline_sr": 100.0,
+      "method_sr": 32.6667,
+      "n": 150,
+      "unique_init_states": 150,
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "Metric is dead-end entry rate (lower is better; 100.0% dead-end on Veto0i vs 32.7% on Ours_VCL_LTL); paired with unsaturated native OGBench scene-play-v0 zero-shot depth-3 manipulation benchmark above."
+    }
+  ]
+}
