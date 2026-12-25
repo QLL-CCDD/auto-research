@@ -686,16 +686,33 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     return False
                 if res_slot.get("status") != "started" or cur_slot.get("status") != "not_run":
                     return False
-                if any(cur_slot.get(f) != res_slot.get(f) for f in ("request", "attempt", "contract", "workdir")):
-                    return False
-                rk_id = cur_slot.get("request")
+                rk_id = res_slot.get("request")
                 s_rec = (state.get("requests") or {}).get(rk_id) if rk_id else None
-                settled_rh = cur_slot.get("harvest_reconciled") is True and bool((s_rec or {}).get("harvest_reconcile"))
-                settled_zse = (
-                    cur_slot.get("zero_side_effect_reconciled") is True
-                    and bool((s_rec or {}).get("interrupted_reconcile"))
-                )
-                if not (settled_rh or settled_zse):
+                if not isinstance(s_rec, dict) or s_rec.get("local_handoff") != old_handoff_sha:
+                    return False
+                hr_meta = s_rec.get("harvest_reconcile")
+                if cur_slot.get("harvest_reconciled") is True and isinstance(hr_meta, dict):
+                    hstat = hr_meta.get("harvest_status")
+                    tids = hr_meta.get("task_ids") or []
+                    settled_outcome = hstat if hstat in {"completed", "not_run", "infrastructure"} else "infrastructure"
+                    expected = dict(res_slot)
+                    expected.update(
+                        status="not_run",
+                        outcome=settled_outcome,
+                        cost={"gpu_hours": hr_meta.get("actual_gpuh"), "cpu_seconds": hr_meta.get("cpu_seconds")},
+                        reason=f"Host harvest-reconciled actual-cost settlement ({hstat}, tasks={','.join(tids)})",
+                        harvest_reconciled=True,
+                        reconciled_harvest=cur_slot.get("reconciled_harvest"),
+                    )
+                    if hr_meta.get("budget_overrun"):
+                        expected["budget_overrun"] = True
+                    rh_obj = cur_slot.get("reconciled_harvest")
+                    if (not isinstance(rh_obj, dict)
+                            or rh_obj.get("request") != rk_id
+                            or rh_obj.get("harvest_sha256") != hr_meta.get("harvest_sha256")
+                            or cur_slot != expected):
+                        return False
+                else:
                     return False
             return True
 
@@ -776,22 +793,22 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 if slot.get("request") and slot.get("status") in {"requested", "started"}:
                     pending_pairs.append((slot["request"], slot.get("attempt") if slot.get("status") == "started" else None))
                 elif (slot.get("request") and slot.get("status") == "not_run"
-                      and (slot.get("harvest_reconciled") is True or slot.get("zero_side_effect_reconciled") is True)):
+                      and slot.get("harvest_reconciled") is True
+                      and not slot.get("budget_overrun")):
                     s_rk = slot["request"]
                     s_rec = state["requests"].get(s_rk) or {}
+                    hr_meta = s_rec.get("harvest_reconcile")
                     if (s_rec.get("local_handoff") == old_handoff_sha
-                            and (s_rec.get("harvest_reconcile") or s_rec.get("interrupted_reconcile"))
-                            and s_rk in result_reason):
+                            and isinstance(hr_meta, dict)
+                            and not hr_meta.get("budget_overrun")
+                            and text(slot.get("attempt"))
+                            and result_reason.startswith(f"{s_rk}:")):
                         settled_in_place_pairs.append((s_rk, slot.get("attempt")))
         has_eng_rk = any(_is_bound_eng_rk(rk, expected_attempt=att) for rk, att in pending_pairs)
         has_settled_in_place_eng = (
             review_kind == REVIEW_KIND_ENGINEERING
             and bool(settled_in_place_pairs)
-            and any(
-                (state["requests"].get(rk) or {}).get("interrupted_reconcile")
-                or _is_bound_eng_rk(rk, expected_attempt=att)
-                for rk, att in settled_in_place_pairs
-            )
+            and any(_is_bound_eng_rk(rk, expected_attempt=att) for rk, att in settled_in_place_pairs)
         )
         if not has_eng_rk and not has_settled_in_place_eng:
             raise ValueError("ops-recover requires an active generation-bound reconcile_needed or harvest-reconciled engineering request")
@@ -818,20 +835,43 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         )
 
         # Case B: a batch holding completed scientific item(s) had another slot interrupted & settled in-place via
-        # `G reconcile --harvest-reconciled` (or zero-side-effect interrupted reconcile). Preserve the batch intact,
-        # clear the engineering review result, and resume remaining ready items (or advance directly to acceptance).
+        # `G reconcile --harvest-reconciled` without budget overrun. Preserve the batch intact (max 1 in-place recovery
+        # per batch event, still bounded by MAX_CONSECUTIVE_ENG_RETRIES), clear the engineering review result, and
+        # resume remaining ready items (or advance directly to acceptance).
         in_place_batch_recovery = (
             not accept_only_recovery
             and prior_plan_id is None
             and prior_accept_id is None
             and batch is not None
             and has_settled_in_place_eng
+            and not any(slot.get("budget_overrun") for slot in (batch.get("items") or {}).values())
             and not any(slot.get("status") in {"requested", "started"} for slot in (batch.get("items") or {}).values())
             and any(
                 slot.get("status") == "reported" and slot.get("outcome") == "completed"
                 for slot in (batch.get("items") or {}).values()
             )
         )
+        if in_place_batch_recovery:
+            if stopped(area, topic):
+                raise ValueError("cannot run in-place ops-recover on a stopped/held topic; adjudicate manually")
+            prior_in_place = sum(
+                1 for r in (state.get("local_reopens") or [])
+                if isinstance(r, dict)
+                and isinstance(r.get("ops_recovery"), dict)
+                and r["ops_recovery"].get("mode") == "in_place_batch"
+                and r["ops_recovery"].get("batch_event") == batch.get("event")
+            )
+            if prior_in_place >= 1:
+                raise ValueError(
+                    f"in-place batch ops-recover already used once for batch {batch.get('event')}; "
+                    "escalate to scientific review"
+                )
+            streak_batches, _ = _trailing_engineering_streak(state)
+            if (streak_batches + 1) >= MAX_CONSECUTIVE_ENG_RETRIES:
+                raise ValueError(
+                    f"ops-recover in-place batch exceeds consecutive engineering circuit-breaker "
+                    f"(batches={streak_batches + 1}/{MAX_CONSECUTIVE_ENG_RETRIES}); escalate to scientific review"
+                )
         preserve_batch = accept_only_recovery or in_place_batch_recovery
 
         zse_verified = bool(zero_side_effect_verified)
@@ -934,6 +974,8 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             "result_finished_at": result_obj["finished_at"],
             "zero_side_effect_verified": zse_verified,
         }
+        if in_place_batch_recovery:
+            ops_audit_det["batch_event"] = batch.get("event")
         ops_audit_log = dict(ops_audit_det, at=timestamp())
 
         if prior_plan_id and prior_plan_id in next_state["requests"]:

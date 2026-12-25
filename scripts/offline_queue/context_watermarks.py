@@ -611,7 +611,7 @@ def _archive_conversation(cid: str, env: dict[str, str] | None = None) -> bool:
         {"conversationId": cid_clean, "annotations": {"archived": True}},
         ensure_ascii=False,
     ).encode("utf-8")
-    conn = http.client.HTTPConnection(host, int(parsed[2]), timeout=15)
+    conn = http.client.HTTPConnection(host, int(parsed[2]), timeout=5)
     try:
         conn.request(
             "POST",
@@ -772,6 +772,8 @@ def rotate_conversation(
         time.sleep(2.0)
         ready_ok, ready_via = _is_successor_ready(canon, target, new_cid, q, from_cid=from_cid)
 
+    already_archived = False
+    should_archive = False
     with _file_lock(q):
         st = _load_rotation_state(q)
         rec = st["rotations"].get(key) or {}
@@ -780,37 +782,59 @@ def rotate_conversation(
             rec["ready_via"] = ready_via
             rec["completed_at"] = _iso_now()
             rec["updated_at"] = _iso_now()
-            archived_old = False
-            if from_cid and from_cid.lower() != new_cid.lower():
-                archived_old = _archive_conversation(from_cid, env=env)
-                rec["from_archived"] = archived_old
+            already_archived = bool(rec.get("from_archived"))
+            should_archive = bool(from_cid and from_cid.lower() != new_cid.lower() and not already_archived)
+            st["rotations"][key] = rec
+            _atomic_json(q / ROTATION_STATE_FILE, st)
+        else:
+            rec["updated_at"] = _iso_now()
             st["rotations"][key] = rec
             _atomic_json(q / ROTATION_STATE_FILE, st)
             return {
-                "status": "READY",
+                "status": "PENDING_RECOVERY",
                 "reused": reused,
                 "key": key,
                 "role": canon,
                 "target": target,
                 "from_cid": from_cid,
                 "new_cid": new_cid,
-                "ready_via": ready_via,
-                "from_archived": archived_old,
                 "elapsed_s": round(_now() - t0, 1),
             }
-        rec["updated_at"] = _iso_now()
-        st["rotations"][key] = rec
-        _atomic_json(q / ROTATION_STATE_FILE, st)
-        return {
-            "status": "PENDING_RECOVERY",
-            "reused": reused,
-            "key": key,
-            "role": canon,
-            "target": target,
-            "from_cid": from_cid,
-            "new_cid": new_cid,
-            "elapsed_s": round(_now() - t0, 1),
-        }
+
+    archived_old = already_archived
+    if should_archive:
+        archived_now = _archive_conversation(from_cid, env=env)
+        if archived_now:
+            with _file_lock(q):
+                st = _load_rotation_state(q)
+                rec = st["rotations"].get(key)
+                if isinstance(rec, dict):
+                    rec["from_archived"] = True
+                    rec["updated_at"] = _iso_now()
+                    _atomic_json(q / ROTATION_STATE_FILE, st)
+            archived_old = True
+        else:
+            with _file_lock(q):
+                st = _load_rotation_state(q)
+                rec = st["rotations"].get(key)
+                if isinstance(rec, dict):
+                    archived_old = bool(rec.get("from_archived"))
+                    if "from_archived" not in rec:
+                        rec["from_archived"] = False
+                        rec["updated_at"] = _iso_now()
+                        _atomic_json(q / ROTATION_STATE_FILE, st)
+    return {
+        "status": "READY",
+        "reused": reused,
+        "key": key,
+        "role": canon,
+        "target": target,
+        "from_cid": from_cid,
+        "new_cid": new_cid,
+        "ready_via": ready_via,
+        "from_archived": archived_old,
+        "elapsed_s": round(_now() - t0, 1),
+    }
 
 
 def ack_ready(
@@ -827,6 +851,8 @@ def ack_ready(
     marker = _ready_marker_path(q, new_cid)
     key = f"{target}:{from_cid}"
     should_archive = bool(from_cid and new_cid and from_cid.lower() != new_cid.lower())
+    matched_rec = False
+    already_archived = False
     with _file_lock(q):
         st = _load_rotation_state(q)
         rec = st["rotations"].get(key)
@@ -844,7 +870,7 @@ def ack_ready(
                 f"ROTATE_ACK_MISMATCH: refused unverified ack-ready for role={canon} target={target} "
                 f"from={from_cid[:8]} new={new_cid[:8]}"
             )
-        already_archived = bool(isinstance(rec, dict) and rec.get("from_archived"))
+        already_archived = bool(matched_rec and isinstance(rec, dict) and rec.get("from_archived"))
         payload = {
             "role": canon,
             "target": target,
@@ -859,9 +885,8 @@ def ack_ready(
             rec["completed_at"] = _iso_now()
             rec["updated_at"] = _iso_now()
             _atomic_json(q / ROTATION_STATE_FILE, st)
-    if should_archive and not already_archived:
+    if matched_rec and should_archive and not already_archived:
         archived_old = _archive_conversation(from_cid, env=env)
-        payload["from_archived"] = archived_old
         if archived_old:
             with _file_lock(q):
                 st = _load_rotation_state(q)
@@ -870,6 +895,14 @@ def ack_ready(
                     rec["from_archived"] = True
                     rec["updated_at"] = _iso_now()
                     _atomic_json(q / ROTATION_STATE_FILE, st)
+            payload["from_archived"] = True
+        else:
+            with _file_lock(q):
+                st = _load_rotation_state(q)
+                rec = st["rotations"].get(key)
+                payload["from_archived"] = bool(isinstance(rec, dict) and rec.get("from_archived"))
+    elif already_archived:
+        payload["from_archived"] = True
     return payload
 
 

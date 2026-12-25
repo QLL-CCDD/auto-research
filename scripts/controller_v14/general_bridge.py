@@ -17,9 +17,7 @@ EXECUTION_ROUTE = "astra_high_v1"
 MOTHER_PLAN = "astra_mother_v1"
 
 
-HARVEST_INFRA_STATUSES = frozenset({
-    "infrastructure", "not_run", "failed", "stop_frozen", "unresolved_physics", "cost_stop",
-})
+HARVEST_INFRA_STATUSES = frozenset({"infrastructure", "not_run", "failed", "stop_frozen"})
 
 
 class ResourceCostMismatch(ValueError):

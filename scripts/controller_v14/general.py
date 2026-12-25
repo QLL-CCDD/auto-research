@@ -1169,6 +1169,8 @@ class Controller:
     def reconcile(self, topic, request_id, record=None, *, harvest_reconciled=False):
         import math
         with self.transaction(topic, shared=bool(harvest_reconciled)) as (area, state):
+            if (area / "reopen_tx.json").exists() or (area / "handoff_tx.json").exists():
+                raise ValueError("pending reopen/handoff transaction journal must be finalized before reconcile")
             rec = state["requests"].get(request_id)
             if (rec is None or "rejection" in rec or "replacement" in rec
                     or "interrupted_reconcile" in rec or "harvest_reconcile" in rec):
@@ -1183,6 +1185,9 @@ class Controller:
                 if len(slots) != 1 or slots[0]["status"] != "started":
                     raise ValueError("harvest-reconciled settlement requires a single started execution item")
                 slot = slots[0]
+                slot_attempt = slot.get("attempt")
+                if not text(slot_attempt):
+                    raise ValueError("started execution slot missing attempt_id; cannot settle harvest")
                 bstate = self.bridge.state(required=True)
                 rk = (bstate.get("by_request_key") or {}).get(request_id)
                 mid = rk.get("primary_mail") if isinstance(rk, dict) else None
@@ -1191,8 +1196,16 @@ class Controller:
                         or not isinstance(job, dict) or job.get("status") != "done"
                         or job.get("pid") is not None):
                     raise ValueError("Bridge host state is not a completed reconcile-harvest execution")
-                if slot.get("attempt") and job.get("attempt_id") and job.get("attempt_id") != slot.get("attempt"):
+                if job.get("attempt_id") != slot_attempt:
                     raise ValueError("Bridge host harvest attempt_id does not match started execution slot")
+                if (job.get("contract") != rec.get("contract")
+                        or rk.get("evidence_digest") != rec.get("evidence_digest")):
+                    raise ValueError("Bridge host harvest contract/digest does not match original execution request")
+                local_h = state.get("local_handoff")
+                if local_h and (rec.get("local_handoff") != local_h
+                                or rk.get("local_handoff") != local_h
+                                or job.get("local_handoff") != local_h):
+                    raise ValueError("Bridge host harvest local_handoff does not match active handoff generation")
                 rh = rk.get("reconciled_harvest")
                 if not isinstance(rh, dict):
                     raise ValueError("Bridge host record lacks reconciled_harvest proof; run reconcile-harvest --apply first")
@@ -1204,11 +1217,13 @@ class Controller:
                 if not (isinstance(actual, (int, float)) and not isinstance(actual, bool)
                         and math.isfinite(float(actual)) and float(actual) > 0):
                     raise ValueError("reconciled_harvest requires positive finite actual_gpuh")
-                cpu_s = rh.get("cpu_seconds", 0.0)
+                if "cpu_seconds" not in rh:
+                    raise ValueError("reconciled_harvest proof missing explicit cpu_seconds")
+                cpu_s = rh["cpu_seconds"]
                 if not (isinstance(cpu_s, (int, float)) and not isinstance(cpu_s, bool)
                         and math.isfinite(float(cpu_s)) and float(cpu_s) >= 0):
                     raise ValueError("reconciled_harvest requires non-negative finite cpu_seconds")
-                attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot["attempt"]
+                attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
                 if (attempt_dir / "reply.json").is_file() or (self.repository / rec["request"]).with_name("reply.json").is_file():
                     raise ValueError("attempt already produced a reply.json; collect or audit its original result")
                 self.bridge.ensure_gpu_available(
@@ -1226,6 +1241,7 @@ class Controller:
                     raise ValueError(f"reconciled harvest task_ids already booked by another request: {overlap}")
                 add_gpu = round(float(actual), 6)
                 add_cpu = round(float(cpu_s), 6)
+                cost = {"gpu_hours": add_gpu, "cpu_seconds": add_cpu}
                 spent = state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
                 spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + add_gpu, 6)
                 spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
@@ -1237,17 +1253,27 @@ class Controller:
                 slot.update(
                     status="not_run",
                     outcome=settled_outcome,
-                    cost={"gpu_hours": add_gpu, "cpu_seconds": add_cpu},
+                    cost=cost,
                     reason=f"Host harvest-reconciled actual-cost settlement ({hstat}, tasks={','.join(task_ids)})",
                     harvest_reconciled=True,
                     reconciled_harvest=rh,
                 )
+                overrun = (
+                    exceeds(cost, slot["contract"]["budget"])
+                    or exceeds(state["spent"], effective_budget(state, area=area, repository=self.repository))
+                )
+                if overrun:
+                    plan_strategy.persist_holds(
+                        area, topic, {}, "harvest-reconciled resource overrun requires manual adjudication"
+                    )
+                    slot["budget_overrun"] = True
                 rec["harvest_reconcile"] = {
                     "actual_gpuh": add_gpu,
                     "cpu_seconds": add_cpu,
                     "task_ids": task_ids,
                     "harvest_status": hstat,
                     "harvest_sha256": rh.get("harvest_sha256"),
+                    "budget_overrun": overrun,
                     "at": timestamp(),
                 }
                 return {"topic": topic, "request": request_id, "harvest_reconcile": rec["harvest_reconcile"]}

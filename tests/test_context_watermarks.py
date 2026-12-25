@@ -171,13 +171,66 @@ class ContextWatermarksTests(unittest.TestCase):
             self.assertTrue(r4.get("from_archived"))
             m_arch.assert_any_call(old_cid2, env=None)
 
-            # Verify ack_ready also auto-archives superseded old_cid when not yet archived
+            # Verify ack_ready REFUSES to archive arbitrary from_cid when no matching rotation record exists
             old_cid3 = "66666666-6666-6666-6666-666666666666"
             new_cid3 = "cccccccc-dddd-eeee-ffff-000000000000"
             (self.qdir / "early_auditor_id.txt").write_text(new_cid3 + "\n", encoding="utf-8")
-            ack_res = cw.ack_ready("auditor", "auditor", old_cid3, new_cid3, qdir=self.qdir)
-            self.assertTrue(ack_res.get("from_archived"))
-            m_arch.assert_any_call(old_cid3, env=None)
+            m_arch.reset_mock()
+            ack_unmatched = cw.ack_ready("auditor", "auditor", old_cid3, new_cid3, qdir=self.qdir)
+            self.assertFalse(ack_unmatched.get("from_archived", False))
+            m_arch.assert_not_called()
+
+            # When a matching rotation record exists (pending & not yet archived), ack_ready archives old_cid4
+            old_cid4 = "77777777-7777-7777-7777-777777777777"
+            new_cid4 = "dddddddd-eeee-ffff-0000-111111111111"
+            with mock.patch.object(cw, "_create_conversation", return_value=(new_cid4, "RUN_STATE_RUNNING")):
+                cw.rotate_conversation(
+                    role="auditor",
+                    target="auditor",
+                    from_cid=old_cid4,
+                    wait_ready_s=0,
+                    qdir=self.qdir,
+                )
+            (self.qdir / "early_auditor_id.txt").write_text(new_cid4 + "\n", encoding="utf-8")
+            ack_matched = cw.ack_ready("auditor", "auditor", old_cid4, new_cid4, qdir=self.qdir)
+            self.assertTrue(ack_matched.get("from_archived"))
+            m_arch.assert_any_call(old_cid4, env=None)
+
+    def test_archive_conversation_validation_http_errors_and_monotonic_flag(self) -> None:
+        valid_cid = "11111111-2222-3333-4444-555555555555"
+        # Invalid UUID / missing env / non-loopback host (SSRF guard) all fail safely without network calls
+        self.assertFalse(cw._archive_conversation("not-a-uuid", env={"ANTIGRAVITY_CSRF_TOKEN": "t", "ANTIGRAVITY_LS_ADDRESS": "127.0.0.1:9999"}))
+        self.assertFalse(cw._archive_conversation(valid_cid, env={}))
+        self.assertFalse(cw._archive_conversation(valid_cid, env={"ANTIGRAVITY_CSRF_TOKEN": "t", "ANTIGRAVITY_LS_ADDRESS": "192.168.1.5:9999"}))
+        self.assertFalse(cw._archive_conversation(valid_cid, env={"ANTIGRAVITY_CSRF_TOKEN": "t", "ANTIGRAVITY_LS_ADDRESS": "evil.example.com:443"}))
+
+        # HTTP 500 or socket error returns False cleanly
+        fake_resp = mock.MagicMock(status=500)
+        fake_conn = mock.MagicMock()
+        fake_conn.getresponse.return_value = fake_resp
+        with mock.patch("http.client.HTTPConnection", return_value=fake_conn):
+            self.assertFalse(cw._archive_conversation(
+                valid_cid,
+                env={"ANTIGRAVITY_CSRF_TOKEN": "tok", "ANTIGRAVITY_LS_ADDRESS": "127.0.0.1:43210"},
+            ))
+        fake_conn.request.side_effect = OSError("refused")
+        with mock.patch("http.client.HTTPConnection", return_value=fake_conn):
+            self.assertFalse(cw._archive_conversation(
+                valid_cid,
+                env={"ANTIGRAVITY_CSRF_TOKEN": "tok", "ANTIGRAVITY_LS_ADDRESS": "127.0.0.1:43210"},
+            ))
+
+        # Monotonic flag: once from_archived=True, a subsequent failed archive attempt never resets it to False
+        old_cid = "88888888-8888-8888-8888-888888888888"
+        new_cid = "eeeeeeee-ffff-0000-1111-222222222222"
+        with mock.patch.object(cw, "_create_conversation", return_value=(new_cid, "RUN_STATE_RUNNING")), \
+                mock.patch.object(cw, "_is_successor_ready", return_value=(True, "binding_switched")), \
+                mock.patch.object(cw, "_archive_conversation", return_value=True):
+            r_ok = cw.rotate_conversation(role="direction", target="NV505", from_cid=old_cid, wait_ready_s=0, qdir=self.qdir)
+        self.assertTrue(r_ok.get("from_archived"))
+        with mock.patch.object(cw, "_archive_conversation", return_value=False):
+            ack_after = cw.ack_ready("direction", "NV505", old_cid, new_cid, qdir=self.qdir)
+        self.assertTrue(ack_after.get("from_archived"))
 
     def test_stalled_rotation_alert_and_urgent_classifier(self) -> None:
         old_cid = "55555555-5555-5555-5555-555555555555"
