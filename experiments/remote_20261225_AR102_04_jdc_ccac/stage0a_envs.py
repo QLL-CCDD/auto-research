@@ -262,6 +262,26 @@ class CorrelatedBudgetMDP:
             shocks = np.maximum(0.0, 0.14 + 0.42 * abs(t_shared) + 0.08 * np.abs(g_ind))
             return (scale * shocks).astype(np.float32)
 
+        if mode == "pos_t3_cal":
+            # Calibrated heavy-tailed Student-t3 common shock (strong positive tail dependence rho ~ +0.92,
+            # moderate mean so B0 hits 40%-60% joint outage with high reward headroom)
+            t_shared = float(np.clip(self.rng.standard_t(3.0), -7.0, 7.0))
+            g_ind = self.rng.normal(0.0, 1.0, size=self.m)
+            shocks = np.maximum(0.0, 0.08 + 0.28 * abs(t_shared) + 0.05 * np.abs(g_ind))
+            return (scale * shocks).astype(np.float32)
+
+        if mode == "hetero_corr":
+            # Heterogeneous correlation structure matching real StochasticHalfCheetah & StochasticANM6:
+            # Channels 0 & 1 share strong positive heavy-tailed Student-t3 shock (rho_01 ~ +0.95),
+            # while Channel 2 receives an independent heavy-tailed shock (rho_02, rho_12 ~ 0.0)
+            t_pair = float(np.clip(self.rng.standard_t(3.0), -7.0, 7.0))
+            t_ch2 = float(np.clip(self.rng.standard_t(3.0), -7.0, 7.0))
+            g_ind = self.rng.normal(0.0, 1.0, size=self.m)
+            s0 = max(0.0, 0.08 + 0.28 * abs(t_pair) + 0.04 * abs(g_ind[0]))
+            s1 = max(0.0, 0.08 + 0.28 * abs(t_pair) + 0.04 * abs(g_ind[1]))
+            s2 = max(0.0, 0.08 + 0.28 * abs(t_ch2) + 0.04 * abs(g_ind[2]))
+            return (scale * np.array([s0, s1, s2], dtype=np.float32)).astype(np.float32)
+
         if mode == "indep":
             # Independent heavy-tailed shocks across channels -> rho ~ 0.0
             bursts = (self.rng.random(size=self.m) < 0.14).astype(np.float64)

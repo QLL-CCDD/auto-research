@@ -59,11 +59,13 @@ def unbiased_energy_distance_loss(
     y_target: torch.Tensor,
     scale_vec: torch.Tensor,
     eps: float = 1e-6,
+    scale_by_np: bool = False,
 ) -> torch.Tensor:
     """Strictly unbiased single-transition U-statistic Energy-Distance loss in normalized R_+^m.
 
     Supports both N_p target particles and 2*N_p 50/50 intact-cloud mixture targets (P0-2).
-    Uses fused BLAS bmm squared-distance formulation (zero 4D (B, N_p, M_p, m) allocation).
+    When scale_by_np=True (Proposal B G20 parity fix), multiplies loss by N_p to match
+    quantile_huber_loss's .sum(dim=1) per-particle gradient scale.
     """
     s_vec = scale_vec.view(1, 1, -1).to(z_pred.dtype).to(z_pred.device)
     z_n = z_pred / s_vec
@@ -81,7 +83,8 @@ def unbiased_energy_distance_loss(
     diag_sum = dist_xx.diagonal(dim1=1, dim2=2).sum(dim=-1)
     self_term = (dist_xx.sum(dim=(1, 2)) - diag_sum) / float(n_p * (n_p - 1))
 
-    return (cross_term - self_term).mean()
+    out = (cross_term - self_term).mean()
+    return out * float(n_p) if scale_by_np else out
 
 
 def full_energy_distance_metric(
@@ -525,6 +528,7 @@ class AgentConfig:
     use_barrier: bool = True
     smoothmax_beta: float = 10.0
     ed_whiten: bool = True  # P0-3 per-dim running-std whitening for isotropic ED
+    ed_scale_by_np: bool = False  # Proposal B G20 parity fix: multiply ED loss by N_p to match QR .sum(dim=1)
     twin_mode: str = "unbiased_rand"  # P0-2 default: unbiased 50/50 intact-cloud selection (N_p=64, 4.0 MiB); "unbiased_mix" (2*N_p) & "coord_max" ablations
     gamma_r: float = 0.99
     lr_actor: float = 3e-4
@@ -1007,7 +1011,9 @@ class UnifiedSafeSACAgent:
                 z1, z2 = self.c_critic(obs, act)
                 z_both = torch.cat([z1, z2], dim=0)
                 y_both = target_y.repeat(2, 1, 1)
-                loss_c = 2.0 * unbiased_energy_distance_loss(z_both, y_both, ed_scale, eps=self.cfg.ed_eps)
+                loss_c = 2.0 * unbiased_energy_distance_loss(
+                    z_both, y_both, ed_scale, eps=self.cfg.ed_eps, scale_by_np=self.cfg.ed_scale_by_np
+                )
             else:
                 raise RuntimeError(f"Unhandled arm {self.arm}")
 
