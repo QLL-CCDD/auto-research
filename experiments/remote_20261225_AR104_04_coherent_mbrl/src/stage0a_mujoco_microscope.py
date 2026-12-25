@@ -1087,7 +1087,8 @@ def train_mbrl_arm(
             opt_a.step()
 
             opt_ent.zero_grad(set_to_none=True)
-            (-(log_ent * (logp.detach().mean() + target_ent))).backward()
+            ent_gap = logp.detach() + target_ent
+            (-(log_ent * ent_gap)).mean().backward()
             opt_ent.step()
 
         else:
@@ -1149,7 +1150,8 @@ def train_mbrl_arm(
             opt_a.step()
 
             opt_ent.zero_grad(set_to_none=True)
-            (-(log_ent * (logp.detach().mean() + target_ent))).backward()
+            ent_gap = logp.detach() + target_ent
+            (-(log_ent * ent_gap)).mean().backward()
             opt_ent.step()
 
         with torch.no_grad():
