@@ -1,0 +1,65 @@
+{
+  "schema_version": "4.0",
+  "idea_id": "AR104-06",
+  "slug": "parplan_wm",
+  "stage": "stage0a_probe",
+  "recommendation": "PROPOSE_STOP",
+  "decision_authority": "leader_to_decide",
+  "date": "2026-12-25",
+  "hardware_and_precision": {
+    "station": "beijin-4090D-8-node-01",
+    "gpu": "NVIDIA GeForce RTX 4090 D",
+    "dtype": "torch.float32",
+    "allow_tf32": false,
+    "same_physical_gpu_all_arms": true,
+    "queue_enforced": "a2r.pipelines.task_factory launch (--job_class other)",
+    "total_gpu_hours_used_approx": 1.12,
+    "stage0a_budget_cap_gpuh": 1.2
+  },
+  "audit43_patches_applied": [
+    "P0-1: Added 3 lethal 1.0x wall-clock steelmen (Static-t0-CCS-Select, Outer-Loop-LeafSwitch, Lagrangian-Budget-Dual) alongside 2-line NL-GPI(H=0) on identical MO-TD-MPC2 backbone",
+    "P0-2: Added finite-horizon remaining-time input tau_t=(T-t)/T to vector critics and policy prior (zero c_t state augmentation), zero terminal bootstrap at t=T (eliminating Phantom Tail), world-model survival/termination head, and gamma-aligned planning/evaluation (gamma=1.0 on Part 1 T=40; gamma=0.99 on MO-MuJoCo T=500 with O(gamma^T)=0.00657 truncation bound and undiscounted returns logged)",
+    "P0-3: Implemented root_top2 and root_top2_refine2 fast screening and benchmarked real RTX 4090 D FP32 wall-clock vs architecture-matched Single-Obj TD-MPC2",
+    "P0-4: Replaced discontinuous hard-indicator budget planning cliff with smooth hinge + augmented-Lagrangian soft-floor objective, replaced conservative 5-critic min_m with mean-minus-std (mu - 0.5*sigma), removed redundant pointwise-identical min_m U ablation on Tchebycheff/budget, and used training-frozen robust [P5, P95] quantile normalization with clipping",
+    "P1-5: Updated novelty_audit_log.json with Chouaki et al. (IJCAI-ECAI 2026 MODeM Oral, OpenReview:QUG9jg3LTN), Alegre et al. (NeurIPS 2023, OpenReview:KFj0Q1EXvU), ICML 2025/2026 and NeurIPS 2024/2025 references, and ICLR 2027 acceptance of arXiv:2604.13175"
+  ],
+  "cold_water_four_questions": {
+    "Q1_delta_net": "NEGATIVE across all lethal steelmen on both MO-MuJoCo benchmarks: on mo-hopper-v5 (3-obj, 150k), ParPlan-WM(H=5,root_top2) mean ESR=+0.5919 (66.7% budget sat) LOSES to 2-line planning-free NL-GPI(H=0) (+0.7752, 100.0% sat; -23.6% ESR, -33.3 pp sat) and to 3-line Lagrangian-Budget-Dual (+0.7172, 83.3% sat; -17.5% ESR, -16.7 pp sat), and loses on budget sat to 1-line Static-t0-CCS-Select (+0.5744, 100.0% sat; -33.3 pp sat). On mo-walker2d-v5 (2-obj, 150k), ParPlan-WM(H=5,root_top2) (+0.6176, 100% sat) LOSES to 1-line Static-t0-CCS-Select (+0.7598, 100% sat; -18.7% ESR) and to NL-GPI(H=0) (+0.6831, 100% sat; -9.6% ESR).",
+    "Q2_primary_vs_guardrail": "Primary evidence zone: MO-MuJoCo (mo-hopper-v5 3-obj & mo-walker2d-v5 2-obj, 150k steps, zero-shot unseen Exact Tchebycheff / NSW / Hard Energy Budget Floor) + analytical 2-phase concave microscope (exact oracle + learned MO-TD-MPC2). Guardrail: same-GPU strict FP32 MPPI wall-clock overhead vs architecture-matched Single-Obj TD-MPC2 (target <=1.25x, hard stop >1.35x); unscreened full(|W|=9) hit 1.341x-1.356x, screened root_top2 hit 1.289x-1.334x, and root_top2_r2 hit 1.268x-1.316x (still missing <=1.25x target while losing to 0.46x NL-GPI(H=0) and 1.0x steelmen).",
+    "Q3_where_it_fails": "Fails structurally on two independent axes: (1) on standard MO-MuJoCo continuous control, empirical Pareto fronts are convex/near-convex so 1-line Static-t0-CCS-Select (1.0x) and 3-line Lagrangian-Budget-Dual (1.0x) already match or dominate multi-step planning; (2) when within-episode accrued-return adaptation does help, 2-line dynamics-free NL-GPI(H=0) (0.46x) matches ParPlan-Oracle(H=5) within 2.4%-4.5% on Exact Tchebycheff/NSW even with an exact oracle model, and decisively outperforms learned ParPlan-WM(H=5) on MO-MuJoCo by avoiding multi-step latent rollout compounding error and cross-mode critic OOD drift.",
+    "Q4_independent_sample_size": "Part 1 learned microscope: 3 probe seeds [101,102,103] x 6 eps x 3 utilities = 54 episodes/arm (12 arms). MO-MuJoCo Stage-0a: probe seed=101 (150k env steps trained backbone per env) x 6 eps x 3 unseen utilities = 18 episodes/arm per env (36 total unseen-utility episodes/arm across mo-hopper-v5 & mo-walker2d-v5); halted cleanly before seed=102/103 to respect <=1.2 GPUh cap once hard stop criteria failed decisively on both envs."
+  },
+  "g20_anti_false_negative_verification": {
+    "backbone_healthy": true,
+    "mo_hopper_v5_train_p05_p95": [[38.24, 21.78, -9.12], [127.12, 177.39, 95.17]],
+    "mo_walker2d_v5_train_p05_p95": [[99.69, 7.77], [153.65, 84.98]],
+    "bugs_caught_and_fixed_before_verdict": [
+      "Added world-model termination/survival head (term_logit) to prevent post-death reward hallucination",
+      "Added scale-invariant MPPI elite weighting (normalizing by elite std) to fix ESS=63.99/64 uniform averaging",
+      "Fixed root_top2 anchor selection to enforce L1 diversity >= 0.4 (preventing duplicate adjacent leaves)",
+      "Verified exact-oracle theorem behavior on TwoPhaseConcaveEnv directly confirming NL-GPI(H=0) already captures 95.5%-97.6% of ParPlan-Oracle(H=5) on Tchebycheff & NSW"
+    ],
+    "conclusion_not_implementation_bug": "On the exact same 150k-step checkpoints, NL-GPI(H=0) achieved +0.7752 (100% budget sat) on mo-hopper-v5 and Static-t0-CCS-Select achieved +0.7598 (100% budget sat) on mo-walker2d-v5, proving the shared vector critics and policies converged strongly and that the H=5 loss is structural."
+  },
+  "artifacts": {
+    "code_scripts": [
+      "experiments/remote_20261225_AR104_06_parplan_wm/parplan_wm_core.py",
+      "experiments/remote_20261225_AR104_06_parplan_wm/stage0a_part1_microscope_and_timing.py",
+      "experiments/remote_20261225_AR104_06_parplan_wm/stage0a_mo_mujoco_duel.py",
+      "experiments/remote_20261225_AR104_06_parplan_wm/stage0a_eval_saved_ckpts.py"
+    ],
+    "raw_result_jsons": [
+      "experiments/remote_20261225_AR104_06_parplan_wm/results/mppi_timing_r2_verified.json",
+      "experiments/remote_20261225_AR104_06_parplan_wm/results/stage0a_part1_v2_audit43.json",
+      "experiments/remote_20261225_AR104_06_parplan_wm/results/stage0a_part1_v3_g20fix.json",
+      "experiments/remote_20261225_AR104_06_parplan_wm/results/stage0a_mo_hopper_v5_seed101.json",
+      "experiments/remote_20261225_AR104_06_parplan_wm/results/stage0a_mo_walker2d_v5_seed101.json"
+    ]
+  },
+  "stop_triggers_hit": [
+    "2-line planning-free NL-GPI(H=0) beats ParPlan-WM(H=5) on BOTH mo-hopper-v5 (+0.7752 vs +0.5919) and mo-walker2d-v5 (+0.6831 vs +0.6176)",
+    "1-line Static-t0-CCS-Select (1.0x) beats ParPlan-WM(H=5) on mo-walker2d-v5 (+0.7598 vs +0.6176) and on mo-hopper-v5 budget sat (100% vs 66.7%)",
+    "3-line Lagrangian-Budget-Dual (1.0x) beats ParPlan-WM(H=5) on ALL 3 unseen utilities on mo-hopper-v5 (+0.7172 vs +0.5919; 83.3% vs 66.7% budget sat)",
+    "MPPI wall-clock overhead fails <=1.25x target even after P0-3 screening (1.268x-1.334x; unscreened 1.341x-1.356x breaches 1.35x hard stop)"
+  ]
+}
