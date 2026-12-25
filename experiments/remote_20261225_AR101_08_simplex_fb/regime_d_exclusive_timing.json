@@ -1,0 +1,130 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "exclusive_train_slot": true,
+  "strict_fp32": true,
+  "allow_tf32": false,
+  "jaco_42_9": {
+    "obs_dim": 42,
+    "act_dim": 9,
+    "batch_size": 1024,
+    "iters": 150,
+    "arms": {
+      "FB (d=50)": {
+        "steps_per_sec": 47.95,
+        "ms_per_step": 20.856,
+        "params_total": 7169183,
+        "wallclock_ratio_vs_fb128": 1.066
+      },
+      "FB (d=128)": {
+        "steps_per_sec": 51.09,
+        "ms_per_step": 19.573,
+        "params_total": 7608713,
+        "wallclock_ratio_vs_fb128": 1.0
+      },
+      "FB-EqualWC+SimbaV2 (d=128, H=1536)": {
+        "steps_per_sec": 33.6,
+        "ms_per_step": 29.761,
+        "params_total": 21477257,
+        "wallclock_ratio_vs_fb128": 1.521
+      },
+      "1-line Pos-FB (d=128)": {
+        "steps_per_sec": 54.8,
+        "ms_per_step": 18.25,
+        "params_total": 7608713,
+        "wallclock_ratio_vs_fb128": 0.932
+      },
+      "1-line Huber-L2 FB (d=128)": {
+        "steps_per_sec": 49.85,
+        "ms_per_step": 20.06,
+        "params_total": 7608713,
+        "wallclock_ratio_vs_fb128": 1.025
+      },
+      "VC-FB (d=128)": {
+        "steps_per_sec": 44.27,
+        "ms_per_step": 22.587,
+        "params_total": 7608713,
+        "wallclock_ratio_vs_fb128": 1.154
+      },
+      "Normalized-FB (log-linear, d=128)": {
+        "steps_per_sec": 54.34,
+        "ms_per_step": 18.403,
+        "params_total": 7608713,
+        "wallclock_ratio_vs_fb128": 0.94
+      },
+      "Simplex-FB (no-OOD, d=128)": {
+        "steps_per_sec": 40.99,
+        "ms_per_step": 24.399,
+        "params_total": 7608713,
+        "wallclock_ratio_vs_fb128": 1.246
+      },
+      "Simplex-FB (Ours + z-Pess, d=128)": {
+        "steps_per_sec": 44.54,
+        "ms_per_step": 22.453,
+        "params_total": 7608713,
+        "wallclock_ratio_vs_fb128": 1.147
+      }
+    }
+  },
+  "quadruped_78_12": {
+    "obs_dim": 78,
+    "act_dim": 12,
+    "batch_size": 1024,
+    "iters": 150,
+    "arms": {
+      "FB (d=50)": {
+        "steps_per_sec": 45.65,
+        "ms_per_step": 21.908,
+        "params_total": 7418018,
+        "wallclock_ratio_vs_fb128": 1.149
+      },
+      "FB (d=128)": {
+        "steps_per_sec": 52.43,
+        "ms_per_step": 19.072,
+        "params_total": 7857548,
+        "wallclock_ratio_vs_fb128": 1.0
+      },
+      "FB-EqualWC+SimbaV2 (d=128, H=1536)": {
+        "steps_per_sec": 31.56,
+        "ms_per_step": 31.682,
+        "params_total": 21841292,
+        "wallclock_ratio_vs_fb128": 1.661
+      },
+      "1-line Pos-FB (d=128)": {
+        "steps_per_sec": 44.61,
+        "ms_per_step": 22.415,
+        "params_total": 7857548,
+        "wallclock_ratio_vs_fb128": 1.175
+      },
+      "1-line Huber-L2 FB (d=128)": {
+        "steps_per_sec": 72.38,
+        "ms_per_step": 13.817,
+        "params_total": 7857548,
+        "wallclock_ratio_vs_fb128": 0.724
+      },
+      "VC-FB (d=128)": {
+        "steps_per_sec": 61.54,
+        "ms_per_step": 16.25,
+        "params_total": 7857548,
+        "wallclock_ratio_vs_fb128": 0.852
+      },
+      "Normalized-FB (log-linear, d=128)": {
+        "steps_per_sec": 45.68,
+        "ms_per_step": 21.889,
+        "params_total": 7857548,
+        "wallclock_ratio_vs_fb128": 1.148
+      },
+      "Simplex-FB (no-OOD, d=128)": {
+        "steps_per_sec": 39.47,
+        "ms_per_step": 25.334,
+        "params_total": 7857548,
+        "wallclock_ratio_vs_fb128": 1.328
+      },
+      "Simplex-FB (Ours + z-Pess, d=128)": {
+        "steps_per_sec": 42.55,
+        "ms_per_step": 23.503,
+        "params_total": 7857548,
+        "wallclock_ratio_vs_fb128": 1.232
+      }
+    }
+  }
+}

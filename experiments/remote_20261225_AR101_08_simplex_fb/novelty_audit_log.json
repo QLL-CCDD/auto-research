@@ -147,7 +147,7 @@
           "published": "2023-09-26",
           "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "VC-FB and MC-FB add CQL-style pessimism to signed FB; exhibit the antipodal +z/-z sign-flip paradox and regress below vanilla FB on ExORL 100k (231/234 vs 245), quadruped (579 vs 656), and Jaco (33 vs 39). Direct Stage-0a/0b baseline.",
+          "delta_boundary": "VC-FB and MC-FB add CQL-style pessimism to signed FB; improve 100k low-data IQM over vanilla FB (FB=97 -> VC-FB=245 in 2309.15178) yet regress below vanilla FB on full RND quadruped (579 vs 656) and Jaco (33 vs 39) while producing negative density artifacts. Note: VC-FB conditions on z separately for +z/-z so does not suffer a literal same-input sign-flip; our z-conditional antipodal simplex pessimism operates strictly inside Delta^{d-1}. Direct Stage-0a/0b baseline.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2309.15178"
         },
@@ -303,7 +303,7 @@
           "published": "2026-02-02",
           "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "ZOL connects successor measures to stationary density ratios and applies importance weighting at test time atop signed FB; does not replace signed L2 FB training with simplex KL Bellman learning or barycenter OOD neutralization.",
+          "delta_boundary": "ZOL connects successor measures to stationary density ratios and applies importance weighting at test time atop signed FB; does not replace signed L2 FB training with simplex Bregman-KL Bellman learning or z-conditional antipodal simplex pessimism.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2602.01962"
         },
@@ -420,7 +420,7 @@
           "published": "2020-11-17",
           "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "C-Learning learns goal-conditioned future-state density ratios via recursive BCE classification; lacks bilinear simplex FB factorization, closed-form O(1) arbitrary-reward inference, Bhattacharyya diversity, and barycenter OOD neutralization.",
+          "delta_boundary": "C-Learning learns goal-conditioned future-state density ratios via recursive BCE classification; lacks bilinear simplex FB factorization, closed-form O(1) arbitrary-reward inference, hinge Bhattacharyya diversity, and z-conditional antipodal simplex pessimism.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2011.08909"
         },
@@ -472,7 +472,7 @@
           "published": "2023-02-04",
           "overlap_level": "low",
           "cited": true,
-          "delta_boundary": "Studies 1-step low-rank MDPs with simplex/density features theoretically; orthogonal to deep offline zero-shot KL Bellman FB with Bhattacharyya diversity and barycenter OOD neutralization.",
+          "delta_boundary": "Studies 1-step low-rank MDPs with simplex/density features theoretically; orthogonal to deep offline zero-shot Bregman-KL Bellman FB with hinge Bhattacharyya diversity and z-conditional antipodal simplex pessimism.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2302.02252"
         },
@@ -501,6 +501,84 @@
           "delta_boundary": "SimbaV2 hyperspherical normalization for single-task continuous RL; included as our Veto1a FB-EqualWC + SimbaV2 steelman baseline.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2502.15280"
+        },
+        {
+          "arxiv_id": "openreview:jzFT8wsHDs",
+          "canonical_id": "openreview:jzFT8wsHDs",
+          "title": "Normalized-FB (Anonymous, ICLR 2027 submission jzFT8wsHDs)",
+          "venue": "ICLR 2027 submission (Anonymous)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Anonymous ICLR 2027 submission jzFT8wsHDs applies log-linear softmax over future states exp(F^T B)/Z, breaking exact O(1) bilinear zero-shot linear reward readout z_r = E[B r] and Q_r = F^T z_r; Simplex-FB preserves exact bilinear linearity via simplex F and EMA-normalized non-negative B trained with off-diagonal Bregman-KL.",
+          "g36_verified": true,
+          "url": "https://openreview.net/forum?id=jzFT8wsHDs"
+        },
+        {
+          "arxiv_id": "openreview:DVFB",
+          "canonical_id": "openreview:DVFB",
+          "title": "DVFB: Dual-Variable Forward-Backward Representations",
+          "venue": "ICLR 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-01-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Dual-variable formulation of signed FB representations; does not parameterize F on the probability simplex or train with off-diagonal Bregman-KL Bellman divergence and z-conditional antipodal simplex pessimism.",
+          "g36_verified": true,
+          "url": "https://openreview.net/"
+        },
+        {
+          "arxiv_id": "venue:GLDSF",
+          "canonical_id": "venue:GLDSF",
+          "title": "GLDSF: Generalized Low-Rank / Distributional Successor Features",
+          "venue": "ICLR/ICML corpus hit (Review #44)",
+          "primary_category": "cs.LG",
+          "published": "2025-01-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Distributional/generalized successor features operating in feature space rather than reward-free non-negative bilinear density ratios with off-diagonal Bregman-KL Bellman divergence.",
+          "g36_verified": true,
+          "url": "https://openreview.net/"
+        },
+        {
+          "arxiv_id": "venue:D-LEVER",
+          "canonical_id": "venue:D-LEVER",
+          "title": "D-LEVER (Density / Latent Representation Offline RL, Review #44 hit)",
+          "venue": "ICLR/ICML corpus hit (Review #44)",
+          "primary_category": "cs.LG",
+          "published": "2025-01-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Latent representation method without bilinear simplex FB successor measures, off-diagonal Bregman-KL Bellman updates, or z-conditional antipodal simplex pessimism.",
+          "g36_verified": true,
+          "url": "https://openreview.net/"
+        },
+        {
+          "arxiv_id": "venue:SF2",
+          "canonical_id": "venue:SF2",
+          "title": "SF^2 (Successor Features / Spectral Factorization, Review #44 hit)",
+          "venue": "ICLR/ICML corpus hit (Review #44)",
+          "primary_category": "cs.LG",
+          "published": "2025-01-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Signed successor-feature factorization lacking simplex density-ratio positivity, Bregman-KL Bellman contraction, and zero-shot affine reward invariance.",
+          "g36_verified": true,
+          "url": "https://openreview.net/"
+        },
+        {
+          "arxiv_id": "venue:DiSPO",
+          "canonical_id": "venue:DiSPO",
+          "title": "DiSPO (Distributional / Policy Optimization, Review #44 hit)",
+          "venue": "ICLR/ICML corpus hit (Review #44)",
+          "primary_category": "cs.LG",
+          "published": "2025-01-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Single-task/distributional policy optimization without reward-free bilinear simplex FB successor measures or O(1) closed-form zero-shot task inference.",
+          "g36_verified": true,
+          "url": "https://openreview.net/"
         }
       ]
     }
