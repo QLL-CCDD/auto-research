@@ -1,0 +1,176 @@
+{
+  "experiment": "AR108-06_phase0_v2_post_review55",
+  "elapsed_seconds": 43.84,
+  "fp32_env": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "torch_version": "2.8.0+cu128"
+  },
+  "p0_1_and_p0_3_verification": {
+    "orthogonal_hidden_retention_after_150x35_updates": 1.0,
+    "ortho_zero_forgetting_passed": true,
+    "max_ratio_H1000": 0.803182,
+    "max_excess_H1000": -1.1133734037997907,
+    "frob_ball_passed": true,
+    "wy_parallel_vs_sequential_max_abs_err": {
+      "M4": 1.1920928955078125e-07,
+      "M35": 2.086162567138672e-07
+    },
+    "wy_exact_passed": true,
+    "occlusion_50step_grad_norm": {
+      "AutoDelta_v2_lam0.0": 0.02594170533120632,
+      "AutoDelta_v2_lam0.1": 0.02647843398153782,
+      "AutoDelta_v2_lam1.0_UNPATCHED": 0.42086830735206604,
+      "Steelman_ChunkBoundary_SDG": 0.026386704295873642,
+      "Veto1b_DeltaProduct2_ChunkParallel": 0.043765630573034286,
+      "Steelman_SF_ResMLP_Norm": 0.006786678917706013,
+      "Veto1e_GRU_FullBPTT": 5.493165922132448e-09
+    }
+  },
+  "wall_clock_and_vram_v2": {
+    "batch_size": 16,
+    "wm64_eager": {
+      "AutoDelta_v2": {
+        "params": 904019,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 339.71,
+            "infer_fwd_ms": 71.63,
+            "peak_vram_mib": 1624.1
+          },
+          "200": {
+            "train_fwd_bwd_ms": 1113.44,
+            "infer_fwd_ms": 257.8,
+            "peak_vram_mib": 4925.7
+          }
+        }
+      },
+      "Steelman_ChunkBoundary_SDG": {
+        "params": 904019,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 311.47,
+            "infer_fwd_ms": 72.92,
+            "peak_vram_mib": 1600.8
+          },
+          "200": {
+            "train_fwd_bwd_ms": 937.75,
+            "infer_fwd_ms": 184.83,
+            "peak_vram_mib": 4819.3
+          }
+        }
+      },
+      "Veto1b_DeltaProduct2_ChunkParallel": {
+        "params": 848199,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 23.74,
+            "infer_fwd_ms": 6.84,
+            "peak_vram_mib": 1286.6
+          },
+          "200": {
+            "train_fwd_bwd_ms": 68.95,
+            "infer_fwd_ms": 18.21,
+            "peak_vram_mib": 3831.9
+          }
+        }
+      },
+      "Steelman_Minimal_Decoupled_DP2": {
+        "params": 846215,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 24.62,
+            "infer_fwd_ms": 6.44,
+            "peak_vram_mib": 1289.4
+          },
+          "200": {
+            "train_fwd_bwd_ms": 69.21,
+            "infer_fwd_ms": 18.19,
+            "peak_vram_mib": 3839.7
+          }
+        }
+      },
+      "Steelman_SF_ResMLP_Norm": {
+        "params": 854268,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 224.34,
+            "infer_fwd_ms": 50.38,
+            "peak_vram_mib": 1490.1
+          },
+          "200": {
+            "train_fwd_bwd_ms": 702.43,
+            "infer_fwd_ms": 158.39,
+            "peak_vram_mib": 4475.5
+          }
+        }
+      },
+      "Veto1c_Slot_DLinOSS": {
+        "params": 943144,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 96.39,
+            "infer_fwd_ms": 24.3,
+            "peak_vram_mib": 1263.4
+          },
+          "200": {
+            "train_fwd_bwd_ms": 306.13,
+            "infer_fwd_ms": 74.15,
+            "peak_vram_mib": 3760.2
+          }
+        }
+      },
+      "Veto1e_GRU_FullBPTT": {
+        "params": 867607,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 52.77,
+            "infer_fwd_ms": 12.46,
+            "peak_vram_mib": 1228.2
+          },
+          "200": {
+            "train_fwd_bwd_ms": 162.51,
+            "infer_fwd_ms": 35.1,
+            "peak_vram_mib": 3649.8
+          }
+        }
+      },
+      "Veto1f_ConvGRU_FullBPTT": {
+        "params": 980895,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 53.02,
+            "infer_fwd_ms": 11.3,
+            "peak_vram_mib": 1461.1
+          },
+          "200": {
+            "train_fwd_bwd_ms": 210.08,
+            "infer_fwd_ms": 37.87,
+            "peak_vram_mib": 4221.3
+          }
+        }
+      }
+    },
+    "vram_T200_M16_mib": {
+      "AutoDelta_v2": 875.4,
+      "Steelman_ChunkBoundary_SDG": 720.3,
+      "Veto1b_DeltaProduct2_ChunkParallel": 446.6
+    },
+    "ratios_vs_chunk_parallel_dp2": {
+      "64": {
+        "AutoDelta_v2_vs_ChunkParallelDP2": 14.31,
+        "ChunkBoundarySDG_vs_ChunkParallelDP2": 13.12
+      },
+      "200": {
+        "AutoDelta_v2_vs_ChunkParallelDP2": 16.149,
+        "ChunkBoundarySDG_vs_ChunkParallelDP2": 13.6
+      }
+    }
+  }
+}

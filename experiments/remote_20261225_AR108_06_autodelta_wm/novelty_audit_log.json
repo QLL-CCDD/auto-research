@@ -61,9 +61,22 @@
           "published": "2026-01-03",
           "overlap_level": "high",
           "cited": true,
-          "delta_boundary": "FloWM introduces flow-equivariant 2D latent map memory using hardcoded periodic discrete integer velocity shifts V, beating 400M DreamerV3 RSSM by 25x on constant-velocity moving objects yet breaking on wall bounces, inter-object collisions, friction/gravity, and 3D perspective manipulation. AutoDelta-WM removes discrete velocity grids via geometry-agnostic closed-loop Householder matrix states; included as baseline Veto1j_FloWM.",
+          "delta_boundary": "FloWM introduces flow-equivariant 2D discrete velocity-grid latent map memory (handling single-body wall boundary reflection cleanly; 32.19 PSNR includes wall bounces per firsthand TeX). Its hardcoded 2D discrete velocity-grid shift prior does not extend to multi-body inter-object collisions, friction deceleration, non-commutative S_5 group permutations, or 3D perspective manipulation lacking a 2D spatial grid; AutoDelta-WM uses geometry-agnostic closed-loop Householder matrix states.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2601.01075"
+        },
+        {
+          "arxiv_id": "2611.26637",
+          "canonical_id": "arXiv:2611.26637",
+          "title": "State-Dependent Gating in Linear Attention / Chunk-Boundary State Feedback (SDG)",
+          "venue": "ICLR 2027 / arXiv (Nov 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-11-28",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "SDG (ICLR 2027) introduces chunk-boundary state-dependent gating for linear attention sequence modeling, refreshing state feedback only at coarse chunk boundaries C to preserve intra-chunk parallelism. AutoDelta-WM couples frame-level decoupled open-loop action Householder reflections with zero-initialized closed-loop 2-factor Householder state feedback, lossless conditional Frobenius-ball projection, and parallel intra-frame WY update; directly benchmarked via Steelman_ChunkBoundary_SDG (C=4).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.26637"
         },
         {
           "arxiv_id": "2502.10297",
@@ -95,12 +108,12 @@
           "arxiv_id": "2609.07816",
           "canonical_id": "arXiv:2609.07816",
           "title": "Kalman Delta Networks: Uncertainty-aware Associative Memory",
-          "venue": "arXiv (cs.LG, Sep 2026)",
+          "venue": "ICLR 2027 / arXiv (Sep 2026)",
           "primary_category": "cs.LG",
           "published": "2026-09-07",
           "overlap_level": "high",
           "cited": true,
-          "delta_boundary": "Kalman Delta Networks reformulate open-loop scalar-decay DeltaNet as a linear-Gaussian associative memory tracking diagonal/isotropic covariance for LLM recall. Does not model closed-loop state-feedback non-commutative Householder physics or autonomous occluded visual dynamics; included in baseline Veto1d_Comba_KDN.",
+          "delta_boundary": "Kalman Delta Networks (ICLR 2027) reformulate open-loop scalar-decay DeltaNet as a linear-Gaussian associative memory tracking diagonal/isotropic covariance for LLM recall. Does not model closed-loop state-feedback non-commutative Householder physics or autonomous occluded visual dynamics; included in baseline Veto1d_Comba_KDN.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2609.07816"
         },
@@ -352,7 +365,7 @@
           "url": "https://arxiv.org/abs/2410.20092"
         }
       ],
-      "summary": "Dual independent zero-shared-context novelty audit (18 web queries across Q1-Q5 via Searcher A [YELLOW] and Searcher B [YELLOW] plus 18 g2 batch_novelty_fetch / P-Accept queries = 36 total queries; ICML 2026 top-10 peer_mean_sim=0.219, position_anchors=0/10) plus firsthand LaTeX source inspection of 10 closest neighbors: Can Video World Models Track Unobserved World States (2608.30692), Flow Equivariant World Models / FloWM (2601.01075), DeltaProduct (2502.10297), Comba (2506.02475), Kalman Delta Networks (2609.07816), Kalman Linear Attention (2602.10743), Gated KalmaNet (2511.21016), Q-Delta (2606.08804), Smoothness Errors in Dynamics Models (2602.05352), and WROP (2609.28654), plus full dedup against all 44 remote AR101-AR108 ideas (100% orthogonal to AR108-01 AC-SWM & tombstones AR108-02..05) and all 211 local ledger entries. Combined verdict: YELLOW (0 RED collisions across 24 G36-verified arXiv IDs; Dec 2026 concurrent arXiv:2612.* preprints strictly excluded from design and citations). Sharp firsthand-verified deltas: (1) DeltaProduct (2502.10297), GDN-neg (2608.30692), Comba (2506.02475), Q-Delta (2606.08804), and Complex KDA (2609.24797) are strictly OPEN-LOOP in S_{t-1} (Householder/transition axes computed solely from external token x_t for text-parallel scans), collapsing into a frozen LTI map under occlusion and failing state-triggered bounces/collisions; AutoDelta-WM closes the loop at the frame level by conditioning 2 bounded-spectrum Householder factors on a cross-head readout of S_{t-1} with exact Lyapunov Frobenius-ball invariance; (2) Kalman Delta Networks (2609.07816), Kalman Linear Attention (2602.10743), and Gated KalmaNet (2511.21016) are open-loop linear-Gaussian associative memory mixers for language modeling without closed-loop non-commutative Householder physics; (3) FloWM (2601.01075) hardcodes discrete integer constant-velocity torus shifts and breaks on wall bounces, inter-object collisions, friction, and 3D manipulation; (4) LinOSS/D-LinOSS (2410.03943/2505.12171) and SlotSSMs (2406.12272) use commuting diagonal SSM transitions and cannot compose non-commutative S_5/contact updates; (5) OpenReview concurrent neighbors Noether World Models (strictly unitary Cayley graph-Laplacian conservation, no friction/occlusion gating) and LaST (external writer/reader on frozen video generator) address distinct mechanisms."
+      "summary": "Dual independent zero-shared-context novelty audit (18 web queries across Q1-Q5 via Searcher A [YELLOW] and Searcher B [YELLOW] plus 18 g2 batch_novelty_fetch / P-Accept queries = 36 total queries; augmented with External Review #55 full 66,663-paper top-venue scan including 10,876 ICLR 2027 papers; ICML 2026 top-10 peer_mean_sim=0.219, position_anchors=0/10) plus firsthand LaTeX source inspection of closest neighbors (2608.30692, 2601.01075, 2502.10297, 2506.02475, 2609.07816, 2602.10743, 2511.21016, 2606.08804, 2602.05352, 2609.28654, 2611.26637) + full dedup against all remote AR101-AR108 ideas and local ledger. Combined verdict: YELLOW (0 RED collisions across 25 G36-verified arXiv IDs; Dec 2026 arXiv:2612.* strictly excluded). Post-Review-#55 P1-5 updates: (1) Withdrew erroneous FloWM (2601.01075) wall-bounce claim (firsthand TeX confirms FloWM handles single-body wall bounces; delta is multi-body collisions, friction, non-commutative S_5, and 3D non-grid manipulation); (2) Updated 2608.30692, KDN (2609.07816), Noether, and LaST to ICLR 2027 accepted; (3) Added explicit delta boundaries against ICLR 2027 neighbors: SDG (2611.26637, chunk-boundary state feedback — directly ablated via Steelman_ChunkBoundary_SDG C=4), Fast Residual Memory for TTT of Latent World Models (ICLR 2027 JvQYIoQxQ0, input-driven TTT fast weights), StateCommit (ICLR 2027), Non-Abelian Quaternionic SSM (ICLR 2027, restricted to 4D quaternion algebra), HLA-WM, LOCI, WorldState, Physical Registry, DRAM, Interference-Aware & Integral DeltaNet, DeltaTTT, HDLA, DDP-WM, SC2-WM, and PERSIST."
     }
   ]
 }

@@ -1,0 +1,32 @@
+
+================ Diag_1Ball_Elastic_BlindImag (burn-in=8 -> blind=20, 45, 80) ================
+  [Diag_1Ball_Elastic_BlindImag] AutoDelta_v2_Lam00_B4              | p=309798 | w=157.3s | MSE H20=0.0056 H45=0.1340 H80=0.4476 | Rec45= 53.3% | eqWall15s H45=0.2035
+  [Diag_1Ball_Elastic_BlindImag] AutoDelta_v2_Lam10_B0              | p=309798 | w=158.4s | MSE H20=0.0117 H45=0.1331 H80=0.3184 | Rec45= 45.8% | eqWall15s H45=0.1917
+  [Diag_1Ball_Elastic_BlindImag] AutoDelta_v2_Lam10_BM15            | p=309798 | w=157.2s | MSE H20=0.0014 H45=0.0863 H80=0.3414 | Rec45= 67.9% | eqWall15s H45=0.1982
+  [Diag_1Ball_Elastic_BlindImag] Veto1b_DeltaProduct2_ChunkParallel | p=253978 | w= 21.1s | MSE H20=0.0018 H45=0.0918 H80=0.2515 | Rec45= 60.6% | eqWall15s H45=0.0987
+  [Diag_1Ball_Elastic_BlindImag] Steelman_SF_ResMLP_Norm_Lam00      | p=260047 | w= 98.0s | MSE H20=0.0055 H45=0.0973 H80=0.2303 | Rec45= 53.5% | eqWall15s H45=0.1961
+  [Diag_1Ball_Elastic_BlindImag] Steelman_SF_ResMLP_Norm_Lam10      | p=260047 | w=100.5s | MSE H20=0.1391 H45=0.2009 H80=0.2228 | Rec45=  7.7% | eqWall15s H45=0.2689
+  [Diag_1Ball_Elastic_BlindImag] Veto1c_Slot_DLinOSS                | p=307963 | w= 54.7s | MSE H20=0.0150 H45=0.1410 H80=0.2498 | Rec45= 39.3% | eqWall15s H45=0.1827
+  [Diag_1Ball_Elastic_BlindImag] Veto1e_GRU_FullBPTT                | p=316906 | w= 38.4s | MSE H20=0.0007 H45=0.0078 H80=0.0895 | Rec45= 83.7% | eqWall15s H45=0.0227
+
+================ Diag_2Ball_Elastic_BlindImag (burn-in=8 -> blind=20, 45, 80) ================
+  [Diag_2Ball_Elastic_BlindImag] AutoDelta_v2_Lam00_B4              | p=310312 | w=171.3s | MSE H20=0.0790 H45=0.2098 H80=0.3008 | Rec45= 16.3% | eqWall15s H45=0.2013
+  [Diag_2Ball_Elastic_BlindImag] AutoDelta_v2_Lam10_B0              | p=310312 | w=172.1s | MSE H20=0.0531 H45=0.1685 H80=0.2256 | Rec45= 26.1% | eqWall15s H45=0.1973
+  [Diag_2Ball_Elastic_BlindImag] AutoDelta_v2_Lam10_BM15            | p=310312 | w=172.6s | MSE H20=0.0626 H45=0.1817 H80=0.2739 | Rec45= 22.6% | eqWall15s H45=0.1964
+  [Diag_2Ball_Elastic_BlindImag] Veto1b_DeltaProduct2_ChunkParallel | p=254492 | w= 20.6s | MSE H20=0.0490 H45=0.1692 H80=0.2594 | Rec45= 27.2% | eqWall15s H45=0.1677
+  [Diag_2Ball_Elastic_BlindImag] Steelman_SF_ResMLP_Norm_Lam00      | p=260561 | w= 97.9s | MSE H20=0.0715 H45=0.1863 H80=0.2543 | Rec45= 17.7% | eqWall15s H45=0.1909
+  [Diag_2Ball_Elastic_BlindImag] Steelman_SF_ResMLP_Norm_Lam10      | p=260561 | w=100.6s | MSE H20=0.0454 H45=0.1435 H80=0.2209 | Rec45= 29.0% | eqWall15s H45=0.1770
+  [Diag_2Ball_Elastic_BlindImag] Veto1c_Slot_DLinOSS                | p=308477 | w= 54.8s | MSE H20=0.1797 H45=0.2262 H80=0.2512 | Rec45=  4.6% | eqWall15s H45=0.2113
+  [Diag_2Ball_Elastic_BlindImag] Veto1e_GRU_FullBPTT                | p=317420 | w= 38.6s | MSE H20=0.0569 H45=0.1717 H80=0.2673 | Rec45= 22.0% | eqWall15s H45=0.1536
+
+================ S_5 ENDPOINT CHECK ON LAM10 ARMS ================
+Traceback (most recent call last):
+  File "/root/qll/ar-exp/AR108-06/g20_blind_bounce_diag.py", line 275, in <module>
+    main()
+  File "/root/qll/ar-exp/AR108-06/g20_blind_bounce_diag.py", line 261, in main
+    s5 = run_s5_check(device, seed=101)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/qll/ar-exp/AR108-06/g20_blind_bounce_diag.py", line 239, in run_s5_check
+    loss = F.cross_entropy(logits[:, -1].view(-1, 5), gold.reshape(-1))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: view size is not compatible with input tensor's size and stride (at least one dimension spans across two contiguous subspaces). Use .reshape(...) instead.
