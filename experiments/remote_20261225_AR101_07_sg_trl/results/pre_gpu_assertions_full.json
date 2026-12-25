@@ -1,0 +1,268 @@
+{
+  "idea_id": "AR101-07",
+  "version": "v2_ext_review_36_p0_patched",
+  "fp32_strict": true,
+  "allow_tf32": false,
+  "all_4_pre_gpu_assertions_passed": true,
+  "assertions": {
+    "1_unsupervised_jaccard_entity_and_cross_discovery": {
+      "passed": true,
+      "cube4": {
+        "obs_dim": 46,
+        "n_agent_dims": 10,
+        "n_entities": 4,
+        "ari": 1.0,
+        "n_excl_pairs": 6,
+        "expected_excl_pairs": 6,
+        "excl_ratios": {
+          "0_1": 6.5798,
+          "0_2": 5.5027,
+          "0_3": 6.3368,
+          "1_2": 5.9289,
+          "1_3": 6.6371,
+          "2_3": 6.182
+        },
+        "learned_radii": {
+          "0_1": 0.5427,
+          "0_2": 0.5174,
+          "0_3": 0.5387,
+          "1_2": 0.5321,
+          "1_3": 0.5398,
+          "2_3": 0.5647
+        },
+        "true_r0": 0.56
+      },
+      "lights_out_4x5": {
+        "obs_dim": 99,
+        "n_agent_dims": 19,
+        "n_entities_jaccard": 20,
+        "ari_jaccard": 1.0,
+        "n_entities_asymmetric": 10,
+        "ari_asymmetric": 0.4205378973105135,
+        "n_excl_pairs": 0,
+        "expected_excl_pairs": 0,
+        "discovered_cross_sizes": [
+          3,
+          4,
+          5
+        ],
+        "has_exact_3_4_5_crosses": true
+      }
+    },
+    "2_coset_parity_preservation_and_naive_violation": {
+      "passed": true,
+      "lights_out_4x4": {
+        "rank": 12,
+        "nullity": 4,
+        "sg_total_bridges": 9987,
+        "sg_coset_violation_rate": 0.0,
+        "sg_invalid_cross_rate": 0.0,
+        "naive_checked": 9987,
+        "naive_coset_violation_rate": 1.0,
+        "naive_invalid_1press_rate": 1.0
+      },
+      "lights_out_4x5": {
+        "rank": 20,
+        "nullity": 0,
+        "sg_total_bridges": 9995,
+        "sg_coset_violation_rate": 0.0,
+        "sg_invalid_cross_rate": 0.0,
+        "naive_checked": 9995,
+        "naive_coset_violation_rate": 0.0,
+        "naive_invalid_1press_rate": 1.0
+      }
+    },
+    "3_pairwise_collision_gate_precision_recall": {
+      "passed": true,
+      "n_excl_pairs": 6,
+      "endpoint_collision_rejection_rate": 1.0,
+      "midpoint_passthrough_rejection_rate": 1.0,
+      "overall_collision_rejection_rate": 1.0,
+      "valid_bridge_retention_rate": 1.0
+    },
+    "4_exact_triangle_validity_and_zero_overestimation": {
+      "passed": true,
+      "n_states": 30,
+      "diameter_T": 6,
+      "max_allowed_iters": 6,
+      "converged_iter": 3,
+      "max_overestimation": 2.220446049250313e-16,
+      "final_max_abs_err": 2.220446049250313e-16
+    }
+  },
+  "elapsed_s": 5.62,
+  "real_ogbench_discovery": {
+    "cube-triple-play-v0": {
+      "status": "ok",
+      "n_steps": 3003000,
+      "n_episodes": 3000,
+      "obs_dim": 46,
+      "discovery_time_s": 5.32,
+      "agent_dims": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "agent_exact_19_of_19": true,
+      "agent_ee_dims": [
+        12,
+        13,
+        14
+      ],
+      "n_entities_jaccard": 3,
+      "n_entities_asymmetric": 3,
+      "n_excl_pairs": 3,
+      "excl_pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "valid_bridge_rate": 0.8662,
+      "median_match_err_norm": 0.0398,
+      "p90_match_err_norm": 0.1085,
+      "ari_vs_cube_gt": 1.0,
+      "ari_asymmetric": 1.0,
+      "single_end_pos_err_med_cm": 0.822,
+      "single_end_pos_err_p90_cm": 2.131,
+      "learned_excl_radii_cm": {
+        "0_1": 3.68,
+        "0_2": 3.68,
+        "1_2": 3.68
+      },
+      "ee_excl_radii_cm": {
+        "0": 1.29,
+        "1": 1.29,
+        "2": 1.29
+      },
+      "gravity_detected_entities": {
+        "0": {
+          "z_dim": 21,
+          "z_table": 0.2,
+          "xy_dims": [
+            19,
+            20
+          ]
+        },
+        "1": {
+          "z_dim": 30,
+          "z_table": 0.2,
+          "xy_dims": [
+            28,
+            29
+          ]
+        },
+        "2": {
+          "z_dim": 39,
+          "z_table": 0.2,
+          "xy_dims": [
+            37,
+            38
+          ]
+        }
+      }
+    },
+    "puzzle-4x5-play-v0": {
+      "status": "ok",
+      "n_steps": 3003000,
+      "n_episodes": 3000,
+      "obs_dim": 99,
+      "discovery_time_s": 8.88,
+      "agent_dims": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "agent_exact_19_of_19": true,
+      "agent_ee_dims": [],
+      "n_entities_jaccard": 40,
+      "n_entities_asymmetric": 1,
+      "n_excl_pairs": 0,
+      "excl_pairs": [],
+      "valid_bridge_rate": 1.0,
+      "median_match_err_norm": 0.0,
+      "p90_match_err_norm": 0.0,
+      "ari_vs_split_state_phys": 1.0,
+      "ari_asymmetric": 0.0
+    },
+    "puzzle-4x6-play-v0": {
+      "status": "ok",
+      "n_steps": 5005000,
+      "n_episodes": 5000,
+      "obs_dim": 115,
+      "discovery_time_s": 15.65,
+      "agent_dims": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "agent_exact_19_of_19": true,
+      "agent_ee_dims": [],
+      "n_entities_jaccard": 48,
+      "n_entities_asymmetric": 1,
+      "n_excl_pairs": 0,
+      "excl_pairs": [],
+      "valid_bridge_rate": 1.0,
+      "median_match_err_norm": 0.0,
+      "p90_match_err_norm": 0.0,
+      "ari_vs_split_state_phys": 1.0,
+      "ari_asymmetric": 0.0
+    }
+  }
+}

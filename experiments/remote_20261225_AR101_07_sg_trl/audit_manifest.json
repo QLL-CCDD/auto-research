@@ -1,0 +1,83 @@
+{
+  "idea_id": "AR101-07",
+  "track": "ICML 2027 Main Track (AR101 rl_critic_scaling) — Stage-0a Honest STOP",
+  "updated_date": "2026-12-25",
+  "uses_robodojo": false,
+  "kl_reduction_mode": "not_applicable_offline_value_learning",
+  "deterministic_seed_invariance_verified": true,
+  "explosive_gain_cleared": true,
+  "saturated_benchmark_cleared": true,
+  "stage": "probe",
+  "verdict": "STOP_STAGE0A_FALSIFIED",
+  "cold_water_four_questions": {
+    "q1_delta_vs_prior_work": "NEGATIVE / FALSIFIED at Stage-0a: On the 2-seed (probe_seeds=[101, 202]) Dual Combinatorial Crucible after fixing all G20 bugs (cold-start Theorem 2 bias -3.0, separated L_td + L_tr loss, 1e-4 uniform tie-breaking, K_ret=1 alternating fwd/bwd realized k-step bridge backup, and zero-sync flat GEMM achieving 1.051-1.094x GTRL H=512 RTX 5090 wall-clock), SG-TRL beats monolithic GTRL by +32.0 pp on Lights-Out 4x4 (67.0% vs 35.0%) yet loses to External Review #36 P0-4 steelmen on ALL 4 decisive regimes: -2.0 pp vs CoDA-1Step+GTRL on 4x4 (67.0% vs 69.0%), -20.0 pp vs GTRL+Factored-Relabel on 4x5 (35.0% vs 55.0%, +3.0 pp vs GTRL 32.0%), -16.25 pp vs CoDA-1Step+GTRL on Swap Arena M=6 (65.0% vs 81.25%; -12.5 pp vs GTRL 77.5%), and -22.5 pp vs TRL on Swap Arena M=4 (70.0% vs 92.5%; -15.0 pp vs GTRL 85.0%).",
+    "q2_strongest_counter_evidence": "All sub-component hypotheses passed: 4/4 pre-GPU hard assertions passed (ARI=1.000, 0.0% F_2 coset violation vs 100.0% Naive Splice, 100.0% collision rejection & 100.0% valid retention, 2.2e-16 tabular convergence in 3 iters); real 3M/5M OGBench .npz unsupervised discovery achieved 19/19 exact I_agent, ARI=1.000 on cube-triple/puzzle-4x5/puzzle-4x6, learned exact 3.68cm cube radius & z_table=0.200 gravity axis, 0.724cm cube single-end match error, and 0.000 puzzle match error; and collision gate ablation genuinely outperformed NoGate (65.0% vs 51.25% on M=6, 70.0% vs 65.0% on M=4) and Naive Splice (31.25% / 23.75%). Yet single-endpoint realized-segment bridge grafting fundamentally fails to beat simple CoDA-1Step+GTRL and GTRL+Factored-Relabel.",
+    "q3_reproducibility_and_data_hygiene": "Strict torch.float32 + allow_tf32=False on single RTX 5090 32GB (autodl-czh-2 via a2r per-GPU queue), exact 5-key arm parity verified via tier1_harness.assert_arm_parity, disjoint probe_seeds=[101, 202] with holdout_seeds=[1001..1005] strictly untouched, all .py source files and v4/v6 raw JSONs preserved (G35), zero >5 MiB artifacts committed, P1-1 literature ledger updated (37 verified hits, zero 2612.* preprints).",
+    "q4_failure_boundaries_and_cost": "Root cause of Stage-0a falsification: (1) Single-endpoint fwd/bwd grafting (forced by the 9.6-13.4cm error & 12.9% coset violation of 8D joint retrieval) only advances 1 move (k steps) per hop and samples uniformly over 5 crosses touching e* (4/5 off-shortest-path) on 4x5, losing O(log T) multi-entity halving where GTRL+Factored-Relabel wins (+20 pp); (2) trivial 5-line CoDA-1Step paired with GTRL already captures cross-trajectory factored stitching on 4x4/M=4/M=6 without continuous segment alignment residual; (3) continuous alignment residuals degrade SG-TRL below plain GTRL/TRL on M=4,6. Stopping immediately at Stage-0a (~0.9 GPUh total incl. G20 audit) saves 12-16 GPUh of Stage-0b."
+  },
+  "headlines": [
+    {
+      "name": "stage0a_lights_out_4x4_vs_best_steelman",
+      "benchmark": "Stage0a_LightsOut_4x4_Nullity4_2Seed",
+      "unit": "pct",
+      "baseline_sr": 69.0,
+      "method_sr": 67.0,
+      "json_path": "experiments/remote_20261225_AR101_07_sg_trl/results/stage0a_v6_merged_2seed.json",
+      "json_keys": {
+        "baseline": "regime_b_coupled_lights_out.4x4_nullity4.coda_1step_gtrl.success_rate_pct",
+        "method": "regime_b_coupled_lights_out.4x4_nullity4.sg_trl.success_rate_pct"
+      }
+    },
+    {
+      "name": "stage0a_lights_out_4x5_vs_best_steelman",
+      "benchmark": "Stage0a_LightsOut_4x5_2p20_2Seed",
+      "unit": "pct",
+      "baseline_sr": 55.0,
+      "method_sr": 35.0,
+      "json_path": "experiments/remote_20261225_AR101_07_sg_trl/results/stage0a_v6_merged_2seed.json",
+      "json_keys": {
+        "baseline": "regime_b_coupled_lights_out.4x5_2p20.gtrl_factored_relabel.success_rate_pct",
+        "method": "regime_b_coupled_lights_out.4x5_2p20.sg_trl.success_rate_pct"
+      }
+    },
+    {
+      "name": "stage0a_swap_arena_m6_vs_best_steelman",
+      "benchmark": "Stage0a_SwapCollisionArena_M6_2Seed",
+      "unit": "pct",
+      "baseline_sr": 81.25,
+      "method_sr": 65.0,
+      "json_path": "experiments/remote_20261225_AR101_07_sg_trl/results/stage0a_v6_merged_2seed.json",
+      "json_keys": {
+        "baseline": "regime_a_swap_collision_arena.M=6.coda_1step_gtrl.success_rate_pct",
+        "method": "regime_a_swap_collision_arena.M=6.sg_trl.success_rate_pct"
+      }
+    },
+    {
+      "name": "stage0a_swap_arena_m4_vs_best_steelman",
+      "benchmark": "Stage0a_SwapCollisionArena_M4_2Seed",
+      "unit": "pct",
+      "baseline_sr": 92.5,
+      "method_sr": 70.0,
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "Stage0a_SwapCollisionArena_M6_2Seed (81.25% -> 65.0%) & Stage0a_LightsOut_4x5_2p20_2Seed (55.0% -> 35.0%)",
+      "json_path": "experiments/remote_20261225_AR101_07_sg_trl/results/stage0a_v6_merged_2seed.json",
+      "json_keys": {
+        "baseline": "regime_a_swap_collision_arena.M=4.trl.success_rate_pct",
+        "method": "regime_a_swap_collision_arena.M=4.sg_trl.success_rate_pct"
+      }
+    },
+    {
+      "name": "wallclock_ratio_cube_scale",
+      "benchmark": "RTX5090_FP32_WallClock_Ratio_vs_GTRL_H512",
+      "unit": "scalar",
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 1.0705,
+      "json_path": "experiments/remote_20261225_AR101_07_sg_trl/results/stage0a_v6_merged_2seed.json",
+      "json_keys": {
+        "method": "wallclock_audit.obs_dim_46_cube_scale.summary.sg_trl_vs_gtrl_time_ratio"
+      }
+    }
+  ]
+}
