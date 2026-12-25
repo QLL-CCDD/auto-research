@@ -7,31 +7,66 @@
   "deterministic_seed_invariance_verified": true,
   "headlines": [
     {
-      "name": "HierPess_vs_TrajEM_Within_RND_discrete_2seed",
+      "name": "HierPess_discrete_2seed_ZS_CVaR20",
       "benchmark": "MuJoCo_HalfCheetah_Hetero_Discrete_K4",
-      "unit": "return",
-      "baseline_sr": -54.9,
+      "unit": "scalar",
       "method_sr": -165.28,
       "n": 20,
-      "unique_init_states": 5,
+      "unique_init_states": 10,
       "json_path": "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_duel.json",
       "json_keys": {
-        "baseline": "results.halfcheetah:discrete.duel_aggregate.TrajEM-Within-RND.zs_cvar20_mean",
         "method": "results.halfcheetah:discrete.duel_aggregate.HierPess-MBRL.zs_cvar20_mean"
       },
       "json_units": {
-        "baseline": "return",
-        "method": "return"
+        "method": "scalar"
       },
       "explosive_gain_cleared": true,
-      "explosive_gain_checklist_note": "STOP verdict: method lost to 0-nesting TrajEM-Within-RND (-165.28 vs -54.90) and Tuned-NaiveBoot-MOBILE (-71.50) across all tested beta_in in {0.5, 1.0, 1.5}.",
+      "explosive_gain_checklist_note": "STOP verdict: HierPess-MBRL (-165.28 at b=1.5; -184.26 at b=1.0; -194.80 at b=0.5) lost to 0-nesting TrajEM-Within-RND (-54.90) and Tuned-NaiveBoot-MOBILE (-71.52).",
       "saturated_guard_cleared": true,
-      "unsaturated_companion_benchmark": ""
+      "unsaturated_companion_benchmark": "MuJoCo_HalfCheetah_Hetero_Confounded_ov15"
+    },
+    {
+      "name": "TrajEM_Within_RND_discrete_2seed_ZS_CVaR20",
+      "benchmark": "MuJoCo_HalfCheetah_Hetero_Discrete_K4",
+      "unit": "scalar",
+      "baseline_sr": -54.9,
+      "n": 20,
+      "unique_init_states": 10,
+      "json_path": "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_duel.json",
+      "json_keys": {
+        "baseline": "results.halfcheetah:discrete.duel_aggregate.TrajEM-Within-RND.zs_cvar20_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Stronger zero-nesting baseline (-54.90) falsifying nested C x B requirement.",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "MuJoCo_HalfCheetah_Hetero_Confounded_ov15"
+    },
+    {
+      "name": "Tuned_NaiveBoot_discrete_2seed_ZS_CVaR20",
+      "benchmark": "MuJoCo_HalfCheetah_Hetero_Discrete_K4",
+      "unit": "scalar",
+      "baseline_sr": -71.52,
+      "n": 20,
+      "unique_init_states": 10,
+      "json_path": "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_duel.json",
+      "json_keys": {
+        "baseline": "results.halfcheetah:discrete.duel_aggregate.Tuned-NaiveBoot-MOBILE.zs_cvar20_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Standard single-ensemble MOBILE baseline (-71.52) beats HierPess-MBRL across all tested beta_in.",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "MuJoCo_HalfCheetah_Hetero_Confounded_ov15"
     },
     {
       "name": "HierPess_vs_ContextCond_FiLM_confounded_OOD_AUROC",
       "benchmark": "MuJoCo_HalfCheetah_Hetero_Confounded_ov15",
-      "unit": "auroc",
+      "unit": "fraction",
       "baseline_sr": 0.9021,
       "method_sr": 0.9244,
       "n": 2,
@@ -42,13 +77,13 @@
         "method": "part_a_confounded_theorem2.auroc_2seed_mean.HierPess_segregated_within.cross_regime_ood_auroc"
       },
       "json_units": {
-        "baseline": "auroc",
-        "method": "auroc"
+        "baseline": "fraction",
+        "method": "fraction"
       },
       "explosive_gain_cleared": true,
       "explosive_gain_checklist_note": "Theorem 2 falsified: gap +0.0223 < +0.06 pre-registered hard gate.",
       "saturated_guard_cleared": true,
-      "unsaturated_companion_benchmark": ""
+      "unsaturated_companion_benchmark": "MuJoCo_HalfCheetah_Hetero_Discrete_K4"
     }
   ]
 }
