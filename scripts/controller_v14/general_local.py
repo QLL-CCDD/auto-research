@@ -661,6 +661,9 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         prior_plan_id = state.get("pending_plan")
         prior_accept_id = state.get("pending_acceptance")
         batch = state.get("batch")
+        bstate = controller.bridge.state(required=bool(state["requests"]))
+        by_rk = bstate.get("by_request_key") or {}
+        jobs_map = bstate.get("jobs") or {}
 
         def _batch_matches_result_snapshot(res_batch, cur_batch):
             if res_batch == cur_batch:
@@ -691,7 +694,11 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 if not isinstance(s_rec, dict) or s_rec.get("local_handoff") != old_handoff_sha:
                     return False
                 hr_meta = s_rec.get("harvest_reconcile")
-                if cur_slot.get("harvest_reconciled") is True and isinstance(hr_meta, dict):
+                host_rk = by_rk.get(rk_id) if rk_id else None
+                host_rh = host_rk.get("reconciled_harvest") if isinstance(host_rk, dict) else None
+                if (cur_slot.get("harvest_reconciled") is True
+                        and isinstance(hr_meta, dict)
+                        and isinstance(host_rh, dict)):
                     hstat = hr_meta.get("harvest_status")
                     tids = hr_meta.get("task_ids") or []
                     settled_outcome = hstat if hstat in {"completed", "not_run", "infrastructure"} else "infrastructure"
@@ -702,14 +709,15 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         cost={"gpu_hours": hr_meta.get("actual_gpuh"), "cpu_seconds": hr_meta.get("cpu_seconds")},
                         reason=f"Host harvest-reconciled actual-cost settlement ({hstat}, tasks={','.join(tids)})",
                         harvest_reconciled=True,
-                        reconciled_harvest=cur_slot.get("reconciled_harvest"),
+                        reconciled_harvest=host_rh,
                     )
                     if hr_meta.get("budget_overrun"):
                         expected["budget_overrun"] = True
-                    rh_obj = cur_slot.get("reconciled_harvest")
-                    if (not isinstance(rh_obj, dict)
-                            or rh_obj.get("request") != rk_id
-                            or rh_obj.get("harvest_sha256") != hr_meta.get("harvest_sha256")
+                    if (host_rh.get("request") != rk_id
+                            or host_rh.get("harvest_status") != hstat
+                            or [str(t) for t in (host_rh.get("task_ids") or []) if str(t)] != tids
+                            or round(float(host_rh.get("cpu_seconds", -1)), 6) != hr_meta.get("cpu_seconds")
+                            or host_rh.get("harvest_sha256") != hr_meta.get("harvest_sha256")
                             or cur_slot != expected):
                         return False
                 else:
@@ -723,10 +731,6 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 or not _batch_matches_result_snapshot(result_obj.get("batch"), batch)
                 or not text(result_obj.get("finished_at"))):
             raise ValueError("codex_result.json does not match the current closed local handoff and pending state")
-
-        bstate = controller.bridge.state(required=bool(state["requests"]))
-        by_rk = bstate.get("by_request_key") or {}
-        jobs_map = bstate.get("jobs") or {}
 
         def _is_reconciled_harvest_rk(rk_id: str) -> bool:
             row = by_rk.get(rk_id)

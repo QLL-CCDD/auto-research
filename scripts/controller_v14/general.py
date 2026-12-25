@@ -1196,7 +1196,7 @@ class Controller:
                         or not isinstance(job, dict) or job.get("status") != "done"
                         or job.get("pid") is not None):
                     raise ValueError("Bridge host state is not a completed reconcile-harvest execution")
-                if job.get("attempt_id") != slot_attempt:
+                if job.get("attempt_id") != slot_attempt or rk.get("attempt_id") != slot_attempt:
                     raise ValueError("Bridge host harvest attempt_id does not match started execution slot")
                 if (job.get("contract") != rec.get("contract")
                         or rk.get("evidence_digest") != rec.get("evidence_digest")):

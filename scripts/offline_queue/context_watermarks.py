@@ -667,6 +667,8 @@ def rotate_conversation(
 
     new_cid = ""
     reused = False
+    reused_ready_result: dict[str, Any] | None = None
+    reused_should_archive = False
     with _file_lock(q):
         st = _load_rotation_state(q)
         rec = st["rotations"].get(key)
@@ -675,18 +677,15 @@ def rotate_conversation(
             if existing_cid:
                 ok, how = _is_successor_ready(canon, target, existing_cid, q)
                 if ok:
-                    archived_old = False
-                    if from_cid and from_cid.lower() != existing_cid.lower() and not rec.get("from_archived"):
-                        archived_old = _archive_conversation(from_cid, env=env)
-                        if archived_old:
-                            rec["from_archived"] = True
-                    else:
-                        archived_old = bool(rec.get("from_archived"))
+                    already_arch = bool(rec.get("from_archived"))
+                    reused_should_archive = bool(
+                        from_cid and from_cid.lower() != existing_cid.lower() and not already_arch
+                    )
                     rec["status"] = "completed"
                     rec["ready_via"] = how
                     rec["completed_at"] = rec.get("completed_at") or _iso_now()
                     _atomic_json(q / ROTATION_STATE_FILE, st)
-                    return {
+                    reused_ready_result = {
                         "status": "READY",
                         "reused": True,
                         "key": key,
@@ -695,31 +694,33 @@ def rotate_conversation(
                         "from_cid": from_cid,
                         "new_cid": existing_cid,
                         "ready_via": how,
-                        "from_archived": archived_old,
+                        "from_archived": already_arch,
                     }
-                age_s = _now() - float(rec.get("created_ts") or 0.0)
-                if rec.get("status") == "pending" and age_s < float(pol.get("rotation_stall_alert_s", 300)):
-                    new_cid = existing_cid
-                    reused = True
-            attempts = int(rec.get("attempts") or 0)
-            if not new_cid and attempts >= max_attempts:
-                rec["status"] = "failed"
-                rec["last_error"] = f"max_attempts({max_attempts}) reached without READY"
-                rec["updated_at"] = _iso_now()
-                _atomic_json(q / ROTATION_STATE_FILE, st)
-                return {
-                    "status": "FAILED",
-                    "key": key,
-                    "role": canon,
-                    "target": target,
-                    "from_cid": from_cid,
-                    "new_cid": existing_cid,
-                    "error": rec["last_error"],
-                }
+                else:
+                    age_s = _now() - float(rec.get("created_ts") or 0.0)
+                    if rec.get("status") == "pending" and age_s < float(pol.get("rotation_stall_alert_s", 300)):
+                        new_cid = existing_cid
+                        reused = True
+            if reused_ready_result is None:
+                attempts = int(rec.get("attempts") or 0)
+                if not new_cid and attempts >= max_attempts:
+                    rec["status"] = "failed"
+                    rec["last_error"] = f"max_attempts({max_attempts}) reached without READY"
+                    rec["updated_at"] = _iso_now()
+                    _atomic_json(q / ROTATION_STATE_FILE, st)
+                    return {
+                        "status": "FAILED",
+                        "key": key,
+                        "role": canon,
+                        "target": target,
+                        "from_cid": from_cid,
+                        "new_cid": existing_cid,
+                        "error": rec["last_error"],
+                    }
         else:
             rec = {"attempts": 0}
 
-        if not new_cid:
+        if reused_ready_result is None and not new_cid:
             prompt = _build_takeover_prompt(canon, target, from_cid, handover_path, q, extra_prompt)
             tags = ["auto-rotate", canon, target]
             try:
@@ -763,6 +764,25 @@ def rotate_conversation(
             })
             st["rotations"][key] = rec
             _atomic_json(q / ROTATION_STATE_FILE, st)
+
+    if reused_ready_result is not None:
+        if reused_should_archive:
+            archived_now = _archive_conversation(from_cid, env=env)
+            if archived_now:
+                with _file_lock(q):
+                    st = _load_rotation_state(q)
+                    rec = st["rotations"].get(key)
+                    if isinstance(rec, dict):
+                        rec["from_archived"] = True
+                        rec["updated_at"] = _iso_now()
+                        _atomic_json(q / ROTATION_STATE_FILE, st)
+                reused_ready_result["from_archived"] = True
+            else:
+                with _file_lock(q):
+                    st = _load_rotation_state(q)
+                    rec = st["rotations"].get(key)
+                    reused_ready_result["from_archived"] = bool(isinstance(rec, dict) and rec.get("from_archived"))
+        return reused_ready_result
 
     # Wait outside lock until successor takes over binding or writes verified READY marker
     t0 = _now()
