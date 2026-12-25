@@ -1,0 +1,57 @@
+{
+  "id": "AR104-02",
+  "slug": "certveto_rl",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "CertVeto-RL: Certified Counterfactual Dominance and Anti-Censorship Action Verification for Decoupled Model-Based RL",
+  "brief": {
+    "loss": "Decoupled action-verifier RL (exemplified by VETO, OpenReview 2VMRk0ojD2, ICLR 2027) filters candidate actions with a supervised short-horizon world model while keeping Critic Bellman updates strictly on real transitions. However, execution-time action filtering left-truncates (censors) the replay buffer, inducing two symmetric structural failures: (1) Forward Censorship: myopic short-horizon verification rejects non-myopic detour/wind-up actions and permanently locks false-negative rejected actions out of replay; naive optimism (UCB or Thompson sampling over a verifier ensemble) breaks censoring only via an N-candidate Winner-s-Curse OOD explosion that un-vetoes catastrophic actions. (2) Backward Censorship: rejected bad actions never enter the replay buffer, leaving the real-data Critic Q unconstrained and OOD-overestimated on the exact actions being vetoed, causing actor-verifier divergence and severe Zero-Veto Deployment Collapse when the verifier is turned off; meanwhile, naive 5-line BC distillation onto verifier winners enforces an equality imitation constraint toward a myopic/noisy verifier, permanently biasing asymptotic optimality and collapsing exploration entropy.",
+    "prior": "VETO (OpenReview 2VMRk0ojD2, ICLR 2027, Peri et al.); MRS.Q / The Surprising Difficulty of Search in MBRL (arXiv:2601.21306, ICML 2026); CAPI (OpenReview onXkWy1rsX, ICLR 2027, avg 3.67); FAITH (arXiv:2610.12432, 2026-10); R2-WAM (arXiv:2610.04913, 2026-10); WAV (arXiv:2604.01985, ICLR 2026 Workshop); NEUBAY (arXiv:2512.04341, ICML 2026 poster); DR.Q (arXiv:2605.11711, ICML 2026 poster); TapSampling (arXiv:2605.25547, ICML 2026 poster); SAILR (ICML 2021); Even-Dar Action Elimination (JMLR 2006).",
+    "gap": "No prior decoupled action-verifier RL framework unifies forward anti-censorship and backward counterfactual critic grounding via a single replay-calibrated uncertainty partition (Wild OOD set, Certified-Dominated Veto set, Uncertain Safe-Manifold Survivor set) that simultaneously prevents N-candidate OOD Winner-s-Curse catastrophes, rescues non-myopic detours via a shift-invariant sign-safe reliability-gated Q_min terminal bridge outside Bellman targets (exact Markov 1-step branch + (H-1)-step policy continuation), and eliminates survivorship-biased critic OOD blindness via a live-recertified zero-contamination one-sided stop-gradient counterfactual dominance hinge on free rejected proposals.",
+    "baseline": "Veto-1 #1: Vanilla VETO (short-horizon supervised world-model verifier + high-UTD LayerNorm SAC-LN) and VETO + MRS.Q-style Q_min (explicitly isolating gains beyond arXiv:2601.21306); Veto-1 #2: VETO + 5-line BC Distillation onto verifier winners (-lambda_bc * log pi(a*|s), directly testing asymptotic unbiasedness and entropy preservation vs equality imitation); Veto-1 #3: VETO + Thompson Sampling Ensemble (M=5), VETO + UCB (+beta*sigma), VETO + epsilon-Bypass (eps=0.1), and VETO + Blind CQL-Random Penalty at matched candidate counts N in {4, 16, 64}; plus Model-Free SAC-LN baseline.",
+    "falsifier": "Stage-0a/b STOP if (1) Vanilla VETO exhibits <5% Zero-Veto Deployment Gap and negligible (<10%) rejected-action Q overestimation across both DMControl non-monotonic control and MetaWorld manipulation; (2) VETO + 5-line BC Distillation suffers no asymptotic/entropy penalty and matches or beats CertVeto-RL on both sample efficiency and Zero-Veto Deployment; or (3) VETO + Thompson Ensemble achieves equal or higher return at N=16/64 without elevated catastrophic OOD execution rates.",
+    "covered": false,
+    "crowding": 4,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.154,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (0/10 position anchors; top-10 ICML 2026 main-track MBRL & verifier peers)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_02_certveto_rl",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "sample_efficiency_and_zero_veto_deployment_gain_over_veto_bc_and_thompson",
+    "unit": "pp",
+    "target": 12.0,
+    "minimum": 6.0,
+    "cost_cap": 24.0,
+    "guard": "Pure continuous single-step off-policy high-UTD LayerNorm SAC (SAC-LN, UTD=4; zero action-chunk, flow, or diffusion action heads; exact Markov 1-step candidate branch + (H-1)-step mu_pi continuation); Stage-0a mandatory floor calibration (base SAC-LN achieves 20%-75% normalized return/SR before Stage-0b to prevent 0%-floor deadzones); Bellman critic TD targets computed 100% on real transitions; shift-invariant sign-safe terminal gating and live-recertified dominance hinge (zero stale-veto poisoning); asymptotic return >= SAC-LN and >= VETO + 5-line BC; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all compared arms executed on the same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.5 GPUh) if base SAC-LN hits 0%-floor (<20%) across all pre-registered calibration tasks OR Vanilla VETO shows <5% Zero-Veto Deployment Gap AND <10% rejected-action Q-overestimation AND Thompson/UCB shows no N-scaling OOD degradation; halt after Stage-0b (<=2.5 GPUh) if CertVeto-RL fails to beat BOTH VETO and VETO+Q_min by >= +8 pp SR (MetaWorld) / +10% return (DMControl), OR fails to beat VETO+5-line BC by >= +8 pp on Zero-Veto Deployment / +10% asymptotic return, OR loses to VETO+Thompson Ensemble or VETO+Blind CQL-Random at N=16.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b calibration of (kappa, tau_ood quantile q, lambda_dom); locked holdout_seeds=[201, 202, 203, 204, 205] for Tier-1/Tier-2 confirmation with SHA-256 initial-state fingerprint disjointness verified via tier1_harness.",
+    "ml_models": [
+      "CertVeto-RL (SAC-LN + M=5 Lightweight Supervised World-Model Ensemble + Tri-Partition Certified Anti-Censorship Verifier + Live-Recertified One-Sided Counterfactual Dominance Critic Hinge)",
+      "Vanilla VETO & VETO + MRS.Q-style Q_min (ICLR 2027 2VMRk0ojD2 / ICML 2026 2601.21306)",
+      "VETO + 5-line BC Distillation & VETO + Blind CQL-Random Penalty",
+      "VETO + Thompson Sampling Ensemble / UCB / epsilon-Bypass (M=5, matched N)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "DMControl Continuous Control (hopper-hop, walker-run, quadruped-run, cartpole-swingup-sparse / acrobot-swingup — non-monotonic detour & catastrophic-fall regimes calibrated to 20%-75% SAC-LN headroom)",
+      "MetaWorld Robotic Manipulation (pick-place-v2, push-v2, basketball-v2, peg-insert-side-v2 — multi-stage reach-grasp-place calibrated to 20%-75% SAC-LN headroom with myopic traps & drop failures)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 1.5,
+      "stage0b_prototype_duel": 2.5,
+      "tier1_and_tier2_confirm": 20.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
