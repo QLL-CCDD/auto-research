@@ -1,0 +1,58 @@
+{
+  "id": "AR109-02",
+  "slug": "forkcrn_wm",
+  "lane": "AR109",
+  "track": "jepa_wm_transfer",
+  "date": "2026-12-25",
+  "title": "ForkCRN-WM: Common-Random-Numbers Multi-Branch Control-Variate Imagination for Latent World-Model Reinforcement Learning",
+  "brief": {
+    "loss": "Modern latent world-model RL agents—DreamerV3 (Nature 2025, arXiv:2301.04104), R2-Dreamer (ICLR 2026, arXiv:2603.18202), and TWISTER (arXiv:2503.04416)—unconditionally dropped pathwise dynamics backpropagation (ac_grads=False) and train their actors via single-branch (G=1) REINFORCE over H=15 imagined rollouts for both discrete and continuous action spaces (verified verbatim in NM512/r2dreamer/dreamer.py:L478-504,L566-585 and danijar/dreamerv3/dreamerv3/agent.py:L411-415). Single-branch imagination REINFORCE suffers two coupled gradient-estimation pathologies: (1) slow-EMA critic lag bias b_psi(s_t) = V^pi(s_t) - v_psi(s_t) in low-data Atari-100k, contact-cliff MetaWorld-v3, and non-stationary continual shifts, which inflates advantage MSE quadratically; and (2) high discrete 32x32 categorical RSSM transition stochasticity (unimix=0.01, OneHotDist.rsample in rssm.py:L194,219-220; multi-rollout spread documented in arXiv:2610.28779), confounding action credit assignment with latent transition luck. Naive cross-domain LLM GRPO/WMPO (arXiv:2511.09515) drops terminal critic bootstrapping v_psi(s_H) causing horizon myopia and sparse-reward std blowup, while uncoupled G=2 RLOO (arXiv:2402.14740) doubles single-branch variance (G/(G-1)=2x) on clean low-noise tasks.",
+    "prior": "DreamerV3 (Hafner et al., Nature 2025, arXiv:2301.04104); R2-Dreamer (Morihira et al., ICLR 2026, arXiv:2603.18202); TWISTER (arXiv:2503.04416); Look Back / REINFORCE Look Back (arXiv:2611.29259); TWICE (arXiv:2610.31544); Same Noise, Better Gradients (OpenReview preprint LPLRjy43Kp, 2026, non-accepted); WMPO (ICLR 2026, arXiv:2511.09515); World-Env (arXiv:2509.24948); SDI Stochastic Dreamer Imagination (arXiv:2610.28779); Probabilistic Dreaming (arXiv:2603.04715); Measuring the Value of World-Model Updates (arXiv:2609.10954); Dropout-GRPO (arXiv:2606.10184); Learning Without Critics (arXiv:2511.03527); WISE (arXiv:2609.03681); DRILL (arXiv:2610.30814); ReCal-VLA (arXiv:2611.41252); EPIG-Tree (arXiv:2609.20004); VinePPO (arXiv:2410.01679); The World Model Remembers, the Actor Forgets (arXiv:2607.19749); RLOO (arXiv:2402.14740); Buy 4 REINFORCE Samples (Kool et al., ICLR 2019 Workshop, openreview:r1lgTGL5DE); DeepSeekMath GRPO (arXiv:2402.03300); T-REINFORCE (arXiv:2110.15072); Mirage of Action-Dependent Baselines (Tucker et al., ICML 2018, arXiv:1802.10031); RELAX (arXiv:1711.00123); REBAR (arXiv:1703.07370); Variance-Aware Baselines RLVR (arXiv:2511.23310); GRASP (arXiv:2602.00475).",
+    "gap": "No prior world-model RL or variance-reduction method combines forward latent RSSM G-way sibling forking at matched rollout budget B=M*G with (1) exact unimix-preserving shared 32x32 categorical Gumbel-Max Common Random Numbers (CRN) coupling across sibling transitions (requiring no separate hindsight counterfactual WM as in arXiv:2611.29259 and no external simulator RNG-reset API as in OpenReview LPLRjy43Kp) and (2) a unified, zero-hyperparameter, 2-fold cross-fitted all-horizon control variate hat_A_t^(j) = (Delta_t^(j) - hat_beta_t^cf * bar_Delta_t^(-j)) / ret_scale preserving terminal critic bootstrapping v_psi(s_H) and max(1,S) scaling. We prove exact finite-sample unbiasedness for all t=0..H-1 (Theorem 1), exact decomposition of shared critic-bias plus CRN transition-luck energy rho_t yielding closed-form beta_t^* = rho_t / (rho_t + (1-rho_t)/(G-1)) in [0,1] (Theorem 2), strict advantage-MSE non-increase eliminating fixed-RLOO clean-task variance blowup (Proposition 3), and Selective High-TD Root Forking preserving 67% unique roots at matched B=1024 (Proposition 4).",
+    "baseline": "B0_Vanilla_MatchedB (official R2-Dreamer & DreamerV3 G=1, B=1024); Veto1a_LargeBatch_1Branch (G=1, B=2048 matched to M=1024xG=2 rollouts); Veto1b_1Line_BatchLOO (1-line minibatch LOO advantage centering across different roots, zero forking); Veto1c_IndepNoise_RLOO (exact same G-way root forking WITHOUT shared Gumbel-Max CRN, isolating CRN coupling); Veto1d_Naive_CriticFree_GRPO (WMPO-style critic-free trajectory GRPO over H=15 without v_psi(s_H)); Veto1e_FixedBeta1_AllT (CRN forking with fixed beta_t=1 at all horizons vs adaptive cross-fitted hat_beta_t^cf); Veto1f_RootOnly_t0_RLOO (CRN control variate at t=0 only vs all horizons t=0..H-1); Veto1g_FasterCritic_EMA (2x critic LR, faster EMA target 0.10, 2x critic updates); Veto1h_ForkCRN_Select (top-50% high-TD selective forking preserving 67% unique roots vs uniform G=2,4); Veto1i_SecondBackbone_DreamerV3 (identical patch on pixel-decoder DreamerV3 rep_loss=dreamer).",
+    "falsifier": "Stage-0a STOP (<=3.0 GPUh, probe_seeds=[101,102]) if (1) Gumbel-Max unimix marginal parity or Theorem 1 finite-sample zero-bias unit test fails; (2) empirical CRN correlation lift rho_0^CRN - rho_0^Indep < 0.08 on sticky Atari-100k AND actor gradient variance reduction vs Veto1c_IndepNoise_RLOO < 15%; (3) matched-B ForkCRN-WM fails >= +12% Atari-100k score OR >= +8 pp MetaWorld-v3 SR over B0_Vanilla_MatchedB, or fails to beat Veto1b_1Line_BatchLOO / Veto1c_IndepNoise_RLOO / Veto1d_Naive_CriticFree_GRPO / Veto1g_FasterCritic_EMA by >5% relative / 5 pp SR across tasks; (4) clean deterministic DMC hopper-hop G27 guardrail regresses > 3% relative return vs B0_Vanilla_MatchedB; or (5) matched-B wall-clock overhead exceeds 1.15x B0_Vanilla_MatchedB.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.165,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.165, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR109_02_forkcrn_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "actor_gradient_variance_reduction_and_sample_efficiency_via_crn_gumbel_multi_branch_control_variate_imagination_across_atari100k_metaworld_v3_and_dmcontrol",
+    "unit": "pct",
+    "target": 20.0,
+    "minimum": 12.0,
+    "cost_cap": 22.0,
+    "guard": "Identical NM512/r2dreamer base codebase (testing both rep_loss=r2dreamer and rep_loss=dreamer) and matched environment-step & rollout budgets across all arms; strict torch.float32 (allow_tf32=False); same physical GPU across all compared arms (G12); zero t=0 leakage (atol=1e-6); exact 5-key arm parity (action_dim, obs_dim, max_steps, action_limit, control_hz); exact unimix=0.01 categorical marginal parity verified by statistical test; clean deterministic DMC G27 guardrail (<=2-3% regression); metaworld 3.1.2 -v3 tasks only; zero maps/navigation/SLAM/dexterous-hands/VLA/BC/action-chunks/flow-diffusion/3B+-training/toy-XML; matched-B wall-clock overhead <= 1.15x vanilla R2-Dreamer (target <= 1.05x).",
+    "stop": "Halt after Stage-0a (<=3.0 GPUh, probe_seeds=[101,102] on sticky Atari-100k Breakout & Seaquest, MetaWorld-v3 peg-insert-side-v3 100k, and clean DMC hopper-hop G27 guardrail) if Gumbel-Max marginal parity or Theorem 1 zero-bias unit test fails, OR empirical CRN correlation lift rho_0^CRN - rho_0^Indep < 0.08 AND actor gradient variance reduction vs IndepNoise-RLOO < 15%, OR matched-B ForkCRN-WM fails >= +12% Atari-100k OR >= +8 pp MetaWorld-v3 SR over vanilla R2-Dreamer, OR loses within 5% relative / 5 pp SR to 1-Line BatchLOO, IndepNoise-RLOO, Naive Critic-Free GRPO, or Faster-Critic-EMA, OR clean DMC guardrail regresses > 3%, OR matched-B wall-clock exceeds 1.15x vanilla; halt after Stage-0b (<=5.0 GPUh, probe_seeds=[101,102,103] across 4 Atari-100k games clean+sticky, 3 MetaWorld-v3 tasks, stochastic+continual DMC, and pixel-decoder DreamerV3) if ForkCRN-WM fails >= +15% Atari-100k IQM AND >= +10 pp MetaWorld-v3 SR over vanilla, or fails >= +8% / >= +6 pp over IndepNoise-RLOO and LargeBatch-1Branch, or regresses > 2% on clean DMC, or fails positive lift on DreamerV3.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b diagnostics and unit verification; locked holdout_seeds=[201, 202, 203, 204, 205] for Tier-1/Tier-2 confirmation across 8 Atari-100k games (clean & sticky), 6 MetaWorld-v3 tasks, 4 DMControl tasks (clean G27 guardrail, stochastic perturbation, 3-task continual shift), and cross-backbone DreamerV3.",
+    "ml_models": [
+      "ForkCRN-WM & ForkCRN-Select (Shared 32x32 Gumbel-Max CRN Multi-Branch Imagination + Cross-Fitted All-Horizon Optimal beta_t^cf Control Variate preserving v_psi(s_H) bootstrapping on R2-Dreamer & DreamerV3)",
+      "Matched-Budget & Rollout-Budget Steelmen (Vanilla G=1 B=1024 R2-Dreamer/DreamerV3, LargeBatch G=1 B=2048 1-Branch, 1-Line BatchLOO Advantage Centering, Faster-Critic-EMA 2x LR/Updates)",
+      "Mechanism-Isolation Ablations (IndepNoise-RLOO without CRN, Naive Critic-Free Trajectory GRPO / WMPO-style, Fixed beta_t=1 All-T, Root-Only t=0 RLOO)",
+      "Second World-Model Family (Pixel-Decoder DreamerV3 rep_loss=dreamer inside identical NM512/r2dreamer codebase)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "Atari-100k Discrete Low-Data & Sticky-Action Suite (Breakout, Seaquest, Boxing, Pong, BankHeist, Frostbite, MsPacman, Hero under both clean sticky=False and stochastic sticky=True p=0.25 at 100k env steps)",
+      "MetaWorld-v3 Contact-Cliff Manipulation & DMControl Clean/Stochastic/Continual Suite (MetaWorld 3.1.2: peg-insert-side-v3, assembly-v3, pick-place-v3, hammer-v3, push-v3, door-open-v3; DMControl: hopper-hop, acrobot-swingup, finger-turn-hard, reacher-hard across clean G27 guardrail, stochastic impulse/action noise, and 3-task continual shift)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 3.0,
+      "stage0b_core_validation": 5.0,
+      "tier1_and_tier2_confirm": 14.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
