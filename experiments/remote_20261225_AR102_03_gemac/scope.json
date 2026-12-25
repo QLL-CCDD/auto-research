@@ -1,0 +1,37 @@
+{
+  "id": "AR102-03",
+  "lane": "AR102",
+  "title": "GE-MAC: Envelope-Constrained Minimax Actor-Critic with Q-Space Lookahead for Robust Continuous Control",
+  "brief": {
+    "loss": "Worst-case return collapse, mode-switching chattering, and nominal-versus-worst-case Pareto degradation in off-policy minimax continuous-control RL under multi-mode continuous physical disturbances (step-by-step external forces/action perturbations) and multi-dimensional dynamics parameter uncertainty.",
+    "prior": "M2TD3 and SoftM2TD3 (Tanabe et al., NeurIPS 2022, arXiv:2211.03413) use hard-min vertex selection or gradient-blind historical frequency weights over N uncertainty particles; RARL (arXiv:1703.02702) and NR-MDP (arXiv:1901.09184) train single simultaneous adversaries; ROSE (Dong et al., AISTATS 2025, PMLR 258:4681-4689) averages worst-k on-policy episodic returns across m SVPG adversaries; UACER (arXiv:2512.10492) uses diversified critic ensembles with time-decaying epistemic variance; IWOCS/IWOCS* (arXiv:2410.06212) solves static low-dim parameter sets via outer CMA-ES/grid search and multi-policy ensembles; MAGICS (arXiv:2409.13867) applies critic-leader Stackelberg implicit differentiation in parameter space for HJ safety; AD-RRL (arXiv:2509.23846) trains diffusion trajectory world models; RAPO (arXiv:2604.10974) reweights dynamics ensembles; Constrained Max-Min MORL (arXiv:2605.31388), CoMOGA (arXiv:2403.00282), and CAGrad (arXiv:2110.14048) aggregate multi-objective or constraint gradients without gap-penalized minimax Q-envelopes or Q-space adversary lookahead; Dem'yanov-Malozemov (1974), Kiwiel (1987), and Polak (1997) establish the classical gap-penalized minimax simplex QP in nonsmooth optimization.",
+    "gap": "Under realistic multi-mode physical disturbances in continuous control, the worst-case action-value envelope min_omega Q(s,a,omega) develops sharp nonsmooth creases where competing failure modes exhibit opposing action gradients of unequal norm, while lagging simultaneous adversaries violate Danskin envelope conditions and induce rotational limit cycles. Hard-min (M2TD3) chatters indefinitely across crease faces; value-only soft-min (SoftM2TD3 / Boltzmann) is blind to gradient geometry and strictly decreases worst-case value when tied modes have asymmetric gradient norms; pure MGDA ignores value gaps and lets non-worst modes dominate; and outer search (IWOCS*) cannot optimize step-by-step state-conditioned disturbances or high-dimensional 6D-12D parameter spaces. No prior off-policy minimax actor-critic pairs monotone-guarded Q-space extragradient adversary lookahead with the exact reward-scale-invariant Dem'yanov-Malozemov/Sion-dual action-trust-region simplex QP across tracked disturbance modes while strictly respecting per-state dynamic vs batch-level static minimax structure.",
+    "baseline": "M2TD3 (hard-min, same SiLU TD3 critic), SoftM2TD3-Freq (original historical weights), SoftM2TD3-Boltzmann (Veto-1 tuned temperature tau over Q_k), SoftM2TD3-Boltzmann + Extragradient (deadliest Veto-1 isolating gradient geometry vs smooth value weighting + lookahead), M2TD3 + Extragradient (lookahead-only ablation), GE-MAC w/o Extragradient (QP-only ablation), GE-MAC w/o Gap Term (pure MGDA ablation), Multi-Restart Stateless PGD Adversary, DR-TD3 (Domain Randomization), RARL-TD3 / ROSE-S-TD3 (Suite 1), and IWOCS* (Suite 2 static-parameter anchor, explicitly separated as multi-policy ensemble vs single-policy).",
+    "falsifier": "Stage-0a aborts if (1) analytical asymmetric-norm minimax crease probe fails to show monotonic worst-case superiority of GE-MAC over hard-min and Boltzmann soft-min, OR (2) real MuJoCo training snapshots (Ant 3 / Walker 3 / HalfCheetah 3) show <10% frequency of multi-mode crease conflict (at least 2 near-worst modes within rho_tr with negative cross-mode action-gradient cosine); Stage-0b aborts if single-policy GE-MAC fails to improve independent test-time worst-case return by >=10% over M2TD3 AND >=5% over the strongest Veto-1 baseline (SoftM2TD3-Boltzmann, SoftM2TD3-Boltzmann+EG, M2TD3+EG, DR-TD3, ROSE-S-TD3) at matched env-step budget (and non-negative wall-clock-matched gain) across disjoint probe seeds {101, 102}.",
+    "covered": false,
+    "crowding": 1,
+    "claim_type": "method",
+    "target_venue": "ICML 2027",
+    "peer_mean_sim": 0.217
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR102_03_gemac",
+    "target_venue": "ICML 2027",
+    "ml_models": [
+      "TD3 with smooth C^infty SiLU Twin Critics + N-Head Diverse Disturbance Policy (Suite 1: Step-by-Step Continuous Disturbances)",
+      "TD3 with smooth C^infty SiLU Twin Critics + N Stratified/Repulsive Uncertainty Particles (Suite 2: Static 2D-3D and High-Dim 6D-12D Dynamics Uncertainty)"
+    ],
+    "public_benchmark": [
+      "Suite 1: Step-by-Step Continuous Adversarial Disturbance MuJoCo (Robust-Gymnasium arXiv:2502.19652 & RRLS arXiv:2406.08406 RARL-force and NR-MDP action-perturbation wrappers on Ant, HalfCheetah, Walker2d, Hopper)",
+      "Suite 2: Dynamics Parameter Uncertainty MuJoCo (RRLS arXiv:2406.08406 & M2TD3 arXiv:2211.03413 standard 2D/3D mass-friction benchmarks + 6D-12D multi-link mass/friction/damping/actuator-gain extension on Ant, HalfCheetah, Walker2d, Hopper)"
+    ],
+    "axis": "Independent test-time worst-case episodic return (5-restart post-hoc TD3 worst-case adversary in Suite 1; dense uniform 2D/3D grid and Sobol+CMA-ES worst-case search in Suite 2), nominal/average return Pareto frontier, and multi-mode crease-chattering rate.",
+    "unit": "Relative independent test-time worst-case return gain (%) over strongest Veto-1 baseline at matched env-step budget (co-primary: nominal-vs-worst-case Pareto dominance and wall-clock-matched return)",
+    "target": 20.0,
+    "minimum": 5.0,
+    "cost_cap": 18.0,
+    "guard": "Strict torch.float32 (allow_tf32=False, no bf16/fp16); assert_zero_t0_leakage(atol=1e-6); exact 5-key assert_arm_parity (action_dim, obs_dim, max_steps, action_limit, control_hz) with identical SiLU TD3 critic/actor architectures and replay/env-step budgets across all single-policy arms; independent test-time adversary/grid evaluation strictly isolated from training adversaries; exact regime separation (Suite 1 per-state dynamic minimax QP + min_k Bellman target vs Suite 2 batch-level flattened action-field QP + episode-fixed-omega Bellman target, zero Jensen-gap conflation); robust RMS gradient normalizer (immune to outlier modes and vanishing Q-gradients); zero navigation/map/maze tasks; zero flow/diffusion heads; zero 2612.* citations.",
+    "stop": "Hard stop at Stage-0a if real MuJoCo multi-mode crease conflict frequency <10% or analytical crease superiority fails; hard stop at Stage-0b if independent test-time worst-case return gain over strongest Veto-1 baseline (especially SoftM2TD3-Boltzmann+EG and M2TD3+EG) falls below minimum (+5%) or wall-clock-matched return regresses on disjoint probe seeds {101, 102}.",
+    "split": "Probe seeds {101, 102} strictly disjoint from Tier-1/Confirm holdout seeds {201, 202, 203, 204, 205}; hyperparameter lock (trust-region action radius rho_tr, lookahead step eta_omega, repulsion weight, particle count N=5..8) on Walker2d-Adv and HalfCheetah-3 only, then frozen transfer to Ant, Hopper, 2D/3D RRLS, and 6D-12D high-dimensional uncertainty tasks."
+  }
+}
