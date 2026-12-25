@@ -1,0 +1,177 @@
+{
+  "stage": "stage0a_floor_calibration",
+  "idea_id": "AR104-02",
+  "protocol": "SAC-LN (UTD=4, seed=101, action_repeat=2, strict float32)",
+  "headroom_band_pct": [
+    20.0,
+    75.0
+  ],
+  "tasks": {
+    "dmcontrol:hopper-hop": {
+      "batch": "batch1_150k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 150000,
+      "final_return": 66.02,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 6.6,
+      "calibration_band": "BELOW_20_FLOOR",
+      "selected_for_stage0b": false
+    },
+    "dmcontrol:acrobot-swingup": {
+      "batch": "batch1_150k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 150000,
+      "final_return": 25.81,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 2.58,
+      "calibration_band": "BELOW_20_FLOOR",
+      "selected_for_stage0b": false
+    },
+    "dmcontrol:cartpole-swingup-sparse": {
+      "batch": "batch1_150k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 150000,
+      "final_return": 272.8,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 27.28,
+      "calibration_band": "IN_HEADROOM_20_75",
+      "selected_for_stage0b": true
+    },
+    "metaworld:pick-place-v2": {
+      "batch": "batch1_150k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 150000,
+      "final_return": 7.16,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 0.0,
+      "calibration_band": "BELOW_20_FLOOR",
+      "selected_for_stage0b": false
+    },
+    "metaworld:push-v2": {
+      "batch": "batch1_150k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 150000,
+      "final_return": 116.01,
+      "final_sr_pct": 10.0,
+      "norm_score_pct": 10.0,
+      "calibration_band": "BELOW_20_FLOOR",
+      "selected_for_stage0b": false
+    },
+    "dmcontrol:walker-run": {
+      "batch": "batch2_120k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 120000,
+      "final_return": 577.64,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 57.76,
+      "calibration_band": "IN_HEADROOM_20_75",
+      "selected_for_stage0b": true
+    },
+    "metaworld:peg-insert-side-v2": {
+      "batch": "batch2_120k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 120000,
+      "final_return": 277.09,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 0.0,
+      "calibration_band": "BELOW_20_FLOOR",
+      "selected_for_stage0b": false
+    },
+    "metaworld:basketball-v2": {
+      "batch": "batch2_120k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 120000,
+      "final_return": 10.73,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 0.0,
+      "calibration_band": "BELOW_20_FLOOR",
+      "selected_for_stage0b": false
+    },
+    "dmcontrol:quadruped-run": {
+      "batch": "batch2_120k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "calibration_band": "ENV_ERROR: AttributeError(\"module 'numpy' has no attribute 'in1d'\")",
+      "selected_for_stage0b": false
+    },
+    "metaworld:drawer-open-v2": {
+      "batch": "batch3_mw_easy_100k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 100000,
+      "final_return": 4579.69,
+      "final_sr_pct": 100.0,
+      "norm_score_pct": 100.0,
+      "calibration_band": "SATURATED_ABOVE_75",
+      "selected_for_stage0b": false
+    },
+    "metaworld:door-open-v2": {
+      "batch": "batch3_mw_easy_100k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 100000,
+      "final_return": 4522.9,
+      "final_sr_pct": 100.0,
+      "norm_score_pct": 100.0,
+      "calibration_band": "SATURATED_ABOVE_75",
+      "selected_for_stage0b": false
+    },
+    "metaworld:window-open-v2": {
+      "batch": "batch3_mw_easy_100k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 100000,
+      "final_return": 3838.38,
+      "final_sr_pct": 100.0,
+      "norm_score_pct": 100.0,
+      "calibration_band": "SATURATED_ABOVE_75",
+      "selected_for_stage0b": false
+    },
+    "metaworld:reach-wall-v2": {
+      "batch": "batch3_mw_easy_100k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 100000,
+      "final_return": 4813.13,
+      "final_sr_pct": 100.0,
+      "norm_score_pct": 100.0,
+      "calibration_band": "SATURATED_ABOVE_75",
+      "selected_for_stage0b": false
+    },
+    "metaworld:sweep-v2": {
+      "batch": "batch4_mw_hard_100k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 100000,
+      "final_return": 296.74,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 0.0,
+      "calibration_band": "BELOW_20_FLOOR",
+      "selected_for_stage0b": false
+    },
+    "metaworld:hammer-v2": {
+      "batch": "batch4_mw_hard_100k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 100000,
+      "final_return": 4481.22,
+      "final_sr_pct": 100.0,
+      "norm_score_pct": 100.0,
+      "calibration_band": "SATURATED_ABOVE_75",
+      "selected_for_stage0b": true
+    },
+    "metaworld:coffee-push-v2": {
+      "batch": "batch4_mw_hard_100k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 100000,
+      "final_return": 19.05,
+      "final_sr_pct": 0.0,
+      "norm_score_pct": 0.0,
+      "calibration_band": "BELOW_20_FLOOR",
+      "selected_for_stage0b": false
+    },
+    "metaworld:soccer-v2": {
+      "batch": "batch4_mw_hard_100k",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "physics_steps": 100000,
+      "final_return": 543.4,
+      "final_sr_pct": 20.0,
+      "norm_score_pct": 20.0,
+      "calibration_band": "IN_HEADROOM_20_75",
+      "selected_for_stage0b": true
+    }
+  }
+}
