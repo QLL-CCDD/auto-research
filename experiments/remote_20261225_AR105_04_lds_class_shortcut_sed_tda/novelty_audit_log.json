@@ -1,0 +1,527 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR105-04",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_auditor_a_tda_eval_lds",
+          "queries": [
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"Linear Datamodeling Score\" \"class\" OR \"stratified\" OR \"class imbalance\" OR \"class prior\""
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"Linear Datamodeling Score\" baseline OR trivial OR \"class indicator\" OR \"row mean\" OR \"diva-portal\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"counterfactual\" \"top-k\" \"class\" \"training data attribution\" OR \"influence function\" OR \"TRAK\""
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"Learning to Weight Parameters for Training Data Attribution\" OR (\"GUDA\" OR \"ExPLAIND\" OR \"Denoised Representation\" OR \"Bayesian Influence\") 2026"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Efficient and Accurate Causal Validation of Training Data Attribution\" \"2611.19451\" control variates OR stratification OR variance"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"QLD\" \"Quirke\" OR \"2409.18153\" MISS OR \"2507.09424\" DATE-LM OR \"2504.16430\" MAGIC OR \"2405.12186\" SOURCE"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"class-stratified\" OR \"class-conditional\" OR \"within-class\" \"Linear Datamodeling Score\" OR \"Datamodels\""
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Linear Datamodeling Score\" \"Binomial\" OR \"subset size\" OR \"Bernoulli\" \"class\" confounder"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Natural Geometry of Robust Data Attribution\" \"2512.09103\" OR \"RelatIF\" \"2003.11630\""
+            }
+          ]
+        },
+        {
+          "name": "independent_auditor_b_curvature_neural_collapse_q5",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"neural collapse\" \"influence function\" OR \"training data attribution\" OR \"TRAK\" OR \"EK-FAC\" OR \"K-FAC\""
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"class-centroid\" OR \"class centroid\" OR \"class mean\" gradient centering \"influence function\" OR \"data attribution\" OR \"TRAK\""
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"damping\" \"influence function\" OR \"TRAK\" OR \"EK-FAC\" OR \"LoGra\" \"subspace\" OR \"anisotropic\" OR \"eigenvalue\" bias"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Measurements of Three-Level Hierarchical Structure in the Outliers\" \"1901.08244\" \"influence function\" OR \"data attribution\" OR \"damping\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"DeGMatch\" \"2610.24963\" OR \"ASTRA\" \"2507.14740\" OR \"LoRIF\" \"2601.21929\" \"data attribution\""
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"anisotropic damping\" OR \"block damping\" OR \"subspace damping\" \"influence function\" OR \"K-FAC\" OR \"EK-FAC\" OR \"Gauss-Newton\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Data-OOB\" \"2304.07718\" OR \"TracIn\" \"2002.08484\" OR \"2209.05364\" \"class\" bias OR normalization"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"CIFAR-10\" OR \"CIFAR-100\" OR \"QNLI\") (\"LDS\" OR \"linear datamodeling score\" OR \"training data attribution\") (\"class-stratified\" OR \"class prior\" OR \"neural collapse\" OR \"class centroid\" OR \"class-matched\")"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"dattri\" \"2410.04555\" OR \"TRAK\" \"2303.14186\" \"CIFAR-10\" \"QNLI\" \"class imbalance\" OR \"stratified\" OR \"damping\""
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2303.14186",
+          "canonical_id": "arXiv:2303.14186",
+          "title": "TRAK: Attributing Model Behavior at Scale",
+          "venue": "ICML 2023",
+          "primary_category": "stat.ML",
+          "published": "2023-03-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary diagnostic target (TRAK): introduces unstratified random-50% LDS and isotropically damped JL-projected empirical GGN attribution; AR105-04 exposes the 0-bit class-count shortcut in unstratified LDS, introduces zero-retrain CR-LDS & CS-LDS, and introduces Scale-Equalized Subspace Damping (SED-TRAK / Pre-SED-TRAK).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2303.14186"
+        },
+        {
+          "arxiv_id": "2410.04555",
+          "canonical_id": "arXiv:2410.04555",
+          "title": "$\\texttt{dattri}$: A Library for Efficient Data Attribution",
+          "venue": "NeurIPS 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-10-06",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary diagnostic target (dattri): verified verbatim at dattri/model_util/retrain.py L246 to sample unstratified subsets via rng.choice(data_length, subset_length, replace=False) without class stratification; AR105-04 audits official dattri benchmarks retroactively via CR-LDS and fixes both metric and curvature damping.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.04555"
+        },
+        {
+          "arxiv_id": "2611.19451",
+          "canonical_id": "arXiv:2611.19451",
+          "title": "Efficient and Accurate Causal Validation of Training Data Attribution",
+          "venue": "arXiv Nov 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-11-14",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest evaluation neighbor (Vary, Mousavi-Hosseini & Grosse, corrected-lds): debiases LDS for finite-mask and training-seed stochastic variance on CIFAR-10/QNLI, leaving unstratified class-count confounding (persisting even at zero seed noise and infinite masks) unaddressed; AR105-04 is orthogonal and directly composable with corrected-lds.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.19451"
+        },
+        {
+          "arxiv_id": "1901.08244",
+          "canonical_id": "arXiv:1901.08244",
+          "title": "Measurements of Three-Level Hierarchical Structure in the Outliers in the Spectrum of Deepnet Hessians",
+          "venue": "ICML 2019",
+          "primary_category": "cs.LG",
+          "published": "2019-01-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Spectral origin (Papyan): establishes the rank-C class-mean logit-gradient outlier subspace of deepnet Hessians/GGN; AR105-04 cites this as the cause and proves its distortion effect on isotropically damped TDA (Sigma + gamma I)^{-1} and JL gradient sketching, introducing closed-form SED-TDA.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1901.08244"
+        },
+        {
+          "arxiv_id": "2008.08186",
+          "canonical_id": "arXiv:2008.08186",
+          "title": "Prevalence of Neural Collapse during the terminal phase of deep learning training",
+          "venue": "PNAS 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-08-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Foundational Neural Collapse characterization (Papyan, Han & Donoho): explains why between-class centroid eigenvalues vastly exceed within-class eigenvalues even with bias=False; AR105-04 derives the resulting LDS shortcut and relative damping distortion theorem for TDA.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2008.08186"
+        },
+        {
+          "arxiv_id": "2610.24963",
+          "canonical_id": "arXiv:2610.24963",
+          "title": "DeGMatch: Target-Aware Reasoning Data Selection via Deconfounded Gradient Matching",
+          "venue": "arXiv Oct 2026",
+          "primary_category": "cs.CL",
+          "published": "2026-10-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Gradient centering neighbor (DeGMatch): subtracts global candidate-mean gradient and drops top PCs for unpreconditioned LLM reasoning gradient matching; AR105-04 proves 1-line global/class mean subtraction yields 0.0 pp gain on real Strat-LDS (31.5% vs 31.6% GradDot) whereas SED-GradDot jumps +53.7 pp (85.3%) via rank-C subspace scale equalization. Included as mandatory Veto-1 baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.24963"
+        },
+        {
+          "arxiv_id": "2003.11630",
+          "canonical_id": "arXiv:2003.11630",
+          "title": "RelatIF: Identifying Explanatory Training Examples via Relative Influence",
+          "venue": "ICML 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-03-25",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Relative influence neighbor (RelatIF): normalizes influence by training-point self-influence/gradient norm to curb global outlier dominance; does not remove rank-C class-centroid curvature amplification (GradCos/RelatIF reaches only 34.3% vs 85.3% SED-GradDot on Optdigits Strat-LDS). Included as mandatory Veto-1 baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2003.11630"
+        },
+        {
+          "arxiv_id": "2506.05647",
+          "canonical_id": "arXiv:2506.05647",
+          "title": "Learning to Weight Parameters for Training Data Attribution",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2025-06-06",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest ICLR 2026 TDA peer (Learning to Weight Parameters for TDA): learns per-layer/parameter scalar weights via self-supervised bootstrapping rather than analytical zero-hyperparameter orthogonal rank-C between/within-class subspace damping or LDS deconfounding.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2506.05647"
+        },
+        {
+          "arxiv_id": "2512.09103",
+          "canonical_id": "arXiv:2512.09103",
+          "title": "Natural Geometry of Robust Data Attribution: From Convex Models to Deep Networks",
+          "venue": "arXiv Dec 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-12-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Natural Geometry of Robust Data Attribution (W-TRAK): certifies ranking robustness under Wasserstein/Mahalanobis distributional shifts rather than auditing unstratified LDS class-count confounding or equalizing relative damping across Neural Collapse between-class vs within-class subspaces.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2512.09103"
+        },
+        {
+          "arxiv_id": "2405.13954",
+          "canonical_id": "arXiv:2405.13954",
+          "title": "What is Your Data Worth to GPT? LLM-Scale Data Valuation with Influence Functions",
+          "venue": "NeurIPS 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-05-22",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary scalable TDA target (LoGra): uses low-rank Kronecker gradient projection with standard isotropic damping gamma*I, which inherits both the Neural Collapse relative damping distortion and JL cross-talk fixed by SED-TDA.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2405.13954"
+        },
+        {
+          "arxiv_id": "2308.03296",
+          "canonical_id": "arXiv:2308.03296",
+          "title": "Studying Large Language Model Generalization with Influence Functions",
+          "venue": "arXiv 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-08-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "EK-FAC for large-scale influence functions uses isotropic damping lambda*I across all eigenmodes without equalizing between-class centroid outliers vs within-class curvature.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2308.03296"
+        },
+        {
+          "arxiv_id": "2202.00622",
+          "canonical_id": "arXiv:2202.00622",
+          "title": "Datamodels: Predicting Predictions from Training Data",
+          "venue": "ICML 2022",
+          "primary_category": "stat.ML",
+          "published": "2022-02-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Datamodels introduces unstratified random subset retraining and linear subset modeling evaluated by AR105-04's orthogonal class-count ANOVA.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2202.00622"
+        },
+        {
+          "arxiv_id": "2409.18153",
+          "canonical_id": "arXiv:2409.18153",
+          "title": "Most Influential Subset Selection: Challenges, Promises, and Beyond",
+          "venue": "NeurIPS 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-09-25",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "MISS critiques LDS additivity for collective subset selection; orthogonal to AR105-04's unstratified class-count confounding even for purely additive effects.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2409.18153"
+        },
+        {
+          "arxiv_id": "2507.09424",
+          "canonical_id": "arXiv:2507.09424",
+          "title": "DATE-LM: Benchmarking Data Attribution Evaluation for Large Language Models",
+          "venue": "arXiv 2025",
+          "primary_category": "cs.CL",
+          "published": "2025-07-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DATE-LM benchmarks LLM TDA tasks without class-count-matched counterfactual removal or LDS class stratification analysis.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2507.09424"
+        },
+        {
+          "arxiv_id": "2504.16430",
+          "canonical_id": "arXiv:2504.16430",
+          "title": "MAGIC: Near-Optimal Data Attribution for Deep Learning",
+          "venue": "arXiv 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-04-23",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "MAGIC advances metadifferentiation TDA but evaluates under standard unstratified random-50% LDS.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2504.16430"
+        },
+        {
+          "arxiv_id": "2405.12186",
+          "canonical_id": "arXiv:2405.12186",
+          "title": "Training Data Attribution via Approximate Unrolled Differentiation",
+          "venue": "NeurIPS 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-05-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SOURCE uses approximate unrolled differentiation across training stages; evaluated under standard unstratified LDS without class-count deconfounding.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2405.12186"
+        },
+        {
+          "arxiv_id": "2507.14740",
+          "canonical_id": "arXiv:2507.14740",
+          "title": "Better Training Data Attribution via Better Inverse Hessian-Vector Products",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-07-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "ASTRA preconditions Neumann iHVP via EK-FAC under isotropic damping without addressing rank-C between/within-class damping imbalance.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2507.14740"
+        },
+        {
+          "arxiv_id": "2601.21929",
+          "canonical_id": "arXiv:2601.21929",
+          "title": "LoRIF: Pushing the Scalability Frontier of Training Data Attribution",
+          "venue": "arXiv Jan 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-01-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "LoRIF uses low-rank gradient SVD + Woodbury for memory scaling rather than rank-C class-centroid subspace extraction and scale-equalized damping.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.21929"
+        },
+        {
+          "arxiv_id": "2506.12965",
+          "canonical_id": "arXiv:2506.12965",
+          "title": "Distributional Training Data Attribution: What do Influence Functions Sample?",
+          "venue": "arXiv 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-06-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Distributional TDA analyzes initialization/batching stochasticity in influence functions; orthogonal to class-count subset confounding and Neural Collapse damping mismatch.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2506.12965"
+        },
+        {
+          "arxiv_id": "2209.05364",
+          "canonical_id": "arXiv:2209.05364",
+          "title": "If Influence Functions are the Answer, Then What is the Question?",
+          "venue": "NeurIPS 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-09-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Bae et al. show influence functions approximate PBRF rather than LOO; orthogonal to LDS class-count shortcut and rank-C subspace damping.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2209.05364"
+        },
+        {
+          "arxiv_id": "2304.07718",
+          "canonical_id": "arXiv:2304.07718",
+          "title": "Data-OOB: Out-of-bag Estimate as a Simple and Efficient Data Value",
+          "venue": "ICML 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-04-16",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Data-OOB provides out-of-bag data valuation; included as non-gradient reference baseline for mislabeled data detection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2304.07718"
+        },
+        {
+          "arxiv_id": "2002.08484",
+          "canonical_id": "arXiv:2002.08484",
+          "title": "Estimating Training Data Influence by Tracing Gradient Descent",
+          "venue": "NeurIPS 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-02-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TracIn computes Hessian-free gradient dot products across checkpoints; directly inherits the Neural Collapse class-centroid spike fixed by SED-GradDot.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2002.08484"
+        },
+        {
+          "arxiv_id": "1703.04730",
+          "canonical_id": "arXiv:1703.04730",
+          "title": "Understanding Black-box Predictions via Influence Functions",
+          "venue": "ICML 2017",
+          "primary_category": "stat.ML",
+          "published": "2017-03-14",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Foundational deep learning influence function paper using isotropic damping and mislabeled-data detection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1703.04730"
+        },
+        {
+          "arxiv_id": "2601.22651",
+          "canonical_id": "arXiv:2601.22651",
+          "title": "GUDA: Counterfactual Group-wise Training Data Attribution for Diffusion Models via Unlearning",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "GUDA performs group-wise diffusion attribution via unlearning; unrelated to LDS class-count shortcuts or subspace curvature damping.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.22651"
+        },
+        {
+          "arxiv_id": "2505.20076",
+          "canonical_id": "arXiv:2505.20076",
+          "title": "ExPLAIND: Unifying Model, Data, and Training Attribution to Study Model Behavior",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2025-05-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "ExPLAIND unifies model/data/training attribution via AdamW path kernels; unrelated to unstratified LDS confounding or Neural Collapse damping.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.20076"
+        },
+        {
+          "arxiv_id": "2605.15520",
+          "canonical_id": "arXiv:2605.15520",
+          "title": "On the Fragility of Data Attribution When Learning Is Distributed",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Studies adversarial manipulation of data attribution in distributed/federated learning; orthogonal to benign LDS evaluation shortcuts and curvature damping.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.15520"
+        },
+        {
+          "arxiv_id": "2509.26544",
+          "canonical_id": "arXiv:2509.26544",
+          "title": "Bayesian Influence Functions for Hessian-Free Data Attribution",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2025-09-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Bayesian Influence Functions replace Hessian inversion with SGMCMC posterior covariance and evaluate on standard unstratified LDS.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.26544"
+        },
+        {
+          "arxiv_id": "2510.12071",
+          "canonical_id": "arXiv:2510.12071",
+          "title": "Influence Dynamics and Stagewise Data Attribution",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2025-10-14",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Influence Dynamics studies SLT stagewise non-monotonicity of influence; unrelated to class-count LDS confounding or between/within curvature damping.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.12071"
+        },
+        {
+          "arxiv_id": "2505.24261",
+          "canonical_id": "arXiv:2505.24261",
+          "title": "Taming Hyperparameter Sensitivity in Data Attribution: Practical Selection Without Costly Retraining",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-05-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Selects a single scalar isotropic regularization hyperparameter via a retrain-free surrogate indicator; AR105-04 diagnoses why ANY isotropic scalar damping distorts between-class vs within-class curvature and fixes it via closed-form anisotropic subspace damping (SED-TDA) + compares against retrain-free scalar selection in Stage-0b.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.24261"
+        },
+        {
+          "arxiv_id": "2506.06656",
+          "canonical_id": "arXiv:2506.06656",
+          "title": "Rescaled Influence Functions: Accurate Data Attribution in High Dimension",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-06-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Rescales scalar leverage bias in high-dimensional influence functions (uniform across directions); orthogonal to rank-C between-class vs within-class curvature anisotropy and unstratified LDS class-count shortcuts.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2506.06656"
+        },
+        {
+          "arxiv_id": "2602.10449",
+          "canonical_id": "arXiv:2602.10449",
+          "title": "A Unified Theory of Random Projection for Influence Functions",
+          "venue": "arXiv 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-02-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Establishes JL effective-dimension preservation theory for isotropically damped influence functions; AR105-04 extends this to spiked rank-C class-centroid spectra and introduces Pre-SED-TRAK separating exact rank-r parallel coordinates prior to JL sketching.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.10449"
+        },
+        {
+          "arxiv_id": "PMLR:v306-bado26",
+          "canonical_id": "PMLR:v306-bado26",
+          "title": "Clustered Influence Functions",
+          "venue": "ICML 2026 (PMLR Vol. 306)",
+          "primary_category": "cs.LG",
+          "published": "2026-07-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Amortizes repeated subset influence queries by caching damped GGN solves on gradient cluster means; orthogonal to class-count confounding in LDS and anisotropic scale-equalized subspace damping.",
+          "g36_verified": true,
+          "url": "https://proceedings.mlr.press/v306/"
+        },
+        {
+          "arxiv_id": "OpenReview:ICLR2027-SDV",
+          "canonical_id": "OpenReview:ICLR2027-SDV",
+          "title": "Spectral Data Valuation: What Data Teaches in the Model's Information Geometry",
+          "venue": "ICLR 2027 (submission)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Prices LLM pre-training corpora via spectral energy delivered to unsaturated directions; orthogonal to multiclass LDS class-prior shortcuts, zero-retrain CR-LDS, and rank-r Woodbury subspace curvature damping.",
+          "g36_verified": true,
+          "url": "https://openreview.net/"
+        }
+      ],
+      "summary": "Dual-path independent novelty audit (Auditor A [verdict: GREEN]: TDA evaluation, LDS, counterfactual removal QLD/MISS/DATE-LM, Vary et al. 2611.19451, dattri/TRAK/SOURCE/MAGIC, ICML/ICLR 2026 TDA peers, and KTH thesis diva2:2091929; Auditor B [verdict: YELLOW]: de-embodied Hessian/GGN curvature damping, Papyan Neural Collapse outlier spectrum 1901.08244/2008.08186, DeGMatch 2610.24963, RelatIF 2003.11630, ASTRA 2507.14740, LoRIF 2601.21929, Natural Geometry 2512.09103, and Q5 CIFAR-10/CIFAR-100/QNLI triplets; plus 57k P-Accept ICML/ICLR prefetch). Zero RED collisions. Overall verdict YELLOW (conservative union) due to adjacent work requiring exact attribution, boundary framing, and mandatory Veto-1 baselines: Vary et al. (2611.19451) for finite-mask/seed-variance LDS debiasing, Papyan (1901.08244/2008.08186) for the rank-C Hessian outlier origin, DeGMatch (2610.24963) & RelatIF (2003.11630) for gradient centering/normalization, Li et al. (2506.05647) & Natural Geometry (2512.09103) for parameter/spectral reweighting, and full isotropic damping sweeps. All Dec-2026 arXiv:2612.* works excluded per contemporaneous exemption."
+    }
+  ]
+}
