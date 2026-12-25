@@ -1,0 +1,98 @@
+{
+  "stage": "Stage-0a",
+  "subject": {
+    "idea": "NV501-14",
+    "hypothesis_id": "nv501-14-fiberlawm-jepa-v1",
+    "original_endpoint": "潜动作世界模型（LAWM）通过海量无动作视频预训练潜动力学 P_psi(s_t, u_t) 并仅用极少量（1%–5%）带真实连续动作轨迹接地，即可赋能闭环视觉 MPC（CEM / GBP），但现有两类接地范式在接触丰富的视觉操控（OGBench visual-cube / visual-scene 与 Push-T）上陷入双重悖论：(1) 静态状态无关接地 phi(a_t)->u_t（DiLA ICML'26, CoLA-World ICML'26, LAWM in the Wild ICML'26, AdaWorld）在自由空间与接触切换处面临数学非单射性（同一动作 a_t 在不同状态 s_t 下产生截然不同的物体平移/旋转/受阻效应），导致接触任务崩塌（DiLA Upright Block 3.33%、CoLA-World Flat Block 3.33% / 码本利用率 <10%）；(2) 若直接改用朴素状态拼接接地 phi([s_t, a_t])->u_t（含 LAOM 式混合共训），在真实离线 play 数据中状态与动作强相关（我们在真实 OGBench visual-cube-single-play-v0 上已实测线性 R^2(s_t->a_t) = 0.7714、Z轴达 0.9271），无约束 MLP 会发生严重的「状态捷径泄露（State-Shortcut Leakage：Functional-ANOVA 中纯状态偏置 f_S(s) 吃掉监督，离线 MSE 最低但测试期 MPC 遍历不同候选动作时失去分辨力）」与「离支持动作折叠（Off-Support Action Folding：少样本未见动作沿正交方向外推崩溃）」。我们能否在紧凑端到端无解码器像素 JEPA（~16M LeWM 骨架，零像素扩散解码器、零 VQ、零 3B+ 基模）中，用 Functional-ANOVA 零状态捷径残差控制纤维 phi_eta(s_t, a_t) = b_0 + (G_0 + Delta G_eta(s_t)) * a_tilde(a_t)（结构保证 E_{a~U}[phi_eta(s_t, a)] = const 即 f_S(s) === 0，且对 Delta G 施加高于全局底座 G_0 的差异收缩使正交未见动作优雅回退至全局可控地图 G_0），联合不可逆接触保真连续 IDM 与同态反事实动作分离正则，在 1%–5% 动作标注比例下的闭环视觉 MPC 上同时显著超越 5% Scratch Action-Only LeWM、Static phi(a_t)、Naive Concat([s_t, a_t]) + Co-train、Affine+Drift b(s) 与 LAOM-style 强基线？",
+    "target": "few_action_grounded_closed_loop_mpc_sr_and_sobol_shortcut",
+    "scope": "面向 ICML 2027，单卡 L40S 48G / 4090 24G strict FP32（allow_tf32=False），原生端到端轻量训练（~16M，零特权状态、零像素扩散解码器、严禁 VLA/BC/SFT/action-chunk/flow-diffusion/3B+ 基模，严禁踩 VP2 RoboDesk 旧 mujoco-py 坑及 jepa_wm_metaworld 0% 陷阱）。默认 <=2 套公开非饱和视觉操控基准：(1) 主力 3D 载体：seohongpark/ogbench 官方原生 64x64 视觉操控 visual-cube-single-play-v0.npz（1.68 GB，明确采用过滤初态成功 d_0 > 0.04m 的中短偏移协议 offset=25–40 以确保 100% Oracle 处于 55–80% 非饱和高余量带、避开 ngc_100 的 12–22% 搜索天花板）及 visual-scene-play-v0.npz（多物体抽屉/按钮接触切换，Vanilla LeWM ~58%）；(2) 跨套件第二载体（Stage-0 过关后扩展）：Push-T 非饱和中长偏移（d=50–75 过滤初态，直击自由空间vs贴边推转强接触非单射性）。Stage-0 分两段证据驱动推进：Stage-0a（2.5 GPUh）先验 100% Oracle vs 5% Scratch Action-Only LeWM 确认存在 >=30 pp 清晰半监督余量；过关后 Stage-0b（3.5 GPUh）共享 1 次无动作预训练骨架正面决战 Static / Naive Concat+Co-train / Affine+Drift / FiberLAWM。",
+    "mechanism": "FiberLAWM-JEPA（Zero-Shortcut Control-Fiber Grounded Latent Action JEPA）：基于紧凑原生 64x64 像素 JEPA 骨架（~16M LeWM：ViT-Tiny 编码器 E_theta + SIGReg + 6 层 T=3 AdaLN-Zero ARPredictor P_psi），完全零像素解码器、零 VQ 码本、零 Flow/Diffusion 动作头。(1) 不可逆接触保真无动作预训练：在 95%–99% 无动作视频上联合训练连续瓶颈 IDM u_t = q_phi(s_t, s_{t+1}) in R^{d_u}（d_u in {8, 16}，施加同态零残差锚定 ||q_phi(s_t, s_t)||^2 与温和有界范数约束，明确移除 DiLA 破坏不可逆接触的时间反演反对称惩罚）与潜转移 P_psi(s_t, u_t) -> s_hat_{t+1}；(2) Functional-ANOVA 零状态捷径残差控制纤维接地：在 1%–5% 带真实连续动作轨迹上（同时按比例回放无动作池防 FDM 灾难性遗忘），以 phi_eta(s_t, a_t) = b_0 + (G_0 + Delta G_eta(s_t)) * a_tilde(a_t) 替换静态 MLP(a_t) 与朴素 Concat([s_t, a_t])，其中 a_tilde(a_t) 经均匀动作网格实时零均值中心化（E_{a~U}[a_tilde(a)] = 0），严格结构保证 f_S(s) = E_{a~U}[phi_eta(s,a)] - b_0 === 0（零状态捷径泄露，且不依赖 a=0 为静止的狭隘假设，通吃夹爪/绝对坐标/增量动作）；同时对状态相关纤维残差 Delta G_eta(s_t) 施加高于全局可控底座 G_0 的差异权重衰减与谱范数约束，使少样本未见正交动作方向自动平滑回退至全局底座 G_0 而非发散折叠；(3) 同态反事实动作分离与支撑球校准：在带动作样本上叠加同态反事实动作边际损失（鼓励真实动作 a_t 的预测转移明显近于同态随机反事实动作 a_cf）及预训练潜动作支撑球软投影，防止测试期 CEM/GBP 劫持离支持折叠点。",
+    "comparator": "严格同像素骨架（~16M 64x64 LeWM）、同无动作/有动作数据切分（预冻结 fiberlawm_seed_partition.json 同一 1%/2%/5%/10% 轨迹子集）、同卡 strict FP32 与同测试期 MPC（同时报 CEM 与 Adam GBP），对标六大强基线：(1) 100% Action-Labeled Oracle LeWM（全量监督上界）；(2) 5% Scratch Action-Only LeWM（头号存在性 Veto-1：检验无动作预训练是否真有必要）；(3) Static Adapter phi(a_t) + Co-train（复现 DiLA / CoLA-World / 2601.05230 静态映射接地）；(4) Naive Concat([s_t, a_t]) + Co-train（头号方法 Veto-1：5 行状态拼接 + 无动作回放共训，检验状态捷径泄露与 MPC 失明）；(5) Affine + Drift b(s) + Co-train（单变量消融：仅打开纯状态偏置 f_S(s)，直证 f_S(s)===0 的独立净增益）；(6) LAOM-style 5% Co-Supervision（预训练期直接混入 5% 真动作监督，Stage-0b 过关后 Tier-1 必测）。"
+  },
+  "research": {
+    "response": {
+      "path": "experiments/nv501_14_fiberlawm_jepa/strategy_review_07120ea1/response.json",
+      "sha256": "653f11afdaa6a70bb53645e86bc49d936352b8b2b6022d79ddae8f47639a7c2b"
+    },
+    "session": {
+      "path": "experiments/nv501_14_fiberlawm_jepa/strategy_review_07120ea1/session.json",
+      "sha256": "ee92345d161288a9b720c42452d9e0d44a57b672aa5392f57724605ba466322c"
+    },
+    "case": null,
+    "conversation_id": "454c0d46-e8d9-47a7-8cb1-9014ad1ec183",
+    "expires_at": "2027-03-20T00:00:00Z",
+    "dimensions": {
+      "neighbors": {
+        "excerpt": "NV501-14 切中的「少动作接地（1%–5%）在状态-动作强相关数据下引发状态捷径泄露与闭环视觉 MPC 反事实失明」具有真实研究缺口，尚未被现有潜动作世界模型（LAWM）论文以 Functional-ANOVA 零状态捷径控制纤维解决；但材料包存在**一处重大文献事实偏差**（将最核心近邻 `LAWM in the Wild (2601.05230)` 误归类为仅做静态映射 $\\phi(a_t)$，而其原文实际已实现基于 $s_{t-1}$ 的交叉注意力状态条件控制器）与**一处组件重叠**（同态反事实动作边际损失与 `ACA (2610.04539)` 高度重合），必须立即修正边界表述并将论文壁垒严格锚定在「零捷径控制纤维 + 依赖分布可辨识性诊断」上，而非静态 vs 状态条件化的二元对立。",
+        "sources": [
+          "https://arxiv.org/abs/2601.05230",
+          "https://arxiv.org/abs/2502.00379",
+          "https://arxiv.org/abs/2605.15725",
+          "https://arxiv.org/abs/2510.26433",
+          "https://arxiv.org/abs/2611.32226",
+          "https://arxiv.org/abs/2610.04539",
+          "https://arxiv.org/abs/2607.10362",
+          "https://arxiv.org/abs/2603.19312"
+        ]
+      },
+      "nonlearning": {
+        "excerpt": "现有 0-GPU 显微镜实验（[verify_0gpu_fiber_anova.py](file:///c:/Users/33539/Desktop/auto/auto-research/experiments/nv501_14_fiberlawm_jepa/verify_0gpu_fiber_anova.py)）虽直观展示了 `Naive Concat` 的离线 MSE 与反事实 MPC 倒挂现象，但源码存在**三项严重混杂偏差**（正则强度对 `Affine+Drift` 存在 200× 不对称、`Static/Concat` 未给线性动作残差跳连、合成真值刻意令无动作漂移恒为零），因此当前 0-GPU 结果**不足以作为“消除 $f_S(s)$ 带来净增益”的实证铁证**；后续 GPU 对照必须补齐公平调优的状态条件强基线（含 `LAWM-Wild` 交叉注意力控制器与等正则 `Affine+Drift`）及最简平凡基线。",
+        "sources": [
+          "https://arxiv.org/abs/2601.05230",
+          "https://arxiv.org/abs/2610.04539",
+          "https://arxiv.org/abs/2502.00379"
+        ]
+      },
+      "alternatives": {
+        "excerpt": "在单具身视觉操控基准（`OGBench`、`Push-T`）上，所有无标注视频与标注轨迹共享**完全相同的机器人具身与动作空间**，这使得两种更简单、无需学习潜动作瓶颈 $u_t$ 或接地适配器 $\\phi(s,a)$ 的跨范式路线极具杀伤力——**`V-JEPA 2-AC` 式“无动作预训练编码器 + 少动作直接训预测器”**与**`VPT` 式“少动作 IDM 伪标签 + 标准动作条件 LeWM”**。若 NV501-14 未在实验矩阵中正面对标这两类跨范式替代，ICML 2027 审稿人几乎必然以「为什么不直接预训练编码器或用 IDM 标伪标签」直接拒稿。",
+        "sources": [
+          "https://arxiv.org/abs/2506.09985",
+          "https://arxiv.org/abs/2206.11795",
+          "https://arxiv.org/abs/2411.04983",
+          "https://arxiv.org/abs/1506.07365"
+        ]
+      },
+      "mathematics": {
+        "excerpt": "针对总管指定的 $\\tilde{a}(a)$ 零均值中心化与 $\\Delta G_\\eta(s)\\mu_a$ 状态捷径回流问题，严格数学推导给出**否定性警示与明确修补路径**：均匀动作网格中心化 $\\mathbb{E}_{a\\sim\\mathcal{U}}[\\tilde{a}(a)]=0$ **仅保证测试期独立均匀测度下**的 Sobol 纯状态主效应 $f_S^{\\mathcal{U}}(s)\\equiv 0$，**但在行为策略强状态相关（$\\mu_\\beta(s):=\\mathbb{E}_{\\pi_\\beta}[\\tilde{a}(a)\\mid s]\\neq 0$）的训练分布下，只要无监督 IDM 目标 $u_t$ 存在非零自主状态漂移 $d_{\\text{auto}}(s)$，或 $\\psi_a(a)$ 使用非线性 MLP，状态捷径就会通过 $\\Delta G_\\eta(s)\\mu_\\beta(s)$ 后门隐蔽回流**——甚至令 Sobol 诊断指标虚假归零而测试期反事实 MPC 发生符号翻转！同时，`OGBench` 高达 `0.87–0.96` 的动作 lag-1 自相关会在 `T=3` 无动作预训练期诱发更隐蔽的「时序历史捷径」，必须同步检测。",
+        "sources": [
+          "https://doi.org/10.1198/106186007X237892",
+          "https://arxiv.org/abs/2603.19312"
+        ]
+      },
+      "cost": {
+        "excerpt": "按 2026-12-24 统一面向 ICML 2027 的证据驱动算力口径，单卡 L40S/4090 strict FP32 端到端训练 ~16M `LeWM` 架构完全合理（Stage-0 首批 `6.0 GPUh` 账本在单次完训 ~1.8–2.2 GPUh 的假设下基本自洽）；但当前处于 **0.00 GPUh 零实测状态**，且面向 ICML 2027 完整证据链（双套件 + 跨范式基线 + 关键消融 + 3 种子）的真实总算力预计在 **30–48 GPUh** 左右，关键风险不在算力贵，而在**载体余量与标定比例（5% = 50,000 步可能过宽）尚未经哪怕 1 次 GPU 探针确认**。",
+        "sources": [
+          "https://arxiv.org/abs/2603.19312",
+          "https://arxiv.org/abs/2506.09985"
+        ]
+      },
+      "contribution": {
+        "excerpt": "若预探针证实单具身少动作（如 1%–2%）存在显著半监督余量、且纯控制仿射零捷径纤维在剔除 `ACA` 边际损失后仍能同时打赢 `LAWM-Wild` 交叉注意力控制器、等正则 `Affine+Drift`、`V-JEPA 2-AC` 式直接预测器与 `VPT-IDM` 伪标签，NV501-14 具备**清晰的 ICML 2027 主会录用潜力**（“离线 MSE 最低而闭环 MPC 崩塌”的反直觉悖论 + Hooker 依赖分布 Functional-ANOVA 理论诊断 + 极简优雅控制纤维架构，非常契合 ICML 审美）；反之，若仅靠对抗一个被误读的“静态 MLP”与未调优的 `Naive Concat`，则极易以“边际工程技巧 / 遗漏显而易见的 V-JEPA 2-AC 与 VPT-IDM 基线”被拒。",
+        "sources": [
+          "https://arxiv.org/abs/2601.05230",
+          "https://arxiv.org/abs/2506.09985",
+          "https://arxiv.org/abs/2206.11795",
+          "https://doi.org/10.1198/106186007X237892"
+        ]
+      }
+    }
+  },
+  "decision": {
+    "state": "baseline_once",
+    "reason": "独立空白 Antigravity (gemini-4-neon-high, cid=454c0d46-e8d9-47a7-8cb1-9014ad1ec183) 六维外审裁决 Decision: baseline_once。先在已签 6.0 GPUh / 28800s CPU 授权内划拨 <= 3.5 GPUh / <= 16000s CPU 执行一次有限学习预探针（Stage-0a，详遵 p0_review_amendment_note.md 与公平双体制 0-GPU 实证 verify_0gpu_fiber_anova_v2_fair.json）：在 OGBench visual-cube-single-play-v0.npz (原生 64x64 + patch_size=8, strict FP32 allow_tf32=False, offset=25-40 过滤初态 d_0>0.04m, 32 预冻结 probe_seeds=[14101..14132]) 上实测：(1) 100% Oracle LeWM、(2) 5% 与 1% Scratch Action-Only LeWM、(3) V-JEPA 2-AC 跨范式强基线(Action-Free Pretrained Encoder + 1%/5% Direct Action Predictor)、以及 (4) T=1 vs T=3 无动作预训练 IDM 的潜动作 u_t 线性探针（解码真实动作 a_t、动作差分 Delta a_t、方块接触位移 Delta p_cube 与纯状态自主漂移残留 R^2(s_t->u_t)）；过关即升格 continue 进入 Stage-0b（共享无动作骨干正面决战 LAWM-Wild Cross-Attn、等差异正则 Affine+Drift、Naive Concat+LinSkip 与纯线性控制仿射 FiberLAWM，并单变量剥离 ACA 边际损失），未过则立即 stop 或 pivot。",
+    "gates": null,
+    "review": null,
+    "baseline": {
+      "item": "stage0a-few-action-headroom-and-idm-health-probe",
+      "scope": "OGBench visual-cube-single-play-v0.npz (64x64 patch_size=8, strict FP32 allow_tf32=False, offset=25-40 filtering d_0<=0.04m, 32 frozen probe_seeds=[14101..14132], zero holdout touch, nested 1%/2%/5% labeled splits from fiberlawm_seed_partition.json): run (1) 100% Oracle LeWM, (2) 5% & 1% Scratch Action-Only LeWM, (3) Action-Free Pretrained Encoder + 1%/5% Direct Action Predictor (V-JEPA 2-AC cross-paradigm comparator), and (4) T=1 vs T=3 action-free IDM linear probes measuring R^2(u_t->a_t), R^2(u_t->Delta a_t), R^2(u_t->Delta p_cube), and autonomous state drift residual R^2(s_t->u_t).",
+      "method": "learning_probe",
+      "cost_limit": "<= 3.50 GPUh, CPU <= 16000s (within 6.0 GPUh / 28800s authorization)",
+      "stop": "完成一次有限学习预探针即停止并交回审评：须同时满足 (1) 100% Oracle LeWM >= 50%、(2) 在 1%/2%/5% 选定标注率下相对 Scratch 与 V-JEPA 2-AC 式 Pretrained Encoder + Direct Action Predictor 均保留 >= 15-20 pp 清晰余量、(3) 所选 T=1 或 T=3 无动作 IDM 能高保真线性解码真实动作 a_t 与方块接触位移且自主状态残留 R^2(s_t->u_t) 受控，才升级 continue 开启 Stage-0b；否则立即 stop 或 pivot。",
+      "evidence": [
+        "experiments/nv501_14_fiberlawm_jepa/strategy_review_07120ea1/response.json",
+        "experiments/nv501_14_fiberlawm_jepa/p0_review_amendment_note.md",
+        "experiments/nv501_14_fiberlawm_jepa/verify_0gpu_fiber_anova_v2_fair.json"
+      ]
+    }
+  }
+}
