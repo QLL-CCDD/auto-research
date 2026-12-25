@@ -1,0 +1,23 @@
+Device: NVIDIA A100-SXM4-80GB | CUDA 12.8 | PyTorch 2.8.0+cu128
+
+========================================================================
+PART 1: EXACT LP-VALUE VERIFICATION VS EXPLICIT HiGHS (4/4 FORMULATIONS)
+========================================================================
+  mnist_n300_l2_kmedian_k10        | HiGHS= 2189.378029 (14.97s) | CM-FP64 err=3.07e-13 sound=True | CM-TritonF32 err=3.00e-13 sound=True (16.08s)
+  mnist_n500_l2_kmedian_k20        | HiGHS= 3347.470194 (150.06s) | CM-FP64 err=2.85e-06 sound=True | CM-TritonF32 err=1.73e-05 sound=True (17.03s)
+  mnist_n500_l2sq_kmedoids_k20     | HiGHS=24430.448296 (137.19s) | CM-FP64 err=6.81e-06 sound=True | CM-TritonF32 err=8.94e-06 sound=True (19.51s)
+  mnist_n500_cosine_kmedoids_k20   | HiGHS=  135.568434 (84.40s) | CM-FP64 err=1.41e-06 sound=True | CM-TritonF32 err=3.76e-06 sound=True (20.00s)
+  mnist_n500_l2_zoutlier_k20_z25   | HiGHS= 3102.621836 (98.13s) | CM-FP64 err=8.85e-07 sound=True | CM-TritonF32 err=1.76e-05 sound=True (19.96s)
+  fmnist_n500_l2_ufl_hetero        | HiGHS= 3968.511860 (15.40s) | CM-FP64 err=5.39e-13 sound=True | CM-TritonF32 err=1.03e-07 sound=True (5.29s)
+
+========================================================================
+PART 2: TRITON TENSOR-CORE SRAM SWEEP VS PyKeOps SIMT & DENSE MATERIALIZED
+========================================================================
+[KeOps] Generating code for Sum_Reduction reduction (with parameters 1) of formula (ReLU(a-Sqrt(Sum((b-c)**2)))-ReLU(ReLU(a-Sqrt(Sum((b-c)**2)))-d))**2+ReLU(ReLU(a-Sqrt(Sum((b-c)**2)))-d) with a=Var(0,1,0), b=Var(1,128,0), c=Var(2,128,1), d=Var(3,1,2) ... OK
+  n= 10000 d=128 l2     | Tri-FP32=    5.7ms (   24MB) | Tri-TF32=    1.2ms | PyKeOps=    37.6ms (x6.65 / x31.73) | FP64-Cert=   71.5ms
+  n= 25000 d=128 l2     | Tri-FP32=   31.2ms (   46MB) | Tri-TF32=    6.2ms | PyKeOps=   124.2ms (x3.98 / x19.95) | FP64-Cert=  128.8ms
+  n= 50000 d=128 l2     | Tri-FP32=  123.1ms (   84MB) | Tri-TF32=   17.4ms | PyKeOps=   300.0ms (x2.44 / x17.28) | FP64-Cert=  574.2ms
+  n=100000 d=128 l2     | Tri-FP32=  398.6ms (  160MB) | Tri-TF32=   68.1ms | PyKeOps=  1077.3ms (x2.70 / x15.82) | FP64-Cert= 1901.0ms
+  n=200000 d=128 l2     | Tri-FP32= 1498.6ms (  311MB) | Tri-TF32=  266.7ms | PyKeOps=  4108.5ms (x2.74 / x15.41) | FP64-Cert= 7512.9ms
+[KeOps] Generating code for Sum_Reduction reduction (with parameters 1) of formula ReLU(a-Sqrt(Sum((b-c)**2))) with a=Var(0,1,0), b=Var(1,784,0), c=Var(2,784,1) ... OK
+[KeOps] Generating code for Sum_Reduction reduction (with parameters 1) of formula (ReLU(a-Sqrt(Sum((b-c)**2)))-ReLU(ReLU(a-Sqrt(Sum((b-c)**2)))-d))**2+ReLU(ReLU(a-Sqrt(Sum((b-c)**2)))-d) with a=Var(0,1,0), b=Var(1,784,0), c=Var(2,784,1), d=Var(3,1,2) ... OK
