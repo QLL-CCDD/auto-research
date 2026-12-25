@@ -195,6 +195,58 @@
           "cited": true,
           "delta_boundary": "Small convex QP/LP fairness projection layers via cvxpylayers on classification outputs; not large-n low-rank graph/spectral SDP layers.",
           "g36_verified": false
+        },
+        {
+          "arxiv_id": "2210.08387",
+          "canonical_id": "arXiv:2210.08387",
+          "title": "Time-Varying Semidefinite Programming: Path Following a Burer-Monteiro Factorization",
+          "venue": "SIOPT 2024 (Bellon, Grussler, Henrion, Kungurtsev)",
+          "primary_category": "math.OC",
+          "published": "2022-10-15",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Studies time-varying BM path following using horizontal space projection H_{V*}={H: V*^T H = H^T V*} to quotient O(r*) rotational gauge symmetry in factor space, but retains unscaled Sigma-coupled parallel variables mixed with the zero block of S* inside the (1,1) operator (suffering kappa(Sigma)^2 ill-conditioning and nested zero-block saddle structure) and performs forward path-following rather than reverse-mode matrix-free VJP with exact (M_dot, Delta_perp) orthogonal splitting and QR/SVD J_M block decoupling. Explicitly benchmarked as Veto-1a+ steelman across kappa(Sigma) in {1, 10, 10^2, 10^3}.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2210.08387"
+        },
+        {
+          "arxiv_id": "2508.17522",
+          "canonical_id": "arXiv:2508.17522",
+          "title": "Differentiating Through a Quadratic Cone Program",
+          "venue": "arXiv (2025-08-24, diffQCP)",
+          "primary_category": "math.OC",
+          "published": "2025-08-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Extends ambient DiffCP HSDE differentiation to quadratic cone programs; still operates in ambient S^n space with O(n^3) PSD projection derivatives and O(n^2) memory rather than O(nr*) active-face quotient-manifold BM differentiation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2508.17522"
+        },
+        {
+          "arxiv_id": "2601.08362",
+          "canonical_id": "arXiv:2601.08362",
+          "title": "Stratification for Nonlinear Semidefinite Programming",
+          "venue": "arXiv (2026-01-13)",
+          "primary_category": "math.OC",
+          "published": "2026-01-13",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Theoretical stratification and sensitivity analysis of nonlinear SDP rank manifolds; does not construct an O(nr*+m) GPU matrix-free 3-block active-face implicit differentiation layer with QR J_M decoupling and deflated Lanczos certificates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.08362"
+        },
+        {
+          "arxiv_id": "2604.05374",
+          "canonical_id": "arXiv:2604.05374",
+          "title": "LMI-Net: Linear Matrix Inequality--Constrained Neural Networks via Differentiable Projection Layers",
+          "venue": "arXiv (2026-04-07)",
+          "primary_category": "cs.LG",
+          "published": "2026-04-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Small-matrix differentiable LMI projection layers for control/stability networks; does not scale to n=1000..4000 low-rank BM graph/fairness SDPs via active-face quotient-manifold implicit differentiation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2604.05374"
         }
       ],
       "summary": "Dual-searcher zero-shared-context novelty audit (20 executed web queries covering Q1-Q5 + 23 P-Accept/arXiv prefetched hits + primary-source pdftotext inspection of dOPT 2609.33828, 2606.13825, 2610.34590, 2405.19309, 2607.17933; Auditor A = YELLOW, Auditor B = YELLOW, union = YELLOW with 0 RED collision). Primary high-overlap competitor dOPT (2609.33828, Sep 2026) derives ambient S^n critical-cone constraints U_0^{*T} dZ U_0* = 0 and PSD curvature H* requiring full O(n^3) eigendecomposition, O((n-r*)^2) explicit nullspace constraints, dense KKT solves (n<=150 CPU), and MOSEK forward solves. QBM-DiffSDP proves algebraic equivalence while eliminating all O(n^2) nullspace constraints and O(r*) gauge nullspaces via O(nr^2) thin-SVD active-face orthonormal coordinates (M_dot, Delta_perp) and matrix-free O(nr*+m) 3-block KKT adjoints + FP64 polish + Lanczos certification scaling to n=4000. Per Auditor B, task-level Veto-1 steelmen explicitly include DMoN/MinCutPool+AL and Differentiable Kleindessner Nullspace eigh."
