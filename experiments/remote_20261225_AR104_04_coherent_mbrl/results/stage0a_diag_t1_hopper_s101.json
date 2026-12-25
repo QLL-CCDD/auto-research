@@ -1,0 +1,290 @@
+{
+  "experiment": "AR104-04_stage0a_track1_hopper",
+  "task": "hopper",
+  "env_id": "Hopper-v4",
+  "mode": "track1",
+  "seeds": [
+    101
+  ],
+  "grad_steps": 25000,
+  "global_kappa_prior": 0.15,
+  "global_alpha_cvar": 0.25,
+  "fp32_hardware": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.7.0+cu126"
+  },
+  "arm_parity": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "MOBILE",
+      "Uniform-WC",
+      "Coherent-MBRL",
+      "Coherent-MBRL-Trunc"
+    ],
+    "matched_fields": {
+      "action_dim": 3,
+      "obs_dim": 11,
+      "max_steps": 1000,
+      "action_limit": 1.0,
+      "control_hz": 1.0
+    }
+  },
+  "eval_seeds_sha": "97eee9f237742542",
+  "track1_offline": {
+    "aggregate": {
+      "MOBILE": {
+        "d4rl_norm_mean": 1.17,
+        "d4rl_norm_std": 0.0,
+        "raw_return_mean": 17.84,
+        "pred_V_s0_mean": 231.62,
+        "true_G_s0_mean": 16.54,
+        "ood_v_ratio_mean": 14.006,
+        "Delta_rect_rel_pct_mean": -4.45,
+        "wall_s_mean": 181.12,
+        "total_synth_transitions": 891915
+      },
+      "Uniform-WC": {
+        "d4rl_norm_mean": 1.8,
+        "d4rl_norm_std": 0.0,
+        "raw_return_mean": 38.16,
+        "pred_V_s0_mean": 211578.48,
+        "true_G_s0_mean": 33.78,
+        "ood_v_ratio_mean": 6262.868,
+        "Delta_rect_rel_pct_mean": -9.5,
+        "wall_s_mean": 136.44,
+        "total_synth_transitions": 892031
+      },
+      "Coherent-MBRL": {
+        "d4rl_norm_mean": 1.9,
+        "d4rl_norm_std": 0.0,
+        "raw_return_mean": 41.67,
+        "pred_V_s0_mean": 3159.05,
+        "true_G_s0_mean": 36.52,
+        "ood_v_ratio_mean": 86.514,
+        "Delta_rect_rel_pct_mean": -11.57,
+        "wall_s_mean": 143.04,
+        "total_synth_transitions": 892076
+      },
+      "Coherent-MBRL-Trunc": {
+        "d4rl_norm_mean": 1.32,
+        "d4rl_norm_std": 0.0,
+        "raw_return_mean": 22.62,
+        "pred_V_s0_mean": 225.1,
+        "true_G_s0_mean": 20.83,
+        "ood_v_ratio_mean": 10.809,
+        "Delta_rect_rel_pct_mean": 0.66,
+        "wall_s_mean": 148.58,
+        "total_synth_transitions": 889391
+      }
+    },
+    "per_seed": {
+      "101": {
+        "ensemble_diag": {
+          "mode": "naive_bootstrap",
+          "M": 7,
+          "prior_scale": 0.15,
+          "N_used": 250263,
+          "K_trajs": 544,
+          "ensemble_norm_mse": 0.01692,
+          "epistemic_var_mean": 0.002,
+          "aleatoric_var_mean": 0.01072,
+          "epistemic_share": 0.1575,
+          "epi_std_p99": 0.5989,
+          "effective_worlds": 7.0,
+          "posthoc_hidden_mass_r2": null,
+          "ensemble_ckpt_sha": "c106ec13b9f3a85f7d5b4b9d1f7f804e62215ed7ef9dd2ac04b781aa312a3bdb"
+        },
+        "arms": {
+          "MOBILE": {
+            "arm": "MOBILE",
+            "critic_K_twin_heads": 1,
+            "critic_param_count": 139778,
+            "total_synthetic_transitions": 891915,
+            "train_wall_s": 181.12,
+            "pred_V_s0": 231.622,
+            "pred_V_s0_max_world": 231.622,
+            "pred_V_s0_min_world": 231.622,
+            "final_lambda": null,
+            "lambda_tv_tail": null,
+            "trunc_ood_frac": 0.0,
+            "mean_return": 17.843,
+            "std_return": 0.918,
+            "mean_disc_return": 16.537,
+            "mean_len": 13.7,
+            "d4rl_norm_score": 1.17,
+            "ood_v_ratio": 14.006,
+            "live_delta_rect": {
+              "J_per_world": [
+                17.9,
+                18.099,
+                17.908,
+                17.753,
+                16.641,
+                18.618,
+                19.533
+              ],
+              "J_coh_min": 16.641,
+              "J_coh_cvar": 17.117,
+              "J_pointwise": 16.622,
+              "J_rect": 17.879,
+              "Delta_rect_min": -1.238,
+              "Delta_rect_cvar": -0.762,
+              "Delta_rect_rel_pct": -4.45,
+              "Delta_spatial": 0.019
+            },
+            "ensemble_ckpt_sha": "c106ec13b9f3a85f7d5b4b9d1f7f804e62215ed7ef9dd2ac04b781aa312a3bdb"
+          },
+          "Uniform-WC": {
+            "arm": "Uniform-WC",
+            "critic_K_twin_heads": 7,
+            "critic_param_count": 978446,
+            "total_synthetic_transitions": 892031,
+            "train_wall_s": 136.44,
+            "pred_V_s0": 211578.477,
+            "pred_V_s0_max_world": 1487982.125,
+            "pred_V_s0_min_world": -2596.57,
+            "final_lambda": [
+              0.1429,
+              0.1429,
+              0.1429,
+              0.1429,
+              0.1429,
+              0.1429,
+              0.1429
+            ],
+            "lambda_tv_tail": null,
+            "trunc_ood_frac": 0.0,
+            "mean_return": 38.157,
+            "std_return": 0.703,
+            "mean_disc_return": 33.783,
+            "mean_len": 28.5,
+            "d4rl_norm_score": 1.8,
+            "ood_v_ratio": 6262.868,
+            "live_delta_rect": {
+              "J_per_world": [
+                24.85,
+                20.377,
+                26.527,
+                17.708,
+                27.068,
+                62.155,
+                27.699
+              ],
+              "J_coh_min": 17.708,
+              "J_coh_cvar": 18.852,
+              "J_pointwise": 17.708,
+              "J_rect": 20.642,
+              "Delta_rect_min": -2.935,
+              "Delta_rect_cvar": -1.791,
+              "Delta_rect_rel_pct": -9.5,
+              "Delta_spatial": 0.0
+            },
+            "ensemble_ckpt_sha": "c106ec13b9f3a85f7d5b4b9d1f7f804e62215ed7ef9dd2ac04b781aa312a3bdb"
+          },
+          "Coherent-MBRL": {
+            "arm": "Coherent-MBRL",
+            "critic_K_twin_heads": 7,
+            "critic_param_count": 978446,
+            "total_synthetic_transitions": 892076,
+            "train_wall_s": 143.04,
+            "pred_V_s0": 3159.05,
+            "pred_V_s0_max_world": 424217.406,
+            "pred_V_s0_min_world": 226.835,
+            "final_lambda": [
+              0.3983,
+              0.1198,
+              0.0045,
+              0.1876,
+              0.0775,
+              0.0912,
+              0.1209
+            ],
+            "lambda_tv_tail": 0.01493,
+            "trunc_ood_frac": 0.0,
+            "mean_return": 41.67,
+            "std_return": 0.543,
+            "mean_disc_return": 36.515,
+            "mean_len": 24.4,
+            "d4rl_norm_score": 1.9,
+            "ood_v_ratio": 86.514,
+            "live_delta_rect": {
+              "J_per_world": [
+                25.94,
+                21.599,
+                24.016,
+                30.705,
+                24.987,
+                24.792,
+                23.803
+              ],
+              "J_coh_min": 21.599,
+              "J_coh_cvar": 22.544,
+              "J_pointwise": 21.599,
+              "J_rect": 25.151,
+              "Delta_rect_min": -3.552,
+              "Delta_rect_cvar": -2.608,
+              "Delta_rect_rel_pct": -11.57,
+              "Delta_spatial": 0.001
+            },
+            "ensemble_ckpt_sha": "c106ec13b9f3a85f7d5b4b9d1f7f804e62215ed7ef9dd2ac04b781aa312a3bdb"
+          },
+          "Coherent-MBRL-Trunc": {
+            "arm": "Coherent-MBRL-Trunc",
+            "critic_K_twin_heads": 7,
+            "critic_param_count": 978446,
+            "total_synthetic_transitions": 889391,
+            "train_wall_s": 148.58,
+            "pred_V_s0": 225.104,
+            "pred_V_s0_max_world": 283.036,
+            "pred_V_s0_min_world": 213.559,
+            "final_lambda": [
+              0.0049,
+              0.0053,
+              0.0083,
+              0.3596,
+              0.0075,
+              0.1548,
+              0.4596
+            ],
+            "lambda_tv_tail": 1.15136,
+            "trunc_ood_frac": 0.0022,
+            "mean_return": 22.62,
+            "std_return": 0.678,
+            "mean_disc_return": 20.826,
+            "mean_len": 15.9,
+            "d4rl_norm_score": 1.32,
+            "ood_v_ratio": 10.809,
+            "live_delta_rect": {
+              "J_per_world": [
+                22.455,
+                23.975,
+                86.686,
+                87.356,
+                31.764,
+                22.231,
+                24.716
+              ],
+              "J_coh_min": 22.231,
+              "J_coh_cvar": 22.327,
+              "J_pointwise": 22.172,
+              "J_rect": 22.18,
+              "Delta_rect_min": 0.051,
+              "Delta_rect_cvar": 0.147,
+              "Delta_rect_rel_pct": 0.66,
+              "Delta_spatial": 0.06
+            },
+            "ensemble_ckpt_sha": "c106ec13b9f3a85f7d5b4b9d1f7f804e62215ed7ef9dd2ac04b781aa312a3bdb"
+          }
+        }
+      }
+    }
+  },
+  "elapsed_s": 687.8
+}
