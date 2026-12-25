@@ -1,0 +1,341 @@
+{
+  "idea_id": "AR108-04",
+  "verdict": "STOP",
+  "decision_stage": "stage0b_core_probe_plus_g20_noiseless_falsification",
+  "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "strict_fp32": true,
+  "allow_tf32": false,
+  "probe_seeds": [
+    101,
+    202
+  ],
+  "holdout_seeds": [
+    303,
+    404,
+    505,
+    606,
+    707
+  ],
+  "patch4_assertions": {
+    "pusht_relative_and_corr": {
+      "relative": true,
+      "set_state_diff": 0.0,
+      "corr_mean": 0.9885949170240329
+    },
+    "reacher_iid_const_vel_mse_vs_oracle": {
+      "const_vel_1step_mse": 0.46430085599422455,
+      "oracle_affine_1step_mse": 0.16204357147216797
+    },
+    "ogbench_dinov2_spatial4x4_pca_oracle_sr_pct": 39.58333333333333
+  },
+  "arms": {
+    "Oracle_ActionSup_AffineWM": {
+      "ogbench_s101_cem_sr_pct": 25.0,
+      "ogbench_s101_norm_return_pct": 36.9939,
+      "ogbench_s101_r2_lin": 1.0,
+      "ogbench_s101_r2_cond": 1.0,
+      "ogbench_s101_delta_r2_gauge": 0.0,
+      "ogbench_s101_lrc30": 0.7985,
+      "reacher_smooth_s101_cem_sr_pct": 58.3333,
+      "reacher_smooth_s101_norm_return_pct": 74.4433,
+      "reacher_smooth_s101_r2_lin": 1.0,
+      "reacher_smooth_s101_delta_r2_gauge": 0.0,
+      "reacher_iid_s101_cem_sr_pct": 50.0,
+      "reacher_iid_s101_r2_lin": 1.0
+    },
+    "Oracle_ActionSup_LeWM": {
+      "ogbench_s101_cem_sr_pct": 33.3333,
+      "ogbench_s101_norm_return_pct": 35.9898,
+      "ogbench_s101_r2_lin": 1.0,
+      "ogbench_s101_r2_cond": 1.0,
+      "ogbench_s101_delta_r2_gauge": 0.0,
+      "ogbench_s101_lrc30": 0.8052,
+      "reacher_smooth_s101_cem_sr_pct": 41.6667,
+      "reacher_smooth_s101_norm_return_pct": 71.8803,
+      "reacher_smooth_s101_r2_lin": 1.0,
+      "reacher_smooth_s101_delta_r2_gauge": 0.0,
+      "reacher_iid_s101_cem_sr_pct": 58.3333,
+      "reacher_iid_s101_r2_lin": 1.0
+    },
+    "B1_Vanilla_ContLAM": {
+      "ogbench_s101_cem_sr_pct": 16.6667,
+      "ogbench_s101_norm_return_pct": 19.4098,
+      "ogbench_s101_r2_lin": 0.0645,
+      "ogbench_s101_r2_cond": 0.3699,
+      "ogbench_s101_delta_r2_gauge": 0.3054,
+      "ogbench_s101_lrc30": 0.4998,
+      "reacher_smooth_s101_cem_sr_pct": 0.0,
+      "reacher_smooth_s101_norm_return_pct": 23.0871,
+      "reacher_smooth_s101_r2_lin": -0.0016,
+      "reacher_smooth_s101_delta_r2_gauge": 0.2722,
+      "reacher_iid_s101_cem_sr_pct": 8.3333,
+      "reacher_iid_s101_r2_lin": -0.0022
+    },
+    "B3_CLAW_GRL_LAM": {
+      "ogbench_s101_cem_sr_pct": 8.3333,
+      "ogbench_s101_norm_return_pct": 12.4121,
+      "ogbench_s101_r2_lin": 0.019,
+      "ogbench_s101_r2_cond": 0.3334,
+      "ogbench_s101_delta_r2_gauge": 0.3144,
+      "ogbench_s101_lrc30": -0.083,
+      "reacher_smooth_s101_cem_sr_pct": 20.8333,
+      "reacher_smooth_s101_norm_return_pct": 38.8335,
+      "reacher_smooth_s101_r2_lin": -0.0039,
+      "reacher_smooth_s101_delta_r2_gauge": 0.2101,
+      "reacher_iid_s101_cem_sr_pct": 4.1667,
+      "reacher_iid_s101_r2_lin": -0.002
+    },
+    "Veto1a_Additive_LAM": {
+      "ogbench_s101_cem_sr_pct": 8.3333,
+      "ogbench_s101_norm_return_pct": 16.736,
+      "ogbench_s101_r2_lin": 0.015,
+      "ogbench_s101_r2_cond": 0.2777,
+      "ogbench_s101_delta_r2_gauge": 0.2626,
+      "ogbench_s101_lrc30": 0.6521,
+      "reacher_smooth_s101_cem_sr_pct": 4.1667,
+      "reacher_smooth_s101_norm_return_pct": 23.2175,
+      "reacher_smooth_s101_r2_lin": -0.0027,
+      "reacher_smooth_s101_delta_r2_gauge": 0.2009,
+      "reacher_iid_s101_cem_sr_pct": 16.6667,
+      "reacher_iid_s101_r2_lin": -0.0022
+    },
+    "B4_TERRA_EAT_LAM": {
+      "ogbench_s101_cem_sr_pct": 8.3333,
+      "ogbench_s101_norm_return_pct": 20.0202,
+      "ogbench_s101_r2_lin": 0.0244,
+      "ogbench_s101_r2_cond": 0.291,
+      "ogbench_s101_delta_r2_gauge": 0.2666,
+      "ogbench_s101_lrc30": 0.0764,
+      "reacher_smooth_s101_cem_sr_pct": 29.1667,
+      "reacher_smooth_s101_norm_return_pct": 45.61,
+      "reacher_smooth_s101_r2_lin": -0.0025,
+      "reacher_smooth_s101_delta_r2_gauge": 0.1948,
+      "reacher_iid_s101_cem_sr_pct": 0.0,
+      "reacher_iid_s101_r2_lin": -0.0009
+    },
+    "Veto1e_PerturbedAffine": {
+      "ogbench_s101_cem_sr_pct": 12.5,
+      "ogbench_s101_norm_return_pct": 24.1283,
+      "ogbench_s101_r2_lin": 0.0721,
+      "ogbench_s101_r2_cond": 0.3902,
+      "ogbench_s101_delta_r2_gauge": 0.3181,
+      "ogbench_s101_lrc30": 0.7327,
+      "reacher_smooth_s101_cem_sr_pct": 8.3333,
+      "reacher_smooth_s101_norm_return_pct": 35.2595,
+      "reacher_smooth_s101_r2_lin": -0.003,
+      "reacher_smooth_s101_delta_r2_gauge": 0.2105,
+      "reacher_iid_s101_cem_sr_pct": 4.1667,
+      "reacher_iid_s101_r2_lin": -0.0016
+    },
+    "Veto1f_JacobianSmooth": {
+      "ogbench_s101_cem_sr_pct": 12.5,
+      "ogbench_s101_norm_return_pct": 19.1694,
+      "ogbench_s101_r2_lin": 0.0378,
+      "ogbench_s101_r2_cond": 0.3493,
+      "ogbench_s101_delta_r2_gauge": 0.3116,
+      "ogbench_s101_lrc30": 0.7329,
+      "reacher_smooth_s101_cem_sr_pct": 4.1667,
+      "reacher_smooth_s101_norm_return_pct": 22.9686,
+      "reacher_smooth_s101_r2_lin": -0.0029,
+      "reacher_smooth_s101_delta_r2_gauge": 0.2226,
+      "reacher_iid_s101_cem_sr_pct": 0.0,
+      "reacher_iid_s101_r2_lin": -0.002
+    },
+    "GaugeFlat_LAM": {
+      "ogbench_s101_cem_sr_pct": 16.6667,
+      "ogbench_s101_norm_return_pct": 23.2366,
+      "ogbench_s101_r2_lin": 0.0705,
+      "ogbench_s101_r2_cond": 0.3551,
+      "ogbench_s101_delta_r2_gauge": 0.2846,
+      "ogbench_s101_lrc30": 0.7074,
+      "reacher_smooth_s101_cem_sr_pct": 0.0,
+      "reacher_smooth_s101_norm_return_pct": 26.5159,
+      "reacher_smooth_s101_r2_lin": -0.0036,
+      "reacher_smooth_s101_delta_r2_gauge": 0.1758,
+      "reacher_iid_s101_cem_sr_pct": 25.0,
+      "reacher_iid_s101_r2_lin": -0.002
+    },
+    "Abl_NoLie": {
+      "ogbench_s101_cem_sr_pct": 12.5,
+      "ogbench_s101_norm_return_pct": 25.1116,
+      "ogbench_s101_r2_lin": 0.0633,
+      "ogbench_s101_r2_cond": 0.354,
+      "ogbench_s101_delta_r2_gauge": 0.2907,
+      "ogbench_s101_lrc30": 0.6604,
+      "reacher_smooth_s101_cem_sr_pct": 4.1667,
+      "reacher_smooth_s101_norm_return_pct": 37.0039,
+      "reacher_smooth_s101_r2_lin": -0.0034,
+      "reacher_smooth_s101_delta_r2_gauge": 0.1815,
+      "reacher_iid_s101_cem_sr_pct": 12.5,
+      "reacher_iid_s101_r2_lin": -0.002
+    },
+    "Abl_PT_RotOnly": {
+      "ogbench_s101_cem_sr_pct": 12.5,
+      "ogbench_s101_norm_return_pct": 23.093,
+      "ogbench_s101_r2_lin": 0.0394,
+      "ogbench_s101_r2_cond": 0.3397,
+      "ogbench_s101_delta_r2_gauge": 0.3004,
+      "ogbench_s101_lrc30": 0.7072,
+      "reacher_smooth_s101_cem_sr_pct": 0.0,
+      "reacher_smooth_s101_norm_return_pct": 27.5057,
+      "reacher_smooth_s101_r2_lin": -0.0033,
+      "reacher_smooth_s101_delta_r2_gauge": 0.226,
+      "reacher_iid_s101_cem_sr_pct": 12.5,
+      "reacher_iid_s101_r2_lin": -0.0016
+    },
+    "Abl_NoPT": {
+      "ogbench_s101_cem_sr_pct": 20.8333,
+      "ogbench_s101_norm_return_pct": 22.2288,
+      "ogbench_s101_r2_lin": 0.0622,
+      "ogbench_s101_r2_cond": 0.3701,
+      "ogbench_s101_delta_r2_gauge": 0.3079,
+      "ogbench_s101_lrc30": 0.7198,
+      "reacher_smooth_s101_cem_sr_pct": 0.0,
+      "reacher_smooth_s101_norm_return_pct": 30.5858,
+      "reacher_smooth_s101_r2_lin": -0.0022,
+      "reacher_smooth_s101_delta_r2_gauge": 0.2356,
+      "reacher_iid_s101_cem_sr_pct": 8.3333,
+      "reacher_iid_s101_r2_lin": -0.0016
+    },
+    "NegCtrl_ShuffledPairs": {
+      "ogbench_s101_cem_sr_pct": 12.5,
+      "ogbench_s101_norm_return_pct": 28.8703,
+      "ogbench_s101_r2_lin": 0.0766,
+      "ogbench_s101_r2_cond": 0.321,
+      "ogbench_s101_delta_r2_gauge": 0.2444,
+      "ogbench_s101_lrc30": 0.1987,
+      "reacher_smooth_s101_cem_sr_pct": 4.1667,
+      "reacher_smooth_s101_norm_return_pct": 20.1319,
+      "reacher_smooth_s101_r2_lin": -0.0025,
+      "reacher_smooth_s101_delta_r2_gauge": 0.1827,
+      "reacher_iid_s101_cem_sr_pct": 8.3333,
+      "reacher_iid_s101_r2_lin": -0.0019
+    }
+  },
+  "g20_noiseless_summary": {
+    "noiseless_raw6_iid": {
+      "latent_dim": 6,
+      "rho": 0.0,
+      "arms": {
+        "Oracle_ActionSup_AffineWM": {
+          "test_mse": 0.000614
+        },
+        "B1_Vanilla_ContLAM": {
+          "test_mse": 0.000152,
+          "r2_lin": 0.556,
+          "r2_cond": 0.984,
+          "delta_r2_gauge": 0.428
+        },
+        "Veto1a_Additive_LAM": {
+          "test_mse": 0.003495,
+          "r2_lin": 0.727,
+          "r2_cond": 0.986,
+          "delta_r2_gauge": 0.259
+        },
+        "GaugeFlat-LAM": {
+          "test_mse": 0.000152,
+          "r2_lin": 0.454,
+          "r2_cond": 0.985,
+          "delta_r2_gauge": 0.53
+        },
+        "Abl_NoLie": {
+          "test_mse": 0.000143,
+          "r2_lin": 0.504,
+          "r2_cond": 0.985,
+          "delta_r2_gauge": 0.481
+        },
+        "Abl_PT_RotOnly": {
+          "test_mse": 0.000219,
+          "r2_lin": 0.516,
+          "r2_cond": 0.984,
+          "delta_r2_gauge": 0.469
+        }
+      }
+    },
+    "noiseless_curved32_iid": {
+      "latent_dim": 32,
+      "rho": 0.0,
+      "arms": {
+        "Oracle_ActionSup_AffineWM": {
+          "test_mse": 0.001514
+        },
+        "B1_Vanilla_ContLAM": {
+          "test_mse": 0.000279,
+          "r2_lin": 0.66,
+          "r2_cond": 0.989,
+          "delta_r2_gauge": 0.329
+        },
+        "Veto1a_Additive_LAM": {
+          "test_mse": 0.005705,
+          "r2_lin": 0.808,
+          "r2_cond": 0.989,
+          "delta_r2_gauge": 0.181
+        },
+        "GaugeFlat-LAM": {
+          "test_mse": 0.000739,
+          "r2_lin": 0.569,
+          "r2_cond": 0.99,
+          "delta_r2_gauge": 0.421
+        },
+        "Abl_NoLie": {
+          "test_mse": 0.000738,
+          "r2_lin": 0.593,
+          "r2_cond": 0.989,
+          "delta_r2_gauge": 0.397
+        },
+        "Abl_PT_RotOnly": {
+          "test_mse": 0.000745,
+          "r2_lin": 0.627,
+          "r2_cond": 0.989,
+          "delta_r2_gauge": 0.363
+        }
+      }
+    },
+    "noiseless_curved32_smooth": {
+      "latent_dim": 32,
+      "rho": 0.85,
+      "arms": {
+        "Oracle_ActionSup_AffineWM": {
+          "test_mse": 0.000741
+        },
+        "B1_Vanilla_ContLAM": {
+          "test_mse": 0.000146,
+          "r2_lin": 0.422,
+          "r2_cond": 0.976,
+          "delta_r2_gauge": 0.554
+        },
+        "Veto1a_Additive_LAM": {
+          "test_mse": 0.002372,
+          "r2_lin": 0.308,
+          "r2_cond": 0.978,
+          "delta_r2_gauge": 0.671
+        },
+        "GaugeFlat-LAM": {
+          "test_mse": 0.000282,
+          "r2_lin": 0.334,
+          "r2_cond": 0.978,
+          "delta_r2_gauge": 0.644
+        },
+        "Abl_NoLie": {
+          "test_mse": 0.000287,
+          "r2_lin": 0.322,
+          "r2_cond": 0.978,
+          "delta_r2_gauge": 0.655
+        },
+        "Abl_PT_RotOnly": {
+          "test_mse": 0.000354,
+          "r2_lin": 0.35,
+          "r2_cond": 0.977,
+          "delta_r2_gauge": 0.628
+        }
+      }
+    }
+  },
+  "hard_kill_triggers": [
+    "Stage-0b R2_lin lift over B1 failed (< +0.20): OGBench +0.006 (0.071 vs 0.065), Reacher-smooth -0.002 (-0.004 vs -0.002), Reacher-iid 0.000, Push-T -0.004.",
+    "Stage-0b Delta_R2_gauge reduction failed (< 50%): OGBench -6.6% (0.285 vs 0.305).",
+    "Stage-0b 100-shot state-free calibrated CEM planning SR failed (< +10 pp over strongest baseline, < +15 pp over B1): OGBench 16.7% vs B1 16.7% (and Abl_NoPT 20.8%); Reacher-smooth 0.0% vs B4 29.2% / B3 20.8%; Push-T 4.2% (LRC30 0.297 vs Veto1a 0.345 / Veto1f 0.340).",
+    "Temporal-pairing destruction negative control (NegCtrl_ShuffledPairs) matched/exceeded GaugeFlat-LAM on OGBench (R2_lin 0.077 vs 0.071; NormRet 28.9% vs 23.2%).",
+    "G20 noiseless Markov curved-manifold diagnostic confirmed fundamental theoretical failure: even with R2_cond=0.985-0.990 and test_mse~1e-4, GaugeFlat-LAM, Abl_NoLie, and Abl_PT_RotOnly all scored strictly BELOW unregularized B1_Vanilla_ContLAM (0.454/0.504/0.516 vs 0.556 on raw6_iid; 0.569/0.593/0.627 vs 0.660 on curved32_iid; 0.334/0.322/0.350 vs 0.422 on curved32_smooth) and far below trivial additive Veto1a (0.727 / 0.808 on i.i.d.) due to variable inertia M(q)^{-1} anisotropy and Riemannian holonomy."
+  ]
+}

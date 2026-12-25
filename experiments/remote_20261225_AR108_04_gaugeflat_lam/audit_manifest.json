@@ -1,0 +1,63 @@
+{
+  "idea_id": "AR108-04",
+  "status": "STOP_PROPOSED",
+  "kl_reduction_mode": "not_applicable",
+  "deterministic_seed_invariance_verified": true,
+  "probe_seeds": [
+    101,
+    202
+  ],
+  "holdout_seeds": [
+    303,
+    404,
+    505,
+    606,
+    707
+  ],
+  "headlines": [
+    {
+      "name": "g20_noiseless_curved32_iid_r2_lin_falsification",
+      "benchmark": "G20 Noiseless DMControl Reacher-Hard curved-32D i.i.d. (linear action R2)",
+      "unit": "fraction",
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "baseline_sr": 0.66,
+      "method_sr": 0.569,
+      "json_path": "experiments/remote_20261225_AR108_04_gaugeflat_lam/results/g20_noiseless_diagnostic.json",
+      "json_keys": {
+        "baseline": "regimes.noiseless_curved32_iid.arms.B1_Vanilla_ContLAM.r2_lin",
+        "method": "regimes.noiseless_curved32_iid.arms.GaugeFlat-LAM.r2_lin"
+      }
+    },
+    {
+      "name": "ogbench_s101_cem_sr_falsification",
+      "benchmark": "OGBench visual-cube-single-play-v0 (Regime A DINOv2 spatial4x4_pca)",
+      "unit": "pct",
+      "baseline_sr": 16.6667,
+      "method_sr": 16.6667,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "STOP falsification verdict (0.0 pp gain: 16.7% -> 16.7%, no positive claim). B1 is weak (<20%) due to visual gauge entanglement and non-action residual hijacking; matched-backbone Oracle_ActionSup_LeWM achieves 33.3% (s101) / 39.6% (2-seed mean) on the same cached dataset.",
+      "json_path": "experiments/remote_20261225_AR108_04_gaugeflat_lam/results/stage0_stop_summary.json",
+      "json_keys": {
+        "baseline": "arms.B1_Vanilla_ContLAM.ogbench_s101_cem_sr_pct",
+        "method": "arms.GaugeFlat_LAM.ogbench_s101_cem_sr_pct"
+      }
+    },
+    {
+      "name": "reacher_smooth_s101_cem_sr_falsification",
+      "benchmark": "DMControl Reacher-Hard smooth (Regime A DINOv2 spatial4x4_pca k=3)",
+      "unit": "pct",
+      "baseline_sr": 0.0,
+      "method_sr": 0.0,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "STOP falsification verdict (0.0 pp gain: 0.0% -> 0.0%, no positive claim). B1 collapses under smooth action correlation (rho=0.85) + non-action visual residuals; matched-backbone Oracle_ActionSup_AffineWM achieves 58.3% (s101) / 47.9% (2-seed mean) on the same cached dataset.",
+      "json_path": "experiments/remote_20261225_AR108_04_gaugeflat_lam/results/stage0_stop_summary.json",
+      "json_keys": {
+        "baseline": "arms.B1_Vanilla_ContLAM.reacher_smooth_s101_cem_sr_pct",
+        "method": "arms.GaugeFlat_LAM.reacher_smooth_s101_cem_sr_pct"
+      }
+    }
+  ]
+}
