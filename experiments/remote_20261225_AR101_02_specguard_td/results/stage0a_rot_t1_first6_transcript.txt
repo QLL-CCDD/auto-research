@@ -1,0 +1,95 @@
+=== PRE-FLIGHT ASSERTIONS PASSED (PLAN 1A) ===
+{
+  "fp32": {
+    "seed": 2027,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.8.0+cu128"
+  },
+  "parity": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "Vanilla-LN-TD",
+      "Hypersphere-TD",
+      "Veto1a-JointBN-CrossQ",
+      "Veto1b-DeepCORAL",
+      "Veto1c-DR3",
+      "Veto1d-JointZCA-FullCov",
+      "Veto1e-DeepLogCORAL",
+      "SpectralNorm-TD",
+      "Ours-SpecGuard-TD"
+    ],
+    "matched_fields": {
+      "action_dim": 8,
+      "obs_dim": 16,
+      "max_steps": 15000,
+      "action_limit": 1.0,
+      "control_hz": 1
+    }
+  },
+  "t0": {
+    "zero_t0_leakage_verified": true,
+    "window": "t=0",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+      "null_zero_shift",
+      "axis_aligned_tail",
+      "rotated_mean_skewed"
+    ]
+  },
+  "invariances": {
+    "invariances_verified": true,
+    "scale_loss_rel_err": 6.512470433624666e-08,
+    "scale_grad_rel_err": 1.974329807266353e-06,
+    "rot_mu1_rel_err": 6.589598354490764e-07,
+    "subspace_vs_eigh_rel_err": 0.0005822462915917698,
+    "subspace_mu1": 2.1268317699432373,
+    "exact_eigh_mu1": 2.128070831298828,
+    "indefinite_min_eig_tested": -2.582294225692749
+  },
+  "mp_null": {
+    "mp_null_zero_verified": true,
+    "d": 512,
+    "B": 256,
+    "n_steps": 200,
+    "beta": 0.05,
+    "tau_sym_fixed": 1.05,
+    "old_single_batch_ratio_loss": 242.1614,
+    "old_single_batch_ratio_rho": 3510.4458,
+    "old_unshrunk_dual_ema_wachter_loss": 5.4677,
+    "old_unshrunk_dual_ema_wachter_rho": 1.8408,
+    "plan1a_indep_null_loss": 0.0,
+    "plan1a_indep_null_rho": 1.02562,
+    "plan1a_ar1_07_null_loss": 0.0,
+    "plan1a_ar1_07_null_rho": 1.02818
+  }
+}
+=== USING PRE-CALIBRATED FROZEN lambda_spec = 0.2 ===
+[rotated_mean_skewed | tau=1.0 | s=101 | Vanilla-LN-TD          ] MSE=84155.3672 rSym= 1.669 rShf= 5.945 minReA=-0.0791 erank=  6.1 rms=1.73 div=False t=69.8s
+[rotated_mean_skewed | tau=1.0 | s=101 | Hypersphere-TD         ] MSE=605.8040 rSym= 1.356 rShf= 2.810 minReA=-0.0469 erank=  1.3 rms=0.03 div=False t=99.9s
+[rotated_mean_skewed | tau=1.0 | s=101 | Veto1a-JointBN-CrossQ  ] MSE=129062.2656 rSym= 2.813 rShf=24.640 minReA=-0.2654 erank=  2.4 rms=1.32 div=True t=79.5s
+[rotated_mean_skewed | tau=1.0 | s=101 | Veto1b-DeepCORAL       ] MSE=7693.2065 rSym= 1.607 rShf= 5.068 minReA=-0.0978 erank= 16.0 rms=1.21 div=False t=116.7s
+[rotated_mean_skewed | tau=1.0 | s=101 | Veto1c-DR3             ] MSE=4215.4939 rSym= 2.443 rShf=15.009 minReA=-0.0616 erank= 10.1 rms=1.19 div=False t=104.0s
+[rotated_mean_skewed | tau=1.0 | s=101 | Veto1d-JointZCA-FullCov] MSE=112204.6797 rSym= 3.322 rShf=26.008 minReA=-0.4283 erank=  5.9 rms=1.02 div=True t=304.4s
+Traceback (most recent call last):
+  File "/root/qll/ar-exp/AR101-02/run_stage0a_microscope.py", line 669, in <module>
+    main()
+  File "/root/qll/ar-exp/AR101-02/run_stage0a_microscope.py", line 561, in main
+    res = _worker_run_job(job)
+          ^^^^^^^^^^^^^^^^^^^^
+  File "/root/qll/ar-exp/AR101-02/run_stage0a_microscope.py", line 463, in _worker_run_job
+    return run_single_arm(mdp, arm=arm, tau=tau, seed=seed, n_steps=n_steps, lambda_spec=lam)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/qll/ar-exp/AR101-02/run_stage0a_microscope.py", line 345, in run_single_arm
+    reg_loss = lambda_log_coral * deep_log_coral_loss(phi_d, phi_pi_for_reg)
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/qll/ar-exp/AR101-02/specguard_td.py", line 450, in deep_log_coral_loss
+    ld, vd = torch.linalg.eigh(s_d)
+             ^^^^^^^^^^^^^^^^^^^^^^
+torch._C._LinAlgError: linalg.eigh: The algorithm failed to converge because the input matrix is ill-conditioned or has too many repeated eigenvalues (error code: 258).
