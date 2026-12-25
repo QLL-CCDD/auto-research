@@ -207,7 +207,7 @@
           "published": "2025-05-29",
           "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "BRC scales multi-task MetaWorld critics via HL-Gauss categorical loss, learnable task embeddings, and per-task return scaling (requiring explicit task_id); without task_id, actor gradients and global alpha remain unnormalized. Included as Veto1e & backbone.",
+          "delta_boundary": "BRC scales multi-task MetaWorld critics via fixed-support HL-Gauss categorical loss and learnable task embeddings (avoiding explicit per-task return scaling); without task_id or affine scale normalization, actor gradients and global alpha remain scale-sensitive. Included as Veto1e comparator.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2505.23150"
         },
@@ -379,6 +379,84 @@
           "delta_boundary": "Analyzes non-uniform replay recency/entropy tradeoffs; orthogonal to state-local affine scale equivariance.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2605.10236"
+        },
+        {
+          "arxiv_id": "2411.11188",
+          "canonical_id": "arXiv:2411.11188",
+          "title": "AMAGO-2: Breaking the Multi-Task Barrier in Meta-Reinforcement Learning with Transformers",
+          "venue": "NeurIPS 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-11-17",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "AMAGO-2 uses multi-task sequence-model meta-RL with PopArt / symlog value scaling for long-horizon in-context multi-task RL; differs in sequence-transformer architecture and lacks transition-graph JS Laplacian state-local sensor.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2411.11188"
+        },
+        {
+          "arxiv_id": "2509.23948",
+          "canonical_id": "arXiv:2509.23948",
+          "title": "Monotonic Transformation Invariant Multi-task Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-09-28",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DiBS-MTL achieves monotonic-transformation invariance for supervised multi-task loss balancing with explicit task indices; does not address off-policy RL Bellman contraction or task-ID-free SAC/TD3.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.23948"
+        },
+        {
+          "arxiv_id": "2310.16828",
+          "canonical_id": "arXiv:2310.16828",
+          "title": "TD-MPC2: Scalable, Robust World Models for Continuous Control",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.LG",
+          "published": "2023-10-25",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "TD-MPC2 uses TwoHot-symlog critics and global running 5-95 percentile return scaling for multi-task model-based RL with learnable task embeddings; global percentile scaling still scales to the dominant task without task-local scale normalization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2310.16828"
+        },
+        {
+          "arxiv_id": "2605.11473",
+          "canonical_id": "arXiv:2605.11473",
+          "title": "TOPPO: Rethinking PPO for Multi-Task Reinforcement Learning with Critic Balancing",
+          "venue": "arXiv (cs.AI)",
+          "primary_category": "cs.AI",
+          "published": "2026-05-12",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "TOPPO diagnoses critic-side gradient ill-conditioning in on-policy multi-task PPO and balances per-task critic gradients; focuses on on-policy PPO with task separation rather than task-ID-free off-policy SAC/TD3.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.11473"
+        },
+        {
+          "arxiv_id": "2303.04356",
+          "canonical_id": "arXiv:2303.04356",
+          "title": "Soft Actor-Critic Algorithm with Truly-satisfied Inequality Constraint",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2023-03-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Studies state-dependent / inequality-constrained entropy temperature tuning in SAC; motivates our Veto1j state-dependent alpha_omega(s) baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2303.04356"
+        },
+        {
+          "arxiv_id": "2310.17805",
+          "canonical_id": "arXiv:2310.17805",
+          "title": "Reward Scale Robustness for Proximal Policy Optimization via DreamerV3 Tricks",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2023-10-26",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Applies DreamerV3 symlog and global percentile return scaling to on-policy PPO for single-task reward scale robustness; does not study task-ID-free heterogeneous multi-task off-policy SAC/TD3.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2310.17805"
         }
       ],
       "summary": "Dual-path independent de-embodied audit (Auditor A: GREEN across 18 RL queries; Auditor B: GREEN across 14 general-ML/theory queries; union: GREEN, 32 queries, 0 RED collisions, 17/17 arXiv IDs G36 verified). No pre-Dec 2026 paper proves the Transition-Laplacian Contraction Necessity (gamma * S(s')/S(s) < 1) for state-dependently normalized Bellman operators, nor trains a task-ID-free TwoHot-symlog distributional return sensor with symmetric transition-graph JS Laplacian smoothing to recover disjoint latent task return distributions and jointly normalize critic, actor (TD3 & SAC), and SAC soft-Bellman entropy (-alpha * S(s') * log pi) at <= 1.05x GPU wall-clock. All closest YELLOW precedents (PopArt 1602.07714, MT-PopArt 1809.04474, DreamerV3 2301.04104, BRC 2505.23150, ARS ICML 2025, DySEL 2607.01880, TD3+BC 2106.06860) are explicitly credited and locked into the Veto-1 / Oracle comparator ladder. arXiv:2612.* excluded as exempt concurrent work."
