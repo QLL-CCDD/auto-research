@@ -173,19 +173,29 @@ def compute_gemac_weights_from_grads(
     return compute_gemac_weights_from_gram(M, q_vals, rho_tr=rho_tr, eps_g=eps_g, n_iters=n_iters, use_gap=use_gap)
 
 
-def extract_adam_preconditioner_flat(optimizer: torch.optim.Adam, params: Iterable[torch.nn.Parameter]) -> torch.Tensor:
+def extract_adam_preconditioner_flat(
+    optimizer: torch.optim.Adam,
+    params: Iterable[torch.nn.Parameter],
+    step_int: int | None = None,
+) -> torch.Tensor:
     """Extract exact diagonal Adam preconditioner P_Adam = 1 / (sqrt(v_hat) + eps) as a flat 1D FP32 vector.
-    Falls back cleanly to ones when optimizer state is uninitialized (step 0).
+    Pass `step_int` (tracked in Python) to eliminate ALL CUDA-to-CPU `.item()` sync stalls!
     """
     group = optimizer.param_groups[0]
     beta2 = float(group["betas"][1])
     eps = float(group["eps"])
+    bc2 = max(1e-12, 1.0 - (beta2 ** max(1, int(step_int)))) if (step_int is not None and step_int > 0) else None
     chunks = []
     for p in params:
         st = optimizer.state.get(p, None)
-        if st is not None and "exp_avg_sq" in st and "step" in st:
-            step = float(st["step"].item() if torch.is_tensor(st["step"]) else st["step"])
-            v_hat = st["exp_avg_sq"] / max(1e-12, 1.0 - (beta2 ** max(1.0, step)))
+        if st is not None and "exp_avg_sq" in st:
+            if bc2 is not None:
+                v_hat = st["exp_avg_sq"] / bc2
+            elif "step" in st:
+                step = float(st["step"].item() if torch.is_tensor(st["step"]) else st["step"])
+                v_hat = st["exp_avg_sq"] / max(1e-12, 1.0 - (beta2 ** max(1.0, step)))
+            else:
+                v_hat = st["exp_avg_sq"]
             p_diag = 1.0 / (torch.sqrt(v_hat.clamp(min=0.0)) + eps)
             chunks.append(p_diag.detach().reshape(-1))
         else:
