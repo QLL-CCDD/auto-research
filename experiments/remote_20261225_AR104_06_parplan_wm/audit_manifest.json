@@ -1,0 +1,73 @@
+{
+  "schema_version": "4.0",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "headlines": [
+    {
+      "name": "mo_hopper_v5_parplan_h5_vs_nlgpi_h0_mean_esr",
+      "benchmark": "MO-Gymnasium mo-hopper-v5 (3-obj, 150k steps, 3 unseen nonlinear utilities)",
+      "unit": "fraction",
+      "baseline_sr": 0.7752,
+      "method_sr": 0.5919,
+      "n": 18,
+      "unique_init_states": 18,
+      "json_path": "experiments/remote_20261225_AR104_06_parplan_wm/results/stage0a_mo_hopper_v5_seed101.json",
+      "json_keys": {
+        "baseline": "gaps_vs_all_steelmen.NL-GPI(H=0).baseline_mean_u",
+        "method": "gaps_vs_all_steelmen.NL-GPI(H=0).ours_mean_u"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Negative gain (-18.33 pp / -23.6% relative): ParPlan-WM(H=5) loses to 2-line planning-free NL-GPI(H=0); Stage-0a STOP proposed.",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": ""
+    },
+    {
+      "name": "mo_hopper_v5_parplan_h5_vs_lagrangian_dual_budget_sat",
+      "benchmark": "MO-Gymnasium mo-hopper-v5 (3-obj, hard energy budget floor b=0.60)",
+      "unit": "pct",
+      "baseline_sr": 83.33,
+      "method_sr": 66.67,
+      "n": 6,
+      "unique_init_states": 6,
+      "json_path": "experiments/remote_20261225_AR104_06_parplan_wm/results/stage0a_mo_hopper_v5_seed101.json",
+      "json_keys": {
+        "baseline": "summary_by_utility.hard_energy_budget_floor.Lagrangian-Budget-Dual.budget_sat_rate_pct",
+        "method": "summary_by_utility.hard_energy_budget_floor.ParPlan-WM(H=5,root_top2).budget_sat_rate_pct"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Negative gain (-16.66 pp): 3-line 1.0x Lagrangian-Budget-Dual beats ParPlan-WM(H=5); Stage-0a STOP proposed.",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": ""
+    },
+    {
+      "name": "mo_walker2d_v5_parplan_h5_vs_static_t0_ccs_mean_esr",
+      "benchmark": "MO-Gymnasium mo-walker2d-v5 (2-obj, 150k steps, 3 unseen nonlinear utilities)",
+      "unit": "fraction",
+      "baseline_sr": 0.7598,
+      "method_sr": 0.6176,
+      "n": 18,
+      "unique_init_states": 18,
+      "json_path": "experiments/remote_20261225_AR104_06_parplan_wm/results/stage0a_mo_walker2d_v5_seed101.json",
+      "json_keys": {
+        "baseline": "overall_arm_mean_utility.Static-t0-CCS-Select",
+        "method": "overall_arm_mean_utility.ParPlan-WM(H=5,root_top2)"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Negative gain (-14.22 pp / -18.7% relative): 1-line 1.0x Static-t0-CCS-Select crushes ParPlan-WM(H=5) across all 3 unseen utilities; Stage-0a STOP proposed.",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": ""
+    }
+  ]
+}
