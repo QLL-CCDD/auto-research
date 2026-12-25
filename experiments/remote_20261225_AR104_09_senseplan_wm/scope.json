@@ -1,0 +1,57 @@
+{
+  "id": "AR104-09",
+  "slug": "senseplan_wm",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "SensePlan-WM: Active-Sensing Latent World Models for Observation-Budgeted Model-Based Reinforcement Learning",
+  "brief": {
+    "loss": "In continuous-control Action-Contingent Noiselessly Observable MDPs (ACNO-MDPs), executing continuous motor commands at every step is cheap while querying state observations incurs an explicit sensing cost c_obs > 0 or a tight observation-rate budget B in [5%, 20%]. Prior continuous-control active-sensing methods fail along three coupled axes: (1) time-adaptive hold frameworks (TaCoS, NeurIPS 2024, arXiv:2406.01163; DMSOA, arXiv:2307.02620) couple sensing intervals with open-loop action repetition, freezing torques across blind gaps and collapsing on unstable locomotion and curved manipulation; (2) standard latent world models (TD-MPC2, arXiv:2310.16828) require consecutive dense observations (o_t, o_{t+1}) for 1-step dynamics training and suffer both multi-step blind-rollout covariate shift and SimNorm compact-latent variance saturation; and (3) heuristic or myopic observation triggers fail provably—fixed periodic sensing (Krishna et al., ICLR 2025) misses narrow contact cliffs, latent-drift clocks (Wang, arXiv:2607.01537) ignore control relevance, rollout-variance thresholds (Holt et al., NeurIPS 2023, OpenReview:Xl0t768h3c) diverge under uncontrollable value shifts and vanish identically on symmetric tilt/alignment cliffs, 1-line policy-action disagreement (Var(actor)) ignores critic action-curvature Hessians H(z) = -grad^2_aa Q, and myopic 1-step EVPI (Act-Then-Measure, Krale et al., ICAPS 2023, arXiv:2303.08271) under-values multi-step belief-clock reset amortization by Omega(H) and never co-optimizes sensing-frugal control trajectories.",
+    "prior": "Active Observing in Continuous-time Control (Holt et al., NeurIPS 2023, OpenReview:Xl0t768h3c); Certified World Models as Sensing Clocks (Wang, arXiv:2607.01537); Path Integral Control for Partially Observed Systems with Controlled Sensing (Das & Tanaka, arXiv:2604.18941); TAWM (Nhu et al., ICML 2025, arXiv:2506.08441); TaCoS (Treven et al., NeurIPS 2024, arXiv:2406.01163); The Value of Sensory Information to a Robot (Krishna et al., ICLR 2025); ACNO-MDP (Nam et al., NeurIPS 2021); Act-Then-Measure (Krale et al., ICAPS 2023, arXiv:2303.08271); Robust Active Measuring (Krale et al., AAAI 2024, arXiv:2312.11227); Tighter Value-Function Approximations for POMDPs (Krale et al., AAMAS 2025, arXiv:2502.06523); DMSOA (Bellinger et al., arXiv:2307.02620); AMRL-Q (Bellinger et al., arXiv:2005.12697); OCMDP (Wang et al., IJCNN 2025, arXiv:2411.07087); AOMDP (Gao et al., AISTATS 2026, arXiv:2510.14315); Action-Triggered Observations (Ryabchenko & Mou, ICML 2026, arXiv:2510.02149); World Models Under Asynchronous Sensor Observations (Anand et al., arXiv:2609.07299); Mind the Execution Gap (Wen et al., arXiv:2610.06582); AdaReP (Cheng et al., arXiv:2606.23079); Fast-TD-MPC (Goh et al., arXiv:2609.32591); DA-Dreamer (Karamzade et al., L4DC 2026, arXiv:2509.20869); Variable-Length Latent World Models (Du et al., arXiv:2606.21775); MTS3 (Shaj et al., NeurIPS 2023, arXiv:2310.18534); Resource-Aware Stochastic Self-Triggered MPC (Lian et al., arXiv:2103.05681); TD-MPC2 (Hansen et al., ICLR 2024 Spotlight, arXiv:2310.16828).",
+    "gap": "No prior model-based RL or active-sensing framework unifies decoupled per-step continuous actuation and costly binary observation scheduling in an online latent world model via: (1) online variable-gap jump-aligned latent consistency across irregular inter-observation intervals (t_k, t_{k+1}) without consecutive (o_t, o_{t+1}) pairs, paired with tangent-space pre-SimNorm calibrated multi-particle belief propagation; (2) a coupled ACNO-Bellman net-value critic Q_net(b_t, a) = mean_m Q_obs(z^(m), a) - Delta_cost(z_bar, psi(b_t), a) with exact zero-uncertainty boundary Delta_cost(.,0,.)=0 yielding reward-unit horizon-amortized Value of Observation VoO_H(b_t) > c_obs (provably resolving critic-curvature blindness of PAD/Q-Std and the Omega(H) horizon-amortization gap of 1-step ATM, with exact G27 c_obs=0 and delta-belief boundary guarantees); and (3) sensing-frugal 2-stage top-K elite MPPI planning (<=1.15-1.20x TD-MPC2 wall-clock) that charges predicted future sensing costs inside H-step latent rollouts to steer onto low-divergence control corridors.",
+    "baseline": "Veto-1a (Fixed Periodic TD-MPC2, Krishna et al. ICLR 2025): Periodic-K + identical variable-gap TD-MPC2 at matched observation budget B; Veto-1b (1-Line Policy-Action-Disagreement PAD): Var_m(mu_phi(z^(m))) > tau swept to exact budget B on identical gap-trained TD-MPC2; Veto-1c (Latent DriftClock / DynStd, Wang 2607.01537 family): calibrated latent spread > tau on identical gap-trained TD-MPC2; Veto-1d (RolloutVar-MPPI / Q-Std, Holt et al. NeurIPS 2023 OpenReview:Xl0t768h3c): rollout/critic variance > tau; Veto-1e (Myopic 1-Step ATM-EVPI, Krale et al. ICAPS 2023 2303.08271 lifted to TD-MPC2 particles): VoO_1(b_t) > c_obs with Delta_cost=0; Veto-1f (TaCoS-style coupled action-hold, Treven et al. NeurIPS 2024 2406.01163); Veto-1g (Augmented-Action ACNO-TDMPC2 joint continuous+binary RL) + Oracle-100%-Obs TD-MPC2 upper bound.",
+    "falsifier": "Stage-0a/0b STOP if (1) on the analytical 2D contact-cliff & symmetric-tilt LQG microscope with exact DP oracle, SensePlan-WM misses <=5% of DP oracle, fails to beat DynStd/RolloutVar/PAD/1-Step ATM by >=+20% net return, or violates G27 zero-cost/zero-uncertainty exactness (>1e-6); (2) on real online costly-sensing MetaWorld-v3 (peg-insert-side-v3, push-v3) and DMControl (walker-walk, hopper-hop) at matched B in {10%, 20%}, SensePlan-WM fails to beat ALL 7 baselines (including Periodic-K, 1-line PAD, DriftClock/DynStd, RolloutVar-MPPI, 1-step ATM, TaCoS-hold, Augmented-ACNO) by >= +8 pp MetaWorld-v3 SR or >= +12% DMControl net return; (3) G27 zero-cost c_obs=0 regresses >2% vs vanilla TD-MPC2; or (4) end-to-end wall-clock exceeds 1.25x vanilla TD-MPC2.",
+    "covered": false,
+    "crowding": 3,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.238,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.238, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_09_senseplan_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "active_sensing_net_return_and_manipulation_success_at_10_to_20_pct_observation_budget_over_periodic_pad_rolloutvar_atm_and_tacos",
+    "unit": "pct",
+    "target": 20.0,
+    "minimum": 10.0,
+    "cost_cap": 20.0,
+    "guard": "Identical TD-MPC2 backbone, M=6 dynamics heads, online sensing cost c_obs / matched observation-rate budgets B in {10%, 20%}, and strict zero leaked observations on blind steps (m_t=0 yields strictly None/masked o_t) across all arms; wall-clock overhead <= 1.20x vanilla TD-MPC2 (hard stop > 1.25x); mandatory G27 zero-cost (c_obs=0 -> 100% sensing, <=2% regression vs vanilla TD-MPC2) and zero-uncertainty exactness checks; metaworld 3.1.2 -v3 envs only; strict zero maps/navigation/mazes/dexterous-hands/VLA/BC/action-chunks/flow-diffusion; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all arms on same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.5 GPUh) if (a) analytical 2D contact-cliff & symmetric-tilt LQG microscope fails to stay within <=5% of exact DP ACNO oracle, fails >=+20% over DynStd/RolloutVar/PAD/1-Step ATM, or violates G27 (<1e-6); OR (b) on real online costly-sensing MetaWorld-v3 (peg-insert-side-v3, push-v3) and DMControl (walker-walk, hopper-hop) over 2 probe seeds [101, 202] at matched B in {10%, 20%}, SensePlan-WM fails to beat ALL 7 baselines (Periodic-K, 1-Line PAD, DriftClock/DynStd, RolloutVar-MPPI, 1-Step ATM-EVPI, TaCoS-hold, Augmented-ACNO) by >= +8 pp MetaWorld-v3 SR OR >= +12% DMControl net return, OR G27 c_obs=0 regresses >2%, OR wall-clock exceeds 1.25x vanilla TD-MPC2; halt after Stage-0b (<=3.5 GPUh) if SensePlan-WM fails to beat ALL 7 baselines across both 4-task benchmarks by >= +10 pp MetaWorld-v3 SR AND >= +15% DMControl net return across matched budgets and c_obs Pareto curves.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b calibration of dual Lagrangian step eta_c and MPPI trigger sharpness beta; locked holdout_seeds=[201, 202, 203, 204, 205] across clean and stochastic-impulse regimes verified via SHA-256 initial-state & disturbance-stream fingerprinting.",
+    "ml_models": [
+      "SensePlan-WM (Variable-Gap Jump-Aligned TD-MPC2 + Tangent-Calibrated M=6 Belief Particles + Coupled ACNO-Bellman Net-Value Critic Q_net / VoO_H + Sensing-Frugal 2-Stage Top-K MPPI)",
+      "Heuristic & Variance-Trigger Steelmen on Identical Gap-Trained TD-MPC2 (Periodic-K Krishna ICLR'25, 1-Line PAD Var(actor), DriftClock/DynStd Wang 2607.01537, RolloutVar-MPPI / Q-Std Holt NeurIPS'23)",
+      "Myopic & Coupled Active-Sensing Baselines (Myopic 1-Step ATM-EVPI Krale ICAPS'23 lifted to TD-MPC2 particles, TaCoS-style Variable Action-Hold Treven NeurIPS'24, Augmented-Action ACNO-TDMPC2)",
+      "Component Ablations & Upper Bound (No-GapConsistency 1-step only, No-DeltaCost VoO_1 only, No-SensingFrugal-MPPI omniscient planner, Oracle-100%-Obs TD-MPC2)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "MetaWorld-v3 Active-Sensing Manipulation Suite (metaworld 3.1.2: peg-insert-side-v3, pick-place-v3, push-v3, door-open-v3 under online costly sensing c_obs sweep and matched observation budgets B in {10%, 20%})",
+      "DMControl Active-Sensing Continuous Control Suite (hopper-hop, walker-walk, acrobot-swingup, cheetah-run under clean guardrail and stochastic impulse/actuator perturbation regimes at B in {10%, 20%} and c_obs Pareto sweep)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 1.5,
+      "stage0b_prototype_duel": 3.5,
+      "tier1_and_tier2_confirm": 15.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
