@@ -1,0 +1,57 @@
+{
+  "id": "AR104-07",
+  "slug": "dualvoi_wm",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "DualVoI-WM: Bayes-Adaptive World-Model Planning for Active Dual Control via Exact Value of Information",
+  "brief": {
+    "loss": "Model-based reinforcement learning and latent world-model planners (TD-MPC2, PETS, CaDM, K-PWM) rely on passive certainty-equivalent or Bayesian-average open-loop rollouts under a fixed current belief b_t, failing catastrophically when hidden episode-persistent physical parameters (mass, friction, actuator polarity/gain, fragile slip thresholds) require active probing to identify: certainty-equivalent planning freezes under opposing modes, QMDP assumes free future observability and never probes, and Thompson sampling commits recklessly to uncertain hypotheses under irreversible hazards. Meanwhile, undirected epistemic bonuses (Plan2Explore, Active Inference EFE, EpicWorldModel 2610.05996, ED-MPPI 2611.22369) are hijacked into probing high-variance task-irrelevant distractor dynamics and require delicate per-task scale tuning of lambda/gamma, heuristic variance weights (ToIA-MPPI 2609.19378) rely on known nominal physical models + GPs, and amortized meta-RL (VariBAD, MAMBA 2403.09859) cannot zero-shot adapt active probing to unseen test-time rewards or priors.",
+    "prior": "ED-MPPI (arXiv:2611.22369, Nov 2026); ToIA-MPPI (arXiv:2609.19378, Sep 2026); Sampling-Based Belief-Propagation Dual MPC (arXiv:2611.11088, Nov 2026); K-PWM (arXiv:2611.11521, NeurIPS 2026); EpicWorldModel (arXiv:2610.05996, NeurIPS 2026); Learning Task-Sufficient World Models (arXiv:2607.04409, ICML 2026); Convex Is Back (arXiv:2502.09298, 2025); Interaction-Aware Dual MPPI (arXiv:2310.07840, ICRA 2024); Dual Stochastic MPC (arXiv:1911.03728, L4DC 2020); MAMBA (arXiv:2403.09859, ICLR 2024 Spotlight); CaDM (arXiv:2005.06800, ICML 2020); Plan2Explore (arXiv:2005.05960, ICML 2020); VariBAD (arXiv:1910.08348, ICLR 2020); Active Inference / EFE (arXiv:2606.04935, UAI 2026; AIF-MP TMLR 2026); BA-MCTS (arXiv:2410.11234, ICLR 2026); TD-MPC2 (arXiv:2310.16828, ICLR 2024); ASID (arXiv:2404.12308, ICLR 2024 Oral); Bilinear World Models (arXiv:2609.36305, ICLR 2027); CoLaP (arXiv:2611.38195, Nov 2026); DDP-WM (OpenReview gEc0iJCYxw, ICML 2026); Latent-Space Value Alignment WM (OpenReview 2OpelTEjaO, ICML 2026); BoundaryWorld (ICLR 2027); BAMDP Shaping (ICLR 2025); arXiv:2510.20483; arXiv:2505.15589 (NeurIPS 2025); arXiv:2604.01434 (ICAPS 2026).",
+    "gap": "No prior continuous-control latent world-model RL framework combines (1) bilinear context-factorized latent transitions z'=g(z,a)+Phi(z,a)psi(c) enabling zero-extra-forward-pass 1-step-conditioned calibrated imaginary Bayesian posterior updates across M zero-privilege context particles, (2) a multi-hyperplane piecewise-linear-convex (PWLC) persistent-belief critic V^PWLC(z;w)=max_k(v0^k(z)+v^k(z)^T phi_bar(w)) distilled from valid off-policy contextual Q-backups and evaluated in O(M) single-pass complexity with exact algebraic convexity in w and full O(1/(1-gamma)) multi-step uncertainty cost, and (3) exact zero-lambda finite-horizon Value-of-Information (EVSI) dual-control MPPI proven to be a sound lower bound on BAMDP value with identically zero VoI on task-irrelevant distractor dynamics.",
+    "baseline": "Veto-1 #0 (Zero-PWLC Regret-Weighted EIG Killer): 2Line-RegretW-EIG (single contextual critic pairwise-regret-weighted EIG, zero anchor library / zero PWLC distillation) + H=1 single-step DualVoI-MC+CV + Concat-Context WM MSE control; Veto-1 #1 (Undirected Dual-MPPI / EFE Killer): ED-MPPI (2611.22369) / EFE-MPC using the exact same factorized world model, M particles, and calibrated Sigma_cal/tau_H with gamma-weighted EIG swept over gamma in {0.1, 1.0, 5.0}; Veto-1 #2 (Task-Weighted Rollout Variance Killer): ToIA-MPPI (2609.19378) adaptation on the same world model; Veto-1 #3 (1-Line Surgical Passive Ablation): CE-MPC (CaDM-style Bayesian-average MPPI holding w_{t+H}=w_t fixed) and 1-Line Random-Dither Probe (K in {3,5} initial dither steps + CE-MPC); Veto-1 #4 (Classical Bayes Baselines): QMDP-MPC and Thompson-Sampling MPC (TS-MPC); Veto-1 #5 (Myopic Mechanism Ablation): 1-Step Myopic VoI using clairvoyant Q* instead of persistent-belief V^PWLC; Veto-1 #6 (Amortized Meta-RL): MAMBA (2403.09859) / VariBAD-style recurrent belief world model.",
+    "falsifier": "Stage-0a/0b STOP if (1) passive CE-MPC or 1-line Random-Dither + CE-MPC matches DualVoI-WM within 5% on active-probing DMControl or MetaWorld-v3 tasks (no genuine dual-control headroom); (2) ED-MPPI / EFE-MPC (at its best fixed gamma) matches DualVoI-WM within 5% in the distractor-dynamics regime (no VoI distractor-immunity gain); (3) 1-step myopic clairvoyant VoI matches persistent-belief V^PWLC within 5% on non-terminating continuous control; (4) wall-clock overhead exceeds 1.35x equal-M CE-MPC; (5) calibrated Sigma_cal fails (imaginary vs real posterior Brier ratio > 2.0); or (6) DualVoI-WM fails to beat ALL non-oracle baselines by >= +10% normalized return and >= +12 pp task success / cliff-survival rate on both DMControl and MetaWorld-v3.",
+    "covered": false,
+    "crowding": 4,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.242,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.242, position_anchors=0/10, pos+bench=0/10, zero G40 warning)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_07_dualvoi_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "active_dual_control_return_and_distractor_immune_probing_gain_over_ce_mpc_ed_mppi_and_amortized_belief_rl",
+    "unit": "pct",
+    "target": 20.0,
+    "minimum": 10.0,
+    "cost_cap": 20.0,
+    "guard": "Identical zero-privilege variational trajectory context encoder q_eta(c|tau) trained with joint dynamics NLL + reward/value auxiliary loss, subspace-factorized bilinear TD-MPC2 backbone z'=g(z,a)+U B(z,a)psi(c), M context particles, validation-calibrated Sigma_cal and multi-step autocorrelation tempering tau_H, Huber-clipped log-likelihood, antithetic MC imaginary Bayes + 1-line martingale control variate, Twin-MinQ PWLC critic with explicit safe hedging anchor pi_CE across all MPC arms (zero privileged physics labels at test time); zero tunable exploration weight lambda=0 for DualVoI-WM across all tasks; wall-clock overhead <= 1.25x equal-M CE-MPC (hard stop >1.35x); explicit distractor-variance sweep and imaginary-vs-real Bayes posterior calibration Brier audit (ratio <= 1.5); metaworld 3.1.2 -v3 envs only; strict zero maps/navigation/mazes; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all arms on same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.2 GPUh) if (a) analytical dual-control+distractor microscope fails PWLC convexity (<1e-6), zero distractor VoI (<1e-6), or CE < DualVoI <= BAMDP, OR (b) on real DMControl (reacher-hard, walker-walk with hidden polarity/gain + distractor) and MetaWorld-v3 (push-v3 hidden fragile-vs-heavy mass/slip), DualVoI-WM fails to beat ALL non-oracle baselines (CE-MPC, QMDP, TS-MPC, ED-MPPI/EFE swept gamma, ToIA-MPPI, Random-Dither+CE, 1-Step Myopic VoI) by >= +8% return or >= +10 pp success/survival, OR wall-clock exceeds 1.35x equal-M CE-MPC; halt after Stage-0b (<=3.0 GPUh) if DualVoI-WM fails to beat ALL baselines (including amortized MAMBA/VariBAD recurrent belief on both sample efficiency and zero-shot unseen reward/prior transfer) by >= +10% return AND >= +12 pp success/survival on both DMControl and MetaWorld-v3.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b calibration of M, L, and validation Sigma_cal; locked holdout_seeds=[201, 202, 203, 204, 205] with held-out unseen test-time reward/prior shifts and mid-episode regime switches verified via SHA-256 initial-state & hidden-parameter fingerprinting.",
+    "ml_models": [
+      "DualVoI-WM (Zero-Privilege Context Encoder q_eta + Bilinear Context-Factorized Latent World Model Phi(z,a)psi(c) + Calibrated Sigma_cal Imaginary Bayes + O(M) Multi-Hyperplane PWLC Persistent-Belief Critic + Zero-Lambda EVSI MPPI)",
+      "Undirected & Heuristic Dual-Control Killers (ED-MPPI 2611.22369 / EFE-MPC with swept gamma in {0.1,1.0,5.0}, ToIA-MPPI 2609.19378 task-weighted rollout variance heuristic)",
+      "Passive, Dither & Classical Bayes Killers (CE-MPC / CaDM 2005.06800, 1-Line Random-Dither + CE-MPC, QMDP-MPC, Thompson-Sampling MPC, 1-Step Myopic Clairvoyant VoI)",
+      "Amortized Meta-RL & Oracle Bounds (MAMBA 2403.09859 / VariBAD-style Recurrent Belief World Model, Oracle-Context TD-MPC2 Upper Bound)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "DMControl Hidden-Physics & Distractor Dual-Control Suite (reacher-hard, walker-walk, cheetah-run, cartpole-swingup with hidden episode-persistent actuator polarity/gain/mass/slip-cliff + high-variance task-irrelevant distractor dynamics + mid-episode switch)",
+      "MetaWorld-v3 Active-Probing 3D Manipulation Suite (metaworld 3.1.2: push-v3, drawer-open-v3, door-open-v3, pick-place-v3 with unobserved fragile-vs-heavy object mass/surface-slip thresholds + distractor dynamics + zero-shot test-time unseen reward/prior shifts)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 1.2,
+      "stage0b_prototype_duel": 3.0,
+      "tier1_and_tier2_confirm": 15.8
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
