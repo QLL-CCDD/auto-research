@@ -1,0 +1,150 @@
+{
+  "hardware": {
+    "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "vram_total_mib": 97250.1,
+    "torch_version": "2.8.0+cu128",
+    "allow_tf32_matmul": false,
+    "allow_tf32_cudnn": false,
+    "compute_dtype": "torch.float32"
+  },
+  "packages": {
+    "metaworld": "3.1.2",
+    "ale_py": "0.11.2",
+    "dm_control": "1.0.28",
+    "mujoco": "3.3.0",
+    "gymnasium": "1.2.3"
+  },
+  "env_checks": {
+    "atari_breakout_clean": {
+      "ok": true,
+      "obs_shape": [
+        64,
+        64,
+        3
+      ],
+      "action_dim": 4,
+      "zero_t0_leakage": true,
+      "arm_parity_5keys": true,
+      "sample_rew": 0.0
+    },
+    "atari_breakout_sticky": {
+      "ok": true,
+      "obs_shape": [
+        64,
+        64,
+        3
+      ],
+      "action_dim": 4,
+      "zero_t0_leakage": true,
+      "arm_parity_5keys": true,
+      "sample_rew": 0.0
+    },
+    "atari_seaquest_sticky": {
+      "ok": true,
+      "obs_shape": [
+        64,
+        64,
+        3
+      ],
+      "action_dim": 18,
+      "zero_t0_leakage": true,
+      "arm_parity_5keys": true,
+      "sample_rew": 0.0
+    },
+    "metaworld_peg_insert_side_v3": {
+      "ok": true,
+      "obs_shape": [
+        64,
+        64,
+        3
+      ],
+      "action_dim": 4,
+      "zero_t0_leakage": true,
+      "arm_parity_5keys": true,
+      "sample_rew": 0.040567364543676376
+    },
+    "dmc_hopper_hop": {
+      "ok": true,
+      "obs_shape": [
+        64,
+        64,
+        3
+      ],
+      "action_dim": 4,
+      "zero_t0_leakage": true,
+      "arm_parity_5keys": true,
+      "sample_rew": 0.0
+    }
+  },
+  "step_benchmarks": {
+    "atari_size12M_r2d_fp32_eager": {
+      "stoch_x_discrete": "32x16",
+      "deter": 2048,
+      "param_count_M": 11.84,
+      "warmup_5steps_s": 3.06,
+      "update_step_ms": 250.24,
+      "projected_atari100k_12500upd_min": 52.13,
+      "projected_atari100k_gpuh": 0.8689,
+      "peak_vram_mib": 5464.3,
+      "imagination_only_bench": {
+        "vanilla_G1_B1024_ms": 32.69,
+        "forkcrn_G2_M512_B1024_ms": 26.4,
+        "forkcrn_G4_M256_B1024_ms": 26.767,
+        "ratio_G2_vs_G1": 0.8076,
+        "ratio_G4_vs_G1": 0.8188
+      }
+    },
+    "atari_size12M_r2d_fp32_compile": {
+      "stoch_x_discrete": "32x16",
+      "deter": 2048,
+      "param_count_M": 11.84,
+      "warmup_5steps_s": 235.5,
+      "update_step_ms": 73.27,
+      "projected_atari100k_12500upd_min": 15.27,
+      "projected_atari100k_gpuh": 0.2544,
+      "peak_vram_mib": 5026.1,
+      "imagination_only_bench": null
+    },
+    "atari_size12M_dreamerv3_fp32_eager": {
+      "stoch_x_discrete": "32x16",
+      "deter": 2048,
+      "param_count_M": 10.49,
+      "warmup_5steps_s": 1.36,
+      "update_step_ms": 266.92,
+      "projected_atari100k_12500upd_min": 55.61,
+      "projected_atari100k_gpuh": 0.9268,
+      "peak_vram_mib": 9592.3,
+      "imagination_only_bench": {
+        "vanilla_G1_B1024_ms": 22.841,
+        "forkcrn_G2_M512_B1024_ms": 21.153,
+        "forkcrn_G4_M256_B1024_ms": 21.067,
+        "ratio_G2_vs_G1": 0.9261,
+        "ratio_G4_vs_G1": 0.9223
+      }
+    },
+    "atari_size50M_r2d_fp32_eager": {
+      "stoch_x_discrete": "32x32",
+      "deter": 4096,
+      "param_count_M": 47.05,
+      "warmup_5steps_s": 1.54,
+      "update_step_ms": 296.02,
+      "projected_atari100k_12500upd_min": 61.67,
+      "projected_atari100k_gpuh": 1.0279,
+      "peak_vram_mib": 11303.4,
+      "imagination_only_bench": {
+        "vanilla_G1_B1024_ms": 47.02,
+        "forkcrn_G2_M512_B1024_ms": 44.002,
+        "forkcrn_G4_M256_B1024_ms": 43.936,
+        "ratio_G2_vs_G1": 0.9358,
+        "ratio_G4_vs_G1": 0.9344
+      }
+    },
+    "dmc_proprio_size12M_r2d_fp32_eager": {
+      "stoch_x_discrete": "32x16",
+      "param_count_M": 9.6,
+      "update_step_ms": 201.97,
+      "projected_100k_25000upd_min": 84.15,
+      "peak_vram_mib": 1425.7
+    }
+  }
+}
