@@ -3711,7 +3711,7 @@ def _local_completion(job):
     if not reply:
         return path, None, None
     if job.get("resume_mode") and contract.get("allow_write") and (
-            type(reply.get("gpuh")) not in {int, float} or not math.isfinite(reply["gpuh"]) or reply["gpuh"] < 0):
+            not _is_finite_number(reply.get("gpuh")) or float(reply["gpuh"]) < 0):
         return path, None, None
     record = dict(rc=0, request=contract["id"], attempt=attempt, evidence_digest=contract["evidence_digest"],
                   recovery_generation=job.get("recovery_generation"),

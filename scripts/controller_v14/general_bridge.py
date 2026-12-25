@@ -401,11 +401,30 @@ class Bridge:
             recs = row.get("attempt_records") or []
             if not isinstance(recs, list):
                 raise ResourceCostMismatch(f"GPU queue row {tid} for {request_id} has malformed attempt_records")
-            positive_rec_walls = [
-                float(r["wall_s"])
-                for r in recs
-                if isinstance(r, dict) and _fin(r.get("wall_s")) and float(r["wall_s"]) > 0.0
-            ]
+            raw_attempts = row.get("attempts")
+            cur_attempt = (
+                raw_attempts
+                if isinstance(raw_attempts, int) and not isinstance(raw_attempts, bool) and raw_attempts > 0
+                else None
+            )
+            positive_rec_walls: list[float] = []
+            prior_rec_walls: list[float] = []
+            for r in recs:
+                if not isinstance(r, dict):
+                    continue
+                rw = r.get("wall_s")
+                if _fin(rw) and float(rw) > 0.0:
+                    w = float(rw)
+                    positive_rec_walls.append(w)
+                    r_att = r.get("attempt")
+                    is_final = (
+                        cur_attempt is not None
+                        and isinstance(r_att, int)
+                        and not isinstance(r_att, bool)
+                        and r_att == cur_attempt
+                    )
+                    if not is_final:
+                        prior_rec_walls.append(w)
 
             raw_actual = row.get("actual_gpuh")
             if raw_actual is not None:
@@ -445,6 +464,11 @@ class Bridge:
 
             if harvest_wall_s > 0.0:
                 total_min_gpuh += harvest_wall_s / 3600.0
+                executed_gpu_ids.append(tid)
+            elif prior_rec_walls and actual_val != 0.0:
+                # Neither settled actual_gpuh nor harvest wall_seconds exists: use prior attempt durations
+                # as a conservative lower bound (mutually exclusive with harvest_wall_s to avoid double-counting).
+                total_min_gpuh += sum(prior_rec_walls) / 3600.0
                 executed_gpu_ids.append(tid)
             elif status == "done" and (est_val > 0.0 or vram_val > 0.0 or positive_rec_walls):
                 executed_gpu_ids.append(tid)

@@ -1339,45 +1339,52 @@ def _batch_unchanged_paid_repeat(prev_items, last_items):
     return False
 
 
-_VERIFIED_COMPLETED_VERSION_KINDS = frozenset({"research", "auxiliary", "archive"})
+_VERIFIED_AUX_VERSION_KINDS = frozenset({"auxiliary", "archive"})
 
 
 def _batch_has_verified_science(entry, *, controller=None, area=None):
-    """Return True when execution reported completed AND independent acceptance corroborated substantive completion.
+    """Return True only when execution reported completed AND independent acceptance corroborated clean completion.
 
-    Accepts verified `research`, `auxiliary`, and `archive` version kinds (not `infrastructure` or `not_run`) so
-    legitimate completed baseline/auxiliary batches never trip engineering circuit-breakers, while spoofed `completed`
-    outcomes on infra/implementation failures still fail verification.
+    - Requires a readable, verified acceptance record (missing acceptance never returns True).
+    - Research completion: at least one completed item, a `research` closeout version, and at least one accepted
+      path with substantive impact (`changed`/`unchanged`) and non-infrastructure/implementation failure_scope.
+    - Auxiliary/archive completion (e.g., completed baseline/Stage-0 calibration without claiming a research version):
+      ALL items completed, ALL closeout versions in `{auxiliary, archive}` (no mixed infra/not_run versions), and
+      ALL accepted paths report `failure_scope == "none"` (never `any()`).
     """
     items = entry.get("items") or {}
+    if not isinstance(items, dict) or not items:
+        return False
     if not any(isinstance(slot, dict) and slot.get("outcome") == "completed" for slot in items.values()):
         return False
     closeout = entry.get("closeout")
     versions = closeout.get("versions") if isinstance(closeout, dict) else None
-    if not isinstance(versions, list):
+    if not isinstance(versions, list) or not versions or not all(isinstance(v, dict) for v in versions):
         return False
-    kinds = {v.get("kind") for v in versions if isinstance(v, dict)}
-    if not (kinds & _VERIFIED_COMPLETED_VERSION_KINDS):
-        return False
+    ver_kinds = [v.get("kind") for v in versions]
+
     acc_ref = entry.get("acceptance")
-    if isinstance(acc_ref, dict) and acc_ref.get("path") and controller is not None and area is not None:
-        try:
-            acc_obj = read_object(evidence(controller.repository, acc_ref, [area]))
-        except (OSError, ValueError):
-            return False
-        paths = acc_obj.get("paths")
-        if not isinstance(paths, dict) or not paths:
-            return False
-        has_substantive_impact = any(
-            isinstance(p, dict) and p.get("impact") in {"changed", "unchanged"}
+    if not (isinstance(acc_ref, dict) and acc_ref.get("path") and controller is not None and area is not None):
+        return False
+    try:
+        acc_obj = read_object(evidence(controller.repository, acc_ref, [area]))
+    except (OSError, ValueError):
+        return False
+    paths = acc_obj.get("paths")
+    if not isinstance(paths, dict) or not paths or not all(isinstance(p, dict) for p in paths.values()):
+        return False
+
+    if "research" in ver_kinds:
+        return any(
+            p.get("impact") in {"changed", "unchanged"}
+            and p.get("failure_scope") not in {"implementation", "infrastructure"}
             for p in paths.values()
         )
-        if not has_substantive_impact:
-            if not (kinds & {"auxiliary", "archive"}):
-                return False
-            if not any(isinstance(p, dict) and p.get("failure_scope") == "none" for p in paths.values()):
-                return False
-    return True
+    if all(k in _VERIFIED_AUX_VERSION_KINDS for k in ver_kinds):
+        if not all(isinstance(slot, dict) and slot.get("outcome") == "completed" for slot in items.values()):
+            return False
+        return all(p.get("failure_scope") == "none" for p in paths.values())
+    return False
 
 
 def _safe_nonneg_float(val):

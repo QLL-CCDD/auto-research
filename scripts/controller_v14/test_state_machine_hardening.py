@@ -250,6 +250,22 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         self.assertAlmostEqual(res_wait["spent"]["gpu_hours"], 0.035, places=6)
         self.assertFalse(plan_strategy.stopped(area, "NV77-03"))
 
+        # (D2) R1: Multi-attempt row with actual_gpuh=None and NO harvest wall_seconds falls back to
+        #      sum(prior_rec_walls)/3600 (1800s = 0.5 GPUh) so under-reporting tiny gpuh=0.001 is caught!
+        summary_r1 = setup_attempt(0.001, [{
+            "id": "T3c", "topic": "NV77-03", "argv_task": rk, "status": "done",
+            "reconcile_needed": False, "actual_gpuh": None, "vram_mib": 4000, "attempts": 2,
+            "argv": ["--local-json", "experiments/nv77_03_fixture/no_such_harvest.json"],
+            "attempt_records": [
+                {"attempt": 1, "wall_s": 1800.0, "rc": 1},
+                {"attempt": 2, "wall_s": 60.0, "rc": 0},
+            ],
+        }], slot_budget_gpu=0.6)
+        with patch.object(ctrl, "summary", return_value=summary_r1):
+            with self.assertRaises(ResourceCostMismatch):
+                ctrl.collect("NV77-03")
+        self.assertFalse(plan_strategy.stopped(area, "NV77-03"))
+
         # (E) Honest receipt gpuh=0.5 matching queue actual_gpuh=0.5 succeeds and triggers budget overrun hold (budget=0.25)
         summary_d = setup_attempt(0.5, [{
             "id": "T4", "topic": "NV77-03", "argv_task": rk, "status": "done",
@@ -325,6 +341,43 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
             "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
             "acceptance": general.pointer(self.repo, acc_not_run),  # failure_scope="implementation"
         }
+        # R2 adversarial checks:
+        # 1) Missing acceptance ref MUST NOT return True
+        aux_no_acc = {
+            "items": {"i1": {"request": "rk_aux_na", "outcome": "completed", "cost": {"gpu_hours": 0.10, "cpu_seconds": 10}}},
+            "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
+        }
+        self.assertFalse(general_local._batch_has_verified_science(aux_no_acc, controller=ctrl, area=area))
+        # 2) Mixed versions (auxiliary + infrastructure) MUST NOT reset breaker
+        aux_mixed_ver = {
+            "items": {"i1": {"request": "rk_aux_mv", "outcome": "completed", "cost": {"gpu_hours": 0.10, "cpu_seconds": 10}}},
+            "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}, {"version": "v2", "kind": "infrastructure"}]},
+            "acceptance": general.pointer(self.repo, acc_aux_ok),
+        }
+        self.assertFalse(general_local._batch_has_verified_science(aux_mixed_ver, controller=ctrl, area=area))
+        # 3) Mixed paths where one clean path (failure_scope=none) coexists with an implementation failure MUST NOT pass
+        acc_aux_mixed_paths = area / "plans" / "acceptance" / "ev_aux_mixed.json"
+        self.save(acc_aux_mixed_paths, {"paths": {
+            "p_clean": {"impact": "not_run", "failure_scope": "none"},
+            "p_fail": {"impact": "not_run", "failure_scope": "implementation"},
+        }})
+        aux_mixed_paths = {
+            "items": {"i1": {"request": "rk_aux_mp", "outcome": "completed", "cost": {"gpu_hours": 0.10, "cpu_seconds": 10}}},
+            "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
+            "acceptance": general.pointer(self.repo, acc_aux_mixed_paths),
+        }
+        self.assertFalse(general_local._batch_has_verified_science(aux_mixed_paths, controller=ctrl, area=area))
+        # 4) Mixed item outcomes (completed + infrastructure) in auxiliary batch MUST NOT pass
+        aux_mixed_items = {
+            "items": {
+                "i1": {"request": "rk_aux_m1", "outcome": "completed", "cost": {"gpu_hours": 0.05, "cpu_seconds": 5}},
+                "i2": {"request": "rk_aux_m2", "outcome": "infrastructure", "cost": {"gpu_hours": 0.05, "cpu_seconds": 5}},
+            },
+            "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
+            "acceptance": general.pointer(self.repo, acc_aux_ok),
+        }
+        self.assertFalse(general_local._batch_has_verified_science(aux_mixed_items, controller=ctrl, area=area))
+
         self.assertTrue(general_local._batch_has_verified_science(aux_entry, controller=ctrl, area=area))
         self.assertFalse(general_local._batch_has_verified_science(aux_spoof, controller=ctrl, area=area))
         st["history"] = [infra_entry, aux_entry]
@@ -367,11 +420,14 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         # 0.01 GPUh allowed (<= 0.15 and 0.34 + 0.01 <= 0.35)
         ctrl.execution_contracts("NV77-05", st, plan, tasks, ["i1"], make_contracts(0.01))
 
-        # After a legitimately completed auxiliary batch (e.g. baseline / Stage-0 calibration), signing an authorized
+        # After a legitimately completed auxiliary batch (with verified clean acceptance), signing an authorized
         # scientific GPU batch (>0.15 GPUh, e.g. 2.0 GPUh) MUST succeed (M3 regression guard).
+        acc_aux_clean = area / "plans" / "acceptance" / "ev_aux_clean.json"
+        self.save(acc_aux_clean, {"paths": {"p1": {"impact": "not_run", "failure_scope": "none"}}})
         st["history"].append({
             "items": {"aux": {"outcome": "completed", "cost": {"gpu_hours": 0.10, "cpu_seconds": 10}}},
             "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
+            "acceptance": general.pointer(self.repo, acc_aux_clean),
         })
         ctrl.execution_contracts("NV77-05", st, plan, tasks, ["i1"], make_contracts(2.0))
 
@@ -411,11 +467,25 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         self.assertFalse((ctrl.path("NV77-01") / general_local.RESULT).exists())
         self.assertTrue(any("NV77-02" in mid for mid in spawned), spawned)
 
-        # S1: Huge integer 10**400 must not crash number() / _is_finite_number() / verify_collected_gpu_cost()
-        #     with unhandled OverflowError, and an OverflowError in one topic must not stall other topics in _advance_local.
+        # S1 + R3: Huge integer 10**400 must not crash number() / _is_finite_number() / verify_collected_gpu_cost() /
+        #          _local_completion() with unhandled OverflowError, and OverflowError in one topic must not stall others.
         huge = 10 ** 400
         self.assertFalse(plan_strategy.number(huge))
         self.assertFalse(self.host._is_finite_number(huge))
+        req_dir_r3 = ctrl.path("NV77-01") / "bridge" / h1["request"]
+        att_r3 = req_dir_r3 / "attempts" / "a1_deadbeef"
+        att_r3.mkdir(parents=True, exist_ok=True)
+        fake_job_r3 = {
+            "request": str(req_dir_r3 / "request.md"),
+            "attempt_id": "a1_deadbeef",
+            "resume_mode": True,
+            "recovery_generation": 1,
+            "contract": {"id": h1["request"], "allow_write": True, "evidence_digest": "e" * 64},
+        }
+        with patch.object(self.host, "_valid_attempt_reply", return_value={"gpuh": huge, "verdict": "OK"}):
+            _, rep_r3, rec_r3 = self.host._local_completion(fake_job_r3)
+        self.assertIsNone(rep_r3)
+        self.assertIsNone(rec_r3)
         with self.assertRaises(ResourceCostMismatch):
             self.bridge.verify_collected_gpu_cost("NV77-01", h1["request"], huge)
         self.save(self.queue / "gpu_tasks.json", {"tasks": [{
