@@ -1,0 +1,51 @@
+{
+  "id": "AR103-04",
+  "lane": "AR103",
+  "track": "solver_wm_neural_op",
+  "created_at": "2026-12-25",
+  "title": "Deflated-STDE: Pointwise Locally Low-Rank Subspace-Deflated Stochastic Taylor Estimators for High-Dimensional Nonlinear PDEs",
+  "short_name": "Deflated-STDE",
+  "brief": {
+    "loss": "Solving high-dimensional nonlinear PDEs (d=100 to 500) with pointwise locally low-rank, full-d rotating second-order operators Tr(A(x, u, grad u) nabla^2 u(x)) = Tr(M(x)) hits an irreducible quartic squared-residual gradient noise floor Var(grad L | r=0) >= 2 Var(xi) E[||grad xi||^2] + 0.5 ||grad Var(xi)||^2 at the exact PDE solution under unbiased two-sample randomized AD estimators (STDE NeurIPS 2024 Oral, STDE++ JMLR 2026, HTE, SDGD). Gate 1 Surgical Rework further tests whether pointwise HVP deflation outperforms 0-HVP global Batch-Grad-SVD and rank-1 Grad-1-Deflation under strict wall-clock-synchronized cosine LR, and whether standard PINN MLPs can reach the r -> 0 regime on truly full-d pointwise-rotating PDEs.",
+    "prior": "Closest pre-2026-12 prior art: (1) STDE (Shi et al., NeurIPS 2024 Oral/Best Paper, arXiv:2412.00088) and STDE++ (Shi et al., JMLR 2026, 25-1474) amortize differential operators via un-deflated randomized Taylor-mode AD in JAX without Hutch++/XTrace subspace deflation or stop_gradient HVP sketching; (2) HTE (Hu et al., CMAME 2024, arXiv:2312.14499) and SDGD (Hu et al., Neural Networks 2024, arXiv:2307.12306) use un-deflated Hutchinson or coordinate subsampling; (3) Liu et al. (AISTATS 2025, arXiv:2502.18808) applies Hutch++ to 1st-order vector-field divergence Tr(nabla f) in generative models and flags QR bottleneck, without 2nd-order PDE operators, Taylor 2-jets, CholQR2, or double-sampling gradient noise floors; (4) Seo et al. (ICML 2026, OpenReview:ysBZhSRtCM, arXiv:2605.14643) eliminates 2nd-order AD completely rather than deflating 2-jets; (5) LoRFS (ICML 2026 Spotlight, fq3yjso8Tn) and Modified SINNs (ICML 2026 Spotlight, arXiv:2607.13566) rely on axis-aligned low-rank/sparse spectral structure; (6) Hutch++ (arXiv:2010.09649) and XTrace (arXiv:2301.07825) are static RandNLA trace algorithms; (7) SDZE (arXiv:2603.24002) uses zeroth-order parameter perturbations with cross-sampled residuals; (8) SPRING (arXiv:2505.12149) and SOAP-PINN (arXiv:2502.00604) are downstream second-order optimizers. (Concurrent 2026-12 arXiv:2612.* strictly excluded.)",
+    "gap": "Combines (1) a stop_gradient matrix-free coupled operator sketch Y = M(x)S orthonormalized via GPU-native scale-invariant Shifted-CholQR3 + k x k eigh effective-rank r_eff truncation (11.75x-13.40x faster/step than batched Householder QR at d=500), (2) asymmetric half-backprop 2*sg(r1)*r2 shared deterministic top-k subspace 2-jets, and (3) spherically orthogonalized Gaussian remainder 2-jets on P_perp = I - QQ^T with (d - r_eff)/r scaling guaranteeing exact zero variance on c*I_d and verified 3.13x-9.16x r=0 trace-variance reduction at u* on full-d rotating PDEs. Explicit negative boundaries empirically mapped: (i) global fixed low-rank subspace PDEs -> 0-HVP Batch-Grad-SVD beats Deflated-STDE 3/3 at d=500; (ii) full-d pointwise-rotating high-curvature PDEs -> standard PINN MLPs stall in high-residual regime (rel_l2=0.71-0.78) where r=0 variance reduction yields 0.91x-1.00x (no training gain); (iii) rank-1 grad-u spike -> Grad-1-Deflation ties; (iv) explicit known-factor A(x) -> ExactFactor+ImpSparse ties; (v) linear parabolic SDE -> Un-EM-BSDE matches/wins; (vi) flat spectrum -> STDE/SDGD matches. Second-order L-BFGS and SOAP core unlock claims formally withdrawn (Adam beats SOAP at d=100 and d=500).",
+    "baseline": "JAX strict-FP32 (jax_default_matmul_precision='highest') baselines on identical architectures, collocation batches, and strictly EQUAL GPU WALL-CLOCK time: (1) STDE (NeurIPS 2024 Oral, double-sampled & single-sampled), (2) STDE++ dense/sparse (JMLR 2026), (3) HTE (CMAME 2024) & SDGD (Neural Networks 2024), (4) LoRFS (ICML 2026 Spotlight) & Second-Order-Free Training (ICML 2026, arXiv:2605.14643), (5) Veto-1A: Equal-Wall-Clock High-m Spherically Orthogonalized STDE (k=0, NO deflation), (6) Veto-1B: A(x)-Only Subspace Deflation (sketching A(x) alone instead of coupled M(x)), (7) Veto-1C: Constant-A_0 Coordinate Whitening + STDE, (8) Veto-1D: Householder-QR vs CholQR2 & Differentiable-Q vs stop_gradient(Q), (9) Veto-1E: Unshared-Subspace Naive Double-Sampled Hutch++, paired with both Adam and SOAP / Residual-SPRING.",
+    "falsifier": "Hard kill at Stage-0a (~0.3-0.5 GPUh) if: (a) in the 5-min exact estimator/wall-clock microscope (d in {50,100,500}), Deflated-STDE (CholQR2) fails to beat Veto-1A (Equal-Wall-Clock High-m STDE-Orth) on variance-per-second or gradient-noise-floor-per-second under spectral decay alpha >= 1.0, or fails exact unbiasedness (<1e-4 FP32 / <1e-12 FP64) or zero-variance c*I_d guardrail; OR (b) on real 100D rotated state-dependent anisotropic Allen-Cahn and correlated BSB at strictly equal wall-clock time, Deflated-STDE fails to achieve >= 2.0x lower final relative L2 error (or >= 3.0x wall-clock speedup to rel-L2 <= 1e-3) over the strongest of {STDE, Veto-1A STDE-Orth, Veto-1B A(x)-Only, Veto-1C Whitening+STDE, SDGD, HTE, LoRFS}, or regresses on isotropic 100D HJB-LQG guardrail.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.210,
+    "novelty_verdict": "YELLOW",
+    "novelty_audit_path": "experiments/remote_20261225_AR103_04_deflated_stde_highdim_pde/novelty_audit_log.json"
+  },
+  "plan": {
+    "axis": "Equal-wall-clock final PDE relative L2 error reduction ratio over all non-oracle randomized AD and 0-HVP steelman baselines (incl. Batch-Grad-SVD, Grad-1-Deflation, STDE, SDGD, Veto-1A, ExactFactor) under strict wall-clock-synchronized cosine LR on truly full-d pointwise-rotating locally low-rank nonlinear PDEs (d=100-500)",
+    "unit": "x",
+    "target": 2.0,
+    "minimum": 1.5,
+    "cost_cap": 10.0,
+    "guard": "Strict mathematical, wall-clock, and precision guardrails (all verified in Stage-0a/0b & Gate 1 Rework): (1) column/scale-normalized Shifted-CholQR3 + k x k eigh effective-rank r_eff truncation with (d - r_eff)/r scaling (0 NaN on rank-4 + 1e-6*I, <1e-5 FP32 / <1e-13 FP64 orth at scale=1e-3); (2) locked i.i.d. Gaussian G^(a) and asymmetric half-backprop 2*sg(r1)*r2 verified unbiased (FP64 rms_z=0.896); (3) exact zero variance (<1e-26 FP64) on isotropic c*I_d even for rank-deficient Q (r_eff=4<k=8); (4) strictly matched GPU wall-clock time AND strict wall-clock-synchronized cosine LR on identical RTX 4090 in JAX strict FP32 (jax_default_matmul_precision='highest'); (5) non-degradation guardrail on guardrail_smooth & verbatim official sail-sg/stde SineGordonTwobody; (6) explicit negative-domain phase diagram preserving all 15 raw JSONs untouched across all 6 negative regimes: global fixed low-rank subspace (Batch-Grad-SVD beats Deflated 3/3 at d=500), full-d pointwise-rotating high-residual PINN Catch-22 (pde7/pde8 0.91x-1.00x), rank-1 grad-u spike (pde2_quasi), known-factor A(x) (pde3_aniso), linear parabolic Suite 1 (Un-EM-BSDE), and flat spectrum; (7) hyperparameter lock (k=8, r=4) frozen across all PDEs, seeds, and d=100/500.",
+    "stop": "TRIGGERED (HONEST STOP): Gate 1 Surgical Rework pre-registered hard STOP gate requires >= 1.5x-2.0x equal-wall-clock error reduction over 0-HVP Batch-Grad-SVD, Grad-1-Deflation, STDE, and SDGD on truly full-d pointwise-rotating nonlinear PDEs under strict wall-clock-synchronized cosine LR. Empirical outcome: on 3/3 fixed-12D d=500 PDEs (pde1/pde4/pde5), 0-HVP Batch-Grad-SVD beat Deflated-STDE (0.0931 vs 0.1041; 0.1449 vs 0.1928; 0.4352 vs 0.4623) and WC-LR STDE(m=20) also beat Deflated-STDE on pde1 (0.0871 vs 0.1041); on 2/2 FP64-verified full-d rotating non-tanh PDEs (pde7/pde8), standard MLPs stalled at rel_l2=0.71-0.78 yielding 0.91x-1.00x despite verified 3.13x-9.16x r=0 trace-variance reduction at u*. Proposing honest STOP closure to leader.",
+    "split": "Disjoint JAX PRNG keys for collocation training points vs fixed held-out FP64-verified evaluation grids (10,000 independent test points per PDE, strictly disjoint from training collocation stream); Stage-0a seed=[0], Stage-0b 3 seeds=[0,1,2], Tier-1/Confirm holdout seeds=[100,101,102,103,104]; identical network architecture, initialization, precision, and wall-clock timer across all arms.",
+    "experiment": "experiments/remote_20261225_AR103_04_deflated_stde_highdim_pde",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "Deflated-STDE (CholQR2 stop_gradient HVP Sketch + Shared Subspace 2-Jets + Orthogonalized P_perp 2-Jets, with Adam & SOAP/SPRING)",
+      "STDE & STDE++ (NeurIPS 2024 Oral / JMLR 2026, Equal-Wall-Clock Double-Sampled & Single-Sampled)",
+      "Veto-1A: Equal-Wall-Clock High-m Spherically Orthogonalized STDE (k=0, No Deflation)",
+      "Veto-1B: A(x)-Only Subspace Deflation (Uncoupled Diffusion Sketch)",
+      "Veto-1C: Constant-A_0 Coordinate Whitening + STDE",
+      "HTE (CMAME 2024) & SDGD (Neural Networks 2024)",
+      "LoRFS (ICML 2026 Spotlight) & Second-Order-Free Training (ICML 2026, arXiv:2605.14643)",
+      "DeepBSDE (PNAS 2018 Reference on BSB/HJB)"
+    ],
+    "ml_model_count": 8,
+    "public_benchmark": [
+      "Verbatim Official sail-sg/stde (NeurIPS 2024 Oral) & SDGD (ICLR 2024) High-Dimensional Nonlinear Elliptic Benchmark (SineGordonTwobody on unit ball, d=100/500, exact FP64 analytical reference, 0 GB download)",
+      "High-Dimensional Multi-Directional Solution-Driven Nonlinear Elliptic & Quasilinear PDE Suite (Isotropic Curved Multi-Front Allen-Cahn, Non-tanh Multi-Peak Gaussian+Cosine Sine-Gordon, Non-tanh Quasilinear Minimal Surface + Multi-Lorentzian, Smooth Guardrail + Quantitative Negative-Boundary Phase Diagram on Rank-1 Quasilinear / Known-Factor A(x) / Parabolic Suite 1, d=100/500, 0 GB download)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_target": "Single RTX 4090 (48GB, autodl-4090-48g-2) or RTX 5090 (32GB, 5090ql1/ql2), JAX 0.12.2 native jax.experimental.jet, strict FP32 (jax_default_matmul_precision='highest')"
+  }
+}
