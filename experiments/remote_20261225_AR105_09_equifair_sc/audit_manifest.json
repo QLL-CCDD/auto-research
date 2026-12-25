@@ -1,0 +1,99 @@
+{
+  "idea_id": "AR105-09",
+  "stage": "Stage-0a_formal_post_review60",
+  "generated_at": "2026-12-25",
+  "strict_fp32_allow_tf32": false,
+  "outer_eigensolve_dtype": "float64",
+  "deterministic_seed_invariance_verified": true,
+  "g24_seven_step_checklist": {
+    "step1_config_and_precision_alignment": "PASS — All PyTorch GPU operations strictly torch.float32 (allow_tf32=False, set_float32_matmul_precision('highest')), including overriding upstream R-FairSC allow_tf32=True; identical FP64 sparse/dense outer eigensolve shared across FairSC, Whiten-H/Y, DiagOnly, EquiFairSC-Y, and EquiFairSC-H.",
+    "step2_logprob_reduction_check": "N/A — Non-RL deterministic spectral/Riemannian clustering optimization (no logprob/KL reduction).",
+    "step3_no_outcome_sorted_selection_or_leakage": "PASS — Zero outcome-sorted task selection; all 8 real public benchmarks and 24 (graph, k) settings reported in full (including LastFM k=10 and NBA where CrossRew/WhitenY are competitive); probe_seeds=[0,1,2,3,4] disjoint from Stage-0b holdout_seeds=[101..105]; G27 Observable Pareto Guard uses strictly observed (W, F), never ground-truth y_true.",
+    "step4_horizon_and_r_truncation_check": "PASS — Unified adaptive zero-label residual-GELI subspace horizon r_0 = min(n-m-2, max(4k, 12m, 32)) auto-doubling up to min(n-m-2, 128) (verified on LastFM k=10 expanding r=48 -> 96); deterministic 9-start Gr(r,k) solver passes exact zero-gradient saddle trap assertion (||G_tan(Q_0)||_F = 1.21e-14 -> global optimum minBal=1.000, NMI=1.000).",
+    "step5_unique_instances_and_seeds": "PASS — 8 distinct real public networks (FacebookNet, FriendshipNet, DrugNet, NBA, German, DBLP, Adult_kNN, LastFM) across 24 unique (graph, k) instances x 5 independent seeds (37 instances for GELI diagnostic), plus 3 G27 clean guardrail graphs and 3 ghost-invasion HierFairSBM regimes.",
+    "step6_all_arms_and_steelmen_in_same_json": "PASS — All baselines (SC, FairSC, s-FairSC, A-FairSC/DC-FairSC, R-FairSC unscaled & deg-scaled, FNM + native fair rounding, VFC) and nuclear steelmen (3-line Whiten-H, 3-line Whiten-Y, 5-line Whiten-H/Y+Procrustes, CrossRew gamma=2..20, HiGHS FairAssign LP & FairLloyd, Abl_Y_DiagOnly) stored verbatim in results/stage0a_full.json and results/stage0a_summary.json.",
+    "step7_clean_guardrail_and_counterexample_control": "PASS — 3 clean G27 guardrails (HierFairSBM h=1.0, 20x community-varying degree-skew clean SBM where GELI-Y=0.402 vs GELI-H=0.025, and Multi-Pocket n=720 m=4 clean SBM) all achieve exact 0.0000 degradation under Observable Pareto Guard; 3rd-order skewness counterexample (GELI_H=9.94e-16, minBal=0.000) explicitly recorded."
+  },
+  "headlines": [
+    {
+      "name": "Collapsed_Stratum_minBal_EquiFairSC_Y_Guarded_vs_FairSC",
+      "benchmark": "8_Real_Public_Fair_Graphs_Collapsed_Stratum_17_settings",
+      "json_path": "experiments/remote_20261225_AR105_09_equifair_sc/results/stage0a_summary.json",
+      "json_keys": {
+        "baseline": "summary_collapsed_stratum.methods.FairSC.mean_minBal",
+        "method": "summary_collapsed_stratum.methods.EquiFairSC_Y_b2p0_Guarded.mean_minBal"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "unit": "fraction",
+      "baseline_sr": 0.136091,
+      "method_sr": 0.469657,
+      "n": 17,
+      "unique_init_states": 17,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "G24 7-step verified: FairSC/s-FairSC/R-FairSC collapse to minBal=0.136 on the 17 localized real (graph, k) settings (reproduced verbatim by official upstream R-FairSC unscaled=0.010, deg-scaled=0.010, s-FairSC=0.136, A-FairSC=0.135) due to ker(F^T) spectral localization (Theorem 2). EquiFairSC-Y Guarded recovers 0.470 (+0.334, 95% CI [+0.240, +0.432], Wilcoxon p=4.38e-4, 16W/1T/0L) and beats all non-strawman steelmen (3-line Whiten-H 0.257, CrossRew5 0.269, DiagOnly 0.260, and 3-line Whiten-Y 0.424 with -0.190 lower Ncut) while maintaining exact 0.0000 G27 clean-graph degradation."
+    },
+    {
+      "name": "All_24_Real_Settings_minBal_EquiFairSC_Y_Guarded_vs_FairSC",
+      "benchmark": "8_Real_Public_Fair_Graphs_All_24_settings",
+      "json_path": "experiments/remote_20261225_AR105_09_equifair_sc/results/stage0a_summary.json",
+      "json_keys": {
+        "baseline": "summary_all_real.methods.FairSC.mean_minBal",
+        "method": "summary_all_real.methods.EquiFairSC_Y_b2p0_Guarded.mean_minBal"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "unit": "fraction",
+      "baseline_sr": 0.267648,
+      "method_sr": 0.536308,
+      "n": 24,
+      "unique_init_states": 24,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "G24 7-step verified: Across all 24 real (graph, k) settings (8 public networks, 5 probe seeds), EquiFairSC-Y Guarded doubles FairSC mean minBal (0.268 -> 0.536, +0.269, 95% CI [+0.188, +0.352], Wilcoxon p=2.70e-5, 23W/1T/0L) with 2D Pareto HV 0.393 vs Whiten-H 0.315, CrossRew 0.291, Whiten-Y 0.274, FairSC 0.172."
+    },
+    {
+      "name": "Collapsed_Stratum_ParetoHV_EquiFairSC_Y_vs_BestSteelman_WhitenH",
+      "benchmark": "8_Real_Public_Fair_Graphs_Collapsed_Stratum_ParetoHV",
+      "json_path": "experiments/remote_20261225_AR105_09_equifair_sc/results/stage0a_summary.json",
+      "json_keys": {
+        "baseline": "summary_collapsed_stratum.pareto_hv_mean.WhitenH_family",
+        "method": "summary_collapsed_stratum.pareto_hv_mean.EquiFairSC_Y_family"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "unit": "fraction",
+      "baseline_sr": 0.234326,
+      "method_sr": 0.350789,
+      "n": 17,
+      "unique_init_states": 17,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "G24 verified: Joint (minBal, -Ncut) 2D Pareto Hypervolume on the 17 collapsed real settings improves from 0.234 (best steelman Whiten-H; Whiten-Y=0.202, CrossRew=0.211, FairSC=0.077) to 0.351 (EquiFairSC-Y) and 0.350 (EquiFairSC-H)."
+    },
+    {
+      "name": "PreRounding_GELI_H_Collapse_Detection_AUROC_vs_Homophily",
+      "benchmark": "8_Real_Public_Fair_Graphs_37_settings_GELI_Diagnostic",
+      "json_path": "experiments/remote_20261225_AR105_09_equifair_sc/results/stage0a_summary.json",
+      "json_keys": {
+        "baseline": "geli_diagnostic_summary.homophily.auroc_njw_lt030",
+        "method": "geli_diagnostic_summary.GELI_H.auroc_njw_lt030"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "unit": "fraction",
+      "baseline_sr": 0.808824,
+      "method_sr": 0.947059,
+      "n": 37,
+      "unique_init_states": 37,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "G24 verified: Label-free pre-rounding GELI_H achieves 0.947 AUROC (GELI_Y=0.938) vs GELI_H_diag=0.835 (+0.112), GELI_Y_diag=0.865 (+0.082), GraphHomophily=0.809 (+0.138), and first-order ||F^T H||_F=0.500 across 37 real (graph, k) instances."
+    }
+  ]
+}
