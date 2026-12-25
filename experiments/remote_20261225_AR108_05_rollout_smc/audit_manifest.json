@@ -8,10 +8,10 @@
     {
       "name": "diamond_breakout_det_H50_ball_recall",
       "benchmark": "Atari 100k Breakout (Official Frozen DIAMOND Breakout.pt, H=50)",
-      "unit": "ratio",
+      "unit": "fraction",
       "json_units": {
-        "baseline": "ratio",
-        "method": "ratio"
+        "baseline": "fraction",
+        "method": "fraction"
       },
       "baseline_sr": 0.8378,
       "method_sr": 0.8108,
@@ -22,51 +22,35 @@
       }
     },
     {
-      "name": "diamond_breakout_det_H50_pen_err_vs_veto1g_ft",
-      "benchmark": "Atari 100k Breakout (Veto1g_FineTunedBase 23.8s Offline FT vs RolloutSMC_K8, H=50)",
-      "unit": "px",
+      "name": "diamond_breakout_det_H50_ball_recall_vs_veto1g_ft",
+      "benchmark": "Atari 100k Breakout (Veto1g_FineTunedBase 23.8s Offline FT vs Veto1g_FT+RolloutSMC_K8, H=50)",
+      "unit": "fraction",
       "json_units": {
-        "baseline": "px",
-        "method": "px"
+        "baseline": "fraction",
+        "method": "fraction"
       },
-      "baseline_sr": 2.166,
-      "method_sr": 2.686,
+      "baseline_sr": 1.0,
+      "method_sr": 0.973,
       "json_path": "experiments/remote_20261225_AR108_05_rollout_smc/results/stage0a_part1_diamond_breakout_s101.json",
       "json_keys": {
-        "baseline": "deterministic_breakout.Veto1g_FineTunedBase.by_horizon.50.ball_centroid_err_pen_px",
-        "method": "deterministic_breakout.Veto1g_FT_plus_RolloutSMC_K8.by_horizon.50.ball_centroid_err_pen_px"
+        "baseline": "deterministic_breakout.Veto1g_FineTunedBase.by_horizon.50.ball_recall",
+        "method": "deterministic_breakout.Veto1g_FT_plus_RolloutSMC_K8.by_horizon.50.ball_recall"
       }
     },
     {
-      "name": "diamond_breakout_sticky_H50_obj_ED",
-      "benchmark": "Atari 100k Sticky-Action Breakout (p=0.25, Support-Legal StickyFT, H=50)",
-      "unit": "px",
+      "name": "diamond_breakout_sticky_H50_ball_recall",
+      "benchmark": "Atari 100k Sticky-Action Breakout (p=0.25, Support-Legal StickyFT vs RolloutSMC_K8, H=50)",
+      "unit": "fraction",
       "json_units": {
-        "baseline": "px",
-        "method": "px"
+        "baseline": "fraction",
+        "method": "fraction"
       },
-      "baseline_sr": 17.65,
-      "method_sr": 19.8179,
+      "baseline_sr": 0.975,
+      "method_sr": 0.925,
       "json_path": "experiments/remote_20261225_AR108_05_rollout_smc/results/stage0a_part1_diamond_breakout_s101.json",
       "json_keys": {
-        "baseline": "sticky_action_breakout.arms.B0_StickyFT_K8cloud.sticky_H50_obj_ED_px",
-        "method": "sticky_action_breakout.arms.RolloutSMC_K8.sticky_H50_obj_ED_px"
-      }
-    },
-    {
-      "name": "billiards_exact_indep_R16_H50_ED_vs_LocalSIR",
-      "benchmark": "Stochastic Multi-Body Billiards (Exact RN, Indep R=16 runs of K=16, H=50)",
-      "unit": "px",
-      "json_units": {
-        "baseline": "px",
-        "method": "px"
-      },
-      "baseline_sr": 0.4349,
-      "method_sr": 0.4769,
-      "json_path": "experiments/remote_20261225_AR108_05_rollout_smc/results/stage0a_g20_diagnostic_s101.json",
-      "json_keys": {
-        "baseline": "d3_billiards_p02_steelmen.Veto1h_LocalSIR_RN.indep_R16_H50_ED_px",
-        "method": "d3_billiards_p02_steelmen.RolloutSMC.indep_R16_H50_ED_px"
+        "baseline": "sticky_action_breakout.arms.B0_StickyFT_K8cloud.sticky_H50_ball_recall",
+        "method": "sticky_action_breakout.arms.RolloutSMC_K8.sticky_H50_ball_recall"
       }
     }
   ]
