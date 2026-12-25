@@ -289,7 +289,13 @@ class Bridge:
             if row.get("harvest_reconciled") is not True:
                 return False
         row_ag_f = _safe_finite_float(row.get("actual_gpuh"))
-        if row_ag_f is None or row_ag_f < 0.0:
+        if row_ag_f is None or row_ag_f <= 0.0:
+            return False
+        proof_tasks = [tp for tp in (rh.get("tasks") or []) if isinstance(tp, dict) and tp.get("task_id") == tid]
+        if len(proof_tasks) != 1:
+            return False
+        tp_ag_f = _safe_finite_float(proof_tasks[0].get("actual_gpuh"))
+        if tp_ag_f is None or abs(row_ag_f - tp_ag_f) > 1e-6:
             return False
         return True
 
@@ -387,6 +393,8 @@ class Bridge:
         verified_sh_ids: set[str] = set()
         verified_sh_gpuh = 0.0
         matched_accounted_gpuh = 0.0
+        matched_unsettled_min_gpuh = 0.0
+        saw_unsettled_accounted = False
         for row in tasks:
             same_request = queue_row_belongs_to(row, request_id)
             same_topic_active = row.get("topic") == topic and row.get("status") in {
@@ -410,12 +418,80 @@ class Bridge:
                         and row.get("reconcile_needed") is not True):
                     if self._row_is_verified_zero_cost_cancelled(row):
                         continue
-                    ag_f = _safe_finite_float(row.get("actual_gpuh"))
-                    if ag_f is None or ag_f < 0.0:
+                    argv = row.get("argv")
+                    if argv is not None:
+                        if not isinstance(argv, list) or not argv or not all(isinstance(tok, str) for tok in argv):
+                            raise ValueError(f"terminal GPU queue row {row.get('id')} for {request_id} has invalid argv")
+                        opts = [part.split("=", 1)[0] for part in argv]
+                        if any(opts.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json")):
+                            raise ValueError(f"terminal GPU queue row {row.get('id')} for {request_id} has duplicate output flags")
+                        queue = load_queue(self.state_path.parent, self.repository, require_deployed=False)
+                        pending = reservation_path(queue, argv)
+                        if pending is None or os.path.lexists(pending):
+                            raise ValueError(f"terminal GPU queue row {row.get('id')} for {request_id} still has active reservation")
+                    raw_ag = row.get("actual_gpuh")
+                    if raw_ag is not None:
+                        ag_f = _safe_finite_float(raw_ag)
+                        if ag_f is None or ag_f < 0.0:
+                            raise ValueError(
+                                f"terminal GPU queue row {row.get('id')} for {request_id} lacks finite actual_gpuh"
+                            )
+                        matched_accounted_gpuh += ag_f
+                        continue
+                    # Normal gpu_queue.py rc=0 completion leaves actual_gpuh=None on gpu_tasks.json while recording
+                    # settled actual_gpuh in gpt_bridge_state.json; cross-check against Bridge + verified wall_seconds.
+                    if argv is None:
                         raise ValueError(
-                            f"terminal GPU queue row {row.get('id')} for {request_id} lacks finite actual_gpuh"
+                            f"unsettled terminal GPU queue row {row.get('id')} for {request_id} missing argv for reservation/cost check"
                         )
-                    matched_accounted_gpuh += ag_f
+                    saw_unsettled_accounted = True
+                    harvest_wall_s = 0.0
+                    if hasattr(self.host, "_resolve_task_local_json"):
+                        try:
+                            lj = self.host._resolve_task_local_json(argv, self.repository)
+                        except (OSError, ValueError):
+                            lj = None
+                        exp_sha = str(row.get("result_sha256") or "").lower()
+                        if lj is not None and os.path.lexists(lj):
+                            if not lj.is_file() or lj.resolve() != lj or not lj.resolve().is_relative_to(self.repository.resolve()):
+                                raise ValueError(
+                                    f"unsettled terminal GPU queue row {row.get('id')} has redirected/invalid harvest path"
+                                )
+                            raw_lj = lj.read_bytes()
+                            if exp_sha and digest(raw_lj) != exp_sha:
+                                raise ValueError(
+                                    f"unsettled terminal GPU queue row {row.get('id')} harvest sha256 mismatch"
+                                )
+                            if exp_sha:
+                                try:
+                                    hobj = read_object(raw_lj)
+                                except ValueError:
+                                    hobj = None
+                                if isinstance(hobj, dict):
+                                    rw_h = _safe_finite_float(hobj.get("wall_seconds"))
+                                    if rw_h is not None and rw_h > 0.0:
+                                        harvest_wall_s = rw_h
+                    recs = row.get("attempt_records") or []
+                    if not isinstance(recs, list):
+                        raise ValueError(f"terminal GPU queue row {row.get('id')} has malformed attempt_records")
+                    raw_att = row.get("attempts")
+                    cur_att = raw_att if type(raw_att) is int and raw_att > 0 else None
+                    prior_walls = []
+                    for r in recs:
+                        if not isinstance(r, dict):
+                            continue
+                        rw_f = _safe_finite_float(r.get("wall_s"))
+                        if rw_f is None or rw_f <= 0.0:
+                            continue
+                        r_att = r.get("attempt")
+                        is_final = cur_att is not None and type(r_att) is int and r_att == cur_att
+                        if not is_final:
+                            prior_walls.append(rw_f)
+                    # Sum verified final harvest duration and prior-attempt durations (never excluding prior attempts
+                    # when a shorter final harvest exists, and never including final attempt queue wait).
+                    row_min_s = harvest_wall_s + sum(prior_walls)
+                    if row_min_s > 0.0:
+                        matched_unsettled_min_gpuh += row_min_s / 3600.0
                     continue
                 raise ValueError("original GPU queue already records this request or active topic work")
         if accounted_ok and matched_accounted_gpuh > accounted_f + 1e-4 + 1e-9:
@@ -423,6 +499,26 @@ class Bridge:
                 f"GPU queue terminal cost ({matched_accounted_gpuh:.6f} GPUh) exceeds accounted slot cost "
                 f"({accounted_f:.6f} GPUh) for {request_id}"
             )
+        if accounted_ok and saw_unsettled_accounted:
+            bstate = self.state()
+            rk_row = (bstate.get("by_request_key") or {}).get(request_id)
+            if not isinstance(rk_row, dict) or rk_row.get("status") != "done":
+                raise ValueError(
+                    f"normal terminal GPU queue row for {request_id} requires completed Bridge record"
+                )
+            br_ag_f = _safe_finite_float(rk_row.get("actual_gpuh"))
+            if br_ag_f is None or br_ag_f < 0.0 or abs(br_ag_f - accounted_f) > 1e-4 + 1e-9:
+                raise ValueError(
+                    f"Bridge settled actual_gpuh ({rk_row.get('actual_gpuh')!r}) does not match accounted slot cost "
+                    f"({accounted_f:.6f} GPUh) for {request_id}"
+                )
+            total_min = matched_accounted_gpuh + matched_unsettled_min_gpuh
+            tol_gpuh = max(0.005, 0.02 * total_min)
+            if total_min > 0.0 and accounted_f + tol_gpuh < total_min:
+                raise ValueError(
+                    f"accounted slot cost ({accounted_f:.6f} GPUh) under-reports verified GPU execution minimum "
+                    f"({total_min:.6f} GPUh) for {request_id}"
+                )
         if allow_verified_reconciled_harvest:
             bstate = self.state()
             rk_row = (bstate.get("by_request_key") or {}).get(request_id) or {}

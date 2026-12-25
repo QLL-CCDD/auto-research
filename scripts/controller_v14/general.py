@@ -1269,6 +1269,8 @@ class Controller:
                                 or rk.get("local_handoff") != local_h
                                 or job.get("local_handoff") != local_h):
                     raise ValueError("Bridge host harvest local_handoff does not match active handoff generation")
+                if rk.get("reconciled_science_harvest") is not None:
+                    raise ValueError("request already carries reconciled_science_harvest; cannot settle as infrastructure")
                 rh = rk.get("reconciled_harvest")
                 if not isinstance(rh, dict):
                     raise ValueError("Bridge host record lacks reconciled_harvest proof; run reconcile-harvest --apply first")
@@ -1471,8 +1473,9 @@ class Controller:
             tasks_proof = rsh.get("tasks")
             task_ids = rsh.get("task_ids")
             if (not isinstance(tasks_proof, list) or not tasks_proof
+                    or not all(isinstance(p, dict) for p in tasks_proof)
                     or not isinstance(task_ids, list) or not task_ids
-                    or [p.get("task_id") for p in tasks_proof if isinstance(p, dict)] != task_ids):
+                    or [p.get("task_id") for p in tasks_proof] != task_ids):
                 raise ValueError("reconciled_science_harvest proof has invalid tasks/task_ids")
             hstat = str(rsh.get("harvest_status") or "").strip().lower()
             if not is_valid_science_harvest_status(hstat):

@@ -56,6 +56,7 @@ class TestReconcileHarvestActualCost(unittest.TestCase):
                     "id": "T0181",
                     "topic": "NV504-10",
                     "argv_task": self.rk,
+                    "codex_general": {"topic": "NV504-10", "request": self.rk, "attempt": "a1_11111111"},
                     "status": queue_status,
                     "node": "colab-g1",
                     "reconcile_needed": False,
@@ -72,6 +73,8 @@ class TestReconcileHarvestActualCost(unittest.TestCase):
             "jobs": {
                 self.mid: {
                     "status": bridge_status,
+                    "attempt_id": "a1_11111111",
+                    "contract": {"isolated_workdir": "experiments/nv504_10"},
                     "pid": None,
                     "worker_pid": None,
                     "actual_gpuh": None,
@@ -82,6 +85,7 @@ class TestReconcileHarvestActualCost(unittest.TestCase):
                 self.rk: {
                     "primary_mail": self.mid,
                     "topic": "NV504-10",
+                    "attempt_id": "a1_11111111",
                     "kind": "branch_run",
                     "budget_gpuh": 1.776,
                     "status": bridge_status,
@@ -171,8 +175,11 @@ class TestReconcileHarvestActualCost(unittest.TestCase):
                 self.host.reconcile_harvest_actual_cost(self.rk, self.repo, apply=False)
             self.assertIn("cpu_seconds", str(c_bool.exception))
 
-        # 3) Missing explicit request field in harvest JSON MUST be rejected
+        # 3) Missing explicit request field in harvest JSON without codex_general binding MUST be rejected
         self._seed_state(harvest_obj={"status": "infrastructure", "wall_seconds": 10.0, "cpu_seconds": 1.0})
+        qd_no_cg = json.loads((self.qdir / "gpu_tasks.json").read_text(encoding="utf-8"))
+        qd_no_cg["tasks"][0].pop("codex_general", None)
+        (self.qdir / "gpu_tasks.json").write_text(json.dumps(qd_no_cg), encoding="utf-8")
         with mock.patch.object(self.host, "QUEUE_DIR", self.qdir):
             with self.assertRaises(ValueError) as c_req:
                 self.host.reconcile_harvest_actual_cost(self.rk, self.repo, apply=False)
@@ -241,6 +248,10 @@ class TestReconcileHarvestActualCost(unittest.TestCase):
             {"request": self.rk, "status": "failed", "disk": ([{}] * 200) + [{"metrics": {"acc": 0.95}}], "wall_seconds": 30.0},
             {"request": self.rk, "status": "failed", "completed": True, "wall_seconds": 30.0},
             {"request": self.rk, "status": "failed", "results": {"ours": 0.92}, "wall_seconds": 30.0},
+            {"request": self.rk, "status": "failed", "probe_receipt": {"gate0_passed": False}, "wall_seconds": 30.0},
+            {"request": self.rk, "status": "failed", "gate0_passed": False, "wall_seconds": 30.0},
+            {"request": self.rk, "status": "failed", "duel_passed": False, "wall_seconds": 30.0},
+            {"request": self.rk, "status": "stop_frozen", "ours_sr": 0.12, "baseline_srs": {"b": 0.55}, "wall_seconds": 30.0},
         ):
             self._seed_state(harvest_obj=bad_infra)
             with mock.patch.object(self.host, "QUEUE_DIR", self.qdir):
@@ -409,6 +420,119 @@ class TestReconcileHarvestActualCost(unittest.TestCase):
         (self.qdir / "gpu_tasks.json").write_text(json.dumps(qtasks), encoding="utf-8")
         with self.assertRaises(ValueError):
             bridge.ensure_gpu_available("NV505-06", self.rk, allow_verified_zero_cost_cancelled=True)
+
+    def test_r2_m1_accounted_done_row_without_actual_gpuh_and_guards(self):
+        # Real gpu_queue.py rc=0 completion leaves actual_gpuh=None on gpu_tasks.json while Bridge records actual_gpuh.
+        raw = json.dumps({
+            "status": "completed", "request": self.rk, "wall_seconds": 720.0, "cpu_seconds": 40.0,
+        }).encode("utf-8")
+        self.harvest.write_bytes(raw)
+        sha = hashlib.sha256(raw).hexdigest()
+        qtasks = {
+            "version": 1, "next": 2,
+            "tasks": [{
+                "id": "T0301", "topic": "NV504-10", "argv_task": self.rk,
+                "status": "done", "node": "l40s-1", "reconcile_needed": False,
+                "attempts": 1, "result_sha256": sha,
+                "argv": ["--local-json", "experiments/nv504_10/harvest.json"],
+                "attempt_records": [{"attempt": 1, "wall_s": 7600.0, "rc": 0}],  # includes queue wait!
+            }],
+        }
+        (self.qdir / "gpu_tasks.json").write_text(json.dumps(qtasks), encoding="utf-8")
+        bstate = {
+            "jobs": {self.mid: {"status": "done", "actual_gpuh": 0.2}},
+            "by_request_key": {self.rk: {"primary_mail": self.mid, "status": "done", "actual_gpuh": 0.2}},
+        }
+        (self.qdir / self.host.STATE).write_text(json.dumps(bstate), encoding="utf-8")
+        bridge = gb.Bridge(self.repo, host=self.host, state_path=self.qdir / self.host.STATE)
+        # Positive: normal done row without actual_gpuh passes cleanly even when final wall_s includes 7600s wait!
+        bridge.ensure_gpu_available("NV504-10", self.rk, required=True, accounted_gpu_hours=0.2)
+
+        # Negative 1: under-reported cost (0.05 vs verified wall_seconds=720s=0.20h) rejected!
+        bstate["by_request_key"][self.rk]["actual_gpuh"] = 0.05
+        (self.qdir / self.host.STATE).write_text(json.dumps(bstate), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "under-reports verified GPU execution minimum"):
+            bridge.ensure_gpu_available("NV504-10", self.rk, required=True, accounted_gpu_hours=0.05)
+
+        # Negative 1b: short 30s final harvest CANNOT mask a 720s prior attempt (must require >= 750s)!
+        raw_short = json.dumps({"status": "completed", "request": self.rk, "wall_seconds": 30.0}).encode("utf-8")
+        self.harvest.write_bytes(raw_short)
+        sha_short = hashlib.sha256(raw_short).hexdigest()
+        qtasks_retry = json.loads((self.qdir / "gpu_tasks.json").read_text(encoding="utf-8"))
+        qtasks_retry["tasks"][0]["attempts"] = 2
+        qtasks_retry["tasks"][0]["result_sha256"] = sha_short
+        qtasks_retry["tasks"][0]["attempt_records"] = [
+            {"attempt": 1, "wall_s": 720.0, "rc": 1},
+            {"attempt": 2, "wall_s": 5000.0, "rc": 0},
+        ]
+        (self.qdir / "gpu_tasks.json").write_text(json.dumps(qtasks_retry), encoding="utf-8")
+        bstate["by_request_key"][self.rk]["actual_gpuh"] = 0.01
+        (self.qdir / self.host.STATE).write_text(json.dumps(bstate), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "under-reports verified GPU execution minimum"):
+            bridge.ensure_gpu_available("NV504-10", self.rk, required=True, accounted_gpu_hours=0.01)
+        # Restore original 1-attempt row
+        self.harvest.write_bytes(raw)
+        (self.qdir / "gpu_tasks.json").write_text(json.dumps(qtasks), encoding="utf-8")
+
+        # Negative 2: active .pending reservation rejected even on done row!
+        bstate["by_request_key"][self.rk]["actual_gpuh"] = 0.2
+        (self.qdir / self.host.STATE).write_text(json.dumps(bstate), encoding="utf-8")
+        pend = self.harvest.with_name("harvest.json.pending")
+        pend.write_text("{}", encoding="utf-8")
+        try:
+            with self.assertRaisesRegex(ValueError, "active reservation"):
+                bridge.ensure_gpu_available("NV504-10", self.rk, required=True, accounted_gpu_hours=0.2)
+        finally:
+            pend.unlink()
+
+    def test_r2_m3_science_reconcile_prechecks_workdir_start_and_identity_without_polluting_state(self):
+        # 1) Path inside repo_root but OUTSIDE contract.isolated_workdir -> rejected BEFORE mutating state!
+        self._seed_state(harvest_obj={"status": "completed", "request": self.rk, "attempt": "a1_11111111", "wall_seconds": 60.0})
+        bs_p = self.qdir / self.host.STATE
+        qt_p = self.qdir / "gpu_tasks.json"
+        bs = json.loads(bs_p.read_text(encoding="utf-8"))
+        bs["jobs"][self.mid]["contract"]["isolated_workdir"] = "experiments/nv504_10/other_slot"
+        bs_p.write_text(json.dumps(bs), encoding="utf-8")
+        bs_before, qt_before = bs_p.read_text(encoding="utf-8"), qt_p.read_text(encoding="utf-8")
+        with mock.patch.object(self.host, "QUEUE_DIR", self.qdir):
+            with self.assertRaisesRegex(ValueError, "outside contract isolated_workdir"):
+                self.host.reconcile_harvest_actual_cost(self.rk, self.repo, apply=True, science=True)
+        self.assertEqual(bs_p.read_text(encoding="utf-8"), bs_before)
+        self.assertEqual(qt_p.read_text(encoding="utf-8"), qt_before)
+
+        # 2) Explicit null request / null attempt OR omitted attempt without strict codex_general binding -> rejected!
+        for bad_obj, strip_cg in (
+            ({"status": "completed", "request": None, "attempt": "a1_11111111", "wall_seconds": 60.0}, False),
+            ({"status": "completed", "request": self.rk, "attempt": None, "wall_seconds": 60.0}, False),
+            ({"status": "completed", "request": self.rk, "wall_seconds": 60.0}, True),
+        ):
+            self._seed_state(harvest_obj=bad_obj)
+            if strip_cg:
+                qd = json.loads(qt_p.read_text(encoding="utf-8"))
+                qd["tasks"][0].pop("codex_general", None)
+                qt_p.write_text(json.dumps(qd), encoding="utf-8")
+            bs_before, qt_before = bs_p.read_text(encoding="utf-8"), qt_p.read_text(encoding="utf-8")
+            with mock.patch.object(self.host, "QUEUE_DIR", self.qdir):
+                with self.assertRaises(ValueError):
+                    self.host.reconcile_harvest_actual_cost(self.rk, self.repo, apply=True, science=True)
+            self.assertEqual(bs_p.read_text(encoding="utf-8"), bs_before)
+            self.assertEqual(qt_p.read_text(encoding="utf-8"), qt_before)
+
+        # 3) Missing start.json on job["request"] (unstarted requested slot) -> rejected with zero state mutation!
+        self._seed_state(harvest_obj={"status": "completed", "request": self.rk, "attempt": "a1_11111111", "wall_seconds": 60.0})
+        req_dir = self.repo / "bridge_req_dir"
+        req_dir.mkdir(exist_ok=True)
+        req_file = req_dir / "request.md"
+        req_file.write_text("# req", encoding="utf-8")
+        bs = json.loads(bs_p.read_text(encoding="utf-8"))
+        bs["jobs"][self.mid]["request"] = str(req_file)
+        bs_p.write_text(json.dumps(bs), encoding="utf-8")
+        bs_before, qt_before = bs_p.read_text(encoding="utf-8"), qt_p.read_text(encoding="utf-8")
+        with mock.patch.object(self.host, "QUEUE_DIR", self.qdir):
+            with self.assertRaisesRegex(ValueError, "start.json"):
+                self.host.reconcile_harvest_actual_cost(self.rk, self.repo, apply=True, science=True)
+        self.assertEqual(bs_p.read_text(encoding="utf-8"), bs_before)
+        self.assertEqual(qt_p.read_text(encoding="utf-8"), qt_before)
 
 
 from test_general_local import LocalFlowTests  # noqa: E402

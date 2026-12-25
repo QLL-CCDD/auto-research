@@ -516,6 +516,37 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "single-batch circuit-breaker cap"):
             ctrl.execution_contracts("NV77-05", st_mix2, plan, tasks, ["i1"], make_contracts(0.98))
 
+        # R2-M2 Regression A: fresh topic (history=[], reopened_batches=[]) whose readonly pending_plan crashed
+        # and recovered via monitor ops-recover(mode='replan') has streak_batches==0 -> MUST allow >0.15 GPUh plan!
+        st_plan_r0 = json.loads((area / "state.json").read_bytes())
+        st_plan_r0["spent"] = {"gpu_hours": 0.0, "cpu_seconds": 0.0}
+        st_plan_r0["local_handoff"] = "handoff_plan_ops_1"
+        st_plan_r0["history"] = []
+        st_plan_r0["reopened_batches"] = []
+        st_plan_r0["local_reopens"] = [
+            {"index": 1, "new_handoff_sha256": "handoff_plan_ops_1", "approval": None,
+             "ops_recovery": {"ops_recovery": True, "mode": "replan"}},
+        ]
+        ctrl.execution_contracts("NV77-05", st_plan_r0, plan, tasks, ["i1"], make_contracts(0.98))
+
+        # R2-M2 Regression B: after a verified science batch B1 on H1, readonly Stage-0b pending_plan crashed and
+        # recovered via monitor ops-recover(mode='replan') to H2 -> streak_batches==0 -> MUST allow 1.5 GPUh plan!
+        st_plan_r1 = json.loads((area / "state.json").read_bytes())
+        st_plan_r1["spent"] = {"gpu_hours": 0.25, "cpu_seconds": 120.0}
+        st_plan_r1["local_handoff"] = "handoff_plan_ops_2"
+        st_plan_r1["requests"] = {"rk_b1": {"id": "rk_b1", "role": "execution", "local_handoff": "handoff_h1"}}
+        st_plan_r1["history"] = [{
+            "items": {"b1": {"request": "rk_b1", "outcome": "completed", "cost": {"gpu_hours": 0.25, "cpu_seconds": 120}}},
+            "closeout": {"versions": [{"version": "v1", "kind": "auxiliary"}]},
+            "acceptance": general.pointer(self.repo, acc_aux_clean),
+        }]
+        st_plan_r1["reopened_batches"] = []
+        st_plan_r1["local_reopens"] = [
+            {"index": 1, "new_handoff_sha256": "handoff_plan_ops_2", "approval": None,
+             "ops_recovery": {"ops_recovery": True, "mode": "replan"}},
+        ]
+        ctrl.execution_contracts("NV77-05", st_plan_r1, plan, tasks, ["i1"], make_contracts(1.5))
+
     # --- Fix 4: ledger_cli TimeoutExpired in one topic does not stall remaining topics in _advance_local ---
     def test_4_ledger_timeout_in_one_topic_does_not_stall_other_topics(self):
         _, row1, pack1, res1 = self._make_topic("NV77-01")

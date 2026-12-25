@@ -1189,6 +1189,7 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                 matching_tasks = [
                     task for task in tasks
                     if any(rk in str(task.get(field, "")) for field in ("argv_task", "note"))
+                    or (isinstance(task.get("codex_general"), dict) and str(task["codex_general"].get("request") or "") == rk)
                 ]
                 queue_clear = not matching_tasks
                 _cfg_repo: Path | None = REPO
@@ -1401,6 +1402,8 @@ HARVEST_SCIENCE_GATE_RE = re.compile(r"^stop_gate[0-9a-z_]+$")
 HARVEST_INFRA_EARLY_STAGES = frozenset({"imports", "bootstrap", "preflight", "setup"})
 HARVEST_SCIENCE_PAYLOAD_KEYS = frozenset({
     "results", "metrics", "summary", "scores", "arms", "tasks", "eval", "evaluation", "episodes", "trajectories",
+    "probe_receipt", "gate0", "gate0_passed", "duel_passed", "ours_sr", "ablation_sr", "baseline_srs",
+    "duel_alt", "baselines", "ablation", "ablations", "accuracy", "success_rate",
 })
 HARVEST_EARLY_ERROR_ENVELOPE_KEYS = frozenset({
     "request", "attempt", "stage", "status", "error", "failed_at", "reason", "traceback",
@@ -1428,7 +1431,9 @@ def _has_nonempty_science_payload(obj) -> bool:
             return True
         if isinstance(cur, dict):
             for k, v in cur.items():
-                if str(k).strip().lower() in HARVEST_SCIENCE_PAYLOAD_KEYS and not _is_empty_skeleton_value(v):
+                if str(k).strip().lower() in HARVEST_SCIENCE_PAYLOAD_KEYS and (
+                    isinstance(v, bool) or not _is_empty_skeleton_value(v)
+                ):
                     return True
                 if isinstance(v, (dict, list)):
                     stack.append((v, depth + 1))
@@ -1592,6 +1597,30 @@ def _verify_harvest_actual_cost_candidate(
                 for c_tid in rh_other.get("task_ids") or []:
                     claimed_tids[str(c_tid)] = str(other_rk)
 
+    if science:
+        # Pre-check collect-harvest invariants BEFORE writing reconciled_science_harvest so Bridge and controller never split-brain.
+        sci_att_id = job.get("attempt_id")
+        if not isinstance(sci_att_id, str) or not sci_att_id.strip() or row.get("attempt_id") != sci_att_id:
+            raise ValueError(f"science harvest for {rk} requires matching non-empty attempt_id on row and job")
+        iso_wd_raw = str((job.get("contract") or {}).get("isolated_workdir") or "").strip()
+        ok_wd, wd_res, wd_err = _safe_isolated_workdir(repo_root, iso_wd_raw)
+        if not ok_wd or wd_res is None:
+            raise ValueError(f"science harvest for {rk} requires valid contract.isolated_workdir: {wd_err}")
+        if wd_res != (repo_root.resolve() / Path(iso_wd_raw)):
+            raise ValueError(f"science harvest isolated_workdir is redirected for {rk}: {iso_wd_raw}")
+        req_file_raw = job.get("request")
+        if req_file_raw:
+            req_fp = Path(req_file_raw)
+            start_fp = req_fp.parent / "start.json"
+            if not start_fp.is_file() or start_fp.resolve() != start_fp:
+                raise ValueError(f"science harvest for {rk} requires started execution marker start.json")
+            att_reply = req_fp.parent / "attempts" / sci_att_id / "reply.json"
+            if att_reply.is_file() or req_fp.with_name("reply.json").is_file():
+                raise ValueError(f"science harvest for {rk} already produced reply.json; use normal collect")
+    else:
+        sci_att_id = None
+        wd_res = None
+
     total_billed_s = 0.0
     total_cpu_s = 0.0
     task_proofs: list[dict] = []
@@ -1643,26 +1672,27 @@ def _verify_harvest_actual_cost_candidate(
         lj = _resolve_task_local_json(argv, repo_root)
         if lj is None:
             raise ValueError(f"queue task {tid} missing --local-json path")
-        if science:
-            try:
-                lj_res = lj.resolve()
-                repo_res = repo_root.resolve()
-            except OSError as exc:
-                raise ValueError(f"science harvest path unresolvable for {tid}: {exc}") from None
-            if not lj_res.is_relative_to(repo_res) or lj_res == repo_res:
-                raise ValueError(f"science harvest path escapes repository for {tid}: {lj}")
+        try:
+            repo_res = repo_root.resolve()
+            lj_res = lj.resolve()
+        except OSError as exc:
+            raise ValueError(f"harvest path unresolvable for {tid}: {exc}") from None
+        if not lj_res.is_relative_to(repo_res) or lj_res == repo_res:
+            raise ValueError(f"harvest path escapes repository for {tid}: {lj}")
+        if science and (wd_res is None or not lj_res.is_relative_to(wd_res)):
+            raise ValueError(f"science harvest path {lj} is outside contract isolated_workdir {wd_res}")
         pend = lj.with_name(lj.name + ".pending")
         if os.path.lexists(pend):
             raise ValueError(f"queue task {tid} still has active reservation: {pend}")
         hstat_source = "status"
-        if not science and t.get("status") == "failed" and not lj.is_file():
+        if not science and t.get("status") == "failed" and not os.path.lexists(lj):
             sha = ""
             hstat = "failed"
             wall_s = None
             raw_wall = None
             reported_cpu_s = None
         else:
-            if not lj.is_file() or lj.resolve() != lj:
+            if not lj.is_file() or lj_res != lj:
                 raise ValueError(f"harvest file missing or redirected for {tid}: {lj}")
             raw = lj.read_bytes()
             sha = hashlib.sha256(raw).hexdigest()
@@ -1675,24 +1705,29 @@ def _verify_harvest_actual_cost_candidate(
                 raise ValueError(f"unreadable harvest JSON for {tid}: {exc}") from None
             if not isinstance(hobj, dict):
                 raise ValueError(f"harvest JSON for {tid} must be an object")
-            hreq = hobj.get("request")
-            cg_bound = (
-                isinstance(t.get("codex_general"), dict)
-                and t["codex_general"].get("request") == rk
-                and t.get("argv_task") == rk
-            )
-            if isinstance(hreq, str):
-                if hreq != rk:
-                    raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
-            elif hreq is not None or not cg_bound:
-                raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
-            hstat = str(hobj.get("status") or "").strip().lower()
+            cg_dict = t.get("codex_general") if isinstance(t.get("codex_general"), dict) else {}
             if science:
-                hatt = hobj.get("attempt")
-                if hatt is not None and (not isinstance(hatt, str) or hatt != job.get("attempt_id") or hatt != row.get("attempt_id")):
-                    raise ValueError(
-                        f"science harvest JSON attempt={hatt!r} mismatches Bridge attempt_id={job.get('attempt_id')!r} for {tid}"
-                    )
+                row_topic = str(row.get("topic") or "").strip()
+                strict_cg_bound = (
+                    bool(row_topic)
+                    and t.get("argv_task") == rk
+                    and cg_dict.get("topic") == row_topic
+                    and cg_dict.get("request") == rk
+                    and cg_dict.get("attempt") == sci_att_id
+                )
+                if "request" in hobj:
+                    if hobj["request"] != rk:
+                        raise ValueError(f"science harvest JSON request mismatches {rk!r} for {tid} (got {hobj['request']!r})")
+                elif not strict_cg_bound:
+                    raise ValueError(f"science harvest JSON for {tid} omits request without strict codex_general binding")
+                if "attempt" in hobj:
+                    if hobj["attempt"] != sci_att_id:
+                        raise ValueError(
+                            f"science harvest JSON attempt={hobj['attempt']!r} mismatches Bridge attempt_id={sci_att_id!r} for {tid}"
+                        )
+                elif not strict_cg_bound:
+                    raise ValueError(f"science harvest JSON for {tid} omits attempt without strict codex_general binding")
+                hstat = str(hobj.get("status") or "").strip().lower()
                 if not _is_valid_science_harvest_status(hstat):
                     raise ValueError(
                         f"science harvest status for {tid} is {hstat!r}; must be an explicit supported scientific terminal status"
@@ -1704,6 +1739,14 @@ def _verify_harvest_actual_cost_candidate(
                     if not _is_empty_skeleton_value(fv_fail):
                         raise ValueError(f"science harvest JSON for {tid} contains contradictory failure field {fail_k!r}")
             else:
+                hreq = hobj.get("request")
+                cg_bound = cg_dict.get("request") == rk and t.get("argv_task") == rk
+                if isinstance(hreq, str):
+                    if hreq != rk:
+                        raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
+                elif hreq is not None or not cg_bound:
+                    raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
+                hstat = str(hobj.get("status") or "").strip().lower()
                 if hobj.get("completed") is True or _has_nonempty_science_payload(hobj):
                     raise ValueError(
                         f"harvest JSON for {tid} contains completed=True or non-empty scientific payload; "

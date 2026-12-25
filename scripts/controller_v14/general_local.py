@@ -326,22 +326,35 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
             job = jobs_map_reopen.get(mid) if isinstance(mid, str) else None
             if not isinstance(job, dict) or job.get("status") != "done":
                 return False
-            actual = row.get("actual_gpuh")
+            actual_f = _safe_nonneg_float(row.get("actual_gpuh"))
             rh = row.get("reconciled_harvest")
-            if not (isinstance(actual, (int, float)) and not isinstance(actual, bool)
-                    and math.isfinite(float(actual)) and float(actual) > 0):
+            if actual_f is None or actual_f <= 0 or not isinstance(rh, dict):
                 return False
-            if not isinstance(rh, dict):
-                return False
-            cpu = rh.get("cpu_seconds", 0.0)
-            if not (isinstance(cpu, (int, float)) and not isinstance(cpu, bool)
-                    and math.isfinite(float(cpu)) and float(cpu) >= 0):
+            cpu_f = _safe_nonneg_float(rh.get("cpu_seconds", 0.0))
+            if cpu_f is None:
                 return False
             return (
                 rh.get("request") == rk_id
                 and rh.get("harvest_status") in HARVEST_INFRA_STATUSES
                 and bool(rh.get("task_ids"))
             )
+
+        def _is_reconciled_science_harvest_rk_reopen(rk_id: str) -> bool:
+            row = by_rk.get(rk_id)
+            if not isinstance(row, dict) or row.get("status") != "done":
+                return False
+            mid = row.get("primary_mail")
+            job = jobs_map_reopen.get(mid) if isinstance(mid, str) else None
+            if not isinstance(job, dict) or job.get("status") != "done":
+                return False
+            actual_f = _safe_nonneg_float(row.get("actual_gpuh"))
+            rsh = row.get("reconciled_science_harvest")
+            if actual_f is None or actual_f <= 0 or not isinstance(rsh, dict) or "cpu_seconds" not in rsh:
+                return False
+            cpu_f = _safe_nonneg_float(rsh["cpu_seconds"])
+            if cpu_f is None:
+                return False
+            return rsh.get("mode") == "science" and rsh.get("request") == rk_id and bool(rsh.get("task_ids"))
 
         prior_plan_id = state.get("pending_plan")
         prior_accept_id = state.get("pending_acceptance")
@@ -364,7 +377,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 if (exec_id and exec_id in state["requests"]
                         and approval.get("request") == exec_id
                         and approval.get("request_sha256") == state["requests"][exec_id]["request_sha256"]
-                        and (zse_verified or _is_reconciled_harvest_rk(exec_id))):
+                        and (zse_verified or _is_reconciled_harvest_rk(exec_id) or _is_reconciled_science_harvest_rk_reopen(exec_id))):
                     bound = True
                     break
         if not bound and approval.get("result_sha256") == result_sha:
@@ -383,11 +396,15 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
             raise ValueError(f"cannot reopen-handoff while Bridge requests are still running: {running_rks}")
 
         reconciled_harvest_rks: list[str] = []
+        reconciled_science_harvest_rks: list[str] = []
         if batch is not None:
             active_execs = [
                 k for k, slot in (batch.get("items") or {}).items()
                 if slot.get("status") in {"requested", "started"}
-                and not (slot.get("request") and _is_reconciled_harvest_rk(slot.get("request")))
+                and not (slot.get("request") and (
+                    _is_reconciled_harvest_rk(slot.get("request"))
+                    or _is_reconciled_science_harvest_rk_reopen(slot.get("request"))
+                ))
             ]
             if active_execs and not zse_verified:
                 raise ValueError(
@@ -417,8 +434,11 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 checked_reqs.add(req_id)
                 rk_row = by_rk.get(req_id)
                 is_rh = _is_reconciled_harvest_rk(req_id)
+                is_rsh = (not is_rh) and _is_reconciled_science_harvest_rk_reopen(req_id)
                 if is_rh:
                     reconciled_harvest_rks.append(req_id)
+                elif is_rsh:
+                    reconciled_science_harvest_rks.append(req_id)
                 if slot.get("status") == "started" and not isinstance(rk_row, dict):
                     raise ValueError(
                         f"Bridge record missing for started execution request {req_id}; cannot verify zero side effect"
@@ -429,9 +449,10 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 controller.bridge.ensure_gpu_available(
                     topic,
                     req_id,
-                    required=(slot_gpu > 0 or is_rh),
+                    required=(slot_gpu > 0 or is_rh or is_rsh),
                     allow_verified_zero_cost_cancelled=zse_verified,
                     allow_verified_reconciled_harvest=is_rh,
+                    allow_verified_science_harvest=is_rsh,
                 )
 
         if approval.get("clear_protocol_amendment") is True:
@@ -464,14 +485,19 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 "batch": copy.deepcopy(batch),
                 "record": record,
             }
-            if reconciled_harvest_rks:
+            all_settled_rks = reconciled_harvest_rks + reconciled_science_harvest_rks
+            if all_settled_rks:
                 already_booked = set(next_state.get("reconciled_harvest_rks") or [])
                 booked_tids = set(next_state.get("reconciled_harvest_tids") or [])
                 spent = next_state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
                 booked_details: dict[str, dict] = {}
-                for rh_rk in reconciled_harvest_rks:
+                for rh_rk in all_settled_rks:
                     rk_row = by_rk.get(rh_rk) or {}
-                    rh_meta = rk_row.get("reconciled_harvest") or {}
+                    rh_meta = (
+                        rk_row.get("reconciled_science_harvest")
+                        if rh_rk in reconciled_science_harvest_rks
+                        else rk_row.get("reconciled_harvest")
+                    ) or {}
                     tids = [str(tid) for tid in (rh_meta.get("task_ids") or []) if str(tid)]
                     overlap = sorted(set(tids) & booked_tids)
                     if rh_rk not in already_booked and overlap:
@@ -534,7 +560,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
         # NEVER zero-reconcile any request already settled via host harvest actual-cost reconciliation.
         archived_zero_rks = []
         required_known_zero_rks = []
-        rh_set = set(reconciled_harvest_rks)
+        rh_set = set(reconciled_harvest_rks) | set(reconciled_science_harvest_rks)
         if batch is not None and zse_verified:
             for slot in (batch.get("items") or {}).values():
                 rid = slot.get("request")
@@ -690,15 +716,14 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         return False
                     hstat = hr_meta.get("harvest_status")
                     tids = hr_meta.get("task_ids")
-                    host_cpu = host_rh.get("cpu_seconds")
+                    host_cpu = _safe_nonneg_float(host_rh.get("cpu_seconds"))
                     host_gpu = _safe_nonneg_float(host_rk.get("actual_gpuh"))
                     if (not isinstance(tids, list)
                             or host_rh.get("request") != rk_id
                             or host_rh.get("harvest_status") != hstat
                             or host_rh.get("task_ids") != tids
                             or host_gpu is None or round(host_gpu, 6) != hr_meta.get("actual_gpuh")
-                            or isinstance(host_cpu, bool) or not isinstance(host_cpu, (int, float))
-                            or round(float(host_cpu), 6) != hr_meta.get("cpu_seconds")
+                            or host_cpu is None or round(host_cpu, 6) != hr_meta.get("cpu_seconds")
                             or host_rh.get("harvest_sha256") != hr_meta.get("harvest_sha256")
                             or cur_slot.get("reconciled_harvest") != host_rh):
                         return False
@@ -734,7 +759,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         return False
                     hstat = sh_meta.get("harvest_status")
                     tids = sh_meta.get("task_ids")
-                    host_cpu = host_rsh.get("cpu_seconds")
+                    host_cpu = _safe_nonneg_float(host_rsh.get("cpu_seconds"))
                     host_gpu = _safe_nonneg_float(host_rk.get("actual_gpuh"))
                     rsh_gpu = _safe_nonneg_float(host_rsh.get("actual_gpuh"))
                     rec_ptr = cur_slot.get("receipt")
@@ -745,8 +770,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                             or host_rsh.get("task_ids") != tids
                             or host_gpu is None or round(host_gpu, 6) != sh_meta.get("actual_gpuh")
                             or rsh_gpu is None or round(rsh_gpu, 6) != sh_meta.get("actual_gpuh")
-                            or isinstance(host_cpu, bool) or not isinstance(host_cpu, (int, float))
-                            or round(float(host_cpu), 6) != sh_meta.get("cpu_seconds")
+                            or host_cpu is None or round(host_cpu, 6) != sh_meta.get("cpu_seconds")
                             or host_rsh.get("harvest_sha256") != sh_meta.get("harvest_sha256")
                             or cur_slot.get("reconciled_science_harvest") != host_rsh
                             or not isinstance(rec_ptr, dict)
@@ -869,11 +893,10 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     or job.get("status") != "done"):
                 return False
             rsh = row.get("reconciled_science_harvest")
-            actual = row.get("actual_gpuh")
+            actual_f = _safe_nonneg_float(row.get("actual_gpuh"))
             if not (isinstance(rsh, dict) and rsh.get("mode") == "science" and rsh.get("request") == rk_id
                     and bool(rsh.get("task_ids"))
-                    and isinstance(actual, (int, float)) and not isinstance(actual, bool)
-                    and math.isfinite(float(actual)) and float(actual) > 0):
+                    and actual_f is not None and actual_f > 0):
                 return False
             return True
 
@@ -1046,6 +1069,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         topic,
                         req_id,
                         required=(slot_budget_gpu > 0 or slot_gpu > 0.0),
+                        allow_verified_zero_cost_cancelled=(slot_gpu == 0.0),
                         accounted_gpu_hours=(slot_gpu if slot_gpu > 0.0 else None),
                     )
             if not checked_preserve:
@@ -1799,11 +1823,11 @@ def _engineering_sign_streak(state, *, controller=None, area=None):
         is_cur_mgr = isinstance(cur_reopen.get("approval"), dict) and not cur_reopen.get("ops_recovery")
         if is_cur_ops:
             # A monitor ops-recovery is NEVER a manager-approved fresh scientific authorization;
-            # keep engineering caps active unless a verified science batch completed after/via this recovery.
-            ops_mode = cur_reopen["ops_recovery"].get("mode")
-            if history and not hist_tail_is_eng and (not tail_known_prior or ops_mode in {"accept_only", "in_place_batch", "science_harvest_accept"}):
+            # evaluate the actual trailing engineering streak unconditionally so any unverified engineering
+            # batch or ops-archived execution batch enforces caps, while zero-failure readonly plan recoveries pass.
+            streak_batches, streak_gpuh = _trailing_engineering_streak(state, controller=controller, area=area)
+            if streak_batches == 0:
                 return False, 0.0
-            _, streak_gpuh = _trailing_engineering_streak(state, controller=controller, area=area)
             return True, streak_gpuh
         if is_cur_mgr:
             if not history or tail_known_prior:
@@ -1870,6 +1894,7 @@ def can_retry_engineering(controller, state):
             topic,
             slot["request"],
             required=slot["contract"]["budget"]["gpu_hours"] > 0,
+            allow_verified_zero_cost_cancelled=(slot_gpu == 0.0),
             accounted_gpu_hours=(slot_gpu if slot_gpu > 0.0 else None),
         )
     return True
