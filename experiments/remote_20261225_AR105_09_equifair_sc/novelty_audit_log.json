@@ -1,0 +1,470 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR105-09",
+      "verdict": "GREEN",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_auditor_a_spectral_fairsc_localization",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"fair spectral clustering\" (\"second-order\" OR \"second moment\" OR \"covariance\" OR \"quadratic\" OR \"localization\" OR \"localized\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"fair spectral clustering\" (\"homophily\" OR \"failure\" OR \"ghost\" OR \"anti-symmetric\" OR \"antisymmetric\" OR \"eigenvalue\" OR \"eigenvector\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"eigenvector localization\" (\"spectral clustering\" OR \"fair\" OR \"graph partitioning\" OR \"balanced cut\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"H^T\" OR \"Y^T\") (\"Pi_s\" OR \"group\" OR \"protected\") \"spectral clustering\" (\"covariance\" OR \"second-order\" OR \"second moment\" OR \"energy\")"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"R-FairSC\" OR \"DC-FairSC\" OR \"A-FairSC\" OR \"Fair-SMW\" OR \"s-FairSC\" spectral clustering"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Riemannian Optimization for Fair Spectral Clustering\" Vuong ICML 2026 formulation constraints"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Accelerating Spectral Clustering under Fairness Constraints\" Tonin arXiv AND \"Scalable Spectral Clustering with Group Fairness Constraints\" Wang arXiv"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Non-Relaxed Fair Spectral Clustering on the Stiefel Manifold\" Xu Chen Liu objective function constraints"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "quartic optimization Grassmann manifold OR Stiefel manifold \"Frobenius\" \"trace\" spectral clustering OR graph partitioning"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "(\"fair graph clustering\" OR \"fair community detection\" OR \"fair spectral clustering\") (ICML OR NeurIPS OR ICLR OR AISTATS OR KDD OR AAAI OR WWW OR CIKM) 2023 2024 2025 2026"
+            }
+          ]
+        },
+        {
+          "name": "independent_auditor_b_crossfield_fairpca_riemannian_rounding",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"F^T H = 0\" OR \"F^T U = 0\" OR \"nullspace of F\" (\"spectral clustering\") (\"supported\" OR \"single group\" OR \"intra-group\" OR \"second-order\" OR \"quadratic\" OR \"failure\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"second-order fairness\" OR \"second-order constraint\" OR \"quadratic fairness\" OR \"energy equipartition\" OR \"group energy\") (\"clustering\" OR \"spectral\" OR \"graph\" OR \"subspace\")"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Fair PCA\" (\"Stiefel\" OR \"Grassmann\" OR \"Riemannian\") (\"covariance\" OR \"subspace\") 2019..2026"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "(\"Olfat\" \"Aswani\" \"Fair Principal Component Analysis\" covariance) OR (\"Kleindessner\" \"AISTATS 2023\" \"Efficient Fair PCA\") OR (\"QLEACE\")"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Spectral Normalized-Cut Graph Partitioning with Fairness Constraints\" \"FNM\" \"Li\" \"Wang\" \"Merchant\" arxiv OR objective OR rounding"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "(\"FairAD\" Vuong CIKM 2025) OR (Gkartzios WWW 2025 fair) OR (\"2512.09810\" Moorthy) OR (\"2611.23631\" FairPGT)"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "(\"fair clustering\" OR \"fair spectral clustering\") (\"k-means\" \"unbalanced\" OR \"rounding\" \"balance\" OR \"collapse\" OR \"zero balance\" OR \"homophily\") 2019..2026"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "(\"Fair Clustering via Alignment\" ICML) OR (\"Relax and Merge\" \"fair clustering\" ICLR) OR (\"Fair\" \"spectral clustering\" \"ICLR\" 2025 OR 2026)"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"fair spectral clustering\" (\"FacebookNet\" OR \"FriendshipNet\" OR \"DrugNet\" OR \"LastFM\" OR \"German\" OR \"DBLP\")"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"fair graph clustering\" (\"Credit\" OR \"Bail\" OR \"Pokec\" OR \"NBA\" OR \"Diabetes\")"
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "1901.08668",
+          "canonical_id": "arXiv:1901.08668",
+          "title": "Guarantees for Spectral Clustering with Fairness Constraints",
+          "venue": "ICML 2019",
+          "primary_category": "stat.ML",
+          "published": "2019-01-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Foundational FairSC baseline & primary G42 overturned target (Kleindessner, Samadi, Awasthi & Morgenstern, matthklein/fair_spectral_clustering/Fair_SC_normalized.m:L29-61 & Fair_SC_unnormalized.m:L29-58): enforces ONLY the first-order linear nullspace constraint F^T H = 0 and proves recovery under a homogeneous Fair SBM where anti-symmetric interaction modes strictly exceed fair community eigenvalues by 2m(b-d)>0. AR105-09 proves that under realistic multi-scale cuts and homophily (lambda_1^intra + Delta_cross < lambda_{k-1}^fair), intra-group localized modes and anti-symmetric ghost pairs inside ker(F^T) collapse k-means minBal to 0.000 on real networks (DrugNet, DBLP, FriendshipNet, LastFM) despite ||F^T H||_F ~ 10^-15, derives the exact second-order discrete-balance conservation law H^T(Pi_s - p_s I)H = 0, introduces pre-rounding GELI (AUROC 0.949 across 30 real settings), and repairs the subspace via reduced Grassmannian EquiFairSC.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1901.08668"
+        },
+        {
+          "arxiv_id": "2210.16435",
+          "canonical_id": "arXiv:2210.16435",
+          "title": "Scalable Spectral Clustering with Group Fairness Constraints",
+          "venue": "AISTATS 2023",
+          "primary_category": "cs.LG",
+          "published": "2022-10-28",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Scalable FairSC solver (Wang, Lu, Davidson & Bai, s-FairSC, verified in minhphuv/R-FairSC/solvers/sfairsc.py:L52-85): uses sparse nullspace projection and Hotelling deflation to accelerate Kleindessner's exact first-order F^T H = 0 eigenproblem. Converges to the identical first-order localized eigenspace; EquiFairSC plugs directly onto its top-r sparse subspace U_r to eliminate ghost modes.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2210.16435"
+        },
+        {
+          "arxiv_id": "2307.12065",
+          "canonical_id": "arXiv:2307.12065",
+          "title": "Spectral Normalized-Cut Graph Partitioning with Fairness Constraints",
+          "venue": "ECAI 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-07-22",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "FNM (Li, Wang & Merchant, verified verbatim in JiaLi2000/FNM/Embeddings.py:L159-205,L331-358): enforces first-order linear range-bound fairness P = [(C-B)^T D^{-1/2} X, (A-C)^T D^{-1/2} X] via Augmented Lagrangian on Stiefel (OptStiefelGBB) followed by custom rounding. Purely first-order linear in X—neither derives the second-order identity H^T(Pi_s - p_s I)H = 0 nor diagnoses ker(F^T) ghost-mode localization via GELI.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2307.12065"
+        },
+        {
+          "arxiv_id": "2506.08143",
+          "canonical_id": "arXiv:2506.08143",
+          "title": "Accelerating Spectral Clustering under Fairness Constraints",
+          "venue": "ICML 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-06-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DC-FairSC / A-FairSC (Tonin, Lambert, Suykens & Cevher, verified verbatim in minhphuv/R-FairSC/solvers/a_fairsc.py): Difference-of-Convex ADMM accelerator projecting onto col(D^{-1/2} F)^perp for Kleindessner's exact first-order F^T H = 0 objective. Purely a first-order computational accelerator that inherits ker(F^T) eigenvector localization; zero second-order identity or GELI diagnostic.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2506.08143"
+        },
+        {
+          "arxiv_id": "2510.20220",
+          "canonical_id": "arXiv:2510.20220",
+          "title": "Alternatives to the Laplacian for Scalable Spectral Clustering with Group Fairness Constraints",
+          "venue": "arXiv Oct 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-10-22",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Fair-SMW (Ojeda-Ruiz, Lee, Dickens & Cambisaca): applies Sherman-Morrison-Woodbury identity and bilateral smoothing operators to accelerate first-order group-fair spectral clustering; does not identify second-order group-energy equipartition, anti-symmetric ghost modes, or GELI.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.20220"
+        },
+        {
+          "arxiv_id": "2510.27136",
+          "canonical_id": "arXiv:2510.27136",
+          "title": "FairAD: Computationally Efficient Fair Graph Clustering via Algebraic Distance",
+          "venue": "ACM CIKM 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-10-31",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "FairAD (Vuong, Lee, Ojeda-Ruiz & Lee): constructs a fair algebraic-distance affinity matrix and coarsens the graph for speed; alters the graph affinity rather than diagnosing or repairing ker(F^T) spectral localization on fixed graph Laplacians.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.27136"
+        },
+        {
+          "arxiv_id": "2311.13766",
+          "canonical_id": "arXiv:2311.13766",
+          "title": "A Unified Framework for Fair Spectral Clustering With Effective Graph Learning",
+          "venue": "arXiv Nov 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-11-23",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Zhang & Wang jointly learn a denoised affinity graph via node-adaptive filtering with standard first-order linear group fairness constraints; does not analyze fixed-graph eigenvector localization or second-order equipartition.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2311.13766"
+        },
+        {
+          "arxiv_id": "2410.15233",
+          "canonical_id": "arXiv:2410.15233",
+          "title": "A Semidefinite Relaxation Approach for Fair Graph Clustering",
+          "venue": "KDD-W / arXiv Oct 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-10-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SDR / FAIR-SDP (Baharlouei & Sabouri): lifts first-order fairness penalty -lambda * tr(s s^T Z) = -lambda ||s^T H||_2^2 into an ambient O(n^2) SDP; remains strictly first-order in H (blind to intra-group localized zero-mean modes where s^T H = 0), whereas EquiFairSC's ||H^T Delta_s H||_F^2 is quartic in H (quadratic in Z) and runs in reduced Gr(r,k).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.15233"
+        },
+        {
+          "arxiv_id": "2512.09810",
+          "canonical_id": "arXiv:2512.09810",
+          "title": "Incorporating Fairness in Neighborhood Graphs for Fair Spectral Clustering",
+          "venue": "arXiv Dec 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-12-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Moorthy, Saradhi & Prasad modify kNN/epsilon-graph construction from tabular point clouds before spectral clustering; input graph pre-processing orthogonal to fixed-graph spectral diagnostics (GELI) and Grassmannian subspace repair (EquiFairSC).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2512.09810"
+        },
+        {
+          "arxiv_id": "2105.03714",
+          "canonical_id": "arXiv:2105.03714",
+          "title": "Consistency of Constrained Spectral Clustering under Graph Induced Fair Planted Partitions",
+          "venue": "NeurIPS 2021",
+          "primary_category": "cs.LG",
+          "published": "2021-05-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Gupta & Dukkipati establish consistency of constrained spectral clustering for individual representation-graph fairness under fair planted partitions; orthogonal to group-balance second-order conservation laws and intra-group localization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2105.03714"
+        },
+        {
+          "arxiv_id": "1906.08207",
+          "canonical_id": "arXiv:1906.08207",
+          "title": "Variational Fair Clustering",
+          "venue": "AAAI 2021",
+          "primary_category": "cs.LG",
+          "published": "2019-06-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Variational Fair Clustering (Ziko, Granger, Yuan & Ben Ayed): non-spectral concave-convex variational bound with KL fairness penalty directly on soft assignment probabilities; lacks spectral eigenspace analysis, GELI, and Grassmannian subspace repair. Included as non-spectral baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1906.08207"
+        },
+        {
+          "arxiv_id": "2510.23507",
+          "canonical_id": "arXiv:2510.23507",
+          "title": "A Deep Latent Factor Graph Clustering with Fairness-Utility Trade-off Perspective",
+          "venue": "arXiv Oct 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-10-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DFNMF (Ghodsi et al.): deep nonnegative matrix tri-factorization with soft statistical-parity regularization on assignments; non-spectral neural approach providing clean public social-graph benchmarks (DrugNet, FriendshipNet, NBA).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.23507"
+        },
+        {
+          "arxiv_id": "2402.10756",
+          "canonical_id": "arXiv:2402.10756",
+          "title": "Towards Cohesion-Fairness Harmony: Contrastive Regularization in Individual Fair Graph Clustering",
+          "venue": "arXiv Feb 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-02-16",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Ghodsi, Seyedi & Ntoutsi study contrastive regularization for individual fairness in graph clustering; unrelated to group-fair spectral nullspace localization or second-order equipartition.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.10756"
+        },
+        {
+          "arxiv_id": "2611.23631",
+          "canonical_id": "arXiv:2611.23631",
+          "title": "FairPGT: Partitioned Graph Transformers for Dual-Level Fair Graph Clustering",
+          "venue": "arXiv Nov 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-11-17",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "FairPGT (Ghodsi et al.): partitioned Graph Transformer with mutual-information assignment parity and cross-group attention ratio; deep neural architecture orthogonal to training-free Laplacian spectral diagnostics (GELI) and Grassmannian repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.23631"
+        },
+        {
+          "arxiv_id": "2511.09889",
+          "canonical_id": "arXiv:2511.09889",
+          "title": "A General Anchor-Based Framework for Scalable Fair Clustering",
+          "venue": "AAAI 2026",
+          "primary_category": "cs.LG",
+          "published": "2025-11-13",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "AFCF (Wei et al.): linear-time anchor-graph framework scaling fair clustering; computational acceleration orthogonal to diagnosing and fixing ker(F^T) localized/ghost eigenmodes.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2511.09889"
+        },
+        {
+          "arxiv_id": "1802.05733",
+          "canonical_id": "arXiv:1802.05733",
+          "title": "Fair Clustering Through Fairlets",
+          "venue": "NeurIPS 2017",
+          "primary_category": "cs.LG",
+          "published": "2018-02-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Chierichetti, Kumar, Lattanzi & Vassilvitskii introduce combinatorial fairlet decomposition for metric k-center/k-median; non-spectral.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1802.05733"
+        },
+        {
+          "arxiv_id": "1902.03519",
+          "canonical_id": "arXiv:1902.03519",
+          "title": "Scalable Fair Clustering",
+          "venue": "ICML 2019",
+          "primary_category": "cs.DS",
+          "published": "2019-02-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Backurs et al. accelerate fairlet decomposition via tree-metric embeddings; non-spectral metric clustering.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1902.03519"
+        },
+        {
+          "arxiv_id": "1901.02393",
+          "canonical_id": "arXiv:1901.02393",
+          "title": "Fair Algorithms for Clustering",
+          "venue": "NeurIPS 2019",
+          "primary_category": "cs.DS",
+          "published": "2019-01-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Bera, Chakrabarty, Flores & Negahbani introduce post-hoc fair LP assignment rounding for center-based clustering. Mandatory rounding steelman: on localized FairSC embeddings, post-hoc fair assignment only forces balance by distorting Ncut/NMI (HierFairSBM h=0.12: FairSC+FairAssign Ncut=1.3822, NMI=0.7501 vs EquiFairSC+FairAssign Ncut=0.8555, NMI=1.0000).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1901.02393"
+        },
+        {
+          "arxiv_id": "2411.01115",
+          "canonical_id": "arXiv:2411.01115",
+          "title": "Relax and Merge: A Simple Yet Effective Framework for Solving Fair $k$-Means and $k$-sparse Wasserstein Barycenter Problems",
+          "venue": "ICLR 2025",
+          "primary_category": "cs.LG",
+          "published": "2024-11-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Relax and Merge (Song, Mo & Yang): LP-and-merge rounding for Euclidean fair k-means and k-sparse Wasserstein barycenters; post-hoc metric rounding orthogonal to graph spectral localization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2411.01115"
+        },
+        {
+          "arxiv_id": "2505.09131",
+          "canonical_id": "arXiv:2505.09131",
+          "title": "Fair Clustering via Alignment",
+          "venue": "ICML 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-05-14",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Fair Clustering via Alignment (Kim, Lee, Park & Kim, FCA): alternates OT cross-group distribution alignment with Euclidean k-means centers; non-spectral.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.09131"
+        },
+        {
+          "arxiv_id": "1811.00103",
+          "canonical_id": "arXiv:1811.00103",
+          "title": "The Price of Fair PCA: One Extra Dimension",
+          "venue": "NeurIPS 2018",
+          "primary_category": "cs.LG",
+          "published": "2018-10-31",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Samadi et al. introduce minimax reconstruction-error Fair PCA via SDP; feature-space dimensionality reduction unrelated to graph Laplacians or discrete balanced-partition identities.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1811.00103"
+        },
+        {
+          "arxiv_id": "1802.03765",
+          "canonical_id": "arXiv:1802.03765",
+          "title": "Convex Formulations for Fair Principal Component Analysis",
+          "venue": "AAAI 2019",
+          "primary_category": "cs.LG",
+          "published": "2018-02-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest cross-field second-order analog (Olfat & Aswani, Convex Formulations for Fair PCA): enforces feature-space covariance matching U^T(Sigma_A - Sigma_B)U = 0 via d x d SDP for tabular representation obfuscation. Distinct domain, math origin, and algorithm: in EquiFairSC, H^T(Pi_s - p_s I)H = 0 / Y^T(Pi_s - p_s^vol I)Y = 0 is a deterministic algebraic conservation law of every balanced discrete graph partition (forcing exact isotropy p_s I_k rather than non-isotropic Sigma_A = Sigma_B), minimizing Laplacian cut trace over reduced Gr(r,k) inside ker(F^T) to excise localized ghost modes.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1802.03765"
+        },
+        {
+          "arxiv_id": "2109.11196",
+          "canonical_id": "arXiv:2109.11196",
+          "title": "Fast and Efficient MMD-based Fair PCA via Optimization over Stiefel Manifold",
+          "venue": "AAAI 2022",
+          "primary_category": "stat.ML",
+          "published": "2021-09-23",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MMD-FairPCA (Lee, Kim, Olfat, Hasegawa-Johnson & Yoo): Stiefel manifold optimization minimizing MMD between group-conditional feature projections in tabular Fair PCA. Distinct problem (feature-space PCA vs graph Laplacian cut relaxation), distinct objective (kernel MMD vs exact discrete-partition conservation law ||Q^T G_s Q - p_s I_k||_F^2), and zero spectral localization/ghost-mode diagnosis.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2109.11196"
+        },
+        {
+          "arxiv_id": "2302.13319",
+          "canonical_id": "arXiv:2302.13319",
+          "title": "Efficient fair PCA for fair representation learning",
+          "venue": "AISTATS 2023",
+          "primary_category": "stat.ML",
+          "published": "2023-02-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Kleindessner, Donini, Russell & Zafar derive closed-form/kernelized Fair PCA matching conditional feature means; tabular dimensionality reduction distinct from FairSC graph spectral localization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2302.13319"
+        },
+        {
+          "arxiv_id": "2503.00299",
+          "canonical_id": "arXiv:2503.00299",
+          "title": "Hidden Convexity of Fair PCA and Fast Solver via Eigenvalue Optimization",
+          "venue": "BIT Numer. Math. 2026 / arXiv Mar 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-03-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Shen, Davis, Lu & Bai exploit hidden convexity for eigenvalue optimization of minimax reconstruction-error Fair PCA; tabular PCA orthogonal to graph spectral clustering.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.00299"
+        },
+        {
+          "arxiv_id": "2503.21563",
+          "canonical_id": "arXiv:2503.21563",
+          "title": "Fair PCA, One Component at a Time",
+          "venue": "arXiv Mar 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-03-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Matakos, Ciaperoni & Mannila extract nested minimax Fair PCA components sequentially; feature-space PCA unrelated to graph Laplacians or ker(F^T) localization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.21563"
+        },
+        {
+          "arxiv_id": "2502.02820",
+          "canonical_id": "arXiv:2502.02820",
+          "title": "Slowing Learning by Erasing Simple Features",
+          "venue": "arXiv Feb 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-02-05",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "QLEACE (Quirke & Belrose): closed-form quadratic concept erasure via Gaussian Wasserstein barycenters on neural representations; unrelated to graph Laplacians, balanced cuts, or ker(F^T) ghost eigenmodes.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.02820"
+        },
+        {
+          "arxiv_id": "2202.04520",
+          "canonical_id": "arXiv:2202.04520",
+          "title": "Obtaining Dyadic Fairness by Optimal Transport",
+          "venue": "arXiv Feb 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-02-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Yang, Sheng & Wang optimize dyadic fairness via optimal transport on graph links; link-prediction debiasing distinct from spectral clustering eigenvector localization diagnostics and Grassmannian subspace repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2202.04520"
+        }
+      ],
+      "summary": "Dual-path independent novelty audit (strictly <= 2026-11 publication cutoff). Independent Auditor A (46 queries across Spectral Graph Theory, Eigenvector Localization, Fair Graph Clustering, Stiefel/Grassmannian Quartic Optimization: GREEN / 0 RED) and Independent Auditor B (42 queries across Fair PCA, Fair Kernel PCA, Concept Erasure, Fair Graph Reweighting/GNNs, Fair Clustering Rounding, Riemannian Manifold Fairness: GREEN / 0 RED) plus Path-1 batch_novelty_fetch across arXiv + OpenAlex + 57k P-Accept ICML/ICLR presets and Q5 fair-graph benchmark triplets (16 queries, 0 RED). Zero RED collisions across all 28 G36-verified arXiv citations and non-arXiv ICML'26/WWW'25/NMNC'26 publications. Closest neighbors cleanly demarcated: FairSC (Kleindessner et al. ICML 2019, arXiv:1901.08668), s-FairSC (Wang et al. AISTATS 2023, arXiv:2210.16435), FNM (Li, Wang & Merchant ECAI 2023, arXiv:2307.12065), DC-FairSC / A-FairSC (Tonin et al. ICML 2025, arXiv:2506.08143), Fair-SMW (Ojeda-Ruiz et al. arXiv:2510.20220), R-FairSC (Vuong et al. ICML 2026, minhphuv/R-FairSC/solvers/r_fairsc.py), and NR-FairSC (Xu, Chen & Liu NMNC Aug 2026) ALL optimize strictly the first-order linear nullspace/range constraint F^T H = 0 (or linear bounds) on ambient Stiefel/eigenspace purely for scalability or range flexibility—none identifies intra-group localized eigenvectors or anti-symmetric ghost pairs inside ker(F^T), none derives the exact rotation-invariant second-order discrete-balance conservation law H^T (Pi_s - p_s I) H = 0 (and volume-weighted Y^T (Pi_s - p_s^vol I) Y = 0), none introduces the label-free pre-rounding Group-Energy Localization Index (GELI), and none solves reduced Grassmannian Gr(r,k) quartic subspace selection (EquiFairSC). Adjacent Fair PCA second-order covariance matching works (Olfat & Aswani AAAI 2019 arXiv:1802.03765; Lee et al. AAAI 2022 arXiv:2109.11196; Kleindessner et al. AISTATS 2023 arXiv:2302.13319; QLEACE arXiv:2502.02820) impose statistical feature-covariance parity U^T (Sigma_A - Sigma_B) U = 0 on tabular feature matrices rather than proving an exact deterministic graph-partition conservation law targeting intra-group Laplacian ghost modes inside ker(F^T). Post-hoc rounding (Bera et al. NeurIPS 2019 arXiv:1901.02393; VFC Ziko et al. AAAI 2021 arXiv:1906.08207; FCA ICML 2025 arXiv:2505.09131; Relax & Merge ICLR 2025 arXiv:2411.01115) and graph-editing methods (FairAD CIKM 2025 arXiv:2510.27136; Moorthy et al. arXiv:2512.09810; FairPGT arXiv:2611.23631) do not diagnose or repair ker(F^T) eigenvector localization on fixed graphs."
+    }
+  ]
+}
