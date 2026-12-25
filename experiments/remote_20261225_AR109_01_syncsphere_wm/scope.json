@@ -1,0 +1,58 @@
+{
+  "id": "AR109-01",
+  "slug": "syncsphere_wm",
+  "lane": "AR109",
+  "track": "jepa_wm_transfer",
+  "date": "2026-12-25",
+  "title": "SyncSphere-WM: Scaling Replay Ratios in Latent World Models for Model-Based Reinforcement Learning via Co-Tracked JEPA Target Encoders and Hyperspherical Dynamics",
+  "brief": {
+    "loss": "Scaling the update-to-data (UTD / replay ratio) from 1 to 4-8 unlocked major sample-efficiency gains in model-free deep RL via plasticity-preserving architectures and resets (SimBa, ICLR 2025, arXiv:2410.09754; SimBaV2, ICML 2025, arXiv:2502.15280; Dissecting Deep RL with High Update Ratios, arXiv:2403.05996), allowing model-free SimBaV2 to surpass UTD=1 TD-MPC2 (0.848 vs 0.749 normalized return). Yet decoder-free latent world models (TD-MPC2, arXiv:2310.16828; R2-Dreamer, arXiv:2603.18202) remain confined to UTD=1—MAD-TD (arXiv:2410.08896, Sec. 4.1) explicitly froze world-model and encoder UTD at 1 and turned off MPC because higher world-model update ratios destabilize training. Direct source inspection of official nicklashansen/tdmpc2 (tdmpc2.py:L254-308, layers.py:L75-130) isolates two coupled latent-world-model pathologies absent in model-free RL: (1) Latent-Target Coordinate Phase Lag, where _update computes next_z via the online encoder h_theta (zero EMA encoder) and feeds fast-drifting online latents into stale EMA target critics Q_bar (tau=0.01) while regressing multi-step dynamics toward fast-moving stop-grad h_theta(s_{t+1}), amplifying coordinate-mismatch target bias and MPPI lookahead overestimation (ICML 2026, arXiv:2601.21306); and (2) SimNorm Simplex Vertex Saturation and Weight-Norm Plasticity Collapse under pure Adam (zero weight decay) and unbounded learnable-affine LayerNorm/Conv logits before raw temperature-1 softmax SimNorm, causing vanishing softmax Jacobians (diag(p)-pp^T -> 0), effective-rank collapse, and dormant dynamics units—where naive model-free resets (BRO / Mind the Model arXiv:2310.15017) destroy coupled planning dynamics.",
+    "prior": "TD-MPC2 (Hansen et al., ICLR 2024, arXiv:2310.16828); TD-MPC v1 (Hansen et al., ICML 2022, arXiv:2203.04955); SimBaV2 (Lee et al., ICML 2025, arXiv:2502.15280); SimBa (Lee et al., ICLR 2025, arXiv:2410.09754); MAD-TD (Voelcker et al., ICLR 2025, arXiv:2410.08896); EfficientTDMPC (arXiv:2605.16692); R2-Dreamer (Morihira et al., ICLR 2026, arXiv:2603.18202); The Surprising Difficulty of Search in Model-Based RL / MRS.Q (Chang et al., ICML 2026, arXiv:2601.21306); Mind the Model, Not the Agent (arXiv:2310.15017); DUTD (Dorka et al., ICLR 2023, arXiv:2303.10144); TD-M(PC)^2 (arXiv:2502.03550); nGPT (Loshchilov et al., ICLR 2025, arXiv:2410.01131); UniZero (arXiv:2406.10667); Revisiting Plasticity in Visual RL (ICLR 2024, arXiv:2310.07418); Dissecting Deep RL with High Update Ratios (arXiv:2403.05996); DrM (arXiv:2310.19668); Measure Gradients Not Activations (arXiv:2505.24061); Hyperspherical Contrastive Representations C-Slerp (arXiv:2610.20409); SingularClip (arXiv:2608.18319); Spectral Collapse Drives Loss of Plasticity (arXiv:2509.22335); I-JEPA (arXiv:2301.08243); V-JEPA 2 (arXiv:2506.09985); DreamerV3 (arXiv:2301.04104); Discrete Codebook World Models (arXiv:2503.00653).",
+    "gap": "No prior latent world model or high-UTD RL method diagnoses and jointly resolves coupled latent-target coordinate phase lag and SimNorm simplex vertex saturation to unlock reset-free high-UTD (4 to 8) scaling and continual plasticity across decoder-free world models (TD-MPC2 and R2-Dreamer) at <=1.10x single-model wall-clock via: (1) Co-Tracked JEPA Target-Frame Bootstrapping (CoSync-EMA), synchronizing an EMA target encoder h_bar at the exact Polyak rate tau of Q_bar to anchor BOTH Q_bar target-critic evaluation (eliminating coordinate phase lag Delta_sync=0, extending beyond TD-MPC v1 consistency-only EMA) and multi-step JEPA dynamics consistency targets; and (2) Non-Saturating Group-Hypersphere Dynamics Stabilization (SphereDyn), replacing saturating SimNorm with GroupL2Norm (z_g = u_g / ||u_g||_2 in S^{V-1}, whose Jacobian (1/||u_g||_2)(I_V - z_g z_g^T) provably maintains V-1 identical nonzero eigenvalues everywhere on S^{V-1}) paired with nGPT/SimBaV2 running observation normalization, hyperspherical LERP residuals, and post-step row-wise unit-norm weight projection across encoder, dynamics, reward, and critics without dynamics-ensemble overhead or destructive resets.",
+    "baseline": "Veto-1a (1-Line Optimizer/Regularizer Killer): AdamW weight decay sweep (1e-4, 1e-3, 1e-2) + swept tau and lr on vanilla TD-MPC2 @ UTD=4,8; Veto-1b (MAD-TD Asymmetric UTD Killer, arXiv:2410.08896 Sec. 4.1): WM/Encoder UTD=1 with Critic/Actor UTD=4,8 on full TD-MPC2; Veto-1c (TD-MPC v1 Consistency-Only EMA, arXiv:2203.04955): EMA target encoder for dynamics consistency only (online encoder still in Q_bar); Veto-1d (1-Line CoSync-EMA Only): CoSync-EMA into both dynamics and Q_bar while keeping SimNorm + standard MLP; Veto-1e (Drop-in SimBaV2 Only, arXiv:2502.15280): SimBaV2 hyperspherical blocks inside TD-MPC2 keeping SimNorm and NO CoSync-EMA; Veto-1f (Reset Killer): BRO periodic full reset & critic-only reset + Mind-the-Model soft dynamics reset (2310.15017); Veto-1g (Cross-Domain Optimizer Killer): Muon orthogonalized momentum on TD-MPC2 hidden matrices @ UTD=4,8; Veto-1h (Model-Free SOTA Killer): Official model-free SimBaV2 SAC (2502.15280) at matched UTD=4,8 and env steps; Veto-1i (Anti-Theorem #35 Planning-Free Killer): SyncSphere-WM evaluated with mpc=False (H=0) vs mpc=True (H=3); Veto-1j (Search & Ensemble Reference): MRS.Q (2601.21306) controlled factorial across all arms + EfficientTDMPC-style (2605.16692) reference.",
+    "falsifier": "Stage-0a STOP (<=3.0 GPUh, probe_seeds=[101,102]) if (1) Proposition 1 non-saturation or Delta_sync < 1e-6 unit test fails; (2) vanilla TD-MPC2 already scales cleanly UTD=1->4->8 without collapse/plasticity loss (headroom < +10% DMC return AND < +8 pp MW-v3 SR); (3) ANY single-component or trivial baseline (Veto-1a AdamW/WD/tau, Veto-1b MAD-TD WM_UTD=1, Veto-1d CoSync-EMA only, Veto-1e Drop-in SimBaV2 only, or Veto-1f BRO resets) matches or beats SyncSphere-WM within 5% relative return or 5 pp SR across both tasks; (4) SyncSphere-WM fails to beat Model-Free SimBaV2 (Veto-1h) at matched UTD on overall mean and at least one task; or (5) wall-clock overhead exceeds 1.20x vanilla TD-MPC2 at matched UTD.",
+    "covered": false,
+    "crowding": 3,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.217,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.217, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR109_01_syncsphere_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "high_utd_sample_efficiency_and_continual_plasticity_across_dmcontrol_hard_metaworld_v3_and_visual_r2_dreamer_at_utd_4_and_8",
+    "unit": "pct",
+    "target": 20.0,
+    "minimum": 10.0,
+    "cost_cap": 22.0,
+    "guard": "Identical TD-MPC2 base codebase (nicklashansen/tdmpc2) and matched environment-step budgets across all arms; strict torch.float32 (allow_tf32=False); same physical GPU across all compared arms (G12); zero t=0 leakage (atol=1e-6); exact 5-key arm parity (action_dim, obs_dim, max_steps, action_limit, control_hz); MRS.Q (arXiv:2601.21306) controlled as a shared factorial axis so search pessimism gains are never misattributed; metaworld 3.1.2 -v3 tasks only; strict zero maps/navigation/mazes/SLAM/dexterous-hands/VLA/BC/action-chunks/flow-diffusion/3B+-training/RoboDojo; wall-clock overhead <= 1.20x vanilla TD-MPC2 at matched UTD (target <= 1.10x).",
+    "stop": "Halt after Stage-0a (<=3.0 GPUh, probe_seeds=[101,102] on DMControl hopper-hop 100k and MetaWorld-v3 peg-insert-side-v3 75k at UTD in {1,4,8}) if Proposition 1 / Delta_sync<1e-6 unit test fails, OR vanilla TD-MPC2 exhibits <10% DMC / <8pp MW-v3 high-UTD headroom, OR any lethal Veto-1 baseline (AdamW/WD/tau, MAD-TD WM_UTD=1, CoSync-EMA only, Drop-in SimBaV2 only, BRO resets) comes within 5% DMC return / 5pp MW-v3 SR of SyncSphere-WM on both tasks, OR SyncSphere-WM trails Model-Free SimBaV2 at matched UTD, OR wall-clock exceeds 1.20x vanilla TD-MPC2; halt after Stage-0b (<=5.0 GPUh, probe_seeds=[101,102,103] across dog-run, acrobot-swingup, assembly-v3, pick-place-v3 + 4-task continual MW-v3 chain + H=0 vs H=3 & MRS.Q factorial) if SyncSphere-WM fails >= +12% DMC return AND >= +10 pp MW-v3 SR over every single-component ablation and MAD-TD AsymUTD, or fails H=3 > H=0 planning gain, or fails >= +15 pp final-task continual plasticity gain over vanilla TD-MPC2.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b diagnostics and hyperparameter verification; locked holdout_seeds=[201, 202, 203, 204, 205] for Tier-1/Tier-2 confirmation across DMControl-Hard, MetaWorld-v3, Continual MetaWorld-v3, and Visual R2-Dreamer.",
+    "ml_models": [
+      "SyncSphere-WM (CoSync-EMA Co-Tracked JEPA Target Encoder + SphereDyn GroupL2Norm & Hyperspherical Weight-Projected Latent World Model on TD-MPC2 and R2-Dreamer)",
+      "High-UTD & Optimizer World-Model Steelmen (Vanilla TD-MPC2 UTD=1/4/8, 1-Line AdamW+WD+Tau Sweep, MAD-TD Asymmetric WM_UTD=1 / Critic_UTD=4-8, BRO Full/Critic Resets & Soft Dynamics Reset, Muon-TDMPC2)",
+      "Component & Search Ablations (TD-MPC v1 Consistency-Only EMA, 1-Line CoSync-EMA Only w/ SimNorm, Drop-in SimBaV2 Only w/ SimNorm & No EMA, Planning-Free H=0 vs H=3, MRS.Q Controlled Factorial, EfficientTDMPC Reference)",
+      "Model-Free High-UTD SOTA & Second WM Family (Official Model-Free SimBaV2 SAC at Matched UTD=4/8; Visual R2-Dreamer ICLR 2026 at train_ratio 1x/4x/8x)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "DMControl-Hard & MetaWorld-v3 High-UTD Sample-Efficiency Suite (DMControl: dog-run, humanoid-run, hopper-hop, acrobot-swingup, quadruped-run; MetaWorld 3.1.2: peg-insert-side-v3, assembly-v3, pick-place-v3, hammer-v3, push-v3, door-open-v3 at UTD in {1, 4, 8})",
+      "Continual Non-Stationary MetaWorld-v3 Task-Shift Chain & Visual R2-Dreamer High-Train-Ratio DMControl Suite (4-task continual manipulation chain + Visual DMC hopper-hop, cheetah-run, reacher-hard, ball_in_cup-catch at train_ratio 1x/4x/8x)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 3.0,
+      "stage0b_core_validation": 5.0,
+      "tier1_and_tier2_confirm": 14.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
