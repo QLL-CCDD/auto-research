@@ -1,0 +1,44 @@
+{
+  "id": "AR108-03",
+  "title": "Krylov Bilinear World Models: Multi-Horizon Controllability Recovery for Underactuated Visual Control",
+  "lane": "AR108",
+  "track": "pure_world_model",
+  "date": "2026-12-25",
+  "brief": {
+    "covered": false,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.206,
+    "loss": "Multi-horizon bilinear rollout + zero-parameter closed-form K-step algebraic Krylov controllability inversion with scale-invariant relative ridge and state-modulated normalized action maps: z_{t+1} = A z_t + M(z_t) a_t, M(z) = Q(z) diag(g_psi(z)) R where Q(z)=CholQR(B+Cz) and g_j(z)=exp(tanh((w_j^T z + b_j) - mean_batch) * log(4)) in [0.25, 4.0] (geometric mean 1.0, full rank everywhere); L_KrylovBWM = sum_{k=1}^K alpha_k ||z_{t+k} - z_hat_{t+k}||_2^2 + lambda * sum_{k in {1, K}} ||a_{t:t+k-1} - a_hat_k(z_t, z_{t+k})||_2^2, where a_hat_k is computed strictly from endpoints (z_t, z_{t+k}) alone (zero intermediate frames, zero ground-truth action leakage) via 2-step self-consistent Krylov fixed-point inversion: (1) autonomous rollout z_bar_j = A^j z_t -> C_k^(1) = [A^{k-1} M(z_bar_0), ..., M(z_bar_{k-1})], a_hat^(1) = (C_k^(1)T C_k^(1) + gamma_rel I)^{-1} C_k^(1)T (z_{t+k} - A^k z_t); (2) self-consistent rollout z_tilde_j(a_hat^(1)) -> C_k^(2) -> a_hat^(2) = (C_k^(2)T C_k^(2) + gamma_rel I)^{-1} C_k^(2)T (z_{t+k} - A^k z_t), with 0-homogeneous relative ridge gamma_rel = gamma_0 * tr(C_k^T C_k)/(km) + 1e-4 preventing scale-inflation cheats while directly optimizing the controllability condition number kappa(C_k).",
+    "prior": "Bilinear World Models (arXiv:2609.36305, ICLR 2027 EKdVFcc2Vm); EP-IDM / Preserving Unstable Modes Through Inverse Dynamics in JEPA World Models (arXiv:2610.07540, OpenReview ei8NxUoCD5); Learning Koopman Representations with Controllability Guarantees (Miao et al., ICLR 2026, OpenReview jITPFROpWN); K-PWM (arXiv:2611.11521, NeurIPS 2026); Koopman World Model / KWM (Zhao et al., OpenReview Oct 2026); LeWorldModel (arXiv:2603.19312); SMWM (arXiv:2606.20104); Limits of Latent World Models (arXiv:2610.37588, ICLR 2027 WcwDYquMvl); AC-State (arXiv:2207.08229, NeurIPS 2022); Semigroup-JEPA (arXiv:2609.10464); Control Theory of Predictability (arXiv:2607.10362); Identifiability of Controlled WMs (arXiv:2607.22430); E2C (arXiv:1506.07365, NeurIPS 2015); Deep Koopman (Lusch et al., arXiv:1712.09707).",
+    "gap": "Bilinear World Models (arXiv:2609.36305, ICLR 2027) achieve ~1000x faster Gauss-Newton visual planning than sampling-based JEPAs by constraining z_{t+1} = A z_t + M(z_t) a_t and enforcing 1-step closed-form action inversion, yet suffer three structural failures on underactuated and contact-rich control (n > m): (1) Underactuated Rank-m Collapse Theorem: 1-step action recovery only constrains the m-dim instantaneous column space col(M), so any encoder that completely erases all n-m underactuated states (velocities, unactuated pendulum/acrobot links, untouched/multi-object poses) achieves exact zero training loss (corroborated by 2609.36305 Fig. 1 PCA variance collapsing to m dims); (2) Decoupled-IDM Forward Blindness: bolting a separate neural endpoint IDM head (EP-IDM, 2610.07540) onto BWM preserves encoder injectivity on range(C_K) yet decouples weights from (A, M), leaving the forward bilinear transition poorly coupled across underactuated directions and the planning-time Gauss-Newton Jacobian J_H ill-conditioned; (3) Constant-Gain CholQR Obstruction: M(z)=CholQR(B+Cz)R forces state-independent action singular values M(z)^T M(z)=R^T R across every state z, violating free-space vs. heavy-contact/wall-blocked physics and distorting the learned manifold.",
+    "baseline": "Matched single-GPU models sharing the identical ViT-Tiny (5M) / MLP encoder and d=192 latent dimension in strict torch.float32 (allow_tf32=False): (1) Bilinear World Models (2609.36305, K=1 + constant CholQR); (2) Veto1a_BWM_MultiStepFwd (BWM + K-step forward rollout MSE only, NO Krylov inverse); (3) Veto1b_BWM_Neural_EPIDM (BWM + K-step forward MSE + decoupled neural endpoint IDM head D_theta(z_t, z_{t+K}) -> a_{t:t+K-1}, per 2610.07540); (4) Veto1c_BWM_3Frame_SIGReg_IDM (BWM + 3-frame stacking + SIGReg + 1-step IDM); (5) LeWM (2603.19312, SIGReg + Transformer predictor, CEM & GN) and LeWM + EP-IDM (2610.07540); (6) Ablation_KrylovBWM_ConstGain (g(z)=1) and Ablation_KrylovBWM_1StepAuto (1-step autonomous C_K^(1) vs 2-step fixed-point C_K^(2)).",
+    "falsifier": "Pre-registered hard kill: STOP if (a) Stage-0a microscope on CartPole/Acrobot (m=1, n=4-6) and OGBench cube-double/Push-T shows official 1-step BWM (2609.36305) does NOT exhibit underactuated probe R^2 collapse or planning failure >=15 pp below state-oracle/LeWM+EP-IDM (insufficient headroom); or (b) Stage-0b shows KrylovBWM fails to beat BOTH 1-step BWM by >= +15 pp AND Veto1b_BWM_Neural_EPIDM by >= +8 pp in closed-loop Gauss-Newton planning SR/normalized return on underactuated physics & manipulation, or fails to reduce planning-time Gauss-Newton Jacobian condition number kappa(J_H) by >= 2x vs Veto1b_BWM_Neural_EPIDM, or fails to raise underactuated-state linear probe R^2 (R^2_unact: theta/thetadot, T-block, cube2/drawer) by >= +0.20 over 1-step BWM while keeping Gauss-Newton planning wall-clock latency <= 1.25x of 1-step BWM."
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR108_03_krylov_bwm",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "KrylovBWM (Multi-step bilinear + 2-step endpoint-only Krylov C_K^+ inversion + state-modulated g(z))",
+      "Bilinear World Models (arXiv:2609.36305, K=1 + constant CholQR)",
+      "Veto1a_BWM_MultiStepFwd (K-step forward MSE only)",
+      "Veto1b_BWM_Neural_EPIDM (BWM + K-step forward + decoupled neural EP-IDM 2610.07540)",
+      "Veto1c_BWM_3Frame_SIGReg_IDM (3-frame stack + SIGReg + 1-step IDM)",
+      "LeWM (2603.19312) & LeWM + EP-IDM (2610.07540)"
+    ],
+    "ml_model_count": 6,
+    "public_benchmark": [
+      "Underactuated Continuous Physics & Nonlinear Observation Mixing (DMControl CartPole-Swingup m=1/n=4, Acrobot-Swingup m=1/n=6, Reacher-Hard m=2/n=6; pixels + 2610.37588 invertible mixing depths 0-3)",
+      "Underactuated Contact-Rich Visual Manipulation ONLY (Push-T far/untouched-block & @50/@75 offsets m=2/n=5; OGBench Visual Manipulation cube-single-play, cube-double-play, scene-play m=5/n=11-20 — strictly ZERO navigation/mazes)"
+    ],
+    "public_benchmark_count": 2,
+    "axis": "Two co-primary axes on underactuated visual control (n > m): (1) Closed-loop Gauss-Newton planning success rate / normalized return & LRC_30 rollout faithfulness vs 1-step BWM and Veto1b_BWM_Neural_EPIDM, and (2) Planning-time Gauss-Newton Jacobian condition number kappa(J_H), underactuated-state linear probe R^2_unact, and real-time planning latency (ms/step).",
+    "unit": "percentage_points_planning_SR_gain_over_BWM_and_Veto1b_Neural_EPIDM",
+    "target": 20.0,
+    "minimum": 8.0,
+    "cost_cap": 18.0,
+    "guard": "Strictly ZERO navigation/maze tasks (no TwoRoom, no pointmaze, no antmaze); disjoint observation frames between endpoints z_t and z_{t+K} (single-frame encoder on manipulation; K >= L_stack + 2 = 4 on 2-frame velocity tasks so zero frame-stack overlap); strict zero intermediate-frame/action leakage assertion on Krylov inversion; separate held-out probe R^2_act vs R^2_unact; strict torch.float32 (allow_tf32=False), identical physical GPU for all accuracy and Gauss-Newton timing measurements, assert_zero_t0_leakage(atol=1e-6), assert_arm_parity(5 keys).",
+    "stop": "Stage-0a hard-stop if 1-step BWM (2609.36305) does not show underactuated R^2 collapse or >=15 pp planning gap on CartPole/Acrobot and OGBench cube-double/Push-T, or if Veto1c_BWM_3Frame_SIGReg_IDM already closes the gap; Stage-0b hard-stop if KrylovBWM gains < +15 pp over 1-step BWM, < +8 pp over Veto1b_BWM_Neural_EPIDM, reduces kappa(J_H) by < 2x vs Veto1b_BWM_Neural_EPIDM, improves R^2_unact by < +0.20 vs 1-step BWM, or exceeds 1.25x Gauss-Newton planning wall-clock latency of 1-step BWM.",
+    "split": "Disjoint probe_seeds=[101, 202] (Stage-0a/0b on DMControl CartPole-Swingup & Push-T far-block / OGBench cube-double-play) vs holdout_seeds=[303, 404, 505, 606, 707] (Tier-1/Confirm across all Suite 1 & Suite 2 tasks); strictly unique start/goal episode indices."
+  }
+}
