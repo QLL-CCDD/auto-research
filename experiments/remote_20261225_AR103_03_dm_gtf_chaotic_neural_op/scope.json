@@ -1,0 +1,51 @@
+{
+  "id": "AR103-03",
+  "lane": "AR103",
+  "track": "solver_wm_neural_op",
+  "created_at": "2026-12-25",
+  "title": "DM-GTF: Determining-Mode Spectral Teacher Forcing for Long-Horizon Chaotic Neural Operators",
+  "short_name": "DM-GTF",
+  "brief": {
+    "loss": "Training autoregressive neural operators (FNO-2D, Modern U-Net, SGNO) over long multi-step horizons on chaotic turbulent PDEs (2D Kolmogorov flow Re=1000, 2D two-layer quasi-geostrophic turbulence) faces a structural stability dilemma: short unrolled BPTT (K<=5) and Pushforward miss slow compounding high-wavenumber aliasing and enstrophy pile-up that cause catastrophic rollout blow-up at T=200-4000 steps; long unrolled BPTT (K=20-32 >> tau_lambda) explodes exponentially along positive-Lyapunov low-wavenumber modes (starving high-k dissipative closure under gradient clipping and inducing forward double-penalty blurring); and isotropic Generalized Teacher Forcing (GTF, Hess et al. ICML 2023) uniformly contracts all spatial frequencies by (1-alpha), creating a High-Wavenumber Stability Blind Spot where spurious high-k instabilities in 1 < rho(J_HH) < (1-alpha)^-1 are artificially damped below unity during training (and actively shielded by model-adaptive aGTF) only to explode at free-running inference (alpha=0).",
+    "prior": "Closest pre-2026-12 prior art: (1) GTF / aGTF / Partial-GTF (Hess et al., ICML 2023 Oral, arXiv:2306.04406; parallel GTF-DEER arXiv:2605.12683) applies isotropic scalar, model-adaptive, or observation-constrained Partial-GTF to low-dim chaotic RNNs (where Partial-GTF forces observed coordinates because others are unobserved); by contrast, DM-GTF operates on fully observed PDE fields and deliberately withholds forcing on ~95% of high-k Fourier modes to eliminate the high-k stability blind spot 1 < rho(J_HH) < (1-alpha)^-1; (2) Oh, Lee & Hong (arXiv:2508.05778) uses neural operators for inference-time KKL observer data assimilation given online observations, not training-time BPTT for 1.00x-latency standalone emulators; (3) Sparse Teacher Forcing (Mikhaeil et al., NeurIPS 2022, arXiv:2110.07238) applies temporal periodic resets rather than spectral splitting; (4) StableBPTT (Schnell & Thuerey, ICLR 2024 Poster, arXiv:2405.02041) modifies backward gradients without forward AOT trajectory synchronization; (5) Pushforward (Brandstetter et al., ICLR 2022, arXiv:2202.03376), MNO (Li et al., NeurIPS 2022, arXiv:2106.06898), DySLIM (Schiff et al., ICML 2024, arXiv:2402.04467), MeLISA (arXiv:2605.05540), ReAl (arXiv:2610.20369), and ALR (Li et al., arXiv:2610.21370) keep 1.00x inference latency via pushforward, Sobolev/dissipativity, MMD, or latent alignment without determining-mode spectral teacher forcing; (6) PDE-Refiner (Lippe et al., NeurIPS 2023, arXiv:2308.05732), Spectral-Refiner (ICLR 2025), PDESpectralRefiner (arXiv:2506.10711), and Thermalizer (Pedersen et al., ICML 2025, arXiv:2503.18731, ~1.6-1.7x inference latency) stabilize high-k rollouts via inference-time denoising/refinement; (7) SGNO (arXiv:2602.18801), PAIR / ScaleSplit-NO (ICLR 2027), Spectral Shaping (OpenReview:mmDkgLtYNI), and Anatomy of Rollout Error (OpenReview:oHosBud86U) modify operator architectures or analyze rollout spectra rather than BPTT teacher forcing. (Concurrent 2026-12 arXiv:2612.* strictly excluded.)",
+    "gap": "No existing training method diagnoses the isotropic-GTF high-wavenumber stability blind spot 1 < rho(J_HH) < (1-alpha)^-1 (and adaptive-aGTF high-k shielding paradox) or embeds Foias-Prodi / Azouani-Olson-Titi determining-mode synchronization directly inside long-horizon unrolled BPTT (DM-GTF) via a data-driven smooth radial Fourier mask M_det(|k|) (~3-6% of Fourier modes capturing 95% cumulative energy) that stabilizes low-k chaos with coupled Schur-complement convergence under nonlinear triadic backscatter while leaving ~95% of high-k inertial/dissipative modes completely unforced (alpha(k)=0) — achieving strictly 1.00x inference latency and 0 extra parameters across FNO-2D, Modern U-Net, and SGNO.",
+    "baseline": "Strict-FP32 (allow_tf32=False) baselines on identical architectures, datasets, and training budgets (all training-only baselines strictly 1.00x inference latency): (1) 1-step MSE, (2) Pushforward (K=4, K=16, ICLR 2022), (3) BPTT-5 (strong short-unroll steelman), (4) BPTT-K (K=32, K*lambda_1*dt >= 3.5-5.0, with tuned grad clip), (5) Veto-1A: Isotropic GTF (ICML 2023, K=32, swept alpha in {0.15,0.25,0.35}, best selected), (6) Veto-1B: BPTT-5 + Sobolev H1 / Log-Spectrum Loss, (7) Veto-1C: Isotropic GTF + Sobolev H1 Loss, (8) Veto-1D: Sparse Teacher Forcing (STF, NeurIPS 2022) + Model-Adaptive aGTF (3-step JVP/VJP power iteration & per-shell), (9) Veto-1E: StableBPTT (ICLR 2024 Poster) + DySLIM (ICML 2024 MMD) + MNO (H1+dissipativity), (10) Veto-1F: Annealed Isotropic GTF (cosine alpha_0->0 & final 15% alpha=0 fine-tune), (11) Veto-1G: BPTT-5 + Training Input Noise (Gaussian & high-k bandpass sigma in {1e-3, 1e-2}), (12) Veto-1H: BPTT-5 + High-k Random-Perturbation JVP Dissipative Regularizer, (13) Mechanism ablations: Forward-Only DM-GTF (detached nudge), Backward-Only DM-Adjoint (hook), High-Pass GTF (sign-flip falsifier), Sharp vs Raised-Cosine mask (frozen delta_k=max(1, floor(0.15*k_d))), plus inference-overhead reference ceiling (PDE-Refiner / Thermalizer ~1.6-1.7x latency, clearly tagged >1.00x).",
+    "falsifier": "Hard kill at Stage-0a (~1.5-2.0 GPUh) if: (a) synthetic coupled two-band chaotic microscope fails to verify the isotropic-GTF & aGTF high-k blind spot rho(J_HH) in (1, (1-alpha)^-1), fails to show Full DM-GTF beating Forward-Only and Backward-Only in the 2x2 factorial, or fails to show High-Pass GTF collapsing; OR (b) on real 2D Kolmogorov flow calibrated to strong chaos K*lambda_1*dt >= 3.5-5.0 (Re=1000, 256^2->64^2 spectral truncation, FNO-2D, strict FP32), baselines are already saturated OR DM-GTF fails strict AND Pareto promotion against ALL Veto-1A..H baselines (must achieve >= 25% reduction in high-k log-spectrum MSE AND vorticity W1, AND >= +15% or strictly non-inferior Decorrelation VPT at Corr>0.8, AND non-degrading survival rate without low-k inverse-cascade drift); OR (c) inference latency exceeds 1.02x baseline.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.194,
+    "novelty_verdict": "YELLOW",
+    "novelty_audit_path": "experiments/remote_20261225_AR103_03_dm_gtf_chaotic_neural_op/novelty_audit_log.json"
+  },
+  "plan": {
+    "axis": "Long-horizon chaotic rollout fidelity improvement (%) — primary: Decorrelation Valid Prediction Time (VPT at Pearson Corr>0.8) and high-wavenumber (|k|>k_d) log-spectrum MSE / vorticity-PV Wasserstein-1 reduction over T=200-4000 steps against the strongest 1.00x-inference-latency training baseline",
+    "unit": "%",
+    "target": 30.0,
+    "minimum": 15.0,
+    "cost_cap": 10.0,
+    "guard": "Strict physical, causal, latency, and hygiene guardrails: (1) strictly 1.00x inference latency (measured <= 1.02x vs identical backbone, 0 extra parameters); (2) strict FP32 (allow_tf32=False, cudnn.allow_tf32=False) on identical GPU with zero NaN rollouts; (3) zero train/val/test initial-condition leakage verified by t>0 multi-step trajectory fingerprints; (4) exact rfft2 real-even mask conjugate symmetry error < 1e-6 on self-conjugate last axis k_x in {0, W/2}, locked E(k)=|u_hat(k)|^2 and frozen delta_k=max(1, floor(0.15*k_d)); (5) hyperparameter lock: (alpha, eta=0.95) calibrated ONLY on 2D Kolmogorov FNO-2D and frozen verbatim across Modern U-Net, SGNO, and 2D Two-Layer QG Turbulence; (6) calibrated strong-chaos unroll K*lambda_1*dt >= 3.5-5.0 and test-time low-k (k <= k_d) inverse-cascade energy drift monitoring.",
+    "stop": "Hard STOP immediately at Stage-0a (~1.5-2.0 GPUh) if: (1) synthetic two-band chaotic microscope fails to expose the isotropic-GTF/aGTF high-k blind spot or fails the 2x2 factorial / High-Pass sign-flip check; OR (2) on 2D Kolmogorov Re=1000 calibrated to K*lambda_1*dt >= 3.5-5.0 (FNO-2D), baselines show no headroom OR DM-GTF fails strict AND Pareto promotion against ALL Veto-1A..H baselines (high-k Log-Spec MSE AND vorticity W1 reduction >= 25%, AND VPT (Corr>0.8) >= +15% or strictly Pareto non-inferior, AND non-degrading survival rate without low-k drift). Hard STOP at Stage-0b (~1.8-2.5 GPUh) if frozen-(alpha, eta=0.95) DM-GTF fails to win on >= 2/3 backbones (FNO-2D, Modern U-Net, SGNO) across BOTH 2D Kolmogorov and 2D Two-Layer QG (torch_qg).",
+    "split": "Disjoint trajectory generation seeds (128 train / 16 val / 32 test trajectories, 20s spin-up onto chaotic attractor, verified zero IC overlap via t>0 multi-step trajectory fingerprints) and disjoint model training seeds (Stage-0a seed=[0]; Stage-0b 3 seeds=[0,1,2]; Tier-1/Confirm holdout seeds=[100,101,102,103,104]); identical FP64 DNS ground-truth solvers and strict FP32 neural training across all arms.",
+    "experiment": "experiments/remote_20261225_AR103_03_dm_gtf_chaotic_neural_op",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "DM-GTF (Determining-Mode Spectral Teacher Forcing on FNO-2D / Modern U-Net / SGNO)",
+      "Isotropic GTF (Veto-1A, Hess et al. ICML 2023)",
+      "BPTT-5 + Sobolev H1 / Log-Spectrum Loss (Veto-1B)",
+      "Isotropic GTF + Sobolev H1 Loss (Veto-1C)",
+      "Sparse Teacher Forcing (STF, NeurIPS 2022) & Model-Adaptive aGTF (Veto-1D)",
+      "StableBPTT (ICLR 2024 Oral) & DySLIM (ICML 2024 MMD) & MNO (Veto-1E)",
+      "Pushforward (ICLR 2022) & BPTT-5 & BPTT-24 & 1-step MSE",
+      "PDE-Refiner / Thermalizer (Inference-Overhead Reference Ceiling, >1.00x latency)"
+    ],
+    "ml_model_count": 8,
+    "public_benchmark": [
+      "2D Kolmogorov Flow (Re=1000, k_f=4, 256^2->64^2 DNS, T=200-1000 steps; DySLIM/PDE-Refiner/Thermalizer protocol)",
+      "2D Two-Layer Quasi-Geostrophic Turbulence (torch_qg from Thermalizer ICML 2025, 256^2->64^2, 2 coupled PV fields, T=500-4000 steps)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_target": "Single RTX 4090 D (24GB) or A100-80GB (or Colab G4), PyTorch >= 2.0 strict FP32 (allow_tf32=False)"
+  }
+}
