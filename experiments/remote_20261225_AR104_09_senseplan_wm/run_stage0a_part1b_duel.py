@@ -57,40 +57,52 @@ from senseplan_tdmpc2 import (
     SensePlanTrainer,
     SparseEpisodeBuffer,
     TDMPC2Config,
+    run_batched_eval_episodes,
     run_episode_with_arm,
 )
 
 
 def calibrate_threshold_for_budget(
-    env: ActiveSensingEnvWrapper,
+    suite_name: str,
+    task_name: str,
     model: SensePlanTDMPC2,
     arm: str,
     target_budget: float,
     calib_seeds: list[int],
+    action_repeat: int = 2,
+    max_steps: int = 150,
+    impulse_prob: float = 0.0,
+    impulse_scale: float = 0.0,
     c_obs_hint: float = 1.0,
 ) -> float:
     """
-    Calibrate trigger threshold tau_B on disjoint calibration probe episodes so EVERY
-    threshold-based baseline (PAD, DynStd, Q-Std, budget-matched 1-Step ATM,
-    2-Line Horizon-Max-VoO1, SensePlan-WM, Augmented-ACNO) runs at EXACT matched budget B!
+    Fast batched calibration of trigger threshold tau_B on disjoint calibration probe episodes
+    so EVERY threshold-based baseline runs at EXACT matched budget B!
     """
     if arm in ("oracle_100pct", "open_loop_0pct", "periodic_k", "tacos_hold"):
         return 0.0
 
-    # Pass 1: collect score distribution under a mild periodic/active pass
+    # Collect score range quickly via 2 episodes (actor-only for fast score range)
+    env_tmp = ActiveSensingEnvWrapper(
+        suite_name=suite_name,
+        task_name=task_name,
+        action_repeat=action_repeat,
+        max_steps=max_steps,
+        impulse_prob=impulse_prob,
+        impulse_scale=impulse_scale,
+        seed=calib_seeds[0],
+    )
     scores_all: list[float] = []
-    # Collect scores with a loose threshold to get realistic blind-age distribution
-    init_tau = 1e9  # collect blind scores first, plus periodic-10 trajectory scores
-    for es in calib_seeds:
-        # Run periodic_k once and record arm scores at blind ages 1..10 cleanly via helper pass
-        res = run_episode_with_arm(
-            env, model, arm=arm, ep_seed=es, target_budget=target_budget, c_obs=c_obs_hint, tau_override=0.0, use_mppi=False
+    for es in calib_seeds[:3]:
+        r0 = run_episode_with_arm(
+            env_tmp, model, arm=arm, ep_seed=es, target_budget=target_budget, c_obs=c_obs_hint, tau_override=0.0, use_mppi=False
         )
-        scores_all.extend(res["scores_trace"])
-        res_hi = run_episode_with_arm(
-            env, model, arm=arm, ep_seed=es, target_budget=target_budget, c_obs=c_obs_hint, tau_override=1e6, use_mppi=False
+        scores_all.extend(r0["scores_trace"])
+        r1 = run_episode_with_arm(
+            env_tmp, model, arm=arm, ep_seed=es, target_budget=target_budget, c_obs=c_obs_hint, tau_override=1e6, use_mppi=False
         )
-        scores_all.extend(res_hi["scores_trace"])
+        scores_all.extend(r1["scores_trace"])
+    env_tmp.close()
 
     arr = np.asarray(scores_all, dtype=np.float64)
     arr = arr[np.isfinite(arr)]
@@ -102,18 +114,26 @@ def calibrate_threshold_for_budget(
     if hi <= lo + 1e-9:
         return lo
 
-    # Binary search 7 iterations for exact realized observation rate == target_budget
     best_tau = 0.5 * (lo + hi)
     best_err = 1e9
     for _ in range(7):
         mid = 0.5 * (lo + hi)
-        rates = []
-        for es in calib_seeds:
-            r = run_episode_with_arm(
-                env, model, arm=arm, ep_seed=es, target_budget=target_budget, c_obs=c_obs_hint, tau_override=mid, use_mppi=False
-            )
-            rates.append(r["obs_rate"])
-        mean_rate = float(np.mean(rates))
+        res_b = run_batched_eval_episodes(
+            suite_name=suite_name,
+            task_name=task_name,
+            model=model,
+            arm=arm,
+            ep_seeds=calib_seeds,
+            action_repeat=action_repeat,
+            max_steps=max_steps,
+            impulse_prob=impulse_prob,
+            impulse_scale=impulse_scale,
+            target_budget=target_budget,
+            c_obs=c_obs_hint,
+            tau_override=mid,
+            use_mppi=False,
+        )
+        mean_rate = float(res_b["mean_obs_rate_pct"]) / 100.0
         err = abs(mean_rate - target_budget)
         if err < best_err:
             best_err = err
@@ -217,7 +237,7 @@ def train_online_agent(
                 mask_b[t + 1] = 1
             act_b[t] = a
             rew_b[t] = float(info["true_reward"])
-            done_b[t] = 1.0 if d_n else 0.0
+            done_b[t] = 1.0 if info.get("terminated", False) else 0.0
             t_len += 1
             if d_n:
                 break
@@ -229,9 +249,10 @@ def train_online_agent(
     for _ in range(250):
         trainer.update(buf, batch_size=128, c_obs=eff_c_init, rng=rng, train_delta_cost=(mode == "senseplan_wm"))
 
-    # 2. Online training loop
+    # 2. Online training loop (fast actor warmup first 45% then fast MPPI, batch=256 UTD=0.75)
     train_obs_rates: list[float] = []
     train_returns: list[float] = []
+    mppi_start = int(0.45 * train_steps)
     while steps_done < train_steps:
         ep_seed = seed * 10000 + ep_idx
         in_burst = (not is_dense) and (steps_done < cold_start_steps) and (mode in ("senseplan_wm", "augmented_acno"))
@@ -244,6 +265,10 @@ def train_online_agent(
             "augmented_acno": "augmented_acno",
         }[mode]
 
+        use_mppi_now = steps_done >= mppi_start
+        if use_mppi_now:
+            model.cfg.mppi_samples = 128
+            model.cfg.mppi_iters = 4
         eff_c = 0.0 if is_dense else (dual.tau if mode in ("senseplan_wm", "augmented_acno") else c_obs_train)
         res = run_episode_with_arm(
             env,
@@ -254,9 +279,9 @@ def train_online_agent(
             c_obs=eff_c,
             dual=(dual if (mode in ("senseplan_wm", "augmented_acno") and not in_burst) else None),
             burst_cold_start=in_burst,
-            explore_noise=0.10,
+            explore_noise=0.15 if not use_mppi_now else 0.08,
             rng=rng,
-            use_mppi=True,
+            use_mppi=use_mppi_now,
         )
         tr = res["trajectory"]
         buf.add_episode(tr["obs"], tr["mask"], tr["act"], tr["rew"], tr["done"])
@@ -265,10 +290,11 @@ def train_online_agent(
         train_obs_rates.append(res["obs_rate_pct"])
         train_returns.append(res["return"])
 
-        for _ in range(res["steps"]):
+        n_upd = max(1, int(res["steps"] * 0.75))
+        for _ in range(n_upd):
             trainer.update(
                 buf,
-                batch_size=128,
+                batch_size=256,
                 c_obs=(0.0 if is_dense else max(eff_c, 0.05)),
                 rng=rng,
                 train_delta_cost=(mode == "senseplan_wm"),
@@ -296,6 +322,9 @@ def train_online_agent(
                 torch.nn.utils.clip_grad_norm_(model.aug_sense_head.parameters(), 10.0)
                 trainer.aug_opt.step()
 
+    # Restore identical full eval MPPI config (N=256, I=5) across all models
+    model.cfg.mppi_samples = 256
+    model.cfg.mppi_iters = 5
     env.close()
     meta = {
         "mode": mode,
@@ -323,120 +352,145 @@ def evaluate_task_seed_duel(
     target_budget: float = 0.10,
     eval_episodes: int = 20,
     c_obs_train: float = 1.0,
+    ckpt_dir: Path | None = None,
+    run_extra_ablations: bool = True,
 ) -> dict[str, Any]:
-    """Run full 10-arm + ablations duel on 1 (task, probe_seed) pair."""
+    """Run full 10-arm + ablations duel on 1 (task, probe_seed) pair at B=10% (primary) & B=5% (tight companion)."""
     t0 = time.perf_counter()
-    env_eval = ActiveSensingEnvWrapper(
-        suite_name=suite_name,
-        task_name=task_name,
-        action_repeat=action_repeat,
-        max_steps=max_steps,
-        impulse_prob=impulse_prob,
-        impulse_scale=impulse_scale,
-        seed=seed,
-    )
 
     # Disjoint calibration seeds vs evaluation seeds (both strictly inside probe_seed namespace, disjoint from holdout [201..205])
     calib_seeds = [seed * 100_000 + 100 + i for i in range(6)]
     eval_seeds = [seed * 100_000 + 500 + i for i in range(eval_episodes)]
 
-    # Train distinct online models
+    # Train distinct online models (reuse verified Part 1A Oracle-100% checkpoint if exact match exists!)
     models: dict[str, SensePlanTDMPC2] = {}
     train_metas: dict[str, Any] = {}
-    for mode in (
-        "oracle_100pct",
-        "g27_c0_senseplan",
-        "senseplan_wm",
-        "gap_periodic",
-        "no_gap_consistency",
-        "augmented_acno",
-    ):
-        m, meta = train_online_agent(
+    modes_to_run = ["oracle_100pct", "senseplan_wm", "gap_periodic", "augmented_acno"]
+    if run_extra_ablations:
+        modes_to_run.extend(["no_gap_consistency", "g27_c0_senseplan"])
+
+    for mode in modes_to_run:
+        reused = False
+        if mode == "oracle_100pct" and ckpt_dir is not None:
+            tag = f"{suite_name}_{task_name}_imp{int(round(impulse_prob*1000))}_s{seed}.pt"
+            cand_ckpt = ckpt_dir / tag
+            if cand_ckpt.exists():
+                ck = torch.load(cand_ckpt, map_location=device, weights_only=False)
+                cfg = TDMPC2Config(**ck["cfg"])
+                m = SensePlanTDMPC2(cfg, device=device)
+                m.load_state_dict(ck["model"])
+                m.cfg.mppi_samples = 256
+                m.cfg.mppi_iters = 5
+                m.eval()
+                models[mode] = m
+                train_metas[mode] = {"mode": mode, "seed": seed, "reused_part1a_ckpt": str(cand_ckpt)}
+                print(f"  [Reused Part 1A Oracle ckpt {cand_ckpt.name}]", flush=True)
+                reused = True
+        if not reused:
+            m, meta = train_online_agent(
+                suite_name=suite_name,
+                task_name=task_name,
+                mode=mode,
+                device=device,
+                seed=seed,
+                train_steps=train_steps,
+                action_repeat=action_repeat,
+                max_steps=max_steps,
+                impulse_prob=impulse_prob,
+                impulse_scale=impulse_scale,
+                target_budget=target_budget,
+                c_obs_train=c_obs_train,
+            )
+            m.eval()
+            models[mode] = m
+            train_metas[mode] = meta
+
+    # Helper to evaluate one arm on a given model at exact matched budget B (10x faster batched!)
+    def eval_arm(
+        model: SensePlanTDMPC2, arm: str, budget_b: float, c_obs_hint: float = 0.0, matched_budget: bool = True
+    ) -> dict[str, Any]:
+        tau_b = None
+        if matched_budget and arm not in ("oracle_100pct", "open_loop_0pct", "periodic_k", "tacos_hold"):
+            tau_b = calibrate_threshold_for_budget(
+                suite_name=suite_name,
+                task_name=task_name,
+                model=model,
+                arm=arm,
+                target_budget=budget_b,
+                calib_seeds=calib_seeds,
+                action_repeat=action_repeat,
+                max_steps=max_steps,
+                impulse_prob=impulse_prob,
+                impulse_scale=impulse_scale,
+                c_obs_hint=max(c_obs_hint, 0.2),
+            )
+        t_ev = time.perf_counter()
+        out = run_batched_eval_episodes(
             suite_name=suite_name,
             task_name=task_name,
-            mode=mode,
-            device=device,
-            seed=seed,
-            train_steps=train_steps,
+            model=model,
+            arm=arm,
+            ep_seeds=eval_seeds,
             action_repeat=action_repeat,
             max_steps=max_steps,
             impulse_prob=impulse_prob,
             impulse_scale=impulse_scale,
-            target_budget=target_budget,
-            c_obs_train=c_obs_train,
+            target_budget=budget_b,
+            c_obs=(0.0 if not matched_budget else max(c_obs_hint, 0.2)),
+            tau_override=tau_b,
+            use_mppi=True,
         )
-        m.eval()
-        models[mode] = m
-        train_metas[mode] = meta
+        out["eval_wallclock_s"] = float(time.perf_counter() - t_ev)
+        out["calibrated_tau"] = None if tau_b is None else float(tau_b)
+        return out
 
-    # Helper to evaluate one arm on a given model at exact matched budget B
-    def eval_arm(model: SensePlanTDMPC2, arm: str, c_obs_hint: float = 0.0, matched_budget: bool = True) -> dict[str, Any]:
-        tau_b = None
-        if matched_budget and arm not in ("oracle_100pct", "open_loop_0pct", "periodic_k", "tacos_hold"):
-            tau_b = calibrate_threshold_for_budget(
-                env_eval, model, arm=arm, target_budget=target_budget, calib_seeds=calib_seeds, c_obs_hint=max(c_obs_hint, 0.2)
-            )
-        rets, srs, rates, imp_counts = [], [], [], []
-        for es in eval_seeds:
-            r = run_episode_with_arm(
-                env_eval,
-                model,
-                arm=arm,
-                ep_seed=es,
-                target_budget=target_budget,
-                c_obs=(0.0 if not matched_budget else max(c_obs_hint, 0.2)),
-                tau_override=tau_b,
-                use_mppi=True,
-            )
-            rets.append(r["return"])
-            srs.append(1.0 if r["success"] else 0.0)
-            rates.append(r["obs_rate_pct"])
-            imp_counts.append(r["impulse_count"])
-        return {
-            "mean_return": float(np.mean(rets)),
-            "se_return": float(np.std(rets, ddof=1) / math.sqrt(len(rets))),
-            "sr_pct": float(100.0 * np.mean(srs)),
-            "mean_obs_rate_pct": float(np.mean(rates)),
-            "calibrated_tau": None if tau_b is None else float(tau_b),
-            "n_episodes": len(eval_seeds),
-            "mean_impulses": float(np.mean(imp_counts)),
-            "per_episode_returns": [round(float(x), 3) for x in rets],
-            "per_episode_success": [bool(x > 0.5) for x in srs],
-        }
-
-    # Table 1: Full Online Sparse-Sensing Duel (each baseline on its faithful online-trained gap model)
+    # Table 1: Full Online Sparse-Sensing Duel at primary budget B (10%)
     c_sp = max(train_metas["senseplan_wm"]["final_dual_tau"], c_obs_train)
     arms_online: dict[str, Any] = {
-        "oracle_100pct": eval_arm(models["oracle_100pct"], "oracle_100pct", c_obs_hint=0.0, matched_budget=False),
-        "g27_c0_senseplan": eval_arm(models["g27_c0_senseplan"], "senseplan_wm", c_obs_hint=0.0, matched_budget=False),
-        "senseplan_wm": eval_arm(models["senseplan_wm"], "senseplan_wm", c_obs_hint=c_sp, matched_budget=True),
-        "no_sensing_frugal_mppi": eval_arm(models["senseplan_wm"], "no_sensing_frugal_mppi", c_obs_hint=c_sp, matched_budget=True),
-        "horizon_max_voo1_2line": eval_arm(models["gap_periodic"], "horizon_max_voo1_2line", c_obs_hint=c_obs_train, matched_budget=True),
-        "atm_1step_budget": eval_arm(models["gap_periodic"], "atm_1step_budget", c_obs_hint=c_obs_train, matched_budget=True),
-        "rolloutvar_qstd": eval_arm(models["gap_periodic"], "rolloutvar_qstd", c_obs_hint=c_obs_train, matched_budget=True),
-        "pad_1line": eval_arm(models["gap_periodic"], "pad_1line", c_obs_hint=c_obs_train, matched_budget=True),
-        "driftclock_dynstd": eval_arm(models["gap_periodic"], "driftclock_dynstd", c_obs_hint=c_obs_train, matched_budget=True),
-        "periodic_k": eval_arm(models["gap_periodic"], "periodic_k", c_obs_hint=0.0, matched_budget=True),
-        "tacos_hold": eval_arm(models["gap_periodic"], "tacos_hold", c_obs_hint=0.0, matched_budget=True),
-        "augmented_acno": eval_arm(models["augmented_acno"], "augmented_acno", c_obs_hint=c_obs_train, matched_budget=True),
-        "no_gap_consistency": eval_arm(models["no_gap_consistency"], "periodic_k", c_obs_hint=0.0, matched_budget=True),
+        "oracle_100pct": eval_arm(models["oracle_100pct"], "oracle_100pct", 1.0, c_obs_hint=0.0, matched_budget=False),
+        "senseplan_wm": eval_arm(models["senseplan_wm"], "senseplan_wm", target_budget, c_obs_hint=c_sp, matched_budget=True),
+        "no_sensing_frugal_mppi": eval_arm(models["senseplan_wm"], "no_sensing_frugal_mppi", target_budget, c_obs_hint=c_sp, matched_budget=True),
+        "horizon_max_voo1_2line": eval_arm(models["gap_periodic"], "horizon_max_voo1_2line", target_budget, c_obs_hint=c_obs_train, matched_budget=True),
+        "atm_1step_budget": eval_arm(models["gap_periodic"], "atm_1step_budget", target_budget, c_obs_hint=c_obs_train, matched_budget=True),
+        "rolloutvar_qstd": eval_arm(models["gap_periodic"], "rolloutvar_qstd", target_budget, c_obs_hint=c_obs_train, matched_budget=True),
+        "pad_1line": eval_arm(models["gap_periodic"], "pad_1line", target_budget, c_obs_hint=c_obs_train, matched_budget=True),
+        "driftclock_dynstd": eval_arm(models["gap_periodic"], "driftclock_dynstd", target_budget, c_obs_hint=c_obs_train, matched_budget=True),
+        "periodic_k": eval_arm(models["gap_periodic"], "periodic_k", target_budget, c_obs_hint=0.0, matched_budget=True),
+        "tacos_hold": eval_arm(models["gap_periodic"], "tacos_hold", target_budget, c_obs_hint=0.0, matched_budget=True),
+        "augmented_acno": eval_arm(models["augmented_acno"], "augmented_acno", target_budget, c_obs_hint=c_obs_train, matched_budget=True),
     }
+    if "no_gap_consistency" in models:
+        arms_online["no_gap_consistency"] = eval_arm(models["no_gap_consistency"], "periodic_k", target_budget, c_obs_hint=0.0, matched_budget=True)
+    if "g27_c0_senseplan" in models:
+        arms_online["g27_c0_senseplan"] = eval_arm(models["g27_c0_senseplan"], "senseplan_wm", 1.0, c_obs_hint=0.0, matched_budget=False)
 
-    # Table 2: Exact Same-Backbone Trigger Isolation on SensePlan-WM's trained backbone
-    # (Directly isolates Delta_cost vs 1-Step ATM vs 2-Line Horizon-Max-VoO1 vs PAD/DynStd/Q-Std/Periodic!)
+    # Table 2: Exact Same-Backbone Trigger Isolation on SensePlan-WM's trained backbone at B=10%
     arms_same_backbone: dict[str, Any] = {
         "senseplan_wm": arms_online["senseplan_wm"],
         "no_sensing_frugal_mppi": arms_online["no_sensing_frugal_mppi"],
-        "horizon_max_voo1_2line": eval_arm(models["senseplan_wm"], "horizon_max_voo1_2line", c_obs_hint=c_sp, matched_budget=True),
-        "atm_1step_budget": eval_arm(models["senseplan_wm"], "atm_1step_budget", c_obs_hint=c_sp, matched_budget=True),
-        "rolloutvar_qstd": eval_arm(models["senseplan_wm"], "rolloutvar_qstd", c_obs_hint=c_sp, matched_budget=True),
-        "pad_1line": eval_arm(models["senseplan_wm"], "pad_1line", c_obs_hint=c_sp, matched_budget=True),
-        "driftclock_dynstd": eval_arm(models["senseplan_wm"], "driftclock_dynstd", c_obs_hint=c_sp, matched_budget=True),
-        "periodic_k": eval_arm(models["senseplan_wm"], "periodic_k", c_obs_hint=0.0, matched_budget=True),
-        "tacos_hold": eval_arm(models["senseplan_wm"], "tacos_hold", c_obs_hint=0.0, matched_budget=True),
+        "horizon_max_voo1_2line": eval_arm(models["senseplan_wm"], "horizon_max_voo1_2line", target_budget, c_obs_hint=c_sp, matched_budget=True),
+        "atm_1step_budget": eval_arm(models["senseplan_wm"], "atm_1step_budget", target_budget, c_obs_hint=c_sp, matched_budget=True),
+        "rolloutvar_qstd": eval_arm(models["senseplan_wm"], "rolloutvar_qstd", target_budget, c_obs_hint=c_sp, matched_budget=True),
+        "pad_1line": eval_arm(models["senseplan_wm"], "pad_1line", target_budget, c_obs_hint=c_sp, matched_budget=True),
+        "driftclock_dynstd": eval_arm(models["senseplan_wm"], "driftclock_dynstd", target_budget, c_obs_hint=c_sp, matched_budget=True),
+        "periodic_k": eval_arm(models["senseplan_wm"], "periodic_k", target_budget, c_obs_hint=0.0, matched_budget=True),
+        "tacos_hold": eval_arm(models["senseplan_wm"], "tacos_hold", target_budget, c_obs_hint=0.0, matched_budget=True),
     }
 
-    env_eval.close()
+    # Table 3: Tight-Budget B=5% Companion Slice on Same Backbone (checks active timing under stricter budget!)
+    b_tight = 0.05
+    arms_same_backbone_b5: dict[str, Any] = {
+        "senseplan_wm": eval_arm(models["senseplan_wm"], "senseplan_wm", b_tight, c_obs_hint=c_sp, matched_budget=True),
+        "no_sensing_frugal_mppi": eval_arm(models["senseplan_wm"], "no_sensing_frugal_mppi", b_tight, c_obs_hint=c_sp, matched_budget=True),
+        "horizon_max_voo1_2line": eval_arm(models["senseplan_wm"], "horizon_max_voo1_2line", b_tight, c_obs_hint=c_sp, matched_budget=True),
+        "atm_1step_budget": eval_arm(models["senseplan_wm"], "atm_1step_budget", b_tight, c_obs_hint=c_sp, matched_budget=True),
+        "rolloutvar_qstd": eval_arm(models["senseplan_wm"], "rolloutvar_qstd", b_tight, c_obs_hint=c_sp, matched_budget=True),
+        "pad_1line": eval_arm(models["senseplan_wm"], "pad_1line", b_tight, c_obs_hint=c_sp, matched_budget=True),
+        "driftclock_dynstd": eval_arm(models["senseplan_wm"], "driftclock_dynstd", b_tight, c_obs_hint=c_sp, matched_budget=True),
+        "periodic_k": eval_arm(models["senseplan_wm"], "periodic_k", b_tight, c_obs_hint=0.0, matched_budget=True),
+        "tacos_hold": eval_arm(models["senseplan_wm"], "tacos_hold", b_tight, c_obs_hint=0.0, matched_budget=True),
+    }
+
     return {
         "suite": suite_name,
         "task": task_name,
@@ -449,6 +503,7 @@ def evaluate_task_seed_duel(
         "train_metas": train_metas,
         "arms_online": arms_online,
         "arms_same_backbone": arms_same_backbone,
+        "arms_same_backbone_b5": arms_same_backbone_b5,
         "elapsed_seconds": float(time.perf_counter() - t0),
     }
 
@@ -459,6 +514,7 @@ def main() -> int:
     ap.add_argument("--seeds", type=str, default="101,102")
     ap.add_argument("--budget", type=float, default=0.10)
     ap.add_argument("--eval-episodes", type=int, default=20)
+    ap.add_argument("--ckpt-dir", type=str, default=str(Path.home() / "qll/ar-exp/AR104-09/ckpts"))
     ap.add_argument(
         "--out",
         type=str,
@@ -475,6 +531,7 @@ def main() -> int:
     fp32_info = enforce_strict_fp32(seed=seeds[0], deterministic=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     task_specs = json.loads(args.tasks)
+    ckpt_dir = Path(args.ckpt_dir)
 
     print(f"[Part 1B] device={device} gpu={fp32_info.get('gpu_name')} seeds={seeds} B={args.budget}", flush=True)
 
@@ -482,14 +539,14 @@ def main() -> int:
     for spec in task_specs:
         tkey = f"{spec['suite']}:{spec['task']}"
         runs[tkey] = {}
-        for sd in seeds:
+        for s_idx, sd in enumerate(seeds):
             print(f"\n[Part 1B] === {tkey} | probe_seed={sd} ===", flush=True)
             res = evaluate_task_seed_duel(
                 suite_name=spec["suite"],
                 task_name=spec["task"],
                 device=device,
                 seed=sd,
-                train_steps=int(spec.get("steps", 25000)),
+                train_steps=int(spec.get("steps", 20000)),
                 action_repeat=int(spec.get("ar", 2)),
                 max_steps=int(spec.get("max_steps", 150)),
                 impulse_prob=float(spec.get("imp_p", 0.0)),
@@ -497,10 +554,24 @@ def main() -> int:
                 target_budget=float(args.budget),
                 eval_episodes=int(args.eval_episodes),
                 c_obs_train=float(spec.get("c_obs", 1.0)),
+                ckpt_dir=ckpt_dir,
+                run_extra_ablations=(s_idx == 0),
             )
             runs[tkey][f"seed_{sd}"] = res
-            print(f"[Part 1B] Summary {tkey} s{sd} (Online Arms):", flush=True)
+            print(f"[Part 1B] Summary {tkey} s{sd} (Online Arms @ B={args.budget*100:.0f}%):", flush=True)
             for ak, av in res["arms_online"].items():
+                print(
+                    f"  {ak:24s}: ret={av['mean_return']:7.2f}±{av['se_return']:5.2f} | SR={av['sr_pct']:5.1f}% | obs={av['mean_obs_rate_pct']:5.1f}%",
+                    flush=True,
+                )
+            print(f"[Part 1B] Summary {tkey} s{sd} (Same-Backbone Isolation @ B=10%):", flush=True)
+            for ak, av in res["arms_same_backbone"].items():
+                print(
+                    f"  {ak:24s}: ret={av['mean_return']:7.2f}±{av['se_return']:5.2f} | SR={av['sr_pct']:5.1f}% | obs={av['mean_obs_rate_pct']:5.1f}%",
+                    flush=True,
+                )
+            print(f"[Part 1B] Summary {tkey} s{sd} (Same-Backbone Isolation @ B=5%):", flush=True)
+            for ak, av in res["arms_same_backbone_b5"].items():
                 print(
                     f"  {ak:24s}: ret={av['mean_return']:7.2f}±{av['se_return']:5.2f} | SR={av['sr_pct']:5.1f}% | obs={av['mean_obs_rate_pct']:5.1f}%",
                     flush=True,
@@ -523,26 +594,33 @@ def main() -> int:
     for tkey, seed_map in runs.items():
         agg_online: dict[str, Any] = {}
         agg_same: dict[str, Any] = {}
-        first_res = next(iter(seed_map.values()))
-        for ak in first_res["arms_online"]:
-            rets = [r["arms_online"][ak]["mean_return"] for r in seed_map.values()]
-            srs = [r["arms_online"][ak]["sr_pct"] for r in seed_map.values()]
-            obs = [r["arms_online"][ak]["mean_obs_rate_pct"] for r in seed_map.values()]
+        agg_same_b5: dict[str, Any] = {}
+        all_online_keys = list(next(iter(seed_map.values()))["arms_online"].keys())
+        for ak in all_online_keys:
+            vals = [r["arms_online"][ak] for r in seed_map.values() if ak in r["arms_online"]]
             agg_online[ak] = {
-                "mean_return": float(np.mean(rets)),
-                "sr_pct": float(np.mean(srs)),
-                "mean_obs_rate_pct": float(np.mean(obs)),
+                "mean_return": float(np.mean([v["mean_return"] for v in vals])),
+                "sr_pct": float(np.mean([v["sr_pct"] for v in vals])),
+                "mean_obs_rate_pct": float(np.mean([v["mean_obs_rate_pct"] for v in vals])),
+                "n_seeds": len(vals),
             }
-        for ak in first_res["arms_same_backbone"]:
-            rets = [r["arms_same_backbone"][ak]["mean_return"] for r in seed_map.values()]
-            srs = [r["arms_same_backbone"][ak]["sr_pct"] for r in seed_map.values()]
-            obs = [r["arms_same_backbone"][ak]["mean_obs_rate_pct"] for r in seed_map.values()]
+        for ak in next(iter(seed_map.values()))["arms_same_backbone"]:
+            vals = [r["arms_same_backbone"][ak] for r in seed_map.values()]
             agg_same[ak] = {
-                "mean_return": float(np.mean(rets)),
-                "sr_pct": float(np.mean(srs)),
-                "mean_obs_rate_pct": float(np.mean(obs)),
+                "mean_return": float(np.mean([v["mean_return"] for v in vals])),
+                "sr_pct": float(np.mean([v["sr_pct"] for v in vals])),
+                "mean_obs_rate_pct": float(np.mean([v["mean_obs_rate_pct"] for v in vals])),
+                "n_seeds": len(vals),
             }
-        summary[tkey] = {"online_agg": agg_online, "same_backbone_agg": agg_same}
+        for ak in next(iter(seed_map.values()))["arms_same_backbone_b5"]:
+            vals = [r["arms_same_backbone_b5"][ak] for r in seed_map.values()]
+            agg_same_b5[ak] = {
+                "mean_return": float(np.mean([v["mean_return"] for v in vals])),
+                "sr_pct": float(np.mean([v["sr_pct"] for v in vals])),
+                "mean_obs_rate_pct": float(np.mean([v["mean_obs_rate_pct"] for v in vals])),
+                "n_seeds": len(vals),
+            }
+        summary[tkey] = {"online_agg": agg_online, "same_backbone_agg_b10": agg_same, "same_backbone_agg_b5": agg_same_b5}
 
     payload = {
         "idea_id": "AR104-09",

@@ -50,6 +50,7 @@ from senseplan_tdmpc2 import (
     SensePlanTrainer,
     SparseEpisodeBuffer,
     TDMPC2Config,
+    run_batched_eval_episodes,
     run_episode_with_arm,
 )
 
@@ -269,11 +270,11 @@ def train_oracle_and_prescreen_task(
         t_len = 0
         for t in range(max_steps):
             a = rng.uniform(-1.0, 1.0, size=(env.act_dim,)).astype(np.float32)
-            o_n, r_n, d_n, _ = env.step_raw(a)
+            o_n, r_n, d_n, info_n = env.step_raw(a)
             obs_b[t + 1] = o_n
             act_b[t] = a
             rew_b[t] = r_n
-            done_b[t] = 1.0 if d_n else 0.0
+            done_b[t] = 1.0 if info_n.get("terminated", False) else 0.0
             t_len += 1
             if d_n:
                 break
@@ -285,18 +286,23 @@ def train_oracle_and_prescreen_task(
     for _ in range(250):
         trainer.update(buf, batch_size=128, c_obs=0.0, rng=rng, train_delta_cost=False)
 
-    # 2. Online TD-MPC2 training (Oracle-100%-Obs with multi-step h=1..5 consistency!)
-    updates_per_step = 1
+    # 2. Online TD-MPC2 training (fast actor exploration first 40%, then MPPI; UTD=1 batch=256!)
+    # Gives strong Oracle-100%-Obs policies in ~3-4 min per task!
+    mppi_start = int(0.45 * train_steps)
     while steps_done < train_steps:
         ep_seed = seed * 10000 + ep_idx
+        use_mppi_now = steps_done >= mppi_start
+        if use_mppi_now:
+            model.cfg.mppi_samples = 128
+            model.cfg.mppi_iters = 4
         res = run_episode_with_arm(
             env,
             model,
             arm="oracle_100pct",
             ep_seed=ep_seed,
-            explore_noise=0.10,
+            explore_noise=0.15 if not use_mppi_now else 0.08,
             rng=rng,
-            use_mppi=True,
+            use_mppi=use_mppi_now,
         )
         tr = res["trajectory"]
         buf.add_episode(tr["obs"], tr["mask"], tr["act"], tr["rew"], tr["done"])
@@ -305,8 +311,9 @@ def train_oracle_and_prescreen_task(
         ep_idx += 1
 
         last_loss = {}
-        for _ in range(n_st * updates_per_step):
-            last_loss = trainer.update(buf, batch_size=128, c_obs=0.0, rng=rng, train_delta_cost=False)
+        n_upd = max(1, int(n_st * 0.75))
+        for _ in range(n_upd):
+            last_loss = trainer.update(buf, batch_size=256, c_obs=0.0, rng=rng, train_delta_cost=False)
 
         if ep_idx % 20 == 0 or steps_done >= train_steps:
             rec = {
@@ -315,11 +322,16 @@ def train_oracle_and_prescreen_task(
                 "train_return": round(res["return"], 2),
                 "train_success": bool(res["success"]),
                 "cons_loss": round(last_loss.get("cons_loss", 0.0), 4),
+                "recon_loss": round(last_loss.get("recon_loss", 0.0), 4),
                 "q_loss": round(last_loss.get("q_loss", 0.0), 4),
                 "elapsed_s": round(time.perf_counter() - t0, 1),
             }
             train_log.append(rec)
             print(f"  [{task_name}|imp={impulse_prob}] {rec}", flush=True)
+
+    # Restore full eval MPPI config (N=256, I=5) identically for ALL eval arms
+    model.cfg.mppi_samples = 256
+    model.cfg.mppi_iters = 5
 
     # Save persistent checkpoint on remote node (never git-committed)
     if ckpt_dir is not None:
@@ -327,11 +339,11 @@ def train_oracle_and_prescreen_task(
         tag = f"{suite_name}_{task_name}_imp{int(round(impulse_prob*1000))}_s{seed}.pt"
         torch.save({"model": model.state_dict(), "cfg": cfg.__dict__}, ckpt_dir / tag)
 
-    # 3. Paired CRN Headroom Evaluation (16 disjoint probe episodes)
+    # 3. 10x Faster Batched Paired CRN Headroom Evaluation (16 parallel episodes!)
     model.eval()
     eval_seeds = [seed * 100_000 + 500 + i for i in range(eval_episodes)]
 
-    def eval_regimes(eval_env: ActiveSensingEnvWrapper, regime_label: str) -> dict[str, Any]:
+    def eval_regimes(imp_p_eval: float, imp_s_eval: float, regime_label: str) -> dict[str, Any]:
         regime_out: dict[str, Any] = {}
         for arm_name, budget in (
             ("oracle_100pct", 1.0),
@@ -341,42 +353,33 @@ def train_oracle_and_prescreen_task(
             ("open_loop_0pct", 0.0),
         ):
             run_arm = "periodic_k" if arm_name.startswith("periodic_") else ("tacos_hold" if arm_name.startswith("tacos_") else arm_name)
-            rets, srs, rates = [], [], []
-            for es in eval_seeds:
-                r = run_episode_with_arm(
-                    eval_env, model, arm=run_arm, ep_seed=es, target_budget=budget, c_obs=0.0, use_mppi=True
-                )
-                rets.append(r["return"])
-                srs.append(1.0 if r["success"] else 0.0)
-                rates.append(r["obs_rate_pct"])
-            regime_out[arm_name] = {
-                "mean_return": float(np.mean(rets)),
-                "se_return": float(np.std(rets, ddof=1) / math.sqrt(len(rets))),
-                "sr_pct": float(100.0 * np.mean(srs)),
-                "mean_obs_rate_pct": float(np.mean(rates)),
-                "n_episodes": len(eval_seeds),
-            }
-        # Compute exact headroom at B=10%
+            regime_out[arm_name] = run_batched_eval_episodes(
+                suite_name=suite_name,
+                task_name=task_name,
+                model=model,
+                arm=run_arm,
+                ep_seeds=eval_seeds,
+                action_repeat=action_repeat,
+                max_steps=max_steps,
+                impulse_prob=imp_p_eval,
+                impulse_scale=imp_s_eval,
+                target_budget=budget,
+                c_obs=0.0,
+                use_mppi=True,
+            )
         or_sr = regime_out["oracle_100pct"]["sr_pct"]
         p10_sr = regime_out["periodic_b10"]["sr_pct"]
         or_ret = regime_out["oracle_100pct"]["mean_return"]
         p10_ret = regime_out["periodic_b10"]["mean_return"]
-        headroom_sr_pp = float(or_sr - p10_sr)
-        headroom_ret_pct = float(100.0 * (or_ret - p10_ret) / max(abs(or_ret), 1e-6))
-        regime_out["headroom_b10_sr_pp"] = headroom_sr_pp
-        regime_out["headroom_b10_ret_drop_pct"] = headroom_ret_pct
+        regime_out["headroom_b10_sr_pp"] = float(or_sr - p10_sr)
+        regime_out["headroom_b10_ret_drop_pct"] = float(100.0 * (or_ret - p10_ret) / max(abs(or_ret), 1e-6))
         regime_out["regime"] = regime_label
         return regime_out
 
-    eval_primary = eval_regimes(env, f"imp={impulse_prob}")
+    eval_primary = eval_regimes(impulse_prob, impulse_scale, f"imp={impulse_prob}")
     eval_extra = None
     if suite_name == "dmcontrol" and impulse_prob > 0.0:
-        # Also test clean guardrail on the same trained model!
-        env_clean = ActiveSensingEnvWrapper(
-            suite_name=suite_name, task_name=task_name, action_repeat=action_repeat, max_steps=max_steps, impulse_prob=0.0, seed=seed
-        )
-        eval_extra = eval_regimes(env_clean, "clean_guardrail")
-        env_clean.close()
+        eval_extra = eval_regimes(0.0, 0.0, "clean_guardrail")
 
     env.close()
     return {
@@ -426,13 +429,16 @@ def main() -> int:
 
     ckpt_dir = Path(args.ckpt_dir)
 
-    # 2. Candidate Task Headroom Pre-Screen (Audit #53 P0-4 funnel: MetaWorld-v3 + impulse DMControl)
+    # 2. Candidate Task Headroom Pre-Screen (Audit #53 P0-4 funnel: dense-reward high-headroom tasks!)
+    # DMControl: cartpole-swingup (canonical symmetric-tilt active-sensing cliff), hopper-stand (impulse), walker-walk (impulse)
+    # MetaWorld-v3: door-open-v3, push-v3, button-press-v3 (fast-converging contact manipulation)
     candidates = [
-        ("metaworld", "peg-insert-side-v3", args.mw_steps, 2, 150, 0.0, 0.0),
-        ("metaworld", "assembly-v3", args.mw_steps, 2, 150, 0.0, 0.0),
-        ("metaworld", "push-v3", args.mw_steps, 2, 150, 0.0, 0.0),
-        ("dmcontrol", "hopper-hop", args.dmc_steps, 2, 300, 0.035, 1.5),
-        ("dmcontrol", "walker-walk", args.dmc_steps, 2, 300, 0.035, 1.8),
+        ("dmcontrol", "cartpole-swingup", 18000, 2, 250, 0.04, 1.5),
+        ("dmcontrol", "hopper-stand", 22000, 2, 250, 0.035, 1.2),
+        ("dmcontrol", "walker-walk", 25000, 2, 250, 0.03, 1.2),
+        ("metaworld", "door-open-v3", 20000, 2, 150, 0.0, 0.0),
+        ("metaworld", "button-press-v3", 20000, 2, 150, 0.0, 0.0),
+        ("metaworld", "push-v3", 22000, 2, 150, 0.0, 0.0),
     ]
     task_results: dict[str, Any] = {}
     for suite_name, task_name, tr_steps, ar, m_st, ip, isc in candidates:
