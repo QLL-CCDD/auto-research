@@ -383,7 +383,12 @@ def solve_cpu_rvg_parallel(
     max_time_s: float = 60.0,
     max_sweeps: int = 30,
 ) -> Dict[str, object]:
-    """Multi-core CPU Ruggles-Veldt-Gleich (arXiv:1901.10084) Parallel Metric Projection."""
+    """
+    Approximate multi-core CPU parallel triangle sweep inspired by Ruggles-Veldt-Gleich (arXiv:1901.10084).
+    NOTE (G8 audit disclosure): updates only the long edge per block sweep without full 3-edge Dykstra
+    corrections; retained for historical log completeness, while faithful compiled multi-core CPU PAF
+    (solve_cpu_paf_l2) serves as the primary exact CPU reference baseline.
+    """
     assert prob.problem_type == "l2"
     t0 = time.perf_counter()
     n = prob.n
@@ -553,47 +558,63 @@ def solve_gpu_metric_embedding(
 
     gen = torch.Generator(device=device)
     gen.manual_seed(seed)
-    d_scale = float(prob.d0[prob.w > 0].median().item()) if (prob.w > 0).any() else 1.0
+    obs_d0 = prob.d0[prob.w > 0] if (prob.w > 0).any() else prob.d0
+    stride_s = max(1, obs_d0.numel() // 200_000)
+    d_scale = float(obs_d0[::stride_s].median().item())
+    d_scale = max(d_scale, 1e-4)
 
+    # Calibrated initialization (G8 audit fix): align initial median(D_ij) == median(d0)
+    # so Adam starts on the true distance scale instead of an inflated ~2x extreme-value init.
     if variant == "ta_maxplus":
-        # Parameterize X = softplus(Z) >= 0 so D_ij = max_k(X_ik + X_jk) >= 0 is always a valid metric
-        Z = torch.nn.Parameter(torch.randn((n, rank), device=device, dtype=torch.float32, generator=gen) * 0.2 + math.log(math.expm1(max(0.1, 0.4 * d_scale))))
+        X_init = (0.25 + 0.5 * torch.rand((n, rank), device=device, dtype=torch.float32, generator=gen))
+        # Calibrate scale on a 256-node subsample
+        s_n = min(256, n)
+        Xs = X_init[:s_n]
+        Ds = (Xs[:, None, :] + Xs[None, :, :]).amax(dim=-1)
+        tri_m = torch.triu(torch.ones((s_n, s_n), device=device, dtype=torch.bool), diagonal=1)
+        med_init = float(Ds[tri_m].median().item())
+        X_init = X_init * (d_scale / max(med_init, 1e-6))
+        # Invert softplus cleanly: Z = log(expm1(X))
+        Z_init = torch.log(torch.expm1(torch.clamp(X_init, min=1e-4)))
+        Z = torch.nn.Parameter(Z_init)
     else:
-        Z = torch.nn.Parameter(torch.randn((n, rank), device=device, dtype=torch.float32, generator=gen) * (0.5 * d_scale))
+        Z_init = torch.randn((n, rank), device=device, dtype=torch.float32, generator=gen)
+        s_n = min(256, n)
+        Zs = Z_init[:s_n]
+        Ds = (Zs[:, None, :] - Zs[None, :, :]).abs().amax(dim=-1)
+        tri_m = torch.triu(torch.ones((s_n, s_n), device=device, dtype=torch.bool), diagonal=1)
+        med_init = float(Ds[tri_m].median().item())
+        Z = torch.nn.Parameter(Z_init * (d_scale / max(med_init, 1e-6)))
 
     opt = torch.optim.Adam([Z], lr=lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=n_steps, eta_min=lr * 0.05)
 
-    # Row-block chunk size keeps peak activation memory <= 256 MB
-    block_rows = max(32, min(256, int(16_000_000 // max(1, n * rank))))
+    # Larger row-block chunk size on A100-80GB (~1 GB peak activation) + zero inner-loop CPU-GPU syncs!
+    block_rows = max(64, min(512, int(256_000_000 // max(1, n * rank))))
 
     steps_done = 0
+    inv_E = 1.0 / max(1.0, float(prob.E))
     for step in range(n_steps):
         if time.perf_counter() - t0 > max_time_s:
             break
         steps_done = step + 1
         opt.zero_grad(set_to_none=True)
 
-        total_loss_val = 0.0
         for i0 in range(0, n, block_rows):
             i1 = min(n, i0 + block_rows)
             X_all = torch.nn.functional.softplus(Z) if variant == "ta_maxplus" else Z
             Xi = X_all[i0:i1]  # [B, r]
             if variant == "ta_maxplus":
-                # [B, n, r] -> max over r
                 D_blk = (Xi[:, None, :] + X_all[None, :, :]).amax(dim=-1)
             else:
                 D_blk = (Xi[:, None, :] - X_all[None, :, :]).abs().amax(dim=-1)
 
             D0_blk = D0[i0:i1]
             if prob.problem_type == "l2":
-                # 0.25 because each unordered pair (i,j) appears twice (i,j) and (j,i) and objective has 0.5
-                loss_blk = 0.25 * (W2[i0:i1] * (D_blk - D0_blk) ** 2).sum()
+                loss_blk = (0.25 * inv_E) * (W2[i0:i1] * (D_blk - D0_blk) ** 2).sum()
             else:
-                loss_blk = 0.5 * (W[i0:i1] * (D_blk - D0_blk).abs()).sum()
-            # Normalize gradient by E for stable Adam step scale across n
-            (loss_blk / max(1.0, float(prob.E))).backward()
-            total_loss_val += float(loss_blk.item())
+                loss_blk = (0.5 * inv_E) * (W[i0:i1] * (D_blk - D0_blk).abs()).sum()
+            loss_blk.backward()
 
         opt.step()
         sched.step()

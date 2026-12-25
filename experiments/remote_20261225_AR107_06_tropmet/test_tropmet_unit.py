@@ -576,7 +576,10 @@ def verify_4_of_4_exact_references(n_explicit: int = 60, n_exact: int = 200) -> 
     print(f"=== 3. Exact 4/4 Reference Verification (explicit n={n_explicit}, cutting-plane exact n={n_exact}) ===")
     results = {}
 
-    for label, n_cur, use_explicit in [("explicit_n" + str(n_explicit), n_explicit, True), ("exact_n" + str(n_exact), n_exact, False)]:
+    suites = [("explicit_n" + str(n_explicit), n_explicit, True)]
+    if n_exact > 0:
+        suites.append(("exact_n" + str(n_exact), n_exact, False))
+    for label, n_cur, use_explicit in suites:
         print(f"--- Suite {label} (n={n_cur}, E={n_cur*(n_cur-1)//2}, 3*C(n,3)={n_cur*(n_cur-1)*(n_cur-2)//2}) ---")
         suite_res = {}
         for kind in ["l2_dense", "l2_missing70", "l1_dense", "cclp"]:
