@@ -1,0 +1,187 @@
+{
+  "experiment": "AR106-04_stage0a_timing_and_p02_coverage",
+  "device": "cuda:0",
+  "strict_fp32": {
+    "matmul": "highest",
+    "x64": false
+  },
+  "total_timesteps": 30000000,
+  "t0_checks": {
+    "grounded_coord_simple": {
+      "layout": "grounded_coord_simple",
+      "agent_0_t0_recipe_obs_diff": 3.0,
+      "agent_1_t0_recipe_obs_diff": 0.0,
+      "asymmetric_info_verified": true,
+      "obs_shape": [
+        5,
+        5,
+        40
+      ],
+      "action_dim": 6,
+      "max_steps": 400
+    },
+    "grounded_coord_ring": {
+      "layout": "grounded_coord_ring",
+      "agent_0_t0_recipe_obs_diff": 3.0,
+      "agent_1_t0_recipe_obs_diff": 0.0,
+      "asymmetric_info_verified": true,
+      "obs_shape": [
+        5,
+        5,
+        40
+      ],
+      "action_dim": 6,
+      "max_steps": 400
+    }
+  },
+  "timing": {
+    "grounded_coord_simple_sec_per_seed": 398.78,
+    "grounded_coord_ring_sec_per_seed": 378.03,
+    "est_3seed_arm_minutes_simple": 19.94,
+    "est_3seed_arm_minutes_ring": 18.9
+  },
+  "sp_seed101_eval": {
+    "grounded_coord_simple": {
+      "sp_mean": 98.81999969482422,
+      "ixp_mean": null,
+      "sp_ixp_gap": null,
+      "sp_button_l_before_delivery": 0.011632270168855536,
+      "ixp_button_l_before_delivery": null,
+      "sp_button_l_per_ep": 0.05999999865889549,
+      "ixp_button_l_per_ep": null,
+      "sp_ep_button_l_rate": 0.056,
+      "ixp_ep_button_l_rate": null,
+      "sp_cheap_talk_mi_bits": 0.37622744337535424,
+      "ixp_cheap_talk_mi_bits": null,
+      "sp_pairs": {
+        "101_x_101": {
+          "mean_return": 98.81999969482422,
+          "std_return": 26.93524932861328,
+          "deliveries_per_ep": 5.329999923706055,
+          "correct_deliveries_per_ep": 5.133999824523926,
+          "button_l_activations_per_ep": 0.05999999865889549,
+          "ep_button_l_rate": 0.056,
+          "button_l_before_delivery_rate": 0.011632270168855536,
+          "cheap_talk_mi_bits": 0.37622744337535424,
+          "num_episodes": 500
+        }
+      },
+      "ixp_pairs": {}
+    },
+    "grounded_coord_ring": {
+      "sp_mean": 114.5199966430664,
+      "ixp_mean": null,
+      "sp_ixp_gap": null,
+      "sp_button_l_before_delivery": 0.00034831069313827936,
+      "ixp_button_l_before_delivery": null,
+      "sp_button_l_per_ep": 0.00800000037997961,
+      "ixp_button_l_per_ep": null,
+      "sp_ep_button_l_rate": 0.008,
+      "ixp_ep_button_l_rate": null,
+      "sp_cheap_talk_mi_bits": 0.14197491482269048,
+      "ixp_cheap_talk_mi_bits": null,
+      "sp_pairs": {
+        "101_x_101": {
+          "mean_return": 114.5199966430664,
+          "std_return": 32.811119079589844,
+          "deliveries_per_ep": 5.742000102996826,
+          "correct_deliveries_per_ep": 5.72599983215332,
+          "button_l_activations_per_ep": 0.00800000037997961,
+          "ep_button_l_rate": 0.008,
+          "button_l_before_delivery_rate": 0.00034831069313827936,
+          "cheap_talk_mi_bits": 0.14197491482269048,
+          "num_episodes": 500
+        }
+      },
+      "ixp_pairs": {}
+    }
+  },
+  "p02_stream_a_coverage": {
+    "grounded_coord_simple": {
+      "layout": "grounded_coord_simple",
+      "SP_pi_pi": {
+        "a0_holding_any_step_frac": 0.4322460889816284,
+        "a0_holding_decoy_step_frac": 0.4322460889816284,
+        "btn_active_ep_frac": 0.04296875,
+        "btn_active_step_frac": 0.001054687425494194,
+        "correct_deliveries_per_ep": 5.13671875,
+        "mean_ep_return": 99.453125,
+        "pot_nonempty_ep_frac": 1.0,
+        "pot_nonempty_step_frac": 0.7640038728713989
+      },
+      "StreamA_pi_U": {
+        "a0_holding_any_step_frac": 0.511767566204071,
+        "a0_holding_decoy_step_frac": 0.511767566204071,
+        "btn_active_ep_frac": 0.125,
+        "btn_active_step_frac": 0.0030957029666751623,
+        "correct_deliveries_per_ep": 0.0,
+        "mean_ep_return": -0.859375,
+        "pot_nonempty_ep_frac": 0.671875,
+        "pot_nonempty_step_frac": 0.35951170325279236
+      },
+      "StreamA_U_pi": {
+        "a0_holding_any_step_frac": 0.4983300566673279,
+        "a0_holding_decoy_step_frac": 0.4983300566673279,
+        "btn_active_ep_frac": 0.87109375,
+        "btn_active_step_frac": 0.04843749850988388,
+        "correct_deliveries_per_ep": 1.62890625,
+        "mean_ep_return": -44.3359375,
+        "pot_nonempty_ep_frac": 1.0,
+        "pot_nonempty_step_frac": 0.7424218654632568
+      },
+      "Uniform_U_U": {
+        "a0_holding_any_step_frac": 0.5091015696525574,
+        "a0_holding_decoy_step_frac": 0.5091015696525574,
+        "btn_active_ep_frac": 0.8515625,
+        "btn_active_step_frac": 0.05030273273587227,
+        "correct_deliveries_per_ep": 0.0,
+        "mean_ep_return": -14.6875,
+        "pot_nonempty_ep_frac": 0.6484375,
+        "pot_nonempty_step_frac": 0.38655272126197815
+      }
+    },
+    "grounded_coord_ring": {
+      "layout": "grounded_coord_ring",
+      "SP_pi_pi": {
+        "a0_holding_any_step_frac": 0.11968749761581421,
+        "a0_holding_decoy_step_frac": 0.027470702305436134,
+        "btn_active_ep_frac": 0.0078125,
+        "btn_active_step_frac": 0.00017578124243300408,
+        "correct_deliveries_per_ep": 5.6484375,
+        "mean_ep_return": 112.8515625,
+        "pot_nonempty_ep_frac": 1.0,
+        "pot_nonempty_step_frac": 0.6924608945846558
+      },
+      "StreamA_pi_U": {
+        "a0_holding_any_step_frac": 0.09850585460662842,
+        "a0_holding_decoy_step_frac": 0.03291992098093033,
+        "btn_active_ep_frac": 0.703125,
+        "btn_active_step_frac": 0.029374999925494194,
+        "correct_deliveries_per_ep": 0.0078125,
+        "mean_ep_return": -8.671875,
+        "pot_nonempty_ep_frac": 0.73828125,
+        "pot_nonempty_step_frac": 0.43974608182907104
+      },
+      "StreamA_U_pi": {
+        "a0_holding_any_step_frac": 0.3922070264816284,
+        "a0_holding_decoy_step_frac": 0.24135741591453552,
+        "btn_active_ep_frac": 0.4453125,
+        "btn_active_step_frac": 0.015058593824505806,
+        "correct_deliveries_per_ep": 0.6171875,
+        "mean_ep_return": -33.80859375,
+        "pot_nonempty_ep_frac": 1.0,
+        "pot_nonempty_step_frac": 0.6742870807647705
+      },
+      "Uniform_U_U": {
+        "a0_holding_any_step_frac": 0.40645506978034973,
+        "a0_holding_decoy_step_frac": 0.25480467081069946,
+        "btn_active_ep_frac": 0.7890625,
+        "btn_active_step_frac": 0.039863280951976776,
+        "correct_deliveries_per_ep": 0.0,
+        "mean_ep_return": -11.796875,
+        "pot_nonempty_ep_frac": 0.71484375,
+        "pot_nonempty_step_frac": 0.43046873807907104
+      }
+    }
+  }
+}

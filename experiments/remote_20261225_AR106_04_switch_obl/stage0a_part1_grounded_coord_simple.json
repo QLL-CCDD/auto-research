@@ -1,0 +1,1079 @@
+{
+  "experiment": "AR106-04_stage0a_part1_grounded_coord_simple",
+  "layout": "grounded_coord_simple",
+  "device": "cuda:0",
+  "strict_fp32": {
+    "matmul": "highest",
+    "x64": false
+  },
+  "probe_seeds": [
+    101,
+    102,
+    103
+  ],
+  "total_timesteps": 30000000,
+  "eval_episodes_per_pair": 500,
+  "t0_check": {
+    "layout": "grounded_coord_simple",
+    "agent_0_t0_recipe_obs_diff": 3.0,
+    "agent_1_t0_recipe_obs_diff": 0.0,
+    "asymmetric_info_verified": true,
+    "obs_shape": [
+      5,
+      5,
+      40
+    ],
+    "action_dim": 6,
+    "max_steps": 400
+  },
+  "arms": {
+    "B0_SP_IPPO": {
+      "wall_seconds_total": 977.57,
+      "train_infos": {
+        "101": {
+          "wall_seconds": 321.21,
+          "final_train_return": 0.0,
+          "num_updates": 457
+        },
+        "102": {
+          "wall_seconds": 298.72,
+          "final_train_return": 51.4658203125,
+          "num_updates": 457
+        },
+        "103": {
+          "wall_seconds": 298.47,
+          "final_train_return": 45.447265625,
+          "num_updates": 457
+        }
+      },
+      "eval_stochastic": {
+        "sp_mean": 91.56333414713542,
+        "ixp_mean": -96.09499847392242,
+        "sp_ixp_gap": 187.65833262105784,
+        "sp_button_l_before_delivery": 0.0017156682200329182,
+        "ixp_button_l_before_delivery": 0.004073111376752387,
+        "sp_button_l_per_ep": 0.01000000024214387,
+        "ixp_button_l_per_ep": 0.012333333492279053,
+        "sp_ep_button_l_rate": 0.01,
+        "ixp_ep_button_l_rate": 0.012333333333333333,
+        "sp_cheap_talk_mi_bits": 0.40959933495666795,
+        "ixp_cheap_talk_mi_bits": 0.5067255045264168,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.1592193094465566,
+            "num_episodes": 500
+          },
+          "102_x_102": {
+            "mean_return": 146.77999877929688,
+            "std_return": 23.015899658203125,
+            "deliveries_per_ep": 7.3480000495910645,
+            "correct_deliveries_per_ep": 7.329999923706055,
+            "button_l_activations_per_ep": 0.004000000189989805,
+            "ep_button_l_rate": 0.004,
+            "button_l_before_delivery_rate": 0.0005443658138268917,
+            "cheap_talk_mi_bits": 0.5864593248049321,
+            "num_episodes": 500
+          },
+          "103_x_103": {
+            "mean_return": 127.91000366210938,
+            "std_return": 26.360612869262695,
+            "deliveries_per_ep": 6.51800012588501,
+            "correct_deliveries_per_ep": 6.449999809265137,
+            "button_l_activations_per_ep": 0.026000000536441803,
+            "ep_button_l_rate": 0.026,
+            "button_l_before_delivery_rate": 0.0046026388462718625,
+            "cheap_talk_mi_bits": 0.4831193706185151,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {
+          "101_x_102": {
+            "mean_return": -138.39999389648438,
+            "std_return": 53.44754409790039,
+            "deliveries_per_ep": 8.956000328063965,
+            "correct_deliveries_per_ep": 1.0180000066757202,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.26257237102614606,
+            "num_episodes": 500
+          },
+          "101_x_103": {
+            "mean_return": -139.9199981689453,
+            "std_return": 49.21781921386719,
+            "deliveries_per_ep": 8.895999908447266,
+            "correct_deliveries_per_ep": 0.949999988079071,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.23909600549745325,
+            "num_episodes": 500
+          },
+          "102_x_101": {
+            "mean_return": -0.14000000059604645,
+            "std_return": 0.824863612651825,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.02800000086426735,
+            "ep_button_l_rate": 0.028,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.7093934070925039,
+            "num_episodes": 500
+          },
+          "102_x_103": {
+            "mean_return": -141.4199981689453,
+            "std_return": 40.4460563659668,
+            "deliveries_per_ep": 7.388000011444092,
+            "correct_deliveries_per_ep": 0.1599999964237213,
+            "button_l_activations_per_ep": 0.012000000104308128,
+            "ep_button_l_rate": 0.012,
+            "button_l_before_delivery_rate": 0.008391987005955604,
+            "cheap_talk_mi_bits": 0.48650453238235997,
+            "num_episodes": 500
+          },
+          "103_x_101": {
+            "mean_return": -0.07999999821186066,
+            "std_return": 0.6273754239082336,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.01600000075995922,
+            "ep_button_l_rate": 0.016,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.6872314359029684,
+            "num_episodes": 500
+          },
+          "103_x_102": {
+            "mean_return": -156.61000061035156,
+            "std_return": 27.97423553466797,
+            "deliveries_per_ep": 8.22599983215332,
+            "correct_deliveries_per_ep": 0.20000000298023224,
+            "button_l_activations_per_ep": 0.017999999225139618,
+            "ep_button_l_rate": 0.018,
+            "button_l_before_delivery_rate": 0.016046681254558718,
+            "cheap_talk_mi_bits": 0.6555552752570696,
+            "num_episodes": 500
+          }
+        }
+      }
+    },
+    "Veto1a_HE_IPPO_ent0.05": {
+      "wall_seconds_total": 944.87,
+      "train_infos": {
+        "101": {
+          "wall_seconds": 297.24,
+          "final_train_return": -0.001953125,
+          "num_updates": 457
+        },
+        "102": {
+          "wall_seconds": 297.27,
+          "final_train_return": -0.00048828125,
+          "num_updates": 457
+        },
+        "103": {
+          "wall_seconds": 297.83,
+          "final_train_return": 6.1103515625,
+          "num_updates": 457
+        }
+      },
+      "eval_stochastic": {
+        "sp_mean": 5.599999745686849,
+        "ixp_mean": -0.05333333152035872,
+        "sp_ixp_gap": 5.653333077207208,
+        "sp_button_l_before_delivery": 0.002145922746781116,
+        "ixp_button_l_before_delivery": 0.0,
+        "sp_button_l_per_ep": 0.005333333586653073,
+        "ixp_button_l_per_ep": 0.009333333543812236,
+        "sp_ep_button_l_rate": 0.005333333333333333,
+        "ixp_ep_button_l_rate": 0.009,
+        "sp_cheap_talk_mi_bits": 0.28469431030318243,
+        "ixp_cheap_talk_mi_bits": 0.32225713021312946,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.00038538382676560535,
+            "num_episodes": 500
+          },
+          "102_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.8100744517155952,
+            "num_episodes": 500
+          },
+          "103_x_103": {
+            "mean_return": 16.799999237060547,
+            "std_return": 23.198274612426758,
+            "deliveries_per_ep": 0.9319999814033508,
+            "correct_deliveries_per_ep": 0.8880000114440918,
+            "button_l_activations_per_ep": 0.01600000075995922,
+            "ep_button_l_rate": 0.016,
+            "button_l_before_delivery_rate": 0.006437768240343348,
+            "cheap_talk_mi_bits": 0.04362309536718648,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {
+          "101_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.00017070757584549773,
+            "num_episodes": 500
+          },
+          "101_x_103": {
+            "mean_return": -0.05999999865889549,
+            "std_return": 3.9110612869262695,
+            "deliveries_per_ep": 0.03400000184774399,
+            "correct_deliveries_per_ep": 0.01600000075995922,
+            "button_l_activations_per_ep": 0.004000000189989805,
+            "ep_button_l_rate": 0.004,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0005679713835722742,
+            "num_episodes": 500
+          },
+          "102_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.8004795127786828,
+            "num_episodes": 500
+          },
+          "102_x_103": {
+            "mean_return": 0.0,
+            "std_return": 1.2649110555648804,
+            "deliveries_per_ep": 0.004000000189989805,
+            "correct_deliveries_per_ep": 0.0020000000949949026,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.795928269407586,
+            "num_episodes": 500
+          },
+          "103_x_101": {
+            "mean_return": -0.12999999523162842,
+            "std_return": 0.8562124967575073,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.026000000536441803,
+            "ep_button_l_rate": 0.024,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.1723473647130666,
+            "num_episodes": 500
+          },
+          "103_x_102": {
+            "mean_return": -0.12999999523162842,
+            "std_return": 0.7956756949424744,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.026000000536441803,
+            "ep_button_l_rate": 0.026,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.16404895542002385,
+            "num_episodes": 500
+          }
+        }
+      },
+      "eval_greedy": {
+        "sp_mean": 0.01333333303531011,
+        "ixp_mean": 0.0,
+        "sp_ixp_gap": 0.01333333303531011,
+        "sp_button_l_before_delivery": 0.0,
+        "ixp_button_l_before_delivery": 0.0,
+        "sp_button_l_per_ep": 0.0,
+        "ixp_button_l_per_ep": 0.0,
+        "sp_ep_button_l_rate": 0.0,
+        "ixp_ep_button_l_rate": 0.0,
+        "sp_cheap_talk_mi_bits": 0.45599071800725616,
+        "ixp_cheap_talk_mi_bits": 0.4606298982608957,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.00024082228925663895,
+            "num_episodes": 500
+          },
+          "102_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.49649019405642414,
+            "num_episodes": 500
+          },
+          "103_x_103": {
+            "mean_return": 0.03999999910593033,
+            "std_return": 0.8935321569442749,
+            "deliveries_per_ep": 0.006000000052154064,
+            "correct_deliveries_per_ep": 0.004000000189989805,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.8712411376760877,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {
+          "101_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0002167782971612183,
+            "num_episodes": 500
+          },
+          "101_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.008354960733742995,
+            "num_episodes": 500
+          },
+          "102_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.4953763436332259,
+            "num_episodes": 500
+          },
+          "102_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.46616216373576796,
+            "num_episodes": 500
+          },
+          "103_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.8841460445118582,
+            "num_episodes": 500
+          },
+          "103_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.9095230986536176,
+            "num_episodes": 500
+          }
+        }
+      }
+    },
+    "Veto1a_HE_IPPO_ent0.15": {
+      "wall_seconds_total": 947.28,
+      "train_infos": {
+        "101": {
+          "wall_seconds": 297.55,
+          "final_train_return": 0.0,
+          "num_updates": 457
+        },
+        "102": {
+          "wall_seconds": 298.11,
+          "final_train_return": -0.0009765625,
+          "num_updates": 457
+        },
+        "103": {
+          "wall_seconds": 297.55,
+          "final_train_return": 0.0,
+          "num_updates": 457
+        }
+      },
+      "eval_stochastic": {
+        "sp_mean": -0.0033333332588275275,
+        "ixp_mean": -0.0033333332588275275,
+        "sp_ixp_gap": 0.0,
+        "sp_button_l_before_delivery": 0.0,
+        "ixp_button_l_before_delivery": 0.0,
+        "sp_button_l_per_ep": 0.0006666666983316342,
+        "ixp_button_l_per_ep": 0.0006666666983316342,
+        "sp_ep_button_l_rate": 0.0006666666666666666,
+        "ixp_ep_button_l_rate": 0.0006666666666666666,
+        "sp_cheap_talk_mi_bits": 0.106445093498457,
+        "ixp_cheap_talk_mi_bits": 0.1144046238547768,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0006225868697527866,
+            "num_episodes": 500
+          },
+          "102_x_102": {
+            "mean_return": -0.009999999776482582,
+            "std_return": 0.22338300943374634,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0020000000949949026,
+            "ep_button_l_rate": 0.002,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.2722599799636402,
+            "num_episodes": 500
+          },
+          "103_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.046452713661978,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {
+          "101_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0010054231928036447,
+            "num_episodes": 500
+          },
+          "101_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0012251127003653005,
+            "num_episodes": 500
+          },
+          "102_x_101": {
+            "mean_return": -0.009999999776482582,
+            "std_return": 0.22338303923606873,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0020000000949949026,
+            "ep_button_l_rate": 0.002,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.27957323783513555,
+            "num_episodes": 500
+          },
+          "102_x_103": {
+            "mean_return": -0.009999999776482582,
+            "std_return": 0.22338303923606873,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0020000000949949026,
+            "ep_button_l_rate": 0.002,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.3103311836598497,
+            "num_episodes": 500
+          },
+          "103_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.045090776224934376,
+            "num_episodes": 500
+          },
+          "103_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.04920200951557216,
+            "num_episodes": 500
+          }
+        }
+      },
+      "eval_greedy": {
+        "sp_mean": 0.0,
+        "ixp_mean": 0.0,
+        "sp_ixp_gap": 0.0,
+        "sp_button_l_before_delivery": 0.0,
+        "ixp_button_l_before_delivery": 0.0,
+        "sp_button_l_per_ep": 0.0,
+        "ixp_button_l_per_ep": 0.0,
+        "sp_ep_button_l_rate": 0.0,
+        "ixp_ep_button_l_rate": 0.0,
+        "sp_cheap_talk_mi_bits": 0.27343403527149107,
+        "ixp_cheap_talk_mi_bits": 0.26648505356730173,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.00010558620038148296,
+            "num_episodes": 500
+          },
+          "102_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.3695657514292006,
+            "num_episodes": 500
+          },
+          "103_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.4506307681848911,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {
+          "101_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 8.502609214144226e-05,
+            "num_episodes": 500
+          },
+          "101_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0009710766352103359,
+            "num_episodes": 500
+          },
+          "102_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.3849624875117137,
+            "num_episodes": 500
+          },
+          "102_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.37230349902822707,
+            "num_episodes": 500
+          },
+          "103_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.39391760976687656,
+            "num_episodes": 500
+          },
+          "103_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.446670622369641,
+            "num_episodes": 500
+          }
+        }
+      }
+    },
+    "Veto1c_OP": {
+      "wall_seconds_total": 947.99,
+      "train_infos": {
+        "101": {
+          "wall_seconds": 298.31,
+          "final_train_return": 0.0,
+          "num_updates": 457
+        },
+        "102": {
+          "wall_seconds": 298.4,
+          "final_train_return": -0.0107421875,
+          "num_updates": 457
+        },
+        "103": {
+          "wall_seconds": 298.21,
+          "final_train_return": 0.0,
+          "num_updates": 457
+        }
+      },
+      "eval_stochastic": {
+        "sp_mean": 0.0,
+        "ixp_mean": 0.0,
+        "sp_ixp_gap": 0.0,
+        "sp_button_l_before_delivery": 0.0,
+        "ixp_button_l_before_delivery": 0.0,
+        "sp_button_l_per_ep": 0.0,
+        "ixp_button_l_per_ep": 0.0,
+        "sp_ep_button_l_rate": 0.0,
+        "ixp_ep_button_l_rate": 0.0,
+        "sp_cheap_talk_mi_bits": 0.3744512894983989,
+        "ixp_cheap_talk_mi_bits": 0.37443941311939527,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0004624926335247778,
+            "num_episodes": 500
+          },
+          "102_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.17468251502798782,
+            "num_episodes": 500
+          },
+          "103_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.948208860833684,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {
+          "101_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.00033514265942419436,
+            "num_episodes": 500
+          },
+          "101_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.004214061374837679,
+            "num_episodes": 500
+          },
+          "102_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.16187051591116544,
+            "num_episodes": 500
+          },
+          "102_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.18254537627212436,
+            "num_episodes": 500
+          },
+          "103_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.9494281552683633,
+            "num_episodes": 500
+          },
+          "103_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.9482432272304565,
+            "num_episodes": 500
+          }
+        }
+      }
+    },
+    "Veto1i_TremblingHand_p0.15": {
+      "wall_seconds_total": 949.37,
+      "train_infos": {
+        "101": {
+          "wall_seconds": 298.85,
+          "final_train_return": 6.58984375,
+          "num_updates": 457
+        },
+        "102": {
+          "wall_seconds": 298.6,
+          "final_train_return": 6.8232421875,
+          "num_updates": 457
+        },
+        "103": {
+          "wall_seconds": 298.75,
+          "final_train_return": 7.02099609375,
+          "num_updates": 457
+        }
+      },
+      "eval_stochastic": {
+        "sp_mean": 19.693333943684895,
+        "ixp_mean": 6.051666554063559,
+        "sp_ixp_gap": 13.641667389621336,
+        "sp_button_l_before_delivery": 0.0006207324643078833,
+        "ixp_button_l_before_delivery": 0.0003223726627981947,
+        "sp_button_l_per_ep": 0.0026666667157163224,
+        "ixp_button_l_per_ep": 0.0016666667458290856,
+        "sp_ep_button_l_rate": 0.0026666666666666666,
+        "ixp_ep_button_l_rate": 0.0016666666666666668,
+        "sp_cheap_talk_mi_bits": 0.37614340385384243,
+        "ixp_cheap_talk_mi_bits": 0.6550581457715797,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 19.59000015258789,
+            "std_return": 26.50060272216797,
+            "deliveries_per_ep": 0.9800000190734863,
+            "correct_deliveries_per_ep": 0.9800000190734863,
+            "button_l_activations_per_ep": 0.0020000000949949026,
+            "ep_button_l_rate": 0.002,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.4390458967697504,
+            "num_episodes": 500
+          },
+          "102_x_102": {
+            "mean_return": 18.040000915527344,
+            "std_return": 26.445384979248047,
+            "deliveries_per_ep": 0.906000018119812,
+            "correct_deliveries_per_ep": 0.9039999842643738,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.224737261440277,
+            "num_episodes": 500
+          },
+          "103_x_103": {
+            "mean_return": 21.450000762939453,
+            "std_return": 30.32569122314453,
+            "deliveries_per_ep": 1.0740000009536743,
+            "correct_deliveries_per_ep": 1.0740000009536743,
+            "button_l_activations_per_ep": 0.006000000052154064,
+            "ep_button_l_rate": 0.006,
+            "button_l_before_delivery_rate": 0.00186219739292365,
+            "cheap_talk_mi_bits": 0.46464705335149975,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {
+          "101_x_102": {
+            "mean_return": -0.03999999910593033,
+            "std_return": 0.8935322761535645,
+            "deliveries_per_ep": 0.0020000000949949026,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.9726424965024174,
+            "num_episodes": 500
+          },
+          "101_x_103": {
+            "mean_return": 19.639999389648438,
+            "std_return": 26.485286712646484,
+            "deliveries_per_ep": 0.9819999933242798,
+            "correct_deliveries_per_ep": 0.9819999933242798,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.43886173788323346,
+            "num_episodes": 500
+          },
+          "102_x_101": {
+            "mean_return": -1.3200000524520874,
+            "std_return": 5.7146830558776855,
+            "deliveries_per_ep": 0.0820000022649765,
+            "correct_deliveries_per_ep": 0.00800000037997961,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.5989551906680004,
+            "num_episodes": 500
+          },
+          "102_x_103": {
+            "mean_return": -2.4000000953674316,
+            "std_return": 8.039900779724121,
+            "deliveries_per_ep": 0.12800000607967377,
+            "correct_deliveries_per_ep": 0.004000000189989805,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.5284358799230651,
+            "num_episodes": 500
+          },
+          "103_x_101": {
+            "mean_return": 20.670000076293945,
+            "std_return": 26.810466766357422,
+            "deliveries_per_ep": 1.034000039100647,
+            "correct_deliveries_per_ep": 1.034000039100647,
+            "button_l_activations_per_ep": 0.0020000000949949026,
+            "ep_button_l_rate": 0.002,
+            "button_l_before_delivery_rate": 0.0019342359767891683,
+            "cheap_talk_mi_bits": 0.44502208168741536,
+            "num_episodes": 500
+          },
+          "103_x_102": {
+            "mean_return": -0.23999999463558197,
+            "std_return": 2.3963303565979004,
+            "deliveries_per_ep": 0.009999999776482582,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.00800000037997961,
+            "ep_button_l_rate": 0.008,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.9464314879653467,
+            "num_episodes": 500
+          }
+        }
+      }
+    },
+    "Veto1j_SimpleOBL": {
+      "wall_seconds_total": 2295.71,
+      "train_infos": {
+        "101": {
+          "wall_seconds": 791.68,
+          "final_train_return_est": 0.0,
+          "num_updates": 457
+        },
+        "102": {
+          "wall_seconds": 718.12,
+          "final_train_return_est": 0.0,
+          "num_updates": 457
+        },
+        "103": {
+          "wall_seconds": 725.61,
+          "final_train_return_est": 0.0,
+          "num_updates": 457
+        }
+      },
+      "eval_stochastic": {
+        "sp_mean": 0.0,
+        "ixp_mean": 0.0,
+        "sp_ixp_gap": 0.0,
+        "sp_button_l_before_delivery": 0.0,
+        "ixp_button_l_before_delivery": 0.0,
+        "sp_button_l_per_ep": 0.0,
+        "ixp_button_l_per_ep": 0.0,
+        "sp_ep_button_l_rate": 0.0,
+        "ixp_ep_button_l_rate": 0.0,
+        "sp_cheap_talk_mi_bits": 0.0018648510492193682,
+        "ixp_cheap_talk_mi_bits": 0.0019094325383527799,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 5.2417637868071334e-05,
+            "num_episodes": 500
+          },
+          "102_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0020513371090235787,
+            "num_episodes": 500
+          },
+          "103_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0034907984007664546,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {
+          "101_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 9.02916601198357e-06,
+            "num_episodes": 500
+          },
+          "101_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0019708953035785077,
+            "num_episodes": 500
+          },
+          "102_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.004374792088026064,
+            "num_episodes": 500
+          },
+          "102_x_103": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0033963990494312,
+            "num_episodes": 500
+          },
+          "103_x_101": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0015477260513757033,
+            "num_episodes": 500
+          },
+          "103_x_102": {
+            "mean_return": 0.0,
+            "std_return": 0.0,
+            "deliveries_per_ep": 0.0,
+            "correct_deliveries_per_ep": 0.0,
+            "button_l_activations_per_ep": 0.0,
+            "ep_button_l_rate": 0.0,
+            "button_l_before_delivery_rate": 0.0,
+            "cheap_talk_mi_bits": 0.0001577535716932206,
+            "num_episodes": 500
+          }
+        }
+      }
+    }
+  }
+}
