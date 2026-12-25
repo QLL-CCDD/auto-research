@@ -219,6 +219,21 @@ class TestReconcileHarvestActualCost(unittest.TestCase):
             self.assertIsNone(jid)
             self.assertIsNone(dur)
 
+    def test_accepts_unresolved_physics_cost_stop_and_stage_fallback(self):
+        for payload in (
+            {"status": "unresolved_physics", "request": self.rk, "wall_seconds": 36.0, "cpu_seconds": 4.0},
+            {"status": "cost_stop", "request": self.rk, "wall_seconds": 36.0, "cpu_seconds": 4.0},
+            {"stage": "infrastructure", "request": self.rk, "wall_seconds": 36.0, "cpu_seconds": 4.0},
+        ):
+            self._seed_state(harvest_obj=payload)
+            with mock.patch.object(self.host, "QUEUE_DIR", self.qdir), \
+                 mock.patch.object(self.host, "_read_g1_remote_duration", return_value=("job_ok", 36.0)):
+                res = self.host.reconcile_harvest_actual_cost(self.rk, self.repo, apply=True)
+                self.assertTrue(res["applied"])
+                self.assertAlmostEqual(res["proof"]["actual_gpuh"], 0.01, places=6)
+                bridge = gb.Bridge(self.repo, host=self.host, state_path=self.qdir / self.host.STATE)
+                bridge.ensure_gpu_available("NV504-10", self.rk, allow_verified_reconciled_harvest=True)
+
 
 from test_general_local import LocalFlowTests  # noqa: E402
 
@@ -310,6 +325,155 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
         after_bstate = self.host._state()["by_request_key"][exec_id]
         self.assertAlmostEqual(after_bstate["actual_gpuh"], 0.005827, places=6)
         self.assertNotIn("zero_side_effect_archived", after_bstate)
+
+    def test_e2e_in_place_harvest_reconcile_and_ops_recover_preserves_completed_batch(self):
+        import os
+
+        self.setup_local(windows_write_stagger_s=0)
+        orig_plan_answer = self.plan_answer
+
+        def three_item_plan(packet):
+            ans = orig_plan_answer(packet)
+            base_task = dict(ans["plan"]["tasks"][0])
+            base_exec = dict(ans["execution"]["reconcile"])
+            t1 = dict(base_task, id="a01")
+            t2 = dict(base_task, id="a02")
+            t3 = dict(base_task, id="a03")
+            ans["plan"]["tasks"] = [t1, t2, t3]
+            ans["execution"] = {
+                "a01": dict(base_exec),
+                "a02": dict(base_exec),
+                "a03": dict(base_exec),
+            }
+            return ans
+
+        with mock.patch.object(self, "plan_answer", side_effect=three_item_plan):
+            self.handoff()
+            self.host.tick(spawn=self.spawn)
+            self.model()  # plan -> signs 3-item batch & starts a01
+
+        # Complete a01 cleanly -> advance auto-dispatches a02
+        self.model(outcome="completed")
+        self.host.tick(spawn=self.spawn)
+        st_mid = self.ctrl.status(self.topic)
+        self.assertEqual(st_mid["batch"]["items"]["a01"]["status"], "reported")
+        self.assertEqual(st_mid["batch"]["items"]["a01"]["outcome"], "completed")
+        self.assertEqual(st_mid["batch"]["items"]["a02"]["status"], "requested")
+        self.assertEqual(st_mid["batch"]["items"]["a03"]["status"], "ready")
+
+        # Claim a02 and crash worker -> reconcile_needed -> codex_result.json (review_kind=engineering)
+        exec2_mid = self.spawned[-1]
+        bstate = self.host._state()
+        job2 = bstate["jobs"][exec2_mid]
+        exec2_id = job2["contract"]["id"]
+        self.ctrl.start(self.topic, exec2_id, job2["attempt_id"])
+        job2.update(started=self.host._now() - 90, worker_pid=404, worker_stamp=123)
+        self.save(self.state_path, bstate)
+        with mock.patch.object(self.host, "_process_stamp", return_value=124):
+            self.host.tick(spawn=self.spawn)
+
+        term = self.terminal()
+        self.assertEqual(term["outcome"], "review")
+        self.assertEqual(term["review_kind"], "engineering")
+        self.assertIn(exec2_id, term["reason"])
+
+        # Prepare remote harvest for a02 with real 0.493271 GPUh (exceeds 0.15 single-batch pure-eng cap)
+        harvest_p = self.directory / "experiments" / "nv77" / "a02" / "measurement.json"
+        harvest_p.parent.mkdir(parents=True, exist_ok=True)
+        raw = json.dumps({
+            "status": "infrastructure",
+            "request": exec2_id,
+            "wall_seconds": 1775.777,
+            "cpu_seconds": 12.5,
+        }).encode("utf-8")
+        harvest_p.write_bytes(raw)
+        sha = hashlib.sha256(raw).hexdigest()
+        qdir = self.state_path.parent
+        (qdir / "gpu_tasks.json").write_text(json.dumps({
+            "version": 1,
+            "next": 2,
+            "tasks": [{
+                "id": "T0214",
+                "topic": self.topic,
+                "argv_task": exec2_id,
+                "status": "done",
+                "node": "l40s-1",
+                "reconcile_needed": False,
+                "attempts": 1,
+                "result_sha256": sha,
+                "argv": ["--local-json", str(harvest_p.relative_to(self.directory))],
+                "attempt_records": [{"attempt": 1, "wall_s": 1775.777, "rc": 0}],
+                "note": exec2_id,
+            }],
+        }), encoding="utf-8")
+
+        mon_cid = "mon-cid-nv501"
+        (self.queue / "repo_manager_id.txt").write_text(mon_cid, encoding="utf-8")
+        mon_env = {"AUTO_RESEARCH_MODE": "explore", "ANTIGRAVITY_CONVERSATION_ID": mon_cid}
+
+        # Guard 1: before reconcile-harvest --apply, both reconcile(--harvest-reconciled) and ops_recover reject
+        with self.assertRaises(ValueError):
+            self.ctrl.reconcile(self.topic, exec2_id, harvest_reconciled=True)
+        with mock.patch.dict(os.environ, mon_env):
+            with self.assertRaises(ValueError):
+                self.ctrl.ops_recover(self.topic, self.due, "too early")
+
+        # Run host reconcile-harvest --apply (books 0.493271 GPUh proof in bridge state)
+        settled = self.host.reconcile_harvest_actual_cost(exec2_id, self.directory, apply=True)
+        self.assertTrue(settled["applied"])
+        expected_gpuh = settled["proof"]["actual_gpuh"]
+        self.assertAlmostEqual(expected_gpuh, 0.493271, places=5)
+
+        # Guard 2: ops_recover still refuses to archive completed batch until a02 is settled in-place
+        with mock.patch.dict(os.environ, mon_env):
+            with self.assertRaisesRegex(ValueError, "settle the interrupted item in-place first"):
+                self.ctrl.ops_recover(self.topic, self.due, "before in-place reconcile")
+
+        # Step 1: G reconcile --harvest-reconciled settles a02 in-place, preserving a01 and a03
+        prev_spent = dict(self.ctrl.status(self.topic)["spent"])
+        rec_res = self.ctrl.reconcile(self.topic, exec2_id, harvest_reconciled=True)
+        self.assertAlmostEqual(rec_res["harvest_reconcile"]["actual_gpuh"], expected_gpuh, places=6)
+        st_settled = self.ctrl.status(self.topic)
+        self.assertEqual(st_settled["batch"]["items"]["a01"]["status"], "reported")
+        self.assertEqual(st_settled["batch"]["items"]["a01"]["outcome"], "completed")
+        self.assertEqual(st_settled["batch"]["items"]["a02"]["status"], "not_run")
+        self.assertTrue(st_settled["batch"]["items"]["a02"]["harvest_reconciled"])
+        self.assertEqual(st_settled["batch"]["items"]["a03"]["status"], "ready")
+        self.assertAlmostEqual(
+            st_settled["spent"]["gpu_hours"], round(prev_spent["gpu_hours"] + expected_gpuh, 6), places=6
+        )
+        self.assertAlmostEqual(
+            st_settled["spent"]["cpu_seconds"], round(prev_spent["cpu_seconds"] + 12.5, 6), places=5
+        )
+
+        # Guard 3: double reconcile strictly rejected (no double billing)
+        with self.assertRaises(ValueError):
+            self.ctrl.reconcile(self.topic, exec2_id, harvest_reconciled=True)
+
+        # Step 2: monitor ops-recover preserves batch in-place (mode='in_place_batch') and clears codex_result.json
+        with mock.patch.dict(os.environ, mon_env):
+            ops_res = self.ctrl.ops_recover(self.topic, self.due, "NV501-11 in-place recovery after a02 harvest")
+        self.assertTrue(ops_res["ops_recovery"])
+        self.assertEqual(ops_res["mode"], "in_place_batch")
+        self.assertIsNone(ops_res["request"])
+        self.assertFalse((self.local.path(self.topic) / "codex_result.json").exists())
+
+        # Step 3: next host tick seamlessly dispatches a03 (never re-runs a01!)
+        before_n = len(self.spawned)
+        self.host.tick(spawn=self.spawn)
+        self.assertEqual(len(self.spawned), before_n + 1)
+        st_resumed = self.ctrl.status(self.topic)
+        self.assertEqual(st_resumed["batch"]["items"]["a01"]["status"], "reported")
+        self.assertEqual(st_resumed["batch"]["items"]["a02"]["status"], "not_run")
+        self.assertEqual(st_resumed["batch"]["items"]["a03"]["status"], "requested")
+
+        # Complete a03 -> prepares acceptance with a01 + a03 artifacts & a02 harvest cost intact
+        self.model(outcome="completed")
+        st_acc = self.ctrl.status(self.topic)
+        self.assertIsNotNone(st_acc["pending_acceptance"])
+        self.assertAlmostEqual(
+            st_acc["spent"]["gpu_hours"], round(prev_spent["gpu_hours"] + expected_gpuh, 6), places=6
+        )
 
 
 if __name__ == "__main__":

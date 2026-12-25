@@ -1327,7 +1327,9 @@ def reconcile_zero_cost_archived_requests(
     return _mutate(_apply)
 
 
-HARVEST_INFRA_STATUSES = {"infrastructure", "not_run", "failed", "stop_frozen"}
+HARVEST_INFRA_STATUSES = {
+    "infrastructure", "not_run", "failed", "stop_frozen", "unresolved_physics", "cost_stop",
+}
 
 
 def _is_finite_number(val) -> bool:
@@ -1535,7 +1537,7 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
                     raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
             elif hreq is not None or not cg_bound:
                 raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
-            hstat = str(hobj.get("status") or "").strip().lower()
+            hstat = str(hobj.get("status") or hobj.get("stage") or "").strip().lower()
             if hstat not in HARVEST_INFRA_STATUSES:
                 raise ValueError(
                     f"harvest status for {tid} is {hstat!r}; only {sorted(HARVEST_INFRA_STATUSES)} "

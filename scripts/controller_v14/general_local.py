@@ -11,7 +11,7 @@ import re
 import subprocess
 
 from general import RESOURCES, add_costs, effective_budget, exceeds, pointer, timestamp
-from general_bridge import ResourceCostMismatch
+from general_bridge import HARVEST_INFRA_STATUSES, ResourceCostMismatch
 from general_store import atomic, encoded, evidence, immutable, lock, scoped
 from plan_gate import read_object
 from plan_science import description, fields, merge_acceptance_opportunities, text
@@ -339,7 +339,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 return False
             return (
                 rh.get("request") == rk_id
-                and rh.get("harvest_status") in {"infrastructure", "not_run", "failed", "stop_frozen"}
+                and rh.get("harvest_status") in HARVEST_INFRA_STATUSES
                 and bool(rh.get("task_ids"))
             )
 
@@ -661,11 +661,49 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         prior_plan_id = state.get("pending_plan")
         prior_accept_id = state.get("pending_acceptance")
         batch = state.get("batch")
+
+        def _batch_matches_result_snapshot(res_batch, cur_batch):
+            if res_batch == cur_batch:
+                return True
+            if not (isinstance(res_batch, dict) and isinstance(cur_batch, dict)):
+                return False
+            if set(res_batch.keys()) != set(cur_batch.keys()):
+                return False
+            for k in res_batch:
+                if k != "items" and res_batch[k] != cur_batch[k]:
+                    return False
+            res_items = res_batch.get("items")
+            cur_items = cur_batch.get("items")
+            if not (isinstance(res_items, dict) and isinstance(cur_items, dict)):
+                return False
+            if set(res_items.keys()) != set(cur_items.keys()):
+                return False
+            for ik, cur_slot in cur_items.items():
+                res_slot = res_items[ik]
+                if cur_slot == res_slot:
+                    continue
+                if not (isinstance(res_slot, dict) and isinstance(cur_slot, dict)):
+                    return False
+                if res_slot.get("status") != "started" or cur_slot.get("status") != "not_run":
+                    return False
+                if any(cur_slot.get(f) != res_slot.get(f) for f in ("request", "attempt", "contract", "workdir")):
+                    return False
+                rk_id = cur_slot.get("request")
+                s_rec = (state.get("requests") or {}).get(rk_id) if rk_id else None
+                settled_rh = cur_slot.get("harvest_reconciled") is True and bool((s_rec or {}).get("harvest_reconcile"))
+                settled_zse = (
+                    cur_slot.get("zero_side_effect_reconciled") is True
+                    and bool((s_rec or {}).get("interrupted_reconcile"))
+                )
+                if not (settled_rh or settled_zse):
+                    return False
+            return True
+
         if (result_obj.get("topic") != topic
                 or result_obj.get("handoff_sha256") != old_handoff_sha
                 or result_obj.get("pending_plan") != prior_plan_id
                 or result_obj.get("pending_acceptance") != prior_accept_id
-                or result_obj.get("batch") != batch
+                or not _batch_matches_result_snapshot(result_obj.get("batch"), batch)
                 or not text(result_obj.get("finished_at"))):
             raise ValueError("codex_result.json does not match the current closed local handoff and pending state")
 
@@ -694,7 +732,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 return False
             return (
                 rh.get("request") == rk_id
-                and rh.get("harvest_status") in {"infrastructure", "not_run", "failed", "stop_frozen"}
+                and rh.get("harvest_status") in HARVEST_INFRA_STATUSES
                 and bool(rh.get("task_ids"))
             )
 
@@ -728,15 +766,34 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             raise ValueError("ops-recover cannot reopen review_kind='scientific'; route to direction for scientific review")
 
         # Always require concrete, generation-bound evidence of an active reconcile_needed/harvest request.
+        result_reason = str(result_obj.get("reason") or "")
         pending_pairs: list[tuple[str, str | None]] = [(rk, None) for rk in (prior_plan_id, prior_accept_id) if rk]
+        settled_in_place_pairs: list[tuple[str, str | None]] = []
         if batch:
             for slot in (batch.get("items") or {}).values():
                 if slot.get("status") == "started" and not slot.get("request"):
                     raise ValueError("started batch slot missing request id; cannot run ops-recover")
                 if slot.get("request") and slot.get("status") in {"requested", "started"}:
                     pending_pairs.append((slot["request"], slot.get("attempt") if slot.get("status") == "started" else None))
+                elif (slot.get("request") and slot.get("status") == "not_run"
+                      and (slot.get("harvest_reconciled") is True or slot.get("zero_side_effect_reconciled") is True)):
+                    s_rk = slot["request"]
+                    s_rec = state["requests"].get(s_rk) or {}
+                    if (s_rec.get("local_handoff") == old_handoff_sha
+                            and (s_rec.get("harvest_reconcile") or s_rec.get("interrupted_reconcile"))
+                            and s_rk in result_reason):
+                        settled_in_place_pairs.append((s_rk, slot.get("attempt")))
         has_eng_rk = any(_is_bound_eng_rk(rk, expected_attempt=att) for rk, att in pending_pairs)
-        if not has_eng_rk:
+        has_settled_in_place_eng = (
+            review_kind == REVIEW_KIND_ENGINEERING
+            and bool(settled_in_place_pairs)
+            and any(
+                (state["requests"].get(rk) or {}).get("interrupted_reconcile")
+                or _is_bound_eng_rk(rk, expected_attempt=att)
+                for rk, att in settled_in_place_pairs
+            )
+        )
+        if not has_eng_rk and not has_settled_in_place_eng:
             raise ValueError("ops-recover requires an active generation-bound reconcile_needed or harvest-reconciled engineering request")
 
         registration = area / "registration.json"
@@ -760,11 +817,31 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             and (by_rk.get(prior_accept_id) or {}).get("status") == "reconcile_needed"
         )
 
+        # Case B: a batch holding completed scientific item(s) had another slot interrupted & settled in-place via
+        # `G reconcile --harvest-reconciled` (or zero-side-effect interrupted reconcile). Preserve the batch intact,
+        # clear the engineering review result, and resume remaining ready items (or advance directly to acceptance).
+        in_place_batch_recovery = (
+            not accept_only_recovery
+            and prior_plan_id is None
+            and prior_accept_id is None
+            and batch is not None
+            and has_settled_in_place_eng
+            and not any(slot.get("status") in {"requested", "started"} for slot in (batch.get("items") or {}).values())
+            and any(
+                slot.get("status") == "reported" and slot.get("outcome") == "completed"
+                for slot in (batch.get("items") or {}).values()
+            )
+        )
+        preserve_batch = accept_only_recovery or in_place_batch_recovery
+
         zse_verified = bool(zero_side_effect_verified)
         reconciled_harvest_rks: list[str] = []
-        if batch is not None and not accept_only_recovery:
+        if batch is not None and not preserve_batch:
             if any(slot.get("outcome") == "completed" for slot in (batch.get("items") or {}).values()):
-                raise ValueError("ops-recover cannot archive a batch with completed scientific items")
+                raise ValueError(
+                    "ops-recover cannot archive a batch with completed scientific items; "
+                    "settle the interrupted item in-place first (e.g. G reconcile <topic> --request <rk> --harvest-reconciled)"
+                )
             active_execs = [
                 k for k, slot in (batch.get("items") or {}).items()
                 if slot.get("status") in {"requested", "started"}
@@ -821,7 +898,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 )
 
         # Enforce the unified engineering circuit-breaker on ALL batch-archiving ops_recover paths (paid AND 0-GPU).
-        if batch is not None and not accept_only_recovery:
+        if batch is not None and not preserve_batch:
             batch_rh_gpuh = sum(float((by_rk.get(rk) or {}).get("actual_gpuh") or 0.0) for rk in reconciled_harvest_rks)
             if batch_rh_gpuh > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
                 raise ValueError(
@@ -851,7 +928,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         ops_audit_det = {
             "ops_recovery": True,
             "issued_by": "monitor",
-            "mode": "accept_only" if accept_only_recovery else "replan",
+            "mode": "accept_only" if accept_only_recovery else ("in_place_batch" if in_place_batch_recovery else "replan"),
             "reason": str(reason).strip(),
             "result_sha256": result_sha,
             "result_finished_at": result_obj["finished_at"],
@@ -865,7 +942,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             next_state["requests"][prior_accept_id]["reopened_replaced"] = reopen_idx
         next_state["pending_plan"] = None
         next_state["pending_acceptance"] = None
-        if batch is not None and not accept_only_recovery:
+        if batch is not None and not preserve_batch:
             archived_batches = list(next_state.get("reopened_batches") or [])
             batch_rec = {
                 "reopen_index": reopen_idx,
@@ -939,7 +1016,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         archived_zero_rks = []
         required_known_zero_rks = []
         rh_set = set(reconciled_harvest_rks)
-        if batch is not None and not accept_only_recovery and zse_verified:
+        if batch is not None and not preserve_batch and zse_verified:
             for slot in (batch.get("items") or {}).values():
                 rid = slot.get("request")
                 if not rid or rid in rh_set:
@@ -965,6 +1042,16 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         if accept_only_recovery:
             local.prepare_acceptance(area, next_state, due)
             armed_req = next_state["pending_acceptance"]
+        elif in_place_batch_recovery:
+            has_ready = any(
+                slot.get("status") == "ready" for slot in (next_state["batch"].get("items") or {}).values()
+            )
+            cap = effective_budget(next_state, area=area, repository=controller.repository)
+            if not has_ready or exceeds(next_state["spent"], cap):
+                local.prepare_acceptance(area, next_state, due, close_unstarted=True)
+                armed_req = next_state["pending_acceptance"]
+            else:
+                armed_req = None
         else:
             local.prepare_plan(
                 area, next_state, topic, research, due,

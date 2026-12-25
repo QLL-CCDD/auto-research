@@ -17,6 +17,11 @@ EXECUTION_ROUTE = "astra_high_v1"
 MOTHER_PLAN = "astra_mother_v1"
 
 
+HARVEST_INFRA_STATUSES = frozenset({
+    "infrastructure", "not_run", "failed", "stop_frozen", "unresolved_physics", "cost_stop",
+})
+
+
 class ResourceCostMismatch(ValueError):
     """Raised when self-reported execution GPU cost conflicts with gpu_tasks.json."""
     pass
@@ -243,7 +248,7 @@ class Bridge:
         rh = rk_row.get("reconciled_harvest")
         if not isinstance(rh, dict):
             return False
-        if rh.get("request") != request_id or rh.get("harvest_status") not in {"infrastructure", "not_run", "failed", "stop_frozen"}:
+        if rh.get("request") != request_id or rh.get("harvest_status") not in HARVEST_INFRA_STATUSES:
             return False
         tid = str(row.get("id") or "")
         if not tid or tid not in (rh.get("task_ids") or []):

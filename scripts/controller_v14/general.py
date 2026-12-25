@@ -11,7 +11,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 
-from general_bridge import Bridge, EXECUTION_ROUTE, MOTHER_PLAN, request_bytes
+from general_bridge import Bridge, EXECUTION_ROUTE, HARVEST_INFRA_STATUSES, MOTHER_PLAN, request_bytes
 from general_store import (
     CODE_REL, atomic, direction, encoded, evidence, find_repo_root, immutable, ledger_record, lock,
     runtime_root, scoped,
@@ -1166,11 +1166,91 @@ class Controller:
         with self.transaction(topic) as (area, state):
             return self.prepare_acceptance(area, state, due, close_unstarted=close_unstarted)
 
-    def reconcile(self, topic, request_id, record=None):
-        with self.transaction(topic) as (area, state):
+    def reconcile(self, topic, request_id, record=None, *, harvest_reconciled=False):
+        import math
+        with self.transaction(topic, shared=bool(harvest_reconciled)) as (area, state):
             rec = state["requests"].get(request_id)
-            if rec is None or "rejection" in rec or "replacement" in rec or "interrupted_reconcile" in rec:
+            if (rec is None or "rejection" in rec or "replacement" in rec
+                    or "interrupted_reconcile" in rec or "harvest_reconcile" in rec):
                 raise ValueError("unknown or already reconciled original Bridge request")
+            if harvest_reconciled:
+                if record is not None:
+                    raise ValueError("--harvest-reconciled cannot be combined with --record")
+                if rec["role"] != "execution":
+                    raise ValueError("harvest-reconciled settlement applies only to execution requests")
+                batch = state["batch"]
+                slots = [] if batch is None else [x for x in batch["items"].values() if x.get("request") == request_id]
+                if len(slots) != 1 or slots[0]["status"] != "started":
+                    raise ValueError("harvest-reconciled settlement requires a single started execution item")
+                slot = slots[0]
+                bstate = self.bridge.state(required=True)
+                rk = (bstate.get("by_request_key") or {}).get(request_id)
+                mid = rk.get("primary_mail") if isinstance(rk, dict) else None
+                job = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
+                if (not isinstance(rk, dict) or rk.get("status") != "done"
+                        or not isinstance(job, dict) or job.get("status") != "done"
+                        or job.get("pid") is not None):
+                    raise ValueError("Bridge host state is not a completed reconcile-harvest execution")
+                if slot.get("attempt") and job.get("attempt_id") and job.get("attempt_id") != slot.get("attempt"):
+                    raise ValueError("Bridge host harvest attempt_id does not match started execution slot")
+                rh = rk.get("reconciled_harvest")
+                if not isinstance(rh, dict):
+                    raise ValueError("Bridge host record lacks reconciled_harvest proof; run reconcile-harvest --apply first")
+                hstat = rh.get("harvest_status")
+                task_ids = [str(tid) for tid in (rh.get("task_ids") or []) if str(tid)]
+                if rh.get("request") != request_id or hstat not in HARVEST_INFRA_STATUSES or not task_ids:
+                    raise ValueError("reconciled_harvest proof has invalid request, harvest_status, or task_ids")
+                actual = rk.get("actual_gpuh")
+                if not (isinstance(actual, (int, float)) and not isinstance(actual, bool)
+                        and math.isfinite(float(actual)) and float(actual) > 0):
+                    raise ValueError("reconciled_harvest requires positive finite actual_gpuh")
+                cpu_s = rh.get("cpu_seconds", 0.0)
+                if not (isinstance(cpu_s, (int, float)) and not isinstance(cpu_s, bool)
+                        and math.isfinite(float(cpu_s)) and float(cpu_s) >= 0):
+                    raise ValueError("reconciled_harvest requires non-negative finite cpu_seconds")
+                attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot["attempt"]
+                if (attempt_dir / "reply.json").is_file() or (self.repository / rec["request"]).with_name("reply.json").is_file():
+                    raise ValueError("attempt already produced a reply.json; collect or audit its original result")
+                self.bridge.ensure_gpu_available(
+                    topic,
+                    request_id,
+                    required=True,
+                    allow_verified_reconciled_harvest=True,
+                )
+                already_booked = set(state.get("reconciled_harvest_rks") or [])
+                booked_tids = set(state.get("reconciled_harvest_tids") or [])
+                if request_id in already_booked:
+                    raise ValueError(f"reconciled harvest request already booked: {request_id}")
+                overlap = sorted(set(task_ids) & booked_tids)
+                if overlap:
+                    raise ValueError(f"reconciled harvest task_ids already booked by another request: {overlap}")
+                add_gpu = round(float(actual), 6)
+                add_cpu = round(float(cpu_s), 6)
+                spent = state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
+                spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + add_gpu, 6)
+                spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
+                already_booked.add(request_id)
+                booked_tids.update(task_ids)
+                state["reconciled_harvest_rks"] = sorted(already_booked)
+                state["reconciled_harvest_tids"] = sorted(booked_tids)
+                settled_outcome = hstat if hstat in RESULT_OUTCOMES else "infrastructure"
+                slot.update(
+                    status="not_run",
+                    outcome=settled_outcome,
+                    cost={"gpu_hours": add_gpu, "cpu_seconds": add_cpu},
+                    reason=f"Host harvest-reconciled actual-cost settlement ({hstat}, tasks={','.join(task_ids)})",
+                    harvest_reconciled=True,
+                    reconciled_harvest=rh,
+                )
+                rec["harvest_reconcile"] = {
+                    "actual_gpuh": add_gpu,
+                    "cpu_seconds": add_cpu,
+                    "task_ids": task_ids,
+                    "harvest_status": hstat,
+                    "harvest_sha256": rh.get("harvest_sha256"),
+                    "at": timestamp(),
+                }
+                return {"topic": topic, "request": request_id, "harvest_reconcile": rec["harvest_reconcile"]}
             if record is not None:
                 if rec["role"] != "execution":
                     raise ValueError("interrupted zero-side-effect reconcile applies only to execution requests")
@@ -1699,6 +1779,7 @@ def main(argv=None):
             command.add_argument("--request", required=True)
         if name == "reconcile":
             command.add_argument("--record", type=Path, default=None)
+            command.add_argument("--harvest-reconciled", action="store_true")
         if name == "acceptance-request":
             command.add_argument("--close-unstarted", action="store_true")
         if name in ("hold", "rebind", "recover-readonly", "amend-budget"):

@@ -505,9 +505,9 @@ def _build_takeover_prompt(
         wait_cmd = f"python -X utf8 {q_str}\\ar_mail.py wait --to {target} --timeout 14400"
         extra_rules = (
             f"3. **找 Idea 先看真问题与可行性，包装放后面（2026-12-24 钱磊拍板）**：① **全部投稿目标统一为 ICML 2027**（禁降级改挂 RSS/IROS）；② **以核心科学问题为界，严禁按算力/硬件切割 Idea，0-GPU 相比合理使用 GPU 绝无任何偏好**；③ **取消 GPU 卡时硬上限**（轻量训练探针可批 1.5–3.0+ GPUh，只要实验仍能说明现象即可按批继续用卡）；④ 借鉴近期顶会真中稿论文的实验可行性、深挖上游工作谱系并独立解剖实验与上游漏洞（不盲信作者自述 Limitation），概念包装放到出硬证据后的收口成文阶段，实验服务主主张与 2–4 张决定性主图表。\n"
-            f"4. **Antigravity + Codex 清晰分工（`MOTHER-LOOP-1224`）**：你（至少 `gemini-4-neon-high`）专攻选题调研、可行性核查、双路查重、立项、独立外审、授权预算与红灯复评；新题完成后执行一次 `G handoff <题号> --research <原调研包> --due <带时区截止>`（`outcome=review` 修订重开用 `G reopen-handoff`），题交一次后由 Codex 独占实验实施（一题一持久 Astra High 规划母窗 + Astra High 隔离执行端自修 + 独立只读 Astra High 验收 + 授权内续批），批内零发信、禁止双派；**旧在途课题一律按原键静态接续，仅在实际绑定失效且符合原授权时向总管申请 `G rebind`**。\n"
-            f"5. 检查 `{target}` 未读信箱与交接单中的 `G status` / 在途作业，先消费已到结果再按原授权继续推进（绝不重复提交已开工任务）。\n"
-            "6. 仅剩等待事件时挂唯一 0-Token 监听（严禁挂 `schedule`）。"
+            f"4. **Antigravity + Codex 清晰分工与零机械运维铁律（`MOTHER-LOOP-1224` + 2026-12-24 架构精简）**：你（至少 `gemini-4-neon-high`）专攻大方向调研与上游批判、提炼核心 Idea、可行性核查、双路查重、正式立项、独立外审与真正产出科学数据后的科学判断/改向/止损/收口；新题完成后执行一次 `G handoff <题号> --research <原调研包> --due <带时区截止>`，题交一次后由 Codex 独占实验实施（一题一持久 Astra High 规划母窗 + Astra High 隔离执行端自修 + 独立只读 Astra High 验收 + 授权内续批），批内零发信、禁止双派；**严禁承接机械运维、翻查 `general.py`/`gpt_bridge_host.py`/`gpu_tasks.json`/`gpt_bridge_state.json` 源码或充当 `monitor <-> im-jepawm` 运维传话筒**（遇纯工程/控制器卡死仅发 1 封简短报修给 `monitor`/`upgrade` 即刻回归科研或静默待机）；**旧在途课题一律按原键静态接续，由总管批量 `G rebind` 承接，不重复派单**。\n"
+            f"5. 检查 `{target}` 未读信箱与交接单中的在途课题，先消费已到科学结果或继续新题调研（绝不重复提交已开工任务）。\n"
+            f"6. **唯一监听铁律**：凡本线课题均已走 Codex `G handoff`（自有 `lane={target}` 无在队 GPU 任务），待机时**一律只挂唯一 `ar_mail.py wait --to {target} --timeout 14400`，严禁再挂 `gpu_queue.py wait --lane {target}`，严禁双挂、严禁挂 `schedule`**。"
         )
     else:
         role_doc = f"{q_str}\\role_prompts\\00_common.md"
@@ -588,6 +588,50 @@ def _create_conversation(title: str, model: str, prompt: str, tags: list[str], e
         conn.close()
 
 
+def _archive_conversation(cid: str, env: dict[str, str] | None = None) -> bool:
+    """Best-effort archive superseded conversation via local ConversationService."""
+    cid_clean = (cid or "").strip()
+    if not UUID_RE.fullmatch(cid_clean):
+        return False
+    e = env if env is not None else os.environ
+    token = (e.get("ANTIGRAVITY_CSRF_TOKEN") or "").strip()
+    address = (e.get("ANTIGRAVITY_LS_ADDRESS") or "").strip()
+    if not token or not address:
+        return False
+    parsed = re.fullmatch(r"(localhost|\[::1\]|127(?:\.\d{1,3}){3}):([1-9]\d{0,4})", address, re.I)
+    if not parsed or int(parsed[2]) > 65535:
+        return False
+    host = "127.0.0.1" if parsed[1].lower() == "localhost" else parsed[1].strip("[]")
+    try:
+        if not ipaddress.ip_address(host).is_loopback:
+            return False
+    except ValueError:
+        return False
+    raw = json.dumps(
+        {"conversationId": cid_clean, "annotations": {"archived": True}},
+        ensure_ascii=False,
+    ).encode("utf-8")
+    conn = http.client.HTTPConnection(host, int(parsed[2]), timeout=15)
+    try:
+        conn.request(
+            "POST",
+            "/product.v1.ConversationService/UpdateConversation",
+            body=raw,
+            headers={
+                "Content-Type": "application/json",
+                "Connect-Protocol-Version": "1",
+                "x-antigravity-csrf-token": token,
+            },
+        )
+        resp = conn.getresponse()
+        resp.read(65536)
+        return resp.status == 200
+    except Exception:
+        return False
+    finally:
+        conn.close()
+
+
 def _load_rotation_state(qdir: Path) -> dict[str, Any]:
     st = _read_json(qdir / ROTATION_STATE_FILE, None)
     if isinstance(st, dict) and isinstance(st.get("rotations"), dict):
@@ -631,6 +675,13 @@ def rotate_conversation(
             if existing_cid:
                 ok, how = _is_successor_ready(canon, target, existing_cid, q)
                 if ok:
+                    archived_old = False
+                    if from_cid and from_cid.lower() != existing_cid.lower() and not rec.get("from_archived"):
+                        archived_old = _archive_conversation(from_cid, env=env)
+                        if archived_old:
+                            rec["from_archived"] = True
+                    else:
+                        archived_old = bool(rec.get("from_archived"))
                     rec["status"] = "completed"
                     rec["ready_via"] = how
                     rec["completed_at"] = rec.get("completed_at") or _iso_now()
@@ -644,6 +695,7 @@ def rotate_conversation(
                         "from_cid": from_cid,
                         "new_cid": existing_cid,
                         "ready_via": how,
+                        "from_archived": archived_old,
                     }
                 age_s = _now() - float(rec.get("created_ts") or 0.0)
                 if rec.get("status") == "pending" and age_s < float(pol.get("rotation_stall_alert_s", 300)):
@@ -728,6 +780,10 @@ def rotate_conversation(
             rec["ready_via"] = ready_via
             rec["completed_at"] = _iso_now()
             rec["updated_at"] = _iso_now()
+            archived_old = False
+            if from_cid and from_cid.lower() != new_cid.lower():
+                archived_old = _archive_conversation(from_cid, env=env)
+                rec["from_archived"] = archived_old
             st["rotations"][key] = rec
             _atomic_json(q / ROTATION_STATE_FILE, st)
             return {
@@ -739,6 +795,7 @@ def rotate_conversation(
                 "from_cid": from_cid,
                 "new_cid": new_cid,
                 "ready_via": ready_via,
+                "from_archived": archived_old,
                 "elapsed_s": round(_now() - t0, 1),
             }
         rec["updated_at"] = _iso_now()
@@ -756,12 +813,20 @@ def rotate_conversation(
         }
 
 
-def ack_ready(role: str, target: str, from_cid: str, new_cid: str, qdir: Path | None = None) -> dict[str, Any]:
+def ack_ready(
+    role: str,
+    target: str,
+    from_cid: str,
+    new_cid: str,
+    qdir: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """Validate takeover identity inside the rotation lock BEFORE writing ready marker or committing completion."""
     q = Path(qdir) if qdir else DEFAULT_QUEUE_DIR
     canon = canonical_role(role)
     marker = _ready_marker_path(q, new_cid)
     key = f"{target}:{from_cid}"
+    should_archive = bool(from_cid and new_cid and from_cid.lower() != new_cid.lower())
     with _file_lock(q):
         st = _load_rotation_state(q)
         rec = st["rotations"].get(key)
@@ -779,6 +844,7 @@ def ack_ready(role: str, target: str, from_cid: str, new_cid: str, qdir: Path | 
                 f"ROTATE_ACK_MISMATCH: refused unverified ack-ready for role={canon} target={target} "
                 f"from={from_cid[:8]} new={new_cid[:8]}"
             )
+        already_archived = bool(isinstance(rec, dict) and rec.get("from_archived"))
         payload = {
             "role": canon,
             "target": target,
@@ -793,6 +859,17 @@ def ack_ready(role: str, target: str, from_cid: str, new_cid: str, qdir: Path | 
             rec["completed_at"] = _iso_now()
             rec["updated_at"] = _iso_now()
             _atomic_json(q / ROTATION_STATE_FILE, st)
+    if should_archive and not already_archived:
+        archived_old = _archive_conversation(from_cid, env=env)
+        payload["from_archived"] = archived_old
+        if archived_old:
+            with _file_lock(q):
+                st = _load_rotation_state(q)
+                rec = st["rotations"].get(key)
+                if isinstance(rec, dict):
+                    rec["from_archived"] = True
+                    rec["updated_at"] = _iso_now()
+                    _atomic_json(q / ROTATION_STATE_FILE, st)
     return payload
 
 
