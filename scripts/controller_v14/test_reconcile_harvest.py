@@ -1159,6 +1159,284 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
         self.assertEqual(ops_res["mode"], "science_harvest_accept")
         self.assertIsNotNone(ops_res["request"])
 
+    def test_r3_m1_resumed_same_job_polling_window_consistent_across_collect_ensure_and_reconcile(self):
+        from general_bridge import ResourceCostMismatch
+
+        self.setup_local(windows_write_stagger_s=0)
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 1, "tasks": []}), encoding="utf-8"
+        )
+        orig_plan_answer = self.plan_answer
+
+        def paid_one_item_plan(packet):
+            ans = orig_plan_answer(packet)
+            base_exec = dict(ans["execution"]["reconcile"])
+            ans["execution"] = {"reconcile": dict(base_exec, budget={"gpu_hours": 0.25, "cpu_seconds": 80})}
+            return ans
+
+        with mock.patch.object(self, "plan_answer", side_effect=paid_one_item_plan):
+            self.handoff()
+            self.host.tick(spawn=self.spawn)
+            self.model()
+
+        exec_mid = self.spawned[-1]
+        bstate = self.host._state()
+        job = bstate["jobs"][exec_mid]
+        exec_id = job["contract"]["id"]
+        att_id = job["attempt_id"]
+        claimed = self.ctrl.start(self.topic, exec_id, att_id)
+        harvest_p = self.repo / claimed["workdir"] / "t3b_out.json"
+        harvest_p.parent.mkdir(parents=True, exist_ok=True)
+        raw = json.dumps({
+            "status": "completed", "request": exec_id, "attempt": att_id,
+            "wall_seconds": 120.0, "cpu_seconds": 25.0, "results": {"sr": 0.8},
+        }).encode("utf-8")
+        harvest_p.write_bytes(raw)
+        sha = hashlib.sha256(raw).hexdigest()
+
+        # 1) T3b shape: attempt 1 resumed=True polling window (4500s queue wait) + attempt 2 (3600s) + harvest 120s.
+        #    verify_collected_gpu_cost, ensure_gpu_available, and reconcile_harvest MUST all bill ~120s (0.033333 GPUh).
+        t3b_row = {
+            "id": "T3b", "topic": self.topic, "argv_task": exec_id,
+            "codex_general": {"topic": self.topic, "request": exec_id, "attempt": att_id},
+            "status": "done", "node": "l40s-1", "reconcile_needed": False,
+            "actual_gpuh": None, "vram_mib": 4000, "attempts": 2, "result_sha256": sha,
+            "argv": ["--local-json", harvest_p.relative_to(self.repo).as_posix()],
+            "attempt_records": [
+                {"attempt": 1, "wall_s": 4500.0, "rc": 3, "resumed": True},
+                {"attempt": 2, "wall_s": 3600.0, "rc": 0, "resumed": False},
+            ],
+            "history": [{"ev": "dispatch"}, {"ev": "retry", "bound_resume": True}, {"ev": "exit", "rc": 0}],
+            "note": exec_id,
+        }
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 2, "tasks": [t3b_row]}), encoding="utf-8"
+        )
+        bstate["by_request_key"][exec_id].update(status="done", actual_gpuh=0.035)
+        bstate["jobs"][exec_mid].update(status="done", actual_gpuh=0.035, pid=None, worker_pid=None)
+        self.save(self.state_path, bstate)
+        self.assertAlmostEqual(
+            self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.035, budget_gpu_hours=0.25),
+            0.035, places=6,
+        )
+        self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.035)
+
+        # Also test reconcile_harvest --science on the same T3b shape (must bill 120s = 0.033333 GPUh, NOT 4620s!)
+        bstate["by_request_key"][exec_id].update(status="reconcile_needed", actual_gpuh=None)
+        bstate["jobs"][exec_mid].update(status="reconcile_needed", actual_gpuh=None)
+        self.save(self.state_path, bstate)
+        dry = self.host.reconcile_harvest_actual_cost(exec_id, self.repo, apply=False, science=True)
+        self.assertAlmostEqual(dry["proof"]["actual_gpuh"], round(120.0 / 3600.0, 6), places=6)
+
+        # 2) Non-resumed failed prior attempt (rc=1, 720s) + short rerun (30s) -> BOTH verify_collected & ensure_gpu reject 0.01!
+        raw_short = json.dumps({
+            "status": "completed", "request": exec_id, "attempt": att_id,
+            "wall_seconds": 30.0, "cpu_seconds": 10.0, "results": {"sr": 0.8},
+        }).encode("utf-8")
+        harvest_p.write_bytes(raw_short)
+        sha_short = hashlib.sha256(raw_short).hexdigest()
+        t_non_resumed = dict(
+            t3b_row,
+            id="T3nr",
+            result_sha256=sha_short,
+            attempt_records=[
+                {"attempt": 1, "wall_s": 720.0, "rc": 1, "resumed": False},
+                {"attempt": 2, "wall_s": 30.0, "rc": 0, "resumed": False},
+            ],
+            history=[{"ev": "dispatch"}, {"ev": "exit", "rc": 1}, {"ev": "dispatch"}, {"ev": "exit", "rc": 0}],
+        )
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 3, "tasks": [t_non_resumed]}), encoding="utf-8"
+        )
+        bstate["by_request_key"][exec_id].update(status="done", actual_gpuh=0.01)
+        bstate["jobs"][exec_mid].update(status="done", actual_gpuh=0.01)
+        self.save(self.state_path, bstate)
+        with self.assertRaises(ResourceCostMismatch):
+            self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.01, budget_gpu_hours=0.25)
+        with self.assertRaisesRegex(ValueError, "under-reports verified GPU execution minimum"):
+            self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.01)
+        bstate["by_request_key"][exec_id].update(status="reconcile_needed", actual_gpuh=None)
+        bstate["jobs"][exec_mid].update(status="reconcile_needed", actual_gpuh=None)
+        self.save(self.state_path, bstate)
+        dry_nr = self.host.reconcile_harvest_actual_cost(exec_id, self.repo, apply=False, science=True)
+        self.assertAlmostEqual(dry_nr["proof"]["actual_gpuh"], round(750.0 / 3600.0, 6), places=6)
+
+        # 3) Explicit unbound retry (history ev='retry', bound_resume=False) -> ALL THREE conservatively include 4500s!
+        harvest_p.write_bytes(raw)
+        t_unbound = dict(
+            t3b_row,
+            id="T3ub",
+            history=[{"ev": "dispatch"}, {"ev": "retry", "bound_resume": False}, {"ev": "exit", "rc": 0}],
+        )
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 4, "tasks": [t_unbound]}), encoding="utf-8"
+        )
+        bstate["by_request_key"][exec_id].update(status="done", actual_gpuh=0.035)
+        bstate["jobs"][exec_mid].update(status="done", actual_gpuh=0.035)
+        self.save(self.state_path, bstate)
+        with self.assertRaises(ResourceCostMismatch):
+            self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.035, budget_gpu_hours=0.25)
+        with self.assertRaisesRegex(ValueError, "under-reports verified GPU execution minimum"):
+            self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.035)
+        bstate["by_request_key"][exec_id].update(status="reconcile_needed", actual_gpuh=None)
+        bstate["jobs"][exec_mid].update(status="reconcile_needed", actual_gpuh=None)
+        self.save(self.state_path, bstate)
+        dry_ub = self.host.reconcile_harvest_actual_cost(exec_id, self.repo, apply=False, science=True)
+        self.assertAlmostEqual(dry_ub["proof"]["actual_gpuh"], round(4620.0 / 3600.0, 6), places=6)
+
+        # 4) Nit 2: nested config flag {"eval": False} is NOT scientific evidence, while {"gate0_passed": False} IS!
+        self.assertFalse(self.host._has_nonempty_science_payload({"status": "failed", "stage": "imports", "cfg": {"eval": False}}))
+        self.assertTrue(self.host._has_nonempty_science_payload({"status": "failed", "gate0_passed": False}))
+
+        # 5) P1 hardening: malformed history (dict or int) MUST raise explicitly across all three paths (never silently skip 4500s!)
+        for bad_hist in ({"ev": "retry", "bound_resume": False}, 123):
+            t_bad_hist = dict(t3b_row, id="T3bh", history=bad_hist)
+            (self.state_path.parent / "gpu_tasks.json").write_text(
+                json.dumps({"version": 1, "next": 5, "tasks": [t_bad_hist]}), encoding="utf-8"
+            )
+            bstate["by_request_key"][exec_id].update(status="done", actual_gpuh=0.035)
+            bstate["jobs"][exec_mid].update(status="done", actual_gpuh=0.035)
+            self.save(self.state_path, bstate)
+            with self.assertRaises(ResourceCostMismatch):
+                self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.035, budget_gpu_hours=0.25)
+            with self.assertRaisesRegex(ValueError, "malformed history"):
+                self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.035)
+            bstate["by_request_key"][exec_id].update(status="reconcile_needed", actual_gpuh=None)
+            bstate["jobs"][exec_mid].update(status="reconcile_needed", actual_gpuh=None)
+            self.save(self.state_path, bstate)
+            with self.assertRaisesRegex(ValueError, "malformed history"):
+                self.host.reconcile_harvest_actual_cost(exec_id, self.repo, apply=False, science=True)
+
+        # 6) P1 hardening: missing SHA-bound harvest file MUST fail closed on BOTH verify_collected & ensure_gpu!
+        t_miss_sha = dict(t3b_row, id="T3ms", argv=["--local-json", "experiments/nv77/missing_signed.json"])
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 6, "tasks": [t_miss_sha]}), encoding="utf-8"
+        )
+        bstate["by_request_key"][exec_id].update(status="done", actual_gpuh=0.035)
+        bstate["jobs"][exec_mid].update(status="done", actual_gpuh=0.035)
+        self.save(self.state_path, bstate)
+        with self.assertRaises(ResourceCostMismatch):
+            self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.035, budget_gpu_hours=0.25)
+        with self.assertRaisesRegex(ValueError, "missing SHA-bound harvest file"):
+            self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.035)
+
+        # 7) P1 hardening: remote duration parity (colab-g1/boden-4090d remote_dur=1800s > harvest 120s -> rejected on collect & ensure!)
+        t_g1 = dict(t3b_row, id="T3g1", node="colab-g1")
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 7, "tasks": [t_g1]}), encoding="utf-8"
+        )
+        with mock.patch.object(self.host, "_read_g1_remote_duration", return_value=("job_g1", 1800.0)):
+            with self.assertRaises(ResourceCostMismatch):
+                self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.035, budget_gpu_hours=0.25)
+            with self.assertRaisesRegex(ValueError, "under-reports verified GPU execution minimum"):
+                self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.035)
+            # Even if actual_gpuh=0.035 was pre-filled on the row, SHA-bound remote duration 1800s MUST still reject!
+            t_g1_settled = dict(t_g1, actual_gpuh=0.035)
+            (self.state_path.parent / "gpu_tasks.json").write_text(
+                json.dumps({"version": 1, "next": 8, "tasks": [t_g1_settled]}), encoding="utf-8"
+            )
+            with self.assertRaises(ResourceCostMismatch):
+                self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.035, budget_gpu_hours=0.25)
+            with self.assertRaisesRegex(ValueError, "exceeds accounted slot cost"):
+                self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.035)
+
+        # 8) P1-2: unreadable SHA-bound harvest JSON MUST fail closed on BOTH collect & ensure!
+        bad_raw = b"{not-json"
+        bad_sha = hashlib.sha256(bad_raw).hexdigest()
+        harvest_p.write_bytes(bad_raw)
+        t_bad_json = dict(t3b_row, id="T3bj", result_sha256=bad_sha)
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 9, "tasks": [t_bad_json]}), encoding="utf-8"
+        )
+        with self.assertRaises(ResourceCostMismatch):
+            self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.035, budget_gpu_hours=0.25)
+        with self.assertRaisesRegex(ValueError, "unreadable SHA-bound harvest JSON"):
+            self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.035)
+
+    def test_r3_m1_reopen_handoff_archives_reconciled_science_harvest_books_cost_without_zeroing(self):
+        import os
+
+        self.setup_local(windows_write_stagger_s=0)
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 1, "tasks": []}), encoding="utf-8"
+        )
+        orig_plan_answer = self.plan_answer
+
+        def paid_one_item_plan(packet):
+            ans = orig_plan_answer(packet)
+            base_exec = dict(ans["execution"]["reconcile"])
+            ans["execution"] = {"reconcile": dict(base_exec, budget={"gpu_hours": 0.9, "cpu_seconds": 80})}
+            return ans
+
+        with mock.patch.object(self, "plan_answer", side_effect=paid_one_item_plan):
+            self.handoff()
+            self.host.tick(spawn=self.spawn)
+            self.model()
+
+        exec_mid = self.spawned[-1]
+        bstate = self.host._state()
+        job = bstate["jobs"][exec_mid]
+        exec_id = job["contract"]["id"]
+        att_id = job["attempt_id"]
+        claimed = self.ctrl.start(self.topic, exec_id, att_id)
+        job.update(status="reconcile_needed", pid=None, worker_pid=None, note="crashed worker")
+        bstate["by_request_key"][exec_id].update(status="reconcile_needed", note="crashed worker")
+        self.save(self.state_path, bstate)
+
+        harvest_p = self.repo / claimed["workdir"] / "sci_reopen.json"
+        harvest_p.parent.mkdir(parents=True, exist_ok=True)
+        raw = json.dumps({
+            "status": "completed", "request": exec_id, "attempt": att_id,
+            "wall_seconds": 180.0, "cpu_seconds": 42.5, "results": {"sr": 0.72},
+        }).encode("utf-8")
+        harvest_p.write_bytes(raw)
+        sha = hashlib.sha256(raw).hexdigest()
+        (self.state_path.parent / "gpu_tasks.json").write_text(json.dumps({
+            "version": 1, "next": 2, "tasks": [{
+                "id": "T0701", "topic": self.topic, "argv_task": exec_id,
+                "codex_general": {"topic": self.topic, "request": exec_id, "attempt": att_id},
+                "status": "done", "node": "l40s-1", "reconcile_needed": False, "attempts": 1,
+                "result_sha256": sha, "argv": ["--local-json", harvest_p.relative_to(self.repo).as_posix()],
+                "attempt_records": [{"attempt": 1, "wall_s": 180.0, "rc": 0}], "note": exec_id,
+            }],
+        }), encoding="utf-8")
+
+        settled = self.host.reconcile_harvest_actual_cost(exec_id, self.repo, apply=True, science=True)
+        self.assertTrue(settled["applied"])
+        expected_gpu = settled["proof"]["actual_gpuh"]
+        self.assertAlmostEqual(expected_gpu, 0.05, places=6)
+
+        # tick produces codex_result.json (engineering review), then manager explicitly decides to reopen_handoff
+        # (even with zero_side_effect_verified=True on approval, settled science harvest MUST be booked and NEVER zeroed!)
+        self.host.tick(spawn=self.spawn)
+        st_before = self.ctrl.status(self.topic)
+        prev_gpu = float(st_before["spent"]["gpu_hours"])
+        prev_cpu = float(st_before["spent"]["cpu_seconds"])
+        rec = self._manager_recovery_record("sci-reopen-archive", {
+            "status": "APPROVED", "issued_by": "idea-manager", "override_analyze_cap": True,
+            "topic": self.topic, "request": exec_id, "role": "execution",
+            "generation": st_before["generation"], "request_sha256": st_before["requests"][exec_id]["request_sha256"],
+            "direction_session": self.pack["direction_session"], "zero_side_effect_verified": True,
+            "source": "manager override", "unavailable": "protocol pivot",
+        })
+        env_ctx = {
+            "AUTO_RESEARCH_MODE": "explore",
+            "AUTO_RESEARCH_DIRECTION": self.pack["direction"],
+            "AUTO_RESEARCH_DIRECTION_SESSION": self.pack["direction_session"],
+        }
+        with mock.patch.dict(os.environ, env_ctx):
+            reopened = self.ctrl.reopen_handoff(self.topic, self.research, self.due, rec)
+        self.assertEqual(reopened["reopen_index"], 1)
+        st_after = self.ctrl.status(self.topic)
+        self.assertAlmostEqual(st_after["spent"]["gpu_hours"], prev_gpu + expected_gpu, places=6)
+        self.assertAlmostEqual(st_after["spent"]["cpu_seconds"], prev_cpu + 42.5, places=6)
+        self.assertIn(exec_id, st_after["reconciled_harvest_rks"])
+        self.assertIn("T0701", st_after["reconciled_harvest_tids"])
+        # Bridge actual_gpuh MUST remain positive 0.05, NEVER zeroed by zse_verified=True!
+        final_bs = self.host._state()
+        self.assertAlmostEqual(final_bs["by_request_key"][exec_id]["actual_gpuh"], expected_gpu, places=6)
+        self.assertNotIn("zero_side_effect_archived", final_bs["by_request_key"][exec_id])
+
 
 if __name__ == "__main__":
     unittest.main()

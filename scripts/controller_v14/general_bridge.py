@@ -429,14 +429,67 @@ class Bridge:
                         pending = reservation_path(queue, argv)
                         if pending is None or os.path.lexists(pending):
                             raise ValueError(f"terminal GPU queue row {row.get('id')} for {request_id} still has active reservation")
+                    raw_hist = row.get("history")
+                    if raw_hist is not None and not isinstance(raw_hist, list):
+                        raise ValueError(f"terminal GPU queue row {row.get('id')} has malformed history")
                     raw_ag = row.get("actual_gpuh")
+                    exp_sha = str(row.get("result_sha256") or "").lower()
                     if raw_ag is not None:
                         ag_f = _safe_finite_float(raw_ag)
                         if ag_f is None or ag_f < 0.0:
                             raise ValueError(
                                 f"terminal GPU queue row {row.get('id')} for {request_id} lacks finite actual_gpuh"
                             )
-                        matched_accounted_gpuh += ag_f
+                        row_settled_min = ag_f
+                        if exp_sha:
+                            if argv is None or not hasattr(self.host, "_resolve_task_local_json"):
+                                raise ValueError(
+                                    f"terminal GPU queue row {row.get('id')} cannot verify SHA-bound harvest path"
+                                )
+                            try:
+                                lj = self.host._resolve_task_local_json(argv, self.repository)
+                            except (OSError, ValueError):
+                                lj = None
+                            if lj is None or not os.path.lexists(lj):
+                                raise ValueError(
+                                    f"terminal GPU queue row {row.get('id')} missing SHA-bound harvest file"
+                                )
+                            if not lj.is_file() or lj.resolve() != lj or not lj.resolve().is_relative_to(self.repository.resolve()):
+                                raise ValueError(
+                                    f"terminal GPU queue row {row.get('id')} has redirected/invalid harvest path"
+                                )
+                            raw_lj = lj.read_bytes()
+                            if digest(raw_lj) != exp_sha:
+                                raise ValueError(
+                                    f"terminal GPU queue row {row.get('id')} harvest sha256 mismatch"
+                                )
+                            try:
+                                hobj = read_object(raw_lj)
+                            except ValueError as exc:
+                                raise ValueError(
+                                    f"terminal GPU queue row {row.get('id')} unreadable SHA-bound harvest JSON: {exc}"
+                                ) from None
+                            s_wall_s = 0.0
+                            if isinstance(hobj, dict):
+                                rw_h = _safe_finite_float(hobj.get("wall_seconds"))
+                                if rw_h is not None and rw_h > 0.0:
+                                    s_wall_s = rw_h
+                            s_rem_s = 0.0
+                            if (str(row.get("node") or "") in ("colab-g1", "boden-4090d")
+                                    and hasattr(self.host, "_read_g1_remote_duration")):
+                                try:
+                                    _, r_dur = self.host._read_g1_remote_duration(
+                                        self.repository, str(row.get("id") or ""), request_id, exp_sha
+                                    )
+                                    r_dur_f = _safe_finite_float(r_dur)
+                                    if r_dur_f is not None and r_dur_f > 0.0:
+                                        s_rem_s = r_dur_f
+                                except (OSError, ValueError):
+                                    s_rem_s = 0.0
+                            s_ver_s = max(s_wall_s, s_rem_s)
+                            if s_ver_s > 0.0:
+                                row_settled_min = max(row_settled_min, s_ver_s / 3600.0)
+                        matched_accounted_gpuh += row_settled_min
                         continue
                     # Normal gpu_queue.py rc=0 completion leaves actual_gpuh=None on gpu_tasks.json while recording
                     # settled actual_gpuh in gpt_bridge_state.json; cross-check against Bridge + verified wall_seconds.
@@ -451,7 +504,10 @@ class Bridge:
                             lj = self.host._resolve_task_local_json(argv, self.repository)
                         except (OSError, ValueError):
                             lj = None
-                        exp_sha = str(row.get("result_sha256") or "").lower()
+                        if exp_sha and (lj is None or not os.path.lexists(lj)):
+                            raise ValueError(
+                                f"unsettled terminal GPU queue row {row.get('id')} missing SHA-bound harvest file"
+                            )
                         if lj is not None and os.path.lexists(lj):
                             if not lj.is_file() or lj.resolve() != lj or not lj.resolve().is_relative_to(self.repository.resolve()):
                                 raise ValueError(
@@ -465,18 +521,42 @@ class Bridge:
                             if exp_sha:
                                 try:
                                     hobj = read_object(raw_lj)
-                                except ValueError:
-                                    hobj = None
+                                except ValueError as exc:
+                                    raise ValueError(
+                                        f"unsettled terminal GPU queue row {row.get('id')} unreadable SHA-bound harvest JSON: {exc}"
+                                    ) from None
                                 if isinstance(hobj, dict):
                                     rw_h = _safe_finite_float(hobj.get("wall_seconds"))
                                     if rw_h is not None and rw_h > 0.0:
                                         harvest_wall_s = rw_h
+                    elif exp_sha:
+                        raise ValueError(
+                            f"unsettled terminal GPU queue row {row.get('id')} cannot verify SHA-bound harvest path"
+                        )
+                    remote_dur_s = 0.0
+                    if (exp_sha and str(row.get("node") or "") in ("colab-g1", "boden-4090d")
+                            and hasattr(self.host, "_read_g1_remote_duration")):
+                        try:
+                            _, r_dur = self.host._read_g1_remote_duration(
+                                self.repository, str(row.get("id") or ""), request_id, exp_sha
+                            )
+                            r_dur_f = _safe_finite_float(r_dur)
+                            if r_dur_f is not None and r_dur_f > 0.0:
+                                remote_dur_s = r_dur_f
+                        except (OSError, ValueError):
+                            remote_dur_s = 0.0
+                    verified_exec_s = max(harvest_wall_s, remote_dur_s)
+                    has_unbound_retry = any(
+                        (not isinstance(ev, dict)) or (ev.get("ev") == "retry" and ev.get("bound_resume") is False)
+                        for ev in (raw_hist or [])
+                    )
                     recs = row.get("attempt_records") or []
                     if not isinstance(recs, list):
                         raise ValueError(f"terminal GPU queue row {row.get('id')} has malformed attempt_records")
                     raw_att = row.get("attempts")
                     cur_att = raw_att if type(raw_att) is int and raw_att > 0 else None
                     prior_walls = []
+                    non_resumed_prior_walls = []
                     for r in recs:
                         if not isinstance(r, dict):
                             continue
@@ -487,9 +567,15 @@ class Bridge:
                         is_final = cur_att is not None and type(r_att) is int and r_att == cur_att
                         if not is_final:
                             prior_walls.append(rw_f)
-                    # Sum verified final harvest duration and prior-attempt durations (never excluding prior attempts
-                    # when a shorter final harvest exists, and never including final attempt queue wait).
-                    row_min_s = harvest_wall_s + sum(prior_walls)
+                            if not (r.get("resumed") is True and not has_unbound_retry):
+                                non_resumed_prior_walls.append(rw_f)
+                    # When verified final harvest/remote duration exists, skip same-job resumed polling windows
+                    # (which include remote queue wait) while still billing non-resumed prior attempts;
+                    # when no verified duration exists, keep full prior_walls lower bound.
+                    if verified_exec_s > 0.0:
+                        row_min_s = verified_exec_s + sum(non_resumed_prior_walls)
+                    else:
+                        row_min_s = sum(prior_walls)
                     if row_min_s > 0.0:
                         matched_unsettled_min_gpuh += row_min_s / 3600.0
                     continue
@@ -619,8 +705,16 @@ class Bridge:
                 if isinstance(raw_attempts, int) and not isinstance(raw_attempts, bool) and raw_attempts > 0
                 else None
             )
+            raw_hist = row.get("history")
+            if raw_hist is not None and not isinstance(raw_hist, list):
+                raise ResourceCostMismatch(f"GPU queue row {tid} for {request_id} has malformed history")
+            has_unbound_retry = any(
+                (not isinstance(ev, dict)) or (ev.get("ev") == "retry" and ev.get("bound_resume") is False)
+                for ev in (raw_hist or [])
+            )
             positive_rec_walls: list[float] = []
             prior_rec_walls: list[float] = []
+            non_resumed_prior_walls: list[float] = []
             for r in recs:
                 if not isinstance(r, dict):
                     continue
@@ -637,6 +731,8 @@ class Bridge:
                     )
                     if not is_final:
                         prior_rec_walls.append(w)
+                        if not (r.get("resumed") is True and not has_unbound_retry):
+                            non_resumed_prior_walls.append(w)
 
             raw_actual = row.get("actual_gpuh")
             if raw_actual is not None:
@@ -650,36 +746,78 @@ class Bridge:
 
             est_val = float(row["est_gpuh"]) if _fin(row.get("est_gpuh")) else 0.0
             vram_val = float(row["vram_mib"]) if _fin(row.get("vram_mib")) else 0.0
-            if actual_val is not None and actual_val > 0.0:
-                total_min_gpuh += actual_val
-                executed_gpu_ids.append(tid)
-                continue
 
-            # Only accumulate verified GPU execution durations (settled actual_gpuh or harvest wall_seconds);
-            # NEVER add raw attempt_records[].wall_s into total_min_gpuh because it includes remote queue wait.
+            # Only accumulate verified GPU execution durations (settled actual_gpuh or harvest/remote duration)
+            # plus non-resumed prior attempts; skip same-job resumed polling windows (which include queue wait).
             harvest_wall_s = 0.0
+            exp_sha = str(row.get("result_sha256") or "").lower()
             argv = row.get("argv")
             if isinstance(argv, list) and all(isinstance(tok, str) for tok in argv) and hasattr(self.host, "_resolve_task_local_json"):
                 try:
                     lj = self.host._resolve_task_local_json(argv, self.repository)
                 except (OSError, ValueError):
                     lj = None
-                if lj is not None and lj.is_file() and lj.resolve().is_relative_to(self.repository.resolve()):
-                    try:
-                        hobj = read_object(lj.read_bytes())
-                    except (OSError, ValueError):
-                        hobj = None
-                    if isinstance(hobj, dict):
-                        rw_h = hobj.get("wall_seconds")
-                        if _fin(rw_h) and float(rw_h) > 0.0:
-                            harvest_wall_s = float(rw_h)
+                if exp_sha and (lj is None or not os.path.lexists(lj)):
+                    raise ResourceCostMismatch(
+                        f"GPU queue row {tid} for {request_id} missing SHA-bound harvest file"
+                    )
+                if lj is not None and os.path.lexists(lj):
+                    if exp_sha and (not lj.is_file() or lj.resolve() != lj or not lj.resolve().is_relative_to(self.repository.resolve())):
+                        raise ResourceCostMismatch(
+                            f"GPU queue row {tid} for {request_id} has redirected/invalid harvest path"
+                        )
+                    if lj.is_file() and lj.resolve().is_relative_to(self.repository.resolve()):
+                        try:
+                            raw_lj = lj.read_bytes()
+                        except OSError as exc:
+                            if exp_sha:
+                                raise ResourceCostMismatch(
+                                    f"GPU queue row {tid} for {request_id} unreadable SHA-bound harvest file: {exc}"
+                                ) from None
+                            raw_lj = None
+                        if raw_lj is not None:
+                            if exp_sha and digest(raw_lj) != exp_sha:
+                                raise ResourceCostMismatch(
+                                    f"GPU queue row {tid} for {request_id} harvest sha256 mismatch"
+                                )
+                            try:
+                                hobj = read_object(raw_lj)
+                            except ValueError as exc:
+                                if exp_sha:
+                                    raise ResourceCostMismatch(
+                                        f"GPU queue row {tid} for {request_id} unreadable SHA-bound harvest JSON: {exc}"
+                                    ) from None
+                                hobj = None
+                            if isinstance(hobj, dict):
+                                rw_h = hobj.get("wall_seconds")
+                                if _fin(rw_h) and float(rw_h) > 0.0:
+                                    harvest_wall_s = float(rw_h)
+            elif exp_sha:
+                raise ResourceCostMismatch(
+                    f"GPU queue row {tid} for {request_id} cannot verify SHA-bound harvest path"
+                )
+            remote_dur_s = 0.0
+            if (exp_sha and str(row.get("node") or "") in ("colab-g1", "boden-4090d")
+                    and hasattr(self.host, "_read_g1_remote_duration")):
+                try:
+                    _, r_dur = self.host._read_g1_remote_duration(self.repository, tid, request_id, exp_sha)
+                    if _fin(r_dur) and float(r_dur) > 0.0:
+                        remote_dur_s = float(r_dur)
+                except (OSError, ValueError):
+                    remote_dur_s = 0.0
+            verified_exec_s = max(harvest_wall_s, remote_dur_s)
 
-            if harvest_wall_s > 0.0:
-                total_min_gpuh += harvest_wall_s / 3600.0
+            if actual_val is not None and actual_val > 0.0:
+                total_min_gpuh += max(actual_val, verified_exec_s / 3600.0) if verified_exec_s > 0.0 else actual_val
+                executed_gpu_ids.append(tid)
+                continue
+
+            if verified_exec_s > 0.0:
+                total_min_gpuh += (verified_exec_s + sum(non_resumed_prior_walls)) / 3600.0
                 executed_gpu_ids.append(tid)
             elif prior_rec_walls and actual_val != 0.0:
-                # Neither settled actual_gpuh nor harvest wall_seconds exists: use prior attempt durations
-                # as a conservative lower bound (mutually exclusive with harvest_wall_s to avoid double-counting).
+                # Neither settled actual_gpuh nor verified execution duration exists: use prior attempt durations
+                # as a conservative lower bound (mutually exclusive with verified_exec_s to avoid double-counting).
                 total_min_gpuh += sum(prior_rec_walls) / 3600.0
                 executed_gpu_ids.append(tid)
             elif status == "done" and (est_val > 0.0 or vram_val > 0.0 or positive_rec_walls):

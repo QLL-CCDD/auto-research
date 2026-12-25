@@ -1422,6 +1422,9 @@ def _is_empty_skeleton_value(val) -> bool:
     return val is None or val is False or val == "" or val == [] or val == {}
 
 
+HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS = frozenset({"gate0_passed", "duel_passed"})
+
+
 def _has_nonempty_science_payload(obj) -> bool:
     """Iterative full-traversal detector (no index truncation) for non-empty scientific payload keys."""
     stack: list[tuple[object, int]] = [(obj, 0)]
@@ -1431,8 +1434,10 @@ def _has_nonempty_science_payload(obj) -> bool:
             return True
         if isinstance(cur, dict):
             for k, v in cur.items():
-                if str(k).strip().lower() in HARVEST_SCIENCE_PAYLOAD_KEYS and (
-                    isinstance(v, bool) or not _is_empty_skeleton_value(v)
+                kl = str(k).strip().lower()
+                if kl in HARVEST_SCIENCE_PAYLOAD_KEYS and (
+                    (kl in HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS and isinstance(v, bool))
+                    or not _is_empty_skeleton_value(v)
                 ):
                     return True
                 if isinstance(v, (dict, list)):
@@ -1795,9 +1800,16 @@ def _verify_harvest_actual_cost_candidate(
             else None
         )
         candidates_s = [v for v in (wall_s, remote_dur_s) if v is not None and v > 0]
+        raw_hist = t.get("history")
+        if raw_hist is not None and not isinstance(raw_hist, list):
+            raise ValueError(f"queue task {tid} for {rk} has malformed history")
+        has_unbound_retry = any(
+            (not isinstance(ev, dict)) or (ev.get("ev") == "retry" and ev.get("bound_resume") is False)
+            for ev in (raw_hist or [])
+        )
         recs = t.get("attempt_records") or []
         rec_walls: list[float] = []
-        prior_rec_walls: list[float] = []
+        non_resumed_prior_walls: list[float] = []
         for r in recs:
             if not isinstance(r, dict):
                 continue
@@ -1813,15 +1825,14 @@ def _verify_harvest_actual_cost_candidate(
                 and not isinstance(r_att, bool)
                 and r_att == cur_attempt
             )
-            if not is_final_attempt:
-                prior_rec_walls.append(w)
+            if not is_final_attempt and not (r.get("resumed") is True and not has_unbound_retry):
+                non_resumed_prior_walls.append(w)
         # attempt_records[].wall_s includes local queue-wait time (e.g. G1/Colab pending wait), so for the final
-        # execution attempt (attempt == t["attempts"]) we trust verified execution durations (wall_s / remote_dur_s).
-        # Every other positive attempt_record (including records missing `attempt` or tasks missing `attempts`) is
-        # conservatively summed as prior-attempt cost so runner-lost retries without a final attempt_record are never
-        # under-billed. When verified execution durations are absent, fall back to sum(rec_walls).
+        # execution attempt and same-job resumed polling windows (resumed=True without bound_resume=False) we trust
+        # verified execution durations (wall_s / remote_dur_s). Non-resumed prior attempts (and unbound retries) are
+        # conservatively summed so failed prior runs are never under-billed. Without verified durations, fall back to rec_walls.
         if candidates_s:
-            billed_s = max(candidates_s) + sum(prior_rec_walls)
+            billed_s = max(candidates_s) + sum(non_resumed_prior_walls)
         elif rec_walls:
             billed_s = sum(rec_walls)
         else:
