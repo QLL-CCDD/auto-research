@@ -1,0 +1,57 @@
+{
+  "id": "AR104-06",
+  "slug": "parplan_wm",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "ParPlan-WM: Multi-Objective World-Model Planning with Accrued-Return Nonlinear Generalized Policy Improvement",
+  "brief": {
+    "loss": "Multi-objective reinforcement learning (MORL) and preference-conditioned world models rely predominantly on linear reward scalarization (Envelope Q, PD-MORL, CAPQL, GPI-PD, Linear TD-MPC2, MO-Dreamer), which is mathematically incapable of reaching non-convex (concave) Pareto fronts or enforcing single-episode nonlinear utilities (Expected Scalarized Return / ESR: exact Tchebycheff achievement, Nash social welfare, and hard episode budget floors G_2 >= b_2)—even with infinite network capacity. Meanwhile, cross-episode stochastic CCS mixtures fail catastrophically on per-episode ESR/budget satisfaction; myopic per-step nonlinear rewards U(r_t) destroy cyclic gaits and multi-phase manipulation (myopic phase destruction); augmenting state with continuous accrued return [z_t, c_t, t] (RAVI/RAEE, State-Augmented TD-MPC2) wastes samples re-learning preference-invariant physics across R^K x N and prevents zero-shot transfer to unseen utilities; and planning-free accrued-return baselines (MF-ShadowTilt and H=0 NL-GPI) suffer non-differentiable corner chattering or abrupt single-step switching falls without multi-step braking/transition planning.",
+    "prior": "NLU-MCTS/DMCTS (arXiv:2211.13032, JAAMAS 2023); GPI-PD (arXiv:2301.07784, AAMAS 2023); RAVI/RAEE (arXiv:2311.02544, AAMAS 2025); MRS.Q (arXiv:2601.21306, ICML 2026 poster); MO-Dreamer (ALA Workshop @ AAMAS 2023); Timescale Non-Linear Utility in SFs (arXiv:2608.25723, IJCAI 2026 Workshop); ASTCH/PASTA (arXiv:2605.12771, RSS 2026); STCH (arXiv:2402.19078, ICML 2024); CAPQL (OpenReview TjEzIsyEsQ6, ICLR 2023); TD-MPC2 (arXiv:2310.16828, ICLR 2024); PD-MORL (arXiv:2208.07914, ICLR 2023); Envelope Q-Learning (arXiv:1908.08342, NeurIPS 2019); PCN (arXiv:2204.05036, AAMAS 2022); Fair State-Augmented MOQL (arXiv:2606.18111); STOMP (arXiv:2604.13175); Reward-Free MORL (OpenReview IwiwmY3Mzz, ICLR 2026 poster); Constrained Max-Min MORL (OpenReview fNzLTEBdGA, ICML 2026 poster); HDPI (OpenReview Az6TOqyAGM, ICML 2026 poster); HITL MORL (OpenReview svT8c2GPJK, ICML 2026 poster); DDP-WM (OpenReview gEc0iJCYxw, ICML 2026 poster).",
+    "gap": "No prior continuous-control world-model RL framework decouples a preference-invariant, accrued-return-free vector-reward latent world model (TD-MPC2 style) and linear-preference vector critic ensemble from episode-level nonlinear utility optimization via online Accrued-Return Nonlinear Generalized Policy Improvement (NL-GPI) over H-step imagined trajectories with non-rectangular ensemble-level utility pessimism min_m U_w(c + Q^{(m)}) and dimensionless [0,1]^K utopia-nadir normalization—enabling monotonic single-episode ESR improvement, online concave-Pareto exploration, and zero-shot test-time transfer to unseen non-differentiable Tchebycheff, Nash social welfare, and hard budget-floor utilities without c_t state augmentation.",
+    "baseline": "Veto-1 #1 (Planning-Free World-Model-Ablated 2-Line Killer): NL-GPI(H=0) using the exact same vector critic Q_psi^{(m)}(z,a,w_tilde) and realized c_t with ZERO H-step world-model rollout (directly testing whether multi-step latent imagination beats dynamics-free NL-GPI); Veto-1 #2 (State-Augmentation Killer): State-Augmented TD-MPC2 ([z_t, c_t, t]) trained directly on nonlinear utilities (testing sample efficiency & zero-shot unseen-utility transfer); Veto-1 #3 (Impossibility & Myopic Suite): Linear-Scalarized TD-MPC2, Stochastic Cross-Episode CCS Mixture, 1-Line Myopic Per-Step Tchebycheff TD-MPC2, and Gradient MF-ShadowTilt (w_tilde proportional to grad U_w); Veto-1 #4 (External MORL SOTA): GPI-PD (2301.07784), CAPQL (TjEzIsyEsQ6), ASTCH/PASTA (2605.12771, RSS 2026), and MO-Dreamer-style linear dynamic-preference baseline.",
+    "falsifier": "Stage-0a/0b STOP if (1) Linear-Scalarized TD-MPC2 or Stochastic CCS Mixture matches ParPlan-WM within 5% on single-episode Tchebycheff / NSW / Budget-Floor ESR (no real concave/ESR headroom); (2) 2-line planning-free NL-GPI(H=0) on the exact same vector critic matches ParPlan-WM(H=5) within 5% across all 3 unseen nonlinear utilities on MO-MuJoCo (world-model rollout redundant); (3) State-Augmented TD-MPC2 matches ParPlan-WM on both sample efficiency and zero-shot unseen-utility transfer; (4) wall-clock overhead exceeds 1.35x standard TD-MPC2 MPPI; or (5) ParPlan-WM fails to beat ALL non-oracle baselines by >= +10% single-episode ESR utility and >= +12 pp budget-floor satisfaction on both MO-MuJoCo and MetaWorld-v3.",
+    "covered": false,
+    "crowding": 4,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.214,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.214, position_anchors=0/10, pos+bench=0/10, zero G40 warning)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_06_parplan_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "single_episode_esr_nonlinear_utility_and_budget_floor_satisfaction_gain_over_nlgpi_h0_linear_and_morl_sota",
+    "unit": "pct",
+    "target": 20.0,
+    "minimum": 10.0,
+    "cost_cap": 20.0,
+    "guard": "Identical MO-TD-MPC2 backbone, K_ens=5 vector critic ensemble, and dimensionless [0,1]^K utopia-nadir normalization across all TD-MPC2-family arms (preventing AR104-02 raw-scale failure); primary metrics strictly single-episode ESR (not cross-episode SER); wall-clock overhead <= 1.25x standard TD-MPC2 (hard stop >1.35x); explicit stochastic-process-noise Jensen gap stress slice reporting honest breakdown boundary; metaworld 3.1.2 -v3 envs only; strict zero maps/navigation/mazes; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all arms on same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.2 GPUh) if (a) analytical 2-phase concave continuous control fails to exhibit >=20% ESR gap over Linear/CCS-Mixture/Myopic/H=0, OR (b) on MO-MuJoCo (mo-hopper-v5 3-obj & mo-walker2d-v5 2-obj, 150k steps), ParPlan-WM(H=5) fails to beat BOTH Linear TD-MPC2 / CCS-Mixture AND 2-line NL-GPI(H=0) by >= +8% single-episode ESR utility or >= +10 pp budget-floor satisfaction, OR wall-clock exceeds 1.35x TD-MPC2; halt after Stage-0b (<=3.0 GPUh) if ParPlan-WM fails to beat ALL baselines (NL-GPI(H=0), State-Augmented TD-MPC2, Linear TD-MPC2, Myopic Tchebycheff, MF-ShadowTilt, GPI-PD, CAPQL, ASTCH) by >= +10% ESR utility AND >= +12 pp budget-floor satisfaction on both MO-MuJoCo and MetaWorld-v3.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b anchor-library size |W| and horizon H calibration; locked holdout_seeds=[201, 202, 203, 204, 205] with held-out unseen test utilities (exact Tchebycheff mu=0, Nash Social Welfare, hard budget floors b_2) verified via SHA-256 initial-state & utility-spec fingerprinting.",
+    "ml_models": [
+      "ParPlan-WM (Preference-Invariant Vector-Reward MO-TD-MPC2 + K_ens=5 Vector Critics + Dimensionless [0,1]^K Utopia-Nadir Normalization + Accrued-Return NL-GPI H-Step MPPI with Non-Rectangular Ensemble Utility Pessimism min_m U_w)",
+      "Planning-Free & State-Augmented Killers (2-Line NL-GPI(H=0) on identical vector critic, State-Augmented TD-MPC2 [z_t, c_t, t], Gradient MF-ShadowTilt)",
+      "Linear & Myopic Impossibility Suite (Linear-Scalarized TD-MPC2, Cross-Episode Stochastic CCS Mixture, 1-Line Myopic Per-Step Tchebycheff TD-MPC2)",
+      "External MORL SOTA (GPI-PD arXiv:2301.07784, CAPQL ICLR'23 TjEzIsyEsQ6, ASTCH/PASTA RSS'26 arXiv:2605.12771, MO-Dreamer-style linear dynamic-preference baseline)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "MO-Gymnasium / MO-MuJoCo Continuous Control (mo-hopper-v5 3-obj, mo-walker2d-v5 2-obj, mo-halfcheetah-v5 2-obj, mo-ant-v5 3-obj — single-episode Exact Tchebycheff ESR, Nash Social Welfare ESR, Hard Energy Budget-Floor Satisfaction & Concave Hypervolume)",
+      "MetaWorld-v3 Multi-Objective 3D Manipulation (metaworld 3.1.2: push-v3, drawer-open-v3, door-open-v3, pick-place-v3 — 3-obj physical vector reward [task progress/success, -torque energy, -contact impact/jerk] under zero-shot unseen nonlinear utilities & budget floors)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 1.2,
+      "stage0b_prototype_duel": 3.0,
+      "tier1_and_tier2_confirm": 15.8
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
