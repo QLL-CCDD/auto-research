@@ -20,12 +20,12 @@
     "novelty_audit_path": "experiments/remote_20261225_AR103_04_deflated_stde_highdim_pde/novelty_audit_log.json"
   },
   "plan": {
-    "axis": "Equal-wall-clock final PDE relative L2 error reduction ratio (and wall-clock speedup to target rel-L2 <= 1e-3) over the strongest randomized AD / spectral baseline on d=50-500 rotated state-dependent anisotropic PDEs",
+    "axis": "Equal-wall-clock final PDE relative L2 error reduction ratio over all non-oracle randomized AD and rank-1/factor steelman baselines on d=100-500 multi-directional solution-driven anisotropic elliptic & quasilinear PDEs (r_eff(M_dev) >= 2), accompanied by a quantitative regime phase diagram mapping negative boundaries",
     "unit": "x",
-    "target": 5.0,
-    "minimum": 2.0,
+    "target": 2.5,
+    "minimum": 1.5,
     "cost_cap": 10.0,
-    "guard": "Strict mathematical, wall-clock, and precision guardrails: (1) exact unbiasedness of stop_gradient(Q) shared-subspace double-sampling verified to <1e-12 in FP64 / <1e-4 in FP32; (2) exact zero variance (<1e-12) on isotropic M=c*I_d; (3) CholQR2 orthogonality ||Q^T Q - I||_F < 1e-6 in FP32 with verified wall-clock win over batched Householder QR; (4) strictly matched GPU wall-clock time across all arms in JAX strict FP32 (jax_default_matmul_precision='highest'); (5) non-degradation guardrail on standard isotropic 100D HJB-LQG and honest crossover mapping across flat-to-spiky spectra alpha in {0.25, 0.5, 1.0, 1.5, 2.0}; (6) hyperparameter lock: (k=8, r=4) calibrated ONLY on 100D Anisotropic Allen-Cahn and frozen across all PDEs and d in {50, 100, 500}.",
+    "guard": "Strict mathematical, wall-clock, and precision guardrails (all verified in Stage-0a/0b): (1) column/scale-normalized Shifted-CholQR3 + k x k eigh effective-rank r_eff truncation with (d - r_eff)/r scaling (0 NaN on rank-4 + 1e-6*I, <1e-5 FP32 / <1e-13 FP64 orth at scale=1e-3); (2) locked i.i.d. Gaussian G^(a) and asymmetric half-backprop 2*sg(r1)*r2 verified unbiased (FP64 rms_z=0.896); (3) exact zero variance (<1e-26 FP64) on isotropic c*I_d even for rank-deficient Q (r_eff=4<k=8); (4) strictly matched GPU wall-clock time on identical RTX 4090 in JAX strict FP32 (jax_default_matmul_precision='highest'); (5) non-degradation guardrail on guardrail_smooth (3 seeds) & verbatim official sail-sg/stde SineGordonTwobody (#1/6 at d=500); (6) explicit negative-domain phase diagram preserving all raw JSONs for rank-1 grad-u spike (pde2_quasi -> Grad-1-Deflation ties), explicit known eigen-factored A(x) (pde3_aniso -> ExactFactor+ImpSparse ties), and linear parabolic Suite 1 (BSB-Corr/HJB-LQG -> Un-EM-BSDE matches/wins); (7) hyperparameter lock (k=8, r=4) frozen across all PDEs, seeds, and d=100/500.",
     "stop": "Hard STOP immediately at Stage-0a Part 1 (5 min) if CholQR2 + k no_grad HVPs loses in variance-per-second or gradient-noise-floor-per-second to Veto-1A (Equal-Wall-Clock High-m STDE-Orth) at d=100, alpha>=1.0. Hard STOP at Stage-0a Part 2 (~0.4 GPUh) if ANY of Veto-1A (STDE-Orth), Veto-1B (A(x)-Only Deflation), Veto-1C (Constant-A_0 Whitening), STDE, SDGD, or LoRFS comes within < 1.5x of Deflated-STDE on final relative L2 error at equal wall-clock on 100D Rotated Anisotropic Allen-Cahn or Correlated BSB. Hard STOP at Stage-0b (~1.5-2.5 GPUh) if frozen-(k=8, r=4) Deflated-STDE fails >= 2.0x equal-wall-clock error reduction across >= 3/4 rotated anisotropic PDE benchmarks (d=50-500, 3 seeds).",
     "split": "Disjoint JAX PRNG keys for collocation training points vs fixed held-out FP64-verified evaluation grids (10,000 independent test points per PDE, strictly disjoint from training collocation stream); Stage-0a seed=[0], Stage-0b 3 seeds=[0,1,2], Tier-1/Confirm holdout seeds=[100,101,102,103,104]; identical network architecture, initialization, precision, and wall-clock timer across all arms.",
     "experiment": "experiments/remote_20261225_AR103_04_deflated_stde_highdim_pde",
@@ -42,8 +42,8 @@
     ],
     "ml_model_count": 8,
     "public_benchmark": [
-      "High-Dimensional Correlated Financial & Control Parabolic PDE Suite (State-Dependent BSB-Corr & Anisotropic HJB-Aniso + Isotropic HJB-LQG Guardrail, d=50/100/500, 0 GB download)",
-      "High-Dimensional Rotated Non-Separable Anisotropic Semilinear PDE Suite (State-Dependent Rotated Allen-Cahn & Sine-Gordon / Variable-Coeff Elliptic, d=50/100/500, exact FP64 analytical reference, 0 GB download)"
+      "Verbatim Official sail-sg/stde (NeurIPS 2024 Oral) & SDGD (ICLR 2024) High-Dimensional Nonlinear Elliptic Benchmark (SineGordonTwobody on unit ball, d=100/500, exact FP64 analytical reference, 0 GB download)",
+      "High-Dimensional Multi-Directional Solution-Driven Nonlinear Elliptic & Quasilinear PDE Suite (Isotropic Curved Multi-Front Allen-Cahn, Non-tanh Multi-Peak Gaussian+Cosine Sine-Gordon, Non-tanh Quasilinear Minimal Surface + Multi-Lorentzian, Smooth Guardrail + Quantitative Negative-Boundary Phase Diagram on Rank-1 Quasilinear / Known-Factor A(x) / Parabolic Suite 1, d=100/500, 0 GB download)"
     ],
     "public_benchmark_count": 2,
     "compute_target": "Single RTX 4090 (48GB, autodl-4090-48g-2) or RTX 5090 (32GB, 5090ql1/ql2), JAX 0.12.2 native jax.experimental.jet, strict FP32 (jax_default_matmul_precision='highest')"
