@@ -1,0 +1,334 @@
+{
+  "generated_at": "2026-12-25 21:24:55",
+  "elapsed_sec": 4.99,
+  "queries_executed": 12,
+  "queries": [
+    "parallel stochastic gradient-based planning world models GRASP",
+    "Dream-MPC gradient-based model predictive control latent imagination",
+    "local manifold approximation projection diffusion planning LoMAP",
+    "latent world models plan distances along latent manifold",
+    "control theory predictability latent world models off-manifold",
+    "plan or adversarial example round-trip check latent world models",
+    "latent energy action planning world models LEAP",
+    "differentiable model predictive control GPU parallel SQP",
+    "primal-dual iLQR temporal parallelisation dynamic programming",
+    "model-based reinforcement learning latent-space collocation LatCo",
+    "reduced order iterative linear quadratic regulator nonlinear PDEs",
+    "tangent bundle Lie group differential dynamic programming"
+  ],
+  "q5_corpus_triplet_queries": [],
+  "p_accept_venues_scanned": [],
+  "raw_hits_before_dedup": 10,
+  "unique_candidates_count": 10,
+  "transient_warnings": [
+    "openalex:parallel stochastic gradient-based planning world models GRASP -> GET failed for https://api.openalex.org/works?search=parallel%20stochastic%20gradient-based%20planni",
+    "openalex:Dream-MPC gradient-based model predictive control latent imagination -> GET failed for https://api.openalex.org/works?search=Dream-MPC%20gradient-based%20model%20predictive",
+    "openalex:local manifold approximation projection diffusion planning LoMAP -> GET failed for https://api.openalex.org/works?search=local%20manifold%20approximation%20projection%2",
+    "openalex:latent world models plan distances along latent manifold -> GET failed for https://api.openalex.org/works?search=latent%20world%20models%20plan%20distances%20al",
+    "openalex:control theory predictability latent world models off-manifold -> GET failed for https://api.openalex.org/works?search=control%20theory%20predictability%20latent%20wo",
+    "openalex:plan or adversarial example round-trip check latent world models -> GET failed for https://api.openalex.org/works?search=plan%20or%20adversarial%20example%20round-trip%",
+    "openalex:latent energy action planning world models LEAP -> GET failed for https://api.openalex.org/works?search=latent%20energy%20action%20planning%20world%20m",
+    "openalex:differentiable model predictive control GPU parallel SQP -> GET failed for https://api.openalex.org/works?search=differentiable%20model%20predictive%20control%2",
+    "openalex:primal-dual iLQR temporal parallelisation dynamic programming -> GET failed for https://api.openalex.org/works?search=primal-dual%20iLQR%20temporal%20parallelisation",
+    "openalex:model-based reinforcement learning latent-space collocation LatCo -> GET failed for https://api.openalex.org/works?search=model-based%20reinforcement%20learning%20latent",
+    "openalex:reduced order iterative linear quadratic regulator nonlinear PDEs -> GET failed for https://api.openalex.org/works?search=reduced%20order%20iterative%20linear%20quadrati",
+    "openalex:tangent bundle Lie group differential dynamic programming -> GET failed for https://api.openalex.org/works?search=tangent%20bundle%20Lie%20group%20differential%2"
+  ],
+  "candidates": [
+    {
+      "canonical_id": "arXiv:2602.00475",
+      "arxiv_id": "2602.00475",
+      "arxiv_versioned": "2602.00475v1",
+      "title": "Parallel Stochastic Gradient-Based Planning for World Models",
+      "published": "2026-01-31",
+      "updated": "2026-01-31",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.RO"
+      ],
+      "authors": [
+        "Michael Psenka",
+        "Michael Rabbat",
+        "Aditi Krishnapriyan",
+        "Yann LeCun",
+        "Amir Bar"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2602.00475",
+      "abstract": "World models simulate environment dynamics from raw sensory inputs like video. However, using them for planning can be challenging due to the vast and unstructured search space. We propose a robust and highly parallelizable planner that leverages the differentiability of the learned world model for efficient optimization, solving long-horizon control tasks from visual input. Our method treats states as optimization variables (\"virtual states\") with soft dynamics constraints, enabling parallel computation and easier optimization. To facilitate exploration and avoid local optima, we introduce stochasticity into the states. To mitigate sensitive gradients through high-dimensional vision-based world models, we modify the gradient structure to descend towards valid plans while only requiring action-input gradients. Our planner, which we call GRASP (Gradient RelAxed Stochastic Planner), can be viewed as a stochastic version of a non-condensed or collocation-based optimal controller. We provide theoretical justification and experiments on video-based world models, where our resulting planner outperforms existing planning algorithms like the cross-entropy method (CEM) and vanilla gradient-based optimization (GD) on long-horizon experiments, both in success rate and time to convergence.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "parallel stochastic gradient-based planning world models GRASP"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2605.04568",
+      "arxiv_id": "2605.04568",
+      "arxiv_versioned": "2605.04568v3",
+      "title": "Dream-MPC: Gradient-Based Model Predictive Control with Latent Imagination",
+      "published": "2026-05-06",
+      "updated": "2026-08-06",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.RO"
+      ],
+      "authors": [
+        "Jonathan Spieler",
+        "Sven Behnke"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2605.04568",
+      "abstract": "State-of-the-art model-based Reinforcement Learning (RL) approaches either use gradient-free, population-based methods for planning, learned policy networks, or a combination of policy networks and planning. Hybrid approaches that combine Model Predictive Control (MPC) with a learned model and a policy prior to leverage the advantages of both paradigms have shown promising results. However, these approaches typically rely on gradient-free optimization methods, which can be computationally expensive for high-dimensional control tasks. While gradient-based methods are a promising alternative, recent works have empirically shown that gradient-based methods often perform worse than their gradient-free counterparts. We propose Dream-MPC, a novel approach that generates few candidate trajectories from a rolled-out policy and optimizes each trajectory by gradient ascent using a learned world model, uncertainty regularization and amortization of optimization iterations over time by reusing previously optimized actions. Our results on 24 continuous control tasks show that Dream-MPC can significantly improve the performance of the underlying policy and can outperform gradient-free MPC and state-of-the-art baselines. Code and videos are available at https://dream-mpc.github.io.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "Dream-MPC gradient-based model predictive control latent imagination"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2506.00867",
+      "arxiv_id": "2506.00867",
+      "arxiv_versioned": "2506.00867v1",
+      "title": "Local Manifold Approximation and Projection for Manifold-Aware Diffusion Planning",
+      "published": "2025-06-01",
+      "updated": "2025-06-01",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "authors": [
+        "Kyowoon Lee",
+        "Jaesik Choi"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2506.00867",
+      "abstract": "Recent advances in diffusion-based generative modeling have demonstrated significant promise in tackling long-horizon, sparse-reward tasks by leveraging offline datasets. While these approaches have achieved promising results, their reliability remains inconsistent due to the inherent stochastic risk of producing infeasible trajectories, limiting their applicability in safety-critical applications. We identify that the primary cause of these failures is inaccurate guidance during the sampling procedure, and demonstrate the existence of manifold deviation by deriving a lower bound on the guidance gap. To address this challenge, we propose Local Manifold Approximation and Projection (LoMAP), a training-free method that projects the guided sample onto a low-rank subspace approximated from offline datasets, preventing infeasible trajectory generation. We validate our approach on standard offline reinforcement learning benchmarks that involve challenging long-horizon planning. Furthermore, we show that, as a standalone module, LoMAP can be incorporated into the hierarchical diffusion planner, providing further performance enhancements.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "local manifold approximation projection diffusion planning LoMAP"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.25013",
+      "arxiv_id": "2610.25013",
+      "arxiv_versioned": "2610.25013v1",
+      "title": "Latent World Models Should Plan with Distances Along the Latent Manifold",
+      "published": "2026-10-18",
+      "updated": "2026-10-18",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.RO"
+      ],
+      "authors": [
+        "Zunzhi You",
+        "Linwei Tao",
+        "Siyu Xu",
+        "Yunke Wang",
+        "Chang Xu"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2610.25013",
+      "abstract": "Latent world models such as LeWM plan by searching for an action sequence whose predicted terminal latent is closest to the goal latent under an ambient norm, such as the Euclidean distance. Planning with such a cost assumes that proximity in the ambient latent space reflects proximity to the goal in the environment. Studying LeWM, we find that this assumption holds only in a small neighborhood around the goal, whereas farther away the L2 cost forms spurious low-cost basins that trap the planner. Yet neighborhood-based embeddings show that the latents retain the underlying physical state. We therefore hypothesize that the latents lie near a curved, low-dimensional manifold, and that the terminal cost should measure the distance along this latent manifold rather than through the ambient space. To estimate this manifold distance, we propose the Neighborhood Graph Cost (NGC), which computes shortest-path distances on a mutual nearest-neighbor graph constructed over training latents. NGC changes only the terminal cost and requires no retraining. This single change improves the planning success rate of LeWM across all four benchmark tasks and nearly solves TwoRoom and Reacher: even at the farthest goal offsets tested, NGC reaches 95% and 100% success, whereas the L2 cost falls to 27% and 81%. These results support the manifold hypothesis and our argument that latent world models should plan with distances along the latent manifold.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "latent world models plan distances along latent manifold"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2607.10362",
+      "arxiv_id": "2607.10362",
+      "arxiv_versioned": "2607.10362v1",
+      "title": "A Control Theory of Predictability in Latent World Models",
+      "published": "2026-07-11",
+      "updated": "2026-07-11",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Hanzhe You",
+        "Yonggang Zhang",
+        "Maohao Ran",
+        "Zhiqin Yang",
+        "Zhenyuan Zhang",
+        "Wei Xue",
+        "Jun Song",
+        "Xinmei Tian"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2607.10362",
+      "abstract": "Latent world models are trained to predict future states in a learned representation and are then deployed inside a planner that selects actions by simulating them forward. Current practice adopts the prediction error, the single- or multi-step rollout loss on held-out data, as the training and model-selection objective, on the assumption that a lower prediction error yields better control. We show that this assumption is unreliable for a structural reason: a planner does not query the model on the training distribution but on the states that its candidate actions reach, which generally leave the data manifold, so an error averaged over the data cannot by itself govern control. We therefore reframe the objective as the discrepancy between the predicted and the true plan-cost at the plan the planner commits to, and prove that the planner's suboptimality is bounded by twice this discrepancy, whereas the data-averaged prediction error neither bounds nor tracks it. Under a linear-control premise the discrepancy separates into two terms. The first is a small on-manifold residual, on which the predicted and true dynamics agree and which a spectral tax prices through the non-normality of the latent transition operator. The second is an off-manifold divergence, on which an action carries the state off the manifold and the two dynamics diverge; this divergence is the binding term and is bounded by no data-averaged error. Synthetic operators confirm the pricing formulas, and latent model-predictive control experiments confirm the decoupling: across seeds, the single-step validation error is essentially uncorrelated with control success, whereas a fidelity score on the planner-reachable measure tracks it.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "control theory predictability latent world models off-manifold"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.03294",
+      "arxiv_id": "2609.03294",
+      "arxiv_versioned": "2609.03294v1",
+      "title": "Latent Energy Action Planning with World Models",
+      "published": "2026-09-03",
+      "updated": "2026-09-03",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Phu Pham",
+        "Aniket Bera"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2609.03294",
+      "abstract": "Latent world models support efficient model predictive control from high-dimensional observations, yet optimizing a single learned latent objective can favor action sequences whose decoder-predicted terminal descriptor does not match the goal descriptor. We introduce Latent Energy Action Planning (LEAP), which treats the complete action horizon as a differentiable variable and optimizes it through a frozen LeWorldModel (LeWM). LEAP couples terminal latent goal matching with a terminal-window state energy. Low energy requires the predicted terminal latent to agree with the goal latent and the decoder-predicted terminal descriptor to agree with the goal descriptor. A frozen goal-conditioned proposal initializes the search, a quasi-Newton solver refines actions through the autoregressive rollout, and post-optimization projection enforces the admissible action range. Across four control domains using the officially released LeWM checkpoints, the complete LEAP planning system raises mean success from 77.5% for LeWM planned with the cross-entropy method (LeWM+CEM) to 94.8% under a matched protocol, a 17.3-percentage-point improvement, while retaining the frozen LeWM representation and predictor.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "latent energy action planning world models LEAP"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.24039",
+      "arxiv_id": "2606.24039",
+      "arxiv_versioned": "2606.24039v1",
+      "title": "TurboMPC: Fast, Scalable, and Differentiable Model Predictive Control on the GPU",
+      "published": "2026-06-23",
+      "updated": "2026-06-23",
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.LG",
+        "eess.SY",
+        "math.OC"
+      ],
+      "authors": [
+        "Gabriel Bravo-Palacios",
+        "Jianghan Zhang",
+        "Zachary Pestrikov",
+        "Brian Plancher",
+        "Thomas Lew"
+      ],
+      "venue": "arXiv (cs.RO)",
+      "url": "https://arxiv.org/abs/2606.24039",
+      "abstract": "Robotics increasingly relies on GPUs for parallel simulation, large-scale learning, and neural-network inference. For model predictive control (MPC) to scale with this paradigm, solvers must run efficiently on this hardware while remaining fast, differentiable, and compatible with expressive MPC formulations used in robotics. We present TurboMPC, a differentiable MPC solver that runs entirely on the GPU and supports state and control inequality constraints, implicit integrators, cross-time-coupled costs, and slack variables. TurboMPC combines sequential quadratic programming (SQP), an alternating direction method of multipliers (ADMM) inner solver, implicit differentiation, and a co-designed JAX-CUDA implementation for efficiency and ease of use. In simulation, we validate TurboMPC on constrained planning, humanoid imitation learning, and reinforcement learning with neural-network cost function tasks, achieving up to $15\\times$ and $58\\times$ speedups over state-of-the-art CPU and GPU differentiable solvers, respectively. We deploy TurboMPC on a full-scale car for minimum-time racing and find that batched, GPU-accelerated tuning of MPC parameters via Bayesian optimization yields significantly faster driving than a hand-tuned baseline. TurboMPC also scales to planning horizons of over $8000$ knot points while maintaining control of the vehicle. We open-source TurboMPC at: https://github.com/ToyotaResearchInstitute/turbompc",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "differentiable model predictive control GPU parallel SQP"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.09937",
+      "arxiv_id": "2611.09937",
+      "arxiv_versioned": "2611.09937v1",
+      "title": "Efficient Learning of Differentiable MPC Policies on the GPU via Smoothed ADMM and First-Order Reinforcement Learning",
+      "published": "2026-10-13",
+      "updated": "2026-10-13",
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.AI",
+        "cs.LG"
+      ],
+      "authors": [
+        "Jianghan Zhang",
+        "Roland Schwan",
+        "Gabriel Bravo-Palacios",
+        "John Zhang",
+        "Thomas Lew",
+        "Brian Plancher"
+      ],
+      "venue": "arXiv (cs.RO)",
+      "url": "https://arxiv.org/abs/2611.09937",
+      "abstract": "Differentiable model predictive control (MPC) enables structured, constraint-aware policies to be optimized end-to-end. However, learning MPC policies faces two bottlenecks: (1) nonsmooth sensitivities at active-set transitions and (2) expensive policy evaluation, since each requires an optimization solve. We first introduce SmoothedTurboMPC, a GPU-parallel differentiable MPC solver combining sequential quadratic programming (SQP) with a log-barrier-smoothed alternating direction method of multipliers (ADMM) inner solver. Its design enables smooth gradients, exact sensitivities at convergence, and efficient execution on GPUs. Second, to efficiently train MPC policies, we pair our solver with first-order reinforcement learning (FORL) using Short-Horizon Actor-Critic (SHAC), which reuses rollout MPC solutions instead of repeatedly re-evaluating them. Comparisons with state of the art solvers show that the approach achieves up to $4.4\\times$ higher end-to-end training throughput. On a vehicle racing task, our method achieves higher returns than MPC PPO with a $46\\times$ speedup, training on 3.3 million transitions in only 7 minutes. Finally, we use the framework to train a more reliable MPC racing policy via RL with domain randomization, and validate it on a full-scale race car. We integrate our advances into the open-source TurboMPC solver.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "differentiable model predictive control GPU parallel SQP"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2106.13229",
+      "arxiv_id": "2106.13229",
+      "arxiv_versioned": "2106.13229v2",
+      "title": "Model-Based Reinforcement Learning via Latent-Space Collocation",
+      "published": "2021-06-24",
+      "updated": "2021-08-07",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.RO"
+      ],
+      "authors": [
+        "Oleh Rybkin",
+        "Chuning Zhu",
+        "Anusha Nagabandi",
+        "Kostas Daniilidis",
+        "Igor Mordatch",
+        "Sergey Levine"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2106.13229",
+      "abstract": "The ability to plan into the future while utilizing only raw high-dimensional observations, such as images, can provide autonomous agents with broad capabilities. Visual model-based reinforcement learning (RL) methods that plan future actions directly have shown impressive results on tasks that require only short-horizon reasoning, however, these methods struggle on temporally extended tasks. We argue that it is easier to solve long-horizon tasks by planning sequences of states rather than just actions, as the effects of actions greatly compound over time and are harder to optimize. To achieve this, we draw on the idea of collocation, which has shown good results on long-horizon tasks in optimal control literature, and adapt it to the image-based setting by utilizing learned latent state space models. The resulting latent collocation method (LatCo) optimizes trajectories of latent states, which improves over previously proposed shooting methods for visual model-based RL on tasks with sparse rewards and long-term goals. Videos and code at https://orybkin.github.io/latco/.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "model-based reinforcement learning latent-space collocation LatCo"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2501.06635",
+      "arxiv_id": "2501.06635",
+      "arxiv_versioned": "2501.06635v1",
+      "title": "A Reduced Order Iterative Linear Quadratic Regulator (ILQR) Technique for the Optimal Control of Nonlinear Partial Differential Equations",
+      "published": "2025-01-11",
+      "updated": "2025-01-11",
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY"
+      ],
+      "authors": [
+        "Aayushman Sharma",
+        "Suman Chakravorty"
+      ],
+      "venue": "arXiv (eess.SY)",
+      "url": "https://arxiv.org/abs/2501.06635",
+      "abstract": "In this paper, we introduce a reduced order model-based reinforcement learning (MBRL) approach, utilizing the Iterative Linear Quadratic Regulator (ILQR) algorithm for the optimal control of nonlinear partial differential equations (PDEs). The approach proposes a novel modification of the ILQR technique: it uses the Method of Snapshots to identify a reduced order Linear Time Varying (LTV) approximation of the nonlinear PDE dynamics around a current estimate of the optimal trajectory, utilizes the identified LTV model to solve a time-varying reduced order LQR problem to obtain an improved estimate of the optimal trajectory along with a new reduced basis, and iterates till convergence. The convergence behavior of the reduced order approach is analyzed and the algorithm is shown to converge to a limit set that is dependent on the truncation error in the reduction. The proposed approach is tested on the viscous Burger's equation and two phase-field models for microstructure evolution in materials, and the results show that there is a significant reduction in the computational burden over the standard ILQR approach, without significantly sacrificing performance.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "reduced order iterative linear quadratic regulator nonlinear PDEs"
+      ]
+    }
+  ]
+}
