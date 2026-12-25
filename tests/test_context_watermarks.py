@@ -204,6 +204,34 @@ class ContextWatermarksTests(unittest.TestCase):
         self.assertFalse(cw._archive_conversation(valid_cid, env={"ANTIGRAVITY_CSRF_TOKEN": "t", "ANTIGRAVITY_LS_ADDRESS": "192.168.1.5:9999"}))
         self.assertFalse(cw._archive_conversation(valid_cid, env={"ANTIGRAVITY_CSRF_TOKEN": "t", "ANTIGRAVITY_LS_ADDRESS": "evil.example.com:443"}))
 
+        # HTTP 200 success path verifies exact URL, JSON body, CSRF header, and timeout
+        ok_resp = mock.MagicMock(status=200)
+        ok_conn = mock.MagicMock()
+        ok_conn.getresponse.return_value = ok_resp
+        with mock.patch("http.client.HTTPConnection", return_value=ok_conn) as m_http:
+            self.assertTrue(cw._archive_conversation(
+                valid_cid,
+                env={"ANTIGRAVITY_CSRF_TOKEN": "tok-secret", "ANTIGRAVITY_LS_ADDRESS": "127.0.0.1:43210"},
+            ))
+        m_http.assert_called_once_with("127.0.0.1", 43210, timeout=5)
+        ok_conn.request.assert_called_once()
+        req_args, req_kwargs = ok_conn.request.call_args
+        self.assertEqual(req_args[0], "POST")
+        self.assertEqual(req_args[1], "/product.v1.ConversationService/UpdateConversation")
+        self.assertEqual(
+            json.loads(req_kwargs["body"].decode("utf-8")),
+            {"conversationId": valid_cid, "annotations": {"archived": True}},
+        )
+        self.assertEqual(req_kwargs["headers"]["x-antigravity-csrf-token"], "tok-secret")
+
+        # CLI ack-ready missing --cid returns exit code 2 (aligned with rotate)
+        with mock.patch.dict("os.environ", {"ANTIGRAVITY_CONVERSATION_ID": ""}, clear=False):
+            rc_missing = cw.main([
+                "--queue-dir", str(self.qdir), "ack-ready",
+                "--role", "monitor", "--target", "monitor", "--from-cid", valid_cid,
+            ])
+        self.assertEqual(rc_missing, 2)
+
         # HTTP 500 or socket error returns False cleanly
         fake_resp = mock.MagicMock(status=500)
         fake_conn = mock.MagicMock()

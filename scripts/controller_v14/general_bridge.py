@@ -18,6 +18,24 @@ MOTHER_PLAN = "astra_mother_v1"
 
 
 HARVEST_INFRA_STATUSES = frozenset({"infrastructure", "not_run", "failed", "stop_frozen"})
+HARVEST_SCIENCE_STATUSES = frozenset({"completed", "ok", "done", "diagnostic_stop", "early_stop", "stopped"})
+HARVEST_SCIENCE_GATE_RE = re.compile(r"^stop_gate[0-9a-z_]+$")
+
+
+def is_valid_science_harvest_status(status):
+    s = str(status or "").strip().lower()
+    return s in HARVEST_SCIENCE_STATUSES or bool(HARVEST_SCIENCE_GATE_RE.fullmatch(s))
+
+
+def _safe_finite_float(val):
+    import math
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return None
+    try:
+        fv = float(val)
+    except OverflowError:
+        return None
+    return fv if math.isfinite(fv) else None
 
 
 class ResourceCostMismatch(ValueError):
@@ -166,6 +184,8 @@ class Bridge:
     def _row_is_verified_zero_cost_cancelled(self, row):
         if row.get("status") != "cancelled" or row.get("reconcile_needed") is True:
             return False
+        if row.get("runner_pid") is not None:
+            return False
         argv = row.get("argv")
         if not isinstance(argv, list) or not argv or not all(isinstance(token, str) for token in argv):
             return False
@@ -180,30 +200,37 @@ class Bridge:
         history = row.get("history")
         records, attempts = row.get("attempt_records"), row.get("attempts")
         actual = row.get("actual_gpuh")
-        if "actual_gpuh" in row and (type(actual) not in (int, float) or actual != 0):
+        actual_f = _safe_finite_float(actual) if "actual_gpuh" in row else 0.0
+        if "actual_gpuh" in row and (actual_f is None or actual_f != 0.0):
             return False
         if (not isinstance(history, list) or not all(isinstance(entry, dict) for entry in history)
                 or not isinstance(records, list) or not all(isinstance(entry, dict) for entry in records)
                 or type(attempts) is not int or attempts < 0 or row.get("resume_attempt")):
             return False
+        no_exec_or_dispatch = (
+            all(row.get(key) in (None, "") for key in ("node", "runner_pid", "started_at", "remote_job_id", "result_sha256"))
+            and not records
+            and not any(entry.get("ev") in {"dispatch", "exit", "runner_lost", "retry"} for entry in history)
+        )
         # Monitor-verified pre-remote upload cancellation (never entered remote queue, zero output, zero reservation, actual_gpuh == 0.0).
         if (row.get("confirmed_never_entered_remote") is True
-                and type(actual) in (int, float) and float(actual) == 0.0
-                and not records
+                and "actual_gpuh" in row and actual_f == 0.0
+                and no_exec_or_dispatch
                 and any(entry.get("ev") == "cancel" and entry.get("by") == "monitor" for entry in history)):
             return True
-        est_raw, vram_raw = row.get("est_gpuh"), row.get("vram_mib")
+        # Objective never-dispatched cancellation: 0 attempts, never assigned to any node/pid/start time, no attempt
+        # records, no output/reservation, no remote_job_id/result_sha256, and explicit confirmed cancellation.
+        if attempts == 0:
+            return (no_exec_or_dispatch
+                    and any(entry.get("ev") == "cancel" and entry.get("confirmed_stopped") is True
+                            for entry in history))
+        est_f, vram_raw = _safe_finite_float(row.get("est_gpuh")), row.get("vram_mib")
         # Require explicit numeric zeros; missing/null telemetry is NEVER treated as zero cost.
-        if type(est_raw) not in (int, float) or float(est_raw) != 0.0:
+        if est_f is None or est_f != 0.0:
             return False
         if type(vram_raw) is not int or vram_raw != 0:
             return False
-        if attempts == 0:
-            return (not any(row.get(key) for key in ("node", "runner_pid", "started_at")) and not records
-                    and not any(entry.get("ev") in {"dispatch", "exit", "runner_lost", "retry"} for entry in history)
-                    and any(entry.get("ev") == "cancel" and entry.get("confirmed_stopped") is True
-                            for entry in history))
-        if (type(actual) not in (int, float) or actual != 0 or len(records) != attempts
+        if ("actual_gpuh" not in row or actual_f != 0.0 or len(records) != attempts
                 or sorted(record.get("attempt") for record in records if type(record.get("attempt")) is int)
                 != list(range(1, attempts + 1))):
             return False
@@ -228,6 +255,9 @@ class Bridge:
         argv = row.get("argv")
         if not isinstance(argv, list) or not argv or not all(isinstance(token, str) for token in argv):
             return False
+        options = [part.split("=", 1)[0] for part in argv]
+        if any(options.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json")):
+            return False
         queue = load_queue(self.state_path.parent, self.repository, require_deployed=False)
         pending = reservation_path(queue, argv)
         if pending is None or os.path.lexists(pending):
@@ -240,8 +270,8 @@ class Bridge:
         job_row = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
         if not isinstance(job_row, dict) or job_row.get("status") != "done":
             return False
-        actual = rk_row.get("actual_gpuh")
-        if not (isinstance(actual, (int, float)) and not isinstance(actual, bool) and math.isfinite(float(actual)) and float(actual) > 0):
+        actual_f = _safe_finite_float(rk_row.get("actual_gpuh"))
+        if actual_f is None or actual_f <= 0:
             return False
         rh = rk_row.get("reconciled_harvest")
         if not isinstance(rh, dict):
@@ -258,9 +288,76 @@ class Bridge:
         else:
             if row.get("harvest_reconciled") is not True:
                 return False
-        row_ag = row.get("actual_gpuh")
-        if not (isinstance(row_ag, (int, float)) and not isinstance(row_ag, bool)
-                and math.isfinite(float(row_ag)) and float(row_ag) >= 0.0):
+        row_ag_f = _safe_finite_float(row.get("actual_gpuh"))
+        if row_ag_f is None or row_ag_f < 0.0:
+            return False
+        return True
+
+    def _row_is_verified_science_harvest(self, row, request_id):
+        """Allow host-verified scientific harvest collection ONLY on a clean terminal done/rc=0 queue row."""
+        if row.get("status") != "done" or row.get("reconcile_needed") is True:
+            return False
+        if row.get("science_harvest_reconciled") is not True:
+            return False
+        recs = row.get("attempt_records")
+        row_att = row.get("attempts")
+        if (not isinstance(recs, list) or not recs or not isinstance(recs[-1], dict)
+                or type(recs[-1].get("rc")) is not int or recs[-1].get("rc") != 0
+                or type(row_att) is not int or row_att <= 0
+                or type(recs[-1].get("attempt")) is not int or recs[-1].get("attempt") != row_att):
+            return False
+        argv_task = str(row.get("argv_task") or "").strip()
+        cg = row.get("codex_general")
+        cg_req = str((cg or {}).get("request") or "").strip() if isinstance(cg, dict) else ""
+        if (argv_task and argv_task != request_id) or (cg_req and cg_req != request_id):
+            return False
+        argv = row.get("argv")
+        if not isinstance(argv, list) or not argv or not all(isinstance(token, str) for token in argv):
+            return False
+        options = [part.split("=", 1)[0] for part in argv]
+        if any(options.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json")):
+            return False
+        queue = load_queue(self.state_path.parent, self.repository, require_deployed=False)
+        pending = reservation_path(queue, argv)
+        if pending is None or os.path.lexists(pending):
+            return False
+        bstate = self.state()
+        rk_row = (bstate.get("by_request_key") or {}).get(request_id)
+        if not isinstance(rk_row, dict) or rk_row.get("status") != "done":
+            return False
+        mid = rk_row.get("primary_mail")
+        job_row = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
+        if not isinstance(job_row, dict) or job_row.get("status") != "done":
+            return False
+        if isinstance(cg, dict) and cg.get("attempt"):
+            if cg.get("attempt") != rk_row.get("attempt_id") or cg.get("attempt") != job_row.get("attempt_id"):
+                return False
+        actual_f = _safe_finite_float(rk_row.get("actual_gpuh"))
+        if actual_f is None or actual_f <= 0:
+            return False
+        rsh = rk_row.get("reconciled_science_harvest")
+        if (not isinstance(rsh, dict) or rsh.get("request") != request_id or rsh.get("mode") != "science"
+                or not is_valid_science_harvest_status(rsh.get("harvest_status"))):
+            return False
+        tid = str(row.get("id") or "")
+        if not tid or tid not in (rsh.get("task_ids") or []):
+            return False
+        expected_sha = (rsh.get("harvest_sha256_by_task") or {}).get(tid) or rsh.get("harvest_sha256")
+        if not expected_sha or str(row.get("result_sha256") or "").lower() != str(expected_sha).lower():
+            return False
+        row_ag_f = _safe_finite_float(row.get("actual_gpuh"))
+        if row_ag_f is None or row_ag_f <= 0.0:
+            return False
+        proof_tasks = [tp for tp in (rsh.get("tasks") or []) if isinstance(tp, dict) and tp.get("task_id") == tid]
+        if len(proof_tasks) != 1:
+            return False
+        pt = proof_tasks[0]
+        if str(pt.get("harvest_sha256") or "").lower() != str(expected_sha).lower():
+            return False
+        if not is_valid_science_harvest_status(pt.get("harvest_status")):
+            return False
+        tp_ag_f = _safe_finite_float(pt.get("actual_gpuh"))
+        if tp_ag_f is None or abs(row_ag_f - tp_ag_f) > 1e-6:
             return False
         return True
 
@@ -272,18 +369,14 @@ class Bridge:
         required=True,
         allow_verified_zero_cost_cancelled=False,
         allow_verified_reconciled_harvest=False,
+        allow_verified_science_harvest=False,
         accounted_gpu_hours=None,
     ):
-        import math
         path = self.state_path.parent / "gpu_tasks.json"
-        accounted_ok = (
-            isinstance(accounted_gpu_hours, (int, float))
-            and not isinstance(accounted_gpu_hours, bool)
-            and math.isfinite(float(accounted_gpu_hours))
-            and float(accounted_gpu_hours) > 0.0
-        )
+        accounted_f = _safe_finite_float(accounted_gpu_hours)
+        accounted_ok = accounted_f is not None and accounted_f > 0.0
         if not path.exists():
-            if required or allow_verified_reconciled_harvest or accounted_ok:
+            if required or allow_verified_reconciled_harvest or allow_verified_science_harvest or accounted_ok:
                 raise ValueError("original GPU queue state is missing; cannot authorize a GPU start or reconcile harvest")
             return
         tasks = read_object(path.read_bytes()).get("tasks")
@@ -291,6 +384,8 @@ class Bridge:
             raise ValueError("original GPU queue state is unavailable for reconciliation")
         verified_rh_ids: set[str] = set()
         verified_rh_gpuh = 0.0
+        verified_sh_ids: set[str] = set()
+        verified_sh_gpuh = 0.0
         matched_accounted_gpuh = 0.0
         for row in tasks:
             same_request = queue_row_belongs_to(row, request_id)
@@ -306,24 +401,27 @@ class Bridge:
                     verified_rh_ids.add(str(row.get("id") or ""))
                     verified_rh_gpuh += float(row.get("actual_gpuh") or 0.0)
                     continue
+                if allow_verified_science_harvest and self._row_is_verified_science_harvest(row, request_id):
+                    verified_sh_ids.add(str(row.get("id") or ""))
+                    verified_sh_gpuh += float(row.get("actual_gpuh") or 0.0)
+                    continue
                 if (accounted_ok
                         and row.get("status") in {"done", "failed", "cancelled"}
                         and row.get("reconcile_needed") is not True):
                     if self._row_is_verified_zero_cost_cancelled(row):
                         continue
-                    ag = row.get("actual_gpuh")
-                    if not (isinstance(ag, (int, float)) and not isinstance(ag, bool)
-                            and math.isfinite(float(ag)) and float(ag) >= 0.0):
+                    ag_f = _safe_finite_float(row.get("actual_gpuh"))
+                    if ag_f is None or ag_f < 0.0:
                         raise ValueError(
                             f"terminal GPU queue row {row.get('id')} for {request_id} lacks finite actual_gpuh"
                         )
-                    matched_accounted_gpuh += float(ag)
+                    matched_accounted_gpuh += ag_f
                     continue
                 raise ValueError("original GPU queue already records this request or active topic work")
-        if accounted_ok and matched_accounted_gpuh > float(accounted_gpu_hours) + 1e-4 + 1e-9:
+        if accounted_ok and matched_accounted_gpuh > accounted_f + 1e-4 + 1e-9:
             raise ValueError(
                 f"GPU queue terminal cost ({matched_accounted_gpuh:.6f} GPUh) exceeds accounted slot cost "
-                f"({float(accounted_gpu_hours):.6f} GPUh) for {request_id}"
+                f"({accounted_f:.6f} GPUh) for {request_id}"
             )
         if allow_verified_reconciled_harvest:
             bstate = self.state()
@@ -335,13 +433,27 @@ class Bridge:
                     f"reconciled harvest task set incomplete or missing in gpu_tasks.json for {request_id}: "
                     f"expected={sorted(set(expected_ids))}, verified={sorted(verified_rh_ids)}"
                 )
-            bridge_actual = rk_row.get("actual_gpuh")
-            if (not isinstance(bridge_actual, (int, float)) or isinstance(bridge_actual, bool)
-                    or not math.isfinite(float(bridge_actual))
-                    or abs(verified_rh_gpuh - float(bridge_actual)) > 1e-4 + 1e-9):
+            bridge_actual_f = _safe_finite_float(rk_row.get("actual_gpuh"))
+            if bridge_actual_f is None or abs(verified_rh_gpuh - bridge_actual_f) > 1e-4 + 1e-9:
                 raise ValueError(
                     f"reconciled harvest GPU queue actual_gpuh ({verified_rh_gpuh:.6f}) does not match "
-                    f"Bridge settled actual_gpuh ({bridge_actual!r}) for {request_id}"
+                    f"Bridge settled actual_gpuh ({rk_row.get('actual_gpuh')!r}) for {request_id}"
+                )
+        if allow_verified_science_harvest:
+            bstate = self.state()
+            rk_row = (bstate.get("by_request_key") or {}).get(request_id) or {}
+            rsh = rk_row.get("reconciled_science_harvest")
+            expected_ids = [str(tid) for tid in ((rsh or {}).get("task_ids") or []) if str(tid)]
+            if not expected_ids or set(expected_ids) != verified_sh_ids:
+                raise ValueError(
+                    f"science harvest task set incomplete or missing in gpu_tasks.json for {request_id}: "
+                    f"expected={sorted(set(expected_ids))}, verified={sorted(verified_sh_ids)}"
+                )
+            bridge_actual_f = _safe_finite_float(rk_row.get("actual_gpuh"))
+            if bridge_actual_f is None or abs(verified_sh_gpuh - bridge_actual_f) > 1e-4 + 1e-9:
+                raise ValueError(
+                    f"science harvest GPU queue actual_gpuh ({verified_sh_gpuh:.6f}) does not match "
+                    f"Bridge settled actual_gpuh ({rk_row.get('actual_gpuh')!r}) for {request_id}"
                 )
 
     def verify_collected_gpu_cost(self, topic, request_id, reported_gpu_hours, *, budget_gpu_hours=0.0):
@@ -363,7 +475,8 @@ class Bridge:
         rep_gpuh = float(reported_gpu_hours)
         path = self.state_path.parent / "gpu_tasks.json"
         if not path.exists():
-            if float(budget_gpu_hours or 0.0) > 0.0:
+            budget_f = _safe_finite_float(budget_gpu_hours) if budget_gpu_hours is not None else 0.0
+            if budget_f is None or budget_f > 0.0:
                 raise ResourceCostMismatch(
                     f"gpu_tasks.json is missing while verifying collected GPU cost for {request_id}; "
                     "cost marked unknown for reconciliation"

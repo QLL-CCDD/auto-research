@@ -431,6 +431,91 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         })
         ctrl.execution_contracts("NV77-05", st, plan, tasks, ["i1"], make_contracts(2.0))
 
+        # NV601-03 regression: after an accepted infrastructure history batch under H1, a manager-approved
+        # reopen_handoff (approval != None, ops_recovery == None, batch=None -> no reopened_batches entry) to H2
+        # authorizes a fresh scientific plan (>0.15 GPUh, e.g. 0.98 GPUh) on its first plan.
+        st_mgr = json.loads((area / "state.json").read_bytes())
+        st_mgr["spent"] = {"gpu_hours": 0.02, "cpu_seconds": 100.0}
+        st_mgr["local_handoff"] = "handoff_h2"
+        st_mgr["requests"] = {
+            "rk_h1_exec": {"id": "rk_h1_exec", "role": "execution", "local_handoff": "handoff_h1"},
+            "rk_h2_exec": {"id": "rk_h2_exec", "role": "execution", "local_handoff": "handoff_h2"},
+        }
+        st_mgr["history"] = [
+            {"items": {"s0": {"request": "rk_h1_exec", "outcome": "infrastructure",
+                              "cost": {"gpu_hours": 0.02, "cpu_seconds": 100}}},
+             "closeout": {"versions": []}},
+        ]
+        st_mgr["local_reopens"] = [
+            {"index": 1, "new_handoff_sha256": "handoff_h2", "approval": {"path": "r.json", "sha256": "a" * 64},
+             "ops_recovery": None},
+        ]
+        ctrl.execution_contracts("NV77-05", st_mgr, plan, tasks, ["i1"], make_contracts(0.98))
+
+        # Contrast A: if H2 ITSELF fails with an infrastructure history batch, autonomous retry MUST re-engage 0.15 cap!
+        st_mgr["history"].append(
+            {"items": {"s1": {"request": "rk_h2_exec", "outcome": "infrastructure",
+                              "cost": {"gpu_hours": 0.05, "cpu_seconds": 50}}},
+             "closeout": {"versions": []}},
+        )
+        with self.assertRaisesRegex(ValueError, "single-batch circuit-breaker cap"):
+            ctrl.execution_contracts("NV77-05", st_mgr, plan, tasks, ["i1"], make_contracts(0.98))
+
+        # Contrast B: monitor ops_recovery (not manager approval) MUST NOT bypass the 0.15 cap!
+        st_mgr["history"].pop()
+        st_mgr["local_reopens"] = [
+            {"index": 1, "new_handoff_sha256": "handoff_h2", "approval": None,
+             "ops_recovery": {"ops_recovery": True, "mode": "replan"}},
+        ]
+        with self.assertRaisesRegex(ValueError, "single-batch circuit-breaker cap"):
+            ctrl.execution_contracts("NV77-05", st_mgr, plan, tasks, ["i1"], make_contracts(0.98))
+
+        # Contrast C (P0-5 mixed generation 1): earlier monitor archive at same history length followed by
+        # manager-approved batchless reopen MUST lift the 0.15 cap for the newly authorized manager plan!
+        st_mix1 = json.loads((area / "state.json").read_bytes())
+        st_mix1["spent"] = {"gpu_hours": 0.05, "cpu_seconds": 100.0}
+        st_mix1["local_handoff"] = "handoff_mgr_h3"
+        st_mix1["requests"] = {"rk_h1": {"id": "rk_h1", "role": "execution", "local_handoff": "handoff_h1"}}
+        st_mix1["history"] = [
+            {"items": {"s0": {"request": "rk_h1", "outcome": "infrastructure",
+                              "cost": {"gpu_hours": 0.02, "cpu_seconds": 50}}},
+             "closeout": {"versions": []}},
+        ]
+        st_mix1["reopened_batches"] = [
+            {"reopen_index": 1, "after_history_len": 1,
+             "ops_recovery": {"ops_recovery": True, "mode": "replan"}},
+        ]
+        st_mix1["local_reopens"] = [
+            {"index": 1, "new_handoff_sha256": "handoff_ops_h2", "approval": None,
+             "ops_recovery": {"ops_recovery": True, "mode": "replan"}},
+            {"index": 2, "new_handoff_sha256": "handoff_mgr_h3",
+             "approval": {"path": "r.json", "sha256": "b" * 64}, "ops_recovery": None},
+        ]
+        ctrl.execution_contracts("NV77-05", st_mix1, plan, tasks, ["i1"], make_contracts(0.98))
+
+        # Contrast D (P0-5 mixed generation 2): earlier manager archive at same history length followed by
+        # monitor-only plan recovery MUST enforce BOTH 0.15 single and 0.35 streak caps!
+        st_mix2 = json.loads((area / "state.json").read_bytes())
+        st_mix2["spent"] = {"gpu_hours": 0.05, "cpu_seconds": 100.0}
+        st_mix2["local_handoff"] = "handoff_ops_h3"
+        st_mix2["requests"] = {"rk_h1": {"id": "rk_h1", "role": "execution", "local_handoff": "handoff_h1"}}
+        st_mix2["history"] = [
+            {"items": {"s0": {"request": "rk_h1", "outcome": "infrastructure",
+                              "cost": {"gpu_hours": 0.02, "cpu_seconds": 50}}},
+             "closeout": {"versions": []}},
+        ]
+        st_mix2["reopened_batches"] = [
+            {"reopen_index": 1, "after_history_len": 1, "ops_recovery": None},
+        ]
+        st_mix2["local_reopens"] = [
+            {"index": 1, "new_handoff_sha256": "handoff_mgr_h2",
+             "approval": {"path": "r.json", "sha256": "c" * 64}, "ops_recovery": None},
+            {"index": 2, "new_handoff_sha256": "handoff_ops_h3", "approval": None,
+             "ops_recovery": {"ops_recovery": True, "mode": "replan"}},
+        ]
+        with self.assertRaisesRegex(ValueError, "single-batch circuit-breaker cap"):
+            ctrl.execution_contracts("NV77-05", st_mix2, plan, tasks, ["i1"], make_contracts(0.98))
+
     # --- Fix 4: ledger_cli TimeoutExpired in one topic does not stall remaining topics in _advance_local ---
     def test_4_ledger_timeout_in_one_topic_does_not_stall_other_topics(self):
         _, row1, pack1, res1 = self._make_topic("NV77-01")

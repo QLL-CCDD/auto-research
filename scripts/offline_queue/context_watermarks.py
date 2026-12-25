@@ -675,7 +675,7 @@ def rotate_conversation(
         if isinstance(rec, dict):
             existing_cid = str(rec.get("new_cid") or "").strip()
             if existing_cid:
-                ok, how = _is_successor_ready(canon, target, existing_cid, q)
+                ok, how = _is_successor_ready(canon, target, existing_cid, q, from_cid=from_cid)
                 if ok:
                     already_arch = bool(rec.get("from_archived"))
                     reused_should_archive = bool(
@@ -1054,6 +1054,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.cmd == "ack-ready":
+        if not args.cid:
+            print("ROTATE_ACK_ERR: --cid or ANTIGRAVITY_CONVERSATION_ID required", file=sys.stderr)
+            return 2
         res = ack_ready(args.role, args.target, args.from_cid, args.cid, qdir=qdir)
         print(f"ROTATE_ACK_READY target={res['target']} new_cid={res['new_cid']}")
         return 0

@@ -11,7 +11,9 @@ import sys
 import tempfile
 from types import SimpleNamespace
 
-from general_bridge import Bridge, EXECUTION_ROUTE, HARVEST_INFRA_STATUSES, MOTHER_PLAN, request_bytes
+from general_bridge import (
+    Bridge, EXECUTION_ROUTE, HARVEST_INFRA_STATUSES, MOTHER_PLAN, is_valid_science_harvest_status, request_bytes,
+)
 from general_store import (
     CODE_REL, atomic, direction, encoded, evidence, find_repo_root, immutable, ledger_record, lock,
     runtime_root, scoped,
@@ -1166,20 +1168,81 @@ class Controller:
         with self.transaction(topic) as (area, state):
             return self.prepare_acceptance(area, state, due, close_unstarted=close_unstarted)
 
-    def reconcile(self, topic, request_id, record=None, *, harvest_reconciled=False):
+    def _require_monitor_caller(self, state, action_label):
+        """Enforce monitor-only authorization (AUTO_RESEARCH_MODE=explore + repo_manager_id.txt)."""
+        pack = state["pack"]
+        queue = self.bridge.state_path.parent
+        active, _ = self.bridge.lane(pack["direction"])
+        dir_env_sess = (os.environ.get("AUTO_RESEARCH_DIRECTION_SESSION") or "").strip()
+        ag_env_cid = (os.environ.get("ANTIGRAVITY_CONVERSATION_ID") or "").strip()
+        mon_file = queue / "repo_manager_id.txt"
+        mon_cid = mon_file.read_text(encoding="utf-8").strip() if mon_file.is_file() else ""
+        if os.environ.get("AUTO_RESEARCH_MODE") != "explore":
+            raise ValueError(f"{action_label} requires AUTO_RESEARCH_MODE=explore")
+        if not mon_cid:
+            raise ValueError(f"{action_label} requires a deployed repo_manager_id.txt")
+        present_sessions = [s for s in (dir_env_sess, ag_env_cid) if s]
+        if not present_sessions:
+            raise ValueError(f"{action_label} requires a bound monitor session ID")
+        if dir_env_sess and ag_env_cid and dir_env_sess != ag_env_cid:
+            raise ValueError(f"{action_label} conflicting session environment variables")
+        forbidden_identities = {
+            active, self.direction_session(state), pack["owner"], state["executor"], state["hub"],
+        }
+        for sess in present_sessions:
+            if sess in forbidden_identities:
+                raise ValueError(f"{action_label} cannot be invoked by the bound direction session or executor")
+            if sess != mon_cid:
+                raise ValueError(f"{action_label} session does not match repo_manager_id.txt")
+
+    def _require_closed_engineering_review_for_request(self, area, state, topic, request_id, action_label):
+        """Unconditionally enforce monitor caller authorization and a closed engineering review bound to this request."""
+        self._require_monitor_caller(state, action_label)
+        local_h = state.get("local_handoff")
+        if not text(local_h):
+            raise ValueError(f"{action_label} requires an active local_handoff")
+        result_path = area / "codex_result.json"
+        if not result_path.is_file() or result_path.resolve() != result_path:
+            raise ValueError(f"{action_label} requires a closed codex_result.json engineering review first")
+        res_obj = read_object(result_path.read_bytes())
+        if (res_obj.get("topic") != topic
+                or res_obj.get("outcome") != "review"
+                or res_obj.get("review_kind") != "engineering"
+                or res_obj.get("handoff_sha256") != local_h
+                or not str(res_obj.get("reason") or "").startswith(f"{request_id}:")):
+            raise ValueError(
+                f"{action_label} requires codex_result.json with outcome='review', review_kind='engineering', "
+                f"matching handoff_sha256, and reason bound to {request_id}"
+            )
+
+    @staticmethod
+    def _safe_finite_float(val):
         import math
+        if not isinstance(val, (int, float)) or isinstance(val, bool):
+            return None
+        try:
+            fv = float(val)
+        except OverflowError:
+            return None
+        return fv if math.isfinite(fv) else None
+
+    def reconcile(self, topic, request_id, record=None, *, harvest_reconciled=False):
         with self.transaction(topic, shared=bool(harvest_reconciled)) as (area, state):
             if (area / "reopen_tx.json").exists() or (area / "handoff_tx.json").exists():
                 raise ValueError("pending reopen/handoff transaction journal must be finalized before reconcile")
             rec = state["requests"].get(request_id)
             if (rec is None or "rejection" in rec or "replacement" in rec
-                    or "interrupted_reconcile" in rec or "harvest_reconcile" in rec):
+                    or "interrupted_reconcile" in rec or "harvest_reconcile" in rec
+                    or "science_harvest_collect" in rec):
                 raise ValueError("unknown or already reconciled original Bridge request")
             if harvest_reconciled:
                 if record is not None:
                     raise ValueError("--harvest-reconciled cannot be combined with --record")
                 if rec["role"] != "execution":
                     raise ValueError("harvest-reconciled settlement applies only to execution requests")
+                self._require_closed_engineering_review_for_request(
+                    area, state, topic, request_id, "reconcile --harvest-reconciled"
+                )
                 batch = state["batch"]
                 slots = [] if batch is None else [x for x in batch["items"].values() if x.get("request") == request_id]
                 if len(slots) != 1 or slots[0]["status"] != "started":
@@ -1194,7 +1257,7 @@ class Controller:
                 job = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
                 if (not isinstance(rk, dict) or rk.get("status") != "done"
                         or not isinstance(job, dict) or job.get("status") != "done"
-                        or job.get("pid") is not None):
+                        or job.get("pid") is not None or job.get("worker_pid") is not None):
                     raise ValueError("Bridge host state is not a completed reconcile-harvest execution")
                 if job.get("attempt_id") != slot_attempt or rk.get("attempt_id") != slot_attempt:
                     raise ValueError("Bridge host harvest attempt_id does not match started execution slot")
@@ -1213,15 +1276,13 @@ class Controller:
                 task_ids = [str(tid) for tid in (rh.get("task_ids") or []) if str(tid)]
                 if rh.get("request") != request_id or hstat not in HARVEST_INFRA_STATUSES or not task_ids:
                     raise ValueError("reconciled_harvest proof has invalid request, harvest_status, or task_ids")
-                actual = rk.get("actual_gpuh")
-                if not (isinstance(actual, (int, float)) and not isinstance(actual, bool)
-                        and math.isfinite(float(actual)) and float(actual) > 0):
+                actual_f = self._safe_finite_float(rk.get("actual_gpuh"))
+                if actual_f is None or actual_f <= 0:
                     raise ValueError("reconciled_harvest requires positive finite actual_gpuh")
                 if "cpu_seconds" not in rh:
                     raise ValueError("reconciled_harvest proof missing explicit cpu_seconds")
-                cpu_s = rh["cpu_seconds"]
-                if not (isinstance(cpu_s, (int, float)) and not isinstance(cpu_s, bool)
-                        and math.isfinite(float(cpu_s)) and float(cpu_s) >= 0):
+                cpu_f = self._safe_finite_float(rh["cpu_seconds"])
+                if cpu_f is None or cpu_f < 0:
                     raise ValueError("reconciled_harvest requires non-negative finite cpu_seconds")
                 attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
                 if (attempt_dir / "reply.json").is_file() or (self.repository / rec["request"]).with_name("reply.json").is_file():
@@ -1239,8 +1300,8 @@ class Controller:
                 overlap = sorted(set(task_ids) & booked_tids)
                 if overlap:
                     raise ValueError(f"reconciled harvest task_ids already booked by another request: {overlap}")
-                add_gpu = round(float(actual), 6)
-                add_cpu = round(float(cpu_s), 6)
+                add_gpu = round(actual_f, 6)
+                add_cpu = round(cpu_f, 6)
                 cost = {"gpu_hours": add_gpu, "cpu_seconds": add_cpu}
                 spent = state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
                 spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + add_gpu, 6)
@@ -1358,6 +1419,232 @@ class Controller:
                     state["generation"] = state.pop("pending_generation")
             rec["rejection"] = pointer(self.repository, reply)
             return {"topic": topic, "request": request_id, "rejection": rec["rejection"]}
+
+    def collect_harvest(self, topic, request_id):
+        """Collect a host-verified completed done/rc=0 scientific harvest in-place so the batch can enter read-only accept."""
+        with self.transaction(topic, shared=True) as (area, state):
+            if (area / "reopen_tx.json").exists() or (area / "handoff_tx.json").exists():
+                raise ValueError("pending reopen/handoff transaction journal must be finalized before collect-harvest")
+            rec = state["requests"].get(request_id)
+            if (rec is None or "rejection" in rec or "replacement" in rec
+                    or "interrupted_reconcile" in rec or "harvest_reconcile" in rec
+                    or "science_harvest_collect" in rec):
+                raise ValueError("unknown or already settled original Bridge request")
+            if rec["role"] != "execution":
+                raise ValueError("collect-harvest applies only to execution requests")
+            self._require_closed_engineering_review_for_request(
+                area, state, topic, request_id, "collect-harvest"
+            )
+            batch = state["batch"]
+            slots = [] if batch is None else [
+                (name, x) for name, x in batch["items"].items() if x.get("request") == request_id
+            ]
+            if len(slots) != 1 or slots[0][1]["status"] != "started":
+                raise ValueError("collect-harvest requires a single started execution item")
+            item_name, slot = slots[0]
+            slot_attempt = slot.get("attempt")
+            if not text(slot_attempt):
+                raise ValueError("started execution slot missing attempt_id; cannot collect science harvest")
+            bstate = self.bridge.state(required=True)
+            rk = (bstate.get("by_request_key") or {}).get(request_id)
+            mid = rk.get("primary_mail") if isinstance(rk, dict) else None
+            job = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
+            if (not isinstance(rk, dict) or rk.get("status") != "done"
+                    or not isinstance(job, dict) or job.get("status") != "done"
+                    or job.get("pid") is not None or job.get("worker_pid") is not None):
+                raise ValueError("Bridge host state is not a completed reconcile-harvest --science execution")
+            if job.get("attempt_id") != slot_attempt or rk.get("attempt_id") != slot_attempt:
+                raise ValueError("Bridge host science harvest attempt_id does not match started execution slot")
+            if (job.get("contract") != rec.get("contract")
+                    or rk.get("evidence_digest") != rec.get("evidence_digest")):
+                raise ValueError("Bridge host science harvest contract/digest does not match original execution request")
+            local_h = state.get("local_handoff")
+            if local_h and (rec.get("local_handoff") != local_h
+                            or rk.get("local_handoff") != local_h
+                            or job.get("local_handoff") != local_h):
+                raise ValueError("Bridge host science harvest local_handoff does not match active handoff generation")
+            if rk.get("reconciled_harvest") is not None:
+                raise ValueError("request already carries infrastructure reconciled_harvest; cannot collect as science")
+            rsh = rk.get("reconciled_science_harvest")
+            if not isinstance(rsh, dict) or rsh.get("mode") != "science" or rsh.get("request") != request_id:
+                raise ValueError("Bridge host record lacks reconciled_science_harvest proof; run reconcile-harvest --science --apply first")
+            tasks_proof = rsh.get("tasks")
+            task_ids = rsh.get("task_ids")
+            if (not isinstance(tasks_proof, list) or not tasks_proof
+                    or not isinstance(task_ids, list) or not task_ids
+                    or [p.get("task_id") for p in tasks_proof if isinstance(p, dict)] != task_ids):
+                raise ValueError("reconciled_science_harvest proof has invalid tasks/task_ids")
+            hstat = str(rsh.get("harvest_status") or "").strip().lower()
+            if not is_valid_science_harvest_status(hstat):
+                raise ValueError(f"reconciled_science_harvest has unsupported harvest_status={hstat!r}")
+            actual_f = self._safe_finite_float(rk.get("actual_gpuh"))
+            if actual_f is None or actual_f <= 0:
+                raise ValueError("reconciled_science_harvest requires positive finite actual_gpuh")
+            if "cpu_seconds" not in rsh:
+                raise ValueError("reconciled_science_harvest proof missing explicit cpu_seconds")
+            cpu_f = self._safe_finite_float(rsh["cpu_seconds"])
+            if cpu_f is None or cpu_f < 0:
+                raise ValueError("reconciled_science_harvest requires non-negative finite cpu_seconds")
+            attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
+            if (attempt_dir / "reply.json").is_file() or (self.repository / rec["request"]).with_name("reply.json").is_file():
+                raise ValueError("attempt already produced a reply.json; use normal collect instead of collect-harvest")
+            self.bridge.ensure_gpu_available(
+                topic,
+                request_id,
+                required=True,
+                allow_verified_science_harvest=True,
+            )
+            already_booked = set(state.get("reconciled_harvest_rks") or [])
+            booked_tids = set(state.get("reconciled_harvest_tids") or [])
+            if request_id in already_booked:
+                raise ValueError(f"harvest request already booked: {request_id}")
+            overlap = sorted(set(task_ids) & booked_tids)
+            if overlap:
+                raise ValueError(f"harvest task_ids already booked by another request: {overlap}")
+
+            workdir_abs = scoped(self.repository, slot["workdir"])
+            repo_res = self.repository.resolve()
+            lexical_workdir = repo_res / Path(slot["workdir"])
+            if workdir_abs != lexical_workdir:
+                raise ValueError("isolated attempt work directory is redirected")
+            q_store = self.bridge.state_path.parent / "gpu_tasks.json"
+            q_rows_by_id = {
+                str(r.get("id") or ""): r
+                for r in (read_object(q_store.read_bytes()).get("tasks") or [])
+                if isinstance(r, dict) and r.get("id")
+            }
+            sha_map = rsh.get("harvest_sha256_by_task") or {}
+            artifacts: list[dict] = []
+            findings: list[str] = []
+            tp_statuses: set[str] = set()
+            for tp in tasks_proof:
+                tid_tp = str(tp.get("task_id") or "")
+                hp = tp.get("harvest_path")
+                hsha = str(tp.get("harvest_sha256") or "").lower()
+                tp_stat = str(tp.get("harvest_status") or "").strip().lower()
+                if not tid_tp or not text(hp) or not hsha or not is_valid_science_harvest_status(tp_stat):
+                    raise ValueError("reconciled_science_harvest task proof missing valid task_id, path, sha256, or status")
+                tp_statuses.add(tp_stat)
+                map_sha = str(sha_map.get(tid_tp) or "").lower()
+                if map_sha != hsha or (len(tasks_proof) == 1 and str(rsh.get("harvest_sha256") or "").lower() != hsha):
+                    raise ValueError(f"reconciled_science_harvest split-proof sha256 mismatch for {tid_tp}")
+                art_lex = repo_res / Path(hp)
+                if art_lex.resolve() != art_lex:
+                    raise ValueError(f"reconciled_science_harvest artifact path is redirected: {hp}")
+                art_ptr = {"path": hp, "sha256": hsha}
+                raw_art = evidence(self.repository, art_ptr, [workdir_abs])
+                art_obj = read_object(raw_art)
+                art_stat = str(art_obj.get("status") or "").strip().lower()
+                if not is_valid_science_harvest_status(art_stat) or art_stat != tp_stat:
+                    raise ValueError(
+                        f"science harvest artifact status={art_stat!r} invalid or conflicts with proof status={tp_stat!r}"
+                    )
+                if art_obj.get("completed") is False:
+                    raise ValueError(f"science harvest artifact {hp} contradicts completion with completed=False")
+                for fail_k in ("error", "exception", "traceback", "fatal_error"):
+                    fv_fail = art_obj.get(fail_k)
+                    if fv_fail not in (None, False, "", [], {}):
+                        raise ValueError(f"science harvest artifact {hp} contains contradictory failure field {fail_k!r}")
+                q_row = q_rows_by_id.get(tid_tp) or {}
+                cg_row = q_row.get("codex_general") if isinstance(q_row.get("codex_general"), dict) else {}
+                strict_cg_bound = (
+                    q_row.get("argv_task") == request_id
+                    and cg_row.get("topic") == topic
+                    and cg_row.get("request") == request_id
+                    and cg_row.get("attempt") == slot_attempt
+                )
+                if "request" in art_obj:
+                    if art_obj["request"] != request_id:
+                        raise ValueError(f"science harvest artifact {hp} request mismatches {request_id}")
+                elif not strict_cg_bound:
+                    raise ValueError(f"science harvest artifact {hp} omits request without strict codex_general binding")
+                if "attempt" in art_obj:
+                    if art_obj["attempt"] != slot_attempt:
+                        raise ValueError(f"science harvest artifact {hp} attempt mismatches {slot_attempt}")
+                elif not strict_cg_bound:
+                    raise ValueError(f"science harvest artifact {hp} omits attempt without strict codex_general binding")
+                artifacts.append(art_ptr)
+                findings.append(
+                    f"{hp} (host-verified done/rc=0 science harvest, status={tp_stat}, task={tid_tp})"
+                )
+            expected_agg_stat = next(iter(tp_statuses)) if len(tp_statuses) == 1 else "completed"
+            if hstat != expected_agg_stat:
+                raise ValueError(
+                    f"reconciled_science_harvest aggregate status={hstat!r} conflicts with task status={expected_agg_stat!r}"
+                )
+
+            add_gpu = round(actual_f, 6)
+            add_cpu = round(cpu_f, 6)
+            cost = {"gpu_hours": add_gpu, "cpu_seconds": add_cpu}
+            receipt_path = attempt_dir / "harvest-receipt.json"
+            receipt_payload = {
+                "schema_version": 1,
+                "source": "host_science_harvest",
+                "topic": topic,
+                "item": item_name,
+                "request": request_id,
+                "attempt": slot_attempt,
+                "task_ids": task_ids,
+                "harvest_status": hstat,
+                "artifacts": artifacts,
+                "cost": cost,
+                "proof_harvest_sha256": rsh.get("harvest_sha256"),
+            }
+            receipt_raw = encoded(receipt_payload)
+            if receipt_path.exists():
+                if receipt_path.resolve() != receipt_path or receipt_path.read_bytes() != receipt_raw:
+                    raise ValueError(f"conflicting pre-existing harvest receipt at {receipt_path}")
+            else:
+                immutable(receipt_path, receipt_raw)
+            receipt_ptr = pointer(self.repository, receipt_path)
+
+            spent = state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
+            spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + add_gpu, 6)
+            spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
+            already_booked.add(request_id)
+            booked_tids.update(task_ids)
+            state["reconciled_harvest_rks"] = sorted(already_booked)
+            state["reconciled_harvest_tids"] = sorted(booked_tids)
+            slot.update(
+                status="reported",
+                outcome="completed",
+                artifacts=artifacts,
+                findings=findings,
+                receipt=receipt_ptr,
+                cost=cost,
+                science_harvest_collected=True,
+                reconciled_science_harvest=rsh,
+            )
+            overrun = (
+                exceeds(cost, slot["contract"]["budget"])
+                or exceeds(state["spent"], effective_budget(state, area=area, repository=self.repository))
+            )
+            if overrun:
+                plan_strategy.persist_holds(
+                    area, topic, {}, "science-harvest resource overrun requires manual adjudication"
+                )
+                slot["budget_overrun"] = True
+            rec["science_harvest_collect"] = {
+                "actual_gpuh": add_gpu,
+                "cpu_seconds": add_cpu,
+                "task_ids": task_ids,
+                "harvest_status": hstat,
+                "harvest_sha256": rsh.get("harvest_sha256"),
+                "receipt_sha256": receipt_ptr["sha256"],
+                "artifacts": artifacts,
+                "findings": findings,
+                "budget_overrun": overrun,
+                "at": timestamp(),
+            }
+            return {
+                "topic": topic,
+                "item": item_name,
+                "request": request_id,
+                "outcome": "completed",
+                "spent": state["spent"],
+                "receipt": receipt_ptr,
+                "science_harvest_collect": rec["science_harvest_collect"],
+            }
 
     def _validate_readonly_reply(self, area, state, role, packet, reply):
         """Validate a returned read-only plan/accept receipt without mutating state or files."""
@@ -1778,7 +2065,7 @@ def main(argv=None):
     register = actions.add_parser("register")
     register.add_argument("--pack", type=Path, required=True)
     for name in ("status", "strategy", "handoff", "reopen-handoff", "ops-recover", "amend-budget", "plan-request", "sign", "execution-request", "dispatch", "start",
-                 "collect", "acceptance-request", "accept", "hold", "rebind", "reconcile", "recover-readonly"):
+                 "collect", "collect-harvest", "acceptance-request", "accept", "hold", "rebind", "reconcile", "recover-readonly"):
         command = actions.add_parser(name)
         command.add_argument("topic")
         if name in ("handoff", "reopen-handoff", "ops-recover", "plan-request", "execution-request", "acceptance-request", "recover-readonly"):
@@ -1801,7 +2088,7 @@ def main(argv=None):
         if name == "start":
             command.add_argument("--request", required=True)
             command.add_argument("--attempt", required=True)
-        if name in ("reconcile", "dispatch", "recover-readonly"):
+        if name in ("reconcile", "collect-harvest", "dispatch", "recover-readonly"):
             command.add_argument("--request", required=True)
         if name == "reconcile":
             command.add_argument("--record", type=Path, default=None)
