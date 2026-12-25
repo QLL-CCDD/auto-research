@@ -6,6 +6,8 @@
 
 ## 何时执行
 
+统计判决、代理评测与跨论文数据复用可先填写[反例检查单](audits/2026-12-15_bench04_reaudit/checklist.md)。其中 G37 用独立重复的误拒区间区分超界、证据不足和受测范围内达标，G41 通过注入错误检查验证器的覆盖盲区。参见 [BENCH-04 的反例与复算](audits/2026-12-15_bench04_reaudit/README.md)。
+
 | 节点 | 必过门禁 | 执行者 |
 |---|---|---|
 | 立项（0-GPU） | G14、G18（双路查重 `novelty_audit_log.json` stage=ideation + `run_p_accept_gate.py search-peers` 扫 5.7 万篇顶会录用库）、G22、G36（arXiv API 标题+任务域强核验）、G38（公开表一手 `.tex` 溯源）、G40（语料组合指纹查重）、**G42（反 1+1=2 具名靶子 + 目标顶会载体对齐 + `search-peers` 相似度预检）** | 立项 agent + 1 个独立检索 agent |
