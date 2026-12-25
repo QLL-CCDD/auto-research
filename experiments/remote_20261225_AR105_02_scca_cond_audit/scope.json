@@ -1,0 +1,52 @@
+{
+  "id": "AR105-02",
+  "title": "Beyond Random Balls: Auditing Moment Collapse, Correlation Blindness, and Conditional Cancellation in Sample-Based Distribution Evaluation (SCCA)",
+  "lane": "AR105",
+  "track": "bench_eval_diag",
+  "created_at": "2026-12-25",
+  "brief": {
+    "claim_type": "diagnostic_and_method",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.252,
+    "covered": false,
+    "crowding": 7,
+    "loss": "Sample-based conditional distribution evaluators such as MIRA (ICML 2026 Spotlight) and TARP (ICML 2023) suffer four structural blind spots: (1) MIRA collapses identically to a single quadratic rank moment 1/2 + E[U(1-U)], making it non-proper and blind to rank-shape cancellation; (2) isotropic random balls admit a bias-dispersion cancellation manifold where strongly biased, overdispersed models achieve exact MIRA=2/3 and near-zero isotropic TARP-CvM, outranking sharp unbiased models; (3) isotropic balls, random-1D projected SBC, and predictive-covariance PCA pre-ranks lose correlation discrimination in high dimensions (especially under factorized predictors Sigma_q = I); and (4) marginal pooling masks opposite x-conditional miscalibrations when d_x != d_y, while naive cross-fold PIT pooling inflates Type-I error.",
+    "prior": "TARP (arXiv:2302.03026, ICML 2023) and MIRA (arXiv:2605.02014, ICML 2026 Spotlight) evaluate sample-only coverage in random Euclidean balls; TARP-CvM (arXiv:2611.15829) adds measurement-dependent ball training losses; Laajil et al. (arXiv:2601.22895) and Allen et al. (arXiv:2307.05846) introduce predictive-covariance PCA and hand-crafted multivariate pre-rank functions; Pinson & Tastu (2013), Scheuerer & Hamill (2015), Ziel & Berk (arXiv:1910.07325), and Alexander et al. (arXiv:2101.12693) analyze Energy/Variogram scoring rules; L-C2ST (arXiv:2306.03580), Discriminative Calibration (arXiv:2305.14593), NN-CK2ST (arXiv:2407.16550), LADaR/Cal-PIT (arXiv:2205.14568), R_HSIC (arXiv:2106.00394), and ERT (ICML 2026 OpenReview:vaApZm6MKM) test local/conditional calibration; Neyman (1937) and Brocker (2021) define Legendre-PIT identification functions.",
+    "gap": "No pre-2026-12 work proves MIRA's exact quadratic moment collapse and isotropic TARP/MIRA bias-dispersion cancellation manifold, or unifies (1) 2-fold cross-fitted standardized-residual spectral contrasts (mean-bias + top/bottom residual-covariance eigenvectors + 4th-moment FastICA kurtosis + radial/lag guard) yielding exact finite-sample Uniform 1D PITs even when Sigma_q = I, (2) classifier-free Legendre-basis HSIC(X, [psi_1(U), psi_2(U)]) separating x-conditional bias from dispersion for arbitrary d_x != d_y, and (3) provably valid fold-wise p-value/e-value aggregation eliminating cross-fold pooling FPR inflation.",
+    "baseline": "Sample-based coverage & pre-ranks: MIRA (arXiv:2605.02014), TARP-ECP (arXiv:2302.03026), isotropic TARP-CvM (arXiv:2611.15829), q-Whitened TARP-CvM, Signed Coordinate-Only PIT CvM, Random-1D Projected SBC (MIRA Appx E.3.5), Predictive-Covariance PCA Pre-Rank (Laajil et al. arXiv:2601.22895), Hand-Crafted Pre-Ranks (Allen et al. arXiv:2307.05846), PQMass (arXiv:2402.04355). Proper scoring rules: Energy Score, Variogram Score (p=0.5). Local/conditional diagnostics: L-C2ST (arXiv:2306.03580), Discriminative Calibration (arXiv:2305.14593), NN-CK2ST (arXiv:2407.16550), LADaR/Cal-PIT (arXiv:2205.14568), R_HSIC (arXiv:2106.00394), and ERT (OpenReview:vaApZm6MKM).",
+    "falsifier": "Stage-0a fails if G27 zero-effect null FPR exceeds 5% (95% upper bound > 8%), if bias-dispersion cancellation / high-D correlation / hidden-bimodality / x-conditional counterexamples fail to separate SCCA from MIRA/TARP/Predictive-PCA/Rand1D-SBC by >= +30 pp detection power at alpha=0.05, or if G37 twin-split calibration fails. Stage-0b on real sbibm and ETT/Weather models fails if strongest sample-based baseline already achieves >= 92% miscalibration detection AUROC / >= 0.90 model-selection Spearman rho (no headroom), or if SCCA gains < +8.0 pp detection power at controlled alpha=0.05 FPR (or < +0.10 model-selection Spearman rho) over MIRA, TARP-CvM, Predictive-PCA, and L-C2ST/NN-CK2ST.",
+    "overturned_targets": [
+      "MIRA (Sharief et al., ICML 2026 Spotlight, arXiv:2605.02014): claims MIRA is a reliable scalar sample-based score for conditional distribution accuracy and model comparison targeting 2/3; we prove MIRA = 1/2 + E[U(1-U)] identically, exposing a bias-dispersion cancellation manifold where 1.2-sigma biased overdispersed predictors beat sharp unbiased models by 4.5x on MIRA and hit exact 2/3, alongside high-D correlation blindness and d_x != d_y conditional cancellation.",
+      "TARP (Lemos et al., ICML 2023, arXiv:2302.03026) and isotropic TARP-CvM (Remy et al., arXiv:2611.15829): default uniform random-ball coverage suffers both bias-dispersion cancellation (12x inversion on Biased b=1.2, s=1.70 vs unbiased s=0.85) and O(1/sqrt(D)) high-dimensional correlation blindness on factorized and sign-flipped covariance predictors.",
+      "Random-1D Projected SBC (MIRA Appx E.3.5) and Predictive-Covariance PCA Pre-Rank (Laajil et al., arXiv:2601.22895): random 1D projections decay at O(1/sqrt(D)) on sparse/local correlation mismatches (1,230x weaker than structured lag contrast at D=128), while predictive-PCA pre-ranks collapse completely whenever the candidate model is factorized/isotropic (Sigma_q = I) with degenerate eigenbasis."
+    ],
+    "premortem_triviality": "This is neither a restatement of Energy Score correlation decay nor naive PCA-on-predictions: we prove the exact MIRA = 1/2 + E[U(1-U)] moment collapse and expose a concrete isotropic cancellation manifold where even full-CDF TARP-CvM ranks a 1.2-sigma biased predictor 12x better than a sharp unbiased model, prove that predictive-covariance PCA (2601.22895) is degenerate under factorized models while cross-fitted standardized-residual spectral+kurtosis contrasts restore 2,974x correlation sensitivity and p=4.7e-10 hidden-bimodality detection with zero Gaussian assumptions, and prove naive cross-fold PIT pooling inflates null FPR to 12.0% at D=32 (fixed via distribution-free fold-wise aggregation paired with classifier-free Legendre-HSIC for d_x != d_y)."
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR105_02_scca_cond_audit",
+    "target_venue": "ICML 2027 Main Track",
+    "statistical": true,
+    "ml_models": [
+      "NPE-MAF (Masked Autoregressive Flow Posterior Estimator)",
+      "NPE-NSF (Neural Spline Flow Posterior Estimator)",
+      "MDN (Mixture Density Network Posterior Estimator)",
+      "Deep Ensemble Multivariate Gaussian Posterior Estimator",
+      "DeepAR (Diagonal & Low-Rank Gaussian Probabilistic Forecaster)",
+      "PatchTST-Prob (Factorized Student-t / Gaussian Forecaster)",
+      "DLinear-Prob (Factorized Gaussian Forecaster)",
+      "Temporal Transformer-LR (Low-Rank Multivariate Gaussian Forecaster)"
+    ],
+    "public_benchmark": [
+      "sbibm (Simulation-Based Inference Benchmark, arXiv:2101.04653: SLCP, Two Moons, Gaussian Mixture, Lotka-Volterra, Gaussian Linear Uniform)",
+      "Multivariate Probabilistic Time-Series Forecasting (ETTh1, ETTm1, Weather, Exchange — standard GluonTS/ProbTS multi-horizon splits)"
+    ],
+    "axis": "Miscalibration Detection Power (TPR at controlled alpha=0.05 FPR) & Model-Selection Rank Correlation (Spearman rho vs Ground-Truth Posterior/NLL Oracle) over strongest sample-based baseline (MIRA, TARP-CvM, Predictive-PCA, L-C2ST, NN-CK2ST)",
+    "unit": "percentage points (pp) of Detection Power at alpha=0.05 (0-100 scale) and Spearman rho (0-1 scale)",
+    "target": 25.0,
+    "minimum": 8.0,
+    "cost_cap": 10.0,
+    "guard": "G27 zero-effect null FPR <= 5.0% (95% Wilson upper bound <= 8.0%) across D in {2, 8, 32, 128} and G37 twin-split calibration pass; zero Type-I inflation on well-calibrated ground-truth MCMC / exact-Gaussian posteriors; strict torch.float32 (allow_tf32=False), same-GPU all-arm parity, zero mazes/navigation, zero VLA/BC/SFT/flow-action-heads, zero 3B+ models.",
+    "stop": "STOP immediately at Stage-0a (<=0.5 GPUh) if G27 null FPR > 5% (95% UB > 8%) or if SCCA fails to exceed MIRA/TARP-CvM/Predictive-PCA/Rand1D-SBC by >= +30 pp power on canonical counterexamples; STOP at Stage-0b (<=2.5 GPUh) if strongest sample-based baseline already achieves >= 92% detection AUROC and >= 0.90 selection Spearman rho (saturated), or if SCCA gains < +8.0 pp detection power (and < +0.10 selection Spearman rho) over MIRA, TARP-CvM, Predictive-PCA, and L-C2ST/NN-CK2ST.",
+    "split": "Disjoint probe_seeds=[0,1] (Stage-0a/0b) vs holdout_seeds=[101,202,303] (Tier-1/Confirm); on sbibm split by independent simulation instance ID, on ETT/Weather/Exchange ALL cross-fitting folds and block-bootstrap CIs use contiguous non-overlapping chronological blocks with gap buffer >= forecast horizon H (zero horizon overlap, G29)."
+  }
+}
