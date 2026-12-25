@@ -156,6 +156,71 @@
       ],
       "hits": [
         {
+          "arxiv_id": "2611.10987",
+          "canonical_id": "arXiv:2611.10987",
+          "title": "Horizon-Scalable Q-Learning",
+          "venue": "arXiv Nov 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-11-07",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "HQL performs density-ratio-free value-space hard/soft advantage gating over contiguous segments with backward recursion on OGBench, using an offline BC behavior sampler and signed control-variate Eq.6 (-Q_bar) that produces negative signed measures in C51 distributional critics and uses a discontinuous hard indicator gate. ValTrace targets (1) online and O2O continuous control (SAC+TD3) without an offline BC behavior sampler, (2) strictly non-negative convex pushforward mixtures for C51/HL-Gauss distributional critics (zero signed measure violations), and (3) smooth w'(0)=0 gating with independent gate/bootstrap SAC sampling (a_tilde_gate perp a_tilde_boot). HQL-Hard-1L and HQL-Soft-1L are included as mandatory head-to-head baselines in Stage-0a and Stage-0b.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.10987"
+        },
+        {
+          "arxiv_id": "2209.07550",
+          "canonical_id": "arXiv:2209.07550",
+          "title": "Human-level Atari 200x faster",
+          "venue": "arXiv Sep 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-09-15",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "MEME introduces Soft Watkins' Q(lambda) for discrete Atari using soft action-value differences for trace cutting in discrete action spaces. ValTrace extends value-space trace gating to continuous high-DoF deterministic/stochastic control (TD3/SAC) with independent gate/bootstrap sampling, explicit target-error-aware Theorem 2 bias bound gamma*(tau+2*eps)/(1-gamma), and strictly non-negative C51/HL-Gauss distributional convex pushforward mixtures.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2209.07550"
+        },
+        {
+          "arxiv_id": "2611.05666",
+          "canonical_id": "arXiv:2611.05666",
+          "title": "Revisiting Critic Estimation in Soft Actor-Critic Algorithms",
+          "venue": "arXiv Nov 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-11-03",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SAC-lambda-R adds per-step soft-entropy rewards r_tilde and IS-free constant-lambda returns over contiguous trajectory segments in SAC, but uses a fixed action-blind lambda without advantage-based truncation of stale/toxic off-policy transitions. Included as a mandatory deconfounding baseline (identical r_tilde and contiguous segment sampling) in Stage-0a and Stage-0b.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.05666"
+        },
+        {
+          "arxiv_id": "2605.05812",
+          "canonical_id": "arXiv:2605.05812",
+          "title": "Long-Horizon Q-Learning: Accurate Value Learning via n-Step Inequalities",
+          "venue": "arXiv May 2026",
+          "primary_category": "cs.AI",
+          "published": "2026-05-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "LQL uses multi-step max/inequality lower-bound backups to combat n-step off-policy underestimation, which introduces optimistic upward bias under stochastic rewards and is incompatible with C51 convex pushforward mixtures. Included as a direct Stage-0a/0b baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.05812"
+        },
+        {
+          "arxiv_id": "2006.07442",
+          "canonical_id": "arXiv:2006.07442",
+          "title": "Self-Imitation Learning via Generalized Lower Bound Q-learning",
+          "venue": "arXiv Jun 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-06-12",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "LBQL takes max(y_1, y_n) lower-bound targets for self-imitation, inducing strong positive selection bias under stochastic rewards and high variance. Included as a direct Stage-0a/0b baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2006.07442"
+        },
+        {
           "arxiv_id": "2611.24413",
           "canonical_id": "arXiv:2611.24413",
           "title": "MINT: Meeting-time Indicators for Truncation in Multi-Step Off-Policy RL",
@@ -467,7 +532,7 @@
           "url": "https://arxiv.org/abs/2403.03950"
         }
       ],
-      "summary": "Dual-path zero-shared-context independent audit (Auditor A RL-domain: YELLOW across 18 queries; Auditor B de-embodied Bellman/operator theory: YELLOW across 16 queries; union: YELLOW, 34 queries, 0 RED collisions, 23/23 arXiv IDs G36 verified <= 2026-11-18, zero 2612.*). No prior work defines the pre-transition F_{t+k}-measurable rational value-space advantage gate w_k = (1-d_{t+k-1}) * tau_t/(tau_t + |Q_bar(s,a) - Q_bar(s,a_tilde)|) with residual-calibrated scale tau_t, SAC on-policy soft-entropy step rewards r_tilde, uniform-lookahead contiguous segment batching (<=1.06x GPU wall-clock), exact horizon- and dimension-free bias bound ||Q_ValTrace^pi - Q^pi||_inf <= gamma*tau/(1-gamma), and non-negative importance-free C51/HL-Gauss distributional convex mixtures. All closest 2026 neighbors (MINT 2611.24413, Gated Q-learning 2607.28916, ENQ 2608.02034, Ex-Retrace 2611.13275, CPQL 2605.14779, T-SAC 2503.03660) and foundational predecessors (Tang et al. 2207.07570/2402.05766, PiLaR 2402.03903, Policy-Age 9DQ0SdY4UIz) are explicitly credited, differentiated, and locked into Stage-0a/0b baselines."
+      "summary": "Dual-path zero-shared-context independent audit updated after blank external review (HOLD) to include 5 additional G36-verified prior works (28/28 arXiv IDs G36 verified <= 2026-11-18, zero 2612.*): HQL (2611.10987, high), MEME / Soft Watkins Q(lambda) (2209.07550, high), SAC-lambda-R (2611.05666, medium), LQL (2605.05812, medium), and LBQL (2006.07442, medium). Unique defensible wedge re-anchored on: (1) online and O2O continuous control (SAC+TD3) without an offline BC behavior sampler; (2) strictly non-negative convex pushforward mixtures for C51/HL-Gauss distributional critics (avoiding HQL Eq.6 signed -Q_bar negative measures and ENQ/LQL cross-entropy incompatibility); and (3) smooth w'(0)=0 value-space gating with strictly independent SAC gate/bootstrap sampling (a_tilde_gate perp a_tilde_boot). HQL-Hard-1L, HQL-Soft-1L, SAC-lambda-R, LQL/LBQL, and is_offline are all locked as mandatory head-to-head comparators in Stage-0a and streamlined Stage-0b."
     }
   ]
 }
