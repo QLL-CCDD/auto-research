@@ -1,0 +1,258 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR101-02",
+      "verdict": "GREEN",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_retriever_a",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"off-policy\" \"feature covariance\" \"eigenvalue\" OR \"positive definite\" temporal difference learning"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"deadly triad\" \"feature\" OR \"representation\" regularization deep reinforcement learning"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"DR3\" \"feature co-adaptation\" OR \"dot product\" off-policy continuous control OR TD"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Riemannian\" OR \"affine-invariant\" \"covariance\" reinforcement learning critic"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"CrossQ\" \"BatchNorm\" \"distribution shift\" OR \"covariance\" OR \"weight normalization\" SimbaV2 OR FlashSAC"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"SMAC: Score-Matched Actor-Critics for Robust Offline-to-Online Transfer\""
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"generalized eigenvalue\" \"off-policy\" temporal difference reinforcement learning"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"whitened\" \"covariance\" \"target\" critic reinforcement learning"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "openreview \"deadly triad\" OR \"feature shift\" OR \"covariance alignment\" off-policy critic RL"
+            }
+          ]
+        },
+        {
+          "name": "independent_retriever_b",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Kolter\" OR \"Ghosh\" \"off-policy\" \"positive definite\" OR \"covariance\" representation TD stability reinforcement learning"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"CORAL\" OR \"covariance matching\" OR \"covariance alignment\" \"off-policy\" reinforcement learning critic"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Mahalanobis\" OR \"generalized eigenvalue\" \"off-policy\" reinforcement learning TD stability"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"projected Bellman\" OR \"semi-gradient\" \"feature covariance\" representation learning deep RL"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Hellmann-Feynman\" OR \"Riemannian\" \"eigenvalue\" \"covariance\" regularization reinforcement learning"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"CrossQ\" \"SimbaV2\" OR \"FlashSAC\" \"BatchNorm\" OR \"LayerNorm\" off-policy critic high UTD"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"OGBench\" \"offline-to-online\" \"covariance\" OR \"distribution shift\" OR \"feature\" critic stability"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"stabilizing semi-gradient\" OR \"one-sided\" \"covariance\" OR \"spectral\" \"reinforcement learning\" OR \"TD learning\""
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "site:openreview.net \"covariance\" \"off-policy\" \"semi-gradient\" OR \"deadly triad\" \"reinforcement learning\""
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"DMControl\" \"OGBench\" \"SimbaV2\" OR \"CrossQ\" off-policy"
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2007.05520",
+          "canonical_id": "arXiv:2007.05520",
+          "title": "Representations for Stable Off-Policy Reinforcement Learning",
+          "venue": "ICML 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-07-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Analyzes linear off-policy TD stability via positive-definiteness of A=Sigma_D-gamma*Sigma_{D,pi} and constructs fixed transition-aligned representations; SpecGuard-TD formulates the generalized spectral shift ratio rho_shift = lambda_max(Sigma_D^{-1/2} Sigma_pi Sigma_D^{-1/2}) < 1/gamma^2 as an end-to-end differentiable, one-sided SPD Riemannian regularizer for nonlinear deep actor-critics via Hellmann-Feynman subspace iteration.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2007.05520"
+        },
+        {
+          "arxiv_id": "2112.04716",
+          "canonical_id": "arXiv:2112.04716",
+          "title": "DR3: Value-Based Deep Reinforcement Learning Requires Explicit Regularization",
+          "venue": "ICLR 2022",
+          "primary_category": "cs.LG",
+          "published": "2021-12-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DR3 penalizes unwhitened pairwise dot products phi(s,a)^T phi(s',a') to curb feature co-adaptation in offline RL, which is neither affine-invariant nor one-sided and degrades smooth continuous control; SpecGuard-TD permits arbitrary consecutive correlation whenever Sigma_pi <= Sigma_D and directly guards unstable generalized tail eigenvalues.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2112.04716"
+        },
+        {
+          "arxiv_id": "1902.05605",
+          "canonical_id": "arXiv:1902.05605",
+          "title": "CrossQ: Batch Normalization in Deep Reinforcement Learning for Greater Sample Efficiency and Simplicity",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.LG",
+          "published": "2019-02-14",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "CrossQ removes target networks at UTD=1 via joint [(s,a);(s',a')] BatchRenorm; SpecGuard-TD proves diagonal joint-BN is blind to rotated subspace shift and breaks under non-uniform replay / small batch sizes, whereas one-sided full-covariance spectral guarding is affine-invariant and BatchNorm-free.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1902.05605"
+        },
+        {
+          "arxiv_id": "2502.07523",
+          "canonical_id": "arXiv:2502.07523",
+          "title": "Scaling Off-Policy Reinforcement Learning with Batch and Weight Normalization",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-02-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "CrossQ+WN adds Weight Normalization to CrossQ for high-UTD scaling without resets; retains joint BatchNorm coordinate-axis diagonal limitation and unweighted mixture-moment skew under non-uniform replay, directly tested as Veto-1a comparator.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.07523"
+        },
+        {
+          "arxiv_id": "2502.15280",
+          "canonical_id": "arXiv:2502.15280",
+          "title": "Hyperspherical Normalization for Scalable Deep Reinforcement Learning",
+          "venue": "ICML 2025 (Spotlight)",
+          "primary_category": "cs.LG",
+          "published": "2025-02-21",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SimbaV2 normalizes features and weights to the unit hypersphere (fixing trace(Sigma_D)=trace(Sigma_pi)=1); SpecGuard-TD shows unit-sphere features can still suffer rho_shift >> 1/gamma^2 in low-variance tail directions and composes cleanly as a drop-in regularizer on SimbaV2.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.15280"
+        },
+        {
+          "arxiv_id": "2604.04539",
+          "canonical_id": "arXiv:2604.04539",
+          "title": "FlashSAC: Fast and Stable Off-Policy Reinforcement Learning for High-Dimensional Robot Control",
+          "venue": "RSS 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-04-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "FlashSAC stabilizes large-batch (2048) ultra-low-UTD (2/1024) SAC via joint BN + RMSNorm + WN; does not address full-covariance off-policy spectral shift in high-UTD, small-batch, or non-uniform replay regimes.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2604.04539"
+        },
+        {
+          "arxiv_id": "2605.10236",
+          "canonical_id": "arXiv:2605.10236",
+          "title": "When Does Non-Uniform Replay Matter in Reinforcement Learning?",
+          "venue": "NeurIPS 2026 (Spotlight)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Introduces Truncated Geometric non-uniform replay based purely on transition age and entropy; SpecGuard-TD provides the representation-level spectral guardrail that prevents critic destabilization when paired with non-uniform replay.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.10236"
+        },
+        {
+          "arxiv_id": "1607.01719",
+          "canonical_id": "arXiv:1607.01719",
+          "title": "Deep CORAL: Correlation Alignment for Deep Domain Adaptation",
+          "venue": "ECCV 2016 Workshops",
+          "primary_category": "cs.CV",
+          "published": "2016-07-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Deep CORAL applies two-sided Euclidean Frobenius matching ||Sigma_S - Sigma_T||_F^2 for supervised domain adaptation; blind to low-variance tail ratio blowup and penalizes safe contraction directions (mu_k <= 1), included directly as Veto-1b comparator.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1607.01719"
+        },
+        {
+          "arxiv_id": "2605.04100",
+          "canonical_id": "arXiv:2605.04100",
+          "title": "Regularized Centered Emphatic Temporal Difference Learning",
+          "venue": "arXiv (cs.AI)",
+          "primary_category": "cs.AI",
+          "published": "2026-05-02",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Regularizes scalar centering block in linear Emphatic TD; unrelated to deep critic feature-covariance generalized spectra.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.04100"
+        },
+        {
+          "arxiv_id": "2508.07452",
+          "canonical_id": "arXiv:2508.07452",
+          "title": "Stackelberg Coupling of Online Representation Learning and Reinforcement Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-04-20",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "SCORER uses bi-level Stackelberg two-timescale optimization between encoder and Q-head without covariance whitening or generalized spectral constraints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2508.07452"
+        },
+        {
+          "arxiv_id": "2512.15036",
+          "canonical_id": "arXiv:2512.15036",
+          "title": "Spectral Representation-based Reinforcement Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-12-17",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Learns spectral decompositions of transition operators P^pi for dynamics abstraction rather than semi-gradient TD covariance-shift stability.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2512.15036"
+        },
+        {
+          "arxiv_id": "2410.20092",
+          "canonical_id": "arXiv:2410.20092",
+          "title": "OGBench: Benchmarking Offline Goal-Conditioned RL",
+          "venue": "ICLR 2025",
+          "primary_category": "cs.LG",
+          "published": "2024-10-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "OGBench benchmark suite; we use only its 3D robotic manipulation datasets (cube-single, cube-double, scene) as a zero-navigation offline-to-online cross-suite.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.20092"
+        }
+      ],
+      "summary": "Dual-path independent de-embodied audit (Auditor A: GREEN, Auditor B: GREEN; union: GREEN, 0 high-overlap collisions). No pre-Dec 2026 paper proposes a one-sided affine-invariant SPD Riemannian generalized-eigenvalue regularizer enforcing rho_shift = lambda_max(Sigma_D^{-1/2} Sigma_pi Sigma_D^{-1/2}) < 1/gamma^2 in deep off-policy critics via amortized EMA Cholesky + warm-started subspace iteration + exact two-sided Hellmann-Feynman gradients. Must cite and baseline against Ghosh & Bellemare (2007.05520), Kolter (2011), Manek & Kolter (NeurIPS 2022), DR3 (2112.04716), CrossQ (1902.05605), CrossQ+WN (2502.07523), SimbaV2 (2502.15280), FlashSAC (2604.04539), Non-Uniform Replay (2605.10236), and Deep CORAL (1607.01719). arXiv:2612.* excluded as exempt concurrent work."
+    }
+  ]
+}
