@@ -1,0 +1,66 @@
+{
+  "id": "AR106-02",
+  "title": "SC-QRM: Stratified Conservative Quasimetric Reward Learning via Reverse-Triangle Failure Boundary Propagation and Soft-Min Goal-Bank PBRS",
+  "lane": "AR106",
+  "track": "cross_frontier",
+  "date": "2026-12-25",
+  "branch": "remote-exp/AR106-02",
+  "brief": {
+    "covered": false,
+    "claim_type": "method",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.259,
+    "crowding": 2,
+    "loss": "Inheriting official QRL twin-IQE parameterization (num_critics=2, d_bar(s,g)=max(d_1(s,g),d_2(s,g)), IQE(2048,64), eps=0.25), SC-QRM replaces uniform QRL/QRM training with: (1) decoupled dual-Lagrange feasible-segment upper bounds L_UB_strat = lam_s*(E_{D_succ}[[d(s_i,s_j)-C_ij]_+^2] - eps^2) + lam_f*(E_{D_fail}[[d(s_i,s_j)-C_ij]_+^2] - eps^2); (2) K-invariant stratified push-apart + certified terminal-failure-to-goal boundary repulsion L_push_SC = (1-eta)*E_{D_bal x D_bal}[softplus(c_off - d(s,g), beta)] + eta*E_{s_T in G_fail_term, g+ in G+}[softplus(c_off - d(s_T, g+), beta)] (zero time-fraction heuristic; propagates backward over stalled/trapped failure basins via reverse triangle inequality d(s_t,g+) >= d(s_T,g+) - d(s_T,s_t) while sparing productive shared prefixes where d(s_T, s_pre) is large); and (3) scale-normalized pessimistic soft-min goal-bank PBRS potential Phi(s) = -d_soft_cons(s, G+)/sigma_d with d_soft_cons(s,G+) = -tau*log((1/M)*sum_{g in G+} exp(-d_bar(s,g)/tau)) and r_shape = gamma*Phi(s') - Phi(s).",
+    "prior": "QRM (Yoo et al., ICLR 2027, OpenReview ym9Apmox4B) learns optimal rewards from imperfect/failed videos via QRL triangle-inequality bounds and hard nearest-goal min_g distillation for MetaWorld SAC, yet Fig. 5a exhibits 1x failed-data degradation and marginal 50x gain with overlapping CIs; QRL (Wang et al., ICML 2023, arXiv:2304.01203; github quasimetric-learning/quasimetric-rl) introduces IQE, twin critics num_critics=2 with max(d_1,d_2), uniform batch-roll GlobalPushLoss (torch.roll), and single-multiplier LocalConstraintLoss; CGCIVL (Ke et al., ICML 2025, PMLR 267) adds uniform unconnected-pair pessimism in offline GCRL; TMD (Myers et al., NeurIPS 2025, arXiv:2509.20478) unifies contrastive successor features with MRN for offline GCRL; HiRE (Niu et al., CoRL 2026, arXiv:2609.27068) uses training-free symmetric vMF-KDE log-ratios over B+/B- without quasimetric stitching; TimeRewarder (ICML 2026 Spotlight XztRm216YS), Multistep QRL (ICLR 2026, arXiv:2511.07730), and Eik-HiQRL (ICLR 2026, arXiv:2512.12046).",
+    "gap": "Adding Kx failed trajectories to QRL/QRM breaks reward learning via two provable mechanisms: (1) Push-Apart Dilution & Constraint Flooding: verified in official quasimetric-rl GlobalPushLoss (torch.roll over pooled batch), uniform sampling wastes K^2/(K+1)^2 repulsive gradient capacity on fail-vs-fail pairs (96.1% at K=50) and shrinks D_succ constraint share to 1/(K+1), causing encoder aliasing and triangle-inequality shortcut leakage into near-miss failure traps; meanwhile uniform failure penalties (HiRE / CGCIVL-style) over-penalize productive early shared prefixes of failed trajectories; (2) Goal-Bank Hard-Min Winner's Curse: taking min_{g in G+} d(s,g) over M goal states injects an O(sigma(s)*sqrt(log M)) optimistic reward bias specifically on high-variance near-miss/OOD failure states, turning dead-end basins into PBRS reward attractors.",
+    "baseline": "All quasimetric arms inherit identical QRL twin-IQE (num_critics=2, max(d_1,d_2)) for strict fairness: Vanilla All-Data QRM (unstratified torch.roll + single Lagrange + hard min_g), Veto-0a Success-Only QRM (drops D_fail), Veto-0b 50/50 Stratified QRM (2-line dataloader balance only, no terminal boundary push or soft-min), Veto-0c Vanilla QRM + 1-line SoftMin goal bank, Veto-0d Uniform Failure-All-States Repulsion (CGCIVL/HiRE-style uniform penalty on all failed states), Veto-0e HiRE (CoRL 2026 training-free symmetric KDE log-ratio B+/B-), Sparse-Only SAC/TD3, and TMD (arXiv:2509.20478, Tier-1).",
+    "falsifier": "Falsified and HARD-STOPPED if (1) Stage-0a Microscope Probe fails to reproduce failure-trajectory poisoning/flatlining of Vanilla QRM vs Veto-0a Success-Only QRM OR near-miss failure trap rate < 15% OR downstream RL headroom above strongest of {Vanilla QRM, Veto-0a..0e, Sparse SAC} is < 10 pp; OR (2) Stage-0b SC-QRM fails to beat ALL of {Vanilla QRM, Veto-0a Success-Only, Veto-0b 50/50 Stratified, Veto-0c SoftMin-Only, Veto-0d Uniform-Fail-Push, Veto-0e HiRE} by >= +5.0 pp net SR on paired probe seeds, OR fails to reduce near-miss trap false-peak rate by >= 50% while preserving early-prefix stitching progress correlation >= Veto-0a.",
+    "transfer_scope": "Cross-suite (MetaWorld 3D manipulation scarce-success + Kx real suboptimal failures & OGBench manipulation cube-single/cube-double/scene scarce-success + non-reaching play/failure segments, zero navigation/mazes), cross-backbone (SAC & TD3), cross-quasimetric (IQE & MRN), tested both with PBRS-only (zero bonus) and Sparse+PBRS."
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR106_02_sc_qrm",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "Twin IQE Quasimetric Reward Network (inherited from official QRL num_critics=2)",
+      "Twin MRN Quasimetric Reward Network (cross-architecture ablation)",
+      "SAC (Twin-Q Soft Actor-Critic downstream RL)",
+      "TD3 (Twin-Q Deterministic Actor-Critic downstream RL)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "MetaWorld (peg-insert-side, bin-picking, pick-place, assembly; N_succ=5 scarce successes + K in {0, 1, 10, 50}x real suboptimal failed policy rollouts; zero-shaping PBRS-only & Sparse+PBRS)",
+      "OGBench Manipulation (cube-single-play, cube-double-play, scene-play; scarce goal-reaching trajectories + abundant non-reaching/failed play trajectories; zero navigation/mazes)"
+    ],
+    "public_benchmark_count": 2,
+    "axis": "Primary: Downstream Sparse-Reward RL Success Rate & Sample-Efficiency AUC under Scarce Success + Kx Failed Trajectories; Orthogonal Axis 2: Failure-to-Success Ratio Scaling (K = 0 -> 1 -> 10 -> 50) & Near-Miss Trap Rate vs Shared-Prefix Stitching Fidelity",
+    "unit": "percentage_points_SR_and_trap_rate_reduction",
+    "target": 15.0,
+    "minimum": 5.0,
+    "cost_cap": 12.0,
+    "guard": "Strict torch.float32 (allow_tf32=False), identical physical GPU across all arms, identical twin-IQE num_critics=2 architecture across all quasimetric arms (no unfair single-vs-twin mismatch), assert_zero_t0_leakage(atol=1e-6), assert_arm_parity(action_dim/obs_dim/max_steps/action_limit/control_hz), real suboptimal policy failure rollouts (no synthetic teleport/fake failures), test both PBRS-only (zero extra positive shaping) and Sparse+PBRS.",
+    "stop": "Stage-0a HARD-STOP if Vanilla QRM shows no failure-ratio degradation/plateau vs Veto-0a or near-miss trap rate < 15% or downstream headroom < 10pp above strongest Veto-0 baseline; Stage-0b HARD-STOP if SC-QRM net gain over strongest of {Vanilla QRM, Veto-0a..0e} is < +5.0pp SR on paired probe seeds OR near-miss trap rate reduction < 50% OR prefix-stitching rank correlation drops below Veto-0d Uniform-Fail-Push.",
+    "split": "probe_seeds=[101, 102, 103] strictly disjoint from holdout_seeds=[201, 202, 203, 204, 205] (zero seed overlap, G5 compliant)"
+  },
+  "stage_contract": {
+    "stage0a_microscope": {
+      "part0_exact_gt": "2-min asymmetric 6D reach-with-slip diagnostic MDP with exact shortest-path quasimetric d*(s,g*), shared productive prefix [0,t0], and irreversible near-miss slip trap s_miss at ||s_miss - s_late||=eps; sweeps K in {0,1,5,20,50} and goal-bank size M in {1,5,20,100} to verify Theorem 1 (K^2/(K+1)^2 dilution), Theorem 2 (sqrt(log M) winner curse), and Theorem 3 (reverse-triangle trap propagation without harming prefix vs uniform fail-push & HiRE).",
+      "part1_public_probe": "MetaWorld peg-insert-side & bin-picking (N_succ=5 scarce successful demos + K in {0, 1, 10, 50}x real suboptimal policy failed rollouts, 100k online SAC steps, 3 probe_seeds=[101,102,103], ~1.5 GPUh FP32). Arms (all quasimetrics share QRL num_critics=2): Vanilla_QRM_All, Veto0a_SuccessOnly_QRM, Veto0b_Stratified5050_QRM, Veto0c_QRM_SoftMinOnly, Veto0d_UniformFailPush, Veto0e_HiRE, Sparse_SAC."
+    },
+    "stage0b_prototype": {
+      "arms": [
+        "Ours_SC_QRM",
+        "Abl1_NoTermPush (decoupled dual-Lagrange + 50/50 + soft-min, no certified terminal repulsion)",
+        "Abl2_NoSoftMin (decoupled dual-Lagrange + certified terminal repulsion, hard min_g)",
+        "Abl3_SingleLagrange (pooled constraint + terminal repulsion + soft-min)"
+      ],
+      "seeds": [101, 102, 103],
+      "est_gpuh": 2.0,
+      "pass_criteria": "Net gain >= +5.0 pp SR and higher AUC over strongest Stage-0a arm (incl. Veto-0a..0e) AND >= 50% reduction in near-miss terminal trap false-peak rate vs Vanilla_QRM_All AND strictly higher early-prefix stitching fidelity than Veto-0d UniformFailPush and Veto-0e HiRE."
+    },
+    "tier1_confirm_plan": {
+      "suite1": "MetaWorld 4 tasks (peg-insert-side, bin-picking, pick-place, assembly) x K in {0, 1, 10, 50} x {PBRS-only, Sparse+PBRS} x {SAC, TD3} x {IQE, MRN}, 5 holdout seeds [201..205].",
+      "suite2": "OGBench manipulation (cube-single-play, cube-double-play, scene-play; scarce success + abundant non-reaching/failed play) comparing SC-QRM vs QRM, Veto-0a..0e, CGCIVL, and TMD, 5 holdout seeds [201..205]."
+    }
+  }
+}
