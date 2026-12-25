@@ -1,0 +1,280 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR108-01",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "research_subagent_A_Q1_Q2_Q5",
+          "model": "flash",
+          "queries": [
+            "Q1_de_embodied: \"log determinant\" \"conditional mutual information\" residual covariance representation",
+            "Q1_de_embodied: \"difference of log determinants\" controllable subspace system identification",
+            "Q1_de_embodied: \"log det\" covariance ratio mutual information self-supervised dynamics",
+            "Q1_de_embodied: \"action-centered\" OR \"zero-mean action\" residual predictor distractor",
+            "Q2_model_module: \"JEPA\" distractor \"mutual information\" OR \"log-det\" OR \"contingent\"",
+            "Q2_model_module: \"Denoised MDP\" OR \"InfoPower\" OR \"TIA\" world model distractor dormant object",
+            "Q2_model_module: \"DWM\" OR \"CoCo\" OR \"Delta-JEPA\" OR \"Do-JEPA\" world model distractor",
+            "Q5_corpus_triplet: \"OGBench\" \"Distracting Control\" OR \"DMControl\" \"JEPA\" world model distractor",
+            "Q2_model_module: \"Dueling World Models\" \"Advantage-Style Action Channels\" arxiv date",
+            "Q2_model_module: \"contingent self-prediction\" OR \"Delta-JEPA\" OR \"Do-JEPA\" OR \"D-JEPA\" arxiv date"
+          ]
+        },
+        {
+          "name": "research_subagent_B_Q3_Q4_OpenReview",
+          "model": "flash",
+          "queries": [
+            "Q4_openreview: site:openreview.net \"Learning World Models with Contingent Self-Prediction\" OR yNRtPgK6Rg",
+            "Q4_openreview: site:openreview.net \"DDP-WM\" OR \"Disentangled Dynamics Prediction for Efficient World Models\" OR \"DiLA\"",
+            "Q4_openreview: site:openreview.net \"Predictive Closure\" OR 8rftN5ad3o OR p3geD5SoOp OR TTYWvkU5jV",
+            "Q4_openreview: site:openreview.net \"distractor\" \"world model\" \"JEPA\"",
+            "Q4_openreview: \"Learning World Models with Contingent Self-Prediction\" abstract method objective loss action",
+            "Q4_openreview: \"TTYWvkU5jV\" OR \"DSSF\" world model OR \"R2-Dreamer\" \"Redundancy-Reduced World Models\"",
+            "Q3_headline_paraphrase: \"action-conditioned\" \"action-free\" world model distractor invariant",
+            "Q3_headline_paraphrase: \"exogenous\" \"controllable\" \"JEPA\" world model latent",
+            "Q3_headline_paraphrase: \"Contingent Self-Prediction\" \"Gabriel Moreira\" OR \"Yiyang Du\" OR \"Chenyan Xiong\" equation loss objective",
+            "Q4_openreview: \"Lower Loss by Forgetting: How Trainable Targets Suppress Information in JEPA World Models\""
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2608.06706",
+          "canonical_id": "arXiv:2608.06706",
+          "title": "Dueling World Models: Advantage-Style Action Channels for Common-Mode Distractor Rejection",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-08-07",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "AD-JEPA introduces 1-step advantage-style action-centered predictor decomposition B(z)+[Delta(z,a)-E_a Delta(z,a)] trained with cosine + InfoNCE + VICReg and notes DMC scaling difficulty in App. H. AC-SWM explicitly credits AD-JEPA for the action-centered parameterization, extends it to history-conditioned multi-step autoregressive rollout, and introduces the basis-invariant multi-horizon Gaussian CMI log-det ratio + Dirichlet slowness objective to eliminate slow/static/stochastic distractors, recover dormant objects and static obstacles, and induce commute-time geometry.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.06706"
+        },
+        {
+          "arxiv_id": "2610.01373",
+          "canonical_id": "arXiv:2610.01373",
+          "title": "Learning Commute-Time-Preserving World Models for Planning",
+          "venue": "ICLR 2027 (OpenReview p3geD5SoOp)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "CTWM combines 1-step residual prediction + Dirichlet slowness + unconditional marginal log-det Cov(z) to recover commute-time scaling sigma_k^2 ~ lambda_k^-1, which provably allocates unbounded variance to slow or cross-episode static visual distractors. AC-SWM replaces unconditional log-det Cov(z) with the multi-horizon Gaussian CMI log-det ratio log det(Sigma_past^(h)+eps I) - log det(Sigma_err^(h)+eps I) under action-centered residual decomposition, lifting commute-time geometry strictly onto the distractor-free action-closed subspace.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.01373"
+        },
+        {
+          "arxiv_id": "OpenReview:yNRtPgK6Rg",
+          "canonical_id": "OpenReview:yNRtPgK6Rg",
+          "title": "Learning World Models with Contingent Self-Prediction",
+          "venue": "ICLR 2027 (Accepted, avg 3.33 [4,3,3])",
+          "primary_category": "",
+          "published": "2026-10",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "CSP projects out past-predictable content and applies 1-step whitening exclusively to the contingent residual (requiring cosine annealing of whitening weight to fix its initial planning gap). AC-SWM replaces 1-step residual whitening with a multi-horizon Gaussian CMI log-det ratio + action-centered autoregressive residual + Dirichlet slowness, preventing dormant pre-contact object / static obstacle starvation, eliminating stochastic distractor leakage, and recovering commute-time planning geometry without annealing away distractor invariance.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "2610.27364",
+          "canonical_id": "arXiv:2610.27364",
+          "title": "Predictive Closure: A Set-Level Characterization of JEPA's Feature Selection",
+          "venue": "ICLR 2027 (OpenReview 8rftN5ad3o)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-19",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Predictive Closure gives a qualitative set-level mutual-information characterization of standard 1-step JEPA feature selection without proposing a new training loss. AC-SWM operationalizes predictive closure quantitatively via the error-covariance denominator log det(Sigma_err^(h)+eps I) inside a multi-horizon CMI log-det ratio objective so immovable obstacles and pre-contact dormant objects are preserved while autonomous distractors shrink to zero.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.27364"
+        },
+        {
+          "arxiv_id": "2611.35007",
+          "canonical_id": "arXiv:2611.35007",
+          "title": "The Content-Geometry Tradeoff in World Models: When JEPA Learns Latent Maps",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-11-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Slow SVReg adds unconditional slowness + sliced variance regularization to preserve slowly changing manipulated objects, which also retains slow autonomous visual distractors. AC-SWM separates dormant objects from slow distractors via multi-horizon action-attributable CMI log-det ratio.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.35007"
+        },
+        {
+          "arxiv_id": "OpenReview:TTYWvkU5jV",
+          "canonical_id": "OpenReview:TTYWvkU5jV",
+          "title": "DSSF: Robust Latent State Construction for JEPA-Based Visual Planning",
+          "venue": "ICLR 2027 (Accepted, avg 3.00 [3,3,3])",
+          "primary_category": "",
+          "published": "2026-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DSSF uses two-stage prototype support filtering (with synthetic spatial overlay mask labels) plus sparse feature selection. AC-SWM requires zero spatial mask labels, zero prototypes, and eliminates static, slow, periodic, and stochastic distractors via a single closed-form CMI log-det objective.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "2607.26924",
+          "canonical_id": "arXiv:2607.26924",
+          "title": "Temporally Centered SIGReg Improves LeWorldModel Representations for Robot Policy Learning",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.LG",
+          "published": "2026-07-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Temporally Centered SIGReg applies isotropic SIGReg to temporally centered residuals to mitigate persistent bias in LeWM, without action-centered decomposition, multi-horizon CMI log-det ratio, stochastic distractor rejection, or commute-time spectral scaling.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.26924"
+        },
+        {
+          "arxiv_id": "2606.20104",
+          "canonical_id": "arXiv:2606.20104",
+          "title": "Sensorimotor World Models: Perception for Action via Inverse Dynamics",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-06-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SMWM suppresses uncontrollable distractors via 1-step inverse dynamics regularization rather than multi-horizon forward Gaussian CMI log-det ratio, and does not recover dormant pre-contact object geometry or commute-time spectral scaling.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.20104"
+        },
+        {
+          "arxiv_id": "2602.18639",
+          "canonical_id": "arXiv:2602.18639",
+          "title": "JEPA-Bisim: Learning Robust Visual Representations for Planning with Joint-Embedding Predictive World Models",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-02-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "JEPA-Bisim uses pairwise bisimulation metric alignment to limit slow background distractors; AC-SWM uses a batch-level basis-invariant multi-horizon CMI log-det ratio + Dirichlet slowness.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.18639"
+        },
+        {
+          "arxiv_id": "2610.15429",
+          "canonical_id": "arXiv:2610.15429",
+          "title": "World Modeling through Spectral Alignment",
+          "venue": "ICLR 2027 (OpenReview OYNwdjRvQZ)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SpecWM aligns embedding Gram matrices to a prescribed teacher or frame-order similarity kernel without autonomous vs. action-conditioned CMI log-det distractor exclusion.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.15429"
+        },
+        {
+          "arxiv_id": "2609.37378",
+          "canonical_id": "arXiv:2609.37378",
+          "title": "Do-JEPA: From Masking to Intervention in Latent World Models",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.CV",
+          "published": "2026-09-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Do-JEPA requires counterfactual simulator interventions from identical states; AC-SWM trains purely from passive offline trajectories.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.37378"
+        },
+        {
+          "arxiv_id": "2609.34375",
+          "canonical_id": "arXiv:2609.34375",
+          "title": "LRC-JEPA: Disentangling Dynamics and Residual Context for Efficient World Models",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-09-28",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "LRC-JEPA uses a dual-latent cross-attention reconstruction decoder to separate residual context; AC-SWM is strictly decoder-free.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.34375"
+        },
+        {
+          "arxiv_id": "2606.31232",
+          "canonical_id": "arXiv:2606.31232",
+          "title": "Delta-JEPA: Learning Action-Sensitive World Models via Latent Difference Decoding",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.AI",
+          "published": "2026-06-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Delta-JEPA decodes actions from 1-step latent differences without autonomous baseline subtraction or multi-horizon CMI log-det ratio.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.31232"
+        },
+        {
+          "arxiv_id": "2602.01780",
+          "canonical_id": "arXiv:2602.01780",
+          "title": "DDP-WM: Disentangled Dynamics Prediction for Efficient World Models",
+          "venue": "ICML 2026 (Poster, OpenReview gEc0iJCYxw)",
+          "primary_category": "cs.CV",
+          "published": "2026-02-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DDP-WM is an architectural sparse-token predictor with cross-attention background updates for MPC speedup, orthogonal to AC-SWM's CMI log-det representation objective.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.01780"
+        },
+        {
+          "arxiv_id": "2605.15725",
+          "canonical_id": "arXiv:2605.15725",
+          "title": "DiLA: Disentangled Latent Action World Models",
+          "venue": "ICML 2026 (Poster, OpenReview BRBHruBDkb)",
+          "primary_category": "cs.CV",
+          "published": "2026-05-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DiLA learns discrete/disentangled latent action codes from unlabeled videos; AC-SWM operates on action-conditioned visual control world models with CMI log-det geometry.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.15725"
+        },
+        {
+          "arxiv_id": "OpenReview:Je2QqXrcQq",
+          "canonical_id": "P-Accept:ICLR2026:r2dreamerredundancyreducedworldm",
+          "title": "R2-Dreamer: Redundancy-Reduced World Models without Decoders or Augmentation",
+          "venue": "ICLR 2026 (Poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "R2-Dreamer uses RSSM + RL reward supervision + Barlow Twins redundancy reduction; AC-SWM is a reward-free pure JEPA world model using multi-horizon CMI log-det ratio + Dirichlet slowness.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=Je2QqXrcQq"
+        },
+        {
+          "arxiv_id": "2607.22430",
+          "canonical_id": "arXiv:2607.22430",
+          "title": "On the Identifiability of Controlled World Models",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-07-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Theoretical linear/orthogonal identifiability analysis of LeJEPA under action excitation; provides theoretical background rather than AC-SWM's multi-horizon CMI log-det training objective.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.22430"
+        },
+        {
+          "arxiv_id": "2106.15612",
+          "canonical_id": "arXiv:2106.15612",
+          "title": "Learning Task Informed Abstractions",
+          "venue": "ICML 2021",
+          "primary_category": "cs.LG",
+          "published": "2021-06-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TIA relies on pixel reconstruction decoders and reward-guided adversarial dissociation; AC-SWM is strictly reward-free and decoder-free.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2106.15612"
+        }
+      ],
+      "summary": "Dual independent zero-shared-context novelty audit (20 queries across Q1-Q5) plus P-Accept ICML/ICLR scan (top-10 ICML peer_mean_sim=0.252). Verdict YELLOW: zero RED collision on the combined AC-SWM operator (multi-horizon Gaussian CMI log-det ratio + Dirichlet slowness + action-centered autoregressive residual for simultaneous distractor immunity, dormant-object/obstacle preservation, and commute-time geometry). High sub-component overlaps with AD-JEPA (arXiv:2608.06706, 1-step action-centered residual) and CTWM (arXiv:2610.01373, unconditional log-det + Dirichlet slowness) are explicitly cited, credited, bounded, and included as primary baselines/ablations. Dec 2026 concurrent preprints are excluded per 2026-12-23 rule."
+    }
+  ]
+}
