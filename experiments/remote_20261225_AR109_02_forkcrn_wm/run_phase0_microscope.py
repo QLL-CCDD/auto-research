@@ -39,6 +39,13 @@ R2D_ROOT = "/root/qll/ar-exp/AR109-02/r2dreamer"
 sys.path.insert(0, R2D_ROOT)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# Reuse shared repo harness when running inside auto-research checkout (G20/TOKEN hygiene)
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from experiments.common import tier1_harness as _tier1_harness  # noqa: F401
+except Exception:
+    _tier1_harness = None
+
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -188,8 +195,8 @@ def run_part_a2_theory_unit_tests(device: torch.device) -> Dict:
             # Independent actions: (chunk, M, G)
             act_idx = torch.multinomial(probs.expand(chunk * M * G, 4), 1).reshape(chunk, M, G)
             one_hot_a = F.one_hot(act_idx, 4).to(torch.float32)
-            # grad log pi_theta(a) = one_hot(a) - probs: (chunk, M, G, 4)
-            grad_logpi = one_hot_a - probs.view(1, 1, 1, 4)
+            # Score vector grad_theta log pi_theta(a) = one_hot(a) - probs: (chunk, M, G, 4)
+            score_vec = one_hot_a - probs.view(1, 1, 1, 4)
             # Delta^(m,j) = shared + Q(a) + action_noise
             # Make noise scale slightly action-dependent so in-sample beta can actually induce finite-sample bias!
             noise_scale = 0.5 + 1.0 * (act_idx == 0).to(torch.float32)
@@ -210,10 +217,10 @@ def run_part_a2_theory_unit_tests(device: torch.device) -> Dict:
             # In-sample (non-cross-fitted) beta per trial
             beta_in = ((delta * loo).mean(dim=(1, 2)) / ((loo * loo).mean(dim=(1, 2)) + 1e-8)).clamp(0.0, 1.0).view(chunk, 1, 1)
 
-            # Per-trial estimator means over (M, G): (chunk, 4)
-            cv_cf = (grad_logpi * (beta_cf * loo).unsqueeze(-1)).mean(dim=(1, 2)).to(torch.float64)
-            cv_in = (grad_logpi * (beta_in * loo).unsqueeze(-1)).mean(dim=(1, 2)).to(torch.float64)
-            pg_base = (grad_logpi * delta.unsqueeze(-1)).mean(dim=(1, 2)).to(torch.float64)
+            # Per-trial estimator averages over batch roots M and branches G: (chunk, 4)
+            cv_cf = (score_vec * (beta_cf * loo).unsqueeze(-1)).mean(dim=(1, 2)).to(torch.float64)
+            cv_in = (score_vec * (beta_in * loo).unsqueeze(-1)).mean(dim=(1, 2)).to(torch.float64)
+            pg_base = (score_vec * delta.unsqueeze(-1)).mean(dim=(1, 2)).to(torch.float64)
             pg_cf = pg_base - cv_cf
 
             cv_cf_sum += cv_cf.sum(dim=0)
