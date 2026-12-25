@@ -1,0 +1,57 @@
+{
+  "id": "AR104-08",
+  "slug": "prefguard_wm",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "PrefGuard-WM: Gauge-Invariant Win-Probability Planning for Preference-Based World-Model Reinforcement Learning",
+  "brief": {
+    "loss": "Combining online latent world-model planning (TD-MPC2) with sparse pairwise trajectory preference learning (100-500 Bradley-Terry queries, zero demonstrations) causes catastrophic Goodhart planner collapse (as recently diagnosed by arXiv:2611.09670 on MuJoCo and Meta-World, where stronger MPPI search collapses true success from 20/20 to 0/20 despite high BT validation accuracy) and severe cross-round value instability. Because Bradley-Terry preference models are identifiable only up to ensemble-dependent additive shifts c_e, positive scales, and state potentials Phi_e (Skalse et al., ICML 2023), naive online relabeling distorts TD-MPC2 two-hot symlog critics, evolving replay-buffer zero-mean normalization corrupts variable-horizon optimal policies, optimistic ensemble planning (UBP2, arXiv:2606.19328) amplifies off-support reward hallucinations, raw pessimistic min_e J_e collapses to the single lowest-offset member (Eisenstein et al., 2312.09244), and passive/on-policy query selection (PEBBLE/QPA) fails to expose MPPI's off-policy reward loopholes until after collapse.",
+    "prior": "UBP2 (arXiv:2606.19328, Jun 2026 / ICLR 2027 Sub #48564); Goodhart in the Planner (arXiv:2611.09670, Nov 2026); MCP (ICLR 2026 Poster, OpenReview vM6lB32PzT); Sim-OPRL (arXiv:2406.18450, ICLR 2025); Critic-Grounded Online Fine-Tuning (ICLR 2027 Under Review Sub #35643); Helping or Herding Reward Ensembles (arXiv:2312.09244); Reward Model Ensembles Mitigate Overoptimization (arXiv:2310.02743, ICLR 2024); Partial Identifiability in Reward Learning (arXiv:2203.07475, ICML 2023); Principled RLHF (arXiv:2301.11270, ICML 2023); Reward-Robust RLHF (arXiv:2409.15360); RENEW (arXiv:2607.14180); IQ-MPC (arXiv:2410.14081); Adversarial Reward Auditing (arXiv:2602.01750); Nash-MD (arXiv:2312.00886, ICML 2024); QPA (arXiv:2305.17400, ICLR 2024 Spotlight); Hindsight PRIORs (arXiv:2404.08828, ICLR 2024); MoP-RL (arXiv:2301.04741, ICRA 2023); REED (arXiv:2402.17975, CoRL 2023); PEBBLE (arXiv:2106.05091, ICML 2021); RIME (arXiv:2402.17257, ICML 2024 Spotlight); TD-MPC2 (arXiv:2310.16828, ICLR 2024).",
+    "gap": "No prior online preference-based world-model RL framework simultaneously resolves representation-reward circularity, cross-round BT gauge drift, raw-min ensemble offset collapse, and search-intensity MPPI Goodhart exploitation via: (1) reward-free decoupled latent physics (stop-grad from BT heads) + static initial-buffer D_0 gauge fixing (E_{D_0}[r_e]=0, preserving variable-horizon optimality without pretrained critics) + 1-to-1 paired (r_e, Q_e) ensembles with zero multiplicative TD penalty; (2) conservative anchor-relative Bradley-Terry win-probability MPPI S^{LCB-BT}(tau^(i)) = min_e sigmoid(J_e(tau^(i)) - J_e(tau^(0))) in (0,1), identically canceling c_e and root potentials Phi_e(z_t) before taking min_e at <=1.08x TD-MPC2 wall-clock; and (3) decision-frontier optimistic-vs-conservative active querying targeting MPPI's disputed exploits.",
+    "baseline": "Veto-1 #1 (Anti-Theorem #35 Planning-Free Killer): 2-Line LCB-BT(H=0) using the exact same decoupled encoder, D_0 gauge, and 1-to-1 (r_e, Q_e) with ZERO H-step world-model rollout; Veto-1 #2 (Goodhart & Ensemble Pessimism Killers): chi^2-MPPI (arXiv:2611.09670, swept beta), Raw-Logit Min-Ensemble (min_e J_e without anchor subtraction/sigmoid), and Mean-Minus-Std LCB (2312.09244); Veto-1 #3 (2026 MB-PbRL Direct Competitor): UBP2 (arXiv:2606.19328, optimistic + epistemic uncertainty TD-MPC2 planning); Veto-1 #4 (Online Gauge & Query Killers): Vanilla PEBBLE+TD-MPC2, 1-Line Running Zero-Mean/Unit-Var Replay Norm + TD-MPC2, and QPA (2305.17400) + TD-MPC2; Veto-1 #5 (Model-Free PbRL SOTA): PEBBLE, QPA, MRN, and RIME.",
+    "falsifier": "Stage-0a/0b STOP if (1) Vanilla TD-MPC2 or UBP2 fails to exhibit >=8 pp Goodhart/scarce-query lag behind PrefGuard-WM on MetaWorld-v3 (no real headroom); (2) 2-line planning-free LCB-BT(H=0) matches PrefGuard-WM(H=5) within 5% across scarce-query MetaWorld-v3 and DMControl (Anti-Theorem #35: world-model rollout redundant); (3) Raw-Logit Min-Ensemble, Running Zero-Mean Norm, or chi^2-MPPI matches PrefGuard-WM within 5% across search-intensity N in [64, 2048] and variable-horizon Hopper; (4) wall-clock overhead exceeds 1.25x vanilla TD-MPC2; or (5) PrefGuard-WM fails to beat ALL baselines by >= +10% return and >= +12 pp MetaWorld-v3 task success at matched 200-300 preference queries.",
+    "covered": false,
+    "crowding": 4,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.251,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.251, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_08_prefguard_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "scarce_query_preference_rl_success_and_search_intensity_goodhart_immunity_over_ubp2_chi2_mppi_and_nlgpi_h0",
+    "unit": "pct",
+    "target": 20.0,
+    "minimum": 10.0,
+    "cost_cap": 20.0,
+    "guard": "Identical TD-MPC2 backbone, E=5 ensembles, preference query budgets (100-500 queries), and strict zero ground-truth reward leakage (learner sees ONLY binary 0/1 segment preference labels from B-Pref oracle, zero demonstrations) across all arms; wall-clock overhead <= 1.15x vanilla TD-MPC2 (hard stop >1.25x); mandatory search-intensity Goodhart stress sweep N in {64, 256, 1024, 2048} and variable-horizon early-termination Hopper gauge test; metaworld 3.1.2 -v3 envs only; strict zero maps/navigation/mazes; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all arms on same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.2 GPUh) if (a) gauge-invariance (<1e-6) or MPPI search-intensity Goodhart reproduction (MetaWorld-v3 drawer-open-v3 & plate-slide-v3) fails to show >=8 pp degradation of Vanilla/UBP2 vs PrefGuard-WM, OR (b) in scarce-query online PbRL (200 queries, MetaWorld-v3 drawer-open-v3/sweep-into-v3 & DMControl walker-walk), PrefGuard-WM(H=5) fails to beat ALL baselines (2-line LCB-BT(H=0), UBP2, chi^2-MPPI, Raw-Min-J, Zero-Mean Norm, QPA+TD-MPC2, Vanilla PEBBLE+TD-MPC2) by >= +8% return or >= +10 pp success, OR wall-clock exceeds 1.25x vanilla TD-MPC2; halt after Stage-0b (<=3.0 GPUh) if PrefGuard-WM fails to beat ALL baselines (including model-free QPA, PEBBLE, MRN, RIME and 10%-noisy oracle slice) by >= +10% return AND >= +12 pp MetaWorld-v3 success across both benchmarks.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b calibration of lambda_anc and frontier threshold q_0.8; locked holdout_seeds=[201, 202, 203, 204, 205] across clean and 10%-noisy B-Pref oracles verified via SHA-256 initial-state & query-stream fingerprinting.",
+    "ml_models": [
+      "PrefGuard-WM (Decoupled Reward-Free TD-MPC2 Physics + Static D_0 Gauge Fixing + 1-to-1 Paired (r_e, Q_e) + Conservative Anchor-Relative LCB-BT Win-Probability MPPI + PlanFork-Query)",
+      "Planning-Free & Goodhart-Defense Killers (2-Line LCB-BT(H=0), chi^2-MPPI 2611.09670 swept beta, Raw-Logit Min-Ensemble min_e J_e, Mean-Minus-Std LCB 2312.09244)",
+      "Model-Based PbRL & Gauge Killers (UBP2 2606.19328 optimistic TD-MPC2, Vanilla PEBBLE+TD-MPC2, Running Zero-Mean/Unit-Var Replay Norm + TD-MPC2, QPA+TD-MPC2)",
+      "Model-Free PbRL SOTA (PEBBLE 2106.05091, QPA 2305.17400 ICLR'24 Spotlight, MRN 2206.13374, RIME 2402.17257 ICML'24 Spotlight)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "MetaWorld-v3 B-Pref Manipulation Suite (metaworld 3.1.2: drawer-open-v3, plate-slide-v3, sweep-into-v3, door-open-v3, button-press-v3, hammer-v3 under 100-500 clean & 10%-noisy binary trajectory preferences + MPPI search-intensity Goodhart stress test)",
+      "DMControl & Variable-Horizon B-Pref Continuous Control Suite (walker-walk, quadruped-walk, cheetah-run, hopper-hop + early-termination Hopper variable-horizon gauge-invariance slice under 100-500 clean & 10%-noisy preferences)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 1.2,
+      "stage0b_prototype_duel": 3.0,
+      "tier1_and_tier2_confirm": 15.8
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
