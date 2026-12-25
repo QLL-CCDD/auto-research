@@ -1,0 +1,51 @@
+{
+  "id": "AR103-02",
+  "lane": "AR103",
+  "track": "solver_wm_neural_op",
+  "created_at": "2026-12-25",
+  "title": "Sketched Gauss-Newton Policy Optimization for Differentiable Physics Control",
+  "short_name": "PhysNG",
+  "brief": {
+    "loss": "In first-order policy optimization through differentiable rigid-body physics simulators (SHAC, AHAC, APG on Brax and MuJoCo MJX), contact switching induces severe state- and mode-dependent anisotropy in the multi-step closed-loop action-to-state sensitivity Gramian Q_aa^CL = sum_{k=t+1}^H gamma^{k-t} (ds_k/da_t)^T D_s (ds_k/da_t), where stiff stance-contact singular values exceed smooth swing/balance singular values by 10^3-10^5x. Parameter-space diagonal optimizers (Adam) cannot invert state-dependent physics ill-conditioning; scalar per-environment gradient clipping (e.g., nabla-PO median clipping, arXiv:2611.39503) uniformly shrinks all actuators by 10^-3 whenever a single contact mode spikes, starving orthogonal smooth degrees of freedom; adaptive horizon truncation (AHAC, ICLR 2024) discards long-horizon credit across all joints simultaneously; and exact un-sketched action-space Gauss-Newton (PODS, ICML 2021) requires O(H d_a) or O(d_s) simulator Jacobian passes and open-loop action distillation.",
+    "prior": "Closest pre-2026-12 prior art: (1) PODS (Mora et al., ICML 2021) forms explicit un-sketched Gauss-Newton Hessians over open-loop action sequences followed by supervised policy distillation; (2) nabla-PO (arXiv:2611.39503, Nov 2026) uses isotropic per-sample median gradient clipping + multi-step action-target regression; (3) RAT (ICML 2026, OpenReview:oVtiySvpXz) applies Woodbury + randomized block Kaczmarz to the model-free policy distribution Fisher matrix (blind to physics Jacobians); (4) AHAC (ICLR 2024) truncates rollout horizons on contact spikes; (5) Bundled Contact Gradients (arXiv:2609.30951) runs multiple forward perturbation rollouts around contacts; (6) Onoda et al. (ICLR 2026, OpenReview:RUzxUqTpzW) switches FO/ZO estimators (DDCG) and scalar per-step inverse-variance weights (IVW-H); (7) DiffMJX (ICLR 2026, OpenReview:2EGtfFwxx8) modifies simulator backward contact smoothing. (Concurrent 2026-12 arXiv:2612.39249 and 2612.28750 excluded per policy.)",
+    "gap": "No existing differentiable-physics policy optimizer constructs an O(r)-cost (r=4-8, independent of state dim d_s, action dim d_a, and horizon H) unbiased Rademacher trajectory-VJP sketch U_t U_t^T of the exact closed-loop multi-step rollout sensitivity Gramian Q_aa,t^CL across all timesteps simultaneously by reusing the single forward rollout via jax.vjp, coupled with Woodbury-factored anisotropic action-adjoint preconditioning (Local-PhysNG) and strictly SPD matrix-free CG global Physics-Metric Natural Gradient preconditioning in theta-space (Global-PhysNG, proven strict ascent grad J^T Delta_theta > 0) to equalize physical state displacement across stiff contact and smooth swing DOFs without scalar DOF starvation.",
+    "baseline": "Strict-FP32 (jax_default_matmul_precision='highest') baselines on identical Brax/MJX environments and parallel budget: (1) SHAC + Adam + Global GradClip (Xu et al., ICLR 2022), (2) AHAC (adaptive contact horizon truncation, ICLR 2024), (3) PODS (explicit un-sketched open-loop Gauss-Newton + distillation, ICML 2021, accuracy + wall-clock reference), (4) PPO (zero-order Brax/MJX reference), (5) Veto-1 Trivial Baseline A: Per-Env Median Gradient Clipping (+ nabla-PO action-target regression variant, arXiv:2611.39503), isolating isotropic scalar clipping DOF starvation, (6) Veto-1 Trivial Baseline B: Diagonal-Only Action-Adjoint Preconditioning diag(U_t U_t^T + lambda I)^{-1} g_a (same r-shot sketch, zero off-diagonal joint coupling), (7) Policy-Distribution Fisher NPG (RAT-style / K-FAC-free Fisher baseline, proving physics Gramian != action-distribution Fisher).",
+    "falsifier": "Hard kill if: (a) on the 5-min analytic 2-DOF coupled stiff-contact + smooth-swing microscope (k_contact=10^4, sigma_1/sigma_2 >= 10^2, shared 2-layer MLP policy), PhysNG fails to beat Per-Env Median Clipping (Veto-1A) and AHAC by >= 5x smooth-DOF convergence speed or fails to equalize physical displacement across both DOFs; OR (b) on contact-rich Brax and MuJoCo MJX benchmarks (Hopper, Walker2d, HalfCheetah, Ant, Humanoid, Pusher, strict FP32), PhysNG fails to improve IQM normalized return by >= 15% (or >= 2x sample/wall-clock efficiency to target return) over the strongest of {SHAC, AHAC, Veto-1A Per-Env Median Clipping / nabla-PO, Veto-1B Diagonal Precond, Policy-Fisher NPG}.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.176,
+    "novelty_verdict": "YELLOW",
+    "novelty_audit_path": "experiments/remote_20261225_AR103_02_sketched_phys_natural_grad/novelty_audit_log.json"
+  },
+  "plan": {
+    "axis": "Relative IQM episodic return improvement (%) at matched environment steps (and wall-clock speedup to target return) over the strongest first-order differentiable physics baseline on contact-rich Brax and MuJoCo MJX tasks",
+    "unit": "%",
+    "target": 25.0,
+    "minimum": 15.0,
+    "cost_cap": 12.0,
+    "guard": "Orthogonal physical, statistical & wall-clock guardrails: (1) sketch approximation error vs exact PODS-style Q_aa^CL verified across r in {1,2,4,8,16}; (2) empirical smooth-DOF gradient retention ratio during active contact phases >= 5x Per-Env Median Clipping (proving zero DOF starvation); (3) wall-clock per update <= 2.2x SHAC (and >= 5x faster than explicit un-sketched PODS on Humanoid d_s=47, d_a=17); (4) strict FP32 (jax_default_matmul_precision='highest', zero TF32/bf16) on identical GPU with zero NaN updates.",
+    "stop": "Stop immediately at Stage-0a (~0.8-1.2 GPUh) if: (1) 2-DOF stiff-contact microscope fails to show >= 5x smooth-DOF learning speedup over Veto-1A Per-Env Median Clipping and AHAC; OR (2) real Brax/MJX contact Jacobian probe on Hopper/Walker2d/Ant shows kappa(Q_aa^CL) < 10^2 (no anisotropy) or r=4-8 sketch fails to capture >80% of top stiff singular subspace energy. Stop at Stage-0b (~1.2-2.0 GPUh) if neither Local-PhysNG nor Global-PhysNG beats all baselines (including Veto-1A Per-Env Median Clipping and Veto-1B Diagonal Precond) by >= 15% IQM return or >= 2x wall-clock sample efficiency on Brax + MJX probe tasks.",
+    "split": "Disjoint training and evaluation seeds: Stage-0a/0b uses probe_seeds=[0,1,2] strictly disjoint from Tier-1/Confirm holdout_seeds=[100,101,102,103,104]; identical parallel environment count (B=2048), rollout horizon (H=32), critic architecture, and strict FP32 precision across all arms; evaluation rollouts run on fixed held-out deterministic reset seeds with zero observation normalization leakage.",
+    "experiment": "experiments/remote_20261225_AR103_02_sketched_phys_natural_grad",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "PhysNG (Local Woodbury & Global CG Sketched Physics-Metric Natural Gradient)",
+      "SHAC + Adam + Global GradClip (ICLR 2022)",
+      "AHAC (Adaptive Horizon Truncation, ICLR 2024)",
+      "PODS (Explicit Open-Loop Gauss-Newton + Distillation, ICML 2021)",
+      "Per-Env Median Clipping + nabla-PO Action-Target Regression (Veto-1A, arXiv:2611.39503)",
+      "Diagonal-Only Sketched Preconditioning (Veto-1B)",
+      "Policy-Distribution Fisher NPG (RAT-style baseline)",
+      "PPO (Zero-Order Reference)"
+    ],
+    "ml_model_count": 8,
+    "public_benchmark": [
+      "Brax Differentiable Physics Suite (Hopper, Walker2d, HalfCheetah, Ant, Humanoid, Pusher — 0 GB pip install)",
+      "MuJoCo MJX Rigid-Body Contact Suite (Ant, Humanoid, Walker2d, Hopper — 0 GB pip install)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_target": "Single GPU Colab G4 (96GB) / L4 (24GB) or boden-4090d (24GB), JAX strict FP32 (jax_default_matmul_precision='highest')"
+  }
+}
