@@ -1,0 +1,37 @@
+{
+  "id": "AR102-01",
+  "lane": "AR102",
+  "title": "LaCE-SafeAC: Multi-Constraint Lagrangian Curvature Equalization and Coupled Dual-Newton Updates for Safe Actor-Critic RL",
+  "brief": {
+    "loss": "Primal-dual return-cost limit-cycle oscillation, cross-constraint coupling overshoot, elevated Violation Frequency (VF) and Time-to-Safety (TTS), erratic high-frequency boundary action jitter (FFT roughness), and constrained-return shortfall at matched discounted cost-rate budgets d_rate on non-saturated Multi-Constraint MuJoCo Locomotion and Constrained MetaWorld Manipulation tasks (strictly zero navigation/map/maze tasks).",
+    "prior": "PAVE (ICML 2026 Spotlight, arXiv:2601.22970 / OpenReview:UpA00uD6Ek) and POISE (arXiv:2611.31835) regularize unconstrained reward-critic Hessians; CSPO (arXiv:2606.14415, ICML 2026 Spotlight) adds first-order parameter-space inverse-norm penalty scaling; MICE (ICML 2025 Oral) fixes zeroth-order cost underestimation; PID-Lagrangian (arXiv:2007.03964), Dual Optimistic Ascent (arXiv:2509.22500), PLO (arXiv:2501.15217), SDLA (arXiv:2611.00636), and SGPC (arXiv:2611.30265) damp primal-dual oscillations without using the coupled Lagrangian action Hessian or m x m Schur-complement dual curvature.",
+    "gap": "In off-policy multi-constraint Safe Actor-Critic (SAC-Lag / TD3-Lag), as multipliers lambda increase, local non-convexity of neural cost critics Q_{C_j} (lambda_min(nabla^2_{aa} Q_{C_j}) < 0) erodes concavity of the coupled Lagrangian action Hessian H_lambda = nabla^2_{aa} Q_R - sum_j lambda_j nabla^2_{aa} Q_{C_j}. As lambda_min(-H_lambda) -> 0+, the Implicit Function Theorem predicts simultaneous blowup of safe-policy spatial Lipschitz roughness and the m x m Schur-complement dual Hessian H_dual(lambda) = (1/(1-gamma)) E[J_C^T (-H_lambda)^{-1} J_C], causing diagonal first-order dual optimizers (PID / Adam / CSPO) to suffer cross-constraint oscillation and snap-through jumps across safety boundaries.",
+    "baseline": "SAC-Lag, PID-Lagrangian, Clipped-LogDual-Lag, Adam Dual-Lag, Reward-Norm Adam Dual (Veto-1 scale-invariant log-dual Adam), SoftCov-DualNewton (Veto-1 2-line zero-Hessian K=8 SAC soft covariance m x m dual Newton), Separate-PAVE(Q_R, -Q_C) + PID-Lag (Veto-1 decoupled critic Hessian regularization isolating coupled H_lambda net gain), PAVE-Lag (reward-only PAVE), and Action-Grad-CSPO-Lag (first-order H_lambda = -I ablation).",
+    "falsifier": "Stage-0a aborts if baseline SAC-Lag/PID-Lag is already saturated (>=90% unconstrained oracle return with VF<5%) OR if empirical Lagrangian concavity-collapse rate P(lambda_max(H_lambda)>0) stays <10% at high-cost boundary states (and <5% overall) OR dual_curvature_chi dynamic range P95/P05 <5x OR Spearman r(chi, dual_overshoot) <0.20 (and high-collapse overshoot ratio <1.5x); Stage-0b aborts if LaCE-SafeAC fails to beat the strongest Veto-1 baseline (including SoftCov-DualNewton, Reward-Norm Adam Dual, and Separate-PAVE+PID) by >=5% cost-feasible return (at <=1.05 d_rate, non-worsening VF/TTS) OR >=20% VF/TTS reduction with >=15% FFT roughness reduction (non-negative return delta) on disjoint probe seeds.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method",
+    "target_venue": "ICML 2027",
+    "peer_mean_sim": 0.250
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR102_01_lace_safeac",
+    "target_venue": "ICML 2027",
+    "ml_models": [
+      "SAC-Lag (SiLU TanhNormal Actor-Critic, m-constraint vector cost critics)",
+      "TD3-Lag (SiLU MLP Actor-Critic, m-constraint vector cost critics)"
+    ],
+    "public_benchmark": [
+      "Multi-Constraint MuJoCo Locomotion (Safe-Hopper-v4, Safe-Walker2d-v4, Safe-Ant-v4; RWRL-style m=3 nonconvex coupled physical constraints: torso tilt/85% joint limit + cfrc_ext contact impact/joint overspeed + coupled mechanical power sum|tau_j qdot_j|; zero pure-convex ||a||^2 or action-jerk costs; absorbing-termination discounted cost rate (1-gamma)J_C <= d_rate calibrated via d = C_min + rho*(C_oracle - C_min), rho=0.30/0.15)",
+      "Constrained MetaWorld Manipulation (push-v2, pick-place-v2, door-open-v2, button-press-v2 using physical sim.data.actuator_force and sim.data.cfrc_ext contact force costs; strictly zero navigation/map/maze)"
+    ],
+    "axis": "Cost-feasible return at <=1.05x discounted cost-rate budgets d_rate, recovery dynamics triad (Violation Frequency VF, Time-to-Safety TTS, Return Preservation RP), and policy action-smoothness FFT roughness across m-constraint SAC-Lag and TD3-Lag.",
+    "unit": "Relative constrained return gain (%) at <=1.05x cost-rate budget d_rate (co-primary: VF/TTS reduction %)",
+    "target": 15.0,
+    "minimum": 5.0,
+    "cost_cap": 18.0,
+    "guard": "Strict torch.float32 (allow_tf32=False, no bf16/fp16); assert_zero_t0_leakage(atol=1e-6); exact 5-key assert_arm_parity (action_dim, obs_dim, max_steps, action_limit, control_hz) with identical SiLU critic architecture and replay/UTD budget across all arms; single physical GPU per full arm comparison; zero navigation/map/maze tasks; zero pure-convex ||a||^2 or action-jerk safety costs; absorbing-termination discounted cost rate preventing early-fall gaming; zero velocity-only saturated benchmarks (NV4-15 guard); zero flow/diffusion action heads; zero 2612.* citations.",
+    "stop": "Hard stop at Stage-0a if baseline is saturated (>=90% unconstrained oracle with VF<5%) or boundary concavity-collapse rate <10% (overall <5%) or chi P95/P05 <5x or Spearman r(chi, overshoot) <0.20 (and high-collapse overshoot ratio <1.5x); hard stop at Stage-0b if net gain over strongest Veto-1 baseline (SoftCov-DualNewton / Reward-Norm Adam Dual / Separate-PAVE+PID / PID-Lag / Clipped-LogDual / PAVE-Lag / Action-Grad-CSPO) falls below minimum (+5% cost-feasible return or -20% VF/TTS with -15% FFT roughness at <=1.05 d_rate) on disjoint probe seeds.",
+    "split": "Probe seeds {101, 102} strictly disjoint from Tier-1/Confirm holdout seeds {201, 202, 203, 204, 205}; single-task hyperparameter lock on Safe-Hopper-v4 (m=3 multi-constraint) only, then frozen transfer to Safe-Walker2d-v4, Safe-Ant-v4, and Constrained MetaWorld manipulation tasks."
+  }
+}

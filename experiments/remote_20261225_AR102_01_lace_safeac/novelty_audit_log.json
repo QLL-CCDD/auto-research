@@ -1,0 +1,243 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR102-01",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "auditor_1_de_embodied_openreview",
+          "model": "gemini-flash",
+          "queries": [
+            "[Q4_openreview] site:openreview.net \"Dual Optimistic Ascent\" \"Augmented Lagrangian Method in Disguise\" vHaBLrq7OE",
+            "[Q4_openreview] site:openreview.net \"Stabilizing the Q-Gradient Field for Policy Smoothness\" UpA00uD6Ek",
+            "[Q4_openreview] site:openreview.net (\"Lagrangian\" OR \"dual ascent\") (\"Hessian\" OR \"Schur\" OR \"curvature\") \"safe reinforcement learning\"",
+            "[Q1_de_embodied] \"Schur complement\" (\"dual Hessian\" OR \"dual curvature\") \"implicit function theorem\" Lagrangian saddle-point",
+            "[Q4_openreview] \"Stabilizing the Q-Gradient Field for Policy Smoothness in Actor-Critic Methods\"",
+            "[Q1_de_embodied] (\"dual Newton\" OR \"second-order dual\") (\"Schur complement\" OR \"implicit function\") Lagrangian nonconvex",
+            "[Q4_openreview] site:openreview.net \"safe reinforcement learning\" \"Lagrangian\" (\"Hessian\" OR \"curvature\" OR \"Schur\") ICLR OR ICML OR NeurIPS",
+            "[Q1_de_embodied] (\"critic Hessian\" OR \"action Hessian\" OR \"Q-function\" \"concavity\") (\"actor-critic\" OR \"TD3\" OR \"SAC\" OR \"safe RL\")",
+            "[Q4_openreview] \"Policy-Aware Value-field Equalization\" OR \"Stabilizing the Q-Gradient Field\" arxiv authors loss",
+            "[Q1_de_embodied] (\"dual Newton\" OR \"dual Hessian\" OR \"Schur complement\") (\"safe reinforcement learning\" OR \"CMDP\" OR \"TD3-Lag\" OR \"SAC-Lag\")"
+          ]
+        },
+        {
+          "name": "auditor_2_model_module_q5",
+          "model": "gemini-flash",
+          "queries": [
+            "[Q2_model_module] \"2601.22970\" OR \"2611.31835\" OR \"2611.00636\" OR \"2501.15217\" OR \"2401.14758\"",
+            "[Q2_model_module] \"MICE\" \"ICML 2025\" oral OR \"safe reinforcement learning\" actor-critic curvature",
+            "[Q2_model_module] \"SGPC\" \"2611.30265\" OR \"KFCPO\" \"2511.00880\" Hessian second-order dual critic",
+            "[Q2_model_module] \"WCSAC\" \"Worst-Case Soft Actor Critic\" \"FAC\" \"Feasible Actor-Critic\" \"PID-Lagrangian\" \"CPO\" \"PCPO\"",
+            "[Q3_headline_paraphrase] \"second-order\" \"Lagrange multiplier\" OR \"dual Newton\" \"safe reinforcement learning\" Hessian",
+            "[Q2_model_module] PAVE 2601.22970 POISE 2611.31835 SDLA 2611.00636 CAL 2401.14758 PLO 2501.15217 safe reinforcement learning",
+            "[Q3_headline_paraphrase] \"Stabilizing the Q-Gradient Field for Policy Smoothness\" OR \"Dual Optimistic Ascent is the Augmented Lagrangian Method\"",
+            "[Q3_headline_paraphrase] \"action Hessian\" OR \"Lagrangian Hessian\" OR \"cost-critic curvature\" \"safe reinforcement learning\" bifurcation",
+            "[Q5_corpus_triplet] \"Safety-Gymnasium\" \"TD3-Lag\" \"SAC-Lag\" curvature OR Hessian OR smoothness OR Newton",
+            "[Q3_headline_paraphrase] \"Schur complement\" OR \"mixed\" \"state-action\" Hessian \"actor-critic\" \"safe reinforcement learning\""
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2601.22970",
+          "canonical_id": "arXiv:2601.22970",
+          "title": "Stabilizing the Q-Gradient Field for Policy Smoothness in Actor-Critic Methods",
+          "venue": "ICML 2026 (Spotlight, OpenReview:UpA00uD6Ek)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-30",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "PAVE establishes the unconstrained IFT Lipschitz bound and critic-side action-Hessian + mixed-partial regularizer for TD3/SAC smoothness; LaCE-SafeAC explicitly credits this base template and extends it to coupled CMDP Lagrangian Hessians H_lambda = nabla^2_{aa} Q_R - lambda nabla^2_{aa} Q_C to stop lambda-amplified concavity collapse and drive a Schur-complement Dual-Newton multiplier update.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.22970"
+        },
+        {
+          "arxiv_id": "2611.31835",
+          "canonical_id": "arXiv:2611.31835",
+          "title": "POISE: Curvature-Aware Critic Regularization for Smooth Actor-Critic Control",
+          "venue": "arXiv (2026-11)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-24",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "POISE refines PAVE via saddle-free action-Hessian inverse |B|^{-1} coupling for unconstrained TD3/SAC action smoothness; it does not treat Safe RL cost critics Q_C, multiplier-induced concavity breakdown, or Dual-Newton updates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.31835"
+        },
+        {
+          "arxiv_id": "2606.14415",
+          "canonical_id": "arXiv:2606.14415",
+          "title": "CSPO: Constraint-Sensitive Policy Optimization for Safe Reinforcement Learning",
+          "venue": "ICML 2026 (Spotlight, OpenReview:3ySR3TCMRP)",
+          "primary_category": "cs.AI",
+          "published": "2026-06-12",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "CSPO scales a first-order primal quadratic penalty by parameter-space inverse gradient norm ||nabla_theta g||^{-2} in PPO-Lag; LaCE-SafeAC operates off-policy in low-dim action space using second-order Lagrangian Hessian H_lambda equalization and Schur-complement Dual-Newton updates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.14415"
+        },
+        {
+          "arxiv_id": "2611.00636",
+          "canonical_id": "arXiv:2611.00636",
+          "title": "Structural Dual Adaptation for Safe Reinforcement Learning",
+          "venue": "arXiv (2026-10)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-31",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SDLA addresses bang-bang dual switching via trajectory-level smooth log-sum-exp/quadratic dual surrogates; it does not compute action Hessians H_lambda or Schur-complement dual curvature D''(lambda).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.00636"
+        },
+        {
+          "arxiv_id": "2611.30265",
+          "canonical_id": "arXiv:2611.30265",
+          "title": "SGPC: Safety-Guiding Policy Constraint for Stable Off-Policy Safe Reinforcement Learning",
+          "venue": "arXiv (2026-11)",
+          "primary_category": "cs.LG",
+          "published": "2026-11-23",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SGPC stabilizes off-policy SAC-Lag/TD3-Lag on Safety-Gymnasium via an actor-side constraint toward a lower-cost reference policy outside the safe set, whereas LaCE-SafeAC leaves the actor unmodified and acts via critic curvature H_lambda + Dual-Newton.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.30265"
+        },
+        {
+          "arxiv_id": "2509.22500",
+          "canonical_id": "arXiv:2509.22500",
+          "title": "Dual Optimistic Ascent (PI Control) is the Augmented Lagrangian Method in Disguise",
+          "venue": "ICLR 2026 (Poster, OpenReview:vHaBLrq7OE)",
+          "primary_category": "cs.LG",
+          "published": "2025-09-26",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Proves first-order optimistic dual ascent (PI control) equals GDA on the Augmented Lagrangian; contrasts with LaCE-SafeAC's explicit second-order action-space Schur-complement Dual-Newton step and critic concavity regularization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.22500"
+        },
+        {
+          "arxiv_id": "2007.03964",
+          "canonical_id": "arXiv:2007.03964",
+          "title": "Responsive Safety in Reinforcement Learning by PID Lagrangian Methods",
+          "venue": "ICML 2020",
+          "primary_category": "math.OC",
+          "published": "2020-07-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PID-Lagrangian damps Safe RL multiplier oscillation via heuristic scalar PID feedback without critic Hessian equalization H_lambda or analytical Schur-complement Dual-Newton preconditioning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2007.03964"
+        },
+        {
+          "arxiv_id": "2501.15217",
+          "canonical_id": "arXiv:2501.15217",
+          "title": "Predictive Lagrangian Optimization for Constrained Reinforcement Learning",
+          "venue": "arXiv (2025-01)",
+          "primary_category": "cs.LG",
+          "published": "2025-01-25",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "PLO models multiplier dynamics via predictive feedback control over scalar cost errors rather than action-Hessian Schur complements.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2501.15217"
+        },
+        {
+          "arxiv_id": "2401.14758",
+          "canonical_id": "arXiv:2401.14758",
+          "title": "Off-Policy Primal-Dual Safe Reinforcement Learning",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-01-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CAL addresses off-policy cost-estimation error via uncertainty penalties and local policy convexification without action-Hessian H_lambda regularization or Dual-Newton.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2401.14758"
+        },
+        {
+          "arxiv_id": "2511.00880",
+          "canonical_id": "arXiv:2511.00880",
+          "title": "KFCPO: Kronecker-Factored Approximated Constrained Policy Optimization",
+          "venue": "arXiv (2025-11)",
+          "primary_category": "cs.LG",
+          "published": "2025-11-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "KFCPO approximates policy-parameter Fisher matrices via K-FAC for on-policy trust-region Safe RL, orthogonal to off-policy critic action-Hessian H_lambda and Dual-Newton.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2511.00880"
+        },
+        {
+          "arxiv_id": "2608.10204",
+          "canonical_id": "arXiv:2608.10204",
+          "title": "Boundary-Seeking Policy Gradient for Safe Reinforcement Learning",
+          "venue": "arXiv (2026-08)",
+          "primary_category": "cs.LG",
+          "published": "2026-08-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "BSPG uses first-order parameter-space tangential/normal policy gradients without dual variables or critic action Hessians.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.10204"
+        },
+        {
+          "arxiv_id": "2510.15720",
+          "canonical_id": "arXiv:2510.15720",
+          "title": "ProSh: Probabilistic Shielding for Model-free Reinforcement Learning",
+          "venue": "AAMAS 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-05-24",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "ProSh uses risk-augmented state shielding rather than primal-dual critic curvature equalization or Dual-Newton.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.15720"
+        },
+        {
+          "arxiv_id": "2609.09683",
+          "canonical_id": "arXiv:2609.09683",
+          "title": "Primal-Dual Inexact Newton-MR for Nonconvex Optimization with Equality Constraints",
+          "venue": "arXiv (2026-09)",
+          "primary_category": "math.OC",
+          "published": "2026-09-09",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Primal-Dual Inexact Newton-MR solves deterministic equality-constrained nonconvex optimization in parameter space, not bootstrapped continuous-control RL critics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.09683"
+        },
+        {
+          "arxiv_id": "2511.09509",
+          "canonical_id": "arXiv:2511.09509",
+          "title": "Quasi-Newton Compatible Actor-Critic for Deterministic Policies",
+          "venue": "arXiv (2025-11)",
+          "primary_category": "cs.LG",
+          "published": "2025-11-12",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Quasi-Newton compatible critic preconditions unconstrained deterministic actor updates with no safety constraints or dual curvature.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2511.09509"
+        },
+        {
+          "arxiv_id": "2605.14982",
+          "canonical_id": "arXiv:2605.14982",
+          "title": "Second-Order Actor-Critic Methods for Discounted MDPs via Policy Hessian Decomposition",
+          "venue": "arXiv (2026-05)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-14",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Uses two-timescale HVP policy Hessian decomposition for unconstrained MDPs, orthogonal to Safe RL Lagrangian action Hessians and Dual-Newton.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.14982"
+        }
+      ],
+      "summary": "Dual independent zero-shared-context novelty audit (20 union queries across Q1-Q5 + 57k P-Accept ICML/ICLR scan, peer_mean_sim=0.250). Zero RED collisions pre-2026-12. Graded YELLOW because PAVE (arXiv:2601.22970, ICML 2026 Spotlight) and POISE (arXiv:2611.31835) establish the unconstrained critic action-Hessian smoothness template; LaCE-SafeAC cites both explicitly and targets the unoccupied Safe-RL coupled Lagrangian Hessian H_lambda = nabla^2_{aa} Q_R - lambda nabla^2_{aa} Q_C concavity-collapse pathology and action-space Schur-complement Dual-Newton multiplier update D''(lambda). Note: 2026-12 concurrent preprints excluded per policy."
+    }
+  ]
+}
