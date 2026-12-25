@@ -1,0 +1,144 @@
+{
+  "id": "AR103-05",
+  "short_name": "Schur-Res",
+  "stage": "Stage-0a",
+  "verdict_proposal": "STOP",
+  "verdict_reason": "Triggered pre-registered Stage-0a hard kill gates across all 3 high-dimensional equal-wall-clock suites in Part 2 (0.15x on warped_nrou_d20 vs Veto-1A a=0.01; 1.99x < 3.0x on nr_dw_d20 vs Steelman No-OrdSchur; 0.44x on pe_advdiff_d10 vs Steelman No-OrdSchur) and failed <1% accuracy on d=10 Warped-NROU kap=1e3 (6.22%) as well as losing to Veto-1A(0.01) on weakly non-normal kap=1e1 (0.364% vs 0.286%). Do NOT unlock Stage-0b.",
+  "timestamp_utc": "2026-12-25T18:20:00Z",
+  "branch": "remote-exp/AR103-05",
+  "baseline_sha": "022d29f96f4976e3fd92f3d69f5f355162f9b69a",
+  "compute_accounting": {
+    "station": "beijin-4090D-8-node-01",
+    "gpu": "Single RTX 4090 D (24 GiB, dedicated free GPU beijin8n1-gpu6 via a2r per-GPU queue --owner qll-AR103-05 --job_class other)",
+    "precision": "Strict JAX FP32 (jax_default_matmul_precision='highest') + outer FP64 thin-SVD & LAPACK dtrsen",
+    "part1_wall_s": 1008.2,
+    "part2_wall_s": 2319.32,
+    "total_formal_gpuh": 0.924,
+    "total_incl_diagnostics_gpuh": 1.15
+  },
+  "review42_patches_implemented": {
+    "P0_1_lapack_dtrsen_and_multishift": "Replaced nonexistent scipy.linalg.ordschur with scipy.linalg.lapack.dtrsen (50x random non-normal check max_err=8.87e-15, max_order_viol=0.0); implemented pure-real multi-shift bank + FP64 thin-SVD compression & block locking.",
+    "P0_2_full_bias_warmstart_and_grassmann": "Implemented exact analytical linear-head warm-start bias compensation (real & complex shifts) with norm+loss safeguard; evaluated Grassmann principal angles alongside complex eigenvalue error on calibrated kappa(V) in [10^1, 10^3].",
+    "P0_3_closed_form_realnvp": "Replaced iterative tanh warp with closed-form 2-layer volume-preserving RealNVP diffeomorphism on R^d and T^d (inverse rel_err=1.05e-7, jet(order=2) pullback identity rel_err=1.77e-7).",
+    "P0_4_jet_and_conjugate_closed_hungarian": "Implemented exact trace via jax.experimental.jet(order=2) + chunked lax.scan (d=50, m=16, w=256, b=256 = 4.09 ms/step, ~1.5 GiB RSS) and conjugate-pair-closed Hungarian matching.",
+    "P1_5_steelman_baselines_and_novelty_log": "Added Steelman No-OrdSchur, Steelman RFF-GenEDMD, fair Veto-1E-Forward, H=4 multi-harmonic periodic embedding, shared ZCA input whitening across all non-periodic neural arms, and logged 3 citations (2510.21952, 2505.15231/4KRERpdVDC, lcEw5NcSij) in novelty_audit_log.json."
+  },
+  "part1_microscope": {
+    "json_path": "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/results/stage0a_part1_microscope.json",
+    "script_path": "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/run_stage0a_part1.py",
+    "unit_checks": {
+      "dtrsen_max_err": 8.87e-15,
+      "dtrsen_max_order_viol": 0.0,
+      "realnvp_inv_rel_err": 1.05e-07,
+      "realnvp_jet_pullback_rel_err": 1.77e-07,
+      "d50_m16_w256_b256_jet_ms_per_step": 4.09
+    },
+    "exp1_ou10d_theorem2b": {
+      "status": "PASS",
+      "alpha_0.7_rel_err": 2.4993e-04,
+      "alpha_1.0_rel_err": 7.7816e-05,
+      "alpha_1.5_rel_err": 3.1928e-04,
+      "alpha_2.5_rel_err": 1.9656e-03,
+      "exp_probe_alpha1.5_res_plus1": 0.52576,
+      "exp_probe_alpha2.5_rayleigh": 1.0000,
+      "exp_probe_alpha2.5_res_plus1": 1.4333e-05
+    },
+    "exp2_warped_nrou_d10": {
+      "kap_1e1_wall_s": 21.7,
+      "kap_1e1_schur_res_err": 0.00364,
+      "kap_1e1_veto1a_a001_err": 0.00286,
+      "kap_1e1_no_ordschur_err": 0.03535,
+      "kap_1e1_rff_edmd_err": 0.00685,
+      "kap_1e2_schur_res_err": 0.28028,
+      "kap_1e3_wall_s": 47.4,
+      "kap_1e3_schur_res_err": 0.06223,
+      "kap_1e3_no_ordschur_err": 0.28119,
+      "kap_1e3_veto1a_a001_err": 0.31764,
+      "kap_1e3_veto1e_fwd_err": 0.37325,
+      "kap_1e3_vegis_err": 0.76041,
+      "kap_1e3_veto1b_err": 1.05237,
+      "kap_1e3_rff_edmd_err": 1.71255
+    },
+    "exp3_nr_dw_d10_measure_agnostic": {
+      "status": "PASS",
+      "schur_res_nu_pi_err": 0.00013,
+      "schur_res_nu_hot_err": 0.00513,
+      "parity_nu_pi_vs_nu_hot_rel": 0.005044,
+      "vegis_nu_pi_err": 0.37303
+    },
+    "exp4_pe30_d10": {
+      "wall_s": 32.4,
+      "schur_res_s05_err": 0.20827,
+      "no_ordschur_s20_err": 0.03863,
+      "no_ordschur_s05_err": 0.56252,
+      "rff_edmd_err": 19.0797
+    }
+  },
+  "part2_full11arms": {
+    "json_path": "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/results/stage0a_part2_full11arms.json",
+    "script_path": "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/run_stage0a_part2.py",
+    "locked_hyperparams": {
+      "shifts": [[2.0, 0.0]],
+      "no_ordschur_s": 2.0,
+      "hidden_dims": [256, 256, 256],
+      "lr": 0.0015,
+      "n_outer": 24,
+      "n_inner": 600,
+      "batch_size": 512,
+      "n_orth": 16384,
+      "n_harmonics": 4
+    },
+    "suites": {
+      "warped_nrou_d20": {
+        "wall_budget_s": 49.68,
+        "kap_Euc": 1000.0,
+        "kap_L2pi": 461.2,
+        "cond_Cinf": 2613.5,
+        "schur_res_err": 0.235531,
+        "schur_res_eta": 0.159962,
+        "strongest_comp_err_arm": "Veto-1A_PenaltySchur_a0.01",
+        "strongest_comp_err": 0.034992,
+        "err_reduction_ratio": 0.148568,
+        "kill_triggered": true
+      },
+      "nr_dw_d20": {
+        "wall_budget_s": 93.54,
+        "schur_res_err": 0.011231,
+        "schur_res_eta": 0.044487,
+        "strongest_comp_err_arm": "Steelman_No_OrdSchur",
+        "strongest_comp_err": 0.022350,
+        "err_reduction_ratio_vs_steelman": 1.990056,
+        "strongest_published_arm": "DPNets_MCBurst_SubspaceISOKANN",
+        "strongest_published_err": 0.148286,
+        "err_reduction_ratio_vs_published": 13.2035,
+        "kill_triggered": true
+      },
+      "pe_advdiff_d10": {
+        "wall_budget_s": 37.40,
+        "schur_res_err": 1.308474,
+        "schur_res_eta": 0.987232,
+        "strongest_comp_err_arm": "Steelman_No_OrdSchur",
+        "strongest_comp_err": 0.578370,
+        "err_reduction_ratio": 0.442018,
+        "kill_triggered": true
+      }
+    }
+  },
+  "scientific_postmortem": [
+    "1. Bi-level resolvent contraction bottleneck on linear/warped-linear non-normal spectra (warped_nrou_d20): With fixed real shift s=2.0, the slow-to-fast contraction ratio |2.0 - (-1.1+1.6i)| / |2.0 - (-2.6+0.7i)| = 3.49/4.65 = 0.75 per outer step is too slow under finite-step SGD inner solves (plateaus at eta=0.16, err=23.55%), whereas single-loop Penalty-Schur Veto-1A(alpha=0.01) runs continuous Adam directly on ||(I-Pi_{1,Q})LQ||^2 and reaches 3.50% error and 0.0608 rad Grassmann angle in the same 49.7s wall-clock.",
+    "2. Real positive signal confined to strongly nonlinear confining Langevin (nr_dw_d20): Under quartic double-well + non-reversible curl + unknown heated measure nu_hot, Veto-1A collapses into wrong fast bath invariant subspaces (56.2%-443.1% err despite low eta=0.015), while implicit resolvent subspace iteration recovers top-5 complex modes to 1.12% (13.2x-207x better than all 9 published baselines). However, Steelman No-OrdSchur (same resolvent iteration + [1,Q] deflation + FP64 thin-SVD without intermediate dtrsen/warm-start) already achieves 2.235%, leaving intermediate dtrsen + warm-start with only a 1.99x incremental gain (<3.0x gate).",
+    "3. High-Peclet periodic advection-diffusion (pe_advdiff_d10): Under strong advection Pe=30 + periodic RealNVP coupling, real shift s=2.0 fails to resolve the densely clustered slow oscillatory spectrum (Schur-Res 130.85%, No-OrdSchur 57.84%, all 11 arms >57%), and multi-shift single-MLP banks tested in diagnostics suffered capacity dilution and pseudospectral Ritz contamination."
+  ],
+  "reproduction_files": [
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/pde_benchmarks.py",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/schur_res_core.py",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/baselines_part2.py",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/run_stage0a_part1.py",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/run_stage0a_part2.py",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/results/stage0a_part1_microscope.json",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/results/stage0a_part2_full11arms.json",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/audit_manifest.json",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/novelty_audit_log.json",
+    "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/evidence.json"
+  ]
+}

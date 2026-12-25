@@ -1,0 +1,67 @@
+{
+  "idea_id": "AR103-05",
+  "short_name": "Schur-Res",
+  "stage": "Stage-0a (Falsified / STOP Proposed)",
+  "kl_reduction_mode": "not_applicable",
+  "deterministic_seed_invariance_verified": true,
+  "probe_seeds": [0],
+  "compute_target": "beijin-4090D-8-node-01 (single RTX 4090 D 24GB, strict JAX FP32 jax_default_matmul_precision='highest' + outer FP64 thin-SVD & LAPACK dtrsen, via a2r per-GPU queue)",
+  "headlines": [
+    {
+      "name": "Stage-0a Part 2: d=20 RealNVP Warped-NROU (kap_Euc=1000, kap_L2pi=461.2) err reduction vs strongest baseline (Veto-1A a=0.01)",
+      "benchmark": "d=20 RealNVP Warped-NROU (seed=0, 49.68s equal wall-clock, 11 arms)",
+      "json_path": "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/results/stage0a_part2_full11arms.json",
+      "json_keys": {
+        "method": "suites.warped_nrou_d20.summary.err_reduction_ratio_vs_strongest"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 0.148568,
+      "note": "KILL TRIGGERED: Schur-Res 23.553% vs Veto-1A(0.01) 3.499% (0.149x < 3.0x minimum, >5% cap); DPNets 13.536% also outperforms Schur-Res."
+    },
+    {
+      "name": "Stage-0a Part 2: d=20 RealNVP NR-DoubleWell-Bath (nu_hot 2xT) err reduction vs strongest baseline (Steelman No-OrdSchur)",
+      "benchmark": "d=20 RealNVP NR-DoubleWell-Bath nu_hot (seed=0, 93.54s equal wall-clock, 11 arms)",
+      "json_path": "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/results/stage0a_part2_full11arms.json",
+      "json_keys": {
+        "method": "suites.nr_dw_d20.summary.err_reduction_ratio_vs_strongest"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 1.990056,
+      "note": "PARTIAL WIN / BELOW 3x vs STEELMAN: Schur-Res 1.123% beats all 9 published baselines by 13.2x-207.3x (DPNets 14.83%, Veto-1A 35.97%-443.1%, VEGIS 59.14%, Veto-1E 232.85%), but beats internal steelman No-OrdSchur (2.235%) by only 1.99x (<3.0x)."
+    },
+    {
+      "name": "Stage-0a Part 2: d=10 Pe=30 Periodic RealNVP AdvDiff err reduction vs strongest baseline (Steelman No-OrdSchur)",
+      "benchmark": "d=10 Pe=30 Periodic RealNVP AdvDiff (seed=0, 37.40s equal wall-clock, 11 arms)",
+      "json_path": "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/results/stage0a_part2_full11arms.json",
+      "json_keys": {
+        "method": "suites.pe_advdiff_d10.summary.err_reduction_ratio_vs_strongest"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 0.442018,
+      "note": "KILL TRIGGERED: Schur-Res 130.847% vs Steelman No-OrdSchur 57.837% (0.442x < 3.0x)."
+    },
+    {
+      "name": "Stage-0a Part 1: d=10 RealNVP NR-DoubleWell-Bath measure-agnostic parity |nu=pi vs nu_hot 2xT|",
+      "benchmark": "d=10 RealNVP NR-DoubleWell-Bath nu=pi vs nu_hot (seed=0)",
+      "json_path": "experiments/remote_20261225_AR103_05_schur_resolvent_non_self_adjoint_pde/results/stage0a_part1_microscope.json",
+      "json_keys": {
+        "method": "exp3_nr_doublewell_measure_agnostic.parity_nu_pi_vs_nu_hot_rel"
+      },
+      "json_units": {
+        "method": "fraction"
+      },
+      "unit": "fraction",
+      "method_sr": 0.005044,
+      "note": "PASS (<1%): Schur-Res nu=pi 0.013% vs nu_hot 0.513%, parity 0.504% (vs VEGIS/SpIN 37.303%)."
+    }
+  ]
+}
