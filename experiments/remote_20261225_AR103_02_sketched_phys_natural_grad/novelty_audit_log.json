@@ -1,0 +1,243 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR103-02",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "auditor_A_operator_diffsim",
+          "model": "flash",
+          "queries": [
+            "Q1: randomized VJP sketch Gauss-Newton backpropagation",
+            "Q1: Woodbury sketched Gauss-Newton natural gradient control",
+            "Q1: arXiv 2509.00215 state sensitivity Gramian policy gradient",
+            "Q2: arXiv 2611.39503 policy optimization environment gradients",
+            "Q2: arXiv 2609.30951 Bundled Contact Gradients",
+            "Q2: Randomized Advantage Transformation RAT ICML 2026",
+            "Q2: PODS Policy Optimization via Differentiable Simulation Gauss-Newton",
+            "Q2: AHAC SHAC SAPO 2404.02887 differentiable physics RL",
+            "Q5: Brax MJX MuJoCo differentiable physics preconditioning"
+          ]
+        },
+        {
+          "name": "auditor_B_openreview_paraphrase",
+          "model": "flash",
+          "queries": [
+            "Q4: site:openreview.net Randomized Advantage Transformation oVtiySvpXz",
+            "Q4: site:openreview.net Do Differentiable Simulators Give Better",
+            "Q4: site:openreview.net Differentiable Simulation of Hard Contacts",
+            "Q4: site:openreview.net Neural Control Equilibrium Constraints SnLgKHi2I9",
+            "Q4: site:openreview.net Geometric Convergence of Gauss-Newton IoGEXDFVEb",
+            "Q4: site:openreview.net Gauss-Newton preconditioning differentiable simulation policy",
+            "Q4: site:openreview.net natural gradient Jacobian SHAC Brax MJX",
+            "Q3: sketched Gauss-Newton differentiable simulation policy optimization",
+            "Q3: contact stiffness anisotropic gradient preconditioning RL",
+            "Q4: Onoda Parmas Do Differentiable Simulators ICLR",
+            "Q4: DiffMJX Hard Contacts with Soft Gradients",
+            "Q3: SHAC Gauss-Newton OR natural gradient differentiable physics",
+            "Q3: sketched Gauss-Newton VJP OR Hessian reinforcement learning"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "PMLR:v139:mora21a",
+          "canonical_id": "PMLR:v139:mora21a",
+          "title": "PODS: Policy Optimization via Differentiable Simulation",
+          "venue": "ICML 2021",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "PODS forms an explicit un-sketched action-space Gauss-Newton Hessian over open-loop action sequences and distills updated actions into the policy via supervised regression. PhysNG replaces unscalable O(H d_a)/O(d_s) explicit Jacobians with an O(r)-cost randomized trajectory VJP sketch of the closed-loop sensitivity Gramian Q_aa^CL reusing one forward rollout, and performs direct Woodbury action-adjoint / matrix-free CG physics-metric natural gradients in theta-space.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "2611.39503",
+          "canonical_id": "arXiv:2611.39503",
+          "title": "$\\nabla$PO: Ultra-Efficient Policy Optimization Through Environment Gradients",
+          "venue": "arXiv (2026-11)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-29",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "nabla-PO stabilizes contact-rich first-order RL via scalar per-sample median gradient clipping and multi-step action-target regression; scalar clipping rescales all DOFs isotropically and starves orthogonal smooth swing joints when any single contact spikes. PhysNG uses anisotropic curvature preconditioning via sketched Q_aa^CL to equalize physical displacement across stiff and smooth DOFs.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.39503"
+        },
+        {
+          "arxiv_id": "P-Accept:ICML2026:randomizedadvantagetransformatio",
+          "canonical_id": "P-Accept:ICML2026:randomizedadvantagetransformatio",
+          "title": "Randomized Advantage Transformation (RAT): Computing Natural Policy Gradients via Direct Backpropagation",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "RAT applies Woodbury + randomized block Kaczmarz to the model-free policy action-distribution Fisher matrix (blind to physics Jacobians). PhysNG sketches the closed-loop differentiable-physics rollout sensitivity Gramian Q_aa^CL via r-pass trajectory VJPs to invert contact-stiffness physical anisotropy.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=oVtiySvpXz"
+        },
+        {
+          "arxiv_id": "2609.30951",
+          "canonical_id": "arXiv:2609.30951",
+          "title": "Bundled Contact Gradients: Stabilizing Differentiable Simulation for Deployable Dynamic Tasks",
+          "venue": "arXiv (2026-09)",
+          "primary_category": "cs.RO",
+          "published": "2026-09-25",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Bundled Contact Gradients runs multiple randomized forward perturbation rollouts around stiff contacts to smooth first-order derivatives. PhysNG reuses a single forward rollout and runs r batched reverse-mode VJP passes strictly to construct a second-order Gauss-Newton curvature preconditioner.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.30951"
+        },
+        {
+          "arxiv_id": "OpenReview:RUzxUqTpzW",
+          "canonical_id": "P-Accept:ICLR2026:doesdodifferentiablesimulatorsgi",
+          "title": "Does “Do Differentiable Simulators Give Better Policy Gradients?” Give Better Policy Gradients?",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Mitigates contact discontinuity bias/variance via FO/ZO estimator switching (DDCG) and scalar per-step inverse-variance horizon weighting (IVW-H); does not construct matrix/metric curvature preconditioning or sketched rollout sensitivity Gramians.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=RUzxUqTpzW"
+        },
+        {
+          "arxiv_id": "OpenReview:2EGtfFwxx8",
+          "canonical_id": "P-Accept:ICLR2026:differentiablesimulationofhardco",
+          "title": "Differentiable Simulation of Hard Contacts with Soft Gradients for Learning and Control",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DiffMJX modifies the simulator backward pass via adaptive time stepping and Contacts From Distance (CFD) surrogates; orthogonal and complementary to PhysNG policy-optimizer preconditioning on unmodified simulator gradients.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=2EGtfFwxx8"
+        },
+        {
+          "arxiv_id": "ICLR2024:AHAC",
+          "canonical_id": "ICLR2024:AHAC",
+          "title": "Adaptive Horizon Actor-Critic for Policy Learning in Contact-Rich Differentiable Simulation",
+          "venue": "ICLR 2024",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "AHAC truncates the entire rollout horizon whenever contact gradients spike, discarding long-horizon credit for smooth DOFs; PhysNG preserves full horizon and anisotropically preconditions only stiff contact singular subspaces.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "2505.21705",
+          "canonical_id": "arXiv:2505.21705",
+          "title": "Preconditioning transformations of adjoint systems for evolution equations",
+          "venue": "arXiv (2025-05)",
+          "primary_category": "math.OC",
+          "published": "2025-05-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Symplectic/scale preconditioning of deterministic continuous PDE adjoint systems; no randomized VJP Gramian sketching, no Woodbury/CG, and no closed-loop RL policy optimization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.21705"
+        },
+        {
+          "arxiv_id": "2610.41324",
+          "canonical_id": "arXiv:2610.41324",
+          "title": "RapidDOC: Riccati-Preconditioned Implicit Differentiation for Differentiable Optimal Control under Operator Mismatch",
+          "venue": "arXiv (2026-10)",
+          "primary_category": "math.OC",
+          "published": "2026-10-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "RapidDOC reuses forward Riccati factorizations to right-precondition GMRES in implicit OCP differentiation rather than sketched Gauss-Newton BPTT policy optimization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.41324"
+        },
+        {
+          "arxiv_id": "2509.00215",
+          "canonical_id": "arXiv:2509.00215",
+          "title": "First Order Model-Based RL through Decoupled Backpropagation",
+          "venue": "CoRL 2025",
+          "primary_category": "cs.RO",
+          "published": "2025-08-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DMO decouples forward simulation from backward differentiation through a learned surrogate dynamics model; orthogonal to preconditioning native simulator gradients.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.00215"
+        },
+        {
+          "arxiv_id": "2404.02887",
+          "canonical_id": "arXiv:2404.02887",
+          "title": "Learning Deployable Locomotion Control via Differentiable Simulation",
+          "venue": "CoRL 2025",
+          "primary_category": "cs.RO",
+          "published": "2024-04-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Studies deployable locomotion control via differentiable simulation without randomized trajectory sensitivity Gramian sketching or Gauss-Newton preconditioning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2404.02887"
+        },
+        {
+          "arxiv_id": "2608.08559",
+          "canonical_id": "arXiv:2608.08559",
+          "title": "Differentiate the Solver, Not the Equation: Reverse-Sweep Adjoints for Block Implicit Simulation",
+          "venue": "ICLR 2027",
+          "primary_category": "cs.GR",
+          "published": "2026-08-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DiffVBD computes exact reverse-sweep adjoints for finite-step Vertex Block Descent elastodynamics; orthogonal simulator-level adjoint algorithm without policy-space Gauss-Newton preconditioning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.08559"
+        },
+        {
+          "arxiv_id": "2411.19732",
+          "canonical_id": "arXiv:2411.19732",
+          "title": "Improving generalization of robot locomotion policies via Sharpness-Aware Reinforcement Learning",
+          "venue": "arXiv (2024-11)",
+          "primary_category": "cs.RO",
+          "published": "2024-11-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Uses Sharpness-Aware Minimization over differentiable rollouts without randomized rollout-sensitivity Gramian sketching or anisotropic physics-metric natural gradients.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2411.19732"
+        },
+        {
+          "arxiv_id": "P-Accept:ICML2026:neuralcontroladjointlearningthro",
+          "canonical_id": "P-Accept:ICML2026:neuralcontroladjointlearningthro",
+          "title": "Neural Control: Adjoint Learning Through Equilibrium Constraints",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Implicit adjoints through quasi-static equilibrium constraints for deformable objects rather than rigid contact-stiffness policy gradient preconditioning.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=SnLgKHi2I9"
+        },
+        {
+          "arxiv_id": "2609.20575",
+          "canonical_id": "arXiv:2609.20575",
+          "title": "Accelerating Visual Policy Learning with Sampling-Based Model Predictive Control",
+          "venue": "arXiv (2026-09)",
+          "primary_category": "cs.RO",
+          "published": "2026-09-17",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Alternates sampling-based MPC action targets with first-order policy gradients; lacks sketched rollout-sensitivity Gauss-Newton preconditioning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.20575"
+        }
+      ],
+      "summary": "Dual independent no-shared-context novelty audit (27 queries across Q1-Q5 + OpenReview + 5.7w P-Accept ICML/ICLR scan; 2026-12 concurrent arXiv:2612.39249 and 2612.28750 excluded per policy). Zero RED collisions (Auditor A: YELLOW, Auditor B: GREEN). Core mechanism—O(r)-cost Rademacher trajectory VJP sketch of the closed-loop multi-step action-to-state rollout sensitivity Gramian Q_aa^CL reusing a single forward physics rollout, paired with Woodbury action-adjoint and matrix-free CG global Physics-Metric Natural Gradient preconditioning in theta-space—is novel. YELLOW due to conceptual lineage with PODS (ICML 2021, explicit un-sketched open-loop GN + distillation) and recent benchmark neighbor nabla-PO (arXiv:2611.39503, isotropic scalar median clipping + action-target regression), addressed via mandatory head-to-head benchmarking and quantitative DOF-starvation probes."
+    }
+  ]
+}
