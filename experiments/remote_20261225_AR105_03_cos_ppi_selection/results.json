@@ -1,0 +1,221 @@
+{
+  "experiment_id": "AR105-03",
+  "title": "When Prediction-Powered Inference Hurts Model Comparison: Paired-Cancellation Collapse and Orthogonal Subspace Selection (COS-PPI)",
+  "stage": "Stage-0a_and_Stage-0b",
+  "recommended_decision": "STOP",
+  "stop_reason": "Stage-0b real-benchmark stop gate triggered across all 3 public benchmarks (ImageNet-V2, Folktables ACSIncome, Folktables ACSPublicCoverage; 57 real cells across 3 organic proxies x 2 losses x n in {50,100,200}): COS-PPI achieves >=1.25x pairwise MSE reduction over strongest baseline in 0/57 cells, loses to the 3-line Hodge-PairPPI++ baseline in 56/57 cells, and degrades below Labeled-Only Paired (MSE > 1.000x) in 44/57 cells. While real AutoEval self-confidence proxies do exhibit paired-cancellation degradation under official ppi_py (up to 1.329x MSE / -13.5 pp Top-1 on ImageNet-V2 Brier), 3-line Hodge-PairPPI++ (0.776x-0.992x) already eliminates it completely without complex SVD subspace regression.",
+  "probe_seeds": [
+    0,
+    1
+  ],
+  "holdout_seeds_untouched": [
+    101,
+    202,
+    303
+  ],
+  "hardware": {
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.8.0+cu128",
+    "platform": "Linux-5.15.0-78-generic-x86_64-with-glibc2.35",
+    "allow_tf32": false,
+    "dtype": "torch.float32"
+  },
+  "g27_null_calibration_ok": true,
+  "g37_release_ok": true,
+  "official_ppi_py_parity": {
+    "has_official_ppi_py": true,
+    "ppi_py_version": "installed",
+    "element_mode_label": "lam_optim_mode='element' (Diagonal PPI++)",
+    "overall_mode_label": "lam_optim_mode='overall' (Shared-Scalar PPI++)",
+    "max_abs_diff_element": 3.0531133177191805e-16,
+    "max_abs_diff_overall": 1.6653345369377348e-16,
+    "parity_ok": true
+  },
+  "stage0a_summary": {
+    "a1_pass": true,
+    "a1_std_cov_range": [
+      0.9517,
+      0.9773
+    ],
+    "a1_fwer_allpairs_max": 0.05,
+    "a1_fwer_ci95_ub_max": 0.0729,
+    "a1_winners_curse_m12": {
+      "M": 12,
+      "n": 100,
+      "N": 2000,
+      "n_mc": 1000,
+      "fair_share_pct": 8.33,
+      "diag_weak_model_top1_pct": 41.6,
+      "diag_winners_curse_ratio": 4.99,
+      "cos_weak_model_top1_pct": 22.8,
+      "cos_winners_curse_ratio": 2.74,
+      "cos_shared_z_weak_model_top1_pct": 7.8,
+      "cos_shared_z_winners_curse_ratio": 0.94,
+      "lab_weak_model_top1_pct": 7.6,
+      "diag_mse_ratio_vs_lab": 1.53,
+      "cos_mse_ratio_vs_lab": 0.35,
+      "cos_shared_z_mse_ratio_vs_lab": 1.02
+    },
+    "a2_gate_checks": {
+      "s1_vs_diag_mse_x": 6.66,
+      "s1_vs_shared_mse_x": 6.24,
+      "s2_vs_diag_mse_x": 3.48,
+      "s2_vs_shared_mse_x": 3.74,
+      "s3_vs_diag_mse_x": 2.44,
+      "s3_vs_shared_mse_x": 2.85,
+      "s2_vs_hodge_mse_x": 1.93,
+      "s2_vs_gcv_mse_x": 32.73,
+      "s2_vs_hodge_top1_pp": 14.0,
+      "s2_vs_gcv_top1_pp": 68.5,
+      "s3_vs_hodge_mse_x": 1.6,
+      "s3_vs_gcv_mse_x": 18.77,
+      "s3_vs_hodge_top1_pp": 10.5,
+      "s3_vs_gcv_top1_pp": 52.5,
+      "s4_homogeneous_cos_vs_best_x": 1.0423,
+      "beat_both_ppi_3x_ok": false,
+      "beat_hodge_gcv_s2_s3_ok": true,
+      "homogeneous_guard_ok": true,
+      "a2_pass": false
+    },
+    "a3_g37_result": {
+      "calibration": "WITHIN_TESTED_RANGE",
+      "false_rejects": 11,
+      "degenerate_reps": 0,
+      "all_draw_rate": 0.011,
+      "all_draw_ci95": [
+        0.005503594192313587,
+        0.019596628222016518
+      ],
+      "conditional_ci95": [
+        0.005503594192313587,
+        0.019596628222016518
+      ],
+      "bad_order": [
+        11,
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "bad_hits": 1000,
+      "bad_power": 1.0,
+      "bad_power_ci95": [
+        0.9963179161031341,
+        1.0
+      ],
+      "min_power": 0.8,
+      "power_ok": true,
+      "g37_release_ok": true,
+      "mode": "split_half_empirical_twin",
+      "n_reps": 1000,
+      "valid_reps": 1000,
+      "n_real": 150,
+      "n_proxy": 150,
+      "crn_rho": 0.0,
+      "nominal_alpha": 0.015,
+      "max_allowed_type1": 0.04,
+      "empirical_false_reject_rate": 0.011,
+      "g37_twin_positive_control_ok": true
+    },
+    "a3_g37_receipt": {
+      "recomputed_release_ok": true,
+      "calibration": "WITHIN_TESTED_RANGE",
+      "all_draw_ci95": [
+        0.005503594192313587,
+        0.019596628222016518
+      ],
+      "conditional_ci95": [
+        0.005503594192313587,
+        0.019596628222016518
+      ],
+      "bad_power_ci95": [
+        0.9963179161031341,
+        1.0
+      ],
+      "power_ok": true,
+      "reason": "ok"
+    }
+  },
+  "stage0b_real_scorecard": {
+    "ImageNet-V2": {
+      "cells": 21,
+      "cos_beats_hodge_mse": 0,
+      "cos_beats_labeled_only_mse": 5,
+      "cos_hits_125x_vs_best_contract_base": 0,
+      "cos_hits_4pp_top1_vs_best_contract_base": 0,
+      "diag_ppi_worse_than_labeled_only": 12,
+      "hodge_mse_ratio_range": [
+        0.7756,
+        0.986
+      ],
+      "cos_mse_ratio_range": [
+        0.8666,
+        1.3147
+      ],
+      "diag_ppi_max_mse_ratio": 1.3294
+    },
+    "Folktables_ACSIncome_CA_to_TX": {
+      "cells": 18,
+      "cos_beats_hodge_mse": 0,
+      "cos_beats_labeled_only_mse": 0,
+      "cos_hits_125x_vs_best_contract_base": 0,
+      "cos_hits_4pp_top1_vs_best_contract_base": 1,
+      "diag_ppi_worse_than_labeled_only": 10,
+      "hodge_mse_ratio_range": [
+        0.8385,
+        1.0082
+      ],
+      "cos_mse_ratio_range": [
+        1.0706,
+        1.9949
+      ],
+      "diag_ppi_max_mse_ratio": 1.2773
+    },
+    "Folktables_ACSPublicCoverage_CA_to_TX": {
+      "cells": 18,
+      "cos_beats_hodge_mse": 1,
+      "cos_beats_labeled_only_mse": 8,
+      "cos_hits_125x_vs_best_contract_base": 0,
+      "cos_hits_4pp_top1_vs_best_contract_base": 0,
+      "diag_ppi_worse_than_labeled_only": 0,
+      "hodge_mse_ratio_range": [
+        0.8122,
+        0.9472
+      ],
+      "cos_mse_ratio_range": [
+        0.7924,
+        1.2918
+      ],
+      "diag_ppi_max_mse_ratio": 0.973
+    },
+    "overall": {
+      "total_cells": 57,
+      "cos_beats_hodge_mse": 1,
+      "cos_beats_labeled_only_mse": 13,
+      "cos_hits_125x_vs_best_contract_base": 0,
+      "cos_hits_4pp_top1_vs_best_contract_base": 1,
+      "diag_ppi_worse_than_labeled_only": 22,
+      "stage0b_pass": false
+    }
+  },
+  "artifact_files": [
+    "cos_ppi_core.py",
+    "run_stage0a.py",
+    "run_stage0b.py",
+    "run_stage0b_folktables.py",
+    "run_stage0b_folktables_fast.py",
+    "stage0a_results.json",
+    "stage0b_imagenetv2.json",
+    "stage0b_folktables.json",
+    "stage0b_results.json",
+    "novelty_audit_log.json",
+    "stage0_report.md"
+  ]
+}
