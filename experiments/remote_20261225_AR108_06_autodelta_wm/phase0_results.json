@@ -1,0 +1,401 @@
+{
+  "experiment": "AR108-06_phase0_verify_and_bench",
+  "elapsed_seconds": 157.51,
+  "fp32_env": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "torch_version": "2.8.0+cu128"
+  },
+  "theorem2_lyapunov_invariance": {
+    "theorem2_frob_bound": 5.656854249492381,
+    "max_excess_H150": -2.288818359375e-05,
+    "max_excess_H1000": -2.288818359375e-05,
+    "max_ratio_H1000": 0.9999959468841553,
+    "unforced_exact_conservation_max_abs_drift_H150": 1.430511474609375e-06,
+    "unforced_exact_conservation_max_rel_drift_H150": 2.5288110805377073e-07,
+    "theorem2_ball_invariance_passed": true,
+    "theorem2_unforced_conservation_passed": true
+  },
+  "theorem1_spectrum_and_gradients": {
+    "reflection_min_real_eig": -1.0000001192092896,
+    "reflection_det": -1.000000238418579,
+    "givens_16_angles_max_err_rad": 1.8067058427106986e-07,
+    "dissipation_sv_range": [
+      0.17999997735023499,
+      0.8999999761581421
+    ],
+    "orthogonal_50step_max_sv_dev_from_1": 8.106231689453125e-06,
+    "spectral_coverage_passed": true,
+    "occlusion_50step_grad_norm_dL50_dObs0": {
+      "AutoDelta_WM": 745.3888549804688,
+      "Abl_UnitaryOnly": 808.9622192382812,
+      "Veto1a_GDN_neg": 0.00028180700610391796,
+      "Veto1b_DeltaProduct2_neg": 0.0002056309167528525,
+      "B2_Mamba2": 0.0005970990168862045,
+      "Veto1e_GRU_FullBPTT": 1.3131066234350897e-09,
+      "Veto1h_StateFeedback_Unconstrained": 0.33948075771331787
+    }
+  },
+  "zero_t0_leakage_and_parity": {
+    "t0_billiards": {
+      "zero_t0_leakage_verified": true,
+      "window": "t=0_billiards",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "elastic_e1.0_mu0.0",
+        "dissipative_e0.85_mu0.015",
+        "ood_curtain_55pct_future"
+      ]
+    },
+    "t0_s5": {
+      "zero_t0_leakage_verified": true,
+      "window": "t=0_s5",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "s5_future_even_perm",
+        "s5_future_odd_perm"
+      ]
+    },
+    "arm_parity": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "AutoDelta_WM",
+        "Abl_SingleFactor",
+        "Abl_NoCrossHead",
+        "Abl_NoInnovGate",
+        "Abl_UnitaryOnly",
+        "B2_Mamba2",
+        "Veto1a_GDN_neg",
+        "Veto1b_DeltaProduct2_neg",
+        "Veto1c_Slot_DLinOSS",
+        "Veto1d_Comba_KDN",
+        "Veto1e_GRU_FullBPTT",
+        "Veto1f_ConvGRU_FullBPTT",
+        "Veto1h_StateFeedback_Unconstrained",
+        "Veto1j_FloWM"
+      ],
+      "matched_fields": {
+        "action_dim": 2,
+        "obs_dim": 12288,
+        "max_steps": 150,
+        "action_limit": 1.0,
+        "control_hz": 20.0
+      }
+    }
+  },
+  "wall_clock_benchmark": {
+    "batch_size": 16,
+    "obs_tokens_per_frame": 4,
+    "arms": {
+      "AutoDelta_WM": {
+        "params": 241189,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 336.827,
+            "train_ms_per_step": 5.2629,
+            "infer_fwd_ms": 68.562,
+            "infer_ms_per_step": 1.0713
+          },
+          "128": {
+            "train_fwd_bwd_ms": 703.914,
+            "train_ms_per_step": 5.4993,
+            "infer_fwd_ms": 139.645,
+            "infer_ms_per_step": 1.091
+          },
+          "200": {
+            "train_fwd_bwd_ms": 1097.987,
+            "train_ms_per_step": 5.4899,
+            "infer_fwd_ms": 218.946,
+            "infer_ms_per_step": 1.0947
+          }
+        }
+      },
+      "Veto1a_GDN_neg": {
+        "params": 269920,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 159.173,
+            "train_ms_per_step": 2.4871,
+            "infer_fwd_ms": 27.533,
+            "infer_ms_per_step": 0.4302
+          },
+          "128": {
+            "train_fwd_bwd_ms": 315.91,
+            "train_ms_per_step": 2.468,
+            "infer_fwd_ms": 54.487,
+            "infer_ms_per_step": 0.4257
+          },
+          "200": {
+            "train_fwd_bwd_ms": 493.465,
+            "train_ms_per_step": 2.4673,
+            "infer_fwd_ms": 84.5,
+            "infer_ms_per_step": 0.4225
+          }
+        }
+      },
+      "Veto1b_DeltaProduct2_neg": {
+        "params": 275316,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 170.197,
+            "train_ms_per_step": 2.6593,
+            "infer_fwd_ms": 30.261,
+            "infer_ms_per_step": 0.4728
+          },
+          "128": {
+            "train_fwd_bwd_ms": 347.533,
+            "train_ms_per_step": 2.7151,
+            "infer_fwd_ms": 60.413,
+            "infer_ms_per_step": 0.472
+          },
+          "200": {
+            "train_fwd_bwd_ms": 557.315,
+            "train_ms_per_step": 2.7866,
+            "infer_fwd_ms": 93.276,
+            "infer_ms_per_step": 0.4664
+          }
+        }
+      },
+      "Veto1c_Slot_DLinOSS": {
+        "params": 281785,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 86.658,
+            "train_ms_per_step": 1.354,
+            "infer_fwd_ms": 18.875,
+            "infer_ms_per_step": 0.2949
+          },
+          "128": {
+            "train_fwd_bwd_ms": 166.694,
+            "train_ms_per_step": 1.3023,
+            "infer_fwd_ms": 38.742,
+            "infer_ms_per_step": 0.3027
+          },
+          "200": {
+            "train_fwd_bwd_ms": 266.164,
+            "train_ms_per_step": 1.3308,
+            "infer_fwd_ms": 59.62,
+            "infer_ms_per_step": 0.2981
+          }
+        }
+      },
+      "Veto1d_Comba_KDN": {
+        "params": 255956,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 228.876,
+            "train_ms_per_step": 3.5762,
+            "infer_fwd_ms": 42.064,
+            "infer_ms_per_step": 0.6572
+          },
+          "128": {
+            "train_fwd_bwd_ms": 457.512,
+            "train_ms_per_step": 3.5743,
+            "infer_fwd_ms": 83.346,
+            "infer_ms_per_step": 0.6511
+          },
+          "200": {
+            "train_fwd_bwd_ms": 716.341,
+            "train_ms_per_step": 3.5817,
+            "infer_fwd_ms": 129.279,
+            "infer_ms_per_step": 0.6464
+          }
+        }
+      },
+      "B2_Mamba2": {
+        "params": 279596,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 29.983,
+            "train_ms_per_step": 0.4685,
+            "infer_fwd_ms": 4.733,
+            "infer_ms_per_step": 0.074
+          },
+          "128": {
+            "train_fwd_bwd_ms": 52.26,
+            "train_ms_per_step": 0.4083,
+            "infer_fwd_ms": 9.288,
+            "infer_ms_per_step": 0.0726
+          },
+          "200": {
+            "train_fwd_bwd_ms": 79.199,
+            "train_ms_per_step": 0.396,
+            "infer_fwd_ms": 14.383,
+            "infer_ms_per_step": 0.0719
+          }
+        }
+      },
+      "Veto1e_GRU_FullBPTT": {
+        "params": 272792,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 48.016,
+            "train_ms_per_step": 0.7502,
+            "infer_fwd_ms": 9.388,
+            "infer_ms_per_step": 0.1467
+          },
+          "128": {
+            "train_fwd_bwd_ms": 89.644,
+            "train_ms_per_step": 0.7003,
+            "infer_fwd_ms": 19.194,
+            "infer_ms_per_step": 0.15
+          },
+          "200": {
+            "train_fwd_bwd_ms": 140.044,
+            "train_ms_per_step": 0.7002,
+            "infer_fwd_ms": 28.847,
+            "infer_ms_per_step": 0.1442
+          }
+        }
+      },
+      "Veto1h_StateFeedback_Unconstrained": {
+        "params": 240673,
+        "horizons": {
+          "64": {
+            "train_fwd_bwd_ms": 281.326,
+            "train_ms_per_step": 4.3957,
+            "infer_fwd_ms": 59.589,
+            "infer_ms_per_step": 0.9311
+          },
+          "128": {
+            "train_fwd_bwd_ms": 564.069,
+            "train_ms_per_step": 4.4068,
+            "infer_fwd_ms": 119.967,
+            "infer_ms_per_step": 0.9372
+          },
+          "200": {
+            "train_fwd_bwd_ms": 883.254,
+            "train_ms_per_step": 4.4163,
+            "infer_fwd_ms": 186.208,
+            "infer_ms_per_step": 0.931
+          }
+        }
+      }
+    },
+    "autodelta_vs_deltaproduct2_core_ratios": {
+      "64": {
+        "train_ratio_vs_DeltaProduct2": 1.979,
+        "infer_ratio_vs_DeltaProduct2": 2.266
+      },
+      "128": {
+        "train_ratio_vs_DeltaProduct2": 2.025,
+        "infer_ratio_vs_DeltaProduct2": 2.312
+      },
+      "200": {
+        "train_ratio_vs_DeltaProduct2": 1.97,
+        "infer_ratio_vs_DeltaProduct2": 2.347
+      }
+    },
+    "visual_world_model_64x64": {
+      "arms": {
+        "AutoDelta_WM": {
+          "params": 865620,
+          "horizons": {
+            "64": {
+              "train_fwd_bwd_ms": 390.896,
+              "infer_fwd_ms": 75.136
+            },
+            "128": {
+              "train_fwd_bwd_ms": 777.618,
+              "infer_fwd_ms": 152.223
+            },
+            "200": {
+              "train_fwd_bwd_ms": 1221.653,
+              "infer_fwd_ms": 239.48
+            }
+          }
+        },
+        "Veto1b_DeltaProduct2_neg": {
+          "params": 902231,
+          "horizons": {
+            "64": {
+              "train_fwd_bwd_ms": 208.243,
+              "infer_fwd_ms": 34.722
+            },
+            "128": {
+              "train_fwd_bwd_ms": 395.74,
+              "infer_fwd_ms": 66.274
+            },
+            "200": {
+              "train_fwd_bwd_ms": 656.411,
+              "infer_fwd_ms": 104.216
+            }
+          }
+        },
+        "Veto1a_GDN_neg": {
+          "params": 896655,
+          "horizons": {
+            "64": {
+              "train_fwd_bwd_ms": 186.327,
+              "infer_fwd_ms": 30.681
+            },
+            "128": {
+              "train_fwd_bwd_ms": 372.368,
+              "infer_fwd_ms": 60.475
+            },
+            "200": {
+              "train_fwd_bwd_ms": 564.516,
+              "infer_fwd_ms": 94.805
+            }
+          }
+        },
+        "Veto1f_ConvGRU_FullBPTT": {
+          "params": 980895,
+          "horizons": {
+            "64": {
+              "train_fwd_bwd_ms": 53.096,
+              "infer_fwd_ms": 11.338
+            },
+            "128": {
+              "train_fwd_bwd_ms": 117.137,
+              "infer_fwd_ms": 22.572
+            },
+            "200": {
+              "train_fwd_bwd_ms": 214.111,
+              "infer_fwd_ms": 35.487
+            }
+          }
+        },
+        "Veto1j_FloWM": {
+          "params": 655247,
+          "horizons": {
+            "64": {
+              "train_fwd_bwd_ms": 94.368,
+              "infer_fwd_ms": 24.551
+            },
+            "128": {
+              "train_fwd_bwd_ms": 199.677,
+              "infer_fwd_ms": 48.385
+            },
+            "200": {
+              "train_fwd_bwd_ms": 331.134,
+              "infer_fwd_ms": 79.305
+            }
+          }
+        }
+      },
+      "autodelta_vs_deltaproduct2_ratios": {
+        "64": {
+          "train_ratio_vs_DeltaProduct2": 1.877,
+          "infer_ratio_vs_DeltaProduct2": 2.164
+        },
+        "128": {
+          "train_ratio_vs_DeltaProduct2": 1.965,
+          "infer_ratio_vs_DeltaProduct2": 2.297
+        },
+        "200": {
+          "train_ratio_vs_DeltaProduct2": 1.861,
+          "infer_ratio_vs_DeltaProduct2": 2.298
+        }
+      }
+    }
+  }
+}
