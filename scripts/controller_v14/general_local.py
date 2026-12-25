@@ -33,6 +33,85 @@ _CODE_EXTS = {".py", ".sh", ".ps1", ".cu", ".cpp", ".c", ".h"}
 _WORK_SEG_RE = re.compile(r"gpt-work/[A-Za-z0-9._-]+/")
 
 
+_DISPUTED_QUEUE_RE = re.compile(
+    r"^([A-Za-z0-9._-]+): queue_reconcile_required disputed_tasks=([A-Za-z0-9_,.-]+) \|"
+)
+
+
+def _disputed_queue_task_ids(controller, topic, request_id):
+    """Collect task IDs in gpu_tasks.json that belong to request_id or active/reconcile_needed topic work."""
+    from general_bridge import queue_row_belongs_to
+    path = controller.bridge.state_path.parent / "gpu_tasks.json"
+    if not path.is_file():
+        return None
+    try:
+        tasks = read_object(path.read_bytes()).get("tasks")
+    except (OSError, ValueError):
+        return None
+    if not isinstance(tasks, list):
+        return None
+    ids: list[str] = []
+    for row in tasks:
+        if not isinstance(row, dict):
+            continue
+        same_req = queue_row_belongs_to(row, request_id)
+        same_active = row.get("topic") == topic and (
+            row.get("status") in {"pending", "queued", "running", "allocating"}
+            or row.get("reconcile_needed") is True
+        )
+        if same_req or same_active:
+            tid = str(row.get("id") or "").strip()
+            if tid and tid not in ids:
+                ids.append(tid)
+    return sorted(ids) if ids else None
+
+
+def _book_archived_zero_gpu_cpu_seconds(controller, next_state, batch_rec, archived_zero_rks, batch):
+    """Book any positive finite cpu_seconds reported by archived zero-GPU BLOCKED/null-gpuh receipts so CPU spend is never lost."""
+    if not archived_zero_rks or batch is None:
+        return
+    unreported_rks = {
+        slot.get("request")
+        for slot in (batch.get("items") or {}).values()
+        if slot.get("request") and slot.get("status") in {"requested", "started"}
+    }
+    booked_cpu_rks = set(next_state.get("booked_zero_gpu_cpu_rks") or [])
+    booked_map: dict[str, float] = {}
+    spent = next_state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
+    for rid in archived_zero_rks:
+        if rid not in unreported_rks or rid in booked_cpu_rks:
+            continue
+        rec = (next_state.get("requests") or {}).get(rid)
+        if not isinstance(rec, dict) or not rec.get("request"):
+            continue
+        req_p = controller.repository / rec["request"]
+        candidates = [req_p.with_name("reply.json")]
+        att_dir = req_p.parent / "attempts"
+        if att_dir.is_dir():
+            candidates.extend(sorted(att_dir.glob("*/reply.json")))
+        cpu_vals: list[float] = []
+        for rp in candidates:
+            if not rp.is_file() or rp.resolve() != rp:
+                continue
+            try:
+                robj = read_object(rp.read_bytes())
+            except (OSError, ValueError):
+                continue
+            gen = robj.get("general") if isinstance(robj, dict) else None
+            if isinstance(gen, dict):
+                cv = _safe_nonneg_float(gen.get("cpu_seconds"))
+                if cv is not None and cv > 0.0:
+                    cpu_vals.append(cv)
+        if cpu_vals:
+            add_cpu = max(cpu_vals)
+            spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
+            booked_cpu_rks.add(rid)
+            booked_map[rid] = add_cpu
+    if booked_map:
+        next_state["booked_zero_gpu_cpu_rks"] = sorted(booked_cpu_rks)
+        batch_rec["archived_zero_gpu_cpu_seconds"] = booked_map
+
+
 class OriginUnavailable(ValueError):
     pass
 
@@ -583,6 +662,10 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                     archived_zero_rks, allow_unknown_without_reply=True,
                     require_known_rks=required_known_zero_rks,
                 )
+            if archived_zero_rks and next_state.get("reopened_batches"):
+                _book_archived_zero_gpu_cpu_seconds(
+                    controller, next_state, next_state["reopened_batches"][-1], archived_zero_rks, batch
+                )
 
         # Validate and build the next plan BEFORE mutating/moving any prior files.
         local.prepare_plan(
@@ -951,7 +1034,78 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             and bool(science_collected_pairs)
             and any(_is_bound_science_harvest_rk(rk, expected_attempt=att) for rk, att in science_collected_pairs)
         )
-        if not has_eng_rk and not has_settled_in_place_eng and not has_science_collected:
+        has_history_queue_reconcile = False
+        if (not has_eng_rk and not has_settled_in_place_eng and not has_science_collected
+                and review_kind == REVIEW_KIND_ENGINEERING
+                and batch is None and prior_plan_id is None and prior_accept_id is None
+                and bool(state.get("history"))):
+            last_hist = state["history"][-1]
+            last_cont = last_hist.get("continuation") or {}
+            hist_rks = {
+                slot.get("request") for slot in (last_hist.get("items") or {}).values()
+                if isinstance(slot, dict) and slot.get("request")
+            }
+            m_disp = _DISPUTED_QUEUE_RE.match(result_reason)
+            if (m_disp and m_disp.group(1) in hist_rks
+                    and last_cont.get("decision") == "continue"
+                    and not _batch_has_verified_science(last_hist, controller=controller, area=area)):
+                raw_tids = m_disp.group(2)
+                reason_rk = m_disp.group(1)
+                if raw_tids != "NONE":
+                    expected_tids = [t for t in raw_tids.split(",") if t]
+                    qpath = controller.bridge.state_path.parent / "gpu_tasks.json"
+                    if not qpath.is_file():
+                        raise ValueError("ops-recover history queue reconciliation failed: gpu_tasks.json is missing")
+                    qobj = read_object(qpath.read_bytes())
+                    qtasks = qobj.get("tasks") if isinstance(qobj, dict) else None
+                    if not isinstance(qtasks, list) or not all(isinstance(r, dict) for r in qtasks):
+                        raise ValueError("ops-recover history queue reconciliation failed: gpu_tasks.json is malformed")
+                    rows_by_tid: dict[str, list[dict]] = {}
+                    for r in qtasks:
+                        rtid = str(r.get("id") or "").strip()
+                        if rtid:
+                            rows_by_tid.setdefault(rtid, []).append(r)
+                    missing_tids = sorted(set(expected_tids) - set(rows_by_tid))
+                    if missing_tids:
+                        raise ValueError(
+                            f"ops-recover history queue reconciliation refused: disputed GPU task(s) "
+                            f"{missing_tids} vanished from gpu_tasks.json without affirmative settlement"
+                        )
+                    # Prevent disputed-task laundering (e.g. hollow {"id":"T1"} or rebinding T1 to a foreign request).
+                    for tid in expected_tids:
+                        trows = rows_by_tid[tid]
+                        if len(trows) != 1:
+                            raise ValueError(
+                                f"ops-recover history queue reconciliation refused: duplicate disputed task_id {tid}"
+                            )
+                        trow = trows[0]
+                        raw_av = trow.get("argv_task")
+                        if raw_av is not None and raw_av != "" and raw_av != reason_rk:
+                            bound_ok = False
+                        else:
+                            cg_t = trow.get("codex_general")
+                            if cg_t is not None and not isinstance(cg_t, dict):
+                                bound_ok = False
+                            else:
+                                raw_cgr = cg_t.get("request") if isinstance(cg_t, dict) else None
+                                if raw_cgr is not None and raw_cgr != "" and raw_cgr != reason_rk:
+                                    bound_ok = False
+                                else:
+                                    bound_ok = (raw_av == reason_rk) or (raw_cgr == reason_rk)
+                        if (not bound_ok
+                                or trow.get("status") not in {"done", "failed", "cancelled"}
+                                or trow.get("reconcile_needed") is True):
+                            raise ValueError(
+                                f"ops-recover history queue reconciliation refused: disputed GPU task {tid} "
+                                f"is unbound or not affirmatively settled for {reason_rk}"
+                            )
+                try:
+                    has_history_queue_reconcile = bool(can_retry_engineering(controller, state))
+                except ResourceCostMismatch as exc:
+                    raise ValueError(
+                        f"ops-recover history queue reconciliation still failing: {exc}"
+                    ) from exc
+        if not has_eng_rk and not has_settled_in_place_eng and not has_science_collected and not has_history_queue_reconcile:
             raise ValueError("ops-recover requires an active generation-bound reconcile_needed or harvest-reconciled engineering request")
 
         registration = area / "registration.json"
@@ -1154,8 +1308,14 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     f"streak_gpuh={streak_gpuh + batch_rh_gpuh:.4f}/{MAX_ENG_STREAK_GPUH}); escalate to scientific review"
                 )
 
-        # Strictly inherit frozen scientific inputs from the prior handoff without modification.
+        # Strictly inherit frozen scientific inputs from the prior handoff without modification;
+        # for history-queue recovery after accepted continuation, preserve the advanced research stage (P1-6).
         research = copy.deepcopy(old_handoff["research"])
+        if has_history_queue_reconcile:
+            last_cont = (state["history"][-1].get("continuation") or {})
+            adv_stage = last_cont.get("stage") or (state.get("accepted") or {}).get("research_stage")
+            if adv_stage is not None:
+                research["stage"] = adv_stage
         extra_evidence = list(old_handoff.get("extra_evidence") or []) or None
         amendment = state.get("active_protocol_amendment")
         if amendment is None:
@@ -1172,7 +1332,8 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             "mode": (
                 "accept_only" if accept_only_recovery
                 else ("in_place_batch" if in_place_batch_recovery
-                      else ("science_harvest_accept" if science_harvest_accept_recovery else "replan"))
+                      else ("science_harvest_accept" if science_harvest_accept_recovery
+                            else ("replan_after_queue_reconcile" if has_history_queue_reconcile else "replan")))
             ),
             "reason": str(reason).strip(),
             "result_sha256": result_sha,
@@ -1284,6 +1445,10 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 controller.bridge.host.precheck_zero_cost_archived_requests(
                     archived_zero_rks, allow_unknown_without_reply=True,
                     require_known_rks=required_known_zero_rks,
+                )
+            if archived_zero_rks and next_state.get("reopened_batches"):
+                _book_archived_zero_gpu_cpu_seconds(
+                    controller, next_state, next_state["reopened_batches"][-1], archived_zero_rks, batch
                 )
 
         if accept_only_recovery:
@@ -1824,9 +1989,18 @@ def _engineering_sign_streak(state, *, controller=None, area=None):
         if is_cur_ops:
             # A monitor ops-recovery is NEVER a manager-approved fresh scientific authorization;
             # evaluate the actual trailing engineering streak unconditionally so any unverified engineering
-            # batch or ops-archived execution batch enforces caps, while zero-failure readonly plan recoveries pass.
+            # history or paid ops-archived execution batch enforces caps, while pure zero-side-effect
+            # pre-GPU-submission ops recoveries (zero trailing infra history & zero trailing GPU spend)
+            # can re-run the original authorized scientific plan without tripping the 0.15 GPUh cap.
             streak_batches, streak_gpuh = _trailing_engineering_streak(state, controller=controller, area=area)
-            if streak_batches == 0:
+            trailing_ops_all_zse = bool(trailing_reopens) and all(
+                isinstance(rb.get("ops_recovery"), dict)
+                and rb["ops_recovery"].get("ops_recovery") is True
+                and rb["ops_recovery"].get("zero_side_effect_verified") is True
+                and not rb.get("reconciled_actual_costs")
+                for rb in trailing_reopens
+            )
+            if streak_batches == 0 or (not hist_tail_is_eng and streak_gpuh == 0.0 and trailing_ops_all_zse):
                 return False, 0.0
             return True, streak_gpuh
         if is_cur_mgr:
@@ -1890,13 +2064,20 @@ def can_retry_engineering(controller, state):
 
     for slot in last.values():
         slot_gpu = float((slot.get("cost") or {}).get("gpu_hours") or 0.0)
-        controller.bridge.ensure_gpu_available(
-            topic,
-            slot["request"],
-            required=slot["contract"]["budget"]["gpu_hours"] > 0,
-            allow_verified_zero_cost_cancelled=(slot_gpu == 0.0),
-            accounted_gpu_hours=(slot_gpu if slot_gpu > 0.0 else None),
-        )
+        try:
+            controller.bridge.ensure_gpu_available(
+                topic,
+                slot["request"],
+                required=slot["contract"]["budget"]["gpu_hours"] > 0,
+                allow_verified_zero_cost_cancelled=(slot_gpu == 0.0),
+                accounted_gpu_hours=(slot_gpu if slot_gpu > 0.0 else None),
+            )
+        except ValueError as exc:
+            disp_ids = _disputed_queue_task_ids(controller, topic, slot["request"])
+            disp_tag = ",".join(disp_ids) if disp_ids else "NONE"
+            raise ResourceCostMismatch(
+                f"{slot['request']}: queue_reconcile_required disputed_tasks={disp_tag} | {exc}"
+            ) from exc
     return True
 
 
@@ -2052,7 +2233,12 @@ def advance(controller, topic, enqueue):
                          review_kind=REVIEW_KIND_SCIENTIFIC)
                 return
             if not _batch_has_verified_science(last, controller=controller, area=area):
-                if not can_retry_engineering(controller, state):
+                try:
+                    can_retry = can_retry_engineering(controller, state)
+                except ResourceCostMismatch as exc:
+                    conclude("review", str(exc), review_kind=REVIEW_KIND_ENGINEERING)
+                    return
+                if not can_retry:
                     conclude("review", "Engineering repair is exhausted or circuit-breaker tripped; awaiting scientific decision",
                              review_kind=REVIEW_KIND_SCIENTIFIC)
                     return

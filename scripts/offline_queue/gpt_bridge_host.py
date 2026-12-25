@@ -1142,11 +1142,12 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
             raise ValueError(f"refusing to zero-reconcile request {rk} with non-zero or invalid actual_gpuh={actual!r}")
     req_raw = (job or {}).get("request") if isinstance(job, dict) else None
     verified_receipt = None
+    blocked_null_gpuh_receipt = None
     contract = (job or {}).get("contract", {})
+    att_id = row.get("attempt_id") or ((job or {}).get("attempt_id") if isinstance(job, dict) else None)
     if req_raw:
         req_p = Path(req_raw)
         candidates = [req_p.with_name("reply.json")]
-        att_id = row.get("attempt_id") or ((job or {}).get("attempt_id") if isinstance(job, dict) else None)
         candidates.extend(sorted((req_p.parent / "attempts").glob("*/reply.json")))
         for rep_p in candidates:
             if rep_p.is_file():
@@ -1159,7 +1160,15 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                 except (OSError, ValueError) as exc:
                     raise ValueError(f"refusing to zero-reconcile request {rk}: unreadable original reply ({exc})") from None
                 gpuh = rep.get("gpuh")
-                if type(gpuh) not in (int, float) or float(gpuh) != 0.0:
+                is_zero_gpuh = type(gpuh) in (int, float) and float(gpuh) == 0.0
+                is_blocked_null_gpuh = (
+                    gpuh is None
+                    and allow_unknown_without_reply
+                    and rep.get("verdict") == "BLOCKED"
+                    and row.get("verdict") == "BLOCKED"
+                    and isinstance(job, dict) and job.get("verdict") == "BLOCKED"
+                )
+                if not is_zero_gpuh and not is_blocked_null_gpuh:
                     raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has gpuh={gpuh!r}")
                 gen = rep.get("general")
                 parent_reply = rep_p == candidates[0]
@@ -1171,25 +1180,42 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                         or any((parent_reply or key in rep) and rep.get(key) != expect for key, expect in fields.items())
                         or not isinstance(gen, dict) or gen.get("role") != "execution"
                         or gen.get("outcome") not in {"infrastructure", "not_run"}):
+                    if is_blocked_null_gpuh:
+                        raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has gpuh=None")
                     raise ValueError(f"refusing to zero-reconcile request {rk}: original reply identity or outcome is unverified")
-                normalized = {**rep, **fields}
-                if verified_receipt is not None and verified_receipt != normalized:
-                    raise ValueError(f"refusing to zero-reconcile request {rk}: original receipts conflict")
-                verified_receipt = normalized
+                normalized = {**rep, **fields, **({"gpuh": None} if is_blocked_null_gpuh else {})}
+                if is_zero_gpuh:
+                    if blocked_null_gpuh_receipt is not None:
+                        raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has gpuh=None")
+                    if verified_receipt is not None and verified_receipt != normalized:
+                        raise ValueError(f"refusing to zero-reconcile request {rk}: original receipts conflict")
+                    verified_receipt = normalized
+                else:
+                    if verified_receipt is not None:
+                        raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has gpuh=None")
+                    raw_cpu = gen.get("cpu_seconds")
+                    if raw_cpu is not None and (not _is_finite_number(raw_cpu) or float(raw_cpu) < 0.0):
+                        raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has invalid cpu_seconds={raw_cpu!r}")
+                    if blocked_null_gpuh_receipt is not None and blocked_null_gpuh_receipt != normalized:
+                        raise ValueError(f"refusing to zero-reconcile request {rk}: original receipts conflict")
+                    blocked_null_gpuh_receipt = normalized
     # Always verify gpu_tasks.json even when a receipt claims gpuh=0 so no active/unverified
     # or non-zero GPU queue task can be silently reconciled to zero cost.
     store = QUEUE_DIR / "gpu_tasks.json"
     # If allow_gpu=True and no verified zero-cost receipt exists, a missing gpu_tasks.json cannot prove zero GPU cost.
     queue_clear = True if (verified_receipt is not None or contract.get("allow_gpu") is not True) else False
-    monitor_verified_pre_remote_cancel = False
+    has_queue_store = False
+    strict_zero_tasks_ok = False
+    verified_receipt_tasks_ok = False
     if store.is_file():
         try:
             tasks = json.loads(store.read_bytes())["tasks"]
             if isinstance(tasks, list) and all(isinstance(task, dict) for task in tasks):
+                has_queue_store = True
                 matching_tasks = [
                     task for task in tasks
                     if any(rk in str(task.get(field, "")) for field in ("argv_task", "note"))
-                    or (isinstance(task.get("codex_general"), dict) and str(task["codex_general"].get("request") or "") == rk)
+                    or (isinstance(task.get("codex_general"), dict) and rk in str(task["codex_general"].get("request") or ""))
                 ]
                 queue_clear = not matching_tasks
                 _cfg_repo: Path | None = REPO
@@ -1233,78 +1259,265 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                         )
                     )
 
-                monitor_verified_pre_remote_cancel = bool(matching_tasks) and all(
-                    task.get("status") == "cancelled"
-                    and task.get("reconcile_needed") is not True
-                    and task.get("confirmed_never_entered_remote") is True
-                    and _is_finite_number(task.get("actual_gpuh"))
-                    and float(task.get("actual_gpuh")) == 0.0
-                    and _task_has_no_execution_or_dispatch_evidence(task)
-                    and _task_zero_output_and_clean_argv(task)
-                    and any(
-                        ev.get("ev") == "cancel" and ev.get("by") == "monitor"
-                        for ev in task.get("history", [])
-                    )
-                    for task in matching_tasks
-                )
-                never_dispatched_cancelled = bool(matching_tasks) and all(
-                    task.get("status") == "cancelled"
-                    and task.get("reconcile_needed") is not True
-                    and type(task.get("attempts")) is int and task.get("attempts") == 0
-                    and (
-                        "actual_gpuh" not in task
-                        or (_is_finite_number(task.get("actual_gpuh")) and float(task.get("actual_gpuh")) == 0.0)
-                    )
-                    and _task_has_no_execution_or_dispatch_evidence(task)
-                    and _task_zero_output_and_clean_argv(task)
-                    and any(
-                        ev.get("ev") == "cancel" and ev.get("confirmed_stopped") is True
-                        for ev in task.get("history", [])
-                    )
-                    for task in matching_tasks
-                )
-                cancelled_zero_gpu_only = bool(matching_tasks) and all(
-                    task.get("status") == "cancelled"
-                    and task.get("reconcile_needed") is not True
-                    and task.get("runner_pid") is None
-                    and _is_finite_number(task.get("actual_gpuh"))
-                    and float(task.get("actual_gpuh")) == 0.0
-                    and _is_finite_number(task.get("est_gpuh"))
-                    and float(task.get("est_gpuh")) == 0.0
-                    and _is_finite_number(task.get("vram_mib"))
-                    and float(task.get("vram_mib")) == 0.0
-                    and (task.get("result_sha256") in (None, ""))
-                    and (task.get("argv") is None or _task_zero_output_and_clean_argv(task))
-                    and isinstance(task.get("history", []), list)
-                    and all(isinstance(ev, dict) for ev in (task.get("history") or []))
-                    and not any(
-                        ev.get("ev") in {"dispatch", "exit", "runner_lost", "retry"}
-                        for ev in (task.get("history") or [])
-                    )
-                    and isinstance(task.get("attempt_records", []), list)
-                    and all(
-                        isinstance(r, dict)
-                        and (
-                            r.get("wall_s") is None
-                            or (_is_finite_number(r.get("wall_s")) and float(r.get("wall_s")) == 0.0)
+                def _task_has_exact_request_binding(task_obj: dict) -> bool:
+                    av_t = str(task_obj.get("argv_task") or "").strip()
+                    cg_t = task_obj.get("codex_general")
+                    if cg_t is not None and not isinstance(cg_t, dict):
+                        return False
+                    cg_r = str(cg_t.get("request") or "").strip() if isinstance(cg_t, dict) else ""
+                    if av_t and av_t != rk:
+                        return False
+                    if cg_r and cg_r != rk:
+                        return False
+                    if isinstance(cg_t, dict):
+                        cg_a = str(cg_t.get("attempt") or "").strip()
+                        if cg_a and att_id and cg_a != att_id:
+                            return False
+                    argv_c = task_obj.get("argv")
+                    if isinstance(argv_c, list) and all(isinstance(tok, str) for tok in argv_c):
+                        if sum(1 for p in argv_c if p.split("=", 1)[0] == "--task") > 1:
+                            return False
+                        for i_c, tok_c in enumerate(argv_c):
+                            if tok_c == "--task":
+                                if i_c + 1 >= len(argv_c) or argv_c[i_c + 1].strip() != rk:
+                                    return False
+                            elif tok_c.startswith("--task="):
+                                if tok_c.split("=", 1)[1].strip() != rk:
+                                    return False
+                    return av_t == rk or cg_r == rk
+
+                def _is_monitor_pre_remote_cancel(task: dict) -> bool:
+                    return (
+                        _task_has_exact_request_binding(task)
+                        and task.get("status") == "cancelled"
+                        and task.get("reconcile_needed") is not True
+                        and task.get("confirmed_never_entered_remote") is True
+                        and _is_finite_number(task.get("actual_gpuh"))
+                        and float(task.get("actual_gpuh")) == 0.0
+                        and _task_has_no_execution_or_dispatch_evidence(task)
+                        and _task_zero_output_and_clean_argv(task)
+                        and any(
+                            ev.get("ev") == "cancel" and ev.get("by") == "monitor"
+                            for ev in task.get("history", [])
                         )
-                        for r in (task.get("attempt_records") or [])
                     )
+
+                def _is_never_dispatched_cancel(task: dict) -> bool:
+                    return (
+                        _task_has_exact_request_binding(task)
+                        and task.get("status") == "cancelled"
+                        and task.get("reconcile_needed") is not True
+                        and type(task.get("attempts")) is int and task.get("attempts") == 0
+                        and (
+                            "actual_gpuh" not in task
+                            or (_is_finite_number(task.get("actual_gpuh")) and float(task.get("actual_gpuh")) == 0.0)
+                        )
+                        and _task_has_no_execution_or_dispatch_evidence(task)
+                        and _task_zero_output_and_clean_argv(task)
+                        and any(
+                            ev.get("ev") == "cancel" and ev.get("confirmed_stopped") is True
+                            for ev in task.get("history", [])
+                        )
+                    )
+
+                def _is_legacy_cancelled_zero_gpu(task: dict) -> bool:
+                    cg_l = task.get("codex_general")
+                    if cg_l is not None and not isinstance(cg_l, dict):
+                        return False
+                    if isinstance(cg_l, dict):
+                        cg_lr = str(cg_l.get("request") or "").strip()
+                        if cg_lr and cg_lr != rk:
+                            return False
+                        cg_la = str(cg_l.get("attempt") or "").strip()
+                        if cg_la and att_id and cg_la != att_id:
+                            return False
+                    av_l = str(task.get("argv_task") or "").strip()
+                    if av_l and av_l != rk:
+                        return False
+                    argv_l = task.get("argv")
+                    if isinstance(argv_l, list) and all(isinstance(tok, str) for tok in argv_l):
+                        if sum(1 for p in argv_l if p.split("=", 1)[0] == "--task") > 1:
+                            return False
+                        for i_l, tok_l in enumerate(argv_l):
+                            if tok_l == "--task":
+                                if i_l + 1 >= len(argv_l) or argv_l[i_l + 1].strip() != rk:
+                                    return False
+                            elif tok_l.startswith("--task="):
+                                if tok_l.split("=", 1)[1].strip() != rk:
+                                    return False
+                    return (
+                        task.get("status") == "cancelled"
+                        and task.get("reconcile_needed") is not True
+                        and task.get("runner_pid") is None
+                        and _is_finite_number(task.get("actual_gpuh"))
+                        and float(task.get("actual_gpuh")) == 0.0
+                        and _is_finite_number(task.get("est_gpuh"))
+                        and float(task.get("est_gpuh")) == 0.0
+                        and _is_finite_number(task.get("vram_mib"))
+                        and float(task.get("vram_mib")) == 0.0
+                        and (task.get("result_sha256") in (None, ""))
+                        and (argv_l is None or _task_zero_output_and_clean_argv(task))
+                        and isinstance(task.get("history", []), list)
+                        and all(isinstance(ev, dict) for ev in (task.get("history") or []))
+                        and not any(
+                            ev.get("ev") in {"dispatch", "exit", "runner_lost", "retry"}
+                            for ev in (task.get("history") or [])
+                        )
+                        and isinstance(task.get("attempt_records", []), list)
+                        and all(
+                            isinstance(r, dict)
+                            and (
+                                r.get("wall_s") is None
+                                or (_is_finite_number(r.get("wall_s")) and float(r.get("wall_s")) == 0.0)
+                            )
+                            for r in (task.get("attempt_records") or [])
+                        )
+                    )
+
+                def _is_monitor_verified_pre_staging_failed(task: dict) -> bool:
+                    tid_t = str(task.get("id") or "").strip()
+                    if not tid_t:
+                        return False
+                    if task.get("status") != "failed" or task.get("reconcile_needed") is True:
+                        return False
+                    if task.get("runner_pid") is not None or task.get("resume_attempt") not in (None, ""):
+                        return False
+                    if (task.get("remote_job_id") not in (None, "") or task.get("remote_attempt") not in (None, "")
+                            or task.get("result_sha256") not in (None, "")):
+                        return False
+                    rc_val = task.get("rc")
+                    if type(rc_val) is not int or rc_val == 0:
+                        return False
+                    if "actual_gpuh" not in task or not _is_finite_number(task.get("actual_gpuh")) or float(task.get("actual_gpuh")) != 0.0:
+                        return False
+                    # Strict exact request & Bridge attempt ownership (matches general_bridge.py 1:1)
+                    if str(task.get("argv_task") or "").strip() != rk:
+                        return False
+                    cg = task.get("codex_general")
+                    if not isinstance(cg, dict) or str(cg.get("request") or "").strip() != rk:
+                        return False
+                    cg_att = str(cg.get("attempt") or "").strip()
+                    if not cg_att or not re.fullmatch(r"a[1-9]\d*_[a-f0-9]{8}", cg_att):
+                        return False
+                    if not att_id or cg_att != att_id or (isinstance(job, dict) and job.get("attempt_id") != att_id):
+                        return False
+                    if not _task_zero_output_and_clean_argv(task):
+                        return False
+                    argv_t = task.get("argv") or []
+                    if sum(1 for part in argv_t if part.split("=", 1)[0] == "--task") > 1:
+                        return False
+                    saw_task_flag = False
+                    for idx_a, tok_a in enumerate(argv_t):
+                        if tok_a == "--task":
+                            if idx_a + 1 >= len(argv_t) or argv_t[idx_a + 1].strip() != rk:
+                                return False
+                            saw_task_flag = True
+                        elif tok_a.startswith("--task="):
+                            if tok_a.split("=", 1)[1].strip() != rk:
+                                return False
+                            saw_task_flag = True
+                    if not saw_task_flag:
+                        return False
+                    recs = task.get("attempt_records")
+                    att_n = task.get("attempts")
+                    if (type(att_n) is not int or att_n < 1
+                            or not isinstance(recs, list) or len(recs) != att_n
+                            or not all(isinstance(r, dict) for r in recs)):
+                        return False
+                    if sorted(r.get("attempt") for r in recs if type(r.get("attempt")) is int) != list(range(1, att_n + 1)):
+                        return False
+                    for r in recs:
+                        r_rc = r.get("rc")
+                        if type(r_rc) is not int or r_rc == 0:
+                            return False
+                        if (r.get("remote_job_id") not in (None, "") or r.get("job") not in (None, "")
+                                or r.get("resumed") is True):
+                            return False
+                        r_rem_att = r.get("remote_attempt")
+                        if r_rem_att not in (None, "") and r_rem_att != f"{tid_t}-a{r.get('attempt')}":
+                            return False
+                        if r.get("cost_source") not in (None, "", "queue_wall_clock"):
+                            return False
+                        if "wall_s" in r and r.get("wall_s") is not None:
+                            if not _is_finite_number(r.get("wall_s")) or float(r.get("wall_s")) < 0.0:
+                                return False
+                    hist_t = task.get("history")
+                    if not isinstance(hist_t, list) or not hist_t or not all(isinstance(ev, dict) for ev in hist_t):
+                        return False
+                    last_exec_idx = -1
+                    last_backfill_idx = -1
+                    dispatch_count = 0
+                    exit_count = 0
+                    open_dispatches = 0
+                    has_monitor_zero_backfill = False
+                    pre_staging_source_re = re.compile(
+                        r"^(?:(?:boden|colab|l40s|4090|5090|local)_)?(?:pre_staging|pre_remote|local_staging|staging_reject|never_entered_remote)[a-z0-9_]*_0_gpu$"
+                    )
+                    for idx, ev in enumerate(hist_t):
+                        for forbidden_k in ("remote_job_id", "job", "remote_attempt", "resume_attempt"):
+                            if ev.get(forbidden_k) not in (None, ""):
+                                return False
+                        ev_name = ev.get("ev")
+                        if ev_name in {"runner_lost", "retry"}:
+                            return False
+                        if ev_name == "dispatch":
+                            dispatch_count += 1
+                            open_dispatches += 1
+                            last_exec_idx = idx
+                        elif ev_name == "exit":
+                            if open_dispatches <= 0:
+                                return False
+                            open_dispatches -= 1
+                            exit_count += 1
+                            last_exec_idx = idx
+                            if ev.get("remote_pending") is True:
+                                return False
+                            ev_rc = ev.get("rc")
+                            if ev_rc is not None and (type(ev_rc) is not int or ev_rc == 0):
+                                return False
+                        elif ev_name == "backfill_actual_gpuh":
+                            src = ev.get("source")
+                            src_low = src.strip().lower() if isinstance(src, str) else ""
+                            if (ev.get("by") != "monitor"
+                                    or not _is_finite_number(ev.get("actual_gpuh"))
+                                    or float(ev.get("actual_gpuh")) != 0.0
+                                    or not src_low
+                                    or any(bad_tok in src_low for bad_tok in ("not_", "no_", "non_", "remote_executed"))
+                                    or not pre_staging_source_re.fullmatch(src_low)):
+                                return False
+                            has_monitor_zero_backfill = True
+                            last_backfill_idx = idx
+                    return (
+                        dispatch_count == att_n
+                        and exit_count == att_n
+                        and open_dispatches == 0
+                        and has_monitor_zero_backfill
+                        and last_backfill_idx > last_exec_idx
+                    )
+
+                strict_zero_tasks_ok = bool(matching_tasks) and all(
+                    _is_monitor_pre_remote_cancel(task)
+                    or _is_never_dispatched_cancel(task)
+                    or _is_monitor_verified_pre_staging_failed(task)
+                    for task in matching_tasks
+                )
+                verified_receipt_tasks_ok = bool(matching_tasks) and all(
+                    _is_monitor_pre_remote_cancel(task)
+                    or _is_never_dispatched_cancel(task)
+                    or _is_legacy_cancelled_zero_gpu(task)
+                    or _is_monitor_verified_pre_staging_failed(task)
                     for task in matching_tasks
                 )
             else:
                 queue_clear = False
-                never_dispatched_cancelled = False
-                cancelled_zero_gpu_only = False
         except (OSError, ValueError, KeyError, TypeError):
             queue_clear = False
-            never_dispatched_cancelled = False
-            cancelled_zero_gpu_only = False
-    else:
-        never_dispatched_cancelled = False
-        cancelled_zero_gpu_only = False
+            has_queue_store = False
+            strict_zero_tasks_ok = False
+            verified_receipt_tasks_ok = False
+
     if verified_receipt is not None:
-        if not (queue_clear or monitor_verified_pre_remote_cancel or never_dispatched_cancelled or cancelled_zero_gpu_only):
+        if not (queue_clear or verified_receipt_tasks_ok):
             raise ValueError(f"refusing to zero-reconcile request {rk}: gpu_tasks.json still has unverified or non-zero GPU tasks")
     else:
         # A signed CPU-only local attempt is an explicit no-GPU authority. A manager's
@@ -1325,7 +1538,7 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
             and contract.get("budget_gpuh") == 0 and row.get("budget_gpuh", 0) == 0
             and queue_clear
         )
-        pre_remote_cancelled_gpu = identity_ok and (monitor_verified_pre_remote_cancel or never_dispatched_cancelled)
+        verified_zero_gpu_tasks = identity_ok and strict_zero_tasks_ok
         monitor_unsubmitted_gpu = (
             identity_ok
             and queue_clear
@@ -1333,7 +1546,13 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
             and (job or {}).get("monitor_verified_unsubmitted_zero_gpu") is True
             and type(prev_actual) in (int, float) and float(prev_actual) == 0.0
         )
-        if not (cpu_only or pre_remote_cancelled_gpu or monitor_unsubmitted_gpu):
+        if blocked_null_gpuh_receipt is not None:
+            if not (has_queue_store and (verified_zero_gpu_tasks or cpu_only or monitor_unsubmitted_gpu)):
+                raise ValueError(
+                    f"refusing to zero-reconcile request {rk}: original reply has gpuh=None "
+                    "and gpu_tasks.json lacks verified zero-cost proof"
+                )
+        elif not (cpu_only or verified_zero_gpu_tasks or monitor_unsubmitted_gpu):
             raise ValueError(f"refusing to zero-reconcile request {rk} with unknown actual_gpuh and no zero-cost proof")
     return row, (job if isinstance(job, dict) else None)
 
@@ -1550,8 +1769,11 @@ def _read_g1_remote_duration(repo_root: Path, task_id: str, rk: str, expected_sh
 
 def _task_belongs_strictly_to_request(t: dict, rk: str) -> bool:
     """Match by explicit argv_task or codex_general.request; never allow note match to override a foreign argv_task."""
+    if not isinstance(t, dict):
+        return False
     argv_task = str(t.get("argv_task") or "").strip()
-    cg_req = str((t.get("codex_general") or {}).get("request") or "").strip()
+    cg = t.get("codex_general")
+    cg_req = str(cg.get("request") or "").strip() if isinstance(cg, dict) else ""
     if argv_task or cg_req:
         if argv_task and argv_task != rk:
             return False
@@ -1577,8 +1799,101 @@ def _verify_harvest_actual_cost_candidate(
         raise ValueError(
             f"request {rk} is not reconcile_needed (row={row.get('status')!r}, job={job.get('status')!r})"
         )
+    null_cost_reply_override = False
+    reply_reported_cpu_s: float = 0.0
+    reply_reported_gpu_h: float = 0.0
+    req_file_raw_pre = job.get("request")
+    att_pre = job.get("attempt_id")
+    if (not isinstance(att_pre, str) or not att_pre.strip() or row.get("attempt_id") != att_pre):
+        raise ValueError(f"harvest reconcile for {rk} requires matching non-empty attempt_id on row and job")
+    if req_file_raw_pre:
+        req_fp_pre = Path(req_file_raw_pre)
+        parent_rp_pre = req_fp_pre.with_name("reply.json")
+        att_root_pre = req_fp_pre.parent / "attempts"
+        att_replies_pre = sorted(att_root_pre.glob("*/reply.json")) if att_root_pre.is_dir() else []
+        existing_r_pre = [p for p in (parent_rp_pre, *att_replies_pre) if p.is_file()]
+        if existing_r_pre:
+            def _no_dup_pairs(pairs):
+                out = {}
+                for k, v in pairs:
+                    if k in out:
+                        raise ValueError(f"duplicate JSON key {k!r}")
+                    out[k] = v
+                return out
+
+            ev_dig_pre = row.get("evidence_digest")
+            att_valid_pre = isinstance(ev_dig_pre, str) and bool(ev_dig_pre.strip())
+            allowed_outcomes = {"completed"} if science else {"infrastructure", "not_run"}
+            all_valid_null_cost = att_valid_pre
+            seen_reply_cpus: list[float] = []
+            seen_reply_gpus: list[float] = []
+            for rp in existing_r_pre:
+                if not all_valid_null_cost:
+                    break
+                if rp != parent_rp_pre and rp.parent.name != att_pre:
+                    all_valid_null_cost = False
+                    break
+                if rp.resolve() != rp:
+                    all_valid_null_cost = False
+                    break
+                try:
+                    robj = json.loads(rp.read_text(encoding="utf-8-sig"), object_pairs_hook=_no_dup_pairs)
+                except (OSError, ValueError):
+                    all_valid_null_cost = False
+                    break
+                rgen = robj.get("general") if isinstance(robj, dict) else None
+                id_ok = (
+                    isinstance(robj, dict)
+                    and robj.get("id") == rk
+                    and robj.get("attempt_id") == att_pre
+                    and robj.get("evidence_digest") == ev_dig_pre
+                    and isinstance(rgen, dict)
+                    and rgen.get("role") == "execution"
+                    and rgen.get("outcome") in allowed_outcomes
+                )
+                if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
+                    all_valid_null_cost = False
+                    break
+                rgpu = robj.get("gpuh")
+                if rgpu is not None:
+                    if not _is_finite_number(rgpu) or float(rgpu) < 0:
+                        all_valid_null_cost = False
+                        break
+                    if float(rgpu) > 0:
+                        seen_reply_gpus.append(float(rgpu))
+                rcpu = rgen.get("cpu_seconds")
+                if rcpu is not None:
+                    if not _is_finite_number(rcpu) or float(rcpu) < 0:
+                        all_valid_null_cost = False
+                        break
+                    if float(rcpu) > 0:
+                        seen_reply_cpus.append(float(rcpu))
+            if not all_valid_null_cost:
+                kind_lbl = "science" if science else "infrastructure"
+                raise ValueError(
+                    f"{kind_lbl} harvest for {rk} already produced reply.json that does not qualify for null-cost override; use normal collect"
+                )
+            null_cost_reply_override = True
+            if seen_reply_cpus:
+                reply_reported_cpu_s = max(seen_reply_cpus)
+            if seen_reply_gpus:
+                reply_reported_gpu_h = max(seen_reply_gpus)
+    preserved_row_gpuh: float | None = None
     if row.get("actual_gpuh") is not None or job.get("actual_gpuh") is not None:
-        raise ValueError(f"request {rk} already has actual_gpuh recorded; refusing overwrite")
+        if not null_cost_reply_override:
+            raise ValueError(f"request {rk} already has actual_gpuh recorded; refusing overwrite")
+        r_ag = row.get("actual_gpuh")
+        j_ag = job.get("actual_gpuh")
+        if r_ag is not None and (not _is_finite_number(r_ag) or float(r_ag) < 0):
+            raise ValueError(f"request {rk} has invalid preserved actual_gpuh={r_ag!r}")
+        if j_ag is not None and (not _is_finite_number(j_ag) or float(j_ag) < 0):
+            raise ValueError(f"request {rk} has invalid preserved job actual_gpuh={j_ag!r}")
+        if r_ag is not None and j_ag is not None and abs(float(r_ag) - float(j_ag)) > 1e-6:
+            raise ValueError(f"request {rk} preserved actual_gpuh mismatch between row and job")
+        if r_ag is not None and j_ag is not None:
+            preserved_row_gpuh = max(float(r_ag), float(j_ag))
+        else:
+            preserved_row_gpuh = float(r_ag if r_ag is not None else j_ag)
     for pkey in ("pid", "worker_pid"):
         pv = job.get(pkey)
         if pv is not None:
@@ -1620,7 +1935,7 @@ def _verify_harvest_actual_cost_candidate(
             if not start_fp.is_file() or start_fp.resolve() != start_fp:
                 raise ValueError(f"science harvest for {rk} requires started execution marker start.json")
             att_reply = req_fp.parent / "attempts" / sci_att_id / "reply.json"
-            if att_reply.is_file() or req_fp.with_name("reply.json").is_file():
+            if (att_reply.is_file() or req_fp.with_name("reply.json").is_file()) and not null_cost_reply_override:
                 raise ValueError(f"science harvest for {rk} already produced reply.json; use normal collect")
     else:
         sci_att_id = None
@@ -1882,7 +2197,21 @@ def _verify_harvest_actual_cost_candidate(
             "actual_gpuh": task_gpuh,
         })
 
+    from decimal import Decimal, ROUND_CEILING
     total_gpuh = max(1e-6, round(sum(p["actual_gpuh"] for p in task_proofs), 6))
+    gpu_floor = max(
+        (preserved_row_gpuh if preserved_row_gpuh is not None else 0.0),
+        reply_reported_gpu_h,
+    )
+    if gpu_floor > 0.0:
+        pres_ceil = float(Decimal(str(gpu_floor)).quantize(Decimal("0.000001"), rounding=ROUND_CEILING))
+        if pres_ceil > total_gpuh:
+            delta_gpuh = float((Decimal(str(pres_ceil)) - Decimal(str(total_gpuh))).quantize(Decimal("0.000001"), rounding=ROUND_CEILING))
+            if delta_gpuh > 0:
+                task_proofs[-1]["actual_gpuh"] = float((Decimal(str(task_proofs[-1]["actual_gpuh"])) + Decimal(str(delta_gpuh))).quantize(Decimal("0.000001"), rounding=ROUND_CEILING))
+                total_gpuh = float(sum((Decimal(str(p["actual_gpuh"])) for p in task_proofs), Decimal("0")).quantize(Decimal("0.000001"), rounding=ROUND_CEILING))
+    if reply_reported_cpu_s > total_cpu_s:
+        total_cpu_s = reply_reported_cpu_s
     cpu_sources = {p["cpu_seconds_source"] for p in task_proofs}
     default_multi_status = "completed" if science else "infrastructure"
     proof = {
@@ -1900,6 +2229,8 @@ def _verify_harvest_actual_cost_candidate(
         "tasks": task_proofs,
         "at": _now(),
     }
+    if null_cost_reply_override:
+        proof["null_cost_reply_override"] = True
     return row, job, proof
 
 

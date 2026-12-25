@@ -1108,8 +1108,40 @@ class Controller:
                     or not isinstance(returned["artifacts"], list) or not returned["artifacts"]
                     or packet["task"]["id"] != item or packet["event"] != batch["event"]):
                 raise ValueError("result is not an actual scoped receipt for this unique started item")
-            cost = resources(dict(gpu_hours=host_reply.get("gpuh"), cpu_seconds=returned["cpu_seconds"]))
             from general_bridge import ResourceCostMismatch
+            raw_gpuh = host_reply.get("gpuh")
+            raw_cpu = returned.get("cpu_seconds")
+            if raw_gpuh is None:
+                missing = ["gpuh", "cpu_seconds"] if raw_cpu is None else ["gpuh"]
+                msg = (
+                    f"{slot['request']}: execution receipt omitted {', '.join(missing)} (null); "
+                    "cost marked unknown for engineering reconciliation"
+                )
+                self.bridge.mark_unknown_cost(slot["request"], msg)
+                raise ResourceCostMismatch(msg)
+            if raw_cpu is None:
+                gpu_only = resources(dict(gpu_hours=raw_gpuh, cpu_seconds=0))
+                preserve_known_gpu = gpu_only["gpu_hours"] > 0.0
+                try:
+                    self.bridge.verify_collected_gpu_cost(
+                        topic,
+                        slot["request"],
+                        gpu_only["gpu_hours"],
+                        budget_gpu_hours=slot["contract"]["budget"]["gpu_hours"],
+                    )
+                except ResourceCostMismatch as exc:
+                    msg = f"{slot['request']}: {exc}"
+                    # Keep positive known actual_gpuh intact (reconcile_harvest enforces max(preserved, harvested));
+                    # only clear actual_gpuh when reported gpu_hours == 0 conflicted with real GPU execution.
+                    self.bridge.mark_unknown_cost(slot["request"], msg, preserve_actual_gpuh=preserve_known_gpu)
+                    raise ResourceCostMismatch(msg) from exc
+                msg = (
+                    f"{slot['request']}: execution receipt omitted cpu_seconds (null); "
+                    "marked for engineering reconciliation (known actual_gpuh preserved)"
+                )
+                self.bridge.mark_unknown_cost(slot["request"], msg, preserve_actual_gpuh=True)
+                raise ResourceCostMismatch(msg)
+            cost = resources(dict(gpu_hours=raw_gpuh, cpu_seconds=raw_cpu))
             try:
                 self.bridge.verify_collected_gpu_cost(
                     topic,
@@ -1119,8 +1151,9 @@ class Controller:
                 )
             except ResourceCostMismatch as exc:
                 # Mark Bridge cost unknown (reconcile_needed) so monitor ops_recover can recover without permanent stop.json.
-                self.bridge.mark_unknown_cost(slot["request"], str(exc))
-                raise
+                msg = f"{slot['request']}: {exc}"
+                self.bridge.mark_unknown_cost(slot["request"], msg)
+                raise ResourceCostMismatch(msg) from exc
             attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot["attempt"]
             for ref in returned["artifacts"]:
                 evidence(self.repository, ref, [scoped(self.repository, slot["workdir"]), attempt_dir])
@@ -1287,8 +1320,32 @@ class Controller:
                 if cpu_f is None or cpu_f < 0:
                     raise ValueError("reconciled_harvest requires non-negative finite cpu_seconds")
                 attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
-                if (attempt_dir / "reply.json").is_file() or (self.repository / rec["request"]).with_name("reply.json").is_file():
-                    raise ValueError("attempt already produced a reply.json; collect or audit its original result")
+                parent_reply_h = (self.repository / rec["request"]).with_name("reply.json")
+                existing_replies_h = [
+                    p for p in (attempt_dir / "reply.json", parent_reply_h)
+                    if p.is_file()
+                ]
+                if existing_replies_h:
+                    if rh.get("null_cost_reply_override") is not True:
+                        raise ValueError("attempt already produced a reply.json; collect or audit its original result")
+                    for rp in existing_replies_h:
+                        if rp.resolve() != rp:
+                            raise ValueError("redirected original reply.json during harvest reconcile")
+                        robj = read_object(rp.read_bytes())
+                        rgen = robj.get("general") if isinstance(robj, dict) else None
+                        ev_dig_h = rec.get("evidence_digest")
+                        id_ok = (
+                            isinstance(robj, dict)
+                            and isinstance(ev_dig_h, str) and bool(ev_dig_h.strip())
+                            and robj.get("id") == request_id
+                            and robj.get("attempt_id") == slot_attempt
+                            and robj.get("evidence_digest") == ev_dig_h
+                            and isinstance(rgen, dict)
+                            and rgen.get("role") == "execution"
+                            and rgen.get("outcome") in {"infrastructure", "not_run"}
+                        )
+                        if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
+                            raise ValueError("attempt already produced an unverified or complete-cost reply.json; collect or audit its original result")
                 self.bridge.ensure_gpu_available(
                     topic,
                     request_id,
@@ -1489,8 +1546,33 @@ class Controller:
             if cpu_f is None or cpu_f < 0:
                 raise ValueError("reconciled_science_harvest requires non-negative finite cpu_seconds")
             attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
-            if (attempt_dir / "reply.json").is_file() or (self.repository / rec["request"]).with_name("reply.json").is_file():
-                raise ValueError("attempt already produced a reply.json; use normal collect instead of collect-harvest")
+            parent_reply_p = (self.repository / rec["request"]).with_name("reply.json")
+            existing_replies = [
+                p for p in (attempt_dir / "reply.json", parent_reply_p)
+                if p.is_file()
+            ]
+            if existing_replies:
+                allow_null_override = rsh.get("null_cost_reply_override") is True
+                if not allow_null_override:
+                    raise ValueError("attempt already produced a reply.json; use normal collect instead of collect-harvest")
+                for rp in existing_replies:
+                    if rp.resolve() != rp:
+                        raise ValueError("redirected original reply.json during collect-harvest")
+                    robj = read_object(rp.read_bytes())
+                    rgen = robj.get("general") if isinstance(robj, dict) else None
+                    ev_dig_s = rec.get("evidence_digest")
+                    id_ok = (
+                        isinstance(robj, dict)
+                        and isinstance(ev_dig_s, str) and bool(ev_dig_s.strip())
+                        and robj.get("id") == request_id
+                        and robj.get("attempt_id") == slot_attempt
+                        and robj.get("evidence_digest") == ev_dig_s
+                        and isinstance(rgen, dict)
+                        and rgen.get("role") == "execution"
+                        and rgen.get("outcome") == "completed"
+                    )
+                    if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
+                        raise ValueError("attempt already produced an unverified or complete-cost reply.json; use normal collect instead of collect-harvest")
             self.bridge.ensure_gpu_available(
                 topic,
                 request_id,

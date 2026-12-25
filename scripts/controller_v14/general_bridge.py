@@ -91,7 +91,11 @@ def reservation_path(queue, argv):
 
 
 def queue_row_belongs_to(row, request):
-    if row.get("argv_task") == request or (row.get("codex_general") or {}).get("request") == request:
+    if not isinstance(row, dict):
+        return False
+    cg = row.get("codex_general")
+    if (str(row.get("argv_task") or "").strip() == request
+            or (isinstance(cg, dict) and str(cg.get("request") or "").strip() == request)):
         return True
     return bool(re.search(r"(?<![\w-])" + re.escape(request) + r"(?![\w-])", str(row.get("note", ""))))
 
@@ -181,7 +185,7 @@ class Bridge:
         return all(len(matches) == 1 and matches[0] in {"done", "failed", "cancelled"}
                    for matches in states.values())
 
-    def _row_is_verified_zero_cost_cancelled(self, row):
+    def _row_is_verified_zero_cost_cancelled(self, row, request_id=None):
         if row.get("status") != "cancelled" or row.get("reconcile_needed") is True:
             return False
         if row.get("runner_pid") is not None:
@@ -190,8 +194,32 @@ class Bridge:
         if not isinstance(argv, list) or not argv or not all(isinstance(token, str) for token in argv):
             return False
         options = [part.split("=", 1)[0] for part in argv]
-        if any(options.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json")):
+        if any(options.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json", "--task")):
             return False
+        if request_id is not None:
+            av_task = str(row.get("argv_task") or "").strip()
+            if av_task and av_task != request_id:
+                return False
+            cg = row.get("codex_general")
+            if cg is not None and not isinstance(cg, dict):
+                return False
+            if isinstance(cg, dict):
+                cg_req = str(cg.get("request") or "").strip()
+                if cg_req and cg_req != request_id:
+                    return False
+                cg_att = str(cg.get("attempt") or "").strip()
+                if cg_att:
+                    bstate_c = self.state()
+                    rk_c = (bstate_c.get("by_request_key") or {}).get(request_id)
+                    if isinstance(rk_c, dict) and rk_c.get("attempt_id") and cg_att != rk_c.get("attempt_id"):
+                        return False
+            for idx_a, tok_a in enumerate(argv):
+                if tok_a == "--task":
+                    if idx_a + 1 >= len(argv) or argv[idx_a + 1].strip() != request_id:
+                        return False
+                elif tok_a.startswith("--task="):
+                    if tok_a.split("=", 1)[1].strip() != request_id:
+                        return False
         queue = load_queue(self.state_path.parent, self.repository, require_deployed=False)
         output = queue._local_json(argv)
         pending = reservation_path(queue, argv)
@@ -243,13 +271,162 @@ class Bridge:
             job_ids.add(job)
         return self._l40s_jobs_are_terminal(job_ids)
 
+    def _row_is_verified_zero_cost_pre_staging_failed(self, row, request_id=None):
+        """Allow zero-cost archival past a pre-staging failed GPU queue row ONLY with strict monitor zero-cost audit proof."""
+        if not isinstance(row, dict):
+            return False
+        if not isinstance(request_id, str) or not request_id.strip():
+            return False
+        tid = str(row.get("id") or "").strip()
+        if not tid:
+            return False
+        if row.get("status") != "failed" or row.get("reconcile_needed") is True:
+            return False
+        if row.get("runner_pid") is not None or row.get("resume_attempt") not in (None, ""):
+            return False
+        if (row.get("remote_job_id") not in (None, "") or row.get("remote_attempt") not in (None, "")
+                or row.get("result_sha256") not in (None, "")):
+            return False
+        rc_val = row.get("rc")
+        if type(rc_val) is not int or rc_val == 0:
+            return False
+        if "actual_gpuh" not in row:
+            return False
+        actual_f = _safe_finite_float(row.get("actual_gpuh"))
+        if actual_f is None or actual_f != 0.0:
+            return False
+        # Strict exact request & Bridge attempt ownership (never allow foreign or substring-only rows)
+        if str(row.get("argv_task") or "").strip() != request_id:
+            return False
+        cg = row.get("codex_general")
+        if not isinstance(cg, dict) or str(cg.get("request") or "").strip() != request_id:
+            return False
+        cg_att = str(cg.get("attempt") or "").strip()
+        if not cg_att or not ATTEMPT.fullmatch(cg_att):
+            return False
+        bstate = self.state()
+        by_rk = bstate.get("by_request_key")
+        if isinstance(by_rk, dict):
+            rk_row = by_rk.get(request_id)
+            if not isinstance(rk_row, dict):
+                return False
+            br_att = str(rk_row.get("attempt_id") or "").strip()
+            if not br_att or br_att != cg_att:
+                return False
+            mid = rk_row.get("primary_mail")
+            job_row = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
+            if isinstance(job_row, dict) and job_row.get("attempt_id") and job_row.get("attempt_id") != br_att:
+                return False
+        argv = row.get("argv")
+        if not isinstance(argv, list) or not argv or not all(isinstance(token, str) for token in argv):
+            return False
+        options = [part.split("=", 1)[0] for part in argv]
+        if any(options.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json", "--task")):
+            return False
+        saw_task_flag = False
+        for i, tok in enumerate(argv):
+            if tok == "--task":
+                if i + 1 >= len(argv) or argv[i + 1].strip() != request_id:
+                    return False
+                saw_task_flag = True
+            elif tok.startswith("--task="):
+                if tok.split("=", 1)[1].strip() != request_id:
+                    return False
+                saw_task_flag = True
+        if not saw_task_flag:
+            return False
+        queue = load_queue(self.state_path.parent, self.repository, require_deployed=False)
+        output = queue._local_json(argv)
+        pending = reservation_path(queue, argv)
+        if output is None or pending is None or os.path.lexists(output) or os.path.lexists(pending):
+            return False
+        records, attempts = row.get("attempt_records"), row.get("attempts")
+        if (type(attempts) is not int or attempts < 1
+                or not isinstance(records, list) or len(records) != attempts
+                or not all(isinstance(rec, dict) for rec in records)):
+            return False
+        if sorted(rec.get("attempt") for rec in records if type(rec.get("attempt")) is int) != list(range(1, attempts + 1)):
+            return False
+        for rec in records:
+            r_rc = rec.get("rc")
+            if type(r_rc) is not int or r_rc == 0:
+                return False
+            if (rec.get("remote_job_id") not in (None, "") or rec.get("job") not in (None, "")
+                    or rec.get("resumed") is True):
+                return False
+            r_rem_att = rec.get("remote_attempt")
+            if r_rem_att not in (None, "") and r_rem_att != f"{tid}-a{rec.get('attempt')}":
+                return False
+            if rec.get("cost_source") not in (None, "", "queue_wall_clock"):
+                return False
+            if "wall_s" in rec and rec.get("wall_s") is not None:
+                ws_f = _safe_finite_float(rec.get("wall_s"))
+                if ws_f is None or ws_f < 0.0:
+                    return False
+        history = row.get("history")
+        if not isinstance(history, list) or not history or not all(isinstance(ev, dict) for ev in history):
+            return False
+        last_exec_idx = -1
+        last_backfill_idx = -1
+        dispatch_count = 0
+        exit_count = 0
+        open_dispatches = 0
+        has_monitor_zero_backfill = False
+        pre_staging_source_re = re.compile(
+            r"^(?:(?:boden|colab|l40s|4090|5090|local)_)?(?:pre_staging|pre_remote|local_staging|staging_reject|never_entered_remote)[a-z0-9_]*_0_gpu$"
+        )
+        for idx, ev in enumerate(history):
+            for forbidden_k in ("remote_job_id", "job", "remote_attempt", "resume_attempt"):
+                if ev.get(forbidden_k) not in (None, ""):
+                    return False
+            ev_name = ev.get("ev")
+            if ev_name in {"runner_lost", "retry"}:
+                return False
+            if ev_name == "dispatch":
+                dispatch_count += 1
+                open_dispatches += 1
+                last_exec_idx = idx
+            elif ev_name == "exit":
+                if open_dispatches <= 0:
+                    return False
+                open_dispatches -= 1
+                exit_count += 1
+                last_exec_idx = idx
+                if ev.get("remote_pending") is True:
+                    return False
+                ev_rc = ev.get("rc")
+                if ev_rc is not None and (type(ev_rc) is not int or ev_rc == 0):
+                    return False
+            elif ev_name == "backfill_actual_gpuh":
+                bf_f = _safe_finite_float(ev.get("actual_gpuh"))
+                src = ev.get("source")
+                src_low = src.strip().lower() if isinstance(src, str) else ""
+                if (ev.get("by") != "monitor"
+                        or bf_f is None or bf_f != 0.0
+                        or not src_low
+                        or any(bad_tok in src_low for bad_tok in ("not_", "no_", "non_", "remote_executed"))
+                        or not pre_staging_source_re.fullmatch(src_low)):
+                    return False
+                has_monitor_zero_backfill = True
+                last_backfill_idx = idx
+        return (
+            dispatch_count == attempts
+            and exit_count == attempts
+            and open_dispatches == 0
+            and has_monitor_zero_backfill
+            and last_backfill_idx > last_exec_idx
+        )
+
     def _row_is_verified_reconciled_harvest(self, row, request_id):
         """Allow reopening past a terminal done/failed GPU queue row ONLY after host harvest-reconcile proved positive finite actual cost."""
         import math
         if row.get("status") not in {"done", "failed"} or row.get("reconcile_needed") is True:
             return False
         argv_task = str(row.get("argv_task") or "").strip()
-        cg_req = str((row.get("codex_general") or {}).get("request") or "").strip()
+        cg_rh = row.get("codex_general")
+        if cg_rh is not None and not isinstance(cg_rh, dict):
+            return False
+        cg_req = str(cg_rh.get("request") or "").strip() if isinstance(cg_rh, dict) else ""
         if (argv_task and argv_task != request_id) or (cg_req and cg_req != request_id):
             return False
         argv = row.get("argv")
@@ -386,7 +563,7 @@ class Bridge:
                 raise ValueError("original GPU queue state is missing; cannot authorize a GPU start or reconcile harvest")
             return
         tasks = read_object(path.read_bytes()).get("tasks")
-        if not isinstance(tasks, list):
+        if not isinstance(tasks, list) or not all(isinstance(row, dict) for row in tasks):
             raise ValueError("original GPU queue state is unavailable for reconciliation")
         verified_rh_ids: set[str] = set()
         verified_rh_gpuh = 0.0
@@ -403,7 +580,9 @@ class Bridge:
             if same_topic_active or same_topic_reconcile:
                 raise ValueError("original GPU queue already records active or unreconciled topic work")
             if same_request:
-                if allow_verified_zero_cost_cancelled and self._row_is_verified_zero_cost_cancelled(row):
+                if allow_verified_zero_cost_cancelled and (
+                        self._row_is_verified_zero_cost_cancelled(row, request_id)
+                        or self._row_is_verified_zero_cost_pre_staging_failed(row, request_id)):
                     continue
                 if allow_verified_reconciled_harvest and self._row_is_verified_reconciled_harvest(row, request_id):
                     verified_rh_ids.add(str(row.get("id") or ""))
@@ -416,7 +595,8 @@ class Bridge:
                 if (accounted_ok
                         and row.get("status") in {"done", "failed", "cancelled"}
                         and row.get("reconcile_needed") is not True):
-                    if self._row_is_verified_zero_cost_cancelled(row):
+                    if (self._row_is_verified_zero_cost_cancelled(row, request_id)
+                            or self._row_is_verified_zero_cost_pre_staging_failed(row, request_id)):
                         continue
                     argv = row.get("argv")
                     if argv is not None:
@@ -670,7 +850,7 @@ class Bridge:
             raise ResourceCostMismatch(
                 f"gpu_tasks.json unreadable while verifying collected GPU cost for {request_id}: {exc}"
             ) from None
-        if not isinstance(tasks, list):
+        if not isinstance(tasks, list) or not all(isinstance(row, dict) for row in tasks):
             raise ResourceCostMismatch(
                 f"gpu_tasks.json has invalid tasks payload while verifying collected GPU cost for {request_id}"
             )
@@ -693,7 +873,8 @@ class Bridge:
                     f"GPU queue row {tid} for {request_id} has unexpected status={status!r}; "
                     "cost marked unknown for reconciliation"
                 )
-            if self._row_is_verified_zero_cost_cancelled(row):
+            if (self._row_is_verified_zero_cost_cancelled(row, request_id)
+                    or self._row_is_verified_zero_cost_pre_staging_failed(row, request_id)):
                 continue
 
             recs = row.get("attempt_records") or []
@@ -815,14 +996,16 @@ class Bridge:
             if verified_exec_s > 0.0:
                 total_min_gpuh += (verified_exec_s + sum(non_resumed_prior_walls)) / 3600.0
                 executed_gpu_ids.append(tid)
-            elif prior_rec_walls and actual_val != 0.0:
+            elif status in {"failed", "cancelled"} and positive_rec_walls:
+                # Unverified failed/cancelled row with positive attempt wall time: conservatively bill all attempt walls.
+                total_min_gpuh += sum(positive_rec_walls) / 3600.0
+                executed_gpu_ids.append(tid)
+            elif prior_rec_walls:
                 # Neither settled actual_gpuh nor verified execution duration exists: use prior attempt durations
                 # as a conservative lower bound (mutually exclusive with verified_exec_s to avoid double-counting).
                 total_min_gpuh += sum(prior_rec_walls) / 3600.0
                 executed_gpu_ids.append(tid)
             elif status == "done" and (est_val > 0.0 or vram_val > 0.0 or positive_rec_walls):
-                executed_gpu_ids.append(tid)
-            elif status in {"failed", "cancelled"} and positive_rec_walls and actual_val != 0.0:
                 executed_gpu_ids.append(tid)
 
         if executed_gpu_ids and rep_gpuh <= 0.0:
@@ -838,8 +1021,11 @@ class Bridge:
             )
         return rep_gpuh
 
-    def mark_unknown_cost(self, request_id, reason):
-        """Record unknown cost (actual_gpuh=None, status=reconcile_needed) in Bridge state for reconciliation."""
+    def mark_unknown_cost(self, request_id, reason, *, preserve_actual_gpuh=False):
+        """Record unknown cost (status=reconcile_needed) in Bridge state for reconciliation.
+
+        When preserve_actual_gpuh=True (e.g. GPU cost verified but cpu_seconds omitted), keep existing actual_gpuh intact.
+        """
         from general_store import atomic, encoded
 
         note_tag = f"cost_mismatch: {str(reason)[:240]}"
@@ -847,7 +1033,8 @@ class Bridge:
         def _apply(st):
             rk_row = (st.get("by_request_key") or {}).get(request_id)
             if isinstance(rk_row, dict):
-                rk_row["actual_gpuh"] = None
+                if not preserve_actual_gpuh:
+                    rk_row["actual_gpuh"] = None
                 rk_row["status"] = "reconcile_needed"
                 old = str(rk_row.get("note") or "")
                 if note_tag not in old:
@@ -855,7 +1042,8 @@ class Bridge:
                 mid = rk_row.get("primary_mail")
                 job = (st.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
                 if isinstance(job, dict):
-                    job["actual_gpuh"] = None
+                    if not preserve_actual_gpuh:
+                        job["actual_gpuh"] = None
                     job["status"] = "reconcile_needed"
                     jold = str(job.get("note") or "")
                     if note_tag not in jold:
