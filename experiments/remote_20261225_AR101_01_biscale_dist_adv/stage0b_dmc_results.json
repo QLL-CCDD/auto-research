@@ -1,0 +1,1480 @@
+{
+  "experiment_id": "AR101-01",
+  "stage": "Stage-0b-DMControl-Hard-v2-10Arms",
+  "preflight": {
+    "precision": {
+      "dtype": "torch.float32",
+      "matmul_allow_tf32": false,
+      "cudnn_allow_tf32": false
+    },
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "mean_preservation": {
+      "mean_preservation_verified": true,
+      "u_max": 3.5,
+      "support_bounds": [
+        -32.11545195869231,
+        32.11545195869231
+      ],
+      "tested_range": [
+        -32.083336506733616,
+        32.083336506733616
+      ],
+      "n_points": 10001,
+      "max_abs_error_float64": 1.0658141036401503e-14,
+      "max_prob_sum_error": 2.220446049250313e-16,
+      "max_abs_error_float32": 5.7220458984375e-06,
+      "max_rel_error_float32": 2.3377829450055287e-07,
+      "atol": 1e-05
+    },
+    "arm_parity": {
+      "humanoid-walk_ar2": {
+        "arm_parity_verified": true,
+        "arms_checked": [
+          "Plain-MSE-SAC",
+          "Global-HLG-2C",
+          "Global-HLG-3C-ParamMatched",
+          "Veto1a-HLG-B501",
+          "Veto1a-TwoHot-B501",
+          "DySEL-HLG",
+          "Veto1b-Scalar-DAU-MSE",
+          "Veto1b-Scalar-DAU-Huber",
+          "Ours-BS-DAC-UniformMicro",
+          "Ours-BS-DAC-Symlog"
+        ],
+        "matched_fields": {
+          "action_dim": 21,
+          "obs_dim": 67,
+          "max_steps": 500,
+          "action_limit": 1.0,
+          "control_hz": 20.0
+        }
+      },
+      "humanoid-walk_ar1": {
+        "arm_parity_verified": true,
+        "arms_checked": [
+          "Plain-MSE-SAC",
+          "Global-HLG-2C",
+          "Global-HLG-3C-ParamMatched",
+          "Veto1a-HLG-B501",
+          "Veto1a-TwoHot-B501",
+          "DySEL-HLG",
+          "Veto1b-Scalar-DAU-MSE",
+          "Veto1b-Scalar-DAU-Huber",
+          "Ours-BS-DAC-UniformMicro",
+          "Ours-BS-DAC-Symlog"
+        ],
+        "matched_fields": {
+          "action_dim": 21,
+          "obs_dim": 67,
+          "max_steps": 1000,
+          "action_limit": 1.0,
+          "control_hz": 40.0
+        }
+      },
+      "dog-trot_ar2": {
+        "arm_parity_verified": true,
+        "arms_checked": [
+          "Plain-MSE-SAC",
+          "Global-HLG-2C",
+          "Global-HLG-3C-ParamMatched",
+          "Veto1a-HLG-B501",
+          "Veto1a-TwoHot-B501",
+          "DySEL-HLG",
+          "Veto1b-Scalar-DAU-MSE",
+          "Veto1b-Scalar-DAU-Huber",
+          "Ours-BS-DAC-UniformMicro",
+          "Ours-BS-DAC-Symlog"
+        ],
+        "matched_fields": {
+          "action_dim": 38,
+          "obs_dim": 223,
+          "max_steps": 500,
+          "action_limit": 1.0,
+          "control_hz": 33.333333333333336
+        }
+      },
+      "dog-trot_ar1": {
+        "arm_parity_verified": true,
+        "arms_checked": [
+          "Plain-MSE-SAC",
+          "Global-HLG-2C",
+          "Global-HLG-3C-ParamMatched",
+          "Veto1a-HLG-B501",
+          "Veto1a-TwoHot-B501",
+          "DySEL-HLG",
+          "Veto1b-Scalar-DAU-MSE",
+          "Veto1b-Scalar-DAU-Huber",
+          "Ours-BS-DAC-UniformMicro",
+          "Ours-BS-DAC-Symlog"
+        ],
+        "matched_fields": {
+          "action_dim": 38,
+          "obs_dim": 223,
+          "max_steps": 1000,
+          "action_limit": 1.0,
+          "control_hz": 66.66666666666667
+        }
+      }
+    },
+    "zero_t0_leakage": {
+      "humanoid-walk_ar2": {
+        "zero_t0_leakage_verified": true,
+        "window": "t=0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "Plain-MSE-SAC",
+          "Global-HLG-2C",
+          "Global-HLG-3C-ParamMatched",
+          "Veto1a-HLG-B501",
+          "Veto1a-TwoHot-B501",
+          "DySEL-HLG",
+          "Veto1b-Scalar-DAU-MSE",
+          "Veto1b-Scalar-DAU-Huber",
+          "Ours-BS-DAC-UniformMicro",
+          "Ours-BS-DAC-Symlog"
+        ]
+      },
+      "humanoid-walk_ar1": {
+        "zero_t0_leakage_verified": true,
+        "window": "t=0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "Plain-MSE-SAC",
+          "Global-HLG-2C",
+          "Global-HLG-3C-ParamMatched",
+          "Veto1a-HLG-B501",
+          "Veto1a-TwoHot-B501",
+          "DySEL-HLG",
+          "Veto1b-Scalar-DAU-MSE",
+          "Veto1b-Scalar-DAU-Huber",
+          "Ours-BS-DAC-UniformMicro",
+          "Ours-BS-DAC-Symlog"
+        ]
+      },
+      "dog-trot_ar2": {
+        "zero_t0_leakage_verified": true,
+        "window": "t=0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "Plain-MSE-SAC",
+          "Global-HLG-2C",
+          "Global-HLG-3C-ParamMatched",
+          "Veto1a-HLG-B501",
+          "Veto1a-TwoHot-B501",
+          "DySEL-HLG",
+          "Veto1b-Scalar-DAU-MSE",
+          "Veto1b-Scalar-DAU-Huber",
+          "Ours-BS-DAC-UniformMicro",
+          "Ours-BS-DAC-Symlog"
+        ]
+      },
+      "dog-trot_ar1": {
+        "zero_t0_leakage_verified": true,
+        "window": "t=0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "Plain-MSE-SAC",
+          "Global-HLG-2C",
+          "Global-HLG-3C-ParamMatched",
+          "Veto1a-HLG-B501",
+          "Veto1a-TwoHot-B501",
+          "DySEL-HLG",
+          "Veto1b-Scalar-DAU-MSE",
+          "Veto1b-Scalar-DAU-Huber",
+          "Ours-BS-DAC-UniformMicro",
+          "Ours-BS-DAC-Symlog"
+        ]
+      }
+    },
+    "isolated_timing_humanoid_walk_ar1": {
+      "Plain-MSE-SAC": {
+        "wall_sec": 34.98371478100307,
+        "steps_per_sec": 85.75418644874918,
+        "critic_param_count": 621570,
+        "wall_ratio_vs_global_2c": 0.9441897171143636
+      },
+      "Global-HLG-2C": {
+        "wall_sec": 37.051573584089056,
+        "steps_per_sec": 80.96822104441688,
+        "critic_param_count": 724170,
+        "wall_ratio_vs_global_2c": 1.0
+      },
+      "Global-HLG-3C-ParamMatched": {
+        "wall_sec": 40.076199918054044,
+        "steps_per_sec": 74.85739681242885,
+        "critic_param_count": 1086255,
+        "wall_ratio_vs_global_2c": 1.0816328711950804
+      },
+      "Veto1a-HLG-B501": {
+        "wall_sec": 34.02524925000034,
+        "steps_per_sec": 88.16981700729113,
+        "critic_param_count": 1134570,
+        "wall_ratio_vs_global_2c": 0.9183213007884691
+      },
+      "Veto1a-TwoHot-B501": {
+        "wall_sec": 33.237438957206905,
+        "steps_per_sec": 90.25966181878485,
+        "critic_param_count": 1134570,
+        "wall_ratio_vs_global_2c": 0.8970587681458139
+      },
+      "DySEL-HLG": {
+        "wall_sec": 36.48582405713387,
+        "steps_per_sec": 82.223715032508,
+        "critic_param_count": 724170,
+        "wall_ratio_vs_global_2c": 0.9847307557485727
+      },
+      "Veto1b-Scalar-DAU-MSE": {
+        "wall_sec": 35.55367934796959,
+        "steps_per_sec": 84.3794525635031,
+        "critic_param_count": 921603,
+        "wall_ratio_vs_global_2c": 0.9595727227962404
+      },
+      "Veto1b-Scalar-DAU-Huber": {
+        "wall_sec": 36.00872380193323,
+        "steps_per_sec": 83.31314423975606,
+        "critic_param_count": 921603,
+        "wall_ratio_vs_global_2c": 0.971854102774095
+      },
+      "Ours-BS-DAC-UniformMicro": {
+        "wall_sec": 39.782493679085746,
+        "steps_per_sec": 75.41005408560261,
+        "critic_param_count": 1075503,
+        "wall_ratio_vs_global_2c": 1.0737059139687772
+      },
+      "Ours-BS-DAC-Symlog": {
+        "wall_sec": 41.21127221896313,
+        "steps_per_sec": 72.79561727821562,
+        "critic_param_count": 1075503,
+        "wall_ratio_vs_global_2c": 1.1122677995155477
+      }
+    }
+  },
+  "tasks": [
+    "dog-trot",
+    "humanoid-walk"
+  ],
+  "regimes": [
+    "g0.990_ar2",
+    "g0.995_ar1"
+  ],
+  "probe_seeds": [
+    101
+  ],
+  "arms": [
+    "Plain-MSE-SAC",
+    "Global-HLG-2C",
+    "Global-HLG-3C-ParamMatched",
+    "Veto1a-HLG-B501",
+    "Veto1a-TwoHot-B501",
+    "DySEL-HLG",
+    "Veto1b-Scalar-DAU-MSE",
+    "Veto1b-Scalar-DAU-Huber",
+    "Ours-BS-DAC-UniformMicro",
+    "Ours-BS-DAC-Symlog"
+  ],
+  "n_runs": 10,
+  "best_std_0.99_baseline_floor_check": {
+    "humanoid-walk": {
+      "arm": "Global-HLG-2C",
+      "return": 174.96460563434022,
+      "above_200_floor": false
+    }
+  },
+  "summary": {
+    "dog-trot": {
+      "g0.990_ar2": {},
+      "g0.995_ar1": {
+        "Global-HLG-2C": {
+          "n_seeds": 1,
+          "final_return_mean": 62.31268059251066,
+          "final_return_seeds": {
+            "101": 62.31268059251066
+          },
+          "auc_return_mean": 45.11787324847036,
+          "mc_q_grounding_mae_mean": 18.1688510485166,
+          "twin_grad_cosine_mean": 0.14549419283866882,
+          "empirical_rho_av_mean": 0.00023333691399901049,
+          "steps_per_sec_mean": 52.42715470355675
+        },
+        "Veto1b-Scalar-DAU-MSE": {
+          "n_seeds": 1,
+          "final_return_mean": 7.980667021332867,
+          "final_return_seeds": {
+            "101": 7.980667021332867
+          },
+          "auc_return_mean": 8.99151091968837,
+          "mc_q_grounding_mae_mean": 4060.273213020709,
+          "twin_grad_cosine_mean": -0.010961383581161499,
+          "empirical_rho_av_mean": 2.47043315063947e-05,
+          "steps_per_sec_mean": 49.05200906893175
+        },
+        "Veto1b-Scalar-DAU-Huber": {
+          "n_seeds": 1,
+          "final_return_mean": 6.600604584556772,
+          "final_return_seeds": {
+            "101": 6.600604584556772
+          },
+          "auc_return_mean": 8.519822160721443,
+          "mc_q_grounding_mae_mean": 3067.791023330207,
+          "twin_grad_cosine_mean": -0.06354940682649612,
+          "empirical_rho_av_mean": 7.947217025948874e-06,
+          "steps_per_sec_mean": 50.14354722641963
+        },
+        "Ours-BS-DAC-UniformMicro": {
+          "n_seeds": 1,
+          "final_return_mean": 12.309808472241617,
+          "final_return_seeds": {
+            "101": 12.309808472241617
+          },
+          "auc_return_mean": 11.137052967615343,
+          "mc_q_grounding_mae_mean": 8.198106953571635,
+          "twin_grad_cosine_mean": 0.026783674955368042,
+          "empirical_rho_av_mean": 8.535273860957165e-06,
+          "steps_per_sec_mean": 44.24117146133218
+        },
+        "Ours-BS-DAC-Symlog": {
+          "n_seeds": 1,
+          "final_return_mean": 10.873351620754779,
+          "final_return_seeds": {
+            "101": 10.873351620754779
+          },
+          "auc_return_mean": 11.149472064744447,
+          "mc_q_grounding_mae_mean": 8.931976907609592,
+          "twin_grad_cosine_mean": -0.0020315530709922314,
+          "empirical_rho_av_mean": 3.7339270508444064e-05,
+          "steps_per_sec_mean": 45.20323905313172
+        }
+      }
+    },
+    "humanoid-walk": {
+      "g0.990_ar2": {
+        "Global-HLG-2C": {
+          "n_seeds": 1,
+          "final_return_mean": 174.96460563434022,
+          "final_return_seeds": {
+            "101": 174.96460563434022
+          },
+          "auc_return_mean": 45.11338729059675,
+          "mc_q_grounding_mae_mean": 8.503201593967862,
+          "twin_grad_cosine_mean": 0.5170989632606506,
+          "empirical_rho_av_mean": 0.00012582259251597274,
+          "steps_per_sec_mean": 56.54748630386258
+        },
+        "Veto1b-Scalar-DAU-MSE": {
+          "n_seeds": 1,
+          "final_return_mean": 1.0784510695150198,
+          "final_return_seeds": {
+            "101": 1.0784510695150198
+          },
+          "auc_return_mean": 1.1153262545920923,
+          "mc_q_grounding_mae_mean": 851.479078924637,
+          "twin_grad_cosine_mean": -0.07461623102426529,
+          "empirical_rho_av_mean": 1.3562643709559836e-05,
+          "steps_per_sec_mean": 52.97242351416784
+        },
+        "Veto1b-Scalar-DAU-Huber": {
+          "n_seeds": 1,
+          "final_return_mean": 1.1730577541896041,
+          "final_return_seeds": {
+            "101": 1.1730577541896041
+          },
+          "auc_return_mean": 1.030610900756165,
+          "mc_q_grounding_mae_mean": 429.29153961724114,
+          "twin_grad_cosine_mean": -0.025225887075066566,
+          "empirical_rho_av_mean": 9.796263108179941e-06,
+          "steps_per_sec_mean": 52.967238427931996
+        },
+        "Ours-BS-DAC-UniformMicro": {
+          "n_seeds": 1,
+          "final_return_mean": 1.4114419191626193,
+          "final_return_seeds": {
+            "101": 1.4114419191626193
+          },
+          "auc_return_mean": 1.3442268679897227,
+          "mc_q_grounding_mae_mean": 6.46757546680268,
+          "twin_grad_cosine_mean": -0.032540708780288696,
+          "empirical_rho_av_mean": 4.491962836475805e-05,
+          "steps_per_sec_mean": 47.49411855876741
+        },
+        "Ours-BS-DAC-Symlog": {
+          "n_seeds": 1,
+          "final_return_mean": 1.2512848638477185,
+          "final_return_seeds": {
+            "101": 1.2512848638477185
+          },
+          "auc_return_mean": 1.3373411186607809,
+          "mc_q_grounding_mae_mean": 7.024182376600095,
+          "twin_grad_cosine_mean": 0.016570158302783966,
+          "empirical_rho_av_mean": 9.761743092734315e-05,
+          "steps_per_sec_mean": 46.13093397530368
+        }
+      },
+      "g0.995_ar1": {}
+    }
+  },
+  "gate_0b": {
+    "Ours-BS-DAC-Symlog": {
+      "vs_baselines_high_discount": {
+        "Plain-MSE-SAC": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Global-HLG-2C": {
+          "mean_relative_gain_pct": -82.55033884377357,
+          "per_task_relative_gain_pct": {
+            "dog-trot": -82.55033884377357
+          },
+          "seed_wins": 0,
+          "seed_total": 1,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Global-HLG-3C-ParamMatched": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Veto1a-HLG-B501": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Veto1a-TwoHot-B501": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "DySEL-HLG": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Veto1b-Scalar-DAU-MSE": {
+          "mean_relative_gain_pct": 36.24615075017624,
+          "per_task_relative_gain_pct": {
+            "dog-trot": 36.24615075017624
+          },
+          "seed_wins": 1,
+          "seed_total": 1,
+          "beats_6pct": true,
+          "all_seeds_consistent": true
+        },
+        "Veto1b-Scalar-DAU-Huber": {
+          "mean_relative_gain_pct": 64.7326617048811,
+          "per_task_relative_gain_pct": {
+            "dog-trot": 64.7326617048811
+          },
+          "seed_wins": 1,
+          "seed_total": 1,
+          "beats_6pct": true,
+          "all_seeds_consistent": true
+        }
+      },
+      "all_high_beat_6pct": false,
+      "all_seeds_consistent": false,
+      "std_0.99_deltas_vs_global_2c_pct": {
+        "humanoid-walk": -99.28483543325169
+      },
+      "worst_std_0.99_delta_pct": -99.28483543325169,
+      "std_guard_pass_ge_minus3pct": false,
+      "wall_ratio_vs_global_2c": 1.1122677995155477,
+      "wall_guard_pass_le_1.25x": true,
+      "probe_positive_separation": true,
+      "passed": false
+    },
+    "Ours-BS-DAC-UniformMicro": {
+      "vs_baselines_high_discount": {
+        "Plain-MSE-SAC": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Global-HLG-2C": {
+          "mean_relative_gain_pct": -80.24509882227548,
+          "per_task_relative_gain_pct": {
+            "dog-trot": -80.24509882227548
+          },
+          "seed_wins": 0,
+          "seed_total": 1,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Global-HLG-3C-ParamMatched": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Veto1a-HLG-B501": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Veto1a-TwoHot-B501": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "DySEL-HLG": {
+          "mean_relative_gain_pct": 0.0,
+          "per_task_relative_gain_pct": {},
+          "seed_wins": 0,
+          "seed_total": 0,
+          "beats_6pct": false,
+          "all_seeds_consistent": false
+        },
+        "Veto1b-Scalar-DAU-MSE": {
+          "mean_relative_gain_pct": 54.24535868163223,
+          "per_task_relative_gain_pct": {
+            "dog-trot": 54.24535868163223
+          },
+          "seed_wins": 1,
+          "seed_total": 1,
+          "beats_6pct": true,
+          "all_seeds_consistent": true
+        },
+        "Veto1b-Scalar-DAU-Huber": {
+          "mean_relative_gain_pct": 86.49516592832255,
+          "per_task_relative_gain_pct": {
+            "dog-trot": 86.49516592832255
+          },
+          "seed_wins": 1,
+          "seed_total": 1,
+          "beats_6pct": true,
+          "all_seeds_consistent": true
+        }
+      },
+      "all_high_beat_6pct": false,
+      "all_seeds_consistent": false,
+      "std_0.99_deltas_vs_global_2c_pct": {
+        "humanoid-walk": -99.19329860228278
+      },
+      "worst_std_0.99_delta_pct": -99.19329860228278,
+      "std_guard_pass_ge_minus3pct": false,
+      "wall_ratio_vs_global_2c": 1.0737059139687772,
+      "wall_guard_pass_le_1.25x": true,
+      "probe_positive_separation": true,
+      "passed": false
+    },
+    "stage0b_passed": false
+  },
+  "runs": [
+    {
+      "task": "dog-trot",
+      "action_repeat": 1,
+      "gamma": 0.995,
+      "regime": "g0.995_ar1",
+      "seed": 101,
+      "arm": "Global-HLG-2C",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 223,
+        "action_dim": 38,
+        "max_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 66.66666666666667
+      },
+      "critic_param_count": 901322,
+      "final_eval_return": 62.31268059251066,
+      "auc_eval_return": 45.11787324847036,
+      "final_mc_q_grounding_mae": 18.1688510485166,
+      "final_twin_grad_cosine": 0.14549419283866882,
+      "final_rho_av": 0.00023333691399901049,
+      "steps_per_sec": 52.42715470355675,
+      "total_wall_sec": 1907.4084902268369,
+      "eval_curve": [
+        {
+          "eval_return_mean": 22.341782621879084,
+          "eval_return_std": 5.889875546886902,
+          "mc_q_grounding_mae": 7.239431665055581,
+          "twin_action_grad_cosine": 0.3225473165512085,
+          "action_grad_l2_norm": 0.018337754532694817,
+          "empirical_rho_av": 6.556982492621273e-05,
+          "sigma_G": 1.4502543016838647,
+          "alpha": 0.00010776021372294053,
+          "env_step": 25000,
+          "wall_sec": 412.27586094802245,
+          "steps_per_sec": 60.63900986711387
+        },
+        {
+          "eval_return_mean": 46.58161671442085,
+          "eval_return_std": 9.31068194994132,
+          "mc_q_grounding_mae": 15.003874722658981,
+          "twin_action_grad_cosine": 0.1809006780385971,
+          "action_grad_l2_norm": 0.04517648369073868,
+          "empirical_rho_av": 0.0001231827462264379,
+          "sigma_G": 2.7962955361492368,
+          "alpha": 0.0001232912327395752,
+          "env_step": 50000,
+          "wall_sec": 935.8076519558672,
+          "steps_per_sec": 53.42978324177884
+        },
+        {
+          "eval_return_mean": 49.23541306507085,
+          "eval_return_std": 6.750109681442842,
+          "mc_q_grounding_mae": 18.12533218190665,
+          "twin_action_grad_cosine": 0.12994694709777832,
+          "action_grad_l2_norm": 0.05317778140306473,
+          "empirical_rho_av": 0.00011127052638937355,
+          "sigma_G": 3.2226587268873392,
+          "alpha": 0.00012251494626980275,
+          "env_step": 75000,
+          "wall_sec": 1434.9466045920271,
+          "steps_per_sec": 52.26675317394365
+        },
+        {
+          "eval_return_mean": 62.31268059251066,
+          "eval_return_std": 4.655477804062878,
+          "mc_q_grounding_mae": 18.1688510485166,
+          "twin_action_grad_cosine": 0.14549419283866882,
+          "action_grad_l2_norm": 0.06457941234111786,
+          "empirical_rho_av": 0.00023333691399901049,
+          "sigma_G": 3.522345510939416,
+          "alpha": 0.0001295863330597058,
+          "env_step": 100000,
+          "wall_sec": 1892.2089325068519,
+          "steps_per_sec": 52.84828661469068
+        }
+      ]
+    },
+    {
+      "task": "dog-trot",
+      "action_repeat": 1,
+      "gamma": 0.995,
+      "regime": "g0.995_ar1",
+      "seed": 101,
+      "arm": "Ours-BS-DAC-Symlog",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 223,
+        "action_dim": 38,
+        "max_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 66.66666666666667
+      },
+      "critic_param_count": 1332527,
+      "final_eval_return": 10.873351620754779,
+      "auc_eval_return": 11.149472064744447,
+      "final_mc_q_grounding_mae": 8.931976907609592,
+      "final_twin_grad_cosine": -0.0020315530709922314,
+      "final_rho_av": 3.7339270508444064e-05,
+      "steps_per_sec": 45.20323905313172,
+      "total_wall_sec": 2212.2308510339353,
+      "eval_curve": [
+        {
+          "eval_return_mean": 16.753906926031952,
+          "eval_return_std": 5.756833822711109,
+          "mc_q_grounding_mae": 4.673480372852539,
+          "twin_action_grad_cosine": 0.12482030689716339,
+          "action_grad_l2_norm": 0.015199333429336548,
+          "empirical_rho_av": 1.1210635184350127e-05,
+          "sigma_G": 1.6699046472882992,
+          "alpha": 7.816094876034185e-05,
+          "tail_probe": {
+            "tail_grad_weight_abs": 0.08453592658042908,
+            "tail_grad_share": 0.01658947765827179,
+            "tail_prob_mass": 0.003173492383211851
+          },
+          "sigma_v_over_a": 551.6618726304041,
+          "env_step": 25000,
+          "wall_sec": 486.5829471719917,
+          "steps_per_sec": 51.378701504644575
+        },
+        {
+          "eval_return_mean": 6.709510152511922,
+          "eval_return_std": 2.472153237269773,
+          "mc_q_grounding_mae": 11.374071123806772,
+          "twin_action_grad_cosine": -0.021349992603063583,
+          "action_grad_l2_norm": 0.035140037536621094,
+          "empirical_rho_av": 6.342350187475933e-05,
+          "sigma_G": 1.6622331935374166,
+          "alpha": 0.0001257398398593068,
+          "tail_probe": {
+            "tail_grad_weight_abs": 0.08500063419342041,
+            "tail_grad_share": 0.02068978361785412,
+            "tail_prob_mass": 0.005051089450716972
+          },
+          "sigma_v_over_a": 551.6618726304041,
+          "env_step": 50000,
+          "wall_sec": 1109.004224000033,
+          "steps_per_sec": 45.085491035964274
+        },
+        {
+          "eval_return_mean": 10.261119559679134,
+          "eval_return_std": 7.697583572811801,
+          "mc_q_grounding_mae": 10.170497756984062,
+          "twin_action_grad_cosine": -0.005506640765815973,
+          "action_grad_l2_norm": 0.04416455700993538,
+          "empirical_rho_av": 4.1387772635392855e-05,
+          "sigma_G": 1.6607719640898744,
+          "alpha": 0.00013812190445605665,
+          "tail_probe": {
+            "tail_grad_weight_abs": 0.3510168492794037,
+            "tail_grad_share": 0.0607280507683754,
+            "tail_prob_mass": 0.034379150718450546
+          },
+          "sigma_v_over_a": 551.6618726304041,
+          "env_step": 75000,
+          "wall_sec": 1674.0537205780856,
+          "steps_per_sec": 44.80142965430102
+        },
+        {
+          "eval_return_mean": 10.873351620754779,
+          "eval_return_std": 4.7756743921592895,
+          "mc_q_grounding_mae": 8.931976907609592,
+          "twin_action_grad_cosine": -0.0020315530709922314,
+          "action_grad_l2_norm": 0.05211491510272026,
+          "empirical_rho_av": 3.7339270508444064e-05,
+          "sigma_G": 1.5885376903254844,
+          "alpha": 0.00014779872435610741,
+          "tail_probe": {
+            "tail_grad_weight_abs": 0.2480405569076538,
+            "tail_grad_share": 0.039161719381809235,
+            "tail_prob_mass": 0.01235042605549097
+          },
+          "sigma_v_over_a": 551.6618726304041,
+          "env_step": 100000,
+          "wall_sec": 2195.189412005013,
+          "steps_per_sec": 45.554155579068386
+        }
+      ]
+    },
+    {
+      "task": "dog-trot",
+      "action_repeat": 1,
+      "gamma": 0.995,
+      "regime": "g0.995_ar1",
+      "seed": 101,
+      "arm": "Ours-BS-DAC-UniformMicro",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 223,
+        "action_dim": 38,
+        "max_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 66.66666666666667
+      },
+      "critic_param_count": 1332527,
+      "final_eval_return": 12.309808472241617,
+      "auc_eval_return": 11.137052967615343,
+      "final_mc_q_grounding_mae": 8.198106953571635,
+      "final_twin_grad_cosine": 0.026783674955368042,
+      "final_rho_av": 8.535273860957165e-06,
+      "steps_per_sec": 44.24117146133218,
+      "total_wall_sec": 2260.3379769769963,
+      "eval_curve": [
+        {
+          "eval_return_mean": 7.180527583501734,
+          "eval_return_std": 3.1627858200537404,
+          "mc_q_grounding_mae": 5.22159637136001,
+          "twin_action_grad_cosine": 0.05806518346071243,
+          "action_grad_l2_norm": 0.01180570013821125,
+          "empirical_rho_av": 8.236893533857594e-06,
+          "sigma_G": 1.8220382989074508,
+          "alpha": 5.617344140773639e-05,
+          "sigma_v_over_a": 133.3333289181742,
+          "env_step": 25000,
+          "wall_sec": 501.5709073699545,
+          "steps_per_sec": 49.843401267211476
+        },
+        {
+          "eval_return_mean": 14.061145370674968,
+          "eval_return_std": 6.449865808773395,
+          "mc_q_grounding_mae": 9.878653934739937,
+          "twin_action_grad_cosine": 0.009833984076976776,
+          "action_grad_l2_norm": 0.02928859367966652,
+          "empirical_rho_av": 1.2171815129508558e-05,
+          "sigma_G": 1.8275848755663149,
+          "alpha": 0.00010074114834424108,
+          "sigma_v_over_a": 133.3333289181742,
+          "env_step": 50000,
+          "wall_sec": 1132.8519371731672,
+          "steps_per_sec": 44.13639449191057
+        },
+        {
+          "eval_return_mean": 10.996730444043063,
+          "eval_return_std": 5.831573264067707,
+          "mc_q_grounding_mae": 9.102668020576061,
+          "twin_action_grad_cosine": -0.005946508143097162,
+          "action_grad_l2_norm": 0.037570368498563766,
+          "empirical_rho_av": 9.587471344238367e-06,
+          "sigma_G": 1.7765980122716685,
+          "alpha": 0.00010695935634430498,
+          "sigma_v_over_a": 133.3333289181742,
+          "env_step": 75000,
+          "wall_sec": 1714.4494427919853,
+          "steps_per_sec": 43.74582191112169
+        },
+        {
+          "eval_return_mean": 12.309808472241617,
+          "eval_return_std": 4.650307919026393,
+          "mc_q_grounding_mae": 8.198106953571635,
+          "twin_action_grad_cosine": 0.026783674955368042,
+          "action_grad_l2_norm": 0.03793991357088089,
+          "empirical_rho_av": 8.535273860957165e-06,
+          "sigma_G": 1.686064699989489,
+          "alpha": 0.0001051447688951157,
+          "sigma_v_over_a": 133.3333289181742,
+          "env_step": 100000,
+          "wall_sec": 2241.862615928054,
+          "steps_per_sec": 44.605766334438584
+        }
+      ]
+    },
+    {
+      "task": "dog-trot",
+      "action_repeat": 1,
+      "gamma": 0.995,
+      "regime": "g0.995_ar1",
+      "seed": 101,
+      "arm": "Veto1b-Scalar-DAU-Huber",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 223,
+        "action_dim": 38,
+        "max_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 66.66666666666667
+      },
+      "critic_param_count": 1178627,
+      "final_eval_return": 6.600604584556772,
+      "auc_eval_return": 8.519822160721443,
+      "final_mc_q_grounding_mae": 3067.791023330207,
+      "final_twin_grad_cosine": -0.06354940682649612,
+      "final_rho_av": 7.947217025948874e-06,
+      "steps_per_sec": 50.14354722641963,
+      "total_wall_sec": 1994.2745483971667,
+      "eval_curve": [
+        {
+          "eval_return_mean": 7.433782942439093,
+          "eval_return_std": 3.373891395238274,
+          "mc_q_grounding_mae": 14.546139396890329,
+          "twin_action_grad_cosine": 0.0990031436085701,
+          "action_grad_l2_norm": 0.09198534488677979,
+          "empirical_rho_av": 7.984400022871896e-06,
+          "sigma_G": 1.5090633602675598,
+          "alpha": 0.00044069247087463737,
+          "env_step": 25000,
+          "wall_sec": 420.5424212771468,
+          "steps_per_sec": 59.44703491285709
+        },
+        {
+          "eval_return_mean": 12.776400005675661,
+          "eval_return_std": 6.220208856407807,
+          "mc_q_grounding_mae": 83.57592804607869,
+          "twin_action_grad_cosine": -0.007300437428057194,
+          "action_grad_l2_norm": 0.6294955015182495,
+          "empirical_rho_av": 7.483295660357618e-06,
+          "sigma_G": 1.5712892449471556,
+          "alpha": 0.0022131067235022783,
+          "env_step": 50000,
+          "wall_sec": 974.4365571881644,
+          "steps_per_sec": 51.31170380581787
+        },
+        {
+          "eval_return_mean": 7.268501110214244,
+          "eval_return_std": 2.892770652373411,
+          "mc_q_grounding_mae": 417.7923636715917,
+          "twin_action_grad_cosine": -0.0473521426320076,
+          "action_grad_l2_norm": 4.8434038162231445,
+          "empirical_rho_av": 7.6093979135510295e-06,
+          "sigma_G": 1.6314793625276864,
+          "alpha": 0.014670639298856258,
+          "env_step": 75000,
+          "wall_sec": 1491.818892260082,
+          "steps_per_sec": 50.27419909287794
+        },
+        {
+          "eval_return_mean": 6.600604584556772,
+          "eval_return_std": 4.071443416101133,
+          "mc_q_grounding_mae": 3067.791023330207,
+          "twin_action_grad_cosine": -0.06354940682649612,
+          "action_grad_l2_norm": 32.25215148925781,
+          "empirical_rho_av": 7.947217025948874e-06,
+          "sigma_G": 1.5387563371390633,
+          "alpha": 0.1191430389881134,
+          "env_step": 100000,
+          "wall_sec": 1974.7352449460886,
+          "steps_per_sec": 50.63969980579855
+        }
+      ]
+    },
+    {
+      "task": "dog-trot",
+      "action_repeat": 1,
+      "gamma": 0.995,
+      "regime": "g0.995_ar1",
+      "seed": 101,
+      "arm": "Veto1b-Scalar-DAU-MSE",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 223,
+        "action_dim": 38,
+        "max_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 66.66666666666667
+      },
+      "critic_param_count": 1178627,
+      "final_eval_return": 7.980667021332867,
+      "auc_eval_return": 8.99151091968837,
+      "final_mc_q_grounding_mae": 4060.273213020709,
+      "final_twin_grad_cosine": -0.010961383581161499,
+      "final_rho_av": 2.47043315063947e-05,
+      "steps_per_sec": 49.05200906893175,
+      "total_wall_sec": 2038.6524812770076,
+      "eval_curve": [
+        {
+          "eval_return_mean": 10.051271242906523,
+          "eval_return_std": 5.119536970759163,
+          "mc_q_grounding_mae": 9.6832050529741,
+          "twin_action_grad_cosine": 0.07918895035982132,
+          "action_grad_l2_norm": 0.06202695146203041,
+          "empirical_rho_av": 1.3511355943057187e-05,
+          "sigma_G": 1.3010268936372487,
+          "alpha": 0.00035121332621201873,
+          "env_step": 25000,
+          "wall_sec": 437.85325553594157,
+          "steps_per_sec": 57.09675486916153
+        },
+        {
+          "eval_return_mean": 6.695259482223216,
+          "eval_return_std": 3.2905784853224613,
+          "mc_q_grounding_mae": 67.50618756939723,
+          "twin_action_grad_cosine": 0.02837216667830944,
+          "action_grad_l2_norm": 0.4788513779640198,
+          "empirical_rho_av": 1.564659490560267e-05,
+          "sigma_G": 1.4901801738317386,
+          "alpha": 0.001693115453235805,
+          "env_step": 50000,
+          "wall_sec": 1004.3716823600698,
+          "steps_per_sec": 49.78236730301887
+        },
+        {
+          "eval_return_mean": 11.238845932290875,
+          "eval_return_std": 5.5416241082886515,
+          "mc_q_grounding_mae": 376.0439592446185,
+          "twin_action_grad_cosine": -0.022588510066270828,
+          "action_grad_l2_norm": 4.265043258666992,
+          "empirical_rho_av": 1.8246869081250187e-05,
+          "sigma_G": 1.8038172686865535,
+          "alpha": 0.010400258004665375,
+          "env_step": 75000,
+          "wall_sec": 1528.221436002059,
+          "steps_per_sec": 49.0766575007648
+        },
+        {
+          "eval_return_mean": 7.980667021332867,
+          "eval_return_std": 4.232510238631148,
+          "mc_q_grounding_mae": 4060.273213020709,
+          "twin_action_grad_cosine": -0.010961383581161499,
+          "action_grad_l2_norm": 38.62961196899414,
+          "empirical_rho_av": 2.47043315063947e-05,
+          "sigma_G": 1.8038172686865535,
+          "alpha": 0.11405614763498306,
+          "env_step": 100000,
+          "wall_sec": 2020.8020739839412,
+          "steps_per_sec": 49.48530154804001
+        }
+      ]
+    },
+    {
+      "task": "humanoid-walk",
+      "action_repeat": 2,
+      "gamma": 0.99,
+      "regime": "g0.990_ar2",
+      "seed": 101,
+      "arm": "Global-HLG-2C",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 67,
+        "action_dim": 21,
+        "max_steps": 500,
+        "action_limit": 1.0,
+        "control_hz": 20.0
+      },
+      "critic_param_count": 724170,
+      "final_eval_return": 174.96460563434022,
+      "auc_eval_return": 45.11338729059675,
+      "final_mc_q_grounding_mae": 8.503201593967862,
+      "final_twin_grad_cosine": 0.5170989632606506,
+      "final_rho_av": 0.00012582259251597274,
+      "steps_per_sec": 56.54748630386258,
+      "total_wall_sec": 1768.4252039541025,
+      "eval_curve": [
+        {
+          "eval_return_mean": 1.8382908345224294,
+          "eval_return_std": 0.7111016651814187,
+          "mc_q_grounding_mae": 0.8380975056342888,
+          "twin_action_grad_cosine": 0.20797495543956757,
+          "action_grad_l2_norm": 0.0017781856004148722,
+          "empirical_rho_av": 2.693309758374385e-07,
+          "sigma_G": 1.0,
+          "alpha": 9.999999747378752e-06,
+          "env_step": 25000,
+          "wall_sec": 381.17861859104596,
+          "steps_per_sec": 65.58605016306457
+        },
+        {
+          "eval_return_mean": 1.837474376760132,
+          "eval_return_std": 0.5796184547455214,
+          "mc_q_grounding_mae": 7.408219420985415,
+          "twin_action_grad_cosine": 0.7125491499900818,
+          "action_grad_l2_norm": 0.05354993790388107,
+          "empirical_rho_av": 0.00012358482672451146,
+          "sigma_G": 1.0,
+          "alpha": 0.0004940599901601672,
+          "env_step": 50000,
+          "wall_sec": 870.3514047591016,
+          "steps_per_sec": 57.448060319772964
+        },
+        {
+          "eval_return_mean": 1.8131783167642095,
+          "eval_return_std": 0.6687387877607186,
+          "mc_q_grounding_mae": 4.586449162937365,
+          "twin_action_grad_cosine": 0.5981364250183105,
+          "action_grad_l2_norm": 0.027803968638181686,
+          "empirical_rho_av": 8.603702425046621e-05,
+          "sigma_G": 1.0,
+          "alpha": 0.00031364752794615924,
+          "env_step": 75000,
+          "wall_sec": 1334.2679590210319,
+          "steps_per_sec": 56.21059809832231
+        },
+        {
+          "eval_return_mean": 174.96460563434022,
+          "eval_return_std": 28.15713303930749,
+          "mc_q_grounding_mae": 8.503201593967862,
+          "twin_action_grad_cosine": 0.5170989632606506,
+          "action_grad_l2_norm": 0.2071983963251114,
+          "empirical_rho_av": 0.00012582259251597274,
+          "sigma_G": 5.198663589382066,
+          "alpha": 0.0004243701696395874,
+          "env_step": 100000,
+          "wall_sec": 1762.787031094078,
+          "steps_per_sec": 56.72835018415966
+        }
+      ]
+    },
+    {
+      "task": "humanoid-walk",
+      "action_repeat": 2,
+      "gamma": 0.99,
+      "regime": "g0.990_ar2",
+      "seed": 101,
+      "arm": "Ours-BS-DAC-Symlog",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 67,
+        "action_dim": 21,
+        "max_steps": 500,
+        "action_limit": 1.0,
+        "control_hz": 20.0
+      },
+      "critic_param_count": 1075503,
+      "final_eval_return": 1.2512848638477185,
+      "auc_eval_return": 1.3373411186607809,
+      "final_mc_q_grounding_mae": 7.024182376600095,
+      "final_twin_grad_cosine": 0.016570158302783966,
+      "final_rho_av": 9.761743092734315e-05,
+      "steps_per_sec": 46.13093397530368,
+      "total_wall_sec": 2167.7428003849927,
+      "eval_curve": [
+        {
+          "eval_return_mean": 1.0816089361090484,
+          "eval_return_std": 0.5545881690581541,
+          "mc_q_grounding_mae": 0.3807059637977951,
+          "twin_action_grad_cosine": 0.08436448127031326,
+          "action_grad_l2_norm": 0.003457144368439913,
+          "empirical_rho_av": 6.644221074454402e-06,
+          "sigma_G": 1.0,
+          "alpha": 3.0395078283618204e-05,
+          "tail_probe": {
+            "tail_grad_weight_abs": 0.0005655524437315762,
+            "tail_grad_share": 0.0004037451872136444,
+            "tail_prob_mass": 2.113762093358673e-05
+          },
+          "sigma_v_over_a": 275.83093631520205,
+          "env_step": 25000,
+          "wall_sec": 488.9083730529528,
+          "steps_per_sec": 51.13432573038035
+        },
+        {
+          "eval_return_mean": 1.5921806071667128,
+          "eval_return_std": 0.8346139732536264,
+          "mc_q_grounding_mae": 1.0331323693373846,
+          "twin_action_grad_cosine": 0.016074033454060555,
+          "action_grad_l2_norm": 0.016319312155246735,
+          "empirical_rho_av": 0.00013541160433448282,
+          "sigma_G": 1.0,
+          "alpha": 0.00013444347132463008,
+          "tail_probe": {
+            "tail_grad_weight_abs": 0.0003283926926087588,
+            "tail_grad_share": 0.00031239024247042835,
+            "tail_prob_mass": 1.2453493582142983e-05
+          },
+          "sigma_v_over_a": 275.83093631520205,
+          "env_step": 50000,
+          "wall_sec": 1095.0859280938748,
+          "steps_per_sec": 45.65851748915343
+        },
+        {
+          "eval_return_mean": 1.4242900675196435,
+          "eval_return_std": 0.5626827455980858,
+          "mc_q_grounding_mae": 4.229721233213012,
+          "twin_action_grad_cosine": 0.030254121869802475,
+          "action_grad_l2_norm": 0.04711028188467026,
+          "empirical_rho_av": 2.8238533541284246e-05,
+          "sigma_G": 1.0,
+          "alpha": 0.0004482767835725099,
+          "tail_probe": {
+            "tail_grad_weight_abs": 0.10929024964570999,
+            "tail_grad_share": 0.025827042758464813,
+            "tail_prob_mass": 0.004188874736428261
+          },
+          "sigma_v_over_a": 275.83093631520205,
+          "env_step": 75000,
+          "wall_sec": 1647.6081138849258,
+          "steps_per_sec": 45.52053329183728
+        },
+        {
+          "eval_return_mean": 1.2512848638477185,
+          "eval_return_std": 0.6427941842525532,
+          "mc_q_grounding_mae": 7.024182376600095,
+          "twin_action_grad_cosine": 0.016570158302783966,
+          "action_grad_l2_norm": 0.10496166348457336,
+          "empirical_rho_av": 9.761743092734315e-05,
+          "sigma_G": 1.0,
+          "alpha": 0.0009553944109939039,
+          "tail_probe": {
+            "tail_grad_weight_abs": 0.7247644066810608,
+            "tail_grad_share": 0.10983150452375412,
+            "tail_prob_mass": 0.03588664531707764
+          },
+          "sigma_v_over_a": 275.83093631520205,
+          "env_step": 100000,
+          "wall_sec": 2162.4478086088784,
+          "steps_per_sec": 46.243890651090844
+        }
+      ]
+    },
+    {
+      "task": "humanoid-walk",
+      "action_repeat": 2,
+      "gamma": 0.99,
+      "regime": "g0.990_ar2",
+      "seed": 101,
+      "arm": "Ours-BS-DAC-UniformMicro",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 67,
+        "action_dim": 21,
+        "max_steps": 500,
+        "action_limit": 1.0,
+        "control_hz": 20.0
+      },
+      "critic_param_count": 1075503,
+      "final_eval_return": 1.4114419191626193,
+      "auc_eval_return": 1.3442268679897227,
+      "final_mc_q_grounding_mae": 6.46757546680268,
+      "final_twin_grad_cosine": -0.032540708780288696,
+      "final_rho_av": 4.491962836475805e-05,
+      "steps_per_sec": 47.49411855876741,
+      "total_wall_sec": 2105.5238634708803,
+      "eval_curve": [
+        {
+          "eval_return_mean": 1.2140099917578102,
+          "eval_return_std": 0.6811127166903831,
+          "mc_q_grounding_mae": 0.34565199671556424,
+          "twin_action_grad_cosine": -0.0421142578125,
+          "action_grad_l2_norm": 0.0008624255424365401,
+          "empirical_rho_av": 2.222138697106561e-07,
+          "sigma_G": 1.0,
+          "alpha": 9.999999747378752e-06,
+          "sigma_v_over_a": 66.6666644590871,
+          "env_step": 25000,
+          "wall_sec": 462.14531917404383,
+          "steps_per_sec": 54.095538703454885
+        },
+        {
+          "eval_return_mean": 1.4091644484990637,
+          "eval_return_std": 0.6571067370384176,
+          "mc_q_grounding_mae": 1.1101314488306293,
+          "twin_action_grad_cosine": 0.01612999476492405,
+          "action_grad_l2_norm": 0.009804482571780682,
+          "empirical_rho_av": 3.366146215239896e-05,
+          "sigma_G": 1.0,
+          "alpha": 9.999999747378752e-06,
+          "sigma_v_over_a": 66.6666644590871,
+          "env_step": 50000,
+          "wall_sec": 1049.7385733639821,
+          "steps_per_sec": 47.6309066549498
+        },
+        {
+          "eval_return_mean": 1.3422911125393973,
+          "eval_return_std": 0.6964106805009359,
+          "mc_q_grounding_mae": 3.678795575932137,
+          "twin_action_grad_cosine": 0.0554397776722908,
+          "action_grad_l2_norm": 0.028975334018468857,
+          "empirical_rho_av": 0.00011317281212128817,
+          "sigma_G": 1.0,
+          "alpha": 0.0002795300679281354,
+          "sigma_v_over_a": 66.6666644590871,
+          "env_step": 75000,
+          "wall_sec": 1602.8479395250324,
+          "steps_per_sec": 46.79171252029344
+        },
+        {
+          "eval_return_mean": 1.4114419191626193,
+          "eval_return_std": 0.6238793706677432,
+          "mc_q_grounding_mae": 6.46757546680268,
+          "twin_action_grad_cosine": -0.032540708780288696,
+          "action_grad_l2_norm": 0.08657142519950867,
+          "empirical_rho_av": 4.491962836475805e-05,
+          "sigma_G": 1.0,
+          "alpha": 0.0006945219356566668,
+          "sigma_v_over_a": 66.6666644590871,
+          "env_step": 100000,
+          "wall_sec": 2100.436478904914,
+          "steps_per_sec": 47.60915219494574
+        }
+      ]
+    },
+    {
+      "task": "humanoid-walk",
+      "action_repeat": 2,
+      "gamma": 0.99,
+      "regime": "g0.990_ar2",
+      "seed": 101,
+      "arm": "Veto1b-Scalar-DAU-Huber",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 67,
+        "action_dim": 21,
+        "max_steps": 500,
+        "action_limit": 1.0,
+        "control_hz": 20.0
+      },
+      "critic_param_count": 921603,
+      "final_eval_return": 1.1730577541896041,
+      "auc_eval_return": 1.030610900756165,
+      "final_mc_q_grounding_mae": 429.29153961724114,
+      "final_twin_grad_cosine": -0.025225887075066566,
+      "final_rho_av": 9.796263108179941e-06,
+      "steps_per_sec": 52.967238427931996,
+      "total_wall_sec": 1887.959481521044,
+      "eval_curve": [
+        {
+          "eval_return_mean": 1.1785526749164086,
+          "eval_return_std": 0.5260126114697664,
+          "mc_q_grounding_mae": 0.7618764410780443,
+          "twin_action_grad_cosine": -0.019068175926804543,
+          "action_grad_l2_norm": 0.009824218228459358,
+          "empirical_rho_av": 3.320041420497389e-05,
+          "sigma_G": 1.0,
+          "alpha": 6.355858931783587e-05,
+          "env_step": 25000,
+          "wall_sec": 414.3161498710979,
+          "steps_per_sec": 60.34039466667665
+        },
+        {
+          "eval_return_mean": 0.7710145394745815,
+          "eval_return_std": 0.46319258135399155,
+          "mc_q_grounding_mae": 13.945502438204665,
+          "twin_action_grad_cosine": -0.08262857049703598,
+          "action_grad_l2_norm": 0.3007271885871887,
+          "empirical_rho_av": 6.730146439232646e-05,
+          "sigma_G": 1.0,
+          "alpha": 0.0019567213021218777,
+          "env_step": 50000,
+          "wall_sec": 940.4438932309859,
+          "steps_per_sec": 53.16638276869465
+        },
+        {
+          "eval_return_mean": 0.9998186344440662,
+          "eval_return_std": 0.47172121072998574,
+          "mc_q_grounding_mae": 120.78423823137662,
+          "twin_action_grad_cosine": -0.03851237893104553,
+          "action_grad_l2_norm": 2.2029638290405273,
+          "empirical_rho_av": 2.0656304516741145e-05,
+          "sigma_G": 1.3006759443076048,
+          "alpha": 0.012408681213855743,
+          "env_step": 75000,
+          "wall_sec": 1430.8865139419213,
+          "steps_per_sec": 52.41505826579074
+        },
+        {
+          "eval_return_mean": 1.1730577541896041,
+          "eval_return_std": 0.6550063657107015,
+          "mc_q_grounding_mae": 429.29153961724114,
+          "twin_action_grad_cosine": -0.025225887075066566,
+          "action_grad_l2_norm": 7.303417205810547,
+          "empirical_rho_av": 9.796263108179941e-06,
+          "sigma_G": 1.3006759443076048,
+          "alpha": 0.04441148042678833,
+          "env_step": 100000,
+          "wall_sec": 1882.2828436340205,
+          "steps_per_sec": 53.12697841251927
+        }
+      ]
+    },
+    {
+      "task": "humanoid-walk",
+      "action_repeat": 2,
+      "gamma": 0.99,
+      "regime": "g0.990_ar2",
+      "seed": 101,
+      "arm": "Veto1b-Scalar-DAU-MSE",
+      "precision": {
+        "dtype": "torch.float32",
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": false
+      },
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "env_meta": {
+        "obs_dim": 67,
+        "action_dim": 21,
+        "max_steps": 500,
+        "action_limit": 1.0,
+        "control_hz": 20.0
+      },
+      "critic_param_count": 921603,
+      "final_eval_return": 1.0784510695150198,
+      "auc_eval_return": 1.1153262545920923,
+      "final_mc_q_grounding_mae": 851.479078924637,
+      "final_twin_grad_cosine": -0.07461623102426529,
+      "final_rho_av": 1.3562643709559836e-05,
+      "steps_per_sec": 52.97242351416784,
+      "total_wall_sec": 1887.7746828640811,
+      "eval_curve": [
+        {
+          "eval_return_mean": 1.393142253649375,
+          "eval_return_std": 0.7039351287713621,
+          "mc_q_grounding_mae": 1.1062638584964009,
+          "twin_action_grad_cosine": -0.04145454615354538,
+          "action_grad_l2_norm": 0.012529479339718819,
+          "empirical_rho_av": 4.255530533586185e-05,
+          "sigma_G": 1.0,
+          "alpha": 7.84308067522943e-05,
+          "env_step": 25000,
+          "wall_sec": 418.43535539601,
+          "steps_per_sec": 59.74638537974363
+        },
+        {
+          "eval_return_mean": 1.0162363178724865,
+          "eval_return_std": 0.5226169807108931,
+          "mc_q_grounding_mae": 17.691388186938347,
+          "twin_action_grad_cosine": 0.010222699493169785,
+          "action_grad_l2_norm": 0.37160468101501465,
+          "empirical_rho_av": 6.500103051338618e-05,
+          "sigma_G": 1.0,
+          "alpha": 0.002390611218288541,
+          "env_step": 50000,
+          "wall_sec": 940.2732378649525,
+          "steps_per_sec": 53.17603222817801
+        },
+        {
+          "eval_return_mean": 0.9734753773314884,
+          "eval_return_std": 0.5560192808232258,
+          "mc_q_grounding_mae": 172.18751146457973,
+          "twin_action_grad_cosine": -0.025787923485040665,
+          "action_grad_l2_norm": 3.2795536518096924,
+          "empirical_rho_av": 4.793958534479256e-05,
+          "sigma_G": 1.0,
+          "alpha": 0.02479815110564232,
+          "env_step": 75000,
+          "wall_sec": 1431.4828773760237,
+          "steps_per_sec": 52.39322187176879
+        },
+        {
+          "eval_return_mean": 1.0784510695150198,
+          "eval_return_std": 0.5430637143165097,
+          "mc_q_grounding_mae": 851.479078924637,
+          "twin_action_grad_cosine": -0.07461623102426529,
+          "action_grad_l2_norm": 15.158842086791992,
+          "empirical_rho_av": 1.3562643709559836e-05,
+          "sigma_G": 1.0,
+          "alpha": 0.12170293927192688,
+          "env_step": 100000,
+          "wall_sec": 1882.0910989530385,
+          "steps_per_sec": 53.13239091116661
+        }
+      ]
+    }
+  ]
+}
