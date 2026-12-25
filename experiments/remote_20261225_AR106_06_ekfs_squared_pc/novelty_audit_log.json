@@ -1,0 +1,435 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR106-06",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_auditor_a_arxiv_s2_openreview_squared_pc_fisher",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"squared probabilistic circuits\" (\"natural gradient\" OR \"Fisher information\" OR \"Kronecker\" OR \"K-FAC\" OR \"second-order\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"sum of squares circuits\" OR \"sum-of-squares probabilistic circuits\" (\"natural gradient\" OR \"Fisher\" OR \"SOAP\" OR \"preconditioner\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"non-monotone probabilistic circuits\" (\"optimization\" OR \"natural gradient\" OR \"Fisher\" OR \"Hessian\" OR \"preconditioning\")"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"adjoint Gram\" OR \"backward Gram\" OR \"Kronecker-factored Fisher\" \"probabilistic circuits\" OR \"tensor network\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"How to Square Tensor Networks and Circuits Without Squaring Them\" OR \"2512.17090\" \"Landing\" OR \"Fisher\" OR \"natural gradient\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Initialization and training of matrix product state probabilistic models\" OR \"2505.06419\" \"tree tensor network\" OR \"probabilistic circuit\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Born machine\" (\"natural gradient\" OR \"Fubini-Study\" OR \"Kronecker\") \"tree tensor network\" OR \"circuit\""
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"probabilistic circuit\" (\"K-FAC\" OR \"EKFAC\" OR \"SOAP\" OR \"Shampoo\" OR \"Muon\") 2022..2026"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"squared neural families\" OR \"squared families\" \"Tsuchida\" (\"Fisher\" OR \"natural gradient\" OR \"circuit\")"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"probabilistic circuits\" (\"curvature\" OR \"Hessian\" OR \"sharpness\" OR \"natural gradient\") openreview ICML ICLR NeurIPS 2024..2026"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"positive unital circuits\" OR \"quantum information theoretic\" \"probabilistic circuits\" \"natural gradient\" OR \"Fisher\""
+            }
+          ]
+        },
+        {
+          "name": "independent_auditor_b_github_math_veto1_squared_pc",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "site:github.com \"APRIL-tools\" \"cirkit\" OR \"squared-npcs\" OR \"sos-npcs\" OR \"squared-unitary-pcs\" optimizer"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"cirkit\" \"squared\" \"Adam\" OR \"Landing\" OR \"natural gradient\" OR \"KFAC\" OR \"SOAP\" github"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"pyjuice\" \"squared\" OR \"negative weights\" OR \"subtractive\" OR \"natural gradient\" github"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"2604.09263\" OR \"2609.00870\" \"tree tensor network\" \"natural Riemannian gradient\" density estimation OR generative"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"2608.12869\" OR \"2508.05537\" \"probabilistic circuits\" \"curvature\" \"Hessian\" squared OR non-monotone"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"2505.19982\" \"Anemone\" \"Rethinking Probabilistic Circuit Parameter Learning\" squared OR subtractive"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"2412.07883\" \"On Faster Marginalization with Squared Circuits via Orthonormalization\" optimizer OR Fisher"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"SOAP\" \"Vyas\" OR \"EKFAC\" \"George\" \"probabilistic circuit\" OR \"tensor network\" OR \"Born machine\" 2024..2026"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"UCLA-StarAI\" \"Density-Estimation-Datasets\" \"squared\" \"probabilistic circuits\" NLTCS Plants DNA test log-likelihood"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"Fubini-Study\" OR \"Quantum Natural Gradient\" \"tree tensor network\" \"structured decomposable\" \"partition function\""
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2310.00724",
+          "canonical_id": "arXiv:2310.00724",
+          "title": "Subtractive Mixture Models via Squaring: Representation and Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2023-10-01",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Foundational Squared NPC paper (Loconte et al., ICLR 2024 Oral; APRIL-tools/squared-npcs) introducing squared structured-decomposable PCs with exact partition function Z. Trains strictly via generic first-order Adam/SGD without Fisher Information derivation, adjoint-Gram factorization, or second-order natural gradient.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2310.00724"
+        },
+        {
+          "arxiv_id": "2408.11778",
+          "canonical_id": "arXiv:2408.11778",
+          "title": "Sum of Squares Circuits",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-08-21",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Introduces multi-component Sum-of-Squares PCs p(x)=(1/Z) sum_m c_m(x)^2 (Loconte et al., AAAI 2025; APRIL-tools/sos-npcs). Trains solely with first-order Adam; does not derive exact complete-data Kronecker-Fisher or prove Loewner dominance I_joint >= I_X.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2408.11778"
+        },
+        {
+          "arxiv_id": "2512.17090",
+          "canonical_id": "arXiv:2512.17090",
+          "title": "How to Square Tensor Networks and Circuits Without Squaring Them",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2025-12-18",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "ICLR 2026 paper (Loconte et al.; APRIL-tools/squared-unitary-pcs) constraining layers to isometric/unitary matrices trained with first-order Stiefel LandingAdam (2102.07432) for faster marginalization. Enforces only local column-orthogonality (B_l=I) while leaving top-down adjoint Grams severely ill-conditioned (verified k(A_3)=7.5e5, k(B_1)=8.8e15). Included directly as Veto-1e baseline.",
+          "g36_verified": true,
+          "url": "https://openreview.net/pdf?id=gHPRSPxIsk"
+        },
+        {
+          "arxiv_id": "2505.06419",
+          "canonical_id": "arXiv:2505.06419",
+          "title": "Initialization and training of matrix product state probabilistic models",
+          "venue": "arXiv (math.NA)",
+          "primary_category": "math.NA",
+          "published": "2025-05-09",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Tang et al. (2025) studies 1D chain MPS Born machines via sequential DMRG sweeps and mixed-canonical natural gradient. Strictly restricted to 1D linear MPS chains with sequential site sweeps; does not handle general structured-decomposable PCs/HCLTs/TTNs/Tucker/DAGs, simultaneous single-pass adjoint Grams A_l=(1/2) dZ/dG_l, SoS-PC complete-data Loewner Fisher bounds, or Fisher-whitened adaptive optimizers.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.06419"
+        },
+        {
+          "arxiv_id": "2608.12869",
+          "canonical_id": "arXiv:2608.12869",
+          "title": "A Compositional Theory of Curvature in Probabilistic Circuits",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-08-13",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Suresh et al. (2026) derives compositional scalar Hessian-trace regularization for monotone PC generalization (flatness regularizer). Does not address squared/non-monotone PCs, Kronecker-factored Fisher Information preconditioning, or natural gradient optimization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.12869"
+        },
+        {
+          "arxiv_id": "2508.05537",
+          "canonical_id": "arXiv:2508.05537",
+          "title": "Tractable Sharpness-Aware Learning of Probabilistic Circuits",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-08-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Suresh et al. (2025) regularizes global Hessian trace to mitigate overfitting in monotone PCs; no squared PCs, no Kronecker-Fisher matrix inversion or natural gradient updates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2508.05537"
+        },
+        {
+          "arxiv_id": "2408.00876",
+          "canonical_id": "arXiv:2408.00876",
+          "title": "On the Relationship Between Monotone and Squared Probabilistic Circuits",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-08-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Theoretical expressiveness separation between monotone and squared PCs (Loconte et al., NeurIPS 2024); studies circuit complexity, not optimization or Fisher geometry.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2408.00876"
+        },
+        {
+          "arxiv_id": "2505.19982",
+          "canonical_id": "arXiv:2505.19982",
+          "title": "Rethinking Probabilistic Circuit Parameter Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-05-26",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Anemone (Liu et al., ICML 2025) improves mini-batch EM / Adam parameter learning strictly for monotone non-negative PCs; EM formulas require positive weights and cannot train squared/subtractive PCs.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.19982"
+        },
+        {
+          "arxiv_id": "2604.09263",
+          "canonical_id": "arXiv:2604.09263",
+          "title": "Natural Riemannian gradient for learning functional tensor networks",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2026-04-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Applies Riemannian natural gradient on low-rank TTN manifolds for deterministic supervised regression/classification (least-squares / logistic loss); does not study squared probabilistic density estimation, exact partition-function adjoint Grams, or probabilistic Fisher metrics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2604.09263"
+        },
+        {
+          "arxiv_id": "2609.00870",
+          "canonical_id": "arXiv:2609.00870",
+          "title": "Stochastic Optimization of Tree Tensor Networks",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2026-09-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Stochastic Riemannian optimizers on TTN parameter/quotient manifolds for supervised tensor learning; does not derive exact zero-MC probabilistic Fisher Information or handle squared/SoS PCs.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.00870"
+        },
+        {
+          "arxiv_id": "2503.21128",
+          "canonical_id": "arXiv:2503.21128",
+          "title": "Squared families: Searching beyond regular probability models",
+          "venue": "arXiv (stat.ML)",
+          "primary_category": "stat.ML",
+          "published": "2025-03-27",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Tsuchida et al. (2025) analyzes singular geometry and Fisher information of shallow single-layer squared linear families; does not treat deep hierarchical structured-decomposable circuits, reverse-mode adjoint Grams, or scalable Kronecker natural gradient optimizers.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.21128"
+        },
+        {
+          "arxiv_id": "2305.13552",
+          "canonical_id": "arXiv:2305.13552",
+          "title": "Squared Neural Families: A New Class of Tractable Density Models",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2023-05-22",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SNEFY (Tsuchida et al., NeurIPS 2023) introduces shallow squared neural families trained with Adam/SGD; no deep PC adjoint-Gram Kronecker-Fisher identity.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2305.13552"
+        },
+        {
+          "arxiv_id": "2506.01824",
+          "canonical_id": "arXiv:2506.01824",
+          "title": "A Quantum Information Theoretic Approach to Tractable Probabilistic Models",
+          "venue": "arXiv (quant-ph)",
+          "primary_category": "quant-ph",
+          "published": "2025-06-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Zuidberg Dos Martires (2025) connects PCs and Positive Unital Circuits via quantum information theory; focuses on representation/inference rather than exact Kronecker-Fisher natural gradient optimization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2506.01824"
+        },
+        {
+          "arxiv_id": "1503.05671",
+          "canonical_id": "arXiv:1503.05671",
+          "title": "Optimizing Neural Networks with Kronecker-factored Approximate Curvature",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2015-03-19",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Foundational K-FAC (Martens & Grosse, ICML 2015) approximates neural-net Fisher via minibatch empirical covariances assuming layer activation/pre-activation-gradient independence. In squared PCs, Theorem 1 proves this Kronecker factorization holds EXACTLY with zero independence error and zero MC sampling via Z-adjoint Grams. Empirical K-FAC included as Veto-1c.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1503.05671"
+        },
+        {
+          "arxiv_id": "1806.03884",
+          "canonical_id": "arXiv:1806.03884",
+          "title": "Fast Approximate Natural Gradient Descent in a Kronecker-factored Eigenbasis",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2018-06-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "EKFAC (George et al., NeurIPS 2018) rescales empirical K-FAC eigenbases using minibatch squared gradients. Exact-EKFS replaces noisy empirical covariances and diagonal rescaling with exact deterministic Kronecker eigenvalues of (4/Z)(B_l kron A_l).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1806.03884"
+        },
+        {
+          "arxiv_id": "2409.11321",
+          "canonical_id": "arXiv:2409.11321",
+          "title": "SOAP: Improving and Stabilizing Shampoo using Adam",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-09-17",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SOAP (Vyas et al., ICLR 2025) runs Adam in empirical Shampoo preconditioner eigenbases. Directly inspires our Transported AGF-Adam (which replaces noisy minibatch gradient covariances with exact zero-MC adjoint-Gram Fisher eigenbases + explicit orthogonal transport) and is included as Sphere-EmpSOAP (Veto-1c).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2409.11321"
+        },
+        {
+          "arxiv_id": "1909.02108",
+          "canonical_id": "arXiv:1909.02108",
+          "title": "Quantum Natural Gradient",
+          "venue": "arXiv (quant-ph)",
+          "primary_category": "quant-ph",
+          "published": "2019-09-04",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Stokes et al. (Quantum 2020) derives block-diagonal Fubini-Study natural gradient for parameterized quantum gate circuits; credited for our Complex PC Corollary (I_QFI >= I_classical), whereas our Theorem 1 solves exact classical Fisher for general non-unitary real structured-decomposable squared & SoS PCs via one reverse-mode pass of Z.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1909.02108"
+        },
+        {
+          "arxiv_id": "2004.06231",
+          "canonical_id": "arXiv:2004.06231",
+          "title": "Einsum Networks: Fast and Scalable Learning of Tractable Probabilistic Circuits",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2020-04-13",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Peharz et al. (ICML 2020) vectorized GPU monotone PC EM; baseline family for Veto-1g.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2004.06231"
+        },
+        {
+          "arxiv_id": "2102.07432",
+          "canonical_id": "arXiv:2102.07432",
+          "title": "Fast and accurate optimization on the orthogonal manifold without retraction",
+          "venue": "arXiv (stat.ML)",
+          "primary_category": "stat.ML",
+          "published": "2021-02-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Ablin & Peyre (ICML 2022) Landing algorithm used by Loconte26 (2512.17090) for unitary squared PCs; included in Veto-1e.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2102.07432"
+        },
+        {
+          "arxiv_id": "2007.03638",
+          "canonical_id": "arXiv:2007.03638",
+          "title": "Riemannian optimization of isometric tensor networks",
+          "venue": "arXiv (quant-ph)",
+          "primary_category": "quant-ph",
+          "published": "2020-07-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Hauru et al. (2020) Riemannian L-BFGS/CG for physics ground-state energy minimization of isometric tensor networks; does not study generative maximum-likelihood density estimation or exact Kronecker-Fisher metrics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2007.03638"
+        },
+        {
+          "arxiv_id": "1709.01662",
+          "canonical_id": "arXiv:1709.01662",
+          "title": "Unsupervised Generative Modeling Using Matrix Product States",
+          "venue": "arXiv (cond-mat.stat-mech)",
+          "primary_category": "cond-mat.stat-mech",
+          "published": "2017-09-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Han et al. (PRX 2018) Born-machine MPS generative modeling via 1D DMRG two-site sweeps; no general structured-decomposable PCs or simultaneous adjoint-Gram Kronecker-Fisher NGD.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1709.01662"
+        },
+        {
+          "arxiv_id": "1412.1193",
+          "canonical_id": "arXiv:1412.1193",
+          "title": "New insights and perspectives on the natural gradient method",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2014-12-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Martens (JMLR 2020) foundational natural gradient damping & KL trust-region analysis credited in Theorem 2.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1412.1193"
+        },
+        {
+          "arxiv_id": "2412.07883",
+          "canonical_id": "arXiv:2412.07883",
+          "title": "On Faster Marginalization with Squared Circuits via Orthonormalization",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-12-10",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Earlier orthonormalization companion to Loconte et al. (ICLR 2026, 2512.17090) proposing isometric/unitary squared circuits for faster marginalization via Stiefel constraints; does not derive exact adjoint-Gram Kronecker-Fisher natural gradient or address top-down adjoint Gram ill-conditioning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2412.07883"
+        },
+        {
+          "arxiv_id": "2509.22938",
+          "canonical_id": "arXiv:2509.22938",
+          "title": "Understanding SOAP from the Perspective of Gradient Whitening",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-09-26",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Theoretical gradient-whitening analysis of Adam, Shampoo, and SOAP (2025) using empirical gradient covariances; motivates our Fisher-whitened clipping and orthogonal basis transport in Transported AGF-Adam while differing fundamentally by using exact zero-MC adjoint-Gram Fisher eigenbases.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.22938"
+        },
+        {
+          "arxiv_id": "1907.03741",
+          "canonical_id": "arXiv:1907.03741",
+          "title": "Expressive power of tensor-network factorizations for probabilistic modeling, with applications from hidden Markov models to quantum machine learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2019-07-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Glasser et al. (NeurIPS 2019) theoretical expressiveness of squared/Born tensor networks vs non-negative tensor factorizations; no natural gradient optimizer.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1907.03741"
+        }
+      ],
+      "summary": "Dual independent zero-shared-context novelty and red-team audit (21 structured Q1-Q5 queries from two independent research(flash) auditors — Channel-A Literature Collision verdict GREEN with 0/211 master_idea_ledger overlap; Channel-B Math/Code/Veto-1 Red-Team delivering 6 P0/P1 structural, algebraic, and FP32/GPU scaling patches all integrated verbatim + 14 batch_novelty_fetch queries yielding 31 unique ICML 2026/ICLR 2026/arXiv hits + ICML 2026 search-peers top-10 mean_sim=0.218 with 0/10 position anchors + primary source verification of Loconte24/25/26, Tang25, Suresh25/26, Liu25, Tsuchida25, and APRIL-tools repos). ZERO RED and ZERO ORANGE collisions; ZERO arXiv:2612.* citations; 25/25 G36 verified arXiv IDs. Verdict YELLOW due to direct technical lineage from Squared/SoS/Unitary PCs (2310.00724, 2408.11778, 2412.07883, 2512.17090), 1D MPS DMRG NGD (2505.06419), and neural Kronecker preconditioners (K-FAC 1503.05671, EKFAC 1806.03884, SOAP 2409.11321, 2509.22938). Pre-submission 0-GPU CPU verification on g2 confirmed exact Fisher identity to <= 1.10e-14 (M=1) and <= 5.55e-15 (SoS M=4, Loewner dominance min_eig >= -7.47e-17) and non-confounded sphere-retracted test NLL wins of -4.00 nats (>18 sigma) on UCI Plants (D=64) and -1.42 to -1.99 nats on UCI DNA (D=128)."
+    }
+  ]
+}
