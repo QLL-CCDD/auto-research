@@ -1,0 +1,67 @@
+{
+  "id": "AR106-03",
+  "title": "VCL-LTL: Value-Coupled Lookahead Potential Shaping for Zero-Shot Multi-Stage Linear Temporal Logic Manipulation RL",
+  "lane": "AR106",
+  "track": "cross_frontier",
+  "date": "2026-12-25",
+  "branch": "remote-exp/AR106-03",
+  "brief": {
+    "covered": false,
+    "claim_type": "method",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.216,
+    "crowding": 2,
+    "loss": "Given a universal reach-avoid sequence-conditioned actor-critic pi(a|s,beta) and V_psi(s,beta) (StructLTL/DeepLTL backbone) augmented with a single auxiliary linear unshaped critic head V_sparse(s,beta) in [0,1] (trained strictly on unshaped sparse automaton returns r^phi in {-1,0,+1}, <0.1% params, zero extra encoders), VCL-LTL defines a zero-cliff, non-myopic compositional PBRS potential over N-stage sequence beta = ((beta_i^+, beta_i^-))_{i=0}^{|beta|-1} with k = N - |beta| completed stages and strictly non-negative progress rho_tilde(s) = 1 + min(rho(s), 0) in [0,1]: Phi_VCL(s,beta) = (1/N)*[ r_rch*(k*V_gate(s,beta) + rho_tilde_{beta_0^+}(s)*V_gate(s,beta_{1:})) - r_avd*V_gate(s,beta)*rho_tilde_{beta_0^-}(s) ], where V_gate(s,beta) = omega_0 + (1-omega_0)*clip(sg(V_bar_sparse(s,beta)), 0, 1) (omega_0=0.25, V_gate(s,empty)=1), terminal override Phi_VCL(s_T,beta_T)=0 on all true terminations (exact Ng-1999 invariance), per-rollout frozen target V_bar_sparse for PPO and on-the-fly Polyak-EMA recomputation from raw unshaped transitions for SAC (zero stale-buffer bias), plus zero-extra-env-step suffix hindsight relabeling for V_sparse.",
+    "prior": "PlatoLTL (Cloete et al., arXiv:2601.22891v3, ICLR 2027) introduces P2BRS over StructLTL with verified verbatim potential Phi_beta(s,beta) = r_rch*rho_{beta_0^+}(s) - r_avd*rho_{beta_0^-}(s) (r_rch=0.4, r_avd=0.1, Table 2; terminal override Phi=0; sparse r^phi=+1 iff n=1) and intra-clause manual persistence gating (App. N.3.2), requiring 5e8 steps on FrankaCubesEnv; DeepLTL (Jackermeier & Abate, ICLR 2025 Oral, arXiv:2410.04631; github mathiasj33/deep-ltl) introduces universal LDBA reach-avoid sequence conditioning with sparse rewards and uses V(s,beta) only at test time for path ranking; Ground-Compose-Reinforce (GCR; Li et al., NeurIPS 2025, arXiv:2507.10741v2) trains single-task offline per-proposition value functions on 350 labeled Meta-World trajectories and bootstraps transitions with coarse state-blind RM-state values V(u'); VDPPO (Sharpless et al., RSS 2026, arXiv:2602.19532v2) decomposes TL value functions into a 2^N-1 per-formula Decomposed Value Graph (DVG) evaluated on OGBench scene (39D manipulator) without zero-shot generalization; Icarte et al. (JAIR 2022, arXiv:2010.03950) and Bagatella et al. (arXiv:2408.09495v2) define purely discrete automaton-state PBRS (zero physical-state gradient, verified in PlatoLTL App. N.3.1); Semantically Labelled Automata (arXiv:2602.06746, IJCAI 2026), GenZ-LTL (arXiv:2508.01561), Live LTL Progress Tracking (arXiv:2604.17106), SOLAR (ICML 2026), and Differentiable-Sim LTL (ICLR 2026).",
+    "gap": "First-hand inspection of PlatoLTL (2601.22891v3 §6.1.1/§6.2/§G.1/Table 2) and GCR (2507.10741v2 §6/Fig. 3) exposes two coupled structural failures of myopic and state-blind automaton PBRS in sequential robotic manipulation: (1) Stage-Transition Cliff: because PlatoLTL's Phi_beta depends solely on the head clause beta_0^+ (rho in (-1,0) approaching 0^- at pop), advancing from stage k to k+1 injects an immediate negative shaping shock Delta_Phi_cross = r_rch*(gamma*rho_{beta_1^+}(s') - 0) in [-r_rch, 0] (up to -0.40, i.e., -40% of the entire +1 terminal reward at every stage transition); (2) Physical Dead-End Windfall Paradox: fixing the cliff with a 1-line constant stage offset (Veto-0a), discrete automaton-state RM-VI (Icarte 2022 / GCR's state-blind V(u'), Veto-0d), or raw geometric next-stage robustness (Veto-0b) still rewards completing stage k in physical configurations s' that kinematically block suffix beta_{1:} (V*(s',beta_{1:})=0, e.g., knocking a cube onto a drawer rim or corner-trapping before re-grasp), whereas VDPPO's exact coupling requires 2^N-1 per-formula critics and cannot generalize zero-shot.",
+    "baseline": "Baseline_PlatoLTL (verbatim P2BRS r_rch=0.4, r_avd=0.1, Phi(s_T)=0, plus Oracle Persistence upper-bound reference on conjunctions); Veto-0a 1-Line Monotonic Stage-Offset + PlatoLTL (tests cliff removal without critic coupling); Veto-0b 1-Line Geometric Next-Stage Robustness Lookahead (tests raw rho_{beta_1^+} vs learned suffix feasibility V_sparse(s,beta_{1:})); Veto-0c 1-Line Additive Unshaped Critic + Stage-Offset PBRS (tests multiplicative suffix gating vs additive alpha*V_sparse + stage-offset using identical V_sparse head); Veto-0d State-Blind Automaton-VI PBRS + PlatoLTL (Icarte 2022 / GCR-style discrete V(q) + rho_{beta_0^+}); Veto-0e DeepLTL/StructLTL (sparse, zero shaping); Veto-0f PPO-GRU / SAC-GRU (no automaton); plus Single-Formula VDPPO (2602.19532v2) reference ceiling on fixed held-out OGBench scene specifications.",
+    "falsifier": "Falsified and HARD-STOPPED if (1) Stage-0a Microscope Probe fails to reproduce PlatoLTL's negative stage-transition shock (median Delta_Phi_cross > -0.15*r_rch) OR kinematic dead-end entry rate under Veto-0a/Veto-0b/Veto-0d is < 15% OR headroom above strongest of {PlatoLTL, Veto-0a..0f} is < 10 pp on OGBench scene/cube-double zero-shot LTL; OR (2) Stage-0b VCL-LTL fails to beat ALL of {PlatoLTL, Veto-0a Stage-Offset, Veto-0b Geom-Lookahead, Veto-0c Additive-Critic, Veto-0d Automaton-VI+Plato, Veto-0e DeepLTL-Sparse, Veto-0f GRU} by >= +6.0 pp zero-shot SR on paired probe seeds, OR fails to cut dead-end entry rate by >= 50% vs Veto-0a while preserving non-negative feasible crossing continuity (Delta_Phi_cross >= -0.02*r_rch).",
+    "transfer_scope": "Cross-suite pure robotic manipulation (OGBench manipulation scene/cube-double/cube-triple & MetaWorld compositional multi-stage manipulation, strictly ZERO navigation/mazes/gridworlds), cross-algorithm (on-policy PPO with per-rollout frozen V_bar_sparse & off-policy SAC with on-the-fly EMA recomputation), zero-shot generalization from length 1..N_train training sequences to unseen held-out multi-stage LTL specifications (including unseen orderings and safety-avoid compositions)."
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR106_03_vcl_ltl",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "Universal Sequence-Conditioned Actor-Critic + 1-Linear Unshaped Sparse Critic Head (PPO, StructLTL/DeepLTL backbone)",
+      "Universal Sequence-Conditioned Twin-Q Actor-Critic + On-the-Fly EMA PBRS (SAC)",
+      "VDPPO Decomposed Value Graph (Single-Formula Reference Ceiling on fixed specs)",
+      "PPO-GRU / SAC-GRU Recurrent Baseline (No Automaton)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "OGBench Manipulation (scene 39D manipulator with cube/drawer/window/buttons as in VDPPO, plus cube-double and cube-triple multi-object rearrangement under zero-shot multi-stage LTL specifications; zero navigation/mazes)",
+      "MetaWorld Compositional Multi-Stage Manipulation (drawer-open/close, pick-place, peg-insert-side, assembly, and multi-object DrawerWorld compositional LTL specs; zero navigation/mazes)"
+    ],
+    "public_benchmark_count": 2,
+    "axis": "Primary: Zero-Shot Held-Out Multi-Stage LTL Manipulation Success Rate & Sample-Efficiency AUC (PPO & SAC); Orthogonal Axis 2: Formula Depth & Stage-Coupling Dead-End Suppression Rate (N=2..4) and Zero-Shot O(1) Scaling vs Single-Formula 2^N VDPPO",
+    "unit": "percentage_points_zero_shot_SR_and_dead_end_reduction",
+    "target": 18.0,
+    "minimum": 6.0,
+    "cost_cap": 12.0,
+    "guard": "Strict torch.float32 (allow_tf32=False), identical physical GPU and identical StructLTL/DeepLTL encoder + PPO/SAC hyperparameters across all arms (zero extra encoder capacity for VCL-LTL; Veto-0c shares the exact same 1-linear V_sparse head), exact PlatoLTL Table 2 scaling r_rch=0.4/r_avd=0.1 and terminal Phi(s_T)=0 override, strictly non-negative rho_tilde = 1 + min(rho, 0) in [0,1] (no sign inversion), matched 1/N avoid scaling, SAC computes PBRS strictly on-the-fly from raw unshaped replay transitions (zero stale-shaping bias), assert_zero_t0_leakage(atol=1e-6), assert_arm_parity(action_dim/obs_dim/max_steps/action_limit/control_hz), zero navigation/gridworld envs.",
+    "stop": "Stage-0a HARD-STOP if PlatoLTL crossing shock is negligible (median Delta_Phi_cross > -0.15*r_rch) OR Veto-0a/0b/0d dead-end trap rate < 15% OR zero-shot SR headroom above strongest Veto-0 baseline < 10 pp; Stage-0b HARD-STOP if VCL-LTL net zero-shot SR gain over strongest of {PlatoLTL, Veto-0a..0f} is < +6.0 pp on paired probe seeds OR dead-end entry rate reduction vs Veto-0a is < 50% OR suboptimal-pose lock-in rate exceeds Veto-0a by > 5 pp.",
+    "split": "probe_seeds=[101, 102, 103] strictly disjoint from holdout_seeds=[201, 202, 203, 204, 205]; train LTL formulas strictly disjoint from held-out zero-shot evaluation LTL formulas (G5 compliant)"
+  },
+  "stage_contract": {
+    "stage0a_microscope": {
+      "part0_exact_gt": "2-min Coupled 6D Continuous Manipulation-Kinematics Diagnostic MDP (2-stage & 3-stage Drawer-Block / Corner-Trap MDP where Stage 1 has a shorter-distance kinematic dead-end basin B_dead with V*(s,beta_1)=0 and identical/closer geometric Stage-2 distance rho_{beta_1^+}, vs a slightly longer feasible basin B_ok with V*(s,beta_1)>0.8). Verifies Theorem 1 (PlatoLTL -r_rch transition shock), Theorem 2 (Veto-0a/0b/0d dead-end windfall >= 1.0x and Veto-0c alpha-vs-guidance failure), and Theorem 3 (VCL-LTL C0 non-negative feasible crossing + 4x dead-end suppression + matched cold-start reach/avoid balance).",
+      "part1_public_probe": "OGBench Manipulation scene (39D manipulator, exact physical env of VDPPO) + cube-double under multi-stage zero-shot LTL curriculum (train depths 1..2, held-out unseen depth 2..3 specs with drawer/cube/blocking coupling, 500k PPO steps, 3 probe_seeds=[101,102,103], ~1.8 GPUh FP32). Arms: Baseline_PlatoLTL, Veto0a_StageOffset, Veto0b_GeomLookahead, Veto0c_AdditiveCritic, Veto0d_AutomatonVI_Plato, Veto0e_DeepLTL_Sparse, Veto0f_PPO_GRU."
+    },
+    "stage0b_prototype": {
+      "arms": [
+        "Ours_VCL_LTL (multiplicative suffix-gated progress + matched avoid + suffix hindsight relabeling, omega_0=0.25)",
+        "Abl1_NoSuffixHindsight (VCL-LTL without suffix hindsight relabeling)",
+        "Abl2_FixedOmegaZero (omega_0=0.0 cold-start ablation verifying cold-start deadzone)",
+        "Abl3_UnmatchedAvoid (unscaled -r_avd*rho_tilde_minus verifying Auditor A scale-imbalance bug)",
+        "Abl4_ShapedCriticLeak (feeding shaped V_psi instead of unshaped V_sparse verifying circular-shift degradation)"
+      ],
+      "seeds": [101, 102, 103],
+      "est_gpuh": 2.2,
+      "pass_criteria": "Zero-shot held-out SR >= +6.0 pp and higher learning-curve AUC over strongest Stage-0a arm (incl. Veto-0a..0f) AND >= 50% reduction in Stage-1->2 kinematic dead-end entry rate vs Veto-0a AND non-negative feasible stage-crossing continuity (median Delta_Phi_cross >= -0.02*r_rch) AND no suboptimal-pose lock-in degradation."
+    },
+    "tier1_confirm_plan": {
+      "suite1": "OGBench Manipulation (scene, cube-double, cube-triple) zero-shot unseen LTL formulas (depths N=2,3,4 + safety avoid) across PPO & SAC, 5 holdout seeds [201..205], plus single-formula VDPPO reference ceiling on fixed specs.",
+      "suite2": "MetaWorld Compositional Multi-Stage Manipulation (drawer-open/close, pick-place, peg-insert-side, assembly, multi-object DrawerWorld) across PPO & SAC vs PlatoLTL (+ Oracle Persistence reference), Veto-0a..0f, and GCR-style offline-PVF ablation, 5 holdout seeds [201..205]."
+    }
+  }
+}
