@@ -1,0 +1,59 @@
+{
+  "experiment_id": "AR108-03",
+  "stage": "probe",
+  "verdict": "STOP",
+  "kl_reduction_mode": "n/a_no_rl_kl",
+  "deterministic_seed_invariance_verified": true,
+  "strict_fp32_verified": true,
+  "single_physical_gpu": "NVIDIA GeForce RTX 4090",
+  "headlines": [
+    {
+      "name": "CartPole-Swingup GN Return (Best Krylov vs Veto1e SIGReg)",
+      "benchmark": "DMControl CartPole-Swingup (64x64 pixels, zero navigation)",
+      "baseline_sr": 20.4212,
+      "method_sr": 2.3004,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261225_AR108_03_krylov_bwm/results/stage0_merged_summary.json",
+      "json_keys": {
+        "baseline": "cartpole_swingup.arms.Veto1e_BWM_MultiStepFwd_SIGReg.gn_return_pct",
+        "method": "cartpole_swingup.arms.KrylovBWM_SIGReg_WithGainMod.gn_return_pct"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      }
+    },
+    {
+      "name": "Push-T Far/Untouched-Block @50/@75 2-Seed GN SR@35px (KrylovBWM_SIGReg vs B1_BWM_1step)",
+      "benchmark": "Push-T 2D Visual Manipulation (far/untouched-block @50/@75, zero navigation)",
+      "baseline_sr": 0.0,
+      "method_sr": 10.0,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261225_AR108_03_krylov_bwm/results/stage0_merged_summary.json",
+      "json_keys": {
+        "baseline": "pusht_2seed.arms.B1_BWM_1step.gn_sr_pos35_pct",
+        "method": "pusht_2seed.arms.KrylovBWM_SIGReg.gn_sr_pos35_pct"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      }
+    },
+    {
+      "name": "Push-T Far/Untouched-Block @50/@75 2-Seed GN SR@35px (KrylovBWM_SIGReg vs Veto1b+ SIGReg+EP-IDM)",
+      "benchmark": "Push-T 2D Visual Manipulation (far/untouched-block @50/@75, zero navigation)",
+      "baseline_sr": 5.0,
+      "method_sr": 10.0,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261225_AR108_03_krylov_bwm/results/stage0_merged_summary.json",
+      "json_keys": {
+        "baseline": "pusht_2seed.arms.Veto1b_Plus_BWM_SIGReg_EPIDM.gn_sr_pos35_pct",
+        "method": "pusht_2seed.arms.KrylovBWM_SIGReg.gn_sr_pos35_pct"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "AR108-03",
+  "title": "Krylov Bilinear World Models: Multi-Horizon Controllability Recovery for Underactuated Visual Control",
+  "stage": "stage0a_0b_probe",
+  "verdict": "STOP",
+  "stop_reason": "Pre-registered Stage-0b hard-kill triggered across both suites in strict FP32 single-GPU evaluation: (1) On DMControl CartPole-Swingup, 7/7 KrylovBWM variants (with/without SIGReg, with/without pointwise g(z), K in {4, 8}, coherent action basis p in {2, 3, 4}, lambda_inv_k in {0.1, 1.0}) collapsed to 0.4%-2.3% GN return (0.0% upright reach, 0.0% SR; identical failure under CEM 0.5%-2.1%), losing by -18.1 pp to Veto1e (20.4%, 80% reach) and -16.9 pp to Veto1b+ (19.2%, 70% reach), with R2_unact gaining at most +0.030 over B1 (failing >= +0.20); (2) On Push-T far/untouched-block @50/@75 (probe_seeds=[101, 202], 20 paired episodes), KrylovBWM_SIGReg genuinely reduced kappa_nc(J_H) by 3.41x-4.03x vs Veto1b+/Veto1b (3.46 vs 11.81/13.94) and raised R2_unact by +0.309 over B1 (R2_untouched +0.394), yet 2-seed closed-loop GN SR@35px was only 10.0% vs B1 0.0% (+10.0 pp < +15 pp) and Veto1b+ 5.0% (+5.0 pp < +8 pp), with seed 202 hitting 0.0% across all world-model arms (vs 90.0% state oracle); (3) Pointwise state-modulated gain g(z) degraded Push-T GN IoU (12.0% -> 7.0%) with g_free/g_contact = 1.009; (4) Exogenous visual distractor sweep confirmed Km > n_ctrl (K=6 unconstrained) induces 11.16x val/train inversion overfitting (cured to 2.50x by coherent basis E p=4), yet all Krylov models still encoded R2_distractor = 0.52-0.68.",
+  "cold_water_four_questions": {
+    "Q1_delta_net": {
+      "cartpole_best_krylov_vs_Veto1e_gn_return_pp": -18.1208,
+      "cartpole_best_krylov_vs_Veto1bPlus_gn_return_pp": -16.9065,
+      "pusht_2seed_krylov_sigreg_vs_B1_gn_sr35_pp": 10.0,
+      "pusht_2seed_krylov_sigreg_vs_Veto1bPlus_gn_sr35_pp": 5.0,
+      "pusht_2seed_kappa_reduction_vs_Veto1bPlus_x": 3.4085,
+      "pusht_2seed_r2_unact_vs_B1": 0.3093
+    },
+    "Q2_primary_vs_guardrail": "Primary axis (closed-loop GN planning SR/return) FAILED on both CartPole (-18.1 pp vs Veto1e) and Push-T 2-seed (+10.0 pp vs B1 < +15 pp; +5.0 pp vs Veto1b+ < +8 pp). Secondary conditioning/probe axes PASSED on Push-T (3.4x-4.0x lower kappa_nc(J_H), +0.309 R2_unact, 0.98x wall-clock latency) but FAILED R2_unact on CartPole (+0.030).",
+    "Q3_where_it_fails": "(a) Nonlinear continuous-time underactuated swingup (CartPole): forcing linear K-step controllability inversion through (A, M) degrades nonlinear energy-pumping forward dynamics even when coherent low-order basis E cures O(dt^3) Vandermonde conditioning (kappa_nc 172 -> 3.9) and even at lambda_inv_k=0.1; (b) Long-horizon far-approach contact manipulation (Push-T seed 202): well-conditioned linear/bilinear latent dynamics still fail multi-stage contact detour planning (0% SR for both GN and CEM vs 90% state oracle); (c) Uncontrollable exogenous visual distractors remain strongly encoded (R2=0.52-0.68).",
+    "Q4_independent_sample_sizes": {
+      "cartpole_eval_episodes_seed101": 10,
+      "cartpole_layernorm_microscope_episodes_2seed": 24,
+      "pusht_paired_eval_episodes_2seed": 20,
+      "nullspace_sweep_configs": 4
+    }
+  },
+  "artifacts": {
+    "merged_summary": "experiments/remote_20261225_AR108_03_krylov_bwm/results/stage0_merged_summary.json",
+    "raw_cartpole_globalrms": "experiments/remote_20261225_AR108_03_krylov_bwm/results/raw_cartpole_swingup_globalrms.json",
+    "raw_cartpole_layernorm_2seed": "experiments/remote_20261225_AR108_03_krylov_bwm/results/raw_cartpole_swingup_layernorm_2seed.json",
+    "raw_pusht_seed101": "experiments/remote_20261225_AR108_03_krylov_bwm/results/raw_pusht_seed101.json",
+    "raw_pusht_seed202": "experiments/remote_20261225_AR108_03_krylov_bwm/results/raw_pusht_seed202.json",
+    "raw_nullspace_sweep": "experiments/remote_20261225_AR108_03_krylov_bwm/results/raw_nullspace_sweep.json",
+    "audit_manifest": "experiments/remote_20261225_AR108_03_krylov_bwm/audit_manifest.json",
+    "code_files": [
+      "experiments/remote_20261225_AR108_03_krylov_bwm/code/envs.py",
+      "experiments/remote_20261225_AR108_03_krylov_bwm/code/models.py",
+      "experiments/remote_20261225_AR108_03_krylov_bwm/code/eval_probes.py",
+      "experiments/remote_20261225_AR108_03_krylov_bwm/code/run_stage0.py",
+      "experiments/remote_20261225_AR108_03_krylov_bwm/code/tier1_harness.py",
+      "experiments/remote_20261225_AR108_03_krylov_bwm/code/build_stage0_evidence.py"
+    ]
+  },
+  "leads": [
+    {
+      "title": "Coherent low-order temporal action basis E cures Km > n_ctrl inverse-dynamics overfitting (11.16x -> 2.50x) and cuts GN Jacobian condition number 3.4-5.3x",
+      "evidence": "Push-T 2-seed kappa_nc(J_H) 3.46 vs 11.81-13.94; CartPole K=6 val/train inversion ratio 11.16 -> 2.50; CartPole K4_p2/K8_p2 kappa_nc 172.2 -> 4.8/3.9."
+    },
+    {
+      "title": "Latent anisotropic scale compression (U/A_var <= 0.05) explains why decoupled EP-IDM or unregularized BWM fails Euclidean visual planning even with high linear probe R2",
+      "evidence": "Push-T KrylovBWM without SIGReg achieved bx/by R2=0.961 yet U/A_var=0.037 (0% SR); adding SIGReg raised U/A_var to 0.318 and GN IoU 2.6% -> 12.0% on seed 101."
+    },
+    {
+      "title": "Weight-tied linear multi-step inversion harms nonlinear swingup forward dynamics (CartPole reach 70-80% -> 0% across all 7 Krylov variants)",
+      "evidence": "Strong negative lead for future world-model design: avoid tying linear K-step action inversion directly through nonlinear physical transition weights A."
+    }
+  ]
+}
