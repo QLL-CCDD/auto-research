@@ -1,0 +1,174 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR104-01",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "Searcher_1_Operator_Deembodied_Flash",
+          "independent_context": true,
+          "queries": [
+            "Q1_de_embodied: \"2606.02938\" OR \"Koopman operator learning for predictive control via Khatri-Rao kernel regression\"",
+            "Q1_de_embodied: \"2611.11521\" OR \"K-PWM\" \"Control-Oriented Structured Bilinear World Models\"",
+            "Q1_de_embodied: \"conditional mean embedding\" (\"multi-step\" OR \"Perron-Frobenius\") (planning OR control OR MDP OR \"world model\")",
+            "Q1_de_embodied: (\"RKHS\" \"Koopman\" \"MPC\") OR (\"distributional Koopman\" control) OR (\"Kernel Bellman\" planning)",
+            "Q1_de_embodied: \"MMD\" (\"trajectory optimization\" OR \"model predictive control\" OR \"planning\") (\"risk\" OR \"variance\" OR \"dispersion\")",
+            "Q1_de_embodied: \"MMD\" (\"risk-seeking\" OR \"variance\" OR \"dispersion\") (\"proper scoring\" OR \"planning\" OR \"control\" OR \"objective\") \"mean embedding\"",
+            "Q1_de_embodied: (\"unit ball\" OR \"norm\") (\"mean embedding\" OR \"conditional mean embedding\") (\"out-of-distribution\" OR \"uncertainty\" OR \"multi-step\") (control OR planning OR dynamics)",
+            "Q1_de_embodied: \"K-JEPA\" OR (\"JEPA\" \"Random Fourier Features\") OR (\"JEPA\" \"RKHS\")",
+            "Q3_headline_paraphrase: (\"Perron-Frobenius\" OR \"transfer operator\") (\"world model\" OR \"latent dynamics\") (\"planning\" OR \"control\" OR \"distributional\")",
+            "Q1_de_embodied: (\"low-rank\" OR \"bilinear\") (\"conditional mean embedding\" OR \"transfer operator\" OR \"Koopman\") (\"random Fourier features\" OR \"RFF\") (control OR MDP OR RL)"
+          ]
+        },
+        {
+          "name": "Searcher_2_WM_OpenReview_Triplet_Flash",
+          "independent_context": true,
+          "queries": [
+            "Q4_openreview: site:openreview.net \"VJEPA: Variational Joint Embedding Predictive Architectures\" OR \"Parallel Stochastic Gradient-Based Planning for World Models\"",
+            "Q4_openreview: site:openreview.net \"GMRGQIf7n4\" OR \"EKdVFcc2Vm\" OR \"K-JEPA\" OR \"Bilinear World Models\"",
+            "Q4_openreview: site:openreview.net \"Latent Particle World Models\" OR \"DDP-WM\" OR \"SpecWM\" OR \"CTWM\" world model",
+            "Q4_openreview: site:openreview.net (\"ICLR 2026\" OR \"ICLR 2027\" OR \"ICML 2026\" OR \"NeurIPS 2026\") \"world model\" (\"RKHS\" OR \"conditional mean embedding\" OR \"Koopman\" OR \"transfer operator\")",
+            "Q4_openreview: site:openreview.net (\"ICLR 2026\" OR \"ICLR 2027\" OR \"ICML 2026\" OR \"NeurIPS 2026\") \"world model\" (\"distributional\" OR \"MMD\" OR \"maximum mean discrepancy\" OR \"conditional mean embedding\" OR \"random Fourier\")",
+            "Q2_model_module: (\"RKHS\" OR \"conditional mean embedding\" OR \"kernel mean embedding\") (\"world model\" OR \"latent dynamics\" OR \"JEPA\") (\"planning\" OR \"MPC\" OR \"MMD\" OR \"dispersion\")",
+            "Q5_corpus_triplet: (\"DMControl\" OR \"DeepMind Control\") (\"OGBench\" OR \"MetaWorld\") (\"world model\" OR \"JEPA\" OR \"Koopman\" OR \"distributional\" OR \"kernel\") planning"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "OpenReview:GMRGQIf7n4",
+          "canonical_id": "OpenReview:GMRGQIf7n4",
+          "title": "K-JEPA: From Point to Distributional Prediction by Kernelized Joint-Embedding Predictive Architectures",
+          "venue": "ICLR 2027 (Accept, avg 3.33)",
+          "primary_category": "",
+          "published": "2026-10",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "K-JEPA attaches a 1-step RFF conditional kernel mean embedding head to JEPA without hyperspherical norm control, cannot compose distributions across multi-step planning rollouts without pre-image inversion or collapsing back to point rollout, and does not analyze or correct the MMD^2 planning dispersion trap. KernelOp-WM enforces exact unit-norm multi-scale cos/sin RFF on hyperspherical latents, learns a nonlinear-in-action low-rank RKHS transfer operator for exact Tower-Property H-step distributional composition, and replaces risk-seeking MMD^2 planning with norm-certified dispersion-corrected matching.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "2609.36305",
+          "canonical_id": "arXiv:2609.36305",
+          "title": "Bilinear World Models: Learning Representations with Structured Dynamics for Efficient Control",
+          "venue": "ICLR 2027 (Accept, avg 3.33; OpenReview EKdVFcc2Vm)",
+          "primary_category": "cs.RO",
+          "published": "2026-09-28",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Bilinear World Models constrains JEPA dynamics to deterministic point-state bilinear transitions (linear in both z and a) in raw latent space, collapsing multimodal stochastic/PO futures and limiting multi-object contact switching. KernelOp-WM lifts hyperspherical latents into multi-scale unit-norm RFF RKHS where the operator is linear in state distribution mu (preserving exact multi-step multimodal propagation) yet nonlinear in action a via U(a)V(a)^T, and adds norm-certified dispersion + OOD unit-ball planning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.36305"
+        },
+        {
+          "arxiv_id": "2611.11521",
+          "canonical_id": "arXiv:2611.11521",
+          "title": "K-PWM: Control-Oriented Structured Bilinear World Models under Partial Observation",
+          "venue": "arXiv (cs.RO, 2026-11)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "K-PWM uses a reconstruction decoder with vector measurements and parametric Gaussian EKF/EKS belief propagation over Koopman-bilinear latents. KernelOp-WM is decoder-free JEPA with non-parametric multimodal RKHS CME propagation and single-forward unit-ball risk/OOD certification.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.11521"
+        },
+        {
+          "arxiv_id": "2606.02938",
+          "canonical_id": "arXiv:2606.02938",
+          "title": "Koopman operator learning for predictive control via Khatri-Rao kernel regression",
+          "venue": "arXiv (math.OC, 2026-06)",
+          "primary_category": "math.OC",
+          "published": "2026-06-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Khatri-Rao kernel Koopman MPC performs deterministic observable regression via RFF in low-dimensional known state spaces (Lorenz), without learned JEPA latent encoders, distributional CME rollout, MMD^2 dispersion trap reversal, or unit-ball OOD certification.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.02938"
+        },
+        {
+          "arxiv_id": "OpenReview:omJqMJt2fC",
+          "canonical_id": "P-Accept:ICML2026:vjepavariationaljointembeddingpr",
+          "title": "VJEPA: Variational Joint Embedding Predictive Architectures as Probabilistic World Models",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "VJEPA models stochastic JEPA futures via parametric variational latent inference and sampling, whereas KernelOp-WM propagates multimodal distributions deterministically in RKHS via linear operator composition without sampling and adds norm-certified dispersion-corrected planning.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=omJqMJt2fC"
+        },
+        {
+          "arxiv_id": "2610.15429",
+          "canonical_id": "arXiv:2610.15429",
+          "title": "World Modeling through Spectral Alignment",
+          "venue": "ICLR 2027 (Accept, avg 3.33; OpenReview OYNwdjRvQZ)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SpecWM aligns JEPA encoder geometry to a target similarity kernel; orthogonal to closed-loop multi-step RKHS transfer operators and MMD^2 dispersion-corrected planning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.15429"
+        },
+        {
+          "arxiv_id": "2610.01373",
+          "canonical_id": "arXiv:2610.01373",
+          "title": "Learning Commute-Time-Preserving World Models for Planning",
+          "venue": "ICLR 2027 (Accept, avg 3.33; OpenReview p3geD5SoOp)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CTWM encodes symmetric graph-Laplacian commute-time geometry via displacement slowness and log-det regularization; does not perform multi-step distributional RKHS propagation or address the MMD^2 dispersion trap.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.01373"
+        },
+        {
+          "arxiv_id": "OpenReview:J8lkAoQeYK",
+          "canonical_id": "P-Accept:ICML2026:parallelstochasticgradientbasedp",
+          "title": "Parallel Stochastic Gradient-Based Planning for World Models",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "GRASP focuses on parallel stochastic gradient trajectory optimization with virtual states on deterministic world models; orthogonal to RKHS CME transfer operators and dispersion-corrected planning objectives.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=J8lkAoQeYK"
+        },
+        {
+          "arxiv_id": "2503.05308",
+          "canonical_id": "arXiv:2503.05308",
+          "title": "Entropic transfer operators for stochastic systems",
+          "venue": "SIAM Journal on Applied Dynamical Systems (2026)",
+          "primary_category": "math.DS",
+          "published": "2026-07-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Studies entropic Perron-Frobenius transfer operators for autonomous stochastic dynamical systems without control actions, latent JEPA encoders, or receding-horizon planning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.05308"
+        },
+        {
+          "arxiv_id": "2109.07000",
+          "canonical_id": "arXiv:2109.07000",
+          "title": "Koopman Linearization for Data-Driven Batch State Estimation of Control-Affine Systems",
+          "venue": "arXiv (cs.RO, 2021)",
+          "primary_category": "cs.RO",
+          "published": "2021-09-14",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "KoopSE lifts control-affine systems via RFF solely for batch state estimation rather than end-to-end latent world-model training and multimodal closed-loop planning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2109.07000"
+        }
+      ],
+      "summary": "Dual-path independent red-team novelty audit (S1 de-embodied operator/MMD + S2 WM/OpenReview/Q5 triplets) plus 57k P-Accept ICML/ICLR scan (ICML main-track top-10 peer_mean_sim=0.177, 0/10 position anchors). No full-stack RED collision found; component-level YELLOW crowding from K-JEPA (GMRGQIf7n4), Bilinear World Models (2609.36305), VJEPA (omJqMJt2fC), K-PWM (2611.11521), and Khatri-Rao Kernel Koopman MPC (2606.02938) is cleanly separated by exact Tower-Property multi-step RKHS CME transfer operator rollout over hyperspherical unit-norm cos/sin RFF plus the newly identified MMD^2 planning dispersion trap and unit-ball OOD certification. Concurrent 2026-12 preprints excluded per policy."
+    }
+  ]
+}

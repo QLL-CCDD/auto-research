@@ -1,0 +1,57 @@
+{
+  "id": "AR104-01",
+  "slug": "kernelop_wm",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "Closed-Loop RKHS Transfer Operators and Dispersion-Corrected Planning for Distributional Latent World Models (KernelOp-WM)",
+  "brief": {
+    "loss": "Latent JEPA world models trained with point MSE collapse multimodal futures under partial observability and contact switching into invalid conditional means. K-JEPA (ICLR 2027) lifts 1-step targets via Random Fourier Features (RFF) into conditional kernel mean embeddings (CMEs), but cannot roll out distributions across H>1 steps without pre-image inversion or collapsing back to point estimates, and suffers RFF bandwidth-norm drift. Conversely, Bilinear World Models (ICLR 2027) restrict transitions to deterministic globally bilinear maps in raw latent space, failing on multimodal stochasticity and non-smooth multi-object contact switching. Furthermore, directly planning by minimizing squared MMD to a goal Dirac ||mu - phi(z_g)||^2 = 2 - 2<mu, phi(z_g)> - Var_H(P) is algebraically risk-seeking: it rewards distributional dispersion, preferring zero-success chaotic failures over deterministic progress.",
+    "prior": "K-JEPA (OpenReview GMRGQIf7n4, ICLR 2027, avg 3.33); Bilinear World Models (arXiv:2609.36305, OpenReview EKdVFcc2Vm, ICLR 2027, avg 3.33); VJEPA (OpenReview omJqMJt2fC, ICML 2026 poster); K-PWM (arXiv:2611.11521, 2026); Khatri-Rao Kernel Koopman MPC (arXiv:2606.02938, 2026); SpecWM (arXiv:2610.15429, ICLR 2027); CTWM (arXiv:2610.01373, ICLR 2027); GRASP (OpenReview J8lkAoQeYK, ICML 2026).",
+    "gap": "No existing latent world model achieves sampling-free, pre-image-free closed-loop multi-step distributional propagation in RKHS over learned hyperspherical representations while eliminating the risk-seeking MMD^2 planning dispersion trap and certifying multi-step OOD operator extrapolation without ensembles.",
+    "baseline": "Veto-1 #1: Bilinear World Models (ICLR 2027, 2609.36305) at matched latent width and wall-clock budget; Veto-1 #2: K-JEPA + Multi-Step Point Rollout and KernelOp-WM with Naive MMD^2 planning (lambda_var=-0.5, lambda_ood=0); Stage-0b/Tier-1 Steelman: 5-Member Probabilistic World-Model Ensemble (PETS/TD-MPC2-style) at matched wall-clock planning budget; plus Risk-Neutral CME ablation (lambda_var=0, lambda_ood=0).",
+    "falsifier": "Stage-0a/b STOP if (1) Bilinear WM already saturates (>=85% SR) on OGBench cube-double/scene and PO/stochastic DMControl leaving insufficient headroom; (2) KernelOp-WM fails to beat BOTH Bilinear WM and K-JEPA Point Rollout by >= +8 pp SR on OGBench manipulation (or >= +15% return on DMControl-PO) on disjoint probe_seeds; (3) Naive MMD^2 (lambda_var=-0.5) ties or beats Norm-Certified Dispersion-Corrected Planning (lambda_var>0, lambda_ood>0) across stochastic/PO tasks AND 5-Member Ensemble dominates KernelOp-WM at equal wall-clock budget.",
+    "covered": false,
+    "crowding": 5,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.177,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (0/10 position anchors; top-10 ICML 2026 main-track world-model & transfer-operator peers)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_01_kernelop_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "closed_loop_success_rate_delta_over_strongest_deterministic_and_naive_mmd_baselines",
+    "unit": "pp",
+    "target": 12.0,
+    "minimum": 5.0,
+    "cost_cap": 24.0,
+    "guard": "Deterministic full-state guardrail regression <= 2.0 pp vs Bilinear WM; strict torch.float32 (allow_tf32=False); zero t=0 observation leakage (atol=1e-6); exact 5-key arm parity (action_dim, obs_dim, max_steps, action_limit, control_hz); all compared arms executed on the same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.5 GPUh) if Bilinear WM saturates >=85% SR or Dispersion Trap shows <5 pp degradation AND OOD ball-violation AUROC <0.70; halt after Stage-0b (<=2.5 GPUh) if net gain over Bilinear WM or K-JEPA Point Rollout < +5 pp SR (or < +10% return on DMControl-PO) or loses to 5-Member Ensemble at matched wall-clock.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b architecture and lambda_var/lambda_ood calibration; locked holdout_seeds=[201, 202, 203, 204, 205] for Tier-1/Tier-2 confirmation, verified via SHA-256 initial-state fingerprinting (tier1_harness.assert_zero_t0_leakage & disjoint probe_state_ids vs holdout_state_ids).",
+    "ml_models": [
+      "KernelOp-WM (Hyperspherical JEPA + Unit-Norm Multi-Scale Cos/Sin RFF + Low-Rank Action-Conditioned RKHS Transfer Operator + Norm-Certified Dispersion-Corrected Planner)",
+      "Bilinear World Models (ICLR 2027, 2609.36305, matched capacity & wall-clock)",
+      "K-JEPA + Multi-Step Point Rollout (ICLR 2027, GMRGQIf7n4)",
+      "5-Member Probabilistic Ensemble (Gaussian PETS/TD-MPC2-style dynamics, matched wall-clock)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "OGBench Manipulation (cube-double-play-v0, scene-play-v0; nominal + stochastic contact-friction / partial-observation ladder)",
+      "DMControl Continuous Control (walker-walk, cheetah-run, acrobot-swingup, quadruped-walk; partially-observable missing-velocity & stochastic disturbance primary zone + full-state guardrail)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 1.5,
+      "stage0b_prototype_duel": 2.5,
+      "tier1_and_tier2_confirm": 20.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
