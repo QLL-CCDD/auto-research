@@ -666,7 +666,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         jobs_map = bstate.get("jobs") or {}
 
         def _batch_matches_result_snapshot(res_batch, cur_batch):
-            if res_batch == cur_batch:
+            if res_batch is None and cur_batch is None:
                 return True
             if not (isinstance(res_batch, dict) and isinstance(cur_batch, dict)):
                 return False
@@ -683,24 +683,39 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 return False
             for ik, cur_slot in cur_items.items():
                 res_slot = res_items[ik]
-                if cur_slot == res_slot:
-                    continue
                 if not (isinstance(res_slot, dict) and isinstance(cur_slot, dict)):
-                    return False
-                if res_slot.get("status") != "started" or cur_slot.get("status") != "not_run":
-                    return False
-                rk_id = res_slot.get("request")
-                s_rec = (state.get("requests") or {}).get(rk_id) if rk_id else None
-                if not isinstance(s_rec, dict) or s_rec.get("local_handoff") != old_handoff_sha:
-                    return False
-                hr_meta = s_rec.get("harvest_reconcile")
-                host_rk = by_rk.get(rk_id) if rk_id else None
-                host_rh = host_rk.get("reconciled_harvest") if isinstance(host_rk, dict) else None
-                if (cur_slot.get("harvest_reconciled") is True
-                        and isinstance(hr_meta, dict)
-                        and isinstance(host_rh, dict)):
+                    if cur_slot != res_slot:
+                        return False
+                    continue
+                if cur_slot == res_slot and cur_slot.get("harvest_reconciled") is not True:
+                    continue
+                if cur_slot.get("harvest_reconciled") is True:
+                    rk_id = cur_slot.get("request")
+                    s_rec = (state.get("requests") or {}).get(rk_id) if rk_id else None
+                    hr_meta = s_rec.get("harvest_reconcile") if isinstance(s_rec, dict) else None
+                    host_rk = by_rk.get(rk_id) if rk_id else None
+                    host_rh = host_rk.get("reconciled_harvest") if isinstance(host_rk, dict) else None
+                    if not (isinstance(s_rec, dict) and s_rec.get("local_handoff") == old_handoff_sha
+                            and isinstance(hr_meta, dict) and isinstance(host_rh, dict)):
+                        return False
                     hstat = hr_meta.get("harvest_status")
-                    tids = hr_meta.get("task_ids") or []
+                    tids = hr_meta.get("task_ids")
+                    host_cpu = host_rh.get("cpu_seconds")
+                    if (not isinstance(tids, list)
+                            or host_rh.get("request") != rk_id
+                            or host_rh.get("harvest_status") != hstat
+                            or host_rh.get("task_ids") != tids
+                            or isinstance(host_cpu, bool) or not isinstance(host_cpu, (int, float))
+                            or host_cpu != hr_meta.get("cpu_seconds")
+                            or host_rh.get("harvest_sha256") != hr_meta.get("harvest_sha256")
+                            or cur_slot.get("reconciled_harvest") != host_rh):
+                        return False
+                    if cur_slot == res_slot:
+                        continue
+                    if res_slot.get("status") != "started" or cur_slot.get("status") != "not_run":
+                        return False
+                    if res_slot.get("request") != rk_id:
+                        return False
                     settled_outcome = hstat if hstat in {"completed", "not_run", "infrastructure"} else "infrastructure"
                     expected = dict(res_slot)
                     expected.update(
@@ -713,12 +728,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     )
                     if hr_meta.get("budget_overrun"):
                         expected["budget_overrun"] = True
-                    if (host_rh.get("request") != rk_id
-                            or host_rh.get("harvest_status") != hstat
-                            or [str(t) for t in (host_rh.get("task_ids") or []) if str(t)] != tids
-                            or round(float(host_rh.get("cpu_seconds", -1)), 6) != hr_meta.get("cpu_seconds")
-                            or host_rh.get("harvest_sha256") != hr_meta.get("harvest_sha256")
-                            or cur_slot != expected):
+                    if cur_slot != expected:
                         return False
                 else:
                     return False
