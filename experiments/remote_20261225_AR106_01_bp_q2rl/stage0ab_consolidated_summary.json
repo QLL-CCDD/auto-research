@@ -1,0 +1,743 @@
+{
+  "experiment_id": "AR106-01",
+  "method": "BP-Q2RL (Bellman-Projected State-Adaptive Prior-to-Q Extraction)",
+  "stage": "probe (Stage-0a + Stage-0b)",
+  "probe_seeds": [
+    101,
+    102,
+    103
+  ],
+  "holdout_seeds_reserved": [
+    201,
+    202,
+    203,
+    204,
+    205
+  ],
+  "seed_isolation_verified": true,
+  "total_real_gpu_rl_runs": 399,
+  "total_analytic_microscope_cells": 20,
+  "verdict_recommendation": "FALSIFIED_HARD_STOP",
+  "gate_counts": {
+    "matrices_evaluated": 11,
+    "mechanism_probe_pass": 10,
+    "performance_gate_plus5pp_pass": 0,
+    "all_gates_pass": 0
+  },
+  "root_cause_summary": "1) Theorem-1 chi^2_{d_a} dimensional/scale singularity and BP-Q2RL's alpha_phi(s) calibration mechanism are genuinely confirmed (analytic microscope 0.0% false override, AUROC=1.000, 150x-417x ratio; real MetaWorld & DMControl quadruped AUROC=0.70-0.85, ratio=3.1x-8.4x, alpha*u0 lock-in cut to 0.0%-0.2%). 2) HOWEVER, BP-Q2RL fails the Stage-0b performance gate (+5.0 pp / +5% norm AUC over strongest baseline) on 0/11 real GPU benchmark matrices because of two structural blockers uncovered by the lock-in decomposition and nuclear Veto baselines: (a) once alpha*u0 is calibrated down, frozen V_BC(s) neural extrapolation overestimation dominates (accounting for 77%-100% of remaining lock-in: 31.6%-95.3% on MetaWorld, 54.9%-58.0% on quadruped-walk); (b) in solvable continuous control (DMControl cheetah-run & quadruped-walk), simple 0-1 line Veto baselines (Veto1c_IBRL_Warmup with 0.0% lock-in, Veto0_Q2RL_ZeroAdv, Veto1b_DecayAlpha, or TD3_Scratch) match or outperform BP-Q2RL, while on 50-task dataset-free MetaWorld (SAC/TD3 Scratch=0%), suppressing alpha weakens BC retention and loses to Q2RL_Alpha1.",
+  "analytic_microscope_summary": {
+    "file": "stage0a_analytic_microscope.json",
+    "sha256": "d956d2d8497613e9899050f4abf6f08ffd61ce1d5f4920fc7f0ad9c6241380e1",
+    "da4_R1": {
+      "d_a": 4,
+      "reward_scale": 1.0,
+      "false_override_q2rl_theory_mean": 0.3276,
+      "false_override_q2rl_emp_mean": 0.3286,
+      "false_override_veto0_mean": 0.0,
+      "false_override_veto1d_mean": 0.0,
+      "false_override_noint_mean": 0.0,
+      "false_override_bp_mean": 0.0,
+      "alpha_s_plus_over_R_mean": 0.116156,
+      "alpha_ratio_plus_over_minus_mean": 287.182,
+      "alpha_auroc_bp_mean": 1.0,
+      "alpha_auroc_no_intercept_mean": 0.999,
+      "mixed_best_of_k_norm_return_mean": {
+        "Q2RL_Alpha1": 0.4902,
+        "Veto0_Q2RL_ZeroAdv": 0.8455,
+        "Veto1a_GlobalAlpha_Std": 0.9175,
+        "Veto1d_ScaleNorm_ZeroLearn": 0.9325,
+        "Abl_NoIntercept_BP": 0.9363,
+        "Ours_BP_Q2RL": 0.9492
+      }
+    },
+    "da12_R1": {
+      "d_a": 12,
+      "reward_scale": 1.0,
+      "false_override_q2rl_theory_mean": 0.4136,
+      "false_override_q2rl_emp_mean": 0.4102,
+      "false_override_veto0_mean": 0.0,
+      "false_override_veto1d_mean": 0.0,
+      "false_override_noint_mean": 0.0,
+      "false_override_bp_mean": 0.0,
+      "alpha_s_plus_over_R_mean": 0.102102,
+      "alpha_ratio_plus_over_minus_mean": 179.2421,
+      "alpha_auroc_bp_mean": 1.0,
+      "alpha_auroc_no_intercept_mean": 0.9976,
+      "mixed_best_of_k_norm_return_mean": {
+        "Q2RL_Alpha1": 0.4476,
+        "Veto0_Q2RL_ZeroAdv": 0.8656,
+        "Veto1a_GlobalAlpha_Std": 0.924,
+        "Veto1d_ScaleNorm_ZeroLearn": 0.9283,
+        "Abl_NoIntercept_BP": 0.9314,
+        "Ours_BP_Q2RL": 0.9376
+      }
+    },
+    "da21_R1": {
+      "d_a": 21,
+      "reward_scale": 1.0,
+      "false_override_q2rl_theory_mean": 0.4364,
+      "false_override_q2rl_emp_mean": 0.4313,
+      "false_override_veto0_mean": 0.0,
+      "false_override_veto1d_mean": 0.0,
+      "false_override_noint_mean": 0.0,
+      "false_override_bp_mean": 0.0,
+      "alpha_s_plus_over_R_mean": 0.095557,
+      "alpha_ratio_plus_over_minus_mean": 162.2399,
+      "alpha_auroc_bp_mean": 1.0,
+      "alpha_auroc_no_intercept_mean": 0.9986,
+      "mixed_best_of_k_norm_return_mean": {
+        "Q2RL_Alpha1": 0.4335,
+        "Veto0_Q2RL_ZeroAdv": 0.877,
+        "Veto1a_GlobalAlpha_Std": 0.9228,
+        "Veto1d_ScaleNorm_ZeroLearn": 0.9244,
+        "Abl_NoIntercept_BP": 0.9263,
+        "Ours_BP_Q2RL": 0.9279
+      }
+    },
+    "invariance_summary": null
+  },
+  "rl_matrices": [
+    {
+      "file": "stage0ab_peg_gauss_v1.json",
+      "sha256": "a940c59a2441bc476407592d075567ad70db4b411683818c1bd767e4a0261666",
+      "completed_runs": 39,
+      "metric": "success_rate_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 30.0,
+        "auc": 28.0,
+        "lockin_total_pct": 55.78,
+        "lockin_alpha_u0_pct": 16.94,
+        "lockin_vbc_pct": 38.84
+      },
+      "strongest_baseline_final": {
+        "arm": "Q2RL_Alpha1",
+        "final": 30.0,
+        "auc": 28.0,
+        "lockin_total_pct": 55.78
+      },
+      "strongest_baseline_auc": {
+        "arm": "Q2RL_Alpha1",
+        "auc": 28.0
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_Adv",
+        "final": 20.67,
+        "auc": 18.8,
+        "lockin_total_pct": 31.65,
+        "lockin_alpha_u0_pct": 0.04,
+        "lockin_vbc_pct": 31.61,
+        "alpha_ratio": 4.5819,
+        "alpha_auroc": 0.7908
+      },
+      "net_gain_final_vs_strongest_baseline": -9.33,
+      "net_gain_auc_vs_strongest_baseline": -9.2,
+      "max_bp_alpha_ratio": 4.582,
+      "max_bp_alpha_auroc": 0.7908,
+      "total_lockin_reduction_vs_q2rl_pct": 43.3,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 99.8,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_pickplace_gauss_v1.json",
+      "sha256": "46092f154d20f90ed757bc0e5112133d97416bd33be89c2e7c9a215ce4aa411e",
+      "completed_runs": 39,
+      "metric": "success_rate_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 18.67,
+        "auc": 12.4,
+        "lockin_total_pct": 49.08,
+        "lockin_alpha_u0_pct": 11.18,
+        "lockin_vbc_pct": 37.9
+      },
+      "strongest_baseline_final": {
+        "arm": "Q2RL_Alpha1",
+        "final": 18.67,
+        "auc": 12.4,
+        "lockin_total_pct": 49.08
+      },
+      "strongest_baseline_auc": {
+        "arm": "Veto1d_ScaleNorm_ZeroLearn",
+        "auc": 16.2
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_Adv",
+        "final": 12.0,
+        "auc": 14.73,
+        "lockin_total_pct": 31.69,
+        "lockin_alpha_u0_pct": 0.01,
+        "lockin_vbc_pct": 31.68,
+        "alpha_ratio": 1.9417,
+        "alpha_auroc": 0.5585
+      },
+      "net_gain_final_vs_strongest_baseline": -6.67,
+      "net_gain_auc_vs_strongest_baseline": -1.47,
+      "max_bp_alpha_ratio": 5.425,
+      "max_bp_alpha_auroc": 0.7999,
+      "total_lockin_reduction_vs_q2rl_pct": 35.4,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 99.9,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_peg_denseunit_v1.json",
+      "sha256": "544c0567097749d9b380bfae9cea0438ecee54e20510ad3b491d3f69bea8f57f",
+      "completed_runs": 33,
+      "metric": "success_rate_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 24.67,
+        "auc": 28.6,
+        "lockin_total_pct": 60.71,
+        "lockin_alpha_u0_pct": 14.2,
+        "lockin_vbc_pct": 46.51
+      },
+      "strongest_baseline_final": {
+        "arm": "Q2RL_Alpha1",
+        "final": 24.67,
+        "auc": 28.6,
+        "lockin_total_pct": 60.71
+      },
+      "strongest_baseline_auc": {
+        "arm": "Q2RL_Alpha1",
+        "auc": 28.6
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_TD",
+        "final": 2.67,
+        "auc": 8.2,
+        "lockin_total_pct": 41.82,
+        "lockin_alpha_u0_pct": 0.01,
+        "lockin_vbc_pct": 41.81,
+        "alpha_ratio": 3.6725,
+        "alpha_auroc": 0.7207
+      },
+      "net_gain_final_vs_strongest_baseline": -22.0,
+      "net_gain_auc_vs_strongest_baseline": -20.4,
+      "max_bp_alpha_ratio": 3.672,
+      "max_bp_alpha_auroc": 0.7207,
+      "total_lockin_reduction_vs_q2rl_pct": 31.1,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 99.9,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_pickplace_denseunit_v1.json",
+      "sha256": "9028ebffe34c477109924a2bd21a6beb4a56c8b56a3451adf8b6bb13ec651a0e",
+      "completed_runs": 33,
+      "metric": "success_rate_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 15.33,
+        "auc": 11.4,
+        "lockin_total_pct": 37.86,
+        "lockin_alpha_u0_pct": 14.51,
+        "lockin_vbc_pct": 23.35
+      },
+      "strongest_baseline_final": {
+        "arm": "Q2RL_Alpha1",
+        "final": 15.33,
+        "auc": 11.4,
+        "lockin_total_pct": 37.86
+      },
+      "strongest_baseline_auc": {
+        "arm": "Veto1a_Q2RL_GlobalAlpha",
+        "auc": 12.47
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_Adv",
+        "final": 9.33,
+        "auc": 15.53,
+        "lockin_total_pct": 34.22,
+        "lockin_alpha_u0_pct": 0.03,
+        "lockin_vbc_pct": 34.19,
+        "alpha_ratio": 4.7316,
+        "alpha_auroc": 0.7016
+      },
+      "net_gain_final_vs_strongest_baseline": -6.0,
+      "net_gain_auc_vs_strongest_baseline": 3.06,
+      "max_bp_alpha_ratio": 4.732,
+      "max_bp_alpha_auroc": 0.7536,
+      "total_lockin_reduction_vs_q2rl_pct": 9.6,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 99.8,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_peg_td3_denseunit_v1.json",
+      "sha256": "9cb5e4e1362d2697340f1388d0cd124de4e939fa322162dcf1e8fc300a5012ac",
+      "completed_runs": 33,
+      "metric": "success_rate_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 21.33,
+        "auc": 27.27,
+        "lockin_total_pct": 59.14,
+        "lockin_alpha_u0_pct": 13.64,
+        "lockin_vbc_pct": 45.49
+      },
+      "strongest_baseline_final": {
+        "arm": "Q2RL_Alpha1",
+        "final": 21.33,
+        "auc": 27.27,
+        "lockin_total_pct": 59.14
+      },
+      "strongest_baseline_auc": {
+        "arm": "Q2RL_Alpha1",
+        "auc": 27.27
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_TD",
+        "final": 7.33,
+        "auc": 16.13,
+        "lockin_total_pct": 43.37,
+        "lockin_alpha_u0_pct": 0.25,
+        "lockin_vbc_pct": 43.13,
+        "alpha_ratio": 0.9125,
+        "alpha_auroc": 0.5555
+      },
+      "net_gain_final_vs_strongest_baseline": -14.0,
+      "net_gain_auc_vs_strongest_baseline": -11.14,
+      "max_bp_alpha_ratio": 4.651,
+      "max_bp_alpha_auroc": 0.7551,
+      "total_lockin_reduction_vs_q2rl_pct": 26.7,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 98.2,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_pickplace_td3_denseunit_v1.json",
+      "sha256": "92e7f11e484b75a490c124cd77044f1355e11401ea52f9c601c1d33a910ddadc",
+      "completed_runs": 33,
+      "metric": "success_rate_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 14.0,
+        "auc": 11.47,
+        "lockin_total_pct": 62.35,
+        "lockin_alpha_u0_pct": 10.49,
+        "lockin_vbc_pct": 51.86
+      },
+      "strongest_baseline_final": {
+        "arm": "Veto1b_Q2RL_DecayAlpha",
+        "final": 14.67,
+        "auc": 23.6,
+        "lockin_total_pct": 63.47
+      },
+      "strongest_baseline_auc": {
+        "arm": "Veto1b_Q2RL_DecayAlpha",
+        "auc": 23.6
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_TD",
+        "final": 14.0,
+        "auc": 18.13,
+        "lockin_total_pct": 84.81,
+        "lockin_alpha_u0_pct": 0.01,
+        "lockin_vbc_pct": 84.8,
+        "alpha_ratio": 1.6877,
+        "alpha_auroc": 0.5093
+      },
+      "net_gain_final_vs_strongest_baseline": -0.67,
+      "net_gain_auc_vs_strongest_baseline": -2.93,
+      "max_bp_alpha_ratio": 2.783,
+      "max_bp_alpha_auroc": 0.6109,
+      "total_lockin_reduction_vs_q2rl_pct": -36.0,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 99.9,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_peg_td3_sparse_v1.json",
+      "sha256": "3fb0decf35b5a2e22dacd8b4ddcda448789e5a241898b373a502d7b9956ba15b",
+      "completed_runs": 36,
+      "metric": "success_rate_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 32.0,
+        "auc": 31.73,
+        "lockin_total_pct": 62.57,
+        "lockin_alpha_u0_pct": 8.23,
+        "lockin_vbc_pct": 54.34
+      },
+      "strongest_baseline_final": {
+        "arm": "Q2RL_Alpha1",
+        "final": 32.0,
+        "auc": 31.73,
+        "lockin_total_pct": 62.57
+      },
+      "strongest_baseline_auc": {
+        "arm": "Veto1b_Q2RL_DecayAlpha",
+        "auc": 32.87
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_TD",
+        "final": 30.0,
+        "auc": 29.67,
+        "lockin_total_pct": 69.85,
+        "lockin_alpha_u0_pct": 0.01,
+        "lockin_vbc_pct": 69.84,
+        "alpha_ratio": 6.9081,
+        "alpha_auroc": 0.8473
+      },
+      "net_gain_final_vs_strongest_baseline": -2.0,
+      "net_gain_auc_vs_strongest_baseline": -0.74,
+      "max_bp_alpha_ratio": 6.908,
+      "max_bp_alpha_auroc": 0.8473,
+      "total_lockin_reduction_vs_q2rl_pct": -11.6,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 99.9,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_gmm_bok8_v1.json",
+      "sha256": "ea6d7b3f29e2be6cd312e771c6f9d0c29c946391c57c75b395e61482aa210320",
+      "completed_runs": 54,
+      "metric": "success_rate_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 30.67,
+        "auc": 31.97,
+        "lockin_total_pct": 85.87,
+        "lockin_alpha_u0_pct": 83.84,
+        "lockin_vbc_pct": 2.03
+      },
+      "strongest_baseline_final": {
+        "arm": "Q2RL_Alpha1",
+        "final": 30.67,
+        "auc": 31.97,
+        "lockin_total_pct": 85.87
+      },
+      "strongest_baseline_auc": {
+        "arm": "Q2RL_Alpha1",
+        "auc": 31.97
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_Adv",
+        "final": 16.0,
+        "auc": 14.53,
+        "lockin_total_pct": 22.46,
+        "lockin_alpha_u0_pct": 0.17,
+        "lockin_vbc_pct": 22.28,
+        "alpha_ratio": 3.2363,
+        "alpha_auroc": 0.6564
+      },
+      "net_gain_final_vs_strongest_baseline": -14.67,
+      "net_gain_auc_vs_strongest_baseline": -17.44,
+      "max_bp_alpha_ratio": 3.98,
+      "max_bp_alpha_auroc": 0.7659,
+      "total_lockin_reduction_vs_q2rl_pct": 73.8,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 99.8,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": true,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_dmc_cheetah_r0004_v1.json",
+      "sha256": "2d9753997460abf72542dc3632d5266c5041eebe77ca46201fce07b67b8d0a14",
+      "completed_runs": 33,
+      "metric": "norm_return_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 19.31,
+        "auc": 14.19,
+        "lockin_total_pct": 57.36,
+        "lockin_alpha_u0_pct": 47.78,
+        "lockin_vbc_pct": 9.58
+      },
+      "strongest_baseline_final": {
+        "arm": "Veto1c_IBRL_Warmup",
+        "final": 23.21,
+        "auc": 13.6,
+        "lockin_total_pct": 0.0
+      },
+      "strongest_baseline_auc": {
+        "arm": "Veto1d_ScaleNorm_ZeroLearn",
+        "auc": 15.11
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_TD",
+        "final": 21.85,
+        "auc": 14.36,
+        "lockin_total_pct": 4.97,
+        "lockin_alpha_u0_pct": 0.01,
+        "lockin_vbc_pct": 4.96,
+        "alpha_ratio": 1.3429,
+        "alpha_auroc": 0.5258
+      },
+      "net_gain_final_vs_strongest_baseline": -1.36,
+      "net_gain_auc_vs_strongest_baseline": -0.75,
+      "max_bp_alpha_ratio": 1.727,
+      "max_bp_alpha_auroc": 0.5258,
+      "total_lockin_reduction_vs_q2rl_pct": 91.3,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 100.0,
+      "gate_mechanism_pass": false,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": true,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_dmc_quadruped_r0004_v1.json",
+      "sha256": "79454f6e138dcff27848504382c4fa1dae91b8a16cf6d6c2b47c21ca0e26499e",
+      "completed_runs": 33,
+      "metric": "norm_return_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 51.35,
+        "auc": 42.4,
+        "lockin_total_pct": 54.08,
+        "lockin_alpha_u0_pct": 34.53,
+        "lockin_vbc_pct": 19.55
+      },
+      "strongest_baseline_final": {
+        "arm": "TD3_Scratch",
+        "final": 56.97,
+        "auc": 39.71,
+        "lockin_total_pct": 0.0
+      },
+      "strongest_baseline_auc": {
+        "arm": "Q2RL_Alpha1",
+        "auc": 42.4
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_TD",
+        "final": 48.14,
+        "auc": 36.78,
+        "lockin_total_pct": 54.89,
+        "lockin_alpha_u0_pct": 0.0,
+        "lockin_vbc_pct": 54.88,
+        "alpha_ratio": 0.7508,
+        "alpha_auroc": 0.5074
+      },
+      "net_gain_final_vs_strongest_baseline": -8.83,
+      "net_gain_auc_vs_strongest_baseline": -5.62,
+      "max_bp_alpha_ratio": 6.715,
+      "max_bp_alpha_auroc": 0.7462,
+      "total_lockin_reduction_vs_q2rl_pct": -1.5,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 100.0,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    },
+    {
+      "file": "stage0ab_dmc_cheetah_r1_v1.json",
+      "sha256": "bfeebf2964db9115feb91c14836a5872b9f22fa5053744652d9e0001d432bf03",
+      "completed_runs": 33,
+      "metric": "norm_return_pct",
+      "gpu_name": "NVIDIA GeForce RTX 4090 D",
+      "probe_seeds": [
+        101,
+        102,
+        103
+      ],
+      "holdout_seeds_reserved": [
+        201,
+        202,
+        203,
+        204,
+        205
+      ],
+      "seed_isolation_verified": true,
+      "q2rl_alpha1": {
+        "final": 22.51,
+        "auc": 17.71,
+        "lockin_total_pct": 0.39,
+        "lockin_alpha_u0_pct": 0.0,
+        "lockin_vbc_pct": 0.38
+      },
+      "strongest_baseline_final": {
+        "arm": "Veto1a_Q2RL_GlobalAlpha",
+        "final": 24.82,
+        "auc": 18.0,
+        "lockin_total_pct": 0.25
+      },
+      "strongest_baseline_auc": {
+        "arm": "Veto1a_Q2RL_GlobalAlpha",
+        "auc": 18.0
+      },
+      "best_bp_q2rl_final": {
+        "arm": "Ours_BP_Q2RL_TD",
+        "final": 23.89,
+        "auc": 18.2,
+        "lockin_total_pct": 1.36,
+        "lockin_alpha_u0_pct": 0.0,
+        "lockin_vbc_pct": 1.36,
+        "alpha_ratio": 1.6054,
+        "alpha_auroc": 0.4318
+      },
+      "net_gain_final_vs_strongest_baseline": -0.93,
+      "net_gain_auc_vs_strongest_baseline": 0.2,
+      "max_bp_alpha_ratio": 2.955,
+      "max_bp_alpha_auroc": 0.5062,
+      "total_lockin_reduction_vs_q2rl_pct": -248.7,
+      "alpha_u0_lockin_reduction_vs_q2rl_pct": 0.0,
+      "gate_mechanism_pass": true,
+      "gate_performance_pass": false,
+      "gate_total_lockin_50pct_pass": false,
+      "gate_all_pass": false
+    }
+  ],
+  "artifact_sha256": {
+    "stage0a_analytic_microscope.json": "d956d2d8497613e9899050f4abf6f08ffd61ce1d5f4920fc7f0ad9c6241380e1",
+    "prior_calibration_metaworld.json": "0d3d72ffdbb0d19ef5d2ca1e75e7758b060705657c3b968247833a3f25b272bb",
+    "stage0ab_peg_gauss_v1.json": "a940c59a2441bc476407592d075567ad70db4b411683818c1bd767e4a0261666",
+    "stage0ab_pickplace_gauss_v1.json": "46092f154d20f90ed757bc0e5112133d97416bd33be89c2e7c9a215ce4aa411e",
+    "stage0ab_peg_denseunit_v1.json": "544c0567097749d9b380bfae9cea0438ecee54e20510ad3b491d3f69bea8f57f",
+    "stage0ab_pickplace_denseunit_v1.json": "9028ebffe34c477109924a2bd21a6beb4a56c8b56a3451adf8b6bb13ec651a0e",
+    "stage0ab_peg_td3_denseunit_v1.json": "9cb5e4e1362d2697340f1388d0cd124de4e939fa322162dcf1e8fc300a5012ac",
+    "stage0ab_pickplace_td3_denseunit_v1.json": "92e7f11e484b75a490c124cd77044f1355e11401ea52f9c601c1d33a910ddadc",
+    "stage0ab_peg_td3_sparse_v1.json": "3fb0decf35b5a2e22dacd8b4ddcda448789e5a241898b373a502d7b9956ba15b",
+    "stage0ab_gmm_bok8_v1.json": "ea6d7b3f29e2be6cd312e771c6f9d0c29c946391c57c75b395e61482aa210320",
+    "stage0ab_dmc_cheetah_r0004_v1.json": "2d9753997460abf72542dc3632d5266c5041eebe77ca46201fce07b67b8d0a14",
+    "stage0ab_dmc_quadruped_r0004_v1.json": "79454f6e138dcff27848504382c4fa1dae91b8a16cf6d6c2b47c21ca0e26499e",
+    "stage0ab_dmc_cheetah_r1_v1.json": "bfeebf2964db9115feb91c14836a5872b9f22fa5053744652d9e0001d432bf03"
+  }
+}
