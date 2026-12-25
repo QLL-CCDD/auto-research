@@ -1,0 +1,82 @@
+{
+  "experiment": "AR108-08_phase0a_theorem2_r64_tests",
+  "fp32_info": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.7.0+cu126"
+  },
+  "device": "cuda",
+  "wall_clock_s": 1.3632877040072344,
+  "all_passed": false,
+  "tests": {
+    "theorem2_and_bayes_offset_optimality": {
+      "passed": false,
+      "ctmc_max_abs_err_e": 4.558779976626681e-06,
+      "bayes_offset_ce_max_abs_err_e": 4.893615841865956e-06,
+      "max_abs_err_pi": 1.372777847394313e-05,
+      "bayes_offset_vway_equiv_err_fp64": 3.3306690738754696e-16,
+      "static_site_edit_grad_ctmc": 0.0,
+      "static_site_edit_grad_bo": 0.0
+    },
+    "pole_and_gradient_bounds": {
+      "passed": true,
+      "tau_sweep": [
+        {
+          "tau": 0.1,
+          "bayes_offset_ce_max_site_grad": 0.004954041913151741,
+          "ctmc_grad_norm": 0.09859001636505127,
+          "naive_dfm_grad_norm": 0.9070838689804077,
+          "naive_to_ctmc_grad_ratio": 9.200565152781087,
+          "veto1h_ce_infer_unclipped_exit_rate_at_p0p01": 0.09999999999999999,
+          "stayedit_infer_exit_rate_at_p0p01": 0.010090817356205855
+        },
+        {
+          "tau": 0.01,
+          "bayes_offset_ce_max_site_grad": 0.0004976229392923415,
+          "ctmc_grad_norm": 0.09947505593299866,
+          "naive_dfm_grad_norm": 9.070838928222656,
+          "naive_to_ctmc_grad_ratio": 91.187070398154,
+          "veto1h_ce_infer_unclipped_exit_rate_at_p0p01": 1.0,
+          "stayedit_infer_exit_rate_at_p0p01": 0.010099989900010101
+        },
+        {
+          "tau": 0.001,
+          "bayes_offset_ce_max_site_grad": 4.9784608563641086e-05,
+          "ctmc_grad_norm": 0.09956420958042145,
+          "naive_dfm_grad_norm": 90.7083740234375,
+          "naive_to_ctmc_grad_ratio": 911.0540263986047,
+          "veto1h_ce_infer_unclipped_exit_rate_at_p0p01": 10.0,
+          "stayedit_infer_exit_rate_at_p0p01": 0.01010090807163564
+        },
+        {
+          "tau": 0.0001,
+          "bayes_offset_ce_max_site_grad": 4.978681317879818e-06,
+          "ctmc_grad_norm": 0.09957314282655716,
+          "naive_dfm_grad_norm": 907.0838623046875,
+          "naive_to_ctmc_grad_ratio": 9109.72413399368,
+          "veto1h_ce_infer_unclipped_exit_rate_at_p0p01": 100.0,
+          "stayedit_infer_exit_rate_at_p0p01": 0.010100999897979902
+        }
+      ],
+      "bayes_offset_ce_dyn_max_site_grad_at_tau_1e4": 1.0,
+      "fp32_vs_fp64_max_abs_err": 5.766982713595326e-07,
+      "grad_blowup_ratio_at_tau_1e4": 9109.72413399368
+    },
+    "finite_step_kernel_and_pillar3_p03": {
+      "passed": true,
+      "max_total_edit_prob": 1.0000001192092896,
+      "min_stay_prob": -1.1920928955078125e-07,
+      "strict_bound_violations": 0,
+      "exact_max_dynamic_marginal_err": 0.0,
+      "exact_max_static_invariance_err": 2.220446049250313e-16,
+      "p03_old_q_times_pi_multimodal_kill_pct": 94.05,
+      "p03_new_q_only_multimodal_kill_pct": 0.0
+    }
+  }
+}
