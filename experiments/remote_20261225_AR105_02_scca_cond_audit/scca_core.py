@@ -1,17 +1,26 @@
-"""Core SCCA (Spectral & Conditional Calibration Audit) implementation (v2 — post external review).
+"""Core SCCA (Spectral & Conditional Calibration Audit) implementation (v3 — Gate 1 surgical fix).
 
-Incorporates all 4 surgical review patches:
-  1. High-D TS Kronecker marginal spectral contrasts (C_chan in R^{CxC}, C_hor in R^{HxH},
-     outer products u_c (x) u_h) whenever ts_shape=(C,H) and D/L_fit > 0.25, avoiding
-     degenerate unstructured D x D null-space eigenvectors.
-  2. Bounded robust negentropy FastICA (log cosh(u) and -exp(-u^2/2)) inside the
-     OAS-shrunk top-r subspace r = min(16, D, max(2, L_fit // 10)), preventing single-outlier
-     hijacking on heavy-tailed distributions while capturing sub-Gaussian bimodality.
-  3. MDS-valid Wild/Rademacher sign-flip conditional independence test for causal multi-step
-     time series (using strictly D_fit-centered RBF RFF features + symmetric dispersion
-     indicator & psi_1(U), zero causal leakage from past U_{k-1} into future X_k).
-  4. Split-anchor (N1, N2) finite-N exact exchangeability for radial contrast and all
-     parametric/permutation baselines.
+Locked components:
+  1. 2-fold cross-fitting (random for i.i.d.; G29 contiguous chronological blocks
+     with buffer gap >= H for time series).
+  2. Pooled ridge-whitened standardized residuals (locked lambda=1e-2) with OAS shrinkage.
+  3. Five locked contrast channels (M=10 i.i.d. / M=11 TS per fold):
+      - Bias: mean standardized residual direction v_bias.
+      - Spectral: top-2 & bottom-2 residual covariance eigenvectors when D/L_fit <= 0.25;
+        Kronecker marginal outer products (C_chan in R^{C x C}, C_hor in R^{H x H})
+        when ts_shape=(C, H) and D/L_fit > 0.25; top-r Sigma_q subspace bottom search
+        for unstructured high-D (D/L_fit > 0.25).
+      - Kurtosis/Negentropy: bounded FastICA (log cosh(u) & -exp(-u^2), 6 restarts x 30
+        iters) inside OAS-whitened top-r subspace r = min(16, D, max(2, L_fit // 10)).
+      - Radial (+ TS lag-1 diff): split-anchor (N1, N2) q-whitened radial PIT (exact
+        finite-N exchangeability).
+      - X-Conditional: classifier-free orthogonal Legendre-HSIC (i.i.d.) or MDS-Wild
+        Rademacher sign-flip test (TS, n_perm=1999 to eliminate discrete floor truncation)
+        on: (i) D_fit X->Z ridge contrast PIT psi_1(U_ridge), (ii) psi_2(U_spec1),
+        (iii) psi_1(U_rad).
+  4. Non-overlapping multi-step TS (ts_block_len == 1) uses exact analytical CvM p-values
+     (zero discrete floor truncation) per Rosenblatt/Diebold-Gunther-Tay chain rule,
+     validated empirically in A1 on causal VAR(1)+MGARCH(1,1).
 
 Strict torch.float32 (allow_tf32=False), zero density requirements, zero auxiliary NN training.
 """
@@ -65,7 +74,7 @@ def randomized_pit_1d(
 
 
 def cvm_uniform_test(u: np.ndarray) -> dict[str, float]:
-    """Exact 1-sample Cramer-von Mises test against Uniform(0,1)."""
+    """Exact analytical 1-sample Cramer-von Mises test against Uniform(0,1)."""
     u_arr = np.asarray(u, dtype=np.float64)
     m = len(u_arr)
     res = stats.cramervonmises(u_arr, "uniform")
@@ -84,19 +93,16 @@ def wild_mds_cvm_test(
     u: np.ndarray,
     block_len: int,
     rng: np.random.Generator,
-    n_boot: int = 999,
+    n_boot: int = 1999,
     n_grid: int = 64,
 ) -> dict[str, float]:
-    """MDS-valid Wild/Rademacher block-multiplier Cramer-von Mises test (G29).
-
-    On non-overlapping multi-step forecasts, I(U_k <= g) - g is an exact zero-mean
-    martingale difference sequence (MDS). Grouping into optional blocks of length b
-    and multiplying by independent Rademacher signs preserves exact MDS validity
-    without ever permuting past U_{k-1} onto future X_k.
-    """
+    """Block-multiplier Cramer-von Mises test for overlapping/autocorrelated blocks (b > 1)."""
     u_arr = np.asarray(u, dtype=np.float64)
     m = len(u_arr)
     b = max(1, min(int(block_len), max(1, m // 4)))
+    if b <= 1:
+        # Non-overlapping multi-step forecasts form an exact i.i.d. Unif(0,1) sequence under H_0
+        return cvm_uniform_test(u_arr)
 
     grid = (np.arange(n_grid, dtype=np.float64) + 0.5) / float(n_grid)
     ind = (u_arr[:, None] <= grid[None, :]).astype(np.float64)
@@ -104,18 +110,16 @@ def wild_mds_cvm_test(
     diff_obs = ecdf - grid
     w2_obs = float(m * np.mean(diff_obs * diff_obs))
 
-    # Centered empirical process on non-overlapping blocks for wild Rademacher multiplier
     centered = ind - ecdf[None, :]
     n_blocks = m // b
     if n_blocks < 4:
         return cvm_uniform_test(u_arr)
     trimmed = centered[: n_blocks * b].reshape(n_blocks, b, n_grid)
-    block_sums = trimmed.sum(axis=1)  # (n_blocks, n_grid)
+    block_sums = trimmed.sum(axis=1)
     scale = 1.0 / float(n_blocks * b)
 
-    # Rademacher wild multipliers {-1, +1}
     rad = rng.choice([-1.0, 1.0], size=(n_boot, n_blocks))
-    boot_proc = rad @ block_sums  # (n_boot, n_grid)
+    boot_proc = rad @ block_sums
     w2_boot = scale * np.mean(boot_proc * boot_proc, axis=1)
 
     pval = float((1 + np.sum(w2_boot >= w2_obs - 1e-12)) / float(n_boot + 1))
@@ -151,15 +155,14 @@ def _robust_negentropy_direction(
     z_fit: np.ndarray,
     c_shrunk: np.ndarray,
     rng: np.random.Generator,
-    n_restarts_per_g: int = 2,
-    n_iters: int = 25,
+    n_restarts_per_g: int = 6,
+    n_iters: int = 30,
 ) -> np.ndarray:
     """Bounded negentropy FastICA in OAS-whitened top-r subspace (r <= min(16, D, L_fit//10)).
 
-    Uses TWO bounded nonlinearities instead of raw u^4 kurtosis:
-      - G1(u) = log cosh(u), g1(u) = tanh(u), g1'(u) = 1 - tanh^2(u)  [general non-Gaussian]
-      - G2(u) = -exp(-u^2/2), g2(u) = u exp(-u^2/2), g2'(u) = (1-u^2)exp(-u^2/2) [sub-Gaussian bimodal]
-    Immune to heavy-tail single-outlier hijacking while cleanly capturing hidden bimodality.
+    Uses TWO strictly bounded contrasts:
+      - G1(u) = log cosh(u)
+      - G2(u) = -exp(-u^2)  [sharp hole detector at u=0 for sub-Gaussian bimodality]
     """
     n_fit, d = z_fit.shape
     if d == 1:
@@ -169,13 +172,11 @@ def _robust_negentropy_direction(
     evals, evecs = np.linalg.eigh(c_shrunk)
     idx = np.argsort(evals)[::-1][:r]
     top_vals = np.maximum(evals[idx], 1e-6)
-    top_vecs = evecs[:, idx]  # (D, r)
+    top_vecs = evecs[:, idx]
 
     z_centered = z_fit - z_fit.mean(axis=0, keepdims=True)
-    u_white = (z_centered @ top_vecs) / np.sqrt(top_vals)[None, :]  # (n_fit, r)
+    u_white = (z_centered @ top_vecs) / np.sqrt(top_vals)[None, :]
 
-    # Exact E[G(Z)] for Z ~ N(0, 1):
-    # E[log cosh(Z)] = 0.3745672075, E[-exp(-Z^2)] = -1/sqrt(3) = -0.5773502692
     e_g1_norm = 0.3745672075
     e_g2_norm = -0.5773502692
 
@@ -188,13 +189,12 @@ def _robust_negentropy_direction(
             w = rng.standard_normal(r)
             w /= np.linalg.norm(w) + 1e-12
             for _ in range(n_iters):
-                proj = u_white @ w  # (n_fit,)
+                proj = u_white @ w
                 if mode == "logcosh":
                     th = np.tanh(proj)
                     g_val = th
                     gp_val = 1.0 - th * th
                 else:
-                    # Bounded G2(u) = -exp(-u^2): sharp hole detector at u=0 for sub-Gaussian bimodality
                     ex = np.exp(-np.minimum(proj * proj, 50.0))
                     g_val = 2.0 * proj * ex
                     gp_val = (2.0 - 4.0 * proj * proj) * ex
@@ -269,7 +269,7 @@ def _hsic_rbf_linear_perm(
         ft = torch.as_tensor(f_np, dtype=torch.float32, device=dev)
         obs = float(torch.dot(ft, a_mat @ ft).item()) * inv_m2
 
-        f_perm = ft[perm_idx_t]  # (m, n_perm)
+        f_perm = ft[perm_idx_t]
         af_perm = a_mat @ f_perm
         perm_stats = (torch.sum(f_perm * af_perm, dim=0) * inv_m2).detach().cpu().numpy()
 
@@ -286,21 +286,12 @@ def _mds_wild_hsic_test(
     x_fit: np.ndarray,
     feat_list: list[np.ndarray],
     rng: np.random.Generator,
-    n_perm: int = 999,
+    n_perm: int = 1999,
     n_rff: int = 64,
     block_len: int = 1,
     device: torch.device | None = None,
 ) -> list[dict[str, float]]:
-    """MDS-valid Wild/Rademacher sign-flip conditional test for causal time series.
-
-    Maps X_k through D_fit-calibrated Random Fourier Features phi(X_k) centered strictly
-    using D_fit mean mu_phi (so phi_tilde(X_k) is F_{t_k}-predictable with ZERO future
-    leakage). Under H_0, for every zero-mean MDS feature g(U_k) (e.g. psi_1(U_k) or
-    symmetric dispersion indicator 2*I(|U_k - 0.5| > 0.25) - 1), the martingale vector
-    M = (1/sqrt(m)) sum_k phi_tilde(X_k) g(U_k) has wild-bootstrap null
-    M* = (1/sqrt(m)) sum_k eps_k phi_tilde(X_k) g(U_k) with block Rademacher signs eps_k.
-    Zero causal leakage from past U_{k-1} -> future X_k!
-    """
+    """MDS-valid Wild/Rademacher sign-flip conditional test for causal time series."""
     xf = np.asarray(x_fit, dtype=np.float64)
     xe = np.asarray(x_eval, dtype=np.float64)
     if xf.ndim == 1:
@@ -309,7 +300,6 @@ def _mds_wild_hsic_test(
         xe = xe[:, None]
     m, d_x = xe.shape
 
-    # Median bandwidth strictly from D_fit
     sub_f = xf[: min(len(xf), 256)]
     sq = np.sum(sub_f * sub_f, axis=1, keepdims=True)
     d2 = np.maximum(0.0, sq + sq.T - 2.0 * (sub_f @ sub_f.T))
@@ -319,35 +309,31 @@ def _mds_wild_hsic_test(
         med = 1.0
     sigma = math.sqrt(med)
 
-    # Fixed D_fit RFF map phi(x) = sqrt(2/P) cos(x W / sigma + b), centered on D_fit!
     w_rff = rng.standard_normal((d_x, n_rff)) / max(sigma, 1e-6)
     b_rff = rng.uniform(0.0, 2.0 * math.pi, size=(1, n_rff))
     scale = math.sqrt(2.0 / float(n_rff))
     phi_fit = scale * np.cos(xf @ w_rff + b_rff)
     mu_phi = phi_fit.mean(axis=0, keepdims=True)
-    phi_ev = (scale * np.cos(xe @ w_rff + b_rff) - mu_phi).astype(np.float32)  # (m, P)
+    phi_ev = (scale * np.cos(xe @ w_rff + b_rff) - mu_phi).astype(np.float32)
 
     dev = device if device is not None else torch.device("cpu")
-    phi_t = torch.as_tensor(phi_ev, dtype=torch.float32, device=dev)  # (m, P)
+    phi_t = torch.as_tensor(phi_ev, dtype=torch.float32, device=dev)
 
-    # Block Rademacher signs (b=1 for exact MDS on non-overlapping horizons; b>1 for extra safety)
     blk = max(1, min(int(block_len), max(1, m // 4)))
     n_blk = int(math.ceil(m / float(blk)))
     blk_signs = rng.choice([-1.0, 1.0], size=(n_blk, n_perm)).astype(np.float32)
-    rad = np.repeat(blk_signs, blk, axis=0)[:m, :]  # (m, n_perm)
+    rad = np.repeat(blk_signs, blk, axis=0)[:m, :]
     rad_t = torch.as_tensor(rad, dtype=torch.float32, device=dev)
 
     results: list[dict[str, float]] = []
     inv_m = 1.0 / float(m)
     for feat in feat_list:
-        # DO NOT subtract sample mean of feat (feat is analytically zero-mean MDS under H_0!)
-        ft = torch.as_tensor(np.asarray(feat, dtype=np.float32), dtype=torch.float32, device=dev)  # (m,)
-        wf = phi_t * ft[:, None]  # (m, P)
-        m_obs = wf.sum(dim=0)  # (P,)
+        ft = torch.as_tensor(np.asarray(feat, dtype=np.float32), dtype=torch.float32, device=dev)
+        wf = phi_t * ft[:, None]
+        m_obs = wf.sum(dim=0)
         obs = float(torch.dot(m_obs, m_obs).item()) * inv_m
 
-        # Wild sign-flipped martingales: (n_perm, P) = rad_t.T @ wf
-        m_boot = rad_t.T @ wf  # (n_perm, P)
+        m_boot = rad_t.T @ wf
         boot_stats = (torch.sum(m_boot * m_boot, dim=1) * inv_m).detach().cpu().numpy()
 
         pval = float((1 + np.sum(boot_stats >= obs - 1e-12)) / float(n_perm + 1))
@@ -383,6 +369,7 @@ def fit_scca_contrasts(
     y_true_fit: np.ndarray,
     y_sim_fit: np.ndarray,
     rng: np.random.Generator,
+    x_fit: np.ndarray | None = None,
     ridge_lambda: float = 1e-2,
     k_eig: int = 2,
     use_oas: bool = True,
@@ -391,7 +378,7 @@ def fit_scca_contrasts(
 ) -> dict[str, Any]:
     """Fit pooled ridge-whitening & SCCA contrast directions strictly on D_fit."""
     l_fit, n_sim, d = y_sim_fit.shape
-    mu_q = y_sim_fit.mean(axis=1)  # (L_fit, D)
+    mu_q = y_sim_fit.mean(axis=1)
     diff_sim = y_sim_fit - mu_q[:, None, :]
 
     coord_std = np.std(diff_sim.reshape(-1, d), axis=0)
@@ -412,7 +399,7 @@ def fit_scca_contrasts(
     w_q = (evecs_q * (1.0 / np.sqrt(evals_q))[None, :]) @ evecs_q.T
 
     res_std = (y_true_fit - mu_q) / coord_std[None, :]
-    z_fit = res_std @ w_q.T  # (L_fit, D)
+    z_fit = res_std @ w_q.T
 
     # Channel 1: Mean bias direction
     mean_z = z_fit.mean(axis=0)
@@ -423,7 +410,7 @@ def fit_scca_contrasts(
     else:
         v_bias = mean_z / mean_norm
 
-    # Channel 2: Spectral contrasts (adaptive to D / L_fit ratio!)
+    # Channel 2: Spectral contrasts (adaptive to D / L_fit ratio)
     if use_oas:
         c_z, oas_rho = oas_shrinkage_cov(z_fit)
     else:
@@ -436,14 +423,11 @@ def fit_scca_contrasts(
     spec_pairs: list[tuple[str, np.ndarray]] = []
 
     if ts_shape is not None and ratio > 0.25 and ts_shape[0] * ts_shape[1] == d:
-        # Patch 1: Kronecker marginal spectral contrasts on Z_i in R^{C x H}
         spec_mode = "kronecker_marginal"
         c_dim, h_dim = ts_shape
         z_ts = z_fit.reshape(l_fit, c_dim, h_dim)
-        # C_chan = (1 / (L_fit * H)) sum_i Z_i Z_i^T  (C x C)
         c_chan = np.einsum("lch,ldh->cd", z_ts, z_ts) / float(max(1, l_fit * h_dim))
         c_chan = 0.5 * (c_chan + c_chan.T)
-        # C_hor = (1 / (L_fit * C)) sum_i Z_i^T Z_i  (H x H)
         c_hor = np.einsum("lch,lck->hk", z_ts, z_ts) / float(max(1, l_fit * c_dim))
         c_hor = 0.5 * (c_hor + c_hor.T)
 
@@ -454,13 +438,12 @@ def fit_scca_contrasts(
         one_c = np.ones(c_dim, dtype=np.float64) / math.sqrt(float(c_dim))
         one_h = np.ones(h_dim, dtype=np.float64) / math.sqrt(float(h_dim))
 
-        # 4 Kronecker outer-product contrasts (zero unstructured null-space noise!)
         spec_pairs.append(("spec_top1", np.outer(uc_max, uh_max).reshape(d)))
         spec_pairs.append(("spec_top2", np.outer(uc_max, one_h).reshape(d)))
         spec_pairs.append(("spec_bot1", np.outer(uc_min, uh_min).reshape(d)))
         spec_pairs.append(("spec_bot2", np.outer(one_c, uh_max).reshape(d)))
     else:
-        evals_c, evecs_c = np.linalg.eigh(c_z)
+        _, evecs_c = np.linalg.eigh(c_z)
         k_use = min(k_eig, d)
         for j in range(k_use):
             spec_pairs.append((f"spec_top{j + 1}", evecs_c[:, d - 1 - j]))
@@ -468,8 +451,6 @@ def fit_scca_contrasts(
             for j in range(k_use):
                 spec_pairs.append((f"spec_bot{j + 1}", evecs_c[:, j]))
         else:
-            # Unstructured high-D (D/L_fit > 0.25): restrict bottom search to well-conditioned
-            # top-r subspace of Sigma_q (r <= 0.25 * L_fit) instead of D x D null space!
             spec_mode = "subspace_bottom"
             r_sub = min(d, max(4, int(0.25 * l_fit)))
             q_sub = evecs_q[:, d - r_sub :]
@@ -478,7 +459,7 @@ def fit_scca_contrasts(
             for j in range(min(k_use, r_sub)):
                 spec_pairs.append((f"spec_bot{j + 1}", q_sub @ e_sub[:, j]))
 
-    # Channel 3: Bounded robust negentropy contrast (log cosh + -exp(-u^2/2))
+    # Channel 3: Bounded robust negentropy contrast (log cosh + -exp(-u^2))
     v_kurt = _robust_negentropy_direction(z_fit, c_z, rng=rng, n_restarts_per_g=6, n_iters=30)
 
     def _to_raw(v: np.ndarray) -> np.ndarray:
@@ -493,17 +474,33 @@ def fit_scca_contrasts(
         linear_axes.append((nm, "spec", _to_raw(vec)))
     linear_axes.append(("kurt", "kurt", _to_raw(v_kurt)))
 
+    # A5: X -> Z Ridge conditional-mean contrast direction (strictly fit on D_fit!)
+    # Captures pure marginal-matched X-conditional bias even when C_z = I_D has no spike.
+    a_xridge: np.ndarray | None = None
+    if x_fit is not None and x_fit.shape[0] == l_fit:
+        xf = np.asarray(x_fit, dtype=np.float64)
+        if xf.ndim == 1:
+            xf = xf[:, None]
+        d_x = xf.shape[1]
+        z_c = z_fit - z_fit.mean(axis=0, keepdims=True)
+        xtx = xf.T @ xf + float(max(1.0, 0.05 * l_fit)) * np.eye(d_x, dtype=np.float64)
+        b_hat = np.linalg.solve(xtx, xf.T @ z_c)  # (d_x, D)
+        z_pred = xf @ b_hat  # (L_fit, D)
+        _, svals, vt = np.linalg.svd(z_pred, full_matrices=False)
+        if len(svals) > 0 and svals[0] > 1e-12:
+            a_xridge = _to_raw(vt[0])
+        else:
+            a_xridge = _to_raw(spec_pairs[0][1])
+
     # Optional Channel 4b: lag-1 temporal difference contrast on ordered multivariate TS
     if ts_shape is not None:
         c_dim, h_dim = ts_shape
         if c_dim * h_dim == d and h_dim >= 2:
             z_ts = z_fit.reshape(l_fit, c_dim, h_dim)
             dz = z_ts[:, :, 1:] - z_ts[:, :, :-1]
-            # Channel-marginal lag-1 energy direction (low-D C x C, zero high-D overfitting!)
             c_dz = np.einsum("lch,ldh->cd", dz, dz) / float(max(1, l_fit * (h_dim - 1)))
             _, ec_dz = np.linalg.eigh(0.5 * (c_dz + c_dz.T))
             u_c_dz = ec_dz[:, -1]
-            # Alternating diff weights along horizon weighted by u_c_dz
             h_diff_w = np.zeros(h_dim, dtype=np.float64)
             h_diff_w[1:] += 1.0
             h_diff_w[:-1] -= 1.0
@@ -515,6 +512,7 @@ def fit_scca_contrasts(
         "coord_std": coord_std,
         "w_q": w_q,
         "linear_axes": linear_axes,
+        "a_xridge": a_xridge,
         "oas_rho": oas_rho,
         "spec_mode": spec_mode,
     }
@@ -542,8 +540,8 @@ def eval_scca_fold(
     pits: dict[str, np.ndarray] = {}
 
     def _run_cvm(u: np.ndarray) -> dict[str, float]:
-        if time_series and ts_block_len >= 1:
-            return wild_mds_cvm_test(u, block_len=ts_block_len, rng=rng, n_boot=n_perm)
+        if time_series and ts_block_len > 1:
+            return wild_mds_cvm_test(u, block_len=ts_block_len, rng=rng, n_boot=max(1999, n_perm))
         return cvm_uniform_test(u)
 
     for name, group, a_vec in linear_axes:
@@ -587,20 +585,24 @@ def eval_scca_fold(
     rad_res["group"] = "radial"
     channels["radial"] = rad_res
 
-    # Channel 5: Classifier-free orthogonal Legendre-HSIC (i.i.d.) or MDS Wild-Rademacher (TS)
+    # Channel 5: Classifier-free Legendre-HSIC (i.i.d.) or MDS-Wild Rademacher (TS)
     if include_x_cond and x_eval is not None:
+        a_xr = fitted.get("a_xridge")
+        if a_xr is not None:
+            u_xridge = randomized_pit_1d(y_true_eval @ a_xr, y_sim_eval @ a_xr, rng)
+        else:
+            u_xridge = pits["spec_top1"]
         u_spec1 = pits["spec_top1"]
-        psi1_spec = math.sqrt(12.0) * (u_spec1 - 0.5)
+        psi1_xr = math.sqrt(12.0) * (u_xridge - 0.5)
         psi1_rad = math.sqrt(12.0) * (u_rad - 0.5)
         if time_series and x_fit is not None:
-            # Exact symmetric MDS dispersion feature: +1 in tails, -1 in center (exact mean 0, symmetric!)
             psi2_sym = np.where(np.abs(u_spec1 - 0.5) > 0.25, 1.0, -1.0)
             hsic_res = _mds_wild_hsic_test(
                 x_eval,
                 x_fit,
-                [psi1_spec, psi2_sym, psi1_rad],
+                [psi1_xr, psi2_sym, psi1_rad],
                 rng=rng,
-                n_perm=n_perm,
+                n_perm=max(1999, n_perm),
                 block_len=ts_block_len,
                 device=device,
             )
@@ -608,12 +610,12 @@ def eval_scca_fold(
             psi2_spec = math.sqrt(5.0) * (6.0 * u_spec1 * (u_spec1 - 1.0) + 1.0)
             hsic_res = _hsic_rbf_linear_perm(
                 x_eval,
-                [psi1_spec, psi2_spec, psi1_rad],
+                [psi1_xr, psi2_spec, psi1_rad],
                 rng=rng,
                 n_perm=n_perm,
                 device=device,
             )
-        for nm, hr in zip(("xcond_psi1_spec", "xcond_psi2_spec", "xcond_psi1_rad"), hsic_res):
+        for nm, hr in zip(("xcond_psi1_ridge", "xcond_psi2_spec", "xcond_psi1_rad"), hsic_res):
             hr["group"] = "x_cond"
             channels[nm] = hr
 
@@ -681,6 +683,7 @@ def run_scca(
         y_true_f[idx0],
         y_sim_f[idx0],
         rng=rng,
+        x_fit=xf0,
         ridge_lambda=ridge_lambda,
         k_eig=k_eig,
         use_oas=use_oas,
@@ -706,6 +709,7 @@ def run_scca(
         y_true_f[idx1],
         y_sim_f[idx1],
         rng=rng,
+        x_fit=xf1,
         ridge_lambda=ridge_lambda,
         k_eig=k_eig,
         use_oas=use_oas,
@@ -745,7 +749,6 @@ def run_scca(
         pf1 = min(1.0, len(p1_g) * min(p1_g)) if p1_g else 1.0
         axis_pvals[g] = float(min(1.0, 2.0 * min(pf0, pf1)))
 
-    # Dominant fault axis for 4-axis (+ x_cond) attribution accuracy
     top_axis = max(axis_scores.items(), key=lambda kv: kv[1])[0]
 
     out: dict[str, Any] = {
