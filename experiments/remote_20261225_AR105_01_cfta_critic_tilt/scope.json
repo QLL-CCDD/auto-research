@@ -1,0 +1,50 @@
+{
+  "id": "AR105-01",
+  "title": "Beyond Bellman Error: Cross-Fold Policy-Tilt Auditing for Offline RL Critic Selection and Adaptive Extraction (CFTA)",
+  "lane": "AR105",
+  "track": "bench_eval_diag",
+  "created_at": "2026-12-25",
+  "brief": {
+    "claim_type": "diagnostic_and_method",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.209,
+    "covered": false,
+    "crowding": 7,
+    "loss": "Offline RL critic/checkpoint selection and AWR/Boltzmann policy extraction fail catastrophically when guided by behavior-weighted Bellman error (TD-MSE/SBV/PBV) or bulk action correlation: extraction overestimation is governed by upper-tail error-score covariance int_0^(1/beta) Cov_{pi_t}(e, Q_hat) dt rather than bulk error, causing both low-TD-error direct critics (IQL/CQL/FQE) and dynamics-plus-state-value evaluators (ADAC V(T(s,a))) to induce severe OOD extraction regret.",
+    "prior": "Supervised Bellman Validation (SBV, arXiv:2302.00141), Pairwise Bellman Validation (PBV, arXiv:2610.35748), LSTD-Tournament (NeurIPS 2025), and DOPE/FQE (Fu et al. ICLR 2021; Paine et al. NeurIPS 2020) validate critics on behavior-weighted transitions; ADAC (OpenReview:DReSwYwieE, ICLR 2027) evaluates OOD actions via V(T(s,a)); CriticHack (arXiv:2610.02527) audits visual VLM rewards via image re-rendering; HedgeTune (arXiv:2506.19248) and Coste/Eisenstein (2310.02743/2312.09244) study LLM RLHF reward overoptimization; ASPC (arXiv:2508.19900, ICLR 2026) adapts global BC weights via bilevel training.",
+    "gap": "No pre-2026-12 work provides a simulator-free, trajectory-split cross-fold Gibbs-tilt audit for offline RL critics and dynamics-successor evaluators that (1) exposes same-MSE upper-tail extraction collapse overlooked by SBV/PBV/DOPE and ADAC, (2) ranks candidate critics/checkpoints by out-of-fold peak extraction gain max_beta Delta_out(beta), and (3) selects per-state Goodhart-peak temperature beta*(s) = argmax_beta Delta_out(s; beta) for AWR extraction without an uncalibrated pessimism multiplier lambda.",
+    "baseline": "Critic selection: Bulk TD-MSE, SBV (arXiv:2302.00141), PBV (arXiv:2610.35748), Bulk Action Spearman rho, Same-Data Ensemble LCB (Coste/Eisenstein), Random selector. Policy extraction: Fixed-beta AWR/IQL, Global Cross-Fold beta* (HedgeTune-style 2506.19248), Uniform Ensemble LCB (mu - lambda*sigma across lambda in {0.5,1,2,4}), TD3 Action-Noise Smoothing, and ASPC (2508.19900) in Tier-1.",
+    "falsifier": "Stage-0a fails if G27 null FPR > 5%, iso-MSE residual-tail permutation separation AUROC < 0.90, or G37 twin-fold positive control fails. Stage-0b on Minari/D4RL & OGBench fails if strongest baseline already reaches >= 92% Top-1 Extraction NFoO (no headroom), CFTA gains < +5.0 pp Top-1 Extraction NFoO over PBV/SBV/Same-Data LCB, or simulator-oracle audit finds r < 0.50 between Cross-Fold Tilt Gap and true extraction overestimation / < 5% ADAC OOD hacking.",
+    "overturned_targets": [
+      "ADAC (OpenReview:DReSwYwieE, ICLR 2027): claims evaluating OOD actions via learned dynamics and state-value V(T(s,a)) avoids OOD action overestimation; direct simulator-oracle auditing shows dynamics-to-V gradient alignment induces severe OOD extraction regret even at low 1-step dynamics MSE and low state-value Bellman error.",
+      "Supervised Bellman Validation / SBV (arXiv:2302.00141) and Pairwise Bellman Validation / PBV (arXiv:2610.35748): claim behavior-weighted Bellman error minimization suffices for offline RL critic/model selection; exact Gibbs-tilt covariance decomposition and iso-MSE permutation controls prove bulk Bellman error is structurally blind to upper-tail extraction collapse.",
+      "DOPE / FQE Offline Model Selection Protocols (Fu et al. ICLR 2021; Paine et al. NeurIPS 2020; arXiv:2109.10813): assume low held-out TD error or high bulk action Spearman correlation predicts extracted policy performance; we demonstrate systematic ranking-vs-extraction inversion under policy tilting."
+    ],
+    "premortem_triviality": "This is neither MSBE double-sampling bias nor elementary train/val splitting: even with zero-bias bulk Bellman error and >0.90 bulk action correlation on strictly held-out trajectories, both direct critics and ADAC-style dynamics+state-value evaluators V(T(s,a)) suffer catastrophic extraction collapse under Boltzmann/AWR tilting due to upper-tail error-score covariance, which our trajectory-split Cross-Fold Policy-Tilt Audit detects with zero simulator queries and turns into zero-lambda state-adaptive Goodhart-peak extraction outperforming SBV/PBV and uniform ensemble LCB."
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR105_01_cfta_critic_tilt",
+    "target_venue": "ICML 2027 Main Track",
+    "statistical": true,
+    "ml_models": [
+      "MLP IQL Critic",
+      "MLP CQL Critic",
+      "MLP TD3+BC Critic",
+      "MLP FQE Evaluator",
+      "MLP Dynamics + State-Value Evaluator (ADAC-style V(T(s,a)))",
+      "Gaussian MLP AWR Actor"
+    ],
+    "public_benchmark": [
+      "Minari / D4RL MuJoCo Continuous Control (hopper, walker2d, halfcheetah: medium / medium-replay / medium-expert)",
+      "OGBench State Control (antmaze-medium, pointmaze-medium, cube-single-play)"
+    ],
+    "axis": "Critic/Checkpoint Selection Top-1 Extraction NFoO gain (plus Random-Centered Excess NFoO and CFTA-AWR closed-loop return) over strongest offline selector (SBV/PBV/Same-Data LCB)",
+    "unit": "percentage points (pp) of Normalized Top-1 Extraction NFoO (0-100 scale)",
+    "target": 12.0,
+    "minimum": 5.0,
+    "cost_cap": 12.0,
+    "guard": "G27 zero-effect null FPR <= 5% and G37 twin-fold Type-I calibration pass; zero degradation (95% cluster CI lower bound > -2.0 pp) on well-calibrated/high-coverage medium-expert tasks; strict torch.float32 (allow_tf32=False), same-GPU all-arm parity, zero flow/diffusion heads.",
+    "stop": "STOP immediately at Stage-0a (<=0.5 GPUh) if null FPR > 5% or iso-MSE permutation AUROC < 0.90; STOP at Stage-0b (<=3.0 GPUh) if baseline Top-1 NFoO >= 92% (saturated), CFTA gain < +5.0 pp over best of SBV/PBV/Same-Data LCB, or simulator-oracle correlation r < 0.50.",
+    "split": "Disjoint probe_seeds=[0,1] (Stage-0a/0b) vs holdout_seeds=[101,202,303] (Tier-1/Confirm); all M=4 cross-fitting folds and bootstrap CIs strictly clustered by trajectory/episode ID (never transition-level splitting, G29)."
+  }
+}
