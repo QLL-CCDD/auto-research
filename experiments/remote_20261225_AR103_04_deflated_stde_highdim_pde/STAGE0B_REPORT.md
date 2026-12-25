@@ -1,15 +1,78 @@
-# Stage-0b Complete Report · `AR103-04` (`Deflated-STDE`)
+# Stage-0b Complete Report & Gate 1 Surgical Rework (`STOP` Proposal) · `AR103-04` (`Deflated-STDE`)
 
 - **ID**: `AR103-04` (`lane: AR103`, `track: solver_wm_neural_op`, `target_venue: ICML 2027 Main Track`)
 - **Branch**: `remote-exp/AR103-04`
-- **Hardware & Precision (`G12`)**: Single RTX 4090 48GB (`autodl-4090-48g-1`, `autodl4090a-gpu0`), all GPU jobs scheduled via `a2r.pipelines.task_factory launch`, **JAX 0.12.2 strict FP32 (`jax_default_matmul_precision="highest"`)**, FP64 used strictly for exact analytical reference & numerical certificates.
-- **Stage-0b GPU Budget**: `2.27 GPUh` (main multi-dim suite, `8160s`) + `0.72 GPUh` (`d=500` converged surgical follow-up, `2610s`, `stage0b_d500_converged.json`); cumulative Stage-0a + Proposal B + Stage-0b = `4.96 GPUh`.
-- **Frozen Hyperparameters**: `Deflated-STDE` locked verbatim at **`k=8, r=4`** (`Shifted-CholQR3 + k×k eigh` effective-rank $r_{\text{eff}}$ truncation, $(d-r_{\text{eff}})/r$ remainder scaling, locked i.i.d. Gaussian $G^{(a)}$, asymmetric half-backprop `2*sg(r1)*r2`) across ALL benchmarks, `probe_seeds=[0, 1, 2]` (strictly disjoint from future Tier-2 `holdout_seeds=[100, 101, 102, 103, 104]`), and dimensions `d in {100, 500}`.
+- **Status Recommendation**: **HONEST `STOP` PROPOSAL** (triggered deterministically by the pre-registered Gate 1 Rework A1/A2 falsification gate; full raw evidence preserved in `stage0b_gate1_rework_fp64.json` and `stage0b_gate1_rework.json`; ALL 13 prior JSONs preserved completely untouched).
+- **Hardware & Precision (`G12`)**: Stage-0a/0b main suite on single RTX 4090 48GB (`autodl-4090-48g-1`, `autodl4090a-gpu0`); Gate 1 Surgical Rework (`A1–A3`) on single RTX 4090 48GB (`autodl-4090-48g-2`, `autodl4090b-gpu0`, because `autodl4090a-gpu0` was at 95% util), all scheduled via `a2r.pipelines.task_factory launch`, **JAX 0.12.2 strict FP32 (`jax_default_matmul_precision="highest"`)**, FP64 used strictly for exact analytical references & numerical certificates.
+- **GPU Budget**: Stage-0a + Proposal B + Stage-0b = `4.96 GPUh`; Gate 1 Surgical Rework = `0.98 GPUh` (`3513.35s` conclusive 4-block 3-seed suite) + `~0.16 GPUh` diagnostic probes = **`~1.14 GPUh <= 1.20 GPUh`** hard cap.
+- **Frozen Hyperparameters**: `Deflated-STDE` locked verbatim at **`k=8, r=4`** (`Shifted-CholQR3 + k×k eigh` effective-rank $r_{\text{eff}}$ truncation, $(d-r_{\text{eff}})/r$ remainder scaling, locked i.i.d. Gaussian $G^{(a)}$, asymmetric half-backprop `2*sg(r1)*r2`) across ALL benchmarks, `probe_seeds=[0, 1, 2]`, `d in {100, 500}`.
 - **Disjoint Evaluation (`G5`)**: 10,000 fixed held-out test points per `(pde, d)` drawn from disjoint PRNG key `999999 + d`, never seen during training.
 
 ---
 
-## 《冷水四问》Top-Line Summary
+## Gate 1 Surgical Rework (A1–A4) · Conclusive `STOP` Evidence (`stage0b_gate1_rework.py`, `stage0b_gate1_rework_fp64.json`, `stage0b_gate1_rework.json`)
+
+Following Gate 1 Cold Audit (`HOLD`, `chat:c-a1132b0493`), we executed a bounded 1-round surgical rework (`<= 1.20 GPUh`, 3 seeds `[0, 1, 2]`) closing all four Grade-A blockers (`A1–A4`). **The rework unambiguously falsified the core end-to-end training claim of `Deflated-STDE`**, revealing a clean structural **PINN Learnability vs. Subspace-Rank Catch-22**:
+
+### 1. A1.1 & A2: On ALL 3 Fixed-12D Benchmarks (`d=500`), 0-HVP `Veto-1H (Batch-Grad-SVD)` & Wall-Clock-LR `STDE` Beat `Deflated-STDE`
+- **FP64 Phase Diagram (`stage0b_gate1_rework_fp64.json`)**: All three prior winning benchmarks (`pde1_iso`, `pde4_multipeak_sg`, `pde5_minimal_surface`) have low global gradient rank `r_eff(G_batch) = 2.42–7.96` (`d=100`) and `2.50–7.78` (`d=500`), allowing a **0-HVP, 0-batched-QR global basis `Batch-Grad-SVD` (`k=8`)** to capture **`86.9%–95.1%`** of trace-free Hessian energy (`Adv(top8 - batchSVD) = +0.036 to +0.116`).
+- **3-Seed Wall-Clock-Synchronized Cosine LR Results (`d=500`, `B=128`, `seeds=[0, 1, 2]`, `stage0b_gate1_rework.json`)**:
+  - **`d=500 pde1_iso` (`35.0s`, WC-LR)**:
+    - **`stde_asym_m20` (official `sail-sg/stde`, 0 HVP)**: **`0.087055 ± 0.017757`** (`1.470 ms/st`, seeds `[0.104428, 0.062665, 0.094072]`) — **#1 OVERALL** (once A2 fixed the step-count `est_steps` LR bug that had prematurely annealed faster `STDE`/`SDGD` arms!).
+    - **`veto1h_batch_grad_svd` (`k=8, r=4`, 0 HVP, 0 batched QR)**: **`0.093077 ± 0.021684`** (`1.772 ms/st`, seeds `[0.066848, 0.092431, 0.119951]`) — **#2 OVERALL**.
+    - **`deflated_asym_T1` (`k=8, r=4`)**: **`0.104124 ± 0.016604`** (`2.014 ms/st`, seeds `[0.088162, 0.127020, 0.097191]`) — **#3 (LOST to both `STDE(m=20)` [`0.84×`] and `Batch-Grad-SVD` [`0.89×`])**.
+    - `stde_asym_m28`: `0.110800 ± 0.007903` (`1.868 ms/st`); `sdgd_asym_m28`: `0.125508 ± 0.000493` (`1.824 ms/st`); `veto1g_grad1_deflate`: `0.136300 ± 0.002197` (`2.606 ms/st`).
+    - *(Cross-check under isolated GPU load in `probe_truth.py`, `seed=0`, `1.188 ms/st`: `veto1h_bsvd(k=8) = 0.035465` STILL beat `deflated_asym_T1 = 0.038674`, while `stde_asym_m28` closed to `0.063414`.)*
+  - **`d=500 pde4_multipeak_sg` (`40.0s`, WC-LR)**:
+    - **`veto1h_batch_grad_svd` (0 HVP)**: **`0.144940 ± 0.009217`** (`1.777 ms/st`, seeds `[0.149470, 0.132090, 0.153261]`) — **beats `deflated_asym_T1` (`0.192755 ± 0.003219`, `2.010 ms/st`) by `1.33×`** and `stde_asym_eq(m=28)` (`0.211489 ± 0.004433`, `1.866 ms/st`) by `1.46×`!
+  - **`d=500 pde5_minimal_surface` (`40.0s`, WC-LR)**:
+    - **`veto1h_batch_grad_svd` (0 HVP)**: **`0.435154 ± 0.004599`** (`2.155 ms/st`, seeds `[0.428780, 0.437223, 0.439460]`) — **beats both `deflated_asym_T1` (`0.462267 ± 0.028884`, `2.448 ms/st`) and `stde_asym_eq(m=28)` (`0.463026 ± 0.015175`, `2.331 ms/st`)**!
+  - **Bottom Line (A1.1)**: 0-HVP `Batch-Grad-SVD` beat `Deflated-STDE` on **3/3 (`100%`)** fixed-12D benchmarks at `d=500`.
+
+### 2. A1.2: True Full-$d$ Pointwise-Rotating PDEs — Exact $r=0$ Variance Proof vs. End-to-End Training Catch-22
+- We constructed two brand-new, FP64-verified (`rot_ortho_err <= 1.19e-15`, `pde7_abs_err = 0.0`, `pde8_abs_err <= 3.55e-15`) full-$d$ pointwise-rotating non-`tanh` nonlinear PDEs that simultaneously break BOTH `Batch-Grad-SVD` and `Grad-1-Deflation`:
+  - **`pde7_rot_quasilinear_ms`** (Quasilinear Minimal Surface + algebraic Lorentzian shells across $K=6$ Householder-rotated full-$d$ blocks): `r_eff(G) = 35.99` (`d=100`) / `62.69` (`d=500`), `dev_batch_svd_capture = 0.154`, `dev_grad1_capture = 0.142`, **`Adv(vs_grad1) = +0.545`, `Adv(vs_bSVD) = +0.533`**.
+  - **`pde8_rot_sparse_ridge_lor`** (Full-$d$ Sparse-Localized Rotated Multi-Ridge Sine-Gordon, $M = d$ Lorentzian ridges): `r_eff(G) = 33.56` (`d=100`) / `80.24` (`d=500`), `r_eff(M_dev) = 6.71`, `top8 = 0.857`, `dev_grad1_capture = 0.145`, `dev_batch_svd_capture = 0.165`, **`Adv(vs_grad1) = +0.713`, `Adv(vs_bSVD) = +0.692`**.
+- **Direct $r=0$ Variance-Floor Proof at Exact $u^*$ (`pde8_rot_sparse_ridge_lor`, `d=100`, 32 pts × 64 MC, `stage0b_gate1_rework_fp64.json`)**:
+  - `Deflated-STDE (k=8, r=4)`: **`34.92`** vs `Grad-1 (r=15)`: `86.52` (**`2.48×`**) vs `STDE (m=16)`: `109.30` (**`3.13×`**) vs `Batch-Grad-SVD (k=8, r=4)`: `319.79` (**`9.16×`**) — proving **zero implementation bugs** and confirming the mathematical $r=0$ variance-reduction theorem holds strictly on full-$d$ rotating Hessians.
+- **End-to-End Training Failure — The PINN Learnability vs. Subspace-Rank Catch-22 (`d=100`, `30.0s`, WC-LR, 3 seeds, `stage0b_gate1_rework.json`)**:
+  - **`d=100 pde7_rot_quasilinear_ms` (SiLU MLP)**: `stde_asym_eq` **`0.710512 ± 0.005810`** (#1), `sdgd_asym_eq` `0.739162 ± 0.013478` (#2), `veto1h_batch_grad_svd` `0.740087 ± 0.012484` (#3), `veto1g_grad1_deflate` `0.768370 ± 0.006434` (#4), `veto1a_orth_asym_eq` `0.768882 ± 0.005400` (#5), `exact_factor_steelman` `0.774820 ± 0.003741` (#6), **`deflated_asym_T1` `0.778861 ± 0.004556` (#7/7 — DEAD LAST, `0.91×` vs `STDE`)**!
+  - **`d=100 pde8_rot_sparse_ridge_lor` (tanh MLP)**: `sdgd_asym_eq` **`0.743781 ± 0.002253`** (#1), `veto1h_batch_grad_svd` `0.744086 ± 0.002286` (#2), **`deflated_asym_T1` `0.744846 ± 0.001149` (#3 — `1.00×` tie)**, `veto1g_grad1_deflate` `0.744876 ± 0.001555` (#4), `stde_asym_eq` `0.745116 ± 0.001089` (#5), `veto1a_orth_asym_eq` `0.747518 ± 0.000703` (#6).
+  - **Root Cause**: Whenever sharp curvature genuinely rotates across $r_{\text{eff}}(G_{\text{batch}}) \gg k$ global directions in $\mathbb{R}^d$, standard PINN MLPs (both `tanh` and `SiLU`) stall in the high-residual optimization/capacity regime (`rel_l2 = 0.71–0.78`), where squared PDE residual $r(x)^2$ completely swamps the $r=0$ trace-estimation noise floor. Conversely, whenever a standard MLP *does* reach the low-residual $r \to 0$ regime (`rel_l2 < 0.05`), the target either lies in a low-rank global subspace (where 0-HVP `Batch-Grad-SVD` beats `Deflated-STDE`) or has a flat/isotropic Hessian (like `lit_official_elliptic` / `guardrail_smooth`, where `STDE`/`SDGD` matches `Deflated-STDE`).
+
+### 3. A3: `T=5` De-Confounding & Honest `SOAP` Core Claim Withdrawal
+- **`T=5` De-Confounding (`d=500 pde1_iso`, `35.0s`, WC-LR, 3 seeds)**:
+  - `deflated_asym_T1` (fresh batch, fresh $Q$): `0.104124 ± 0.016604` (`2.014 ms/st`)
+  - `deflated_T1_reuse5` (reuse batch ×5, **fresh $Q$**): **`0.548235 ± 0.004978`** (`1.977 ms/st`)
+  - `deflated_T5_reuse5` (reuse batch ×5, **cached $Q$**): **`0.576884 ± 0.017691`** (`1.514 ms/st`)
+  - **Conclusion**: **94%** of the previously reported `T=5` degradation (`0.104 → 0.577`) was caused by 5× collocation-batch reuse overfitting (`0.104 → 0.548`), NOT stale-$Q$ drift (`0.548 → 0.577`, only `1.05×`).
+- **Honest `SOAP` Withdrawal**: We formally withdraw the "unlocks second-order `SOAP`" core claim (`Adam` beats `SOAP` at both `d=100` [`0.01188 vs 0.01423`] and `d=500` [`0.04169@40s vs 0.08766@90s`]); `SOAP` is downgraded to a secondary optimizer-stability observation (`d=100` `2.32×`, `d=500` `1.19–1.23×` mean / `3.3–5.2×` std reduction).
+
+### 4. Rework Summary Tables (Directly from `stage0b_gate1_rework_fp64.json` & `stage0b_gate1_rework.json`)
+
+| PDE (`d=100` Phase Diagram, `B=128`) | `r_eff(G_batch)` (`d=100` / `d=500`) | `r_eff(M_dev)` | `top8_E` | `grad1_E` | `batchSVD_E` | `Adv(vs_g1)` | `Adv(vs_bSVD)` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `pde1_iso` (fixed 12D) | `2.42` / `2.50` | `2.257` | `0.9886` | `0.5013` | **`0.9505`** | `+0.4873` | `+0.0381` |
+| `pde4_multipeak_sg` (fixed 12D) | `6.98` / `6.80` | `3.854` | `0.9788` | `0.2238` | **`0.9432`** | `+0.7551` | `+0.0357` |
+| `pde5_minimal_surface` (fixed 12D) | `7.96` / `7.78` | `3.209` | `0.9846` | `0.1129` | **`0.8689`** | `+0.8716` | `+0.1157` |
+| **`pde7_rot_quasilinear_ms` (full-$d$ rot)** | **`35.99` / `62.69`** | `12.396` | `0.6872` | `0.1421` | **`0.1540`** | `+0.5452` | **`+0.5333`** |
+| **`pde8_rot_sparse_ridge_lor` (full-$d$ rot)** | **`33.56` / `80.24`** | `6.710` | `0.8571` | `0.1445` | **`0.1647`** | `+0.7126` | **`+0.6924`** |
+
+| Block & Benchmark (`seeds=[0,1,2]`, WC-LR) | `Deflated-STDE (T=1)` | `Veto-1H (Batch-Grad-SVD)` | `STDE` (official) | `SDGD` | `Veto-1G (Grad-1)` | Winner |
+|---|---:|---:|---:|---:|---:|---|
+| **B1** `d=500 pde1_iso` (35s) | `0.104124 ± 0.016604` | `0.093077 ± 0.021684` | **`0.087055 ± 0.017757`** (`m=20`) / `0.110800` (`m=28`) | `0.125508 ± 0.000493` | `0.136300 ± 0.002197` | **`STDE(m=20)` > `Batch-Grad-SVD` > `Deflated`** |
+| **B2a** `d=500 pde4_multipeak_sg` (40s) | `0.192755 ± 0.003219` | **`0.144940 ± 0.009217`** | `0.211489 ± 0.004433` (`m=28`) | — | — | **`Batch-Grad-SVD` (`1.33×` over `Deflated`)** |
+| **B2b** `d=500 pde5_minimal_surface` (40s) | `0.462267 ± 0.028884` | **`0.435154 ± 0.004599`** | `0.463026 ± 0.015175` (`m=28`) | — | — | **`Batch-Grad-SVD` (`1.06×` over `Deflated`)** |
+| **B3** `d=100 pde7_rot_quasilinear_ms` (30s, SiLU) | `0.778861 ± 0.004556` | `0.740087 ± 0.012484` | **`0.710512 ± 0.005810`** (`m=16`) | `0.739162 ± 0.013478` | `0.768370 ± 0.006434` | **`STDE` (#1); `Deflated` #7/7 (`0.91×`)** |
+| **B4** `d=100 pde8_rot_sparse_ridge_lor` (30s, tanh) | `0.744846 ± 0.001149` | `0.744086 ± 0.002286` | `0.745116 ± 0.001089` (`m=16`) | **`0.743781 ± 0.002253`** | `0.744876 ± 0.001555` | **Tie (`1.00×`, high-residual floor)** |
+
+---
+
+## Historical Stage-0b Archive (Pre-Rework, Preserved Verbatim Without Modification)
+
+*(Note: Historical tables below used step-count LR `est_steps = max(int(budget_s * 600), 5000)` and pre-dated `Veto-1H Batch-Grad-SVD`; all 13 raw JSON files remain completely untouched for audit provenance.)*
+
+### 《冷水四问》Historical Top-Line Summary (Superseded by Gate 1 Rework Addendum Above)
 
 - **Q1 ($\Delta_{\text{net}}$ — Equal-Wall-Clock Final Relative $L_2$ Error, 3 Seeds `mean ± std`)**:
   - Across **ALL 3 core multi-directional PDEs** (`pde1_iso`, `pde4_multipeak_sg`, `pde5_minimal_surface`) × **BOTH dimensions (`d=100`, `d=500`)** × **ALL 3 seeds** (`18/18` seed-benchmark pairs), `Deflated-STDE (T=1, Adam)` achieves **100% #1 rank** against every non-oracle baseline:
