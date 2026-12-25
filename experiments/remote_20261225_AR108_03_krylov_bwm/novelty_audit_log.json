@@ -1,0 +1,280 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR108-03",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "research_subagent_A_Q1_Q2_Q5",
+          "model": "flash",
+          "queries": [
+            "Q1_de_embodied: \"controllability matrix\" (\"pseudoinverse\" OR \"Krylov\") (\"Koopman\" OR \"bilinear\" OR \"world model\") (\"encoder\" OR \"latent\" OR \"loss\")",
+            "Q1_de_embodied: (\"controllability Gramian\" OR \"controllability regularization\" OR \"controllability loss\") (\"Koopman\" OR \"bilinear\" OR \"latent dynamics\" OR \"world model\")",
+            "Q1_de_embodied: (\"Deep Koopman\" OR \"Bilinear Koopman\" OR \"Koopman autoencoder\") (\"inverse dynamics\" OR \"action inversion\" OR \"multi-step\" \"controllability\")",
+            "Q2_model_module: \"Bilinear World Models\" OR \"2609.36305\" OR \"2610.07540\" OR \"EP-IDM\" OR (\"LeWM\" \"world model\")",
+            "Q5_corpus_triplet: (\"Bilinear\" OR \"Koopman\") \"world model\" (\"Push-T\" OR \"PushT\" OR \"OGBench\")",
+            "Q2_model_module: \"Learning Koopman Representations with Controllability Guarantees\" OR \"Koopman World Model: Structured Dynamics for Efficient Planning\"",
+            "Q2_model_module: \"2610.07540\" OR \"Control-Oriented Structured Bilinear World Models under Partial Observation\" OR (\"EP-IDM\" \"world model\")",
+            "Q1_de_embodied: (\"Bilinear Koopman\" OR \"Deep Koopman\" OR \"DKUC\" OR \"Embed to Control\" OR \"Prediction, Consistency, Curvature\") (\"controllability matrix\" OR \"multi-step\" \"inverse\" OR \"pseudoinverse\" \"action\")",
+            "Q1_de_embodied: (\"underactuated\" (\"collapse\" OR \"rank\" OR \"uncontrollable\") (\"Koopman\" OR \"bilinear\" \"world model\")) OR (\"Cholesky-QR\" OR \"CholQR\") \"bilinear\""
+          ]
+        },
+        {
+          "name": "research_subagent_B_Q3_Q4_OpenReview",
+          "model": "flash",
+          "queries": [
+            "Q3_headline_paraphrase: \"controllability matrix\" OR \"controllability Gramian\" OR \"reachability Gramian\" \"Koopman\" OR \"world model\" OR \"state-space\" representation learning",
+            "Q3_headline_paraphrase: \"multi-step inverse dynamics\" OR \"multi-step action recovery\" \"Koopman\" OR \"bilinear\" OR \"linear\" \"world model\" OR \"latent\"",
+            "Q4_openreview: \"2609.36305\" OR \"2610.07540\" OR \"2606.20104\" OR \"2607.22430\"",
+            "Q3_headline_paraphrase: \"Gauss-Newton\" \"world model\" OR \"JEPA\" OR \"bilinear\" OR \"Koopman\" planning",
+            "Q3_headline_paraphrase: \"underactuated\" \"inverse dynamics\" OR \"bilinear\" \"world model\" OR \"representation collapse\" Koopman",
+            "Q4_openreview: site:openreview.net \"bilinear\" \"world model\" OR \"Bilinear World Models\"",
+            "Q4_openreview: site:openreview.net \"controllability\" \"world model\" OR \"controllability Gramian\" representation",
+            "Q4_openreview: site:openreview.net \"Koopman\" \"JEPA\" OR \"inverse dynamics\" \"JEPA\" OR \"EP-IDM\"",
+            "Q4_openreview: \"Bilinear World Models\" \"CholQR\" OR \"Gauss-Newton\" OR \"Krylov\" OR \"AC-State\" OR \"ACDF\""
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2609.36305",
+          "canonical_id": "arXiv:2609.36305",
+          "title": "Bilinear World Models: Learning Representations with Structured Dynamics for Efficient Control",
+          "venue": "arXiv (cs.RO, Sep 2026) / ICLR 2027 (EKdVFcc2Vm)",
+          "primary_category": "cs.RO",
+          "published": "2026-09-28",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Direct upstream anchor: Bilinear World Models parameterizes z_{t+1} = A z_t + M(z_t) a_t with M(z)=CholQR(B+Cz)R (forcing state-independent M(z)^T M(z)=R^T R) and strictly 1-step action recovery M(z_t)^+(z_{t+1}-A z_t). KrylovBWM proves its Underactuated Rank-m Collapse Theorem (exact zero-loss minimum erasing all n-m underactuated states, matching 2609.36305 Fig. 1 PCA collapse to m dims), replaces 1-step inversion with zero-parameter closed-form K-step algebraic Krylov controllability inversion C_K^+(z_{t+K}-A^K z_t) using 2-step endpoint-only fixed-point refinement and scale-invariant relative ridge, and relaxes constant-gain CholQR via bounded state-modulated M(z)=Q(z)diag(g(z))R.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.36305"
+        },
+        {
+          "arxiv_id": "2610.07540",
+          "canonical_id": "arXiv:2610.07540",
+          "title": "Preserving Unstable Modes Through Inverse Dynamics in JEPA World Models",
+          "venue": "arXiv (cs.LG, Oct 2026) / OpenReview ei8NxUoCD5",
+          "primary_category": "cs.LG",
+          "published": "2026-10-06",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Closest conceptual neighbor: EP-IDM proves that endpoint multi-step action reconstruction D_theta(z_t, z_{t+H}) -> a_{t:t+H-1} prevents encoder collapse on the H-step reachable subspace range(C_H) and unstable modes. Crucially, EP-IDM uses a separate parameterized neural inverse head D_theta decoupled from an unconstrained forward JEPA predictor P. KrylovBWM explicitly credits EP-IDM for endpoint reachable-subspace preservation, proves that decoupled neural EP-IDM bolted onto BWM still leaves the forward bilinear operator (A, M) poorly coupled and ill-conditioned for Gauss-Newton planning (mandatory Veto-1b baseline), and introduces weight-tied zero-parameter algebraic Krylov inversion C_K^+(z_{t+K}-A^K z_t) whose error decomposes into controllability-whitened multi-step forward error minus exact Krylov nullspace collapse penalty, directly conditioning planning-time Gauss-Newton J_K.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.07540"
+        },
+        {
+          "arxiv_id": "2611.11521",
+          "canonical_id": "arXiv:2611.11521",
+          "title": "K-PWM: Control-Oriented Structured Bilinear World Models under Partial Observation",
+          "venue": "arXiv (cs.RO, Nov 2026) / NeurIPS 2026",
+          "primary_category": "cs.RO",
+          "published": "2026-11-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "K-PWM couples Koopman-bilinear latent dynamics with a nonlinear observation decoder and EKF/RTS Gaussian belief smoothing trained via GECM on noisy partial vector observations + MPPI. KrylovBWM is a decoder-free visual JEPA bilinear world model trained end-to-end from pixels via closed-form K-step Krylov controllability inversion and state-modulated CholQR for Gauss-Newton planning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.11521"
+        },
+        {
+          "arxiv_id": "2603.19312",
+          "canonical_id": "arXiv:2603.19312",
+          "title": "LeWorldModel: Stable End-to-End Joint-Embedding Predictive Architecture from Pixels",
+          "venue": "arXiv (cs.LG, Mar 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-03-13",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "LeWorldModel (LeWM) uses an unconstrained Transformer predictor stabilized by isotropic Gaussian SIGReg with CEM planning; no structured bilinear transition, no closed-form Krylov controllability inversion, and ~1000x slower sampling-based planning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.19312"
+        },
+        {
+          "arxiv_id": "2606.20104",
+          "canonical_id": "arXiv:2606.20104",
+          "title": "Sensorimotor World Models: Perception for Action via Inverse Dynamics",
+          "venue": "arXiv (cs.LG, Jun 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-06-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SMWM regularizes a black-box JEPA world model with an unconstrained 1-step learned inverse dynamics network; suffers both 1-step underactuated rank-m blindness and decoupling between the inverse head and forward predictor.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.20104"
+        },
+        {
+          "arxiv_id": "2610.37588",
+          "canonical_id": "arXiv:2610.37588",
+          "title": "Understanding the limits of latent world models",
+          "venue": "arXiv (cs.LG, Oct 2026) / ICLR 2027 (WcwDYquMvl)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-27",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Diagnostic benchmark demonstrating LRC_30 collapse on 3-frame pixel models and depth 2-3 nonlinear observation mixing across LeWM, TD-MPC2, and DreamerV3; proposes no training fix. Adopted as our Suite 1 controlled underactuated and nonlinear-mixing stress test.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.37588"
+        },
+        {
+          "arxiv_id": "2607.10362",
+          "canonical_id": "arXiv:2607.10362",
+          "title": "A Control Theory of Predictability in Latent World Models",
+          "venue": "arXiv (cs.LG, Jul 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-07-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Analyzes on-manifold metric tax vs off-manifold extrapolation tax G_H in latent MPC and uses privileged ground-truth linear state readout W z_{t+1} - s_{t+1}. KrylovBWM is strictly label-free and targets underactuated controllability conditioning in bilinear world models.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.10362"
+        },
+        {
+          "arxiv_id": "2607.22430",
+          "canonical_id": "arXiv:2607.22430",
+          "title": "On the Identifiability of Controlled World Models",
+          "venue": "arXiv (cs.LG, Jul 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-07-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Establishes orthogonal identifiability of Gaussian-latent LeJEPA under linear dynamics and conditional action excitation; does not treat bilinear state-dependent M(z) or K-step Krylov controllability inversion.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.22430"
+        },
+        {
+          "arxiv_id": "2609.10464",
+          "canonical_id": "arXiv:2609.10464",
+          "title": "Semigroup-JEPA: Latent Dynamics Consistency for Zero-Shot Physics Generalization",
+          "venue": "arXiv (cs.LG, Sep 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-09-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Semigroup-JEPA trains LeWM with multi-step autoregressive forward rollout loss (our Veto-1a mechanism on bilinear dynamics) without closed-form K-step Krylov controllability inversion.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.10464"
+        },
+        {
+          "arxiv_id": "2610.19375",
+          "canonical_id": "arXiv:2610.19375",
+          "title": "One-Step Prediction Fidelity Is a Poor Proxy for Planning Performance in JEPA World Models",
+          "venue": "arXiv (cs.LG, Oct 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-14",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Diagnostic showing 1-step physical prediction fidelity saturates and decouples from planning (r=-0.010); motivates multi-horizon planning-aligned Krylov controllability objectives.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.19375"
+        },
+        {
+          "arxiv_id": "2610.31716",
+          "canonical_id": "arXiv:2610.31716",
+          "title": "Does LeWorldModel Preserve Local Action Geometry?",
+          "venue": "arXiv (cs.LG, Oct 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-22",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Diagnostic showing pretrained LeWM action-sensitivity Gram directions deviate by 36-42 deg on Reacher and OGBench Cube; proposes no training method.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.31716"
+        },
+        {
+          "arxiv_id": "2610.40931",
+          "canonical_id": "arXiv:2610.40931",
+          "title": "Learning Stabilizing Latent Feedback Controllers via Multi-Step Backward Losses",
+          "venue": "arXiv (math.OC, Oct 2026)",
+          "primary_category": "math.OC",
+          "published": "2026-10-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Studies multi-step backward losses in linear autoencoders for LTI feedback stabilization; no decoder-free visual bilinear world models, no Krylov endpoint action pseudoinverse, and no state-modulated contact gains.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.40931"
+        },
+        {
+          "arxiv_id": "2605.04793",
+          "canonical_id": "arXiv:2605.04793",
+          "title": "Bilinear Mamba-Koopman Neural MPC for Varying Dynamics",
+          "venue": "arXiv (cs.LG, May 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Uses a Mamba sequence backbone to generate time-varying bilinear Koopman matrices for convex MPC on low-dim state trajectories; no decoder-free visual encoder or K-step Krylov action recovery.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.04793"
+        },
+        {
+          "arxiv_id": "2609.22338",
+          "canonical_id": "arXiv:2609.22338",
+          "title": "Learning and Control Beyond Linearity: Towards a Non-asymptotic Theory for Bilinear Systems",
+          "venue": "arXiv (eess.SY, Sep 2026)",
+          "primary_category": "eess.SY",
+          "published": "2026-09-16",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Control-theoretic tutorial on non-asymptotic identification of fully observed bilinear systems; no visual representation learning or closed-form Krylov endpoint inversion.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.22338"
+        },
+        {
+          "arxiv_id": "2408.04200",
+          "canonical_id": "arXiv:2408.04200",
+          "title": "Koopman Operators in Robot Learning",
+          "venue": "IEEE Transactions on Robotics (2026)",
+          "primary_category": "cs.RO",
+          "published": "2026-01-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Survey of Koopman operator methods in robot learning; classical EDMD fits operators via forward snapshot pseudoinverses rather than training visual encoders via K-step Krylov endpoint action inversion.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2408.04200"
+        },
+        {
+          "arxiv_id": "2207.08229",
+          "canonical_id": "arXiv:2207.08229",
+          "title": "Guaranteed Discovery of Control-Endogenous Latent States with Multi-Step Inverse Models",
+          "venue": "NeurIPS 2022 / arXiv (Jul 2022)",
+          "primary_category": "cs.LG",
+          "published": "2022-07-17",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "AC-State uses a learned multi-step neural inverse classifier (z_t, z_{t+k}) -> a_t to filter exogenous noise in discrete/rich-observation MDPs; no bilinear dynamics, no closed-form Krylov controllability matrix C_K, and no Gauss-Newton planning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2207.08229"
+        },
+        {
+          "arxiv_id": "1506.07365",
+          "canonical_id": "arXiv:1506.07365",
+          "title": "Embed to Control: A Locally Linear Latent Dynamics Model for Control from Raw Images",
+          "venue": "NeurIPS 2015",
+          "primary_category": "cs.LG",
+          "published": "2015-06-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Embed to Control (E2C) learns locally linear VAE latent transitions via pixel reconstruction and variational inference; no decoder-free bilinear Koopman dynamics or K-step Krylov controllability inversion.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1506.07365"
+        },
+        {
+          "arxiv_id": "1712.09707",
+          "canonical_id": "arXiv:1712.09707",
+          "title": "Deep learning for universal linear embeddings of nonlinear dynamics",
+          "venue": "Nature Communications (2018)",
+          "primary_category": "math.DS",
+          "published": "2017-12-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Deep Koopman autoencoder for autonomous (uncontrolled) nonlinear dynamics using pixel/state reconstruction and multi-step forward loss; no actions or Krylov controllability action recovery.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1712.09707"
+        }
+      ],
+      "summary": "Dual independent zero-shared-context novelty audit (18 web queries across Q1-Q5 plus 8 g2 prefetch queries = 26 queries total) plus firsthand LaTeX source verification of Bilinear World Models (arXiv:2609.36305v2, ICLR 2027 EKdVFcc2Vm), EP-IDM (arXiv:2610.07540, OpenReview ei8NxUoCD5), K-PWM (arXiv:2611.11521), Limits of Latent WMs (arXiv:2610.37588, ICLR 2027 WcwDYquMvl), Control Theory of Predictability (arXiv:2607.10362), and P-Accept ICML/ICLR scan (top-10 ICML peer_mean_sim=0.206 >= 0.20, position_anchors=0/10). Searcher A verdict GREEN/LOW-YELLOW, Searcher B verdict DARK YELLOW -> conservative combined verdict YELLOW (zero RED collisions). Prior art positioning is razor-sharp: (1) EP-IDM (2610.07540) owns endpoint-only multi-step neural IDM D_theta(z_t, z_{t+K}) preserving range(C_K) in encoder phi, so KrylovBWM explicitly cites 2610.07540 upfront and proves why a decoupled neural EP-IDM head fails to couple and condition the forward bilinear transition (A, M) for Gauss-Newton planning, making BWM + Neural EP-IDM our mandatory Veto-1b baseline; (2) Bilinear World Models (2609.36305) is our direct upstream baseline (strictly 1-step M(z)^+ action recovery + constant-gain CholQR M^T M = R^T R); (3) Miao et al. (ICLR 2026, OpenReview jITPFROpWN, Learning Koopman Representations with Controllability Guarantees) uses continuous-time Neural ODE canonical parameterizations + Gramian conditioning rather than discrete-time weight-tied algebraic K-step Krylov endpoint action inversion; (4) KWM (Zhao et al., Oct 2026) and K-PWM (2611.11521) are cited with sharp deltas. Dec 2026 concurrent preprints (arXiv:2612.*) are strictly excluded per 2026-12-23 rule."
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+{
+  "hw_info": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "torch_version": "2.8.0+cu128"
+  },
+  "pre_assertions": {
+    "cartpole_t0_leakage": {
+      "zero_t0_leakage_verified": true,
+      "window": "cartpole_t=0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "nominal_mass",
+        "heavy_pole_mass"
+      ]
+    },
+    "pusht_t0_leakage": {
+      "zero_t0_leakage_verified": true,
+      "window": "pusht_t=0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "low_friction",
+        "high_friction"
+      ]
+    },
+    "cartpole_arm_parity": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "B1_BWM_1step",
+        "Veto1a_BWM_MultiStepFwd",
+        "Veto1e_BWM_MultiStepFwd_SIGReg",
+        "Veto1b_BWM_Neural_EPIDM",
+        "Veto1b_Plus_BWM_SIGReg_EPIDM",
+        "Veto1c_BWM_3Frame_SIGReg_IDM",
+        "KrylovBWM",
+        "KrylovBWM_WithGainMod",
+        "Abl_KrylovBWM_1StepAuto",
+        "Abl_KrylovBWM_BilinearGN1Step",
+        "Abl_KrylovBWM_FixedRidge"
+      ],
+      "matched_fields": {
+        "action_dim": 1,
+        "obs_dim": [
+          3,
+          64,
+          64
+        ],
+        "max_steps": 200,
+        "action_limit": 1.0,
+        "control_hz": 25.0
+      }
+    },
+    "pusht_arm_parity": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "B1_BWM_1step",
+        "Veto1a_BWM_MultiStepFwd",
+        "Veto1e_BWM_MultiStepFwd_SIGReg",
+        "Veto1b_BWM_Neural_EPIDM",
+        "Veto1b_Plus_BWM_SIGReg_EPIDM",
+        "Veto1c_BWM_3Frame_SIGReg_IDM",
+        "KrylovBWM",
+        "KrylovBWM_WithGainMod",
+        "Abl_KrylovBWM_1StepAuto",
+        "Abl_KrylovBWM_BilinearGN1Step",
+        "Abl_KrylovBWM_FixedRidge"
+      ],
+      "matched_fields": {
+        "action_dim": 2,
+        "obs_dim": [
+          3,
+          64,
+          64
+        ],
+        "max_steps": 100,
+        "action_limit": 1.0,
+        "control_hz": 10.0
+      }
+    }
+  },
+  "nullspace_sweep": {
+    "K2_Km2_unconstrained": {
+      "K": 2,
+      "Km": 2,
+      "p_dim": 2,
+      "n_ctrl": 4,
+      "use_coherent_basis": false,
+      "r2_act": 0.48859,
+      "r2_unact": 0.38166,
+      "r2_exogenous_distractor": 0.67732,
+      "latent_unact_to_act_var_ratio": 1.3461,
+      "pca_eff_rank": 5.5193,
+      "train_invK_mse": 0.3372393501922488,
+      "val_invK_krylov_mse": 1.334146,
+      "invK_val_over_train_ratio": 3.9561,
+      "val_CK_singular_values_mean": [
+        0.66716,
+        0.14443
+      ],
+      "grad_norm_p99": 19.2764,
+      "grad_norm_max": 317.7586,
+      "nan_or_inf_steps": 0,
+      "two_step_diff_mean": 0.03177
+    },
+    "K4_Km4_exact_nctrl": {
+      "K": 4,
+      "Km": 4,
+      "p_dim": 4,
+      "n_ctrl": 4,
+      "use_coherent_basis": true,
+      "r2_act": 0.90023,
+      "r2_unact": 0.41881,
+      "r2_exogenous_distractor": 0.51936,
+      "latent_unact_to_act_var_ratio": 0.02235,
+      "pca_eff_rank": 1.8436,
+      "train_invK_mse": 0.2679578428467115,
+      "val_invK_krylov_mse": 0.790477,
+      "invK_val_over_train_ratio": 2.95,
+      "val_CK_singular_values_mean": [
+        0.74124,
+        0.26124,
+        0.00831,
+        0.00033
+      ],
+      "grad_norm_p99": 17.1132,
+      "grad_norm_max": 637.2115,
+      "nan_or_inf_steps": 0,
+      "two_step_diff_mean": 0.10365
+    },
+    "K6_Km6_unconstrained_over": {
+      "K": 6,
+      "Km": 6,
+      "p_dim": 6,
+      "n_ctrl": 4,
+      "use_coherent_basis": false,
+      "r2_act": 0.88046,
+      "r2_unact": 0.42776,
+      "r2_exogenous_distractor": 0.53644,
+      "latent_unact_to_act_var_ratio": 0.03708,
+      "pca_eff_rank": 1.8318,
+      "train_invK_mse": 0.30426457325617473,
+      "val_invK_krylov_mse": 3.394183,
+      "invK_val_over_train_ratio": 11.1553,
+      "val_CK_singular_values_mean": [
+        0.70877,
+        0.35778,
+        0.06562,
+        0.00443,
+        0.00036,
+        1e-05
+      ],
+      "grad_norm_p99": 30.1244,
+      "grad_norm_max": 544.4188,
+      "nan_or_inf_steps": 0,
+      "two_step_diff_mean": 0.1013
+    },
+    "K6_p4_coherent_E": {
+      "K": 6,
+      "Km": 6,
+      "p_dim": 4,
+      "n_ctrl": 4,
+      "use_coherent_basis": true,
+      "r2_act": 0.89711,
+      "r2_unact": 0.41748,
+      "r2_exogenous_distractor": 0.53612,
+      "latent_unact_to_act_var_ratio": 0.03675,
+      "pca_eff_rank": 1.8982,
+      "train_invK_mse": 0.2966387967268626,
+      "val_invK_krylov_mse": 0.74202,
+      "invK_val_over_train_ratio": 2.5014,
+      "val_CK_singular_values_mean": [
+        0.67384,
+        0.17798,
+        0.01122,
+        0.00097
+      ],
+      "grad_norm_p99": 30.1244,
+      "grad_norm_max": 544.4188,
+      "nan_or_inf_steps": 0,
+      "two_step_diff_mean": 0.11261
+    }
+  }
+}
