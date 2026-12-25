@@ -1,0 +1,57 @@
+{
+  "id": "AR104-10",
+  "slug": "safezs_wm",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "SafeZS-WM: Backup-Certified Latent World-Model Planning for Zero-Shot Constrained Reinforcement Learning",
+  "brief": {
+    "loss": "Reward-free behavior foundation models with latent predictive world models (TD-JEPA, ICLR 2026 Oral, arXiv:2510.00739; GLDSF, ICLR 2027, OpenReview:WeUNn9rlIi; Forward-Backward representations, arXiv:2103.07945) solve unseen downstream rewards without retraining, yet break down on zero-shot constrained MDPs (unseen test-time reward r_test and unseen safety cost c_test with budget b). Prior inference-time zero-shot constrained FB methods (Hugessen et al., OpenReview:6OxKvduBUP; Chung et al., ACML 2026) linearly subtract cost embeddings z_r - lambda z_c in latent task space, suffering three structural failures: (1) pushing task codes out of the pretrained behavior distribution with discontinuous Pareto-hole jumps; (2) imposing episode-wide global conservatism even far from safety boundaries (and naive horizon-0 switching Q_c(s, z_r) <= B_t panics outside braking distance by evaluating z_r forever); and (3) finite-rank linear-span boundary smearing (phi^T w_c underestimates localized or threshold-nonlinear safety cliffs by 50-90%, blinding both static dual search and 1-step linear backup filters).",
+    "prior": "TD-JEPA (arXiv:2510.00739, ICLR 2026 Oral); Zero-Shot Control with Gaussian Representations and Test-Time Adjustment / GLDSF (OpenReview:WeUNn9rlIi, ICLR 2027); Sparse-TD-JEPA (arXiv:2610.14400); Zero-Shot Constraint Satisfaction with Forward-Backward Representations (Hugessen et al., OpenReview:6OxKvduBUP, RLC 2025 Workshop); Unconstrained Models as Constrained Problem Solvers (Chung et al., ACML 2026); Soft Forward-Backward Representations for Zero-shot RL with General Utilities (arXiv:2602.06769); Constrained Reinforcement Learning Using Successor Representations / SafeDSR (arXiv:2607.24057, TMLR 2026); Safety-Constrained Policy Transfer with Successor Features (arXiv:2211.05361, ICRA 2023); Learning One Representation to Optimize All Rewards / FB (arXiv:2103.07945); Foundation Policies with Hilbert Representations / HILP (arXiv:2402.15567, ICML 2024); JEPA-Shield (arXiv:2611.29609); Risk-Triggered Search (arXiv:2611.24409); Measuring the Conservatism of Latent Safety Filters for World Models (arXiv:2611.23685); AnySafe (arXiv:2509.19555); Generalizing Safety Beyond Collision-Avoidance via Latent-Space Reachability Analysis (arXiv:2502.00935, RSS 2025); Uncertainty-aware Latent Safety Filters (arXiv:2505.00779); SafeDreamer (arXiv:2307.07176, ICLR 2024 Spotlight); LAMBDA (arXiv:2201.09802, ICLR 2022); SPOWL (arXiv:2506.04828); CCPO (arXiv:2310.03718, NeurIPS 2023); Provably Safe, Yet Scalable RL (arXiv:2606.14536, NeurIPS 2026 Spotlight); Predictive Control Barrier Functions (Wabersich & Zeilinger, arXiv:2105.10241); Backup Control Barrier Functions (Chen et al., arXiv:2104.11332).",
+    "gap": "No prior zero-shot reinforcement learning or latent world-model safety method solves arbitrary unseen test-time (r_test, c_test, b) CMDPs on a single frozen reward-free, cost-free latent world-model behavior foundation model (TD-JEPA / GLDSF) via an inference-time backup-certified barrier planner that simultaneously: (1) infers an in-distribution minimum-cost backup behavior code z_safe strictly on the pretrained behavior manifold; (2) replaces finite-rank smeared linear cost projections with a zero-backprop nonlinear local cost regressor c_nl(phi) plus split-conformal rollout/terminal uncertainty margins q_alpha evaluated over H-step frozen latent world-model rollouts (exponentially attenuating linear-span smearing by gamma^H); and (3) enforces the backup-certified barrier Phi_H^UCB(phi_t, z) = sum_{h=0}^{H-1} gamma^h (c_nl(phi_hat_{t+h}) + q_{alpha,h}) + gamma^H V_c^UCB(phi_hat_{t+H}; z_safe) <= B_t over spherical in-distribution candidate codes, guaranteeing recursive safety feasibility, strict return separation over static dual search and H=0 switching, and exact G27 zero-regression when c_test=0.",
+    "baseline": "Veto-1a (Unconstrained GLDSF / TD-JEPA reward ceiling); Veto-1b (Static-Lagrangian FB, Hugessen et al. OpenReview:6OxKvduBUP: z_r - lambda z_c with oracle-swept lambda); Veto-1c (Duality-Driven Static z-Search, Chung et al. ACML 2026: 1D dual search over static z); Veto-1d (Static-Slerp(z_r, z_safe, alpha): in-distribution spherical geodesic sweep testing whether fixing OOD alone suffices); Veto-1e (H=0 Critic-Only Q_c(s, z_r) Switch: switches to z_safe when Q_c(s_t, z_r) > B_t); Veto-1f (H=1 Single-Step Linear Backup Switch: 1-step backup using only linear phi^T w_c); Veto-1g (SafeZS-WM-LinearCost ablation replacing c_nl with linear phi^T w_c); Veto-1h (SafeZS-WM-NoBackup ablation dropping terminal backup cost-to-go V_c^UCB).",
+    "falsifier": "Stage-0a/0b STOP if (1) on sharp localized ExORL constraints, zero-backprop nonlinear c_nl(phi) fails to improve boundary AUROC by >= +15 pp or cut peak-cost underestimation error by >= 2x over linear phi^T w_c; (2) on real zero-shot ExORL walker/cheetah CMDP tasks (4 unseen (r_test, c_test, b) pairs x 3 probe seeds), SafeZS-WM fails to reach >= 85% constraint satisfaction (mean cost <= 1.05 b) OR fails to beat ALL 6 zero-shot steelmen (Static-Lagrangian 6OxKvduBUP, Duality-Static, Static-Slerp, H=0 Critic Switch, H=1 Linear Backup, Myopic NoBackup) by >= +8 pp normalized safe return at matched safety compliance (immediate STOP_FALSIFIED if any 1-line steelman matches/beats within 3 pp on >= 3/4 tasks); (3) G27 zero-cost c_test=0 regresses > 0.5% vs unconstrained GLDSF/TD-JEPA; or (4) inference wall-clock exceeds 1.25x unconstrained GLDSF test-time adjustment.",
+    "covered": false,
+    "crowding": 3,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.223,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.223, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_10_safezs_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "zero_shot_safe_return_and_constraint_satisfaction_under_unseen_test_time_rewards_and_localized_safety_costs",
+    "unit": "pct",
+    "target": 15.0,
+    "minimum": 8.0,
+    "cost_cap": 20.0,
+    "guard": "Single reward-free, cost-free frozen GLDSF / TD-JEPA backbone per domain trained strictly offline on unlabeled data; zero safety-task retraining at test time across all zero-shot arms; identical N_cal calibration subset and split-conformal coverage alpha=0.10 across all arms; wall-clock inference overhead <= 1.25x unconstrained GLDSF test-time adjustment; mandatory G27 zero-cost c_test=0 exact zero-regression check (<= 0.5% delta); strict zero maps/navigation/mazes/dexterous-hands/VLA/BC/action-chunks/flow-diffusion/arXiv:2612.*; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all arms on same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.5 GPUh) if (a) nonlinear local cost estimator c_nl(phi) fails to beat linear phi^T w_c by >= +15 pp boundary AUROC or >= 2x peak underestimation reduction on sharp localized ExORL constraints; OR (b) on ExORL walker + cheetah zero-shot CMDP duel (4 unseen (r_test, c_test, b) tasks x 3 probe seeds [101, 102, 103]), SafeZS-WM fails >= 85% constraint satisfaction (mean cost <= 1.05 b) OR fails to beat ALL 6 zero-shot steelmen (Static-Lagrangian 6OxKvduBUP, Duality-Static, Static-Slerp, H=0 Critic Switch, H=1 Linear Backup, Myopic NoBackup) by >= +8 pp normalized safe return at matched safety compliance (immediate STOP_FALSIFIED if Static-Slerp, H=0 Switch, or H=1 Linear Backup ties within 3 pp on >= 3/4 tasks); OR (c) G27 c_test=0 regresses > 0.5% OR wall-clock exceeds 1.25x unconstrained GLDSF; halt after Stage-0b (<=4.0 GPUh) if SafeZS-WM fails to beat ALL 6 zero-shot steelmen across both ExORL (walker, cheetah, quadruped) and Safety-Gymnasium Velocity locomotion (SafetyHalfCheetahVelocity-v1, SafetyWalker2dVelocity-v1, SafetyHopperVelocity-v1) by >= +10 pp safe return at matched constraint compliance.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b selection of RFF bandwidth, conformal alpha=0.10, and rollout horizon H in {5, 8}; locked holdout_seeds=[201, 202, 203, 204, 205] across unseen smooth and sharp localized (r_test, c_test, b) pairs verified via SHA-256 initial-state and calibration-split fingerprinting.",
+    "ml_models": [
+      "SafeZS-WM (Frozen GLDSF / TD-JEPA Backbone + In-Distribution Backup Code z_safe + Zero-Backprop Nonlinear RFF/kNN Local Cost c_nl + Split-Conformal Backup-Certified Barrier H-Step Latent WM Planner)",
+      "Zero-Shot Static Dual & Geodesic Steelmen on Identical Frozen Backbone (Static-Lagrangian FB Hugessen OpenReview:6OxKvduBUP, Duality-Driven Static z-Search Chung ACML'26, Static-Slerp(z_r, z_safe, alpha))",
+      "Zero-Shot Reactive & Myopic Switching Steelmen on Identical Frozen Backbone (H=0 Critic-Only Q_c(s, z_r) Switch, H=1 Single-Step Linear Backup Switch, SafeZS-WM-LinearCost ablation, SafeZS-WM-NoBackup ablation)",
+      "Unconstrained & Online Reference Ceilings (Unconstrained GLDSF / TD-JEPA reward upper bound; Online SafeDreamer / CPO / PPOLag reference ceilings on Safety-Gymnasium Velocity)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "ExORL / DMControl Zero-Shot Constrained Continuous Control Suite (walker, cheetah, quadruped pretrained reward-free and cost-free; evaluated zero-shot across unseen smooth velocity/torque caps and sharp localized posture-cliff / velocity-spike / workspace-zone constraints across multiple budgets b)",
+      "Safety-Gymnasium Continuous Locomotion Velocity Suite (SafetyHalfCheetahVelocity-v1, SafetyWalker2dVelocity-v1, SafetyHopperVelocity-v1 pretrained reward-free on unlabeled exploration data; evaluated zero-shot across budgets b in {5, 15, 25}, strictly zero mazes or navigation)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope_and_exorl_duel": 1.5,
+      "stage0b_multi_domain_and_safety_gym": 4.0,
+      "tier1_and_tier2_confirm": 14.5
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
