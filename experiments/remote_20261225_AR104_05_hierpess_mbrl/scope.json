@@ -1,0 +1,57 @@
+{
+  "id": "AR104-05",
+  "slug": "hierpess_mbrl",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "HierPess-MBRL: Decoupling Within-Regime Epistemic Pessimism from Cross-Regime Dynamics Heterogeneity in Offline Model-Based RL",
+  "brief": {
+    "loss": "Offline model-based RL algorithms (MOPO, MOReL, CBOP, PMDB, MOBILE) prevent world-model exploitation by penalizing single-level ensemble predictive or Bellman disagreement inside every transition backup. However, when offline trajectories originate from unobserved, episode-persistent physical regimes (varying mass, friction, damping, or actuator gain), existing methods hit a three-way structural failure directly observed in AR104-04 Stage-0a (HalfCheetah-Coupled, N=250k): (1) pooled bootstrap ensembles (NaiveBoot MOBILE) blur distinct dynamics into a biased mixture mean and miscalibrate confounded support; (2) unsupervised trajectory-level EM (TrajEM) recovers hidden regimes at R^2=0.806-0.913, yet plugging clustered models into MOBILE's single-level Std_m(T_m Q) conflates in-support cross-regime physical heterogeneity with OOD epistemic error, causing a catastrophic -621.5pt over-pessimism collapse (CVaR20=-454.2 vs +167.3); and (3) removing per-step penalties altogether triggers joint OOD value explosion across critics (Vmin=+65.7, true CVaR20=-1297.9). Meanwhile, 2-line shared-weight context-conditioned MOBILE leaks support confidence across regimes under confounded asymmetric coverage, and independent per-cluster MOBILE learns specialist values Q_c^{pi_c*} misaligned with a shared robust policy.",
+    "prior": "MOBILE (Sun et al., ICML 2023); MAPLE (Chen et al., NeurIPS 2021); Depeweg et al. (arXiv:1710.07283, ICML 2018); Bayes Adaptive MCTS for Offline MBRL (arXiv:2410.11234, 2024); V2A (OpenReview gU3fCranJf, ICML 2026 poster); LoDADA (arXiv:2602.21072, 2026); PMDB (arXiv:2210.06692, NeurIPS 2022); ROMBRL (OpenReview eB5i7caric, ICML 2026 poster); NEUBAY (OpenReview NHu6haXTM9, ICML 2026 poster); PETS (arXiv:1805.12114, NeurIPS 2018); Lu et al. (arXiv:2110.04135, ICLR 2022); MOPO (arXiv:2005.13239, NeurIPS 2020); MOReL (arXiv:2005.05951, NeurIPS 2020); CBOP (arXiv:2210.03802, ICLR 2023); RAMBO-RL (arXiv:2204.12581, NeurIPS 2022); COMBO (arXiv:2102.08363, NeurIPS 2021); CORRO (Yuan & Lu, ICML 2022); QAvatar (OpenReview kTXRFtWHnM, ICLR 2026 poster); C4 (OpenReview drOy5wi6Qq, ICLR 2026 poster); MOBODY (OpenReview 7c0YS3cuno, ICLR 2026 poster).",
+    "gap": "No prior offline model-based RL framework derives and implements a single-step fixed-Q 3-way nested ANOVA Bellman variance decomposition (Proposition 1) separating per-step aleatoric noise (averaged out via K_MC>=5 backup sampling), within-regime OOD epistemic variance (penalized per step, with optional cluster-IQR scale normalization), and cross-regime in-support physical heterogeneity (excluded from per-step backups), instantiated via zero-privilege trajectory-level soft-EM clustering (with w_{i,c}<0.05 truncation and capacity-matched 5-fold held-out trajectory CV-NLL homogeneity guard), strictly segregated C x B nested trajectory-bootstrap sub-ensembles (preventing cross-regime confidence leakage under confounded coverage), and joint-policy within-regime pessimistic critics unified with unbiased pure-rollout MVE Stateless Exact-CVaR/Boltzmann control and tempered info-gated zero-retrain online Bayesian regime filtering.",
+    "baseline": "Veto-1 #1 (Tuned-beta Pooled & Clustered Parents): Tuned-beta NaiveBoot MOBILE-(C*B) & Tuned-beta TrajEM MOBILE (full sweep beta in {0.1, 0.3, 0.5, 1.0, 1.5} testing whether AR104-04 -621.5pt collapse is an untuned-beta artifact) & Zero-Penalty World-Coupled; Veto-1 #2 (0-EM/0-BIC History Steelman): History-K4 Asymmetric MOBILE (4-step history world model & critic + Markovian actor + online history actor); Veto-1 #3 (0-B-Nesting Steelman): TrajEM + Within-RND (B=1 per cluster + per-cluster RND novelty penalty); Veto-1 #4 (Strong Shared-Weight Theorem-2 Steelman): Context-Cond FiLM MOBILE (FiLM-modulated shared-weight dynamics & critic + within-regime Std_b + Stateless CVaR); Veto-1 #5 (Shared-Q & Specialists): Shared-Q Within-Variance MOBILE & Indep-MOBILE-Mix (full QMDP Mode B); Veto-1 #6 (Stage-0b SOTA): MAPLE (NeurIPS 2021), PMDB (2210.06692), ROMBRL (2505.13709), NEUBAY-style (2512.04341 LayerNorm + adaptive truncation), and Oracle-Regime Upper Bound.",
+    "falsifier": "Stage-0a-Lite (<=2.5 GPUh, probe_seeds=[101,102]) HARD BEHEADING STOP if (1) Tuned-beta TrajEM MOBILE (best over beta in {0.1,0.3,0.5,1.0,1.5}) comes within 5% CVaR20 of HierPess-MBRL; (2) HierPess-MBRL Zero-Shot Markovian CVaR20 fails to beat BOTH History-K4 Asymmetric MOBILE AND TrajEM + Within-RND by >= +8%, OR on Confounded coverage fails to beat Context-Cond FiLM MOBILE by >= +8% CVaR20 AND +0.06 cross-regime OOD AUROC; (3) capacity-matched 5-fold CV-NLL guard degrades >2% on homogeneous multi-behavior Hopper-medium-expert (same physics, two behavior policies); Stage-0b STOP if fails >= +12% MuJoCo CVaR20 or >= +10pp MetaWorld-v3 CVaR20 success.",
+    "covered": false,
+    "crowding": 4,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.179,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (0/10 position anchors; top-10 ICML 2026 main-track multi-regime, robust/offline world-model RL, CVaR MDP & credal ensemble peers)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_05_hierpess_mbrl",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "heterogeneous_offline_mbrl_worst20_cvar_and_online_bayes_filtered_return_gain_over_pooled_and_context_mobile",
+    "unit": "pct",
+    "target": 25.0,
+    "minimum": 12.0,
+    "cost_cap": 20.0,
+    "guard": "Capacity-matched Tuned-beta NaiveBoot/TrajEM MOBILE (C*B models, 2C Q-heads, beta in {0.1,0.3,0.5,1.0,1.5}); History-K4 Asymmetric MOBILE; TrajEM+Within-RND; FiLM Context-Cond MOBILE; K_MC>=5 backup sampling; unbiased pure-rollout MVE J_c; w_{i,c}<0.05 soft-weight cutoff; capacity-matched 5-fold CV-NLL homogeneity guard (replacing NN BIC) verified on Hopper-medium-expert (same physics, two behavior policies, <=2% regression); per-regime strong behavior policies (HalfCheetah >=2500, Hopper >=1500, Walker2d >=2000, MetaWorld-v3 >=75% oracle); dual in_hull/out_hull test slices; tempered info-gated online Bayes filter; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; same physical GPU.",
+    "stop": "Stage-0a-Lite (<=2.5 GPUh, probe_seeds=[101,102]) HARD BEHEADING STOP if (1) Tuned-beta TrajEM MOBILE comes within 5% CVaR20 of HierPess-MBRL; OR (2) HierPess-MBRL Zero-Shot Markovian CVaR20 fails to beat BOTH History-K4 Asymmetric MOBILE AND TrajEM+Within-RND by >= +8%, OR on Confounded coverage fails to beat Context-Cond FiLM MOBILE by >= +8% CVaR20 and +0.06 cross-regime OOD AUROC; OR (3) 5-fold CV-NLL guard degrades >2% on homogeneous Hopper-medium-expert (fix guard before proceeding). Stage-0b STOP if fails >= +12% MuJoCo CVaR20 AND >= +10 pp MetaWorld-v3 CVaR20 success.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] (Stage-0a-Lite uses [101, 102]) for CV-NLL threshold and within-regime beta_in calibration (locked across tasks); locked holdout_seeds=[201, 202, 203, 204, 205] with disjoint held-out test physics realizations explicitly sliced into in_hull (convex-hull interpolation) and out_hull (extrapolation) verified via SHA-256 parameter fingerprinting.",
+    "ml_models": [
+      "HierPess-MBRL (Zero-Privilege Soft-EM C-Regime Clustering + BIC C=1 Guard + Strictly Segregated C x B Nested Bootstrap Ensembles + Joint-Policy Within-Regime Pessimistic Twin-Q Critics Q_c + Stateless Exact-CVaR/Boltzmann Actor & Zero-Retrain Online Bayes Filter)",
+      "Parent & Collapse Reference Suite (Capacity-Matched NaiveBoot MOBILE-(C*B), TrajEM MOBILE Total-Std, Zero-Penalty World-Coupled Stateless-CVaR)",
+      "Three Surgical Veto-1 Killers (Shared-Q Within-Variance MOBILE, Shared-Weight Context-Conditioned MOBILE, Indep-MOBILE-Mix Specialists)",
+      "Adaptive & Robust Offline MBRL SOTA (MAPLE NeurIPS'21, PMDB 2210.06692, ROMBRL-style Stackelberg ICML'26 eB5i7caric, Oracle-Regime Upper Bound)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "MuJoCo Heterogeneous Offline Control (HalfCheetah, Hopper, Walker2d, Ant — Discrete K=4 mass/friction/gain regimes, Confounded Asymmetric-Coverage regimes, Continuous physics manifold theta~U([0.5,1.5]^2), plus Homogeneous D4RL Hopper/Walker2d-medium BIC guardrail)",
+      "MetaWorld-v3 Heterogeneous Contact Manipulation (metaworld 3.1.2: push-v3, drawer-open-v3, door-open-v3, pick-place-v3 — Unobserved object mass/friction/contact-stiffness regimes in discrete, confounded, and continuous settings)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_lite_beheading": 2.5,
+      "stage0b_prototype_duel": 2.5,
+      "tier1_and_tier2_confirm": 15.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}

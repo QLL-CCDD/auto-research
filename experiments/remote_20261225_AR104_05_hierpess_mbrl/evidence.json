@@ -1,0 +1,130 @@
+{
+  "schema_version": "4.0",
+  "id": "AR104-05",
+  "slug": "hierpess_mbrl",
+  "stage": "stage0a_lite_probe",
+  "verdict": "STOP",
+  "date": "2026-12-25",
+  "gpu_host": "boden-4090d-4cards-2 (boden4c2-gpu0, NVIDIA GeForce RTX 4090 D 24 GiB, strict torch.float32, allow_tf32=False, a2r per-card queue)",
+  "total_gpu_hours": {
+    "data_generation_and_fix": 0.63,
+    "stage0a_lite_duel_and_surgical": 2.74,
+    "notes": "ar104-05-s0a-duel ran 2.02 GPUh (stopped early after discrete 2-seed + confounded s=101 ANOVA falsified Theorem 2) + ar104-05-s0a-surgical ran 0.72 GPUh (confounded 2-seed ANOVA/AUROC + s=101 beta=1.0 duel + discrete HierPess beta=0.5/1.0 2-seed)."
+  },
+  "external_review_patches_applied": [
+    "P0-1: Proposition 1 single-step fixed-Q 3-way ANOVA decomposition; K_MC=5 stochastic backup mean per sub-model; raw Std_b vs cluster-IQR scale-norm comparison; unbiased pure-rollout MVE J_c (zero beta_in bias); soft-weight cutoff w_{i,c} < 0.05 -> 0.",
+    "P0-2: Abolished classic NN BIC; replaced with capacity-matched 5-fold held-out trajectory CV-NLL + paired bootstrap 95% CI; added official D4RL hopper_medium_expert-v2 (same physics, medium+expert dual behavior policies) as homogeneous negative control.",
+    "P0-3: Implemented all lethal Veto-1 steelmen: Tuned-beta NaiveBoot MOBILE & Tuned-beta TrajEM MOBILE (beta in {0.1,0.3,0.5,1.0,1.5}), History-K4 Asymmetric MOBILE (0 EM / 0 BIC), TrajEM + Within-RND (0 B-layer nesting), strong FiLM Context-Cond MOBILE, Shared-Q Within-MOBILE; added 7 near-neighbor citations + 3 G36 arXiv verifications to novelty_audit_log.json.",
+    "P0-4: Tempered forgetting (rho=0.98) + info-gated (q10 cross-cluster var) + dimensional temperature (T_filt=out_dim) Mode B online Bayesian filter; per-regime strong behavior policies (all length 1000.0); dual in_hull/out_hull test slices.",
+    "P0-5: Executed Stage-0a-Lite (probe_seeds=[101, 102], 3 minimal benchmarks, 7 lethal arms) and evaluated all 3 pre-registered Hard Beheading Gates."
+  ],
+  "raw_evidence_artifacts": [
+    {
+      "path": "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_data_summary.json",
+      "sha256": "ece3e328b7ac348c100fb25106cee0e7f0c0b7d495c67ddfbaa6136c77ca0840"
+    },
+    {
+      "path": "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_duel.json",
+      "sha256": "e03594b88b26dba9c26a2c088ab658e12c137b16f9c830cfd2ac6b00c8c2ee3e"
+    },
+    {
+      "path": "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_surgical.json",
+      "sha256": "de6cb1cd531574751a71778862e245fdcc3664e2b3e4f6dd4f35b24bd785ed77"
+    }
+  ],
+  "triggered_falsifiers": [
+    {
+      "id": "stop_1_discrete_bistability_and_steelman_loss",
+      "gate": "Hard Gate #2a & #2b & NaiveBoot parity on halfcheetah:discrete (seeds=[101, 102])",
+      "status": "TRIGGERED",
+      "evidence": {
+        "source": [
+          "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_duel.json",
+          "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_surgical.json"
+        ],
+        "halfcheetah_discrete_2seed_zs_cvar20": {
+          "TrajEM-Within-RND_best": -54.9,
+          "Tuned-NaiveBoot-MOBILE_b1.0": -71.5,
+          "History-K4-Asym-MOBILE_b1.0": -155.6,
+          "HierPess-MBRL_b1.5": -165.3,
+          "HierPess-MBRL_b1.0": -184.3,
+          "HierPess-MBRL_b0.5": -194.8,
+          "Tuned-TrajEM-MOBILE_best": -202.7,
+          "SharedQ-Within-MOBILE_b1.5": -233.5,
+          "HierPess-ScaleNorm_b1.5": -435.5,
+          "ContextCond-FiLM-MOBILE_b1.5": -440.9
+        },
+        "hierpess_seed_bistability": {
+          "beta_0.5": {"s101_cvar20": -555.9, "s101_Vhat": 10836.4, "s102_cvar20": 166.3, "s102_Vhat": 0.5, "mean_cvar20": -194.8},
+          "beta_1.0": {"s101_cvar20": -114.3, "s101_Vmin": -9964.4, "s102_cvar20": -254.2, "s102_Vmin": -2855.7, "mean_cvar20": -184.3},
+          "beta_1.5": {"s101_cvar20": 13.5, "s101_Vmin": -14350.7, "s102_cvar20": -344.0, "s102_Vmin": -39703.0, "mean_cvar20": -165.3}
+        },
+        "mechanism": "Under unsupervised TrajEM (mass_r2=0.47-0.56 on discrete), impure clusters induce a multiplicative Bellman feedback bistability (Q_c -> Std_b(T_{c,b} Q_c) -> Q_c): across all beta_in in {0.5, 1.0, 1.5}, HierPess-MBRL flips across seeds between positive OOD explosion (Vhat=+10836.4 at b=0.5 s101) and negative critic collapse (Vmin=-9964 to -39703 at b=1.0/1.5), failing to beat 0-nesting TrajEM+Within-RND (-54.9), Tuned-NaiveBoot-MOBILE (-71.5), or History-K4-Asym-MOBILE (-155.6) at any fixed beta_in on 2-seed ZS_CVaR20."
+      }
+    },
+    {
+      "id": "stop_2_theorem2_confounded_film_no_leakage",
+      "gate": "Hard Gate #2c (Theorem 2: >= +0.06 cross-regime OOD AUROC over Context-Cond FiLM on halfcheetah:confounded)",
+      "status": "TRIGGERED",
+      "evidence": {
+        "source": "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_surgical.json",
+        "group_sa_support_separability_auroc": 0.9862,
+        "cross_regime_ood_auroc_2seed_mean": {
+          "HierPess_segregated_within": 0.9244,
+          "TrajEM_Within_RND": 0.9218,
+          "ContextCond_FiLM_within": 0.9021,
+          "NaiveBoot_total_std": 0.5648,
+          "TrajEM_total_std": 0.5566
+        },
+        "gap_HierPess_minus_FiLM": 0.0223,
+        "confounded_s101_matched_b1.0_duel": {
+          "HierPess-MBRL": {"zs_cvar20": 1145.9, "in_hull": 2850.2, "out_hull": 481.5, "zs_mean": 2538.8, "ob_cvar20": 1571.3},
+          "ContextCond-FiLM-MOBILE": {"zs_cvar20": 821.0, "in_hull": 499.2, "out_hull": 1142.8, "zs_mean": 2574.7, "ob_cvar20": 2012.4},
+          "TrajEM-Within-RND": {"zs_cvar20": -222.9, "zs_mean": 457.0, "ob_cvar20": -194.5},
+          "NaiveBoot-MOBILE": {"zs_cvar20": -711.4, "zs_mean": 901.8, "ob_cvar20": -711.4}
+        },
+        "mechanism": "FiLM-modulated shared-weight dynamics do NOT suffer catastrophic cross-regime confidence leakage (AUROC 0.9021 vs 0.9244, gap +0.0223 << +0.06 gate), and in matched beta=1.0 RL on confounded s=101 FiLM outperforms segregated HierPess on Out-Hull (+1142.8 vs +481.5), ZS_Mean (+2574.7 vs +2538.8), and Online Bayes (+2012.4 vs +1571.3)."
+      }
+    },
+    {
+      "id": "stop_3_cv_nll_homogeneity_guard_bidirectional_failure",
+      "gate": "Hard Gate #3 (Capacity-matched 5-fold CV-NLL homogeneity guard on official D4RL hopper-medium-expert-v2)",
+      "status": "TRIGGERED",
+      "evidence": {
+        "source": [
+          "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_duel.json",
+          "experiments/remote_20261225_AR104_05_hierpess_mbrl/results/stage0a_lite_surgical.json"
+        ],
+        "hopper_medium_expert_hom_false_positive": {
+          "s101_delta_ll": 1.13468,
+          "s101_ci95": [1.02221, 1.23751],
+          "s102_delta_ll": 1.23345,
+          "s102_ci95": [1.13017, 1.3328],
+          "selected_C": [4, 4]
+        },
+        "halfcheetah_confounded_s102_false_negative": {
+          "s102_delta_ll": -3.57379,
+          "s102_mass_r2": 0.4768,
+          "selected_C": 1
+        },
+        "mechanism": "Even with exact capacity-matched M_tot=4 models and 5-fold held-out trajectory CV-NLL, splitting a homogeneous multi-behavior dataset (medium+expert) by state region still lowers local MLP NLL by +1.13..1.23 nats/step (false split to C=4), while on genuinely heterogeneous confounded s=102 EM local optima caused delta_ll=-3.57 (false collapse to C=1)."
+      }
+    }
+  ],
+  "confirmed_positive_phenomena_and_leads": [
+    {
+      "id": "confirmed_gate1_tuned_trajem_cannot_escape_trilemma",
+      "finding": "Across the full 5-point beta sweep {0.1, 0.3, 0.5, 1.0, 1.5} on halfcheetah:discrete (2 seeds), TrajEM-MOBILE total Std_{c,b} NEVER escapes OOD blowup vs cross-regime over-pessimism (best 2-seed ZS_CVaR20=-202.7, ZS_Mean=-21.8 vs Tuned-NaiveBoot -71.5 / +572.9; Vhat=-46278 at b=1.5), and its OOD AUROC collapses to 0.43-0.60 while within-regime Std_b achieves 0.81-0.94 (exact 3-way ANOVA identity verified to <=7e-4)."
+    },
+    {
+      "id": "lead_nonmultiplicative_within_pessimism_plus_film",
+      "finding": "When EM succeeds cleanly (confounded s=101, mass_r2=0.851) and beta=1.0 avoids divergence, BOTH HierPess-MBRL (ZS_CVaR20=+1145.9, In-Hull=+2850.2) and FiLM Context-Cond MOBILE (ZS_CVaR20=+821.0, Out-Hull=+1142.8, OB_CVaR20=+2012.4) beat NaiveBoot-MOBILE (-711.4) by +1532 to +2724 points. A viable next-generation direction must (a) replace multiplicative Q-dependent Std_b(T Q) with bounded/non-multiplicative within-regime conservatism to eliminate the bistability cliff, and (b) replace trajectory NLL clustering with a behavior-invariant dynamics-residual test."
+    }
+  ],
+  "source_code_artifacts": [
+    "experiments/remote_20261225_AR104_05_hierpess_mbrl/src/env_and_data.py",
+    "experiments/remote_20261225_AR104_05_hierpess_mbrl/src/hierpess_core.py",
+    "experiments/remote_20261225_AR104_05_hierpess_mbrl/src/stage0a_microscope.py",
+    "experiments/remote_20261225_AR104_05_hierpess_mbrl/src/stage0a_lite_surgical_check.py"
+  ]
+}

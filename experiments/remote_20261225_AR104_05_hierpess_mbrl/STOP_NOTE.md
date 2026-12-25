@@ -1,0 +1,19 @@
+# AR104-05 (`HierPess-MBRL`) Stage-0a-Lite STOP Note
+
+- **Date**: `2026-12-25` | **Stage**: `Stage-0a-Lite` (`probe_seeds=[101, 102]`) | **Verdict**: **`STOP` (3/3 Hard Falsifiers Triggered)**
+- **GPU Host**: `boden-4090d-4cards-2` (`boden4c2-gpu0`, RTX 4090 D 24 GiB, strict `torch.float32`, `allow_tf32=False`, launched exclusively via `a2r` per-card queue)
+- **External Review P0 Patches**: All 5 surgical patches from blank review (`chat:c-e02bfe786d`) were fully integrated before running Stage-0a-Lite.
+
+## Cold-Water Four Questions (Q1–Q4)
+- **Q1 ($\Delta_{\text{net}}$)**: On `halfcheetah:discrete` (2-seed mean `ZS_CVaR20`), `HierPess-MBRL` achieves **`-165.3`** (`b=1.5`), **`-184.3`** (`b=1.0`), and **`-194.8`** (`b=0.5`) — **losing** to `TrajEM + Within-RND` (`-54.9`, `-110.4pt`), `Tuned-NaiveBoot-MOBILE` (`-71.5`, `-93.8pt`), and `History-K4-Asym-MOBILE` (`-155.6`, `-9.7pt`) at EVERY fixed $\beta_{\text{in}} \in \{0.5, 1.0, 1.5\}$. On `halfcheetah:confounded` (`s=101`, matched `b=1.0`), `HierPess-MBRL` beats `NaiveBoot` (`+1145.9` vs `-711.4`), `Within-RND` (`-222.9`), and `ContextCond-FiLM` (`+821.0`) on `ZS_CVaR20`, **but** Theorem 2's cross-regime OOD AUROC gap vs `ContextCond-FiLM` is only **`+0.0223`** (`0.9244` vs `0.9021`, failing the `+0.06` hard gate), and `FiLM` beats `HierPess` on `Out-Hull` (`+1142.8` vs `+481.5`) and `Online Bayes` (`+2012.4` vs `+1571.3`).
+- **Q2 (Main vs Guardrail)**: Main heterogeneous tracks (`halfcheetah:discrete`, `halfcheetah:confounded`) and homogeneous negative control (`official D4RL hopper_medium_expert-v2`, same physics + medium/expert policies) are reported strictly separately.
+- **Q3 (Where It Fails — 3 Structural Root Causes)**:
+  1. **Multiplicative Bellman-Std Bistability Cliff**: Under unsupervised `TrajEM` (`mass_r2 = 0.47–0.56` on `discrete`), impure clusters cause `-\beta_{\text{in}} \mathrm{Std}_b(\hat{\mathcal{T}}_{c,b} Q_c)` to flip across seeds between positive OOD explosion (`b=0.5, s=101: Vhat=+10,836.4, CVaR20=-555.9`) and multiplicative negative critic collapse (`b=1.0/1.5: Vmin=-9,964` to `-39,703`), leaving NO stable global $\beta_{\text{in}}$.
+  2. **Theorem 2 Falsified Under Strong FiLM**: FiLM-modulated shared-weight models do NOT leak cross-regime support confidence (`0.9021` vs `0.9244`, gap `+0.0223 << +0.06`), and shared trunks actually improve out-of-hull extrapolation (`+1142.8` vs `+481.5`).
+  3. **Bidirectional Failure of Trajectory CV-NLL Homogeneity Guard**: Even with exact capacity matching ($M_{\text{tot}}=4$) and 5-fold trajectory CV-NLL, homogeneous multi-behavior `hopper-medium-expert-v2` falsely splits to `C=4` (`delta_ll = +1.135 / +1.233`, `CI95 = [1.02, 1.33]`) via local state-space MLP fitting, while heterogeneous `confounded s=102` falsely collapses (`delta_ll = -3.574`).
+- **Q4 (Independent Sample Size)**: `probe_seeds=[101, 102]`, 10 disjoint held-out test regimes (5 `in_hull` + 5 `out_hull`) × 5 CRN eval seeds per regime = 50 eval episodes per arm per seed; all 3 raw JSON artifacts archived with SHA-256 hashes.
+
+## Confirmed Positive Findings & Reusable Leads
+1. **Gate #1 Confirmed**: `TrajEM-MOBILE` (total `Std_{c,b}`) cannot be saved by tuning $\beta \in \{0.1..1.5\}$ (`2-seed best = -202.7 / Mean -21.8`; OOD AUROC collapses to `0.43–0.60`), confirming the AR104-04 cross-regime variance conflation phenomenon is real and NOT an untuned-$\beta$ artifact.
+2. **Patch #1 ScaleNorm Verdict**: Raw $\mathrm{Std}_b$ (`-165.3 / +957.7`) strictly dominates cluster-IQR reweighting (`HierPess-ScaleNorm`: `-435.5 / +244.7, Vhat=-3504.4`).
+3. **Reusable Lead**: Combining **FiLM shared-weight context conditioning** (strong out-of-hull generalization & `OB_CVaR20=+2012.4`) with **non-multiplicative / bounded within-regime conservatism** and a **behavior-invariant physics-residual homogeneity test** resolves all three failure modes uncovered here.
