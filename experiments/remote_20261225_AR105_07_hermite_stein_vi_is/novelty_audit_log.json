@@ -1,0 +1,691 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR105-07",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_auditor_a_math_vi_is_stein",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Hermite\" \"Stein\" \"Fisher divergence\" orthogonal decomposition variational inference importance sampling"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"radial\" \"Stein\" curvature OR Hessian \"heavy-tailed\" variational inference importance sampling"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Pareto\" \"tail index\" \"importance sampling\" \"Fisher divergence\" OR \"Stein\" OR \"Hessian\""
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"triangular\" diffeomorphism OR \"funnel\" variational inference \"Stein\" OR \"Hermite\" OR \"score\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Rotated Mean-Field Variational Inference\" \"Iterative Gaussianization\" OR \"projected Fisher information\" OR \"2510.07732\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Paananen\" \"IWMM\" \"Vehtari\" \"PSIS\" \"Yao\" \"VSBC\" variational inference diagnostic"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"1910.13398\" OR \"2210.10566\" OR \"2305.10068\" OR \"2503.18075\" \"Kock\" \"Tan\" variational inference"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Cai\" \"BaM\" \"Modi\" \"GSM-VI\" \"EigenVI\" \"Welandawe\" \"Dhaka\" variational inference"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"2609.26272\" \"Mode Collapse Is Cheap to Detect\" OR \"2607.18836\" \"Bindoff\" OR \"2610.16851\" \"Radial Tail Repair\""
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"Student-t\" \"variational inference\" \"post-hoc\" OR \"repair\" OR \"heavy-tailed\" OR \"Doubly Adaptive Importance Sampling\" 2024 2025 2026"
+            }
+          ]
+        },
+        {
+          "name": "independent_auditor_b_flows_funnels_bnn_q5",
+          "queries": [
+            {
+              "category": "Q2_model_module",
+              "query": "\"Marginal Tail-Adaptive Flows\" Laszkiewicz OR \"Tails of Lipschitz Triangular Flows\" Jaini OR \"Flexible Tails for Normalizing Flows\" Hickling"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Beyond ELBOs\" Blessing 2024 OR \"Flow Annealed Importance Sampling\" Midgley OR \"Pathfinder\" Zhang Carpenter"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Automatic Reparameterisation of Probabilistic Programs\" Gorinova OR \"Baptista\" \"Marzouk\" \"Zahm\" \"SING\" transport maps"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"2610.16851\" \"Radial Tail Repair\" OR \"2410.24054\" \"EigenVI\" OR \"2510.21598\" \"Fisher meets Feynman\" OR \"2503.04246\" \"Weighted Fisher\""
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"Copula-SVI\" \"Vine-Copula Variational Inference\" \"Stein Refining\" OR \"Stein Diffusion Guidance\" OR \"Gaussian Mean Field Variational Inference can Overestimate\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Laplace Redux\" Daxberger OR \"SWAG\" Maddox OR \"Sticking the Landing\" Roeder OR \"Importance Weighted Variational Inference\" Domke Sheldon"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"post-hoc\" (\"variational inference\" OR \"Laplace approximation\" OR \"normalizing flow\") (\"importance sampling\" OR \"Student-t\" OR \"tail\" OR \"preconditioning\") 2023 2024 2025 2026"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"posteriordb\" OR \"Eight Schools\" OR \"Neal's funnel\") (\"PSIS\" OR \"importance sampling\" OR \"variational inference\") (\"diagnostic\" OR \"repair\" OR \"Stein\" OR \"tail\" OR \"spectral\" OR \"post-hoc\")"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"Eight Schools\" OR \"Neal's funnel\") (\"Bayesian logistic regression\" OR \"posteriordb\") (\"PSIS\" OR \"variational inference\" OR \"normalizing flow\" OR \"FAB\")"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"Bayesian neural network\" (\"heavy-tailed\" OR \"Student-t\" OR \"Laplace\" OR \"post-hoc\" OR \"importance sampling\") (\"repair\" OR \"PSIS\" OR \"k-hat\" OR \"Stein\")"
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2510.07732",
+          "canonical_id": "arXiv:2510.07732",
+          "title": "Rotated Mean-Field Variational Inference and Iterative Gaussianization",
+          "venue": "JRSS-B 2026 / arXiv Oct 2025",
+          "primary_category": "stat.CO",
+          "published": "2026-12-03",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest mathematical neighbor (Chen & Liu, Rotated MFVI & Iterative Gaussianization): uses Hermite ANOVA of projected Fisher information and relative-score PCA E[z g_Z^T] inside an iterative training loop to choose orthogonal rotations for MFVI + 1D flows from scratch. AR105-07 instead operates strictly post-hoc and training-free on any frozen VI/Flow/Laplace/Neural-Sampler posterior, decomposes total Fisher divergence into E_0+E_1+E_>=2, proves the exact Gaussian IS Pareto tail-index spectral identity lambda_max(H_w^(0)) = k* with O(Ndr) matrix-free Lanczos scaling, derives exact zero-boundary radial-weighted Stein curvature H_w^(m) & zero-variance tau_tail for heavy tails, and extracts closed-form triangular funnel diffeomorphisms from (Q_2, T).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.07732"
+        },
+        {
+          "arxiv_id": "2410.24054",
+          "canonical_id": "arXiv:2410.24054",
+          "title": "EigenVI: score-based variational inference with orthogonal function expansions",
+          "venue": "NeurIPS 2024 Spotlight",
+          "primary_category": "stat.ML",
+          "published": "2024-01-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "EigenVI (Cai et al.) parameterizes and trains a new weighted Hermite-polynomial variational family from scratch by minimizing Fisher divergence on posteriordb (exponentially scaled in basis degree, later compressed via tensor networks in QuanVI 2609.39164). AR105-07 never trains a Hermite density family; it applies Hermite-Stein orthogonal decomposition as a post-hoc diagnostic on any frozen proposal and executes closed-form diffeomorphic repair (spectral, Student-t, funnel).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.24054"
+        },
+        {
+          "arxiv_id": "2510.21598",
+          "canonical_id": "arXiv:2510.21598",
+          "title": "Fisher meets Feynman: score-based variational inference with a product of experts",
+          "venue": "NeurIPS 2025 Spotlight",
+          "primary_category": "stat.ML",
+          "published": "2025-01-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Fisher meets Feynman (Cai, Gower, Blei, Saul) trains a product of Student-t experts from scratch via convex Fisher-divergence optimization. AR105-07 diagnoses and repairs arbitrary frozen approximate posteriors without retraining via exact zero-boundary radial-weighted Stein curvature H_w^(m) and closed-form Student-t/spectral/funnel proposals.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.21598"
+        },
+        {
+          "arxiv_id": "2610.16851",
+          "canonical_id": "arXiv:2610.16851",
+          "title": "Radial Tail Repair: Post-Training Correction for Diffusion and Flow Models",
+          "venue": "arXiv Oct 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-10-12",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Radial Tail Repair (Cherkaoui, Halconruy, Ocello) rescales frozen diffusion/flow radii post-training using EVT quantile matching against empirical target data samples in generative modeling. AR105-07 operates in the unnormalized-density Bayesian VI/IS regime with zero target samples, proving the exact zero-boundary-term radial-weighted Stein curvature identity H_w^(m) from autodiff scores g_Z and unifying spectral, Student-t, and hierarchical funnel repair with tractable importance weights.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.16851"
+        },
+        {
+          "arxiv_id": "1507.02646",
+          "canonical_id": "arXiv:1507.02646",
+          "title": "Pareto Smoothed Importance Sampling",
+          "venue": "JMLR 2024",
+          "primary_category": "stat.CO",
+          "published": "2015-07-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary G42 diagnostic target (Vehtari et al., PSIS): fits a 1D GPD to upper-tail scalar importance weights to produce k-hat (verified verbatim in Stan pathfinder/psis.hpp:L137-287, ArviZ array.py:L360/loo_approximate_posterior.py:L71, and R loo/R/psis.R:L211-326). AR105-07 proves scalar PSIS k-hat suffers typical-set blindness (false passes <0.70 under massive logZ bias on correlated MFVI and Student-t targets) and cannot distinguish shift vs correlation vs heavy tails vs funnels, whereas Hermite-Stein spectral curvature recovers exact k* = lambda_max(H_w^(0)) and drives closed-form repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1507.02646"
+        },
+        {
+          "arxiv_id": "1802.02538",
+          "canonical_id": "arXiv:1802.02538",
+          "title": "Yes, but Did It Work?: Evaluating Variational Inference",
+          "venue": "ICML 2018",
+          "primary_category": "stat.ML",
+          "published": "2018-02-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Yao et al. (Yes, but Did It Work?) introduces PSIS k-hat + VSBC to flag VI failures on Eight Schools and Bayesian models, without decomposing the geometric cause or providing post-hoc repair. AR105-07 resolves failure modes via E_0/E_1/E_>=2, tau_tail, and (Q_2, T) and repairs them training-free.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1802.02538"
+        },
+        {
+          "arxiv_id": "1906.08850",
+          "canonical_id": "arXiv:1906.08850",
+          "title": "Implicitly Adaptive Importance Sampling",
+          "venue": "Stat. Comput. 2021",
+          "primary_category": "stat.CO",
+          "published": "2019-06-20",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary G42 post-hoc repair target & mandatory steelman baseline (Paananen et al., IWMM, verified verbatim in ArviZ loo_moment_match.py:L19-21,L265-310): estimates affine shift/covariance from importance-weighted draws. AR105-07 proves IWMM suffers catastrophic rank collapse at low ESS (Ionosphere bias -14 nats, Fault -52 nats, Student-t5 ESS drops 6x, G27 clean ESS drops to 0.845), whereas unweighted Stein precision I - H_w^(0) remains full-rank even at ESS=0.002 and handles heavy tails and funnels.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1906.08850"
+        },
+        {
+          "arxiv_id": "1709.02536",
+          "canonical_id": "arXiv:1709.02536",
+          "title": "Covariances, Robustness, and Variational Bayes",
+          "venue": "JMLR 2018",
+          "primary_category": "stat.ME",
+          "published": "2017-09-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary G42 Gaussian-only repair target (Giordano, Broderick, Jordan, LRVB): repairs MFVI covariance via linear response of MFVI fixed-point equations; restricted to Gaussian covariance of MFVI optima, inapplicable to frozen flows/neural samplers, and leaves heavy-tailed k*=1 and hierarchical funnels unaddressed.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1709.02536"
+        },
+        {
+          "arxiv_id": "1910.13398",
+          "canonical_id": "arXiv:1910.13398",
+          "title": "Stein's Lemma for the Reparameterization Trick with Exponential Family Mixtures",
+          "venue": "ICML 2019",
+          "primary_category": "stat.ML",
+          "published": "2019-10-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Lin, Khan & Schmidt generalize Stein's lemma to exponential-family mixtures for natural-gradient VI optimization. AR105-07 benchmarks 1-step Gaussian Stein-NGVI as an explicit steelman baseline (NGVI-1StepG), proving Gaussian-only Stein updates fail on Student-t heavy tails (262x higher logZ error than Ours) and funnels (4.8x lower ESS on Neal's Funnel), and contributes the orthogonal E_0/E_1/E_>=2 + k* identity, zero-boundary H_w^(m), and degree-2 Hermite funnel diffeomorphism.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1910.13398"
+        },
+        {
+          "arxiv_id": "2210.10566",
+          "canonical_id": "arXiv:2210.10566",
+          "title": "Second order stochastic gradient update for Cholesky factor in Gaussian variational approximation from Stein's Lemma",
+          "venue": "JRSS-B 2025",
+          "primary_category": "stat.ME",
+          "published": "2022-10-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Tan uses Stein's lemma for iterative second-order Cholesky Gaussian VI optimization; not a post-hoc frozen-posterior diagnostic, IS k* estimator, heavy-tail detector, or funnel diffeomorphism.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2210.10566"
+        },
+        {
+          "arxiv_id": "2307.07849",
+          "canonical_id": "arXiv:2307.07849",
+          "title": "Variational Inference with Gaussian Score Matching",
+          "venue": "NeurIPS 2023",
+          "primary_category": "stat.ML",
+          "published": "2023-01-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "GSM-VI (Modi et al.) iteratively trains a Gaussian VI approximation via closed-form score matching; Gaussian-only optimizer rather than frozen-posterior diagnostic + non-Gaussian heavy-tail/funnel repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2307.07849"
+        },
+        {
+          "arxiv_id": "2402.14758",
+          "canonical_id": "arXiv:2402.14758",
+          "title": "Batch and match: black-box variational inference with a score-based divergence",
+          "venue": "ICML 2024",
+          "primary_category": "stat.ML",
+          "published": "2024-07-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "BaM (Cai et al.) performs iterative proximal batch-and-match Gaussian score VI; Gaussian-only training algorithm without Hermite-Stein failure triage, Student-t upgrade, or funnel repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.14758"
+        },
+        {
+          "arxiv_id": "2503.18075",
+          "canonical_id": "arXiv:2503.18075",
+          "title": "Variational inference for hierarchical models with conditional scale and skewness corrections",
+          "venue": "JCGS 2026 / arXiv Mar 2025",
+          "primary_category": "stat.ME",
+          "published": "2025-03-23",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Kock, Tan, Bansal & Nott train structured conditional-scale and skewed Gaussian VI for pre-specified global-local hierarchical models. AR105-07 operates black-box post-hoc on any frozen posterior, automatically discovering the parent-child funnel DAG and exact gamma_k from degree-2 Hermite score tensors (Q_2, T) with zero retraining.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.18075"
+        },
+        {
+          "arxiv_id": "2503.04246",
+          "canonical_id": "arXiv:2503.04246",
+          "title": "Weighted Fisher divergence for high-dimensional Gaussian variational inference",
+          "venue": "arXiv Mar 2025",
+          "primary_category": "stat.CO",
+          "published": "2025-03-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Chen, Nott & Tan optimize a weighted Fisher divergence during training for sparse-precision Gaussian VI; distinct from AR105-07's exact zero-boundary radial-weighted Stein curvature H_w^(m) and zero-variance tau_tail diagnostic for frozen posteriors.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.04246"
+        },
+        {
+          "arxiv_id": "2404.18556",
+          "canonical_id": "arXiv:2404.18556",
+          "title": "Doubly Adaptive Importance Sampling",
+          "venue": "JCGS 2026 / arXiv Apr 2024",
+          "primary_category": "stat.CO",
+          "published": "2024-04-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DAIS (van den Boom, Cremaschi, Thiery) runs iterative Stein-lemma adaptive importance sampling over Gaussian proposals; does not decompose Fisher divergence, estimate radial tail index H_w^(m), or construct closed-form Student-t/funnel diffeomorphisms.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2404.18556"
+        },
+        {
+          "arxiv_id": "2305.10068",
+          "canonical_id": "arXiv:2305.10068",
+          "title": "Stein $Π$-Importance Sampling",
+          "venue": "NeurIPS 2023",
+          "primary_category": "stat.CO",
+          "published": "2023-01-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Stein Pi-IS (Wang et al.) reweights fixed sample points on posteriordb via an O(N^3) kernel Stein quadratic program; cannot generate new draws beyond proposal support when tails/funnels are missed, whereas AR105-07 diagnoses and transforms the proposal itself prior to IS.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2305.10068"
+        },
+        {
+          "arxiv_id": "2609.26272",
+          "canonical_id": "arXiv:2609.26272",
+          "title": "Mode Collapse Is Cheap to Detect: A Ground-Truth-Free Pre-Flight Check for Neural Samplers",
+          "venue": "arXiv Sep 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-08-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Xu (Mode Collapse Is Cheap to Detect) detects globally missed modes via multi-start second-order mode finding. Explicitly acknowledged as complementary to AR105-07, which diagnoses support-accessible covariance/tail/funnel geometry under q_Z.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.26272"
+        },
+        {
+          "arxiv_id": "2607.18836",
+          "canonical_id": "arXiv:2607.18836",
+          "title": "Partial pooling predicts cross-validation reliability: a closed-form triage and Rao-Blackwellised cure for hierarchical LOO",
+          "venue": "arXiv Jul 2026",
+          "primary_category": "stat.ME",
+          "published": "2026-07-21",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Bindoff predicts hierarchical LOO-CV PSIS failures using Gelman-Pardoe pooling factors and applies Rao-Blackwellised LOO; strictly LOO-CV specific with zero overlap with Hermite-Stein Fisher curvature or proposal repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.18836"
+        },
+        {
+          "arxiv_id": "2609.39164",
+          "canonical_id": "arXiv:2609.39164",
+          "title": "Quantum-Inspired Score-Based Variational Inference",
+          "venue": "NeurIPS 2026 / arXiv Sep 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-09-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "QuanVI (Cong et al.) scales EigenVI's trained Hermite-polynomial variational family using tensor networks; train-time VI family rather than post-hoc frozen-posterior diagnostic and diffeomorphic repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.39164"
+        },
+        {
+          "arxiv_id": "2610.10870",
+          "canonical_id": "arXiv:2610.10870",
+          "title": "Transformed Samplers with Variance Reduction",
+          "venue": "arXiv Oct 2026",
+          "primary_category": "stat.ML",
+          "published": "2026-10-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Liu, Titsias & Dellaportas train bijections with Poisson control variates for MCMC/IS variance reduction; train-time control variates without Hermite-Stein failure decomposition or training-free repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.10870"
+        },
+        {
+          "arxiv_id": "2407.04967",
+          "canonical_id": "arXiv:2407.04967",
+          "title": "posteriordb: Testing, Benchmarking and Developing Bayesian Inference Algorithms",
+          "venue": "AISTATS 2025",
+          "primary_category": "stat.CO",
+          "published": "2024-07-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "posteriordb (Magnusson et al.) provides standardized Bayesian models and reference MCMC draws; primary public benchmark suite for AR105-07.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2407.04967"
+        },
+        {
+          "arxiv_id": "2406.07423",
+          "canonical_id": "arXiv:2406.07423",
+          "title": "Beyond ELBOs: A Large-Scale Evaluation of Variational Methods for Sampling",
+          "venue": "ICML 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-06-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Beyond ELBOs (Blessing et al.) benchmarks neural samplers and shows ELBO hides mode/tail failure; motivates score-based non-ELBO diagnostics without providing Hermite-Stein decomposition or post-hoc repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2406.07423"
+        },
+        {
+          "arxiv_id": "2208.01893",
+          "canonical_id": "arXiv:2208.01893",
+          "title": "Flow Annealed Importance Sampling Bootstrap",
+          "venue": "ICLR 2023",
+          "primary_category": "cs.LG",
+          "published": "2022-08-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "FAB (Midgley et al.) trains normalizing flows via AIS and alpha=2 divergence; used as a frozen neural-sampler backbone audited and repaired by AR105-07.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2208.01893"
+        },
+        {
+          "arxiv_id": "1907.04481",
+          "canonical_id": "arXiv:1907.04481",
+          "title": "Tails of Lipschitz Triangular Flows",
+          "venue": "ICML 2020",
+          "primary_category": "math.ST",
+          "published": "2019-07-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Jaini et al. prove Lipschitz triangular flows cannot turn Gaussian tails into polynomial heavy tails and train Student-t base flows; motivates AR105-07's post-hoc training-free base Student-t_nu upgrade.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1907.04481"
+        },
+        {
+          "arxiv_id": "2206.10311",
+          "canonical_id": "arXiv:2206.10311",
+          "title": "Marginal Tail-Adaptive Normalizing Flows",
+          "venue": "ICML 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-06-21",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "mTAF (Laszkiewicz et al.) trains marginal tail-adaptive Student-t flows from scratch; train-time architecture rather than post-hoc score-diagnosed repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2206.10311"
+        },
+        {
+          "arxiv_id": "2406.16971",
+          "canonical_id": "arXiv:2406.16971",
+          "title": "Flexible Tails for Normalizing Flows",
+          "venue": "ICML 2025",
+          "primary_category": "stat.ML",
+          "published": "2024-06-22",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TTF (Hickling & Prangle) trains an erfc tail-transform layer during normalizing flow training; not post-hoc or Stein-curvature diagnosed.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2406.16971"
+        },
+        {
+          "arxiv_id": "2605.20068",
+          "canonical_id": "arXiv:2605.20068",
+          "title": "Tail Annealing for Heavy-Tailed Flow Matching",
+          "venue": "ICML 2026",
+          "primary_category": "stat.ML",
+          "published": "2026-05-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Pachebat uses Hill estimators on empirical data samples to pre-transform heavy-tailed targets before flow-matching training; requires data samples and train-time transformation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.20068"
+        },
+        {
+          "arxiv_id": "1906.03028",
+          "canonical_id": "arXiv:1906.03028",
+          "title": "Automatic Reparameterisation of Probabilistic Programs",
+          "venue": "ICML 2020",
+          "primary_category": "stat.ML",
+          "published": "2019-06-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Gorinova, Moore & Hoffman (VIP) require probabilistic program AST access and joint variational optimization to interpolate centered/non-centered parameterizations; AR105-07 recovers funnel DAGs and exact gamma_k black-box post-hoc from (Q_2, T).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1906.03028"
+        },
+        {
+          "arxiv_id": "2101.03093",
+          "canonical_id": "arXiv:2101.03093",
+          "title": "Learning non-Gaussian graphical models via Hessian scores and triangular transport",
+          "venue": "arXiv Jan 2021",
+          "primary_category": "stat.ML",
+          "published": "2021-01-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SING (Baptista, Marzouk, Morrison, Zahm) learns sparse graphical structure and monotone triangular transport maps from target samples via integrated Hessian scores; requires target samples and iterative regression rather than frozen-proposal degree-2 Hermite funnel inversion.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2101.03093"
+        },
+        {
+          "arxiv_id": "2106.14806",
+          "canonical_id": "arXiv:2106.14806",
+          "title": "Laplace Redux -- Effortless Bayesian Deep Learning",
+          "venue": "NeurIPS 2021",
+          "primary_category": "cs.LG",
+          "published": "2021-06-28",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Laplace Redux (Daxberger et al.) provides scalable post-hoc Gaussian Laplace approximations for BNNs; serves as a frozen high-d posterior backbone audited and repaired via AR105-07's O(Ndr) matrix-free Lanczos Stein spectral + Student-t correction.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2106.14806"
+        },
+        {
+          "arxiv_id": "1902.02476",
+          "canonical_id": "arXiv:1902.02476",
+          "title": "A Simple Baseline for Bayesian Uncertainty in Deep Learning",
+          "venue": "NeurIPS 2019",
+          "primary_category": "cs.LG",
+          "published": "2019-02-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SWAG (Maddox et al.) constructs low-rank Gaussian BNN posteriors from SGD iterates; serves as a baseline/backbone without Stein Fisher diagnostics or post-hoc tail repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1902.02476"
+        },
+        {
+          "arxiv_id": "2203.15945",
+          "canonical_id": "arXiv:2203.15945",
+          "title": "A Framework for Improving the Reliability of Black-box Variational Inference",
+          "venue": "JMLR 2024",
+          "primary_category": "stat.ML",
+          "published": "2022-03-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Welandawe et al. (RABVI) combine robust BBVI stopping rules with PSIS k-hat; relies on scalar PSIS k-hat without Stein spectral decomposition or non-Gaussian post-hoc repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2203.15945"
+        },
+        {
+          "arxiv_id": "2103.01085",
+          "canonical_id": "arXiv:2103.01085",
+          "title": "Challenges and Opportunities in High-dimensional Variational Inference",
+          "venue": "NeurIPS 2021",
+          "primary_category": "cs.LG",
+          "published": "2021-03-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Dhaka et al. diagnose high-d BBVI failure empirically via PSIS k-hat; diagnostic study without Hermite-Stein orthogonal decomposition, radial Stein curvature, or closed-form repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2103.01085"
+        },
+        {
+          "arxiv_id": "1808.09034",
+          "canonical_id": "arXiv:1808.09034",
+          "title": "Importance Weighting and Variational Inference",
+          "venue": "NeurIPS 2018",
+          "primary_category": "cs.LG",
+          "published": "2018-08-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Domke & Sheldon (IWVI) optimize the importance-weighted ELBO during VI training; train-time objective orthogonal to post-hoc frozen-proposal diagnostics and repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1808.09034"
+        },
+        {
+          "arxiv_id": "1703.09194",
+          "canonical_id": "arXiv:1703.09194",
+          "title": "Sticking the Landing: Simple, Lower-Variance Gradient Estimators for Variational Inference",
+          "venue": "NeurIPS 2017",
+          "primary_category": "stat.ML",
+          "published": "2017-03-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Roeder, Wu & Duvenaud (Sticking the Landing) reduce VI training gradient variance by dropping the score term; train-time estimator orthogonal to post-hoc Hermite-Stein auditing.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1703.09194"
+        },
+        {
+          "arxiv_id": "1511.01437",
+          "canonical_id": "arXiv:1511.01437",
+          "title": "The sample size required in importance sampling",
+          "venue": "Ann. Appl. Probab. 2018",
+          "primary_category": "math.PR",
+          "published": "2015-11-04",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Chatterjee & Diaconis establish the exp(KL) sample-size requirement for IS; foundational theory motivating proposal repair prior to IS.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1511.01437"
+        },
+        {
+          "arxiv_id": "2102.05407",
+          "canonical_id": "arXiv:2102.05407",
+          "title": "Advances in Importance Sampling",
+          "venue": "Int. Stat. Rev. 2022",
+          "primary_category": "stat.CO",
+          "published": "2021-02-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Elvira, Martino & Robert critique Kish ESS as a scalar weight diagnostic; motivates AR105-07's score-based geometric diagnostics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2102.05407"
+        },
+        {
+          "arxiv_id": "2108.03782",
+          "canonical_id": "arXiv:2108.03782",
+          "title": "Pathfinder: Parallel quasi-Newton variational inference",
+          "venue": "JMLR 2022",
+          "primary_category": "stat.ML",
+          "published": "2021-08-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Pathfinder (Zhang, Carpenter, Gelman, Vehtari) builds quasi-Newton Gaussian/mixture proposals + scalar PSIS resampling (verified verbatim in Stan pathfinder/psis.hpp); serves as a strong baseline & upstream target for AR105-07.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2108.03782"
+        },
+        {
+          "arxiv_id": "1703.01717",
+          "canonical_id": "arXiv:1703.01717",
+          "title": "Measuring Sample Quality with Kernels",
+          "venue": "ICML 2017",
+          "primary_category": "stat.ML",
+          "published": "2017-03-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Gorham & Mackey (IMQ-KSD) introduce kernelized Stein discrepancy for sample quality auditing in O(N^2) with kernel bandwidth selection; outputs an un-decomposed scalar without isolating E_0/E_1/E_>=2, k*, radial tail slope, or closed-form proposal repair. Mandatory diagnostic baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1703.01717"
+        },
+        {
+          "arxiv_id": "1910.04102",
+          "canonical_id": "arXiv:1910.04102",
+          "title": "Validated Variational Inference via Practical Posterior Error Bounds",
+          "venue": "AISTATS 2020",
+          "primary_category": "stat.ML",
+          "published": "2019-10-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Huggins et al. (VIABEL) derive Wasserstein/moment error bounds from PSIS-estimated chi-square divergence; relies on scalar weight tail estimates rather than score-based Hermite-Stein curvature and does not repair proposals.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1910.04102"
+        },
+        {
+          "arxiv_id": "2410.11067",
+          "canonical_id": "arXiv:2410.11067",
+          "title": "Variational Inference in Location-Scale Families: Exact Recovery of the Mean and Correlation Matrix",
+          "venue": "AISTATS 2025",
+          "primary_category": "stat.ML",
+          "published": "2025-04-23",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Margossian & Saul analyze theoretically when misspecified VI recovers posterior means/correlations under symmetry; pure theory without post-hoc diagnostic or repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.11067"
+        },
+        {
+          "arxiv_id": "2302.12419",
+          "canonical_id": "arXiv:2302.12419",
+          "title": "A Targeted Accuracy Diagnostic for Variational Approximations",
+          "venue": "AISTATS 2023",
+          "primary_category": "stat.ML",
+          "published": "2023-04-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Targeted Accuracy Diagnostic for Variational Approximations evaluates accuracy of specific user-chosen scalar expectations; does not decompose full Fisher divergence into E_0/E_1/E_>=2, estimate IS Pareto k* or radial tail slope tau_tail, or repair proposals.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2302.12419"
+        },
+        {
+          "arxiv_id": "2505.24243",
+          "canonical_id": "arXiv:2505.24243",
+          "title": "Model-Informed Flows for Bayesian Inference",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-01-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Model-Informed Flows for Bayesian Inference designs and trains hierarchical normalizing-flow architectures from model structure; train-time architecture rather than post-hoc black-box score diagnosis and closed-form diffeomorphic repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.24243"
+        },
+        {
+          "arxiv_id": "2611.20995",
+          "canonical_id": "arXiv:2611.20995",
+          "title": "CONGA: Compiling Gaussian Fiber Geometry for Structured Bayesian Inference",
+          "venue": "arXiv Nov 2026",
+          "primary_category": "stat.CO",
+          "published": "2026-11-16",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CONGA compiles conditional Gaussian fiber geometry from structured probabilistic models for MCMC warmup; requires explicit model compilation rather than black-box post-hoc VI/IS diagnostics and repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.20995"
+        },
+        {
+          "arxiv_id": "2603.18845",
+          "canonical_id": "arXiv:2603.18845",
+          "title": "Preconditioning Hamiltonian Monte Carlo by minimizing Fisher Divergence",
+          "venue": "arXiv Mar 2026",
+          "primary_category": "stat.CO",
+          "published": "2026-03-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Preconditioning Hamiltonian Monte Carlo by minimizing Fisher Divergence optimizes HMC mass matrices during MCMC warmup; orthogonal to frozen VI/Flow/IS post-hoc diagnostics, k* identification, heavy-tail Student-t upgrading, and triangular funnel repair.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.18845"
+        }
+      ],
+      "summary": "Dual-path independent novelty audit (strictly <= 2026-11, zero arXiv:2612.*). Independent Auditor A (27 queries, Math/VI/IS/Stein, verdict: YELLOW, 0 RED) and Independent Auditor B (22 queries, Flows/Neural Samplers/Funnels/BNN/posteriordb Q5, verdict: YELLOW, 0 RED) plus Path-1 batch_novelty_fetch across arXiv + OpenAlex + 57k P-Accept ICML/ICLR presets and Q5 benchmark triplets. Zero RED collisions. Closest neighbors cleanly demarcated: Chen & Liu (2510.07732, JRSS-B 2026, iterative training-loop relative-score PCA for Rotated MFVI), Cai et al. (2410.24054 EigenVI & 2510.21598 Fisher meets Feynman, from-scratch Fisher-divergence VI training), Cherkaoui et al. (2610.16851, empirical target-sample EVT Radial Tail Repair for generative models), Kock et al. (2503.18075, JCGS 2026, trained conditional-scale hierarchical VI), Baptista et al. (2101.03093 SING), Vehtari et al. (1507.02646, JMLR 2024 PSIS), Paananen et al. (1906.08850, Stat. Comput. 2021 IWMM), Giordano et al. (1709.02536, LRVB), Lin-Khan-Schmidt (1910.13398), Tan (2210.10566), Modi et al. (2307.07849 GSM-VI), Cai et al. (2402.14758 BaM), Xu (2609.26272 Mode Collapse Pre-Flight), and ICML 2026 accepted peers (Copula-SVI LeAekHRHLZ, Stein Diffusion Guidance LwdCB259lF, Gaussian MFVI Overestimate RG7maF4bGu). No pre-2026-12 work combines: (1) orthogonal Hermite-Stein Fisher decomposition E_0+E_1+E_>=2 of a frozen posterior with the exact Gaussian IS Pareto tail-index spectral identity lambda_max(H_w^(0)) = k* and O(Ndr) matrix-free Lanczos scaling; (2) exact zero-boundary-term radial-weighted Stein curvature H_w^(m) and zero-variance Gaussian control-variate tail index tau_tail for Gaussian & Student-t bases; (3) post-hoc black-box degree-2 Hermite funnel DAG discovery (Q_2, T) -> 1D Newton closed-form triangular funnel diffeomorphism; and (4) unified G27-guarded training-free posterior correction."
+    }
+  ]
+}
