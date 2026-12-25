@@ -977,6 +977,9 @@ class TestPr62AuditFixesRegression(unittest.TestCase):
                 _, _, proof = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, qdata)
                 # Prior failed attempt (attempt=1, 120s) + verified final execution wall_seconds (60s) = 180s
                 self.assertEqual(proof["billed_seconds"], 180.0)
+                # Missing cpu_seconds falls back conservatively to billed_seconds (never silently 0.0)
+                self.assertEqual(proof["cpu_seconds"], 180.0)
+                self.assertEqual(proof["cpu_seconds_source"], "wall_clock_fallback")
                 # Runner lost on attempt=2 (no attempt=2 record written): attempts=2, only attempt=1 (3600s) + wall_seconds=60s -> 3660s
                 q_lost = {"tasks": [dict(qdata["tasks"][0], attempts=2, attempt_records=[{"attempt": 1, "wall_s": 3600.0}])]}
                 _, _, proof_lost = gbh._verify_harvest_actual_cost_candidate(bst, "NV1-01-h1", td_p, q_lost)

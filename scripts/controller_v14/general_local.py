@@ -8,8 +8,10 @@ import math
 import os
 from pathlib import Path
 import re
+import subprocess
 
 from general import RESOURCES, add_costs, effective_budget, exceeds, pointer, timestamp
+from general_bridge import ResourceCostMismatch
 from general_store import atomic, encoded, evidence, immutable, lock, scoped
 from plan_gate import read_object
 from plan_science import description, fields, merge_acceptance_opportunities, text
@@ -17,6 +19,7 @@ from plan_strategy import digest, stopped, utc_stamp
 
 
 HANDOFF = "codex_handoff.json"
+HANDOFF_TX = "handoff_tx.json"
 RESULT = "codex_result.json"
 REOPEN_TX = "reopen_tx.json"
 
@@ -61,10 +64,54 @@ def validate_continuation(value):
         raise ValueError("local acceptance requires a scoped continuation decision and reason")
 
 
+def _finalize_handoff_tx(controller, area):
+    """Idempotently complete or roll back an interrupted handoff commit journal."""
+    tx_path = area / HANDOFF_TX
+    if not tx_path.is_file():
+        return False
+    if tx_path.resolve() != tx_path:
+        raise ValueError("redirected handoff commit journal")
+    tx = read_object(tx_path.read_bytes())
+    if tx.get("topic") != area.name or tx.get("schema_version") != 1:
+        raise ValueError("unknown handoff commit journal identity")
+    raw = base64.b64decode(tx["handoff_b64"].encode("ascii"), validate=True)
+    if digest(raw) != tx.get("handoff_sha256"):
+        raise ValueError("corrupted handoff commit journal")
+    state = read_state(area)
+    local_h = state.get("local_handoff")
+    handoff_p = area / HANDOFF
+    if local_h == tx["handoff_sha256"]:
+        if not handoff_p.exists():
+            immutable(handoff_p, raw)
+        elif handoff_p.resolve() != handoff_p or digest(handoff_p.read_bytes()) != tx["handoff_sha256"]:
+            raise ValueError("handoff file conflicts with handoff commit journal")
+        tx_path.unlink(missing_ok=True)
+        return True
+    if not local_h:
+        if handoff_p.exists():
+            raise ValueError("handoff file exists without state local_handoff binding")
+        tx_path.unlink(missing_ok=True)
+        return False
+    raise ValueError("handoff commit journal conflicts with state.json")
+
+
 def handoff(controller, topic, research, due, extra_evidence=None):
     if utc_stamp(due) <= datetime.now(timezone.utc):
         raise ValueError("handoff deadline has expired")
     with controller.transaction(topic, shared=True) as (area, state):
+        if (area / HANDOFF_TX).is_file():
+            recovered = _finalize_handoff_tx(controller, area)
+            state.clear()
+            state.update(read_state(area))
+            if recovered and state.get("local_handoff"):
+                existing_raw = (area / HANDOFF).read_bytes()
+                existing_auth = read_object(existing_raw)
+                if (existing_auth.get("research") == research
+                        and existing_auth.get("due") == due
+                        and (existing_auth.get("extra_evidence") or None)
+                        == (list(extra_evidence) if extra_evidence else None)):
+                    return {"topic": topic, "handoff": pointer(controller.repository, area / HANDOFF),
+                            "request": state["pending_plan"], "due": due}
         pack = state["pack"]
         session = os.environ.get("AUTO_RESEARCH_DIRECTION_SESSION") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
         if (os.environ.get("AUTO_RESEARCH_MODE") != "explore"
@@ -86,13 +133,22 @@ def handoff(controller, topic, research, due, extra_evidence=None):
         if extra_evidence:
             authority["extra_evidence"] = list(extra_evidence)
         raw = encoded(authority)
-        state["local_handoff"] = digest(raw)
+        handoff_sha = digest(raw)
+        state["local_handoff"] = handoff_sha
         local = type(controller)(controller.root, repository=controller.repository, bridge=controller.bridge,
                                  ledger=controller.ledger, local=True)
         local.prepare_plan(area, state, topic, research, due, extra_evidence=extra_evidence)
-        # Flush state.json before exposing codex_handoff.json to prevent lockless reader SHA mismatch.
+        # Durable commit journal prevents a crash between state.json and codex_handoff.json from wedging the topic.
+        tx_path = area / HANDOFF_TX
+        atomic(tx_path, encoded({
+            "schema_version": 1,
+            "topic": topic,
+            "handoff_sha256": handoff_sha,
+            "handoff_b64": base64.b64encode(raw).decode("ascii"),
+        }))
         atomic(area / "state.json", encoded(state))
         immutable(area / HANDOFF, raw)
+        tx_path.unlink(missing_ok=True)
         return {"topic": topic, "handoff": pointer(controller.repository, area / HANDOFF),
                 "request": state["pending_plan"], "due": due}
 
@@ -1283,13 +1339,72 @@ def _batch_unchanged_paid_repeat(prev_items, last_items):
     return False
 
 
-def _trailing_engineering_streak(state):
-    """Count trailing consecutive non-completed engineering batches & GPUh across history + ops/harvest reopened batches."""
+_VERIFIED_AUX_VERSION_KINDS = frozenset({"auxiliary", "archive"})
+
+
+def _batch_has_verified_science(entry, *, controller=None, area=None):
+    """Return True only when execution reported completed AND independent acceptance corroborated clean completion.
+
+    - Requires a readable, verified acceptance record (missing acceptance never returns True).
+    - Research completion: at least one completed item, a `research` closeout version, and at least one accepted
+      path with substantive impact (`changed`/`unchanged`) and non-infrastructure/implementation failure_scope.
+    - Auxiliary/archive completion (e.g., completed baseline/Stage-0 calibration without claiming a research version):
+      ALL items completed, ALL closeout versions in `{auxiliary, archive}` (no mixed infra/not_run versions), and
+      ALL accepted paths report `failure_scope == "none"` (never `any()`).
+    """
+    items = entry.get("items") or {}
+    if not isinstance(items, dict) or not items:
+        return False
+    if not any(isinstance(slot, dict) and slot.get("outcome") == "completed" for slot in items.values()):
+        return False
+    closeout = entry.get("closeout")
+    versions = closeout.get("versions") if isinstance(closeout, dict) else None
+    if not isinstance(versions, list) or not versions or not all(isinstance(v, dict) for v in versions):
+        return False
+    ver_kinds = [v.get("kind") for v in versions]
+
+    acc_ref = entry.get("acceptance")
+    if not (isinstance(acc_ref, dict) and acc_ref.get("path") and controller is not None and area is not None):
+        return False
+    try:
+        acc_obj = read_object(evidence(controller.repository, acc_ref, [area]))
+    except (OSError, ValueError):
+        return False
+    paths = acc_obj.get("paths")
+    if not isinstance(paths, dict) or not paths or not all(isinstance(p, dict) for p in paths.values()):
+        return False
+
+    if "research" in ver_kinds:
+        return any(
+            p.get("impact") in {"changed", "unchanged"}
+            and p.get("failure_scope") not in {"implementation", "infrastructure"}
+            for p in paths.values()
+        )
+    if all(k in _VERIFIED_AUX_VERSION_KINDS for k in ver_kinds):
+        if not all(isinstance(slot, dict) and slot.get("outcome") == "completed" for slot in items.values()):
+            return False
+        return all(p.get("failure_scope") == "none" for p in paths.values())
+    return False
+
+
+def _safe_nonneg_float(val):
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return None
+    try:
+        fv = float(val)
+    except OverflowError:
+        return None
+    if not math.isfinite(fv) or fv < 0.0:
+        return None
+    return fv
+
+
+def _trailing_engineering_streak(state, *, controller=None, area=None):
+    """Count trailing consecutive non-verified-science engineering batches & GPUh across history + reopened batches."""
     history = state.get("history") or []
     last_completed_idx = -1
     for idx, entry in enumerate(history):
-        items = entry.get("items") or {}
-        if any(slot.get("outcome") == "completed" for slot in items.values()):
+        if _batch_has_verified_science(entry, controller=controller, area=area):
             last_completed_idx = idx
     streak_batches = 0
     streak_gpuh = 0.0
@@ -1299,9 +1414,9 @@ def _trailing_engineering_streak(state):
             continue
         streak_batches += 1
         for slot in items.values():
-            gpuh = (slot.get("cost") or {}).get("gpu_hours", 0.0)
-            if isinstance(gpuh, (int, float)) and not isinstance(gpuh, bool) and math.isfinite(float(gpuh)):
-                streak_gpuh += max(0.0, float(gpuh))
+            fv = _safe_nonneg_float((slot.get("cost") or {}).get("gpu_hours", 0.0))
+            if fv is not None:
+                streak_gpuh += fv
     min_hist_len = last_completed_idx + 1
     for rb in (state.get("reopened_batches") or []):
         after_h = rb.get("after_history_len")
@@ -1313,17 +1428,41 @@ def _trailing_engineering_streak(state):
         rb_gpuh = 0.0
         if isinstance(costs, dict) and costs:
             rb_gpuh = sum(
-                max(0.0, float(meta.get("actual_gpuh") or 0.0))
+                fv
                 for meta in costs.values()
                 if isinstance(meta, dict)
-                and isinstance(meta.get("actual_gpuh"), (int, float))
-                and not isinstance(meta.get("actual_gpuh"), bool)
-                and math.isfinite(float(meta.get("actual_gpuh")))
+                and (fv := _safe_nonneg_float(meta.get("actual_gpuh") or 0.0)) is not None
             )
         if rb_gpuh > 0.0 or is_ops_batch:
             streak_batches += 1
             streak_gpuh += rb_gpuh
     return streak_batches, streak_gpuh
+
+
+def _engineering_sign_streak(state, *, controller=None, area=None):
+    """Return (enforce_eng_cap, streak_gpuh) for pre-sign circuit-breaker enforcement on local autonomous retries."""
+    history = state.get("history") or []
+    hist_tail_is_eng = bool(history) and not _batch_has_verified_science(
+        history[-1], controller=controller, area=area
+    )
+    reopened = state.get("reopened_batches") or []
+    trailing_reopens = [
+        rb for rb in reopened
+        if isinstance(rb, dict)
+        and (not isinstance(rb.get("after_history_len"), int) or rb["after_history_len"] >= len(history))
+    ]
+    trailing_ops = any(
+        isinstance(rb.get("ops_recovery"), dict) and rb["ops_recovery"].get("ops_recovery") is True
+        for rb in trailing_reopens
+    )
+    # A manager-approved reopen_handoff (not monitor ops_recovery) starts a fresh authorized plan rather than an
+    # autonomous Codex engineering retry, unless the trailing batch is itself an unverified engineering retry.
+    if not hist_tail_is_eng and not trailing_ops:
+        return False, 0.0
+    if trailing_reopens and not trailing_ops:
+        return False, 0.0
+    _, streak_gpuh = _trailing_engineering_streak(state, controller=controller, area=area)
+    return True, streak_gpuh
 
 
 def can_retry_engineering(controller, state):
@@ -1344,26 +1483,25 @@ def can_retry_engineering(controller, state):
     hist_streak_batches = 0
     for batch_entry in reversed(history):
         items = batch_entry.get("items") or {}
-        if not items or any(slot.get("outcome") == "completed" for slot in items.values()):
+        if not items or _batch_has_verified_science(batch_entry, controller=controller, area=area):
             break
         batch_gpuh = 0.0
         for slot in items.values():
             if slot.get("outcome") not in {"not_run", "infrastructure"}:
                 return False
-            gpuh = (slot.get("cost") or {}).get("gpu_hours", 0.0)
-            if not (isinstance(gpuh, (int, float)) and not isinstance(gpuh, bool)
-                    and math.isfinite(float(gpuh)) and float(gpuh) >= 0.0):
+            fv = _safe_nonneg_float((slot.get("cost") or {}).get("gpu_hours", 0.0))
+            if fv is None:
                 return False
-            if float(gpuh) > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
+            if fv > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
                 return False
-            batch_gpuh += float(gpuh)
+            batch_gpuh += fv
         if batch_gpuh > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
             return False
         hist_streak_batches += 1
 
     if hist_streak_batches == 0:
         return False
-    total_streak_batches, total_streak_gpuh = _trailing_engineering_streak(state)
+    total_streak_batches, total_streak_gpuh = _trailing_engineering_streak(state, controller=controller, area=area)
     if total_streak_batches >= MAX_CONSECUTIVE_ENG_RETRIES or total_streak_gpuh >= MAX_ENG_STREAK_GPUH - _GPUH_EPS:
         return False
     if hist_streak_batches >= 2 and _batch_unchanged_paid_repeat(history[-2]["items"], last):
@@ -1385,6 +1523,8 @@ def advance(controller, topic, enqueue):
     area = controller.path(topic)
     try:
         with lock(area / ".lock"):
+            if (area / HANDOFF_TX).is_file():
+                _finalize_handoff_tx(controller, area)
             if (area / REOPEN_TX).is_file():
                 _finalize_reopen_tx(controller, area)
             state = read_state(area)
@@ -1450,6 +1590,9 @@ def advance(controller, topic, enqueue):
                 if rec["role"] == "execution":
                     try:
                         controller.collect(topic)
+                    except ResourceCostMismatch as exc:
+                        conclude("review", str(exc), review_kind=REVIEW_KIND_ENGINEERING)
+                        return
                     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
                         job = bridge.get("jobs", {}).get(row.get("primary_mail"), {})
                         if not job.get("resume_mode"):
@@ -1515,7 +1658,7 @@ def advance(controller, topic, enqueue):
                 conclude("review", "Authorized resource budget exhausted; open opportunity awaits manager G amend-budget",
                          review_kind=REVIEW_KIND_SCIENTIFIC)
                 return
-            if not any(slot.get("outcome") == "completed" for slot in last["items"].values()):
+            if not _batch_has_verified_science(last, controller=controller, area=area):
                 if not can_retry_engineering(controller, state):
                     conclude("review", "Engineering repair is exhausted or circuit-breaker tripped; awaiting scientific decision",
                              review_kind=REVIEW_KIND_SCIENTIFIC)
@@ -1535,7 +1678,9 @@ def advance(controller, topic, enqueue):
             return advance(controller, topic, enqueue)
     except OriginUnavailable:
         raise
-    except (ValueError, RuntimeError, KeyError, TypeError, AttributeError) as exc:
+    except subprocess.TimeoutExpired as exc:
+        raise OriginUnavailable(f"Transient subprocess timeout while advancing {topic}: {exc}") from exc
+    except (ValueError, RuntimeError, KeyError, TypeError, AttributeError, ArithmeticError) as exc:
         if (area / RESULT).exists():
             raise
         conclude("review", str(exc), review_kind=REVIEW_KIND_SCIENTIFIC)

@@ -840,6 +840,23 @@ class Controller:
         if exceeds(add_costs(state["spent"], *(record["budget"] for record in contracts.values())),
                    effective_budget(state, area=self.path(topic), repository=self.repository)):
             raise ValueError("signed batch exceeds cumulative topic resource budget")
+        if self.local:
+            from general_local import (
+                MAX_ENG_SINGLE_GPUH, MAX_ENG_STREAK_GPUH, _GPUH_EPS, _engineering_sign_streak,
+            )
+            in_eng_streak, streak_gpuh = _engineering_sign_streak(state, controller=self, area=self.path(topic))
+            if in_eng_streak:
+                batch_gpu = sum(resources(record["budget"])["gpu_hours"] for record in contracts.values())
+                if batch_gpu > MAX_ENG_SINGLE_GPUH + _GPUH_EPS:
+                    raise ValueError(
+                        f"engineering retry batch GPU budget ({batch_gpu:.4f} GPUh) exceeds "
+                        f"single-batch circuit-breaker cap ({MAX_ENG_SINGLE_GPUH:.2f} GPUh)"
+                    )
+                if streak_gpuh + batch_gpu > MAX_ENG_STREAK_GPUH + _GPUH_EPS:
+                    raise ValueError(
+                        f"engineering retry cumulative GPU budget ({streak_gpuh:.4f} + {batch_gpu:.4f} GPUh) "
+                        f"exceeds streak circuit-breaker cap ({MAX_ENG_STREAK_GPUH:.2f} GPUh)"
+                    )
 
     def sign(self, topic):
         with self.transaction(topic) as (area, state):
@@ -1090,6 +1107,18 @@ class Controller:
                     or packet["task"]["id"] != item or packet["event"] != batch["event"]):
                 raise ValueError("result is not an actual scoped receipt for this unique started item")
             cost = resources(dict(gpu_hours=host_reply.get("gpuh"), cpu_seconds=returned["cpu_seconds"]))
+            from general_bridge import ResourceCostMismatch
+            try:
+                self.bridge.verify_collected_gpu_cost(
+                    topic,
+                    slot["request"],
+                    cost["gpu_hours"],
+                    budget_gpu_hours=slot["contract"]["budget"]["gpu_hours"],
+                )
+            except ResourceCostMismatch as exc:
+                # Mark Bridge cost unknown (reconcile_needed) so monitor ops_recover can recover without permanent stop.json.
+                self.bridge.mark_unknown_cost(slot["request"], str(exc))
+                raise
             attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot["attempt"]
             for ref in returned["artifacts"]:
                 evidence(self.repository, ref, [scoped(self.repository, slot["workdir"]), attempt_dir])
