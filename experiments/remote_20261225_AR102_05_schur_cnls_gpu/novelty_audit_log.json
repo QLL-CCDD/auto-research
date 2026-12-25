@@ -1,0 +1,268 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR102-05",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "auditor_1_q1_q4_de_embodied_source_audit",
+          "model": "gemini-flash",
+          "queries": [
+            "[Q1_de_embodied] \"2012.04862\" OR \"Efficient algorithms for multivariate shape-constrained convex regression\" Lin Sun Toh Schur complement",
+            "[Q1_de_embodied] \"2002.11410\" Lin Sun Toh convex regression semismooth Newton",
+            "[Q1_de_embodied] \"2005.11588\" Chen Mazumder \"Multivariate Convex Regression at Scale\" active set",
+            "[Q1_de_embodied] \"2611.01744\" Senapati Blanchet convex regression OR shape-constrained",
+            "[Q1_de_embodied] \"2111.01348\" Siahkamari ICML 2022 convex regression",
+            "[Q1_de_embodied] \"semismooth Newton\" GPU \"augmented Lagrangian\" OR \"active set\" 2023 OR 2024 OR 2025 OR 2026 arxiv",
+            "[Q1_de_embodied] \"Schur complement\" \"semismooth Newton\" GPU \"conjugate gradient\" OR \"PCG\" 2020..2026 arxiv",
+            "[Q1_de_embodied] \"Minimum Enclosing Ball\" \"ripALM\" OR \"semismooth Newton\" GPU arxiv",
+            "[Q4_openreview] site:openreview.net \"convex regression\" OR \"shape-constrained\" 2024 OR 2025 OR 2026",
+            "[Q4_openreview] site:openreview.net \"semismooth Newton\" GPU OR \"cutting plane\" GPU 2024 OR 2025 OR 2026"
+          ]
+        },
+        {
+          "name": "auditor_2_q2_q3_q5_gpu_kernels_datasets_steelmen",
+          "model": "gemini-flash",
+          "queries": [
+            "[Q2_model_module] \"cuPDQPx\" OR \"2610.38706\" OR \"PDHCG-CQP\" OR \"2608.09159\"",
+            "[Q2_model_module] \"CuClarabel\" \"2412.19027\" GPU quadratic programming",
+            "[Q2_model_module] GPU \"semismooth Newton\" active set QP OR \"convex regression\" CUDA Triton",
+            "[Q2_model_module] \"HPR-QP\" OR \"HPR-LP\" OR \"CuClarabel\" OR \"cuPDLPx\" OR \"cuPDQPx\" \"convex regression\" OR \"semismooth Newton\" arxiv",
+            "[Q3_task_loss] \"convex regression\" \"value function\" OR \"SDDP\" OR \"option pricing\" OR \"production efficiency\" CNLS",
+            "[Q3_task_loss] \"Faster Algorithms for Learning Convex Functions\" \"Siahkamari\" datasets GPU ADMM",
+            "[Q5_benchmark] \"Chen\" \"Mazumder\" \"Subgradient Regularized Multivariate Convex Regression\" datasets \"California\" OR \"Elevators\" OR \"House\" OR \"Airfoil\"",
+            "[Q5_benchmark] \"OpenML\" \"house_16H\" \"diamonds\" \"pol\" \"sarcos\" \"cpu_small\" n d features instances",
+            "[Q5_benchmark] \"UCI\" \"Superconductivity\" \"Appliances Energy\" \"YearPredictionMSD\" instances attributes download",
+            "[Q5_benchmark] \"RTX 4090D\" FP64 TFLOPS \"A100\" FP64 Tensor Core 19.5 TFLOPS memory bandwidth"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2012.04862",
+          "canonical_id": "arXiv:2012.04862",
+          "title": "An augmented Lagrangian method with constraint generation for shape-constrained convex regression problems",
+          "venue": "Mathematical Programming Computation 14(2):223-270, 2022",
+          "primary_category": "math.OC",
+          "published": "2020-12-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest prior work (YELLOW, verified directly via cvxapprox.tex and github.com/linmeixia/cvx_reg_code): introduces CPU MATLAB proxALM+SSN+CGM with Moreau splitting for shape-constrained CNLS and notes n-block d-by-d block-diagonal B^T Diag(w) B sparsity, yet solves the coupled (n+nd) system via CPU sparse Cholesky or QMR without Schur elimination, cut pruning, affine deflation, or GPU acceleration (~27 min at n=10^5 stopping at 10^-4). SchurCNLS-GPU explicitly credits Lin-Sun-Toh and introduces exact batched d-by-d Cholesky Xi-Schur elimination down to an n-by-n matrix-free SPD operator, (d+1)-dim affine-nullspace deflation inside PCG, and GPU IO-aware tiled FP64 cut pricing with pruning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2012.04862"
+        },
+        {
+          "arxiv_id": "2002.11410",
+          "canonical_id": "arXiv:2002.11410",
+          "title": "Efficient algorithms for multivariate shape-constrained convex regression problems",
+          "venue": "arXiv 2020-02 (precursor to MPC 2022)",
+          "primary_category": "math.OC",
+          "published": "2020-02-26",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "CPU sGS-ADMM and proxALM+SSN for full materialized O(n^2) CNLS constraints without constraint generation, Schur elimination, or GPU matrix-free PCG.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2002.11410"
+        },
+        {
+          "arxiv_id": "2611.01744",
+          "canonical_id": "arXiv:2611.01744",
+          "title": "Convex Regression at Scale: Geometry-Preserving Constraint Sparsification",
+          "venue": "arXiv 2026-11",
+          "primary_category": "stat.ML",
+          "published": "2026-11-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "CPU statistical analysis of K-NN localized constraint relaxation (requiring O(n^(2(d-1)/(2d-1))) neighbors theoretically, ~1.41B cuts at n=50k d=10, and leaving global convexity uncertified for small K). SchurCNLS-GPU certifies exact 10^-6 global KKT over all n(n-1) constraints on GPU.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.01744"
+        },
+        {
+          "arxiv_id": "2605.31425",
+          "canonical_id": "arXiv:2605.31425",
+          "title": "Mixed-Precision GPU Acceleration for Large-Scale Minimum Enclosing Ball Problems",
+          "venue": "arXiv 2026-05",
+          "primary_category": "math.OC",
+          "published": "2026-05-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Applies GPU ripALM+SSN to single-ball Minimum Enclosing Ball (dense (d+1)-by-(d+1) Cholesky on d+1 variables); does not handle coupled n(d+1)-variable active-set CNLS, n-block d-by-d Schur elimination to n-by-n matrix-free PCG, or O(n^2) cut pricing.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.31425"
+        },
+        {
+          "arxiv_id": "2005.11588",
+          "canonical_id": "arXiv:2005.11588",
+          "title": "Subgradient Regularized Multivariate Convex Regression at Scale",
+          "venue": "SIAM Journal on Optimization (SIOPT) 2024",
+          "primary_category": "math.OC",
+          "published": "2020-05-23",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CPU Julia dual active-set algorithm with APG/L-BFGS and randomized cut augmentation; strictly requires rho>0 (divides by rho), targets low relative accuracy (5e-2), omits shape cones K, and takes minutes at n=10^5.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2005.11588"
+        },
+        {
+          "arxiv_id": "2111.01348",
+          "canonical_id": "arXiv:2111.01348",
+          "title": "Faster Algorithms for Learning Convex Functions",
+          "venue": "ICML 2022",
+          "primary_category": "stat.ML",
+          "published": "2021-11-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "2-block GPU ADMM for convex/Lipschitz/DC regression that allocates full O(n^2) dense pairwise tensors in GPU VRAM (hard OOM around n~20k on 4090D / 50k on A100) with O(1/eps) first-order convergence.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2111.01348"
+        },
+        {
+          "arxiv_id": "2610.38706",
+          "canonical_id": "arXiv:2610.38706",
+          "title": "cuPDQPx: A GPU-Accelerated Restarted Halpern PDHG for Large-Scale Convex Quadratic Programming",
+          "venue": "arXiv 2026-10",
+          "primary_category": "math.OC",
+          "published": "2026-10-28",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "General GPU first-order restarted Halpern PDHG QP solver; requires materialized constraint matrix (instant OOM on full n(n-1) CNLS) and serves as our primary Veto-1a active-set steelman to test second-order Schur-SSN vs first-order PDHG at 10^-6 KKT.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.38706"
+        },
+        {
+          "arxiv_id": "2608.09159",
+          "canonical_id": "arXiv:2608.09159",
+          "title": "GPU-Accelerated Conic Quadratic Programming with Local Linear Convergence under Strict Complementarity",
+          "venue": "arXiv 2026-08",
+          "primary_category": "math.OC",
+          "published": "2026-08-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "PDHCG-CQP GPU first-order conic QP solver; requires materialized constraint matrices (OOM on full CNLS) and lacks active-set pricing or exact Schur-SSN second-order steps.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.09159"
+        },
+        {
+          "arxiv_id": "2412.19027",
+          "canonical_id": "arXiv:2412.19027",
+          "title": "CuClarabel: GPU Acceleration for a Conic Optimization Solver",
+          "venue": "arXiv 2024-12",
+          "primary_category": "math.OC",
+          "published": "2024-12-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "GPU conic interior-point solver using cuDSS direct sparse LDL^T; OOMs on full CNLS and suffers severe d-clique Cholesky fill-in even on active-set CNLS cuts (benchmarked as Veto-1b).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2412.19027"
+        },
+        {
+          "arxiv_id": "2507.02470",
+          "canonical_id": "arXiv:2507.02470",
+          "title": "HPR-QP: A dual Halpern Peaceman-Rachford method for solving large-scale convex composite quadratic programming",
+          "venue": "arXiv 2025-07",
+          "primary_category": "math.OC",
+          "published": "2025-07-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "First-order dual Halpern Peaceman-Rachford solver for materialized QPs; cannot materialize n(n-1) CNLS constraints and lacks active-set matrix-free pricing.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2507.02470"
+        },
+        {
+          "arxiv_id": "2507.14051",
+          "canonical_id": "arXiv:2507.14051",
+          "title": "cuPDLPx: A Further Enhanced GPU-Based First-Order Solver for Linear Programming",
+          "venue": "arXiv 2025-07",
+          "primary_category": "math.OC",
+          "published": "2025-07-18",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "GPU first-order linear programming solver; does not support quadratic objectives or matrix-free O(n^2) CNLS cutting planes.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2507.14051"
+        },
+        {
+          "arxiv_id": "2411.13267",
+          "canonical_id": "arXiv:2411.13267",
+          "title": "ripALM: A Relative-Type Inexact Proximal Augmented Lagrangian Method for Linearly Constrained Convex Optimization",
+          "venue": "arXiv 2024-11",
+          "primary_category": "math.OC",
+          "published": "2024-11-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Provides relative-inexact stopping criteria for outer proxALM adopted to stabilize moderate-tau penalty growth; does not cover CNLS active-set pricing, Xi-Schur reduction, or GPU matrix-free PCG.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2411.13267"
+        },
+        {
+          "arxiv_id": "1509.08165",
+          "canonical_id": "arXiv:1509.08165",
+          "title": "A Computational Framework for Multivariate Convex Regression and its Variants",
+          "venue": "JASA 114(525):318-331, 2019",
+          "primary_category": "stat.CO",
+          "published": "2015-09-28",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Early CPU ALM/ADMM framework over materialized O(n^2) constraints; OOMs beyond moderate n.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1509.08165"
+        },
+        {
+          "arxiv_id": "1608.02227",
+          "canonical_id": "arXiv:1608.02227",
+          "title": "A Parallelizable Dual Smoothing Method for Large Scale Convex Regression Problems",
+          "venue": "arXiv 2016-08",
+          "primary_category": "math.OC",
+          "published": "2016-08-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "First-order dual smoothing APG storing O(n^2) dual variables; slow tail convergence and O(n^2) memory wall.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1608.02227"
+        },
+        {
+          "arxiv_id": "2602.03067",
+          "canonical_id": "arXiv:2602.03067",
+          "title": "FlashSinkhorn: IO-Aware Entropic Optimal Transport on GPU",
+          "venue": "ICML 2026 Spotlight",
+          "primary_category": "cs.LG",
+          "published": "2026-02-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "IO-aware SRAM-tiled GPU kernels for entropic optimal transport; inspires our tiled FP64 exact cut-pricing pass while solving an orthogonal entropic OT problem.",
+          "g36_verified": true,
+          "url": "https://openreview.net/pdf?id=VzIA4MASxK"
+        },
+        {
+          "arxiv_id": "2605.08793",
+          "canonical_id": "arXiv:2605.08793",
+          "title": "cuRegOT: A GPU-Accelerated Solver for Entropic-Regularized Optimal Transport",
+          "venue": "ICML 2026",
+          "primary_category": "cs.MS",
+          "published": "2026-05-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "GPU quasi-Newton solver for entropic optimal transport; orthogonal problem class.",
+          "g36_verified": true,
+          "url": "https://openreview.net/pdf?id=fgIg1oOMwk"
+        },
+        {
+          "arxiv_id": "2609.13010",
+          "canonical_id": "arXiv:2609.13010",
+          "title": "Dual-guided Hierarchical Edge Localization for Large-scale Optimal Transport Across Dimensions",
+          "venue": "arXiv 2026-09",
+          "primary_category": "cs.LG",
+          "published": "2026-09-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "HELLO solves unregularized discrete optimal transport via dual-guided edge localization on GPU; orthogonal problem (OT LP vs shape-constrained convex regression QP with nd subgradient variables).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.13010"
+        }
+      ]
+    }
+  ]
+}
