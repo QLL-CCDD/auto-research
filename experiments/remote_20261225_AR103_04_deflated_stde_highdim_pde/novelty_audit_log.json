@@ -89,7 +89,7 @@
           "published": "2025-02-26",
           "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "Applies Hutch++ to 1st-order vector-field divergence Tr(nabla f) in generative modeling/CNFs and flags Householder QR bottleneck; does NOT treat 2nd-order PDE operators Tr(A(x) nabla^2 u), Taylor 2-jets, CholQR2 stop_gradient sketching, shared-subspace double sampling, or PINN residual gradient noise floors.",
+          "delta_boundary": "Applies Hutch++ with periodic subspace refresh (Sec 4.2) to 1st-order vector-field divergence Tr(nabla f) in CNFs and flags Householder QR bottleneck; does NOT treat 2nd-order PDE operators Tr(A(x) nabla^2 u), Taylor 2-jets, scale-adaptive Shifted-CholQR3+eigh rank truncation, asymmetric shared-subspace double sampling, or PINN squared-residual gradient noise floors. We directly adopt and benchmark its periodic Q-refresh (T_refresh in {5, 10}) as a controlled ablation.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2502.18808"
         },
@@ -102,7 +102,7 @@
           "published": "2026-05-14",
           "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "Eliminates 2nd-order AD completely for unbiased high-dim PDE training rather than deflating 2nd-order Taylor 2-jets; orthogonal paradigm included as strong ICML 2026 baseline/comparison.",
+          "delta_boundary": "Un-EM-BSDE eliminates 2nd-order AD completely for parabolic SDE-linked linear-diffusion PDEs (directly covering Suite 1 BSB/HJB, where we include it as a mandatory head-to-head baseline), but does not apply to nonlinear elliptic or quasilinear solution-dependent diffusion PDEs A(x, u, nabla u) where 2nd-order differential operators cannot be bypassed via Euler-Maruyama SDE rollouts.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2605.14643"
         },
@@ -205,7 +205,7 @@
           "published": "2025-05-17",
           "overlap_level": "low",
           "cited": true,
-          "delta_boundary": "SPRING / Woodbury-ENGD is a downstream second-order optimizer; Deflated-STDE is an orthogonal derivative estimator whose O(1/k^4) gradient noise-floor reduction unlocks SPRING/SOAP/L-BFGS in d=50-500.",
+          "delta_boundary": "SPRING / Woodbury-ENGD is a downstream second-order optimizer (compatible only with single-sample low-variance residuals, not indefinite double-sampled products); Deflated-STDE is an orthogonal spatial operator estimator whose primary second-order pairing is SOAP.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2505.12149"
         },
@@ -218,7 +218,7 @@
           "published": "2025-02-02",
           "overlap_level": "low",
           "cited": true,
-          "delta_boundary": "SOAP-PINN preconditions parameter-layer weights; breaks or stalls under raw STDE double-sampling gradient noise in high dimensions.",
+          "delta_boundary": "SOAP-PINN preconditions parameter-layer weights using gradient second moments (naturally compatible with double-sampled unbiased gradients, unlike L-BFGS); stalls under high-variance STDE gradient noise in high dimensions.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2502.00604"
         },
@@ -286,9 +286,61 @@
           "delta_boundary": "DeepBSDE and standard 100D LQG Hamilton-Jacobi-Bellman benchmark formulation.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/1707.02568"
+        },
+        {
+          "arxiv_id": "2305.17387",
+          "canonical_id": "arXiv:2305.17387",
+          "title": "Learning from Integral Losses in Physics Informed Neural Networks",
+          "venue": "arXiv May 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-05-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Addresses unbiased double-sampling estimation for integral losses in partial integro-differential equations (PIDEs); does not perform subspace deflation on 2nd-order spatial PDE operators or Taylor 2-jets.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2305.17387"
+        },
+        {
+          "arxiv_id": "2505.13644",
+          "canonical_id": "arXiv:2505.13644",
+          "title": "Collapsing Taylor Mode Automatic Differentiation",
+          "venue": "arXiv May 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-05-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Accelerates deterministic Taylor-mode AD by collapsing forward tangent propagation across layers; orthogonal compiler/AD optimization to randomized subspace deflation of high-dimensional anisotropic PDE operators.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.13644"
+        },
+        {
+          "arxiv_id": "2606.22150",
+          "canonical_id": "arXiv:2606.22150",
+          "title": "Parameterized Representations via Implicit Stochastic Modulation for High-Dimensional and High-Order Neural PDE Solvers",
+          "venue": "arXiv Jun 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-06-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Uses implicit stochastic modulation inside parameterized neural representations for high-order PDEs; does not perform coupled operator HVP subspace deflation, Shifted-CholQR3+eigh rank-adaptive projection, or shared-subspace double-sampled 2-jets.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.22150"
+        },
+        {
+          "arxiv_id": "2606.29702",
+          "canonical_id": "arXiv:2606.29702",
+          "title": "Verified residual-specific explicit derivative kernels for physics-informed learning and discretized PDE adjoints",
+          "venue": "arXiv Jun 2026",
+          "primary_category": "physics.comp-ph",
+          "published": "2026-06-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Generates explicit verified derivative kernels for deterministic residual and discrete-adjoint evaluation; orthogonal to randomized high-dimensional trace deflation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.29702"
         }
       ],
-      "summary": "Dual independent no-shared-context novelty audit (91 web queries across Q1-Q5 + OpenReview + GitHub/JMLR verification + 12-query g2 batch_novelty_fetch across 5.7w ICML/ICLR accepted peers; 2026-12 concurrent arXiv:2612.* strictly excluded per policy). Zero RED collisions (Auditor A: YELLOW, Auditor B: GREEN; overall conservative verdict YELLOW). Critically verified that STDE++ (JMLR 2026, 25-1474) does NOT add Hutch++/XTrace subspace deflation or stop_gradient HVP sketching, and ICML 2026 ysBZhSRtCM (arXiv:2605.14643) eliminates 2nd-order AD altogether rather than deflating Taylor 2-jets. Core contribution—diagnosing the O(||M*||_F^4/m^2) irreducible double-sampling squared-residual gradient noise floor of STDE/HTE/SDGD on rotated/state-dependent anisotropic diffusion Tr(A(x) nabla^2 u), and curing it via stop_gradient CholQR2 HVP subspace deflation + shared deterministic subspace 2-jets (saving k differentiable jets in double sampling) + spherically orthogonalized zero-variance-on-cI remainder 2-jets—is novel."
+      "summary": "Dual independent no-shared-context novelty audit (91 web queries across Q1-Q5 + OpenReview + GitHub/JMLR verification + 12-query g2 batch_novelty_fetch across 5.7w ICML/ICLR accepted peers + external review #38 4-paper addition; 2026-12 concurrent arXiv:2612.* strictly excluded per policy). Zero RED collisions (Auditor A: YELLOW, Auditor B: GREEN; overall conservative verdict YELLOW). Updated post-external-review #38: corrected Theorem 1 lower bound (+0.5||grad Var(xi)||^2), replaced overstated O(1/k^4) claim with exact ||P_perp M P_perp||_F^2 ||P_perp grad M P_perp||_F^2 / r^2 bound, withdrew L-BFGS (indefinite double-sampled product), added Un-EM-BSDE (2605.14643) on Suite 1, periodic Q-refresh (2502.18808 Sec 4.2), ExactFactor+Importance-Sparse STDE, and un-cheatable quasilinear A(x,nabla u) and isotropic steep boundary-layer PDE battlefields."
     }
   ]
 }

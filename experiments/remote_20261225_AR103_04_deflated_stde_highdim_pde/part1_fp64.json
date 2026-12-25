@@ -1,0 +1,77 @@
+{
+  "mode": "fp64_certificates",
+  "jax_version": "0.12.2",
+  "devices": [
+    "cuda:0"
+  ],
+  "matmul_precision": "highest",
+  "cert_1_jet_vs_hessian": {
+    "d": 20,
+    "max_abs_err": 6.661338147750939e-16,
+    "pass": true
+  },
+  "cert_2_cholqr2_orthogonality_fp64": {
+    "well_cond_orth_err": 1.631574141309474e-15,
+    "rank2_k8_orth_err": 2.0516216044101165e-14,
+    "W_orth_err": 1.3295033668288626e-15,
+    "QW_cross_err": 1.5245297144981955e-16,
+    "pass": true
+  },
+  "cert_3_isotropic_zero_variance_fp64": {
+    "details": {
+      "d50_k8_r1": {
+        "exact_trace": 185.0,
+        "max_abs_err": 1.1368683772161603e-13,
+        "var": 7.573064690121713e-28,
+        "pass": true
+      },
+      "d50_k8_r4": {
+        "exact_trace": 185.0,
+        "max_abs_err": 1.1368683772161603e-13,
+        "var": 7.068193710780266e-28,
+        "pass": true
+      },
+      "d100_k8_r1": {
+        "exact_trace": 370.0,
+        "max_abs_err": 2.8421709430404007e-13,
+        "var": 2.3224065049706588e-27,
+        "pass": true
+      },
+      "d100_k8_r4": {
+        "exact_trace": 370.0,
+        "max_abs_err": 2.8421709430404007e-13,
+        "var": 3.4331226595218434e-27,
+        "pass": true
+      },
+      "d500_k8_r1": {
+        "exact_trace": 1850.0,
+        "max_abs_err": 1.3642420526593924e-12,
+        "var": 3.715850407953054e-26,
+        "pass": true
+      },
+      "d500_k8_r4": {
+        "exact_trace": 1850.0,
+        "max_abs_err": 1.8189894035458565e-12,
+        "var": 3.42504472385238e-25,
+        "pass": true
+      }
+    },
+    "pass": true
+  },
+  "cert_4_unbiasedness_theorem2_fp64": {
+    "algebraic_conditional_loss_err": 1.7763568394002505e-15,
+    "algebraic_conditional_grad_max_err": 6.217248937900877e-15,
+    "algebraic_conditional_grad_rel_err": 7.803237061957268e-16,
+    "algebraic_pass": true,
+    "mc_N": 16384,
+    "mc_loss_exact": 3.32454454231463,
+    "mc_loss_mean": 3.3260978344682157,
+    "mc_loss_se": 0.0014930007194734435,
+    "mc_loss_z_score": 1.0403827227447713,
+    "mc_grad_rel_err": 0.0011194586336515141,
+    "mc_grad_rms_z_score": 1.1635395207614707,
+    "mc_pass": true
+  },
+  "all_fp64_certs_pass": true,
+  "total_wall_seconds": 55.6
+}
