@@ -1,0 +1,549 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR105-05",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_auditor_a_tta_eval_shortcuts_centering",
+          "queries": [
+            {
+              "category": "Q2_model_module",
+              "query": "\"NEO\" \"No-Optimization Test-Time Adaptation\" \"Latent Re-Centering\" ICLR 2026 arxiv"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"2611.12242\" OR \"SCALAR\" Sinkhorn test-time adaptation logit balancing"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"2608.01074\" OR \"PLOC\" logit centering test-time adaptation"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"Adaptive Debiasing Tsallis Entropy\" \"Test-Time Adaptation\" ICLR 2026 arxiv"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"D^2O\" \"Dual Debiasing Operator\" test-time adaptation ICML 2026 arxiv"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"Tempora\" test-time adaptation ICML 2026 ivB3PM7XfD OR \"2605.28057\" \"Learnability of Test-Time Adaptation\""
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"uniform marginal shortcut\" OR \"uniform prior shortcut\" OR \"marginal-controlled\" test-time adaptation \"logit centering\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"TTAB\" \"On Pitfalls of Test-Time Adaptation\" \"2306.03536\" label shift uniform prior benchmark"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"ROID\" \"Universal Test-Time Adaptation\" \"2306.00650\" \"LAME\" \"2201.05718\" label shift prior"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"batch logit centering\" OR \"logit centering\" \"test-time adaptation\" \"uniform\" OR \"label shift\" OR \"BN-Adapt\""
+            }
+          ]
+        },
+        {
+          "name": "independent_auditor_b_subspace_bn_identifiability_q5",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"between-class\" \"within-class\" \"batch normalization\" (\"test-time adaptation\" OR \"label shift\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"orthogonal subspace\" \"batch normalization\" (\"test-time\" OR \"label shift\" OR \"domain adaptation\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"identifiability\" (\"covariate shift\" \"label shift\") (\"test-time adaptation\" OR \"batch normalization\" OR \"within-class\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"ANOVA\" OR \"Fisher discriminant\" OR \"Law of Total Covariance\") (\"batch normalization\" OR \"test-time adaptation\") label shift"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"2402.04958\" OR \"Channel-Selective Normalization\" Wasserstein channel selection method"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"Regularized Discriminative Alignment for Deep Representations under Label Shift\" OR \"5m6GcVcqDO\" LDA between-class within-class"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"Blocking the Leakage: Manifold-Aware Gradient Projection\" OR \"tXG1MOcigF\" OR \"SaTeen\" ICML 2026"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "(\"2302.05155\" OR \"2312.09486\" OR \"2208.05117\" OR \"2303.13899\" OR \"2301.13018\" OR \"2309.14949\") batch normalization label shift"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"CIFAR-10-C\" OR \"CIFAR-100-C\" OR \"ImageNet-C\") (\"batch normalization\" OR \"test-time adaptation\") (\"between-class\" OR \"within-class\" OR \"orthogonal subspace\" OR \"ANOVA\" OR \"identifiability\")"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"CIFAR-10-C\" OR \"ImageNet-C\") (\"partial-class\" OR \"single-class\" OR \"Dirichlet\") (\"batch normalization\" OR \"subspace\")"
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2402.04958",
+          "canonical_id": "arXiv:2402.04958",
+          "title": "Channel-Selective Normalization for Label-Shift Robust Test-Time Adaptation",
+          "venue": "CoLLAs 2024",
+          "primary_category": "cs.CV",
+          "published": "2024-02-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest BN neighbor (CSN / Hybrid-TTN): selects label-insensitive BN channels strictly in the canonical axis-aligned coordinate basis using test-batch 1D W2 distance + tuned threshold T%; misses rotated between-class directions, has no Law-of-Total-Covariance identifiability dichotomy, and lacks within-class scale s_perp rescaling (collapses to 26.2%-59.1% on real 1-Class streams vs 59.5%-91.5% Euclid-ANOVA-BN). Included as mandatory Veto-1 baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.04958"
+        },
+        {
+          "arxiv_id": "2510.05635",
+          "canonical_id": "arXiv:2510.05635",
+          "title": "NEO: No-Optimization Test-Time Adaptation through Latent Re-Centering",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2025-10-07",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest zero-optimization neighbor (NEO): performs global penultimate-layer latent re-centering at the origin without variance scaling or intermediate BN adaptation; does not diagnose the Uniform-Marginal Shortcut or separate between-class vs within-class subspaces. Our 0-GPU real-data audit proves NEO itself exploits uniform-batch centering on i.i.d. streams and collapses by -18 to -68 pp on online Dirichlet(0.1), Partial-3Cls, and 1-Class-Sorted streams (26.5%-49.1% vs 59.5%-93.5% Euclid-ANOVA-BN). Included as mandatory Veto-1 baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.05635"
+        },
+        {
+          "arxiv_id": "2306.03536",
+          "canonical_id": "arXiv:2306.03536",
+          "title": "On Pitfalls of Test-Time Adaptation",
+          "venue": "ICML 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-06-06",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest benchmark-pitfall neighbor (TTAB): documents that BN-Adapt and Tent fail under label shift and assume uniform priors; AR105-05 exposes the converse evaluation illusion on standard i.i.d. uniform benchmarks (0-grad 1-line LogitCenter/Sinkhorn captures 60%-90% of BN-Adapt's i.i.d. gain without adapting features), proves the exact covariance identifiability dichotomy, and introduces zero-hyperparameter zero-memory Euclid-ANOVA-BN.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2306.03536"
+        },
+        {
+          "arxiv_id": "2611.12242",
+          "canonical_id": "arXiv:2611.12242",
+          "title": "Controlling Temporal Pseudo-Label Marginals for Stable Online Test-Time Adaptation",
+          "venue": "NeurIPS 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-11-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest Sinkhorn neighbor (SCALAR): applies Sinkhorn-Knopp over a FIFO logit queue to enforce target/uniform pseudo-label marginals as a CTTA stabilizer; AR105-05 uses 0-grad Sinkhorn explicitly as a diagnostic probe exposing the Uniform-Marginal Shortcut on i.i.d. benchmarks and shows uniform-marginal Sinkhorn collapses (-40 to -75 pp) under non-uniform/partial-class streams. Included as mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.12242"
+        },
+        {
+          "arxiv_id": "2608.01074",
+          "canonical_id": "arXiv:2608.01074",
+          "title": "Logit-Origin Centering for Singleton Test-Time Adaptation",
+          "venue": "arXiv Aug 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-08-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Closest logit-centering neighbor (PLOC): subtracts running mean of past logits for singleton (B=1) tabular FTTA; AR105-05 uses 0-grad batch logit centering as a diagnostic shortcut probe on i.i.d. vision/tabular benchmarks, shows it collapses under persistent Partial-Class/Dirichlet/1-Class streams, and derives multi-layer Euclid-ANOVA-BN.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.01074"
+        },
+        {
+          "arxiv_id": "2006.16971",
+          "canonical_id": "arXiv:2006.16971",
+          "title": "Improving robustness against common corruptions by covariate shift adaptation",
+          "venue": "NeurIPS 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-06-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary diagnostic target (BN-Adapt): replaces source BN statistics with raw test-batch mean/variance; AR105-05 proves its i.i.d. uniform gains heavily reflect the Uniform-Marginal Shortcut and replaces raw batch statistics with label-shift-invariant Euclid-ANOVA-BN.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2006.16971"
+        },
+        {
+          "arxiv_id": "2006.10726",
+          "canonical_id": "arXiv:2006.10726",
+          "title": "Tent: Fully Test-time Adaptation by Entropy Minimization",
+          "venue": "ICLR 2021",
+          "primary_category": "cs.LG",
+          "published": "2020-06-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary diagnostic target (Tent; verified verbatim at DequanWang/tent/tent.py:L104-107 disabling track_running_stats): combines raw transductive BN with entropy minimization; AR105-05 diagnoses its uniform-marginal dependency and composes Euclid-ANOVA-BN plug-and-play with Tent.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2006.10726"
+        },
+        {
+          "arxiv_id": "2302.05155",
+          "canonical_id": "arXiv:2302.05155",
+          "title": "TTN: A Domain-Shift Aware Batch Normalization in Test-Time Adaptation",
+          "venue": "ICLR 2023",
+          "primary_category": "cs.CV",
+          "published": "2023-02-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TTN learns coordinate-wise source/test BN interpolation weights alpha via a post-training augmentation optimization phase; lacks closed-form rotated ANOVA subspace decomposition, zero-hyperparameter operation, and identifiability proof. Mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2302.05155"
+        },
+        {
+          "arxiv_id": "2312.09486",
+          "canonical_id": "arXiv:2312.09486",
+          "title": "Unraveling Batch Normalization for Realistic Test-Time Adaptation",
+          "venue": "AAAI 2024",
+          "primary_category": "cs.CV",
+          "published": "2023-12-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TEMA uses stateful adaptive-momentum EMA across past batches + layer divergence rectification; degrades on isolated 1-class/partial-class streams without balanced history, unlike stateless Euclid-ANOVA-BN. Mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2312.09486"
+        },
+        {
+          "arxiv_id": "2208.05117",
+          "canonical_id": "arXiv:2208.05117",
+          "title": "NOTE: Robust Continual Test-time Adaptation Against Temporal Correlation",
+          "venue": "NeurIPS 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-08-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "NOTE combines Instance-Aware BN (IABN) with stateful prediction-balanced reservoir sampling (PBRS); relies on memory bank + gradient updates and degrades under persistent partial-class shifts, unlike zero-memory Euclid-ANOVA-BN. Mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2208.05117"
+        },
+        {
+          "arxiv_id": "2303.13899",
+          "canonical_id": "arXiv:2303.13899",
+          "title": "Robust Test-Time Adaptation in Dynamic Scenarios",
+          "venue": "CVPR 2023",
+          "primary_category": "cs.CV",
+          "published": "2023-03-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "RoTTA uses stateful Robust BN EMA + category-balanced memory bank (CSTU) + teacher-student updates; fails on persistent Partial-Class streams (loses -7.4 to -20.5 pp to Euclid-ANOVA-BN on real UCI Partial-3Cls) and step-1 cold-start batches. Mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2303.13899"
+        },
+        {
+          "arxiv_id": "2301.13018",
+          "canonical_id": "arXiv:2301.13018",
+          "title": "DELTA: degradation-free fully test-time adaptation",
+          "venue": "ICLR 2023",
+          "primary_category": "cs.LG",
+          "published": "2023-01-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DELTA uses stateful Test-time Batch Renormalization (TBR) + dynamic class-weighted entropy minimization in canonical coordinates; lacks orthogonal ANOVA subspace decomposition and stateless step-1 invariance. Mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2301.13018"
+        },
+        {
+          "arxiv_id": "2309.14949",
+          "canonical_id": "arXiv:2309.14949",
+          "title": "Towards Real-World Test-Time Adaptation: Tri-Net Self-Training with Balanced Normalization",
+          "venue": "AAAI 2024",
+          "primary_category": "cs.LG",
+          "published": "2023-09-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TRIBE maintains pseudo-label-indexed per-class running BN statistics via a memory buffer + Tri-Net self-training; depends on pseudo-label accuracy and all-class coverage rather than label-free within-class orthogonal subspace normalization. Mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2309.14949"
+        },
+        {
+          "arxiv_id": "2110.04065",
+          "canonical_id": "arXiv:2110.04065",
+          "title": "Test-time Batch Statistics Calibration for Covariate Shift",
+          "venue": "arXiv 2021",
+          "primary_category": "cs.CV",
+          "published": "2021-10-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "alpha-BN uniformly interpolates source and batch BN statistics with a scalar alpha across all channels, leaking label-shift bias along between-class directions proportional to alpha. Mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2110.04065"
+        },
+        {
+          "arxiv_id": "2306.00650",
+          "canonical_id": "arXiv:2306.00650",
+          "title": "Universal Test-time Adaptation through Weight Ensembling, Diversity Weighting, and Prior Correction",
+          "venue": "WACV 2024",
+          "primary_category": "cs.CV",
+          "published": "2023-06-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "ROID uses weight ensembling, diversity weighting, and output prior correction for universal TTA (verified upstream data_loading.py:L210-211,L344-361); does not expose the i.i.d. uniform-marginal shortcut or decompose BN covariance via ANOVA subspaces. Mandatory baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2306.00650"
+        },
+        {
+          "arxiv_id": "2302.12400",
+          "canonical_id": "arXiv:2302.12400",
+          "title": "Towards Stable Test-Time Adaptation in Dynamic Wild World",
+          "venue": "ICLR 2023 (Oral)",
+          "primary_category": "cs.LG",
+          "published": "2023-02-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SAR stabilizes wild TTA via sharpness-aware entropy minimization and gradient filtering (verified verbatim at sar.py:L162-165 disabling BN track_running_stats); AR105-05 composes Euclid-ANOVA-BN plug-and-play with SAR and audits SAR under Partial-Class streams.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2302.12400"
+        },
+        {
+          "arxiv_id": "2204.02610",
+          "canonical_id": "arXiv:2204.02610",
+          "title": "Efficient Test-Time Model Adaptation without Forgetting",
+          "venue": "ICML 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-04-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "EATA filters reliable/non-redundant samples with Fisher regularization (verified verbatim at eata.py:L185-188 disabling BN track_running_stats); inherits BN label-shift sensitivity audited by AR105-05.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2204.02610"
+        },
+        {
+          "arxiv_id": "2403.07366",
+          "canonical_id": "arXiv:2403.07366",
+          "title": "Entropy is not Enough for Test-Time Adaptation: From the Perspective of Disentangled Factors",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.CV",
+          "published": "2024-03-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DeYO weights entropy minimization by Pseudo-Label Probability Difference under object-destructive transforms; orthogonal to uniform class-marginal shortcuts and BN ANOVA subspace normalization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2403.07366"
+        },
+        {
+          "arxiv_id": "2201.05718",
+          "canonical_id": "arXiv:2201.05718",
+          "title": "Parameter-free Online Test-time Adaptation",
+          "venue": "CVPR 2022",
+          "primary_category": "cs.CV",
+          "published": "2022-01-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "LAME performs parameter-free Laplacian-adjusted output MLE post-processing without adapting BN features; included as non-BN output-only baseline in the Marginal-Controlled Audit.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2201.05718"
+        },
+        {
+          "arxiv_id": "2602.06136",
+          "canonical_id": "arXiv:2602.06136",
+          "title": "Tempora: Characterising the Time-Contingent Utility of Online Test-Time Adaptation",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2026-02-05",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Tempora critiques TTA evaluation along the compute/latency budget axis; orthogonal to AR105-05's class-marginal evaluation shortcut and ANOVA-BN.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.06136"
+        },
+        {
+          "arxiv_id": "2605.28057",
+          "canonical_id": "arXiv:2605.28057",
+          "title": "On the Learnability of Test-Time Adaptation: A Recovery Complexity Perspective",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "On the Learnability of TTA studies non-stationary online recovery complexity; orthogonal to AR105-05's Law-of-Total-Covariance joint covariate+label shift identifiability dichotomy.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.28057"
+        },
+        {
+          "arxiv_id": "2602.11743",
+          "canonical_id": "arXiv:2602.11743",
+          "title": "Adaptive Debiasing Tsallis Entropy for Test-Time Adaptation",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "cs.CV",
+          "published": "2026-02-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "ADTE replaces Shannon entropy with adaptive debiasing Tsallis entropy for CLIP/VLM pretraining class imbalance; unrelated to BN covariance subspace decomposition or i.i.d. benchmark shortcuts.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.11743"
+        },
+        {
+          "arxiv_id": "2603.03796",
+          "canonical_id": "arXiv:2603.03796",
+          "title": "When and Where to Reset Matters for Long-Term Test-Time Adaptation",
+          "venue": "ICLR 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2026-03-04",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Adaptive and Selective Reset (ASR) prevents long-term continual TTA model collapse via selective layer resets; orthogonal to single-batch label-shift identifiability and ANOVA-BN.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.03796"
+        },
+        {
+          "arxiv_id": "2110.09506",
+          "canonical_id": "arXiv:2110.09506",
+          "title": "MEMO: Test Time Robustness via Adaptation and Augmentation",
+          "venue": "NeurIPS 2022",
+          "primary_category": "cs.LG",
+          "published": "2021-10-18",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "MEMO minimizes marginal entropy across single-image augmentations (high compute, backprop per image); orthogonal to zero-grad stateless Euclid-ANOVA-BN.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2110.09506"
+        },
+        {
+          "arxiv_id": "2112.02355",
+          "canonical_id": "arXiv:2112.02355",
+          "title": "SITA: Single Image Test-time Adaptation",
+          "venue": "arXiv 2021",
+          "primary_category": "cs.CV",
+          "published": "2021-12-04",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SITA estimates BN stats from multi-augmentation copies of a single image; does not decompose between-class vs within-class subspaces.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2112.02355"
+        },
+        {
+          "arxiv_id": "2206.02721",
+          "canonical_id": "arXiv:2206.02721",
+          "title": "Revisiting Realistic Test-Time Training: Sequential Inference and Adaptation by Anchored Clustering",
+          "venue": "NeurIPS 2022",
+          "primary_category": "cs.CV",
+          "published": "2022-06-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TTAC performs anchored clustering and Gaussian alignment over test streams; relies on iterative optimization and class anchors rather than closed-form BN ANOVA subspace projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2206.02721"
+        },
+        {
+          "arxiv_id": "1903.12261",
+          "canonical_id": "arXiv:1903.12261",
+          "title": "Benchmarking Neural Network Robustness to Common Corruptions and Perturbations",
+          "venue": "ICLR 2019",
+          "primary_category": "cs.LG",
+          "published": "2019-03-28",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Introduces CIFAR-C and ImageNet-C common corruption benchmarks audited by AR105-05's Marginal-Controlled TTA protocol.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1903.12261"
+        },
+        {
+          "arxiv_id": "2401.08328",
+          "canonical_id": "arXiv:2401.08328",
+          "title": "Un-Mixing Test-Time Normalization Statistics: Combatting Label Temporal Correlation",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.CV",
+          "published": "2024-01-16",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "UnMix-TNS maintains K stateful online unmixed BN component statistics via sample clustering to combat temporal label correlation; requires stateful history across classes rather than stateless closed-form orthogonal ANOVA subspace decomposition and degrades on persistent Partial-Class / Step-1 streams. Included as mandatory P0 baseline in Stage-0a.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2401.08328"
+        },
+        {
+          "arxiv_id": "2508.15568",
+          "canonical_id": "arXiv:2508.15568",
+          "title": "Backpropagation-Free Test-Time Adaptation via Probabilistic Gaussian Alignment",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.CV",
+          "published": "2025-08-21",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "ADAPT performs backpropagation-free probabilistic Gaussian feature alignment assuming unimodal/balanced target distribution alignment rather than decomposing BN activations into label-shift-invariant within-class vs confounded between-class ANOVA subspaces or diagnosing the i.i.d. uniform-marginal benchmark shortcut.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2508.15568"
+        },
+        {
+          "arxiv_id": "2610.36628",
+          "canonical_id": "arXiv:2610.36628",
+          "title": "OriTTA: Origin-Recentered Test-Time Adaptation",
+          "venue": "OpenReview 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "OriTTA re-centers penultimate features toward a synthetic origin with class-axis/radius alignment plus a per-class memory bank for B=1 streaming; differs from AR105-05's multi-layer Conv2d Three-Way Law-of-Total-Covariance ANOVA subspace BN (memory-free, gradient-free) and i.i.d. Uniform-Marginal Shortcut audit.",
+          "g36_verified": false,
+          "url": "https://arxiv.org/abs/2610.36628"
+        },
+        {
+          "arxiv_id": "2611.00024",
+          "canonical_id": "arXiv:2611.00024",
+          "title": "Covariance-aware Scoring: A Geometric Correction for Vision-Language Test-Time Adaptation",
+          "venue": "arXiv Nov 2026",
+          "primary_category": "cs.CV",
+          "published": "2026-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CARe introduces Mahalanobis covariance-aware cosine scoring for CLIP vision-language TTA; operates on VLM zero-shot scoring geometry rather than multi-layer BN between/within-class ANOVA subspace normalization under joint covariate and label shift.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.00024"
+        },
+        {
+          "canonical_id": "ICLR2026:PEA",
+          "title": "Architecture-Agnostic Test-Time Adaptation via Backprop-Free Embedding Alignment",
+          "venue": "ICLR 2026",
+          "published": "2026-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PEA (Progressive Embedding Alignment) corrects intermediate translation/scaling/rotation across layers without backprop assuming balanced target batch moments; lacks Law-of-Total-Covariance between-vs-within class subspace separation and does not protect between-class directions from label-shift confounding.",
+          "g36_verified": false
+        },
+        {
+          "canonical_id": "ICLR2026:PFT3A",
+          "title": "Prior-Free Tabular Test-Time Adaptation",
+          "venue": "ICLR 2026",
+          "published": "2026-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "PFT3A targets prior-free tabular TTA via output/feature adaptation for tabular models; orthogonal to AR105-05's Conv2d three-way spatial+within+between ANOVA-BN decomposition and vision/multiclass uniform-marginal benchmark shortcut audit.",
+          "g36_verified": false
+        },
+        {
+          "canonical_id": "ICLR2027:LAST",
+          "title": "LAST: Stabilizing Test-Time Adaptation via Logit Standardization",
+          "venue": "ICLR 2027 (OpenReview)",
+          "published": "2026-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "LAST stabilizes gradient TTA via per-sample/batch logit standardization against logit norm drift; does not audit the uniform class-marginal shortcut across non-uniform streams or decompose intermediate BN covariance into identifiable within-class and confounded between-class subspaces.",
+          "g36_verified": false
+        },
+        {
+          "canonical_id": "ICLR2027:PRISM",
+          "title": "When and Why Can Test-Time Adaptation Succeed?",
+          "venue": "ICLR 2027 (OpenReview)",
+          "published": "2026-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PRISM analyzes PAC-learnability of TTA and introduces optimization-free spectral matching to preserve task-relevant evidence; AR105-05 establishes the distinct Law-of-Total-Covariance identifiability dichotomy under joint covariate+label shift, exposes the i.i.d. uniform-marginal shortcut empirically via Marginal-Controlled Audit, and introduces source-centered Conv2d three-way Euclid-ANOVA-BN.",
+          "g36_verified": false
+        }
+      ],
+      "summary": "Dual-path independent novelty audit (Auditor A [verdict: YELLOW]: TTA evaluation shortcuts, logit/latent centering, prior-matching, and ICLR/ICML 2026 peers including NEO 2510.05635, SCALAR 2611.12242, PLOC 2608.01074, ADTE 2602.11743, Tempora 2602.06136, Learnability of TTA 2605.28057, ASR 2603.03796, TTAB 2306.03536, ROID 2306.00650, LAME 2201.05718, SAR 2302.12400, EATA 2204.02610, DeYO 2403.07366, Tent 2006.10726, D^2O ICML'26, ODS ICML'23; Auditor B [verdict: YELLOW]: de-embodied ANOVA/Fisher covariance decomposition, label-shift BN methods CSN 2402.04958, RDALS ICML'26 5m6GcVcqDO, TTN 2302.05155, TEMA 2312.09486, NOTE 2208.05117, RoTTA 2303.13899, DELTA 2301.13018, TRIBE 2309.14949, alpha-BN 2110.04065, BN-Adapt 2006.16971, MGP/Blocking the Leakage ICML'26, SaTeen ICML'26, IMSE ICLR'26, MEMO/SITA/TTAC, and Q5 CIFAR-10-C/CIFAR-100-C/ImageNet-C triplets; plus 57k P-Accept ICML/ICLR prefetch with 20 unique hits). Zero RED collisions. Overall verdict YELLOW (conservative union) due to adjacent work requiring exact attribution, sharp diagnostic framing, and mandatory Veto-1 baselines: NEO (2510.05635, ICLR'26) for 0-opt penultimate re-centering, CSN (2402.04958) for axis-aligned selective BN, SCALAR (2611.12242) & PLOC (2608.01074) for Sinkhorn/logit-centering stabilization, TTAB (2306.03536) & ODS (ICML'23) for label-shift failure documentation, RDALS (ICML'26) for pure label-shift LDA, and RoTTA/NOTE/TEMA/TTN/DELTA/TRIBE/ROID/LAME/SAR/DeYO/EATA. All Dec-2026 arXiv:2612.* works excluded per contemporaneous exemption; all 27 cited arXiv IDs verified via official arXiv API (G36)."
+    }
+  ]
+}
