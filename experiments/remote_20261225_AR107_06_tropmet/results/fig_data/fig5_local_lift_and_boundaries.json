@@ -1,0 +1,41 @@
+{
+  "local_vs_uniform_lift": [
+    {
+      "case": "20NG-BC-l1 4k (proposal-B s=42)",
+      "local_lift_rel_gap": 9.566298368536807e-08,
+      "uniform_lift_rel_gap": 0.00653246015342027,
+      "improvement_factor": 68286.2,
+      "delta_lifted_fp64": 0.0
+    },
+    {
+      "case": "20NG-BC-l1 4k (hubs=12, 3-seed mean)",
+      "local_lift_rel_gap": 5.811415827777427e-08,
+      "uniform_lift_rel_gap": 0.46880483110672283,
+      "improvement_factor": 8066964.1,
+      "delta_lifted_fp64": 0.0
+    },
+    {
+      "case": "CIFAR10-SqCos-l2 4k (organic, 3-seed mean)",
+      "local_lift_rel_gap": 0.00015177463927904864,
+      "uniform_lift_rel_gap": 0.0030541149142480194,
+      "improvement_factor": 20.1,
+      "delta_lifted_fp64": 0.0
+    }
+  ],
+  "where_it_fails": {
+    "missing70_multihop_n2048": {
+      "tropmet_pdhg_d_raw": 0.34582019496704053,
+      "unprecond_pdhg_d_raw": 0.34776364249567493
+    },
+    "cifar10_sqcos_8k_120s_transient": {
+      "gpu_paf_pierra_gap": 0.01087189612377656,
+      "tropmet_pdhg_gap": 0.019984605829938978,
+      "tropmet_dual_fista_gap": 0.029693832255852152
+    },
+    "high_dim_balltree_pruning_256d": "Dropped (0.00% false-miss, -8.5% pruning delta; zero gain in high-D TF-IDF)",
+    "cpu_rvg_excluded_from_main_tables": {
+      "n60_rel_diff_vs_clarabel": 0.8407348723182966,
+      "action": "Excluded from all main tables; CPU speedup anchored strictly to faithful compiled multi-core CPU PAF."
+    }
+  }
+}

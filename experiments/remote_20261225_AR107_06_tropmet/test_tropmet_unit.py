@@ -234,6 +234,7 @@ def solve_exact_reference_clarabel_l2(
     h.setOptionValue("output_flag", False)
     h.setOptionValue("primal_feasibility_tolerance", 1e-9)
     h.setOptionValue("dual_feasibility_tolerance", 1e-9)
+    h.setOptionValue("time_limit", 60.0)
     h.addCols(E, q, np.zeros(E), np.full(E, U), 0, np.empty(0, dtype=np.int32), np.empty(0, dtype=np.int32), np.empty(0))
     h.passHessian(
         E, E, highspy.HessianFormat.kTriangular,
@@ -242,7 +243,7 @@ def solve_exact_reference_clarabel_l2(
         w2.astype(np.float64),
     )
 
-    while True:
+    while time.perf_counter() - t0 < 90.0:
         rounds += 1
         d_t = torch.tensor(d_cur, device="cuda", dtype=torch.float64)
         delta, viol_vec, wk = triton_min_plus_separation(d_t, n, return_witness=True)
@@ -373,6 +374,7 @@ def solve_exact_reference_highs_lp(
     h.setOptionValue("output_flag", False)
     h.setOptionValue("primal_feasibility_tolerance", 1e-9)
     h.setOptionValue("dual_feasibility_tolerance", 1e-9)
+    h.setOptionValue("time_limit", 60.0)
     if kind == "cclp":
         c = data["c"]
         c_const = float(data["c_const"][0])
@@ -390,7 +392,7 @@ def solve_exact_reference_highs_lp(
         ru = np.concatenate([d0, -d0])
         h.addRows(A_base.shape[0], np.full(ru.size, -inf), ru, A_base.nnz, A_base.indptr[:-1].astype(np.int32), A_base.indices.astype(np.int32), A_base.data.astype(np.float64))
 
-    while True:
+    while time.perf_counter() - t0 < 90.0:
         rounds += 1
         delta, viol_vec, wk = triton_min_plus_separation(torch.tensor(d_cur, device="cuda", dtype=torch.float64), n, return_witness=True)
         if delta <= 1e-9:

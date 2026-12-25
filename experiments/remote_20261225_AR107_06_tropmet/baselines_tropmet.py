@@ -426,6 +426,185 @@ def solve_cpu_rvg_parallel(
     }
 
 
+@nb.njit(parallel=True, fastmath=False)
+def _rvg_exact_3edge_color_step(
+    d: np.ndarray,
+    inv_w2: np.ndarray,
+    e0: np.ndarray,
+    e1: np.ndarray,
+    e2: np.ndarray,
+    z: np.ndarray,
+    order: np.ndarray,
+    start: int,
+    end: int,
+    U: float,
+) -> None:
+    """Exact 3-edge weighted Dykstra projection over an edge-disjoint triangle batch (parallel)."""
+    for idx in nb.prange(start, end):
+        t = order[idx]
+        a = e0[t]
+        b = e1[t]
+        c = e2[t]
+        iv0 = inv_w2[a]
+        iv1 = inv_w2[b]
+        iv2 = inv_w2[c]
+        zt = z[t]
+        # Undo previous Dykstra dual increment on all 3 edges
+        da = d[a] + zt * iv0
+        db = d[b] - zt * iv1
+        dc = d[c] - zt * iv2
+        viol = da - db - dc
+        if viol > 0.0:
+            z_new = viol / (iv0 + iv1 + iv2)
+            da -= z_new * iv0
+            db += z_new * iv1
+            dc += z_new * iv2
+            z[t] = z_new
+        else:
+            z[t] = 0.0
+        # Box clip [0, U]
+        if da < 0.0:
+            da = 0.0
+        elif da > U:
+            da = U
+        if db < 0.0:
+            db = 0.0
+        elif db > U:
+            db = U
+        if dc < 0.0:
+            dc = 0.0
+        elif dc > U:
+            dc = U
+        d[a] = da
+        d[b] = db
+        d[c] = dc
+
+
+@nb.njit(fastmath=False)
+def _greedy_edge_disjoint_batches(
+    E: int, e0: np.ndarray, e1: np.ndarray, e2: np.ndarray, max_colors: int = 64
+):
+    """Partition active triangles into edge-disjoint conflict-free parallel batches (RVG 2020)."""
+    m = e0.size
+    used_color = np.full(E, -1, dtype=np.int32)
+    tri_color = np.full(m, max_colors - 1, dtype=np.int32)
+    counts = np.zeros(max_colors, dtype=np.int32)
+    # Assign up to max_colors-1 parallel conflict-free colors; remainder runs sequentially
+    for c_id in range(max_colors - 1):
+        for t in range(m):
+            if tri_color[t] != max_colors - 1:
+                continue
+            a, b, c = e0[t], e1[t], e2[t]
+            if used_color[a] != c_id and used_color[b] != c_id and used_color[c] != c_id:
+                used_color[a] = c_id
+                used_color[b] = c_id
+                used_color[c] = c_id
+                tri_color[t] = c_id
+                counts[c_id] += 1
+        if counts[c_id] == 0:
+            break
+    rem = 0
+    for t in range(m):
+        if tri_color[t] == max_colors - 1:
+            rem += 1
+    counts[max_colors - 1] = rem
+    offsets = np.zeros(max_colors + 1, dtype=np.int32)
+    for c_id in range(max_colors):
+        offsets[c_id + 1] = offsets[c_id] + counts[c_id]
+    cursor = offsets[:-1].copy()
+    order = np.empty(m, dtype=np.int32)
+    for t in range(m):
+        c_id = tri_color[t]
+        order[cursor[c_id]] = t
+        cursor[c_id] += 1
+    return order, offsets
+
+
+def solve_cpu_rvg_exact_dykstra(
+    prob: ProblemData,
+    tol_feas: float = 1e-4,
+    max_time_s: float = 90.0,
+    max_rounds: int = 30,
+) -> Dict[str, object]:
+    """
+    Faithful multi-core CPU 3-edge Conflict-Free Parallel Dykstra (Ruggles, Veldt, & Gleich,
+    SIAM CSC 2020, arXiv:1901.10084): exact 3-edge weighted halfspace projection with Dykstra
+    dual increments z_t >= 0 across conflict-free edge-disjoint triangle batches.
+    """
+    assert prob.problem_type == "l2"
+    t0 = time.perf_counter()
+    n = prob.n
+    E = prob.E
+    U = float(prob.U)
+    d = np.clip(prob.d0.detach().cpu().numpy().astype(np.float64), 0.0, U).copy()
+    w = prob.w.detach().cpu().numpy().astype(np.float64)
+    inv_w2 = 1.0 / np.where(w > 0.0, w * w, 1e-4)
+
+    iu, ju = np.triu_indices(n, k=1)
+    D = np.zeros((n, n), dtype=np.float64)
+    seen = {}
+    e0_l, e1_l, e2_l, z_l = [], [], [], []
+
+    t_scan = 0.0
+    t_proj = 0.0
+    rounds = 0
+    for r in range(max_rounds):
+        if time.perf_counter() - t0 > max_time_s:
+            break
+        rounds = r + 1
+        D[iu, ju] = d
+        D[ju, iu] = d
+        ts0 = time.perf_counter()
+        ti, tj, tk, mv = _cpu_scan_violated_triangles(D, max(tol_feas * 0.5, 1e-6), min(n, 256))
+        t_scan += time.perf_counter() - ts0
+        if mv <= tol_feas:
+            break
+        for a, b, c in zip(ti, tj, tk):
+            key = (int(a), int(b), int(c))
+            if key not in seen:
+                seen[key] = len(e0_l)
+                e0_l.append(_edge_idx_nb(key[0], key[1], n))
+                e1_l.append(_edge_idx_nb(key[0], key[2], n))
+                e2_l.append(_edge_idx_nb(key[2], key[1], n))
+                z_l.append(0.0)
+        if not e0_l:
+            break
+        tp0 = time.perf_counter()
+        e0_arr = np.array(e0_l, dtype=np.int32)
+        e1_arr = np.array(e1_l, dtype=np.int32)
+        e2_arr = np.array(e2_l, dtype=np.int32)
+        z_arr = np.array(z_l, dtype=np.float64)
+        order, offsets = _greedy_edge_disjoint_batches(E, e0_arr, e1_arr, e2_arr, max_colors=32)
+        for _ in range(8):
+            for c_id in range(31):
+                s, e = int(offsets[c_id]), int(offsets[c_id + 1])
+                if e > s:
+                    _rvg_exact_3edge_color_step(d, inv_w2, e0_arr, e1_arr, e2_arr, z_arr, order, s, e, U)
+            # Remainder batch sequentially
+            s_rem, e_rem = int(offsets[31]), int(offsets[32])
+            if e_rem > s_rem:
+                _paf_bregman_sweep_l2(
+                    d, inv_w2, e0_arr[order[s_rem:e_rem]], e1_arr[order[s_rem:e_rem]],
+                    e2_arr[order[s_rem:e_rem]], z_arr[order[s_rem:e_rem]], U, 1
+                )
+        z_l = z_arr.tolist()
+        t_proj += time.perf_counter() - tp0
+
+    wall_s = time.perf_counter() - t0
+    d_gpu = torch.tensor(d, device=prob.d0.device, dtype=torch.float64)
+    cert = certify_solution_fp64(prob, d_gpu, None, None, verify_lifted=True)
+    return {
+        "method": "cpu_rvg_exact_3edge_dykstra",
+        "n": n,
+        "wall_time_s": wall_s,
+        "t_scan_s": t_scan,
+        "t_proj_s": t_proj,
+        "rounds": rounds,
+        "peak_active_m": len(e0_l),
+        "cert": cert,
+    }
+
+
 # =============================================================================
 # 3. CPU 2-Stage HLWB (Li, Yu, & Ma, AAAI 2023)
 # =============================================================================

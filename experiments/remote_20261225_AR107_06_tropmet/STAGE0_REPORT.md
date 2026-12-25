@@ -64,12 +64,12 @@ All CC-LP rows below are from the **bug-fixed, 100% symmetric-budget** rework (`
 | `20NG-CC` (`4096`, sym 90s) | `unprecond_pdhg` | False | 48.10 | `3.32e-05` | `3.26e-05` | `162,286.2` | `162,280.8` | 1.35 | 2307 | 2260 | |
 | `20NG-CC` (`4096`, sym 90s) | `atomic_pdhg` | False | 33.17 | `7.73e-05` | `7.67e-05` | `162,293.4` | `162,280.9` | 1.35 | 2269 | 2434 | Non-deterministic atomic rounding stalled FP64 polish (`1,240x` looser gap than CSR) |
 | **`CIFAR10-CC` (`4096`, sym 90s)** | **`tropmet_pdhg`** | False | **79.68** | **`4.04e-05`** | **`2.62e-05`** | `29,447.3` | `29,446.1` | 1.35 | 1812 | 1978 | **`32.2x` tighter gap** vs `unprecond`; **`105x` tighter** vs `ruiz`; `LP-Round` **`30,926.3`** (`1.0503`) beats `Pivot+LS` & `ClusterFuG` (`-19.4%`) |
-| `CIFAR10-CC` (`4096`, sym 90s) | `unprecond_pdhg` | False | 90.40 | `1.30e-03` | `7.92e-04` | `29,480.9` | `29,442.5` | 1.35 | 1794 | 2043 | |
+| `CIFAR10-CC` (`4096`, sym 90s) | `unprecond_pdhg` | False | 90.40 | `1.30e-03` | `7.92e-04` | `29,480.9` | `29,442.5` | 1.35 | 1794 | 1979 | |
 | `CIFAR10-CC` (`4096`, sym 90s) | `ruiz_pdhg` | False | 90.23 | `4.24e-03` | `2.75e-03` | `29,566.7` | `29,441.4` | 1.35 | 1876 | 1979 | |
 | **`20NG-CC` (`8192`, sym 260s)** | **`tropmet_pdhg`** | False | **244.60** | **`2.46e-05`** | **`2.43e-05`** | `579,375.5` | `579,361.2` | 1.93 | 4570 | 10813 | **`2.75e11` constraints**: **`93.9x` tighter** vs `ruiz`, **`561x` tighter** vs `unprecond`, **`3.44x` tighter & `+27%` faster/iter** vs `atomic_pdhg`! |
 | `20NG-CC` (`8192`, sym 260s) | `atomic_pdhg` | False | 261.26 | `8.47e-05` | `8.39e-05` | `579,410.2` | `579,361.1` | 1.91 | 4475 | 10704 | `22,360` iters (`10.17 ms/it`) vs `tropmet_pdhg` `26,540` iters (`7.99 ms/it`) |
-| `20NG-CC` (`8192`, sym 260s) | `ruiz_pdhg` | False | 261.62 | `2.31e-03` | `2.31e-03` | `580,702.1` | `579,360.8` | 1.43 | 4583 | 8883 | |
-| `20NG-CC` (`8192`, sym 260s) | `unprecond_pdhg` | False | 263.77 | `1.38e-02` | `1.42e-02` | `587,496.9` | `579,360.9` | 1.44 | 4576 | 8801 | |
+| `20NG-CC` (`8192`, sym 260s) | `ruiz_pdhg` | False | 261.62 | `2.31e-03` | `2.31e-03` | `580,702.1` | `579,360.8` | 1.43 | 4583 | 8483 | |
+| `20NG-CC` (`8192`, sym 260s) | `unprecond_pdhg` | False | 263.77 | `1.38e-02` | `1.42e-02` | `587,496.9` | `579,360.9` | 1.44 | 4576 | 8531 | |
 | `CIFAR10-CC` (`8192`, 180s, `stage0b`) | `tropmet_pdhg` | False | 181.39 | `1.95e-01` | `2.27e-01` | `131,071.7` | `105,458.6` | 1.35 | 3573 | 7623 | Beats `ruiz` (`0.259`) & `unprecond` (`0.260`); `LP-Round` `111,393.5` (`1.0563`) beats `Pivot+LS` & `ClusterFuG` |
 
 ### 2.2 Pure Organic Real Non-Euclidean Metric Repair (`M_n`, `n_hubs = 0`, `stage0b_gate1_rework.json`)

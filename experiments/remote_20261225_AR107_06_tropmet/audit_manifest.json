@@ -1,0 +1,189 @@
+{
+  "idea_id": "AR107-06",
+  "stage": "tier2_confirm",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "precision_protocol": "strict_fp32_allow_tf32_false_bulk_plus_native_fp64_certification",
+  "headlines": [
+    {
+      "name": "exact_n60_canonical_pass_count",
+      "benchmark": "Exact 4/4 n=60 Clarabel/HiGHS Verification",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.exact_n60_passed_count"
+      },
+      "json_units": {
+        "method": "count"
+      },
+      "method_sr": 4
+    },
+    {
+      "name": "midscale_n500_clarabel_rel_obj_diff",
+      "benchmark": "Real 20NG-JS-l2 n=500 Cutting-Plane Exact Check",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.midscale_n500_clarabel_rel_diff"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 8.2e-07
+    },
+    {
+      "name": "triton_n16384_throughput_t_trop_ops_s",
+      "benchmark": "A100-80GB Triton Symmetric Min-Plus GEMM (n=16,384)",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.triton_n16384_t_trop_ops_s"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 2.8887
+    },
+    {
+      "name": "n16384_organic_20ng_js_wall_time_s",
+      "benchmark": "20NG-JS-l2 n=16,384 Pure Organic (2.20e12 triangles)",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.n16384_organic_wall_s"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 45.5002
+    },
+    {
+      "name": "n16384_organic_20ng_js_vram_mib",
+      "benchmark": "20NG-JS-l2 n=16,384 Pure Organic Peak VRAM (MiB)",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.n16384_organic_vram_mib"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 26581.75
+    },
+    {
+      "name": "organic_cpu_paf_speedup_20ng_4k",
+      "benchmark": "20NG-JS-l2 n=4,096 Pure Organic vs Compiled Multi-Core CPU PAF",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.organic_cpu_paf_speedup_20ng_4k"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 75.2608
+    },
+    {
+      "name": "cclp_20ng_8k_3seed_mean_rel_gap",
+      "benchmark": "20NG-CC n=8,192 Pure Organic 3-Seed Confirm (20-rd FP64 polish)",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.cclp_20ng_8k_3seed_rel_gap"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 5.1e-05
+    },
+    {
+      "name": "cclp_20ng_8k_3seed_gap_advantage_vs_ruiz",
+      "benchmark": "20NG-CC n=8,192 Pure Organic 3-Seed Gap Ratio (Ruiz / TropMET)",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.cclp_20ng_8k_3seed_gap_advantage_vs_ruiz"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 196.3966
+    },
+    {
+      "name": "cclp_20ng_8k_csr_vs_atomic_per_iter_speedup",
+      "benchmark": "20NG-CC n=8,192 3-Tier Counting-Scatter CSR vs AtomicAdd Per-Iter",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.cclp_20ng_8k_csr_vs_atomic_per_iter_speedup"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 1.211
+    },
+    {
+      "name": "cclp_cifar10_4k_3seed_certified_approx_ratio",
+      "benchmark": "CIFAR10-CC n=4,096 Pure Organic 3-Seed LP-Round Certified Ratio",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.cclp_cifar10_4k_3seed_lp_cert_ratio"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 1.06102
+    },
+    {
+      "name": "cclp_dblp_scholar_4k_3seed_certified_approx_ratio",
+      "benchmark": "DBLP-Scholar ER CC-LP n=4,096 Pure Organic 3-Seed Certified Ratio",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.cclp_dblp_4k_3seed_lp_cert_ratio"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 1.02884
+    },
+    {
+      "name": "cclp_bsds500_3img_certified_approx_ratio",
+      "benchmark": "BSDS500 SLIC Superpixel CC-LP 3-Image Certified Ratio",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.cclp_bsds500_3img_lp_cert_ratio"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 1.00976
+    },
+    {
+      "name": "pbmc5k_js_l2_4k_organic_3seed_wall_s",
+      "benchmark": "10x PBMC-5k Single-Cell Jensen-Shannon l2 n=4,096 Pure Organic 3-Seed",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.pbmc5k_js_l2_4k_organic_3seed_wall_s"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 3.1915
+    },
+    {
+      "name": "pbmc5k_js_l2_4k_organic_speedup_vs_gpu_paf",
+      "benchmark": "10x PBMC-5k Single-Cell Jensen-Shannon l2 Pure Organic Speedup vs GPU-PAF",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.pbmc5k_js_l2_4k_organic_3seed_speedup_vs_gpu_paf"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 9.6096
+    },
+    {
+      "name": "local_tropical_lift_improvement_factor",
+      "benchmark": "20NG-BC-l1 n=4,096 Local Tropical-Closure Lift vs Uniform Lift",
+      "json_path": "experiments/remote_20261225_AR107_06_tropmet/results/tier2_confirm_results.json",
+      "json_keys": {
+        "method": "headlines.local_tropical_lift_improvement_20ng_bc_l1"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "method_sr": 68286.2
+    }
+  ]
+}
