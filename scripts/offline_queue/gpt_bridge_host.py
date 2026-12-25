@@ -1189,19 +1189,76 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                 matching_tasks = [
                     task for task in tasks
                     if any(rk in str(task.get(field, "")) for field in ("argv_task", "note"))
+                    or (isinstance(task.get("codex_general"), dict) and str(task["codex_general"].get("request") or "") == rk)
                 ]
                 queue_clear = not matching_tasks
+                _cfg_repo: Path | None = REPO
+                _cfg_p = QUEUE_DIR / CONFIG_FILE
+                if _cfg_p.is_file():
+                    try:
+                        _cfg_obj = json.loads(_cfg_p.read_text(encoding="utf-8-sig"))
+                        if isinstance(_cfg_obj, dict) and str(_cfg_obj.get("repo") or "").strip():
+                            _cfg_repo = Path(str(_cfg_obj["repo"]).strip()).resolve()
+                    except Exception:
+                        _cfg_repo = None
+
+                def _task_zero_output_and_clean_argv(task_obj: dict) -> bool:
+                    if _cfg_repo is None:
+                        return False
+                    argv_t = task_obj.get("argv")
+                    if not isinstance(argv_t, list) or not argv_t or not all(isinstance(tok, str) for tok in argv_t):
+                        return False
+                    opts = [part.split("=", 1)[0] for part in argv_t]
+                    if any(opts.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json")):
+                        return False
+                    lj_t = _resolve_task_local_json(argv_t, _cfg_repo)
+                    if lj_t is None:
+                        return False
+                    pend_t = lj_t.with_name(lj_t.name + ".pending")
+                    return (not os.path.lexists(lj_t)) and (not os.path.lexists(pend_t))
+
+                def _task_has_no_execution_or_dispatch_evidence(task_obj: dict) -> bool:
+                    hist_t = task_obj.get("history")
+                    for k in ("node", "runner_pid", "started_at", "resume_attempt", "remote_job_id", "result_sha256"):
+                        v = task_obj.get(k)
+                        if v is not None and v != "":
+                            return False
+                    return (
+                        not task_obj.get("attempt_records")
+                        and isinstance(hist_t, list)
+                        and all(isinstance(ev, dict) for ev in hist_t)
+                        and not any(
+                            ev.get("ev") in {"dispatch", "exit", "runner_lost", "retry"}
+                            for ev in hist_t
+                        )
+                    )
+
                 monitor_verified_pre_remote_cancel = bool(matching_tasks) and all(
                     task.get("status") == "cancelled"
                     and task.get("reconcile_needed") is not True
                     and task.get("confirmed_never_entered_remote") is True
-                    and type(task.get("actual_gpuh")) in (int, float)
+                    and _is_finite_number(task.get("actual_gpuh"))
                     and float(task.get("actual_gpuh")) == 0.0
-                    and not task.get("attempt_records")
-                    and not task.get("resume_attempt")
-                    and isinstance(task.get("history"), list)
+                    and _task_has_no_execution_or_dispatch_evidence(task)
+                    and _task_zero_output_and_clean_argv(task)
                     and any(
-                        isinstance(ev, dict) and ev.get("ev") == "cancel" and ev.get("by") == "monitor"
+                        ev.get("ev") == "cancel" and ev.get("by") == "monitor"
+                        for ev in task.get("history", [])
+                    )
+                    for task in matching_tasks
+                )
+                never_dispatched_cancelled = bool(matching_tasks) and all(
+                    task.get("status") == "cancelled"
+                    and task.get("reconcile_needed") is not True
+                    and type(task.get("attempts")) is int and task.get("attempts") == 0
+                    and (
+                        "actual_gpuh" not in task
+                        or (_is_finite_number(task.get("actual_gpuh")) and float(task.get("actual_gpuh")) == 0.0)
+                    )
+                    and _task_has_no_execution_or_dispatch_evidence(task)
+                    and _task_zero_output_and_clean_argv(task)
+                    and any(
+                        ev.get("ev") == "cancel" and ev.get("confirmed_stopped") is True
                         for ev in task.get("history", [])
                     )
                     for task in matching_tasks
@@ -1209,12 +1266,21 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                 cancelled_zero_gpu_only = bool(matching_tasks) and all(
                     task.get("status") == "cancelled"
                     and task.get("reconcile_needed") is not True
+                    and task.get("runner_pid") is None
                     and _is_finite_number(task.get("actual_gpuh"))
                     and float(task.get("actual_gpuh")) == 0.0
                     and _is_finite_number(task.get("est_gpuh"))
                     and float(task.get("est_gpuh")) == 0.0
                     and _is_finite_number(task.get("vram_mib"))
                     and float(task.get("vram_mib")) == 0.0
+                    and (task.get("result_sha256") in (None, ""))
+                    and (task.get("argv") is None or _task_zero_output_and_clean_argv(task))
+                    and isinstance(task.get("history", []), list)
+                    and all(isinstance(ev, dict) for ev in (task.get("history") or []))
+                    and not any(
+                        ev.get("ev") in {"dispatch", "exit", "runner_lost", "retry"}
+                        for ev in (task.get("history") or [])
+                    )
                     and isinstance(task.get("attempt_records", []), list)
                     and all(
                         isinstance(r, dict)
@@ -1228,14 +1294,17 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                 )
             else:
                 queue_clear = False
+                never_dispatched_cancelled = False
                 cancelled_zero_gpu_only = False
         except (OSError, ValueError, KeyError, TypeError):
             queue_clear = False
+            never_dispatched_cancelled = False
             cancelled_zero_gpu_only = False
     else:
+        never_dispatched_cancelled = False
         cancelled_zero_gpu_only = False
     if verified_receipt is not None:
-        if not (queue_clear or monitor_verified_pre_remote_cancel or cancelled_zero_gpu_only):
+        if not (queue_clear or monitor_verified_pre_remote_cancel or never_dispatched_cancelled or cancelled_zero_gpu_only):
             raise ValueError(f"refusing to zero-reconcile request {rk}: gpu_tasks.json still has unverified or non-zero GPU tasks")
     else:
         # A signed CPU-only local attempt is an explicit no-GPU authority. A manager's
@@ -1256,7 +1325,7 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
             and contract.get("budget_gpuh") == 0 and row.get("budget_gpuh", 0) == 0
             and queue_clear
         )
-        pre_remote_cancelled_gpu = identity_ok and monitor_verified_pre_remote_cancel
+        pre_remote_cancelled_gpu = identity_ok and (monitor_verified_pre_remote_cancel or never_dispatched_cancelled)
         monitor_unsubmitted_gpu = (
             identity_ok
             and queue_clear
@@ -1328,6 +1397,56 @@ def reconcile_zero_cost_archived_requests(
 
 
 HARVEST_INFRA_STATUSES = {"infrastructure", "not_run", "failed", "stop_frozen"}
+HARVEST_SCIENCE_STATUSES = frozenset({"completed", "ok", "done", "diagnostic_stop", "early_stop", "stopped"})
+HARVEST_SCIENCE_GATE_RE = re.compile(r"^stop_gate[0-9a-z_]+$")
+HARVEST_INFRA_EARLY_STAGES = frozenset({"imports", "bootstrap", "preflight", "setup"})
+HARVEST_SCIENCE_PAYLOAD_KEYS = frozenset({
+    "results", "metrics", "summary", "scores", "arms", "tasks", "eval", "evaluation", "episodes", "trajectories",
+    "probe_receipt", "gate0", "gate0_passed", "duel_passed", "ours_sr", "ablation_sr", "baseline_srs",
+    "duel_alt", "baselines", "ablation", "ablations", "accuracy", "success_rate",
+})
+HARVEST_EARLY_ERROR_ENVELOPE_KEYS = frozenset({
+    "request", "attempt", "stage", "status", "error", "failed_at", "reason", "traceback",
+    "wall_s", "wall_seconds", "cpu_s", "cpu_seconds", "pid", "pgid", "host", "node", "device",
+    "gpu", "gpu_id", "disk", "environment", "versions", "torch", "fp32", "affinity", "imports",
+    "packet", "pre_cuda_initialized", "calibration",
+})
+
+
+def _is_valid_science_harvest_status(status: str) -> bool:
+    s = str(status or "").strip().lower()
+    return s in HARVEST_SCIENCE_STATUSES or bool(HARVEST_SCIENCE_GATE_RE.fullmatch(s))
+
+
+def _is_empty_skeleton_value(val) -> bool:
+    return val is None or val is False or val == "" or val == [] or val == {}
+
+
+HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS = frozenset({"gate0_passed", "duel_passed"})
+
+
+def _has_nonempty_science_payload(obj) -> bool:
+    """Iterative full-traversal detector (no index truncation) for non-empty scientific payload keys."""
+    stack: list[tuple[object, int]] = [(obj, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > 20:
+            return True
+        if isinstance(cur, dict):
+            for k, v in cur.items():
+                kl = str(k).strip().lower()
+                if kl in HARVEST_SCIENCE_PAYLOAD_KEYS and (
+                    (kl in HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS and isinstance(v, bool))
+                    or not _is_empty_skeleton_value(v)
+                ):
+                    return True
+                if isinstance(v, (dict, list)):
+                    stack.append((v, depth + 1))
+        elif isinstance(cur, list):
+            for item in cur:
+                if isinstance(item, (dict, list)):
+                    stack.append((item, depth + 1))
+    return False
 
 
 def _is_finite_number(val) -> bool:
@@ -1443,7 +1562,9 @@ def _task_belongs_strictly_to_request(t: dict, rk: str) -> bool:
     return bool(pat.search(str(t.get("note") or "")))
 
 
-def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qdata: dict) -> tuple[dict, dict, dict]:
+def _verify_harvest_actual_cost_candidate(
+    st: dict, rk: str, repo_root: Path, qdata: dict, *, science: bool = False
+) -> tuple[dict, dict, dict]:
     """Machine-verify a reconcile_needed execution request that already harvested a terminal infrastructure failure."""
     row = (st.get("by_request_key") or {}).get(rk)
     if not isinstance(row, dict):
@@ -1460,8 +1581,8 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
         raise ValueError(f"request {rk} already has actual_gpuh recorded; refusing overwrite")
     for pkey in ("pid", "worker_pid"):
         pv = job.get(pkey)
-        if isinstance(pv, int) and not isinstance(pv, bool) and pv > 0 and _pid_alive(pv):
-            raise ValueError(f"request {rk} still has live local {pkey}={pv}")
+        if pv is not None:
+            raise ValueError(f"request {rk} still has uncleared local {pkey}={pv!r}")
 
     tasks = qdata.get("tasks") if isinstance(qdata, dict) else None
     if not isinstance(tasks, list):
@@ -1475,43 +1596,108 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
     for other_rk, other_row in (st.get("by_request_key") or {}).items():
         if other_rk == rk or not isinstance(other_row, dict):
             continue
-        rh_other = other_row.get("reconciled_harvest")
-        if isinstance(rh_other, dict):
-            for c_tid in rh_other.get("task_ids") or []:
-                claimed_tids[str(c_tid)] = str(other_rk)
+        for field_name in ("reconciled_harvest", "reconciled_science_harvest"):
+            rh_other = other_row.get(field_name)
+            if isinstance(rh_other, dict):
+                for c_tid in rh_other.get("task_ids") or []:
+                    claimed_tids[str(c_tid)] = str(other_rk)
+
+    if science:
+        # Pre-check collect-harvest invariants BEFORE writing reconciled_science_harvest so Bridge and controller never split-brain.
+        sci_att_id = job.get("attempt_id")
+        if not isinstance(sci_att_id, str) or not sci_att_id.strip() or row.get("attempt_id") != sci_att_id:
+            raise ValueError(f"science harvest for {rk} requires matching non-empty attempt_id on row and job")
+        iso_wd_raw = str((job.get("contract") or {}).get("isolated_workdir") or "").strip()
+        ok_wd, wd_res, wd_err = _safe_isolated_workdir(repo_root, iso_wd_raw)
+        if not ok_wd or wd_res is None:
+            raise ValueError(f"science harvest for {rk} requires valid contract.isolated_workdir: {wd_err}")
+        if wd_res != (repo_root.resolve() / Path(iso_wd_raw)):
+            raise ValueError(f"science harvest isolated_workdir is redirected for {rk}: {iso_wd_raw}")
+        req_file_raw = job.get("request")
+        if req_file_raw:
+            req_fp = Path(req_file_raw)
+            start_fp = req_fp.parent / "start.json"
+            if not start_fp.is_file() or start_fp.resolve() != start_fp:
+                raise ValueError(f"science harvest for {rk} requires started execution marker start.json")
+            att_reply = req_fp.parent / "attempts" / sci_att_id / "reply.json"
+            if att_reply.is_file() or req_fp.with_name("reply.json").is_file():
+                raise ValueError(f"science harvest for {rk} already produced reply.json; use normal collect")
+    else:
+        sci_att_id = None
+        wd_res = None
 
     total_billed_s = 0.0
     total_cpu_s = 0.0
     task_proofs: list[dict] = []
+    seen_tids_in_req: set[str] = set()
     for t in matching:
         reported_cpu_s = None
         tid = str(t.get("id") or "")
         if not tid:
             raise ValueError(f"matched queue task for {rk} missing task id")
+        if tid in seen_tids_in_req:
+            raise ValueError(f"duplicate queue task_id {tid} in gpu_tasks.json for {rk}")
+        seen_tids_in_req.add(tid)
         if tid in claimed_tids:
             raise ValueError(f"queue task {tid} already reconciled by another request {claimed_tids[tid]}")
-        if t.get("status") not in ("done", "failed") or t.get("reconcile_needed") is True:
+        allowed_q_statuses = ("done",) if science else ("done", "failed")
+        if t.get("status") not in allowed_q_statuses or t.get("reconcile_needed") is True:
             raise ValueError(
-                f"queue task {tid} for {rk} is not a clean terminal done/failed row "
+                f"queue task {tid} for {rk} is not a clean terminal {'/'.join(allowed_q_statuses)} row "
                 f"(status={t.get('status')!r}, reconcile_needed={t.get('reconcile_needed')!r})"
             )
-        if t.get("actual_gpuh") is not None:
-            raise ValueError(f"queue task {tid} already has actual_gpuh={t.get('actual_gpuh')!r}; refusing overwrite")
+        prev_queue_ag = t.get("actual_gpuh")
+        if prev_queue_ag is not None:
+            if not science:
+                raise ValueError(f"queue task {tid} already has actual_gpuh={prev_queue_ag!r}; refusing overwrite")
+            if not _is_finite_number(prev_queue_ag) or float(prev_queue_ag) <= 0:
+                raise ValueError(f"queue task {tid} has invalid pre-existing actual_gpuh={prev_queue_ag!r}")
+        if science:
+            recs_check = t.get("attempt_records") or []
+            last_rec = recs_check[-1] if isinstance(recs_check, list) and recs_check and isinstance(recs_check[-1], dict) else None
+            if last_rec is None or type(last_rec.get("rc")) is not int or last_rec.get("rc") != 0:
+                raise ValueError(f"science harvest for {tid} requires terminal attempt_records[-1] with integer rc == 0")
+            t_att = t.get("attempts")
+            if type(t_att) is not int or t_att <= 0:
+                raise ValueError(f"science harvest for {tid} requires positive integer attempts")
+            if type(last_rec.get("attempt")) is not int or last_rec.get("attempt") != t_att:
+                raise ValueError(
+                    f"science harvest for {tid} attempt_records[-1].attempt={last_rec.get('attempt')!r} != attempts={t_att!r}"
+                )
+            cg_obj = t.get("codex_general")
+            if isinstance(cg_obj, dict) and cg_obj.get("attempt"):
+                if cg_obj.get("attempt") != job.get("attempt_id") or cg_obj.get("attempt") != row.get("attempt_id"):
+                    raise ValueError(f"queue task {tid} codex_general.attempt mismatches Bridge request attempt_id")
         argv = t.get("argv") if isinstance(t.get("argv"), list) else []
+        if not argv or not all(isinstance(tok, str) for tok in argv):
+            raise ValueError(f"queue task {tid} has invalid argv")
+        opts = [part.split("=", 1)[0] for part in argv]
+        if any(opts.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json")):
+            raise ValueError(f"queue task {tid} has duplicate output flags in argv")
         lj = _resolve_task_local_json(argv, repo_root)
         if lj is None:
             raise ValueError(f"queue task {tid} missing --local-json path")
+        try:
+            repo_res = repo_root.resolve()
+            lj_res = lj.resolve()
+        except OSError as exc:
+            raise ValueError(f"harvest path unresolvable for {tid}: {exc}") from None
+        if not lj_res.is_relative_to(repo_res) or lj_res == repo_res:
+            raise ValueError(f"harvest path escapes repository for {tid}: {lj}")
+        if science and (wd_res is None or not lj_res.is_relative_to(wd_res)):
+            raise ValueError(f"science harvest path {lj} is outside contract isolated_workdir {wd_res}")
         pend = lj.with_name(lj.name + ".pending")
         if os.path.lexists(pend):
             raise ValueError(f"queue task {tid} still has active reservation: {pend}")
-        if t.get("status") == "failed" and not lj.is_file():
+        hstat_source = "status"
+        if not science and t.get("status") == "failed" and not os.path.lexists(lj):
             sha = ""
             hstat = "failed"
             wall_s = None
             raw_wall = None
             reported_cpu_s = None
         else:
-            if not lj.is_file() or lj.resolve() != lj:
+            if not lj.is_file() or lj_res != lj:
                 raise ValueError(f"harvest file missing or redirected for {tid}: {lj}")
             raw = lj.read_bytes()
             sha = hashlib.sha256(raw).hexdigest()
@@ -1524,23 +1710,71 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
                 raise ValueError(f"unreadable harvest JSON for {tid}: {exc}") from None
             if not isinstance(hobj, dict):
                 raise ValueError(f"harvest JSON for {tid} must be an object")
-            hreq = hobj.get("request")
-            cg_bound = (
-                isinstance(t.get("codex_general"), dict)
-                and t["codex_general"].get("request") == rk
-                and t.get("argv_task") == rk
-            )
-            if isinstance(hreq, str):
-                if hreq != rk:
-                    raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
-            elif hreq is not None or not cg_bound:
-                raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
-            hstat = str(hobj.get("status") or "").strip().lower()
-            if hstat not in HARVEST_INFRA_STATUSES:
-                raise ValueError(
-                    f"harvest status for {tid} is {hstat!r}; only {sorted(HARVEST_INFRA_STATUSES)} "
-                    "infrastructure/failure harvests may be reconciled without full scientific acceptance"
+            cg_dict = t.get("codex_general") if isinstance(t.get("codex_general"), dict) else {}
+            if science:
+                row_topic = str(row.get("topic") or "").strip()
+                strict_cg_bound = (
+                    bool(row_topic)
+                    and t.get("argv_task") == rk
+                    and cg_dict.get("topic") == row_topic
+                    and cg_dict.get("request") == rk
+                    and cg_dict.get("attempt") == sci_att_id
                 )
+                if "request" in hobj:
+                    if hobj["request"] != rk:
+                        raise ValueError(f"science harvest JSON request mismatches {rk!r} for {tid} (got {hobj['request']!r})")
+                elif not strict_cg_bound:
+                    raise ValueError(f"science harvest JSON for {tid} omits request without strict codex_general binding")
+                if "attempt" in hobj:
+                    if hobj["attempt"] != sci_att_id:
+                        raise ValueError(
+                            f"science harvest JSON attempt={hobj['attempt']!r} mismatches Bridge attempt_id={sci_att_id!r} for {tid}"
+                        )
+                elif not strict_cg_bound:
+                    raise ValueError(f"science harvest JSON for {tid} omits attempt without strict codex_general binding")
+                hstat = str(hobj.get("status") or "").strip().lower()
+                if not _is_valid_science_harvest_status(hstat):
+                    raise ValueError(
+                        f"science harvest status for {tid} is {hstat!r}; must be an explicit supported scientific terminal status"
+                    )
+                if hobj.get("completed") is False:
+                    raise ValueError(f"science harvest JSON for {tid} contradicts completion with completed=False")
+                for fail_k in ("error", "exception", "traceback", "fatal_error"):
+                    fv_fail = hobj.get(fail_k)
+                    if not _is_empty_skeleton_value(fv_fail):
+                        raise ValueError(f"science harvest JSON for {tid} contains contradictory failure field {fail_k!r}")
+            else:
+                hreq = hobj.get("request")
+                cg_bound = cg_dict.get("request") == rk and t.get("argv_task") == rk
+                if isinstance(hreq, str):
+                    if hreq != rk:
+                        raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
+                elif hreq is not None or not cg_bound:
+                    raise ValueError(f"harvest JSON must explicitly bind request={rk!r} for {tid} (got {hreq!r})")
+                hstat = str(hobj.get("status") or "").strip().lower()
+                if hobj.get("completed") is True or _has_nonempty_science_payload(hobj):
+                    raise ValueError(
+                        f"harvest JSON for {tid} contains completed=True or non-empty scientific payload; "
+                        "refusing infrastructure archival without scientific acceptance"
+                    )
+                if not hstat:
+                    stage_val = str(hobj.get("stage") or "").strip().lower()
+                    err_val = hobj.get("error")
+                    unknown_nonempty = [
+                        k for k, v in hobj.items()
+                        if str(k) not in HARVEST_EARLY_ERROR_ENVELOPE_KEYS and not _is_empty_skeleton_value(v)
+                    ]
+                    if (stage_val in HARVEST_INFRA_EARLY_STAGES
+                            and isinstance(err_val, str) and bool(err_val.strip())
+                            and not bool(hobj.get("completed"))
+                            and not unknown_nonempty):
+                        hstat = "infrastructure"
+                        hstat_source = "early_stage_error"
+                if hstat not in HARVEST_INFRA_STATUSES:
+                    raise ValueError(
+                        f"harvest status for {tid} is {hstat!r}; only {sorted(HARVEST_INFRA_STATUSES)} "
+                        "infrastructure/failure harvests may be reconciled without full scientific acceptance"
+                    )
             raw_wall = hobj.get("wall_seconds")
             if raw_wall is not None and (not _is_finite_number(raw_wall) or float(raw_wall) < 0):
                 raise ValueError(f"invalid non-finite or negative wall_seconds={raw_wall!r} for {tid}")
@@ -1566,9 +1800,16 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             else None
         )
         candidates_s = [v for v in (wall_s, remote_dur_s) if v is not None and v > 0]
+        raw_hist = t.get("history")
+        if raw_hist is not None and not isinstance(raw_hist, list):
+            raise ValueError(f"queue task {tid} for {rk} has malformed history")
+        has_unbound_retry = any(
+            (not isinstance(ev, dict)) or (ev.get("ev") == "retry" and ev.get("bound_resume") is False)
+            for ev in (raw_hist or [])
+        )
         recs = t.get("attempt_records") or []
         rec_walls: list[float] = []
-        prior_rec_walls: list[float] = []
+        non_resumed_prior_walls: list[float] = []
         for r in recs:
             if not isinstance(r, dict):
                 continue
@@ -1584,15 +1825,14 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
                 and not isinstance(r_att, bool)
                 and r_att == cur_attempt
             )
-            if not is_final_attempt:
-                prior_rec_walls.append(w)
+            if not is_final_attempt and not (r.get("resumed") is True and not has_unbound_retry):
+                non_resumed_prior_walls.append(w)
         # attempt_records[].wall_s includes local queue-wait time (e.g. G1/Colab pending wait), so for the final
-        # execution attempt (attempt == t["attempts"]) we trust verified execution durations (wall_s / remote_dur_s).
-        # Every other positive attempt_record (including records missing `attempt` or tasks missing `attempts`) is
-        # conservatively summed as prior-attempt cost so runner-lost retries without a final attempt_record are never
-        # under-billed. When verified execution durations are absent, fall back to sum(rec_walls).
+        # execution attempt and same-job resumed polling windows (resumed=True without bound_resume=False) we trust
+        # verified execution durations (wall_s / remote_dur_s). Non-resumed prior attempts (and unbound retries) are
+        # conservatively summed so failed prior runs are never under-billed. Without verified durations, fall back to rec_walls.
         if candidates_s:
-            billed_s = max(candidates_s) + sum(prior_rec_walls)
+            billed_s = max(candidates_s) + sum(non_resumed_prior_walls)
         elif rec_walls:
             billed_s = sum(rec_walls)
         else:
@@ -1600,6 +1840,13 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
                 f"cannot determine positive finite GPU duration for {tid} (wall_seconds={raw_wall!r}); "
                 "zero-duration settlement is disallowed in reconcile-harvest"
             )
+        if not _is_finite_number(billed_s) or billed_s <= 0:
+            raise ValueError(f"non-positive or non-finite billed_seconds={billed_s!r} for {tid}")
+        if science and prev_queue_ag is not None:
+            prev_s = float(prev_queue_ag) * 3600.0
+            if not _is_finite_number(prev_s) or prev_s <= 0:
+                raise ValueError(f"non-finite or non-positive scaled pre-existing actual_gpuh={prev_queue_ag!r} for {tid}")
+            billed_s = max(billed_s, prev_s)
         if not _is_finite_number(billed_s) or billed_s <= 0:
             raise ValueError(f"non-positive or non-finite billed_seconds={billed_s!r} for {tid}")
         if reported_cpu_s is not None:
@@ -1612,6 +1859,13 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
         total_billed_s += billed_s
         total_cpu_s += cpu_s
         task_gpuh = max(1e-6, round(billed_s / 3600.0, 6))
+        if science and prev_queue_ag is not None:
+            from decimal import Decimal, ROUND_CEILING
+            prev_dec = Decimal(str(prev_queue_ag))
+            if Decimal(str(task_gpuh)) < prev_dec:
+                task_gpuh = float(prev_dec.quantize(Decimal("0.000001"), rounding=ROUND_CEILING))
+        if not _is_finite_number(task_gpuh) or task_gpuh <= 0:
+            raise ValueError(f"non-finite or non-positive settled actual_gpuh={task_gpuh!r} for {tid}")
         task_proofs.append({
             "task_id": tid,
             "node": node,
@@ -1619,6 +1873,7 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             "harvest_path": lj.relative_to(repo_root).as_posix() if lj.is_relative_to(repo_root) else str(lj),
             "harvest_sha256": sha,
             "harvest_status": hstat,
+            "harvest_status_source": hstat_source,
             "wall_seconds": wall_s,
             "remote_duration_sec": remote_dur_s,
             "billed_seconds": round(billed_s, 3),
@@ -1627,15 +1882,17 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
             "actual_gpuh": task_gpuh,
         })
 
-    total_gpuh = max(1e-6, round(total_billed_s / 3600.0, 6))
+    total_gpuh = max(1e-6, round(sum(p["actual_gpuh"] for p in task_proofs), 6))
     cpu_sources = {p["cpu_seconds_source"] for p in task_proofs}
+    default_multi_status = "completed" if science else "infrastructure"
     proof = {
         "schema_version": 1,
+        "mode": "science" if science else "infrastructure",
         "request": rk,
         "task_ids": [p["task_id"] for p in task_proofs],
         "harvest_sha256": task_proofs[0]["harvest_sha256"] if len(task_proofs) == 1 else "",
         "harvest_sha256_by_task": {p["task_id"]: p["harvest_sha256"] for p in task_proofs},
-        "harvest_status": task_proofs[0]["harvest_status"] if len({p["harvest_status"] for p in task_proofs}) == 1 else "infrastructure",
+        "harvest_status": task_proofs[0]["harvest_status"] if len({p["harvest_status"] for p in task_proofs}) == 1 else default_multi_status,
         "billed_seconds": round(total_billed_s, 3),
         "cpu_seconds": round(total_cpu_s, 6),
         "cpu_seconds_source": next(iter(cpu_sources)) if len(cpu_sources) == 1 else "mixed",
@@ -1646,11 +1903,15 @@ def _verify_harvest_actual_cost_candidate(st: dict, rk: str, repo_root: Path, qd
     return row, job, proof
 
 
-def reconcile_harvest_actual_cost(rk: str, repo_root: Path, *, apply: bool = False, note: str = "") -> dict:
+def reconcile_harvest_actual_cost(
+    rk: str, repo_root: Path, *, apply: bool = False, note: str = "", science: bool = False
+) -> dict:
     """Verify and (when apply=True) atomically settle a reconcile_needed request using its harvested actual cost.
 
     Holds both QUEUE_DIR/gpu_queue.lock and Bridge state lock on the SAME QUEUE_DIR to eliminate TOCTOU races
     and prevent cross-directory writes during isolated testing.
+    When science=True, records proof under the isolated `reconciled_science_harvest` field so completed scientific
+    outputs are never misclassified as infrastructure failures and must proceed through independent read-only accept.
     """
     rk = str(rk).strip()
     if not rk:
@@ -1658,6 +1919,9 @@ def reconcile_harvest_actual_cost(rk: str, repo_root: Path, *, apply: bool = Fal
     store_p = QUEUE_DIR / "gpu_tasks.json"
     if not store_p.is_file():
         raise ValueError("gpu_tasks.json missing; cannot verify harvested actual cost")
+    proof_field = "reconciled_science_harvest" if science else "reconciled_harvest"
+    other_field = "reconciled_harvest" if science else "reconciled_science_harvest"
+    queue_flag = "science_harvest_reconciled" if science else "harvest_reconciled"
 
     with _lock("gpu_tasks.lock", blocking=True) as got_qlock:
         if not got_qlock:
@@ -1665,69 +1929,99 @@ def reconcile_harvest_actual_cost(rk: str, repo_root: Path, *, apply: bool = Fal
         qdata = json.loads(store_p.read_text(encoding="utf-8-sig"))
         if not apply:
             st = _state()
-            _, _, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata)
-            return {"applied": False, "proof": proof}
+            _, _, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata, science=science)
+            return {"applied": False, "science": science, "proof": proof}
 
         def _validate_queue_rows(check_proof: dict) -> dict[str, dict]:
             by_tid_local = {p["task_id"]: p for p in check_proof["tasks"]}
             matched: dict[str, dict] = {}
+            allowed_q = ("done",) if science else ("done", "failed")
             for t in qdata.get("tasks") or []:
                 if not isinstance(t, dict):
                     continue
                 tid = str(t.get("id") or "")
                 if tid not in by_tid_local:
                     continue
+                if tid in matched:
+                    raise ValueError(f"queue sync duplicate task_id {tid} in gpu_tasks.json")
                 p = by_tid_local[tid]
                 if not _task_belongs_strictly_to_request(t, rk):
                     raise ValueError(f"queue sync identity mismatch for {tid}: does not belong to {rk}")
-                if t.get("status") not in ("done", "failed") or t.get("reconcile_needed") is True:
+                if t.get("status") not in allowed_q or t.get("reconcile_needed") is True:
                     raise ValueError(f"queue sync status mismatch for {tid}: status={t.get('status')!r}")
                 if t.get("status") == "done" and str(t.get("result_sha256") or "").lower() != str(p["harvest_sha256"]).lower():
                     raise ValueError(f"queue sync sha256 mismatch for {tid}")
                 prev_cost = t.get("actual_gpuh")
-                if prev_cost is not None and (not _is_finite_number(prev_cost) or abs(float(prev_cost) - float(p["actual_gpuh"])) > 1e-9):
-                    raise ValueError(f"queue sync conflicting actual_gpuh for {tid}: {prev_cost!r} != {p['actual_gpuh']!r}")
+                if prev_cost is not None:
+                    if not _is_finite_number(prev_cost):
+                        raise ValueError(f"queue sync invalid actual_gpuh for {tid}: {prev_cost!r}")
+                    if science:
+                        if float(prev_cost) <= 0 or float(prev_cost) > float(p["actual_gpuh"]):
+                            raise ValueError(f"queue sync conflicting actual_gpuh for {tid}: {prev_cost!r} > {p['actual_gpuh']!r}")
+                    elif float(prev_cost) != float(p["actual_gpuh"]):
+                        raise ValueError(f"queue sync conflicting actual_gpuh for {tid}: {prev_cost!r} != {p['actual_gpuh']!r}")
                 matched[tid] = t
             missing = sorted(set(by_tid_local) - set(matched))
             if missing:
                 raise ValueError(f"queue sync missing reconciled task rows: {missing}")
             return matched
 
+        def _validate_replay_state(st_obj: dict, row_obj: dict) -> dict:
+            mid_r = row_obj.get("primary_mail")
+            job_r = (st_obj.get("jobs") or {}).get(mid_r) if isinstance(mid_r, str) else None
+            if not isinstance(job_r, dict) or job_r.get("status") != "done":
+                raise ValueError(f"replay for {rk} requires completed primary job record")
+            for pkey in ("pid", "worker_pid"):
+                if job_r.get(pkey) is not None:
+                    raise ValueError(f"replay for {rk} blocked: uncleared local {pkey}={job_r.get(pkey)!r}")
+            proof_r = row_obj.get(proof_field)
+            if not isinstance(proof_r, dict) or proof_r.get("request") != rk:
+                raise ValueError(f"replay for {rk} missing valid {proof_field}")
+            if science and (proof_r.get("mode") != "science" or not _is_valid_science_harvest_status(proof_r.get("harvest_status"))):
+                raise ValueError(f"replay for {rk} has invalid science harvest proof status")
+            return proof_r
+
         # Validate queue rows BEFORE mutating Bridge state so a failing queue sync never leaves split-brain state.
         st_pre = _state()
         existing_pre = (st_pre.get("by_request_key") or {}).get(rk)
+        if isinstance(existing_pre, dict) and isinstance(existing_pre.get(other_field), dict):
+            raise ValueError(f"request {rk} already settled under conflicting field {other_field}")
         if (isinstance(existing_pre, dict)
                 and existing_pre.get("status") == "done"
-                and isinstance(existing_pre.get("reconciled_harvest"), dict)
-                and existing_pre["reconciled_harvest"].get("request") == rk):
-            _validate_queue_rows(existing_pre["reconciled_harvest"])
+                and isinstance(existing_pre.get(proof_field), dict)
+                and existing_pre[proof_field].get("request") == rk):
+            replay_proof = _validate_replay_state(st_pre, existing_pre)
+            _validate_queue_rows(replay_proof)
         else:
-            _, _, pre_proof = _verify_harvest_actual_cost_candidate(st_pre, rk, repo_root, qdata)
+            _, _, pre_proof = _verify_harvest_actual_cost_candidate(st_pre, rk, repo_root, qdata, science=science)
             _validate_queue_rows(pre_proof)
 
         # Support idempotent queue-row completion if Bridge already settled this exact harvest proof previously.
         def _apply_bridge(st: dict) -> tuple[dict, bool]:
             existing_row = (st.get("by_request_key") or {}).get(rk)
+            if isinstance(existing_row, dict) and isinstance(existing_row.get(other_field), dict):
+                raise ValueError(f"request {rk} already settled under conflicting field {other_field}")
             if (isinstance(existing_row, dict)
                     and existing_row.get("status") == "done"
-                    and isinstance(existing_row.get("reconciled_harvest"), dict)
-                    and existing_row["reconciled_harvest"].get("request") == rk):
-                return existing_row["reconciled_harvest"], True
-            row, job, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata)
+                    and isinstance(existing_row.get(proof_field), dict)
+                    and existing_row[proof_field].get("request") == rk):
+                return _validate_replay_state(st, existing_row), True
+            row, job, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata, science=science)
             gpuh = proof["actual_gpuh"]
-            tag = f"harvest-reconciled actual_gpuh={gpuh:.6f} ({proof['harvest_status']}, tasks={','.join(proof['task_ids'])})"
+            prefix = "science-harvest-reconciled" if science else "harvest-reconciled"
+            tag = f"{prefix} actual_gpuh={gpuh:.6f} ({proof['harvest_status']}, tasks={','.join(proof['task_ids'])})"
             if note.strip():
                 tag = f"{tag}: {note.strip()}"
             row["status"] = "done"
             row["actual_gpuh"] = gpuh
-            row["reconciled_harvest"] = proof
+            row[proof_field] = proof
             row["ended"] = row.get("ended") or _now()
             old_note = str(row.get("note") or "")
             if tag not in old_note:
                 row["note"] = f"{tag} | {old_note}".strip(" |")
             job["status"] = "done"
             job["actual_gpuh"] = gpuh
-            job["reconciled_harvest"] = proof
+            job[proof_field] = proof
             job["ended"] = job.get("ended") or _now()
             jnote = str(job.get("note") or "")
             if tag not in jnote:
@@ -1741,9 +2035,9 @@ def reconcile_harvest_actual_cost(rk: str, repo_root: Path, *, apply: bool = Fal
         matched_rows = _validate_queue_rows(proof)
         for tid, t in matched_rows.items():
             t["actual_gpuh"] = by_tid[tid]["actual_gpuh"]
-            t["harvest_reconciled"] = True
+            t[queue_flag] = True
         _atomic(store_p, qdata)
-    return {"applied": True, "idempotent_queue_sync": already_settled, "proof": proof}
+    return {"applied": True, "science": science, "idempotent_queue_sync": already_settled, "proof": proof}
 
 
 def _pid_alive(pid) -> bool:
@@ -4818,9 +5112,10 @@ def main(argv=None) -> int:
     apply_mode = adopt.add_mutually_exclusive_group(required=True)
     apply_mode.add_argument("--dry-run", action="store_true")
     apply_mode.add_argument("--apply", action="store_true")
-    rh = sp.add_parser("reconcile-harvest", help="按已落盘收果文件与远端状态核验实耗，结账 reconcile_needed 基础设施失败单（绝不清零）")
+    rh = sp.add_parser("reconcile-harvest", help="按已落盘收果文件与远端状态核验实耗，结账 reconcile_needed 基础设施失败单或已落盘科学产物（绝不清零）")
     rh.add_argument("--request", required=True, help="Bridge request key (e.g. NV504-10-general-execution-0011-...)")
     rh.add_argument("--note", default="", help="Optional audit note")
+    rh.add_argument("--science", action="store_true", help="Verify completed done/rc=0 scientific harvest for host-verified collection -> read-only accept")
     rh_mode = rh.add_mutually_exclusive_group(required=True)
     rh_mode.add_argument("--dry-run", action="store_true")
     rh_mode.add_argument("--apply", action="store_true")
@@ -4832,7 +5127,7 @@ def main(argv=None) -> int:
             return 3
         repo_root = Path(info["config"]["repo"]).resolve()
         try:
-            res = reconcile_harvest_actual_cost(a.request, repo_root, apply=a.apply, note=a.note)
+            res = reconcile_harvest_actual_cost(a.request, repo_root, apply=a.apply, note=a.note, science=a.science)
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"RECONCILE_HARVEST_ERROR: {exc}", file=sys.stderr)
             return 3

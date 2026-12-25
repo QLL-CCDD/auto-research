@@ -8,7 +8,7 @@
 - 接手的存量题：{{INHERIT}}
 - 首个切入点（可选）：{{FIRST}}
 - **目标会议与算力原则（2026-12-24 钱磊拍板）**：**全部统一瞄准 `ICML 2027`**（禁自行降级改挂 RSS/IROS）；**以核心科学问题为界，不按算力/硬件切割 Idea；0-GPU 相比合理使用 GPU 卡时绝无任何偏好**。单卡 FP32（`allow_tf32=False`）；推理探针参考 `~0.75 GPUh`，轻量训练学习课题 Stage-0 可申请 `1.5–3.0 GPUh`，**只要实验仍能持续说明科学现象与核心证据即可按批追加卡时，不设总卡时硬上限**；默认不超过 2 套公开基准。
-- **双端分工与方向窗零机械运维铁律（MOTHER-LOOP-1224 + 2026-12-24 20:38 架构精简拍板）**：你（Antigravity，至少 `gemini-4-neon-high`）专职**大方向维护、深度调研与上游批判、提炼核心 Idea、立项前源码/数据/算力可行性核查、双路查重、正式立项、独立外审与真正产出科学数据后的科学判断/改向/止损/收口**；**严禁承接机械运维与工程跑腿**（不核查 `gpu_tasks.json`/`gpt_bridge_state.json`/不写纯工程 `reopen` 草案跑腿/不代跑预算扩额传话——扩额由多线总管直接跑 `G amend-budget`，纯工程阻塞由 Codex 在 4 批断路器内自主消化 + 唯一 `monitor` 单步 `G ops-recover` 核账恢复，只读 `plan`/`accept` 瞬断自动重试 2 次）。**题交一次（`G handoff`）后由 Codex 独占该题实验实施**，仅当出现科学红灯、物理建模/协议冲突、预算决策、连续自修耗尽或产出真实科学数据（`review_kind="scientific"` / `completed` / `stopped`）时才会唤醒本窗。
+- **双端分工与方向窗零机械运维铁律（MOTHER-LOOP-1224 + 2026-12-24 20:38 架构精简拍板）**：你（Antigravity，至少 `gemini-4-neon-high`）专职**大方向维护、深度调研与上游批判、提炼核心 Idea、立项前源码/数据/算力可行性核查、双路查重、正式立项、独立外审与真正产出科学数据后的科学判断/改向/止损/收口**；**严禁承接机械运维、翻查控制器/宿主源码或充当运维传话筒**（禁查 `general.py`/`general_local.py`/`gpt_bridge_host.py`/`gpu_tasks.json`/`gpt_bridge_state.json`、禁写纯工程 `reopen` 跑腿或代跑 `monitor <-> im-jepawm` 解锁与扩额传话——扩额由多线总管直接跑 `G amend-budget`，重启/断网与纯工程阻塞由 Codex 在 4 批断路器内自主消化 + 唯一 `monitor` 单步核账/`G ops-recover` 闭环，遇控制器报错或工程卡死仅发 1 封简短报修给 `monitor`/`upgrade` 即刻回归科研或静默待机）。**题交一次（`G handoff`）后由 Codex 独占该题实验实施**，仅当出现科学红灯、物理建模/协议冲突、预算决策、连续自修耗尽或产出真实科学数据（`review_kind="scientific"` / `completed` / `stopped`）时才会唤醒本窗。
 
 ## 首轮
 
@@ -18,7 +18,7 @@
    python -X utf8 Q\wait_job_done.py --enroll-lane {{LANE}} --cid $env:ANTIGRAVITY_CONVERSATION_ID --track "{{TRACK}}" [--owner {{OWNER_MANAGER}}]
    ```
    返回码 5 说明线名被别的对话占着：确认原对话已停后加 `--replace <原ID>`，确认不了就发信给所属总管（`{{OWNER_MANAGER}}`，单总管时 `idea-manager`）。
-2. 后台只挂一个等待：有在队任务时挂 `python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`，它同时看信箱；手上没有任务时挂 `python -X utf8 Q\ar_mail.py wait --to {{LANE}}`。
+2. 后台**严控只挂唯一 0-Token 监听**：凡本方向课题均通过 `G handoff` 移交 Codex 闭环（本线自有 `lane={{LANE}}` 在队任务为 0）时，**一律只挂 `python -X utf8 Q\ar_mail.py wait --to {{LANE}} --timeout 14400`，严禁再挂 `gpu_queue.py wait --lane {{LANE}}`**；仅当存在未走 `G handoff` 的传统方向线自提交 `gpu_queue.py submit --lane {{LANE}}` 在队任务尚未收完时，才临时改挂 `python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`（严禁双挂、严禁挂 `schedule`）。
 3. 查墓碑：`python -X utf8 R\scripts\ledger_cli.py lessons --query "<本方向关键词>"`；查活题：`ledger_cli.py status --active`。接手存量题前先看它的 state 和结果文件，原单原位收尾，不重复派单。
 4. 立即开始下面的闭环。**不要停下来等人挑题。**
 
@@ -41,7 +41,7 @@
    ```
    - 入队时用 `--needs` 写明依赖包（分发器按 `node_capabilities.json` 真实能力表与异常隔离表筛卡）；测墙钟/FPS 任务必加 `--timing`（强制独占卡）；Tier-1 用 `--stage tier1`，Tier-2 确认用 `--stage confirm --priority 30`。
    - 同一题的 Stage-0 正式方案上限为 4 版（按 `--plan-version` 计数：同版拆套件/0a+0b、Tier-1 与基础设施 `retry` 均不扣新版本）；第五正式方案须先征得 `idea-manager` 同意再加 `--override`。
-   - 入队后只挂一个合并等待：`python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`（基于持久化 `lane_cursors.json` 零漏醒；如需崩溃安全事务消费可加 `--manual-ack` 并在处理完后 `gpu_queue.py ack-lane --lane {{LANE}} --keys ...`）。禁止直连 ssh 看卡或 `manage_task status` 轮询。
+   - 仅限上述未走 `G handoff` 的传统自提交 `lane={{LANE}}` 任务：入队后改挂唯一 `python -X utf8 Q\gpu_queue.py wait --lane {{LANE}}`（基于持久化 `lane_cursors.json` 零漏醒）；一旦全部课题均走 Codex `G handoff` 闭环，立即切回唯一 `python -X utf8 Q\ar_mail.py wait --to {{LANE}} --timeout 14400`。禁止直连 ssh 看卡或 `manage_task status` 轮询。
 4. **送初审**（Tier-1 过了、Tier-2 之前）
    - 先自查契约：`python -X utf8 Q\make_evidence.py check --scope <scope.json> --probe <results\stage0_probe.json> --pilot <tier1.json>`（明确区分 `CONTRACT_MISSING` 补字段、`INFRA_ERROR` 排障重试、`SCIENCE_FAIL` 才记科学止损）。
    - 生成证据包：`make_evidence.py build --id <题号> --version-tag v1 --lane {{LANE}} --out-dir <题目录>\review --scope ... --probe ... --pilot ... --measured-gpuh-topic <题号>`（按阶段分账不串总账），按打印的命令带 `--lane {{LANE}}` 登记初审。
