@@ -1,0 +1,92 @@
+{
+  "meta": {
+    "idea_id": "AR107-08",
+    "stage": "stage0a_exactness_microscope",
+    "seed": 42,
+    "gpu_name": "NVIDIA A100-SXM4-80GB",
+    "dtype": "float64",
+    "allow_tf32": false,
+    "total_wall_seconds": 6.985706225968897,
+    "gpu_hours": 0.001940473951658027
+  },
+  "grad_checks": {
+    "rotated_funnel_d32_sv3": {
+      "rel_err": 2.239604940037449e-16,
+      "max_abs_err": 7.105427357601002e-15
+    },
+    "curved_valley_d32_k2_r8_kap1e+04": {
+      "rel_err": 3.157245966136339e-16,
+      "max_abs_err": 1.1368683772161603e-13
+    },
+    "nonlinear_darcy_2d_8x8_d64_c1.5_s0.015": {
+      "rel_err": 7.825207476002535e-16,
+      "U_max_abs_err": 4.547473508864641e-13
+    }
+  },
+  "theorem1_exactness": {
+    "K_sym_err": 0.0,
+    "autograd_2d_jacobian_det_err": 8.881784197001252e-16,
+    "q_rev_err": 2.220446049250313e-16,
+    "p_rev_err": 6.661338147750939e-16,
+    "log_ratio_antisym_err": 3.552713678800501e-15,
+    "junction_kinetic_err": 1.7763568394002505e-15,
+    "pass_lt_1e12": true
+  },
+  "d256_funnel_10step_stationarity": {
+    "N": 4096,
+    "mean_accept": 0.727783203125,
+    "two_sample_ks": {
+      "ks_stat": 0.008056640625,
+      "ks_pval": 0.9993613142851743
+    },
+    "one_sample_normal": {
+      "mean": -0.026113230063469356,
+      "std": 3.042818838663292,
+      "mean_err_sigma": 0.008704410021156453,
+      "std_rel_err": 0.01427294622109739,
+      "ks_stat": 0.013815982110410463,
+      "ks_pval": 0.4111888034332264,
+      "q01_hat": -6.994934756392014,
+      "q01_true": -6.979043622122522,
+      "q01_err_sigma": 0.005297044756497134,
+      "q05_hat": -4.9903610796299205,
+      "q05_true": -4.934560880854418,
+      "q05_err_sigma": 0.018600066258500785,
+      "q50_hat": -0.06411614637257526,
+      "q50_true": 0.0,
+      "q50_err_sigma": 0.02137204879085842,
+      "q95_hat": 5.079671995664513,
+      "q95_true": 4.934560880854416,
+      "q95_err_sigma": 0.04837037160336551,
+      "q99_hat": 7.049935411180149,
+      "q99_true": 6.979043622122522,
+      "q99_err_sigma": 0.023630596352542277,
+      "max_quantile_err_sigma": 0.04837037160336551,
+      "max_tail_rel_err": 0.029407097878377097
+    }
+  },
+  "theorem2_truncated_gaussian_patch": {
+    "interval": [
+      10.0,
+      10.1
+    ],
+    "true_precision": 1.0,
+    "centered_mean_diag": 1.0,
+    "uncentered_mean_diag": 285.9488980374977,
+    "bias_reduction_factor": 285.9488980374977
+  },
+  "theorem3_gating_and_tempering": {
+    "gating_ablation": {
+      "d256": {
+        "score_scale_max_abs_corr": 0.9113087938543856,
+        "plain_pca_max_abs_corr": 0.06743747696386629
+      },
+      "d1024": {
+        "score_scale_max_abs_corr": 0.9123743230945811,
+        "plain_pca_max_abs_corr": 0.0647394324767698
+      }
+    },
+    "d1000_beta05_analytic_tempered_mean_shift": 4495.5
+  },
+  "darcy_d256_max_principal_angle_deg": 89.9995964034079
+}
