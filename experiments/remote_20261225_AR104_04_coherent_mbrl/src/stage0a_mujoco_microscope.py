@@ -1078,7 +1078,8 @@ def train_mbrl_arm(
             else:
                 pa, logp = actor.sample(s_b, deterministic=False)
                 pq1, pq2 = critic(s_b, pa)
-                q_per_m = (torch.minimum(pq1, pq2) - ent_coef * logp).mean(dim=1)
+                q_net_mb = torch.minimum(pq1, pq2) - ent_coef * logp  # (M, B); joint logp already .sum(dim=-1)
+                q_per_m = q_net_mb.mean(dim=1)  # average over batch dimension B
                 loss_a = -(lam_t * q_per_m).sum()
 
             opt_a.zero_grad(set_to_none=True)
