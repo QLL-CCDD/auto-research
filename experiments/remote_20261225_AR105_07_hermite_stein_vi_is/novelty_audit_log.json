@@ -108,7 +108,7 @@
           "published": "2026-12-03",
           "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "Closest mathematical neighbor (Chen & Liu, Rotated MFVI & Iterative Gaussianization): uses Hermite ANOVA of projected Fisher information and relative-score PCA E[z g_Z^T] inside an iterative training loop to choose orthogonal rotations for MFVI + 1D flows from scratch. AR105-07 instead operates strictly post-hoc and training-free on any frozen VI/Flow/Laplace/Neural-Sampler posterior, decomposes total Fisher divergence into E_0+E_1+E_>=2, proves the exact Gaussian IS Pareto tail-index spectral identity lambda_max(H_w^(0)) = k* with O(Ndr) matrix-free Lanczos scaling, derives exact zero-boundary radial-weighted Stein curvature H_w^(m) & zero-variance tau_tail for heavy tails, and extracts closed-form triangular funnel diffeomorphisms from (Q_2, T).",
+          "delta_boundary": "Closest mathematical neighbor (Chen & Liu, Rotated MFVI & Iterative Gaussianization): uses Hermite ANOVA of projected Fisher information and relative-score PCA E[z g_Z^T] inside an iterative training loop to choose orthogonal rotations for MFVI + 1D flows from scratch. AR105-07 does NOT claim priority for Hermite Fisher orthogonal decomposition itself; rather, it operates strictly post-hoc and training-free on any frozen VI/Flow/Laplace/Neural-Sampler posterior and unifies three distinct closed-form mechanisms: (1) the exact Gaussian IS Pareto tail-index spectral identity lambda_max(H_w^(0)) = k* with Marchenko-Pastur-shrunk O(Ndr) matrix-free Lanczos scaling; (2) exact zero-boundary radial-weighted Stein curvature H_w^(m), OLS-projected zero-variance tau_tail, and post-whitening 2-parameter (s^2, nu) radial score fitting for adaptive Student-t_nu repair; and (3) scale-invariant degree-2 Hermite funnel ratio recovery gamma_k = A[p*,k]/max(1-H_w^(0)[k,k], 0.1) with held-out ESS/residual guard.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2510.07732"
         },
@@ -683,6 +683,19 @@
           "delta_boundary": "Preconditioning Hamiltonian Monte Carlo by minimizing Fisher Divergence optimizes HMC mass matrices during MCMC warmup; orthogonal to frozen VI/Flow/IS post-hoc diagnostics, k* identification, heavy-tail Student-t upgrading, and triangular funnel repair.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2603.18845"
+        },
+        {
+          "arxiv_id": "2412.05135",
+          "canonical_id": "arXiv:2412.05135",
+          "title": "The Polynomial Stein Discrepancy for Assessing Moment Convergence",
+          "venue": "ICML 2025",
+          "primary_category": "stat.ML",
+          "published": "2024-12-06",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Srinivasan et al. (ICML 2025, Polynomial Stein Discrepancy) defines a scalar polynomial-test-function Stein discrepancy to assess moment convergence of MCMC/VI samples. AR105-07 instead uses latent-space Hermite-Stein projections specifically to (1) identify the exact Gaussian importance-sampling Pareto tail index k* = lambda_max(H_w^(0)), (2) fit radial (s^2, nu) heavy-tail geometry via OLS-projected tau_tail and post-whitening radial score curves, and (3) drive training-free closed-form spectral, adaptive Student-t, and scale-invariant funnel proposal repair with held-out ESS guards.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2412.05135"
         }
       ],
       "summary": "Dual-path independent novelty audit (strictly <= 2026-11, zero arXiv:2612.*). Independent Auditor A (27 queries, Math/VI/IS/Stein, verdict: YELLOW, 0 RED) and Independent Auditor B (22 queries, Flows/Neural Samplers/Funnels/BNN/posteriordb Q5, verdict: YELLOW, 0 RED) plus Path-1 batch_novelty_fetch across arXiv + OpenAlex + 57k P-Accept ICML/ICLR presets and Q5 benchmark triplets. Zero RED collisions. Closest neighbors cleanly demarcated: Chen & Liu (2510.07732, JRSS-B 2026, iterative training-loop relative-score PCA for Rotated MFVI), Cai et al. (2410.24054 EigenVI & 2510.21598 Fisher meets Feynman, from-scratch Fisher-divergence VI training), Cherkaoui et al. (2610.16851, empirical target-sample EVT Radial Tail Repair for generative models), Kock et al. (2503.18075, JCGS 2026, trained conditional-scale hierarchical VI), Baptista et al. (2101.03093 SING), Vehtari et al. (1507.02646, JMLR 2024 PSIS), Paananen et al. (1906.08850, Stat. Comput. 2021 IWMM), Giordano et al. (1709.02536, LRVB), Lin-Khan-Schmidt (1910.13398), Tan (2210.10566), Modi et al. (2307.07849 GSM-VI), Cai et al. (2402.14758 BaM), Xu (2609.26272 Mode Collapse Pre-Flight), and ICML 2026 accepted peers (Copula-SVI LeAekHRHLZ, Stein Diffusion Guidance LwdCB259lF, Gaussian MFVI Overestimate RG7maF4bGu). No pre-2026-12 work combines: (1) orthogonal Hermite-Stein Fisher decomposition E_0+E_1+E_>=2 of a frozen posterior with the exact Gaussian IS Pareto tail-index spectral identity lambda_max(H_w^(0)) = k* and O(Ndr) matrix-free Lanczos scaling; (2) exact zero-boundary-term radial-weighted Stein curvature H_w^(m) and zero-variance Gaussian control-variate tail index tau_tail for Gaussian & Student-t bases; (3) post-hoc black-box degree-2 Hermite funnel DAG discovery (Q_2, T) -> 1D Newton closed-form triangular funnel diffeomorphism; and (4) unified G27-guarded training-free posterior correction."
