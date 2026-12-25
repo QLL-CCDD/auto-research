@@ -313,6 +313,45 @@
           "delta_boundary": "Data-driven self-supervised evolution operator learning from state trajectories, not mesh-free continuous PDE generator implicit resolvent Schur subspace iteration.",
           "g36_verified": false,
           "url": "https://openreview.net/pdf?id=Ku3kLJle7Q"
+        },
+        {
+          "arxiv_id": "2510.21952",
+          "canonical_id": "arXiv:2510.21952",
+          "title": "Revisiting Orbital Minimization Method for Neural Operator Decomposition",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-10-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "NestedOMM uses nested orbital minimization for self-adjoint operator eigendecomposition and real singular value decomposition (SVD) via symmetric trace objectives; it is restricted to symmetric/SVD formulations and does not solve non-self-adjoint PDE generators for complex conjugate eigenvalues or invariant subspaces via multi-shift implicit resolvent Schur iteration.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2510.21952"
+        },
+        {
+          "arxiv_id": "2505.15231",
+          "canonical_id": "arXiv:2505.15231",
+          "title": "Finding separatrices of dynamical flows with Deep Koopman Eigenfunctions",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-05-21",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Learns scalar deterministic-flow Koopman eigenfunctions with real positive eigenvalues via trajectory rollout supervision to locate basin separatrices; does not solve high-dimensional stochastic second-order PDE generators (backward Kolmogorov operators) for dominant complex spectra via multi-shift implicit resolvent Real-Schur subspace iteration.",
+          "g36_verified": true,
+          "url": "https://openreview.net/forum?id=4KRERpdVDC"
+        },
+        {
+          "arxiv_id": "P-Accept:ICLR2026:schrodingereigenfunctionmethod",
+          "canonical_id": "P-Accept:ICLR2026:schrodingereigenfunctionmethod",
+          "title": "A Schrödinger Eigenfunction Method for Long-Horizon Stochastic Optimal Control",
+          "venue": "ICLR 2026",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Targets linearly-solvable stochastic optimal control where the uncontrolled drift is a gradient of a potential, transforming the HJB PDE into a strictly self-adjoint Schrodinger operator S = -Delta + V with real discrete spectrum; cannot handle non-reversible curl drifts, non-normal generators, unknown NESS stationary densities pi, or complex conjugate eigenvalues.",
+          "g36_verified": false,
+          "url": "https://openreview.net/forum?id=lcEw5NcSij"
         }
       ],
       "summary": "Dual independent zero-shared-context novelty audit (56 total queries across Route A [26 arXiv/venue/GitHub queries + 10 g2 prefetch queries across 5.7w ICML/ICLR accepted corpus] and Route B [20 OpenReview/paraphrase/math-verification queries], strictly excluding arXiv:2612.*). Verdict: YELLOW (0 RED exact collision). No prior work combines (1) measure-agnostic constant-mode block-triangular Schur augmentation L[1,Q]=[1,Q][[0,c^T],[0,T]] with proved Lyapunov tail-dominance admissibility under arbitrary nu != pi (requiring neither unknown NESS density pi nor adjoint L*), (2) warm-started implicit PDE resolvent solves (sI-L)Z=Q_bar with stop_gradient freezing to eliminate finite-penalty Rayleigh bias, and (3) full-batch FP64 thin-SVD orthonormalization + ordered Real-Schur Ritz projection (ordschur, 2x2 blocks for complex conjugate pairs) in simultaneous subspace iteration for d=10..50 non-self-adjoint PDE generators."
