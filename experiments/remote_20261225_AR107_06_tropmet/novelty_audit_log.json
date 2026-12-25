@@ -1,0 +1,224 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR107-06",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "Auditor-A-Operators-TropicalGEMM-ActiveSetPDHG",
+          "verdict": "GREEN",
+          "queries": [
+            "\"TropMET\" OR \"tropical\" \"metric nearness\" OR \"correlation clustering\" GPU",
+            "\"metric nearness\" OR \"metric polytope\" GPU solver active-set OR \"primal-dual\"",
+            "\"Project and Forget\" \"metric\" OR \"Brickell\" \"metric nearness\" OR \"Veldt\" \"metric-constrained\"",
+            "\"min-plus\" OR \"tropical\" GEMM GPU Triton OR CUDA \"all-pairs shortest\" OR \"triangle inequality\"",
+            "\"Pock-Chambolle\" \"PDHG\" GPU \"cuPDLP\" OR \"matrix-free\" LP QP",
+            "\"MetricEmbedding: Accelerate Metric Nearness by Tropical Inner Product\"",
+            "\"correlation clustering\" LP relaxation GPU OR \"active-set\" OR \"cutting-plane\" OR \"Dykstra\"",
+            "\"semismooth Newton\" OR \"augmented Lagrangian\" GPU \"metric\" OR \"correlation clustering\" OR \"multicut\"",
+            "\"matrix-free\" GPU \"primal-dual\" OR \"cutting-plane\" OR \"active-set\" linear programming 2024 2025 2026",
+            "\"Sonthalia\" \"Project and Forget\" arXiv OR NeurIPS OR ICML \"Metric Nearness\"",
+            "\"RAMA\" \"Multicut\" GPU arXiv Abbas Swoboda",
+            "\"cuPDLP\" \"Lu\" \"Yang\" arXiv OR \"cuPDLPx\" OR \"cuPDCS\" arXiv",
+            "\"Diagonal preconditioning for first order primal-dual algorithms\" Pock Chambolle 2011 ICCV",
+            "\"The Metric Nearness Problem\" Brickell Dhillon Sra Tropp 2008 SIAM",
+            "\"Veldt\" \"correlation clustering\" \"LP relaxation\" \"metric\" arXiv 2018 2019 2020 2022 2023 2024",
+            "\"Practical Large-Scale Linear Programming using Primal-Dual Hybrid Gradient\" Applegate arXiv"
+          ]
+        },
+        {
+          "name": "Auditor-B-OpenReview-CorrelationClustering-MetricRepair-Benchmarks",
+          "verdict": "YELLOW",
+          "queries": [
+            "\"metric nearness\" OR \"metric repair\" OR \"distance matrix denoising\" triangle inequality projection active set OR HLWB",
+            "\"A Parallel Projection Method for Metric Constrained Optimization\" OR \"Project and Forget\" Sonthalia Gilbert metric nearness",
+            "\"ClusterFuG\" OR \"RAMA\" correlation clustering GPU OR \"metric polytope\" OR multicut LP relaxation",
+            "Veldt Gleich Wirth Ruggles \"correlation clustering\" LP relaxation metric constrained optimization projection",
+            "Gilbert Jain \"DOMR\" OR \"metric repair\" OR \"HLWB\" metric nearness Li Yu Ma",
+            "\"cuPDLP\" GPU linear programming OR \"Batched First-Order Methods for Parallel LP Solving in MIP\" OR \"Matrix-Free GPU Semidefinite Programming\"",
+            "\"tropical\" OR \"min-plus\" GEMM GPU \"all-pairs shortest path\" OR \"triangle inequality\" OR \"separation oracle\"",
+            "\"Simple Algorithms for Bad Triangle Transversals\" OR \"Instance-Specific Approximation Ratios for Correlation Clustering\" OR \"Efficient Testing for Correlation Clustering\"",
+            "\"correlation clustering\" dense weighted benchmark datasets real-world \"entity resolution\" OR \"image segmentation\" OR \"multicut\" arxiv",
+            "\"metric nearness\" OR \"metric repair\" real-world datasets incomplete non-Euclidean \"distance matrix\" arxiv OR AAAI OR ICML",
+            "\"MetricEmbedding\" \"Tropical Inner Product\" \"Cao\" \"metric nearness\" exact OR approximate OR embedding OR GPU",
+            "\"Instance-Specific Approximation Ratios for Correlation Clustering\" \"Luderssen\" \"Bercea\" \"Neumann\" LP relaxation multiplicative weights GPU OR scale"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2005.03853",
+          "canonical_id": "arXiv:2005.03853",
+          "title": "Project and Forget: Solving Large-Scale Metric Constrained Problems",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2020-05-08",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Sonthalia & Gilbert (ICLR 2020 / JMLR 2022, Project and Forget): CPU sequential active-set Bregman projection with constraint forgetting for metric nearness and correlation clustering LP; bottlenecked by CPU O(n^3) scanning beyond n~2000-3000. TropMET replaces CPU loops with fused Triton Min-Plus Tropical GEMM separation, atomic-free CSR hub-degree-preconditioned restarted PDHG, and exact FP64 Fenchel/lift optimality certificates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2005.03853"
+        },
+        {
+          "arxiv_id": "1901.10084",
+          "canonical_id": "arXiv:1901.10084",
+          "title": "A Parallel Projection Method for Metric Constrained Optimization",
+          "venue": "arXiv (cs.DC)",
+          "primary_category": "cs.DC",
+          "published": "2019-01-29",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Ruggles, Veldt, & Gleich (SIAM CSC 2020): multi-core CPU conflict-free parallel Dykstra for metric-constrained optimization and correlation clustering LP; lacks GPU Tropical GEMM separation, working-set forgetting, closed-form hub-degree-invariant PDHG preconditioning, and global primal-dual certificates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1901.10084"
+        },
+        {
+          "arxiv_id": "1806.01678",
+          "canonical_id": "arXiv:1806.01678",
+          "title": "A Projection Method for Metric-Constrained Optimization",
+          "venue": "arXiv (math.NA)",
+          "primary_category": "math.NA",
+          "published": "2018-06-05",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Veldt, Gleich, Wirth, & Saunderson (SIMODS 2019): connects correlation clustering LP to metric nearness via sequential CPU Dykstra projections; does not provide GPU matrix-free Tropical GEMM separation or degree-preconditioned restarted primal-dual splitting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1806.01678"
+        },
+        {
+          "arxiv_id": "2301.12159",
+          "canonical_id": "arXiv:2301.12159",
+          "title": "ClusterFuG: Clustering Fully connected Graphs by Multicut",
+          "venue": "arXiv (cs.CV)",
+          "primary_category": "cs.CV",
+          "published": "2023-01-28",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Abbas & Swoboda (ICML 2023, ClusterFuG): primal greedy multicut heuristic on complete graphs requiring factorized node-feature inner products; cannot handle general dense cost matrices, solves no exact LP relaxation, and produces no dual lower bound.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2301.12159"
+        },
+        {
+          "arxiv_id": "2109.01838",
+          "canonical_id": "arXiv:2109.01838",
+          "title": "RAMA: A Rapid Multicut Algorithm on GPU",
+          "venue": "arXiv (cs.DC)",
+          "primary_category": "cs.DC",
+          "published": "2021-09-04",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Abbas & Swoboda (CVPR 2022, RAMA): GPU primal-dual message passing and edge contraction for sparse integer multicut; OOMs on dense complete graphs, does not solve metric nearness, and lacks certified exact LP/QP dual lower bounds over MET_n^CC.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2109.01838"
+        },
+        {
+          "arxiv_id": "2507.14051",
+          "canonical_id": "arXiv:2507.14051",
+          "title": "cuPDLPx: A Further Enhanced GPU-Based First-Order Solver for Linear Programming",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2025-07-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Lu, Peng, & Yang (2025, cuPDLPx): GPU restarted Halpern PDHG for static explicit sparse LPs; cannot materialize O(n^3) triangle inequalities beyond n~1000-1500. TropMET introduces dynamic Tropical GEMM separation, uint16 PAF forgetting, CSR transpose, and exact closed-form degree preconditioning for implicit metric polytopes.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2507.14051"
+        },
+        {
+          "arxiv_id": "2311.12180",
+          "canonical_id": "arXiv:2311.12180",
+          "title": "cuPDLP.jl: A GPU Implementation of Restarted Primal-Dual Hybrid Gradient for Linear Programming in Julia",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2023-11-20",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Lu & Yang (2023, cuPDLP.jl): foundational GPU restarted PDHG for explicit static LPs; requires explicit constraint matrix A and cannot instantiate 3*C(n,3) triangle inequalities at n=2000..16384.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2311.12180"
+        },
+        {
+          "arxiv_id": "1710.10655",
+          "canonical_id": "arXiv:1710.10655",
+          "title": "If it ain't broke, don't fix it: Sparse metric repair",
+          "venue": "arXiv (stat.ML)",
+          "primary_category": "stat.ML",
+          "published": "2017-10-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Gilbert & Jain (Allerton 2017): studies combinatorial l0 sparse metric repair and Decrease-Only Metric Repair (DOMR / APSP); orthogonal to general increase+decrease convex l2/l1 metric nearness and signed CC-LP.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1710.10655"
+        },
+        {
+          "arxiv_id": "2106.04756",
+          "canonical_id": "arXiv:2106.04756",
+          "title": "Practical Large-Scale Linear Programming using Primal-Dual Hybrid Gradient",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2021-06-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Applegate et al. (NeurIPS 2021, PDLP): CPU restarted PDHG with diagonal preconditioning for static explicit LPs; algorithmic ancestor of inner restarts, without GPU implicit Tropical GEMM separation or active-set metric-cone forgetting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2106.04756"
+        },
+        {
+          "arxiv_id": "2501.07018",
+          "canonical_id": "arXiv:2501.07018",
+          "title": "PDLP: A Practical First-Order Method for Large-Scale Linear Programming",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2025-01-13",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Applegate et al. (2025, PDLP extended): static explicit LP first-order solver; cannot materialize trillions of O(n^3) triangle constraints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2501.07018"
+        },
+        {
+          "arxiv_id": "2505.00311",
+          "canonical_id": "arXiv:2505.00311",
+          "title": "A Practical GPU-Enhanced Matrix-Free Primal-Dual Method for Large-Scale Conic Programs",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2025-05-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Lin, Xiong, Ge, & Ye (2025, PDCS/cuPDCS): GPU restarted PDHG for static explicit conic programs (LP/SOCP/exp-cone); does not address implicit O(n^3) triangle separation or metric-cone active-set forgetting.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.00311"
+        },
+        {
+          "arxiv_id": "2601.21990",
+          "canonical_id": "arXiv:2601.21990",
+          "title": "Batched First-Order Methods for Parallel LP Solving in MIP",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2026-01-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Blin et al. (ICML 2026): batched GPU PDHG across many small explicit MIP node LPs; orthogonal to single-instance implicit O(n^3) metric-polytope active-set optimization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.21990"
+        },
+        {
+          "arxiv_id": "2111.10699",
+          "canonical_id": "arXiv:2111.10699",
+          "title": "Correlation Clustering via Strong Triadic Closure Labeling: Fast Approximation Algorithms and Practical Lower Bounds",
+          "venue": "arXiv (cs.DS)",
+          "primary_category": "cs.DS",
+          "published": "2021-11-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Veldt (ICML 2022): combinatorial Strong Triadic Closure labeling for correlation clustering approximation and lower bounds; bypasses solving the exact O(n^3) correlation clustering LP relaxation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2111.10699"
+        }
+      ]
+    }
+  ]
+}
