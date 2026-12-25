@@ -1,0 +1,138 @@
+{
+  "idea_id": "AR101-03",
+  "codename": "CoherentMoE",
+  "stage": "probe",
+  "status": "STOP_PROPOSED_STAGE0A_FALSIFIED",
+  "hardware": {
+    "station": "beijin-4090D-8-node-01",
+    "gpu": "NVIDIA GeForce RTX 4090 D",
+    "stage0a_gpu_config": "configs/machine-beijin8n1-gpu2.yaml",
+    "stage0b_partial_gpu_config": "configs/machine-beijin8n1-gpu7.yaml",
+    "precision": "torch.float32",
+    "allow_tf32_matmul": false,
+    "allow_tf32_cudnn": false,
+    "optimizer": "Adam(weight_decay=0.0)"
+  },
+  "pre_gpu_assertions": {
+    "all_passed": true,
+    "assert_zero_t0_leakage": true,
+    "assert_arm_parity": true,
+    "assert_sinkhorn_balance_and_bias_dual": {
+      "passed": true,
+      "B256_N16_col_err_converged": 8.940696716308594e-08,
+      "B256_N16_entropy_q_sk": 0.7009610533714294,
+      "B256_N16_dual_bias_grad_err": 9.220093488693237e-08,
+      "B512_N64_col_err_converged": 9.96515154838562e-08,
+      "B512_N64_entropy_q_sk": 1.217872142791748,
+      "B512_N64_dual_bias_grad_err": 8.89413058757782e-08,
+      "hard_bias_out_of_adam_zero_mean_err": 3.4924596548080444e-10
+    },
+    "assert_mass_norm_and_zero_td_leak": {
+      "passed": true,
+      "zero_td_leak_verified": true,
+      "batch1_stateless_no_sinkhorn_verified": true,
+      "grad_norm_ratio_N4_vs_N64": 1.3484254106149043,
+      "active_flops_vs_dense_N4": 1.146604938271605,
+      "active_flops_vs_dense_N16": 1.1651234567901234,
+      "active_flops_vs_dense_N64": 1.2391975308641976
+    }
+  },
+  "stage0a_microscope": {
+    "raw_file": "stage0a_results.json",
+    "probe_seeds": [101, 202],
+    "holdout_seeds_untouched": [1001, 1002, 1003, 1004, 1005],
+    "num_experts": 16,
+    "batch_size": 256,
+    "train_steps": 3000,
+    "noise_0d": {
+      "best_coherent_arm": "CoherentMoE_K1_lam005",
+      "coherent_overall_mse": 39.97,
+      "coherent_boundary_mse": 78.92,
+      "coherent_dead_expert_pct": 15.6,
+      "coherent_p_cross": 0.063,
+      "coherent_jump_var_product": 4.62,
+      "coherent_train_steps_per_sec": 64.0,
+      "nostitch_overall_mse": 39.75,
+      "nostitch_boundary_mse": 77.36,
+      "best_k1_baseline": "Veto1e_SmoothSMoE",
+      "best_k1_overall_mse": 30.59,
+      "best_k1_boundary_mse": 49.98,
+      "veto1a_overall_mse": 34.89,
+      "veto1g_kmeans_overall_mse": 49.19,
+      "veto1h_dense_equal_wc_H2048_overall_mse": 27.78,
+      "veto1h_dense_equal_wc_H2048_steps_per_sec": 443.0,
+      "scalemoe_k1_rawprob_overall_mse": 31.95,
+      "scalemoe_k1_renorm_overall_mse": 56.98,
+      "scalemoe_k2_overall_mse": 24.13,
+      "scalemoe_k8_overall_mse": 21.38,
+      "scalemoe_k8_steps_per_sec": 234.0,
+      "overall_mse_gain_vs_best_k1_x": 0.7652,
+      "boundary_mse_gain_vs_best_k1_x": 0.6334,
+      "jump_var_reduction_vs_hash_x": 1.505,
+      "stage0a_hard_gate_passed": false
+    },
+    "noise_16d": {
+      "best_coherent_arm": "CoherentMoE_K1_lam005",
+      "coherent_overall_mse": 41.44,
+      "coherent_boundary_mse": 91.75,
+      "coherent_dead_expert_pct": 12.5,
+      "coherent_p_cross": 0.065,
+      "coherent_jump_var_product": 4.97,
+      "coherent_nmi": 0.341,
+      "coherent_train_steps_per_sec": 62.0,
+      "nostitch_overall_mse": 42.67,
+      "nostitch_boundary_mse": 95.46,
+      "best_k1_baseline": "Veto1a_StateOnly_Detach",
+      "best_k1_overall_mse": 38.37,
+      "best_k1_boundary_mse": 75.28,
+      "veto1g_kmeans_overall_mse": 49.37,
+      "veto1g_kmeans_boundary_mse": 92.12,
+      "veto1g_kmeans_steps_per_sec": 234.0,
+      "veto1h_dense_equal_wc_H1536_overall_mse": 26.24,
+      "veto1h_dense_equal_wc_H1536_steps_per_sec": 446.0,
+      "scalemoe_k1_rawprob_overall_mse": 163.85,
+      "scalemoe_k1_renorm_overall_mse": 66.48,
+      "scalemoe_k2_overall_mse": 30.34,
+      "scalemoe_k8_overall_mse": 26.60,
+      "scalemoe_k8_steps_per_sec": 219.0,
+      "overall_mse_gain_vs_best_k1_x": 0.926,
+      "boundary_mse_gain_vs_best_k1_x": 0.8205,
+      "jump_var_reduction_vs_hash_x": 2.8804,
+      "stage0a_hard_gate_passed": false
+    }
+  },
+  "stage0b_mt10_blind_partial_headroom": {
+    "raw_file": "stage0b_headroom_partial.json",
+    "note": "Halted early immediately upon Stage-0a hard STOP gate failure to avoid wasted GPU compute; two complete 400k-step Dense baselines + ScaleMoE_K1_RawProb 100k checkpoint recorded on beijin8n1-gpu7.",
+    "seed": 101,
+    "steps": 400000,
+    "Dense_FLOP_Matched_H256": {
+      "final_sr_pct": 23.33,
+      "peak_sr_pct": 33.33,
+      "final_return": 1748.64,
+      "sec_per_10k_steps": 17.28,
+      "env_steps_per_sec": 578.85,
+      "train_step_ms": 2.09,
+      "peak_vram_mib": 177.89
+    },
+    "Veto1h_Dense_EqualWC_H1024": {
+      "final_sr_pct": 30.0,
+      "peak_sr_pct": 36.67,
+      "final_return": 2062.49,
+      "sec_per_10k_steps": 16.63,
+      "env_steps_per_sec": 601.29,
+      "train_step_ms": 2.12,
+      "peak_vram_mib": 289.55
+    }
+  },
+  "verdict": {
+    "recommendation": "STOP",
+    "reasons": [
+      "Stage-0a hard gate failed on BOTH 0D (noise_0d) and 16D (noise_16d) regimes.",
+      "CoherentMoE_K1 failed the >=2x MSE gate against K=1 baselines (0.77x in 0D vs SmoothSMoE, 0.93x in 16D vs Veto1a_StateOnly_Detach, and only 1.19x overall / 1.00x boundary vs 3-line Veto1g_SphericalKMeans).",
+      "Pillar 3 boundary stitching degraded both overall and boundary Q^pi MSE monotonically in 0D (39.75 -> 47.66) and offered <3% net gain at lam=0.05 in 16D before degrading at lam>=0.20.",
+      "Zero dead-expert gate failed (12.5%-15.6% dead experts) and jump-variance reduction vs HashMoE missed the 5x threshold (1.50x in 0D, 2.88x in 16D).",
+      "Real GPU wall-clock mirror (Veto-1h) refuted the O(1)-sparse compute claim: CoherentMoE_K1 ran at 60-64 steps/s on RTX 4090 D vs 219-234 steps/s for ScaleMoE_K8 (3.6x slower) and 443-446 steps/s for wide Dense H=1536/2048 (7.0x slower) while yielding ~1.6x worse Q^pi MSE."
+    ]
+  }
+}
