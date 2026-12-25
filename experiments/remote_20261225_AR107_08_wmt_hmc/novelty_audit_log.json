@@ -1,0 +1,268 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR107-08",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "Auditor-A-Operators-GIST-MomentumTransport-LocalFisher-RMHMC",
+          "verdict": "GREEN",
+          "queries": [
+            "\"piecewise\" OR \"multi-segment\" \"Hamiltonian Monte Carlo\" \"metric\" OR \"mass matrix\" momentum transport OR rescaling",
+            "\"GIST\" \"Hamiltonian Monte Carlo\" involutive metric OR step size OR preconditioner Bou-Rabee",
+            "\"2506.18746\" OR \"WALNUTS\" \"Hamiltonian Monte Carlo\" local step size orbit",
+            "\"2610.16506\" OR \"AutoStep\" \"Hamiltonian Monte Carlo\" OR \"2404.15253\"",
+            "\"Fisher divergence\" \"preconditioning\" \"Hamiltonian Monte Carlo\" local OR mixture OR cluster OR centered",
+            "\"Adaptive Riemannian Manifold Hamiltonian Monte Carlo with Hierarchical Metric\" Kailas Vihola Wallin explicit leapfrog",
+            "\"whitened\" \"momentum\" \"Hamiltonian Monte Carlo\" OR \"polar\" \"whitening\" \"HMC\"",
+            "\"determinant\" \"cancel\" OR \"cancels\" \"GIST\" OR \"involutive MCMC\" \"Hamiltonian Monte Carlo\" metric OR mass matrix",
+            "\"centered\" \"Fisher divergence\" \"preconditioner\" OR \"mass matrix\" \"Hamiltonian Monte Carlo\"",
+            "\"ATLAS\" \"Adapting Trajectory Lengths\" OR \"Monge\" \"Hamiltonian Monte Carlo\" Hartmann AISTATS 2022"
+          ]
+        },
+        {
+          "name": "Auditor-B-OpenReview-Warmup-Funnels-Flows-MAMS-Benchmarks",
+          "verdict": "YELLOW",
+          "queries": [
+            "\"The Universal Warmup Path\" 2607.23788 HMC preconditioner",
+            "\"Sampling the Funnel\" 2611.15634 Hamiltonian Monte Carlo hierarchical",
+            "\"Practical and Scalable Hamiltonian Monte Carlo Without the Metropolis Test\" 2412.08876 ICML 2026",
+            "\"Metropolis Adjusted Microcanonical Hamiltonian Monte Carlo\" 2503.01707 MAMS MCLMC NeurIPS 2025",
+            "\"Preconditioning Hamiltonian Monte Carlo by minimizing Fisher Divergence\" 2603.18845",
+            "\"Hessian-informed, Coordinate Friendly Hamiltonian Monte Carlo in Linear Time\" 2606.05935",
+            "\"Adaptive Riemannian Manifold Hamiltonian Monte Carlo with Hierarchical Metric\" 2604.09832",
+            "\"WALNUTS\" \"Bou-Rabee\" \"Carpenter\" \"Kleppe\" \"AutoStep\" \"Biron-Lattes\" HMC",
+            "\"NeuTra\" \"Hoffman\" 2019 OR \"Markovian Flow Matching\" 2405.14392 HMC",
+            "\"posteriordb\" 2407.04967 \"ChEES-HMC\" \"MEADS\" \"BlackJAX\" low-rank adaptation"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2603.18845",
+          "canonical_id": "arXiv:2603.18845",
+          "title": "Preconditioning Hamiltonian Monte Carlo by minimizing Fisher Divergence",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2026-03-19",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Seyboldt, Carlson, & Carpenter (Mar 2026): learns a single global uncentered diagonal, dense, or low-rank-plus-diagonal mass matrix by minimizing Fisher divergence; WMT-HMC extends this to C local regions using centered (q-q_bar_c, g-g_bar_c) empirical-Bayes Fisher estimation (eliminating 350x tail-truncation bias), score-scale-augmented macro-gating, and exact multi-segment polar-whitened momentum transport.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.18845"
+        },
+        {
+          "arxiv_id": "2607.23788",
+          "canonical_id": "arXiv:2607.23788",
+          "title": "The Universal Warmup Path: Automatic Preconditioner Selection for HMC",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2026-07-26",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Lao (Jul 2026, Universal Warmup Path): automatically selects a single global diagonal vs low-rank-plus-diagonal constant preconditioner and explicitly flags poor score-position linearity to recommend external tempering/reparameterization; WMT-HMC directly resolves this open problem via multi-region centered Fisher preconditioning and exact multi-segment whitened momentum transport.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.23788"
+        },
+        {
+          "arxiv_id": "2506.18746",
+          "canonical_id": "arXiv:2506.18746",
+          "title": "The Within-Orbit Adaptive Leapfrog No-U-Turn Sampler",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2025-06-23",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Bou-Rabee, Carpenter, Kleppe, & Liu (JMLR 2026, WALNUTS): adapts only a 1D scalar step size via within-orbit dyadic halving under a fixed global mass matrix, suffering sqrt(kappa_local) collapse under rotating anisotropy and GPU tree/dyadic warp stragglers; WMT-HMC switches anisotropic rank-r+diagonal local metrics M_c across lockstep GPU segments with exact polar-whitened transport.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2506.18746"
+        },
+        {
+          "arxiv_id": "2404.15253",
+          "canonical_id": "arXiv:2404.15253",
+          "title": "GIST: Gibbs self-tuning for locally adaptive Hamiltonian Monte Carlo",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2024-04-23",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Bou-Rabee, Carpenter, & Marsden (Stat. Surv. 2026, GIST): general involutive auxiliary-variable framework instantiated for trajectory lengths and scalar step sizes; WMT-HMC instantiates a new multi-segment anisotropic-metric GIST kernel with O(dr) polar-whitened momentum transport and identical sqrt(det M_c) cancellation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2404.15253"
+        },
+        {
+          "arxiv_id": "2610.16506",
+          "canonical_id": "arXiv:2610.16506",
+          "title": "Locally adaptive step sizes for Hamiltonian Monte Carlo methods",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2026-10-12",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Tran, Kleppe, & Bou-Rabee (Oct 2026): extends exact reversible scalar locally adaptive step sizes to standard HMC and GHMC under a fixed global mass matrix; does not learn regional centered Fisher metrics or transport momentum across anisotropic local preconditioners.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.16506"
+        },
+        {
+          "arxiv_id": "2604.09832",
+          "canonical_id": "arXiv:2604.09832",
+          "title": "Adaptive Riemannian Manifold Hamiltonian Monte Carlo with Hierarchical Metric",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2026-04-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Kailas, Vihola, & Wallin (Apr 2026): explicit leapfrog RMHMC imposing a coordinate-block hierarchical structure on M(q); acts as a strong oracle on canonical axis-aligned funnels but cannot rotate dense off-diagonal local eigenspaces on rotated funnels, curved ridges, or nonlinear PDEs.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2604.09832"
+        },
+        {
+          "arxiv_id": "2606.05935",
+          "canonical_id": "arXiv:2606.05935",
+          "title": "Hessian-informed, Coordinate Friendly Hamiltonian Monte Carlo in Linear Time",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2026-06-04",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Luu, Surjanovic, Xu, Campbell, & Bouchard-Cote (Jun 2026): accelerates implicit fixed-point RMHMC for position-dependent diagonal Hessians to O(d) on coordinate-friendly compute graphs; WMT-HMC is completely HVP-free, explicit, and captures dense rotated rank-r off-diagonal local curvature.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.05935"
+        },
+        {
+          "arxiv_id": "2503.01707",
+          "canonical_id": "arXiv:2503.01707",
+          "title": "Metropolis Adjusted Microcanonical Hamiltonian Monte Carlo",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2025-03-03",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Robnik, Cohn-Gordon, & Seljak (NeurIPS 2025, MAMS): Metropolis-adjusted microcanonical HMC using global mass-matrix preconditioning and global step size; cannot track position-dependent rotating local anisotropy without global step-size collapse.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.01707"
+        },
+        {
+          "arxiv_id": "2412.08876",
+          "canonical_id": "arXiv:2412.08876",
+          "title": "Practical and Scalable Hamiltonian Monte Carlo Without the Metropolis Test",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2024-12-12",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Robnik, Cohn-Gordon, & Seljak (ICML 2026): automated bias-tolerance step-size tuning for unadjusted HMC without the Metropolis test under global preconditioning; orthogonal to exact pi-invariant multi-segment locally preconditioned HMC.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2412.08876"
+        },
+        {
+          "arxiv_id": "2410.18929",
+          "canonical_id": "arXiv:2410.18929",
+          "title": "AutoStep: Locally adaptive involutive MCMC",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2024-10-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Liu et al. (ICML 2025, AutoStep): locally adaptive scalar step-size involutive MCMC; lacks local multi-rank Fisher preconditioning and multi-segment whitened momentum transport.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.18929"
+        },
+        {
+          "arxiv_id": "2410.21587",
+          "canonical_id": "arXiv:2410.21587",
+          "title": "ATLAS: Adapting Trajectory Lengths and Step-Size for Hamiltonian Monte Carlo",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2024-10-28",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Modi (Oct 2024, ATLAS): adapts scalar step size and trajectory length via per-step local Hessian eigenvalue HVPs + delayed rejection; unrelated to HVP-free centered local Fisher metrics and exact polar-whitened momentum transport.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.21587"
+        },
+        {
+          "arxiv_id": "2110.00610",
+          "canonical_id": "arXiv:2110.00610",
+          "title": "Delayed rejection Hamiltonian Monte Carlo for sampling multiscale distributions",
+          "venue": "arXiv (stat.ML)",
+          "primary_category": "stat.ML",
+          "published": "2021-10-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Modi et al. (Bayesian Analysis 2023, Delayed Rejection HMC): retries rejected proposals with smaller scalar step sizes under a fixed global mass matrix; included as a direct Veto-1 multiscale baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2110.00610"
+        },
+        {
+          "arxiv_id": "2405.14392",
+          "canonical_id": "arXiv:2405.14392",
+          "title": "Markovian Flow Matching: Accelerating MCMC with Continuous Normalizing Flows",
+          "venue": "arXiv (stat.ME)",
+          "primary_category": "stat.ME",
+          "published": "2024-05-23",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Cabezas, Sharrock, & Nemeth (NeurIPS 2024, Markovian Flow Matching): trains neural continuous normalizing flows to transport posterior geometry; requires neural training and ODE diffeomorphism solves that degrade in d=10^3..10^4, whereas WMT-HMC runs in native coordinates with O(dr) closed-form linear transport.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2405.14392"
+        },
+        {
+          "arxiv_id": "2611.15634",
+          "canonical_id": "arXiv:2611.15634",
+          "title": "Sampling the Funnel: A Comprehensive Survey of Hamiltonian Monte Carlo for Hierarchical Bayesian Inference",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2026-11-11",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Fernandez-de-Retana & Almeida (Nov 2026): comprehensive survey of Generalized HMC variants for hierarchical funnels highlighting the open problem of scalable exact multiscale geometry; does not introduce centered local Fisher metrics or multi-segment whitened transport.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.15634"
+        },
+        {
+          "arxiv_id": "2407.04967",
+          "canonical_id": "arXiv:2407.04967",
+          "title": "posteriordb: Testing, Benchmarking and Developing Bayesian Inference Algorithms",
+          "venue": "arXiv (stat.CO)",
+          "primary_category": "stat.CO",
+          "published": "2024-07-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Magnusson et al. (2024/2025, posteriordb): standard Bayesian inference benchmark suite used as one of WMT-HMC real-data evaluation suites.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2407.04967"
+        },
+        {
+          "arxiv_id": "ICLR2027_osWlOiWQDI",
+          "canonical_id": "openreview:osWlOiWQDI",
+          "title": "Ambient integration rules for RMHMC",
+          "venue": "ICLR 2027 Main",
+          "primary_category": "stat.ML",
+          "published": "2026-10-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Flagged by External Review #45 (P1-5): constructs ambient-space Riemannian integration rules for RMHMC without coordinate charts; WMT-HMC instead tested piecewise-constant Euclidean leapfrog segments with polar-whitened momentum transport and was falsified at Stage-0a precisely because straight-line Euclidean drift lacks ambient geodesic curvature.",
+          "g36_verified": true,
+          "url": "https://openreview.net/forum?id=osWlOiWQDI"
+        },
+        {
+          "arxiv_id": "NEURIPS2025_MykdD1wZDV",
+          "canonical_id": "openreview:MykdD1wZDV",
+          "title": "Riemannian / Locally Preconditioned HMC (Xu & Campbell, NeurIPS 2025)",
+          "venue": "NeurIPS 2025",
+          "primary_category": "stat.ML",
+          "published": "2025-12-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Flagged by External Review #45 (P1-5): locally adaptive / manifold HMC work from NeurIPS 2025 recorded for complete prior-art coverage.",
+          "g36_verified": true,
+          "url": "https://openreview.net/forum?id=MykdD1wZDV"
+        }
+      ]
+    }
+  ]
+}

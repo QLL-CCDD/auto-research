@@ -1,0 +1,1467 @@
+{
+  "generated_at": "2026-12-25 17:31:02",
+  "elapsed_sec": 10.54,
+  "queries_executed": 8,
+  "queries": [
+    "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo",
+    "locally preconditioned Hamiltonian Monte Carlo multi-segment involutive GIST",
+    "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank",
+    "within-orbit locally adaptive Hamiltonian Monte Carlo WALNUTS AutoStep",
+    "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric",
+    "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time",
+    "Universal Warmup Path Automatic Preconditioner Selection HMC",
+    "Monge metric relativistic explicit Riemannian Hamiltonian Monte Carlo funnel"
+  ],
+  "q5_corpus_triplet_queries": [],
+  "p_accept_venues_scanned": [
+    "ICML",
+    "ICLR"
+  ],
+  "raw_hits_before_dedup": 66,
+  "unique_candidates_count": 59,
+  "transient_warnings": [],
+  "candidates": [
+    {
+      "canonical_id": "arXiv:2603.18845",
+      "arxiv_id": "2603.18845",
+      "title": "Preconditioning Hamiltonian Monte Carlo by minimizing Fisher Divergence",
+      "published": "2026-03-19",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO"
+      ],
+      "authors": [
+        "Adrian Seyboldt",
+        "E. Carlson",
+        "Bob Carpenter"
+      ],
+      "venue": "arXiv (stat.CO)",
+      "cited_by_count": 13,
+      "url": "https://arxiv.org/abs/2603.18845",
+      "abstract": "Although Hamiltonian Monte Carlo (HMC) scales as O(d^(1/4)) in dimension, there is a large constant factor determined by the curvature of the target density. This constant factor can be reduced in most cases through preconditioning, the state of the art for which uses diagonal or dense penalized maximum likelihood estimation of (co)variance based on a sample of warmup draws. These estimates converge slowly in the diagonal case and scale poorly when expanded to the dense case. We propose a more effective estimator based on minimizing the sample Fisher divergence from a linearly transformed density to a standard normal distribution. We present this estimator in three forms, (a) diagonal, (b) dense, and (c) low-rank plus diagonal. Using a collection of 114 models from posteriordb, we demonstrate that the diagonal minimizer of Fisher divergence outperforms the industry-standard variance-based diagonal estimators used by Stan and PyMC by a median factor of 1.3. The low-rank plus diagonal minimizer of the Fisher divergence outperforms Stan and PyMC's diagonal estimators by a median factor of 4.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank",
+        "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2604.09832",
+      "arxiv_id": "2604.09832",
+      "title": "Adaptive Riemannian Manifold Hamiltonian Monte Carlo with Hierarchical Metric",
+      "published": "2026-04-10",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO"
+      ],
+      "authors": [
+        "Miika Kailas",
+        "Matti Vihola",
+        "Jonas Wallin"
+      ],
+      "venue": "arXiv (stat.CO)",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2604.09832",
+      "abstract": "Hamiltonian Monte Carlo (HMC) and its dynamic extensions, such as the No-U-Turn Sampler (NUTS), are powerful Markov chain Monte Carlo methods for sampling from complex, high-dimensional probability distributions. Riemannian manifold Hamiltonian Monte Carlo (RMHMC) extends HMC by allowing the mass matrix to depend on position, which can substantially improve mixing but also makes implementation considerably more challenging. In this paper, we study an adaptive hierarchical version of RMHMC that is well suited to many hierarchical sampling problems. A key feature of hierarchical RMHMC is that, unlike general RMHMC, it admits a closed-form explicit leapfrog integrator, enabling efficient implementation and direct use within dynamic HMC methods such as NUTS. We introduce an adaptive scheme that automatically tunes the parameters of the hierarchical mass matrix during simulation. Importantly, the target density need not exhibit any hierarchical or block structure; the hierarchy is instead imposed on the mass matrix as a modeling device to capture the local geometry of the target distribution. Numerical experiments demonstrate appealing empirical performance in high-dimensional Bayesian inference problems.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank",
+        "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2607.23788",
+      "arxiv_id": "2607.23788",
+      "title": "The Universal Warmup Path: Automatic Preconditioner Selection for HMC",
+      "published": "2026-07-26",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "stat.ME"
+      ],
+      "authors": [
+        "Junpeng Lao"
+      ],
+      "venue": "arXiv (stat.CO)",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2607.23788",
+      "abstract": "Euclidean Hamiltonian Monte Carlo (HMC) warmup must choose a step size and constant preconditioner from limited, nonstationary draws. Standard warmup follows a fixed schedule and generally requires the preconditioner structure to be specified in advance. We present a multi-chain controller that starts diagonal and, at dimension-derived window endpoints, selects between diagonal and low-rank-plus-diagonal inverse mass matrices and chooses the retained rank, subject to dimension and sample-support caps. When evidence is inconclusive, the controller gathers another scheduled window. Persistent within-/between-chain disagreement means draws do not support treating one constant preconditioner as an adequate global description; the controller retains its within-region matrix and advises a population or tempering method for regional exploration. Poor held-out score--position linearity advises reparameterization. The controller selected low rank in every evaluated headline benchmark NUTS run ($12/12$). Geometric-mean pooled ESS-per-gradient ratios relative to the prespecified Fisher low-rank warmup and Welford diagonal warmup baselines were respectively $2.451$ and $22.572$ on the synthetic ill-conditioned Gaussian benchmark, and $1.951$ and $6.264$ on the German-credit Bayesian logistic-regression posterior; all compared runs passed the post-warmup quality check. This method unifies common HMC warmup heuristics in one evidence-driven controller, reducing manual choices and turning warning signals into actionable guidance.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank",
+        "Universal Warmup Path Automatic Preconditioner Selection HMC"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:practicalandscalablehamiltonianm",
+      "arxiv_id": "",
+      "title": "Practical and Scalable Hamiltonian Monte Carlo Without the Metropolis Test",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.4494,
+      "url": "https://openreview.net/pdf?id=DxvZnTVNfP",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:reflectivehamiltonianmontecarlom",
+      "arxiv_id": "",
+      "title": "Reflective Hamiltonian Monte Carlo: Mixing Analysis and Application to Sampling on Stiefel Manifold",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.3516,
+      "url": "https://openreview.net/pdf?id=0QjwbySLcU",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:quasimontecarlomethodsenableextr",
+      "arxiv_id": "",
+      "title": "Quasi-Monte Carlo Methods Enable Extremely Low-Dimensional Deep Generative Models",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2625,
+      "url": "https://openreview.net/pdf?id=fdLU72nQdr",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:efficientonlinevariationalestima",
+      "arxiv_id": "",
+      "title": "Efficient Online Variational Estimation via Monte Carlo Sampling",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2486,
+      "url": "https://openreview.net/pdf?id=Ph2BaszK9w",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:onestepfurtherwithmontecarlosamp",
+      "arxiv_id": "",
+      "title": "One step further with Monte-Carlo sampler to guide diffusion better",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.233,
+      "url": "https://openreview.net/pdf?id=cpdHmRtx7d",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:bayesadaptivemontecarlotreesearc",
+      "arxiv_id": "",
+      "title": "Bayes Adaptive Monte Carlo Tree Search for Offline Model-based Reinforcement Learning",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2298,
+      "url": "https://openreview.net/pdf?id=UmCzGf4qNh",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:recursivemontecarlotreesearch",
+      "arxiv_id": "",
+      "title": "Recursive Monte-Carlo Tree Search",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2282,
+      "url": "https://openreview.net/pdf?id=oo9523XUWI",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:reinforcedsequentialmontecarlofo",
+      "arxiv_id": "",
+      "title": "Reinforced Sequential Monte Carlo for Amortised Sampling",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.2266,
+      "url": "https://openreview.net/pdf?id=DWaToCuNwa",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:agenticmontecarlosimulatingreinf",
+      "arxiv_id": "",
+      "title": "Agentic Monte Carlo: Simulating Reinforcement Learning for Black-Box Agents",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2238,
+      "url": "https://openreview.net/pdf?id=do3oOYxWHO",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:entropicmirrormontecarlo",
+      "arxiv_id": "",
+      "title": "Entropic Mirror Monte Carlo",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.222,
+      "url": "https://openreview.net/pdf?id=GugLtzm1WC",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:generalizationofgibbsandlangevin",
+      "arxiv_id": "",
+      "title": "Generalization of Gibbs and Langevin Monte Carlo Algorithms in the Interpolation Regime",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2202,
+      "url": "https://openreview.net/pdf?id=g2emeL0i3t",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:llmguidedevolutionaryprogramsynt",
+      "arxiv_id": "",
+      "title": "LLM-Guided Evolutionary Program Synthesis for Quasi-Monte Carlo Design",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2166,
+      "url": "https://openreview.net/pdf?id=6L8fgclOTS",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:efficientapproximateposteriorsam",
+      "arxiv_id": "",
+      "title": "Efficient Approximate Posterior Sampling with Annealed Langevin Monte Carlo",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2121,
+      "url": "https://openreview.net/pdf?id=7GrUROKDyW",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:simpleapproximationandderivative",
+      "arxiv_id": "",
+      "title": "Simple Approximation and Derivative Free Inference-Time Scaling for Diffusion Models via Sequential Monte Carlo on Path Measures",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2051,
+      "url": "https://openreview.net/pdf?id=TWTZ2kmojU",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:markovchainmontecarlowithouteval",
+      "arxiv_id": "",
+      "title": "Markov Chain Monte Carlo without Evaluating the Target: an Auxiliary Variable Approach",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.2028,
+      "url": "https://openreview.net/pdf?id=dDkl5ZcyTl",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:tooltreeefficientllmtoolplanning",
+      "arxiv_id": "",
+      "title": "ToolTree: Efficient LLM Tool Planning via Dual-Feedback Monte Carlo Tree Search and Bidirectional Pruning",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1901,
+      "url": "https://openreview.net/pdf?id=Ef5O9gNNLE",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:incentivizingllmreasoningviarein",
+      "arxiv_id": "",
+      "title": "Incentivizing LLM Reasoning via Reinforcement Learning with Functional Monte Carlo Tree Search",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1893,
+      "url": "https://openreview.net/pdf?id=lHbhzxiVI9",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:multilevelcontrolfunctional",
+      "arxiv_id": "",
+      "title": "Multilevel Control Functional",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1607,
+      "url": "https://openreview.net/pdf?id=Ahdsg2nkNH",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:tamingmomentumrethinkingoptimize",
+      "arxiv_id": "",
+      "title": "Taming Momentum: Rethinking Optimizer States Through Low-Rank Approximation",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (oral)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (oral)",
+      "p_accept_tfidf_sim": 0.1282,
+      "url": "https://openreview.net/pdf?id=9Q0dNBYeEY",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:highdimensionalanalysisofsynthet",
+      "arxiv_id": "",
+      "title": "High-dimensional Analysis of Synthetic Data Selection",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (oral)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (oral)",
+      "p_accept_tfidf_sim": 0.0891,
+      "url": "https://openreview.net/pdf?id=Y54P2BBPPh",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.40183",
+      "arxiv_id": "2611.40183",
+      "title": "Laplace-Reference Split Hamiltonian Monte Carlo for Spatial Generalized Extreme-Value Models",
+      "published": "2026-11-30",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "stat.ME"
+      ],
+      "authors": [
+        "James Chok"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.40183",
+      "abstract": "Bayesian spatial models for annual maxima pool information across station networks. Joint posterior sampling is slow when several latent Gaussian fields and their hyperparameters are inferred together, and when the support of the generalized extreme-value (GEV) likelihood moves with the parameters. We develop Laplace-reference split Hamiltonian Monte Carlo (LR-S-HMC), which moves the latent fields by exact rotations under a Gaussian reference built from sparse conditional curvature, corrects for the non-Gaussian remainder with momentum kicks, and accepts or rejects using the exact GEV posterior. We compare centered fields with separate Matérn hyperparameter updates (C-S) and noncentered fields with joint updates (NC-J). On a 100-vertex benchmark, C-S and Stan NUTS agreed across 840 posterior quantities after accounting for Monte Carlo error. C-S gave about 167 times the median bulk effective sample size per second for station return levels, including draw output. In simulations, C-S sampled a shared shape more efficiently. Only NC-J met the convergence criteria for a spatially varying shape at 50,000 draws per chain. We fit both shape models to UK rainfall, French temperature, and Canadian snowfall on meshes of up to 3,951 vertices. The draws also serve as a reference for Laplace mode--quadrature (L-MQ), which underestimated the posterior mean GEV scale at all 6,546 stations. The station errors were small in percentage terms yet substantial relative to regional posterior intervals. A third-order mean correction reduced the largest Kolmogorov distance between approximate and reference posterior distributions of regional 100-year return levels from 0.631 to 0.033.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.27177",
+      "arxiv_id": "2610.27177",
+      "title": "Positive, monotone, and convex Gaussian process regression with Laplacian eigenfunctions",
+      "published": "2026-10-19",
+      "primary_category": "stat.ME",
+      "categories": [
+        "stat.ME",
+        "stat.CO"
+      ],
+      "authors": [
+        "Andreas Kryger Jensen"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2610.27177",
+      "abstract": "We study how to condition an existing Hilbert space Gaussian process (HSGP) expansion on positivity, monotonicity, or convexity throughout an interval. The expansion has Gaussian coefficients whose variances are given by the kernel's spectral density. At fixed covariance and noise parameters, we retain this coefficient law and represent each complete interval event as a threshold on one coefficient. Integrating out that coefficient gives a strongly log-concave marginal posterior with a normal survival weight, while conditional truncated normal sampling recovers the full constrained law. The construction also covers joint restrictions within the finite expansion. For individual restrictions, we characterize the thresholds through polynomial equations and bound posterior error from conservative numerical evaluation in total variation. Under spectral regularity, the conditioned finite posteriors converge in quadratic Wasserstein distance to the corresponding conditioned underlying GP posteriors as the computational interval expands and higher frequencies are retained. This convergence controls uniform discrepancies in the response and derivatives through the constrained order. Mercury lidar and leaf light-response applications illustrate the consequences for derivative inference.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2509.25232",
+      "arxiv_id": "2509.25232",
+      "title": "Sampling via Gaussian Mixture Approximations",
+      "published": "2025-09-25",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Yongchao Huang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 9,
+      "url": "https://arxiv.org/abs/2509.25232",
+      "abstract": "We present a family of \\textit{Gaussian Mixture Approximation} (GMA) samplers for sampling unnormalised target densities, encompassing \\textit{weights-only GMA} (W-GMA), \\textit{Laplace Mixture Approximation} (LMA), \\textit{expectation-maximization GMA} (EM-GMA), and further variants. GMA adopts a simple two-stage paradigm: (i) initialise a finite set of Gaussian components and draw samples from a proposal mixture; (ii) fit the mixture to the target by optimising either only the component weights or also the means and variances, via a sample-based KL divergence objective that requires only evaluations of the unnormalised density, followed by stratified resampling. The method is gradient-free, and computationally efficient: it leverages the ease of sampling from Gaussians, efficient optimisation methods (projected gradient descent, mirror descent, and EM), and the robustness of stratified resampling to produce samples faithful to the target. We show that this optimisation-resampling scheme yields consistent approximations under mild conditions, and we validate this methodology with empirical results demonstrating accuracy and speed across diverse densities.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2608.04975",
+      "arxiv_id": "2608.04975",
+      "title": "SciCode-Verified: How Benchmark Defects Underestimated the Scientific-Coding Ability of Language Models",
+      "published": "2026-08-05",
+      "primary_category": "cs.SE",
+      "categories": [
+        "cs.SE",
+        "cs.AI"
+      ],
+      "authors": [
+        "Sihan Hu",
+        "Lyuhan Huang",
+        "Youjin Deng",
+        "Kun Chen"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 13,
+      "url": "https://arxiv.org/abs/2608.04975",
+      "abstract": "SciCode is the standard measure of the scientific-coding ability of language models: research-level problems that demand both frontier scientific theory and its implementation as working numerical code. It is a component of the Artificial Analysis Intelligence Index and a standing evaluation in government and national-laboratory suites. Yet its scores have recently plateaued: the strongest 2026 models cluster tightly around 60\\% subproblem accuracy, and a successor model ties its predecessor. We trace this stagnation to defects in the benchmark itself. A per-problem, domain-expert audit of all 65 test problems uncovers 263 defects; 192 of them, spread across 91\\% of the main problems, cause correct, instruction-following solutions to be wrongly rejected---through non-reproducible gold answers, over-tight tolerances, or self-contradictory specifications. Critically, 78\\% of these score-suppressing defects require specialized physics or mathematics knowledge to detect, not mere clerical proofreading. We corrected every confirmable defect to produce SciCode-Verified. The corrections add only the specifications a well-posed problem requires, repair grading, and tighten the tests that were too lenient; every change is recorded with its justification and independently re-checked by a second domain expert. We re-evaluate twelve frontier model snapshots on the corrected benchmark and find a substantial recovery: subproblem accuracy rises from 45--60\\% to 84--98\\%, and main-problem accuracy from 9--27\\% to 69--92\\%. State-of-the-art models are far more proficient in scientific coding than SciCode has suggested---the bottleneck was not model capability, but the quality of the evaluation instrument. We release SciCode-Verified with its complete audit trail as the corrected public standard.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.08909",
+      "arxiv_id": "2611.08909",
+      "title": "Geometry-Aware Score-Repellent Monte Carlo",
+      "published": "2026-11-06",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ],
+      "authors": [
+        "Jie Hu",
+        "Lingyun Chen",
+        "Do Young Eun"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.08909",
+      "abstract": "The recently proposed Score-Repellent Monte Carlo (SRMC) method improves MCMC sampling by tilting the target density $π$ in $\\mathbb{R}^d$ with the factor $\\exp(-α\\,θ_n^\\top s(x))$, where the score function $s(x) = \\nabla_x \\log π(x)$, and $θ_n$ is the score average from past samples. However, a single scalar repellence strength $α\\ge0$ cannot handle both the steep and the flat directions in anisotropic energy landscapes at once. We introduce \\emph{Geometry-Aware SRMC} (GA-SRMC), which generalizes the Euclidean alignment to $θ^\\top M s(x)$ for any symmetric positive-definite matrix $M$. A stochastic-approximation central limit theorem under a trace constraint on $M$ identifies the trace-normalized inverse Fisher $M_{\\rm opt}\\propto S^{-1}$ as the unique minimizer of the worst-direction covariance bound, elevating the Fisher information $S=\\text{Cov}_π(s,s)$ from a proposal-side preconditioner (e.g., FisherMALA, natural gradient) to the bound-optimal repulsion-side matrix, with a single online estimate $\\widehat S_n$ serving both roles at no additional computational cost. The full-Fisher online metric $M_n$ converges almost surely to $M_{\\rm opt}$ and satisfies a CLT, providing a theoretical guarantee for the online implementation of the GA-SRMC framework. On an $8$-target simulation spanning the condition number $κ\\in[1.3,100]$ and dimension $d\\in[2,785]$, GA-SRMC dominates SRMC in ESS by $\\boldsymbol{4.3\\times}$ on anisotropic Gaussian ($κ=100$) and $\\boldsymbol{6.8\\times}$ on MNIST under the MALA baseline, by $\\boldsymbol{16\\text{--}32\\%}$ on three well-conditioned logistic-regression posteriors, and by up to $\\boldsymbol{+48\\%}$ under FisherMALA; gains peak on the most anisotropic targets, and posterior-mean MSE is lower than with SRMC in all $16$ full-Fisher implementations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2305.14442",
+      "arxiv_id": "2305.14442",
+      "title": "Optimal Preconditioning and Fisher Adaptive Langevin Sampling",
+      "published": "2023-01-01",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG",
+        "stat.CO"
+      ],
+      "authors": [
+        "Michalis K. Titsias"
+      ],
+      "venue": "neural information processing systems",
+      "cited_by_count": 37,
+      "url": "https://arxiv.org/abs/2305.14442",
+      "abstract": "We define an optimal preconditioning for the Langevin diffusion by analytically optimizing the expected squared jumped distance. This yields as the optimal preconditioning an inverse Fisher information covariance matrix, where the covariance matrix is computed as the outer product of log target gradients averaged under the target. We apply this result to the Metropolis adjusted Langevin algorithm (MALA) and derive a computationally efficient adaptive MCMC scheme that learns the preconditioning from the history of gradients produced as the algorithm runs. We show in several experiments that the proposed algorithm is very robust in high dimensions and significantly outperforms other methods, including a closely related adaptive MALA scheme that learns the preconditioning with standard adaptive MCMC as well as the position-dependent Riemannian manifold MALA sampler.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.26706",
+      "arxiv_id": "2611.26706",
+      "title": "Latent Space Planning with Sequential Monte Carlo",
+      "published": "2026-11-19",
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO"
+      ],
+      "authors": [
+        "Hrishikesh Viswanath",
+        "Anindita Ghosh",
+        "Uttaran Bhattacharya",
+        "Aniket Bera"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.26706",
+      "abstract": "Planning with learned world models amounts to finding action sequences whose predicted rollouts reach a goal. Sampling-based planners often struggle at longer horizons, while gradient-based methods can become trapped in local minima. Meanwhile, model predictive path integral control (MPPI), a complementary approach, alternates between estimating an expectation under a cost-weighted distribution from samples and updating the plan from this estimate. Its samples, however, are drawn afresh at every iteration from a Gaussian proposal and reach the target distribution only through importance weights. Moreover, a target distribution favoring goal-reaching trajectories can be difficult to define directly, motivating a sequence of intermediate distributions. Sequential Monte Carlo (SMC) provides a natural mechanism for evolving such a sequence through importance weighting and resampling. Motivated by this, we formulate latent-space planning as optimization guided by SMC, which moves a population of action sequences while a gradient-based optimizer updates the plan. Inspired by classical planning, we further introduce a PDE-derived cost-to-go that guides the evolution of the sample distribution using the structure of the latent state space. On navigation and manipulation tasks with visual and proprioceptive world models, our formulation outperforms gradient-based planners by $29$ and $50$, sampling-based planners by $35$ and MPPI by $7$ percentage points in average success rate, while succeeding in fewer iterations than gradient-based planners and within 4\\% of MPPI.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.24295",
+      "arxiv_id": "2610.24295",
+      "title": "PICKLES: Covariance-Preconditioned Kinetic Langevin Ensemble Sampler",
+      "published": "2026-10-16",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "math.OC"
+      ],
+      "authors": [
+        "Hong Ye Tan",
+        "Stanley Osher",
+        "Yifan Chen"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2610.24295",
+      "abstract": "We propose a covariance-preconditioned kinetic Langevin ensemble sampler named PICKLES. This is a kinetic analogue of the affine invariant interacting Langevin dynamics (ALDI). PICKLES uses a rectangular covariance square root as a preconditioner to avoid computing matrix inverses or square roots, leading to position and momentum variables of different dimensions. Theoretically, the continuous-time dynamics are ergodic under mild regularity and growth conditions on the potential, assuming $N>d+1$ particles and a full-rank initial ensemble. We discretize PICKLES using BAOAB or OBABO splitting, with the latter convenient for Metropolization. For Gaussian targets at stationarity, we demonstrate that Metropolized PICKLES achieves an integration step size scaling of $d^{-1/4}$ to achieve fixed acceptance probabilities, as the ensemble size and dimension increase at a fixed ratio. This matches the scaling of single particle Metropolized Hamiltonian and kinetic samplers. Numerical experiments compare sampling efficiency and estimation error with non-preconditioned, overdamped, and single-chain counterparts, demonstrating improved efficiency per gradient evaluation. On a Dark Energy Survey Year 1 3x2pt cosmology benchmark, we obtain competitive effective sample size per gradient evaluation compared to a densely preconditioned No-U-Turn Sampler.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2601.01422",
+      "arxiv_id": "2601.01422",
+      "title": "Hamiltonian Monte Carlo for (Physics) Dummies",
+      "published": "2026-01-04",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "stat.ME"
+      ],
+      "authors": [
+        "Arghya Mukherjee",
+        "Dootika Vats"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2601.01422",
+      "abstract": "Sampling-based inference has seen a surge of interest in recent years. Hamiltonian Monte Carlo (HMC) has emerged as a powerful algorithm that leverages concepts from Hamiltonian dynamics to efficiently explore complex target distributions. Variants of HMC are available in popular software packages, enabling off-the-shelf implementations that have greatly benefited the statistics and machine learning communities. At the same time, the availability of such black-box implementations has made it challenging for users to understand the inner workings of HMC, especially when they are unfamiliar with the underlying physical principles. We provide a pedagogical overview of HMC that aims to bridge the gap between its theoretical foundations and practical applicability. This review article seeks to make HMC more accessible to applied researchers by highlighting its advantages, limitations, and role in enabling scalable and exact Bayesian inference for complex models.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "within-orbit locally adaptive Hamiltonian Monte Carlo WALNUTS AutoStep"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2503.11479",
+      "arxiv_id": "2503.11479",
+      "title": "Towards practical PDMP sampling: Metropolis adjustments, locally adaptive step-sizes, and NUTS-based time lengths",
+      "published": "2025-03-14",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "math.PR",
+        "math.ST",
+        "stat.ME"
+      ],
+      "authors": [
+        "Augustin Chevallier",
+        "Sam Power",
+        "Matthew W Sutton"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 6,
+      "url": "https://arxiv.org/abs/2503.11479",
+      "abstract": "Piecewise-Deterministic Markov Processes (PDMPs) hold significant promise for sampling from complex probability distributions. However, their practical implementation is hindered by the need to compute model-specific bounds. Conversely, while Hamiltonian Monte Carlo (HMC) offers a generally efficient approach to sampling, its inability to adaptively tune step sizes impedes its performance when sampling complex distributions like funnels. To address these limitations, we introduce three innovative concepts: (a) a Metropolis-adjusted approximation for PDMP simulation that eliminates the need for explicit bounds without compromising the invariant measure, (b) an adaptive step size mechanism compatible with the Metropolis correction, and (c) a No U-Turn Sampler (NUTS)-inspired scheme for dynamically selecting path lengths in PDMPs. These three ideas can be seamlessly integrated into a single, `doubly-adaptive' PDMP sampler with favourable robustness and efficiency properties.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "within-orbit locally adaptive Hamiltonian Monte Carlo WALNUTS AutoStep"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2511.06407",
+      "arxiv_id": "2511.06407",
+      "title": "Fast Riemannian-manifold Hamiltonian Monte Carlo for hierarchical Gaussian-process models",
+      "published": "2025-12-30",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG",
+        "stat.CO"
+      ],
+      "authors": [
+        "Takashi Hayakawa",
+        "Satoshi Asai"
+      ],
+      "venue": "Mathematics",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2511.06407",
+      "abstract": "Hierarchical Bayesian models based on Gaussian processes are considered useful for describing complex nonlinear statistical dependencies among variables in real-world data. However, effective Monte Carlo algorithms for inference with these models have not yet been established, except for several simple cases. In this study, we show that, compared with the slow inference achieved with existing program libraries, the performance of Riemannian manifold Hamiltonian Monte Carlo (RMHMC) can be drastically improved by applying the chain rule for the differentiation of the Hamiltonian in the optimal order determined by the model structure, and by dynamically programming the eigendecomposition of the Riemannian metric with the recursive update of the eigenvectors at the previous move. This improvement cannot be achieved when using a naive automatic differentiator included in commonly used libraries. We numerically demonstrate that RMHMC effectively samples from the posterior, allowing the calculation of model evidence, in a Bayesian logistic regression on simulated data and in the estimation of propensity functions for the American national medical expenditure data using several Bayesian multiple-kernel models. These results lay a foundation for implementing effective Monte Carlo algorithms for analysing real-world data with Gaussian processes, and highlight the need to develop a customisable library set that allows users to incorporate dynamically programmed objects and to finely optimise the mode of automatic differentiation depending on the model structure.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2301.01409",
+      "arxiv_id": "2301.01409",
+      "title": "Geometric Ergodicity in Modified Variations of Riemannian Manifold and Lagrangian Monte Carlo",
+      "published": "2023-01-04",
+      "primary_category": "stat.ME",
+      "categories": [
+        "stat.ME",
+        "stat.CO",
+        "stat.ML"
+      ],
+      "authors": [
+        "James A. Brofos",
+        "Vivekananda Roy",
+        "Roy R. Lederman"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 3,
+      "url": "https://arxiv.org/abs/2301.01409",
+      "abstract": "Riemannian manifold Hamiltonian (RMHMC) and Lagrangian Monte Carlo (LMC) have emerged as powerful methods of Bayesian inference. Unlike Euclidean Hamiltonian Monte Carlo (EHMC) and the Metropolis-adjusted Langevin algorithm (MALA), the geometric ergodicity of these Riemannian algorithms has not been extensively studied. On the other hand, the manifold Metropolis-adjusted Langevin algorithm (MMALA) has recently been shown to exhibit geometric ergodicity under certain conditions. This work investigates the mixture of the LMC and RMHMC transition kernels with MMALA in order to equip the resulting method with an \"inherited\" geometric ergodicity theory. We motivate this mixture kernel based on an analogy between single-step HMC and MALA. We then proceed to evaluate the original and modified transition kernels on several benchmark Bayesian inference tasks.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.15634",
+      "arxiv_id": "2611.15634",
+      "title": "Sampling the Funnel: A Comprehensive Survey of Hamiltonian Monte Carlo for Hierarchical Bayesian Inference",
+      "published": "2026-11-11",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "math.NA",
+        "stat.ME",
+        "stat.ML"
+      ],
+      "authors": [
+        "Miguel Fernandez-de-Retana",
+        "Aitor Almeida"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.15634",
+      "abstract": "Hierarchical models are central to applied Bayesian statistics, yet the variance structures they depend on can produce posterior geometries that remain difficult to explore even with Hamiltonian Monte Carlo (HMC), a designation now covering a large and increasingly heterogeneous family of algorithms. This survey uses Generalized HMC as an organizing framework to describe the many variants of HMC, their methodological and computational properties, and their empirical consequences. Varying the trajectory length, the degree of momentum refreshment, and the presence of a Metropolis correction recovers several familiar Hamiltonian and Langevin samplers as special cases. Three further, largely independent directions account for much of the remaining literature: modifying the metric, as in Riemannian HMC; modifying the Hamiltonian used by the acceptance test, as in modified or shadow HMC; and modifying the numerical integrator, as in multi-stage splitting schemes. We review these variants alongside the procedures used to tune and diagnose them, with particular attention to the effective sample size, whose standard estimators assume a reversibility that generalized and modified samplers lack, and ignore the importance weights that modified Hamiltonians introduce. We close with the open problems these methods face for hierarchical models, taking joint longitudinal and time-to-event models as the motivating example.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2503.01707",
+      "arxiv_id": "2503.01707",
+      "title": "Metropolis Adjusted Microcanonical Hamiltonian Monte Carlo",
+      "published": "2025-01-01",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO"
+      ],
+      "authors": [
+        "Jakob Robnik",
+        "Reuben Cohn-Gordon",
+        "Uroš Seljak"
+      ],
+      "venue": "neural information processing systems",
+      "cited_by_count": 18,
+      "url": "https://arxiv.org/abs/2503.01707",
+      "abstract": "Sampling from high dimensional distributions is a computational bottleneck in many scientific applications. Hamiltonian Monte Carlo (HMC), and in particular the No-U-Turn Sampler (NUTS), are widely used, yet they struggle on problems with a very large number of parameters or a complicated geometry. Microcanonical Langevin Monte Carlo (MCLMC) has been recently proposed as an alternative which shows striking gains in efficiency over NUTS, especially for high-dimensional problems. However, it produces biased samples, with a bias that is hard to control in general. We introduce the Metropolis-Adjusted Microcanonical sampler (MAMS), which relies on the same dynamics as MCLMC, but introduces a Metropolis-Hastings step and thus produces asymptotically unbiased samples. We develop an automated tuning scheme for the hyperparameters of the algorithm, making it applicable out of the box. We demonstrate that MAMS outperforms NUTS across the board on benchmark problems of varying complexity and dimensionality, achieving up to a factor of seven speedup.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2405.05033",
+      "arxiv_id": "2405.05033",
+      "title": "Multi-fidelity Hamiltonian Monte Carlo",
+      "published": "2024-05-08",
+      "primary_category": "cs.CE",
+      "categories": [
+        "cs.CE",
+        "cs.LG",
+        "stat.ML"
+      ],
+      "authors": [
+        "Dhruv V Patel",
+        "Jonghyun Harry Lee",
+        "Matthew W. Farthing",
+        "Peter K. Kitanidis",
+        "Eric F. Darve"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 3,
+      "url": "https://arxiv.org/abs/2405.05033",
+      "abstract": "Numerous applications in biology, statistics, science, and engineering require generating samples from high-dimensional probability distributions. In recent years, the Hamiltonian Monte Carlo (HMC) method has emerged as a state-of-the-art Markov chain Monte Carlo technique, exploiting the shape of such high-dimensional target distributions to efficiently generate samples. Despite its impressive empirical success and increasing popularity, its wide-scale adoption remains limited due to the high computational cost of gradient calculation. Moreover, applying this method is impossible when the gradient of the posterior cannot be computed (for example, with black-box simulators). To overcome these challenges, we propose a novel two-stage Hamiltonian Monte Carlo algorithm with a surrogate model. In this multi-fidelity algorithm, the acceptance probability is computed in the first stage via a standard HMC proposal using an inexpensive differentiable surrogate model, and if the proposal is accepted, the posterior is evaluated in the second stage using the high-fidelity (HF) numerical solver. Splitting the standard HMC algorithm into these two stages allows for approximating the gradient of the posterior efficiently, while producing accurate posterior samples by using HF numerical solvers in the second stage. We demonstrate the effectiveness of this algorithm for a range of problems, including linear and nonlinear Bayesian inverse problems with in-silico data and experimental data. The proposed algorithm is shown to seamlessly integrate with various low-fidelity and HF models, priors, and datasets. Remarkably, our proposed method outperforms the traditional HMC algorithm in both computational and statistical efficiency by several orders of magnitude, all while retaining or improving the accuracy in computed posterior statistics.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.05935",
+      "arxiv_id": "2606.05935",
+      "title": "Hessian-informed, Coordinate Friendly Hamiltonian Monte Carlo in Linear Time",
+      "published": "2026-06-04",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "stat.ME"
+      ],
+      "authors": [
+        "Son Luu",
+        "Nikola Surjanovic",
+        "Zuheng Xu",
+        "Trevor Campbell",
+        "Alexandre Bouchard‐Côté"
+      ],
+      "venue": "arXiv (stat.CO)",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2606.05935",
+      "abstract": "Riemannian Hamiltonian Monte Carlo (RHMC) is a promising MCMC methodology thanks to its ability to accommodate position-dependent preconditioning and multi-step proposals. While RHMC performs well in low dimensions, it becomes infeasible in high dimensions due to its $O(d^3)$ cost per fixed-point iteration, where $d$ is the dimension of the target density. Even when the position-dependent preconditioner is based on the diagonal of the Hessian, the cost is still $O(d^2)$ per fixed-point iteration. In this paper, we propose a computational method to reduce the computational complexity of RHMC fixed-point iterations with diagonal preconditioners from $O(d^2)$ to $O(d)$ for targets with ``coordinate friendly'' structures. This distribution class includes generalized linear models as well as other dense and sparse graphical models. The method is expressed as manipulating the compute graph and can therefore be automated to work on black box targets. Finally, we show empirically that our implementation of RHMC results in better sample quality per unit of compute time for various target distributions compared to state-of-the-art HMC NUTS algorithms with both position-independent and position-dependent preconditioners.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2405.16359",
+      "arxiv_id": "2405.16359",
+      "title": "A First Course in Monte Carlo Methods",
+      "published": "2024-05-25",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "math.HO",
+        "math.NA"
+      ],
+      "authors": [
+        "Daniel Sanz-Alonso",
+        "Omar Ghattas"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 19,
+      "url": "https://arxiv.org/abs/2405.16359",
+      "abstract": "This is a concise mathematical introduction to Monte Carlo methods, a rich family of algorithms with far-reaching applications in science and engineering. Monte Carlo methods are an exciting subject for mathematical statisticians and computational and applied mathematicians: the design and analysis of modern algorithms are rooted in a broad mathematical toolbox that includes ergodic theory of Markov chains, Hamiltonian dynamical systems, transport maps, stochastic differential equations, information theory, optimization, Riemannian geometry, and gradient flows, among many others. These lecture notes celebrate the breadth of mathematical ideas that have led to tangible advancements in Monte Carlo methods and their applications. To accommodate a diverse audience, the level of mathematical rigor varies from chapter to chapter, giving only an intuitive treatment to the most technically demanding subjects. The aim is not to be comprehensive or encyclopedic, but rather to illustrate some key principles in the design and analysis of Monte Carlo methods through a carefully-crafted choice of topics that emphasizes timeless over timely ideas. Algorithms are presented in a way that is conducive to conceptual understanding and mathematical analysis -- clarity and intuition are favored over state-of-the-art implementations that are harder to comprehend or rely on ad-hoc heuristics. To help readers navigate the expansive landscape of Monte Carlo methods, each algorithm is accompanied by a summary of its pros and cons, and by a discussion of the type of problems for which they are most useful. The presentation is self-contained, and therefore adequate for self-guided learning or as a teaching resource. Each chapter contains a section with bibliographic remarks that will be useful for those interested in conducting research on Monte Carlo methods and their applications.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2311.05025",
+      "arxiv_id": "2311.05025",
+      "title": "Unbiased Kinetic Langevin Monte Carlo with Inexact Gradients",
+      "published": "2026-08-01",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "math.NA",
+        "stat.ME",
+        "stat.ML"
+      ],
+      "authors": [
+        "Neil K. Chada",
+        "Benedict J. Leimkuhler",
+        "Daniel Paulin",
+        "Peter A. Whalley"
+      ],
+      "venue": "The Annals of Statistics",
+      "cited_by_count": 28,
+      "url": "https://arxiv.org/abs/2311.05025",
+      "abstract": "We present an unbiased method for Bayesian posterior means based on kinetic Langevin dynamics that combines advanced splitting methods with enhanced gradient approximations. Our approach avoids Metropolis correction by coupling Markov chains at different discretization levels in a multilevel Monte Carlo approach. Theoretical analysis demonstrates that our proposed estimator is unbiased, attains finite variance, and satisfies a central limit theorem. It can achieve accuracy ϵ>0 for estimating expectations of Lipschitz functions in d dimensions with O(d1/4ϵ−2) expected gradient evaluations, without assuming warm start. We exhibit similar bounds using both approximate and stochastic gradients, and our method’s computational cost is shown to scale independently of the size of the dataset. The proposed method is tested using a multinomial regression problem on the MNIST dataset and a Poisson regression model for soccer scores. Experiments indicate that the number of gradient evaluations per effective sample is independent of dimension, even when using inexact gradients. For product distributions, we give dimension-independent variance bounds. Our results demonstrate that in large-scale applications, the unbiased algorithm we present can be 2–3 orders of magnitude more efficient than the “gold-standard” randomized Hamiltonian Monte Carlo.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2407.00707",
+      "arxiv_id": "2407.00707",
+      "title": "Deep learning quantum Monte Carlo for solids",
+      "published": "2025-03-01",
+      "primary_category": "physics.chem-ph",
+      "categories": [
+        "physics.chem-ph",
+        "cond-mat.str-el",
+        "physics.comp-ph"
+      ],
+      "authors": [
+        "Yubing Qian",
+        "Xiang Li",
+        "Zhe Li",
+        "Weiluo Ren",
+        "Ji Chen"
+      ],
+      "venue": "Wiley Interdisciplinary Reviews Computational Molecular Science",
+      "cited_by_count": 11,
+      "url": "https://arxiv.org/abs/2407.00707",
+      "abstract": "Deep learning has deeply changed the paradigms of many research fields. At the heart of chemical and physical sciences is the accurate ab initio calculation of many‐body wavefunctions, which has become one of the most notable examples to demonstrate the power of deep learning in science. In particular, the introduction of deep learning into quantum Monte Carlo (QMC) has significantly advanced the frontier of ab initio calculation, offering a universal tool to solve the electronic structure of materials and molecules. Deep learning QMC architectures were initially designed and tested on small molecules, focusing on comparisons with other state‐of‐the‐art ab initio methods. Methodological developments, including extensions to real solids and periodic models, have been rapidly progressing, and reported applications are fast expanding. This review covers the theoretical foundation of deep learning QMC for solids, the neural network wavefunction ansatz, and various other methodological developments. Applications on computing energy, electron density, electric polarization, force, and stress of real solids are also reviewed. The methods have also been extended to other periodic systems and finite temperature calculations. The review highlights the potential and existing challenges of deep learning QMC in materials chemistry and condensed matter physics.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2202.06976",
+      "arxiv_id": "2202.06976",
+      "title": "Optimizing quantum circuits with Riemannian gradient flow",
+      "published": "2023-06-27",
+      "primary_category": "quant-ph",
+      "categories": [
+        "quant-ph"
+      ],
+      "authors": [
+        "Roeland Wiersema",
+        "Nathan Killoran"
+      ],
+      "venue": "Physical Review A",
+      "cited_by_count": 70,
+      "url": "https://arxiv.org/abs/2202.06976",
+      "abstract": "Variational quantum algorithms are a promising class of algorithms that can be performed on currently available quantum computers. In most settings, the free parameters of a variational circuit are optimized using a classical optimizer that updates parameters in Euclidean geometry. Since quantum circuits are elements of the special unitary group, we can consider an alternative optimization perspective that depends on the structure of this group. In this work, we investigate a Riemannian optimization scheme over the special unitary group and we discuss its implementation on a quantum computer. We illustrate that the resulting Riemannian gradient-flow algorithm has favorable optimization properties for deep circuits and that an approximate version of this algorithm can be performed on near-term hardware. We highlight the connections of our work with previously proposed heuristics like ADAPT-VQE and show that they can be understood as variants of our algorithm.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2010.11176",
+      "arxiv_id": "2010.11176",
+      "title": "Riemannian Langevin Algorithm for Solving Semidefinite Programs",
+      "published": "2023-08-23",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG",
+        "math.OC"
+      ],
+      "authors": [
+        "Mufan Bill Li",
+        "Murat A. Erdogdu"
+      ],
+      "venue": "Bernoulli",
+      "cited_by_count": 49,
+      "url": "https://arxiv.org/abs/2010.11176",
+      "abstract": "We propose a Langevin diffusion-based algorithm for non-convex optimization and sampling on a product manifold of spheres. Under a logarithmic Sobolev inequality, we establish a guarantee for finite iteration convergence to the Gibbs distribution in terms of Kullback–Leibler divergence. We show that with an appropriate temperature choice, the suboptimality gap to the global minimum is guaranteed to be arbitrarily small with high probability. As an application, we consider the Burer–Monteiro approach for solving a semidefinite program (SDP) with diagonal constraints, and analyze the proposed Langevin algorithm for optimizing the non-convex objective. In particular, we establish a logarithmic Sobolev inequality for the Burer–Monteiro problem when there are no spurious local minima, but under the presence saddle points. Combining the results, we then provide a global optimality guarantee for the SDP and the Max-Cut problem. More precisely, we show that the Langevin algorithm achieves ϵ accuracy with high probability in Ω˜(ϵ−4.5) iterations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2608.05425",
+      "arxiv_id": "2608.05425",
+      "title": "From Continuous Dynamics to Practical Gradient-Based Samplers",
+      "published": "2026-08-05",
+      "primary_category": "stat.CO",
+      "categories": [
+        "stat.CO",
+        "stat.ME"
+      ],
+      "authors": [
+        "James Chok"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2608.05425",
+      "abstract": "Gradient-based Markov chain Monte Carlo methods are often introduced as a catalog of algorithms: Hamiltonian Monte Carlo (HMC), the Metropolis-adjusted Langevin algorithm (MALA), the No-U-Turn Sampler (NUTS), and several underdamped variants. This presentation obscures the common structure of the methods and, more importantly, the reasons why a sampler that is correct in principle may be ineffective in practice. We develop a unified account, beginning with exact continuous-time dynamics that represent idealized sampling methods and for which Metropolis adjustments are not required. Numerical discretization makes the dynamics computationally feasible but introduces bias. Metropolis adjustment removes the asymptotic bias by converting numerical errors into rejection, leading to HMC, MALA, NUTS, and the Metropolis-adjusted kinetic Langevin algorithm (MAKLA). The second half of the paper presents geometric design choices that determine practical performance, namely, although MAKLA and NUTS have nice theoretical properties, their sampling efficiency may be slow in practice. Importantly, a fixed mass matrix can whiten globally anisotropic targets, often fixing sampling inefficiency in Bayesian posteriors with large data. Whereas hierarchical posteriors introduce their own problem, causing state-dependent variation in the Hessian (e.g., Neal's funnel). We explain how a randomized step size can be used effectively to sample from such a distribution. The resulting paper is both a tutorial on the mechanics of gradient-based sampling and a set of practical recipes to improve sampler performance.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Universal Warmup Path Automatic Preconditioner Selection HMC"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2409.04332",
+      "arxiv_id": "2409.04332",
+      "title": "Amortized Bayesian Workflow",
+      "published": "2026-02-01",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "stat.ML"
+      ],
+      "authors": [
+        "Chengkun Li",
+        "Aki Vehtari",
+        "Paul‐Christian Bürkner",
+        "Stefan T. Radev",
+        "Luigi Acerbi",
+        "Marvin Schmitt"
+      ],
+      "venue": "Aaltodoc (Aalto University)",
+      "cited_by_count": 17,
+      "url": "https://arxiv.org/abs/2409.04332",
+      "abstract": "Bayesian inference often faces a trade-off between computational speed and sampling accuracy. We propose an adaptive workflow that integrates rapid amortized inference with gold-standard MCMC techniques to achieve a favorable combination of both speed and accuracy when performing inference on many observed datasets. Our approach uses principled diagnostics to guide the choice of inference method for each dataset, moving along the Pareto front from fast amortized sampling via generative neural networks to slower but guaranteed-accurate MCMC when needed. By reusing computations across steps, our workflow synergizes amortized and MCMC-based inference. We demonstrate the effectiveness of this integrated approach on several synthetic and real-world problems with tens of thousands of datasets, showing efficiency gains while maintaining high posterior quality.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Universal Warmup Path Automatic Preconditioner Selection HMC"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5281/zenodo.23481185",
+      "arxiv_id": "",
+      "title": "BK-Z01 Cosmological anchor of neutrino interactions with dark matter in the PJM GTWSSF USC GTCW theory.",
+      "published": "2026-10-19",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Robert Kupski"
+      ],
+      "venue": "Zenodo (CERN European Organization for Nuclear Research)",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.5281/zenodo.23481185",
+      "abstract": "BK-Z01 Kosmologiczna kotwica oddziaływań neutrin z ciemną materią w teorii PJM GTWSSF USC GTCW_EN_v1.3 Dynamika, ograniczenia obserwacyjne i realizacje programu USC Robert Kupski Abstrakcyjny artykuł analizuje pędu między neutrinami a ciemną materią jako możliwą realizację programu Uniwersalnego Kodu Strukturalnego (USC), rozwijanego w ramach praw jednego mechanizmu. Jego celem jest zastosowanie mikrofizyki rozpraszania, wpływu kosmologicznego i hipotez strukturalnych poprzez równanie jawne, zachowanie prawa i działanie. Wyprowadzono relacje między amplitudą rozpraszania, przekrojem aktywnym na pędu, wpływem wymiany pędu i efektem na wystąpienie. Analiza obejmuje poszerzenie zasięgu mikroskopu, kontrolowane granice zasięgu mikroskopowego oraz połączenie między rozpraszaniem dipolowym a czasem życia cząsteczkowego. Opublikowano informacje o kosmologicznym zastosowaniu z ograniczeniami małoskalowymi, które włączają ich zastosowanie z modelami i wnioskowanie o procedurze. Interpretacja ciemnej materii i ciemnej jako dwa kable zasilające, które są dostarczane przez sieć poprzez numeryczną transmisję zasilania modelu pola skalarnego. W modelach programu, indukowane neutrinami przygotowanie materiału jest wyodrębnione z wyodrębnienia stanów, pamięci i statystykami czasu realizacji procesu. Konstrukcja protonów jest wyposażona w stany, operatory, zabezpieczenia i warunki brzegowe. Współstabilizacja kanałów głębokich i powierzchniowych jest przypisana do Schura i granicy ograniczenia. Hipoteza Oka Cyklonu Czarnej Dziury oraz zagadnienia cykliczności kosmologicznej są powiązane poprzez mapy stanów, bilanse entropii i kryteria stabilności dla regularnego cyklu. Głównym składnikiem jest spójnik formalizmu, który zawiera funkcję linków końcowych prognoz w różnych usługach fizycznych. Formalizm obejmuje kontrolę aproksymacji oraz przy założeniach probabilistycznych, testowanych o kontrolowanej mocy, kowariacji danych i modelu. Wyniki wzmacniają matematyczną i operacyjną strukturę programu. Empiryczna identyfikacja jednego przedziału i cyklicznych kosmologicznych pozostaje poza zakresem wyników. Słowa kluczowe: wpływ neutrina–ciemna materia; ciemna energia; kosmologiczne; transfer pędu; mikrofizyka; dynamika efektywna; pamięć; zastosowanie proton; głęboki kanał; USC; LOM; GTSFC; OCBH; OWU. Wstęp Oddziaływanie neutrina z ciemną materią nadzoru mikroskopowe rozpraszania z ewolucją struktury kosmologicznej. W przybliżeniu, zimnej materii, zderzenia sprężyste, przede wszystkim pędu, których skutki są w hierarchii kinetycznej i widmie generacyjno-perturbacyjnym. Zależność mocy od skali skutków z historii oddziaływań, rozkład energii neutrin, jednostki rozdzielczej oraz części oddziałów na materię. Związek między mikrofizyką a obserwacją zawiera pełną dynamikę transportu, wraz z jej założeniami i domenami ważności. Punktem wyjścia jest analiza opublikowanych produktów kosmetycznych dla tego źródła oraz ich związek z ograniczaniem w małych skalach. Efektywny parametr rozpraszania dotyczy elementów detalicznych i masy cząsteczkowej, udostępniających różne realizacje mikroskopowe. Artykuły analizują połączenie amplitudy i momentów kątowych, poprzez całą wiązkę zderzenia i pędu, po reakcji obserwabli. Porównanie wyników literaturowych, rozróżnienia między ich źródłami źródłowymi, modelami i procedurami statystycznymi. Części w szczegółach dotyczących rozwiązania i zastosowania. W następstwie pracy analizuję efekt neutrina z ciemną materią, wynikającą z hipotezy, że formowanie, selekcja i stabilizacja struktury jednolitej zasady, uzgodnionej w Prawie jednego mechanizmuu (LOM). Globalna Teoria Wspólnych Sprzężeń Struktur Fundamentalnych (GTSFC) zawiera relacje między strukturami, podczas gdy Uniwersalny Kodeks Strukturalny (USC) ma znaczenie właściwe dla ich dopuszczalności, odpowiedzialnej i domknięcia. Globalna Teoria Cykliczności Wszechświatów (OWU) zawiera te założenia z hipotezą cyklicznej ewolucji. Badam treść tych hipotez poprzez istniejące przestrzenie, równanie ewolucji, prawo zachowania i przewidywane obserwacje. Analiza obejmuje neutrin transportowy, dwa główne zasilanie, pamięć i stabilizację wyposażenia dodatkowego oraz warunki dodatkowego testowania ich przewidywań. Interpretacja dostępnego materiału i ukrytego zasilania jako dwa źródła, które uruchamiają się z modułu pola skalarnego z aplikacji Lagrange'a (P(X)) zależną od skalara kinetycznego (X). Model wytwarzany zawiera składową składową zasilania i dodatkową składową dynamiczną z zagranicy, bezciśnieniowej. Jej powiązanie z transportem neutrin dodatkowo podlega wydaniu. W analizie modelu stanu indukowanego neutrinami, która jest przekazywana przez działanie, zachowanych korelacji i wyeliminowanych stopniowych końcowych. Związek między strumieniami a statystyką czasu, który został ograniczony w częstotliwościach do takich realizacji. Termin „ustawienia protonów” oznacza parametry ich konstrukcji: stan, korelacje, operatory, działanie, geometrię i warunki brzegowe. Kanały wewnętrzne i funkcjonalnie rozróżnione systemy wewnętrzne stopniowane. Ich współstabilizacja jest opisana przez aplikację Schura, efektywną oraz dodatkowe źródło dostępu przez zasilacz. Hipoteza Oka Cyklonu Czarnej Dziury, oznaczana jako OCBH, została stworzona jako transformacja stanu w horyzoncie. Jej powiązanie z GTCW jest połączone entropii oraz rozróżnienie między stabilnością a stabilnością rozwoju w cyklu. Rezultatem jest przypisanie określonej zawartości predykcyjnej dystrybucji. Sformułowano warunki, w których jeden zestaw prognoz łączy parametry dla ciemnego sektora, neutrin, protonów i zasięgu horyzontu. W ramach modeli macierzystych, przy rozkładzie Gaussa i znanej kowariacji, pojawiają się testy o kontrolowanych wartościach, tester zabezpieczeń i testy obliczeniowe. Dostępność obejmuje wyjścia analityczne, reprodukcje modeli, kontrprzykłady i formalne połączenie między dostawami. Empiryczna identyfikacja wspólnej realizacji jest celem, dla którego wymagane jest dostarczanie elementów matematycznych i statystycznych. Baza źródłowa składa się z trzech zidentyfikowanych grup: publikacja autora z identyfikatorami DOI, nieopublikowane prace autora oraz szczegółowe literatury naukowej. Znaczenie praktyk dla fizyki polega na sprawdzaniu, bilansowaniu zachowania, kontroli aproksymacji i natychmiastowych predykcji w ramach struktur badawczych. Relacje te definiują obszar porównań, co oznacza zgodność lub niezgodność między elementami ma znaczenie dla konkretnej realizacji programu.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5281/zenodo.23953022",
+      "arxiv_id": "",
+      "title": "The Born Rule in a Geometric Block Universe",
+      "published": "2026-11-04",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Jonathan Charles Downes"
+      ],
+      "venue": "Zenodo (CERN European Organization for Nuclear Research)",
+      "cited_by_count": 1,
+      "url": "https://doi.org/10.5281/zenodo.23953022",
+      "abstract": "How can a deterministic block of histories give definite records in Born proportions? The clock supplies a complex register, and the moment map for the phase rotation of a record component gives its squared-amplitude weight. For a reader that selects the least ratio of reference intensity to prepared weight, the uniform law on the simplex is the unique common reference law that gives Born fractions for every positive preparation. If one population of record directions gives these fractions in every orthonormal reader basis, its law is Fubini–Study. Counting equal-resolution initial data in the clock-compatible metric gives Liouville volume. Counting completed records weights each history by how many qualified records it produces. A flat reference law survives this weighting precisely when the mean completion multiplicity is independent of the reference ratios. At one preparation, a reader that records the ideal winner requires only that this mean be equal across winning labels. In the matched four-arm recorder, 88.918% of triggers at the tested preparation yield one label. Among those successes the label distribution differs from the Born vector by approximately 0.000142 in total variation. The general physical justification for the observer count remains open.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5281/zenodo.17544717",
+      "arxiv_id": "",
+      "title": "SQG–MBF Toward a Theory of Everything: A Roadmap Benchmark Against Canonical Questions",
+      "published": "2025-11-06",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Curtis W., Vinson",
+        "Aaron J., Brown"
+      ],
+      "venue": "Zenodo (CERN European Organization for Nuclear Research)",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.5281/zenodo.17544717",
+      "abstract": "This work represents an ongoing effort to explore possible bridges between quantum geometry, gravity, and empirical cosmology. It is not a final or authoritative “Theory of Everything,” but rather a living research framework built from data, mathematical consistency, and a spirit of open inquiry. Every section and figure is tied to real observations—ranging from satellite gravity data to cosmological surveys—so that every hypothesis remains testable. The intent is not to replace established physics, but to invite rigorous review, correction, and replication by anyone interested in the same questions. Science advances through humility and dialogue. This release is shared in that spirit: as an open notebook for others to verify, critique, and expand. — Curtis Vinson and collaborators (2025)",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5281/zenodo.24355563",
+      "arxiv_id": "",
+      "title": "The Cosmic Broth and the Geometry of Gravitation Dark Matter Filaments, Coherent Fields and a Reproducible Research Programme",
+      "published": "2026-11-19",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Marco Cacci"
+      ],
+      "venue": "Zenodo (CERN European Organization for Nuclear Research)",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.5281/zenodo.24355563",
+      "abstract": "What if one of the greatest mysteries of the Universe were hidden not in what we cannot see, but in the extraordinary way invisible matter is organized? Across the immense distances separating galaxies and galaxy clusters, the Universe reveals a remarkable architecture: a vast cosmic web of filaments, intersections, and seemingly empty regions. Dark matter plays a central role in shaping this structure, guiding the formation of galaxies and influencing the gravitational evolution of the cosmos. Yet an intriguing question remains: could the organization of this invisible network tell us something deeper about the nature of gravitation itself? The Cosmic Broth and the Geometry of Gravitation explores this possibility through an extensive theoretical and mathematical investigation, bringing together earlier developments of the Cosmic Broth framework and transforming their central intuitions into a structured, reproducible research programme. Rather than treating dark matter merely as an unseen source of gravitational attraction, this monograph investigates how its filamentary distribution, collective dynamics, and possible coherent-field properties might contribute to the gravitational phenomena observed throughout the Universe. The journey begins with a deceptively simple idea: the shape of matter matters. A filament extending across millions of light-years does not generate the same gravitational environment as an isolated spherical concentration of mass. Its length, width, orientation, and internal density distribution influence the gravitational field and the tidal forces experienced by surrounding structures. From this starting point, the book develops explicit mathematical models of cosmic filaments, derives their gravitational and lensing properties, and investigates a fundamental difficulty in astronomical observation: different three-dimensional structures can produce remarkably similar projected images while generating different gravitational responses. One of the principal analytical results demonstrates that distinct filament configurations can produce exactly the same projected mass distribution while possessing different three-dimensional gravitational responses. Within the specified filament family, this degeneracy can persist even when total mass is fixed. The work derives a quantitative relationship connecting projected surface density, filament geometry, orientation, and gravitational response, identifying the additional information needed to distinguish otherwise indistinguishable structures. This finding raises a compelling possibility: the gravitational environment surrounding a cosmic filament may contain information about its hidden three-dimensional organization that cannot be recovered from projection alone. The investigation then moves beyond geometry alone. Could dark matter possess collective properties? Could coherent fields organize themselves into extended structures? And if such structures exist, would their gravitational signatures differ from those of conventional matter distributions? To explore these questions, the monograph develops an effective coherent-field description, calculates equilibrium filament configurations, and examines how their internal organization changes the relationship between observable mass distributions and gravitational effects. Two numerically calculated coherent-filament equilibria yield dimensionless gravitational-response coefficients of approximately 3.05 and 2.99, compared with 4 for the reference geometric filament profile. These differences arise from the internal distribution of matter while preserving the same gravitational law. They do not, by themselves, demonstrate a new force or establish quantum coherence in astrophysical dark matter. Instead, they reveal how different physical models of filament structure can lead to quantitatively different relationships between projected density and gravitational response. The book also investigates how reliably such structures could be reconstructed from observations. In a controlled numerical experiment, 200 synthetic realizations of a filament map were analyzed using both the complete noise covariance and an approximation that neglected correlations. The difference was substantial. For the projected line-mass parameter, nominal one-standard-deviation intervals contained the true value in 71% of the realizations when the full covariance was used, but only 28.5% when correlations were ignored. This result illustrates an important lesson for future studies of the cosmic web: even an apparently convincing reconstruction can become misleading when the statistical structure of the measurements is oversimplified. Additional numerical experiments examine the effects of filament length, halo subtraction, coherent-field evolution, and spatially correlated quantum decoherence. Together, they establish a reproducible set of mathematical and computational benchmarks for the next stages of investigation. In a separate quantum measurement study, 200 synthetic experiments recovered an imposed spatial correlation length of 2.0 with a mean estimate of approximately 1.997. The calculation also identifies configurations in which the geometry of the sensors makes that correlation length impossible to determine. These experiments do not constitute observations of the Cosmic Broth. Their importance lies in showing how proposed mechanisms can be translated into defined observables, measurable parameters, and explicit limitations. Beyond these calculations lies the broader vision of the Cosmic Broth: the possibility that spacetime, gravitational organization, and the dark sector may represent different manifestations of a deeper dynamical substrate. Within this wider theoretical perspective, the monograph also examines a conditional six-dimensional bulk framework, in which our observable Universe is described through an effective four-dimensional geometry. This higher-dimensional interpretation remains distinct from the direct gravitational analysis of dark matter filaments; it is explored as a possible extension rather than assumed to be their cause. Perhaps, by following the traces of dark matter permeation within the Universe, we may one day be able to demonstrate the existence of the bulk. This possibility remains speculative, but it expresses a question at the heart of the research: whether the observable organization of the cosmos might preserve clues to a physical structure deeper than the spacetime we currently describe. The monograph brings together analytical derivations, numerical results, mathematical explanations, experimental proposals, and a detailed programme for future investigation. Its accompanying research materials are intended to make the calculations reproducible and the underlying assumptions open to examination. The work does not claim to have discovered the physical nature of dark matter, demonstrated the existence of extra dimensions, or established a new theory of gravitation. Its contribution is to transform a broad theoretical vision into a collection of explicit models, calculable relationships, and research questions that can be investigated independently. Above all, this work is an invitation to reconsider the relationship between matter, geometry, and gravity. The cosmic web may be more than a magnificent arrangement of invisible mass. It may also be a place where some of the deepest questions about the physical organization of the Universe can be investigated. We have learned to observe the cosmic web. The next challenge is to understand everything its geometry can tell us. Keywords: Cosmic Broth Theory; dark matter; cosmic web; gravitational filaments; emergent gravity; coherent fields; gravitational lensing; tidal dynamics; six-dimensional bulk; numerical cosmology; quantum substrate; gravitational phenomenology.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "whitened momentum transport piecewise constant metric Hamiltonian Monte Carlo"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.17635/lancaster/thesis/3037",
+      "arxiv_id": "",
+      "title": "Methodology and theory for unbiased Markov chain Monte Carlo and alternatives",
+      "published": "2025-01-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Tamás P Papp"
+      ],
+      "venue": "Lancaster EPrints (Lancaster University)",
+      "cited_by_count": 2,
+      "url": "https://doi.org/10.17635/lancaster/thesis/3037",
+      "abstract": "Markov chain Monte Carlo (MCMC) is the default inference method in Bayesian statistics. However, MCMC algorithms are biased, which can limit the extent to which these algorithms can be parallelized, and which can complicate the subsequent statistical inference. Recently-proposed methods provide ways of entirely eliminating this bias, based on simulating a coupling of two Markov chains that evolve in tandem. This thesis contributes to the unbiased MCMC literature by improving the efficiency and the theoretical understanding of coupling methods. Additionally, it provides a competitive alternative to coupling methods. The first contribution is an effective coupling for the random walk Metropolis algorithm, a widely-used practical MCMC algorithm. We design this coupling with the explicit aim of scalability to high dimensions, and analyze this coupling in a theoretical framework that can quantify the efficiency of couplings in high dimensions. This framework may be useful for designing and analyzing couplings of other MCMC algorithms. The second contribution is a study on tuning the scalar parameters of coupling methods. We argue that the so-called time-lag parameter is crucial to the efficiency and the robustness of these methods. Even though unbiased MCMC estimators can be noisier than standard MCMC ones, we demonstrate how judicious tuning can ensure that unbiased MCMC is nearly as efficient as standard MCMC. The final contribution is a pair of estimators of the squared Euclidean 2-Wasserstein distance, a strong measure of the discrepancy between two distributions. These estimators are based on approximately independent samples from the distributions of interest. We show that the estimators are often upper and lower bounds on the underlying discrepancy, and we demonstrate that they often outperform coupling methods in statistical applications.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Preconditioning Hamiltonian Monte Carlo minimizing Fisher Divergence low-rank"
+      ]
+    },
+    {
+      "canonical_id": "https://openalex.org/W7238621466",
+      "arxiv_id": "",
+      "title": "Practical Hamiltonian Monte Carlo on Riemannian Manifolds via Relativity Theory",
+      "published": "2024-07-08",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Kai Xu",
+        "Hong Ge"
+      ],
+      "venue": "International Conference on Machine Learning",
+      "cited_by_count": 0,
+      "url": "https://openalex.org/W7238621466",
+      "abstract": "Hamiltonian Monte Carlo (HMC) samples from an unnormalized density by numerically integrating Hamiltonian dynamics. Girolami & Calderhead (2011) extend HMC to Riemannian manifolds, but the resulting method faces integration instability issues for practical usage. While previous works have tackled this challenge by using more robust metric tensors than Fisher’s information metric, our work focuses on designing numerically stable Hamiltonian dynamics. To do so, we start with the idea from Lu et al. (2017), which designs momentum distributions to upper-bound the particle speed. Then, we generalize this Lu et al. (2017) method to Riemannian manifolds. In our generalization, the upper bounds of velocity norm become position-dependent, which intrinsically limits step sizes used in high curvature regions and, therefore, significantly reduces numerical errors. We also derive a more tractable algorithm to sample from relativistic momentum distributions without relying on the mean-field assumption.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Adaptive Riemannian Manifold Hamiltonian Monte Carlo Hierarchical Metric"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.70675/6672e6faz3b34z4d37za67fzfaa7f05cf228",
+      "arxiv_id": "",
+      "title": "From Motor Style Quantification in Time Series To Markov Chain Monte Carlo Within Stochastic Approximation",
+      "published": "2025-09-08",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Samuel Gruffaz"
+      ],
+      "venue": "theses.fr (ABES)",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.70675/6672e6faz3b34z4d37za67fzfaa7f05cf228",
+      "abstract": "De la quantification du style de moteur dans les séries temporelles aux méthodes Monte Carlo par chaîne de Markov dans le cadre de l'approximation stochastique Cette thèse aborde le problème de l'identification et de la quantification du style individuel dans les séries temporelles physiologiques, avec des applications en neurophysiologie et en médecine personnalisée. Dans la première partie, nous modélisons la variabilité inter- et intra-individuelle comme des transformations de modèles communs. Deux méthodes non supervisées et interprétables sont développées. Pour les signaux régulièrement échantillonnés, nous utilisons une variante de l'apprentissage par dictionnaire convolutif (PerCDL), qui capture la variabilité temporelle par le biais de la déformation temporelle pour l'analyse de la marche. Pour les signaux échantillonnés de manière irrégulière, nous adaptons le cadre LDDMM (Large Deformation Diffeomorphic Metric Mapping) de l'analyse des formes aux séries temporelles, en nous appuyant sur une nouvelle représentation RKHS basée sur un noyau. Les deux méthodes produisent des caractéristiques significatives pour la classification et la visualisation dans des ensembles de données cliniques et expérimentales. Le problème de l'identification du style fait écho à la modélisation à effets mixtes, qui incorpore à la fois des variables latentes individuelles et des paramètres de population. C'est pourquoi la deuxième partie se concentre sur l'estimation des paramètres dans les modèles bayésiens à effets mixtes à l'aide de l'algorithme MCMC-SAEM. Nous abordons les défis numériques des méthodes de Monte Carlo par chaîne de Markov (MCMC) dans le cadre de l'approximation stochastique. Tout d'abord, nous fournissons la première preuve de convergence de l'échantillonneur NUTS, en établissant l'ergodicité géométrique. Nous introduisons également l'échantillonnage par tranches géodésiques, le premier échantillonneur par tranches pratique sur les manifolds riemanniens, et nous démontrons son utilité dans les modèles avec des variables latentes à valeur manifold. Enfin, nous explorons l'impact de l'utilisation d'échantillonneurs MCMC asymptotiquement biaisés dans l'approximation stochastique. Nous montrons que l'algorithme de Langevin (ULA), malgré son biais, fonctionne bien en pratique et est plus facile à régler que son homologue ajusté par Metropolis. Dans l'ensemble, cette thèse se concentre sur la modélisation de séries temporelles et l'analyse de méthodes d'optimisation stochastique, fournissant à la fois des aperçus théoriques et des outils pratiques pour l'analyse de la variabilité individuelle dans les données physiologiques.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.1098/rsif.2024.0880",
+      "arxiv_id": "",
+      "title": "Dynamic causal modelling in probabilistic programming languages",
+      "published": "2025-06-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Nina Baldy",
+        "Marmaduke Woodman",
+        "Viktor K. Jirsa",
+        "Meysam Hashemi"
+      ],
+      "venue": "Journal of The Royal Society Interface",
+      "cited_by_count": 10,
+      "url": "https://doi.org/10.1098/rsif.2024.0880",
+      "abstract": "Understanding the intricate dynamics of brain activities necessitates models that incorporate causality and nonlinearity. Dynamic causal modelling (DCM) presents a statistical framework that embraces causal relationships among brain regions and their responses to experimental manipulations, such as stimulation. In this study, we perform Bayesian inference on a neurobiologically plausible generative model that simulates event-related potentials observed in magneto/encephalography data. This translates into probabilistic inference of latent and observed states of a system driven by input stimuli, described by a set of nonlinear ordinary differential equations (ODEs) and potentially correlated parameters. We provide a guideline for reliable inference in the presence of multimodality, which arises from parameter degeneracy, ultimately enhancing the predictive accuracy of neural dynamics. Solutions include optimizing the hyperparameters, leveraging initialization with prior information and employing weighted stacking based on predictive accuracy. Moreover, we implement the inference and conduct comprehensive model comparison in several probabilistic programming languages to streamline the process and benchmark their efficiency. Our investigation shows that model inversion in DCM extends beyond variational approximation frameworks, demonstrating the effectiveness of gradient-based Markov chain Monte Carlo methods. We illustrate the accuracy and efficiency of posterior estimation using a self-tuning variant of Hamiltonian Monte Carlo and the automatic Laplace approximation, effectively addressing parameter degeneracy challenges. This technical endeavour holds the potential to advance the inversion of state-space ODE models, and contribute to neuroscience research and applications in neuroimaging through automatic DCM.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Coordinate Friendly Riemannian Hamiltonian Monte Carlo Linear Time"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.70675/548c6462z1271z49e8z8d61ze61f8b70db5d",
+      "arxiv_id": "",
+      "title": "Scalable Bayesian inference with automatically differentiable simulators for the cosmological analysis of the DESI survey",
+      "published": "2026-09-25",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Hugo Simon"
+      ],
+      "venue": "theses.fr (ABES)",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.70675/548c6462z1271z49e8z8d61ze61f8b70db5d",
+      "abstract": "Inférence Bayésienne en grande dimension avec des simulations automatiquement différentiables pour l’analyse cosmologique du relevé DESI Les grands relevés spectroscopiques comme DESI cartographient la distribution tridimensionnelle des galaxies sur des volumes cosmiques sans précédent, qui encodent à la fois les conditions initiales de l’Univers et la physique de son évolution. L’analyse standard compresse ce champ de galaxies en statistiques résumées, tel le spectre de puissance, dont la vraisemblance est traitable mais qui laissent de côté une partie du signal porté par la toile cosmique, non gaussienne et non linéaire. Cette thèse développe une approche alternative, l’inférence au niveau du champ, qui confronte directement le champ observé à un modèle direct différentiable pour reconstruire conjointement les conditions initiales et les paramètres cosmologiques, sans perte d’information à résolution donnée. Le prix en est une loi a posteriori s’étendant sur des millions de paramètres corrélés, que seul un échantillonnage guidé par les gradients permet d’explorer. Nous construisons un simulateur entièrement différentiable enchaînant chaque étape, du champ de courbure primordial aux comptages de galaxies observés, validé contre des simulations N-corps, puis nous comparons les échantillonneurs et reparamétrisations qui rendent les chaînes de Markov guidées par gradient efficaces, robustes, et passant à l’échelle. Nous l’appliquons enfin à l’inférence des non-gaussianités primordiales, faible empreinte de la physique de l’inflation que les statistiques résumées captent mal, amenant l’inférence au niveau du champ au seuil de l’analyse des données de DESI",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Universal Warmup Path Automatic Preconditioner Selection HMC"
+      ]
+    },
+    {
+      "canonical_id": "https://openalex.org/W7110573214",
+      "arxiv_id": "",
+      "title": "BAYESIAN MODEL SELECTION AND PRIOR IMPACT ASSESSMENT WITH A FOCUS ON DYNAMICAL SYSTEMS",
+      "published": "2024-09-26",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "MINGO NDIWAGO, Damian"
+      ],
+      "venue": "Open Repository and Bibliography (University of Luxembourg)",
+      "cited_by_count": 0,
+      "url": "https://openalex.org/W7110573214",
+      "abstract": "There are many models for prediction. These models differ in the number of parameters and therefore scientists are faced with the problem of model selection. Model selection techniques seek a simple model with similar accuracy to complex models for in-sample data. While the Bayesian approach to parameter estimation is frequently used, fully Bayesian model selection is seldom used because of the high computational cost of computing the marginal likelihood, a key component of Bayesian model selection. This thesis introduces a gradient-based algorithm, Replica exchange Hamiltonian Monte Carlo (REHMC), which accurately computes the marginal likelihood when used with thermodynamic integration (TI). It also examines the often-overlooked impact of prior choices in Bayesian analysis on model outcomes, especially in Ordinary differential equation (ODE) models. The thesis extends prior impact assessment to models with more than two parameters using algorithms from computational optimal transport. It introduces a new interpretable prior impact measure based on the Wasserstein Impact Measure (WIM). Power posteriors are used to provide insights into the transitions from prior to posterior distributions. The source codes are made publicly available to encourage their adoption.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Universal Warmup Path Automatic Preconditioner Selection HMC"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5281/zenodo.25096202",
+      "arxiv_id": "",
+      "title": "Riemannian Quotient-Bundle Regularization for High-Dimensional Sloppy Ordinary Differential Equations Under Small-Sample Regimes",
+      "published": "2026-12-11",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Peiwen Tan"
+      ],
+      "venue": "Zenodo (CERN European Organization for Nuclear Research)",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.5281/zenodo.25096202",
+      "abstract": "Bayesian parameter estimation in nonlinear ordinary differential equation (ODE) systems frequently encounters severe ill-conditioning—termed 'sloppiness'—wherein eigenvalues of the empirical Fisher information matrix span many orders of magnitude. When the number of kinetic or mechanistic parameters p exceeds the number of longitudinal observations n (n < p), standard Euclidean Gaussian or Lewandowski–Kurowicka–Joe (LKJ) correlation priors suffer from rank deficiency, exponential volume concentration near singular covariance boundaries, and symplectic integrator divergence in Hamiltonian Monte Carlo (HMC). To resolve this pathology, we introduce Riemannian Quotient-Bundle Regularization for ODEs (RQBR-ODES). By formulating the parameter covariance structure on an associated fiber bundle Bₚ(M_cons) = Eₚ ×_G St(p, r) over the compact Stiefel manifold St(p, r) quotiented by the orthogonal gauge group G = O(r), RQBR-ODES decomposes stiff mechanistic directions from unidentifiable sloppy null-spaces via an exact sub-Riemannian metric. We establish four foundational theoretical guarantees: (1) a deterministic spectral floor bounding the posterior Hessian condition number uniformly below κ(H) ≤ 1.3 × 10⁴ across n < p regimes, compared to κ(H) ≥ 10⁹ under standard LKJ priors; (2) minimax-optimal posterior contraction in Wasserstein-2 distance without requiring n ≥ p; (3) an O(p²r) symplectic geodesic leapfrog integrator that eliminates O(p³) Cholesky bottlenecks; and (4) uniform finiteness of Pareto-smoothed importance sampling leave-one-out cross-validation (PSIS-LOOCV) weights with tail index k̂ < 0.50. We validate RQBR-ODES across four stiff, sloppy dynamical systems—including a p = 40 sum-of-exponentials inverse problem, the p = 28 EGFR/MAPK signaling cascade, a p = 64 multi-compartment PK/PD tumor-growth model, and a p = 150 metabolic pathway network—demonstrating up to an 82× wall-clock speedup over dense Riemannian manifold HMC, zero divergent transitions, and nominal 94.6%–95.1% credible interval coverage with k̂_max < 0.50.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Universal Warmup Path Automatic Preconditioner Selection HMC"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5282/edoc.37779",
+      "arxiv_id": "",
+      "title": "Advances in Markov chain Monte Carlo for Bayesian deep learning for uncertainty quantification at scale",
+      "published": "2026-09-30",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Emanuel Sommer"
+      ],
+      "venue": "Elektronische Hochschulschriften der LMU München (Ludwig-Maximilians-Universität München)",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.5282/edoc.37779",
+      "abstract": "Bayesian neural networks (BNNs) provide a principled framework for epistemic uncertainty quantification in deep learning. Therein posterior inference is commonly approached through optimization-based approximations such as variational inference and the Laplace approximation, which scale well but rely on distributional assumptions that constrain the approximation. Sampling-based inference, in particular Markov chain Monte Carlo (MCMC), avoids such assumptions and is asymptotically consistent but has been considered difficult to apply at the scale of modern deep learning. This thesis is concerned with understanding and enabling the sampling of generic deep neural networks at scale. The investigation begins with [C1], which combines theoretical considerations and an extensive empirical study to identify the disconnected geometry of high-probability regions, rather than the local efficiency of individual samplers, as the dominant obstacle on BNN posteriors. Warmstarting multiple chains from independently optimized solutions is shown to restore feasibility, giving rise to the framework of Bayesian deep ensembles (BDEs) that bridges deep ensembles and multi-chain MCMC. [C2] develops an efficient full-batch instantiation through Microcanonical Langevin Ensembles (MILE), combining BDE-style warmstarts with a microcanonical Langevin Monte Carlo sampler adapted to BNNs. MILE achieves substantial speedups over established alternatives while maintaining or improving predictive performance and uncertainty quantification, with [C6] providing a highly accessible and efficient implementation. The resulting sampling capability is used in [C3] to study how overparameterization and weight-space priors jointly shape the sampling-induced posterior approximation. Further, transferring results from optimization to the Bayesian regime, layer balancedness, weight distribution on equal-probability manifolds, and prior conformity are identified as central structural phenomena, indicating that simple isotropic Gaussian priors provide a meaningful encoding of weight distributions in the overparameterized regime. Building on this foundation, [C4] presents the first systematic study of microcanonical dynamics under stochastic gradients, removing the full-batch requirement that had restricted MILE to moderately sized data. A novel theoretical analysis identifies a fundamental bias arising from anisotropic mini-batch gradient noise, motivating a principled preconditioning scheme. Additionally, a complementary adaptive tuner exploits energy-variance to automate step-size selection. Together, this work introduces a new class of stochastic microcanonical Langevin ensemble samplers without explicit noise-injection for large-scale Bayesian inference that scales BDE-based inference to architectures with millions of parameters like Vision Transformers, with improved robustness to hyperparameter choices. Finally, the thesis examines the broader trajectory of the field [C5], gathering evidence that sampling-based inference is on the verge of superseding optimization-based alternatives for BNNs and identifying remaining challenges around exploration, posterior sample distillation, and tooling. Further contributions refine specific stages of the BDE pipeline: [C7] introduces an anytime-valid stopping rule based on E-values that terminates BDE sampling once it improved sufficiently on an optimized baseline, [C8] shows that curvature estimates from adaptive optimizers can serve as preconditioners for the subsequent sampling phase at negligible cost, and [C9] develops warmstarting strategies for MCMC in BNNs based on performance predictors and adaptive termination criteria. Together, these contributions advance the practical feasibility, effectiveness, and understanding of sampling-based Bayesian deep learning.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Universal Warmup Path Automatic Preconditioner Selection HMC"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5281/zenodo.19716887",
+      "arxiv_id": "",
+      "title": "Post-Monte Carlo B: Structural Adaptation of Non-Stationary Proposal Distributions– From Geometric Awareness to Mode-Driven MCMC Evolutionary Dynamics",
+      "published": "2026-04-24",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Changzheng Zhou",
+        "ZIQING zhou"
+      ],
+      "venue": "Zenodo (CERN European Organization for Nuclear Research)",
+      "cited_by_count": 6,
+      "url": "https://doi.org/10.5281/zenodo.19716887",
+      "abstract": "The sampling efficiency of Markov chain Monte Carlo (MCMC) methods depends critically on the choice and tuning of the proposal distribution. The traditional MCMC framework implicitly presupposes that the proposal distribution is astatic, fixed function independent of the sampling history and the local structure ofthe target distribution. This presupposition often leads to extremely slow mixing oreven complete stagnation when the target distribution exhibits strong correlations,multimodality, or highly heterogeneous local geometric properties. Restricting thediscussion to a fixed-dimensional continuous parameter space, this paper provides amethodological analysis of the theoretical origins and operational limits of the fixedproposal distribution presupposition, and examines two approaches that transcendit: a geometry-adaptation approach represented by Riemannian manifold Hamiltonian Monte Carlo, and a structure-evolution approach represented by paralleltempering, normalizing flow proposals, and gradient-driven adaptive MCMC. Thecore thesis of this paper is that an effective proposal mechanism should possessstructural adaptivity on two levels: at the local level, the proposal distributionshould be able to sense the curvature and correlation structure of the target distribution, achieving geometrically driven scale and direction adaptation; at theglobal level, it should be able to dynamically adjust its exploration strategy basedon modal information discovered in the sampling history, realizing mode-awarejumping and tempering. Geometry adaptation and structure evolution are notmutually exclusive alternatives but complementary dimensions of adaptation operating on spatial and temporal scales respectively. The paper further discusses thechallenges that such non-stationary proposal mechanisms pose to MCMC convergence theory, as well as the central role of the diminishing adaptation condition inensuring asymptotic correctness.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "Universal Warmup Path Automatic Preconditioner Selection HMC"
+      ]
+    }
+  ]
+}
