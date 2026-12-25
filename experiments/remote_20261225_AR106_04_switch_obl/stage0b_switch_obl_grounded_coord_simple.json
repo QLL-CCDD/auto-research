@@ -1,0 +1,95 @@
+{
+  "experiment": "AR106-04_stage0b_switch_obl_grounded_coord_simple",
+  "layout": "grounded_coord_simple",
+  "device": "cuda:0",
+  "strict_fp32": {
+    "matmul": "highest",
+    "x64": false
+  },
+  "probe_seeds": [
+    101
+  ],
+  "total_timesteps": 30000000,
+  "backtrack_w": 0,
+  "t0_check": {
+    "layout": "grounded_coord_simple",
+    "agent_0_t0_recipe_obs_diff": 3.0,
+    "agent_1_t0_recipe_obs_diff": 0.0,
+    "asymmetric_info_verified": true,
+    "obs_shape": [
+      5,
+      5,
+      40
+    ],
+    "action_dim": 6,
+    "max_steps": 400
+  },
+  "arms": {
+    "Ours_SwitchOBL_Sim_KL": {
+      "wall_seconds_total": 645.85,
+      "train_infos": {
+        "101": {
+          "wall_seconds": 628.05,
+          "mean_kl_last20": 0.015942266210913658,
+          "final_beta": 0.16875001788139343,
+          "final_streamB_raw_est": 4.750569820404053,
+          "num_updates": 800
+        }
+      },
+      "eval_stochastic": {
+        "sp_mean": 10.170000076293945,
+        "ixp_mean": null,
+        "sp_ixp_gap": null,
+        "sp_button_l_before_delivery": 1.0,
+        "ixp_button_l_before_delivery": null,
+        "sp_button_l_per_ep": 0.6340000033378601,
+        "ixp_button_l_per_ep": null,
+        "sp_ep_button_l_rate": 0.522,
+        "ixp_ep_button_l_rate": null,
+        "sp_cheap_talk_mi_bits": 0.5478554748249486,
+        "ixp_cheap_talk_mi_bits": null,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 10.170000076293945,
+            "std_return": 12.083919525146484,
+            "deliveries_per_ep": 0.6660000085830688,
+            "correct_deliveries_per_ep": 0.6660000085830688,
+            "button_l_activations_per_ep": 0.6340000033378601,
+            "ep_button_l_rate": 0.522,
+            "button_l_before_delivery_rate": 1.0,
+            "cheap_talk_mi_bits": 0.5478554748249486,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {}
+      },
+      "eval_greedy": {
+        "sp_mean": 8.029999732971191,
+        "ixp_mean": null,
+        "sp_ixp_gap": null,
+        "sp_button_l_before_delivery": 1.0,
+        "ixp_button_l_before_delivery": null,
+        "sp_button_l_per_ep": 0.5220000147819519,
+        "ixp_button_l_per_ep": null,
+        "sp_ep_button_l_rate": 0.522,
+        "ixp_ep_button_l_rate": null,
+        "sp_cheap_talk_mi_bits": 0.3539333387648072,
+        "ixp_cheap_talk_mi_bits": null,
+        "sp_pairs": {
+          "101_x_101": {
+            "mean_return": 8.029999732971191,
+            "std_return": 7.935307025909424,
+            "deliveries_per_ep": 0.5320000052452087,
+            "correct_deliveries_per_ep": 0.5320000052452087,
+            "button_l_activations_per_ep": 0.5220000147819519,
+            "ep_button_l_rate": 0.522,
+            "button_l_before_delivery_rate": 1.0,
+            "cheap_talk_mi_bits": 0.3539333387648072,
+            "num_episodes": 500
+          }
+        },
+        "ixp_pairs": {}
+      }
+    }
+  }
+}

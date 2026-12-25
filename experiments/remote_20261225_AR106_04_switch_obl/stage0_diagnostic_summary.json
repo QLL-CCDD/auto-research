@@ -1,0 +1,123 @@
+{
+  "idea_id": "AR106-04",
+  "title": "Switch-OBL: Belief-Free Off-Belief Policy Gradients for Zero-Shot Coordination",
+  "branch": "remote-exp/AR106-04",
+  "date": "2026-12-25",
+  "gpu_node": "autodl-4090-48g-2 (RTX 4090 48GB, a2r per-GPU queue)",
+  "strict_fp32": {
+    "jax_default_matmul_precision": "highest",
+    "jax_enable_x64": false
+  },
+  "estimated_total_gpuh": 3.25,
+  "stage_budget_gpuh": 3.80,
+  "proposal": "STOP_STAGE0B_HARD_STOP",
+  "stage0a_part0_cat_dog_and_2step": {
+    "raw_json": "experiments/remote_20261225_AR106_04_switch_obl/stage0a_part0_microscope.json",
+    "script": "experiments/remote_20261225_AR106_04_switch_obl/run_stage0a_part0_microscope.py",
+    "proposition1_max_abs_posterior_diff": 5.96e-08,
+    "theorem1_2step_exact_cosine_min": 1.0,
+    "theorem1_2step_mc_cosine_min": 0.999325,
+    "theorem1_cat_dog_neg8_l1_mc_cosine_min": 0.999942,
+    "theorem1_cat_dog_neg8_l2_mc_cosine_min": 0.999953,
+    "theorem2_rawclip_leakage_at_rho_1_30": 2.9252,
+    "theorem2_switch_obl_kl_leakage": 0.0,
+    "theorem2_switch_obl_qdistill_leakage": 1.23e-07,
+    "cat_dog_neg8_probe_seeds_101_102_103": {
+      "B0_SP": {"sp": 9.99, "ixp": -3.33, "reveal_pct": 0.0},
+      "Veto1a_HE_IPPO_best_greedy_ent9.0": {"sp": 1.0, "ixp": 1.0, "bail_pct": 100.0},
+      "Veto1d_RandomMix50": {"sp": 8.45, "ixp": -2.98, "reveal_pct": 0.0},
+      "Veto1e_NaivePrefixSwitch": {"sp": 7.15, "ixp": -2.51, "reveal_pct": 16.6},
+      "Ours_SwitchOBL_KL_stoch": {"sp": 1.99, "ixp": 1.99, "reveal_pct": 99.8},
+      "Ours_SwitchOBL_KL_greedy": {"sp": 2.0, "ixp": 2.0, "reveal_pct": 100.0},
+      "Ours_SwitchOBL_QDistill_uncentered_return": {"sp": 1.0, "ixp": 1.0, "bail_pct": 100.0}
+    },
+    "verdict": "PASS_PRIMARY_KL_EXACT_THEORY_AND_CAT_DOG_NEG8"
+  },
+  "stage0a_part1_overcooked_v2_grounded_coord_simple": {
+    "raw_json": "experiments/remote_20261225_AR106_04_switch_obl/stage0a_part1_grounded_coord_simple.json",
+    "timing_p02_json": "experiments/remote_20261225_AR106_04_switch_obl/stage0a_timing_and_p02_coverage.json",
+    "script": "experiments/remote_20261225_AR106_04_switch_obl/run_stage0a_part1_overcooked_probe.py",
+    "t0_zero_leakage_a1_diff": 0.0,
+    "p02_stream_a_coverage": {
+      "grounded_coord_simple_StreamA_U_pi_btn_ep_pct": 87.1,
+      "grounded_coord_simple_StreamA_U_pi_pot_ep_pct": 100.0,
+      "grounded_coord_ring_StreamA_U_pi_btn_ep_pct": 44.5,
+      "grounded_coord_ring_StreamA_U_pi_decoy_step_pct": 24.1,
+      "decoy_deadlock_triggered": false
+    },
+    "probe_seeds_101_102_103_unpermuted_500eps_per_pair": {
+      "B0_SP_IPPO": {"sp": 91.56, "ixp": -96.09, "gap": 187.66, "btn_l_before_deliv_pct": 0.4, "cheap_talk_mi_bits": 0.507},
+      "Veto1a_HE_IPPO_ent0.05_stoch": {"sp": 5.60, "ixp": -0.05, "btn_l_before_deliv_pct": 0.0, "cheap_talk_mi_bits": 0.322},
+      "Veto1a_HE_IPPO_ent0.05_greedy": {"sp": 0.01, "ixp": 0.00, "btn_l_before_deliv_pct": 0.0, "cheap_talk_mi_bits": 0.461},
+      "Veto1a_HE_IPPO_ent0.15_stoch": {"sp": 0.00, "ixp": 0.00, "btn_l_before_deliv_pct": 0.0, "cheap_talk_mi_bits": 0.114},
+      "Veto1c_OP": {"sp": 0.00, "ixp": 0.00, "btn_l_before_deliv_pct": 0.0, "cheap_talk_mi_bits": 0.374},
+      "Veto1i_TremblingHand_p0.15": {"sp": 19.69, "ixp": 6.05, "gap": 13.64, "btn_l_before_deliv_pct": 0.0, "cheap_talk_mi_bits": 0.655},
+      "Veto1j_SimpleOBL": {"sp": 0.00, "ixp": 0.00, "btn_l_before_deliv_pct": 0.0, "cheap_talk_mi_bits": 0.002}
+    },
+    "strongest_non_obl_ixp": 6.05,
+    "headroom_gate_passed": true
+  },
+  "stage0b_diagnostic_ladder_grounded_coord_simple_seed101": {
+    "raw_json": "experiments/remote_20261225_AR106_04_switch_obl/stage0b_switch_obl_grounded_coord_simple.json",
+    "scripts": [
+      "experiments/remote_20261225_AR106_04_switch_obl/run_stage0b_switch_obl.py",
+      "experiments/remote_20261225_AR106_04_switch_obl/test_oracle_obl_feasibility.py",
+      "experiments/remote_20261225_AR106_04_switch_obl/test_break_coldstart_obl.py"
+    ],
+    "oracle_upper_bound_diagnostics": {
+      "OracleEV_OBL_SP_visitation_30M": {
+        "wall_seconds": 422.4,
+        "eval_sp": 0.00,
+        "btn_l_before_deliv_pct": 0.0,
+        "finding": "Even exact zero-variance analytical 1-bit Oracle-Recipe OBL with full 128-step GAE(0.95) collapses to 0.00 SP under SP visitation because agent_0 extinguishes button-L (6.14% -> 0.37% by upd 50) before agent_1 masters the 45-step cook+deliver skill."
+      },
+      "OracleEV_OBL_plus_Symmetric_StreamA_30M": {
+        "wall_seconds": 427.5,
+        "peak_sp_raw_train": 33.0,
+        "peak_sp_btn_step_pct": 6.15,
+        "peak_sp_cor_deliv_per_ep": 2.34,
+        "peak_sa_cook_cor_per_ep": 0.98,
+        "finding": "Adding symmetric Stream A uniform-partner exposure + ent_sched(0.025->0.005) breaks the L1-OBL cold-start barrier: cook reaches 0.78 cor/ep on Stream A by upd 200, triggering 200x button-L phase transition (0.03% -> 6.15%) and +33.0 raw SP return."
+      }
+    },
+    "belief_free_switch_obl_variants": {
+      "v1_1step_TD_lambda0_915upd": {
+        "wall_seconds": 753.9,
+        "eval_sp_stoch": 0.00,
+        "finding": "V_phi fit tightly (vloss 1.08 -> 0.04) but 1-step TD advantage std (0.05-0.15) fell below critic RMSE (~0.28), failing 45-step credit assignment."
+      },
+      "v2_BoundaryGAE_M4_K48_457upd": {
+        "wall_seconds": 229.7,
+        "eval_sp_stoch": -0.10,
+        "finding": "4/64 masked boundary steps gave 128x fewer actor samples than IPPO; entropy remained stuck at H=1.69 with 0 deliveries."
+      },
+      "v3_DenseHybrid_T64_M8_K48_600upd": {
+        "wall_seconds": 359.2,
+        "eval_sp_stoch": 0.00,
+        "sp_mi_bits": 0.023,
+        "finding": "Cook farmed +75 raw shaping/ep by stacking cooked dishes on wall counters without delivering; 64-step BPTT truncated L->delivery memory."
+      },
+      "v4_DenseHybrid_T128_Vdec_500upd_cosineLR": {
+        "wall_seconds": 428.9,
+        "eval_sp_stoch": 1.26,
+        "sp_btn_l_before_deliv_pct": 83.6,
+        "sp_mi_bits": 0.099,
+        "peak_streamB_raw": 8.6,
+        "peak_sa_cor_per_ep": 1.42,
+        "finding": "Adding T=128 BPTT + purely decentralized auxiliary OBL value head V_dec(h_t^i) broke the cook bottleneck (SA_cor=1.42/ep, 83.6% btn_L/deliv, 80.5% MI drop), but cosine LR hit 0 right as button-L began taking off."
+      },
+      "v5_DenseHybrid_T128_Vdec_800upd_constLR": {
+        "wall_seconds": 628.1,
+        "eval_sp_stoch": 10.17,
+        "eval_sp_greedy": 8.03,
+        "sp_btn_l_before_deliv_pct": 100.0,
+        "peak_streamB_raw": 18.0,
+        "peak_streamB_btn_step_pct": 3.2,
+        "peak_streamB_cor_per_ep": 1.27,
+        "finding": "Qualitatively discovers 100.0% grounded button-L equilibrium (0 belief model, 0 oracle, peak B_raw=+18.0, final SP=+10.17 / greedy +8.03), but oscillates at +6..+18 SP after ~100M combined env steps and fails the pre-registered Stage-0b hard-stop bar (>= +25.0 IXP over Veto1i_TremblingHand +6.05, i.e., >= +31.05 IXP)."
+      }
+    },
+    "hard_stop_triggered": true,
+    "hard_stop_reason": "Belief-free Switch-OBL achieves +10.17 SP (greedy +8.03) on OvercookedV2 grounded_coord_simple after 800 updates (~100M combined env steps), far short of the >= +31.05 IXP (+25.0 over strongest baseline +6.05) and +70 target needed for an ICML 2027 breakthrough claim."
+  }
+}
