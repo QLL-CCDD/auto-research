@@ -269,6 +269,7 @@ def load_real_nonmetric_repair(
     n_hubs: int = 8,
     seed: int = 42,
     device: str = "cuda",
+    normalize_mode: str = "median",  # "median" (default) | "natural" (raw [0,4] scale, no median blowup)
 ) -> Tuple[ProblemData, Dict[str, object]]:
     """
     Build real non-Euclidean Metric Repair instance (M_n, l2 or l1, dense or incomplete):
@@ -299,11 +300,19 @@ def load_real_nonmetric_repair(
     else:
         raise ValueError(dissim)
 
-    # Normalize median distance to 1.0 for clean numerical scale
+    # Distance normalization: "median" (legacy) or "natural" (raw [0,4] scale, no tail blowup)
     d0 = sym_mat_to_vec(D).to(torch.float64)
     stride_m = max(1, d0.numel() // 200_000)
     med = float(torch.median(d0[::stride_m]).item())
-    d0 = d0 / max(med, 1e-6)
+    mean_raw = float(d0.mean().item())
+    if normalize_mode == "median":
+        d0 = d0 / max(med, 1e-6)
+        hub_val = 0.02
+    elif normalize_mode == "natural":
+        # Keep natural [0, 4] scale of (1 - cos)^2; rescale only if max > 4.0
+        hub_val = 0.02 * max(mean_raw, 1e-3)
+    else:
+        raise ValueError(f"Unknown normalize_mode: {normalize_mode}")
     del D, X_t
 
     # Realistic heterogeneous edge weights w_e = sqrt(node_w_i * node_w_j) clamped to [0.3, 3.0]
@@ -315,7 +324,7 @@ def load_real_nonmetric_repair(
     rng = np.random.default_rng(seed + 19)
     if n_hubs > 0:
         hub_e = torch.tensor(rng.choice(d0.numel(), size=n_hubs, replace=False), device=device, dtype=torch.long)
-        d0[hub_e] = 0.02
+        d0[hub_e] = hub_val
         w[hub_e] = 3.0
 
     if missing_rate > 0.0:
@@ -326,10 +335,14 @@ def load_real_nonmetric_repair(
             miss[hub_e] = False
         w[miss] = 0.0
 
-    U = float(max(20.0, 2.0 * float(d0.max().item())))
+    d0_max = float(d0.max().item())
+    U = float(max(4.0 if normalize_mode == "natural" else 20.0, 2.0 * d0_max))
     prob = ProblemData(n=n, problem_type=problem_type, d0=d0, w=w, U=U)
     meta = {
         "dataset": f"{dataset}_{dissim}_{problem_type}",
+        "normalize_mode": normalize_mode,
+        "d0_max": d0_max,
+        "d0_mean": float(d0.mean().item()),
         "n": n,
         "E": prob.E,
         "missing_rate": missing_rate,

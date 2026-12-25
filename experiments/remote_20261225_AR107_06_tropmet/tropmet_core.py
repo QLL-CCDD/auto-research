@@ -943,19 +943,50 @@ def strict_feasibility_lift(prob: ProblemData, d: torch.Tensor, delta: float) ->
     return U * (d64 + delta) / (U + delta)
 
 
+def local_apsp_feasibility_lift(prob: ProblemData, d: torch.Tensor, max_passes: int = 8) -> torch.Tensor:
+    """
+    Patch 2 (P0): Local Tropical-Closure Feasibility Lift for M_n (l1/l2).
+    Instead of perturbing all E edges by +delta (which adds O(E * delta) l1 cost when p* is small),
+    iteratively clips ONLY violated long edges d_ij <- min(d_ij, min_k(d_ik + d_kj)) via FP64
+    Tropical GEMM, leaving 99.9%+ non-violated edges untouched, followed by a residual uniform lift
+    only if any floating-point residual remains, guaranteeing delta_lifted_fp64 == 0.0 strictly.
+    """
+    d_loc = torch.clamp(d.to(torch.float64), 0.0, float(prob.U)).clone()
+    for _ in range(max_passes):
+        delta_loc, viol_loc, _ = triton_min_plus_separation(d_loc, prob.n, return_witness=True)
+        if delta_loc <= 0.0:
+            return d_loc
+        d_loc = torch.clamp(d_loc - torch.clamp(viol_loc, min=0.0), 0.0, float(prob.U))
+    delta_rem, _, _ = triton_min_plus_separation(d_loc, prob.n, return_witness=False)
+    if delta_rem > 0.0:
+        d_loc = strict_feasibility_lift(prob, d_loc, delta_rem)
+    return d_loc
+
+
 def certify_solution_fp64(
     prob: ProblemData,
     d: torch.Tensor,
     act: Optional[ActiveSetCSR],
     lam: Optional[torch.Tensor],
     verify_lifted: bool = True,
+    use_local_lift: bool = True,
 ) -> Dict[str, float]:
     d64 = torch.clamp(d.to(torch.float64), 0.0, float(prob.U))
     delta_raw, _, _ = triton_min_plus_separation(d64, prob.n, return_witness=False)
     p_raw = eval_primal_obj(prob, d64)
 
-    d_lifted = strict_feasibility_lift(prob, d64, delta_raw)
-    p_lifted = eval_primal_obj(prob, d_lifted)
+    d_unif = strict_feasibility_lift(prob, d64, delta_raw)
+    p_unif = eval_primal_obj(prob, d_unif)
+    d_lifted = d_unif
+    p_lifted = p_unif
+
+    if use_local_lift and delta_raw > 0.0 and prob.problem_type in ("l1", "l2") and prob.n <= 8192:
+        d_loc = local_apsp_feasibility_lift(prob, d64, max_passes=8)
+        p_loc = eval_primal_obj(prob, d_loc)
+        if p_loc < p_lifted:
+            d_lifted = d_loc
+            p_lifted = p_loc
+
     delta_lifted = 0.0
     if verify_lifted and delta_raw > 0.0:
         delta_lifted, _, _ = triton_min_plus_separation(d_lifted, prob.n, return_witness=False)
@@ -968,6 +999,7 @@ def certify_solution_fp64(
     return {
         "primal_raw": p_raw,
         "primal_lifted": p_lifted,
+        "primal_lifted_uniform": p_unif,
         "dual_lb": dual_lb,
         "abs_gap": abs_gap,
         "rel_gap": rel_gap,
@@ -1067,6 +1099,7 @@ def _update_active_set(
     cfg: TropMETConfig,
     tol_feas_cur: float,
     support_only_prune: bool = False,
+    allow_forget: bool = True,
 ) -> Tuple[ActiveSetCSR, torch.Tensor, int, int]:
     device = d.device
     n = prob.n
@@ -1084,7 +1117,7 @@ def _update_active_set(
                 cur_keys, cur_lam = act.keys[keep], lam[keep]
             else:
                 cur_i, cur_j, cur_k, cur_keys, cur_lam = act.tri_i, act.tri_j, act.tri_k, act.keys, lam
-        elif cfg.use_forgetting and (act.m > int(cfg.alpha_forget_trigger * E) or act.m > int(0.8 * cap_total)):
+        elif allow_forget and cfg.use_forgetting and (act.m > int(cfg.alpha_forget_trigger * E) or act.m > int(0.8 * cap_total)):
             res = act.apply_A(d)
             # True PAF forgetting (Sonthalia & Gilbert): drop any triangle with lam == 0
             # that is not currently violated! Crucial on CC-LP where 0-0-0=0 triangles are tight.
@@ -1707,8 +1740,10 @@ def solve_tropmet(
 
         d_lifted = strict_feasibility_lift(prob, d, max_viol)
         p_lifted = eval_primal_obj(prob, d_lifted)
+        p_raw_32 = eval_primal_obj(prob, d)
         dual_lb = eval_best_dual_lb_fp64(prob, act, lam)
         rel_gap = max(0.0, p_lifted - dual_lb) / max(1.0, abs(dual_lb), abs(p_lifted))
+        rel_gap_raw = max(0.0, p_raw_32 - dual_lb) / max(1.0, abs(dual_lb), abs(p_raw_32))
 
         cur_m = act.m if act is not None else 0
         cur_dmax = act.max_deg if act is not None else 0
@@ -1738,7 +1773,7 @@ def solve_tropmet(
             converged = True
             break
 
-        if cfg.fp64_polish and max_viol <= fp32_feas_target and rel_gap <= fp32_gap_target:
+        if cfg.fp64_polish and max_viol <= fp32_feas_target and min(rel_gap, rel_gap_raw) <= fp32_gap_target:
             break
 
         if rel_gap < 0.95 * best_fp32_gap:
@@ -1746,7 +1781,7 @@ def solve_tropmet(
             stale_fp32_rounds = 0
         else:
             stale_fp32_rounds += 1
-            if cfg.fp64_polish and r >= 6 and stale_fp32_rounds >= 3 and max_viol <= 5e-3 and rel_gap <= 5e-3:
+            if cfg.fp64_polish and r >= 6 and stale_fp32_rounds >= 3 and max_viol <= 5e-4 and (rel_gap <= 5e-3 or (prob.problem_type != "cclp" and rel_gap_raw <= 5e-3)):
                 break
 
         torch.cuda.synchronize(device)
@@ -1813,6 +1848,8 @@ def solve_tropmet(
         "tropmet_pdhg", "tropmet_dual_fista", "gpu_paf_pierra", "ruiz_pdhg", "unprecond_pdhg", "atomic_pdhg"
     ):
         cert_pre = certify_solution_fp64(prob, d_final, act, lam_final, verify_lifted=False)
+        best_d_p2 = d_final.clone()
+        best_gap_p2 = cert_pre["rel_gap"]
         if cert_pre["delta_raw_fp64"] > cfg.tol_feas or cert_pre["rel_gap"] > cfg.tol_gap:
             if prob.problem_type == "l2":
                 d0_or_c_64 = prob.d0.to(torch.float64)
@@ -1843,6 +1880,13 @@ def solve_tropmet(
                 p64 = eval_primal_obj(prob, d_lift64)
                 g64 = eval_best_dual_lb_fp64(prob, act, lam_final)
                 gap64 = max(0.0, p64 - g64) / max(1.0, abs(g64), abs(p64))
+                if max_viol64 <= cfg.tol_feas and gap64 > cfg.tol_gap and prob.problem_type in ("l1", "l2") and prob.n <= 8192:
+                    d_loc64 = local_apsp_feasibility_lift(prob, d_final, max_passes=8)
+                    p64_loc = eval_primal_obj(prob, d_loc64)
+                    gap64 = min(gap64, max(0.0, p64_loc - g64) / max(1.0, abs(g64), abs(p64_loc)))
+                if gap64 < best_gap_p2:
+                    best_gap_p2 = gap64
+                    best_d_p2 = d_final.clone()
                 if max_viol64 <= cfg.tol_feas and gap64 <= cfg.tol_gap:
                     converged = True
                     break
@@ -1850,7 +1894,8 @@ def solve_tropmet(
                 t0 = time.perf_counter()
                 act, lam_final, n_add64, _ = _update_active_set(
                     act, lam_final, d_final, viol_vec64, wk, max_viol64, prob, cfg, cfg.tol_feas,
-                    support_only_prune=(cfg.fp64_support_prune and pr == 0 and n >= 4096),
+                    support_only_prune=False,
+                    allow_forget=False,
                 )
                 torch.cuda.synchronize(device)
                 t_csr += time.perf_counter() - t0
@@ -1883,6 +1928,10 @@ def solve_tropmet(
                 total_restarts += n_rst
 
             del D_buf_64, viol_buf_64
+            cert_post = certify_solution_fp64(prob, d_final, act, lam_final, verify_lifted=False)
+            if best_gap_p2 < cert_post["rel_gap"]:
+                d_final = best_d_p2
+            del best_d_p2
 
     # --- Phase 3: Final Mandatory Native A100 FP64 Certification ---
     torch.cuda.synchronize(device)

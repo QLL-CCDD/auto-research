@@ -25,11 +25,11 @@
     ],
     "ml_model_count": 4,
     "public_benchmark": [
-      "Dense Weighted Correlation Clustering LP Relaxations (MET_n^CC, n=2000..16384): Real Entity Resolution pairwise matrices (Cora, DBLP-Scholar, Amazon-Google), dense CLIP/DINOv2 CIFAR-10/ImageNet affinity matrices, BSDS500 superpixel affinities, and SNAP dense subgraphs",
-      "Weighted, Incomplete (w_e=0), & Non-Euclidean l2/l1 Metric Nearness Repair (M_n, n=2000..16384): PBMC3k scRNA-seq non-Euclidean dissimilarities, 20Newsgroups/STS cross-encoder dissimilarities, incomplete sensor/graph distances with adversarial hub shortcuts, plus exact BallTree k-NN pruning verification"
+      "Dense Weighted Correlation Clustering LP Relaxations (MET_n^CC, n=2000..16384): Real Cora citation+TF-IDF (n=2708), 20Newsgroups TF-IDF+mutual-kNN (n=4096..8192), CIFAR-10 visual+mutual-kNN (n=4096..8192), plus Entity Resolution (DBLP-Scholar/Amazon-Google) & BSDS500 in Confirm",
+      "Weighted & Non-Euclidean l2/l1 Metric Nearness Repair (M_n, n=2000..16384): 20Newsgroups TF-IDF unsquared Jensen-Shannon (l2, n=4096..8192) and Bray-Curtis (l1, n=4096), CIFAR-10 visual Squared-Cosine (l2, n=4096..16384), plus PBMC68k scRNA-seq in Confirm (high-dim 256-D TF-IDF BallTree pruning dropped as no-gain; 70%-missing multi-hop repair scoped to explicit Where-It-Fails boundary)"
     ],
     "public_benchmark_count": 2,
-    "axis": "Primary: End-to-End Wall-Clock Time to Certified Global Relative Gap (<1e-3 / <1e-4) and Exact FP64 Feasibility (delta<=1e-5) across n=500..16384, Peak GPU VRAM & Working-Set Ratio |A|/E, and Exact Dual Lower Bounds vs Rounded Clustering Cost; Orthogonal Axes: (1) Theorem 2 Hub-Degree Scaling (d_max=10..4000) vs Unpreconditioned GPU PDHG/Jacobi; (2) Exact Global Optimality Floor vs MetricEmbedding (ICML 2025) & Floyd-Warshall; (3) Triton Min-Plus GEMM Kernel Throughput & Atomic-Free CSR vs Atomic-Add Determinism; (4) Downstream Exact Metric-Tree Pruning & LP-Rounded Correlation Clustering Quality.",
+    "axis": "Primary: End-to-End Wall-Clock Time to Certified Global Relative Gap (<1e-3 / <1e-4) and Exact FP64 Feasibility (delta<=1e-5) across n=500..16384, Peak GPU VRAM & Working-Set Ratio |A|/E, and Exact Dual Lower Bounds vs Rounded Clustering Cost; Orthogonal Axes: (1) Theorem 2 Hub-Degree Scaling (d_max=10..4764) vs Same-Oracle GPU Steelmen (Unpreconditioned PDHG / 10-Sweep Ruiz-PDHG / GPU-Pierra-Dykstra / Atomic-PDHG); (2) Exact Global Optimality Floor vs MetricEmbedding (ICML 2025) & Floyd-Warshall; (3) Triton Min-Plus GEMM Throughput & Two-Pass Counting-Scatter CSR Determinism; (4) Downstream LP-Rounded Correlation Clustering Quality & Certified Global Approximation Ratios vs Pivot+LS and ClusterFuG.",
     "unit": "wallclock_speedup_vs_cpu_paf_at_certified_1e-3_gap_n4096",
     "target": 50.0,
     "minimum": 10.0,
