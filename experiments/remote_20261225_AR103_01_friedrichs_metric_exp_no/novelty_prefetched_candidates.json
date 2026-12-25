@@ -1,0 +1,1806 @@
+{
+  "generated_at": "2026-12-25 09:12:07",
+  "elapsed_sec": 26.28,
+  "queries_executed": 12,
+  "queries": [
+    "spectral generator neural operator long horizon PDE",
+    "Friedrichs symmetrizer neural operator PDE stability",
+    "port-Hamiltonian neural operator multi-field PDE rollout",
+    "skew-Hermitian dissipative exponential integrator neural operator",
+    "non-normal transient growth neural PDE rollout",
+    "energy metric Lyapunov stability neural operator",
+    "matrix exponential time differencing neural operator PDE",
+    "metriplectic neural operator fluid PDE conservation",
+    "state-space model skew-symmetric dissipative matrix exponential",
+    "coupled multi-field PDE rollout phase drift",
+    "\"The Well\" \"PDEBench\" \"APEBench\"",
+    "\"The Well\" \"PDEBench\" \"APEBench\" neural operator rollout"
+  ],
+  "q5_corpus_triplet_queries": [
+    "\"The Well\" \"PDEBench\" \"APEBench\"",
+    "\"The Well\" \"PDEBench\" \"APEBench\" neural operator rollout"
+  ],
+  "p_accept_venues_scanned": [
+    "ICML",
+    "ICLR"
+  ],
+  "raw_hits_before_dedup": 74,
+  "unique_candidates_count": 67,
+  "transient_warnings": [
+    "openalex:Friedrichs symmetrizer neural operator PDE stability -> GET failed for https://api.openalex.org/works?search=Friedrichs%20symmetrizer%20neural%20operator%20",
+    "openalex:port-Hamiltonian neural operator multi-field PDE rollout -> GET failed for https://api.openalex.org/works?search=port-Hamiltonian%20neural%20operator%20multi-fi",
+    "openalex:skew-Hermitian dissipative exponential integrator neural operator -> GET failed for https://api.openalex.org/works?search=skew-Hermitian%20dissipative%20exponential%20in",
+    "openalex:energy metric Lyapunov stability neural operator -> GET failed for https://api.openalex.org/works?search=energy%20metric%20Lyapunov%20stability%20neural",
+    "openalex:state-space model skew-symmetric dissipative matrix exponential -> GET failed for https://api.openalex.org/works?search=state-space%20model%20skew-symmetric%20dissipat",
+    "openalex:\"The Well\" \"PDEBench\" \"APEBench\" neural operator rollout -> GET failed for https://api.openalex.org/works?search=%22The%20Well%22%20%22PDEBench%22%20%22APEBench"
+  ],
+  "candidates": [
+    {
+      "canonical_id": "arXiv:2509.24868",
+      "arxiv_id": "2509.24868",
+      "title": "DRIFT-Net: A Spectral--Coupled Neural Operator for PDEs Learning",
+      "published": "2026-04-20",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "physics.comp-ph"
+      ],
+      "authors": [
+        "Jiayi Li",
+        "Flora Dilys Salim"
+      ],
+      "venue": "International Conference on Learning Representations",
+      "cited_by_count": 4,
+      "url": "https://arxiv.org/abs/2509.24868",
+      "abstract": "Learning PDE dynamics with neural solvers can significantly improve wall-clock efficiency and accuracy compared with classical numerical solvers. In recent years, foundation models for PDEs have largely adopted multi-scale windowed self-attention, with the scOT backbone in Poseidon serving as a representative example. However, because of their locality, truly globally consistent spectral coupling can only be propagated gradually through deep stacking and window shifting. This weakens global coupling and leads to error accumulation and drift during closed-loop rollouts. To address this, we propose DRIFT-Net. It employs a dual-branch design comprising a spectral branch and an image branch. The spectral branch is responsible for capturing global, large-scale low-frequency information, whereas the image branch focuses on local details and nonstationary structures. Specifically, we first perform controlled, lightweight mixing within the low-frequency range. Then we fuse the spectral and image paths at each layer via bandwise weighting, which avoids the width inflation and training instability caused by naive concatenation. The fused result is transformed back into the spatial domain and added to the image branch, thereby preserving both global structure and high-frequency details across scales. Compared with strong attention-based baselines, DRIFT-Net achieves lower error and higher throughput with fewer parameters under identical training settings and budget. On Navier--Stokes benchmarks, the relative $L_{1}$ error is reduced by 7\\%--54\\%, the parameter count decreases by about 15\\%, and the throughput remains higher than scOT. Ablation studies and theoretical analyses further demonstrate the stability and effectiveness of this design. The code is available at https://github.com/cruiseresearchgroup/DRIFT-Net.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "coupled multi-field PDE rollout phase drift",
+        "p_accept:ICLR"
+      ],
+      "p_accept_tfidf_sim": 0.2533
+    },
+    {
+      "canonical_id": "arXiv:2411.00180",
+      "arxiv_id": "2411.00180",
+      "title": "APEBench: A Benchmark for Autoregressive Neural Emulators of PDEs",
+      "published": "2024-01-01",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Felix Koehler",
+        "Simon Niedermayr",
+        "Rüdiger Westermann",
+        "Nils Thuerey"
+      ],
+      "venue": "neural information processing systems",
+      "cited_by_count": 119,
+      "url": "https://arxiv.org/abs/2411.00180",
+      "abstract": "We introduce the Autoregressive PDE Emulator Benchmark (APEBench), a comprehensive benchmark suite to evaluate autoregressive neural emulators for solving partial differential equations. APEBench is based on JAX and provides a seamlessly integrated differentiable simulation framework employing efficient pseudo-spectral methods, enabling 46 distinct PDEs across 1D, 2D, and 3D. Facilitating systematic analysis and comparison of learned emulators, we propose a novel taxonomy for unrolled training and introduce a unique identifier for PDE dynamics that directly relates to the stability criteria of classical numerical methods. APEBench enables the evaluation of diverse neural architectures, and unlike existing benchmarks, its tight integration of the solver enables support for differentiable physics training and neural-hybrid emulators. Moreover, APEBench emphasizes rollout metrics to understand temporal generalization, providing insights into the long-term behavior of emulating PDE dynamics. In several experiments, we highlight the similarities between neural emulators and numerical simulators.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE",
+        "\"The Well\" \"PDEBench\" \"APEBench\""
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2612.15344",
+      "arxiv_id": "2612.15344",
+      "title": "Semigroup-Consistent Neural Operators for Long-Horizon Prediction",
+      "published": "2026-12-09",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Muhammad Nadeem",
+        "Jephte Abijuru",
+        "Mayank Nagda",
+        "Phil Ostheimer",
+        "Yannick Werner",
+        "Akashdeep Kamra",
+        "Artur Widera",
+        "Marius Kloft"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2612.15344",
+      "abstract": "Neural operators for time-dependent PDEs are commonly deployed through autoregressive rollout, repeatedly applying a learned one-step map to generate long trajectories. Although such models may achieve low one-step error, their predictions can drift over long rollouts, a failure that has been observed across architectures and datasets. We identify the source of this drift: the true solution operator of an autonomous evolution PDE obeys a semigroup law, so a prediction over a long interval must agree with the same prediction built by composing shorter steps. We show that this composition defect is provably independent of one-step error and compounds under rollout, even when one-step predictions are accurate. Penalizing this defect directly, however, admits trivial solutions, since the semigroup law can be enforced against the operator's own predictions. We therefore introduce anchored semigroup-consistency training, which grounds each composition in observed trajectories instead. The objective admits two instantiations selected by operator class: a data anchor for step-conditioned operators and a physics-augmented hybrid anchor for fixed-step operators, neither of which requires modification to the model architecture or data pipeline. Across six PDEBench tasks and a range of neural-operator backbones, our objective attains lower long-horizon rollout error than state-of-the-art rollout-stabilization methods such as the pushforward trick and PDE-Refiner.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE",
+        "\"The Well\" \"PDEBench\" \"APEBench\""
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2604.18953",
+      "arxiv_id": "2604.18953",
+      "title": "FlowForge: A Staged Local Rollout Engine for Flow-Field Prediction",
+      "published": "2026-04-21",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Xiaowen Zhang",
+        "Ziming Zhou",
+        "Fengnian Zhao",
+        "David L. S. Hung"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2604.18953",
+      "abstract": "Deep learning surrogates for CFD flow-field prediction often rely on large, complex models, which can be slow and fragile when data are noisy or incomplete. We introduce FlowForge, a staged local rollout engine that predicts future flow fields by compiling a locality-preserving update schedule and executing it with a shared lightweight local predictor. Rather than producing the next frame in a single global pass, FlowForge rewrites spatial sites stage by stage so that each update conditions only on bounded local context exposed by earlier stages. This compile-execute design aligns inference with short-range physical dependence, keeps latency predictable, and limits error amplification from global mixing. Across PDEBench, CFDBench, and BubbleML, FlowForge matches or improves upon strong baselines in pointwise accuracy, delivers consistently better robustness to noise and missing observations, and maintains stable multi-step rollout behavior while reducing per-step latency.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "coupled multi-field PDE rollout phase drift",
+        "\"The Well\" \"PDEBench\" \"APEBench\""
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:extendingfourierneuraloperatorsf",
+      "arxiv_id": "",
+      "title": "Extending Fourier Neural Operators for Modeling Parameterized and Coupled PDEs",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.3153,
+      "url": "https://openreview.net/pdf?id=rtUT5Wic10",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:generativeneuraloperatorsthrough",
+      "arxiv_id": "",
+      "title": "Generative Neural Operators through Diffusion Last Layer",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.3116,
+      "url": "https://openreview.net/pdf?id=VURgLSSeQi",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:cfolearningcontinuoustimepdedyna",
+      "arxiv_id": "",
+      "title": "CFO: Learning Continuous-Time PDE Dynamics via Flow-Matched Neural Operators",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.289,
+      "url": "https://openreview.net/pdf?id=IQhaeSzyup",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:locallysubspaceinformedneuralope",
+      "arxiv_id": "",
+      "title": "Locally Subspace-Informed Neural Operators for Efficient Multiscale PDE Solving",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.285,
+      "url": "https://openreview.net/pdf?id=RqXxkiCYip",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:eqginoequivariantgeometryinforme",
+      "arxiv_id": "",
+      "title": "EqGINO: Equivariant Geometry-Informed Fourier Neural Operators for 3D PDEs",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2683,
+      "url": "https://openreview.net/pdf?id=43QdwsbcNM",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:unidragunifiedmultifieldpredicti",
+      "arxiv_id": "",
+      "title": "UniDrag: Unified Multi-Field Prediction and Robust Shape Optimization for Vehicle Aerodynamics",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2518,
+      "url": "https://openreview.net/pdf?id=ktQsqAjXsX",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:doneuraloperatorsforgetgeometryt",
+      "arxiv_id": "",
+      "title": "Do Neural Operators Forget Geometry? The Forgetting Hypothesis in Deep Operator Learning",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2302,
+      "url": "https://openreview.net/pdf?id=OnmYXKZ6oa",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:adaptivemambaneuraloperators",
+      "arxiv_id": "",
+      "title": "Adaptive Mamba Neural Operators",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2261,
+      "url": "https://openreview.net/pdf?id=OenyzvFZPs",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:simpleyeteffectivelowrankspatial",
+      "arxiv_id": "",
+      "title": "Simple yet Effective: Low-Rank Spatial Attention for Neural Operators",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2243,
+      "url": "https://openreview.net/pdf?id=PhSw9Xhw6e",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:iterativerefinementneuraloperato",
+      "arxiv_id": "",
+      "title": "Iterative Refinement Neural Operators are Learned Fixed-Point Solvers: A Principled Approach to Spectral Bias Mitigation",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.1982,
+      "url": "https://openreview.net/pdf?id=4lAS8tI23u",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:learningdataefficientandgenerali",
+      "arxiv_id": "",
+      "title": "Learning Data-Efficient and Generalizable Neural Operators via Fundamental Physics Knowledge",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.171,
+      "url": "https://openreview.net/pdf?id=mJiPqOzc3O",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:iterresearchrethinkinglonghorizo",
+      "arxiv_id": "",
+      "title": "IterResearch: Rethinking Long-Horizon Agents with Interaction Scaling",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1588,
+      "url": "https://openreview.net/pdf?id=qQ5MZ5Mx7p",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:fluxnetlearningcapacityconstrain",
+      "arxiv_id": "",
+      "title": "FluxNet: Learning Capacity-Constrained Local Transport Operators for Conservative and Bounded PDE Surrogates",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1586,
+      "url": "https://openreview.net/pdf?id=1KRpajnd6u",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:generalizedsphericalneuraloperat",
+      "arxiv_id": "",
+      "title": "Generalized Spherical Neural Operators: Green’s Function Formulation",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1556,
+      "url": "https://openreview.net/pdf?id=XkGjzSDTnm",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:origointerpretablemultiphysicspd",
+      "arxiv_id": "",
+      "title": "Origo: Interpretable Multi-physics PDE Foundation Model through Neural Operator Splitting",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1426,
+      "url": "https://openreview.net/pdf?id=nBDuY2PjTY",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:memtdensifyingrewardsforlonghori",
+      "arxiv_id": "",
+      "title": "Mem-T: Densifying Rewards for Long-Horizon Memory Agents",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1397,
+      "url": "https://openreview.net/pdf?id=8ppVmLtA2V",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:hdflowhierarchicaldiffusionflowp",
+      "arxiv_id": "",
+      "title": "HDFlow: Hierarchical Diffusion-Flow Planning for Long-horizon Tasks",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.1314,
+      "url": "https://openreview.net/pdf?id=3ZFvXHJwmB",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:depthlmmetricdepthfromvisionlang",
+      "arxiv_id": "",
+      "title": "DepthLM: Metric Depth from Vision Language Models",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (oral)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (oral)",
+      "p_accept_tfidf_sim": 0.1029,
+      "url": "https://openreview.net/pdf?id=ObFVZGnSFN",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:compositionaldiffusionwithguided",
+      "arxiv_id": "",
+      "title": "Compositional Diffusion with Guided search for Long-Horizon Planning",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (oral)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (oral)",
+      "p_accept_tfidf_sim": 0.0922,
+      "url": "https://openreview.net/pdf?id=b8avf4F2hn",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2602.18801",
+      "arxiv_id": "2602.18801",
+      "title": "SGNO: Spectral Generator Neural Operator for Long-Horizon PDE Prediction",
+      "published": "2026-02-21",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Jiayi Li",
+        "Penghao Jiang",
+        "Baiyu Chen",
+        "Yifan Duan",
+        "Hira Saleem",
+        "Zhaonan Wang",
+        "Piotr Koniusz",
+        "Flora Dilys Salim"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "cited_by_count": 9,
+      "url": "https://arxiv.org/abs/2602.18801",
+      "abstract": "Neural operators efficiently simulate dynamical systems by repeatedly predicting the next state. However, small errors at each step can accumulate, causing long-term predictions to drift from the true trajectory. Long-term error reflects both the propagation of earlier prediction errors and new errors introduced at each step. How to reduce these errors is therefore a critical question. We propose the Spectral Generator Neural Operator (SGNO), which combines a linear estimate of the next state with a learned correction. The linear component uses consecutive states in the training data to fit a map from the current state to the next. A neural network corrects this prediction by learning changes that the linear model does not capture, including nonlinear interactions. Both components are trained jointly toward the same next-state target. Experiments across 13 periodic PDE configurations in one to three dimensions show that SGNO accurately learns state evolution on linear tasks and reduces 100-step rollout error by 13-74% over the strongest baseline under the main comparison protocol on each nonlinear task. Longer-horizon extrapolation tests show lower late-window prediction errors on several nonlinear tasks. These results show that combining fitted propagation with learned state-dependent correction can improve long-horizon autoregressive prediction on the evaluated PDE tasks. Code is available at https://github.com/cruiseresearchgroup/SGNO.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.16621",
+      "arxiv_id": "2609.16621",
+      "title": "Stable by Construction: Variational Latent Markov Operators for Long-Horizon PDE Prediction",
+      "published": "2026-09-15",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "stat.ML"
+      ],
+      "authors": [
+        "Junyi Liao",
+        "Johann Guilleminot",
+        "Vahid Tarokh"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2609.16621",
+      "abstract": "Neural PDE solvers provide efficient surrogates for time-dependent physical systems, but autoregressive prediction over long horizons remains challenging because local errors can induce distribution shift and accumulate under recursive deployment. We develop a variational approach to this problem by introducing latent Markov dynamics in which physical states are represented by latent distributions and evolved through probabilistic transitions. The framework is formulated directly on function spaces and specialized to functional Gaussian models, where structured latent perturbations induce a spectral geometry and variational transition alignment regularizes the learned dynamics. We further analyze how these mechanisms affect autoregressive error propagation, providing a theoretical connection between variational training and long-horizon prediction. We instantiate the framework as the Variational Autoencoding Markov Operator (VAMO), which combines spatially resolved latent fields, structured Gaussian perturbations, and a neural-operator transition. Empirically, we demonstrate the effectiveness of VAMO on several fluid-dynamics benchmarks with prediction horizons extending substantially beyond those represented during training, where it consistently reduces error accumulation and improves rollout stability over several deterministic and noise-injection baselines. Overall, these results highlight variational modeling as a complementary approach to robust long-horizon neural PDE dynamics.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2605.25413",
+      "arxiv_id": "2605.25413",
+      "title": "Autoregression-Free Neural Operators for Time-Dependent PDEs",
+      "published": "2026-05-25",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "math.NA"
+      ],
+      "authors": [
+        "Jiaquan Zhang",
+        "Caiyan Qin",
+        "Haoyu Bian",
+        "Libin Cai",
+        "Yi Lu",
+        "Chaoning Zhang",
+        "Wei Dong",
+        "Yuanfang Guo"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 3,
+      "url": "https://arxiv.org/abs/2605.25413",
+      "abstract": "Neural operators learn mappings from function-dependent inputs to solutions, providing an effective framework for solving partial differential equations (PDEs). For time-dependent PDEs, existing methods typically perform long-horizon prediction through autoregressive rollout directly in high-dimensional physical field spaces, where each predicted state is recursively fed back as the input for the next step. Although effective for short-term prediction, this autoregressive rollout and the lack of continuous-time modeling lead to progressive error accumulation over long-horizon rollouts. In this work, we propose Autoregression-Free Neural Operators (AFNO), which map the time evolution of PDEs into a latent space and model continuous-time vector fields within it. AFNO uses flow matching to learn the latent vector field, thereby enabling continuous evolution over extended horizons, avoiding autoregressive rollout and capturing dynamics under varying parameter configurations through explicit conditioning on physical parameters. Theoretical analysis and extensive experiments on six PDEs demonstrate that AFNO improves long-horizon prediction stability and consistently reduces rollout errors compared with the baselines.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2312.06980",
+      "arxiv_id": "2312.06980",
+      "title": "SPFNO: Spectral operator learning for PDEs with Dirichlet and Neumann boundary conditions",
+      "published": "2023-12-12",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Ziyuan Liu",
+        "Yuhang Wu",
+        "Daniel Zhengyu Huang",
+        "Hong Zhang",
+        "Xu Qian",
+        "Songhe Song"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 11,
+      "url": "https://arxiv.org/abs/2312.06980",
+      "abstract": "Neural operators have been validated as promising deep surrogate models for solving partial differential equations (PDEs). Despite the critical role of boundary conditions in PDEs, however, only a limited number of neural operators robustly enforce these conditions. In this paper we introduce semi-periodic Fourier neural operator (SPFNO), a novel spectral operator learning method, to learn the target operators of PDEs with non-periodic BCs. This method extends our previous work (arXiv:2206.12698), which showed significant improvements by employing enhanced neural operators that precisely satisfy the boundary conditions. However, the previous work is associated with Gaussian grids, restricting comprehensive comparisons across most public datasets. Additionally, we present numerical results for various PDEs such as the viscous Burgers' equation, Darcy flow, incompressible pipe flow, and coupled reactiondiffusion equations. These results demonstrate the computational efficiency, resolution invariant property, and BC-satisfaction behavior of proposed model. An accuracy improvement of approximately 1.7X-4.7X over the non-BC-satisfying baselines is also achieved. Furthermore, our studies on SOL underscore the significance of satisfying BCs as a criterion for deep surrogate models of PDEs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2603.07882",
+      "arxiv_id": "2603.07882",
+      "title": "LegONet: Plug-and-Play Structure-Preserving Neural Operator Blocks for Compositional PDE Learning",
+      "published": "2026-04-20",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Guang Lin",
+        "Jiahao Zhang",
+        "Yueqi Wang"
+      ],
+      "venue": "Research Square",
+      "cited_by_count": 10,
+      "url": "https://arxiv.org/abs/2603.07882",
+      "abstract": "Learned PDE solvers are often trained as monolithic surrogates for a specific equation, boundary condition and discretization. This makes them difficult to reuse when mechanisms change and it can limit stability under long-horizon rollout. We introduce Lego-like Operator Network (LegONet), a compositional framework that builds PDE solvers from plug-and-play, structure-preserving operator blocks defined on shared boundary-adapted spectral representations. LegONet separates boundary handling from mechanism learning, satisfying boundary conditions by construction. It also separates mechanism learning from time integration, enabling pretrained blocks to be assembled into new solvers without retraining. We also derive a finite-horizon error decomposition that separates block mismatch from splitting error and provides mechanism-level diagnostics for long-horizon predictions. Across ten time-dependent PDEs, LegONet delivers accurate closed loop rollouts with improved stability under cross-PDE recombination and boundary reconfiguration. More broadly, this modular formulation suggests a path from task-specific neural solvers towards plug-and-play operator libraries for scientific computing.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2607.29135",
+      "arxiv_id": "2607.29135",
+      "title": "HERO: History-Enriched Rollout Training for Long-Horizon Autoregressive Neural Operators",
+      "published": "2026-07-31",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "authors": [
+        "Jiaquan Zhang",
+        "Shuxu Chen",
+        "Haifan Meng",
+        "Yi Lu",
+        "Zhihan Lyu",
+        "Fan Mo",
+        "Wei Dong",
+        "Yang Yang"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2607.29135",
+      "abstract": "Neural operators provide fast surrogates for time-dependent partial differential equations (PDEs) by applying a learned evolution operator recursively to its own predictions, but this autoregressive rollout feeds every prediction error back as input, so local errors accumulate. Existing rollout-training strategies reduce the mismatch between training inputs and self-generated states, yet their supervision still measures only the absolute discrepancy from the ground-truth trajectory. Such supervision is therefore uninformative about whether the operator has overcome the long-horizon failure behaviors it exhibited earlier during optimization. We propose history-enriched rollout training (HERO), which augments conventional absolute trajectory supervision with relative supervision derived from the model's optimization history. HERO ranks detached candidate rollouts from a periodically refreshed lagged operator, the current model, and a perturbed input by rollout error, spectral discrepancy, energy drift, and error growth, and selects the strongest failure trajectory as reference. This reference enters a margin-based objective as a fixed comparison baseline, inducing a bounded, sample-dependent reweighting of the ground-truth rollout gradient rather than an independent gradient direction, which we further analyze theoretically. Experiments on nine PDE benchmarks with spectral and attention-based backbones show that HERO consistently improves long-horizon accuracy, stable rollout length, and out-of-distribution robustness at no inference-time cost. These results indicate that history-enriched relative supervision is effective for stabilizing long-horizon autoregressive prediction.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2402.12971",
+      "arxiv_id": "2402.12971",
+      "title": "Differentiability in Unrolled Training of Neural Physics Simulators on Transient Dynamics",
+      "published": "2024-10-23",
+      "primary_category": "physics.comp-ph",
+      "categories": [
+        "physics.comp-ph",
+        "cs.LG"
+      ],
+      "authors": [
+        "Bjoern List",
+        "Liwei Chen",
+        "Kartik Bali",
+        "Nils Thuerey"
+      ],
+      "venue": "Computer Methods in Applied Mechanics and Engineering",
+      "cited_by_count": 93,
+      "url": "https://arxiv.org/abs/2402.12971",
+      "abstract": "Unrolling training trajectories over time strongly influences the inference accuracy of neural network-augmented physics simulators. We analyze these effects by studying three variants of training neural networks on discrete ground truth trajectories. In addition to commonly used one-step setups and fully differentiable unrolling, we include a third, less widely used variant: unrolling without temporal gradients. Comparing networks trained with these three modalities makes it possible to disentangle the two dominant effects of unrolling, training distribution shift and long-term gradients. We present a detailed study across physical systems, network sizes, network architectures, training setups, and test scenarios. It also encompasses two modes of computing the simulation trajectories. In prediction setups, we rely solely on neural networks to compute a trajectory. In contrast, correction setups include a numerical solver that is supported by a neural network . Spanning all these variations, our study provides the empirical basis for our main findings: A non-differentiable but unrolled training setup supported by a numerical solver in a correction setup can yield substantial improvements over a fully differentiable prediction setup not utilizing this solver. We also quantify a difference in the accuracy of models trained in a fully differentiable setup compared to their non-differentiable counterparts. Differentiable setups perform best in a direct comparison of correction networks, and the same is observed when comparing prediction setups among each other. In both cases, the accuracy of unrolling without temporal gradients comes relatively close. Furthermore, we empirically show that these behaviors are invariant to changes in the underlying physical system, the network architecture and size, and the numerical scheme . These results motivate integrating non-differentiable numerical simulators into training setups even if full differentiability is unavailable. We also observe that the convergence rate of common neural architectures is low compared to numerical algorithms. This encourages the use of correction approaches combining neural and numerical algorithms to utilize the benefits of both.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "non-normal transient growth neural PDE rollout"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2511.03578",
+      "arxiv_id": "2511.03578",
+      "title": "Learning Under Laws: A Constraint-Projected Neural PDE Solver that Eliminates Hallucinations",
+      "published": "2025-11-05",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "authors": [
+        "Mainak Singha"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 5,
+      "url": "https://arxiv.org/abs/2511.03578",
+      "abstract": "Neural networks can approximate solutions to partial differential equations, but they often break the very laws they are meant to model-creating mass from nowhere, drifting shocks, or violating conservation and entropy. We address this by training within the laws of physics rather than beside them. Our framework, called Constraint-Projected Learning (CPL), keeps every update physically admissible by projecting network outputs onto the intersection of constraint sets defined by conservation, Rankine-Hugoniot balance, entropy, and positivity. The projection is differentiable and adds only about 10% computational overhead, making it fully compatible with back-propagation. We further stabilize training with total-variation damping (TVD) to suppress small oscillations and a rollout curriculum that enforces consistency over long prediction horizons. Together, these mechanisms eliminate both hard and soft violations: conservation holds at machine precision, total-variation growth vanishes, and entropy and error remain bounded. On Burgers and Euler systems, CPL produces stable, physically lawful solutions without loss of accuracy. Instead of hoping neural solvers will respect physics, CPL makes that behavior an intrinsic property of the learning process.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "non-normal transient growth neural PDE rollout"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2605.26745",
+      "arxiv_id": "2605.26745",
+      "title": "Predictive Moving Sample Method for Physics-Informed Neural Solvers of Time-Dependent PDEs",
+      "published": "2026-05-26",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Beining Xu",
+        "Bocheng Zhang",
+        "Haijun Yu",
+        "Zhao Zhang",
+        "Jiayu Zhai"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2605.26745",
+      "abstract": "Time-dependent partial differential equations (PDEs) often develop sharp fronts, localized peaks, and other moving structures that occupy only a small portion of the space--time domain but dominate the approximation error. This makes fixed or uniformly sampled collocation strategies inefficient for physics-informed neural networks (PINNs), especially in high dimensions and over long-time prediction intervals. We propose the predictive moving sample method (PMSM), which builds on the moving sample method (MSM) in \\cite{xu2026moving} by replacing its full time domain iterative training with a progressive time-stepping strategy and simplifying the velocity-field loss to further reduce the per-step cost. To improve practicality for long-time prediction, we further introduce the windowed-reset predictive moving sample method (WR-PMSM), which restricts extension training to an active time window and periodically resets the reference state, thereby reducing the growth of optimization cost while preserving global consistency through a final refinement stage. Across four representative benchmarks, PMSM consistently outperforms both standard PINNs and the original MSM under matched collocation budgets. These results suggest that transporting samples according to residual dynamics provides an effective and practical route to neural network solvers for time-dependent PDEs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "non-normal transient growth neural PDE rollout"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.30198",
+      "arxiv_id": "2609.30198",
+      "title": "Beyond Compression: Training Latent Representations for Stable Long-Horizon Rollout in Neural Surrogate Solvers",
+      "published": "2026-09-24",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cond-mat.mtrl-sci",
+        "cs.CE"
+      ],
+      "authors": [
+        "Andreas Euan Robertson",
+        "Ashley Taylor Lenau",
+        "John David Shimanek",
+        "Benjamin A. Jasperson",
+        "Vivek Oommen",
+        "David L. Damm",
+        "Krishna Garikipati",
+        "Remi Philippe Michel Dingreville"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2609.30198",
+      "abstract": "Latent neural surrogate solvers, or latent dynamics models, accelerate simulations of time-dependent physical systems by evolving a compressed latent space rather than resolving full-resolution fields directly. In principle this reduces computational cost and simplifies learning, but in practice errors often accumulate rapidly during long autoregressive rollouts, limiting predictive utility. We show that this instability does not stem from the latent representation itself, but arises when it is trained solely for reconstruction, producing representations poorly suited to long-horizon forecasting. We systematically evaluate training-level interventions that align latent representations with long-horizon rollout: Koopman operator learning and Hamming noise injection during autoencoder training to improve compression, together with noise injection and multi-step rollout fine-tuning to improve dynamics. Interventions that improve long-horizon rollout stability often degrade conventional training metrics, including reconstruction and one-step prediction accuracy. Collectively, these interventions reduce long-rollout error by approximately 40\\% and match or exceed the accuracy of full-resolution models on two physics benchmarks, while requiring 2 orders of magnitude fewer floating point operations and half the GPU memory. Applied to mesoscale crystal-plasticity simulations of high-cycle fatigue, the resulting surrogate achieves stable extrapolation over horizons orders of magnitude beyond those observed during training. More broadly, these results show that neural compression should be designed not merely to reduce dimensionality, but to restructure the solution space for stable dynamical evolution, a key requirement for reliable, efficient neural surrogates in scientific applications.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "non-normal transient growth neural PDE rollout"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2608.25744",
+      "arxiv_id": "2608.25744",
+      "title": "A Constitutive Markov Physics-Informed Neural Operator (MPNO) for Autoregressive Stability in Transient Dynamics",
+      "published": "2026-08-26",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Wenpu Du",
+        "Peng Zhou",
+        "Yunlong Xia",
+        "Sinuo Xin",
+        "Congcong Zhang",
+        "Boyang Zhang",
+        "Yi Zhang",
+        "Wenzheng Xu"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2608.25744",
+      "abstract": "Neural operators applied to transient-dynamics PDEs with strong discontinuities exhibit autoregressive instability: in concrete-penetration stress-field prediction, the wavelet neural operator (WNO) diverges in autoregressive rollout, while MeshGraphNets collapse to zero predictions. WNO's instability stems from the lack of a structural constraint on the spectral radius of its propagation operator; the Fourier neural operator (FNO) is stable in these measurements but only emergently, not by construction. We propose a constitutive Markov physics-informed neural operator (MPNO) modeling one-step evolution as a Markov (row-stochastic) propagation operator. Physics-coupled edge weights (acoustic-impedance harmonic mean, contact area, and traction amplitude) encode material-interface constitutive information into a nonnegative symmetric adjacency matrix W; after normalizing the graph Laplacian L = D - W by lambda_max, the propagator P = I - alpha*L~ is constructively constrained to spectral radius rho(P) <= 1, suppressing exponential amplification of autoregressive errors. Stability is thus a designable architectural property, not an optimized loss objective. On three PDEs (Burgers and two-dimensional transverse-section concrete penetration), MPNO rolls out stably with bounded error on all test seeds at 100/135/165 m/s; the single-step relative L2 error is 0.7304 +/- 0.0008, better than WNO and comparable to FNO at about one quarter of FNO's parameters. The edge-weight formula transfers across scenarios by replacing material-property variables. With about 20K parameters, MPNO delivers roughly 10^5x inference speedup over LS-DYNA.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "non-normal transient growth neural PDE rollout"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.01697",
+      "arxiv_id": "2610.01697",
+      "title": "Learning PDE Dynamics between Submanifolds Using Green's Observation Operators",
+      "published": "2026-10-01",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Jan Tauberschmidt",
+        "Jephte Abijuru",
+        "Naukshatro Bose",
+        "Samuel B. Okon",
+        "Sophie Fellenz",
+        "Marius Kloft",
+        "Jonas Latz",
+        "Sebastian J. Vollmer"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2610.01697",
+      "abstract": "Many physical systems are driven and observed only on lower-dimensional submanifolds of a larger spatial domain, while their dynamics are governed by the ambient medium occupying that domain. Examples include laser-heated parts imaged by an infrared camera, and ground-level emissions measured on a sensor plane. Full-domain solvers, however, compute the entire volume for every new source although only the observation submanifold is needed, and black-box surrogates do not exploit that the ambient medium remains fixed. We introduce the \\emph{Green's Observation Operator (GObO)}, which maps the ambient medium once to the Green's kernel of a linear PDE restricted to the source and observation submanifolds. New sources then cost one lower-dimensional integral and no network evaluation. Exponential rates in the kernel yield an exact finite streaming state with horizon-independent memory; we prove its stability and an approximation rate for the restricted heat kernel. On three-dimensional heat conduction and advection--diffusion with collocated and distinct source and observation geometries, GObO trained on static sources predicts responses to moving sources zero-shot with 4--8$\\times$ lower error than black-box surrogates, at 1.4\\,ms per query after a single conditioning pass. The same kernel transfers across resolutions and admits corrections for mild nonlinearities, including radiative losses and temperature-dependent conductivity, without retraining, at the cost of lower in-distribution accuracy.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "non-normal transient growth neural PDE rollout"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.14534",
+      "arxiv_id": "2611.14534",
+      "title": "Learning Nonlinear Transient Dynamics in Fluid Flow Networks with the Neural Basis Method",
+      "published": "2026-10-12",
+      "primary_category": "cs.CE",
+      "categories": [
+        "cs.CE",
+        "cs.LG",
+        "physics.flu-dyn"
+      ],
+      "authors": [
+        "Aijaz Nazir",
+        "Yuhe Wang",
+        "S. K. Rasel",
+        "Min Wang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.14534",
+      "abstract": "Fluid flow networks, from pipeline infrastructure to biological vasculature, are governed by nonlinear edgewise hyperbolic laws coupled through continuity and conservation at junctions. Many-query tasks require rapid evaluation across unseen parametric settings, but conventional methods re-solve the system for each query at prohibitive cost. Existing physics-informed neural approaches impose the governing equations through penalty losses over generic neural approximators; these losses act only as optimization surrogates, with no guarantee that their reduction reduces solution error, and the resulting optimization is prone to ill-conditioning, particularly for hyperbolic systems. Building on the \"representation-then-projection\" principle of the neural basis method, we introduce a new approach for modeling fluid flow networks. Fixed neural bases define the representation space on each edge, while projection of the discretized equations determines the expansion coefficients, embedding edgewise laws into a conservative formulation. Edge subdomains are coupled through non-overlapping domain decomposition, and a neural operator learns, directly in this reduced space, the parametric map to the expansion coefficients. On looped and branching network topologies, we reproduce references with relative $L^2$ errors below 0.02%, whereas the physics-informed neural network baseline fails. Across unseen boundary conditions in both interpolation and extrapolation, we maintain mean pressure errors below 1% and mean flux errors below 3.3%, while the physics-informed DeepONet baseline reaches 8-18% pressure errors and 85-95% flux errors. These results highlight the framework's potential for real-time monitoring, design exploration, and uncertainty quantification of fluid flow networks.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "non-normal transient growth neural PDE rollout"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2309.00583",
+      "arxiv_id": "2309.00583",
+      "title": "Geometry-Informed Neural Operator for Large-Scale 3D PDEs",
+      "published": "2023-01-01",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.NA"
+      ],
+      "authors": [
+        "Zongyi Li",
+        "Nikola Kovachki",
+        "Christopher Choy",
+        "Boyi Li",
+        "Jean Kossaifi",
+        "Shourya Prakash Otta",
+        "Mohammad Amin Nabian",
+        "Maximilian Stadler"
+      ],
+      "venue": "neural information processing systems",
+      "cited_by_count": 713,
+      "url": "https://arxiv.org/abs/2309.00583",
+      "abstract": "We propose the geometry-informed neural operator (GINO), a highly efficient approach to learning the solution operator of large-scale partial differential equations with varying geometries. GINO uses a signed distance function and point-cloud representations of the input shape and neural operators based on graph and Fourier architectures to learn the solution operator. The graph neural operator handles irregular grids and transforms them into and from regular latent grids on which Fourier neural operator can be efficiently applied. GINO is discretization-convergent, meaning the trained model can be applied to arbitrary discretization of the continuous domain and it converges to the continuum operator as the discretization is refined. To empirically validate the performance of our method on large-scale simulation, we generate the industry-standard aerodynamics dataset of 3D vehicle geometries with Reynolds numbers as high as five million. For this large-scale 3D fluid simulation, numerical methods are expensive to compute surface pressure. We successfully trained GINO to predict the pressure on car surfaces using only five hundred data points. The cost-accuracy experiments show a $26,000 \\times$ speed-up compared to optimized GPU-based computational fluid dynamics (CFD) simulators on computing the drag coefficient. When tested on new combinations of geometries and boundary conditions (inlet velocities), GINO obtains a one-fourth reduction in error rate compared to deep neural network approaches.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix exponential time differencing neural operator PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2401.09323",
+      "arxiv_id": "2401.09323",
+      "title": "BENO: Boundary-embedded Neural Operators for Elliptic PDEs",
+      "published": "2024-05-31",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Haixin Wang",
+        "Jiaxin Li",
+        "Anubhav Dwivedi",
+        "Kentaro Hara",
+        "Tailin Wu"
+      ],
+      "venue": "International Conference on Learning Representations",
+      "cited_by_count": 51,
+      "url": "https://arxiv.org/abs/2401.09323",
+      "abstract": "Elliptic partial differential equations (PDEs) are a major class of time-independent PDEs that play a key role in many scientific and engineering domains such as fluid dynamics, plasma physics, and solid mechanics. Recently, neural operators have emerged as a promising technique to solve elliptic PDEs more efficiently by directly mapping the input to solutions. However, existing networks typically cannot handle complex geometries and inhomogeneous boundary values present in the real world. Here we introduce Boundary-Embedded Neural Operators (BENO), a novel neural operator architecture that embeds the complex geometries and inhomogeneous boundary values into the solving of elliptic PDEs. Inspired by classical Green's function, BENO consists of two branches of Graph Neural Networks (GNNs) for interior source term and boundary values, respectively. Furthermore, a Transformer encoder maps the global boundary geometry into a latent vector which influences each message passing layer of the GNNs. We test our model extensively in elliptic PDEs with various boundary conditions. We show that all existing baseline methods fail to learn the solution operator. In contrast, our model, endowed with boundary-embedded architecture, outperforms state-of-the-art neural operators and strong baselines by an average of 60.96\\%. Our source code can be found https://github.com/AI4Science-WestlakeU/beno.git.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix exponential time differencing neural operator PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2505.20721",
+      "arxiv_id": "2505.20721",
+      "title": "Recurrent Neural Operators: Stable Long-Term PDE Prediction",
+      "published": "2025-05-27",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.NA"
+      ],
+      "authors": [
+        "Zaijun Ye",
+        "Chen-Song Zhang",
+        "Wansheng Wang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 23,
+      "url": "https://arxiv.org/abs/2505.20721",
+      "abstract": "Neural operators have emerged as powerful tools for learning solution operators of partial differential equations. However, in time-dependent problems, standard training strategies such as teacher forcing introduce a mismatch between training and inference, leading to compounding errors in long-term autoregressive predictions. To address this issue, we propose Recurrent Neural Operators (RNOs)-a novel framework that integrates recurrent training into neural operator architectures. Instead of conditioning each training step on ground-truth inputs, RNOs recursively apply the operator to their own predictions over a temporal window, effectively simulating inference-time dynamics during training. This alignment mitigates exposure bias and enhances robustness to error accumulation. Theoretically, we show that recurrent training can reduce the worst-case exponential error growth typical of teacher forcing to linear growth. Empirically, we demonstrate that recurrently trained Multigrid Neural Operators significantly outperform their teacher-forced counterparts in long-term accuracy and stability on standard benchmarks. Our results underscore the importance of aligning training with inference dynamics for robust temporal generalization in neural operator learning.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix exponential time differencing neural operator PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.39845",
+      "arxiv_id": "2610.39845",
+      "title": "A Semigroup-Aware Kernel Neural Operator with Latent Exponential Integration for Forced PDEs",
+      "published": "2026-10-29",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "math.AP"
+      ],
+      "authors": [
+        "Naseem Abbas",
+        "Vittorio Colao",
+        "Davide Macrì",
+        "Matthieu Barreau",
+        "William Spataro"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2610.39845",
+      "abstract": "We propose a semigroup-aware structured kernel neural operator for source-driven evolution PDEs. Unlike generic time-conditioned kernel models, the proposed formulation represents temporal dependence through a latent exponential propagator \\(e^{tA_θ}\\), where \\(A_θ\\) is a learned latent generator. This provides a structured transition from a non-ODE kernel representation to an ODE-inspired kernel operator whose latent temporal evolution satisfies the composition principle of evolution semigroups. For time-dependent forcing terms, a direct kernel-based evaluation requires repeated quadrature over delayed kernel evaluations. To address this computational bottleneck, we derive a latent-first reformulation of the source term: the forcing field is projected onto the kernel-induced latent space, where its accumulated effect is represented as the solution of a forced linear latent dynamical system. For a fixed learned kernel, this reformulation is exact. The resulting system can then be integrated using a \\(ϕ_1\\)-based exponential integrator, yielding a source-evaluation path that is structurally aligned with the learned latent propagator. The resulting framework combines geometry- and physics-conditioned low-rank kernel factorization with alternative source-evaluation paths based on either explicit Duhamel quadrature or latent exponential integration. Dissipativity constraints on the latent generator and identity-preserving corrections near the initial time are optional architectural components. Numerical experiments on advection-iffusion-reaction (ADR) problems compare the non-ODE and semigroup-aware formulations, evaluate the quadrature and \\(ϕ_1\\) source paths, and assess predictive accuracy and computational cost.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix exponential time differencing neural operator PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2308.05732",
+      "arxiv_id": "2308.05732",
+      "title": "PDE-Refiner: Achieving Accurate Long Rollouts with Neural PDE Solvers",
+      "published": "2023-01-01",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "authors": [
+        "Phillip Lippe",
+        "Bas Veeling",
+        "Paris G. Perdikaris",
+        "Richard E. Turner",
+        "Johannes Brandstetter"
+      ],
+      "venue": "neural information processing systems",
+      "cited_by_count": 410,
+      "url": "https://arxiv.org/abs/2308.05732",
+      "abstract": "Time-dependent partial differential equations (PDEs) are ubiquitous in science and engineering. Recently, mostly due to the high computational cost of traditional solution techniques, deep neural network based surrogates have gained increased interest. The practical utility of such neural PDE solvers relies on their ability to provide accurate, stable predictions over long time horizons, which is a notoriously hard problem. In this work, we present a large-scale analysis of common temporal rollout strategies, identifying the neglect of non-dominant spatial frequency information, often associated with high frequencies in PDE solutions, as the primary pitfall limiting stable, accurate rollout performance. Based on these insights, we draw inspiration from recent advances in diffusion models to introduce PDE-Refiner; a novel model class that enables more accurate modeling of all frequency components via a multistep refinement process. We validate PDE-Refiner on challenging benchmarks of complex fluid dynamics, demonstrating stable and accurate rollouts that consistently outperform state-of-the-art models, including neural, numerical, and hybrid neural-numerical architectures. We further demonstrate that PDE-Refiner greatly enhances data efficiency, since the denoising objective implicitly induces a novel form of spectral data augmentation. Finally, PDE-Refiner's connection to diffusion models enables an accurate and efficient assessment of the model's predictive uncertainty, allowing us to estimate when the surrogate becomes inaccurate.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix exponential time differencing neural operator PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2501.14475",
+      "arxiv_id": "2501.14475",
+      "title": "Point Cloud Neural Operator for Parametric PDEs on Complex and Variable Geometries",
+      "published": "2025-05-21",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Chenyu Zeng",
+        "Zhang Yanshu",
+        "Jiayi Zhou",
+        "Yuhan Wang",
+        "Zilin Wang",
+        "Yuhao Liu",
+        "Lei Wu",
+        "Daniel Zhengyu Huang"
+      ],
+      "venue": "Computer Methods in Applied Mechanics and Engineering",
+      "cited_by_count": 60,
+      "url": "https://arxiv.org/abs/2501.14475",
+      "abstract": "",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix exponential time differencing neural operator PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2303.10506",
+      "arxiv_id": "2303.10506",
+      "title": "Neural Operators of Backstepping Controller and Observer Gain Functions for Reaction-Diffusion PDEs",
+      "published": "2024-03-30",
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY",
+        "cs.LG",
+        "math.AP",
+        "math.DS"
+      ],
+      "authors": [
+        "Miroslav Krstić",
+        "Luke Bhan",
+        "Yuanyuan Shi"
+      ],
+      "venue": "Automatica",
+      "cited_by_count": 76,
+      "url": "https://arxiv.org/abs/2303.10506",
+      "abstract": "Unlike ODEs, whose models involve system matrices and whose controllers involve vector or matrix gains, PDE models involve functions in those roles—functional coefficients, dependent on the spatial variables, and gain functions dependent on space as well. The designs of gains for controllers and observers for PDEs, such as PDE backstepping, are mappings of system model functions into gain functions. These infinite-dimensional nonlinear operators are given in an implicit form through PDEs, in spatial variables, which need to be solved to determine the gain function for each new functional coefficient of the PDE. The need for solving such PDEs can be eliminated by learning and approximating the design mapping in the form of a neural operator. Learning the neural operator requires a sufficient number of prior solutions for the design PDEs, offline, as well as the training of the operator. In recent work, we developed the neural operators for PDE backstepping designs for first-order hyperbolic PDEs. Here we extend this framework to the more complex class of parabolic PDEs. The key theoretical question is whether the controllers are still stabilizing, and whether the observers are still convergent, if they employ the approximate functional gains generated by the neural operator. We provide affirmative answers to these questions, namely, we prove stability in closed loop under gains produced by neural operators. We illustrate the theoretical results with numerical tests and publish our code on Github(https://github.com/lukebhan/NeuralOperatorsForAdvectionDiffusionControl). The neural operators are three orders of magnitude faster in generating gain functions than PDE solvers for such gain functions. This opens up the opportunity for the use of this neural operator methodology in adaptive control and in gain scheduling control for nonlinear PDEs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix exponential time differencing neural operator PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2511.04576",
+      "arxiv_id": "2511.04576",
+      "title": "Physics-Informed Neural Networks and Neural Operators for Parametric PDEs",
+      "published": "2025-11-06",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ],
+      "authors": [
+        "Zhuo Zhang",
+        "Xiong Xiong",
+        "Sen Zhang",
+        "Yuan Zhe Zhao",
+        "Xi Yang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 11,
+      "url": "https://arxiv.org/abs/2511.04576",
+      "abstract": "PDEs arise ubiquitously in science and engineering, where solutions depend on parameters (physical properties, boundary conditions, geometry). Traditional numerical methods require re-solving the PDE for each parameter, making parameter space exploration prohibitively expensive. Recent machine learning advances, particularly physics-informed neural networks (PINNs) and neural operators, have revolutionized parametric PDE solving by learning solution operators that generalize across parameter spaces. We critically analyze two main paradigms: (1) PINNs, which embed physical laws as soft constraints and excel at inverse problems with sparse data, and (2) neural operators (e.g., DeepONet, Fourier Neural Operator), which learn mappings between infinite-dimensional function spaces and achieve unprecedented generalization. Through comparisons across fluid dynamics, solid mechanics, heat transfer, and electromagnetics, we show neural operators can achieve computational speedups of $10^3$ to $10^5$ times faster than traditional solvers for multi-query scenarios, while maintaining comparable accuracy. We provide practical guidance for method selection, discuss theoretical foundations (universal approximation, convergence), and identify critical open challenges: high-dimensional parameters, complex geometries, and out-of-distribution generalization. This work establishes a unified framework for understanding parametric PDE solvers via operator learning, offering a comprehensive, incrementally updated resource for this rapidly evolving field",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix exponential time differencing neural operator PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.05570",
+      "arxiv_id": "2610.05570",
+      "title": "Poisson-GENERIC Neural Operators: Exact Metriplectic Structure in Function Space via Casimir Entropies",
+      "published": "2026-10-04",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Jason Sulskis",
+        "Sathya N. Ravi"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2610.05570",
+      "abstract": "Here we introduce a more thermodynamically consistent neural operator by embedding the first and second laws of thermodynamics directly, without using projection, by augmenting the observed physical field with a latent entropy density representation. Its parameterization guarantees energy conservation, non-decreasing entropy, skew-symmetry, positivity, and both GENERIC degeneracy conditions for any parameter values. The reversible operator also satisfies the Jacobi identity, and a discrete-gradient integrator preserves the energy and entropy laws in discrete time. Over one hundred frames, our model never increases the physical energy on a stable rollout, whereas projected GENERIC-FNO creates energy on most frames for the advection and wave equations. Across four PDEs in 1D and 2D and three model backbones, the method wins 63 of 72 seed-level comparisons with unconstrained baselines at equal optimizer steps. At equal wall-clock time, however, a standard FNO is more accurate over ten frames. The aim of this work is to make neural operators thermodynamically consistent; it does not claim a general improvement in speed or short-horizon accuracy.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "metriplectic neural operator fluid PDE conservation"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.08343",
+      "arxiv_id": "2606.08343",
+      "title": "GENERIC-FNO: Embedding Energy Conservation and Entropy Production into Fourier Neural Operators",
+      "published": "2026-10-01",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Jason Sulskis",
+        "Sathya N. Ravi"
+      ],
+      "venue": "Transactions on machine learning research",
+      "cited_by_count": 3,
+      "url": "https://arxiv.org/abs/2606.08343",
+      "abstract": "We propose GENERIC-FNO, a neural operator that embeds the metriplectic (GENERIC) degeneracy structure of nonequilibrium thermodynamics in function space, coupling reversible, energy-conserving dynamics to irreversible, entropy-producing dynamics via the degeneracy conditions. Prior structure-preserving neural operators enforce at most one conservation law or a Hamiltonian form, and thermodynamically consistent learning has been confined to finite-dimensional, graph, or particle systems. GENERIC-FNO learns the energy and entropy functionals as neural operators and builds the reversible and irreversible operators as diagonal Fourier multipliers flanked by rank-one projections that enforce both degeneracy conditions exactly, by construction, with no penalty, update projection, or residual; the Jacobi identity is not enforced. The identities hold to machine precision (~10^-13) for any initialization, dimension, or resolution, so the continuous-time dynamics conserve the learned energy and produce the learned entropy exactly, with explicit time stepping adding only an O(dt^2) drift. These are guarantees about the learned functionals within GENERIC's scope of closed conservative-dissipative dynamics, not a certificate of physical accuracy, and the (E,S,L,M) decomposition is not unique; we make this gauge freedom explicit and propose a gauge-invariant dissipation diagnostic independent of the learned functionals. Across three backbones (1D/2D FNO, DeepONet) and four canonical scalar PDEs, the guarantees transfer zero-shot over a 4x super-resolution range and hold in 3D; the diagnostic identifies the reversible and the most dissipative system in every backbone; and over 200-step rollouts, where every unconstrained model we test diverges or collapses, GENERIC-FNO stays bounded, at half the parameters but 4-10x the compute, while losing accuracy on pure transport and on the smallest 1D backbone.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "metriplectic neural operator fluid PDE conservation"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2507.08861",
+      "arxiv_id": "2507.08861",
+      "title": "On the under-reaching phenomenon in message-passing neural PDE solvers: revisiting the CFL condition",
+      "published": "2025-11-11",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "stat.ML"
+      ],
+      "authors": [
+        "Lucas Tesan",
+        "Mikel M. Iparraguirre",
+        "David González",
+        "Pedro Alexandre Lopes de Sousa Martins",
+        "Elías Cueto"
+      ],
+      "venue": "Computer Methods in Applied Mechanics and Engineering",
+      "cited_by_count": 15,
+      "url": "https://arxiv.org/abs/2507.08861",
+      "abstract": "This paper proposes sharp lower bounds for the number of message passing iterations required in graph neural networks (GNNs) when solving partial differential equations (PDE). This significantly reduces the need for exhaustive hyperparameter tuning. Bounds are derived for the three fundamental classes of PDEs (hyperbolic, parabolic and elliptic) by relating the physical characteristics of the problem in question to the message-passing requirement of GNNs. In particular, we investigate the relationship between the physical constants of the equations governing the problem, the spatial and temporal discretisation and the message passing mechanisms in GNNs. When the number of message passing iterations is below these proposed limits, information does not propagate efficiently through the network, resulting in poor solutions, even for deep GNN architectures. In contrast, when the suggested lower bound is satisfied, the GNN parameterisation allows the model to accurately capture the underlying phenomenology, resulting in solvers of adequate accuracy. Examples are provided for four different examples of equations that show the sharpness of the proposed lower bounds.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "metriplectic neural operator fluid PDE conservation"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.41690",
+      "arxiv_id": "2611.41690",
+      "title": "Separating Ideal and Dissipative Dynamics in a Neural Operator for Non-Ideal Magnetohydrodynamics",
+      "published": "2026-11-30",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "physics.flu-dyn"
+      ],
+      "authors": [
+        "Dmitry Bylinkin",
+        "Xiaowei Jin",
+        "Aleksandr Nikolaevich Beznosikov",
+        "Hui Li"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.41690",
+      "abstract": "In compressible, isothermal magnetohydrodynamics, ideal transport and dissipation change the same fields, making their contributions difficult for a learnable mapping to distinguish. We introduce the Strang Ideal-Dissipative Neural Operator (SIDNO), which places a learned ideal update between numerical half-steps for viscosity and magnetic diffusion. The ideal branch predicts potentials that a conservative decoder uses to update density, momentum and magnetic flux while preserving total mass and discrete magnetic divergence. In an unobstructed periodic domain and in flows around permeable bodies, the ideal update contributes little to the reference free-energy loss. On body-fitted meshes, SIDNO achieves lower rollout error than the competitors at comparable computational cost and retains its advantage for unseen body shapes, changes in topology and Reynolds numbers above the training range. Distilling the dissipative half-step into a local learned update retains most of the reference dissipation in both settings and shortens rollouts on finely resolved body-fitted meshes.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "metriplectic neural operator fluid PDE conservation"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2405.13093",
+      "arxiv_id": "2405.13093",
+      "title": "Graph neural networks informed locally by thermodynamics",
+      "published": "2025-01-27",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "authors": [
+        "Alicia Tierz",
+        "Icíar Alfaro",
+        "David González",
+        "Francisco Chinesta",
+        "Elías Cueto"
+      ],
+      "venue": "Engineering Applications of Artificial Intelligence",
+      "cited_by_count": 23,
+      "url": "https://arxiv.org/abs/2405.13093",
+      "abstract": "",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "metriplectic neural operator fluid PDE conservation"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2603.29496",
+      "arxiv_id": "2603.29496",
+      "title": "Metriplector: From Field Theory to Neural Architecture",
+      "published": "2026-03-31",
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.LG"
+      ],
+      "authors": [
+        "Dan Oprisa",
+        "Peter Toth"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 3,
+      "url": "https://arxiv.org/abs/2603.29496",
+      "abstract": "We present Metriplector, a neural architecture primitive in which the input configures an abstract physical system -- fields, sources, and operators -- and the dynamics of that system is the computation. Multiple fields evolve via coupled metriplectic dynamics, and the stress-energy tensor T^{μν}, derived from Noether's theorem, provides the readout. The metriplectic formulation admits a natural spectrum of instantiations: the dissipative branch alone yields a screened Poisson equation solved exactly via conjugate gradient; activating the full structure -- including the antisymmetric Poisson bracket -- gives field dynamics for image recognition, language modeling, and robotic control. We evaluate Metriplector across five domains, each using a task-specific architecture built from this shared primitive with progressively richer physics: 81.03% on CIFAR-100 with 2.26M parameters; 88% CEM success on Reacher robotic control with under 1M parameters; 97.2% exact Sudoku solve rate with zero structural injection; 1.182 bits/byte on language modeling with 3.6x fewer training tokens than a GPT baseline; and F1=1.0 on maze pathfinding, generalizing from 15x15 training grids to unseen 39x39 grids.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "metriplectic neural operator fluid PDE conservation"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2602.06689",
+      "arxiv_id": "2602.06689",
+      "title": "Memory-Conditioned Flow-Matching for Stable Autoregressive PDE Rollouts",
+      "published": "2026-02-06",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Victor Armegioiu"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 4,
+      "url": "https://arxiv.org/abs/2602.06689",
+      "abstract": "Autoregressive generative PDE solvers can be accurate one step ahead yet drift over long rollouts, especially in coarse-to-fine regimes where each step must regenerate unresolved fine scales. This is the regime of diffusion and flow-matching generators: although their internal dynamics are Markovian, rollout stability is governed by per-step \\emph{conditional law} errors. Using the Mori--Zwanzig projection formalism, we show that eliminating unresolved variables yields an exact resolved evolution with a Markov term, a memory term, and an orthogonal forcing, exposing a structural limitation of memoryless closures. Motivated by this, we introduce memory-conditioned diffusion/flow-matching with a compact online state injected into denoising via latent features. Via disintegration, memory induces a structured conditional tail prior for unresolved scales and reduces the transport needed to populate missing frequencies. We prove Wasserstein stability of the resulting conditional kernel. We then derive discrete Grönwall rollout bounds that separate memory approximation from conditional generation error. Experiments on compressible flows with shocks and multiscale mixing show improved accuracy and markedly more stable long-horizon rollouts, with better fine-scale spectral and statistical fidelity.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "coupled multi-field PDE rollout phase drift"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2608.11237",
+      "arxiv_id": "2608.11237",
+      "title": "Geometry-aware Incremental Neural Operator for Long-Horizon PDE prediction",
+      "published": "2026-07-31",
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "authors": [
+        "Jiaquan Zhang",
+        "Shuxu Chen",
+        "Haifan Meng",
+        "Yi Lu",
+        "Zhihan Lyu",
+        "Fan Mo",
+        "Wei Dong",
+        "Yang Yang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2608.11237",
+      "abstract": "Neural operators have shown strong potential for learning solution operators of partial differential equations (PDEs). However, long-horizon autoregressive prediction remains challenging: local errors accumulate as spectral inconsistency, phase misalignment, or mean drift. Existing methods mainly improve state representations and operator backbones, while leaving the repeatedly applied latent transition increment weakly structured, allowing spectral errors and unstable channel couplings to accumulate during rollout. To address these issues, we propose a geometry-aware incremental neural operator (GeoIncNO) for stable long-horizon PDE prediction. GeoIncNO predicts latent increments for residual advancement and uses lightweight low-rank projectors to regulate channel coupling within active frequency bands derived from the increment spectral energy distribution. To reduce physical-space reconstruction errors, GeoIncNO further introduces a mean--fluctuation decoupled reconstruction mechanism, where stable mean structures and dynamic fluctuations are fused separately, and phase correction is applied only to the zero-mean fluctuation component. Extensive experiments on six PDE benchmarks, covering 1D, 2D, and 3D dynamical systems, show that GeoIncNO achieves consistently strong prediction accuracy, improved rollout stability, and better spectral fidelity compared with competitive neural-operator baselines.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "coupled multi-field PDE rollout phase drift"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2512.04974",
+      "arxiv_id": "2512.04974",
+      "title": "Efficient Generative Transformer Operators For Million-Point PDEs",
+      "published": "2025-12-04",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Armand Kassaï Koupaï",
+        "Lise Le Boudec",
+        "Patrick Gallinari"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 7,
+      "url": "https://arxiv.org/abs/2512.04974",
+      "abstract": "We introduce ECHO, a transformer-operator framework for generating million-point PDE trajectories. While existing neural operators (NOs) have shown promise for solving partial differential equations, they remain limited in practice due to poor scalability on dense grids, error accumulation during dynamic unrolling, and task-specific design. ECHO addresses these challenges through three key innovations. (i) It employs a hierarchical convolutional encode-decode architecture that achieves a 100 $\\times$ spatio-temporal compression while preserving fidelity on mesh points. (ii) It incorporates a training and adaptation strategy that enables high-resolution PDE solution generation from sparse input grids. (iii) It adopts a generative modeling paradigm that learns complete trajectory segments, mitigating long-horizon error drift. The training strategy decouples representation learning from downstream task supervision, allowing the model to tackle multiple tasks such as trajectory generation, forward and inverse problems, and interpolation. The generative model further supports both conditional and unconditional generation. We demonstrate state-of-the-art performance on million-point simulations across diverse PDE systems featuring complex geometries, high-frequency dynamics, and long-term horizons.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "coupled multi-field PDE rollout phase drift"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.20309",
+      "arxiv_id": "2609.20309",
+      "title": "Hypernetwork-Parameterized Spatially Adaptive Neural Operators for PDE Learning",
+      "published": "2026-07-31",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Jiaquan Zhang",
+        "Chaoning Zhang",
+        "Shuxu Chen",
+        "Meng Ye",
+        "Xiaofeng Zhang",
+        "Qiang He",
+        "Weifeng Huang",
+        "Guoqing Wang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2609.20309",
+      "abstract": "Spatially heterogeneous partial differential equations (PDEs) exhibit location-dependent dynamics arising from variations in geometry and physical coefficients. Existing neural operators improve localized modeling through multiscale features, attention mechanisms, or domain decomposition, yet their update rules often remain spatially shared. Hypernetwork-based methods adapt parameters across PDE instances but typically generate only one global parameterization per instance. Consequently, shared operators may underfit boundaries and high-gradient regions, with these localized errors accumulating during autoregressive rollout. We propose a spatially adaptive neural operator (SANO), which replaces this spatially shared parameterization with a spatially continuous field of location-dependent operator parameters. SANO uses Fourier-encoded coordinates and a coordinate-conditioned hypernetwork to generate spatial operator-conditioning codes at sampling points. A Hyper-Neural Element (HNE) mechanism interpolates these codes within local subregions, coupling neighboring operators while allowing their update rules to vary across space, and partition-of-unity weights assemble the overlapping local predictions. Experiments on one-, two-, and three-dimensional PDEs and two perforated-domain elliptic benchmarks show that SANO consistently outperforms competitive neural-operator, hypernetwork-based, and physics-informed baselines.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "coupled multi-field PDE rollout phase drift"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2605.07157",
+      "arxiv_id": "2605.07157",
+      "title": "Learned Lagrangian Models of PDEs via Euler-Lagrange Residual Minimization",
+      "published": "2026-05-08",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Lyra Zhornyak",
+        "Eric Forgoston",
+        "M. Ani Hsieh"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2605.07157",
+      "abstract": "We present the first method to directly use a learned continuous Lagrangian to forecast the dynamics of systems governed by partial differential equations, exploiting the inherent conservative structure to achieve stable long-range predictions. We develop an integrator that minimizes the squared Euler-Lagrange residual via a discretization-agnostic, structure-preserving construction on local space-time patches. Different from integrators for analytical models, integrators for learned models should decouple model error (phase error) from integration error (conservation error). By minimizing the residual locally on overlapping patches, we bypass the global implicit solve inherent to fixed discretizations, which slows time- and space-stepping and complicates learning. Our method scales linearly with domain size via Jacobi iteration, and places no structural requirements on the learned network, allowing it to be coupled with existing physics-guided machine learning (ML) methods. We validate our approach on a learned representation of a double pendulum, a one-dimensional wave equation, and a two-dimensional wave equation. Our method achieves long-horizon predictions with error comparable to classical symplectic methods while generalizing to spatially varying dynamics and arbitrary boundary conditions without retraining.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "coupled multi-field PDE rollout phase drift"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.39616",
+      "arxiv_id": "2609.39616",
+      "title": "Deep Truncated FBSDE Method for High-Dimensional Nonlinear PDEs and Fully Coupled FBSDEs",
+      "published": "2026-09-30",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "math.PR"
+      ],
+      "authors": [
+        "Xinyu Cheng",
+        "Yunzhang Li",
+        "Weiran Xiong"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2609.39616",
+      "abstract": "In this paper, we introduce a deep truncated forward-backward stochastic differential equation (FBSDE) method for high-dimensional partial differential equations (PDEs) and fully coupled FBSDEs. The proposed method combines gradient-truncated iterative decoupling with fictitious-play averaging to separate the forward and backward processes in a coupled framework. This preserves the coupled dynamics while reducing the unstable feedback induced by parameter-dependent forward paths during optimization. Furthermore, we incorporate a pathwise consistency term to create explicit local gradient shortcuts, thereby providing a structural mechanism that may mitigate gradient vanishing. We also derive a residual-based error estimate and establish conditional convergence of the fully discrete numerical approximations under suitable conditions, in which the pathwise consistency loss is not required. Our approach is particularly effective for convection-dominated equations, where the coupled formulation provides a stable representation of nonlinear transport without introducing singular terms into the BSDE. Numerical experiments demonstrate improved accuracy and stability in both low- and high-dimensional problems and robust performance for strongly coupled problems.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "coupled multi-field PDE rollout phase drift"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.17460",
+      "arxiv_id": "2606.17460",
+      "title": "Operator Boosting Produces Pareto-Efficient PDE Surrogates",
+      "published": "2026-06-16",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.NA",
+        "physics.comp-ph"
+      ],
+      "authors": [
+        "Lennon J. Shikhman"
+      ],
+      "venue": "SSRN Electronic Journal",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2606.17460",
+      "abstract": "Neural operators are widely used as surrogate solution maps for partial differential equations (PDEs), but full-size models can be costly to store, deploy, and evaluate in many-query scientific workflows. This work introduces Operator Boosting, a stagewise residual-learning framework for constructing compact neural-operator surrogates directly, rather than training a large model and compressing it afterward. Starting from the empirical mean predictor in normalized output coordinates, the method trains a sequence of tiny same-family neural operators on residual fields and incorporates each correction through validation-selected shrinkage. We instantiate the framework with Fourier neural operators (FNOs), DeepONets, and convolutional neural operators (CNOs), and compare boosted tiny stacks against full-size monolithic baselines across one-, two-, and three-dimensional PDE benchmarks from PDEBench, APEBench, and The Well. Across 30 dataset-architecture pairs, 21 show positive mean accuracy gains and 17 have positive confidence intervals, while all boosted stacks reduce trainable parameter count by approximately 72-95%. Best-model comparisons show empirical Pareto improvements on 7 of 10 completed PDE benchmarks, including two-dimensional Navier-Stokes, shallow-water dynamics, Darcy flow, one-dimensional transport and reaction systems, and three-dimensional compressible Navier-Stokes. These results show that Operator Boosting often improves the empirical accuracy-parameter Pareto frontier of neural PDE surrogates, while also exposing PDE- and architecture-dependent regimes where residual boosting fails to offset compression.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "\"The Well\" \"PDEBench\" \"APEBench\""
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2605.15399",
+      "arxiv_id": "2605.15399",
+      "title": "Breakeven complexity: A new perspective on neural partial differential equation solvers",
+      "published": "2026-05-14",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "math.NA",
+        "physics.comp-ph"
+      ],
+      "authors": [
+        "Yijing Zhang",
+        "Nicholas Roberts",
+        "Tanya Marwah",
+        "Mikhail Khodak"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2605.15399",
+      "abstract": "Neural surrogate solvers of partial differential equations (PDEs) promise dramatic speedups over numerical methods, especially in scenarios requiring many solves. However, current accuracy-based evaluations do not fully consider two central issues: (1) neural solvers incur substantial up-front costs for data generation, training, and tuning; and (2) classical solvers can also generate low-fidelity solutions at a sufficiently low simulation cost. To explicitly account for these realities and fully incorporate end-to-end costs, we propose an evaluation framework centered on breakeven complexity, a metric that counts the forward solves before a learned solver is cost-effective relative to an error-equivalent traditional solver. To evaluate this measure, we apply scaling laws to determine how much training budget to allocate to data generation and discuss how to achieve smooth error-matching in diverse settings. We evaluate the breakeven complexity of multiple neural PDE solvers on three PDEs on 2D periodic domains from APEBench and a novel benchmark of flows past multiple obstacles generated by the GPU-native PyFR code. Among other findings, our results suggest that neural PDE solvers become more effective as problems get harder in terms of cost, dimension, rollout, physics regime (e.g. higher Reynolds number), etc.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "\"The Well\" \"PDEBench\" \"APEBench\""
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2608.24547",
+      "arxiv_id": "2608.24547",
+      "title": "From Numerical Simulators of PDEs to Neural Emulators and Back",
+      "published": "2026-08-25",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Felix Koehler"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2608.24547",
+      "abstract": "Simulation is central to modern engineering and science, but the cost of numerical solvers for partial differential equations (PDEs) remains a bottleneck whenever fast or many-query evaluations are required. Neural emulators trained on solver-generated data promise significant speedups, yet they are usually framed as opaque alternatives to the very methods that produce their training signal. This thesis argues the two paradigms are more alike than different: neural architectures mirror classical discretizations, their errors are amenable to the same spectral analysis, and insight flows profitably in both directions. We approach the relationship by disentangling the multiple roles a solver plays in the emulator learning pipeline. Mode-wise Fourier analysis then provides a common language in which solver errors, architectural inductive biases, and training objectives can all be read off simultaneously. Taken together, this allows synthesizing three contributions. (1) APEBench, a comprehensive benchmarking suite for autoregressive neural emulators of PDEs that uses fast differentiable pseudo-spectral solvers in JAX. (2) Progressively Refined Differentiable Physics, an investigation of the effect of unconverged solvers on surrogate training. (3) Neural Emulator Superiority, an analysis of the influence of numerical errors and architectural inductive biases.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "\"The Well\" \"PDEBench\" \"APEBench\""
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2603.25025",
+      "arxiv_id": "2603.25025",
+      "title": "System-Anchored Knee Estimation for Low-Cost Context Window Selection in PDE Forecasting",
+      "published": "2026-03-26",
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "authors": [
+        "Wenshuo Wang",
+        "Fan Zhang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2603.25025",
+      "abstract": "Autoregressive neural PDE simulators predict the evolution of physical fields one step at a time from a finite history, but low-cost context-window selection for such simulators remains an unformalized problem. Existing approaches to context-window selection in time-series forecasting include exhaustive validation, direct low-cost search, and system-theoretic memory estimation, but they are either expensive, brittle, or not directly aligned with downstream rollout performance. We formalize explicit context-window selection for fixed-window autoregressive neural PDE simulators as an independent low-cost algorithmic problem, and propose \\textbf{System-Anchored Knee Estimation (SAKE)}, a two-stage method that first identifies a small structured candidate set from physically interpretable system anchors and then performs knee-aware downstream selection within it. Across all eight PDEBench families evaluated under the shared \\(L\\in\\{1,\\dots,16\\}\\) protocol, SAKE is the strongest overall matched-budget low-cost selector among the evaluated methods, achieving 67.8\\% Exact, 91.7\\% Within-1, 6.1\\% mean regret@knee, and a cost ratio of 0.051 (94.9\\% normalized search-cost savings).",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "\"The Well\" \"PDEBench\" \"APEBench\""
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.21189",
+      "arxiv_id": "2606.21189",
+      "arxiv_versioned": "2606.21189v1",
+      "title": "TF-SNO: Time-Frequency Gated Spectral Neural Operators for Learning Non-Stationary Partial Differential Equations",
+      "published": "2026-06-19",
+      "updated": "2026-06-19",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "authors": [
+        "Yitian Zhou",
+        "Chaoning Zhang",
+        "Zhenzhen Huang",
+        "Haoxuan Yu",
+        "Jiaquan Zhang",
+        "Yiran Li",
+        "Fan Mo",
+        "Kuien Liu"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2606.21189",
+      "abstract": "Non-stationary partial differential equations (PDEs) arise throughout scientific computing, where the dominant frequency content and energy distribution can drift over time. While efficient in PDE solving, many spectral neural operators apply a shared spectral response across rollout stages, leading to mismatch with time-varying spectra in non-stationary systems. To address this issue, we propose Time-Frequency Gated Spectral Neural Operator (TF-SNO), a state-adaptive framework with learnable time-frequency gating inside spectral blocks. TF-SNO extracts compact frequency-domain and physical-space statistics from the current state to generate modulation coefficients, enabling the spectral response to evolve with the dynamics. TF-SNO learns temporal variation implicitly from the evolving state without introducing an explicit time dimension or time embedding, keeping the modeling complexity low. We further embed the adaptive operator blocks to accurately capture the multi-scale features, thereby improving long-horizon stability. Experiments on six non-stationary PDE benchmarks in 1D and 2D demonstrate that TF-SNO significantly reduces prediction errors and improves robustness compared to strong baselines, with particularly clear gains in long rollout, suggesting the effectiveness of state-dependent spectral adaptation in modeling non-stationary physical systems.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2608.24049",
+      "arxiv_id": "2608.24049",
+      "arxiv_versioned": "2608.24049v2",
+      "title": "Physics-Integrated Operator Learning via Gaussian Splatting Representations",
+      "published": "2026-08-25",
+      "updated": "2026-10-14",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Jihao Zhang",
+        "Junyi Guo",
+        "Jian-Xun Wang"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2608.24049",
+      "abstract": "Neural operators provide efficient surrogates for spatiotemporal PDE systems, but purely data-driven formulations often accumulate substantial errors during long-horizon autoregressive prediction and may fail to exploit available governing-equation structure. Existing approaches incorporate physics primarily through residual-based training objectives or PDE-specific architectural constraints, which can introduce optimization difficulties or limit architectural generality. In this work, we introduce a representation-level approach to physics integration in which a feed-forward Gaussian splatting (FFGS) representation serves as a continuous interface between discretized solution fields and governing operators. The FFGS representation reconstructs the state as a continuous Gaussian field with closed-form spatial derivatives, allowing available physical PDE operators to be integrated directly within the learned evolution map without introducing a physics-residual loss. We evaluate the framework across two- and three-dimensional PDE systems, including advection, diffusion, nonlinear self-advection, and reaction dynamics. Over long-horizon autoregressive rollouts, the proposed framework reduces relative $\\ell_2$ error by $1.5\\times$--$2.2\\times$ compared with the strongest purely data-driven baseline across the benchmark suite, while consistently improving spectral fidelity. The framework also remains effective when the governing equations are partially known, demonstrating robustness to incomplete physics. These results demonstrate that continuous field representations can provide a practical interface for incorporating known physical structure into generic neural-operator surrogates.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2512.04863",
+      "arxiv_id": "2512.04863",
+      "arxiv_versioned": "2512.04863v2",
+      "title": "PENCO: A Physics-Energy-Numerics-Consistent Operator for 3D Phase Field Modeling",
+      "published": "2025-12-04",
+      "updated": "2026-02-17",
+      "primary_category": "physics.comp-ph",
+      "categories": [
+        "physics.comp-ph"
+      ],
+      "authors": [
+        "Mostafa Bamdad",
+        "Mohammad Sadegh Eshaghi",
+        "Cosmin Anitescu",
+        "Navid Valizadeh",
+        "Timon Rabczuk"
+      ],
+      "venue": "arXiv (physics.comp-ph)",
+      "url": "https://arxiv.org/abs/2512.04863",
+      "abstract": "Accurate and efficient solutions of spatiotemporal partial differential equations (PDEs), such as phase-field models, are fundamental for understanding interfacial dynamics and microstructural evolution in materials science and fluid mechanics. Neural operators (NOs) have recently emerged as powerful data-driven alternatives to traditional solvers; however, existing architectures often accumulate temporal errors, struggle to generalize over long temporal horizons, and require large training datasets. To overcome these limitations, we propose PENCO (Physics-Energy-Numerics-Consistent Operator), a hybrid operator-learning framework that integrates physical laws with data-driven neural operator methods, using either the Fourier Neural Operator (FNO-4D) or the Multi-Head Neural Operator (MHNO) architecture as the backbone. The formulation introduces an enhanced L^2 Gauss-Lobatto collocation residual around the temporal midpoint that robustly enforces the governing dynamics and significantly improves accuracy, a Fourier-space numerical consistency term that captures the balanced behavior of semi-implicit discretizations, and an energy-dissipation constraint that ensures thermodynamic consistency. Additional low-frequency spectral anchoring and teacher-consistency mechanisms further stabilize learning and suppress long-term error growth. This hybrid design enables PENCO to preserve governing physics while mitigating long-term error growth. Through extensive three-dimensional phase-field benchmarks on periodic cubic domains, covering phase ordering, crystallization, epitaxial growth, and complex pattern formation, PENCO demonstrates superior accuracy, stability, and data efficiency compared to state-of-the-art neural operators, including FNO-4D and MHNO, while maintaining physically consistent evolution. The associated dataset and implementation are available at github.com/MBamdad/PENCO.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "spectral generator neural operator long horizon PDE"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.1016/j.neunet.2026.109640",
+      "arxiv_id": "",
+      "title": "Physics-informed neural networks and neural operators for PDEs: A review of architectures, training pathologies, and method selection",
+      "published": "2026-09-15",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Namhyeon Kim",
+        "Mukhiddin Amonkulovich Toshpulatov",
+        "Suan Lee"
+      ],
+      "venue": "Neural Networks",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.1016/j.neunet.2026.109640",
+      "abstract": "Physics-informed neural networks (PINNs) and neural operators are increasingly used to learn solutions and solution operators for partial differential equations, but the literature remains fragmented across architectures, training objectives, and benchmark protocols. This review organizes these developments for a neural-network audience. We separate two design axes that are often conflated: representation level (solution-level vs. operator-level) and training paradigm (data-driven vs. physics-informed). The resulting taxonomy positions classical PINNs, domain-decomposition and weak-form variants, Fourier and transformer-based neural operators, and hybrid physics-informed operators within a common design space. We further analyze recurring training pathologies, including gradient imbalance, spectral bias, optimization stiffness, and constraint enforcement, and relate them to PDE properties through a PDE Complexity Matrix with explicit scoring criteria. The review combines a 60-study PRISMA-screened methodological core set with a 155-paper contextual corpus covering benchmarks, applications, and operator-learning studies. Across the surveyed evidence, PDE complexity emerges as a useful organizing lens: classical PINNs remain attractive for sparse-data and inverse settings, whereas operator-level and hybrid models are often better suited to parametric, multiscale, or repeated-query regimes. We conclude with standardized evaluation recommendations, a method-selection flowchart, and open problems in generalization, uncertainty quantification, and foundation-model-based scientific learning.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "non-normal transient growth neural PDE rollout"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5281/zenodo.23963617",
+      "arxiv_id": "",
+      "title": "Frohman's Triple Regularization Framework: Symplectic Tether, Metriplectic Dissipation, and Holographic Gravity as a Research Program for Navier–Stokes Regularity",
+      "published": "2026-11-04",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Benjamin Frohman"
+      ],
+      "venue": "Zenodo (CERN European Organization for Nuclear Research)",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.5281/zenodo.23963617",
+      "abstract": "Completed write-up of the author's draft \"Frohman's Triple Regularization Framework\" (Google Drive file main (3).tex, last modified 2 May 2026, 7:28 PM US Central). It states the Frohmanian Symplectic Tether, Metriplectic Regularization and Holographic Dual Regularization ideas as named hypotheses and conjectures. Proved here: a Riccati comparison lemma, a conditional regularity corollary obtained through Beale–Kato–Majda, and a divergence identity that corrects the draft's extended Clebsch representation. This does not resolve the Navier–Stokes existence and smoothness problem. Related records: 10.5281/zenodo.23904623, 23906579, 23930085, 23629499, 21856430. The untouched original draft of 2 May 2026 is preserved as its own record: 10.5281/zenodo.23964320. The files triple_regularization_v2.pdf/.tex are the current text and cite it. The files triple_regularization.pdf/.tex are the first staged copy, identical except that they lack this citation.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "metriplectic neural operator fluid PDE conservation"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.1016/j.jcp.2023.112738",
+      "arxiv_id": "",
+      "title": "Pseudo-Hamiltonian neural networks for learning partial differential equations",
+      "published": "2024-01-03",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Sølve Eidnes",
+        "Kjetil Olsen Lye"
+      ],
+      "venue": "Journal of Computational Physics",
+      "cited_by_count": 39,
+      "url": "https://doi.org/10.1016/j.jcp.2023.112738",
+      "abstract": "Pseudo-Hamiltonian neural networks (PHNN) were recently introduced for learning dynamical systems that can be modelled by ordinary differential equations. In this paper, we extend the method to partial differential equations. The resulting model is comprised of up to three neural networks, modelling terms representing conservation, dissipation and external forces, and discrete convolution operators that can either be learned or be given as input. We demonstrate numerically the superior performance of PHNN compared to a baseline model that models the full dynamics by a single neural network. Moreover, since the PHNN model consists of three parts with different physical interpretations, these can be studied separately to gain insight into the system, and the learned model is applicable also if external forces are removed or changed.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "metriplectic neural operator fluid PDE conservation"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.1155/jama/5704095",
+      "arxiv_id": "",
+      "title": "Efficient Discovery Method for Partial Differential Equations Based on PDE‐RLGA",
+      "published": "2026-01-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Zhanrong Guan"
+      ],
+      "venue": "Journal of Applied Mathematics",
+      "cited_by_count": 0,
+      "url": "https://doi.org/10.1155/jama/5704095",
+      "abstract": "Partial differential equations serve as essential tools for describing the evolution of complex systems in physics, engineering, and other fields. Traditional modeling methods often encounter difficulties such as local optima in structure search and weak noise resistance in complex scenarios. To address these issues, this paper proposes an efficient discovery method for partial differential equations by integrating reinforcement learning, genetic algorithm, sparse identification of nonlinear dynamics, and Bayesian optimization. The method first performs a global evolutionary search of candidate structures for partial differential equations through an improved genetic algorithm. Then, it applies a sparse identification algorithm to remove redundant terms by sparse regression. Finally, it uses a Bayesian optimization to optimize key hyperparameters such as regularization strength, crossover probability, and mutation probability, while quantifying uncertainty. Experimental results show that the proposed method performs well on the Tsinghua partial differential equation operator large model dataset and the fluid mechanics dataset. The structure accuracy of the discovered equations reaches 98.32%, and the training time for discovering equations is only 172.7 ms (excluding the time needed to train RL model), which is much faster than other compared algorithms. These results demonstrate that the collaboration among multiple algorithms enables accurate and efficient discovery of partial differential equations under complex environments, providing technical support for system modeling and rule mining in multiple fields.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "\"The Well\" \"PDEBench\" \"APEBench\""
+      ]
+    }
+  ]
+}

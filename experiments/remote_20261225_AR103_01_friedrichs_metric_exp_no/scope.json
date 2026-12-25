@@ -1,0 +1,51 @@
+{
+  "id": "AR103-01",
+  "lane": "AR103",
+  "track": "solver_wm_neural_op",
+  "created_at": "2026-12-25",
+  "title": "Friedrichs-Metric Exponential Neural Operators for Stable Long-Horizon Multi-Field PDE Rollouts",
+  "short_name": "FME-NO",
+  "brief": {
+    "loss": "On coupled multi-field nonlinear PDEs (e.g., 4-field compressible radiative shear flow in The Well turbulent_radiative_layer_2D over T=101 steps and 2D coupled Burgers/Gray-Scott in APEBench over T=200 steps), autoregressive neural operators suffer severe long-horizon rollout drift, phase decoherence, and non-normal transient instability. Diagonal spectral-generator methods (SGNO, arXiv:2602.18801) miss off-diagonal cross-field wave coupling entirely; unconstrained matrix spectral propagators exhibit non-normal Kreiss transient blow-up; and Euclidean-norm clamping or Euclidean normality penalties (SSP, arXiv:2605.10154) artificially overdamp physical conservative waves whose true conservation holds in an anisotropic Friedrichs energy metric M_k != I.",
+    "prior": "Closest pre-2026-12 prior art: (1) SGNO (arXiv:2602.18801, ICLR 2027) uses channel-diagonal scalar |m_k|<=1 Fourier maps and real diagonal nonpositive spectral generators Lambda_l with diagonal phi1-ETD on scalar PDEs; (2) SSP (arXiv:2605.10154) uses channel-diagonal temporal propagators with a soft Euclidean normality penalty ||K K^H - K^H K||_F^2; (3) SSNO (arXiv:2512.11686) uses scalar diagonal stiff symbols with IFRK4; (4) Extending FNO for Coupled PDEs (ICLR 2026, openreview:rtUT5Wic10) uses unconstrained discrete cross-field spectral mixing; (5) Semigroup-Aware Kernel NO (arXiv:2610.39845) uses global low-rank kernel latent ODEs for forced scalar ADR PDEs; (6) GENERIC-FNO (TMLR 2026, arXiv:2606.08343) and Poisson-GENERIC NO (arXiv:2610.05570) enforce metriplectic brackets via diagonal multipliers + rank-1 projections without per-wavenumber Friedrichs-metric matrix exp/phi1 ETD. (Concurrent 2026-12 arXiv:2612.* preprints excluded per policy.)",
+    "gap": "No existing neural operator learns per-wavenumber coupled C x C matrix generators factorized in an anisotropic SPD Friedrichs energy metric M_k = P_k^* P_k as L_k = P_k^{-1}(J_k - R_k)P_k (skew-Hermitian wave coupling J_k^* = -J_k minus Hermitian PSD dissipation R_k >= 0, with optional state-conditioned modulation) paired with singularity-free block-matrix exp(dt L_k) and matrix phi1(dt L_k) exponential time differencing—which simultaneously eliminates diagonal cross-field blindness, bounds non-normal Kreiss transient growth uniformly by sqrt(kappa(M_k)), and avoids Euclidean-norm wave overdamping (strictly recovering SGNO as C=1, M_k=1).",
+    "baseline": "Parameter-matched strict-FP32 (allow_tf32=False) baselines sharing identical FNO-2D nonlinear residual backbone and identical BC mirror-padding: (1) FNO-2D (1-step & Pushforward), (2) SGNO (diagonal unit-disk + diagonal phi1-ETD, arXiv:2602.18801), (3) SSP-style Euclidean Normality Penalty (arXiv:2605.10154), (4) Unconstrained Coupled Matrix-ETD (coupled C x C generator without skew-dissipative metric constraint), (5) Veto-1 Trivial Baseline A: Z-Scored Euclidean-Clamped Matrix-ETD (P_k = I_C on dataset-standardized channels), (6) Veto-1 Trivial Baseline B: Learned Global-Diagonal Metric-ETD (P_k = diag(p_1..p_C) shared across all k).",
+    "falsifier": "Hard kill if: (a) on the 5-min analytic 2D non-normal Shallow-Water wave microscope (g/H_0=10, non-equipartitioned IC, T=200), FME-NO fails to recover the Friedrichs metric ratio within 10% or fails to beat Z-Scored Euclidean-Clamped Matrix-ETD by >=5x nRMSE; OR (b) on unsaturated public benchmarks (The Well turbulent_radiative_layer_2D T=101 and APEBench 2D phy_burgers/phy_gs T=200, strict FP32, matched params), FME-NO fails to reduce long-horizon GMean rollout nRMSE by >=10% relative to the strongest of {FNO+Pushforward, SGNO, SSP, Unconstrained Matrix-ETD, Z-Scored Euclidean-Clamped Matrix-ETD}.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.186,
+    "novelty_verdict": "YELLOW",
+    "novelty_audit_path": "experiments/remote_20261225_AR103_01_friedrichs_metric_exp_no/novelty_audit_log.json"
+  },
+  "plan": {
+    "axis": "Relative long-horizon rollout nRMSE (GMean over rollout horizon) reduction (%) over the strongest matched baseline on coupled multi-field 2D PDE benchmarks",
+    "unit": "%",
+    "target": 20.0,
+    "minimum": 10.0,
+    "cost_cap": 12.0,
+    "guard": "Orthogonal physical & efficiency guardrails: (1) high-wavenumber energy spectrum E(k) log-spectral distortion non-degraded vs best baseline; (2) Fourier amplitude & weighted phase error decomposed and improved; (3) empirical non-normal transient amplification sup_{n<=200}||E_k^n||_2 strictly respects theoretical sqrt(kappa(M_k)) bound; (4) inference wall-clock overhead <= 1.25x matched FNO-2D on identical GPU in strict torch.float32 (allow_tf32=False).",
+    "stop": "Stop immediately at Stage-0a (~1.0-1.5 GPUh) if analytic 2D wave probe fails (>=5x win over Z-Scored Euclidean-Clamped Matrix-ETD or metric recovery error >10%) or if public benchmark baselines already saturate (<1% relative nRMSE headroom). Stop at Stage-0b (~1.5-2.5 GPUh) if FME-NO yields <10% relative GMean rollout nRMSE reduction over the strongest baseline/Veto-1 arm on both The Well turbulent_radiative_layer_2D and APEBench 2D coupled tasks.",
+    "split": "Disjoint trajectory and seed splits: The Well turbulent_radiative_layer_2D uses official disjoint train/valid/test splits (zero trajectory overlap); APEBench 2D uses strictly disjoint probe_seeds=[0,1,2] vs Tier-1/Confirm holdout_seeds=[100,101,102,103,104] with verified SHA-256 initial-condition fingerprint disjointness and zero t=0 normalization leakage (train-only statistics).",
+    "experiment": "experiments/remote_20261225_AR103_01_friedrichs_metric_exp_no",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "FME-NO (FNO-2D + Friedrichs-Metric Coupled Matrix Exp/Phi1)",
+      "FNO-2D",
+      "FNO-2D + Pushforward",
+      "SGNO (Diagonal Spectral Generator, arXiv:2602.18801)",
+      "SSP-Normality (Euclidean Normality Penalty, arXiv:2605.10154)",
+      "Unconstrained Matrix-ETD",
+      "Z-Scored Euclidean-Clamped Matrix-ETD (Veto-1A)",
+      "Global-Diagonal Metric-ETD (Veto-1B)"
+    ],
+    "ml_model_count": 8,
+    "public_benchmark": [
+      "The Well: turbulent_radiative_layer_2D (4 coupled fields, 384x128, T=101, 6.9 GB)",
+      "APEBench 2D Coupled Suite (2d_phy_burgers & 2d_phy_gs, periodic, T=200, procedural GPU)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_target": "Single GPU Colab G4 (96GB) / L4 (24GB) or boden-4090d (24GB), strict torch.float32, allow_tf32=False"
+  }
+}
