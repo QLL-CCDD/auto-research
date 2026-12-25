@@ -56,9 +56,74 @@
           "published": "2026-03-08",
           "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "ICML 2026 (xgK2ePxFO1): evaluates finite normal-form games up to 16x16 and symmetric mean-field AMID; does not provide active-support tangent-quotient VI differentiation, JFB skew-collapse theorem, or matrix-free 3-term Skew-Lanczos adjoints for n=16k..42k asymmetric games.",
+          "delta_boundary": "ICML 2026 (Thoma, Piliouras, Luke Marris; xgK2ePxFO1): evaluates finite normal-form games up to 16x16 and symmetric mean-field AMID; does not provide active-support tangent-quotient VI differentiation, JFB skew-collapse theorem, or matrix-free 3-term Skew-Lanczos adjoints for n=16k..42k asymmetric games.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2603.07705"
+        },
+        {
+          "arxiv_id": "2106.00906",
+          "canonical_id": "arXiv:2106.00906",
+          "title": "Operator Splitting for Learning to Predict Equilibria in Convex Games",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2021-06-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "McKenzie, Wu Fung et al. (VI-Layer + JFB): most direct prior differentiable VI layer using Jacobian-Free Backpropagation (JFB); SkewDiff-VI Theorem 1 directly proves JFB cos -> 0 and cos = -1 sign flip on skew-dominated equilibria (rho_skew >= 10^2) and replaces JFB with exact active-support tangent-quotient + Skew-Krylov / S_T-preconditioned adjoints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2106.00906"
+        },
+        {
+          "arxiv_id": "2010.13834",
+          "canonical_id": "arXiv:2010.13834",
+          "title": "End-to-End Learning and Intervention in Games",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2020-10-26",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Li et al. (NeurIPS 2020): differentiates through quadratic/linear-quadratic Nash equilibria via dense implicit differentiation; does not address large-scale sparse/high-treewidth skew-dominated polymatrix VIs (n=16k..42k) or matrix-free active-support Skew-Krylov solvers.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2010.13834"
+        },
+        {
+          "arxiv_id": "2410.06324",
+          "canonical_id": "arXiv:2410.06324",
+          "title": "Differentiation Through Black-Box Quadratic Programming Solvers",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-10-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Magoon et al. (NeurIPS 2025, dQP): active-set implicit differentiation for symmetric convex QPs (K_T = 0); SkewDiff-VI extends active-support tangent-quotient differentiation to non-potential skew-dominated VIs (K_T != 0) with exact O(|I|) simplex Sherman-Morrison S_T^-1 and skew-Krylov / SSN unification.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.06324"
+        },
+        {
+          "arxiv_id": "2304.04092",
+          "canonical_id": "arXiv:2304.04092",
+          "title": "A comparison of Krylov methods for Shifted Skew-Symmetric Systems",
+          "venue": "arXiv (math.NA)",
+          "primary_category": "math.NA",
+          "published": "2023-04-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Idema & Vuik (MRS3): numerical linear algebra comparison of Krylov solvers (MRS3/CGW/GMRES) for shifted skew-symmetric linear systems; SkewDiff-VI bridges shifted skew-Krylov with constrained VI active-support tangent quotients, Sherman-Morrison S_T^-1, and unified forward SSN + backward adjoint differentiation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2304.04092"
+        },
+        {
+          "arxiv_id": "2203.12653",
+          "canonical_id": "arXiv:2203.12653",
+          "title": "Iterative Implicit Gradients for Nonconvex Optimization with Variational Inequality Constraints",
+          "venue": "arXiv (math.OC)",
+          "primary_category": "math.OC",
+          "published": "2022-03-23",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Kaushik & Jin: theoretical iterative implicit gradient scheme for VI-constrained optimization without active-support tangent-quotient geometry, simplex Sherman-Morrison S_T^-1, or matrix-free 3-term Skew-Krylov / SSN GPU implementation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2203.12653"
         },
         {
           "arxiv_id": "2212.07844",
@@ -243,7 +308,7 @@
           "url": "https://arxiv.org/abs/2606.00526"
         }
       ],
-      "summary": "Zero-shared-context dual Flash novelty audit (Auditor A = YELLOW 10 queries on operators/Skew-Krylov/VI-IFT; Auditor B = GREEN 16 queries on OpenReview 2024-2026/differentiable games/markets/benchmarks; union = YELLOW, 26 executed queries + 21 prefetched ICML/ICLR/arXiv candidates, 0 RED, 0 HIGH, 0 Dec-2026 arXiv preprints). Exact core synthesis (Theorem 1 JFB cos->0/-1 sign flip & EG unrolling phase-spiral & BiCGSTAB breakdown on skew-dominated VIs + Theorem 2 two-tier active-support tangent-quotient with exact O(|I|) Sherman-Morrison S_T^-1 on simplices and canonical quadratic selection when ker(J_T)!=0 + matrix-free 3-term Skew-Lanczos/CGW/Skew-MINRES in FP64) has zero prior collision. Must cite and explicitly differentiate Thoma et al. (2603.07705, ICML 2026 DEBs), Tong et al. (2605.03288, ICML 2026 Neural Control), Bolte et al. (2212.07844 SIOPT 2024; 2106.04350 NeurIPS 2021), Blondel et al. (2105.15183 JAXopt), Ling-Fang-Kolter (1805.02777 QRE), FFOLayer (2512.02494), dXPP (2602.14154), dOPT (2609.33828), Goktas & Greenwald (2303.06307; 2502.11449), Balduzzi/Letcher (2018/2019), Wu Fung et al. (2022), and Concus-Golub (1976)/Widlund (1978)/Greif-Varah (2009)."
+      "summary": "Zero-shared-context dual Flash novelty audit + External Review Patch #5 updates (Auditor A = YELLOW 10 queries on operators/Skew-Krylov/VI-IFT; Auditor B = GREEN 16 queries on OpenReview 2024-2026/differentiable games/markets/benchmarks; union = YELLOW, 26 executed queries + 21 prefetched ICML/ICLR/arXiv candidates, 0 RED, 0 HIGH, 0 Dec-2026 arXiv preprints). Explicitly cites and differentiates Thoma, Piliouras, Luke Marris (2603.07705, ICML 2026 DEBs), McKenzie & Wu Fung (2106.00906, VI-Layer + JFB), Li et al. (2010.13834, NeurIPS 2020), Magoon et al. (2410.06324, NeurIPS 2025 dQP), Idema & Vuik (2304.04092, MRS3), Kaushik & Jin (2203.12653), Tong et al. (2605.03288), Bolte et al. (2212.07844; 2106.04350), Blondel et al. (2105.15183 JAXopt), Ling-Fang-Kolter (1805.02777 QRE), FFOLayer (2512.02494), dXPP (2602.14154), dOPT (2609.33828), Goktas & Greenwald (2303.06307; 2502.11449), Balduzzi/Letcher (2018/2019), and Concus-Golub (1976)/Widlund (1978)/Greif-Varah (2009)/Simon (1984)."
     }
   ]
 }
