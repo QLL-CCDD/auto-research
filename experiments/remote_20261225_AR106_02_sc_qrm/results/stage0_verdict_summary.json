@@ -1,0 +1,37 @@
+{
+  "idea_id": "AR106-02",
+  "method": "SC-QRM (P0 blind-review revised)",
+  "stage": "stage0_probe_duel",
+  "decision": "STOP_FALSIFIED",
+  "reason": "Failed both Stage-0a and Stage-0b pre-registered gates on real MetaWorld 3D manipulation (door-open & drawer-open, 3 paired probe seeds [101, 102, 103], strict FP32 same-GPU per task). On real MetaWorld, Vanilla_QRM_All near-miss terminal false-peak rate stayed 2.5%-7.5% (well below the 15% gate, AUROC=1.000) and adding failed trajectories substantially helped Vanilla_QRM_All over Veto0a_SuccessOnly (0% -> 73.3% on door-open K=10; 13.3% -> 86.7% on drawer-open K=25). On paired 3-seed K=10 full 10-arm duels, Ours_SC_QRM lost to unmodified Vanilla_QRM_All on door-open (66.67% vs 73.33% SR, AUC 28.00% vs 46.67%, delta_net=-6.66 pp) and lost to Veto1a_Stratified_TermBCE (60.00% vs 66.67% SR, delta_net=-6.67 pp) while tying SR and losing AUC to 2-line Veto0b_Stratified5050_QRM (60.00% vs 60.00% SR, AUC 17.33% vs 28.00%) on drawer-open. At K=25 on drawer-open, Vanilla_QRM_All (86.67%) and Veto0b (66.67%) decisively outperformed Ours_SC_QRM (33.33%).",
+  "blind_review_p0_fixes_applied": [
+    "P0-1: Faithful HiRE (arXiv:2609.27068v1 §4.2, B+=G+, B-=G_fail_term only) + Veto1a (Veto0b 50/50 + 10-line terminal BCE) + uniform sigma_d ScaleNorm on D_succ across all quasimetric arms.",
+    "P0-2: Dropped falsified Soft-min (QRM Table 7 -9.0 pp); replaced with multimodal pessimistic UCB d_pess = mu_d + beta_unc*|d1-d2| + hard min_g, bounded low-margin terminal push + forward failure-absorption risk, and explicit Part-0 dissection of stalled traps vs irreversible one-way slips vs rim-repulsion moat.",
+    "P0-3: Executed 5-min anti-0%-floor health checks (v1 & v2), fixed early-termination entropy penalty & LayerNorm TwinQ + init_alpha=0.05 uniformly across all arms, verified Ng et al. (1999) PBRS absorbing-terminal unit assertion.",
+    "P0-4: OGBench play failure-label pitfall avoided; stopped before Suite 2."
+  ],
+  "cold_water_four_questions": {
+    "Q1_delta_net_vs_strongest_baseline": {
+      "door_open_K10_qrm_direct_pp": -6.66,
+      "door_open_K10_strongest_baseline": "Vanilla_QRM_All (73.33% SR, 46.67% AUC) vs Ours_SC_QRM (66.67% SR, 28.00% AUC)",
+      "drawer_open_K10_sparse_plus_pbrs_pp": -6.67,
+      "drawer_open_K10_strongest_baseline": "Veto1a_Stratified_TermBCE (66.67% SR) & Veto0b_Stratified5050 (60.00% SR, 28.00% AUC) vs Ours_SC_QRM (60.00% SR, 17.33% AUC)",
+      "door_open_K25_qrm_direct_pp": 60.0,
+      "drawer_open_K25_sparse_plus_pbrs_pp": -53.34
+    },
+    "Q2_main_vs_guardrail_split": "Part 0 (6D exact-GT diagnostic MDP) verified theoretical mechanics in isolation (stalled_fp 1.00 -> 0.00, viol_s 1.419 -> 0.047, prefix rho=1.00, rim_margin=+0.49, honest one-way slip pre-slip boundary slE=0.42), but real 3D MetaWorld (door-open, drawer-open, peg-insert-side) falsified the premise and method advantage.",
+    "Q3_where_it_fails": "Fails on real MetaWorld tasks where Vanilla_QRM_All already achieves AUROC=1.000 and 2.5%-7.5% terminal false-peak rate; on drawer-open, bounded terminal push + 50/50 inflated terminal false-peak rate from 3.3% (Vanilla) to 41.7% (SC-QRM) and dropped K=25 SR from 86.7% to 33.3%; on Part 0 one-way irreversible slips, reverse triangle inequality becomes vacuous (d_back=46.57 vs d_fwd=10.98) leaving 41.7% early pre-slip false peaks.",
+    "Q4_independent_sample_size": "3 disjoint probe seeds [101, 102, 103] x 20 eval episodes/seed = 60 paired eval episodes per arm per (task, K); holdout seeds [201..205] untouched and strictly disjoint."
+  },
+  "evidence_files": [
+    "experiments/remote_20261225_AR106_02_sc_qrm/results/part0_exact_6d_mdp.json",
+    "experiments/remote_20261225_AR106_02_sc_qrm/results/stage0_health_check_v2.json",
+    "experiments/remote_20261225_AR106_02_sc_qrm/results/stage0_duel_door_open.json",
+    "experiments/remote_20261225_AR106_02_sc_qrm/results/stage0_duel_drawer_open.json"
+  ],
+  "generator_scripts_retained_G35": [
+    "experiments/remote_20261225_AR106_02_sc_qrm/qrm_core.py",
+    "experiments/remote_20261225_AR106_02_sc_qrm/run_part0_exact_6d_mdp.py",
+    "experiments/remote_20261225_AR106_02_sc_qrm/run_stage0_metaworld.py"
+  ]
+}
