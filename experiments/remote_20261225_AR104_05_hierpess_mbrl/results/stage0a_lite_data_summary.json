@@ -1,0 +1,194 @@
+{
+  "experiment": "AR104-05_hierpess_mbrl_stage0a_lite",
+  "phase": "data",
+  "external_review_patches_applied": [
+    "P0_1_prop1_kmc5_iqr_unbiasedmve_wcut",
+    "P0_2_5fold_cvnll_hom_me",
+    "P0_3_tunedbeta_histk4_rnd_film",
+    "P0_4_tempered_infogate_hull_split",
+    "P0_5_stage0a_lite_beheading"
+  ],
+  "fp32_hardware": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.5.1+cu124"
+  },
+  "seeds": [
+    101,
+    102
+  ],
+  "config": {
+    "C": 4,
+    "B": 5,
+    "beta_in": 1.5,
+    "beta_sweep": [
+      0.1,
+      0.3,
+      0.5,
+      1.0,
+      1.5
+    ],
+    "rnd_beta_sweep": [
+      0.3,
+      1.0
+    ],
+    "grad_steps": 20000,
+    "ens_epochs": 80,
+    "prior_scale": 0.25,
+    "overlap": 0.15,
+    "cv_delta_min": 0.15
+  },
+  "results": {
+    "halfcheetah:discrete": {
+      "task": "halfcheetah",
+      "env_id": "HalfCheetah-v4",
+      "subtrack": "discrete",
+      "overlap": null,
+      "zero_t0_leakage": {
+        "zero_t0_leakage_verified": true,
+        "window": "halfcheetah_discrete_t0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "tr_0_light_fast",
+          "tr_1_midlight",
+          "tr_2_midheavy",
+          "tr_3_heavy_slow",
+          "te_in_0_light_mid",
+          "te_in_1_nominal_mid",
+          "te_in_2_heavy_mid",
+          "te_in_3_cross_02",
+          "te_in_4_cross_13",
+          "te_out_0_ultralight",
+          "te_out_1_light_stik",
+          "te_out_2_light_weak",
+          "te_out_3_heavy_slip",
+          "te_out_4_ultraheavy"
+        ]
+      },
+      "disjoint_physics": {
+        "n_train_regimes": 4,
+        "n_test_regimes": 10,
+        "min_l2_dist": 0.118004,
+        "train_sha": "1fd46108a421a4ec",
+        "test_sha": "0f4f60588c753b51"
+      },
+      "stats": {
+        "N_transitions": 200000,
+        "K_trajectories": 200,
+        "mean_ep_return": 2089.54,
+        "std_ep_return": 1175.79,
+        "min_ep_return": -505.12,
+        "p20_ep_return": 683.33,
+        "per_regime_mean_return": {
+          "tr_0_light_fast": 1948.38,
+          "tr_1_midlight": 2110.66,
+          "tr_2_midheavy": 2622.46,
+          "tr_3_heavy_slow": 1676.65
+        },
+        "per_regime_mean_len": {
+          "tr_0_light_fast": 1000.0,
+          "tr_1_midlight": 1000.0,
+          "tr_2_midheavy": 1000.0,
+          "tr_3_heavy_slow": 1000.0
+        }
+      },
+      "min_behavior_bar": 2500.0
+    },
+    "halfcheetah:confounded": {
+      "task": "halfcheetah",
+      "env_id": "HalfCheetah-v4",
+      "subtrack": "confounded",
+      "overlap": 0.15,
+      "zero_t0_leakage": {
+        "zero_t0_leakage_verified": true,
+        "window": "halfcheetah_confounded_ov15_t0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "tr_0_light_fast",
+          "tr_1_midlight",
+          "tr_2_midheavy",
+          "tr_3_heavy_slow",
+          "te_in_0_light_mid",
+          "te_in_1_nominal_mid",
+          "te_in_2_heavy_mid",
+          "te_in_3_cross_02",
+          "te_in_4_cross_13",
+          "te_out_0_ultralight",
+          "te_out_1_light_stik",
+          "te_out_2_light_weak",
+          "te_out_3_heavy_slip",
+          "te_out_4_ultraheavy"
+        ]
+      },
+      "disjoint_physics": {
+        "n_train_regimes": 4,
+        "n_test_regimes": 10,
+        "min_l2_dist": 0.118004,
+        "train_sha": "1fd46108a421a4ec",
+        "test_sha": "0f4f60588c753b51"
+      },
+      "stats": {
+        "N_transitions": 200000,
+        "K_trajectories": 200,
+        "mean_ep_return": 2285.23,
+        "std_ep_return": 1138.56,
+        "min_ep_return": -415.81,
+        "p20_ep_return": 935.59,
+        "per_regime_mean_return": {
+          "tr_0_light_fast": 1808.54,
+          "tr_1_midlight": 2706.23,
+          "tr_2_midheavy": 2756.82,
+          "tr_3_heavy_slow": 1869.32
+        },
+        "per_regime_mean_len": {
+          "tr_0_light_fast": 1000.0,
+          "tr_1_midlight": 1000.0,
+          "tr_2_midheavy": 1000.0,
+          "tr_3_heavy_slow": 1000.0
+        },
+        "group_sa_support_separability_auroc": 0.9862
+      },
+      "min_behavior_bar": 2500.0
+    },
+    "hopper:medium_expert_hom": {
+      "task": "hopper",
+      "env_id": "Hopper-v4",
+      "subtrack": "medium_expert_hom",
+      "overlap": null,
+      "zero_t0_leakage": {
+        "zero_t0_leakage_verified": true,
+        "window": "hopper_medium_expert_hom_t0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "hom_nominal",
+          "te_nominal_ref"
+        ]
+      },
+      "disjoint_physics": {
+        "homogeneous": true
+      },
+      "stats": {
+        "source": "official_D4RL_hopper_medium_expert_v2",
+        "N_transitions": 201047,
+        "K_trajectories": 323,
+        "mean_ep_return": 2088.99,
+        "std_ep_return": 1046.94,
+        "medium_trajs": 221,
+        "expert_trajs": 102,
+        "medium_policy_mean_return": 1412.35,
+        "expert_policy_mean_return": 3555.04
+      },
+      "min_behavior_bar": 1500.0
+    }
+  },
+  "total_wall_s": 294.05
+}
