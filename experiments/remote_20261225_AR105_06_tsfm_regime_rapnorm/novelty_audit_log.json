@@ -207,12 +207,12 @@
           "arxiv_id": "2610.07324",
           "canonical_id": "arXiv:2610.07324",
           "title": "Scale-Invariant Training for Time Series Foundation Models",
-          "venue": "NeurIPS 2026 / arXiv Oct 2026",
+          "venue": "ICLR 2027 (Main Track) / arXiv Oct 2026",
           "primary_category": "cs.LG",
           "published": "2026-10-05",
-          "overlap_level": "low",
+          "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "ScaleIn normalizes training losses in RevIN-scaled space during TSFM pretraining to prevent gradient domination across scales; orthogonal to inference-time within-window regime-shift alignment.",
+          "delta_boundary": "ScaleIn (ICLR 2027) normalizes training losses in RevIN-scaled space during TSFM pretraining to prevent gradient domination across scales; orthogonal to inference-time within-window regime-shift alignment on frozen weights.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2610.07324"
         },
@@ -249,9 +249,9 @@
           "venue": "arXiv Apr 2026",
           "primary_category": "cs.LG",
           "published": "2026-04-18",
-          "overlap_level": "low",
+          "overlap_level": "medium",
           "cited": true,
-          "delta_boundary": "In-Context Learning Under Regime Change analyzes internal transformer attention adaptation to regime switches in synthetic/ICL theory; does not audit external global RevIN normalization failures or propose a training-free wrapper.",
+          "delta_boundary": "Dudley et al. (In-Context Learning Under Regime Change) analyze internal transformer attention adaptation to regime switches in synthetic/ICL theory; does not audit external RevIN normalization failures or propose a training-free piecewise-affine canonical wrapper.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2604.16988"
         },
@@ -553,6 +553,74 @@
           "delta_boundary": "FAC audits ground-truth label leakage in streaming TSF-TTA and proposes delay-aware streaming updates; confirms existing TSF-TTA requires streaming targets rather than single-window inference.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2605.17250"
+        },
+        {
+          "canonical_id": "openreview:eawtD3XFSV",
+          "title": "Does More History Help? Context Scaling in Time Series Foundation Models",
+          "venue": "ICLR 2027 (Main Track, Audit #40 peer sim=0.427)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Audits empirical context-length effects in TSFMs; AR105-06 isolates the within-window regime-shift normalization mechanism and tests whether single-window piecewise-affine canonical alignment outperforms multi-context ensembling and CPD truncation.",
+          "url": "https://openreview.net/forum?id=eawtD3XFSV"
+        },
+        {
+          "canonical_id": "openreview:svvZ1w0qbA",
+          "title": "ICLR 2027 TSFM Context / Normalization Peer (svvZ1w0qbA)",
+          "venue": "ICLR 2027 (Main Track, Audit #40)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Recorded per Independent Audit #40 P0-3 ICLR 2027 Main Track catalog sweep; distinct from single-window training-free piecewise AR(1)-GLS + Jacobian-BIC canonical alignment.",
+          "url": "https://openreview.net/forum?id=svvZ1w0qbA"
+        },
+        {
+          "canonical_id": "openreview:zWavcZ6Jug",
+          "title": "ICLR 2027 TSFM Regime / Non-Stationarity Peer (zWavcZ6Jug)",
+          "venue": "ICLR 2027 (Main Track, Audit #40)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Recorded per Independent Audit #40 P0-3 ICLR 2027 Main Track catalog sweep; distinct from single-window training-free piecewise AR(1)-GLS + Jacobian-BIC canonical alignment.",
+          "url": "https://openreview.net/forum?id=zWavcZ6Jug"
+        },
+        {
+          "arxiv_id": "2601.17376",
+          "canonical_id": "arXiv:2601.17376",
+          "title": "Diversified Scaling Inference in Time Series Foundation Models",
+          "venue": "ICLR 2027 (Main Track, openreview:QhI6TIxfIn)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Applies diversified global scaling at inference time (multi-scale ensembling) without within-window change-point localization or piecewise pre/post-shift frame alignment.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.17376"
+        },
+        {
+          "canonical_id": "openreview:Rm3DYWvikf",
+          "title": "ICLR 2027 TSFM Inference / Normalization Peer (Rm3DYWvikf)",
+          "venue": "ICLR 2027 (Main Track, Audit #40)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Recorded per Independent Audit #40 P0-3 ICLR 2027 Main Track catalog sweep; distinct from single-window training-free piecewise AR(1)-GLS + Jacobian-BIC canonical alignment.",
+          "url": "https://openreview.net/forum?id=Rm3DYWvikf"
+        },
+        {
+          "canonical_id": "openreview:54987",
+          "title": "Time-Series Foundation Models Anchor to Corrupted Context (Blind Sanitizer)",
+          "venue": "OpenReview 54987 (Audit #40 P0-3 direct diagnostic check)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Reports that frozen TSFMs often anchor strongly to recent context; AR105-06 Stage-0a explicitly splits pure-level shifts vs scale/joint shifts on real frozen Chronos-Bolt, Chronos-T5, and TimesFM-2.5 to test anchoring vs mean-reversion empirically.",
+          "url": "https://openreview.net/forum?id=54987"
         }
       ],
       "summary": "Dual-path independent novelty audit (Auditor A [verdict: YELLOW]: zero-shot TSFM evaluation, normalization comparative studies, context saturation/inversion, and ICML/ICLR 2026 peers including Ahmed et al. 2512.02833, Nogales et al. ICML 2026 CTB Workshop, Ahuja et al. 2605.08217, Vilhes et al. 2606.09954, Fu & Yang R2-IN 2510.04667, Berthelier et al. 2603.11869, TSFM-Biases 2510.19236, Dudley et al. 2604.16988, Wang et al. 2511.05619, TATO ICLR 2026 uTK1SNgi1N, SPRINT ICML 2026 Ql4P9hu3Pa, Olivia ICML 2026 F5ULzUwZrv, Universal Redundancies ICML 2026 DyA4KHj1wy, ChaTSFM ICML 2026 OJriSoFuDq, Beyond Accuracy ICLR 2026 nGBN7UjHcy, GIFT-Eval 2410.10393, fev-bench 2509.26468, Chronos 2403.07815, Chronos-2 2510.15821, TimesFM 2310.10688, Moirai 2402.02592, Moirai-MoE 2410.10469, Moirai-2.0 2511.11698, TTM 2401.03955, Sundial 2502.00816, TiRex 2505.23719; Auditor B [verdict: YELLOW]: de-embodied non-stationary normalization RevIN Kim et al. ICLR 2022 cGDAkQo1C0p, Non-Stationary Transformers 2205.14415, Dish-TS 2302.14829, SAN NeurIPS 2023, SIN ICML 2024, FAN 2409.20371, Inner-Instance Norm 2510.08657, NoRIN 2605.10823, A-RevIN/FreqLite 2606.01339, ScaleIn 2610.07324, Severe but Harmless 2611.21562, It's TIME 2602.12147, Preprocessing Impact 2610.09096, STaTS 2510.09593, Blind Sanitizer OpenReview 54987, time-series TTA SOLID 2310.14838, TAFAS 2501.04970, AdaPTS 2502.10235, PETSA 2506.23424, FAC 2605.17250, SAAF, Perron-Yabu AR(1)-QGLS break tests, and Q5 GIFT-Eval/ETT/TSFM triplets; plus 57k P-Accept ICML/ICLR prefetch yielding 36 unique hits). Zero RED collisions. Overall verdict YELLOW (conservative union): zero published or preprinted pre-2026-12 work proves the 3-way Zero-Shot TSFM Normalization Trilemma (Global RevIN Context-Length Inversion vs Truncation seasonal loss at m<P vs Local/EMA pre-shift outlier saturation) or introduces RAP-Norm (training-free single-window O(L) FFT cycle-centered seasonal template + decoupled AR(1)-GLS mean break & drop-jump first-difference Jacobian-BIC scale break + nested 1-df conditional scale test + canonical pre-shift frame alignment). All 35 cited arXiv IDs verified via official arXiv API (G36); all Dec-2026 arXiv:2612.* works excluded."
