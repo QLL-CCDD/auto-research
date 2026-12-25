@@ -340,11 +340,35 @@ def dopt_ambient_mf_backward(
         out_0 = U0.T @ wx @ U0
         return torch.cat([svec_n(out_x), out_y, svec_0(out_0)], dim=0)
 
+    # Basic SPD diagonal preconditioner for dOPT-MF (G8 fairness parity with QBM/Veto-1a/Bellon):
+    # Diagonal of H*(E) = X^+ E S* + S* E X^+ in svec(S^n):
+    #   diag(i==j): 2 X^+_{ii} S*_{ii}
+    #   diag(i<j):  X^+_{ii} S*_{jj} + X^+_{jj} S*_{ii} + 2 X^+_{ij} S*_{ij}
+    xp_diag = torch.diagonal(X_pinv)
+    s_diag = torch.diagonal(S_star)
+    dH_off = (
+        xp_diag[rows_n] * s_diag[cols_n]
+        + xp_diag[cols_n] * s_diag[rows_n]
+        + 2.0 * X_pinv[rows_n, cols_n] * S_star[rows_n, cols_n]
+    )
+    is_diag_n = rows_n == cols_n
+    dH = torch.where(is_diag_n, 2.0 * xp_diag[rows_n] * s_diag[rows_n], dH_off)
+    pos_dH = dH[dH > 1e-12]
+    floor_H = max(float(pos_dH.median().item()) * 1e-3 if pos_dH.numel() > 0 else 1.0, 1e-4)
+    inv_dH = 1.0 / dH.clamp_min(floor_H)
+    med_inv_dH = float(inv_dH.median().item()) if inv_dH.numel() > 0 else 1.0
+    inv_hy = torch.full((m,), 1.0 / max(med_inv_dH, 1e-6), dtype=torch.float64, device=dev)
+    inv_h0 = torch.full((N0,), 1.0 / max(med_inv_dH, 1e-6), dtype=torch.float64, device=dev)
+    inv_diag_full = torch.cat([inv_dH, inv_hy, inv_h0], dim=0)
+
+    def precond(vec: torch.Tensor) -> torch.Tensor:
+        return inv_diag_full * vec
+
     rhs = torch.zeros(N + m + N0, dtype=torch.float64, device=dev)
     rhs[:N] = svec_n(0.5 * (G_X + G_X.T))
 
     sol, info = preconditioned_minres(
-        matvec, rhs, precond=None, tol=tol, max_iter=max_iter, time_limit_s=time_limit_s
+        matvec, rhs, precond=precond, tol=tol, max_iter=max_iter, time_limit_s=time_limit_s
     )
     W_X = smat_n(sol[:N])
     W_y = sol[N : N + m]
@@ -690,12 +714,13 @@ def veto1c_unrolled_bm_alm_backward(
         return out
 
     for _ in range(K_steps):
-        CV = C_matmul_diff(V)
-        viol = sdp.A_VVt(V) - b_param
+        Vp = sdp.P_null(V)
+        CV = C_matmul_diff(Vp)
+        viol = sdp.A_VVt(Vp) - b_param
         y_eff = y - rho * viol
-        AT_V = sdp.AT_y_V(y_eff, V)
-        grad_V = 2.0 * (CV - AT_V)
-        V = V - step_size * grad_V
+        AT_V = sdp.AT_y_V(y_eff, Vp)
+        grad_V = 2.0 * sdp.P_null(CV - AT_V)
+        V = sdp.P_null(Vp - step_size * grad_V)
         viol_new = sdp.A_VVt(V) - b_param
         y = y - rho * viol_new
 

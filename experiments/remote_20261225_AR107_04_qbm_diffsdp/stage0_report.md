@@ -139,7 +139,58 @@ Sources: `stage0b_results.json`, `stage0b_diag_results.json`, `stage0b_gate1_clo
 
 ---
 
-## 4. Artifact & Preflight Provenance
+## 4. Gate-1 `HOLD` Surgical Round (A4 + A3 + A2 + A1, `1.345 GPUh <= 1.50 GPUh`)
+
+Following Gate-1 cold review (`HOLD` on `5e72673e`), we executed a strictly bounded 1-round surgical remediation (`Step 1: 0.168 GPUh`; `Step 2: 0.475 GPUh initial + 0.702 GPUh v2 = 1.177 GPUh`; round total `1.345 GPUh <= 1.50 GPUh`) across **3 probe seeds `[42, 43, 44]`** (never touching `holdout_seeds [101, 202, 303]`).
+
+### 4.1 Step 1 — A4 (Duplicate Lanczos Fix + QR `J_M`) & A3 (Forward Polish + Preconditioned `dOPT-MF`)
+Source: `run_step1_a3a4_fix.py` $\to$ `stage0a_a3a4_fix.json` (`qbm_sdp_core.py`, `baselines_stage0a.py`)
+
+| Real Graph | $n$ | $r^\star$ | $\kappa(\Sigma)$ | `SU_norm` / `prim_inf` | Polish $<10^{-9}$ | QBM Bwd (ms / it) | Bellon `Veto-1a+` (ms / it / sp) | `Veto-1a (2r*)` (ms / it / sp) | `dOPT-MF` (SPD Precond, ms / conv) |
+|---|---:|---:|---:|---:|:---:|---:|---:|---:|---:|
+| `cora_sub_100` | 100 | 3 | `9.9` | `7.59e-16 / 5.77e-15` | **PASS** | `377.9` / `260` | `326.4` / `260` (`0.86x`) | `490.1` / `560` (`1.30x`) | `1,775.9` / `False` (`rel_res=2.77`) |
+| `cora_sub_250` | 250 | 3 | `4.5` | `1.85e-15 / 3.91e-14` | **PASS** | `385.9` / `340` | `339.3` / `360` (`0.88x`) | `496.0` / `620` (`1.29x`) | `1,768.5` / `False` (`rel_res=26.3`) |
+| `cora_sub_500` | 500 | 3 | `3.3` | `7.17e-16 / 4.26e-14` | **PASS** | `503.4` / `520` | `515.2` / `500` (`1.02x`) | `537.6` / `840` (`1.07x`) | `2,690.8` / `False` (`rel_res=62.2`) |
+| `gset_G43_1000` | 1000 | 11 | `8.8` | `4.14e-15 / 9.09e-13` | **PASS** | `673.0` / `700` | `713.5` / `860` (`1.06x`, `1.23x` it) | `1,052.8` / `1500` (`1.56x`) | `6,328.7` / `False` (`9.40x`, `18.4x` VRAM) |
+| `cora_full_2708` | 2708 | 5 | `3.4` | `1.18e-15 / 5.13e-11` | **PASS** | `816.7` / `980` | `910.1` / `1160` (`1.11x`, `1.18x` it) | `1,248.3` / `2000` (`1.53x`) | `eigh`-only `74.8ms` / `339 MiB` |
+| `citeseer_full_3327`* | 3327 | 12 | `1732.8` | `2.68e-03 / 1.22e-03` | **FAIL** | `1,440.6` / `2000` | `1,665.1` / `2000` (`1.16x`) | `1,284.6` / `2000` (`0.89x`) | `eigh`-only `119.1ms` / `511 MiB` |
+
+*Controlled $\kappa(\Sigma)$ sweep after A4 fix (with CUDA warmup): `kappa=1.0 -> 0.97x wall (1.00x it)`, `kappa=10 -> 1.35x wall (1.21x it)`, `kappa=100 -> 1.41x wall (1.50x it)`, `kappa=1000 -> 1.65x wall (1.79x it)`. Disconnected `citeseer_full_3327` (438 components / 48 isolated vertices) remained unconverged at `SU=2.68e-3, kap=1732.8` (disclosed transparently).
+
+### 4.2 Step 2 — A2 (`G8` Parity) & A1 (3-Seed Joint $(C_\theta, b_\theta)$ Decision-Focused Learning)
+Source: `run_step2_a1a2_fix.py` $\to$ `stage0b_step2_a1a2.json` (`probe_seeds = [42, 43, 44]`, identical 150-ep pretrained `pre_state`, matched LR grid `{5e-3, 2e-2}` for BOTH `QBM` and `JFB1`, `>=` / `<=` tie handling, FP64 `Kleindessner-FT`, dense `SoftFair` evals at `ep={1,3,5,10,15,30,...,150}`).
+
+#### Benchmark 2: `UCI Adult` ($n=2{,}000$, Nullspace Fair SDP DFL, 3 Probe Seeds `[42, 43, 44]`) — **CLEAR 3/3 WIN**
+
+| Arm (all starting from identical 150-ep `pre_state` MLP) | `test_regret` ($\downarrow$) | `test_acc` (best reg / best acc) | `test_balance` ($\uparrow$) | `all_balance` ($\uparrow$) | Hard Feasibility (`prim / fair`) |
+|---|---:|---:|---:|---:|---:|
+| `Two-Stage Fair SDP` (ep 0) | `-0.0809 ± 0.0104` | `70.13% ± 2.33%` | `0.8727 ± 0.0900` | `0.8598 ± 0.0850` | `<1e-11 / <1e-16` |
+| `Kleindessner-FT` (FP64, same `pre_state`) | `-0.0752 ± 0.0126` | `72.04% ± 4.13%` | `0.7192 ± 0.1145` | `0.7005 ± 0.1329` | **`diag_v = 21.1–26.4`** |
+| `SoftFair-FT` (`lam=100`, dense ep) | `-0.2481 ± 0.0399` | `79.62% ± 2.17%` | `0.7198 ± 0.1619` | `0.680 ± 0.15` | `fair_v = 2.7e-2..1.1e-1` |
+| `1-Step JFB` (`lr=0.02`, best of grid) | `-0.1465 ± 0.0271` | `77.78% / 78.51%` | `0.8198 ± 0.0637` | `0.7818 ± 0.0608` | `5.6e-12 / 2.1e-17` |
+| **`QBM-DiffSDP` (`lr=0.02`, best of grid)** | **`-0.2020 ± 0.0351`** | `76.36% / 78.33%` | **`0.9726 ± 0.0091`** | **`0.9550 ± 0.0202`** | **`<=6.83e-11 / <=3.12e-17`** |
+
+- `ep 0` Envelope diagnostic (`Adult`): `cos(gC_jfb1, gC_qbm) = 0.132..0.169`; `g_gamma` flipped sign on seed 44. `QBM-DiffSDP` beat `1-Step JFB` on **3/3 seeds** in `test_regret` (`-0.2020 vs -0.1465`, `+37.8%`), `test_balance` (`+0.153`), and `all_balance` (`+0.173`), and crushed `Kleindessner-FT` (`+4.3..+6.3 pp` acc, `2.69×` better regret, `diag_v = 21–26` vs `6.8e-11`) and `Two-Stage` (`+6.2..+8.2 pp` acc, `2.50×` better regret).
+
+#### Benchmark 1: `Cora-CC` ($n=2{,}708$, Joint $(C_\theta, b_\theta)$ DFL, 3 Probe Seeds `[42, 43, 44]`) — **SPLIT / DEAD TIE ON REGRET**
+
+| Arm (all starting from identical 150-ep `pre_state` GCN) | `test_regret` ($\downarrow$) | `test_ARI` ($\uparrow$) | `test_NMI` ($\uparrow$) | `gamma_err` ($\downarrow$) | Hard Feasibility |
+|---|---:|---:|---:|---:|---:|
+| `Two-Stage SDP` (ep 0) | `-0.1956 ± 0.0080` | `0.1665 ± 0.0302` | `0.2477 ± 0.0249` | `0.2400` | `<1e-11` |
+| `DMoN + AL` (FT, dense ep) | `-0.2287 ± 0.0046` | **`0.4699 ± 0.0116`** | **`0.5304 ± 0.0064`** | — | `diag_v = 0.835–0.847` |
+| `1-Step JFB` (`lr=0.02`, best of grid) | **`-0.2837 ± 0.0490`** | `0.1210 ± 0.0113` | `0.2073 ± 0.0059` | `0.1326 ± 0.0881` | `<=2.3e-11` |
+| **`QBM-DiffSDP` (`lr=0.02`, best of grid)** | **`-0.2837 ± 0.0316`** | `0.1868 ± 0.0130` | `0.2494 ± 0.0030` | **`0.0466 ± 0.0317`** | **`<=6.04e-12`** |
+
+- `ep 0` Envelope diagnostic (`Cora`): `cos(gC_jfb1, gC_qbm) = 0.324..0.445`; `g_gamma` flipped sign on seed 43 (where `QBM` beat `JFB1` `-0.3246 vs -0.2397`). Across 3 seeds, `QBM-DiffSDP` beat `1-Step JFB` on 3/3 seeds in `test_ARI` (`+6.57 pp`), `test_NMI` (`+4.21 pp`), and `gamma_err` (`2.84×` tighter), **BUT** tied `1-Step JFB` on primary `test_regret` (`-0.28370 vs -0.28373`, losing 2/3 seeds on regret despite ~150× slower backward), and both SDP arms trailed unconstrained `DMoN+AL` (`0.5304 NMI / 0.4699 ARI`) on clustering metrics.
+
+### 4.3 Hard Early-Stop Check #2 Verdict (Proposal to Leader)
+- **Hard Stop Criterion**: Must consistently beat LR-tuned `1-Step JFB`, `Kleindessner-FT`, `Two-Stage SDP`, and parity `Veto-1d` with `<1e-5` feasibility on **>= 2** real public downstream tasks.
+- **Measured Outcome**: **1 clear 3/3-seed win** (`UCI Adult n=2000` Nullspace Fair SDP) + **1 split/tie** (`Cora-CC n=2708`: dead tie `-0.2837` vs 4ms `1-Step JFB` on primary `test_regret`, clustering below unconstrained `DMoN+AL`), plus modest real-graph speedup over `Bellon SIOPT'24` (`1.02x–1.16x`, only widening to `1.35x–1.65x` at synthetic $\kappa(\Sigma)=10..10^3$) and disconnected `citeseer_full_3327` polish non-convergence (`SU=2.68e-3`).
+- **Honest Recommendation**: Trigger Hard Early-Stop Check #2 and propose **Honest `STOP`** to the leader (no second Gate-1 cold review burn).
+
+---
+
+## 5. Artifact & Preflight Provenance
 - Core implementation: `qbm_sdp_core.py`, `baselines_stage0a.py`, `data_loaders.py`
-- Raw JSONs & generators (`G35` 1-to-1): `run_stage0a.py` $\to$ `stage0a_results.json`; `run_stage0b.py` $\to$ `stage0b_results.json`; `run_stage0b_diag.py` $\to$ `stage0b_diag_results.json`; `run_stage0b_cora_cc.py` $\to$ `stage0b_cora_cc.json`; `run_stage0b_gate1_closure.py` $\to$ `stage0b_gate1_closure.json`
+- Raw JSONs & generators (`G35` 1-to-1): `run_stage0a.py` $\to$ `stage0a_results.json`; `run_stage0b.py` $\to$ `stage0b_results.json`; `run_stage0b_diag.py` $\to$ `stage0b_diag_results.json`; `run_stage0b_cora_cc.py` $\to$ `stage0b_cora_cc.json`; `run_stage0b_gate1_closure.py` $\to$ `stage0b_gate1_closure.json`; `run_step1_a3a4_fix.py` $\to$ `stage0a_a3a4_fix.json`; `run_step2_a1a2_fix.py` $\to$ `stage0b_step2_a1a2.json`
 - Novelty audit: `novelty_audit_log.json` (updated with 4 external-review arXiv entries, `YELLOW`, 0 `RED`).

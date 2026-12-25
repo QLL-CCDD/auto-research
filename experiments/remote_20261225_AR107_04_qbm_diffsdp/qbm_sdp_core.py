@@ -657,6 +657,7 @@ class ActiveFaceKKT:
         delta_perp_val: float = 1e-6,
         lanczos_steps: int = 25,
         check_lanczos: bool = True,
+        lam_min_S_perp: Optional[float] = None,
     ):
         self.sdp = sdp
         self.U = U
@@ -667,10 +668,15 @@ class ActiveFaceKKT:
         self.d_M = self.r * (self.r + 1) // 2
         self.US = U * Sigma.unsqueeze(0)  # (n, r*)
 
-        # 1. Assemble tiny m x d_M active-face Jacobian J_M & thin SVD
+        # 1. Assemble tiny m x d_M active-face Jacobian J_M & QR-accelerated thin SVD
         self.JM = sdp.assemble_JM(U)  # (m, d_M)
         if self.d_M > 0:
-            Qm, sm, Vmt = torch.linalg.svd(self.JM, full_matrices=False)
+            if self.m >= self.d_M:
+                Q_qr, R_qr = torch.linalg.qr(self.JM, mode="reduced")
+                U_r, sm, Vmt = torch.linalg.svd(R_qr, full_matrices=False)
+                Qm = Q_qr @ U_r
+            else:
+                Qm, sm, Vmt = torch.linalg.svd(self.JM, full_matrices=False)
             self.s_JM = sm
             self.sigma_min_JM = float(sm[-1].item()) if sm.numel() > 0 else 0.0
             self.sigma_max_JM = float(sm[0].item()) if sm.numel() > 0 else 0.0
@@ -691,13 +697,17 @@ class ActiveFaceKKT:
         self.U_block = (
             U if sdp.Q_null is None else torch.cat([U, sdp.Q_null], dim=1).contiguous()
         )
-        # 2. Check lambda_min(S_perp) via deflated matrix-free Lanczos on col([U, Q_null])^perp
-        # Continuous smooth damping floor per external review P0 #2:
-        # delta_eff = max(0, delta_perp_thresh - lam_min(S_perp)) (zero step discontinuity!)
+        # 2. Reuse cached forward lam_min(S_perp) (A4 fix: zero redundant Lanczos in backward!)
+        # Only run deflated Lanczos if caller did not supply cached lam_min_S_perp and check_lanczos=True.
         self.delta_perp = 0.0
         self.delta_perp_triggered = False
         self.lam_min_S_perp = float("nan")
-        if check_lanczos:
+        if lam_min_S_perp is not None and math.isfinite(lam_min_S_perp):
+            self.lam_min_S_perp = float(lam_min_S_perp)
+            if self.lam_min_S_perp < delta_perp_thresh:
+                self.delta_perp = float(delta_perp_thresh - self.lam_min_S_perp)
+                self.delta_perp_triggered = True
+        elif check_lanczos:
             lam_perp, _ = lanczos_min_eig(
                 lambda v: sdp.S_V(y, v),
                 self.n,
@@ -877,27 +887,48 @@ class ActiveFaceKKT:
 # + Lanczos Certificate + Rank-1 Saddle Escape
 # ---------------------------------------------------------------------------
 
+def _alm_constraint_weights(sdp: StructuredSDP) -> torch.Tensor:
+    """Per-constraint diagonal scaling for BM-ALM penalty so global low-rank constraints
+    (e.g. (1/n) 1^T X 1 = gamma = O(n)) have O(1) Hessian stiffness matching unit-diagonal rows.
+    Does NOT alter the SDP feasible set A(X) = b.
+    """
+    w = torch.ones(sdp.m, dtype=sdp.dtype, device=sdp.device)
+    if sdp.m_lr > 0:
+        start = sdp.m_diag + sdp.m_pair
+        b_lr = sdp.b[start:]
+        # ||J_bal(V)||_F^2 ~ 4 * max(1, |b_k|) => scale penalty by 1 / max(1, |b_k|)
+        w[start:] = 1.0 / b_lr.abs().clamp_min(1.0)
+    return w
+
+
 def _lbfgs_minimize_alm(
     sdp: StructuredSDP,
     V0: torch.Tensor,
     y: torch.Tensor,
     rho: float,
+    w_alm: Optional[torch.Tensor] = None,
     max_iters: int = 80,
     grad_tol: float = 1e-7,
     history: int = 10,
 ) -> Tuple[torch.Tensor, int]:
     """Fast GPU FP64 L-BFGS inner solver for the BM-ALM subproblem."""
     V = V0.clone()
+    rho_vec = (rho * w_alm) if w_alm is not None else None
 
     def obj_and_grad(V_cur: torch.Tensor) -> Tuple[float, torch.Tensor]:
         Vp = sdp.P_null(V_cur)
         CV = sdp.C_matmul(Vp)
         viol = sdp.A_VVt(Vp) - sdp.b
-        y_eff = y - rho * viol
+        if rho_vec is not None:
+            r_viol = rho_vec * viol
+            y_eff = y - r_viol
+            pen = 0.5 * torch.dot(viol, r_viol)
+        else:
+            y_eff = y - rho * viol
+            pen = 0.5 * rho * torch.dot(viol, viol)
         AT_V = sdp.AT_y_V(y_eff, Vp)
         grad = 2.0 * sdp.P_null(CV - AT_V)
-        # f = <C, VV^T> - <y, viol> + 0.5 * rho * ||viol||^2
-        f = float((Vp * CV).sum() - torch.dot(y, viol) + 0.5 * rho * torch.dot(viol, viol))
+        f = float((Vp * CV).sum() - torch.dot(y, viol) + pen)
         return f, grad
 
     f, g = obj_and_grad(V)
@@ -1011,7 +1042,7 @@ def active_rank_newton_polish(
         kkt = ActiveFaceKKT(
             sdp, U_cur, S_cur, y_cur,
             delta_perp_thresh=1e-7, delta_perp_val=1e-7,
-            lanczos_steps=20, check_lanczos=True,
+            lanczos_steps=16, check_lanczos=(step_idx == 0 or su_norm > 1e-3),
         )
         cur_tol = min(minres_tol, max(1e-13, 1e-3 * math.sqrt(merit) / max(1.0, float(S_cur.norm().item()))))
         eff_max_iter = max(minres_max_iter, min(2500, sdp.n))
@@ -1022,18 +1053,18 @@ def active_rank_newton_polish(
 
         S2 = torch.diag(S_cur * S_cur)
         # Check if full Newton step wants to drop a genuinely vanishing mode across the PSD boundary!
-        # Guard: ONLY drop if KKT solve was accurate (rel_res < 1e-4) AND dropping improves merit
-        # OR the smallest singular value is genuinely tiny (< 0.08 * S_max) with bounded primal jump.
         M_full = 0.5 * ((S2 + d_M) + (S2 + d_M).T)
         ev_full, ec_full = torch.linalg.eigh(M_full)
         if (
             allow_rank_drop
             and U_cur.shape[1] > 1
-            and kkt_inf.get("full_3block_rel_res", 1.0) < 1e-4
+            and kkt_inf.get("full_3block_rel_res", 1.0) < 1e-3
             and float(ev_full[0].item()) <= 0.0
         ):
             pos_mask = ev_full > 1e-6 * float(ev_full[-1].item())
             r_new = max(1, int(pos_mask.sum().item()))
+            # Try full drop first; if too aggressive, also try single-mode tail drop (r_cur - 1)
+            candidates = []
             if r_new < U_cur.shape[1]:
                 ev_p = ev_full[pos_mask]
                 ec_p = ec_full[:, pos_mask]
@@ -1041,25 +1072,33 @@ def active_rank_newton_polish(
                 V_drop = sdp.P_null(
                     U_cur @ B_drop + (d_perp * S_cur.unsqueeze(0)) @ (ec_p / torch.sqrt(ev_p).unsqueeze(0))
                 )
-                U_drop, S_drop, _ = torch.linalg.svd(V_drop, full_matrices=False)
-                y_drop = y_cur + d_y
-                rp_d, rm_d, ry_d, su_d, prim_d, merit_d = kkt_residuals(U_drop, S_drop, y_drop)
-                U_trunc = U_cur[:, :r_new].contiguous()
-                S_trunc = S_cur[:r_new].contiguous()
-                rp_tr, rm_tr, ry_tr, su_tr, prim_tr, merit_tr = kkt_residuals(U_trunc, S_trunc, y_cur)
-                best_m = min(merit_d, merit_tr)
-                best_prim = prim_d if merit_d < merit_tr else prim_tr
-                # Commit rank drop ONLY if it improves merit or genuinely collapses a small tail mode safely
-                if best_m < merit * 2.0 and best_prim < max(1e-2, prim_inf * 20.0):
-                    if merit_d < merit_tr:
-                        U_cur, S_cur, y_cur = U_drop, S_drop, y_drop
-                        r_perp, r_M, r_y, su_norm, prim_inf, merit = rp_d, rm_d, ry_d, su_d, prim_d, merit_d
-                    else:
-                        U_cur, S_cur = U_trunc, S_trunc
-                        r_perp, r_M, r_y, su_norm, prim_inf, merit = rp_tr, rm_tr, ry_tr, su_tr, prim_tr, merit_tr
-                    rank_drops += 1
-                    steps_done = step_idx + 1
-                    continue
+                U_d, S_d, _ = torch.linalg.svd(V_drop, full_matrices=False)
+                candidates.append((U_d, S_d, y_cur + d_y))
+                candidates.append((U_cur[:, :r_new].contiguous(), S_cur[:r_new].contiguous(), y_cur))
+            if U_cur.shape[1] - 1 > r_new:
+                # Gentler single-mode drop of the smallest singular value
+                r_one = U_cur.shape[1] - 1
+                candidates.append((U_cur[:, :r_one].contiguous(), S_cur[:r_one].contiguous(), y_cur))
+
+            best_cand = None
+            best_m = float("inf")
+            best_prim = float("inf")
+            for Uc, Sc, yc in candidates:
+                rpc, rmc, ryc, suc, primc, mc = kkt_residuals(Uc, Sc, yc)
+                if mc < best_m:
+                    best_m = mc
+                    best_prim = primc
+                    best_cand = (Uc, Sc, yc, rpc, rmc, ryc, suc, primc, mc)
+
+            small_tail = float(S_cur[-1].item()) < 0.25 * float(S_cur[0].item())
+            if best_cand is not None and (
+                (best_m < merit * 4.0 and best_prim < max(2e-2, prim_inf * 30.0))
+                or (small_tail and best_prim < 5e-2)
+            ):
+                U_cur, S_cur, y_cur, r_perp, r_M, r_y, su_norm, prim_inf, merit = best_cand
+                rank_drops += 1
+                steps_done = step_idx + 1
+                continue
 
         # Standard backtracking line search with second-order exact PSD retraction
         alpha = 1.0
@@ -1165,19 +1204,20 @@ def solve_qbm_forward(
     V_over_saved = V.clone()
     polish_info: Dict = {}
 
+    w_alm = _alm_constraint_weights(sdp)
     for escape_round in range(max_escapes + 1):
-        # 1. BM-ALM (moderate rho schedule to avoid ill-conditioning L-BFGS)
+        # 1. BM-ALM (diagonally balanced penalty across diag/pair/low-rank constraints)
         sync()
         t0 = time.perf_counter()
         rho = 2.0
         prev_viol = float("inf")
         for outer in range(alm_outer):
             inner_tol = max(1e-9, alm_tol * (0.1 if outer > 3 else 0.5))
-            V, _ = _lbfgs_minimize_alm(sdp, V, y, rho, max_iters=alm_inner, grad_tol=inner_tol)
+            V, _ = _lbfgs_minimize_alm(sdp, V, y, rho, w_alm=w_alm, max_iters=alm_inner, grad_tol=inner_tol)
             viol = sdp.A_VVt(V) - sdp.b
             v_inf = float(viol.abs().max().item())
-            v_norm = float(viol.norm().item())
-            y = y - rho * viol
+            v_norm = float((w_alm.sqrt() * viol).norm().item())
+            y = y - (rho * w_alm) * viol
             SV_norm = float(sdp.S_V(y, V).norm().item()) / max(1.0, float(V.norm().item()))
             if v_inf <= alm_tol and SV_norm <= alm_tol * 5.0:
                 break
@@ -1218,6 +1258,63 @@ def solve_qbm_forward(
             r_star = U.shape[1]
             sync()
             t_polish_ms += (time.perf_counter() - t0) * 1000.0
+            # A3 safeguard: up to 2 warm-started BM-ALM + polish refinement passes when not yet < 1e-9
+            for ref_round in range(2):
+                if (polish_info["final_SU_norm"] <= max(1e-9, polish_tol * 10.0)
+                    and polish_info["final_prim_inf"] <= max(1e-9, polish_tol * 10.0)):
+                    break
+                sync()
+                t0_ref = time.perf_counter()
+                V_ref = U * Sigma.unsqueeze(0)
+                rho_r = 10.0 * (2.0 ** ref_round)
+                prev_vr = float("inf")
+                for _ in range(max(20, alm_outer // 2)):
+                    V_ref, _ = _lbfgs_minimize_alm(
+                        sdp, V_ref, y, rho_r, w_alm=w_alm, max_iters=max(100, alm_inner), grad_tol=1e-9
+                    )
+                    viol_r = sdp.A_VVt(V_ref) - sdp.b
+                    v_inf_r = float(viol_r.abs().max().item())
+                    v_norm_r = float((w_alm.sqrt() * viol_r).norm().item())
+                    y = y - (rho_r * w_alm) * viol_r
+                    sv_r = float(sdp.S_V(y, V_ref).norm().item()) / max(1.0, float(V_ref.norm().item()))
+                    if v_inf_r <= 1e-6 and sv_r <= 1e-5:
+                        break
+                    if v_norm_r > 0.5 * prev_vr:
+                        rho_r = min(rho_r * 2.0, 4000.0)
+                    prev_vr = v_norm_r
+                U_r, S_r, _ = torch.linalg.svd(sdp.P_null(V_ref), full_matrices=False)
+                SU_r = sdp.S_V(y, U_r)
+                qr_r = (U_r * SU_r).sum(dim=0)
+                s2_r = S_r * S_r
+                pdr_r = s2_r / (s2_r + qr_r.clamp_min(0.0) + 1e-30)
+                rt_eff = rank_tol * (3.0 if ref_round == 1 else 1.5)
+                keep_r = (s2_r > (rt_eff * rt_eff) * float(s2_r[0].item())) & (pdr_r > 0.1)
+                rr = max(1, int(keep_r.sum().item()))
+                if rr < U_r.shape[1]:
+                    # Re-equilibrate at the truncated rank so Newton polish starts strictly feasible!
+                    V_tr = (U_r[:, :rr] * S_r[:rr].unsqueeze(0)).contiguous()
+                    for _ in range(10):
+                        V_tr, _ = _lbfgs_minimize_alm(
+                            sdp, V_tr, y, rho_r, w_alm=w_alm, max_iters=80, grad_tol=1e-9
+                        )
+                        viol_tr = sdp.A_VVt(V_tr) - sdp.b
+                        y = y - (rho_r * w_alm) * viol_tr
+                        if float(viol_tr.abs().max().item()) <= 1e-6:
+                            break
+                    U, Sigma, _ = torch.linalg.svd(sdp.P_null(V_tr), full_matrices=False)
+                else:
+                    U, Sigma = U_r.contiguous(), S_r.contiguous()
+                sync()
+                t_alm_ms += (time.perf_counter() - t0_ref) * 1000.0
+
+                sync()
+                t0_p2 = time.perf_counter()
+                U, Sigma, y, polish_info = active_rank_newton_polish(
+                    sdp, U, Sigma, y, max_steps=max(16, polish_steps), target_tol=polish_tol, allow_rank_drop=True
+                )
+                r_star = U.shape[1]
+                sync()
+                t_polish_ms += (time.perf_counter() - t0_p2) * 1000.0
         else:
             su_n = float(sdp.S_V(y, U).norm().item())
             pr_n = float((sdp.A_VVt(U * Sigma.unsqueeze(0)) - sdp.b).abs().max().item())
@@ -1232,7 +1329,8 @@ def solve_qbm_forward(
             lambda v: sdp.S_V(y, v), sdp.n, dev, k=lanczos_steps, U_orth=U_orth_lanc, seed=31 + escape_round
         )
         # Global lambda_min(S*) combines active-face complementarity (u^T S* u) and S_perp spectrum
-        UtSU_eigs = torch.linalg.eigvalsh(0.5 * (U.T @ sdp.S_V(y, U) + (U.T @ sdp.S_V(y, U)).T))
+        UtSU = U.T @ sdp.S_V(y, U)
+        UtSU_eigs = torch.linalg.eigvalsh(0.5 * (UtSU + UtSU.T))
         lam_min_S = min(lam_min_S_perp, float(UtSU_eigs[0].item()))
         sync()
         t_lanczos_ms += (time.perf_counter() - t0) * 1000.0
@@ -1284,12 +1382,15 @@ def qbm_diffsdp_backward(
     tol: float = 1e-11,
     max_iter: int = 1000,
     use_precond: bool = True,
-    check_lanczos: bool = True,
+    check_lanczos: bool = False,
+    lam_min_S_perp: Optional[float] = None,
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, Dict]:
     """Compute exact VJP factors (W_perp, W_M, W_y) such that:
         dL/dC = -(U W_M U^T + W_perp Sigma U^T + U Sigma W_perp^T)
         dL/db = -W_y
     Zero n x n dense matrices allocated!
+    A4 fix: pass lam_min_S_perp from ForwardResult to reuse the forward deflated Lanczos
+    certificate with ZERO duplicate Lanczos calls during backward.
     """
     dev = sdp.device
     sync = (lambda: torch.cuda.synchronize(dev)) if dev.type == "cuda" else (lambda: None)
@@ -1300,6 +1401,7 @@ def qbm_diffsdp_backward(
         sdp, U, Sigma, y,
         delta_perp_thresh=1e-6, delta_perp_val=1e-6,
         lanczos_steps=25, check_lanczos=check_lanczos,
+        lam_min_S_perp=lam_min_S_perp,
     )
     r_perp = 2.0 * kkt.P_perp(G_X_U * Sigma.unsqueeze(0))
     U_GX_U_sym = 0.5 * (U_GX_U + U_GX_U.T)
