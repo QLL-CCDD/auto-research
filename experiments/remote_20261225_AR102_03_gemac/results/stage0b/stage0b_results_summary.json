@@ -1,0 +1,797 @@
+{
+  "experiment_id": "AR102-03",
+  "stage": "Stage-0b",
+  "hardware": "NVIDIA GeForce RTX 4090 D (24 GiB, beijin-4090D-8-node-01)",
+  "precision": "strict torch.float32 (allow_tf32=False, deterministic=True)",
+  "env_steps_per_run": 500000,
+  "final_eval_protocol": "1000-point dense uniform 10x10x10 dynamics grid (strictly independent of training adversary)",
+  "process_eval_protocol": "125-point 5x5x5 grid every 100k steps",
+  "probe_seeds": [
+    101,
+    102
+  ],
+  "holdout_seeds_untouched": [
+    201,
+    202,
+    203,
+    204,
+    205
+  ],
+  "n_total_runs": 32,
+  "tasks": {
+    "halfcheetah3": {
+      "gemac": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 3541.6,
+            "dense_worst_case": -539.16,
+            "dense_cvar05": -364.55,
+            "dense_cvar10": -277.91,
+            "dense_mean": 2171.93,
+            "dense_nominal": 2454.39,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": -612.19,
+            "wall1800s_125pt_cvar10": -399.05,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": -468.98,
+            "wall2800s_125pt_cvar10": -101.39
+          },
+          "102": {
+            "train_wall_sec": 3908.2,
+            "dense_worst_case": -518.15,
+            "dense_cvar05": -7.33,
+            "dense_cvar10": 423.08,
+            "dense_mean": 2148.87,
+            "dense_nominal": 2212.74,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": -824.49,
+            "wall1800s_125pt_cvar10": -450.72,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": -673.66,
+            "wall2800s_125pt_cvar10": 156.53
+          }
+        },
+        "mean_train_wall_sec": 3724.9,
+        "dense_worst_case_mean": -528.65,
+        "dense_cvar05_mean": -185.94,
+        "dense_cvar10_mean": 72.58,
+        "dense_mean_return_mean": 2160.4,
+        "dense_nominal_mean": 2333.56,
+        "wall1800s_125pt_wc_mean": -718.34,
+        "wall1800s_125pt_cvar10_mean": -424.88,
+        "wall2800s_125pt_wc_mean": -571.32,
+        "wall2800s_125pt_cvar10_mean": 27.57
+      },
+      "gemac_a001": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 3982.4,
+            "dense_worst_case": -760.86,
+            "dense_cvar05": -366.05,
+            "dense_cvar10": -105.26,
+            "dense_mean": 2363.83,
+            "dense_nominal": 2238.16,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": -472.49,
+            "wall1800s_125pt_cvar10": -183.43,
+            "wall2800s_step": 300000,
+            "wall2800s_125pt_wc": -153.89,
+            "wall2800s_125pt_cvar10": 621.25
+          },
+          "102": {
+            "train_wall_sec": 3523.7,
+            "dense_worst_case": -495.12,
+            "dense_cvar05": -158.45,
+            "dense_cvar10": 128.48,
+            "dense_mean": 1820.8,
+            "dense_nominal": 1686.6,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": -811.61,
+            "wall1800s_125pt_cvar10": -99.17,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": -1086.7,
+            "wall2800s_125pt_cvar10": 91.27
+          }
+        },
+        "mean_train_wall_sec": 3753.0,
+        "dense_worst_case_mean": -627.99,
+        "dense_cvar05_mean": -262.25,
+        "dense_cvar10_mean": 11.61,
+        "dense_mean_return_mean": 2092.32,
+        "dense_nominal_mean": 1962.38,
+        "wall1800s_125pt_wc_mean": -642.05,
+        "wall1800s_125pt_cvar10_mean": -141.3,
+        "wall2800s_125pt_wc_mean": -620.3,
+        "wall2800s_125pt_cvar10_mean": 356.26
+      },
+      "gemac_a0003": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 3466.4,
+            "dense_worst_case": -479.12,
+            "dense_cvar05": 363.63,
+            "dense_cvar10": 882.99,
+            "dense_mean": 2640.0,
+            "dense_nominal": 2705.19,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": -599.15,
+            "wall1800s_125pt_cvar10": 1.15,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": -192.18,
+            "wall2800s_125pt_cvar10": 510.2
+          },
+          "102": {
+            "train_wall_sec": 4256.3,
+            "dense_worst_case": -602.01,
+            "dense_cvar05": 64.07,
+            "dense_cvar10": 719.46,
+            "dense_mean": 2529.59,
+            "dense_nominal": 2672.47,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": -550.81,
+            "wall1800s_125pt_cvar10": -344.46,
+            "wall2800s_step": 300000,
+            "wall2800s_125pt_wc": -548.05,
+            "wall2800s_125pt_cvar10": -185.21
+          }
+        },
+        "mean_train_wall_sec": 3861.3,
+        "dense_worst_case_mean": -540.57,
+        "dense_cvar05_mean": 213.85,
+        "dense_cvar10_mean": 801.23,
+        "dense_mean_return_mean": 2584.8,
+        "dense_nominal_mean": 2688.83,
+        "wall1800s_125pt_wc_mean": -574.98,
+        "wall1800s_125pt_cvar10_mean": -171.66,
+        "wall2800s_125pt_wc_mean": -370.12,
+        "wall2800s_125pt_cvar10_mean": 162.5
+      },
+      "m2td3": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 1937.0,
+            "dense_worst_case": -404.7,
+            "dense_cvar05": 253.71,
+            "dense_cvar10": 700.23,
+            "dense_mean": 2456.24,
+            "dense_nominal": 2766.28,
+            "wall1800s_step": 500000,
+            "wall1800s_125pt_wc": -451.78,
+            "wall1800s_125pt_cvar10": 206.23,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": -451.78,
+            "wall2800s_125pt_cvar10": 206.23
+          },
+          "102": {
+            "train_wall_sec": 1988.4,
+            "dense_worst_case": -689.36,
+            "dense_cvar05": -295.71,
+            "dense_cvar10": -84.68,
+            "dense_mean": 1700.01,
+            "dense_nominal": 877.34,
+            "wall1800s_step": 400000,
+            "wall1800s_125pt_wc": -438.4,
+            "wall1800s_125pt_cvar10": -171.13,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": -446.36,
+            "wall2800s_125pt_cvar10": -103.97
+          }
+        },
+        "mean_train_wall_sec": 1962.7,
+        "dense_worst_case_mean": -547.03,
+        "dense_cvar05_mean": -21.0,
+        "dense_cvar10_mean": 307.77,
+        "dense_mean_return_mean": 2078.12,
+        "dense_nominal_mean": 1821.81,
+        "wall1800s_125pt_wc_mean": -445.09,
+        "wall1800s_125pt_cvar10_mean": 17.55,
+        "wall2800s_125pt_wc_mean": -449.07,
+        "wall2800s_125pt_cvar10_mean": 51.13
+      },
+      "m2td3_relu_q1": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 1827.7,
+            "dense_worst_case": -495.82,
+            "dense_cvar05": -86.43,
+            "dense_cvar10": 424.28,
+            "dense_mean": 2373.79,
+            "dense_nominal": 2324.39,
+            "wall1800s_step": 500000,
+            "wall1800s_125pt_wc": -445.03,
+            "wall1800s_125pt_cvar10": 143.62,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": -445.03,
+            "wall2800s_125pt_cvar10": 143.62
+          },
+          "102": {
+            "train_wall_sec": 2271.4,
+            "dense_worst_case": -547.75,
+            "dense_cvar05": -52.87,
+            "dense_cvar10": 270.08,
+            "dense_mean": 2055.87,
+            "dense_nominal": 2459.22,
+            "wall1800s_step": 400000,
+            "wall1800s_125pt_wc": -517.24,
+            "wall1800s_125pt_cvar10": -293.17,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": -585.47,
+            "wall2800s_125pt_cvar10": 161.96
+          }
+        },
+        "mean_train_wall_sec": 2049.5,
+        "dense_worst_case_mean": -521.78,
+        "dense_cvar05_mean": -69.65,
+        "dense_cvar10_mean": 347.18,
+        "dense_mean_return_mean": 2214.83,
+        "dense_nominal_mean": 2391.8,
+        "wall1800s_125pt_wc_mean": -481.13,
+        "wall1800s_125pt_cvar10_mean": -74.78,
+        "wall2800s_125pt_wc_mean": -515.25,
+        "wall2800s_125pt_cvar10_mean": 152.79
+      },
+      "veto1h_param_eg": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 2804.9,
+            "dense_worst_case": -615.88,
+            "dense_cvar05": -285.69,
+            "dense_cvar10": -75.44,
+            "dense_mean": 2770.42,
+            "dense_nominal": 3076.53,
+            "wall1800s_step": 300000,
+            "wall1800s_125pt_wc": -472.81,
+            "wall1800s_125pt_cvar10": 88.43,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": -663.69,
+            "wall2800s_125pt_cvar10": -233.07
+          },
+          "102": {
+            "train_wall_sec": 2884.8,
+            "dense_worst_case": -743.07,
+            "dense_cvar05": 1113.34,
+            "dense_cvar10": 1464.75,
+            "dense_mean": 2728.93,
+            "dense_nominal": 2622.38,
+            "wall1800s_step": 300000,
+            "wall1800s_125pt_wc": -528.65,
+            "wall1800s_125pt_cvar10": 566.07,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": -488.37,
+            "wall2800s_125pt_cvar10": 1104.45
+          }
+        },
+        "mean_train_wall_sec": 2844.8,
+        "dense_worst_case_mean": -679.48,
+        "dense_cvar05_mean": 413.82,
+        "dense_cvar10_mean": 694.65,
+        "dense_mean_return_mean": 2749.68,
+        "dense_nominal_mean": 2849.45,
+        "wall1800s_125pt_wc_mean": -500.73,
+        "wall1800s_125pt_cvar10_mean": 327.25,
+        "wall2800s_125pt_wc_mean": -576.03,
+        "wall2800s_125pt_cvar10_mean": 435.69
+      },
+      "softm2td3_boltzmann_eg": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 2794.2,
+            "dense_worst_case": -305.72,
+            "dense_cvar05": 909.34,
+            "dense_cvar10": 1222.63,
+            "dense_mean": 2960.71,
+            "dense_nominal": 3190.1,
+            "wall1800s_step": 300000,
+            "wall1800s_125pt_wc": -688.58,
+            "wall1800s_125pt_cvar10": 656.61,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": 225.32,
+            "wall2800s_125pt_cvar10": 1039.28
+          },
+          "102": {
+            "train_wall_sec": 3996.9,
+            "dense_worst_case": -437.06,
+            "dense_cvar05": 463.62,
+            "dense_cvar10": 982.76,
+            "dense_mean": 2650.43,
+            "dense_nominal": 2626.38,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": -471.63,
+            "wall1800s_125pt_cvar10": 187.3,
+            "wall2800s_step": 300000,
+            "wall2800s_125pt_wc": -520.63,
+            "wall2800s_125pt_cvar10": 626.67
+          }
+        },
+        "mean_train_wall_sec": 3395.5,
+        "dense_worst_case_mean": -371.39,
+        "dense_cvar05_mean": 686.48,
+        "dense_cvar10_mean": 1102.7,
+        "dense_mean_return_mean": 2805.57,
+        "dense_nominal_mean": 2908.24,
+        "wall1800s_125pt_wc_mean": -580.11,
+        "wall1800s_125pt_cvar10_mean": 421.96,
+        "wall2800s_125pt_wc_mean": -147.66,
+        "wall2800s_125pt_cvar10_mean": 832.97
+      },
+      "veto1i_dr_cvar02": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 1569.0,
+            "dense_worst_case": 94.45,
+            "dense_cvar05": 585.39,
+            "dense_cvar10": 698.91,
+            "dense_mean": 1220.48,
+            "dense_nominal": 1382.43,
+            "wall1800s_step": 500000,
+            "wall1800s_125pt_wc": 216.45,
+            "wall1800s_125pt_cvar10": 625.76,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": 216.45,
+            "wall2800s_125pt_cvar10": 625.76
+          },
+          "102": {
+            "train_wall_sec": 1894.5,
+            "dense_worst_case": -542.41,
+            "dense_cvar05": 58.38,
+            "dense_cvar10": 137.89,
+            "dense_mean": 687.33,
+            "dense_nominal": 630.95,
+            "wall1800s_step": 500000,
+            "wall1800s_125pt_wc": -1947.54,
+            "wall1800s_125pt_cvar10": -203.64,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": -1947.54,
+            "wall2800s_125pt_cvar10": -203.64
+          }
+        },
+        "mean_train_wall_sec": 1731.8,
+        "dense_worst_case_mean": -223.98,
+        "dense_cvar05_mean": 321.88,
+        "dense_cvar10_mean": 418.4,
+        "dense_mean_return_mean": 953.9,
+        "dense_nominal_mean": 1006.69,
+        "wall1800s_125pt_wc_mean": -865.54,
+        "wall1800s_125pt_cvar10_mean": 211.06,
+        "wall2800s_125pt_wc_mean": -865.54,
+        "wall2800s_125pt_cvar10_mean": 211.06
+      }
+    },
+    "walker2d3": {
+      "gemac": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 3628.0,
+            "dense_worst_case": 251.0,
+            "dense_cvar05": 386.36,
+            "dense_cvar10": 402.08,
+            "dense_mean": 669.49,
+            "dense_nominal": 726.98,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": -35.68,
+            "wall1800s_125pt_cvar10": 101.01,
+            "wall2800s_step": 300000,
+            "wall2800s_125pt_wc": 268.94,
+            "wall2800s_125pt_cvar10": 325.23
+          },
+          "102": {
+            "train_wall_sec": 3552.8,
+            "dense_worst_case": 48.55,
+            "dense_cvar05": 1653.56,
+            "dense_cvar10": 1883.25,
+            "dense_mean": 2264.53,
+            "dense_nominal": 2325.7,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": 97.31,
+            "wall1800s_125pt_cvar10": 162.26,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": 165.89,
+            "wall2800s_125pt_cvar10": 254.45
+          }
+        },
+        "mean_train_wall_sec": 3590.4,
+        "dense_worst_case_mean": 149.78,
+        "dense_cvar05_mean": 1019.96,
+        "dense_cvar10_mean": 1142.66,
+        "dense_mean_return_mean": 1467.01,
+        "dense_nominal_mean": 1526.34,
+        "wall1800s_125pt_wc_mean": 30.82,
+        "wall1800s_125pt_cvar10_mean": 131.63,
+        "wall2800s_125pt_wc_mean": 217.41,
+        "wall2800s_125pt_cvar10_mean": 289.84
+      },
+      "gemac_a001": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 4251.7,
+            "dense_worst_case": 317.88,
+            "dense_cvar05": 347.62,
+            "dense_cvar10": 374.93,
+            "dense_mean": 1440.19,
+            "dense_nominal": 2296.92,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": 66.6,
+            "wall1800s_125pt_cvar10": 375.18,
+            "wall2800s_step": 300000,
+            "wall2800s_125pt_wc": 251.85,
+            "wall2800s_125pt_cvar10": 274.02
+          },
+          "102": {
+            "train_wall_sec": 3674.8,
+            "dense_worst_case": 50.64,
+            "dense_cvar05": 685.46,
+            "dense_cvar10": 920.48,
+            "dense_mean": 2752.4,
+            "dense_nominal": 3123.98,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": 169.05,
+            "wall1800s_125pt_cvar10": 316.62,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": 270.76,
+            "wall2800s_125pt_cvar10": 417.64
+          }
+        },
+        "mean_train_wall_sec": 3963.2,
+        "dense_worst_case_mean": 184.26,
+        "dense_cvar05_mean": 516.54,
+        "dense_cvar10_mean": 647.71,
+        "dense_mean_return_mean": 2096.3,
+        "dense_nominal_mean": 2710.45,
+        "wall1800s_125pt_wc_mean": 117.83,
+        "wall1800s_125pt_cvar10_mean": 345.9,
+        "wall2800s_125pt_wc_mean": 261.31,
+        "wall2800s_125pt_cvar10_mean": 345.83
+      },
+      "gemac_a0003": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 3445.7,
+            "dense_worst_case": 225.71,
+            "dense_cvar05": 309.84,
+            "dense_cvar10": 329.46,
+            "dense_mean": 552.78,
+            "dense_nominal": 1148.21,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": 82.18,
+            "wall1800s_125pt_cvar10": 278.48,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": 50.32,
+            "wall2800s_125pt_cvar10": 258.3
+          },
+          "102": {
+            "train_wall_sec": 3387.5,
+            "dense_worst_case": 72.93,
+            "dense_cvar05": 127.66,
+            "dense_cvar10": 210.96,
+            "dense_mean": 508.86,
+            "dense_nominal": 611.74,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": 92.37,
+            "wall1800s_125pt_cvar10": 202.92,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": 216.23,
+            "wall2800s_125pt_cvar10": 268.72
+          }
+        },
+        "mean_train_wall_sec": 3416.6,
+        "dense_worst_case_mean": 149.32,
+        "dense_cvar05_mean": 218.75,
+        "dense_cvar10_mean": 270.21,
+        "dense_mean_return_mean": 530.82,
+        "dense_nominal_mean": 879.98,
+        "wall1800s_125pt_wc_mean": 87.28,
+        "wall1800s_125pt_cvar10_mean": 240.7,
+        "wall2800s_125pt_wc_mean": 133.28,
+        "wall2800s_125pt_cvar10_mean": 263.51
+      },
+      "m2td3": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 2066.1,
+            "dense_worst_case": 71.25,
+            "dense_cvar05": 249.21,
+            "dense_cvar10": 289.84,
+            "dense_mean": 674.95,
+            "dense_nominal": 734.99,
+            "wall1800s_step": 400000,
+            "wall1800s_125pt_wc": 187.06,
+            "wall1800s_125pt_cvar10": 219.76,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": 74.16,
+            "wall2800s_125pt_cvar10": 249.48
+          },
+          "102": {
+            "train_wall_sec": 2010.6,
+            "dense_worst_case": 242.47,
+            "dense_cvar05": 303.16,
+            "dense_cvar10": 316.72,
+            "dense_mean": 399.85,
+            "dense_nominal": 439.06,
+            "wall1800s_step": 400000,
+            "wall1800s_125pt_wc": 246.39,
+            "wall1800s_125pt_cvar10": 285.43,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": 234.67,
+            "wall2800s_125pt_cvar10": 293.73
+          }
+        },
+        "mean_train_wall_sec": 2038.3,
+        "dense_worst_case_mean": 156.86,
+        "dense_cvar05_mean": 276.19,
+        "dense_cvar10_mean": 303.28,
+        "dense_mean_return_mean": 537.4,
+        "dense_nominal_mean": 587.02,
+        "wall1800s_125pt_wc_mean": 216.72,
+        "wall1800s_125pt_cvar10_mean": 252.59,
+        "wall2800s_125pt_wc_mean": 154.41,
+        "wall2800s_125pt_cvar10_mean": 271.61
+      },
+      "m2td3_relu_q1": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 1851.4,
+            "dense_worst_case": 252.82,
+            "dense_cvar05": 358.71,
+            "dense_cvar10": 373.95,
+            "dense_mean": 469.93,
+            "dense_nominal": 575.75,
+            "wall1800s_step": 400000,
+            "wall1800s_125pt_wc": 315.41,
+            "wall1800s_125pt_cvar10": 343.94,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": 227.24,
+            "wall2800s_125pt_cvar10": 351.76
+          },
+          "102": {
+            "train_wall_sec": 1895.1,
+            "dense_worst_case": 63.5,
+            "dense_cvar05": 156.76,
+            "dense_cvar10": 179.19,
+            "dense_mean": 627.17,
+            "dense_nominal": 676.01,
+            "wall1800s_step": 400000,
+            "wall1800s_125pt_wc": 28.5,
+            "wall1800s_125pt_cvar10": 154.71,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": 142.09,
+            "wall2800s_125pt_cvar10": 176.98
+          }
+        },
+        "mean_train_wall_sec": 1873.2,
+        "dense_worst_case_mean": 158.16,
+        "dense_cvar05_mean": 257.74,
+        "dense_cvar10_mean": 276.57,
+        "dense_mean_return_mean": 548.55,
+        "dense_nominal_mean": 625.88,
+        "wall1800s_125pt_wc_mean": 171.96,
+        "wall1800s_125pt_cvar10_mean": 249.32,
+        "wall2800s_125pt_wc_mean": 184.67,
+        "wall2800s_125pt_cvar10_mean": 264.37
+      },
+      "veto1h_param_eg": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 3103.7,
+            "dense_worst_case": 191.18,
+            "dense_cvar05": 365.48,
+            "dense_cvar10": 388.41,
+            "dense_mean": 1099.68,
+            "dense_nominal": 2064.61,
+            "wall1800s_step": 300000,
+            "wall1800s_125pt_wc": 191.66,
+            "wall1800s_125pt_cvar10": 354.56,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": 351.99,
+            "wall2800s_125pt_cvar10": 390.08
+          },
+          "102": {
+            "train_wall_sec": 3213.6,
+            "dense_worst_case": 344.39,
+            "dense_cvar05": 420.7,
+            "dense_cvar10": 458.51,
+            "dense_mean": 1854.13,
+            "dense_nominal": 3128.94,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": 252.02,
+            "wall1800s_125pt_cvar10": 339.45,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": 221.81,
+            "wall2800s_125pt_cvar10": 384.63
+          }
+        },
+        "mean_train_wall_sec": 3158.6,
+        "dense_worst_case_mean": 267.78,
+        "dense_cvar05_mean": 393.09,
+        "dense_cvar10_mean": 423.46,
+        "dense_mean_return_mean": 1476.91,
+        "dense_nominal_mean": 2596.78,
+        "wall1800s_125pt_wc_mean": 221.84,
+        "wall1800s_125pt_cvar10_mean": 347.0,
+        "wall2800s_125pt_wc_mean": 286.9,
+        "wall2800s_125pt_cvar10_mean": 387.36
+      },
+      "softm2td3_boltzmann_eg": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 3094.5,
+            "dense_worst_case": 131.75,
+            "dense_cvar05": 337.07,
+            "dense_cvar10": 457.5,
+            "dense_mean": 2099.74,
+            "dense_nominal": 2948.59,
+            "wall1800s_step": 300000,
+            "wall1800s_125pt_wc": 399.83,
+            "wall1800s_125pt_cvar10": 501.52,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": 222.59,
+            "wall2800s_125pt_cvar10": 357.48
+          },
+          "102": {
+            "train_wall_sec": 3407.4,
+            "dense_worst_case": 195.41,
+            "dense_cvar05": 457.49,
+            "dense_cvar10": 494.86,
+            "dense_mean": 1231.52,
+            "dense_nominal": 2640.98,
+            "wall1800s_step": 200000,
+            "wall1800s_125pt_wc": 89.4,
+            "wall1800s_125pt_cvar10": 221.31,
+            "wall2800s_step": 400000,
+            "wall2800s_125pt_wc": 144.36,
+            "wall2800s_125pt_cvar10": 212.28
+          }
+        },
+        "mean_train_wall_sec": 3251.0,
+        "dense_worst_case_mean": 163.58,
+        "dense_cvar05_mean": 397.28,
+        "dense_cvar10_mean": 476.18,
+        "dense_mean_return_mean": 1665.63,
+        "dense_nominal_mean": 2794.78,
+        "wall1800s_125pt_wc_mean": 244.62,
+        "wall1800s_125pt_cvar10_mean": 361.41,
+        "wall2800s_125pt_wc_mean": 183.48,
+        "wall2800s_125pt_cvar10_mean": 284.88
+      },
+      "veto1i_dr_cvar02": {
+        "seeds": [
+          101,
+          102
+        ],
+        "per_seed": {
+          "101": {
+            "train_wall_sec": 1611.8,
+            "dense_worst_case": 65.92,
+            "dense_cvar05": 163.31,
+            "dense_cvar10": 207.26,
+            "dense_mean": 843.39,
+            "dense_nominal": 1103.86,
+            "wall1800s_step": 500000,
+            "wall1800s_125pt_wc": 119.99,
+            "wall1800s_125pt_cvar10": 182.69,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": 119.99,
+            "wall2800s_125pt_cvar10": 182.69
+          },
+          "102": {
+            "train_wall_sec": 1880.7,
+            "dense_worst_case": 69.06,
+            "dense_cvar05": 191.58,
+            "dense_cvar10": 272.45,
+            "dense_mean": 1488.9,
+            "dense_nominal": 2946.53,
+            "wall1800s_step": 500000,
+            "wall1800s_125pt_wc": 166.51,
+            "wall1800s_125pt_cvar10": 226.11,
+            "wall2800s_step": 500000,
+            "wall2800s_125pt_wc": 166.51,
+            "wall2800s_125pt_cvar10": 226.11
+          }
+        },
+        "mean_train_wall_sec": 1746.3,
+        "dense_worst_case_mean": 67.49,
+        "dense_cvar05_mean": 177.44,
+        "dense_cvar10_mean": 239.85,
+        "dense_mean_return_mean": 1166.14,
+        "dense_nominal_mean": 2025.2,
+        "wall1800s_125pt_wc_mean": 143.25,
+        "wall1800s_125pt_cvar10_mean": 204.4,
+        "wall2800s_125pt_wc_mean": 143.25,
+        "wall2800s_125pt_cvar10_mean": 204.4
+      }
+    }
+  },
+  "file_sha256": {
+    "results/stage0b/halfcheetah3_gemac_s101.json": "47877b66ae7f86ee",
+    "results/stage0b/halfcheetah3_gemac_s102.json": "417f24b8096f45df",
+    "results/stage0b/halfcheetah3_gemac_a001_s101.json": "2d0c5750a9d85544",
+    "results/stage0b/halfcheetah3_gemac_a001_s102.json": "7370aa934f76073a",
+    "results/stage0b/halfcheetah3_gemac_a0003_s101.json": "2f7dc7b1a9e37fd9",
+    "results/stage0b/halfcheetah3_gemac_a0003_s102.json": "df23c14273313ee3",
+    "results/stage0b/halfcheetah3_m2td3_s101.json": "f35452edea0cd1ec",
+    "results/stage0b/halfcheetah3_m2td3_s102.json": "ec6dc6e76af41ae0",
+    "results/stage0b/halfcheetah3_m2td3_relu_q1_s101.json": "549a59eb1ef0ae38",
+    "results/stage0b/halfcheetah3_m2td3_relu_q1_s102.json": "fd97d9f8fe5e093c",
+    "results/stage0b/halfcheetah3_veto1h_param_eg_s101.json": "f6d0da98002e44b9",
+    "results/stage0b/halfcheetah3_veto1h_param_eg_s102.json": "dd0a310e248362a0",
+    "results/stage0b/halfcheetah3_softm2td3_boltzmann_eg_s101.json": "a180e9ec9f9ea4f6",
+    "results/stage0b/halfcheetah3_softm2td3_boltzmann_eg_s102.json": "bcd6abbcb6fd7947",
+    "results/stage0b/halfcheetah3_veto1i_dr_cvar02_s101.json": "8293999f528945e6",
+    "results/stage0b/halfcheetah3_veto1i_dr_cvar02_s102.json": "55eab4dda8efa8ad",
+    "results/stage0b/walker2d3_gemac_s101.json": "f2a9f6667c38b35a",
+    "results/stage0b/walker2d3_gemac_s102.json": "000f78dfd9c05e65",
+    "results/stage0b/walker2d3_gemac_a001_s101.json": "4cd19874709e758b",
+    "results/stage0b/walker2d3_gemac_a001_s102.json": "f48dfc7abd933265",
+    "results/stage0b/walker2d3_gemac_a0003_s101.json": "69a764a950e36cd2",
+    "results/stage0b/walker2d3_gemac_a0003_s102.json": "22f1933fe1c33550",
+    "results/stage0b/walker2d3_m2td3_s101.json": "ec5bd1e611dbaf06",
+    "results/stage0b/walker2d3_m2td3_s102.json": "390ba7fc43a749ae",
+    "results/stage0b/walker2d3_m2td3_relu_q1_s101.json": "c968bab13c2c5ca3",
+    "results/stage0b/walker2d3_m2td3_relu_q1_s102.json": "17db8970eba63dc5",
+    "results/stage0b/walker2d3_veto1h_param_eg_s101.json": "e1c20743207cf9c0",
+    "results/stage0b/walker2d3_veto1h_param_eg_s102.json": "5c4829d07bf9aaa9",
+    "results/stage0b/walker2d3_softm2td3_boltzmann_eg_s101.json": "45ca658682dc3d25",
+    "results/stage0b/walker2d3_softm2td3_boltzmann_eg_s102.json": "0a9786db6262a661",
+    "results/stage0b/walker2d3_veto1i_dr_cvar02_s101.json": "1b66a3cd7fd5c332",
+    "results/stage0b/walker2d3_veto1i_dr_cvar02_s102.json": "04225d6c86a863af"
+  }
+}

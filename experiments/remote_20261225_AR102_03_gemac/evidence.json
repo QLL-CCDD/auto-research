@@ -1,0 +1,97 @@
+{
+  "experiment_id": "AR102-03",
+  "title": "GE-MAC: Envelope-Constrained Minimax Actor-Critic with Q-Space Lookahead for Robust Continuous Control",
+  "branch": "remote-exp/AR102-03",
+  "stage_reached": "Stage-0b",
+  "verdict": "STOP",
+  "verdict_reason": "Hard Stage-0b falsification across 32 full 500k-step strict-FP32 MuJoCo runs (2 tasks x 2 disjoint probe seeds {101,102} x 8 arms, 1000-pt independent dense 10x10x10 evaluation). Even after incorporating all 4 external-review surgical fixes (exact Adam parameter-space Gram matrix, OOD-penalized local trust-region extragradient adversary, fused torch.compile QP, and 2.5-order-of-magnitude alpha_tr horizon sweep {0.5, 0.01, 0.003}), GE-MAC fails BOTH Stage-0b hard gates: (1) On HalfCheetah-3, ALL three GE-MAC variants are strictly Pareto-dominated on all 5 dense metrics (wc, CVaR-05, CVaR-10, mean, nominal) and wall-clock-matched returns by 1-line Veto-1 baseline SoftM2TD3-Boltzmann+EG (wc -371.39 vs GE-MAC -528.65/-627.99/-540.57; cvar10 +1102.70 vs +72.58/+11.61/+801.23) and beaten on wc by 2-line Veto-1i DR+CVaR-02 (-223.98 at 2.2x faster wallclock). (2) On Walker2d-3, ALL three GE-MAC variants trail 1-line Veto-1h+EG (wc +267.78) by -31.2% to -44.2% (GE-MAC +149.78 / +184.26 / +149.32) and regress on wall-clock-matched worst-case return (@1800s and @2800s). (3) No single locked alpha_tr transfers across tasks (0.01 helps Walker2d-3 but collapses HalfCheetah-3; 0.003 helps HalfCheetah-3 CVaR-10 but collapses Walker2d-3), violating the single-hyperparameter lock in scope.json.",
+  "protocol_guards": {
+    "precision": "strict torch.float32 (torch.backends.cuda.matmul.allow_tf32=False, allow_tf32=False, deterministic=True)",
+    "hardware": "NVIDIA GeForce RTX 4090 D 24 GiB (beijin-4090D-8-node-01)",
+    "zero_t0_leakage_atol_1e_6": true,
+    "arm_parity_5key_verified": true,
+    "probe_seeds": [101, 102],
+    "holdout_seeds_untouched": [201, 202, 203, 204, 205],
+    "zero_hidden_arms_g4": true,
+    "all_generator_scripts_preserved_g35": true,
+    "novelty_audit_g36_citations_added": ["2410.07976", "2306.07408", "2601.22970"]
+  },
+  "stage0a_summary": {
+    "status": "PASS",
+    "commit_sha": "ef21b2e2f8f74910aecd06582daac2544ef59d56",
+    "part_a_analytical": {
+      "file": "stage0a_part_a_results.json",
+      "reviewer_distortion_reproduced": {
+        "gemac_unprecond_min_ascent": -1.000001,
+        "veto1h_min_ascent": 0.3112,
+        "gemac_precond_fix2_min_ascent": 0.96
+      },
+      "adam_distorted_10d_n8_opt_gap": {
+        "gemac_precond_adam": 0.0754,
+        "hard_min": 0.1318,
+        "veto1h": 0.5884,
+        "boltzmann": 0.9286,
+        "pure_mgda": 1.8838
+      },
+      "reward_scale_invariance_max_drift": 5.36e-7
+    },
+    "part_b_mujoco_microscope": {
+      "file": "stage0a_part_b_results.json",
+      "halfcheetah3_500batch_param_adam_3mode_conflict_raw": 0.944,
+      "halfcheetah3_500batch_param_adam_3mode_conflict_ood_eg": 0.918,
+      "halfcheetah3_adam_step_fail_rate": {
+        "hard_min": 0.878,
+        "gemac_action_unprecond": 0.794,
+        "boltzmann_action": 0.612,
+        "veto1h_action": 0.476,
+        "veto1h_param": 0.150,
+        "gemac_param_adam": 0.004
+      },
+      "suite1_fused_wallclock_ratio_vs_silu_m2td3": 1.277,
+      "suite2_wallclock_ratio_vs_silu_m2td3": 1.588
+    }
+  },
+  "stage0b_summary": {
+    "status": "FAIL_STOP",
+    "n_total_runs": 32,
+    "summary_file": "results/stage0b/stage0b_results_summary.json",
+    "raw_files_dir": "results/stage0b",
+    "env_steps_per_run": 500000,
+    "final_eval": "1000-pt 10x10x10 dense uniform dynamics grid",
+    "halfcheetah3_2seed_mean": {
+      "veto1i_dr_cvar02": {"wall_s": 1731.8, "wc": -223.98, "cvar05": 321.88, "cvar10": 418.40, "mean": 953.90, "nom": 1006.69, "w2800_125pt_wc": -865.54},
+      "softm2td3_boltzmann_eg": {"wall_s": 3395.5, "wc": -371.39, "cvar05": 686.48, "cvar10": 1102.70, "mean": 2805.57, "nom": 2908.24, "w2800_125pt_wc": -147.66},
+      "m2td3_relu_q1": {"wall_s": 2049.5, "wc": -521.78, "cvar05": -69.65, "cvar10": 347.18, "mean": 2214.83, "nom": 2391.80, "w2800_125pt_wc": -515.25},
+      "gemac_alpha05": {"wall_s": 3724.9, "wc": -528.65, "cvar05": -185.94, "cvar10": 72.58, "mean": 2160.40, "nom": 2333.56, "w2800_125pt_wc": -571.32},
+      "gemac_alpha0003": {"wall_s": 3861.3, "wc": -540.57, "cvar05": 213.85, "cvar10": 801.23, "mean": 2584.80, "nom": 2688.83, "w2800_125pt_wc": -370.12},
+      "m2td3": {"wall_s": 1962.7, "wc": -547.03, "cvar05": -21.00, "cvar10": 307.77, "mean": 2078.12, "nom": 1821.81, "w2800_125pt_wc": -449.07},
+      "gemac_alpha001": {"wall_s": 3753.0, "wc": -627.99, "cvar05": -262.25, "cvar10": 11.61, "mean": 2092.32, "nom": 1962.38, "w2800_125pt_wc": -620.30},
+      "veto1h_param_eg": {"wall_s": 2844.8, "wc": -679.48, "cvar05": 413.82, "cvar10": 694.65, "mean": 2749.68, "nom": 2849.45, "w2800_125pt_wc": -576.03}
+    },
+    "walker2d3_2seed_mean": {
+      "veto1h_param_eg": {"wall_s": 3158.6, "wc": 267.78, "cvar05": 393.09, "cvar10": 423.46, "mean": 1476.91, "nom": 2596.78, "w2800_125pt_wc": 286.90},
+      "gemac_alpha001": {"wall_s": 3963.2, "wc": 184.26, "cvar05": 516.54, "cvar10": 647.71, "mean": 2096.30, "nom": 2710.45, "w2800_125pt_wc": 261.31},
+      "softm2td3_boltzmann_eg": {"wall_s": 3251.0, "wc": 163.58, "cvar05": 397.28, "cvar10": 476.18, "mean": 1665.63, "nom": 2794.78, "w2800_125pt_wc": 183.48},
+      "m2td3_relu_q1": {"wall_s": 1873.2, "wc": 158.16, "cvar05": 257.74, "cvar10": 276.57, "mean": 548.55, "nom": 625.88, "w2800_125pt_wc": 184.67},
+      "m2td3": {"wall_s": 2038.3, "wc": 156.86, "cvar05": 276.19, "cvar10": 303.28, "mean": 537.40, "nom": 587.02, "w2800_125pt_wc": 154.41},
+      "gemac_alpha05": {"wall_s": 3590.4, "wc": 149.78, "cvar05": 1019.96, "cvar10": 1142.66, "mean": 1467.01, "nom": 1526.34, "w2800_125pt_wc": 217.41},
+      "gemac_alpha0003": {"wall_s": 3416.6, "wc": 149.32, "cvar05": 218.75, "cvar10": 270.21, "mean": 530.82, "nom": 879.98, "w2800_125pt_wc": 133.28},
+      "veto1i_dr_cvar02": {"wall_s": 1746.3, "wc": 67.49, "cvar05": 177.44, "cvar10": 239.85, "mean": 1166.14, "nom": 2025.20, "w2800_125pt_wc": 143.25}
+    },
+    "gate_checks": {
+      "required_gain_over_m2td3_pct": 10.0,
+      "required_gain_over_strongest_veto1_pct": 5.0,
+      "halfcheetah3_best_gemac_vs_strongest_veto1_wc_diff": -304.67,
+      "halfcheetah3_best_gemac_vs_boltzmann_eg_wc_diff": -157.26,
+      "walker2d3_best_gemac_vs_veto1h_eg_wc_pct": -31.19,
+      "single_locked_alpha_tr_exists": false,
+      "wallclock_matched_non_regression": false
+    }
+  },
+  "cold_water_4_questions": {
+    "q1_real_bottleneck_or_artifact": "Real local multi-mode Adam parameter-space conflict exists (94.4% in HalfCheetah-3), and GE-MAC solves the single-step QP accurately (0.4% descent fail vs 15.0% for Veto-1h), BUT single-step local crease ascent over N=5 moving particles is NOT the dominant bottleneck for global worst-case return over the full continuous uncertainty box.",
+    "q2_strongest_simple_baseline_beaten": "NO. On HalfCheetah-3, 1-line SoftM2TD3-Boltzmann+EG strictly Pareto-dominates all 3 GE-MAC horizons across all 5 metrics and wallclock, while 2-line zero-adversary Veto-1i DR+CVaR-02 wins worst-case (-223.98 vs -528.65) in 46% of the wallclock. On Walker2d-3, 1-line Veto-1h+EG (+267.78) beats all 3 GE-MAC horizons (+149.32 to +184.26) by +45% to +79% on worst-case return.",
+    "q3_structural_root_cause_of_failure": "Three coupled mechanisms: (a) Dimensional mismatch between Adam parameter-space Gram trace (m_bar_p ~ 1e3-5e3 scaling with d_theta=71k) and Q-gap (Delta ~ 1-20) produces Delta/m_bar_p ~ 5e-4, creating a razor-thin alpha_tr cliff that inverts across tasks; (b) Optimizing the convex hull of N=5 particles yields high CVaR-05/mean (e.g. Walker2d-3 s102 CVaR-05=1653.6) while leaving isolated worst-case corners uncovered (wc=48.5); (c) N actor backward passes + Gram assembly incur ~1.9x wallclock over M2TD3 and ~1.2x over 1-line Veto-1+EG.",
+    "q4_actionable_lead_for_pipeline": "STOP AR102-03 cleanly (do not spend Tier-1/Confirm GPU budget). Reusable negative-result & positive lead: the 1-line OOD-penalized extragradient adversary + simple smooth weighting (Boltzmann+EG on HalfCheetah-3: CVaR-10 +1102.7 vs M2TD3 +307.8, mean 2805.6 vs 2078.1; Veto-1h+EG on Walker2d-3: wc +267.8 vs M2TD3 +156.9, mean 1476.9 vs 537.4) captures the genuine robust RL gain without expensive multi-backward minimax QPs; future ideas should target global uncertainty-box coverage (tail-corner discovery) rather than local N-particle gradient QP geometry."
+  }
+}
