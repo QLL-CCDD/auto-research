@@ -6,7 +6,7 @@
 - **Date**: `2026-12-25`
 - **Branch**: `remote-exp/AR103-07`
 - **Experiment Directory**: `experiments/remote_20261225_AR103_07_tangent_bundle_parallel_shooting_wm`
-- **Novelty Audit Verdict**: `YELLOW` (**0 RED** across dual independent zero-shared-context audits + 66,663-paper ICML 2026/ICLR 2027 corpus scan; **20/20** cited arXiv IDs G36 official API verified; **0** concurrent `arXiv:2612.*` references)
+- **Novelty Audit Verdict**: `YELLOW` (**0 RED** across dual independent zero-shared-context audits + 66,663-paper ICML 2026/ICLR 2027 corpus scan; **20/20** cited arXiv IDs G36 official API verified; **0** Dec-2026 concurrent preprint references)
 
 ---
 
@@ -62,7 +62,7 @@ where $Q_t = (U_t^{(k)})^\top (\nabla^2_{s_t}\ell_t) U_t^{(k)} + \mu_k I_{r_t} \
 
 ---
 
-## 4. Literature Positioning & Strict Delta Boundary (`0 RED`, 20/20 G36 Verified, `0` Concurrent `2612.*`)
+## 4. Literature Positioning & Strict Delta Boundary (`0 RED`, 20/20 G36 Verified, `0` Dec-2026 Concurrent Citations)
 
 | Reference (All `<= 2611.*`) | Venue / arXiv | Overlap | Exact Delta Boundary vs. `TB-Shoot` |
 |---|---|---|---|
@@ -90,16 +90,16 @@ where $Q_t = (U_t^{(k)})^\top (\nabla^2_{s_t}\ell_t) U_t^{(k)} + \mu_k I_{r_t} \
    - **P1 (`1D Chaotic Kuramoto-Sivashinsky Jet Control`)**: $N=128$, $L=32\pi$, $d_a=16$ localized actuators, $H=50$ ($H d_a = 800$), frozen Conv/FNO-AE & PDE-JEPA-style latent WM ($D=256$).
    - **P2 (`2D Advective Nonlinear Burgers / Vorticity Jet Steering`)**: $64 \times 64$ periodic grid, $d_a = 16\text{--}32$ localized forcing jets, $H=40$ ($H d_a = 640\text{--}1280$), frozen FNO-AE latent WM ($D=256\text{--}384$). Non-minimum-phase upstream transport.
 2. **Suite 2 — Non-Minimum-Phase & High-DoF Continuous-Control Latent World Models**:
-   - **C1 (`Underactuated Double-Pendulum / Acrobot Swing-Up & 8-Link Obstacle Reacher` from visual/Fourier observations)**: Frozen AE and JEPA (`LeWM`-style, with explicit `SIGReg` vs standard JEPA spectral-gap audit!) world models ($D=192\text{--}256$, $H=50$, $d_a=2\text{--}8$).
+   - **C1 (`Underactuated Double-Pendulum / Acrobot Swing-Up & 8-Link Joint-Space Articulated Reacher` from visual/Fourier observations)**: Frozen AE and JEPA (`LeWM`-style, with explicit `SIGReg` vs standard JEPA spectral-gap audit!) world models ($D=192\text{--}256$, $H=50$, $d_a=2\text{--}8$); the 8-link task is strictly joint-space articulated arm end-effector reaching around a workspace link obstacle.
    - **C2 (`High-DoF Brax Ant / HalfCheetah / 12-DoF Articulated Control`)**: $d_a = 6\text{--}12$, $H=40\text{--}50$ ($H d_a = 240\text{--}600$), frozen latent WM ($D=256$).
-3. **Suite 3 — Low-Dim Flat-Manifold Guardrail (`PointMaze / 1D Linear-Quadratic Advection`, $d_a=2$, $H=15$)**: Must show `<= 1.05x` best baseline cost / zero regression.
+3. **Suite 3 — Low-Dim Smooth Flat-Manifold Guardrail (`LQ-Advection + Reacher-Easy / CartPole-Swingup`, $d_a \in \{1, 2\}$, $H=15\text{--}20$)**: Pure linear advection PDE and low-DoF joint-space control; must show `<= 1.05x` best baseline cost / zero regression.
 
 ### Staged Execution & Hard STOP Gates (Target: Freed 80GB A100 `a100-gpu3` via `task_factory launch`)
 - **Stage-0a Part 1 — Spectral-Gap, Wall-Clock & FP32/FP64 Microscope (~15 min, `<= 0.25 GPUh`)**:
   1. Audit $r_{\text{global},95}$ vs $r_{\text{local},95}$ on frozen P1, P2, C1 (AE vs `SIGReg`-JEPA), and C2 world models; verify $r_{\text{global},95} / r_{\text{local},95} \ge 2.5\times$ on non-guardrail tasks and verify transition-$k$NN velocity separation.
   2. Verify exact $C^1$ Armijo descent (`100%` monotonic frozen-frame merit drop), `O(r^3 log H)` vs `O(H D^3)` wall-clock scaling across $D \in \{64, 128, 192, 256, 512\}$, and FP32-vs-FP64 invariance (`<1%` delta).
 - **Stage-0a Part 2 — 10-Arm Equal-Wall-Clock Planning Showdown (~0.5–0.7 GPUh, seed 0)**:
-  - Run all 10 arms (`TB-Shoot`, `GRASP`, `Dream-MPC/LEAP`, `Veto-1A CEM/MPPI+NGC`, `Veto-1B SS-Adam+kNN`, `Veto-1C ALM-MS`, `Veto-1D Global-PCA Parallel SQP @ r and 2r`, `Veto-1E GRASP+LoMAP`, `Veto-1F ALM-MS+LoMAP`, `Veto-1G Full-Ambient SQP`) on P1 (KS), P2 (2D Burgers), C1 (Acrobot Swing-Up + Obstacle Reacher), and Guardrail G1.
+  - Run all 10 arms (`TB-Shoot`, `GRASP`, `Dream-MPC/LEAP`, `Veto-1A CEM/MPPI+NGC`, `Veto-1B SS-Adam+kNN`, `Veto-1C ALM-MS`, `Veto-1D Global-PCA Parallel SQP @ r and 2r`, `Veto-1E GRASP+LoMAP`, `Veto-1F ALM-MS+LoMAP`, `Veto-1G Full-Ambient SQP`) on P1 (KS), P2 (2D Burgers), C1 (Acrobot Swing-Up + 8-Link Joint-Space Articulated Reacher), and Guardrail G1 (`LQ-Advection + Reacher-Easy / CartPole-Swingup`).
   - **Hard STOP at Stage-0a**: STOP immediately if (i) `TB-Shoot` fails `>= 25%` lower true-simulator closed-loop cost (or `>= +15pp` success rate on binary swing-up/obstacle tasks) than the strongest competing baseline—specifically including **`Veto-1D Global-PCA SQP`**, **`Veto-1F ALM-MS+LoMAP`**, and **`Veto-1A CEM/MPPI+NGC`**—at strictly matched GPU wall-clock time on `>= 2/3` of `{P1, P2, C1}`; OR (ii) `TB-Shoot` fails to reduce imagined-vs-real adversarial cost gap by `>= 2.0x` vs ambient `ALM-MS`/`SS-Adam`; OR (iii) `TB-Shoot` regresses `> 5%` on Guardrail G1.
 - **Stage-0b — Multi-Seed (3 Seeds) + High-DoF C2 + OOD Goal & Memory-Sparsity Stress (~2.0–2.5 GPUh)**:
   - Freeze hyperparameters (`m, gamma_vel, r_max, beta_0, tau`) from Stage-0a. Run 3 seeds across P1, P2, C1, C2 (`Brax Ant/HalfCheetah` or 12-DoF control), G1, plus **OOD goal generalization** and **replay memory subsampling (`10%, 25%, 100%`)** ablations.
