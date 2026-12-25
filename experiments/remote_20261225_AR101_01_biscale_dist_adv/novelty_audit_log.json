@@ -1,0 +1,241 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR101-01",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_retriever_a",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"distributional\" \"advantage\" (\"categorical\" OR \"HL-Gauss\") critic reinforcement learning"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"dueling\" OR \"advantage decomposition\") (\"HL-Gauss\" OR \"categorical\") critic reinforcement learning"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"action gap\" OR \"advantage updating\") \"distributional\" reinforcement learning"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"symlog\" (\"advantage\" OR \"categorical\") distributional critic reinforcement learning"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "(\"SimbaV2\" OR \"FlashSAC\" OR \"FastTD3\") (\"distributional\" OR \"HL-Gauss\" OR \"categorical\") critic"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "(\"HL-Gauss\" (\"adaptive support\" OR \"multi-scale\" OR \"two-scale\") reinforcement learning) OR (\"DAWN\" residual RL distributional critic)"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "(\"resolution\" categorical critic \"discount factor\" reinforcement learning) OR (\"action gradient\" distributional critic \"HL-Gauss\")"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "site:openreview.net (\"HL-Gauss\" OR \"categorical critic\" OR \"distributional critic\") (\"advantage\" OR \"multi-scale\" OR \"adaptive support\" OR \"resolution\")"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"arXiv:2607.01880\" OR \"arXiv:2611.05666\" OR \"Mirror Descent Actor Critic via Bounded Advantage Learning\" OR \"Hista and Numca\" OR \"Geometry-Misalignment in Distributional Learning\""
+            }
+          ]
+        },
+        {
+          "name": "independent_retriever_b",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"two-hot\" OR \"twohot\" \"advantage\" critic reinforcement learning"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"value\" \"advantage\" \"separate\" OR \"centered\" OR \"zoom\" categorical OR distributional critic RL"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Learning the Supports for Categorical Critic in Reinforcement Learning\" OR \"2607.01880\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Stop Regressing\" \"HL-Gauss\" advantage OR dueling OR \"action gradient\""
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"bi-scale\" OR \"two-scale\" OR \"multi-scale\" \"distributional\" critic reinforcement learning"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "openreview \"HL-Gauss\" OR \"categorical critic\" \"advantage\" OR \"variance\" reinforcement learning"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"DMControl\" \"HumanoidBench\" \"SimbaV2\" OR \"FlashSAC\" OR \"FastTD3\" critic"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"What Makes Value Learning Efficient in Residual Reinforcement Learning\" OR \"DAWN\" \"advantage\" continuous control RL"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"advantage updating\" OR \"action gap\" OR \"Mirror Descent Actor Critic via Bounded Advantage Learning\" continuous RL"
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "1901.09732",
+          "canonical_id": "arXiv:1901.09732",
+          "title": "Making Deep Q-learning methods robust to time discretization",
+          "venue": "ICML 2019",
+          "primary_category": "cs.LG",
+          "published": "2019-01-28",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "DAU introduces 1/(1-gamma) horizon-normalized advantage updating strictly in scalar MSE RL; BS-DAC establishes the global-scale-invariant O((1-gamma)^2) distributional Fisher-resolution bottleneck of finite-bin categorical/HL-Gauss critics and pairs a macro categorical V-critic with twin zero-centered mean-preserving symlog-knot categorical micro-advantage critics, directly isolating distributional vs scalar DAU gains in a 2x2 factorial ablation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1901.09732"
+        },
+        {
+          "arxiv_id": "2410.11022",
+          "canonical_id": "arXiv:2410.11022",
+          "title": "Action Gaps and Advantages in Continuous-Time Distributional Reinforcement Learning",
+          "venue": "NeurIPS 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-10-14",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Studies continuous-time (h->0) distributional return collapse and superiority distributions in discrete option trading; BS-DAC proves the scale-invariance of O((1-gamma)^2) Fisher-information collapse for finite-bin HL-Gauss/categorical continuous actor-critics and introduces practical zero-Jensen-bias bi-scale V+A categorical critics for SAC/TD3/SimbaV2.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.11022"
+        },
+        {
+          "arxiv_id": "2607.01880",
+          "canonical_id": "arXiv:2607.01880",
+          "title": "Learning the Supports for Categorical Critic in Reinforcement Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-07-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DySEL dynamically adapts bounds [v_min, v_max] of a single global HL-Gauss Q-critic support; BS-DAC proves any single global support leaves Var(A)/Var(V)=O((1-gamma)^2) unchanged and separates macro V from horizon-normalized symlog-knot micro A, with DySEL included directly as a Stage-0/main baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.01880"
+        },
+        {
+          "arxiv_id": "2611.05666",
+          "canonical_id": "arXiv:2611.05666",
+          "title": "Revisiting Critic Estimation in Soft Actor-Critic Algorithms",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-11-03",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Empirically shows scalar MSE soft-advantage and dueling-advantage SAC (SAC-A/SAC-DA) yield no improvement over standard Q-SAC; BS-DAC explains this via constant unit MSE curvature and demonstrates why bi-scale decomposition unlocks large Fisher-resolution gains specifically in categorical/distributional critics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.05666"
+        },
+        {
+          "arxiv_id": "2602.10539",
+          "canonical_id": "arXiv:2602.10539",
+          "title": "What Makes Value Learning Efficient in Residual Reinforcement Learning?",
+          "venue": "ICML 2026 (Spotlight)",
+          "primary_category": "cs.LG",
+          "published": "2026-02-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DAWN diagnoses residual RL cold-start and LayerNorm scale mismatch and empirically notes C51/QR-DQN/TQC fail vs MSE (App. D.2); BS-DAC mathematically explains this distributional failure via O(lambda^2(1-gamma)^2) bin-width attenuation and solves it across general continuous RL.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.10539"
+        },
+        {
+          "arxiv_id": "2403.03950",
+          "canonical_id": "arXiv:2403.03950",
+          "title": "Stop Regressing: Training Value Functions via Classification for Scalable Deep RL",
+          "venue": "ICML 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-03-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Introduces single-support HL-Gauss categorical cross-entropy for value functions; BS-DAC resolves its high-discount and small-action-effect Fisher-resolution bottleneck via bi-scale Macro-V / Micro-A symlog-knot decomposition.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2403.03950"
+        },
+        {
+          "arxiv_id": "2502.15280",
+          "canonical_id": "arXiv:2502.15280",
+          "title": "Hyperspherical Normalization for Scalable Deep Reinforcement Learning",
+          "venue": "ICML 2025 (Spotlight)",
+          "primary_category": "cs.LG",
+          "published": "2025-02-21",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SimbaV2 uses hyperspherical normalization, global return-variance scaling, and single-support HL-Gauss; BS-DAC serves as a drop-in bi-scale critic upgrade addressing the scale-invariant O((1-gamma)^2) ratio.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.15280"
+        },
+        {
+          "arxiv_id": "2604.04539",
+          "canonical_id": "arXiv:2604.04539",
+          "title": "FlashSAC: Fast and Stable Off-Policy Reinforcement Learning for High-Dimensional Robot Control",
+          "venue": "RSS 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-04-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "FlashSAC scales low-UTD massive-batch off-policy RL with global return-variance scaling and single-support categorical critics; orthogonal to BS-DAC's bi-scale V+A resolution decomposition.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2604.04539"
+        },
+        {
+          "arxiv_id": "2610.02198",
+          "canonical_id": "arXiv:2610.02198",
+          "title": "FERPO: Forward Entropy-Regularized Policy Optimization",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "FERPO abandons critic action gradients grad_a Q via forward-KL SNIS over K=16 samples (degrading on high-DoF G1); BS-DAC directly repairs grad_a Q Fisher fidelity within standard off-policy actor-critics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.02198"
+        },
+        {
+          "arxiv_id": "2505.23150",
+          "canonical_id": "arXiv:2505.23150",
+          "title": "Bigger, Regularized, Categorical: High-Capacity Value Functions are Efficient Multi-Task Learners",
+          "venue": "NeurIPS 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-01-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "BRC scales single-support categorical critics for multi-task RL without V+A support decoupling.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.23150"
+        },
+        {
+          "arxiv_id": "2608.02181",
+          "canonical_id": "arXiv:2608.02181",
+          "title": "Start Classifying: Categorical Critics for LLM Reinforcement Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-01",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Applies single-support HL-Gauss to discrete-token LLM PPO V(s) critics only; no continuous action-gradient geometry or V+A decomposition.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.02181"
+        }
+      ],
+      "summary": "Dual-path independent de-embodied audit (Auditor A: GREEN, Auditor B: YELLOW; conservative union: YELLOW). No pre-Dec 2026 paper proves the global-scale-invariance of O((1-gamma)^2) Fisher resolution collapse in single-support categorical/HL-Gauss actor-critics or proposes Bi-Scale Macro-V + Horizon-Normalized zero-centered mean-preserving symlog-knot Micro-A critics. Must explicitly cite and baseline against DAU (1901.09732), Wiltzer et al. (2410.11022), DySEL (2607.01880), Revisiting SAC (2611.05666), and DAWN (2602.10539). arXiv:2612.* excluded as exempt concurrent work."
+    }
+  ]
+}
