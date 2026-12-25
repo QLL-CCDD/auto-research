@@ -1,0 +1,478 @@
+{
+  "idea_id": "AR104-09",
+  "stage": "stage0a_part0_microscope",
+  "seed": 101,
+  "fp32_hardware": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.7.0+cu126"
+  },
+  "protocol_assertions": {
+    "zero_t0_leakage": {
+      "zero_t0_leakage_verified": true,
+      "window": "t=0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "clean_regime",
+        "stochastic_impulse_regime",
+        "blind_costly_regime"
+      ]
+    },
+    "arm_parity_5keys": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "senseplan_wm",
+        "periodic_k",
+        "pad_1line",
+        "driftclock_dynstd",
+        "rolloutvar_qstd",
+        "atm_1step",
+        "tacos_hold",
+        "augmented_acno"
+      ],
+      "matched_fields": {
+        "action_dim": 4,
+        "obs_dim": 39,
+        "max_steps": 200,
+        "action_limit": 1.0,
+        "control_hz": 50.0
+      }
+    }
+  },
+  "microscope_1_2d_contact_cliff_lqg": {
+    "c_obs": 12.0,
+    "horizon": 40,
+    "gamma": 0.98,
+    "cliff_steps": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+    ],
+    "r_anchor_dense_obs_excess": 320.5797576294293,
+    "arms": {
+      "exact_dp_oracle": {
+        "excess_cost": 55.660031754026036,
+        "control_regret": 21.894283567781876,
+        "sensing_cost": 33.76574818624416,
+        "obs_count": 4,
+        "obs_rate_pct": 10.256410256410257,
+        "obs_steps": [
+          9,
+          12,
+          24,
+          27
+        ],
+        "net_savings_over_dense_obs": 264.9197258754033,
+        "gap_to_dp_excess_pct": 0.0,
+        "net_savings_pct_of_dp": 100.0,
+        "mc_excess_mean": 54.96677091527043,
+        "mc_excess_se": 0.3201337811322709,
+        "mc_total_cost_mean": 3301.0104557881123,
+        "mc_omni_cost_mean": 3246.043684872842,
+        "mc_obs_rate_pct": 10.256410256410257
+      },
+      "senseplan_wm_neural": {
+        "excess_cost": 56.63487212116047,
+        "control_regret": 23.196552154967783,
+        "sensing_cost": 33.43831996619269,
+        "obs_count": 4,
+        "obs_rate_pct": 10.256410256410257,
+        "obs_steps": [
+          9,
+          13,
+          24,
+          28
+        ],
+        "net_savings_over_dense_obs": 263.94488550826884,
+        "gap_to_dp_excess_pct": 1.7514189920740042,
+        "net_savings_pct_of_dp": 99.63202424284822,
+        "mc_excess_mean": 56.16772710203826,
+        "mc_excess_se": 0.3752338983701783,
+        "mc_total_cost_mean": 3302.21141197488,
+        "mc_omni_cost_mean": 3246.043684872842,
+        "mc_obs_rate_pct": 10.256410256410257,
+        "train_losses_checkpoints": [
+          4.020353317260742,
+          1.1239604949951172,
+          0.83446204662323,
+          1.0569225549697876,
+          0.9471436738967896,
+          1.0519427061080933,
+          0.8058081865310669,
+          1.1426951885223389,
+          0.7548489570617676,
+          1.2824755907058716
+        ],
+        "g27_neural_zero_uncertainty_max_err": 0.0
+      },
+      "periodic_k_oracle_swept": {
+        "excess_cost": 85.58385972487505,
+        "control_regret": 53.01316908465603,
+        "sensing_cost": 32.57069064021902,
+        "obs_count": 4,
+        "obs_rate_pct": 10.256410256410257,
+        "obs_steps": [
+          8,
+          16,
+          24,
+          32
+        ],
+        "net_savings_over_dense_obs": 234.99589790455425,
+        "gap_to_dp_excess_pct": 53.76178745834896,
+        "net_savings_pct_of_dp": 88.7045678188106,
+        "mc_excess_mean": 85.1656753149704,
+        "mc_excess_se": 1.1845619486692418,
+        "mc_total_cost_mean": 3331.209360187812,
+        "mc_omni_cost_mean": 3246.043684872842,
+        "mc_obs_rate_pct": 10.256410256410257,
+        "oracle_swept_k": 8
+      },
+      "dyn_std_oracle_swept": {
+        "excess_cost": 85.58385972487505,
+        "control_regret": 53.01316908465603,
+        "sensing_cost": 32.57069064021902,
+        "obs_count": 4,
+        "obs_rate_pct": 10.256410256410257,
+        "obs_steps": [
+          8,
+          16,
+          24,
+          32
+        ],
+        "net_savings_over_dense_obs": 234.99589790455425,
+        "gap_to_dp_excess_pct": 53.76178745834896,
+        "net_savings_pct_of_dp": 88.7045678188106,
+        "mc_excess_mean": 85.1656753149704,
+        "mc_excess_se": 1.1845619486692418,
+        "mc_total_cost_mean": 3331.209360187812,
+        "mc_omni_cost_mean": 3246.043684872842,
+        "mc_obs_rate_pct": 10.256410256410257,
+        "oracle_swept_tau": 3.0361449867816974
+      },
+      "pad_var_oracle_swept": {
+        "excess_cost": 80.64543694041686,
+        "control_regret": 31.50116105392583,
+        "sensing_cost": 49.14427588649102,
+        "obs_count": 6,
+        "obs_rate_pct": 15.384615384615385,
+        "obs_steps": [
+          6,
+          11,
+          17,
+          23,
+          28,
+          34
+        ],
+        "net_savings_over_dense_obs": 239.93432068901245,
+        "gap_to_dp_excess_pct": 44.8893117718776,
+        "net_savings_pct_of_dp": 90.56868826818055,
+        "mc_excess_mean": 80.31298519106338,
+        "mc_excess_se": 0.5901769686215723,
+        "mc_total_cost_mean": 3326.3566700639053,
+        "mc_omni_cost_mean": 3246.043684872842,
+        "mc_obs_rate_pct": 15.384615384615385,
+        "oracle_swept_tau": 4.162823552508895
+      },
+      "rollout_var_qstd_oracle_swept": {
+        "excess_cost": 83.27757401566052,
+        "control_regret": 46.92052301278628,
+        "sensing_cost": 36.357051002874236,
+        "obs_count": 4,
+        "obs_rate_pct": 10.256410256410257,
+        "obs_steps": [
+          5,
+          11,
+          17,
+          24
+        ],
+        "net_savings_over_dense_obs": 237.3021836137688,
+        "gap_to_dp_excess_pct": 49.61826537160902,
+        "net_savings_pct_of_dp": 89.57512802401753,
+        "mc_excess_mean": 81.94137364173268,
+        "mc_excess_se": 0.8665294851767308,
+        "mc_total_cost_mean": 3327.9850585145746,
+        "mc_omni_cost_mean": 3246.043684872842,
+        "mc_obs_rate_pct": 10.256410256410257,
+        "oracle_swept_tau": 848.9633224503739
+      },
+      "atm_1step_myopic": {
+        "excess_cost": 71.34091167897098,
+        "control_regret": 53.94657449530025,
+        "sensing_cost": 17.394337183670736,
+        "obs_count": 2,
+        "obs_rate_pct": 5.128205128205129,
+        "obs_steps": [
+          9,
+          24
+        ],
+        "net_savings_over_dense_obs": 249.2388459504583,
+        "gap_to_dp_excess_pct": 28.172603268072532,
+        "net_savings_pct_of_dp": 94.08089379787445,
+        "mc_excess_mean": 69.50358610753041,
+        "mc_excess_se": 1.071165692958199,
+        "mc_total_cost_mean": 3315.547270980372,
+        "mc_omni_cost_mean": 3246.043684872842,
+        "mc_obs_rate_pct": 5.128205128205129
+      },
+      "open_loop_0pct": {
+        "excess_cost": 4790.1870582943575,
+        "control_regret": 4790.1870582943575,
+        "sensing_cost": 0.0,
+        "obs_count": 0,
+        "obs_rate_pct": 0.0,
+        "obs_steps": [],
+        "net_savings_over_dense_obs": -4469.6073006649285,
+        "gap_to_dp_excess_pct": 8506.152219717105,
+        "net_savings_pct_of_dp": -1687.1553395639057
+      },
+      "always_obs_100pct": {
+        "excess_cost": 320.5797576294293,
+        "control_regret": 0.0,
+        "sensing_cost": 320.5797576294293,
+        "obs_count": 39,
+        "obs_rate_pct": 100.0,
+        "obs_steps": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39
+        ],
+        "net_savings_over_dense_obs": 0.0,
+        "gap_to_dp_excess_pct": 475.9604289234724,
+        "net_savings_pct_of_dp": 0.0
+      }
+    },
+    "gap_to_dp_pct": 1.7514189920740042,
+    "comparisons": {
+      "dyn_std_oracle_swept": {
+        "baseline_excess": 85.58385972487505,
+        "senseplan_excess": 56.63487212116047,
+        "excess_cost_reduction_pct": 33.82528866631675,
+        "baseline_net_savings": 234.99589790455425,
+        "senseplan_net_savings": 263.94488550826884,
+        "net_savings_gain_pct": 12.318933165153583
+      },
+      "rollout_var_qstd_oracle_swept": {
+        "baseline_excess": 83.27757401566052,
+        "senseplan_excess": 56.63487212116047,
+        "excess_cost_reduction_pct": 31.99264893270046,
+        "baseline_net_savings": 237.3021836137688,
+        "senseplan_net_savings": 263.94488550826884,
+        "net_savings_gain_pct": 11.22733111375979
+      },
+      "pad_var_oracle_swept": {
+        "baseline_excess": 80.64543694041686,
+        "senseplan_excess": 56.63487212116047,
+        "excess_cost_reduction_pct": 29.772998609947486,
+        "baseline_net_savings": 239.93432068901245,
+        "senseplan_net_savings": 263.94488550826884,
+        "net_savings_gain_pct": 10.007140600105037
+      },
+      "atm_1step_myopic": {
+        "baseline_excess": 71.34091167897098,
+        "senseplan_excess": 56.63487212116047,
+        "excess_cost_reduction_pct": 20.61375333130959,
+        "baseline_net_savings": 249.2388459504583,
+        "senseplan_net_savings": 263.94488550826884,
+        "net_savings_gain_pct": 5.900380216306119
+      },
+      "periodic_k_oracle_swept": {
+        "baseline_excess": 85.58385972487505,
+        "senseplan_excess": 56.63487212116047,
+        "excess_cost_reduction_pct": 33.82528866631675,
+        "baseline_net_savings": 234.99589790455425,
+        "senseplan_net_savings": 263.94488550826884,
+        "net_savings_gain_pct": 12.318933165153583
+      }
+    },
+    "pareto_sweep_c_obs": [
+      {
+        "c_obs": 0.0,
+        "dp_excess": 0.0,
+        "dp_obs_rate_pct": 100.0,
+        "atm_excess": 0.0,
+        "atm_obs_rate_pct": 100.0,
+        "best_periodic_excess": 0.0,
+        "best_periodic_obs_rate_pct": 100.0
+      },
+      {
+        "c_obs": 4.0,
+        "dp_excess": 30.55457863968435,
+        "dp_obs_rate_pct": 15.384615384615385,
+        "atm_excess": 33.1495329631966,
+        "atm_obs_rate_pct": 10.256410256410257,
+        "best_periodic_excess": 43.75222403487232,
+        "best_periodic_obs_rate_pct": 23.076923076923077
+      },
+      {
+        "c_obs": 8.0,
+        "dp_excess": 44.404782358611314,
+        "dp_obs_rate_pct": 10.256410256410257,
+        "atm_excess": 52.22934452272503,
+        "atm_obs_rate_pct": 10.256410256410257,
+        "best_periodic_excess": 68.312649553528,
+        "best_periodic_obs_rate_pct": 23.076923076923077
+      },
+      {
+        "c_obs": 12.0,
+        "dp_excess": 55.660031754026036,
+        "dp_obs_rate_pct": 10.256410256410257,
+        "atm_excess": 71.34091167897098,
+        "atm_obs_rate_pct": 5.128205128205129,
+        "best_periodic_excess": 85.58385972487505,
+        "best_periodic_obs_rate_pct": 10.256410256410257
+      },
+      {
+        "c_obs": 18.0,
+        "dp_excess": 72.54290584714812,
+        "dp_obs_rate_pct": 10.256410256410257,
+        "atm_excess": 80.03808027080635,
+        "atm_obs_rate_pct": 5.128205128205129,
+        "best_periodic_excess": 101.86920504498455,
+        "best_periodic_obs_rate_pct": 10.256410256410257
+      },
+      {
+        "c_obs": 25.0,
+        "dp_excess": 90.18477696128096,
+        "dp_obs_rate_pct": 5.128205128205129,
+        "atm_excess": 90.18477696128096,
+        "atm_obs_rate_pct": 5.128205128205129,
+        "best_periodic_excess": 120.86877458511232,
+        "best_periodic_obs_rate_pct": 10.256410256410257
+      }
+    ],
+    "g27_zero_cost_excess_err": 0.0,
+    "g27_zero_cost_obs_rate_pct": 100.0,
+    "g27_neural_zero_uncertainty_max_err": 0.0
+  },
+  "microscope_2_symmetric_tilt_and_corridor": {
+    "symmetric_tilt_cliff": {
+      "q_std_at_symmetric_prior": 0.0,
+      "voo1_at_symmetric_prior": 15.0,
+      "q_std_vanishes_identically": true,
+      "voo1_detects_cliff": true
+    },
+    "state_only_value_shift_invariance": {
+      "q_std_before_shift": 0.0,
+      "q_std_after_1000_shift": 1000.0,
+      "voo1_before_shift": 15.0,
+      "voo1_after_1000_shift": 15.0,
+      "voo1_abs_diff": 0.0,
+      "invariant_under_1e6": true
+    },
+    "two_corridor_sensing_frugal_codesign": {
+      "c_obs_0.0": {
+        "c_obs": 0.0,
+        "corridor_A_net": 100.0,
+        "corridor_B_net": 90.0,
+        "omniscient_planner_net": 100.0,
+        "sensing_frugal_planner_net": 100.0,
+        "chosen_corridor": "corridor_A_direct",
+        "gain_over_omniscient_pct": 0.0
+      },
+      "c_obs_8.0": {
+        "c_obs": 8.0,
+        "corridor_A_net": 60.0,
+        "corridor_B_net": 90.0,
+        "omniscient_planner_net": 60.0,
+        "sensing_frugal_planner_net": 90.0,
+        "chosen_corridor": "corridor_B_sensing_frugal",
+        "gain_over_omniscient_pct": 50.0
+      }
+    }
+  },
+  "gpu_wallclock_and_g27_neural": {
+    "device": "cuda",
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "mppi_config": {
+      "M": 6,
+      "H": 5,
+      "N": 512,
+      "K": 64,
+      "I": 6,
+      "latent_dim": 256
+    },
+    "vanilla_tdmpc2_ms_per_step": 8.107929662801325,
+    "senseplan_2stage_ms_per_step": 9.668577011907473,
+    "vooh_trigger_ms_per_step": 0.668589340057224,
+    "wallclock_overhead_ratio": 1.192484075961623,
+    "wallclock_gate_pass_le_1_25x": true,
+    "g27_neural_assertions": {
+      "g27b_zero_uncertainty_max_voo1": 5.960464477539063e-08,
+      "g27b_zero_uncertainty_max_delta_cost": 1.0080238865839419e-07,
+      "g27b_zero_uncertainty_max_vooh": 1.6040704053921218e-07,
+      "g27b_pass_lt_1e6": true,
+      "g27a_zero_cost_min_vooh": 0.29552003741264343,
+      "g27a_zero_cost_sense_rate_pct": 100.0,
+      "g27a_pass_exact_100pct": true,
+      "g27c_shift_voo1_err_fp64": 1.892930256985892e-14,
+      "g27c_shift_voo1_err_fp32": 1.52587890625e-05,
+      "g27c_qstd_before_shift": 0.10834431648254395,
+      "g27c_qstd_after_100_shift": 96.3061752319336,
+      "g27c_pass_lt_1e6_fp64": true
+    }
+  },
+  "part0_hard_gates": {
+    "gap_to_exact_dp_pct": 1.7514189920740042,
+    "gate_dp_le_5pct": true,
+    "min_net_return_gain_over_4_baselines_pct": 5.900380216306119,
+    "min_excess_cost_reduction_over_4_baselines_pct": 20.61375333130959,
+    "gate_beat_4_baselines_ge_20pct": true,
+    "gate_g27_exactness_lt_1e6": true,
+    "wallclock_overhead_ratio": 1.192484075961623,
+    "gate_wallclock_le_1_25x": true,
+    "all_part0_gates_pass": true
+  },
+  "elapsed_seconds": 59.383970906957984
+}
