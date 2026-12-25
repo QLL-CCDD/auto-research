@@ -1,0 +1,41 @@
+{
+  "idea_id": "AR107-01",
+  "title": "Cartan-DEC: Divergence-Free Skew-Advection Cochain Operators for Coordinate-Free Unstructured Mesh PDE Solvers",
+  "lane": "AR107",
+  "track": "pure_solver",
+  "brief": {
+    "loss": "Symmetric-PSD algebraic barrier in Discrete Exterior Calculus / Hodge cochain neural PDE solvers (RHMP, arXiv:2608.14556) causes upstream-downstream symmetry failure on advection-dominated high-Peclet / high-Reynolds unstructured boundary-value PDEs (velocity, wake separation, turbulent viscosity, lift/drag C_L/C_D), while coordinate-based neural operators suffer severe coordinate-shortcut collapse under rigid rotations and inflow shifts (R^2 < 0.10) and single-freestream workarounds (GraFINS, OpenReview:Td87itrJu6) fail on multi-inlet/recirculating domains.",
+    "prior": "RHMP (arXiv:2608.14556, NeurIPS 2026 Spotlight) introduced fixed coboundary d_k + learned SPD metric H_k Hodge blocks d_k^T H_{k+1} d_k (purely symmetric PSD, zero skew-advection/upwind terms, evaluated only on elliptic AirfRANS pressure R^2=0.99994); GraFINS (OpenReview:Td87itrJu6, ICLR 2027 3.67) removed raw coordinates via single global freestream reference vector d_inflow on ShapeNet-Car without DEC cochain structure; CoEvol-NO (OpenReview:pG9Wn3Aheq, ICML 2026 Spotlight) co-evolves states and absolute coordinates; DDEC (arXiv:2012.11799) and Complex-Compatible Cochain Laplacians (OpenReview:B9sw1zxl88, ICML 2026) focus on symmetric Hodge Laplacians/compatibility projection; GLOBE (arXiv:2511.15856) and ISLA (2026) use global boundary-element Green kernels or slice attention rather than sparse local O(|E|) DEC transport operators. Delta boundary: Cartan-DEC keeps fixed oriented topology d_0, d_1 (d_1 d_0 = 0) and zero raw coordinates, and introduces the first coordinate-free, orientation-equivariant Hodge-decomposed flux 1-cochain phi_theta = d_1^T psi_theta + phi_harm/bc driving an exact skew-symmetric Cartan advection operator -0.5*A_skew(phi_theta) (<u, A_skew u> = 0) paired with flow-aligned SPD upwind stabilization 0.5*d_0^T diag(alpha_theta |phi_theta|) d_0, strictly accretive (Re<u, M u> >= 0), exact upwind M-matrix at alpha=1, and strictly nested with RHMP at phi_theta = 0.",
+    "gap": "On high-Reynolds steady aerodynamics (AirfRANS coupled velocity/pressure/turbulent-viscosity fields on Scarce/AoA-OOD/Reynolds-OOD splits where C_L relative error remains 5%-21%) and 3D unstructured surface CFD (ShapeNet-Car Surf Rel-L2 2%-7.8% ID and R^2<0.10 under Side/Rear/Rotation OOD), elliptic pressure alone is saturated while momentum and wake transport are dominated by non-normal skew-symmetric advection (v . grad u). Pure symmetric Hodge blocks (RHMP) have algebraically symmetric linear Green's functions unable to distinguish upstream from downstream, whereas unconstrained asymmetric GNNs lack exact discrete divergence-freedom, skew-energy conservation, and accretive upwind stability.",
+    "baseline": "Primary steelmen: (1) Exact RHMP (arXiv:2608.14556, matched parameter budget, exact nested phi=0 special case); (2) Transolver (+ Rotation Augmentation) and GraFINS-style global-freestream coordinate-free baseline. Poisonous Veto-1 trivial baselines: (Veto-1a) CoordFree-AsymGNN: matched-parameter unconstrained asymmetric edge-MLP GNN given the exact same coordinate-free intrinsic mesh/boundary features and zero raw coordinates, without skew-symmetry or d_1^T psi Hodge flux; (Veto-1b) Unconstrained-SkewDEC / No-Upwind-CartanDEC: ablates Hodge curl decomposition (d_1^T psi) or upwind stabilization (alpha=0) to isolate net algebraic gain.",
+    "falsifier": "Stage-0a microscope falsifier (~1.0 GPUh): STOP if symmetric RHMP does not degrade by >=25% Rel-L2 vs Cartan-DEC on 2D unstructured high-Peclet (Pe>=100..1e4) or curved/vortex advection-diffusion without global freestream, OR if AirfRANS AoA-OOD/Scarce coupled velocity/wake/C_L headroom is <10%, OR if Cartan-DEC violates exact skew-symmetry (<1e-6), SE(d) rotation invariance (<1e-5), or edge-orientation flip invariance (<1e-5) under strict FP32. Stage-0b prototype falsifier (~2.5 GPUh): STOP if Cartan-DEC achieves <10% relative error reduction vs matched-param RHMP OR <5% relative error reduction vs Veto-1a CoordFree-AsymGNN on AirfRANS coupled velocity/wake & C_L/C_D error (both Scarce ID and AoA/rotated OOD) on the same physical GPU in strict FP32.",
+    "covered": false,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.179
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR107_01_cartan_dec",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "Cartan-DEC (Coordinate-Free Skew-Advection + Upwind SPD Hodge Cochain Solver)",
+      "RHMP (Matched-Parameter Symmetric Hodge Cochain Baseline, phi=0)",
+      "CoordFree-AsymGNN (Veto-1a Unconstrained Asymmetric Edge-MLP GNN)",
+      "Transolver + RotAug / GraFINS-style Freestream Surrogate"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "AirfRANS (Official Unstructured 2D Aerodynamics: Scarce, AoA-OOD, Reynolds-OOD + Zero-Shot Rotation OOD, coupled velocity/pressure/nu_t & C_L/C_D)",
+      "ShapeNet-Car (3D Unstructured Surface CFD: Standard Front + Rigid-Rotation & Cross-Inflow OOD)"
+    ],
+    "public_benchmark_count": 2,
+    "axis": "Primary: Coupled Velocity/Pressure/Wake Relative L2 Error and Aerodynamic Lift/Drag (C_L, C_D) Error on AirfRANS (Scarce, AoA-OOD, Reynolds-OOD) & ShapeNet-Car Surface Pressure; Orthogonal Axes: (1) High-Peclet Ladder Pe=1..1e4 & Upstream-Downstream Wake Asymmetry; (2) Zero-Shot Rigid Rotation & Curved/Multi-Inlet OOD; (3) Parameter & Same-GPU Wall-Clock Efficiency",
+    "unit": "relative_l2_pct_reduction_vs_rhmp",
+    "target": 15.0,
+    "minimum": 10.0,
+    "cost_cap": 16.0,
+    "guard": "Strict torch.float32 (allow_tf32=False); same physical GPU for all arms and timing; zero raw (x,y,z) coordinate leakage verified by exact SE(d) rotation/translation invariance (<1e-5) and edge-orientation flip invariance (<1e-5); exact Whitney 1-cochain vector readout guaranteeing SO(2) equivariance for AirfRANS velocity; matched parameter count (+/-5%) and training schedule across Cartan-DEC, RHMP, and CoordFree-AsymGNN; zero regression on elliptic pressure R^2 vs RHMP.",
+    "stop": "Hard stop at Stage-0a (~1.0 GPUh) if Pe>=100 microscope shows <25% degradation of symmetric RHMP or AirfRANS AoA-OOD/Scarce coupled velocity/C_L headroom <10% or any algebraic invariance check fails; hard stop at Stage-0b (~2.5 GPUh) if Cartan-DEC yields <10% relative error reduction vs matched-param RHMP OR <5% relative gain vs Veto-1a CoordFree-AsymGNN on AirfRANS coupled velocity/wake & C_L/C_D error (ID + OOD).",
+    "split": "Stage-0a/0b probe uses AirfRANS Scarce (200 train) & AoA-OOD validation probe_seed=42 (strictly disjoint from holdout test splits and Confirm multi-seeds=[101, 202, 303]); ShapeNet-Car (789 train / 100 test + zero-shot rotation & cross-inflow OOD) activates only after Stage-0b passes on AirfRANS."
+  }
+}

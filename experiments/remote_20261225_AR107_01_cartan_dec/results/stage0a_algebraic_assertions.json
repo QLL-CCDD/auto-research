@@ -1,0 +1,72 @@
+{
+  "stage": "stage0a_algebraic_assertions",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 4090 D",
+  "dtype": "torch.float32",
+  "allow_tf32": false,
+  "mesh_stats": {
+    "n_v": 120,
+    "n_e": 262,
+    "n_f": 143,
+    "n_quads": 55,
+    "n_tris": 88
+  },
+  "all_passed": true,
+  "checks": {
+    "d1_d0_exactness_mixed_tri_quad": {
+      "value": 0.0,
+      "threshold": 1e-12,
+      "passed": true
+    },
+    "learned_phi_interior_divergence": {
+      "value": 1.7881393432617188e-07,
+      "threshold": 1e-05,
+      "passed": true
+    },
+    "1_skew_symmetry_residual": {
+      "value": 2.1527737814608372e-08,
+      "threshold": 1e-06,
+      "passed": true
+    },
+    "2a_global_accretivity_min_rayleigh": {
+      "value": 3.7114028930664062,
+      "threshold": -1e-06,
+      "passed": true
+    },
+    "2b_layer_wspd_accretivity_rayleigh": {
+      "value": 0.37293026202920593,
+      "threshold": -1e-06,
+      "passed": true
+    },
+    "2c_pe1e4_cfl_normalized_operator_norm": {
+      "value": 1.4375871419906616,
+      "threshold": 5.0,
+      "passed": true
+    },
+    "3_upwind_alpha1_downstream_to_upstream": {
+      "value": 0.0,
+      "threshold": 1e-07,
+      "passed": true
+    },
+    "4a_se2_plus_S1_edge_and_S2_face_flip_scalar_diff": {
+      "value": 4.470348358154297e-08,
+      "threshold": 1e-05,
+      "passed": true
+    },
+    "4b_se2_plus_S1_edge_and_S2_face_flip_whitney_vel_equiv_diff": {
+      "value": 4.172325134277344e-07,
+      "threshold": 1e-05,
+      "passed": true
+    },
+    "4c_whitney_unit_edge_gram_max_cond": {
+      "value": 2.7426493167877197,
+      "threshold": 100.0,
+      "passed": true
+    },
+    "5_phi_zero_degeneration_to_rhmp": {
+      "value": 2.384185791015625e-07,
+      "threshold": 1e-06,
+      "passed": true
+    }
+  }
+}
