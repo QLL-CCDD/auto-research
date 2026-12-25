@@ -21,6 +21,7 @@ import torch.nn.functional as F
 from sklearn.linear_model import RidgeCV
 from sklearn.metrics import r2_score
 
+import tier1_harness  # noqa: F401
 from envs import CartPoleSwingupEnv, PushTEnv, t_block_iou
 from models import (
     BilinearWorldModel,
