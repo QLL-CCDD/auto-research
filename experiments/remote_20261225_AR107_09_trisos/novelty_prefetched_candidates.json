@@ -1,0 +1,861 @@
+{
+  "generated_at": "2026-12-25 19:33:05",
+  "elapsed_sec": 14.19,
+  "queries_executed": 8,
+  "queries": [
+    "semidefinite programming sum of squares polynomial optimization",
+    "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro",
+    "GPU semidefinite programming solver matrix-free",
+    "ManiSDP polynomial optimization Riemannian semidefinite",
+    "partial orthogonality ADMM sum of squares",
+    "sum of squares neural polynomial nonnegativity GPU",
+    "tensor spectral norm best rank-1 approximation semidefinite",
+    "Lasserre moment hierarchy large-scale semidefinite relaxation"
+  ],
+  "q5_corpus_triplet_queries": [],
+  "p_accept_venues_scanned": [
+    "ICML",
+    "ICLR"
+  ],
+  "raw_hits_before_dedup": 35,
+  "unique_candidates_count": 34,
+  "transient_warnings": [
+    "openalex:semidefinite programming sum of squares polynomial optimization -> GET failed for https://api.openalex.org/works?search=semidefinite%20programming%20sum%20of%20squares",
+    "openalex:low-rank augmented Lagrangian semidefinite programming Burer-Monteiro -> GET failed for https://api.openalex.org/works?search=low-rank%20augmented%20Lagrangian%20semidefinit",
+    "openalex:GPU semidefinite programming solver matrix-free -> GET failed for https://api.openalex.org/works?search=GPU%20semidefinite%20programming%20solver%20mat",
+    "openalex:ManiSDP polynomial optimization Riemannian semidefinite -> GET failed for https://api.openalex.org/works?search=ManiSDP%20polynomial%20optimization%20Riemannia",
+    "openalex:partial orthogonality ADMM sum of squares -> GET failed for https://api.openalex.org/works?search=partial%20orthogonality%20ADMM%20sum%20of%20squ",
+    "openalex:sum of squares neural polynomial nonnegativity GPU -> GET failed for https://api.openalex.org/works?search=sum%20of%20squares%20neural%20polynomial%20nonn",
+    "openalex:tensor spectral norm best rank-1 approximation semidefinite -> GET failed for https://api.openalex.org/works?search=tensor%20spectral%20norm%20best%20rank-1%20appr",
+    "openalex:Lasserre moment hierarchy large-scale semidefinite relaxation -> GET failed for https://api.openalex.org/works?search=Lasserre%20moment%20hierarchy%20large-scale%20s"
+  ],
+  "candidates": [
+    {
+      "canonical_id": "arXiv:2607.17933",
+      "arxiv_id": "2607.17933",
+      "arxiv_versioned": "2607.17933v1",
+      "title": "A Curvature-Aware Rank-Adaptive Distributed Augmented-Lagrangian Solver for Large-Scale SDPs",
+      "published": "2026-07-20",
+      "updated": "2026-07-20",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.DC"
+      ],
+      "authors": [
+        "Hongpei Li",
+        "Huikang Liu",
+        "Dongdong Ge",
+        "Yinyu Ye"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2607.17933",
+      "abstract": "We present CARDAL (Curvature-Aware Rank-Adaptive Distributed Augmented Lagrangian), a distributed multi-GPU solver for large-scale semidefinite programs (SDPs) based on a rank-adaptive Burer-Monteiro factorization and an augmented Lagrangian method. At fixed ranks, a matrix-free L-BFGS method with negative-curvature corrections targets an approximate Euclidean second-order stationary point of the factored augmented Lagrangian. A reverse multiplier shift turns a negative dual-slack direction into exact negative curvature after rank expansion, and a small joint rank-lift problem selects a batched low-rank correction. A verified slack lower bound provides an a posteriori approximate KKT certificate. Our analysis establishes generic global-optimality guarantees for heterogeneous products of PSD cones at per-block ranks near the Barvinok-Pataki scale, together with a finite-accuracy counterpart under blockwise cost smoothing. For scalable execution, CARDAL distributes constraint rows, factor columns, and PSD blocks over a Constraint x Rank x Cone device mesh. The primal residual, gradient, Hessian-vector products, and slack matrix-vector products are evaluated using device-local operations and axis-wise collectives. On the Mittelmann benchmark, CARDAL exhibits stronger robustness than existing low-rank GPU approaches under a uniform accuracy standard. Experiments on large-scale SDP relaxations from robotics, electronic structure, and Max-Cut demonstrate the complementary scaling regimes of the three distribution axes, with observed wall-clock speedups of up to 4x on four H100 GPUs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro",
+        "GPU semidefinite programming solver matrix-free"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:matrixfreegpusemidefiniteprogram",
+      "arxiv_id": "",
+      "title": "Matrix-Free GPU Semidefinite Programming for Quantum Ordered Search at the k=6 Frontier",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.4541,
+      "url": "https://openreview.net/pdf?id=GSGOyxRrBo",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:neuralsumofsquarescertifyingthen",
+      "arxiv_id": "",
+      "title": "Neural Sum-of-Squares: Certifying the Nonnegativity of Polynomials with Transformers",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.4197,
+      "url": "https://openreview.net/pdf?id=PAV5zYn0Hn",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:mixturesclosesttoagivenmeasureas",
+      "arxiv_id": "",
+      "title": "Mixtures Closest To A Given Measure: A Semidefinite Programming Approach",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.3277,
+      "url": "https://openreview.net/pdf?id=0JDzkrKzaA",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:fromllmgeneratedconjecturestolea",
+      "arxiv_id": "",
+      "title": "From LLM-Generated Conjectures to Lean Formalizations: Automated Polynomial Inequality Proving via Sum-of-Squares Certificates",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2831,
+      "url": "https://openreview.net/pdf?id=Lz8rHDmmKt",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:asymmetricconformalpredictionwit",
+      "arxiv_id": "",
+      "title": "Asymmetric conformal prediction with penalized kernel sum-of-squares",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2811,
+      "url": "https://openreview.net/pdf?id=dNaRpdbnOG",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:solvingimperfectrecallgamesviasu",
+      "arxiv_id": "",
+      "title": "Solving Imperfect-Recall Games via Sum-of-Squares Optimization",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2498,
+      "url": "https://openreview.net/pdf?id=CHIsZDgdb6",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:fromsequentialtoparallelreformul",
+      "arxiv_id": "",
+      "title": "From Sequential to Parallel: Reformulating Dynamic Programming as GPU Kernels for Large-Scale Stochastic Combinatorial Optimization",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2209,
+      "url": "https://openreview.net/pdf?id=T9FDmsmoBj",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:highdimensionalanalysisofsynthet",
+      "arxiv_id": "",
+      "title": "High-dimensional Analysis of Synthetic Data Selection",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (oral)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (oral)",
+      "p_accept_tfidf_sim": 0.1833,
+      "url": "https://openreview.net/pdf?id=Y54P2BBPPh",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:highdimensionalanalysisofsinglel",
+      "arxiv_id": "",
+      "title": "High-Dimensional Analysis of Single-Layer Attention for Sparse-Token Classification",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1796,
+      "url": "https://openreview.net/pdf?id=Ae7VWAEIAW",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:tensortraindiffusionleveraginglo",
+      "arxiv_id": "",
+      "title": "Tensor Train Diffusion: Leveraging Low-Rank Structures for High-Dimensional Score-Based Sampling",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1725,
+      "url": "https://openreview.net/pdf?id=DDQX97Xi1Z",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:gradientdescentdynamicsofrankone",
+      "arxiv_id": "",
+      "title": "Gradient Descent Dynamics of Rank-One Matrix Denoising",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1668,
+      "url": "https://openreview.net/pdf?id=S5oAnaIbgb",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:mtnlaunifiedmodelingperspectivef",
+      "arxiv_id": "",
+      "title": "MTNL: A Unified Modeling Perspective for Enhancing Tensor Network Learning",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1606,
+      "url": "https://openreview.net/pdf?id=f788iRLSVI",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:zeroscanbeinformativemaskedbinar",
+      "arxiv_id": "",
+      "title": "Zeros can be Informative: Masked Binary U-Net for Image Segmentation on Tensor Cores",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1562,
+      "url": "https://openreview.net/pdf?id=VG55KBaUDo",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:improvedhighdimensionalestimatio",
+      "arxiv_id": "",
+      "title": "Improved high-dimensional estimation with Langevin dynamics and stochastic weight averaging",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1547,
+      "url": "https://openreview.net/pdf?id=GYXUD3hGTh",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:ontheexistenceofconsistentadvers",
+      "arxiv_id": "",
+      "title": "On the Existence of Consistent Adversarial Attacks in High-Dimensional Linear Classification",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.1496,
+      "url": "https://openreview.net/pdf?id=PUIivg3GrO",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:refiningdualspectralsparsityintr",
+      "arxiv_id": "",
+      "title": "Refining Dual Spectral Sparsity in Transformed Tensor Singular Values",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.148,
+      "url": "https://openreview.net/pdf?id=1ZIjW3LFcH",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:improvedellpregressionviaiterati",
+      "arxiv_id": "",
+      "title": "Improved $\\ell_{p}$ Regression via Iteratively Reweighted Least Squares",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1479,
+      "url": "https://openreview.net/pdf?id=l5zZ2EEijD",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:highdimensionallimittheoremsfors",
+      "arxiv_id": "",
+      "title": "High-dimensional limit theorems for SGD: Momentum and Adaptive Step-sizes",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1462,
+      "url": "https://openreview.net/pdf?id=5OJLOwwXV4",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:transferlearninginhighdimensiona",
+      "arxiv_id": "",
+      "title": "Transfer Learning in High-dimensional Ising Models",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1445,
+      "url": "https://openreview.net/pdf?id=QuvgxpbVzf",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:discountmodelsearchforqualitydiv",
+      "arxiv_id": "",
+      "title": "Discount Model Search for Quality Diversity Optimization in High-Dimensional Measure Spaces",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (oral)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (oral)",
+      "p_accept_tfidf_sim": 0.1423,
+      "url": "https://openreview.net/pdf?id=m6Hv0yZO3n",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2505.15775",
+      "arxiv_id": "2505.15775",
+      "arxiv_versioned": "2505.15775v2",
+      "title": "New Understandings and Computation on Augmented Lagrangian Methods for Low-Rank Semidefinite Programming",
+      "published": "2025-05-21",
+      "updated": "2026-12-01",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Lijun Ding",
+        "Haihao Lu",
+        "Jinwen Yang"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2505.15775",
+      "abstract": "Augmented Lagrangian Method (ALM) combined with Burer-Monteiro (BM) factorization, dubbed ALM-BM, offers a powerful approach for solving large-scale low-rank semidefinite programs (SDPs). Despite its empirical success, the theoretical understandings of the resulting non-convex ALM-BM subproblems, particularly concerning their structural properties and efficient subproblem solvability by first-order methods, still remain limited. This work addresses these notable gaps by providing a rigorous theoretical analysis. We demonstrate that, under appropriate regularity of the original SDP, termed as primal simplicity, ALM subproblems inherit crucial properties such as low-rankness and strict complementarity when the dual variable is localized. Furthermore, ALM subproblems are shown to enjoy a quadratic growth condition, building on which we prove that the non-convex ALM-BM subproblems can be solved to global optimality by gradient descent, achieving linear convergence under conditions of local initialization and dual variable proximity. Through illustrative examples, we further establish the necessity of these local assumptions, revealing them as inherent characteristics of the problem structure. Motivated by these theoretical insights, we propose ALORA, a rank-adaptive augmented Lagrangian method that builds upon the ALM-BM framework, which dynamically adjusts the rank using spectral information and explores negative curvature directions to navigate the nonconvex landscape. Exploiting modern GPU computing architectures, ALORA exhibits strong numerical performance, solving SDPs with tens of millions of dimensions in hundreds of seconds.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2401.12490",
+      "arxiv_id": "2401.12490",
+      "arxiv_versioned": "2401.12490v3",
+      "title": "A low-rank augmented Lagrangian method for large-scale semidefinite programming based on a hybrid convex-nonconvex approach",
+      "published": "2024-01-23",
+      "updated": "2024-03-16",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "math.NA"
+      ],
+      "authors": [
+        "Renato D. C. Monteiro",
+        "Arnesh Sujanani",
+        "Diego Cifuentes"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2401.12490",
+      "abstract": "This paper introduces HALLaR, a new first-order method for solving large-scale semidefinite programs (SDPs) with bounded domain. HALLaR is an inexact augmented Lagrangian (AL) method where the AL subproblems are solved by a novel hybrid low-rank (HLR) method. The recipe behind HLR is based on two key ingredients: 1) an adaptive inexact proximal point method with inner acceleration; 2) Frank-Wolfe steps to escape from spurious local stationary points. In contrast to the low-rank method of Burer and Monteiro, HALLaR finds a near-optimal solution (with provable complexity bounds) of SDP instances satisfying strong duality. Computational results comparing HALLaR to state-of-the-art solvers on several large SDP instances arising from maximum stable set, phase retrieval, and matrix completion show that the former finds higher accurate solutions in substantially less CPU time than the latter ones. For example, in less than 20 minutes, HALLaR can solve a maximum stable set SDP instance with dimension pair $(n,m)\\approx (10^6,10^7)$ within $10^{-5}$ relative precision.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2303.01722",
+      "arxiv_id": "2303.01722",
+      "arxiv_versioned": "2303.01722v4",
+      "title": "Solving Low-Rank Semidefinite Programs via Manifold Optimization",
+      "published": "2023-03-03",
+      "updated": "2025-04-29",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Jie Wang",
+        "Liangbing Hu"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2303.01722",
+      "abstract": "We propose a manifold optimization approach to solve linear semidefinite programs (SDP) with low-rank solutions, with an emphasis on SDP relaxations for polynomial optimization problems. This approach incorporates the inexact augmented Lagrangian method (ALM) and the Burer-Monteiro factorization, and features the self-adaptive strategies for updating the factorization size and the penalty parameter. We establish global convergence of the inexact ALM, despite the non-convexity brought by the Burer-Monteiro factorization. We further provide a practical algorithm building on the inexact ALM, and along with the algorithm we release an open-source SDP solver ManiSDP. Comprehensive numerical experiments demonstrate that ManiSDP achieves state-of-the-art in terms of efficiency, accuracy, and scalability, and is faster than several advanced SDP solvers (MOSEK, SDPLR, SDPNAL+, STRIDE) by up to orders of magnitudes on a variety of linear SDPs. The largest SDP solved by ManiSDP (in about 8.5 hours with maximal KKT residue 3.5e-13) is the second-order moment relaxation of a binary quadratic program with 120 variables, which has matrix dimension 7261 and contains 17,869,161 affine constraints.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2502.13849",
+      "arxiv_id": "2502.13849",
+      "arxiv_versioned": "2502.13849v1",
+      "title": "A low-rank augmented Lagrangian method for doubly nonnegative relaxations of mixed-binary quadratic programs",
+      "published": "2025-02-19",
+      "updated": "2025-02-19",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Di Hou",
+        "Tianyun Tang",
+        "Kim-Chuan Toh"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2502.13849",
+      "abstract": "Doubly nonnegative (DNN) programming problems are known to be challenging to solve because of their huge number of $Ω(n^2)$ constraints and $Ω(n^2)$ variables. In this work, we introduce RNNAL, a method for solving DNN relaxations of large-scale mixed-binary quadratic programs by leveraging their solutions' possible low-rank property. RNNAL is a globally convergent Riemannian augmented Lagrangian method (ALM) that penalizes the nonnegativity and complementarity constraints while preserving all other constraints as an algebraic variety. After applying the low-rank decomposition to the ALM subproblem, its feasible region becomes an algebraic variety with favorable geometric properties. Our low-rank decomposition model is different from the standard Burer-Monteiro (BM) decomposition model in that we make the key improvement to equivalently reformulate most of the quadratic constraints after the BM decomposition into fewer and more manageable affine constraints. This modification is also important in helping us to alleviate the violation of Slater's condition for the primal DNN problem. Moreover, we make the crucial step to show that the metric projection onto the algebraic variety, although non-convex, can be transformed into a solvable convex optimization problem under certain regularity conditions, which can be ensured by a constraint-relaxation strategy. RNNAL is able to handle general semidefinite programming (SDP) with additional polyhedral cone constraints, thus serving as a prototype algorithm for solving general DNN problems. Numerous numerical experiments are conducted to validate the efficiency of the proposed RNNAL method.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2512.04406",
+      "arxiv_id": "2512.04406",
+      "arxiv_versioned": "2512.04406v2",
+      "title": "A Dual Riemannian Augmented Lagrangian Method for Low-Rank SDPs with Unit Diagonal",
+      "published": "2025-12-04",
+      "updated": "2026-08-09",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Jie Wang",
+        "Liangbing Hu",
+        "Bican Xia"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2512.04406",
+      "abstract": "We propose ManiDSDP, a dual Riemannian augmented Lagrangian method for solving low-rank semidefinite programs in the dual form whose positive semidefinite variable has unit diagonal. The method first eliminates the unconstrained variable by a variable projection, expresses affine consistency through an orthogonal-projector residual, and then applies the Burer--Monteiro factorization. The resulting subproblems are optimization problems on the oblique manifold and are solved by a Riemannian trust-region method with dynamic rank adjustment. A negative-curvature direction extracted from the certificate of a completed subproblem is carried into the next subproblem, leading to a one-step-delayed curvature-correction design. Under controlled inner errors, we prove that every cluster point returned by the method is a KKT point. Under additional full-sequence convergence, strict complementarity, and finite-tail exact complementarity, the iterations identify the rank of the limiting solution in finitely many steps. Under a strictly complementary rank-one solution, we further establish a local one-step locking theorem, providing a mechanism for the observed residue diving phenomenon. Numerical experiments on dense and sparse BQPs and on UCQPs demonstrate high accuracy and favorable efficiency and scalability relative to MOSEK, SDPNAL+, and ManiSDP.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2507.20386",
+      "arxiv_id": "2507.20386",
+      "arxiv_versioned": "2507.20386v2",
+      "title": "The Augmented Mixing Method: Computing High-Accuracy Primal-Dual Solutions to Large-Scale SDPs via Column Updates",
+      "published": "2025-07-27",
+      "updated": "2026-06-16",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Daniel Brosch",
+        "Jan Schwiddessen",
+        "Angelika Wiegele"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2507.20386",
+      "abstract": "The Burer-Monteiro factorization has become a powerful tool for solving large-scale semidefinite programs (SDPs), enabling recently developed low-rank solvers to tackle problems previously beyond reach. However, existing methods are typically designed to prioritize scalability over solution accuracy. We introduce the Augmented Mixing Method, a new algorithm that combines the Burer-Monteiro factorization with an inexact augmented Lagrangian framework and a block coordinate descent scheme. Our method emphasizes solving low-dimensional subproblems efficiently and to high precision. Inequality constraints are handled directly, without explicitly maintaining slack variables in the algorithm. A novel dynamic update strategy for the penalty parameter ensures that primal and dual feasibility progress remain balanced. This approach enables our method to compute highly accurate primal-dual solutions, even for large-scale SDPs with over ten million inequality constraints. Despite lacking theoretical convergence guarantees, the Augmented Mixing Method shows strong practical performance with default parameters across a wide range of SDP instances. It often produces more accurate primal-dual solutions than state-of-the-art interior-point methods and scales significantly better. Our open-source Julia implementation is memory-efficient, customizable, and supports arbitrary-precision arithmetic.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2112.04256",
+      "arxiv_id": "2112.04256",
+      "arxiv_versioned": "2112.04256v2",
+      "title": "Solving graph equipartition SDPs on an algebraic variety",
+      "published": "2021-12-08",
+      "updated": "2022-08-03",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Tianyun Tang",
+        "Kim-Chuan Toh"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2112.04256",
+      "abstract": "Semidefinite programs are generally challenging to solve due to their high dimensionality. Burer and Monteiro developed a non-convex approach to solve linear SDP problems by applying its low rank property. Their approach is fast because they used factorization to reduce the problem size. In this paper, we focus on solving the SDP relaxation of a graph equipartition problem, which involves an additional semidefinite upper bound constraint over the traditional linear SDP. By applying the factorization approach, we get a non-convex problem with an additional non-smooth spectral inequality constraint. We discuss when the non-convex problem is equivalent to the original SDP, and when a second order stationary point of the non-convex problem is also a global minimum. Our results generalize previous works on smooth non-convex factorization approaches for linear SDP to the non-smooth case. Moreover, the constraints of the non-convex problem involve an algebraic variety with some conducive properties that allow us to use Riemannian optimization techniques and non-convex augmented Lagrangian method to solve the SDP problem very efficiently with certified global optimality.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "low-rank augmented Lagrangian semidefinite programming Burer-Monteiro"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.21102",
+      "arxiv_id": "2609.21102",
+      "arxiv_versioned": "2609.21102v3",
+      "title": "Spectral Deflation for Factorization-Free Matrix Filtering in Muon and Semidefinite Programming",
+      "published": "2026-09-17",
+      "updated": "2026-12-22",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "math.NA"
+      ],
+      "authors": [
+        "Haoran Sun",
+        "Shucheng Kang",
+        "Heng Yang"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2609.21102",
+      "abstract": "GPU implementations of the Muon optimizer and of first-order semidefinite programming (SDP) solvers share one computational pattern: a matrix factorization is replaced by a fixed-depth polynomial filter applied after normalization. When a few dominant spectral components carry most of the input's scale, normalization pushes the remaining spectrum toward zero, where the filter is least accurate. We propose spectral deflation: estimate the dominant components, remove them, filter the normalized residual with the unchanged filter, and restore them. Deflation preserves the target matrix function, and we prove that it strictly reduces the finite-step error of the classical Newton--Schulz family. Implemented with batched randomized SVD for Muon and warm-started subspace tracking for ADMM, deflation consistently improves GPT-2 pretraining over the corresponding Muon baselines with both the Newton--Schulz and Polar Express mappings, also in wall-clock time, and lowers the KKT residuals of factorization-free ADMM on large-scale SDPs within a similar projection time.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "GPU semidefinite programming solver matrix-free"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2507.09165",
+      "arxiv_id": "2507.09165",
+      "arxiv_versioned": "2507.09165v2",
+      "title": "Factorization-free Orthogonal Projection onto the Positive Semidefinite Cone with Composite Polynomial Filtering",
+      "published": "2025-07-12",
+      "updated": "2026-06-26",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Shucheng Kang",
+        "Haoyu Han",
+        "Antoine Groudiev",
+        "Heng Yang"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2507.09165",
+      "abstract": "We propose a factorization-free method for orthogonal projection onto the positive semidefinite (PSD) cone, leveraging composite polynomial filtering. Inspired by recent advances in homomorphic encryption, our approach approximates the PSD cone projection operator using a carefully optimized composite polynomial evaluated exclusively via matrix-matrix multiplications. This approach enables efficient GPU implementations with low-precision arithmetic, significantly outperforming the classical PSD cone projection using state-of-the-art GPU-based eigenvalue decomposition solvers. Specifically, our method achieves a consistent relative error of $10^{-3}$ in half-precision arithmetic with only 22 matrix-matrix multiplications, providing roughly a $10\\times$ speed-up over NVIDIA's cuSOLVER routines on various large-scale matrices. In single-precision arithmetic with emulation on B200 GPUs, our approach maintains competitive accuracy while achieving up to a $2\\times$ speed-up. Consequently, for a $10,000 \\times 10,000$ dense symmetric matrix, our method requires approximately $55$ ms in half-precision and $400$ ms in single-precision arithmetic on B200 GPUs. Integration into a first-order semidefinite programming solver confirms that our low-precision projections reliably yield solutions of moderate accuracy.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "GPU semidefinite programming solver matrix-free"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.30278",
+      "arxiv_id": "2610.30278",
+      "arxiv_versioned": "2610.30278v2",
+      "title": "Automated generation and execution of large-scale semidefinite programs for variational two-electron reduced density matrix theory",
+      "published": "2026-10-21",
+      "updated": "2026-11-16",
+      "primary_category": "physics.chem-ph",
+      "categories": [
+        "physics.chem-ph"
+      ],
+      "authors": [
+        "A. Eugene DePrince",
+        "Nicholas C. Rubin"
+      ],
+      "venue": "arXiv (physics.chem-ph)",
+      "url": "https://arxiv.org/abs/2610.30278",
+      "abstract": "The variational two-electron reduced density matrix (v2RDM) method provides a wave-function-free approach to the description of strong electron correlation whose computational cost scales polynomially with the number of correlated orbitals. Here, we present an automated pipeline for the generation and execution of semidefinite programs (SDPs) associated with the v2RDM problem. Algebraic constraints encoding ensemble $N$-representability conditions are generated via the p$^\\dagger$q second-quantized algebra package, and the p$^\\dagger$q-generated expressions are automatically translated into a sparse-matrix representation that can be digested by an appropriate SDP solver. We have implemented a boundary-point SDP (BPSDP) solver in the libsdp package that can execute the v2RDM SDPs on either CPU or GPU hardware. We apply the code in several contexts. First, two-particle conditions are used to describe the 76-orbital model of the iron-molybdenum cofactor (FeMoco) of nitrogenase, the simulation of which requires roughly 25 hours of compute time on a single Nvidia H100 GPU. Second, the performance of high-order (four-particle positivity) conditions is evaluated on a challenging two-dimensional H$_{10}$ cluster problem. Lastly, new classes of positivity constraints for mixed fermion-boson systems are generated and applied within the context of ab initio cavity quantum electrodynamics simulations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "GPU semidefinite programming solver matrix-free"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.13825",
+      "arxiv_id": "2606.13825",
+      "arxiv_versioned": "2606.13825v3",
+      "title": "Scalable Deep Unfolding of Conic Optimizers",
+      "published": "2026-06-11",
+      "updated": "2026-11-21",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.LG"
+      ],
+      "authors": [
+        "Alex Oshin",
+        "Rahul Vodeb Ghosh",
+        "Evangelos A. Theodorou"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2606.13825",
+      "abstract": "Deep unfolding (DU) accelerates iterative optimizers by training learnable components through unrolled iterations, but extending DU to the large-scale semidefinite programs (SDPs) common in robotics has remained limited. Unrolling a full-update conic solver such as COSMO exposes two obstacles: backpropagating through the per-iteration linear-system solve incurs memory quadratic in the problem size when the coefficient matrix is formed explicitly, and backpropagating through the positive semidefinite (PSD) cone projection is numerically unstable under repeated eigenvalues. We address the first with a matrix-free implicit differentiation rule that reduces memory from $O(n^2)$ to $O(n + \\mathrm{nnz}(A))$, and the second with a stable backward rule based on the Dalečkii--Krein representation of the Fréchet derivative. Together, these enable learning lightweight hyperparameter policies and warm starts for COSMO. On standalone SDPs and second-order cone programs, ranging from max-cut and Lovász $\\vartheta$ to robust estimation and control, the learned policies outperform tuned COSMO on every problem class, reducing iterations to tolerance by up to 60$\\times$, and transfer without retraining to instances up to 10$\\times$ larger in the size parameter while retaining 2--5$\\times$ speedups. Our matrix-free solver implementation also batches naturally on the GPU, solving 64 Lovász $\\vartheta$ SDPs 14$\\times$ faster than sequential COSMO. When embedded in sequential convex programming for nonlinear covariance steering, our learned optimizers outperform the interior-point solver Clarabel in terms of both success rate and solve time.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "GPU semidefinite programming solver matrix-free"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.14319",
+      "arxiv_id": "2611.14319",
+      "arxiv_versioned": "2611.14319v1",
+      "title": "A New Computational Model for the Spin-Free Sum-of-Squares Energy Bounds of Electronic Hamiltonian",
+      "published": "2026-11-10",
+      "updated": "2026-11-10",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "physics.chem-ph",
+        "quant-ph"
+      ],
+      "authors": [
+        "Yuming Bao",
+        "Yancheng Wu",
+        "Dongdong Ge",
+        "Yinyu Ye"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2611.14319",
+      "abstract": "Optimizing spin-free sum-of-squares (SOS) energy bounds for electronic Hamiltonians leads to semidefinite programs whose expanded size grows rapidly with the orbital dimension. We derive an exact reformulation of an established spin-free SOS model as a convex quadratic problem over a single symmetric matrix constrained between zero and the identity. Explicit recovery maps connect feasible quadratic-program iterates to certificates in the original SOS formulation, and identify the Frank--Wolfe gap with the separation between recovered primal and dual objectives. We implement the quadratic action through GPU-accelerated Coulomb contractions and solve the reformulated problem using a cached implementation of fully corrective Frank--Wolfe, referred to here as the dimension-reduced simplicial method (DRSM) that caches operator products and optimizes convex-combination weights in a small corrective quadratic program. Numerical experiments cover 65 FCIDUMP models, molecular geometries, and regular hydrogen rings, including original-coordinate recovery checks on nine instances and comparisons with FISTA and a boundary-point SDP solver. On eight H100 GPUs, a cold-start calculation for C$_{720}$ with 10,080 spatial orbitals reaches a freshly recomputed Frank--Wolfe gap of $8.82\\times10^{-9}$ hartree in 5.02 hours. Full-space hydrogen-ring calculations reach 10,000 orbitals, with cyclic reduction providing further computational savings. These results show how exact reformulation, data structure exploitation and reuse of Coulomb actions make optimization of the selected large-scale SOS relaxation practical.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "GPU semidefinite programming solver matrix-free"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2005.02828",
+      "arxiv_id": "2005.02828",
+      "arxiv_versioned": "2005.02828v2",
+      "title": "CS-TSSOS: Correlative and term sparsity for large-scale polynomial optimization",
+      "published": "2020-05-06",
+      "updated": "2021-06-08",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.MS"
+      ],
+      "authors": [
+        "Jie Wang",
+        "Victor Magron",
+        "Jean B. Lasserre",
+        "Ngoc Hoang Anh Mai"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2005.02828",
+      "abstract": "This work proposes a new moment-SOS hierarchy, called CS-TSSOS, for solving large-scale sparse polynomial optimization problems. Its novelty is to exploit simultaneously correlative sparsity and term sparsity by combining advantages of two existing frameworks for sparse polynomial optimization. The former is due to Waki et al. while the latter was initially proposed by Wang et al. and later exploited in the TSSOS hierarchy. In doing so we obtain CS-TSSOS -- a two-level hierarchy of semidefinite programming relaxations with (i), the crucial property to involve blocks of SDP matrices and (ii), the guarantee of convergence to the global optimum under certain conditions. We demonstrate its efficiency and scalability on several large-scale instances of the celebrated Max-Cut problem and the important industrial optimal power flow problem, involving up to six thousand variables and tens of thousands of constraints.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "Lasserre moment hierarchy large-scale semidefinite relaxation"
+      ]
+    }
+  ]
+}
