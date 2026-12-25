@@ -1,0 +1,2028 @@
+{
+  "generated_at": "2026-12-25 09:48:58",
+  "elapsed_sec": 29.55,
+  "queries_executed": 10,
+  "queries": [
+    "learned Schur complement preconditioner interior point KKT",
+    "graph neural preconditioner saddle point MINRES QP",
+    "bipartite graph neural network preconditioner linear system",
+    "deflated Krylov preconditioner neural interior point method",
+    "differentiable quadratic programming KKT implicit differentiation preconditioner",
+    "matrix free neural preconditioner optimal power flow",
+    "learned approximate inverse sparse bipartite Schur complement",
+    "interior point method neural preconditioner Maros Meszaros",
+    "\"OPFData\" \"Maros-Meszaros\" \"QPLIB\"",
+    "\"OPFData\" \"Maros-Meszaros\" \"QPLIB\" evaluation"
+  ],
+  "q5_corpus_triplet_queries": [
+    "\"OPFData\" \"Maros-Meszaros\" \"QPLIB\"",
+    "\"OPFData\" \"Maros-Meszaros\" \"QPLIB\" evaluation"
+  ],
+  "p_accept_venues_scanned": [
+    "ICML",
+    "ICLR"
+  ],
+  "raw_hits_before_dedup": 84,
+  "unique_candidates_count": 77,
+  "transient_warnings": [],
+  "candidates": [
+    {
+      "canonical_id": "arXiv:2601.06036",
+      "arxiv_id": "2601.06036",
+      "title": "Tree-Preconditioned Differentiable Optimization and Axioms as Layers",
+      "published": "2026-01-01",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "math.OC"
+      ],
+      "authors": [
+        "Yuexin Liao"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2601.06036",
+      "abstract": "This paper introduces a differentiable framework that embeds the axiomatic structure of Random Utility Models (RUM) directly into deep neural networks. Although projecting empirical choice data onto the RUM polytope is NP-hard in general, we uncover an isomorphism between RUM consistency and flow conservation on the Boolean lattice. Leveraging this combinatorial structure, we derive a novel Tree-Preconditioned Conjugate Gradient solver. By exploiting the spanning tree of the constraint graph, our preconditioner effectively \"whitens\" the ill-conditioned Hessian spectrum induced by the Interior Point Method barrier, achieving superlinear convergence and scaling to problem sizes previously deemed unsolvable. We further formulate the projection as a differentiable layer via the Implicit Function Theorem, where the exact Jacobian propagates geometric constraints during backpropagation. Empirical results demonstrate that this \"Axioms-as-Layers\" paradigm eliminates the structural overfitting inherent in penalty-based methods, enabling models that are jointly trainable, provably rational, and capable of generalizing from sparse data regimes where standard approximations fail.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned Schur complement preconditioner interior point KKT",
+        "graph neural preconditioner saddle point MINRES QP",
+        "deflated Krylov preconditioner neural interior point method",
+        "differentiable quadratic programming KKT implicit differentiation preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2602.14154",
+      "arxiv_id": "2602.14154",
+      "title": "A Penalty Approach for Differentiation Through Black-Box Quadratic Programming Solvers",
+      "published": "2026-09-29",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.OC"
+      ],
+      "authors": [
+        "Yuxuan Linghu",
+        "Zhiyuan Liu",
+        "Qi Deng"
+      ],
+      "venue": "International Conference on Machine Learning",
+      "cited_by_count": 3,
+      "url": "https://arxiv.org/abs/2602.14154",
+      "abstract": "Differentiating through the solution of a quadratic program (QP) is a central problem in differentiable optimization. Most existing approaches differentiate through the Karush--Kuhn--Tucker (KKT) system, but their computational cost and numerical robustness can degrade at scale. To address these limitations, we propose dXPP, a penalty-based differentiation framework that decouples QP solving from differentiation. In the solving step (forward pass), dXPP is solver-agnostic and can leverage any black-box QP solver. In the differentiation step (backward pass), we map the solution to a smooth approximate penalty problem and implicitly differentiate through it, requiring only the solution of a much smaller linear system in the primal variables. This approach bypasses the difficulties inherent in explicit KKT differentiation and significantly improves computational efficiency and robustness. We evaluate dXPP on various tasks, including randomly generated QPs, large-scale sparse projection problems, and a real-world multi-period portfolio optimization task. Empirical results demonstrate that dXPP is competitive with KKT-based differentiation methods and achieves substantial speedups on large-scale problems. Our implementation is open source and available at https://github.com/mmmmmmlinghu/dXPP.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "differentiable quadratic programming KKT implicit differentiation preconditioner",
+        "p_accept:ICML"
+      ],
+      "p_accept_tfidf_sim": 0.1399
+    },
+    {
+      "canonical_id": "arXiv:2510.06179",
+      "arxiv_id": "2510.06179",
+      "title": "Differentiable Model Predictive Control on the GPU",
+      "published": "2026-04-20",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.LG",
+        "eess.SY"
+      ],
+      "authors": [
+        "Emre Adabag",
+        "Marcus Greiff",
+        "John K. Subosits",
+        "Thomas Lew"
+      ],
+      "venue": "International Conference on Learning Representations",
+      "cited_by_count": 28,
+      "url": "https://arxiv.org/abs/2510.06179",
+      "abstract": "Differentiable model predictive control (MPC) offers a powerful framework for combining learning and control. However, its adoption has been limited by the inherently sequential nature of traditional optimization algorithms, which are challenging to parallelize on modern computing hardware like GPUs. In this work, we tackle this bottleneck by introducing a GPU-accelerated differentiable optimization tool for MPC. This solver leverages sequential quadratic programming and a custom preconditioned conjugate gradient (PCG) routine with tridiagonal preconditioning to exploit the problem's structure and enable efficient parallelization. We demonstrate substantial speedups over CPU- and GPU-based baselines, significantly improving upon state-of-the-art training times on benchmark reinforcement learning and imitation learning tasks. Finally, we showcase the method on the challenging task of reinforcement learning for driving at the limits of handling, where it enables robust drifting of a Toyota Supra through water puddles.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api",
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "learned Schur complement preconditioner interior point KKT",
+        "p_accept:ICLR"
+      ],
+      "p_accept_tfidf_sim": 0.1248
+    },
+    {
+      "canonical_id": "arXiv:2607.28456",
+      "arxiv_id": "2607.28456",
+      "title": "Graph Neural Multilevel Preconditioners for Iterative Solvers",
+      "published": "2026-08-08",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "cs.LG"
+      ],
+      "authors": [
+        "Zechen Zhang",
+        "Ruipeng Li",
+        "Yousef Saad"
+      ],
+      "venue": "ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2607.28456",
+      "abstract": "Solving large, sparse linear systems is a core task in scientific computing, and efficient iterative solvers rely critically on effective and robust preconditioning. While classical methods such as algebraic multigrid (AMG) are highly scalable, their robustness can degrade on indefinite or nonsymmetric systems where heuristics originally developed for elliptic PDEs are less reliable. Recently, Graph Neural Networks (GNNs) have emerged as data-driven preconditioners; yet, the practical impact of imposing an AMG-style hierarchy remains underexplored for general sparse matrices. In this work, we propose a Graph Neural Multilevel Preconditioner (GMP) that adopts an AMG hierarchy as a structural prior and learns smoothing, restriction, and interpolation operators in a unified framework. Our method targets general sparse systems and is instantiated as a drop-in preconditioner for standard Krylov solvers. On a benchmark of over 800 sparse matrices, we compare against classical AMG, single-level ILUT, and state-of-the-art GNN preconditioners, and characterize the regimes where multilevel graph neural preconditioning improves convergence or, conversely, introduces overhead relative to strong single-level baselines. These results highlight both the promise and the limitations of enforcing AMG-style multilevel structure in learned preconditioners for large-scale scientific simulations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "bipartite graph neural network preconditioner linear system",
+        "matrix free neural preconditioner optimal power flow"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2406.05938",
+      "arxiv_id": "2406.05938",
+      "title": "Expressive Power of Graph Neural Networks for (Mixed-Integer) Quadratic Programs",
+      "published": "2025-10-06",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.OC"
+      ],
+      "authors": [
+        "Ziang Chen",
+        "Xiaohan Chen",
+        "Liu, Jialin",
+        "Xinshang Wang",
+        "Wotao Yin"
+      ],
+      "venue": "International Conference on Machine Learning",
+      "cited_by_count": 22,
+      "url": "https://arxiv.org/abs/2406.05938",
+      "abstract": "Quadratic programming (QP) is the most widely applied category of problems in nonlinear programming. Many applications require real-time/fast solutions, though not necessarily with high precision. Existing methods either involve matrix decomposition or use the preconditioned conjugate gradient method. For relatively large instances, these methods cannot achieve the real-time requirement unless there is an effective preconditioner. Recently, graph neural networks (GNNs) opened new possibilities for QP. Some promising empirical studies of applying GNNs for QP tasks show that GNNs can capture key characteristics of an optimization instance and provide adaptive guidance accordingly to crucial configurations during the solving process, or directly provide an approximate solution. However, the theoretical understanding of GNNs in this context remains limited. Specifically, it is unclear what GNNs can and cannot achieve for QP tasks in theory. This work addresses this gap in the context of linearly constrained QP tasks. In the continuous setting, we prove that message-passing GNNs can universally represent fundamental properties of convex quadratic programs, including feasibility, optimal objective values, and optimal solutions. In the more challenging mixed-integer setting, while GNNs are not universal approximators, we identify a subclass of QP problems that GNNs can reliably represent.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "bipartite graph neural network preconditioner linear system",
+        "interior point method neural preconditioner Maros Meszaros"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:matrixfreegpusemidefiniteprogram",
+      "arxiv_id": "",
+      "title": "Matrix-Free GPU Semidefinite Programming for Quantum Ordered Search at the k=6 Frontier",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.2201,
+      "url": "https://openreview.net/pdf?id=GSGOyxRrBo",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:schuralayerwiseoptimalexpertprun",
+      "arxiv_id": "",
+      "title": "SCHUR-A*: Layer-wise Optimal Expert Pruning for MoEs via Schur-Complement Guided A* Search",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1936,
+      "url": "https://openreview.net/pdf?id=D2AH8pDyU9",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:treeslicedsobolevipm",
+      "arxiv_id": "",
+      "title": "Tree-sliced Sobolev IPM",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1649,
+      "url": "https://openreview.net/pdf?id=HHNQSXaLkF",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:efficientalgorithmsforincrementa",
+      "arxiv_id": "",
+      "title": "Efficient algorithms for Incremental Metric Bipartite Matching",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.146,
+      "url": "https://openreview.net/pdf?id=wnIanx0r0w",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:floatingpointnetworkswithautomat",
+      "arxiv_id": "",
+      "title": "Floating-Point Networks with Automatic Differentiation Can Represent Almost All Floating-Point Functions and Their Gradients",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1245,
+      "url": "https://openreview.net/pdf?id=g89qqA6qmD",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:enhancingstabilityofphysicsinfor",
+      "arxiv_id": "",
+      "title": "Enhancing Stability of Physics-Informed Neural Network Training Through Saddle-Point Reformulation",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1244,
+      "url": "https://openreview.net/pdf?id=EQNp3sFrY3",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:prismdistributionfreeadaptivecom",
+      "arxiv_id": "",
+      "title": "PRISM: Distribution-free Adaptive Computation of Matrix Functions for Accelerating Neural Network Training",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1204,
+      "url": "https://openreview.net/pdf?id=hwhvjhXC0m",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:evenfasterkernelmatrixlinearalge",
+      "arxiv_id": "",
+      "title": "Even Faster Kernel Matrix Linear Algebra via Density Estimation",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.1172,
+      "url": "https://openreview.net/pdf?id=ueNIrBXz7R",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:fastspectrallysparsesignalrecons",
+      "arxiv_id": "",
+      "title": "Fast Spectrally Sparse Signal Reconstruction via Jacobi-Preconditioned Gradient Descent",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.1159,
+      "url": "https://openreview.net/pdf?id=b4HR1jhoRV",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:fromsequentialtoparallelreformul",
+      "arxiv_id": "",
+      "title": "From Sequential to Parallel: Reformulating Dynamic Programming as GPU Kernels for Large-Scale Stochastic Combinatorial Optimization",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1138,
+      "url": "https://openreview.net/pdf?id=T9FDmsmoBj",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:asymmetricperturbationinsolvingb",
+      "arxiv_id": "",
+      "title": "Asymmetric Perturbation in Solving Bilinear Saddle-Point Optimization",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (spotlight)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (spotlight)",
+      "p_accept_tfidf_sim": 0.1132,
+      "url": "https://openreview.net/pdf?id=fyae4jQ9Lw",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:scalableanddifferentiablepointcl",
+      "arxiv_id": "",
+      "title": "Scalable and Differentiable Point-Cloud Registration Using Maximum Mean Discrepancy",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1122,
+      "url": "https://openreview.net/pdf?id=Qx8NriaMit",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICML2026:bipartitegraphattentionbasedclus",
+      "arxiv_id": "",
+      "title": "Bipartite Graph Attention-based Clustering for Large-scale scRNA-seq Data",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICML 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICML 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1098,
+      "url": "https://openreview.net/pdf?id=EVnMERXEvC",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_icml"
+      ],
+      "matched_queries": [
+        "p_accept:ICML"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:fastandstableriemannianmetricson",
+      "arxiv_id": "",
+      "title": "Fast and Stable Riemannian Metrics on SPD Manifolds via Cholesky Product Geometry",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.1039,
+      "url": "https://openreview.net/pdf?id=5S8ruWKe8l",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:pointuqanuncertaintyquantificati",
+      "arxiv_id": "",
+      "title": "Point-UQ: An Uncertainty-Quantification Paradigm for Point Cloud Few-Shot Class Incremental Learning",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.0996,
+      "url": "https://openreview.net/pdf?id=fhVfyiiAqt",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:pointfocusedattentionmeetscontex",
+      "arxiv_id": "",
+      "title": "Point-Focused Attention Meets Context-Scan State Space: Robust Biological Visual Perception for Point Cloud Representation",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.0918,
+      "url": "https://openreview.net/pdf?id=KQPoMbxInu",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:pointmoelargescalemultidatasettr",
+      "arxiv_id": "",
+      "title": "Point-MoE: Large-Scale Multi-Dataset Training with Mixture-of-Experts for 3D Semantic Segmentation",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (poster)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (poster)",
+      "p_accept_tfidf_sim": 0.0865,
+      "url": "https://openreview.net/pdf?id=35HahPHrFG",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "P-Accept:ICLR2026:thepolarexpressoptimalmatrixsign",
+      "arxiv_id": "",
+      "title": "The Polar Express: Optimal Matrix Sign Methods and their Application to the Muon Algorithm",
+      "published": "2026",
+      "primary_category": "accepted_conference",
+      "categories": [
+        "ICLR 2026 (award)"
+      ],
+      "authors": [],
+      "venue": "ICLR 2026 (award)",
+      "p_accept_tfidf_sim": 0.083,
+      "url": "https://openreview.net/pdf?id=yRtgZ1K8hO",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "p_accept_iclr"
+      ],
+      "matched_queries": [
+        "p_accept:ICLR"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.11650",
+      "arxiv_id": "2606.11650",
+      "title": "Structure-Preserving Neural Surrogates with Tractable Uncertainty Quantification",
+      "published": "2026-06-10",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.NA",
+        "physics.comp-ph"
+      ],
+      "authors": [
+        "Handi Zhang",
+        "Adrienne Margaret Propp",
+        "Brooks Kinch",
+        "Houman Owhadi",
+        "Nathaniel Albert Trask"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2606.11650",
+      "abstract": "Recent advances in scientific machine learning provide a means of near-real-time solution to partial differential equations (PDEs), but lack the theoretical underpinnings of conventional simulators that support contemporary verification and validation. In this work, we construct data-driven reduced-order models that serve as structure-preserving, real-time surrogates. Remarkably, the exterior calculus that imposes physical conservation structure also exposes topological structure that we use to build a Gaussian process (GP) representation of uncertainty in state-flux relationships, ultimately yielding a Dirichlet-to-Neumann map for quantities of interest with closed-form expressions for posterior uncertainty. We specifically propose structure-preserving $H(\\mathrm{div})$--$L^2$ subspaces of conventional Raviart--Thomas and $dgP_0$ elements prescribed by a lightweight transformer. Reduced-order dynamics consistent with this subspace are learned by posing a conservation law in which a GP describes the fluxes between volumes. This work hinges on a novel interface between mixed FEM spaces and GP regression; when training is posed as the optimal recovery problem (ORP), the resulting GP regression can be written as an optimization problem with equality constraints that impose a conservation structure, amenable to a fast Schur-complement training strategy. The trained model can then be solved in real time with closed-form estimators for boundary fluxes driven by prescribed Dirichlet data. The paper includes RKHS posterior error bounds for linear functionals to support uncertainty quantification, as well as numerical experiments demonstrating the accuracy of the posterior distribution as a surrogate for error estimation.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned Schur complement preconditioner interior point KKT"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2605.13736",
+      "arxiv_id": "2605.13736",
+      "title": "Porting the Nonlinear Optimization Library HiOp to Accelerator-Based Hardware Architectures",
+      "published": "2026-05-13",
+      "primary_category": "cs.MS",
+      "categories": [
+        "cs.MS"
+      ],
+      "authors": [
+        "Slaven Peleš",
+        "Kalyan S. Perumalla",
+        "Maksudul Alam",
+        "Asher Mancinelli",
+        "R. Cameron Rutherford",
+        "Jake Ryan",
+        "Cosmin G. Petra"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2605.13736",
+      "abstract": "While interior point methods have been the centerpiece of nonlinear programming tools used in science and engineering, their reliance on linear solvers that can tackle sparse symmetric indefinite and highly ill-conditioned problems made it difficult to implement them effectively on hardware accelerators. At this time, there are few sparse linear solvers that can be used in this context. Here, we present a novel formulation of an interior point method implemented in our HiOp library, which is designed to be able to run entirely on hardware accelerators. This formulation avoids dependence on sparse solvers altogether, which is achieved by compressing the underlying sparse linear problem into a dense one of manageable size. We demonstrate feasibility of this approach and provide a baseline for future interior point method implementations on hardware accelerators. Our investigation is motivated by problems arising in optimal power flow analysis in power systems engineering and our approach is tailored to the broad class of problems arising in that important domain. We also demonstrate utility of modern programming models based on performance portability libraries, namely, Umpire and RAJA. We discuss trade-offs between performance, portability and development cost in the solution space for this non-linear optimization problem. As a result of this research, we demonstrate for the first time that interior point methods for sparse problems can be efficiently realized on modern computing systems where more than 90% of processing power is in GPUs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned Schur complement preconditioner interior point KKT"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2312.14774",
+      "arxiv_id": "2312.14774",
+      "title": "Computational Guarantees for Restarted PDHG for LP based on \"Limiting Error Ratios\" and LP Sharpness",
+      "published": "2026-05-26",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Zikai Xiong",
+        "Robert M. Freund"
+      ],
+      "venue": "Mathematical Programming",
+      "cited_by_count": 22,
+      "url": "https://arxiv.org/abs/2312.14774",
+      "abstract": "In recent years, there has been growing interest in solving linear optimization problems – or more simply “LP” – using first-order methods in order to avoid the costly matrix factorizations of traditional methods for huge-scale LP instances. The restarted primal-dual hybrid gradient method (PDHG) – together with some heuristic techniques – has emerged as a powerful tool for solving huge-scale LPs. However, the theoretical understanding of the restarted PDHG and the validation of various heuristic implementation techniques are still very limited. Existing complexity analyses have relied on the Hoffman constant of the LP KKT system, which is known to be overly conservative, difficult to compute (and hence difficult to empirically validate), and fails to offer insight into instance-specific characteristics of the LP problems. These limitations have limited the capability to discern which characteristics of LP instances lead to easy versus difficult LP instances from the perspective of computation. With the goal of overcoming these limitations, in this paper we introduce and develop two purely geometry-based condition measures for LP instances: “limiting error ratio” and LP sharpness. We provide new computational guarantees for the restarted PDHG based on these two condition measures. For limiting error ratio, we provide a computable upper bound and show its relationship with the data instance’s proximity to infeasibility under perturbation. For LP sharpness, we prove its equivalence to the stability of the LP optimal solution set under perturbation of the objective function. We validate our computational guarantees in terms of these condition measures via specially constructed instances. Conversely, our computational guarantees validate the practical efficacy of certain heuristic techniques (row preconditioners and step-size tuning) that improve computational performance in practice. Finally, we present computational experiments on LP relaxations from the MIPLIB dataset that demonstrate the promise of various implementation strategies.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned Schur complement preconditioner interior point KKT"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2504.04665",
+      "arxiv_id": "2504.04665",
+      "title": "A Simultaneous Approach for Training Neural Differential-Algebraic Systems of Equations",
+      "published": "2026-08-17",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "eess.SY"
+      ],
+      "authors": [
+        "Laurens R. Lueg",
+        "Victor Manuel Cunha Alves",
+        "Daniel Schicksnus",
+        "John R. Kitchin",
+        "Carl Damon Laird",
+        "Lorenz T. Biegler"
+      ],
+      "venue": "Computational Optimization and Applications",
+      "cited_by_count": 20,
+      "url": "https://arxiv.org/abs/2504.04665",
+      "abstract": "Neural differential-algebraic systems of equations (DAEs) are a modeling paradigm where some unknown relationships within a DAE are modeled with a neural network and learned from data. Training neural DAEs is more challenging than training neural ordinary-differential equations (ODEs), particularly for higher-index systems. Existing approaches utilize differentiable pipelines, usually comprising integration, projection, operator splitting, or penalty terms for algebraic constraints. The parameters are then updated in a sequential manner using gradient descent. In this work, we employ the simultaneous approach for DAE-constrained parameter estimation instead. This defines a fully discretized nonlinear programing problem (NLP), whose solution simultaneously obtains the neural network parameters and the trajectories of the corresponding DAE, while enforcing constraint satisfaction at the discretization points. We show that with careful initialization and handling of the neural network terms, this approach can be efficient for smaller-scale problems, including higher-index DAEs. As the number of parameters or the amount of data increase, decomposition strategies are necessary to make this method scalable. We present a bi-level approach, where a tractable, discretized NLP is solved at every iteration of an outer gradient descent method, and the sensitivity of its solution with respect to the neural network parameters is evaluated in an efficient manner. We demonstrate the scalability of this decomposition with respect to the number of parameters and the size of the training data set.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned Schur complement preconditioner interior point KKT"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2305.12019",
+      "arxiv_id": "2305.12019",
+      "title": "A Foray into Parallel Optimisation Algorithms for High Dimension Low Sample Space Generalized Distance Weighted Discrimination problems",
+      "published": "2023-05-19",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.DC"
+      ],
+      "authors": [
+        "S. Jaya Amruth",
+        "Xin Yee Lam"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2305.12019",
+      "abstract": "In many modern data sets, High dimension low sample size (HDLSS) data is prevalent in many fields of studies. There has been an increased focus recently on using machine learning and statistical methods to mine valuable information out of these data sets. Thus, there has been an increased interest in efficient learning in high dimensions. Naturally, as the dimension of the input data increases, the learning task will become more difficult, due to increasing computational and statistical complexities. This makes it crucial to overcome the curse of dimensionality in a given dataset, within a reasonable time frame, in a bid to obtain the insights required to keep a competitive edge. To solve HDLSS problems, classical methods such as support vector machines can be utilised to alleviate data piling at the margin. However, when we question geometric domains and their assumptions on input data, we are naturally lead to convex optimisation problems and this gives rise to the development of solutions like distance weighted discrimination (DWD), which can be modelled as a second-order cone programming problem and solved by interior-point methods when sample size and feature dimensions of the data is moderate. In this paper, our focus is on designing an even more scalable and robust algorithm for solving large-scale generalized DWD problems.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned Schur complement preconditioner interior point KKT"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.24039",
+      "arxiv_id": "2606.24039",
+      "title": "TurboMPC: Fast, Scalable, and Differentiable Model Predictive Control on the GPU",
+      "published": "2026-06-23",
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.LG",
+        "eess.SY",
+        "math.OC"
+      ],
+      "authors": [
+        "Gabriel Bravo-Palacios",
+        "Jianghan Zhang",
+        "Zachary Pestrikov",
+        "Brian Plancher",
+        "Thomas Lew"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 10,
+      "url": "https://arxiv.org/abs/2606.24039",
+      "abstract": "Robotics increasingly relies on GPUs for parallel simulation, large-scale learning, and neural-network inference. For model predictive control (MPC) to scale with this paradigm, solvers must run efficiently on this hardware while remaining fast, differentiable, and compatible with expressive MPC formulations used in robotics. We present TurboMPC, a differentiable MPC solver that runs entirely on the GPU and supports state and control inequality constraints, implicit integrators, cross-time-coupled costs, and slack variables. TurboMPC combines sequential quadratic programming (SQP), an alternating direction method of multipliers (ADMM) inner solver, implicit differentiation, and a co-designed JAX-CUDA implementation for efficiency and ease of use. In simulation, we validate TurboMPC on constrained planning, humanoid imitation learning, and reinforcement learning with neural-network cost function tasks, achieving up to $15\\times$ and $58\\times$ speedups over state-of-the-art CPU and GPU differentiable solvers, respectively. We deploy TurboMPC on a full-scale car for minimum-time racing and find that batched, GPU-accelerated tuning of MPC parameters via Bayesian optimization yields significantly faster driving than a hand-tuned baseline. TurboMPC also scales to planning horizons of over $8000$ knot points while maintaining control of the vehicle. We open-source TurboMPC at: https://github.com/ToyotaResearchInstitute/turbompc",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned Schur complement preconditioner interior point KKT"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2312.00538",
+      "arxiv_id": "2312.00538",
+      "title": "A Preconditioned Interior Point Method for Support Vector Machines Using an ANOVA-Decomposition and NFFT-Based Matrix-Vector Products",
+      "published": "2026-07-14",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "cs.LG",
+        "math.OC"
+      ],
+      "authors": [
+        "Theresa Maria Wagner",
+        "John W. Pearson",
+        "Martin Stoll"
+      ],
+      "venue": "Mathematical Programming Computation",
+      "cited_by_count": 5,
+      "url": "https://arxiv.org/abs/2312.00538",
+      "abstract": "In this paper, we consider the numerical solution to the soft margin support vector machine optimization problem. This problem is typically solved using the SMO algorithm, given the high computational complexity of traditional optimization algorithms when dealing with large-scale kernel matrices. In this work, we propose employing an NFFT-accelerated matrix–vector product using an ANOVA decomposition for the feature space. Through this approach, an additive kernel design of trivariate sub-kernels is induced and the total number of used features can be reduced. This is used within an interior point method for the overall optimization problem. As this method requires the solution of a linear system of saddle point form we suggest a preconditioning approach that is based on low-rank approximations of the kernel matrix together with a Krylov subspace solver. We compare the accuracy of the ANOVA-based kernel with the default LIBSVM implementation. We investigate the performance of the different preconditioners as well as the accuracy of the ANOVA kernel on several large-scale data sets.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "graph neural preconditioner saddle point MINRES QP"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2407.16800",
+      "arxiv_id": "2407.16800",
+      "title": "Wasserstein Distributionally Robust Shallow Convex Neural Networks",
+      "published": "2025-08-26",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.OC"
+      ],
+      "authors": [
+        "Julien Pallage",
+        "Antoine Lesage‐Landry"
+      ],
+      "venue": "INFORMS Journal on Optimization",
+      "cited_by_count": 9,
+      "url": "https://arxiv.org/abs/2407.16800",
+      "abstract": "In this work, we propose Wasserstein distributionally robust shallow convex neural networks (WaDiRo-SCNNs) to provide reliable nonlinear predictions when subject to adverse and corrupted data sets. Our approach is based on the reformulation of a new convex training program for rectified linear unit–based shallow neural networks, and this allows us to cast the problem into the order-1 Wasserstein distributionally robust optimization framework. Our training procedure is conservative, has low stochasticity, is solvable with open-source solvers, and is scalable to large industrial deployments. We provide out-of-sample performance guarantees, show that hard convex physical constraints can be enforced in the training program, and propose a mixed-integer convex posttraining verification program to evaluate model stability. WaDiRo-SCNN aims to make neural networks safer for critical applications, such as in the energy sector. Finally, we numerically demonstrate our model’s performance through both a synthetic experiment and a real-world power system application, namely, the prediction of hourly energy consumption in nonresidential buildings within the context of virtual power plants, and evaluate its stability across standard regression benchmark data sets. The experimental results are convincing and showcase the strengths of the proposed model. Funding: This work was possible thanks to funding from the Fonds de recherche du Québec, the Natural Sciences and Engineering Research Council of Canada, Mitacs Accelerate, and Hilo by Hydro-Québec [Grants RGPIN-2023-04235, IT35303, and IT38517; Scholarships CGRS-M and B1X].",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "graph neural preconditioner saddle point MINRES QP"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2310.14084",
+      "arxiv_id": "2310.14084",
+      "title": "Graph Neural Networks and Applied Linear Algebra",
+      "published": "2025-02-06",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "cs.CE",
+        "cs.LG"
+      ],
+      "authors": [
+        "Nicholas S. Moore",
+        "Eric Christopher Cyr",
+        "Peter Brian Ohm",
+        "Christopher M. Siefert",
+        "Raymond Stephen Tuminaro"
+      ],
+      "venue": "SIAM Review",
+      "cited_by_count": 25,
+      "url": "https://arxiv.org/abs/2310.14084",
+      "abstract": "Sparse matrix computations are ubiquitous in scientific computing. Given the recent interest in scientific machine learning, it is natural to ask how sparse matrix computations can leverage neural networks (NNs). Unfortunately, multilayer perceptron (MLP) NNs are typically not natural for either graph or sparse matrix computations. The issue lies with the fact that MLPs require fixed-sized inputs, while scientific applications generally generate sparse matrices with arbitrary dimensions and a wide range of different nonzero patterns (or matrix graph vertex interconnections). While convolutional NNs could possibly address matrix graphs where all vertices have the same number of nearest neighbors, a more general approach is needed for arbitrary sparse matrices, e.g., those arising from discretized partial differential equations on unstructured meshes. Graph neural networks (GNNs) are one such approach suitable to sparse matrices. The key idea is to define aggregation functions (e.g., summations) that operate on variable-size input data to produce data of a fixed output size so that MLPs can be applied. The goal of this paper is to provide an introduction to GNNs for a numerical linear algebra audience. Concrete GNN examples are provided to illustrate how many common linear algebra tasks can be accomplished using GNNs. We focus on iterative and multigrid methods that employ computational kernels such as matrix-vector products, interpolation, relaxation methods, and strength-of-connection measures. Our GNN examples include cases where parameters are determined a priori as well as cases where parameters must be learned. The intent of this paper is to help computational scientists understand how GNNs can be used to adapt machine learning concepts to computational tasks associated with sparse matrices. It is hoped that this understanding will further stimulate data-driven extensions of classical sparse linear algebra tasks.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "bipartite graph neural network preconditioner linear system"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.09512",
+      "arxiv_id": "2610.09512",
+      "title": "A Distributed Accelerated Preconditioned ADMM for Solving Quadratically Regularized Optimal Transport on Bipartite Graphs",
+      "published": "2026-10-07",
+      "primary_category": "cs.DC",
+      "categories": [
+        "cs.DC",
+        "math.OC"
+      ],
+      "authors": [
+        "Jiayi Zhu",
+        "Haihang Lan"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2610.09512",
+      "abstract": "Optimal transport (OT) has found broad applications in machine learning, economics, and management. Classical OT models, however, are not directly suited to allocation problems with graph-structured connectivity and unbalanced mass. Distributed OT formulations on bipartite graphs address these requirements but are typically solved by ADMM, whose slow convergence limits communication efficiency. We adapt the accelerated preconditioned ADMM (AP-ADMM) to the quadratically regularized distributed OT model and develop DAP-ADMM, a fully distributed algorithm in which each node communicates only with its graph neighbors. For fixed local penalty parameters, we establish global convergence and non-ergodic $O(1/k)$ bounds for both the KKT-residual norm and the primal objective gap. We derive an exact solver-free routine for the interval-constrained projections arising in the local ADMM subproblems. We propose a distributed self-adaptive penalty mechanism that updates node-specific penalties using locally computable KKT-residual components without global aggregation. Numerical experiments confirm the efficiency of the solver-free routine and the practical acceleration of DAP-ADMM over standard distributed ADMM.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "bipartite graph neural network preconditioner linear system"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2402.13744",
+      "arxiv_id": "2402.13744",
+      "title": "Reasoning Algorithmically in Graph Neural Networks",
+      "published": "2024-02-21",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Danilo Numeroso"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2402.13744",
+      "abstract": "The development of artificial intelligence systems with advanced reasoning capabilities represents a persistent and long-standing research question. Traditionally, the primary strategy to address this challenge involved the adoption of symbolic approaches, where knowledge was explicitly represented by means of symbols and explicitly programmed rules. However, with the advent of machine learning, there has been a paradigm shift towards systems that can autonomously learn from data, requiring minimal human guidance. In light of this shift, in latest years, there has been increasing interest and efforts at endowing neural networks with the ability to reason, bridging the gap between data-driven learning and logical reasoning. Within this context, Neural Algorithmic Reasoning (NAR) stands out as a promising research field, aiming to integrate the structured and rule-based reasoning of algorithms with the adaptive learning capabilities of neural networks, typically by tasking neural models to mimic classical algorithms. In this dissertation, we provide theoretical and practical contributions to this area of research. We explore the connections between neural networks and tropical algebra, deriving powerful architectures that are aligned with algorithm execution. Furthermore, we discuss and show the ability of such neural reasoners to learn and manipulate complex algorithmic and combinatorial optimization concepts, such as the principle of strong duality. Finally, in our empirical efforts, we validate the real-world utility of NAR networks across different practical scenarios. This includes tasks as diverse as planning problems, large-scale edge classification tasks and the learning of polynomial-time approximate algorithms for NP-hard combinatorial problems. Through this exploration, we aim to showcase the potential integrating algorithmic reasoning in machine learning models.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "bipartite graph neural network preconditioner linear system"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2511.13174",
+      "arxiv_id": "2511.13174",
+      "title": "Warm-starting active-set solvers using graph neural networks",
+      "published": "2026-06-07",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Ella J. Schmidtobreick",
+        "Daniel Arnström",
+        "Paul Häusner",
+        "Jens Sjölund"
+      ],
+      "venue": "Learning for Dynamics and Control",
+      "cited_by_count": 9,
+      "url": "https://arxiv.org/abs/2511.13174",
+      "abstract": "Quadratic programming (QP) solvers are widely used in real-time control and optimization, but their computational cost often limits applicability in time-critical settings. To resolve this, we propose a learning-to-optimize approach using graph neural networks (GNNs) to predict active constraints in the dual active-set solver DAQP. Our method exploits the structural properties of QPs by representing them as bipartite graphs and learns to approximate the optimal active set for effectively warm-starting the solver. Across varying problem sizes, the GNN consistently reduces the number of solver iterations compared to cold-starting, while performance is comparable to a multilayer perceptron baseline. In contrast to the baseline, our GNN-based approach trained on varying problem sizes generalizes to unseen dimensions, demonstrating flexibility and scalability. These results highlight the potential of structure-aware learning to accelerate optimization in real-time applications such as model predictive control.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "bipartite graph neural network preconditioner linear system"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2304.10126",
+      "arxiv_id": "2304.10126",
+      "title": "Decouple Graph Neural Networks: Train Multiple Simple GNNs Simultaneously Instead of One",
+      "published": "2024-04-23",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "authors": [
+        "Hongyuan Zhang",
+        "Yanan Zhu",
+        "Xuelong Li"
+      ],
+      "venue": "IEEE Transactions on Pattern Analysis and Machine Intelligence",
+      "cited_by_count": 56,
+      "url": "https://arxiv.org/abs/2304.10126",
+      "abstract": "Graph neural networks (GNN) suffer from severe inefficiency due to the exponential growth of node dependency with the increase of layers. It extremely limits the application of stochastic optimization algorithms so that the training of GNN is usually time-consuming. To address this problem, we propose to decouple a multi-layer GNN as multiple simple modules for more efficient training, which is comprised of classical forward training (FT) and designed backward training (BT). Under the proposed framework, each module can be trained efficiently in FT by stochastic algorithms without distortion of graph information owing to its simplicity. To avoid the only unidirectional information delivery of FT and sufficiently train shallow modules with the deeper ones, we develop a backward training mechanism that makes the former modules perceive the latter modules, inspired by the classical backward propagation algorithm. The backward training introduces the reversed information delivery into the decoupled modules as well as the forward information delivery. To investigate how the decoupling and greedy training affect the representational capacity, we theoretically prove that the error produced by linear modules will not accumulate on unsupervised tasks in most cases. The theoretical and experimental results show that the proposed framework is highly efficient with reasonable performance, which may deserve more investigation.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "bipartite graph neural network preconditioner linear system"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2401.06684",
+      "arxiv_id": "2401.06684",
+      "title": "Polynomial Preconditioning for the Action of the Matrix Square Root and Inverse Square Root",
+      "published": "2024-01-01",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Andreas Frommer",
+        "Gustavo Ramirez‐Hidalgo",
+        "Marcel Schweitzer",
+        "Manuel Tsolakis"
+      ],
+      "venue": "ETNA - Electronic Transactions on Numerical Analysis",
+      "cited_by_count": 9,
+      "url": "https://arxiv.org/abs/2401.06684",
+      "abstract": "While preconditioning is a long-standing concept to accelerate iterative methods for linear systems, generalizations to matrix functions are still in their infancy. We go a further step in this direction, introducing polynomial preconditioning for Krylov subspace methods that approximate the action of the matrix square root and inverse square root on a vector. Preconditioning reduces the subspace size and therefore avoids the storage problem together with—for non-Hermitian matrices—the increased computational cost per iteration that arises in the unpreconditioned case. Polynomial preconditioning is an attractive alternative to current restarting or sketching approaches since it is simpler and computationally more efficient. We demonstrate this for several numerical examples.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "deflated Krylov preconditioner neural interior point method"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2604.05065",
+      "arxiv_id": "2604.05065",
+      "title": "Adaptive LSQR Preconditioning from One Small Sketch",
+      "published": "2026-04-06",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Jung Eun Huh",
+        "Coralia Cartis",
+        "Yuji Nakatsukasa"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2604.05065",
+      "abstract": "We propose APLICUR, an adaptive preconditioning framework for large-scale linear least-squares (LLS) problems. Using a single small sketch computed once at initialization, APLICUR incrementally refines a CUR-based preconditioner throughout the Krylov solve, interleaving preconditioning with iteration. This enables early convergence without the need to construct a costly high-quality preconditioner upfront. With a modest sketch dimension (typically 5 - 250), largely independent of both the problem size and numerical rank, APLICUR achieves convergence guarantees that are likewise independent of the sketch size. The method is applicable to general matrices without structural assumptions (e.g. need not be heavily overdetermined) and is well suited to large, sparse, or numerically low-rank problems. We conduct extensive numerical studies to examine the behavior of the proposed framework and guide the effective algorithmic design choices. Across a range of test problems, \\mainalg{} achieves competitive or improved time-to-accuracy performance compared with established randomized preconditioners, including Blendenpik and Nyström PCG, while maintaining low setup cost and robustness across problem regimes.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "deflated Krylov preconditioner neural interior point method"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2612.20357",
+      "arxiv_id": "2612.20357",
+      "title": "Extended-Krylov Inverse Compression with a Trace-Matched Remainder for Large Gaussian Posterior Covariances",
+      "published": "2026-12-13",
+      "primary_category": "stat.ME",
+      "categories": [
+        "stat.ME",
+        "math.ST"
+      ],
+      "authors": [
+        "Hsin-Hsiung Huang",
+        "Kazuyoshi Yata"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2612.20357",
+      "abstract": "A covariance approximation can match the posterior trace yet severely understate uncertainty in a local contrast. We study an extended-Krylov compression of the inverse precision with a trace-matched isotropic remainder. The solves used to estimate the trace also yield observations with covariance equal to the square of the unresolved covariance. We characterize when principal components of these responses recover residual spikes and show how Gaussian probes allow sparse recovery beyond the conventional transition. For Gaussian or Rademacher probes, we bound the Kullback-Leibler (KL) penalty for estimating the enlarged covariance and give a computable interval for the gain in KL loss after adaptive selection. In a Poisson mapping simulation with 4,096 latent variables, sparse augmentation increased the mean fraction of cluster variance retained from 28% to 80% and coverage from 62% to 92%. The fit used 24% more matrix-vector products, excluding optional verification. A larger basis was more accurate, and including five known contrasts directly recovered their variances to numerical precision. In US county surveillance data, the choice of coordinates mattered more than augmentation. These comparisons distinguish repeated-data coverage in simulation from agreement with a fitted Laplace Gaussian in applications.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "deflated Krylov preconditioner neural interior point method"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.04695",
+      "arxiv_id": "2610.04695",
+      "title": "Low-Fidelity FDM Spectral Guidance for Neural Eigenvalue Solvers",
+      "published": "2026-10-03",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Aryan Chaudhary",
+        "Manikandan Padmanaban",
+        "Jagabondhu Hazra"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2610.04695",
+      "abstract": "Operator eigenvalue problems appear throughout science. Classical methods usually discretize the operator into a matrix and then solve the resulting matrix eigenvalue problem. This works well in low dimensions, but fine grids quickly become expensive in both memory and computation as the dimension grows. Neural network based solvers avoid storing these large grids, but recent state of the art neural methods can require hundreds of thousands of training steps and may struggle to find the desired eigenvalues. We show that the two approaches can help each other. A coarse finite difference method (FDM) calculation acts as a cheap numerical model of the operator spectrum. We use the approximate eigenvalues as fixed shifts during the training of the neural solver, as they only need to locate the relevant part of the spectrum. We also introduce Stabilized Inverse Power Method Neural Network (SIPMNN), a more stable training procedure for higher-dimensional problems. Across five test problems at $d=10$, the combined approach is more accurate overall than the tested fully neural alternatives while using eight to ten times fewer iterations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "deflated Krylov preconditioner neural interior point method"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2605.24651",
+      "arxiv_id": "2605.24651",
+      "title": "WINO: A Weak-Form Physics Informed Neural Operator for Hyperelasticity on Variable Domains",
+      "published": "2026-09-12",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "cs.LG"
+      ],
+      "authors": [
+        "Bokai Zhu",
+        "Yizheng Wang",
+        "Qinghui Zhang",
+        "Timon Rabczuk"
+      ],
+      "venue": "Computer Methods in Applied Mechanics and Engineering",
+      "cited_by_count": 3,
+      "url": "https://arxiv.org/abs/2605.24651",
+      "abstract": "We propose a Weak-form Physics-Informed Neural Operator (WINO), a data-free framework that combines the efficiency of neural operators with the geometric flexibility of the φ -finite element method ( φ -FEM). φ -FEM is an unfitted method that accommodates geometric variations without body-fitted meshes, where the domain geometry is represented by the level-set function φ . To impose the boundary conditions, Dirichlet problems adopt the φ -FEM lifting so only the homogeneous displacement contribution is learned, whereas traction-driven Neumann problems additionally predict the auxiliary fields necessary for the unfitted weak formulation. Parameters are trained by minimizing squared weak-form residuals aligned with φ -FEM together with squared penalties on the cut-cell auxiliary equations, which removes the need for large paired datasets of converged reference solutions. When labeled reference data are available, an optional data-augmented variant (WINO+data) can further combine this physics-informed loss with a supervised term. After training, WINO outputs can seed the nonlinear φ -FEM solvers as neural operator warm starts (NOWS), which reduce iteration counts relative to traditional cold-started solvers. Numerical benchmarks show substantial accuracy of WINO together with total training times of about 15%–70% of those of supervised φ -FEM-FNO across all cases, without requiring reference-solution generation.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "deflated Krylov preconditioner neural interior point method"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.14041",
+      "arxiv_id": "2611.14041",
+      "title": "Accelerating matrix-free fast diagonalization and preconditioned linear solvers for high-order finite element discretized elliptic problems on distributed GPUs",
+      "published": "2026-11-10",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "physics.comp-ph"
+      ],
+      "authors": [
+        "Gourab Panigrahi",
+        "Phani Motamarri"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.14041",
+      "abstract": "The time to solution of an iterative solver depends on the number of iterations and the cost per iteration. This paper develops algorithms that reduce both for elliptic problems discretized with high-order continuous finite elements on distributed GPUs, implemented in a unified matrix-free code supporting CUDA, HIP and SYCL. A distributed direct fast-diagonalization (FD) Poisson solver provides exact solutions on tensor-product meshes with direction-wise grading and coefficients varying along one coordinate direction. Its tensor data remain distributed, moved between slab layouts using collective transposes or kept in place by a Schur-complement approach. A two-level hybrid Schwarz preconditioner with FD cell solves (HS-FD) is extended to 2:1 hanging-node octrees with exact local cell inverses, while a p-multigrid preconditioner with Chebyshev--Jacobi smoothing (CJ-pMG) resolves hanging-node constraints at every level within fused kernels. Both approaches exploit FP32, where cell shapes and coefficients allow, within an FP64 conjugate-gradient iteration, adaptively select replicated or distributed coarse levels, support block solves for multiple right-hand sides and determine all parameters from the operator without case-specific tuning. Comparisons with Jacobi-preconditioned conjugate gradients (Jacobi PCG), MFEM, nekRS and deal.II span uniform, graded and octree meshes, layered coefficients, and four applications across NVIDIA, AMD and Intel GPUs. The direct solver is two to three orders of magnitude faster than Jacobi PCG on uniform meshes. HS-FD converges in 11 iterations for the generalised Poisson problem on octree meshes across 8 to 1024 MI250X graphics compute dies. These results provide practical guidelines for solver selection based on mesh structure and coefficient characteristics.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "deflated Krylov preconditioner neural interior point method"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2205.10763",
+      "arxiv_id": "2205.10763",
+      "title": "A Deep Conjugate Direction Method for Iteratively Solving Linear Systems",
+      "published": "2023-07-03",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.NA"
+      ],
+      "authors": [
+        "Ayano Kaneda",
+        "Osman Akar",
+        "Jingyu Chen",
+        "Kala, Victoria",
+        "David A. B. Hyde",
+        "Joseph M. Teran"
+      ],
+      "venue": "International Conference on Machine Learning",
+      "cited_by_count": 25,
+      "url": "https://arxiv.org/abs/2205.10763",
+      "abstract": "We present a novel deep learning approach to approximate the solution of large, sparse, symmetric, positive-definite linear systems of equations. These systems arise from many problems in applied science, e.g., in numerical methods for partial differential equations. Algorithms for approximating the solution to these systems are often the bottleneck in problems that require their solution, particularly for modern applications that require many millions of unknowns. Indeed, numerical linear algebra techniques have been investigated for many decades to alleviate this computational burden. Recently, data-driven techniques have also shown promise for these problems. Motivated by the conjugate gradients algorithm that iteratively selects search directions for minimizing the matrix norm of the approximation error, we design an approach that utilizes a deep neural network to accelerate convergence via data-driven improvement of the search directions. Our method leverages a carefully chosen convolutional network to approximate the action of the inverse of the linear operator up to an arbitrary constant. We train the network using unsupervised learning with a loss function equal to the $L^2$ difference between an input and the system matrix times the network evaluation, where the unspecified constant in the approximate inverse is accounted for. We demonstrate the efficacy of our approach on spatially discretized Poisson equations with millions of degrees of freedom arising in computational fluid dynamics applications. Unlike state-of-the-art learning approaches, our algorithm is capable of reducing the linear system residual to a given tolerance in a small number of iterations, independent of the problem size. Moreover, our method generalizes effectively to various systems beyond those encountered during training.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "deflated Krylov preconditioner neural interior point method"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.41324",
+      "arxiv_id": "2610.41324",
+      "title": "RapidDOC: Riccati-Preconditioned Implicit Differentiation for Differentiable Optimal Control under Operator Mismatch",
+      "published": "2026-10-30",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Xiangda Zhu",
+        "Yuankun Chen",
+        "Zifei Nie",
+        "Yi Chang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2610.41324",
+      "abstract": "Differentiable optimal control embeds constrained optimization problems in data-driven pipelines by differentiating their optimality conditions and propagating task-loss gradients to model or objective parameters. A key observation is that forward optimization and backward sensitivity computation involve related stage-structured linear systems, making reuse of forward factorization information natural. However, direct reuse is generally invalid, because differences in linearization, barrier terms, regularization, and curvature can create a mismatch between the retained forward operator and the target operator defining the derivative. We therefore propose RapidDOC, a factorization-reuse method that leaves the target adjoint equation unchanged. The retained cache produces a candidate adjoint and, when its target residual exceeds the prescribed tolerance, serves as a fixed right preconditioner for GMRES. A cache-action error operator characterizes directional exactness, the preconditioned iteration, and the relation between target residual and outer-gradient error. An ablation on three constrained robotic OCPs shows that the proposed method achieves lower backward time than both target-system refactorization and a no-reuse iterative method, demonstrating the computational benefit of reusing the retained forward factorizations. Across open- and closed-loop parameter-learning experiments, the proposed method achieves learning performance comparable to the baselines, while yielding the lowest open-loop backward time on all three tasks and reducing total closed-loop solver-call time by 40.5-83.1% relative to the fastest competing method. Finally, deploying the learned controller on a physical vehicle reduces the median figure-eight tracking RMSE from 22.75 to 6.09 cm, demonstrating its potential for hardware deployment.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "differentiable quadratic programming KKT implicit differentiation preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2308.08232",
+      "arxiv_id": "2308.08232",
+      "title": "SCQPTH: an efficient differentiable splitting method for convex quadratic programming",
+      "published": "2023-08-16",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.LG"
+      ],
+      "authors": [
+        "Butler, Andrew"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 4,
+      "url": "https://arxiv.org/abs/2308.08232",
+      "abstract": "We present SCQPTH: a differentiable first-order splitting method for convex quadratic programs. The SCQPTH framework is based on the alternating direction method of multipliers (ADMM) and the software implementation is motivated by the state-of-the art solver OSQP: an operating splitting solver for convex quadratic programs (QPs). The SCQPTH software is made available as an open-source python package and contains many similar features including efficient reuse of matrix factorizations, infeasibility detection, automatic scaling and parameter selection. The forward pass algorithm performs operator splitting in the dimension of the original problem space and is therefore suitable for large scale QPs with $100-1000$ decision variables and thousands of constraints. Backpropagation is performed by implicit differentiation of the ADMM fixed-point mapping. Experiments demonstrate that for large scale QPs, SCQPTH can provide a $1\\times - 10\\times$ improvement in computational efficiency in comparison to existing differentiable QP solvers.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "differentiable quadratic programming KKT implicit differentiation preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2612.36863",
+      "arxiv_id": "2612.36863",
+      "title": "Properties on the KKT system of parametric quadratic minimization with a ball constraint",
+      "published": "2026-12-22",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Yu Wang",
+        "Shenglong Hu"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2612.36863",
+      "abstract": "This paper studies the variational properties of the KKT system for parametric quadratic minimization with a ball constraint (QM-ball) as the parameter varies, through an analysis of the associated KKT mapping. We establish a connection between continuous selections and the inner semicontinuity of set-valued mappings, and on this basis obtain three results for the KKT mapping of QM-ball: (1) counterexamples showing the failure of continuous selections, (2) a generic existence theorem for smooth selections, and (3) precise characterizations of the graphical derivative and the coderivative.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "differentiable quadratic programming KKT implicit differentiation preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2608.12757",
+      "arxiv_id": "2608.12757",
+      "title": "Difference-of-Convex Regularization for Graph Learning by Differentiable Programming",
+      "published": "2026-08-13",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.LG"
+      ],
+      "authors": [
+        "Liping Tao",
+        "Chee Wei Tan"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2608.12757",
+      "abstract": "Laplacian-regularized minimization is fundamental in signal processing and machine learning, but explicit construction of the dense graph Laplacian pseudoinverse can be computationally expensive. To address this issue, we consider the setting where the graph Laplacian is given and propose a Difference-of-Convex Regularizer (DCR) graph learning framework that learns a reusable approximation of the pseudoinverse action through regularized Maximum Likelihood Estimation (MLE) and shrinkage-regularized Convex--Concave Procedure (CCCP) iterations. For Laplacian-Regularized Nonnegative Least Squares (LR-NNLS), dual and Karush-Kuhn-Tucker (KKT) analysis motivates separating graph-dependent pseudoinverse learning from instance-specific optimization. The learned pseudoinverse is embedded into a differentiable primal optimization procedure as a graph-aware preconditioner for nonnegative reconstruction and can be reused across LR-NNLS instances sharing the same graph. We establish stability and fixed-point existence guarantees for the proposed pseudoinverse-learning iteration. Experiments across different graph topologies and scales demonstrate near-reference accuracy, competitive time-to-moderate-accuracy behavior, and effective cross-instance reuse across independently generated problem instances sharing the same graph.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "differentiable quadratic programming KKT implicit differentiation preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2601.16510",
+      "arxiv_id": "2601.16510",
+      "title": "Learning to Optimize by Differentiable Programming",
+      "published": "2026-01-23",
+      "primary_category": "cs.MS",
+      "categories": [
+        "cs.MS",
+        "cs.LG",
+        "math.OC"
+      ],
+      "authors": [
+        "Liping Tao",
+        "Xindi Tong",
+        "Chee Wei Tan"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 10,
+      "url": "https://arxiv.org/abs/2601.16510",
+      "abstract": "Solving massive-scale optimization problems requires scalable first-order methods with low per-iteration cost. This tutorial highlights a shift in optimization: using differentiable programming not only to execute algorithms but to learn how to design them. Modern frameworks such as PyTorch, TensorFlow, and JAX enable this paradigm through efficient automatic differentiation. Embedding first-order methods within these systems allows end-to-end training that improves convergence and solution quality. Guided by Fenchel-Rockafellar duality, the tutorial demonstrates how duality-informed iterative schemes such as the alternating direction method of multipliers, and the primal-dual hybrid gradient can be learned and adapted through representative case studies.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "differentiable quadratic programming KKT implicit differentiation preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2607.24959",
+      "arxiv_id": "2607.24959",
+      "title": "Amortising Trajectory Optimisation for Residual MPC via Implicit Contact Differentiation",
+      "published": "2026-07-27",
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.DC",
+        "cs.LG",
+        "eess.SY",
+        "math.OC"
+      ],
+      "authors": [
+        "Daniel Layeghi",
+        "Thomas Corbères",
+        "Calum Arnott",
+        "Aditya Kamireddypalli",
+        "Hashim Al-Obaidi",
+        "Steve Tonneau",
+        "Michael Mistry"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2607.24959",
+      "abstract": "Differentiable simulation can accelerate contact-rich trajectory optimisation by exposing local sensitivities of task outcomes to controls. Existing approaches either use finite differences, which are expensive and step-size sensitive; differentiate iterative contact solvers by unrolling automatic differentiation (AD), which stores a growing computation trace; or require intricate, solver-specific KKT sensitivity derivations. We introduce an AD-assisted implicit derivative for regularised smooth contacts and apply it to Mujoco MJX, based on the Implicit Function Theorem (IFT). The method differentiates the stationarity residual at the tolerance-converged solution, avoiding both solver unrolling and hand-assembled KKT systems. IFT keeps compiled temporary memory nearly constant with solver effort, changing by less than 4$\\%$ from one to ten iterations versus 10.6$\\times$ growth for unrolled AD. IFT memory grows slower with active contacts and model dimension, using 20$\\times$ less memory at 256 contacts and 6$\\times$ less at 16 contacts and 96 DoF. We further introduce optimiser distillation for residual MPC, amortising batched full-horizon iLQR into a policy that guides short-horizon residual iLQR. Across Finger, Franka, and Unitree, this raises six-step success by 28-98 percentage points over standard iLQR.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "differentiable quadratic programming KKT implicit differentiation preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2302.01186",
+      "arxiv_id": "2302.01186",
+      "title": "The Power of Preconditioning in Overparameterized Low-Rank Matrix Sensing",
+      "published": "2026-02-19",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "eess.SP",
+        "math.OC",
+        "stat.ML"
+      ],
+      "authors": [
+        "Xingyu Xu",
+        "Y. Shen",
+        "Yuejie Chi",
+        "Cong Ma"
+      ],
+      "venue": "Information and Inference: A Journal of the IMA",
+      "cited_by_count": 28,
+      "url": "https://arxiv.org/abs/2302.01186",
+      "abstract": "We propose $\\mathsf{ScaledGD(\\lambda )}$, a preconditioned gradient descent ($\\mathsf{GD}$) method to tackle the low-rank matrix sensing problem when the true rank is unknown, and when the matrix is possibly ill-conditioned. Using overparameterized factor representations, $\\mathsf{ScaledGD(\\lambda )}$ starts from a small random initialization, and proceeds by GD with a specific form of damped preconditioning to combat bad curvatures induced by overparameterization and ill-conditioning. $\\mathsf{ScaledGD(\\lambda )}$ is remarkably robust to ill-conditioning compared to vanilla $\\mathsf{GD}$ even with overparameterization. Specifically, we show that, under the restricted isometry property of the sensing operator, $\\mathsf{ScaledGD(\\lambda )}$ converges to the true low-rank matrix at a constant linear rate after a small number of iterations that scales only logarithmically with respect to the condition number and the problem dimension. This significantly improves over the convergence rate of vanilla $\\mathsf{GD}$ which suffers from a polynomial dependency on the condition number. Furthermore, we show that in the presence of measurement noise, $\\mathsf{ScaledGD(\\lambda )}$ converges to the minimax optimal error up to a multiplicative factor of the condition number at the same rate as in the noiseless setting, which is the first nearly minimax-optimal overparameterized gradient method for low-rank matrix sensing scaling with the true rank rather than the (possibly much larger) overparameterized rank. Our results also extend to the setting when the matrix is only approximately low-rank under the Gaussian design. Our work provides evidence on the power of preconditioning in accelerating the convergence without hurting generalization in overparameterized learning.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix free neural preconditioner optimal power flow"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2404.13557",
+      "arxiv_id": "2404.13557",
+      "title": "Preconditioned Neural Posterior Estimation for Likelihood-free Inference",
+      "published": "2024-09-01",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ],
+      "authors": [
+        "Xiaoyu Wang",
+        "Ryan Kelly",
+        "David James Warne",
+        "Christopher Drovandi"
+      ],
+      "venue": "Transactions on machine learning research",
+      "cited_by_count": 13,
+      "url": "https://arxiv.org/abs/2404.13557",
+      "abstract": "Simulation based inference (SBI) methods enable the estimation of posterior distributions when the likelihood function is intractable, but where model simulation is feasible. Popular neural approaches to SBI are the neural posterior estimator (NPE) and its sequential version (SNPE). These methods can outperform statistical SBI approaches such as approximate Bayesian computation (ABC), particularly for relatively small numbers of model simulations. However, we show in this paper that the NPE methods are not guaranteed to be highly accurate, even on problems with low dimension. In such settings the posterior cannot be accurately trained over the prior predictive space, and even the sequential extension remains sub-optimal. To overcome this, we propose preconditioned NPE (PNPE) and its sequential version (PSNPE), which uses a short run of ABC to effectively eliminate regions of parameter space that produce large discrepancy between simulations and data and allow the posterior emulator to be more accurately trained. We present comprehensive empirical evidence that this melding of neural and statistical SBI methods improves performance over a range of examples, including a motivating example involving a complex agent-based model applied to real tumour growth data.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix free neural preconditioner optimal power flow"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2308.10902",
+      "arxiv_id": "2308.10902",
+      "title": "CamP: Camera Preconditioning for Neural Radiance Fields",
+      "published": "2023-12-05",
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.GR"
+      ],
+      "authors": [
+        "Keunhong Park",
+        "Philipp Henzler",
+        "Ben Mildenhall",
+        "Jonathan T. Barron",
+        "Ricardo Martin-Brualla"
+      ],
+      "venue": "ACM Transactions on Graphics",
+      "cited_by_count": 97,
+      "url": "https://arxiv.org/abs/2308.10902",
+      "abstract": "Neural Radiance Fields (NeRF) can be optimized to obtain high-fidelity 3D scene reconstructions of objects and large-scale scenes. However, NeRFs require accurate camera parameters as input --- inaccurate camera parameters result in blurry renderings. Extrinsic and intrinsic camera parameters are usually estimated using Structure-from-Motion (SfM) methods as a pre-processing step to NeRF, but these techniques rarely yield perfect estimates. Thus, prior works have proposed jointly optimizing camera parameters alongside a NeRF, but these methods are prone to local minima in challenging settings. In this work, we analyze how different camera parameterizations affect this joint optimization problem, and observe that standard parameterizations exhibit large differences in magnitude with respect to small perturbations, which can lead to an ill-conditioned optimization problem. We propose using a proxy problem to compute a whitening transform that eliminates the correlation between camera parameters and normalizes their effects, and we propose to use this transform as a preconditioner for the camera parameters during joint optimization. Our preconditioned camera optimization significantly improves reconstruction quality on scenes from the Mip-NeRF 360 dataset: we reduce error rates (RMSE) by 67% compared to state-of-the-art NeRF approaches that do not optimize for cameras like Zip-NeRF, and by 29% relative to state-of-the-art joint optimization approaches using the camera parameterization of SCNeRF. Our approach is easy to implement, does not significantly increase runtime, can be applied to a wide variety of camera parameterizations, and can straightforwardly be incorporated into other NeRF-like models.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix free neural preconditioner optimal power flow"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2508.03421",
+      "arxiv_id": "2508.03421",
+      "title": "A matrix preconditioning framework for physics-informed neural networks based on adjoint method",
+      "published": "2025-09-01",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "physics.flu-dyn"
+      ],
+      "authors": [
+        "Jiahao Song",
+        "Wenbo Cao",
+        "Weiwei Zhang"
+      ],
+      "venue": "Physics of Fluids",
+      "cited_by_count": 12,
+      "url": "https://arxiv.org/abs/2508.03421",
+      "abstract": "Physics-informed neural networks (PINNs) have recently emerged as a popular approach for solving forward and inverse problems involving partial differential equations (PDEs). Compared to fully connected neural networks, PINNs based on convolutional neural networks (PICNNs) offer advantages in the hard enforcement of boundary conditions and in reducing the computational cost of partial derivatives. However, PICNNs still struggle with slow convergence and even failure in some scenarios. In this study, we propose a matrix preconditioning method to improve the convergence of PICNNs. Specifically, we combine automatic differentiation with matrix coloring to compute the Jacobian matrix of the PDE system, which is used to construct the preconditioner via incomplete lower-upper factorization. We subsequently use the preconditioner to scale the PDE residual in the loss function to reduce the condition number of the Jacobian matrix, which is key to improving the convergence of PICNNs. To overcome the incompatibility between automatic differentiation and triangular solves in the preconditioning, we also design a framework based on the adjoint method to compute the gradients of the loss function with respect to the network parameters. By numerical experiments, we validate that the proposed method significantly accelerates the convergence of PICNNs and successfully solves the multi-scale problem and the high Reynolds number problem, in both of which PICNNs fail to produce satisfactory results.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix free neural preconditioner optimal power flow"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.36216",
+      "arxiv_id": "2609.36216",
+      "title": "Preconditioned Physics-Informed Neural Operator Training",
+      "published": "2026-09-28",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.NA"
+      ],
+      "authors": [
+        "Shizheng Wen",
+        "Siddhartha Mishra",
+        "Marius Zeinhofer"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 3,
+      "url": "https://arxiv.org/abs/2609.36216",
+      "abstract": "Neural operators are typically trained in a supervised fashion, which requires a dataset to be generated with a classical solver. Training them physics-informed, i.e., purely from the governing equations, removes this large offline cost and allows fresh samples to be drawn at every optimization step, but has so far been limited to simplified problems and trails supervised training in accuracy. The obstacle is the ill-conditioning of physics-informed losses, which differential operators induce and which worsens as the discretization is refined. We therefore propose a preconditioned residual loss function and show mesh-independent conditioning for elliptic problems and greatly improved conditioning for saddle point problems. Realized through geometric and algebraic multigrid, the construction applies to linear and nonlinear equations, steady or time-dependent, on structured and unstructured meshes, is agnostic to the neural operator architecture, and adds no cost at inference. On the Poisson, Allen-Cahn and stationary Stokes equations, the resulting label-free training matches supervised training and is four to twenty-five times more accurate than previous physics-informed operator learning methods.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix free neural preconditioner optimal power flow"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.28256",
+      "arxiv_id": "2610.28256",
+      "title": "Geometry-Aware Block Selection for Sparse Variational Gaussian Processes",
+      "published": "2026-10-20",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ],
+      "authors": [
+        "Matteo Hoxha"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2610.28256",
+      "abstract": "Sparse variational Gaussian processes (SVGPs) are a widely used, principled approach to scalable Gaussian process modelling. Their success stems from their theoretically interpretable structure: they provide a lower bound on the marginal likelihood of the full GP while allowing scal- able stochastic optimization. Recent work has explored modifications of the posterior conditional distribution and has shown that such extensions can improve upon this well-established framework. In particular, introducing a block-diagonal structured scaling matrix leads to a tighter lower bound on the GP marginal likelihood. We investigate whether selecting blocks that tighten the variational objective improves test RMSE and NLL at a fixed inducing-point budget. Since the scaling matrix contributes to the variational lower bound through an upper bound on the log-determinant of the full residual covariance matrix, our work makes the following contributions. First, we introduce a simple, scalable, geometry-aware algorithm, with explicit computational complexity and low computational overhead, that recovers a large fraction of this log- determinant contribution by selecting an appropriate partition of the data. Second, we show how to train these models using a doubly stochastic optimization framework. Finally, we investigate how sparse GP methods based on alternative conditional posterior structures can be used to learn better hyperparameters and inducing points for SVGP.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned approximate inverse sparse bipartite Schur complement"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2310.19355",
+      "arxiv_id": "2310.19355",
+      "title": "Local random quantum circuits form approximate designs on arbitrary architectures",
+      "published": "2023-10-30",
+      "primary_category": "quant-ph",
+      "categories": [
+        "quant-ph",
+        "cond-mat.stat-mech",
+        "hep-th",
+        "math-ph"
+      ],
+      "authors": [
+        "Shivan Mittal",
+        "Nicholas Hunter-Jones"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 33,
+      "url": "https://arxiv.org/abs/2310.19355",
+      "abstract": "We consider random quantum circuits (RQC) on arbitrary connected graphs whose edges determine the allowed $2$-qudit interactions. Prior work has established that such $n$-qudit circuits with local dimension $q$ on 1D, complete, and $D$-dimensional graphs form approximate unitary designs, that is, they generate unitaries from distributions close to the Haar measure on the unitary group $U(q^n)$ after polynomially many gates. Here, we extend those results by proving that RQCs comprised of $O(\\mathrm{poly}(n,k))$ gates on a wide class of graphs form approximate unitary $k$-designs. We prove that RQCs on graphs with spanning trees of bounded degree and height form $k$-designs after $O(|E|n\\,\\mathrm{poly}(k))$ gates, where $|E|$ is the number of edges in the graph. Furthermore, we identify larger classes of graphs for which RQCs generate approximate designs in polynomial circuit size. For $k \\leq 4$, we show that RQCs on graphs of certain maximum degrees form designs after $O(|E|n)$ gates, providing explicit constants. We determine our circuit size bounds from the spectral gaps of local Hamiltonians. To that end, we extend the finite-size (or Knabe) method for bounding gaps of frustration-free Hamiltonians on regular graphs to arbitrary connected graphs. We further introduce a new method based on the Detectability Lemma for determining the spectral gaps of Hamiltonians on arbitrary graphs. Our methods have wider applicability as the first method provides a succinct alternative proof of [Commun. Math. Phys. 291, 257 (2009)] and the second method proves that RQCs on any connected architecture form approximate designs in quasi-polynomial circuit size.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned approximate inverse sparse bipartite Schur complement"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.04026",
+      "arxiv_id": "2609.04026",
+      "title": "Stable and Scalable Bundle Adjustment of Holistic 3D Structures",
+      "published": "2026-10-01",
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "authors": [
+        "Shaohui Liu",
+        "Rémi Pautrat",
+        "Dániel Baráth",
+        "Richard I. Hartley",
+        "Viktor Larsson",
+        "Marc Pollefeys"
+      ],
+      "venue": "Lecture Notes in Computer Science",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2609.04026",
+      "abstract": "",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned approximate inverse sparse bipartite Schur complement"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.36204",
+      "arxiv_id": "2610.36204",
+      "title": "Concorde: Geometry-Aware Link Prediction via Decoupled Energy Minimization",
+      "published": "2026-10-26",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "authors": [
+        "Ege Demirci",
+        "Ambuj Singh"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2610.36204",
+      "abstract": "Link prediction remains difficult in sparse graphs, where diffusion heuristics lack connectivity and geometric methods suffer spectral instability when coupling learned representations with diffusion operators. We introduce Concorde, an energy-based framework that resolves this by decomposing link likelihood into three structurally decoupled branches: (i) a parameter-free spectral anchor that establishes permutation-invariant topological stability; (ii) a mixed-curvature residual on a learnable $\\mathbb{H}^{d_h}_{c_h} \\times \\mathbb{S}^{d_s}_{c_s}$ product manifold, regularized by a feature-aware Ollivier-Ricci curvature proxy; and (iii) a continuous vector field on the tangent bundle of hyperbolic space for non-local structural alignment across topological gaps. The branches are fused via learned gating and trained with an N-pair ranking loss aligned with retrieval-style evaluation. Across five benchmarks spanning sparse, dense, featureless, and attributed regimes, Concorde establishes state-of-the-art early retrieval precision, nearly doubling P@10% over leading baselines in sparse settings.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned approximate inverse sparse bipartite Schur complement"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2208.04726",
+      "arxiv_id": "2208.04726",
+      "title": "Deep Patch Visual Odometry",
+      "published": "2023-01-01",
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "authors": [
+        "Zachary Teed",
+        "Lahav Lipson",
+        "Jia Deng"
+      ],
+      "venue": "neural information processing systems",
+      "cited_by_count": 415,
+      "url": "https://arxiv.org/abs/2208.04726",
+      "abstract": "We propose Deep Patch Visual Odometry (DPVO), a new deep learning system for monocular Visual Odometry (VO). DPVO uses a novel recurrent network architecture designed for tracking image patches across time. Recent approaches to VO have significantly improved the state-of-the-art accuracy by using deep networks to predict dense flow between video frames. However, using dense flow incurs a large computational cost, making these previous methods impractical for many use cases. Despite this, it has been assumed that dense flow is important as it provides additional redundancy against incorrect matches. DPVO disproves this assumption, showing that it is possible to get the best accuracy and efficiency by exploiting the advantages of sparse patch-based matching over dense flow. DPVO introduces a novel recurrent update operator for patch based correspondence coupled with differentiable bundle adjustment. On Standard benchmarks, DPVO outperforms all prior work, including the learning-based state-of-the-art VO-system (DROID) using a third of the memory while running 3x faster on average. Code is available at https://github.com/princeton-vl/DPVO",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned approximate inverse sparse bipartite Schur complement"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2608.09912",
+      "arxiv_id": "2608.09912",
+      "title": "Learning Clifford-structured quantum unitaries and Hamiltonians",
+      "published": "2026-08-10",
+      "primary_category": "quant-ph",
+      "categories": [
+        "quant-ph",
+        "cs.CC"
+      ],
+      "authors": [
+        "Arkopal Dutt",
+        "Dale Jacobs",
+        "John Jeang",
+        "Saeed Adel Mehraban",
+        "Владимир Подольский"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 7,
+      "url": "https://arxiv.org/abs/2608.09912",
+      "abstract": "Learning algorithms for structured quantum unitaries and Hamiltonians have primarily considered classes of processes that are local or sparse in the Pauli basis. We turn our attention to learning $n$-qubit quantum unitaries $U$ and Hamiltonians $H$, given query access to $U$ or the unitary evolution of $H$, that may be dense in the Pauli basis but still admit concise Clifford decompositions. Specifically, we consider unitaries (or Hamiltonians) of the form $U = \\sum_i α_i C_i$ over Cliffords $C_i$ with bounded Clifford extent $\\sum_i |α_i|$. To extract this Clifford structure, we introduce an agnostic tomography protocol for Clifford unitaries that given query access to an unknown unitary $U$ with optimal Clifford fidelity $\\textsf{opt}$, outputs a Clifford unitary witnessing fidelity $\\geq \\textsf{opt} - \\varepsilon$ for some error $\\varepsilon > 0$, in time $\\textsf{poly}(n,(1/\\varepsilon)^{\\log(1/\\varepsilon)})$. We furthermore consider a family of unitaries that generalizes the notion of high stabilizer dimension from quantum states to quantum operations and extend our agnostic learning algorithm to this family. We then leverage our agnostic Clifford learner to develop tomography protocols for unitaries and Hamiltonians with bounded Clifford extent. Our algorithms extend learnability of Hamiltonians from those with sparse Pauli decompositions to those that are dense (i.e., has sparsity $Ω(2^n)$) in the Pauli basis but are Clifford structured.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned approximate inverse sparse bipartite Schur complement"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.14727",
+      "arxiv_id": "2611.14727",
+      "title": "Susceptibility Bottlenecks in Equilibrium Propagation Using Oscillator Ising Machines",
+      "published": "2026-11-10",
+      "primary_category": "cond-mat.dis-nn",
+      "categories": [
+        "cond-mat.dis-nn"
+      ],
+      "authors": [
+        "Malihe Farasat",
+        "Oshada Rathnayake",
+        "Nikhil Shukla"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.14727",
+      "abstract": "Equilibrium propagation (EP) enables learning in physical systems by exploiting the displacement between free and weakly perturbed equilibrium states. Here, we investigate how the underlying oscillator dynamics govern the transmission of learning signals in oscillator Ising machines (OIMs). We show that the hidden-layer response can be decomposed into two distinct factors: the nudging force applied at the output and the susceptibility governing its transmission to the hidden layer. Using a bipartite OIM with interactions interpolating between phase-difference and phase-sum coupling, we investigate these factors while ensuring that all coupling forms realize the same Ising Hamiltonian at binary phase-locked states. We demonstrate that second-harmonic injection primarily influences the nudging force through phase binarization, whereas the coupling form controls the cross-layer susceptibility through the mixed curvature of the energy landscape. At equal mixing, the mixed curvature vanishes on the binary manifold, strongly suppressing hidden-layer learning signals. Numerical simulations validate these mechanisms and reveal their consequences for classification performance. Our findings establish that realizing a desired energy landscape alone is insufficient to ensure effective physical learning; the system must also support the transmission of perturbations required for learning.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned approximate inverse sparse bipartite Schur complement"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2602.16568",
+      "arxiv_id": "2602.16568",
+      "title": "Separating Oblivious and Adaptive Models of Variable Selection",
+      "published": "2026-06-29",
+      "primary_category": "math.ST",
+      "categories": [
+        "math.ST",
+        "cs.DS",
+        "cs.LG",
+        "math.OC",
+        "stat.ML"
+      ],
+      "authors": [
+        "Ziyun Chen",
+        "Jerry Zheng Li",
+        "Kevin Tian",
+        "Yusong Zhu"
+      ],
+      "venue": "Conference on Learning Theory",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2602.16568",
+      "abstract": "Sparse recovery is among the most well-studied problems in learning theory and high-dimensional statistics. In this work, we investigate the statistical and computational landscapes of sparse recovery with $\\ell_\\infty$ error guarantees. This variant of the problem is motivated by \\emph{variable selection} tasks, where the goal is to estimate the support of a $k$-sparse signal in $\\mathbb{R}^d$. Our main contribution is a provable separation between the \\emph{oblivious} (``for each'') and \\emph{adaptive} (``for all'') models of $\\ell_\\infty$ sparse recovery. We show that under an oblivious model, the optimal $\\ell_\\infty$ error is attainable in near-linear time with $\\approx k\\log d$ samples, whereas in an adaptive model, $\\gtrsim k^2$ samples are necessary for any algorithm to achieve this bound. This establishes a surprising contrast with the standard $\\ell_2$ setting, where $\\approx k \\log d$ samples suffice even for adaptive sparse recovery. We conclude with a preliminary examination of a \\emph{partially-adaptive} model, where we show nontrivial variable selection guarantees are possible with $\\approx k\\log d$ measurements.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "learned approximate inverse sparse bipartite Schur complement"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2509.07404",
+      "arxiv_id": "2509.07404",
+      "title": "Reinforcement learning for adaptive interior point methods in convex quadratic programming",
+      "published": "2026-10-29",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.LG"
+      ],
+      "authors": [
+        "Jeremy Bertoncini",
+        "Alberto De Marchi",
+        "Matthias Gerdts",
+        "Simon Gottschalk"
+      ],
+      "venue": "Computational Optimization and Applications",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2509.07404",
+      "abstract": "Quadratic programming is a workhorse of modern nonlinear optimization, control, and data science. Although regularized methods offer convergence guarantees under minimal assumptions on the problem data, they can exhibit the slow tail-convergence typical of first-order schemes, thus requiring many iterations to achieve high-accuracy solutions. Moreover, hyperparameter tuning significantly impacts the solver performance but how to find an appropriate parameter configuration remains an elusive research question. To address these issues, we explore how data-driven approaches can accelerate the solution process. Aiming at high-accuracy solutions, we focus on a regularized interior-point solver and carefully handle its two-loop flow and control parameters. We will show that reinforcement learning can make a significant contribution to facilitating the solver tuning and to speeding up the optimization process. Numerical experiments demonstrate that, after a lightweight training, the learned policy generalizes well to different problem classes with varying dimensions.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "interior point method neural preconditioner Maros Meszaros"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2311.07710",
+      "arxiv_id": "2311.07710",
+      "title": "A Practical and Optimal First-Order Method for Large-Scale Convex Quadratic Programming",
+      "published": "2025-07-02",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Haihao Lu",
+        "Jinwen Yang"
+      ],
+      "venue": "Mathematical Programming",
+      "cited_by_count": 63,
+      "url": "https://arxiv.org/abs/2311.07710",
+      "abstract": "Convex quadratic programming (QP) is an important class of optimization problem with wide applications in practice. The classic QP solvers are based on either simplex or barrier method, both of which suffer from the scalability issue because their computational bottleneck is solving linear equations. In this paper, we design and analyze a first-order method for QP, called restarted accelerated primal-dual hybrid gradient (rAPDHG), whose computational bottleneck is matrix-vector multiplication. We show that rAPDHG has a linear convergence rate to an optimal solution when solving QP, and the obtained linear rate is optimal among a wide class of primal-dual methods. Furthermore, we connect the linear rate with a sharpness constant of the KKT system of QP, which is a standard quantity to measure the hardness of a continuous optimization problem. Numerical experiments demonstrate that both restarts and acceleration can significantly improve the performance of the algorithm. Lastly, we present PDQP.jl, an open-source solver based on rAPDHG that can be run on both GPU and CPU. With a numerical comparison with SCS and OSQP on standard QP benchmark sets and large-scale synthetic QP instances, we demonstrate the effectiveness of rAPDHG for solving QP.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "interior point method neural preconditioner Maros Meszaros"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2610.38706",
+      "arxiv_id": "2610.38706",
+      "title": "cuPDQPx: A GPU-Accelerated Restarted Halpern PDHG for Large-Scale Convex Quadratic Programming",
+      "published": "2026-10-28",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.MS"
+      ],
+      "authors": [
+        "Haihao Lu",
+        "Zedong Peng",
+        "Jinwen Yang"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 1,
+      "url": "https://arxiv.org/abs/2610.38706",
+      "abstract": "We present cuPDQPx, a GPU-accelerated, factorization-free first-order solver for large-scale convex quadratic programming (QP). Building on the restarted reflected Halpern primal-dual framework of cuPDLPx, we introduce an auxiliary-variable splitting that yields explicit updates without linearizing the quadratic objective or solving inner quadratic subproblems. A preconditioned proximal point interpretation yields both sublinear and linear fixed-point residual convergence guarantees. For practical efficiency, cuPDQPx integrates diagonal preconditioning, step-size selection, adaptive restart, and adaptive primal and quadratic weight updates. cuPDQPx is implemented in C and CUDA with optimized sparse matrix-vector products, kernel fusion, and CUDA Graphs. Numerical experiments on the Maros-Mészáros collection, a convex subset of QPLIB, and synthetic large-scale QPs demonstrate that cuPDQPx has strong numerical performance at both $10^{-4}$ and $10^{-8}$ tolerances.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "interior point method neural preconditioner Maros Meszaros"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.16552",
+      "arxiv_id": "2606.16552",
+      "title": "Restarted Reflected Halpern Acceleration for Augmented Primal-Dual Methods",
+      "published": "2026-06-15",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Benqi Liu",
+        "Cao Ju",
+        "Wotao Yin",
+        "Zaiwen Wen"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 2,
+      "url": "https://arxiv.org/abs/2606.16552",
+      "abstract": "We study linearly constrained composite convex optimization with a smooth term and a proximable nonsmooth term. We develop a unified augmented primal-dual framework with primal-dual hybrid gradient-type and augmented Chambolle-Pock-type metric choices, including a fully augmented Chambolle-Pock-type family that retains the augmented quadratic term. The exact scheme admits a degenerate proximal-point form; the linearized scheme admits a preconditioned forward-backward form. These representations allow reflected Halpern acceleration to be analyzed directly in primal-dual variables. For the shadow iterates, we prove convergence to Karush-Kuhn-Tucker (KKT) points and nonergodic O(1/k) bounds for the KKT residual and objective gap, with a scalar worst-case example. We show that finite identification belongs to the shadow sequence rather than to the anchored Halpern state. After identification, an affine-face model yields an exact reduced residual identity and a local-sharpness criterion. Finally, we prove linear convergence of restart anchors under fixed-point sharpness on the visited restart set, with local or tail convergence when sharpness follows from local error bounds. Experiments on linear and convex quadratic programs illustrate augmentation and linearization.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "interior point method neural preconditioner Maros Meszaros"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.41845",
+      "arxiv_id": "2611.41845",
+      "title": "GPU-Accelerated Algorithm Hedging for Linear and Quadratic Programming",
+      "published": "2026-11-30",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Liubomir Maxim Baicev",
+        "Jisun Park",
+        "Ian McInerney",
+        "Bartolomeo Stellato"
+      ],
+      "venue": "arXiv",
+      "cited_by_count": 0,
+      "url": "https://arxiv.org/abs/2611.41845",
+      "abstract": "We present a GPU-accelerated first-order solver for linear programs (LPs) and convex quadratic programs (QPs) that runs an ensemble of algorithm variants on the same problem as a single batch, and stops as soon as one of them converges. We call this algorithm hedging, since no single variant is best on every problem and the ensemble protects the solver against a poor choice of variant. The variants differ in acceleration scheme, step-size rule, and relaxation parameter, but share the same problem matrices. On a GPU, all variants then share one sparse matrix product at a fraction of the cost of separate runs. The underlying method is the alternating direction method of multipliers, in which we replace the linear system solve with one preconditioned projected gradient step, so each iteration needs only matrix-vector products and simple projections. With Halpern iteration and restarts, the method converges linearly on problems with polyhedral constraints, and its iterates certify primal and dual infeasibility. The same batching also solves many instances of a parametric LP or QP at once, with several variants per instance. Our open-source implementation, OSQP-LF, is the new GPU mode of the OSQP solver. On five standard benchmark sets, MIPLIB and Mittelmann for LPs, and Maros-Meszaros, SuiteSparse, and QPLIB for QPs, it is the fastest GPU first-order solver in most cases, and hedging makes it up to five times faster than a single variant. In a portfolio backtest with thousands of QPs, warm starting and batching reduce the total solve time by one to two orders of magnitude compared with interior-point solvers.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "interior point method neural preconditioner Maros Meszaros"
+      ]
+    },
+    {
+      "canonical_id": "https://openalex.org/W4414878045",
+      "arxiv_id": "",
+      "title": "A graph-structured distance for heterogeneous datasets with meta variables",
+      "published": "2024-01-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Edward Hallé-Hannan",
+        "Paul Saves",
+        "Charles Audet",
+        "Nguyen Van, Eric",
+        "Bussemaker, Jasper",
+        "Joseph Morlier",
+        "Nathalie Bartoli",
+        "Rémi Lafage"
+      ],
+      "venue": "PolyPublie (École Polytechnique de Montréal)",
+      "cited_by_count": 1,
+      "url": "https://openalex.org/W4414878045",
+      "abstract": "Heterogeneous datasets emerge in various machine learning or optimization applications that feature different data sources, various data types and complex relationships between variables. In practice, heterogeneous datasets are often partitioned into smaller well-behaved ones that are easier to process. However, some applications involve expensive-to-generate or limited size datasets, which motivates methods based on the whole dataset. The first main contribution of this work is a modeling graph-structured framework that generalizes state-of-theart hierarchical, tree-structured, or variable-size frameworks. This framework models domains that involve heterogeneous datasets in which variables may be continuous, integer, or categorical, with some identified as meta if their values determine the inclusion/exclusion or affect the bounds of other so-called decreed variables. Excluded variables are introduced to manage variables that are either included or excluded depending on the given points. The second main contribution is the graph-structured distance that compares extended points with any combination of included and excluded variables: any pair of points can be compared, allowing to work directly in heterogeneous datasets with meta variables. The contributions are illustrated with some regression experiments, in which the performance of a multilayer perceptron with respect to its hyperparameters is modeled with inverse distance weighting and K-nearest neighbors models.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "graph neural preconditioner saddle point MINRES QP"
+      ]
+    },
+    {
+      "canonical_id": "https://openalex.org/W7148225555",
+      "arxiv_id": "",
+      "title": "Online Interior-point Methods for Time-Varying Equality-constrained Optimization",
+      "published": "2024-01-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Antoine Lesage‐Landry",
+        "Jean-Luc Lupien",
+        "Iman Shames"
+      ],
+      "venue": "PolyPublie (École Polytechnique de Montréal)",
+      "cited_by_count": 0,
+      "url": "https://openalex.org/W7148225555",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "graph neural preconditioner saddle point MINRES QP"
+      ]
+    },
+    {
+      "canonical_id": "https://openalex.org/W7148188858",
+      "arxiv_id": "",
+      "title": "Improving MADS search step with a quadratic programming solver",
+      "published": "2024-01-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Christophe Tribes",
+        "Ludovic Salomon",
+        "Tangi Migot"
+      ],
+      "venue": "PolyPublie (École Polytechnique de Montréal)",
+      "cited_by_count": 0,
+      "url": "https://openalex.org/W7148188858",
+      "abstract": "",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "graph neural preconditioner saddle point MINRES QP"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.62311/nesx/rb978-81-979321-0-6",
+      "arxiv_id": "",
+      "title": "Scientific Computing and Numerical Analysis: Tools for Mathematical Modeling and Simulation",
+      "published": "2024-08-30",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Murali Krishna Pasupuleti"
+      ],
+      "venue": "OpenAlex",
+      "cited_by_count": 1,
+      "url": "https://doi.org/10.62311/nesx/rb978-81-979321-0-6",
+      "abstract": "Scientific Computing and Numerical Analysis: Tools for Mathematical Modeling and Simulation presents a rigorous, practice-ready pathway from phenomenon to trustworthy computation. The book integrates model formulation (from ODE/PDE/DAE systems to inverse problems) with conditioning analysis, discretization theory, and solver design, showing how accuracy, stability, and cost emerge from first principles. It unifies finite difference/volume/element schemes with adaptive control of error; connects sparse direct and Krylov methods to preconditioning and multigrid; and extends to differentiable programming for calibration and control. Uncertainty is treated as a design variable: we develop sampling and spectral expansions, certified surrogates, Bayesian inference, and sequential data assimilation to produce decision-relevant credible intervals. A companion treatment of high-performance computing and scientific software engineering—covering MPI+X, GPU kernels, I/O, provenance, security, and FAIR workflows—ensures results are fast, portable, and auditable. Cross-domain exemplars (fluids, solids, biomedicine, climate, and finance/control) provide end-to-end VVUQ pipelines and open benchmarks. The outcome is a coherent methodology that enables researchers, practitioners, and policymakers to convert models and data into defensible predictions and actions. Keywords: mathematical modelling, conditioning, floating-point error, consistency–stability–convergence, finite elements, multigrid, Krylov methods, uncertainty quantification, Gaussian processes, polynomial chaos, Bayesian inference, data assimilation, physics-informed learning, surrogate modelling, high-performance computing, MPI+X, GPU acceleration, reproducibility, FAIR data, VVUQ.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "graph neural preconditioner saddle point MINRES QP"
+      ]
+    },
+    {
+      "canonical_id": "https://openalex.org/W7148224116",
+      "arxiv_id": "",
+      "title": "Decomposition method for a capacitated multi-vehicle covering tour problem with intermediate facilities",
+      "published": "2024-01-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Antoine Legrain",
+        "Vera Fischer",
+        "David Schindl"
+      ],
+      "venue": "PolyPublie (École Polytechnique de Montréal)",
+      "cited_by_count": 0,
+      "url": "https://openalex.org/W7148224116",
+      "abstract": "The waste collection problem with intermediate disposal facilities accommodates the usage of smaller, but more sustainable vehicles, with less capacity than the traditional waste collection trucks. The optimization problem consists in determining the locations to place the collection points and the routes of a capacitated collection vehicle that visits these locations. To efficiently solve practical instances, we propose a solution method that decomposes the problem into a set covering problem to select the locations and a capacitated vehicle routing problem with intermediate facilities to determine the routes and price the set covering solution. We apply column generation to solve this routing problem and present a novel approach for the set covering problem that exploits the properties of the problem to efficiently find a set cover by using a graph theoretical approach. Computational experiments on instances derived from real-life data confirm the difficulty of our problem and show the superior performance of the developed decomposition method with respect to the number of best solutions and the average gaps to the best solution.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "graph neural preconditioner saddle point MINRES QP"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.1609/icaps.v34i1.31486",
+      "arxiv_id": "",
+      "title": "Expressiveness of Graph Neural Networks in Planning Domains",
+      "published": "2024-05-30",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Rostislav Horčík",
+        "Gustav Šír"
+      ],
+      "venue": "Proceedings of the International Conference on Automated Planning and Scheduling",
+      "cited_by_count": 15,
+      "url": "https://doi.org/10.1609/icaps.v34i1.31486",
+      "abstract": "Graph Neural Networks (GNNs) have become the standard method of choice for learning with structured data, demonstrating particular promise in classical planning. Their inherent invariance under symmetries of the input graphs endows them with superior generalization capabilities, compared to their symmetry-oblivious counterparts. However, this comes at the cost of limited expressive power. Particularly, GNNs cannot distinguish between graphs that satisfy identical sentences of C2 logic. To leverage GNNs for learning policies in PDDL domains, one needs to encode the contextual representation of the planning states as graphs. The expressiveness of this encoding, coupled with a specific GNN architecture, then hinges on the absence of indistinguishable states necessitating distinct actions. This paper provides a comprehensive theoretical and statistical exploration of such situations in PDDL domains across diverse natural encoding schemes and GNN models.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "bipartite graph neural network preconditioner linear system"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.3390/en16165974",
+      "arxiv_id": "",
+      "title": "Optimal Power Flow in Distribution Network: A Review on Problem Formulation and Optimization Methods",
+      "published": "2023-08-14",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Cheng Yang",
+        "Yupeng Sun",
+        "Yujie Zou",
+        "Fei Zheng",
+        "Shuangyu Liu",
+        "Bochao Zhao",
+        "Ming Jian Wu",
+        "Haoyang Cui"
+      ],
+      "venue": "Energies",
+      "cited_by_count": 124,
+      "url": "https://doi.org/10.3390/en16165974",
+      "abstract": "Distributed generators (DGs) have a high penetration rate in distribution networks (DNs). Understanding their impact on a DN is essential for achieving optimal power flow (OPF). Various DG models, such as stochastic and forecasting models, have been established and are used for OPF. While conventional OPF aims to minimize operational costs or power loss, the “Dual-Carbon” target has led to the inclusion of carbon emission reduction objectives. Additionally, state-of-the-art optimization techniques such as machine learning (ML) are being employed for OPF. However, most current research focuses on optimization methods rather than the problem formulation of the OPF. The purpose of this paper is to provide a comprehensive understanding of the OPF problem and to propose potential solutions. By delving into the problem formulation and different optimization techniques, selecting appropriate solutions for real-world OPF problems becomes easier. Furthermore, this paper provides a comprehensive overview of prospective advancements and conducts a comparative analysis of the diverse methodologies employed in the field of optimal power flow (OPF). While mathematical methods provide accurate solutions, their complexity may pose challenges. On the other hand, heuristic algorithms exhibit robustness but may not ensure global optimality. Additionally, machine learning techniques exhibit proficiency in processing extensive datasets, yet they necessitate substantial data and may have limited interpretability. Finally, this paper concludes by presenting prospects for future research directions in OPF, including expanding upon the uncertain nature of DGs, the integration of power markets, and distributed optimization. The main objective of this review is to provide a comprehensive understanding of the impact of DGs in DN on OPF. The article aims to explore the problem formulation of OPF and to propose potential solutions. By gaining in-depth insight into the problem formulation and different optimization techniques, optimal and sustainable power flow in a distribution network can be achieved, leading to a more efficient, reliable, and cost-effective power system. This offers tremendous benefits to both researchers and practitioners seeking to optimize power system operations.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix free neural preconditioner optimal power flow"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.1088/2632-2153/ae76ba",
+      "arxiv_id": "",
+      "title": "Convolutional neural network-driven preconditioners for conjugate gradients",
+      "published": "2026-06-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Johannes Sappl",
+        "Viktor Daropoulos",
+        "Wolfgang A. Rauch",
+        "Matthias Harders"
+      ],
+      "venue": "Machine Learning: Science and Technology",
+      "cited_by_count": 2,
+      "url": "https://doi.org/10.1088/2632-2153/ae76ba",
+      "abstract": "We present a data-driven approach for preconditioning large sparse symmetric positive definite linear systems using convolutional neural networks tailored for sparse tensor inputs. Our work targets system matrices arising from the discretization of partial differential equations (PDE), such as those in computational fluid dynamics, which are characterized by sparsity and structured patterns. The proposed fully convolutional architecture receives the system matrix and outputs a Cholesky-like preconditioner. It is trained to approximate the inverse directly from data, without relying on traditional heuristics. We evaluate our method against no preconditioning, Jacobi, incomplete Cholesky (IC), incomplete LU, a recent graph neural network-based approach, and algebraic multigrid (AMG) as a highly specialized gold-standard reference. Experimental results demonstrate that our model achieves statistically significantly lower total solve times relative to all non-AMG baselines, including the state-of-the-art neural incomplete factorization, driven by inexpensive per-iteration application rather than by a reduced condition number. Algebraic multigrid remains faster in both case studies, consistent with its specialization for elliptic PDE. Iteration counts are reduced relative to the unpreconditioned baseline and Jacobi. Methods such as IC achieve substantially fewer iterations but at a higher per-iteration cost. Our learned preconditioner generalizes to higher-resolution problems without retraining and consistently improves system conditioning. We consider these results encouraging: convolutional architectures are a viable data-driven path toward scalable preconditioning without requiring problem-specific structural knowledge.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "matrix free neural preconditioner optimal power flow"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.1016/j.ejco.2025.100105",
+      "arxiv_id": "",
+      "title": "Interior point methods in the year 2025",
+      "published": "2025-01-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Jacek Gondzio"
+      ],
+      "venue": "EURO Journal on Computational Optimization",
+      "cited_by_count": 24,
+      "url": "https://doi.org/10.1016/j.ejco.2025.100105",
+      "abstract": "Interior point methods (IPMs) have hugely influenced the field of optimization. Their fast development has been triggered by the seminal paper of Narendra Karmarkar published in 1984 which delivered a polynomial algorithm for linear programming and suggested that it might be implemented into a very efficient method in practice. Indeed, this has been demonstrated within a few years after 1984 and has gained IPMs a status of exceptionally powerful optimization tool. Linear Programming (LP) is at the centre of many operational research techniques including mixed-integer programming, network optimization and various decomposition techniques. Therefore, any progress in LP has far-reaching consequences. IPMs certainly did not disappoint in this context: they have become a heavily used methodology in modern optimization and operational research. Their accuracy, efficiency and reliability have been particularly appreciated when IPMs are applied to truly large scale problems which challenge any alternative approaches. In this survey we will discuss several issues related to interior point methods. We will recall techniques which provide the building blocks of IPMs, and observe that actually at least some of them have been developed before 1984. We will briefly comment on the worst-case complexity results for different variants of IPMs and then focus on key aspects of their implementation. We will also address some of the most spectacular features of IPMs and discuss their potential advantages when applied in decomposition algorithms , cutting planes scheme and column generation technique.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "interior point method neural preconditioner Maros Meszaros"
+      ]
+    },
+    {
+      "canonical_id": "DOI:10.5075/epfl-thesis-10921",
+      "arxiv_id": "",
+      "title": "Numerical Methods for Optimization and Control: From Verification to GPU-Acceleration",
+      "published": "2026-01-01",
+      "primary_category": "",
+      "categories": [],
+      "authors": [
+        "Roland Schwan"
+      ],
+      "venue": "Infoscience (Ecole Polytechnique Fédérale de Lausanne)",
+      "cited_by_count": 1,
+      "url": "https://doi.org/10.5075/epfl-thesis-10921",
+      "abstract": "Mathematical programming establishes a rigorous foundation for solving complex problems in fields such as engineering, operations research, and finance. However, deploying these methods in real-time control applications, particularly Model Predictive Control (MPC), presents significant challenges regarding computational resources, solve times, and scalability. This thesis addresses these hurdles by progressing from theoretical verification methods to numerical algorithm design and experimental deployment. To enable a reliable deployment of MPC on resource-constrained embedded systems, the first part of this work investigates the approximation of optimization-based controllers using neural networks. Although computationally efficient, these approximations typically lack inherent safety guarantees. We propose a framework based on mixed-integer programming to verify these neural network policies. This enables the deployment of control policies on resource-constrained embedded systems while providing formal guarantees on stability and worst-case approximation error. The second part focuses on accelerating numerical methods for online optimization. We introduce our solver PIQP (Proximal Interior-point Quadratic Programming), a generic sparse quadratic programming solver based on a proximal interior-point algorithm that achieves state-of-the-art performance for both ill-conditioned and high dimensional problems. We extend this solver to exploit the specific structure of multistage problems, supporting general coupling and global decision variables. To maximize performance on modern parallel hardware, we develop a GPU-accelerated Cholesky factorization scheme for block tridiagonal matrices. By employing nested dissection permutation strategies, this technique reduces the computational complexity for long prediction horizon problems from linear to logarithmic time. Finally, we validate these methods on a custom-developed multi-agent hovercraft platform. We employ physics-informed deep learning to identify nonlinear system dynamics directly from trajectory data and demonstrate the practical scalability of the proposed tools by implementing a cooperative distributed MPC framework. The experiments showcase fully decentralized nonlinear MPC for formation control and collision avoidance, featuring true neighbor-to-neighbor communication and sampling rates in the millisecond range running entirely onboard embedded systems. The methods and tools developed throughout this thesis advance the practical deployment of optimization-based control systems, from theoretical guarantees through efficient numerical implementation to real-world hardware validation.",
+      "verified_via_arxiv_api": false,
+      "sources": [
+        "openalex_api"
+      ],
+      "matched_queries": [
+        "interior point method neural preconditioner Maros Meszaros"
+      ]
+    }
+  ]
+}

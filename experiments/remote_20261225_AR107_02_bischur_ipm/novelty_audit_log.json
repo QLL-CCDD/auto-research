@@ -1,0 +1,254 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR107-02",
+      "verdict": "GREEN",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "searcher_A_flash_precond_kkt",
+          "model": "flash",
+          "queries": [
+            "[Q2_model_module] Graph Neural Multilevel Preconditioners for Iterative Solvers 2607.28456",
+            "[Q2_model_module] 2609.35665 OR pdLIP preconditioner",
+            "[Q2_model_module] NeuralIF 2305.16368 OR Neural Incomplete Factorization preconditioner",
+            "[Q2_model_module] 2406.00809 Graph Neural Preconditioner OR GNP preconditioner",
+            "[Q1_de_embodied] Schur complement preconditioner neural OR GNN interior point OR KKT OR saddle-point OR MINRES",
+            "[Q1_de_embodied] neural deflation OR learned deflation OR deflated Krylov OR two-level neural preconditioner MINRES OR saddle point",
+            "[Q4_openreview] site:openreview.net Schur complement preconditioner neural OR GNN",
+            "[Q4_openreview] site:openreview.net saddle-point preconditioner neural OR GNN",
+            "[Q4_openreview] site:openreview.net interior-point preconditioner neural OR GNN"
+          ]
+        },
+        {
+          "name": "searcher_B_flash_diffqp_opf",
+          "model": "flash",
+          "queries": [
+            "[Q3_headline_paraphrase] graph neural preconditioner interior point OR KKT OR Schur complement OR MINRES quadratic programming",
+            "[Q3_headline_paraphrase] matrix-free OR bipartite OR multilevel OR spectral deflation preconditioner interior point OR KKT OR OPF",
+            "[Q4_openreview] site:openreview.net OPFData OR PGLib preconditioner OR interior point OR differentiable QP OR KKT",
+            "[Q4_openreview] site:openreview.net graph neural OR bipartite preconditioner interior point OR KKT OR linear system",
+            "[Q5_corpus_triplet] OPFData OR PGLib-OPF OR Maros-Meszaros preconditioner OR MINRES OR Krylov OR graph neural interior point QP",
+            "[Q5_corpus_triplet] dXPP 2602.14154 OR dQP 2410.06324 OR BPQP 2411.19285 OR CuPIQP 2610.41021 OPF OR Maros OR Portfolio preconditioner",
+            "[Q5_corpus_triplet] pdLIP 2609.35665 OR CuClarabel 2412.19027 OR cuPDQPx 2610.38706 OR RapidDOC 2610.41324 QP preconditioner",
+            "[Q3_headline_paraphrase] Implicit Primal-Dual Interior-Point Methods for Quadratic Programming OR Graph Neural Multilevel Preconditioners",
+            "[Q5_corpus_triplet] Graph Neural Preconditioners OR Neural incomplete factorization OR 2609.35665 interior point OR KKT OR OPF"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2609.35665",
+          "canonical_id": "arXiv:2609.35665",
+          "title": "Learned Preconditioning for a Primal-Dual Interior-Point Method",
+          "venue": "arXiv:2609.35665",
+          "primary_category": "math.OC",
+          "published": "2026-09-28",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "pdLIP uses a coordinate-wise RNN to predict only a positive diagonal scaling vector for a projected-search IPM (pdProj), avoiding KKT linear solves. Diagonal preconditioning cannot eliminate O(1/mu) coupled constraint-subspace conditioning. BiSchur-IPM learns a full-rank non-diagonal strictly SPD bipartite-factorized smoother plus balanced Galerkin spectral deflation for exact indefinite KKT MINRES-IPM and exact implicit KKT differentiation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.35665"
+        },
+        {
+          "arxiv_id": "2607.28456",
+          "canonical_id": "arXiv:2607.28456",
+          "title": "Graph Neural Multilevel Preconditioners for Iterative Solvers",
+          "venue": "KDD 2026 (arXiv:2607.28456)",
+          "primary_category": "math.NA",
+          "published": "2026-08-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "GMP learns AMG-inspired single-block MPNN smoothers and Petrov-Galerkin restriction/prolongation for general sparse linear systems without SPD guarantees or 2x2 saddle-point Schur factorization. BiSchur-IPM operates strictly matrix-free on variable-constraint bipartite graphs (never forming B W^{-1} B^T) with guaranteed SPD block-Schur structure for MINRES on KKT IPM and differentiable QP systems.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.28456"
+        },
+        {
+          "arxiv_id": "2602.14154",
+          "canonical_id": "arXiv:2602.14154",
+          "title": "A Penalty Approach for Differentiation Through Black-Box Quadratic Programming Solvers",
+          "venue": "ICML 2026 (arXiv:2602.14154)",
+          "primary_category": "cs.LG",
+          "published": "2026-09-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "dXPP differentiates black-box QPs via a smooth penalty primal SPD system H = P + (1/delta) B^T W B requiring strict convexity (P > 0), fresh sparse factorization per instance, and facing an O(1/delta) accuracy-conditioning tradeoff. BiSchur-IPM solves the exact un-smoothed KKT saddle-point system via learned matrix-free preconditioned MINRES, natively handling semidefinite P >= 0 (OPFData) and dense-column couplings while also accelerating forward GPU IPM.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.14154"
+        },
+        {
+          "arxiv_id": "2305.16368",
+          "canonical_id": "arXiv:2305.16368",
+          "title": "Neural incomplete factorization: learning preconditioners for the conjugate gradient method",
+          "venue": "TMLR 2024 (arXiv:2305.16368)",
+          "primary_category": "math.OC",
+          "published": "2023-05-25",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "NeuralIF predicts sparse lower-triangular Cholesky factors matching the explicit sparsity pattern of single-block SPD matrices (PDEs), which cannot apply to indefinite KKT systems and triggers dense fill-in if applied to explicitly formed Schur complements B W^{-1} B^T. BiSchur-IPM works purely on sparse bipartite incidence SpMVs B, B^T plus balanced Galerkin spectral deflation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2305.16368"
+        },
+        {
+          "arxiv_id": "2406.00809",
+          "canonical_id": "arXiv:2406.00809",
+          "title": "Graph Neural Preconditioners for Iterative Solutions of Sparse Linear Systems",
+          "venue": "ICLR 2025 (arXiv:2406.00809)",
+          "primary_category": "math.NA",
+          "published": "2024-06-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "GNP trains a GNN directly as an approximate inverse inside FGMRES for single-block sparse matrices (largely per-matrix) without SPD guarantees or saddle-point Schur structure. BiSchur-IPM amortizes across unseen parametric QP instances and N-1 topologies with provable SPD block-Schur MINRES guarantees.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2406.00809"
+        },
+        {
+          "arxiv_id": "2610.41021",
+          "canonical_id": "arXiv:2610.41021",
+          "title": "CuPIQP: A Batched and Differentiable QP Solver on GPUs for Robot Learning and Control",
+          "venue": "arXiv:2610.41021",
+          "primary_category": "math.OC",
+          "published": "2026-10-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CuPIQP relies on direct GPU KKT factorizations (dense/sparse/multistage) with optional backward recomputation rather than amortized matrix-free neural Schur preconditioning inside MINRES.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.41021"
+        },
+        {
+          "arxiv_id": "2610.41324",
+          "canonical_id": "arXiv:2610.41324",
+          "title": "RapidDOC: Riccati-Preconditioned Implicit Differentiation for Differentiable Optimal Control under Operator Mismatch",
+          "venue": "arXiv:2610.41324",
+          "primary_category": "math.OC",
+          "published": "2026-10-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "RapidDOC reuses a non-learned cached forward Riccati factorization as a fixed GMRES right preconditioner for stagewise OCP backward solves, without GNN learning, forward IPM preconditioning, or general bipartite QP support.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.41324"
+        },
+        {
+          "arxiv_id": "2410.06324",
+          "canonical_id": "arXiv:2410.06324",
+          "title": "Differentiation Through Black-Box Quadratic Programming Solvers",
+          "venue": "NeurIPS 2025 (arXiv:2410.06324)",
+          "primary_category": "cs.LG",
+          "published": "2024-10-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "dQP performs active-set reduced KKT direct factorization for backward QP differentiation only, without matrix-free iterative GPU preconditioning or forward IPM acceleration.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.06324"
+        },
+        {
+          "arxiv_id": "2411.19285",
+          "canonical_id": "arXiv:2411.19285",
+          "title": "BPQP: A Differentiable Convex Optimization Framework for Efficient End-to-End Learning",
+          "venue": "NeurIPS 2024 (arXiv:2411.19285)",
+          "primary_category": "cs.LG",
+          "published": "2024-11-28",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "BPQP reformulates backward KKT differentiation as a first-order ADMM-solved QP rather than learned matrix-free Schur-preconditioned MINRES for forward IPM and backward KKT.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2411.19285"
+        },
+        {
+          "arxiv_id": "2412.19027",
+          "canonical_id": "arXiv:2412.19027",
+          "title": "CuClarabel: GPU Acceleration for a Conic Optimization Solver",
+          "venue": "arXiv:2412.19027",
+          "primary_category": "math.OC",
+          "published": "2024-12-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CuClarabel uses direct sparse cuDSS LDL^T factorization with mixed-precision refinement on GPU without learned matrix-free preconditioning or differentiable KKT layers.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2412.19027"
+        },
+        {
+          "arxiv_id": "2610.38706",
+          "canonical_id": "arXiv:2610.38706",
+          "title": "cuPDQPx: A GPU-Accelerated Restarted Halpern PDHG for Large-Scale Convex Quadratic Programming",
+          "venue": "arXiv:2610.38706",
+          "primary_category": "math.OC",
+          "published": "2026-10-28",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "cuPDQPx is a non-learned first-order restarted Halpern PDHG solver using diagonal rescaling; BiSchur-IPM accelerates second-order interior-point MINRES and exact implicit KKT differentiation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.38706"
+        },
+        {
+          "arxiv_id": "2511.13174",
+          "canonical_id": "arXiv:2511.13174",
+          "title": "Warm-starting active-set solvers using graph neural networks",
+          "venue": "L4DC 2026 (arXiv:2511.13174)",
+          "primary_category": "cs.LG",
+          "published": "2026-06-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Uses a QP bipartite GNN to predict initial active sets for dual active-set solvers (DAQP), not matrix-free Schur preconditioning for IPM KKT linear systems or implicit differentiation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2511.13174"
+        },
+        {
+          "arxiv_id": "2508.12270",
+          "canonical_id": "arXiv:2508.12270",
+          "title": "L-SR1: Learned Symmetric-Rank-One Preconditioning",
+          "venue": "ICML 2026 (arXiv:2508.12270)",
+          "primary_category": "cs.LG",
+          "published": "2025-08-17",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "L-SR1 is a meta-learned unconstrained quasi-Newton optimizer for smooth/nonconvex vision objectives (3DPW) with zero KKT saddle-point constraints, IPM barrier systems, or sparse linear solver preconditioning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2508.12270"
+        },
+        {
+          "arxiv_id": "2406.05938",
+          "canonical_id": "arXiv:2406.05938",
+          "title": "Expressive Power of Graph Neural Networks for (Mixed-Integer) Quadratic Programs",
+          "venue": "ICML 2025 (arXiv:2406.05938)",
+          "primary_category": "cs.LG",
+          "published": "2025-10-06",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Theoretical expressivity analysis of bipartite GNNs representing QP solutions rather than a matrix-free KKT Schur preconditioner.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2406.05938"
+        },
+        {
+          "arxiv_id": "2601.06036",
+          "canonical_id": "arXiv:2601.06036",
+          "title": "Tree-Preconditioned Differentiable Optimization and Axioms as Layers",
+          "venue": "arXiv:2601.06036",
+          "primary_category": "cs.LG",
+          "published": "2026-01-01",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "Analytic combinatorial spanning-tree preconditioner specific to Random Utility Model (RUM) polytopes without neural learning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.06036"
+        },
+        {
+          "arxiv_id": "2205.10763",
+          "canonical_id": "arXiv:2205.10763",
+          "title": "A Deep Conjugate Direction Method for Iteratively Solving Linear Systems",
+          "venue": "ICML 2023 (arXiv:2205.10763)",
+          "primary_category": "cs.LG",
+          "published": "2023-07-03",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "CNN preconditioner for regular-grid SPD Poisson PDEs; does not address indefinite KKT saddle points or bipartite QP graphs.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2205.10763"
+        }
+      ],
+      "summary": "Dual-searcher zero-shared-context novelty audit (18 executed web queries across Q1-Q5 + 77 prefetched P-Accept/arXiv candidates; Auditor A = GREEN, Auditor B = GREEN, union = GREEN with 0 RED and 0 HIGH overlaps). Contemporaneous 2026-12 preprints (2612.20357, 2612.36863) are exempted and excluded. Core mechanism (matrix-free bipartite-factorized SPD local smoother L_theta^T L_theta + diag(eta_theta) + factored-Gram balanced Galerkin spectral deflation for 2x2 indefinite KKT MINRES-IPM and exact semidefinite implicit KKT differentiation) is uncollided; key medium neighbors pdLIP (2609.35665), GMP (2607.28456), dXPP (2602.14154), NeuralIF (2305.16368), GNP (2406.00809) are cited with clear delta boundaries."
+    }
+  ]
+}
