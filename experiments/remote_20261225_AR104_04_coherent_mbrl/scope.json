@@ -1,0 +1,57 @@
+{
+  "id": "AR104-04",
+  "slug": "coherent_mbrl",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "Coherent-MBRL: Breaking Rectangularity Collapse in Deep Model-Based RL via World-Coupled Critics and World-Simplex Mirror Descent",
+  "brief": {
+    "loss": "Pessimistic and robust deep model-based RL algorithms (MOPO, MOReL, RAMBO, PMDB, CBOP, MOBILE) defend against world-model exploitation by penalizing epistemic disagreement or choosing worst-case transitions independently at every (s,a) step inside a single shared Bellman backup. This implicit (s,a)-rectangularity empowers an unphysical adversary to switch physical dynamics mid-trajectory (e.g., heavy mass during lift, light mass during braking), accumulating phantom Omega(Delta/(1-gamma)) over-pessimism and rejecting policies that are strictly high-performing in every fixed physical world of the posterior ensemble, while forcing brittle per-task penalty tuning (beta). Even training separate critics Q_m per world model with pointwise state-wise min_m Q_m(s,a) retains spatial rectangularity across states and non-smooth gradient chattering at world-tradeoff ridges, whereas risk-neutral Bayesian averaging (NEUBAY / uniform lambda=1/M) leaves policies exposed to single-world optimistic OOD hallucinations and catastrophic tail-physics failures.",
+    "prior": "MOPO (arXiv:2005.13239, NeurIPS 2020); MOReL (arXiv:2005.05951, NeurIPS 2020); COMBO (arXiv:2102.08363, NeurIPS 2021); RAMBO-RL (arXiv:2204.12581, NeurIPS 2022); PMDB: Pessimism-Modulated Dynamics Belief (arXiv:2210.06692, NeurIPS 2022); CBOP (arXiv:2210.03802, ICLR 2023); MOBILE (Sun et al., ICML 2023); ROMBRL (OpenReview eB5i7caric, ICML 2026 poster); NEUBAY (OpenReview NHu6haXTM9, ICML 2026 poster); ROMI (OpenReview yxx6XiXwx2, ICLR 2026 poster); EPOpt (arXiv:1610.01283, ICLR 2017); MBPO (arXiv:1906.08253, NeurIPS 2019); M2AC (arXiv:2010.04893, NeurIPS 2020); ME-TRPO (arXiv:1802.10592, ICLR 2018); Non-Rectangular Average-Reward Robust MDPs (arXiv:2603.00945, 2026-03); Robust MDPs Review (arXiv:2404.00940, 2024-04); Auditing Rectangularization in Robust MDPs (OpenReview YAXalaMD3x, ICLR 2027 Under Review — NOT accepted).",
+    "gap": "No prior deep model-based RL framework bridges non-rectangular robust MDP theory into tractable off-policy continuous control by pairing each learned ensemble world model (P_hat_m, r_hat_m) 1-to-1 with a strictly segregated rollout buffer B_m and world-coupled off-policy critic Q_m (eliminating temporal rectangularity without per-step -beta*sigma penalties) while optimizing a Markovian actor via stateful CVaR-capped entropic mirror descent (Hedge) over the global world simplex Delta_alpha^{M-1} (eliminating spatial rectangularity and hard-min ridge chattering) and directly measuring the Rectangularity Collapse Gap Delta_rect(pi) = min_m V_m^pi(s_0) - V_rect^pi(s_0).",
+    "baseline": "Veto-1 #1 (Temporal Rectangularity Isolation): Shared-critic (s,a)-rectangular MBRL on the EXACT same frozen dynamics ensemble — MOBILE (Model-Bellman Inconsistency penalty), MOPO (state-std penalty), PMDB (2210.06692 per-step Boltzmann dynamics-belief sampling), and Pure Min-Next Bellman (r + gamma min_m Q(s'_m, a')); Veto-1 #2 (Spatial Rectangularity 2-Line Ablation): Pointwise-Min World-Coupled Critics (max_pi E_s[min_m Q_m(s, pi(s))]); Veto-1 #3 (Risk-Neutral 3-Line Ablation / NEUBAY-style): Uniform-World-Coupled (lambda_m = 1/M, zero Hedge/CVaR); Veto-1 #4 (Ridge-Chattering 2-Line Ablation): Exact Closed-Form Hard-CVaR World-Coupled (sorting J_m per step without stateful Hedge); Veto-1 #5 (ICML'26 / Classical SOTA): RAMBO (2204.12581) / ROMBRL-style Stackelberg adversarial world model (eB5i7caric, ICML 2026) and EPOpt (1610.01283) on coupled-dynamics robust control.",
+    "falsifier": "Stage-0a/0b STOP if (1) the measured Rectangularity Collapse Gap Delta_rect(pi) is negligible (<5% return gap) on coupled-dynamics and offline MBRL tasks; (2) all M world-coupled critics with bootstrap+randomized priors suffer shared-bias OOD explosion on narrow offline datasets (collapsing below MOBILE/PMDB even with trajectory-level support gating); (3) 3-line Uniform-World-Coupled (lambda=1/M) matches or beats Coherent-MBRL across BOTH nominal AND worst-world CVaR-20% / low-coverage OOD stress regimes (within 3%); or (4) Coherent-MBRL fails to outperform ALL of (MOBILE, PMDB, Pointwise-Min WC, Uniform WC, Hard-CVaR WC, and RAMBO/ROMBRL) on coupled-dynamics worst-world CVaR return (>= +10%) and offline MBRL mean return (>= +5% normalized score without per-task beta tuning).",
+    "covered": false,
+    "crowding": 4,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.228,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (0/10 position anchors; top-10 ICML 2026 main-track robust/offline world-model RL & mirror-descent peers; zero G40 low-similarity warning)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR104_04_coherent_mbrl",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "non_rectangular_worst_world_cvar_and_offline_mbrl_return_gain_over_rectangular_and_uniform_baselines",
+    "unit": "pct",
+    "target": 18.0,
+    "minimum": 8.0,
+    "cost_cap": 20.0,
+    "guard": "Identical frozen pretrained M-member probabilistic world-model ensemble {(P_hat_m, r_hat_m)}_{m=1}^M (with bootstrap resampling + randomized prior diversity) shared across all ensemble-critic arms to de-confound model training variance; identical within-world Twin-Q (Q_{m,1}, Q_{m,2}) across all arms to de-confound TD3/SAC maximization bias from cross-world rectangularity; zero per-task beta penalty grid search for Coherent-MBRL (single global CVaR level alpha=0.25 across all tasks); strict zero test-dynamics leakage into offline training buffers; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all arms on same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.0 GPUh) if (a) analytical 2-world + coupled-LQR counterexample fails to exhibit >=2x rectangularity collapse gap OR fails to show stateful Hedge outperforming Hard-CVaR on ridge-oscillation stability, OR (b) on MuJoCo coupled-dynamics + offline Hopper/Walker2d microscope, Coherent-MBRL suffers uncontrollable shared-bias OOD explosion (>25% below MOBILE) OR fails to beat BOTH (s,a)-rectangular MOBILE/PMDB and Uniform-WC (lambda=1/M) on worst-world CVaR-20% return by >= +8%; halt after Stage-0b (<=2.5 GPUh) if Coherent-MBRL fails to beat ALL Veto-1 baselines (MOBILE, PMDB, Pointwise-Min WC, Uniform WC, Hard-CVaR WC, RAMBO/ROMBRL-style) on coupled-dynamics CVaR-20% (>= +10%) AND stay within 2% of or beat best tuned baseline on nominal offline mean return with zero per-task beta retuning.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b Hedge step-size eta_lambda and randomized-prior scale calibration (single global config locked across all tasks); locked holdout_seeds=[201, 202, 203, 204, 205] with disjoint held-out test physical parameter realizations theta_test (mass/friction/damping/gain) verified via SHA-256 initial-state & parameter fingerprinting.",
+    "ml_models": [
+      "Coherent-MBRL (M=7 Vectorized World-Coupled Twin-Q Critics Q_m on strictly segregated D U B_m + Stateful CVaR-Capped Entropic Mirror Descent / Hedge on Global World Simplex Delta_alpha^{M-1} with world-occupancy-weighted policy gradient)",
+      "(s,a)-Rectangular Shared-Critic MBRL Suite on identical ensemble (MOBILE ICML'23, MOPO NeurIPS'20, PMDB arXiv:2210.06692 NeurIPS'22, Pure Min-Next Bellman)",
+      "Three Surgical World-Coupled Veto-1 Ablations (Pointwise-Min WC testing spatial rectangularity, Uniform-WC lambda=1/M / NEUBAY-style risk-neutral testing CVaR necessity, Exact Closed-Form Hard-CVaR WC testing stateful Hedge anti-chattering)",
+      "Adversarial / Trajectory-Level Robust SOTA (RAMBO arXiv:2204.12581 / ROMBRL-style Stackelberg adaptation OpenReview eB5i7caric ICML'26 + EPOpt arXiv:1610.01283)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "MuJoCo / D4RL Continuous Control (HalfCheetah, Hopper, Walker2d, Ant — Dual Track: Track 1 Standard Offline MBRL medium/medium-replay/random without per-task beta retuning; Track 2 Coupled-Parameter Robust MBRL under held-out episode-fixed +-40% to +-60% mass/friction/damping/actuator-gain shifts)",
+      "MetaWorld 3D Contact Manipulation (push-v2, drawer-open-v2, door-open-v2, pick-place-v2 — Offline limited-coverage datasets + held-out episode-fixed object mass/friction/contact-stiffness shifts, reporting both nominal mean and worst-20% CVaR success rate)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 1.0,
+      "stage0b_prototype_duel": 2.5,
+      "tier1_and_tier2_confirm": 16.5
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
