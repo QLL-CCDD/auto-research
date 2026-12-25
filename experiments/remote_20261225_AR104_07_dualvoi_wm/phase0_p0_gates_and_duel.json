@@ -1,0 +1,278 @@
+{
+  "experiment": "AR104-07_phase0_p0_gates_and_duel",
+  "hardware_and_precision": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.8.0+cu128"
+  },
+  "elapsed_s": 190.09,
+  "p0_1_mc_cv_gate": {
+    "pass": false,
+    "asymmetric_affine_distractor_w02_08_v0_10": {
+      "old_L23_martingale_linf_err": 0.044062,
+      "old_L23_spurious_VoI": 0.440616,
+      "MC_noCV_martingale_linf_err": 0.000523,
+      "MC_noCV_single_VoI": -1.292007,
+      "MC_noCV_VoI_std": 0.53547,
+      "MC_CV_single_VoI": 0.0,
+      "MC_CV_max_abs_VoI_4096draws": 4.76837158203125e-07,
+      "pass_affine_zero_1e6": true
+    },
+    "d_sweep_upper_bound": {
+      "d=2.0": {
+        "V_BAMDP_star_exact": 5.64652,
+        "V_L23_eps0_old": 6.42391,
+        "L23_overestimation": 0.7774,
+        "V_DualVoI_MC_CV": 5.65406,
+        "MC_CV_minus_V_star": 0.00754,
+        "pass_upper_bound": true
+      },
+      "d=2.5": {
+        "V_BAMDP_star_exact": 7.12674,
+        "V_L23_eps0_old": 8.73737,
+        "L23_overestimation": 1.61063,
+        "V_DualVoI_MC_CV": 7.07681,
+        "MC_CV_minus_V_star": -0.04993,
+        "pass_upper_bound": false
+      },
+      "d=3.0": {
+        "V_BAMDP_star_exact": 8.11905,
+        "V_L23_eps0_old": 9.67039,
+        "L23_overestimation": 1.55134,
+        "V_DualVoI_MC_CV": 8.14532,
+        "MC_CV_minus_V_star": 0.02627,
+        "pass_upper_bound": false
+      },
+      "d=3.5": {
+        "V_BAMDP_star_exact": 8.91037,
+        "V_L23_eps0_old": 9.93452,
+        "L23_overestimation": 1.02415,
+        "V_DualVoI_MC_CV": 8.88655,
+        "MC_CV_minus_V_star": -0.02382,
+        "pass_upper_bound": false
+      }
+    }
+  },
+  "p0_3_twin_minq_gate": {
+    "pass": true,
+    "single_q_spurious_voi": 0.26399,
+    "twin_minq_spurious_voi": 0.19611,
+    "suppression_factor_single_over_twin": 1.346,
+    "task_voi_twin_minq": 7.8999,
+    "spurious_over_task_ratio_single": 0.03342,
+    "spurious_over_task_ratio_twin": 0.02482,
+    "anchor_mean_pairwise_cosine": -0.1667
+  },
+  "p0_4_analytical_showdown": {
+    "regime_B_k3_costly_threshold_vs_regretw": {
+      "oracle": {
+        "mean_return": 22.3949,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 0.0,
+        "mean_weak_probes": 0.0
+      },
+      "dualvoi_mc_cv": {
+        "mean_return": 16.3111,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 0.83,
+        "mean_weak_probes": 0.0
+      },
+      "regretw_kl_l0.1": {
+        "mean_return": 15.8949,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 1.0,
+        "mean_weak_probes": 0.0
+      },
+      "regretw_kl_l0.5": {
+        "mean_return": 15.8949,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 1.0,
+        "mean_weak_probes": 0.0
+      },
+      "regretw_kl_l1.0": {
+        "mean_return": 15.8949,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 1.0,
+        "mean_weak_probes": 0.0
+      },
+      "regretw_js_l0.2": {
+        "mean_return": 16.2184,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 0.0,
+        "mean_weak_probes": 0.0
+      },
+      "regretw_js_l0.5": {
+        "mean_return": 17.8656,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 0.0,
+        "mean_weak_probes": 0.0
+      },
+      "regretw_js_l1.0": {
+        "mean_return": 17.9013,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 0.0,
+        "mean_weak_probes": 0.0
+      },
+      "regretw_js_l2.0": {
+        "mean_return": 15.8949,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 1.0,
+        "mean_weak_probes": 0.0
+      },
+      "ed_mppi_g1.0": {
+        "mean_return": -0.1,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 0.0,
+        "mean_weak_probes": 0.0
+      },
+      "ed_mppi_g5.0": {
+        "mean_return": 16.2229,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 0.0,
+        "mean_weak_probes": 0.0
+      },
+      "ce_mpc": {
+        "mean_return": 0.0,
+        "survival_rate_pct": 100.0,
+        "mean_reckless_overprobes": 0.0,
+        "mean_weak_probes": 0.0
+      },
+      "ts_mpc": {
+        "mean_return": -1.0279,
+        "survival_rate_pct": 52.0,
+        "mean_reckless_overprobes": 0.0,
+        "mean_weak_probes": 0.0
+      }
+    },
+    "regime_C_multistep_contact_H3_vs_H1": {
+      "dualvoi_mc_cv_H1": {
+        "mean_return": 0.0,
+        "success_rate_pct": 0.0
+      },
+      "dualvoi_mc_cv_H3": {
+        "mean_return": -0.2,
+        "success_rate_pct": 0.0
+      }
+    }
+  },
+  "p0_2_and_real_reacher_duel": {
+    "p0_2_pass": true,
+    "t0_leakage_check": {
+      "zero_t0_leakage_verified": true,
+      "window": "reacher_p0_t0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "m0",
+        "m1",
+        "m2",
+        "m3"
+      ]
+    },
+    "wm_comparison_sigma_dist_5": {
+      "subspace_bilinear_joint_q": {
+        "test_1step_norm_mse": 0.21478,
+        "test_5step_norm_mse": 0.84113,
+        "test_reward_norm_mse": 0.90044,
+        "tau_H_calibrated": 25.0,
+        "H5_brier_real": 0.45198,
+        "H5_brier_imag": 0.3169,
+        "H5_brier_real_over_imag": 1.4262,
+        "mean_ESS_H5": 2.9436,
+        "online_task_ident_err_pct": 0.0
+      },
+      "subspace_bilinear_dyn_only_q": {
+        "test_1step_norm_mse": 0.21442,
+        "test_5step_norm_mse": 0.91055,
+        "test_reward_norm_mse": 1.34342,
+        "tau_H_calibrated": 25.0,
+        "H5_brier_real": 0.45965,
+        "H5_brier_imag": 0.36626,
+        "H5_brier_real_over_imag": 1.255,
+        "mean_ESS_H5": 2.978,
+        "online_task_ident_err_pct": 0.0
+      },
+      "concat_wm_joint_q": {
+        "test_1step_norm_mse": 0.22433,
+        "test_5step_norm_mse": 0.98976,
+        "test_reward_norm_mse": 0.84736,
+        "tau_H_calibrated": 25.0,
+        "H5_brier_real": 0.45978,
+        "H5_brier_imag": 0.17601,
+        "H5_brier_real_over_imag": 2.6122,
+        "mean_ESS_H5": 2.7961,
+        "online_task_ident_err_pct": 0.0
+      },
+      "bilinear_over_concat_1step": 0.9574,
+      "bilinear_over_concat_5step": 0.8498
+    },
+    "reacher_hard_real_mujoco_showdown": {
+      "oracle": {
+        "mean_return": 51.1922,
+        "std_return": 15.757,
+        "survival_rate_pct": 100.0,
+        "success_rate_pct": 95.83
+      },
+      "dualvoi_mc_cv_H3": {
+        "mean_return": 24.3477,
+        "std_return": 20.1376,
+        "survival_rate_pct": 95.83,
+        "success_rate_pct": 45.83
+      },
+      "dualvoi_mc_cv_H1": {
+        "mean_return": 22.9283,
+        "std_return": 20.8306,
+        "survival_rate_pct": 91.67,
+        "success_rate_pct": 41.67
+      },
+      "regretw_eig_kl_l1.0": {
+        "mean_return": 23.3053,
+        "std_return": 21.3452,
+        "survival_rate_pct": 91.67,
+        "success_rate_pct": 41.67
+      },
+      "regretw_eig_js_l1.0": {
+        "mean_return": 22.8254,
+        "std_return": 20.4434,
+        "survival_rate_pct": 91.67,
+        "success_rate_pct": 41.67
+      },
+      "ce_mpc": {
+        "mean_return": 24.6303,
+        "std_return": 20.0205,
+        "survival_rate_pct": 95.83,
+        "success_rate_pct": 45.83
+      },
+      "ts_mpc": {
+        "mean_return": 19.7732,
+        "std_return": 20.341,
+        "survival_rate_pct": 87.5,
+        "success_rate_pct": 41.67
+      },
+      "random_dither_ce": {
+        "mean_return": 23.4737,
+        "std_return": 18.063,
+        "survival_rate_pct": 95.83,
+        "success_rate_pct": 45.83
+      },
+      "ed_mppi_g1.0": {
+        "mean_return": 20.1651,
+        "std_return": 23.6542,
+        "survival_rate_pct": 79.17,
+        "success_rate_pct": 37.5
+      },
+      "ed_mppi_g5.0": {
+        "mean_return": 19.3315,
+        "std_return": 24.7663,
+        "survival_rate_pct": 75.0,
+        "success_rate_pct": 37.5
+      }
+    }
+  }
+}
