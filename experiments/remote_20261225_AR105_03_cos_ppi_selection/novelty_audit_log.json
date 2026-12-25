@@ -1,0 +1,402 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR105-03",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_auditor_a_ppi_model_selection",
+          "queries": [
+            {
+              "category": "Q2_model_module",
+              "query": "\"Prediction-Powered Ranking\" Chatzi OR \"PP-Rank\" OR \"AutoEval Done Right\" \"PPI++\" model selection pairwise variance"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"PPI++\" \"2311.01453\" OR \"Cross-Prediction-Powered Inference\" \"2309.16598\" OR \"RePPI\" \"2501.09731\" control variate multivariate"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"prediction-powered\" (\"model selection\" OR \"model comparison\" OR \"ranking\" OR \"paired\" OR \"negative effective sample size\")"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"CollabEval\" \"2607.05046\" OR \"MultiPPI\" \"2603.27414\" OR \"Sim2Val\" \"2506.20553\" matrix control variate"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"No Free Lunch: Non-Asymptotic Analysis of Prediction-Powered Inference\" OR \"Regression for the Mean\" Eyre Madras"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Adding Error Bars to Evals\" Evan Miller paired difference item difficulty OR \"Bias and Uncertainty in LLM-as-a-Judge\" Fiedler"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "openreview \"prediction-powered\" (\"model comparison\" OR \"model selection\" OR \"ranking\" OR \"variance inflation\")"
+            }
+          ]
+        },
+        {
+          "name": "independent_auditor_b_control_variates_irt_q5",
+          "queries": [
+            {
+              "category": "Q4_openreview",
+              "query": "\"No Free Lunch: Non-Asymptotic Analysis of Prediction-Powered Inference\" zM5MbWc6wc OR \"MEC\" kWxN36TDN8 OR \"General Synthetic-Powered Inference\" sxLncu2Fhx"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Nelson and Staum\" \"Control Variates\" \"Ranking and Selection\" OR \"Common Random Numbers\" paired"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"orthogonal\" OR \"centered\") \"control variate\" (\"model comparison\" OR \"ranking\" OR \"selection\") \"common random numbers\" OR \"paired\""
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"Factor\" OR \"PCA\" OR \"SVD\" OR \"Gavish-Donoho\") \"control variate\" \"semi-supervised\" (\"Chakrabortty\" OR \"Bradic\" OR \"Owen\" OR \"Song\")"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"tinyBenchmarks\" OR \"Anchor Points\" OR \"Flash-HELM\" OR \"BenchBench\" (\"prediction-powered\" OR \"SVD\" OR \"factor\" OR \"item response\")"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"Inference for Ranks\" Mogstad) OR (\"Inference on Winners\" Andrews Kitagawa McCloskey) OR \"2402.17826\" ranking confidence sets"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Prediction-Powered Adaptive Shrinkage\" OR \"2502.14166\" OR \"2603.16041\" \"Power Analysis for Prediction-Powered Inference\""
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"Folktables\" (\"PPI\" OR \"prediction-powered\") (\"model selection\" OR \"model comparison\" OR \"ranking\")"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"ImageNet-V2\" OR \"CIFAR-100\") (\"prediction-powered\" OR \"PPI++\") (\"model selection\" OR \"ranking\" OR \"comparison\")"
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2311.01453",
+          "canonical_id": "arXiv:2311.01453",
+          "title": "PPI++: Efficient Prediction-Powered Inference",
+          "venue": "ICML 2024 / AOAS 2026",
+          "primary_category": "stat.ML",
+          "published": "2026-09-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary diagnostic target (official ppi_py): introduces per-model diagonal and vector shared-scalar PPI++ power tuning for marginal variance reduction; COS-PPI proves both official ppi_py modes suffer asymptotic paired-cancellation collapse (7.9x-12.3x MSE blowup) and 4.5x null Winner's Curse on shared-item model selection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2311.01453"
+        },
+        {
+          "arxiv_id": "2403.07008",
+          "canonical_id": "arXiv:2403.07008",
+          "title": "AutoEval Done Right: Using Synthetic Data for Model Evaluation",
+          "venue": "ICML 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-03-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary diagnostic target (AutoEval Done Right): applies PPI++ with synthetic labels to rank vision models (ImageNet ResNets) and LLMs; COS-PPI exposes its paired-cancellation failure under asymmetric cross-family proxy alignment and beats it on CIFAR-100/ImageNet-V2 and Folktables.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2403.07008"
+        },
+        {
+          "arxiv_id": "2505.20178",
+          "canonical_id": "arXiv:2505.20178",
+          "title": "No Free Lunch: Non-Asymptotic Analysis of Prediction-Powered Inference",
+          "venue": "ICML 2026",
+          "primary_category": "stat.ML",
+          "published": "2026-09-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Primary diagnostic target (No Free Lunch): proves finite-n univariate PPI++ negative ESS vanishing as n -> infinity; COS-PPI proves permanent asymptotic (n -> infinity) negative pairwise ESS in multi-model shared-item comparison even when all proxies are positively correlated.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2505.20178"
+        },
+        {
+          "arxiv_id": "2607.05046",
+          "canonical_id": "arXiv:2607.05046",
+          "title": "CollabEval: Statistically Efficient Collaborative Model Evaluation via Matrix Completion",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-07-06",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Sharpest structural neighbor (CollabEval): applies IterativeSVD matrix completion to sparse historical gold scores (anchor models) inside CrossPPI for pairwise differences. COS-PPI operates on a complete cheap unlabeled proxy matrix F_un across all M models, proves asymptotic paired-cancellation collapse of PPI++, introduces exact orthogonal mean-contrast decomposition + Gavish-Donoho SVD on P F_un, and constructs simultaneous Top-1/rank-set CIs. Included as adapted baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.05046"
+        },
+        {
+          "arxiv_id": "2501.09731",
+          "canonical_id": "arXiv:2501.09731",
+          "title": "Predictions as Surrogates: Revisiting Surrogate Outcomes in the Age of AI",
+          "venue": "Biometrika 2025",
+          "primary_category": "stat.ML",
+          "published": "2025-01-16",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "RePPI introduces cross-fitted ML surrogate recalibration (and ridge inversion) for univariate/GLM targets on Folktables; COS-PPI shows full-M RePPI, GCV-Ridge RePPI, Centered GCV-Ridge RePPI, and Unlabeled-Cov RePPI suffer O(M/n) degradation in high-M small-n selection (losing by 2.0x-45.6x MSE and 8.5-48.0 pp Top-1 to COS-PPI). All four RePPI variants included as baselines.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2501.09731"
+        },
+        {
+          "arxiv_id": "2603.27414",
+          "canonical_id": "arXiv:2603.27414",
+          "title": "Multiple-Prediction-Powered Inference",
+          "venue": "ICLR 2026",
+          "primary_category": "math.ST",
+          "published": "2026-04-20",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MultiPPI optimizes sampling budgets across multiple proxy predictors for a single target estimand; COS-PPI targets simultaneous comparison and Top-1 selection of M candidate models on shared items via orthogonal mean-contrast decomposition and unsupervised Gavish-Donoho SVD.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.27414"
+        },
+        {
+          "arxiv_id": "2502.14166",
+          "canonical_id": "arXiv:2502.14166",
+          "title": "Prediction-Powered Adaptive Shrinkage Estimation",
+          "venue": "ICML 2025",
+          "primary_category": "stat.ML",
+          "published": "2025-02-20",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PAS applies empirical Bayes shrinkage across many parallel PPI means on CIFAR-10/100 and ImageNet; does not exploit shared-item paired contrast cancellation or unsupervised proxy-subspace SVD for pairwise differences and Top-1 selection. Included as baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.14166"
+        },
+        {
+          "arxiv_id": "2611.13186",
+          "canonical_id": "arXiv:2611.13186",
+          "title": "Prediction-Powered LLM Ranking with Adaptively Collected Human Feedback",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-11-09",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PP-Rank performs simultaneous LLM ranking under adaptive pairwise human sampling via martingale asymptotics; distinct from batch shared-item M-model evaluation with unlabeled surrogate matrix F_un, orthogonal contrast decomposition, and Gavish-Donoho SVD.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.13186"
+        },
+        {
+          "arxiv_id": "2402.17826",
+          "canonical_id": "arXiv:2402.17826",
+          "title": "Prediction-Powered Ranking of Large Language Models",
+          "venue": "NeurIPS 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-02-27",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Chatzi et al. apply PPI to pairwise preference labels for simultaneous rank-sets; does not analyze per-model PPI++ paired-cancellation collapse or cross-model hardness borrowing via unlabeled proxy SVD. Pairwise-Diff PPI++ and Hodge-PairPPI++ included as baselines.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.17826"
+        },
+        {
+          "arxiv_id": "2309.16598",
+          "canonical_id": "arXiv:2309.16598",
+          "title": "Cross-Prediction-Powered Inference",
+          "venue": "PNAS 2024",
+          "primary_category": "stat.ML",
+          "published": "2024-04-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Cross-Prediction-Powered Inference provides the foundational cross-fitting framework used in COS-PPI's Step 3.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2309.16598"
+        },
+        {
+          "arxiv_id": "2311.14220",
+          "canonical_id": "arXiv:2311.14220",
+          "title": "Assumption-Lean and Data-Adaptive Post-Prediction Inference",
+          "venue": "JMLR 2025",
+          "primary_category": "stat.ME",
+          "published": "2023-11-23",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "POPInf / PSPA introduces vector/matrix-weighted post-prediction inference for regression parameters; does not diagnose shared-item model comparison collapse or use orthogonal mean-contrast + Gavish-Donoho SVD.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2311.14220"
+        },
+        {
+          "arxiv_id": "2411.00640",
+          "canonical_id": "arXiv:2411.00640",
+          "title": "Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations",
+          "venue": "arXiv (stat.AP)",
+          "primary_category": "stat.AP",
+          "published": "2024-11-01",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Evan Miller formalizes classical paired-difference error bars canceling shared item difficulty; serves as our Labeled-Only Paired reference baseline.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2411.00640"
+        },
+        {
+          "arxiv_id": "2402.14992",
+          "canonical_id": "arXiv:2402.14992",
+          "title": "tinyBenchmarks: evaluating LLMs with fewer examples",
+          "venue": "ICML 2024",
+          "primary_category": "cs.CL",
+          "published": "2024-02-22",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "tinyBenchmarks uses multidimensional IRT + anchor clustering on historical benchmarks without PPI debiasing over unlabeled proxies or exact finite-sample contrast CIs.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.14992"
+        },
+        {
+          "arxiv_id": "2506.20553",
+          "canonical_id": "arXiv:2506.20553",
+          "title": "Sim2Val: Leveraging Correlation Across Test Platforms for Variance-Reduced Metric Estimation",
+          "venue": "CoRL 2025",
+          "primary_category": "cs.RO",
+          "published": "2025-06-25",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Sim2Val uses paired simulation-real control variates for single-policy evaluation; distinct from multi-model paired-cancellation collapse and orthogonal subspace selection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2506.20553"
+        },
+        {
+          "arxiv_id": "2604.05446",
+          "canonical_id": "arXiv:2604.05446",
+          "title": "MEC: Machine-Learning-Assisted Generalized Entropy Calibration for Semi-Supervised Mean Estimation",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "stat.ML",
+          "published": "2026-04-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "MEC uses Bregman generalized entropy calibration for univariate semi-supervised mean estimation; no multi-model contrast decomposition or selection inference.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2604.05446"
+        },
+        {
+          "arxiv_id": "2509.20345",
+          "canonical_id": "arXiv:2509.20345",
+          "title": "General Synthetic-Powered Inference",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "stat.ME",
+          "published": "2025-09-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "GESPI wraps conformal and risk-control tests with a real-only fallback; does not address shared-item contrast cancellation or multi-model SVD factor borrowing.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.20345"
+        },
+        {
+          "arxiv_id": "2605.08429",
+          "canonical_id": "arXiv:2605.08429",
+          "title": "Active Multiple-Prediction-Powered Inference",
+          "venue": "arXiv",
+          "primary_category": "stat.ML",
+          "published": "2026-05-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Active MultiPPI studies query budget allocation across proxies for a single mean estimand; orthogonal to M-model shared-item selection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.08429"
+        },
+        {
+          "arxiv_id": "2603.16041",
+          "canonical_id": "arXiv:2603.16041",
+          "title": "Power Analysis for Prediction-Powered Inference",
+          "venue": "arXiv (stat.ME)",
+          "primary_category": "stat.ME",
+          "published": "2026-03-17",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Power Analysis for PPI derives two-sample and paired R^2 power formulas; does not diagnose per-model PPI++ paired-cancellation collapse or high-M selection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.16041"
+        },
+        {
+          "arxiv_id": "2605.06939",
+          "canonical_id": "arXiv:2605.06939",
+          "title": "Bias and Uncertainty in LLM-as-a-Judge Estimation",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Fiedler analyzes sign reversals from shared judge-bias calibration across models; distinct mechanism from asymmetric lambda_m* variance blowup in unbiased PPI++.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.06939"
+        },
+        {
+          "arxiv_id": "2601.18777",
+          "canonical_id": "arXiv:2601.18777",
+          "title": "PRECISE: Reducing the Bias of LLM Evaluations Using Prediction-Powered Ranking Estimation",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "PRECISE applies PPI to IR/RAG ranking metrics (NDCG/MRR); does not analyze cross-model paired-cancellation collapse or orthogonal subspace selection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.18777"
+        },
+        {
+          "arxiv_id": "2609.35815",
+          "canonical_id": "arXiv:2609.35815",
+          "title": "How to Run Statistics over LLM Judges and Trust the Results: Calibrated Inference for Small-Sample AI Evaluation with evalstats",
+          "venue": "arXiv (cs.CL)",
+          "primary_category": "cs.CL",
+          "published": "2026-09-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "evalstats packages small-sample judge-calibrated CIs; no orthogonal mean-contrast decomposition or Gavish-Donoho SVD factor borrowing.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.35815"
+        },
+        {
+          "arxiv_id": "2411.12665",
+          "canonical_id": "arXiv:2411.12665",
+          "title": "Regression for the Mean: Auto-Evaluation and Inference with Few Labels through Post-hoc Regression",
+          "venue": "ICML 2025",
+          "primary_category": "cs.LG",
+          "published": "2024-11-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Regression for the Mean studies low-n OLS instability for single-model auto-evaluation; complements our high-M small-n analysis of RePPI.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2411.12665"
+        },
+        {
+          "arxiv_id": "2502.10563",
+          "canonical_id": "arXiv:2502.10563",
+          "title": "Accelerating Unbiased LLM Evaluation via Synthetic Feedback",
+          "venue": "ICML 2025",
+          "primary_category": "cs.LG",
+          "published": "2025-02-14",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Uses control variates for single pairwise win-rate against a reference model; does not address transitive M-model selection or multi-family hardness subspaces.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2502.10563"
+        },
+        {
+          "arxiv_id": "2508.04409",
+          "canonical_id": "arXiv:2508.04409",
+          "title": "The Relative Instability of Model Comparison with Cross-validation",
+          "venue": "ICML 2026 (spotlight)",
+          "primary_category": "stat.ML",
+          "published": "2025-08-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Relative Instability of Model Comparison with CV shows paired comparison fails when shared variance cancels and relative instability dominates; motivates studying paired comparison variance under PPI.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2508.04409"
+        }
+      ],
+      "summary": "Dual-path independent novelty audit (Auditor A: PPI/PPI++/Cross-PPI/RePPI/MultiPPI/CollabEval/PP-Rank/AutoEval; Auditor B: semi-supervised control variates, Nelson & Staum CRN+CV, IRT/tinyBenchmarks, simultaneous ranking inference, ICML 2026 OpenReview, and Q5 Folktables/ImageNet-V2/CIFAR-100 triplets; plus 57k P-Accept ICML/ICLR prefetch). Zero RED collisions. YELLOW due to 8 medium-overlap adjacent neighbors (CollabEval 2607.05046, RePPI 2501.09731, PPI++ 2311.01453, AutoEval 2403.07008, No Free Lunch 2505.20178, MultiPPI 2603.27414, PAS 2502.14166, PP-Rank 2611.13186, plus classical CRN+CV Nelson & Staum 2006) requiring explicit attribution, exact boundary differentiation, and mandatory head-to-head baselines (including Hodge-PairPPI++, GCV-Ridge RePPI, Centered GCV-Ridge RePPI, Unlabeled-Cov Matrix RePPI, CollabEval-adapted SVD, and PAS). All Dec-2026 arXiv:2612.* works excluded per contemporaneous exemption."
+    }
+  ]
+}
