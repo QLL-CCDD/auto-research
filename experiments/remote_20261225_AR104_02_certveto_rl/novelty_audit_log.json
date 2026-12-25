@@ -1,0 +1,176 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR104-02",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "Searcher_1_Deembodied_Filtering_Shielding_Flash",
+          "independent_context": true,
+          "queries": [
+            "Q3_headline_paraphrase: \"VETO\" \"Reward-Supervised World Models as Action Verifiers\"",
+            "Q1_de_embodied: \"Feasibility-Aware Safety-Filtered RL\" \"2610.12432\" OR \"FAITH\" critic OR replay OR counterfactual",
+            "Q1_de_embodied: \"shielded\" OR \"safety filter\" \"overridden\" OR \"rejected action\" \"critic\" OR \"Q-function\" counterfactual OR penalty OR hinge \"reinforcement learning\"",
+            "Q1_de_embodied: \"MRS.Q\" OR \"epistemic\" \"terminal value\" \"world model\" rollout \"model-based reinforcement learning\"",
+            "Q3_headline_paraphrase: \"VETO\" \"Peri\" \"world model\" \"action verifier\" \"Q\" OR \"critic\" OR \"ensemble\" OR \"SAC\" OR \"replay buffer\"",
+            "Q1_de_embodied: \"SAILR\" OR \"Counterfactual Shielded\" OR \"rejected action\" \"hinge\" \"Q-function\" OR \"critic\" \"reinforcement learning\"",
+            "Q1_de_embodied: \"action elimination\" \"UCB\" \"LCB\" OR \"survivor\" \"model-based\" OR \"deep reinforcement learning\" continuous control",
+            "Q3_headline_paraphrase: (\"Reward-Supervised World Models as Action Verifiers\" OR \"Verifying Exploratory Trajectories Online\") \"Peri\" OR \"verifier\" \"critic\" OR \"ensemble\" OR \"horizon\" OR \"rejected\"",
+            "Q1_de_embodied: (\"survivorship bias\" OR \"censoring\" OR \"censorship\" OR \"selection bias\") (\"safety filter\" OR \"shield\" OR \"veto\" OR \"action filter\") (\"replay buffer\" OR \"Q-value\" OR \"critic\") \"reinforcement learning\"",
+            "Q3_headline_paraphrase: \"VETO\" \"Peri\" \"jessezhang\" OR \"openreview\" \"scoring\" OR \"candidate\" \"reward\" \"terminal\" OR \"critic\" OR \"ensemble\" OR \"RLPD\" OR \"SAC\" OR \"flow\""
+          ]
+        },
+        {
+          "name": "Searcher_2_WM_OpenReview_Triplet_Flash",
+          "independent_context": true,
+          "queries": [
+            "Q2_model_module: \"2604.01985\" OR \"World Action Verifier\" reinforcement learning",
+            "Q2_model_module: \"2601.21306\" OR \"MRS.Q\" OR \"onXkWy1rsX\" OR (\"CAPI\" \"reinforcement learning\" \"ICLR 2027\")",
+            "Q2_model_module: (\"action veto\" OR \"action verifier\" OR \"rejected action\") (\"world model\" OR \"model-based RL\") (\"survivorship\" OR \"counterfactual\" OR \"OOD\" OR \"terminal\")",
+            "Q4_openreview: site:openreview.net \"NHu6haXTM9\" OR \"ZP1p8k106p\" OR \"zeIa4sZCD1\"",
+            "Q4_openreview: site:openreview.net (\"ICLR 2026\" OR \"ICLR 2027\" OR \"ICML 2026\" OR \"NeurIPS 2026\") (\"action verifier\" OR \"action veto\" OR \"rejected action\") (\"reinforcement learning\" OR \"world model\")",
+            "Q4_openreview: site:openreview.net (\"ICLR 2026\" OR \"ICLR 2027\" OR \"ICML 2026\" OR \"NeurIPS 2026\") (\"safety filter\" OR \"best-of-N\" OR \"self-censorship\") (\"reinforcement learning\" OR \"world model\")",
+            "Q5_corpus_triplet: (\"DMControl\" OR \"DeepMind Control\") (\"MetaWorld\" OR \"OGBench\") (\"action verifier\" OR \"action veto\" OR \"action filtering\" OR \"world model\") reinforcement learning",
+            "Q2_model_module: \"Long-Horizon Model-Based Offline Reinforcement Learning Without Explicit Conservatism\" OR \"Debiased Model-based Representations for Sample-efficient Continuous Control\" OR \"TapSampling\"",
+            "Q4_openreview: site:openreview.net \"VETO\" (\"Action Verifier\" OR \"Action Verifiers\" OR \"Verifying Exploratory Trajectories\" OR \"Reward-Supervised World Models\")",
+            "Q4_openreview: site:openreview.net \"onXkWy1rsX\" OR (\"CAPI\" \"reinforcement learning\" \"world model\") OR (\"Repair-and-Reject\" \"world model\")"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "OpenReview:2VMRk0ojD2",
+          "canonical_id": "OpenReview:2VMRk0ojD2",
+          "title": "VETO: Reward-Supervised World Models as Action Verifiers for Sample-Efficient RL",
+          "venue": "ICLR 2027 (OpenReview, Peri et al.)",
+          "primary_category": "",
+          "published": "2026-10",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "VETO introduces decoupled reward-supervised world-model action verification while keeping critic TD updates on real transitions, explicitly bypassing TD Q-functions during action ranking. CertVeto-RL identifies and solves VETO's bidirectional survivorship-censoring pathologies (myopic detour rejection, asymmetric false-negative self-censorship, and rejected-action critic OOD blindness causing zero-veto deployment collapse) via a unified replay-calibrated tri-partition (Wild OOD / Certified-Dominated / Survivor) combining reliability-gated terminal Q_min bridging, OOD-capped survivor-set exploration, and a zero-contamination one-sided stop-gradient counterfactual dominance hinge on free rejected proposals.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "2601.21306",
+          "canonical_id": "arXiv:2601.21306",
+          "title": "The Surprising Difficulty of Search in Model-Based Reinforcement Learning",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-29",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "The Surprising Difficulty of Search in Model-Based RL (MRS.Q) introduces ensemble min Q to suppress search overestimation in coupled MBRL planning. CertVeto-RL explicitly credits MRS.Q, includes VETO+Q_min as a mandatory Veto-1 baseline, gates terminal Q_min by dynamics epistemic reliability outside Bellman targets, and proves that pure Q_min still fails to solve forward self-censorship and backward replay survivorship bias / zero-veto deployment collapse.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2601.21306"
+        },
+        {
+          "arxiv_id": "2610.04913",
+          "canonical_id": "arXiv:2610.04913",
+          "title": "$R^2$-WAM: Repair-and-Reject Post-Training for World Action Models",
+          "venue": "arXiv (2026-10)",
+          "primary_category": "cs.RO",
+          "published": "2026-10-04",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "R2-WAM performs offline post-training of video world-action models using repair-and-reject comparisons against demonstrations; it does not address online off-policy critic survivorship bias, one-sided stop-gradient counterfactual Q-hinges, or anti-censorship survivor-set selection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.04913"
+        },
+        {
+          "arxiv_id": "2610.12432",
+          "canonical_id": "arXiv:2610.12432",
+          "title": "FAITH: Feasibility-Aware Safety-Filtered RL for High-Dimensional Systems",
+          "venue": "arXiv (cs.RO, 2026-10)",
+          "primary_category": "cs.RO",
+          "published": "2026-10-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "FAITH addresses safe RL constraint satisfaction using a peak-harm safety critic and amortized minimal-intervention safety filter rather than reward-oriented world-model action verification, anti-censorship exploration, or rejected-action counterfactual critic dominance constraints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.12432"
+        },
+        {
+          "arxiv_id": "OpenReview:onXkWy1rsX",
+          "canonical_id": "OpenReview:onXkWy1rsX",
+          "title": "Capacity-Aware Policy Improvement for Model-Based Reinforcement Learning",
+          "venue": "ICLR 2027 (Accept, avg 3.67)",
+          "primary_category": "",
+          "published": "2026-10",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "CAPI solves planner-actor mismatch in TD-MPC2 via entropy-regularized batch reweighting with per-sample capacity upper bounds; orthogonal to decoupled action-verifier survivorship censoring, OOD-capped survivor sets, and rejected-action counterfactual Q-hinges.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "2604.01985",
+          "canonical_id": "arXiv:2604.01985",
+          "title": "World Action Verifier: Self-Improving World Models via Forward-Inverse Asymmetry",
+          "venue": "ICLR 2026 Workshop on World Models",
+          "primary_category": "cs.LG",
+          "published": "2026-04-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "WAV uses forward-inverse asymmetry cycle consistency to detect and self-improve world-model prediction error on suboptimal actions; does not perform online action vetoing, anti-censorship selection, or counterfactual critic dominance regularization.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2604.01985"
+        },
+        {
+          "arxiv_id": "2512.04341",
+          "canonical_id": "arXiv:2512.04341",
+          "title": "Long-Horizon Model-Based Offline Reinforcement Learning Without Explicit Conservatism",
+          "venue": "ICML 2026 (poster; OpenReview NHu6haXTM9)",
+          "primary_category": "cs.LG",
+          "published": "2025-12-04",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "NEUBAY performs offline Bayesian world-model long-horizon rollouts without online action verification or counterfactual rejected-action critic constraints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2512.04341"
+        },
+        {
+          "arxiv_id": "2605.11711",
+          "canonical_id": "arXiv:2605.11711",
+          "title": "Debiased Model-based Representations for Sample-efficient Continuous Control",
+          "venue": "ICML 2026 (poster; OpenReview ZP1p8k106p)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DR.Q debiases model-based representations via mutual information and decaying PER; unrelated to action-verifier censoring or rejected-action dominance constraints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.11711"
+        },
+        {
+          "arxiv_id": "2605.25547",
+          "canonical_id": "arXiv:2605.25547",
+          "title": "TapSampling: Inference-Time Sampling with a Task-Progress-Understanding Verifier for Robotic Manipulation",
+          "venue": "ICML 2026 (poster; OpenReview zeIa4sZCD1)",
+          "primary_category": "cs.RO",
+          "published": "2026-05-25",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TapSampling performs inference-time resampling of VLA/diffusion action chunks via a task-progress verifier without off-policy TD critic training or survivorship-bias elimination.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.25547"
+        },
+        {
+          "arxiv_id": "2607.27599",
+          "canonical_id": "arXiv:2607.27599",
+          "title": "World Action Planner: Generalizable Robot Decision-Making with Action-Conditioned World Models",
+          "venue": "arXiv (cs.AI, 2026-07)",
+          "primary_category": "cs.AI",
+          "published": "2026-07-30",
+          "overlap_level": "low",
+          "cited": false,
+          "delta_boundary": "World Action Planner focuses on coarse-to-fine action-conditioned world-model planning without actor-critic training or counterfactual dominance hinges.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.27599"
+        }
+      ],
+      "summary": "Dual-path independent red-team novelty audit (S1 de-embodied filtering/shielding/action-elimination + S2 WM/OpenReview/Q5 triplets) plus 57k P-Accept ICML/ICLR scan (ICML main-track top-10 peer_mean_sim=0.154, 0/10 position anchors). No full-stack RED collision found. Corrected VETO OpenReview ID to 2VMRk0ojD2 (ICLR 2027) and explicitly isolated gains beyond MRS.Q (arXiv:2601.21306) via a dedicated VETO+Q_min baseline and unified bidirectional censoring certification (OOD-capped survivor set + zero-contamination one-sided sg(Q(s,a*)) counterfactual dominance hinge + zero-veto deployment recovery). Concurrent 2026-12 preprints (e.g., 2612.06903 PAIRS) excluded per policy."
+    }
+  ]
+}
