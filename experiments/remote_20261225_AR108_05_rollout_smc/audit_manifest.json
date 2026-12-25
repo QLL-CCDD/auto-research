@@ -1,0 +1,41 @@
+{
+  "idea_id": "AR108-05",
+  "stage": "probe",
+  "verdict_proposal": "STOP",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "headlines": [
+    {
+      "name": "diamond_breakout_det_H50_ball_recall",
+      "benchmark": "Atari 100k Breakout (Official Frozen DIAMOND Breakout.pt, H=50)",
+      "unit": "fraction",
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "baseline_sr": 0.8378,
+      "method_sr": 0.8108,
+      "json_path": "experiments/remote_20261225_AR108_05_rollout_smc/results/stage0a_part1_diamond_breakout_s101.json",
+      "json_keys": {
+        "baseline": "deterministic_breakout.B0_BaseWM.by_horizon.50.ball_recall",
+        "method": "deterministic_breakout.RolloutSMC_K8.by_horizon.50.ball_recall"
+      }
+    },
+    {
+      "name": "billiards_exact_K16_H50_oracle_idm_acc",
+      "benchmark": "Stochastic Multi-Body Billiards (Exact RN Microscope, K=16, H=50)",
+      "unit": "fraction",
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "baseline_sr": 0.4611,
+      "method_sr": 0.589,
+      "json_path": "experiments/remote_20261225_AR108_05_rollout_smc/results/stage0a_part0_billiards_s101.json",
+      "json_keys": {
+        "baseline": "experiment_p0_2a_exact_rn_theorem1.K=16.B0_BaseWM.oracle_idm_acc_H50",
+        "method": "experiment_p0_2a_exact_rn_theorem1.K=16.RolloutSMC.oracle_idm_acc_H50"
+      }
+    }
+  ]
+}
