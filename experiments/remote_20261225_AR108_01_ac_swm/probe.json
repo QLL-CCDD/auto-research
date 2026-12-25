@@ -1,0 +1,47 @@
+{
+  "idea_id": "AR108-01",
+  "codename": "ac_swm",
+  "stage": "stage0b",
+  "verdict": "STOP",
+  "falsified": true,
+  "gpu_name": "NVIDIA GeForce RTX 5090",
+  "strict_fp32": true,
+  "allow_tf32": false,
+  "batch_size": 256,
+  "probe_seeds": [101, 202],
+  "holdout_seeds": [303, 404, 505, 606, 707],
+  "davis_source": "real_DAVIS_2017_trainval_480p (36 train / 18 eval strictly disjoint sequences)",
+  "zero_pointmaze_verified": true,
+  "parity_verified": true,
+  "t0_leakage_verified": true,
+  "result_files": [
+    "experiments/remote_20261225_AR108_01_ac_swm/results/clean_v5_reacher.json",
+    "experiments/remote_20261225_AR108_01_ac_swm/results/clean_v5_ogbench.json",
+    "experiments/remote_20261225_AR108_01_ac_swm/results/stage0a_dmc_reacher.json",
+    "experiments/remote_20261225_AR108_01_ac_swm/results/stage0b_dmc_reacher.json",
+    "experiments/remote_20261225_AR108_01_ac_swm/results/stage0_ogbench_cube_single.json"
+  ],
+  "falsification_triggers": [
+    "Stage-0b Suite 1 (dmc_reacher_hard, 9 arms x 4 regimes x 2 seeds): Ours_AC_SWM_CMIRatio (24.3% dist mean SR, hijack=325.8x) and Ours_AC_SWM_InnovCov (12.5% dist mean SR, hijack=115.0x) BOTH fail the >= +8.0 pp net-gain gate vs strongest baseline CTWM (30.6%) / AD_JEPA_Hstep (29.9%), losing by -6.3 pp and -18.1 pp despite winning Clean (66.7% and 58.3% vs 47.9% best baseline).",
+    "Stage-0b Suite 2 (ogbench_cube_single, horizons=1,6,12, 5 arms x 4 regimes x 2 seeds): Both Ours_AC_SWM_InnovCov (10.4% Clean / 1.4% dist mean SR) and Ours_AC_SWM_CMIRatio (6.2% Clean / 0.7% dist mean SR) fail to beat CTWM (4.9% dist mean) and 3-line Veto1_Hstep_IDM_Slow (14.6% Clean / 2.8% dist mean).",
+    "External-Review Action-Echoing & O(1/sqrt(eps)) Ego-Arm Monopoly Gate TRIGGERED on ogbench_cube_single (71.2% dormant frames): Ours_AC_SWM_CMIRatio gives R2_arm=+0.899 (s=101: +0.921) while collapsing R2_dorm_cube=+0.279 (<<0.70), Var(z_arm)/Var(z_cube)=4.48x, SigErr/eps=0.01. P0 rescue Ours_AC_SWM_InnovCov halves Var(z_arm)/Var(z_cube) to 2.44x and fixes SigErr/eps (3.19) and reduces static_bg hijack 42x (0.66x vs CTWM 28.08x), yet STILL collapses R2_dorm_cube=+0.198 (Clean) / -0.021 (dist) and degrades predR2 (+0.274 static_bg, -2.450 jitter). Meanwhile 3-line Veto1_Hstep_IDM_Slow preserves R2_dorm_cube=+0.790 (Clean) with Var(z_arm)/Var(z_cube)=1.48x."
+  ],
+  "suite1_dmc_reacher_hard_summary": {
+    "CTWM": {"clean_sr_pct": 29.2, "dist_mean_sr_pct": 30.6, "hijack_mean": 65.5},
+    "AD_JEPA_Hstep": {"clean_sr_pct": 37.5, "dist_mean_sr_pct": 29.9, "hijack_mean": 64.5},
+    "Veto1_Hstep_IDM_Slow": {"clean_sr_pct": 45.8, "dist_mean_sr_pct": 24.3, "hijack_mean": 12.9},
+    "Veto1_TrajCentered_CTWM": {"clean_sr_pct": 8.3, "dist_mean_sr_pct": 22.9, "hijack_mean": 2.9},
+    "Veto1_CSP_CosAnneal": {"clean_sr_pct": 22.9, "dist_mean_sr_pct": 16.7, "hijack_mean": 3.9},
+    "Veto1_Hstep_ActInfoNCE_Slow": {"clean_sr_pct": 47.9, "dist_mean_sr_pct": 16.7, "hijack_mean": 41.7},
+    "Abl_SingleStep_InnovCov": {"clean_sr_pct": 8.3, "dist_mean_sr_pct": 6.9, "hijack_mean": 44.9},
+    "Ours_AC_SWM_InnovCov": {"clean_sr_pct": 58.3, "dist_mean_sr_pct": 12.5, "hijack_mean": 115.0},
+    "Ours_AC_SWM_CMIRatio": {"clean_sr_pct": 66.7, "dist_mean_sr_pct": 24.3, "hijack_mean": 325.8}
+  },
+  "suite2_ogbench_cube_single_summary": {
+    "CTWM": {"clean_sr_pct": 2.1, "dist_mean_sr_pct": 4.9, "clean_r2_arm": -0.524, "clean_r2_dorm_cube": 0.628, "clean_var_ratio": 1.22, "hijack_mean": 11.79},
+    "Veto1_Hstep_IDM_Slow": {"clean_sr_pct": 14.6, "dist_mean_sr_pct": 2.8, "clean_r2_arm": 0.697, "clean_r2_dorm_cube": 0.790, "clean_var_ratio": 1.48, "hijack_mean": 3.45},
+    "Veto1_Hstep_ActInfoNCE_Slow": {"clean_sr_pct": 2.1, "dist_mean_sr_pct": 2.1, "clean_r2_arm": 0.851, "clean_r2_dorm_cube": 0.301, "clean_var_ratio": 15.19, "hijack_mean": 25.22},
+    "Ours_AC_SWM_InnovCov": {"clean_sr_pct": 10.4, "dist_mean_sr_pct": 1.4, "clean_r2_arm": 0.794, "clean_r2_dorm_cube": 0.198, "clean_var_ratio": 2.44, "hijack_mean": 2.23},
+    "Ours_AC_SWM_CMIRatio": {"clean_sr_pct": 6.2, "dist_mean_sr_pct": 0.7, "clean_r2_arm": 0.899, "clean_r2_dorm_cube": 0.279, "clean_var_ratio": 4.48, "hijack_mean": 2.06}
+  }
+}
