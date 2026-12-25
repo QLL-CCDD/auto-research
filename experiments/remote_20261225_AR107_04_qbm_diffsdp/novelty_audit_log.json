@@ -1,0 +1,203 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR107-04",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "searcher_A_flash_dopt_bmsdp_operators",
+          "model": "flash",
+          "queries": [
+            "[Q2_model_module] \"2609.33828\" OR \"dOPT: Differentiating Conic Optimization via Geometric Reduction\" SDP",
+            "[Q2_model_module] \"dOPT\" \"Fengyu Yang\" OR \"Shahar Kovalsky\" \"conic optimization\" SDP reduction",
+            "[Q2_model_module] \"Scalable Deep Unfolding of Conic Optimizers\" 2026",
+            "[Q2_model_module] \"2610.34590\" OR \"Sparse Sum-of-Squares Layers\"",
+            "[Q2_model_module] \"2405.19309\" OR \"SDPRLayers\" \"semidefinite\" differentiable layer",
+            "[Q2_model_module] \"dOPT\" \"2609.33828\" (\"SDP\" OR \"semidefinite\" OR \"tangent\" OR \"eigenvalue\" OR \"Cholesky\" OR \"low-rank\" OR \"Burer-Monteiro\" OR \"matrix-free\")",
+            "[Q2_model_module] \"dOPT: Differentiating Conic Optimization via Geometric Reduction\" (\"OpenReview\" OR \"github\" OR \"Section\" OR \"Theorem\" OR \"Proposition\" OR \"curvature\")",
+            "[Q1_de_embodied] (\"quotient manifold\" OR \"face reduction\" OR \"active face\") (\"Burer-Monteiro\" OR \"semidefinite programming\") (\"implicit differentiation\" OR \"sensitivity\")",
+            "[Q1_de_embodied] (\"Alizadeh-Haeberly-Overton\" OR \"Daleckii-Krein\" OR \"Weingarten map\" OR \"Bonnans\" \"Shapiro\") \"semidefinite\" (\"implicit differentiation\" OR \"differentiable optimization\" OR \"sensitivity\")",
+            "[Q2_model_module] (\"1904.09043\" OR \"DiffCP\") (\"2405.12762\" OR \"CuClarabel\") (\"cuLoRADS\" OR \"SpecBM\" OR \"GSGOyxRrBo\")"
+          ]
+        },
+        {
+          "name": "searcher_B_flash_openreview_sdp_benchmarks",
+          "model": "flash",
+          "queries": [
+            "[Q3_headline_paraphrase] \"backpropagation through Burer-Monteiro\" OR \"differentiable Burer-Monteiro\" OR \"implicit differentiation\" \"Burer-Monteiro\"",
+            "[Q3_headline_paraphrase] \"implicit gradient\" \"low-rank semidefinite\" OR \"factorized SDP\" OR \"Weingarten\" \"semidefinite\" \"differentiation\" OR \"quotient manifold\" \"SDP\"",
+            "[Q3_headline_paraphrase] \"differentiable semidefinite\" OR \"differentiating through semidefinite\" \"implicit\" \"adjoint\" OR \"KKT\"",
+            "[Q4_openreview] site:openreview.net \"dOPT\" OR \"Differentiating Conic Optimization\" OR \"0JDzkrKzaA\" OR \"GSGOyxRrBo\" OR \"9SLQACsSbw\" OR \"LHCQSx0cQV\"",
+            "[Q4_openreview] site:openreview.net \"Scalable Deep Unfolding of Conic Optimizers\" OR \"differentiable\" \"semidefinite programming\" ICLR OR ICML OR NeurIPS 2024 2025 2026 2027",
+            "[Q4_openreview] site:openreview.net GSGOyxRrBo OR 9SLQACsSbw OR LHCQSx0cQV OR \"dOPT: Differentiating Conic Optimization\"",
+            "[Q3_headline_paraphrase] \"SDPRLayers\" OR \"dOPT: Differentiating Conic Optimization via Geometric Reduction\" OR \"Scalable Deep Unfolding of Conic Optimizers\"",
+            "[Q5_corpus_triplet] \"Cora\" \"CiteSeer\" \"MinCutPool\" \"DMoN\" OR \"differentiable graph pooling\" OR \"balanced graph partitioning\" NMI modularity",
+            "[Q5_corpus_triplet] \"Adult\" \"Bank\" \"Kleindessner\" \"fair spectral clustering\" OR \"fair clustering\" \"differentiable\" OR \"SDP\"",
+            "[Q5_corpus_triplet] \"fairness\" \"differentiable optimization\" \"layer\" \"Adult\" OR \"Bank\" OR \"9SLQACsSbw\" OR \"spectral clustering\""
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2609.33828",
+          "canonical_id": "arXiv:2609.33828",
+          "title": "dOPT: Differentiating Conic Optimization via Geometric Reduction",
+          "venue": "arXiv (2026-09-27)",
+          "primary_category": "cs.LG",
+          "published": "2026-09-27",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Primary high-overlap competitor (Section 5.4 / Theorem 5.1 SDP): derives critical-cone constraints U_0^{*T} dZ U_0* = 0 and PSD-cone curvature H* = -(Z^{*+} otimes S* + S* otimes Z^{*+}), but operates strictly in ambient S^n space requiring full O(n^3) eigendecomposition, O(n^2) variables plus (n-r*)(n-r*+1)/2 explicit nullspace constraints, dense KKT solve (n<=150 CPU), and MOSEK forward solves. QBM-DiffSDP proves algebraic equivalence while eliminating all O(n^2) nullspace constraints and O(r*) gauge nullspaces via O(nr^2) thin-SVD active-face coordinates (M_dot, Delta_perp), matrix-free O(nr*+m) 3-block solve, FP64 polish, and Lanczos global optimality certification up to n=4000.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.33828"
+        },
+        {
+          "arxiv_id": "2606.13825",
+          "canonical_id": "arXiv:2606.13825",
+          "title": "Scalable Deep Unfolding of Conic Optimizers",
+          "venue": "CoRL 2026",
+          "primary_category": "math.OC",
+          "published": "2026-06-11",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Deep unfolding of COSMO ADMM hyperparameters using CG matrix-free implicit diff on linear steps and full O(n^3) Daleckii-Krein derivatives of PSD projections; does not differentiate the SDP solution map in O(nr*) low-rank BM quotient coordinates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2606.13825"
+        },
+        {
+          "arxiv_id": "1904.09043",
+          "canonical_id": "arXiv:1904.09043",
+          "title": "Differentiating Through a Cone Program",
+          "venue": "NeurIPS 2019 (DiffCP / cvxpylayers)",
+          "primary_category": "math.OC",
+          "published": "2019-04-19",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Differentiates full n x n HSDE conic residuals via LSQR requiring O(n^3) PSD projection eigendecompositions and O(n^2) storage; explodes beyond n~300-500.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1904.09043"
+        },
+        {
+          "arxiv_id": "1905.12149",
+          "canonical_id": "arXiv:1905.12149",
+          "title": "SATNet: Bridging deep learning and logical reasoning using a differentiable satisfiability solver",
+          "venue": "ICML 2019",
+          "primary_category": "cs.LG",
+          "published": "2019-05-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Rank-k BCD analytical backward for unit-diagonal MaxSAT SDPs (diag(X)=1) only; cannot handle general linear constraints A(X)=b, dual multipliers y, active-rank SVD compression, or Lanczos dual certification.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1905.12149"
+        },
+        {
+          "arxiv_id": "2405.19309",
+          "canonical_id": "arXiv:2405.19309",
+          "title": "SDPRLayers: Certifiable Backpropagation Through Polynomial Optimization Problems in Robotics",
+          "venue": "arXiv (2024/2025)",
+          "primary_category": "cs.RO",
+          "published": "2024-05-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Differentiates tight rank-1 non-convex QCQP KKT systems for small robotics POPs and falls back to ambient DiffCP/cvxpylayers at rank>1; no rank-r* quotient-manifold active-face O(nr*) matrix-free adjoint.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2405.19309"
+        },
+        {
+          "arxiv_id": "2607.17933",
+          "canonical_id": "arXiv:2607.17933",
+          "title": "A Curvature-Aware Rank-Adaptive Distributed Augmented-Lagrangian Solver for Large-Scale SDPs",
+          "venue": "arXiv (2026-07-20, CARDAL)",
+          "primary_category": "math.OC",
+          "published": "2026-07-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Forward-only multi-GPU rank-adaptive BM ALM solver with negative-curvature rank lift and dual-slack certificate; zero implicit differentiation or backward adjoint.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2607.17933"
+        },
+        {
+          "arxiv_id": "2610.34590",
+          "canonical_id": "arXiv:2610.34590",
+          "title": "Sparse Sum-of-Squares Layers for Certified Learning",
+          "venue": "NeurIPS 2026",
+          "primary_category": "cs.LG",
+          "published": "2026-10-25",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Exploits chordal sparsity in SOS SDPs and uses Envelope Theorem to differentiate scalar optimal values only; no argmin solution-map X*(theta) sensitivity or BM quotient coordinates.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.34590"
+        },
+        {
+          "arxiv_id": "2405.12762",
+          "canonical_id": "arXiv:2405.12762",
+          "title": "Clarabel: An interior-point solver for conic programs with quadratic objectives",
+          "venue": "arXiv (2024)",
+          "primary_category": "math.OC",
+          "published": "2024-05-21",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Full-matrix GPU interior-point conic solver (O(n^2) storage, O(n^3) factorizations); no low-rank BM quotient-manifold implicit differentiation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2405.12762"
+        },
+        {
+          "arxiv_id": "2602.14154",
+          "canonical_id": "arXiv:2602.14154",
+          "title": "A Penalty Approach for Differentiation Through Black-Box Quadratic Programming Solvers",
+          "venue": "ICML 2026 (OpenReview:2jpMiRwsrL)",
+          "primary_category": "cs.LG",
+          "published": "2026-02-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Approximate penalty differentiation for black-box QPs; neither SDP nor low-rank quotient-manifold differentiation.",
+          "g36_verified": true,
+          "url": "https://openreview.net/pdf?id=2jpMiRwsrL"
+        },
+        {
+          "arxiv_id": "OpenReview:0JDzkrKzaA",
+          "canonical_id": "P-Accept:ICML2026:mixturesclosesttoagivenmeasureas",
+          "title": "Mixtures Closest To A Given Measure: A Semidefinite Programming Approach",
+          "venue": "ICML 2026 (spotlight)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Application of SDP to mixture approximation; not a differentiable SDP optimization layer or quotient-manifold backward solver.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=0JDzkrKzaA"
+        },
+        {
+          "arxiv_id": "OpenReview:GSGOyxRrBo",
+          "canonical_id": "P-Accept:ICML2026:matrixfreegpusemidefiniteprogram",
+          "title": "Matrix-Free GPU Semidefinite Programming for Quantum Ordered Search at the k=6 Frontier",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Forward-only domain-specific matrix-free GPU SDP solver for quantum search; no implicit differentiation.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=GSGOyxRrBo"
+        },
+        {
+          "arxiv_id": "OpenReview:9SLQACsSbw",
+          "canonical_id": "OpenReview:9SLQACsSbw",
+          "title": "Differentiable Optimization Layers for Guaranteed Fairness in Deep Learning",
+          "venue": "ICML 2026 (poster)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Small convex QP/LP fairness projection layers via cvxpylayers on classification outputs; not large-n low-rank graph/spectral SDP layers.",
+          "g36_verified": false
+        }
+      ],
+      "summary": "Dual-searcher zero-shared-context novelty audit (20 executed web queries covering Q1-Q5 + 23 P-Accept/arXiv prefetched hits + primary-source pdftotext inspection of dOPT 2609.33828, 2606.13825, 2610.34590, 2405.19309, 2607.17933; Auditor A = YELLOW, Auditor B = YELLOW, union = YELLOW with 0 RED collision). Primary high-overlap competitor dOPT (2609.33828, Sep 2026) derives ambient S^n critical-cone constraints U_0^{*T} dZ U_0* = 0 and PSD curvature H* requiring full O(n^3) eigendecomposition, O((n-r*)^2) explicit nullspace constraints, dense KKT solves (n<=150 CPU), and MOSEK forward solves. QBM-DiffSDP proves algebraic equivalence while eliminating all O(n^2) nullspace constraints and O(r*) gauge nullspaces via O(nr^2) thin-SVD active-face orthonormal coordinates (M_dot, Delta_perp) and matrix-free O(nr*+m) 3-block KKT adjoints + FP64 polish + Lanczos certification scaling to n=4000. Per Auditor B, task-level Veto-1 steelmen explicitly include DMoN/MinCutPool+AL and Differentiable Kleindessner Nullspace eigh."
+    }
+  ]
+}
