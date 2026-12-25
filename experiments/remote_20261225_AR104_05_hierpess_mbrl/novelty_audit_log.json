@@ -1,0 +1,303 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-25",
+      "idea_id": "AR104-05",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "Searcher_1_Deembodied_VarianceDecomp_OMRL_Flash",
+          "independent_context": true,
+          "queries": [
+            "Q1_de_embodied: \"1710.07283\" Depeweg \"epistemic\" \"aleatoric\" reinforcement learning \"variance decomposition\" offline model-based",
+            "Q1_de_embodied: \"MAPLE\" \"Offline Model-based Adaptable Policy Learning\" NeurIPS 2021 arxiv \"Lu\" \"Revisiting Design Choices in Offline Model-Based\"",
+            "Q1_de_embodied: \"CORRO\" \"FOCAL\" \"CSRO\" \"UNICORN\" \"CMBO\" \"OMBO\" offline meta reinforcement learning model-based arxiv",
+            "Q1_de_embodied: \"Policy-Driven World Model Adaptation for Robust Offline Model-based Reinforcement Learning\" OR \"Unifying Value Alignment and Assignment in Cross-Domain Offline\"",
+            "Q3_headline_paraphrase: \"within-cluster\" OR \"within-regime\" OR \"hierarchical ensemble\" OR \"nested bootstrap\" \"offline\" \"model-based reinforcement learning\" uncertainty pessimism",
+            "Q1_de_embodied: \"Offline Model-based Adaptable Policy Learning\" arxiv \"Model-Bellman Inconsistency\" arxiv \"Contrastive\" \"CORRO\" arxiv \"UNICORN\" \"Offline Meta\" arxiv",
+            "Q1_de_embodied: \"Hidden Parameter\" \"offline\" \"model-based\" reinforcement learning OR \"confounded\" dynamics \"offline\" \"model-based reinforcement learning\" uncertainty",
+            "Q3_headline_paraphrase: \"offline\" \"model-based\" reinforcement learning \"mixture\" OR \"clustering\" \"world model\" OR \"dynamics model\" uncertainty penalty MOPO MOBILE",
+            "Q1_de_embodied: \"Less Is More: Clustered Cross-Covariance Control for Offline RL\" OR (\"non-rectangular\" \"CVaR\" OR \"Bayesian\" \"filtering\" \"offline\" \"model-based\" RL)",
+            "Q3_headline_paraphrase: (\"MOE-MBRL\" OR \"CMBO\" OR \"OMBO\" OR \"Mixture-of-Experts\" OR \"latent\" \"world model\" OR \"Bayes-adaptive\") \"offline\" \"model-based reinforcement learning\" \"epistemic uncertainty\" \"arxiv.org/abs\""
+          ]
+        },
+        {
+          "name": "Searcher_2_OpenReview_HeteroOfflineMBRL_Triplets_Flash",
+          "independent_context": true,
+          "queries": [
+            "Q4_openreview: site:openreview.net \"Unifying Value Alignment and Assignment in Cross-Domain Offline Reinforcement Learning\" OR \"gU3fCranJf\"",
+            "Q4_openreview: site:openreview.net \"Cross-Domain Policy Optimization via Bellman Consistency and Hybrid Critics\" OR \"kTXRFtWHnM\"",
+            "Q4_openreview: site:openreview.net \"Less Is More: Clustered Cross-Covariance Control for Offline RL\" OR \"drOy5wi6Qq\"",
+            "Q4_openreview: \"2602.21072\" OR \"Localized Dynamics-Aware Domain Adaptation for Off-Dynamics Offline RL\"",
+            "Q4_openreview: site:openreview.net \"eB5i7caric\" OR \"Policy-Driven World Model Adaptation for Robust Offline Model-based Reinforcement Learning\"",
+            "Q2_model_module: site:openreview.net (\"offline\" \"model-based\") (\"epistemic\" \"aleatoric\" OR \"uncertainty decomposition\" OR \"variance decomposition\") (\"heterogeneous\" OR \"multi-regime\" OR \"latent\" OR \"context\")",
+            "Q2_model_module: (\"offline model-based\" OR \"offline MBRL\") (\"expectation-maximization\" OR \"mixture of experts\" OR \"EM clustering\" OR \"clustered\") (\"pessimism\" OR \"uncertainty\" OR \"Bellman\")",
+            "Q2_model_module: (\"MAPLE\" OR \"MB-CORRO\" OR \"Context-MOPO\" OR \"Context-MOBILE\" OR \"CMBO\" OR \"DMBO\" OR \"OMBO\") \"offline\" \"model-based\" reinforcement learning",
+            "Q2_model_module: (\"BOPAH\" OR \"MoRE\" OR \"Hierarchical Ensemble\" OR \"Context-aware\") \"offline\" \"model-based\" (\"heterogeneous\" OR \"multi-task\" OR \"hidden parameter\" OR \"context\" OR \"uncertainty\")",
+            "Q5_corpus_triplet: (\"heterogeneous\" OR \"multi-dynamics\" OR \"varying mass\" OR \"off-dynamics\") (\"offline\" \"model-based\") \"MuJoCo\" \"MetaWorld\""
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "ICML2023:MOBILE",
+          "canonical_id": "ICML2023:MOBILE",
+          "title": "Model-Bellman Inconsistency for Model-based Offline Reinforcement Learning",
+          "venue": "ICML 2023 (PMLR)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Direct parent baseline using single-level ensemble Bellman disagreement Std_m(T_m Q); empirically shown in AR104-04 to collapse by -621.5pt when fed regime-clustered models due to conflating in-support cross-regime heterogeneity with OOD error. HierPess-MBRL replaces total Std_m with 3-way nested within-regime Std_b(T_{c,b} Q_c) and collapses exactly to MOBILE at C=1 via BIC guard.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "NeurIPS2021:MAPLE",
+          "canonical_id": "NeurIPS2021:MAPLE",
+          "title": "Offline Model-based Adaptable Policy Learning",
+          "venue": "NeurIPS 2021",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Trains a monolithic pooled dynamics ensemble with MOPO uncertainty penalty and a recurrent context-adaptable policy; pooled ensemble blurs multi-physics means and conflates cross-regime spread with OOD error. Included as primary adaptive baseline.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "1710.07283",
+          "canonical_id": "arXiv:1710.07283",
+          "title": "Decomposition of Uncertainty in Bayesian Deep Learning for Efficient and Risk-sensitive Learning",
+          "venue": "ICML 2018",
+          "primary_category": "stat.ML",
+          "published": "2017-10-19",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Establishes 2-way predictive variance decomposition (epistemic weight uncertainty vs per-step aleatoric noise) in BNN+LV online control; HierPess-MBRL introduces the 3-way nested Bellman variance decomposition separating episode-persistent cross-regime physical heterogeneity from within-regime OOD epistemic uncertainty in offline MBRL.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1710.07283"
+        },
+        {
+          "arxiv_id": "2410.11234",
+          "canonical_id": "arXiv:2410.11234",
+          "title": "Bayes Adaptive Monte Carlo Tree Search for Offline Model-based Reinforcement Learning",
+          "venue": "arXiv:2410.11234",
+          "primary_category": "cs.LG",
+          "published": "2024-10-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Frames offline MBRL under dynamics uncertainty as BAMDP solved via expensive online MCTS tree search; HierPess-MBRL provides amortized off-policy actor-critic with unsupervised soft-EM nested C x B within-regime Bellman pessimism, BIC homogeneity guard, stateless CVaR control, and zero-retrain closed-form Bayesian regime filtering.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.11234"
+        },
+        {
+          "arxiv_id": "OpenReview:gU3fCranJf",
+          "canonical_id": "P-Accept:ICML2026:unifyingvaluealignmentandassignm",
+          "title": "Unifying Value Alignment and Assignment in Cross-Domain Offline Reinforcement Learning with Heterogeneous Datasets",
+          "venue": "ICML 2026 (Accepted Poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "V2A is a model-free cross-domain data-filtering method assuming labeled source vs target domains for single-target training; HierPess-MBRL requires zero regime/domain labels, builds nested C x B world-model ensembles, and decouples within-regime Bellman OOD uncertainty from cross-regime heterogeneity.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=gU3fCranJf"
+        },
+        {
+          "arxiv_id": "2602.21072",
+          "canonical_id": "arXiv:2602.21072",
+          "title": "Localized Dynamics-Aware Domain Adaptation for Off-Dynamics Offline Reinforcement Learning",
+          "venue": "arXiv:2602.21072",
+          "primary_category": "cs.LG",
+          "published": "2026-02-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "LoDADA clusters next-states across labeled source and limited target datasets to filter mismatched source transitions for one known target domain; HierPess-MBRL performs zero-privilege trajectory-level EM clustering across unlabeled heterogeneous episodes without target interaction data and decouples nested Bellman variance.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.21072"
+        },
+        {
+          "arxiv_id": "2210.06692",
+          "canonical_id": "arXiv:2210.06692",
+          "title": "Model-Based Offline Reinforcement Learning with Pessimism-Modulated Dynamics Belief",
+          "venue": "NeurIPS 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-10-13",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "PMDB uses EM-style alternating pessimism-modulated sampling over a single pooled dynamics ensemble; does not cluster multi-physics regimes or separate within-regime OOD spread from cross-regime heterogeneity.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2210.06692"
+        },
+        {
+          "arxiv_id": "OpenReview:eB5i7caric",
+          "canonical_id": "P-Accept:ICML2026:policydrivenworldmodeladaptation",
+          "title": "Policy-Driven World Model Adaptation for Robust Offline Model-based Reinforcement Learning",
+          "venue": "ICML 2026 (Accepted Poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "ROMBRL performs Stackelberg adversarial single-world-model adaptation; orthogonal to unsupervised multi-regime EM clustering and nested within-regime Bellman variance decomposition.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=eB5i7caric"
+        },
+        {
+          "arxiv_id": "OpenReview:NHu6haXTM9",
+          "canonical_id": "OpenReview:NHu6haXTM9",
+          "title": "Long-Horizon Model-Based Offline Reinforcement Learning Without Explicit Conservatism",
+          "venue": "ICML 2026 (Accepted Poster)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "NEUBAY drops explicit conservatism for risk-neutral posterior expectation; HierPess-MBRL retains within-regime OOD Bellman pessimism (preventing the joint OOD explosion observed in AR104-04) while decoupling cross-regime heterogeneity.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "1805.12114",
+          "canonical_id": "arXiv:1805.12114",
+          "title": "Deep Reinforcement Learning in a Handful of Trials using Probabilistic Dynamics Models",
+          "venue": "NeurIPS 2018",
+          "primary_category": "cs.LG",
+          "published": "2018-05-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "PETS introduces 2-way aleatoric/epistemic probabilistic ensembles for online MBRL; assumes single homogeneous physics and does not decompose cross-regime physical heterogeneity vs within-regime OOD Bellman error.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1805.12114"
+        },
+        {
+          "arxiv_id": "2110.04135",
+          "canonical_id": "arXiv:2110.04135",
+          "title": "Revisiting Design Choices in Offline Model-Based Reinforcement Learning",
+          "venue": "ICLR 2022 (Spotlight)",
+          "primary_category": "cs.LG",
+          "published": "2021-10-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Audits MOPO/COMBO uncertainty heuristics strictly on single-regime homogeneous D4RL tasks.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2110.04135"
+        },
+        {
+          "arxiv_id": "2005.13239",
+          "canonical_id": "arXiv:2005.13239",
+          "title": "MOPO: Model-based Offline Policy Optimization",
+          "venue": "NeurIPS 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-05-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Single-level pooled state-uncertainty reward penalty; conflates cross-regime heterogeneity with OOD error on multi-physics data.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2005.13239"
+        },
+        {
+          "arxiv_id": "2005.05951",
+          "canonical_id": "arXiv:2005.05951",
+          "title": "MOReL : Model-Based Offline Reinforcement Learning",
+          "venue": "NeurIPS 2020",
+          "primary_category": "cs.LG",
+          "published": "2020-05-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Single-level ensemble disagreement HALT truncation; triggers false HALT on well-supported heterogeneous transitions.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2005.05951"
+        },
+        {
+          "arxiv_id": "2210.03802",
+          "canonical_id": "arXiv:2210.03802",
+          "title": "Conservative Bayesian Model-Based Value Expansion for Offline Policy Optimization",
+          "venue": "ICLR 2023",
+          "primary_category": "cs.LG",
+          "published": "2022-10-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Single-level Bayesian MVE LCB assuming homogeneous dynamics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2210.03802"
+        },
+        {
+          "arxiv_id": "2204.12581",
+          "canonical_id": "arXiv:2204.12581",
+          "title": "RAMBO-RL: Robust Adversarial Model-Based Offline Reinforcement Learning",
+          "venue": "NeurIPS 2022",
+          "primary_category": "cs.LG",
+          "published": "2022-04-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Single-model adversarial dynamics perturbation; no multi-regime decomposition.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2204.12581"
+        },
+        {
+          "arxiv_id": "2102.08363",
+          "canonical_id": "arXiv:2102.08363",
+          "title": "COMBO: Conservative Offline Model-Based Policy Optimization",
+          "venue": "NeurIPS 2021",
+          "primary_category": "cs.LG",
+          "published": "2021-02-16",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CQL-style value regularization on a single pooled dynamics model.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2102.08363"
+        },
+        {
+          "arxiv_id": "ICML2022:CORRO",
+          "canonical_id": "ICML2022:CORRO",
+          "title": "Robust Task Representations for Offline Meta-Reinforcement Learning via Contrastive Learning",
+          "venue": "ICML 2022",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Model-free contrastive context encoder for offline meta-RL; does not address world-model Bellman variance conflation or nested within-regime OOD pessimism.",
+          "g36_verified": false
+        },
+        {
+          "arxiv_id": "OpenReview:kTXRFtWHnM",
+          "canonical_id": "P-Accept:ICLR2026:crossdomainpolicyoptimizationvia",
+          "title": "Cross-Domain Policy Optimization via Bellman Consistency and Hybrid Critics",
+          "venue": "ICLR 2026 (Accepted Poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Cross-domain transfer across distinct state/action spaces; orthogonal to unsupervised multi-physics Bellman variance decomposition.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=kTXRFtWHnM"
+        },
+        {
+          "arxiv_id": "OpenReview:drOy5wi6Qq",
+          "canonical_id": "P-Accept:ICLR2026:lessismoreclusteredcrosscovarian",
+          "title": "Less Is More: Clustered Cross-Covariance Control for Offline RL",
+          "venue": "ICLR 2026 (Accepted Poster)",
+          "primary_category": "accepted_conference",
+          "published": "2026",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Model-free replay partitioning for TD cross-covariance bias; unrelated to world-model dynamics ensembles or multi-regime heterogeneity.",
+          "g36_verified": false,
+          "url": "https://openreview.net/pdf?id=drOy5wi6Qq"
+        },
+        {
+          "arxiv_id": "OpenReview:7c0YS3cuno",
+          "canonical_id": "OpenReview:7c0YS3cuno",
+          "title": "MOBODY: Model-Based Off-Dynamics Offline Reinforcement Learning",
+          "venue": "ICLR 2026 (Accepted Poster)",
+          "primary_category": "",
+          "published": "",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Requires target-domain interaction data for off-dynamics action-encoder alignment; orthogonal to zero-target-data heterogeneous offline MBRL.",
+          "g36_verified": false
+        }
+      ],
+      "summary": "Dual-path independent red-team novelty audit (S1 de-embodied variance decomposition/Depeweg/MAPLE/BAMDP/offline meta-RL + S2 OpenReview ICML/ICLR 2026/2027 V2A/LoDADA/C4/QAvatar/ROMBRL & Q5 triplets) plus 57k P-Accept ICML/ICLR scan (0/10 position anchors). Zero full-stack or operator RED collision found. Component-level YELLOW proximity to MOBILE (ICML 2023), MAPLE (NeurIPS 2021), Depeweg et al. (1710.07283, ICML 2018), Bayes-Adaptive MCTS Offline MBRL (2410.11234), V2A (ICML 2026 gU3fCranJf), and LoDADA (2602.21072) is sharply separated by: (1) 3-way nested ANOVA Bellman variance decomposition isolating within-regime OOD epistemic spread from in-support cross-regime physical heterogeneity (directly solving the empirically measured -621.5pt TrajEM MOBILE collapse and -1297.9pt zero-penalty OOD explosion from AR104-04), (2) strictly segregated C x B nested soft-EM world-model ensembles with BIC C=1 homogeneity guard preventing cross-regime support confidence leakage under confounded coverage, and (3) joint-policy OOD-anchored regime critics unified with stateless Exact-CVaR/Boltzmann control and zero-retrain online Bayesian regime filtering. Concurrent 2026-12 preprints excluded per policy."
+    }
+  ]
+}
