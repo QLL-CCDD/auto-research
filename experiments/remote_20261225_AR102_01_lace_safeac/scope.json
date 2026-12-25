@@ -1,0 +1,37 @@
+{
+  "id": "AR102-01",
+  "lane": "AR102",
+  "title": "LaCE-SafeAC: Lagrangian Curvature Equalization and Dual-Newton Updates for Safe Actor-Critic RL",
+  "brief": {
+    "loss": "Primal-dual return-cost limit-cycle oscillation, elevated Violation Frequency (VF) and Time-to-Safety (TTS), erratic high-frequency boundary action jitter (FFT roughness), and constrained-return shortfall at matched safety budget d on non-saturated Safety-Gymnasium and multi-constraint MuJoCo tasks.",
+    "prior": "PAVE (ICML 2026 Spotlight, arXiv:2601.22970 / OpenReview:UpA00uD6Ek) and POISE (arXiv:2611.31835) regularize unconstrained reward-critic Hessians; CSPO (arXiv:2606.14415, ICML 2026 Spotlight) adds first-order parameter-space inverse-norm penalty scaling; MICE (ICML 2025 Oral) fixes zeroth-order cost underestimation; PID-Lagrangian (arXiv:2007.03964), Dual Optimistic Ascent (arXiv:2509.22500), PLO (arXiv:2501.15217), SDLA (arXiv:2611.00636), and SGPC (arXiv:2611.30265) damp primal-dual oscillations without using the coupled Lagrangian action Hessian or Schur-complement dual curvature.",
+    "gap": "In off-policy Safe Actor-Critic (TD3-Lag / SAC-Lag), as multiplier lambda increases, local non-convexity of the neural cost critic Q_C (lambda_min(nabla^2_{aa} Q_C) < 0) erodes concavity of the coupled Lagrangian action Hessian H_lambda = nabla^2_{aa} Q_R - lambda nabla^2_{aa} Q_C. As lambda_min(-H_lambda) -> 0+, the Implicit Function Theorem predicts simultaneous blowup of safe-policy spatial Lipschitz roughness L_{pi_lambda} <= ||nabla^2_{sa} L_lambda|| / lambda_min(-H_lambda) and the exact Schur-complement dual curvature D''(lambda) = -E[nabla_a Q_C^T H_lambda^{-1} nabla_a Q_C], causing first-order dual ascent to violate Newton stability (eta < 2/D''(lambda)) and trigger discontinuous snap-through jumps across safety boundaries.",
+    "baseline": "TD3-Lag, SAC-Lag, PID-Lagrangian (tuned PID dual control), Clipped-LogDual-Lag (Veto-1 trivial bounded log-space dual step), Action-Grad-CSPO-Lag (Veto-1 first-order H_lambda = -I isotropic Schur ablation), PAVE-Lag (reward-only PAVE + naive Lagrangian), and SGPC (actor-side safety-guiding constraint).",
+    "falsifier": "Stage-0a aborts if baseline TD3-Lag/SAC-Lag is already saturated (>=90% unconstrained oracle return with VF<5%) OR if empirical Lagrangian concavity-collapse rate P(lambda_max(H_lambda)>0) stays <5% and D''(lambda) has Spearman r<0.15 with dual overshoot spikes; Stage-0b aborts if LaCE-SafeAC fails to improve constrained return by >=5% (at <=1.05x cost budget d) OR cut VF/TTS by >=20% (with non-negative return delta) over both PID-Lag and Clipped-LogDual/PAVE-Lag across disjoint probe seeds.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method",
+    "target_venue": "ICML 2027",
+    "peer_mean_sim": 0.250
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR102_01_lace_safeac",
+    "target_venue": "ICML 2027",
+    "ml_models": [
+      "TD3-Lag (SiLU MLP Actor-Critic)",
+      "SAC-Lag (SiLU TanhNormal Actor-Critic)"
+    ],
+    "public_benchmark": [
+      "Safety-Gymnasium non-saturated tasks (SafetyPointGoal2-v0, SafetyCarGoal1-v0, SafetyPointButton1-v0, SafetyCarPush1-v0, SafetyAntGoal1-v0)",
+      "Constrained MuJoCo multi-constraint tasks (Safe-Hopper-v4, Safe-Walker2d-v4, Safe-Ant-v4 with coupled torque+posture+velocity budgets)"
+    ],
+    "axis": "Cost-feasible return at <=1.05x safety budget d, recovery dynamics triad (Violation Frequency VF, Time-to-Safety TTS, Return Preservation RP), and policy action-smoothness FFT roughness across TD3-Lag and SAC-Lag.",
+    "unit": "Relative constrained return gain (%) at <=1.05x cost budget d (co-primary: VF/TTS reduction %)",
+    "target": 15.0,
+    "minimum": 5.0,
+    "cost_cap": 18.0,
+    "guard": "Strict torch.float32 (allow_tf32=False, no bf16/fp16); assert_zero_t0_leakage(atol=1e-6); exact 5-key assert_arm_parity (action_dim, obs_dim, max_steps, action_limit, control_hz) with identical SiLU critic architecture and replay/UTD budget across all arms; single physical GPU per full arm comparison; zero velocity-only saturated benchmarks (NV4-15 guard); zero flow/diffusion action heads; zero 2612.* citations.",
+    "stop": "Hard stop at Stage-0a if headroom <10% (already saturated) or concavity-collapse rate <5% or D''(lambda) fails to predict dual overshoot spikes (Spearman r<0.15); hard stop at Stage-0b if net gain over strongest Veto-1 baseline (PID-Lag / Clipped-LogDual / PAVE-Lag / Action-Grad-CSPO) falls below minimum (+5% constrained return or -20% VF/TTS at equal/lower cost) on disjoint probe seeds.",
+    "split": "Probe seeds {101, 102} strictly disjoint from Tier-1/Confirm holdout seeds {201, 202, 203, 204, 205}; single-task hyperparameter lock on SafetyPointGoal2-v0 only, then frozen transfer to all remaining Safety-Gymnasium and Constrained MuJoCo tasks."
+  }
+}
