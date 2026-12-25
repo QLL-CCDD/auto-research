@@ -1,0 +1,44 @@
+{
+  "id": "AR108-02",
+  "title": "MarkovFlow-WM: Exact Factorized-Likelihood Normalizing Flow World Models for Compact Latent Control",
+  "lane": "AR108",
+  "track": "pure_world_model",
+  "date": "2026-12-25",
+  "brief": {
+    "covered": false,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.183,
+    "loss": "Exact trajectory factorized conditional MLE with zero tunable regularization weights: L_MarkovFlow(theta, phi, psi) = -sum_{t=0}^{T-1} [log p_phi(z_{t+1}^d | z_{<=t}^d, a_t) + log p_psi(z_{t+1}^n | z_{<=t}^n) + log|det J_{f_theta}(x_{t+1})|] - [log N(z_0^d | 0, I_r) + log N(z_0^n | 0, I_{D-r}) + log|det J_{f_theta}(x_0)|], where f_theta(x_t) = (z_t^d in R^r, z_t^n in R^{D-r}) (r << D) is a multi-scale globally invertible normalizing flow; excess conditional NLL above Bayes entropy H(X_{t+1}|X_{<=t},A_t) equals the exact sum I(Z_{t+1}^d; Z_{<=t}^n | Z_{<=t}^d, A_t) + I(Z_{t+1}^n; (Z_{<=t}^d, A_t) | Z_{<=t}^n) + I(Z_{t+1}^d; Z_{t+1}^n | Z_{<=t}, A_t), while the exact t=0 Gaussian anchor fixes marginal unit-variance coordinate gauge.",
+    "prior": "NFWM (arXiv:2611.33872, Nov 2026); CITRIS-NF (arXiv:2202.03169, ICML 2022); Iso-Dream (arXiv:2205.13817, NeurIPS 2022); STARFlow-V (arXiv:2511.20462, CVPR 2026); RP-GSSM / Maximum-Likelihood Learning of Latent Dynamics Without Reconstruction (arXiv:2505.23569, ICML 2026 OpenReview 2CliXIoJNZ); DDP-WM (arXiv:2602.01780, ICML 2026 OpenReview gEc0iJCYxw); RealNVP (arXiv:1605.08803, ICLR 2017); Glow (arXiv:1807.03039, NeurIPS 2018); Keeping JEPA Plannable When Little Moves (arXiv:2610.03137); Content-Geometry Tradeoff (arXiv:2611.35007); Limits of Latent WMs (arXiv:2610.37588, ICLR 2027 WcwDYquMvl); TDRL (arXiv:2210.13647, ICLR 2023); BISCUIT (arXiv:2306.09643, UAI 2023).",
+    "gap": "Normalizing-flow world models (NFWM, arXiv:2611.33872) eliminate representation collapse by exact likelihood without heuristic anti-collapse regularizers, yet their flat full-patch bijection (D=27,648 dims, zero multi-scale factor-out) causes three documented failures: (1) pure exact likelihood without an auxiliary inverse-dynamics loss collapses goal-distance planning by -52.0 pp (86.0% to 34.0% in NFWM Table 4) because omitted t=0 marginal gauge leaves axis scales unidentifiable and D-r non-dynamical pixels swamp Euclidean distances, forcing task-tuned lambda_inv spanning 667x (0.03 to 20); (2) full-patch autoregressive rollouts run ~35x slower than compact latent WMs (10.04s vs 0.29s per decision in NFWM Table 22); (3) conversely, non-invertible bottleneck JEPAs (LeWM/SVReg) suffer small-object erasure on low-pixel-motion manipulation. Existing causal flow methods (CITRIS-NF) rely on lossy pre-trained AEs, explicit intervention-target labels, and condition every block on full z_t (preventing closed r-dim rollouts).",
+    "baseline": "Matched single-GPU models trained from scratch in strict FP32 on identical manipulation data and fixed CEM planning protocol: (1) NFWM w/o InvDyn (flat full-dim flow, pure conditional NLL); (2) Full NFWM (+ tuned lambda_inv * L_inv, arXiv:2611.33872); (3) Veto1_NFWM_Anchored_NoSplit (flat full-dim NFWM + exact t=0 N(0,I_D) gauge anchor, NO (z^d, z^n) split); (4) Veto1_StaticPrior_SplitFlow (identical multi-scale flow architecture but static i.i.d. N(0,I) prior on z^n instead of autonomous Markov p_psi(z_{t+1}^n|z_t^n)); (5) Veto1_AE_Flow (lossy pixel autoencoder + r-dim conditional flow); (6) LeWM (SIGReg) and SMWM (LeWM + 1-step IDM, arXiv:2606.20104 / 2610.03137).",
+    "falsifier": "Pre-registered hard kill: STOP if (a) Stage-0a shows pure-NLL flat NFWM does not lose >=15 pp vs InvDyn-augmented NFWM or Veto1_NFWM_Anchored_NoSplit already matches Full NFWM without >=5x latency penalty (insufficient headroom); or (b) Stage-0b shows MarkovFlow-WM (with lambda_inv=0) fails to beat pure-NLL NFWM by >= +15 pp and Veto1_StaticPrior_SplitFlow by >= +8 pp in manipulation CEM planning SR, or fails to match/beat Full NFWM (+lambda_inv) within 2 pp while achieving >= 10x faster CEM planning wall-clock latency on the identical physical GPU in strict FP32, or fails to concentrate physical object-state probe R^2 into z^d (R^2(z^d) - R^2(z^n) < 0.30)."
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR108_02_markovflow_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "MarkovFlow-WM (Multi-Scale Invertible Flow + Compact r-dim Transition p_phi + Autonomous p_psi, pure MLE lambda_inv=0)",
+      "NFWM w/o InvDyn (flat full-dim flow, pure conditional NLL)",
+      "Full NFWM (+ tuned lambda_inv * L_inv)",
+      "Veto1_NFWM_Anchored_NoSplit (flat NFWM + t=0 N(0,I) anchor)",
+      "Veto1_StaticPrior_SplitFlow (multi-scale flow with static i.i.d. z^n prior)",
+      "Veto1_AE_Flow (lossy AE + r-dim flow) & LeWM / SMWM"
+    ],
+    "ml_model_count": 6,
+    "public_benchmark": [
+      "OGBench Visual Manipulation ONLY (cube-single-play, cube-double-play, scene-play — strictly zero navigation/mazes; k-step cross-contact subgoal CEM + small-object/textured-table stress test)",
+      "LIBERO Visual Manipulation (LIBERO-Spatial, LIBERO-Object, LIBERO-Goal action-sequence candidate ranking and frozen-feature probing, matching NFWM Sec 6.4 protocol)"
+    ],
+    "public_benchmark_count": 2,
+    "axis": "Two co-primary orthogonal axes: (1) Pure-MLE (lambda_inv=0) goal-conditioned manipulation CEM planning SR / LIBERO Top-1 candidate-ranking accuracy (%), and (2) CEM planning wall-clock latency (ms/decision) & rollout throughput (states/s) on the identical physical GPU; accompanied by physical-state probe R^2 separation between z^d and z^n.",
+    "unit": "percentage_points_SR_gain_over_pure_NLL_NFWM_and_speedup_vs_Full_NFWM",
+    "target": 20.0,
+    "minimum": 8.0,
+    "cost_cap": 18.0,
+    "guard": "Strictly zero navigation/maze tasks (no pointmaze/antmaze/TwoRoom); clean baseline SR verified in non-saturated/non-floor [30%, 85%] regime; exact pixel invertibility reconstruction PSNR/MSE verified via f_theta^{-1}(z^d, z^n); strict torch.float32 (allow_tf32=False), identical physical GPU for all timing and accuracy comparisons, assert_zero_t0_leakage(atol=1e-6), assert_arm_parity(5 keys).",
+    "stop": "Stage-0a hard-stop if pure-NLL NFWM does not drop >=15 pp vs Full NFWM or Veto1_NFWM_Anchored_NoSplit solves the planning gap without >=5x rollout wall-clock overhead; Stage-0b hard-stop if MarkovFlow-WM (lambda_inv=0) gains < +15 pp over pure-NLL NFWM, < +8 pp over Veto1_StaticPrior_SplitFlow, fails >=10x wall-clock planning speedup vs Full NFWM, or fails to isolate controllable object probe R^2 into z^d (R^2(z^d) - R^2(z^n) < 0.30).",
+    "split": "Disjoint probe_seeds=[101, 202] (Stage-0a/0b on OGBench cube-single-play) vs holdout_seeds=[303, 404, 505, 606, 707] (Tier-1/Confirm across OGBench cube-single/cube-double/scene and LIBERO Spatial/Object/Goal); verified unique init/goal state indices (no modulo aliasing)."
+  }
+}
