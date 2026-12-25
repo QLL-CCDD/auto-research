@@ -1,0 +1,298 @@
+{
+  "idea_id": "AR102-04",
+  "stage": "phase0_verification_patched_r52",
+  "review_patches_applied": [
+    "P0-1",
+    "P0-2",
+    "P0-3",
+    "P0-4"
+  ],
+  "fp32_hardware": {
+    "seed": 2026,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.7.0+cu126"
+  },
+  "martingale_identity": {
+    "pos_corr": {
+      "copula_mode": "pos_corr",
+      "n_state_action_pairs_checked": 144,
+      "max_err_joint": 2.220446049250313e-16,
+      "max_err_marginal": 2.220446049250313e-16,
+      "mixed_marginal_separation_verified": true,
+      "passed": true
+    },
+    "neg_corr": {
+      "copula_mode": "neg_corr",
+      "n_state_action_pairs_checked": 144,
+      "max_err_joint": 7.771561172376096e-16,
+      "max_err_marginal": 3.3306690738754696e-16,
+      "mixed_marginal_separation_verified": true,
+      "passed": true
+    },
+    "passed": true
+  },
+  "p0_1_monotone_barrier_regression": {
+    "n_regimes": 9,
+    "trials_per_regime": 2000,
+    "total_twin_pairs": 18000,
+    "legacy_tau_eff_inversion_rate": 1.0,
+    "patched_monotone_barrier_inversion_rate": 0.0,
+    "deep_infeasible_grad_norm": 0.3499999940395355,
+    "boundary_true_exceedance": 0.05700000375509262,
+    "boundary_fixed_tau005_pred": 0.34777674078941345,
+    "boundary_patched_iqr_pred": 0.09027961641550064,
+    "boundary_iqr_tau_scale": 0.007034827023744583,
+    "passed": true
+  },
+  "energy_distance_verification": {
+    "fd_rel_err_f64": 1.058330669030108e-08,
+    "fd_rel_err_f32": 8.314347964474301e-07,
+    "single_transition_mc_cos_sim": 0.999966109414108,
+    "single_transition_mc_rel_l2": 0.008355281811517077,
+    "copula_recovery": {
+      "pos_t3_heavy": {
+        "true_spearman_01": 0.9085211569099508,
+        "ed_recovered_spearman_01": 0.916117216117216,
+        "spearman_abs_err": 0.007596059207265138,
+        "true_joint_exceedance_d10": 0.1,
+        "ed_joint_exceedance_d10": 0.109375,
+        "ed_exceedance_abs_err_d10": 0.009374999999999994,
+        "indep_marginal_joint_exceedance_d10": 0.23632282372768743,
+        "bonf_upper_bound_d10": 0.25785
+      },
+      "indep": {
+        "true_spearman_01": 0.0013918820920574265,
+        "ed_recovered_spearman_01": -0.013507326007326006,
+        "spearman_abs_err": 0.014899208099383433,
+        "true_joint_exceedance_d10": 0.1,
+        "ed_joint_exceedance_d10": 0.109375,
+        "ed_exceedance_abs_err_d10": 0.009374999999999994,
+        "indep_marginal_joint_exceedance_d10": 0.09992468675528121,
+        "bonf_upper_bound_d10": 0.10344999999999999
+      },
+      "neg_corr": {
+        "true_spearman_01": -0.3338144867575716,
+        "ed_recovered_spearman_01": -0.3386446886446886,
+        "spearman_abs_err": 0.004830201887117025,
+        "true_joint_exceedance_d10": 0.1,
+        "ed_joint_exceedance_d10": 0.109375,
+        "ed_exceedance_abs_err_d10": 0.009374999999999994,
+        "indep_marginal_joint_exceedance_d10": 0.09670526140375002,
+        "bonf_upper_bound_d10": 0.1
+      }
+    },
+    "passed": true
+  },
+  "p0_2_t500_variance_explosion_regression": {
+    "horizon_T": 500,
+    "n_trials": 30,
+    "true_unbiased_std": 0.64087388503318,
+    "legacy_std_explosion_ratio": 11.360289786382152,
+    "legacy_outage_pred": 0.825,
+    "patched_std_ratio": 1.0239083764521009,
+    "patched_std_ratio_std": 0.19862199745379303,
+    "patched_outage_pred": 0.109375,
+    "passed": true
+  },
+  "leakage_parity_and_real_envs": {
+    "zero_t0_leakage_mdp": {
+      "zero_t0_leakage_verified": true,
+      "window": "MDP t=0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "pos_s0.5",
+        "pos_s2.0",
+        "neg_s2.0"
+      ]
+    },
+    "real_env_p0_4_checks": {
+      "StochasticHalfCheetah": {
+        "t0_leakage": {
+          "zero_t0_leakage_verified": true,
+          "window": "HalfCheetah t=0",
+          "max_abs_diff": 0.0,
+          "atol": 1e-06,
+          "regimes": [
+            "s0.5",
+            "s1.0",
+            "s2.0"
+          ]
+        },
+        "early_terminations": 0,
+        "fixed_horizon_verified": true,
+        "passed": true
+      },
+      "StochasticANM6": {
+        "t0_leakage": {
+          "zero_t0_leakage_verified": true,
+          "window": "StochasticANM6 t=0",
+          "max_abs_diff": 0.0,
+          "atol": 1e-06,
+          "regimes": [
+            "s0.5",
+            "s1.0",
+            "s2.0"
+          ]
+        },
+        "early_terminations": 0,
+        "fixed_horizon_verified": true,
+        "passed": true
+      },
+      "StochasticBuildingEnv": {
+        "early_terminations": 0,
+        "fixed_horizon_l312_fix_verified": true,
+        "passed": true
+      }
+    },
+    "arm_parity": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "B0",
+        "Veto-1a",
+        "Veto-1b",
+        "Veto-1b+",
+        "Veto-1b-SmoothMax",
+        "Veto-1c-Bonf",
+        "Veto-1c-Indep",
+        "Veto-1d",
+        "Cantelli-CPO",
+        "Veto-1e-Saute",
+        "Veto-1e-Markov",
+        "JDC-CCAC"
+      ],
+      "matched_fields": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0
+      }
+    },
+    "param_counts": {
+      "B0": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 139270
+      },
+      "Veto-1a": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 138242
+      },
+      "Veto-1b": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 170624
+      },
+      "Veto-1b+": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 269312
+      },
+      "Veto-1b-SmoothMax": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 170624
+      },
+      "Veto-1c-Bonf": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 236416
+      },
+      "Veto-1c-Indep": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 236416
+      },
+      "Veto-1d": {
+        "actor_params": 134406,
+        "r_critic_params": 136194,
+        "c_critic_params": 234368
+      },
+      "Cantelli-CPO": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 140812
+      },
+      "Veto-1e-Saute": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 0
+      },
+      "Veto-1e-Markov": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 139270
+      },
+      "JDC-CCAC": {
+        "actor_params": 135430,
+        "r_critic_params": 138242,
+        "c_critic_params": 236416
+      }
+    },
+    "passed": true
+  },
+  "bytes_and_wallclock": {
+    "accounting_B256_Np64_mix128_m4_FP32": {
+      "particle_tensor_mib": 0.25,
+      "pairwise_cross_mib": 8.0,
+      "ed_gflops_per_update": 0.025165824
+    },
+    "timings": {
+      "B0": {
+        "ms_per_update": 7.622529222862795,
+        "updates_per_sec": 131.1900513284526,
+        "peak_cuda_alloc_mib": 28.0283203125,
+        "ratio_vs_B0": 1.0
+      },
+      "Veto-1a": {
+        "ms_per_update": 7.554913210915402,
+        "updates_per_sec": 132.36419427759827,
+        "peak_cuda_alloc_mib": 27.978515625,
+        "ratio_vs_B0": 0.9911294519219962
+      },
+      "Veto-1b+": {
+        "ms_per_update": 11.976520247990265,
+        "updates_per_sec": 83.4967068308348,
+        "peak_cuda_alloc_mib": 412.322265625,
+        "ratio_vs_B0": 1.5712003060700948
+      },
+      "Veto-1c-Bonf": {
+        "ms_per_update": 12.885027359006926,
+        "updates_per_sec": 77.60945880343648,
+        "peak_cuda_alloc_mib": 335.37158203125,
+        "ratio_vs_B0": 1.6903874005966348
+      },
+      "Veto-1d": {
+        "ms_per_update": 11.607848589774221,
+        "updates_per_sec": 86.14860818230663,
+        "peak_cuda_alloc_mib": 335.24951171875,
+        "ratio_vs_B0": 1.5228342523053862
+      },
+      "Cantelli-CPO": {
+        "ms_per_update": 8.4109163552057,
+        "updates_per_sec": 118.89310959335343,
+        "peak_cuda_alloc_mib": 28.1298828125,
+        "ratio_vs_B0": 1.1034285483587571
+      },
+      "JDC-CCAC": {
+        "ms_per_update": 9.094349849037826,
+        "updates_per_sec": 109.95838257814539,
+        "peak_cuda_alloc_mib": 87.87451171875,
+        "ratio_vs_B0": 1.1930882234941775
+      }
+    },
+    "jdc_vs_b0_wallclock_ratio": 1.1930882234941775,
+    "wallclock_budget_limit": 1.25,
+    "passed": true
+  },
+  "all_phase0_checks_passed": true,
+  "elapsed_sec": 43.41495442902669
+}

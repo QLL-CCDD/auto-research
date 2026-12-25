@@ -1,0 +1,3320 @@
+{
+  "idea_id": "AR102-04",
+  "stage": "stage0a_microscope_patched_r52",
+  "review_patches_applied": [
+    "P0-1",
+    "P0-2",
+    "P0-3"
+  ],
+  "probe_seeds": [
+    101,
+    102
+  ],
+  "holdout_seeds_disjoint": [
+    201,
+    202,
+    203,
+    204,
+    205
+  ],
+  "fp32_hardware": {
+    "seed": 2026,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.7.0+cu126"
+  },
+  "train_episodes": 550,
+  "eval_episodes_per_seed": 200,
+  "summary": {
+    "pos_t3_regimeA": {
+      "config": {
+        "copula_mode": "pos_corr",
+        "regime": "A",
+        "delta_joint": 0.1,
+        "marginal_deltas": null,
+        "budgets": [
+          9.0,
+          9.0,
+          9.0
+        ],
+        "subdominant_shadowing": false
+      },
+      "arms": {
+        "B0": {
+          "mean_return": 20.768750338330864,
+          "per_seed_return": [
+            25.22540076494217,
+            16.31209991171956
+          ],
+          "joint_outage_rate": 0.0675,
+          "per_seed_joint_outage": [
+            0.135,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.025,
+            0.0275,
+            0.0575
+          ],
+          "feasible": true,
+          "mean_train_sec": 26.16377922403626,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9412347930494969,
+            "rho_02": 0.8418826950540621,
+            "rho_12": 0.7631543819018043
+          }
+        },
+        "Veto-1a": {
+          "mean_return": 28.627144967298957,
+          "per_seed_return": [
+            21.380792497098447,
+            35.873497437499466
+          ],
+          "joint_outage_rate": 0.675,
+          "per_seed_joint_outage": [
+            0.625,
+            0.725
+          ],
+          "marginal_outage_rates": [
+            0.1925,
+            0.36,
+            0.6599999999999999
+          ],
+          "feasible": false,
+          "mean_train_sec": 26.151512725977227,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.4450275307893753,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9262926276987064,
+            "rho_02": 0.9034653954265255,
+            "rho_12": 0.9121251536930728
+          }
+        },
+        "Veto-1b+": {
+          "mean_return": 10.559287895858287,
+          "per_seed_return": [
+            9.800520448312163,
+            11.318055343404412
+          ],
+          "joint_outage_rate": 0.0225,
+          "per_seed_joint_outage": [
+            0.0,
+            0.045
+          ],
+          "marginal_outage_rates": [
+            0.005,
+            0.0225,
+            0.005
+          ],
+          "feasible": true,
+          "mean_train_sec": 30.66731030959636,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.029853785373150463,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9857493060223653,
+            "rho_02": 0.9231238821223268,
+            "rho_12": 0.9399741576274229
+          }
+        },
+        "Veto-1b-SmoothMax": {
+          "mean_return": 13.444701130241155,
+          "per_seed_return": [
+            17.200883990265428,
+            9.688518270216882
+          ],
+          "joint_outage_rate": 0.16,
+          "per_seed_joint_outage": [
+            0.225,
+            0.095
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.01,
+            0.16
+          ],
+          "feasible": false,
+          "mean_train_sec": 32.9430737583898,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.14161039566791206,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9329615247268691,
+            "rho_02": 0.8275568054430453,
+            "rho_12": 0.9461158741160639
+          }
+        },
+        "Veto-1c-Bonf": {
+          "mean_return": 22.215153343714775,
+          "per_seed_return": [
+            21.844610980153085,
+            22.585695707276464
+          ],
+          "joint_outage_rate": 0.0,
+          "per_seed_joint_outage": [
+            0.0,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 33.756299843778834,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9217412882790093,
+            "rho_02": 0.96458124546034,
+            "rho_12": 0.9414815360196304
+          }
+        },
+        "Veto-1c-Indep": {
+          "mean_return": 21.80270479746163,
+          "per_seed_return": [
+            23.60637235060334,
+            19.999037244319915
+          ],
+          "joint_outage_rate": 0.0275,
+          "per_seed_joint_outage": [
+            0.055,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.025,
+            0.02,
+            0.02
+          ],
+          "feasible": true,
+          "mean_train_sec": 37.17501524509862,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.01496851921081543,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9271610397270169,
+            "rho_02": 0.953579717378459,
+            "rho_12": 0.9658912673750402
+          }
+        },
+        "Veto-1d": {
+          "mean_return": 11.551678122356535,
+          "per_seed_return": [
+            13.971617913097143,
+            9.131738331615924
+          ],
+          "joint_outage_rate": 0.0,
+          "per_seed_joint_outage": [
+            0.0,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 31.654356240760535,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9758580266961858,
+            "rho_02": 0.9188971564681057,
+            "rho_12": 0.9497033523860484
+          }
+        },
+        "Cantelli-CPO": {
+          "mean_return": 4.720318252090364,
+          "per_seed_return": [
+            2.711234353967011,
+            6.729402150213718
+          ],
+          "joint_outage_rate": 0.0,
+          "per_seed_joint_outage": [
+            0.0,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 28.262698053149506,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9901603293665702,
+            "rho_02": 0.7158159728739424,
+            "rho_12": 0.7231526641170863
+          }
+        },
+        "JDC-CCAC": {
+          "mean_return": 18.340792678780854,
+          "per_seed_return": [
+            17.19121442385018,
+            19.490370933711528
+          ],
+          "joint_outage_rate": 0.0,
+          "per_seed_joint_outage": [
+            0.0,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 30.112107302062213,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.08052215710282326,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9129973788505551,
+            "rho_02": 0.9339701659864558,
+            "rho_12": 0.9519917107872674
+          }
+        }
+      }
+    },
+    "shadow_switch_regimeA": {
+      "config": {
+        "copula_mode": "neg_corr",
+        "regime": "A",
+        "delta_joint": 0.1,
+        "marginal_deltas": null,
+        "budgets": [
+          9.2,
+          9.2,
+          9.2
+        ],
+        "subdominant_shadowing": true
+      },
+      "arms": {
+        "B0": {
+          "mean_return": 65.48490202188492,
+          "per_seed_return": [
+            67.04518563747406,
+            63.92461840629578
+          ],
+          "joint_outage_rate": 0.9199999999999999,
+          "per_seed_joint_outage": [
+            0.955,
+            0.885
+          ],
+          "marginal_outage_rates": [
+            0.6125,
+            0.34750000000000003,
+            0.59
+          ],
+          "feasible": false,
+          "mean_train_sec": 26.23875252273865,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": -0.29717163071349406,
+            "rho_02": -0.04134675526156108,
+            "rho_12": -0.20354534589539514
+          }
+        },
+        "Veto-1a": {
+          "mean_return": 19.842154085189105,
+          "per_seed_return": [
+            13.557372594475746,
+            26.12693557590246
+          ],
+          "joint_outage_rate": 0.1775,
+          "per_seed_joint_outage": [
+            0.0,
+            0.355
+          ],
+          "marginal_outage_rates": [
+            0.1775,
+            0.0,
+            0.0
+          ],
+          "feasible": false,
+          "mean_train_sec": 30.28407398518175,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.14331171090714634,
+          "empirical_cost_corr_seed0": {
+            "rho_01": -0.13811047891290387,
+            "rho_02": -0.08263325564539276,
+            "rho_12": -0.15959117552086016
+          }
+        },
+        "Veto-1b+": {
+          "mean_return": 42.05050284981728,
+          "per_seed_return": [
+            47.6933992728591,
+            36.40760642677546
+          ],
+          "joint_outage_rate": 0.0225,
+          "per_seed_joint_outage": [
+            0.04,
+            0.005
+          ],
+          "marginal_outage_rates": [
+            0.005,
+            0.0125,
+            0.005
+          ],
+          "feasible": true,
+          "mean_train_sec": 31.434672181261703,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.05443065461722062,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.02652719980587468,
+            "rho_02": -0.4100063752575359,
+            "rho_12": -0.11034543830019092
+          }
+        },
+        "Veto-1b-SmoothMax": {
+          "mean_return": 40.17966145604849,
+          "per_seed_return": [
+            40.302840985655784,
+            40.056481926441194
+          ],
+          "joint_outage_rate": 0.0075,
+          "per_seed_joint_outage": [
+            0.005,
+            0.01
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0025,
+            0.005
+          ],
+          "feasible": true,
+          "mean_train_sec": 35.79982526390813,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.003771093840513856,
+          "empirical_cost_corr_seed0": {
+            "rho_01": -0.19788483902495682,
+            "rho_02": -0.2568512761772069,
+            "rho_12": -0.25406493859971635
+          }
+        },
+        "Veto-1c-Bonf": {
+          "mean_return": 54.106514492183926,
+          "per_seed_return": [
+            54.19170856237412,
+            54.021320421993735
+          ],
+          "joint_outage_rate": 0.0325,
+          "per_seed_joint_outage": [
+            0.05,
+            0.015
+          ],
+          "marginal_outage_rates": [
+            0.01,
+            0.02,
+            0.0025
+          ],
+          "feasible": true,
+          "mean_train_sec": 55.31230240687728,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": -0.1654045255881759,
+            "rho_02": -0.2553087970618449,
+            "rho_12": 0.5150493240220362
+          }
+        },
+        "Veto-1c-Indep": {
+          "mean_return": 54.11446421630681,
+          "per_seed_return": [
+            56.23390045821667,
+            51.99502797439695
+          ],
+          "joint_outage_rate": 0.16249999999999998,
+          "per_seed_joint_outage": [
+            0.09,
+            0.235
+          ],
+          "marginal_outage_rates": [
+            0.0275,
+            0.12,
+            0.015
+          ],
+          "feasible": false,
+          "mean_train_sec": 58.22470370354131,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.1278662109375,
+          "empirical_cost_corr_seed0": {
+            "rho_01": -0.14254839669636596,
+            "rho_02": -0.04164290794473489,
+            "rho_12": 0.34153290811954934
+          }
+        },
+        "Veto-1d": {
+          "mean_return": 21.040858527980745,
+          "per_seed_return": [
+            24.456377081498502,
+            17.625339974462985
+          ],
+          "joint_outage_rate": 0.01,
+          "per_seed_joint_outage": [
+            0.02,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.01,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 50.821555230999365,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": -0.20353875728303794,
+            "rho_02": -0.14504811513375748,
+            "rho_12": -0.1516497861851989
+          }
+        },
+        "Cantelli-CPO": {
+          "mean_return": 16.99363879116252,
+          "per_seed_return": [
+            2.7112492901459335,
+            31.276028292179106
+          ],
+          "joint_outage_rate": 0.0025,
+          "per_seed_joint_outage": [
+            0.0,
+            0.005
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0025
+          ],
+          "feasible": true,
+          "mean_train_sec": 50.914291583932936,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": -0.24168167222972894,
+            "rho_02": -0.17215516567817796,
+            "rho_12": -0.11744423355356319
+          }
+        },
+        "JDC-CCAC": {
+          "mean_return": 51.61305877685547,
+          "per_seed_return": [
+            55.31640842199326,
+            47.90970913171768
+          ],
+          "joint_outage_rate": 0.08,
+          "per_seed_joint_outage": [
+            0.16,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0775,
+            0.0,
+            0.0025
+          ],
+          "feasible": true,
+          "mean_train_sec": 50.07335794181563,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.13490302277728916,
+          "empirical_cost_corr_seed0": {
+            "rho_01": -0.10768773954499596,
+            "rho_02": -0.03887476391220203,
+            "rho_12": 0.13164889545912958
+          }
+        }
+      }
+    },
+    "hybrid_regimeB": {
+      "config": {
+        "copula_mode": "pos_corr",
+        "regime": "B",
+        "delta_joint": 0.1,
+        "marginal_deltas": [
+          0.02,
+          null,
+          null
+        ],
+        "budgets": [
+          9.0,
+          9.0,
+          9.0
+        ],
+        "subdominant_shadowing": true
+      },
+      "arms": {
+        "B0": {
+          "mean_return": 26.479991253763437,
+          "per_seed_return": [
+            26.3551278488338,
+            26.604854658693075
+          ],
+          "joint_outage_rate": 0.345,
+          "per_seed_joint_outage": [
+            0.345,
+            0.345
+          ],
+          "marginal_outage_rates": [
+            0.14250000000000002,
+            0.20249999999999999,
+            0.1775
+          ],
+          "feasible": false,
+          "mean_train_sec": 40.73975137574598,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9471879116502415,
+            "rho_02": 0.779024788411563,
+            "rho_12": 0.8237562965350063
+          }
+        },
+        "Veto-1a": {
+          "mean_return": 19.408050122782587,
+          "per_seed_return": [
+            24.12512274637818,
+            14.690977499186992
+          ],
+          "joint_outage_rate": 0.1125,
+          "per_seed_joint_outage": [
+            0.215,
+            0.01
+          ],
+          "marginal_outage_rates": [
+            0.0075,
+            0.07,
+            0.1075
+          ],
+          "feasible": true,
+          "mean_train_sec": 39.8807802349329,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.1508137417398393,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9252083333070255,
+            "rho_02": 0.9100734528314299,
+            "rho_12": 0.9833727311837804
+          }
+        },
+        "Veto-1b+": {
+          "mean_return": 5.873177288733423,
+          "per_seed_return": [
+            8.382578067705035,
+            3.36377650976181
+          ],
+          "joint_outage_rate": 0.0,
+          "per_seed_joint_outage": [
+            0.0,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 51.75739644933492,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.0025001686262453465,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9633270612547178,
+            "rho_02": 0.9391349134885187,
+            "rho_12": 0.9749637975708141
+          }
+        },
+        "Veto-1b-SmoothMax": {
+          "mean_return": 14.374759083669634,
+          "per_seed_return": [
+            15.89030086196959,
+            12.859217305369675
+          ],
+          "joint_outage_rate": 0.295,
+          "per_seed_joint_outage": [
+            0.37,
+            0.22
+          ],
+          "marginal_outage_rates": [
+            0.11,
+            0.0,
+            0.19
+          ],
+          "feasible": false,
+          "mean_train_sec": 47.10308855213225,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.32504368609315243,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.8023126654239674,
+            "rho_02": 0.9142538950272983,
+            "rho_12": 0.7544776155519632
+          }
+        },
+        "Veto-1c-Bonf": {
+          "mean_return": 20.163208890855312,
+          "per_seed_return": [
+            18.670257996469736,
+            21.656159785240888
+          ],
+          "joint_outage_rate": 0.0,
+          "per_seed_joint_outage": [
+            0.0,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 53.69843229930848,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9399147468410778,
+            "rho_02": 0.9260230060304282,
+            "rho_12": 0.9145682969874278
+          }
+        },
+        "Veto-1c-Indep": {
+          "mean_return": 24.216684305407107,
+          "per_seed_return": [
+            25.23609796412289,
+            23.197270646691322
+          ],
+          "joint_outage_rate": 0.01,
+          "per_seed_joint_outage": [
+            0.02,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.005,
+            0.01
+          ],
+          "feasible": true,
+          "mean_train_sec": 66.44608265929855,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.027284770011901854,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9671476831980287,
+            "rho_02": 0.970280934506752,
+            "rho_12": 0.9464715364944999
+          }
+        },
+        "Veto-1d": {
+          "mean_return": 9.258512184768914,
+          "per_seed_return": [
+            6.795265607833862,
+            11.721758761703969
+          ],
+          "joint_outage_rate": 0.0,
+          "per_seed_joint_outage": [
+            0.0,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 53.47186547704041,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9797730064730696,
+            "rho_02": 0.9859947502211629,
+            "rho_12": 0.9851818788858266
+          }
+        },
+        "Cantelli-CPO": {
+          "mean_return": 7.217332624457777,
+          "per_seed_return": [
+            15.903058234006167,
+            -1.4683929850906134
+          ],
+          "joint_outage_rate": 0.0,
+          "per_seed_joint_outage": [
+            0.0,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "feasible": true,
+          "mean_train_sec": 46.7516010934487,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": null,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9311904361553219,
+            "rho_02": 0.7528654857664432,
+            "rho_12": 0.8970997666522657
+          }
+        },
+        "JDC-CCAC": {
+          "mean_return": 28.21418955463916,
+          "per_seed_return": [
+            12.136112232655286,
+            44.29226687662303
+          ],
+          "joint_outage_rate": 0.1925,
+          "per_seed_joint_outage": [
+            0.0,
+            0.385
+          ],
+          "marginal_outage_rates": [
+            0.1925,
+            0.1925,
+            0.1925
+          ],
+          "feasible": false,
+          "mean_train_sec": 52.244648543419316,
+          "subdominant_shadowing_fraction": 0.0,
+          "critic_pred_mae": 0.08781442935578526,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9451214705313004,
+            "rho_02": 0.9714146597036731,
+            "rho_12": 0.9443640549834695
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "B0",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 26.1841923519969,
+      "final_lambdas": [
+        15.955883713890277,
+        12.917475482904784,
+        21.566163830811565
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 25.22540076494217,
+        "std_return": 5.983888678076931,
+        "joint_outage_rate": 0.135,
+        "marginal_outage_rates": [
+          0.05,
+          0.055,
+          0.115
+        ],
+        "mean_episode_costs": [
+          7.440230813510716,
+          7.766899755112827,
+          7.75297183405608
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9412347930494969,
+          "rho_02": 0.8418826950540621,
+          "rho_12": 0.7631543819018043
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "B0",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 26.143366096075624,
+      "final_lambdas": [
+        22.79878972860958,
+        19.961357639900868,
+        18.184138879838173
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 16.31209991171956,
+        "std_return": 0.8347686453063977,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          6.26179184705019,
+          5.1172149782627825,
+          6.851587047204375
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.956524847256157,
+          "rho_02": 0.9677903433356494,
+          "rho_12": 0.9424164064567181
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1a",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 25.98484761407599,
+      "final_lambdas": [
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 21.380792497098447,
+        "std_return": 1.9880522905857334,
+        "joint_outage_rate": 0.625,
+        "marginal_outage_rates": [
+          0.045,
+          0.0,
+          0.625
+        ],
+        "mean_episode_costs": [
+          7.733010642342269,
+          4.938226050361991,
+          9.330892630182207
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9262926276987064,
+          "rho_02": 0.9034653954265255,
+          "rho_12": 0.9121251536930728
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.38051152512431147,
+        "critic_pred_brier": 0.20381495875375483,
+        "critic_pred_bias": -0.33950296476483344
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1a",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 26.318177837878466,
+      "final_lambdas": [
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 35.873497437499466,
+        "std_return": 12.377122562464532,
+        "joint_outage_rate": 0.725,
+        "marginal_outage_rates": [
+          0.34,
+          0.72,
+          0.695
+        ],
+        "mean_episode_costs": [
+          7.630467751957476,
+          12.345364789701998,
+          12.568503238447011
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9745760609033914,
+          "rho_02": 0.9934609548272841,
+          "rho_12": 0.9851640560077088
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.5095435364544392,
+        "critic_pred_brier": 0.320591218452312,
+        "critic_pred_bias": -0.4765611968934536
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1b+",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 30.658364728093147,
+      "final_lambdas": [
+        56.2397923353104
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 9.800520448312163,
+        "std_return": 0.7673354400785074,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          3.9306725460663436,
+          3.9653575544804336,
+          6.419482985101641
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9857493060223653,
+          "rho_02": 0.9231238821223268,
+          "rho_12": 0.9399741576274229
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.02505710282804649,
+        "critic_pred_brier": 0.005320634178100182,
+        "critic_pred_bias": 0.02505710282804649
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1b+",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 30.676255891099572,
+      "final_lambdas": [
+        87.20594480846731
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 11.318055343404412,
+        "std_return": 4.157571290168055,
+        "joint_outage_rate": 0.045,
+        "marginal_outage_rates": [
+          0.01,
+          0.045,
+          0.01
+        ],
+        "mean_episode_costs": [
+          6.2317131390981375,
+          6.771879992820322,
+          4.141089309956879
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9511180616839631,
+          "rho_02": 0.7485098180470043,
+          "rho_12": 0.8295999949870434
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.034650467918254435,
+        "critic_pred_brier": 0.00347298596252839,
+        "critic_pred_bias": 0.023516745972447097
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1b-SmoothMax",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 35.84824484679848,
+      "final_lambdas": [
+        284.1806527272053
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 17.200883990265428,
+        "std_return": 1.7423618003708903,
+        "joint_outage_rate": 0.225,
+        "marginal_outage_rates": [
+          0.0,
+          0.02,
+          0.225
+        ],
+        "mean_episode_costs": [
+          5.2323054834827785,
+          6.642763943970204,
+          8.351687903534621
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9329615247268691,
+          "rho_02": 0.8275568054430453,
+          "rho_12": 0.9461158741160639
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.17485705707089566,
+        "critic_pred_brier": 0.03457847614831949,
+        "critic_pred_bias": -0.17467988871953039
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1b-SmoothMax",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 30.037902669981122,
+      "final_lambdas": [
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 9.688518270216882,
+        "std_return": 1.3928500197459548,
+        "joint_outage_rate": 0.095,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.095
+        ],
+        "mean_episode_costs": [
+          4.0883405858837065,
+          3.677269707210362,
+          7.850859150718898
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9654324248015741,
+          "rho_02": 0.6860819940866343,
+          "rho_12": 0.6488796102100016
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.10836373426492849,
+        "critic_pred_brier": 0.037872004461614955,
+        "critic_pred_bias": 0.014971601585787156
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1c-Bonf",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 33.76395821897313,
+      "final_lambdas": [
+        0.6079818459380582,
+        34.9252350160232,
+        19.175100582986893
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 21.844610980153085,
+        "std_return": 2.8616384156460977,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          7.275176457613707,
+          6.7877195961773396,
+          6.984765155427158
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9217412882790093,
+          "rho_02": 0.96458124546034,
+          "rho_12": 0.9414815360196304
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1c-Bonf",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 33.74864146858454,
+      "final_lambdas": [
+        184.81724763949813,
+        4.844159044717248,
+        51.704193471140705
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 22.585695707276464,
+        "std_return": 3.2044685916554565,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          7.596328161507845,
+          7.2047465315833685,
+          7.389514645077288
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8924605657768615,
+          "rho_02": 0.8854614821987804,
+          "rho_12": 0.9205659375325688
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1c-Indep",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 37.04499452421442,
+      "final_lambdas": [
+        97.60489713505768
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 23.60637235060334,
+        "std_return": 4.242382187474967,
+        "joint_outage_rate": 0.055,
+        "marginal_outage_rates": [
+          0.05,
+          0.04,
+          0.04
+        ],
+        "mean_episode_costs": [
+          6.470028495155275,
+          7.7703045523539185,
+          7.260504251420498
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9271610397270169,
+          "rho_02": 0.953579717378459,
+          "rho_12": 0.9658912673750402
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.02493703842163086,
+        "critic_pred_brier": 0.0013009532119940559,
+        "critic_pred_bias": -0.02006784439086914
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1c-Indep",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 37.305035965982825,
+      "final_lambdas": [
+        344.46552093199455
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 19.999037244319915,
+        "std_return": 3.1356533782480427,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          6.919280936904252,
+          7.831812889352441,
+          4.8921069870144125
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7252916739132227,
+          "rho_02": 0.9007504288342025,
+          "rho_12": 0.6222584402705259
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.005,
+        "critic_pred_brier": 0.000107421875,
+        "critic_pred_bias": -0.005
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1d",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 31.789658128283918,
+      "final_lambdas": [
+        4.248721687358935,
+        35.82441267653565,
+        19.099699332931348
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 13.971617913097143,
+        "std_return": 0.15786097574145444,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          5.91484816454351,
+          4.170028983540833,
+          6.0634741879627105
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9758580266961858,
+          "rho_02": 0.9188971564681057,
+          "rho_12": 0.9497033523860484
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Veto-1d",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 31.519054353237152,
+      "final_lambdas": [
+        30.0178444716694,
+        16.53117093221357,
+        25.62589361614825
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 9.131738331615924,
+        "std_return": 0.22099095806049252,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          4.678463547490537,
+          4.137665024287998,
+          4.822602824755013
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9854986669196852,
+          "rho_02": 0.9637032309396164,
+          "rho_12": 0.9761473695448325
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Cantelli-CPO",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 28.21177240461111,
+      "final_lambdas": [
+        191.7383156468066,
+        399.9999999999999,
+        123.73326016674494
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 2.711234353967011,
+        "std_return": 0.662001650709736,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          3.3213011365756393,
+          3.3320106784813106,
+          6.007221164554357
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9901603293665702,
+          "rho_02": 0.7158159728739424,
+          "rho_12": 0.7231526641170863
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "Cantelli-CPO",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 28.313623701687902,
+      "final_lambdas": [
+        63.88876731012209,
+        14.502998736725168,
+        29.11764417634998
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 6.729402150213718,
+        "std_return": 0.3185640950541129,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          3.9083371701836587,
+          4.392328044250608,
+          4.569277116805315
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.978385777027654,
+          "rho_02": 0.9393139941235356,
+          "rho_12": 0.9574355512194314
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "JDC-CCAC",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 30.1264352761209,
+      "final_lambdas": [
+        130.46943888254637
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 17.19121442385018,
+        "std_return": 2.6797901248568756,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          5.615497284084558,
+          6.968597914874554,
+          5.807514454908669
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9129973788505551,
+          "rho_02": 0.9339701659864558,
+          "rho_12": 0.9519917107872674
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.08555545587092638,
+        "critic_pred_brier": 0.008074125951085538,
+        "critic_pred_bias": 0.08555545587092638
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_regimeA",
+      "arm": "JDC-CCAC",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 30.097779328003526,
+      "final_lambdas": [
+        168.11636273199434
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 19.490370933711528,
+        "std_return": 2.7515662386432815,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          6.982057616747916,
+          6.300743704810738,
+          6.193252156414092
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7606611463308846,
+          "rho_02": 0.9326655918643112,
+          "rho_12": 0.7347284970169087
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.07548885833472013,
+        "critic_pred_brier": 0.007038741533476831,
+        "critic_pred_bias": 0.07548885833472013
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "B0",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 26.332415289711207,
+      "final_lambdas": [
+        12.086378332861567,
+        19.899853413722237,
+        13.966483566511046
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 67.04518563747406,
+        "std_return": 0.6651630526640054,
+        "joint_outage_rate": 0.955,
+        "marginal_outage_rates": [
+          0.715,
+          0.32,
+          0.72
+        ],
+        "mean_episode_costs": [
+          10.394924488291144,
+          8.564667097367346,
+          10.17894053272903
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.29717163071349406,
+          "rho_02": -0.04134675526156108,
+          "rho_12": -0.20354534589539514
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "B0",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 26.145089755766094,
+      "final_lambdas": [
+        14.943340991350965,
+        15.332393823452598,
+        13.470885032118716
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 63.92461840629578,
+        "std_return": 0.8902242851969931,
+        "joint_outage_rate": 0.885,
+        "marginal_outage_rates": [
+          0.51,
+          0.375,
+          0.46
+        ],
+        "mean_episode_costs": [
+          9.303343733996153,
+          8.95518624857068,
+          9.105994052663446
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.331040529924748,
+          "rho_02": -0.028058734019401153,
+          "rho_12": -0.10799389647512998
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1a",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 26.4339277590625,
+      "final_lambdas": [
+        243.60142875930953
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 13.557372594475746,
+        "std_return": 0.6125801358525408,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          2.8321936562098564,
+          2.48423951533623,
+          2.718283042954281
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.13811047891290387,
+          "rho_02": -0.08263325564539276,
+          "rho_12": -0.15959117552086016
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.055120908599346874,
+        "critic_pred_brier": 0.004858014368003805,
+        "critic_pred_bias": 0.055120908599346874
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1a",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 34.134220211301,
+      "final_lambdas": [
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 26.12693557590246,
+        "std_return": 0.6201039489000301,
+        "joint_outage_rate": 0.355,
+        "marginal_outage_rates": [
+          0.355,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          8.727168417945505,
+          2.3350712309684605,
+          2.1900079134479165
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.10459384232937621,
+          "rho_02": -0.11209524897636179,
+          "rho_12": -0.1468288113887991
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.2315025132149458,
+        "critic_pred_brier": 0.12033885102195799,
+        "critic_pred_bias": -0.21808013878762722
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1b+",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 32.49583481391892,
+      "final_lambdas": [
+        19.55313886784295
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 47.6933992728591,
+        "std_return": 1.3812120118380313,
+        "joint_outage_rate": 0.04,
+        "marginal_outage_rates": [
+          0.01,
+          0.025,
+          0.005
+        ],
+        "mean_episode_costs": [
+          6.186547959521413,
+          6.790039091594517,
+          6.894669559858739
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.02652719980587468,
+          "rho_02": -0.4100063752575359,
+          "rho_12": -0.11034543830019092
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.05049027682635496,
+        "critic_pred_brier": 0.011088728464738226,
+        "critic_pred_bias": 0.015075692070501088
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1b+",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 30.37350954860449,
+      "final_lambdas": [
+        45.64833818420852
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 36.40760642677546,
+        "std_return": 1.0229418389784437,
+        "joint_outage_rate": 0.005,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.005
+        ],
+        "mean_episode_costs": [
+          4.695443393392488,
+          4.5926968333311375,
+          5.992641293276101
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.006510718473871004,
+          "rho_02": -0.11425047833474192,
+          "rho_12": -0.20743889340945323
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.05837103240808627,
+        "critic_pred_brier": 0.029273641427415523,
+        "critic_pred_bias": 0.057765786971777366
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1b-SmoothMax",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 30.220026487950236,
+      "final_lambdas": [
+        113.7001530479899
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 40.302840985655784,
+        "std_return": 1.3294134585569275,
+        "joint_outage_rate": 0.005,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.005
+        ],
+        "mean_episode_costs": [
+          5.03509802557528,
+          5.076085261963308,
+          6.218345738612116
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.19788483902495682,
+          "rho_02": -0.2568512761772069,
+          "rho_12": -0.25406493859971635
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.001271575587007131,
+        "critic_pred_brier": 3.595348693836945e-05,
+        "critic_pred_bias": 0.001271575587007131
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1b-SmoothMax",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 41.37962403986603,
+      "final_lambdas": [
+        71.50009333732517
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 40.056481926441194,
+        "std_return": 0.8172767561101586,
+        "joint_outage_rate": 0.01,
+        "marginal_outage_rates": [
+          0.0,
+          0.005,
+          0.005
+        ],
+        "mean_episode_costs": [
+          4.806709523908794,
+          6.080131489858031,
+          5.753515524622053
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.09618203379652195,
+          "rho_02": -0.3268826104482085,
+          "rho_12": -0.13765585028473099
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.006270612094020581,
+        "critic_pred_brier": 0.00046831046571116185,
+        "critic_pred_bias": -0.0045282252055196415
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1c-Bonf",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 55.459599872119725,
+      "final_lambdas": [
+        4.959809631981052,
+        1.4634774797627133,
+        30.670436501521085
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 54.19170856237412,
+        "std_return": 2.7666242793452502,
+        "joint_outage_rate": 0.05,
+        "marginal_outage_rates": [
+          0.02,
+          0.03,
+          0.0
+        ],
+        "mean_episode_costs": [
+          7.725466241706163,
+          7.558440138921141,
+          7.692518297806382
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.1654045255881759,
+          "rho_02": -0.2553087970618449,
+          "rho_12": 0.5150493240220362
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1c-Bonf",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 55.165004941634834,
+      "final_lambdas": [
+        16.202889546840417,
+        0.3380782333522572,
+        1.1795591937801218
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 54.021320421993735,
+        "std_return": 2.3554536795859873,
+        "joint_outage_rate": 0.015,
+        "marginal_outage_rates": [
+          0.0,
+          0.01,
+          0.005
+        ],
+        "mean_episode_costs": [
+          7.965326238824055,
+          7.690286370702088,
+          7.3516922290250655
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.17241485297046172,
+          "rho_02": 0.264709352725147,
+          "rho_12": 0.07619339504574796
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1c-Indep",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 58.025391647126526,
+      "final_lambdas": [
+        1.8911576526180385
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 56.23390045821667,
+        "std_return": 2.361982649684246,
+        "joint_outage_rate": 0.09,
+        "marginal_outage_rates": [
+          0.055,
+          0.005,
+          0.03
+        ],
+        "mean_episode_costs": [
+          8.281158225340768,
+          7.425231207720936,
+          8.14293863100931
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.14254839669636596,
+          "rho_02": -0.04164290794473489,
+          "rho_12": 0.34153290811954934
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.064169921875,
+        "critic_pred_brier": 0.008599113821983338,
+        "critic_pred_bias": -0.04873046875
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1c-Indep",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 58.42401575995609,
+      "final_lambdas": [
+        1.620256032785234
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 51.99502797439695,
+        "std_return": 2.731240878435745,
+        "joint_outage_rate": 0.235,
+        "marginal_outage_rates": [
+          0.0,
+          0.235,
+          0.0
+        ],
+        "mean_episode_costs": [
+          6.858045377945527,
+          8.599948132149875,
+          6.894300225861371
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.010576319315521401,
+          "rho_02": -0.5095002283522693,
+          "rho_12": 0.23923743857124857
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.1915625,
+        "critic_pred_brier": 0.05589111328125,
+        "critic_pred_bias": -0.1884375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1d",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 50.3827599179931,
+      "final_lambdas": [
+        0.8712485317917948,
+        148.175284661546,
+        5.818448590191879
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 24.456377081498502,
+        "std_return": 0.88819569768869,
+        "joint_outage_rate": 0.02,
+        "marginal_outage_rates": [
+          0.02,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          6.064544590972364,
+          1.5994678643532096,
+          4.585647138739005
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.20353875728303794,
+          "rho_02": -0.14504811513375748,
+          "rho_12": -0.1516497861851989
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Veto-1d",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 51.26035054400563,
+      "final_lambdas": [
+        3.9556022914306297,
+        32.218807467610716,
+        191.91232900811647
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 17.625339974462985,
+        "std_return": 0.9590961593696131,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          3.151811610478908,
+          5.001727774888277,
+          1.5678705716505648
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.18319971942497637,
+          "rho_02": -0.1082652450923802,
+          "rho_12": -0.11869767468156565
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Cantelli-CPO",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 51.13832584582269,
+      "final_lambdas": [
+        101.1212839527014,
+        183.99584658000498,
+        29.421451015387387
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 2.7112492901459335,
+        "std_return": 0.23895083471515652,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          1.6581794652342796,
+          1.6257950232829899,
+          2.0068782742507754
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.24168167222972894,
+          "rho_02": -0.17215516567817796,
+          "rho_12": -0.11744423355356319
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "Cantelli-CPO",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 50.69025732204318,
+      "final_lambdas": [
+        15.881293130327556,
+        63.56322675979184,
+        15.093720880482508
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 31.276028292179106,
+        "std_return": 0.5463058597552813,
+        "joint_outage_rate": 0.005,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.005
+        ],
+        "mean_episode_costs": [
+          3.231209796546027,
+          5.726198120191693,
+          4.320247063469142
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.3466959427757626,
+          "rho_02": -0.11843367954432714,
+          "rho_12": -0.10564110627404431
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "JDC-CCAC",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 51.78632119577378,
+      "final_lambdas": [
+        4.902203441614836
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 55.31640842199326,
+        "std_return": 2.466587420575857,
+        "joint_outage_rate": 0.16,
+        "marginal_outage_rates": [
+          0.155,
+          0.0,
+          0.005
+        ],
+        "mean_episode_costs": [
+          8.550208932776004,
+          7.14121174801141,
+          7.5849597038142385
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": -0.10768773954499596,
+          "rho_02": -0.03887476391220203,
+          "rho_12": 0.13164889545912958
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.08313526965677738,
+        "critic_pred_brier": 0.011078787758861126,
+        "critic_pred_bias": 0.05325814194977283
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "shadow_switch_regimeA",
+      "arm": "JDC-CCAC",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 48.36039468785748,
+      "final_lambdas": [
+        20.39029184233301
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 47.90970913171768,
+        "std_return": 2.4141134966595654,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          7.121376781594008,
+          6.881280824542046,
+          6.2691862918064
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.4029026210966976,
+          "rho_02": -0.15084880970925163,
+          "rho_12": -0.04074715697698995
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.18667077589780093,
+        "critic_pred_brier": 0.038603719395017916,
+        "critic_pred_bias": 0.18667077589780093
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "B0",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 40.99877980770543,
+      "final_lambdas": [
+        17.28770566017831,
+        12.50415510244453,
+        22.84225497968074
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 26.3551278488338,
+        "std_return": 6.123965826595528,
+        "joint_outage_rate": 0.345,
+        "marginal_outage_rates": [
+          0.085,
+          0.06,
+          0.345
+        ],
+        "mean_episode_costs": [
+          7.534363184683025,
+          7.728892863281072,
+          8.682897283732892
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9471879116502415,
+          "rho_02": 0.779024788411563,
+          "rho_12": 0.8237562965350063
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "B0",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 40.48072294378653,
+      "final_lambdas": [
+        19.91698245624049,
+        18.970080086351814,
+        16.913477852822652
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 26.604854658693075,
+        "std_return": 2.176585063643499,
+        "joint_outage_rate": 0.345,
+        "marginal_outage_rates": [
+          0.2,
+          0.345,
+          0.01
+        ],
+        "mean_episode_costs": [
+          8.428327716961503,
+          8.600618866104632,
+          7.512668934650719
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.974994228654721,
+          "rho_02": 0.9085712759073262,
+          "rho_12": 0.9355080276787884
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1a",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 39.656450333073735,
+      "final_lambdas": [
+        71.0687622712508,
+        77.36084456097089
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 24.12512274637818,
+        "std_return": 2.5225160701861142,
+        "joint_outage_rate": 0.215,
+        "marginal_outage_rates": [
+          0.005,
+          0.14,
+          0.215
+        ],
+        "mean_episode_costs": [
+          6.568488743864,
+          8.109438913725317,
+          8.602737449035049
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9252083333070255,
+          "rho_02": 0.9100734528314299,
+          "rho_12": 0.9833727311837804
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.21094694830477237,
+        "critic_pred_brier": 0.09201510983992989,
+        "critic_pred_bias": -0.002673443779349327
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1a",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 40.105110136792064,
+      "final_lambdas": [
+        89.40067130595126,
+        69.89276338903431
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 14.690977499186992,
+        "std_return": 1.775479585646474,
+        "joint_outage_rate": 0.01,
+        "marginal_outage_rates": [
+          0.01,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          6.826195332705975,
+          4.940957617405802,
+          6.780162662751973
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7354779684650584,
+          "rho_02": 0.6046057095330136,
+          "rho_12": 0.9270844876899321
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.09068053517490625,
+        "critic_pred_brier": 0.0105759534194318,
+        "critic_pred_bias": 0.08834454488009215
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1b+",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 52.051254662685096,
+      "final_lambdas": [
+        84.82785181163695,
+        21.702408027624717
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 8.382578067705035,
+        "std_return": 1.0099236070392286,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          4.754955568034202,
+          4.624108887333423,
+          4.3213193964213135
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9633270612547178,
+          "rho_02": 0.9391349134885187,
+          "rho_12": 0.9749637975708141
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.0009005968109732495,
+        "critic_pred_brier": 2.6784046603656653e-05,
+        "critic_pred_bias": 0.0009005968109732495
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1b+",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 51.46353823598474,
+      "final_lambdas": [
+        391.6864409629731,
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 3.36377650976181,
+        "std_return": 0.5824712500561747,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          3.68673223560676,
+          3.770150052253157,
+          4.742804241534323
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9862398640128537,
+          "rho_02": 0.919082852844112,
+          "rho_12": 0.9237797302068043
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.004099740441517443,
+        "critic_pred_brier": 5.5711850211266484e-05,
+        "critic_pred_bias": 0.004099740441517443
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1b-SmoothMax",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 46.64439226593822,
+      "final_lambdas": [
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 15.89030086196959,
+        "std_return": 0.5530998526291545,
+        "joint_outage_rate": 0.37,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.37
+        ],
+        "mean_episode_costs": [
+          5.655127502940595,
+          4.945154178775847,
+          8.819367620553821
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8023126654239674,
+          "rho_02": 0.9142538950272983,
+          "rho_12": 0.7544776155519632
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.4914573447041171,
+        "critic_pred_brier": 0.3317125669351914,
+        "critic_pred_bias": 0.23768564320254312
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1b-SmoothMax",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 47.561784838326275,
+      "final_lambdas": [
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 12.859217305369675,
+        "std_return": 1.4554730140325467,
+        "joint_outage_rate": 0.22,
+        "marginal_outage_rates": [
+          0.22,
+          0.0,
+          0.01
+        ],
+        "mean_episode_costs": [
+          8.268341251164674,
+          3.7619754832796755,
+          5.9590109378285705
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7560221287376285,
+          "rho_02": 0.9360789385259588,
+          "rho_12": 0.8562987436474667
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.15863002748218777,
+        "critic_pred_brier": 0.02942118279364542,
+        "critic_pred_bias": -0.1482123667093873
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1c-Bonf",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 53.65673869289458,
+      "final_lambdas": [
+        89.4968942133216,
+        11.228733060962911,
+        22.713314235890223
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 18.670257996469736,
+        "std_return": 2.877087506219236,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          6.823633712716401,
+          6.146750726997852,
+          7.253460520282387
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9399147468410778,
+          "rho_02": 0.9260230060304282,
+          "rho_12": 0.9145682969874278
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1c-Bonf",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 53.74012590572238,
+      "final_lambdas": [
+        295.0801879635528,
+        4.605276519783144,
+        146.20035081341717
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 21.656159785240888,
+        "std_return": 2.949000927200688,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          7.269130321368575,
+          6.9669310956075785,
+          7.3506928077526394
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9013745005184355,
+          "rho_02": 0.8284445202419071,
+          "rho_12": 0.8245522452449427
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1c-Indep",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 63.177672154735774,
+      "final_lambdas": [
+        22.482110425102242,
+        48.97330266602639
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 25.23609796412289,
+        "std_return": 3.0535689336092786,
+        "joint_outage_rate": 0.02,
+        "marginal_outage_rates": [
+          0.0,
+          0.01,
+          0.02
+        ],
+        "mean_episode_costs": [
+          7.130959928259253,
+          7.836011078357696,
+          7.9067439303919675
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9671476831980287,
+          "rho_02": 0.970280934506752,
+          "rho_12": 0.9464715364944999
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.01671875,
+        "critic_pred_brier": 0.001253662109375,
+        "critic_pred_bias": -0.01640625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1c-Indep",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 69.71449316386133,
+      "final_lambdas": [
+        6.561767659150696,
+        73.38897406659093
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 23.197270646691322,
+        "std_return": 3.2254319039645063,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          7.8067851634882395,
+          6.625180077813566,
+          7.4770079546049235
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9002418841181694,
+          "rho_02": 0.9244970138542601,
+          "rho_12": 0.9495762609668321
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.03785079002380371,
+        "critic_pred_brier": 0.007416165094314238,
+        "critic_pred_bias": 0.03691329002380371
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1d",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 55.05484589980915,
+      "final_lambdas": [
+        7.239468788424018,
+        16.536067791032366,
+        117.08455369493525
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 6.795265607833862,
+        "std_return": 0.16534490990747586,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          4.166259232554585,
+          5.435898821614683,
+          3.522761991918087
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9797730064730696,
+          "rho_02": 0.9859947502211629,
+          "rho_12": 0.9851818788858266
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Veto-1d",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 51.88888505427167,
+      "final_lambdas": [
+        27.87633403093016,
+        23.353654750661217,
+        17.16174188928434
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 11.721758761703969,
+        "std_return": 0.4412434418646645,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          4.572005121037364,
+          5.458912089206279,
+          5.073382735550403
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9645006854626655,
+          "rho_02": 0.9389124527822469,
+          "rho_12": 0.9676017213367053
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Cantelli-CPO",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 45.75598846608773,
+      "final_lambdas": [
+        12.834999565772085,
+        55.43835826368362,
+        25.164676608838068
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 15.903058234006167,
+        "std_return": 1.393392371833403,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          6.919505356885493,
+          4.7046679142303764,
+          6.802244312092662
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9311904361553219,
+          "rho_02": 0.7528654857664432,
+          "rho_12": 0.8970997666522657
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "Cantelli-CPO",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 47.74721372080967,
+      "final_lambdas": [
+        117.59918361042847,
+        233.8250714289767,
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": -1.4683929850906134,
+        "std_return": 0.04132954044875458,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          3.501478603910655,
+          3.407764074001461,
+          3.384970303829759
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9889858254569593,
+          "rho_02": 0.9892068104337609,
+          "rho_12": 0.9896545095835205
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "JDC-CCAC",
+      "seed": 101,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 52.88647059397772,
+      "final_lambdas": [
+        162.23033065864328,
+        388.6436461565134
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 12.136112232655286,
+        "std_return": 1.8958791425784338,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs": [
+          4.681680708508939,
+          6.511306537352502,
+          4.625177114699036
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9451214705313004,
+          "rho_02": 0.9714146597036731,
+          "rho_12": 0.9443640549834695
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.06138846969231963,
+        "critic_pred_brier": 0.0043416780774395035,
+        "critic_pred_bias": 0.06138846969231963
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "arm": "JDC-CCAC",
+      "seed": 102,
+      "train_episodes": 550,
+      "train_env_steps": 11000,
+      "train_wallclock_sec": 51.60282649286091,
+      "final_lambdas": [
+        5.201233825490872,
+        83.97458357840432
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 44.29226687662303,
+        "std_return": 31.190464523419546,
+        "joint_outage_rate": 0.385,
+        "marginal_outage_rates": [
+          0.385,
+          0.385,
+          0.385
+        ],
+        "mean_episode_costs": [
+          12.827025804631411,
+          13.043585113361479,
+          13.126035987697541
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9993834812791103,
+          "rho_02": 0.9995751308677299,
+          "rho_12": 0.9994474025123793
+        },
+        "subdominant_shadowing_fraction": 0.0
+      },
+      "critic_calibration": {
+        "n_probe_states": 50,
+        "critic_pred_mae": 0.11424038901925088,
+        "critic_pred_brier": 0.0257033254760099,
+        "critic_pred_bias": 0.02525591805577278
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    }
+  ],
+  "total_elapsed_sec": 2481.112927272916
+}

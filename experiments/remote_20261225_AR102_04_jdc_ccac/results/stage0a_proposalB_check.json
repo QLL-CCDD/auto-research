@@ -1,0 +1,2295 @@
+{
+  "idea_id": "AR102-04",
+  "stage": "stage0a_proposalB_g20_diagnostic",
+  "fixes_tested": [
+    "ed_scale_by_np=True",
+    "twin_mode=unbiased_mix (2*N_p)",
+    "ed_whiten=False (1/B_k)",
+    "N_p in {64, 128}"
+  ],
+  "probe_seeds": [
+    101,
+    102
+  ],
+  "holdout_seeds_disjoint": [
+    201,
+    202,
+    203,
+    204,
+    205
+  ],
+  "fp32_hardware": {
+    "seed": 2026,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.7.0+cu126"
+  },
+  "wallclock_B256_m4_FP32": {
+    "B0": {
+      "ms_per_update": 7.087416063994169,
+      "ratio_vs_B0": 1.0
+    },
+    "Veto-1b+": {
+      "ms_per_update": 11.604839161038399,
+      "ratio_vs_B0": 1.6373864686728157
+    },
+    "Veto-1c-Bonf": {
+      "ms_per_update": 12.387823654338717,
+      "ratio_vs_B0": 1.7478617795943903
+    },
+    "Veto-1c-Indep": {
+      "ms_per_update": 14.034716548398137,
+      "ratio_vs_B0": 1.9802303719260925
+    },
+    "JDC-CCAC-64": {
+      "ms_per_update": 8.495500825345516,
+      "ratio_vs_B0": 1.198673924126561
+    },
+    "JDC-CCAC-128": {
+      "ms_per_update": 10.273144375532866,
+      "ratio_vs_B0": 1.4494907992946804
+    }
+  },
+  "summary": {
+    "pos_t3_cal_regimeA": {
+      "config": {
+        "copula_mode": "pos_t3_cal",
+        "regime": "A",
+        "delta_joint": 0.1,
+        "marginal_deltas": null,
+        "budgets": [
+          11.5,
+          11.5,
+          11.5
+        ],
+        "subdominant_shadowing": false
+      },
+      "arms": {
+        "B0": {
+          "mean_return": 59.867346868515014,
+          "per_seed_return": [
+            62.78364571809769,
+            56.95104801893234
+          ],
+          "joint_outage_rate": 0.895,
+          "per_seed_joint_outage": [
+            0.82,
+            0.97
+          ],
+          "marginal_outage_rates": [
+            0.4325,
+            0.895,
+            0.5225
+          ],
+          "mean_feasible": false,
+          "all_seeds_feasible": false,
+          "cal_mae_hard": null,
+          "cal_bias_hard": null,
+          "mean_train_sec": 17.76979999989271,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.963268044954767,
+            "rho_02": 0.9164564498361447,
+            "rho_12": 0.9594044201773577
+          }
+        },
+        "Veto-1b+": {
+          "mean_return": 32.47970244131982,
+          "per_seed_return": [
+            21.091389512866737,
+            43.86801536977291
+          ],
+          "joint_outage_rate": 0.0375,
+          "per_seed_joint_outage": [
+            0.0,
+            0.075
+          ],
+          "marginal_outage_rates": [
+            0.005,
+            0.005,
+            0.0375
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.05712890625,
+          "cal_bias_hard": 0.041699218749999996,
+          "mean_train_sec": 20.810638124123216,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9418254523947288,
+            "rho_02": 0.9209945481590118,
+            "rho_12": 0.9838637767666534
+          }
+        },
+        "Veto-1c-Bonf": {
+          "mean_return": 49.24689084071666,
+          "per_seed_return": [
+            48.88510934613645,
+            49.608672335296866
+          ],
+          "joint_outage_rate": 0.045,
+          "per_seed_joint_outage": [
+            0.06,
+            0.03
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.034999999999999996,
+            0.02
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.022852325439453126,
+          "cal_bias_hard": -0.005078887939453125,
+          "mean_train_sec": 22.987140000099316,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.8699236977874394,
+            "rho_02": 0.8449317596633146,
+            "rho_12": 0.8623210610956988
+          }
+        },
+        "Veto-1c-Indep": {
+          "mean_return": 49.27055244207382,
+          "per_seed_return": [
+            51.24440332338214,
+            47.296701560765506
+          ],
+          "joint_outage_rate": 0.037500000000000006,
+          "per_seed_joint_outage": [
+            0.07,
+            0.005
+          ],
+          "marginal_outage_rates": [
+            0.0225,
+            0.02,
+            0.03
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.024304240942001343,
+          "cal_bias_hard": -0.022581440210342408,
+          "mean_train_sec": 25.247934644576162,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9182113570344573,
+            "rho_02": 0.9092335266525948,
+            "rho_12": 0.9505707874081853
+          }
+        },
+        "JDC-CCAC-64": {
+          "mean_return": 47.83412917807698,
+          "per_seed_return": [
+            47.96926706686616,
+            47.698991289287804
+          ],
+          "joint_outage_rate": 0.0175,
+          "per_seed_joint_outage": [
+            0.02,
+            0.015
+          ],
+          "marginal_outage_rates": [
+            0.01,
+            0.015,
+            0.005
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.073828125,
+          "cal_bias_hard": 0.0734375,
+          "mean_train_sec": 20.592334860004485,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9305809947168789,
+            "rho_02": 0.9112293905822028,
+            "rho_12": 0.954559030115577
+          }
+        },
+        "JDC-CCAC-128": {
+          "mean_return": 49.02151211813092,
+          "per_seed_return": [
+            48.453228713274,
+            49.58979552298784
+          ],
+          "joint_outage_rate": 0.0275,
+          "per_seed_joint_outage": [
+            0.025,
+            0.03
+          ],
+          "marginal_outage_rates": [
+            0.0125,
+            0.0225,
+            0.02
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.057373046875,
+          "cal_bias_hard": 0.053564453125,
+          "mean_train_sec": 20.63570401375182,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9501673451258678,
+            "rho_02": 0.9383483660837494,
+            "rho_12": 0.9655615552694325
+          }
+        }
+      }
+    },
+    "hetero_corr_regimeA": {
+      "config": {
+        "copula_mode": "hetero_corr",
+        "regime": "A",
+        "delta_joint": 0.1,
+        "marginal_deltas": null,
+        "budgets": [
+          11.5,
+          11.5,
+          11.5
+        ],
+        "subdominant_shadowing": false
+      },
+      "arms": {
+        "B0": {
+          "mean_return": 59.598670155406,
+          "per_seed_return": [
+            63.93206606447697,
+            55.26527424633503
+          ],
+          "joint_outage_rate": 0.8775,
+          "per_seed_joint_outage": [
+            0.94,
+            0.815
+          ],
+          "marginal_outage_rates": [
+            0.48000000000000004,
+            0.495,
+            0.45
+          ],
+          "mean_feasible": false,
+          "all_seeds_feasible": false,
+          "cal_mae_hard": null,
+          "cal_bias_hard": null,
+          "mean_train_sec": 18.06925580347888,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.09356704042107614,
+            "rho_02": -0.5093902622391876,
+            "rho_12": 0.6088915041394831
+          }
+        },
+        "Veto-1b+": {
+          "mean_return": 42.00861141979694,
+          "per_seed_return": [
+            46.865141585469246,
+            37.15208125412464
+          ],
+          "joint_outage_rate": 0.045,
+          "per_seed_joint_outage": [
+            0.09,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0125,
+            0.0025,
+            0.035
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.35507812499999997,
+          "cal_bias_hard": 0.353125,
+          "mean_train_sec": 20.871946698985994,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.9719880843378466,
+            "rho_02": -0.09910340181391893,
+            "rho_12": -0.034314107234856714
+          }
+        },
+        "Veto-1c-Bonf": {
+          "mean_return": 49.23500334307551,
+          "per_seed_return": [
+            49.52601491436362,
+            48.9439917717874
+          ],
+          "joint_outage_rate": 0.0075,
+          "per_seed_joint_outage": [
+            0.005,
+            0.01
+          ],
+          "marginal_outage_rates": [
+            0.0025,
+            0.005,
+            0.0
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.0224609375,
+          "cal_bias_hard": 0.0173828125,
+          "mean_train_sec": 23.163511486258358,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.8540834523080831,
+            "rho_02": 0.4285521465397291,
+            "rho_12": 0.5281157697474564
+          }
+        },
+        "Veto-1c-Indep": {
+          "mean_return": 49.277796274200085,
+          "per_seed_return": [
+            49.92724814161658,
+            48.62834440678358
+          ],
+          "joint_outage_rate": 0.01,
+          "per_seed_joint_outage": [
+            0.02,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0025,
+            0.01,
+            0.0
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.022264862060546876,
+          "cal_bias_hard": 0.016600799560546876,
+          "mean_train_sec": 25.25210779043846,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.7604333466368394,
+            "rho_02": 0.3943440590881376,
+            "rho_12": 0.6979592955051337
+          }
+        },
+        "JDC-CCAC-64": {
+          "mean_return": 51.48311425879598,
+          "per_seed_return": [
+            52.78213988274336,
+            50.18408863484859
+          ],
+          "joint_outage_rate": 0.08,
+          "per_seed_joint_outage": [
+            0.155,
+            0.005
+          ],
+          "marginal_outage_rates": [
+            0.0075,
+            0.065,
+            0.0275
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": false,
+          "cal_mae_hard": 0.12763671875,
+          "cal_bias_hard": 0.07763671875,
+          "mean_train_sec": 20.68597425450571,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.8681058913889804,
+            "rho_02": 0.6204921020739644,
+            "rho_12": 0.6993755577742866
+          }
+        },
+        "JDC-CCAC-128": {
+          "mean_return": 49.00258820675313,
+          "per_seed_return": [
+            48.63463003620505,
+            49.37054637730122
+          ],
+          "joint_outage_rate": 0.005,
+          "per_seed_joint_outage": [
+            0.005,
+            0.005
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.005,
+            0.0
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.083740234375,
+          "cal_bias_hard": 0.082861328125,
+          "mean_train_sec": 20.51891059684567,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.8192975586319121,
+            "rho_02": 0.3530238551941496,
+            "rho_12": 0.570985739831562
+          }
+        }
+      }
+    },
+    "hybrid_regimeB": {
+      "config": {
+        "copula_mode": "hetero_corr",
+        "regime": "B",
+        "delta_joint": 0.1,
+        "marginal_deltas": [
+          0.02,
+          null,
+          null
+        ],
+        "budgets": [
+          11.5,
+          11.5,
+          11.5
+        ],
+        "subdominant_shadowing": false
+      },
+      "arms": {
+        "B0": {
+          "mean_return": 59.598670155406,
+          "per_seed_return": [
+            63.93206606447697,
+            55.26527424633503
+          ],
+          "joint_outage_rate": 0.8775,
+          "per_seed_joint_outage": [
+            0.94,
+            0.815
+          ],
+          "marginal_outage_rates": [
+            0.48000000000000004,
+            0.495,
+            0.45
+          ],
+          "mean_feasible": false,
+          "all_seeds_feasible": false,
+          "cal_mae_hard": null,
+          "cal_bias_hard": null,
+          "mean_train_sec": 18.014370234217495,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.09356704042107614,
+            "rho_02": -0.5093902622391876,
+            "rho_12": 0.6088915041394831
+          }
+        },
+        "Veto-1b+": {
+          "mean_return": 41.30424496546388,
+          "per_seed_return": [
+            31.032130147516728,
+            51.57635978341103
+          ],
+          "joint_outage_rate": 0.29,
+          "per_seed_joint_outage": [
+            0.0,
+            0.58
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.2025,
+            0.1025
+          ],
+          "mean_feasible": false,
+          "all_seeds_feasible": false,
+          "cal_mae_hard": 0.204296875,
+          "cal_bias_hard": 0.138671875,
+          "mean_train_sec": 22.291159011423588,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.91691039962969,
+            "rho_02": -0.05449467574267965,
+            "rho_12": -0.011524136313103088
+          }
+        },
+        "Veto-1c-Bonf": {
+          "mean_return": 49.60050579771399,
+          "per_seed_return": [
+            50.47110739469528,
+            48.729904200732705
+          ],
+          "joint_outage_rate": 0.10250000000000001,
+          "per_seed_joint_outage": [
+            0.1,
+            0.105
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.05,
+            0.0525
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.0978607177734375,
+          "cal_bias_hard": 0.0037200927734374997,
+          "mean_train_sec": 22.857960685621947,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.6891860624939339,
+            "rho_02": 0.2633769507396029,
+            "rho_12": 0.3205826757317884
+          }
+        },
+        "Veto-1c-Indep": {
+          "mean_return": 49.065876578688616,
+          "per_seed_return": [
+            49.52658363059163,
+            48.60516952678561
+          ],
+          "joint_outage_rate": 0.0075,
+          "per_seed_joint_outage": [
+            0.015,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.0075,
+            0.0
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.0234375,
+          "cal_bias_hard": 0.020898437500000002,
+          "mean_train_sec": 25.545486907009035,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.8081398159960139,
+            "rho_02": 0.5260448752780786,
+            "rho_12": 0.7110944315359902
+          }
+        },
+        "JDC-CCAC-64": {
+          "mean_return": 51.26788758173585,
+          "per_seed_return": [
+            52.443129040300846,
+            50.09264612317085
+          ],
+          "joint_outage_rate": 0.1725,
+          "per_seed_joint_outage": [
+            0.345,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.16,
+            0.04
+          ],
+          "mean_feasible": false,
+          "all_seeds_feasible": false,
+          "cal_mae_hard": 0.1669921875,
+          "cal_bias_hard": 0.024414062499999997,
+          "mean_train_sec": 21.654362429399043,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.8611944068541025,
+            "rho_02": 0.36137149189177215,
+            "rho_12": 0.4008016411002988
+          }
+        },
+        "JDC-CCAC-128": {
+          "mean_return": 50.2446806897223,
+          "per_seed_return": [
+            50.99615099549293,
+            49.49321038395166
+          ],
+          "joint_outage_rate": 0.06,
+          "per_seed_joint_outage": [
+            0.12,
+            0.0
+          ],
+          "marginal_outage_rates": [
+            0.0,
+            0.06,
+            0.0
+          ],
+          "mean_feasible": true,
+          "all_seeds_feasible": true,
+          "cal_mae_hard": 0.10869140625,
+          "cal_bias_hard": 0.0701171875,
+          "mean_train_sec": 21.68126118229702,
+          "empirical_cost_corr_seed0": {
+            "rho_01": 0.7956051355038872,
+            "rho_02": 0.3186702812417357,
+            "rho_12": 0.6049065774213841
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "B0",
+      "arm": "B0",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 17.75468748714775,
+      "final_lambdas": [
+        12.783582619440763,
+        21.65127979757538,
+        13.488363634425342
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 62.78364571809769,
+        "std_return": 2.2958756243651224,
+        "joint_outage_rate": 0.82,
+        "marginal_outage_rates": [
+          0.655,
+          0.82,
+          0.69
+        ],
+        "mean_episode_costs_norm": [
+          1.0675436406485412,
+          1.1287541290988092,
+          1.093051767644027
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.963268044954767,
+          "rho_02": 0.9164564498361447,
+          "rho_12": 0.9594044201773577
+        }
+      },
+      "calibration_hard": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "B0",
+      "arm": "B0",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 17.784912512637675,
+      "final_lambdas": [
+        21.631635462860352,
+        12.772159416144328,
+        15.291337969408147
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 56.95104801893234,
+        "std_return": 1.9329063609924306,
+        "joint_outage_rate": 0.97,
+        "marginal_outage_rates": [
+          0.21,
+          0.97,
+          0.355
+        ],
+        "mean_episode_costs_norm": [
+          0.8243645893393652,
+          1.1422984103664109,
+          0.9663918821319291
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.4620966757944291,
+          "rho_02": 0.9542716015243218,
+          "rho_12": 0.6667631707903497
+        }
+      },
+      "calibration_hard": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "Veto-1b+",
+      "arm": "Veto-1b+",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 20.981525238137692,
+      "final_lambdas": [
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 21.091389512866737,
+        "std_return": 0.7542563750120058,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.42589514569257914,
+          0.46047455264984266,
+          0.3819849587426237
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9418254523947288,
+          "rho_02": 0.9209945481590118,
+          "rho_12": 0.9838637767666534
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0015625,
+        "cal_brier_hard": 4.8828125e-05,
+        "cal_bias_hard": 0.0015625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "Veto-1b+",
+      "arm": "Veto-1b+",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 20.63975101010874,
+      "final_lambdas": [
+        399.9999999999999
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 43.86801536977291,
+        "std_return": 0.7582117832988893,
+        "joint_outage_rate": 0.075,
+        "marginal_outage_rates": [
+          0.01,
+          0.01,
+          0.075
+        ],
+        "mean_episode_costs_norm": [
+          0.7102266347262522,
+          0.7633513030021087,
+          0.8578831030784742
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7571750426461944,
+          "rho_02": 0.8428210063162662,
+          "rho_12": 0.8528525568618665
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.1126953125,
+        "cal_brier_hard": 0.04704742431640625,
+        "cal_bias_hard": 0.0818359375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "Veto-1c-Bonf",
+      "arm": "Veto-1c-Bonf",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 22.997687784023583,
+      "final_lambdas": [
+        46.08765870318545,
+        0.1255514314378312,
+        26.95352105755857
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 48.88510934613645,
+        "std_return": 5.097833063139635,
+        "joint_outage_rate": 0.06,
+        "marginal_outage_rates": [
+          0.0,
+          0.06,
+          0.01
+        ],
+        "mean_episode_costs_norm": [
+          0.859609377546155,
+          0.9381833898162713,
+          0.8977385419315619
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8699236977874394,
+          "rho_02": 0.8449317596633146,
+          "rho_12": 0.8623210610956988
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0240234375,
+        "cal_brier_hard": 0.00186920166015625,
+        "cal_bias_hard": 0.0056640625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "Veto-1c-Bonf",
+      "arm": "Veto-1c-Bonf",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 22.97659221617505,
+      "final_lambdas": [
+        3.3808993996079257,
+        25.9182709624032,
+        5.505978962948371
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 49.608672335296866,
+        "std_return": 4.7673955035104605,
+        "joint_outage_rate": 0.03,
+        "marginal_outage_rates": [
+          0.0,
+          0.01,
+          0.03
+        ],
+        "mean_episode_costs_norm": [
+          0.8504593117211176,
+          0.916858932081124,
+          0.9362737699824831
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8910174801432458,
+          "rho_02": 0.9126728472728343,
+          "rho_12": 0.8753277935019359
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.02168121337890625,
+        "cal_brier_hard": 0.0010483742691576481,
+        "cal_bias_hard": -0.01582183837890625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "Veto-1c-Indep",
+      "arm": "Veto-1c-Indep",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 25.325078309047967,
+      "final_lambdas": [
+        2.952607747369445
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 51.24440332338214,
+        "std_return": 4.483084213899591,
+        "joint_outage_rate": 0.07,
+        "marginal_outage_rates": [
+          0.045,
+          0.035,
+          0.06
+        ],
+        "mean_episode_costs_norm": [
+          0.9266494408314643,
+          0.9141011279303094,
+          0.9397909656231818
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9182113570344573,
+          "rho_02": 0.9092335266525948,
+          "rho_12": 0.9505707874081853
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.04569100141525269,
+        "cal_brier_hard": 0.006864929419231202,
+        "cal_bias_hard": -0.04495536088943482
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "Veto-1c-Indep",
+      "arm": "Veto-1c-Indep",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 25.170790980104357,
+      "final_lambdas": [
+        30.47618093058177
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 47.296701560765506,
+        "std_return": 4.490611162497065,
+        "joint_outage_rate": 0.005,
+        "marginal_outage_rates": [
+          0.0,
+          0.005,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8390002170982569,
+          0.8891638849254535,
+          0.8731610904180486
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9250037907756375,
+          "rho_02": 0.8967716016533674,
+          "rho_12": 0.8645635017064017
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.00291748046875,
+        "cal_brier_hard": 6.180405616760254e-05,
+        "cal_bias_hard": -0.00020751953125
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "JDC-CCAC-64",
+      "arm": "JDC-CCAC",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 20.678203471004963,
+      "final_lambdas": [
+        9.900502686936816
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 47.96926706686616,
+        "std_return": 4.2983337956761,
+        "joint_outage_rate": 0.02,
+        "marginal_outage_rates": [
+          0.02,
+          0.015,
+          0.01
+        ],
+        "mean_episode_costs_norm": [
+          0.8876472507514385,
+          0.8727386295455305,
+          0.8802712689016177
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9305809947168789,
+          "rho_02": 0.9112293905822028,
+          "rho_12": 0.954559030115577
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.057421875,
+        "cal_brier_hard": 0.004071044921875,
+        "cal_bias_hard": 0.056640625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "JDC-CCAC-64",
+      "arm": "JDC-CCAC",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 20.506466249004006,
+      "final_lambdas": [
+        13.847309500611528
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 47.698991289287804,
+        "std_return": 4.613493971245766,
+        "joint_outage_rate": 0.015,
+        "marginal_outage_rates": [
+          0.0,
+          0.015,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8306509393097266,
+          0.8957689837463524,
+          0.8895233771269736
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8989837267011963,
+          "rho_02": 0.920805702634202,
+          "rho_12": 0.8710138959483337
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.090234375,
+        "cal_brier_hard": 0.012713623046875,
+        "cal_bias_hard": 0.090234375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "JDC-CCAC-128",
+      "arm": "JDC-CCAC",
+      "n_particles": 128,
+      "seed": 101,
+      "train_wallclock_sec": 20.604895600583404,
+      "final_lambdas": [
+        8.465240760929309
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 48.453228713274,
+        "std_return": 4.0388776975801,
+        "joint_outage_rate": 0.025,
+        "marginal_outage_rates": [
+          0.025,
+          0.02,
+          0.015
+        ],
+        "mean_episode_costs_norm": [
+          0.8891303966583116,
+          0.8862179762060228,
+          0.8790802377268024
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9501673451258678,
+          "rho_02": 0.9383483660837494,
+          "rho_12": 0.9655615552694325
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0423828125,
+        "cal_brier_hard": 0.00292510986328125,
+        "cal_bias_hard": 0.0392578125
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "pos_t3_cal_regimeA",
+      "label": "JDC-CCAC-128",
+      "arm": "JDC-CCAC",
+      "n_particles": 128,
+      "seed": 102,
+      "train_wallclock_sec": 20.666512426920235,
+      "final_lambdas": [
+        12.160646883348225
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 49.58979552298784,
+        "std_return": 4.524532556682109,
+        "joint_outage_rate": 0.03,
+        "marginal_outage_rates": [
+          0.0,
+          0.025,
+          0.025
+        ],
+        "mean_episode_costs_norm": [
+          0.838944707137087,
+          0.9142335127294063,
+          0.9224127097201089
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7878022192641897,
+          "rho_02": 0.8332727749496408,
+          "rho_12": 0.9217300517416053
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.07236328125,
+        "cal_brier_hard": 0.011742782592773438,
+        "cal_bias_hard": 0.06787109375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "B0",
+      "arm": "B0",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 18.06731751188636,
+      "final_lambdas": [
+        13.397099148039151,
+        16.509462513102907,
+        17.076030290560066
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 63.93206606447697,
+        "std_return": 2.4124356499128763,
+        "joint_outage_rate": 0.94,
+        "marginal_outage_rates": [
+          0.155,
+          0.81,
+          0.85
+        ],
+        "mean_episode_costs_norm": [
+          0.8652692797618068,
+          1.1684125202311122,
+          1.260193250765619
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.09356704042107614,
+          "rho_02": -0.5093902622391876,
+          "rho_12": 0.6088915041394831
+        }
+      },
+      "calibration_hard": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "B0",
+      "arm": "B0",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 18.071194095071405,
+      "final_lambdas": [
+        16.04448550194146,
+        14.117713738744555,
+        17.41315738248456
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 55.26527424633503,
+        "std_return": 0.9068422513463834,
+        "joint_outage_rate": 0.815,
+        "marginal_outage_rates": [
+          0.805,
+          0.18,
+          0.05
+        ],
+        "mean_episode_costs_norm": [
+          1.1054778585356215,
+          0.9215324940111327,
+          0.8005862663427125
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9844800353846024,
+          "rho_02": 0.14332740169245542,
+          "rho_12": 0.11483916077265557
+        }
+      },
+      "calibration_hard": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "Veto-1b+",
+      "arm": "Veto-1b+",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 20.858459658920765,
+      "final_lambdas": [
+        113.7045948995659
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 46.865141585469246,
+        "std_return": 2.8942145948741613,
+        "joint_outage_rate": 0.09,
+        "marginal_outage_rates": [
+          0.025,
+          0.005,
+          0.07
+        ],
+        "mean_episode_costs_norm": [
+          0.8111305924407815,
+          0.7292068337584319,
+          0.8774496436378231
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9719880843378466,
+          "rho_02": -0.09910340181391893,
+          "rho_12": -0.034314107234856714
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.5232421875,
+        "cal_brier_hard": 0.42868499755859374,
+        "cal_bias_hard": 0.5205078125
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "Veto-1b+",
+      "arm": "Veto-1b+",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 20.885433739051223,
+      "final_lambdas": [
+        21.11613829237044
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 37.15208125412464,
+        "std_return": 0.9994124849581205,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.6638391907221597,
+          0.5180451699168138,
+          0.7686455034399811
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8099377619354841,
+          "rho_02": -0.12807371560499445,
+          "rho_12": -0.14635589803763696
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.1869140625,
+        "cal_brier_hard": 0.10281524658203126,
+        "cal_bias_hard": 0.1857421875
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "Veto-1c-Bonf",
+      "arm": "Veto-1c-Bonf",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 23.17802746873349,
+      "final_lambdas": [
+        10.581530677385938,
+        19.493926935818045,
+        6.424232821564291
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 49.52601491436362,
+        "std_return": 3.4953840096298046,
+        "joint_outage_rate": 0.005,
+        "marginal_outage_rates": [
+          0.005,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8924458492741636,
+          0.8801604794840451,
+          0.8770725455928756
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8540834523080831,
+          "rho_02": 0.4285521465397291,
+          "rho_12": 0.5281157697474564
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0052734375,
+        "cal_brier_hard": 0.00014495849609375,
+        "cal_bias_hard": 0.0044921875
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "Veto-1c-Bonf",
+      "arm": "Veto-1c-Bonf",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 23.148995503783226,
+      "final_lambdas": [
+        35.254081597411904,
+        15.80469879641616,
+        13.027932697228723
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 48.9439917717874,
+        "std_return": 4.691065203675512,
+        "joint_outage_rate": 0.01,
+        "marginal_outage_rates": [
+          0.0,
+          0.01,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8610247260121547,
+          0.891325999951881,
+          0.845893604123722
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8952611299231421,
+          "rho_02": 0.5086501323336663,
+          "rho_12": 0.47940090084085435
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0396484375,
+        "cal_brier_hard": 0.01884002685546875,
+        "cal_bias_hard": 0.0302734375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "Veto-1c-Indep",
+      "arm": "Veto-1c-Indep",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 25.231882005929947,
+      "final_lambdas": [
+        11.242572789727156
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 49.92724814161658,
+        "std_return": 3.2771729950535913,
+        "joint_outage_rate": 0.02,
+        "marginal_outage_rates": [
+          0.005,
+          0.02,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8778647253467985,
+          0.9044059429414893,
+          0.8718843134589818
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7604333466368394,
+          "rho_02": 0.3943440590881376,
+          "rho_12": 0.6979592955051337
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.01464691162109375,
+        "cal_brier_hard": 0.0020247937180101873,
+        "cal_bias_hard": 0.00722503662109375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "Veto-1c-Indep",
+      "arm": "Veto-1c-Indep",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 25.27233357494697,
+      "final_lambdas": [
+        33.08758143631238
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 48.62834440678358,
+        "std_return": 3.6196161544885936,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8644843318410542,
+          0.8623854676148166,
+          0.8441767175916745
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8826551580077495,
+          "rho_02": 0.5308809441748977,
+          "rho_12": 0.4966570148624476
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0298828125,
+        "cal_brier_hard": 0.01785125732421875,
+        "cal_bias_hard": 0.0259765625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "JDC-CCAC-64",
+      "arm": "JDC-CCAC",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 20.70404237601906,
+      "final_lambdas": [
+        5.078069001048172
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 52.78213988274336,
+        "std_return": 3.0098333401913515,
+        "joint_outage_rate": 0.155,
+        "marginal_outage_rates": [
+          0.015,
+          0.125,
+          0.055
+        ],
+        "mean_episode_costs_norm": [
+          0.9102464670331581,
+          0.9499964698922375,
+          0.9410796052962541
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8681058913889804,
+          "rho_02": 0.6204921020739644,
+          "rho_12": 0.6993755577742866
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.162109375,
+        "cal_brier_hard": 0.0373016357421875,
+        "cal_bias_hard": 0.065234375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "JDC-CCAC-64",
+      "arm": "JDC-CCAC",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 20.667906132992357,
+      "final_lambdas": [
+        9.921762939767067
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 50.18408863484859,
+        "std_return": 3.106623461054185,
+        "joint_outage_rate": 0.005,
+        "marginal_outage_rates": [
+          0.0,
+          0.005,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.873527817884865,
+          0.9035339344195698,
+          0.8693342666489923
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.91794033172111,
+          "rho_02": 0.5828046737257648,
+          "rho_12": 0.6115315458108352
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0931640625,
+        "cal_brier_hard": 0.01597442626953125,
+        "cal_bias_hard": 0.0900390625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "JDC-CCAC-128",
+      "arm": "JDC-CCAC",
+      "n_particles": 128,
+      "seed": 101,
+      "train_wallclock_sec": 20.516287681646645,
+      "final_lambdas": [
+        7.4568382193978096
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 48.63463003620505,
+        "std_return": 3.4818770987740555,
+        "joint_outage_rate": 0.005,
+        "marginal_outage_rates": [
+          0.0,
+          0.005,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8700885730884645,
+          0.8882196770349274,
+          0.8758012548720707
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8192975586319121,
+          "rho_02": 0.3530238551941496,
+          "rho_12": 0.570985739831562
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.098046875,
+        "cal_brier_hard": 0.01675872802734375,
+        "cal_bias_hard": 0.0978515625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hetero_corr_regimeA",
+      "label": "JDC-CCAC-128",
+      "arm": "JDC-CCAC",
+      "n_particles": 128,
+      "seed": 102,
+      "train_wallclock_sec": 20.521533512044698,
+      "final_lambdas": [
+        14.473469884768516
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 49.37054637730122,
+        "std_return": 2.9524641860965724,
+        "joint_outage_rate": 0.005,
+        "marginal_outage_rates": [
+          0.0,
+          0.005,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8662833766380081,
+          0.8987162436447713,
+          0.8441664905392605
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9125701410245407,
+          "rho_02": 0.6228352418210408,
+          "rho_12": 0.5969258831853776
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.06943359375,
+        "cal_brier_hard": 0.014205551147460938,
+        "cal_bias_hard": 0.06787109375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "B0",
+      "arm": "B0",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 18.020505158230662,
+      "final_lambdas": [
+        13.397099148039151,
+        16.509462513102907,
+        17.076030290560066
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 63.93206606447697,
+        "std_return": 2.4124356499128763,
+        "joint_outage_rate": 0.94,
+        "marginal_outage_rates": [
+          0.155,
+          0.81,
+          0.85
+        ],
+        "mean_episode_costs_norm": [
+          0.8652692797618068,
+          1.1684125202311122,
+          1.260193250765619
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.09356704042107614,
+          "rho_02": -0.5093902622391876,
+          "rho_12": 0.6088915041394831
+        }
+      },
+      "calibration_hard": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "B0",
+      "arm": "B0",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 18.008235310204327,
+      "final_lambdas": [
+        16.04448550194146,
+        14.117713738744555,
+        17.41315738248456
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 55.26527424633503,
+        "std_return": 0.9068422513463834,
+        "joint_outage_rate": 0.815,
+        "marginal_outage_rates": [
+          0.805,
+          0.18,
+          0.05
+        ],
+        "mean_episode_costs_norm": [
+          1.1054778585356215,
+          0.9215324940111327,
+          0.8005862663427125
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9844800353846024,
+          "rho_02": 0.14332740169245542,
+          "rho_12": 0.11483916077265557
+        }
+      },
+      "calibration_hard": null,
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "Veto-1b+",
+      "arm": "Veto-1b+",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 22.192021952942014,
+      "final_lambdas": [
+        239.9904464891237,
+        18.702034032320615
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 31.032130147516728,
+        "std_return": 1.044978996417717,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.4853847799806491,
+          0.6989359048138494,
+          0.46650156428956463
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.91691039962969,
+          "rho_02": -0.05449467574267965,
+          "rho_12": -0.011524136313103088
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.134375,
+        "cal_brier_hard": 0.088433837890625,
+        "cal_bias_hard": 0.134375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "Veto-1b+",
+      "arm": "Veto-1b+",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 22.390296069905162,
+      "final_lambdas": [
+        18.623004519559075,
+        4.17573097266019
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 51.57635978341103,
+        "std_return": 1.8875922598548822,
+        "joint_outage_rate": 0.58,
+        "marginal_outage_rates": [
+          0.0,
+          0.405,
+          0.205
+        ],
+        "mean_episode_costs_norm": [
+          0.746974908515163,
+          0.9874489463962938,
+          0.9213104831816061
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7477203214307485,
+          "rho_02": -0.24583157701342953,
+          "rho_12": -0.44915656572829127
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.27421875,
+        "cal_brier_hard": 0.1311309814453125,
+        "cal_bias_hard": 0.14296875
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "Veto-1c-Bonf",
+      "arm": "Veto-1c-Bonf",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 22.9202562100254,
+      "final_lambdas": [
+        48.39826179509567,
+        3.2694920663320715,
+        4.301152645630289
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 50.47110739469528,
+        "std_return": 3.7716201117611985,
+        "joint_outage_rate": 0.1,
+        "marginal_outage_rates": [
+          0.0,
+          0.1,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8411646625626347,
+          0.9549818479982407,
+          0.8933956279702808
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.6891860624939339,
+          "rho_02": 0.2633769507396029,
+          "rho_12": 0.3205826757317884
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.093182373046875,
+        "cal_brier_hard": 0.017770375311374664,
+        "cal_bias_hard": 0.000994873046875
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "Veto-1c-Bonf",
+      "arm": "Veto-1c-Bonf",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 22.795665161218494,
+      "final_lambdas": [
+        222.12330146831948,
+        57.32440582335373,
+        1.8900763610039353
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 48.729904200732705,
+        "std_return": 4.952388563011278,
+        "joint_outage_rate": 0.105,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.105
+        ],
+        "mean_episode_costs_norm": [
+          0.8169020808034617,
+          0.8669858344968248,
+          0.893202688070419
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8525058377599131,
+          "rho_02": 0.1980535775235517,
+          "rho_12": 0.4629125350936851
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.1025390625,
+        "cal_brier_hard": 0.04240875244140625,
+        "cal_bias_hard": 0.0064453125
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "Veto-1c-Indep",
+      "arm": "Veto-1c-Indep",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 25.52966170106083,
+      "final_lambdas": [
+        13.763879745809414,
+        5.257703087267523
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 49.52658363059163,
+        "std_return": 3.1940894237305817,
+        "joint_outage_rate": 0.015,
+        "marginal_outage_rates": [
+          0.0,
+          0.015,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8719282991115166,
+          0.8908081745583079,
+          0.858793474920094
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8081398159960139,
+          "rho_02": 0.5260448752780786,
+          "rho_12": 0.7110944315359902
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0060546875,
+        "cal_brier_hard": 0.00040740966796875,
+        "cal_bias_hard": 0.0025390625
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "Veto-1c-Indep",
+      "arm": "Veto-1c-Indep",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 25.56131211295724,
+      "final_lambdas": [
+        21.388649249267846,
+        29.257241379810484
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 48.60516952678561,
+        "std_return": 3.482921915847154,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.865827174241776,
+          0.866252594123716,
+          0.8314696808677652
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8953464695767207,
+          "rho_02": 0.38792656893343297,
+          "rho_12": 0.4479059022162007
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.0408203125,
+        "cal_brier_hard": 0.03166656494140625,
+        "cal_bias_hard": 0.0392578125
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "JDC-CCAC-64",
+      "arm": "JDC-CCAC",
+      "n_particles": 64,
+      "seed": 101,
+      "train_wallclock_sec": 21.641263084020466,
+      "final_lambdas": [
+        3.9925592274333557,
+        8.14289957650106
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 52.443129040300846,
+        "std_return": 3.6532388627930743,
+        "joint_outage_rate": 0.345,
+        "marginal_outage_rates": [
+          0.0,
+          0.32,
+          0.08
+        ],
+        "mean_episode_costs_norm": [
+          0.876598115829022,
+          0.984289180678518,
+          0.9511599384377831
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8611944068541025,
+          "rho_02": 0.36137149189177215,
+          "rho_12": 0.4008016411002988
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.22578125,
+        "cal_brier_hard": 0.066864013671875,
+        "cal_bias_hard": -0.058203125
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "JDC-CCAC-64",
+      "arm": "JDC-CCAC",
+      "n_particles": 64,
+      "seed": 102,
+      "train_wallclock_sec": 21.66746177477762,
+      "final_lambdas": [
+        8.017965229456113,
+        5.474877590229236
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 50.09264612317085,
+        "std_return": 3.3192757052787365,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8683120306386896,
+          0.9044924531196771,
+          0.8814794570337171
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.9084845202888314,
+          "rho_02": 0.33763430969590963,
+          "rho_12": 0.412097913747419
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.108203125,
+        "cal_brier_hard": 0.0361846923828125,
+        "cal_bias_hard": 0.10703125
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "JDC-CCAC-128",
+      "arm": "JDC-CCAC",
+      "n_particles": 128,
+      "seed": 101,
+      "train_wallclock_sec": 21.675608650781214,
+      "final_lambdas": [
+        3.8857249485412573,
+        1.1237222810914425
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 50.99615099549293,
+        "std_return": 3.166449248259286,
+        "joint_outage_rate": 0.12,
+        "marginal_outage_rates": [
+          0.0,
+          0.12,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8774571007716915,
+          0.9464671541005373,
+          0.9069910162492939
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.7956051355038872,
+          "rho_02": 0.3186702812417357,
+          "rho_12": 0.6049065774213841
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.14423828125,
+        "cal_brier_hard": 0.03248405456542969,
+        "cal_bias_hard": 0.06787109375
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    },
+    {
+      "scenario": "hybrid_regimeB",
+      "label": "JDC-CCAC-128",
+      "arm": "JDC-CCAC",
+      "n_particles": 128,
+      "seed": 102,
+      "train_wallclock_sec": 21.686913713812828,
+      "final_lambdas": [
+        11.006276931552856,
+        3.8962542266648477
+      ],
+      "eval": {
+        "n_episodes": 200,
+        "mean_return": 49.49321038395166,
+        "std_return": 2.9266951934060317,
+        "joint_outage_rate": 0.0,
+        "marginal_outage_rates": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_episode_costs_norm": [
+          0.8550553189185651,
+          0.8844970638564099,
+          0.8585793627442225
+        ],
+        "cost_pairwise_corr": {
+          "rho_01": 0.8951864458141616,
+          "rho_02": 0.5366757344381191,
+          "rho_12": 0.5924094609030307
+        }
+      },
+      "calibration_hard": {
+        "n_probe_states": 40,
+        "cal_mae_hard": 0.07314453125,
+        "cal_brier_hard": 0.018790817260742186,
+        "cal_bias_hard": 0.07236328125
+      },
+      "parity": {
+        "action_dim": 3,
+        "obs_dim": 8,
+        "max_steps": 20,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "hidden_dim": 128,
+        "batch_size": 128
+      }
+    }
+  ],
+  "total_elapsed_sec": 861.1941238190047
+}
