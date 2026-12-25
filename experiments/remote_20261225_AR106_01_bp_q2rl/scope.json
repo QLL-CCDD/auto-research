@@ -1,0 +1,66 @@
+{
+  "id": "AR106-01",
+  "title": "BP-Q2RL: Bellman-Projected State-Adaptive Prior-to-Q Extraction for Dataset-Free Offline-to-Online RL",
+  "lane": "AR106",
+  "track": "cross_frontier",
+  "date": "2026-12-25",
+  "branch": "remote-exp/AR106-01",
+  "brief": {
+    "covered": false,
+    "claim_type": "method",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.219,
+    "crowding": 1,
+    "loss": "Standardized bounded prior surprise u_tilde_0(s,a) = tau_u * tanh((log pi_0(a|s) + H[pi_0(.|s)]) / (tau_u * sigma_u(s))) with sigma_u(s) = sqrt(Var_{a~pi_0}(u_0) + eps), paired with ridge-regularized least-squares Bellman TD-residual projection L_cal(phi) = E_{(s,a,r,s',d)~B}[(sg(r + gamma*(1-d)*V_bar(s') - V_psi(s)) - alpha_phi(s)*u_tilde_0(s,a))^2] + lambda_alpha * E_s[alpha_phi(s)^2], alpha_phi(s) = softplus(g_phi(s)) >= 0, yielding Bellman-calibrated prior Q_cal(s,a) = V_BC(s) + alpha_phi(s)*u_tilde_0(s,a) for dataset-free calibrated Q-gating and critic warm-starting.",
+    "prior": "Q2RL (Dodeja et al., RSS 2026, arXiv:2605.05172) extracts Q_BC(s,a) = V_BC(s) + log pi_BC(a|s) + H[pi_BC(.|s)] with hardcoded alpha=1 and frozen Q-gating; IBRL (Hu et al., RSS 2024, arXiv:2311.02198) gates via noisy online Q_RL without analytical Q_BC; PEX/RPEX (arXiv:2302.00935, NeurIPS 2025 F7y7JMaTvj), WSRL (arXiv:2412.07762), Cal-QL (arXiv:2303.05479), SMAC (ICML 2026 OJSCaDIIJK), and DARE (ICML 2026 WgIwr2k861) require offline datasets or pretrained offline critics; Boltzmann State-Dependent Rationality (arXiv:2404.17725) studies reward-free Bayesian HRI IRL without TD residuals or online RL.",
+    "gap": "Analytical Boltzmann Q-extraction (Q2RL, alpha=1) suffers two provable structural failures: (1) Dimensional Chi-Squared Entropy-Bonus Singularity: for Gaussian pi_0 in R^{d_a}, u_0(s,a) = (d_a - ||z||^2)/2 injects a +d_a/2 mode bonus and sqrt(d_a/2) noise independent of reward scale, causing ~44% step-wise false BC overrides even against an oracle Q*=1.0 RL action on 7-DoF sparse tasks (gating lock-in ceiling) and vanishing discrimination on 1000-scale dense tasks; (2) State-Wise Suboptimality/Shift Inversion: under imperfect or dynamics-shifted priors where Cov(u_0, A*|s) > 0 on good states S_+ and <= 0 on bad/shifted states S_-, no global scalar alpha or time-decay alpha(t) can simultaneously preserve prior protection on S_+ and retire bad priors on S_-.",
+    "baseline": "Exact Q2RL (alpha=1, arXiv:2605.05172), Veto-1a Q2RL-GlobalAlpha (single global scalar alpha learned by global TD projection or probe-tuned), Veto-1b Q2RL-DecayAlpha (global exponential annealing alpha(t)), IBRL (Q_RL gating without Q_BC), WSRL-style warm-start SAC/TD3 (20 warmup rollouts without log pi_0), and vanilla SAC/TD3 from scratch.",
+    "falsifier": "Falsified and HARD-STOPPED if (1) Stage-0a Microscope Probe shows Q2RL alpha=1 false lock-in rate < 10% on sparse/shifted tasks OR available headroom above strongest of {Q2RL, Veto-1a, Veto-1b, IBRL} is < 10 pp / < 10% normalized return; OR (2) Stage-0b BP-Q2RL fails to beat BOTH Veto-1a (Q2RL-GlobalAlpha) and Veto-1b (Q2RL-DecayAlpha) by >= +5.0 pp net SR (or >= +5% normalized return AUC) on paired probe seeds, OR learned alpha_phi(s) fails to separate S_+ vs S_- (mean ratio < 2.0 and AUROC < 0.70).",
+    "transfer_scope": "Cross-suite (MetaWorld 3D manipulation sparse+dense & DMControl continuous control d_a=6->12->21 dynamics-shifted), cross-backbone (SAC & TD3), cross-prior (Gaussian & GMM behavioral priors), zero offline dataset retained."
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR106_01_bp_q2rl",
+    "target_venue": "ICML 2027 Main Track",
+    "ml_models": [
+      "SAC (Twin-Q Soft Actor-Critic)",
+      "TD3 (Twin-Q Deterministic Actor-Critic)",
+      "Frozen Gaussian & GMM Behavioral Priors pi_0",
+      "State-Adaptive Bellman Temperature Head alpha_phi(s)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "MetaWorld (pick-place, push, peg-insert-side, assembly; sparse r in {0,1} & dense reward scales; suboptimal/phase-shifted priors)",
+      "DMControl (cheetah-run d_a=6, quadruped-walk d_a=12, humanoid-walk d_a=21; suboptimal & friction/mass-shifted priors)"
+    ],
+    "public_benchmark_count": 2,
+    "axis": "Primary: Online RL Sample Efficiency (Normalized Return/SR AUC and Final Success Rate) under Sparse/Dense Scales and Suboptimal/Shifted Priors; Orthogonal Axis 2: Action-Dimension Scaling (d_a = 4 -> 6 -> 12 -> 21) and False-Gating Lock-In Rate",
+    "unit": "percentage_points_SR_and_normalized_AUC",
+    "target": 15.0,
+    "minimum": 5.0,
+    "cost_cap": 12.0,
+    "guard": "Strict torch.float32 (allow_tf32=False), identical physical GPU across all compared arms, assert_zero_t0_leakage(atol=1e-6), assert_arm_parity(action_dim/obs_dim/max_steps/action_limit/control_hz), zero offline dataset retained during online RL, zero reward/baseline handicapping, healthy vanilla SAC/Q2RL sanity check.",
+    "stop": "Stage-0a HARD-STOP if Q2RL alpha=1 lock-in < 10% or headroom < 10pp / 10% norm return above strongest baseline; Stage-0b HARD-STOP if BP-Q2RL net gain over strongest of {Q2RL_Alpha1, Veto1a_GlobalAlpha, Veto1b_DecayAlpha, IBRL} is < +5.0pp (or < +5% norm AUC) on paired probe seeds OR alpha_phi(s) S_+/S_- separation ratio < 2.0 and AUROC < 0.70.",
+    "split": "probe_seeds=[101, 102, 103] strictly disjoint from holdout_seeds=[201, 202, 203, 204, 205] (zero seed overlap, G5 compliant)"
+  },
+  "stage_contract": {
+    "stage0a_microscope": {
+      "part0_exact_gt": "2-min analytical continuous-control MDP (known Q*, V*, A*), sweeping d_a in {2, 4, 7, 12, 21} and reward scale R in {1, 10, 100, 1000} with S_+ (good prior) and S_- (shifted suboptimal prior); measures exact chi-squared false-override rate vs d_a and alpha_phi(s) recovery on S_+ vs S_-.",
+      "part1_public_probe": "MetaWorld pick-place & peg-insert-side (sparse r in {0,1} + localized suboptimal/phase-shifted Gaussian prior pi_0 with initial SR 25-45%, 100k online steps, 3 probe_seeds=[101,102,103], ~1.2 GPUh FP32). Arms: Q2RL_Alpha1, Veto1a_Q2RL_GlobalAlpha, Veto1b_Q2RL_DecayAlpha, IBRL, SAC_Scratch."
+    },
+    "stage0b_prototype": {
+      "arms": [
+        "Ours_BP_Q2RL",
+        "Abl1_StdOnly_GlobalAlpha",
+        "Abl2_StateAlpha_NoStd"
+      ],
+      "seeds": [101, 102, 103],
+      "est_gpuh": 1.8,
+      "pass_criteria": "Net gain >= +5.0 pp SR and higher norm AUC over strongest Stage-0a arm AND mean alpha(S_+)/(alpha(S_-)+eps) >= 2.0 (or AUROC >= 0.70) AND >= 50% reduction in late-stage false BC lock-in rate vs Q2RL_Alpha1."
+    },
+    "tier1_confirm_plan": {
+      "suite1": "MetaWorld 4 tasks (pick-place, push, peg-insert-side, assembly) x {sparse, dense} x {Gaussian, GMM} x {SAC, TD3}, 5 holdout seeds [201..205].",
+      "suite2": "DMControl 3 tasks (cheetah-run d_a=6, quadruped-walk d_a=12, humanoid-walk d_a=21) with suboptimal & friction/mass-shifted priors, 5 holdout seeds [201..205].",
+      "optional_third_suite_for_user_approval": "RoboMimic (Can-MH, Square-MH, 7-DoF real multi-human suboptimal priors) — only upon user/manager approval per <=2 default benchmark rule."
+    }
+  }
+}
