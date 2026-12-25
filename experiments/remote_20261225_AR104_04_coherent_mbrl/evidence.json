@@ -1,0 +1,129 @@
+{
+  "schema_version": "4.0",
+  "id": "AR104-04",
+  "slug": "coherent_mbrl",
+  "stage": "stage0a_probe",
+  "verdict": "STOP",
+  "date": "2026-12-25",
+  "gpu_host": "beijin-4090D-8-node-02 (beijin8n2-gpu2, NVIDIA GeForce RTX 4090 D 24 GiB, strict torch.float32, allow_tf32=False)",
+  "external_review_fixes_applied": [
+    "Fix #1: Zero-privilege unsupervised Trajectory-Level EM world-model clustering (traj_em) vs naive_bootstrap; world-coupled critic Q_m trained strictly on segregated cluster rho_real*D_m + (1-rho_real)*B_m with rho_real=0.20, H=10 on Track 2.",
+    "Fix #2: Within-world K=10 parallel MVE return estimator (64 trajectories) + lower-bounded scale normalization max(sigma_J, 0.05*|J_bar|, 1.0) + Optimistic Mirror Descent Hedge with 0.03 uniform anti-underflow floor.",
+    "Fix #3: Added 1-line Stateless-Boltzmann-WC, exact 14-Q capacity-matched MOBILE-14Q, and zero-penalty SharedBuf-7TwinQ; locked single global Osband prior scale kappa_prior=0.15; reported exact synthetic transitions and wall-clock parity.",
+    "Fix #4: Corrected Uniform-WC naming (removed NEUBAY-style label); focused decision on Track 2 Coupled-Parameter Worst-20% CVaR + Track 1 OOD calibration; appended 6 external-review citations to novelty_audit_log.json."
+  ],
+  "triggered_falsifiers": [
+    {
+      "id": "stop_a_hedge_ridge",
+      "contract_criterion": "Analytical/LQR counterexample fails to show stateful Hedge outperforming Hard-CVaR (and 1-line Stateless-Boltzmann) on ridge-oscillation stability.",
+      "status": "TRIGGERED",
+      "evidence": {
+        "source": "experiments/remote_20261225_AR104_04_coherent_mbrl/results/stage0a_part1_analytical.json",
+        "sha256": "3cedf39488e82906df06e39dd60e834eb1344b5c393150a601ad5440a123d5c7",
+        "metrics": {
+          "mdp_gamma099_collapse_ratio": 10.0,
+          "lqr_gamma099_collapse_ratio": 24.8637,
+          "3A_gap_to_nash": {
+            "Vanilla-Hedge-RawZ": 0.9455,
+            "Bounded-Hedge": 1.2556,
+            "Bounded-OMD-Hedge": 0.8249,
+            "Hard-CVaR": 0.0445,
+            "Stateless-Boltz-tau0.10": 0.0367,
+            "Stateless-Boltz-tau0.30": 0.0380
+          },
+          "3B_asymmetric_tie_ridge_gap_to_nash": {
+            "Vanilla-Hedge-RawZ": 1.3502,
+            "Bounded-Hedge": 1.2275,
+            "Bounded-OMD-Hedge": 1.0007,
+            "Hard-CVaR": 0.0332,
+            "Stateless-Boltz-tau0.10": 0.0565
+          }
+        },
+        "mechanism": "Under an Adam-momentum actor (beta1=0.9), stateful multiplicative Hedge adds a second integrator in series, inducing underdamped phase-lag cycling and boundary underflow; 1-line Stateless-Boltzmann and Hard-CVaR beat Hedge both analytically (gap 0.033-0.056 vs 0.82-1.35; even with mix=0.02 floor 0.146-0.160) and in MuJoCo Track 2 (Hopper-Coupled 153.2 vs 99.0; HalfCheetah-Coupled -400.6 vs -1297.9)."
+      }
+    },
+    {
+      "id": "stop_b_track2_hopper_coupled",
+      "contract_criterion": "On MuJoCo coupled-dynamics, Coherent-MBRL suffers shared-bias OOD explosion (>25% below MOBILE) or fails to beat MOBILE by >= +8% on Worst-20% CVaR.",
+      "status": "TRIGGERED",
+      "evidence": {
+        "source": "experiments/remote_20261225_AR104_04_coherent_mbrl/results/stage0a_diag_t2_hopper_s101.json",
+        "sha256": "883e16b9da4e511f51505f055fa1578e68318bcb22a9a9aa50026767a476c55b",
+        "pitfall_a_unsupervised_em_verified": {
+          "naive_epistemic_share": 0.0822,
+          "naive_posthoc_mass_r2": 0.0,
+          "traj_em_epistemic_share": 0.2846,
+          "traj_em_posthoc_mass_r2": 0.8057
+        },
+        "traj_em_cvar20_and_vhat": {
+          "MOBILE": {"cvar20": 355.8, "worst": 354.1, "nominal": 599.8, "Vhat": 87.3},
+          "MOBILE-14Q": {"cvar20": 315.5, "worst": 308.4, "nominal": 580.8, "Vhat": 96.9},
+          "Coherent-MBRL-Trunc": {"cvar20": 219.1, "worst": 158.9, "nominal": 575.8, "Vhat": 143.7},
+          "SharedBuf-7TwinQ": {"cvar20": 213.9, "worst": 193.1, "nominal": 449.5, "Vhat": 158.6},
+          "Stateless-Boltzmann-WC": {"cvar20": 153.2, "worst": 82.0, "nominal": 459.1, "Vhat": 140.4},
+          "Coherent-MBRL": {"cvar20": 99.0, "worst": 98.6, "nominal": 584.0, "Vhat": 140.7},
+          "Uniform-WC": {"cvar20": 8.0, "worst": 6.2, "nominal": 11.0, "Vhat": 175.9}
+        },
+        "delta_vs_mobile_pct": {
+          "Coherent-MBRL": -72.2,
+          "Coherent-MBRL-Trunc": -38.4,
+          "Stateless-Boltzmann-WC": -56.9
+        }
+      }
+    },
+    {
+      "id": "stop_b_track2_halfcheetah_coupled_data_rich",
+      "contract_criterion": "Data-rich non-terminating Track 2 test (N=250,000, ~35k transitions/cluster, zero early-fall starvation) ruling out small-N Hopper artifact.",
+      "status": "TRIGGERED",
+      "evidence": {
+        "source": "experiments/remote_20261225_AR104_04_coherent_mbrl/results/stage0a_diag_t2_halfcheetah_s101.json",
+        "sha256": "8cdc43b30046a402c8ff32066257e8c99dcfd8cdf0aa49d50c79866f7435a90c",
+        "pitfall_a_unsupervised_em_verified": {
+          "naive_epistemic_share": 0.1761,
+          "naive_posthoc_mass_r2": 0.0,
+          "traj_em_epistemic_share": 0.5332,
+          "traj_em_posthoc_mass_r2": 0.9127,
+          "traj_em_norm_mse": 0.01629
+        },
+        "naive_bootstrap_steelman": {
+          "MOBILE": {"cvar20": 167.3, "worst": 92.7, "nominal": 2740.7, "Vhat": 0.7},
+          "Coherent-MBRL": {"cvar20": -1824.4, "worst": -1843.6, "nominal": -746.1, "Vhat": 84.0}
+        },
+        "traj_em_cvar20_and_vhat": {
+          "MOBILE-14Q": {"cvar20": -325.3, "worst": -334.5, "nominal": 57.6, "mean": 137.6, "Vhat": -473.6},
+          "Stateless-Boltzmann-WC": {"cvar20": -400.6, "worst": -400.8, "nominal": -322.0, "mean": -328.8, "Vhat": 87.6},
+          "Uniform-WC": {"cvar20": -442.7, "worst": -493.4, "nominal": 1649.4, "mean": 290.0, "Vhat": 200.3},
+          "MOBILE": {"cvar20": -454.2, "worst": -480.4, "nominal": -165.5, "mean": -220.5, "Vhat": -449.1},
+          "Coherent-MBRL": {"cvar20": -1297.9, "worst": -1518.5, "nominal": -305.0, "mean": -542.0, "Vhat": 79.5, "Vmin": 65.7},
+          "Coherent-MBRL-Trunc": {"cvar20": -1307.5, "worst": -1384.2, "nominal": -439.0, "mean": -598.0, "Vhat": 80.1, "Vmin": 72.1},
+          "SharedBuf-7TwinQ": {"cvar20": -1744.0, "worst": -2150.1, "nominal": -1338.0, "mean": -1068.4, "Vhat": 242.3}
+        }
+      }
+    },
+    {
+      "id": "falsifier_2_track1_narrow_ood_explosion",
+      "contract_criterion": "All M world-coupled critics with bootstrap+randomized priors suffer shared-bias OOD value explosion on narrow offline hopper-medium-v2.",
+      "status": "TRIGGERED",
+      "evidence": {
+        "source": "experiments/remote_20261225_AR104_04_coherent_mbrl/results/stage0a_diag_t1_hopper_s101.json",
+        "sha256": "530e045d0c9687d6d91bb86d5cfdf4c835486f6b73c374ca35d0a60bb4680b4a",
+        "ood_explosion": {
+          "Uniform-WC": {"raw": 38.2, "Vhat": 211578.5, "ood_v_ratio": 6262.87},
+          "Coherent-MBRL": {"raw": 41.7, "Vhat": 3159.1, "ood_v_ratio": 86.51},
+          "Coherent-MBRL-Trunc": {"raw": 22.6, "Vhat": 225.1, "ood_v_ratio": 10.81},
+          "MOBILE_caveat": "MOBILE deterministic-mean T_all also underperformed on Track 1 (raw=17.8, Vhat=231.6); Track 1 alone is not used to judge baseline superiority, only to document severe zero-penalty Q-explosion (3159-211578)."
+        }
+      }
+    }
+  ],
+  "source_code_artifacts": [
+    "experiments/remote_20261225_AR104_04_coherent_mbrl/src/stage0a_analytical_microscope.py",
+    "experiments/remote_20261225_AR104_04_coherent_mbrl/src/stage0a_mujoco_microscope.py"
+  ],
+  "leads": [
+    {
+      "title": "Decomposing In-Support Inter-World Physics Disagreement from Out-of-Support OOD Extrapolation Error in Offline Robust MBRL",
+      "evidence": "Unsupervised Trajectory-EM cleanly recovers hidden physical regimes with zero labels (post-hoc mass R^2=0.806 on Hopper-Coupled, 0.913 on HalfCheetah-Coupled), boosting MOBILE CVaR20 by +35% on Hopper (263.7->355.8) while causing severe over-pessimism on HalfCheetah (+167.3->-454.2, Vhat=-449.1) because MOBILE's single Std_m(T_m Q) penalizes in-support inter-world physics variance identically to OOD extrapolation error. Meanwhile, removing per-step OOD penalties entirely (AR104-04) causes all 7 world-coupled critics to jointly explode OOD (Vmin=+65.7 on HalfCheetah, Vhat=+3159 on Hopper-medium). A principled next-generation method must retain within-world OOD support conservatism (e.g., within-cluster density/CQL/per-cluster sub-ensemble) while replacing only the inter-world physics uncertainty with non-rectangular world coupling."
+    }
+  ]
+}

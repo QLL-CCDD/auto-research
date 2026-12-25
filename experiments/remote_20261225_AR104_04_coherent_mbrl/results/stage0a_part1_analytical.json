@@ -1,0 +1,352 @@
+{
+  "experiment": "AR104-04_stage0a_part1_analytical_lqr_ridge_v2",
+  "fp32_hardware": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.7.0+cu126"
+  },
+  "zero_t0_leakage": {
+    "zero_t0_leakage_verified": true,
+    "window": "t=0",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+      "world_0",
+      "world_1"
+    ]
+  },
+  "arm_parity": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "Bounded-OMD-Hedge",
+      "Hard-CVaR",
+      "Uniform-WC",
+      "Stateless-Boltz-tau0.30"
+    ],
+    "matched_fields": {
+      "action_dim": 4,
+      "obs_dim": 4,
+      "max_steps": 1500,
+      "action_limit": 10.0,
+      "control_hz": 1.0
+    }
+  },
+  "probe_seeds": [
+    101,
+    102,
+    103
+  ],
+  "elapsed_s": 7.978,
+  "exp1_two_world_coupled_mdp": {
+    "params": {
+      "R_high": 1.0,
+      "R_low": 0.55,
+      "Delta": 0.9
+    },
+    "temporal_rectangularity": [
+      {
+        "gamma": 0.9,
+        "J_coh_dyn": 10.0,
+        "J_pointwise_dyn": 9.526316,
+        "J_rect_dyn": 1.0,
+        "J_timid": 5.5,
+        "Delta_rect": 9.0,
+        "Delta_rect_theory": 9.0,
+        "ratio_coh_over_rect": 10.0,
+        "rect_policy_inversion": true,
+        "hierarchy_holds": true
+      },
+      {
+        "gamma": 0.95,
+        "J_coh_dyn": 20.0,
+        "J_pointwise_dyn": 19.538462,
+        "J_rect_dyn": 2.0,
+        "J_timid": 11.0,
+        "Delta_rect": 18.0,
+        "Delta_rect_theory": 18.0,
+        "ratio_coh_over_rect": 10.0,
+        "rect_policy_inversion": true,
+        "hierarchy_holds": true
+      },
+      {
+        "gamma": 0.99,
+        "J_coh_dyn": 100.0,
+        "J_pointwise_dyn": 99.547739,
+        "J_rect_dyn": 10.0,
+        "J_timid": 55.0,
+        "Delta_rect": 90.0,
+        "Delta_rect_theory": 90.0,
+        "ratio_coh_over_rect": 10.0,
+        "rect_policy_inversion": true,
+        "hierarchy_holds": true
+      }
+    ],
+    "spatial_rectangularity": [
+      {
+        "gamma": 0.9,
+        "J_coh_spatial": 10.0,
+        "J_pointwise_spatial": 1.0,
+        "Delta_spatial": 9.0,
+        "ratio_coh_over_pointwise": 10.0,
+        "pointwise_policy_inversion": true
+      },
+      {
+        "gamma": 0.95,
+        "J_coh_spatial": 20.0,
+        "J_pointwise_spatial": 2.0,
+        "Delta_spatial": 18.0,
+        "ratio_coh_over_pointwise": 10.0,
+        "pointwise_policy_inversion": true
+      },
+      {
+        "gamma": 0.99,
+        "J_coh_spatial": 100.0,
+        "J_pointwise_spatial": 10.0,
+        "Delta_spatial": 90.0,
+        "ratio_coh_over_pointwise": 10.0,
+        "pointwise_policy_inversion": true
+      }
+    ]
+  },
+  "exp2_coupled_lqr": {
+    "description": "2D Physical Anisotropic Coupled Oscillator LQR (parametric resonance under (s,a)-rectangular switching)",
+    "results_by_gamma": [
+      {
+        "gamma": 0.9,
+        "cost_coh_agile": 4.5169,
+        "cost_pointwise_agile": 5.9458,
+        "cost_rect_agile": 11.9408,
+        "rect_agile_diverged_cap1e4": false,
+        "ratio_rect_over_coh_agile": 2.6436,
+        "ratio_pw_over_coh_agile": 1.3163,
+        "cost_coh_timid": 5.9292,
+        "cost_rect_timid": 6.6437,
+        "lqr_policy_inversion": true,
+        "rho_agile_world0": 0.8108,
+        "rho_agile_world1": 0.8108
+      },
+      {
+        "gamma": 0.95,
+        "cost_coh_agile": 5.2344,
+        "cost_pointwise_agile": 6.9791,
+        "cost_rect_agile": 24.4651,
+        "rect_agile_diverged_cap1e4": false,
+        "ratio_rect_over_coh_agile": 4.6739,
+        "ratio_pw_over_coh_agile": 1.3333,
+        "cost_coh_timid": 5.9937,
+        "cost_rect_timid": 6.7691,
+        "lqr_policy_inversion": true,
+        "rho_agile_world0": 0.833,
+        "rho_agile_world1": 0.833
+      },
+      {
+        "gamma": 0.99,
+        "cost_coh_agile": 5.9468,
+        "cost_pointwise_agile": 7.9997,
+        "cost_rect_agile": 147.8602,
+        "rect_agile_diverged_cap1e4": false,
+        "ratio_rect_over_coh_agile": 24.8637,
+        "ratio_pw_over_coh_agile": 1.3452,
+        "cost_coh_timid": 6.046,
+        "cost_rect_timid": 6.8723,
+        "lqr_policy_inversion": true,
+        "rho_agile_world0": 0.8503,
+        "rho_agile_world1": 0.8503
+      }
+    ]
+  },
+  "exp3a_5world_cvar": {
+    "benchmark": "3A_5world_asymmetric_cvar25",
+    "nash_optimum": {
+      "J_star": 5.54788,
+      "lam_opt": [
+        0.4641,
+        0.5359,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "J_star_per_world": [
+        5.5479,
+        5.5479,
+        10.6871,
+        10.2344,
+        10.2955
+      ]
+    },
+    "arms": {
+      "Vanilla-Hedge-RawZ": {
+        "gap_to_nash": 0.94552,
+        "tail_cvar_std": 0.49332,
+        "theta_osc": 0.02423,
+        "lam_tv": 0.03984,
+        "dual_l1": 0.01954
+      },
+      "Bounded-Hedge": {
+        "gap_to_nash": 1.25558,
+        "tail_cvar_std": 0.67516,
+        "theta_osc": 0.02638,
+        "lam_tv": 0.03299,
+        "dual_l1": 0.02239
+      },
+      "Bounded-OMD-Hedge": {
+        "gap_to_nash": 0.82495,
+        "tail_cvar_std": 0.424,
+        "theta_osc": 0.01948,
+        "lam_tv": 0.0254,
+        "dual_l1": 0.02537
+      },
+      "Hard-CVaR": {
+        "gap_to_nash": 0.04448,
+        "tail_cvar_std": 0.03238,
+        "theta_osc": 0.00539,
+        "lam_tv": 0.4214,
+        "dual_l1": 0.00393
+      },
+      "Uniform-WC": {
+        "gap_to_nash": 0.44643,
+        "tail_cvar_std": 0.02094,
+        "theta_osc": 0.00371,
+        "lam_tv": 0.0,
+        "dual_l1": 1.2
+      },
+      "Stateless-Boltz-tau0.10": {
+        "gap_to_nash": 0.0367,
+        "tail_cvar_std": 0.02658,
+        "theta_osc": 0.00498,
+        "lam_tv": 0.31573,
+        "dual_l1": 0.0035
+      },
+      "Stateless-Boltz-tau0.30": {
+        "gap_to_nash": 0.03798,
+        "tail_cvar_std": 0.02551,
+        "theta_osc": 0.00431,
+        "lam_tv": 0.12645,
+        "dual_l1": 0.00763
+      },
+      "Stateless-Boltz-tau0.50": {
+        "gap_to_nash": 0.04605,
+        "tail_cvar_std": 0.02687,
+        "theta_osc": 0.00394,
+        "lam_tv": 0.07525,
+        "dual_l1": 0.0505
+      },
+      "Stateless-Boltz-tau1.00": {
+        "gap_to_nash": 0.07872,
+        "tail_cvar_std": 0.02525,
+        "theta_osc": 0.00334,
+        "lam_tv": 0.0364,
+        "dual_l1": 0.32837
+      },
+      "Stateless-Boltz-tau2.00": {
+        "gap_to_nash": 0.15298,
+        "tail_cvar_std": 0.01965,
+        "theta_osc": 0.00321,
+        "lam_tv": 0.01759,
+        "dual_l1": 0.70342
+      }
+    }
+  },
+  "exp3b_asymmetric_tie_ridge": {
+    "benchmark": "3B_asymmetric_tie_ridge_minimax",
+    "nash_optimum": {
+      "J_star": 10.0,
+      "lam_opt": [
+        0.2,
+        0.8,
+        0.0,
+        0.0
+      ],
+      "J_star_per_world": [
+        10.0,
+        10.0,
+        13.0,
+        14.0
+      ]
+    },
+    "arms": {
+      "Vanilla-Hedge-RawZ": {
+        "gap_to_nash": 1.35016,
+        "tail_cvar_std": 0.97332,
+        "theta_osc": 0.01488,
+        "lam_tv": 0.01677,
+        "dual_l1": 0.1297
+      },
+      "Bounded-Hedge": {
+        "gap_to_nash": 1.22753,
+        "tail_cvar_std": 0.87698,
+        "theta_osc": 0.01633,
+        "lam_tv": 0.01621,
+        "dual_l1": 0.02123
+      },
+      "Bounded-OMD-Hedge": {
+        "gap_to_nash": 1.00071,
+        "tail_cvar_std": 0.76239,
+        "theta_osc": 0.01611,
+        "lam_tv": 0.01662,
+        "dual_l1": 0.02433
+      },
+      "Hard-CVaR": {
+        "gap_to_nash": 0.03322,
+        "tail_cvar_std": 0.0187,
+        "theta_osc": 0.0053,
+        "lam_tv": 0.57525,
+        "dual_l1": 0.00889
+      },
+      "Uniform-WC": {
+        "gap_to_nash": 1.02757,
+        "tail_cvar_std": 0.02174,
+        "theta_osc": 0.00421,
+        "lam_tv": 0.0,
+        "dual_l1": 1.1
+      },
+      "Stateless-Boltz-tau0.10": {
+        "gap_to_nash": 0.05651,
+        "tail_cvar_std": 0.01676,
+        "theta_osc": 0.00514,
+        "lam_tv": 0.27594,
+        "dual_l1": 0.01887
+      },
+      "Stateless-Boltz-tau0.30": {
+        "gap_to_nash": 0.13667,
+        "tail_cvar_std": 0.01412,
+        "theta_osc": 0.00459,
+        "lam_tv": 0.11036,
+        "dual_l1": 0.05286
+      },
+      "Stateless-Boltz-tau0.50": {
+        "gap_to_nash": 0.2131,
+        "tail_cvar_std": 0.01276,
+        "theta_osc": 0.00428,
+        "lam_tv": 0.07046,
+        "dual_l1": 0.10467
+      },
+      "Stateless-Boltz-tau1.00": {
+        "gap_to_nash": 0.37335,
+        "tail_cvar_std": 0.01144,
+        "theta_osc": 0.00393,
+        "lam_tv": 0.03827,
+        "dual_l1": 0.31857
+      },
+      "Stateless-Boltz-tau2.00": {
+        "gap_to_nash": 0.57083,
+        "tail_cvar_std": 0.01169,
+        "theta_osc": 0.00376,
+        "lam_tv": 0.01994,
+        "dual_l1": 0.63931
+      }
+    }
+  },
+  "summary": {
+    "mdp_gamma099_collapse_ratio": 10.0,
+    "lqr_gamma099_collapse_ratio": 24.8637,
+    "ge_2x_collapse_verified": true,
+    "lqr_policy_inversion_gamma099": true
+  }
+}
