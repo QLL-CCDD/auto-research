@@ -1,0 +1,167 @@
+AR102-02 De-Confounded Stage-0a Gate on NVIDIA GeForce RTX 4090 (torch 2.8.0+cu128, allow_tf32=False)
+
+=== [Part 0] FP64 Analytical Exactness Check (TruncAdj-2Bit vs Unrolled & uint8) ===
+  [FP64] IEEE57_DCOPF K= 5 | 2bit=1.45e-15 | uint8=1.45e-15
+  [FP64] IEEE57_DCOPF K=10 | 2bit=1.61e-15 | uint8=1.61e-15
+  [FP64] IEEE57_DCOPF K=20 | 2bit=1.63e-15 | uint8=1.63e-15
+  [FP64] IEEE57_DCOPF K=40 | 2bit=1.58e-15 | uint8=1.58e-15
+  [FP64] CartPole_MPC K= 5 | 2bit=3.73e-16 | uint8=3.73e-16
+  [FP64] CartPole_MPC K=10 | 2bit=3.40e-16 | uint8=3.40e-16
+  [FP64] CartPole_MPC K=20 | 2bit=4.50e-16 | uint8=4.50e-16
+  [FP64] CartPole_MPC K=40 | 2bit=4.71e-16 | uint8=4.71e-16
+
+=== [Part 1] Forward Primal Feasibility Residual & Finite-K Gradient Microscope (FP32) ===
+
+  --- IEEE57_DCOPF (n=146, m=325, shared_PA=True) ---
+  K= 5 | ||Ax-w||_inf=2.46e-01 | ViolRate(>1e-4)=100.0% | 2bit=7.6e-07 | BPQP= 82.1% | DDN= 83.9% | JFB1= 84.6% | Smooth= 74.4% | STE=973.4%
+  K=10 | ||Ax-w||_inf=1.49e-01 | ViolRate(>1e-4)=100.0% | 2bit=7.9e-07 | BPQP= 65.8% | DDN= 68.3% | JFB1=117.9% | Smooth= 66.0% | STE=1218.3%
+  K=20 | ||Ax-w||_inf=6.11e-02 | ViolRate(>1e-4)=100.0% | 2bit=1.0e-06 | BPQP= 38.5% | DDN= 42.6% | JFB1=175.3% | Smooth= 46.0% | STE=1569.8%
+  K=40 | ||Ax-w||_inf=1.77e-02 | ViolRate(>1e-4)=100.0% | 2bit=1.2e-06 | BPQP= 23.4% | DDN= 26.6% | JFB1=210.4% | Smooth= 38.8% | STE=1717.9%
+
+  --- CartPole_MPC (n=150, m=210, shared_PA=False) ---
+  K= 5 | ||Ax-w||_inf=1.13e+00 | ViolRate(>1e-4)=100.0% | 2bit=1.2e-07 | BPQP=115.6% | DDN=115.5% | JFB1= 84.6% | Smooth=111.6% | STE=181.7%
+  K=10 | ||Ax-w||_inf=3.77e-01 | ViolRate(>1e-4)=100.0% | 2bit=1.7e-07 | BPQP= 49.7% | DDN= 50.9% | JFB1= 90.4% | Smooth= 50.1% | STE=145.4%
+  K=20 | ||Ax-w||_inf=2.09e-01 | ViolRate(>1e-4)=100.0% | 2bit=2.2e-07 | BPQP= 18.7% | DDN= 22.1% | JFB1= 92.1% | Smooth= 21.0% | STE=133.7%
+  K=40 | ||Ax-w||_inf=1.18e-01 | ViolRate(>1e-4)=100.0% | 2bit=2.3e-07 | BPQP= 17.3% | DDN= 19.3% | JFB1= 92.8% | Smooth= 18.1% | STE=135.6%
+
+  --- Portfolio_250 (n=250, m=277, shared_PA=True) ---
+  K= 5 | ||Ax-w||_inf=1.63e-01 | ViolRate(>1e-4)=100.0% | 2bit=4.2e-07 | BPQP=187.1% | DDN=187.8% | JFB1=138.3% | Smooth= 99.5% | STE=994.7%
+  K=10 | ||Ax-w||_inf=1.18e-02 | ViolRate(>1e-4)=100.0% | 2bit=7.5e-07 | BPQP=134.9% | DDN=135.3% | JFB1=149.4% | Smooth= 99.1% | STE=1112.2%
+  K=20 | ||Ax-w||_inf=3.28e-03 | ViolRate(>1e-4)=100.0% | 2bit=1.0e-06 | BPQP= 84.0% | DDN= 84.0% | JFB1=151.7% | Smooth= 99.5% | STE=1120.6%
+  K=40 | ||Ax-w||_inf=1.39e-03 | ViolRate(>1e-4)= 98.4% | 2bit=1.4e-06 | BPQP= 54.0% | DDN= 54.1% | JFB1=155.0% | Smooth= 99.6% | STE=1139.7%
+
+=== [Part 2] De-Confounded VRAM (static_AL + tape) & Wall-Clock (chol + fwd + bwd) ===
+
+  [n256_m512_B256_K40_batched] static(P,A,L)=256.0 MiB | setup_chol=2.11 ms
+    Unrolled : saved=31.002 MiB | total_vram=287.002 | bwd=25.391 ms
+    SqrtKChk : saved=9.002 MiB | total_vram=265.002 | bwd=54.059 ms
+    FloatFull: saved=71.502 MiB (an=70.0)
+    FloatV   : saved=21.502 MiB (an=20.0)
+    uint8    : saved=6.502 MiB | total_vram=262.502 | fwd=24.84 bwd=25.099 tot=52.05 ms
+    2-bit    : saved=2.752 MiB | total_vram=258.752 | fwd=24.873 bwd=25.261 tot=52.245 ms
+    BPQP     : saved=1.752 MiB | bwd=24.129 ms
+    JFB-1    : saved=1.75 MiB | bwd=0.623 ms
+    => 2bit vs uint8: e2e_speedup=0.9963x, iter_speedup=0.9961x, total_vram_drop=1.43%, peak_vram_drop=1.03%
+
+  [n512_m1024_B512_K50_batched] static(P,A,L)=2048.0 MiB | setup_chol=21.57 ms
+    Unrolled : saved=154.934 MiB | total_vram=2202.934 | bwd=212.794 ms
+    SqrtKChk : saved=41.934 MiB | total_vram=2089.934 | bwd=434.289 ms
+    FloatFull: saved=356.934 MiB (an=350.0)
+    FloatV   : saved=106.934 MiB (an=100.0)
+    uint8    : saved=31.934 MiB | total_vram=2079.934 | fwd=214.485 bwd=215.125 tot=451.18 ms
+    2-bit    : saved=13.434 MiB | total_vram=2061.434 | fwd=214.719 bwd=214.912 tot=451.202 ms
+    BPQP     : saved=7.934 MiB | bwd=214.026 ms
+    JFB-1    : saved=7.93 MiB | bwd=2.21 ms
+    => 2bit vs uint8: e2e_speedup=1.0x, iter_speedup=1.0x, total_vram_drop=0.89%, peak_vram_drop=0.68%
+
+  [n256_m512_B256_K40_shared] static(P,A,L)=1.0 MiB | setup_chol=0.18 ms
+    Unrolled : saved=31.002 MiB | total_vram=32.002 | bwd=11.789 ms
+    SqrtKChk : saved=9.002 MiB | total_vram=10.002 | bwd=24.591 ms
+    FloatFull: saved=71.502 MiB (an=70.0)
+    FloatV   : saved=21.502 MiB (an=20.0)
+    uint8    : saved=6.502 MiB | total_vram=7.502 | fwd=8.489 bwd=7.937 tot=16.602 ms
+    2-bit    : saved=2.752 MiB | total_vram=3.752 | fwd=8.663 bwd=8.604 tot=17.443 ms
+    BPQP     : saved=1.752 MiB | bwd=6.211 ms
+    JFB-1    : saved=1.75 MiB | bwd=0.411 ms
+    => 2bit vs uint8: e2e_speedup=0.9518x, iter_speedup=0.9513x, total_vram_drop=49.99%, peak_vram_drop=10.56%
+
+  [n512_m1024_B512_K50_shared] static(P,A,L)=4.0 MiB | setup_chol=0.25 ms
+    Unrolled : saved=154.004 MiB | total_vram=158.004 | bwd=13.474 ms
+    SqrtKChk : saved=41.004 MiB | total_vram=45.004 | bwd=31.782 ms
+    FloatFull: saved=356.004 MiB (an=350.0)
+    FloatV   : saved=106.004 MiB (an=100.0)
+    uint8    : saved=32.004 MiB | total_vram=36.004 | fwd=13.604 bwd=13.224 tot=27.076 ms
+    2-bit    : saved=12.504 MiB | total_vram=16.504 | fwd=13.67 bwd=13.402 tot=27.32 ms
+    BPQP     : saved=7.004 MiB | bwd=12.32 ms
+    JFB-1    : saved=7.0 MiB | bwd=0.169 ms
+    => 2bit vs uint8: e2e_speedup=0.9911x, iter_speedup=0.991x, total_vram_drop=54.16%, peak_vram_drop=20.43%
+
+  [n512_m1024_B512_K60_shared] static(P,A,L)=4.0 MiB | setup_chol=0.25 ms
+    Unrolled : saved=184.004 MiB | total_vram=188.004 | bwd=16.204 ms
+    SqrtKChk : saved=46.004 MiB | total_vram=50.004 | bwd=38.345 ms
+    FloatFull: saved=426.004 MiB (an=420.0)
+    FloatV   : saved=126.004 MiB (an=120.0)
+    uint8    : saved=36.004 MiB | total_vram=40.004 | fwd=16.303 bwd=15.859 tot=32.409 ms
+    2-bit    : saved=13.504 MiB | total_vram=17.504 | fwd=16.368 bwd=16.082 tot=32.696 ms
+    BPQP     : saved=7.004 MiB | bwd=14.965 ms
+    JFB-1    : saved=7.0 MiB | bwd=0.169 ms
+    => 2bit vs uint8: e2e_speedup=0.9912x, iter_speedup=0.9911x, total_vram_drop=56.24%, peak_vram_drop=22.16%
+
+=== [Part 3] Portfolio-250 Equal-Feasibility (<= 1e-4) Learning Gate (seeds=[101, 102]) ===
+  [FeasCalib] Portfolio-250 K=  5 | ||Ax-w||_inf=1.63e-01 | max_viol=1.63e-01 | viol_rate(>1e-4)=100.0%
+  [FeasCalib] Portfolio-250 K= 10 | ||Ax-w||_inf=1.18e-02 | max_viol=9.91e-03 | viol_rate(>1e-4)=100.0%
+  [FeasCalib] Portfolio-250 K= 15 | ||Ax-w||_inf=5.16e-03 | max_viol=3.58e-03 | viol_rate(>1e-4)=100.0%
+  [FeasCalib] Portfolio-250 K= 20 | ||Ax-w||_inf=3.53e-03 | max_viol=2.25e-03 | viol_rate(>1e-4)=100.0%
+  [FeasCalib] Portfolio-250 K= 30 | ||Ax-w||_inf=2.19e-03 | max_viol=1.04e-03 | viol_rate(>1e-4)=100.0%
+  [FeasCalib] Portfolio-250 K= 40 | ||Ax-w||_inf=1.63e-03 | max_viol=6.47e-04 | viol_rate(>1e-4)=100.0%
+  [FeasCalib] Portfolio-250 K= 60 | ||Ax-w||_inf=1.07e-03 | max_viol=4.07e-04 | viol_rate(>1e-4)=96.9%
+  [FeasCalib] Portfolio-250 K= 80 | ||Ax-w||_inf=7.40e-04 | max_viol=2.78e-04 | viol_rate(>1e-4)=90.6%
+  [FeasCalib] Portfolio-250 K=120 | ||Ax-w||_inf=3.61e-04 | max_viol=1.35e-04 | viol_rate(>1e-4)=62.5%
+  => Calibrated equal-feasibility K_feas = 80 (max_viol <= 1e-4)
+
+  [Seed 101] Portfolio-250 (K=80) | Two-Stage MSE TestRegret=0.06042
+  [Seed 101] truncadj_2bit            | TestRegret=0.12034 | max_viol=2.92e-04 | Wall=11.42s | PeakMB= 28.5
+  [Seed 101] veto1f_handwritten_uint8 | TestRegret=0.12034 | max_viol=2.92e-04 | Wall=10.97s | PeakMB= 30.2
+  [Seed 101] bpqp_2411_19285          | TestRegret=0.11307 | max_viol=2.76e-04 | Wall= 9.84s | PeakMB= 28.9
+  [Seed 101] veto1g_jfb1              | TestRegret=0.29416 | max_viol=3.50e-02 | Wall= 5.47s | PeakMB= 28.9
+  [Seed 101] veto1h_spo_plus          | TestRegret=0.07480 | max_viol=3.14e-04 | Wall= 5.43s | PeakMB= 29.5
+  [Seed 101] veto1h_ste               | TestRegret=0.53404 | max_viol=3.67e-02 | Wall= 5.67s | PeakMB= 29.5
+  [Seed 101] smoothed_turbompc        | TestRegret=-0.17287 | max_viol=1.01e-02 | Wall=40.18s | PeakMB=197.3
+
+  [Seed 102] Portfolio-250 (K=80) | Two-Stage MSE TestRegret=0.06023
+  [Seed 102] truncadj_2bit            | TestRegret=0.12015 | max_viol=3.10e-04 | Wall=11.28s | PeakMB= 29.2
+  [Seed 102] veto1f_handwritten_uint8 | TestRegret=0.12015 | max_viol=3.10e-04 | Wall=10.87s | PeakMB= 30.2
+  [Seed 102] bpqp_2411_19285          | TestRegret=0.11391 | max_viol=3.16e-04 | Wall= 9.76s | PeakMB= 28.9
+  [Seed 102] veto1g_jfb1              | TestRegret=0.28738 | max_viol=3.85e-02 | Wall= 5.72s | PeakMB= 28.9
+  [Seed 102] veto1h_spo_plus          | TestRegret=0.07499 | max_viol=3.25e-04 | Wall= 5.47s | PeakMB= 29.5
+  [Seed 102] veto1h_ste               | TestRegret=0.52206 | max_viol=4.50e-02 | Wall= 5.73s | PeakMB= 29.5
+  [Seed 102] smoothed_turbompc        | TestRegret=-0.17858 | max_viol=9.06e-03 | Wall=40.04s | PeakMB=197.3
+
+=== DECISIVE STAGE-0A VERDICT ===
+{
+  "verdict": "STOP_STAGE0A_FALSIFIED",
+  "gate1_system_deconfounded_vs_uint8": {
+    "passed_both_regimes": false,
+    "batched_mpc_any_pass": false,
+    "shared_qp_any_pass": true,
+    "batched_n512_B512_K50": {
+      "e2e_speedup_2bit_vs_uint8": 1.0,
+      "iter_only_speedup_2bit_vs_uint8": 1.0,
+      "bwd_speedup_2bit_vs_uint8": 1.001,
+      "total_vram_reduction_pct_vs_uint8": 0.89,
+      "peak_total_vram_reduction_pct_vs_uint8": 0.68,
+      "tape_only_ratio_uint8_over_2bit": 3.85,
+      "saved_mb_2bit_vs_uint8": 18.5,
+      "bwd_speedup_uint8_vs_sqrtk_ckpt": 2.019,
+      "bwd_speedup_2bit_vs_sqrtk_ckpt": 2.021,
+      "unrolled_saved_act_mb": 154.934
+    },
+    "shared_n512_B512_K50": {
+      "e2e_speedup_2bit_vs_uint8": 0.9911,
+      "iter_only_speedup_2bit_vs_uint8": 0.991,
+      "bwd_speedup_2bit_vs_uint8": 0.9867,
+      "total_vram_reduction_pct_vs_uint8": 54.16,
+      "peak_total_vram_reduction_pct_vs_uint8": 20.43,
+      "tape_only_ratio_uint8_over_2bit": 3.85,
+      "saved_mb_2bit_vs_uint8": 19.5,
+      "bwd_speedup_uint8_vs_sqrtk_ckpt": 2.403,
+      "bwd_speedup_2bit_vs_sqrtk_ckpt": 2.371,
+      "unrolled_saved_act_mb": 154.004
+    },
+    "rule": "e2e_speedup >= 1.05x OR total_vram_reduction_pct >= 10.0% vs HandWritten_uint8"
+  },
+  "gate2_portfolio250_equal_feasibility": {
+    "passed": false,
+    "K_feas": 80,
+    "rel_regret_gains_pct": {
+      "gain_vs_veto1f_handwritten_uint8_pct": 0.0,
+      "gain_vs_bpqp_2411_19285_pct": -5.95,
+      "gain_vs_veto1g_jfb1_pct": 58.65,
+      "gain_vs_veto1h_spo_plus_pct": -60.56,
+      "gain_vs_veto1h_ste_pct": 77.23,
+      "gain_vs_smoothed_turbompc_pct": -168.43
+    },
+    "rule": "Beat JFB-1, SPO+, SmoothedTurboMPC, and BPQP by >= +5.0% relative regret at resid <= 1e-4"
+  }
+}
+Completed in 361.8s -> /root/qll/ar-exp/AR102-02/stage0a_deconfounded_results.json

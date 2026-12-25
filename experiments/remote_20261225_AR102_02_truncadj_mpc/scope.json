@@ -1,0 +1,37 @@
+{
+  "id": "AR102-02",
+  "lane": "AR102",
+  "title": "TruncAdj-MPC: 2-Bit Active-Set Reverse-Sweep Adjoints for Truncated Operator-Splitting QP and Constrained MPC Layers",
+  "brief": {
+    "loss": "Finite-iteration (small-K) gradient error of equation-level implicit differentiation, forward feasibility/optimality bias of log-barrier smoothed ADMM, and GPU activation memory / backward recomputation overhead of unrolled and checkpointed differentiable QP/MPC layers during end-to-end neural network and constrained RL/MPC policy training.",
+    "prior": "DiffVBD (arXiv:2608.08559, ICLR 2027) introduces solver-level reverse-sweep adjoints for 3x3 block-implicit elastodynamics; SmoothedTurboMPC (arXiv:2611.09937) and TurboMPC (arXiv:2606.24039) differentiate GPU SQP+ADMM via forward log-barrier smoothing and converged implicit differentiation; CuPIQP (arXiv:2610.41021), RapidDOC (arXiv:2610.41324), OptNet/qpth (arXiv:1703.00443), DiffMPC (arXiv:1810.13400, 2510.06179), CvxpyLayers (arXiv:1910.12430), Deep Declarative Networks (arXiv:1909.04866), Alt-Diff (arXiv:2210.01802), BPQP (arXiv:2411.19285), dQP (arXiv:2410.06324), dXPP (OpenReview:2jpMiRwsrL), and Pinet (arXiv:2508.10480) differentiate converged KKT fixed points; JFB-r (arXiv:2608.00217) stores float states for only the final r PDHG steps; Understanding the Curse of Unrolling (arXiv:2602.19733) analyzes early-iteration unrolling divergence.",
+    "gap": "Under GPU real-time and large-batch training iteration caps K (K in [5, 60]) for high-dimensional QP/MPC layers (n in [100, 1000], m in [200, 1500]), equation-level implicit differentiation assumes KKT convergence and suffers severe gradient bias when active sets have not settled; forward log-barrier smoothing (SmoothedTurboMPC) introduces O(mu) feasibility/optimality distortion; and unrolled FP32 autodiff or sqrt(K) gradient checkpointing incurs either O(K B (n+m)) float activation VRAM blowup or 2x-3x forward linear-solve recomputation overhead. No prior solver exploits the exact linearity of fixed-factorization OSQP/ADMM/PDHG w.r.t. (q, l, u) to compress the full K-step exact reverse sweep into a zero-float-tape 2-bit per-constraint active-set bitmask reusing cached forward L L^T.",
+    "baseline": "OptNet/qpth (converged IPM KKT implicit diff), Deep Declarative Networks / One-Step / Alt-Diff (final-iterate KKT/fixed-point implicit diff), Unrolled FP32 Autograd (same-codebase batched GPU OSQP/ADMM), Unrolled FP32 + sqrt(K) torch.utils.checkpoint (same-codebase batched GPU), JFB-r (last-r float unrolling), and SmoothedTurboMPC-style forward log-barrier ADMM.",
+    "falsifier": "Stage-0a aborts if (1) converged implicit differentiation (DDN/Alt-Diff/One-Step) already achieves <5% relative gradient error at K in {5, 10, 20} across active-set-switching QPs, OR (2) TruncAdj-MPC fails to match exact FP32 unrolled autodiff within 1e-5 relative error, OR (3) same-codebase GPU TruncAdj-MPC fails to achieve >=5x activation memory savings over unrolled FP32 AND >=1.3x backward wall-clock speedup over sqrt(K) gradient checkpointing at n>=256, K>=30; Stage-0b aborts if end-to-end neural learning loss/return under tight K budgets fails to beat both converged implicit diff (DDN/OptNet) and forward log-barrier (SmoothedTurboMPC) by >=5% relative regret reduction (or >=5% constrained return gain) while preserving strict zero forward barrier distortion.",
+    "covered": false,
+    "crowding": 3,
+    "claim_type": "method",
+    "target_venue": "ICML 2027",
+    "peer_mean_sim": 0.203
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261225_AR102_02_truncadj_mpc",
+    "target_venue": "ICML 2027",
+    "ml_models": [
+      "End-to-End Neural Policy with Differentiable Truncated-K OSQP/ADMM Receding-Horizon MPC Layer (MLP -> q_theta(s), l_theta(s), u_theta(s))",
+      "End-to-End Hard-Constrained Neural Decision Network with Differentiable Truncated-K OSQP/ADMM QP Layer (ResMLP -> q_theta(x), l_theta(x), u_theta(x))"
+    ],
+    "public_benchmark": [
+      "Constrained Continuous-Control Differentiable MPC Policy Learning (MuJoCo/DMControl non-navigation stabilization & locomotion tracking: CartPole-SwingUp, Hopper-v4, Walker2d-v4, HalfCheetah-v4 with horizon H=15..40 hard state/torque/power QP layers)",
+      "Hard-Constrained Convex QP Decision Learning (Standard OptNet/DC3/Pinet public benchmarks: IEEE 57-Bus & 118-Bus DC-OPF + Large-Scale Constrained Portfolio Optimization, n=100..500, m=200..1000)"
+    ],
+    "axis": "End-to-end decision regret / constrained control return under finite-K iteration caps, finite-K exact gradient error vs unrolled AD, peak GPU layer activation VRAM, and backward wall-clock throughput on identical batched GPU FP32 codebases.",
+    "unit": "Relative decision regret reduction (%) / constrained return gain (%) at tight K (co-primary: backward speedup vs sqrt(K) checkpointing & activation VRAM compression ratio vs unrolling)",
+    "target": 20.0,
+    "minimum": 5.0,
+    "cost_cap": 16.0,
+    "guard": "Strict torch.float32 (allow_tf32=False, no bf16/fp16) for all learning/timing/memory arms (plus FP64 check for 1e-14 analytical exactness verification); assert_zero_t0_leakage(atol=1e-6); exact 5-key assert_arm_parity on control tasks and identical batched GPU Cholesky/OSQP forward kernel across all arms (no slow Python-loop strawman); honest scope boundary restricting zero-float-tape 2-bit sweep to (q, l, u) with fixed per-instance (P, A, rho); zero navigation/map/maze benchmarks; zero toy XMLs; zero flow/diffusion heads; zero 2612.* citations.",
+    "stop": "Hard stop at Stage-0a if converged implicit diff error <5% at K<=20, or TruncAdj gradient discrepancy >1e-5 vs FP32 unrolling, or GPU memory savings <5x vs unrolling / backward speedup <1.3x vs sqrt(K) checkpointing at n>=256, K>=30; hard stop at Stage-0b if end-to-end neural regret/return gain over both DDN/OptNet implicit diff and forward log-barrier ADMM falls below minimum (5%) or active-set kinking degrades learning below SmoothedTurboMPC.",
+    "split": "Probe seeds {101, 102} strictly disjoint from Tier-1/Confirm holdout seeds {201, 202, 203, 204, 205}; single-task penalty rho and backward window r lock on IEEE-57 DC-OPF and CartPole-MPC only, then frozen transfer to IEEE-118 DC-OPF, Portfolio-500, and MuJoCo constrained MPC tasks."
+  }
+}
