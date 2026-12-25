@@ -23,6 +23,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -3841,28 +3842,320 @@ def _finish_local(mid, job, rc, reason=None, *, expected_worker_pid=_UNSET_CAS):
                   reply_sha256=sha, expected_worker_pid=cas_wpid)
 
 
+_PS_ENCODING_RE = re.compile(
+    r"(?i)^(?:try\s*\{\s*)?\[Console\]::OutputEncoding\s*=\s*"
+    r"(?:\[(?:System\.)?Text\.UTF8Encoding\]::new\(\$false\)|\[System\.Text\.Encoding\]::UTF8)"
+    r"(?:\s*\}\s*catch\s*\{\s*\})?$"
+)
+_PS_SET_LOC_RE = re.compile(
+    r"""(?i)^Set-Location\s+(?:"[A-Za-z0-9_./:\\ -]+"|'[A-Za-z0-9_./:\\ -]+'|[A-Za-z0-9_./:\\-]+)$"""
+)
+_PS_ASSIGN_RE = re.compile(r"(?i)^\$(?P<env>env:)?(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?P<rhs>.+)$")
+_PS_RESOLVE_PATH_RE = re.compile(
+    r"""(?i)^\$\(Resolve-Path\s+(?:"[^"`><|&;]+"|'[^'`><|&;]+'|[A-Za-z0-9_./:\\$-]+)\)$"""
+)
+_PS_VAR_REPLACE_RE = re.compile(
+    r"""(?i)^\$[A-Za-z_][A-Za-z0-9_]*\.Replace\(\s*(?:'[^']*'|"[^"$`]+")\s*,\s*(?:'[^']*'|"[^"$`]+")\s*\)$"""
+)
+_PS_VAR_REF_RE = re.compile(r"(?i)^\$(?:env:)?[A-Za-z_][A-Za-z0-9_]*$")
+_PS_READ_JSON_RE = re.compile(
+    r"""(?i)^\$[A-Za-z_][A-Za-z0-9_]*\s*=\s*Get-Content\s+(?:-(?:Raw|Encoding\s+[A-Za-z0-9_-]+)\s+)*"""
+    r"""(?P<path>"[^"`><|&;]+"|'[^'`><|&;]+')\s*\|\s*ConvertFrom-Json$"""
+)
+_PS_VAR_INTERP_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+
+
+def _unwrap_ps_command(command: str) -> str:
+    """Unwrap an outer `powershell(.exe) ... -Command <payload>` invocation safely."""
+    text = command.strip()
+    if "powershell" in text.lower() and "-command" in text.lower():
+        try:
+            parts = shlex.split(text, posix=True)
+        except ValueError:
+            parts = []
+        if len(parts) >= 3 and Path(parts[0]).name.lower() in {"powershell", "powershell.exe"}:
+            i = 1
+            safe_flags = True
+            while i < len(parts) - 2:
+                flag = parts[i].lower()
+                if flag in {"-noprofile", "-noninteractive", "-nologo"}:
+                    i += 1
+                elif flag == "-executionpolicy" and i + 1 < len(parts) - 2:
+                    i += 2
+                else:
+                    safe_flags = False
+                    break
+            if safe_flags and i == len(parts) - 2 and parts[i].lower() == "-command":
+                return parts[-1]
+        shell = re.fullmatch(
+            r'(?is)"[^"]*powershell(?:\.exe)?"\s+(?:-(?:NoProfile|NonInteractive|NoLogo)\s+)*-Command\s+([\'"])(.*)\1',
+            text,
+        )
+        if shell:
+            return shell[2]
+    return text
+
+
+def _split_ps_tokens(text: str, delimiters: set[str]) -> list[str] | None:
+    """Split PowerShell text on top-level delimiters while respecting quotes and nested $(...) subexpressions."""
+    tokens: list[str] = []
+    buf: list[str] = []
+    in_single = False
+    in_double = False
+    # Stack of (subexpr_in_single, subexpr_in_double) for nested $(...) inside double quotes.
+    subexpr_quotes: list[list[bool]] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if subexpr_quotes:
+            sq, dq = subexpr_quotes[-1]
+            if sq:
+                buf.append(ch)
+                if ch == "'":
+                    if i + 1 < n and text[i + 1] == "'":
+                        buf.append(text[i + 1])
+                        i += 2
+                        continue
+                    subexpr_quotes[-1][0] = False
+                i += 1
+                continue
+            if dq:
+                buf.append(ch)
+                if ch == '"':
+                    subexpr_quotes[-1][1] = False
+                i += 1
+                continue
+            if ch == "'":
+                subexpr_quotes[-1][0] = True
+                buf.append(ch)
+                i += 1
+                continue
+            if ch == '"':
+                subexpr_quotes[-1][1] = True
+                buf.append(ch)
+                i += 1
+                continue
+            if ch == "$" and i + 1 < n and text[i + 1] == "(":
+                subexpr_quotes.append([False, False])
+                buf.append("$(")
+                i += 2
+                continue
+            if ch == ")":
+                subexpr_quotes.pop()
+                buf.append(ch)
+                i += 1
+                continue
+            buf.append(ch)
+            i += 1
+            continue
+        if in_single:
+            buf.append(ch)
+            if ch == "'":
+                if i + 1 < n and text[i + 1] == "'":
+                    buf.append(text[i + 1])
+                    i += 2
+                    continue
+                in_single = False
+            i += 1
+            continue
+        if in_double:
+            if ch == "$" and i + 1 < n and text[i + 1] == "(":
+                subexpr_quotes.append([False, False])
+                buf.append("$(")
+                i += 2
+                continue
+            if ch == '"':
+                in_double = False
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "'":
+            in_single = True
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == '"':
+            in_double = True
+            buf.append(ch)
+            i += 1
+            continue
+        if ch in delimiters:
+            part = "".join(buf).strip()
+            if part:
+                tokens.append(part)
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    if in_single or in_double or subexpr_quotes:
+        return None
+    tail = "".join(buf).strip()
+    if tail:
+        tokens.append(tail)
+    return tokens
+
+
+def _expand_ps_vars(value: str, env_vars: dict[str, str]) -> str | None:
+    """Single-pass expansion of known static $var / ${var} references."""
+    missing = False
+
+    def repl(match: re.Match[str]) -> str:
+        nonlocal missing
+        key = (match.group(1) or match.group(2) or "").lower()
+        if key not in env_vars:
+            missing = True
+            return match.group(0)
+        return env_vars[key]
+
+    expanded = _PS_VAR_INTERP_RE.sub(repl, value)
+    return None if missing or "$" in expanded else expanded
+
+
+def _validate_ps_double_quoted(raw: str) -> tuple[bool, bool]:
+    """Check a double-quoted PowerShell literal; returns (is_safe, has_subexpr)."""
+    if len(raw) < 2 or raw[0] != '"' or raw[-1] != '"':
+        return False, False
+    inner = raw[1:-1]
+    if any(bad in inner for bad in ("`", ">", "<", "|", "&")):
+        return False, False
+    has_subexpr = False
+    i = 0
+    n = len(inner)
+    while i < n:
+        if inner[i] == "$" and i + 1 < n and inner[i + 1] == "(":
+            has_subexpr = True
+            depth = 1
+            j = i + 2
+            in_s = False
+            in_d = False
+            while j < n and depth > 0:
+                c = inner[j]
+                if in_s:
+                    if c == "'":
+                        in_s = False
+                elif in_d:
+                    if c == '"':
+                        in_d = False
+                elif c == "'":
+                    in_s = True
+                elif c == '"':
+                    in_d = True
+                elif c == "(":
+                    depth += 1
+                elif c == ")":
+                    depth -= 1
+                j += 1
+            if depth != 0:
+                return False, True
+            sub = inner[i:j]
+            if not _PS_RESOLVE_PATH_RE.fullmatch(sub):
+                return False, True
+            i = j
+            continue
+        if inner[i] == '"':
+            return False, has_subexpr
+        i += 1
+    return True, has_subexpr
+
+
+def _parse_safe_ps_preamble(stmt: str, env_vars: dict[str, str]) -> bool:
+    """Validate a single side-effect-free PowerShell preamble statement and record static string vars."""
+    s = stmt.strip()
+    if not s or any(bad in s for bad in ("`", ">", "<", "&")):
+        return False
+    m_json = _PS_READ_JSON_RE.fullmatch(s)
+    if m_json:
+        raw_path = m_json.group("path")
+        if raw_path.startswith('"'):
+            ok_q, _ = _validate_ps_double_quoted(raw_path)
+            return ok_q
+        return True
+    if "|" in s:
+        return False
+    if _PS_ENCODING_RE.fullmatch(s) or _PS_SET_LOC_RE.fullmatch(s):
+        return True
+    assign = _PS_ASSIGN_RE.fullmatch(s)
+    if not assign:
+        return False
+    parts = _split_ps_tokens(assign.group("rhs").strip(), {"+"})
+    if not parts:
+        return False
+    static_pieces: list[str] | None = []
+    for atom in parts:
+        if len(atom) >= 2 and atom[0] == "'" and atom[-1] == "'" and "'" not in atom[1:-1]:
+            if static_pieces is not None:
+                static_pieces.append(atom[1:-1])
+            continue
+        if len(atom) >= 2 and atom[0] == '"' and atom[-1] == '"':
+            ok, has_sub = _validate_ps_double_quoted(atom)
+            if not ok:
+                return False
+            if has_sub:
+                static_pieces = None
+            elif static_pieces is not None:
+                expanded = _expand_ps_vars(atom[1:-1], env_vars)
+                if expanded is None:
+                    static_pieces = None
+                else:
+                    static_pieces.append(expanded)
+            continue
+        if _PS_VAR_REF_RE.fullmatch(atom):
+            static_pieces = None
+            continue
+        if _PS_VAR_REPLACE_RE.fullmatch(atom):
+            static_pieces = None
+            continue
+        return False
+    if not assign.group("env") and static_pieces is not None:
+        env_vars[assign.group("name").lower()] = "".join(static_pieces)
+    return True
+
+
 def _gpu_wait_id(command):
-    """Recognize a standalone queue wait, optionally wrapped by PowerShell."""
+    """Recognize a standalone queue wait, optionally wrapped by PowerShell with read-only preamble."""
     if not isinstance(command, str):
         return None
-    shell = re.fullmatch(r'(?is)"[^"]*powershell(?:\.exe)?"\s+-Command\s+([\'"])(.*)\1', command.strip())
-    lines = (shell[2] if shell else command).strip().splitlines()
-    if not lines:
+    script_body = _unwrap_ps_command(command)
+    stmts = _split_ps_statements(script_body)
+    if not stmts:
         return None
-    for line in lines[:-1]:
-        if (line.strip() != "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)"
-                and not re.fullmatch(r"(?i)Set-Location\s+[A-Za-z0-9_./:\\ -]+", line.strip())):
+    env_vars: dict[str, str] = {}
+    for preamble in stmts[:-1]:
+        if not _parse_safe_ps_preamble(preamble, env_vars):
             return None
+    last_stmt = stmts[-1].strip()
+    if any(bad in last_stmt for bad in ("`", ">", "<", "&&", "||", ";", "$(")):
+        return None
     match = re.fullmatch(
         r'''(?ix)(?:&\s+)?(?:"[^"]*python(?:\.exe)?"|'[^']*python(?:\.exe)?'|\S*python(?:\.exe)?)
         (?:\s+-B)?(?:\s+-X\s+utf8)?\s+(?P<script>"[^"]+"|'[^']+'|\S+)
-        \s+wait\s+--id\s+(?P<id>T\d+)(?:\s+--(?:timeout|interval)\s+\d+){0,2}''', lines[-1].strip())
+        \s+wait\s+--id\s+(?P<id>T\d+)(?:\s+--(?:timeout|interval)\s+\d+){0,2}
+        (?:\s*\|\s*Select-Object\s+-Last\s+\d+)?''',
+        last_stmt,
+    )
     if not match:
         return None
-    script = Path(match["script"].strip("\"'"))
+    raw_script = match["script"]
+    if len(raw_script) >= 2 and raw_script[0] == "'" and raw_script[-1] == "'":
+        expanded_script = raw_script[1:-1]
+    else:
+        unquoted = raw_script[1:-1] if (len(raw_script) >= 2 and raw_script[0] == '"' and raw_script[-1] == '"') else raw_script
+        if "$" in unquoted:
+            expanded_script = _expand_ps_vars(unquoted, env_vars)
+            if expanded_script is None:
+                return None
+        else:
+            expanded_script = unquoted
+    script = Path(expanded_script)
     if not script.is_absolute() or script.resolve() != (QUEUE_DIR / "gpu_queue.py").resolve():
         return None
     return match["id"].upper()
+
+
+def _split_ps_statements(script: str) -> list[str] | None:
+    return _split_ps_tokens(script, {"\r", "\n", ";"})
 
 
 def _pending_gpu_wait(path, attempt_id):
@@ -3916,12 +4209,14 @@ def _pending_gpu_wait(path, attempt_id):
     return None
 
 
-def _has_verified_gpu_wait(writes):
+def _verified_gpu_wait_count(writes) -> int:
+    """Count distinct (topic, request_id) local write jobs currently blocked on a verified remote GPU wait."""
     path = QUEUE_DIR / "gpu_tasks.json"
+    verified: set[tuple[str, str]] = set()
     try:
         rows = json.loads(path.read_bytes())["tasks"]
         if not isinstance(rows, list):
-            return False
+            return 0
         for job in writes:
             contract = job["contract"]
             rid = contract.get("id", "")
@@ -3933,16 +4228,22 @@ def _has_verified_gpu_wait(writes):
                     or not re.fullmatch(r"a[1-9]\d*_[a-f0-9]{8}", attempt)
                     or not _runner_alive(job)):
                 continue
+            if (topic, rid) in verified:
+                continue
             candidates = [row for row in rows if row.get("status") in {"pending", "running"}
                           and (row.get("lane"), row.get("topic"), row.get("argv_task")) == ("gpt", topic, rid)]
             if len(candidates) != 1 or candidates[0].get("reconcile_needed"):
                 continue
             wait_id = _pending_gpu_wait(QUEUE_DIR / LOGS / f"local-{rid}.log", attempt)
             if wait_id and candidates[0].get("id") == wait_id:
-                return True
+                verified.add((topic, rid))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return False
-    return False
+        return 0
+    return len(verified)
+
+
+def _has_verified_gpu_wait(writes):
+    return _verified_gpu_wait_count(writes) > 0
 
 
 def _can_dispatch(contract, running_jobs, cfg, *, local=False):
@@ -3951,8 +4252,12 @@ def _can_dispatch(contract, running_jobs, cfg, *, local=False):
     if os.name == "nt" and contract["allow_write"]:
         writes = [job for job in running_jobs if job["contract"]["allow_write"]]
         limit = int(cfg["windows_write_parallel"])
-        if len(writes) > limit or (len(writes) == limit and not (local and _has_verified_gpu_wait(writes))):
-            return False
+        if len(writes) >= limit:
+            if not local:
+                return False
+            verified_waits = _verified_gpu_wait_count(writes)
+            if len(writes) - verified_waits >= limit:
+                return False
         if not local and any(not job.get("local_handoff") for job in writes):
             return False
         return not any(_now() - job.get("started", 0) < float(cfg["windows_write_stagger_s"]) for job in writes)
@@ -4156,6 +4461,47 @@ def _dispatch_local_readonly_retry(mid, previous, cfg, spawn, events, boot):
             events.append(f"LOCAL_READONLY_RETRY {rid} {new_attempt} pid={pid}")
 
 
+def _local_topic_queue_key(topic_dir: Path) -> tuple[float, str]:
+    """Deterministic FIFO key for local topics: oldest pending request mtime first, then topic name."""
+    pending_mtimes: list[float] = []
+    state_path = topic_dir / "state.json"
+    try:
+        if state_path.is_file():
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(state, dict):
+                rids: list[str] = []
+                for field in ("pending_plan", "pending_acceptance"):
+                    rid = state.get(field)
+                    if isinstance(rid, str) and rid:
+                        rids.append(rid)
+                batch = state.get("batch")
+                if isinstance(batch, dict) and isinstance(batch.get("items"), dict):
+                    for item in batch["items"].values():
+                        if isinstance(item, dict) and item.get("status") == "requested":
+                            rid = item.get("request")
+                            if isinstance(rid, str) and rid:
+                                rids.append(rid)
+                for rid in rids:
+                    req_dir = topic_dir / "bridge" / rid
+                    for fname in ("request.md", "input.json"):
+                        cand = req_dir / fname
+                        if cand.is_file():
+                            pending_mtimes.append(cand.stat().st_mtime)
+                            break
+    except (OSError, ValueError, TypeError):
+        pass
+    if pending_mtimes:
+        return (min(pending_mtimes), topic_dir.name)
+    for fallback_name in ("state.json", "handoff_tx.json", "codex_handoff.json"):
+        cand = topic_dir / fallback_name
+        try:
+            if cand.is_file():
+                return (cand.stat().st_mtime, topic_dir.name)
+        except OSError:
+            continue
+    return (float("inf"), topic_dir.name)
+
+
 def _advance_local(cfg, spawn, events, only=None):
     repo_root = Path(cfg["repo"])
     controller_dir = _controller_code_dir(repo_root)
@@ -4173,7 +4519,7 @@ def _advance_local(cfg, spawn, events, only=None):
             for marker in sorted(gen_dir.glob(pattern)):
                 if marker.is_file():
                     seen_dirs.setdefault(marker.parent.name, marker.parent)
-        topic_dirs = [seen_dirs[name] for name in sorted(seen_dirs)]
+        topic_dirs = sorted(seen_dirs.values(), key=_local_topic_queue_key)
     if not topic_dirs:
         return
     controller = _local_controller(cfg)
@@ -4222,13 +4568,14 @@ def _advance_local(cfg, spawn, events, only=None):
 
 
 def _kick_local(topic):
+    del topic  # Advance all local topics in FIFO order so a finishing topic cannot self-monopolize write slots.
     with _lock("gpt_bridge.lock", blocking=False) as got:
         if got:
             info = load_config_info()
             if not info["ok"] or info["status"] == "disabled":
                 return
             events = []
-            _advance_local(info["config"], _spawn, events, only=topic)
+            _advance_local(info["config"], _spawn, events)
             for event in events:
                 print(event, flush=True)
 
