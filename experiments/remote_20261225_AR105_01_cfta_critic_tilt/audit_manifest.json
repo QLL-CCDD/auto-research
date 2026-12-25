@@ -1,0 +1,91 @@
+{
+  "idea_id": "AR105-01",
+  "stage": "stage0_falsified_stop",
+  "date": "2026-12-25",
+  "verdict": "STOP_HONEST_FALSIFICATION",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "hardware_provenance": {
+    "stage0a": "Colab Tesla T4 (strict FP32, allow_tf32=False)",
+    "stage0b": "beijin-4090D-8-node-02 NVIDIA GeForce RTX 4090 D (strict FP32, allow_tf32=False, all arms same GPU model)"
+  },
+  "headlines": [
+    {
+      "name": "Stage-0b All-8 Selection: CFTA vs Trajectory_Split_Ensemble_LCB (Top-1 NFoO %)",
+      "benchmark": "D4RL-v2 MuJoCo (hopper-mr, walker2d-mr, hopper-me) + OGBench (cube-single-task1)",
+      "json_path": "experiments/remote_20261225_AR105_01_cfta_critic_tilt/stage0b_results.json",
+      "json_keys": {
+        "baseline": "aggregate_all_8_runs.selection_axis.Trajectory_Split_Ensemble_LCB.mean_top1_nfoo_pct",
+        "method": "aggregate_all_8_runs.selection_axis.CFTA.mean_top1_nfoo_pct"
+      },
+      "unit": "pct",
+      "baseline_sr": 56.83,
+      "method_sr": 57.74,
+      "n": 8,
+      "unique_init_states": 8,
+      "note": "Net delta +0.91 pp (Spearman rho +0.388 vs +0.426); fails >= +5.0 pp pass threshold. Gain over Bellman/FQE baselines comes from the trajectory-split ensemble ruler, not KL policy-tilt auditing."
+    },
+    {
+      "name": "Stage-0b Primary-3 Selection: CFTA vs Same_Data_Ensemble_LCB (Top-1 NFoO %)",
+      "benchmark": "D4RL-v2 MuJoCo (hopper-mr, walker2d-mr) + OGBench (cube-single-task1)",
+      "json_path": "experiments/remote_20261225_AR105_01_cfta_critic_tilt/stage0b_results.json",
+      "json_keys": {
+        "baseline": "aggregate_primary_3_tasks_6_runs.selection_axis.Same_Data_Ensemble_LCB.mean_top1_nfoo_pct",
+        "method": "aggregate_primary_3_tasks_6_runs.selection_axis.CFTA.mean_top1_nfoo_pct"
+      },
+      "unit": "pct",
+      "baseline_sr": 67.095,
+      "method_sr": 59.275,
+      "n": 6,
+      "unique_init_states": 6,
+      "note": "Honest negative net delta (-7.82 pp vs Same_Data_Ensemble_LCB; -0.16 pp vs Trajectory_Split_Ensemble_LCB 59.438%)."
+    },
+    {
+      "name": "Stage-0b All-8 Extraction: CFTA_AWR vs TD3_Noise_Smoothing_AWR (Normalized Score %)",
+      "benchmark": "D4RL-v2 MuJoCo + OGBench cube-single-task1 (shared 4-fold IQL critic backbone)",
+      "json_path": "experiments/remote_20261225_AR105_01_cfta_critic_tilt/stage0b_results.json",
+      "json_keys": {
+        "baseline": "aggregate_all_8_runs.extraction_axis.TD3_Noise_Smoothing_AWR.mean_score",
+        "method": "aggregate_all_8_runs.extraction_axis.CFTA_AWR.mean_score"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      },
+      "unit": "pct",
+      "baseline_sr": 27.279,
+      "method_sr": 24.016,
+      "n": 8,
+      "unique_init_states": 8,
+      "note": "CFTA_AWR (24.016) loses -3.26 normalized points to TD3_Noise_Smoothing_AWR (27.279) and -11.53 to Fixed_beta_3.0 (35.544), and collapses on hopper-medium-expert (6.16 vs 55.22) and cube-single (0.00% vs 40.00%)."
+    },
+    {
+      "name": "Stage-0b All-8 Unbiased Closed-Loop Oracle Correlation r(tilt_gap, overest)",
+      "benchmark": "D4RL-v2 MuJoCo + OGBench cube-single-task1",
+      "json_path": "experiments/remote_20261225_AR105_01_cfta_critic_tilt/stage0b_results.json",
+      "json_keys": {
+        "method": "aggregate_all_8_runs.oracle_mean_pearson_r"
+      },
+      "json_units": {
+        "method": "correlation"
+      },
+      "unit": "correlation",
+      "method_sr": 0.5386,
+      "note": "All-8 mean r=+0.5386, but primary-3 mean is +0.4181 (<0.50) and hopper-medium-replay is negative (-0.132)."
+    },
+    {
+      "name": "Stage-0a A3 G37 Finite-Sample Twin Positive Control Power",
+      "benchmark": "Synthetic MDP split-half twin control (n_reps=600)",
+      "json_path": "experiments/remote_20261225_AR105_01_cfta_critic_tilt/stage0a_results.json",
+      "json_keys": {
+        "method": "A3_g37_twin_positive_control.g37_result.bad_power"
+      },
+      "json_units": {
+        "method": "fraction"
+      },
+      "unit": "fraction",
+      "method_sr": 1.0,
+      "note": "Stage-0a synthetic controls passed 100% (A1 FPR=0.05, A2 AUROC=1.000, A3 power=1.000, g37_release_ok=True)."
+    }
+  ]
+}
