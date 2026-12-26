@@ -208,6 +208,195 @@ def extract_lightgbm_ensemble(booster, n_features: Optional[int] = None) -> Ense
     )
 
 
+def extract_xgboost_multiclass_trees(booster, num_class: int, n_features: Optional[int] = None) -> Tuple[List[List[TreeData]], int, float]:
+    """
+    Extract per-class bit-exact float32 XGBoost trees from a multi-class booster
+    (trees ordered round-major: tree_idx % num_class == class_id).
+    Returns (class_trees[num_class], n_features, base_margin_per_class).
+    """
+    ens_all = extract_xgboost_ensemble(booster, n_features=n_features)
+    assert len(ens_all.trees) % num_class == 0, f"Expected multiple of {num_class} trees, got {len(ens_all.trees)}"
+    class_trees: List[List[TreeData]] = [[] for _ in range(num_class)]
+    for idx, tr in enumerate(ens_all.trees):
+        class_trees[idx % num_class].append(tr)
+    return class_trees, ens_all.n_features, 0.0
+
+
+def extract_lightgbm_multiclass_trees(booster, num_class: int, n_features: Optional[int] = None) -> Tuple[List[List[TreeData]], int, float]:
+    """Extract per-class exact float64 LightGBM trees from a multi-class booster."""
+    ens_all = extract_lightgbm_ensemble(booster, n_features=n_features)
+    assert len(ens_all.trees) % num_class == 0, f"Expected multiple of {num_class} trees, got {len(ens_all.trees)}"
+    class_trees: List[List[TreeData]] = [[] for _ in range(num_class)]
+    for idx, tr in enumerate(ens_all.trees):
+        class_trees[idx % num_class].append(tr)
+    return class_trees, ens_all.n_features, 0.0
+
+
+def build_multiclass_margin_ensemble(
+    class_trees: List[List[TreeData]],
+    n_features: int,
+    target_c: int,
+    orig_c: int,
+    split_op: str,
+    thresh_dtype: str,
+    model_type: str,
+    base_margin_diff: float = 0.0,
+) -> EnsembleData:
+    """
+    Construct exact 2R-tree margin ensemble representing F_{target_c}(x) - F_{orig_c}(x).
+    Maximizing this ensemble with sign=+1.0 certifies exact multi-class margin!
+    """
+    trees: List[TreeData] = []
+    for tr in class_trees[target_c]:
+        trees.append(tr)
+    for tr in class_trees[orig_c]:
+        trees.append(TreeData(
+            n_nodes=tr.n_nodes,
+            left_child=tr.left_child.copy(),
+            right_child=tr.right_child.copy(),
+            split_feat=tr.split_feat.copy(),
+            split_thresh=tr.split_thresh.copy(),
+            leaf_value=-tr.leaf_value.copy(),
+            is_leaf=tr.is_leaf.copy(),
+            depth=tr.depth,
+        ))
+    return EnsembleData(
+        trees=trees,
+        n_features=n_features,
+        base_margin=float(base_margin_diff),
+        split_op=split_op,
+        thresh_dtype=thresh_dtype,
+        model_type=model_type,
+    )
+
+
+def extract_sklearn_rf_ensemble(rf, n_features: Optional[int] = None) -> EnsembleData:
+    """
+    Extract exact additive tree ensemble from an unmodified binary scikit-learn
+    RandomForestClassifier: F(x) = (1/T) sum_t P_t(y=1|x) - 0.5 (decision boundary F(x)=0).
+    Sklearn DecisionTree casts X to float32 and evaluates x_j <= threshold (float64);
+    for float32 inputs, x_j <= thr_f64 is mathematically equivalent to x_j <= floor_f32(thr_f64)
+    in float64, so storing exact sklearn float64 thresholds with float64/float32 inputs matches
+    rf.predict_proba(X)[:, 1] - 0.5 exactly.
+    """
+    T = len(rf.estimators_)
+    num_feat = int(rf.n_features_in_) if n_features is None else max(int(rf.n_features_in_), int(n_features))
+    trees: List[TreeData] = []
+    for est in rf.estimators_:
+        tr = est.tree_
+        n_nodes = int(tr.node_count)
+        lc = tr.children_left.astype(np.int32).copy()
+        rc = tr.children_right.astype(np.int32).copy()
+        sf = tr.feature.astype(np.int32).copy()
+        st = tr.threshold.astype(np.float64).copy()
+        is_leaf = (lc == -1)
+        lv = np.zeros(n_nodes, dtype=np.float64)
+        # sklearn >= 1.4 stores normalized class probabilities or counts in tr.value[u, 0, :]
+        vals = tr.value[:, 0, :]
+        row_sums = np.maximum(vals.sum(axis=1), 1e-300)
+        p1 = vals[:, 1] / row_sums
+        lv[is_leaf] = p1[is_leaf] / float(T)
+        # Compute depth
+        depth = 0
+        stk = [(0, 0)]
+        while stk:
+            u, d = stk.pop()
+            if d > depth:
+                depth = d
+            if not is_leaf[u]:
+                stk.append((int(lc[u]), d + 1))
+                stk.append((int(rc[u]), d + 1))
+        trees.append(TreeData(
+            n_nodes=n_nodes,
+            left_child=lc,
+            right_child=rc,
+            split_feat=sf,
+            split_thresh=st,
+            leaf_value=lv,
+            is_leaf=is_leaf,
+            depth=depth,
+        ))
+    return EnsembleData(
+        trees=trees,
+        n_features=num_feat,
+        base_margin=-0.5,
+        split_op="<=",
+        thresh_dtype="float64",
+        model_type="sklearn_rf",
+    )
+
+
+def _prune_tree_fix_feature(tr: TreeData, feat_idx: int, val: float, split_op: str, weight_scale: float) -> TreeData:
+    """Exactly eliminate splits on feat_idx by fixing x[feat_idx] = val and scaling leaf weights."""
+    lc_l: List[int] = []
+    rc_l: List[int] = []
+    sf_l: List[int] = []
+    st_l: List[float] = []
+    lv_l: List[float] = []
+    il_l: List[bool] = []
+    max_d = 0
+
+    def _rec(u: int, d: int) -> int:
+        nonlocal max_d
+        while (not tr.is_leaf[u]) and int(tr.split_feat[u]) == feat_idx:
+            go_left = (val < float(tr.split_thresh[u])) if split_op == "<" else (val <= float(tr.split_thresh[u]))
+            u = int(tr.left_child[u]) if go_left else int(tr.right_child[u])
+        if d > max_d:
+            max_d = d
+        uid = len(lc_l)
+        lc_l.append(-1); rc_l.append(-1); sf_l.append(-1)
+        st_l.append(0.0); lv_l.append(0.0); il_l.append(True)
+        if tr.is_leaf[u]:
+            lv_l[uid] = float(weight_scale * tr.leaf_value[u])
+            il_l[uid] = True
+        else:
+            sf_l[uid] = int(tr.split_feat[u])
+            st_l[uid] = float(tr.split_thresh[u])
+            il_l[uid] = False
+            l_id = _rec(int(tr.left_child[u]), d + 1)
+            r_id = _rec(int(tr.right_child[u]), d + 1)
+            lc_l[uid] = l_id
+            rc_l[uid] = r_id
+        return uid
+
+    _rec(0, 0)
+    return TreeData(
+        n_nodes=len(lc_l),
+        left_child=np.asarray(lc_l, dtype=np.int32),
+        right_child=np.asarray(rc_l, dtype=np.int32),
+        split_feat=np.asarray(sf_l, dtype=np.int32),
+        split_thresh=np.asarray(st_l, dtype=np.float64),
+        leaf_value=np.asarray(lv_l, dtype=np.float64),
+        is_leaf=np.asarray(il_l, dtype=bool),
+        depth=max_d,
+    )
+
+
+def build_twin_fairness_ensemble(
+    ens: EnsembleData,
+    sens_feat: int,
+    val_a: float,
+    val_b: float,
+) -> EnsembleData:
+    """
+    Construct exact 2T-tree SensPB/individual-fairness sensitivity ensemble representing
+    F(x_ns, x_sens=val_a) - F(x_ns, x_sens=val_b). Base margin cancels identically!
+    """
+    trees: List[TreeData] = []
+    for tr in ens.trees:
+        trees.append(_prune_tree_fix_feature(tr, sens_feat, val_a, ens.split_op, +1.0))
+    for tr in ens.trees:
+        trees.append(_prune_tree_fix_feature(tr, sens_feat, val_b, ens.split_op, -1.0))
+    return EnsembleData(
+        trees=trees,
+        n_features=ens.n_features,
+        base_margin=0.0,
+        split_op=ens.split_op,
+        thresh_dtype=ens.thresh_dtype,
+        model_type=ens.model_type,
+    )
+
+
 def pack_ensemble_flat(ens: EnsembleData) -> Dict:
     """Pack an EnsembleData into flat contiguous CPU tensors once for C++/OpenMP query compilation."""
     import torch
