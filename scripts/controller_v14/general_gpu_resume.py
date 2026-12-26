@@ -196,7 +196,13 @@ class Submission:
         accepted_payloads = {p for p in (payload, legacy_payload) if p is not None}
         if journal and accepted_payloads and journal["payload_sha256"] not in accepted_payloads:
             raise ValueError("different GPU payload for the original execution; use status or wait")
-        rows = [row for row in data["tasks"] if queue_row_belongs_to(row, self.request)]
+        bstate_gr = self.controller.bridge.state()
+        by_rk_gr = bstate_gr.get("by_request_key") if isinstance(bstate_gr, dict) else None
+        known_rks_gr = set(by_rk_gr) if isinstance(by_rk_gr, dict) else set()
+        rows = [
+            row for row in data["tasks"]
+            if queue_row_belongs_to(row, self.request, known_requests=known_rks_gr)
+        ]
         if journal and data["next"] < journal["queue_next"]:
             raise ValueError("original GPU queue went backwards after submission intent; reconcile")
         if len(rows) > 1 or (journal and journal["id"] and (not rows or rows[0]["id"] != journal["id"])):

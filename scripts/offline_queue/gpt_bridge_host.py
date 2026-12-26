@@ -1126,6 +1126,451 @@ def _mutate(fn):
         return out
 
 
+_STD_BRIDGE_RK_RE_HOST = re.compile(r"^NV[1-9]\d*-\d{2,}-general-[a-z]+-\d{4,}-[0-9a-f]{10}$")
+
+
+def _extract_expected_request_packet_sha(req_p: Path) -> tuple[str, str | None]:
+    """Extract the unique bound execution/plan packet_sha256 from request markdown; fail-closed on missing/redirected/ambiguous files."""
+    try:
+        if not req_p.is_file() or req_p.resolve() != req_p:
+            return "error", "request markdown missing or redirected"
+        raw_txt = req_p.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return "error", "request markdown unreadable"
+    digests = set(re.findall(r"\bpacket_sha256\s*=\s*([a-f0-9]{64})(?![a-f0-9])", _strip_background_blocks(raw_txt)))
+    if len(digests) == 1:
+        return "ok", next(iter(digests))
+    if len(digests) == 0:
+        return "absent", None
+    return "error", "request markdown contains multiple distinct packet_sha256 digests"
+
+
+_RFC_JSON_NUM_FULL_RE = re.compile(r"^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$")
+_RFC_JSON_NUM_INCOMPLETE_RE = re.compile(
+    r"^(?:-|(?:-?(?:0|[1-9]\d*)\.)|(?:-?(?:0|[1-9]\d*)(?:\.\d+)?[eE][+-]?))$"
+)
+
+
+def _load_json_object_strict(raw: bytes, label: str = "JSON") -> dict:
+    """Decode UTF-8/UTF-8-SIG JSON object while strictly rejecting duplicate keys and non-standard NaN/Infinity constants."""
+    def _no_dups(pairs):
+        out = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(f"duplicate JSON key {k!r} in {label}")
+            out[k] = v
+        return out
+
+    def _no_const(tok):
+        raise ValueError(f"non-standard JSON constant {tok!r} in {label}")
+
+    try:
+        obj = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_no_dups, parse_constant=_no_const)
+    except ValueError as exc:
+        raise ValueError(f"unreadable {label}: {exc}") from None
+    if not isinstance(obj, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return obj
+
+
+def _parse_genuine_eof_truncated_json(
+    raw: bytes,
+    *,
+    forbid_positive_gpuh: bool = False,
+    expected_identity: dict | None = None,
+) -> dict | None:
+    """Validate that raw is a genuine RFC 8259 EOF-truncated JSON object (completable solely by appending bytes)
+    with zero duplicate keys, no non-standard constants, and verified completed identity/cost fields."""
+    if not raw:
+        return None
+    raw_ws = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
+    if not raw_ws.lstrip(b" \t\r\n").startswith(b"{"):
+        return None
+    had_utf8_trunc = False
+    utf8_tail_bytes = b""
+    try:
+        txt = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as ude:
+        # Allow ONLY a valid incomplete trailing multi-byte UTF-8 sequence cut off right at EOF (RFC 3629).
+        if ude.end != len(raw):
+            return None
+        tail = raw[ude.start:]
+        tlen = len(tail)
+        if not (1 <= tlen <= 3):
+            return None
+        b0 = tail[0]
+        if 0xC2 <= b0 <= 0xDF:
+            need = 2
+        elif 0xE0 <= b0 <= 0xEF:
+            need = 3
+        elif 0xF0 <= b0 <= 0xF4:
+            need = 4
+        else:
+            return None
+        if tlen >= need:
+            return None
+        for idx_b, b in enumerate(tail[1:], start=1):
+            if not (0x80 <= b <= 0xBF):
+                return None
+            if idx_b == 1:
+                if b0 == 0xE0 and b < 0xA0:
+                    return None
+                if b0 == 0xED and b > 0x9F:
+                    return None
+                if b0 == 0xF0 and b < 0x90:
+                    return None
+                if b0 == 0xF4 and b > 0x8F:
+                    return None
+        try:
+            txt = raw[:ude.start].decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return None
+        had_utf8_trunc = True
+        utf8_tail_bytes = tail
+
+    stripped = txt.lstrip(" \t\r\n")
+    if not stripped.startswith("{"):
+        return None
+    # Reject complete JSON object (with or without trailing garbage).
+    try:
+        json.JSONDecoder().raw_decode(stripped)
+        return None
+    except json.JSONDecodeError:
+        pass
+
+    # Strict RFC 8259 prefix scanner -> minimal completion suffix -> full json.loads verification.
+    n = len(stripped)
+    i = 0
+    stack: list[dict] = []  # {"kind": "obj"|"arr", "expect": ..., "cur_key": str|None}
+    in_string = False
+    ended_in_escape = False
+    utf8_trunc_path: tuple[str, ...] | None = None
+    completion_suffix = ""
+    incomplete_paths: set[tuple[str, ...]] = set()
+    padded_null_paths: set[tuple[str, ...]] = set()
+
+    def _cur_path() -> tuple[str, ...]:
+        out: list[str] = []
+        for frame in stack:
+            if frame["kind"] == "obj" and isinstance(frame.get("cur_key"), str):
+                out.append(frame["cur_key"])
+            else:
+                return ()
+        return tuple(out)
+
+    while i < n:
+        ch = stripped[i]
+        if ch in " \t\r\n":
+            i += 1
+            continue
+        if not stack:
+            if ch != "{":
+                return None
+            stack.append({"kind": "obj", "expect": "key_or_end", "cur_key": None})
+            i += 1
+            continue
+        top = stack[-1]
+        exp = top["expect"]
+        if ch == "{":
+            if exp not in ("val", "val_or_end"):
+                return None
+            top["expect"] = "comma_or_end"
+            stack.append({"kind": "obj", "expect": "key_or_end", "cur_key": None})
+            i += 1
+            continue
+        if ch == "[":
+            if exp not in ("val", "val_or_end"):
+                return None
+            top["expect"] = "comma_or_end"
+            stack.append({"kind": "arr", "expect": "val_or_end", "cur_key": None})
+            i += 1
+            continue
+        if ch == "}":
+            if top["kind"] != "obj" or exp not in ("key_or_end", "comma_or_end"):
+                return None
+            stack.pop()
+            i += 1
+            continue
+        if ch == "]":
+            if top["kind"] != "arr" or exp not in ("val_or_end", "comma_or_end"):
+                return None
+            stack.pop()
+            i += 1
+            continue
+        if ch == ":":
+            if top["kind"] != "obj" or exp != "colon":
+                return None
+            top["expect"] = "val"
+            i += 1
+            continue
+        if ch == ",":
+            if exp != "comma_or_end":
+                return None
+            if top["kind"] == "obj":
+                top["expect"] = "key"
+                top["cur_key"] = None
+            else:
+                top["expect"] = "val"
+            i += 1
+            continue
+        if ch == '"':
+            if exp not in ("key_or_end", "key", "val", "val_or_end"):
+                return None
+            is_key = exp in ("key_or_end", "key")
+            j = i + 1
+            esc = False
+            u_rem = 0
+            closed = False
+            while j < n:
+                cj = stripped[j]
+                if ord(cj) < 0x20:
+                    return None
+                if u_rem > 0:
+                    if cj not in "0123456789abcdefABCDEF":
+                        return None
+                    u_rem -= 1
+                elif esc:
+                    if cj == "u":
+                        u_rem = 4
+                    elif cj not in '"\\/bfnrt':
+                        return None
+                    esc = False
+                elif cj == "\\":
+                    esc = True
+                elif cj == '"':
+                    closed = True
+                    j += 1
+                    break
+                j += 1
+            if not closed:
+                in_string = True
+                if u_rem > 0 or esc:
+                    ended_in_escape = True
+                if u_rem > 0:
+                    completion_suffix += ("0" * u_rem) + '"'
+                elif esc:
+                    completion_suffix += 'n"'
+                else:
+                    completion_suffix += '"'
+                if is_key:
+                    top["expect"] = "colon"
+                    try:
+                        k_done = json.loads(stripped[i:n] + completion_suffix)
+                        if isinstance(k_done, str):
+                            top["cur_key"] = k_done
+                            p_now = _cur_path()
+                            if p_now:
+                                incomplete_paths.add(p_now)
+                    except ValueError:
+                        return None
+                else:
+                    p_now = _cur_path()
+                    if p_now:
+                        incomplete_paths.add(p_now)
+                        if had_utf8_trunc:
+                            utf8_trunc_path = p_now
+                    top["expect"] = "comma_or_end"
+                i = n
+                break
+            try:
+                sval = json.loads(stripped[i:j])
+            except ValueError:
+                return None
+            if is_key:
+                top["cur_key"] = sval
+                top["expect"] = "colon"
+            else:
+                top["expect"] = "comma_or_end"
+            i = j
+            continue
+        # Primitive value (number / true / false / null)
+        if exp not in ("val", "val_or_end"):
+            return None
+        j = i
+        while j < n and stripped[j] not in " \t\r\n,}]":
+            j += 1
+        tok = stripped[i:j]
+        at_eof = (j == n)
+        if at_eof:
+            if tok in ("true", "false", "null"):
+                p_now = _cur_path()
+                if p_now:
+                    incomplete_paths.add(p_now)
+                top["expect"] = "comma_or_end"
+            elif any(lit.startswith(tok) for lit in ("true", "false", "null")):
+                lit_match = next(lit for lit in ("true", "false", "null") if lit.startswith(tok))
+                completion_suffix += lit_match[len(tok):]
+                p_now = _cur_path()
+                if p_now:
+                    incomplete_paths.add(p_now)
+                top["expect"] = "comma_or_end"
+            elif _RFC_JSON_NUM_FULL_RE.fullmatch(tok):
+                p_now = _cur_path()
+                if p_now:
+                    incomplete_paths.add(p_now)
+                top["expect"] = "comma_or_end"
+            elif _RFC_JSON_NUM_INCOMPLETE_RE.fullmatch(tok):
+                completion_suffix += "0"
+                p_now = _cur_path()
+                if p_now:
+                    incomplete_paths.add(p_now)
+                top["expect"] = "comma_or_end"
+            else:
+                return None
+            i = n
+            break
+        else:
+            if tok not in ("true", "false", "null") and not _RFC_JSON_NUM_FULL_RE.fullmatch(tok):
+                return None
+            top["expect"] = "comma_or_end"
+            i = j
+
+    # Trailing multi-byte UTF-8 sequence is only legal inside an unterminated string outside \ / \u escapes!
+    if had_utf8_trunc and (not in_string or ended_in_escape):
+        return None
+    if not stack:
+        return None
+
+    # Close remaining open frames minimally so strict json.loads validates the entire prefix & checks duplicate keys.
+    while stack:
+        frame = stack.pop()
+        fk = frame["kind"]
+        fe = frame["expect"]
+        if fk == "obj":
+            if fe == "key":
+                completion_suffix += '"__eof_trunc_pad__":null}'
+            elif fe == "colon":
+                p_col = tuple(f["cur_key"] for f in (*stack, frame) if f["kind"] == "obj" and isinstance(f.get("cur_key"), str))
+                if len(p_col) == len(stack) + 1:
+                    incomplete_paths.add(p_col)
+                    padded_null_paths.add(p_col)
+                completion_suffix += ":null}"
+            elif fe == "val":
+                p_val = tuple(f["cur_key"] for f in (*stack, frame) if f["kind"] == "obj" and isinstance(f.get("cur_key"), str))
+                if len(p_val) == len(stack) + 1:
+                    incomplete_paths.add(p_val)
+                    padded_null_paths.add(p_val)
+                completion_suffix += "null}"
+            elif fe in ("key_or_end", "comma_or_end"):
+                completion_suffix += "}"
+            else:
+                return None
+        else:
+            if fe == "val":
+                completion_suffix += "null]"
+            elif fe in ("val_or_end", "comma_or_end"):
+                completion_suffix += "]"
+            else:
+                return None
+
+    completed = stripped + completion_suffix
+    try:
+        parsed = _load_json_object_strict(completed.encode("utf-8"), "truncated JSON")
+    except ValueError:
+        return None
+
+    # Enforce completed identity fields AND reject impossible literals/types/UTF-8 prefixes even when cut at EOF.
+    def _prefix_matches_expected(val_s: str, expected_opts: list[str], path_t: tuple[str, ...]) -> bool:
+        if had_utf8_trunc and utf8_trunc_path == path_t:
+            raw_pref = val_s.encode("utf-8") + utf8_tail_bytes
+            return any(opt.encode("utf-8").startswith(raw_pref) for opt in expected_opts)
+        return any(opt.startswith(val_s) for opt in expected_opts)
+
+    if isinstance(expected_identity, dict):
+        exp_id = expected_identity.get("id")
+        if exp_id and "id" in parsed:
+            val_id = parsed["id"]
+            if ("id",) in incomplete_paths:
+                if val_id is None:
+                    if ("id",) not in padded_null_paths:
+                        return None
+                elif not isinstance(val_id, str) or not _prefix_matches_expected(val_id, [str(exp_id)], ("id",)):
+                    return None
+            elif val_id != exp_id:
+                return None
+        for k_id in ("attempt_id", "evidence_digest", "kind"):
+            exp_v = expected_identity.get(k_id)
+            if exp_v and k_id in parsed:
+                val_k = parsed[k_id]
+                if (k_id,) in incomplete_paths:
+                    if val_k is not None and (not isinstance(val_k, str) or not _prefix_matches_expected(val_k, [str(exp_v)], (k_id,))):
+                        return None
+                elif val_k not in (None, "") and val_k != exp_v:
+                    return None
+        gen_chk = parsed.get("general")
+        if "general" in parsed:
+            if gen_chk is None:
+                if ("general",) not in padded_null_paths:
+                    return None
+            elif not isinstance(gen_chk, dict):
+                return None
+        if isinstance(gen_chk, dict):
+            if "role" in gen_chk:
+                val_role = gen_chk["role"]
+                if ("general", "role") in incomplete_paths:
+                    if val_role is None:
+                        if ("general", "role") not in padded_null_paths:
+                            return None
+                    elif not isinstance(val_role, str) or not _prefix_matches_expected(val_role, ["execution"], ("general", "role")):
+                        return None
+                elif val_role != "execution":
+                    return None
+            exp_pkt = expected_identity.get("packet_sha256")
+            if exp_pkt and "packet_sha256" in gen_chk:
+                val_pkt = gen_chk["packet_sha256"]
+                if ("general", "packet_sha256") in incomplete_paths:
+                    if val_pkt is not None and (
+                        not isinstance(val_pkt, str)
+                        or not _prefix_matches_expected(val_pkt, [str(exp_pkt)], ("general", "packet_sha256"))
+                    ):
+                        return None
+                elif val_pkt not in (None, "") and val_pkt != exp_pkt:
+                    return None
+            allowed_out = expected_identity.get("allowed_outcomes")
+            if allowed_out and "outcome" in gen_chk:
+                val_out = gen_chk["outcome"]
+                if ("general", "outcome") in incomplete_paths:
+                    if val_out is None:
+                        if ("general", "outcome") not in padded_null_paths:
+                            return None
+                    elif not isinstance(val_out, str) or not _prefix_matches_expected(val_out, [str(a) for a in allowed_out], ("general", "outcome")):
+                        return None
+                elif val_out not in allowed_out:
+                    return None
+
+    # Enforce cost safety on top-level gpuh and general.cpu_seconds.
+    completed_gpuh: float | None = None
+    completed_cpu: float | None = None
+    if "gpuh" in parsed:
+        if ("gpuh",) in incomplete_paths:
+            return None
+        gv = parsed["gpuh"]
+        if gv is not None:
+            if not _is_finite_number(gv) or float(gv) < 0.0:
+                return None
+            if float(gv) > 0.0:
+                if forbid_positive_gpuh:
+                    return None
+                completed_gpuh = float(gv)
+    gen_p = parsed.get("general")
+    if isinstance(gen_p, dict) and "cpu_seconds" in gen_p:
+        if ("general", "cpu_seconds") in incomplete_paths:
+            return None
+        cv = gen_p["cpu_seconds"]
+        if cv is not None:
+            if not _is_finite_number(cv) or float(cv) < 0.0:
+                return None
+            if float(cv) > 0.0:
+                if forbid_positive_gpuh:
+                    return None
+                completed_cpu = float(cv)
+    return {"completed_gpuh": completed_gpuh, "completed_cpu_seconds": completed_cpu}
+
+
+def _is_genuine_eof_truncated_json(raw: bytes, *, forbid_positive_gpuh: bool = False, expected_identity: dict | None = None) -> bool:
+    return _parse_genuine_eof_truncated_json(raw, forbid_positive_gpuh=forbid_positive_gpuh, expected_identity=expected_identity) is not None
+
+
 def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_reply: bool = False) -> tuple[dict | None, dict | None]:
     """Validate that a single request key can safely be zero-reconciled without wiping unknown/positive GPU cost."""
     row = (st.get("by_request_key") or {}).get(rk)
@@ -1173,10 +1618,19 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                 out[k] = v
             return out
 
+        pkt_status_z, expected_req_pkt_sha = _extract_expected_request_packet_sha(req_p)
+        is_unpromoted_z = (not has_stored_sha) and (not candidates[0].is_file())
+        is_unpromoted_rc_fail_z = is_unpromoted_z and isinstance(job, dict) and job.get("rc") not in (None, 0)
         for rep_p in candidates:
             if rep_p.is_file() or (rep_p == candidates[0] and parent_raw_cache is not None):
+                if pkt_status_z == "error":
+                    raise ValueError(
+                        f"refusing to zero-reconcile request {rk}: {expected_req_pkt_sha}"
+                    )
+                parent_reply = rep_p == candidates[0]
+                raw_rep_bytes = b""
                 try:
-                    if rep_p == candidates[0] and parent_raw_cache is not None:
+                    if parent_reply and parent_raw_cache is not None:
                         raw_rep_bytes = parent_raw_cache
                     else:
                         if rep_p.resolve() != rep_p:
@@ -1185,29 +1639,62 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                     rep = json.loads(raw_rep_bytes.decode("utf-8-sig"), object_pairs_hook=_no_dup_pairs_z)
                     if not isinstance(rep, dict):
                         raise ValueError("original reply is not an object")
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    if (is_unpromoted_rc_fail_z and not parent_reply and rep_p.parent.name == att_id
+                            and _parse_genuine_eof_truncated_json(
+                                raw_rep_bytes,
+                                forbid_positive_gpuh=True,
+                                expected_identity={
+                                    "id": rk,
+                                    "attempt_id": att_id,
+                                    "evidence_digest": row.get("evidence_digest"),
+                                    "kind": row.get("kind"),
+                                    "packet_sha256": expected_req_pkt_sha if pkt_status_z == "ok" else None,
+                                    "allowed_outcomes": {"infrastructure", "not_run"},
+                                },
+                            ) is not None):
+                        continue
+                    raise ValueError(f"refusing to zero-reconcile request {rk}: unreadable original reply (truncated JSON)") from None
                 except (OSError, ValueError) as exc:
                     raise ValueError(f"refusing to zero-reconcile request {rk}: unreadable original reply ({exc})") from None
                 gpuh = rep.get("gpuh")
                 is_zero_gpuh = type(gpuh) in (int, float) and float(gpuh) == 0.0
+                rep_verdict = rep.get("verdict")
+                if is_unpromoted_z:
+                    verdict_match = (
+                        rep_verdict in {"OK", "DONE", "BLOCKED"}
+                        and row.get("verdict") in (None, "BLOCKED", rep_verdict)
+                        and isinstance(job, dict) and job.get("verdict") in (None, "BLOCKED", rep_verdict)
+                    )
+                else:
+                    verdict_match = (
+                        rep_verdict in {"OK", "DONE", "BLOCKED"}
+                        and row.get("verdict") == rep_verdict
+                        and isinstance(job, dict) and job.get("verdict") == rep_verdict
+                    )
                 is_blocked_null_gpuh = (
                     gpuh is None
                     and allow_unknown_without_reply
-                    and rep.get("verdict") in {"OK", "DONE", "BLOCKED"}
-                    and row.get("verdict") == rep.get("verdict")
-                    and isinstance(job, dict) and job.get("verdict") == rep.get("verdict")
+                    and verdict_match
                 )
                 if not is_zero_gpuh and not is_blocked_null_gpuh:
                     raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has gpuh={gpuh!r}")
                 gen = rep.get("general")
-                parent_reply = rep_p == candidates[0]
                 fields = {"attempt_id": att_id, "evidence_digest": row.get("evidence_digest"), "kind": row.get("kind")}
+                pkt_mismatch = (
+                    isinstance(gen, dict)
+                    and pkt_status_z == "ok"
+                    and gen.get("packet_sha256") not in (None, "")
+                    and gen.get("packet_sha256") != expected_req_pkt_sha
+                )
                 if (rep.get("id") != rk or not all(fields.values()) or contract.get("id") != rk
                         or contract.get("evidence_digest") != fields["evidence_digest"]
                         or (job or {}).get("attempt_id") != att_id
                         or (not parent_reply and rep_p.parent.name != att_id)
                         or any((parent_reply or rep.get(key) not in (None, "")) and rep.get(key) != expect for key, expect in fields.items())
                         or not isinstance(gen, dict) or gen.get("role") != "execution"
-                        or gen.get("outcome") not in {"infrastructure", "not_run"}):
+                        or gen.get("outcome") not in {"infrastructure", "not_run"}
+                        or pkt_mismatch):
                     if is_blocked_null_gpuh:
                         raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has gpuh=None")
                     raise ValueError(f"refusing to zero-reconcile request {rk}: original reply identity or outcome is unverified")
@@ -1237,10 +1724,12 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
     verified_receipt_tasks_ok = False
     if store.is_file():
         try:
-            tasks = json.loads(store.read_bytes())["tasks"]
+            tasks = _load_json_object_strict(store.read_bytes(), "gpu_tasks.json")["tasks"]
             if isinstance(tasks, list) and all(isinstance(task, dict) for task in tasks):
                 has_queue_store = True
                 _rk_word_pat = re.compile(r"(?<![\w-])" + re.escape(rk) + r"(?![\w-])")
+                _std_bridge_rk_pat = re.compile(r"^NV[1-9]\d*-\d{2,}-general-[a-z]+-\d{4,}-[0-9a-f]{10}$")
+                _known_bridge_rks = st.get("by_request_key") if isinstance(st.get("by_request_key"), dict) else {}
 
                 def _matches_zero_cost_task(task_obj: dict) -> bool:
                     av_m = str(task_obj.get("argv_task") or "").strip()
@@ -1248,7 +1737,9 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                     cgr_m = str(cg_m.get("request") or "").strip() if isinstance(cg_m, dict) else ""
                     if av_m == rk or cgr_m == rk:
                         return True
-                    if av_m or cgr_m:
+                    if cgr_m:
+                        return False
+                    if av_m and (av_m in _known_bridge_rks or bool(_std_bridge_rk_pat.fullmatch(av_m))):
                         return False
                     return bool(_rk_word_pat.search(str(task_obj.get("note") or "")))
 
@@ -1304,26 +1795,33 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                     if cg_t is not None and not isinstance(cg_t, dict):
                         return False
                     cg_r = str(cg_t.get("request") or "").strip() if isinstance(cg_t, dict) else ""
-                    if av_t and av_t != rk:
-                        return False
                     if cg_r and cg_r != rk:
                         return False
+                    is_custom_slug_t = False
+                    if av_t and av_t != rk:
+                        note_t = str(task_obj.get("note") or "")
+                        if (cg_r or av_t in _known_bridge_rks or bool(_std_bridge_rk_pat.fullmatch(av_t))
+                                or not _rk_word_pat.search(note_t)
+                                or _note_is_ambiguous_for_request(note_t, rk, _known_bridge_rks)):
+                            return False
+                        is_custom_slug_t = True
                     if isinstance(cg_t, dict):
                         cg_a = str(cg_t.get("attempt") or "").strip()
-                        if cg_a and att_id and cg_a != att_id:
+                        if cg_a and (not att_id or cg_a != att_id):
                             return False
+                    expected_tok = av_t if is_custom_slug_t else rk
                     argv_c = task_obj.get("argv")
                     if isinstance(argv_c, list) and all(isinstance(tok, str) for tok in argv_c):
                         if sum(1 for p in argv_c if p.split("=", 1)[0] == "--task") > 1:
                             return False
                         for i_c, tok_c in enumerate(argv_c):
                             if tok_c == "--task":
-                                if i_c + 1 >= len(argv_c) or argv_c[i_c + 1].strip() != rk:
+                                if i_c + 1 >= len(argv_c) or argv_c[i_c + 1].strip() != expected_tok:
                                     return False
                             elif tok_c.startswith("--task="):
-                                if tok_c.split("=", 1)[1].strip() != rk:
+                                if tok_c.split("=", 1)[1].strip() != expected_tok:
                                     return False
-                    return av_t == rk or cg_r == rk
+                    return av_t == rk or cg_r == rk or is_custom_slug_t
 
                 def _is_monitor_pre_remote_cancel(task: dict) -> bool:
                     return (
@@ -1363,26 +1861,36 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                     cg_l = task.get("codex_general")
                     if cg_l is not None and not isinstance(cg_l, dict):
                         return False
+                    cg_lr = str(cg_l.get("request") or "").strip() if isinstance(cg_l, dict) else ""
+                    if cg_lr and cg_lr != rk:
+                        return False
                     if isinstance(cg_l, dict):
-                        cg_lr = str(cg_l.get("request") or "").strip()
-                        if cg_lr and cg_lr != rk:
-                            return False
                         cg_la = str(cg_l.get("attempt") or "").strip()
-                        if cg_la and att_id and cg_la != att_id:
+                        if cg_la and (not att_id or cg_la != att_id):
                             return False
                     av_l = str(task.get("argv_task") or "").strip()
+                    is_custom_slug_l = False
                     if av_l and av_l != rk:
-                        return False
+                        note_l = str(task.get("note") or "")
+                        if (cg_lr or av_l in _known_bridge_rks or bool(_std_bridge_rk_pat.fullmatch(av_l))
+                                or not _rk_word_pat.search(note_l)
+                                or _note_is_ambiguous_for_request(note_l, rk, _known_bridge_rks)):
+                            return False
+                        is_custom_slug_l = True
+                    elif not av_l and not cg_lr:
+                        if _note_is_ambiguous_for_request(str(task.get("note") or ""), rk, _known_bridge_rks):
+                            return False
+                    expected_tok_l = av_l if is_custom_slug_l else rk
                     argv_l = task.get("argv")
                     if isinstance(argv_l, list) and all(isinstance(tok, str) for tok in argv_l):
                         if sum(1 for p in argv_l if p.split("=", 1)[0] == "--task") > 1:
                             return False
                         for i_l, tok_l in enumerate(argv_l):
                             if tok_l == "--task":
-                                if i_l + 1 >= len(argv_l) or argv_l[i_l + 1].strip() != rk:
+                                if i_l + 1 >= len(argv_l) or argv_l[i_l + 1].strip() != expected_tok_l:
                                     return False
                             elif tok_l.startswith("--task="):
-                                if tok_l.split("=", 1)[1].strip() != rk:
+                                if tok_l.split("=", 1)[1].strip() != expected_tok_l:
                                     return False
                     return (
                         task.get("status") == "cancelled"
@@ -1586,7 +2094,7 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
             and type(prev_actual) in (int, float) and float(prev_actual) == 0.0
         )
         if blocked_null_gpuh_receipt is not None:
-            if not (has_queue_store and (verified_zero_gpu_tasks or cpu_only or monitor_unsubmitted_gpu)):
+            if not (cpu_only or (has_queue_store and (verified_zero_gpu_tasks or monitor_unsubmitted_gpu))):
                 raise ValueError(
                     f"refusing to zero-reconcile request {rk}: original reply has gpuh=None "
                     "and gpu_tasks.json lacks verified zero-cost proof"
@@ -1611,12 +2119,57 @@ def precheck_zero_cost_archived_requests(
             raise ValueError(f"Bridge record missing for started request {rk}; cannot zero-reconcile")
 
 
+def _verify_zero_cost_receipt_snapshot(receipt_snapshot: dict | None, repo_root: Path | None) -> None:
+    """Re-verify booked zero-GPU receipt SHA-256 snapshot and attempts/ directory inside the Bridge state lock."""
+    if not isinstance(receipt_snapshot, dict) or not receipt_snapshot:
+        return
+    if repo_root is None:
+        raise ValueError("repo_root is required to verify archived zero-GPU receipt snapshot")
+    root_res = Path(repo_root).resolve()
+    for rid_s, files_s in receipt_snapshot.items():
+        if not isinstance(files_s, dict):
+            raise ValueError(f"malformed archived zero-GPU receipt snapshot for {rid_s}")
+        att_dir_rel = files_s.get("__attempts_dir__")
+        for rel_s, exp_sha_s in files_s.items():
+            if rel_s == "__attempts_dir__":
+                continue
+            fp_s = root_res / Path(rel_s)
+            if exp_sha_s is None:
+                if os.path.lexists(fp_s):
+                    raise ValueError(
+                        f"archived zero-GPU receipt appeared between CPU booking and commit: {rel_s}"
+                    )
+            else:
+                if not fp_s.is_file() or fp_s.resolve() != fp_s or not fp_s.resolve().is_relative_to(root_res):
+                    raise ValueError(
+                        f"archived zero-GPU receipt missing or redirected before commit: {rel_s}"
+                    )
+                if hashlib.sha256(fp_s.read_bytes()).hexdigest() != str(exp_sha_s).lower():
+                    raise ValueError(
+                        f"archived zero-GPU receipt changed between CPU booking and commit: {rel_s}"
+                    )
+        if isinstance(att_dir_rel, str) and att_dir_rel:
+            att_dir_p = root_res / Path(att_dir_rel)
+            if os.path.lexists(att_dir_p):
+                if att_dir_p.resolve() != att_dir_p or not att_dir_p.resolve().is_relative_to(root_res):
+                    raise ValueError(f"archived zero-GPU attempts dir redirected: {att_dir_rel}")
+                if att_dir_p.is_dir():
+                    for cur_rp in sorted(att_dir_p.glob("*/reply.json")):
+                        cur_rel = cur_rp.relative_to(root_res).as_posix()
+                        if cur_rel not in files_s:
+                            raise ValueError(
+                                f"unexpected archived zero-GPU attempt receipt appeared before commit: {cur_rel}"
+                            )
+
+
 def reconcile_zero_cost_archived_requests(
     request_keys: list[str],
     reason: str,
     *,
     allow_unknown_without_reply: bool = False,
     require_known_rks: list[str] | set[str] | None = None,
+    receipt_snapshot: dict | None = None,
+    repo_root: Path | None = None,
 ) -> list[str]:
     """Atomically zero-reconcile archived zero-side-effect branch_run requests after strict per-request verification."""
     keys = [str(k).strip() for k in (request_keys or []) if str(k).strip()]
@@ -1632,6 +2185,7 @@ def reconcile_zero_cost_archived_requests(
                 raise ValueError(f"Bridge record missing for started request {rk}; cannot zero-reconcile")
             if row is not None:
                 checked.append((rk, row, job))
+        _verify_zero_cost_receipt_snapshot(receipt_snapshot, repo_root)
         updated: list[str] = []
         for rk, row, job in checked:
             row["status"] = "done"
@@ -1643,6 +2197,7 @@ def reconcile_zero_cost_archived_requests(
                 row["note"] = f"{reason} | {old_note}".strip(" |")
             if isinstance(job, dict):
                 job["status"] = "done"
+                job["actual_gpuh"] = 0.0
                 job["zero_side_effect_archived"] = True
                 job["ended"] = job.get("ended") or _now()
                 jnote = str(job.get("note") or "")
@@ -1806,21 +2361,51 @@ def _read_g1_remote_duration(repo_root: Path, task_id: str, rk: str, expected_sh
     return job_id, None
 
 
-def _task_belongs_strictly_to_request(t: dict, rk: str) -> bool:
-    """Match by explicit argv_task or codex_general.request; never allow note match to override a foreign argv_task."""
+_STD_BRIDGE_RK_FIND_RE_HOST = re.compile(r"(?<![\w-])NV[1-9]\d*-\d{2,}-general-[a-z]+-\d{4,}-[0-9a-f]{10}(?![\w-])")
+
+
+def _note_is_ambiguous_for_request(note: str, rk: str, known_rks=None) -> bool:
+    """Return True if note word-boundary references any other standard or registered Bridge request besides rk."""
+    if not note:
+        return False
+    for hit in _STD_BRIDGE_RK_FIND_RE_HOST.findall(note):
+        if hit != rk:
+            return True
+    if known_rks:
+        for other in known_rks:
+            if isinstance(other, str) and other and other != rk and other in note:
+                if re.search(r"(?<![\w-])" + re.escape(other) + r"(?![\w-])", note):
+                    return True
+    return False
+
+
+def _task_belongs_strictly_to_request(t: dict, rk: str, *, known_rks=None) -> bool:
+    """Match by explicit argv_task / codex_general.request or unambiguous custom-slug + word-bounded note."""
     if not isinstance(t, dict):
         return False
     argv_task = str(t.get("argv_task") or "").strip()
     cg = t.get("codex_general")
+    if cg is not None and not isinstance(cg, dict):
+        return False
     cg_req = str(cg.get("request") or "").strip() if isinstance(cg, dict) else ""
-    if argv_task or cg_req:
-        if argv_task and argv_task != rk:
-            return False
-        if cg_req and cg_req != rk:
-            return False
-        return argv_task == rk or cg_req == rk
+    if argv_task and cg_req and argv_task != cg_req:
+        return False
+    if argv_task == rk or cg_req == rk:
+        return True
+    if cg_req:
+        return False
+    if argv_task and (
+        bool(_STD_BRIDGE_RK_RE_HOST.fullmatch(argv_task))
+        or (known_rks is not None and argv_task in known_rks)
+    ):
+        return False
+    note_s = str(t.get("note") or "")
     pat = re.compile(r"(?<![\w-])" + re.escape(rk) + r"(?![\w-])")
-    return bool(pat.search(str(t.get("note") or "")))
+    if not pat.search(note_s):
+        return False
+    if _note_is_ambiguous_for_request(note_s, rk, known_rks):
+        return False
+    return True
 
 
 def _verify_harvest_actual_cost_candidate(
@@ -1839,6 +2424,8 @@ def _verify_harvest_actual_cost_candidate(
             f"request {rk} is not reconcile_needed (row={row.get('status')!r}, job={job.get('status')!r})"
         )
     null_cost_reply_override = False
+    verified_attempt_reply_sha: str | None = None
+    ignored_truncated_attempt_sha: str | None = None
     reply_reported_cpu_s: float = 0.0
     reply_reported_gpu_h: float = 0.0
     req_file_raw_pre = job.get("request")
@@ -1880,6 +2467,11 @@ def _verify_harvest_actual_cost_candidate(
             p for p in (parent_rp_pre, *att_replies_pre)
             if p.is_file() or (p == parent_rp_pre and parent_raw_pre is not None)
         ]
+        is_unpromoted_rc_fail_pre = (
+            (not has_stored_rsha_pre)
+            and (not parent_rp_pre.is_file())
+            and job.get("rc") not in (None, 0)
+        )
         if existing_r_pre:
             def _no_dup_pairs(pairs):
                 out = {}
@@ -1891,6 +2483,12 @@ def _verify_harvest_actual_cost_candidate(
 
             ev_dig_pre = row.get("evidence_digest")
             kind_pre = row.get("kind")
+            pkt_status_pre, expected_pkt_pre = _extract_expected_request_packet_sha(req_fp_pre)
+            if pkt_status_pre == "error":
+                kind_lbl = "science" if science else "infrastructure"
+                raise ValueError(
+                    f"{kind_lbl} harvest for {rk} cannot verify packet_sha256 ({expected_pkt_pre}); does not qualify for null-cost override"
+                )
             expected_fields_pre = {
                 "attempt_id": att_pre,
                 "evidence_digest": ev_dig_pre,
@@ -1900,34 +2498,66 @@ def _verify_harvest_actual_cost_candidate(
                 all(isinstance(v, str) and bool(v.strip()) for v in expected_fields_pre.values())
                 and (job.get("kind") in (None, kind_pre))
             )
-            allowed_outcomes = {"completed"} if science else {"infrastructure", "not_run"}
-            all_valid_null_cost = att_valid_pre
+            # In science mode only outcome=='completed' may settle; in infra mode (verified no-science harvest/failed queue
+            # rows below) allow infrastructure/not_run as well as misreported completed replies from cost-mismatch/rc!=0.
+            allowed_outcomes = {"completed"} if science else {"infrastructure", "not_run", "completed"}
+            all_valid_override = att_valid_pre
+            saw_valid_reply_obj = False
             seen_reply_cpus: list[float] = []
             seen_reply_gpus: list[float] = []
             first_norm_pre: dict | None = None
             for rp in existing_r_pre:
-                if not all_valid_null_cost:
+                if not all_valid_override:
                     break
                 is_parent_rp = rp == parent_rp_pre
                 if not is_parent_rp and rp.parent.name != att_pre:
-                    all_valid_null_cost = False
+                    all_valid_override = False
                     break
                 try:
                     if is_parent_rp and parent_raw_pre is not None:
                         rp_bytes = parent_raw_pre
                     else:
                         if rp.resolve() != rp:
-                            all_valid_null_cost = False
+                            all_valid_override = False
                             break
                         rp_bytes = rp.read_bytes()
                     robj = json.loads(rp_bytes.decode("utf-8-sig"), object_pairs_hook=_no_dup_pairs)
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    if is_unpromoted_rc_fail_pre and not is_parent_rp and rp.parent.name == att_pre:
+                        trunc_parsed = _parse_genuine_eof_truncated_json(
+                            rp_bytes,
+                            forbid_positive_gpuh=False,
+                            expected_identity={
+                                "id": rk,
+                                "attempt_id": att_pre,
+                                "evidence_digest": ev_dig_pre,
+                                "kind": kind_pre,
+                                "packet_sha256": expected_pkt_pre if pkt_status_pre == "ok" else None,
+                                "allowed_outcomes": allowed_outcomes,
+                            },
+                        )
+                        if trunc_parsed is not None:
+                            ignored_truncated_attempt_sha = hashlib.sha256(rp_bytes).hexdigest()
+                            if trunc_parsed["completed_gpuh"] is not None:
+                                seen_reply_gpus.append(trunc_parsed["completed_gpuh"])
+                            if trunc_parsed["completed_cpu_seconds"] is not None:
+                                seen_reply_cpus.append(trunc_parsed["completed_cpu_seconds"])
+                            continue
+                    all_valid_override = False
+                    break
                 except (OSError, ValueError):
-                    all_valid_null_cost = False
+                    all_valid_override = False
                     break
                 rgen = robj.get("general") if isinstance(robj, dict) else None
                 fields_ok = isinstance(robj, dict) and all(
                     (robj.get(fk) == fexp) if is_parent_rp else (robj.get(fk) in (None, "", fexp))
                     for fk, fexp in expected_fields_pre.items()
+                )
+                pkt_ok_pre = (
+                    pkt_status_pre != "ok"
+                    or not isinstance(rgen, dict)
+                    or rgen.get("packet_sha256") in (None, "")
+                    or rgen.get("packet_sha256") == expected_pkt_pre
                 )
                 id_ok = (
                     fields_ok
@@ -1935,36 +2565,41 @@ def _verify_harvest_actual_cost_candidate(
                     and isinstance(rgen, dict)
                     and rgen.get("role") == "execution"
                     and rgen.get("outcome") in allowed_outcomes
+                    and pkt_ok_pre
                 )
-                if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
-                    all_valid_null_cost = False
+                if not id_ok:
+                    all_valid_override = False
                     break
                 norm_rp = {**robj, **expected_fields_pre, **({"gpuh": None} if "gpuh" not in robj else {})}
                 if first_norm_pre is None:
                     first_norm_pre = norm_rp
                 elif norm_rp != first_norm_pre:
-                    all_valid_null_cost = False
+                    all_valid_override = False
                     break
                 rgpu = robj.get("gpuh")
                 if rgpu is not None:
                     if not _is_finite_number(rgpu) or float(rgpu) < 0:
-                        all_valid_null_cost = False
+                        all_valid_override = False
                         break
                     if float(rgpu) > 0:
                         seen_reply_gpus.append(float(rgpu))
                 rcpu = rgen.get("cpu_seconds")
                 if rcpu is not None:
                     if not _is_finite_number(rcpu) or float(rcpu) < 0:
-                        all_valid_null_cost = False
+                        all_valid_override = False
                         break
                     if float(rcpu) > 0:
                         seen_reply_cpus.append(float(rcpu))
-            if not all_valid_null_cost:
+                saw_valid_reply_obj = True
+                if not has_stored_rsha_pre and not is_parent_rp:
+                    verified_attempt_reply_sha = hashlib.sha256(rp_bytes).hexdigest()
+            if not all_valid_override:
                 kind_lbl = "science" if science else "infrastructure"
                 raise ValueError(
                     f"{kind_lbl} harvest for {rk} already produced reply.json that does not qualify for null-cost override; use normal collect"
                 )
-            null_cost_reply_override = True
+            if saw_valid_reply_obj or ignored_truncated_attempt_sha is not None:
+                null_cost_reply_override = True
             if seen_reply_cpus:
                 reply_reported_cpu_s = max(seen_reply_cpus)
             if seen_reply_gpus:
@@ -1993,7 +2628,38 @@ def _verify_harvest_actual_cost_candidate(
     tasks = qdata.get("tasks") if isinstance(qdata, dict) else None
     if not isinstance(tasks, list):
         raise ValueError("gpu_tasks.json unreadable")
-    matching = [t for t in tasks if isinstance(t, dict) and _task_belongs_strictly_to_request(t, rk)]
+    known_rks_map = st.get("by_request_key") if isinstance(st.get("by_request_key"), dict) else {}
+    rk_note_pat = re.compile(r"(?<![\w-])" + re.escape(rk) + r"(?![\w-])")
+    for t_chk in tasks:
+        if not isinstance(t_chk, dict):
+            continue
+        av_chk = str(t_chk.get("argv_task") or "").strip()
+        cg_chk = t_chk.get("codex_general")
+        cg_r_chk = str(cg_chk.get("request") or "").strip() if isinstance(cg_chk, dict) else ""
+        note_chk = str(t_chk.get("note") or "")
+        via_note_chk = (
+            not cg_r_chk
+            and av_chk != rk
+            and not (av_chk and (av_chk in known_rks_map or bool(_STD_BRIDGE_RK_RE_HOST.fullmatch(av_chk))))
+            and bool(rk_note_pat.search(note_chk))
+        )
+        touches_rk = av_chk == rk or cg_r_chk == rk or via_note_chk
+        if touches_rk and (
+            (cg_chk is not None and not isinstance(cg_chk, dict))
+            or (av_chk and cg_r_chk and av_chk != cg_r_chk)
+        ):
+            raise ValueError(
+                f"conflicting authoritative queue task {t_chk.get('id')} for {rk} "
+                f"(argv_task={av_chk!r}, codex_general.request={cg_r_chk!r}); refusing partial settlement"
+            )
+        if via_note_chk and _note_is_ambiguous_for_request(note_chk, rk, known_rks_map):
+            raise ValueError(
+                f"ambiguous note-bound queue task {t_chk.get('id')} references multiple requests alongside {rk}; refusing settlement"
+            )
+    matching = [
+        t for t in tasks
+        if isinstance(t, dict) and _task_belongs_strictly_to_request(t, rk, known_rks=known_rks_map)
+    ]
     if not matching:
         raise ValueError(f"no GPU queue task strictly bound to {rk}; use zero-cost path only if verified unsubmitted")
 
@@ -2054,7 +2720,7 @@ def _verify_harvest_actual_cost_candidate(
             )
         prev_queue_ag = t.get("actual_gpuh")
         if prev_queue_ag is not None:
-            if not science:
+            if not science and not null_cost_reply_override:
                 raise ValueError(f"queue task {tid} already has actual_gpuh={prev_queue_ag!r}; refusing overwrite")
             if not _is_finite_number(prev_queue_ag) or float(prev_queue_ag) <= 0:
                 raise ValueError(f"queue task {tid} has invalid pre-existing actual_gpuh={prev_queue_ag!r}")
@@ -2096,7 +2762,7 @@ def _verify_harvest_actual_cost_candidate(
         if os.path.lexists(pend):
             raise ValueError(f"queue task {tid} still has active reservation: {pend}")
         hstat_source = "status"
-        if not science and t.get("status") == "failed" and not os.path.lexists(lj):
+        if not science and t.get("status") == "failed" and not str(t.get("result_sha256") or "").strip() and not os.path.lexists(lj):
             sha = ""
             hstat = "failed"
             wall_s = None
@@ -2110,12 +2776,7 @@ def _verify_harvest_actual_cost_candidate(
             expected_sha = str(t.get("result_sha256") or "").lower()
             if not expected_sha or sha != expected_sha:
                 raise ValueError(f"harvest sha256 mismatch for {tid}: disk={sha[:12]} != queue={expected_sha[:12]}")
-            try:
-                hobj = json.loads(raw.decode("utf-8-sig"))
-            except ValueError as exc:
-                raise ValueError(f"unreadable harvest JSON for {tid}: {exc}") from None
-            if not isinstance(hobj, dict):
-                raise ValueError(f"harvest JSON for {tid} must be an object")
+            hobj = _load_json_object_strict(raw, f"harvest JSON for {tid}")
             cg_dict = t.get("codex_general") if isinstance(t.get("codex_general"), dict) else {}
             if science:
                 row_topic = str(row.get("topic") or "").strip()
@@ -2216,7 +2877,7 @@ def _verify_harvest_actual_cost_candidate(
         recs = t.get("attempt_records") or []
         rec_walls: list[float] = []
         non_resumed_prior_walls: list[float] = []
-        for r in recs:
+        for r_idx, r in enumerate(recs):
             if not isinstance(r, dict):
                 continue
             rw = r.get("wall_s")
@@ -2226,7 +2887,8 @@ def _verify_harvest_actual_cost_candidate(
             rec_walls.append(w)
             r_att = r.get("attempt")
             is_final_attempt = (
-                cur_attempt is not None
+                r_idx == len(recs) - 1
+                and cur_attempt is not None
                 and isinstance(r_att, int)
                 and not isinstance(r_att, bool)
                 and r_att == cur_attempt
@@ -2248,7 +2910,7 @@ def _verify_harvest_actual_cost_candidate(
             )
         if not _is_finite_number(billed_s) or billed_s <= 0:
             raise ValueError(f"non-positive or non-finite billed_seconds={billed_s!r} for {tid}")
-        if science and prev_queue_ag is not None:
+        if (science or null_cost_reply_override) and prev_queue_ag is not None:
             prev_s = float(prev_queue_ag) * 3600.0
             if not _is_finite_number(prev_s) or prev_s <= 0:
                 raise ValueError(f"non-finite or non-positive scaled pre-existing actual_gpuh={prev_queue_ag!r} for {tid}")
@@ -2265,7 +2927,7 @@ def _verify_harvest_actual_cost_candidate(
         total_billed_s += billed_s
         total_cpu_s += cpu_s
         task_gpuh = max(1e-6, round(billed_s / 3600.0, 6))
-        if science and prev_queue_ag is not None:
+        if (science or null_cost_reply_override) and prev_queue_ag is not None:
             from decimal import Decimal, ROUND_CEILING
             prev_dec = Decimal(str(prev_queue_ag))
             if Decimal(str(task_gpuh)) < prev_dec:
@@ -2322,6 +2984,10 @@ def _verify_harvest_actual_cost_candidate(
     }
     if null_cost_reply_override:
         proof["null_cost_reply_override"] = True
+    if verified_attempt_reply_sha:
+        proof["verified_attempt_reply_sha256"] = verified_attempt_reply_sha
+    if ignored_truncated_attempt_sha:
+        proof["ignored_truncated_attempt_reply_sha256"] = ignored_truncated_attempt_sha
     return row, job, proof
 
 
@@ -2348,36 +3014,168 @@ def reconcile_harvest_actual_cost(
     with _lock("gpu_tasks.lock", blocking=True) as got_qlock:
         if not got_qlock:
             raise RuntimeError("GPUQ_LOCK_TIMEOUT: could not acquire gpu_tasks.lock")
-        qdata = json.loads(store_p.read_text(encoding="utf-8-sig"))
+        qdata = _load_json_object_strict(store_p.read_bytes(), "gpu_tasks.json")
         if not apply:
             st = _state()
             _, _, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata, science=science)
             return {"applied": False, "science": science, "proof": proof}
 
-        def _validate_queue_rows(check_proof: dict) -> dict[str, dict]:
+        def _validate_queue_rows(check_proof: dict, *, known_rks=None) -> dict[str, dict]:
             by_tid_local = {p["task_id"]: p for p in check_proof["tasks"]}
             matched: dict[str, dict] = {}
             allowed_q = ("done",) if science else ("done", "failed")
+            allow_cost_raise = science or bool(check_proof.get("null_cost_reply_override"))
+            rk_note_pat_q = re.compile(r"(?<![\w-])" + re.escape(rk) + r"(?![\w-])")
+            repo_res_q = repo_root.resolve()
             for t in qdata.get("tasks") or []:
                 if not isinstance(t, dict):
                     continue
+                av_q = str(t.get("argv_task") or "").strip()
+                cg_q = t.get("codex_general")
+                cg_rq = str(cg_q.get("request") or "").strip() if isinstance(cg_q, dict) else ""
+                note_q = str(t.get("note") or "")
+                via_note_q = (
+                    not cg_rq
+                    and av_q != rk
+                    and not (av_q and ((known_rks is not None and av_q in known_rks) or bool(_STD_BRIDGE_RK_RE_HOST.fullmatch(av_q))))
+                    and bool(rk_note_pat_q.search(note_q))
+                )
+                touches_rk_q = av_q == rk or cg_rq == rk or via_note_q
+                if touches_rk_q and (
+                    (cg_q is not None and not isinstance(cg_q, dict))
+                    or (av_q and cg_rq and av_q != cg_rq)
+                ):
+                    raise ValueError(
+                        f"queue sync conflicting authoritative task {t.get('id')} for {rk} "
+                        f"(argv_task={av_q!r}, codex_general.request={cg_rq!r})"
+                    )
+                if via_note_q and _note_is_ambiguous_for_request(note_q, rk, known_rks):
+                    raise ValueError(
+                        f"queue sync ambiguous note-bound task {t.get('id')} references multiple requests alongside {rk}"
+                    )
                 tid = str(t.get("id") or "")
                 if tid not in by_tid_local:
+                    if _task_belongs_strictly_to_request(t, rk, known_rks=known_rks):
+                        raise ValueError(f"queue sync unexpected unreconciled task {tid} for {rk}")
                     continue
                 if tid in matched:
                     raise ValueError(f"queue sync duplicate task_id {tid} in gpu_tasks.json")
                 p = by_tid_local[tid]
-                if not _task_belongs_strictly_to_request(t, rk):
+                if not _task_belongs_strictly_to_request(t, rk, known_rks=known_rks):
                     raise ValueError(f"queue sync identity mismatch for {tid}: does not belong to {rk}")
                 if t.get("status") not in allowed_q or t.get("reconcile_needed") is True:
                     raise ValueError(f"queue sync status mismatch for {tid}: status={t.get('status')!r}")
-                if t.get("status") == "done" and str(t.get("result_sha256") or "").lower() != str(p["harvest_sha256"]).lower():
-                    raise ValueError(f"queue sync sha256 mismatch for {tid}")
+                wall_q_s = 0.0
+                argv_q = t.get("argv")
+                if not isinstance(argv_q, list) or not argv_q or not all(isinstance(tok, str) for tok in argv_q):
+                    raise ValueError(f"queue sync invalid argv for {tid}")
+                opts_q = [part.split("=", 1)[0] for part in argv_q]
+                if any(opts_q.count(flag) > 1 for flag in ("--dir", "--local-json", "--remote-json")):
+                    raise ValueError(f"queue sync duplicate output flags in argv for {tid}")
+                lj_q = _resolve_task_local_json(argv_q, repo_res_q)
+                if lj_q is None:
+                    raise ValueError(f"queue sync missing --local-json path for {tid}")
+                pend_q = lj_q.with_name(lj_q.name + ".pending")
+                if os.path.lexists(pend_q):
+                    raise ValueError(f"queue sync task {tid} still has active reservation: {pend_q}")
+                # Enforce internal proof SHA consistency across tasks[i], harvest_sha256_by_task, and top-level harvest_sha256.
+                sha_map_q = check_proof.get("harvest_sha256_by_task")
+                if not isinstance(sha_map_q, dict) or tid not in sha_map_q:
+                    raise ValueError(f"queue sync proof missing harvest_sha256_by_task entry for {tid}")
+                tp_sha_q = str(p.get("harvest_sha256") or "").strip().lower()
+                map_sha_q = str(sha_map_q.get(tid) or "").strip().lower()
+                if map_sha_q != tp_sha_q:
+                    raise ValueError(f"queue sync proof harvest_sha256_by_task mismatch for {tid}")
+                top_sha_q = str(check_proof.get("harvest_sha256") or "").strip().lower()
+                if len(check_proof["tasks"]) == 1:
+                    if top_sha_q != tp_sha_q:
+                        raise ValueError(f"queue sync proof top-level harvest_sha256 mismatch for {tid}")
+                elif top_sha_q != "":
+                    raise ValueError(f"queue sync multi-task proof must have empty top-level harvest_sha256")
+                if (t.get("status") == "done" or str(t.get("result_sha256") or "").strip() or tp_sha_q):
+                    if str(t.get("result_sha256") or "").strip().lower() != tp_sha_q:
+                        raise ValueError(f"queue sync sha256 mismatch for {tid}")
+                    exp_hsha_q = tp_sha_q
+                    if not exp_hsha_q:
+                        raise ValueError(f"queue sync missing harvest_sha256 for {tid}")
+                    hp_q = p.get("harvest_path")
+                    if not isinstance(hp_q, str) or not hp_q:
+                        raise ValueError(f"queue sync missing harvest_path for {tid}")
+                    fp_q = Path(hp_q) if Path(hp_q).is_absolute() else (repo_res_q / hp_q)
+                    if (not fp_q.is_file() or fp_q.resolve() != fp_q
+                            or not fp_q.resolve().is_relative_to(repo_res_q)):
+                        raise ValueError(f"queue sync harvest file missing or redirected for {tid}")
+                    raw_q_bytes = fp_q.read_bytes()
+                    if hashlib.sha256(raw_q_bytes).hexdigest() != exp_hsha_q:
+                        raise ValueError(f"queue sync harvest file sha256 tampered for {tid}")
+                    if (not lj_q.is_file() or lj_q.resolve() != lj_q
+                            or lj_q.resolve() != fp_q.resolve()):
+                        raise ValueError(f"queue sync argv output path changed or redirected for {tid}")
+                    hobj_q = _load_json_object_strict(raw_q_bytes, f"queue sync harvest JSON for {tid}")
+                    rw_q = hobj_q.get("wall_seconds")
+                    if rw_q is not None and _is_finite_number(rw_q) and float(rw_q) > 0:
+                        wall_q_s = float(rw_q)
+                else:
+                    # Fileless failed harvest: require non-empty harvest_path inside repo with no redirected parent dirs or output file.
+                    if os.path.lexists(lj_q):
+                        raise ValueError(f"queue sync fileless failed task {tid} now has an output file")
+                    hp_q = p.get("harvest_path")
+                    if not isinstance(hp_q, str) or not hp_q.strip():
+                        raise ValueError(f"queue sync fileless failed task {tid} missing harvest_path")
+                    fp_q = Path(hp_q) if Path(hp_q).is_absolute() else (repo_res_q / hp_q)
+                    lj_res_q = lj_q.resolve(strict=False)
+                    fp_res_q = fp_q.resolve(strict=False)
+                    if (lj_q != fp_q
+                            or lj_res_q != lj_q or fp_res_q != fp_q
+                            or not fp_res_q.is_relative_to(repo_res_q) or fp_res_q == repo_res_q):
+                        raise ValueError(f"queue sync fileless failed task {tid} output path changed, redirected, or escapes repo")
+                # Enforce current attempt_records duration floor (prevents post-settlement prior-attempt injection).
+                rem_q_s = 0.0
+                if str(t.get("node") or "") in ("colab-g1", "boden-4090d") and str(p.get("harvest_sha256") or "").strip():
+                    _, rd_q = _read_g1_remote_duration(repo_res_q, tid, rk, str(p.get("harvest_sha256") or "").strip().lower())
+                    if rd_q is not None and _is_finite_number(rd_q) and float(rd_q) > 0:
+                        rem_q_s = float(rd_q)
+                raw_att_q = t.get("attempts")
+                cur_att_q = raw_att_q if type(raw_att_q) is int and raw_att_q > 0 else None
+                hist_q = t.get("history") or []
+                if not isinstance(hist_q, list):
+                    raise ValueError(f"queue sync malformed history for {tid}")
+                unbound_q = any(
+                    (not isinstance(ev, dict)) or (ev.get("ev") == "retry" and ev.get("bound_resume") is False)
+                    for ev in hist_q
+                )
+                recs_q = t.get("attempt_records") or []
+                if not isinstance(recs_q, list):
+                    raise ValueError(f"queue sync malformed attempt_records for {tid}")
+                pos_walls_q: list[float] = []
+                nr_prior_q: list[float] = []
+                for rr_idx, rr_q in enumerate(recs_q):
+                    if not isinstance(rr_q, dict):
+                        raise ValueError(f"queue sync malformed attempt_record for {tid}")
+                    ws_q = rr_q.get("wall_s")
+                    if _is_finite_number(ws_q) and float(ws_q) > 0:
+                        wf_q = float(ws_q)
+                        pos_walls_q.append(wf_q)
+                        ra_q = rr_q.get("attempt")
+                        is_fin_q = (
+                            rr_idx == len(recs_q) - 1
+                            and cur_att_q is not None
+                            and type(ra_q) is int
+                            and ra_q == cur_att_q
+                        )
+                        if not is_fin_q and not (rr_q.get("resumed") is True and not unbound_q):
+                            nr_prior_q.append(wf_q)
+                ver_q_s = max(wall_q_s, rem_q_s)
+                min_billed_q_s = (ver_q_s + sum(nr_prior_q)) if ver_q_s > 0.0 else sum(pos_walls_q)
+                if min_billed_q_s > 0.0 and float(p["actual_gpuh"]) + 1e-6 < max(1e-6, round(min_billed_q_s / 3600.0, 6)):
+                    raise ValueError(
+                        f"queue sync settled actual_gpuh={p['actual_gpuh']!r} under-bills current attempt_records floor for {tid}"
+                    )
                 prev_cost = t.get("actual_gpuh")
                 if prev_cost is not None:
                     if not _is_finite_number(prev_cost):
                         raise ValueError(f"queue sync invalid actual_gpuh for {tid}: {prev_cost!r}")
-                    if science:
+                    if allow_cost_raise:
                         if float(prev_cost) <= 0 or float(prev_cost) > float(p["actual_gpuh"]):
                             raise ValueError(f"queue sync conflicting actual_gpuh for {tid}: {prev_cost!r} > {p['actual_gpuh']!r}")
                     elif float(prev_cost) != float(p["actual_gpuh"]):
@@ -2405,7 +3203,8 @@ def reconcile_harvest_actual_cost(
 
         # Validate queue rows BEFORE mutating Bridge state so a failing queue sync never leaves split-brain state.
         st_pre = _state()
-        existing_pre = (st_pre.get("by_request_key") or {}).get(rk)
+        known_rks_pre = st_pre.get("by_request_key") if isinstance(st_pre.get("by_request_key"), dict) else {}
+        existing_pre = known_rks_pre.get(rk)
         if isinstance(existing_pre, dict) and isinstance(existing_pre.get(other_field), dict):
             raise ValueError(f"request {rk} already settled under conflicting field {other_field}")
         if (isinstance(existing_pre, dict)
@@ -2413,10 +3212,10 @@ def reconcile_harvest_actual_cost(
                 and isinstance(existing_pre.get(proof_field), dict)
                 and existing_pre[proof_field].get("request") == rk):
             replay_proof = _validate_replay_state(st_pre, existing_pre)
-            _validate_queue_rows(replay_proof)
+            _validate_queue_rows(replay_proof, known_rks=known_rks_pre)
         else:
             _, _, pre_proof = _verify_harvest_actual_cost_candidate(st_pre, rk, repo_root, qdata, science=science)
-            _validate_queue_rows(pre_proof)
+            _validate_queue_rows(pre_proof, known_rks=known_rks_pre)
 
         # Support idempotent queue-row completion if Bridge already settled this exact harvest proof previously.
         def _apply_bridge(st: dict) -> tuple[dict, bool]:
@@ -2454,7 +3253,9 @@ def reconcile_harvest_actual_cost(
 
         # Re-verify identity, terminal state, SHA-256, and actual_gpuh inside the SAME gpu_tasks.lock before writing QUEUE_DIR/gpu_tasks.json.
         by_tid = {p["task_id"]: p for p in proof["tasks"]}
-        matched_rows = _validate_queue_rows(proof)
+        st_post = _state()
+        known_rks_post = st_post.get("by_request_key") if isinstance(st_post.get("by_request_key"), dict) else {}
+        matched_rows = _validate_queue_rows(proof, known_rks=known_rks_post)
         for tid, t in matched_rows.items():
             t["actual_gpuh"] = by_tid[tid]["actual_gpuh"]
             t[queue_flag] = True

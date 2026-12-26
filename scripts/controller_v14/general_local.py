@@ -11,7 +11,12 @@ import re
 import subprocess
 
 from general import RESOURCES, add_costs, effective_budget, exceeds, pointer, timestamp
-from general_bridge import HARVEST_INFRA_STATUSES, ResourceCostMismatch
+from general_bridge import (
+    HARVEST_INFRA_STATUSES,
+    ResourceCostMismatch,
+    _STD_BRIDGE_RK_RE,
+    queue_row_belongs_to,
+)
 from general_store import atomic, encoded, evidence, immutable, lock, scoped
 from plan_gate import read_object
 from plan_science import description, fields, merge_acceptance_opportunities, text
@@ -41,24 +46,42 @@ _DISPUTED_QUEUE_RE = re.compile(
 _DISPUTED_TOKEN_PART_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
-def _disputed_queue_task_ids(controller, topic, request_id):
+def _disputed_queue_task_ids(controller, topic, request_ids, *, tasks_snapshot=None, known_requests=None):
     """Collect task IDs + original binding snapshots (tid@orig_rk or tid@TOPIC) from gpu_tasks.json."""
-    from general_bridge import queue_row_belongs_to
-    path = controller.bridge.state_path.parent / "gpu_tasks.json"
-    if not path.is_file():
+    if isinstance(request_ids, str):
+        req_set = {request_ids} if request_ids else set()
+    else:
+        req_set = {str(r) for r in (request_ids or ()) if isinstance(r, str) and r}
+    if tasks_snapshot is False:
         return None
-    try:
-        tasks = read_object(path.read_bytes()).get("tasks")
-    except (OSError, ValueError):
-        return None
+    if tasks_snapshot == "UNPARSEABLE":
+        return ["UNPARSEABLE@CONFLICT"]
+    if tasks_snapshot is None:
+        path = controller.bridge.state_path.parent / "gpu_tasks.json"
+        if not path.is_file():
+            return None
+        try:
+            tasks = read_object(path.read_bytes()).get("tasks")
+        except (OSError, ValueError):
+            return ["UNPARSEABLE@CONFLICT"]
+    else:
+        tasks = tasks_snapshot
     if not isinstance(tasks, list):
-        return None
+        return ["UNPARSEABLE@CONFLICT"]
+    if known_requests is None:
+        bstate_d = controller.bridge.state()
+        by_rk_d = bstate_d.get("by_request_key") if isinstance(bstate_d, dict) else None
+        known_rks = set(by_rk_d) if isinstance(by_rk_d, dict) else set()
+    else:
+        known_rks = set(known_requests)
     by_tid: dict[str, str] = {}
     has_unparseable = False
     for row in tasks:
         if not isinstance(row, dict):
+            has_unparseable = True
             continue
-        same_req = queue_row_belongs_to(row, request_id)
+        matched_rks = [r for r in sorted(req_set) if queue_row_belongs_to(row, r, known_requests=known_rks)]
+        same_req = bool(matched_rks)
         same_active = row.get("topic") == topic and (
             row.get("status") in {"pending", "queued", "running", "allocating"}
             or row.get("reconcile_needed") is True
@@ -84,9 +107,21 @@ def _disputed_queue_task_ids(controller, topic, request_id):
                     cgr = raw_cgr or ""
                     if av and cgr and av != cgr:
                         bind = "CONFLICT"
-                    elif av or cgr:
-                        cand_b = av or cgr
+                    elif cgr:
+                        bind = cgr if _DISPUTED_TOKEN_PART_RE.fullmatch(cgr) else "CONFLICT"
+                    elif av:
+                        if av in req_set or av in known_rks or _STD_BRIDGE_RK_RE.fullmatch(av) or not matched_rks:
+                            bind = av if _DISPUTED_TOKEN_PART_RE.fullmatch(av) else "CONFLICT"
+                        elif len(matched_rks) == 1:
+                            cand_b = matched_rks[0]
+                            bind = cand_b if _DISPUTED_TOKEN_PART_RE.fullmatch(cand_b) else "CONFLICT"
+                        else:
+                            bind = "CONFLICT"
+                    elif len(matched_rks) == 1:
+                        cand_b = matched_rks[0]
                         bind = cand_b if _DISPUTED_TOKEN_PART_RE.fullmatch(cand_b) else "CONFLICT"
+                    elif len(matched_rks) > 1:
+                        bind = "CONFLICT"
                     else:
                         bind = "TOPIC"
             if tid in by_tid and by_tid[tid] != bind:
@@ -98,44 +133,204 @@ def _disputed_queue_task_ids(controller, topic, request_id):
     return [f"{tid}@{by_tid[tid]}" for tid in sorted(by_tid)] if by_tid else None
 
 
+def _accounted_gpuh_for_historical_request(state, request_id):
+    """Return GPU-hours already booked into state['spent'] for a historical request prior to history[-1]."""
+    total = 0.0
+    history = state.get("history") or []
+    for entry in history[:-1]:
+        if not isinstance(entry, dict):
+            continue
+        for slot in (entry.get("items") or {}).values():
+            if not isinstance(slot, dict) or slot.get("request") != request_id:
+                continue
+            if slot.get("status") not in {"reported", "not_run"}:
+                continue
+            gv = _safe_nonneg_float((slot.get("cost") or {}).get("gpu_hours", 0.0))
+            if gv is not None:
+                total += gv
+    for rb in (state.get("reopened_batches") or []):
+        if not isinstance(rb, dict):
+            continue
+        rac = rb.get("reconciled_actual_costs")
+        if isinstance(rac, dict) and request_id in rac:
+            entry_rac = rac.get(request_id)
+            raw_gv = entry_rac.get("actual_gpuh", entry_rac.get("gpu_hours")) if isinstance(entry_rac, dict) else entry_rac
+            gv = _safe_nonneg_float(raw_gv)
+            if gv is not None:
+                total += gv
+    return round(total, 6)
+
+
+def _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map, slot, req_id, *, science: bool):
+    """Verify parent + isolated reply.json integrity before archiving/booking a host-reconciled harvest."""
+    rec = (state.get("requests") or {}).get(req_id)
+    rk_row = by_rk.get(req_id)
+    if not isinstance(rec, dict) or not isinstance(rk_row, dict):
+        raise ValueError(f"missing request or Bridge record for reconciled harvest {req_id}")
+    mid = rk_row.get("primary_mail")
+    job = jobs_map.get(mid) if isinstance(mid, str) else None
+    if not isinstance(job, dict):
+        raise ValueError(f"missing Bridge job record for reconciled harvest {req_id}")
+    slot_attempt = slot.get("attempt") or rk_row.get("attempt_id")
+    proof = rk_row.get("reconciled_science_harvest" if science else "reconciled_harvest")
+    if not isinstance(proof, dict):
+        raise ValueError(f"missing reconciled harvest proof for {req_id}")
+    actual_f = _safe_nonneg_float(rk_row.get("actual_gpuh"))
+    if actual_f is None or actual_f <= 0.0:
+        raise ValueError(f"reconciled harvest for {req_id} requires positive finite actual_gpuh")
+    if "cpu_seconds" not in proof:
+        raise ValueError(f"reconciled harvest proof for {req_id} missing explicit cpu_seconds")
+    cpu_f = _safe_nonneg_float(proof.get("cpu_seconds"))
+    if cpu_f is None:
+        raise ValueError(f"reconciled harvest proof for {req_id} requires non-negative finite cpu_seconds")
+    controller._verify_null_cost_replies(
+        rec,
+        req_id,
+        slot_attempt,
+        allowed_outcomes=({"completed"} if science else {"infrastructure", "not_run", "completed"}),
+        override_allowed=(proof.get("null_cost_reply_override") is True),
+        err_no_override="attempt already produced a reply.json; collect or audit its original result",
+        err_invalid="attempt already produced an unverified or complete-cost reply.json; collect or audit its original result",
+        redirect_label="during archived harvest verification",
+        expected_parent_sha=job.get("reply_sha256"),
+        expected_attempt_sha=proof.get("verified_attempt_reply_sha256"),
+        expected_truncated_sha=proof.get("ignored_truncated_attempt_reply_sha256"),
+        job_rc=job.get("rc"),
+        settled_actual_gpuh=actual_f,
+        settled_cpu_seconds=cpu_f,
+    )
+
+
 def _book_archived_zero_gpu_cpu_seconds(controller, next_state, batch_rec, archived_zero_rks, batch):
-    """Book any positive finite cpu_seconds reported by archived zero-GPU BLOCKED/null-gpuh receipts so CPU spend is never lost."""
+    """Book any positive finite cpu_seconds reported by archived zero-GPU BLOCKED/null-gpuh receipts and return a byte-hash snapshot."""
+    snapshot: dict[str, dict[str, str | None]] = {}
     if not archived_zero_rks or batch is None:
-        return
-    unreported_rks = {
-        slot.get("request")
-        for slot in (batch.get("items") or {}).values()
-        if slot.get("request") and slot.get("status") in {"requested", "started"}
-    }
+        return snapshot
+    slot_by_rk = {}
+    unreported_rks: set[str] = set()
+    for slot in (batch.get("items") or {}).values():
+        if not isinstance(slot, dict) or not slot.get("request"):
+            continue
+        s_rid = slot["request"]
+        if slot.get("status") in {"requested", "started"}:
+            slot_by_rk[s_rid] = slot.get("attempt")
+            unreported_rks.add(s_rid)
+        elif (slot.get("status") == "reported"
+              and slot.get("outcome") in {"infrastructure", "not_run"}
+              and (slot.get("cost") or {}).get("gpu_hours") == 0):
+            slot_by_rk[s_rid] = slot.get("attempt")
     booked_cpu_rks = set(next_state.get("booked_zero_gpu_cpu_rks") or [])
     booked_map: dict[str, float] = {}
     spent = next_state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
+    bstate_cpu = controller.bridge.state()
+    by_rk_cpu = bstate_cpu.get("by_request_key") if isinstance(bstate_cpu, dict) else {}
+    jobs_cpu = bstate_cpu.get("jobs") if isinstance(bstate_cpu, dict) else {}
     for rid in archived_zero_rks:
-        if rid not in unreported_rks or rid in booked_cpu_rks:
+        if rid not in slot_by_rk:
             continue
         rec = (next_state.get("requests") or {}).get(rid)
         if not isinstance(rec, dict) or not rec.get("request"):
             continue
+        slot_att = slot_by_rk.get(rid)
+        expected_ev = rec.get("evidence_digest") or (rec.get("contract") or {}).get("evidence_digest")
+        expected_pkt = (rec.get("packet") or {}).get("sha256")
         req_p = controller.repository / rec["request"]
-        candidates = [req_p.with_name("reply.json")]
+        parent_rp = req_p.with_name("reply.json")
+        rk_row_c = by_rk_cpu.get(rid) if isinstance(by_rk_cpu, dict) else None
+        mid_c = rk_row_c.get("primary_mail") if isinstance(rk_row_c, dict) else None
+        job_c = jobs_cpu.get(mid_c) if isinstance(jobs_cpu, dict) and isinstance(mid_c, str) else None
+        br_att = rk_row_c.get("attempt_id") if isinstance(rk_row_c, dict) else None
+        if slot_att and br_att and slot_att != br_att:
+            raise ValueError(
+                f"archived zero-GPU request {rid} has conflicting slot attempt ({slot_att!r}) vs Bridge attempt ({br_att!r})"
+            )
+        eff_att = slot_att or br_att
+        is_unpromoted_rc_fail_c = (
+            not parent_rp.is_file()
+            and isinstance(job_c, dict)
+            and not (isinstance(job_c.get("reply_sha256"), str) and job_c.get("reply_sha256").strip())
+            and job_c.get("rc") not in (None, 0)
+        )
+        candidates = [parent_rp]
         att_dir = req_p.parent / "attempts"
         if att_dir.is_dir():
             candidates.extend(sorted(att_dir.glob("*/reply.json")))
+        rk_snap: dict[str, str | None] = {}
+        parent_rel = parent_rp.relative_to(controller.repository).as_posix()
+        rk_snap[parent_rel] = None
+        rk_snap["__attempts_dir__"] = att_dir.relative_to(controller.repository).as_posix()
+        if eff_att:
+            att_rel = (att_dir / eff_att / "reply.json").relative_to(controller.repository).as_posix()
+            rk_snap[att_rel] = None
         cpu_vals: list[float] = []
         for rp in candidates:
+            if not os.path.lexists(rp):
+                continue
+            if not isinstance(rk_row_c, dict):
+                raise ValueError(
+                    f"archived zero-GPU request {rid} has on-disk receipt without Bridge record: {rp}"
+                )
+            is_parent = rp == parent_rp
+            if not is_parent and eff_att and rp.parent.name != eff_att:
+                if rp.is_file() and rp.resolve() == rp:
+                    rk_snap[rp.relative_to(controller.repository).as_posix()] = digest(rp.read_bytes())
+                continue
             if not rp.is_file() or rp.resolve() != rp:
-                continue
+                raise ValueError(f"archived zero-GPU receipt for {rid} is redirected or unreadable: {rp}")
+            raw_b = rp.read_bytes()
+            rp_rel = rp.relative_to(controller.repository).as_posix()
+            rk_snap[rp_rel] = digest(raw_b)
             try:
-                robj = read_object(rp.read_bytes())
-            except (OSError, ValueError):
-                continue
+                robj = read_object(raw_b)
+            except ValueError as exc:
+                if (is_unpromoted_rc_fail_c and not is_parent
+                        and hasattr(controller.bridge.host, "_parse_genuine_eof_truncated_json")
+                        and controller.bridge.host._parse_genuine_eof_truncated_json(
+                            raw_b,
+                            forbid_positive_gpuh=True,
+                            expected_identity={
+                                "id": rid,
+                                "attempt_id": eff_att,
+                                "evidence_digest": expected_ev,
+                                "kind": rec.get("kind"),
+                                "packet_sha256": expected_pkt,
+                                "allowed_outcomes": {"infrastructure", "not_run"},
+                            },
+                        ) is not None):
+                    continue
+                raise ValueError(f"archived zero-GPU receipt for {rid} is unreadable: {exc}") from None
             gen = robj.get("general") if isinstance(robj, dict) else None
-            if (isinstance(robj, dict) and robj.get("id") == rid
+            if not (isinstance(robj, dict) and robj.get("id") == rid
                     and isinstance(gen, dict) and gen.get("role") == "execution"):
-                cv = _safe_nonneg_float(gen.get("cpu_seconds"))
-                if cv is not None and cv > 0.0:
+                raise ValueError(f"archived zero-GPU receipt for {rid} has invalid identity or role")
+            if gen.get("outcome") not in {"infrastructure", "not_run"}:
+                raise ValueError(f"archived zero-GPU receipt for {rid} has non-zero-archivable outcome={gen.get('outcome')!r}")
+            raw_gv_z = robj.get("gpuh")
+            if raw_gv_z is not None and not (type(raw_gv_z) in (int, float) and float(raw_gv_z) == 0.0):
+                raise ValueError(f"archived zero-GPU receipt for {rid} reports non-zero gpuh={raw_gv_z!r}")
+            rep_att = robj.get("attempt_id")
+            rep_ev = robj.get("evidence_digest")
+            if is_parent:
+                if eff_att and rep_att != eff_att:
+                    raise ValueError(f"archived zero-GPU parent receipt for {rid} has mismatched attempt_id")
+                if expected_ev and rep_ev != expected_ev:
+                    raise ValueError(f"archived zero-GPU parent receipt for {rid} has mismatched evidence_digest")
+            else:
+                if rep_att not in (None, "") and eff_att and rep_att != eff_att:
+                    raise ValueError(f"archived zero-GPU attempt receipt for {rid} has mismatched attempt_id")
+                if rep_ev not in (None, "") and expected_ev and rep_ev != expected_ev:
+                    raise ValueError(f"archived zero-GPU attempt receipt for {rid} has mismatched evidence_digest")
+            if expected_pkt and gen.get("packet_sha256") not in (None, "") and gen.get("packet_sha256") != expected_pkt:
+                raise ValueError(f"archived zero-GPU receipt for {rid} has mismatched packet_sha256")
+            raw_cv = gen.get("cpu_seconds")
+            if raw_cv is not None:
+                cv = _safe_nonneg_float(raw_cv)
+                if cv is None:
+                    raise ValueError(f"archived zero-GPU receipt for {rid} has invalid cpu_seconds={raw_cv!r}")
+                if cv > 0.0:
                     cpu_vals.append(cv)
-        if cpu_vals:
+        snapshot[rid] = rk_snap
+        if cpu_vals and rid in unreported_rks and rid not in booked_cpu_rks:
             add_cpu = max(cpu_vals)
             spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
             booked_cpu_rks.add(rid)
@@ -143,6 +338,7 @@ def _book_archived_zero_gpu_cpu_seconds(controller, next_state, batch_rec, archi
     if booked_map:
         next_state["booked_zero_gpu_cpu_rks"] = sorted(booked_cpu_rks)
         batch_rec["archived_zero_gpu_cpu_seconds"] = booked_map
+    return snapshot
 
 
 class OriginUnavailable(ValueError):
@@ -352,16 +548,55 @@ def _finalize_reopen_tx(controller, area):
         controller.bridge.host.precheck_zero_cost_archived_requests(
             rks, allow_unknown_without_reply=allow_no_gpu, require_known_rks=req_known_rks,
         )
+    receipt_snap = tx.get("archived_zero_receipt_snapshot")
+    if isinstance(receipt_snap, dict):
+        for rid_s, files_s in receipt_snap.items():
+            if not isinstance(files_s, dict):
+                raise ValueError(f"malformed archived zero-GPU receipt snapshot for {rid_s}")
+            att_dir_rel = files_s.get("__attempts_dir__")
+            for rel_s, exp_sha_s in files_s.items():
+                if rel_s == "__attempts_dir__":
+                    continue
+                fp_s = scoped(controller.repository, rel_s)
+                if exp_sha_s is None:
+                    if os.path.lexists(fp_s):
+                        raise ValueError(
+                            f"archived zero-GPU receipt appeared between CPU booking and commit: {rel_s}"
+                        )
+                else:
+                    if not fp_s.is_file() or fp_s.resolve() != fp_s:
+                        raise ValueError(
+                            f"archived zero-GPU receipt missing or redirected before commit: {rel_s}"
+                        )
+                    if digest(fp_s.read_bytes()) != str(exp_sha_s).lower():
+                        raise ValueError(
+                            f"archived zero-GPU receipt changed between CPU booking and commit: {rel_s}"
+                        )
+            if isinstance(att_dir_rel, str) and att_dir_rel:
+                att_dir_p = scoped(controller.repository, att_dir_rel)
+                if att_dir_p.is_dir():
+                    for cur_rp in sorted(att_dir_p.glob("*/reply.json")):
+                        cur_rel = cur_rp.relative_to(controller.repository).as_posix()
+                        if cur_rel not in files_s:
+                            raise ValueError(
+                                f"unexpected archived zero-GPU attempt receipt appeared before commit: {cur_rel}"
+                            )
     archive_dir.mkdir(parents=True, exist_ok=True)
     for src, dst in preserved:
         immutable(dst, src.read_bytes())
     if state_raw != next_raw:
         atomic(state_path, next_raw)
     if rks and hasattr(controller.bridge.host, "reconcile_zero_cost_archived_requests"):
-        controller.bridge.host.reconcile_zero_cost_archived_requests(
-            rks, tx.get("zero_reason") or "zero-cost archived via reopen",
-            allow_unknown_without_reply=allow_no_gpu, require_known_rks=req_known_rks,
-        )
+        import inspect
+        fn_rz = controller.bridge.host.reconcile_zero_cost_archived_requests
+        rz_kwargs = {
+            "allow_unknown_without_reply": allow_no_gpu,
+            "require_known_rks": req_known_rks,
+        }
+        if "receipt_snapshot" in inspect.signature(fn_rz).parameters:
+            rz_kwargs["receipt_snapshot"] = (receipt_snap if isinstance(receipt_snap, dict) else None)
+            rz_kwargs["repo_root"] = controller.repository
+        fn_rz(rks, tx.get("zero_reason") or "zero-cost archived via reopen", **rz_kwargs)
     for fname in (RESULT, "codex_result_delivery.json"):
         p = area / fname
         if p.is_file():
@@ -440,9 +675,9 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 return False
             actual_f = _safe_nonneg_float(row.get("actual_gpuh"))
             rh = row.get("reconciled_harvest")
-            if actual_f is None or actual_f <= 0 or not isinstance(rh, dict):
+            if actual_f is None or actual_f <= 0 or not isinstance(rh, dict) or "cpu_seconds" not in rh:
                 return False
-            cpu_f = _safe_nonneg_float(rh.get("cpu_seconds", 0.0))
+            cpu_f = _safe_nonneg_float(rh["cpu_seconds"])
             if cpu_f is None:
                 return False
             return (
@@ -549,8 +784,10 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 is_rsh = (not is_rh) and _is_reconciled_science_harvest_rk_reopen(req_id)
                 if is_rh:
                     reconciled_harvest_rks.append(req_id)
+                    _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map_reopen, slot, req_id, science=False)
                 elif is_rsh:
                     reconciled_science_harvest_rks.append(req_id)
+                    _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map_reopen, slot, req_id, science=True)
                 if slot.get("status") == "started" and not isinstance(rk_row, dict):
                     raise ValueError(
                         f"Bridge record missing for started execution request {req_id}; cannot verify zero side effect"
@@ -614,8 +851,12 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                     overlap = sorted(set(tids) & booked_tids)
                     if rh_rk not in already_booked and overlap:
                         raise ValueError(f"reconciled harvest task_ids already booked by another request: {overlap}")
-                    add_gpu = float(rk_row.get("actual_gpuh") or 0.0)
-                    add_cpu = float(rh_meta.get("cpu_seconds") or 0.0)
+                    add_gpu = _safe_nonneg_float(rk_row.get("actual_gpuh"))
+                    if add_gpu is None or add_gpu <= 0.0 or "cpu_seconds" not in rh_meta:
+                        raise ValueError(f"reconciled harvest for {rh_rk} missing explicit positive GPUh or cpu_seconds")
+                    add_cpu = _safe_nonneg_float(rh_meta["cpu_seconds"])
+                    if add_cpu is None:
+                        raise ValueError(f"reconciled harvest for {rh_rk} has invalid cpu_seconds")
                     if rh_rk not in already_booked:
                         spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + add_gpu, 6)
                         spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
@@ -672,6 +913,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
         # NEVER zero-reconcile any request already settled via host harvest actual-cost reconciliation.
         archived_zero_rks = []
         required_known_zero_rks = []
+        archived_zero_receipt_snapshot: dict[str, dict[str, str | None]] = {}
         rh_set = set(reconciled_harvest_rks) | set(reconciled_science_harvest_rks)
         if batch is not None and zse_verified:
             for slot in (batch.get("items") or {}).values():
@@ -696,7 +938,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                     require_known_rks=required_known_zero_rks,
                 )
             if archived_zero_rks and next_state.get("reopened_batches"):
-                _book_archived_zero_gpu_cpu_seconds(
+                archived_zero_receipt_snapshot = _book_archived_zero_gpu_cpu_seconds(
                     controller, next_state, next_state["reopened_batches"][-1], archived_zero_rks, batch
                 )
 
@@ -724,14 +966,19 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
             "previous_delivery_sha256": digest(delivery.read_bytes()) if delivery.is_file() else None,
             "archived_zero_rks": archived_zero_rks,
             "required_known_zero_rks": required_known_zero_rks,
+            "archived_zero_receipt_snapshot": archived_zero_receipt_snapshot,
             "allow_unknown_without_reply": True,
             "zero_reason": f"zero-cost archived via {topic} reopen r{reopen_idx:02d} (zero_side_effect_verified=true)",
         }
         atomic(area / REOPEN_TX, encoded(tx_payload))
-        atomic(area / "state.json", next_raw)
+        try:
+            _finalize_reopen_tx(controller, area)
+        except ValueError:
+            if (area / "state.json").read_bytes() != next_raw and (area / REOPEN_TX).is_file():
+                (area / REOPEN_TX).unlink(missing_ok=True)
+            raise
         state.clear()
         state.update(next_state)
-        _finalize_reopen_tx(controller, area)
         return {
             "topic": topic, "reopen_index": reopen_idx,
             "handoff": pointer(controller.repository, area / HANDOFF),
@@ -947,11 +1194,10 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             if not (isinstance(actual, (int, float)) and not isinstance(actual, bool)
                     and math.isfinite(float(actual)) and float(actual) > 0):
                 return False
-            if not isinstance(rh, dict):
+            if not isinstance(rh, dict) or "cpu_seconds" not in rh:
                 return False
-            cpu = rh.get("cpu_seconds", 0.0)
-            if not (isinstance(cpu, (int, float)) and not isinstance(cpu, bool)
-                    and math.isfinite(float(cpu)) and float(cpu) >= 0):
+            cpu = _safe_nonneg_float(rh["cpu_seconds"])
+            if cpu is None:
                 return False
             return (
                 rh.get("request") == rk_id
@@ -1125,7 +1371,9 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                             f"{missing_tids} vanished from gpu_tasks.json without affirmative settlement"
                         )
                     # Prevent disputed-task laundering (e.g. hollow {"id":"T1"} or rebinding T1@rk_1 to a foreign/prior request)
-                    # while supporting legitimate multi-slot (T2@rk_2) and topic-wide (T3@rk_0 or T3@TOPIC) settlement.
+                    # while verifying objective cost settlement on topic-level (T4@TOPIC) and historical (T3@rk_0) tasks.
+                    known_rks_ops = set(by_rk) | set(state["requests"])
+                    prior_rks_to_verify: set[str] = set()
                     for tid, orig_bind in expected_entries:
                         trows = rows_by_tid[tid]
                         if len(trows) != 1:
@@ -1145,14 +1393,25 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                                 and raw_cgr in (None, "")
                             )
                         else:
-                            if raw_av is not None and raw_av != "" and raw_av != orig_bind:
+                            raw_cgr = cg_t.get("request") if isinstance(cg_t, dict) else None
+                            if raw_cgr is not None and raw_cgr != "" and raw_cgr != orig_bind:
                                 bound_ok = False
+                            elif raw_av is not None and raw_av != "" and raw_av != orig_bind:
+                                is_custom_slug = (
+                                    isinstance(raw_av, str)
+                                    and raw_av == raw_av.strip()
+                                    and raw_cgr in (None, "")
+                                    and raw_av not in known_rks_ops
+                                    and not _STD_BRIDGE_RK_RE.fullmatch(raw_av)
+                                    and not raw_av.startswith(f"{topic}-")
+                                )
+                                bound_ok = is_custom_slug and queue_row_belongs_to(trow, orig_bind, known_requests=known_rks_ops)
                             else:
-                                raw_cgr = cg_t.get("request") if isinstance(cg_t, dict) else None
-                                if raw_cgr is not None and raw_cgr != "" and raw_cgr != orig_bind:
-                                    bound_ok = False
-                                else:
-                                    bound_ok = (raw_av == orig_bind) or (raw_cgr == orig_bind)
+                                bound_ok = (
+                                    (raw_av == orig_bind)
+                                    or (raw_cgr == orig_bind)
+                                    or (raw_cgr in (None, "") and queue_row_belongs_to(trow, orig_bind, known_requests=known_rks_ops))
+                                )
                         if (not bound_ok
                                 or trow.get("status") not in {"done", "failed", "cancelled"}
                                 or trow.get("reconcile_needed") is True):
@@ -1160,8 +1419,42 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                                 f"ops-recover history queue reconciliation refused: disputed GPU task {tid} "
                                 f"is unbound, rebound, or not affirmatively settled for {orig_bind}"
                             )
+                        if orig_bind == "TOPIC":
+                            if not controller.bridge._row_is_verified_zero_cost_cancelled(trow):
+                                raise ValueError(
+                                    f"ops-recover history queue reconciliation refused: topic-level disputed GPU task {tid} "
+                                    f"lacks verified zero-cost cancellation proof"
+                                )
+                        elif orig_bind not in hist_rks:
+                            if orig_bind not in state["requests"]:
+                                raise ValueError(
+                                    f"ops-recover history queue reconciliation refused: historical disputed task {tid} "
+                                    f"references unknown request {orig_bind}"
+                                )
+                            prior_rks_to_verify.add(orig_bind)
+                    qtasks_snap = qtasks
+                    for prior_rk in sorted(prior_rks_to_verify):
+                        prior_gpu = _accounted_gpuh_for_historical_request(state, prior_rk)
+                        try:
+                            controller.bridge.ensure_gpu_available(
+                                topic,
+                                prior_rk,
+                                required=False,
+                                allow_verified_zero_cost_cancelled=(prior_gpu == 0.0),
+                                accounted_gpu_hours=(prior_gpu if prior_gpu > 0.0 else None),
+                                tasks_snapshot=qtasks_snap,
+                                known_requests=known_rks_ops,
+                            )
+                        except ValueError as exc:
+                            raise ValueError(
+                                f"ops-recover history queue reconciliation refused for prior request {prior_rk}: {exc}"
+                            ) from exc
+                else:
+                    qtasks_snap = None
                 try:
-                    has_history_queue_reconcile = bool(can_retry_engineering(controller, state))
+                    has_history_queue_reconcile = bool(
+                        can_retry_engineering(controller, state, tasks_snapshot=qtasks_snap)
+                    )
                 except ResourceCostMismatch as exc:
                     raise ValueError(
                         f"ops-recover history queue reconciliation still failing: {exc}"
@@ -1333,6 +1626,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 is_rh = _is_reconciled_harvest_rk(req_id)
                 if is_rh:
                     reconciled_harvest_rks.append(req_id)
+                    _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map, slot, req_id, science=False)
                 if slot.get("status") == "started":
                     if not isinstance(rk_row, dict):
                         raise ValueError(
@@ -1431,8 +1725,12 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     overlap = sorted(set(tids) & booked_tids)
                     if rh_rk not in already_booked and overlap:
                         raise ValueError(f"reconciled harvest task_ids already booked by another request: {overlap}")
-                    add_gpu = float(rk_row.get("actual_gpuh") or 0.0)
-                    add_cpu = float(rh_meta.get("cpu_seconds") or 0.0)
+                    add_gpu = _safe_nonneg_float(rk_row.get("actual_gpuh"))
+                    if add_gpu is None or add_gpu <= 0.0 or "cpu_seconds" not in rh_meta:
+                        raise ValueError(f"reconciled harvest for {rh_rk} missing explicit positive GPUh or cpu_seconds")
+                    add_cpu = _safe_nonneg_float(rh_meta["cpu_seconds"])
+                    if add_cpu is None:
+                        raise ValueError(f"reconciled harvest for {rh_rk} has invalid cpu_seconds")
                     if rh_rk not in already_booked:
                         spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + add_gpu, 6)
                         spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
@@ -1484,6 +1782,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                                  ledger=controller.ledger, local=True)
         archived_zero_rks = []
         required_known_zero_rks = []
+        archived_zero_receipt_snapshot: dict[str, dict[str, str | None]] = {}
         rh_set = set(reconciled_harvest_rks)
         if batch is not None and not preserve_batch and zse_verified:
             for slot in (batch.get("items") or {}).values():
@@ -1508,7 +1807,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     require_known_rks=required_known_zero_rks,
                 )
             if archived_zero_rks and next_state.get("reopened_batches"):
-                _book_archived_zero_gpu_cpu_seconds(
+                archived_zero_receipt_snapshot = _book_archived_zero_gpu_cpu_seconds(
                     controller, next_state, next_state["reopened_batches"][-1], archived_zero_rks, batch
                 )
 
@@ -1555,14 +1854,19 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             "previous_delivery_sha256": digest(delivery.read_bytes()) if delivery.is_file() else None,
             "archived_zero_rks": archived_zero_rks,
             "required_known_zero_rks": required_known_zero_rks,
+            "archived_zero_receipt_snapshot": archived_zero_receipt_snapshot,
             "allow_unknown_without_reply": True,
             "zero_reason": f"zero-cost archived via {topic} ops-recover r{reopen_idx:02d} (monitor verified)",
         }
         atomic(area / REOPEN_TX, encoded(tx_payload))
-        atomic(area / "state.json", next_raw)
+        try:
+            _finalize_reopen_tx(controller, area)
+        except ValueError:
+            if (area / "state.json").read_bytes() != next_raw and (area / REOPEN_TX).is_file():
+                (area / REOPEN_TX).unlink(missing_ok=True)
+            raise
         state.clear()
         state.update(next_state)
-        _finalize_reopen_tx(controller, area)
         return {
             "topic": topic, "reopen_index": reopen_idx, "ops_recovery": True,
             "mode": ops_audit_det["mode"],
@@ -2092,7 +2396,7 @@ def _engineering_sign_streak(state, *, controller=None, area=None):
     return True, streak_gpuh
 
 
-def can_retry_engineering(controller, state):
+def can_retry_engineering(controller, state, *, tasks_snapshot=None):
     """Allow up to 4 consecutive engineering self-repair batches within budget & safety circuit-breakers."""
     history = state.get("history") or []
     if not history:
@@ -2134,6 +2438,22 @@ def can_retry_engineering(controller, state):
     if hist_streak_batches >= 2 and _batch_unchanged_paid_repeat(history[-2]["items"], last):
         return False
 
+    batch_rks = [slot["request"] for slot in last.values() if isinstance(slot, dict) and slot.get("request")]
+    bstate_cr = controller.bridge.state()
+    by_rk_cr = bstate_cr.get("by_request_key") if isinstance(bstate_cr, dict) else None
+    known_rks_cr = set(state.get("requests") or ()) | (set(by_rk_cr) if isinstance(by_rk_cr, dict) else set())
+    if tasks_snapshot is not None:
+        tasks_snap = tasks_snapshot
+    else:
+        qpath_cr = controller.bridge.state_path.parent / "gpu_tasks.json"
+        if not qpath_cr.exists():
+            tasks_snap = False
+        else:
+            try:
+                qraw_cr = read_object(qpath_cr.read_bytes()).get("tasks")
+                tasks_snap = qraw_cr if isinstance(qraw_cr, list) else "UNPARSEABLE"
+            except (OSError, ValueError):
+                tasks_snap = "UNPARSEABLE"
     for slot in last.values():
         slot_gpu = float((slot.get("cost") or {}).get("gpu_hours") or 0.0)
         try:
@@ -2143,9 +2463,13 @@ def can_retry_engineering(controller, state):
                 required=slot["contract"]["budget"]["gpu_hours"] > 0,
                 allow_verified_zero_cost_cancelled=(slot_gpu == 0.0),
                 accounted_gpu_hours=(slot_gpu if slot_gpu > 0.0 else None),
+                tasks_snapshot=tasks_snap,
+                known_requests=known_rks_cr,
             )
         except ValueError as exc:
-            disp_ids = _disputed_queue_task_ids(controller, topic, slot["request"])
+            disp_ids = _disputed_queue_task_ids(
+                controller, topic, batch_rks, tasks_snapshot=tasks_snap, known_requests=known_rks_cr
+            )
             disp_tag = ",".join(disp_ids) if disp_ids else "NONE"
             raise ResourceCostMismatch(
                 f"{slot['request']}: queue_reconcile_required disputed_tasks={disp_tag} | {exc}"

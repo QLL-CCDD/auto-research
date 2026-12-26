@@ -3,6 +3,7 @@
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import re
@@ -1323,12 +1324,17 @@ class Controller:
                     rec,
                     request_id,
                     slot_attempt,
-                    allowed_outcomes={"infrastructure", "not_run"},
+                    allowed_outcomes={"infrastructure", "not_run", "completed"},
                     override_allowed=(rh.get("null_cost_reply_override") is True),
                     err_no_override="attempt already produced a reply.json; collect or audit its original result",
                     err_invalid="attempt already produced an unverified or complete-cost reply.json; collect or audit its original result",
                     redirect_label="during harvest reconcile",
                     expected_parent_sha=job.get("reply_sha256"),
+                    expected_attempt_sha=rh.get("verified_attempt_reply_sha256"),
+                    expected_truncated_sha=rh.get("ignored_truncated_attempt_reply_sha256"),
+                    job_rc=job.get("rc"),
+                    settled_actual_gpuh=actual_f,
+                    settled_cpu_seconds=cpu_f,
                 )
                 self.bridge.ensure_gpu_available(
                     topic,
@@ -1475,6 +1481,11 @@ class Controller:
         err_invalid,
         redirect_label,
         expected_parent_sha=None,
+        expected_attempt_sha=None,
+        expected_truncated_sha=None,
+        job_rc=None,
+        settled_actual_gpuh=None,
+        settled_cpu_seconds=None,
     ):
         """Validate parent + isolated attempt reply.json files consistently with host promotion semantics."""
         req_p = self.repository / rec["request"]
@@ -1482,7 +1493,8 @@ class Controller:
         att_root = req_p.parent / "attempts"
         att_replies = sorted(att_root.glob("*/reply.json")) if att_root.is_dir() else []
         parent_raw = None
-        if isinstance(expected_parent_sha, str) and expected_parent_sha.strip():
+        has_parent_sha = isinstance(expected_parent_sha, str) and bool(expected_parent_sha.strip())
+        if has_parent_sha:
             if not override_allowed:
                 raise ValueError(err_no_override)
             if not parent_reply_p.is_file() or parent_reply_p.resolve() != parent_reply_p:
@@ -1490,11 +1502,15 @@ class Controller:
             parent_raw = parent_reply_p.read_bytes()
             if digest(parent_raw) != expected_parent_sha.strip().lower():
                 raise ValueError(err_invalid)
+        has_att_sha = isinstance(expected_attempt_sha, str) and bool(expected_attempt_sha.strip())
+        has_trunc_sha = isinstance(expected_truncated_sha, str) and bool(expected_truncated_sha.strip())
         existing_replies = [
             p for p in (parent_reply_p, *att_replies)
             if p.is_file() or (p == parent_reply_p and parent_raw is not None)
         ]
         if not existing_replies:
+            if has_att_sha or has_trunc_sha:
+                raise ValueError(err_invalid)
             return
         if not override_allowed:
             raise ValueError(err_no_override)
@@ -1506,6 +1522,8 @@ class Controller:
         if not all(isinstance(v, str) and bool(v.strip()) for v in expected_fields.values()):
             raise ValueError(err_invalid)
         first_norm = None
+        matched_att_sha = False
+        matched_trunc_sha = False
         for rp in existing_replies:
             is_parent = rp == parent_reply_p
             if not is_parent and rp.parent.name != slot_attempt:
@@ -1516,11 +1534,53 @@ class Controller:
                 if rp.resolve() != rp:
                     raise ValueError(f"redirected original reply.json {redirect_label}")
                 rp_raw = rp.read_bytes()
+            rp_sha = digest(rp_raw)
+            if (not is_parent and not has_parent_sha and not parent_reply_p.is_file()
+                    and has_trunc_sha and job_rc not in (None, 0)):
+                try:
+                    json.loads(rp_raw.decode("utf-8-sig"))
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    if hasattr(self.bridge.host, "_parse_genuine_eof_truncated_json"):
+                        trunc_info = self.bridge.host._parse_genuine_eof_truncated_json(
+                            rp_raw,
+                            forbid_positive_gpuh=False,
+                            expected_identity={
+                                "id": request_id,
+                                "attempt_id": slot_attempt,
+                                "evidence_digest": rec.get("evidence_digest"),
+                                "kind": rec.get("kind"),
+                                "packet_sha256": (rec.get("packet") or {}).get("sha256"),
+                                "allowed_outcomes": allowed_outcomes,
+                            },
+                        )
+                    else:
+                        trunc_info = None
+                    if trunc_info is not None and rp_sha == expected_truncated_sha.strip().lower():
+                        t_gpu = trunc_info.get("completed_gpuh")
+                        t_cpu = trunc_info.get("completed_cpu_seconds")
+                        if t_gpu is not None and settled_actual_gpuh is not None and t_gpu > settled_actual_gpuh + 1e-6:
+                            raise ValueError(err_invalid) from None
+                        if t_cpu is not None and settled_cpu_seconds is not None and t_cpu > settled_cpu_seconds + 1e-3:
+                            raise ValueError(err_invalid) from None
+                        matched_trunc_sha = True
+                        continue
+                    raise ValueError(err_invalid) from None
+            if not is_parent and not has_parent_sha and has_att_sha:
+                if rp_sha != expected_attempt_sha.strip().lower():
+                    raise ValueError(err_invalid)
+                matched_att_sha = True
             robj = read_object(rp_raw)
             rgen = robj.get("general") if isinstance(robj, dict) else None
             fields_ok = isinstance(robj, dict) and all(
                 (robj.get(fk) == fexp) if is_parent else (robj.get(fk) in (None, "", fexp))
                 for fk, fexp in expected_fields.items()
+            )
+            expected_pkt = (rec.get("packet") or {}).get("sha256")
+            pkt_ok = (
+                not expected_pkt
+                or not isinstance(rgen, dict)
+                or rgen.get("packet_sha256") in (None, "")
+                or rgen.get("packet_sha256") == expected_pkt
             )
             id_ok = (
                 fields_ok
@@ -1528,14 +1588,33 @@ class Controller:
                 and isinstance(rgen, dict)
                 and rgen.get("role") == "execution"
                 and rgen.get("outcome") in allowed_outcomes
+                and pkt_ok
             )
-            if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
+            if not id_ok:
                 raise ValueError(err_invalid)
+            rgpu = robj.get("gpuh")
+            if rgpu is not None:
+                rgpu_f = self._safe_finite_float(rgpu)
+                if rgpu_f is None or rgpu_f < 0.0:
+                    raise ValueError(err_invalid)
+                if settled_actual_gpuh is not None and rgpu_f > settled_actual_gpuh + 1e-6:
+                    raise ValueError(err_invalid)
+            rcpu = rgen.get("cpu_seconds")
+            if rcpu is not None:
+                rcpu_f = self._safe_finite_float(rcpu)
+                if rcpu_f is None or rcpu_f < 0.0:
+                    raise ValueError(err_invalid)
+                if settled_cpu_seconds is not None and rcpu_f > settled_cpu_seconds + 1e-3:
+                    raise ValueError(err_invalid)
             norm = {**robj, **expected_fields, **({"gpuh": None} if "gpuh" not in robj else {})}
             if first_norm is None:
                 first_norm = norm
             elif norm != first_norm:
                 raise ValueError(err_invalid)
+        if not has_parent_sha and has_att_sha and not matched_att_sha:
+            raise ValueError(err_invalid)
+        if not has_parent_sha and has_trunc_sha and not matched_trunc_sha:
+            raise ValueError(err_invalid)
 
     def collect_harvest(self, topic, request_id):
         """Collect a host-verified completed done/rc=0 scientific harvest in-place so the batch can enter read-only accept."""
@@ -1614,6 +1693,11 @@ class Controller:
                 err_invalid="attempt already produced an unverified or complete-cost reply.json; use normal collect instead of collect-harvest",
                 redirect_label="during collect-harvest",
                 expected_parent_sha=job.get("reply_sha256"),
+                expected_attempt_sha=rsh.get("verified_attempt_reply_sha256"),
+                expected_truncated_sha=rsh.get("ignored_truncated_attempt_reply_sha256"),
+                job_rc=job.get("rc"),
+                settled_actual_gpuh=actual_f,
+                settled_cpu_seconds=cpu_f,
             )
             self.bridge.ensure_gpu_available(
                 topic,
