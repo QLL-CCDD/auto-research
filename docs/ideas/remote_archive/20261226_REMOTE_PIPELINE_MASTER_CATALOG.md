@@ -2,14 +2,14 @@
 
 > **Generated**: `2026-12-26 07:52 UTC` | **Mode**: 停止挖掘新 Idea（全部 9 条方向线冻结锁定 `91` 题），本轮在途 `14` 项实验收口 + `2` 篇 Gate-2 `PASS` 论文持续写稿
 > **Repository**: `https://github.com/QLL-CCDD/auto-research` | **Archive Branch**: `remote-archive/20261226-91-ideas-catalog` (isolated from `main` & `MASTER_IDEA_LEDGER.md`)
-> **Hugging Face Weights Repo**: `Lei9999/auto-research-remote-archive` (pending vault grant sync; exact 40-char HF commit SHA will be appended upon upload)
+> **Hugging Face Weights Repo**: [`Lei9999/auto-research-remote-archive`](https://huggingface.co/datasets/Lei9999/auto-research-remote-archive/tree/8dd26a6d07b73d73d6c6f3ef48d8e6894020c026) (Private · Wave 1 verified @ 40-char SHA [`8dd26a6d07b73d73d6c6f3ef48d8e6894020c026`](https://huggingface.co/datasets/Lei9999/auto-research-remote-archive/commit/8dd26a6d07b73d73d6c6f3ef48d8e6894020c026), `39` files / `128.89 MiB`)
 
 ## 0. Executive Funnel Dashboard
 
 | Pipeline Stage / Bucket | Count | Topics / Notes |
 |---|---:|---|
 | **Total Remote Ideas Discovered & Isolated on GitHub** | **91** | `91/91` isolated `remote-exp/AR1xx-yy` branches + `91/91` GitHub Draft PRs (`#70`–`#164`) |
-| **Blank Independent Strategy Advisories (66,663+ Papers)** | **90/91** | `90/91` archived, `#91 (AR103-11)` finalizing final 0-GPU counterexamples |
+| **Blank Independent Strategy Advisories (66,663+ Papers)** | **91/91** | **ALL `91/91` completed & archived** (`#91 AR103-11` `HOLD` archived) |
 | **🏆🏆 Gate 2 Cold Controller `PASS` (`WRITE_CANDIDATE`)** | **2** | `AR107-06` ([PR #104](https://github.com/QLL-CCDD/auto-research/pull/104)), `AR107-09` ([PR #123](https://github.com/QLL-CCDD/auto-research/pull/123)) — **BOTH actively writing ICML 2027 manuscripts on `g2`** |
 | **🏆🏆 Gate 1 Cold Auditor `PASS` (In Tier-2 Confirm)** | **2** | `AR103-09` ([PR #140](https://github.com/QLL-CCDD/auto-research/pull/140)), `AR105-11` ([PR #152](https://github.com/QLL-CCDD/auto-research/pull/152)) |
 | **🔥 Gate 1 Round-1 Bounded Rework** | **1** | `AR106-06` ([PR #120](https://github.com/QLL-CCDD/auto-research/pull/120)) |
@@ -215,7 +215,7 @@
 
 ## 5. 🤗 Hugging Face Model Weights & Checkpoints Inventory
 
-- **Target Hugging Face Repo**: `Lei9999/auto-research-remote-archive` (钱磊个人 HF 账号，待密钥库卡片批准后立即同步并补录 40 位 HF commit SHA)。
+- **Verified Hugging Face Repo (Private)**: [`Lei9999/auto-research-remote-archive`](https://huggingface.co/datasets/Lei9999/auto-research-remote-archive/tree/8dd26a6d07b73d73d6c6f3ef48d8e6894020c026) — Wave 1 uploaded & SHA-256 readback verified @ 40-char Commit SHA [`8dd26a6d07b73d73d6c6f3ef48d8e6894020c026`](https://huggingface.co/datasets/Lei9999/auto-research-remote-archive/commit/8dd26a6d07b73d73d6c6f3ef48d8e6894020c026) (`39` files, `128.89 MiB`: `28` `AR105-12` GNN `.pt` checkpoints [`8.0 MiB`], `4` `AR104-13` self-trained Oracle `.pt` checkpoints [`121 MiB`], `MANIFEST_WAVE1.json`, `README.md`, and 91-idea catalog mirror).
 - **Confirmed Pure-Solver Topics (0 Neural Weights)**: `AR102-07`, `AR102-09`, `AR103-09`, `AR103-11`, `AR105-11`, `AR106-08`, `AR107-06`, `AR107-10`（纯确定性 FP64/FP32 数值求解器，全部源码/结果 JSON/CSV 均已完整入 GitHub）。
 - **Known Trained Neural Checkpoints Queued for HF Sync**:
   1. `AR105-12` (`EdgeCROWN-GPU`): `22` 份 GNN 权重（`7.9 MiB`，`autodl-4090-48g-1:/root/qll/ar-exp/AR105-12/models/`）
