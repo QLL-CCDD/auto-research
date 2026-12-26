@@ -385,11 +385,15 @@ def charnes_ipm_torch(
                 gap_out[idx_imp] = retry["gap"][imp]
 
             # Stage 2: CPU HiGHS exact fallback for any remaining bad states
-            still_bad = torch.nonzero(gap_out > tail_gap_limit, as_tuple=False).squeeze(-1)
+            still_bad = torch.nonzero(
+                (gap_out > tail_gap_limit) | (~torch.isfinite(gap_out)) | (~torch.isfinite(v_out)),
+                as_tuple=False,
+            ).squeeze(-1)
             if still_bad.numel() > 0:
                 highs_fallback_count = int(still_bad.numel())
                 M_fb = M_work[still_bad].detach().cpu().numpy()
-                fb = solve_highs_batch_cpu(M_fb, n_workers=min(16, highs_fallback_count), warmup=0)
+                n_fb_workers = 1 if highs_fallback_count <= 64 else min(16, highs_fallback_count)
+                fb = solve_highs_batch_cpu(M_fb, n_workers=n_fb_workers, warmup=0)
                 x_out[still_bad] = torch.tensor(fb["x"], dtype=torch.float64, device=device)
                 y_out[still_bad] = torch.tensor(fb["y"], dtype=torch.float64, device=device)
                 v_out[still_bad] = torch.tensor(fb["v"], dtype=torch.float64, device=device)
@@ -575,7 +579,7 @@ def solve_highs_batch_cpu(
     """
     N = M_np.shape[0]
     eff_workers = min(max(1, n_workers), N)
-    if eff_workers <= 1 or N <= 4:
+    if eff_workers <= 1 or N <= 4 or (warmup == 0 and N <= 64):
         if warmup > 0:
             _solve_highs_chunk(M_np[: min(warmup, N)])
         t0 = time.perf_counter()

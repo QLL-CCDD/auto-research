@@ -291,7 +291,7 @@ def run_section3_parity_anticycling_and_p04(device: torch.device, build_dir: str
     mg_parity = []
     for S, r in [(64, 16), (256, 32), (512, 32)]:
         game = make_slow_mixing_factored_mg(S=S, A=8, B=8, r=r, gamma=0.99, device=device, seed=300 + S)
-        res_fn = solve_mg_factored_nash_gpu(game, stage_fn, tol=1e-10, stage_tol=1e-12)
+        res_fn = solve_mg_factored_nash_gpu(game, stage_fn, tol=1e-11, stage_tol=1e-12)
         res_dense = solve_mg_dense_rcpi(game, stage_fn, tol=1e-11)
         max_diff = float((res_fn["v"] - res_dense["v"]).abs().max().item())
         mg_parity.append(

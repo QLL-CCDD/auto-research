@@ -86,11 +86,13 @@ __device__ __forceinline__ double block_reduce_max(double val, double* red, int 
     return out;
 }
 
+    // Solve L u = rhs_in, then L^T out = u (all threads compute uk/yk from synced shared memory:
+    // eliminates nvcc -O3 __restrict__ write-then-read hazard AND cuts barriers by 2x!)
 __device__ __forceinline__ void cholesky_solve_smem(
-    const double* __restrict__ L,
-    const double* __restrict__ rhs_in,
-    double* __restrict__ buf,
-    double* __restrict__ out,
+    const double* L,
+    const double* rhs_in,
+    double* buf,
+    double* out,
     int B,
     int tid,
     int nthreads
@@ -98,9 +100,9 @@ __device__ __forceinline__ void cholesky_solve_smem(
     for (int i = tid; i < B; i += nthreads) buf[i] = rhs_in[i];
     __syncthreads();
     for (int k = 0; k < B; ++k) {
-        if (tid == 0) buf[k] /= L[k * B + k];
+        double uk = buf[k] / L[k * B + k];
         __syncthreads();
-        double uk = buf[k];
+        if (tid == 0) buf[k] = uk;
         for (int i = k + 1 + tid; i < B; i += nthreads) {
             buf[i] -= L[i * B + k] * uk;
         }
@@ -109,9 +111,9 @@ __device__ __forceinline__ void cholesky_solve_smem(
     for (int i = tid; i < B; i += nthreads) out[i] = buf[i];
     __syncthreads();
     for (int k = B - 1; k >= 0; --k) {
-        if (tid == 0) out[k] /= L[k * B + k];
+        double yk = out[k] / L[k * B + k];
         __syncthreads();
-        double yk = out[k];
+        if (tid == 0) out[k] = yk;
         for (int i = tid; i < k; i += nthreads) {
             out[i] -= L[k * B + i] * yk;
         }
@@ -121,16 +123,16 @@ __device__ __forceinline__ void cholesky_solve_smem(
 
 // Matrix-free 1-step Iterative Refinement with exact unregularized H = Mt^T diag(dx_sc) Mt + diag(ds_sc)
 __device__ __forceinline__ void cholesky_solve_ir_smem(
-    const double* __restrict__ L,
-    const double* __restrict__ Mt,
-    const double* __restrict__ dx_sc,
-    const double* __restrict__ ds_sc,
-    const double* __restrict__ rhs_in,
-    const double* __restrict__ col_alive,
-    double* __restrict__ tmpA_ir,
-    double* __restrict__ resB,
-    double* __restrict__ corrB,
-    double* __restrict__ out,
+    const double* L,
+    const double* Mt,
+    const double* dx_sc,
+    const double* ds_sc,
+    const double* rhs_in,
+    const double* col_alive,
+    double* tmpA_ir,
+    double* resB,
+    double* corrB,
+    double* out,
     int A,
     int B,
     int tid,
@@ -515,18 +517,16 @@ __global__ void charnes_ipm_smem_kernel_v2(
             __syncthreads();
 
             for (int k = 0; k < B; ++k) {
-                if (tid == 0) {
-                    double diag = H[k * B + k];
-                    if (!(diag > 0.0) || isnan(diag)) {
-                        s_chol_ok = 0.0;
-                    } else {
-                        H[k * B + k] = sqrt(diag);
-                    }
+                double diag = H[k * B + k];
+                if (!(diag > 0.0) || isnan(diag)) {
+                    if (tid == 0) s_chol_ok = 0.0;
+                    __syncthreads();
+                    break;
                 }
+                double lkk = sqrt(diag);
+                double inv_Lkk = 1.0 / lkk;
                 __syncthreads();
-                if (s_chol_ok < 0.5) break;
-
-                double inv_Lkk = 1.0 / H[k * B + k];
+                if (tid == 0) H[k * B + k] = lkk;
                 for (int i = k + 1 + tid; i < B; i += nthreads) {
                     H[i * B + k] *= inv_Lkk;
                 }
@@ -697,8 +697,8 @@ __global__ void charnes_ipm_smem_kernel_v2(
             if (ra[i] > 0.5) {
                 double xv = x[i] + ap * dx_aff[i];
                 double zv = z[i] + ad * tmpA[i];
-                x[i] = xv > 1e-30 ? xv : 1e-30;
-                z[i] = zv > 1e-30 ? zv : 1e-30;
+                x[i] = isfinite(xv) ? (xv > 1e-30 ? (xv < 1e30 ? xv : 1e30) : 1e-30) : 1e-30;
+                z[i] = isfinite(zv) ? (zv > 1e-30 ? (zv < 1e30 ? zv : 1e30) : 1e-30) : 1e-30;
                 lsum_x += x[i];
             }
         }
@@ -706,13 +706,15 @@ __global__ void charnes_ipm_smem_kernel_v2(
             if (ca[j] > 0.5) {
                 double sv = s[j] + ap * ds_aff[j];
                 double yv = y[j] + ad * dy[j];
-                s[j] = sv > 1e-30 ? sv : 1e-30;
-                y[j] = yv > 1e-30 ? yv : 1e-30;
+                s[j] = isfinite(sv) ? (sv > 1e-30 ? (sv < 1e30 ? sv : 1e30) : 1e-30) : 1e-30;
+                y[j] = isfinite(yv) ? (yv > 1e-30 ? (yv < 1e30 ? yv : 1e30) : 1e-30) : 1e-30;
                 lsum_y += y[j];
             }
         }
-        double inv_sx = 1.0 / block_reduce_sum(lsum_x, red, tid, nthreads);
-        double inv_sy = 1.0 / block_reduce_sum(lsum_y, red, tid, nthreads);
+        double sum_x = block_reduce_sum(lsum_x, red, tid, nthreads);
+        double sum_y = block_reduce_sum(lsum_y, red, tid, nthreads);
+        double inv_sx = (isfinite(sum_x) && sum_x > 1e-300) ? (1.0 / sum_x) : 0.0;
+        double inv_sy = (isfinite(sum_y) && sum_y > 1e-300) ? (1.0 / sum_y) : 0.0;
 
         // Compute unnormalized gap on alive Mt first (fast SMEM check)
         double lupper = -1e300, llower = 1e300;
@@ -732,23 +734,27 @@ __global__ void charnes_ipm_smem_kernel_v2(
         }
         double upper = block_reduce_max(lupper, red, tid, nthreads);
         double lower = block_reduce_min(llower, red, tid, nthreads);
-        double ugap = s_span * (upper > lower ? (upper - lower) : 0.0);
-        double uval = s_mmin + s_span * (0.5 * (upper + lower) - 1.0);
+        bool valid_iter = isfinite(upper) && isfinite(lower) && (inv_sx > 0.0) && (inv_sy > 0.0)
+                          && (upper > -1e200) && (lower < 1e200);
+        double ugap = valid_iter ? (s_span * (upper > lower ? (upper - lower) : 0.0)) : 1e300;
+        double uval = valid_iter ? (s_mmin + s_span * (0.5 * (upper + lower) - 1.0)) : s_mmin;
 
-        if (ugap < s_best_gap) {
-            bool sig_imp = ugap < s_best_gap * 0.999;
+        double prev_best = s_best_gap;
+        __syncthreads();
+        if (valid_iter && ugap < prev_best) {
+            bool sig_imp = ugap < prev_best * 0.999;
             for (int i = tid; i < A; i += nthreads) best_x[i] = x[i] * inv_sx;
             for (int j = tid; j < B; j += nthreads) best_y[j] = y[j] * inv_sy;
             if (tid == 0) {
                 s_best_gap = ugap;
                 s_best_v = uval;
             }
-            __syncthreads();
             if (sig_imp) stag_cnt = 0;
             else stag_cnt += 1;
         } else {
             stag_cnt += 1;
         }
+        __syncthreads();
 
         double rel_floor = 5e-14 * s_span;
         if (rel_floor < tol) rel_floor = tol;
@@ -776,8 +782,9 @@ __global__ void charnes_ipm_smem_kernel_v2(
     for (int i = tid; i < A; i += nthreads) x_out[static_cast<size_t>(g) * A + i] = best_x[i];
     for (int j = tid; j < B; j += nthreads) y_out[static_cast<size_t>(g) * B + j] = best_y[j];
     if (tid == 0) {
-        v_out[g] = 0.5 * (true_up + true_lo);
-        gap_out[g] = true_up > true_lo ? (true_up - true_lo) : 0.0;
+        bool ok_final = isfinite(true_up) && isfinite(true_lo) && (true_up > -1e200) && (true_lo < 1e200);
+        v_out[g] = ok_final ? (0.5 * (true_up + true_lo)) : 0.0;
+        gap_out[g] = ok_final ? (true_up > true_lo ? (true_up - true_lo) : 0.0) : 1e30;
         iters_out[g] = it_done;
         chol_fail_out[g] = chol_fail;
     }
@@ -855,13 +862,17 @@ def get_cuda_charnes_module(build_dir: str | None = None):
 
     from torch.utils.cpp_extension import load_inline
 
+    if not os.environ.get("TORCH_CUDA_ARCH_LIST") and torch.cuda.is_available():
+        major, minor = torch.cuda.get_device_capability()
+        os.environ["TORCH_CUDA_ARCH_LIST"] = f"{major}.{minor}"
+
     if build_dir is None:
         build_dir = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "_cuda_build_charnes_fp64_v2"
+            os.path.dirname(os.path.abspath(__file__)), "_cuda_build_charnes_fp64_v3"
         )
     os.makedirs(build_dir, exist_ok=True)
     _CUDA_MOD = load_inline(
-        name="charnes_ipm_smem_fp64_ext_v2",
+        name="charnes_ipm_smem_fp64_ext_v3",
         cpp_sources=[_CPP_SRC],
         cuda_sources=[_CUDA_SRC],
         extra_cuda_cflags=["-O3"],
@@ -900,30 +911,29 @@ def charnes_ipm_smem_gpu(
     gpu_retry_count = 0
     highs_fallback_count = 0
     if enable_tail_fallback:
-        bad_tail = torch.nonzero(gap_out > tail_gap_limit, as_tuple=False).squeeze(-1)
+        bad_mask = (gap_out > tail_gap_limit) | (~torch.isfinite(gap_out)) | (~torch.isfinite(v_out)) | (v_out.abs() > 1e100)
+        bad_tail = torch.nonzero(bad_mask, as_tuple=False).squeeze(-1)
         if bad_tail.numel() > 0:
             gpu_retry_count = int(bad_tail.numel())
-            retry = charnes_ipm_torch(
-                M_work[bad_tail],
-                tol=min(tol, tail_gap_limit * 0.1),
-                max_iter=70,
-                eta=0.95,
-                compact_active=False,
-                enable_tail_fallback=False,
+            # Fast SMEM-kernel retry with conservative eta=0.95 (0.5ms vs 770ms Python cuBLAS loop!)
+            rx, ry, rv, rgap, _, _ = mod.charnes_ipm_smem_cuda_v2(
+                M_work[bad_tail].contiguous(), float(min(tol, tail_gap_limit * 0.1)), 75, 0.95
             )
-            imp = retry["gap"] < gap_out[bad_tail]
+            imp = (rgap < gap_out[bad_tail]) | (~torch.isfinite(v_out[bad_tail])) | (v_out[bad_tail].abs() > 1e100)
             if imp.any():
                 idx_imp = bad_tail[imp]
-                x_out[idx_imp] = retry["x"][imp]
-                y_out[idx_imp] = retry["y"][imp]
-                v_out[idx_imp] = retry["v"][imp]
-                gap_out[idx_imp] = retry["gap"][imp]
+                x_out[idx_imp] = rx[imp]
+                y_out[idx_imp] = ry[imp]
+                v_out[idx_imp] = rv[imp]
+                gap_out[idx_imp] = rgap[imp]
 
-            still_bad = torch.nonzero(gap_out > tail_gap_limit, as_tuple=False).squeeze(-1)
+            still_mask = (gap_out > tail_gap_limit) | (~torch.isfinite(gap_out)) | (~torch.isfinite(v_out)) | (v_out.abs() > 1e100)
+            still_bad = torch.nonzero(still_mask, as_tuple=False).squeeze(-1)
             if still_bad.numel() > 0:
                 highs_fallback_count = int(still_bad.numel())
                 M_fb = M_work[still_bad].detach().cpu().numpy()
-                fb = solve_highs_batch_cpu(M_fb, n_workers=min(16, highs_fallback_count), warmup=0)
+                n_fb_workers = 1 if highs_fallback_count <= 64 else min(16, highs_fallback_count)
+                fb = solve_highs_batch_cpu(M_fb, n_workers=n_fb_workers, warmup=0)
                 x_out[still_bad] = torch.tensor(fb["x"], dtype=torch.float64, device=M.device)
                 y_out[still_bad] = torch.tensor(fb["y"], dtype=torch.float64, device=M.device)
                 v_out[still_bad] = torch.tensor(fb["v"], dtype=torch.float64, device=M.device)

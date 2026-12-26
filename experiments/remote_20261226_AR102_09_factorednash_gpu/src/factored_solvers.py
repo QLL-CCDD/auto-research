@@ -1132,6 +1132,7 @@ def solve_rmdp_dense_oracle(rmdp: FactoredRMDP, tol: float = 1e-11, max_iter: in
     eye_S = torch.eye(S, dtype=torch.float64, device=device)
 
     v = torch.zeros(S, dtype=torch.float64, device=device)
+    prev_act: torch.Tensor | None = None
     for _ in range(max_iter):
         _, w_star = dispatch_rmdp_oracle(v, rmdp.Q_bar, rmdp.ball_type, rmdp.radius)
         q = rmdp.R + rmdp.gamma * torch.matmul(rmdp.Phi, w_star)
@@ -1139,14 +1140,18 @@ def solve_rmdp_dense_oracle(rmdp: FactoredRMDP, tol: float = 1e-11, max_iter: in
         if float((v - v_next).abs().max().item()) <= tol:
             v = v_next
             break
+        if prev_act is not None and torch.equal(a_act, prev_act) and float((v - v_next).abs().max().item()) <= tol * 100.0:
+            v = v_next
+            break
+        prev_act = a_act
         Phi_a = rmdp.Phi[s_idx, a_act, :]
         r_a = rmdp.R[s_idx, a_act]
         v_cur = v_next
-        for _ in range(30):
+        for _ in range(20):
             Q_cur, _ = dispatch_rmdp_oracle(v_cur, rmdp.Q_bar, rmdp.ball_type, rmdp.radius)
             P_dense = Phi_a @ Q_cur
             v_eval = torch.linalg.solve(eye_S - rmdp.gamma * P_dense, r_a)
-            if float((v_eval - v_cur).abs().max().item()) <= tol:
+            if float((v_eval - v_cur).abs().max().item()) <= max(tol, 1e-10):
                 v_cur = v_eval
                 break
             v_cur = v_eval

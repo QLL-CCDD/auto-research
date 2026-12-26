@@ -143,39 +143,20 @@ def oracle_kl_batch(
 
 
 @torch.no_grad()
-def _project_simplex_newton_batch(
-    U: torch.Tensor, nu_init: torch.Tensor | None = None, max_iter: int = 25
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Exact batched Euclidean projection onto probability simplex Delta_S without sorting.
+def _project_simplex_exact_batch(U: torch.Tensor) -> torch.Tensor:
+    """Exact batched Euclidean projection onto probability simplex Delta_S (Duchi et al. 2008).
 
-    Solves sum_s max(U_{k,s} - nu_k, 0) = 1 via safeguarded Newton-bisection.
-    Since S(nu) is piecewise-linear convex decreasing, converges to ~1e-14 in ~8-12 steps.
+    Zero Python loops, zero GPU-CPU syncs, exact to FP64 machine precision (~1e-16).
     """
-    u_max = U.amax(dim=1)
-    lo = u_max - 1.0
-    hi = u_max.clone()
-    if nu_init is not None:
-        nu = nu_init.clamp(min=lo, max=hi)
-    else:
-        nu = 0.5 * (lo + hi)
-
-    for _ in range(max_iter):
-        diff = U - nu[:, None]
-        pos = diff > 0.0
-        s_val = diff.clamp(min=0.0).sum(dim=1) - 1.0
-        lo = torch.where(s_val > 0.0, nu, lo)
-        hi = torch.where(s_val <= 0.0, nu, hi)
-        if s_val.abs().max().item() <= 1e-13:
-            break
-        cnt = pos.sum(dim=1, dtype=torch.float64).clamp(min=1.0)
-        newton = nu + s_val / cnt  # since S'(nu) = -cnt
-        mid = 0.5 * (lo + hi)
-        inside = (newton > lo) & (newton < hi) & torch.isfinite(newton)
-        nu = torch.where(inside, newton, mid)
-
-    q = (U - nu[:, None]).clamp(min=0.0)
-    q = q / q.sum(dim=1, keepdim=True)
-    return q, nu
+    S = U.shape[1]
+    u_sorted, _ = torch.sort(U, dim=1, descending=True)
+    cssv = torch.cumsum(u_sorted, dim=1) - 1.0
+    ind = torch.arange(1, S + 1, dtype=U.dtype, device=U.device).unsqueeze(0)
+    cond = (u_sorted - cssv / ind) > 0.0
+    rho_idx = cond.sum(dim=1).clamp(min=1) - 1
+    theta = cssv.gather(1, rho_idx.unsqueeze(1)) / (rho_idx.unsqueeze(1).to(U.dtype) + 1.0)
+    q = (U - theta).clamp(min=0.0)
+    return q / q.sum(dim=1, keepdim=True)
 
 
 @torch.no_grad()
@@ -183,8 +164,8 @@ def oracle_l2_batch(
     v: torch.Tensor,
     Q_bar: torch.Tensor,
     radius: float,
-    tol: float = 1e-11,
-    max_iter: int = 45,
+    tol: float = 1e-12,
+    max_iter: int = 40,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Exact batched L2 worst-case oracle: min_{q in Delta, ||q - q_bar||_2 <= radius} q^T v."""
     assert v.dtype == torch.float64 and Q_bar.dtype == torch.float64
@@ -209,12 +190,23 @@ def oracle_l2_batch(
     dist_lim = (q_lim - Q_bar).norm(dim=1)  # (r,)
 
     sat_mask = dist_lim <= rho + 1e-13
-    solve_mask = ~sat_mask
 
+    # Fast exact closed-form check: unconstrained ball optimum on hyperplane sum(q)=1
+    v_cent = v_hat - v_hat.mean()
+    v_cent_norm = float(v_cent.norm().item())
     Q_star = Q_bar.clone()
     if sat_mask.any():
         Q_star[sat_mask] = q_lim[sat_mask]
 
+    interior_mask = torch.zeros(r, dtype=torch.bool, device=device)
+    if v_cent_norm > 1e-15:
+        q_uncon = Q_bar - (rho / v_cent_norm) * v_cent.unsqueeze(0)
+        interior_mask = (~sat_mask) & (q_uncon.amin(dim=1) >= -1e-15)
+        if interior_mask.any():
+            qi = q_uncon[interior_mask].clamp(min=0.0)
+            Q_star[interior_mask] = qi / qi.sum(dim=1, keepdim=True)
+
+    solve_mask = (~sat_mask) & (~interior_mask)
     if solve_mask.any():
         idx = torch.nonzero(solve_mask, as_tuple=False).squeeze(-1)
         Qb = Q_bar[idx]
@@ -222,10 +214,9 @@ def oracle_l2_batch(
         vh = v_hat.unsqueeze(0)  # (1, S)
 
         t_lo = torch.zeros(M, dtype=torch.float64, device=device)
-        t_hi = torch.full((M,), max(rho * 2.0, 1e-3), dtype=torch.float64, device=device)
-        nu_hi = None
-        for _ in range(40):
-            q_hi, nu_hi = _project_simplex_newton_batch(Qb - t_hi[:, None] * vh, nu_init=nu_hi)
+        t_hi = torch.full((M,), max(rho / max(v_cent_norm, 1e-6), 1e-3), dtype=torch.float64, device=device)
+        for _ in range(30):
+            q_hi = _project_simplex_exact_batch(Qb - t_hi[:, None] * vh)
             d_hi = (q_hi - Qb).norm(dim=1)
             need = d_hi < rho
             if not need.any():
@@ -233,16 +224,19 @@ def oracle_l2_batch(
             t_hi = torch.where(need, t_hi * 2.0, t_hi)
 
         d_lo = torch.zeros(M, dtype=torch.float64, device=device)
-        q_hi, nu_cur = _project_simplex_newton_batch(Qb - t_hi[:, None] * vh, nu_init=nu_hi)
+        q_hi = _project_simplex_exact_batch(Qb - t_hi[:, None] * vh)
         d_hi = (q_hi - Qb).norm(dim=1)
 
         t = 0.5 * (t_lo + t_hi)
         q_cur = q_hi
         for it in range(max_iter):
-            q_cur, nu_cur = _project_simplex_newton_batch(Qb - t[:, None] * vh, nu_init=nu_cur)
+            q_cur = _project_simplex_exact_batch(Qb - t[:, None] * vh)
             d = (q_cur - Qb).norm(dim=1)
             err = d - rho
-            if err.abs().max().item() <= tol * max(1.0, rho) or (t_hi - t_lo).max().item() <= 1e-13 * (1.0 + t_hi.max().item()):
+            if (it % 4 == 3 or it == max_iter - 1) and (
+                err.abs().max().item() <= tol * max(1.0, rho)
+                or (t_hi - t_lo).max().item() <= 1e-13 * (1.0 + t_hi.max().item())
+            ):
                 break
             lt = err < 0.0
             t_lo = torch.where(lt, t, t_lo)
