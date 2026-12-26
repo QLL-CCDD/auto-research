@@ -249,23 +249,22 @@ class LogZEMA(nn.Module):
         self.d = d
         self.eta = float(eta)
         self.register_buffer("log_z", torch.zeros(d, dtype=torch.float32))
-        self.register_buffer("steps", torch.zeros((), dtype=torch.long))
+        self._step_int = 0
 
     @torch.no_grad()
     def update(self, b_clip: torch.Tensor) -> torch.Tensor:
-        """Update EMA with clipped logits [N, d] and return current log_Z [d]."""
+        """Update EMA with clipped logits [N, d] and return current log_Z [d] (zero CPU-GPU sync)."""
         N = b_clip.shape[0]
         batch_log_z = torch.logsumexp(b_clip, dim=0) - math.log(N)
-        step = int(self.steps.item())
+        step = self._step_int
         if step == 0:
             self.log_z.copy_(batch_log_z)
         else:
-            # Fast early warmup 1/(step+1) transitioning cleanly to steady eta
             eff_eta = max(self.eta, 1.0 / float(step + 1))
             a = math.log(1.0 - eff_eta) + self.log_z
             b = math.log(eff_eta) + batch_log_z
             self.log_z.copy_(torch.logaddexp(a, b))
-        self.steps.add_(1)
+        self._step_int += 1
         return self.log_z
 
 
