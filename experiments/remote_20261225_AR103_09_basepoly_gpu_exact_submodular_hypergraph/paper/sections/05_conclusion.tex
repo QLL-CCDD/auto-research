@@ -1,0 +1,9 @@
+\section{Conclusion and Limitations}
+\label{sec:conclusion}
+
+We introduced \textbf{BasePoly-GPU}, a matrix-free GPU solver engine for exact cardinality-based decomposable submodular minimization and hypergraph optimization.
+By combining a five-tier parallel Merge-Hull CSR CUDA backend, a single-sort semismooth Newton-PAVA oracle for quadratic energies, block-isotropic incidence preconditioning, and pure-FP32 warm-start polishing to native-FP64 certificates, our engine scales exact submodular optimization to million-edge hypergraphs while transparently separating hardware acceleration from algorithmic gains.
+Equal-kernel benchmarking across seven splitting solvers establishes a zero-tuning dispatch rule---restarted Halpern PDHG for quadratic energies and fused over-relaxed ADMM for total variation.
+
+Key limitations motivate future work: our kernels target cardinality-based splitting functions rather than general non-cardinality oracles, and small RAM-resident unit discrete cuts remain well served by CPU max-flow.
+Porting discrete sweep-cut certification to GPU radix-sort prefix scans will eliminate the host bottleneck on large discrete instances, while extending block-isotropic preconditioning to multi-GPU hypergraphs remains an open direction.

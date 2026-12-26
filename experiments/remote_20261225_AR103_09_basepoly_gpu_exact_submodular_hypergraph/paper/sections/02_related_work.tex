@@ -1,0 +1,15 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Decomposable submodular minimization and hypergraph cuts.}
+Continuous Lov{\'a}sz relaxations~\citep{lovasz1983submodular,fujishige2005submodular,bach2013learning} enable exact DSFM via alternating projections, Douglas--Rachford splitting, smoothed gradients, and randomized coordinate descent~\citep{stobbe2010efficient,jegelka2013reflection,nishihara2014convergence,ene2017dsfm,seshkumar2019fast}.
+\citet{li2018revisiting} introduced incidence-relation preconditioning for CPU coordinate descent (\texttt{Incidence-RCDM}, sequential or CPU-parallel, without native GPU kernels), and \citet{li2018qdsfm,li2020qdsfm} formulated QDSFM for hypergraph PageRank via double-loop CPU coordinate and alternating-projection solvers.
+Hypergraph diffusions and PageRank have also been studied via CPU ODEs, mirror descent, and theoretical almost-linear Laplacian solvers~\citep{takai2020hypergraph,ameranis2023diffusions,ameranis2024fast,yoshida2026hypergraph}, alongside nonconvex difference-of-submodular and ratio objectives~\citep{orfanides2025discrete,harb2025corporate}.
+Graph-cut reductions map discrete hypergraph cuts to directed $s$-$t$ max-flow~\citep{veldt2022hypergraph,axiotis2021dsfm} or $(1{+}\varepsilon)$-approximate sparsifiers~\citep{benson2020augmented,veldt2021approx}.
+By contrast, \textbf{BasePoly-GPU} is single-loop, matrix-free, and GPU-native: it solves continuous QDSFM ($p{=}2$), $\ell_1$-TV ($p{=}1$), and discrete DSFM in $O(\nnz)$ memory with native FP64 certificates, avoiding sequential CPU loops and max-flow's $O(\sum_r k_r^2)$ memory cliff on strictly concave cuts.
+
+\paragraph{GPU first-order conic solvers and isotonic projections.}
+Recent GPU first-order primal-dual solvers scale explicit LPs and QPs, including PDLP/cuPDLP-C~\citep{applegate2021pdlp,lu2023cupdlpc}, restarted Halpern PDHG and cuPDLPx~\citep{lu2024restarted,lu2025cupdlpx}, cuPDQPx~\citep{lu2026cupdqpx}, H-PDLP~\citep{lu2026hpdlp}, HPR-LP/HPR-QP~\citep{chen2024hprlp,chen2025hprqp,chen2026hprqp}, and PDHCG-CQP~\citep{li2026pdhcgcqp}.
+We build on restarted reflected Halpern PDHG~\citep{lu2024restarted,lu2025cupdlpx}, diagonal preconditioning~\citep{chambolle2011first,pock2011diagonal}, and over-relaxed ADMM~\citep{boyd2011distributed}, but avoid explicit constraint instantiation ($\sum_r 2^{k_r}$ inequalities) and standard Ruiz scaling (which breaks unweighted permutahedron geometry).
+Euclidean projection onto cardinality base polytopes reduces via sorting to 1D isotonic regression solved by PAVA~\citep{best1990active,lim2016efficient,blondel2020fast}.
+Unlike dense one-thread-per-row \texttt{torchsort}~\citep{blondel2020fast}, approximate iterative Dykstra~\citep{sander2023fast}, or pre-sorted dense \texttt{torchisotonic}~\citep{raikova2026torchisotonic}, \textbf{BasePoly-GPU} fuses variable-length CSR gather, sorting, merge-hull PAVA, and scatter across five cardinality tiers in $O(\nnz)$ VRAM and eliminates repeated re-sorting inside $p{=}2$ QDSFM via single-sort semismooth Newton-PAVA.

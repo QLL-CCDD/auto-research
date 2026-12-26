@@ -1,0 +1,126 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Unified Primal-Dual Formulation}
+\label{sec:formulation}
+
+Let $\mathcal{H} = (V, \mathcal{E})$ be a hypergraph with $N = |V|$ vertices, $R = |\mathcal{E}|$ hyperedges $S_r \subseteq V$ of sizes $k_r = |S_r| \ge 2$, total incidences $\nnz = \sum_{r=1}^R k_r$, and vertex degrees $d_i = |\{r : i \in S_r\}|$.
+Each hyperedge $r$ has weight $w_r > 0$ and cardinality-based submodular splitting function $f_r(A) = g_r(|A|)$ ($A \subseteq S_r$), where $g_r:\{0,\dots,k_r\}\to\R_+$ is concave with $g_r(0) = 0$ and non-increasing marginal increments $\delta_{r,j} = g_r(j) - g_r(j-1)$.
+This covers symmetric cuts ($\sqrt{j(k_r-j)}$, unit $\min(j, k_r-j)$) and asymmetric cuts ($\sqrt{j}$, $\log(1+j)$).
+Let $\hat{f}_r:\R^{k_r}\to\R$ be the Lov{\'a}sz extension of $f_r$ with base polytope $\Bpoly(f_r) = \{y_r \in \R^{k_r} : y_r(A) \le f_r(A)\;\forall A \subseteq S_r,\; y_r(S_r) = f_r(S_r)\}$~\citep{fujishige2005submodular}, and define the incidence gather operator $K : \R^N \to \R^{\nnz}$ by $(Kx)_r = x_{S_r}$, so $(K^\top y)_i = \sum_{r \ni i} y_{r,i}$.
+
+We unify True QDSFM ($p{=}2$), Prox-DSFM / $\ell_1$-TV ($p{=}1$), and Discrete DSFM via convex Fenchel duality (sums over $r \in [R]$):
+\begin{align}
+  \text{(QDSFM)}\;& \min_{x \in \R^N} \tfrac{1}{2}\|x{-}a\|_W^2 + \tfrac{1}{2}\!{\textstyle\sum_r} w_r [\hat{f}_r(x_{S_r})]_+^2, \label{eq:qdsfm} \\
+  \text{(TV)}\;& \min_{x \in \R^N} \tfrac{1}{2}\|x\|_2^2 + \langle c, x\rangle + {\textstyle\sum_r} w_r \hat{f}_r(x_{S_r}), \label{eq:tv} \\
+  \text{(DSFM)}\;& \min_{x \in [0,1]^N} \langle c, x \rangle + {\textstyle\sum_r} w_r \hat{f}_r(x_{S_r}), \label{eq:dsfm}
+\end{align}
+where $W = \mathrm{diag}(W_1,\dots,W_N) \succ 0$ ($W{=}I$ unweighted; $W{=}D{=}\mathrm{diag}(d_i)$ for hypergraph PageRank).
+Using $\tfrac{1}{2}w_r [\hat{f}_r(u)]_+^2 = \max_{t_r \ge 0,\, y_r \in t_r \Bpoly(f_r)} \langle y_r, u \rangle - \frac{t_r^2}{2w_r}$, all three share the saddle-point form
+\begin{equation}
+  \min_{x \in \R^N}\; \max_{y \in \R^{\nnz}}\; G(x) + \langle Kx, y \rangle - H^*(y),
+  \label{eq:saddle}
+\end{equation}
+where $G(x)$ is diagonal separable ($\tfrac{1}{2}\|x-a\|_W^2$ for~\eqref{eq:qdsfm}, $\tfrac{1}{2}\|x\|_2^2 + \langle c, x\rangle$ for~\eqref{eq:tv}, or $\langle c, x\rangle + \iota_{[0,1]^N}(x)$ for~\eqref{eq:dsfm}) and $H^*(y) = \sum_{r=1}^R h_r^*(y_r)$ separates across hyperedges:
+$h_r^*(y_r) = \iota_{w_r \Bpoly(f_r)}(y_r)$ for $p{=}1$/DSFM, and $h_r^*(y_r) = \inf_{t_r \ge 0:\, y_r \in t_r \Bpoly(f_r)} \frac{t_r^2}{2w_r}$ for $p{=}2$.
+
+\subsection{Block-Isotropic Incidence Preconditioning}
+\label{sec:precond}
+
+Real hypergraph vertex degrees span four orders of magnitude ($d_{\max}/\bar{d} \le 1{,}106$).
+Scalar-step PDHG~\citep{chambolle2011first} requires $\tau \sigma \|K\|_2^2 = \tau\sigma d_{\max} < 1$, starving low-degree vertices by $10^3{\times}$, whereas general diagonal dual scaling $\Sigma = \mathrm{diag}(\sigma_{r,i})$ couples vertex degrees into $\min_{y_r \in \Bpoly(f_r)} \frac{1}{2}\|y_r - v_r\|_{\Sigma_r^{-1}}^2$ and destroys sorting-based PAVA.
+We resolve both by enforcing \emph{block-isotropic} dual metrics per hyperedge while absorbing all degree skew into the primal diagonal $\mathcal{T} = \mathrm{diag}(\tau_1,\dots,\tau_N)$.
+
+\begin{proposition}[Block-Isotropic Incidence Preconditioning]
+\label{prop:precond}
+Fix $\alpha \ge 0$, $\sigma_0 > 0$, and $\eta \in (0, 1)$.
+Define $\Sigma = \mathrm{blockdiag}(\sigma_1 I_{k_1}, \dots, \sigma_R I_{k_R})$ with $\sigma_r = \sigma_0 k_r^{-\alpha}$, and primal step sizes
+\begin{equation}
+  \tau_i = \frac{\eta}{\sigma_0 d_i^{(\alpha)}}, \qquad d_i^{(\alpha)} = \sum_{r \ni i} k_r^{-\alpha}.
+  \label{eq:precond}
+\end{equation}
+Then: (i) $\|\mathcal{T}^{1/2} K^\top \Sigma^{1/2}\|_2 \le \sqrt{\eta} < 1$ regardless of vertex-degree skew or weights $w_r$; and (ii) each dual proximal operator $\prox_{\Sigma_r h_r^*}(v_r)$ reduces to an \emph{unweighted} Euclidean projection onto $w_r\Bpoly(f_r)$ ($p{=}1$/DSFM) or the unweighted conic base polytope ($p{=}2$). Moreover, $\Sigma_r \propto I_{k_r}$ is the unique positive diagonal scaling preserving permutation-invariance of the Euclidean proximal norm on $\Bpoly(f_r)$.
+\end{proposition}
+
+The proof (Appendix~\ref{app:proofs}) applies Cauchy--Schwarz over each vertex's incident hyperedges: $\|\mathcal{T}^{1/2} K^\top \Sigma^{1/2} y\|_2^2 \le \eta \|y\|_2^2$ holds tightly because every row of $K$ has one nonzero.
+Setting $\alpha{=}0$ recovers Pock--Chambolle's degree scaling $\tau_i = \eta/(\sigma_0 d_i)$ with $\sigma_r = \sigma_0$~\citep{pock2011diagonal} while keeping $\sigma_r$ independent of $w_r$.
+We embed~\eqref{eq:precond} in restarted reflected Halpern PDHG (\texttt{Inc-rHPDHG})~\citep{lu2024restarted,lu2025cupdlpx} with reflection $\rho{=}1.8$, scale-invariant initialization $\sigma_0 = \sqrt{\mathrm{med}(W)\,\mathrm{med}(w)/\mathrm{med}(d^{(\alpha)})}$ ($1/\sqrt{\mathrm{med}(d^{(\alpha)})}$ for $p{=}1$), and restart-time primal-weight balancing (\cref{alg:basepoly}).
+
+\subsection{Single-Sort Semismooth Newton-PAVA and Five-Tier Merge-Hull CSR Engine}
+\label{sec:kernels}
+
+For $p{=}1$ and Discrete DSFM, Euclidean projection onto $w_r \Bpoly(f_r)$ reduces via descending sort $u = v_{\pi}$ to a single non-increasing PAVA pass on $u - w_r \delta_r$~\citep{lim2016efficient,blondel2020fast}.
+For True QDSFM ($p{=}2$), the dual proximal step is the coupled conic problem
+\begin{equation}
+  \min_{t \ge 0,\; y_r \in t \Bpoly(f_r)} \tfrac{1}{2}\|y_r - v\|_2^2 + \tfrac{1}{2\alpha_r} t^2, \qquad \alpha_r = \frac{w_r}{\sigma_r}.
+  \label{eq:p2_prox}
+\end{equation}
+We prove that the sort permutation is invariant across all Newton iterations, eliminating inner re-sorting.
+
+\begin{proposition}[Single-Sort Semismooth Newton-PAVA]
+\label{prop:newton}
+Let $v \in \R^k$ sorted descending be $u = v_\pi$ ($u_1 \ge \dots \ge u_k$), with non-increasing marginal cut increments $\delta \in \R^k$.
+If $\langle \delta, u \rangle \le 0$, then $(y_r^*, t^*) = (0, 0)$ solves~\eqref{eq:p2_prox}.
+Otherwise, for any $t \ge 0$, let $z(t) = \mathrm{PAVA}_{\downarrow}(u - t\delta)$ have active pool partition $\mathcal{P}(t) = \{B_1, \dots, B_m\}$, block sums $S_{u,b} = \sum_{j \in B_b} u_j$, $S_{\delta,b} = \sum_{j \in B_b} \delta_j$, and sizes $c_b = |B_b|$.
+Then: (i) the minimizer satisfies $y_{r,\pi(j)}^* = u_j - z_j(t^*)$ using the \emph{single} initial permutation $\pi$; and (ii) $t^* > 0$ is the unique fixed point of the semismooth Newton update
+\begin{align}
+  t_{\mathrm{new}} &= \frac{\alpha_r A(t)}{1 + \alpha_r C(t)}, \label{eq:newton_step} \\
+  A(t) &= \sum_{b=1}^m \frac{S_{\delta,b} S_{u,b}}{c_b},\qquad
+  C(t) = \sum_{b=1}^m \frac{S_{\delta,b}^2}{c_b}, \nonumber
+\end{align}
+converging globally (with safeguarded lower bracket $t_{\mathrm{lo}}$) to machine precision ($10^{-14}$ in FP64) in 5--8 steps without re-sorting.
+\end{proposition}
+
+\paragraph{Five-tier parallel Merge-Hull CSR CUDA architecture.}
+Real hypergraphs are heavily right-skewed (\texttt{amazon-reviews}: median $k{=}8$, $k_{\max}{=}9{,}350$).
+We permute hyperedges at load time into five contiguous CSR tiers in $O(\nnz)$ VRAM:
+\textbf{Tier 1 ($k_r \le 8$)}: 1 thread/edge, register insertion sort + division-free cross-multiplied PAVA;
+\textbf{Tier 2 ($9 \le k_r \le 32$)}: 1 warp/edge, 32-lane \texttt{\_\_shfl\_xor\_sync} bitonic sort, 8-way local PAVA, 3-round tree merge-hull, and warp unpack;
+\textbf{Tiers 3a/3b ($33 \le k_r \le 128$ / $129 \le k_r \le 512$)}: 64- and 128-thread shared-memory CTAs running CUB \texttt{BlockRadixSort} + parallel tree merge-hull;
+\textbf{Tier 4 ($k_r > 512$)}: \texttt{cub::DeviceSegmentedRadixSort} + 256-thread CTA parallel merge-hull reusing dead sort buffers.
+The transpose $K^\top y$ runs via a zero-atomic node-centric CSR kernel splitting low-degree nodes ($d_i \le 64$, 1 thread/node) from hubs ($d_i > 64$, one 256-thread CTA/node).
+The identical fused CUDA engine powers both \texttt{Inc-rHPDHG} and fused over-relaxed consensus ADMM ($\omega{=}1.5$, single-pass prep/post kernels, Boyd residual balancing $r_d = \rho\|K^\top(z - z_{\mathrm{prev}})\|_2$; \citealt{boyd2011distributed}), enforcing strict kernel parity.
+
+\subsection{Cancellation-Free Certificates and Pure-FP32 Warm-Start Polish}
+\label{sec:polish}
+
+Evaluating $P(x) - D(y)$ naively suffers catastrophic cancellation when objectives reach $10^6$; exact primal recovery removes quadratic cancellation identically.
+
+\begin{proposition}[Cancellation-Free Global Certificates]
+\label{prop:cert}
+For dual-feasible $(y, t)$ in True QDSFM~\eqref{eq:qdsfm}, define $\hat{x} = a - W^{-1}K^\top y$. Then
+\begin{equation}
+\begin{aligned}
+  P(\hat{x}) - D(y, t) &= \sum_{r=1}^R \Big(\tfrac{1}{2}w_r [\hat{f}_r(\hat{x}_{S_r})]_+^2 \\
+  &\qquad\quad + \tfrac{t_r^2}{2w_r} - \langle \hat{x}_{S_r}, y_r \rangle\Big) \ge 0,
+\end{aligned}
+  \label{eq:cert_p2}
+\end{equation}
+and for $p{=}1$ TV~\eqref{eq:tv} with $\hat{x} = -(c + K^\top y)$, $P(\hat{x}) - D(y) = \sum_r (w_r \hat{f}_r(\hat{x}_{S_r}) - \langle \hat{x}_{S_r}, y_r \rangle) \ge 0$.
+For Discrete DSFM~\eqref{eq:dsfm}, the best superlevel sweep-cut $S^* = \arg\min_{S_\theta} F(S_\theta)$ along sorted $x$ gives certified discrete gap $F(S^*) - \sum_{i=1}^N \min(0, c_i + (K^\top y)_i) \ge 0$.
+\end{proposition}
+
+\paragraph{Pure-FP32 warm-start $\to$ native-FP64 polish.}
+Consumer GPUs (e.g., RTX 4090) throttle FP64 to $1{:}64$ of FP32, whereas certifying $\mathrm{rel\_gap} \le 10^{-6}$ requires FP64 accuracy because FP32 rounding floors near $10^{-4}$--$10^{-5}$.
+We template all five tiers over \texttt{<T, AccT>}: the \texttt{\_f32} instantiation executes zero FP64 instructions until the relative fixed-point residual drops below $\varepsilon_{\mathrm{ws}}$ ($5{\times}10^{-3}$ for $p{=}2$, $10^{-2}$ for $p{=}1$), then casts $(x, y)$ (preserving $\sigma_0$ or $\rho$) to \texttt{float64} and polishes until \cref{prop:cert} certifies $\mathrm{rel\_gap} \le 10^{-6}$ (\cref{alg:basepoly}).
+
+\begin{algorithm}[tb]
+\caption{\textbf{BasePoly-GPU} (\texttt{Inc-rHPDHG} + \texttt{WS32}$\to$\texttt{FP64})}
+\label{alg:basepoly}
+{\small
+\begin{algorithmic}[1]
+\STATE {\bfseries Input:} CSR $\mathcal{H}$, $p \in \{1,2\}$, $(W, w, a)$, $\varepsilon_{\mathrm{cert}} = 10^{-6}$.
+\STATE Partition $\mathcal{E}$ into 5 CSR tiers; compute $d_i^{(\alpha)}, \sigma_0$ (\cref{prop:precond}).
+\STATE \textbf{Stage 1 (Optional Pure-FP32 WS):} Run steps 5--13 in \texttt{<float,float>} (stopping on relative fixed-point residual $\le \varepsilon_{\mathrm{ws}}$ in place of step 10); cast $(x,y)$ to \texttt{float64}, keeping $\sigma_0$.
+\STATE \textbf{Stage 2 (FP64 Polish):} $(\bar{x}_a,\bar{y}_a) \leftarrow (x,y)$, $t_{\mathrm{in}}\leftarrow 0$, $\tau_i = \eta/(\sigma_0 d_i^{(\alpha)})$, $\sigma_r = \sigma_0 k_r^{-\alpha}$.
+\FOR{$k = 1, 2, \dots$}
+  \STATE $x^{+} \leftarrow \mathrm{prox}_{\mathcal{T} G}(x - \mathcal{T} K^\top y)$;\quad $\bar{x} \leftarrow 2x^{+} - x$
+  \STATE $(y^{+}, t) \leftarrow \mathrm{MergeHullCSR}_{p}(y + \Sigma K\bar{x},\, w/\sigma)$ \hfill{(\cref{prop:newton})}
+  \STATE $t_{\mathrm{in}}\!+\!+$; Halpern reflection $(\rho{=}1.8)$ to $(x,y)$ toward $(\bar{x}_a,\bar{y}_a)$.
+  \IF{$k \bmod 25 = 0$}
+    \STATE Evaluate FP64 gap (\cref{prop:cert}) on dual-feasible $(x^+, y^+, t)$; {\bfseries return} if $\mathrm{rel\_gap} \le \varepsilon_{\mathrm{cert}}$.
+    \STATE On restart: $\sigma_0 \leftarrow \sqrt{\sigma_0 \|\Delta y\|_{\Sigma_0^{-1}}/\|\Delta x\|_{D_x}}$; reset anchors.
+  \ENDIF
+\ENDFOR
+\end{algorithmic}}
+\end{algorithm}

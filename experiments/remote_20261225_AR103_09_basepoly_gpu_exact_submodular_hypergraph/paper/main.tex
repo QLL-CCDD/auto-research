@@ -1,0 +1,98 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage{icml2027}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\dbltopfraction}{0.92}
+\setcounter{dbltopnumber}{3}
+\setcounter{totalnumber}{5}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setlength{\textfloatsep}{7pt plus 1pt minus 2pt}
+\setlength{\dbltextfloatsep}{7pt plus 1pt minus 2pt}
+\setlength{\intextsep}{6pt plus 1pt minus 1pt}
+\captionsetup{skip=3pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{4pt plus 1.5pt minus 1pt}%
+  \setlength{\belowdisplayskip}{4pt plus 1.5pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{2.5pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayshortskip}{2.5pt plus 1pt minus 1pt}%
+}
+\interfootnotelinepenalty=10000
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Bpoly}{\mathcal{B}}
+\newcommand{\prox}{\mathrm{prox}}
+\newcommand{\nnz}{\mathrm{nnz}}
+
+\icmltitlerunning{BasePoly-GPU: Matrix-Free GPU Solvers for Exact Submodular Hypergraph Optimization}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{BasePoly-GPU: Matrix-Free GPU Solvers for Exact Decomposable\texorpdfstring{\\}{ }Submodular Minimization and Hypergraph Optimization}
+
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Authors}{anon}
+\end{icmlauthorlist}
+
+\icmlaffiliation{anon}{Anonymous Institution}
+\icmlcorrespondingauthor{Anonymous Author}{anonymous@example.com}
+\icmlkeywords{Submodular Optimization, Hypergraph Optimization, GPU Solvers, Primal-Dual Hybrid Gradient, Isotonic Regression}
+\vskip 0.25in
+]
+
+\printAffiliationsAndNotice{}
+
+\input{sections/00_abstract}
+\input{sections/01_intro}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_conclusion}
+
+\section*{Impact Statement}
+\input{sections/06_impact}
+\FloatBarrier
+
+{\footnotesize
+\setlength{\bibsep}{1pt plus 0.4pt minus 0.2pt}
+\bibliographystyle{icml2027}
+\bibliography{references}
+}
+
+\IfFileExists{sections/07_appendix.tex}{%
+\clearpage
+\appendix
+\input{sections/07_appendix}
+}{}
+
+\end{document}

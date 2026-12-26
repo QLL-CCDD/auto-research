@@ -1,0 +1,319 @@
+\section{Proofs of Propositions 1--3}
+\label{app:proofs}
+
+This appendix provides complete proofs of \cref{prop:precond}, \cref{prop:newton}, and \cref{prop:cert} supporting Section~\ref{sec:method}.
+
+\subsection{Proof of Proposition~\ref{prop:precond} (Block-Isotropic Incidence Preconditioning)}
+\begin{proof}
+Recall that $K:\R^N \to \R^{\nnz}$ maps $x \mapsto (x_{S_1}, \dots, x_{S_R})$, with dual metric $\Sigma = \mathrm{blockdiag}(\sigma_1 I_{k_1}, \dots, \sigma_R I_{k_R})$, $\sigma_r = \sigma_0 k_r^{-\alpha}$, and primal diagonal $\mathcal{T} = \mathrm{diag}(\tau_1, \dots, \tau_N)$, $\tau_i = \eta / (\sigma_0 d_i^{(\alpha)})$ where $d_i^{(\alpha)} = \sum_{r \ni i} k_r^{-\alpha}$.
+For any $y = (y_1, \dots, y_R) \in \R^{\nnz}$, write $u = \Sigma^{1/2} y$ so $u_{r,i} = \sqrt{\sigma_r}\, y_{r,i}$ and $\|u\|_2^2 = \sum_{r=1}^R \sigma_r \|y_r\|_2^2$.
+For each vertex $i \in \{1,\dots,N\}$, applying Cauchy--Schwarz to $(K^\top \Sigma^{1/2} y)_i = \sum_{r \ni i} \sqrt{\sigma_r}\, y_{r,i}$ gives
+\begin{align*}
+  \big|(K^\top \Sigma^{1/2} y)_i\big|^2
+  &= \Big(\sum_{r \ni i} \sqrt{\sigma_r}\, y_{r,i}\Big)^2 \\
+  &\le \Big(\sum_{r \ni i} \sigma_r\Big) \Big(\sum_{r \ni i} y_{r,i}^2\Big) \\
+  &= \sigma_0 d_i^{(\alpha)} \sum_{r \ni i} y_{r,i}^2.
+\end{align*}
+Multiplying by $\tau_i = \eta / (\sigma_0 d_i^{(\alpha)})$ and summing over $i = 1, \dots, N$ yields
+\[
+  \|\mathcal{T}^{1/2} K^\top \Sigma^{1/2} y\|_2^2
+  \le \eta \sum_{i=1}^N \sum_{r \ni i} y_{r,i}^2
+  = \eta \|y\|_2^2,
+\]
+which proves $\|\mathcal{T}^{1/2} K^\top \Sigma^{1/2}\|_2 \le \sqrt{\eta} < 1$ independently of degree skew and edge weights $w_r$.
+
+For part (ii), the weighted dual proximal step for factor $r$ under metric $\Sigma_r^{-1}$ is
+\[
+  \arg\min_{y_r \in \R^{k_r}}\; h_r^*(y_r) + \tfrac{1}{2}\|y_r - v_r\|_{\Sigma_r^{-1}}^2.
+\]
+When $\Sigma_r = \sigma_r I_{k_r}$, the quadratic term is $\frac{1}{2\sigma_r}\|y_r - v_r\|_2^2$, which is an unweighted Euclidean proximal operator with scalar parameter $\sigma_r$ (leaving $p{=}1$ projection invariant to $\sigma_r$ and entering $p{=}2$ solely through the scalar ratio $\alpha_r = w_r / \sigma_r$).
+Conversely, if $\Sigma_r = \mathrm{diag}(s_1, \dots, s_{k_r})$ has two unequal entries $s_a \ne s_b$, swapping coordinates $a$ and $b$ preserves the cardinality base polytope $\Bpoly(f_r)$ but alters the quadratic norm $\sum_j s_j^{-1}(y_{r,j} - v_{r,j})^2$, breaking permutation-invariance and precluding unweighted isotonic sorting.
+\end{proof}
+
+\subsection{Proof of Proposition~\ref{prop:newton} (Single-Sort Semismooth Newton-PAVA)}
+\begin{proof}
+We solve $\min_{t \ge 0,\, y \in t \Bpoly(f_r)} \tfrac{1}{2}\|y - v\|_2^2 + \tfrac{1}{2\alpha_r} t^2$ where $f_r(A) = g_r(|A|)$ has non-increasing marginal increments $\delta_1 \ge \dots \ge \delta_k$ with $\sum_{j=1}^k \delta_j = g_r(k)$.
+For fixed $t \ge 0$, let $h(t) = \min_{y \in t \Bpoly(f_r)} \tfrac{1}{2}\|y - v\|_2^2$.
+By Moreau's identity and the permutahedron projection lemma~\citep{lim2016efficient,blondel2020fast}, sorting $v$ descending as $u = v_\pi$ ($u_1 \ge \dots \ge u_k$) gives the unique minimizer $y_\pi(t) = u - z(t)$, where $z(t) = \mathrm{PAVA}_{\downarrow}(u - t\delta)$ is the Euclidean projection of $u - t\delta$ onto the monotone cone $\mathcal{M}_\downarrow = \{z \in \R^k : z_1 \ge \dots \ge z_k\}$.
+Crucially, the sorting permutation $\pi$ depends \emph{only} on $v$ and is completely independent of $t$, because every scaled base polytope $t\Bpoly(f_r)$ is symmetric under coordinate permutations and its Lov{\'a}sz extension is maximized by sorting in the order of $u$.
+
+Since $y_\pi(t) = u - z(t)$, we have $h(t) = \frac{1}{2}\|y_\pi(t) - u\|_2^2 = \frac{1}{2}\|z(t)\|_2^2$.
+Moreover, because $z(t) = \Pi_{\mathcal{M}_\downarrow}(u - t\delta)$ is the Euclidean projection onto the closed convex cone $\mathcal{M}_\downarrow$, cone-projection orthogonality $\langle z(t),\, (u - t\delta) - z(t)\rangle = 0$ yields the exact variational identity
+\[
+  h(t) = \tfrac{1}{2}\|z(t)\|_2^2 = \max_{z \in \mathcal{M}_\downarrow}\Big\{\langle z, u - t\delta\rangle - \tfrac{1}{2}\|z\|_2^2\Big\}.
+\]
+By Danskin's theorem, $h(t)$ is convex and continuously differentiable on $[0,\infty)$ with derivative $h'(t) = -\langle \delta, z(t)\rangle$.
+Let $\Phi(t) = h(t) + \frac{1}{2\alpha_r}t^2$; then $\Phi$ is $\alpha_r^{-1}$-strongly convex and $C^1$ with
+\[
+  \Phi'(t) = \frac{t}{\alpha_r} - \langle \delta, z(t)\rangle.
+\]
+At $t{=}0$, $z(0) = u$ (already non-increasing), so $\Phi'(0) = -\langle \delta, u \rangle$.
+If $\langle \delta, u \rangle \le 0$, then $\Phi'(0) \ge 0$ and strong convexity implies $t^* = 0$ and $y^* = 0$.
+Otherwise $\Phi'(0) < 0$ and $\Phi$ has a unique minimizer $t^* > 0$ solving $\Phi'(t^*) = 0$.
+
+On each isotonic active-set partition $\mathcal{P}(t) = \{B_1,\dots,B_m\}$ of $z(t)$, each block $B_b$ has constant value $z_j(t) = (S_{u,b} - t S_{\delta,b}) / c_b$ for all $j \in B_b$, so
+\[
+  \langle \delta, z(t)\rangle = \sum_{b=1}^m S_{\delta,b} \frac{S_{u,b} - t S_{\delta,b}}{c_b} = A(t) - t\, C(t),
+\]
+where $A(t) = \sum_b S_{\delta,b} S_{u,b}/c_b$ and $C(t) = \sum_b S_{\delta,b}^2/c_b \ge 0$.
+On the interior of any active-set piece, $\Phi'(t) = (1/\alpha_r + C(t)) t - A(t)$ is affine with slope $1/\alpha_r + C(t) > 0$, so the exact semismooth Newton root of the local linear model is
+\[
+  t_{\mathrm{new}} = \frac{\alpha_r A(t)}{1 + \alpha_r C(t)}.
+\]
+Because $\Phi'$ is piecewise linear, continuous, and strictly increasing with finitely many breakpoints (at most $k{-}1$ pool merges), safeguarded semismooth Newton converges globally and terminates at the exact active set in finitely many steps (observed $\le 8$ iterations to $10^{-14}$ tolerance in FP64 across all $k \in [2, 9350]$).
+\end{proof}
+
+\subsection{Proof of Proposition~\ref{prop:cert} (Cancellation-Free Global Certificates)}
+\begin{proof}
+For True QDSFM~\eqref{eq:qdsfm}, Fenchel duality gives $D(y, t) = \langle a, K^\top y \rangle - \frac{1}{2}\|K^\top y\|_{W^{-1}}^2 - \sum_{r=1}^R \frac{t_r^2}{2w_r}$ for $y_r \in t_r \Bpoly(f_r)$ and $t_r \ge 0$.
+Completing the square for any $x \in \R^N$ yields
+\begin{align*}
+  &\tfrac{1}{2}\|x - a\|_W^2 - \langle a, K^\top y \rangle + \tfrac{1}{2}\|K^\top y\|_{W^{-1}}^2 \\
+  &\qquad = \tfrac{1}{2}\|x - a + W^{-1}K^\top y\|_W^2 - \langle x, K^\top y \rangle.
+\end{align*}
+Hence the primal-dual gap is
+\begin{align*}
+  P(x) - D(y, t)
+  &= \tfrac{1}{2}\|x - a + W^{-1}K^\top y\|_W^2 \\
+  &\quad + \sum_{r=1}^R \Big(\tfrac{1}{2}w_r [\hat{f}_r(x_{S_r})]_+^2 \\
+  &\qquad\qquad + \tfrac{t_r^2}{2w_r} - \langle x_{S_r}, y_r \rangle\Big).
+\end{align*}
+Evaluating at the exact primal recovery $\hat{x} = a - W^{-1}K^\top y$ zeroes the first term identically, eliminating subtraction of large quadratic norms $\|x-a\|_W^2 \sim 10^6$.
+Each summand in~\eqref{eq:cert_p2} is non-negative by Young's inequality and $\langle \hat{x}_{S_r}, y_r \rangle \le t_r \hat{f}_r(\hat{x}_{S_r}) \le t_r [\hat{f}_r(\hat{x}_{S_r})]_+$.
+The $p{=}1$ TV identity follows identically for~\eqref{eq:tv} (which differs from $\frac{1}{2}\|x+c\|_2^2 + \sum_r w_r \hat{f}_r(x_{S_r})$ only by the constant $\frac{1}{2}\|c\|_2^2$) with $W{=}I$, $a{=}-c$, and $y_r \in w_r \Bpoly(f_r)$, yielding exact recovery $\hat{x} = -(c + K^\top y)$ and $P(\hat{x}) - D(y) = \sum_r (w_r \hat{f}_r(\hat{x}_{S_r}) - \langle \hat{x}_{S_r}, y_r \rangle) \ge 0$.
+For Discrete DSFM~\eqref{eq:dsfm}, weak duality gives $D(y) = \min_{x \in [0,1]^N} \langle c + K^\top y, x \rangle = \sum_{i=1}^N \min(0, c_i + (K^\top y)_i) \le F(S)$ for every subset $S \subseteq V$, and in particular for the best superlevel sweep-cut $S^*$.
+\end{proof}
+
+\section{Kernel Exactness, Clarabel Parity, and GPU Microbenchmarks}
+\label{app:exactness}
+
+\cref{tab:app_exactness} reports exhaustive five-tier CUDA exactness against compiled Numba CPU references across $k \in [2, 9350]$, plus primal interior-point parity against Clarabel~\citep{goulart2024clarabel}.
+\cref{tab:app_kernels} logs raw kernel latencies on exclusive RTX 4090 and co-scheduled A100-SXM4 (including MPS FP32 contention spikes on short 15-rep launches).
+
+\begin{table*}[t]
+  \centering
+  \caption{Native-FP64 five-tier Merge-Hull CSR exactness vs.\ compiled Numba CPU across 512 test hyperedges ($k_r \in [2, 9350]$: tiers $180/175/90/60/7$) and end-to-end primal SPD QDSFM parity vs.\ Clarabel ($N{=}14, R{=}16$, $1{,}066$ explicit constraints).}
+  \label{tab:app_exactness}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Cut Family & $p{=}1$ PAVA err & $p{=}2$ $y$ err & $p{=}2$ $t$ rel. & Lov{\'a}sz rel. & $p{=}1$ FP32 err & Clarabel obj / $x$ $\ell_\infty$ \\
+    \midrule
+    \texttt{sqrt\_sym} ($\sqrt{j(k{-}j)}$) & $3.55{\times}10^{-15}$ & $6.22{\times}10^{-15}$ & $1.68{\times}10^{-15}$ & $1.70{\times}10^{-15}$ & $5.93{\times}10^{-4}$ & $9.24{\times}10^{-14}$ / $1.03{\times}10^{-14}$ \\
+    \texttt{unit} ($\min(j, k{-}j)$) & $4.44{\times}10^{-16}$ & $3.55{\times}10^{-15}$ & $3.28{\times}10^{-16}$ & $4.44{\times}10^{-15}$ & $3.91{\times}10^{-7}$ & $2.20{\times}10^{-13}$ / $3.08{\times}10^{-14}$ \\
+    \texttt{sqrt\_asym} ($\sqrt{j}$) & $8.88{\times}10^{-16}$ & $7.11{\times}10^{-14}$ & $1.73{\times}10^{-14}$ & $6.90{\times}10^{-15}$ & $7.60{\times}10^{-6}$ & --- \\
+    \texttt{log\_asym} ($\log(1{+}j)$) & $1.78{\times}10^{-15}$ & $5.10{\times}10^{-13}$ & $4.11{\times}10^{-15}$ & $5.83{\times}10^{-15}$ & $1.08{\times}10^{-6}$ & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Raw kernel latency breakdown (ms). \textbf{Top:} Exclusive RTX 4090 vs.\ length-bucketed GPU \texttt{torchisotonic} (\texttt{lb-ti}; \citealt{raikova2026torchisotonic}). \textbf{Bottom:} Pure-FP64 vs.\ pure-FP32 Merge-Hull kernel latency on exclusive RTX 4090 ($1{:}64$ FP64) and co-scheduled A100* ($1{:}2$ FP64; MPS FP32 background contention $17\%\text{--}37\%$ affects short 15-rep \texttt{p2\_f32} launches on \texttt{congress} and \texttt{DBLP}).}
+  \label{tab:app_kernels}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{2.2pt}
+  \begin{tabular}{lrrrrrrrrr}
+    \toprule
+    \multicolumn{10}{l}{\textit{Part A: Exclusive RTX 4090 CSR Merge-Hull vs.\ Length-Bucketed \texttt{torchisotonic} (ms and speedup)}} \\
+    \midrule
+    Workload ($R$, $\nnz$, $k_{\max}$) & CSR p1 64 & lb-ti 64 & Gain & CSR p1 32 & lb-ti 32 & Gain & CSR p2 64 & lb-ti p2 (SS/MS) & Gain (SS/MS) \\
+    \midrule
+    \texttt{Ragged-100k} ($100\mathrm{k},604\mathrm{k},2\mathrm{k}$) & 0.371 & 1.110 & $2.99\times$ & 0.155 & 0.868 & $5.60\times$ & 1.318 & 5.043/6.342 & $3.83/4.81\times$ \\
+    \texttt{trivago} ($233\mathrm{k},727\mathrm{k},85$) & 0.213 & 0.686 & $3.22\times$ & 0.082 & 0.561 & $6.84\times$ & 0.479 & 3.119/4.049 & $6.52/8.46\times$ \\
+    \texttt{congress} ($127\mathrm{k},2.29\mathrm{M},400$) & 0.729 & 1.307 & $1.79\times$ & 0.234 & 0.716 & $3.07\times$ & 3.069 & 4.818/6.109 & $1.57/1.99\times$ \\
+    \texttt{DBLP} ($2.96\mathrm{M},9.58\mathrm{M},280$) & 1.599 & 5.594 & $3.50\times$ & 0.649 & 2.615 & $4.03\times$ & 3.700 & 14.424/28.016 & $3.90/7.57\times$ \\
+    \midrule
+    \multicolumn{10}{l}{\textit{Part B: Pure-FP64 vs.\ Pure-FP32 Kernel Timing on Exclusive RTX 4090 vs.\ Co-Scheduled A100* (ms)}} \\
+    \midrule
+    Dataset & 4090 p1 64 & 4090 p1 32 & Gain & 4090 p2 64 & 4090 p2 32 & Gain & A100* p1 (64/32) & A100* p2 (64/32) & A100*/4090 p2 \\
+    \midrule
+    \texttt{congress} & 0.804 & 0.247 & $3.25\times$ & 3.210 & 0.621 & $5.17\times$ & 0.863/0.547 & 1.566/3.501 & $2.05\times$ \\
+    \texttt{MAG-Geol} & 0.813 & 0.286 & $2.85\times$ & 2.161 & 0.499 & $4.33\times$ & 0.641/0.421 & 3.021/0.623 & $0.72\times$ \\
+    \texttt{DBLP} & 1.457 & 0.587 & $2.48\times$ & 3.716 & 0.976 & $3.81\times$ & 2.530/0.868 & 1.965/3.797 & $1.89\times$ \\
+    \texttt{amazon} & 23.569 & 7.200 & $3.27\times$ & 92.122 & 18.544 & $4.97\times$ & 19.960/11.446 & 36.839/31.799 & $2.50\times$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\section{Complete 8-Graph \texorpdfstring{$\times$}{x} 5-Seed Equal-Kernel Phase Diagram Tables}
+\label{app:phase_tables}
+
+\cref{tab:app_phase_p2u}, \cref{tab:app_phase_p2pr}, and \cref{tab:app_phase_p1} provide zero-omission numerical tables underlying \cref{fig:phase} (all cells show wall-clock mean $\pm$ population std with $\mathrm{ddof}{=}0$ and converged count out of 5 holdout seeds $[101, 202, 303, 404, 505]$).
+\cref{tab:app_amz90} records all eight GPU arms on full $73.1\mathrm{M}$-incidence \texttt{amazon-reviews} (seed 101, $90\,$s budget) including peak FP64 VRAM.
+
+\begin{table*}[t]
+  \centering
+  \caption{Full 5-seed equal-kernel phase diagram: \textbf{True QDSFM ($p{=}2$, Unweighted $W{=}I$)} on exclusive RTX 4090 (native FP64, $\mathrm{rel\_gap} \le 10^{-6}$, $\mathrm{ddof}{=}0$). Bold marks the fastest $5/5$-converged solver per row.}
+  \label{tab:app_phase_p2u}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    Dataset & \texttt{Inc-rHPDHG} & \texttt{FusedADMM} & \texttt{PC11 ($\sigma_0{=}1$)} & \texttt{PC11 ($\sigma_0{=}10$)} & \texttt{Unprec-rHPDHG} & \texttt{Dual-FISTA} & \texttt{Dual-BB-SPG} \\
+    \midrule
+    \texttt{walmart} & \textbf{0.238$\pm$0.023} (5/5) & 0.275$\pm$0.027 (5/5) & 0.348$\pm$0.013 (5/5) & 0.829$\pm$0.148 (5/5) & 1.491 (0/5) & 2.547 (0/5) & 2.203 (0/5) \\
+    \texttt{trivago} & 0.258$\pm$0.001 (5/5) & 0.496$\pm$0.015 (5/5) & 0.505$\pm$0.018 (5/5) & \textbf{0.157$\pm$0.008} (5/5) & 1.162$\pm$0.008 (5/5) & 1.505$\pm$0.066 (5/5) & 2.035 (0/5) \\
+    \texttt{tags} & \textbf{0.179$\pm$0.028} (5/5) & 0.379$\pm$0.044 (5/5) & 0.287$\pm$0.067 (5/5) & 0.642 (0/5) & 0.677 (0/5) & 1.422 (0/5) & 1.318 (0/5) \\
+    \texttt{congress} & \textbf{1.796$\pm$0.120} (5/5) & 2.316$\pm$0.367 (5/5) & 5.267 (1/5) & 5.110 (0/5) & 6.039 (3/5) & 10.307 (0/5) & 8.348 (0/5) \\
+    \texttt{DBLP} & 2.364$\pm$0.003 (5/5) & 4.002$\pm$0.080 (5/5) & 5.111$\pm$0.111 (5/5) & \textbf{1.153$\pm$0.003} (5/5) & 12.502 (0/5) & 15.095 (0/5) & 14.379 (0/5) \\
+    \texttt{MAG-Geol} & 0.934$\pm$0.030 (5/5) & 1.161$\pm$0.027 (5/5) & 1.559$\pm$0.024 (5/5) & \textbf{0.563$\pm$0.062} (5/5) & 5.973 (0/5) & 9.312 (0/5) & 7.062 (0/5) \\
+    \texttt{Guardrail G1} & 0.167$\pm$0.003 (5/5) & 0.212$\pm$0.007 (5/5) & 0.176$\pm$0.007 (5/5) & \textbf{0.053$\pm$0.015} (5/5) & 0.205$\pm$0.005 (5/5) & 0.450$\pm$0.018 (5/5) & 1.068$\pm$0.375 (5/5) \\
+    \texttt{amazon} & \textbf{42.313$\pm$0.827} (5/5) & 90.305 (0/5) & --- & 75.796$\pm$1.783 (5/5) & --- & --- & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Full 5-seed equal-kernel phase diagram: \textbf{True QDSFM ($p{=}2$, Degree-Weighted PageRank $W{=}D$)} on exclusive RTX 4090 (native FP64, $\mathrm{rel\_gap} \le 10^{-6}$, $\mathrm{ddof}{=}0$).}
+  \label{tab:app_phase_p2pr}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    Dataset & \texttt{Inc-rHPDHG} & \texttt{FusedADMM} & \texttt{PC11 ($\sigma_0{=}1$)} & \texttt{PC11 ($\sigma_0{=}10$)} & \texttt{Unprec-rHPDHG} & \texttt{Dual-FISTA} & \texttt{Dual-BB-SPG} \\
+    \midrule
+    \texttt{walmart} & 0.511$\pm$0.059 (5/5) & 1.447 (0/5) & 1.426 (0/5) & 1.341 (2/5) & 1.508 (0/5) & \textbf{0.478$\pm$0.062} (5/5) & 2.228 (0/5) \\
+    \texttt{trivago} & 0.200$\pm$0.064 (5/5) & 0.441$\pm$0.393 (5/5) & 0.681 (3/5) & \textbf{0.091$\pm$0.070} (5/5) & 0.907 (4/5) & 0.109$\pm$0.036 (5/5) & 0.183$\pm$0.114 (5/5) \\
+    \texttt{tags} & \textbf{0.209$\pm$0.019} (5/5) & 0.679 (0/5) & 0.632 (0/5) & 0.430$\pm$0.114 (5/5) & 0.675 (0/5) & 0.245$\pm$0.053 (5/5) & 1.178 (3/5) \\
+    \texttt{congress} & 0.940$\pm$0.047 (5/5) & 1.309$\pm$0.446 (5/5) & 5.087 (0/5) & 1.423$\pm$0.250 (5/5) & 1.647$\pm$0.203 (5/5) & \textbf{0.912$\pm$0.090} (5/5) & 4.062$\pm$0.804 (5/5) \\
+    \texttt{DBLP} & 2.540$\pm$0.379 (5/5) & 10.397 (4/5) & 10.900 (1/5) & 1.636$\pm$0.921 (5/5) & 12.303 (0/5) & \textbf{1.517$\pm$0.358} (5/5) & 2.869$\pm$1.932 (5/5) \\
+    \texttt{MAG-Geol} & 1.243$\pm$0.114 (5/5) & 5.597 (2/5) & 5.487 (1/5) & 0.851$\pm$0.257 (5/5) & 5.849 (0/5) & \textbf{0.778$\pm$0.122} (5/5) & 1.460$\pm$0.455 (5/5) \\
+    \texttt{Guardrail G1} & 0.268$\pm$0.013 (5/5) & 0.631$\pm$0.038 (5/5) & 1.057 (0/5) & 0.362$\pm$0.023 (5/5) & 0.320$\pm$0.006 (5/5) & \textbf{0.222$\pm$0.035} (5/5) & 0.350$\pm$0.060 (5/5) \\
+    \texttt{amazon} & \textbf{80.782$\pm$12.361} (4/5) & 90.832 (0/5) & --- & --- & --- & 91.768 (0/5) & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Full 5-seed equal-kernel phase diagram: \textbf{Proximal-DSFM / $\ell_1$-TV ($p{=}1$, $W{=}I$)} on exclusive RTX 4090 (native FP64, $\mathrm{rel\_gap} \le 10^{-6}$, $\mathrm{ddof}{=}0$). \texttt{FusedADMM} beats \texttt{Inc-rHPDHG} on 7/8 graphs and ranks \#1 overall on 5/8.}
+  \label{tab:app_phase_p1}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    Dataset & \texttt{Inc-rHPDHG} & \texttt{FusedADMM} & \texttt{PC11 ($\sigma_0{=}1$)} & \texttt{PC11 ($\sigma_0{=}10$)} & \texttt{Unprec-rHPDHG} & \texttt{Dual-FISTA} & \texttt{Dual-BB-SPG} \\
+    \midrule
+    \texttt{walmart} & 0.350$\pm$0.035 (5/5) & \textbf{0.112$\pm$0.008} (5/5) & 0.190$\pm$0.024 (5/5) & 0.585 (0/5) & 0.614 (0/5) & 1.269 (0/5) & 0.977 (0/5) \\
+    \texttt{trivago} & 0.219$\pm$0.025 (5/5) & 0.564 (4/5) & 0.547 (4/5) & \textbf{0.170$\pm$0.007} (5/5) & 0.735 (0/5) & 1.402 (0/5) & 1.088 (0/5) \\
+    \texttt{tags} & 0.125$\pm$0.006 (5/5) & \textbf{0.037$\pm$0.003} (5/5) & 0.321$\pm$0.011 (5/5) & 0.350 (0/5) & 0.381 (0/5) & 1.018 (0/5) & 0.746 (0/5) \\
+    \texttt{congress} & 0.856$\pm$0.043 (5/5) & \textbf{0.451$\pm$0.021} (5/5) & 1.796 (0/5) & 1.798 (0/5) & 1.902 (0/5) & 2.975 (0/5) & 1.525$\pm$0.057 (5/5) \\
+    \texttt{DBLP} & 0.759$\pm$0.028 (5/5) & 0.461$\pm$0.003 (5/5) & \textbf{0.452$\pm$0.029} (5/5) & 0.783$\pm$0.023 (5/5) & 6.975 (0/5) & 10.044$\pm$0.586 (5/5) & 7.513 (0/5) \\
+    \texttt{MAG-Geol} & 0.635$\pm$0.125 (5/5) & 0.544$\pm$0.084 (5/5) & \textbf{0.384$\pm$0.030} (5/5) & 0.947$\pm$0.209 (5/5) & 3.069 (0/5) & 4.447$\pm$0.115 (5/5) & 3.533 (0/5) \\
+    \texttt{Guardrail G1} & 0.110$\pm$0.009 (5/5) & \textbf{0.009$\pm$0.000} (5/5) & 0.045$\pm$0.000 (5/5) & 0.292$\pm$0.008 (5/5) & 0.108$\pm$0.010 (5/5) & 1.060 (1/5) & 0.018$\pm$0.001 (5/5) \\
+    \texttt{amazon} & 26.436$\pm$1.666 (5/5) & \textbf{8.892$\pm$0.567} (5/5) & 13.433$\pm$0.553 (5/5) & --- & --- & --- & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Full 8-arm equal-kernel showdown on unclipped $73.1\mathrm{M}$-incidence \texttt{amazon-reviews-full} (seed 101, $90\,$s uniform cap, exclusive RTX 4090, native FP64) showing wall time, final $\mathrm{rel\_gap}$, and peak FP64 VRAM.}
+  \label{tab:app_amz90}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \begin{tabular}{lrrrrrrrr}
+    \toprule
+    Workload & \texttt{Inc0} ($\alpha{=}0$) & \texttt{Inc05} ($\alpha{=}0.5$) & \texttt{FusedADMM} & \texttt{PC11 ($\sigma_0{=}1$)} & \texttt{PC11 ($\sigma_0{=}10$)} & \texttt{Unprec} & \texttt{Dual-FISTA} & \texttt{Dual-BB-SPG} \\
+    \midrule
+    $p{=}2$ Unw.\ (s / gap) & \textbf{43.28} / $8.15\text{e-}7$ & 87.13 / $8.33\text{e-}7$ & 90.26 / $5.13\text{e-}6$ & 90.20 / $1.13\text{e-}5$ & 74.41 / $9.54\text{e-}7$ & 91.75 / $1.07\text{e-}2$ & 92.44 / $3.96\text{e-}2$ & 90.16 / $7.47\text{e-}2$ \\
+    $p{=}2$ PR (s / gap) & \textbf{91.30} / $1.32\text{e-}6$ & 90.59 / $4.09\text{e-}6$ & 90.92 / $3.13\text{e-}5$ & 91.23 / $3.21\text{e-}4$ & 90.18 / $1.69\text{e-}5$ & 90.66 / $1.70\text{e-}2$ & 91.34 / $5.28\text{e-}6$ & 91.45 / $2.11\text{e-}5$ \\
+    $p{=}1$ TV (s / gap) & 25.15 / $2.87\text{e-}7$ & 34.86 / $4.42\text{e-}7$ & \textbf{8.91} / $3.96\text{e-}7$ & 13.29 / $9.97\text{e-}7$ & 59.04 / $1.87\text{e-}5$ & 64.73 / $1.36$ & 90.96 / $1.93$ & 66.27 / $1.08$ \\
+    Peak VRAM (GiB) & 7.12 & 7.12 & 6.90 (6.87 $p{=}1$) & 4.88 & 4.88 & 6.57 & 5.28 & 4.32 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\section{VBK Max-Flow Crossover and Discrete DSFM Convergence Details}
+\label{app:vbk_dsfm}
+
+\cref{tab:app_vbk} summarizes the discrete cut crossover between VBK+Dinic~\citep{veldt2022hypergraph} and \textbf{BasePoly-GPU}.
+For 1-piece ($B_r{=}1$) unit cuts on moderate graphs fitting in host RAM, VBK+Dinic remains a strong exact CPU baseline (\texttt{congress} unit cut: $1.71\,$s total / $0.57\,$s solve vs.\ GPU $0.80\,$s).
+On strictly concave $\sqrt{j(k_r{-}j)}$ cuts, however, VBK requires $O(\sum_r k_r^2)$ directed auxiliary edges, blowing up to $184.4\mathrm{M}$ edges on \texttt{congress} and $7.35\mathrm{B}$ edges ($\sim 110\,$GiB RAM) on \texttt{amazon-reviews}.
+On full \texttt{amazon-reviews} discrete DSFM, RTX 4090 (Xeon Platinum 8470Q host) reaches $\mathrm{rel\_disc\_gap}{=}1.505\%$ ($\mathrm{obj}{=}-3196.06$, $\mathrm{dual\_lb}{=}-3244.89$) in $92.68\,$s / $850$ iters, whereas the co-scheduled A100 host reaches $4.901\%$ ($\mathrm{obj}{=}-3090.39$, $\mathrm{dual\_lb}{=}-3249.65$) in $306.10\,$s / $500$ iters because host-CPU $O(\nnz)$ sweep-cut evaluations every 50 iterations consume $\sim 28\,$s each.
+
+\begin{table*}[t]
+  \centering
+  \caption{VBK+Dinic (\texttt{SCALE}$=10^8$) vs.\ \textbf{BasePoly-GPU} on strictly concave $\sqrt{j(k_r{-}j)}$ discrete DSFM. Discrete DSFM runs \texttt{Inc-rHPDHG} with $\alpha{=}0.5, \rho{=}1.5$ ($\alpha{=}0, \rho{=}1.8$ on \texttt{congress-bills}).}
+  \label{tab:app_vbk}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Dataset & VBK Edges & Est.\ RAM & VBK Tot/Solve (s) & GPU \texttt{Inc-rHPDHG} (s) & GPU Gap / Rel.\ Diff & Speedup \\
+    \midrule
+    \texttt{walmart-trips} & 5,078,032 & 77.5\,MB & 5.26 / 3.74 & \textbf{0.227} & $1.77{\times}10^{-9}$ / $1.02{\times}10^{-9}$ & $23.14\times$ / $16.44\times$ \\
+    \texttt{trivago-clicks} & 3,599,774 & 54.9\,MB & 9.23 / 7.84 & \textbf{0.611} & $2.63{\times}10^{-9}$ / $5.68{\times}10^{-10}$ & $15.11\times$ / $12.83\times$ \\
+    \texttt{congress-bills} & 184,432,968 & 2,814\,MB & OOM cliff & \textbf{0.857} & $0.0$ & $\infty$ (VBK OOM) \\
+    \texttt{amazon-reviews} & 7,353,692,291 & $\sim$110\,GiB & OOM cliff & 92.68 (4090) / 306.10 (A100) & $1.505\%$ / $4.901\%$ rel. & $\infty$ (VBK OOM) \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\section{Downstream Paired CIs, Per-\texorpdfstring{$\lambda$}{lambda} Gaps, and Dataset Provenance}
+\label{app:clustering}
+\label{app:datasets}
+
+\cref{tab:app_ci} reports the complete paired bootstrap $95\%$ confidence intervals, worst-case per-$\lambda$ solver relative duality gaps across all 11 $\lambda$ values (maximum $7.74{\times}10^{-5}$ on \texttt{walmart} at $\lambda{=}0.25$, $7.20{\times}10^{-5}$ on \texttt{trivago} at $\lambda{=}1024$, and $4.62{\times}10^{-5}$ on \texttt{DBLP} at $\lambda{=}0.25$ under $\mathrm{max\_iters}{=}450$), and full 3-seed \texttt{walmart-trips} SSL results.
+Note that fixing $\lambda{=}1.0$ alone would give a misleading F1 comparison on \texttt{trivago} ($0.4048$ vs.\ $0.3197$), whereas sweeping the symmetric 11-point grid reveals \texttt{CliqueExpansion\_CG}'s higher F1 at $\lambda{=}0.001$ ($0.5489$).
+
+\cref{tab:app_datasets} summarizes all seven real unclipped hypergraphs ($k_r \ge 2$) plus \texttt{Guardrail G1}.
+The seventh real hypergraph, \texttt{coauth-MAG-Geology}, was obtained from the official Cornell ARB / XGI release (archive SHA-256 prefix \texttt{c55f6f3556d75db8}).
+We note for archival completeness that non-cardinality general submodular factors ($k_r \le 16$ warp-level Fujishige--Wolfe MNP) were excluded from main claims due to normal-equation conditioning and $1{:}64$ FP64 ALU limits on consumer GPUs, and all main claims rest strictly on our verified five-tier cardinality Merge-Hull CSR engine.
+
+\begin{table*}[t]
+  \centering
+  \caption{Paired 10,000-resample bootstrap $95\%$ CIs for \cref{tab:downstream} (clustering, $\mathrm{max\_iters}{=}450$; grid worst $\mathrm{max\_gap}$ occurs at $\lambda{=}1024$ on \texttt{trivago} and $\lambda{=}0.25$ on \texttt{walmart} and \texttt{DBLP}) and full 3-seed \texttt{walmart-trips} SSL negative boundary ($4{,}439$ train / $84{,}421$ test nodes per seed).}
+  \label{tab:app_ci}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{4.6pt}
+  \begin{tabular}{llrrr}
+    \toprule
+    Dataset & Metric & Mean Diff ($A{-}B$) & Paired Bootstrap 95\% CI & $\mathrm{max\_gap}$ at $\lambda^*$ / Grid Worst \\
+    \midrule
+    \texttt{trivago-clicks} ($n{=}36$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $-0.00114$ & $[-0.00192,\; -0.00042]$ & $7.20{\times}10^{-5}$ / $7.20{\times}10^{-5}$ \\
+    \texttt{trivago-clicks} ($n{=}36$) & $\phi_{\mathrm{sub}}$ ($\downarrow$) & $-0.00287$ & $[-0.00404,\; -0.00183]$ & $7.20{\times}10^{-5}$ / $7.20{\times}10^{-5}$ \\
+    \texttt{trivago-clicks} ($n{=}36$) & F1@AON ($\uparrow$) & $-0.14405$ & $[-0.25935,\; -0.02740]$ & $6.80{\times}10^{-6}$ / $7.20{\times}10^{-5}$ \\
+    \texttt{walmart-trips} ($n{=}33$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $+0.00443$ & $[-0.00184,\; +0.00853]$ & $8.78{\times}10^{-6}$ / $7.74{\times}10^{-5}$ \\
+    \texttt{walmart-trips} ($n{=}33$) & $\phi_{\mathrm{sub}}$ ($\downarrow$) & $-0.01682$ & $[-0.04723,\; +0.00234]$ & $8.78{\times}10^{-6}$ / $7.74{\times}10^{-5}$ \\
+    \texttt{walmart-trips} ($n{=}33$) & F1@AON ($\uparrow$) & $-0.04285$ & $[-0.06366,\; -0.02732]$ & $4.59{\times}10^{-6}$ / $7.74{\times}10^{-5}$ \\
+    \texttt{coauth-DBLP-full} ($n{=}18$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $+0.03701$ & $[+0.01686,\; +0.06449]$ & $5.33{\times}10^{-6}$ / $4.62{\times}10^{-5}$ \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+  \parbox{\textwidth}{\scriptsize \textit{\texttt{walmart-trips} SSL (seeds 42/43/44):} \texttt{CliqueLap} 33.92\% acc / 0.1131 macro-F1; \texttt{BasePoly sqrt} 31.02\% / 0.0622; \texttt{BasePoly unit 1/k} 31.60\% / 0.0793; \texttt{sqrt 1/k} 31.17\% / 0.0670.}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Unclipped real hypergraph suite ($k_r \ge 2$) and synthetic near-regular guardrail statistics.}
+  \label{tab:app_datasets}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{5.0pt}
+  \begin{tabular}{lrrrrrrl}
+    \toprule
+    Dataset & Vertices $N$ & Hyperedges $R$ & Incidences $\nnz$ & $k_{\mathrm{med}}$ & $k_{\max}$ & Skew $d_{\max}/\bar{d}$ & Primary Source \\
+    \midrule
+    \texttt{walmart-trips} & 88,860 & 69,906 & 460,630 & 5.0 & 25 & 1106.0 & \citet{amburg2020clustering} \\
+    \texttt{trivago-clicks} & 172,738 & 233,202 & 726,861 & 2.0 & 85 & 80.6 & \citet{chodrow2021generative} \\
+    \texttt{tags-ask-ubuntu} & 3,021 & 219,076 & 682,135 & 3.0 & 5 & 86.9 & \citet{benson2018simplicial} \\
+    \texttt{congress-bills-full} & 1,718 & 127,127 & 2,286,877 & 6.0 & 400 & 6.7 & \citet{benson2018simplicial} \\
+    \texttt{coauth-MAG-Geology} & 1,087,111 & 1,044,631 & 3,873,180 & 3.0 & 25 & 314.4 & \citet{benson2018simplicial} \\
+    \texttt{coauth-DBLP-full} & 1,930,378 & 2,955,132 & 9,581,292 & 3.0 & 280 & 268.2 & \citet{benson2018simplicial} \\
+    \texttt{amazon-reviews-full} & 2,268,264 & 4,285,363 & 73,141,425 & 8.0 & 9,350 & 898.5 & \citet{ni2019justifying,chodrow2021generative} \\
+    \texttt{Guardrail G1} & 20,000 & 40,000 & 319,574 & 8.0 & 12 & 2.0 & Synthetic uniform \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
