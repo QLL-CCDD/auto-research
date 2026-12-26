@@ -1,0 +1,5386 @@
+{
+  "experiment": "AR108-10_MoreauWM_Phase0_SandboxShowdown_P0Patched",
+  "fp32_env": {
+    "default_dtype": "torch.float32",
+    "cuda_allow_tf32": false,
+    "cudnn_allow_tf32": false,
+    "matmul_precision": "highest",
+    "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "torch_version": "2.8.0+cu128"
+  },
+  "preflight_assertions": {
+    "t0_leakage": {
+      "coupled_chain_2d": {
+        "zero_t0_leakage_verified": true,
+        "window": "coupled_chain_2d_t0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "mu_0.1",
+          "mu_0.2",
+          "mu_0.4",
+          "mu_0.8",
+          "mu_1.0"
+        ]
+      },
+      "stick_slip_3d": {
+        "zero_t0_leakage_verified": true,
+        "window": "stick_slip_3d_t0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "mu_0.1",
+          "mu_0.2",
+          "mu_0.4",
+          "mu_0.8",
+          "mu_1.0"
+        ]
+      }
+    },
+    "arm_parity": {
+      "coupled_chain_2d": {
+        "arm_parity_verified": true,
+        "arms_checked": [
+          "B0_SmoothBackbone",
+          "Veto1a_MatchedFLOP_ReLU",
+          "Veto1a_MatchedFLOP_SwiGLU",
+          "Veto1b_UncoupledCone_G_Eye",
+          "Veto1c_OrthantLCP_NoFriction",
+          "Veto1d_UnconstrainedQP_DEQ",
+          "Veto1e_SpecNormFree_ReLU",
+          "Veto1f_PRISM_WM_MoE",
+          "Abl_AnitescuSOCP",
+          "Abl_Phantom1",
+          "Abl_NoNarrowBand",
+          "MoreauWM"
+        ],
+        "matched_fields": {
+          "action_dim": 2,
+          "obs_dim": 16,
+          "max_steps": 32,
+          "action_limit": 1.0,
+          "control_hz": 20.0
+        }
+      },
+      "stick_slip_3d": {
+        "arm_parity_verified": true,
+        "arms_checked": [
+          "B0_SmoothBackbone",
+          "Veto1a_MatchedFLOP_ReLU",
+          "Veto1a_MatchedFLOP_SwiGLU",
+          "Veto1b_UncoupledCone_G_Eye",
+          "Veto1c_OrthantLCP_NoFriction",
+          "Veto1d_UnconstrainedQP_DEQ",
+          "Veto1e_SpecNormFree_ReLU",
+          "Veto1f_PRISM_WM_MoE",
+          "Abl_AnitescuSOCP",
+          "Abl_Phantom1",
+          "Abl_NoNarrowBand",
+          "MoreauWM"
+        ],
+        "matched_fields": {
+          "action_dim": 3,
+          "obs_dim": 6,
+          "max_steps": 32,
+          "action_limit": 1.0,
+          "control_hz": 20.0
+        }
+      }
+    }
+  },
+  "protocol": {
+    "probe_seeds": [
+      101,
+      202
+    ],
+    "holdout_seeds_reserved": [
+      303,
+      404,
+      505,
+      606,
+      707
+    ],
+    "train_steps": 800,
+    "batch_size": 512,
+    "h_train": 8,
+    "history_len": 4,
+    "train_mu": [
+      0.4,
+      0.8,
+      1.0
+    ],
+    "ood_test_mu": [
+      0.1,
+      0.2
+    ],
+    "p0_patches": [
+      "P0-1_blockdiag_G",
+      "P0-2_BlockPGS",
+      "P0-3_ExactCUDAUnroll_NarrowBand",
+      "P0-4_NoSpecNormConfound_PosGap_DutyCap",
+      "P0-5_LowRankB_r16"
+    ],
+    "total_wall_s": 957.7342180274427,
+    "total_gpuh": 0.26603728278540073
+  },
+  "summary": {
+    "coupled_chain_2d": {
+      "arms": {
+        "B0_SmoothBackbone": {
+          "params": 222736,
+          "train_wall_s": {
+            "mean": 6.4590779915452,
+            "std": 0.22952472046017647
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.4725521504878998,
+            "std": 0.0007238090038299561
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4542025327682495,
+            "std": 0.0007111430168151855
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03483646549284458,
+            "std": 0.0020250026136636734
+          },
+          "id_H5_state_mse": {
+            "mean": 0.04849353991448879,
+            "std": 0.002391686663031578
+          },
+          "id_H15_state_mse": {
+            "mean": 0.0679265595972538,
+            "std": 0.0009039305150508881
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.9996237456798553,
+            "std": 0.007807403802871704
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.1421428620815277,
+            "std": 0.006667569279670715
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5,
+            "std": 0.0
+          }
+        },
+        "Veto1a_MatchedFLOP_ReLU": {
+          "params": 321936,
+          "train_wall_s": {
+            "mean": 8.409294145181775,
+            "std": 0.48049783892929554
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.4626002311706543,
+            "std": 0.0038011372089385986
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4423632323741913,
+            "std": 0.00983494520187378
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03335874527692795,
+            "std": 3.104656934738159e-05
+          },
+          "id_H5_state_mse": {
+            "mean": 0.056139176711440086,
+            "std": 0.002629408612847328
+          },
+          "id_H15_state_mse": {
+            "mean": 0.05917973630130291,
+            "std": 0.0012944992631673813
+          },
+          "ood_contact_vel_l2": {
+            "mean": 1.0068559348583221,
+            "std": 0.012980371713638306
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.13242210447788239,
+            "std": 0.0073476433753967285
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5261540899697501,
+            "std": 0.006139326496399089
+          }
+        },
+        "Veto1a_MatchedFLOP_SwiGLU": {
+          "params": 346512,
+          "train_wall_s": {
+            "mean": 8.926498679444194,
+            "std": 0.34314888529479504
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.45053930580616,
+            "std": 0.003151342272758484
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4372355490922928,
+            "std": 0.0005754083395004272
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03311766963452101,
+            "std": 0.004187637008726597
+          },
+          "id_H5_state_mse": {
+            "mean": 0.05241762660443783,
+            "std": 0.0001483466476202011
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06379442289471626,
+            "std": 0.0021162889897823334
+          },
+          "ood_contact_vel_l2": {
+            "mean": 1.005359262228012,
+            "std": 0.006931692361831665
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.14417316764593124,
+            "std": 0.0015679821372032166
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5323180082426591,
+            "std": 0.0020697027631908504
+          }
+        },
+        "Veto1b_UncoupledCone_G_Eye": {
+          "params": 240576,
+          "train_wall_s": {
+            "mean": 15.802460262551904,
+            "std": 0.4662858825176954
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.4634622633457184,
+            "std": 0.013453841209411621
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.45322802662849426,
+            "std": 0.008687406778335571
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03581848181784153,
+            "std": 0.0022563617676496506
+          },
+          "id_H5_state_mse": {
+            "mean": 0.047461193054914474,
+            "std": 0.003228571265935898
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06337329931557178,
+            "std": 0.0011747758835554123
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.994218498468399,
+            "std": 0.0034485161304473877
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.13366664946079254,
+            "std": 0.0022056996822357178
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": 0.04607515037059784,
+            "std": 0.01095610111951828
+          },
+          "cone_active_in_ff": {
+            "mean": 0.02921597633136095,
+            "std": 0.0038214990138067065
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5892162327584323,
+            "std": 0.05928698981522118
+          }
+        },
+        "Veto1c_OrthantLCP_NoFriction": {
+          "params": 285808,
+          "train_wall_s": {
+            "mean": 17.75796004384756,
+            "std": 0.4546408876776695
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.4743507355451584,
+            "std": 0.005951181054115295
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.44972971081733704,
+            "std": 0.005046218633651733
+          },
+          "id_H1_state_mse": {
+            "mean": 0.0354806799441576,
+            "std": 0.0015557501465082169
+          },
+          "id_H5_state_mse": {
+            "mean": 0.05286476947367191,
+            "std": 0.005303541198372841
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06253472156822681,
+            "std": 0.004410160705447197
+          },
+          "ood_contact_vel_l2": {
+            "mean": 1.0063328742980957,
+            "std": 0.0014374256134033203
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.12820328772068024,
+            "std": 0.0033558011054992676
+          },
+          "fp_res_mean": {
+            "mean": 5.213491704125772e-06,
+            "std": 9.904867965815356e-07
+          },
+          "fp_res_p95": {
+            "mean": 1.1937813354734317e-05,
+            "std": 1.1795836513783797e-05
+          },
+          "cone_active_rate": {
+            "mean": 0.01848958432674408,
+            "std": 0.01484375074505806
+          },
+          "cone_active_in_ff": {
+            "mean": 0.012327416173570018,
+            "std": 0.01195759368836292
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.67517310929174,
+            "std": 0.04071998836409618
+          }
+        },
+        "Veto1d_UnconstrainedQP_DEQ": {
+          "params": 285808,
+          "train_wall_s": {
+            "mean": 16.39991505816579,
+            "std": 0.1741437055170536
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.4532751888036728,
+            "std": 0.005443349480628967
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4385925978422165,
+            "std": 0.005961820483207703
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03649173304438591,
+            "std": 0.001573607325553894
+          },
+          "id_H5_state_mse": {
+            "mean": 0.04851427674293518,
+            "std": 0.0021977312862873077
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06769967079162598,
+            "std": 0.00048026442527770996
+          },
+          "ood_contact_vel_l2": {
+            "mean": 1.0012849867343903,
+            "std": 0.004630059003829956
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.1391632929444313,
+            "std": 0.002918042242527008
+          },
+          "fp_res_mean": {
+            "mean": 0.00032381438359152526,
+            "std": 6.424511957447976e-05
+          },
+          "fp_res_p95": {
+            "mean": 0.0010504376259632409,
+            "std": 0.00022390909725800157
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5425759318391622,
+            "std": 0.009022659745657968
+          }
+        },
+        "Veto1e_SpecNormFree_ReLU": {
+          "params": 321939,
+          "train_wall_s": {
+            "mean": 10.021871969103813,
+            "std": 0.3272244967520237
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.44949889183044434,
+            "std": 0.0018858909606933594
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4350125789642334,
+            "std": 0.005217790603637695
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03408808819949627,
+            "std": 0.0008833091706037521
+          },
+          "id_H5_state_mse": {
+            "mean": 0.04761582985520363,
+            "std": 0.002288922667503357
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06273270584642887,
+            "std": 0.0027337726205587387
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.9841517210006714,
+            "std": 0.005151987075805664
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.137660913169384,
+            "std": 0.006836064159870148
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5614922626284027,
+            "std": 0.01069700240957372
+          }
+        },
+        "Veto1f_PRISM_WM_MoE": {
+          "params": 324376,
+          "train_wall_s": {
+            "mean": 15.56343492679298,
+            "std": 0.06008223257958889
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.44426383078098297,
+            "std": 0.00758032500743866
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4360315799713135,
+            "std": 0.011647015810012817
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03549018315970898,
+            "std": 0.00032061897218227386
+          },
+          "id_H5_state_mse": {
+            "mean": 0.049092041328549385,
+            "std": 0.0021377969533205032
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06267013400793076,
+            "std": 0.0017732679843902588
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.9675022661685944,
+            "std": 0.001510530710220337
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.1352243423461914,
+            "std": 0.005396544933319092
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5802742844843967,
+            "std": 0.02451106503831274
+          }
+        },
+        "Abl_AnitescuSOCP": {
+          "params": 285808,
+          "train_wall_s": {
+            "mean": 78.10267219133675,
+            "std": 0.12202957458794117
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.46690355241298676,
+            "std": 0.0034770816564559937
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.45081958174705505,
+            "std": 0.001730203628540039
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03784860856831074,
+            "std": 0.0059148091822862625
+          },
+          "id_H5_state_mse": {
+            "mean": 0.048439161852002144,
+            "std": 0.0026361923664808273
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06959215179085732,
+            "std": 0.0021022893488407135
+          },
+          "ood_contact_vel_l2": {
+            "mean": 1.005578190088272,
+            "std": 0.008043378591537476
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.1409432664513588,
+            "std": 0.008185289800167084
+          },
+          "fp_res_mean": {
+            "mean": 0.005143497139215469,
+            "std": 0.0001057465560734272
+          },
+          "fp_res_p95": {
+            "mean": 0.020205732434988022,
+            "std": 0.0004945825785398483
+          },
+          "cone_active_rate": {
+            "mean": 0.0784040205180645,
+            "std": 0.0006138421595096588
+          },
+          "cone_active_in_ff": {
+            "mean": 0.037352071005917156,
+            "std": 0.001109467455621304
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.6971974622968131,
+            "std": 0.0016062423597343889
+          }
+        },
+        "Abl_Phantom1": {
+          "params": 285808,
+          "train_wall_s": {
+            "mean": 21.431648790836334,
+            "std": 0.14199160411953926
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.4759300798177719,
+            "std": 0.005100622773170471
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4542619585990906,
+            "std": 0.003637552261352539
+          },
+          "id_H1_state_mse": {
+            "mean": 0.035150328651070595,
+            "std": 0.0015051867812871933
+          },
+          "id_H5_state_mse": {
+            "mean": 0.05733753740787506,
+            "std": 0.0033642128109931946
+          },
+          "id_H15_state_mse": {
+            "mean": 0.0671512819826603,
+            "std": 0.0021484680473804474
+          },
+          "ood_contact_vel_l2": {
+            "mean": 1.0026246309280396,
+            "std": 0.0058602094650268555
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.13329409807920456,
+            "std": 0.008826009929180145
+          },
+          "fp_res_mean": {
+            "mean": 1.5966683548640503e-06,
+            "std": 1.205675360438363e-06
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": 0.011681548319756985,
+            "std": 0.00152529776096344
+          },
+          "cone_active_in_ff": {
+            "mean": 0.00641025641025641,
+            "std": 0.0012327416173570018
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.527132191097861,
+            "std": 0.012850674529309158
+          }
+        },
+        "Abl_NoNarrowBand": {
+          "params": 285808,
+          "train_wall_s": {
+            "mean": 18.07187818735838,
+            "std": 0.046059750020504
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.4749956727027893,
+            "std": 0.006509572267532349
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4530300199985504,
+            "std": 0.005249351263046265
+          },
+          "id_H1_state_mse": {
+            "mean": 0.035940300673246384,
+            "std": 0.0009132325649261475
+          },
+          "id_H5_state_mse": {
+            "mean": 0.0564703494310379,
+            "std": 0.006194852292537689
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06881608814001083,
+            "std": 0.0033597350120544434
+          },
+          "ood_contact_vel_l2": {
+            "mean": 1.0024046897888184,
+            "std": 0.0023572444915771484
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.1296999268233776,
+            "std": 0.009617689996957779
+          },
+          "fp_res_mean": {
+            "mean": 6.15469809872593e-06,
+            "std": 3.1092394010556745e-06
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": 0.011532738571986556,
+            "std": 0.005989583441987634
+          },
+          "cone_active_in_ff": {
+            "mean": 0.01164940828402367,
+            "std": 0.008197731755424063
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.4984508231729361,
+            "std": 0.013286390364395495
+          }
+        },
+        "MoreauWM": {
+          "params": 285808,
+          "train_wall_s": {
+            "mean": 17.832178566604853,
+            "std": 0.22682254016399384
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.4737534075975418,
+            "std": 0.00685526430606842
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.4532623440027237,
+            "std": 0.005600139498710632
+          },
+          "id_H1_state_mse": {
+            "mean": 0.03618047945201397,
+            "std": 0.0014495458453893661
+          },
+          "id_H5_state_mse": {
+            "mean": 0.05376957356929779,
+            "std": 0.0024621859192848206
+          },
+          "id_H15_state_mse": {
+            "mean": 0.06773148477077484,
+            "std": 0.001991644501686096
+          },
+          "ood_contact_vel_l2": {
+            "mean": 1.0081895589828491,
+            "std": 0.0023508071899414062
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.12983576953411102,
+            "std": 0.002531975507736206
+          },
+          "fp_res_mean": {
+            "mean": 1.2271896991933318e-06,
+            "std": 5.401942928529024e-07
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": 0.009858631412498653,
+            "std": 0.006808036123402417
+          },
+          "cone_active_in_ff": {
+            "mean": 0.008259368836291914,
+            "std": 0.007396449704142012
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5086202584112283,
+            "std": 0.003967998742246237
+          }
+        }
+      },
+      "moreau_vs_baselines": {
+        "B0_SmoothBackbone": {
+          "contact_vel_l2_cut_pct": -0.25420625181829287,
+          "multicontact_vel_l2_cut_pct": 0.20699769325274459,
+          "H15_state_mse_cut_pct": 0.28718490622163767,
+          "ood_H15_state_mse_cut_pct": 8.658255762683186
+        },
+        "Veto1a_MatchedFLOP_ReLU": {
+          "contact_vel_l2_cut_pct": -2.410975108824163,
+          "multicontact_vel_l2_cut_pct": -2.463837595641978,
+          "H15_state_mse_cut_pct": -14.450467345667532,
+          "ood_H15_state_mse_cut_pct": 1.9530991098267445
+        },
+        "Veto1a_MatchedFLOP_SwiGLU": {
+          "contact_vel_l2_cut_pct": -5.152514218453,
+          "multicontact_vel_l2_cut_pct": -3.6654830431109184,
+          "H15_state_mse_cut_pct": -6.171482862312504,
+          "ood_H15_state_mse_cut_pct": 9.944567595983482
+        },
+        "Veto1b_UncoupledCone_G_Eye": {
+          "contact_vel_l2_cut_pct": -2.2204923821698026,
+          "multicontact_vel_l2_cut_pct": -0.007571767898978741,
+          "H15_state_mse_cut_pct": -6.877005777308779,
+          "ood_H15_state_mse_cut_pct": 2.865995326534464
+        },
+        "Veto1c_OrthantLCP_NoFriction": {
+          "contact_vel_l2_cut_pct": 0.12592537606800258,
+          "multicontact_vel_l2_cut_pct": -0.7855014023793233,
+          "H15_state_mse_cut_pct": -8.310204430794881,
+          "ood_H15_state_mse_cut_pct": -1.2733540944655926
+        },
+        "Veto1d_UnconstrainedQP_DEQ": {
+          "contact_vel_l2_cut_pct": -4.517833603007721,
+          "multicontact_vel_l2_cut_pct": -3.3447318155115418,
+          "H15_state_mse_cut_pct": -0.046992812190749876,
+          "ood_H15_state_mse_cut_pct": 6.702574517293734
+        },
+        "Veto1e_SpecNormFree_ReLU": {
+          "contact_vel_l2_cut_pct": -5.39590112632503,
+          "multicontact_vel_l2_cut_pct": -4.195226970664401,
+          "H15_state_mse_cut_pct": -7.968377669828395,
+          "ood_H15_state_mse_cut_pct": 5.684361272284008
+        },
+        "Veto1f_PRISM_WM_MoE": {
+          "contact_vel_l2_cut_pct": -6.637852279065425,
+          "multicontact_vel_l2_cut_pct": -3.951723871134249,
+          "H15_state_mse_cut_pct": -8.076176703569173,
+          "ood_H15_state_mse_cut_pct": 3.9849133067217704
+        },
+        "Abl_AnitescuSOCP": {
+          "contact_vel_l2_cut_pct": -1.467081402391259,
+          "multicontact_vel_l2_cut_pct": -0.541849190800949,
+          "H15_state_mse_cut_pct": 2.6736736430772634,
+          "ood_H15_state_mse_cut_pct": 7.880828362297891
+        },
+        "Abl_Phantom1": {
+          "contact_vel_l2_cut_pct": 0.45735126072794663,
+          "multicontact_vel_l2_cut_pct": 0.22005245595506565,
+          "H15_state_mse_cut_pct": -0.8640233975940577,
+          "ood_H15_state_mse_cut_pct": 2.5945098807289773
+        },
+        "Abl_NoNarrowBand": {
+          "contact_vel_l2_cut_pct": 0.26153187842298475,
+          "multicontact_vel_l2_cut_pct": -0.05128225369568714,
+          "H15_state_mse_cut_pct": 1.5760898338616631,
+          "ood_H15_state_mse_cut_pct": -0.10473615063669325
+        }
+      }
+    },
+    "stick_slip_3d": {
+      "arms": {
+        "B0_SmoothBackbone": {
+          "params": 210950,
+          "train_wall_s": {
+            "mean": 6.31846284493804,
+            "std": 0.04160139337182045
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.2531370669603348,
+            "std": 0.0052105337381362915
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.36521361768245697,
+            "std": 0.014943525195121765
+          },
+          "id_H1_state_mse": {
+            "mean": 0.05349709838628769,
+            "std": 0.00014302507042884827
+          },
+          "id_H5_state_mse": {
+            "mean": 0.07031886652112007,
+            "std": 0.0008976347744464874
+          },
+          "id_H15_state_mse": {
+            "mean": 0.15644075348973274,
+            "std": 0.035956840962171555
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.48121918737888336,
+            "std": 0.0038488954305648804
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.0887598991394043,
+            "std": 0.01591789722442627
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5,
+            "std": 0.0
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.09100135788321495,
+            "std": 0.01044565811753273
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.04772921837866306,
+            "std": 0.004850199446082115
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.9103206992149353,
+            "std": 0.24394136667251587
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.8780837059020996,
+            "std": 0.01791912317276001
+          }
+        },
+        "Veto1a_MatchedFLOP_ReLU": {
+          "params": 310150,
+          "train_wall_s": {
+            "mean": 8.492601910606027,
+            "std": 0.18468941561877728
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.24402572214603424,
+            "std": 0.0035066604614257812
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.3477659523487091,
+            "std": 0.005366861820220947
+          },
+          "id_H1_state_mse": {
+            "mean": 0.0503130741417408,
+            "std": 0.0006267465651035309
+          },
+          "id_H5_state_mse": {
+            "mean": 0.07082200050354004,
+            "std": 0.0035197213292121887
+          },
+          "id_H15_state_mse": {
+            "mean": 0.18911916762590408,
+            "std": 0.021204017102718353
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.47164565324783325,
+            "std": 0.003680109977722168
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.0434184670448303,
+            "std": 0.00825589895248413
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.702172844870549,
+            "std": 0.04028934146918839
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.08088930696249008,
+            "std": 0.00018896162509918213
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.046492697671055794,
+            "std": 0.001117786392569542
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.9098776578903198,
+            "std": 0.34005820751190186
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.9128361344337463,
+            "std": 0.0019631385803222656
+          }
+        },
+        "Veto1a_MatchedFLOP_SwiGLU": {
+          "params": 334726,
+          "train_wall_s": {
+            "mean": 9.066049652174115,
+            "std": 0.0687092449516058
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.24750713258981705,
+            "std": 0.0022456273436546326
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.35679323971271515,
+            "std": 0.0009405165910720825
+          },
+          "id_H1_state_mse": {
+            "mean": 0.044941699132323265,
+            "std": 0.0015096310526132584
+          },
+          "id_H5_state_mse": {
+            "mean": 0.0617490578442812,
+            "std": 0.003955652937293053
+          },
+          "id_H15_state_mse": {
+            "mean": 0.1729370653629303,
+            "std": 0.031044676899909973
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.48222634196281433,
+            "std": 0.009549200534820557
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.087600290775299,
+            "std": 0.03640550374984741
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.5404777868106949,
+            "std": 0.0007154304029303726
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.08444482460618019,
+            "std": 0.0001834668219089508
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.05357942543923855,
+            "std": 0.0023052413016557693
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 2.11550372838974,
+            "std": 0.6038947701454163
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.9359415769577026,
+            "std": 0.026691794395446777
+          }
+        },
+        "Veto1b_UncoupledCone_G_Eye": {
+          "params": 228790,
+          "train_wall_s": {
+            "mean": 16.18685888685286,
+            "std": 0.0449781809002161
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.24691671878099442,
+            "std": 0.0008101686835289001
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.36220578849315643,
+            "std": 0.005492851138114929
+          },
+          "id_H1_state_mse": {
+            "mean": 0.04861101694405079,
+            "std": 0.0016299467533826828
+          },
+          "id_H5_state_mse": {
+            "mean": 0.06610400229692459,
+            "std": 0.001565396785736084
+          },
+          "id_H15_state_mse": {
+            "mean": 0.15160402655601501,
+            "std": 0.01263168454170227
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.47471098601818085,
+            "std": 0.0007630735635757446
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.090428650379181,
+            "std": 0.03851824998855591
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": 0.05053943861275911,
+            "std": 0.028962056152522564
+          },
+          "cone_active_in_ff": {
+            "mean": 0.013499149659863945,
+            "std": 0.009991496598639455
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.7475187705576736,
+            "std": 0.13640512867234805
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.09086105972528458,
+            "std": 0.004489518702030182
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.05030820146203041,
+            "std": 0.0012203380465507507
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 2.219813108444214,
+            "std": 0.3033630847930908
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.9105959236621857,
+            "std": 0.00029978156089782715
+          }
+        },
+        "Veto1c_OrthantLCP_NoFriction": {
+          "params": 274022,
+          "train_wall_s": {
+            "mean": 18.133243015035987,
+            "std": 0.04973188228905201
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.24226725101470947,
+            "std": 0.011870354413986206
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.33249902725219727,
+            "std": 0.005907297134399414
+          },
+          "id_H1_state_mse": {
+            "mean": 0.04642631113529205,
+            "std": 0.0006053782999515533
+          },
+          "id_H5_state_mse": {
+            "mean": 0.06151680834591389,
+            "std": 0.002182571217417717
+          },
+          "id_H15_state_mse": {
+            "mean": 0.1453460231423378,
+            "std": 0.0027397051453590393
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.4852748364210129,
+            "std": 0.005060657858848572
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.011974960565567,
+            "std": 0.03742131590843201
+          },
+          "fp_res_mean": {
+            "mean": 4.063455975256147e-06,
+            "std": 3.127771293520709e-06
+          },
+          "fp_res_p95": {
+            "mean": 6.5861975144798635e-06,
+            "std": 6.230194458112237e-06
+          },
+          "cone_active_rate": {
+            "mean": 0.04495907947421074,
+            "std": 0.0012462809681892395
+          },
+          "cone_active_in_ff": {
+            "mean": 0.00977891156462585,
+            "std": 0.00510204081632653
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.8454862084485809,
+            "std": 0.10140627336099273
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.08303222805261612,
+            "std": 0.006879702210426331
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.03461045492440462,
+            "std": 0.009733016602694988
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.4286813139915466,
+            "std": 0.18228000402450562
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.8732485175132751,
+            "std": 0.02681940793991089
+          }
+        },
+        "Veto1d_UnconstrainedQP_DEQ": {
+          "params": 274022,
+          "train_wall_s": {
+            "mean": 16.420647233724594,
+            "std": 0.47247132286429405
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.23810920119285583,
+            "std": 0.00030203163623809814
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.3333481699228287,
+            "std": 0.0036474019289016724
+          },
+          "id_H1_state_mse": {
+            "mean": 0.04837239906191826,
+            "std": 0.0038731545209884644
+          },
+          "id_H5_state_mse": {
+            "mean": 0.06721333041787148,
+            "std": 0.0035084448754787445
+          },
+          "id_H15_state_mse": {
+            "mean": 0.14438743889331818,
+            "std": 0.006981059908866882
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.46719567477703094,
+            "std": 0.004293903708457947
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.0241202116012573,
+            "std": 0.01775515079498291
+          },
+          "fp_res_mean": {
+            "mean": 0.0003328769016661681,
+            "std": 9.360821422887966e-05
+          },
+          "fp_res_p95": {
+            "mean": 0.0009977362351492047,
+            "std": 0.00011492776684463024
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.567209381463208,
+            "std": 0.0006215970820562244
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.08342644944787025,
+            "std": 0.0018006600439548492
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.04691317677497864,
+            "std": 0.0008458942174911499
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.5301260352134705,
+            "std": 0.07552129030227661
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.8901243209838867,
+            "std": 0.029910266399383545
+          }
+        },
+        "Veto1e_SpecNormFree_ReLU": {
+          "params": 310153,
+          "train_wall_s": {
+            "mean": 10.202219285070896,
+            "std": 0.4310297966003418
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.2394145354628563,
+            "std": 0.00012067705392837524
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.34984003007411957,
+            "std": 0.008177950978279114
+          },
+          "id_H1_state_mse": {
+            "mean": 0.049517981708049774,
+            "std": 0.0030129216611385345
+          },
+          "id_H5_state_mse": {
+            "mean": 0.06828707084059715,
+            "std": 0.0053146518766880035
+          },
+          "id_H15_state_mse": {
+            "mean": 0.16882498562335968,
+            "std": 0.04288749396800995
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.4716080129146576,
+            "std": 0.007715344429016113
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.0154016315937042,
+            "std": 0.01766332983970642
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.593742213002417,
+            "std": 0.04919864007874214
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.08479276672005653,
+            "std": 0.00010729208588600159
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.0396900549530983,
+            "std": 0.0035915113985538483
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.4404103755950928,
+            "std": 0.0879511833190918
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.8972275853157043,
+            "std": 0.03280729055404663
+          }
+        },
+        "Veto1f_PRISM_WM_MoE": {
+          "params": 312590,
+          "train_wall_s": {
+            "mean": 15.297394275665283,
+            "std": 0.0384807363152504
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.24382951855659485,
+            "std": 0.0025212764739990234
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.3626386821269989,
+            "std": 0.0132465660572052
+          },
+          "id_H1_state_mse": {
+            "mean": 0.04855397716164589,
+            "std": 0.00018376857042312622
+          },
+          "id_H5_state_mse": {
+            "mean": 0.06707190349698067,
+            "std": 0.0021146945655345917
+          },
+          "id_H15_state_mse": {
+            "mean": 0.14296339452266693,
+            "std": 0.00897960364818573
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.4844244718551636,
+            "std": 0.0010039806365966797
+          },
+          "ood_H15_state_mse": {
+            "mean": 0.9986617863178253,
+            "std": 0.020234674215316772
+          },
+          "fp_res_mean": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "fp_res_p95": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "cone_active_rate": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "cone_active_in_ff": {
+            "mean": NaN,
+            "std": NaN
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.8131975203084898,
+            "std": 0.005148178777005297
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.08637779578566551,
+            "std": 0.003891509026288986
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.040679316967725754,
+            "std": 0.004759997129440308
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.8741378784179688,
+            "std": 0.46448397636413574
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.887111485004425,
+            "std": 0.0010240674018859863
+          }
+        },
+        "Abl_AnitescuSOCP": {
+          "params": 274022,
+          "train_wall_s": {
+            "mean": 78.68779596500099,
+            "std": 0.48709853552281857
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.24697111546993256,
+            "std": 0.0031356066465377808
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.3449311852455139,
+            "std": 0.006816178560256958
+          },
+          "id_H1_state_mse": {
+            "mean": 0.04607158340513706,
+            "std": 0.004192875698208809
+          },
+          "id_H5_state_mse": {
+            "mean": 0.06289428099989891,
+            "std": 0.0003102608025074005
+          },
+          "id_H15_state_mse": {
+            "mean": 0.13884054124355316,
+            "std": 0.0017595887184143066
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.4728603810071945,
+            "std": 0.004951253533363342
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.052432119846344,
+            "std": 0.028399765491485596
+          },
+          "fp_res_mean": {
+            "mean": 0.0037482510088011622,
+            "std": 0.0003093263367190957
+          },
+          "fp_res_p95": {
+            "mean": 0.013441692106425762,
+            "std": 0.0003832215443253517
+          },
+          "cone_active_rate": {
+            "mean": 0.11501116678118706,
+            "std": 0.01002604141831398
+          },
+          "cone_active_in_ff": {
+            "mean": 0.035501700680272114,
+            "std": 0.00425170068027211
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.8956686383344546,
+            "std": 0.005183804290947114
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.09021860361099243,
+            "std": 0.00871460884809494
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.05297255329787731,
+            "std": 0.004257088527083397
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.5949851870536804,
+            "std": 0.04288119077682495
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.89114910364151,
+            "std": 0.009478747844696045
+          }
+        },
+        "Abl_Phantom1": {
+          "params": 274022,
+          "train_wall_s": {
+            "mean": 21.761164516210556,
+            "std": 0.4671277068555355
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.2519589066505432,
+            "std": 0.0013622045516967773
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.3454944044351578,
+            "std": 0.0012580305337905884
+          },
+          "id_H1_state_mse": {
+            "mean": 0.05100909434258938,
+            "std": 0.0016183312982320786
+          },
+          "id_H5_state_mse": {
+            "mean": 0.06456470862030983,
+            "std": 0.0017607919871807098
+          },
+          "id_H15_state_mse": {
+            "mean": 0.14314471185207367,
+            "std": 0.0033280253410339355
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.4853237569332123,
+            "std": 0.01086646318435669
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.133512556552887,
+            "std": 0.013307392597198486
+          },
+          "fp_res_mean": {
+            "mean": 1.549530870725846e-06,
+            "std": 1.527084386943045e-06
+          },
+          "fp_res_p95": {
+            "mean": 1.0921272632913315e-06,
+            "std": 1.0921272632913315e-06
+          },
+          "cone_active_rate": {
+            "mean": 0.05716145969927311,
+            "std": 0.00976562313735485
+          },
+          "cone_active_in_ff": {
+            "mean": 0.010416666666666666,
+            "std": 0.0030824829931972784
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.7903297365191497,
+            "std": 0.03752408129002521
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.09209984168410301,
+            "std": 0.008252736181020737
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.04642893001437187,
+            "std": 0.0009351596236228943
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.7764697670936584,
+            "std": 0.004176676273345947
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.8819875419139862,
+            "std": 0.005810290575027466
+          }
+        },
+        "Abl_NoNarrowBand": {
+          "params": 274022,
+          "train_wall_s": {
+            "mean": 18.143077669665217,
+            "std": 0.2718919422477484
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.2547055631875992,
+            "std": 0.004305198788642883
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.3660590499639511,
+            "std": 0.01798941195011139
+          },
+          "id_H1_state_mse": {
+            "mean": 0.04943253472447395,
+            "std": 0.0015531033277511597
+          },
+          "id_H5_state_mse": {
+            "mean": 0.07173534110188484,
+            "std": 0.000983458012342453
+          },
+          "id_H15_state_mse": {
+            "mean": 0.14771676808595657,
+            "std": 0.0029600635170936584
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.48036476969718933,
+            "std": 0.0012752115726470947
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.1301191449165344,
+            "std": 0.023917973041534424
+          },
+          "fp_res_mean": {
+            "mean": 1.0866125847996955e-06,
+            "std": 7.780166271231792e-07
+          },
+          "fp_res_p95": {
+            "mean": 1.4668684045204827e-09,
+            "std": 1.4668684045204827e-09
+          },
+          "cone_active_rate": {
+            "mean": 0.0598028302192688,
+            "std": 0.01229538768529892
+          },
+          "cone_active_in_ff": {
+            "mean": 0.008290816326530613,
+            "std": 0.0012755102040816328
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.7526966372629638,
+            "std": 0.010883497171762457
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.09164192527532578,
+            "std": 0.006303891539573669
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.04829844832420349,
+            "std": 0.0016281604766845703
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.772864818572998,
+            "std": 0.08877968788146973
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.8773020505905151,
+            "std": 0.0016589164733886719
+          }
+        },
+        "MoreauWM": {
+          "params": 274022,
+          "train_wall_s": {
+            "mean": 17.92730232514441,
+            "std": 0.010220823809504509
+          },
+          "id_contact_vel_l2": {
+            "mean": 0.25148068368434906,
+            "std": 4.155933856964111e-05
+          },
+          "id_multicontact_vel_l2": {
+            "mean": 0.3441612124443054,
+            "std": 0.001964658498764038
+          },
+          "id_H1_state_mse": {
+            "mean": 0.0486151073127985,
+            "std": 0.004069825634360313
+          },
+          "id_H5_state_mse": {
+            "mean": 0.06796150282025337,
+            "std": 0.00061001256108284
+          },
+          "id_H15_state_mse": {
+            "mean": 0.14270686358213425,
+            "std": 0.009538374841213226
+          },
+          "ood_contact_vel_l2": {
+            "mean": 0.4903022050857544,
+            "std": 0.005745559930801392
+          },
+          "ood_H15_state_mse": {
+            "mean": 1.110867202281952,
+            "std": 0.013224422931671143
+          },
+          "fp_res_mean": {
+            "mean": 1.3883986810014903e-05,
+            "std": 1.3640175041018665e-05
+          },
+          "fp_res_p95": {
+            "mean": 4.706396066467278e-05,
+            "std": 4.706396066467278e-05
+          },
+          "cone_active_rate": {
+            "mean": 0.06573660857975483,
+            "std": 0.02083333395421505
+          },
+          "cone_active_in_ff": {
+            "mean": 0.010310374149659865,
+            "std": 0.0040391156462585035
+          },
+          "unsupervised_contact_auroc": {
+            "mean": 0.7942580821247913,
+            "std": 0.05141452757843068
+          },
+          "sliding_dilatancy_abs_vz": {
+            "mean": 0.08959151431918144,
+            "std": 0.005562786012887955
+          },
+          "sliding_dilatancy_signed_vz": {
+            "mean": -0.041621170938014984,
+            "std": 0.00701388344168663
+          },
+          "free_flight_H15_state_mse": {
+            "mean": 1.8586976528167725,
+            "std": 0.13453972339630127
+          },
+          "free_flight_step1_mse": {
+            "mean": 0.8838062584400177,
+            "std": 0.0014049112796783447
+          }
+        }
+      },
+      "moreau_vs_baselines": {
+        "B0_SmoothBackbone": {
+          "contact_vel_l2_cut_pct": 0.6543424461204111,
+          "multicontact_vel_l2_cut_pct": 5.764408614263674,
+          "H15_state_mse_cut_pct": 8.778971975802875,
+          "ood_H15_state_mse_cut_pct": -2.0305030668398083
+        },
+        "Veto1a_MatchedFLOP_ReLU": {
+          "contact_vel_l2_cut_pct": -3.0549900529967444,
+          "multicontact_vel_l2_cut_pct": 1.0365419271375855,
+          "H15_state_mse_cut_pct": 24.54130093020388,
+          "ood_H15_state_mse_cut_pct": -6.46420754159641
+        },
+        "Veto1a_MatchedFLOP_SwiGLU": {
+          "contact_vel_l2_cut_pct": -1.6054289235846826,
+          "multicontact_vel_l2_cut_pct": 3.54043346745607,
+          "H15_state_mse_cut_pct": 17.480464189301554,
+          "ood_H15_state_mse_cut_pct": -2.139288827338116
+        },
+        "Veto1b_UncoupledCone_G_Eye": {
+          "contact_vel_l2_cut_pct": -1.8483822909548322,
+          "multicontact_vel_l2_cut_pct": 4.981857447369854,
+          "H15_state_mse_cut_pct": 5.868685137194178,
+          "ood_H15_state_mse_cut_pct": -1.8743593994585326
+        },
+        "Veto1c_OrthantLCP_NoFriction": {
+          "contact_vel_l2_cut_pct": -3.8030037617755386,
+          "multicontact_vel_l2_cut_pct": -3.5074343791275218,
+          "H15_state_mse_cut_pct": 1.815776932279059,
+          "ood_H15_state_mse_cut_pct": -9.772202432866179
+        },
+        "Veto1d_UnconstrainedQP_DEQ": {
+          "contact_vel_l2_cut_pct": -5.615693314036627,
+          "multicontact_vel_l2_cut_pct": -3.2437683770635384,
+          "H15_state_mse_cut_pct": 1.1639345666527376,
+          "ood_H15_state_mse_cut_pct": -8.47039143432799
+        },
+        "Veto1e_SpecNormFree_ReLU": {
+          "contact_vel_l2_cut_pct": -5.039856163355109,
+          "multicontact_vel_l2_cut_pct": 1.6232612456073119,
+          "H15_state_mse_cut_pct": 15.470531180434211,
+          "ood_H15_state_mse_cut_pct": -9.401754706500867
+        },
+        "Veto1f_PRISM_WM_MoE": {
+          "contact_vel_l2_cut_pct": -3.137915857377339,
+          "multicontact_vel_l2_cut_pct": 5.095283706171899,
+          "H15_state_mse_cut_pct": 0.17943819912027284,
+          "ood_H15_state_mse_cut_pct": -11.235577199548224
+        },
+        "Abl_AnitescuSOCP": {
+          "contact_vel_l2_cut_pct": -1.8259496483367184,
+          "multicontact_vel_l2_cut_pct": 0.22322504723962477,
+          "H15_state_mse_cut_pct": -2.7847214537998726,
+          "ood_H15_state_mse_cut_pct": -5.552384931404363
+        },
+        "Abl_Phantom1": {
+          "contact_vel_l2_cut_pct": 0.18980196911928526,
+          "multicontact_vel_l2_cut_pct": 0.3858794740921973,
+          "H15_state_mse_cut_pct": 0.30587806163031495,
+          "ood_H15_state_mse_cut_pct": 1.9978035655645143
+        },
+        "Abl_NoNarrowBand": {
+          "contact_vel_l2_cut_pct": 1.2661205601052734,
+          "multicontact_vel_l2_cut_pct": 5.982050579490427,
+          "H15_state_mse_cut_pct": 3.3915611401049994,
+          "ood_H15_state_mse_cut_pct": 1.7035321205893192
+        }
+      }
+    }
+  },
+  "raw_runs": [
+    {
+      "arm": "B0_SmoothBackbone",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 222736,
+      "train_wall_s": 6.688602712005377,
+      "id_test": {
+        "step1_state_mse": 0.026641255244612694,
+        "step1_vel_rmse_all": 0.22941356897354126,
+        "contact_impulse_vel_l2": 0.4718283414840698,
+        "contact_impulse_vel_mse": 0.05671604722738266,
+        "multicontact_impulse_vel_l2": 0.4549136757850647,
+        "free_flight_vel_mse": 0.04317844659090042,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.036861468106508255,
+          "H5": 0.046101853251457214,
+          "H15": 0.06883049011230469
+        },
+        "rollout_vel_mse": {
+          "H1": 0.07320703566074371,
+          "H5": 0.09010917693376541,
+          "H15": 0.12828496098518372
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09311767667531967,
+        "step1_vel_rmse_all": 0.42523089051246643,
+        "contact_impulse_vel_l2": 0.9918163418769836,
+        "contact_impulse_vel_mse": 0.19638167321681976,
+        "multicontact_impulse_vel_l2": 1.0062508583068848,
+        "free_flight_vel_mse": 0.1318349838256836,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.0796176865696907,
+          "H5": 0.36361828446388245,
+          "H15": 0.135475292801857
+        },
+        "rollout_vel_mse": {
+          "H1": 0.15817782282829285,
+          "H5": 0.7162529230117798,
+          "H15": 0.21793662011623383
+        }
+      }
+    },
+    {
+      "arm": "Veto1a_MatchedFLOP_ReLU",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 321936,
+      "train_wall_s": 8.88979198411107,
+      "id_test": {
+        "step1_state_mse": 0.02459832653403282,
+        "step1_vel_rmse_all": 0.22055628895759583,
+        "contact_impulse_vel_l2": 0.4664013683795929,
+        "contact_impulse_vel_mse": 0.05549343302845955,
+        "multicontact_impulse_vel_l2": 0.45219817757606506,
+        "free_flight_vel_mse": 0.032800644636154175,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.520014763473351,
+        "rollout_state_mse": {
+          "H1": 0.033327698707580566,
+          "H5": 0.058768585324287415,
+          "H15": 0.06047423556447029
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06626725196838379,
+          "H5": 0.11528347432613373,
+          "H15": 0.10997127741575241
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09190156310796738,
+        "step1_vel_rmse_all": 0.4229716658592224,
+        "contact_impulse_vel_l2": 0.9938755631446838,
+        "contact_impulse_vel_mse": 0.19903363287448883,
+        "multicontact_impulse_vel_l2": 1.007914423942566,
+        "free_flight_vel_mse": 0.11553723365068436,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6176677559912854,
+        "rollout_state_mse": {
+          "H1": 0.07024214416742325,
+          "H5": 0.38133272528648376,
+          "H15": 0.1397697478532791
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1394580900669098,
+          "H5": 0.7504536509513855,
+          "H15": 0.22596095502376556
+        }
+      }
+    },
+    {
+      "arm": "Veto1a_MatchedFLOP_SwiGLU",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 346512,
+      "train_wall_s": 9.269647564738989,
+      "id_test": {
+        "step1_state_mse": 0.023493466898798943,
+        "step1_vel_rmse_all": 0.21567709743976593,
+        "contact_impulse_vel_l2": 0.4473879635334015,
+        "contact_impulse_vel_mse": 0.05204170197248459,
+        "multicontact_impulse_vel_l2": 0.43666014075279236,
+        "free_flight_vel_mse": 0.03373369947075844,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5343877110058499,
+        "rollout_state_mse": {
+          "H1": 0.02893003262579441,
+          "H5": 0.05226927995681763,
+          "H15": 0.06167813390493393
+        },
+        "rollout_vel_mse": {
+          "H1": 0.057457830756902695,
+          "H5": 0.10271511971950531,
+          "H15": 0.11374092847108841
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09644512832164764,
+        "step1_vel_rmse_all": 0.4340001940727234,
+        "contact_impulse_vel_l2": 0.9984275698661804,
+        "contact_impulse_vel_mse": 0.20867255330085754,
+        "multicontact_impulse_vel_l2": 1.0051664113998413,
+        "free_flight_vel_mse": 0.12439718097448349,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6151078431372549,
+        "rollout_state_mse": {
+          "H1": 0.0791303738951683,
+          "H5": 0.3372054398059845,
+          "H15": 0.14260518550872803
+        },
+        "rollout_vel_mse": {
+          "H1": 0.15730036795139313,
+          "H5": 0.6626943945884705,
+          "H15": 0.23479299247264862
+        }
+      }
+    },
+    {
+      "arm": "Veto1b_UncoupledCone_G_Eye",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 240576,
+      "train_wall_s": 16.2687461450696,
+      "id_test": {
+        "step1_state_mse": 0.027220934629440308,
+        "step1_vel_rmse_all": 0.2319219559431076,
+        "contact_impulse_vel_l2": 0.47691610455513,
+        "contact_impulse_vel_mse": 0.05817408859729767,
+        "multicontact_impulse_vel_l2": 0.46191543340682983,
+        "free_flight_vel_mse": 0.04363963380455971,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.03511904925107956,
+        "cone_active_in_ff": 0.025394477317554242,
+        "unsupervised_contact_auroc": 0.5299292429432111,
+        "rollout_state_mse": {
+          "H1": 0.03807484358549118,
+          "H5": 0.04423262178897858,
+          "H15": 0.06219852343201637
+        },
+        "rollout_vel_mse": {
+          "H1": 0.07569149881601334,
+          "H5": 0.08661168068647385,
+          "H15": 0.1141100525856018
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09536360204219818,
+        "step1_vel_rmse_all": 0.4305028021335602,
+        "contact_impulse_vel_l2": 0.9976670145988464,
+        "contact_impulse_vel_mse": 0.20175690948963165,
+        "multicontact_impulse_vel_l2": 1.0137089490890503,
+        "free_flight_vel_mse": 0.13362661004066467,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0538504458963871,
+        "cone_active_in_ff": 0.032407407407407406,
+        "unsupervised_contact_auroc": 0.5772581699346405,
+        "rollout_state_mse": {
+          "H1": 0.07869457453489304,
+          "H5": 0.37380626797676086,
+          "H15": 0.13146094977855682
+        },
+        "rollout_vel_mse": {
+          "H1": 0.15627038478851318,
+          "H5": 0.7365970015525818,
+          "H15": 0.21051745116710663
+        }
+      }
+    },
+    {
+      "arm": "Veto1c_OrthantLCP_NoFriction",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 285808,
+      "train_wall_s": 18.21260093152523,
+      "id_test": {
+        "step1_state_mse": 0.02571122720837593,
+        "step1_vel_rmse_all": 0.22543425858020782,
+        "contact_impulse_vel_l2": 0.4683995544910431,
+        "contact_impulse_vel_mse": 0.05777367949485779,
+        "multicontact_impulse_vel_l2": 0.4446834921836853,
+        "free_flight_vel_mse": 0.03473392874002457,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 6.203978500707308e-06,
+        "fp_res_p95": 2.3733649868518114e-05,
+        "cone_active_rate": 0.00364583358168602,
+        "cone_active_in_ff": 0.0003698224852071006,
+        "unsupervised_contact_auroc": 0.6344531209276438,
+        "rollout_state_mse": {
+          "H1": 0.03703643009066582,
+          "H5": 0.058168310672044754,
+          "H15": 0.05812456086277962
+        },
+        "rollout_vel_mse": {
+          "H1": 0.07357805967330933,
+          "H5": 0.11397276073694229,
+          "H15": 0.10563235729932785
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09587079286575317,
+        "step1_vel_rmse_all": 0.4320768415927887,
+        "contact_impulse_vel_l2": 1.0048954486846924,
+        "contact_impulse_vel_mse": 0.2084673047065735,
+        "multicontact_impulse_vel_l2": 1.018376350402832,
+        "free_flight_vel_mse": 0.11813352257013321,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 8.382528903894126e-06,
+        "fp_res_p95": 1.844228791014757e-05,
+        "cone_active_rate": 0.007868303917348385,
+        "cone_active_in_ff": 0.003472222222222222,
+        "unsupervised_contact_auroc": 0.6110337690631809,
+        "rollout_state_mse": {
+          "H1": 0.08223486691713333,
+          "H5": 0.4079391658306122,
+          "H15": 0.12484748661518097
+        },
+        "rollout_vel_mse": {
+          "H1": 0.16327548027038574,
+          "H5": 0.8045598864555359,
+          "H15": 0.20252875983715057
+        }
+      }
+    },
+    {
+      "arm": "Veto1d_UnconstrainedQP_DEQ",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 285808,
+      "train_wall_s": 16.574058763682842,
+      "id_test": {
+        "step1_state_mse": 0.025079699233174324,
+        "step1_vel_rmse_all": 0.22275759279727936,
+        "contact_impulse_vel_l2": 0.45871853828430176,
+        "contact_impulse_vel_mse": 0.054264768958091736,
+        "multicontact_impulse_vel_l2": 0.4445544183254242,
+        "free_flight_vel_mse": 0.03887695446610451,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0002595692640170455,
+        "fp_res_p95": 0.0008265285287052393,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5515985915848202,
+        "rollout_state_mse": {
+          "H1": 0.038065340369939804,
+          "H5": 0.04631654545664787,
+          "H15": 0.06817993521690369
+        },
+        "rollout_vel_mse": {
+          "H1": 0.0756939947605133,
+          "H5": 0.09023288637399673,
+          "H15": 0.12547622621059418
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09403640776872635,
+        "step1_vel_rmse_all": 0.4280361831188202,
+        "contact_impulse_vel_l2": 0.9966549277305603,
+        "contact_impulse_vel_mse": 0.20104649662971497,
+        "multicontact_impulse_vel_l2": 1.0058598518371582,
+        "free_flight_vel_mse": 0.12707872688770294,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.00043150302371941507,
+        "fp_res_p95": 0.001305593061260879,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6099226579520697,
+        "rollout_state_mse": {
+          "H1": 0.07597190141677856,
+          "H5": 0.355561226606369,
+          "H15": 0.1420813351869583
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1508903205394745,
+          "H5": 0.7002992033958435,
+          "H15": 0.234425887465477
+        }
+      }
+    },
+    {
+      "arm": "Veto1e_SpecNormFree_ReLU",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 321939,
+      "train_wall_s": 10.349096465855837,
+      "id_test": {
+        "step1_state_mse": 0.023845238611102104,
+        "step1_vel_rmse_all": 0.21725785732269287,
+        "contact_impulse_vel_l2": 0.4513847827911377,
+        "contact_impulse_vel_mse": 0.05290115252137184,
+        "multicontact_impulse_vel_l2": 0.4402303695678711,
+        "free_flight_vel_mse": 0.03401299938559532,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5721892650379764,
+        "rollout_state_mse": {
+          "H1": 0.03497139737010002,
+          "H5": 0.04532690718770027,
+          "H15": 0.05999893322587013
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06955709308385849,
+          "H5": 0.08883365243673325,
+          "H15": 0.11049653589725494
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.08955568820238113,
+        "step1_vel_rmse_all": 0.4176669716835022,
+        "contact_impulse_vel_l2": 0.9789997339248657,
+        "contact_impulse_vel_mse": 0.19404736161231995,
+        "multicontact_impulse_vel_l2": 0.9964522123336792,
+        "free_flight_vel_mse": 0.11273679882287979,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6681895424836601,
+        "rollout_state_mse": {
+          "H1": 0.076118104159832,
+          "H5": 0.35594233870506287,
+          "H15": 0.14449697732925415
+        },
+        "rollout_vel_mse": {
+          "H1": 0.15128569304943085,
+          "H5": 0.7013534307479858,
+          "H15": 0.23862862586975098
+        }
+      }
+    },
+    {
+      "arm": "Veto1f_PRISM_WM_MoE",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 324376,
+      "train_wall_s": 15.50335269421339,
+      "id_test": {
+        "step1_state_mse": 0.02452821657061577,
+        "step1_vel_rmse_all": 0.22037062048912048,
+        "contact_impulse_vel_l2": 0.45184415578842163,
+        "contact_impulse_vel_mse": 0.05510459840297699,
+        "multicontact_impulse_vel_l2": 0.4476785957813263,
+        "free_flight_vel_mse": 0.03342899680137634,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6047853495227093,
+        "rollout_state_mse": {
+          "H1": 0.0351695641875267,
+          "H5": 0.04695424437522888,
+          "H15": 0.0608968660235405
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06988237798213959,
+          "H5": 0.09205800294876099,
+          "H15": 0.11306494474411011
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.08918066322803497,
+        "step1_vel_rmse_all": 0.41664114594459534,
+        "contact_impulse_vel_l2": 0.9690127968788147,
+        "contact_impulse_vel_mse": 0.19259530305862427,
+        "multicontact_impulse_vel_l2": 0.9873151183128357,
+        "free_flight_vel_mse": 0.11375783383846283,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6405860566448802,
+        "rollout_state_mse": {
+          "H1": 0.07909131050109863,
+          "H5": 0.3660508692264557,
+          "H15": 0.1406208872795105
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1571919471025467,
+          "H5": 0.7208425998687744,
+          "H15": 0.22667841613292694
+        }
+      }
+    },
+    {
+      "arm": "Abl_AnitescuSOCP",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 285808,
+      "train_wall_s": 77.98064261674881,
+      "id_test": {
+        "step1_state_mse": 0.025908561423420906,
+        "step1_vel_rmse_all": 0.2262585461139679,
+        "contact_impulse_vel_l2": 0.47038063406944275,
+        "contact_impulse_vel_mse": 0.05653417855501175,
+        "multicontact_impulse_vel_l2": 0.4525497853755951,
+        "free_flight_vel_mse": 0.038835372775793076,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0052492436952888966,
+        "fp_res_p95": 0.02070031501352787,
+        "cone_active_rate": 0.07779017835855484,
+        "cone_active_in_ff": 0.038461538461538464,
+        "unsupervised_contact_auroc": 0.6955912199370787,
+        "rollout_state_mse": {
+          "H1": 0.043763417750597,
+          "H5": 0.045802969485521317,
+          "H15": 0.07169444113969803
+        },
+        "rollout_vel_mse": {
+          "H1": 0.08703578263521194,
+          "H5": 0.08949176967144012,
+          "H15": 0.1325971782207489
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09925007820129395,
+        "step1_vel_rmse_all": 0.4396303594112396,
+        "contact_impulse_vel_l2": 1.0136215686798096,
+        "contact_impulse_vel_mse": 0.21176381409168243,
+        "multicontact_impulse_vel_l2": 1.0224871635437012,
+        "free_flight_vel_mse": 0.13506878912448883,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0058065433986485004,
+        "fp_res_p95": 0.02227095328271389,
+        "cone_active_rate": 0.10625000298023224,
+        "cone_active_in_ff": 0.06157407407407407,
+        "unsupervised_contact_auroc": 0.6730980392156862,
+        "rollout_state_mse": {
+          "H1": 0.08918573707342148,
+          "H5": 0.37543755769729614,
+          "H15": 0.1327579766511917
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1771795004606247,
+          "H5": 0.7398403286933899,
+          "H15": 0.21856585144996643
+        }
+      }
+    },
+    {
+      "arm": "Abl_Phantom1",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 285808,
+      "train_wall_s": 21.573640394955873,
+      "id_test": {
+        "step1_state_mse": 0.025691840797662735,
+        "step1_vel_rmse_all": 0.22527039051055908,
+        "contact_impulse_vel_l2": 0.47082945704460144,
+        "contact_impulse_vel_mse": 0.05594930797815323,
+        "multicontact_impulse_vel_l2": 0.45062440633773804,
+        "free_flight_vel_mse": 0.03871005028486252,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 3.9099299442568736e-07,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.010156250558793545,
+        "cone_active_in_ff": 0.007642998027613412,
+        "unsupervised_contact_auroc": 0.5142815165685518,
+        "rollout_state_mse": {
+          "H1": 0.0336451418697834,
+          "H5": 0.053973324596881866,
+          "H15": 0.06500281393527985
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06681621074676514,
+          "H5": 0.10586868226528168,
+          "H15": 0.119355209171772
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09640476852655411,
+        "step1_vel_rmse_all": 0.4330917000770569,
+        "contact_impulse_vel_l2": 1.0084848403930664,
+        "contact_impulse_vel_mse": 0.20624083280563354,
+        "multicontact_impulse_vel_l2": 1.0235741138458252,
+        "free_flight_vel_mse": 0.1287848800420761,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 4.500970760545897e-07,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.010770088993012905,
+        "cone_active_in_ff": 0.006712962962962963,
+        "unsupervised_contact_auroc": 0.5180294117647058,
+        "rollout_state_mse": {
+          "H1": 0.08021621406078339,
+          "H5": 0.36256369948387146,
+          "H15": 0.12446808815002441
+        },
+        "rollout_vel_mse": {
+          "H1": 0.15943776071071625,
+          "H5": 0.7144970297813416,
+          "H15": 0.2001713365316391
+        }
+      }
+    },
+    {
+      "arm": "Abl_NoNarrowBand",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 285808,
+      "train_wall_s": 18.025818437337875,
+      "id_test": {
+        "step1_state_mse": 0.02562832087278366,
+        "step1_vel_rmse_all": 0.2250012755393982,
+        "contact_impulse_vel_l2": 0.46848610043525696,
+        "contact_impulse_vel_mse": 0.055880170315504074,
+        "multicontact_impulse_vel_l2": 0.44778066873550415,
+        "free_flight_vel_mse": 0.03846847638487816,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 9.263937499781605e-06,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.005543155129998922,
+        "cone_active_in_ff": 0.0034516765285996054,
+        "unsupervised_contact_auroc": 0.5117372135373316,
+        "rollout_state_mse": {
+          "H1": 0.035027068108320236,
+          "H5": 0.050275497138500214,
+          "H15": 0.06545635312795639
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06960871070623398,
+          "H5": 0.09860029816627502,
+          "H15": 0.12048780918121338
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.096270352602005,
+        "step1_vel_rmse_all": 0.4327262043952942,
+        "contact_impulse_vel_l2": 1.0047619342803955,
+        "contact_impulse_vel_mse": 0.2058260142803192,
+        "multicontact_impulse_vel_l2": 1.0181819200515747,
+        "free_flight_vel_mse": 0.12877815961837769,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 3.861371806124225e-05,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.008593750186264515,
+        "cone_active_in_ff": 0.00625,
+        "unsupervised_contact_auroc": 0.5114863834422658,
+        "rollout_state_mse": {
+          "H1": 0.08084899187088013,
+          "H5": 0.36073994636535645,
+          "H15": 0.12008223682641983
+        },
+        "rollout_vel_mse": {
+          "H1": 0.16071021556854248,
+          "H5": 0.7112211585044861,
+          "H15": 0.19343970715999603
+        }
+      }
+    },
+    {
+      "arm": "MoreauWM",
+      "env": "coupled_chain_2d",
+      "seed": 101,
+      "params": 285808,
+      "train_wall_s": 18.059001106768847,
+      "id_test": {
+        "step1_state_mse": 0.025346359238028526,
+        "step1_vel_rmse_all": 0.22373536229133606,
+        "contact_impulse_vel_l2": 0.4668981432914734,
+        "contact_impulse_vel_mse": 0.05510038509964943,
+        "multicontact_impulse_vel_l2": 0.44766220450401306,
+        "free_flight_vel_mse": 0.03839028626680374,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 1.7673839920462342e-06,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0030505952890962362,
+        "cone_active_in_ff": 0.0008629191321499013,
+        "unsupervised_contact_auroc": 0.5125882571534746,
+        "rollout_state_mse": {
+          "H1": 0.0347309336066246,
+          "H5": 0.05130738765001297,
+          "H15": 0.06573984026908875
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06901784986257553,
+          "H5": 0.10066023468971252,
+          "H15": 0.1210644468665123
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09715867787599564,
+        "step1_vel_rmse_all": 0.434658944606781,
+        "contact_impulse_vel_l2": 1.0105403661727905,
+        "contact_impulse_vel_mse": 0.20806610584259033,
+        "multicontact_impulse_vel_l2": 1.026942491531372,
+        "free_flight_vel_mse": 0.12868010997772217,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 1.6089090422610752e-05,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.007868303917348385,
+        "cone_active_in_ff": 0.003472222222222222,
+        "unsupervised_contact_auroc": 0.522026688453159,
+        "rollout_state_mse": {
+          "H1": 0.08325246721506119,
+          "H5": 0.37182560563087463,
+          "H15": 0.12730379402637482
+        },
+        "rollout_vel_mse": {
+          "H1": 0.16545218229293823,
+          "H5": 0.7329390048980713,
+          "H15": 0.20573268830776215
+        }
+      }
+    },
+    {
+      "arm": "B0_SmoothBackbone",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 222736,
+      "train_wall_s": 6.229553271085024,
+      "id_test": {
+        "step1_state_mse": 0.025551259517669678,
+        "step1_vel_rmse_all": 0.22463107109069824,
+        "contact_impulse_vel_l2": 0.47327595949172974,
+        "contact_impulse_vel_mse": 0.055796604603528976,
+        "multicontact_impulse_vel_l2": 0.4534913897514343,
+        "free_flight_vel_mse": 0.03811028599739075,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.03281146287918091,
+          "H5": 0.05088522657752037,
+          "H15": 0.06702262908220291
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06513752043247223,
+          "H5": 0.09971596300601959,
+          "H15": 0.12429416179656982
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.0949857085943222,
+        "step1_vel_rmse_all": 0.42982766032218933,
+        "contact_impulse_vel_l2": 1.007431149482727,
+        "contact_impulse_vel_mse": 0.20446351170539856,
+        "multicontact_impulse_vel_l2": 1.013533353805542,
+        "free_flight_vel_mse": 0.1226963922381401,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.08226510137319565,
+          "H5": 0.36693868041038513,
+          "H15": 0.14881043136119843
+        },
+        "rollout_vel_mse": {
+          "H1": 0.16357137262821198,
+          "H5": 0.7236180305480957,
+          "H15": 0.2477094680070877
+        }
+      }
+    },
+    {
+      "arm": "Veto1a_MatchedFLOP_ReLU",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 321936,
+      "train_wall_s": 7.9287963062524796,
+      "id_test": {
+        "step1_state_mse": 0.024631667882204056,
+        "step1_vel_rmse_all": 0.22074919939041138,
+        "contact_impulse_vel_l2": 0.4587990939617157,
+        "contact_impulse_vel_mse": 0.05484168231487274,
+        "multicontact_impulse_vel_l2": 0.4325282871723175,
+        "free_flight_vel_mse": 0.03459062799811363,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5322934164661491,
+        "rollout_state_mse": {
+          "H1": 0.03338979184627533,
+          "H5": 0.05350976809859276,
+          "H15": 0.05788523703813553
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06639127433300018,
+          "H5": 0.1048879474401474,
+          "H15": 0.10578016191720963
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09921594709157944,
+        "step1_vel_rmse_all": 0.4397091865539551,
+        "contact_impulse_vel_l2": 1.0198363065719604,
+        "contact_impulse_vel_mse": 0.2120460718870163,
+        "multicontact_impulse_vel_l2": 1.013630986213684,
+        "free_flight_vel_mse": 0.13446779549121857,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6221900871459695,
+        "rollout_state_mse": {
+          "H1": 0.07647889107465744,
+          "H5": 0.3738982081413269,
+          "H15": 0.12507446110248566
+        },
+        "rollout_vel_mse": {
+          "H1": 0.15188242495059967,
+          "H5": 0.7366787195205688,
+          "H15": 0.193677619099617
+        }
+      }
+    },
+    {
+      "arm": "Veto1a_MatchedFLOP_SwiGLU",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 346512,
+      "train_wall_s": 8.583349794149399,
+      "id_test": {
+        "step1_state_mse": 0.0243789404630661,
+        "step1_vel_rmse_all": 0.21976329386234283,
+        "contact_impulse_vel_l2": 0.45369064807891846,
+        "contact_impulse_vel_mse": 0.053793519735336304,
+        "multicontact_impulse_vel_l2": 0.4378109574317932,
+        "free_flight_vel_mse": 0.035576581954956055,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5302483054794682,
+        "rollout_state_mse": {
+          "H1": 0.037305306643247604,
+          "H5": 0.05256597325205803,
+          "H15": 0.0659107118844986
+        },
+        "rollout_vel_mse": {
+          "H1": 0.07424644380807877,
+          "H5": 0.10284978151321411,
+          "H15": 0.12043314427137375
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09442587941884995,
+        "step1_vel_rmse_all": 0.4292523264884949,
+        "contact_impulse_vel_l2": 1.0122909545898438,
+        "contact_impulse_vel_mse": 0.2084861546754837,
+        "multicontact_impulse_vel_l2": 1.0360089540481567,
+        "free_flight_vel_mse": 0.10798229277133942,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6557570806100218,
+        "rollout_state_mse": {
+          "H1": 0.07316118478775024,
+          "H5": 0.4035552144050598,
+          "H15": 0.14574114978313446
+        },
+        "rollout_vel_mse": {
+          "H1": 0.14532534778118134,
+          "H5": 0.7940019965171814,
+          "H15": 0.23622183501720428
+        }
+      }
+    },
+    {
+      "arm": "Veto1b_UncoupledCone_G_Eye",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 240576,
+      "train_wall_s": 15.336174380034208,
+      "id_test": {
+        "step1_state_mse": 0.023367831483483315,
+        "step1_vel_rmse_all": 0.2147878259420395,
+        "contact_impulse_vel_l2": 0.45000842213630676,
+        "contact_impulse_vel_mse": 0.050912462174892426,
+        "multicontact_impulse_vel_l2": 0.4445406198501587,
+        "free_flight_vel_mse": 0.03507788106799126,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.05703125149011612,
+        "cone_active_in_ff": 0.033037475345167655,
+        "unsupervised_contact_auroc": 0.6485032225736534,
+        "rollout_state_mse": {
+          "H1": 0.03356212005019188,
+          "H5": 0.05068976432085037,
+          "H15": 0.0645480751991272
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06670812517404556,
+          "H5": 0.09912529587745667,
+          "H15": 0.1195199266076088
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09435492753982544,
+        "step1_vel_rmse_all": 0.4284713566303253,
+        "contact_impulse_vel_l2": 0.9907699823379517,
+        "contact_impulse_vel_mse": 0.20477285981178284,
+        "multicontact_impulse_vel_l2": 0.9926337599754333,
+        "free_flight_vel_mse": 0.11689375340938568,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.09218750149011612,
+        "cone_active_in_ff": 0.04398148148148148,
+        "unsupervised_contact_auroc": 0.6881595860566448,
+        "rollout_state_mse": {
+          "H1": 0.07569209486246109,
+          "H5": 0.3436761796474457,
+          "H15": 0.13587234914302826
+        },
+        "rollout_vel_mse": {
+          "H1": 0.15052062273025513,
+          "H5": 0.6762577295303345,
+          "H15": 0.21970339119434357
+        }
+      }
+    },
+    {
+      "arm": "Veto1c_OrthantLCP_NoFriction",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 285808,
+      "train_wall_s": 17.30331915616989,
+      "id_test": {
+        "step1_state_mse": 0.02634846791625023,
+        "step1_vel_rmse_all": 0.22827939689159393,
+        "contact_impulse_vel_l2": 0.4803019165992737,
+        "contact_impulse_vel_mse": 0.05868367850780487,
+        "multicontact_impulse_vel_l2": 0.45477592945098877,
+        "free_flight_vel_mse": 0.03690599277615547,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 4.223004907544237e-06,
+        "fp_res_p95": 1.4197684095051955e-07,
+        "cone_active_rate": 0.03333333507180214,
+        "cone_active_in_ff": 0.024285009861932938,
+        "unsupervised_contact_auroc": 0.7158930976558362,
+        "rollout_state_mse": {
+          "H1": 0.033924929797649384,
+          "H5": 0.04756122827529907,
+          "H15": 0.06694488227367401
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06736258417367935,
+          "H5": 0.09317085891962051,
+          "H15": 0.12313956767320633
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09618791937828064,
+        "step1_vel_rmse_all": 0.43292081356048584,
+        "contact_impulse_vel_l2": 1.007770299911499,
+        "contact_impulse_vel_mse": 0.20629926025867462,
+        "multicontact_impulse_vel_l2": 1.0251500606536865,
+        "free_flight_vel_mse": 0.12798701226711273,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 1.0269674021401443e-05,
+        "fp_res_p95": 4.255580279277638e-06,
+        "cone_active_rate": 0.04369419813156128,
+        "cone_active_in_ff": 0.02175925925925926,
+        "unsupervised_contact_auroc": 0.6708415032679739,
+        "rollout_state_mse": {
+          "H1": 0.0791424959897995,
+          "H5": 0.3698912560939789,
+          "H15": 0.1315590888261795
+        },
+        "rollout_vel_mse": {
+          "H1": 0.157215878367424,
+          "H5": 0.7280030250549316,
+          "H15": 0.2090098112821579
+        }
+      }
+    },
+    {
+      "arm": "Veto1d_UnconstrainedQP_DEQ",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 285808,
+      "train_wall_s": 16.225771352648735,
+      "id_test": {
+        "step1_state_mse": 0.024333195760846138,
+        "step1_vel_rmse_all": 0.21935686469078064,
+        "contact_impulse_vel_l2": 0.4478318393230438,
+        "contact_impulse_vel_mse": 0.054200462996959686,
+        "multicontact_impulse_vel_l2": 0.4326307773590088,
+        "free_flight_vel_mse": 0.034043699502944946,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.000388059503166005,
+        "fp_res_p95": 0.0012743467232212424,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5335532720935042,
+        "rollout_state_mse": {
+          "H1": 0.034918125718832016,
+          "H5": 0.05071200802922249,
+          "H15": 0.06721940636634827
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06938733905553818,
+          "H5": 0.09926063567399979,
+          "H15": 0.1254023164510727
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09412875771522522,
+        "step1_vel_rmse_all": 0.42812007665634155,
+        "contact_impulse_vel_l2": 1.0059150457382202,
+        "contact_impulse_vel_mse": 0.20202407240867615,
+        "multicontact_impulse_vel_l2": 1.0154261589050293,
+        "free_flight_vel_mse": 0.12429908663034439,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0006697117350995541,
+        "fp_res_p95": 0.001748140319250524,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6117342047930283,
+        "rollout_state_mse": {
+          "H1": 0.07997667044401169,
+          "H5": 0.3974105417728424,
+          "H15": 0.1362452507019043
+        },
+        "rollout_vel_mse": {
+          "H1": 0.158867746591568,
+          "H5": 0.7813431620597839,
+          "H15": 0.22042003273963928
+        }
+      }
+    },
+    {
+      "arm": "Veto1e_SpecNormFree_ReLU",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 321939,
+      "train_wall_s": 9.69464747235179,
+      "id_test": {
+        "step1_state_mse": 0.02401241846382618,
+        "step1_vel_rmse_all": 0.21808095276355743,
+        "contact_impulse_vel_l2": 0.447613000869751,
+        "contact_impulse_vel_mse": 0.05307138338685036,
+        "multicontact_impulse_vel_l2": 0.4297947883605957,
+        "free_flight_vel_mse": 0.0348065160214901,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.550795260218829,
+        "rollout_state_mse": {
+          "H1": 0.03320477902889252,
+          "H5": 0.049904752522706985,
+          "H15": 0.06546647846698761
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06604169309139252,
+          "H5": 0.0974903255701065,
+          "H15": 0.11916296929121017
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09421887993812561,
+        "step1_vel_rmse_all": 0.4287566542625427,
+        "contact_impulse_vel_l2": 0.989303708076477,
+        "contact_impulse_vel_mse": 0.2028936892747879,
+        "multicontact_impulse_vel_l2": 0.996669590473175,
+        "free_flight_vel_mse": 0.12382408231496811,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6507559912854031,
+        "rollout_state_mse": {
+          "H1": 0.07076456397771835,
+          "H5": 0.4090529978275299,
+          "H15": 0.13082484900951385
+        },
+        "rollout_vel_mse": {
+          "H1": 0.14042925834655762,
+          "H5": 0.8052616119384766,
+          "H15": 0.20711660385131836
+        }
+      }
+    },
+    {
+      "arm": "Veto1f_PRISM_WM_MoE",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 324376,
+      "train_wall_s": 15.623517159372568,
+      "id_test": {
+        "step1_state_mse": 0.0236411914229393,
+        "step1_vel_rmse_all": 0.21633543074131012,
+        "contact_impulse_vel_l2": 0.4366835057735443,
+        "contact_impulse_vel_mse": 0.051419444382190704,
+        "multicontact_impulse_vel_l2": 0.42438456416130066,
+        "free_flight_vel_mse": 0.036115776747465134,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5557632194460839,
+        "rollout_state_mse": {
+          "H1": 0.03581080213189125,
+          "H5": 0.05122983828186989,
+          "H15": 0.06444340199232101
+        },
+        "rollout_vel_mse": {
+          "H1": 0.07125841081142426,
+          "H5": 0.10013937205076218,
+          "H15": 0.11905345320701599
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.08988846093416214,
+        "step1_vel_rmse_all": 0.4183637201786041,
+        "contact_impulse_vel_l2": 0.965991735458374,
+        "contact_impulse_vel_mse": 0.1956930309534073,
+        "multicontact_impulse_vel_l2": 0.9740267395973206,
+        "free_flight_vel_mse": 0.10997220873832703,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6238997821350762,
+        "rollout_state_mse": {
+          "H1": 0.07529238611459732,
+          "H5": 0.4150093197822571,
+          "H15": 0.12982779741287231
+        },
+        "rollout_vel_mse": {
+          "H1": 0.14964783191680908,
+          "H5": 0.8178730010986328,
+          "H15": 0.202407106757164
+        }
+      }
+    },
+    {
+      "arm": "Abl_AnitescuSOCP",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 285808,
+      "train_wall_s": 78.22470176592469,
+      "id_test": {
+        "step1_state_mse": 0.024273719638586044,
+        "step1_vel_rmse_all": 0.21892385184764862,
+        "contact_impulse_vel_l2": 0.46342647075653076,
+        "contact_impulse_vel_mse": 0.053625207394361496,
+        "multicontact_impulse_vel_l2": 0.449089378118515,
+        "free_flight_vel_mse": 0.03474573418498039,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 0.005037750583142042,
+        "fp_res_p95": 0.019711149856448174,
+        "cone_active_rate": 0.07901786267757416,
+        "cone_active_in_ff": 0.036242603550295856,
+        "unsupervised_contact_auroc": 0.6988037046565475,
+        "rollout_state_mse": {
+          "H1": 0.031933799386024475,
+          "H5": 0.05107535421848297,
+          "H15": 0.0674898624420166
+        },
+        "rollout_vel_mse": {
+          "H1": 0.06343076378107071,
+          "H5": 0.10019566863775253,
+          "H15": 0.12600378692150116
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09524895995855331,
+        "step1_vel_rmse_all": 0.43050333857536316,
+        "contact_impulse_vel_l2": 0.9975348114967346,
+        "contact_impulse_vel_mse": 0.2066720426082611,
+        "multicontact_impulse_vel_l2": 1.0095648765563965,
+        "free_flight_vel_mse": 0.11815500259399414,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 0.005920042283833027,
+        "fp_res_p95": 0.024145474657416344,
+        "cone_active_rate": 0.09185267984867096,
+        "cone_active_in_ff": 0.04861111111111111,
+        "unsupervised_contact_auroc": 0.6349967320261438,
+        "rollout_state_mse": {
+          "H1": 0.07945549488067627,
+          "H5": 0.37770992517471313,
+          "H15": 0.14912855625152588
+        },
+        "rollout_vel_mse": {
+          "H1": 0.15767982602119446,
+          "H5": 0.7454448938369751,
+          "H15": 0.24937467277050018
+        }
+      }
+    },
+    {
+      "arm": "Abl_Phantom1",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 285808,
+      "train_wall_s": 21.289657186716795,
+      "id_test": {
+        "step1_state_mse": 0.02669471502304077,
+        "step1_vel_rmse_all": 0.22970111668109894,
+        "contact_impulse_vel_l2": 0.4810307025909424,
+        "contact_impulse_vel_mse": 0.05792584270238876,
+        "multicontact_impulse_vel_l2": 0.4578995108604431,
+        "free_flight_vel_mse": 0.04081686958670616,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 2.8023437153024133e-06,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.013206846080720425,
+        "cone_active_in_ff": 0.005177514792899409,
+        "unsupervised_contact_auroc": 0.5399828656271701,
+        "rollout_state_mse": {
+          "H1": 0.03665551543235779,
+          "H5": 0.060701750218868256,
+          "H15": 0.06929975003004074
+        },
+        "rollout_vel_mse": {
+          "H1": 0.07288804650306702,
+          "H5": 0.11907465010881424,
+          "H15": 0.12725725769996643
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09696419537067413,
+        "step1_vel_rmse_all": 0.43440088629722595,
+        "contact_impulse_vel_l2": 0.9967644214630127,
+        "contact_impulse_vel_mse": 0.20584098994731903,
+        "multicontact_impulse_vel_l2": 1.0017585754394531,
+        "free_flight_vel_mse": 0.13475476205348969,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 6.379275419021724e-07,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.02282366156578064,
+        "cone_active_in_ff": 0.012962962962962963,
+        "unsupervised_contact_auroc": 0.548,
+        "rollout_state_mse": {
+          "H1": 0.08252052217721939,
+          "H5": 0.3624551296234131,
+          "H15": 0.1421201080083847
+        },
+        "rollout_vel_mse": {
+          "H1": 0.16395649313926697,
+          "H5": 0.7154601216316223,
+          "H15": 0.23305682837963104
+        }
+      }
+    },
+    {
+      "arm": "Abl_NoNarrowBand",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 285808,
+      "train_wall_s": 18.117937937378883,
+      "id_test": {
+        "step1_state_mse": 0.02698373608291149,
+        "step1_vel_rmse_all": 0.23092757165431976,
+        "contact_impulse_vel_l2": 0.48150524497032166,
+        "contact_impulse_vel_mse": 0.05903388187289238,
+        "multicontact_impulse_vel_l2": 0.4582793712615967,
+        "free_flight_vel_mse": 0.04012531414628029,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 3.0454586976702558e-06,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.01752232201397419,
+        "cone_active_in_ff": 0.019847140039447733,
+        "unsupervised_contact_auroc": 0.4851644328085406,
+        "rollout_state_mse": {
+          "H1": 0.03685353323817253,
+          "H5": 0.06266520172357559,
+          "H15": 0.07217582315206528
+        },
+        "rollout_vel_mse": {
+          "H1": 0.07327105849981308,
+          "H5": 0.12311311066150665,
+          "H15": 0.13413940370082855
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09764095395803452,
+        "step1_vel_rmse_all": 0.4359726011753082,
+        "contact_impulse_vel_l2": 1.0000474452972412,
+        "contact_impulse_vel_mse": 0.20815829932689667,
+        "multicontact_impulse_vel_l2": 1.0063117742538452,
+        "free_flight_vel_mse": 0.13313408195972443,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 2.2702518265305116e-07,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.01746651716530323,
+        "cone_active_in_ff": 0.016203703703703703,
+        "unsupervised_contact_auroc": 0.5012450980392157,
+        "rollout_state_mse": {
+          "H1": 0.0834217444062233,
+          "H5": 0.35495540499687195,
+          "H15": 0.1393176168203354
+        },
+        "rollout_vel_mse": {
+          "H1": 0.16570983827114105,
+          "H5": 0.7003378868103027,
+          "H15": 0.22772203385829926
+        }
+      }
+    },
+    {
+      "arm": "MoreauWM",
+      "env": "coupled_chain_2d",
+      "seed": 202,
+      "params": 285808,
+      "train_wall_s": 17.60535602644086,
+      "id_test": {
+        "step1_state_mse": 0.02712288312613964,
+        "step1_vel_rmse_all": 0.2315264493227005,
+        "contact_impulse_vel_l2": 0.48060867190361023,
+        "contact_impulse_vel_mse": 0.05886789411306381,
+        "multicontact_impulse_vel_l2": 0.4588624835014343,
+        "free_flight_vel_mse": 0.041427046060562134,
+        "n_contact_frames": 2346,
+        "n_multicontact_frames": 1411,
+        "n_free_flight_frames": 1014,
+        "fp_res_mean": 6.869954063404293e-07,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.01666666753590107,
+        "cone_active_in_ff": 0.015655818540433925,
+        "unsupervised_contact_auroc": 0.5046522596689821,
+        "rollout_state_mse": {
+          "H1": 0.037630025297403336,
+          "H5": 0.05623175948858261,
+          "H15": 0.06972312927246094
+        },
+        "rollout_vel_mse": {
+          "H1": 0.07482410967350006,
+          "H5": 0.11032558232545853,
+          "H15": 0.1287411004304886
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09922464191913605,
+        "step1_vel_rmse_all": 0.4395403265953064,
+        "contact_impulse_vel_l2": 1.0058387517929077,
+        "contact_impulse_vel_mse": 0.211449533700943,
+        "multicontact_impulse_vel_l2": 1.010556697845459,
+        "free_flight_vel_mse": 0.1357298642396927,
+        "n_contact_frames": 1700,
+        "n_multicontact_frames": 1075,
+        "n_free_flight_frames": 540,
+        "fp_res_mean": 1.298060738008644e-06,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0167410708963871,
+        "cone_active_in_ff": 0.012268518518518519,
+        "unsupervised_contact_auroc": 0.5217739651416122,
+        "rollout_state_mse": {
+          "H1": 0.08224406093358994,
+          "H5": 0.3687436282634735,
+          "H15": 0.13236774504184723
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1633853167295456,
+          "H5": 0.7275912761688232,
+          "H15": 0.21156997978687286
+        }
+      }
+    },
+    {
+      "arm": "B0_SmoothBackbone",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 210950,
+      "train_wall_s": 6.36006423830986,
+      "id_test": {
+        "step1_state_mse": 0.024426577612757683,
+        "step1_vel_rmse_all": 0.21026863157749176,
+        "contact_impulse_vel_l2": 0.25834760069847107,
+        "contact_impulse_vel_mse": 0.04864544793963432,
+        "multicontact_impulse_vel_l2": 0.38015714287757874,
+        "free_flight_vel_mse": 0.03598102182149887,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "sliding_dilatancy_abs_vz": 0.10144701600074768,
+        "sliding_dilatancy_signed_vz": -0.05257941782474518,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05364012345671654,
+          "H5": 0.06942123174667358,
+          "H15": 0.1923975944519043
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1065097376704216,
+          "H5": 0.1358383595943451,
+          "H15": 0.3518923819065094
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09390220791101456,
+        "step1_vel_rmse_all": 0.38674643635749817,
+        "contact_impulse_vel_l2": 0.48506808280944824,
+        "contact_impulse_vel_mse": 0.1817186027765274,
+        "multicontact_impulse_vel_l2": 0.42913538217544556,
+        "free_flight_vel_mse": 0.07811194658279419,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "sliding_dilatancy_abs_vz": 0.117403045296669,
+        "sliding_dilatancy_signed_vz": -0.052629850804805756,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.0872458815574646,
+          "H5": 0.30415332317352295,
+          "H15": 1.1046777963638306
+        },
+        "rollout_vel_mse": {
+          "H1": 0.17332826554775238,
+          "H5": 0.5951467156410217,
+          "H15": 1.9076809883117676
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8601645827293396,
+        "step1_vel_rmse_all": 0.9185487031936646,
+        "contact_impulse_vel_l2": 0.9458221793174744,
+        "contact_impulse_vel_mse": 0.3470386564731598,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8569031953811646,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.40842267870903015,
+          "H5": 0.831828773021698,
+          "H15": 2.154262065887451
+        },
+        "rollout_vel_mse": {
+          "H1": 0.3257797658443451,
+          "H5": 0.8543539643287659,
+          "H15": 2.504962682723999
+        }
+      }
+    },
+    {
+      "arm": "Veto1a_MatchedFLOP_ReLU",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 310150,
+      "train_wall_s": 8.30791249498725,
+      "id_test": {
+        "step1_state_mse": 0.023069757968187332,
+        "step1_vel_rmse_all": 0.20418965816497803,
+        "contact_impulse_vel_l2": 0.24753238260746002,
+        "contact_impulse_vel_mse": 0.04706588760018349,
+        "multicontact_impulse_vel_l2": 0.35313281416893005,
+        "free_flight_vel_mse": 0.03171598166227341,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6618835034013606,
+        "sliding_dilatancy_abs_vz": 0.08107826858758926,
+        "sliding_dilatancy_signed_vz": -0.04537491127848625,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05093982070684433,
+          "H5": 0.07434172183275223,
+          "H15": 0.21032318472862244
+        },
+        "rollout_vel_mse": {
+          "H1": 0.10103440284729004,
+          "H5": 0.14613299071788788,
+          "H15": 0.3921942412853241
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09143175929784775,
+        "step1_vel_rmse_all": 0.37907910346984863,
+        "contact_impulse_vel_l2": 0.4679655432701111,
+        "contact_impulse_vel_mse": 0.1755581498146057,
+        "multicontact_impulse_vel_l2": 0.4093601405620575,
+        "free_flight_vel_mse": 0.07288169115781784,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6736271565272054,
+        "sliding_dilatancy_abs_vz": 0.10470253229141235,
+        "sliding_dilatancy_signed_vz": -0.0525747612118721,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.08712884783744812,
+          "H5": 0.2898392379283905,
+          "H15": 1.0516743659973145
+        },
+        "rollout_vel_mse": {
+          "H1": 0.17321869730949402,
+          "H5": 0.5679776072502136,
+          "H15": 1.8180404901504517
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.9147992730140686,
+        "step1_vel_rmse_all": 0.9509085416793823,
+        "contact_impulse_vel_l2": 0.9607599377632141,
+        "contact_impulse_vel_mse": 0.3631852865219116,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9185746908187866,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6068048235326582,
+        "rollout_state_mse": {
+          "H1": 0.4645894467830658,
+          "H5": 1.489546775817871,
+          "H15": 2.2499358654022217
+        },
+        "rollout_vel_mse": {
+          "H1": 0.41598209738731384,
+          "H5": 2.229891300201416,
+          "H15": 2.630460023880005
+        }
+      }
+    },
+    {
+      "arm": "Veto1a_MatchedFLOP_SwiGLU",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 334726,
+      "train_wall_s": 8.99734040722251,
+      "id_test": {
+        "step1_state_mse": 0.023715831339359283,
+        "step1_vel_rmse_all": 0.2057853490114212,
+        "contact_impulse_vel_l2": 0.24975275993347168,
+        "contact_impulse_vel_mse": 0.05014592781662941,
+        "multicontact_impulse_vel_l2": 0.35773375630378723,
+        "free_flight_vel_mse": 0.02786502055823803,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5411932172136253,
+        "sliding_dilatancy_abs_vz": 0.08462829142808914,
+        "sliding_dilatancy_signed_vz": -0.05588466674089432,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.04343206807971001,
+          "H5": 0.057793404906988144,
+          "H15": 0.20398174226284027
+        },
+        "rollout_vel_mse": {
+          "H1": 0.08611778169870377,
+          "H5": 0.11331342160701752,
+          "H15": 0.37997713685035706
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09087378531694412,
+        "step1_vel_rmse_all": 0.3752489686012268,
+        "contact_impulse_vel_l2": 0.4726771414279938,
+        "contact_impulse_vel_mse": 0.17362995445728302,
+        "multicontact_impulse_vel_l2": 0.4326840341091156,
+        "free_flight_vel_mse": 0.0678563266992569,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5141952457451514,
+        "sliding_dilatancy_abs_vz": 0.10535731911659241,
+        "sliding_dilatancy_signed_vz": -0.06376396864652634,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.0863664373755455,
+          "H5": 0.3048083484172821,
+          "H15": 1.1240057945251465
+        },
+        "rollout_vel_mse": {
+          "H1": 0.17177577316761017,
+          "H5": 0.5966586470603943,
+          "H15": 1.9549530744552612
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.9092497825622559,
+        "step1_vel_rmse_all": 0.9750754237174988,
+        "contact_impulse_vel_l2": 1.0197142362594604,
+        "contact_impulse_vel_mse": 0.40356773138046265,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9652829766273499,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.7784983029333039,
+        "rollout_state_mse": {
+          "H1": 0.45302557945251465,
+          "H5": 0.8240327835083008,
+          "H15": 1.5116089582443237
+        },
+        "rollout_vel_mse": {
+          "H1": 0.4483080506324768,
+          "H5": 0.9759189486503601,
+          "H15": 1.716452956199646
+        }
+      }
+    },
+    {
+      "arm": "Veto1b_UncoupledCone_G_Eye",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 228790,
+      "train_wall_s": 16.141880705952644,
+      "id_test": {
+        "step1_state_mse": 0.022549504414200783,
+        "step1_vel_rmse_all": 0.20144809782505035,
+        "contact_impulse_vel_l2": 0.24772688746452332,
+        "contact_impulse_vel_mse": 0.04683753848075867,
+        "multicontact_impulse_vel_l2": 0.36769863963127136,
+        "free_flight_vel_mse": 0.028962694108486176,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.07950149476528168,
+        "cone_active_in_ff": 0.0234906462585034,
+        "unsupervised_contact_auroc": 0.8839238992300217,
+        "sliding_dilatancy_abs_vz": 0.09535057842731476,
+        "sliding_dilatancy_signed_vz": -0.05152853950858116,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.046981070190668106,
+          "H5": 0.06453860551118851,
+          "H15": 0.16423571109771729
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09325087070465088,
+          "H5": 0.12642621994018555,
+          "H15": 0.29948878288269043
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09132913500070572,
+        "step1_vel_rmse_all": 0.3810355067253113,
+        "contact_impulse_vel_l2": 0.4754740595817566,
+        "contact_impulse_vel_mse": 0.1784181296825409,
+        "multicontact_impulse_vel_l2": 0.43102365732192993,
+        "free_flight_vel_mse": 0.07131689041852951,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.08487723022699356,
+        "cone_active_in_ff": 0.02068345323741007,
+        "unsupervised_contact_auroc": 0.8970622337081791,
+        "sliding_dilatancy_abs_vz": 0.1151478961110115,
+        "sliding_dilatancy_signed_vz": -0.054416872560977936,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.0843338668346405,
+          "H5": 0.3115641474723816,
+          "H15": 1.1289469003677368
+        },
+        "rollout_vel_mse": {
+          "H1": 0.16762961447238922,
+          "H5": 0.6108299493789673,
+          "H15": 1.9507455825805664
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.9108957052230835,
+        "step1_vel_rmse_all": 0.9489487409591675,
+        "contact_impulse_vel_l2": 0.9268337488174438,
+        "contact_impulse_vel_mse": 0.3317653238773346,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9155858159065247,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0,
+        "cone_active_in_ff": 0.0,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.4708833694458008,
+          "H5": 0.9855056405067444,
+          "H15": 2.5231761932373047
+        },
+        "rollout_vel_mse": {
+          "H1": 0.4280531108379364,
+          "H5": 1.1098231077194214,
+          "H15": 3.074174642562866
+        }
+      }
+    },
+    {
+      "arm": "Veto1c_OrthantLCP_NoFriction",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 274022,
+      "train_wall_s": 18.083511132746935,
+      "id_test": {
+        "step1_state_mse": 0.02301960438489914,
+        "step1_vel_rmse_all": 0.20383064448833466,
+        "contact_impulse_vel_l2": 0.2541376054286957,
+        "contact_impulse_vel_mse": 0.0478014200925827,
+        "multicontact_impulse_vel_l2": 0.3384063243865967,
+        "free_flight_vel_mse": 0.0299314484000206,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 9.356846817354381e-07,
+        "fp_res_p95": 3.560030563676264e-07,
+        "cone_active_rate": 0.04620536044239998,
+        "cone_active_in_ff": 0.00467687074829932,
+        "unsupervised_contact_auroc": 0.7440799350875882,
+        "sliding_dilatancy_abs_vz": 0.08991193026304245,
+        "sliding_dilatancy_signed_vz": -0.04434347152709961,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.0458209328353405,
+          "H5": 0.05933423712849617,
+          "H15": 0.14260631799697876
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09087034314870834,
+          "H5": 0.11601632833480835,
+          "H15": 0.2630959451198578
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09330735355615616,
+        "step1_vel_rmse_all": 0.3866679072380066,
+        "contact_impulse_vel_l2": 0.4802141785621643,
+        "contact_impulse_vel_mse": 0.18436086177825928,
+        "multicontact_impulse_vel_l2": 0.42891716957092285,
+        "free_flight_vel_mse": 0.07204248756170273,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 1.2509493672041572e-06,
+        "fp_res_p95": 6.473264875239693e-07,
+        "cone_active_rate": 0.04475446417927742,
+        "cone_active_in_ff": 0.0035971223021582736,
+        "unsupervised_contact_auroc": 0.7251602989453098,
+        "sliding_dilatancy_abs_vz": 0.10846668481826782,
+        "sliding_dilatancy_signed_vz": -0.04866806045174599,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.10321635752916336,
+          "H5": 0.2959066331386566,
+          "H15": 0.974553644657135
+        },
+        "rollout_vel_mse": {
+          "H1": 0.20543034374713898,
+          "H5": 0.5795716643333435,
+          "H15": 1.680678129196167
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.900067925453186,
+        "step1_vel_rmse_all": 0.9542859196662903,
+        "contact_impulse_vel_l2": 0.913831889629364,
+        "contact_impulse_vel_mse": 0.33578845858573914,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.925906240940094,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 7.717289806329075e-13,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.00020833333837799728,
+        "cone_active_in_ff": 0.0,
+        "unsupervised_contact_auroc": 0.5258561218576672,
+        "rollout_state_mse": {
+          "H1": 0.39718151092529297,
+          "H5": 0.7178168296813965,
+          "H15": 1.6109613180160522
+        },
+        "rollout_vel_mse": {
+          "H1": 0.3216853439807892,
+          "H5": 0.7567551136016846,
+          "H15": 1.8264451026916504
+        }
+      }
+    },
+    {
+      "arm": "Veto1d_UnconstrainedQP_DEQ",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 274022,
+      "train_wall_s": 15.9481759108603,
+      "id_test": {
+        "step1_state_mse": 0.021939031779766083,
+        "step1_vel_rmse_all": 0.19961698353290558,
+        "contact_impulse_vel_l2": 0.23780716955661774,
+        "contact_impulse_vel_mse": 0.045166805386543274,
+        "multicontact_impulse_vel_l2": 0.33699557185173035,
+        "free_flight_vel_mse": 0.029967190697789192,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0004264851158950478,
+        "fp_res_p95": 0.001112664001993835,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5678309785452642,
+        "sliding_dilatancy_abs_vz": 0.0816257894039154,
+        "sliding_dilatancy_signed_vz": -0.04775907099246979,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.044499244540929794,
+          "H5": 0.07072177529335022,
+          "H15": 0.15136849880218506
+        },
+        "rollout_vel_mse": {
+          "H1": 0.08828528225421906,
+          "H5": 0.13891777396202087,
+          "H15": 0.27800631523132324
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.08709809929132462,
+        "step1_vel_rmse_all": 0.36978989839553833,
+        "contact_impulse_vel_l2": 0.462901771068573,
+        "contact_impulse_vel_mse": 0.16805848479270935,
+        "multicontact_impulse_vel_l2": 0.40772080421447754,
+        "free_flight_vel_mse": 0.06713308393955231,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0004204616998322308,
+        "fp_res_p95": 0.0011398326605558395,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5930087774440642,
+        "sliding_dilatancy_abs_vz": 0.1054544448852539,
+        "sliding_dilatancy_signed_vz": -0.05553194135427475,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09758218377828598,
+          "H5": 0.3075326979160309,
+          "H15": 1.0418753623962402
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1940530240535736,
+          "H5": 0.6025626063346863,
+          "H15": 1.7887113094329834
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8602140545845032,
+        "step1_vel_rmse_all": 0.9320480823516846,
+        "contact_impulse_vel_l2": 0.9914100766181946,
+        "contact_impulse_vel_mse": 0.38257595896720886,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8816051483154297,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0003800750710070133,
+        "fp_res_p95": 0.000729470863007009,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6966527773945197,
+        "rollout_state_mse": {
+          "H1": 0.43095287680625916,
+          "H5": 0.7781116962432861,
+          "H15": 1.4546047449111938
+        },
+        "rollout_vel_mse": {
+          "H1": 0.4023415446281433,
+          "H5": 0.9014464020729065,
+          "H15": 1.6625243425369263
+        }
+      }
+    },
+    {
+      "arm": "Veto1e_SpecNormFree_ReLU",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 310153,
+      "train_wall_s": 9.771189488470554,
+      "id_test": {
+        "step1_state_mse": 0.02278793416917324,
+        "step1_vel_rmse_all": 0.2013675570487976,
+        "contact_impulse_vel_l2": 0.23929385840892792,
+        "contact_impulse_vel_mse": 0.04610221087932587,
+        "multicontact_impulse_vel_l2": 0.3580179810523987,
+        "free_flight_vel_mse": 0.030235596001148224,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6429408530811592,
+        "sliding_dilatancy_abs_vz": 0.08468547463417053,
+        "sliding_dilatancy_signed_vz": -0.03609854355454445,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05253090336918831,
+          "H5": 0.06297241896390915,
+          "H15": 0.21171247959136963
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1043165847659111,
+          "H5": 0.12328741699457169,
+          "H15": 0.3967280685901642
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.0901653841137886,
+        "step1_vel_rmse_all": 0.37551364302635193,
+        "contact_impulse_vel_l2": 0.4793233573436737,
+        "contact_impulse_vel_mse": 0.17593777179718018,
+        "multicontact_impulse_vel_l2": 0.43083205819129944,
+        "free_flight_vel_mse": 0.06336639821529388,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.62715745849922,
+        "sliding_dilatancy_abs_vz": 0.09985604137182236,
+        "sliding_dilatancy_signed_vz": -0.047822438180446625,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.08995379507541656,
+          "H5": 0.30230629444122314,
+          "H15": 1.0330649614334106
+        },
+        "rollout_vel_mse": {
+          "H1": 0.17888066172599792,
+          "H5": 0.5920477509498596,
+          "H15": 1.7918498516082764
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.930034875869751,
+        "step1_vel_rmse_all": 0.9836668968200684,
+        "contact_impulse_vel_l2": 1.0532668828964233,
+        "contact_impulse_vel_mse": 0.4292834997177124,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9818757176399231,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.9220729048814813,
+        "rollout_state_mse": {
+          "H1": 0.4855813980102539,
+          "H5": 0.8911026120185852,
+          "H15": 1.352459192276001
+        },
+        "rollout_vel_mse": {
+          "H1": 0.4911716878414154,
+          "H5": 1.0899478197097778,
+          "H15": 1.3567228317260742
+        }
+      }
+    },
+    {
+      "arm": "Veto1f_PRISM_WM_MoE",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 312590,
+      "train_wall_s": 15.335875011980534,
+      "id_test": {
+        "step1_state_mse": 0.022083768621087074,
+        "step1_vel_rmse_all": 0.2000005841255188,
+        "contact_impulse_vel_l2": 0.24635079503059387,
+        "contact_impulse_vel_mse": 0.0457090362906456,
+        "multicontact_impulse_vel_l2": 0.3758852481842041,
+        "free_flight_vel_mse": 0.029398171231150627,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.8080493415314844,
+        "sliding_dilatancy_abs_vz": 0.0902693048119545,
+        "sliding_dilatancy_signed_vz": -0.035919319838285446,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.048737745732069016,
+          "H5": 0.06918659806251526,
+          "H15": 0.15194299817085266
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09667125344276428,
+          "H5": 0.13613758981227875,
+          "H15": 0.27714478969573975
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09326094388961792,
+        "step1_vel_rmse_all": 0.3874048590660095,
+        "contact_impulse_vel_l2": 0.4834204912185669,
+        "contact_impulse_vel_mse": 0.18507972359657288,
+        "multicontact_impulse_vel_l2": 0.44581368565559387,
+        "free_flight_vel_mse": 0.07228299230337143,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.7919433773369654,
+        "sliding_dilatancy_abs_vz": 0.1064869686961174,
+        "sliding_dilatancy_signed_vz": -0.03062301315367222,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.10457547008991241,
+          "H5": 0.30374687910079956,
+          "H15": 0.9784271121025085
+        },
+        "rollout_vel_mse": {
+          "H1": 0.2079741209745407,
+          "H5": 0.5950818657875061,
+          "H15": 1.676682710647583
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.888135552406311,
+        "step1_vel_rmse_all": 0.9317975640296936,
+        "contact_impulse_vel_l2": 0.9441365599632263,
+        "contact_impulse_vel_mse": 0.34403958916664124,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8821478486061096,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.7099257705786584,
+        "rollout_state_mse": {
+          "H1": 0.4503328204154968,
+          "H5": 0.9601662755012512,
+          "H15": 2.3386218547821045
+        },
+        "rollout_vel_mse": {
+          "H1": 0.3916267454624176,
+          "H5": 1.082498550415039,
+          "H15": 2.735584259033203
+        }
+      }
+    },
+    {
+      "arm": "Abl_AnitescuSOCP",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 274022,
+      "train_wall_s": 78.20069742947817,
+      "id_test": {
+        "step1_state_mse": 0.022930577397346497,
+        "step1_vel_rmse_all": 0.20393060147762299,
+        "contact_impulse_vel_l2": 0.25010672211647034,
+        "contact_impulse_vel_mse": 0.04816829040646553,
+        "multicontact_impulse_vel_l2": 0.33811500668525696,
+        "free_flight_vel_mse": 0.02936658449470997,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0034389246720820665,
+        "fp_res_p95": 0.013824913650751114,
+        "cone_active_rate": 0.12503720819950104,
+        "cone_active_in_ff": 0.03125,
+        "unsupervised_contact_auroc": 0.8904848340435075,
+        "sliding_dilatancy_abs_vz": 0.09893321245908737,
+        "sliding_dilatancy_signed_vz": -0.05722964182496071,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.04187870770692825,
+          "H5": 0.06258402019739151,
+          "H15": 0.14060012996196747
+        },
+        "rollout_vel_mse": {
+          "H1": 0.08304718881845474,
+          "H5": 0.12266795337200165,
+          "H15": 0.25736385583877563
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09001082181930542,
+        "step1_vel_rmse_all": 0.38358816504478455,
+        "contact_impulse_vel_l2": 0.47781163454055786,
+        "contact_impulse_vel_mse": 0.1821143627166748,
+        "multicontact_impulse_vel_l2": 0.42468947172164917,
+        "free_flight_vel_mse": 0.06939083337783813,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.002979376818984747,
+        "fp_res_p95": 0.013848299160599709,
+        "cone_active_rate": 0.11422991007566452,
+        "cone_active_in_ff": 0.019244604316546763,
+        "unsupervised_contact_auroc": 0.8462685385672045,
+        "sliding_dilatancy_abs_vz": 0.12211907655000687,
+        "sliding_dilatancy_signed_vz": -0.06600609421730042,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09490322321653366,
+          "H5": 0.2899833619594574,
+          "H15": 1.0240323543548584
+        },
+        "rollout_vel_mse": {
+          "H1": 0.18876293301582336,
+          "H5": 0.5682358741760254,
+          "H15": 1.7684197425842285
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.881670355796814,
+        "step1_vel_rmse_all": 0.9507303237915039,
+        "contact_impulse_vel_l2": 0.9401550889015198,
+        "contact_impulse_vel_mse": 0.340358704328537,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9188321232795715,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 2.989971790157142e-06,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0003124999930150807,
+        "cone_active_in_ff": 0.000106928999144568,
+        "unsupervised_contact_auroc": 0.5318579430999751,
+        "rollout_state_mse": {
+          "H1": 0.43845948576927185,
+          "H5": 0.7639944553375244,
+          "H15": 1.5521039962768555
+        },
+        "rollout_vel_mse": {
+          "H1": 0.42092862725257874,
+          "H5": 0.8684074878692627,
+          "H15": 1.6684088706970215
+        }
+      }
+    },
+    {
+      "arm": "Abl_Phantom1",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 274022,
+      "train_wall_s": 21.29403680935502,
+      "id_test": {
+        "step1_state_mse": 0.023386282846331596,
+        "step1_vel_rmse_all": 0.2066524624824524,
+        "contact_impulse_vel_l2": 0.25332111120224,
+        "contact_impulse_vel_mse": 0.04808703809976578,
+        "multicontact_impulse_vel_l2": 0.3442363739013672,
+        "free_flight_vel_mse": 0.03271045908331871,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 3.076615257668891e-06,
+        "fp_res_p95": 2.184254526582663e-06,
+        "cone_active_rate": 0.06692708283662796,
+        "cone_active_in_ff": 0.013499149659863945,
+        "unsupervised_contact_auroc": 0.827853817809175,
+        "sliding_dilatancy_abs_vz": 0.10035257786512375,
+        "sliding_dilatancy_signed_vz": -0.047364089637994766,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.0493907630443573,
+          "H5": 0.06280391663312912,
+          "H15": 0.1464727371931076
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09806671738624573,
+          "H5": 0.12309199571609497,
+          "H15": 0.2683572769165039
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09500113129615784,
+        "step1_vel_rmse_all": 0.39302292466163635,
+        "contact_impulse_vel_l2": 0.49619022011756897,
+        "contact_impulse_vel_mse": 0.1907016932964325,
+        "multicontact_impulse_vel_l2": 0.43267232179641724,
+        "free_flight_vel_mse": 0.07391653954982758,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 2.143664232789888e-06,
+        "fp_res_p95": 1.1173142411280423e-07,
+        "cone_active_rate": 0.05429687350988388,
+        "cone_active_in_ff": 0.00881294964028777,
+        "unsupervised_contact_auroc": 0.7551642569439594,
+        "sliding_dilatancy_abs_vz": 0.12539520859718323,
+        "sliding_dilatancy_signed_vz": -0.035805102437734604,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.0912819653749466,
+          "H5": 0.30120790004730225,
+          "H15": 1.1468199491500854
+        },
+        "rollout_vel_mse": {
+          "H1": 0.18163710832595825,
+          "H5": 0.5905886292457581,
+          "H15": 1.9905610084533691
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8761772513389587,
+        "step1_vel_rmse_all": 0.941723108291626,
+        "contact_impulse_vel_l2": 0.9058067798614502,
+        "contact_impulse_vel_mse": 0.32265278697013855,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9018039107322693,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0,
+        "cone_active_in_ff": 0.0,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.4440174698829651,
+          "H5": 0.9792885184288025,
+          "H15": 1.7722930908203125
+        },
+        "rollout_vel_mse": {
+          "H1": 0.4230744242668152,
+          "H5": 1.2535699605941772,
+          "H15": 1.9317140579223633
+        }
+      }
+    },
+    {
+      "arm": "Abl_NoNarrowBand",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 274022,
+      "train_wall_s": 17.87118572741747,
+      "id_test": {
+        "step1_state_mse": 0.02319602109491825,
+        "step1_vel_rmse_all": 0.2058023363351822,
+        "contact_impulse_vel_l2": 0.25901076197624207,
+        "contact_impulse_vel_mse": 0.04981138929724693,
+        "multicontact_impulse_vel_l2": 0.3840484619140625,
+        "free_flight_vel_mse": 0.028506295755505562,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 1.8646292119228747e-06,
+        "fp_res_p95": 2.9337368090409655e-09,
+        "cone_active_rate": 0.07209821790456772,
+        "cone_active_in_ff": 0.00701530612244898,
+        "unsupervised_contact_auroc": 0.7635801344347263,
+        "sliding_dilatancy_abs_vz": 0.09794581681489944,
+        "sliding_dilatancy_signed_vz": -0.04667028784751892,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.047879431396722794,
+          "H5": 0.0727187991142273,
+          "H15": 0.14475670456886292
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09503595530986786,
+          "H5": 0.14264799654483795,
+          "H15": 0.2647051513195038
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09206882119178772,
+        "step1_vel_rmse_all": 0.3860889971256256,
+        "contact_impulse_vel_l2": 0.4816399812698364,
+        "contact_impulse_vel_mse": 0.18435421586036682,
+        "multicontact_impulse_vel_l2": 0.4403914213180542,
+        "free_flight_vel_mse": 0.07061530649662018,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 1.5555107211184804e-06,
+        "fp_res_p95": 1.4626655442384617e-09,
+        "cone_active_rate": 0.06590402126312256,
+        "cone_active_in_ff": 0.0035971223021582736,
+        "unsupervised_contact_auroc": 0.7361816954203627,
+        "sliding_dilatancy_abs_vz": 0.10811087489128113,
+        "sliding_dilatancy_signed_vz": -0.039247263222932816,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.0904792994260788,
+          "H5": 0.30060333013534546,
+          "H15": 1.106201171875
+        },
+        "rollout_vel_mse": {
+          "H1": 0.17987556755542755,
+          "H5": 0.5889883637428284,
+          "H15": 1.910581111907959
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8756431341171265,
+        "step1_vel_rmse_all": 0.9359368681907654,
+        "contact_impulse_vel_l2": 0.9019153714179993,
+        "contact_impulse_vel_mse": 0.3161281943321228,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8908241391181946,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0,
+        "cone_active_in_ff": 0.0,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.4557935893535614,
+          "H5": 0.9229736328125,
+          "H15": 1.6840851306915283
+        },
+        "rollout_vel_mse": {
+          "H1": 0.43383678793907166,
+          "H5": 1.1075780391693115,
+          "H15": 1.8301517963409424
+        }
+      }
+    },
+    {
+      "arm": "MoreauWM",
+      "env": "stick_slip_3d",
+      "seed": 101,
+      "params": 274022,
+      "train_wall_s": 17.917081501334906,
+      "id_test": {
+        "step1_state_mse": 0.023035796359181404,
+        "step1_vel_rmse_all": 0.20487527549266815,
+        "contact_impulse_vel_l2": 0.2515222430229187,
+        "contact_impulse_vel_mse": 0.048479799181222916,
+        "multicontact_impulse_vel_l2": 0.34612587094306946,
+        "free_flight_vel_mse": 0.029891451820731163,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 2.752416185103357e-05,
+        "fp_res_p95": 9.412792132934555e-05,
+        "cone_active_rate": 0.08656994253396988,
+        "cone_active_in_ff": 0.014349489795918368,
+        "unsupervised_contact_auroc": 0.845672609703222,
+        "sliding_dilatancy_abs_vz": 0.0951543003320694,
+        "sliding_dilatancy_signed_vz": -0.034607287496328354,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.04454528167843819,
+          "H5": 0.06857151538133621,
+          "H15": 0.13316848874092102
+        },
+        "rollout_vel_mse": {
+          "H1": 0.08843190222978592,
+          "H5": 0.13490140438079834,
+          "H15": 0.24096980690956116
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09474731981754303,
+        "step1_vel_rmse_all": 0.39309242367744446,
+        "contact_impulse_vel_l2": 0.4960477650165558,
+        "contact_impulse_vel_mse": 0.19132384657859802,
+        "multicontact_impulse_vel_l2": 0.4409845471382141,
+        "free_flight_vel_mse": 0.07270960509777069,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 2.0823737941100262e-05,
+        "fp_res_p95": 4.4054118916392326e-05,
+        "cone_active_rate": 0.07327008992433548,
+        "cone_active_in_ff": 0.007733812949640288,
+        "unsupervised_contact_auroc": 0.7756936974692091,
+        "sliding_dilatancy_abs_vz": 0.11571299284696579,
+        "sliding_dilatancy_signed_vz": -0.030043957754969597,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.0952901765704155,
+          "H5": 0.2892790734767914,
+          "H15": 1.124091625213623
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1895640641450882,
+          "H5": 0.566591203212738,
+          "H15": 1.9419864416122437
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8824013471603394,
+        "step1_vel_rmse_all": 0.9465251564979553,
+        "contact_impulse_vel_l2": 0.9084831476211548,
+        "contact_impulse_vel_mse": 0.3244519829750061,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9110639691352844,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0,
+        "cone_active_in_ff": 0.0,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.45543456077575684,
+          "H5": 0.9224315285682678,
+          "H15": 1.7241579294204712
+        },
+        "rollout_vel_mse": {
+          "H1": 0.4463048279285431,
+          "H5": 1.1180390119552612,
+          "H15": 1.8936140537261963
+        }
+      }
+    },
+    {
+      "arm": "B0_SmoothBackbone",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 210950,
+      "train_wall_s": 6.276861451566219,
+      "id_test": {
+        "step1_state_mse": 0.023940328508615494,
+        "step1_vel_rmse_all": 0.20807744562625885,
+        "contact_impulse_vel_l2": 0.2479265332221985,
+        "contact_impulse_vel_mse": 0.04748697206377983,
+        "multicontact_impulse_vel_l2": 0.3502700924873352,
+        "free_flight_vel_mse": 0.03551339730620384,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "sliding_dilatancy_abs_vz": 0.08055569976568222,
+        "sliding_dilatancy_signed_vz": -0.04287901893258095,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05335407331585884,
+          "H5": 0.07121650129556656,
+          "H15": 0.12048391252756119
+        },
+        "rollout_vel_mse": {
+          "H1": 0.10589161515235901,
+          "H5": 0.13999392092227936,
+          "H15": 0.21773631870746613
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09721415489912033,
+        "step1_vel_rmse_all": 0.3896031081676483,
+        "contact_impulse_vel_l2": 0.4773702919483185,
+        "contact_impulse_vel_mse": 0.1842302531003952,
+        "multicontact_impulse_vel_l2": 0.4303319752216339,
+        "free_flight_vel_mse": 0.079676553606987,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "sliding_dilatancy_abs_vz": 0.09888458997011185,
+        "sliding_dilatancy_signed_vz": -0.048943959176540375,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09154784679412842,
+          "H5": 0.3022533059120178,
+          "H15": 1.072842001914978
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1818113923072815,
+          "H5": 0.5914979577064514,
+          "H15": 1.8548614978790283
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8960028290748596,
+        "step1_vel_rmse_all": 0.9324377179145813,
+        "contact_impulse_vel_l2": 0.9453849196434021,
+        "contact_impulse_vel_mse": 0.35290244221687317,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8831378817558289,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.3865903317928314,
+          "H5": 0.804295539855957,
+          "H15": 1.6663793325424194
+        },
+        "rollout_vel_mse": {
+          "H1": 0.2732284963130951,
+          "H5": 0.9290571808815002,
+          "H15": 1.9022475481033325
+        }
+      }
+    },
+    {
+      "arm": "Veto1a_MatchedFLOP_ReLU",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 310150,
+      "train_wall_s": 8.677291326224804,
+      "id_test": {
+        "step1_state_mse": 0.022908465936779976,
+        "step1_vel_rmse_all": 0.20204250514507294,
+        "contact_impulse_vel_l2": 0.24051906168460846,
+        "contact_impulse_vel_mse": 0.04524238035082817,
+        "multicontact_impulse_vel_l2": 0.34239909052848816,
+        "free_flight_vel_mse": 0.03261036425828934,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.7424621863397374,
+        "sliding_dilatancy_abs_vz": 0.0807003453373909,
+        "sliding_dilatancy_signed_vz": -0.047610484063625336,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.04968632757663727,
+          "H5": 0.06730227917432785,
+          "H15": 0.16791515052318573
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09850560873746872,
+          "H5": 0.1320921778678894,
+          "H15": 0.30890020728111267
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09463989734649658,
+        "step1_vel_rmse_all": 0.38067421317100525,
+        "contact_impulse_vel_l2": 0.4753257632255554,
+        "contact_impulse_vel_mse": 0.17740082740783691,
+        "multicontact_impulse_vel_l2": 0.4143750071525574,
+        "free_flight_vel_mse": 0.072691410779953,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.7535228516216154,
+        "sliding_dilatancy_abs_vz": 0.10752438753843307,
+        "sliding_dilatancy_signed_vz": -0.06027724966406822,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09598206728696823,
+          "H5": 0.31270283460617065,
+          "H15": 1.0351625680923462
+        },
+        "rollout_vel_mse": {
+          "H1": 0.19090326130390167,
+          "H5": 0.6119568943977356,
+          "H15": 1.771917700767517
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.9108729958534241,
+        "step1_vel_rmse_all": 0.9400948286056519,
+        "contact_impulse_vel_l2": 0.9563228487968445,
+        "contact_impulse_vel_mse": 0.35371658205986023,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8978346586227417,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.9007698887938409,
+        "rollout_state_mse": {
+          "H1": 0.4382426142692566,
+          "H5": 0.7748351097106934,
+          "H15": 1.569819450378418
+        },
+        "rollout_vel_mse": {
+          "H1": 0.37595775723457336,
+          "H5": 0.8469218015670776,
+          "H15": 1.7173960208892822
+        }
+      }
+    },
+    {
+      "arm": "Veto1a_MatchedFLOP_SwiGLU",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 334726,
+      "train_wall_s": 9.134758897125721,
+      "id_test": {
+        "step1_state_mse": 0.02288041263818741,
+        "step1_vel_rmse_all": 0.2018977254629135,
+        "contact_impulse_vel_l2": 0.24526150524616241,
+        "contact_impulse_vel_mse": 0.048039164394140244,
+        "multicontact_impulse_vel_l2": 0.35585272312164307,
+        "free_flight_vel_mse": 0.027249231934547424,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5397623564077646,
+        "sliding_dilatancy_abs_vz": 0.08426135778427124,
+        "sliding_dilatancy_signed_vz": -0.05127418413758278,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.04645133018493652,
+          "H5": 0.06570471078157425,
+          "H15": 0.14189238846302032
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09214624762535095,
+          "H5": 0.12912853062152863,
+          "H15": 0.2631341218948364
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09735988080501556,
+        "step1_vel_rmse_all": 0.38972344994544983,
+        "contact_impulse_vel_l2": 0.4917755424976349,
+        "contact_impulse_vel_mse": 0.1881939172744751,
+        "multicontact_impulse_vel_l2": 0.4575757682323456,
+        "free_flight_vel_mse": 0.0711674913764,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5716621266093921,
+        "sliding_dilatancy_abs_vz": 0.11190110445022583,
+        "sliding_dilatancy_signed_vz": -0.06266491860151291,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09063791483640671,
+          "H5": 0.29221269488334656,
+          "H15": 1.0511947870254517
+        },
+        "rollout_vel_mse": {
+          "H1": 0.18033874034881592,
+          "H5": 0.571708619594574,
+          "H15": 1.8311764001846313
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.9626333713531494,
+        "step1_vel_rmse_all": 0.9525659084320068,
+        "contact_impulse_vel_l2": 1.1146807670593262,
+        "contact_impulse_vel_mse": 0.46300119161605835,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.919166088104248,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.6716520875300092,
+        "rollout_state_mse": {
+          "H1": 0.49428585171699524,
+          "H5": 1.1774418354034424,
+          "H15": 2.7193984985351562
+        },
+        "rollout_vel_mse": {
+          "H1": 0.407763808965683,
+          "H5": 1.4347202777862549,
+          "H15": 3.5346033573150635
+        }
+      }
+    },
+    {
+      "arm": "Veto1b_UncoupledCone_G_Eye",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 228790,
+      "train_wall_s": 16.231837067753077,
+      "id_test": {
+        "step1_state_mse": 0.02300950698554516,
+        "step1_vel_rmse_all": 0.2034897655248642,
+        "contact_impulse_vel_l2": 0.24610655009746552,
+        "contact_impulse_vel_mse": 0.0451912023127079,
+        "multicontact_impulse_vel_l2": 0.3567129373550415,
+        "free_flight_vel_mse": 0.034382302314043045,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.02157738246023655,
+        "cone_active_in_ff": 0.00350765306122449,
+        "unsupervised_contact_auroc": 0.6111136418853256,
+        "sliding_dilatancy_abs_vz": 0.0863715410232544,
+        "sliding_dilatancy_signed_vz": -0.04908786341547966,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05024096369743347,
+          "H5": 0.06766939908266068,
+          "H15": 0.13897234201431274
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09962020814418793,
+          "H5": 0.13314084708690643,
+          "H15": 0.2515154778957367
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09512428194284439,
+        "step1_vel_rmse_all": 0.38430798053741455,
+        "contact_impulse_vel_l2": 0.4739479124546051,
+        "contact_impulse_vel_mse": 0.1797700673341751,
+        "multicontact_impulse_vel_l2": 0.41994965076446533,
+        "free_flight_vel_mse": 0.07638373970985413,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.02700892835855484,
+        "cone_active_in_ff": 0.004676258992805755,
+        "unsupervised_contact_auroc": 0.6311564340760402,
+        "sliding_dilatancy_abs_vz": 0.10720280557870865,
+        "sliding_dilatancy_signed_vz": -0.06374044716358185,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09470868855714798,
+          "H5": 0.2993796467781067,
+          "H15": 1.051910400390625
+        },
+        "rollout_vel_mse": {
+          "H1": 0.18812274932861328,
+          "H5": 0.5862764120101929,
+          "H15": 1.801736831665039
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.9102961421012878,
+        "step1_vel_rmse_all": 0.9475318193435669,
+        "contact_impulse_vel_l2": 0.9393595457077026,
+        "contact_impulse_vel_mse": 0.34810152649879456,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.912394106388092,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0,
+        "cone_active_in_ff": 0.0,
+        "unsupervised_contact_auroc": 0.5,
+        "rollout_state_mse": {
+          "H1": 0.40222567319869995,
+          "H5": 0.8124796748161316,
+          "H15": 1.916450023651123
+        },
+        "rollout_vel_mse": {
+          "H1": 0.29829633235931396,
+          "H5": 0.9418296217918396,
+          "H15": 2.3571386337280273
+        }
+      }
+    },
+    {
+      "arm": "Veto1c_OrthantLCP_NoFriction",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 274022,
+      "train_wall_s": 18.18297489732504,
+      "id_test": {
+        "step1_state_mse": 0.021564502269029617,
+        "step1_vel_rmse_all": 0.19694839417934418,
+        "contact_impulse_vel_l2": 0.23039689660072327,
+        "contact_impulse_vel_mse": 0.04431328922510147,
+        "multicontact_impulse_vel_l2": 0.32659173011779785,
+        "free_flight_vel_mse": 0.02852865494787693,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 7.191227268776856e-06,
+        "fp_res_p95": 1.28163919725921e-05,
+        "cone_active_rate": 0.0437127985060215,
+        "cone_active_in_ff": 0.01488095238095238,
+        "unsupervised_contact_auroc": 0.9468924818095736,
+        "sliding_dilatancy_abs_vz": 0.07615252584218979,
+        "sliding_dilatancy_signed_vz": -0.024877438321709633,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.04703168943524361,
+          "H5": 0.0636993795633316,
+          "H15": 0.14808572828769684
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09332748502492905,
+          "H5": 0.12505048513412476,
+          "H15": 0.2729927599430084
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09098189324140549,
+        "step1_vel_rmse_all": 0.3799213171005249,
+        "contact_impulse_vel_l2": 0.49033549427986145,
+        "contact_impulse_vel_mse": 0.1795293241739273,
+        "multicontact_impulse_vel_l2": 0.4532391130924225,
+        "free_flight_vel_mse": 0.06611407548189163,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 3.160276264679851e-06,
+        "fp_res_p95": 5.919448085478507e-06,
+        "cone_active_rate": 0.04447544738650322,
+        "cone_active_in_ff": 0.012949640287769784,
+        "unsupervised_contact_auroc": 0.9259155782170381,
+        "sliding_dilatancy_abs_vz": 0.11165783554315567,
+        "sliding_dilatancy_signed_vz": -0.050050038844347,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09629173576831818,
+          "H5": 0.28843721747398376,
+          "H15": 1.049396276473999
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1915844976902008,
+          "H5": 0.5639175772666931,
+          "H15": 1.808577537536621
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8464291095733643,
+        "step1_vel_rmse_all": 0.9385389089584351,
+        "contact_impulse_vel_l2": 0.9469360709190369,
+        "contact_impulse_vel_mse": 0.34089910984039307,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8951740860939026,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0003124999930150807,
+        "cone_active_in_ff": 0.000213857998289136,
+        "unsupervised_contact_auroc": 0.5152460056844835,
+        "rollout_state_mse": {
+          "H1": 0.43458956480026245,
+          "H5": 0.7694903016090393,
+          "H15": 1.246401309967041
+        },
+        "rollout_vel_mse": {
+          "H1": 0.4323456287384033,
+          "H5": 0.8815708756446838,
+          "H15": 1.2585324048995972
+        }
+      }
+    },
+    {
+      "arm": "Veto1d_UnconstrainedQP_DEQ",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 274022,
+      "train_wall_s": 16.893118556588888,
+      "id_test": {
+        "step1_state_mse": 0.02419133670628071,
+        "step1_vel_rmse_all": 0.20822545886039734,
+        "contact_impulse_vel_l2": 0.23841123282909393,
+        "contact_impulse_vel_mse": 0.04711580276489258,
+        "multicontact_impulse_vel_l2": 0.329700767993927,
+        "free_flight_vel_mse": 0.036378756165504456,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.00023926868743728846,
+        "fp_res_p95": 0.0008828084683045745,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5665877843811518,
+        "sliding_dilatancy_abs_vz": 0.0852271094918251,
+        "sliding_dilatancy_signed_vz": -0.04606728255748749,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05224555358290672,
+          "H5": 0.06370488554239273,
+          "H15": 0.1374063789844513
+        },
+        "rollout_vel_mse": {
+          "H1": 0.10367708653211594,
+          "H5": 0.12496503442525864,
+          "H15": 0.25259557366371155
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09400109201669693,
+        "step1_vel_rmse_all": 0.37906143069267273,
+        "contact_impulse_vel_l2": 0.4714895784854889,
+        "contact_impulse_vel_mse": 0.1757124364376068,
+        "multicontact_impulse_vel_l2": 0.4148674011230469,
+        "free_flight_vel_mse": 0.07249557226896286,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.00027733820024877787,
+        "fp_res_p95": 0.0008751710411161184,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5634327489464739,
+        "sliding_dilatancy_abs_vz": 0.10435152053833008,
+        "sliding_dilatancy_signed_vz": -0.06090971827507019,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09195420145988464,
+          "H5": 0.3018467426300049,
+          "H15": 1.0063650608062744
+        },
+        "rollout_vel_mse": {
+          "H1": 0.18295669555664062,
+          "H5": 0.5911346673965454,
+          "H15": 1.735998272895813
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.9200345873832703,
+        "step1_vel_rmse_all": 0.9702358245849609,
+        "contact_impulse_vel_l2": 0.994132399559021,
+        "contact_impulse_vel_mse": 0.3691048324108124,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9565329551696777,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.00036448281025514007,
+        "fp_res_p95": 0.0007072290172800422,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.7395623499544689,
+        "rollout_state_mse": {
+          "H1": 0.43886592984199524,
+          "H5": 0.6919035315513611,
+          "H15": 1.605647325515747
+        },
+        "rollout_vel_mse": {
+          "H1": 0.40114322304725647,
+          "H5": 0.6962662935256958,
+          "H15": 1.748624324798584
+        }
+      }
+    },
+    {
+      "arm": "Veto1e_SpecNormFree_ReLU",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 310153,
+      "train_wall_s": 10.633249081671238,
+      "id_test": {
+        "step1_state_mse": 0.021523326635360718,
+        "step1_vel_rmse_all": 0.1966315060853958,
+        "contact_impulse_vel_l2": 0.23953521251678467,
+        "contact_impulse_vel_mse": 0.0436028353869915,
+        "multicontact_impulse_vel_l2": 0.34166207909584045,
+        "free_flight_vel_mse": 0.029491743072867393,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.544543572923675,
+        "sliding_dilatancy_abs_vz": 0.08490005880594254,
+        "sliding_dilatancy_signed_vz": -0.043281566351652145,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.04650506004691124,
+          "H5": 0.07360172271728516,
+          "H15": 0.12593749165534973
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09222128242254257,
+          "H5": 0.14481405913829803,
+          "H15": 0.23143793642520905
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.08904733508825302,
+        "step1_vel_rmse_all": 0.3723801374435425,
+        "contact_impulse_vel_l2": 0.4638926684856415,
+        "contact_impulse_vel_mse": 0.17126260697841644,
+        "multicontact_impulse_vel_l2": 0.41122567653656006,
+        "free_flight_vel_mse": 0.06620612740516663,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5488021233498638,
+        "sliding_dilatancy_abs_vz": 0.11658681929111481,
+        "sliding_dilatancy_signed_vz": -0.06674566119909286,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09265603870153427,
+          "H5": 0.2840578258037567,
+          "H15": 0.9977383017539978
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1843785047531128,
+          "H5": 0.5553349852561951,
+          "H15": 1.7314261198043823
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8644202947616577,
+        "step1_vel_rmse_all": 0.9555115103721619,
+        "contact_impulse_vel_l2": 1.0675346851348877,
+        "contact_impulse_vel_mse": 0.44451484084129333,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9254257678985596,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.8755760368663594,
+        "rollout_state_mse": {
+          "H1": 0.43391716480255127,
+          "H5": 0.8063173294067383,
+          "H15": 1.5283615589141846
+        },
+        "rollout_vel_mse": {
+          "H1": 0.4388102889060974,
+          "H5": 1.017287015914917,
+          "H15": 1.7006241083145142
+        }
+      }
+    },
+    {
+      "arm": "Veto1f_PRISM_WM_MoE",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 312590,
+      "train_wall_s": 15.258913539350033,
+      "id_test": {
+        "step1_state_mse": 0.02273230068385601,
+        "step1_vel_rmse_all": 0.20197585225105286,
+        "contact_impulse_vel_l2": 0.24130824208259583,
+        "contact_impulse_vel_mse": 0.04709740728139877,
+        "multicontact_impulse_vel_l2": 0.3493921160697937,
+        "free_flight_vel_mse": 0.029088377952575684,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.818345699085495,
+        "sliding_dilatancy_abs_vz": 0.08248628675937653,
+        "sliding_dilatancy_signed_vz": -0.04543931409716606,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.04837020859122276,
+          "H5": 0.06495720893144608,
+          "H15": 0.1339837908744812
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09599410742521286,
+          "H5": 0.12764118611812592,
+          "H15": 0.2456846535205841
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09612607210874557,
+        "step1_vel_rmse_all": 0.3883708417415619,
+        "contact_impulse_vel_l2": 0.48542845249176025,
+        "contact_impulse_vel_mse": 0.186391681432724,
+        "multicontact_impulse_vel_l2": 0.4420848488807678,
+        "free_flight_vel_mse": 0.07178167998790741,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.7913827384694186,
+        "sliding_dilatancy_abs_vz": 0.11298991739749908,
+        "sliding_dilatancy_signed_vz": -0.04935780540108681,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.10759415477514267,
+          "H5": 0.299731582403183,
+          "H15": 1.018896460533142
+        },
+        "rollout_vel_mse": {
+          "H1": 0.21408703923225403,
+          "H5": 0.5874921679496765,
+          "H15": 1.772239327430725
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8860874176025391,
+        "step1_vel_rmse_all": 0.9074884653091431,
+        "contact_impulse_vel_l2": 1.0072773694992065,
+        "contact_impulse_vel_mse": 0.385121613740921,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8351613283157349,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": NaN,
+        "cone_active_in_ff": NaN,
+        "unsupervised_contact_auroc": 0.5540715803416209,
+        "rollout_state_mse": {
+          "H1": 0.41107937693595886,
+          "H5": 0.7742831110954285,
+          "H15": 1.409653902053833
+        },
+        "rollout_vel_mse": {
+          "H1": 0.2968066930770874,
+          "H5": 0.7937115430831909,
+          "H15": 1.4251383543014526
+        }
+      }
+    },
+    {
+      "arm": "Abl_AnitescuSOCP",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 274022,
+      "train_wall_s": 79.1748945005238,
+      "id_test": {
+        "step1_state_mse": 0.023147478699684143,
+        "step1_vel_rmse_all": 0.20359256863594055,
+        "contact_impulse_vel_l2": 0.24383550882339478,
+        "contact_impulse_vel_mse": 0.044693343341350555,
+        "multicontact_impulse_vel_l2": 0.3517473638057709,
+        "free_flight_vel_mse": 0.03542645648121834,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 0.004057577345520258,
+        "fp_res_p95": 0.01305847056210041,
+        "cone_active_rate": 0.10498512536287308,
+        "cone_active_in_ff": 0.03975340136054422,
+        "unsupervised_contact_auroc": 0.9008524426254018,
+        "sliding_dilatancy_abs_vz": 0.08150399476289749,
+        "sliding_dilatancy_signed_vz": -0.048715464770793915,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05026445910334587,
+          "H5": 0.06320454180240631,
+          "H15": 0.13708095252513885
+        },
+        "rollout_vel_mse": {
+          "H1": 0.09968046844005585,
+          "H5": 0.12377145141363144,
+          "H15": 0.24850104749202728
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.0912555605173111,
+        "step1_vel_rmse_all": 0.3754815459251404,
+        "contact_impulse_vel_l2": 0.4679091274738312,
+        "contact_impulse_vel_mse": 0.17016802728176117,
+        "multicontact_impulse_vel_l2": 0.41409456729888916,
+        "free_flight_vel_mse": 0.07611499726772308,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 0.004148703068494797,
+        "fp_res_p95": 0.012997026555240154,
+        "cone_active_rate": 0.10915178805589676,
+        "cone_active_in_ff": 0.038489208633093526,
+        "unsupervised_contact_auroc": 0.8794049032618565,
+        "sliding_dilatancy_abs_vz": 0.11416134238243103,
+        "sliding_dilatancy_signed_vz": -0.0714930072426796,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09818021953105927,
+          "H5": 0.3235461115837097,
+          "H15": 1.0808318853378296
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1952063888311386,
+          "H5": 0.6335577964782715,
+          "H15": 1.8625375032424927
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.900627851486206,
+        "step1_vel_rmse_all": 0.9615088701248169,
+        "contact_impulse_vel_l2": 0.9325912594795227,
+        "contact_impulse_vel_mse": 0.3467777967453003,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.9398195743560791,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 1.3268400834931526e-05,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0010416667209938169,
+        "cone_active_in_ff": 0.000855431993156544,
+        "unsupervised_contact_auroc": 0.5288915257043517,
+        "rollout_state_mse": {
+          "H1": 0.41788622736930847,
+          "H5": 0.8608132600784302,
+          "H15": 1.6378663778305054
+        },
+        "rollout_vel_mse": {
+          "H1": 0.3709683120250702,
+          "H5": 1.0687469244003296,
+          "H15": 1.8619818687438965
+        }
+      }
+    },
+    {
+      "arm": "Abl_Phantom1",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 274022,
+      "train_wall_s": 22.22829222306609,
+      "id_test": {
+        "step1_state_mse": 0.024109777063131332,
+        "step1_vel_rmse_all": 0.20936532318592072,
+        "contact_impulse_vel_l2": 0.25059670209884644,
+        "contact_impulse_vel_mse": 0.04868599399924278,
+        "multicontact_impulse_vel_l2": 0.34675243496894836,
+        "free_flight_vel_mse": 0.03482268378138542,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 2.2446483782800897e-08,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.04739583656191826,
+        "cone_active_in_ff": 0.007334183673469388,
+        "unsupervised_contact_auroc": 0.7528056552291246,
+        "sliding_dilatancy_abs_vz": 0.08384710550308228,
+        "sliding_dilatancy_signed_vz": -0.04549377039074898,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05262742564082146,
+          "H5": 0.06632550060749054,
+          "H15": 0.13981668651103973
+        },
+        "rollout_vel_mse": {
+          "H1": 0.10448523610830307,
+          "H5": 0.13026335835456848,
+          "H15": 0.25608107447624207
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09301940351724625,
+        "step1_vel_rmse_all": 0.3801470398902893,
+        "contact_impulse_vel_l2": 0.4744572937488556,
+        "contact_impulse_vel_mse": 0.17734497785568237,
+        "multicontact_impulse_vel_l2": 0.436231404542923,
+        "free_flight_vel_mse": 0.07152286916971207,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 8.301955745082523e-08,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.04068080335855484,
+        "cone_active_in_ff": 0.004316546762589928,
+        "unsupervised_contact_auroc": 0.7130870061232567,
+        "sliding_dilatancy_abs_vz": 0.11334046721458435,
+        "sliding_dilatancy_signed_vz": -0.06403955072164536,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09021004289388657,
+          "H5": 0.30956631898880005,
+          "H15": 1.1202051639556885
+        },
+        "rollout_vel_mse": {
+          "H1": 0.17926856875419617,
+          "H5": 0.6070143580436707,
+          "H15": 1.9394237995147705
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8877978324890137,
+        "step1_vel_rmse_all": 0.9326704740524292,
+        "contact_impulse_vel_l2": 0.950799286365509,
+        "contact_impulse_vel_mse": 0.35224270820617676,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8836008906364441,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 6.902715204981646e-11,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.015000000596046448,
+        "cone_active_in_ff": 0.014114627887082978,
+        "unsupervised_contact_auroc": 0.6418223460912277,
+        "rollout_state_mse": {
+          "H1": 0.41800716519355774,
+          "H5": 0.9833295345306396,
+          "H15": 1.7806464433670044
+        },
+        "rollout_vel_mse": {
+          "H1": 0.34695762395858765,
+          "H5": 1.2374733686447144,
+          "H15": 2.064793109893799
+        }
+      }
+    },
+    {
+      "arm": "Abl_NoNarrowBand",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 274022,
+      "train_wall_s": 18.414969611912966,
+      "id_test": {
+        "step1_state_mse": 0.024262169376015663,
+        "step1_vel_rmse_all": 0.20983223617076874,
+        "contact_impulse_vel_l2": 0.2504003643989563,
+        "contact_impulse_vel_mse": 0.048036009073257446,
+        "multicontact_impulse_vel_l2": 0.3480696380138397,
+        "free_flight_vel_mse": 0.03658903390169144,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 3.0859595767651626e-07,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.04750744253396988,
+        "cone_active_in_ff": 0.009566326530612245,
+        "unsupervised_contact_auroc": 0.7418131400912014,
+        "sliding_dilatancy_abs_vz": 0.0853380337357521,
+        "sliding_dilatancy_signed_vz": -0.04992660880088806,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.05098563805222511,
+          "H5": 0.07075188308954239,
+          "H15": 0.15067683160305023
+        },
+        "rollout_vel_mse": {
+          "H1": 0.10118046402931213,
+          "H5": 0.13901904225349426,
+          "H15": 0.27518734335899353
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09397704154253006,
+        "step1_vel_rmse_all": 0.3832501173019409,
+        "contact_impulse_vel_l2": 0.47908955812454224,
+        "contact_impulse_vel_mse": 0.17932923138141632,
+        "multicontact_impulse_vel_l2": 0.4364834129810333,
+        "free_flight_vel_mse": 0.07474673539400101,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 3.6818815374317637e-07,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.04296875,
+        "cone_active_in_ff": 0.007194244604316547,
+        "unsupervised_contact_auroc": 0.7085860631882843,
+        "sliding_dilatancy_abs_vz": 0.11544380336999893,
+        "sliding_dilatancy_signed_vz": -0.06506803631782532,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09521156549453735,
+          "H5": 0.3143191933631897,
+          "H15": 1.1540371179580688
+        },
+        "rollout_vel_mse": {
+          "H1": 0.18927152454853058,
+          "H5": 0.6156794428825378,
+          "H15": 1.9917223453521729
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.8789609670639038,
+        "step1_vel_rmse_all": 0.9232678413391113,
+        "contact_impulse_vel_l2": 0.97044438123703,
+        "contact_impulse_vel_mse": 0.3668319284915924,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8653006553649902,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 0.0,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.0003124999930150807,
+        "cone_active_in_ff": 0.000213857998289136,
+        "unsupervised_contact_auroc": 0.5152460056844835,
+        "rollout_state_mse": {
+          "H1": 0.40813255310058594,
+          "H5": 0.9524678587913513,
+          "H15": 1.8616445064544678
+        },
+        "rollout_vel_mse": {
+          "H1": 0.3317093551158905,
+          "H5": 1.171409249305725,
+          "H15": 2.099677085876465
+        }
+      }
+    },
+    {
+      "arm": "MoreauWM",
+      "env": "stick_slip_3d",
+      "seed": 202,
+      "params": 274022,
+      "train_wall_s": 17.937523148953915,
+      "id_test": {
+        "step1_state_mse": 0.02458757907152176,
+        "step1_vel_rmse_all": 0.21123424172401428,
+        "contact_impulse_vel_l2": 0.2514391243457794,
+        "contact_impulse_vel_mse": 0.048700738698244095,
+        "multicontact_impulse_vel_l2": 0.3421965539455414,
+        "free_flight_vel_mse": 0.037041228264570236,
+        "n_contact_frames": 2184,
+        "n_multicontact_frames": 183,
+        "n_free_flight_frames": 1176,
+        "fp_res_mean": 2.4381176899623824e-07,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.04490327462553978,
+        "cone_active_in_ff": 0.006271258503401361,
+        "unsupervised_contact_auroc": 0.7428435545463606,
+        "sliding_dilatancy_abs_vz": 0.08402872830629349,
+        "sliding_dilatancy_signed_vz": -0.048635054379701614,
+        "n_pure_sliding_frames": 741,
+        "rollout_state_mse": {
+          "H1": 0.052684932947158813,
+          "H5": 0.06735149025917053,
+          "H15": 0.15224523842334747
+        },
+        "rollout_vel_mse": {
+          "H1": 0.10455427318811417,
+          "H5": 0.13219842314720154,
+          "H15": 0.27911779284477234
+        }
+      },
+      "ood_low_mu_test": {
+        "step1_state_mse": 0.09598584473133087,
+        "step1_vel_rmse_all": 0.38725754618644714,
+        "contact_impulse_vel_l2": 0.484556645154953,
+        "contact_impulse_vel_mse": 0.18332377076148987,
+        "multicontact_impulse_vel_l2": 0.4367634654045105,
+        "free_flight_vel_mse": 0.0758187472820282,
+        "n_contact_frames": 1545,
+        "n_multicontact_frames": 305,
+        "n_free_flight_frames": 695,
+        "fp_res_mean": 4.701820088826025e-08,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.03783482313156128,
+        "cone_active_in_ff": 0.0034172661870503595,
+        "unsupervised_contact_auroc": 0.7006216386114409,
+        "sliding_dilatancy_abs_vz": 0.11539836972951889,
+        "sliding_dilatancy_signed_vz": -0.06790947169065475,
+        "n_pure_sliding_frames": 1051,
+        "rollout_state_mse": {
+          "H1": 0.09792489558458328,
+          "H5": 0.3182850480079651,
+          "H15": 1.0976427793502808
+        },
+        "rollout_vel_mse": {
+          "H1": 0.1946578174829483,
+          "H5": 0.624036431312561,
+          "H15": 1.8999848365783691
+        }
+      },
+      "free_flight_guardrail": {
+        "step1_state_mse": 0.885211169719696,
+        "step1_vel_rmse_all": 0.9303454756736755,
+        "contact_impulse_vel_l2": 0.9682819247245789,
+        "contact_impulse_vel_mse": 0.36243191361427307,
+        "multicontact_impulse_vel_l2": NaN,
+        "free_flight_vel_mse": 0.8788843154907227,
+        "n_contact_frames": 31,
+        "n_multicontact_frames": 0,
+        "n_free_flight_frames": 1169,
+        "fp_res_mean": 5.293944102535697e-11,
+        "fp_res_p95": 0.0,
+        "cone_active_rate": 0.035208333283662796,
+        "cone_active_in_ff": 0.034538066723695464,
+        "unsupervised_contact_auroc": 0.6331300532575402,
+        "rollout_state_mse": {
+          "H1": 0.4182763993740082,
+          "H5": 1.037026286125183,
+          "H15": 1.9932373762130737
+        },
+        "rollout_vel_mse": {
+          "H1": 0.3518954813480377,
+          "H5": 1.327268362045288,
+          "H15": 2.3438010215759277
+        }
+      }
+    }
+  ]
+}
