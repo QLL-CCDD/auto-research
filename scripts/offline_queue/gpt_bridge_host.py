@@ -3262,11 +3262,13 @@ def _verify_harvest_actual_cost_candidate(
             for ev in (raw_hist or [])
         )
         recs = t.get("attempt_records") or []
+        if not isinstance(recs, list):
+            raise ValueError(f"queue task {tid} for {rk} has malformed attempt_records")
         rec_walls: list[float] = []
         non_resumed_prior_walls: list[float] = []
         for r_idx, r in enumerate(recs):
             if not isinstance(r, dict):
-                continue
+                raise ValueError(f"queue task {tid} for {rk} has malformed attempt_record")
             rw = r.get("wall_s")
             if not (_is_finite_number(rw) and float(rw) > 0):
                 continue

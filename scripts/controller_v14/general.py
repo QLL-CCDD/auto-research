@@ -1352,8 +1352,11 @@ class Controller:
                     raise ValueError("Bridge host record lacks reconciled_harvest proof; run reconcile-harvest --apply first")
                 hstat = rh.get("harvest_status")
                 task_ids = [str(tid) for tid in (rh.get("task_ids") or []) if str(tid)]
-                if rh.get("request") != request_id or hstat not in HARVEST_INFRA_STATUSES or not task_ids:
-                    raise ValueError("reconciled_harvest proof has invalid request, harvest_status, or task_ids")
+                if (rh.get("request") != request_id
+                        or rh.get("mode") != "infrastructure"
+                        or hstat not in HARVEST_INFRA_STATUSES
+                        or not task_ids):
+                    raise ValueError("reconciled_harvest proof has invalid request, mode, harvest_status, or task_ids")
                 actual_f = self._safe_finite_float(rk.get("actual_gpuh"))
                 if actual_f is None or actual_f <= 0:
                     raise ValueError("reconciled_harvest requires positive finite actual_gpuh")
@@ -1905,7 +1908,9 @@ class Controller:
                     raise ValueError(f"science harvest artifact {hp} omits attempt without strict codex_general binding")
                 art_wall_s = _extract_harvest_wall_seconds(art_obj, strict=True, exc_cls=ValueError, label=f"science harvest artifact {hp}")
                 art_cpu_s = _validate_harvest_cpu_seconds(art_obj, strict=True, exc_cls=ValueError, label=f"science harvest artifact {hp}")
-                pos_w_c, _pr_c, nr_prior_c = _extract_attempt_wall_bounds(q_row, exc_cls=ValueError, label=f"queue task {tid_tp}")
+                pos_w_c, _pr_c, nr_prior_c = _extract_attempt_wall_bounds(
+                    q_row, exc_cls=ValueError, label=f"queue task {tid_tp}", strict_record_dicts=True
+                )
                 rem_s_c = 0.0
                 if (str(q_row.get("node") or "") in ("colab-g1", "boden-4090d")
                         and hasattr(self.bridge.host, "_read_g1_remote_duration")):

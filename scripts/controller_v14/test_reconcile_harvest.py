@@ -5425,9 +5425,9 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
             with self.assertRaisesRegex(ValueError, "cannot archive batch with already reported items"):
                 self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_rec)
 
-        # Guard 3: Before upgrading legacy pre-PR142 a02, --close-unstarted-to-accept MUST reject a02!
+        # Guard 3: Before upgrading legacy pre-PR142 a02, --close-unstarted-to-accept MUST reject a02 directly!
         with mock.patch.dict(os.environ, dir_env):
-            with self.assertRaisesRegex(ValueError, "original GPU queue already records this request"):
+            with self.assertRaisesRegex(ValueError, "is not settled on Bridge/controller"):
                 self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_rec, close_unstarted_to_accept=True)
 
         # Upgrade pre-PR142 a02 on Bridge, then verify unsynced controller is blocked until G sync-harvest-upgrade!
@@ -6077,13 +6077,13 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
         bs_retry_acc["by_request_key"][acc_1_id]["status"] = "retry"
         self.save(self.state_path, bs_retry_acc)
         with mock.patch.dict(os.environ, dir_env):
-            with self.assertRaisesRegex(ValueError, "cannot replace active pending_acceptance"):
+            with self.assertRaisesRegex(ValueError, "still running|cannot replace active pending_acceptance"):
                 self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_m2, close_unstarted_to_accept=True)
         bs_pid_acc = copy.deepcopy(bs_sf3)
         bs_pid_acc["jobs"][acc_1_mid]["pid"] = 99999
         self.save(self.state_path, bs_pid_acc)
         with mock.patch.dict(os.environ, dir_env):
-            with self.assertRaisesRegex(ValueError, "cannot replace active pending_acceptance"):
+            with self.assertRaisesRegex(ValueError, "still running|cannot replace active pending_acceptance"):
                 self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_m2, close_unstarted_to_accept=True)
         self.save(self.state_path, bs_sf3)
         # Clean done/BLOCKED pending_acceptance unlocks deadlock (R2-M2)!
@@ -6143,19 +6143,53 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
         self.assertTrue(st_m1["pending_plan"], "advance() MUST auto-plan after manager close_unstarted_to_accept + accept_only + auxiliary verdict!")
         self.assertFalse(res_path.exists())
 
-        # R2-M1 part 2: can_retry_engineering MUST NOT raise KeyError when a closed unstarted slot has no 'request' key!
+        # R2-M1 part 2 / R3-SF1: can_retry_engineering MUST return True (without KeyError or swallowing exceptions)
+        # when a pure engineering batch contains a closed unstarted slot with no 'request' key!
         st_eng_chk = copy.deepcopy(st_m1)
+        st_eng_chk["local_reopens"] = []
         st_eng_chk["history"][-1]["items"]["reconcile"]["outcome"] = "infrastructure"
-        st_eng_chk["history"][-1]["items"]["reconcile"]["cost"] = {"gpu_hours": 0.05, "cpu_seconds": 10.0}
+        st_eng_chk["history"][-1]["items"]["reconcile"]["cost"] = {"gpu_hours": 0.0, "cpu_seconds": 3.0}
         st_eng_chk["history"][-1]["items"]["z02"]["cost"] = {"gpu_hours": 0.005, "cpu_seconds": 16.0}
-        # z03 has status='not_run', outcome='not_run', and NO 'request' key -> must NOT raise KeyError!
+        # z03 has status='not_run', outcome='not_run', and NO 'request' key -> must NOT raise KeyError and MUST return True!
         self.assertNotIn("request", st_eng_chk["history"][-1]["items"]["z03"])
-        try:
-            general_local.can_retry_engineering(self.ctrl, st_eng_chk)
-        except general_local.ResourceCostMismatch:
-            pass
+        self.assertTrue(general_local.can_retry_engineering(self.ctrl, st_eng_chk))
 
-        # R2-M4 real archive + R3-P1-2 sign() (> 0.15 GPUh Plan A budget MUST NOT trip engineering circuit-breaker!):
+        # R3-M1 part 2 (unmodified st_m1): appending a fresh 0.01 GPUh infrastructure batch ev2 after manager-adjudicated
+        # auxiliary batch ev1 MUST NOT penetrate into ev1's completed slot; can_retry_engineering MUST return True!
+        st_ev2_chk = copy.deepcopy(st_m1)
+        ev2_entry = copy.deepcopy(st_ev2_chk["history"][-1])
+        ev2_entry["event"] = "NV77-03-v2-r3m1ev2000000001"
+        ev2_entry["items"] = {
+            "ev2_probe": {
+                "status": "not_run",
+                "outcome": "infrastructure",
+                "cost": {"gpu_hours": 0.0, "cpu_seconds": 5.0},
+                "contract": {"budget": {"gpu_hours": 0.15, "cpu_seconds": 20}},
+            }
+        }
+        st_ev2_chk["history"].append(ev2_entry)
+        self.assertEqual(st_ev2_chk["history"][0]["items"]["reconcile"]["outcome"], "completed")
+        self.assertTrue(general_local.can_retry_engineering(self.ctrl, st_ev2_chk))
+
+        # R3-M1 part 1 (unmodified st_m1): transient stall on pending_plan -> ops_recover(mode='replan') ->
+        # MUST STILL allow signing the 0.25 GPUh (> 0.15 cap) Plan A batch without circuit-breaker false positive!
+        plan_1_id = st_m1["pending_plan"]
+        plan_1_mid = self.spawned[-1]
+        bs_p1 = self.host._state()
+        bs_p1["jobs"][plan_1_mid].update(status="reconcile_needed", verdict="BLOCKED", rc=-10, pid=None, worker_pid=None)
+        bs_p1["by_request_key"][plan_1_id].update(status="reconcile_needed", verdict="BLOCKED")
+        self.save(self.state_path, bs_p1)
+        general_local.publish_result(
+            self.ctrl, area, general_local.read_state(area), "review",
+            f"{plan_1_id}: transient read-only plan stall after auxiliary accept",
+            review_kind=general_local.REVIEW_KIND_ENGINEERING,
+        )
+        with mock.patch.dict(os.environ, mon_env):
+            r_p1_ops = self.ctrl.ops_recover(self.topic, self.due, "recover pending_plan after close_unstarted_to_accept")
+        self.assertEqual(r_p1_ops["mode"], "replan")
+        self.host.tick(spawn=self.spawn)
+
+        # R2-M4 real archive + R3-M1/R3-P1-2 sign() (> 0.15 GPUh Plan A budget MUST NOT trip engineering circuit-breaker!):
         # Sign the newly armed plan (0.25 GPUh > 0.15 cap!) -> start it -> Bridge settles & upgrades -> REAL reopen_handoff -> 2x sync!
         def one_item_plan_m4(packet):
             ans = orig_plan_answer(packet)

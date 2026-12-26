@@ -719,6 +719,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 return False
             return (
                 rh.get("request") == rk_id
+                and rh.get("mode") == "infrastructure"
                 and rh.get("harvest_status") in HARVEST_INFRA_STATUSES
                 and bool(rh.get("task_ids"))
             )
@@ -784,10 +785,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 "a zero_side_effect_verified or harvest-reconciled execution request_sha256, or codex_result.json result_sha256"
             )
 
-        running_rks = [
-            rk for rk, row in by_rk.items()
-            if row.get("topic") == topic and row.get("status") == "running"
-        ]
+        running_rks = _active_topic_bridge_rks(by_rk, jobs_map_reopen, topic)
         if running_rks:
             raise ValueError(f"cannot reopen-handoff while Bridge requests are still running: {running_rks}")
 
@@ -1559,6 +1557,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 return False
             return (
                 rh.get("request") == rk_id
+                and rh.get("mode") == "infrastructure"
                 and rh.get("harvest_status") in HARVEST_INFRA_STATUSES
                 and bool(rh.get("task_ids"))
             )
@@ -1852,10 +1851,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         if registration.read_bytes() != encoded(pack):
             raise ValueError("original registration changed")
 
-        running_rks = [
-            rk for rk, row in by_rk.items()
-            if row.get("topic") == topic and row.get("status") == "running"
-        ]
+        running_rks = _active_topic_bridge_rks(by_rk, jobs_map, topic)
         if running_rks:
             raise ValueError(f"cannot ops-recover while Bridge requests are still running: {running_rks}")
 
@@ -2796,12 +2792,49 @@ def _assert_booked_harvest_matches(state, rh_rk, add_gpu, add_cpu, *, host_upgra
             )
 
 
+_ACTIVE_BRIDGE_STATUSES = frozenset({"running", "recovery_pending", "local_retry", "retry"})
+
+
+def _active_topic_bridge_rks(by_rk, jobs_map, topic):
+    """Return Bridge request keys for `topic` that are still running, queued for retry, or holding live PIDs."""
+    active = []
+    for rk, row in (by_rk or {}).items():
+        if not isinstance(row, dict) or row.get("topic") != topic:
+            continue
+        mid = row.get("primary_mail")
+        job = (jobs_map or {}).get(mid) if isinstance(mid, str) else None
+        if (row.get("status") in _ACTIVE_BRIDGE_STATUSES
+                or (isinstance(job, dict) and (
+                    job.get("status") in _ACTIVE_BRIDGE_STATUSES
+                    or job.get("pid") is not None
+                    or job.get("worker_pid") is not None
+                ))):
+            active.append(rk)
+    return active
+
+
+def _batch_is_manager_adjudicated_closeout(state, entry):
+    """Return True iff `entry` was explicitly closed out to acceptance via manager `close_unstarted_to_accept` approval."""
+    ev = entry.get("event") if isinstance(entry, dict) else None
+    if not ev:
+        return False
+    return any(
+        isinstance(r, dict)
+        and r.get("mode") == "close_unstarted_to_accept"
+        and r.get("batch_event") == ev
+        and isinstance(r.get("approval"), dict)
+        and not r.get("ops_recovery")
+        for r in (state.get("local_reopens") or [])
+    )
+
+
 def _trailing_engineering_streak(state, *, controller=None, area=None):
     """Count trailing consecutive non-verified-science engineering batches & GPUh across history + reopened batches."""
     history = state.get("history") or []
     last_completed_idx = -1
     for idx, entry in enumerate(history):
-        if _batch_has_verified_science(entry, controller=controller, area=area):
+        if (_batch_has_verified_science(entry, controller=controller, area=area)
+                or _batch_is_manager_adjudicated_closeout(state, entry)):
             last_completed_idx = idx
     streak_batches = 0
     streak_gpuh = 0.0
@@ -2869,8 +2902,9 @@ def _is_manager_closed_to_accept_handoff(state, batch_ev):
 def _engineering_sign_streak(state, *, controller=None, area=None):
     """Return (enforce_eng_cap, streak_gpuh) for pre-sign circuit-breaker enforcement on local autonomous retries."""
     history = state.get("history") or []
-    hist_tail_is_eng = bool(history) and not _batch_has_verified_science(
-        history[-1], controller=controller, area=area
+    hist_tail_is_eng = bool(history) and not (
+        _batch_has_verified_science(history[-1], controller=controller, area=area)
+        or _batch_is_manager_adjudicated_closeout(state, history[-1])
     )
     reopened = state.get("reopened_batches") or []
     trailing_reopens = [
@@ -2975,7 +3009,9 @@ def can_retry_engineering(controller, state, *, tasks_snapshot=None):
     hist_streak_batches = 0
     for batch_entry in reversed(history):
         items = batch_entry.get("items") or {}
-        if not items or _batch_has_verified_science(batch_entry, controller=controller, area=area):
+        if (not items
+                or _batch_has_verified_science(batch_entry, controller=controller, area=area)
+                or _batch_is_manager_adjudicated_closeout(state, batch_entry)):
             break
         batch_gpuh = 0.0
         for slot in items.values():
