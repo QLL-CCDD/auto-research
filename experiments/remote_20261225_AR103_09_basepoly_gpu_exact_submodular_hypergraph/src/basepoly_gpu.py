@@ -107,12 +107,17 @@ class BasePolyLib:
         fn.argtypes = [ci, vp, vp, vp, vp, ci, ci, cd, vp, vp, vp]
         fn.restype = None
 
-        # Single-pass fused Halpern update
+        # Single-pass fused Halpern update (f64 & f32)
         fn_h = self.lib.launch_halpern_update_f64
         fn_h.argtypes = [ci64, vp, vp, vp, cd, cd, cd, vp]
         fn_h.restype = None
 
-        # Single-pass fused ADMM prep & post-prox kernels (G12 parity)
+        cf = ctypes.c_float
+        fn_hf = self.lib.launch_halpern_update_f32
+        fn_hf.argtypes = [ci64, vp, vp, vp, cf, cf, cf, vp]
+        fn_hf.restype = None
+
+        # Single-pass fused ADMM prep & post-prox kernels (G12 parity, f64 & f32)
         fn_ap = self.lib.launch_admm_prep_f64
         fn_ap.argtypes = [ci64, vp, vp, vp, vp, cd, cd, vp, vp, vp]
         fn_ap.restype = None
@@ -120,6 +125,14 @@ class BasePolyLib:
         fn_az = self.lib.launch_admm_post_zu_f64
         fn_az.argtypes = [ci64, vp, vp, cd, vp, vp, vp, vp]
         fn_az.restype = None
+
+        fn_apf = self.lib.launch_admm_prep_f32
+        fn_apf.argtypes = [ci64, vp, vp, vp, vp, cf, cf, vp, vp, vp]
+        fn_apf.restype = None
+
+        fn_azf = self.lib.launch_admm_post_zu_f32
+        fn_azf.argtypes = [ci64, vp, vp, cf, vp, vp, vp, vp]
+        fn_azf.restype = None
 
     @classmethod
     def get(cls, so_path: Optional[str] = None) -> "BasePolyLib":

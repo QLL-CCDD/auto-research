@@ -62,19 +62,26 @@ def _bind_newton_pava(lib_obj: BasePolyLib) -> None:
         "launch_newton_pava_tier3a_f64",
         "launch_newton_pava_tier3b_f64",
         "launch_newton_pava_tier3_f64",
+        "launch_newton_pava_tier1_f32",
+        "launch_newton_pava_tier2_f32",
+        "launch_newton_pava_tier3a_f32",
+        "launch_newton_pava_tier3b_f32",
+        "launch_newton_pava_tier3_f32",
     ]:
         fn = getattr(lib_obj.lib, name)
         fn.argtypes = sig123
         fn.restype = None
 
-    fn4 = lib_obj.lib.launch_newton_pava_tier4_f64
-    fn4.argtypes = [
+    sig4 = [
         ci, ci64, ci64, vp, vp, vp, vp, vp,
         vp, vp, vp, vp, vp, vp, ci,
         vp, vp, vp, csz,
         vp, vp, vp, vp, vp, vp, vp, vp, vp, vp,
     ]
-    fn4.restype = None
+    for name4 in ["launch_newton_pava_tier4_f64", "launch_newton_pava_tier4_f32"]:
+        fn4 = getattr(lib_obj.lib, name4)
+        fn4.argtypes = sig4
+        fn4.restype = None
     lib_obj._newton_bound = True
 
 
@@ -91,53 +98,57 @@ def newton_pava_prox_gpu(
     """Single-sort exact semismooth Newton-PAVA for True QDSFM (p=2):
        min_{t>=0, y in t B(f_r)} 0.5*||y - v||^2 + (1/(2*alpha_r))*t^2
        where v = a_y*y_in + a_x*K x_bar, alpha_r = w_r / sigma_r.
+    Supports native FP64 (exact certificates) and pure FP32 (warm-start).
     """
-    assert hg.dtype == torch.float64, "Exact Newton-PAVA runs in native FP64"
+    assert hg.dtype in (torch.float64, torch.float32), "Newton-PAVA supports float64 and float32"
+    is_f64 = (hg.dtype == torch.float64)
+    suf = "f64" if is_f64 else "f32"
+    eb = 8 if is_f64 else 4
     _bind_newton_pava(hg.lib)
     if y_out is None:
         y_out = torch.empty_like(y_in)
     if t_out is None:
-        t_out = torch.empty(hg.R, dtype=torch.float64, device=hg.device)
+        t_out = torch.empty(hg.R, dtype=hg.dtype, device=hg.device)
 
     stream = hg._stream()
 
-    def sptr(t: Optional[torch.Tensor], off: int, eb: int = 8) -> ctypes.c_void_p:
+    def sptr(t: Optional[torch.Tensor], off: int, elem_b: int = eb) -> ctypes.c_void_p:
         if t is None:
             return ctypes.c_void_p(0)
-        return ctypes.c_void_p(t.data_ptr() + off * eb)
+        return ctypes.c_void_p(t.data_ptr() + off * elem_b)
 
     if hg.n_t1 > 0:
-        hg.lib.lib.launch_newton_pava_tier1_f64(
+        getattr(hg.lib.lib, f"launch_newton_pava_tier1_{suf}")(
             hg.n_t1, _ptr(hg.ptr), _ptr(hg.node_idx),
             _ptr(y_in), _ptr(x_bar), _ptr(a_y), _ptr(a_x),
             _ptr(alpha_r), _ptr(hg.delta_csr), hg.cut_type,
             _ptr(y_out), _ptr(t_out), stream,
         )
     if hg.n_t2 > 0:
-        hg.lib.lib.launch_newton_pava_tier2_f64(
+        getattr(hg.lib.lib, f"launch_newton_pava_tier2_{suf}")(
             hg.n_t2, sptr(hg.ptr, hg.off2, 8), _ptr(hg.node_idx),
             _ptr(y_in), _ptr(x_bar), sptr(a_y, hg.off2), sptr(a_x, hg.off2),
             sptr(alpha_r, hg.off2), _ptr(hg.delta_csr), hg.cut_type,
             _ptr(y_out), sptr(t_out, hg.off2), stream,
         )
     if hg.n_t3a > 0:
-        hg.lib.lib.launch_newton_pava_tier3a_f64(
+        getattr(hg.lib.lib, f"launch_newton_pava_tier3a_{suf}")(
             hg.n_t3a, sptr(hg.ptr, hg.off3a, 8), _ptr(hg.node_idx),
             _ptr(y_in), _ptr(x_bar), sptr(a_y, hg.off3a), sptr(a_x, hg.off3a),
             sptr(alpha_r, hg.off3a), _ptr(hg.delta_csr), hg.cut_type,
             _ptr(y_out), sptr(t_out, hg.off3a), stream,
         )
     if hg.n_t3b > 0:
-        hg.lib.lib.launch_newton_pava_tier3b_f64(
+        getattr(hg.lib.lib, f"launch_newton_pava_tier3b_{suf}")(
             hg.n_t3b, sptr(hg.ptr, hg.off3b, 8), _ptr(hg.node_idx),
             _ptr(y_in), _ptr(x_bar), sptr(a_y, hg.off3b), sptr(a_x, hg.off3b),
             sptr(alpha_r, hg.off3b), _ptr(hg.delta_csr), hg.cut_type,
             _ptr(y_out), sptr(t_out, hg.off3b), stream,
         )
     if hg.n_t4 > 0:
-        if not hasattr(hg, "t4_scratch_sd"):
-            hg.t4_scratch_sd = torch.empty(hg.nnz_t4, dtype=torch.float64, device=hg.device)
-        hg.lib.lib.launch_newton_pava_tier4_f64(
+        if not hasattr(hg, "t4_scratch_sd") or hg.t4_scratch_sd.dtype != hg.dtype:
+            hg.t4_scratch_sd = torch.empty(hg.nnz_t4, dtype=hg.dtype, device=hg.device)
+        getattr(hg.lib.lib, f"launch_newton_pava_tier4_{suf}")(
             hg.n_t4, hg.nnz_t4, hg.base_offset_t4,
             _ptr(hg.ptr), sptr(hg.ptr, hg.off4, 8), _ptr(hg.rel_offsets_t4),
             _ptr(hg.edge_of_elem_t4), _ptr(hg.node_idx),
@@ -281,10 +292,16 @@ def solve_pdhg_unified(
     tol_rel_gap: Optional[float] = None,
     check_every: int = 25,
     time_limit_s: float = 15.0,
+    x_init: Optional[torch.Tensor] = None,
+    y_init: Optional[torch.Tensor] = None,
+    fp32_rel_res_tol: float = 2e-3,
 ) -> Dict:
-    """Covers BasePoly-GPU Inc-rHPDHG (alpha in {0, 0.5}), PC'11 PlainPDHG (sigma0=1,10), and Veto-1A."""
+    """Covers BasePoly-GPU Inc-rHPDHG (alpha in {0, 0.5}), PC'11 PlainPDHG (sigma0=1,10), and Veto-1A.
+    Supports native FP64 (exact gap certification) and pure FP32 warm-start mode.
+    """
     device = hg.device
     dtype = hg.dtype
+    is_f64 = (dtype == torch.float64)
     N, R, nnz = hg.N, hg.R, hg.nnz
     if W_node is None:
         W_node = torch.ones(N, dtype=dtype, device=device)
@@ -321,11 +338,14 @@ def solve_pdhg_unified(
     tau_vec = eta / (sigma0 * d_x)
     alpha_prox = w_edge / sigma_vec if p == 2 else None
 
-    x = a.clone() if p == 2 else torch.zeros(N, dtype=dtype, device=device)
-    y = torch.zeros(nnz, dtype=dtype, device=device)
+    x = x_init.to(device=device, dtype=dtype).clone() if x_init is not None else (a.clone() if p == 2 else torch.zeros(N, dtype=dtype, device=device))
+    if y_init is not None:
+        y = y_init.to(device=device, dtype=dtype).clone()
+    else:
+        y = torch.zeros(nnz, dtype=dtype, device=device)
+        if p == 1:
+            y = hg.project(y)
     t_r = torch.zeros(R, dtype=dtype, device=device)
-    if p == 1:
-        y = hg.project(y)
 
     x_anchor = x.clone()
     y_anchor = y.clone()
@@ -337,6 +357,7 @@ def solve_pdhg_unified(
     inner_t = 0
     r_anchor = float("inf")
     r_prev = float("inf")
+    fp_res0 = None
     restarts = 0
     history = []
 
@@ -380,8 +401,9 @@ def solve_pdhg_unified(
             c_v = 0.0 if reflection_rho == 1.0 else wt_ref * (1.0 - reflection_rho)
             c_vn = wt_ref * reflection_rho
             stream = hg._stream()
-            hg.lib.lib.launch_halpern_update_f64(N, _ptr(x), _ptr(x_next), _ptr(x_anchor), c_v, c_vn, wt_anch, stream)
-            hg.lib.lib.launch_halpern_update_f64(nnz, _ptr(y), _ptr(y_next), _ptr(y_anchor), c_v, c_vn, wt_anch, stream)
+            fn_h = hg.lib.lib.launch_halpern_update_f64 if is_f64 else hg.lib.lib.launch_halpern_update_f32
+            fn_h(N, _ptr(x), _ptr(x_next), _ptr(x_anchor), c_v, c_vn, wt_anch, stream)
+            fn_h(nnz, _ptr(y), _ptr(y_next), _ptr(y_anchor), c_v, c_vn, wt_anch, stream)
         else:
             x, x_next = x_next, x
             y, y_next = y_next, y
@@ -389,28 +411,43 @@ def solve_pdhg_unified(
         if it % check_every == 0 or it == max_iters:
             y_feas = y_next if use_halpern else y
             x_cur = x_next if use_halpern else x
-            if p == 2:
-                cert = certificate_p2_qdsfm(hg, x_cur, y_feas, t_r, a, W_node, w_edge)
+            if is_f64:
+                if p == 2:
+                    cert = certificate_p2_qdsfm(hg, x_cur, y_feas, t_r, a, W_node, w_edge)
+                else:
+                    cert = certificate_p1_tv(hg, x_cur, y_feas, c_p1)
+                cur_gap = cert["abs_gap"]
+                cur_rel = cert["rel_gap"]
+                if cur_gap < best_gap:
+                    best_gap = cur_gap
+                    best_rel_gap = cur_rel
+                    best_x = x_cur.clone()
+                    best_y = y_feas.clone()
+                    best_t = t_r.clone()
+
+                torch.cuda.synchronize(device)
+                elapsed = time.perf_counter() - t_start
+                history.append({"iter": it, "time_s": elapsed, "gap": cur_gap, "rel_gap": cur_rel, "sigma0": sigma0})
+
+                if cur_gap <= tol_gap or (tol_rel_gap is not None and cur_rel <= tol_rel_gap):
+                    converged = True
+                    break
+                if elapsed >= time_limit_s:
+                    break
             else:
-                cert = certificate_p1_tv(hg, x_cur, y_feas, c_p1)
-            cur_gap = cert["abs_gap"]
-            cur_rel = cert["rel_gap"]
-            if cur_gap < best_gap:
-                best_gap = cur_gap
-                best_rel_gap = cur_rel
-                best_x = x_cur.clone()
-                best_y = y_feas.clone()
-                best_t = t_r.clone()
-
-            torch.cuda.synchronize(device)
-            elapsed = time.perf_counter() - t_start
-            history.append({"iter": it, "time_s": elapsed, "gap": cur_gap, "rel_gap": cur_rel, "sigma0": sigma0})
-
-            if cur_gap <= tol_gap or (tol_rel_gap is not None and cur_rel <= tol_rel_gap):
-                converged = True
-                break
-            if elapsed >= time_limit_s:
-                break
+                # Pure FP32 warm-start mode: stop on relative fixed-point residual (zero FP64 overhead)
+                if fp_res0 is None and fp_res > 0.0:
+                    fp_res0 = fp_res
+                rel_fp = (fp_res / fp_res0) if (fp_res0 and fp_res0 > 0.0) else 1.0
+                best_x = x_cur
+                best_y = y_feas
+                best_t = t_r
+                torch.cuda.synchronize(device)
+                elapsed = time.perf_counter() - t_start
+                history.append({"iter": it, "time_s": elapsed, "fp_res": fp_res, "rel_fp_res": rel_fp, "sigma0": sigma0})
+                if rel_fp <= fp32_rel_res_tol or elapsed >= time_limit_s:
+                    converged = (rel_fp <= fp32_rel_res_tol)
+                    break
 
             if use_halpern and use_restart:
                 if r_anchor == float("inf"):
@@ -476,6 +513,9 @@ def solve_overrelaxed_admm(
     tol_rel_gap: Optional[float] = None,
     check_every: int = 25,
     time_limit_s: float = 15.0,
+    z_init: Optional[torch.Tensor] = None,
+    u_init: Optional[torch.Tensor] = None,
+    fp32_rel_res_tol: float = 2e-3,
 ) -> Dict:
     """Over-Relaxed Consensus ADMM (omega=1.5, Boyd residual balancing) on identical CSR kernels!
     Splits 0.5*||x - a||_W^2 + sum_r phi_r(z_r) s.t. z = K x:
@@ -487,6 +527,7 @@ def solve_overrelaxed_admm(
     """
     device = hg.device
     dtype = hg.dtype
+    is_f64 = (dtype == torch.float64)
     N, R, nnz = hg.N, hg.R, hg.nnz
     if W_node is None:
         W_node = torch.ones(N, dtype=dtype, device=device)
@@ -505,9 +546,9 @@ def solve_overrelaxed_admm(
     rho_vec = torch.full((R,), rho, dtype=dtype, device=device)
     alpha_prox = w_edge / rho_vec if p == 2 else None
 
-    z = a[hg.node_idx].clone() if p == 2 else torch.zeros(nnz, dtype=dtype, device=device)
-    u = torch.zeros(nnz, dtype=dtype, device=device)
-    zu = z.clone()
+    z = z_init.to(device=device, dtype=dtype).clone() if z_init is not None else (a[hg.node_idx].clone() if p == 2 else torch.zeros(nnz, dtype=dtype, device=device))
+    u = u_init.to(device=device, dtype=dtype).clone() if u_init is not None else torch.zeros(nnz, dtype=dtype, device=device)
+    zu = (z + u).clone()
     q_buf = torch.empty(nnz, dtype=dtype, device=device)
     v_buf = torch.empty(nnz, dtype=dtype, device=device)
     y = torch.zeros(nnz, dtype=dtype, device=device)
@@ -518,6 +559,7 @@ def solve_overrelaxed_admm(
 
     history = []
     rho_updates = 0
+    res0 = None
     torch.cuda.synchronize(device)
     t_start = time.perf_counter()
     cert = None
@@ -527,17 +569,20 @@ def solve_overrelaxed_admm(
     converged = False
     iters_done = 0
 
+    fn_ap = hg.lib.lib.launch_admm_prep_f64 if is_f64 else hg.lib.lib.launch_admm_prep_f32
+    fn_az = hg.lib.lib.launch_admm_post_zu_f64 if is_f64 else hg.lib.lib.launch_admm_post_zu_f32
+
     for it in range(1, max_iters + 1):
         iters_done = it
         is_check = (it % check_every == 0 or it == max_iters)
-        if is_check and adaptive_rho:
+        if is_check and (adaptive_rho or not is_f64):
             z_prev.copy_(z)
 
         hg.kt_mul(zu, out=kt_zu)
         x = (Wa + rho * kt_zu) / (W_node + rho * hg.deg)
 
         stream = hg._stream()
-        hg.lib.lib.launch_admm_prep_f64(
+        fn_ap(
             nnz, _ptr(hg.node_idx), _ptr(x), _ptr(z), _ptr(u),
             omega, rho, _ptr(q_buf), _ptr(v_buf), stream,
         )
@@ -547,43 +592,61 @@ def solve_overrelaxed_admm(
         else:
             hg.project(v_buf, y_out=y)
 
-        hg.lib.lib.launch_admm_post_zu_f64(
+        fn_az(
             nnz, _ptr(q_buf), _ptr(y), 1.0 / rho,
             _ptr(z), _ptr(u), _ptr(zu), stream,
         )
 
         if is_check:
-            if p == 2:
-                cert = certificate_p2_qdsfm(hg, x, y, t_r, a, W_node, w_edge)
-            else:
-                cert = certificate_p1_tv(hg, x, y, c_p1)
-            cur_gap = cert["abs_gap"]
-            cur_rel = cert["rel_gap"]
-            if cur_gap < best_gap:
-                best_gap = cur_gap
-                best_rel_gap = cur_rel
-                best_x = x.clone()
-                if best_y is None:
-                    best_y = y.clone()
+            if is_f64:
+                if p == 2:
+                    cert = certificate_p2_qdsfm(hg, x, y, t_r, a, W_node, w_edge)
                 else:
-                    best_y.copy_(y)
+                    cert = certificate_p1_tv(hg, x, y, c_p1)
+                cur_gap = cert["abs_gap"]
+                cur_rel = cert["rel_gap"]
+                if cur_gap < best_gap:
+                    best_gap = cur_gap
+                    best_rel_gap = cur_rel
+                    best_x = x.clone()
+                    if best_y is None:
+                        best_y = y.clone()
+                    else:
+                        best_y.copy_(y)
 
-            torch.cuda.synchronize(device)
-            elapsed = time.perf_counter() - t_start
-            history.append({"iter": it, "time_s": elapsed, "gap": cur_gap, "rel_gap": cur_rel, "rho": rho})
+                torch.cuda.synchronize(device)
+                elapsed = time.perf_counter() - t_start
+                history.append({"iter": it, "time_s": elapsed, "gap": cur_gap, "rel_gap": cur_rel, "rho": rho})
 
-            if cur_gap <= tol_gap or (tol_rel_gap is not None and cur_rel <= tol_rel_gap):
-                converged = True
-                break
-            if elapsed >= time_limit_s:
-                break
+                if cur_gap <= tol_gap or (tol_rel_gap is not None and cur_rel <= tol_rel_gap):
+                    converged = True
+                    break
+                if elapsed >= time_limit_s:
+                    break
+            else:
+                r_p = float(torch.norm(x[hg.node_idx] - z).item())
+                hg.kt_mul(z - z_prev, out=kt_dz)
+                r_d = float(rho * torch.norm(kt_dz).item())
+                cur_res = math.sqrt(r_p * r_p + r_d * r_d)
+                if res0 is None and cur_res > 0.0:
+                    res0 = cur_res
+                rel_r = (cur_res / res0) if (res0 and res0 > 0.0) else 1.0
+                best_x = x
+                best_y = y
+                torch.cuda.synchronize(device)
+                elapsed = time.perf_counter() - t_start
+                history.append({"iter": it, "time_s": elapsed, "rel_res": rel_r, "rho": rho})
+                if rel_r <= fp32_rel_res_tol or elapsed >= time_limit_s:
+                    converged = (rel_r <= fp32_rel_res_tol)
+                    break
 
             # Exact Boyd et al. (2011) consensus primal-dual residual balancing:
             # Constraint z - K x = 0 => r_p = ||K x - z||_2, r_d = rho * ||K^T (z - z_prev)||_2!
             if adaptive_rho and it >= 2 * check_every:
-                r_p = float(torch.norm(x[hg.node_idx] - z).item())
-                hg.kt_mul(z - z_prev, out=kt_dz)
-                r_d = float(rho * torch.norm(kt_dz).item())
+                if is_f64:
+                    r_p = float(torch.norm(x[hg.node_idx] - z).item())
+                    hg.kt_mul(z - z_prev, out=kt_dz)
+                    r_d = float(rho * torch.norm(kt_dz).item())
                 if r_p > 10.0 * r_d and rho < 1e4:
                     rho *= 2.0
                     u.mul_(0.5)
@@ -614,7 +677,92 @@ def solve_overrelaxed_admm(
         "cert": cert,
         "x": best_x if best_x is not None else x,
         "y": best_y if best_y is not None else y,
+        "z": z,
+        "u": u,
         "history": history,
+    }
+
+
+def solve_fp32_warmstart_fp64_polish(
+    hg_f32: CSRHypergraph,
+    hg_f64: CSRHypergraph,
+    p: int,
+    a_f64: torch.Tensor,
+    W_f64: Optional[torch.Tensor] = None,
+    w_edge_f64: Optional[torch.Tensor] = None,
+    solver: str = "inc_rhpdhg",
+    ws_rel_res_tol: float = 1e-2,
+    ws_max_iters: int = 500,
+    polish_max_iters: int = 2000,
+    tol_gap: float = 1e-12,
+    tol_rel_gap: float = 1e-6,
+    check_every: int = 25,
+    time_limit_s: float = 90.0,
+) -> Dict:
+    """Two-stage FP32 Warm-Start -> Native FP64 Exact Polish Certification.
+    Always certifies the EXACT SAME native FP64 global duality gap <= tol_rel_gap,
+    including cast & transition overhead inside total_time_s!
+    """
+    device = hg_f64.device
+    a_f32 = a_f64.to(torch.float32)
+    W_f32 = W_f64.to(torch.float32) if W_f64 is not None else None
+    w_f32 = w_edge_f64.to(torch.float32) if w_edge_f64 is not None else None
+
+    torch.cuda.synchronize(device)
+    t_all0 = time.perf_counter()
+
+    if solver == "inc_rhpdhg":
+        r_ws = solve_pdhg_unified(
+            hg_f32, p, a_f32, W_f32, w_f32,
+            precond="isometry", alpha_k=0.0, use_adaptive_sigma=True,
+            use_halpern=True, use_restart=True,
+            max_iters=ws_max_iters, check_every=check_every,
+            time_limit_s=0.5 * time_limit_s, fp32_rel_res_tol=ws_rel_res_tol,
+        )
+        t_ws = r_ws["time_s"]
+        rem_t = max(1.0, time_limit_s - (time.perf_counter() - t_all0))
+        r_pol = solve_pdhg_unified(
+            hg_f64, p, a_f64, W_f64, w_edge_f64,
+            precond="isometry", alpha_k=0.0, use_adaptive_sigma=True,
+            use_halpern=True, use_restart=True,
+            sigma0_init=r_ws["final_sigma0"],
+            x_init=r_ws["x"], y_init=r_ws["y"],
+            max_iters=polish_max_iters, tol_gap=tol_gap, tol_rel_gap=tol_rel_gap,
+            check_every=check_every, time_limit_s=rem_t,
+        )
+    elif solver == "admm":
+        r_ws = solve_overrelaxed_admm(
+            hg_f32, p, a_f32, W_f32, w_f32, omega=1.5,
+            max_iters=ws_max_iters, check_every=check_every,
+            time_limit_s=0.5 * time_limit_s, fp32_rel_res_tol=ws_rel_res_tol,
+        )
+        t_ws = r_ws["time_s"]
+        rem_t = max(1.0, time_limit_s - (time.perf_counter() - t_all0))
+        r_pol = solve_overrelaxed_admm(
+            hg_f64, p, a_f64, W_f64, w_edge_f64, omega=1.5,
+            rho_init=r_ws["final_rho"],
+            z_init=r_ws["z"], u_init=r_ws["u"],
+            max_iters=polish_max_iters, tol_gap=tol_gap, tol_rel_gap=tol_rel_gap,
+            check_every=check_every, time_limit_s=rem_t,
+        )
+    else:
+        raise ValueError(f"Unknown solver: {solver}")
+
+    torch.cuda.synchronize(device)
+    total_time = time.perf_counter() - t_all0
+    return {
+        "converged": r_pol["converged"],
+        "total_time_s": total_time,
+        "ws_time_s": t_ws,
+        "ws_iters": r_ws["iters"],
+        "polish_time_s": r_pol["time_s"],
+        "polish_iters": r_pol["iters"],
+        "total_iters": r_ws["iters"] + r_pol["iters"],
+        "best_gap": r_pol["best_gap"],
+        "best_rel_gap": r_pol["best_rel_gap"],
+        "cert": r_pol["cert"],
+        "x": r_pol["x"],
+        "y": r_pol["y"],
     }
 
 

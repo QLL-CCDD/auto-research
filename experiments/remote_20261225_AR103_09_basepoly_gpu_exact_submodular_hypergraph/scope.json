@@ -28,27 +28,27 @@
     "cost_cap": 10.0,
     "guard": "Strict anti-mirage, exactness, and attribution guardrails: (1) pure exact convex/combinatorial GPU solver with native FP64 zero-duality-gap certificates (<=2.2e-13 vs Clarabel, <=1.02e-9 vs VBK SCALE=10^8, 100% immune to FP32 rounding Anti-Theorem #45); (2) honest scope boundaries—concede 1-piece (B_r=1) discrete s-t cut crossover to CPU VBK+Dinic, cleanly retire non-cardinality Warp-MNP (k_r<=16) / H3b from main claims, and disclose walmart-trips SSL negative boundary & full 9-arm losses on degree-weighted / near-regular regimes; (3) same-kernel algorithmic comparison with fused Over-Relaxed ADMM (omega=1.5), fixed-sigma0 PC'11, Veto-1A, Dual-BT-FISTA, and Dual-BB-SPG isolates algorithmic tradeoffs on identical CSR CUDA kernels (G12); (4) microbenchmark 5-tier parallel Merge-Hull CSR kernels directly against length-bucketed GPU torchisotonic (2610.24038) and GPU Dykstra (2302.01425); (5) Near-Regular Guardrail G1 (d_max/d_min ~ 2) honestly characterizes regime boundaries; (6) single-loop, zero-leakage exact optimization with symmetric lambda-grid & paired Wilcoxon/bootstrap tests for downstream local clustering.",
     "stop": "Hard STOP if: (1) 5-tier parallel Merge-Hull CSR PAVA / Newton-PAVA fails <1e-12 exactness vs CPU or fails >=1.0x FP64 / >=2.0x FP32 vs length-bucketed torchisotonic; (2) full amazon-reviews (N=2.27M, R=4.29M, nnz=73.1M) fails to certify <=1e-6 gap within 24GB FP64 VRAM; or (3) pre-warmed fair CPU Seq-RCDM speedup drops <5x AND unbiased symmetric-grid phi_aon local clustering loses significant advantage over exact Clique-Expansion CG AND fused ADMM collapses algorithmic differentiation without an independent systems contribution.",
-    "split": "Deterministic exact convex/combinatorial optimization with 0% train/test leakage; 3 random seeds [101, 202, 303] across all solver benchmarks; for downstream local hypergraph clustering, 3-seed query pools (n=36 on trivago-clicks & walmart-trips, n=18 on coauth-DBLP-full) with symmetric 7-point log lambda-grid [0.01..64.0], dual phi_aon & phi_sub sweeps, paired Wilcoxon signed-rank two-sided p-values, and 10,000-resample paired bootstrap 95% CIs; identical stopping criteria (exact certified rel_gap <= 1e-6) and native FP64 precision across all arms.",
+    "split": "Deterministic exact convex/combinatorial optimization with 0% train/test leakage; 5 holdout random seeds [101, 202, 303, 404, 505] across all 7 unclipped real hypergraphs + Near-Regular Guardrail G1; for downstream local hypergraph clustering, 3-seed query pools (n=36 on trivago-clicks, n=33 on walmart-trips, n=18 on coauth-DBLP-full) with extended 11-point symmetric log lambda-grid [1e-4..1024.0], dual phi_aon & phi_sub sweeps, paired Wilcoxon signed-rank two-sided p-values, and 10,000-resample paired bootstrap 95% CIs; identical stopping criteria (exact certified rel_gap <= 1e-6) and native FP64 precision across all arms (plus FP32-warmstart -> native FP64 exact polish certification).",
     "experiment": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph",
     "target_venue": "ICML 2027 Main Track",
     "ml_models": [
-      "BasePoly-GPU Inc-rHPDHG (Ours: Block-Isotropic Incidence Preconditioning alpha in {0.0, 0.5} + Adaptive Restarted Halpern PDHG + 5-Tier Parallel Merge-Hull CSR Kernels)",
+      "BasePoly-GPU Inc-rHPDHG (Ours: Block-Isotropic Incidence Preconditioning alpha in {0.0, 0.5} + Adaptive Restarted Halpern PDHG + 5-Tier Parallel Merge-Hull CSR Kernels, pure FP64 & FP32-WS->FP64 polish)",
       "Same-Kernel Fused Over-Relaxed Consensus ADMM (omega=1.5, Single-Pass CUDA Kernels + True Boyd Consensus Residual Balancing)",
       "Same-Kernel Fixed-sigma0 Pock-Chambolle PlainPDHG (ICCV 2011 Eq. 10, sigma_0 in {1, 10})",
       "Veto-1A: Same-Kernel Unpreconditioned GPU rHPDHG (Scalar tau*sigma = 1/d_max)",
       "Same-Kernel Dual-Backtracking-FISTA + O'Donoghue-Candes Restart",
       "Same-Kernel Dual-BB-SPG (Non-Monotone GLL)",
       "Projection Microbenchmark Steelmen (Length-Bucketed 2D GPU torchisotonic arXiv:2610.24038 + GPU Dykstra arXiv:2302.01425)",
-      "Pre-Warmed Compiled CPU Seq-RCDM (Numba JIT, Incidence-RCDM arXiv:1803.03851 & QDSFM arXiv:1902.10132, True rel_gap <= 1e-6 or 60s Cap)",
+      "Pre-Warmed Compiled 32-Thread Parallel CPU Inc-rHPDHG & 1-Thread CPU Seq-RCDM (Numba JIT on Xeon Platinum 8470Q, True rel_gap <= 1e-6 or 60s Cap)",
       "CPU VBK Graph-Cut Max-Flow (arXiv:2001.02817 + Dinic, SCALE=10^8 Exactness & OOM Cliff)",
       "Explicit Conic/LP Reference (Clarabel / HiGHS) & Exact Matrix-Free Clique-Expansion CG (<=1e-12)"
     ],
     "ml_model_count": 10,
     "public_benchmark": [
-      "Full Unclipped Real Power-Law Hypergraph Suite (Cornell ARB / XGI: walmart-trips, trivago-clicks, tags-ask-ubuntu, congress-bills-full, coauth-DBLP-full N=1.84M R=2.96M, amazon-reviews-full N=2.27M R=4.29M nnz=73.1M k_max=9350, plus Near-Regular Guardrail G1 across True QDSFM p=2 Unweighted, p=2 Degree-Weighted PageRank, p=1 l1-TV, and Discrete DSFM)",
-      "Exact Strictly Concave & Asymmetric Submodular Cut Suite (sqrt(j(k_r-j)), unit, sqrt(j), log(1+j) vs VBK O(sum k_r^2) OOM cliff up to 7.35B edges; plus symmetric-lambda-grid local hypergraph clustering on trivago-clicks, walmart-trips, and coauth-DBLP-full)"
+      "Full Unclipped 7-Graph Real Power-Law Hypergraph Suite (Cornell ARB / XGI: walmart-trips, trivago-clicks, tags-ask-ubuntu, congress-bills-full, coauth-DBLP-full N=1.93M R=2.96M, coauth-MAG-Geology N=1.09M R=1.04M, amazon-reviews-full N=2.27M R=4.29M nnz=73.1M k_max=9350, plus Near-Regular Guardrail G1 across True QDSFM p=2 Unweighted, p=2 Degree-Weighted PageRank, p=1 l1-TV, and 300s Discrete DSFM)",
+      "Exact Strictly Concave & Asymmetric Submodular Cut Suite (sqrt(j(k_r-j)), unit, sqrt(j), log(1+j) vs VBK O(sum k_r^2) OOM cliff up to 7.35B edges; plus extended 11-point symmetric-lambda-grid local hypergraph clustering on trivago-clicks, walmart-trips, and coauth-DBLP-full)"
     ],
     "public_benchmark_count": 2,
-    "compute_target": "Single 48GB RTX 4090 / 80GB A100 via a2r task_factory launch exclusive queue, PyTorch + 5-tier Parallel Merge-Hull CUDA CSR kernels in native FP64 & FP32 parity"
+    "compute_target": "Single 48GB RTX 4090 (exclusive train slot, 1:64 FP64) & 80GB A100-SXM4 (1:2 FP64) via a2r task_factory launch queue, PyTorch + 5-tier Parallel Merge-Hull CUDA CSR kernels in native FP64 & FP32-warmstart->FP64 exact polish"
   }
 }
