@@ -1,0 +1,17 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Metric Nearness and Metric Repair.}
+\citet{brickell2008metric} formalized Metric Nearness for $\ell_1$, $\ell_2$, and $\ell_\infty$ objectives, motivating sparse repair \citep{gilbert2017sparse}, sequential Dykstra projections \citep{boyle1986method,veldt2019metric}, conflict-free parallel Dykstra \citep{ruggles2020parallel}, Project-and-Forget (PAF) Bregman splitting \citep{sonthalia2022project}, two-stage HLWB \citep{li2023metric}, and CPU/MATLAB delayed-constraint SSN-PALM/ADMM \citep{tang2022efficient}.
+All remain bottlenecked by CPU separation or host-side inner solves.
+On GPUs, MetricEmbedding \citep{cao2025metricembedding} enforces metricity via low-rank max-plus inner products, but restricts solutions to a low-rank subset with severe suboptimality on full-rank dissimilarities, zero dual bounds, and no CC-LP support.
+TropMET solves the exact full-rank convex program on GPU with global FP64 dual certificates.
+
+\paragraph{Correlation Clustering Relaxations and Multicut.}
+Correlation Clustering \citep{bansal2004correlation} admits $O(\log n)$ weighted LP rounding over $\MET$ \citep{charikar2005clustering}, while Pivot/KwikCluster \citep{ailon2008aggregating} and strong triadic closure labeling \citep{veldt2022correlation} trade exact LP lower bounds for speed.
+On GPUs, RAMA \citep{abbas2022rama} targets sparse integer multicut (and OOMs on dense graphs), while ClusterFuG \citep{abbas2023clusterfug} clusters complete graphs via a factorized greedy heuristic lacking LP dual bounds.
+Both lie outside exact dense CC-LP certification and are discussed strictly as related work; we benchmark against budget-matched dense Pivot+LS and uncapped FeatureGreedy-LS.
+
+\paragraph{GPU First-Order Conic and LP Solvers.}
+Restarted PDHG \citep{chambolle2011first,applegate2021practical,applegate2023faster,applegate2025pdlp} with diagonal preconditioning \citep{pock2011diagonal,ruiz2001scaling} powers cuPDLP.jl \citep{lu2023cupdlp}, reflected Halpern cuPDLPx \citep{lu2025cupdlpx}, matrix-free conic PDCS \citep{lin2025pdcs}, distributed D-PDLP \citep{li2026dpdlp}, and batched MIP solvers \citep{blin2026batched}.
+Static explicit-matrix LP solvers cannot materialize $O(n^3)$ triangles at $n \ge 2{,}000$; TropMET embeds reflected Halpern restarts inside a dynamic matrix-free active-set engine and benchmarks authentic in-framework cuPDLPx preconditioners directly against Theorem~2.

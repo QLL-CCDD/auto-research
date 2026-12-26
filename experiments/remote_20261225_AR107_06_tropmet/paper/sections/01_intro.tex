@@ -1,0 +1,33 @@
+\section{Introduction}
+\label{sec:intro}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_oom_and_scale.pdf}
+  \vspace{-6pt}
+  \caption{\textbf{Breaking the cubic explicit-matrix wall.} (a) Explicit CSR memory for all $3\binom{n}{3}$ triangle inequalities exceeds an $80$~GiB A100 at $n=2{,}000$ ($163.7$~GiB) and reaches $88.0$~TiB ($90{,}096$~GiB) at $n=16{,}384$, whereas TropMET stays $O(n^2)$ ($26.0$~GiB peak VRAM at $n=16{,}384$). (b) End-to-end convergence on pure-organic 20Newsgroups Jensen--Shannon $\ell_2$ repair at $n=16{,}384$ ($2.20 \times 10^{12}$ implicit constraints) to certified $10^{-4}$ gap.}
+  \label{fig:oom_scale}
+\end{figure*}
+
+Pairwise dissimilarities and signed affinities are central representations across modern machine learning: single-cell transcriptomics pipelines rely on Bray--Curtis and Jensen--Shannon divergences \citep{zheng2017massively}, deep representation clustering and entity resolution operate on dense cosine and neighborhood affinities \citep{krizhevsky2009learning,kopcke2010evaluation}, and perceptual grouping formulates superpixel segmentation as signed graph partitioning \citep{arbelaez2011contour,achanta2012slic}.
+In practice, empirical dissimilarities routinely violate the triangle inequality---preventing metric indexing and exact geometric reasoning---while dense signed affinities require partitioning under the NP-hard Correlation Clustering objective \citep{bansal2004correlation}.
+Both problems admit canonical exact convex formulations over the metric cone $\Mcone$ and the metric polytope $\MET = \Mcone \cap [0,1]^E$: weighted $\ell_2$/$\ell_1$ Metric Nearness \citep{brickell2008metric} repairs non-metric dissimilarities minimally, and the Correlation Clustering linear program (CC-LP) provides both high-quality LP-rounded partitions \citep{charikar2005clustering} and instance-specific global dual lower bounds \citep{veldt2019metric}.
+
+Despite their mathematical appeal, exact metric-constrained solvers hit four simultaneous scalability barriers once $n$ reaches several thousand nodes.
+First, the explicit constraint count $3\binom{n}{3}$ scales cubically: materializing an explicit sparse constraint matrix for GPU first-order LP solvers such as cuPDLP \citep{lu2023cupdlp}, cuPDLPx \citep{lu2025cupdlpx}, or PDCS \citep{lin2025pdcs} already exceeds an $80$~GiB A100 at $n = 2{,}000$ ($163.7$~GiB in FP64) and reaches $88.0$~TiB ($90{,}096$~GiB) at $n = 16{,}384$ (\cref{fig:oom_scale}a).
+Second, exact CPU active-set and parallel projection methods---including Project-and-Forget \citep{sonthalia2022project}, conflict-free parallel Dykstra \citep{ruggles2020parallel}, and two-stage HLWB \citep{li2023metric}---are bottlenecked by $O(n^3)$ CPU triangle separation beyond a few thousand nodes.
+Third, moving active-set splitting naively to GPUs triggers two pathologies: high-degree hub edges appearing in $\Theta(n)$ active triangles induce spectral collapse ($\lambda_{\max}(A_{\mathcal{A}} A_{\mathcal{A}}^\top) \ge d_{\max}$) that stalls unpreconditioned splitting, while sorting-based sparse transposes exhaust GPU memory and atomic scatter-add operations suffer L2 contention and non-deterministic rounding drift on large dense working sets.
+Fourth, fast neural or tropical embedding surrogates such as MetricEmbedding \citep{cao2025metricembedding} avoid cubic constraints by restricting solutions to low-rank max-plus forms, incurring severe approximation floors on full-rank real dissimilarities with zero dual optimality certificates and no support for signed CC-LP.
+
+\textbf{Key Insight and Overview.}
+We observe that exact complete triangle separation over all $3\binom{n}{3}$ inequalities is algebraically equivalent to a single symmetric Min-Plus Tropical matrix multiplication $D \odot_{\min,+} D$, which can be executed in $O(n^2)$ memory at high arithmetic intensity via coalesced tiled GPU kernels.
+Once separation is matrix-free, every remaining bottleneck is structural: because triangle incidence rows are strictly $\{-1,0,+1\}$-valued with exactly three nonzeros, standalone $L_\infty$ Ruiz equilibration \citep{ruiz2001scaling} reduces algebraically to the identity, whereas closed-form diagonal preconditioners expressed solely in terms of edge weights and active edge degrees $\deg_{\mathcal{A}}(e)$ yield exact operator-norm upper bounds with \emph{zero power iterations}.
+Combining this analytical preconditioning with an $O(E)$-temporary Counting-Scatter transpose and native FP64 Fenchel duality yields \textbf{TropMET}, an end-to-end matrix-free GPU solver for exact metric repair and dense weighted correlation clustering.
+
+Our contributions are as follows:
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Matrix-Free $O(n^2)$-Memory GPU Architecture.} We formulate complete triangle separation as a fused symmetric Triton Min-Plus Tropical GEMM with compact \texttt{int16} witness indexing (\cref{thm:tropical_sep}) and pair it with an $O(E)$-temporary Two-Pass Counting-Scatter three-tier CSR transpose and memory-bounded Project-and-Forget pruning, eliminating both explicit $O(n^3)$ OOM and radix-sort transpose OOM up to $n = 16{,}384$.
+  \item \textbf{Closed-Form Zero-Power-Iteration Preconditioning.} We prove that active-set hub degrees enforce $\lambda_{\max}(A_{\mathcal{A}} A_{\mathcal{A}}^\top) \ge d_{\max}$ while standalone $L_\infty$ Ruiz scaling is a no-op on triangle incidence matrices, and derive closed-form weight- and degree-aware diagonal preconditioners for both reflected Halpern PDHG and Dual-FISTA (\cref{thm:precond}) that guarantee step-size stability without iterative spectral norm estimation.
+  \item \textbf{Certified Global FP64 Duality and Local Tropical Lifting.} We establish exact global FP64 Fenchel dual lower bounds via $O(|\mathcal{A}|)$ multiplicative dual-feasibility damping and introduce Local Tropical-Closure lifting (\cref{thm:cert}), guaranteeing zero violation ($\delta_{\mathrm{lifted}} = 0$) while avoiding the $O(E\delta)$ objective inflation of uniform shifts.
+  \item \textbf{Pure-Organic Evaluation and Honest Scope Boundaries.} Across real-world text, vision, entity resolution, superpixel segmentation, and single-cell scRNA-seq benchmarks (strictly separating pure-organic inputs from adversarial hub corruption), we verify exactness against HiGHS and Clarabel, quantify gains over multi-core CPU Project-and-Forget, in-framework cuPDLPx preconditioners, and MetricEmbedding, and explicitly delineate where TropMET ties or underperforms.
+\end{itemize}
