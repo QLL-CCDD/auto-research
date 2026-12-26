@@ -8,153 +8,218 @@
   "explosive_gain_cleared": true,
   "saturated_benchmark_cleared": true,
   "cold_water_four_questions": {
-    "q1_delta_vs_prior_work": "Explicitly credits CDCS-sos (Zheng, Fantuzzi, & Papachristodoulou, IEEE TAC 2019 arXiv:1708.04174) for partial orthogonality M*M=W, HALLaR/cuHALLaR/CARDAL/cuLoRADS/ALORA, SpecBM (Ding & Grimmer, SIOPT 2023 arXiv:2008.07067), USBS (Angell & McCallum, ICML 2024 arXiv:2312.11801), ManiSDP (Wang & Hu, arXiv:2303.01722), ManiDSDP (Wang, Hu, & Xia, arXiv:2512.04406), Keren-Osadchy-Poranne (arXiv:2410.19844), Wu et al. (ICML 2026), and Nie & Wang (SIMAX 2014 arXiv:1308.6562). Post-Review #54 & Gate 1 Round 1 surgical rework: TriSOS-Dual solves the low-rank Dual-Moment SDP (X=U^T U, r_X=1..8 <=2.9 MB L2-resident) with an Exact Implicit Kernel Multiplier Z_perp^(k) = L_k^T L_k - M(w_bar_k) in ker(M*), a balanced 4-warp zero-atomic 3-split FP64 CUDA kernel, O(1)-conditioned Jacobi-PCG sphere ideal preconditioning, and a posteriori 2-restart Block-Lanczos spectral certification with matched empirical kernel residual and Higham FP64 error. On 100% genuine seed-varying, true full-n-dimensional (effective_dim == n, dense_nnz_fraction == 1.000, non-QR-reducible) 3-seed holdout [101, 202, 303] benchmarks on single A100-80GB FP64: certifies Fam1 multi_spike n=250 in 56.28+-7.03s (gap=7.85e-7, 100.00% closed, 6.75 GB) and n=300 in 103.26+-13.12s (13.40 GB < 24 GB); certifies full-n-dim Fam2 dense_spiked_sphere n=300 (N=45,451, m=348.9M) in 22.74+-0.27s (gap=1.52e-6, 100.00% closed, 1.32x tighter than Unfolding, 13.53 GB) and H=n full-rank wide_quadnet_fullrank n=300 in 87.25+-27.11s (gap=6.03e-7, 100.00% closed, 1.83x tighter than Unfolding, 13.54 GB). Beats 100% line-for-line equalized FairNoZperp by 1.85x-5.76x (and 139x-393x tighter gap) and fixed exact-subproblem FixedSpecBM by 2.50x-3.09x across 3 holdout seeds at n=120 (1.45x-7.87x across n=120, 200), beats warmed real cuSPARSE CSR+GEMM by 2.07x speed & 4.2x VRAM at n=200 (18.11 vs 4.34 GB; explicit OOMs >80 GB at n=300), beats true single-eigh direct-O(N^2) CDCS-sos by >5.7x at n=120 (900.7 ms/iter unconverged; 91.1 GB OOM at n=300), and beats direct C/BLAS SCS 3.4.0 (times out 90.5s at n=40 & 95.7s at n=60 vs TriSOS 3.06s & 4.86s) and Clarabel 0.11.1 IPM (193.1s timeout at n=20).",
-    "q2_strongest_counter_evidence": "Full honest disclosure of every failure boundary and negative ablation (G4): (1) Family 3 BQP is explicitly downgraded from primary certified claims to Where It Fails / Open Frontier: Step 1 diagnosis at n=15 (r_X*=1, max_inner=250) stalls at err=2.80e-2..2.94e-2 (gap=1.93e-2..2.03e-2 > 1e-3) under both scaled and unscaled bases; at larger scale, blown_c5 beats GW-L1 on 12/12 runs through n=250 (24.4%-39.0% closed, gap=7.1e-2..1.7e-1) while blown_petersen sits at the GW-L1 boundary and extensive multi-cycle / SK spin glass instances fail above GW-L1; (2) NoEscape (disabling 1D FW saddle escape) is 0.89x-0.97x faster on easy well-initialized Fam2 instances (and 0.66x-0.91x in Stage-0a Fam1), establishing saddle escape as a robustness safeguard rather than a universal speedup; (3) small-n L2 crossover: real cuSPARSE+GEMM is faster at n=60 (0.28ms vs 0.39ms) where A_y fits inside A100's 40 MB L2 cache, before TriSOS dominates at n>=150; (4) sub-threshold dense Gaussian noise (Fam1 spiked_snr1 at n=250, 300) closes 87.95%-89.72% of Unfolding gap in 18 outer iters; (5) single-GPU O(n^4) storage caps dense degree-4 SOS at n~420-450 on 80 GB A100.",
-    "q3_reproducibility_and_data_hygiene": "Strict native FP64 (torch.float64, allow_tf32=False) throughout on NVIDIA A100-SXM4-80GB; all external & same-kernel baselines run on the exact same physical host; exact Clarabel IPM ground-truth agreement verified at n=12, 15 (Fam2 dense_spiked_sphere 2.47e-8, wide_quadnet_fullrank 1.68e-8; Fam1 2.14e-11..2.39e-6); every intermediate and final certificate computes check_kernel_residual=True in-place, binds best_sound_lb to its own exact matched best_kernel_residual_fro and best_delta_fp64, and validates final certificates with 2-restart Block-Lanczos (100% sound=True across all runs, unsound=[]); probe_seed=42 strictly disjoint from holdout_seeds=[101, 202, 303]; all 5 historical JSONs 100% untouched, 3 new Stage-0c rework JSONs added, all generating .py/.cu sources retained (G35), G36 citations verified (ManiSDP arXiv:2303.01722, USBS arXiv:2312.11801, SpecBM arXiv:2008.07067, Keren arXiv:2410.19844); STAGE0_REPORT.md auto-rendered directly from raw JSONs.",
-    "q4_failure_boundaries_and_cost": "Total Stage-0 compute 4.28 GPUh on A100-80GB (Phase 0 + Stage-0a 0.75 GPUh; Stage-0b 2.13 GPUh; Gate 1 Round 1 Rework Step 1 0.40 GPUh <= 0.80 GPUh cap + Step 2 1.00 GPUh <= 1.40 GPUh cap = 1.40 GPUh << 2.20 GPUh rework cap; well under 14.0 GPUh total cap). All failure boundaries explicitly scoped: BQP Lasserre-2 open frontier, easy-instance NoEscape overhead, small-n L2-resident cuSPARSE crossover, sub-threshold Gaussian noise tail, and single-GPU O(n^4) memory scaling beyond n~420-450."
+    "q1_delta_vs_prior_work": "Explicitly credits CDCS-sos (Zheng, Fantuzzi, & Papachristodoulou, IEEE TAC 2019 arXiv:1708.04174) for partial orthogonality M*M=W, HALLaR/cuHALLaR/CARDAL/cuLoRADS/ALORA, SpecBM (Ding & Grimmer, SIOPT 2023 arXiv:2008.07067), USBS (Angell & McCallum, ICML 2024 arXiv:2312.11801), ManiSDP (Wang & Hu, arXiv:2303.01722), ManiDSDP (Wang, Hu, & Xia, arXiv:2512.04406), Keren-Osadchy-Poranne (arXiv:2410.19844), Wu et al. (ICML 2026), Nie & Wang (SIMAX 2014 arXiv:1308.6562), and SCS (O'Donoghue et al., JOTA 2016). TriSOS-Dual solves the low-rank Dual-Moment SDP (X=U^T U, r_X=1..8 <=2.9 MB L2-resident) with an Exact Implicit Kernel Multiplier Z_perp^(k) = L_k^T L_k - M(w_bar_k) in ker(M*), a balanced 4-warp zero-atomic 3-split FP64 CUDA kernel, O(1)-conditioned Jacobi-PCG sphere ideal preconditioning, and a posteriori 2-restart Block-Lanczos spectral certification with matched empirical kernel residual and Higham FP64 error. Tier-2 Confirm (strictly disjoint 5-seed holdout [101, 202, 303, 404, 505], single A100-80GB FP64): certifies true full-n-dim (effective_dim==n, nnz_frac==1.000, non-QR-reducible) Fam1 multi_spike n=300 (N=45,150, m=344.3M) in 160.35+-88.82s at 13.32 GB (99.16% Unfolding closed, 5/5 sound), Fam2 dense_spiked_sphere n=300 (N=45,451, m=348.9M) in 25.61+-2.67s at 13.46 GB (gap=1.52e-6, 100.00% closed), and H=n full-rank wide_quadnet_fullrank n=300 in 78.53+-32.24s at 13.47 GB (gap=9.45e-7, 1.67x tighter than Unfolding). On real non-synthetic MNIST-PCA-n trained full-rank PolyMLP global l2-Lipschitz verification (test acc 95.7%-96.0%, Clarabel n=12 rel_err=1.30e-8, poly_err=5.4e-16): certifies n=200 (m=70.1M) in 20.77+-7.90s at 3.02 GB (gap=2.85e-6, 1.30x tighter than Unfolding). Spotlight wide_quadnet_fullrank n=200 s=303 certifies -1.234267 and extracts moment-rounded x_round=-1.234267 (gap=6.16e-9) where 128-start Riemannian GD stalls at -1.085572. Matches bit-identical SHA-256 p on direct C/BLAS SCS 3.4.0 (CPU_INDIRECT) to 2.90e-6 / 1.52e-9 / 8.13e-6 at n=15,20,30 (SCS times out 91-99s at n=40,60), beats warmed E1 cuSPARSE CSR+GEMM end-to-end by 1.34x solve (1.37x with build, 2.28x op pair) and 5.5x VRAM at n=200 (2.97 vs 16.39 GB; explicit OOMs >80 GB at n=300), and beats 100%-equalized FairNoZperp by 1.85x-5.76x and FixedSpecBM by 2.50x-3.09x across 3 holdout seeds at n=120.",
+    "q2_strongest_counter_evidence": "Full honest disclosure of every failure boundary, negative ablation, and break-even regime (G4): (1) Family 3 BQP remains explicitly downgraded to §6 Open Frontier: n=15 (r_X*=1, max_inner=250) stalls at err=2.80e-2..2.94e-2 (gap=1.93e-2..2.03e-2 > 1e-3); at n<=250 blown_c5 beats GW-L1 on 12/12 runs (24.4%-39.0% closed, gap=7.1e-2..1.7e-1) while blown_petersen sits at the GW-L1 boundary and extensive multi-cycle / SK spin glasses fail above GW-L1; (2) NoEscape is 0.89x-0.97x faster on easy well-initialized Fam2 (and 0.66x-0.91x on Stage-0a Fam1), establishing 1D FW escape as a saddle safeguard rather than a universal speedup; (3) E1 cuSPARSE E2E break-even: cuSPARSE is faster at L2-resident n=60 (e2e_solve=0.86x) and near break-even at n=100 (1.02x) and n=150 (0.99x solve, 1.01x incl. build, while TriSOS saves 4.3x VRAM), before TriSOS wins both speed (1.34x E2E, 2.28x op) and VRAM (5.5x) at n=200 and explicit OOMs >80 GB at n=300; (4) Fam1 multi_spike n=300 has 1/5 seed at gap=6.13e-3 (4/5 seeds ~1e-7, mean 1.23e-3, 99.16% closed), and sub-threshold Gaussian noise spiked_snr1 n=120 closes 95.95% (n=300 87.95%); (5) third-party cuLoRADS (missing libjulia.so.1.12/libarpack on no-sudo container) and ManiSDP (no MATLAB/Julia) are audited programmatically rather than proxied; (6) single-GPU O(n^4) storage caps dense degree-4 SOS at n~420-450 on 80 GB A100.",
+    "q3_reproducibility_and_data_hygiene": "Strict native FP64 (torch.float64, allow_tf32=False) throughout on NVIDIA A100-SXM4-80GB; bit-for-bit SHA-256 matched p vector verified against direct C/BLAS SCS 3.4.0 (n=15,20,30) and Clarabel 0.11.1 IPM (n=12,15 including Real-MNIST PolyMLP rel_err=1.30e-8, poly_err=5.4e-16); every certificate verifies check_kernel_residual=True in-place, binds best_sound_lb to matched best_kernel_residual_fro & delta_fp64, and validates with 2-restart Block-Lanczos (54/54 sound=True across n_restarts in {1,2,4} x steps in {30,50,80}, default r2_s50 takes 1.6%-6.9% of solve time and matches r4_s80 to rel <= 3e-11); 100% sound=True across every Stage-0 and Tier-2 run (unsound=[]); probe_seed=42 strictly disjoint from holdout_seeds=[101, 202, 303, 404, 505]; all 8 historical JSONs and novelty_audit_log.json 100% untouched; 3 new Tier-2 JSONs + 5 fig_data/*.csv + auto-rendered TIER2_CONFIRM_REPORT.md generated directly from raw JSONs; all generating .py/.cu scripts retained (G35); G36 citations verified.",
+    "q4_failure_boundaries_and_cost": "Total project compute 5.25 GPUh on A100-80GB (Stage-0/0a/0b/0c 4.28 GPUh + Tier-2 Confirm 0.97 GPUh << 5.0 GPUh Tier-2 cap: Block 1 0.13h + Block 2 0.71h + Block 3 0.13h; total 5.25 GPUh << 14.0 GPUh cap). All failure boundaries explicitly documented in TIER2_CONFIRM_REPORT.md §6 and fig5_bqp_honest_failure_boundary.csv."
   },
   "headlines": [
     {
-      "name": "fam2_fulldim_dense_spiked_n12_vs_clarabel_err",
-      "benchmark": "Fam2_FullDim_DenseSpiked_n12_Clarabel",
+      "name": "b1a_bit_identical_scs_n15_abs_err",
+      "benchmark": "B1a_BitIdentical_SCS_340_n15_Alignment",
       "unit": "scalar",
-      "method_sr": 2.473481242049047e-08,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step1_killgates.json",
+      "method_sr": 2.9026373260521154e-06,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block1_external_e2e.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "gate1_fulldim_fam2_clarabel_n12.dense_spiked_sphere.abs_err_vs_clarabel"
+        "method": "b1a_bit_identical_scs.n=15.abs_err_vs_scs"
       }
     },
     {
-      "name": "fam2_fulldim_wide_quadnet_n12_vs_clarabel_err",
-      "benchmark": "Fam2_FullDim_WideQuadNet_n12_Clarabel",
+      "name": "b1a_bit_identical_scs_n30_abs_err",
+      "benchmark": "B1a_BitIdentical_SCS_340_n30_Alignment",
       "unit": "scalar",
-      "method_sr": 1.6758113119408335e-08,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step1_killgates.json",
+      "method_sr": 8.12549449524802e-06,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block1_external_e2e.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "gate1_fulldim_fam2_clarabel_n12.wide_quadnet_fullrank.abs_err_vs_clarabel"
+        "method": "b1a_bit_identical_scs.n=30.abs_err_vs_scs"
       }
     },
     {
-      "name": "fam1_fulldim_multispike_n300_3seed_time_s",
-      "benchmark": "Fam1_FullDim_3Seed_MultiSpike_n300",
+      "name": "b2_cusparse_n200_op_speedup_x",
+      "benchmark": "B2_Warmed_cuSPARSE_CSR_n200_OpPair",
       "unit": "scalar",
-      "method_sr": 103.25702205610772,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step2_closure.json",
+      "method_sr": 2.2819581407940692,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block1_external_e2e.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_3seed_fulldim_main_table.fam1.multi_spike_n300.summary.time_s_mean"
+        "method": "b2_cusparse_end_to_end.n=200.op_pair_speedup_x"
       }
     },
     {
-      "name": "fam1_fulldim_multispike_n300_3seed_vram_gb",
-      "benchmark": "Fam1_FullDim_3Seed_MultiSpike_n300_VRAM",
+      "name": "b2_cusparse_n200_e2e_solve_speedup_x",
+      "benchmark": "B2_Warmed_cuSPARSE_CSR_n200_E2ESolve",
       "unit": "scalar",
-      "method_sr": 13.3973175684611,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step2_closure.json",
+      "method_sr": 1.342488401774067,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block1_external_e2e.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_3seed_fulldim_main_table.fam1.multi_spike_n300.summary.peak_vram_gb_mean"
+        "method": "b2_cusparse_end_to_end.n=200.e2e_solve_speedup_x"
       }
     },
     {
-      "name": "fam2_fulldim_dense_spiked_n300_3seed_time_s",
-      "benchmark": "Fam2_FullDim_3Seed_DenseSpiked_n300",
+      "name": "b2_cusparse_n200_vram_ratio_x",
+      "benchmark": "B2_Warmed_cuSPARSE_CSR_n200_VRAM",
       "unit": "scalar",
-      "method_sr": 22.738686813041568,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step2_closure.json",
+      "method_sr": 5.524596550359727,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block1_external_e2e.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_3seed_fulldim_main_table.fam2.dense_spiked_sphere_n300.summary.time_s_mean"
+        "method": "b2_cusparse_end_to_end.n=200.vram_ratio_cusparse_over_trisos_x"
       }
     },
     {
-      "name": "fam2_fulldim_dense_spiked_n300_3seed_gap",
-      "benchmark": "Fam2_FullDim_3Seed_DenseSpiked_n300_Gap",
+      "name": "b3a_5seed_fam1_multispike_n300_time_s",
+      "benchmark": "B3_5Seed_Fam1_MultiSpike_n300",
       "unit": "scalar",
-      "method_sr": 1.5225780383443644e-06,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step2_closure.json",
+      "method_sr": 160.35396756641566,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block2_5seed_confirm.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_3seed_fulldim_main_table.fam2.dense_spiked_sphere_n300.summary.duality_gap_mean"
+        "method": "b3a_5seed_confirm.fam1.multi_spike_n300.summary.time_s_mean"
       }
     },
     {
-      "name": "fam2_fulldim_wide_quadnet_n300_3seed_time_s",
-      "benchmark": "Fam2_FullDim_3Seed_WideQuadNet_n300",
+      "name": "b3a_5seed_fam1_multispike_n300_vram_gb",
+      "benchmark": "B3_5Seed_Fam1_MultiSpike_n300_VRAM",
       "unit": "scalar",
-      "method_sr": 87.25370158006747,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step2_closure.json",
+      "method_sr": 13.322577285766602,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block2_5seed_confirm.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_3seed_fulldim_main_table.fam2.wide_quadnet_fullrank_n300.summary.time_s_mean"
+        "method": "b3a_5seed_confirm.fam1.multi_spike_n300.summary.peak_vram_gb_mean"
       }
     },
     {
-      "name": "fam2_fulldim_wide_quadnet_n300_3seed_gap",
-      "benchmark": "Fam2_FullDim_3Seed_WideQuadNet_n300_Gap",
+      "name": "b3a_5seed_fam2_dense_spiked_n300_time_s",
+      "benchmark": "B3_5Seed_Fam2_DenseSpiked_n300",
       "unit": "scalar",
-      "method_sr": 6.026352413088216e-07,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step2_closure.json",
+      "method_sr": 25.60531621593982,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block2_5seed_confirm.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_3seed_fulldim_main_table.fam2.wide_quadnet_fullrank_n300.summary.duality_gap_mean"
+        "method": "b3a_5seed_confirm.fam2.dense_spiked_sphere_n300.summary.time_s_mean"
       }
     },
     {
-      "name": "fam2_fulldim_wide_quadnet_n300_3seed_vram_gb",
-      "benchmark": "Fam2_FullDim_3Seed_WideQuadNet_n300_VRAM",
+      "name": "b3a_5seed_fam2_dense_spiked_n300_gap",
+      "benchmark": "B3_5Seed_Fam2_DenseSpiked_n300_Gap",
       "unit": "scalar",
-      "method_sr": 13.5390305519104,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step2_closure.json",
+      "method_sr": 1.5155174317796557e-06,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block2_5seed_confirm.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_3seed_fulldim_main_table.fam2.wide_quadnet_fullrank_n300.summary.peak_vram_gb_mean"
+        "method": "b3a_5seed_confirm.fam2.dense_spiked_sphere_n300.summary.duality_gap_mean"
       }
     },
     {
-      "name": "e1_cusparse_csr_n200_pair_speedup_x",
-      "benchmark": "External_cuSPARSE_CSR_GEMM_n200_Speedup",
+      "name": "b3a_5seed_fam2_wide_quadnet_n300_time_s",
+      "benchmark": "B3_5Seed_Fam2_WideQuadNet_n300",
       "unit": "scalar",
-      "method_sr": 2.066152772500432,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step1_killgates.json",
+      "method_sr": 78.52728360723704,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block2_5seed_confirm.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "gate3_cusparse_csr_and_single_eigh_cdcs.e1_cusparse_csr.n=200.pair_speedup_vs_cusparse_x"
+        "method": "b3a_5seed_confirm.fam2.wide_quadnet_fullrank_n300.summary.time_s_mean"
       }
     },
     {
-      "name": "e1_cusparse_csr_n200_vram_ratio_x",
-      "benchmark": "External_cuSPARSE_CSR_GEMM_n200_VRAM",
+      "name": "b3a_5seed_fam2_wide_quadnet_n300_gap",
+      "benchmark": "B3_5Seed_Fam2_WideQuadNet_n300_Gap",
       "unit": "scalar",
-      "method_sr": 4.1744255911769965,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_step1_killgates.json",
+      "method_sr": 9.451151182411014e-07,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block2_5seed_confirm.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "gate3_cusparse_csr_and_single_eigh_cdcs.e1_cusparse_csr.n=200.vram_ratio_cusparse_over_trisos_x"
+        "method": "b3a_5seed_confirm.fam2.wide_quadnet_fullrank_n300.summary.duality_gap_mean"
+      }
+    },
+    {
+      "name": "b3a_5seed_fam2_wide_quadnet_n300_vram_gb",
+      "benchmark": "B3_5Seed_Fam2_WideQuadNet_n300_VRAM",
+      "unit": "scalar",
+      "method_sr": 13.465082263946533,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block2_5seed_confirm.json",
+      "json_units": {
+        "method": "scalar"
+      },
+      "json_keys": {
+        "method": "b3a_5seed_confirm.fam2.wide_quadnet_fullrank_n300.summary.peak_vram_gb_mean"
+      }
+    },
+    {
+      "name": "b4a_real_mnist_n12_clarabel_err",
+      "benchmark": "B4a_RealMNIST_PolyMLP_n12_Clarabel",
+      "unit": "scalar",
+      "method_sr": 3.300930620753206e-05,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block3_real_ml_and_lanczos.json",
+      "json_units": {
+        "method": "scalar"
+      },
+      "json_keys": {
+        "method": "b4a_real_mnist_polymlp_lipschitz.clarabel_n12.abs_err_vs_clarabel"
+      }
+    },
+    {
+      "name": "b4a_real_mnist_n200_time_s",
+      "benchmark": "B4a_RealMNIST_PolyMLP_n200_Lipschitz",
+      "unit": "scalar",
+      "method_sr": 20.767504514815908,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block3_real_ml_and_lanczos.json",
+      "json_units": {
+        "method": "scalar"
+      },
+      "json_keys": {
+        "method": "b4a_real_mnist_polymlp_lipschitz.by_dim.mnist_polymlp_lip_n200.summary.time_s_mean"
+      }
+    },
+    {
+      "name": "b4a_real_mnist_n200_lip_tighten_x",
+      "benchmark": "B4a_RealMNIST_PolyMLP_n200_TightenVsUnf",
+      "unit": "scalar",
+      "method_sr": 1.2982211708519285,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block3_real_ml_and_lanczos.json",
+      "json_units": {
+        "method": "scalar"
+      },
+      "json_keys": {
+        "method": "b4a_real_mnist_polymlp_lipschitz.by_dim.mnist_polymlp_lip_n200.summary.lipschitz_tighter_than_unfolding_x_mean"
+      }
+    },
+    {
+      "name": "b4a_real_mnist_n200_gap",
+      "benchmark": "B4a_RealMNIST_PolyMLP_n200_DualityGap",
+      "unit": "scalar",
+      "method_sr": 2.853010018960294e-06,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/tier2_block3_real_ml_and_lanczos.json",
+      "json_units": {
+        "method": "scalar"
+      },
+      "json_keys": {
+        "method": "b4a_real_mnist_polymlp_lipschitz.by_dim.mnist_polymlp_lip_n200.summary.duality_gap_mean"
       }
     },
     {
@@ -181,19 +246,6 @@
       },
       "json_keys": {
         "method": "part4_3seed_equalized_ablation_n120.fam1_multi_spike_n120.summary.speedup_vs_fixed_specbm_x_mean"
-      }
-    },
-    {
-      "name": "external_scs_direct_n30_solve_s",
-      "benchmark": "External_SCS_340_Direct_CPU_INDIRECT_n30",
-      "unit": "scalar",
-      "method_sr": 66.69727658573538,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0c_external_scs_cpu.json",
-      "json_units": {
-        "method": "scalar"
-      },
-      "json_keys": {
-        "method": "scs_direct_by_n.n=30.solve_s"
       }
     }
   ]
