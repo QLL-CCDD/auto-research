@@ -239,6 +239,7 @@ class StateMachineHardeningTests(_HarnessMixin, unittest.TestCase):
         summary_wait = setup_attempt(0.035, [{
             "id": "T3b", "topic": "NV77-03", "argv_task": rk, "status": "done",
             "reconcile_needed": False, "actual_gpuh": None, "vram_mib": 4000, "attempts": 2,
+            "result_sha256": plan_strategy.digest(art_short.read_bytes()),
             "argv": ["--local-json", art_short.relative_to(self.repo).as_posix()],
             "attempt_records": [
                 {"attempt": 1, "wall_s": 4500.0, "rc": 3, "resumed": True},

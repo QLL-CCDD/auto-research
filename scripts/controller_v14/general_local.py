@@ -214,11 +214,16 @@ def _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map, sl
     cpu_f = _safe_nonneg_float(proof.get("cpu_seconds"))
     if cpu_f is None:
         raise ValueError(f"reconciled harvest proof for {req_id} requires non-negative finite cpu_seconds")
+    is_legacy_done_s = (not science and bool(proof.get("legacy_done_null_cost")))
     controller._verify_null_cost_replies(
         rec,
         req_id,
         slot_attempt,
-        allowed_outcomes=({"completed"} if science else {"infrastructure", "not_run", "completed"}),
+        allowed_outcomes=(
+            {"completed"}
+            if science
+            else ({"infrastructure", "not_run"} if is_legacy_done_s else {"infrastructure", "not_run", "completed"})
+        ),
         override_allowed=(proof.get("null_cost_reply_override") is True),
         err_no_override="attempt already produced a reply.json; collect or audit its original result",
         err_invalid="attempt already produced an unverified or complete-cost reply.json; collect or audit its original result",
@@ -229,6 +234,7 @@ def _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map, sl
         job_rc=job.get("rc"),
         settled_actual_gpuh=actual_f,
         settled_cpu_seconds=cpu_f,
+        legacy_done_null_cost=is_legacy_done_s,
     )
 
 
@@ -639,7 +645,7 @@ def _finalize_reopen_tx(controller, area):
     return True
 
 
-def reopen_handoff(controller, topic, research, due, record, extra_evidence=None):
+def reopen_handoff(controller, topic, research, due, record, extra_evidence=None, *, close_unstarted_to_accept=False):
     """Reopen a local handoff closed with outcome='review' using a manager recovery/amendment record."""
     if utc_stamp(due) <= datetime.now(timezone.utc):
         raise ValueError("reopen-handoff deadline has expired")
@@ -713,6 +719,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 return False
             return (
                 rh.get("request") == rk_id
+                and rh.get("mode") == "infrastructure"
                 and rh.get("harvest_status") in HARVEST_INFRA_STATUSES
                 and bool(rh.get("task_ids"))
             )
@@ -733,6 +740,18 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
             if cpu_f is None:
                 return False
             return rsh.get("mode") == "science" and rsh.get("request") == rk_id and bool(rsh.get("task_ids"))
+
+        consumed_approval_shas = {
+            r["approval"].get("sha256")
+            for r in (state.get("local_reopens") or [])
+            if isinstance(r, dict) and isinstance(r.get("approval"), dict) and r["approval"].get("sha256")
+        }
+        if record["sha256"] in consumed_approval_shas:
+            raise ValueError("manager recovery approval record has already been consumed by an earlier reopen")
+        if approval.get("result_sha256") is not None and approval.get("result_sha256") != result_sha:
+            raise ValueError("manager approval result_sha256 does not match current codex_result.json")
+        if approval.get("handoff_sha256") is not None and approval.get("handoff_sha256") != old_handoff_sha:
+            raise ValueError("manager approval handoff_sha256 does not match active local_handoff")
 
         prior_plan_id = state.get("pending_plan")
         prior_accept_id = state.get("pending_acceptance")
@@ -766,16 +785,280 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 "a zero_side_effect_verified or harvest-reconciled execution request_sha256, or codex_result.json result_sha256"
             )
 
-        running_rks = [
-            rk for rk, row in by_rk.items()
-            if row.get("topic") == topic and row.get("status") == "running"
-        ]
+        running_rks = _active_topic_bridge_rks(by_rk, jobs_map_reopen, topic)
         if running_rks:
             raise ValueError(f"cannot reopen-handoff while Bridge requests are still running: {running_rks}")
 
+        approval_has_amendment = False
+        if approval.get("clear_protocol_amendment") is True:
+            amendment = None
+        elif "protocol_amendment" in approval and approval.get("protocol_amendment") is not None:
+            amendment = approval.get("protocol_amendment")
+            if not (text(amendment) or (isinstance(amendment, dict) and bool(amendment))):
+                raise ValueError("protocol_amendment must be a non-empty string or object when provided")
+            approval_has_amendment = True
+        else:
+            amendment = state.get("active_protocol_amendment")
+
+        explicit_ap_route = (
+            approval.get("close_unstarted_to_accept") is True
+            or approval.get("route_to_acceptance") is True
+        )
+        requested_close_to_accept = bool(close_unstarted_to_accept) or explicit_ap_route
+        close_batch_to_accept = False
+        closed_ready_items: list[str] = []
         reconciled_harvest_rks: list[str] = []
         reconciled_science_harvest_rks: list[str] = []
-        if batch is not None:
+        if requested_close_to_accept:
+            if approval.get("result_sha256") != result_sha:
+                raise ValueError(
+                    "close-unstarted-to-accept requires manager approval bound to current codex_result.json result_sha256"
+                )
+            if not (explicit_ap_route or (bool(close_unstarted_to_accept) and approval_has_amendment)):
+                raise ValueError(
+                    "close-unstarted-to-accept requires manager approval with close_unstarted_to_accept=true/"
+                    "route_to_acceptance=true or protocol_amendment bound to codex_result.json result_sha256"
+                )
+            if result_obj.get("handoff_sha256") != old_handoff_sha:
+                raise ValueError("codex_result.json handoff_sha256 does not match active local_handoff")
+            if batch is None:
+                raise ValueError("close-unstarted-to-accept requires an active partial batch")
+            if prior_plan_id is not None:
+                raise ValueError("close-unstarted-to-accept cannot run while pending_plan is open")
+            if prior_accept_id is not None:
+                if result_obj.get("pending_acceptance") != prior_accept_id:
+                    raise ValueError("close-unstarted-to-accept pending_acceptance does not match codex_result.json snapshot")
+                prior_acc_row = by_rk.get(prior_accept_id) or {}
+                prior_acc_status = prior_acc_row.get("status")
+                prior_acc_mid = prior_acc_row.get("primary_mail")
+                prior_acc_job = jobs_map_reopen.get(prior_acc_mid) if isinstance(prior_acc_mid, str) else None
+                active_acc_statuses = {"running", "recovery_pending", "local_retry", "retry"}
+                if (prior_acc_status in active_acc_statuses
+                        or (isinstance(prior_acc_job, dict) and (
+                            prior_acc_job.get("status") in active_acc_statuses
+                            or prior_acc_job.get("pid") is not None
+                            or prior_acc_job.get("worker_pid") is not None
+                        ))):
+                    raise ValueError(
+                        f"cannot replace active pending_acceptance {prior_accept_id} in Bridge status {prior_acc_status!r}"
+                    )
+            res_batch = result_obj.get("batch")
+            if (not isinstance(res_batch, dict)
+                    or res_batch.get("event") != batch.get("event")
+                    or set(res_batch.keys()) != set(batch.keys())
+                    or any(res_batch[k] != batch[k] for k in res_batch if k != "items")):
+                raise ValueError("close-unstarted-to-accept batch metadata diverges from codex_result.json snapshot")
+            res_items = res_batch.get("items")
+            cur_items = batch.get("items")
+            if not (isinstance(res_items, dict) and isinstance(cur_items, dict) and set(res_items.keys()) == set(cur_items.keys())):
+                raise ValueError("close-unstarted-to-accept batch items diverge from codex_result.json snapshot")
+            prior_in_place_reopen = {
+                str(r.get("previous_handoff_sha256") or "")
+                for r in (state.get("local_reopens") or [])
+                if isinstance(r, dict)
+                and r.get("previous_handoff_sha256")
+                and (
+                    (isinstance(r.get("ops_recovery"), dict)
+                     and r["ops_recovery"].get("mode") in {"in_place_batch", "science_harvest_accept", "accept_only"}
+                     and r["ops_recovery"].get("batch_event") == batch.get("event"))
+                    or (r.get("mode") == "close_unstarted_to_accept"
+                        and r.get("batch_event") == batch.get("event"))
+                )
+            }
+            for ik, cur_slot in cur_items.items():
+                res_slot = res_items[ik]
+                if not (isinstance(cur_slot, dict) and isinstance(res_slot, dict)):
+                    raise ValueError(f"close-unstarted-to-accept malformed batch slot {ik}")
+                if cur_slot == res_slot:
+                    continue
+                rk_s = cur_slot.get("request")
+                s_rec = (state.get("requests") or {}).get(rk_s) if rk_s else None
+                host_rk_s = by_rk.get(rk_s) if rk_s else None
+                if cur_slot.get("harvest_reconciled") is True:
+                    hr_m = s_rec.get("harvest_reconcile") if isinstance(s_rec, dict) else None
+                    host_rh_s = host_rk_s.get("reconciled_harvest") if isinstance(host_rk_s, dict) else None
+                    upgraded_inf = (
+                        res_slot.get("status") == "not_run"
+                        and res_slot.get("harvest_reconciled") is True
+                        and isinstance(hr_m, dict) and isinstance(host_rh_s, dict)
+                        and bool(hr_m.get("legacy_alias_upgrades"))
+                        and hr_m.get("legacy_alias_upgrades") == host_rh_s.get("legacy_alias_upgrades")
+                    )
+                    allowed_h = ({old_handoff_sha} | prior_in_place_reopen) if upgraded_inf else {old_handoff_sha}
+                    if not (isinstance(s_rec, dict) and s_rec.get("local_handoff") in allowed_h
+                            and isinstance(hr_m, dict) and isinstance(host_rh_s, dict)
+                            and res_slot.get("request") == rk_s
+                            and (upgraded_inf or res_slot.get("status") == "started")
+                            and cur_slot.get("status") == "not_run"):
+                        raise ValueError(f"close-unstarted-to-accept batch slot {ik} diverges from codex_result.json snapshot")
+                    hstat_s = hr_m.get("harvest_status")
+                    tids_s = hr_m.get("task_ids")
+                    expected_s = dict(res_slot)
+                    expected_s.update(
+                        status="not_run",
+                        outcome=(hstat_s if hstat_s in {"completed", "not_run", "infrastructure"} else "infrastructure"),
+                        cost={"gpu_hours": hr_m.get("actual_gpuh"), "cpu_seconds": hr_m.get("cpu_seconds")},
+                        reason=f"Host harvest-reconciled actual-cost settlement ({hstat_s}, tasks={','.join(tids_s or [])})",
+                        harvest_reconciled=True,
+                        reconciled_harvest=host_rh_s,
+                    )
+                    if hr_m.get("budget_overrun"):
+                        expected_s["budget_overrun"] = True
+                    if cur_slot != expected_s:
+                        raise ValueError(f"close-unstarted-to-accept settled infra slot {ik} diverges from codex_result.json snapshot")
+                elif cur_slot.get("science_harvest_collected") is True:
+                    sh_m = s_rec.get("science_harvest_collect") if isinstance(s_rec, dict) else None
+                    host_rsh_s = host_rk_s.get("reconciled_science_harvest") if isinstance(host_rk_s, dict) else None
+                    upgraded_sci = (
+                        res_slot.get("status") == "reported"
+                        and res_slot.get("science_harvest_collected") is True
+                        and isinstance(sh_m, dict) and isinstance(host_rsh_s, dict)
+                        and bool(sh_m.get("legacy_alias_upgrades"))
+                        and sh_m.get("legacy_alias_upgrades") == host_rsh_s.get("legacy_alias_upgrades")
+                    )
+                    allowed_h = ({old_handoff_sha} | prior_in_place_reopen) if upgraded_sci else {old_handoff_sha}
+                    rec_ptr_s = cur_slot.get("receipt")
+                    if not (isinstance(s_rec, dict) and s_rec.get("local_handoff") in allowed_h
+                            and isinstance(sh_m, dict) and isinstance(host_rsh_s, dict)
+                            and res_slot.get("request") == rk_s
+                            and (upgraded_sci or res_slot.get("status") == "started")
+                            and cur_slot.get("status") == "reported"
+                            and isinstance(rec_ptr_s, dict)
+                            and rec_ptr_s.get("sha256") == sh_m.get("receipt_sha256")):
+                        raise ValueError(f"close-unstarted-to-accept batch slot {ik} diverges from codex_result.json snapshot")
+                    rec_obj_s = read_object(evidence(controller.repository, rec_ptr_s, [area]))
+                    expected_cost_s = {"gpu_hours": sh_m.get("actual_gpuh"), "cpu_seconds": sh_m.get("cpu_seconds")}
+                    if (rec_obj_s.get("request") != rk_s
+                            or rec_obj_s.get("artifacts") != sh_m.get("artifacts")
+                            or rec_obj_s.get("cost") != expected_cost_s):
+                        raise ValueError(f"close-unstarted-to-accept science receipt for {ik} diverges from settled metadata")
+                    expected_s = dict(res_slot)
+                    expected_s.update(
+                        status="reported",
+                        outcome="completed",
+                        artifacts=sh_m.get("artifacts"),
+                        findings=sh_m.get("findings"),
+                        receipt=rec_ptr_s,
+                        cost=expected_cost_s,
+                        science_harvest_collected=True,
+                        reconciled_science_harvest=host_rsh_s,
+                    )
+                    if sh_m.get("budget_overrun"):
+                        expected_s["budget_overrun"] = True
+                    if cur_slot != expected_s:
+                        raise ValueError(f"close-unstarted-to-accept settled science slot {ik} diverges from codex_result.json snapshot")
+                else:
+                    raise ValueError(f"close-unstarted-to-accept batch slot {ik} diverges from codex_result.json snapshot")
+
+            unresolved = [k for k, s in cur_items.items() if s.get("status") not in {"reported", "not_run", "ready"}]
+            if unresolved:
+                raise ValueError(
+                    f"close-unstarted-to-accept requires all executed items to be collected or harvest-reconciled first (unresolved: {unresolved})"
+                )
+            blocking_reported = [
+                k for k, s in cur_items.items()
+                if s.get("status") == "reported"
+                and not (
+                    s.get("outcome") in {"infrastructure", "not_run"}
+                    and (s.get("cost") or {}).get("gpu_hours") == 0
+                    and zse_verified
+                )
+            ]
+            if not blocking_reported:
+                raise ValueError(
+                    "close-unstarted-to-accept requires at least one reported batch item; "
+                    "use standard reopen-handoff for unstarted/failed batches"
+                )
+            for k_r, s_r in cur_items.items():
+                if s_r.get("status") == "ready":
+                    if s_r.get("request") is not None:
+                        raise ValueError(f"ready batch slot {k_r} unexpectedly carries request {s_r.get('request')!r}")
+                    closed_ready_items.append(k_r)
+            closed_ready_items.sort()
+
+            # Pre-validate research & extra_evidence now so post-accept auto-plan cannot fail on bad inputs.
+            controller.validate_plan_inputs(state, research, extra_evidence=extra_evidence)
+
+            already_booked_close = set(state.get("reconciled_harvest_rks") or [])
+            checked_close_reqs: set[str] = set()
+            for ik, slot in cur_items.items():
+                s_stat = slot.get("status")
+                req_id = slot.get("request")
+                if s_stat == "ready":
+                    continue
+                if s_stat == "reported":
+                    if not req_id or req_id not in state["requests"]:
+                        raise ValueError(f"reported batch slot {ik} missing valid request record")
+                    s_rec = state["requests"][req_id]
+                    att_s = slot.get("attempt")
+                    if not text(att_s):
+                        raise ValueError(f"reported batch slot {ik} missing attempt id")
+                    att_dir = (controller.repository / s_rec["request"]).parent / "attempts" / att_s
+                    for art_ref in (slot.get("artifacts") or []):
+                        evidence(controller.repository, art_ref, [scoped(controller.repository, slot["workdir"]), att_dir])
+                    evidence(controller.repository, slot["receipt"], [area])
+                if not req_id or req_id in checked_close_reqs:
+                    continue
+                checked_close_reqs.add(req_id)
+                rk_row = by_rk.get(req_id)
+                is_rh = _is_reconciled_harvest_rk(req_id)
+                is_rsh = (not is_rh) and _is_reconciled_science_harvest_rk_reopen(req_id)
+                slot_gpu = float((slot.get("contract") or {}).get("budget", {}).get("gpu_hours") or 0)
+                if s_stat == "reported":
+                    rep_gpu = _safe_nonneg_float((slot.get("cost") or {}).get("gpu_hours"))
+                    if rep_gpu is None:
+                        raise ValueError(f"reported batch slot {ik} has invalid cost.gpu_hours")
+                    if slot.get("science_harvest_collected") is True:
+                        if not is_rsh or req_id not in already_booked_close:
+                            raise ValueError(f"science-harvest slot {ik} ({req_id}) is not settled on Bridge/controller")
+                        rsh_m = (rk_row or {}).get("reconciled_science_harvest") or {}
+                        add_g = _safe_nonneg_float((rk_row or {}).get("actual_gpuh"))
+                        add_c = _safe_nonneg_float(rsh_m.get("cpu_seconds"))
+                        if add_g is None or add_g <= 0.0 or add_c is None:
+                            raise ValueError(f"science-harvest slot {ik} ({req_id}) has invalid Bridge cost")
+                        _assert_booked_harvest_matches(
+                            state, req_id, add_g, add_c, host_upgrades=rsh_m.get("legacy_alias_upgrades")
+                        )
+                        if slot.get("reconciled_science_harvest") != rsh_m:
+                            raise ValueError(f"science-harvest slot {ik} ({req_id}) proof out of sync; run G sync-harvest-upgrade")
+                        _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map_reopen, slot, req_id, science=True)
+                        controller.bridge.ensure_gpu_available(
+                            topic, req_id, required=True, allow_verified_science_harvest=True,
+                        )
+                    else:
+                        if is_rh or is_rsh:
+                            raise ValueError(f"reported batch slot {ik} ({req_id}) conflicts with harvest reconciliation state")
+                        controller.bridge.ensure_gpu_available(
+                            topic,
+                            req_id,
+                            required=(slot_gpu > 0 or rep_gpu > 0),
+                            allow_verified_zero_cost_cancelled=(rep_gpu == 0.0),
+                            accounted_gpu_hours=(rep_gpu if rep_gpu > 0.0 else None),
+                        )
+                elif s_stat == "not_run":
+                    if slot.get("harvest_reconciled") is True:
+                        if not is_rh or req_id not in already_booked_close:
+                            raise ValueError(f"harvest-reconciled slot {ik} ({req_id}) is not settled on Bridge/controller")
+                        rh_m = (rk_row or {}).get("reconciled_harvest") or {}
+                        add_g = _safe_nonneg_float((rk_row or {}).get("actual_gpuh"))
+                        add_c = _safe_nonneg_float(rh_m.get("cpu_seconds"))
+                        if add_g is None or add_g <= 0.0 or add_c is None:
+                            raise ValueError(f"harvest-reconciled slot {ik} ({req_id}) has invalid Bridge cost")
+                        _assert_booked_harvest_matches(
+                            state, req_id, add_g, add_c, host_upgrades=rh_m.get("legacy_alias_upgrades")
+                        )
+                        if slot.get("reconciled_harvest") != rh_m:
+                            raise ValueError(f"harvest-reconciled slot {ik} ({req_id}) proof out of sync; run G sync-harvest-upgrade")
+                        _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map_reopen, slot, req_id, science=False)
+                        controller.bridge.ensure_gpu_available(
+                            topic, req_id, required=True, allow_verified_reconciled_harvest=True,
+                        )
+                    else:
+                        controller.bridge.ensure_gpu_available(
+                            topic, req_id, required=(slot_gpu > 0), allow_verified_zero_cost_cancelled=True,
+                        )
+            close_batch_to_accept = True
+        elif batch is not None:
             active_execs = [
                 k for k, slot in (batch.get("items") or {}).items()
                 if slot.get("status") in {"requested", "started"}
@@ -835,15 +1118,6 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                     allow_verified_science_harvest=is_rsh,
                 )
 
-        if approval.get("clear_protocol_amendment") is True:
-            amendment = None
-        elif "protocol_amendment" in approval and approval.get("protocol_amendment") is not None:
-            amendment = approval.get("protocol_amendment")
-            if not (text(amendment) or (isinstance(amendment, dict) and bool(amendment))):
-                raise ValueError("protocol_amendment must be a non-empty string or object when provided")
-        else:
-            amendment = state.get("active_protocol_amendment")
-
         # Transactional preparation on a deep copy BEFORE moving/removing any original files (P0-2)
         next_state = copy.deepcopy(state)
         reopens = list(next_state.get("local_reopens") or [])
@@ -857,7 +1131,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
         next_state["pending_plan"] = None
         next_state["pending_acceptance"] = None
         next_state.pop("planning_terminal", None)
-        if batch is not None:
+        if batch is not None and not close_batch_to_accept:
             archived_batches = list(next_state.get("reopened_batches") or [])
             batch_rec = {
                 "reopen_index": reopen_idx,
@@ -893,12 +1167,19 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                         spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
                         already_booked.add(rh_rk)
                         booked_tids.update(tids)
-                    booked_details[rh_rk] = {
+                    else:
+                        _assert_booked_harvest_matches(
+                            next_state, rh_rk, add_gpu, add_cpu, host_upgrades=rh_meta.get("legacy_alias_upgrades")
+                        )
+                    b_det = {
                         "actual_gpuh": add_gpu,
                         "cpu_seconds": add_cpu,
                         "task_ids": tids,
                         "harvest_status": rh_meta.get("harvest_status"),
                     }
+                    if rh_meta.get("legacy_alias_upgrades"):
+                        b_det["legacy_alias_upgrades"] = copy.deepcopy(rh_meta["legacy_alias_upgrades"])
+                    booked_details[rh_rk] = b_det
                 next_state["reconciled_harvest_rks"] = sorted(already_booked)
                 next_state["reconciled_harvest_tids"] = sorted(booked_tids)
                 batch_rec["reconciled_actual_costs"] = booked_details
@@ -918,6 +1199,9 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
         }
         if extra_evidence:
             authority["extra_evidence"] = list(extra_evidence)
+        if close_batch_to_accept:
+            authority["mode"] = "close_unstarted_to_accept"
+            authority["closed_ready_items"] = list(closed_ready_items)
         if amendment is not None:
             authority["protocol_amendment"] = amendment
             next_state["active_protocol_amendment"] = amendment
@@ -927,14 +1211,19 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
         raw = encoded(authority)
         new_sha = digest(raw)
         next_state["local_handoff"] = new_sha
-        reopens.append({
+        reopen_entry = {
             "index": reopen_idx, "at": timestamp(),
             "previous_handoff_sha256": old_handoff_sha,
             "previous_result_sha256": result_sha,
             "new_handoff_sha256": new_sha,
             "approval": record,
             "archive_dir": archive_dir.relative_to(controller.repository).as_posix(),
-        })
+        }
+        if close_batch_to_accept:
+            reopen_entry["mode"] = "close_unstarted_to_accept"
+            reopen_entry["batch_event"] = batch["event"]
+            reopen_entry["closed_ready_items"] = list(closed_ready_items)
+        reopens.append(reopen_entry)
         next_state["local_reopens"] = reopens
 
         local = type(controller)(controller.root, repository=controller.repository, bridge=controller.bridge,
@@ -946,7 +1235,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
         required_known_zero_rks = []
         archived_zero_receipt_snapshot: dict[str, dict[str, str | None]] = {}
         rh_set = set(reconciled_harvest_rks) | set(reconciled_science_harvest_rks)
-        if batch is not None and zse_verified:
+        if batch is not None and not close_batch_to_accept and zse_verified:
             for slot in (batch.get("items") or {}).values():
                 rid = slot.get("request")
                 if not rid or rid in rh_set:
@@ -973,13 +1262,16 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                     controller, next_state, next_state["reopened_batches"][-1], archived_zero_rks, batch
                 )
 
-        # Validate and build the next plan BEFORE mutating/moving any prior files.
-        local.prepare_plan(
-            area, next_state, topic, research, due,
-            extra_evidence=extra_evidence,
-            override_contract=override_c,
-            protocol_amendment=amendment,
-        )
+        # Validate and build the next acceptance or plan BEFORE mutating/moving any prior files.
+        if close_batch_to_accept:
+            local.prepare_acceptance(area, next_state, due, close_unstarted=True, protocol_amendment=amendment)
+        else:
+            local.prepare_plan(
+                area, next_state, topic, research, due,
+                extra_evidence=extra_evidence,
+                override_contract=override_c,
+                protocol_amendment=amendment,
+            )
 
         # Durable transactional commit journal: survive crash between state.json, archive, RESULT removal, HANDOFF swap, and host reconciliation.
         next_raw = encoded(next_state)
@@ -1010,12 +1302,17 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
             raise
         state.clear()
         state.update(next_state)
-        return {
+        result_out = {
             "topic": topic, "reopen_index": reopen_idx,
             "handoff": pointer(controller.repository, area / HANDOFF),
-            "request": state["pending_plan"], "due": due,
+            "request": state["pending_acceptance"] if close_batch_to_accept else state["pending_plan"],
+            "due": due,
             "archived_to": archive_dir.relative_to(controller.repository).as_posix(),
         }
+        if close_batch_to_accept:
+            result_out["mode"] = "close_unstarted_to_accept"
+            result_out["closed_ready_items"] = list(closed_ready_items)
+        return result_out
 
 
 def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=False):
@@ -1083,10 +1380,14 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 str(r.get("previous_handoff_sha256") or "")
                 for r in (state.get("local_reopens") or [])
                 if isinstance(r, dict)
-                and isinstance(r.get("ops_recovery"), dict)
-                and r["ops_recovery"].get("mode") in {"in_place_batch", "science_harvest_accept"}
-                and r["ops_recovery"].get("batch_event") == cur_batch.get("event")
                 and r.get("previous_handoff_sha256")
+                and (
+                    (isinstance(r.get("ops_recovery"), dict)
+                     and r["ops_recovery"].get("mode") in {"in_place_batch", "science_harvest_accept", "accept_only"}
+                     and r["ops_recovery"].get("batch_event") == cur_batch.get("event"))
+                    or (r.get("mode") == "close_unstarted_to_accept"
+                        and r.get("batch_event") == cur_batch.get("event"))
+                )
             }
             for ik, cur_slot in cur_items.items():
                 res_slot = res_items[ik]
@@ -1104,7 +1405,19 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     hr_meta = s_rec.get("harvest_reconcile") if isinstance(s_rec, dict) else None
                     host_rk = by_rk.get(rk_id) if rk_id else None
                     host_rh = host_rk.get("reconciled_harvest") if isinstance(host_rk, dict) else None
-                    allowed_handoffs = ({old_handoff_sha} | prior_in_place_handoffs) if cur_slot == res_slot else {old_handoff_sha}
+                    is_upgraded_infra = (
+                        res_slot.get("status") == "not_run"
+                        and res_slot.get("harvest_reconciled") is True
+                        and isinstance(hr_meta, dict)
+                        and isinstance(host_rh, dict)
+                        and bool(hr_meta.get("legacy_alias_upgrades"))
+                        and hr_meta.get("legacy_alias_upgrades") == host_rh.get("legacy_alias_upgrades")
+                    )
+                    allowed_handoffs = (
+                        ({old_handoff_sha} | prior_in_place_handoffs)
+                        if (cur_slot == res_slot or is_upgraded_infra)
+                        else {old_handoff_sha}
+                    )
                     if not (isinstance(s_rec, dict) and s_rec.get("local_handoff") in allowed_handoffs
                             and isinstance(hr_meta, dict) and isinstance(host_rh, dict)):
                         return False
@@ -1123,9 +1436,9 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         return False
                     if cur_slot == res_slot:
                         continue
-                    if res_slot.get("status") != "started" or cur_slot.get("status") != "not_run":
+                    if not is_upgraded_infra and (res_slot.get("status") != "started" or cur_slot.get("status") != "not_run"):
                         return False
-                    if res_slot.get("request") != rk_id:
+                    if cur_slot.get("status") != "not_run" or res_slot.get("request") != rk_id:
                         return False
                     settled_outcome = hstat if hstat in {"completed", "not_run", "infrastructure"} else "infrastructure"
                     expected = dict(res_slot)
@@ -1147,7 +1460,19 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     sh_meta = s_rec.get("science_harvest_collect") if isinstance(s_rec, dict) else None
                     host_rk = by_rk.get(rk_id) if rk_id else None
                     host_rsh = host_rk.get("reconciled_science_harvest") if isinstance(host_rk, dict) else None
-                    allowed_handoffs = ({old_handoff_sha} | prior_in_place_handoffs) if cur_slot == res_slot else {old_handoff_sha}
+                    is_upgraded_sci = (
+                        res_slot.get("status") == "reported"
+                        and res_slot.get("science_harvest_collected") is True
+                        and isinstance(sh_meta, dict)
+                        and isinstance(host_rsh, dict)
+                        and bool(sh_meta.get("legacy_alias_upgrades"))
+                        and sh_meta.get("legacy_alias_upgrades") == host_rsh.get("legacy_alias_upgrades")
+                    )
+                    allowed_handoffs = (
+                        ({old_handoff_sha} | prior_in_place_handoffs)
+                        if (cur_slot == res_slot or is_upgraded_sci)
+                        else {old_handoff_sha}
+                    )
                     if not (isinstance(s_rec, dict) and s_rec.get("local_handoff") in allowed_handoffs
                             and isinstance(sh_meta, dict) and isinstance(host_rsh, dict)):
                         return False
@@ -1181,9 +1506,9 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         return False
                     if cur_slot == res_slot:
                         continue
-                    if res_slot.get("status") != "started" or cur_slot.get("status") != "reported":
+                    if not is_upgraded_sci and (res_slot.get("status") != "started" or cur_slot.get("status") != "reported"):
                         return False
-                    if res_slot.get("request") != rk_id:
+                    if cur_slot.get("status") != "reported" or res_slot.get("request") != rk_id:
                         return False
                     expected = dict(res_slot)
                     expected.update(
@@ -1232,6 +1557,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 return False
             return (
                 rh.get("request") == rk_id
+                and rh.get("mode") == "infrastructure"
                 and rh.get("harvest_status") in HARVEST_INFRA_STATUSES
                 and bool(rh.get("task_ids"))
             )
@@ -1525,10 +1851,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         if registration.read_bytes() != encoded(pack):
             raise ValueError("original registration changed")
 
-        running_rks = [
-            rk for rk, row in by_rk.items()
-            if row.get("topic") == topic and row.get("status") == "running"
-        ]
+        running_rks = _active_topic_bridge_rks(by_rk, jobs_map, topic)
         if running_rks:
             raise ValueError(f"cannot ops-recover while Bridge requests are still running: {running_rks}")
 
@@ -1541,6 +1864,54 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             and _is_bound_eng_rk(prior_accept_id)
             and (by_rk.get(prior_accept_id) or {}).get("status") == "reconcile_needed"
         )
+
+        # P0-1/P1-4 universal guard: ANY batch carrying partial crash artifacts (top-level or task-level, on slot or Bridge)
+        # MUST escalate to scientific review across ALL ops-recover modes UNLESS a manager already adjudicated this exact
+        # batch via `reopen-handoff --close-unstarted-to-accept` and ops-recover is only retrying read-only acceptance.
+        manager_adjudicated_partial_accept = (
+            accept_only_recovery
+            and any(
+                isinstance(r, dict)
+                and r.get("mode") == "close_unstarted_to_accept"
+                and r.get("batch_event") == batch.get("event")
+                and isinstance(r.get("approval"), dict)
+                for r in (state.get("local_reopens") or [])
+            )
+        )
+
+        def _proof_has_partial_artifacts(proof_obj) -> bool:
+            if not isinstance(proof_obj, dict):
+                return False
+            if proof_obj.get("contains_partial_artifacts") is True or bool(proof_obj.get("partial_artifact_keys")):
+                return True
+            return any(
+                isinstance(tp, dict)
+                and (tp.get("contains_partial_artifacts") is True or bool(tp.get("partial_artifact_keys")))
+                for tp in (proof_obj.get("tasks") or [])
+            )
+
+        if batch is not None and not manager_adjudicated_partial_accept:
+            for _sname, _sl in (batch.get("items") or {}).items():
+                _s_rk = _sl.get("request")
+                _br_row = by_rk.get(_s_rk) if _s_rk else None
+                _br_mid = _br_row.get("primary_mail") if isinstance(_br_row, dict) else None
+                _br_job = jobs_map.get(_br_mid) if isinstance(_br_mid, str) else None
+                _pa_objs = (
+                    _sl,
+                    _sl.get("reconciled_harvest"),
+                    _sl.get("reconciled_science_harvest"),
+                    _br_row,
+                    (_br_row.get("reconciled_harvest") if isinstance(_br_row, dict) else None),
+                    (_br_row.get("reconciled_science_harvest") if isinstance(_br_row, dict) else None),
+                    _br_job,
+                    (_br_job.get("reconciled_harvest") if isinstance(_br_job, dict) else None),
+                    (_br_job.get("reconciled_science_harvest") if isinstance(_br_job, dict) else None),
+                )
+                if any(_proof_has_partial_artifacts(_pa_o) for _pa_o in _pa_objs):
+                    raise ValueError(
+                        f"ops-recover cannot auto-recover batch item {_sname} with partial crash artifacts; "
+                        "escalate to scientific review"
+                    )
 
         # Case B: a batch holding completed scientific item(s) had another slot interrupted & settled in-place via
         # `G reconcile --harvest-reconciled` without budget overrun. Preserve the batch intact (max 1 in-place recovery
@@ -1615,18 +1986,67 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         preserve_batch = accept_only_recovery or in_place_batch_recovery or science_harvest_accept_recovery
 
         if batch is not None and preserve_batch:
+            def _is_reconciled_science_harvest_rk_ops(rk_id: str) -> bool:
+                row = by_rk.get(rk_id)
+                if not isinstance(row, dict) or row.get("status") != "done":
+                    return False
+                mid = row.get("primary_mail")
+                job = jobs_map.get(mid) if isinstance(mid, str) else None
+                if not isinstance(job, dict) or job.get("status") != "done":
+                    return False
+                actual_f = _safe_nonneg_float(row.get("actual_gpuh"))
+                rsh = row.get("reconciled_science_harvest")
+                if actual_f is None or actual_f <= 0 or not isinstance(rsh, dict) or "cpu_seconds" not in rsh:
+                    return False
+                cpu_f = _safe_nonneg_float(rsh["cpu_seconds"])
+                if cpu_f is None:
+                    return False
+                return rsh.get("mode") == "science" and rsh.get("request") == rk_id and bool(rsh.get("task_ids"))
+
+            already_booked_preserve = set(state.get("reconciled_harvest_rks") or [])
             checked_preserve: set[str] = set()
-            for slot in (batch.get("items") or {}).values():
+            for ik_p, slot in (batch.get("items") or {}).items():
                 req_id = slot.get("request")
                 if not req_id or req_id in checked_preserve:
                     continue
                 checked_preserve.add(req_id)
+                rk_row_p = by_rk.get(req_id)
                 slot_budget_gpu = float((slot.get("contract") or {}).get("budget", {}).get("gpu_hours") or 0)
                 if slot.get("harvest_reconciled") is True:
+                    if not _is_reconciled_harvest_rk(req_id) or req_id not in already_booked_preserve:
+                        raise ValueError(f"harvest-reconciled slot {ik_p} ({req_id}) is not settled on Bridge/controller")
+                    rh_m_p = (rk_row_p or {}).get("reconciled_harvest") or {}
+                    add_g_p = _safe_nonneg_float((rk_row_p or {}).get("actual_gpuh"))
+                    add_c_p = _safe_nonneg_float(rh_m_p.get("cpu_seconds"))
+                    if add_g_p is None or add_g_p <= 0.0 or add_c_p is None:
+                        raise ValueError(f"harvest-reconciled slot {ik_p} ({req_id}) has invalid Bridge cost")
+                    _assert_booked_harvest_matches(
+                        state, req_id, add_g_p, add_c_p, host_upgrades=rh_m_p.get("legacy_alias_upgrades")
+                    )
+                    if slot.get("reconciled_harvest") != rh_m_p:
+                        raise ValueError(
+                            f"harvest-reconciled slot {ik_p} ({req_id}) proof out of sync; run G sync-harvest-upgrade"
+                        )
+                    _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map, slot, req_id, science=False)
                     controller.bridge.ensure_gpu_available(
                         topic, req_id, required=True, allow_verified_reconciled_harvest=True
                     )
                 elif slot.get("science_harvest_collected") is True:
+                    if not _is_reconciled_science_harvest_rk_ops(req_id) or req_id not in already_booked_preserve:
+                        raise ValueError(f"science-harvest slot {ik_p} ({req_id}) is not settled on Bridge/controller")
+                    rsh_m_p = (rk_row_p or {}).get("reconciled_science_harvest") or {}
+                    add_g_p = _safe_nonneg_float((rk_row_p or {}).get("actual_gpuh"))
+                    add_c_p = _safe_nonneg_float(rsh_m_p.get("cpu_seconds"))
+                    if add_g_p is None or add_g_p <= 0.0 or add_c_p is None:
+                        raise ValueError(f"science-harvest slot {ik_p} ({req_id}) has invalid Bridge cost")
+                    _assert_booked_harvest_matches(
+                        state, req_id, add_g_p, add_c_p, host_upgrades=rsh_m_p.get("legacy_alias_upgrades")
+                    )
+                    if slot.get("reconciled_science_harvest") != rsh_m_p:
+                        raise ValueError(
+                            f"science-harvest slot {ik_p} ({req_id}) proof out of sync; run G sync-harvest-upgrade"
+                        )
+                    _verify_host_harvest_replies_for_slot(controller, state, by_rk, jobs_map, slot, req_id, science=True)
                     controller.bridge.ensure_gpu_available(
                         topic, req_id, required=True, allow_verified_science_harvest=True
                     )
@@ -1754,7 +2174,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
             "result_finished_at": result_obj["finished_at"],
             "zero_side_effect_verified": zse_verified,
         }
-        if in_place_batch_recovery or science_harvest_accept_recovery:
+        if accept_only_recovery or in_place_batch_recovery or science_harvest_accept_recovery:
             ops_audit_det["batch_event"] = batch.get("event")
         ops_audit_log = dict(ops_audit_det, at=timestamp())
 
@@ -1795,12 +2215,19 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
                         already_booked.add(rh_rk)
                         booked_tids.update(tids)
-                    booked_details[rh_rk] = {
+                    else:
+                        _assert_booked_harvest_matches(
+                            next_state, rh_rk, add_gpu, add_cpu, host_upgrades=rh_meta.get("legacy_alias_upgrades")
+                        )
+                    b_det = {
                         "actual_gpuh": add_gpu,
                         "cpu_seconds": add_cpu,
                         "task_ids": tids,
                         "harvest_status": rh_meta.get("harvest_status"),
                     }
+                    if rh_meta.get("legacy_alias_upgrades"):
+                        b_det["legacy_alias_upgrades"] = copy.deepcopy(rh_meta["legacy_alias_upgrades"])
+                    booked_details[rh_rk] = b_det
                 next_state["reconciled_harvest_rks"] = sorted(already_booked)
                 next_state["reconciled_harvest_tids"] = sorted(booked_tids)
                 batch_rec["reconciled_actual_costs"] = booked_details
@@ -2328,12 +2755,86 @@ def _safe_nonneg_float(val):
     return fv
 
 
+def _assert_booked_harvest_matches(state, rh_rk, add_gpu, add_cpu, *, host_upgrades=None):
+    """Fail-closed if an already-booked harvest request was upgraded on Bridge without G sync-harvest-upgrade."""
+    booked_entries = []
+    rec = (state.get("requests") or {}).get(rh_rk)
+    if isinstance(rec, dict):
+        for mk in ("harvest_reconcile", "science_harvest_collect"):
+            meta = rec.get(mk)
+            if isinstance(meta, dict):
+                booked_entries.append((mk, meta))
+    for rb in (state.get("reopened_batches") or []):
+        if isinstance(rb, dict):
+            rc_map = rb.get("reconciled_actual_costs")
+            if isinstance(rc_map, dict) and isinstance(rc_map.get(rh_rk), dict):
+                booked_entries.append(("reopened_batches.reconciled_actual_costs", rc_map[rh_rk]))
+    if not booked_entries:
+        raise ValueError(
+            f"reconciled harvest for {rh_rk} is marked booked but lacks controller cost metadata; "
+            "run G sync-harvest-upgrade or audit state before archiving"
+        )
+    for label, entry in booked_entries:
+        bg = _safe_nonneg_float(entry.get("actual_gpuh"))
+        bc = _safe_nonneg_float(entry.get("cpu_seconds"))
+        if bg is None or bc is None:
+            raise ValueError(f"reconciled harvest for {rh_rk} has invalid booked cost in {label}")
+        if abs(bg - add_gpu) > 1e-6 or abs(bc - add_cpu) > 1e-3:
+            raise ValueError(
+                f"reconciled harvest for {rh_rk} was upgraded on Bridge "
+                f"(gpu={add_gpu}, cpu={add_cpu}) vs controller {label} "
+                f"(gpu={bg}, cpu={bc}); run G sync-harvest-upgrade first"
+            )
+        if bool(host_upgrades) and (entry.get("legacy_alias_upgrades") or None) != host_upgrades:
+            raise ValueError(
+                f"reconciled harvest for {rh_rk} has unsynced Bridge legacy_alias_upgrades vs controller {label}; "
+                "run G sync-harvest-upgrade first"
+            )
+
+
+_ACTIVE_BRIDGE_STATUSES = frozenset({"running", "recovery_pending", "local_retry", "retry"})
+
+
+def _active_topic_bridge_rks(by_rk, jobs_map, topic):
+    """Return Bridge request keys for `topic` that are still running, queued for retry, or holding live PIDs."""
+    active = []
+    for rk, row in (by_rk or {}).items():
+        if not isinstance(row, dict) or row.get("topic") != topic:
+            continue
+        mid = row.get("primary_mail")
+        job = (jobs_map or {}).get(mid) if isinstance(mid, str) else None
+        if (row.get("status") in _ACTIVE_BRIDGE_STATUSES
+                or (isinstance(job, dict) and (
+                    job.get("status") in _ACTIVE_BRIDGE_STATUSES
+                    or job.get("pid") is not None
+                    or job.get("worker_pid") is not None
+                ))):
+            active.append(rk)
+    return active
+
+
+def _batch_is_manager_adjudicated_closeout(state, entry):
+    """Return True iff `entry` was explicitly closed out to acceptance via manager `close_unstarted_to_accept` approval."""
+    ev = entry.get("event") if isinstance(entry, dict) else None
+    if not ev:
+        return False
+    return any(
+        isinstance(r, dict)
+        and r.get("mode") == "close_unstarted_to_accept"
+        and r.get("batch_event") == ev
+        and isinstance(r.get("approval"), dict)
+        and not r.get("ops_recovery")
+        for r in (state.get("local_reopens") or [])
+    )
+
+
 def _trailing_engineering_streak(state, *, controller=None, area=None):
     """Count trailing consecutive non-verified-science engineering batches & GPUh across history + reopened batches."""
     history = state.get("history") or []
     last_completed_idx = -1
     for idx, entry in enumerate(history):
-        if _batch_has_verified_science(entry, controller=controller, area=area):
+        if (_batch_has_verified_science(entry, controller=controller, area=area)
+                or _batch_is_manager_adjudicated_closeout(state, entry)):
             last_completed_idx = idx
     streak_batches = 0
     streak_gpuh = 0.0
@@ -2368,11 +2869,42 @@ def _trailing_engineering_streak(state, *, controller=None, area=None):
     return streak_batches, streak_gpuh
 
 
+def _is_manager_closed_to_accept_handoff(state, batch_ev):
+    """Return True iff the active local_handoff traces back via 0+ accept_only ops-recoveries to a manager close_unstarted_to_accept for batch_ev."""
+    if not batch_ev:
+        return False
+    cur_h = state.get("local_handoff")
+    by_new_h = {
+        r.get("new_handoff_sha256"): r
+        for r in (state.get("local_reopens") or [])
+        if isinstance(r, dict) and r.get("new_handoff_sha256")
+    }
+    seen_h = set()
+    while cur_h and cur_h not in seen_h:
+        seen_h.add(cur_h)
+        rec_r = by_new_h.get(cur_h)
+        if not isinstance(rec_r, dict):
+            return False
+        if (rec_r.get("mode") == "close_unstarted_to_accept"
+                and rec_r.get("batch_event") == batch_ev
+                and isinstance(rec_r.get("approval"), dict)):
+            return True
+        ops_r = rec_r.get("ops_recovery")
+        if (isinstance(ops_r, dict)
+                and ops_r.get("mode") == "accept_only"
+                and ops_r.get("batch_event") == batch_ev):
+            cur_h = rec_r.get("previous_handoff_sha256")
+            continue
+        return False
+    return False
+
+
 def _engineering_sign_streak(state, *, controller=None, area=None):
     """Return (enforce_eng_cap, streak_gpuh) for pre-sign circuit-breaker enforcement on local autonomous retries."""
     history = state.get("history") or []
-    hist_tail_is_eng = bool(history) and not _batch_has_verified_science(
-        history[-1], controller=controller, area=area
+    hist_tail_is_eng = bool(history) and not (
+        _batch_has_verified_science(history[-1], controller=controller, area=area)
+        or _batch_is_manager_adjudicated_closeout(state, history[-1])
     )
     reopened = state.get("reopened_batches") or []
     trailing_reopens = [
@@ -2411,8 +2943,12 @@ def _engineering_sign_streak(state, *, controller=None, area=None):
         is_cur_ops = isinstance(cur_reopen.get("ops_recovery"), dict) and cur_reopen["ops_recovery"].get("ops_recovery") is True
         is_cur_mgr = isinstance(cur_reopen.get("approval"), dict) and not cur_reopen.get("ops_recovery")
         if is_cur_ops:
-            # A monitor ops-recovery is NEVER a manager-approved fresh scientific authorization;
-            # evaluate the actual trailing engineering streak unconditionally so any unverified engineering
+            # A monitor ops-recovery is NEVER a manager-approved fresh scientific authorization —
+            # EXCEPT when it is a read-only accept_only recovery of a batch explicitly adjudicated via
+            # manager close_unstarted_to_accept (which already carries fresh manager authorization for the next plan).
+            if history and tail_known_prior and _is_manager_closed_to_accept_handoff(state, history[-1].get("event")):
+                return False, 0.0
+            # Otherwise evaluate the actual trailing engineering streak unconditionally so any unverified engineering
             # history or paid ops-archived execution batch enforces caps, while pure zero-side-effect
             # pre-GPU-submission ops recoveries (zero trailing infra history & zero trailing GPU spend)
             # can re-run the original authorized scientific plan without tripping the 0.15 GPUh cap.
@@ -2473,7 +3009,9 @@ def can_retry_engineering(controller, state, *, tasks_snapshot=None):
     hist_streak_batches = 0
     for batch_entry in reversed(history):
         items = batch_entry.get("items") or {}
-        if not items or _batch_has_verified_science(batch_entry, controller=controller, area=area):
+        if (not items
+                or _batch_has_verified_science(batch_entry, controller=controller, area=area)
+                or _batch_is_manager_adjudicated_closeout(state, batch_entry)):
             break
         batch_gpuh = 0.0
         for slot in items.values():
@@ -2514,6 +3052,8 @@ def can_retry_engineering(controller, state, *, tasks_snapshot=None):
             except (OSError, ValueError):
                 tasks_snap = "UNPARSEABLE"
     for slot in last.values():
+        if not isinstance(slot, dict) or not slot.get("request"):
+            continue
         slot_gpu = float((slot.get("cost") or {}).get("gpu_hours") or 0.0)
         try:
             controller.bridge.ensure_gpu_available(
@@ -2687,7 +3227,8 @@ def advance(controller, topic, enqueue):
                 conclude("review", "Authorized resource budget exhausted; open opportunity awaits manager G amend-budget",
                          review_kind=REVIEW_KIND_SCIENTIFIC)
                 return
-            if not _batch_has_verified_science(last, controller=controller, area=area):
+            manager_closed_to_accept = _is_manager_closed_to_accept_handoff(state, last.get("event"))
+            if not manager_closed_to_accept and not _batch_has_verified_science(last, controller=controller, area=area):
                 try:
                     can_retry = can_retry_engineering(controller, state)
                 except ResourceCostMismatch as exc:

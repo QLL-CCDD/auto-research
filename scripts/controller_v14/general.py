@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import contextmanager
+import copy
 from datetime import datetime, timezone
 import json
 import os
@@ -13,7 +14,9 @@ import tempfile
 from types import SimpleNamespace
 
 from general_bridge import (
-    Bridge, EXECUTION_ROUTE, HARVEST_INFRA_STATUSES, MOTHER_PLAN, is_valid_science_harvest_status, request_bytes,
+    Bridge, EXECUTION_ROUTE, HARVEST_INFRA_STATUSES, MOTHER_PLAN,
+    _extract_attempt_wall_bounds, _extract_harvest_wall_seconds, _validate_harvest_cpu_seconds,
+    is_valid_science_harvest_status, request_bytes,
 )
 from general_store import (
     CODE_REL, atomic, direction, encoded, evidence, find_repo_root, immutable, ledger_record, lock,
@@ -29,6 +32,7 @@ from plan_strategy import digest, fingerprint, number
 
 CODE_DIR = Path(__file__).resolve().parent
 M = runtime_root(CODE_DIR)
+_UNSET = object()
 SUBJECT = {"idea", "hypothesis_id", "original_endpoint", "target", "scope", "mechanism", "comparator"}
 RESOURCES = ("gpu_hours", "cpu_seconds")
 PACK = {"schema_version", "topic", "direction", "direction_session", "owner", "experiment_dir",
@@ -383,9 +387,13 @@ class Controller:
         from general_local import handoff
         return handoff(self, topic, research, due, extra_evidence=extra_evidence)
 
-    def reopen_handoff(self, topic, research, due, record, extra_evidence=None):
+    def reopen_handoff(self, topic, research, due, record, extra_evidence=None, *, close_unstarted_to_accept=False):
         from general_local import reopen_handoff
-        return reopen_handoff(self, topic, research, due, record, extra_evidence=extra_evidence)
+        return reopen_handoff(
+            self, topic, research, due, record,
+            extra_evidence=extra_evidence,
+            close_unstarted_to_accept=close_unstarted_to_accept,
+        )
 
     def ops_recover(self, topic, due, reason, zero_side_effect_verified=False):
         from general_local import ops_recover
@@ -522,14 +530,8 @@ class Controller:
                 protocol_amendment=protocol_amendment,
             )
 
-    def prepare_plan(self, area, state, topic, research, due, record=None, extra_evidence=None,
-                     override_contract=None, protocol_amendment=None):
-        if state["batch"] is not None:
-            raise ValueError("close and accept the current batch before requesting a successor")
-        if state["pending_plan"] is not None:
-            return state["requests"][state["pending_plan"]]
-        self.check_pack(state["pack"], topic)
-        self.check_direction(state)
+    def validate_plan_inputs(self, state, research, extra_evidence=None):
+        """Validate research subject/review/stage and extra_evidence scope without mutating state."""
         if (not isinstance(research, dict) or not {"subject", "research"} <= research.keys()
                 or not research.keys() <= {"subject", "research", "decision", "stage"}):
             raise ValueError("research input requires the scoped subject and original research record")
@@ -556,6 +558,39 @@ class Controller:
             if not any(row["kind"] == "research" and row["stage_complete"] and EARLY.search(row["stage"])
                        for row in base):
                 raise ValueError("Stage-0a quota and scope remain until an accepted Stage-0a closure")
+        if extra_evidence:
+            exp_root = scoped(self.repository, state["pack"]["experiment_dir"]).resolve()
+            repo_root = self.repository.resolve()
+            for raw_ev in extra_evidence:
+                if not text(raw_ev):
+                    raise ValueError("extra_evidence entries must be non-empty file paths")
+                cand = Path(raw_ev)
+                if not cand.is_absolute():
+                    cand = repo_root / cand
+                resolved = cand.resolve()
+                if not resolved.is_file():
+                    raise ValueError(f"extra_evidence file does not exist: {raw_ev}")
+                if cand.is_symlink():
+                    raise ValueError(f"extra_evidence must not be a symlink: {raw_ev}")
+                try:
+                    resolved.relative_to(exp_root)
+                except ValueError:
+                    raise ValueError(
+                        f"extra_evidence must stay inside topic experiment_dir ({state['pack']['experiment_dir']}): {raw_ev}"
+                    ) from None
+        return research_stage
+
+    def prepare_plan(self, area, state, topic, research, due, record=None, extra_evidence=None,
+                     override_contract=None, protocol_amendment=None):
+        if state["batch"] is not None:
+            raise ValueError("close and accept the current batch before requesting a successor")
+        if state["pending_plan"] is not None:
+            return state["requests"][state["pending_plan"]]
+        self.check_pack(state["pack"], topic)
+        self.check_direction(state)
+        predecessor = state["accepted"]
+        base = predecessor["closeout"]["versions"] if predecessor else []
+        research_stage = self.validate_plan_inputs(state, research, extra_evidence=extra_evidence)
         replaces_rejected = None
         replaces_not_run_event = None
         cap_approval = None
@@ -651,7 +686,7 @@ class Controller:
                 if not cand.is_absolute():
                     cand = repo_root / cand
                 resolved = cand.resolve()
-                if not resolved.is_file() or resolved != cand.resolve():
+                if not resolved.is_file():
                     raise ValueError(f"extra_evidence file does not exist: {raw_ev}")
                 if cand.is_symlink():
                     raise ValueError(f"extra_evidence must not be a symlink: {raw_ev}")
@@ -1166,7 +1201,7 @@ class Controller:
                 slot["budget_overrun"] = True
             return {"item": item, "outcome": slot["outcome"], "spent": state["spent"], "receipt": receipt}
 
-    def prepare_acceptance(self, area, state, due, *, close_unstarted=False):
+    def prepare_acceptance(self, area, state, due, *, close_unstarted=False, protocol_amendment=_UNSET):
         if state["pending_acceptance"] is not None:
             return state["requests"][state["pending_acceptance"]]
         batch = state["batch"]
@@ -1178,18 +1213,25 @@ class Controller:
             if slot["status"] == "ready":
                 if not close_unstarted:
                     raise ValueError("remaining ready items must be reported or explicitly closed unstarted")
-                slot.update(status="not_run", reason="explicit unstarted closeout; no Bridge request was issued")
+                slot.update(
+                    status="not_run",
+                    outcome="not_run",
+                    reason="explicit unstarted closeout; no Bridge request was issued",
+                )
         proofs = [slot["receipt"]["path"] for slot in batch["items"].values() if slot["status"] == "reported"]
         packet = {"event": batch["event"], "prepare": batch["prepare"], "plan": batch["plan"],
                   "research_stage": batch["research_stage"],
                   "planning_receipt": batch["planning_receipt"], "items": batch["items"], "spent": state["spent"],
                   "bridge_evidence": [batch["plan"]["path"], *proofs[:6]]}
-        amendment = state.get("active_protocol_amendment")
-        if amendment is None and self.local and (area / "codex_handoff.json").is_file():
-            try:
-                amendment = read_object((area / "codex_handoff.json").read_bytes()).get("protocol_amendment")
-            except (OSError, ValueError):
-                amendment = None
+        if protocol_amendment is _UNSET:
+            amendment = state.get("active_protocol_amendment")
+            if amendment is None and self.local and (area / "codex_handoff.json").is_file():
+                try:
+                    amendment = read_object((area / "codex_handoff.json").read_bytes()).get("protocol_amendment")
+                except (OSError, ValueError):
+                    amendment = None
+        else:
+            amendment = protocol_amendment
         if amendment is not None:
             packet["protocol_amendment"] = amendment
         if "acceptance_thesis" in state["pack"]:
@@ -1310,21 +1352,46 @@ class Controller:
                     raise ValueError("Bridge host record lacks reconciled_harvest proof; run reconcile-harvest --apply first")
                 hstat = rh.get("harvest_status")
                 task_ids = [str(tid) for tid in (rh.get("task_ids") or []) if str(tid)]
-                if rh.get("request") != request_id or hstat not in HARVEST_INFRA_STATUSES or not task_ids:
-                    raise ValueError("reconciled_harvest proof has invalid request, harvest_status, or task_ids")
+                if (rh.get("request") != request_id
+                        or rh.get("mode") != "infrastructure"
+                        or hstat not in HARVEST_INFRA_STATUSES
+                        or not task_ids):
+                    raise ValueError("reconciled_harvest proof has invalid request, mode, harvest_status, or task_ids")
                 actual_f = self._safe_finite_float(rk.get("actual_gpuh"))
                 if actual_f is None or actual_f <= 0:
                     raise ValueError("reconciled_harvest requires positive finite actual_gpuh")
+                rh_actual_f = self._safe_finite_float(rh.get("actual_gpuh"))
+                if rh_actual_f is None or abs(actual_f - rh_actual_f) > 1e-6:
+                    raise ValueError("reconciled_harvest proof actual_gpuh mismatches Bridge record")
                 if "cpu_seconds" not in rh:
                     raise ValueError("reconciled_harvest proof missing explicit cpu_seconds")
                 cpu_f = self._safe_finite_float(rh["cpu_seconds"])
                 if cpu_f is None or cpu_f < 0:
                     raise ValueError("reconciled_harvest requires non-negative finite cpu_seconds")
+                rh_tasks = rh.get("tasks")
+                if (not isinstance(rh_tasks, list) or not rh_tasks
+                        or not all(isinstance(tp, dict) for tp in rh_tasks)
+                        or [str(tp.get("task_id") or "") for tp in rh_tasks] != task_ids):
+                    raise ValueError("reconciled_harvest proof has invalid tasks/task_ids")
+                sum_rh_gpuh = 0.0
+                sum_rh_cpu = 0.0
+                for tp_rh in rh_tasks:
+                    tp_ag = self._safe_finite_float(tp_rh.get("actual_gpuh"))
+                    tp_cp = self._safe_finite_float(tp_rh.get("cpu_seconds"))
+                    if tp_ag is None or tp_ag <= 0 or tp_cp is None or tp_cp < 0:
+                        raise ValueError("reconciled_harvest task proof has invalid actual_gpuh or cpu_seconds")
+                    sum_rh_gpuh += tp_ag
+                    sum_rh_cpu += tp_cp
+                if actual_f + 1e-6 < round(sum_rh_gpuh, 6):
+                    raise ValueError("reconciled_harvest aggregate actual_gpuh under-bills task sum")
+                if cpu_f + 1e-3 < round(sum_rh_cpu, 6):
+                    raise ValueError("reconciled_harvest aggregate cpu_seconds under-bills task sum")
+                is_legacy_done_rh = bool(rh.get("legacy_done_null_cost"))
                 self._verify_null_cost_replies(
                     rec,
                     request_id,
                     slot_attempt,
-                    allowed_outcomes={"infrastructure", "not_run", "completed"},
+                    allowed_outcomes=({"infrastructure", "not_run"} if is_legacy_done_rh else {"infrastructure", "not_run", "completed"}),
                     override_allowed=(rh.get("null_cost_reply_override") is True),
                     err_no_override="attempt already produced a reply.json; collect or audit its original result",
                     err_invalid="attempt already produced an unverified or complete-cost reply.json; collect or audit its original result",
@@ -1335,6 +1402,7 @@ class Controller:
                     job_rc=job.get("rc"),
                     settled_actual_gpuh=actual_f,
                     settled_cpu_seconds=cpu_f,
+                    legacy_done_null_cost=is_legacy_done_rh,
                 )
                 self.bridge.ensure_gpu_available(
                     topic,
@@ -1386,6 +1454,8 @@ class Controller:
                     "budget_overrun": overrun,
                     "at": timestamp(),
                 }
+                if rh.get("legacy_alias_upgrades"):
+                    rec["harvest_reconcile"]["legacy_alias_upgrades"] = copy.deepcopy(rh["legacy_alias_upgrades"])
                 return {"topic": topic, "request": request_id, "harvest_reconcile": rec["harvest_reconcile"]}
             if record is not None:
                 if rec["role"] != "execution":
@@ -1486,6 +1556,7 @@ class Controller:
         job_rc=None,
         settled_actual_gpuh=None,
         settled_cpu_seconds=None,
+        legacy_done_null_cost=False,
     ):
         """Validate parent + isolated attempt reply.json files consistently with host promotion semantics."""
         req_p = self.repository / rec["request"]
@@ -1494,6 +1565,8 @@ class Controller:
         att_replies = sorted(att_root.glob("*/reply.json")) if att_root.is_dir() else []
         parent_raw = None
         has_parent_sha = isinstance(expected_parent_sha, str) and bool(expected_parent_sha.strip())
+        if legacy_done_null_cost and (not has_parent_sha or not override_allowed):
+            raise ValueError(err_invalid)
         if has_parent_sha:
             if not override_allowed:
                 raise ValueError(err_no_override)
@@ -1592,6 +1665,8 @@ class Controller:
             )
             if not id_ok:
                 raise ValueError(err_invalid)
+            if legacy_done_null_cost and (robj.get("verdict") != "BLOCKED" or robj.get("gpuh") is not None):
+                raise ValueError(err_invalid)
             rgpu = robj.get("gpuh")
             if rgpu is not None:
                 rgpu_f = self._safe_finite_float(rgpu)
@@ -1672,11 +1747,14 @@ class Controller:
                     or [p.get("task_id") for p in tasks_proof] != task_ids):
                 raise ValueError("reconciled_science_harvest proof has invalid tasks/task_ids")
             hstat = str(rsh.get("harvest_status") or "").strip().lower()
-            if not is_valid_science_harvest_status(hstat):
+            if not is_valid_science_harvest_status(hstat, has_science_payload=True):
                 raise ValueError(f"reconciled_science_harvest has unsupported harvest_status={hstat!r}")
             actual_f = self._safe_finite_float(rk.get("actual_gpuh"))
             if actual_f is None or actual_f <= 0:
                 raise ValueError("reconciled_science_harvest requires positive finite actual_gpuh")
+            rsh_actual_f = self._safe_finite_float(rsh.get("actual_gpuh"))
+            if rsh_actual_f is None or abs(actual_f - rsh_actual_f) > 1e-6:
+                raise ValueError("reconciled_science_harvest proof actual_gpuh mismatches Bridge record")
             if "cpu_seconds" not in rsh:
                 raise ValueError("reconciled_science_harvest proof missing explicit cpu_seconds")
             cpu_f = self._safe_finite_float(rsh["cpu_seconds"])
@@ -1728,13 +1806,28 @@ class Controller:
             artifacts: list[dict] = []
             findings: list[str] = []
             tp_statuses: set[str] = set()
+            sum_min_gpuh = 0.0
+            sum_min_cpu = 0.0
+            sum_tp_gpuh = 0.0
+            sum_tp_cpu = 0.0
             for tp in tasks_proof:
                 tid_tp = str(tp.get("task_id") or "")
                 hp = tp.get("harvest_path")
                 hsha = str(tp.get("harvest_sha256") or "").lower()
                 tp_stat = str(tp.get("harvest_status") or "").strip().lower()
-                if not tid_tp or not text(hp) or not hsha or not is_valid_science_harvest_status(tp_stat):
+                if not tid_tp or not text(hp) or not hsha or not is_valid_science_harvest_status(tp_stat, has_science_payload=True):
                     raise ValueError("reconciled_science_harvest task proof missing valid task_id, path, sha256, or status")
+                tp_ag = self._safe_finite_float(tp.get("actual_gpuh"))
+                tp_cp = self._safe_finite_float(tp.get("cpu_seconds"))
+                tp_csrc = str(tp.get("cpu_seconds_source") or "").strip().lower()
+                if tp_ag is None or tp_ag <= 0 or tp_cp is None or tp_cp < 0:
+                    raise ValueError(f"reconciled_science_harvest task proof {tid_tp} has invalid actual_gpuh or cpu_seconds")
+                if tp_csrc not in {"reported", "wall_clock_fallback"}:
+                    raise ValueError(
+                        f"reconciled_science_harvest task proof {tid_tp} has invalid cpu_seconds_source={tp.get('cpu_seconds_source')!r}"
+                    )
+                sum_tp_gpuh += tp_ag
+                sum_tp_cpu += tp_cp
                 tp_statuses.add(tp_stat)
                 map_sha = str(sha_map.get(tid_tp) or "").lower()
                 if map_sha != hsha or (len(tasks_proof) == 1 and str(rsh.get("harvest_sha256") or "").lower() != hsha):
@@ -1746,16 +1839,55 @@ class Controller:
                 raw_art = evidence(self.repository, art_ptr, [workdir_abs])
                 art_obj = read_object(raw_art)
                 art_stat = str(art_obj.get("status") or "").strip().lower()
-                if not is_valid_science_harvest_status(art_stat) or art_stat != tp_stat:
+                if is_valid_science_harvest_status(art_stat):
+                    art_stat_ok = True
+                else:
+                    art_has_sci = (
+                        hasattr(self.bridge.host, "_has_substantive_science_payload")
+                        and self.bridge.host._has_substantive_science_payload(art_obj)
+                    )
+                    art_stat_ok = (
+                        tp.get("harvest_status_source") == "science_payload_status"
+                        and is_valid_science_harvest_status(art_stat, has_science_payload=art_has_sci)
+                    )
+                if not art_stat_ok or art_stat != tp_stat:
                     raise ValueError(
                         f"science harvest artifact status={art_stat!r} invalid or conflicts with proof status={tp_stat!r}"
                     )
-                if art_obj.get("completed") is False:
-                    raise ValueError(f"science harvest artifact {hp} contradicts completion with completed=False")
-                for fail_k in ("error", "exception", "traceback", "fatal_error"):
-                    fv_fail = art_obj.get(fail_k)
-                    if fv_fail not in (None, False, "", [], {}):
-                        raise ValueError(f"science harvest artifact {hp} contains contradictory failure field {fail_k!r}")
+                if "completed" in art_obj and art_obj["completed"] is not None and art_obj["completed"] is not True:
+                    raise ValueError(
+                        f"science harvest artifact {hp} contradicts completion with completed={art_obj['completed']!r}"
+                    )
+                fail_stack = [(art_obj, 0)]
+                while fail_stack:
+                    cur_f, depth_f = fail_stack.pop()
+                    if depth_f > 20:
+                        raise ValueError(f"science harvest artifact {hp} exceeds maximum nesting depth")
+                    if isinstance(cur_f, dict):
+                        for fk_raw, fv_fail in cur_f.items():
+                            fk_l = str(fk_raw).strip().lower()
+                            if fk_l in ("error", "exception", "traceback", "fatal_error", "child_error") and not (
+                                fv_fail is None or fv_fail is False or fv_fail == "" or fv_fail == [] or fv_fail == {}
+                            ):
+                                raise ValueError(
+                                    f"science harvest artifact {hp} contains contradictory failure field {fk_l!r}"
+                                )
+                            if fk_l == "trace" and ((isinstance(fv_fail, str) and bool(fv_fail.strip())) or (isinstance(fv_fail, dict) and bool(fv_fail))):
+                                raise ValueError(
+                                    f"science harvest artifact {hp} contains contradictory crash trace field"
+                                )
+                            if fk_l in ("child_rc", "returncode", "exit_code") and not (
+                                type(fv_fail) is int and fv_fail == 0
+                            ):
+                                raise ValueError(
+                                    f"science harvest artifact {hp} contains non-zero exit field {fk_l}={fv_fail!r}"
+                                )
+                            if isinstance(fv_fail, (dict, list)):
+                                fail_stack.append((fv_fail, depth_f + 1))
+                    elif isinstance(cur_f, list):
+                        for it_f in cur_f:
+                            if isinstance(it_f, (dict, list)):
+                                fail_stack.append((it_f, depth_f + 1))
                 q_row = q_rows_by_id.get(tid_tp) or {}
                 cg_row = q_row.get("codex_general") if isinstance(q_row.get("codex_general"), dict) else {}
                 strict_cg_bound = (
@@ -1774,6 +1906,30 @@ class Controller:
                         raise ValueError(f"science harvest artifact {hp} attempt mismatches {slot_attempt}")
                 elif not strict_cg_bound:
                     raise ValueError(f"science harvest artifact {hp} omits attempt without strict codex_general binding")
+                art_wall_s = _extract_harvest_wall_seconds(art_obj, strict=True, exc_cls=ValueError, label=f"science harvest artifact {hp}")
+                art_cpu_s = _validate_harvest_cpu_seconds(art_obj, strict=True, exc_cls=ValueError, label=f"science harvest artifact {hp}")
+                pos_w_c, _pr_c, nr_prior_c = _extract_attempt_wall_bounds(
+                    q_row, exc_cls=ValueError, label=f"queue task {tid_tp}", strict_record_dicts=True
+                )
+                rem_s_c = 0.0
+                if (str(q_row.get("node") or "") in ("colab-g1", "boden-4090d")
+                        and hasattr(self.bridge.host, "_read_g1_remote_duration")):
+                    try:
+                        _, r_dur_c = self.bridge.host._read_g1_remote_duration(self.repository, tid_tp, request_id, hsha)
+                        r_dur_fc = self._safe_finite_float(r_dur_c)
+                        if r_dur_fc is not None and r_dur_fc > 0.0:
+                            rem_s_c = r_dur_fc
+                    except (OSError, ValueError):
+                        rem_s_c = 0.0
+                ver_s_c = max(art_wall_s, rem_s_c)
+                min_billed_c = (ver_s_c + sum(nr_prior_c)) if ver_s_c > 0.0 else sum(pos_w_c)
+                if min_billed_c <= 0.0:
+                    raise ValueError(f"science harvest artifact {hp} lacks positive verified duration")
+                if tp_csrc == "reported" and art_cpu_s is None:
+                    raise ValueError(f"reconciled_science_harvest task proof {tid_tp} claims reported CPU without artifact CPU")
+                tp_min_cpu = art_cpu_s if (tp_csrc == "reported" and art_cpu_s is not None) else max(art_cpu_s or 0.0, min_billed_c)
+                sum_min_gpuh += max(1e-6, round(min_billed_c / 3600.0, 6))
+                sum_min_cpu += tp_min_cpu
                 artifacts.append(art_ptr)
                 findings.append(
                     f"{hp} (host-verified done/rc=0 science harvest, status={tp_stat}, task={tid_tp})"
@@ -1782,6 +1938,22 @@ class Controller:
             if hstat != expected_agg_stat:
                 raise ValueError(
                     f"reconciled_science_harvest aggregate status={hstat!r} conflicts with task status={expected_agg_stat!r}"
+                )
+            if actual_f + 1e-6 < round(sum_tp_gpuh, 6):
+                raise ValueError(
+                    f"reconciled_science_harvest actual_gpuh ({actual_f}) under-bills task sum ({sum_tp_gpuh})"
+                )
+            if cpu_f + 1e-3 < round(sum_tp_cpu, 6):
+                raise ValueError(
+                    f"reconciled_science_harvest cpu_seconds ({cpu_f}) under-bills task sum ({sum_tp_cpu})"
+                )
+            if actual_f + 1e-6 < round(sum_min_gpuh, 6):
+                raise ValueError(
+                    f"reconciled_science_harvest actual_gpuh ({actual_f}) under-bills verified artifact cost ({sum_min_gpuh})"
+                )
+            if cpu_f + 1e-3 < sum_min_cpu:
+                raise ValueError(
+                    f"reconciled_science_harvest cpu_seconds ({cpu_f}) under-bills verified artifact CPU ({sum_min_cpu})"
                 )
 
             add_gpu = round(actual_f, 6)
@@ -1847,6 +2019,8 @@ class Controller:
                 "budget_overrun": overrun,
                 "at": timestamp(),
             }
+            if rsh.get("legacy_alias_upgrades"):
+                rec["science_harvest_collect"]["legacy_alias_upgrades"] = copy.deepcopy(rsh["legacy_alias_upgrades"])
             return {
                 "topic": topic,
                 "item": item_name,
@@ -1855,6 +2029,293 @@ class Controller:
                 "spent": state["spent"],
                 "receipt": receipt_ptr,
                 "science_harvest_collect": rec["science_harvest_collect"],
+            }
+
+    def sync_harvest_upgrade(self, topic, request_id):
+        """Book ONLY the monotonic delta of a host-audited legacy-alias harvest upgrade into controller state.
+
+        Supports active batch slots, historical accepted batches (`history[]`), and reopened-batch direct bookings
+        (`reopened_batches[].reconciled_actual_costs`), enforcing item + topic budget holds and full audit-chain integrity.
+        """
+        with self.transaction(topic, shared=True) as (area, state):
+            if (area / "reopen_tx.json").exists() or (area / "handoff_tx.json").exists():
+                raise ValueError("pending reopen/handoff transaction journal must be finalized before sync-harvest-upgrade")
+            self._require_monitor_caller(state, "sync-harvest-upgrade")
+            rec = state["requests"].get(request_id)
+            if not isinstance(rec, dict) or rec.get("role") != "execution":
+                raise ValueError("sync-harvest-upgrade requires an existing execution request")
+            bstate = self.bridge.state(required=True)
+            rk = (bstate.get("by_request_key") or {}).get(request_id)
+            mid = rk.get("primary_mail") if isinstance(rk, dict) else None
+            job = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
+            if (not isinstance(rk, dict) or rk.get("status") != "done"
+                    or not isinstance(job, dict) or job.get("status") != "done"
+                    or job.get("pid") is not None or job.get("worker_pid") is not None):
+                raise ValueError("Bridge host state is not a completed harvest record")
+
+            # Locate all controller booking records (request-level meta and/or reopened_batches direct booking)
+            reopened_cost_entries: list[dict] = []
+            for rb in (state.get("reopened_batches") or []):
+                if not isinstance(rb, dict):
+                    continue
+                rc_map = rb.get("reconciled_actual_costs")
+                if isinstance(rc_map, dict) and isinstance(rc_map.get(request_id), dict):
+                    reopened_cost_entries.append(rc_map[request_id])
+
+            has_req_sci = isinstance(rec.get("science_harvest_collect"), dict)
+            has_req_inf = isinstance(rec.get("harvest_reconcile"), dict)
+            if has_req_sci and has_req_inf:
+                raise ValueError("sync-harvest-upgrade found conflicting harvest_reconcile and science_harvest_collect")
+            if has_req_sci or has_req_inf:
+                is_science = has_req_sci
+                meta_key = "science_harvest_collect" if is_science else "harvest_reconcile"
+                meta = rec[meta_key]
+            elif reopened_cost_entries:
+                if isinstance(rk.get("reconciled_science_harvest"), dict) and rk.get("reconciled_harvest") is None:
+                    is_science = True
+                elif isinstance(rk.get("reconciled_harvest"), dict) and rk.get("reconciled_science_harvest") is None:
+                    is_science = False
+                else:
+                    raise ValueError("Bridge host record has missing or conflicting harvest proof for reopened_batches sync")
+                meta_key = "reopened_batches.reconciled_actual_costs"
+                meta = reopened_cost_entries[-1]
+            else:
+                raise ValueError(
+                    "sync-harvest-upgrade requires a previously settled harvest_reconcile, "
+                    "science_harvest_collect, or reopened_batches reconciled_actual_costs entry"
+                )
+            proof_key = "reconciled_science_harvest" if is_science else "reconciled_harvest"
+            other_proof_key = "reconciled_harvest" if is_science else "reconciled_science_harvest"
+            if rk.get(other_proof_key) is not None or job.get(other_proof_key) is not None:
+                raise ValueError(f"Bridge host record carries conflicting {proof_key} and {other_proof_key}")
+            old_gpu = self._safe_finite_float(meta.get("actual_gpuh"))
+            old_cpu = self._safe_finite_float(meta.get("cpu_seconds"))
+            if old_gpu is None or old_gpu <= 0 or old_cpu is None or old_cpu < 0:
+                raise ValueError(f"{meta_key} has invalid previously booked cost metadata")
+            for extra_rb in reopened_cost_entries:
+                eg = self._safe_finite_float(extra_rb.get("actual_gpuh"))
+                ec = self._safe_finite_float(extra_rb.get("cpu_seconds"))
+                if eg is None or ec is None or abs(eg - old_gpu) > 1e-6 or abs(ec - old_cpu) > 1e-3:
+                    raise ValueError("inconsistent previously booked cost across controller records")
+
+            proof = rk.get(proof_key)
+            if not isinstance(proof, dict) or proof.get("request") != request_id:
+                raise ValueError(f"Bridge host record lacks valid {proof_key}")
+            if job.get(proof_key) != proof:
+                raise ValueError(f"Bridge job {proof_key} diverges from by_request_key")
+            upgrades = proof.get("legacy_alias_upgrades")
+            if not isinstance(upgrades, list) or not upgrades or not all(isinstance(u, dict) for u in upgrades):
+                raise ValueError(f"Bridge {proof_key} has no legacy_alias_upgrades audit entries")
+            new_gpu = self._safe_finite_float(rk.get("actual_gpuh"))
+            job_gpu = self._safe_finite_float(job.get("actual_gpuh"))
+            proof_gpu = self._safe_finite_float(proof.get("actual_gpuh"))
+            new_cpu = self._safe_finite_float(proof.get("cpu_seconds"))
+            if (new_gpu is None or job_gpu is None or proof_gpu is None
+                    or abs(new_gpu - proof_gpu) > 1e-6 or abs(job_gpu - new_gpu) > 1e-6
+                    or new_cpu is None or new_cpu < 0):
+                raise ValueError(f"Bridge {proof_key} has invalid upgraded cost metadata")
+            new_gpu_r = round(new_gpu, 6)
+            new_cpu_r = round(new_cpu, 6)
+            proof_tasks = proof.get("tasks")
+            proof_tids = proof.get("task_ids")
+            if (not isinstance(proof_tasks, list) or not proof_tasks
+                    or not all(isinstance(tp_u, dict) for tp_u in proof_tasks)
+                    or not isinstance(proof_tids, list) or not proof_tids
+                    or [str(tp_u.get("task_id") or "") for tp_u in proof_tasks] != [str(t) for t in proof_tids]):
+                raise ValueError(f"Bridge {proof_key} has invalid tasks/task_ids")
+            valid_proof_tids = {str(t) for t in proof_tids}
+            sum_tp_gpu_u = 0.0
+            sum_tp_cpu_u = 0.0
+            for tp_u in proof_tasks:
+                t_ag = self._safe_finite_float(tp_u.get("actual_gpuh"))
+                t_cp = self._safe_finite_float(tp_u.get("cpu_seconds"))
+                t_cs = str(tp_u.get("cpu_seconds_source") or "").strip().lower()
+                if t_ag is None or t_ag <= 0 or t_cp is None or t_cp < 0 or t_cs not in {"reported", "wall_clock_fallback"}:
+                    raise ValueError(f"Bridge {proof_key} task has invalid cost or cpu_seconds_source")
+                sum_tp_gpu_u += t_ag
+                sum_tp_cpu_u += t_cp
+            if new_gpu_r + 1e-6 < round(sum_tp_gpu_u, 6) or new_cpu_r + 1e-3 < round(sum_tp_cpu_u, 6):
+                raise ValueError(f"Bridge {proof_key} aggregate cost under-bills task sum")
+
+            # Enforce immutable prefix preservation if controller already synced earlier upgrade entries
+            prev_synced_upgrades = meta.get("legacy_alias_upgrades")
+            if isinstance(prev_synced_upgrades, list) and prev_synced_upgrades:
+                if (len(upgrades) < len(prev_synced_upgrades)
+                        or upgrades[:len(prev_synced_upgrades)] != prev_synced_upgrades):
+                    raise ValueError("Bridge legacy_alias_upgrades mutated previously synchronized audit prefix")
+
+            prev_anchor_found = False
+            prev_g = None
+            prev_c = None
+            for idx_u, u in enumerate(upgrades):
+                ug0 = self._safe_finite_float(u.get("previous_actual_gpuh"))
+                uc0 = self._safe_finite_float(u.get("previous_cpu_seconds"))
+                ug1 = self._safe_finite_float(u.get("new_actual_gpuh"))
+                uc1 = self._safe_finite_float(u.get("new_cpu_seconds"))
+                dg_u = self._safe_finite_float(u.get("delta_gpuh"))
+                dc_u = self._safe_finite_float(u.get("delta_cpu_seconds"))
+                if (ug0 is None or uc0 is None or ug1 is None or uc1 is None
+                        or dg_u is None or dc_u is None
+                        or ug0 < 0 or uc0 < 0 or dg_u < 0 or dc_u < 0
+                        or ug1 + 1e-6 < ug0 or uc1 + 1e-3 < uc0
+                        or abs(dg_u - round(ug1 - ug0, 6)) > 1e-6
+                        or abs(dc_u - round(uc1 - uc0, 6)) > 1e-3):
+                    raise ValueError(f"legacy_alias_upgrades[{idx_u}] has invalid or non-monotonic bounds/deltas")
+                td_list = u.get("tasks_delta")
+                has_task_progress = False
+                if td_list is not None:
+                    if not isinstance(td_list, list) or not all(isinstance(td, dict) for td in td_list):
+                        raise ValueError(f"legacy_alias_upgrades[{idx_u}] has malformed tasks_delta")
+                    seen_td_tids: set[str] = set()
+                    for td in td_list:
+                        td_tid = str(td.get("task_id") or "")
+                        tg0 = self._safe_finite_float(td.get("previous_actual_gpuh"))
+                        tg1 = self._safe_finite_float(td.get("new_actual_gpuh"))
+                        tdg = self._safe_finite_float(td.get("delta_gpuh"))
+                        tc0 = self._safe_finite_float(td.get("previous_cpu_seconds"))
+                        tc1 = self._safe_finite_float(td.get("new_cpu_seconds"))
+                        tdc = self._safe_finite_float(td.get("delta_cpu_seconds"))
+                        if (td_tid not in valid_proof_tids
+                                or td_tid in seen_td_tids
+                                or tg0 is None or tg1 is None or tdg is None
+                                or tc0 is None or tc1 is None or tdc is None
+                                or tg0 < 0 or tc0 < 0 or tdg < 0 or tdc < 0
+                                or (tdg <= 1e-9 and tdc <= 1e-9)
+                                or tg1 + 1e-6 < tg0 or tc1 + 1e-3 < tc0
+                                or abs(tdg - round(tg1 - tg0, 6)) > 1e-6
+                                or abs(tdc - round(tc1 - tc0, 6)) > 1e-3):
+                            raise ValueError(f"legacy_alias_upgrades[{idx_u}] has invalid tasks_delta arithmetic")
+                        seen_td_tids.add(td_tid)
+                    has_task_progress = bool(td_list)
+                is_pre142_schema_only = (idx_u == 0 and u.get("legacy_pre142_schema_migration") is True)
+                if dg_u <= 1e-9 and dc_u <= 1e-9 and not has_task_progress and not is_pre142_schema_only:
+                    raise ValueError(f"legacy_alias_upgrades[{idx_u}] has invalid or non-monotonic bounds/deltas")
+                if prev_g is not None and (abs(ug0 - prev_g) > 1e-6 or abs(uc0 - prev_c) > 1e-3):
+                    raise ValueError(f"legacy_alias_upgrades[{idx_u}] breaks contiguous audit chain")
+                if abs(ug0 - old_gpu) <= 1e-6 and abs(uc0 - old_cpu) <= 1e-3:
+                    prev_anchor_found = True
+                prev_g, prev_c = ug1, uc1
+            if abs(prev_g - new_gpu_r) > 1e-6 or abs(prev_c - new_cpu_r) > 1e-3:
+                raise ValueError("legacy_alias_upgrades tail does not match current Bridge proof cost")
+            self.bridge.ensure_gpu_available(
+                topic,
+                request_id,
+                required=True,
+                allow_verified_reconciled_harvest=(not is_science),
+                allow_verified_science_harvest=is_science,
+            )
+
+            # Collect ALL matching slots across active batch, accepted history[], and reopened_batches[]
+            matched_slots: list[tuple[str, str, dict]] = []
+            batch = state.get("batch")
+            if isinstance(batch, dict):
+                for iname, s in (batch.get("items") or {}).items():
+                    if isinstance(s, dict) and s.get("request") == request_id:
+                        matched_slots.append(("batch", iname, s))
+            for h_entry in (state.get("history") or []):
+                if isinstance(h_entry, dict):
+                    for iname, s in (h_entry.get("items") or {}).items():
+                        if isinstance(s, dict) and s.get("request") == request_id:
+                            matched_slots.append(("history", iname, s))
+            for rb in (state.get("reopened_batches") or []):
+                rb_batch = rb.get("batch") if isinstance(rb, dict) else None
+                if isinstance(rb_batch, dict):
+                    for iname, s in (rb_batch.get("items") or {}).items():
+                        if isinstance(s, dict) and s.get("request") == request_id:
+                            matched_slots.append(("reopened_batches", iname, s))
+
+            slots_match_proof = all(s.get(proof_key) == proof for _, _, s in matched_slots)
+            rb_match_upgrades = all(rb_e.get("legacy_alias_upgrades") == upgrades for rb_e in reopened_cost_entries)
+            same_agg = abs(new_gpu_r - old_gpu) <= 1e-6 and abs(new_cpu_r - old_cpu) <= 1e-3
+            if (same_agg
+                    and slots_match_proof
+                    and prev_synced_upgrades == upgrades
+                    and rb_match_upgrades):
+                return {
+                    "topic": topic, "request": request_id, "idempotent": True,
+                    "delta_gpuh": 0.0, "delta_cpu_seconds": 0.0, "spent": state["spent"],
+                }
+            tail_anchored = ((not prev_synced_upgrades or prev_synced_upgrades == upgrades) and same_agg)
+            if not prev_anchor_found and not tail_anchored:
+                raise ValueError(
+                    f"legacy_alias_upgrades chain does not anchor to previously booked cost "
+                    f"(gpu={old_gpu}, cpu={old_cpu})"
+                )
+            delta_gpu = round(new_gpu_r - old_gpu, 6)
+            delta_cpu = round(new_cpu_r - old_cpu, 6)
+            if delta_gpu < -1e-6 or delta_cpu < -1e-3:
+                raise ValueError("sync-harvest-upgrade forbids decreasing previously booked cost")
+            delta_gpu = max(0.0, delta_gpu)
+            delta_cpu = max(0.0, delta_cpu)
+            spent = state.setdefault("spent", {"gpu_hours": 0.0, "cpu_seconds": 0.0})
+            spent["gpu_hours"] = round(float(spent.get("gpu_hours") or 0.0) + delta_gpu, 6)
+            spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + delta_cpu, 6)
+            new_cost = {"gpu_hours": new_gpu_r, "cpu_seconds": new_cpu_r}
+            overrun = exceeds(state["spent"], effective_budget(state, area=area, repository=self.repository))
+
+            for container_kind, slot_item_name, slot in matched_slots:
+                slot["cost"] = new_cost
+                slot[proof_key] = proof
+                slot_budget = (slot.get("contract") or {}).get("budget")
+                if isinstance(slot_budget, dict) and exceeds(new_cost, slot_budget):
+                    overrun = True
+                if is_science and (has_req_sci or slot.get("receipt") is not None):
+                    slot_attempt = slot.get("attempt") or rk.get("attempt_id")
+                    if not isinstance(slot_attempt, str) or not re.fullmatch(r"a[1-9]\d*_[a-f0-9]{8}", slot_attempt):
+                        raise ValueError(f"invalid attempt_id for upgraded science harvest receipt: {slot_attempt!r}")
+                    attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
+                    if attempt_dir.resolve() != attempt_dir or not attempt_dir.resolve().is_relative_to(area.resolve()):
+                        raise ValueError(f"redirected attempt directory for upgraded science harvest receipt: {attempt_dir}")
+                    up_receipt_path = attempt_dir / f"harvest-receipt-upgrade-{len(upgrades):02d}.json"
+                    up_payload = {
+                        "schema_version": 1,
+                        "source": "host_science_harvest_upgrade",
+                        "topic": topic,
+                        "item": slot_item_name,
+                        "request": request_id,
+                        "attempt": slot_attempt,
+                        "task_ids": meta.get("task_ids") or proof.get("task_ids"),
+                        "harvest_status": meta.get("harvest_status") or proof.get("harvest_status"),
+                        "artifacts": meta.get("artifacts") or slot.get("artifacts") or [],
+                        "cost": new_cost,
+                        "previous_receipt": slot.get("receipt"),
+                        "legacy_alias_upgrades": upgrades,
+                        "proof_harvest_sha256": proof.get("harvest_sha256"),
+                    }
+                    up_raw = encoded(up_payload)
+                    if up_receipt_path.exists():
+                        if up_receipt_path.resolve() != up_receipt_path or up_receipt_path.read_bytes() != up_raw:
+                            raise ValueError(f"conflicting pre-existing upgraded harvest receipt at {up_receipt_path}")
+                    else:
+                        immutable(up_receipt_path, up_raw)
+                    up_ptr = pointer(self.repository, up_receipt_path)
+                    slot["receipt"] = up_ptr
+                    if has_req_sci:
+                        meta["receipt_sha256"] = up_ptr["sha256"]
+                if overrun:
+                    slot["budget_overrun"] = True
+            if overrun:
+                plan_strategy.persist_holds(
+                    area, topic, {}, "harvest-upgrade resource overrun requires manual adjudication"
+                )
+            if has_req_sci or has_req_inf:
+                meta["actual_gpuh"] = new_gpu_r
+                meta["cpu_seconds"] = new_cpu_r
+                meta["budget_overrun"] = bool(meta.get("budget_overrun") or overrun)
+                meta["legacy_alias_upgrades"] = upgrades
+            for rb_entry in reopened_cost_entries:
+                rb_entry["actual_gpuh"] = new_gpu_r
+                rb_entry["cpu_seconds"] = new_cpu_r
+                rb_entry["budget_overrun"] = bool(rb_entry.get("budget_overrun") or overrun)
+                rb_entry["legacy_alias_upgrades"] = upgrades
+            return {
+                "topic": topic,
+                "request": request_id,
+                "idempotent": False,
+                "delta_gpuh": delta_gpu,
+                "delta_cpu_seconds": delta_cpu,
+                "spent": state["spent"],
+                "budget_overrun": overrun,
             }
 
     def _validate_readonly_reply(self, area, state, role, packet, reply):
@@ -2276,7 +2737,7 @@ def main(argv=None):
     register = actions.add_parser("register")
     register.add_argument("--pack", type=Path, required=True)
     for name in ("status", "strategy", "handoff", "reopen-handoff", "ops-recover", "amend-budget", "plan-request", "sign", "execution-request", "dispatch", "start",
-                 "collect", "collect-harvest", "acceptance-request", "accept", "hold", "rebind", "reconcile", "recover-readonly"):
+                 "collect", "collect-harvest", "sync-harvest-upgrade", "acceptance-request", "accept", "hold", "rebind", "reconcile", "recover-readonly"):
         command = actions.add_parser(name)
         command.add_argument("topic")
         if name in ("handoff", "reopen-handoff", "ops-recover", "plan-request", "execution-request", "acceptance-request", "recover-readonly"):
@@ -2291,6 +2752,7 @@ def main(argv=None):
             command.add_argument("--record", type=Path, default=None)
         if name == "reopen-handoff":
             command.add_argument("--record", type=Path, required=True)
+            command.add_argument("--close-unstarted-to-accept", action="store_true", default=False)
         if name == "strategy":
             command.add_argument("--research", type=Path)
         if name == "execution-request":
@@ -2299,7 +2761,7 @@ def main(argv=None):
         if name == "start":
             command.add_argument("--request", required=True)
             command.add_argument("--attempt", required=True)
-        if name in ("reconcile", "collect-harvest", "dispatch", "recover-readonly"):
+        if name in ("reconcile", "collect-harvest", "sync-harvest-upgrade", "dispatch", "recover-readonly"):
             command.add_argument("--request", required=True)
         if name == "reconcile":
             command.add_argument("--record", type=Path, default=None)

@@ -2186,29 +2186,163 @@ def reconcile_zero_cost_archived_requests(
 
 
 HARVEST_INFRA_STATUSES = {"infrastructure", "not_run", "failed", "stop_frozen"}
-HARVEST_SCIENCE_STATUSES = frozenset({"completed", "ok", "done", "diagnostic_stop", "early_stop", "stopped"})
+HARVEST_SCIENCE_STATUSES = frozenset({
+    "completed", "ok", "done", "diagnostic_stop", "early_stop", "stopped",
+    "budget_stop", "timeout_stop", "time_stop", "wall_stop",
+})
+HARVEST_NON_SCIENCE_STATUSES = frozenset({
+    "infrastructure", "not_run", "failed", "stop_frozen",
+    "error", "crash", "crashed", "aborted", "abort",
+    "cancelled", "canceled", "pending", "queued", "running", "allocating",
+    "unknown", "invalid", "incomplete", "cost_stop", "oom", "killed", "timeout",
+})
+HARVEST_NON_SCIENCE_STATUS_TOKENS = frozenset({
+    "fail", "failed", "failure", "error", "err", "crash", "crashed", "abort", "aborted",
+    "cancel", "canceled", "cancelled", "infra", "infrastructure", "oom", "kill", "killed",
+    "pending", "running", "queued", "invalid", "incomplete", "broken", "denied",
+    "reject", "rejected", "corrupt", "corrupted",
+})
 HARVEST_SCIENCE_GATE_RE = re.compile(r"^stop_gate[0-9a-z_]+$")
-HARVEST_INFRA_EARLY_STAGES = frozenset({"imports", "bootstrap", "preflight", "setup"})
+HARVEST_CUSTOM_SCIENCE_STATUS_RE = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
+HARVEST_INFRA_EARLY_STAGES = frozenset({
+    "imports", "bootstrap", "preflight", "setup",
+    "storage_stop", "storage_preflight", "disk_stop", "disk_preflight", "env_stop",
+})
 HARVEST_SCIENCE_PAYLOAD_KEYS = frozenset({
     "results", "metrics", "summary", "scores", "arms", "tasks", "eval", "evaluation", "episodes", "trajectories",
     "probe_receipt", "gate0", "gate0_passed", "duel_passed", "ours_sr", "ablation_sr", "baseline_srs",
     "duel_alt", "baselines", "ablation", "ablations", "accuracy", "success_rate",
+    "scientific_episodes", "records", "gates",
 })
+HARVEST_SUBSTANTIVE_SCIENCE_EXTRA_KEYS = frozenset({"runs", "curve", "final", "scientific_episodes", "records", "gates"})
+HARVEST_PARTIAL_SCIENCE_KEYS = frozenset({"partial_trials", "curve", "final", "runs", "forecasts"})
+HARVEST_SCIENCE_FAILURE_KEYS = frozenset({"error", "exception", "traceback", "fatal_error", "child_error"})
+HARVEST_RC_FAILURE_KEYS = frozenset({"child_rc", "returncode", "exit_code"})
+HARVEST_DATASET_META_CONTAINERS = frozenset({
+    "data", "dataset", "datasets", "inputs", "input", "dataset_info", "data_info",
+})
+HARVEST_DATASET_LIST_FORBID_CONTAINERS = frozenset({"data", "dataset", "datasets"})
+HARVEST_DATASET_META_SIBLINGS = frozenset({
+    "file", "path", "sha256", "dataset", "windows", "samples", "n_samples", "split", "source",
+    "actions", "pixels", "qpos", "qvel", "terminals",
+})
+HARVEST_SCALAR_COUNT_META_KEYS = frozenset({"episodes", "trajectories"})
+HARVEST_STORAGE_TOP_KEYS = frozenset({
+    "selected", "inherited", "before_imports", "targets", "mounts", "paths",
+    "ok", "error", "reason", "free", "free_bytes", "total", "total_bytes",
+    "needed", "needed_bytes", "used", "used_bytes",
+})
+HARVEST_STORAGE_LEAF_KEYS = frozenset({
+    "access", "dev", "existing", "free", "free_bytes", "mount", "path", "total", "total_bytes",
+    "used", "used_bytes", "needed", "needed_bytes", "available", "writable", "ok", "error", "reason",
+    "phase", "remaining", "staging", "final_each", "largest_observed", "logs_cache_cleanup",
+})
+HARVEST_EARLY_FORBIDDEN_NESTED_KEYS = frozenset({
+    "seed", "seeds", "sr", "loss", "eval_loss", "train_loss", "val_loss",
+    "reward", "rewards", "return", "returns", "score", "acc", "mse", "rmse", "mae",
+    "data", "dataset", "datasets", "trial", "trials", "episode", "episodes",
+    "trajectory", "trajectories", "step", "steps", "epoch", "epochs", "iter", "iters",
+    "metric", "result", "pred", "predictions", "logits",
+}) | HARVEST_SUBSTANTIVE_SCIENCE_EXTRA_KEYS
+HARVEST_EARLY_FORBIDDEN_SUFFIXES = ("_loss", "_acc", "_sr", "_score", "_metric")
+HARVEST_WALL_KEYS = ("wall_seconds", "wall_s", "elapsed")
+HARVEST_CPU_KEYS = ("cpu_seconds", "cpu_s")
 HARVEST_EARLY_ERROR_ENVELOPE_KEYS = frozenset({
     "request", "attempt", "stage", "status", "error", "failed_at", "reason", "traceback",
-    "wall_s", "wall_seconds", "cpu_s", "cpu_seconds", "pid", "pgid", "host", "node", "device",
-    "gpu", "gpu_id", "disk", "environment", "versions", "torch", "fp32", "affinity", "imports",
+    "wall_s", "wall_seconds", "elapsed", "cpu_s", "cpu_seconds", "pid", "pgid", "host", "node", "device",
+    "gpu", "gpu_id", "disk", "storage", "environment", "versions", "torch", "fp32", "affinity", "imports",
     "packet", "pre_cuda_initialized", "calibration",
 })
 
 
-def _is_valid_science_harvest_status(status: str) -> bool:
+def _is_valid_science_harvest_status(status: str, *, has_science_payload: bool = False) -> bool:
     s = str(status or "").strip().lower()
-    return s in HARVEST_SCIENCE_STATUSES or bool(HARVEST_SCIENCE_GATE_RE.fullmatch(s))
+    if s in HARVEST_SCIENCE_STATUSES:
+        return True
+    if bool(HARVEST_SCIENCE_GATE_RE.fullmatch(s)) and not any(
+        tok in HARVEST_NON_SCIENCE_STATUS_TOKENS for tok in s.split("_")
+    ):
+        return True
+    if (has_science_payload
+            and s not in HARVEST_NON_SCIENCE_STATUSES
+            and bool(HARVEST_CUSTOM_SCIENCE_STATUS_RE.fullmatch(s))
+            and not any(tok in HARVEST_NON_SCIENCE_STATUS_TOKENS for tok in s.split("_"))):
+        return True
+    return False
 
 
 def _is_empty_skeleton_value(val) -> bool:
     return val is None or val is False or val == "" or val == [] or val == {}
+
+
+def _has_substantive_leaf(val, *, allow_bool: bool = False) -> bool:
+    """Return True iff val contains at least one non-empty concrete value (rejects [{}], {a: []}, bool unless allowed)."""
+    stack: list[tuple[object, int]] = [(val, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > 20:
+            return False
+        if cur is None or cur == "":
+            continue
+        if isinstance(cur, bool):
+            if allow_bool:
+                return True
+            continue
+        if isinstance(cur, (int, float)):
+            return _is_finite_number(cur)
+        if isinstance(cur, str):
+            if cur.strip():
+                return True
+            continue
+        if isinstance(cur, dict):
+            for v in cur.values():
+                stack.append((v, depth + 1))
+        elif isinstance(cur, list):
+            for it in cur:
+                stack.append((it, depth + 1))
+    return False
+
+
+def _has_substantive_science_payload(obj) -> bool:
+    """Strict positive detector for custom science statuses: rejects hollow skeletons like results=[{}] or episodes=False."""
+    sci_keys = HARVEST_SCIENCE_PAYLOAD_KEYS | HARVEST_SUBSTANTIVE_SCIENCE_EXTRA_KEYS
+    stack: list[tuple[object, int, str | None]] = [(obj, 0, None)]
+    while stack:
+        cur, depth, parent_key = stack.pop()
+        if depth > 20:
+            return False
+        if isinstance(cur, dict):
+            has_ds_sibling = (
+                depth == 1
+                and parent_key in HARVEST_DATASET_META_CONTAINERS
+                and any(
+                    str(sk).strip().lower() in HARVEST_DATASET_META_SIBLINGS
+                    and _has_substantive_leaf(sv)
+                    for sk, sv in cur.items()
+                )
+            )
+            for k, v in cur.items():
+                kl = str(k).strip().lower()
+                if kl in sci_keys:
+                    if kl in HARVEST_SCALAR_COUNT_META_KEYS and isinstance(v, bool):
+                        continue
+                    is_top_dataset_count = (
+                        has_ds_sibling
+                        and kl in HARVEST_SCALAR_COUNT_META_KEYS
+                        and type(v) is int
+                        and v >= 0
+                    )
+                    if not is_top_dataset_count:
+                        allow_b = kl in HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS
+                        if _has_substantive_leaf(v, allow_bool=allow_b):
+                            return True
+                if isinstance(v, (dict, list)):
+                    stack.append((v, depth + 1, kl))
+        elif isinstance(cur, list):
+            for item in cur:
+                if isinstance(item, (dict, list)):
+                    stack.append((item, depth + 1, None))
+    return False
 
 
 HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS = frozenset({"gate0_passed", "duel_passed"})
@@ -2216,26 +2350,238 @@ HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS = frozenset({"gate0_passed", "duel_passed"}
 
 def _has_nonempty_science_payload(obj) -> bool:
     """Iterative full-traversal detector (no index truncation) for non-empty scientific payload keys."""
+    stack: list[tuple[object, int, str | None]] = [(obj, 0, None)]
+    while stack:
+        cur, depth, parent_key = stack.pop()
+        if depth > 20:
+            return True
+        if isinstance(cur, dict):
+            has_ds_sibling = (
+                depth == 1
+                and parent_key in HARVEST_DATASET_META_CONTAINERS
+                and any(
+                    str(sk).strip().lower() in HARVEST_DATASET_META_SIBLINGS
+                    and _has_substantive_leaf(sv)
+                    for sk, sv in cur.items()
+                )
+            )
+            for k, v in cur.items():
+                kl = str(k).strip().lower()
+                if depth == 0 and kl in HARVEST_DATASET_LIST_FORBID_CONTAINERS and isinstance(v, list) and len(v) > 0:
+                    return True
+                if kl in HARVEST_SCIENCE_PAYLOAD_KEYS:
+                    if kl in HARVEST_SCALAR_COUNT_META_KEYS and isinstance(v, bool):
+                        return True
+                    is_top_dataset_count = (
+                        has_ds_sibling
+                        and kl in HARVEST_SCALAR_COUNT_META_KEYS
+                        and type(v) is int
+                        and v >= 0
+                    )
+                    if not is_top_dataset_count and (
+                        (kl in HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS and isinstance(v, bool))
+                        or not _is_empty_skeleton_value(v)
+                    ):
+                        return True
+                if isinstance(v, (dict, list)):
+                    stack.append((v, depth + 1, kl))
+        elif isinstance(cur, list):
+            for item in cur:
+                if isinstance(item, (dict, list)):
+                    stack.append((item, depth + 1, None))
+    return False
+
+
+def _find_partial_science_keys(obj) -> list[str]:
+    """Iterative full-traversal detector for non-empty partial training/evaluation artifact keys."""
+    found: set[str] = set()
     stack: list[tuple[object, int]] = [(obj, 0)]
     while stack:
         cur, depth = stack.pop()
         if depth > 20:
-            return True
+            found.add("<depth_exceeded>")
+            continue
         if isinstance(cur, dict):
             for k, v in cur.items():
                 kl = str(k).strip().lower()
-                if kl in HARVEST_SCIENCE_PAYLOAD_KEYS and (
-                    (kl in HARVEST_SCIENCE_BOOL_CONCLUSION_KEYS and isinstance(v, bool))
-                    or not _is_empty_skeleton_value(v)
-                ):
-                    return True
+                if kl in HARVEST_PARTIAL_SCIENCE_KEYS and not _is_empty_skeleton_value(v):
+                    found.add(kl)
                 if isinstance(v, (dict, list)):
                     stack.append((v, depth + 1))
         elif isinstance(cur, list):
             for item in cur:
                 if isinstance(item, (dict, list)):
                     stack.append((item, depth + 1))
+    return sorted(found)
+
+
+def _find_science_failure_field(obj) -> str | None:
+    """Iterative full-traversal detector for any non-empty failure or child crash indicator."""
+    stack: list[tuple[object, int]] = [(obj, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > 20:
+            return "<depth_exceeded>"
+        if isinstance(cur, dict):
+            for k, v in cur.items():
+                kl = str(k).strip().lower()
+                if kl in HARVEST_SCIENCE_FAILURE_KEYS and not _is_empty_skeleton_value(v):
+                    return kl
+                if kl == "trace" and ((isinstance(v, str) and bool(v.strip())) or (isinstance(v, dict) and bool(v))):
+                    return kl
+                if kl in HARVEST_RC_FAILURE_KEYS and not (type(v) is int and v == 0):
+                    return kl
+                if isinstance(v, (dict, list)):
+                    stack.append((v, depth + 1))
+        elif isinstance(cur, list):
+            for item in cur:
+                if isinstance(item, (dict, list)):
+                    stack.append((item, depth + 1))
+    return None
+
+
+def _has_verified_crash_evidence(hobj: dict, hstat: str) -> bool:
+    """Require explicit non-zero exit code + Traceback stack + error detail before settling partial crash harvests."""
+    if hstat not in {"infrastructure", "failed"}:
+        return False
+    if not any(type(hobj.get(rk)) is int and hobj.get(rk) != 0 for rk in HARVEST_RC_FAILURE_KEYS):
+        return False
+    has_trace = any(
+        isinstance(hobj.get(tk), str) and "Traceback" in hobj.get(tk)
+        for tk in ("trace", "traceback")
+    )
+    if not has_trace:
+        return False
+    for err_v in (hobj.get("child_error"), hobj.get("error")):
+        if isinstance(err_v, str) and bool(err_v.strip()):
+            return True
+        if isinstance(err_v, dict) and any(
+            isinstance(err_v.get(ek), str) and bool(err_v[ek].strip())
+            for ek in ("trace", "traceback", "error", "message")
+        ):
+            return True
     return False
+
+
+def _is_valid_storage_diagnostic(obj) -> bool:
+    """Ensure early-stage 'storage' diagnostic contains only path/capacity metadata, never nested list/scientific payloads."""
+    if obj is None:
+        return True
+    if not isinstance(obj, dict):
+        return False
+    stack: list[tuple[object, int]] = [(obj, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > 4:
+            return False
+        if isinstance(cur, dict):
+            for k, v in cur.items():
+                if _is_empty_skeleton_value(v):
+                    continue
+                kl = str(k).strip().lower()
+                if (kl in HARVEST_SCIENCE_PAYLOAD_KEYS or kl in HARVEST_PARTIAL_SCIENCE_KEYS
+                        or kl in HARVEST_EARLY_FORBIDDEN_NESTED_KEYS
+                        or kl.endswith(HARVEST_EARLY_FORBIDDEN_SUFFIXES)):
+                    return False
+                if depth == 0 and kl not in HARVEST_STORAGE_TOP_KEYS:
+                    return False
+                if isinstance(v, dict):
+                    stack.append((v, depth + 1))
+                elif isinstance(v, list):
+                    return False
+                elif v is not None and not isinstance(v, (bool, int, float, str)):
+                    return False
+                elif depth >= 2 and kl not in HARVEST_STORAGE_LEAF_KEYS:
+                    return False
+        else:
+            return False
+    return True
+
+
+def _is_valid_disk_diagnostic(obj) -> bool:
+    """Ensure early-stage 'disk' diagnostic only contains flat storage-capacity metadata records."""
+    if obj is None:
+        return True
+    if isinstance(obj, (bool, int, float, str)):
+        return True
+    items = [obj] if isinstance(obj, dict) else (obj if isinstance(obj, list) else None)
+    if items is None:
+        return False
+    for it in items:
+        if not isinstance(it, dict):
+            return False
+        for k, v in it.items():
+            kl = str(k).strip().lower()
+            if kl not in HARVEST_STORAGE_LEAF_KEYS:
+                return False
+            if v is not None and not isinstance(v, (bool, int, float, str)):
+                return False
+    return True
+
+
+def _is_valid_early_error_envelope(hobj: dict) -> bool:
+    """Validate that early_stage_error envelope containers hold no hidden measurement/scientific fields."""
+    if not _is_valid_storage_diagnostic(hobj.get("storage")):
+        return False
+    if not _is_valid_disk_diagnostic(hobj.get("disk")):
+        return False
+    stack: list[tuple[object, int]] = [(hobj, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > 12:
+            return False
+        if isinstance(cur, dict):
+            for k, v in cur.items():
+                kl = str(k).strip().lower()
+                if (depth >= 1
+                        and (kl in HARVEST_EARLY_FORBIDDEN_NESTED_KEYS
+                             or kl.endswith(HARVEST_EARLY_FORBIDDEN_SUFFIXES))
+                        and not _is_empty_skeleton_value(v)):
+                    return False
+                if isinstance(v, (dict, list)):
+                    stack.append((v, depth + 1))
+        elif isinstance(cur, list):
+            for it in cur:
+                if isinstance(it, (dict, list)):
+                    stack.append((it, depth + 1))
+    return True
+
+
+def _extract_harvest_wall_seconds(hobj: dict, tid: str) -> tuple[float | None, object]:
+    """Extract conservative max positive finite wall duration across supported top-level keys; fail-closed on malformed values."""
+    positive_vals: list[float] = []
+    first_raw: object = None
+    saw_any = False
+    for key in HARVEST_WALL_KEYS:
+        if key not in hobj:
+            continue
+        raw = hobj[key]
+        if not saw_any:
+            first_raw = raw
+            saw_any = True
+        if raw is None:
+            continue
+        if not _is_finite_number(raw) or float(raw) < 0:
+            raise ValueError(f"invalid non-finite or negative {key}={raw!r} for {tid}")
+        fv = float(raw)
+        if fv > 0.0:
+            positive_vals.append(fv)
+    return (max(positive_vals) if positive_vals else None), first_raw
+
+
+def _extract_harvest_cpu_seconds(hobj: dict, tid: str) -> float | None:
+    """Extract conservative max non-negative finite CPU duration across supported top-level keys; fail-closed on malformed values."""
+    vals: list[float] = []
+    for key in HARVEST_CPU_KEYS:
+        if key not in hobj:
+            continue
+        raw = hobj[key]
+        if raw is None:
+            continue
+        if not _is_finite_number(raw) or float(raw) < 0:
+            raise ValueError(f"invalid non-finite or negative {key}={raw!r} for {tid}")
+        vals.append(float(raw))
+    return max(vals) if vals else None
 
 
 def _is_finite_number(val) -> bool:
@@ -2384,37 +2730,35 @@ def _task_belongs_strictly_to_request(t: dict, rk: str, *, known_rks=None) -> bo
     return True
 
 
-def _verify_harvest_actual_cost_candidate(
-    st: dict, rk: str, repo_root: Path, qdata: dict, *, science: bool = False
-) -> tuple[dict, dict, dict]:
-    """Machine-verify a reconcile_needed execution request that already harvested a terminal infrastructure failure."""
-    row = (st.get("by_request_key") or {}).get(rk)
-    if not isinstance(row, dict):
-        raise ValueError(f"unknown Bridge request key: {rk}")
-    mid = row.get("primary_mail")
-    job = (st.get("jobs") or {}).get(mid) if mid else None
-    if not isinstance(job, dict):
-        raise ValueError(f"missing primary job record for request key: {rk}")
-    if row.get("status") != "reconcile_needed" or job.get("status") != "reconcile_needed":
-        raise ValueError(
-            f"request {rk} is not reconcile_needed (row={row.get('status')!r}, job={job.get('status')!r})"
-        )
+def _verify_harvest_reply_files(
+    rk: str,
+    row: dict,
+    job: dict,
+    *,
+    science: bool,
+    legacy_done_null_cost: bool = False,
+    require_attempt_id: bool = True,
+) -> dict:
+    """Validate promoted parent + attempt reply.json files against Bridge state for harvest settlement and replay."""
     null_cost_reply_override = False
     verified_attempt_reply_sha: str | None = None
     ignored_truncated_attempt_sha: str | None = None
     reply_reported_cpu_s: float = 0.0
     reply_reported_gpu_h: float = 0.0
+    saw_valid_reply_obj = False
     req_file_raw_pre = job.get("request")
     stored_rsha_pre = job.get("reply_sha256")
     has_stored_rsha_pre = isinstance(stored_rsha_pre, str) and bool(stored_rsha_pre.strip())
     att_pre = job.get("attempt_id")
-    if (not isinstance(att_pre, str) or not att_pre.strip() or row.get("attempt_id") != att_pre):
+    if require_attempt_id and (not isinstance(att_pre, str) or not att_pre.strip() or row.get("attempt_id") != att_pre):
         raise ValueError(f"harvest reconcile for {rk} requires matching non-empty attempt_id on row and job")
-    if has_stored_rsha_pre and not req_file_raw_pre:
+    if (has_stored_rsha_pre or legacy_done_null_cost) and not req_file_raw_pre:
         kind_lbl = "science" if science else "infrastructure"
         raise ValueError(
             f"{kind_lbl} harvest for {rk} has recorded reply_sha256 but missing request path; does not qualify for null-cost override"
         )
+    if legacy_done_null_cost and not has_stored_rsha_pre:
+        raise ValueError(f"infrastructure harvest for {rk} legacy_done_null_cost requires recorded reply_sha256")
     if req_file_raw_pre:
         req_fp_pre = Path(req_file_raw_pre)
         parent_rp_pre = req_fp_pre.with_name("reply.json")
@@ -2443,6 +2787,8 @@ def _verify_harvest_actual_cost_candidate(
             p for p in (parent_rp_pre, *att_replies_pre)
             if p.is_file() or (p == parent_rp_pre and parent_raw_pre is not None)
         ]
+        if existing_r_pre and (not isinstance(att_pre, str) or not att_pre.strip() or row.get("attempt_id") != att_pre):
+            raise ValueError(f"harvest reconcile for {rk} requires matching non-empty attempt_id on row and job")
         is_unpromoted_rc_fail_pre = (
             (not has_stored_rsha_pre)
             and (not parent_rp_pre.is_file())
@@ -2474,11 +2820,13 @@ def _verify_harvest_actual_cost_candidate(
                 all(isinstance(v, str) and bool(v.strip()) for v in expected_fields_pre.values())
                 and (job.get("kind") in (None, kind_pre))
             )
-            # In science mode only outcome=='completed' may settle; in infra mode (verified no-science harvest/failed queue
-            # rows below) allow infrastructure/not_run as well as misreported completed replies from cost-mismatch/rc!=0.
-            allowed_outcomes = {"completed"} if science else {"infrastructure", "not_run", "completed"}
+            if science:
+                allowed_outcomes = {"completed"}
+            elif legacy_done_null_cost:
+                allowed_outcomes = {"infrastructure", "not_run"}
+            else:
+                allowed_outcomes = {"infrastructure", "not_run", "completed"}
             all_valid_override = att_valid_pre
-            saw_valid_reply_obj = False
             seen_reply_cpus: list[float] = []
             seen_reply_gpus: list[float] = []
             first_norm_pre: dict | None = None
@@ -2542,6 +2890,7 @@ def _verify_harvest_actual_cost_candidate(
                     and rgen.get("role") == "execution"
                     and rgen.get("outcome") in allowed_outcomes
                     and pkt_ok_pre
+                    and (not legacy_done_null_cost or (robj.get("verdict") == "BLOCKED" and robj.get("gpuh") is None))
                 )
                 if not id_ok:
                     all_valid_override = False
@@ -2569,7 +2918,7 @@ def _verify_harvest_actual_cost_candidate(
                 saw_valid_reply_obj = True
                 if not has_stored_rsha_pre and not is_parent_rp:
                     verified_attempt_reply_sha = hashlib.sha256(rp_bytes).hexdigest()
-            if not all_valid_override:
+            if not all_valid_override or (legacy_done_null_cost and not saw_valid_reply_obj):
                 kind_lbl = "science" if science else "infrastructure"
                 raise ValueError(
                     f"{kind_lbl} harvest for {rk} already produced reply.json that does not qualify for null-cost override; use normal collect"
@@ -2580,6 +2929,58 @@ def _verify_harvest_actual_cost_candidate(
                 reply_reported_cpu_s = max(seen_reply_cpus)
             if seen_reply_gpus:
                 reply_reported_gpu_h = max(seen_reply_gpus)
+        elif legacy_done_null_cost:
+            raise ValueError(f"infrastructure harvest for {rk} legacy_done_null_cost missing promoted reply.json")
+    return {
+        "null_cost_reply_override": null_cost_reply_override,
+        "verified_attempt_reply_sha": verified_attempt_reply_sha,
+        "ignored_truncated_attempt_sha": ignored_truncated_attempt_sha,
+        "reply_reported_cpu_s": reply_reported_cpu_s,
+        "reply_reported_gpu_h": reply_reported_gpu_h,
+        "saw_valid_reply_obj": saw_valid_reply_obj,
+    }
+
+
+def _verify_harvest_actual_cost_candidate(
+    st: dict, rk: str, repo_root: Path, qdata: dict, *, science: bool = False
+) -> tuple[dict, dict, dict]:
+    """Machine-verify a reconcile_needed execution request that already harvested a terminal infrastructure failure."""
+    row = (st.get("by_request_key") or {}).get(rk)
+    if not isinstance(row, dict):
+        raise ValueError(f"unknown Bridge request key: {rk}")
+    mid = row.get("primary_mail")
+    job = (st.get("jobs") or {}).get(mid) if mid else None
+    if not isinstance(job, dict):
+        raise ValueError(f"missing primary job record for request key: {rk}")
+    legacy_done_null_cost = (
+        (not science)
+        and row.get("status") == "done"
+        and job.get("status") == "done"
+        and row.get("verdict") == "BLOCKED"
+        and job.get("verdict") == "BLOCKED"
+        and row.get("actual_gpuh") is None
+        and job.get("actual_gpuh") is None
+        and row.get("reconciled_harvest") is None
+        and row.get("reconciled_science_harvest") is None
+        and job.get("reconciled_harvest") is None
+        and job.get("reconciled_science_harvest") is None
+        and row.get("zero_side_effect_archived") is not True
+        and job.get("zero_side_effect_archived") is not True
+        and isinstance(job.get("reply_sha256"), str)
+        and bool(job.get("reply_sha256").strip())
+    )
+    if not legacy_done_null_cost and (row.get("status") != "reconcile_needed" or job.get("status") != "reconcile_needed"):
+        raise ValueError(
+            f"request {rk} is not reconcile_needed (row={row.get('status')!r}, job={job.get('status')!r})"
+        )
+    rep_info = _verify_harvest_reply_files(
+        rk, row, job, science=science, legacy_done_null_cost=legacy_done_null_cost, require_attempt_id=True
+    )
+    null_cost_reply_override = rep_info["null_cost_reply_override"]
+    verified_attempt_reply_sha = rep_info["verified_attempt_reply_sha"]
+    ignored_truncated_attempt_sha = rep_info["ignored_truncated_attempt_sha"]
+    reply_reported_cpu_s = rep_info["reply_reported_cpu_s"]
+    reply_reported_gpu_h = rep_info["reply_reported_gpu_h"]
     preserved_row_gpuh: float | None = None
     if row.get("actual_gpuh") is not None or job.get("actual_gpuh") is not None:
         if not null_cost_reply_override:
@@ -2738,6 +3139,7 @@ def _verify_harvest_actual_cost_candidate(
         if os.path.lexists(pend):
             raise ValueError(f"queue task {tid} still has active reservation: {pend}")
         hstat_source = "status"
+        partial_keys: list[str] = []
         if not science and t.get("status") == "failed" and not str(t.get("result_sha256") or "").strip() and not os.path.lexists(lj):
             sha = ""
             hstat = "failed"
@@ -2776,16 +3178,26 @@ def _verify_harvest_actual_cost_candidate(
                 elif not strict_cg_bound:
                     raise ValueError(f"science harvest JSON for {tid} omits attempt without strict codex_general binding")
                 hstat = str(hobj.get("status") or "").strip().lower()
-                if not _is_valid_science_harvest_status(hstat):
+                if _is_valid_science_harvest_status(hstat):
+                    hstat_source = "status"
+                else:
+                    has_sci_payload = _has_substantive_science_payload(hobj)
+                    if _is_valid_science_harvest_status(hstat, has_science_payload=has_sci_payload):
+                        hstat_source = "science_payload_status"
+                    else:
+                        raise ValueError(
+                            f"science harvest status for {tid} is {hstat!r}; must be an explicit supported scientific "
+                            "terminal status (or a valid non-error custom stage status backed by substantive scientific payload)"
+                        )
+                if "completed" in hobj and hobj["completed"] is not None and hobj["completed"] is not True:
                     raise ValueError(
-                        f"science harvest status for {tid} is {hstat!r}; must be an explicit supported scientific terminal status"
+                        f"science harvest JSON for {tid} contradicts completion with completed={hobj['completed']!r}"
                     )
-                if hobj.get("completed") is False:
-                    raise ValueError(f"science harvest JSON for {tid} contradicts completion with completed=False")
-                for fail_k in ("error", "exception", "traceback", "fatal_error"):
-                    fv_fail = hobj.get(fail_k)
-                    if not _is_empty_skeleton_value(fv_fail):
-                        raise ValueError(f"science harvest JSON for {tid} contains contradictory failure field {fail_k!r}")
+                bad_fail_k = _find_science_failure_field(hobj)
+                if bad_fail_k is not None:
+                    raise ValueError(
+                        f"science harvest JSON for {tid} contains contradictory failure field {bad_fail_k!r}"
+                    )
             else:
                 hreq = hobj.get("request")
                 cg_bound = cg_dict.get("request") == rk and t.get("argv_task") == rk
@@ -2800,6 +3212,7 @@ def _verify_harvest_actual_cost_candidate(
                         f"harvest JSON for {tid} contains completed=True or non-empty scientific payload; "
                         "refusing infrastructure archival without scientific acceptance"
                     )
+                partial_keys = _find_partial_science_keys(hobj)
                 if not hstat:
                     stage_val = str(hobj.get("stage") or "").strip().lower()
                     err_val = hobj.get("error")
@@ -2810,6 +3223,8 @@ def _verify_harvest_actual_cost_candidate(
                     if (stage_val in HARVEST_INFRA_EARLY_STAGES
                             and isinstance(err_val, str) and bool(err_val.strip())
                             and not bool(hobj.get("completed"))
+                            and not partial_keys
+                            and _is_valid_early_error_envelope(hobj)
                             and not unknown_nonempty):
                         hstat = "infrastructure"
                         hstat_source = "early_stage_error"
@@ -2818,18 +3233,14 @@ def _verify_harvest_actual_cost_candidate(
                         f"harvest status for {tid} is {hstat!r}; only {sorted(HARVEST_INFRA_STATUSES)} "
                         "infrastructure/failure harvests may be reconciled without full scientific acceptance"
                     )
-            raw_wall = hobj.get("wall_seconds")
-            if raw_wall is not None and (not _is_finite_number(raw_wall) or float(raw_wall) < 0):
-                raise ValueError(f"invalid non-finite or negative wall_seconds={raw_wall!r} for {tid}")
-            wall_s = float(raw_wall) if raw_wall is not None and float(raw_wall) > 0 else None
-
-            raw_cpu = hobj.get("cpu_seconds")
-            if raw_cpu is not None:
-                if not _is_finite_number(raw_cpu) or float(raw_cpu) < 0:
-                    raise ValueError(f"invalid non-finite or negative cpu_seconds={raw_cpu!r} for {tid}")
-                reported_cpu_s = float(raw_cpu)
-            else:
-                reported_cpu_s = None
+                if partial_keys and not _has_verified_crash_evidence(hobj, hstat):
+                    raise ValueError(
+                        f"harvest JSON for {tid} contains partial scientific artifacts ({partial_keys}) "
+                        "without verified child crash evidence (child_rc!=0 + Traceback + error); "
+                        "refusing infrastructure archival"
+                    )
+            wall_s, raw_wall = _extract_harvest_wall_seconds(hobj, tid)
+            reported_cpu_s = _extract_harvest_cpu_seconds(hobj, tid)
 
         node = str(t.get("node") or "")
         remote_job_id, remote_dur_s = (None, None)
@@ -2851,11 +3262,13 @@ def _verify_harvest_actual_cost_candidate(
             for ev in (raw_hist or [])
         )
         recs = t.get("attempt_records") or []
+        if not isinstance(recs, list):
+            raise ValueError(f"queue task {tid} for {rk} has malformed attempt_records")
         rec_walls: list[float] = []
         non_resumed_prior_walls: list[float] = []
         for r_idx, r in enumerate(recs):
             if not isinstance(r, dict):
-                continue
+                raise ValueError(f"queue task {tid} for {rk} has malformed attempt_record")
             rw = r.get("wall_s")
             if not (_is_finite_number(rw) and float(rw) > 0):
                 continue
@@ -2910,7 +3323,7 @@ def _verify_harvest_actual_cost_candidate(
                 task_gpuh = float(prev_dec.quantize(Decimal("0.000001"), rounding=ROUND_CEILING))
         if not _is_finite_number(task_gpuh) or task_gpuh <= 0:
             raise ValueError(f"non-finite or non-positive settled actual_gpuh={task_gpuh!r} for {tid}")
-        task_proofs.append({
+        tp_entry = {
             "task_id": tid,
             "node": node,
             "remote_job_id": remote_job_id,
@@ -2924,7 +3337,11 @@ def _verify_harvest_actual_cost_candidate(
             "cpu_seconds": round(cpu_s, 6),
             "cpu_seconds_source": cpu_source,
             "actual_gpuh": task_gpuh,
-        })
+        }
+        if partial_keys:
+            tp_entry["contains_partial_artifacts"] = True
+            tp_entry["partial_artifact_keys"] = partial_keys
+        task_proofs.append(tp_entry)
 
     from decimal import Decimal, ROUND_CEILING
     total_gpuh = max(1e-6, round(sum(p["actual_gpuh"] for p in task_proofs), 6))
@@ -2960,23 +3377,41 @@ def _verify_harvest_actual_cost_candidate(
     }
     if null_cost_reply_override:
         proof["null_cost_reply_override"] = True
+    if legacy_done_null_cost:
+        proof["legacy_done_null_cost"] = True
     if verified_attempt_reply_sha:
         proof["verified_attempt_reply_sha256"] = verified_attempt_reply_sha
     if ignored_truncated_attempt_sha:
         proof["ignored_truncated_attempt_reply_sha256"] = ignored_truncated_attempt_sha
+    all_partial_keys = sorted({pk for p in task_proofs for pk in (p.get("partial_artifact_keys") or [])})
+    if all_partial_keys:
+        proof["contains_partial_artifacts"] = True
+        proof["partial_artifact_keys"] = all_partial_keys
     return row, job, proof
 
 
 def reconcile_harvest_actual_cost(
-    rk: str, repo_root: Path, *, apply: bool = False, note: str = "", science: bool = False
+    rk: str,
+    repo_root: Path,
+    *,
+    apply: bool = False,
+    note: str = "",
+    science: bool = False,
+    upgrade_legacy_aliases: bool = False,
 ) -> dict:
-    """Verify and (when apply=True) atomically settle a reconcile_needed request using its harvested actual cost.
+    """Verify and (when apply=True) settle a reconcile_needed request using its harvested actual cost.
 
-    Holds both QUEUE_DIR/gpu_queue.lock and Bridge state lock on the SAME QUEUE_DIR to eliminate TOCTOU races
-    and prevent cross-directory writes during isolated testing.
+    Holds both QUEUE_DIR/gpu_tasks.lock and Bridge state lock on the SAME QUEUE_DIR to eliminate TOCTOU races
+    and prevent cross-directory writes during isolated testing. Persistence across the two stores (Bridge state
+    first, then gpu_tasks.json) is crash-recoverable via idempotent replay.
     When science=True, records proof under the isolated `reconciled_science_harvest` field so completed scientific
     outputs are never misclassified as infrastructure failures and must proceed through independent read-only accept.
+    When upgrade_legacy_aliases=True, an already-settled legacy R7 proof that satisfies all R7 bounds and integrity
+    checks but under-bills newly recognized wall_s/elapsed/cpu_s aliases is monotonically upgraded in-place with an
+    immutable `legacy_alias_upgrades` delta audit record.
     """
+    import copy
+
     rk = str(rk).strip()
     if not rk:
         raise ValueError("--request must be non-empty")
@@ -2987,20 +3422,43 @@ def reconcile_harvest_actual_cost(
     other_field = "reconciled_harvest" if science else "reconciled_science_harvest"
     queue_flag = "science_harvest_reconciled" if science else "harvest_reconciled"
 
+    def _extract_r7_wall_and_cpu(hobj_l: dict, tid_l: str) -> tuple[float | None, float | None]:
+        rw_l = hobj_l.get("wall_seconds")
+        w_l: float | None = None
+        if rw_l is not None:
+            if not _is_finite_number(rw_l) or float(rw_l) < 0:
+                raise ValueError(f"invalid non-finite or negative wall_seconds={rw_l!r} for {tid_l}")
+            if float(rw_l) > 0:
+                w_l = float(rw_l)
+        rc_l = hobj_l.get("cpu_seconds")
+        c_l: float | None = None
+        if rc_l is not None:
+            if not _is_finite_number(rc_l) or float(rc_l) < 0:
+                raise ValueError(f"invalid non-finite or negative cpu_seconds={rc_l!r} for {tid_l}")
+            c_l = float(rc_l)
+        return w_l, c_l
+
     with _lock("gpu_tasks.lock", blocking=True) as got_qlock:
         if not got_qlock:
             raise RuntimeError("GPUQ_LOCK_TIMEOUT: could not acquire gpu_tasks.lock")
         qdata = _load_json_object_strict(store_p.read_bytes(), "gpu_tasks.json")
-        if not apply:
-            st = _state()
-            _, _, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata, science=science)
-            return {"applied": False, "science": science, "proof": proof}
 
-        def _validate_queue_rows(check_proof: dict, *, known_rks=None) -> dict[str, dict]:
+        def _validate_queue_rows(
+            check_proof: dict,
+            *,
+            known_rks=None,
+            skip_floor_checks: bool = False,
+            allow_cost_raise_override: bool = False,
+        ) -> dict[str, dict]:
             by_tid_local = {p["task_id"]: p for p in check_proof["tasks"]}
             matched: dict[str, dict] = {}
             allowed_q = ("done",) if science else ("done", "failed")
-            allow_cost_raise = science or bool(check_proof.get("null_cost_reply_override"))
+            allow_cost_raise = (
+                science
+                or bool(check_proof.get("null_cost_reply_override"))
+                or bool(check_proof.get("legacy_alias_upgrades"))
+                or allow_cost_raise_override
+            )
             rk_note_pat_q = re.compile(r"(?<![\w-])" + re.escape(rk) + r"(?![\w-])")
             repo_res_q = repo_root.resolve()
             for t in qdata.get("tasks") or []:
@@ -3042,6 +3500,7 @@ def reconcile_harvest_actual_cost(
                 if t.get("status") not in allowed_q or t.get("reconcile_needed") is True:
                     raise ValueError(f"queue sync status mismatch for {tid}: status={t.get('status')!r}")
                 wall_q_s = 0.0
+                cpu_rep_q_s: float | None = None
                 argv_q = t.get("argv")
                 if not isinstance(argv_q, list) or not argv_q or not all(isinstance(tok, str) for tok in argv_q):
                     raise ValueError(f"queue sync invalid argv for {tid}")
@@ -3083,14 +3542,15 @@ def reconcile_harvest_actual_cost(
                         raise ValueError(f"queue sync harvest file missing or redirected for {tid}")
                     raw_q_bytes = fp_q.read_bytes()
                     if hashlib.sha256(raw_q_bytes).hexdigest() != exp_hsha_q:
-                        raise ValueError(f"queue sync harvest file sha256 tampered for {tid}")
+                        raise ValueError(f"queue sync harvest file sha256 mismatch (tampered) for {tid}")
                     if (not lj_q.is_file() or lj_q.resolve() != lj_q
                             or lj_q.resolve() != fp_q.resolve()):
                         raise ValueError(f"queue sync argv output path changed or redirected for {tid}")
                     hobj_q = _load_json_object_strict(raw_q_bytes, f"queue sync harvest JSON for {tid}")
-                    rw_q = hobj_q.get("wall_seconds")
-                    if rw_q is not None and _is_finite_number(rw_q) and float(rw_q) > 0:
-                        wall_q_s = float(rw_q)
+                    rw_q, _ = _extract_harvest_wall_seconds(hobj_q, tid)
+                    if rw_q is not None and rw_q > 0.0:
+                        wall_q_s = rw_q
+                    cpu_rep_q_s = _extract_harvest_cpu_seconds(hobj_q, tid)
                 else:
                     # Fileless failed harvest: require non-empty harvest_path inside repo with no redirected parent dirs or output file.
                     if os.path.lexists(lj_q):
@@ -3143,10 +3603,31 @@ def reconcile_harvest_actual_cost(
                             nr_prior_q.append(wf_q)
                 ver_q_s = max(wall_q_s, rem_q_s)
                 min_billed_q_s = (ver_q_s + sum(nr_prior_q)) if ver_q_s > 0.0 else sum(pos_walls_q)
-                if min_billed_q_s > 0.0 and float(p["actual_gpuh"]) + 1e-6 < max(1e-6, round(min_billed_q_s / 3600.0, 6)):
-                    raise ValueError(
-                        f"queue sync settled actual_gpuh={p['actual_gpuh']!r} under-bills current attempt_records floor for {tid}"
-                    )
+                if not skip_floor_checks:
+                    if min_billed_q_s > 0.0 and float(p["actual_gpuh"]) + 1e-6 < max(1e-6, round(min_billed_q_s / 3600.0, 6)):
+                        raise ValueError(
+                            f"queue sync settled actual_gpuh={p['actual_gpuh']!r} under-bills current attempt_records floor for {tid}"
+                        )
+                    if min_billed_q_s > 0.0:
+                        tp_cpu_q = p.get("cpu_seconds")
+                        tp_csrc_q = str(p.get("cpu_seconds_source") or "").strip().lower()
+                        if tp_csrc_q not in ("reported", "wall_clock_fallback"):
+                            raise ValueError(
+                                f"queue sync settled task {tid} has invalid or missing cpu_seconds_source={p.get('cpu_seconds_source')!r}"
+                            )
+                        if tp_csrc_q == "reported" and cpu_rep_q_s is None:
+                            raise ValueError(
+                                f"queue sync settled cpu_seconds_source='reported' without reported CPU for {tid}"
+                            )
+                        min_cpu_q_s = (
+                            cpu_rep_q_s
+                            if (tp_csrc_q == "reported" and cpu_rep_q_s is not None)
+                            else max(cpu_rep_q_s or 0.0, min_billed_q_s)
+                        )
+                        if not _is_finite_number(tp_cpu_q) or float(tp_cpu_q) + 1e-3 < min_cpu_q_s:
+                            raise ValueError(
+                                f"queue sync settled cpu_seconds={tp_cpu_q!r} under-bills current CPU floor ({min_cpu_q_s}) for {tid}"
+                            )
                 prev_cost = t.get("actual_gpuh")
                 if prev_cost is not None:
                     if not _is_finite_number(prev_cost):
@@ -3162,7 +3643,9 @@ def reconcile_harvest_actual_cost(
                 raise ValueError(f"queue sync missing reconciled task rows: {missing}")
             return matched
 
-        def _validate_replay_state(st_obj: dict, row_obj: dict) -> dict:
+        def _validate_replay_state(
+            st_obj: dict, row_obj: dict, *, allow_upgrade: bool = False
+        ) -> tuple[dict, dict | None]:
             mid_r = row_obj.get("primary_mail")
             job_r = (st_obj.get("jobs") or {}).get(mid_r) if isinstance(mid_r, str) else None
             if not isinstance(job_r, dict) or job_r.get("status") != "done":
@@ -3173,28 +3656,455 @@ def reconcile_harvest_actual_cost(
             proof_r = row_obj.get(proof_field)
             if not isinstance(proof_r, dict) or proof_r.get("request") != rk:
                 raise ValueError(f"replay for {rk} missing valid {proof_field}")
-            if science and (proof_r.get("mode") != "science" or not _is_valid_science_harvest_status(proof_r.get("harvest_status"))):
-                raise ValueError(f"replay for {rk} has invalid science harvest proof status")
-            return proof_r
+            expected_mode = "science" if science else "infrastructure"
+            is_pre142_legacy = (
+                allow_upgrade
+                and not science
+                and "mode" not in proof_r
+                and isinstance(proof_r.get("at"), (int, float))
+                and not isinstance(proof_r.get("at"), bool)
+                and not proof_r.get("legacy_alias_upgrades")
+            )
+            if proof_r.get("mode") != expected_mode and not is_pre142_legacy:
+                if (not science and "mode" not in proof_r
+                        and isinstance(proof_r.get("at"), (int, float))
+                        and not isinstance(proof_r.get("at"), bool)):
+                    raise ValueError(
+                        f"replay for {rk} found pre-PR142 legacy harvest proof missing mode/cpu_seconds_source; "
+                        "rerun with --upgrade-legacy-aliases to migrate and book monotonic cost deltas"
+                    )
+                raise ValueError(f"replay for {rk} has invalid {expected_mode} harvest proof mode")
+            # P1-5: Revalidate promoted/attempt reply.json integrity on every replay (not only initial settlement).
+            is_legacy_done_r = bool(proof_r.get("legacy_done_null_cost"))
+            rep_info_r = _verify_harvest_reply_files(
+                rk,
+                row_obj,
+                job_r,
+                science=science,
+                legacy_done_null_cost=is_legacy_done_r,
+                require_attempt_id=is_legacy_done_r,
+            )
+            if is_legacy_done_r and not rep_info_r["saw_valid_reply_obj"]:
+                raise ValueError(f"replay for {rk} legacy_done_null_cost missing valid promoted reply.json")
+            if rep_info_r["null_cost_reply_override"] and proof_r.get("null_cost_reply_override") is not True:
+                raise ValueError(f"replay for {rk} found reply.json without null_cost_reply_override proof")
+            if proof_r.get("null_cost_reply_override") is True and not rep_info_r["null_cost_reply_override"]:
+                raise ValueError(f"replay for {rk} claims null_cost_reply_override=True without valid reply.json override")
+            if proof_r.get("verified_attempt_reply_sha256") != rep_info_r["verified_attempt_reply_sha"]:
+                raise ValueError(f"replay for {rk} attempt reply.json sha256 mismatch")
+            if proof_r.get("ignored_truncated_attempt_reply_sha256") != rep_info_r["ignored_truncated_attempt_sha"]:
+                raise ValueError(f"replay for {rk} truncated attempt reply.json sha256 mismatch")
+            p_tasks_r = proof_r.get("tasks")
+            if not isinstance(p_tasks_r, list) or not p_tasks_r or not all(isinstance(p, dict) for p in p_tasks_r):
+                raise ValueError(f"replay for {rk} has invalid harvest proof tasks")
+            p_tids_r = [str(p.get("task_id") or "") for p in p_tasks_r]
+            if not all(p_tids_r) or len(set(p_tids_r)) != len(p_tids_r) or proof_r.get("task_ids") != p_tids_r:
+                raise ValueError(f"replay for {rk} has inconsistent or duplicate task_ids in harvest proof")
+            known_rks_r = st_obj.get("by_request_key") if isinstance(st_obj.get("by_request_key"), dict) else {}
+            q_by_tid = _validate_queue_rows(
+                proof_r, known_rks=known_rks_r, skip_floor_checks=True
+            )
+            proof_gpuh = proof_r.get("actual_gpuh")
+            proof_cpu = proof_r.get("cpu_seconds")
+            row_gpuh = row_obj.get("actual_gpuh")
+            if (not _is_finite_number(proof_gpuh) or float(proof_gpuh) <= 0
+                    or not _is_finite_number(row_gpuh) or abs(float(row_gpuh) - float(proof_gpuh)) > 1e-6
+                    or not _is_finite_number(proof_cpu) or float(proof_cpu) < 0):
+                raise ValueError(f"replay for {rk} has invalid proof cost metadata")
+            sum_tp_gpuh = 0.0
+            sum_tp_cpu = 0.0
+            sum_r7_min_cpu = 0.0
+            sum_new_min_cpu = 0.0
+            tp_statuses_r: set[str] = set()
+            needs_alias_upgrade = bool(is_pre142_legacy)
+            any_partial_artifacts_u = False
+            partial_keys_u: set[str] = set()
+            upgraded_tasks: list[dict] = []
+            tasks_delta: list[dict] = []
+            for tp_r in p_tasks_r:
+                tid_r = str(tp_r.get("task_id") or "")
+                qt_r = q_by_tid.get(tid_r)
+                if not isinstance(qt_r, dict):
+                    raise ValueError(f"replay for {rk} references missing queue task {tid_r}")
+                if science:
+                    if qt_r.get("status") != "done" or qt_r.get("reconcile_needed") is True:
+                        raise ValueError(f"replay for {rk} science task {tid_r} is not done")
+                    qt_att_r = qt_r.get("attempts")
+                    qt_recs_r = qt_r.get("attempt_records")
+                    if (type(qt_att_r) is not int or qt_att_r <= 0
+                            or not isinstance(qt_recs_r, list) or not qt_recs_r
+                            or not isinstance(qt_recs_r[-1], dict)
+                            or type(qt_recs_r[-1].get("rc")) is not int or qt_recs_r[-1].get("rc") != 0
+                            or type(qt_recs_r[-1].get("attempt")) is not int or qt_recs_r[-1].get("attempt") != qt_att_r):
+                        raise ValueError(
+                            f"replay for {rk} science task {tid_r} lacks clean terminal attempt_records[-1] rc==0"
+                        )
+                tp_ag = tp_r.get("actual_gpuh")
+                tp_cpu = tp_r.get("cpu_seconds")
+                if not _is_finite_number(tp_ag) or float(tp_ag) <= 0 or not _is_finite_number(tp_cpu) or float(tp_cpu) < 0:
+                    raise ValueError(f"replay for {rk} task {tid_r} has invalid settled cost")
+                sum_tp_gpuh += float(tp_ag)
+                sum_tp_cpu += float(tp_cpu)
+                tp_s = str(tp_r.get("harvest_status") or "").strip().lower()
+                tp_statuses_r.add(tp_s)
+                hsha_r = str(tp_r.get("harvest_sha256") or "").lower()
+                q_sha_r = str(qt_r.get("result_sha256") or "").lower()
+                wall_r: float | None = None
+                cpu_rep_r: float | None = None
+                r7_wall_r: float | None = None
+                r7_cpu_rep_r: float | None = None
+                tp_has_partial_crash = False
+                tp_pkeys_r: list[str] = []
+                if not science and qt_r.get("status") == "failed" and not q_sha_r and not hsha_r:
+                    if tp_s not in HARVEST_INFRA_STATUSES:
+                        raise ValueError(f"replay for {rk} task {tid_r} has invalid failed status {tp_s!r}")
+                else:
+                    hp_r = tp_r.get("harvest_path")
+                    if not isinstance(hp_r, str) or not hp_r or not hsha_r or (q_sha_r and q_sha_r != hsha_r):
+                        raise ValueError(f"replay for {rk} task {tid_r} missing valid harvest path/sha256")
+                    fp_r = Path(hp_r) if Path(hp_r).is_absolute() else (repo_root / hp_r)
+                    if (not fp_r.is_file() or fp_r.resolve() != fp_r
+                            or not fp_r.resolve().is_relative_to(repo_root.resolve())):
+                        raise ValueError(f"replay for {rk} task {tid_r} harvest file missing or redirected")
+                    raw_r = fp_r.read_bytes()
+                    if hashlib.sha256(raw_r).hexdigest() != hsha_r:
+                        raise ValueError(f"replay for {rk} task {tid_r} harvest sha256 mismatch")
+                    obj_r = _load_json_object_strict(raw_r, f"replay harvest JSON for {tid_r}")
+                    if science:
+                        obj_stat_r = str(obj_r.get("status") or "").strip().lower()
+                        if obj_stat_r != tp_s:
+                            raise ValueError(f"replay for {rk} task {tid_r} status mismatch ({obj_stat_r!r} != {tp_s!r})")
+                        if "completed" in obj_r and obj_r["completed"] is not None and obj_r["completed"] is not True:
+                            raise ValueError(f"replay for {rk} task {tid_r} contradicts completion")
+                        if _find_science_failure_field(obj_r) is not None:
+                            raise ValueError(f"replay for {rk} task {tid_r} contains failure field")
+                        if not _is_valid_science_harvest_status(tp_s):
+                            if (tp_r.get("harvest_status_source") != "science_payload_status"
+                                    or not _is_valid_science_harvest_status(tp_s, has_science_payload=_has_substantive_science_payload(obj_r))):
+                                raise ValueError(f"replay for {rk} task {tid_r} has invalid custom science status {tp_s!r}")
+                    else:
+                        if tp_s not in HARVEST_INFRA_STATUSES:
+                            raise ValueError(f"replay for {rk} task {tid_r} has invalid infra status {tp_s!r}")
+                        if obj_r.get("completed") is True or _has_nonempty_science_payload(obj_r):
+                            raise ValueError(f"replay for {rk} task {tid_r} contains scientific payload")
+                        pkeys_r = _find_partial_science_keys(obj_r)
+                        obj_stat_r = str(obj_r.get("status") or "").strip().lower()
+                        if obj_stat_r:
+                            if obj_stat_r != tp_s:
+                                raise ValueError(
+                                    f"replay for {rk} task {tid_r} infra status mismatch ({obj_stat_r!r} != {tp_s!r})"
+                                )
+                        else:
+                            stage_r = str(obj_r.get("stage") or "").strip().lower()
+                            err_r = obj_r.get("error")
+                            unk_r = [
+                                k for k, v in obj_r.items()
+                                if str(k) not in HARVEST_EARLY_ERROR_ENVELOPE_KEYS and not _is_empty_skeleton_value(v)
+                            ]
+                            if not (tp_s == "infrastructure"
+                                    and tp_r.get("harvest_status_source") == "early_stage_error"
+                                    and stage_r in HARVEST_INFRA_EARLY_STAGES
+                                    and isinstance(err_r, str) and bool(err_r.strip())
+                                    and not bool(obj_r.get("completed"))
+                                    and not pkeys_r
+                                    and _is_valid_early_error_envelope(obj_r)
+                                    and not unk_r):
+                                raise ValueError(
+                                    f"replay for {rk} task {tid_r} empty status does not qualify as early_stage_error"
+                                )
+                        if pkeys_r:
+                            if not _has_verified_crash_evidence(obj_r, tp_s):
+                                raise ValueError(f"replay for {rk} task {tid_r} missing verified crash evidence for partial artifacts")
+                            tp_has_partial_crash = True
+                            tp_pkeys_r = sorted({str(k) for k in pkeys_r if str(k)})
+                            if not is_pre142_legacy and (
+                                tp_r.get("contains_partial_artifacts") is not True
+                                or proof_r.get("contains_partial_artifacts") is not True
+                            ):
+                                raise ValueError(f"replay for {rk} task {tid_r} missing partial crash artifact markers")
+                    wall_r, _ = _extract_harvest_wall_seconds(obj_r, tid_r)
+                    cpu_rep_r = _extract_harvest_cpu_seconds(obj_r, tid_r)
+                    r7_wall_r, r7_cpu_rep_r = _extract_r7_wall_and_cpu(obj_r, tid_r)
+                node_r = str(qt_r.get("node") or "")
+                rem_r = None
+                if node_r in ("colab-g1", "boden-4090d") and hsha_r:
+                    _, rem_r = _read_g1_remote_duration(repo_root, tid_r, rk, hsha_r)
+                raw_att_r = qt_r.get("attempts")
+                cur_att_r = raw_att_r if type(raw_att_r) is int and raw_att_r > 0 else None
+                hist_r = qt_r.get("history") or []
+                if not isinstance(hist_r, list):
+                    raise ValueError(f"replay for {rk} task {tid_r} has malformed history")
+                unbound_r = any((not isinstance(ev, dict)) or (ev.get("ev") == "retry" and ev.get("bound_resume") is False) for ev in hist_r)
+                recs_r = qt_r.get("attempt_records") or []
+                if not isinstance(recs_r, list):
+                    raise ValueError(f"replay for {rk} task {tid_r} has malformed attempt_records")
+                rec_walls_r: list[float] = []
+                nr_prior_r: list[float] = []
+                for rr_idx_r, rr in enumerate(recs_r):
+                    if not isinstance(rr, dict):
+                        raise ValueError(f"replay for {rk} task {tid_r} has malformed attempt_record")
+                    rw_r = rr.get("wall_s")
+                    if not (_is_finite_number(rw_r) and float(rw_r) > 0):
+                        continue
+                    wf_r = float(rw_r)
+                    rec_walls_r.append(wf_r)
+                    ra_r = rr.get("attempt")
+                    is_fin_r = (
+                        rr_idx_r == len(recs_r) - 1
+                        and cur_att_r is not None
+                        and type(ra_r) is int
+                        and ra_r == cur_att_r
+                    )
+                    if not is_fin_r and not (rr.get("resumed") is True and not unbound_r):
+                        nr_prior_r.append(wf_r)
 
-        # Validate queue rows BEFORE mutating Bridge state so a failing queue sync never leaves split-brain state.
+                cands_new_r = [v for v in (wall_r, rem_r) if v is not None and v > 0]
+                if cands_new_r:
+                    min_billed_new_r = max(cands_new_r) + sum(nr_prior_r)
+                elif rec_walls_r:
+                    min_billed_new_r = sum(rec_walls_r)
+                else:
+                    raise ValueError(f"replay for {rk} task {tid_r} cannot determine positive duration")
+                min_gpuh_new_r = max(1e-6, round(min_billed_new_r / 3600.0, 6))
+                tp_pre142_missing_csrc = is_pre142_legacy and ("cpu_seconds_source" not in tp_r)
+                tp_csrc_r = str(tp_r.get("cpu_seconds_source") or "").strip().lower()
+                if not tp_pre142_missing_csrc and tp_csrc_r not in ("reported", "wall_clock_fallback"):
+                    raise ValueError(
+                        f"replay for {rk} task {tid_r} has invalid or missing cpu_seconds_source={tp_r.get('cpu_seconds_source')!r}"
+                    )
+                if tp_csrc_r == "reported" and cpu_rep_r is None:
+                    raise ValueError(f"replay for {rk} task {tid_r} claims cpu_seconds_source='reported' without reported CPU")
+                if tp_pre142_missing_csrc:
+                    min_cpu_new_r = cpu_rep_r if cpu_rep_r is not None else min_billed_new_r
+                else:
+                    min_cpu_new_r = (
+                        cpu_rep_r
+                        if (tp_csrc_r == "reported" and cpu_rep_r is not None)
+                        else max(cpu_rep_r or 0.0, min_billed_new_r)
+                    )
+
+                cands_r7_r = [v for v in (r7_wall_r, rem_r) if v is not None and v > 0]
+                if cands_r7_r:
+                    min_billed_r7_r = max(cands_r7_r) + sum(nr_prior_r)
+                elif rec_walls_r:
+                    min_billed_r7_r = sum(rec_walls_r)
+                else:
+                    min_billed_r7_r = 0.0
+                min_gpuh_r7_r = max(1e-6, round(min_billed_r7_r / 3600.0, 6)) if min_billed_r7_r > 0.0 else 0.0
+                if tp_pre142_missing_csrc:
+                    min_cpu_r7_r = r7_cpu_rep_r if r7_cpu_rep_r is not None else 0.0
+                else:
+                    min_cpu_r7_r = (
+                        r7_cpu_rep_r
+                        if (tp_csrc_r == "reported" and r7_cpu_rep_r is not None)
+                        else max(r7_cpu_rep_r or 0.0, min_billed_r7_r)
+                    )
+
+                gpu_gap_alias = float(tp_ag) + 1e-6 < min_gpuh_new_r
+                cpu_gap_alias = float(tp_cpu) + 1e-3 < min_cpu_new_r
+                sum_r7_min_cpu += min_cpu_r7_r
+                sum_new_min_cpu += min_cpu_new_r
+
+                tp_copy = copy.deepcopy(tp_r)
+                if isinstance(tp_copy.get("partial_artifact_keys"), list):
+                    partial_keys_u.update(str(k) for k in tp_copy["partial_artifact_keys"] if str(k))
+                if tp_has_partial_crash:
+                    tp_copy["contains_partial_artifacts"] = True
+                    if tp_pkeys_r:
+                        existing_tp_pk = tp_copy.get("partial_artifact_keys")
+                        merged_tp_pk = sorted(
+                            (set(str(k) for k in existing_tp_pk if str(k)) if isinstance(existing_tp_pk, list) else set())
+                            | set(tp_pkeys_r)
+                        )
+                        tp_copy["partial_artifact_keys"] = merged_tp_pk
+                        partial_keys_u.update(merged_tp_pk)
+                    any_partial_artifacts_u = True
+                if tp_pre142_missing_csrc:
+                    if min_gpuh_r7_r > 0.0 and float(tp_ag) + 1e-6 < min_gpuh_r7_r:
+                        raise ValueError(
+                            f"replay for {rk} task {tid_r} under-bills verified GPU cost ({tp_ag} < {min_gpuh_r7_r})"
+                        )
+                    if min_cpu_r7_r > 0.0 and float(tp_cpu) + 1e-3 < min_cpu_r7_r:
+                        raise ValueError(
+                            f"replay for {rk} task {tid_r} under-bills verified CPU cost ({tp_cpu} < {min_cpu_r7_r})"
+                        )
+                    tp_copy["cpu_seconds_source"] = "reported" if cpu_rep_r is not None else "wall_clock_fallback"
+                if gpu_gap_alias or cpu_gap_alias:
+                    # Only proofs that strictly satisfy legacy R7 floors may qualify for monotonic alias upgrade;
+                    # tampered proofs below R7 floors are rejected unconditionally.
+                    if min_gpuh_r7_r > 0.0 and float(tp_ag) + 1e-6 < min_gpuh_r7_r:
+                        raise ValueError(
+                            f"replay for {rk} task {tid_r} under-bills verified GPU cost ({tp_ag} < {min_gpuh_r7_r})"
+                        )
+                    if min_cpu_r7_r > 0.0 and float(tp_cpu) + 1e-3 < min_cpu_r7_r:
+                        raise ValueError(
+                            f"replay for {rk} task {tid_r} under-bills verified CPU cost ({tp_cpu} < {min_cpu_r7_r})"
+                        )
+                    if not allow_upgrade:
+                        if gpu_gap_alias:
+                            raise ValueError(
+                                f"replay for {rk} task {tid_r} under-bills current alias GPU cost "
+                                f"({tp_ag} < {min_gpuh_new_r}); rerun with --upgrade-legacy-aliases to book the monotonic delta"
+                            )
+                        raise ValueError(
+                            f"replay for {rk} task {tid_r} under-bills current alias CPU cost "
+                            f"({tp_cpu} < {min_cpu_new_r}); rerun with --upgrade-legacy-aliases to book the monotonic delta"
+                        )
+                    needs_alias_upgrade = True
+                    new_tp_ag = max(float(tp_ag), min_gpuh_new_r)
+                    new_tp_cpu = round(max(float(tp_cpu), min_cpu_new_r), 6)
+                    new_tp_billed = round(max(float(tp_r.get("billed_seconds") or 0.0), min_billed_new_r), 3)
+                    tp_copy["actual_gpuh"] = round(new_tp_ag, 6)
+                    tp_copy["cpu_seconds"] = new_tp_cpu
+                    tp_copy["billed_seconds"] = new_tp_billed
+                    if wall_r is not None and (tp_r.get("wall_seconds") is None or float(tp_r.get("wall_seconds") or 0.0) < wall_r):
+                        tp_copy["wall_seconds"] = wall_r
+                    if tp_pre142_missing_csrc:
+                        tp_copy["cpu_seconds_source"] = "reported" if cpu_rep_r is not None else "wall_clock_fallback"
+                    elif cpu_rep_r is not None and cpu_rep_r + 1e-3 >= min_billed_new_r and new_tp_cpu >= cpu_rep_r - 1e-6:
+                        tp_copy["cpu_seconds_source"] = "reported"
+                    tasks_delta.append({
+                        "task_id": tid_r,
+                        "previous_actual_gpuh": round(float(tp_ag), 6),
+                        "new_actual_gpuh": tp_copy["actual_gpuh"],
+                        "delta_gpuh": round(tp_copy["actual_gpuh"] - float(tp_ag), 6),
+                        "previous_cpu_seconds": round(float(tp_cpu), 6),
+                        "new_cpu_seconds": new_tp_cpu,
+                        "delta_cpu_seconds": round(new_tp_cpu - float(tp_cpu), 6),
+                    })
+                upgraded_tasks.append(tp_copy)
+
+            if float(proof_gpuh) + 1e-6 < round(sum_tp_gpuh, 6):
+                raise ValueError(f"replay for {rk} aggregate actual_gpuh ({proof_gpuh}) < task sum ({sum_tp_gpuh})")
+            if float(proof_cpu) + 1e-3 < round(sum_tp_cpu, 6):
+                raise ValueError(f"replay for {rk} aggregate cpu_seconds ({proof_cpu}) < task sum ({sum_tp_cpu})")
+            if rep_info_r["reply_reported_gpu_h"] > float(proof_gpuh) + 1e-6:
+                raise ValueError(f"replay for {rk} aggregate actual_gpuh ({proof_gpuh}) under-bills reply.json gpuh ({rep_info_r['reply_reported_gpu_h']})")
+            if rep_info_r["reply_reported_cpu_s"] > float(proof_cpu) + 1e-3:
+                raise ValueError(f"replay for {rk} aggregate cpu_seconds ({proof_cpu}) under-bills reply.json cpu_seconds ({rep_info_r['reply_reported_cpu_s']})")
+            default_agg_r = "completed" if science else "infrastructure"
+            expected_agg_r = next(iter(tp_statuses_r)) if len(tp_statuses_r) == 1 else default_agg_r
+            if str(proof_r.get("harvest_status") or "").strip().lower() != expected_agg_r:
+                raise ValueError(f"replay for {rk} aggregate harvest_status mismatch")
+
+            agg_new_gpuh = max(float(proof_gpuh), round(sum(float(p["actual_gpuh"]) for p in upgraded_tasks), 6))
+            agg_new_cpu = round(max(float(proof_cpu), sum_new_min_cpu, sum(float(p["cpu_seconds"]) for p in upgraded_tasks)), 6)
+            if not needs_alias_upgrade and (float(proof_cpu) + 1e-3 < sum_new_min_cpu or float(proof_gpuh) + 1e-6 < agg_new_gpuh):
+                if float(proof_cpu) + 1e-3 < sum_r7_min_cpu:
+                    raise ValueError(f"replay for {rk} aggregate cpu_seconds ({proof_cpu}) < verified minimum ({sum_r7_min_cpu})")
+                if not allow_upgrade:
+                    raise ValueError(
+                        f"replay for {rk} aggregate cost under-bills current alias floor "
+                        f"(gpu={proof_gpuh}/{agg_new_gpuh}, cpu={proof_cpu}/{agg_new_cpu}); "
+                        "rerun with --upgrade-legacy-aliases to book the monotonic delta"
+                    )
+                needs_alias_upgrade = True
+
+            if not needs_alias_upgrade:
+                # Strict post-check against full PR #143 floors on queue rows
+                _validate_queue_rows(proof_r, known_rks=known_rks_r, skip_floor_checks=False)
+                return proof_r, None
+
+            if float(proof_cpu) + 1e-3 < sum_r7_min_cpu:
+                raise ValueError(f"replay for {rk} aggregate cpu_seconds ({proof_cpu}) < verified minimum ({sum_r7_min_cpu})")
+
+            upgraded_proof = copy.deepcopy(proof_r)
+            if is_pre142_legacy:
+                upgraded_proof["mode"] = expected_mode
+                upgraded_proof["legacy_pre142_at"] = proof_r["at"]
+                upgraded_proof["at"] = _now()
+            if any_partial_artifacts_u:
+                upgraded_proof["contains_partial_artifacts"] = True
+                existing_top_pk = upgraded_proof.get("partial_artifact_keys")
+                merged_top_pk = sorted(
+                    (set(str(k) for k in existing_top_pk if str(k)) if isinstance(existing_top_pk, list) else set())
+                    | partial_keys_u
+                )
+                if merged_top_pk:
+                    upgraded_proof["partial_artifact_keys"] = merged_top_pk
+            upgraded_proof["tasks"] = upgraded_tasks
+            upgraded_proof["actual_gpuh"] = round(agg_new_gpuh, 6)
+            upgraded_proof["cpu_seconds"] = agg_new_cpu
+            upgraded_proof["billed_seconds"] = round(
+                max(float(proof_r.get("billed_seconds") or 0.0), sum(float(p.get("billed_seconds") or 0.0) for p in upgraded_tasks)),
+                3,
+            )
+            cpu_srcs_u = {str(p.get("cpu_seconds_source") or "") for p in upgraded_tasks if p.get("cpu_seconds_source")}
+            if cpu_srcs_u:
+                upgraded_proof["cpu_seconds_source"] = next(iter(cpu_srcs_u)) if len(cpu_srcs_u) == 1 else "mixed"
+            delta_gpuh = round(upgraded_proof["actual_gpuh"] - float(proof_gpuh), 6)
+            delta_cpu = round(upgraded_proof["cpu_seconds"] - float(proof_cpu), 6)
+            upgrade_entry = {
+                "previous_actual_gpuh": round(float(proof_gpuh), 6),
+                "previous_cpu_seconds": round(float(proof_cpu), 6),
+                "new_actual_gpuh": upgraded_proof["actual_gpuh"],
+                "new_cpu_seconds": upgraded_proof["cpu_seconds"],
+                "delta_gpuh": delta_gpuh,
+                "delta_cpu_seconds": delta_cpu,
+                "tasks_delta": tasks_delta,
+                "note": note.strip(),
+                "at": _now(),
+            }
+            if is_pre142_legacy:
+                upgrade_entry["legacy_pre142_schema_migration"] = True
+            upgrades_hist = list(upgraded_proof.get("legacy_alias_upgrades") or [])
+            upgrades_hist.append(upgrade_entry)
+            upgraded_proof["legacy_alias_upgrades"] = upgrades_hist
+            _validate_queue_rows(
+                upgraded_proof,
+                known_rks=known_rks_r,
+                skip_floor_checks=False,
+                allow_cost_raise_override=True,
+            )
+            return upgraded_proof, upgrade_entry
+
+        # Validate state & queue rows BEFORE mutating Bridge state so a failing check never leaves split-brain state.
         st_pre = _state()
         known_rks_pre = st_pre.get("by_request_key") if isinstance(st_pre.get("by_request_key"), dict) else {}
         existing_pre = known_rks_pre.get(rk)
         if isinstance(existing_pre, dict) and isinstance(existing_pre.get(other_field), dict):
             raise ValueError(f"request {rk} already settled under conflicting field {other_field}")
-        if (isinstance(existing_pre, dict)
-                and existing_pre.get("status") == "done"
-                and isinstance(existing_pre.get(proof_field), dict)
-                and existing_pre[proof_field].get("request") == rk):
-            replay_proof = _validate_replay_state(st_pre, existing_pre)
-            _validate_queue_rows(replay_proof, known_rks=known_rks_pre)
+        is_existing_replay = (
+            isinstance(existing_pre, dict)
+            and existing_pre.get("status") == "done"
+            and isinstance(existing_pre.get(proof_field), dict)
+            and existing_pre[proof_field].get("request") == rk
+        )
+        if not apply:
+            if is_existing_replay:
+                target_proof, upgrade_info = _validate_replay_state(
+                    st_pre, existing_pre, allow_upgrade=upgrade_legacy_aliases
+                )
+                out_dry: dict = {
+                    "applied": False,
+                    "science": science,
+                    "idempotent_queue_sync": True,
+                    "upgraded_legacy_aliases": bool(upgrade_info),
+                    "proof": target_proof,
+                }
+                if upgrade_info:
+                    out_dry["delta_gpuh"] = upgrade_info["delta_gpuh"]
+                    out_dry["delta_cpu_seconds"] = upgrade_info["delta_cpu_seconds"]
+                return out_dry
+            _, _, pre_proof = _verify_harvest_actual_cost_candidate(st_pre, rk, repo_root, qdata, science=science)
+            _validate_queue_rows(pre_proof, known_rks=known_rks_pre)
+            return {"applied": False, "science": science, "proof": pre_proof}
+
+        if is_existing_replay:
+            replay_proof, replay_upgrade = _validate_replay_state(
+                st_pre, existing_pre, allow_upgrade=upgrade_legacy_aliases
+            )
+            _validate_queue_rows(
+                replay_proof,
+                known_rks=known_rks_pre,
+                allow_cost_raise_override=bool(replay_upgrade),
+            )
         else:
             _, _, pre_proof = _verify_harvest_actual_cost_candidate(st_pre, rk, repo_root, qdata, science=science)
             _validate_queue_rows(pre_proof, known_rks=known_rks_pre)
 
-        # Support idempotent queue-row completion if Bridge already settled this exact harvest proof previously.
-        def _apply_bridge(st: dict) -> tuple[dict, bool]:
+        # Support idempotent queue-row completion (and explicit monotonic legacy-alias delta upgrade) if Bridge already settled.
+        def _apply_bridge(st: dict) -> tuple[dict, bool, dict | None]:
             existing_row = (st.get("by_request_key") or {}).get(rk)
             if isinstance(existing_row, dict) and isinstance(existing_row.get(other_field), dict):
                 raise ValueError(f"request {rk} already settled under conflicting field {other_field}")
@@ -3202,7 +4112,31 @@ def reconcile_harvest_actual_cost(
                     and existing_row.get("status") == "done"
                     and isinstance(existing_row.get(proof_field), dict)
                     and existing_row[proof_field].get("request") == rk):
-                return _validate_replay_state(st, existing_row), True
+                r_proof, r_upgrade = _validate_replay_state(
+                    st, existing_row, allow_upgrade=upgrade_legacy_aliases
+                )
+                if r_upgrade is not None:
+                    mid_u = existing_row.get("primary_mail")
+                    job_u = (st.get("jobs") or {}).get(mid_u) if isinstance(mid_u, str) else None
+                    if not isinstance(job_u, dict):
+                        raise ValueError(f"legacy alias upgrade for {rk} missing primary job record")
+                    up_tag = (
+                        f"legacy-alias-upgrade +gpu={r_upgrade['delta_gpuh']:.6f} "
+                        f"+cpu={r_upgrade['delta_cpu_seconds']:.3f}s"
+                    )
+                    if note.strip():
+                        up_tag = f"{up_tag}: {note.strip()}"
+                    existing_row["actual_gpuh"] = r_proof["actual_gpuh"]
+                    existing_row[proof_field] = r_proof
+                    old_rn = str(existing_row.get("note") or "")
+                    if up_tag not in old_rn:
+                        existing_row["note"] = f"{up_tag} | {old_rn}".strip(" |")
+                    job_u["actual_gpuh"] = r_proof["actual_gpuh"]
+                    job_u[proof_field] = r_proof
+                    old_jn = str(job_u.get("note") or "")
+                    if up_tag not in old_jn:
+                        job_u["note"] = f"{up_tag} | {old_jn}".strip(" |")
+                return r_proof, True, r_upgrade
             row, job, proof = _verify_harvest_actual_cost_candidate(st, rk, repo_root, qdata, science=science)
             gpuh = proof["actual_gpuh"]
             prefix = "science-harvest-reconciled" if science else "harvest-reconciled"
@@ -3223,20 +4157,34 @@ def reconcile_harvest_actual_cost(
             jnote = str(job.get("note") or "")
             if tag not in jnote:
                 job["note"] = f"{tag} | {jnote}".strip(" |")
-            return proof, False
+            return proof, False, None
 
-        proof, already_settled = _mutate(_apply_bridge)
+        proof, already_settled, applied_upgrade = _mutate(_apply_bridge)
 
         # Re-verify identity, terminal state, SHA-256, and actual_gpuh inside the SAME gpu_tasks.lock before writing QUEUE_DIR/gpu_tasks.json.
         by_tid = {p["task_id"]: p for p in proof["tasks"]}
         st_post = _state()
         known_rks_post = st_post.get("by_request_key") if isinstance(st_post.get("by_request_key"), dict) else {}
-        matched_rows = _validate_queue_rows(proof, known_rks=known_rks_post)
+        matched_rows = _validate_queue_rows(
+            proof,
+            known_rks=known_rks_post,
+            allow_cost_raise_override=bool(applied_upgrade),
+        )
         for tid, t in matched_rows.items():
             t["actual_gpuh"] = by_tid[tid]["actual_gpuh"]
             t[queue_flag] = True
         _atomic(store_p, qdata)
-    return {"applied": True, "science": science, "idempotent_queue_sync": already_settled, "proof": proof}
+    res_out: dict = {
+        "applied": True,
+        "science": science,
+        "idempotent_queue_sync": already_settled,
+        "upgraded_legacy_aliases": bool(applied_upgrade),
+        "proof": proof,
+    }
+    if applied_upgrade:
+        res_out["delta_gpuh"] = applied_upgrade["delta_gpuh"]
+        res_out["delta_cpu_seconds"] = applied_upgrade["delta_cpu_seconds"]
+    return res_out
 
 
 def _pid_alive(pid) -> bool:
@@ -6311,6 +7259,7 @@ def main(argv=None) -> int:
     rh.add_argument("--request", required=True, help="Bridge request key (e.g. NV504-10-general-execution-0011-...)")
     rh.add_argument("--note", default="", help="Optional audit note")
     rh.add_argument("--science", action="store_true", help="Verify completed done/rc=0 scientific harvest for host-verified collection -> read-only accept")
+    rh.add_argument("--upgrade-legacy-aliases", action="store_true", help="Monotonically book delta for a legacy R7 settled proof under-billed by newly recognized wall_s/elapsed/cpu_s aliases")
     rh_mode = rh.add_mutually_exclusive_group(required=True)
     rh_mode.add_argument("--dry-run", action="store_true")
     rh_mode.add_argument("--apply", action="store_true")
@@ -6322,7 +7271,14 @@ def main(argv=None) -> int:
             return 3
         repo_root = Path(info["config"]["repo"]).resolve()
         try:
-            res = reconcile_harvest_actual_cost(a.request, repo_root, apply=a.apply, note=a.note, science=a.science)
+            res = reconcile_harvest_actual_cost(
+                a.request,
+                repo_root,
+                apply=a.apply,
+                note=a.note,
+                science=a.science,
+                upgrade_legacy_aliases=a.upgrade_legacy_aliases,
+            )
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"RECONCILE_HARVEST_ERROR: {exc}", file=sys.stderr)
             return 3
