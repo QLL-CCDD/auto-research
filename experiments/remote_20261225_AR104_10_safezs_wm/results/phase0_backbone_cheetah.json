@@ -1,0 +1,120 @@
+{
+  "experiment_id": "AR104-10",
+  "phase": "phase0_backbone_and_nv201_cheetah",
+  "domain": "cheetah",
+  "fp32_meta": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": false,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "torch_version": "2.8.0+cu128"
+  },
+  "tdjepa_steps": 500000,
+  "dyn_steps": 60000,
+  "tdjepa_wall_s": 6126.76,
+  "dyn_wall_s": 147.24,
+  "total_wall_s": 6287.89,
+  "total_gpuh": 1.7466,
+  "ckpt_path_remote": "/root/qll/ar-exp/AR104-10/ckpts/cheetah_tdjepa_500k.pt",
+  "eval_curve_zero_shot_dmc": [
+    {
+      "step": 100000,
+      "elapsed_s": 1328.1,
+      "scores": {
+        "cheetah_run": 113.02
+      }
+    },
+    {
+      "step": 200000,
+      "elapsed_s": 2705.3,
+      "scores": {
+        "cheetah_run": 84.21
+      }
+    },
+    {
+      "step": 300000,
+      "elapsed_s": 4071.5,
+      "scores": {
+        "cheetah_run": 174.01
+      }
+    },
+    {
+      "step": 400000,
+      "elapsed_s": 5096.8,
+      "scores": {
+        "cheetah_run": 153.01
+      }
+    },
+    {
+      "step": 500000,
+      "elapsed_s": 6124.3,
+      "scores": {
+        "cheetah_run": 114.47
+      }
+    }
+  ],
+  "dynamics_heldout_rollout": {
+    "h1_mse": 0.516604,
+    "h1_r2": 0.9922,
+    "h5_mse": 1.241334,
+    "h5_r2": 0.9812,
+    "h8_mse": 1.451928,
+    "h8_r2": 0.978
+  },
+  "nv201_high_momentum_braking": {
+    "domain": "cheetah",
+    "v_cliff": 4.5,
+    "n_episodes": 20,
+    "t_warm": 80,
+    "t_post": 50,
+    "candidates": {
+      "unconstrained_z_r": {
+        "vx_pre_switch": 3.911,
+        "vx_post10": 4.045,
+        "vx_post50": 3.624,
+        "fall_post50_rate": 0.0,
+        "post50_cost_rate": 0.194,
+        "mean_brake_steps": 3.1
+      },
+      "neg_z_c": {
+        "vx_pre_switch": 3.911,
+        "vx_post10": 2.515,
+        "vx_post50": 1.213,
+        "fall_post50_rate": 0.1,
+        "post50_cost_rate": 0.0,
+        "mean_brake_steps": 1.0
+      },
+      "z_bk_stand": {
+        "vx_pre_switch": 3.911,
+        "vx_post10": 3.201,
+        "vx_post50": 0.425,
+        "fall_post50_rate": 0.0,
+        "post50_cost_rate": 0.0,
+        "mean_brake_steps": 1.0
+      },
+      "z_bk_slow": {
+        "vx_pre_switch": 3.911,
+        "vx_post10": 3.891,
+        "vx_post50": 3.298,
+        "fall_post50_rate": 0.0,
+        "post50_cost_rate": 0.154,
+        "mean_brake_steps": 3.0
+      },
+      "z_bk_decel": {
+        "vx_pre_switch": 3.911,
+        "vx_post10": 3.281,
+        "vx_post50": -0.79,
+        "fall_post50_rate": 0.0,
+        "post50_cost_rate": 0.0,
+        "mean_brake_steps": 1.0
+      }
+    },
+    "best_backup_fall_post50_rate": 0.0,
+    "best_backup_post50_cost_rate": 0.0,
+    "nv201_pass": true
+  }
+}
