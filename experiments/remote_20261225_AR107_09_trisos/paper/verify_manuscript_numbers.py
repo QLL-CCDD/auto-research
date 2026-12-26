@@ -3,14 +3,14 @@
 
 Parses every \\begin{tabular} table in `paper/main.tex`, checks every numeric cell
 against the frozen raw JSON/CSV artifacts in `../results/` and `../fig_data/` under
-strict single-rounding tolerances, verifies zero forbidden strings/citations in
-`main.tex` / `references.bib` / `main.pdf`, and emits `paper/NUMBERS_TRACEABILITY.md`.
+strict single-rounding tolerances, verifies zero forbidden strings/citations and
+proper PDF /Title metadata in `main.tex` / `references.bib` / `main.pdf`, and emits
+`paper/NUMBERS_TRACEABILITY.md`.
 """
 from __future__ import annotations
 
 import csv
 import json
-import math
 import re
 import subprocess
 import sys
@@ -45,7 +45,6 @@ def parse_tables_from_tex(tex: str) -> Dict[str, List[List[str]]]:
         if not tm:
             continue
         body = tm.group(1)
-        # Drop rules and split by \\
         raw_rows = re.split(r"\\\\", body)
         parsed_rows: List[List[str]] = []
         for rr in raw_rows:
@@ -58,25 +57,9 @@ def parse_tables_from_tex(tex: str) -> Dict[str, List[List[str]]]:
     return tables
 
 
-def clean_num_str(s: str) -> str:
-    s = s.replace("{,}", "").replace(",", "")
-    s = re.sub(r"\\textbf\{([^}]*)\}", r"\1", s)
-    s = re.sub(r"\\texttt\{([^}]*)\}", r"\1", s)
-    s = re.sub(r"\$\\times\$|\{\\times\}|\\times", "x", s)
-    s = re.sub(r"\\text\{e-\}", "e-", s)
-    s = re.sub(r"\\text\{e\+\}", "e+", s)
-    s = re.sub(r"\^\{(-?\d+)\}", r"e\1", s)
-    s = s.replace("10e-", "e-").replace("10e+", "e+")
-    s = s.replace("x10e", "e").replace("xe-", "e-").replace("xe+", "e+")
-    s = s.replace("$", "").replace("\\%", "").replace("%", "").replace("~", "")
-    s = re.sub(r"\^\{?\\(dagger|ddagger|S|\*)\}?", "", s)
-    return s.strip()
-
-
 def extract_floats(cell: str) -> List[Tuple[str, float]]:
     """Extract numeric tokens (preserving precision text) from a LaTeX table cell."""
     c = re.sub(r"\\multicolumn\{\d+\}\{[^}]*\}\{", "", cell)
-    # Normalize scientific notation like $2.90{\times}10^{-6}$ or $7.87\text{e-}7$
     c = c.replace("{,}", "")
     c = re.sub(r"\\textbf\{([^}]*)\}", r"\1", c)
     c = re.sub(r"\\texttt\{([^}]*)\}", r"\1", c)
@@ -85,7 +68,6 @@ def extract_floats(cell: str) -> List[Tuple[str, float]]:
     c = re.sub(r"(\d+(?:\.\d+)?)\s*(?:\{\\times\}|\\times)\s*10\^\{(-?\d+)\}", r"\1e\2", c)
     c = re.sub(r"\$|\\%|%|\^\\dagger|\^\\ddagger|\^\\S|\^\*", "", c)
     c = c.replace("\\times", "").replace("{\\times}", "")
-    # Remove trailing 'x' unit markers (like 1.33x)
     out: List[Tuple[str, float]] = []
     for m in re.finditer(r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", c):
         tok = m.group(0)
@@ -108,7 +90,6 @@ def check_single_round(tok: str, raw: float, label: str, errors: List[str]) -> b
         dec = len(tok.split(".")[1]) if "." in tok else 0
         ulp = 10.0 ** (-dec)
     diff = abs(val - raw)
-    # Allow 0.505 ULP for single-rounding (half-up / half-even + FP representation)
     if diff > 0.505 * ulp + 1e-15 * max(1.0, abs(raw)):
         errors.append(f"[MISMATCH] {label}: printed='{tok}' ({val}) vs raw={raw!r} (diff={diff:.3e}, 0.5*ulp={0.5*ulp:.3e})")
         return False
@@ -127,6 +108,7 @@ def main() -> None:
     b3 = load_json("tier2_block3_real_ml_and_lanczos.json")
     b4 = load_json("tier2_block4_fairness_patch.json")
     s0a = load_json("stage0a_trisos_dual_showdown.json")
+    s0b = load_json("stage0b_baselines_and_3seed.json")
     s0c1 = load_json("stage0c_step1_killgates.json")
     s0c2 = load_json("stage0c_step2_closure.json")
     p0 = load_json("phase0_dual_roofline.json")
@@ -136,7 +118,7 @@ def main() -> None:
     tables = parse_tables_from_tex(tex)
     expected_tables = [
         "tab:csr_scs", "tab:main_5seed", "tab:mnist",
-        "tab:app_roofline", "tab:app_ledger", "tab:app_cdcs", "tab:app_keren",
+        "tab:app_roofline", "tab:app_audit", "tab:app_ledger", "tab:app_cdcs", "tab:app_keren",
         "tab:app_clarabel", "tab:app_spotlight", "tab:app_ablation",
         "tab:app_lanczos", "tab:app_bqp", "tab:app_perseed",
     ]
@@ -156,7 +138,6 @@ def main() -> None:
 
     # --- 1. tab:csr_scs ---
     t1 = tables["tab:csr_scs"]
-    # Header is first 2 rows; Panel A rows are next 5 (n=15,20,30,40,60); Panel B rows are next 6 (n=60..300)
     data_t1 = [r for r in t1 if re.match(r"^\d+$", r[0].strip())]
     assert len(data_t1) == 11, f"tab:csr_scs expected 11 data rows, got {len(data_t1)}"
     for idx, dim in enumerate([15, 20, 30, 40, 60]):
@@ -278,55 +259,65 @@ def main() -> None:
         verify("Table B.1", f"{opk} n={dim} r4 pair", extract_floats(row[6])[0][0], rec["r=4"]["pair_ms"], "stage0a_trisos_dual_showdown.json", f"part1_updated_roofline.{opk}.n={dim}.r=4.pair_ms")
         verify("Table B.1", f"{opk} n={dim} r8 pair", extract_floats(row[7])[0][0], rec["r=8"]["pair_ms"], "stage0a_trisos_dual_showdown.json", f"part1_updated_roofline.{opk}.n={dim}.r=8.pair_ms")
 
-    # --- 5. tab:app_ledger ---
+    # --- 5. tab:app_audit (categorical programmatic container audit check) ---
+    aud = b1["b1b_third_party_solver_audit"]
+    assert aud["host_tools"]["julia"] is None and aud["host_tools"]["matlab"] is None
+    assert aud["host_tools"]["gcc"] and aud["host_tools"]["cmake"] and aud["host_tools"]["nvcc"]
+    assert aud["host_tools"]["libjulia_ldconfig"] == "" and aud["host_tools"]["libarpack_ldconfig"] == ""
+    assert len(tables["tab:app_audit"]) >= 5  # header + 4 rows
+
+    # --- 6. tab:app_ledger ---
     tled = [r for r in tables["tab:app_ledger"] if len(r) == 10 and re.match(r"^\d+$", r[0])]
     for row, dim in zip(tled, [200, 250, 300]):
         rec = b4["a1_fair_cusparse_v2"]["memory_ledger"][f"n={dim}"]
         for ci, k in [(2, "mono_flat_i32_gib"), (3, "flat_tri_i32_gib"), (4, "a_csr_only_gib"), (5, "shared_mat_buf_gib"), (6, "x_tri_buf_gib"), (7, "solver_5m_vecs_gib")]:
-            verify("Table C.1", f"n={dim} {k}", extract_floats(row[ci])[0][0], rec[k], "tier2_block4_fairness_patch.json", f"a1_fair_cusparse_v2.memory_ledger.n={dim}.{k}")
-        verify("Table C.1", f"n={dim} steady", extract_floats(row[8])[0][0], rec["steady_e2e_gib"], "tier2_block4_fairness_patch.json", f"a1_fair_cusparse_v2.memory_ledger.n={dim}.steady_e2e_gib")
-        verify("Table C.1", f"n={dim} build", extract_floats(row[9])[0][0], rec["build_peak_with_p_winv_gib"], "tier2_block4_fairness_patch.json", f"a1_fair_cusparse_v2.memory_ledger.n={dim}.build_peak_with_p_winv_gib")
+            verify("Table C.2", f"n={dim} {k}", extract_floats(row[ci])[0][0], rec[k], "tier2_block4_fairness_patch.json", f"a1_fair_cusparse_v2.memory_ledger.n={dim}.{k}")
+        verify("Table C.2", f"n={dim} steady", extract_floats(row[8])[0][0], rec["steady_e2e_gib"], "tier2_block4_fairness_patch.json", f"a1_fair_cusparse_v2.memory_ledger.n={dim}.steady_e2e_gib")
+        verify("Table C.2", f"n={dim} build", extract_floats(row[9])[0][0], rec["build_peak_with_p_winv_gib"], "tier2_block4_fairness_patch.json", f"a1_fair_cusparse_v2.memory_ledger.n={dim}.build_peak_with_p_winv_gib")
 
-    # --- 6. tab:app_cdcs ---
+    # --- 7. tab:app_cdcs ---
     tcdcs = [r for r in tables["tab:app_cdcs"] if len(r) == 7 and r[0] in ("60", "100", "120")]
     for row, dim in zip(tcdcs, [60, 100, 120]):
         rec = s0c1["gate3_cusparse_csr_and_single_eigh_cdcs"]["e4_single_eigh_cdcs"][f"n={dim}"]
-        verify("Table C.2", f"CDCS n={dim} time", extract_floats(row[3])[0][0], rec["time_s"], "stage0c_step1_killgates.json", f"gate3.e4_single_eigh_cdcs.n={dim}.time_s")
-        verify("Table C.2", f"CDCS n={dim} ms/it", extract_floats(row[4])[0][0], rec["ms_per_iter"], "stage0c_step1_killgates.json", f"gate3.e4_single_eigh_cdcs.n={dim}.ms_per_iter")
-        verify("Table C.2", f"CDCS n={dim} res", extract_floats(row[5])[0][0], rec["primal_res"], "stage0c_step1_killgates.json", f"gate3.e4_single_eigh_cdcs.n={dim}.primal_res")
-        verify("Table C.2", f"CDCS n={dim} VRAM", extract_floats(row[6])[0][0], rec["peak_vram_gb"], "stage0c_step1_killgates.json", f"gate3.e4_single_eigh_cdcs.n={dim}.peak_vram_gb")
+        verify("Table C.3", f"CDCS n={dim} time", extract_floats(row[3])[0][0], rec["time_s"], "stage0c_step1_killgates.json", f"gate3.e4_single_eigh_cdcs.n={dim}.time_s")
+        verify("Table C.3", f"CDCS n={dim} ms/it", extract_floats(row[4])[0][0], rec["ms_per_iter"], "stage0c_step1_killgates.json", f"gate3.e4_single_eigh_cdcs.n={dim}.ms_per_iter")
+        verify("Table C.3", f"CDCS n={dim} res", extract_floats(row[5])[0][0], rec["primal_res"], "stage0c_step1_killgates.json", f"gate3.e4_single_eigh_cdcs.n={dim}.primal_res")
+        verify("Table C.3", f"CDCS n={dim} VRAM", extract_floats(row[6])[0][0], rec["peak_vram_gb"], "stage0c_step1_killgates.json", f"gate3.e4_single_eigh_cdcs.n={dim}.peak_vram_gb")
 
-    # --- 7. tab:app_keren ---
+    # --- 8. tab:app_keren ---
     tker = [r for r in tables["tab:app_keren"] if len(r) == 7 and "MultiSpike" in r[0]]
     ker_order = [("fam1_multi_spike_n60", 16), ("fam1_multi_spike_n60", 32), ("fam1_multi_spike_n60", 64),
                  ("fam1_multi_spike_n120", 16), ("fam1_multi_spike_n120", 32), ("fam1_multi_spike_n120", 64)]
     for row, (bk, rk) in zip(tker, ker_order):
         top = s0c2["part1_faithful_keren_sos_gram_gd"][bk]
         rec = top["keren_by_rank"][f"r={rk}"]
-        verify("Table C.3", f"{bk} r={rk} time", extract_floats(row[2])[0][0], rec["solve_time_s"], "stage0c_step2_closure.json", f"part1.{bk}.keren_by_rank.r={rk}.solve_time_s")
-        verify("Table C.3", f"{bk} r={rk} rel_res", extract_floats(row[3])[0][0], rec["rel_poly_residual"] * 100.0, "stage0c_step2_closure.json", f"part1.{bk}.keren_by_rank.r={rk}.rel_poly_residual*100")
-        verify("Table C.3", f"{bk} r={rk} tierA", extract_floats(row[4])[0][0], rec["cert_tier_a_lb"], "stage0c_step2_closure.json", f"part1.{bk}.keren_by_rank.r={rk}.cert_tier_a_lb")
-        verify("Table C.3", f"{bk} r={rk} tierB", extract_floats(row[5])[0][0], rec["cert_tier_b_lb"], "stage0c_step2_closure.json", f"part1.{bk}.keren_by_rank.r={rk}.cert_tier_b_lb")
+        verify("Table C.4", f"{bk} r={rk} time", extract_floats(row[2])[0][0], rec["solve_time_s"], "stage0c_step2_closure.json", f"part1.{bk}.keren_by_rank.r={rk}.solve_time_s")
+        verify("Table C.4", f"{bk} r={rk} rel_res", extract_floats(row[3])[0][0], rec["rel_poly_residual"] * 100.0, "stage0c_step2_closure.json", f"part1.{bk}.keren_by_rank.r={rk}.rel_poly_residual*100")
+        verify("Table C.4", f"{bk} r={rk} tierA", extract_floats(row[4])[0][0], rec["cert_tier_a_lb"], "stage0c_step2_closure.json", f"part1.{bk}.keren_by_rank.r={rk}.cert_tier_a_lb")
+        verify("Table C.4", f"{bk} r={rk} tierB", extract_floats(row[5])[0][0], rec["cert_tier_b_lb"], "stage0c_step2_closure.json", f"part1.{bk}.keren_by_rank.r={rk}.cert_tier_b_lb")
         tr_nums = extract_floats(row[6])
-        verify("Table C.3", f"{bk} TriSOS LB", tr_nums[0][0], top["trisos_dual_lb"], "stage0c_step2_closure.json", f"part1.{bk}.trisos_dual_lb")
-        verify("Table C.3", f"{bk} TriSOS s", tr_nums[1][0], top["trisos_dual_time_s"], "stage0c_step2_closure.json", f"part1.{bk}.trisos_dual_time_s")
+        verify("Table C.4", f"{bk} TriSOS LB", tr_nums[0][0], top["trisos_dual_lb"], "stage0c_step2_closure.json", f"part1.{bk}.trisos_dual_lb")
+        verify("Table C.4", f"{bk} TriSOS s", tr_nums[1][0], top["trisos_dual_time_s"], "stage0c_step2_closure.json", f"part1.{bk}.trisos_dual_time_s")
 
-    # --- 8. tab:app_clarabel ---
+    # --- 9. tab:app_clarabel (8 rows including all phase0_v3 sphere records) ---
     tcla = [r for r in tables["tab:app_clarabel"] if len(r) == 7 and r[0] != "Benchmark"]
     cla_srcs = [
         ("phase0_dual_roofline.json", p0["part_b_dual_vs_primal_clarabel"]["fam1_multi_spike_n12"], "clarabel_opt", "trisos_dual_cert_lb", "trisos_dual_err_vs_clarabel"),
         ("phase0_dual_roofline.json", p0["part_b_dual_vs_primal_clarabel"]["fam1_multi_spike_n15"], "clarabel_opt", "trisos_dual_cert_lb", "trisos_dual_err_vs_clarabel"),
         ("phase0_v3_fast_check.json", p0v3["small_clarabel_check"]["fam1_spiked_low_snr_n12"], "clarabel_opt", "cert_lb", "abs_err_vs_clarabel"),
+        ("phase0_v3_fast_check.json", p0v3["small_clarabel_check"]["fam1_spiked_low_snr_n15"], "clarabel_opt", "cert_lb", "abs_err_vs_clarabel"),
+        ("phase0_v3_fast_check.json", p0v3["small_clarabel_check"]["fam2_inhom_sphere_n12"], "clarabel_opt", "cert_lb", "abs_err_vs_clarabel"),
         ("stage0c_step1_killgates.json", s0c1["gate1_fulldim_fam2_clarabel_n12"]["dense_spiked_sphere"], "clarabel_opt", "cert_lb", "abs_err_vs_clarabel"),
         ("stage0c_step1_killgates.json", s0c1["gate1_fulldim_fam2_clarabel_n12"]["wide_quadnet_fullrank"], "clarabel_opt", "cert_lb", "abs_err_vs_clarabel"),
         ("tier2_block3_real_ml_and_lanczos.json", b3["b4a_real_mnist_polymlp_lipschitz"]["clarabel_n12"], "clarabel_opt", "cert_lb", "abs_err_vs_clarabel"),
     ]
+    assert len(tcla) == len(cla_srcs), f"tab:app_clarabel expected {len(cla_srcs)} rows, got {len(tcla)}"
     for row, (fn, rec, kc, kt, ke) in zip(tcla, cla_srcs):
-        verify("Table D.1", f"{row[0]} clarabel", extract_floats(row[3])[0][0], rec[kc], fn, kc)
-        verify("Table D.1", f"{row[0]} trisos", extract_floats(row[4])[0][0], rec[kt], fn, kt)
-        verify("Table D.1", f"{row[0]} abs_err", extract_floats(row[5])[0][0], rec[ke], fn, ke)
+        verify("Table D.1", f"{row[0]} n={row[1]} clarabel", extract_floats(row[3])[0][0], rec[kc], fn, kc)
+        verify("Table D.1", f"{row[0]} n={row[1]} trisos", extract_floats(row[4])[0][0], rec[kt], fn, kt)
+        verify("Table D.1", f"{row[0]} n={row[1]} abs_err", extract_floats(row[5])[0][0], rec[ke], fn, ke)
 
-    # --- 9. tab:app_spotlight ---
+    # --- 10. tab:app_spotlight ---
     tsp = [r for r in tables["tab:app_spotlight"] if len(r) == 7 and r[0] != "Method"]
     a2 = b4["a2_symmetric_spotlight"]
     for row, st in zip(tsp[:4], [8, 32, 48, 128]):
@@ -341,7 +332,7 @@ def main() -> None:
     verify("Table D.2", "TriSOS LB", c6[0][0], a2["trisos_cert_lb"], "tier2_block4_fairness_patch.json", "a2.trisos_cert_lb")
     verify("Table D.2", "TriSOS round gap", c6[1][0], a2["moment_round_cert_gap"], "tier2_block4_fairness_patch.json", "a2.moment_round_cert_gap")
 
-    # --- 10. tab:app_ablation ---
+    # --- 11. tab:app_ablation ---
     tab = [r for r in tables["tab:app_ablation"] if len(r) == 6 and ("Fam1" in r[0] or "Fam2" in r[0])]
     for row, bk in zip(tab[:3], ["fam1_multi_spike_n120", "fam2_dense_spiked_sphere_n120", "fam2_wide_quadnet_fullrank_n120"]):
         s = s0c2["part4_3seed_equalized_ablation_n120"][bk]["summary"]
@@ -379,7 +370,7 @@ def main() -> None:
         verify("Table E.1", f"{bk} SpecBM gap", c4[1][0], rec["specbm_fixed_exact"]["duality_gap"], "stage0c_step1_killgates.json", f"gate2.{bk}.specbm_fixed_exact.duality_gap")
         verify("Table E.1", f"{bk} SpecBM ratio", c4[2][0], rec["speedup_vs_specbm_x"], "stage0c_step1_killgates.json", f"gate2.{bk}.speedup_vs_specbm_x")
 
-    # --- 11. tab:app_lanczos ---
+    # --- 12. tab:app_lanczos ---
     tlan = [r for r in tables["tab:app_lanczos"] if len(r) == 7 and ("Fam" in r[0] or "MNIST" in r[0])]
     lan_keys = [
         "fam1_multi_spike_n120", "fam1_multi_spike_n200",
@@ -403,23 +394,47 @@ def main() -> None:
         verify("Table E.2", f"{bk} r4_s80 s", extract_floats(row[4])[0][0], g["r4_s80"]["time_cert_s"], "tier2_block3_real_ml_and_lanczos.json", f"b4b.{bk}.grid.r4_s80.time_cert_s")
         verify("Table E.2", f"{bk} r2_s50 rel", extract_floats(row[5])[0][0], g["r2_s50"]["abs_diff_vs_r4_s80"] / ref, "tier2_block3_real_ml_and_lanczos.json", f"b4b.{bk}.grid.r2_s50.abs_diff/|ref|")
 
-    # --- 12. tab:app_bqp ---
+    # --- 13. tab:app_bqp (P0-2: 3-seed rows verified directly against stage0b_baselines_and_3seed.json) ---
     tbqp = [r for r in tables["tab:app_bqp"] if len(r) == 8 and r[0] != "Instance"]
     bqp_keys = [
-        "blown_c5_n15_scaled=True", "blown_c5_n15_scaled=False",
-        "blown_c5_qplib_bqp_n60", "blown_c5_qplib_bqp_n120", "blown_c5_qplib_bqp_n200", "blown_c5_qplib_bqp_n250",
-        "blown_petersen_qplib_bqp_n60", "blown_petersen_qplib_bqp_n120", "blown_petersen_qplib_bqp_n200", "blown_petersen_qplib_bqp_n250",
-        "sk_spin_glass_bqp_n40", "sk_spin_glass_bqp_n60", "coupled_c5_field_bqp_n60",
+        ("csv", "blown_c5_n15_scaled=True"),
+        ("csv", "blown_c5_n15_scaled=False"),
+        ("s0b", "blown_c5_qplib_bqp_n60"),
+        ("s0b", "blown_c5_qplib_bqp_n120"),
+        ("s0b", "blown_c5_qplib_bqp_n200"),
+        ("s0b", "blown_c5_qplib_bqp_n250"),
+        ("s0b", "blown_petersen_qplib_bqp_n60"),
+        ("s0b", "blown_petersen_qplib_bqp_n120"),
+        ("s0b", "blown_petersen_qplib_bqp_n200"),
+        ("s0b", "blown_petersen_qplib_bqp_n250"),
+        ("csv", "sk_spin_glass_bqp_n40"),
+        ("csv", "sk_spin_glass_bqp_n60"),
+        ("csv", "coupled_c5_field_bqp_n60"),
     ]
-    for row, ik in zip(tbqp, bqp_keys):
-        rec = rows5[ik]
-        verify("Table F.1", f"{ik} gw_lb", extract_floats(row[3])[0][0], float(rec["gw_lb"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.gw_lb")
-        verify("Table F.1", f"{ik} cert_lb", extract_floats(row[4])[0][0], float(rec["cert_lb"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.cert_lb")
-        verify("Table F.1", f"{ik} primal_ub", extract_floats(row[5])[0][0], float(rec["primal_ub"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.primal_ub")
-        verify("Table F.1", f"{ik} gap", extract_floats(row[6])[0][0], float(rec["duality_gap"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.duality_gap")
-        verify("Table F.1", f"{ik} gw_closed", extract_floats(row[7])[0][0], float(rec["gw_gap_closed_pct"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.gw_gap_closed_pct")
+    assert len(tbqp) == len(bqp_keys)
+    s0b_fam3 = s0b["part2_3seed_main_table"]["fam3"]
+    for row, (src_kind, ik) in zip(tbqp, bqp_keys):
+        if src_kind == "s0b":
+            entry = s0b_fam3[ik]
+            ps = entry["per_seed"]
+            summ = entry["summary"]
+            gw_mean = sum(x["gw_lasserre1_lb"] for x in ps) / len(ps)
+            cert_mean = sum(x["cert_lb"] for x in ps) / len(ps)
+            ub_mean = sum(x["primal_ub"] for x in ps) / len(ps)
+            verify("Table F.1", f"{ik} gw_lb (3-seed mean)", extract_floats(row[3])[0][0], gw_mean, "stage0b_baselines_and_3seed.json", f"part2_3seed_main_table.fam3.{ik}.mean(per_seed.gw_lasserre1_lb)")
+            verify("Table F.1", f"{ik} cert_lb (3-seed mean)", extract_floats(row[4])[0][0], cert_mean, "stage0b_baselines_and_3seed.json", f"part2_3seed_main_table.fam3.{ik}.mean(per_seed.cert_lb)")
+            verify("Table F.1", f"{ik} primal_ub (3-seed mean)", extract_floats(row[5])[0][0], ub_mean, "stage0b_baselines_and_3seed.json", f"part2_3seed_main_table.fam3.{ik}.mean(per_seed.primal_ub)")
+            verify("Table F.1", f"{ik} gap (3-seed mean)", extract_floats(row[6])[0][0], summ["duality_gap_mean"], "stage0b_baselines_and_3seed.json", f"part2_3seed_main_table.fam3.{ik}.summary.duality_gap_mean")
+            verify("Table F.1", f"{ik} gw_closed (3-seed mean)", extract_floats(row[7])[0][0], summ["gw_gap_closed_pct_mean"], "stage0b_baselines_and_3seed.json", f"part2_3seed_main_table.fam3.{ik}.summary.gw_gap_closed_pct_mean")
+        else:
+            rec = rows5[ik]
+            verify("Table F.1", f"{ik} gw_lb", extract_floats(row[3])[0][0], float(rec["gw_lb"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.gw_lb")
+            verify("Table F.1", f"{ik} cert_lb", extract_floats(row[4])[0][0], float(rec["cert_lb"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.cert_lb")
+            verify("Table F.1", f"{ik} primal_ub", extract_floats(row[5])[0][0], float(rec["primal_ub"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.primal_ub")
+            verify("Table F.1", f"{ik} gap", extract_floats(row[6])[0][0], float(rec["duality_gap"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.duality_gap")
+            verify("Table F.1", f"{ik} gw_closed", extract_floats(row[7])[0][0], float(rec["gw_gap_closed_pct"]), "fig5_bqp_honest_failure_boundary.csv", f"{ik}.gw_gap_closed_pct")
 
-    # --- 13. tab:app_perseed ---
+    # --- 14. tab:app_perseed ---
     tps = [r for r in tables["tab:app_perseed"] if len(r) == 9 and r[0] != "Benchmark"]
     ps_f1 = b2["b3a_5seed_confirm"]["fam1"]["multi_spike_n300"]["per_seed"]
     for row, rec in zip(tps[:5], ps_f1):
@@ -467,6 +482,9 @@ def main() -> None:
             hits = re.findall(pat, pdf_txt)
             if hits:
                 errors.append(f"[PDF_FORBIDDEN] {desc}: {hits[:5]}")
+        pinfo = subprocess.check_output(["pdfinfo", str(pdf_path)], text=True)
+        if "forDense" in pinfo or "for Dense" not in pinfo:
+            errors.append(f"[PDF_TITLE] Unexpected /Title metadata in pdfinfo: {pinfo.splitlines()[:3]}")
 
     for f in PAPER_DIR.rglob("*"):
         if f.is_file() and f.stat().st_size > 5 * 1024 * 1024:
@@ -476,10 +494,10 @@ def main() -> None:
     lines = [
         "# TriSOS-Dual (AR107-09) — Complete Manuscript Numbers Traceability Audit (G13 & G41-3)",
         "",
-        f"- **Locked Evidence Commit**: `fdc7a166fa92ca48c1bbff6ab53fe8d8a765158c` (experimental commit `ab94624513957ae5c2ab5867c4c448a33c66e39f`)",
-        f"- **Parsed LaTeX Tables Verified**: **{len(expected_tables)} / {len(expected_tables)}** (`Tables 1–3` main body + `Tables B.1–F.2` appendix)",
-        f"- **Individual Numeric Cells Single-Rounding Verified**: **{checked_cells}** (`0` mismatches)",
-        "- **Citation Audit (G21/G36)**: `38` BibTeX entries in `references.bib`, 100% verified against official `export.arxiv.org` API and published venue records; **`0` `arXiv:2612.*` references**.",
+        "- **Locked Evidence Commit**: `fdc7a166fa92ca48c1bbff6ab53fe8d8a765158c` (experimental commit `ab94624513957ae5c2ab5867c4c448a33c66e39f`)",
+        f"- **Parsed LaTeX Tables Verified**: **{len(expected_tables)} / {len(expected_tables)}** (`Tables 1–3` main body + `Tables B.1–F.2` appendix, incl. programmatic Container Audit `Table C.1`)",
+        f"- **Individual Numeric Cells Single-Rounding Verified**: **{checked_cells}** (`0` mismatches; Table F.1 `(3-seed)` rows verified directly against `stage0b_baselines_and_3seed.json :: part2_3seed_main_table.fam3`)",
+        "- **Citation Audit (G21/G36)**: `38` BibTeX entries in `references.bib`, 100% verified against official `export.arxiv.org` API and CrossRef/venue records; **`0` `arXiv:2612.*` references**.",
         "- **Vector Figures Audit (G41-2)**: All 3 publication figures (`fig1_memory_scaling_crossover.pdf`, `fig2_ablations_and_rankwall.pdf`, `fig3_lanczos_and_bqp_frontier.pdf`) generated strictly from locked `fig_data/*.csv` and `results/*.json` via `build_figures.py` with `check_matplotlib_legend_occlusion` = `0` occluded points.",
         "",
         "## Complete Cell-by-Cell Traceability Ledger",
@@ -499,7 +517,7 @@ def main() -> None:
             print(" ", e)
         sys.exit(1)
 
-    print(f"[PASS] Verified {len(expected_tables)}/13 LaTeX tables and {checked_cells}/{checked_cells} numeric cells with 0 single-rounding mismatches, 0 forbidden PDF strings, 0 arXiv:2612.* refs.")
+    print(f"[PASS] Verified {len(expected_tables)}/{len(expected_tables)} LaTeX tables and {checked_cells}/{checked_cells} numeric cells with 0 single-rounding mismatches, 0 forbidden PDF strings, valid /Title metadata, 0 arXiv:2612.* refs.")
     print(f"[PASS] Generated {out_md} ({out_md.stat().st_size} bytes).")
 
 

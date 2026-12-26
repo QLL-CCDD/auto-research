@@ -82,6 +82,7 @@ def build_fig1_scaling_and_crossover() -> None:
     rows1 = load_csv("fig1_scaling_and_oom_walls.csv")
     b2 = load_json("tier2_block2_5seed_confirm.json")
     b4 = load_json("tier2_block4_fairness_patch.json")
+    s0b = load_json("stage0b_baselines_and_3seed.json")
 
     tr_vram_n, tr_vram = [], []
     csr_vram_n, csr_vram = [], []
@@ -117,9 +118,12 @@ def build_fig1_scaling_and_crossover() -> None:
     ledger_300 = b4["a1_fair_cusparse_v2"]["memory_ledger"]["n=300"]
     csr_300_steady = float(ledger_300["steady_e2e_gib"])
     csr_300_build = float(ledger_300["build_peak_with_p_winv_gib"])
-    cdcs_300_oom = 91.1
+    cdcs_300_oom = float(
+        s0b["part1_external_baselines"]["e1_explicit_sparse_gpu_bm"]
+        ["explicit_memory_and_oom_wall"]["n=300"]["dense_cdcs_with_eigh_gb"]
+    )
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.80, 2.65), gridspec_kw={"wspace": 0.28})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.80, 2.68), gridspec_kw={"wspace": 0.28})
 
     ax1.axhline(24.0, color=C_GRAY, linestyle=":", linewidth=0.9, zorder=1)
     ax1.text(58, 26.5, "24 GiB workstation", fontsize=6.3, color=C_GRAY)
@@ -140,19 +144,19 @@ def build_fig1_scaling_and_crossover() -> None:
         f"4.5x less VRAM\n({tr_vram[4]:.1f} vs {csr_vram[4]:.1f} GiB)",
         xy=(250, tr_vram[4]), xytext=(164, 0.55),
         fontsize=6.4, color=C_PRIMARY, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.15", facecolor="white", alpha=0.82, edgecolor="none"),
+        bbox=dict(boxstyle="round,pad=0.15", facecolor="white", alpha=0.85, edgecolor="none"),
         arrowprops=dict(arrowstyle="->", color=C_PRIMARY, lw=0.8, connectionstyle="arc3,rad=0.18"),
     )
     ax1.annotate(
         f"Ledger: {csr_300_steady:.1f} GiB\n(build {csr_300_build:.1f})",
-        xy=(300, csr_300_steady), xytext=(154, 34.0),
-        fontsize=6.2, color=C_RED,
-        bbox=dict(boxstyle="round,pad=0.14", facecolor="white", alpha=0.85, edgecolor="none"),
-        arrowprops=dict(arrowstyle="->", color=C_RED, lw=0.75),
+        xy=(300, csr_300_steady), xytext=(156, 51.0),
+        fontsize=5.9, color=C_RED, va="center",
+        bbox=dict(boxstyle="round,pad=0.10", facecolor="white", alpha=0.88, edgecolor="none"),
+        arrowprops=dict(arrowstyle="->", color=C_RED, lw=0.75, connectionstyle="arc3,rad=0.05"),
     )
     ax1.annotate(
-        "OOM (~91 GiB)", xy=(300, cdcs_300_oom), xytext=(198, 130.0),
-        fontsize=6.3, color=C_AMBER, fontweight="bold",
+        f"OOM ({cdcs_300_oom:.1f} GiB)", xy=(300, cdcs_300_oom), xytext=(194, 134.0),
+        fontsize=6.2, color=C_AMBER, fontweight="bold",
         arrowprops=dict(arrowstyle="->", color=C_AMBER, lw=0.75),
     )
     ax1.annotate(
@@ -169,11 +173,12 @@ def build_fig1_scaling_and_crossover() -> None:
     ax1.set_title("(a) Memory-Wall Elimination (A100 FP64)")
     ax1.legend(loc="lower right", frameon=True, framealpha=0.94, edgecolor="#CCCCCC", handlelength=1.6, fontsize=6.3)
 
-    # Panel (b)
+    # Panel (b): place gray regime box high (y=325) and SCS timeout label cleanly below it (y=128)
+    # so the green arrow never crosses the gray label box.
     ax2.axvspan(55, 155, color="#E9ECEF", alpha=0.55, zorder=0)
-    ax2.text(105, 290.0, "$n \\leq 150$:\nL2-resident\nCSR faster",
+    ax2.text(105, 325.0, "$n \\leq 150$:\nL2-resident\nCSR faster",
              fontsize=6.0, color="#495057", ha="center", va="center",
-             bbox=dict(boxstyle="round,pad=0.18", facecolor="#F8F9FA", alpha=0.82, edgecolor="none"))
+             bbox=dict(boxstyle="round,pad=0.18", facecolor="#F8F9FA", alpha=0.86, edgecolor="none"))
 
     tr_all_n = [15, 20, 30, 40] + tr_e2e_n
     tr_all_t = tr_scs_t[:4] + tr_e2e_t
@@ -187,23 +192,26 @@ def build_fig1_scaling_and_crossover() -> None:
     ax2.plot(scs_n, scs_t, "-", color=C_GREEN, lw=1.3, zorder=3)
     ax2.scatter(scs_ok_n, scs_ok_t, color=C_GREEN, marker="D", s=22, label="SCS 3.4.0 (CPU)", zorder=5)
     ax2.scatter(scs_to_n, scs_to_t, color=C_GREEN, marker="X", s=34, edgecolors="black", linewidths=0.4, zorder=5)
-    ax2.annotate("SCS timeout\n(inaccurate)", xy=(60, scs_to_t[-1]), xytext=(172, 230.0),
-                 fontsize=6.0, color=C_GREEN,
-                 bbox=dict(boxstyle="round,pad=0.14", facecolor="white", alpha=0.82, edgecolor="none"),
-                 arrowprops=dict(arrowstyle="->", color=C_GREEN, lw=0.75, connectionstyle="arc3,rad=0.12"))
+    ax2.annotate(
+        "SCS timeout\n(inaccurate)",
+        xy=(60, scs_to_t[-1]), xytext=(168, 128.0),
+        fontsize=6.0, color=C_GREEN,
+        bbox=dict(boxstyle="round,pad=0.14", facecolor="white", alpha=0.88, edgecolor="none"),
+        arrowprops=dict(arrowstyle="->", color=C_GREEN, lw=0.78, connectionstyle="arc3,rad=-0.06"),
+    )
 
     ax2.plot(cdcs_n, cdcs_t, "-^", color=C_AMBER, lw=1.4, ms=4.3, label="CDCS-sos (60 it, unconv.)", zorder=4)
 
     ax2.annotate(
         "1.33x E2E\n(1.90x op)", xy=(250, tr_e2e_t[4]), xytext=(186, 12.5),
         fontsize=6.3, color=C_PRIMARY, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.14", facecolor="white", alpha=0.82, edgecolor="none"),
+        bbox=dict(boxstyle="round,pad=0.14", facecolor="white", alpha=0.85, edgecolor="none"),
         arrowprops=dict(arrowstyle="->", color=C_PRIMARY, lw=0.8, connectionstyle="arc3,rad=0.15"),
     )
 
     ax2.set_yscale("log")
     ax2.set_xlim(5, 316)
-    ax2.set_ylim(0.85, 520.0)
+    ax2.set_ylim(0.85, 560.0)
     ax2.set_xlabel("Dimension $n$ (Fam1 MultiSpike)")
     ax2.set_ylabel("Wall-Clock Solve Time (s)")
     ax2.set_title("(b) End-to-End Runtime & Crossover")
@@ -218,46 +226,68 @@ def build_fig2_ablations_and_rankwall() -> None:
 
     n120_rows = [r for r in rows2 if r["scope"] == "3seed_n120"]
     labels = ["Fam1\nMultiSpike", "Fam2\nDenseSpiked", "Fam2\nWideQuadNet"]
-    x = np.arange(len(labels)) * 1.12
-    w = 0.21
+    # Wider group spacing + subtle inter-bar gap so labels never touch neighboring bars or y=1.0 line
+    x = np.arange(len(labels)) * 1.38
+    w = 0.22
+    step = 0.255
 
     nozperp = [float(r["speedup_vs_fair_nozperp_x"]) for r in n120_rows]
     specbm = [float(r["speedup_vs_fixed_specbm_x"]) for r in n120_rows]
     noesc = [float(r["speedup_vs_no_escape_x"]) for r in n120_rows]
     unwsph = [float(r["speedup_vs_unwsph_x"]) if r["speedup_vs_unwsph_x"] else 0.0 for r in n120_rows]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.85, 2.74), gridspec_kw={"wspace": 0.42})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.90, 2.78), gridspec_kw={"wspace": 0.40})
 
     ax1.axhline(1.0, color="#333333", linestyle="--", linewidth=0.9, zorder=1)
-    b1 = ax1.bar(x - 1.5 * w, nozperp, width=w, color=C_PRIMARY, label="No $Z_\\perp$ (equalized)", zorder=3)
-    b2 = ax1.bar(x - 0.5 * w, specbm, width=w, color=C_CYAN, label="Fixed SpecBM", zorder=3)
-    b3 = ax1.bar(x[1:] + 0.5 * w, unwsph[1:], width=w, color=C_AMBER, label="Unweighted sphere", zorder=3)
-    b4 = ax1.bar(x + 1.5 * w, noesc, width=w, color=C_GRAY, label="No FW escape (safeguard)", zorder=3)
+    b1 = ax1.bar(x - 1.5 * step, nozperp, width=w, color=C_PRIMARY, label="No $Z_\\perp$ (equalized)", zorder=3)
+    b2 = ax1.bar(x - 0.5 * step, specbm, width=w, color=C_CYAN, label="Fixed SpecBM", zorder=3)
+    b3 = ax1.bar(x[1:] + 0.5 * step, unwsph[1:], width=w, color=C_AMBER, label="Unweighted sphere", zorder=3)
+    b4 = ax1.bar(x + 1.5 * step, noesc, width=w, color=C_GRAY, label="No FW escape (safeguard)", zorder=3)
 
-    ax1.text(x[0] + 0.5 * w, 0.14, "n/a", ha="center", va="bottom", fontsize=5.6, color="#777777", style="italic")
+    ax1.text(x[0] + 0.5 * step, 0.14, "n/a", ha="center", va="bottom", fontsize=5.6, color="#777777", style="italic")
 
     for b_idx, bars in enumerate((b1, b2, b3, b4)):
         for g_idx, bar in enumerate(bars):
             h = bar.get_height()
-            if h > 0:
-                dx = 0.0
-                dy = 0.14
-                # Avoid touching between adjacent 2.50x (b2, g=2) and 2.41x (b3, g=1 -> group 2)
-                if b_idx == 1 and g_idx == 2:
-                    dx, dy = -0.04, 0.24
-                elif b_idx == 2 and g_idx == 1:
-                    dx, dy = 0.04, 0.12
-                ax1.text(bar.get_x() + bar.get_width() / 2.0 + dx, h + dy, f"{h:.2f}x",
-                         ha="center", va="bottom", fontsize=5.6, color="#222222")
+            if h <= 0:
+                continue
+            cx = bar.get_x() + bar.get_width() / 2.0
+            tx = cx
+            ha = "center"
+            y_pos = h + 0.14
+            # Specific collision-free placements verified at 300 DPI:
+            if b_idx == 0 and g_idx == 0:  # 1.85x left of 2.77x cyan bar
+                tx = bar.get_x() + bar.get_width() + 0.01
+                ha = "right"
+            elif b_idx == 1 and g_idx == 1:  # 3.09x right of 5.76x tall blue bar
+                tx = bar.get_x() + 0.005
+                ha = "left"
+                y_pos = h + 0.16
+            elif b_idx == 1 and g_idx == 2:  # 2.50x right of 5.51x blue bar & above 2.41x amber bar
+                tx = bar.get_x() + 0.005
+                ha = "left"
+                y_pos = h + 0.54
+                ax1.plot([cx, cx], [h + 0.06, y_pos - 0.04], color="#666666", lw=0.6, zorder=4)
+            elif b_idx == 2 and g_idx == 1:  # 2.41x in WideQuadNet
+                tx = cx + 0.05
+                y_pos = h + 0.14
+            elif b_idx == 3:  # No FW escape bars near y=1.0 dashed line
+                if h < 1.0:
+                    y_pos = 1.15  # cleanly above dashed y=1.0 line
+                else:
+                    y_pos = h + 0.16
+            ax1.text(tx, y_pos, f"{h:.2f}x",
+                     ha=ha, va="bottom", fontsize=5.5, color="#222222",
+                     bbox=dict(boxstyle="square,pad=0.03", facecolor="white", alpha=0.78, edgecolor="none"))
 
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels)
-    ax1.set_xlim(-0.58, x[-1] + 0.58)
-    ax1.set_ylim(0.0, 8.2)
+    ax1.set_xlim(-0.68, x[-1] + 0.68)
+    ax1.set_ylim(0.0, 8.3)
     ax1.set_ylabel("Speedup over Ablated Arm ($\\times$)")
     ax1.set_title("(a) Equalized Ablation ($n=120$)")
     ax1.legend(loc="upper left", ncol=2, frameon=True, framealpha=0.94, edgecolor="#CCCCCC",
-               fontsize=6.1, columnspacing=0.65, handlelength=1.15)
+               fontsize=6.0, columnspacing=0.60, handlelength=1.15)
 
     keren = s0c["part1_faithful_keren_sos_gram_gd"]
     ranks = [16, 32, 64]
@@ -271,8 +301,9 @@ def build_fig2_ablations_and_rankwall() -> None:
     ax2.plot(ranks, [abs(d["cert_tier_b_lb"]) for d in k120], "--^", color=C_AMBER, lw=1.5, ms=4.6,
              label="Keren Primal-SOS ($n=120$)", zorder=4)
     ax2.axhline(abs(tr60_lb), color=C_PRIMARY, linestyle="-", lw=1.5,
-                label="TriSOS-Dual ($r_X \\leq 4$, exact)", zorder=3)
-    ax2.axhline(abs(tr120_lb), color=C_BLUE_LT, linestyle=":", lw=1.4, zorder=3)
+                label="TriSOS-Dual ($n=60$, $r_X \\leq 4$)", zorder=3)
+    ax2.axhline(abs(tr120_lb), color=C_BLUE_LT, linestyle=":", lw=1.5,
+                label="TriSOS-Dual ($n=120$, $r_X \\leq 4$)", zorder=3)
 
     for r, d60, d120 in zip(ranks, k60, k120):
         ax2.text(r, abs(d60["cert_tier_b_lb"]) - 0.13, f"res={d60['rel_poly_residual']*100:.0f}%",
@@ -280,18 +311,18 @@ def build_fig2_ablations_and_rankwall() -> None:
         ax2.text(r, abs(d120["cert_tier_b_lb"]) + 0.06, f"res={d120['rel_poly_residual']*100:.0f}%",
                  ha="center", va="bottom", fontsize=6.0, color=C_AMBER)
 
-    ax2.text(40, abs(tr60_lb) + 0.07, "0% poly residual (gap < $10^{-6}$)",
+    ax2.text(40, abs(tr60_lb) + 0.08, "0% poly residual (gap < $10^{-6}$)",
              ha="center", va="bottom", fontsize=6.2, color=C_PRIMARY, fontweight="bold")
 
     ax2.set_xticks(ranks)
     ax2.set_xticklabels([f"$r={r}$" for r in ranks])
     ax2.set_xlim(10, 70)
-    ax2.set_ylim(0.95, 3.45)
+    ax2.set_ylim(0.95, 3.68)
     ax2.set_xlabel("Primal SOS Gram Rank $r$ (wall: $r^* \\geq n-1$)")
     ax2.set_ylabel("Certified $|\\gamma_{\\mathrm{cert}}|$ (lower = tighter)")
     ax2.set_title("(b) Primal-SOS Rank Wall vs. Dual-Moment")
     ax2.legend(loc="upper right", frameon=True, framealpha=0.94, edgecolor="#CCCCCC",
-               fontsize=6.1, handlelength=1.5)
+               fontsize=5.9, handlelength=1.5)
 
     save_verified(fig, "fig2_ablations_and_rankwall")
 

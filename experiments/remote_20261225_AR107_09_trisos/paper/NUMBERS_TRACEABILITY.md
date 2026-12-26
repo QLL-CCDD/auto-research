@@ -1,9 +1,9 @@
 # TriSOS-Dual (AR107-09) — Complete Manuscript Numbers Traceability Audit (G13 & G41-3)
 
 - **Locked Evidence Commit**: `fdc7a166fa92ca48c1bbff6ab53fe8d8a765158c` (experimental commit `ab94624513957ae5c2ab5867c4c448a33c66e39f`)
-- **Parsed LaTeX Tables Verified**: **13 / 13** (`Tables 1–3` main body + `Tables B.1–F.2` appendix)
-- **Individual Numeric Cells Single-Rounding Verified**: **586** (`0` mismatches)
-- **Citation Audit (G21/G36)**: `38` BibTeX entries in `references.bib`, 100% verified against official `export.arxiv.org` API and published venue records; **`0` `arXiv:2612.*` references**.
+- **Parsed LaTeX Tables Verified**: **14 / 14** (`Tables 1–3` main body + `Tables B.1–F.2` appendix, incl. programmatic Container Audit `Table C.1`)
+- **Individual Numeric Cells Single-Rounding Verified**: **592** (`0` mismatches; Table F.1 `(3-seed)` rows verified directly against `stage0b_baselines_and_3seed.json :: part2_3seed_main_table.fam3`)
+- **Citation Audit (G21/G36)**: `38` BibTeX entries in `references.bib`, 100% verified against official `export.arxiv.org` API and CrossRef/venue records; **`0` `arXiv:2612.*` references**.
 - **Vector Figures Audit (G41-2)**: All 3 publication figures (`fig1_memory_scaling_crossover.pdf`, `fig2_ablations_and_rankwall.pdf`, `fig3_lanczos_and_bqp_frontier.pdf`) generated strictly from locked `fig_data/*.csv` and `results/*.json` via `build_figures.py` with `check_matplotlib_legend_occlusion` = `0` occluded points.
 
 ## Complete Cell-by-Cell Traceability Ledger
@@ -245,96 +245,102 @@
 | Table B.1 | `bqp n=300 r4 adj` | `40.60` | `40.6000652313` | `stage0a_trisos_dual_showdown.json` | `part1_updated_roofline.bqp.n=300.r=4.adj_gather_ms` |
 | Table B.1 | `bqp n=300 r4 pair` | `55.58` | `55.5801615715` | `stage0a_trisos_dual_showdown.json` | `part1_updated_roofline.bqp.n=300.r=4.pair_ms` |
 | Table B.1 | `bqp n=300 r8 pair` | `74.56` | `74.5635843277` | `stage0a_trisos_dual_showdown.json` | `part1_updated_roofline.bqp.n=300.r=8.pair_ms` |
-| Table C.1 | `n=200 mono_flat_i32_gib` | `1.505` | `1.505` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.mono_flat_i32_gib` |
-| Table C.1 | `n=200 flat_tri_i32_gib` | `0.753` | `0.753` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.flat_tri_i32_gib` |
-| Table C.1 | `n=200 a_csr_only_gib` | `2.514` | `2.514` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.a_csr_only_gib` |
-| Table C.1 | `n=200 shared_mat_buf_gib` | `3.010` | `3.01` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.shared_mat_buf_gib` |
-| Table C.1 | `n=200 x_tri_buf_gib` | `1.505` | `1.505` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.x_tri_buf_gib` |
-| Table C.1 | `n=200 solver_5m_vecs_gib` | `2.559` | `2.559` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.solver_5m_vecs_gib` |
-| Table C.1 | `n=200 steady` | `11.85` | `11.85` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.steady_e2e_gib` |
-| Table C.1 | `n=200 build` | `10.81` | `10.81` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.build_peak_with_p_winv_gib` |
-| Table C.1 | `n=250 mono_flat_i32_gib` | `3.667` | `3.667` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.mono_flat_i32_gib` |
-| Table C.1 | `n=250 flat_tri_i32_gib` | `1.834` | `1.834` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.flat_tri_i32_gib` |
-| Table C.1 | `n=250 a_csr_only_gib` | `6.122` | `6.122` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.a_csr_only_gib` |
-| Table C.1 | `n=250 shared_mat_buf_gib` | `7.334` | `7.334` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.shared_mat_buf_gib` |
-| Table C.1 | `n=250 x_tri_buf_gib` | `3.667` | `3.667` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.x_tri_buf_gib` |
-| Table C.1 | `n=250 solver_5m_vecs_gib` | `6.210` | `6.21` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.solver_5m_vecs_gib` |
-| Table C.1 | `n=250 steady` | `28.83` | `28.83` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.steady_e2e_gib` |
-| Table C.1 | `n=250 build` | `26.32` | `26.32` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.build_peak_with_p_winv_gib` |
-| Table C.1 | `n=300 mono_flat_i32_gib` | `7.594` | `7.594` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.mono_flat_i32_gib` |
-| Table C.1 | `n=300 flat_tri_i32_gib` | `3.797` | `3.797` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.flat_tri_i32_gib` |
-| Table C.1 | `n=300 a_csr_only_gib` | `12.674` | `12.674` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.a_csr_only_gib` |
-| Table C.1 | `n=300 shared_mat_buf_gib` | `15.188` | `15.188` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.shared_mat_buf_gib` |
-| Table C.1 | `n=300 x_tri_buf_gib` | `7.594` | `7.594` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.x_tri_buf_gib` |
-| Table C.1 | `n=300 solver_5m_vecs_gib` | `12.826` | `12.826` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.solver_5m_vecs_gib` |
-| Table C.1 | `n=300 steady` | `59.67` | `59.67` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.steady_e2e_gib` |
-| Table C.1 | `n=300 build` | `54.49` | `54.49` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.build_peak_with_p_winv_gib` |
-| Table C.2 | `CDCS n=60 time` | `3.28` | `3.28281990625` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=60.time_s` |
-| Table C.2 | `CDCS n=60 ms/it` | `54.7` | `54.7136651042` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=60.ms_per_iter` |
-| Table C.2 | `CDCS n=60 res` | `2.13e-1` | `0.213107237618` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=60.primal_res` |
-| Table C.2 | `CDCS n=60 VRAM` | `0.93` | `0.929717540741` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=60.peak_vram_gb` |
-| Table C.2 | `CDCS n=100 time` | `24.13` | `24.1334819188` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=100.time_s` |
-| Table C.2 | `CDCS n=100 ms/it` | `402.2` | `402.224698647` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=100.ms_per_iter` |
-| Table C.2 | `CDCS n=100 res` | `3.31e-1` | `0.33105181577` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=100.primal_res` |
-| Table C.2 | `CDCS n=100 VRAM` | `3.55` | `3.5460729599` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=100.peak_vram_gb` |
-| Table C.2 | `CDCS n=120 time` | `54.04` | `54.0416410863` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=120.time_s` |
-| Table C.2 | `CDCS n=120 ms/it` | `900.7` | `900.694018106` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=120.ms_per_iter` |
-| Table C.2 | `CDCS n=120 res` | `3.38e-1` | `0.337597603847` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=120.primal_res` |
-| Table C.2 | `CDCS n=120 VRAM` | `7.20` | `7.19522953033` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=120.peak_vram_gb` |
-| Table C.3 | `fam1_multi_spike_n60 r=16 time` | `0.40` | `0.404345248826` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=16.solve_time_s` |
-| Table C.3 | `fam1_multi_spike_n60 r=16 rel_res` | `95.26` | `95.2572782721` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=16.rel_poly_residual*100` |
-| Table C.3 | `fam1_multi_spike_n60 r=16 tierA` | `-17.6482` | `-17.6481990595` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=16.cert_tier_a_lb` |
-| Table C.3 | `fam1_multi_spike_n60 r=16 tierB` | `-2.5311` | `-2.53105770198` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=16.cert_tier_b_lb` |
-| Table C.3 | `fam1_multi_spike_n60 TriSOS LB` | `-1.236141` | `-1.23614126391` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_lb` |
-| Table C.3 | `fam1_multi_spike_n60 TriSOS s` | `5.12` | `5.12048785482` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_time_s` |
-| Table C.3 | `fam1_multi_spike_n60 r=32 time` | `0.65` | `0.64725523442` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=32.solve_time_s` |
-| Table C.3 | `fam1_multi_spike_n60 r=32 rel_res` | `90.50` | `90.5032127407` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=32.rel_poly_residual*100` |
-| Table C.3 | `fam1_multi_spike_n60 r=32 tierA` | `-17.0627` | `-17.062712392` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=32.cert_tier_a_lb` |
-| Table C.3 | `fam1_multi_spike_n60 r=32 tierB` | `-2.4914` | `-2.49136489656` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=32.cert_tier_b_lb` |
-| Table C.3 | `fam1_multi_spike_n60 TriSOS LB` | `-1.236141` | `-1.23614126391` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_lb` |
-| Table C.3 | `fam1_multi_spike_n60 TriSOS s` | `5.12` | `5.12048785482` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_time_s` |
-| Table C.3 | `fam1_multi_spike_n60 r=64 time` | `1.05` | `1.05019353982` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=64.solve_time_s` |
-| Table C.3 | `fam1_multi_spike_n60 r=64 rel_res` | `81.12` | `81.1240741956` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=64.rel_poly_residual*100` |
-| Table C.3 | `fam1_multi_spike_n60 r=64 tierA` | `-16.5671` | `-16.5670607491` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=64.cert_tier_a_lb` |
-| Table C.3 | `fam1_multi_spike_n60 r=64 tierB` | `-2.3963` | `-2.39625878422` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=64.cert_tier_b_lb` |
-| Table C.3 | `fam1_multi_spike_n60 TriSOS LB` | `-1.236141` | `-1.23614126391` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_lb` |
-| Table C.3 | `fam1_multi_spike_n60 TriSOS s` | `5.12` | `5.12048785482` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_time_s` |
-| Table C.3 | `fam1_multi_spike_n120 r=16 time` | `1.78` | `1.77954335511` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=16.solve_time_s` |
-| Table C.3 | `fam1_multi_spike_n120 r=16 rel_res` | `98.77` | `98.7723367572` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=16.rel_poly_residual*100` |
-| Table C.3 | `fam1_multi_spike_n120 r=16 tierA` | `-33.3131` | `-33.3131468671` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=16.cert_tier_a_lb` |
-| Table C.3 | `fam1_multi_spike_n120 r=16 tierB` | `-2.5250` | `-2.524987664` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=16.cert_tier_b_lb` |
-| Table C.3 | `fam1_multi_spike_n120 TriSOS LB` | `-1.202358` | `-1.20235781584` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_lb` |
-| Table C.3 | `fam1_multi_spike_n120 TriSOS s` | `10.78` | `10.7798955375` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_time_s` |
-| Table C.3 | `fam1_multi_spike_n120 r=32 time` | `2.66` | `2.66093790624` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=32.solve_time_s` |
-| Table C.3 | `fam1_multi_spike_n120 r=32 rel_res` | `97.52` | `97.5208539503` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=32.rel_poly_residual*100` |
-| Table C.3 | `fam1_multi_spike_n120 r=32 tierA` | `-33.0401` | `-33.0401399449` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=32.cert_tier_a_lb` |
-| Table C.3 | `fam1_multi_spike_n120 r=32 tierB` | `-2.5147` | `-2.51465580948` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=32.cert_tier_b_lb` |
-| Table C.3 | `fam1_multi_spike_n120 TriSOS LB` | `-1.202358` | `-1.20235781584` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_lb` |
-| Table C.3 | `fam1_multi_spike_n120 TriSOS s` | `10.78` | `10.7798955375` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_time_s` |
-| Table C.3 | `fam1_multi_spike_n120 r=64 time` | `4.84` | `4.83980088495` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=64.solve_time_s` |
-| Table C.3 | `fam1_multi_spike_n120 r=64 rel_res` | `95.05` | `95.0513219209` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=64.rel_poly_residual*100` |
-| Table C.3 | `fam1_multi_spike_n120 r=64 tierA` | `-32.7249` | `-32.724851154` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=64.cert_tier_a_lb` |
-| Table C.3 | `fam1_multi_spike_n120 r=64 tierB` | `-2.4991` | `-2.49911076836` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=64.cert_tier_b_lb` |
-| Table C.3 | `fam1_multi_spike_n120 TriSOS LB` | `-1.202358` | `-1.20235781584` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_lb` |
-| Table C.3 | `fam1_multi_spike_n120 TriSOS s` | `10.78` | `10.7798955375` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_time_s` |
-| Table D.1 | `\texttt{Fam1 MultiSpike} clarabel` | `-1.20945857` | `-1.20945856755` | `phase0_dual_roofline.json` | `clarabel_opt` |
-| Table D.1 | `\texttt{Fam1 MultiSpike} trisos` | `-1.20945857` | `-1.20945856753` | `phase0_dual_roofline.json` | `trisos_dual_cert_lb` |
-| Table D.1 | `\texttt{Fam1 MultiSpike} abs_err` | `2.02e-11` | `2.02073913158e-11` | `phase0_dual_roofline.json` | `trisos_dual_err_vs_clarabel` |
-| Table D.1 | `\texttt{Fam1 MultiSpike} clarabel` | `-1.02247600` | `-1.02247600345` | `phase0_dual_roofline.json` | `clarabel_opt` |
-| Table D.1 | `\texttt{Fam1 MultiSpike} trisos` | `-1.02247600` | `-1.02247600385` | `phase0_dual_roofline.json` | `trisos_dual_cert_lb` |
-| Table D.1 | `\texttt{Fam1 MultiSpike} abs_err` | `4.04e-10` | `4.0443204341e-10` | `phase0_dual_roofline.json` | `trisos_dual_err_vs_clarabel` |
-| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} clarabel` | `-1.10599793` | `-1.10599792603` | `phase0_v3_fast_check.json` | `clarabel_opt` |
-| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} trisos` | `-1.10600032` | `-1.10600031711` | `phase0_v3_fast_check.json` | `cert_lb` |
-| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} abs_err` | `2.39e-6` | `2.39108188027e-06` | `phase0_v3_fast_check.json` | `abs_err_vs_clarabel` |
-| Table D.1 | `\texttt{Fam2 DenseSpiked} clarabel` | `-4.02643232` | `-4.02643232007` | `stage0c_step1_killgates.json` | `clarabel_opt` |
-| Table D.1 | `\texttt{Fam2 DenseSpiked} trisos` | `-4.02643234` | `-4.02643234481` | `stage0c_step1_killgates.json` | `cert_lb` |
-| Table D.1 | `\texttt{Fam2 DenseSpiked} abs_err` | `2.47e-8` | `2.47348124205e-08` | `stage0c_step1_killgates.json` | `abs_err_vs_clarabel` |
-| Table D.1 | `\texttt{Fam2 WideQuadNet} clarabel` | `-2.46339588` | `-2.4633958789` | `stage0c_step1_killgates.json` | `clarabel_opt` |
-| Table D.1 | `\texttt{Fam2 WideQuadNet} trisos` | `-2.46339590` | `-2.46339589566` | `stage0c_step1_killgates.json` | `cert_lb` |
-| Table D.1 | `\texttt{Fam2 WideQuadNet} abs_err` | `1.68e-8` | `1.67581131194e-08` | `stage0c_step1_killgates.json` | `abs_err_vs_clarabel` |
-| Table D.1 | `\texttt{Real-MNIST PolyMLP} clarabel` | `-2540.33147191` | `-2540.33147191` | `tier2_block3_real_ml_and_lanczos.json` | `clarabel_opt` |
-| Table D.1 | `\texttt{Real-MNIST PolyMLP} trisos` | `-2540.33150492` | `-2540.33150492` | `tier2_block3_real_ml_and_lanczos.json` | `cert_lb` |
-| Table D.1 | `\texttt{Real-MNIST PolyMLP} abs_err` | `3.30e-5` | `3.30093062075e-05` | `tier2_block3_real_ml_and_lanczos.json` | `abs_err_vs_clarabel` |
+| Table C.2 | `n=200 mono_flat_i32_gib` | `1.505` | `1.505` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.mono_flat_i32_gib` |
+| Table C.2 | `n=200 flat_tri_i32_gib` | `0.753` | `0.753` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.flat_tri_i32_gib` |
+| Table C.2 | `n=200 a_csr_only_gib` | `2.514` | `2.514` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.a_csr_only_gib` |
+| Table C.2 | `n=200 shared_mat_buf_gib` | `3.010` | `3.01` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.shared_mat_buf_gib` |
+| Table C.2 | `n=200 x_tri_buf_gib` | `1.505` | `1.505` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.x_tri_buf_gib` |
+| Table C.2 | `n=200 solver_5m_vecs_gib` | `2.559` | `2.559` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.solver_5m_vecs_gib` |
+| Table C.2 | `n=200 steady` | `11.85` | `11.85` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.steady_e2e_gib` |
+| Table C.2 | `n=200 build` | `10.81` | `10.81` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=200.build_peak_with_p_winv_gib` |
+| Table C.2 | `n=250 mono_flat_i32_gib` | `3.667` | `3.667` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.mono_flat_i32_gib` |
+| Table C.2 | `n=250 flat_tri_i32_gib` | `1.834` | `1.834` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.flat_tri_i32_gib` |
+| Table C.2 | `n=250 a_csr_only_gib` | `6.122` | `6.122` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.a_csr_only_gib` |
+| Table C.2 | `n=250 shared_mat_buf_gib` | `7.334` | `7.334` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.shared_mat_buf_gib` |
+| Table C.2 | `n=250 x_tri_buf_gib` | `3.667` | `3.667` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.x_tri_buf_gib` |
+| Table C.2 | `n=250 solver_5m_vecs_gib` | `6.210` | `6.21` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.solver_5m_vecs_gib` |
+| Table C.2 | `n=250 steady` | `28.83` | `28.83` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.steady_e2e_gib` |
+| Table C.2 | `n=250 build` | `26.32` | `26.32` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=250.build_peak_with_p_winv_gib` |
+| Table C.2 | `n=300 mono_flat_i32_gib` | `7.594` | `7.594` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.mono_flat_i32_gib` |
+| Table C.2 | `n=300 flat_tri_i32_gib` | `3.797` | `3.797` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.flat_tri_i32_gib` |
+| Table C.2 | `n=300 a_csr_only_gib` | `12.674` | `12.674` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.a_csr_only_gib` |
+| Table C.2 | `n=300 shared_mat_buf_gib` | `15.188` | `15.188` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.shared_mat_buf_gib` |
+| Table C.2 | `n=300 x_tri_buf_gib` | `7.594` | `7.594` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.x_tri_buf_gib` |
+| Table C.2 | `n=300 solver_5m_vecs_gib` | `12.826` | `12.826` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.solver_5m_vecs_gib` |
+| Table C.2 | `n=300 steady` | `59.67` | `59.67` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.steady_e2e_gib` |
+| Table C.2 | `n=300 build` | `54.49` | `54.49` | `tier2_block4_fairness_patch.json` | `a1_fair_cusparse_v2.memory_ledger.n=300.build_peak_with_p_winv_gib` |
+| Table C.3 | `CDCS n=60 time` | `3.28` | `3.28281990625` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=60.time_s` |
+| Table C.3 | `CDCS n=60 ms/it` | `54.7` | `54.7136651042` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=60.ms_per_iter` |
+| Table C.3 | `CDCS n=60 res` | `2.13e-1` | `0.213107237618` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=60.primal_res` |
+| Table C.3 | `CDCS n=60 VRAM` | `0.93` | `0.929717540741` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=60.peak_vram_gb` |
+| Table C.3 | `CDCS n=100 time` | `24.13` | `24.1334819188` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=100.time_s` |
+| Table C.3 | `CDCS n=100 ms/it` | `402.2` | `402.224698647` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=100.ms_per_iter` |
+| Table C.3 | `CDCS n=100 res` | `3.31e-1` | `0.33105181577` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=100.primal_res` |
+| Table C.3 | `CDCS n=100 VRAM` | `3.55` | `3.5460729599` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=100.peak_vram_gb` |
+| Table C.3 | `CDCS n=120 time` | `54.04` | `54.0416410863` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=120.time_s` |
+| Table C.3 | `CDCS n=120 ms/it` | `900.7` | `900.694018106` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=120.ms_per_iter` |
+| Table C.3 | `CDCS n=120 res` | `3.38e-1` | `0.337597603847` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=120.primal_res` |
+| Table C.3 | `CDCS n=120 VRAM` | `7.20` | `7.19522953033` | `stage0c_step1_killgates.json` | `gate3.e4_single_eigh_cdcs.n=120.peak_vram_gb` |
+| Table C.4 | `fam1_multi_spike_n60 r=16 time` | `0.40` | `0.404345248826` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=16.solve_time_s` |
+| Table C.4 | `fam1_multi_spike_n60 r=16 rel_res` | `95.26` | `95.2572782721` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=16.rel_poly_residual*100` |
+| Table C.4 | `fam1_multi_spike_n60 r=16 tierA` | `-17.6482` | `-17.6481990595` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=16.cert_tier_a_lb` |
+| Table C.4 | `fam1_multi_spike_n60 r=16 tierB` | `-2.5311` | `-2.53105770198` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=16.cert_tier_b_lb` |
+| Table C.4 | `fam1_multi_spike_n60 TriSOS LB` | `-1.236141` | `-1.23614126391` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_lb` |
+| Table C.4 | `fam1_multi_spike_n60 TriSOS s` | `5.12` | `5.12048785482` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_time_s` |
+| Table C.4 | `fam1_multi_spike_n60 r=32 time` | `0.65` | `0.64725523442` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=32.solve_time_s` |
+| Table C.4 | `fam1_multi_spike_n60 r=32 rel_res` | `90.50` | `90.5032127407` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=32.rel_poly_residual*100` |
+| Table C.4 | `fam1_multi_spike_n60 r=32 tierA` | `-17.0627` | `-17.062712392` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=32.cert_tier_a_lb` |
+| Table C.4 | `fam1_multi_spike_n60 r=32 tierB` | `-2.4914` | `-2.49136489656` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=32.cert_tier_b_lb` |
+| Table C.4 | `fam1_multi_spike_n60 TriSOS LB` | `-1.236141` | `-1.23614126391` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_lb` |
+| Table C.4 | `fam1_multi_spike_n60 TriSOS s` | `5.12` | `5.12048785482` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_time_s` |
+| Table C.4 | `fam1_multi_spike_n60 r=64 time` | `1.05` | `1.05019353982` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=64.solve_time_s` |
+| Table C.4 | `fam1_multi_spike_n60 r=64 rel_res` | `81.12` | `81.1240741956` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=64.rel_poly_residual*100` |
+| Table C.4 | `fam1_multi_spike_n60 r=64 tierA` | `-16.5671` | `-16.5670607491` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=64.cert_tier_a_lb` |
+| Table C.4 | `fam1_multi_spike_n60 r=64 tierB` | `-2.3963` | `-2.39625878422` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.keren_by_rank.r=64.cert_tier_b_lb` |
+| Table C.4 | `fam1_multi_spike_n60 TriSOS LB` | `-1.236141` | `-1.23614126391` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_lb` |
+| Table C.4 | `fam1_multi_spike_n60 TriSOS s` | `5.12` | `5.12048785482` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n60.trisos_dual_time_s` |
+| Table C.4 | `fam1_multi_spike_n120 r=16 time` | `1.78` | `1.77954335511` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=16.solve_time_s` |
+| Table C.4 | `fam1_multi_spike_n120 r=16 rel_res` | `98.77` | `98.7723367572` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=16.rel_poly_residual*100` |
+| Table C.4 | `fam1_multi_spike_n120 r=16 tierA` | `-33.3131` | `-33.3131468671` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=16.cert_tier_a_lb` |
+| Table C.4 | `fam1_multi_spike_n120 r=16 tierB` | `-2.5250` | `-2.524987664` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=16.cert_tier_b_lb` |
+| Table C.4 | `fam1_multi_spike_n120 TriSOS LB` | `-1.202358` | `-1.20235781584` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_lb` |
+| Table C.4 | `fam1_multi_spike_n120 TriSOS s` | `10.78` | `10.7798955375` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_time_s` |
+| Table C.4 | `fam1_multi_spike_n120 r=32 time` | `2.66` | `2.66093790624` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=32.solve_time_s` |
+| Table C.4 | `fam1_multi_spike_n120 r=32 rel_res` | `97.52` | `97.5208539503` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=32.rel_poly_residual*100` |
+| Table C.4 | `fam1_multi_spike_n120 r=32 tierA` | `-33.0401` | `-33.0401399449` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=32.cert_tier_a_lb` |
+| Table C.4 | `fam1_multi_spike_n120 r=32 tierB` | `-2.5147` | `-2.51465580948` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=32.cert_tier_b_lb` |
+| Table C.4 | `fam1_multi_spike_n120 TriSOS LB` | `-1.202358` | `-1.20235781584` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_lb` |
+| Table C.4 | `fam1_multi_spike_n120 TriSOS s` | `10.78` | `10.7798955375` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_time_s` |
+| Table C.4 | `fam1_multi_spike_n120 r=64 time` | `4.84` | `4.83980088495` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=64.solve_time_s` |
+| Table C.4 | `fam1_multi_spike_n120 r=64 rel_res` | `95.05` | `95.0513219209` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=64.rel_poly_residual*100` |
+| Table C.4 | `fam1_multi_spike_n120 r=64 tierA` | `-32.7249` | `-32.724851154` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=64.cert_tier_a_lb` |
+| Table C.4 | `fam1_multi_spike_n120 r=64 tierB` | `-2.4991` | `-2.49911076836` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.keren_by_rank.r=64.cert_tier_b_lb` |
+| Table C.4 | `fam1_multi_spike_n120 TriSOS LB` | `-1.202358` | `-1.20235781584` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_lb` |
+| Table C.4 | `fam1_multi_spike_n120 TriSOS s` | `10.78` | `10.7798955375` | `stage0c_step2_closure.json` | `part1.fam1_multi_spike_n120.trisos_dual_time_s` |
+| Table D.1 | `\texttt{Fam1 MultiSpike} n=12 clarabel` | `-1.20945857` | `-1.20945856755` | `phase0_dual_roofline.json` | `clarabel_opt` |
+| Table D.1 | `\texttt{Fam1 MultiSpike} n=12 trisos` | `-1.20945857` | `-1.20945856753` | `phase0_dual_roofline.json` | `trisos_dual_cert_lb` |
+| Table D.1 | `\texttt{Fam1 MultiSpike} n=12 abs_err` | `2.02e-11` | `2.02073913158e-11` | `phase0_dual_roofline.json` | `trisos_dual_err_vs_clarabel` |
+| Table D.1 | `\texttt{Fam1 MultiSpike} n=15 clarabel` | `-1.02247600` | `-1.02247600345` | `phase0_dual_roofline.json` | `clarabel_opt` |
+| Table D.1 | `\texttt{Fam1 MultiSpike} n=15 trisos` | `-1.02247600` | `-1.02247600385` | `phase0_dual_roofline.json` | `trisos_dual_cert_lb` |
+| Table D.1 | `\texttt{Fam1 MultiSpike} n=15 abs_err` | `4.04e-10` | `4.0443204341e-10` | `phase0_dual_roofline.json` | `trisos_dual_err_vs_clarabel` |
+| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} n=12 clarabel` | `-1.10599793` | `-1.10599792603` | `phase0_v3_fast_check.json` | `clarabel_opt` |
+| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} n=12 trisos` | `-1.10600032` | `-1.10600031711` | `phase0_v3_fast_check.json` | `cert_lb` |
+| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} n=12 abs_err` | `2.39e-6` | `2.39108188027e-06` | `phase0_v3_fast_check.json` | `abs_err_vs_clarabel` |
+| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} n=15 clarabel` | `-1.04659597` | `-1.04659596699` | `phase0_v3_fast_check.json` | `clarabel_opt` |
+| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} n=15 trisos` | `-1.04861828` | `-1.04861827736` | `phase0_v3_fast_check.json` | `cert_lb` |
+| Table D.1 | `\texttt{Fam1 Spiked-LowSNR} n=15 abs_err` | `2.02e-3` | `0.00202231037306` | `phase0_v3_fast_check.json` | `abs_err_vs_clarabel` |
+| Table D.1 | `\texttt{Fam2 Inhom-Sphere} (init.) n=12 clarabel` | `-1.28451937` | `-1.28451936541` | `phase0_v3_fast_check.json` | `clarabel_opt` |
+| Table D.1 | `\texttt{Fam2 Inhom-Sphere} (init.) n=12 trisos` | `-1.33981211` | `-1.33981211363` | `phase0_v3_fast_check.json` | `cert_lb` |
+| Table D.1 | `\texttt{Fam2 Inhom-Sphere} (init.) n=12 abs_err` | `5.53e-2` | `0.0552927482163` | `phase0_v3_fast_check.json` | `abs_err_vs_clarabel` |
+| Table D.1 | `\texttt{Fam2 DenseSpiked} n=12 clarabel` | `-4.02643232` | `-4.02643232007` | `stage0c_step1_killgates.json` | `clarabel_opt` |
+| Table D.1 | `\texttt{Fam2 DenseSpiked} n=12 trisos` | `-4.02643234` | `-4.02643234481` | `stage0c_step1_killgates.json` | `cert_lb` |
+| Table D.1 | `\texttt{Fam2 DenseSpiked} n=12 abs_err` | `2.47e-8` | `2.47348124205e-08` | `stage0c_step1_killgates.json` | `abs_err_vs_clarabel` |
+| Table D.1 | `\texttt{Fam2 WideQuadNet} n=12 clarabel` | `-2.46339588` | `-2.4633958789` | `stage0c_step1_killgates.json` | `clarabel_opt` |
+| Table D.1 | `\texttt{Fam2 WideQuadNet} n=12 trisos` | `-2.46339590` | `-2.46339589566` | `stage0c_step1_killgates.json` | `cert_lb` |
+| Table D.1 | `\texttt{Fam2 WideQuadNet} n=12 abs_err` | `1.68e-8` | `1.67581131194e-08` | `stage0c_step1_killgates.json` | `abs_err_vs_clarabel` |
+| Table D.1 | `\texttt{Real-MNIST PolyMLP} n=12 clarabel` | `-2540.33147191` | `-2540.33147191` | `tier2_block3_real_ml_and_lanczos.json` | `clarabel_opt` |
+| Table D.1 | `\texttt{Real-MNIST PolyMLP} n=12 trisos` | `-2540.33150492` | `-2540.33150492` | `tier2_block3_real_ml_and_lanczos.json` | `cert_lb` |
+| Table D.1 | `\texttt{Real-MNIST PolyMLP} n=12 abs_err` | `3.30e-5` | `3.30093062075e-05` | `tier2_block3_real_ml_and_lanczos.json` | `abs_err_vs_clarabel` |
 | Table D.2 | `GD 8 best_ub` | `-1.085572` | `-1.08557238984` | `tier2_block4_fairness_patch.json` | `a2.symmetric_adaptive_gd.starts=8.gd_best_ub` |
 | Table D.2 | `GD 8 p25_ub` | `-0.256132` | `-0.256132441901` | `tier2_block4_fairness_patch.json` | `a2.symmetric_adaptive_gd.starts=8.gd_p25_ub` |
 | Table D.2 | `GD 8 med_ub` | `-0.256132` | `-0.256132441901` | `tier2_block4_fairness_patch.json` | `a2.symmetric_adaptive_gd.starts=8.gd_median_ub` |
@@ -480,46 +486,46 @@
 | Table F.1 | `blown_c5_n15_scaled=False primal_ub` | `-1.4517` | `-1.45165646818` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_n15_scaled=False.primal_ub` |
 | Table F.1 | `blown_c5_n15_scaled=False gap` | `1.93e-2` | `0.01931153685` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_n15_scaled=False.duality_gap` |
 | Table F.1 | `blown_c5_n15_scaled=False gw_closed` | `+92.7` | `92.6857422642` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_n15_scaled=False.gw_gap_closed_pct` |
-| Table F.1 | `blown_c5_qplib_bqp_n60 gw_lb` | `-1.8733` | `-1.87329476599` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n60.gw_lb` |
-| Table F.1 | `blown_c5_qplib_bqp_n60 cert_lb` | `-1.7240` | `-1.72403529605` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n60.cert_lb` |
-| Table F.1 | `blown_c5_qplib_bqp_n60 primal_ub` | `-1.4687` | `-1.46873484008` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n60.primal_ub` |
-| Table F.1 | `blown_c5_qplib_bqp_n60 gap` | `1.68e-1` | `0.168363167606` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n60.duality_gap` |
-| Table F.1 | `blown_c5_qplib_bqp_n60 gw_closed` | `+37.4` | `37.402259105` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n60.gw_gap_closed_pct` |
-| Table F.1 | `blown_c5_qplib_bqp_n120 gw_lb` | `-1.9029` | `-1.90286137806` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n120.gw_lb` |
-| Table F.1 | `blown_c5_qplib_bqp_n120 cert_lb` | `-1.7250` | `-1.72499777242` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n120.cert_lb` |
-| Table F.1 | `blown_c5_qplib_bqp_n120 primal_ub` | `-1.4906` | `-1.4905692127` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n120.primal_ub` |
-| Table F.1 | `blown_c5_qplib_bqp_n120 gap` | `1.40e-1` | `0.140483098045` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n120.duality_gap` |
-| Table F.1 | `blown_c5_qplib_bqp_n120 gw_closed` | `+39.0` | `38.9906639047` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n120.gw_gap_closed_pct` |
-| Table F.1 | `blown_c5_qplib_bqp_n200 gw_lb` | `-1.8956` | `-1.89555051873` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n200.gw_lb` |
-| Table F.1 | `blown_c5_qplib_bqp_n200 cert_lb` | `-1.7701` | `-1.77009332098` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n200.cert_lb` |
-| Table F.1 | `blown_c5_qplib_bqp_n200 primal_ub` | `-1.4838` | `-1.48379110251` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n200.primal_ub` |
-| Table F.1 | `blown_c5_qplib_bqp_n200 gap` | `7.95e-2` | `0.0795061906778` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n200.duality_gap` |
-| Table F.1 | `blown_c5_qplib_bqp_n200 gw_closed` | `+30.8` | `30.7886884881` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n200.gw_gap_closed_pct` |
-| Table F.1 | `blown_c5_qplib_bqp_n250 gw_lb` | `-1.8913` | `-1.89132470857` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n250.gw_lb` |
-| Table F.1 | `blown_c5_qplib_bqp_n250 cert_lb` | `-1.7845` | `-1.78448215859` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n250.cert_lb` |
-| Table F.1 | `blown_c5_qplib_bqp_n250 primal_ub` | `-1.4759` | `-1.47586632281` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n250.primal_ub` |
-| Table F.1 | `blown_c5_qplib_bqp_n250 gap` | `7.10e-2` | `0.0709989271299` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n250.duality_gap` |
-| Table F.1 | `blown_c5_qplib_bqp_n250 gw_closed` | `+24.4` | `24.3779256097` | `fig5_bqp_honest_failure_boundary.csv` | `blown_c5_qplib_bqp_n250.gw_gap_closed_pct` |
-| Table F.1 | `blown_petersen_qplib_bqp_n60 gw_lb` | `-1.7114` | `-1.71139927401` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n60.gw_lb` |
-| Table F.1 | `blown_petersen_qplib_bqp_n60 cert_lb` | `-1.7300` | `-1.72997850759` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n60.cert_lb` |
-| Table F.1 | `blown_petersen_qplib_bqp_n60 primal_ub` | `-1.5741` | `-1.57412348367` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n60.primal_ub` |
-| Table F.1 | `blown_petersen_qplib_bqp_n60 gap` | `1.05e-1` | `0.105369139016` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n60.duality_gap` |
-| Table F.1 | `blown_petersen_qplib_bqp_n60 gw_closed` | `-23.6` | `-23.5721259945` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n60.gw_gap_closed_pct` |
-| Table F.1 | `blown_petersen_qplib_bqp_n120 gw_lb` | `-1.7257` | `-1.72569731532` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n120.gw_lb` |
-| Table F.1 | `blown_petersen_qplib_bqp_n120 cert_lb` | `-1.7261` | `-1.72611525734` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n120.cert_lb` |
-| Table F.1 | `blown_petersen_qplib_bqp_n120 primal_ub` | `-1.5882` | `-1.58816921895` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n120.primal_ub` |
-| Table F.1 | `blown_petersen_qplib_bqp_n120 gap` | `5.61e-2` | `0.0561417148032` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n120.duality_gap` |
-| Table F.1 | `blown_petersen_qplib_bqp_n120 gw_closed` | `+2.5` | `2.54070191794` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n120.gw_gap_closed_pct` |
-| Table F.1 | `blown_petersen_qplib_bqp_n200 gw_lb` | `-1.7245` | `-1.72449364281` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n200.gw_lb` |
-| Table F.1 | `blown_petersen_qplib_bqp_n200 cert_lb` | `-1.7235` | `-1.72347681463` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n200.cert_lb` |
-| Table F.1 | `blown_petersen_qplib_bqp_n200 primal_ub` | `-1.5927` | `-1.59271985334` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n200.primal_ub` |
-| Table F.1 | `blown_petersen_qplib_bqp_n200 gap` | `2.19e-2` | `0.0219323726227` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n200.duality_gap` |
-| Table F.1 | `blown_petersen_qplib_bqp_n200 gw_closed` | `-0.8` | `-0.761605766595` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n200.gw_gap_closed_pct` |
-| Table F.1 | `blown_petersen_qplib_bqp_n250 gw_lb` | `-1.7275` | `-1.72749197017` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n250.gw_lb` |
-| Table F.1 | `blown_petersen_qplib_bqp_n250 cert_lb` | `-1.7294` | `-1.72938808828` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n250.cert_lb` |
-| Table F.1 | `blown_petersen_qplib_bqp_n250 primal_ub` | `-1.5865` | `-1.58645930337` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n250.primal_ub` |
-| Table F.1 | `blown_petersen_qplib_bqp_n250 gap` | `2.32e-2` | `0.0231814173079` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n250.duality_gap` |
-| Table F.1 | `blown_petersen_qplib_bqp_n250 gw_closed` | `-4.5` | `-4.54794257436` | `fig5_bqp_honest_failure_boundary.csv` | `blown_petersen_qplib_bqp_n250.gw_gap_closed_pct` |
+| Table F.1 | `blown_c5_qplib_bqp_n60 gw_lb (3-seed mean)` | `-1.8813` | `-1.88131969612` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n60.mean(per_seed.gw_lasserre1_lb)` |
+| Table F.1 | `blown_c5_qplib_bqp_n60 cert_lb (3-seed mean)` | `-1.7283` | `-1.72828130441` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n60.mean(per_seed.cert_lb)` |
+| Table F.1 | `blown_c5_qplib_bqp_n60 primal_ub (3-seed mean)` | `-1.4720` | `-1.47200281856` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n60.mean(per_seed.primal_ub)` |
+| Table F.1 | `blown_c5_qplib_bqp_n60 gap (3-seed mean)` | `1.68e-1` | `0.168363167606` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n60.summary.duality_gap_mean` |
+| Table F.1 | `blown_c5_qplib_bqp_n60 gw_closed (3-seed mean)` | `+37.4` | `37.402259105` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n60.summary.gw_gap_closed_pct_mean` |
+| Table F.1 | `blown_c5_qplib_bqp_n120 gw_lb (3-seed mean)` | `-1.8907` | `-1.89073629141` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n120.mean(per_seed.gw_lasserre1_lb)` |
+| Table F.1 | `blown_c5_qplib_bqp_n120 cert_lb (3-seed mean)` | `-1.7308` | `-1.73076689466` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n120.mean(per_seed.cert_lb)` |
+| Table F.1 | `blown_c5_qplib_bqp_n120 primal_ub (3-seed mean)` | `-1.4808` | `-1.48077900343` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n120.mean(per_seed.primal_ub)` |
+| Table F.1 | `blown_c5_qplib_bqp_n120 gap (3-seed mean)` | `1.40e-1` | `0.140483098045` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n120.summary.duality_gap_mean` |
+| Table F.1 | `blown_c5_qplib_bqp_n120 gw_closed (3-seed mean)` | `+39.0` | `38.9906639047` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n120.summary.gw_gap_closed_pct_mean` |
+| Table F.1 | `blown_c5_qplib_bqp_n200 gw_lb (3-seed mean)` | `-1.8983` | `-1.89828469816` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n200.mean(per_seed.gw_lasserre1_lb)` |
+| Table F.1 | `blown_c5_qplib_bqp_n200 cert_lb (3-seed mean)` | `-1.7712` | `-1.77124140633` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n200.mean(per_seed.cert_lb)` |
+| Table F.1 | `blown_c5_qplib_bqp_n200 primal_ub (3-seed mean)` | `-1.4857` | `-1.48565837337` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n200.mean(per_seed.primal_ub)` |
+| Table F.1 | `blown_c5_qplib_bqp_n200 gap (3-seed mean)` | `7.95e-2` | `0.0795061906778` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n200.summary.duality_gap_mean` |
+| Table F.1 | `blown_c5_qplib_bqp_n200 gw_closed (3-seed mean)` | `+30.8` | `30.7886884881` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n200.summary.gw_gap_closed_pct_mean` |
+| Table F.1 | `blown_c5_qplib_bqp_n250 gw_lb (3-seed mean)` | `-1.8909` | `-1.89093911938` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n250.mean(per_seed.gw_lasserre1_lb)` |
+| Table F.1 | `blown_c5_qplib_bqp_n250 cert_lb (3-seed mean)` | `-1.7900` | `-1.79003272836` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n250.mean(per_seed.cert_lb)` |
+| Table F.1 | `blown_c5_qplib_bqp_n250 primal_ub (3-seed mean)` | `-1.4771` | `-1.47712537561` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n250.mean(per_seed.primal_ub)` |
+| Table F.1 | `blown_c5_qplib_bqp_n250 gap (3-seed mean)` | `7.10e-2` | `0.0709989271299` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n250.summary.duality_gap_mean` |
+| Table F.1 | `blown_c5_qplib_bqp_n250 gw_closed (3-seed mean)` | `+24.4` | `24.3779256097` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n250.summary.gw_gap_closed_pct_mean` |
+| Table F.1 | `blown_petersen_qplib_bqp_n60 gw_lb (3-seed mean)` | `-1.7053` | `-1.70525722438` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n60.mean(per_seed.gw_lasserre1_lb)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n60 cert_lb (3-seed mean)` | `-1.7380` | `-1.73803316138` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n60.mean(per_seed.cert_lb)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n60 primal_ub (3-seed mean)` | `-1.5668` | `-1.56682561134` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n60.mean(per_seed.primal_ub)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n60 gap (3-seed mean)` | `1.05e-1` | `0.105369139016` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n60.summary.duality_gap_mean` |
+| Table F.1 | `blown_petersen_qplib_bqp_n60 gw_closed (3-seed mean)` | `-23.6` | `-23.5721259945` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n60.summary.gw_gap_closed_pct_mean` |
+| Table F.1 | `blown_petersen_qplib_bqp_n120 gw_lb (3-seed mean)` | `-1.7218` | `-1.7217713603` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n120.mean(per_seed.gw_lasserre1_lb)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n120 cert_lb (3-seed mean)` | `-1.7186` | `-1.71860004068` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n120.mean(per_seed.cert_lb)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n120 primal_ub (3-seed mean)` | `-1.5862` | `-1.58621085125` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n120.mean(per_seed.primal_ub)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n120 gap (3-seed mean)` | `5.61e-2` | `0.0561417148032` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n120.summary.duality_gap_mean` |
+| Table F.1 | `blown_petersen_qplib_bqp_n120 gw_closed (3-seed mean)` | `+2.5` | `2.54070191794` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n120.summary.gw_gap_closed_pct_mean` |
+| Table F.1 | `blown_petersen_qplib_bqp_n200 gw_lb (3-seed mean)` | `-1.7225` | `-1.72245059599` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n200.mean(per_seed.gw_lasserre1_lb)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n200 cert_lb (3-seed mean)` | `-1.7236` | `-1.72360492026` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n200.mean(per_seed.cert_lb)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n200 primal_ub (3-seed mean)` | `-1.5874` | `-1.58740318692` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n200.mean(per_seed.primal_ub)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n200 gap (3-seed mean)` | `2.19e-2` | `0.0219323726227` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n200.summary.duality_gap_mean` |
+| Table F.1 | `blown_petersen_qplib_bqp_n200 gw_closed (3-seed mean)` | `-0.8` | `-0.761605766595` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n200.summary.gw_gap_closed_pct_mean` |
+| Table F.1 | `blown_petersen_qplib_bqp_n250 gw_lb (3-seed mean)` | `-1.7276` | `-1.72760344465` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n250.mean(per_seed.gw_lasserre1_lb)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n250 cert_lb (3-seed mean)` | `-1.7338` | `-1.73377236486` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n250.mean(per_seed.cert_lb)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n250 primal_ub (3-seed mean)` | `-1.5911` | `-1.59112907625` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n250.mean(per_seed.primal_ub)` |
+| Table F.1 | `blown_petersen_qplib_bqp_n250 gap (3-seed mean)` | `2.32e-2` | `0.0231814173079` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n250.summary.duality_gap_mean` |
+| Table F.1 | `blown_petersen_qplib_bqp_n250 gw_closed (3-seed mean)` | `-4.5` | `-4.54794257436` | `stage0b_baselines_and_3seed.json` | `part2_3seed_main_table.fam3.blown_petersen_qplib_bqp_n250.summary.gw_gap_closed_pct_mean` |
 | Table F.1 | `sk_spin_glass_bqp_n40 gw_lb` | `-0.8029` | `-0.802929652928` | `fig5_bqp_honest_failure_boundary.csv` | `sk_spin_glass_bqp_n40.gw_lb` |
 | Table F.1 | `sk_spin_glass_bqp_n40 cert_lb` | `-0.8651` | `-0.865136226223` | `fig5_bqp_honest_failure_boundary.csv` | `sk_spin_glass_bqp_n40.cert_lb` |
 | Table F.1 | `sk_spin_glass_bqp_n40 primal_ub` | `-0.7095` | `-0.709457143619` | `fig5_bqp_honest_failure_boundary.csv` | `sk_spin_glass_bqp_n40.primal_ub` |
