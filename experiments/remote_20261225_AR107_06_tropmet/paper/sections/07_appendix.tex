@@ -1,0 +1,418 @@
+\section{Proofs of Theoretical Results}
+\label{app:proofs}
+
+\subsection{Proof of Theorem~1}
+\begin{proof}
+For any pair $1 \le i < j \le n$, the set of triangle inequalities in which $d_{ij}$ appears with coefficient $+1$ is $\{d_{ij} - d_{ik} - d_{kj} \le 0 : k \in V \setminus \{i, j\}\}$.
+Because $D$ is symmetric with $D_{ii} = +\infty$ and $D_{ij} = D_{ji} = d_{ij}$ for $i \neq j$, the choice $k \in \{i, j\}$ yields $D_{ik} + D_{kj} = +\infty$ and cannot achieve the minimum over $k \in V$.
+Therefore,
+\begin{align*}
+  \max_{k \notin \{i,j\}} (d_{ij} - d_{ik} - d_{kj})
+  &= D_{ij} - \min_{k \in V} (D_{ik} + D_{kj}) \\
+  &= D_{ij} - (D \odot_{\min,+} D)_{ij}.
+\end{align*}
+Taking the positive part and maximizing over all upper-triangular pairs $1 \le i < j \le n$ covers all $3\binom{n}{3}$ directed triangle inequalities: each unordered triple $\{a,b,c\}$ produces three directed inequalities corresponding to its three edges as the long edge.
+Finally, symmetry $D_{ik} = D_{ki}$ implies $D_{ik} + D_{kj} = D_{ki} + D_{kj}$.
+For a tile of rows $I \subset V$ and columns $J \subset V$ with $|I|=|J|=B$, looping over $k \in \{1,\dots,n\}$ reads two contiguous 1D slices $D[k, I]$ and $D[k, J]$ from row $k$ of $D$, requiring only $O(n^2)$ global memory and $O(B^2)$ registers per thread block.
+\end{proof}
+
+\subsection{Proof of Theorem~2}
+\begin{proof}
+\textbf{(1) Hub spectral lower bound and $L_\infty$ Ruiz degeneracy.}
+Let $e^* = \arg\max_{e \in E} \deg_{\mathcal{A}}(e)$ have degree $d_{\max}$, and let $u_{e^*} \in \mathbb{R}^E$ be the standard basis vector at $e^*$.
+Since every nonzero entry of $A_{\mathcal{A}}$ satisfies $|A_{te}| = 1$,
+\begin{align*}
+  \lambda_{\max}(A_{\mathcal{A}} A_{\mathcal{A}}^\top)
+  &= \lambda_{\max}(A_{\mathcal{A}}^\top A_{\mathcal{A}})
+  \ge u_{e^*}^\top A_{\mathcal{A}}^\top A_{\mathcal{A}} u_{e^*} \\
+  &= \|A_{\mathcal{A}} u_{e^*}\|_2^2
+  = \sum_{t \in \mathcal{A}} A_{t e^*}^2
+  = d_{\max}.
+\end{align*}
+For standalone $L_\infty$ Ruiz equilibration \citep{ruiz2001scaling}, initialize $D_r^{(0)} = I_m$ and $D_c^{(0)} = I_E$.
+At iteration $0$, every non-empty row $t \in \mathcal{A}$ has $\|(A_{\mathcal{A}})_{t,:}\|_\infty = \max_{e \in t} |A_{te}| = 1$, and every non-empty column $e$ has $\|(A_{\mathcal{A}})_{:,e}\|_\infty = \max_{t \ni e} |A_{te}| = 1$.
+Hence $D_r^{(1)} = D_r^{(0)} = I_m$ and $D_c^{(1)} = D_c^{(0)} = I_E$, and by induction $(D_r^{(k)}, D_c^{(k)}) = (I_m, I_E)$ for all $k \ge 0$.
+
+\textbf{(2) Closed-form PDHG operator-norm bounds.}
+We apply the diagonal-preconditioning bound of \citet{pock2011diagonal}: for any $A \in \mathbb{R}^{m \times E}$, positive diagonals $T = \mathrm{diag}(\tau)$, $\Sigma = \mathrm{diag}(\sigma)$, vectors $u \in \mathbb{R}^E$, $v \in \mathbb{R}^m$, and weights $\alpha_{te} > 0$, Cauchy--Schwarz yields
+\begin{align*}
+  |v^\top \Sigma^{1/2} A T^{1/2} u|
+  &\le \sum_{t,e} |A_{te}| \sqrt{\sigma_t \tau_e}\, |v_t| |u_e| \\
+  &\le \Bigl(\sum_{t,e} |A_{te}| \sigma_t \alpha_{te}^{-1} v_t^2\Bigr)^{\!\!1/2} \\
+  &\quad \times \Bigl(\sum_{t,e} |A_{te}| \tau_e \alpha_{te} u_e^2\Bigr)^{\!\!1/2}.
+\end{align*}
+We instantiate $\alpha_{te}$ for each rule using $|A_{te}| \in \{0,1\}$ and $\sum_{t \in \mathcal{A}} |A_{te}| = \deg_{\mathcal{A}}(e) \le \bar{d}_e$:
+\begin{itemize}[leftmargin=1.3em,itemsep=1pt,topsep=2pt]
+  \item \emph{Weighted rule \eqref{eq:thm2_w}:} Set $\alpha_{te} = \tilde{w}_e / \omega$. Then for every row $t$, $\sigma_t \sum_{e \in t} \alpha_{te}^{-1} = \sigma_t \omega \sum_{e \in t} \tilde{w}_e^{-1} = \eta$; for every column $e$, $\tau_e \sum_{t \ni e} \alpha_{te} = \tau_e \deg_{\mathcal{A}}(e) \tilde{w}_e / \omega \le \eta$. Thus $|v^\top \Sigma^{1/2} A T^{1/2} u| \le \eta \|v\|_2 \|u\|_2$.
+  \item \emph{CC-LP $p{=}1$ rule \eqref{eq:thm2_p1}:} Set $\tilde{w}_e \equiv 1$ in \eqref{eq:thm2_w}. Because each triangle row has exactly three nonzero edges, $\sum_{e \in t} 1 = 3$, giving $\tau_e = \eta\omega/\bar{d}_e$ and $\sigma_t = \eta/(3\omega)$.
+  \item \emph{CC-LP $p{=}\tfrac{1}{2}$ rule \eqref{eq:thm2_p05}:} Set $\alpha_{te} = 1/(\omega \sqrt{\bar{d}_e})$. Then $\sigma_t \sum_{e \in t} \omega \sqrt{\bar{d}_e} = \eta$ and $\tau_e \deg_{\mathcal{A}}(e) / (\omega \sqrt{\bar{d}_e}) \le \eta$.
+\end{itemize}
+In all three cases, $\|\Sigma^{1/2} A_{\mathcal{A}} T^{1/2}\|_2 \le \eta < 1$ holds unconditionally with zero power iterations.
+
+\textbf{(3) Closed-form Dual-FISTA metric bound.}
+On observed weighted $\ell_2$ nearness ($w_e > 0$ for all $e$), the primal objective is $W^2$-strongly convex, so the dual objective $\phi(\lambda) = -g(\lambda)$ has Lipschitz gradient with respect to the $M$-norm if $A_{\mathcal{A}} W^{-2} A_{\mathcal{A}}^\top \preceq M$, i.e., $\|M^{-1/2} A_{\mathcal{A}} W^{-2} A_{\mathcal{A}}^\top M^{-1/2}\|_2 \le 1$.
+For any $v \in \mathbb{R}^m$,
+\begin{align*}
+  v^\top A_{\mathcal{A}} W^{-2} A_{\mathcal{A}}^\top v
+  &= \sum_{e \in E} \frac{1}{w_e^2} \Bigl( \sum_{t \ni e} A_{te} v_t \Bigr)^{\!\!2} \\
+  &\le \sum_{e \in E} \frac{\deg_{\mathcal{A}}(e)}{w_e^2} \sum_{t \ni e} v_t^2 \\
+  &= \sum_{t \in \mathcal{A}} \Bigl( \sum_{e \in t} \frac{\deg_{\mathcal{A}}(e)}{w_e^2} \Bigr) v_t^2
+  \le v^\top M v,
+\end{align*}
+where the first inequality applies Cauchy--Schwarz to the $\deg_{\mathcal{A}}(e)$ active triangles incident to edge $e$, and the final inequality uses $\deg_{\mathcal{A}}(e) \le \bar{d}_e$.
+Because the primal projection $\Pi_{[0,U]}$ is $1$-Lipschitz in the $W^2$-norm, $\nabla \phi$ is $1$-Lipschitz in the $M$-norm, proving convergence of preconditioned Dual-FISTA with step sizes $m_t^{-1}$.
+\end{proof}
+
+\subsection{Proof of Theorem~3}
+\begin{proof}
+\textbf{(1) Global dual lower bound and multiplicative damping.}
+Extend $\lambda_{\mathcal{A}} \in \mathbb{R}_{\ge 0}^{|\mathcal{A}|}$ to $\tilde{\lambda} \in \mathbb{R}_{\ge 0}^{M_{\mathrm{all}}}$ by setting $\tilde{\lambda}_t = 0$ for all $t \notin \mathcal{A}$.
+For any feasible $d \in [0, U]^E$ satisfying $A d \le 0$ globally, weak Lagrangian duality gives
+\begin{align*}
+  f(d) &\ge f(d) + \tilde{\lambda}^\top A d
+  = \sum_{e \in E} \bigl( f_e(d_e) - z_e d_e \bigr) \\
+  &\ge -\sum_{e \in E} \sup_{x \in [0, U]} \bigl( z_e x - f_e(x) \bigr) \\
+  &= -\sum_{e \in E} f_e^*(z_e) = g(\lambda_{\mathcal{A}}),
+\end{align*}
+where $z = -A^\top \tilde{\lambda} = -A_{\mathcal{A}}^\top \lambda_{\mathcal{A}}$.
+Explicitly, $z_e = P_e - N_e$, where $P_e = \sum_{t: A_{te} = -1} \lambda_t \ge 0$ sums triangles using $e$ as a short leg ($e_1$ or $e_2$) and $N_e = \sum_{t: A_{te} = +1} \lambda_t \ge 0$ sums triangles using $e$ as the long edge ($e_0$).
+For missing edges ($w_e = 0$), $f_e^*(z_e) = U \max(z_e, 0)$; for $\ell_1$ edges, $f_e^*(z_e) = \max(-w_e d_{0,e}, z_e d_{0,e}, z_e U - w_e (U - d_{0,e}))$, which grows as $U(z_e - w_e)$ whenever $z_e > w_e$.
+Each damping sweep multiplies every triangle multiplier $\lambda_t$ by $s_t = \min(\gamma_{e_1(t)}, \gamma_{e_2(t)}) \in [0, 1]$, where $\gamma_e = \min(1, (N_e + b_e) / P_e)$ for edges with $P_e > N_e + b_e$.
+Because scaling $\lambda_t$ can simultaneously reduce $N_{e_0(t)}$ on the long edge $e_0(t)$, finite sweeps are not guaranteed to eliminate every violation $z_e > b_e$ on coupled triangle chains; however, every sweep strictly preserves $\lambda_{\mathrm{clean}} \ge 0$ (hence global dual validity $g(\lambda_{\mathrm{clean}}) \le p^*$ holds unconditionally) while heuristically attenuating excess $P_e - (N_e + b_e)$ in $O(|\mathcal{A}|)$ per sweep across up to $K = 10$ sweeps.
+Certifying with $g_{\mathrm{best}} = \max(g(\lambda_{\mathcal{A}}), g(\lambda_{\mathrm{clean}}))$ therefore always yields a valid global lower bound at least as tight as $g(\lambda_{\mathcal{A}})$.
+
+\textbf{(2) Strict feasibility of piecewise uniform and Local Tropical-Closure lifting.}
+For any $d \in [0, U]^E$ with $\delta = \delta(d) = \max_{i,j,k} (d_{ij} - d_{ik} - d_{kj})_+$, adding $\delta$ to every edge yields
+\[
+  (d_{ij} + \delta) - (d_{ik} + \delta) - (d_{kj} + \delta)
+  = (d_{ij} - d_{ik} - d_{kj}) - \delta \le 0.
+\]
+On $\Mcone$, if $\max_e d_e + \delta \le U$, then $d^{\mathrm{unif}} = d + \delta \in [0, U]^E$ directly; otherwise rescaling by $U/(U+\delta)$ (or $1/(1+\delta)$ on $\MET$) preserves all linear homogeneous inequalities $A d \le 0$ and maps every coordinate into $[0, U]$.
+For Local Tropical-Closure lifting (enabled on $\Mcone$ for $n \le 8{,}192$, falling back directly to uniform lifting for $n > 8{,}192$), each pass clips violated long edges via $d_{ij}^{\mathrm{new}} = \min(d_{ij}, (D \odot_{\min,+} D)_{ij}) \in [0, U]$ along shortest-path chains for up to $8$ FP64 passes; if $\delta(d^{\mathrm{new}}) = 0$, the iterate is already feasible, and otherwise applying the piecewise uniform lift to any residual $\delta_{\mathrm{rem}}$ yields $\delta_{\mathrm{lifted}} = 0$ in exact arithmetic (and empirically $\le 2.22 \times 10^{-16}$, i.e., $1\text{--}2$ ULP, across all frozen FP64 runs), after which TropMET retains the lower-cost feasible iterate between uniform and local lifting.
+\end{proof}
+
+\section{Exact Reference Verification, Explicit OOM Wall, and \texorpdfstring{$n = 16{,}384$}{n = 16,384} Full Results}
+\label{app:exact_scale}
+
+\cref{tab:app_exact} reports all nine exact reference verification rows from $n = 60$ to $n = 500$ with zero silent omissions.
+Notice two important boundary facts disclosed in full: (i) on zero-violation Bray--Curtis $\ell_1$ ($n = 200$), TropMET's FP64 short-circuit eliminates the $1.86 \times 10^{-4}$ FP32 cast drift and returns exact $0.00 \times 10^0$ objective and gap; (ii) on $n = 200$ and $n = 300$ CC-LP, HiGHS cutting-plane hits its $60$~s time limit with large raw violations ($\delta = 11.0$ and $51.7$), causing its incomplete objective to sit below TropMET's exact globally certified optimum ($\text{rel\_gap} \le 3.95 \times 10^{-8}$).
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Complete exact verification against Clarabel and HiGHS ($n = 60\text{--}500$, all 9 rows).} Top four rows compare against explicit all-$3\binom{n}{3}$ materialization; bottom five rows compare against exact cutting-plane solvers. On $n=200/300$ CC-LP, HiGHS reaches its 60~s time limit while infeasible ($\delta = 11.0, 51.7$), whereas TropMET certifies global optimality to $\le 3.95 \times 10^{-8}$.}
+  \label{tab:app_exact}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{3.4pt}
+  \begin{tabular}{@{}l r r l r r r r r@{}}
+    \toprule
+    \textbf{Instance} & $n$ & $3\binom{n}{3}$ & \textbf{Ref Solver (Status, Time)} & \textbf{Ref Obj ($\delta$)} & \textbf{TropMET Obj} & \textbf{Rel.\ Diff} & \textbf{Cert Gap} & \textbf{Time (s)} \\
+    \midrule
+    $\ell_2$-dense (explicit) & 60 & 102{,}660 & Clarabel (Solved, 22.58s) & 51.416948 (0.0) & 51.416948 & 1.61e-09 & 1.69e-09 & 2.12 \\
+    $\ell_2$-miss70 (explicit) & 60 & 102{,}660 & Clarabel (Solved, 22.80s) & 1.782455 (0.0) & 1.782455 & 1.18e-08 & 1.28e-08 & 1.82 \\
+    $\ell_1$-dense (explicit) & 60 & 102{,}660 & HiGHS (Optimal, 45.49s) & 215.946574 (4.1e-8) & 215.946575 & 5.64e-09 & 9.61e-09 & 26.19 \\
+    CC-LP (explicit) & 60 & 102{,}660 & HiGHS (Optimal, 1.02s) & 124.903854 (0.0) & 124.903859 & 3.98e-08 & 3.98e-08 & 1.10 \\
+    \midrule
+    20NG JS-$\ell_2$ (CP) & 200 & 3{,}940{,}200 & Clarabel CP (viol=0, 0.07s) & 0.000000 (0.0) & 0.000000 & 4.20e-12 & 4.20e-12 & 1.90 \\
+    20NG JS-$\ell_2$ (CP) & 500 & 62{,}125{,}500 & Clarabel CP (Solved, 9.19s) & 0.023003 (0.0) & 0.023003 & 8.18e-07 & 3.47e-18 & 2.28 \\
+    20NG BC-$\ell_1$ (FP64 SC) & 200 & 3{,}940{,}200 & HiGHS CP (viol=0, 0.05s) & 0.000000 (0.0) & 0.000000 & 0.00e+00 & 0.00e+00 & 1.45 \\
+    CC-LP (CP) & 200 & 3{,}940{,}200 & HiGHS CP (TimeLim, 60.59s) & 1381.453718 (11.0) & 1384.417945 & 2.15e-03 & 0.00e+00 & 3.31 \\
+    CC-LP (CP) & 300 & 13{,}365{,}300 & HiGHS CP (TimeLim, 62.79s) & 2394.262125 (51.7) & 2544.946876 & 6.29e-02 & 3.95e-08 & 5.39 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Explicit sparse CSR memory wall vs.\ fused Triton Min-Plus Tropical GEMM scaling.} Explicit CSR sizes account for $3 \times 3\binom{n}{3}$ nonzeros. Triton kernel measurements use strict FP32 (\texttt{allow\_tf32=False}) and native A100 FP64.}
+  \label{tab:app_oom}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}r r r r r c r r r r@{}}
+    \toprule
+    $n$ & Edges $E$ & Triangles $3\binom{n}{3}$ & \textbf{CSR FP32 (GiB)} & \textbf{CSR FP64 (GiB)} & \textbf{Fits 80G?} & \textbf{HiGHS (s)} & \textbf{FP32 (ms)} & \textbf{T-trop-ops/s} & \textbf{FP64 Cert (ms)} \\
+    \midrule
+    60 & 1{,}770 & 102{,}660 & 0.00 & 0.00 & Yes & 1.108 & --- & --- & --- \\
+    100 & 4{,}950 & 485{,}100 & 0.01 & 0.02 & Yes & 9.301 & --- & --- & --- \\
+    150 & 11{,}175 & 1{,}653{,}900 & 0.05 & 0.07 & Yes & 457.513 & --- & --- & --- \\
+    200 & 19{,}900 & 3{,}940{,}200 & 0.12 & 0.16 & Yes & --- & --- & --- & --- \\
+    500 & 124{,}750 & 62{,}125{,}500 & 1.85 & 2.55 & Yes & --- & --- & --- & --- \\
+    1{,}000 & 499{,}500 & 498{,}501{,}000 & 14.86 & 20.43 & Yes & --- & --- & --- & --- \\
+    2{,}000 & 1{,}999{,}000 & 3{,}994{,}002{,}000 & 119.03 & 163.67 & No & --- & --- & --- & --- \\
+    4{,}096 & 8{,}386{,}560 & 34{,}334{,}576{,}640 & 1{,}023.25 & 1{,}406.97 & No & --- & 26.723 & 2.572 & 30.527 \\
+    8{,}192 & 33{,}550{,}336 & 274{,}777{,}251{,}840 & 8{,}189.00 & 11{,}259.88 & No & --- & 193.531 & 2.841 & 227.782 \\
+    16{,}384 & 134{,}209{,}536 & 2{,}198{,}620{,}618{,}752 & 65{,}524.00 & 90{,}095.50 & No & --- & 1{,}522.522 & 2.889 & 1{,}808.257 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Full $n = 16{,}384$ ($E = 134{,}209{,}536$, $2.20 \times 10^{12}$ constraints) convergence breakdown} for pure-organic ($n_{\mathrm{hubs}}{=}0$) and adversarial hub-corrupted ($n_{\mathrm{hubs}}{=}12$) 20NG-JS-$\ell_2$ repair. The top four organic rows come from the preconditioner confirmation batch ($\alpha_{\max}{=}1.5$); the remaining six rows come from the initial scaling batch ($\alpha_{\max}{=}1.2$).}
+  \label{tab:app_16k}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{4.4pt}
+  \begin{tabular}{@{}l l c r r r r r@{}}
+    \toprule
+    \textbf{Instance ($n{=}16{,}384$)} & \textbf{Solver Arm} & \textbf{Conv} & \textbf{Wall (s)} & \textbf{Inner (s)} & \textbf{Cert Rel.\ Gap} & $\delta_{\mathrm{raw}}$ (FP64) & \textbf{Peak VRAM (MiB)} \\
+    \midrule
+    20NG-JS-$\ell_2$ 16k (Organic) & TropMET Dual-FISTA & Yes & \textbf{36.31} & 4.38 & 3.95e-05 & 3.52e-06 & 26{,}617 \\
+    20NG-JS-$\ell_2$ 16k (Organic) & TropMET PDHG & Yes & 45.28 & 14.00 & 9.24e-05 & 6.81e-06 & 33{,}784 \\
+    20NG-JS-$\ell_2$ 16k (Organic) & cuPDLPx Ruiz+PC & Yes & 51.81 & 15.22 & 9.89e-05 & 7.16e-06 & 31{,}224 \\
+    20NG-JS-$\ell_2$ 16k (Organic) & cuPDLPx $L_2$-Ruiz & Yes & 94.19 & 52.41 & 3.20e-05 & 2.96e-06 & 32{,}251 \\
+    20NG-JS-$\ell_2$ 16k (Organic) & GPU-PAF (Pierra) & No & 66.50 & 25.25 & 2.89e-03 & 5.79e-05 & 23{,}471 \\
+    20NG-JS-$\ell_2$ 16k (Organic) & Unprecond.\ PDHG & No & 88.03 & 46.43 & 1.45e-03 & 3.95e-05 & 28{,}620 \\
+    \midrule
+    20NG-JS-$\ell_2$ 16k ($n_{\mathrm{hubs}}{=}12$) & TropMET Dual-FISTA & Yes & \textbf{33.40} & 4.01 & 4.53e-05 & 4.11e-06 & 26{,}572 \\
+    20NG-JS-$\ell_2$ 16k ($n_{\mathrm{hubs}}{=}12$) & TropMET PDHG & Yes & 50.62 & 17.95 & 4.45e-05 & 4.05e-06 & 32{,}710 \\
+    20NG-JS-$\ell_2$ 16k ($n_{\mathrm{hubs}}{=}12$) & GPU-PAF (Pierra) & No & 79.10 & 31.38 & 1.27e-03 & 3.81e-05 & 23{,}469 \\
+    20NG-JS-$\ell_2$ 16k ($n_{\mathrm{hubs}}{=}12$) & Unprecond.\ PDHG & No & 170.96 & 99.22 & 1.61e-02 & 1.51e-04 & 28{,}608 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\section{Complete Experimental Tables and Ablation Breakdowns}
+\label{app:full_tables}
+
+This appendix provides the complete unpruned benchmark results across all eight pure-organic CC-LP suites (\cref{tab:app_cclp,tab:app_rounding}), all pure-organic metric repair suites (\cref{tab:app_repair}), all strictly separated adversarial $12$-hub repair suites (\cref{tab:app_hubs}), fair multi-core CPU Project-and-Forget and calibrated MetricEmbedding comparisons (\cref{tab:app_cpu}), and the CSR vs.\ atomic crossover including per-seed 20NG-CC 8k diagnostics (\cref{tab:app_csr,tab:app_csr_seeds}).
+We also screened in-framework cuPDLPx Ruiz+PC with $\alpha{=}0.5$ (\texttt{cupdlpx\_ruiz\_pc\_p05}) in our preconditioner screening suite: on 3-seed 20NG-CC 4k it converged on only $1/3$ seeds ($35.65$~s median vs.\ $3/3$ at $20.87$~s for $\alpha{=}1$), and on single-seed 20NG-CC 8k ($271.94$~s), CIFAR-10 ($85.33$~s), DBLP ($45.75$~s), Amazon ($38.99$~s), BSDS500 ($35.05$~s, gap $1.43\times 10^{-4}$), and PBMC-5k ($3.66$~s median) it consistently trailed $\alpha{=}1$, so $\alpha{=}1$ was retained as the stronger in-framework cuPDLPx baseline.
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Complete pure-organic dense CC-LP results (all 34 benchmark-arm rows, $n_{\mathrm{hubs}} = 0$).} Wall-clock reported as median (mean $\pm$ std) across seeds $\{101, 202, 303\}$ (or single run for full Cora-CC and full Amazon--Google ER).}
+  \label{tab:app_cclp}
+  \vspace{1pt}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.90}
+  \setlength{\tabcolsep}{3.3pt}
+  \begin{tabular}{@{}l l c r r r r@{}}
+    \toprule
+    \textbf{Benchmark} ($n$) & \textbf{Arm} & \textbf{Conv} & \textbf{Wall (s) Med (Mean$\pm$Std)} & \textbf{Rel.\ Gap Med (Mean)} & $\delta_{\mathrm{raw}}$ Med & \textbf{VRAM (MiB)} \\
+    \midrule
+    20NG-CC 4k (4{,}096) & TropMET PDHG ($p{=}1$) & 3/3 & 19.33 (19.32 $\pm$ 1.49) & 3.67e-06 (3.88e-06) & 2.58e-06 & 2{,}341 \\
+    20NG-CC 4k (4{,}096) & TropMET PDHG ($p{=}\tfrac{1}{2}$) & 2/3 & 30.19 (28.80 $\pm$ 5.63) & 2.05e-06 (3.06e-05) & 2.01e-06 & 2{,}328 \\
+    20NG-CC 4k (4{,}096) & cuPDLPx Ruiz+PC & 3/3 & 20.87 (20.68 $\pm$ 0.35) & 8.42e-06 (8.04e-06) & 8.06e-06 & 2{,}356 \\
+    20NG-CC 4k (4{,}096) & cuPDLPx $L_2$-Ruiz & 3/3 & 29.61 (28.17 $\pm$ 4.84) & 2.30e-05 (2.05e-05) & 5.05e-06 & 2{,}525 \\
+    20NG-CC 4k (4{,}096) & Unprecond.\ PDHG & 0/3 & 57.08 (58.02 $\pm$ 4.68) & 5.90e-05 (1.78e-04) & 5.84e-05 & 2{,}348 \\
+    20NG-CC 4k (4{,}096) & Atomic PDHG & 0/3 & 32.02 (32.13 $\pm$ 2.20) & 7.68e-05 (7.66e-05) & 7.61e-05 & 2{,}439 \\
+    \midrule
+    CIFAR10-CC 4k (4{,}096) & TropMET PDHG ($p{=}1$) & 1/3 & 74.29 (72.49 $\pm$ 15.67) & 2.75e-05 (2.45e-05) & 1.41e-05 & 2{,}288 \\
+    CIFAR10-CC 4k (4{,}096) & TropMET PDHG ($p{=}\tfrac{1}{2}$) & 0/3 & 90.92 (91.00 $\pm$ 0.48) & 8.82e-05 (2.03e-04) & 5.46e-05 & 2{,}188 \\
+    CIFAR10-CC 4k (4{,}096) & cuPDLPx Ruiz+PC & 0/3 & 81.87 (80.25 $\pm$ 11.33) & 5.36e-05 (5.13e-05) & 3.11e-05 & 2{,}375 \\
+    CIFAR10-CC 4k (4{,}096) & cuPDLPx $L_2$-Ruiz & 0/3 & 90.26 (90.54 $\pm$ 0.55) & 3.68e-02 (2.61e-02) & 2.55e-02 & 1{,}927 \\
+    CIFAR10-CC 4k (4{,}096) & Unprecond.\ PDHG & 0/3 & 90.69 (90.74 $\pm$ 0.46) & 1.70e-03 (2.00e-02) & 1.00e-03 & 1{,}978 \\
+    \midrule
+    20NG-CC 8k (8{,}192) & TropMET PDHG ($p{=}1$) & 3/3 & 248.54 (247.55 $\pm$ 3.06) & 1.66e-06 (2.13e-06) & 1.65e-06 & 10{,}976 \\
+    20NG-CC 8k (8{,}192) & TropMET PDHG ($p{=}\tfrac{1}{2}$) & 1/3 & 279.53 (282.89 $\pm$ 7.64) & 6.23e-05 (5.10e-05) & 6.20e-05 & 10{,}890 \\
+    20NG-CC 8k (8{,}192) & cuPDLPx Ruiz+PC & 3/3 & 262.97 (249.53 $\pm$ 25.15) & 2.81e-06 (4.57e-06) & 2.67e-06 & 10{,}967 \\
+    20NG-CC 8k (8{,}192) & cuPDLPx $L_2$-Ruiz & 0/3 & 303.68 (303.55 $\pm$ 0.59) & 4.32e-01 (4.30e-01) & 1.00e+00 & 8{,}327 \\
+    20NG-CC 8k (8{,}192) & Unprecond.\ PDHG & 0/3 & 306.52 (305.04 $\pm$ 2.69) & 1.54e-02 (1.24e-02) & 1.59e-02 & 8{,}853 \\
+    20NG-CC 8k (8{,}192) & Atomic PDHG & 0/3 & 303.16 (302.92 $\pm$ 1.94) & 2.89e-05 (3.56e-05) & 2.87e-05 & 11{,}066 \\
+    \midrule
+    DBLP-Scholar 4k (4{,}096) & TropMET PDHG ($p{=}\tfrac{1}{2}$) & 2/3 & 37.91 (48.02 $\pm$ 20.56) & 1.13e-05 (4.25e-05) & 7.59e-06 & 2{,}499 \\
+    DBLP-Scholar 4k (4{,}096) & cuPDLPx Ruiz+PC & 2/3 & 50.16 (55.03 $\pm$ 18.41) & 8.59e-06 (8.53e-05) & 5.78e-06 & 2{,}578 \\
+    DBLP-Scholar 4k (4{,}096) & cuPDLPx $L_2$-Ruiz & 1/3 & 90.32 (81.27 $\pm$ 15.92) & 4.49e-04 (1.41e-01) & 3.02e-04 & 2{,}189 \\
+    DBLP-Scholar 4k (4{,}096) & Unprecond.\ PDHG & 2/3 & 64.62 (71.88 $\pm$ 16.57) & 1.44e-05 (9.06e-03) & 9.79e-06 & 2{,}189 \\
+    \midrule
+    Amazon-Google Full (4{,}589) & TropMET PDHG ($p{=}\tfrac{1}{2}$) & 1/1 & 45.27 (45.27 $\pm$ 0.00) & 3.16e-06 (3.16e-06) & 2.57e-06 & 2{,}898 \\
+    Amazon-Google Full (4{,}589) & Unprecond.\ PDHG & 1/1 & 89.27 (89.27 $\pm$ 0.00) & 7.48e-06 (7.48e-06) & 6.09e-06 & 2{,}806 \\
+    Amazon-Google 4k (4{,}096) & TropMET PDHG ($p{=}\tfrac{1}{2}$) & 3/3 & 33.97 (33.52 $\pm$ 2.58) & 3.61e-06 (3.16e-06) & 2.91e-06 & 2{,}265 \\
+    Amazon-Google 4k (4{,}096) & cuPDLPx Ruiz+PC & 3/3 & 36.75 (36.96 $\pm$ 0.65) & 4.34e-06 (5.77e-06) & 3.39e-06 & 2{,}265 \\
+    Amazon-Google 4k (4{,}096) & cuPDLPx $L_2$-Ruiz & 3/3 & 60.97 (62.04 $\pm$ 5.89) & 1.01e-04 (9.53e-05) & 5.86e-06 & 2{,}654 \\
+    Amazon-Google 4k (4{,}096) & Unprecond.\ PDHG & 3/3 & 58.57 (61.70 $\pm$ 6.73) & 5.60e-06 (5.78e-06) & 4.51e-06 & 2{,}320 \\
+    \midrule
+    BSDS500 SLIC ($\bar{n}{=}2{,}931$) & TropMET PDHG ($p{=}\tfrac{1}{2}$) & 0/3 & 31.36 (32.85 $\pm$ 4.25) & 8.91e-05 (8.58e-05) & 4.37e-05 & 1{,}109 \\
+    BSDS500 SLIC ($\bar{n}{=}2{,}931$) & cuPDLPx Ruiz+PC & 0/3 & 31.72 (33.40 $\pm$ 3.09) & 6.84e-05 (6.17e-05) & 2.97e-05 & 1{,}206 \\
+    BSDS500 SLIC ($\bar{n}{=}2{,}931$) & cuPDLPx $L_2$-Ruiz & 0/3 & 68.61 (65.58 $\pm$ 26.43) & 2.71e-04 (3.18e-04) & 7.41e-05 & 1{,}251 \\
+    BSDS500 SLIC ($\bar{n}{=}2{,}931$) & Unprecond.\ PDHG & 0/3 & 47.20 (47.23 $\pm$ 16.09) & 3.12e-04 (3.51e-04) & 1.39e-04 & 1{,}078 \\
+    \midrule
+    Cora-CC Full (2{,}708) & TropMET PDHG ($p{=}\tfrac{1}{2}$) & 1/1 & 9.63 (9.63 $\pm$ 0.00) & 2.47e-06 (2.47e-06) & 2.46e-06 & 964 \\
+    Cora-CC Full (2{,}708) & Unprecond.\ PDHG & 1/1 & 9.71 (9.71 $\pm$ 0.00) & 4.98e-06 (4.98e-06) & 4.92e-06 & 904 \\
+    Cora-CC Full (2{,}708) & Atomic PDHG & 1/1 & 8.89 (8.89 $\pm$ 0.00) & 2.25e-06 (2.25e-06) & 2.24e-06 & 1{,}054 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Complete certified CC-LP rounding comparison (all 8 pure-organic benchmarks).} LP-Round+LS and uncapped FeatureGreedy-LS share an identical budget (6 multi-starts $\times$ 3 LS passes); Pivot+LS executes 4 multi-starts $\times$ 3 LS passes for $n{\le}4{,}589$ and 2 multi-starts $\times$ 3 LS passes on 20NG-CC 8k.}
+  \label{tab:app_rounding}
+  \vspace{2pt}
+  \scriptsize
+  \setlength{\tabcolsep}{3.3pt}
+  \begin{tabular}{@{}l r r r r c r@{}}
+    \toprule
+    \textbf{Benchmark} & \textbf{Dual LB} & \textbf{Pivot+LS (Ratio)} & \textbf{FG-LS (Ratio)} & \textbf{LP-Round+LS} & \textbf{Cert.\ Ratio} & \textbf{Gain vs.\ Pivot / FG} \\
+    \midrule
+    20NG-CC 4k (3-seed) & 159{,}626.7 $\pm$ 1{,}563.0 & 234{,}534.8 (1.4693) & 235{,}785.6 (1.4771) & 233{,}753.1 $\pm$ 3{,}823.0 & 1.4643 $\pm$ 0.0157 & +0.33\% / +0.86\% \\
+    CIFAR10-CC 4k (3-seed) & 27{,}768.2 $\pm$ 785.2 & 30{,}047.7 (1.0820) & 30{,}023.7 (1.0812) & 29{,}461.8 $\pm$ 799.6 & 1.0610 $\pm$ 0.0043 & +1.95\% / +1.87\% \\
+    20NG-CC 8k (3-seed) & 582{,}694.8 $\pm$ 5{,}250.9 & 879{,}227.6 (1.5089) & 879{,}119.7 (1.5087) & 878{,}514.0 $\pm$ 7{,}882.6 & 1.5077 $\pm$ 0.0025 & +0.08\% / +0.07\% \\
+    DBLP-Scholar 4k (3-seed) & 166{,}000.0 $\pm$ 1{,}822.1 & 173{,}019.0 (1.0423) & 174{,}010.2 (1.0482) & 170{,}786.9 $\pm$ 1{,}883.0 & 1.0288 $\pm$ 0.0004 & +1.29\% / +1.85\% \\
+    Amazon-Google Full & 261{,}439.4 $\pm$ 0.0 & 305{,}282.2 (1.1677) & 295{,}351.0 (1.1297) & 290{,}895.9 $\pm$ 0.0 & 1.1127 $\pm$ 0.0000 & +4.71\% / +1.51\% \\
+    Amazon-Google 4k (3-seed) & 212{,}210.6 $\pm$ 531.2 & 239{,}475.6 (1.1285) & 238{,}113.2 (1.1221) & 235{,}921.1 $\pm$ 3{,}042.7 & 1.1117 $\pm$ 0.0136 & +1.48\% / +0.92\% \\
+    BSDS500 SLIC (3 img.) & 104{,}630.1 $\pm$ 14{,}584.9 & 107{,}773.2 (1.0298) & 107{,}630.0 (1.0291) & 105{,}658.2 $\pm$ 14{,}810.2 & 1.0098 $\pm$ 0.0060 & +1.96\% / +1.83\% \\
+    Cora-CC Full ($n{=}2{,}708$) & 66{,}164.2 $\pm$ 0.0 & 87{,}671.8 (1.3251) & 87{,}852.2 (1.3278) & 88{,}054.3 $\pm$ 0.0 & 1.3308 $\pm$ 0.0000 & -0.44\% / -0.23\% \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Complete pure-organic metric repair results (all 22 rows, $n_{\mathrm{hubs}} = 0$).}}
+  \label{tab:app_repair}
+  \vspace{0pt}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.82}
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}l l c r r r r@{}}
+    \toprule
+    \textbf{Benchmark} ($n_{\mathrm{hubs}}{=}0$) & \textbf{Arm} & \textbf{Conv} & \textbf{Wall (s) Med (Mean$\pm$Std)} & \textbf{Rel.\ Gap Med} & $\delta_{\mathrm{raw}}$ Med & $d_{\max}$ \\
+    \midrule
+    20NG-JS-$\ell_2$ 4k & TropMET Dual-FISTA & 3/3 & 1.29 (1.25 $\pm$ 0.10) & 2.40e-07 & 2.32e-06 & 195 \\
+    20NG-JS-$\ell_2$ 4k & TropMET PDHG & 3/3 & 1.59 (1.76 $\pm$ 0.38) & 4.08e-07 & 3.31e-06 & 195 \\
+    20NG-JS-$\ell_2$ 4k & GPU-PAF (Pierra) & 3/3 & 2.00 (2.07 $\pm$ 0.49) & 1.66e-07 & 4.17e-06 & 195 \\
+    20NG-JS-$\ell_2$ 4k & Unprecond.\ PDHG & 3/3 & 2.21 (2.33 $\pm$ 0.32) & 8.92e-07 & 3.12e-06 & 195 \\
+    \midrule
+    20NG-JS-$\ell_2$ 8k & TropMET Dual-FISTA & 3/3 & 6.69 (7.51 $\pm$ 1.64) & 1.94e-07 & 5.54e-06 & 651 \\
+    20NG-JS-$\ell_2$ 8k & TropMET PDHG & 3/3 & 10.79 (9.77 $\pm$ 1.89) & 1.82e-07 & 4.73e-06 & 651 \\
+    20NG-JS-$\ell_2$ 8k & cuPDLPx Ruiz+PC & 3/3 & 12.98 (12.22 $\pm$ 1.33) & 1.06e-07 & 7.30e-06 & 651 \\
+    20NG-JS-$\ell_2$ 8k & cuPDLPx $L_2$-Ruiz & 3/3 & 18.48 (18.72 $\pm$ 2.27) & 3.29e-10 & 4.46e-06 & 651 \\
+    20NG-JS-$\ell_2$ 8k & GPU-PAF (Pierra) & 3/3 & 18.20 (20.74 $\pm$ 5.44) & 1.89e-08 & 5.83e-06 & 651 \\
+    20NG-JS-$\ell_2$ 8k & Unprecond.\ PDHG & 3/3 & 17.11 (16.90 $\pm$ 1.61) & 1.29e-07 & 4.93e-06 & 651 \\
+    \midrule
+    CIFAR10-SqCos-$\ell_2$ 4k & TropMET PDHG & 0/3 & 48.09 (48.10 $\pm$ 0.82) & 1.58e-04 & 5.90e-05 & 3{,}430 \\
+    CIFAR10-SqCos-$\ell_2$ 4k & TropMET Dual-FISTA & 0/3 & 53.33 (53.23 $\pm$ 0.66) & 2.60e-04 & 1.29e-04 & 3{,}546 \\
+    CIFAR10-SqCos-$\ell_2$ 4k & GPU-PAF (Pierra) & 0/3 & 51.83 (52.28 $\pm$ 0.81) & 5.14e-04 & 1.26e-04 & 3{,}335 \\
+    CIFAR10-SqCos-$\ell_2$ 4k & Unprecond.\ PDHG & 0/3 & 51.48 (52.23 $\pm$ 1.35) & 2.95e-04 & 9.24e-05 & 3{,}394 \\
+    \midrule
+    PBMC-5k JS-$\ell_2$ 4k & TropMET PDHG & 3/3 & 3.25 (3.19 $\pm$ 0.18) & 1.62e-06 & 3.64e-06 & 2{,}467 \\
+    PBMC-5k JS-$\ell_2$ 4k & TropMET Dual-FISTA & 3/3 & 4.48 (4.35 $\pm$ 0.23) & 7.67e-07 & 4.31e-06 & 2{,}468 \\
+    PBMC-5k JS-$\ell_2$ 4k & cuPDLPx Ruiz+PC & 3/3 & 3.03 (3.17 $\pm$ 0.37) & 1.98e-06 & 5.30e-06 & 2{,}467 \\
+    PBMC-5k JS-$\ell_2$ 4k & cuPDLPx $L_2$-Ruiz & 3/3 & 4.17 (4.06 $\pm$ 0.63) & 1.62e-07 & 5.00e-06 & 2{,}468 \\
+    PBMC-5k JS-$\ell_2$ 4k & GPU-PAF (Pierra) & 1/3 & 30.39 (30.67 $\pm$ 2.20) & 2.54e-06 & 4.41e-05 & 2{,}467 \\
+    PBMC-5k JS-$\ell_2$ 4k & Unprecond.\ PDHG & 3/3 & 7.94 (8.84 $\pm$ 2.30) & 8.66e-07 & 4.67e-06 & 2{,}468 \\
+    \midrule
+    PBMC-5k BC-$\ell_2$ 4k (viol=0) & TropMET PDHG & 1/1 & 0.11 (0.11 $\pm$ 0.00) & 0.00e+00 & 0.00e+00 & 0 \\
+    PBMC-5k BC-$\ell_1$ 4k (viol=0) & TropMET PDHG & 1/1 & 1.66 (1.66 $\pm$ 0.00) & 0.00e+00 & 0.00e+00 & 0 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Adversarial hub-corruption repair ($n_{\mathrm{hubs}} = 12$, all 14 rows, strictly separated from organic benchmarks).}}
+  \label{tab:app_hubs}
+  \vspace{0pt}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.82}
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}l l c r r r r@{}}
+    \toprule
+    \textbf{Benchmark} ($n_{\mathrm{hubs}}{=}12$) & \textbf{Arm} & \textbf{Conv} & \textbf{Wall (s) Med (Mean$\pm$Std)} & \textbf{Rel.\ Gap Med} & $\delta_{\mathrm{raw}}$ Med & $d_{\max}$ \\
+    \midrule
+    20NG-JS-$\ell_2$ 4k & TropMET Dual-FISTA & 3/3 & 1.44 (1.35 $\pm$ 0.26) & 3.27e-07 & 3.78e-06 & 2{,}596 \\
+    20NG-JS-$\ell_2$ 4k & TropMET PDHG & 3/3 & 1.88 (1.83 $\pm$ 0.13) & 7.65e-06 & 2.65e-06 & 2{,}596 \\
+    20NG-JS-$\ell_2$ 4k & GPU-PAF (Pierra) & 3/3 & 3.74 (3.41 $\pm$ 0.72) & 2.44e-08 & 4.70e-06 & 2{,}596 \\
+    20NG-JS-$\ell_2$ 4k & Unprecond.\ PDHG & 3/3 & 2.99 (3.03 $\pm$ 0.75) & 6.91e-07 & 3.15e-06 & 2{,}596 \\
+    20NG-JS-$\ell_2$ 4k & Atomic PDHG & 3/3 & 1.64 (1.66 $\pm$ 0.07) & 7.65e-06 & 2.65e-06 & 2{,}596 \\
+    \midrule
+    20NG-JS-$\ell_2$ 8k & TropMET PDHG & 3/3 & 8.17 (8.50 $\pm$ 1.74) & 2.62e-07 & 4.98e-06 & 4{,}581 \\
+    20NG-JS-$\ell_2$ 8k & TropMET Dual-FISTA & 3/3 & 9.10 (9.41 $\pm$ 0.78) & 3.48e-08 & 4.68e-06 & 4{,}581 \\
+    20NG-JS-$\ell_2$ 8k & cuPDLPx Ruiz+PC & 3/3 & 12.56 (12.39 $\pm$ 1.19) & 5.15e-08 & 3.41e-06 & 4{,}581 \\
+    20NG-JS-$\ell_2$ 8k & cuPDLPx $L_2$-Ruiz & 3/3 & 19.18 (18.75 $\pm$ 2.02) & 1.32e-09 & 4.97e-06 & 4{,}581 \\
+    20NG-JS-$\ell_2$ 8k & GPU-PAF (Pierra) & 3/3 & 14.29 (15.12 $\pm$ 1.58) & 2.49e-08 & 8.04e-06 & 4{,}581 \\
+    20NG-JS-$\ell_2$ 8k & Unprecond.\ PDHG & 3/3 & 22.84 (22.52 $\pm$ 0.87) & 1.20e-07 & 6.29e-06 & 4{,}581 \\
+    20NG-JS-$\ell_2$ 8k & Atomic PDHG & 3/3 & 7.99 (8.93 $\pm$ 1.95) & 2.75e-07 & 4.98e-06 & 4{,}581 \\
+    \midrule
+    20NG-BC-$\ell_1$ 4k & TropMET PDHG & 1/3 & 20.80 (18.19 $\pm$ 6.98) & 2.42e-08 & 7.00e-06 & 2{,}264 \\
+    20NG-BC-$\ell_1$ 4k & Unprecond.\ PDHG & 1/3 & 23.59 (23.68 $\pm$ 1.93) & 1.29e-07 & 7.00e-06 & 2{,}264 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Fair multi-core CPU-PAF (Numba-compiled contiguous-row FP32, Xeon Platinum 8378A) head-to-head comparison ($n = 4{,}096$).} All 6 rows are single-seed runs ($s{=}42$ for 20NG/CIFAR-10; $s{=}101$ for PBMC-5k); the \texttt{hub12} GPU row used $\text{tol\_gap}{=}10^{-3}$ (reaching $4.76{\times}10^{-5}$ gap, $\delta_{\mathrm{raw}}{=}4.86{\times}10^{-6}$); on CIFAR10-SqCos 4k neither solver met $10^{-5}$ within cap (TropMET reached $\delta_{\mathrm{raw}}{=}5.35{\times}10^{-5}$ vs.\ CPU $3.89{\times}10^{-1}$).}
+  \label{tab:app_cpu}
+  \vspace{0pt}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.82}
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}l l r r l l@{}}
+    \toprule
+    \textbf{Benchmark} & \textbf{Regime \& Threads} & \textbf{TropMET (s)} & \textbf{CPU-PAF (s)} & \textbf{CPU Conv ($\delta_{\mathrm{raw}}$)} & \textbf{Advantage} \\
+    \midrule
+    20NG-JS-$\ell_2$ 4k & Organic ($n_{\mathrm{hubs}}{=}0$), 32c & 1.33 & 56.62 & Yes (9.32e-06) & $42.5{\times}$ speedup \\
+    20NG-JS-$\ell_2$ 4k & Organic ($n_{\mathrm{hubs}}{=}0$), 64c & 1.33 & 38.77 & Yes (9.32e-06) & $29.1{\times}$ speedup \\
+    PBMC-5k JS-$\ell_2$ 4k & Organic ($n_{\mathrm{hubs}}{=}0$), 32c & 3.33 & 90.30 & No (1.97e-04) & $>27.1{\times}$ + $209{\times}$ tighter $\delta$ \\
+    CIFAR10-SqCos 4k & Organic ($n_{\mathrm{hubs}}{=}0$), 32c & 60.61 & 98.29 & No (3.89e-01) & $7{,}261{\times}$ tighter $\delta$ \\
+    PBMC-5k BC-$\ell_2$ 4k & Organic (viol=0), 32c & 0.11 & 5.96 & Yes (0.00e+00) & $51.8{\times}$ 1-scan cert \\
+    20NG-JS-$\ell_2$ 4k & Hub ($n_{\mathrm{hubs}}{=}12$), 32c & 0.70 & 56.04 & Yes (9.54e-06) & $80.5{\times}$ speedup \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Three-tier Counting-Scatter CSR vs.\ \texttt{atomicAdd} crossover across active-set scales.} Unit test at $d_{\max} = 500$ verifies FP64 accuracy $1.42 \times 10^{-14}$ and exact bitwise determinism.}
+  \label{tab:app_csr}
+  \vspace{0pt}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.82}
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}l r r r r r r r r r@{}}
+    \toprule
+    \textbf{Benchmark} & $|\mathcal{A}|/E$ & $d_{\max}$ & \textbf{CSR Wall} & \textbf{Atom Wall} & \textbf{CSR ms/it} & \textbf{Atom ms/it} & \textbf{Speedup} & \textbf{CSR Gap} & \textbf{Atom Gap} \\
+    \midrule
+    Cora-CC 2.7k (org) & 1.3500 & 1{,}176 & 9.63 & 8.89 & 0.908 & 0.878 & 0.97x & 2.47e-06 & 2.25e-06 \\
+    20NG-JS-$\ell_2$ 4k (hub12) & 0.0039 & 2{,}596 & 1.88 & 1.64 & 0.872 & 0.791 & 0.91x & 7.65e-06 & 7.65e-06 \\
+    20NG-JS-$\ell_2$ 8k (hub12) & 0.0033 & 4{,}581 & 8.17 & 7.99 & 1.813 & 1.747 & 0.96x & 2.62e-07 & 2.75e-07 \\
+    20NG-CC 4k (org, 3-sd) & 1.3500 & 2{,}174 & 30.19 & 32.02 & 1.854 & 2.006 & \textbf{1.08x} & 2.05e-06 & 7.68e-05 \\
+    20NG-CC 8k (org, 3-sd) & 1.9534 & 4{,}652 & 279.53 & 303.16 & 8.549 & 10.353 & \textbf{1.21x} & 6.23e-05 & 2.89e-05 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Per-seed diagnostic on pure-organic 20NG-CC 8k ($n = 8{,}192$):} showing Theorem~2(a) ($p{=}1$) vs.\ Theorem~2(b) ($p{=}\tfrac{1}{2}$) CSR vs.\ Atomic PDHG ($p{=}\tfrac{1}{2}$) across seeds $101, 202, 303$.}
+  \label{tab:app_csr_seeds}
+  \vspace{0pt}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.82}
+  \setlength{\tabcolsep}{4.2pt}
+  \begin{tabular}{@{}c r r r r r r@{}}
+    \toprule
+    \textbf{Seed} & \multicolumn{2}{c}{\textbf{TropMET PDHG ($p{=}1$, CSR)}} & \multicolumn{2}{c}{\textbf{TropMET PDHG ($p{=}\tfrac{1}{2}$, CSR)}} & \multicolumn{2}{c}{\textbf{Atomic PDHG ($p{=}\tfrac{1}{2}$)}} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+     & Wall (s) & Rel.\ Gap & Wall (s) & Rel.\ Gap & Wall (s) & Rel.\ Gap \\
+    \midrule
+    101 & 248.54 & 3.81e-06 & 277.50 & 3.38e-07 & 304.74 & 5.28e-05 \\
+    202 & 249.99 & 9.26e-07 & 291.63 & 9.03e-05 & 300.87 & 2.89e-05 \\
+    303 & 244.12 & 1.66e-06 & 279.53 & 6.23e-05 & 303.16 & 2.52e-05 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\section{Implementation Details, Datasets, and Compute}
+\label{app:impl}
+
+\paragraph{Datasets and Construction.}
+All benchmarks are constructed deterministically from authentic public datasets with zero synthetic Gaussian toy matrices:
+(1) \textbf{20Newsgroups} \citep{lang1995newsweeder}: $256$-feature sublinear TF-IDF vectors on non-empty articles; unsquared Jensen--Shannon divergence and Bray--Curtis dissimilarity for non-metric repair (median-normalized, log-length edge confidence weights $w_e \in [0.3, 3.0]$), and shifted cosine plus mutual top-$20$ kNN affinity ($88\%$ quantile threshold, boost $2.0$) for dense CC-LP.
+(2) \textbf{CIFAR-10} \citep{krizhevsky2009learning}: $264$-dimensional spatial color/gradient visual descriptors; squared cosine dissimilarity $(1-\cos)^2$ in natural scale for $\ell_2$ repair and shifted cosine plus mutual kNN affinity ($88\%$ quantile threshold, boost $2.0$) for CC-LP.
+(3) \textbf{Cora} \citep{sen2008collective}: all $2{,}708$ papers combining bag-of-words cosine similarity, $1$-hop citations ($+3.0$), and capped $2$-hop co-citations ($+0.25$) into a non-factorized signed affinity matrix.
+(4) \textbf{MatchBench Entity Resolution} \citep{kopcke2010evaluation}: balanced record samples from DBLP--Scholar ($n=4{,}096$) and Amazon--Google ($n=4{,}096$ and full $n=4{,}589$) using $384$-feature word $(1,2)$-gram TF-IDF cosine plus mutual kNN boost ($2.5$, $90\%$ quantile).
+(5) \textbf{BSDS500 SLIC Superpixels} \citep{arbelaez2011contour,achanta2012slic}: three real natural images segmented into $2{,}556\text{--}3{,}151$ SLIC superpixels ($\bar{n} = 2{,}931$) with CIE-Lab color plus spatial RBF affinities combined with exact $4$-neighbor region-adjacency boundary weights.
+(6) \textbf{10x Genomics PBMC-5k} \citep{zheng2017massively}: top-$512$ gene expression counts across $4{,}096$ sampled cells with log-library-size confidence weights under unsquared Jensen--Shannon and Bray--Curtis dissimilarities.
+
+\paragraph{Solver Hyperparameters and Protocols.}
+TropMET enforces \texttt{allow\_tf32=False}, tile size $64 \times 64$ in Triton, working-set cap $\alpha_{\max} = 2.5$ (forgetting trigger $1.2 E$, per-round admission cap $0.15 E$), PDHG contraction margin $\eta = 0.99$, reflected Halpern update $\tilde{z} = \gamma \hat{z} + (1-\gamma)z$ with $\gamma = 1.6$ (equivalent to $\gamma_{\mathrm{cuPDLPx}} = 0.6$), and three-tier degree thresholds $\deg \le 8$, $9 \le \deg \le 64$, and $\deg > 64$.
+In-framework cuPDLPx baselines run $10$ equilibration sweeps plus $15$ power iterations (and $18$ power iterations for unpreconditioned PDHG).
+For CC-LP integer rounding, LP-Round+LS and uncapped FeatureGreedy-LS each execute $6$ randomized multi-starts with $3$ greedy node-relocation local-search passes under identical objective evaluation, while Pivot+LS runs $4$ multi-starts $\times$ $3$ LS passes for $n \le 4{,}589$ and $2$ multi-starts $\times$ $3$ LS passes on 20NG-CC 8k.
+The fair CPU-PAF baseline uses Numba-compiled parallel FP32 contiguous-row scanning (\texttt{fastmath=False}) and compiled sorted-key deduplication on $32$ and $64$ Intel Xeon Platinum 8378A cores.
+
+\paragraph{Compute Accounting.}
+All GPU confirmation experiments ran on a single NVIDIA A100-SXM4-80GB GPU (PyTorch 2.8.0 with CUDA 12.8), consuming $4.584$ total GPU-hours across all initial confirmation suites ($2.895$ GPUh) and preconditioner/exactness extensions ($1.689$ GPUh), plus $1{,}218.2$~s of offline multi-core Xeon CPU time for CPU-PAF and FeatureGreedy-LS.

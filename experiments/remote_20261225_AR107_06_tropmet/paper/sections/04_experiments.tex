@@ -1,0 +1,184 @@
+\section{Experiments}
+\label{sec:experiments}
+
+We evaluate TropMET on a single NVIDIA A100-SXM4-80GB GPU under strict IEEE-754 FP32 (\texttt{allow\_tf32=False}) bulk arithmetic paired with native FP64 certification, and execute all multi-core CPU baselines on Intel Xeon Platinum 8378A CPUs.
+To eliminate synthetic bias, we strictly separate \emph{pure-organic} real-world benchmarks (zero synthetic hub injection) from \emph{adversarial hub-corrupted} stress tests ($12$ corrupted shortcut edges per instance).
+We cover five ML domains: 20Newsgroups TF-IDF text \citep{lang1995newsweeder}, CIFAR-10 visual descriptors \citep{krizhevsky2009learning}, Cora citations \citep{sen2008collective}, MatchBench DBLP--Scholar and Amazon--Google entity resolution \citep{kopcke2010evaluation}, BSDS500 SLIC superpixel segmentation \citep{arbelaez2011contour,achanta2012slic}, and 10x Genomics PBMC-5k single-cell scRNA-seq \citep{zheng2017massively}.
+All multi-seed benchmarks run over three fixed seeds ($101, 202, 303$); we report both median and mean $\pm$ std (sample std, $\mathrm{ddof}{=}1$) across seeds, and defer complete per-arm and per-seed tables to \cref{app:exact_scale,app:full_tables}.
+
+\subsection{Exactness Verification and Scaling to \texorpdfstring{$n = 16{,}384$}{n = 16,384}}
+\label{sec:exp_exact_scale}
+
+We first verify numerical exactness against explicit-matrix interior-point and simplex solvers Clarabel \citep{goulart2024clarabel} and HiGHS \citep{huangfu2018parallelizing} (\cref{tab:app_exact}).
+At small scale ($n = 60$, all triangles materialized explicitly), TropMET matches exact reference optima across all four convex formulations ($\ell_2$-dense, $\ell_2$-missing, $\ell_1$-dense, and CC-LP) to relative difference below $4 \times 10^{-8}$ with certified $\delta_{\mathrm{lifted}} = 0$.
+At mid-scale ($n \le 500$), TropMET matches Clarabel cutting-plane on 20Newsgroups Jensen--Shannon $\ell_2$ ($4.0{\times}$ faster at $n = 500$), certifies exact zero gap via the FP64 short-circuit on Bray--Curtis $\ell_1$, and converges to $3.95 \times 10^{-8}$ gap on CC-LP where HiGHS cutting-plane reaches its time limit with large residual violations.
+
+Beyond $n = 1{,}000$, explicit sparse constraint matrices overflow GPU memory: FP64 CSR exceeds an $80$~GiB A100 at $n = 2{,}000$ ($163.7$~GiB) and reaches $88.0$~TiB ($90{,}096$~GiB) at $n = 16{,}384$ (\cref{fig:oom_scale}a).
+By contrast, our fused Triton Min-Plus kernel sustains $2.89$~T-trop-ops/s at $n = 16{,}384$ ($1.52$~s FP32 sweep; $1.81$~s FP64 certification).
+On pure-organic 20Newsgroups Jensen--Shannon $\ell_2$ repair at $n = 16{,}384$ (\cref{fig:oom_scale}b), TropMET Dual-FISTA converges to certified $10^{-4}$ tolerance in $36.3$~s using $26.0$~GiB peak VRAM, outperforming in-framework cuPDLPx Ruiz+PC by $1.43{\times}$ and cuPDLPx $L_2$-Ruiz by $2.59{\times}$, whereas GPU-PAF and unpreconditioned PDHG fail to converge (\cref{tab:app_16k}).
+
+\subsection{Pure-Organic Dense CC-LP and Certified Rounding}
+\label{sec:exp_cclp}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Pure-organic dense weighted CC-LP and certified rounding ($n_{\mathrm{hubs}} = 0$).} Left: 3-seed median (mean $\pm$ std) wall-clock and median gap comparing zero-power-iteration Theorem~2 preconditioning (rule (a) $p{=}1$ on high-skew 20NG/CIFAR-10; rule (b) $p{=}\tfrac{1}{2}$ on cross-domain suites; full 34-row comparison in \cref{tab:app_cclp}) against in-framework cuPDLPx Ruiz+PC ($\alpha{=}1$, 15 power iters), cuPDLPx $L_2$-Ruiz, and unpreconditioned PDHG. Right: mean certified ratio (integer cost / FP64 dual LB) and cost reduction of LP-Round+LS vs.\ Pivot+LS (4 starts for $n{\le}4{,}589$, 2 at 8k) and budget-matched uncapped FeatureGreedy-LS (both LP-Round+LS and FG-LS use 6 starts $\times$ 3 LS passes).}
+  \label{tab:cclp_main}
+  \vspace{1pt}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.91}
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}l l c r r | c r@{}}
+    \toprule
+    \textbf{Benchmark} ($n$) & \textbf{Solver Arm} & \textbf{Conv} & \textbf{Wall (s) Med (Mean$\pm$Std)} & \textbf{Rel. Gap Med} & \textbf{LP-Round Ratio} & \textbf{vs.\ Pivot / FG-LS} \\
+    \midrule
+    \multirow{4}{*}{\makecell[l]{20NG-CC 4k\\($n{=}4{,}096$, 3-seed)}}
+      & \textbf{TropMET PDHG ($p{=}1$)} & 3/3 & \textbf{19.33} (19.32 $\pm$ 1.49) & \textbf{3.67e-06} & \multirow{4}{*}{1.464 $\pm$ 0.016} & \multirow{4}{*}{+0.33\% / +0.86\%} \\
+      & cuPDLPx Ruiz+PC & 3/3 & 20.87 (20.68 $\pm$ 0.35) & 8.42e-06 & & \\
+      & cuPDLPx $L_2$-Ruiz & 3/3 & 29.61 (28.17 $\pm$ 4.84) & 2.30e-05 & & \\
+      & Unprecond.\ PDHG & 0/3 & 57.08 (58.02 $\pm$ 4.68) & 5.90e-05 & & \\
+    \midrule
+    \multirow{4}{*}{\makecell[l]{20NG-CC 8k\\($n{=}8{,}192$, 3-seed)}}
+      & \textbf{TropMET PDHG ($p{=}1$)} & 3/3 & \textbf{248.54} (247.55 $\pm$ 3.06) & \textbf{1.66e-06} & \multirow{4}{*}{1.508 $\pm$ 0.002} & \multirow{4}{*}{+0.08\% / +0.07\%} \\
+      & cuPDLPx Ruiz+PC & 3/3 & 262.97 (249.53 $\pm$ 25.15) & 2.81e-06 & & \\
+      & cuPDLPx $L_2$-Ruiz & 0/3 & 303.68 (303.55 $\pm$ 0.59) & 4.32e-01 & & \\
+      & Unprecond.\ PDHG & 0/3 & 306.52 (305.04 $\pm$ 2.69) & 1.54e-02 & & \\
+    \midrule
+    \multirow{4}{*}{\makecell[l]{CIFAR10-CC 4k\\($n{=}4{,}096$, 3-seed)}}
+      & \textbf{TropMET PDHG ($p{=}1$)} & 1/3 & \textbf{74.29} (72.49 $\pm$ 15.67) & \textbf{2.75e-05} & \multirow{4}{*}{\textbf{1.061 $\pm$ 0.004}} & \multirow{4}{*}{\textbf{+1.95\% / +1.87\%}} \\
+      & cuPDLPx Ruiz+PC & 0/3 & 81.87 (80.25 $\pm$ 11.33) & 5.36e-05 & & \\
+      & cuPDLPx $L_2$-Ruiz & 0/3 & 90.26 (90.54 $\pm$ 0.55) & 3.68e-02 & & \\
+      & Unprecond.\ PDHG & 0/3 & 90.69 (90.74 $\pm$ 0.46) & 1.70e-03 & & \\
+    \midrule
+    \multirow{4}{*}{\makecell[l]{DBLP-Scholar ER 4k\\($n{=}4{,}096$, 3-seed)}}
+      & \textbf{TropMET PDHG ($p{=}\tfrac{1}{2}$)} & 2/3 & \textbf{37.91} (48.02 $\pm$ 20.56) & 1.13e-05 & \multirow{4}{*}{\textbf{1.029 $\pm$ 0.000}} & \multirow{4}{*}{\textbf{+1.29\% / +1.85\%}} \\
+      & cuPDLPx Ruiz+PC & 2/3 & 50.16 (55.03 $\pm$ 18.41) & \textbf{8.59e-06} & & \\
+      & cuPDLPx $L_2$-Ruiz & 1/3 & 90.32 (81.27 $\pm$ 15.92) & 4.49e-04 & & \\
+      & Unprecond.\ PDHG & 2/3 & 64.62 (71.88 $\pm$ 16.57) & 1.44e-05 & & \\
+    \midrule
+    \multirow{4}{*}{\makecell[l]{Amazon-Google ER 4k\\($n{=}4{,}096$, 3-seed)}}
+      & \textbf{TropMET PDHG ($p{=}\tfrac{1}{2}$)} & 3/3 & \textbf{33.97} (33.52 $\pm$ 2.58) & \textbf{3.61e-06} & \multirow{4}{*}{\textbf{1.112 $\pm$ 0.014}} & \multirow{4}{*}{\textbf{+1.48\% / +0.92\%}} \\
+      & cuPDLPx Ruiz+PC & 3/3 & 36.75 (36.96 $\pm$ 0.65) & 4.34e-06 & & \\
+      & cuPDLPx $L_2$-Ruiz & 3/3 & 60.97 (62.04 $\pm$ 5.89) & 1.01e-04 & & \\
+      & Unprecond.\ PDHG & 3/3 & 58.57 (61.70 $\pm$ 6.73) & 5.60e-06 & & \\
+    \midrule
+    \multirow{4}{*}{\makecell[l]{BSDS500 SLIC\\(3 img., $\bar{n}{=}2{,}931$)}}
+      & \textbf{TropMET PDHG ($p{=}\tfrac{1}{2}$)} & 0/3 & \textbf{31.36} (32.85 $\pm$ 4.25) & 8.91e-05 & \multirow{4}{*}{\textbf{1.010 $\pm$ 0.006}} & \multirow{4}{*}{\textbf{+1.96\% / +1.83\%}} \\
+      & cuPDLPx Ruiz+PC & 0/3 & 31.72 (33.40 $\pm$ 3.09) & \textbf{6.84e-05} & & \\
+      & cuPDLPx $L_2$-Ruiz & 0/3 & 68.61 (65.58 $\pm$ 26.43) & 2.71e-04 & & \\
+      & Unprecond.\ PDHG & 0/3 & 47.20 (47.23 $\pm$ 16.09) & 3.12e-04 & & \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig2_cclp_precond_and_rounding.pdf}
+  \vspace{-6pt}
+  \caption{\textbf{Pure-organic CC-LP preconditioning and certified rounding.} (a) Median certified gaps across six real CC-LP suites: closed-form Theorem~2 scaling matches or improves upon 15-power-iteration cuPDLPx Ruiz+PC while avoiding $L_2$-Ruiz spectral-estimation drift and unpreconditioned collapse. (b) Certified ratios and cost gains vs.\ Pivot+LS across all eight pure-organic benchmarks.}
+  \label{fig:cclp_main}
+\end{figure*}
+
+To evaluate preconditioning fairly inside the same GPU framework, we first confirm \cref{thm:precond}'s structural degeneracy at $d_{\max} = 2{,}000$: standalone $L_\infty$ Ruiz leaves $\{-1,0,+1\}$ triangle matrices strictly invariant ($\min d_c = \min d_r = 1$), whereas authentic cuPDLPx Ruiz+PC ($\min d_c = 0.022$) and iterative $L_2$-Ruiz ($\min d_c = 0.074$) apply non-trivial scaling.
+
+\cref{tab:cclp_main} and \cref{fig:cclp_main} summarize pure-organic CC-LP performance across text, vision, entity resolution, and superpixels.
+First, controlling degree skew is decisive on large dense graphs: on 20NG-CC 8k, unpreconditioned PDHG stalls at $1.54 \times 10^{-2}$ median gap, whereas closed-form Theorem~2(a) ($p{=}1$) converges on all three seeds to $1.66 \times 10^{-6}$ (over $9{,}300{\times}$ tighter).
+Second, inside TropMET's matrix-free framework, closed-form $p{=}1$ and cuPDLPx Ruiz+PC ($\alpha{=}1$) share per-edge/per-triangle scaling structure and deliver close wall-clock times across unweighted CC-LP suites (including a near-tie on BSDS500 where Ruiz+PC reaches a slightly tighter gap).
+We therefore do not claim a large runtime margin over in-framework Ruiz+PC on unweighted CC-LP; TropMET's primary distinction there is replacing iterative spectral estimation with a zero-power-iteration analytical guarantee.
+Third, iterative $L_2$-Ruiz diverges on 20NG-CC 8k (gap $0.432$, raw violation $1.00$ across all seeds) and degrades on CIFAR10-CC and DBLP--Scholar.
+We attribute this not to intrinsic divergence of exact $L_2$-Ruiz, but to finite-iteration spectral-estimation fragility: at $\eta = 0.99$, fifteen power iterations can underestimate $\|D_r A_{\mathcal{A}} D_c\|_2$ by roughly two percent, pushing the PDHG step product past unity as $\mathcal{A}$ evolves, whereas Theorem~2 holds analytically.
+
+For integer clustering (\cref{fig:cclp_main}b, \cref{tab:app_rounding}), LP-Round+LS attains certified global approximation ratios of $1.010\text{--}1.113$ across BSDS500, DBLP--Scholar, CIFAR10-CC, and Amazon--Google, cutting disagreement cost by $1.29\%\text{--}4.71\%$ over Pivot+LS and $0.92\%\text{--}1.87\%$ over uncapped FeatureGreedy-LS while supplying an instance-specific optimality certificate.
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Large-scale $\ell_2$ metric repair on pure-organic ($n_{\mathrm{hubs}}{=}0$) and adversarial hub-corrupted ($n_{\mathrm{hubs}}{=}12$) datasets.} 3-seed median (mean $\pm$ std) at $n=4{,}096\text{--}8{,}192$ and single-run $n=16{,}384$ ($2.20 \times 10^{12}$ triangles). Weight-aware Theorem~2 Dual-FISTA/PDHG speed up by $1.43{\times}\text{--}1.94{\times}$ over in-framework cuPDLPx Ruiz+PC on 20NG-JS 8k/16k and $9.35{\times}$ over GPU-PAF on PBMC-5k, while tying Ruiz+PC on PBMC-5k. Full tables in \cref{tab:app_repair,tab:app_hubs}.}
+  \label{tab:repair_main}
+  \vspace{1pt}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.88}
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}l l c c r r r@{}}
+    \toprule
+    \textbf{Benchmark} (Regime) & \textbf{Solver Arm} & \textbf{Conv} & $d_{\max}$ & \textbf{Wall (s) Med (Mean$\pm$Std)} & \textbf{Rel. Gap Med} & \textbf{Peak VRAM (MiB)} \\
+    \midrule
+    \multirow{5}{*}{\makecell[l]{10x PBMC-5k JS-$\ell_2$ 4k\\(Pure Organic, 3-seed)}}
+      & TropMET PDHG & 3/3 & 2{,}467 & 3.25 (3.19 $\pm$ 0.18) & 1.62e-06 & 1{,}686 \\
+      & TropMET Dual-FISTA & 3/3 & 2{,}468 & 4.48 (4.35 $\pm$ 0.23) & 7.67e-07 & 1{,}644 \\
+      & cuPDLPx Ruiz+PC & 3/3 & 2{,}467 & \textbf{3.03} (3.17 $\pm$ 0.37) & 1.98e-06 & 1{,}584 \\
+      & GPU-PAF (Pierra) & 1/3 & 2{,}467 & 30.39 (30.67 $\pm$ 2.20) & 2.54e-06 & 1{,}620 \\
+      & Unprecond.\ PDHG & 3/3 & 2{,}468 & 7.94 (8.84 $\pm$ 2.30) & 8.66e-07 & 1{,}879 \\
+    \midrule
+    \multirow{6}{*}{\makecell[l]{20NG-JS-$\ell_2$ 8k\\(Pure Organic, 3-seed)}}
+      & \textbf{TropMET Dual-FISTA} & 3/3 & 651 & \textbf{6.69} (7.51 $\pm$ 1.64) & 1.94e-07 & 5{,}787 \\
+      & TropMET PDHG & 3/3 & 651 & 10.79 (9.77 $\pm$ 1.89) & 1.82e-07 & 7{,}281 \\
+      & cuPDLPx Ruiz+PC & 3/3 & 651 & 12.98 (12.22 $\pm$ 1.33) & 1.06e-07 & 7{,}805 \\
+      & cuPDLPx $L_2$-Ruiz & 3/3 & 651 & 18.48 (18.72 $\pm$ 2.27) & 3.29e-10 & 8{,}062 \\
+      & GPU-PAF (Pierra) & 3/3 & 651 & 18.20 (20.74 $\pm$ 5.44) & 1.89e-08 & 6{,}298 \\
+      & Unprecond.\ PDHG & 3/3 & 651 & 17.11 (16.90 $\pm$ 1.61) & 1.29e-07 & 7{,}154 \\
+    \midrule
+    \multirow{6}{*}{\makecell[l]{20NG-JS-$\ell_2$ 16k\\(Pure Organic, $n{=}16{,}384$)}}
+      & \textbf{TropMET Dual-FISTA} & 1/1 & 1{,}734 & \textbf{36.31} & 3.95e-05 & 26{,}617 \\
+      & TropMET PDHG & 1/1 & 1{,}734 & 45.28 & 9.24e-05 & 33{,}784 \\
+      & cuPDLPx Ruiz+PC & 1/1 & 1{,}734 & 51.81 & 9.89e-05 & 31{,}224 \\
+      & cuPDLPx $L_2$-Ruiz & 1/1 & 1{,}734 & 94.19 & 3.20e-05 & 32{,}251 \\
+      & GPU-PAF (Pierra) & 0/1 & 1{,}734 & 66.50 & 2.89e-03 & 23{,}471 \\
+      & Unprecond.\ PDHG & 0/1 & 1{,}734 & 88.03 & 1.45e-03 & 28{,}620 \\
+    \midrule
+    \multirow{5}{*}{\makecell[l]{20NG-JS-$\ell_2$ 8k\\(Adversarial $n_{\mathrm{hubs}}{=}12$)}}
+      & \textbf{TropMET PDHG} & 3/3 & 4{,}581 & \textbf{8.17} (8.50 $\pm$ 1.74) & 2.62e-07 & 6{,}487 \\
+      & TropMET Dual-FISTA & 3/3 & 4{,}581 & 9.10 (9.41 $\pm$ 0.78) & 3.48e-08 & 6{,}661 \\
+      & cuPDLPx Ruiz+PC & 3/3 & 4{,}581 & 12.56 (12.39 $\pm$ 1.19) & 5.15e-08 & 7{,}807 \\
+      & GPU-PAF (Pierra) & 3/3 & 4{,}581 & 14.29 (15.12 $\pm$ 1.58) & 2.49e-08 & 6{,}485 \\
+      & Unprecond.\ PDHG & 3/3 & 4{,}581 & 22.84 (22.52 $\pm$ 0.87) & 1.20e-07 & 7{,}170 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.93\textwidth]{figures/fig3_metric_repair_and_cpu.pdf}
+  \vspace{-6pt}
+  \caption{\textbf{Large-scale $\ell_2$ metric repair and multi-core CPU comparison.} (a) Wall-clock scaling across organic PBMC-5k, 20NG-JS 8k/16k, and 12-hub 8k (hatched: non-converged at $10^{-4}$ gap). (b) TropMET GPU vs.\ fair Numba-compiled FP32 multi-core CPU-PAF on Xeon Platinum 8378A (32 and 64 cores; hatched: CPU non-converged at 90~s).}
+  \label{fig:repair_cpu}
+\end{figure*}
+
+On higher-integrality-gap graphs, LP rounding yields modest gains on 20NG-CC ($+0.07\%\text{--}+0.86\%$, where Pivot+LS ran $2$ starts at 8k vs.\ $6$ for LP-Round+LS and budget-matched FG-LS) and slight negative differences on Cora-CC ($-0.44\% / -0.23\%$ at ratio $1.331$).
+
+\subsection{Metric Repair: Pure Organic, Hubs, and CPU Baselines}
+\label{sec:exp_repair}
+
+On weighted $\ell_2$ metric repair (\cref{tab:repair_main}, \cref{fig:repair_cpu}a), exploiting strong convexity and heterogeneous confidence weights yields clear gains over in-framework cuPDLPx Ruiz+PC.
+On pure-organic 20NG-JS-$\ell_2$, TropMET Dual-FISTA accelerates over Ruiz+PC by $1.94{\times}$ at $n = 8{,}192$ and $1.43{\times}$ at $n = 16{,}384$; under adversarial hub corruption, weight-aware TropMET PDHG leads Ruiz+PC by $1.54{\times}$ and unpreconditioned PDHG by $2.80{\times}$.
+On pure-organic single-cell PBMC-5k Jensen--Shannon $\ell_2$, TropMET PDHG ties Ruiz+PC while beating GPU-PAF by $9.35{\times}$, and on PBMC-5k Bray--Curtis (already metric) our FP64 short-circuit certifies exact zero gap in a single sweep (\cref{tab:app_repair}).
+
+\paragraph{Multi-Core CPU Project-and-Forget and MetricEmbedding.}
+Against a Numba-compiled contiguous-row FP32 multi-core CPU-PAF baseline (\cref{fig:repair_cpu}b, \cref{tab:app_cpu}), TropMET delivers $42.5{\times}$ speedup over $32$ Xeon cores and $29.1{\times}$ over $64$ cores on organic 20NG-JS-$\ell_2$ 4k, $>27.1{\times}$ lower-bound speedup on PBMC-5k (where CPU-PAF hits its time cap with $209{\times}$ larger violation), and $80.5{\times}$ on hub-corrupted 20NG.
+Because CPU-PAF is Numba-compiled FP32 rather than hand-tuned C++/AVX-512 intrinsics, aggressively vectorized C++ could narrow this hardware factor.
+Against calibrated single-layer symmetric MetricEmbedding-TA ($r = 256$) \citep{cao2025metricembedding} on organic CIFAR10-SqCos 4k, the low-rank tropical restriction incurs $+120.6\% \pm 1.1\%$ suboptimality above TropMET's FP64 dual lower bound with no optimality certificate.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/fig4_csr_and_local_lift.pdf}
+  \vspace{-7pt}
+  \caption{\textbf{Systems and certification ablations.} (a) Per-iteration throughput of three-tier Counting-Scatter CSR vs.\ \texttt{atomicAdd} across active-set sizes $|\mathcal{A}|$: atomics win inside L2 cache, whereas CSR wins by up to $1.21{\times}$ once $|\mathcal{A}|$ overflows L2 on 8k CC-LP. (b) Certified gap ($\delta_{\mathrm{lifted}} \le 2.22{\times}10^{-16}$) of Local Tropical-Closure vs.\ uniform lifting on $\ell_1/\ell_2$ repair (3-seed factors report ratios of 3-seed mean gaps).}
+  \label{fig:ablations}
+\end{figure*}
+
+\subsection{Systems Ablations: CSR Crossover and Local Lifting}
+\label{sec:exp_ablations}
+
+\cref{fig:ablations}a and \cref{tab:app_csr} characterize three-tier Counting-Scatter CSR vs.\ \texttt{atomicAdd} under identical Theorem~2 PDHG iterates.
+Inside A100's L2 cache ($|\mathcal{A}| \le 5\text{M}$), \texttt{atomicAdd} is $3\%\text{--}9\%$ faster per iteration; once $|\mathcal{A}|$ overflows L2 on dense CC-LP ($11.3\text{M}\text{--}65.5\text{M}$ triangles), CSR overtakes atomics by up to $1.21{\times}$ with bitwise determinism ($1.42 \times 10^{-14}$ FP64 error) and $O(E)$ scratch.
+In \cref{fig:ablations}b, Local Tropical-Closure lifting (\cref{thm:cert}) clips along violated shortest-path chains ($n \le 8{,}192$, uniform fallback above; exact-arithmetic $\delta_{\mathrm{lifted}} = 0$, FP64 $\le 2.22{\times}10^{-16}$), tightening gaps by $20.1{\times}$ on CIFAR10-SqCos $\ell_2$ and $8.07 \times 10^6{\times}$ (3-seed mean ratio) on hub-corrupted Bray--Curtis $\ell_1$.
+
+\subsection{Where It Fails and Scope Boundaries}
+\label{sec:where_fails}
+
+We explicitly document four regimes where TropMET ties or underperforms:
+\begin{itemize}[leftmargin=1.2em,itemsep=0.5pt,topsep=1.5pt]
+  \item \textbf{Unweighted CC-LP parity with in-framework Ruiz+PC:} Inside TropMET's engine, Theorem~2(a) ($p{=}1$) and cuPDLPx Ruiz+PC ($\alpha{=}1$) yield similar wall-clock times on unweighted CC-LP (Ruiz+PC gets a tighter gap on BSDS500 and ties on PBMC-5k); TropMET's structural edge lies in $O(n^2)$ matrix-free scaling, zero-power-iteration stability, $\ell_2$ Dual-FISTA gains, and FP64 certification.
+  \item \textbf{Sparse active sets and atomic trajectories:} On sparse repair ($|\mathcal{A}| \le 5\text{M}$), \texttt{atomicAdd} is faster per iteration (\cref{fig:ablations}a); on 20NG-CC 8k seeds $202$ and $303$ under $p{=}\tfrac{1}{2}$, atomic PDHG also reached tighter gaps than CSR (\cref{tab:app_csr_seeds}), reflecting active-set trajectory sensitivity under fixed polish budgets.
+  \item \textbf{Heavily incomplete graphs and coarse transients:} On $70\%$-missing incomplete $\ell_2$ ($n = 2{,}048$), multi-hop chains stall all first-order variants (raw violation $0.346$ vs.\ $0.348$ unpreconditioned initially; $0.154$ vs.\ $0.069$ post-closure). On a $120$~s CIFAR10-SqCos 8k transient, GPU-PAF reaches a lower coarse gap ($1.09 \times 10^{-2}$) than TropMET PDHG ($2.00 \times 10^{-2}$).
+  \item \textbf{Related-work and pruning scope:} High-dimensional TF-IDF BallTree pruning yielded zero gain and was dropped. RAMA \citep{abbas2022rama}, ClusterFuG \citep{abbas2023clusterfug}, and CPU/C++ delayed-constraint SSN-PALM \citep{tang2022efficient} address distinct formulations or hardware regimes and are discussed strictly as related work.
+\end{itemize}
