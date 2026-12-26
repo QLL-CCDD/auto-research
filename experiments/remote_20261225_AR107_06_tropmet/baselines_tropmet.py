@@ -274,6 +274,275 @@ def solve_cpu_paf_l2(
     }
 
 
+@nb.njit(parallel=True, fastmath=False, cache=False)
+def _cpu_scan_violated_triangles_opt_fp32(
+    D32: np.ndarray,
+    tol: float,
+    max_per_row: int,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """
+    Cache-optimal, SIMD-vectorizable multi-core CPU O(n^3) exact triangle separation scan (A3 fix):
+      - Exploits symmetry D[k, j] == D[j, k] so inner k-loop streams D[i, k] + D[j, k]
+        contiguously with unit stride (+4 bytes in float32, matching GPU FP32 bulk scan!).
+      - fastmath=False preserves strict IEEE-754 float32 parity with GPU allow_tf32=False.
+    """
+    n = D32.shape[0]
+    row_max_viol = np.zeros(n, dtype=np.float32)
+    out_i = np.empty((n, max_per_row), dtype=np.int32)
+    out_j = np.empty((n, max_per_row), dtype=np.int32)
+    out_k = np.empty((n, max_per_row), dtype=np.int32)
+    counts = np.zeros(n, dtype=np.int32)
+    tol32 = np.float32(tol)
+
+    for i in nb.prange(n):
+        cnt = 0
+        rmax = np.float32(0.0)
+        Di = D32[i]
+        for j in range(i + 1, n):
+            dij = Di[j]
+            Dj = D32[j]
+            best_sum = np.float32(1e30)
+            best_k = -1
+            for k in range(n):
+                s = Di[k] + Dj[k]
+                if s < best_sum and k != i and k != j:
+                    best_sum = s
+                    best_k = k
+            v = dij - best_sum
+            if v > rmax:
+                rmax = v
+            if v > tol32 and cnt < max_per_row:
+                out_i[i, cnt] = i
+                out_j[i, cnt] = j
+                out_k[i, cnt] = best_k
+                cnt += 1
+        row_max_viol[i] = rmax
+        counts[i] = cnt
+
+    total = 0
+    for i in range(n):
+        total += counts[i]
+    tri_i = np.empty(total, dtype=np.int32)
+    tri_j = np.empty(total, dtype=np.int32)
+    tri_k = np.empty(total, dtype=np.int32)
+    pos = 0
+    for i in range(n):
+        c = counts[i]
+        for idx in range(c):
+            tri_i[pos] = out_i[i, idx]
+            tri_j[pos] = out_j[i, idx]
+            tri_k[pos] = out_k[i, idx]
+            pos += 1
+    max_v = 0.0
+    for i in range(n):
+        if float(row_max_viol[i]) > max_v:
+            max_v = float(row_max_viol[i])
+    return tri_i, tri_j, tri_k, max_v
+
+
+@nb.njit(parallel=True, fastmath=False, cache=False)
+def _cpu_max_viol_fp64_opt(D64: np.ndarray) -> float:
+    """Exact contiguous row-wise FP64 triangle violation certification on CPU."""
+    n = D64.shape[0]
+    row_max = np.zeros(n, dtype=np.float64)
+    for i in nb.prange(n):
+        rmax = 0.0
+        Di = D64[i]
+        for j in range(i + 1, n):
+            dij = Di[j]
+            Dj = D64[j]
+            best_sum = 1e300
+            for k in range(n):
+                s = Di[k] + Dj[k]
+                if s < best_sum and k != i and k != j:
+                    best_sum = s
+            v = dij - best_sum
+            if v > rmax:
+                rmax = v
+        row_max[i] = rmax
+    mv = 0.0
+    for i in range(n):
+        if row_max[i] > mv:
+            mv = row_max[i]
+    return mv
+
+
+@nb.njit(cache=False)
+def _dedup_and_pack_triangles_nb(
+    active_keys_sorted: np.ndarray,
+    ti: np.ndarray,
+    tj: np.ndarray,
+    tk: np.ndarray,
+    n: int,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Compiled binary-search deduplication against sorted active_keys (no Python dict loop, no seen.clear bug)."""
+    m_cand = ti.shape[0]
+    m_act = active_keys_sorted.shape[0]
+    keep_keys = np.empty(m_cand, dtype=np.int64)
+    new_e0 = np.empty(m_cand, dtype=np.int32)
+    new_e1 = np.empty(m_cand, dtype=np.int32)
+    new_e2 = np.empty(m_cand, dtype=np.int32)
+    cnt = 0
+    for idx in range(m_cand):
+        a = int(ti[idx])
+        b = int(tj[idx])
+        c = int(tk[idx])
+        key = (np.int64(a) << 32) | (np.int64(b) << 16) | np.int64(c)
+        lo = 0
+        hi = m_act
+        found = False
+        while lo < hi:
+            mid = (lo + hi) >> 1
+            kv = active_keys_sorted[mid]
+            if kv == key:
+                found = True
+                break
+            elif kv < key:
+                lo = mid + 1
+            else:
+                hi = mid
+        if not found:
+            keep_keys[cnt] = key
+            new_e0[cnt] = _edge_idx_nb(a, b, n)
+            new_e1[cnt] = _edge_idx_nb(a, c, n)
+            new_e2[cnt] = _edge_idx_nb(c, b, n)
+            cnt += 1
+    return keep_keys[:cnt], new_e0[:cnt], new_e1[:cnt], new_e2[:cnt]
+
+
+def solve_cpu_paf_opt_l2(
+    prob: ProblemData,
+    tol_feas: float = 1e-5,
+    max_time_s: float = 120.0,
+    max_rounds: int = 40,
+    sweeps_per_round: int = 8,
+    cert_device: Optional[str] = None,
+) -> Dict[str, object]:
+    """
+    Fair cache-optimized multi-core CPU Project-and-Forget (A3 G8 steelman):
+      - Contiguous row-wise D[i,k]+D[j,k] float32 scan (SIMD-vectorizable, IEEE-754 parity with GPU)
+      - Compiled Numba sorted-key deduplication (zero Python dict loop, preserves dedup across PAF forgetting)
+      - Exact FP64 cyclic Bregman/Dykstra projections & exact FP64 certification (zero GPU needed if cert_device='cpu').
+    """
+    assert prob.problem_type == "l2"
+    t0 = time.perf_counter()
+    n = prob.n
+    E = prob.E
+    U = float(prob.U)
+
+    d0_np = prob.d0.detach().cpu().numpy().astype(np.float64)
+    w_np = prob.w.detach().cpu().numpy().astype(np.float64)
+    w2_reg = np.where(w_np > 0.0, w_np * w_np, 1e-4)
+    inv_w2 = 1.0 / w2_reg
+    d = np.clip(d0_np.copy(), 0.0, U)
+
+    iu, ju = np.triu_indices(n, k=1)
+    D32 = np.zeros((n, n), dtype=np.float32)
+
+    active_keys = np.empty(0, dtype=np.int64)
+    e0_list = np.empty(0, dtype=np.int32)
+    e1_list = np.empty(0, dtype=np.int32)
+    e2_list = np.empty(0, dtype=np.int32)
+    z_dual = np.empty(0, dtype=np.float64)
+
+    t_scan = 0.0
+    t_dedup = 0.0
+    t_proj = 0.0
+    rounds = 0
+    peak_active = 0
+    max_v = float("inf")
+    converged = False
+    max_per_row = min(n, 256)
+
+    for r in range(max_rounds):
+        if time.perf_counter() - t0 > max_time_s:
+            break
+        rounds = r + 1
+        d32 = d.astype(np.float32)
+        D32[iu, ju] = d32
+        D32[ju, iu] = d32
+
+        ts0 = time.perf_counter()
+        ti, tj, tk, max_v = _cpu_scan_violated_triangles_opt_fp32(
+            D32, max(tol_feas * 0.5, 1e-6), max_per_row
+        )
+        t_scan += time.perf_counter() - ts0
+
+        if max_v <= tol_feas:
+            converged = True
+            break
+
+        td0 = time.perf_counter()
+        new_keys, new_e0, new_e1, new_e2 = _dedup_and_pack_triangles_nb(active_keys, ti, tj, tk, n)
+        if new_keys.size > 0:
+            active_keys = np.concatenate([active_keys, new_keys])
+            e0_list = np.concatenate([e0_list, new_e0])
+            e1_list = np.concatenate([e1_list, new_e1])
+            e2_list = np.concatenate([e2_list, new_e2])
+            z_dual = np.concatenate([z_dual, np.zeros(new_keys.size, dtype=np.float64)])
+            order = np.argsort(active_keys, kind="mergesort")
+            active_keys = active_keys[order]
+            e0_list = e0_list[order]
+            e1_list = e1_list[order]
+            e2_list = e2_list[order]
+            z_dual = z_dual[order]
+        t_dedup += time.perf_counter() - td0
+
+        peak_active = max(peak_active, int(e0_list.size))
+        if e0_list.size == 0:
+            break
+
+        tp0 = time.perf_counter()
+        _paf_bregman_sweep_l2(d, inv_w2, e0_list, e1_list, e2_list, z_dual, U, sweeps_per_round)
+        t_proj += time.perf_counter() - tp0
+
+        res = d[e0_list] - d[e1_list] - d[e2_list]
+        keep = (z_dual > 0.0) | (res > -1e-6)
+        if not np.all(keep):
+            active_keys = active_keys[keep]
+            e0_list = e0_list[keep]
+            e1_list = e1_list[keep]
+            e2_list = e2_list[keep]
+            z_dual = z_dual[keep]
+
+    wall_s = time.perf_counter() - t0
+    dev_out = cert_device if cert_device is not None else str(prob.d0.device)
+    if dev_out == "cpu":
+        D64 = np.zeros((n, n), dtype=np.float64)
+        D64[iu, ju] = d
+        D64[ju, iu] = d
+        d_raw64 = float(_cpu_max_viol_fp64_opt(D64))
+        diff = d - d0_np
+        p_raw = 0.5 * float(np.sum((w_np * diff) ** 2))
+        d_u = np.minimum(U, d + d_raw64)
+        p_u = 0.5 * float(np.sum((w_np * (d_u - d0_np)) ** 2))
+        cert = {
+            "primal_raw": p_raw,
+            "primal_lifted_uniform": p_u,
+            "delta_raw_fp64": d_raw64,
+            "dual_lb": 0.0,
+        }
+    else:
+        d_gpu = torch.tensor(d, device=dev_out, dtype=torch.float64)
+        cert = certify_solution_fp64(prob, d_gpu, None, None, verify_lifted=True)
+
+    return {
+        "method": "cpu_paf_opt",
+        "n": n,
+        "numba_threads": int(nb.get_num_threads()),
+        "converged": bool(converged),
+        "wall_time_s": wall_s,
+        "t_scan_s": t_scan,
+        "t_dedup_s": t_dedup,
+        "t_proj_s": t_proj,
+        "rounds": rounds,
+        "peak_active_m": peak_active,
+        "peak_active_ratio": peak_active / max(1, E),
+        "last_scan_max_viol_fp32": float(max_v),
+        "cert": cert,
+    }
+
+
 # =============================================================================
 # 2. Multi-Core CPU Ruggles-Veldt-Gleich Parallel Dykstra (arXiv:1901.10084)
 # =============================================================================
@@ -1011,4 +1280,84 @@ def run_cc_pivot_and_rounding(
             res["certified_approx_ratio_pivot_ls"] = best_ls_cost / dual_lb
             res["certified_approx_ratio_lp_round_ls"] = best_lp_round_ls / dual_lb
 
+    return res
+
+
+def run_feature_greedy_ls(
+    prob: ProblemData,
+    X_feat: np.ndarray,
+    dual_lb: Optional[float] = None,
+    seed: int = 42,
+    n_trials: int = 6,
+    max_passes: int = 3,
+) -> Dict[str, object]:
+    """
+    Fair budget-matched FeatureGreedy-LS baseline (replaces legacy 'ClusterFuG' proxy in A2):
+      - Uncapped cluster count (removes legacy cid < 256 cap)
+      - Matched multi-start budget (n_trials=6 across similarity quantiles) & max_passes=3 local search
+        matching Pivot+LS and LP-Round+LS. Produces zero dual lower bound.
+    """
+    assert prob.problem_type == "cclp"
+    t0 = time.perf_counter()
+    n = prob.n
+    rng = np.random.default_rng(seed)
+    X_n = X_feat / np.maximum(1e-8, np.linalg.norm(X_feat, axis=1, keepdims=True))
+
+    # Build C_mat on CPU safely (zero GPU needed if prob.c is on CPU)
+    if prob.c.is_cuda:
+        C_mat = vec_to_sym_mat(prob.c.to(torch.float64), n, diag_val=0.0).cpu().numpy()
+    else:
+        C_mat = np.zeros((n, n), dtype=np.float64)
+        iu, ju = np.triu_indices(n, k=1)
+        c_np = prob.c.detach().cpu().numpy().astype(np.float64)
+        C_mat[iu, ju] = c_np
+        C_mat[ju, iu] = c_np
+    c_const = float(prob.c_const)
+
+    idx_a = rng.integers(0, n, size=min(20000, n * n))
+    idx_b = rng.integers(0, n, size=min(20000, n * n))
+    sample_sims = np.sum(X_n[idx_a] * X_n[idx_b], axis=1)
+    quantiles = [0.75, 0.85, 0.92]
+
+    best_raw = float("inf")
+    best_ls = float("inf")
+    trials_per_q = max(1, n_trials // len(quantiles))
+    for q in quantiles:
+        sim_thr = float(np.quantile(sample_sims, q))
+        for _ in range(trials_per_q):
+            order = rng.permutation(n)
+            labels = np.full(n, -1, dtype=np.int32)
+            centroids = []
+            for u in order:
+                if not centroids:
+                    labels[u] = 0
+                    centroids.append(X_n[u].copy())
+                else:
+                    C_arr = np.asarray(centroids)
+                    sims = C_arr @ X_n[u]
+                    best_k = int(np.argmax(sims))
+                    if sims[best_k] >= sim_thr:
+                        labels[u] = best_k
+                    else:
+                        labels[u] = len(centroids)
+                        centroids.append(X_n[u].copy())
+            c_raw = _eval_cc_clustering_cost(C_mat, c_const, labels)
+            if c_raw < best_raw:
+                best_raw = c_raw
+            lbl_ls = _local_search_cc(C_mat, labels, max_passes=max_passes)
+            c_ls = _eval_cc_clustering_cost(C_mat, c_const, lbl_ls)
+            if c_ls < best_ls:
+                best_ls = c_ls
+
+    res: Dict[str, object] = {
+        "method": "feature_greedy_ls",
+        "n_trials": trials_per_q * len(quantiles),
+        "max_passes": max_passes,
+        "feature_greedy_raw_cost": float(best_raw),
+        "feature_greedy_ls_cost": float(best_ls),
+        "time_s": time.perf_counter() - t0,
+        "dual_lower_bound": None,
+    }
+    if dual_lb is not None and dual_lb > 1e-12:
+        res["certified_approx_ratio_via_tropmet_dual"] = float(best_ls) / float(dual_lb)
     return res

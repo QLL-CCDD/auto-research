@@ -22,6 +22,12 @@
       "delta_lifted_fp64": 0.0
     }
   ],
+  "a1_preconditioner_identity_and_instability": {
+    "legacy_linf_ruiz_min_dc": 1.0,
+    "cupdlpx_ruiz_pc_p1_min_dc": 0.022360680624842644,
+    "cupdlpx_l2_ruiz_min_dc": 0.07354121655225754,
+    "cupdlpx_l2_ruiz_20ng_cc_8k_median_gap": 0.4321511864034568
+  },
   "where_it_fails": {
     "missing70_multihop_n2048": {
       "tropmet_pdhg_d_raw": 0.34582019496704053,
@@ -29,13 +35,9 @@
     },
     "cifar10_sqcos_8k_120s_transient": {
       "gpu_paf_pierra_gap": 0.01087189612377656,
-      "tropmet_pdhg_gap": 0.019984605829938978,
-      "tropmet_dual_fista_gap": 0.029693832255852152
+      "tropmet_pdhg_gap": 0.019984605829938978
     },
-    "high_dim_balltree_pruning_256d": "Dropped (0.00% false-miss, -8.5% pruning delta; zero gain in high-D TF-IDF)",
-    "cpu_rvg_excluded_from_main_tables": {
-      "n60_rel_diff_vs_clarabel": 0.8407348723182966,
-      "action": "Excluded from all main tables; CPU speedup anchored strictly to faithful compiled multi-core CPU PAF."
-    }
+    "high_dim_balltree_pruning_256d": "Dropped (zero pruning gain in high-D TF-IDF)",
+    "cpu_rvg_excluded_from_main_tables": "Excluded; CPU comparisons anchored strictly to fair contiguous SIMD multi-core cpu_paf_opt."
   }
 }

@@ -136,6 +136,9 @@ def _sym_mat_to_vec_kernel(
 
 def sym_mat_to_vec(D: torch.Tensor) -> torch.Tensor:
     n = D.shape[0]
+    if not D.is_cuda:
+        iu, ju = torch.triu_indices(n, n, offset=1, device=D.device)
+        return D[iu, ju].contiguous()
     E = n * (n - 1) // 2
     d_vec = torch.empty((E,), device=D.device, dtype=D.dtype)
     BM, BN = 64, 64
@@ -784,6 +787,63 @@ def ruiz_equilibrate_A(act: ActiveSetCSR, n_sweeps: int = 10) -> Tuple[torch.Ten
     return dr, dc
 
 
+def cupdlpx_equilibrate_A(
+    act: ActiveSetCSR,
+    variant: str = "ruiz_pc_p1",
+    n_sweeps: int = 10,
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    """
+    Non-trivial cuPDLPx-style equilibration for {-1,0,+1} triangle incidence matrices A_A:
+      - "ruiz_pc_p1": 10-sweep L_inf Ruiz followed by Pock-Chambolle alpha=1 (Applegate et al. PDLP /
+        cuPDLPx default): dc_e = deg(e)^{-1/2}, dr_t = 3^{-1/2} -> tau_e ~ 1/deg(e), sigma_t ~ 1/3.
+      - "ruiz_pc_p05": 10-sweep L_inf Ruiz followed by symmetric p=0.5 column scaling:
+        dc_e = deg(e)^{-1/4}, dr_t = 3^{-1/2} -> tau_e ~ 1/sqrt(deg(e)), uniform sigma_t.
+      - "l2_ruiz": 10-sweep iterative L_2 Ruiz equilibration (r_2(t) = ||(D_r A D_c)_{t,:}||_2,
+        c_2(e) = ||(D_r A D_c)_{:,e}||_2), strictly non-trivial on {-1,0,+1} matrices.
+    """
+    device = act.e0.device
+    if act.m == 0:
+        return (
+            torch.ones((0,), device=device, dtype=torch.float32),
+            torch.ones((act.E,), device=device, dtype=torch.float32),
+        )
+
+    if variant == "l2_ruiz":
+        dr = torch.ones((act.m,), device=device, dtype=torch.float32)
+        dc = torch.ones((act.E,), device=device, dtype=torch.float32)
+        col_sq = torch.empty((act.E,), device=device, dtype=torch.float32)
+        e0_64 = act.e0.to(torch.int64)
+        e1_64 = act.e1.to(torch.int64)
+        e2_64 = act.e2.to(torch.int64)
+        for _ in range(n_sweeps):
+            r2 = dr * torch.sqrt(dc[act.e0] ** 2 + dc[act.e1] ** 2 + dc[act.e2] ** 2)
+            dr = dr / torch.sqrt(torch.clamp(r2, min=1e-6))
+            col_sq.zero_()
+            dr2 = dr * dr
+            col_sq.scatter_add_(0, e0_64, dr2)
+            col_sq.scatter_add_(0, e1_64, dr2)
+            col_sq.scatter_add_(0, e2_64, dr2)
+            c2 = dc * torch.sqrt(col_sq)
+            mask = c2 > 1e-12
+            dc = torch.where(mask, dc / torch.sqrt(torch.clamp(c2, min=1e-6)), dc)
+        return dr, dc
+
+    # Standard cuPDLPx: 10-sweep L_inf Ruiz followed by Pock-Chambolle diagonal scaling
+    dr, dc = ruiz_equilibrate_A(act, n_sweeps=n_sweeps)
+    deg_f = torch.clamp(act.deg.to(torch.float32), min=1.0)
+    if variant == "ruiz_pc_p1":
+        # Pock-Chambolle alpha=1: dc_e = (sum_t |A_te|)^{-1/2} = deg(e)^{-1/2}, dr_t = 3^{-1/2}
+        dc = dc / torch.sqrt(deg_f)
+        dr = dr / math.sqrt(3.0)
+    elif variant == "ruiz_pc_p05":
+        # Symmetric p=0.5 column scaling + uniform row scaling
+        dc = dc / torch.pow(deg_f, 0.25)
+        dr = dr / math.sqrt(3.0)
+    else:
+        raise ValueError(f"Unknown cupdlpx_equilibrate_A variant: {variant}")
+    return dr, dc
+
+
 # =============================================================================
 # 4. Theorem 3 Exact FP64 Certification + Zero-Big-U Dual Feasibility Cleanup
 # =============================================================================
@@ -1226,6 +1286,8 @@ def _run_pdhg_inner(
     use_atomic = engine_mode == "atomic_pdhg"
     unprecond = engine_mode == "unprecond_pdhg"
     use_ruiz = engine_mode == "ruiz_pdhg"
+    use_cupdlpx = engine_mode in ("cupdlpx_ruiz_pc_p1", "cupdlpx_ruiz_pc_p05", "cupdlpx_l2_ruiz")
+    use_thm2_p1 = engine_mode == "tropmet_pdhg_p1"
     U_val = float(prob.U)
     prob_code = prob.type_code
 
@@ -1254,6 +1316,17 @@ def _run_pdhg_inner(
         uniform_sigma = False
         dp_weight = 1.0 / torch.clamp(tau_base, min=1e-12)
         dd_weight = 1.0 / torch.clamp(sigma_base, min=1e-12)
+    elif use_cupdlpx:
+        variant = engine_mode[len("cupdlpx_"):]
+        dr, dc = cupdlpx_equilibrate_A(act, variant=variant, n_sweeps=10)
+        norm_scaled = estimate_spectral_norm_A(act, dr=dr, dc=dc, n_iters=15)
+        tau_base = (cfg.eta / norm_scaled) * (dc.to(dtype) ** 2)
+        sigma_base = (cfg.eta / norm_scaled) * (dr.to(dtype) ** 2)
+        tau_vec = omega * tau_base
+        sigma_vec = sigma_base / omega
+        uniform_sigma = False
+        dp_weight = 1.0 / torch.clamp(tau_base, min=1e-12)
+        dd_weight = 1.0 / torch.clamp(sigma_base, min=1e-12)
     else:
         # Weight-Aware Theorem 2 closed-form preconditioning (zero power iterations!)
         deg_f = torch.clamp(act.deg.to(dtype), min=1.0)
@@ -1268,18 +1341,28 @@ def _run_pdhg_inner(
             dp_weight = deg_f * w_tilde
             dd_weight = sum_inv_w
         else:
-            # Symmetric p=1/2 closed-form Theorem 2 on CC-LP:
-            # tau_e = eta*omega/sqrt(deg_e), sigma_t = eta/(omega * sum_{e in t} sqrt(deg_e))
-            # Guarantees ||Sigma^{1/2} A T^{1/2}||_2 <= eta < 1 without freezing hub edges!
-            sqrt_deg = torch.sqrt(deg_f)
-            tau_base = cfg.eta / sqrt_deg
-            sum_sqrt_deg = act.sum_edge_vals_per_tri(sqrt_deg)
-            sigma_base = cfg.eta / torch.clamp(sum_sqrt_deg, min=1e-12)
-            tau_vec = omega * tau_base
-            sigma_vec = sigma_base / omega
-            uniform_sigma = False
-            dp_weight = sqrt_deg
-            dd_weight = sum_sqrt_deg
+            if use_thm2_p1:
+                # Theorem 2(a) closed-form p=1 (zero power iterations!):
+                # tau_e = eta*omega/max(deg_e, 1), sigma_t = eta/(3*omega) -> ||Sigma^{1/2} A T^{1/2}||_2 <= eta < 1
+                tau_base = cfg.eta / deg_f
+                sigma_base = torch.full((M,), cfg.eta / 3.0, device=device, dtype=dtype)
+                tau_vec = omega * tau_base
+                sigma_vec = sigma_base / omega
+                uniform_sigma = False
+                dp_weight = deg_f
+                dd_weight = torch.full((M,), 3.0, device=device, dtype=dtype)
+            else:
+                # Theorem 2(b) symmetric p=1/2 closed-form (zero power iterations!):
+                # tau_e = eta*omega/sqrt(deg_e), sigma_t = eta/(omega * sum_{e in t} sqrt(deg_e))
+                sqrt_deg = torch.sqrt(deg_f)
+                tau_base = cfg.eta / sqrt_deg
+                sum_sqrt_deg = act.sum_edge_vals_per_tri(sqrt_deg)
+                sigma_base = cfg.eta / torch.clamp(sum_sqrt_deg, min=1e-12)
+                tau_vec = omega * tau_base
+                sigma_vec = sigma_base / omega
+                uniform_sigma = False
+                dp_weight = sqrt_deg
+                dd_weight = sum_sqrt_deg
 
     # Patch 2: Hard-reset anchors at start of every outer round (Reflected Halpern PDHG, cuPDLPx Alg. 1)
     d_bar = d.clone()
@@ -1713,6 +1796,7 @@ def solve_tropmet(
 
     converged = False
     rounds_run = 0
+    zero_viol_shortcircuit = False
 
     # --- Phase 1: Strict FP32 Bulk Active-Set Outer Loop ---
     # Never chase <1e-5 precision inside FP32; hand off cleanly to native A100 FP64 polish!
@@ -1737,6 +1821,16 @@ def solve_tropmet(
             engine_mode = _resolve_engine_mode(prob, "tropmet", init_viol_frac=viol_frac)
         torch.cuda.synchronize(device)
         t_oracle += time.perf_counter() - t0
+
+        # A4 fix: If initial observed metric-repair matrix is already metric (zero violations at r=0),
+        # preserve exact FP64 prob.d0 directly instead of introducing FP32 truncation noise (8.39e6 * 2e-8).
+        if r == 0 and act is None and prob.problem_type in ("l2", "l1") and not prob.has_missing_edges and max_viol <= 1e-5:
+            d0_exact = torch.clamp(prob.d0.to(torch.float64), 0.0, float(prob.U))
+            mv64_init, _, _ = triton_min_plus_separation(d0_exact, n, return_witness=False)
+            if mv64_init <= cfg.tol_feas:
+                zero_viol_shortcircuit = True
+                converged = True
+                break
 
         d_lifted = strict_feasibility_lift(prob, d, max_viol)
         p_lifted = eval_primal_obj(prob, d_lifted)
@@ -1806,7 +1900,10 @@ def solve_tropmet(
 
         torch.cuda.synchronize(device)
         t0 = time.perf_counter()
-        if engine_mode in ("tropmet_pdhg", "unprecond_pdhg", "atomic_pdhg", "ruiz_pdhg"):
+        if engine_mode in (
+            "tropmet_pdhg", "tropmet_pdhg_p1", "unprecond_pdhg", "atomic_pdhg", "ruiz_pdhg",
+            "cupdlpx_ruiz_pc_p1", "cupdlpx_ruiz_pc_p05", "cupdlpx_l2_ruiz",
+        ):
             d, lam, omega, it_done, n_rst = _run_pdhg_inner(
                 prob, act, d, lam, omega, inner_iters, cfg, engine_mode,
                 d0_or_c_32, w_param_32, w_tilde_32, tol_act_feas, tol_act_gap,
@@ -1841,11 +1938,12 @@ def solve_tropmet(
     del D_buf_32, viol_buf_32
 
     # --- Phase 2: Native A100 FP64 Polish (support-pruned for memory safety!) ---
-    d_final = d.to(torch.float64)
+    d_final = torch.clamp(prob.d0.to(torch.float64), 0.0, float(prob.U)) if zero_viol_shortcircuit else d.to(torch.float64)
     lam_final = lam.to(torch.float64) if lam is not None else None
 
-    if cfg.fp64_polish and engine_mode in (
-        "tropmet_pdhg", "tropmet_dual_fista", "gpu_paf_pierra", "ruiz_pdhg", "unprecond_pdhg", "atomic_pdhg"
+    if (not zero_viol_shortcircuit) and cfg.fp64_polish and engine_mode in (
+        "tropmet_pdhg", "tropmet_pdhg_p1", "tropmet_dual_fista", "gpu_paf_pierra", "ruiz_pdhg", "unprecond_pdhg", "atomic_pdhg",
+        "cupdlpx_ruiz_pc_p1", "cupdlpx_ruiz_pc_p05", "cupdlpx_l2_ruiz",
     ):
         cert_pre = certify_solution_fp64(prob, d_final, act, lam_final, verify_lifted=False)
         best_d_p2 = d_final.clone()
