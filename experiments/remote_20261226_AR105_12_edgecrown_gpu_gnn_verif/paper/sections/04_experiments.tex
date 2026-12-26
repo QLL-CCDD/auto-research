@@ -1,0 +1,203 @@
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Experimental Setup and Fairness Protocol}
+\label{sec:setup}
+
+\textbf{Datasets, models, and sampling.}
+We evaluate unmodified PyTorch Geometric 2- and 3-layer ReLU GNNs ($H=32$) on Planetoid~\citep{yang2016revisiting}---Cora ($2{,}708$ nodes), CiteSeer ($3{,}327$), held-out PubMed ($19{,}717$ nodes, $44{,}324$ edges)---and TUDataset~\citep{morris2020tudataset}---held-out IMDB-BINARY ($1{,}000$), PTC\_MR ($344$), PROTEINS ($1{,}113$), and MUTAG ($188$). One locked solver configuration ($2$L: $20/8$ root/node steps, $B=1024$, max $2048$ nodes; $3$L: $12/4$ steps, $B=256$, max $512$ nodes; lr $0.25$) is evaluated across $3$ genuinely independent GNN seeds ($[101,102,103]$; zero retuning). Throughout, $n=300$ ($n=150$ for $3$L/multi-class) denotes $3$ independent models $\times 100$ (or $50$) queries/seed. Planetoid queries come strictly from held-out \texttt{test\_mask} (natural node-ID overlap across the $3$ models); small TU model accuracy is measured on a $20\%$ held-out split (disclosing modest PTC\_MR $2$L GIN accuracy $44.9\%\text{--}55.1\%$, mean $51.2\%$; Appendix Table~\ref{tab:app_protocol_acc}), while queries sample $100$ correctly classified graphs/seed from the full pool per standard GNN verification practice.
+
+\textbf{Hardware, timeout symmetry, and baselines.}
+All arms run on one RTX 4090 GPU and $16$ CPU cores in strict \texttt{torch.float32} (\texttt{allow\_tf32=False}) with pre-warmed persistent $16$-worker CPU pools. Timeout caps: GPU wavefronts use a shared $20.0$\,s batch-total cap ($N=100$ for $2$L, $N=50$ for $3$L), \textsc{EdgeCROWN-CPU16} uses $20.0$\,s/inst ($16$ workers), and external CPU MILP baselines use $4.0$\,s/inst ($16$ workers; $25\text{--}29$\,s total wall). Baselines comprise: (i) exact CPU GIN solvers \textsc{HiGHS-16c}~\citep{huangfu2018parallelizing}, \textsc{SCIP-MPNN}~\citep{hojny2024verifying}, and our faithful HiGHS-backed incremental ReLU re-implementation \textsc{GNNev-Incr}~\citep{liu2026gnnev} (vs.\ original Gurobi); (ii) our faithful HiGHS MILP re-implementation of \textsc{Zügner-KDD20}~\citep{zugner2020certifiable} (incomplete fixed-ReLU + bilinear, \texttt{ROBUST}/\texttt{UNKNOWN} only); (iii) GPU steelmen \textsc{Box-LiRPA-GPU} (GenBaB-style box relaxation) and \textsc{IBP-BaB-Sparse} (sparse active-node IBP-Knapsack BaB); and (iv) \textsc{EdgeCROWN-CPU16}. To avoid AM-GM upward bias on sub-second suites, \emph{every} speedup reports geometric mean of per-seed ratios ($\mathrm{gmean}$) and/or ratio of $3$-seed mean wall times ($\mathrm{RoM}$).
+
+\textbf{Soundness audit.}
+Across $1{,}340$ exhaustive checks and $5{,}250$ confirmation queries, \EdgeCROWN{} incurs $0$ soundness violations, $0$ contradictions, and $0$ invalid unmodified-PyG witnesses, with $19{,}717$-node PubMed PyG parity error $\le 1.02{\times}10^{-6}$ clean / $\le 7.21{\times}10^{-7}$ perturbed (Appendix~\ref{app:soundness_ablation}) and peak VRAM $7{,}014.8$\,MiB ($6.85$\,GiB).
+
+\subsection{Planetoid Verification and Pillar Ablations}
+\label{sec:exp_planetoid}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Planetoid 2-layer exact verification ($Q=3$, $N=100$, $3$ seeds $[101,102,103]$, $n=300$).} Unbiased $\mathrm{gmean}/\mathrm{RoM}$ speedups. \textsc{IBP-BaB-Sparse} is faster per node (\texttt{ms/nd}) on every suite yet loses in exactness and wall time. \textsc{Zügner-KDD20} is incomplete (GCN only).}
+\label{tab:planetoid_main}
+\scriptsize
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{EdgeCROWN-GPU (Ours)}} & \multicolumn{2}{c}{\textbf{IBP-BaB-Sparse}} & \textbf{Box-LiRPA} & \textbf{Zügner-20} & \multicolumn{2}{c}{\textbf{EdgeCROWN-CPU16}} & \textbf{Gray-Zone} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){9-10}
+Suite ($Q=3$) & Exact / \textbf{ROB} & Wall (s) & \texttt{ms/nd} & Exact / Wall & \texttt{ms/nd} & Exact (\%) & Exact / ROB & Wall (s) & GPU ($\mathrm{gm}/\mathrm{RoM}$) & Closed (\%) \\
+\midrule
+PubMed GCN (ind) & \textbf{99.0} / \textbf{89.0} & 2.11 & 0.467 & 64.3 / 5.30 & 0.056 & 93.3 & 76.3 / 76.3 & 15.27 & 7.23$\times$ / 7.22$\times$ & 98.4 \\
+PubMed GCN (dir2h) & \textbf{96.3} / \textbf{55.7} & 3.34 & 0.198 & 41.7 / 9.83 & 0.075 & 83.7 & 13.3 / 13.3 & 18.06 & 5.46$\times$ / 5.40$\times$ & 93.8 \\
+PubMed SAGE (ind) & \textbf{100.0} / \textbf{96.7} & 0.37 & 2.340 & 97.0 / 1.36 & 0.147 & 99.3 & --- & 0.84 & 2.43$\times$ / 2.24$\times$ & 100.0 \\
+PubMed GIN (ind) & \textbf{100.0} / \textbf{93.0} & 0.15 & 1.537 & 86.0 / 2.29 & 0.050 & 88.7 & --- & 1.10 & 7.10$\times$ / 7.11$\times$ & 100.0 \\
+\midrule
+Cora GCN (ind) & \textbf{99.3} / \textbf{92.0} & 1.99 & 0.282 & 15.3 / 7.66 & 0.041 & 85.3 & 47.0 / 47.0 & 10.72 & 5.01$\times$ / 5.38$\times$ & 99.3 \\
+Cora GCN (dir2h) & \textbf{97.0} / \textbf{64.3} & 4.58 & 0.194 & 30.3 / 13.62 & 0.089 & 60.3 & 0.0 / 0.0 & 21.42 & 4.68$\times$ / 4.68$\times$ & 95.5 \\
+CiteSeer GCN (ind) & \textbf{99.0} / \textbf{93.3} & 2.17 & 0.349 & 17.7 / 9.75 & 0.054 & 92.3 & 45.3 / 45.3 & 11.77 & 5.51$\times$ / 5.43$\times$ & 98.9 \\
+CiteSeer GCN (dir2h) & \textbf{98.0} / \textbf{68.0} & 5.91 & 0.204 & 25.0 / 16.08 & 0.096 & 58.7 & 0.0 / 0.0 & 20.84 & 3.52$\times$ / 3.52$\times$ & 96.7 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_planetoid_pareto.pdf}
+  \caption{\textbf{Planetoid 2L GCN certification and direct+2-hop pillar ablations ($3$ seeds, $n=300$).} \emph{(a)} Exact rate ($\pm 1\sigma$) across all $6$ citation GCN suites (PM: PubMed; CS: CiteSeer). \emph{(b)} Mean Exact\% vs.\ BaB nodes across the three \texttt{direct2hop} suites, isolating each algorithmic pillar.}
+  \label{fig:planetoid}
+\end{figure*}
+
+Table~\ref{tab:planetoid_main} and Figure~\ref{fig:planetoid} show \EdgeCROWN{} resolves $96.3\%\text{--}100.0\%$ of 2L citation queries and closes $93.8\%\text{--}100.0\%$ of the gray zone:
+\begin{itemize}[leftmargin=1.15em,itemsep=0.5pt,topsep=1.5pt]
+\item \textbf{Tightness defeats raw node speed.} $0$-step \textsc{IBP-BaB-Sparse} runs faster per BaB node than $8$-step \EdgeCROWN{} on all $17/17$ suite means ($50/51$ suite-seeds; Appendix Table~\ref{tab:app_full_17suites}), yet tree explosion stalls it at $0.0\%\text{--}1.0\%$ \texttt{ROBUST} on \texttt{direct2hop} while \EdgeCROWN{} certifies $55.7\%\text{--}68.0\%$ \texttt{ROBUST} and runs $2.51{\times}\text{--}14.86{\times}$ faster ($\mathrm{gmean}$; \texttt{PubMed\_SAGE}: $3.85{\times}$ $\mathrm{gmean}$ / $3.65{\times}$ $\mathrm{RoM}$ vs.\ \textsc{IBP-BaB-Sparse}, $2.43{\times}/2.24{\times}$ vs.\ CPU16).
+\item \textbf{Incomplete GCN certifiers collapse on direct edits.} Without target-degree stratification or branching, \textsc{Zügner-KDD20} reaches $45.3\%\text{--}76.3\%$ \texttt{ROBUST} on indirect edits but drops to $0.0\%$ on Cora/CiteSeer \texttt{direct2hop} ($13.3\%$ PubMed); \EdgeCROWN{} gains $+54.7\text{--}73.0$\,pp over \textsc{IBP-BaB-Sparse} and $+12.7\text{--}39.3$\,pp over \textsc{Box-LiRPA-GPU}.
+\item \textbf{Every pillar contributes.} On \texttt{direct2hop} (Table~\ref{tab:ablations_direct2hop}), removing dual-sensitivity branching (\textsc{Rand-Branch}), knapsack coupling (\textsc{Box-LiRPA}), or optimizable $\mu$ (\textsc{Fixed-$\mu$}) inflates nodes $2.6{\times}\text{--}5.0{\times}$; dropping stratification (\textsc{No-Strat}) inflates nodes $1.2{\times}\text{--}2.1{\times}$ ($-7.3$\,pp on CiteSeer); cold-starting (\textsc{Cold-Start}) slows wall time $1.08{\times}\text{--}1.31{\times}$.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Pillar ablations on \texttt{direct2hop} 2L GCN ($Q=3$, $3$ seeds).}}
+\label{tab:ablations_direct2hop}
+\fontsize{6.4pt}{7.4pt}\selectfont
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{1.0pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{PubMed}} & \multicolumn{2}{c}{\textbf{Cora}} & \multicolumn{2}{c}{\textbf{CiteSeer}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Variant & Ex/ROB & Nd/s & Ex/ROB & Nd/s & Ex/ROB & Nd/s \\
+\midrule
+\textbf{EdgeCROWN-GPU} & \textbf{96.3}/\textbf{55.7} & \textbf{168}/3.34 & \textbf{97.0}/\textbf{64.3} & \textbf{236}/4.58 & \textbf{98.0}/\textbf{68.0} & \textbf{290}/5.91 \\
+No-Strat & 96.0/55.3 & 209/3.34 & 93.7/61.3 & 365/4.72 & 90.7/61.0 & 612/8.41 \\
+Cold-Start & 96.0/55.3 & 169/4.29 & 95.7/63.0 & 282/4.93 & 93.7/63.7 & 422/7.75 \\
+Fixed-$\mu$ & 90.3/49.7 & 437/6.14 & 84.7/52.0 & 638/9.03 & 77.0/47.0 & 814/12.61 \\
+Box-LiRPA-GPU & 83.7/44.7 & 572/6.04 & 60.3/29.7 & 1176/12.20 & 58.7/29.7 & 1198/13.93 \\
+Rand-Branch & 74.7/34.3 & 673/12.12 & 68.3/35.7 & 878/15.36 & 45.7/16.3 & 1061/19.72 \\
+IBP-BaB-Sparse & 41.7/1.0 & 1317/9.83 & 30.3/0.0 & 1526/13.62 & 25.0/0.0 & 1681/16.08 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Exact GIN Verification vs.\ CPU MILP Solvers}
+\label{sec:exp_milp}
+
+To prevent degenerate attack-dominated speedups, we isolate all $<20\%$-\texttt{ROBUST} TU suites in Section~\ref{sec:boundaries} and anchor exact MILP benchmarks strictly on the four non-degenerate ($\ge 20\%$ \texttt{ROBUST}) GIN suites (Table~\ref{tab:tu_milp_a2}, Figure~\ref{fig:tu_milp}). A symmetric \emph{Shared-Primal} audit verifies identical post-attack survivors across every solver, isolating pure \texttt{ROBUST}-only verification time from shared prescreen overhead $t_{\mathrm{primal}}$.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Non-degenerate ($\ge 20\%$ ROBUST) GIN exact verification vs.\ 16-core CPU MILP solvers ($3$ seeds, $n=300$).} Left: cold end-to-end exactness, \texttt{ROBUST}\%, wall time, and $\mathrm{RoM}$ speedup. Right: symmetric shared-primal \texttt{ROBUST}-only wall time, unbiased $\mathrm{gmean}/\mathrm{RoM}$ speedup, and total shared-primal $\mathrm{RoM}$ (including $t_{\mathrm{primal}}$).}
+\label{tab:tu_milp_a2}
+\scriptsize
+\renewcommand{\arraystretch}{0.90}
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Cold End-to-End ($N=100$)}} & \multicolumn{5}{c}{\textbf{Symmetric Shared-Primal Audit}} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-10}
+Suite (Surv.\ / $t_{\mathrm{primal}}$) & Solver & Exact / \textbf{ROB} & Wall (s) & Cold $\mathrm{RoM}$ & Sym Ex / \textbf{ROB} & ROB Wall (s) & ROB $\mathrm{gm}$ & ROB $\mathrm{RoM}$ & Tot $\mathrm{RoM}$ \\
+\midrule
+\multirow{5}{*}{\makecell[l]{\textbf{IMDB-BIN GIN}\\(\texttt{del}, $Q=3$)\\85.3 surv / 1.88\,s}}
+ & \textbf{EdgeCROWN-GPU} & \textbf{100.0} / \textbf{85.3} & \textbf{1.09} & 1.00$\times$ & \textbf{100.0} / \textbf{85.3} & \textbf{1.05} & 1.00$\times$ & 1.00$\times$ & 1.00$\times$ \\
+ & EdgeCROWN-CPU16 & 100.0 / 85.3 & 2.79 & 2.56$\times$ & 100.0 / 85.3 & 2.70 & 2.51$\times$ & 2.58$\times$ & 1.57$\times$ \\
+ & HiGHS-16c & 97.7 / 83.0 & 14.90 & 13.65$\times$ & 97.7 / 83.0 & 13.62 & 13.02$\times$ & 13.00$\times$ & 5.29$\times$ \\
+ & SCIP-MPNN & 97.3 / 84.0 & 22.00 & 20.15$\times$ & 99.0 / 84.3 & 19.35 & 18.52$\times$ & 18.47$\times$ & 7.25$\times$ \\
+ & GNNev-Incr & 96.0 / 81.3 & 11.94 & 10.94$\times$ & 96.0 / 81.3 & 10.92 & 10.33$\times$ & 10.42$\times$ & 4.37$\times$ \\
+\midrule
+\multirow{5}{*}{\makecell[l]{\textbf{PTC\_MR GIN}\\(\texttt{del}, $Q=3$)\\41.7 surv / 0.46\,s}}
+ & \textbf{EdgeCROWN-GPU} & \textbf{100.0} / \textbf{41.3} & \textbf{0.79} & 1.00$\times$ & \textbf{100.0} / \textbf{41.3} & \textbf{0.70} & 1.00$\times$ & 1.00$\times$ & 1.00$\times$ \\
+ & EdgeCROWN-CPU16 & 100.0 / 41.3 & 1.78 & 2.25$\times$ & 100.0 / 41.3 & 1.46 & 1.99$\times$ & 2.08$\times$ & 1.65$\times$ \\
+ & HiGHS-16c & 100.0 / 41.3 & 4.10 & 5.17$\times$ & 100.0 / 41.3 & 2.32 & 3.25$\times$ & 3.31$\times$ & 2.40$\times$ \\
+ & SCIP-MPNN & 98.0 / 39.7 & 20.67 & 26.10$\times$ & 98.3 / 39.7 & 9.26 & 11.88$\times$ & 13.19$\times$ & 8.37$\times$ \\
+ & GNNev-Incr & 99.7 / 41.0 & 4.26 & 5.38$\times$ & 100.0 / 41.3 & 3.33 & 4.79$\times$ & 4.74$\times$ & 3.26$\times$ \\
+\midrule
+\multirow{5}{*}{\makecell[l]{\textbf{PROTEINS GIN}\\(\texttt{fullAddDel}, $Q=3$)\\48.0 surv / 4.40\,s}}
+ & \textbf{EdgeCROWN-GPU} & \textbf{86.0} / \textbf{34.0} & \textbf{8.10} & 1.00$\times$ & \textbf{86.0} / \textbf{34.0} & \textbf{8.21} & 1.00$\times$ & 1.00$\times$ & 1.00$\times$ \\
+ & EdgeCROWN-CPU16 & 83.7 / 31.7 & 36.12 & 4.46$\times$ & 83.3 / 31.3 & 36.24 & 4.48$\times$ & 4.41$\times$ & 3.22$\times$ \\
+ & HiGHS-16c & 70.3 / 26.0 & 28.79 & 3.56$\times$ & 78.0 / 26.0 & 15.18 & 1.90$\times$ & 1.85$\times$ & 1.55$\times$ \\
+ & SCIP-MPNN & 58.7 / 28.3 & 28.65 & 3.54$\times$ & 80.7 / 28.7 & 15.11 & 1.90$\times$ & 1.84$\times$ & 1.55$\times$ \\
+ & GNNev-Incr & 63.0 / 15.7 & 28.69 & 3.54$\times$ & 67.7 / 15.7 & 15.21 & 1.91$\times$ & 1.85$\times$ & 1.56$\times$ \\
+\midrule
+\multirow{5}{*}{\makecell[l]{\textbf{PubMed GIN}\\(\texttt{indAddDel}, $Q=3$)\\93.0 surv / 3.11\,s}}
+ & \textbf{EdgeCROWN-GPU} & \textbf{100.0} / \textbf{93.0} & \textbf{0.15} & 1.00$\times$ & \textbf{100.0} / \textbf{93.0} & \textbf{0.065} & 1.00$\times$ & 1.00$\times$ & 1.00$\times$ \\
+ & EdgeCROWN-CPU16 & 100.0 / 93.0 & 1.10 & 7.11$\times$ & 100.0 / 93.0 & 0.448 & 8.13$\times$ & 6.88$\times$ & 1.12$\times$ \\
+ & HiGHS-16c & 100.0 / 93.0 & 1.06 & 6.87$\times$ & 100.0 / 93.0 & 0.643 & 11.34$\times$ & 9.88$\times$ & 1.18$\times$ \\
+ & SCIP-MPNN & 100.0 / 93.0 & 0.81 & 5.22$\times$ & 100.0 / 93.0 & 0.763 & 13.80$\times$ & 11.72$\times$ & 1.22$\times$ \\
+ & GNNev-Incr & 100.0 / 93.0 & 0.92 & 5.95$\times$ & 100.0 / 93.0 & 0.540 & 9.82$\times$ & 8.29$\times$ & 1.15$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_tu_symmetric_milp.pdf}
+  \caption{\textbf{Non-degenerate exact GIN verification vs.\ 16-core CPU MILP ($3$ seeds, $n=300$).} \emph{(a)} Unbiased \texttt{ROBUST}-only speedups (bars: $\mathrm{RoM}$; diamonds: $\mathrm{gmean}$; PubMed total shared-primal speedup is $1.12{\times}\text{--}1.22{\times}$ due to $3.11$\,s prescreen). \emph{(b)} Shared-primal \texttt{PROTEINS} ($Q=3$): \EdgeCROWN{} certifies $+8.0\text{--}18.3$\,pp more \texttt{ROBUST} graphs than HiGHS and GNNev-Incr.}
+  \label{fig:tu_milp}
+\end{figure*}
+
+On \texttt{IMDB-BIN} (\texttt{del} $Q=3$, $85.3\%$ \texttt{ROBUST}), \EdgeCROWN{} reaches $100.0\%$ exactness in $1.09$\,s cold ($13.65{\times}$ $\mathrm{RoM}$ vs.\ HiGHS-16c, $20.15{\times}$ vs.\ SCIP-MPNN, $10.94{\times}$ vs.\ GNNev-Incr) and $13.00{\times}$ $\mathrm{RoM}$ ($13.02{\times}$ $\mathrm{gmean}$) \texttt{ROBUST}-only. On \texttt{PROTEINS} \texttt{fullAddDel} ($Q=3$, avg.\ $159.1$ candidate pairs), CPU MILP solvers time out on hard robust graphs while \EdgeCROWN{} reaches $86.0\%$ exact ($+15.7$\,pp vs.\ cold HiGHS) and $34.0\%$ \texttt{ROBUST} ($+8.0$\,pp vs.\ HiGHS, $+18.3$\,pp vs.\ GNNev-Incr). On \texttt{PubMed} GIN, \EdgeCROWN{} finishes \texttt{ROBUST}-only certification in $0.065$\,s ($9.88{\times}$ $\mathrm{RoM}$ / $11.34{\times}$ $\mathrm{gmean}$ vs.\ HiGHS-16c, $11.72{\times}/13.80{\times}$ vs.\ SCIP, $6.88{\times}/8.13{\times}$ vs.\ CPU16), while total shared-primal speedup is $1.12{\times}\text{--}1.22{\times}$ because prescreen takes $3.11$\,s. Non-degenerate TU GraphSAGE suites match this trend ($100.0\%$ exact on \texttt{PTC\_MR\_SAGE}, $89.0\%$ on \texttt{IMDB\_BIN\_SAGE}, $3.24{\times}\text{--}3.42{\times}$ $\mathrm{gmean}$ vs.\ CPU16; Appendix Table~\ref{tab:app_full_17suites}).
+
+\subsection{3-Layer Depth Dissection and Multi-Class Margins}
+\label{sec:exp_3l}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{3-layer depth dissection (\texttt{del\_2hop}, $Q=3$, $N=50$/seed, $n=150$) and exact multi-class verification ($\forall c' \neq y^*$, $N=50$/seed, $n=150$).} Full \textsc{3L-CROWN} hits the $20$\,s GPU batch cap on Cora ($15.1{\times}\text{--}20.5{\times}$ higher \texttt{ms/nd}); hybrid \IBPInterm{} unlocks $98.7\%\text{--}99.3\%$ exactness in $1.65\text{--}2.10$\,s.}
+\label{tab:depth3_multiclass}
+\scriptsize
+\renewcommand{\arraystretch}{0.91}
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}llcccccc|lcccc@{}}
+\toprule
+\multicolumn{8}{c}{\textbf{3-Layer GCN Depth Dissection (\texttt{del\_2hop}, $Q=3$, $3$-hop $V_3(v_0)$)}} & \multicolumn{5}{c}{\textbf{Multi-Class Exact ($\forall c' \neq y^*$, \texttt{indAddDel}, $Q=3$)}} \\
+\cmidrule(lr){1-8}\cmidrule(lr){9-13}
+Suite & Arm & Root & Nd & \texttt{ms/nd} & Ex / \textbf{ROB} & Wall & vs.\ IBPI & Data ($C$) & Arm & ROB & Ex & Wall \\
+\midrule
+\multirow{5}{*}{\makecell[l]{\textbf{Cora}\\\textbf{GCN3L}}}
+ & \textbf{3L-IBPInterm (GPU)} & $-29.27$ & 85.3 & 0.492 & \textbf{99.3} / \textbf{76.7} & \textbf{2.10} & 1.00$\times$ & \multirow{4}{*}{\makecell[l]{\textbf{Cora}\\($C=7$)}} & \textbf{EdgeCROWN-MC} & \textbf{90.7} & \textbf{99.3} & \textbf{4.03} \\
+ & 3L-IBPInterm (CPU16) & $-29.27$ & 85.1 & 1.857 & 99.3 / 76.7 & 7.99 & 3.81$\times$ & & Box-LiRPA-GPU & 75.3 & 84.0 & 5.71 \\
+ & 3L-CROWN (GPU) & $-22.07$ & 42.7 & 10.063 & 52.0 / 29.3 & 21.46 & 10.24$\times$ & & IBP-BaB-Sparse & 5.3 & 14.0 & 21.14 \\
+ & 3L-CROWN (CPU16) & $-22.08$ & 33.8 & 28.244 & 74.0 / 51.3 & 46.73 & 22.29$\times$ & & EdgeCROWN-CPU16 & 90.7 & 99.3 & 9.70 \\
+\cmidrule(lr){9-13}
+ & IBP-BaB-Sparse & $-93.83$ & 357.4 & 0.147 & 45.3 / 22.7 & 2.62 & 1.25$\times$ & \multirow{4}{*}{\makecell[l]{\textbf{CiteSeer}\\($C=6$)}} & \textbf{EdgeCROWN-MC} & \textbf{92.7} & \textbf{99.3} & \textbf{3.18} \\
+\cmidrule(lr){1-8}
+\multirow{5}{*}{\makecell[l]{\textbf{CiteSeer}\\\textbf{GCN3L}}}
+ & \textbf{3L-IBPInterm (GPU)} & $-25.60$ & 60.3 & 0.554 & \textbf{98.7} / \textbf{76.0} & \textbf{1.65} & 1.00$\times$ & & Box-LiRPA-GPU & 88.7 & 95.3 & 3.33 \\
+ & 3L-IBPInterm (CPU16) & $-25.60$ & 60.5 & 1.606 & 98.7 / 76.0 & 5.13 & 3.11$\times$ & & IBP-BaB-Sparse & 13.3 & 18.7 & 20.08 \\
+ & 3L-CROWN (GPU) & $-19.43$ & 42.4 & 8.316 & 92.7 / 70.0 & 17.79 & 10.78$\times$ & & EdgeCROWN-CPU16 & 92.7 & 99.3 & 8.91 \\
+\cmidrule(lr){9-13}
+ & 3L-CROWN (CPU16) & $-19.49$ & 33.3 & 22.796 & 87.3 / 64.7 & 38.11 & 23.08$\times$ & \multirow{4}{*}{\makecell[l]{\textbf{PubMed}\\($C=3$)}} & \textbf{EdgeCROWN-MC} & \textbf{90.0} & \textbf{98.7} & \textbf{2.28} \\
+ & IBP-BaB-Sparse & $-88.83$ & 316.9 & 0.146 & 56.0 / 33.3 & 2.31 & 1.40$\times$ & & Box-LiRPA-GPU & 85.3 & 94.0 & 3.04 \\
+ & & & & & & & & & IBP-BaB-Sparse & 55.3 & 64.0 & 4.83 \\
+ & & & & & & & & & EdgeCROWN-CPU16 & 90.0 & 98.7 & 7.40 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_depth3_multiclass.pdf}
+  \caption{\textbf{3-layer depth Pareto dissection and multi-class margin verification ($3$ seeds, $n=150$).} \emph{(a)} Hybrid \IBPInterm{} eliminates the $15.1{\times}\text{--}20.5{\times}$ Layer-2 backward-CROWN bottleneck. \emph{(b)} Exact all-class verification ($\forall c' \neq y^*$) sustains $98.7\%\text{--}99.3\%$ exactness.}
+  \label{fig:depth3_mc}
+\end{figure*}
+
+Table~\ref{tab:depth3_multiclass} and Figure~\ref{fig:depth3_mc} dissect $3$-layer GCNs under exact $3$-hop receptive fields (\texttt{del\_2hop}, $Q=3$). Full \textsc{3L-CROWN} gives tighter root bounds on $150/150$ instances and fewer nodes on jointly solved queries ($48/78$ Cora, $103/137$ CiteSeer), but dense Layer-2 CROWN inflates \texttt{ms/nd} by $20.47{\times}$ on Cora ($10.06$ vs.\ $0.49$) and $15.14{\times}$ on CiteSeer ($8.32$ vs.\ $0.55$), causing \textsc{3L-CROWN} to hit the $20$\,s GPU batch cap on Cora ($52.0\%$ exact in $21.46$\,s vs.\ CPU16 $74.0\%$ in $46.73$\,s under $20$\,s/inst). Replacing only Layer-2 intermediate bounds with IBP while preserving full $3$-layer \EdgeDual{} backward propagation (\IBPInterm{}) resolves $71$ timed-out Cora queries ($0$ reversed), achieving $99.3\%$ exact ($76.7\%$ \texttt{ROBUST}) in $2.10$\,s ($3.74{\times}$ $\mathrm{gmean}$ / $3.81{\times}$ $\mathrm{RoM}$ vs.\ CPU16 \textsc{3L-IBPInterm} at $7.99$\,s) and $98.7\%$ in $1.65$\,s on CiteSeer ($2.76{\times}$ $\mathrm{gmean}$ / $3.11{\times}$ $\mathrm{RoM}$ vs.\ CPU16 at $5.13$\,s). On exact multi-class margins ($\forall c' \neq y^*$), \EdgeCROWN{} reaches $98.7\%\text{--}99.3\%$ exactness across Cora, CiteSeer, and PubMed ($2.41{\times}\text{--}3.24{\times}$ $\mathrm{RoM}$ vs.\ CPU16, $0$ contradictions).
+
+\subsection{Operating Boundaries and Practical Guidance}
+\label{sec:boundaries}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_failure_boundaries.pdf}
+  \caption{\textbf{Honest operating boundaries across batching, low-robustness TU suites, graph-level GCN, and 3L dense scaling.} \emph{(a)} $N=1$ vs.\ $N=100$ $\mathrm{RoM}$ across all $17$ suites. \emph{(b)} Excluded $<20\%$-\texttt{ROBUST} TU suites plus out-of-scope \texttt{MUTAG\_GCN} ($7.0\%$ exact). \emph{(c)} Dense $M \in \{100,300,500\}$ root-bound explosion for $L=3$ (VRAM $\le 2.26$\,GiB).}
+  \label{fig:boundaries}
+\end{figure*}
+
+Figure~\ref{fig:boundaries} maps four concrete boundaries (full tables in Appendix~\ref{app:full_tables}--\ref{app:soundness_ablation}):
+\begin{enumerate}[leftmargin=1.15em,itemsep=0.5pt,topsep=1.5pt]
+\item \textbf{$N=1$ vs.\ batched $N=100$ hardware regime.} Warm CPU16 beats GPU on $14/15$ $2$L suites at $N=1$ ($0.38{\times}\text{--}0.94{\times}$; \texttt{CiteSeer\_dir2h} $1.12{\times}$, $3$L $1.78{\times}\text{--}1.82{\times}$) due to CUDA launch latency; GPU wavefronts cross over at $N \in [4,32]$ and reach $1.76{\times}\text{--}7.22{\times}$ $\mathrm{RoM}$ at $N=100$. \emph{Use CPU16 for $N=1$ and \EdgeCROWN{} for $N \ge 16$.}
+\item \textbf{Low-robustness TU suites.} Attack-dominated suites---\texttt{MUTAG\_GIN\_fullAddDel\_Q3} ($0.0\%$ \texttt{ROBUST}), \texttt{ENZYMES\_GIN\_fullAddDel\_Q3} ($0.5\%$), TU SAGE \texttt{fullAddDel} ($0.0\%$), \texttt{PTC\_MR\_GIN\_fullAddDel\_Q2} ($17.0\%$), and \texttt{MUTAG\_GIN\_del\_Q3} ($19.0\%$)---are excluded from \texttt{ROBUST}-win claims; run primal attacks first.
+\item \textbf{Graph-level full-pair GCN and 3L dense $M \ge 100$ \texttt{add+del}.} Global sum-pooling couples all node degrees simultaneously (\texttt{MUTAG\_GCN\_fullAddDel\_Q3}: $7.0\%$ exact), while $3$L dense $M \in \{100,300,500\}$ \texttt{add+del} exhibits root-bound blowup ($|\mathrm{LB}|\approx 47\text{--}263$, VRAM $\le 2.26$\,GiB); both remain out of scope.
+\item \textbf{Negative scheduling ablation.} A multi-bucket prototype failed its $3{\times}$ GPU/CPU16 gate ($2.29{\times}$ vs.\ $5.18{\times}$ for single-wavefront packing on Cora GCN $Q=3$; Appendix Table~\ref{tab:app_soundness_and_neg_ablation}), confirming global wavefront pooling is essential.
+\end{enumerate}
