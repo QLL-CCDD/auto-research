@@ -124,7 +124,7 @@ def main() -> None:
             "PyJuice_Cat2_ParamMatched": pm,
             "param_ratio_pyjuice_over_ours": round(pm["n_params"] / ours_n_params_map[ds], 4),
             "delta_exact_kfs_minus_pyjuice_pm": delta,
-            "exact_kfs_wins": bool(delta < 0),
+            "outcome": "win" if delta < 0 else "loss",
         }
     summary["a3a_pyjuice_param_matched_win_count"] = wins_vs_pyjuice_pm
     summary["a3a_pyjuice_param_matched_total"] = len(a2["a3a_pyjuice_param_matched"])
