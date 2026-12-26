@@ -733,25 +733,7 @@ def _compute_layer1_preact_bounds(
     returning (L1, U1, T1, R1). Automatically chunks along B when B*N*H*M > 4e7
     to keep peak GPU VRAM strictly bounded (P0-6, < 4 GiB even at M=500).
     """
-    B, N, M = batch.B, batch.N, batch.M
-    H = w.W1.size(0)
-    # Note: non-IBP path computes sparse 2-endpoint active-node gathers and chunks along K_act internally!
-    # Only chunk along B for ibp_mode where [B, N, M, H] is allocated directly.
-    if ibp_mode:
-        elem_limit = 20_000_000 if outward_fp64 else 40_000_000
-        if B > 1 and (B * N * H * M) > elem_limit:
-            chunk_b = max(1, elem_limit // max(N * H * M, 1))
-            L1s, U1s, T1s, R1s = [], [], [], []
-            dev = batch.X.device
-            for s in range(0, B, chunk_b):
-                e = min(B, s + chunk_b)
-                idx = torch.arange(s, e, device=dev)
-                l1, u1, t1, r1 = _compute_layer1_preact_bounds_core(
-                    batch.gather(idx), w, _slice_geom(geom, s, e), Q_rem[s:e],
-                    box_only=box_only, ibp_mode=ibp_mode, outward_fp64=outward_fp64,
-                )
-                L1s.append(l1); U1s.append(u1); T1s.append(t1); R1s.append(r1)
-            return torch.cat(L1s, 0), torch.cat(U1s, 0), torch.cat(T1s, 0), torch.cat(R1s, 0)
+    # Both IBP and non-IBP paths now use sparse active-node compaction and chunk along K_act internally!
     return _compute_layer1_preact_bounds_core(
         batch, w, geom, Q_rem, box_only=box_only, ibp_mode=ibp_mode, outward_fp64=outward_fp64
     )
@@ -829,27 +811,42 @@ def _compute_layer1_preact_bounds_core(
             plo_vu = geom["p_lo_e"][b_idx, ev, eu].unsqueeze(2)
             phi_vu = geom["p_hi_e"][b_idx, ev, eu].unsqueeze(2)
 
-            # Lower coeff for node u from edge e=(u,v):
-            gL_uv = torch.where(Tv >= 0.0, plo_uv * Tv, phi_uv * Tv)
-            gU_uv = torch.where(Tv >= 0.0, phi_uv * Tv, plo_uv * Tv)
-            gL_vu = torch.where(Tu >= 0.0, plo_vu * Tu, phi_vu * Tu)
-            gU_vu = torch.where(Tu >= 0.0, phi_vu * Tu, plo_vu * Tu)
-
-            # Assemble [B, N, H, M] only via sparse incidence (or simple per-edge mask)
-            # For speed & exactness, build [B, N*H, M] in one vectorized scatter!
-            gL_all = torch.zeros((B, N, M, H), dtype=dtype, device=device)
-            gU_all = torch.zeros((B, N, M, H), dtype=dtype, device=device)
-            m_idx = torch.arange(M, device=device).unsqueeze(0).expand(B, M)
+            # Lower/upper coeff for node u from free edge e=(u,v) — using IDENTICAL sparse active-node
+            # compaction as EdgeCROWN/Veto1a (Gate-1 A3 parity: zero dense [B, N, M, H] allocation!)
             mask_f = is_free.unsqueeze(2)
-            gL_all[b_idx, eu, m_idx] = torch.where(mask_f, gL_uv, torch.zeros_like(gL_uv))
-            gL_all[b_idx, ev, m_idx] = torch.where(mask_f, gL_vu, torch.zeros_like(gL_vu))
-            gU_all[b_idx, eu, m_idx] = torch.where(mask_f, gU_uv, torch.zeros_like(gU_uv))
-            gU_all[b_idx, ev, m_idx] = torch.where(mask_f, gU_vu, torch.zeros_like(gU_vu))
+            gL_uv = torch.where(mask_f, torch.where(Tv >= 0.0, plo_uv * Tv, phi_uv * Tv), torch.zeros_like(Tv))
+            gU_uv = torch.where(mask_f, torch.where(Tv >= 0.0, phi_uv * Tv, plo_uv * Tv), torch.zeros_like(Tv))
+            gL_vu = torch.where(mask_f, torch.where(Tu >= 0.0, plo_vu * Tu, phi_vu * Tu), torch.zeros_like(Tu))
+            gU_vu = torch.where(mask_f, torch.where(Tu >= 0.0, phi_vu * Tu, plo_vu * Tu), torch.zeros_like(Tu))
 
-            gL_flat = gL_all.permute(0, 1, 3, 2).reshape(B, N * H, M)
-            gU_flat = gU_all.permute(0, 1, 3, 2).reshape(B, N * H, M)
-            L1 = L1 + _knapsack_min_sum(gL_flat, is_free, Q_rem, box_only=box_only).view(B, N, H)
-            U1 = U1 - _knapsack_min_sum(-gU_flat, is_free, Q_rem, box_only=box_only).view(B, N, H)
+            nm_bool = batch.node_mask > 0.5
+            if (w.task_type == "node") and (w.W3 is None):
+                b_ar = torch.arange(B, device=device)
+                active_u = (geom["P_U"][b_ar, batch.target_node] > 0.0) & nm_bool
+                active_u[b_ar, batch.target_node] = True
+            else:
+                active_u = nm_bool
+
+            au_b, au_u = active_u.nonzero(as_tuple=True)
+            K_act = int(au_b.numel())
+            if K_act > 0:
+                elem_lim = 12_000_000 if outward_fp64 else 28_000_000
+                k_chunk = max(64, elem_lim // max(M * H, 1))
+                for ks in range(0, K_act, k_chunk):
+                    ke = min(K_act, ks + k_chunk)
+                    kb = au_b[ks:ke]
+                    ku = au_u[ks:ke]
+                    eu_k = eu[kb]
+                    ev_k = ev[kb]
+                    is_f_k = is_free[kb]
+                    ku_col = ku.unsqueeze(1)
+                    hu_f = ((eu_k == ku_col) & is_f_k).to(dtype).unsqueeze(2)
+                    hv_f = ((ev_k == ku_col) & is_f_k).to(dtype).unsqueeze(2)
+                    gL_hm = (hu_f * gL_uv[kb] + hv_f * gL_vu[kb]).transpose(1, 2).contiguous()
+                    gU_hm = (hu_f * gU_uv[kb] + hv_f * gU_vu[kb]).transpose(1, 2).contiguous()
+                    Q_k = Q_rem[kb]
+                    L1[kb, ku] = L1[kb, ku] + _knapsack_min_sum(gL_hm, is_f_k, Q_k, box_only=box_only)
+                    U1[kb, ku] = U1[kb, ku] - _knapsack_min_sum(-gU_hm, is_f_k, Q_k, box_only=box_only)
     else:
         # Tight affine-in-delta Layer-1 bounds (captures cross-neighbor degree coupling too!)
         # Lower bound: Z_{u,h} >= sum_v (T1_pos[v,h]*P_lo[u,v](delta) + T1_neg[v,h]*P_hi[u,v](delta)) + const_bias
@@ -1018,45 +1015,54 @@ def _compute_layer2_preact_ibp(
 
         eu = batch.cand_u
         ev = batch.cand_v
-        m_idx = torch.arange(M, device=device).unsqueeze(0).expand(B, M)
         H = H1_L.size(2)
-        gL_all = torch.zeros((B, N, M, H), dtype=dtype, device=device)
-        gU_all = torch.zeros((B, N, M, H), dtype=dtype, device=device)
         mask_f = is_free.unsqueeze(2)
 
-        # Lower coeff: if s_act > 0 (add), adds wL * H1_L; if s_act < 0 (del), removes at most wU * H1_U!
+        # Lower/upper coeff for free edges in Layer 2 (sparse active-node compaction, Gate-1 A3 parity!):
+        # For 2L node clf, ONLY target_node is read (K_act=B instead of B*N — 60x faster!).
+        # For 3L node clf, ONLY active 1-hop neighbors of target_node are read.
+        # For graph clf, all valid nodes (chunked along K_act, zero dense [B, N, M, H] allocation!).
         plo_uv = geom["p_lo_e"][b_idx, eu, ev].unsqueeze(2)
         phi_uv = geom["p_hi_e"][b_idx, eu, ev].unsqueeze(2)
         plo_vu = geom["p_lo_e"][b_idx, ev, eu].unsqueeze(2)
         phi_vu = geom["p_hi_e"][b_idx, ev, eu].unsqueeze(2)
-        is_add = (geom["s_act"] > 0.5).unsqueeze(2)
 
-        # Careful: p_lo_e = wL * s_act, p_hi_e = wU * s_act.
-        # When s_act = +1: p_lo_e = +wL, p_hi_e = +wU.
-        #   Lower delta contribution is +wL * H1_L = plo * H1_L.
-        #   Upper delta contribution is +wU * H1_U = phi * H1_U.
-        # When s_act = -1: p_lo_e = -wL, p_hi_e = -wU (note: -wU <= -wL!).
-        #   In a_base=1, we added wL*H1_L to M2_L, and removing edge sets contribution to 0!
-        #   Wait: if we remove edge (delta=1), actual P*H1 drops from [wL*H1_L, wU*H1_U] to 0!
-        #   So lower bound drops by wL*H1_L (giving 0!), and upper bound drops by wU*H1_U (giving 0!)!
-        #   WAIT: check! For any h in [H1_L, H1_U], w in [wL, wU], a' = 1 - delta:
-        #     a' * w * h >= wL * H1_L * (1 - delta) = wL*H1_L + (-wL*H1_L)*delta = p_lo_c0*H1_L + p_lo_e*H1_L*delta!
-        #     a' * w * h <= wU * H1_U * (1 - delta) = wU*H1_U + (-wU*H1_U)*delta = p_hi_c0*H1_U + p_hi_e*H1_U*delta!
-        #   YES!! Because H1_L >= 0, H1_U >= 0, wL >= 0, wU >= 0, both are EXACT at delta=0 and delta=1!
         dL_uv = torch.where(mask_f, plo_uv * H1_L[b_idx, ev], torch.zeros_like(H1_L[b_idx, ev]))
         dU_uv = torch.where(mask_f, phi_uv * H1_U[b_idx, ev], torch.zeros_like(H1_U[b_idx, ev]))
         dL_vu = torch.where(mask_f, plo_vu * H1_L[b_idx, eu], torch.zeros_like(H1_L[b_idx, eu]))
         dU_vu = torch.where(mask_f, phi_vu * H1_U[b_idx, eu], torch.zeros_like(H1_U[b_idx, eu]))
 
-        gL_all[b_idx, eu, m_idx] = dL_uv
-        gL_all[b_idx, ev, m_idx] = dL_vu
-        gU_all[b_idx, eu, m_idx] = dU_uv
-        gU_all[b_idx, ev, m_idx] = dU_vu
+        nm_bool = batch.node_mask > 0.5
+        if w.task_type == "node" and w.W3 is None:
+            au_b = torch.arange(B, device=device)
+            au_u = batch.target_node
+        elif w.task_type == "node" and w.W3 is not None:
+            b_ar = torch.arange(B, device=device)
+            active_u = (geom["P_U"][b_ar, batch.target_node] > 0.0) & nm_bool
+            active_u[b_ar, batch.target_node] = True
+            au_b, au_u = active_u.nonzero(as_tuple=True)
+        else:
+            au_b, au_u = nm_bool.nonzero(as_tuple=True)
 
-        gL_flat = gL_all.permute(0, 1, 3, 2).reshape(B, N * H, M)
-        gU_flat = gU_all.permute(0, 1, 3, 2).reshape(B, N * H, M)
-        M2_L = M2_L + _knapsack_min_sum(gL_flat, is_free, Q_rem, box_only=box_only).view(B, N, H)
-        M2_U = M2_U - _knapsack_min_sum(-gU_flat, is_free, Q_rem, box_only=box_only).view(B, N, H)
+        K_act = int(au_b.numel())
+        if K_act > 0:
+            elem_lim = 12_000_000 if outward_fp64 else 28_000_000
+            k_chunk = max(64, elem_lim // max(M * H, 1))
+            for ks in range(0, K_act, k_chunk):
+                ke = min(K_act, ks + k_chunk)
+                kb = au_b[ks:ke]
+                ku = au_u[ks:ke]
+                eu_k = eu[kb]
+                ev_k = ev[kb]
+                is_f_k = is_free[kb]
+                ku_col = ku.unsqueeze(1)
+                hu_f = ((eu_k == ku_col) & is_f_k).to(dtype).unsqueeze(2)
+                hv_f = ((ev_k == ku_col) & is_f_k).to(dtype).unsqueeze(2)
+                gL_hm = (hu_f * dL_uv[kb] + hv_f * dL_vu[kb]).transpose(1, 2).contiguous()
+                gU_hm = (hu_f * dU_uv[kb] + hv_f * dU_vu[kb]).transpose(1, 2).contiguous()
+                Q_k = Q_rem[kb]
+                M2_L[kb, ku] = M2_L[kb, ku] + _knapsack_min_sum(gL_hm, is_f_k, Q_k, box_only=box_only)
+                M2_U[kb, ku] = M2_U[kb, ku] - _knapsack_min_sum(-gU_hm, is_f_k, Q_k, box_only=box_only)
 
     W2_pos = torch.clamp(w.W2, min=0.0)
     W2_neg = torch.clamp(w.W2, max=0.0)

@@ -75,7 +75,7 @@ def comb_space_size(M: int, Q: int) -> int:
     return sum(math.comb(M, k) for k in range(0, min(M, Q) + 1))
 
 
-def summarize_bab(res_list: list[VerifyResult], total_wall_s: float) -> dict[str, Any]:
+def summarize_bab(res_list: list[VerifyResult], total_wall_s: float, is_parallel_cpu: bool = False) -> dict[str, Any]:
     n = len(res_list)
     n_rob = sum(1 for r in res_list if r.status == "ROBUST")
     n_vul = sum(1 for r in res_list if r.status == "VULNERABLE")
@@ -85,6 +85,9 @@ def summarize_bab(res_list: list[VerifyResult], total_wall_s: float) -> dict[str
     nodes = [int(r.bab_nodes) for r in res_list]
     certs = [int(r.fp64_certified_subdomains) for r in res_list]
     fp64_wall = sum(float(r.fp64_cert_time_s) for r in res_list)
+    # B2 fix: for 16-worker parallel CPU pools, normalize FP64 worker-CPU-seconds by total worker-CPU-seconds!
+    fp64_denom = max(sum(times), 1e-9) if is_parallel_cpu else max(total_wall_s, 1e-9)
+    tot_nodes = max(sum(nodes), 1)
     invalid_w = sum(
         1 for r in res_list
         if r.status == "VULNERABLE" and (r.witness_check is None or not r.witness_check["valid_counterexample"])
@@ -104,9 +107,11 @@ def summarize_bab(res_list: list[VerifyResult], total_wall_s: float) -> dict[str
         "latency_ms_median": round(1000.0 * float(np.median(times)), 3),
         "latency_ms_sgeomean": round(1000.0 * shifted_geomean(times), 3),
         "bab_nodes_mean": round(float(np.mean(nodes)), 2),
+        "bab_nodes_total": int(sum(nodes)),
+        "ms_per_bab_node": round(1000.0 * float(total_wall_s) / tot_nodes, 4),
         "fp64_certs_total": int(sum(certs)),
         "fp64_wall_s": round(fp64_wall, 4),
-        "fp64_overhead_pct": round(100.0 * fp64_wall / max(total_wall_s, 1e-9), 2),
+        "fp64_overhead_pct": round(100.0 * fp64_wall / fp64_denom, 2),
         "invalid_witnesses": int(invalid_w),
     }
 
