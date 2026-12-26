@@ -9,11 +9,11 @@ Each hyperedge $r$ has weight $w_r > 0$ and cardinality-based submodular splitti
 This covers symmetric cuts ($\sqrt{j(k_r-j)}$, unit $\min(j, k_r-j)$) and asymmetric cuts ($\sqrt{j}$, $\log(1+j)$).
 Let $\hat{f}_r:\R^{k_r}\to\R$ be the Lov{\'a}sz extension of $f_r$ with base polytope $\Bpoly(f_r) = \{y_r \in \R^{k_r} : y_r(A) \le f_r(A)\;\forall A \subseteq S_r,\; y_r(S_r) = f_r(S_r)\}$~\citep{fujishige2005submodular}, and define the incidence gather operator $K : \R^N \to \R^{\nnz}$ by $(Kx)_r = x_{S_r}$, so $(K^\top y)_i = \sum_{r \ni i} y_{r,i}$.
 
-We unify three canonical hypergraph optimization problems via convex Fenchel duality:
+We unify True QDSFM ($p{=}2$), Prox-DSFM / $\ell_1$-TV ($p{=}1$), and Discrete DSFM via convex Fenchel duality (sums over $r \in [R]$):
 \begin{align}
-  \text{(QDSFM, }p{=}2\text{)}\;& \min_{x \in \R^N} \tfrac{1}{2}\|x{-}a\|_W^2 + \tfrac{1}{2}\!\sum_{r=1}^R w_r [\hat{f}_r(x_{S_r})]_+^2, \label{eq:qdsfm} \\
-  \text{(TV, }p{=}1\text{)}\;& \min_{x \in \R^N} \tfrac{1}{2}\|x{+}c\|_2^2 + \sum_{r=1}^R w_r \hat{f}_r(x_{S_r}), \label{eq:tv} \\
-  \text{(DSFM)}\;& \min_{x \in [0,1]^N} \langle c, x \rangle + \sum_{r=1}^R w_r \hat{f}_r(x_{S_r}), \label{eq:dsfm}
+  \text{(QDSFM)}\;& \min_{x \in \R^N} \tfrac{1}{2}\|x{-}a\|_W^2 + \tfrac{1}{2}\!{\textstyle\sum_r} w_r [\hat{f}_r(x_{S_r})]_+^2, \label{eq:qdsfm} \\
+  \text{(TV)}\;& \min_{x \in \R^N} \tfrac{1}{2}\|x\|_2^2 + \langle c, x\rangle + {\textstyle\sum_r} w_r \hat{f}_r(x_{S_r}), \label{eq:tv} \\
+  \text{(DSFM)}\;& \min_{x \in [0,1]^N} \langle c, x \rangle + {\textstyle\sum_r} w_r \hat{f}_r(x_{S_r}), \label{eq:dsfm}
 \end{align}
 where $W = \mathrm{diag}(W_1,\dots,W_N) \succ 0$ ($W{=}I$ unweighted; $W{=}D{=}\mathrm{diag}(d_i)$ for hypergraph PageRank).
 Using $\tfrac{1}{2}w_r [\hat{f}_r(u)]_+^2 = \max_{t_r \ge 0,\, y_r \in t_r \Bpoly(f_r)} \langle y_r, u \rangle - \frac{t_r^2}{2w_r}$, all three share the saddle-point form
@@ -21,7 +21,7 @@ Using $\tfrac{1}{2}w_r [\hat{f}_r(u)]_+^2 = \max_{t_r \ge 0,\, y_r \in t_r \Bpol
   \min_{x \in \R^N}\; \max_{y \in \R^{\nnz}}\; G(x) + \langle Kx, y \rangle - H^*(y),
   \label{eq:saddle}
 \end{equation}
-where $G(x)$ is diagonal separable ($\tfrac{1}{2}\|x-a\|_W^2$ for~\eqref{eq:qdsfm}, $\tfrac{1}{2}\|x+c\|_2^2$ for~\eqref{eq:tv}, or $\langle c, x\rangle + \iota_{[0,1]^N}(x)$ for~\eqref{eq:dsfm}) and $H^*(y) = \sum_{r=1}^R h_r^*(y_r)$ separates across hyperedges:
+where $G(x)$ is diagonal separable ($\tfrac{1}{2}\|x-a\|_W^2$ for~\eqref{eq:qdsfm}, $\tfrac{1}{2}\|x\|_2^2 + \langle c, x\rangle$ for~\eqref{eq:tv}, or $\langle c, x\rangle + \iota_{[0,1]^N}(x)$ for~\eqref{eq:dsfm}) and $H^*(y) = \sum_{r=1}^R h_r^*(y_r)$ separates across hyperedges:
 $h_r^*(y_r) = \iota_{w_r \Bpoly(f_r)}(y_r)$ for $p{=}1$/DSFM, and $h_r^*(y_r) = \inf_{t_r \ge 0:\, y_r \in t_r \Bpoly(f_r)} \frac{t_r^2}{2w_r}$ for $p{=}2$.
 
 \subsection{Block-Isotropic Incidence Preconditioning}
@@ -78,7 +78,7 @@ We permute hyperedges at load time into five contiguous CSR tiers in $O(\nnz)$ V
 \textbf{Tier 2 ($9 \le k_r \le 32$)}: 1 warp/edge, 32-lane \texttt{\_\_shfl\_xor\_sync} bitonic sort, 8-way local PAVA, 3-round tree merge-hull, and warp unpack;
 \textbf{Tiers 3a/3b ($33 \le k_r \le 128$ / $129 \le k_r \le 512$)}: 64- and 128-thread shared-memory CTAs running CUB \texttt{BlockRadixSort} + parallel tree merge-hull;
 \textbf{Tier 4 ($k_r > 512$)}: \texttt{cub::DeviceSegmentedRadixSort} + 256-thread CTA parallel merge-hull reusing dead sort buffers.
-The transpose $K^\top y$ runs via a zero-atomic node-centric CSR kernel splitting low-degree nodes ($d_i \le 64$, 1 thread/node) from hubs ($d_i > 64$, 1 warp/node).
+The transpose $K^\top y$ runs via a zero-atomic node-centric CSR kernel splitting low-degree nodes ($d_i \le 64$, 1 thread/node) from hubs ($d_i > 64$, one 256-thread CTA/node).
 The identical fused CUDA engine powers both \texttt{Inc-rHPDHG} and fused over-relaxed consensus ADMM ($\omega{=}1.5$, single-pass prep/post kernels, Boyd residual balancing $r_d = \rho\|K^\top(z - z_{\mathrm{prev}})\|_2$; \citealt{boyd2011distributed}), enforcing strict kernel parity.
 
 \subsection{Cancellation-Free Certificates and Pure-FP32 Warm-Start Polish}
@@ -111,14 +111,14 @@ We template all five tiers over \texttt{<T, AccT>}: the \texttt{\_f32} instantia
 \begin{algorithmic}[1]
 \STATE {\bfseries Input:} CSR $\mathcal{H}$, $p \in \{1,2\}$, $(W, w, a)$, $\varepsilon_{\mathrm{cert}} = 10^{-6}$.
 \STATE Partition $\mathcal{E}$ into 5 CSR tiers; compute $d_i^{(\alpha)}, \sigma_0$ (\cref{prop:precond}).
-\STATE \textbf{Stage 1 (Optional Pure-FP32 WS):} Run steps 5--9 in \texttt{<float,float>} until residual $\le \varepsilon_{\mathrm{ws}}$; cast $(x,y)$ to \texttt{float64}, keeping $\sigma_0$.
+\STATE \textbf{Stage 1 (Optional Pure-FP32 WS):} Run steps 5--13 in \texttt{<float,float>} (stopping on relative fixed-point residual $\le \varepsilon_{\mathrm{ws}}$ in place of step 10); cast $(x,y)$ to \texttt{float64}, keeping $\sigma_0$.
 \STATE \textbf{Stage 2 (FP64 Polish):} $(\bar{x}_a,\bar{y}_a) \leftarrow (x,y)$, $t_{\mathrm{in}}\leftarrow 0$, $\tau_i = \eta/(\sigma_0 d_i^{(\alpha)})$, $\sigma_r = \sigma_0 k_r^{-\alpha}$.
 \FOR{$k = 1, 2, \dots$}
   \STATE $x^{+} \leftarrow \mathrm{prox}_{\mathcal{T} G}(x - \mathcal{T} K^\top y)$;\quad $\bar{x} \leftarrow 2x^{+} - x$
   \STATE $(y^{+}, t) \leftarrow \mathrm{MergeHullCSR}_{p}(y + \Sigma K\bar{x},\, w/\sigma)$ \hfill{(\cref{prop:newton})}
   \STATE $t_{\mathrm{in}}\!+\!+$; Halpern reflection $(\rho{=}1.8)$ to $(x,y)$ toward $(\bar{x}_a,\bar{y}_a)$.
   \IF{$k \bmod 25 = 0$}
-    \STATE Evaluate FP64 gap (\cref{prop:cert}); {\bfseries return} if $\mathrm{rel\_gap} \le \varepsilon_{\mathrm{cert}}$.
+    \STATE Evaluate FP64 gap (\cref{prop:cert}) on dual-feasible $(x^+, y^+, t)$; {\bfseries return} if $\mathrm{rel\_gap} \le \varepsilon_{\mathrm{cert}}$.
     \STATE On restart: $\sigma_0 \leftarrow \sqrt{\sigma_0 \|\Delta y\|_{\Sigma_0^{-1}}/\|\Delta x\|_{D_x}}$; reset anchors.
   \ENDIF
 \ENDFOR

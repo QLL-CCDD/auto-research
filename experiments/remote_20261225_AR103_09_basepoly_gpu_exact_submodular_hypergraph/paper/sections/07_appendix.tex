@@ -37,11 +37,12 @@ For fixed $t \ge 0$, let $h(t) = \min_{y \in t \Bpoly(f_r)} \tfrac{1}{2}\|y - v\
 By Moreau's identity and the permutahedron projection lemma~\citep{lim2016efficient,blondel2020fast}, sorting $v$ descending as $u = v_\pi$ ($u_1 \ge \dots \ge u_k$) gives the unique minimizer $y_\pi(t) = u - z(t)$, where $z(t) = \mathrm{PAVA}_{\downarrow}(u - t\delta)$ is the Euclidean projection of $u - t\delta$ onto the monotone cone $\mathcal{M}_\downarrow = \{z \in \R^k : z_1 \ge \dots \ge z_k\}$.
 Crucially, the sorting permutation $\pi$ depends \emph{only} on $v$ and is completely independent of $t$, because every scaled base polytope $t\Bpoly(f_r)$ is symmetric under coordinate permutations and its Lov{\'a}sz extension is maximized by sorting in the order of $u$.
 
-By Danskin's theorem, $h(t)$ is convex and continuously differentiable on $[0,\infty)$ with derivative
+Since $y_\pi(t) = u - z(t)$, we have $h(t) = \frac{1}{2}\|y_\pi(t) - u\|_2^2 = \frac{1}{2}\|z(t)\|_2^2$.
+Moreover, because $z(t) = \Pi_{\mathcal{M}_\downarrow}(u - t\delta)$ is the Euclidean projection onto the closed convex cone $\mathcal{M}_\downarrow$, cone-projection orthogonality $\langle z(t),\, (u - t\delta) - z(t)\rangle = 0$ yields the exact variational identity
 \[
-  h'(t) = -\langle \delta, z(t) \rangle
+  h(t) = \tfrac{1}{2}\|z(t)\|_2^2 = \max_{z \in \mathcal{M}_\downarrow}\Big\{\langle z, u - t\delta\rangle - \tfrac{1}{2}\|z\|_2^2\Big\}.
 \]
-since $z(t)$ minimizes $\frac{1}{2}\|z - (u - t\delta)\|_2^2$ over $\mathcal{M}_\downarrow$ and $h(t) = \frac{1}{2}\|u\|_2^2 - \frac{1}{2}\|z(t)\|_2^2 - t\langle \delta, z(t)\rangle + \text{const}$—equivalently, differentiating the dual $\max_{z \in \mathcal{M}_\downarrow} \langle z, u - t\delta \rangle - \frac{1}{2}\|z\|_2^2$ gives $h'(t) = -\langle \delta, z(t)\rangle$ directly!
+By Danskin's theorem, $h(t)$ is convex and continuously differentiable on $[0,\infty)$ with derivative $h'(t) = -\langle \delta, z(t)\rangle$.
 Let $\Phi(t) = h(t) + \frac{1}{2\alpha_r}t^2$; then $\Phi$ is $\alpha_r^{-1}$-strongly convex and $C^1$ with
 \[
   \Phi'(t) = \frac{t}{\alpha_r} - \langle \delta, z(t)\rangle.
@@ -59,7 +60,7 @@ On the interior of any active-set piece, $\Phi'(t) = (1/\alpha_r + C(t)) t - A(t
 \[
   t_{\mathrm{new}} = \frac{\alpha_r A(t)}{1 + \alpha_r C(t)}.
 \]
-Because $\Phi'$ is piecewise linear, continuous, and strictly increasing with finitely many breakpoints (at most $k{-}1$ pool merges/splits), safeguarded semismooth Newton converges globally and terminates at the exact active set in finitely many steps (observed $\le 8$ iterations to $10^{-14}$ tolerance in FP64 across all $k \in [2, 9350]$).
+Because $\Phi'$ is piecewise linear, continuous, and strictly increasing with finitely many breakpoints (at most $k{-}1$ pool merges), safeguarded semismooth Newton converges globally and terminates at the exact active set in finitely many steps (observed $\le 8$ iterations to $10^{-14}$ tolerance in FP64 across all $k \in [2, 9350]$).
 \end{proof}
 
 \subsection{Proof of Proposition~\ref{prop:cert} (Cancellation-Free Global Certificates)}
@@ -79,7 +80,7 @@ Hence the primal-dual gap is
 \end{align*}
 Evaluating at the exact primal recovery $\hat{x} = a - W^{-1}K^\top y$ zeroes the first term identically, eliminating subtraction of large quadratic norms $\|x-a\|_W^2 \sim 10^6$.
 Each summand in~\eqref{eq:cert_p2} is non-negative by Young's inequality and $\langle \hat{x}_{S_r}, y_r \rangle \le t_r \hat{f}_r(\hat{x}_{S_r}) \le t_r [\hat{f}_r(\hat{x}_{S_r})]_+$.
-The $p{=}1$ TV identity follows identically with $W{=}I$, $a{=}-c$, and $y_r \in w_r \Bpoly(f_r)$.
+The $p{=}1$ TV identity follows identically for~\eqref{eq:tv} (which differs from $\frac{1}{2}\|x+c\|_2^2 + \sum_r w_r \hat{f}_r(x_{S_r})$ only by the constant $\frac{1}{2}\|c\|_2^2$) with $W{=}I$, $a{=}-c$, and $y_r \in w_r \Bpoly(f_r)$, yielding exact recovery $\hat{x} = -(c + K^\top y)$ and $P(\hat{x}) - D(y) = \sum_r (w_r \hat{f}_r(\hat{x}_{S_r}) - \langle \hat{x}_{S_r}, y_r \rangle) \ge 0$.
 For Discrete DSFM~\eqref{eq:dsfm}, weak duality gives $D(y) = \min_{x \in [0,1]^N} \langle c + K^\top y, x \rangle = \sum_{i=1}^N \min(0, c_i + (K^\top y)_i) \le F(S)$ for every subset $S \subseteq V$, and in particular for the best superlevel sweep-cut $S^*$.
 \end{proof}
 
@@ -114,29 +115,28 @@ For Discrete DSFM~\eqref{eq:dsfm}, weak duality gives $D(y) = \min_{x \in [0,1]^
   \label{tab:app_kernels}
   \vspace{2pt}
   \scriptsize
-  \setlength{\tabcolsep}{2.8pt}
-  \resizebox{\textwidth}{!}{%
+  \setlength{\tabcolsep}{2.2pt}
   \begin{tabular}{lrrrrrrrrr}
     \toprule
     \multicolumn{10}{l}{\textit{Part A: Exclusive RTX 4090 CSR Merge-Hull vs.\ Length-Bucketed \texttt{torchisotonic} (ms and speedup)}} \\
     \midrule
-    Workload ($R$, $\nnz$, $k_{\max}$) & CSR $p{=}1$ f64 & lb-ti f64 & Gain & CSR $p{=}1$ f32 & lb-ti f32 & Gain & CSR $p{=}2$ f64 & lb-ti $p{=}2$ (SS/MS) & Gain (SS/MS) \\
+    Workload ($R$, $\nnz$, $k_{\max}$) & CSR p1 64 & lb-ti 64 & Gain & CSR p1 32 & lb-ti 32 & Gain & CSR p2 64 & lb-ti p2 (SS/MS) & Gain (SS/MS) \\
     \midrule
-    \texttt{Ragged-100k} ($100\mathrm{k}, 604\mathrm{k}, 2000$) & 0.371 & 1.110 & $2.99\times$ & 0.155 & 0.868 & $5.60\times$ & 1.318 & 5.043 / 6.342 & $3.83\times$ / $4.81\times$ \\
-    \texttt{trivago} ($233\mathrm{k}, 727\mathrm{k}, 85$) & 0.213 & 0.686 & $3.22\times$ & 0.082 & 0.561 & $6.84\times$ & 0.479 & 3.119 / 4.049 & $6.52\times$ / $8.46\times$ \\
-    \texttt{congress} ($127\mathrm{k}, 2.29\mathrm{M}, 400$) & 0.729 & 1.307 & $1.79\times$ & 0.234 & 0.716 & $3.07\times$ & 3.069 & 4.818 / 6.109 & $1.57\times$ / $1.99\times$ \\
-    \texttt{DBLP} ($2.96\mathrm{M}, 9.58\mathrm{M}, 280$) & 1.599 & 5.594 & $3.50\times$ & 0.649 & 2.615 & $4.03\times$ & 3.700 & 14.424 / 28.016 & $3.90\times$ / $7.57\times$ \\
+    \texttt{Ragged-100k} ($100\mathrm{k},604\mathrm{k},2\mathrm{k}$) & 0.371 & 1.110 & $2.99\times$ & 0.155 & 0.868 & $5.60\times$ & 1.318 & 5.043/6.342 & $3.83/4.81\times$ \\
+    \texttt{trivago} ($233\mathrm{k},727\mathrm{k},85$) & 0.213 & 0.686 & $3.22\times$ & 0.082 & 0.561 & $6.84\times$ & 0.479 & 3.119/4.049 & $6.52/8.46\times$ \\
+    \texttt{congress} ($127\mathrm{k},2.29\mathrm{M},400$) & 0.729 & 1.307 & $1.79\times$ & 0.234 & 0.716 & $3.07\times$ & 3.069 & 4.818/6.109 & $1.57/1.99\times$ \\
+    \texttt{DBLP} ($2.96\mathrm{M},9.58\mathrm{M},280$) & 1.599 & 5.594 & $3.50\times$ & 0.649 & 2.615 & $4.03\times$ & 3.700 & 14.424/28.016 & $3.90/7.57\times$ \\
     \midrule
     \multicolumn{10}{l}{\textit{Part B: Pure-FP64 vs.\ Pure-FP32 Kernel Timing on Exclusive RTX 4090 vs.\ Co-Scheduled A100* (ms)}} \\
     \midrule
-    Dataset & 4090 $p{=}1$ f64 & 4090 $p{=}1$ f32 & f32 Gain & 4090 $p{=}2$ f64 & 4090 $p{=}2$ f32 & f32 Gain & A100* $p{=}1$ f64/f32 & A100* $p{=}2$ f64/f32 & A100* f64 vs 4090 \\
+    Dataset & 4090 p1 64 & 4090 p1 32 & Gain & 4090 p2 64 & 4090 p2 32 & Gain & A100* p1 (64/32) & A100* p2 (64/32) & A100*/4090 p2 \\
     \midrule
-    \texttt{congress-bills-full} & 0.804 & 0.247 & $3.25\times$ & 3.210 & 0.621 & $5.17\times$ & 0.863 / 0.547 & 1.566 / 3.501 & $2.05\times$ ($p{=}2$) \\
-    \texttt{coauth-MAG-Geology} & 0.813 & 0.286 & $2.85\times$ & 2.161 & 0.499 & $4.33\times$ & 0.641 / 0.421 & 3.021 / 0.623 & $0.72\times$ ($p{=}2$) \\
-    \texttt{coauth-DBLP-full} & 1.457 & 0.587 & $2.48\times$ & 3.716 & 0.976 & $3.81\times$ & 2.530 / 0.868 & 1.965 / 3.797 & $1.89\times$ ($p{=}2$) \\
-    \texttt{amazon-reviews-full} & 23.569 & 7.200 & $3.27\times$ & 92.122 & 18.544 & $4.97\times$ & 19.960 / 11.446 & 36.839 / 31.799 & $2.50\times$ ($p{=}2$) \\
+    \texttt{congress} & 0.804 & 0.247 & $3.25\times$ & 3.210 & 0.621 & $5.17\times$ & 0.863/0.547 & 1.566/3.501 & $2.05\times$ \\
+    \texttt{MAG-Geol} & 0.813 & 0.286 & $2.85\times$ & 2.161 & 0.499 & $4.33\times$ & 0.641/0.421 & 3.021/0.623 & $0.72\times$ \\
+    \texttt{DBLP} & 1.457 & 0.587 & $2.48\times$ & 3.716 & 0.976 & $3.81\times$ & 2.530/0.868 & 1.965/3.797 & $1.89\times$ \\
+    \texttt{amazon} & 23.569 & 7.200 & $3.27\times$ & 92.122 & 18.544 & $4.97\times$ & 19.960/11.446 & 36.839/31.799 & $2.50\times$ \\
     \bottomrule
-  \end{tabular}}
+  \end{tabular}
 \end{table*}
 
 \section{Complete 8-Graph \texorpdfstring{$\times$}{x} 5-Seed Equal-Kernel Phase Diagram Tables}
@@ -238,24 +238,24 @@ For Discrete DSFM~\eqref{eq:dsfm}, weak duality gives $D(y) = \min_{x \in [0,1]^
 
 \cref{tab:app_vbk} summarizes the discrete cut crossover between VBK+Dinic~\citep{veldt2022hypergraph} and \textbf{BasePoly-GPU}.
 For 1-piece ($B_r{=}1$) unit cuts on moderate graphs fitting in host RAM, VBK+Dinic remains a strong exact CPU baseline (\texttt{congress} unit cut: $1.71\,$s total / $0.57\,$s solve vs.\ GPU $0.80\,$s).
-On strictly concave $\sqrt{j(k_r{-}j)}$ cuts, however, VBK requires $O(\sum_r k_r^2)$ directed auxiliary edges, blowing up to $184.4\mathrm{M}$ edges on \texttt{congress} and $7.35\mathrm{B}$ edges ($\sim 112\,$GB RAM) on \texttt{amazon-reviews}.
-On full \texttt{amazon-reviews} discrete DSFM, RTX 4090 (Xeon Platinum 8470Q host) reaches $\mathrm{rel\_disc\_gap}{=}1.505\%$ ($\mathrm{obj}{=}-3196.06$, $\mathrm{dual\_lb}{=}-3244.89$) in $92.68\,$s / $850$ iters, whereas the ModelArts A100 host reaches $4.901\%$ ($\mathrm{obj}{=}-3090.39$, $\mathrm{dual\_lb}{=}-3249.65$) in $306.10\,$s / $500$ iters because host-CPU $O(\nnz)$ sweep-cut evaluations every 50 iterations consume $\sim 28\,$s each.
+On strictly concave $\sqrt{j(k_r{-}j)}$ cuts, however, VBK requires $O(\sum_r k_r^2)$ directed auxiliary edges, blowing up to $184.4\mathrm{M}$ edges on \texttt{congress} and $7.35\mathrm{B}$ edges ($\sim 110\,$GiB RAM) on \texttt{amazon-reviews}.
+On full \texttt{amazon-reviews} discrete DSFM, RTX 4090 (Xeon Platinum 8470Q host) reaches $\mathrm{rel\_disc\_gap}{=}1.505\%$ ($\mathrm{obj}{=}-3196.06$, $\mathrm{dual\_lb}{=}-3244.89$) in $92.68\,$s / $850$ iters, whereas the co-scheduled A100 host reaches $4.901\%$ ($\mathrm{obj}{=}-3090.39$, $\mathrm{dual\_lb}{=}-3249.65$) in $306.10\,$s / $500$ iters because host-CPU $O(\nnz)$ sweep-cut evaluations every 50 iterations consume $\sim 28\,$s each.
 
 \begin{table*}[t]
   \centering
-  \caption{VBK+Dinic (\texttt{SCALE}$=10^8$) vs.\ \textbf{BasePoly-GPU} on strictly concave $\sqrt{j(k_r{-}j)}$ discrete DSFM.}
+  \caption{VBK+Dinic (\texttt{SCALE}$=10^8$) vs.\ \textbf{BasePoly-GPU} on strictly concave $\sqrt{j(k_r{-}j)}$ discrete DSFM. Discrete DSFM runs \texttt{Inc-rHPDHG} with $\alpha{=}0.5, \rho{=}1.5$ ($\alpha{=}0, \rho{=}1.8$ on \texttt{congress-bills}).}
   \label{tab:app_vbk}
   \vspace{2pt}
   \scriptsize
-  \setlength{\tabcolsep}{2.8pt}
+  \setlength{\tabcolsep}{2.6pt}
   \begin{tabular}{lrrrrrr}
     \toprule
-    Dataset & VBK Edges & Est.\ RAM & VBK Tot/Solve (s) & GPU \texttt{Inc0} (s) & GPU Gap / Rel.\ Diff & Speedup \\
+    Dataset & VBK Edges & Est.\ RAM & VBK Tot/Solve (s) & GPU \texttt{Inc-rHPDHG} (s) & GPU Gap / Rel.\ Diff & Speedup \\
     \midrule
     \texttt{walmart-trips} & 5,078,032 & 77.5\,MB & 5.26 / 3.74 & \textbf{0.227} & $1.77{\times}10^{-9}$ / $1.02{\times}10^{-9}$ & $23.14\times$ / $16.44\times$ \\
     \texttt{trivago-clicks} & 3,599,774 & 54.9\,MB & 9.23 / 7.84 & \textbf{0.611} & $2.63{\times}10^{-9}$ / $5.68{\times}10^{-10}$ & $15.11\times$ / $12.83\times$ \\
     \texttt{congress-bills} & 184,432,968 & 2,814\,MB & OOM cliff & \textbf{0.857} & $0.0$ & $\infty$ (VBK OOM) \\
-    \texttt{amazon-reviews} & 7,353,692,291 & $\sim$112\,GB & OOM cliff & 92.68 (4090) / 306.10 (A100) & $1.505\%$ / $4.901\%$ rel. & $\infty$ (VBK OOM) \\
+    \texttt{amazon-reviews} & 7,353,692,291 & $\sim$110\,GiB & OOM cliff & 92.68 (4090) / 306.10 (A100) & $1.505\%$ / $4.901\%$ rel. & $\infty$ (VBK OOM) \\
     \bottomrule
   \end{tabular}
 \end{table*}
@@ -273,22 +273,22 @@ We note for archival completeness that non-cardinality general submodular factor
 
 \begin{table*}[t]
   \centering
-  \caption{Paired 10,000-resample bootstrap $95\%$ CIs for \cref{tab:downstream} (clustering) and full 3-seed \texttt{walmart-trips} SSL negative boundary ($4{,}439$ train / $84{,}421$ test nodes per seed).}
+  \caption{Paired 10,000-resample bootstrap $95\%$ CIs for \cref{tab:downstream} (clustering, $\mathrm{max\_iters}{=}450$; grid worst $\mathrm{max\_gap}$ occurs at $\lambda{=}1024$ on \texttt{trivago} and $\lambda{=}0.25$ on \texttt{walmart} and \texttt{DBLP}) and full 3-seed \texttt{walmart-trips} SSL negative boundary ($4{,}439$ train / $84{,}421$ test nodes per seed).}
   \label{tab:app_ci}
   \vspace{2pt}
   \scriptsize
-  \setlength{\tabcolsep}{5.2pt}
+  \setlength{\tabcolsep}{4.6pt}
   \begin{tabular}{llrrr}
     \toprule
-    Dataset & Metric & Mean Diff ($A{-}B$) & Paired Bootstrap 95\% CI & Worst $\mathrm{max\_gap}$ ($\mathrm{max\_iters}{=}450$) \\
+    Dataset & Metric & Mean Diff ($A{-}B$) & Paired Bootstrap 95\% CI & $\mathrm{max\_gap}$ at $\lambda^*$ / Grid Worst \\
     \midrule
-    \texttt{trivago-clicks} ($n{=}36$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $-0.00114$ & $[-0.00192,\; -0.00042]$ & $7.20{\times}10^{-5}$ ($\lambda{=}1024$) \\
-    \texttt{trivago-clicks} ($n{=}36$) & $\phi_{\mathrm{sub}}$ ($\downarrow$) & $-0.00287$ & $[-0.00404,\; -0.00183]$ & $7.20{\times}10^{-5}$ ($\lambda{=}1024$) \\
-    \texttt{trivago-clicks} ($n{=}36$) & F1@AON ($\uparrow$) & $-0.14405$ & $[-0.25935,\; -0.02740]$ & $6.80{\times}10^{-6}$ ($\lambda{=}1.0$) \\
-    \texttt{walmart-trips} ($n{=}33$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $+0.00443$ & $[-0.00184,\; +0.00853]$ & $7.74{\times}10^{-5}$ ($\lambda{=}0.25$) \\
-    \texttt{walmart-trips} ($n{=}33$) & $\phi_{\mathrm{sub}}$ ($\downarrow$) & $-0.01682$ & $[-0.04723,\; +0.00234]$ & $7.74{\times}10^{-5}$ ($\lambda{=}0.25$) \\
-    \texttt{walmart-trips} ($n{=}33$) & F1@AON ($\uparrow$) & $-0.04285$ & $[-0.06366,\; -0.02732]$ & $4.59{\times}10^{-6}$ ($\lambda{=}1024$) \\
-    \texttt{coauth-DBLP-full} ($n{=}18$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $+0.03701$ & $[+0.01686,\; +0.06449]$ & $4.62{\times}10^{-5}$ ($\lambda{=}0.25$) \\
+    \texttt{trivago-clicks} ($n{=}36$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $-0.00114$ & $[-0.00192,\; -0.00042]$ & $7.20{\times}10^{-5}$ / $7.20{\times}10^{-5}$ \\
+    \texttt{trivago-clicks} ($n{=}36$) & $\phi_{\mathrm{sub}}$ ($\downarrow$) & $-0.00287$ & $[-0.00404,\; -0.00183]$ & $7.20{\times}10^{-5}$ / $7.20{\times}10^{-5}$ \\
+    \texttt{trivago-clicks} ($n{=}36$) & F1@AON ($\uparrow$) & $-0.14405$ & $[-0.25935,\; -0.02740]$ & $6.80{\times}10^{-6}$ / $7.20{\times}10^{-5}$ \\
+    \texttt{walmart-trips} ($n{=}33$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $+0.00443$ & $[-0.00184,\; +0.00853]$ & $8.78{\times}10^{-6}$ / $7.74{\times}10^{-5}$ \\
+    \texttt{walmart-trips} ($n{=}33$) & $\phi_{\mathrm{sub}}$ ($\downarrow$) & $-0.01682$ & $[-0.04723,\; +0.00234]$ & $8.78{\times}10^{-6}$ / $7.74{\times}10^{-5}$ \\
+    \texttt{walmart-trips} ($n{=}33$) & F1@AON ($\uparrow$) & $-0.04285$ & $[-0.06366,\; -0.02732]$ & $4.59{\times}10^{-6}$ / $7.74{\times}10^{-5}$ \\
+    \texttt{coauth-DBLP-full} ($n{=}18$) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & $+0.03701$ & $[+0.01686,\; +0.06449]$ & $5.33{\times}10^{-6}$ / $4.62{\times}10^{-5}$ \\
     \bottomrule
   \end{tabular}
   \vspace{2pt}

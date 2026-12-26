@@ -93,8 +93,8 @@ def build_fig1_kernel_and_hardware() -> None:
         "Real_congress_bills_full_127k": "congress\n(2.29M nnz)",
         "Real_coauth_DBLP_full": "DBLP\n(9.58M nnz)",
     }
-    x = np.arange(len(rows))
-    w = 0.21
+    x = np.arange(len(rows)) * 1.08
+    w = 0.195
     sp_p1_64 = [r["speedup_p1_f64"] for r in rows]
     sp_p1_32 = [r["speedup_p1_f32_exact"] for r in rows]
     sp_p2_ss = [r["speedup_p2_ss"] for r in rows]
@@ -106,29 +106,24 @@ def build_fig1_kernel_and_hardware() -> None:
     b4 = ax1.bar(x + 1.5 * w, sp_p2_ms, width=w, color=C_AMBER, label="FP64 $p{=}2$ (vs. multi-sort)")
 
     ax1.axhline(1.0, color=C_GREY, linestyle="--", linewidth=0.8, zorder=0)
-    for bi, bars in enumerate((b1, b2, b3, b4)):
-        for ji, bar in enumerate(bars):
+    for bars in (b1, b2, b3, b4):
+        for bar in bars:
             h = bar.get_height()
-            # Tiny vertical stagger on nearly-equal adjacent bars so text never grazes
-            pad = 0.16
-            if bi == 1 and ji == 1:
-                pad = 0.36  # 6.8x slightly above 6.5x
-            elif bi == 1 and ji == 3:
-                pad = 0.34  # 4.0x slightly above 3.9x
             ax1.text(
                 bar.get_x() + bar.get_width() / 2.0,
-                h + pad,
+                h + 0.18,
                 f"{h:.1f}x",
                 ha="center",
                 va="bottom",
-                fontsize=5.3,
+                rotation=90,
+                fontsize=5.6,
                 color="#1F2937",
             )
 
     ax1.set_xticks(x)
     ax1.set_xticklabels([label_map[r["workload"]] for r in rows], fontsize=6.6)
     ax1.set_ylabel("Speedup vs. bucketed torchisotonic ($\\times$)", fontsize=7.4)
-    ax1.set_ylim(0, 12.2)
+    ax1.set_ylim(0, 13.4)
     ax1.set_title("(a) 5-Tier Merge-Hull Kernel Speedup (4090)", fontsize=7.9, pad=5)
     ax1.grid(axis="y", linestyle=":", zorder=0)
     ax1.spines["top"].set_visible(False)
@@ -147,8 +142,8 @@ def build_fig1_kernel_and_hardware() -> None:
         "coauth-DBLP-full": "DBLP\n(9.58M nnz)",
         "amazon-reviews-full": "amazon-rev\n(73.1M nnz)",
     }
-    x2 = np.arange(len(order))
-    w2 = 0.21
+    x2 = np.arange(len(order)) * 1.08
+    w2 = 0.195
     t_4090_64 = [by_ds[d]["rtx4090_pure_f64_s"] for d in order]
     t_4090_ws = [by_ds[d]["rtx4090_ws32_f64_s"] for d in order]
     t_a100_64 = [by_ds[d]["a100_pure_f64_s"] for d in order]
@@ -160,18 +155,19 @@ def build_fig1_kernel_and_hardware() -> None:
     c4 = ax2.bar(x2 + 1.5 * w2, t_a100_ws, width=w2, color=C_BLUE, label="A100* WS32$\\rightarrow$FP64")
 
     ax2.set_yscale("log")
-    ax2.set_ylim(0.24, 340.0)
+    ax2.set_ylim(0.24, 950.0)
     for bars in (c1, c2, c3, c4):
         for bar in bars:
             h = bar.get_height()
             lbl = f"{h:.1f}" if h >= 10 else f"{h:.2f}"
             ax2.text(
                 bar.get_x() + bar.get_width() / 2.0,
-                h * 1.12,
+                h * 1.15,
                 lbl,
                 ha="center",
                 va="bottom",
-                fontsize=5.3,
+                rotation=90,
+                fontsize=5.6,
                 color="#1F2937",
             )
 
@@ -262,16 +258,31 @@ def build_fig2_phase_diagram() -> None:
                 if n_conv == 0:
                     rect = mpatches.Rectangle((ai - 0.5, di - 0.5), 1, 1, facecolor="#E5E7EB", edgecolor="white", linewidth=0.7, hatch="///", alpha=0.9)
                     ax.add_patch(rect)
-                    ax.text(ai, di, "DNF\n0/5", ha="center", va="center", fontsize=5.2, color="#4B5563", fontweight="bold")
-                elif n_conv < 5:
-                    # Partial convergence (e.g. 4/5 on amazon PageRank or trivago ADMM)
-                    ratio = max(1.0, t_val / best_t)
-                    col = cmap(norm(min(2.6, math.log2(ratio)))) if n_conv == 4 else "#FDE68A"
-                    rect = mpatches.Rectangle((ai - 0.5, di - 0.5), 1, 1, facecolor=col, edgecolor="white", linewidth=0.7, alpha=0.78)
+                    ax.text(ai, di, "DNF\n0/5", ha="center", va="center", fontsize=5.5, color="#4B5563", fontweight="bold")
+                elif n_conv < 4:
+                    # Low partial convergence (1/5..3/5): neutral light grey + subtle hatch (distinct from speed colorbar)
+                    rect = mpatches.Rectangle((ai - 0.5, di - 0.5), 1, 1, facecolor="#ECEEF1", edgecolor="white", linewidth=0.7, hatch="///", alpha=0.92)
                     ax.add_patch(rect)
                     t_str = f"{t_val:.1f}s" if t_val >= 10 else f"{t_val:.2f}s"
-                    txt_col = "white" if (n_conv == 4 and math.log2(ratio) > 1.8) else "#111827"
-                    ax.text(ai, di, f"{t_str}\n({n_conv}/5)", ha="center", va="center", fontsize=5.1, color=txt_col, fontweight="bold" if (n_conv == 4 and abs(t_val - best_t) < 1e-6) else "normal")
+                    ax.text(ai, di, f"{t_str}\n({n_conv}/5)", ha="center", va="center", fontsize=5.3, color="#374151")
+                elif n_conv == 4:
+                    # 4/5 convergence (e.g. amazon PageRank or trivago ADMM): speed color + matched light/dark text contrast
+                    ratio = max(1.0, t_val / best_t)
+                    val = math.log2(ratio)
+                    col = cmap(norm(min(2.6, val)))
+                    is_best = abs(t_val - best_t) <= 1e-6
+                    rect = mpatches.Rectangle(
+                        (ai - 0.5, di - 0.5), 1, 1, facecolor=col,
+                        edgecolor="#111827" if is_best else "white",
+                        linewidth=1.1 if is_best else 0.7,
+                        linestyle="--" if is_best else "-",
+                        alpha=0.88, zorder=3 if is_best else 1,
+                    )
+                    ax.add_patch(rect)
+                    t_str = f"{t_val:.1f}s" if t_val >= 10 else f"{t_val:.2f}s"
+                    txt_col = "white" if (val < 0.35 or val > 1.75) else "#111827"
+                    ax.text(ai, di, f"{t_str}\n(4/5)", ha="center", va="center", fontsize=5.3, color=txt_col,
+                            fontweight="bold" if is_best else "normal", zorder=4)
                 else:
                     ratio = max(1.0, t_val / best_t)
                     val = math.log2(ratio)
@@ -287,7 +298,7 @@ def build_fig2_phase_diagram() -> None:
                     ax.add_patch(rect)
                     t_str = f"{t_val:.1f}" if t_val >= 10 else (f"{t_val:.3f}" if t_val < 0.1 else f"{t_val:.2f}")
                     txt_col = "white" if (val < 0.35 or val > 1.75) else "#111827"
-                    ax.text(ai, di, f"{t_str}s", ha="center", va="center", fontsize=5.3,
+                    ax.text(ai, di, f"{t_str}s", ha="center", va="center", fontsize=5.7,
                             color=txt_col, fontweight="bold" if is_best else "normal", zorder=4)
 
         ax.set_xticks(range(len(arms)))
@@ -354,11 +365,11 @@ def build_fig3_cpu_vbk_dsfm() -> None:
     h = 0.36
     ax1.barh(y - h / 2, hw_sp, height=h, color=C_BLUE, label="Same-alg HW (vs. 32T)")
     ax1.barh(y + h / 2, best_sp, height=h, color=C_GREEN, label="Best GPU vs. Best CPU")
-    # Mark tags p=1 cross-algorithm 166.2x transparently as an open diamond
+    # Mark tags p=1 cross-algorithm speedup dynamically from frozen JSON (zero hard-coding)
     tags_p1_idx = labels.index("tags (p1)")
     ax1.scatter([cross_sp[tags_p1_idx]], [tags_p1_idx + h / 2], marker="D", s=22,
                 facecolor="white", edgecolor=C_RED, linewidth=1.1, zorder=5,
-                label="Cross-alg (tags p1: 166.2x)")
+                label=f"Cross-alg (tags p1: {cross_sp[tags_p1_idx]:.1f}x)")
 
     ax1.set_xscale("log")
     ax1.set_xlim(5.0, 320.0)
@@ -417,15 +428,17 @@ def build_fig3_cpu_vbk_dsfm() -> None:
     ta = [h["time_s"] for h in ha100]
     ga = [100.0 * h["rel_gap"] for h in ha100]
 
+    gap4_pct = 100.0 * float(f3["amazon_reviews_discrete_dsfm_90s_4090"]["rel_disc_gap"])
+    gapa_pct = 100.0 * float(f3["amazon_reviews_discrete_dsfm_300s_a100"]["rel_disc_gap"])
     ax3.plot(t4, g4, "-o", color=C_BLUE, markersize=3.0, linewidth=1.35, label="4090 + Xeon host (850 it)")
     ax3.plot(ta, ga, "--s", color=C_RED, markersize=3.0, linewidth=1.35, label="A100* + slower host (500 it)")
     ax3.annotate(
-        "1.51%", xy=(t4[-1], g4[-1]), xytext=(t4[-1] + 22, g4[-1] * 1.15),
+        f"{gap4_pct:.3f}%", xy=(t4[-1], g4[-1]), xytext=(t4[-1] + 22, g4[-1] * 1.15),
         fontsize=6.2, color=C_BLUE, fontweight="bold",
         arrowprops={"arrowstyle": "->", "color": C_BLUE, "lw": 0.7},
     )
     ax3.annotate(
-        "4.90%\n(CPU cert)", xy=(ta[-1], ga[-1]), xytext=(ta[-1] - 115, ga[-1] * 2.15),
+        f"{gapa_pct:.3f}%\n(CPU cert)", xy=(ta[-1], ga[-1]), xytext=(ta[-1] - 118, ga[-1] * 2.15),
         fontsize=5.8, color=C_RED,
         arrowprops={"arrowstyle": "->", "color": C_RED, "lw": 0.7},
     )
@@ -479,15 +492,15 @@ def build_fig4_clustering_boundaries() -> None:
 
     # --- Panel (b): Ground-Truth F1@AON on trivago & walmart (CE wins!) ---
     ax2.plot(lams, get_curve("trivago-clicks", "BasePoly_p2_sqrt_sym", "mean_f1_at_aon"),
-             "-o", color=C_BLUE, markersize=3.0, lw=1.3, label="BasePoly (trivago)")
+             "-o", color=C_BLUE, markersize=3.0, lw=1.3, label="BasePoly (triv.)")
     ax2.plot(lams, get_curve("trivago-clicks", "CliqueExpansion_CG", "mean_f1_at_aon"),
-             "--o", color=C_RED, markersize=2.8, lw=1.3, label="CliqueExp (trivago)")
+             "--o", color=C_RED, markersize=2.8, lw=1.3, label="CliqueExp (triv.)")
     ax2.plot(lams, get_curve("walmart-trips", "BasePoly_p2_sqrt_sym", "mean_f1_at_aon"),
-             "-^", color=C_CYAN, markersize=2.8, lw=1.15, label="BasePoly (walmart)")
+             "-^", color=C_CYAN, markersize=2.8, lw=1.15, label="BasePoly (walm.)")
     ax2.plot(lams, get_curve("walmart-trips", "CliqueExpansion_CG", "mean_f1_at_aon"),
-             "--^", color=C_AMBER, markersize=2.8, lw=1.15, label="CliqueExp (walmart)")
+             "--^", color=C_AMBER, markersize=2.8, lw=1.15, label="CliqueExp (walm.)")
     ax2.set_xscale("log")
-    ax2.set_ylim(0.04, 0.80)
+    ax2.set_ylim(0.04, 0.85)
     ax2.set_xlabel("Regularization $\\lambda$", fontsize=7.1)
     ax2.set_ylabel("Community F1@AON ($\\uparrow$)", fontsize=7.1)
     ax2.set_title("(b) Community F1 (CE Wins)", fontsize=7.2, pad=5)
@@ -495,8 +508,8 @@ def build_fig4_clustering_boundaries() -> None:
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
     ax2.legend(loc="upper center", ncol=2, frameon=True, facecolor="white",
-               framealpha=0.95, edgecolor="#D1D5DB", fontsize=4.8, handlelength=1.1,
-               columnspacing=0.5, borderpad=0.3)
+               framealpha=0.95, edgecolor="#D1D5DB", fontsize=5.35, handlelength=1.1,
+               columnspacing=0.6, borderpad=0.32)
 
     # --- Panel (c): Negative Conductance Boundaries (walmart & coauth-DBLP) ---
     ax3.plot(lams, get_curve("coauth-DBLP-full", "BasePoly_p2_sqrt_sym", "mean_phi_aon"),
@@ -504,9 +517,9 @@ def build_fig4_clustering_boundaries() -> None:
     ax3.plot(lams, get_curve("coauth-DBLP-full", "CliqueExpansion_CG", "mean_phi_aon"),
              "--o", color=C_RED, markersize=2.8, lw=1.3, label="CliqueExp (DBLP)")
     ax3.plot(lams, get_curve("walmart-trips", "BasePoly_p2_sqrt_sym", "mean_phi_aon"),
-             "-^", color=C_CYAN, markersize=2.8, lw=1.15, label="BasePoly (walmart)")
+             "-^", color=C_CYAN, markersize=2.8, lw=1.15, label="BasePoly (walm.)")
     ax3.plot(lams, get_curve("walmart-trips", "CliqueExpansion_CG", "mean_phi_aon"),
-             "--^", color=C_AMBER, markersize=2.8, lw=1.15, label="CliqueExp (walmart)")
+             "--^", color=C_AMBER, markersize=2.8, lw=1.15, label="CliqueExp (walm.)")
     ax3.set_xscale("log")
     ax3.set_ylim(0.14, 0.50)
     ax3.set_xlabel("Regularization $\\lambda$", fontsize=7.1)
@@ -515,8 +528,8 @@ def build_fig4_clustering_boundaries() -> None:
     ax3.grid(True, linestyle=":", zorder=0)
     ax3.spines["top"].set_visible(False)
     ax3.spines["right"].set_visible(False)
-    ax3.legend(loc="center left", bbox_to_anchor=(0.01, 0.48), frameon=True, facecolor="white",
-               framealpha=0.95, edgecolor="#D1D5DB", fontsize=5.1, handlelength=1.2)
+    ax3.legend(loc="center left", bbox_to_anchor=(0.01, 0.41), frameon=True, facecolor="white",
+               framealpha=0.95, edgecolor="#D1D5DB", fontsize=5.2, handlelength=1.1, borderpad=0.28)
 
     save_and_verify(fig, "fig4_clustering_boundaries")
 

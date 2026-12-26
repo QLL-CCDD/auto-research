@@ -27,7 +27,7 @@ Multi-seed experiments use five holdout seeds reporting population standard devi
 \label{sec:exp_kernels}
 
 Across all five CSR tiers ($k_r \in [2, 9350]$) and four cut families ($\sqrt{j(k_r{-}j)}$, $\min(j, k_r{-}j)$, $\sqrt{j}$, $\log(1{+}j)$), our native-FP64 Merge-Hull PAVA and single-sort Newton-PAVA kernels match compiled Numba CPU references within $6.22{\times}10^{-15}$ on symmetric cuts and $5.10{\times}10^{-13}$ on asymmetric cuts (Appendix~\ref{app:exactness}, \cref{tab:app_exactness}).
-End-to-end verification against interior-point Clarabel~\citep{goulart2024clarabel} on explicit primal QDSFM matches objectives within $2.42{\times}10^{-13}$ and iterates within $3.56{\times}10^{-14}$ ($\ell_\infty$), while discrete DSFM matches exact integer-scaled VBK+Dinic max-flow within $1.02{\times}10^{-9}$ relative objective difference.
+End-to-end verification against interior-point Clarabel~\citep{goulart2024clarabel} on explicit primal QDSFM matches objectives within $2.42{\times}10^{-13}$ and iterates within $3.56{\times}10^{-14}$ ($\ell_\infty$) across all converged arms (\texttt{Inc-rHPDHG}, \texttt{ADMM}, \texttt{BB-SPG}), while discrete DSFM matches exact integer-scaled VBK+Dinic max-flow within $1.02{\times}10^{-9}$ relative objective difference.
 
 \cref{fig:kernel_hw}a compares our fused CSR backend against length-bucketed 2D \texttt{torchisotonic}~\citep{raikova2026torchisotonic} on exclusive RTX 4090.
 Fusing gather, tier-matched sorting, merge-hull PAVA, and scatter in $O(\nnz)$ memory without power-of-two padding consistently accelerates FP64 and FP32 $p{=}1$ projections and delivers up to $8.46{\times}$ speedup on $p{=}2$ Newton-PAVA by eliminating repeated re-sorting, while fitting $73.1\mathrm{M}$-incidence \texttt{amazon-reviews} FP64 state in under $7.2\,$GiB VRAM (Appendix~\ref{app:phase_tables}).
@@ -41,7 +41,7 @@ To decouple splitting algorithms from kernel engineering, we benchmark seven sol
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_phase_diagram.pdf}
   \vspace{-10pt}
-  \caption{Zero-omission five-seed equal-kernel phase diagram on exclusive RTX 4090 (native FP64, $\mathrm{rel\_gap} \le 10^{-6}$). Colors encode slowdown vs.\ the fastest converged solver per row; hatched cells denote $0/5$ convergence (\texttt{DNF}); dashed \texttt{amazon} cells denote non-contenders verified \texttt{DNF} on seed 101 (Appendix~\ref{app:phase_tables}).}
+  \caption{Zero-omission five-seed equal-kernel phase diagram on exclusive RTX 4090 (native FP64, $\mathrm{rel\_gap} \le 10^{-6}$). Colors encode slowdown vs.\ the fastest converged solver per row; hatched cells denote $<4/5$ convergence ($0/5$ \texttt{DNF} or partial $1/5\text{--}3/5$); dashed \texttt{amazon} cells denote non-contenders verified \texttt{DNF} on seed 101 (Appendix~\ref{app:phase_tables}).}
   \label{fig:phase}
   \vspace{-3pt}
 \end{figure*}
@@ -57,14 +57,14 @@ This gives a clean zero-tuning dispatch rule: \texttt{Inc-rHPDHG} for True QDSFM
 
 \begin{table*}[t]
   \centering
-  \caption{End-to-end native-FP64 certification ($\mathrm{rel\_gap} \le 10^{-6}$, seed 101) comparing exclusive RTX 4090 and co-scheduled A100-SXM4* (conservative lower bound under MPS) with pure-FP32 warm-start polishing (\texttt{WS32}$\to$\texttt{FP64}, cast included). On $p{=}2$ unweighted \texttt{amazon-reviews}, A100* 3-seed confirmation yields $21.32{\pm}0.41\,$s (FP64) and $14.76{\pm}0.01\,$s (\texttt{WS32}$\to$\texttt{FP64}, $\mathrm{ddof}{=}0$).}
+  \caption{End-to-end native-FP64 certification ($\mathrm{rel\_gap} \le 10^{-6}$, seed 101) comparing exclusive RTX 4090 and co-scheduled A100-SXM4* (conservative lower bound under MPS) with pure-FP32 warm-start polishing (\texttt{WS32}$\to$\texttt{FP64}, cast included); \texttt{4090-64/A100-WS} gives total speedup of A100* \texttt{WS32}$\to$\texttt{FP64} over 4090 pure FP64. On $p{=}2$ unweighted \texttt{amazon-reviews}, A100* 3-seed confirmation yields $21.32{\pm}0.41\,$s (FP64) and $14.76{\pm}0.01\,$s (\texttt{WS32}$\to$\texttt{FP64}, $\mathrm{ddof}{=}0$).}
   \label{tab:hw_scaling}
   \scriptsize
-  \setlength{\tabcolsep}{3.2pt}
+  \setlength{\tabcolsep}{2.8pt}
   \renewcommand{\arraystretch}{0.94}
   \begin{tabular}{llrrrrrrr}
     \toprule
-    Dataset ($\nnz$, $k_{\max}$) & Workload (Solver) & 4090 FP64 (s) & 4090 WS32 (s) & 4090 Gain & A100* FP64 (s) & A100* WS32 (s) & A100*/4090 & Cert.\ gap \\
+    Dataset ($\nnz$, $k_{\max}$) & Workload (Solver) & 4090 FP64 (s) & 4090 WS32 (s) & 4090 Gain & A100* FP64 (s) & A100* WS32 (s) & 4090-64/A100-WS & Cert.\ gap \\
     \midrule
     \multirow{3}{*}{\texttt{congress} ($2.29\mathrm{M}$, $400$)}
       & $p{=}2$ Unw.\ (\texttt{Inc0}) & 1.61 & \textbf{0.84} & $1.91\times$ & 1.40 & \textbf{0.82} & $1.98\times$ & $6.63{\times}10^{-7}$ \\
@@ -115,7 +115,7 @@ On small $p{=}1$ instances (\texttt{congress}, \texttt{DBLP}), exclusive 4090 sl
     \texttt{trivago} & $p{=}2$ Unw. & 7.41 & 475 / 475 & $>60.14$ & \textbf{0.273} & 0.515 & $27.1\times$ & $1.00\times$ & $27.1\times$ \\
     \texttt{trivago} & $p{=}1$ TV & 10.23 & 875 / 875 & $>60.13$ & \textbf{0.270} & 0.882 & $37.8\times$ & $1.00\times$ & $37.8\times$ \\
     \texttt{tags} & $p{=}2$ Unw. & 5.43 & 550 / 550 & $>60.17$ & \textbf{0.155} & 0.358 & $35.1\times$ & $1.00\times$ & $35.1\times$ \\
-    \texttt{tags} & $p{=}1$ TV & 6.59 & 800 / 800 & 5.89 & 0.127 & \textbf{0.040} & \textbf{$51.8\times$} & \textbf{$3.21\times$} & \textbf{$148.5\times$}\textsuperscript{$\ddagger$} \\
+    \texttt{tags} & $p{=}1$ TV & 6.59 & 800 / 800 & 5.89 & 0.127 & \textbf{0.040} & $\mathbf{51.8\times}$ & $\mathbf{3.21\times}$ & $\mathbf{148.5\times}$\textsuperscript{$\ddagger$} \\
     \texttt{congress} & $p{=}2$ Unw. & 37.04 & 650 / 650 & $>60.25$ & \textbf{1.608} & 2.221 & $23.0\times$ & $1.00\times$ & $23.0\times$ \\
     \texttt{congress} & $p{=}1$ TV & 40.20 & 1075 / 1075 & 7.05 & 0.819 & \textbf{0.454} & $49.1\times$ & $1.81\times$ & $15.5\times$ \\
     \texttt{DBLP} & $p{=}2$ Unw. & 54.25 & 475 / 475 & --- & \textbf{2.354} & 4.110 & $23.0\times$ & $1.00\times$ & $23.0\times$ \\
@@ -125,7 +125,7 @@ On small $p{=}1$ instances (\texttt{congress}, \texttt{DBLP}), exclusive 4090 sl
     \bottomrule
   \end{tabular}
   \vspace{1pt}
-  \parbox{\textwidth}{\scriptsize \textsuperscript{$\ddagger$}Cross-algorithm ratio vs.\ 32T CPU is $166.2{\times} = 51.8{\times}\text{ (HW)} \times 3.21{\times}\text{ (Alg)}$; 1T \texttt{Seq-RCDM} beats 32T \texttt{Par-IncPDHG} on \texttt{tags} and \texttt{congress} $p{=}1$.}
+  \parbox{\textwidth}{\scriptsize \textsuperscript{$\ddagger$}Cross-algorithm ratio vs.\ 32T CPU is $166.2{\times} = 51.8{\times}\text{ (HW)} \times 3.21{\times}\text{ (Alg)}$; 1T \texttt{Seq-RCDM} beats 32T \texttt{Par-IncPDHG} on \texttt{tags} and \texttt{congress} $p{=}1$. \texttt{DBLP} 1T \texttt{RCDM} (---) was omitted from the 60\,s sweep after timing out on smaller million-edge graphs.}
 \end{table*}
 
 \begin{figure*}[t]
@@ -144,7 +144,7 @@ Best-GPU vs.\ best-CPU ($\min(\text{32T},\text{1T})$) yields $12.2{\times}\text{
 
 \paragraph{VBK max-flow cliff and Discrete DSFM bottleneck.}
 For 1-piece ($B_r{=}1$) unit discrete cuts fitting in host RAM, VBK+Dinic~\citep{veldt2022hypergraph} remains competitive or preferable (Appendix~\ref{app:vbk_dsfm}).
-On strictly concave cuts ($\sqrt{j(k_r{-}j)}$), VBK's auxiliary graph blows up quadratically (\cref{fig:cpu_vbk}b): \textbf{BasePoly-GPU} already outperforms VBK+Dinic by $>15{\times}$ on \texttt{walmart}/\texttt{trivago} at $10^{-9}$ objective parity, while VBK OOMs on \texttt{congress} and \texttt{amazon-reviews} ($7.35\mathrm{B}$ directed edges, $\sim 112\,$GB RAM).
+On strictly concave cuts ($\sqrt{j(k_r{-}j)}$), VBK's auxiliary graph blows up quadratically (\cref{fig:cpu_vbk}b): \textbf{BasePoly-GPU} already outperforms VBK+Dinic by $>15{\times}$ in total time ($>12.8{\times}$ solve-only) on \texttt{walmart}/\texttt{trivago} at $10^{-9}$ objective parity, while VBK OOMs on \texttt{congress} and \texttt{amazon-reviews} ($7.35\mathrm{B}$ directed edges, $\sim 110\,$GiB RAM).
 \cref{fig:cpu_vbk}c compares \textbf{BasePoly-GPU}'s full \texttt{amazon-reviews} discrete DSFM trajectories: both descend monotonically, yet the 4090 Xeon host reaches a much tighter discrete gap faster than the A100 host because host-CPU $O(\nnz)$ sweep-cut checks (every 50 iterations) consume $\sim 28\,$s per check on the slower A100 host---pointing cleanly to GPU radix-sort sweep-cuts as future engineering work.
 
 \subsection{RQ5: Downstream Clustering and Honest Negative Boundaries}
