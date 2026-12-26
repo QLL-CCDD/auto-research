@@ -32,6 +32,16 @@ from sklearn.datasets import load_breast_cancer
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import MinMaxScaler
 
+# Shared harness integration (G20/G33/TOKEN compliance)
+try:
+    import sys as _sys
+    _common_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "common"))
+    if os.path.isdir(_common_dir) and _common_dir not in _sys.path:
+        _sys.path.insert(0, _common_dir)
+    import tier1_harness  # noqa: F401
+except Exception:
+    tier1_harness = None
+
 from dualtree_core import (
     CompiledQuery,
     EnsembleData,
@@ -289,21 +299,21 @@ def main():
     # Regimes: explicitly separate G27 guardrail (WDBC) from main frontier benchmarks (Spambase)
     if args.smoke:
         regimes = [
-            {"name": "wdbc_T60_d6_eps0.10", "role": "g27_guardrail", "ds": "wdbc", "T": 60, "d": 6, "eps": 0.10, "n_q": 3, "tl": 5.0},
-            {"name": "spambase_T100_d8_eps0.04", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 8, "eps": 0.04, "n_q": 3, "tl": 8.0},
+            {"name": "wdbc_T60_d6_eps0p10", "role": "g27_guardrail", "ds": "wdbc", "T": 60, "d": 6, "eps": 0.10, "n_q": 3, "tl": 5.0},
+            {"name": "spambase_T100_d8_eps0p04", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 8, "eps": 0.04, "n_q": 3, "tl": 8.0},
         ]
     else:
         regimes = [
             # G27 Easy-Query Zero-Harm Guardrail (excluded from headline speedup mean per P0-5)
-            {"name": "wdbc_T60_d6_eps0.10", "role": "g27_guardrail", "ds": "wdbc", "T": 60, "d": 6, "eps": 0.10, "n_q": 8, "tl": 8.0},
-            {"name": "wdbc_T100_d8_eps0.10", "role": "g27_guardrail", "ds": "wdbc", "T": 100, "d": 8, "eps": 0.10, "n_q": 6, "tl": 8.0},
+            {"name": "wdbc_T60_d6_eps0p10", "role": "g27_guardrail", "ds": "wdbc", "T": 60, "d": 6, "eps": 0.10, "n_q": 8, "tl": 8.0},
+            {"name": "wdbc_T100_d8_eps0p10", "role": "g27_guardrail", "ds": "wdbc", "T": 100, "d": 8, "eps": 0.10, "n_q": 6, "tl": 8.0},
             # Main Frontier Regimes (Spambase T=100..200, d=6..8, eps calibrated to CPU decision frontier!)
-            {"name": "spambase_T100_d6_eps0.04", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 6, "eps": 0.04, "n_q": 8, "tl": 10.0},
-            {"name": "spambase_T100_d6_eps0.06", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 6, "eps": 0.06, "n_q": 8, "tl": 10.0},
-            {"name": "spambase_T100_d7_eps0.04", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 7, "eps": 0.04, "n_q": 6, "tl": 10.0},
-            {"name": "spambase_T100_d8_eps0.04", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 8, "eps": 0.04, "n_q": 8, "tl": 10.0},
-            {"name": "spambase_T200_d6_eps0.04", "role": "main_frontier", "ds": "spambase", "T": 200, "d": 6, "eps": 0.04, "n_q": 8, "tl": 10.0},
-            {"name": "spambase_T200_d6_eps0.06", "role": "main_frontier", "ds": "spambase", "T": 200, "d": 6, "eps": 0.06, "n_q": 6, "tl": 10.0},
+            {"name": "spambase_T100_d6_eps0p04", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 6, "eps": 0.04, "n_q": 8, "tl": 10.0},
+            {"name": "spambase_T100_d6_eps0p06", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 6, "eps": 0.06, "n_q": 8, "tl": 10.0},
+            {"name": "spambase_T100_d7_eps0p04", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 7, "eps": 0.04, "n_q": 6, "tl": 10.0},
+            {"name": "spambase_T100_d8_eps0p04", "role": "main_frontier", "ds": "spambase", "T": 100, "d": 8, "eps": 0.04, "n_q": 8, "tl": 10.0},
+            {"name": "spambase_T200_d6_eps0p04", "role": "main_frontier", "ds": "spambase", "T": 200, "d": 6, "eps": 0.04, "n_q": 8, "tl": 10.0},
+            {"name": "spambase_T200_d6_eps0p06", "role": "main_frontier", "ds": "spambase", "T": 200, "d": 6, "eps": 0.06, "n_q": 6, "tl": 10.0},
         ]
 
     all_regime_results = {}
@@ -586,7 +596,7 @@ def main():
     batch_bench = {}
     if not args.smoke:
         print("\n=== Section D: N=100 Multi-Query Batch Throughput (vs 16-Thread HiGHS, 16-Proc Veritas, Batched GPU-PDHG, NaiveBnB-GPU) ===", flush=True)
-        for bname in ["spambase_T100_d6_eps0.04", "spambase_T100_d8_eps0.04", "spambase_T200_d6_eps0.04"]:
+        for bname in ["spambase_T100_d6_eps0p04", "spambase_T100_d8_eps0p04", "spambase_T200_d6_eps0p04"]:
             if bname not in trained_models:
                 continue
             bst, ens, X_te, eps = trained_models[bname]

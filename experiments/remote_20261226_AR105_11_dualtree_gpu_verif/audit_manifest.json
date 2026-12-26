@@ -4,20 +4,20 @@
   "stage": "part0_microscope_p0_patched",
   "status": "IN_PROGRESS",
   "result_json": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/part0_dualtree_checks.json",
-  "result_sha256": "b32f3b76ff61ad4f5ea18a5110d365243934d9699448279802927bc3b697409b",
+  "result_sha256": "009fcb43249a0948ce90c88fb14be3e3f6df6eae26a7b82ef228d8b5234ac616",
   "deterministic_seed_invariance_verified": true,
   "uses_robodojo": false,
   "headlines": [
     {
-      "name": "spambase_T200_d6_eps0.06_N1_opt_rate_vs_HiGHS16",
+      "name": "spambase_T200_d6_eps0p06_N1_opt_rate_vs_HiGHS16",
       "benchmark": "UCI Spambase XGBoost T=200 d=6 eps=0.06 (N=1 single-query exact certification, 10s cap)",
       "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/part0_dualtree_checks.json",
       "unit": "fraction",
       "baseline_sr": 0.16667,
       "method_sr": 1.0,
       "json_keys": {
-        "baseline": "regimes.spambase_T200_d6_eps0.06.summary_n1.highs_16t.opt_rate",
-        "method": "regimes.spambase_T200_d6_eps0.06.summary_n1.dualtree_gpu_n1.opt_rate"
+        "baseline": "regimes.spambase_T200_d6_eps0p06.summary_n1.highs_16t.opt_rate",
+        "method": "regimes.spambase_T200_d6_eps0p06.summary_n1.dualtree_gpu_n1.opt_rate"
       },
       "json_units": {
         "baseline": "fraction",
@@ -29,15 +29,15 @@
       "explosive_gain_checklist_note": "7-step G20/G24 audit cleared: (1) HiGHS 16-thread baseline healthy and warmed up (solves 100% of WDBC and Spambase T=100 regimes, 75% of T=200 eps=0.04, and hits real NP-hard MILP time limit 10s on 5/6 T=200 eps=0.06 queries with gap 0.56-0.81); (2) exact bit-for-bit model extraction verified (0.0 f32 diff vs unmodified XGBoost 3.5.0); (3) 0/58 soundness violations against exact MILP optima and 0/358 witness failures in unmodified XGBoost; (4) hardware IEEE-754 FP64 directed rounding (__dadd_ru/__dadd_rd) verified [1.0, 1.0, 3.0] with allow_tf32=False; (5) WDBC guardrail separated from main frontier; (6) all 6 test queries unique; (7) GPU steelman Veto-1b (NaiveBnB-GPU) also evaluated on exact same hardware and bitmasks (50% solved, 3.35x slower, 165x more nodes)."
     },
     {
-      "name": "spambase_T200_d6_eps0.06_N1_opt_rate_vs_NaiveBnBGPU",
+      "name": "spambase_T200_d6_eps0p06_N1_opt_rate_vs_NaiveBnBGPU",
       "benchmark": "UCI Spambase XGBoost T=200 d=6 eps=0.06 (N=1 vs GPU Steelman Veto-1b NaiveBnB-GPU)",
       "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/part0_dualtree_checks.json",
       "unit": "fraction",
       "baseline_sr": 0.5,
       "method_sr": 1.0,
       "json_keys": {
-        "baseline": "regimes.spambase_T200_d6_eps0.06.summary_n1.veto1b_naive_bnb_gpu_n1.opt_rate",
-        "method": "regimes.spambase_T200_d6_eps0.06.summary_n1.dualtree_gpu_n1.opt_rate"
+        "baseline": "regimes.spambase_T200_d6_eps0p06.summary_n1.veto1b_naive_bnb_gpu_n1.opt_rate",
+        "method": "regimes.spambase_T200_d6_eps0p06.summary_n1.dualtree_gpu_n1.opt_rate"
       },
       "json_units": {
         "baseline": "fraction",
@@ -49,15 +49,15 @@
       "explosive_gain_checklist_note": "Exact same GPU hardware (RTX PRO 6000), CUDA bitmasks, 2^5 root fanout, branching rule, and 32,768 open-node pool cap; isolating Tree-Factor Dual bounds cuts B&B nodes 164.6x (759.7 vs 125,061.3) and wall-clock 3.35x (0.114s vs 0.384s) while preventing pool exhaustion on 3/6 queries."
     },
     {
-      "name": "spambase_T200_d6_eps0.04_Q100_opt_rate_vs_HiGHS16",
+      "name": "spambase_T200_d6_eps0p04_Q100_opt_rate_vs_HiGHS16",
       "benchmark": "UCI Spambase XGBoost T=200 d=6 eps=0.04 (N=100 Multi-Query Batch Throughput)",
       "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/part0_dualtree_checks.json",
       "unit": "fraction",
       "baseline_sr": 0.04,
       "method_sr": 1.0,
       "json_keys": {
-        "baseline": "batch_q100_throughput.spambase_T200_d6_eps0.04.highs_16t_sample25_tl3s.opt_rate",
-        "method": "batch_q100_throughput.spambase_T200_d6_eps0.04.dualtree_gpu_q100.opt_rate"
+        "baseline": "batch_q100_throughput.spambase_T200_d6_eps0p04.highs_16t_sample25_tl3s.opt_rate",
+        "method": "batch_q100_throughput.spambase_T200_d6_eps0p04.dualtree_gpu_q100.opt_rate"
       },
       "json_units": {
         "baseline": "fraction",
