@@ -1,0 +1,45 @@
+{
+  "experiment_id": "AR103-08",
+  "stage": "stage0a_part0_signal_diagnostic",
+  "script": "part0_diag_signal.py",
+  "hardware": "NVIDIA GeForce RTX 4090 D (beijin-4090D-8-node-01), strict FP32 (TF32=False)",
+  "zero_correction_and_supervised_mlp_ceiling_1000_steps": {
+    "B1-50": {
+      "zero_u_eq_g": {"rel_l2_interior": 0.2847, "rel_l2_kink": 0.1105, "linf_kink": 0.0600},
+      "supervised_oracle_exact_bc": {"rel_l2_interior": 0.2794, "rel_l2_kink": 0.1845},
+      "supervised_oracle_direct_mlp": {"rel_l2_interior": 0.4688, "rel_l2_kink": 0.7692}
+    },
+    "B2-50": {
+      "zero_u_eq_g": {"rel_l2_interior": 0.2295, "rel_l2_kink": 0.0910, "linf_kink": 0.0700},
+      "supervised_oracle_exact_bc": {"rel_l2_interior": 0.2288, "rel_l2_kink": 0.1293},
+      "supervised_oracle_direct_mlp": {"rel_l2_interior": 0.5433, "rel_l2_kink": 1.4019}
+    },
+    "B3a-50": {
+      "zero_u_eq_g": {"rel_l2_interior": 0.1206, "rel_l2_kink": 0.3957, "linf_kink": 0.1879},
+      "supervised_oracle_exact_bc": {"rel_l2_interior": 0.0350, "rel_l2_kink": 0.1474},
+      "supervised_oracle_direct_mlp": {"rel_l2_interior": 0.2045, "rel_l2_kink": 1.5903}
+    },
+    "B3b-50": {
+      "zero_u_eq_g": {"rel_l2_interior": 0.0491, "rel_l2_kink": 0.0408, "linf_kink": 0.3493},
+      "supervised_oracle_exact_bc": {"rel_l2_interior": 0.0406, "rel_l2_kink": 0.0383},
+      "supervised_oracle_direct_mlp": {"rel_l2_interior": 0.1147, "rel_l2_kink": 0.0982}
+    },
+    "B1-10": {
+      "zero_u_eq_g": {"rel_l2_interior": 0.2878, "rel_l2_kink": 0.1104, "linf_kink": 0.0600},
+      "supervised_oracle_exact_bc": {"rel_l2_interior": 0.2138, "rel_l2_kink": 0.3262},
+      "supervised_oracle_direct_mlp": {"rel_l2_interior": 0.3191, "rel_l2_kink": 1.0359}
+    },
+    "B3b-10": {
+      "zero_u_eq_g": {"rel_l2_interior": 0.0843, "rel_l2_kink": 0.0707, "linf_kink": 0.3737},
+      "supervised_oracle_exact_bc": {"rel_l2_interior": 0.0730, "rel_l2_kink": 0.0798},
+      "supervised_oracle_direct_mlp": {"rel_l2_interior": 0.2327, "rel_l2_kink": 0.1634}
+    }
+  },
+  "b3a_50_inner_extragradient_convergence_vs_exact_h": {
+    "Veto-1C_S0_decoupled": {"mean_abs_err": 0.09750, "rel_err": 1.1496},
+    "Extragrad_S2": {"mean_abs_err": 0.04098, "rel_err": 0.4832},
+    "Extragrad_S4": {"mean_abs_err": 0.01978, "rel_err": 0.2333},
+    "Extragrad_S8": {"mean_abs_err": 0.00572, "rel_err": 0.0675},
+    "Extragrad_S16": {"mean_abs_err": 0.00080, "rel_err": 0.0094}
+  }
+}
