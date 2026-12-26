@@ -1,0 +1,191 @@
+\section{Experiments}
+\label{sec:experiments}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_kernel_and_hardware.pdf}
+  \vspace{-10pt}
+  \caption{\textbf{(a)} Five-tier Merge-Hull CSR speedup over length-bucketed GPU \texttt{torchisotonic}~\citep{raikova2026torchisotonic} on exclusive RTX 4090. \textbf{(b)} Exact native-FP64 certification wall time ($\mathrm{rel\_gap} \le 10^{-6}$, $p{=}2$ unweighted) on RTX 4090 ($1{:}64$ FP64) and co-scheduled A100* ($1{:}2$ FP64) with pure-FP32 warm-start polishing (\texttt{WS32}$\to$\texttt{FP64}).}
+  \label{fig:kernel_hw}
+  \vspace{-3pt}
+\end{figure*}
+
+We evaluate \textbf{BasePoly-GPU} across five research questions:
+\textbf{(RQ1)} Five-tier kernel exactness and speedup over length-bucketed GPU isotonic baselines;
+\textbf{(RQ2)} Equal-kernel algorithmic phase diagram for True QDSFM ($p{=}2$) vs.\ $\ell_1$-TV ($p{=}1$);
+\textbf{(RQ3)} Consumer-GPU pure-FP32 warm-start polishing vs.\ datacenter native-FP64 scaling up to $73.1\mathrm{M}$ incidences;
+\textbf{(RQ4)} Strict hardware-vs-algorithm attribution against compiled 32-thread CPU baselines and VBK max-flow; and
+\textbf{(RQ5)} Downstream clustering conductance gains and honest negative boundaries vs.\ tuned clique expansion.
+
+\paragraph{Setup and hardware provenance.}
+We benchmark seven unclipped real power-law hypergraphs from the Cornell ARB and XGI collections~\citep{benson2018simplicial,amburg2020clustering,chodrow2021generative,ni2019justifying}---\texttt{walmart-trips}, \texttt{trivago-clicks}, \texttt{tags-ask-ubuntu}, \texttt{congress-bills}, \texttt{coauth-MAG-Geology}, \texttt{coauth-DBLP}, and full \texttt{amazon-reviews} ($2.27\mathrm{M}$ nodes, $4.29\mathrm{M}$ edges, $73.1\mathrm{M}$ incidences, $k_{\max}{=}9{,}350$, skew $d_{\max}/\bar{d}{=}898.5$)---plus a synthetic near-regular guardrail (\texttt{Guardrail G1}, skew $2.0$; full statistics and archive hashes in Appendix~\ref{app:datasets}).
+Primary GPU and CPU runs used an exclusive RTX 4090 (48\,GB, $1{:}64$ FP64 ALU) on an Intel Xeon Platinum 8470Q host.
+A100-SXM4 (80\,GB, $1{:}2$ FP64 ALU) scaling ran in a co-scheduled MPS slot ($17\%\text{--}37\%$ background FP32 load), making A100 timings conservative lower bounds on exclusive A100 throughput.
+Multi-seed experiments use five holdout seeds reporting population standard deviations ($\mathrm{ddof}{=}0$) to identical native-FP64 certification ($\mathrm{rel\_gap} \le 10^{-6}$).
+
+\subsection{RQ1: Kernel Exactness and Throughput}
+\label{sec:exp_kernels}
+
+Across all five CSR tiers ($k_r \in [2, 9350]$) and four cut families ($\sqrt{j(k_r{-}j)}$, $\min(j, k_r{-}j)$, $\sqrt{j}$, $\log(1{+}j)$), our native-FP64 Merge-Hull PAVA and single-sort Newton-PAVA kernels match compiled Numba CPU references within $6.22{\times}10^{-15}$ on symmetric cuts and $5.10{\times}10^{-13}$ on asymmetric cuts (Appendix~\ref{app:exactness}, \cref{tab:app_exactness}).
+End-to-end verification against interior-point Clarabel~\citep{goulart2024clarabel} on explicit primal QDSFM matches objectives within $2.42{\times}10^{-13}$ and iterates within $3.56{\times}10^{-14}$ ($\ell_\infty$), while discrete DSFM matches exact integer-scaled VBK+Dinic max-flow within $1.02{\times}10^{-9}$ relative objective difference.
+
+\cref{fig:kernel_hw}a compares our fused CSR backend against length-bucketed 2D \texttt{torchisotonic}~\citep{raikova2026torchisotonic} on exclusive RTX 4090.
+Fusing gather, tier-matched sorting, merge-hull PAVA, and scatter in $O(\nnz)$ memory without power-of-two padding consistently accelerates FP64 and FP32 $p{=}1$ projections and delivers up to $8.46{\times}$ speedup on $p{=}2$ Newton-PAVA by eliminating repeated re-sorting, while fitting $73.1\mathrm{M}$-incidence \texttt{amazon-reviews} FP64 state in under $7.2\,$GiB VRAM (Appendix~\ref{app:phase_tables}).
+
+\subsection{RQ2: Equal-Kernel Algorithmic Phase Diagram}
+\label{sec:exp_phase}
+
+To decouple splitting algorithms from kernel engineering, we benchmark seven solvers on the \emph{identical} five-tier fused CUDA engine across all eight hypergraphs, five seeds, and three workloads (\cref{fig:phase}; full tables in Appendix~\ref{app:phase_tables}): \texttt{Inc-rHPDHG} ($\alpha{=}0$), fused over-relaxed consensus ADMM ($\omega{=}1.5$, Boyd residual balancing; \citealt{boyd2011distributed}), fixed-$\sigma_0$ Pock--Chambolle PDHG ($\sigma_0 \in \{1, 10\}$; \citealt{pock2011diagonal}), unpreconditioned GPU rHPDHG ($1/d_{\max}$), backtracking dual FISTA with adaptive restart~\citep{beck2009fast,odonoghue2015adaptive}, and Barzilai--Borwein spectral projected gradient~\citep{barzilai1988two,grippo1986nonmonotone}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_phase_diagram.pdf}
+  \vspace{-10pt}
+  \caption{Zero-omission five-seed equal-kernel phase diagram on exclusive RTX 4090 (native FP64, $\mathrm{rel\_gap} \le 10^{-6}$). Colors encode slowdown vs.\ the fastest converged solver per row; hatched cells denote $0/5$ convergence (\texttt{DNF}); dashed \texttt{amazon} cells denote non-contenders verified \texttt{DNF} on seed 101 (Appendix~\ref{app:phase_tables}).}
+  \label{fig:phase}
+  \vspace{-3pt}
+\end{figure*}
+
+\cref{fig:phase} reveals three sharp regimes:
+\textbf{(1) Unweighted True QDSFM ($p{=}2, W{=}I$):} \texttt{Inc-rHPDHG} is the \emph{only} zero-tuning solver certifying every seed on every graph, beating \texttt{FusedADMM} on all eight hypergraphs (where \texttt{FusedADMM} fails on \texttt{amazon-reviews}) and outperforming unpreconditioned rHPDHG across every power-law graph; fixed-$\sigma_0$ \texttt{PC11} fails completely on \texttt{tags} and \texttt{congress} and trails \texttt{Inc-rHPDHG} on \texttt{amazon-reviews}.
+\textbf{(2) PageRank ($p{=}2, W{=}D$):} Because $W{=}D$ self-preconditions $K D^{-1} K^\top$, \texttt{Dual-FISTA} leads on five smaller graphs and \texttt{PC11} ($\sigma_0{=}10$) leads on \texttt{trivago}, yet \texttt{Dual-FISTA} fails on \texttt{amazon-reviews}; \texttt{Inc-rHPDHG} beats \texttt{FusedADMM} $8/8$ and is the sole pure-FP64 method certifying \texttt{amazon-reviews} ($4/5$ seeds; the fifth reaches $1.32{\times}10^{-6}$ and closes cleanly under \texttt{WS32}$\to$\texttt{FP64}).
+\textbf{(3) Proximal-DSFM / $\ell_1$-TV ($p{=}1$):} On the same fused kernels, \texttt{FusedADMM} beats \texttt{Inc-rHPDHG} on $7/8$ graphs (trailing on \texttt{trivago} where one seed stalls) and ranks first overall on $5/8$ graphs including \texttt{amazon-reviews}, while fixed-$\sigma_0$ \texttt{PC11} edges it on $3/8$ at the cost of $0/5$ failures elsewhere.
+This gives a clean zero-tuning dispatch rule: \texttt{Inc-rHPDHG} for True QDSFM ($p{=}2$) and \texttt{FusedADMM} for $\ell_1$-TV ($p{=}1$).
+
+\subsection{RQ3: Consumer vs.\ Datacenter GPUs and FP32 Warm-Start Polishing}
+\label{sec:exp_hardware}
+
+\begin{table*}[t]
+  \centering
+  \caption{End-to-end native-FP64 certification ($\mathrm{rel\_gap} \le 10^{-6}$, seed 101) comparing exclusive RTX 4090 and co-scheduled A100-SXM4* (conservative lower bound under MPS) with pure-FP32 warm-start polishing (\texttt{WS32}$\to$\texttt{FP64}, cast included). On $p{=}2$ unweighted \texttt{amazon-reviews}, A100* 3-seed confirmation yields $21.32{\pm}0.41\,$s (FP64) and $14.76{\pm}0.01\,$s (\texttt{WS32}$\to$\texttt{FP64}, $\mathrm{ddof}{=}0$).}
+  \label{tab:hw_scaling}
+  \scriptsize
+  \setlength{\tabcolsep}{3.2pt}
+  \renewcommand{\arraystretch}{0.94}
+  \begin{tabular}{llrrrrrrr}
+    \toprule
+    Dataset ($\nnz$, $k_{\max}$) & Workload (Solver) & 4090 FP64 (s) & 4090 WS32 (s) & 4090 Gain & A100* FP64 (s) & A100* WS32 (s) & A100*/4090 & Cert.\ gap \\
+    \midrule
+    \multirow{3}{*}{\texttt{congress} ($2.29\mathrm{M}$, $400$)}
+      & $p{=}2$ Unw.\ (\texttt{Inc0}) & 1.61 & \textbf{0.84} & $1.91\times$ & 1.40 & \textbf{0.82} & $1.98\times$ & $6.63{\times}10^{-7}$ \\
+      & $p{=}2$ PR (\texttt{Inc0}) & 0.92 & \textbf{0.30} & $3.11\times$ & 0.82 & 0.53 & $1.74\times$ & $9.10{\times}10^{-7}$ \\
+      & $p{=}1$ TV (\texttt{ADMM}) & 0.46 & \textbf{0.35} & $1.28\times$ & 0.70 & 0.62 & $0.74\times$ & $8.15{\times}10^{-7}$ \\
+    \midrule
+    \multirow{3}{*}{\texttt{MAG-Geol} ($3.87\mathrm{M}$, $25$)}
+      & $p{=}2$ Unw.\ (\texttt{Inc0}) & 0.96 & \textbf{0.44} & $2.19\times$ & 0.80 & \textbf{0.44} & $2.18\times$ & $8.39{\times}10^{-7}$ \\
+      & $p{=}2$ PR (\texttt{Inc0}) & 1.25 & \textbf{0.52} & $2.39\times$ & 1.09 & 0.70 & $1.79\times$ & $3.52{\times}10^{-7}$ \\
+      & $p{=}1$ TV (\texttt{ADMM}) & 0.50 & \textbf{0.36} & $1.39\times$ & 0.55 & 0.48 & $1.06\times$ & $8.83{\times}10^{-7}$ \\
+    \midrule
+    \multirow{3}{*}{\texttt{DBLP} ($9.58\mathrm{M}$, $280$)}
+      & $p{=}2$ Unw.\ (\texttt{Inc0}) & 2.35 & \textbf{1.33} & $1.77\times$ & 1.95 & 1.60 & $1.47\times$ & $5.57{\times}10^{-7}$ \\
+      & $p{=}2$ PR (\texttt{Inc0}) & 2.53 & \textbf{0.93} & $2.72\times$ & 2.08 & 1.00 & $2.53\times$ & $8.36{\times}10^{-7}$ \\
+      & $p{=}1$ TV (\texttt{ADMM}) & 0.46 & \textbf{0.28} & $1.62\times$ & 0.60 & 0.40 & $1.14\times$ & $5.15{\times}10^{-7}$ \\
+    \midrule
+    \multirow{3}{*}{\texttt{amazon} ($73.1\mathrm{M}$, $9350$)}
+      & $p{=}2$ Unw.\ (\texttt{Inc0}) & 43.26 & 18.87 & $2.29\times$ & 22.20 & \textbf{14.90} & $2.90\times$ & $5.25{\times}10^{-7}$ \\
+      & $p{=}2$ PR (\texttt{Inc0}) & 91.24\textsuperscript{$\dagger$} & 45.91 & $>1.99\times$ & 50.89 & \textbf{32.21} & $>2.83\times$ & $8.77{\times}10^{-7}$ \\
+      & $p{=}1$ TV (\texttt{ADMM}) & 8.88 & 7.02 & $1.26\times$ & 6.99 & \textbf{6.31} & $1.41\times$ & $3.96{\times}10^{-7}$ \\
+    \bottomrule
+  \end{tabular}
+  \vspace{1pt}
+  \parbox{\textwidth}{\scriptsize \textsuperscript{$\dagger$}Reached $1.32{\times}10^{-6}$ at the $90\,$s budget in pure FP64; \texttt{WS32}$\to$\texttt{FP64} certifies $\le 10^{-6}$ on both GPUs.}
+\end{table*}
+
+\cref{tab:hw_scaling} and \cref{fig:kernel_hw}b show how pure-FP32 warm-start polishing neutralizes consumer GPUs' $1{:}64$ FP64 ALU bottleneck.
+On exclusive RTX 4090, templated \texttt{<float,float>} Newton-PAVA kernels run $3.81{\times}\text{--}5.17{\times}$ faster than FP64 (Appendix~\ref{app:exactness}), yielding consistent end-to-end exact gains across every $p{=}2$ workload with $<26\,$ms cast overhead even at $73.1\mathrm{M}$ incidences.
+RTX 4090 with \texttt{WS32}$\to$\texttt{FP64} surpasses an A100 running pure FP64 on unweighted \texttt{amazon-reviews}, while A100 with \texttt{WS32}$\to$\texttt{FP64} certifies 3-seed \texttt{amazon-reviews} in under $15\,$s.
+On small $p{=}1$ instances (\texttt{congress}, \texttt{DBLP}), exclusive 4090 slightly edges co-scheduled A100 due to MPS contention; we likewise avoid over-interpreting short 15-rep A100 FP32 microbenchmark spikes under MPS (Appendix~\ref{app:exactness}).
+
+\subsection{RQ4: Multicore CPU Attribution and VBK Max-Flow Boundaries}
+\label{sec:exp_cpu_vbk}
+
+\begin{table*}[t]
+  \centering
+  \caption{Exact convergence ($\mathrm{rel\_gap} \le 10^{-6}$) vs.\ pre-warmed compiled Xeon Platinum 8470Q CPU baselines (JIT and certificate time excluded; verified $4.59\times$ 1T$\to$32T scaling). 32T \texttt{Par-IncPDHG} matches GPU \texttt{Inc0} iterations bit-for-bit on $12/12$ workloads, cleanly isolating pure hardware (\textbf{HW}), algorithmic (\textbf{Alg}), and best-GPU vs.\ best-CPU (\textbf{Best/Best}) speedups.}
+  \label{tab:cpu_decomp}
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \renewcommand{\arraystretch}{0.94}
+  \begin{tabular}{llrrrrrrrr}
+    \toprule
+    Dataset & Workload & 32T CPU (s) & Iters (CPU/GPU) & 1T RCDM (s) & GPU \texttt{Inc0} (s) & GPU \texttt{ADMM} (s) & \textbf{HW (Same-Alg)} & \textbf{Alg} & \textbf{Best/Best} \\
+    \midrule
+    \texttt{walmart} & $p{=}2$ Unw. & 2.82 & 375 / 375 & 60.25 & \textbf{0.231} & 0.237 & $12.2\times$ & $1.00\times$ & $12.2\times$ \\
+    \texttt{walmart} & $p{=}1$ TV & 5.75 & 1225 / 1225 & 27.26 & 0.307 & \textbf{0.110} & $18.7\times$ & $2.78\times$ & $52.2\times$ \\
+    \texttt{trivago} & $p{=}2$ Unw. & 7.41 & 475 / 475 & $>60.14$ & \textbf{0.273} & 0.515 & $27.1\times$ & $1.00\times$ & $27.1\times$ \\
+    \texttt{trivago} & $p{=}1$ TV & 10.23 & 875 / 875 & $>60.13$ & \textbf{0.270} & 0.882 & $37.8\times$ & $1.00\times$ & $37.8\times$ \\
+    \texttt{tags} & $p{=}2$ Unw. & 5.43 & 550 / 550 & $>60.17$ & \textbf{0.155} & 0.358 & $35.1\times$ & $1.00\times$ & $35.1\times$ \\
+    \texttt{tags} & $p{=}1$ TV & 6.59 & 800 / 800 & 5.89 & 0.127 & \textbf{0.040} & \textbf{$51.8\times$} & \textbf{$3.21\times$} & \textbf{$148.5\times$}\textsuperscript{$\ddagger$} \\
+    \texttt{congress} & $p{=}2$ Unw. & 37.04 & 650 / 650 & $>60.25$ & \textbf{1.608} & 2.221 & $23.0\times$ & $1.00\times$ & $23.0\times$ \\
+    \texttt{congress} & $p{=}1$ TV & 40.20 & 1075 / 1075 & 7.05 & 0.819 & \textbf{0.454} & $49.1\times$ & $1.81\times$ & $15.5\times$ \\
+    \texttt{DBLP} & $p{=}2$ Unw. & 54.25 & 475 / 475 & --- & \textbf{2.354} & 4.110 & $23.0\times$ & $1.00\times$ & $23.0\times$ \\
+    \texttt{DBLP} & $p{=}1$ TV & 27.60 & 275 / 275 & --- & 0.775 & \textbf{0.456} & $35.6\times$ & $1.70\times$ & $60.5\times$ \\
+    \texttt{MAG-Geol} & $p{=}2$ Unw. & 21.65 & 400 / 400 & $>60.72$ & \textbf{0.961} & 1.141 & $22.5\times$ & $1.00\times$ & $22.5\times$ \\
+    \texttt{MAG-Geol} & $p{=}1$ TV & 21.59 & 450 / 450 & $>60.95$ & 0.558 & \textbf{0.502} & $38.7\times$ & $1.11\times$ & $43.0\times$ \\
+    \bottomrule
+  \end{tabular}
+  \vspace{1pt}
+  \parbox{\textwidth}{\scriptsize \textsuperscript{$\ddagger$}Cross-algorithm ratio vs.\ 32T CPU is $166.2{\times} = 51.8{\times}\text{ (HW)} \times 3.21{\times}\text{ (Alg)}$; 1T \texttt{Seq-RCDM} beats 32T \texttt{Par-IncPDHG} on \texttt{tags} and \texttt{congress} $p{=}1$.}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_cpu_vbk_dsfm.pdf}
+  \vspace{-10pt}
+  \caption{\textbf{(a)} Attribution separating pure same-algorithm hardware speedup ($12.2{\times}\text{--}51.8{\times}$) from algorithmic gains and 1T \texttt{Seq-RCDM} crossovers ($12.2{\times}\text{--}148.5{\times}$ best-vs-best). \textbf{(b)} VBK+Dinic auxiliary edge explosion on strictly concave cuts vs.\ $O(\nnz)$ in \textbf{BasePoly-GPU}. \textbf{(c)} Discrete DSFM trajectories on $73.1\mathrm{M}$-incidence \texttt{amazon-reviews}, exposing host-CPU sweep-cut overhead on the slower A100 host.}
+  \label{fig:cpu_vbk}
+  \vspace{-3pt}
+\end{figure*}
+
+\paragraph{Strict CPU speedup attribution.}
+We compare against a lock-free compiled Numba \texttt{prange} CPU implementation of \texttt{Inc-rHPDHG} (excluding JIT and certificate time; $4.59{\times}$ verified $1\text{T}\to 32\text{T}$ scaling on \texttt{congress}) alongside 1T \texttt{Seq-RCDM}~\citep{li2018revisiting}.
+Across all twelve workloads (\cref{tab:cpu_decomp}, \cref{fig:cpu_vbk}a), 32T \texttt{Par-IncPDHG} matches GPU \texttt{Inc-rHPDHG} bit-for-bit in iteration count, isolating pure hardware acceleration of $12.2{\times}\text{--}51.8{\times}$.
+Best-GPU vs.\ best-CPU ($\min(\text{32T},\text{1T})$) yields $12.2{\times}\text{--}148.5{\times}$, because 1T \texttt{Seq-RCDM} beats 32T PDHG on small-$N$ $p{=}1$ instances (\texttt{tags}, \texttt{congress}); the cross-algorithm ratio on \texttt{tags} $p{=}1$ splits cleanly into $51.8{\times}$ hardware times $3.21{\times}$ algorithmic acceleration from \texttt{FusedADMM}.
+
+\paragraph{VBK max-flow cliff and Discrete DSFM bottleneck.}
+For 1-piece ($B_r{=}1$) unit discrete cuts fitting in host RAM, VBK+Dinic~\citep{veldt2022hypergraph} remains competitive or preferable (Appendix~\ref{app:vbk_dsfm}).
+On strictly concave cuts ($\sqrt{j(k_r{-}j)}$), VBK's auxiliary graph blows up quadratically (\cref{fig:cpu_vbk}b): \textbf{BasePoly-GPU} already outperforms VBK+Dinic by $>15{\times}$ on \texttt{walmart}/\texttt{trivago} at $10^{-9}$ objective parity, while VBK OOMs on \texttt{congress} and \texttt{amazon-reviews} ($7.35\mathrm{B}$ directed edges, $\sim 112\,$GB RAM).
+\cref{fig:cpu_vbk}c compares \textbf{BasePoly-GPU}'s full \texttt{amazon-reviews} discrete DSFM trajectories: both descend monotonically, yet the 4090 Xeon host reaches a much tighter discrete gap faster than the A100 host because host-CPU $O(\nnz)$ sweep-cut checks (every 50 iterations) consume $\sim 28\,$s per check on the slower A100 host---pointing cleanly to GPU radix-sort sweep-cuts as future engineering work.
+
+\subsection{RQ5: Downstream Clustering and Honest Negative Boundaries}
+\label{sec:exp_downstream}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_clustering_boundaries.pdf}
+  \vspace{-10pt}
+  \caption{Symmetric 11-point $\lambda$-grid local clustering comparing exact QDSFM (\texttt{BasePoly} $p{=}2$ $\sqrt{j(k{-}j)}$) vs.\ exact matrix-free \texttt{CliqueExpansion\_CG}. \textbf{(a)} Significant conductance ($\phi_{\mathrm{AON}}$, $\phi_{\mathrm{sub}}$) gains on \texttt{trivago}. \textbf{(b)} Tuned clique expansion wins interior community F1. \textbf{(c)} Negative conductance boundaries on \texttt{walmart} and \texttt{coauth-DBLP}.}
+  \label{fig:clustering}
+  \vspace{-3pt}
+\end{figure*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Downstream local clustering on the symmetric 11-point $\lambda$-grid ($\lambda \in [10^{-4}, 1024]$, each method at its own best $\lambda^*$; paired Wilcoxon $p$, win/tie/loss) and \texttt{walmart-trips} SSL (3 seeds, 5\% labels). Clustering solves used $\mathrm{max\_iters}{=}450$ (worst $\mathrm{max\_gap}{=}7.74{\times}10^{-5} < 10^{-4}$; 95\% bootstrap CIs in Appendix~\ref{app:clustering}).}
+  \label{tab:downstream}
+  \scriptsize
+  \setlength{\tabcolsep}{4.0pt}
+  \renewcommand{\arraystretch}{0.94}
+  \begin{tabular}{llrrrrrl}
+    \toprule
+    Dataset ($n$) & Metric (Dir.) & \texttt{BasePoly} ($\lambda^*$) & \texttt{CliqueExp\_CG} ($\lambda^*$) & Diff ($A{-}B$) & Wilcoxon $p$ & W/T/L & Regime Finding \\
+    \midrule
+    \texttt{trivago} (36) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & \textbf{0.00870} (1024) & 0.00984 (1024) & $-0.00114$ & $4.27{\times}10^{-3}$ & 23/1/12 & \texttt{BasePoly} wins (grid edge) \\
+    \texttt{trivago} (36) & $\phi_{\mathrm{sub}}$ ($\downarrow$) & \textbf{0.01391} (1024) & 0.01678 (1024) & $-0.00287$ & $3.34{\times}10^{-7}$ & 31/1/4 & \texttt{BasePoly} wins (grid edge) \\
+    \texttt{trivago} (36) & F1@AON ($\uparrow$) & 0.4048 (1.0) & \textbf{0.5489} (0.001) & $-0.1441$ & $6.68{\times}10^{-2}$ & 17/0/19 & \texttt{CliqueExp} higher (interior) \\
+    \midrule
+    \texttt{walmart} (33) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & 0.17908 (256) & \textbf{0.17465} (1024) & $+0.00443$ & $3.79{\times}10^{-6}$ & 1/3/29 & Negative boundary (\texttt{CliqueExp}) \\
+    \texttt{walmart} (33) & $\phi_{\mathrm{sub}}$ ($\downarrow$) & 0.60290 (256) & 0.61971 (1024) & $-0.01682$ & $9.00{\times}10^{-2}$ & 21/5/7 & Statistical tie \\
+    \texttt{walmart} (33) & F1@AON ($\uparrow$) & 0.1217 (1024) & \textbf{0.1645} (16.0) & $-0.0428$ & $1.30{\times}10^{-7}$ & 2/3/28 & Negative boundary (\texttt{CliqueExp}) \\
+    \midrule
+    \texttt{DBLP} (18) & $\phi_{\mathrm{AON}}$ ($\downarrow$) & 0.33542 (1024) & \textbf{0.29842} (1024) & $+0.03701$ & $4.20{\times}10^{-4}$ & 4/0/14 & Negative boundary (\texttt{CliqueExp}) \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+  \parbox{\textwidth}{\scriptsize \textit{\texttt{walmart-trips} Semi-Supervised Learning (3 seeds, 5\% labeled, exact raw values):} \textbf{\texttt{CliqueLaplacian}} \textbf{33.92\% acc / 0.113 macro-F1} vs.\ \texttt{BasePoly} $p{=}2$ \texttt{sqrt} (31.02\% / 0.062) and \texttt{unit $1/k$} (31.60\% / 0.079).}
+\end{table*}
+
+Finally, we sweep an 11-point symmetric regularization grid $\lambda \in [10^{-4}, 1024]$ comparing exact QDSFM against exact matrix-free conjugate-gradient clique expansion (\texttt{CliqueExpansion\_CG}, tol $10^{-12}$) under neutral $\phi_{\mathrm{AON}}$ and submodular $\phi_{\mathrm{sub}}$ conductance sweeps (\cref{fig:clustering}, \cref{tab:downstream}).
+On \texttt{trivago-clicks}, exact submodular QDSFM significantly improves both $\phi_{\mathrm{AON}}$ and $\phi_{\mathrm{sub}}$ over clique expansion, though both decrease monotonically to the upper grid edge $\lambda{=}1024$.
+Equally important, the symmetric sweep exposes clear modeling boundaries: community F1 peaks strictly inside the grid with tuned clique expansion outperforming on \texttt{trivago} and \texttt{walmart}, and clique expansion also achieves stronger $\phi_{\mathrm{AON}}$ on \texttt{walmart} and \texttt{coauth-DBLP} plus higher SSL accuracy and macro-F1 on \texttt{walmart-trips}.
+\textbf{BasePoly-GPU} is thus an exact high-throughput optimization primitive enabling undistorted evaluation of submodular objectives at scale, rather than a claim that submodular cuts universally outperform linear clique Laplacians.
