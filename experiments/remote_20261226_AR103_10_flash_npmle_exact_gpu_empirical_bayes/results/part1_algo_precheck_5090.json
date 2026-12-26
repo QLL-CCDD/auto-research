@@ -1,0 +1,558 @@
+{
+  "experiment_id": "AR103-10",
+  "stage": "stage0a_part1_algo_precheck_5090",
+  "hardware_wallclock_valid": false,
+  "hardware_note": "RTX 5090 (1/64 FP64) used strictly for hardware-independent algorithmic precheck per Proposal B; NEVER replaces A100 FP64 wall-clock main table.",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "torch_version": "2.12.1+cu130",
+  "total_wall_s": 192.58593588904478,
+  "gpu_hours": 0.05349609330251244,
+  "micro_checks": {
+    "poisson_md_d2_max_bnd_under": 1.1368683772161603e-12,
+    "poisson_md_d2_max_bnd_rel_under": 1.2672254920256535e-15,
+    "poisson_md_d2_max_all_f32_diff": 1.318796895022345e-07,
+    "newton_cg_k2500_gap": 6.725731083176936e-13,
+    "newton_cg_k2500_iters": 21,
+    "newton_cg_k2500_wall_s": 1.4952742750756443,
+    "newton_cg_k2500_pass": true,
+    "pass": true
+  },
+  "parity_control_16k": {
+    "name": "pbmc_2d_16k_3arm_parity_control",
+    "kind": "poisson_md",
+    "N": 16384,
+    "M": 16384,
+    "meta": {
+      "source": "exact_real_pbmc68k",
+      "genes": [
+        "CD74",
+        "FTL"
+      ],
+      "zero_frac": 0.28070068359375,
+      "max_y": 119.0,
+      "s_span_p99_p01": 7.117494646680944
+    },
+    "tail_isolation_1sweep_ablation": {
+      "no_tail_iso_survival_pct": 68.93210631672598,
+      "no_tail_iso_ms": 3.308537881821394,
+      "tail_iso_survival_pct": 70.0836723372781,
+      "tail_iso_ms": 3.6026660818606615
+    },
+    "arms": {
+      "FlashHyb": {
+        "arm": "FlashHyb",
+        "objective": 4.2895378397782356,
+        "certified_gap_fp64": 1.332267629550187e-15,
+        "full_M_kkt_gap_fp64": 1.332267629550187e-15,
+        "n_outer": 27,
+        "n_inner_total": 127,
+        "active_k": 92,
+        "used_newton_cg": false,
+        "wall_time_primal_cert_s": 2.278952949680388,
+        "final_verify_time_s": 0.04742009402252734,
+        "wall_time_full_kkt_s": 2.3263730437029153,
+        "warmstart_time_s": 0.4664815238211304,
+        "build_time_s": 0.023394864983856678,
+        "pricing_time_s": 0.9345912884455174,
+        "newton_time_s": 0.8121825091075152,
+        "screened_frac": 0.51666259765625,
+        "first_sweep_pair_survival_frac": 0.7047314164201184,
+        "mean_pair_survival_frac": 0.6935888019121192,
+        "mean_bnd_tile_frac": 0.0
+      },
+      "Veto-1F": {
+        "arm": "Veto-1F",
+        "objective": 4.2895378397782356,
+        "certified_gap_fp64": 1.332267629550187e-15,
+        "full_M_kkt_gap_fp64": 1.332267629550187e-15,
+        "n_outer": 27,
+        "n_inner_total": 127,
+        "active_k": 92,
+        "used_newton_cg": false,
+        "wall_time_primal_cert_s": 2.24746111407876,
+        "final_verify_time_s": 5.180947482585907e-06,
+        "wall_time_full_kkt_s": 2.2474662950262427,
+        "warmstart_time_s": 0.4618921328801662,
+        "build_time_s": 0.0,
+        "pricing_time_s": 0.9436779650859535,
+        "newton_time_s": 0.8248619621153921,
+        "screened_frac": 0.0,
+        "first_sweep_pair_survival_frac": 1.0,
+        "mean_pair_survival_frac": 1.0,
+        "mean_bnd_tile_frac": 0.5310216833043981
+      },
+      "Veto-1A+WS": {
+        "arm": "Veto-1A+WS",
+        "objective": 4.2895378397782356,
+        "certified_gap_fp64": 1.332267629550187e-15,
+        "full_M_kkt_gap_fp64": 1.332267629550187e-15,
+        "n_outer": 27,
+        "n_inner_total": 127,
+        "active_k": 92,
+        "used_newton_cg": false,
+        "wall_time_primal_cert_s": 2.8773660517763346,
+        "final_verify_time_s": 5.056150257587433e-06,
+        "wall_time_full_kkt_s": 2.8773711079265922,
+        "warmstart_time_s": 0.461640632012859,
+        "build_time_s": 0.0,
+        "pricing_time_s": 1.579602449433878,
+        "newton_time_s": 0.8175598250236362,
+        "screened_frac": 0.0,
+        "first_sweep_pair_survival_frac": 1.0,
+        "mean_pair_survival_frac": 1.0,
+        "mean_bnd_tile_frac": 1.0
+      }
+    },
+    "iter_parity_vs_v1f": true,
+    "obj_diff_vs_veto1a_ws": 0.0,
+    "obj_diff_vs_veto1f": 0.0,
+    "speedup_vs_veto1a_ws_full_kkt": 1.2368463688851885,
+    "speedup_vs_veto1a_ws_primal_cert": 1.262582473315156,
+    "speedup_vs_veto1f_full_kkt": 0.9660794171262619,
+    "speedup_vs_veto1f_primal_cert": 0.9861814454721216,
+    "pricing_speedup_vs_veto1a_ws": 1.648878163613595,
+    "pricing_speedup_vs_veto1f": 0.9850643056872999,
+    "exact_ok": true,
+    "speed_ok": false,
+    "pass": false
+  },
+  "gaia_dr3_raw_stats": {
+    "n_valid_stars": 446536,
+    "pm_norm_q50_q90_q99": [
+      8.346298041697654,
+      26.220348767365508,
+      72.25322468196738
+    ],
+    "e_min_q01_q10_q50_q90": [
+      0.015495154850000002,
+      0.039618345,
+      0.25874819,
+      1.0289131500000002
+    ],
+    "snr_q50_q90_q99": [
+      32.12277786374493,
+      331.55168472144464,
+      1818.2311018387234
+    ]
+  },
+  "probes_200k": [
+    {
+      "name": "gaia_dr3_2d_200k",
+      "kind": "gauss",
+      "N": 200000,
+      "M": 200000,
+      "meta": {
+        "source": "GaiaSource_000000-003111.csv.gz",
+        "n_avail": 446536,
+        "kappa_med": 1.887996272203167,
+        "kappa_p95": 3.7101912249542015,
+        "sig_span_p99_p01": 174.10817849009695
+      },
+      "ws_k0_from_1024": 368,
+      "tail_isolation_1sweep": {
+        "no_tail_iso_survival_pct": 21.440484440703845,
+        "tail_iso_survival_pct": 20.938766990809636,
+        "delta_pp": -0.5017174498942095,
+        "no_tail_iso_ms_non_a100": 28.241035994142294,
+        "tail_iso_ms_non_a100": 25.266341166570783
+      },
+      "bounded_solve_probe": {
+        "max_outer": 6,
+        "n_outer_ran": 6,
+        "converged_to_1e10": false,
+        "final_active_k": 848,
+        "final_certified_gap": 681.6651283653778,
+        "final_full_M_kkt_gap": 681.5315969727532,
+        "final_screened_frac_pct": 0.0,
+        "first_sweep_pair_survival_pct": 20.42160017326596,
+        "mean_pair_survival_pct": 20.06571501258652,
+        "mean_bnd_tile_frac_pct": 100.0,
+        "non_a100_breakdown_s": {
+          "wall_s": 31.33808808703907,
+          "ws_s": 10.093267714837566,
+          "bld_s": 0.08122145407833159,
+          "pr_s": 5.9876160263083875,
+          "nt_s": 15.166839351179078,
+          "amdahl_non_pricing_share_pct": 80.86430942982685
+        },
+        "history": [
+          {
+            "outer": 1,
+            "certified_gap": 682.8112503220075,
+            "active_k": 560,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 1009.7463140264153,
+            "pair_survival_frac": 0.2042160017326596,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 2,
+            "certified_gap": 682.485275272984,
+            "active_k": 608,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 1006.262332201004,
+            "pair_survival_frac": 0.2023080699828805,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 3,
+            "certified_gap": 682.2365786109601,
+            "active_k": 656,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 997.5729919970036,
+            "pair_survival_frac": 0.20070823971103932,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 4,
+            "certified_gap": 682.0705947222746,
+            "active_k": 704,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 996.5236650314182,
+            "pair_survival_frac": 0.19982141655276672,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 5,
+            "certified_gap": 681.9048012186431,
+            "active_k": 752,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 990.4254591092467,
+            "pair_survival_frac": 0.19907664473230063,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 6,
+            "certified_gap": 681.6651283653778,
+            "active_k": 800,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 987.0852639432997,
+            "pair_survival_frac": 0.1978125280435443,
+            "bnd_tile_frac": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "gaia_dr3_3d_200k",
+      "kind": "gauss",
+      "N": 200000,
+      "M": 200000,
+      "meta": {
+        "source": "GaiaSource_000000-003111.csv.gz",
+        "n_avail": 446536,
+        "kappa_med": 2.335738125155679,
+        "kappa_p95": 4.78788984846772,
+        "sig_span_p99_p01": 193.84476767984808
+      },
+      "ws_k0_from_1024": 397,
+      "tail_isolation_1sweep": {
+        "no_tail_iso_survival_pct": 31.147072414850673,
+        "tail_iso_survival_pct": 29.11442827177715,
+        "delta_pp": -2.0326441430735254,
+        "no_tail_iso_ms_non_a100": 53.09284315444529,
+        "tail_iso_ms_non_a100": 47.950279200449586
+      },
+      "bounded_solve_probe": {
+        "max_outer": 5,
+        "n_outer_ran": 5,
+        "converged_to_1e10": false,
+        "final_active_k": 829,
+        "final_certified_gap": 681.7829164252585,
+        "final_full_M_kkt_gap": 681.705950359898,
+        "final_screened_frac_pct": 0.0,
+        "first_sweep_pair_survival_pct": 28.33226685955931,
+        "mean_pair_survival_pct": 27.962763039380707,
+        "mean_bnd_tile_frac_pct": 100.0,
+        "non_a100_breakdown_s": {
+          "wall_s": 32.51410795771517,
+          "ws_s": 12.115896330680698,
+          "bld_s": 0.09709801315329969,
+          "pr_s": 7.407355054048821,
+          "nt_s": 12.885624583577737,
+          "amdahl_non_pricing_share_pct": 77.19301098480902
+        },
+        "history": [
+          {
+            "outer": 1,
+            "certified_gap": 683.0827389458913,
+            "active_k": 589,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 1496.9270769506693,
+            "pair_survival_frac": 0.28332266859559313,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 2,
+            "certified_gap": 682.6381780519303,
+            "active_k": 637,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 1485.687455860898,
+            "pair_survival_frac": 0.2809047906987258,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 3,
+            "certified_gap": 682.4090479167869,
+            "active_k": 685,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 1481.3046040944755,
+            "pair_survival_frac": 0.2797306009000111,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 4,
+            "certified_gap": 682.2006466017341,
+            "active_k": 733,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 1473.7140941433609,
+            "pair_survival_frac": 0.2779977078058925,
+            "bnd_tile_frac": 1.0
+          },
+          {
+            "outer": 5,
+            "certified_gap": 681.7829164252585,
+            "active_k": 781,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 1469.7218229994178,
+            "pair_survival_frac": 0.2761823839688126,
+            "bnd_tile_frac": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "pbmc_multigene_2d_200k",
+      "kind": "poisson_md",
+      "N": 200000,
+      "M": 200000,
+      "meta": {
+        "source": "pbmc68k_calibrated_200k",
+        "genes": [
+          "CD74",
+          "FTL"
+        ],
+        "zero_frac": 0.33166,
+        "max_y": 147.0,
+        "s_span_p99_p01": 7.159575516282621
+      },
+      "ws_k0_from_1024": 49,
+      "tail_isolation_1sweep": {
+        "no_tail_iso_survival_pct": 61.94362610611761,
+        "tail_iso_survival_pct": 61.33048595190515,
+        "delta_pp": -0.6131401542124548,
+        "no_tail_iso_ms_non_a100": 146.4663811493665,
+        "tail_iso_ms_non_a100": 160.4384749662131
+      },
+      "bounded_solve_probe": {
+        "max_outer": 6,
+        "n_outer_ran": 6,
+        "converged_to_1e10": false,
+        "final_active_k": 101,
+        "final_certified_gap": 0.21512105253209754,
+        "final_full_M_kkt_gap": 0.20615282548498184,
+        "final_screened_frac_pct": 0.0,
+        "first_sweep_pair_survival_pct": 61.77998150316301,
+        "mean_pair_survival_pct": 61.77183550074784,
+        "mean_bnd_tile_frac_pct": 0.0,
+        "non_a100_breakdown_s": {
+          "wall_s": 33.549853331409395,
+          "ws_s": 0.4829936111345887,
+          "bld_s": 0.05300534493289888,
+          "pr_s": 32.154024951159954,
+          "nt_s": 0.8478117338381708,
+          "amdahl_non_pricing_share_pct": 4.124640057994334
+        },
+        "history": [
+          {
+            "outer": 1,
+            "certified_gap": 20.589564985993132,
+            "active_k": 43,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 5419.200126081705,
+            "pair_survival_frac": 0.6177998150316301,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 2,
+            "certified_gap": 4.624106623060084,
+            "active_k": 51,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 5419.379797996953,
+            "pair_survival_frac": 0.6177528833304727,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 3,
+            "certified_gap": 1.6027706436144393,
+            "active_k": 59,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 5419.328327989206,
+            "pair_survival_frac": 0.6177237186304678,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 4,
+            "certified_gap": 0.40128573351232744,
+            "active_k": 72,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 5599.373918026686,
+            "pair_survival_frac": 0.6176833477895743,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 5,
+            "certified_gap": 0.1334689592912952,
+            "active_k": 84,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 5593.855272978544,
+            "pair_survival_frac": 0.6176793729618233,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 6,
+            "certified_gap": 0.21512105253209754,
+            "active_k": 95,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 4702.88750808686,
+            "pair_survival_frac": 0.6176709923009023,
+            "bnd_tile_frac": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "pbmc_multigene_3d_200k",
+      "kind": "poisson_md",
+      "N": 200000,
+      "M": 200000,
+      "meta": {
+        "source": "pbmc68k_calibrated_200k",
+        "genes": [
+          "CD74",
+          "FTL",
+          "GNLY"
+        ],
+        "zero_frac": 0.4732633333333333,
+        "max_y": 142.0,
+        "s_span_p99_p01": 7.184567194725267
+      },
+      "ws_k0_from_1024": 91,
+      "tail_isolation_1sweep": {
+        "no_tail_iso_survival_pct": 47.694403436803235,
+        "tail_iso_survival_pct": 47.55819787145889,
+        "delta_pp": -0.13620556534434392,
+        "no_tail_iso_ms_non_a100": 242.96596902422607,
+        "tail_iso_ms_non_a100": 277.68395096063614
+      },
+      "bounded_solve_probe": {
+        "max_outer": 6,
+        "n_outer_ran": 6,
+        "converged_to_1e10": false,
+        "final_active_k": 176,
+        "final_certified_gap": 0.8902890842831896,
+        "final_full_M_kkt_gap": 0.6689776969276625,
+        "final_screened_frac_pct": 0.0,
+        "first_sweep_pair_survival_pct": 48.176285366391646,
+        "mean_pair_survival_pct": 48.16945141604667,
+        "mean_bnd_tile_frac_pct": 0.0,
+        "non_a100_breakdown_s": {
+          "wall_s": 54.826107528293505,
+          "ws_s": 2.10825095907785,
+          "bld_s": 0.05520201101899147,
+          "pr_s": 51.35108287399635,
+          "nt_s": 1.2977945497259498,
+          "amdahl_non_pricing_share_pct": 6.313137437372484
+        },
+        "history": [
+          {
+            "outer": 1,
+            "certified_gap": 34.11897971479191,
+            "active_k": 85,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 9258.626160910353,
+            "pair_survival_frac": 0.48176285366391647,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 2,
+            "certified_gap": 9.378516475782359,
+            "active_k": 102,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 8613.895382964984,
+            "pair_survival_frac": 0.48171511536925316,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 3,
+            "certified_gap": 3.274335390505499,
+            "active_k": 123,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 8369.132202118635,
+            "pair_survival_frac": 0.4816909434912724,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 4,
+            "certified_gap": 1.5704342539276686,
+            "active_k": 143,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 8372.166153043509,
+            "pair_survival_frac": 0.48167627269827834,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 5,
+            "certified_gap": 1.091163130923782,
+            "active_k": 158,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 8364.460292970762,
+            "pair_survival_frac": 0.48166122931371613,
+            "bnd_tile_frac": 0.0
+          },
+          {
+            "outer": 6,
+            "certified_gap": 0.8902890842831896,
+            "active_k": 168,
+            "alive_M": 200000,
+            "screened_frac": 0.0,
+            "pricing_ms": 8372.802681988105,
+            "pair_survival_frac": 0.48166067042636396,
+            "bnd_tile_frac": 0.0
+          }
+        ]
+      }
+    }
+  ],
+  "kill_triggers_fired": [
+    "gaia_dr3_2d_200k: IS-Safe screened = 0.00% after 6 rounds (gap=6.82e+02, active_k=848, bnd_tile=100.0%)",
+    "gaia_dr3_3d_200k: IS-Safe screened = 0.00% after 5 rounds (gap=6.82e+02, active_k=829, bnd_tile=100.0%)",
+    "pbmc_multigene_2d_200k: TailIso 1-sweep survival = 61.33% (> 35% kill threshold)",
+    "pbmc_multigene_2d_200k: IS-Safe screened = 0.00% after 6 rounds (gap=2.15e-01, active_k=101, bnd_tile=0.0%)",
+    "pbmc_multigene_3d_200k: TailIso 1-sweep survival = 47.56% (> 35% kill threshold)",
+    "pbmc_multigene_3d_200k: IS-Safe screened = 0.00% after 6 rounds (gap=8.90e-01, active_k=176, bnd_tile=0.0%)"
+  ],
+  "algo_precheck_verdict": "FAIL_ALGO_KILL_TRIGGER_FIRED"
+}
