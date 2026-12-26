@@ -522,34 +522,33 @@ def verify_witness_unmodified_pyg(
             else:
                 logits = logits[inst.target_node]
         else:
-            # Apply flips directly onto the FULL unmodified citation graph!
-            N_full = full_data.num_nodes
+            # Apply flips directly onto the FULL unmodified citation graph (vectorized for fast 19k-node PubMed!)
             orig_ei = full_data.edge_index.cpu()
-            edge_set = set()
-            u_arr = orig_ei[0].tolist()
-            v_arr = orig_ei[1].tolist()
-            for uu, vv in zip(u_arr, v_arr):
-                if uu != vv:
-                    edge_set.add((min(uu, vv), max(uu, vv)))
             fids = inst.full_node_ids.cpu().tolist()
+            del_pairs: list[tuple[int, int]] = []
+            add_u: list[int] = []
+            add_v: list[int] = []
             for e in range(M):
                 if d_cpu[e].item() == 1:
                     gu = fids[int(inst.cand_u[e].item())]
                     gv = fids[int(inst.cand_v[e].item())]
-                    pair = (min(gu, gv), max(gu, gv))
-                    if pair in edge_set:
-                        edge_set.remove(pair)
+                    if inst.cand_a0[e].item() > 0.5:
+                        del_pairs.append((gu, gv))
                     else:
-                        edge_set.add(pair)
-            if edge_set:
-                us = []
-                vs = []
-                for a, b in edge_set:
-                    us.extend([a, b])
-                    vs.extend([b, a])
-                ei = torch.tensor([us, vs], dtype=torch.long, device=device)
+                        add_u.extend([gu, gv])
+                        add_v.extend([gv, gu])
+            if del_pairs:
+                u0, v0 = orig_ei[0], orig_ei[1]
+                keep = torch.ones(orig_ei.size(1), dtype=torch.bool)
+                for gu, gv in del_pairs:
+                    keep &= ~(((u0 == gu) & (v0 == gv)) | ((u0 == gv) & (v0 == gu)))
+                ei_mod = orig_ei[:, keep]
             else:
-                ei = torch.zeros((2, 0), dtype=torch.long, device=device)
+                ei_mod = orig_ei
+            if add_u:
+                ei_add = torch.tensor([add_u, add_v], dtype=torch.long)
+                ei_mod = torch.cat([ei_mod, ei_add], dim=1)
+            ei = ei_mod.to(device)
             logits = model(full_data.x.to(device=device, dtype=torch.float32), ei)[inst.full_target_node]
 
     pyg_margin = float((logits[inst.target_class] - logits[inst.alt_class]).item())
@@ -650,38 +649,57 @@ def build_node_instance(
     q_local: Optional[int] = None,
     max_non_edges: int = 24,
     hops: Optional[int] = None,
+    alt_class_override: Optional[int] = None,
+    precomputed_logits: Optional[torch.Tensor] = None,
+    precomputed_adj_sets: Optional[list[set[int]]] = None,
+    exact_rf_closure: bool = False,
+    rf_max_nodes: int = 60,
 ) -> Optional[VerificationInstance]:
     """Extract mathematically exact k-hop receptive-field verification instance
-    from a full citation graph (e.g., Planetoid Cora / CiteSeer), preserving exact
+    from a full citation graph (e.g., Planetoid Cora / CiteSeer / PubMed), preserving exact
     full-graph degrees via `ext_deg` for zero mismatch against unmodified PyG.
-    Automatically uses hops=3 for 3-layer models (hasattr(model, 'conv3')).
+    When `exact_rf_closure=True` and `mode=='direct_and_2hop_add_del'`, expands the subgraph
+    by N_1(w) for candidate direct-add endpoints w in N_2(v0) and restricts direct-add edges
+    strictly to endpoints with N_1(w) subset V_sub (ext_deg[w] == 0), guaranteeing exact
+    full-graph PyG parity (<1e-5) under receptive-field entry on direct additions!
     """
     if hops is None:
         hops = 3 if hasattr(model, "conv3") else 2
-    device = next(model.parameters()).device
-    model.eval()
-    with torch.no_grad():
-        logits_all = model(
-            full_data.x.to(device=device, dtype=torch.float32),
-            full_data.edge_index.to(device=device),
-        ).cpu()
+    if precomputed_logits is None:
+        device = next(model.parameters()).device
+        model.eval()
+        with torch.no_grad():
+            logits_all = model(
+                full_data.x.to(device=device, dtype=torch.float32),
+                full_data.edge_index.to(device=device),
+            ).cpu()
+    else:
+        logits_all = precomputed_logits
     logits = logits_all[target_node_full]
     pred = int(logits.argmax().item())
     y_true = int(full_data.y[target_node_full].item())
     if pred != y_true:
         return None
-    tmp = logits.clone()
-    tmp[pred] = -1e30
-    alt = int(tmp.argmax().item())
+    if alt_class_override is not None:
+        alt = int(alt_class_override)
+        if alt == pred:
+            return None
+    else:
+        tmp = logits.clone()
+        tmp[pred] = -1e30
+        alt = int(tmp.argmax().item())
 
-    # Build adjacency list of clean undirected full graph
-    N_full = int(full_data.num_nodes)
-    ei = full_data.edge_index.cpu()
-    adj_sets: list[set[int]] = [set() for _ in range(N_full)]
-    for uu, vv in zip(ei[0].tolist(), ei[1].tolist()):
-        if uu != vv:
-            adj_sets[uu].add(vv)
-            adj_sets[vv].add(uu)
+    # Build adjacency list of clean undirected full graph (or reuse cached adj_sets for fast PubMed!)
+    if precomputed_adj_sets is None:
+        N_full = int(full_data.num_nodes)
+        ei = full_data.edge_index.cpu()
+        adj_sets: list[set[int]] = [set() for _ in range(N_full)]
+        for uu, vv in zip(ei[0].tolist(), ei[1].tolist()):
+            if uu != vv:
+                adj_sets[uu].add(vv)
+                adj_sets[vv].add(uu)
+    else:
+        adj_sets = precomputed_adj_sets
 
     n1 = sorted(adj_sets[target_node_full])
     frontier = set([target_node_full])
@@ -692,6 +710,24 @@ def build_node_instance(
             nxt.update(adj_sets[u])
         visited.update(nxt)
         frontier = nxt
+
+    v2_orig = set(visited)
+    if exact_rf_closure and mode == "direct_and_2hop_add_del" and int(hops) == 2:
+        # Close receptive field for direct additions (v0, w): include N_1(w) for deterministic
+        # low-degree w in N_2(v0)\({v0} U N_1(v0)) while keeping |V_sub| <= rf_max_nodes!
+        n2_only = sorted(
+            (w for w in v2_orig if w != target_node_full and w not in adj_sets[target_node_full]),
+            key=lambda w: (len(adj_sets[w]), w),
+        )
+        added_direct = 0
+        for w in n2_only:
+            extra = adj_sets[w] - visited
+            if len(visited) + len(extra) <= rf_max_nodes:
+                visited.update(extra)
+                added_direct += 1
+            if added_direct >= 12:
+                break
+
     sub_nodes = sorted(visited)
     local_map = {g: i for i, g in enumerate(sub_nodes)}
     N = len(sub_nodes)
@@ -709,6 +745,7 @@ def build_node_instance(
 
     t_local = local_map[target_node_full]
     n1_local = {local_map[u] for u in n1}
+    v2_local = {local_map[g] for g in v2_orig}
 
     cand_u, cand_v, cand_a0, cand_sign = [], [], [], []
     # 1. Existing edges within 2-hop receptive field (affecting v0 in 2 layers:
@@ -739,8 +776,17 @@ def build_node_instance(
                     if (u in n1_local) or (v in n1_local):
                         non_edges.append((u, v))
                 else:
-                    if (u == t_local) or (v == t_local) or (u in n1_local) or (v in n1_local):
-                        non_edges.append((u, v))
+                    if exact_rf_closure:
+                        # Direct additions (v0, w) ONLY for RF-closed w (ext_deg[w] == 0 -> exact full-graph parity!)
+                        if u == t_local or v == t_local:
+                            other = v if u == t_local else u
+                            if (other in v2_local) and (ext_deg[other].item() == 0.0):
+                                non_edges.append((u, v))
+                        elif ((u in n1_local) and (v in v2_local)) or ((v in n1_local) and (u in v2_local)):
+                            non_edges.append((u, v))
+                    else:
+                        if (u == t_local) or (v == t_local) or (u in n1_local) or (v in n1_local):
+                            non_edges.append((u, v))
         # Deterministic ordering (no outcome-based selection — G5 compliant!)
         for u, v in non_edges[:max_non_edges]:
             cand_u.append(u)
@@ -912,8 +958,14 @@ def load_or_train_tu_model(
     for i in range(len(dataset)):
         g = dataset[i]
         A0 = clean_undirected_adj(g.num_nodes, g.edge_index)
+        if g.x is not None and g.x.numel() > 0:
+            x_clean = g.x.to(torch.float32).clone()
+        else:
+            # Standard fixed-X clean-degree one-hot features (dim=16) for featureless social graphs (IMDB-BINARY)
+            deg0 = A0.sum(dim=1).long().clamp(0, 15)
+            x_clean = F.one_hot(deg0, num_classes=16).to(torch.float32)
         g_clean = Data(
-            x=g.x.to(torch.float32).clone(),
+            x=x_clean,
             edge_index=adj_to_edge_index(A0),
             y=g.y.to(torch.long).clone(),
         )
