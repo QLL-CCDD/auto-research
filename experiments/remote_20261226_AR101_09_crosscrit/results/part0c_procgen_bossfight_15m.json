@@ -1,0 +1,583 @@
+{
+  "schema_version": "4.0",
+  "experiment_id": "AR101-09",
+  "stage": "part0c_procgen_bossfight_15m",
+  "device": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "protocol": {
+    "env_name": "bossfight",
+    "distribution_mode": "hybrid_50_50_easy_hard_M_infinity",
+    "num_envs": 200,
+    "num_steps": 256,
+    "num_env_steps": 15000000,
+    "eval_every_steps": 3000000,
+    "unseen_eval_episodes": 200,
+    "unseen_seed_offset": 100000000,
+    "seed": 101,
+    "lambda_u": 0.0001,
+    "strict_fp32": true,
+    "max_steps": 1000
+  },
+  "prechecks": {
+    "arm_parity": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "b0_vanilla",
+        "b0_twin",
+        "veto1b_plus_loo_affine",
+        "veto1c_causal_gru_g1",
+        "crosscrit_concurrent",
+        "crosscrit_lagged_full",
+        "oracle_multihead_pinned"
+      ],
+      "matched_fields": {
+        "action_dim": 15,
+        "obs_dim": 12288,
+        "max_steps": 1000,
+        "action_limit": 14,
+        "control_hz": 15.0
+      }
+    },
+    "zero_t0_leakage": {
+      "zero_t0_leakage_verified": true,
+      "window": "t=0 procgen twin replay",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "twin_worker_0",
+        "twin_worker_1"
+      ]
+    },
+    "param_counts": {
+      "b0_vanilla": {
+        "total_params": 626256,
+        "critic_extra_params": 257
+      },
+      "b0_twin": {
+        "total_params": 659344,
+        "critic_extra_params": 33345
+      },
+      "veto1b_plus_loo_affine": {
+        "total_params": 635713,
+        "critic_extra_params": 9714
+      },
+      "veto1c_causal_gru_g1": {
+        "total_params": 760144,
+        "critic_extra_params": 134145
+      },
+      "crosscrit_concurrent": {
+        "total_params": 639793,
+        "critic_extra_params": 13794
+      },
+      "crosscrit_lagged_full": {
+        "total_params": 639793,
+        "critic_extra_params": 13794
+      },
+      "oracle_multihead_pinned": {
+        "total_params": 677399,
+        "critic_extra_params": 51400
+      }
+    }
+  },
+  "total_wall_sec": 7075.673349168152,
+  "total_gpuh": 1.9654648192133755,
+  "gate_plan_a_summary": {
+    "best_crosscrit_variant": "crosscrit_lagged_full",
+    "best_crosscrit_unseen_mean_return": 6.045,
+    "deltas_vs_unindexed_comparators": {
+      "b0_vanilla": 2.8049999999999997
+    },
+    "strongest_unindexed_comparator": "b0_vanilla",
+    "delta_vs_strongest_unindexed": 2.8049999999999997,
+    "oracle_multihead_pinned_return": 3.0149999999999997,
+    "oracle_gap_recovery_pct": null,
+    "wall_clock_ratio_vs_b0_twin": null,
+    "wall_clock_ratio_vs_b0_vanilla": 0.9494962691338733,
+    "wall_clock_within_1_25x": false,
+    "beats_all_4_unindexed_steelmen": false
+  },
+  "arms": {
+    "b0_vanilla": {
+      "unseen_mean_return": 3.24,
+      "unseen_easy_return": 3.29,
+      "unseen_hard_return": 3.19,
+      "train_wall_sec": 2360.37270469591,
+      "steps_per_sec": 6333.914966164667,
+      "peak_vram_mib": 9975.59619140625,
+      "final_u_l2_norm": 0.0,
+      "total_params": 626256,
+      "critic_extra_params": 257,
+      "run": {
+        "arm": "b0_vanilla",
+        "env_name": "bossfight",
+        "seed": 101,
+        "pool_mode": "vanilla",
+        "use_lagged_advnorm": false,
+        "include_sib_action": true,
+        "lambda_u": 0.0001,
+        "num_env_steps": 14950400,
+        "total_params": 626256,
+        "critic_extra_params": 257,
+        "fp32_guard": {
+          "allow_tf32_matmul": false,
+          "allow_tf32_cudnn": false,
+          "matmul_precision": "highest",
+          "default_dtype": "torch.float32",
+          "seed": 101
+        },
+        "train_wall_sec": 2360.37270469591,
+        "eval_wall_sec": 19.30220289900899,
+        "steps_per_sec": 6333.914966164667,
+        "peak_vram_mib": 9975.59619140625,
+        "last_approx_kl": 0.010745670330361464,
+        "last_vloss": 0.15499760458866754,
+        "last_entropy": 1.9960855096578598,
+        "final_eval": {
+          "unseen_n_total": 200,
+          "unseen_seed_offset": 100000000,
+          "unseen_easy_return": 3.29,
+          "unseen_easy_std": 5.006585662904411,
+          "unseen_hard_return": 3.19,
+          "unseen_hard_std": 5.0984213242924525,
+          "unseen_mean_return": 3.24,
+          "global_step": 14950400,
+          "train_easy_recent": 5.515,
+          "train_hard_recent": 4.275,
+          "u_l2_norm": 0.0
+        },
+        "eval_curve": [
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 0.22,
+            "unseen_easy_std": 1.5399999999999998,
+            "unseen_hard_return": 0.0,
+            "unseen_hard_std": 0.0,
+            "unseen_mean_return": 0.11,
+            "global_step": 3020800,
+            "train_easy_recent": 1.175,
+            "train_hard_recent": 0.42,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 1.23,
+            "unseen_easy_std": 3.43760090760984,
+            "unseen_hard_return": 0.56,
+            "unseen_hard_std": 2.3971649922356195,
+            "unseen_mean_return": 0.895,
+            "global_step": 6041600,
+            "train_easy_recent": 2.39,
+            "train_hard_recent": 1.43,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 2.36,
+            "unseen_easy_std": 4.387527777689846,
+            "unseen_hard_return": 1.53,
+            "unseen_hard_std": 3.7079778855866983,
+            "unseen_mean_return": 1.9449999999999998,
+            "global_step": 9011200,
+            "train_easy_recent": 4.755,
+            "train_hard_recent": 3.3,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 3.36,
+            "unseen_easy_std": 5.0744851955641765,
+            "unseen_hard_return": 1.65,
+            "unseen_hard_std": 3.84545185901475,
+            "unseen_mean_return": 2.505,
+            "global_step": 12032000,
+            "train_easy_recent": 5.2,
+            "train_hard_recent": 3.66,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 3.29,
+            "unseen_easy_std": 5.006585662904411,
+            "unseen_hard_return": 3.19,
+            "unseen_hard_std": 5.0984213242924525,
+            "unseen_mean_return": 3.24,
+            "global_step": 14950400,
+            "train_easy_recent": 5.515,
+            "train_hard_recent": 4.275,
+            "u_l2_norm": 0.0
+          }
+        ],
+        "checkpoints": {
+          "best_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/b0_vanilla_seed101_best.pt",
+          "best_unseen_mean_return": 3.24,
+          "final_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/b0_vanilla_seed101_final.pt"
+        },
+        "live_pool_telemetry": {
+          "mode": "vanilla",
+          "easy_pool": {
+            "mode": "vanilla",
+            "total_resets": 67716,
+            "fresh_draws": 67716,
+            "matched_pops": 0,
+            "self_pair_guard_skips": 0,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.0,
+            "max_queue_len": 0,
+            "mean_pairing_lag_steps": 0.0,
+            "median_pairing_lag_steps": 0.0,
+            "p95_pairing_lag_steps": 0.0,
+            "max_pairing_lag_steps": 0,
+            "active_seeds_remaining": 0
+          },
+          "hard_pool": {
+            "mode": "vanilla",
+            "total_resets": 75019,
+            "fresh_draws": 75019,
+            "matched_pops": 0,
+            "self_pair_guard_skips": 0,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.0,
+            "max_queue_len": 0,
+            "mean_pairing_lag_steps": 0.0,
+            "median_pairing_lag_steps": 0.0,
+            "p95_pairing_lag_steps": 0.0,
+            "max_pairing_lag_steps": 0,
+            "active_seeds_remaining": 0
+          },
+          "total_self_pair_violations": 0,
+          "mean_pairing_lag_steps": 0.0,
+          "p95_pairing_lag_steps": 0.0
+        }
+      }
+    },
+    "crosscrit_lagged_full": {
+      "unseen_mean_return": 6.045,
+      "unseen_easy_return": 6.51,
+      "unseen_hard_return": 5.58,
+      "train_wall_sec": 2241.1650768741965,
+      "steps_per_sec": 6670.816065388481,
+      "peak_vram_mib": 10128.8642578125,
+      "final_u_l2_norm": 0.5354934275150299,
+      "total_params": 639793,
+      "critic_extra_params": 13794,
+      "run": {
+        "arm": "crosscrit_lagged_full",
+        "env_name": "bossfight",
+        "seed": 101,
+        "pool_mode": "lagged_full",
+        "use_lagged_advnorm": true,
+        "include_sib_action": true,
+        "lambda_u": 0.0001,
+        "num_env_steps": 14950400,
+        "total_params": 639793,
+        "critic_extra_params": 13794,
+        "fp32_guard": {
+          "allow_tf32_matmul": false,
+          "allow_tf32_cudnn": false,
+          "matmul_precision": "highest",
+          "default_dtype": "torch.float32",
+          "seed": 101
+        },
+        "train_wall_sec": 2241.1650768741965,
+        "eval_wall_sec": 21.72264589741826,
+        "steps_per_sec": 6670.816065388481,
+        "peak_vram_mib": 10128.8642578125,
+        "last_approx_kl": 0.0055785054721248645,
+        "last_vloss": 0.34709247822562855,
+        "last_entropy": 2.178898880879084,
+        "final_eval": {
+          "unseen_n_total": 200,
+          "unseen_seed_offset": 100000000,
+          "unseen_easy_return": 6.51,
+          "unseen_easy_std": 5.814628105046788,
+          "unseen_hard_return": 5.58,
+          "unseen_hard_std": 5.841540892607017,
+          "unseen_mean_return": 6.045,
+          "global_step": 14950400,
+          "train_easy_recent": 8.67,
+          "train_hard_recent": 7.84,
+          "u_l2_norm": 0.5354934275150299
+        },
+        "eval_curve": [
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 0.79,
+            "unseen_easy_std": 2.804621186541955,
+            "unseen_hard_return": 0.01,
+            "unseen_hard_std": 0.09949874371066199,
+            "unseen_mean_return": 0.4,
+            "global_step": 3020800,
+            "train_easy_recent": 1.555,
+            "train_hard_recent": 1.865,
+            "u_l2_norm": 0.8098649978637695
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 4.18,
+            "unseen_easy_std": 5.450467869825489,
+            "unseen_hard_return": 3.25,
+            "unseen_hard_std": 5.095831629871615,
+            "unseen_mean_return": 3.715,
+            "global_step": 6041600,
+            "train_easy_recent": 5.545,
+            "train_hard_recent": 5.855,
+            "u_l2_norm": 0.48026129603385925
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 4.27,
+            "unseen_easy_std": 5.4970082772359,
+            "unseen_hard_return": 3.14,
+            "unseen_hard_std": 5.045829961463228,
+            "unseen_mean_return": 3.705,
+            "global_step": 9011200,
+            "train_easy_recent": 6.63,
+            "train_hard_recent": 5.855,
+            "u_l2_norm": 0.5464966893196106
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 6.51,
+            "unseen_easy_std": 6.005822175189672,
+            "unseen_hard_return": 4.69,
+            "unseen_hard_std": 5.723102305568196,
+            "unseen_mean_return": 5.6,
+            "global_step": 12032000,
+            "train_easy_recent": 7.73,
+            "train_hard_recent": 6.64,
+            "u_l2_norm": 0.5787296891212463
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 6.51,
+            "unseen_easy_std": 5.814628105046788,
+            "unseen_hard_return": 5.58,
+            "unseen_hard_std": 5.841540892607017,
+            "unseen_mean_return": 6.045,
+            "global_step": 14950400,
+            "train_easy_recent": 8.67,
+            "train_hard_recent": 7.84,
+            "u_l2_norm": 0.5354934275150299
+          }
+        ],
+        "checkpoints": {
+          "best_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/crosscrit_lagged_full_seed101_best.pt",
+          "best_unseen_mean_return": 6.045,
+          "final_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/crosscrit_lagged_full_seed101_final.pt"
+        },
+        "live_pool_telemetry": {
+          "mode": "lagged_full",
+          "easy_pool": {
+            "mode": "lagged_full",
+            "total_resets": 39255,
+            "fresh_draws": 19658,
+            "matched_pops": 19597,
+            "self_pair_guard_skips": 9844,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.9985479556744363,
+            "max_queue_len": 2,
+            "mean_pairing_lag_steps": 1.9121804357809868,
+            "median_pairing_lag_steps": 1.0,
+            "p95_pairing_lag_steps": 7.0,
+            "max_pairing_lag_steps": 28,
+            "active_seeds_remaining": 101
+          },
+          "hard_pool": {
+            "mode": "lagged_full",
+            "total_resets": 41910,
+            "fresh_draws": 20980,
+            "matched_pops": 20930,
+            "self_pair_guard_skips": 10494,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.9990217131949416,
+            "max_queue_len": 3,
+            "mean_pairing_lag_steps": 1.7831820353559484,
+            "median_pairing_lag_steps": 1.0,
+            "p95_pairing_lag_steps": 7.0,
+            "max_pairing_lag_steps": 29,
+            "active_seeds_remaining": 101
+          },
+          "total_self_pair_violations": 0,
+          "mean_pairing_lag_steps": 1.8476812355684675,
+          "p95_pairing_lag_steps": 7.0,
+          "ns_gt0_coverage_overall": 0.6932187098672945,
+          "ns_gt0_coverage_twin2_only": 1.0,
+          "mean_ns_overall": 212.4025018728596,
+          "max_observed_mid_episode_delta_u": 0.0,
+          "final_u_l2_norm": 0.5354934275150299,
+          "u_l2_norm_min": 0.4288697838783264,
+          "u_l2_norm_max": 1.5472733974456787
+        }
+      }
+    },
+    "oracle_multihead_pinned": {
+      "unseen_mean_return": 3.0149999999999997,
+      "unseen_easy_return": 2.98,
+      "unseen_hard_return": 3.05,
+      "train_wall_sec": 2411.9065491594374,
+      "steps_per_sec": 6198.581783863183,
+      "peak_vram_mib": 9976.76806640625,
+      "final_u_l2_norm": 0.0,
+      "total_params": 677399,
+      "critic_extra_params": 51400,
+      "run": {
+        "arm": "oracle_multihead_pinned",
+        "env_name": "bossfight",
+        "seed": 101,
+        "pool_mode": "pinned",
+        "use_lagged_advnorm": false,
+        "include_sib_action": true,
+        "lambda_u": 0.0001,
+        "num_env_steps": 14950400,
+        "total_params": 677399,
+        "critic_extra_params": 51400,
+        "fp32_guard": {
+          "allow_tf32_matmul": false,
+          "allow_tf32_cudnn": false,
+          "matmul_precision": "highest",
+          "default_dtype": "torch.float32",
+          "seed": 101
+        },
+        "train_wall_sec": 2411.9065491594374,
+        "eval_wall_sec": 16.25321664661169,
+        "steps_per_sec": 6198.581783863183,
+        "peak_vram_mib": 9976.76806640625,
+        "last_approx_kl": 0.008385610156692565,
+        "last_vloss": 0.17478532840808234,
+        "last_entropy": 2.118037521839142,
+        "final_eval": {
+          "unseen_n_total": 200,
+          "unseen_seed_offset": 100000000,
+          "unseen_easy_return": 2.98,
+          "unseen_easy_std": 4.839380125594599,
+          "unseen_hard_return": 3.05,
+          "unseen_hard_std": 4.889529629729223,
+          "unseen_mean_return": 3.0149999999999997,
+          "global_step": 14950400,
+          "train_easy_recent": 6.8,
+          "train_hard_recent": 3.225,
+          "u_l2_norm": 0.0
+        },
+        "eval_curve": [
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 0.33,
+            "unseen_easy_std": 1.876459432015518,
+            "unseen_hard_return": 0.0,
+            "unseen_hard_std": 0.0,
+            "unseen_mean_return": 0.165,
+            "global_step": 3020800,
+            "train_easy_recent": 0.555,
+            "train_hard_recent": 0.15,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 0.93,
+            "unseen_easy_std": 2.977431779235253,
+            "unseen_hard_return": 0.23,
+            "unseen_hard_std": 1.5417846801677593,
+            "unseen_mean_return": 0.5800000000000001,
+            "global_step": 6041600,
+            "train_easy_recent": 2.615,
+            "train_hard_recent": 0.265,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 3.07,
+            "unseen_easy_std": 4.9239313561421625,
+            "unseen_hard_return": 1.04,
+            "unseen_hard_std": 3.1398089113829846,
+            "unseen_mean_return": 2.0549999999999997,
+            "global_step": 9011200,
+            "train_easy_recent": 4.11,
+            "train_hard_recent": 1.645,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 3.53,
+            "unseen_easy_std": 5.125339013177568,
+            "unseen_hard_return": 3.19,
+            "unseen_hard_std": 4.979347346791545,
+            "unseen_mean_return": 3.36,
+            "global_step": 12032000,
+            "train_easy_recent": 6.365,
+            "train_hard_recent": 2.32,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 2.98,
+            "unseen_easy_std": 4.839380125594599,
+            "unseen_hard_return": 3.05,
+            "unseen_hard_std": 4.889529629729223,
+            "unseen_mean_return": 3.0149999999999997,
+            "global_step": 14950400,
+            "train_easy_recent": 6.8,
+            "train_hard_recent": 3.225,
+            "u_l2_norm": 0.0
+          }
+        ],
+        "checkpoints": {
+          "best_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/oracle_multihead_pinned_seed101_best.pt",
+          "best_unseen_mean_return": 3.36,
+          "final_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/oracle_multihead_pinned_seed101_final.pt"
+        },
+        "live_pool_telemetry": {
+          "mode": "pinned",
+          "easy_pool": {
+            "mode": "pinned",
+            "total_resets": 77407,
+            "fresh_draws": 0,
+            "matched_pops": 0,
+            "self_pair_guard_skips": 0,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.0,
+            "max_queue_len": 0,
+            "mean_pairing_lag_steps": 0.0,
+            "median_pairing_lag_steps": 0.0,
+            "p95_pairing_lag_steps": 0.0,
+            "max_pairing_lag_steps": 0,
+            "active_seeds_remaining": 0
+          },
+          "hard_pool": {
+            "mode": "pinned",
+            "total_resets": 99899,
+            "fresh_draws": 0,
+            "matched_pops": 0,
+            "self_pair_guard_skips": 0,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.0,
+            "max_queue_len": 0,
+            "mean_pairing_lag_steps": 0.0,
+            "median_pairing_lag_steps": 0.0,
+            "p95_pairing_lag_steps": 0.0,
+            "max_pairing_lag_steps": 0,
+            "active_seeds_remaining": 0
+          },
+          "total_self_pair_violations": 0,
+          "mean_pairing_lag_steps": 0.0,
+          "p95_pairing_lag_steps": 0.0
+        }
+      }
+    }
+  }
+}

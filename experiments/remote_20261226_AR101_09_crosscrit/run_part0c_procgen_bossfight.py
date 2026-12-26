@@ -530,6 +530,7 @@ def train_procgen_arm(
     eval_every_steps: int,
     lambda_u: float,
     device: torch.device,
+    ckpt_dir: str | None = None,
 ) -> dict[str, Any]:
     fp32_info = enforce_strict_fp32_all(seed)
     N, T = 200, 256
@@ -579,6 +580,11 @@ def train_procgen_arm(
     t_train_start = time.perf_counter()
     eval_wall_sec = 0.0
     next_eval_step = eval_every_steps if eval_every_steps > 0 else num_env_steps + 1
+    best_unseen_ret = -float("inf")
+    best_ckpt_path: str | None = None
+    final_ckpt_path: str | None = None
+    if ckpt_dir:
+        os.makedirs(ckpt_dir, exist_ok=True)
 
     # Compact uint8 obs buffer on GPU (~629 MiB)
     b_obs = torch.zeros((T, N, 3, 64, 64), device=device, dtype=torch.uint8)
@@ -792,6 +798,13 @@ def train_procgen_arm(
             ev["train_hard_recent"] = float(np.mean(train_hard_recent)) if train_hard_recent else 0.0
             ev["u_l2_norm"] = float(u_norm_hist[-1]) if u_norm_hist else 0.0
             eval_curve.append(ev)
+            if ckpt_dir and ev["unseen_mean_return"] > best_unseen_ret:
+                best_unseen_ret = float(ev["unseen_mean_return"])
+                best_ckpt_path = os.path.join(ckpt_dir, f"{arm}_seed{seed}_best.pt")
+                torch.save({
+                    "arm": arm, "env_name": env_name, "seed": int(seed), "global_step": int(gstep),
+                    "unseen_mean_return": best_unseen_ret, "model_state_dict": model.state_dict(),
+                }, best_ckpt_path)
             print(
                 f"  [{arm} s={seed}] step={gstep:,}/{num_env_steps:,} | "
                 f"unseen_mean={ev['unseen_mean_return']:5.2f} (easy={ev['unseen_easy_return']:5.2f}, "
@@ -813,6 +826,19 @@ def train_procgen_arm(
     final_eval["train_hard_recent"] = float(np.mean(train_hard_recent)) if train_hard_recent else 0.0
     final_eval["u_l2_norm"] = float(np.mean(u_norm_hist[-10:])) if u_norm_hist else 0.0
     eval_curve.append(final_eval)
+    if ckpt_dir:
+        final_ckpt_path = os.path.join(ckpt_dir, f"{arm}_seed{seed}_final.pt")
+        torch.save({
+            "arm": arm, "env_name": env_name, "seed": int(seed), "global_step": int(num_updates * N * T),
+            "unseen_mean_return": float(final_eval["unseen_mean_return"]), "model_state_dict": model.state_dict(),
+        }, final_ckpt_path)
+        if final_eval["unseen_mean_return"] > best_unseen_ret:
+            best_unseen_ret = float(final_eval["unseen_mean_return"])
+            best_ckpt_path = os.path.join(ckpt_dir, f"{arm}_seed{seed}_best.pt")
+            torch.save({
+                "arm": arm, "env_name": env_name, "seed": int(seed), "global_step": int(num_updates * N * T),
+                "unseen_mean_return": best_unseen_ret, "model_state_dict": model.state_dict(),
+            }, best_ckpt_path)
     env.close()
 
     print(
@@ -856,6 +882,11 @@ def train_procgen_arm(
         "last_entropy": float(last_ent),
         "final_eval": final_eval,
         "eval_curve": eval_curve,
+        "checkpoints": {
+            "best_ckpt_path": best_ckpt_path,
+            "best_unseen_mean_return": float(best_unseen_ret) if best_ckpt_path else None,
+            "final_ckpt_path": final_ckpt_path,
+        },
         "live_pool_telemetry": live_diag,
     }
 
@@ -945,6 +976,8 @@ def main() -> int:
     parser.add_argument("--num-env-steps", type=int, default=15_000_000)
     parser.add_argument("--eval-every-steps", type=int, default=3_000_000)
     parser.add_argument("--lambda-u", type=float, default=1e-4)
+    parser.add_argument("--ckpt-dir", type=str, default=None)
+    parser.add_argument("--merge-existing", action="store_true")
     parser.add_argument("--smoke-1m", action="store_true")
     args = parser.parse_args()
 
@@ -974,12 +1007,25 @@ def main() -> int:
 
     t_all = time.perf_counter()
     runs: dict[str, dict[str, Any]] = {}
-    for arm in args.arms:
-        r = train_procgen_arm(arm, args.env_name, args.seed, args.num_env_steps, args.eval_every_steps, args.lambda_u, device)
-        runs[arm] = r
-        th.atomic_write_json_no_bom(args.out, _aggregate(runs, args, gpu_name, prechecks, time.perf_counter() - t_all))
+    prior_wall_sec = 0.0
+    if args.merge_existing and os.path.exists(args.out):
+        import json as _json
+        old_data = _json.loads(Path(args.out).read_text(encoding="utf-8"))
+        for k, v in old_data.get("arms", {}).items():
+            if "run" in v:
+                runs[k] = v["run"]
+        prior_wall_sec = float(old_data.get("total_wall_sec", 0.0))
+        print(f"[Part0C-Procgen] Loaded existing completed arms from {args.out}: {list(runs.keys())}", flush=True)
 
-    final_payload = _aggregate(runs, args, gpu_name, prechecks, time.perf_counter() - t_all)
+    for arm in args.arms:
+        if arm in runs:
+            print(f"[Part0C-Procgen] Skipping already-completed arm: {arm}", flush=True)
+            continue
+        r = train_procgen_arm(arm, args.env_name, args.seed, args.num_env_steps, args.eval_every_steps, args.lambda_u, device, ckpt_dir=args.ckpt_dir)
+        runs[arm] = r
+        th.atomic_write_json_no_bom(args.out, _aggregate(runs, args, gpu_name, prechecks, prior_wall_sec + (time.perf_counter() - t_all)))
+
+    final_payload = _aggregate(runs, args, gpu_name, prechecks, prior_wall_sec + (time.perf_counter() - t_all))
     sha = th.atomic_write_json_no_bom(args.out, final_payload)
     print(
         f"[Part0C-Procgen] Wrote {args.out} (sha256={sha[:12]}, total_wall={final_payload['total_wall_sec']:.1f}s, "
