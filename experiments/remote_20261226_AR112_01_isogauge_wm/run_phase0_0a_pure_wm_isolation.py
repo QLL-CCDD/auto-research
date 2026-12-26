@@ -694,7 +694,7 @@ def summarize_p0_2(arm_results: Dict[str, Any]) -> Dict[str, Any]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="AR112-01 Phase-0.0a Pure-WM Isolation Gate (P0-1..P0-5 patched)")
-    ap.add_argument("--phase", choices=("p0_1", "p0_2", "all", "auto"), default="auto")
+    ap.add_argument("--phase", choices=("p0_1", "p0_2", "all", "auto", "p0_1_minimal"), default="auto")
     ap.add_argument("--suites", nargs="+", default=["CW4", "DMC4"], choices=("CW4", "DMC4"))
     ap.add_argument("--archs", nargs="+", default=["tdmpc2", "r2dreamer"], choices=("r2dreamer", "tdmpc2"))
     ap.add_argument("--steps_per_task", type=int, default=600)
@@ -877,7 +877,60 @@ def main() -> None:
     # Order pairs: fast TD-MPC2 first, then R2-Dreamer
     pairs = [(s, a) for a in args.archs for s in args.suites]
 
-    if args.phase == "p0_1":
+    if args.phase == "p0_1_minimal":
+        min_pairs = [("DMC4", "tdmpc2"), ("DMC4", "r2dreamer"), ("CW4", "r2dreamer")]
+        min_arms = ["Oracle_FreshInit_T4", "B0_Vanilla"]
+        results["p0_1_minimal_summary"] = {}
+        for s, a in min_pairs:
+            if s not in args.suites or a not in args.archs:
+                continue
+            _run_arms_for_pair(s, a, min_arms)
+            rk = f"{s}__{a}"
+            if "Oracle_FreshInit_T4" in results["runs"].get(rk, {}) and "B0_Vanilla" in results["runs"].get(rk, {}):
+                o4 = results["runs"][rk]["Oracle_FreshInit_T4"]["tasks"]["T4"]
+                b0 = results["runs"][rk]["B0_Vanilla"]["tasks"]["T4"]
+                def _deg(c_v: float, o_v: float) -> float:
+                    return 100.0 * (c_v - o_v) / max(o_v, 1e-12)
+                def _drp(c_v: float, o_v: float) -> float:
+                    return 100.0 * (o_v - c_v) / max(o_v, 1e-12)
+                srec = {
+                    "T4_obs15_deg_pct": round(_deg(b0["cur_val"]["obs_mse_15step"], o4["cur_val"]["obs_mse_15step"]), 2),
+                    "T4_sym15_deg_pct": round(_deg(b0["cur_val"]["obs_sym_mse_15step"], o4["cur_val"]["obs_sym_mse_15step"]), 2),
+                    "T4_rew15_deg_pct": round(_deg(b0["cur_val"]["rew_mse_15step"], o4["cur_val"]["rew_mse_15step"]), 2),
+                    "T4_wmloss_deg_pct": round(_deg(b0["cur_val"]["val_wm_loss"], o4["cur_val"]["val_wm_loss"]), 2),
+                    "T4_weight_erank_drop_pct": round(_drp(b0["forensics"]["weight_erank_mean"], o4["forensics"]["weight_erank_mean"]), 2),
+                    "T4_act_erank_drop_pct": round(_drp(b0["forensics"]["act_erank_mean"], o4["forensics"]["act_erank_mean"]), 2),
+                    "T4_logit_jac_drop_pct": round(_drp(b0["forensics"]["logit_jacobian_norm"], o4["forensics"]["logit_jacobian_norm"]), 2),
+                    "T4_cov_erank_frac_mean": round(b0["forensics"]["cov_erank_frac_mean"], 4),
+                    "oracle_T4_obs15": o4["cur_val"]["obs_mse_15step"],
+                    "b0_T4_obs15": b0["cur_val"]["obs_mse_15step"],
+                    "oracle_T4_rew15": o4["cur_val"]["rew_mse_15step"],
+                    "b0_T4_rew15": b0["cur_val"]["rew_mse_15step"],
+                    "oracle_T4_logit_jac": o4["forensics"]["logit_jacobian_norm"],
+                    "b0_T4_logit_jac": b0["forensics"]["logit_jacobian_norm"],
+                    "oracle_T4_logit_margin": o4["forensics"]["logit_margin_mean"],
+                    "b0_T4_logit_margin": b0["forensics"]["logit_margin_mean"],
+                }
+                max_mse = max(srec["T4_obs15_deg_pct"], srec["T4_sym15_deg_pct"], srec["T4_rew15_deg_pct"])
+                max_str = max(srec["T4_weight_erank_drop_pct"], srec["T4_act_erank_drop_pct"], srec["T4_logit_jac_drop_pct"])
+                srec["max_mse_deg_pct"] = max_mse
+                srec["max_struct_drop_pct"] = max_str
+                srec["p0_1_threshold_triggered"] = bool(max_mse >= 15.0 or max_str >= 25.0)
+                results["p0_1_minimal_summary"][rk] = srec
+                print(
+                    f"  ==> P0-1 MINIMAL [{rk}]: triggered={srec['p0_1_threshold_triggered']} | "
+                    f"obs15={srec['T4_obs15_deg_pct']:+.1f}% sym15={srec['T4_sym15_deg_pct']:+.1f}% "
+                    f"rew15={srec['T4_rew15_deg_pct']:+.1f}% | wRdrop={srec['T4_weight_erank_drop_pct']:+.1f}% "
+                    f"aRdrop={srec['T4_act_erank_drop_pct']:+.1f}% Jdrop={srec['T4_logit_jac_drop_pct']:+.1f}% "
+                    f"(margin {srec['oracle_T4_logit_margin']:.2f}->{srec['b0_T4_logit_margin']:.2f})",
+                    flush=True,
+                )
+                results["total_wall_clock_s"] = float(time.perf_counter() - t_total_start)
+                results["total_gpuh"] = float(results["total_wall_clock_s"] / 3600.0)
+                th.atomic_write_json_no_bom(out_path, results)
+            if results["budget_truncated"]:
+                break
+    elif args.phase == "p0_1":
         for s, a in pairs:
             _run_arms_for_pair(s, a, list(P0_1_ARMS))
     elif args.phase == "p0_2":
