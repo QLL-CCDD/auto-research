@@ -883,6 +883,7 @@ def verify_suite_parity(suite: str, task: str, sticky: bool, arm_names: List[str
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--suite", choices=["breakout", "metaworld", "all"], required=True)
+    parser.add_argument("--arms", type=str, default="", help="Optional comma-separated subset of arms to run")
     parser.add_argument("--seed", type=int, default=101)
     parser.add_argument("--compile_mode", type=str, default="reduce-overhead")
     parser.add_argument("--smoke", action="store_true")
@@ -929,8 +930,13 @@ def main():
             100_000, 12_500, 10,
         ))
 
+    allowed_arms = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else None
+
     t_all0 = time.perf_counter()
     for suite, task, sticky, arms, total_steps, eval_every, eval_eps in suites_to_run:
+        if allowed_arms is not None:
+            arms = [a for a in arms if a in allowed_arms]
+            assert len(arms) == len(allowed_arms), f"Requested arms {allowed_arms} not all valid for {suite}"
         skey = f"{suite}_{task}"
         report["parity_checks"][skey] = verify_suite_parity(suite, task, sticky, arms, args.seed)
         if skey not in report["runs"]:
