@@ -1,0 +1,131 @@
+\section{Methodology and Theoretical Guarantees}
+\label{sec:method}
+
+\subsection{Exact Elementary-Interval Discretization}
+\label{sec:discretization}
+
+Consider an additive ensemble of $T$ axis-aligned decision trees $F(x) = b_0 + \sum_{t=1}^T f_t(x)$ over $x \in \R^D$ with uniform split semantics ($x_j < \theta$ in IEEE-754 \texttt{float32} for XGBoost; $x_j \le \theta$ in \texttt{float64} for LightGBM and scikit-learn Random Forests) and a query hyperrectangle $B = \prod_{j=1}^D [x_j^{\mathrm{lo}}, x_j^{\mathrm{hi}}]$.
+Absorbing the optimization sign $s \in \{+1,-1\}$ into leaf weights $w_{t,\ell}$ and tracking the scalar offset $s b_0$ separately, exact verification computes
+\begin{equation}
+  \OPT(B) \;=\; \max_{x \in B} \sum_{t=1}^T f_t(x).
+  \label{eq:opt}
+\end{equation}
+For each feature $j \in \{1,\dots,D\}$, let $\Theta_j = \{\theta_{j,1} < \dots < \theta_{j,K_j-1}\}$ be the sorted active split thresholds across all $T$ trees strictly interior to $[x_j^{\mathrm{lo}}, x_j^{\mathrm{hi}}]$.
+These thresholds partition $[x_j^{\mathrm{lo}}, x_j^{\mathrm{hi}}]$ into $K_j = |\Theta_j| + 1$ disjoint non-empty elementary intervals $I_{j,0}, \dots, I_{j,K_j-1}$ respecting the exact open/closed boundary semantics of \texttt{<} or \texttt{<=}.
+Every reachable leaf $\ell \in \cL_t(B)$ of tree $t$ projects onto feature $j$ as a contiguous index interval $[a_{t,\ell,j}, b_{t,\ell,j}] \subseteq \{0,\dots,K_j-1\}$.
+Any discrete index tuple $k = (k_1,\dots,k_D) \in \cK := \prod_{j=1}^D \{0,\dots,K_j-1\}$ routes every witness $x(k) \in \prod_j I_{j,k_j}$ to the unique leaf $\ell_t(k) \in \cL_t(B)$ containing $k$, reducing \eqref{eq:opt} exactly to the discrete maximization $\OPT(B) = \max_{k \in \cK} \sum_{t=1}^T w_{t,\ell_t(k)}$.
+
+Let $\cE = \{(t,j) : \exists \ell \in \cL_t(B) \text{ with } [a_{t,\ell,j}, b_{t,\ell,j}] \neq [0, K_j-1]\}$ denote the bipartite tree-feature incidence graph, with neighborhoods $\cN(j) = \{t : (t,j) \in \cE\}$ and $\cN(t) = \{j : (t,j) \in \cE\}$.
+
+\subsection{Compact Local-Bin Tree-Factor Dual}
+\label{sec:compact_dual}
+
+Introducing leaf indicators $y_{t,\ell} \in \{0,1\}$ and feature-interval indicators $z_{j,k} \in \{0,1\}$, exact consistency is governed by the tree-feature local marginal polytope $\cP_{\mathrm{TF}}$:
+\begin{align}
+  \sum_{\ell \in \cL_t} y_{t,\ell} &= 1, \quad
+  \sum_{k=0}^{K_j-1} z_{j,k} = 1, \nonumber\\
+  \sum_{\ell:\, k \in [a_{t,\ell,j}, b_{t,\ell,j}]} y_{t,\ell} &\ge z_{j,k},
+  \label{eq:ptf}
+\end{align}
+with $y, z \ge 0$ for all $t$, $j$, $(t,j) \in \cE$, and $k \in \{0,\dots,K_j-1\}$.
+Lagrangian dualization of the coupling constraints in \eqref{eq:ptf} with edge multipliers $m_{t,j,k} \in \R$ yields the full elementary-interval Tree-Factor Dual:
+\begin{align}
+  \tilde{g}(m) &= \sum_{t=1}^T \max_{\ell \in \cL_t} \Bigl(w_{t,\ell} + \!\!\sum_{j \in \cN(t)} \max_{k \in [a_{t,\ell,j}, b_{t,\ell,j}]} (-m_{t,j,k})\Bigr) \nonumber\\
+  &\quad + \sum_{j=1}^D \max_{k \in \{0,\dots,K_j-1\}} \Bigl(\sum_{t \in \cN(j)} m_{t,j,k}\Bigr).
+  \label{eq:full_dual}
+\end{align}
+Although \eqref{eq:full_dual} avoids sparse LP matrices, storing $M = \sum_{(t,j)\in\cE} K_j$ dual entries per branch-and-bound node is prohibitively expensive on GPU when $K_j \approx 50\text{--}300$ across thousands of concurrent subdomains.
+
+\textbf{Lossless Local-Bin Compression.}
+Observe that tree $t$ alone only distinguishes $k_{t,j}$ interior split thresholds along edge $e=(t,j)$, yielding cut boundaries $\cC_e = \{0, K_j\} \cup \bigcup_{\ell \in \cL_t} \{a_{t,\ell,j}, b_{t,\ell,j}+1\} = \{c_{e,0} < \dots < c_{e,R_e}\}$.
+This partitions $\{0,\dots,K_j-1\}$ into $R_e = k_{t,j} + 1 \le \min(K_j, |\cL_t(B)|)$ \emph{local bins} $B_{e,r} = [c_{e,r}, c_{e,r+1}-1]$ ($R_e \approx 2\text{--}6$ in practice), with bin-membership map $r_e(k)$ satisfying $k \in B_{e,r_e(k)}$ and per-leaf local-bin span $\cR_{e,\ell} := [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})]$.
+Restricting edge multipliers to be piecewise-constant on local bins, $m_{t,j,k}(\lambda) := \lambda_{e,r_e(k)}$ for $\lambda \in \R^R$ ($R = \sum_{e\in\cE} R_e$), defines the \textbf{Compact Local-Bin Dual}:
+\begin{align}
+  g_{\mathrm{bin}}(\lambda) &= \sum_{t=1}^T \max_{\ell \in \cL_t} \Bigl(w_{t,\ell} + \!\!\sum_{e=(t,j)\in\cN(t)} \max_{r \in \cR_{e,\ell}} (-\lambda_{e,r})\Bigr) \nonumber\\
+  &\quad + \sum_{j=1}^D \max_{0 \le k < K_j} \Bigl(\sum_{e=(t,j)\in\cN(j)} \lambda_{e,r_e(k)}\Bigr).
+  \label{eq:compact_dual}
+\end{align}
+
+\begin{theorem}[Exact Compact Dual Equivalence \& Polyhedral Dominance]
+\label{thm:compact_dual}
+Let $z_{\mathrm{KM}}$ denote the optimal value of the canonical threshold-split LP relaxation of \citet{kantchelian2016evasion} and \citet{misic2020optimization}. Then:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=1pt]
+  \item \emph{(Weak Duality)} For every $\lambda \in \R^R$, $g_{\mathrm{bin}}(\lambda) \ge \OPT(B)$.
+  \item \emph{(Zero-Residual Compression, $\epsilon_{\mathrm{res}} \equiv 0$)}
+  $\inf_{\lambda \in \R^R} g_{\mathrm{bin}}(\lambda) = \inf_{m \in \R^M} \tilde{g}(m) = \max_{(y,z) \in \cP_{\mathrm{TF}}} \sum_{t,\ell} w_{t,\ell} y_{t,\ell}$.
+  \item \emph{(Polyhedral Dominance)} $\inf_{\lambda \in \R^R} g_{\mathrm{bin}}(\lambda) \le z_{\mathrm{KM}}$ holds universally, with strict inequality whenever repeated splits on the same feature create interior leaf intervals inducing fractional artifacts in $z_{\mathrm{KM}}$ \citep{biggs2025tight}.
+\end{enumerate}
+\end{theorem}
+
+\textit{Proof sketch (\Cref{app:proofs}).}
+Weak duality follows by evaluating each maximum at an optimal tuple $k^*$, where $-\lambda_{e,r_e(k^*_j)}$ and $+\lambda_{e,r_e(k^*_j)}$ telescope identically to zero.
+For Part 2, given any full-resolution dual $m \in \R^M$, projecting to bin-wise minima $\bar{\lambda}_{e,r} := \min_{k \in B_{e,r}} m_{t,j,k}$ leaves every tree term \emph{identically unchanged} because each leaf interval $[a_{t,\ell,j}, b_{t,\ell,j}]$ is an exact disjoint union of whole local bins, while pointwise $\bar{\lambda}_{e,r_e(k)} \le m_{t,j,k}$ can only decrease the feature-consensus terms; hence $g_{\mathrm{bin}}(\bar{\lambda}) \le \tilde{g}(m)$ for all $m$.
+For Part 3, cumulative sums $s_{j,p} = \sum_{k=0}^p z_{j,k}$ map every $(y,z)\in\cP_{\mathrm{TF}}$ to a feasible threshold-split LP point of identical objective, whereas interior intervals $[a,b]$ ($0<a\le b<K_j-1$) cut off fractional solutions of $z_{\mathrm{KM}}$.
+At any branch-and-bound subdomain $B' = \prod_j [L_j, U_j]$, masking inactive local bins to $-\infty$ preserves \Cref{thm:compact_dual} verbatim.
+
+\subsection{Batch-Parallel GS-MPLP and Directed-Rounding Soundness}
+\label{sec:soundness}
+
+To minimize $g_{\mathrm{bin}}(\lambda; B')$ concurrently across $B$ active branch-and-bound subdomains on GPU, one 128-thread CUDA block is assigned to each subdomain $b \in \{1,\dots,B\}$.
+Each Gauss-Seidel sweep iterates over active features $j$ (alternating forward and reverse order across sweeps).
+For feature $j$ with active box $[L_j, U_j]$ and degree $d_j = |\cN(j)| > 1$:
+(i) threads parallelize across edges $e=(t,j) \in \cN(j)$ to compute tree max-marginals $\mu_{e,r}$ over only $R_e$ local bins using active leaf masks and cached edge potentials $\phi_{e,c}$;
+(ii) threads parallelize across $k \in [L_j, U_j]$ to form the consensus average $\bar{\mu}_k = \frac{1}{d_j}\sum_{e \in \cN(j)} \mu_{e, r_e(k)}$; and
+(iii) each edge updates its compact multiplier via $\lambda_{e,r} \leftarrow \mu_{e,r} - \max_{k \in [L_j, U_j]:\, r_e(k)=r} \bar{\mu}_k$ and refreshes affected leaf scores $S_{t,\ell}$ over its active leaf mask.
+Unlike Jacobi updates, this block-level Gauss-Seidel schedule parallelizes across both batch dimension $B$ and edge degree $d_j$ with zero race conditions and provably monotone descent of $g_{\mathrm{bin}}(\lambda)$ in exact arithmetic.
+Our primary solver locks un-damped Hard GS-MPLP (30 root sweeps, 4 child sweeps), isolating annealed log-sum-exp Soft-MPLP \citep{jojic2010accelerated} and damped Jacobi as ablations.
+
+\textbf{Eliminating Floating-Point Soundness Hazards.}
+Workstation GPUs feature $1{:}64$ FP64-to-FP32 throughput, making pure-FP64 inner sweeps costly, yet running dual updates in FP32 risks incremental drift or downward rounding that could cause an unsound prune.
+\textbf{DualTree-GPU} decouples search precision from certification precision: inner GS-MPLP sweeps execute in strict IEEE-754 FP32 (\texttt{allow\_tf32=False}, \texttt{--fmad=false}), and before \emph{any} pruning or optimality check, a dedicated non-incremental kernel (\texttt{sound\_ub\_compact\_fp64\_kernel}) casts $\lambda \in \F_{32}^R \subset \F_{64}^R$ losslessly to FP64 and evaluates $g_{\mathrm{bin}}(\lambda; B')$ from scratch using hardware IEEE-754 round-toward-$+\infty$ addition ($\oplusu$, PTX \texttt{\_\_dadd\_ru}; \citealp{ieee754_2019}):
+\begin{align}
+  \widehat{s}_{t,\ell} &= w_{t,\ell} \oplusu \!\!\bigoplus_{\uparrow,\, e\in\cN(t)} \max_{r \in \cR_{e,\ell}(B')} (-\lambda_{e,r}), \nonumber\\
+  \widehat{T}_t &= \max_{\ell \in \cL_t(B')} \widehat{s}_{t,\ell}, \nonumber\\
+  \widehat{F}_j &= \max_{k \in [L_j, U_j]} \!\!\bigoplus_{\uparrow,\, e\in\cN(j)} \lambda_{e, r_e(k)}, \nonumber\\
+  \UB(\lambda) &= \Bigl(\bigoplus_{\uparrow,\, t=1}^T \widehat{T}_t\Bigr) \oplusu \Bigl(\bigoplus_{\uparrow,\, j=1}^D \widehat{F}_j\Bigr).
+  \label{eq:sound_ub}
+\end{align}
+
+\begin{theorem}[Unconditional Directed-Rounding Soundness]
+\label{thm:soundness}
+Suppose leaf weights $w_{t,\ell} \in \F_{64}$ are exact, all dual entries $\lambda_{e,r}$ are finite IEEE-754 floats, and kernels are compiled without FMA contraction (\texttt{--fmad=false}, \texttt{allow\_tf32=False}). Then for every subdomain $B' \subseteq B$ and every finite dual iterate $\lambda$ (converged or approximate),
+\begin{equation}
+  \UB(\lambda; B') \;\ge\; g_{\mathrm{bin}}(\lambda; B') \;\ge\; \OPT(B')
+\end{equation}
+holds in exact real arithmetic $\R$.
+\end{theorem}
+
+\begin{remark}[Formal Soundness Scope]
+\label{rem:soundness_scope}
+\Cref{thm:soundness} certifies the exact tree-sum upper bound $\UB(\lambda; B')$ entirely via hardware \texttt{\_\_dadd\_ru}, verified at startup on every GPU via a runtime directed-rounding self-test (\texttt{\_\_dadd\_ru(1.0, 1e-30) > 1.0}, \texttt{\_\_dadd\_rd(1.0, -1e-30) < 1.0}).
+Adding the scalar constant $s b_0$ for margin-sign checks and evaluating primal lower bounds inside \texttt{primal\_and\_branch\_kernel} use standard IEEE-754 FP64 round-to-nearest (\texttt{RN}); in all experiments, every concrete returned witness $x \in B$ is independently re-evaluated end-to-end inside unmodified XGBoost 3.5.0, LightGBM 4.7.0, or scikit-learn Random Forest.
+\end{remark}
+
+\subsection{Multi-Word GPU Branch-and-Bound Engine}
+\label{sec:bab_engine}
+
+\begin{algorithm}[t]
+\caption{\textbf{DualTree-GPU} Batched Exact Verification}
+\label{alg:dualtree}
+\begin{algorithmic}[1]
+\STATE {\bfseries Input:} Ensemble $F$, $Q$ boxes $\{B_q\}_{q=1}^Q$, tolerance $\tau{=}10^{-6}$, budget $T_{\max}$.
+\STATE Compile $\{B_q\}$ (C++17/OpenMP) into packed local-bin tables and $W$-word \texttt{uint64} masks; copy to GPU.
+\STATE Init $\mathcal{Q} \leftarrow \{(B_q, \lambda_q{=}0)\}_{q=1}^Q$; run 30-sweep FP32 GS-MPLP, FP64 \texttt{\_\_dadd\_ru} \eqref{eq:sound_ub}, primal extraction; prune $\UB \le \LB_q + \tau$.
+\IF{$Q = 1$ and $|\mathcal{Q}| = 1$}
+  \STATE Expand top $p{=}5$ disagreeing features into $2^5$ root children.
+\ENDIF
+\WHILE{$\mathcal{Q}$ or reserve $\mathcal{R}$ non-empty and elapsed $< T_{\max}$}
+  \STATE Pop $P \le B_{\max}/2$ nodes (largest gap; smallest-query-first DFS under memory pressure).
+  \STATE Split each parent $(j^*, s^*)$ via $O(W)$ mask ANDs; inherit parent $\lambda$ ($R_q$ floats).
+  \STATE Run 4-sweep FP32 GS-MPLP, fresh FP64 \texttt{\_\_dadd\_ru} UB, primal extraction, and disagreement branching across $2P$ children.
+  \STATE Update $(\LB_q, k^*_q)$, prune closed nodes, spill excess to GPU/CPU reserve $\mathcal{R}$.
+\ENDWHILE
+\STATE {\bfseries Output:} Certified $(\mathrm{UB}_q, \LB_q)$ and concrete witnesses $x(k^*_q) \in B_q$.
+\end{algorithmic}
+\end{algorithm}
+
+\Cref{alg:dualtree} summarizes the end-to-end engine across four system primitives:
+(1) \textbf{C++17/OpenMP Batch Compiler:} Extracts active thresholds, local-bin maps, and prefix/suffix leaf masks (\texttt{mask\_le}, \texttt{mask\_ge}) in $26\text{--}102\,$ms for $Q{=}100$ ($0.3\text{--}6.3\,$ms for $N{=}1$).
+(2) \textbf{Multi-Word \texttt{uint64} Leaf Bitmasks:} Representing each tree's active leaves with $W = \lceil L_{\max}/64\rceil$ 64-bit words ($W{=}1$ for $d{\le}6$; $W{=}2$ for $d{=}8$ up to 128 leaves) enables $O(W)$ bitwise-AND branching and hardware \texttt{\_\_ffsll} leaf scans.
+(3) \textbf{Dual-Disagreement Branching \& Warm-Start:} From each tree's dual-optimal leaf $\ell^*_t$ and weight span $\omega_t = \max_{\ell} \widehat{s}_{t,\ell} - \min_{\ell} \widehat{s}_{t,\ell}$, candidate $(j,s)$ scores $\min(w_{\text{left}}(j,s), w_{\text{right}}(j,s))$, summing $\omega_t$ over trees whose preferred leaf lies $\le s$ vs.\ $\ge s{+}1$; children inherit compact $\lambda$ ($R_q$ floats) directly, converging in 4 child sweeps.
+(4) \textbf{Root Fanout \& Memory-Safe Overflow:} For $Q{=}1$, expanding the top $p{=}5$ disagreeing features creates $2^5{=}32$ concurrent subdomains to saturate GPU cores; when the open pool exceeds the $65{,}536$-node cap, excess nodes spill to a GPU-then-CPU reserve stack under smallest-query-first deepest-first DFS.

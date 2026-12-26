@@ -1,0 +1,9 @@
+\section{Conclusion and Limitations}
+\label{sec:conclusion}
+
+We introduced \textbf{DualTree-GPU}, a matrix-free GPU branch-and-bound engine for exact verification of unmodified XGBoost, LightGBM, and Random Forest ensembles.
+Zero-loss local-bin dual compression to the tightened tree-feature polytope, FP32 Gauss-Seidel updates paired with non-incremental FP64 outward-rounding certification, and multi-word bitmask branching with parent warm-starting deliver order-of-magnitude exact certification gains with zero soundness violations across tabular, multi-class, counterfactual, and fairness benchmarks.
+
+Our boundary map clarifies natural extensions.
+Per-node dual sweeping does not accelerate shallow single queries or sparse high-dimensional vision pairs, motivating an adaptive dispatcher keyed to feature-coupling density.
+Mitigating VRAM pressure on ultra-dense deep random forests via chunked tree-block pipelining and extending local-bin duals to general $\ell_p$ norms and oblique splits remain valuable future work.

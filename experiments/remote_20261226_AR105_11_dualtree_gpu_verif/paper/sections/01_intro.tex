@@ -1,0 +1,32 @@
+\section{Introduction}
+\label{sec:intro}
+
+Gradient-boosted decision trees (XGBoost, LightGBM) and random forests remain the dominant predictive models in tabular risk scoring, intrusion detection, scientific classification, and regulated decision-making \citep{chen2016xgboost,ke2017lightgbm,breiman2001random}.
+Formal verification of these ensembles---asking for the exact global maximum of an additive tree function $\sum_{t=1}^T f_t(x)$ over an axis-aligned query hyperrectangle $B$---unifies $\ell_\infty$ adversarial robustness certification \citep{kantchelian2016evasion}, actionable counterfactual recourse \citep{parmentier2021ocean}, multi-class margin certification \citep{devos2024multiclass}, and individual fairness sensitivity \citep{ahmad2025senspb}.
+Yet despite being NP-hard and structurally regular, exact tree-ensemble verification has missed the GPU acceleration revolution that transformed neural network verification through batched dual bound propagation and GPU branch-and-bound \citep{wang2021betacrown}.
+
+Existing exact tree verifiers remain strictly CPU-bound and hit an exponential scaling wall on modern deep ensembles ($T=200\text{--}500$, depth $d=6\text{--}8$).
+Canonical mixed-integer linear programming (MILP) formulations \citep{kantchelian2016evasion,misic2020optimization} materialize $O(T d \bar{K})$ sparse split-consistency inequalities whose root LP relaxations both scale poorly and admit fractional artifacts whenever a single tree branches multiple times on the same feature \citep{biggs2025tight}.
+On the other extreme, CPU heuristic best-first verifiers such as \textbf{Veritas} \citep{devos2021veritas} sum independent per-tree maxima without cross-tree feature coupling, leaving wide root gaps that force millions of search states, while multi-level clique bounds \citep{chen2019robustness} and output-configuration spatial indices \citep{martens2026ocspace} remain CPU-only and suffer combinatorial blowup as ensemble depth grows.
+Simply porting sparse tree LPs to GPU first-order solvers \citep{lu2025cupdlp,lu2025cupdlpx} or porting independent-tree search to GPU branch-and-bound fails for complementary reasons: general GPU primal-dual hybrid gradient (PDHG) spends more time assembling and iterating on a single root LP than exact solving requires, whereas uncoupled GPU branch-and-bound (\textbf{NaiveBnB-GPU}) explodes to tens of millions of subdomains on strongly coupled boosted trees.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_mechanism_and_5seed.pdf}
+  \caption{\textbf{Mechanism and five-seed holdout confirmation.}
+  (a) Root UB slack above exact $\cP_{\mathrm{TF}}$ on Spambase XGBoost: our compact dual strictly tightens base KM LP on repeated splits, and 30 GS-MPLP sweeps remove ${>}80\%$ of Veritas/Naive slack matrix-free.
+  (b) Five-seed holdout ($20$ distinct models, $2{,}000$ disjoint queries, $Q{=}100$, symmetric $30\,$s GPU cap): \textbf{DualTree-GPU} certifies $99.95\%$ ($1{,}999/2{,}000$) with $18.35{\times}$ ($\mathrm{gm}$) / $14.11{\times}$ ($\mathrm{rom}$) speedup vs.\ un-nerfed \textbf{NaiveBnB-GPU} and $23.04{\times}$ / $17.12{\times}$ vs.\ \textbf{HiGHS-16p}.}
+  \label{fig:mechanism_5seed}
+\end{figure*}
+
+We resolve this impasse with \textbf{DualTree-GPU}, a matrix-free GPU-native exact branch-and-bound verifier for unmodified XGBoost, LightGBM, and scikit-learn Random Forests that directly optimizes a compressed Lagrangian dual over the tree-feature incidence graph inside fused CUDA kernels (\Cref{fig:mechanism_5seed}).
+Our three tightly scoped contributions are:
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{Lossless Compact Local-Bin Dual (\Cref{thm:compact_dual}):} Each leaf interval of tree $t$ on feature $j$ is an exact union of $R_e = k_{t,j}+1 \le \min(K_j, |\cL_t(B)|)$ tree-local bins (rather than all $K_j$ ensemble intervals). Restricting dual multipliers to local bins incurs \emph{strictly zero relaxation loss} ($\epsilon_{\mathrm{res}}\equiv 0$) relative to $\cP_{\mathrm{TF}}$, compresses dual state up to $135.6{\times}$, and strictly dominates canonical threshold-split LPs on repeated-feature splits matrix-free.
+  \item \textbf{Unconditionally Sound Mixed-Precision Certification (\Cref{thm:soundness}):} To bypass the $1{:}64$ FP64 cliff on workstation GPUs without floating-point drift, inner batch-parallel GS-MPLP sweeps run in strict IEEE-754 FP32 (\texttt{allow\_tf32=False}, \texttt{--fmad=false}), while every pruning bound is recomputed non-incrementally in FP64 using hardware round-toward-$+\infty$ addition (\texttt{\_\_dadd\_ru}), achieving zero violations across $24{,}786$ audited queries.
+  \item \textbf{Batched Multi-Word GPU BaB and Regime Map:} Combining C++17/OpenMP compilation, multi-word \texttt{uint64} bitmasks ($W = \lceil L_{\max}/64\rceil$), parent warm-starting, dual-disagreement branching, and a memory-safe overflow stack, we benchmark eight public datasets and four tasks against fair 16-process CPU and un-nerfed GPU baselines.
+\end{enumerate}
+
+\textbf{Claim Scope.}
+We anchor algorithmic acceleration claims on same-hardware comparisons against symmetric-budget un-nerfed \textbf{NaiveBnB-GPU}, framing single-GPU vs.\ 16-process CPU \textbf{HiGHS}/\textbf{Veritas} as deployment comparisons, and explicitly map non-payoff regimes (shallow single queries ${<}11\mathrm{k}$ nodes, sparse $D{=}784$ vision pairs, and ultra-dense deep random forests).

@@ -1,0 +1,107 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage{icml2027}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\dbltopfraction}{0.92}
+\setcounter{dbltopnumber}{3}
+\setcounter{totalnumber}{5}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1.5pt}
+\setlength{\dbltextfloatsep}{5pt plus 1pt minus 1.5pt}
+\setlength{\intextsep}{4.5pt plus 1pt minus 1pt}
+\captionsetup{skip=2.5pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{3.5pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{3.5pt plus 1pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{2pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayshortskip}{2pt plus 1pt minus 1pt}%
+}
+\interfootnotelinepenalty=10000
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\cR}{\mathcal{R}}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\UB}{\widehat{\mathrm{UB}}_{\mathrm{GPU}}}
+\newcommand{\LB}{\mathrm{LB}}
+\newcommand{\oplusu}{\oplus_{\uparrow}}
+
+\icmltitlerunning{DualTree-GPU: Matrix-Free GPU Branch-and-Bound for Exact Verification of Tree Ensembles}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{DualTree-GPU: Matrix-Free GPU Branch-and-Bound for\texorpdfstring{\\}{ }Exact Verification of Tree Ensembles}
+
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Authors}{anon}
+\end{icmlauthorlist}
+
+\icmlaffiliation{anon}{Anonymous Institution}
+\icmlcorrespondingauthor{Anonymous Author}{anonymous@example.com}
+\icmlkeywords{Tree Ensemble Verification, Branch-and-Bound, Dual Decomposition, GPU Solvers, Adversarial Robustness, Counterfactual Explanations}
+\vskip 0.14in
+]
+
+\printAffiliationsAndNotice{}
+
+\input{sections/00_abstract}
+\input{sections/01_intro}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_conclusion}
+
+\clearpage
+\section*{Impact Statement}
+\input{sections/06_impact}
+
+{\footnotesize
+\setlength{\bibsep}{1pt plus 0.4pt minus 0.2pt}
+\bibliographystyle{icml2027}
+\bibliography{references}
+}
+
+\IfFileExists{sections/07_appendix.tex}{%
+\clearpage
+\appendix
+\input{sections/07_appendix}
+}{}
+
+\end{document}

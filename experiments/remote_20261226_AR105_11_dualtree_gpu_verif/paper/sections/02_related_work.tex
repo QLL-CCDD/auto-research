@@ -1,0 +1,18 @@
+\section{Related Work}
+\label{sec:related}
+
+\textbf{CPU Tree Verifiers.}
+\citet{kantchelian2016evasion} introduced the canonical threshold-split MILP for exact $\ell_\infty$ robustness of tree ensembles, refined via ordered split variables by \citet{misic2020optimization} and extended to black-box optimization in ENTMOOT \citep{thebelt2021entmoot}.
+Because general MILP solvers like HiGHS \citep{huangfu2018highs} stall on deep ensembles, specialized CPU verifiers exploit tree structure: \citet{chen2019robustness} build a multi-level $K$-partite max-clique hierarchy; \textbf{Veritas} \citep{devos2021veritas} and its multi-class extension \citep{devos2024multiclass} run CPU focal/A* search with independent per-tree bounds; \textbf{silva} \citep{ranzato2020silva} uses incomplete abstract interpretation; and \textbf{OC-space} \citep{martens2026ocspace} enumerates output configurations via CPU spatial indices.
+Orthogonal lines compute non-certified attacks \citep{zhang2020attack}, restrict training to verifiable architectures such as CARVE-GBM \citep{calzavara2025verifiable}, or prune redundant trees \citep{emine2025freelunch,yajima2026pine}.
+All existing exact verifiers are CPU-only; \textbf{DualTree-GPU} verifies arbitrary unmodified ensembles directly on GPU.
+
+\textbf{Polyhedral Tightening and Downstream Tasks.}
+Our theory builds on polyhedral analyses showing that repeated splits on the same feature loosen base threshold-split LPs \citep{biggs2025tight} and characterizing tree-ensemble multilinear convex hulls \citep{kim2025reciprocity}.
+Unlike CPU extended MILP cuts, \Cref{thm:compact_dual} recovers the tightened leaf-interval polytope matrix-free on GPU.
+Beyond robustness, exact tree verification underpins actionable counterfactual recourse in \textbf{OCEAN} \citep{parmentier2021ocean,khouna2026counterfactual}, individual feature sensitivity in \textbf{SensPB} \citep{ahmad2025senspb,varshney2026sensitivity}, and quantitative fairness counting \citep{zhao2025fairness}; we benchmark directly on OCEAN recourse and SensPB twin-tree fairness.
+
+\textbf{Dual Decomposition and GPU Verification.}
+In graphical models, block-coordinate dual descent (MPLP; \citealp{globerson2007mplp}), smoothed dual decomposition \citep{jojic2010accelerated}, and parallel dual decomposition \citep{komodakis2011mrf} compute monotone MAP LP bounds matrix-free, and \textbf{FastDOG} \citep{abbas2022fastdog} scaled BDD Lagrange decomposition to GPUs for single 0--1 ILPs.
+In continuous verification and optimization, $\alpha,\beta$-CROWN \citep{wang2021betacrown} unlocked GPU batched BaB for ReLU networks, GPU first-order LP solvers (\textbf{cuPDLP.jl}, \textbf{cuPDLPx}, \textbf{D-PDLP}; \citealp{lu2025cupdlp,lu2025cupdlpx,li2026dpdlp}) accelerated sparse LPs, and recent GPU BaB engines target sparse GLMs and piecewise-linear SOS2 programs \citep{lucas2026gpu,liu2026gpu,guan2026b3pwl}.
+Encoding decision trees as ReLU networks or sparse SOS2/PDLP matrices incurs relaxation blowup or matrix-assembly overhead; \textbf{DualTree-GPU} unites MAP dual decomposition and tree polyhedral theory in a matrix-free, outward-rounded GPU BaB engine.

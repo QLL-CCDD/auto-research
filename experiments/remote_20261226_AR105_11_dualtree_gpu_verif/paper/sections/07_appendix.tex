@@ -1,0 +1,360 @@
+\section{Complete Formal Proofs}
+\label{app:proofs}
+
+This appendix provides the complete, self-contained proofs of \Cref{thm:compact_dual} and \Cref{thm:soundness} from \Cref{sec:method}.
+
+\subsection{Proof of \Cref{thm:compact_dual} (Compact Local-Bin Dual Equivalence \& Polyhedral Dominance)}
+
+Recall from \Cref{sec:discretization} that for each feature $j \in \{1,\dots,D\}$, the active thresholds strictly interior to $[x_j^{\mathrm{lo}}, x_j^{\mathrm{hi}}]$ partition $[x_j^{\mathrm{lo}}, x_j^{\mathrm{hi}}]$ into $K_j$ disjoint non-empty elementary intervals $I_{j,0}, \dots, I_{j,K_j-1}$ respecting the exact \texttt{<} (XGBoost \texttt{float32}) or \texttt{<=} (LightGBM / Random Forest \texttt{float64}) boundary semantics, and that $\OPT(B) = \max_{k \in \cK} \sum_{t=1}^T w_{t,\ell_t(k)}$.
+
+For each edge $e=(t,j)\in\cE$, let $k_{t,j}$ be the number of distinct interior split thresholds of tree $t$ on feature $j$. Tree $t$ induces cut boundaries
+\begin{align*}
+  \cC_e &= \{0, K_j\} \cup \bigcup_{\ell \in \cL_t(B)} \{a_{t,\ell,j},\, b_{t,\ell,j}+1\} \\
+        &= \{c_{e,0} < c_{e,1} < \dots < c_{e,R_e}\},
+\end{align*}
+partitioning $\{0,\dots,K_j-1\}$ into $R_e = k_{t,j} + 1 \le \min(K_j, |\cL_t(B)|)$ local bins $B_{e,r} = [c_{e,r}, c_{e,r+1}-1]$ with membership map $r_e(k) \in \{0,\dots,R_e-1\}$ and per-leaf span $\cR_{e,\ell} := [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})]$.
+
+\begin{proof}[Proof of \Cref{thm:compact_dual}]
+\textbf{Part 1 (Weak Duality).}
+Let $k^* = (k^*_1,\dots,k^*_D) \in \cK$ attain $\OPT(B) = \sum_{t=1}^T w_{t,\ell_t(k^*)}$.
+For every tree $t$ and every incident edge $e=(t,j) \in \cN(t)$, by construction $k^*_j \in [a_{t,\ell_t(k^*),j}, b_{t,\ell_t(k^*),j}]$, hence its local bin $r_e(k^*_j)$ lies in $\cR_{e,\ell_t(k^*)}$.
+Consequently,
+\begin{align*}
+  \max_{\ell \in \cL_t} \Bigl(w_{t,\ell} &+ \sum_{e=(t,j)\in\cN(t)} \max_{r \in \cR_{e,\ell}} (-\lambda_{e,r})\Bigr) \\
+  &\ge w_{t,\ell_t(k^*)} - \sum_{e=(t,j)\in\cN(t)} \lambda_{e, r_e(k^*_j)}.
+\end{align*}
+Summing over $t=1,\dots,T$ and adding the feature-consensus term evaluated at $k^*_j$ yields
+\begin{align*}
+  g_{\mathrm{bin}}(\lambda)
+  &\ge \sum_{t=1}^T w_{t,\ell_t(k^*)} - \sum_{j=1}^D \sum_{e\in\cN(j)} \lambda_{e,r_e(k^*_j)} \\
+  &\quad + \sum_{j=1}^D \sum_{e\in\cN(j)} \lambda_{e,r_e(k^*_j)}
+  \;=\; \OPT(B).
+\end{align*}
+
+\textbf{Part 2 (Zero-Residual Exact Equivalence, $\epsilon_{\mathrm{res}} \equiv 0$).}
+Because piecewise-constant multipliers $m_{t,j,k}(\lambda) = \lambda_{e,r_e(k)}$ form a linear subspace of $\R^M$, we immediately have $\inf_{\lambda \in \R^R} g_{\mathrm{bin}}(\lambda) \ge \inf_{m \in \R^M} \tilde{g}(m)$.
+
+For the converse inequality, take any full-resolution dual vector $m \in \R^M$ and define its bin-wise minimum projection $\bar{\lambda} \in \R^R$ by
+\begin{align*}
+  \bar{\lambda}_{e,r} &:= \min_{k \in B_{e,r}} m_{t,j,k}
+  \;\iff\;
+  -\bar{\lambda}_{e,r} = \max_{k \in B_{e,r}} (-m_{t,j,k}).
+\end{align*}
+Compare both sums of $g_{\mathrm{bin}}(\bar{\lambda})$ against $\tilde{g}(m)$:
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \emph{Tree-factor terms:} By definition of the cut set $\cC_e$, every leaf interval $[a_{t,\ell,j}, b_{t,\ell,j}]$ is an exact disjoint union of whole local bins:
+  $[a_{t,\ell,j}, b_{t,\ell,j}] = \bigsqcup_{r \in \cR_{e,\ell}} B_{e,r}$.
+  By associativity of $\max$,
+  \begin{align*}
+    \max_{r \in \cR_{e,\ell}} (-\bar{\lambda}_{e,r})
+    &= \max_{r \in \cR_{e,\ell}} \max_{k \in B_{e,r}} (-m_{t,j,k}) \\
+    &= \max_{k \in [a_{t,\ell,j}, b_{t,\ell,j}]} (-m_{t,j,k}).
+  \end{align*}
+  Thus every tree term in $g_{\mathrm{bin}}(\bar{\lambda})$ equals the corresponding tree term in $\tilde{g}(m)$ identically.
+  \item \emph{Feature-consensus terms:} For every feature $j$, elementary interval $k \in \{0,\dots,K_j-1\}$, and incident edge $e=(t,j)\in\cN(j)$, we have $k \in B_{e,r_e(k)}$, so $\bar{\lambda}_{e,r_e(k)} = \min_{k' \in B_{e,r_e(k)}} m_{t,j,k'} \le m_{t,j,k}$. Summing over $e \in \cN(j)$ and taking $\max_k$ preserves the inequality:
+  \[
+    \max_{k} \sum_{e=(t,j)\in\cN(j)} \bar{\lambda}_{e,r_e(k)}
+    \;\le\; \max_{k} \sum_{t\in\cN(j)} m_{t,j,k}.
+  \]
+\end{itemize}
+Adding both parts gives $g_{\mathrm{bin}}(\bar{\lambda}) \le \tilde{g}(m)$ for every $m \in \R^M$, proving $\inf_{\lambda} g_{\mathrm{bin}}(\lambda) = \inf_{m} \tilde{g}(m)$.
+Note also that zero-sum centering $m'_{t,j,k} := m_{t,j,k} - \frac{1}{|\cN(j)|}\sum_{t' \in \cN(j)} m_{t',j,k}$ never increases $\tilde{g}$, and strong LP duality on the bounded, feasible polytope $\cP_{\mathrm{TF}}$ gives $\inf_m \tilde{g}(m) = \max_{(y,z)\in\cP_{\mathrm{TF}}} \sum_{t,\ell} w_{t,\ell} y_{t,\ell}$.
+
+\textbf{Part 3 (Polyhedral Dominance over Kantchelian/Mi\v{s}i\'{c} Base LP).}
+For any $(y,z) \in \cP_{\mathrm{TF}}$, set ordered split variables $s_{j,p} := \sum_{k=0}^p z_{j,k}$ for $p \in \{0,\dots,K_j-2\}$.
+Then $0 \le s_{j,0} \le \dots \le s_{j,K_j-2} \le 1$.
+Because $\sum_\ell y_{t,\ell} = \sum_k z_{j,k} = 1$ and the leaf intervals of tree $t$ partition $\{0,\dots,K_j-1\}$ at every $k$, the coupling constraints hold at equality $\sum_{\ell: k\in[a,b]} y_{t,\ell} = z_{j,k}$.
+Summing over $k \in \{0,\dots,p\}$ gives $\sum_{\ell: b_{t,\ell,j} \le p} y_{t,\ell} \le s_{j,p}$, and summing over $k \in \{p+1,\dots,K_j-1\}$ gives $\sum_{\ell: a_{t,\ell,j} \ge p+1} y_{t,\ell} \le 1 - s_{j,p}$.
+Thus $(y, s)$ is feasible for the canonical threshold-split LP \citep{kantchelian2016evasion,misic2020optimization} with identical objective value, establishing $\inf_\lambda g_{\mathrm{bin}}(\lambda) \le z_{\mathrm{KM}}$.
+Strict inequality occurs whenever a tree splits twice on feature $j$, creating an interior leaf interval $[a,b]$ with $0 < a \le b < K_j-1$ (empirically observed on $100\%$ of Spambase $T=200$ root queries in \Cref{tab:p0_ablations}, tightening $z_{\mathrm{KM}}$ by $-0.067$ to $-0.071$, and closing $15.0 \to 10.0$ on a 2-tree 1D interior-interval witness).
+At any branch-and-bound subdomain $B' = \prod_j [L_j, U_j]$, masking bins disjoint from $[L_j, U_j]$ to $-\infty$ and restricting $\max_k$ to $[L_j, U_j]$ preserves Parts 1--3 verbatim.
+\end{proof}
+
+\subsection{Proof of \Cref{thm:soundness} (IEEE-754 Directed Outward-Rounding Soundness)}
+
+\begin{proof}[Proof of \Cref{thm:soundness}]
+By the IEEE-754 standard \citep{ieee754_2019}, binary64 addition in round-toward-$+\infty$ mode ($\oplusu$, executed in hardware via CUDA PTX \texttt{add.ru.f64} / \texttt{\_\_dadd\_ru} with \texttt{--fmad=false} prohibiting FMA contraction) satisfies $u \oplusu v \ge u + v$ in exact real arithmetic $\R$ for all finite $u,v \in \F_{64}$, and is monotone in both arguments ($u' \ge u, v' \ge v \implies u' \oplusu v' \ge u \oplusu v \ge u + v$, including $+\infty$ overflow).
+
+Proceed by structural induction over the three non-incremental stages of \texttt{sound\_ub\_compact\_fp64\_kernel}:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \emph{Exact Cast, Negation, and Bin Maxima:} Because $\F_{32} \subset \F_{64}$, casting finite $\lambda \in \F_{32}^R$ to $\F_{64}^R$ is exact; IEEE-754 negation $-\lambda_{e,r}$ flips only the sign bit and is exact; and floating-point $\max$ over any finite set of binary64 numbers is exact. Hence $M_{e,\ell} := \max_{r \in [r_e(a_{t,\ell,j}),\, r_e(b_{t,\ell,j})] \cap \cR_e(B')} (-\lambda_{e,r})$ has zero rounding error in $\R$.
+  \item \emph{Tree-Factor Sums:} Inducting over $e \in \cN(t)$ with monotone $\oplusu$ gives $\widehat{s}_{t,\ell} \ge w_{t,\ell} + \sum_{e\in\cN(t)} M_{e,\ell}$ for every active leaf $\ell \in \cL_t(B')$, and taking exact $\max_{\ell \in \cL_t(B')}$ yields $\widehat{T}_t \ge T_t(\lambda; B')$.
+  \item \emph{Feature-Consensus Sums and Global Reduction:} Inducting over $e \in \cN(j)$ with $\oplusu$ gives $\widehat{c}_{j,k} \ge \sum_{e=(t,j)\in\cN(j)} \lambda_{e,r_e(k)}$ for all $k \in [L_j, U_j]$, so $\widehat{F}_j = \max_k \widehat{c}_{j,k} \ge F_j(\lambda; B')$. Finally, because $\UB(\lambda; B')$ is recomputed fresh from scratch (never updated incrementally via subtractive deltas), monotone $\oplusu$ across $t=1,\dots,T$ and $j=1,\dots,D$ gives
+  \begin{align*}
+    \UB(\lambda; B') &\ge \sum_{t=1}^T \widehat{T}_t + \sum_{j=1}^D \widehat{F}_j \\
+                     &\ge g_{\mathrm{bin}}(\lambda; B') \;\ge\; \OPT(B'),
+  \end{align*}
+  where the final inequality is \Cref{thm:compact_dual} Part 1.
+\end{enumerate}
+As stated in \Cref{rem:soundness_scope}, scalar \texttt{base\_margin} ($s b_0$) addition and primal witness evaluation inside \texttt{primal\_and\_branch\_kernel} use standard FP64 round-to-nearest (\texttt{RN}), and every concrete returned witness $x \in B$ is independently re-evaluated inside unmodified XGBoost 3.5.0, LightGBM 4.7.0, or scikit-learn Random Forest.
+\end{proof}
+
+\section{Primary Multi-Dataset Frontier, Guardrail, and $N{=}1$ Crossover}
+\label{app:stage0a}
+
+\Cref{tab:stage0a_full} reports the complete 9-regime primary multi-dataset evaluation (7 main frontier regimes + 2 isolated UCI WDBC zero-harm guardrail regimes, 3 seeds $\times$ 100 queries per regime) using strictly unbiased dual speedup ratios ($\mathrm{gm}$ and $\mathrm{rom}$).
+\Cref{tab:stage0a_n1} reports the corresponding single-query ($N=1$, $n=10$, $8.0\,\mathrm{s}$ cap) latency breakdown against un-nerfed \textbf{NaiveBnB-GPU} and single-threaded \textbf{HiGHS-1t}, exposing the exact $<11\mathrm{k}$-node latency crossover on shallow XGBoost regimes ($0.44{\times}\text{--}0.63{\times}$).
+\Cref{tab:w2_rework} verifies real multi-word $W=2$ \texttt{uint64} execution on $d=8$ ensembles ($L_{\max}=75, 86 > 64$) on Spambase and ijcnn1.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Primary multi-dataset frontier ($Q=100$, 3 seeds $\times$ 100 = 300 queries/row, symmetric $\tau=10^{-6}$).}
+UCI WDBC rows are strictly isolated from the 7-regime main frontier aggregate as an easy-query zero-harm guardrail.
+All speedups report unbiased dual ratios ($\mathrm{gm}$ / $\mathrm{rom}$) computed directly from raw per-seed end-to-end times.
+Global 21-run paired Wilcoxon $p$-values (one-sided / two-sided) on the 7 main frontier regimes are $4.77{\times}10^{-7}$ / $9.54{\times}10^{-7}$ against all three baselines.}
+\label{tab:stage0a_full}
+\setlength{\tabcolsep}{2.3pt}
+\scriptsize
+\begin{tabular}{l c ccc cccc ccc ccc}
+\toprule
+ & & \multicolumn{3}{c}{\textbf{DualTree-GPU}} & \multicolumn{4}{c}{\textbf{NaiveBnB-GPU}} & \multicolumn{3}{c}{\textbf{HiGHS-16p}} & \multicolumn{3}{c}{\textbf{Veritas-16p}} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-9}\cmidrule(lr){10-12}\cmidrule(lr){13-15}
+\textbf{Regime ($Q{=}100$, 3s)} & Comp. & Opt\% & E2E & VRAM & Opt\% & gm & rom & Nodes$\downarrow$ & Opt\% & gm & rom & Opt\% & gm & rom \\
+\midrule
+Spambase XGB $T{=}200,d{=}6$ & 12.4$\times$ & 100.0 & 0.82 & 532 & 99.7 & 30.02$\times$ & 33.09$\times$ & 354.5$\times$ & 21.7 & 31.45$\times$ & 30.49$\times$ & 0.0 & 26.31$\times$ & 25.46$\times$ \\
+Spambase XGB $T{=}100,d{=}8$ & 10.8$\times$ & 100.0 & 0.48 & 359 & 100.0 & 2.32$\times$ & 2.31$\times$ & 35.9$\times$ & 42.0 & 46.15$\times$ & 45.04$\times$ & 2.0 & 41.35$\times$ & 40.27$\times$ \\
+Spambase LGB $T{=}200,d{=}6$ & 16.4$\times$ & 100.0 & 1.77 & 1736 & 13.0 & 20.53$\times$ & 20.04$\times$ & 205.7$\times$ & 0.7 & 17.98$\times$ & 17.50$\times$ & 0.0 & 14.07$\times$ & 13.71$\times$ \\
+ijcnn1 XGB $T{=}200,d{=}6$ & 26.4$\times$ & 100.0 & 0.40 & 273 & 100.0 & 1.55$\times$ & 1.59$\times$ & 31.0$\times$ & 50.7 & 52.60$\times$ & 52.61$\times$ & 8.3 & 50.49$\times$ & 50.40$\times$ \\
+ijcnn1 LGB $T{=}200,d{=}6$ & 22.9$\times$ & 100.0 & 0.71 & 884 & 100.0 & 8.94$\times$ & 9.11$\times$ & 81.3$\times$ & 10.0 & 40.02$\times$ & 39.89$\times$ & 2.7 & 32.81$\times$ & 32.69$\times$ \\
+covtype XGB $T{=}300,d{=}6$ & 20.7$\times$ & 100.0 & 0.27 & 248 & 100.0 & 2.16$\times$ & 2.21$\times$ & 36.5$\times$ & 53.3 & 75.20$\times$ & 75.28$\times$ & 9.0 & 76.51$\times$ & 76.43$\times$ \\
+covtype LGB $T{=}200,d{=}6$ & 8.7$\times$ & 100.0 & 0.31 & 335 & 96.0 & 76.64$\times$ & 81.71$\times$ & 1299.2$\times$ & 60.0 & 64.32$\times$ & 63.96$\times$ & 0.0 & 75.10$\times$ & 74.69$\times$ \\
+\midrule
+\textbf{7-Regime Main Agg.} & --- & \textbf{100.0} & --- & MiB & 86.95 & $\mathbf{8.53\times}$ & $\mathbf{8.77\times}$ & $\mathbf{117.7\times}$ & 34.05 & $\mathbf{42.86\times}$ & $\mathbf{42.31\times}$ & 3.14 & $\mathbf{39.34\times}$ & $\mathbf{38.79\times}$ \\
+\midrule
+WDBC XGB $T{=}100$ (Guard.) & 4.8$\times$ & 100.0 & 0.06 & 15 & 100.0 & 0.92$\times$ & 0.92$\times$ & 1.0$\times$ & 100.0 & 3.24$\times$ & 2.25$\times$ & 76.3 & 142.76$\times$ & 99.26$\times$ \\
+WDBC LGB $T{=}100$ (Guard.) & 7.4$\times$ & 100.0 & 0.08 & 34 & 100.0 & 1.01$\times$ & 1.01$\times$ & 1.0$\times$ & 100.0 & 8.33$\times$ & 8.40$\times$ & 35.7 & 173.67$\times$ & 167.37$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Single-query ($N=1$, $n=10$, $8.0\,$s cap) latency crossover breakdown on the 7 primary frontier regimes.}
+On shallow/easy single queries where un-nerfed \textbf{NaiveBnB-GPU} finishes in $<11\mathrm{k}$ nodes, zero-sweep branching is $1.6{\times}\text{--}2.3{\times}$ faster ($0.44{\times}\text{--}0.63{\times}$); on strongly coupled ensembles, \textbf{DualTree-GPU} accelerates by $1.42{\times}\text{--}8.95{\times}$ over \textbf{NaiveBnB-GPU} and $40.6{\times}\text{--}62.4{\times}$ over \textbf{HiGHS-1t} (all $7/7$ paired $n=10$ Wilcoxon vs.\ HiGHS-1t: $p=0.000977$ one-sided / $0.001953$ two-sided).}
+\label{tab:stage0a_n1}
+\setlength{\tabcolsep}{4.0pt}
+\scriptsize
+\begin{tabular}{l ccc ccc cc cc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{DualTree-GPU ($N{=}1$)}} & \multicolumn{3}{c}{\textbf{Un-Nerfed NaiveBnB ($N{=}1$)}} & \multicolumn{2}{c}{\textbf{DT vs.\ Naive}} & \multicolumn{2}{c}{\textbf{HiGHS-1t ($N{=}1$)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+\textbf{Regime ($n=10$)} & Opt\% & Med E2E & Nodes & Opt\% & Med E2E & Nodes & gm Speedup & Nodes$\downarrow$ & Opt\% & Med E2E \\
+\midrule
+Spambase XGB $T{=}200, d{=}6$ & 100.0 & 0.071s & 517.4 & 100.0 & 0.227s & 175677.2 & $\mathbf{2.78\times}$ & 339.5$\times$ & 20.0 & 8.181s \\
+Spambase XGB $T{=}100, d{=}8$ & 100.0 & 0.074s & 350.2 & 100.0 & 0.030s & 10952.4 & 0.44$\times$ & 31.3$\times$ & 80.0 & 5.805s \\
+Spambase LGB $T{=}200, d{=}6$ & 100.0 & 0.118s & 1386.8 & 90.0 & 1.327s & 1533790.4 & $\mathbf{8.95\times}$ & 1106.0$\times$ & 0.0 & 8.352s \\
+ijcnn1 XGB $T{=}200, d{=}6$ & 100.0 & 0.071s & 94.0 & 100.0 & 0.036s & 2201.6 & 0.63$\times$ & 23.4$\times$ & 40.0 & 8.302s \\
+ijcnn1 LGB $T{=}200, d{=}6$ & 100.0 & 0.131s & 1106.2 & 100.0 & 0.183s & 81547.0 & $\mathbf{1.42\times}$ & 73.7$\times$ & 30.0 & 8.658s \\
+covtype XGB $T{=}300, d{=}6$ & 100.0 & 0.038s & 176.6 & 100.0 & 0.026s & 7524.0 & 0.63$\times$ & 42.6$\times$ & 90.0 & 4.110s \\
+covtype LGB $T{=}200, d{=}6$ & 100.0 & 0.042s & 397.8 & 100.0 & 0.080s & 177592.8 & $\mathbf{2.57\times}$ & 446.4$\times$ & 100.0 & 3.034s \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Real multi-word $W{=}2$ \texttt{uint64} bitmask verification ($L_{\max} > 64$, $Q=100$, seed 42).}
+Both LightGBM (\texttt{<=}) and XGBoost (\texttt{<}) execute the multi-word $W=2$ CUDA kernels with $0/200$ UB violations vs.\ HiGHS and $0/200$ unmodified library witness failures.}
+\label{tab:w2_rework}
+\setlength{\tabcolsep}{2.6pt}
+\scriptsize
+\begin{tabular}{l ccc ccc ccc cc}
+\toprule
+\textbf{Deep $d{=}8$ Regime ($Q{=}100$)} & $W$ & $L_{\max}$ & Comp. & DT Opt\% & DT E2E & VRAM & Naive Opt\% & Naive E2E & HiGHS Opt\% & HiGHS E2E & Sp.\ Nb/Hi \\
+\midrule
+Spambase LGB $T{=}100,d{=}8$ & 2 & 75 & 15.7$\times$ & 100.0 & 5.53s & 3513 MiB & 33.0 & 30.28s & 1.0 & 33.70s & 5.47$\times$/6.09$\times$ \\
+ijcnn1 XGB $T{=}100,d{=}8$ & 2 & 86 & 23.0$\times$ & 100.0 & 0.66s & 698 MiB & 100.0 & 0.89s & 23.0 & 31.91s & 1.36$\times$/48.68$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Sparse GPU-PDHG Wall, Chen'19 Clique Wall, and Component Ablations}
+\label{app:pdhg_chen}
+\label{app:ablations}
+
+\Cref{tab:pdhg_20k} compares 20{,}000-iteration batched block-diagonal \textbf{GPU-PDHG} (both FP64 and FP32, solving the root LP relaxation alone) against \textbf{DualTree-GPU} (solving the full exact integer BaB problem to $\tau=10^{-6}$).
+\Cref{fig:chen19_wall} and \Cref{tab:chen19_full} report all multi-level clique runs ($L=1\text{--}4$) of unmodified official C++ \textbf{Chen'19}.
+\Cref{tab:p0_ablations} presents strictly paired ($n=4$) component ablations and root LP tightening audits on Spambase.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig5_chen19_wall.pdf}
+  \caption{\textbf{Official C++ Chen'19 multi-level clique wall ($N=1$, $n=10$).}
+  Clique heuristics leave large slack ($+2.79$ to $+6.03$, $0\%$ exact) at levels $L=1\text{--}3$ before timing out on $30/30$ queries at $L=4$, whereas \textbf{DualTree-GPU} certifies $100\%$ exactness in $38\text{--}71\,\mathrm{ms}$.}
+  \label{fig:chen19_wall}
+\end{figure}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Upgraded 20{,}000-iteration batched block-diagonal GPU-PDHG (root LP only) vs.\ DualTree-GPU full exact BaB ($Q=100$, seed 42).}
+Although 20k-step PDHG produces slightly tighter root bounds ($5.62\text{--}19.17$ vs.\ $6.02\text{--}20.21$), it fails $\mathrm{tol}=10^{-4}$ primal feasibility on $7/7$ regimes and spends more wall time on the root LP alone than \textbf{DualTree-GPU} spends proving exact integer optimality.}
+\label{tab:pdhg_20k}
+\setlength{\tabcolsep}{4.0pt}
+\scriptsize
+\begin{tabular}{l ccc cccc ccc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{DualTree-GPU (Exact BaB)}} & \multicolumn{4}{c}{\textbf{GPU-PDHG FP64 (20k, Root LP)}} & \multicolumn{3}{c}{\textbf{GPU-PDHG FP32 (20k, Root LP)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-8}\cmidrule(lr){9-11}
+\textbf{Regime ($Q{=}100$)} & Solve (s) & Root UB & Opt UB & Build (s) & Solve (s) & Root UB & Feas & Build (s) & Solve (s) & Conv \\
+\midrule
+Spambase XGB $T{=}200, d{=}6$ & \textbf{0.45} & 12.26 & 11.08 & 1.00 & 2.52 & 11.76 & $6.14{\times}10^{-3}$ & 1.03 & 1.95 & No \\
+Spambase XGB $T{=}100, d{=}8$ & \textbf{0.29} & 7.19 & 6.63 & 0.99 & 2.39 & 6.92 & $1.34{\times}10^{-4}$ & 0.96 & 1.98 & No \\
+Spambase LGB $T{=}200, d{=}6$ & \textbf{1.09} & 20.21 & 17.38 & 1.49 & 2.77 & 19.17 & $1.96{\times}10^{-3}$ & 1.43 & 2.30 & No \\
+ijcnn1 XGB $T{=}200, d{=}6$ & \textbf{0.20} & 8.80 & 7.86 & 0.84 & 2.39 & 8.12 & $3.79{\times}10^{-3}$ & 0.86 & 1.96 & No \\
+ijcnn1 LGB $T{=}200, d{=}6$ & \textbf{0.55} & 16.96 & 11.88 & 1.27 & 2.73 & 15.21 & $2.04{\times}10^{-3}$ & 1.19 & 2.23 & No \\
+covtype XGB $T{=}300, d{=}6$ & \textbf{0.16} & 6.02 & 4.99 & 0.50 & 2.01 & 5.62 & $6.17{\times}10^{-3}$ & 0.48 & 1.65 & No \\
+covtype LGB $T{=}200, d{=}6$ & \textbf{0.20} & 13.92 & 12.37 & 0.51 & 1.95 & 13.22 & $5.87{\times}10^{-3}$ & 0.50 & 1.73 & No \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Official C++ Chen'19 multi-level clique verification ($N=1$, $n=10$, $8.0\,$s cap, stdout disabled).}
+At levels $L=1\text{--}3$, \textbf{Chen'19} certifies $0\%$ exactness (leaving $+2.79$ to $+6.03$ slack); at $L=4$, all $30/30$ queries hit the $8.0\,$s timeout wall.}
+\label{tab:chen19_full}
+\setlength{\tabcolsep}{4.0pt}
+\scriptsize
+\begin{tabular}{l cc ccc ccc ccc cc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{DualTree-GPU}} & \multicolumn{3}{c}{\textbf{Chen'19 $L{=}1$}} & \multicolumn{3}{c}{\textbf{Chen'19 $L{=}2$}} & \multicolumn{3}{c}{\textbf{Chen'19 $L{=}3$}} & \multicolumn{2}{c}{\textbf{Chen'19 $L{=}4$}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(lr){10-12}\cmidrule(lr){13-14}
+\textbf{XGBoost Regime ($n{=}10$)} & Exact & Med (s) & Comp & Med (s) & Slack & Comp & Med (s) & Slack & Comp & Med (s) & Slack & Comp & Med (s) \\
+\midrule
+Spambase $T{=}200, d{=}6$ & 100\% & \textbf{0.071} & 100\% & 0.016 & +3.747 & 100\% & 0.481 & +3.538 & 0\% & 8.000 & --- & 0\% & 8.000 \\
+ijcnn1 $T{=}200, d{=}6$ & 100\% & \textbf{0.071} & 100\% & 0.014 & +4.607 & 100\% & 0.107 & +3.667 & 70\% & 5.059 & +2.785 & 0\% & 8.000 \\
+covtype $T{=}300, d{=}6$ & 100\% & \textbf{0.038} & 100\% & 0.011 & +6.029 & 100\% & 0.036 & +5.360 & 100\% & 0.554 & +4.589 & 0\% & 8.000 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Strictly paired ($n=4$) component ablations and root LP tightening on Spambase XGBoost.}
+Top block reports paired median solve time and mean explored nodes across the identical 4 queries evaluated by all ablation arms (note exact node-count identity between FP32+FP64-RU and Pure FP64).
+Bottom block reports root upper-bound slack above the exact tree-factor LP ($\cP_{\mathrm{TF}}$, $n=5$ queries/regime), confirming strict polyhedral dominance over the Kantchelian/Mi\v{s}i\'{c} base LP ($z_{\mathrm{KM}}$) on $100\%$ ($10/10$) of $T=200$ queries.}
+\label{tab:p0_ablations}
+\setlength{\tabcolsep}{4.0pt}
+\scriptsize
+\begin{tabular}{l cc cc cc cc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Spam $T{=}100, d{=}6$}} & \multicolumn{2}{c}{\textbf{Spam $T{=}100, d{=}8$}} & \multicolumn{2}{c}{\textbf{Spam $T{=}200$ (0.04)}} & \multicolumn{2}{c}{\textbf{Spam $T{=}200$ (0.06)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+\textbf{(a) Paired Component Ablation ($n{=}4$)} & Med (s) & Nodes & Med (s) & Nodes & Med (s) & Nodes & Med (s) & Nodes \\
+\midrule
+\textbf{DualTree-GPU (Full, FP32+FP64-RU)} & \textbf{0.046} & 110.5 & \textbf{0.074} & 396.0 & \textbf{0.091} & 249.5 & \textbf{0.130} & 883.0 \\
+No $2^5$ Root Fanout ($p=0$) & 0.055 & 70.0 & 0.102 & 240.5 & 0.116 & 155.0 & 0.186 & 591.0 \\
+Pure FP64 Inner Sweeps & 0.056 & 110.5 & 0.103 & 396.0 & 0.104 & 249.5 & 0.151 & 883.0 \\
+No Parent Dual Warm-Start & 0.060 & 335.5 & 0.105 & 2146.0 & 0.163 & 2234.0 & 0.166 & 5999.0 \\
+Annealed Soft-MPLP & 0.361 & 131.5 & 0.534 & 459.5 & 0.504 & 261.0 & 0.581 & 574.5 \\
+Max-Degree Branching (Opt: 75/25/100/75\%) & 0.180 & 67726.0 & 0.597 & 82329.0 & 0.356 & 46006.5 & 1.020 & 130285.5 \\
+\midrule
+\textbf{(b) Root Slack Above Exact TF-LP ($n{=}5$)} & \multicolumn{2}{c}{Mean Slack} & \multicolumn{2}{c}{Mean Slack} & \multicolumn{2}{c}{Mean Slack} & \multicolumn{2}{c}{Mean Slack} \\
+\midrule
+Veritas / Naive Independent-Tree Bound & \multicolumn{2}{c}{1.531} & \multicolumn{2}{c}{1.552} & \multicolumn{2}{c}{3.211} & \multicolumn{2}{c}{3.179} \\
+Damped Jacobi-MPLP (30 sweeps) & \multicolumn{2}{c}{0.746} & \multicolumn{2}{c}{0.754} & \multicolumn{2}{c}{1.456} & \multicolumn{2}{c}{1.469} \\
+Batch-Parallel GS-MPLP (30 sweeps) & \multicolumn{2}{c}{0.283} & \multicolumn{2}{c}{0.326} & \multicolumn{2}{c}{0.560} & \multicolumn{2}{c}{0.630} \\
+Batch-Parallel GS-MPLP (100 sweeps) & \multicolumn{2}{c}{0.124} & \multicolumn{2}{c}{0.153} & \multicolumn{2}{c}{0.266} & \multicolumn{2}{c}{0.314} \\
+Kantchelian/Mi\v{s}i\'{c} Base LP ($z_{\mathrm{KM}} - z_{\mathrm{TF}}$) & \multicolumn{2}{c}{0.021 (3/5 $>$0)} & \multicolumn{2}{c}{0.024 (3/5 $>$0)} & \multicolumn{2}{c}{0.067 (5/5 $>$0)} & \multicolumn{2}{c}{0.071 (5/5 $>$0)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Per-Seed Breakdown, A100 Precision Parity, and Soundness Ledger}
+\label{app:a100}
+\label{app:soundness}
+
+\Cref{tab:5seed_per_seed} provides all 20 individual seed runs of the five-seed holdout confirmation (explicitly exposing the single Spambase LGB seed 104 tail at $99/100$ solved in $30.155\,$s).
+\Cref{tab:a100_parity} audits mixed-precision versus pure-FP64 parity on native $1{:}2$ FP64 datacenter silicon (NVIDIA A100-SXM4-80GB).
+\Cref{tab:soundness_ledger} summarizes all $24{,}786$ audited queries across every benchmark suite ($0$ UB/witness/constraint violations) together with full compute accounting ($5.983$ GPU-hours cumulative).
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Per-seed breakdown of five-seed holdout confirmation ($Q=100$, symmetric $30.0\,$s GPU / $4.0\,$s HiGHS / $2.5\,$s Veritas).}
+Each seed trains a distinct 85\%-subsampled model evaluated on a strictly disjoint 100-query test slice ($[0{:}100]\dots[400{:}500]$).}
+\label{tab:5seed_per_seed}
+\setlength{\tabcolsep}{2.5pt}
+\scriptsize
+\begin{tabular}{l c cc cc cc cc}
+\toprule
+ & & \multicolumn{2}{c}{\textbf{DualTree-GPU}} & \multicolumn{2}{c}{\textbf{NaiveBnB-GPU}} & \multicolumn{2}{c}{\textbf{HiGHS-16p}} & \multicolumn{2}{c}{\textbf{Veritas-16p}} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+\textbf{Regime} & Seeds & Opt/100 & E2E (s) & Opt/100 & E2E (s) & Opt/100 & E2E (s) & Opt/100 & E2E (s) \\
+\midrule
+Spambase XGB $T{=}200$ & 101/102/103 & 100/100/100 & 1.55/0.55/0.43 & 100/100/100 & 10.56/10.39/20.72 & 13/12/10 & 26.06/26.48/26.47 & 0/0/0 & 20.75/20.03/19.62 \\
+Spambase XGB $T{=}200$ & 104/105 & 100/100 & 0.49/0.49 & 100/100 & 28.09/23.38 & 11/21 & 26.72/25.75 & 0/0 & 19.40/20.91 \\
+\midrule
+Spambase LGB $T{=}200$ & 101/102/103 & 100/100/100 & 1.66/3.41/1.68 & 8/15/8 & 30.13/30.20/30.14 & 2/0/0 & 30.85/31.24/31.27 & 0/0/0 & 24.11/22.54/24.09 \\
+Spambase LGB $T{=}200$ & \textbf{104}/105 & \textbf{99}/100 & \textbf{30.15}/4.17 & 12/3 & 30.14/30.14 & 2/0 & 30.99/31.26 & 0/0 & 24.46/22.87 \\
+\midrule
+ijcnn1 LGB $T{=}200$ & 101/102/103 & 100/100/100 & 0.67/2.81/2.55 & 100/100/100 & 16.17/10.89/11.15 & 18/18/11 & 26.74/27.03/26.97 & 3/0/0 & 22.80/23.87/22.03 \\
+ijcnn1 LGB $T{=}200$ & 104/105 & 100/100 & 2.12/2.68 & 100/100 & 6.13/10.66 & 20/22 & 26.60/26.10 & 0/4 & 23.88/23.63 \\
+\midrule
+covtype LGB $T{=}200$ & 101/102/103 & 100/100/100 & 0.24/0.18/0.18 & 92/84/96 & 30.03/30.03/30.03 & 71/75/73 & 18.65/16.33/17.67 & 0/0/0 & 23.03/21.30/21.84 \\
+covtype LGB $T{=}200$ & 104/105 & 100/100 & 0.20/0.96 & 100/99 & 20.85/30.03 & 79/79 & 16.02/17.89 & 0/0 & 22.55/22.11 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Datacenter A100-SXM4-80GB native $1{:}2$ FP64 precision parity audit ($400$ queries, $0$ UB/witness failures).}
+Mixed FP32-inner + FP64 \texttt{\_\_dadd\_ru} matches Pure FP64 to $\le 3.91{\times}10^{-7}$ optimal UB with identical $N=1$ node counts and $26\%\text{--}39\%$ lower peak VRAM.}
+\label{tab:a100_parity}
+\setlength{\tabcolsep}{4.5pt}
+\scriptsize
+\begin{tabular}{l c ccc ccc cc}
+\toprule
+ & & \multicolumn{3}{c}{\textbf{FP32 Inner + FP64 \texttt{\_\_dadd\_ru}}} & \multicolumn{3}{c}{\textbf{Pure FP64}} & \textbf{FP64/FP32} & \textbf{Max Opt} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+\textbf{Spambase Regime (A100)} & Mode & Solve/E2E & Nodes & VRAM & Solve/E2E & Nodes & VRAM & Ratio & UB Diff \\
+\midrule
+XGB $T{=}200, d{=}6, \epsilon{=}0.05$ & $Q{=}100$ & 1.525s & 31320 & 586 MiB & 1.173s & 31324 & 966 MiB & 0.77$\times$ & $2.24{\times}10^{-7}$ \\
+XGB $T{=}200, d{=}6, \epsilon{=}0.05$ & $N{=}1$ (10q) & 0.400s & 512.4 & --- & 0.398s & 512.4 & --- & 1.00$\times$ & $\le 10^{-6}$ \\
+XGB $T{=}100, d{=}8, \epsilon{=}0.04$ & $Q{=}100$ & 1.106s & 20768 & 292 MiB & 1.166s & 20768 & 396 MiB & 1.05$\times$ & $3.91{\times}10^{-7}$ \\
+XGB $T{=}100, d{=}8, \epsilon{=}0.04$ & $N{=}1$ (10q) & 0.192s & 419.4 & --- & 0.217s & 419.4 & --- & 1.13$\times$ & $\le 10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{End-to-end soundness audit ($24{,}786$ queries, zero violations) and transparent GPU compute ledger ($5.983\,$GPUh total).}
+Every GPU run verified hardware \texttt{\_\_dadd\_ru}/\texttt{\_\_dadd\_rd} self-test $[1.0, 1.0, 3.0]$ with \texttt{allow\_tf32=False} and \texttt{--fmad=false}.
+The confirmation v2 rerun consumed $0.9384\,$GPUh against a $0.90\,$GPUh nominal budget ($+2.3\,$min under shared GPU MPS contention).}
+\label{tab:soundness_ledger}
+\setlength{\tabcolsep}{4.0pt}
+\scriptsize
+\begin{tabular}{l ccccc}
+\toprule
+\textbf{Evaluation Suite} & \textbf{Queries} & \textbf{UB Viol.} & \textbf{Witness/Constr.} & \textbf{Max FP64 Err} & \textbf{GPUh} \\
+\midrule
+Microscope + Primary Frontier + A100 + Un-Nerfed Rework & 5,976 & 0 & 0 & $\le 2.84{\times}10^{-14}$ & 1.773 \\
+Initial Held-Out Suites (Scaling+RF $W{=}2$, v1 Confirm/Vision/Adult) & 10,510 & 0 & 0 & $\le 3.91{\times}10^{-14}$ & 3.272 \\
+5-Seed Holdout Confirm v2 (20 distinct models, disjoint slices) & 2,000 & 0 & 0 & $3.55{\times}10^{-14}$ & 0.4242 \\
+Multi-Class Vision v2 (18 distinct models, $Q{=}100$ + all-9 pairs) & 4,500 & 0 & 0 & $0.0$ & 0.2924 \\
+UCI Adult Downstream v2 (6 distinct models, OCEAN + SensPB $2T$) & 1,800 & 0 & 0 & $6.22{\times}10^{-15}$ & 0.2218 \\
+\midrule
+\textbf{Cumulative Total} & \textbf{24,786} & \textbf{0} & \textbf{0} & $\mathbf{\le 3.91{\times}10^{-14}}$ & \textbf{5.983} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Reproducibility, Hyperparameters, and Downstream Protocols}
+\label{app:repro}
+
+\textbf{Locked Solver Hyperparameters.}
+All held-out suites execute one identical solver configuration: Hard Batch-Parallel Compact Local-Bin GS-MPLP with $30$ root sweeps, $4$ child sweeps, parent dual warm-start enabled, dual-disagreement weighted-median branching (\texttt{branch\_mode=0}), stopping tolerance $\tau = 10^{-6}$, GPU batch width $B_{\max} = 2{,}048$ (and $4{,}096$ for un-nerfed \textbf{NaiveBnB-GPU}), working pool cap $65{,}536$, equal-VRAM GPU reserve plus CPU spill stack, $16$ OpenMP compiler threads ($1$ thread for $N=1$), and $2^5$ top-level root fanout enabled exclusively for $N=1$ single-query latency.
+All CUDA kernels compile with \texttt{-O3 --fmad=false} and PyTorch executes with \texttt{allow\_tf32=False}.
+
+\textbf{Datasets and Disjoint Model/Query Partitions.}
+All datasets are standard public benchmarks MinMax-scaled to $[0,1]^D$ on the training split (float32 for XGBoost and scikit-learn RF, float64 for LightGBM):
+UCI WDBC ($569 \times 30$), UCI Spambase ($4{,}601 \times 57$), LIBSVM ijcnn1 ($49{,}990 \times 22$), LIBSVM covtype binary ($50\mathrm{k}$ train / $2\mathrm{k}$ test, $54$ features), OpenML HIGGS ($50\mathrm{k}$ train / $2\mathrm{k}$ test balanced split, $24$ features), OpenML MNIST-10 and Fashion-MNIST-10 ($784$ pixel features, scaled by $1/255$), and UCI Adult ($32{,}561$ raw rows cleaned to $12$ canonical features after dropping \texttt{fnlwgt} and redundant text \texttt{education}).
+To guarantee independent models and zero query reuse across seeds:
+(i) Five-seed confirmation trains 5 distinct models per regime via 85\% stratified training subsampling (seeds $101\text{--}105$, $20/20$ distinct tree-structure SHA-256 hashes) paired with 5 non-overlapping 100-query test slices ($[0{:}100]\dots[400{:}500]$);
+(ii) Multi-class vision trains 3 distinct 85\%-subsampled 10-class ensembles per regime ($18/18$ distinct hashes) paired with 3 disjoint test partitions ($[0{:}3300], [3300{:}6600], [6600{:}9900]$), verifying both $Q=100$ hardest-confused pairs ($(9,4)$ on MNIST, $(0,6)$ on Fashion-MNIST) and all 9 rival classes across 50 images ($2{,}700$ pairs);
+(iii) UCI Adult uses dynamic seed-dependent 80/20 splits (seeds $101\text{--}103$, $6/6$ distinct hashes) while tracking and excluding previously selected global row indices ($600$ unique OCEAN denied-applicant queries and $1{,}200$ unique SensPB twin-tree queries; 6-pair Wilcoxon $p=0.01563$ one-sided / $0.03125$ two-sided for OCEAN vs.\ MILP and for SensPB against all three baselines, and $p=0.28125$ / $0.56250$ for OCEAN vs.\ NaiveBnB-GPU).
+
+\textbf{Downstream Constraint Encodings.}
+For OCEAN counterfactual recourse on UCI Adult, immutable features (\texttt{age}, \texttt{race}, \texttt{sex}, \texttt{native-country}) are locked to $x'_j = x_{0,j}$, \texttt{education-num} is constrained monotone non-decreasing ($x'_j \ge x_{0,j}$), and the remaining actionable features allow $|x'_j - x_{0,j}| \le \delta$.
+For SensPB individual fairness, we construct the exact $2T$-tree twin ensemble $F_{\text{twin}}(x_{\mathrm{ns}}) = F(x_{\mathrm{ns}}, \texttt{sex}{=}1) - F(x_{\mathrm{ns}}, \texttt{sex}{=}0)$ and certify $\max_{x_{\mathrm{ns}} \in B_\epsilon(x_0)} |F_{\text{twin}}(x_{\mathrm{ns}})|$ via two signed queries ($s \in \{+1,-1\}$) per individual.
