@@ -90,6 +90,7 @@ def solve_qkd_mehrotra_fixed(
     max_outer: int = 60,
     max_time_s: float = 45.0,
     use_precond: bool = True,
+    use_dual_cone_guard: bool = True,
 ) -> dict[str, Any]:
     """Primal-Dual Dikin-Ellipsoid Mehrotra QKD IPM with Z(S_rho)>0 guard & full-rank cross-term diag."""
     device = A.device
@@ -171,6 +172,8 @@ def solve_qkd_mehrotra_fixed(
     def dual_cone_ok(stv, Srv) -> bool:
         if stv <= 1e-15:
             return False
+        if not use_dual_cone_guard:
+            return True
         return float(torch.linalg.eigvalsh(apply_pinching(Srv, block_sizes))[0].item()) > 1e-15
 
     def calc_prox(cand_st, stv, Srv, muv):
@@ -345,8 +348,15 @@ def solve_qkd_mehrotra_fixed(
     ms.update(kkt, is_cuda=(device.type == "cuda"))
     if kkt <= tol:
         converged = True
+    min_eig_Z_Srho = float(torch.linalg.eigvalsh(apply_pinching(S_rho, block_sizes))[0].item())
     return {
-        "method": "QREP_GPU_QKD_Mehrotra_Fixed" if use_precond else "Veto1c_QKD_Unprecond",
+        "method": (
+            "Ablation_QKD_NoDualConeGuard"
+            if not use_dual_cone_guard
+            else ("QREP_GPU_QKD_Mehrotra_Fixed" if use_precond else "Veto1c_QKD_Unprecond")
+        ),
+        "use_precond": use_precond,
+        "use_dual_cone_guard": use_dual_cone_guard,
         "converged": converged,
         "wall_s": wall_s,
         **ms.as_dict(),
@@ -355,6 +365,8 @@ def solve_qkd_mehrotra_fixed(
         "p_obj": p_obj,
         "d_obj": d_obj_cert,
         "weak_duality_ok": bool(d_obj_cert <= p_obj + 1e-10),
+        "dual_cone_feasible": bool(s_t > 1e-15 and min_eig_Z_Srho > 0.0),
+        "min_eig_Z_Srho": min_eig_Z_Srho,
         "p_res": p_res,
         "d_res": d_res,
         "rel_gap": rel_gap,
@@ -647,6 +659,7 @@ def solve_right_mle_mehrotra_fixed(
     max_outer: int = 60,
     max_time_s: float = 45.0,
     use_precond: bool = True,
+    use_stieltjes: bool = False,
 ) -> dict[str, Any]:
     """Surgically Fixed Dikin-Ellipsoid Right-MLE Mehrotra IPM: eliminates Phase 2 early exit on d=128!"""
     d = Sigma_hat.shape[0]
@@ -743,7 +756,8 @@ def solve_right_mle_mehrotra_fixed(
 
         def apply_H(dt_v, dY_v):
             sc = (dt_v + mat_ip(du, dY_v)) / (u * u)
-            dk_t = dk_hvp_eigenbasis_triton(S_in_Y, Qy.T @ dY_v @ Qy, ly, log_ly)
+            dY_t = Qy.T @ dY_v @ Qy
+            dk_t = stieltjes_hvp_eigenbasis(S_in_Y, dY_t, ly, Q=64) if use_stieltjes else dk_hvp_eigenbasis_triton(S_in_Y, dY_t, ly, log_ly)
             t1 = Qy @ ((1.0 / u) * dk_t) @ Qy.T
             t2 = inv_L @ dY_v @ inv_L + inv_U @ dY_v @ inv_U
             return sc, sym_part(sc * du + t1 + t2)
@@ -914,7 +928,13 @@ def solve_right_mle_mehrotra_fixed(
     if kkt_f <= tol:
         converged = True
     return {
-        "method": "QREP_GPU_RightMLE_Mehrotra_Fixed" if use_precond else "Veto1c_RightMLE_Unprecond",
+        "method": (
+            "Ablation_RightMLE_Stieltjes64"
+            if use_stieltjes
+            else ("QREP_GPU_RightMLE_Mehrotra_Fixed" if use_precond else "Veto1c_RightMLE_Unprecond")
+        ),
+        "use_precond": use_precond,
+        "use_stieltjes": use_stieltjes,
         "converged": converged,
         "wall_s": wall_s,
         **ms.as_dict(),
