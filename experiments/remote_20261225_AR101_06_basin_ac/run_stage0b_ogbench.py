@@ -53,8 +53,12 @@ from basin_ac_core import (  # noqa: E402
 
 ALL_ARMS = [
     "BasinAC_HardMask",
+    "BasinAC_ParamMatched",
+    "BasinAC_NoPEX",
     "MDN_2Step_ProxGrad",
     "FQL_Alpha300",
+    "FQL_Official",
+    "FQL_Alpha300_PEX",
     "IQL_MDN_BestOfK",
     "ReBRAC_H512",
     "RLPD_O2O",
@@ -141,15 +145,29 @@ class GPUReplayBuffer:
         return self.obs[idx], self.act[idx], self.rew[idx], self.nxt_obs[idx], self.done[idx]
 
 
-def make_arm(arm_name: str, obs_dim: int, act_dim: int, device: torch.device) -> tuple[torch.nn.Module, dict[str, Any]]:
+def official_fql_alpha(env_name: str) -> float:
+    """Exact Park et al. ICML'25 (`seohongpark/fql` master/README.md) per-environment alpha."""
+    if "puzzle-3x3" in env_name or "puzzle-4x4" in env_name:
+        return 1000.0
+    if "cube-" in env_name or "scene-" in env_name:
+        return 300.0
+    if "humanoidmaze" in env_name:
+        return 30.0
+    return 10.0
+
+
+def make_arm(arm_name: str, obs_dim: int, act_dim: int, device: torch.device, env_name: str = "") -> tuple[torch.nn.Module, dict[str, Any]]:
     """Construct each arm with verified zero-strawman official OGBench hyperparameters."""
-    if arm_name == "BasinAC_HardMask":
+    if arm_name in ("BasinAC_HardMask", "BasinAC_ParamMatched", "BasinAC_NoPEX"):
+        hidden = 400 if arm_name == "BasinAC_ParamMatched" else 512
+        mdn_hidden = 400 if arm_name == "BasinAC_ParamMatched" else 512
+        num_online_heads = 0 if arm_name == "BasinAC_NoPEX" else 2
         agent = BasinACAgent(
             obs_dim=obs_dim,
             act_dim=act_dim,
             num_modes=8,
-            hidden=512,
-            mdn_hidden=512,
+            hidden=hidden,
+            mdn_hidden=mdn_hidden,
             beta=1.0,
             beta_c=0.0,
             lambda_0=0.25,
@@ -164,7 +182,7 @@ def make_arm(arm_name: str, obs_dim: int, act_dim: int, device: torch.device) ->
             head_weight_mode="hard_mask",
             diagonal_mdn=True,
             mahalanobis_prox=False,
-            num_online_heads=2,
+            num_online_heads=num_online_heads,
             use_mode_selector_head=False,
             update_critic_tgt_every_step=True,
         ).to(device)
@@ -175,14 +193,14 @@ def make_arm(arm_name: str, obs_dim: int, act_dim: int, device: torch.device) ->
             "utd_online": 1,
             "hyperparams": {
                 "K": 8,
-                "hidden": 512,
-                "mdn_hidden": 512,
+                "hidden": hidden,
+                "mdn_hidden": mdn_hidden,
                 "beta": 1.0,
                 "lambda_0": 0.25,
                 "dead_p_mask": 1e-3,
                 "head_weight_mode": "hard_mask",
                 "o2o_freeze_mdn": True,
-                "o2o_pex_heads": 2,
+                "o2o_pex_heads": num_online_heads,
                 "gamma": 0.99,
                 "tau": 0.005,
                 "lr": 3e-4,
@@ -228,13 +246,15 @@ def make_arm(arm_name: str, obs_dim: int, act_dim: int, device: torch.device) ->
         }
         return agent, cfg
 
-    if arm_name == "FQL_Alpha300":
-        # Exact Park et al. ICML'25 `seohongpark/fql` cube-double-play-singletask-task2-v0 config
+    if arm_name in ("FQL_Alpha300", "FQL_Official", "FQL_Alpha300_PEX"):
+        # Exact Park et al. ICML'25 `seohongpark/fql` official config (alpha=1000 on puzzle-4x4, alpha=300 on cube-double)
+        alpha = official_fql_alpha(env_name) if arm_name == "FQL_Official" else 300.0
+        num_online_heads = 2 if arm_name == "FQL_Alpha300_PEX" else 0
         agent = FQLAgent(
             obs_dim=obs_dim,
             act_dim=act_dim,
             hidden=512,
-            alpha=300.0,
+            alpha=alpha,
             flow_steps=10,
             lr=3e-4,
             tau=0.005,
@@ -243,6 +263,10 @@ def make_arm(arm_name: str, obs_dim: int, act_dim: int, device: torch.device) ->
             normalize_q_loss=False,
             actor_layer_norm=False,
             distill_reduce="mean",
+            num_online_heads=num_online_heads,
+            pex_beta=1.0,
+            policy_noise=0.1,
+            noise_clip=0.25,
         ).to(device)
         cfg = {
             "actor_freq": 1,
@@ -250,12 +274,13 @@ def make_arm(arm_name: str, obs_dim: int, act_dim: int, device: torch.device) ->
             "offline_enabled": True,
             "utd_online": 1,
             "hyperparams": {
-                "alpha": 300.0,
+                "alpha": float(alpha),
                 "flow_steps": 10,
                 "q_agg": "mean",
                 "normalize_q_loss": False,
                 "distill_reduce": "mean",
                 "actor_layer_norm": False,
+                "o2o_pex_heads": int(num_online_heads),
                 "hidden": 512,
                 "gamma": 0.99,
                 "tau": 0.005,
@@ -376,7 +401,7 @@ def select_arm_action(
     explore: bool = False,
 ) -> tuple[torch.Tensor, bool]:
     """Unified action selection returning (action [1, D], picked_online_head)."""
-    if arm_name == "BasinAC_HardMask":
+    if isinstance(agent, BasinACAgent):
         if not explore and agent.o2o_active and agent.online_actor is not None:
             # Also track whether the PEX online head beats the frozen offline heads
             with torch.no_grad():
@@ -401,7 +426,9 @@ def select_arm_action(
         return agent.select_action(obs_t, explore_o2o=explore, explore_std=0.1), False
     if arm_name == "MDN_2Step_ProxGrad":
         return agent.select_action(obs_t, explore_o2o=explore, explore_std=0.1), False
-    if arm_name == "FQL_Alpha300":
+    if isinstance(agent, FQLAgent):
+        if agent.num_online_heads > 0 and agent.o2o_active:
+            return agent.select_action_pex(obs_t, explore_o2o=explore, explore_std=0.1)
         return agent.select_action_1step(obs_t), False
     if arm_name == "IQL_MDN_BestOfK":
         return agent.select_action(obs_t, explore_o2o=explore, explore_std=0.1), False
@@ -501,6 +528,7 @@ def run_single_arm(
     batch_size: int,
     out_path: Path,
     device: torch.device,
+    stage_tag: str = "stage0b_ogbench_funnel_s1",
 ) -> dict[str, Any]:
     hw_info = enforce_strict_fp32(seed=seed, deterministic=False)
     t_arm_start = time.perf_counter()
@@ -512,7 +540,7 @@ def run_single_arm(
 
     obs_dim = buf.obs_dim
     act_dim = buf.act_dim
-    agent, cfg = make_arm(arm_name, obs_dim, act_dim, device)
+    agent, cfg = make_arm(arm_name, obs_dim, act_dim, device, env_name=env_name)
     actor_freq = int(cfg["actor_freq"])
     balanced_o2o = bool(cfg["balanced_o2o"])
     offline_enabled = bool(cfg["offline_enabled"])
@@ -528,7 +556,7 @@ def run_single_arm(
 
     result: dict[str, Any] = {
         "experiment_id": "AR101-06",
-        "stage": "stage0b_ogbench_funnel_s1",
+        "stage": stage_tag,
         "arm": arm_name,
         "env_name": env_name,
         "seed": int(seed),
@@ -596,9 +624,12 @@ def run_single_arm(
 
     # --- Phase 2: Offline-to-Online (O2O) ---
     if online_steps > 0:
-        if arm_name == "BasinAC_HardMask":
+        if isinstance(agent, BasinACAgent):
             agent.enter_o2o_phase(freeze_mdn=True, beta_scale=1.0)
             print(f"  [{arm_name}] Entered O2O phase: MDN frozen, J={agent.num_online_heads} PEX online heads active.", flush=True)
+        elif isinstance(agent, FQLAgent) and agent.num_online_heads > 0:
+            agent.enter_o2o_phase()
+            print(f"  [{arm_name}] Entered O2O phase: symmetric J={agent.num_online_heads} PEX online heads active.", flush=True)
 
         online_eval_points = sorted(set([p for p in [100_000, 250_000, online_steps] if 0 < p <= online_steps]))
         t_on_start = time.perf_counter()
@@ -688,13 +719,14 @@ def main() -> None:
     parser.add_argument("--eval-episodes", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--out-dir", type=str, required=True)
+    parser.add_argument("--stage-tag", type=str, default="stage0b_ogbench_funnel_s1")
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Verify arm parity contract across all 6 Stage-0b arms
+    # Verify arm parity contract across all defined Stage-0b arms
     parity_specs = {
         a: {
             "action_dim": 5,
@@ -725,6 +757,7 @@ def main() -> None:
             batch_size=args.batch_size,
             out_path=out_path,
             device=device,
+            stage_tag=args.stage_tag,
         )
 
 

@@ -1639,7 +1639,8 @@ class UnweightedWTAReBRACAgent(nn.Module):
 class FQLAgent(nn.Module):
     """Reference FQL (Park et al., ICML 2025, arXiv:2502.02538):
     10-step Euler ODE flow-matching BC teacher + 1-step distilled student actor + 1-sample TD backup.
-    Used strictly as external flow reference (SR + real RTX 4090D training & 1-step/10-step inference timing).
+    Supports optional symmetric O2O PEX online expansion heads (`num_online_heads > 0`) for
+    strictly matched attribution against Basin-AC's O2O PEX expansion heads.
     """
 
     def __init__(
@@ -1656,6 +1657,10 @@ class FQLAgent(nn.Module):
         normalize_q_loss: bool = True,
         actor_layer_norm: bool = True,
         distill_reduce: str = "sum",
+        num_online_heads: int = 0,
+        pex_beta: float = 1.0,
+        policy_noise: float = 0.1,
+        noise_clip: float = 0.25,
     ):
         super().__init__()
         self.obs_dim = obs_dim
@@ -1667,6 +1672,12 @@ class FQLAgent(nn.Module):
         self.q_agg = q_agg
         self.normalize_q_loss = bool(normalize_q_loss)
         self.distill_reduce = distill_reduce
+        self.num_online_heads = int(num_online_heads)
+        self.pex_beta = float(pex_beta)
+        self.policy_noise = float(policy_noise)
+        self.noise_clip = float(noise_clip)
+        self.o2o_active = False
+
         self.critic = TwinCritic(obs_dim, act_dim, hidden=hidden, depth=4)
         self.critic_tgt = copy.deepcopy(self.critic)
         for p in self.critic_tgt.parameters():
@@ -1676,6 +1687,23 @@ class FQLAgent(nn.Module):
         self.opt_critic = torch.optim.Adam(self.critic.parameters(), lr=lr)
         self.opt_bc = torch.optim.Adam(self.bc_flow.parameters(), lr=lr)
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=lr)
+
+        if self.num_online_heads > 0:
+            self.online_actor = build_mlp(obs_dim, self.num_online_heads * act_dim, hidden=hidden, depth=4, layer_norm=True)
+            self.online_actor_tgt = copy.deepcopy(self.online_actor)
+            for p in self.online_actor_tgt.parameters():
+                p.requires_grad_(False)
+            self.opt_online = torch.optim.Adam(self.online_actor.parameters(), lr=lr)
+        else:
+            self.online_actor = None
+            self.online_actor_tgt = None
+            self.opt_online = None
+
+    def enter_o2o_phase(self) -> None:
+        """Activate symmetric PEX online expansion heads upon O2O transition."""
+        self.o2o_active = True
+        if self.online_actor is not None and self.online_actor_tgt is not None:
+            self.online_actor_tgt.load_state_dict(self.online_actor.state_dict())
 
     @torch.no_grad()
     def sample_bc_flow(self, obs: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
@@ -1700,7 +1728,7 @@ class FQLAgent(nn.Module):
         log_info: bool = True,
     ) -> dict[str, float]:
         B = obs.shape[0]
-        # 1. Critic update (1-sample backup via 1-step distilled actor)
+        # 1. Critic update (1-sample backup via 1-step distilled actor; symmetric PEX max in O2O)
         q1, q2 = self.critic(obs, act)
         if not has_next:
             target = rew
@@ -1713,6 +1741,15 @@ class FQLAgent(nn.Module):
                     q_nxt = 0.5 * (nq1 + nq2)
                 else:
                     q_nxt = self.critic_tgt.q_min(nxt_obs, a_nxt)
+                if self.o2o_active and self.online_actor_tgt is not None:
+                    J = self.num_online_heads
+                    mu_on = torch.tanh(self.online_actor_tgt(nxt_obs).view(B, J, self.act_dim))
+                    if self.policy_noise > 0.0:
+                        eps_on = (torch.randn_like(mu_on) * self.policy_noise).clamp(-self.noise_clip, self.noise_clip)
+                        mu_on = (mu_on + eps_on).clamp(-1.0, 1.0)
+                    obs_on = nxt_obs.unsqueeze(1).expand(B, J, self.obs_dim).reshape(B * J, self.obs_dim)
+                    q_on = self.critic_tgt.q_min(obs_on, mu_on.reshape(B * J, self.act_dim)).view(B, J)
+                    q_nxt = torch.maximum(q_nxt, q_on.max(dim=-1).values)
                 target = rew + self.gamma * (1.0 - done) * q_nxt
         c_loss = F.mse_loss(q1, target) + F.mse_loss(q2, target)
         self.opt_critic.zero_grad(set_to_none=True)
@@ -1758,15 +1795,66 @@ class FQLAgent(nn.Module):
             if log_info:
                 info["actor_loss"] = float(a_loss.item())
                 info["distill_loss"] = float(distill.detach().item())
+
+            # Optional symmetric PEX online expansion head update (exact same objective as Basin-AC)
+            if self.online_actor is not None and self.opt_online is not None:
+                J = self.num_online_heads
+                tgt_on = a_student.detach().unsqueeze(1).expand(B, J, self.act_dim)
+                mu_on = torch.tanh(self.online_actor(obs).view(B, J, self.act_dim))
+                if self.o2o_active:
+                    obs_on = obs.unsqueeze(1).expand(B, J, self.obs_dim).reshape(B * J, self.obs_dim)
+                    q_on = self.critic.q_min(obs_on, mu_on.reshape(B * J, self.act_dim)).view(B, J)
+                    s_q_on = q_on.detach().abs().mean().clamp_min(1e-2)
+                    prox_on = ((mu_on - tgt_on) ** 2).sum(dim=-1)
+                    on_loss = (-q_on / s_q_on + (0.20 * self.pex_beta) * prox_on).mean()
+                else:
+                    on_loss = F.mse_loss(mu_on, tgt_on)
+                self.opt_online.zero_grad(set_to_none=True)
+                on_loss.backward()
+                self.opt_online.step()
+
             with torch.no_grad():
                 for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
                     pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
+                if self.o2o_active and self.online_actor is not None and self.online_actor_tgt is not None:
+                    for p, pt in zip(self.online_actor.parameters(), self.online_actor_tgt.parameters()):
+                        pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
         return info
 
     @torch.no_grad()
     def select_action_1step(self, obs: torch.Tensor) -> torch.Tensor:
         z = torch.randn(obs.shape[0], self.act_dim, device=obs.device)
         return self.actor(torch.cat([obs, z], dim=-1)).clamp(-1.0, 1.0)
+
+    @torch.no_grad()
+    def select_action_pex(
+        self, obs: torch.Tensor, explore_o2o: bool = False, explore_std: float = 0.1
+    ) -> tuple[torch.Tensor, bool]:
+        """Symmetric PEX selection competing FQL 1-step action against J online expansion heads."""
+        a_fql = self.select_action_1step(obs)
+        if not self.o2o_active or self.online_actor is None:
+            return a_fql, False
+        B = obs.shape[0]
+        J = self.num_online_heads
+        q_fql = self.critic.q_min(obs, a_fql).unsqueeze(-1)  # [B, 1]
+        mu_on = torch.tanh(self.online_actor(obs).view(B, J, self.act_dim))
+        obs_on = obs.unsqueeze(1).expand(B, J, self.obs_dim).reshape(B * J, self.obs_dim)
+        q_on = self.critic.q_min(obs_on, mu_on.reshape(B * J, self.act_dim)).view(B, J)
+        all_mu = torch.cat([a_fql.unsqueeze(1), mu_on], dim=1)  # [B, 1+J, D]
+        all_q = torch.cat([q_fql, q_on], dim=1)  # [B, 1+J]
+        if explore_o2o:
+            q_spread = all_q.std(dim=-1, keepdim=True).clamp_min(1e-2)
+            temp = (0.25 * q_spread).clamp_min(1e-3)
+            probs = F.softmax((all_q - all_q.max(dim=-1, keepdim=True).values) / temp, dim=-1)
+            k_sel = torch.multinomial(probs, num_samples=1).squeeze(-1)
+            a = all_mu[torch.arange(B, device=obs.device), k_sel]
+            picked_on = bool(int(k_sel[0].item()) >= 1)
+            if picked_on:
+                a = (a + torch.randn_like(a) * explore_std).clamp(-1.0, 1.0)
+            return a, picked_on
+        k_star = all_q.argmax(dim=-1)
+        picked_on = bool(int(k_star[0].item()) >= 1)
+        return all_mu[torch.arange(B, device=obs.device), k_star], picked_on
 
     @torch.no_grad()
     def select_action_10step(self, obs: torch.Tensor) -> torch.Tensor:
