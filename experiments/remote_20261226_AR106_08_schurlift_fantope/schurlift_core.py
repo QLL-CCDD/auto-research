@@ -1595,6 +1595,7 @@ def solve_fantope_matrix_free(
     inner_wall_limit_s: Optional[float] = None,
     total_wall_limit_s: Optional[float] = None,
     inexact_active_set: bool = False,
+    fair_parity: bool = False,
     verbose: bool = False,
 ) -> dict:
     """Full matrix-free SchurLift-Fantope solver (supports both implicit A^T A and explicit Sigma).
@@ -1865,9 +1866,12 @@ def solve_fantope_matrix_free(
                 })
                 continue
 
-        # Proposal B Inexact Active-Set Transition: once support stabilizes (n_infeas == 0),
-        # polish the inner subproblem to exact_inner_tol (warm-started) and re-lift BEFORE global certification!
-        if not exact_phase:
+        # Proposal B Inexact Active-Set Transition:
+        # - For schurlift: transitions once n_infeas == 0 (support stabilized via Pre-Lanczos KKT).
+        # - For non-schurlift when fair_parity=True: DO NOT prematurely force exact_phase=True on
+        #   Round 1! First run fast inexact Lanczos pricing to discover support (with identical rnd<=2
+        #   pruning), and ONLY polish to exact_inner_tol once rel_gap <= max(1e-2, 100*tol)!
+        if not exact_phase and (lift_method == "schurlift" or not fair_parity):
             exact_phase = True
             sub = _solve_inner_once(exact_inner_tol, sub.X, sub.Z, inner_wall_limit_s, fast_inexact=False)
             t_inner_total += sub.elapsed_s
@@ -1998,9 +2002,14 @@ def solve_fantope_matrix_free(
             return torch.cat([y_S, y_O], dim=0)
 
         # Tier-2: Multi-initial-vector FP64 Block-Lanczos ('LA') across S and S_bar (Audit #72 P0-1)
+        # In fair_parity inexact discovery rounds (for naive_clip / altproj3), use fast 1-start Lanczos
+        # before transitioning to exact_phase.
+        inex_lanc = (fair_parity and not exact_phase)
         lam_l, vecs_l, res_l, ritz_kyfan, l_stats = fp64_multistart_block_lanczos_la(
             matvec_full, p=p, k=k, device=device, s_block=s, U_R=U_R,
-            n_starts=2, tol=min(1e-10, tol * 1e-3), seed=rnd
+            n_starts=1 if inex_lanc else 2,
+            tol=1e-4 if inex_lanc else min(1e-10, tol * 1e-3),
+            seed=rnd,
         )
         t_lanczos_total += l_stats["elapsed_s"]
 
@@ -2008,6 +2017,61 @@ def solve_fantope_matrix_free(
         abs_gap = sub.p_obj - d_obj_cert
         rel_gap = abs_gap / max(1.0, abs(sub.p_obj), abs(d_obj_cert))
         cert_tier = "deterministic_sound_exact_eigh" if p <= max(k + 2, 64) else "fp64_block_lanczos_numerical"
+
+        # Fair-parity inexact -> exact transition for non-schurlift arms once gap drops near tol
+        if inex_lanc and (rel_gap <= max(1e-2, 100.0 * tol) or rnd == max_rounds):
+            exact_phase = True
+            sub = _solve_inner_once(exact_inner_tol, sub.X, sub.Z, inner_wall_limit_s, fast_inexact=False)
+            t_inner_total += sub.elapsed_s
+            X_prev_dict = (S_idx.clone(), sub.X.clone(), sub.Z.clone())
+            W_SS = 0.5 * ((Sigma_SS - sub.Z) + (Sigma_SS - sub.Z).T)
+            W_SS_top_k_sum = -sub.d_obj
+            sync_device(device)
+            tl_p = time.perf_counter()
+            U_R, U_perp, w_perp, theta_star = extract_active_eigenspace(Sigma_SS, sub.Z, sub.X, k)
+            if lift_method == "naive_clip":
+                Z_cross, B = lift_naive_clip(G, Lam_cross)
+            elif lift_method == "veto1j":
+                Z_cross, B = lift_veto1j_proj_clip(G, Lam_cross, U_R)
+            elif lift_method == "veto1j_altproj3":
+                Z_cross, B = lift_veto1j_altproj3(G, Lam_cross, U_R, n_steps=3)
+            sync_device(device)
+            t_lift_total += time.perf_counter() - tl_p
+            # Re-check Tier-1 Gershgorin+Schur after exact polish!
+            zl_cert2 = zero_lanczos_schur_gershgorin_cert(
+                W_SS_top_k_sum, theta_star, U_R, U_perp, w_perp, B, ext["gersh_upper"], k
+            )
+            if use_zero_lanczos and zl_cert2["certified_zero_lanczos"]:
+                d_obj_zl2 = -zl_cert2["kyfan_upper"]
+                gap_zl2 = sub.p_obj - d_obj_zl2
+                rel_gap_zl2 = gap_zl2 / max(1.0, abs(sub.p_obj), abs(d_obj_zl2))
+                if rel_gap_zl2 <= tol:
+                    n_zero_lanczos_hits += 1
+                    sync_device(device)
+                    total_s = time.perf_counter() - t_start
+                    best_result = {
+                        "p_obj": sub.p_obj, "d_obj_cert": d_obj_zl2, "abs_gap": gap_zl2, "rel_gap": rel_gap_zl2,
+                        "cert_tier": "deterministic_sound_gershgorin_schur",
+                        "weak_duality_ok": d_obj_zl2 <= sub.p_obj + 1e-12,
+                        "S_idx": S_idx, "X_SS": sub.X, "Z_SS": sub.Z,
+                        "s_final": s, "s_support": int((sub.X.diagonal() > 1e-6).sum().item()),
+                        "rounds": rnd, "converged": True, "total_s": total_s,
+                        "t_inner_s": t_inner_total, "t_lift_s": t_lift_total,
+                        "t_extract_s": t_extract_total, "t_lanczos_s": t_lanczos_total,
+                        "n_zero_lanczos_hits": n_zero_lanczos_hits,
+                        "nnz_MOO": ext["nnz"], "density_MOO": ext["density"],
+                        "tile_skip_rate": ext["tile_skip_rate"], "streaming_fallback": ext["streaming_fallback"],
+                        "history": history,
+                    }
+                    break
+            lam_l, vecs_l, res_l, ritz_kyfan, l_stats = fp64_multistart_block_lanczos_la(
+                matvec_full, p=p, k=k, device=device, s_block=s, U_R=U_R,
+                n_starts=2, tol=min(1e-10, tol * 1e-3), seed=rnd + 100
+            )
+            t_lanczos_total += l_stats["elapsed_s"]
+            d_obj_cert = -ritz_kyfan
+            abs_gap = sub.p_obj - d_obj_cert
+            rel_gap = abs_gap / max(1.0, abs(sub.p_obj), abs(d_obj_cert))
 
         history.append({
             "round": rnd, "s": s, "p_obj": sub.p_obj, "d_obj_cert": d_obj_cert,
@@ -2039,13 +2103,21 @@ def solve_fantope_matrix_free(
         if rel_gap <= tol:
             break
 
-        # Post-Lanczos pricing: add violating coordinates and LOCK them to prevent cycling!
+        # Fair-parity early zero-diagonal pruning (rnd <= 2): identical across ALL lift methods!
+        if fair_parity and rnd <= 2:
+            zero_diag = S_idx[sub.X.diagonal() < 1e-8]
+            prune_cand = zero_diag[~locked_mask[zero_diag]]
+            if prune_cand.numel() > 0 and (s - prune_cand.numel()) >= k + 2:
+                S_mask[prune_cand] = False
+
+        # Post-Lanczos pricing: add violating coordinates and LOCK them (after rnd > 2 in fair_parity)
         v_O_energy = (vecs_l[s:, :] ** 2).sum(dim=1)  # (m,)
-        n_add = min(m, max(add_per_round, min(64, max(8, s // 4))))
+        n_add = min(m, add_per_round if (fair_parity and not exact_phase) else max(add_per_round, min(64, max(8, s // 4))))
         top_o = torch.topk(v_O_energy, k=n_add).indices
         add_global = O_idx[top_o]
         S_mask[add_global] = True
-        locked_mask[add_global] = True
+        if (not fair_parity) or rnd > 2:
+            locked_mask[add_global] = True
 
     return best_result
 
@@ -2740,3 +2812,402 @@ def solve_static_safe_screening_zhang_el_ghaoui(
         "converged": sub.converged, "n_eigh": sub.n_eigh,
         "s_support": int((sub.X.diagonal() > 1e-6).sum().item()),
     }
+
+
+# ---------------------------------------------------------------------------
+# 12. Gate 1 Rework Additions: A1 Textbook SVD-Init Nonconvex Steelmen &
+#     A3 Mathematically Sound Rank-k Static Safe Screening (Zero Fake OOM)
+# ---------------------------------------------------------------------------
+
+def _leading_singular_pair(A_cur: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Exact leading left/right singular vectors (u1, v1) of A_cur (N x p) via smaller Gram."""
+    N, p = A_cur.shape
+    if N <= p:
+        G = A_cur @ A_cur.T
+        G = 0.5 * (G + G.T)
+        _, evecs = torch.linalg.eigh(G)
+        u1 = evecs[:, -1]
+        v1 = A_cur.T @ u1
+        vn = float(torch.linalg.norm(v1).item())
+        if vn > 1e-15:
+            v1 = v1 / vn
+        else:
+            v1 = torch.zeros(p, dtype=torch.float64, device=A_cur.device)
+            v1[0] = 1.0
+        return u1, v1
+    else:
+        G = A_cur.T @ A_cur
+        G = 0.5 * (G + G.T)
+        _, evecs = torch.linalg.eigh(G)
+        v1 = evecs[:, -1]
+        u1 = A_cur @ v1
+        un = float(torch.linalg.norm(u1).item())
+        if un > 1e-15:
+            u1 = u1 / un
+        else:
+            u1 = torch.zeros(N, dtype=torch.float64, device=A_cur.device)
+            u1[0] = 1.0
+        return u1, v1
+
+
+def run_tpower_svd_deflated(
+    A: torch.Tensor, k: int, card: int, max_iters: int = 100, tol: float = 1e-7,
+    init_mode: str = "svd", init_seed: Optional[int] = None, return_V: bool = False,
+) -> dict:
+    """Gate 1 A1 Fix: Truncated Power Method (Yuan & Zhang 2013) with textbook
+    Truncated-SVD initialization (init_mode='svd'), top-column ('col'), or random ('rand').
+    Eliminates degenerate argmax(col_norms) failure on unit-variance correlation matrices!
+    """
+    device = A.device
+    N, p = A.shape
+    A_cur = A.clone()
+    V = torch.zeros((p, k), dtype=torch.float64, device=device)
+    gen = None
+    if init_mode == "rand":
+        gen = torch.Generator(device=device)
+        gen.manual_seed(int(init_seed if init_seed is not None else 0) + 7919)
+
+    for r in range(k):
+        if init_mode == "svd":
+            _, v1 = _leading_singular_pair(A_cur)
+            if card < p:
+                top_idx = torch.topk(v1.abs(), k=card).indices
+                x = torch.zeros_like(v1)
+                x[top_idx] = v1[top_idx]
+            else:
+                x = v1.clone()
+            x = x / torch.linalg.norm(x).clamp(min=1e-30)
+        elif init_mode == "col":
+            col_norms = (A_cur * A_cur).sum(dim=0)
+            j0 = int(torch.argmax(col_norms).item())
+            x = torch.zeros(p, dtype=torch.float64, device=device)
+            x[j0] = 1.0
+        else:
+            x = torch.randn(p, dtype=torch.float64, device=device, generator=gen)
+            if card < p:
+                top_idx = torch.topk(x.abs(), k=card).indices
+                x_s = torch.zeros_like(x)
+                x_s[top_idx] = x[top_idx]
+                x = x_s
+            x = x / torch.linalg.norm(x).clamp(min=1e-30)
+
+        for _ in range(max_iters):
+            y = A_cur.T @ (A_cur @ x)
+            if card < p:
+                top_idx = torch.topk(y.abs(), k=card).indices
+                x_new = torch.zeros_like(y)
+                x_new[top_idx] = y[top_idx]
+            else:
+                x_new = y
+            nrm = float(torch.linalg.norm(x_new).item())
+            if nrm < 1e-15:
+                break
+            x_new = x_new / nrm
+            if float(torch.linalg.norm(x_new - x).item()) < tol:
+                x = x_new
+                break
+            x = x_new
+        V[:, r] = x
+        u = A_cur @ x
+        un = float(torch.dot(u, u).item())
+        if un > 1e-15:
+            A_cur = A_cur - torch.outer(u, (A_cur.T @ u) / un)
+
+    Q, _ = torch.linalg.qr(V, mode="reduced")
+    AQ = A @ Q
+    adj_var = float((AQ * AQ).sum().item())
+    union_supp = int((V.abs().max(dim=1).values > 1e-10).sum().item())
+    total_nnz = int((V.abs() > 1e-10).sum().item())
+    res = {
+        "method": f"TPower_{init_mode}", "card": int(card), "adj_var": adj_var,
+        "union_support": union_supp, "total_nnz": total_nnz,
+    }
+    if return_V:
+        res["_V"] = V
+        res["_Q"] = Q
+    return res
+
+
+def run_tpower_svd_multistart(
+    A: torch.Tensor, k: int, card: int, n_restarts: int = 5, max_iters: int = 100,
+    tol: float = 1e-7, return_V: bool = False,
+) -> dict:
+    """Best-of-5 TPower with Restart 0 = Truncated-SVD (Yuan & Zhang 2013),
+    Restart 1 = top-col, Restarts 2..4 = seeded random.
+    """
+    specs = [("svd", None), ("col", None)] + [("rand", 1000 * (i + 1) + 17) for i in range(max(0, n_restarts - 2))]
+    best = None
+    best_mode = "svd"
+    for mode, sd in specs[:max(1, n_restarts)]:
+        cur = run_tpower_svd_deflated(A, k=k, card=card, max_iters=max_iters, tol=tol, init_mode=mode, init_seed=sd, return_V=return_V)
+        if best is None or cur["adj_var"] > best["adj_var"]:
+            best = cur
+            best_mode = mode
+    best["n_restarts"] = int(max(1, n_restarts))
+    best["winning_init"] = best_mode
+    return best
+
+
+def run_tpower_union_matched_svd(
+    A: torch.Tensor, k: int, target_union: int, n_restarts: int = 5, max_iters: int = 100,
+    tol: float = 1e-7, return_V: bool = False,
+) -> dict:
+    """Zero-handicap G8+A1 TPower-UnionMatched with textbook Truncated-SVD init + best-of-5."""
+    p = A.shape[1]
+    target_u = min(p, max(k, int(target_union)))
+    lo = min(p, max(1, math.ceil(target_u / max(1, k))))
+    hi = min(p, target_u)
+
+    r_lo = run_tpower_svd_multistart(A, k=k, card=lo, n_restarts=n_restarts, max_iters=max_iters, tol=tol, return_V=return_V)
+    if r_lo["union_support"] >= target_u or lo >= hi:
+        r_lo["method"] = "TPower_UnionMatched_SVD_Best5"
+        r_lo["target_union"] = target_u
+        return r_lo
+
+    best_ge = None
+    l_b, r_b = lo + 1, hi
+    for _ in range(7):
+        if l_b > r_b:
+            break
+        mid = (l_b + r_b) // 2
+        probe = run_tpower_svd_deflated(A, k=k, card=mid, max_iters=max_iters, tol=tol, init_mode="svd")
+        if probe["union_support"] >= target_u:
+            best_ge = mid
+            r_b = mid - 1
+        else:
+            l_b = mid + 1
+    chosen_card = best_ge if best_ge is not None else hi
+    res = run_tpower_svd_multistart(A, k=k, card=chosen_card, n_restarts=n_restarts, max_iters=max_iters, tol=tol, return_V=return_V)
+    if res["union_support"] < target_u and chosen_card < hi:
+        chosen_card2 = min(hi, chosen_card + max(2, target_u - res["union_support"]))
+        res2 = run_tpower_svd_multistart(A, k=k, card=chosen_card2, n_restarts=n_restarts, max_iters=max_iters, tol=tol, return_V=return_V)
+        if res2["union_support"] >= target_u or res2["adj_var"] > res["adj_var"]:
+            res = res2
+    res["method"] = "TPower_UnionMatched_SVD_Best5"
+    res["target_union"] = target_u
+    return res
+
+
+def run_gpower_l1_svd_deflated(
+    A: torch.Tensor, k: int, gamma: float, max_iters: int = 150, tol: float = 1e-7,
+    init_mode: str = "svd", init_seed: Optional[int] = None, return_V: bool = False,
+) -> dict:
+    """Gate 1 A1 Fix: GPower_L1 (Journee et al. 2010) with textbook leading-SVD init (z0 = u1),
+    top-column ('col'), or seeded random ('rand').
+    """
+    device = A.device
+    N, p = A.shape
+    A_cur = A.clone()
+    V = torch.zeros((p, k), dtype=torch.float64, device=device)
+    gen = None
+    if init_mode == "rand":
+        gen = torch.Generator(device=device)
+        gen.manual_seed(int(init_seed if init_seed is not None else 0) + 6151)
+
+    for r in range(k):
+        if init_mode == "svd":
+            z, _ = _leading_singular_pair(A_cur)
+        elif init_mode == "col":
+            col_norms = torch.linalg.norm(A_cur, dim=0)
+            j0 = int(torch.argmax(col_norms).item())
+            z = A_cur[:, j0].clone()
+            zn = float(torch.linalg.norm(z).item())
+            if zn < 1e-15:
+                break
+            z = z / zn
+        else:
+            z = torch.randn(N, dtype=torch.float64, device=device, generator=gen)
+            z = z / torch.linalg.norm(z).clamp(min=1e-30)
+
+        x = torch.zeros(p, dtype=torch.float64, device=device)
+        for _ in range(max_iters):
+            at_z = A_cur.T @ z
+            s_vec = torch.sign(at_z) * torch.clamp(at_z.abs() - gamma, min=0.0)
+            sn = float(torch.linalg.norm(s_vec).item())
+            if sn < 1e-15:
+                x.zero_()
+                break
+            x_new = s_vec / sn
+            z_new = A_cur @ x_new
+            zn = float(torch.linalg.norm(z_new).item())
+            if zn < 1e-15:
+                break
+            z_new = z_new / zn
+            if float(torch.linalg.norm(x_new - x).item()) < tol:
+                x = x_new
+                break
+            x = x_new
+            z = z_new
+        V[:, r] = x
+        u = A_cur @ x
+        un = float(torch.dot(u, u).item())
+        if un > 1e-15:
+            A_cur = A_cur - torch.outer(u, (A_cur.T @ u) / un)
+
+    col_ok = torch.linalg.norm(V, dim=0) > 1e-12
+    if col_ok.any():
+        Q, _ = torch.linalg.qr(V[:, col_ok], mode="reduced")
+        AQ = A @ Q
+        adj_var = float((AQ * AQ).sum().item())
+    else:
+        Q = torch.zeros((p, 0), dtype=torch.float64, device=device)
+        adj_var = 0.0
+    union_supp = int((V.abs().max(dim=1).values > 1e-10).sum().item())
+    total_nnz = int((V.abs() > 1e-10).sum().item())
+    res = {
+        "method": f"GPower_L1_{init_mode}", "gamma": float(gamma), "adj_var": adj_var,
+        "union_support": union_supp, "total_nnz": total_nnz,
+    }
+    if return_V:
+        res["_V"] = V
+        res["_Q"] = Q
+    return res
+
+
+def run_gpower_l1_svd_multistart(
+    A: torch.Tensor, k: int, gamma: float, n_restarts: int = 5, max_iters: int = 150,
+    tol: float = 1e-7, return_V: bool = False,
+) -> dict:
+    """Best-of-5 GPower_L1 with Restart 0 = leading SVD (Journee et al. 2010),
+    Restart 1 = top-col, Restarts 2..4 = seeded random.
+    """
+    specs = [("svd", None), ("col", None)] + [("rand", 2000 * (i + 1) + 31) for i in range(max(0, n_restarts - 2))]
+    best = None
+    best_mode = "svd"
+    for mode, sd in specs[:max(1, n_restarts)]:
+        cur = run_gpower_l1_svd_deflated(A, k=k, gamma=gamma, max_iters=max_iters, tol=tol, init_mode=mode, init_seed=sd, return_V=return_V)
+        if best is None or cur["adj_var"] > best["adj_var"]:
+            best = cur
+            best_mode = mode
+    best["n_restarts"] = int(max(1, n_restarts))
+    best["winning_init"] = best_mode
+    return best
+
+
+def solve_static_safe_screening_sound(
+    A: torch.Tensor,
+    k: int,
+    lam: float,
+    off_diag_only: bool = False,
+    tol: float = 1e-6,
+    wall_limit_s: float = 45.0,
+    tile_size: int = 2048,
+    hbm_budget_gb: float = 74.0,
+) -> dict:
+    """Gate 1 A3 Fix: Mathematically SOUND static safe screening for rank-k Fantope SDP.
+    - Proof: Feature i is provably zero (X*_ii = 0 whenever theta* > 0) if BOTH
+      (1) Sigma_ii <= lam_ii (impossible when off_diag_only=True with lam_ii=0) AND
+      (2) max_{j != i} |Sigma_{ij}| <= lam (ensuring Z_{i,:} = Sigma_{i,:} is dual-feasible
+          and row/col i of M = Sigma - Z vanishes identically -> eigenvalue 0 < theta*).
+    - Computes BOTH the O(pN) Cauchy-Schwarz safe rule sqrt(Sigma_ii * diag_max) <= lam
+      AND the tightest exact row-max safe rule max_j |Sigma_{ij}| <= lam (using the exact
+      row-max rule to give Veto-1d maximum possible safe pruning with ZERO false pruning!).
+    - NO artificial max_dense_dim=10000 cap: actually runs dense A100 FP64 whenever 4*s^2*8 <= hbm_budget_gb
+      (e.g., p=13,845 on 80GB A100), and only reports OOM if genuinely > hbm_budget_gb or CUDA OOM!
+    """
+    device = A.device
+    N, p = A.shape
+    sync_device(device)
+    t0 = time.perf_counter()
+
+    diag_sig = (A * A).sum(dim=0)
+    diag_max = float(diag_sig.max().item())
+
+    if off_diag_only:
+        # lam_ii = 0 -> Sigma_ii > 0 cannot be safely screened to 0!
+        cs_pruned_pct = 0.0
+        exact_pruned_pct = 0.0
+        keep_idx = torch.arange(p, device=device)
+    else:
+        # 1. O(pN) Cauchy-Schwarz sufficient safe rule: diag_i <= lam and sqrt(diag_i * diag_max) <= lam
+        cs_safe_prune = (diag_sig <= lam) & (torch.sqrt(diag_sig.clamp(min=0.0) * diag_max) <= lam + 1e-12)
+        cs_pruned_pct = float(100.0 * cs_safe_prune.float().mean().item())
+
+        # 2. Exact row-max safe rule: check candidates with diag_i <= lam that weren't already CS-pruned
+        cand_mask = (diag_sig <= lam) & (~cs_safe_prune)
+        cand_idx = torch.where(cand_mask)[0]
+        exact_safe_prune = cs_safe_prune.clone()
+        if cand_idx.numel() > 0:
+            # Tiled exact row max: max_j |A[:, c]^T A[:, j]|
+            A_c = A[:, cand_idx]  # (N, n_c)
+            n_c = int(cand_idx.numel())
+            row_max = torch.zeros(n_c, dtype=torch.float64, device=device)
+            for c0 in range(0, n_c, tile_size):
+                c1 = min(n_c, c0 + tile_size)
+                rm_chunk = torch.zeros(c1 - c0, dtype=torch.float64, device=device)
+                Ac_sub = A_c[:, c0:c1]  # (N, bc)
+                for j0 in range(0, p, tile_size):
+                    j1 = min(p, j0 + tile_size)
+                    blk = (Ac_sub.T @ A[:, j0:j1]).abs().max(dim=1).values
+                    rm_chunk = torch.maximum(rm_chunk, blk)
+                row_max[c0:c1] = rm_chunk
+            exact_safe_prune[cand_idx] = (row_max <= lam + 1e-12)
+        exact_pruned_pct = float(100.0 * exact_safe_prune.float().mean().item())
+        keep_idx = torch.where(~exact_safe_prune)[0]
+
+    s_surv = int(keep_idx.numel())
+    sync_device(device)
+    t_screen = time.perf_counter() - t0
+
+    # Honest physical HBM check: dense rHPDHG needs >= 4 full s x s FP64 matrices (Sig, Lam, X, Z + temp)
+    est_workspace_gb = (5.0 * s_surv * s_surv * 8.0) / (1024.0 ** 3)
+    if s_surv < k:
+        return {
+            "method": "Veto1d_SoundStaticSafeScreening", "p": p, "s_surviving": s_surv,
+            "cs_safe_pruned_pct": cs_pruned_pct, "exact_rowmax_pruned_pct": exact_pruned_pct,
+            "t_screen_s": t_screen, "total_s": t_screen, "dense_oom": False,
+            "est_workspace_gb": est_workspace_gb, "rel_gap": 0.0, "converged": True,
+            "weak_duality_ok": True, "note": "fewer than k surviving features",
+        }
+    if est_workspace_gb > hbm_budget_gb:
+        return {
+            "method": "Veto1d_SoundStaticSafeScreening", "p": p, "s_surviving": s_surv,
+            "cs_safe_pruned_pct": cs_pruned_pct, "exact_rowmax_pruned_pct": exact_pruned_pct,
+            "t_screen_s": t_screen, "total_s": t_screen, "dense_oom": True,
+            "est_workspace_gb": est_workspace_gb, "rel_gap": float("inf"), "converged": False,
+            "note": f"physical HBM OOM: surviving s={s_surv} requires ~{est_workspace_gb:.1f} GB > {hbm_budget_gb:.0f} GB A100 HBM",
+        }
+
+    try:
+        A_k = A[:, keep_idx]
+        Sig_k = A_k.T @ A_k
+        Sig_k = 0.5 * (Sig_k + Sig_k.T)
+        Lam_k = torch.full((s_surv, s_surv), lam, dtype=torch.float64, device=device)
+        if off_diag_only:
+            Lam_k.fill_diagonal_(0.0)
+        sync_device(device)
+        t_mat = time.perf_counter() - t0
+
+        rem_w = max(1.0, wall_limit_s - t_mat)
+        if s_surv <= 1500:
+            sub = solve_subproblem_prox_ssnal(Sig_k, Lam_k, k, tol=tol, max_outer=25, warm_admm=15, wall_limit_s=0.4 * rem_w)
+            if not sub.converged:
+                sub = solve_subproblem_rhpdhg(
+                    Sig_k, Lam_k, k, tol=tol, max_iters=3000, X_init=sub.X, Z_init=sub.Z,
+                    check_every=20, wall_limit_s=max(1.0, wall_limit_s - (time.perf_counter() - t0)),
+                )
+        else:
+            sub = solve_subproblem_rhpdhg(Sig_k, Lam_k, k, tol=tol, max_iters=2000, check_every=10, wall_limit_s=rem_w)
+        sync_device(device)
+        total_s = time.perf_counter() - t0
+        res = {
+            "method": "Veto1d_SoundStaticSafeScreening", "p": p, "s_surviving": s_surv,
+            "cs_safe_pruned_pct": cs_pruned_pct, "exact_rowmax_pruned_pct": exact_pruned_pct,
+            "t_screen_s": t_screen, "t_screen_and_mat_s": t_mat, "total_s": total_s,
+            "dense_oom": False, "est_workspace_gb": est_workspace_gb,
+            "p_obj": sub.p_obj, "d_obj": sub.d_obj, "rel_gap": sub.rel_gap,
+            "weak_duality_ok": sub.d_obj <= sub.p_obj + 1e-12,
+            "converged": sub.converged, "n_eigh": sub.n_eigh,
+            "s_support": int((sub.X.diagonal() > 1e-6).sum().item()),
+        }
+        del Sig_k, Lam_k, A_k
+        return res
+    except torch.cuda.OutOfMemoryError:
+        torch.cuda.empty_cache()
+        return {
+            "method": "Veto1d_SoundStaticSafeScreening", "p": p, "s_surviving": s_surv,
+            "cs_safe_pruned_pct": cs_pruned_pct, "exact_rowmax_pruned_pct": exact_pruned_pct,
+            "t_screen_s": t_screen, "total_s": time.perf_counter() - t0, "dense_oom": True,
+            "est_workspace_gb": est_workspace_gb, "rel_gap": float("inf"), "converged": False,
+            "note": f"caught torch.cuda.OutOfMemoryError at s={s_surv}",
+        }

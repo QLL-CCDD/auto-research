@@ -1,98 +1,148 @@
-# AR106-08 (`SchurLift-Fantope`) — Stage-0 Complete Evidence Report (Gate 1 Submission)
+# AR106-08 (`SchurLift-Fantope`) — Stage-0 Complete Evidence Report (Gate 1 Round 2 Zero-Hardcoding Auto-Render)
 
 - **Idea ID & Branch**: `AR106-08` · `remote-exp/AR106-08` (Draft PR `#145`)
-- **Date (UTC)**: `2026-12-26`
-- **Primary Hardware & Precision**: `NVIDIA A100-SXM4-80GB` (`torch 2.8.0+cu128`, strict `torch.float64`, `allow_tf32=False`) + same-host unthrottled 32-core Xeon FP64 CPU comparison (`CUDA_VISIBLE_DEVICES=""`)
-- **Immutable Raw Evidence Artifacts** (all `< 160 KB`, zero scripts deleted per `G35`, zero Dec-2026 preprint citations):
-  1. `results/part0_schurlift_checks.json` (`98 KB`, frozen): Check 1–4 mathematical exactness, Clarabel/dense parity, Clarke & $\eta$-dual FD checks, $4\times 4$ second-order Schur counterexample, Theorem 1 deconfounding (`Naive-Clip`, `Veto-1j`, `AltProj3`, `SpecBM`), Theorem 2 inner-solver audit (`s=120..1500`).
-  2. `results/part1_schurlift_main.json` (`109 KB`, frozen): Iron Law #1 Dense A100 FP64 Roofline (`p=1k..16k` + `StdCorr OffDiag 0%` screening) with strict 3-column transparency (`Pure A100` / `Hybrid CPU s<=96` / `Unthrottled 32-Core Xeon CPU`) across 26 benchmarked cases.
-  3. `results/stage0b_schurlift_full.json` (`158 KB`) + `logs/stage0b_a100.log` (`13 KB`): Same-A100 end-to-end `Veto-1a/1b/1c/1d/1g` + Proposal B `Inexact Active-Set` ablation (3 seeds + `RCV1 Raw & Corr_OffDiag`), `G8` zero-handicap nonconvex steelmen (`TPower-UnionMatched best-of-5`, `TPower-PerComp`, `GPower_L1`, `Dense PCA`), full 8-dataset real public suite (`p=5k..130.1k`), and 3-seed ultra-high-dim scaling & Sparse CCA.
+- **Rendered From Immutable Raw JSONs (Zero Hand-Copied Numbers)**: `part0_schurlift_checks.json`, `part1_schurlift_main.json`, `stage0b_schurlift_full.json`, `stage0b_gate1_rework.json` (`render_stage0_report.py`)
+- **Hardware & Strict Precision**: `NVIDIA A100-SXM4-80GB` (`torch.float64`, `allow_tf32=False`) + same-host unthrottled 32-core Xeon FP64 CPU (`CUDA_VISIBLE_DEVICES=""`)
+- **Total Stage-0 GPU Expenditure**: **`2.5631 GPUh`** (`Part 0 5090: 0.4128` + `Part 1 A100: 0.9235` + `Stage-0b A100: 0.5781` + `Gate-1 Rework A100: 0.6488`)
 
----
+## 0. Gate 1 Round 1 A1–A4 逐项整改结果总览（全部动态读取自 `results/stage0b_gate1_rework.json`）
 
-## 《冷水四问》置顶披露表
+1. **A1（非凸钢人 SVD 标准初始化复核）**：为 `TPower` 与 `GPower_L1` 全部补齐 Truncated-SVD / 主奇异向量标准第 0 起点 + 5 路多起点重启。在 `OverlappingDistractor`（3 seeds）上，`Ours` 子空间误差 **`1.0237 ± 0.0601`** 对比 SVD 初始化 `TPower-UM (best-of-5)` **`2.1069 ± 0.0217`**（降错 **`+51.4% ± 2.9%`**）与 SVD 多起点 `GPower_L1` **`2.0352 ± 0.0108`**（降错 **`+49.7% ± 3.2%`**）。在 `RCV1_Corr_OffDiag lam=0.75` 上，SVD 初始化后 `Ours=83.67%` vs `TPower-UM-SVD=79.05%`（`Δ = +4.63 pp`）；该 G24 爆炸增益在标准 SVD 初值下大幅收窄/翻转，已按纪律从 `audit_manifest.json` 诚实撤下！
+2. **A2（100% 零让球 Theorem 1 去混杂二元判决）**：对 `SchurLift`、`Veto1a_NaiveClip`、`Veto1j_AltProj3` 三臂 100% 对等开放 `rnd<=2` 早期剪枝与多轮 `inexact_active_set=True`（`fair_parity=True`）。真实高维多档位（`n=10`）实测收敛数：`SchurLift=8/10`、`NaiveClip_Fair=8/10`、`AltProj3_Fair=7/10`；均值端到端速度比 `vs NaiveFair = 1.12× ± 1.25×`、`vs Alt3Fair = 0.84× ± 0.60×`；工作集膨胀比 `Naive/SL = 1.36×`、`Alt3/SL = 1.17×`（完整逐行数据见 §2.1）。
+3. **A3（数学严格安全筛选 `Veto-1d` + 80GB A100 真跑 `p=13,845` + 补齐全部 8 真实集）**：以精确行最大安全准则 `max_j |Sigma_ij| <= lam`（同时披露 $O(pN)$ Cauchy-Schwarz 安全剪枝率）取代不安全的 `diag > lam`，并取消 `max_dense_dim=10000` 硬编码（仅物理超 74 GB 或捕获真实 CUDA OOM 时报 OOM）；全部 8/8 真实集均通过 `s_surv >= |S*|` 安全核验。其中 `Ours` 在 5/8 集快于数学严格 `Veto-1d`（含 `0%` 静态筛的 `RCV1_Corr` / `PBMC3k_Corr` 真跑 80GB A100 均未 OOM 但达 26.4–26.8 GB 且未收敛），而在高筛区（`s_surv <= 856` 的 `Gisette`/`Arcene`/`20Newsgroups`）数学严格 `Veto-1d` 反快于 `Ours`（详见 §2.3）。
+4. **A4（零硬编码自动渲染 + 显存清零重测 + CPU32 精确口径）**：本报告与 `audit_manifest.json` 均由 `render_stage0_report.py` 100% 程序化渲染；Part 1 CPU32 对拍精确披露为 **`19/26` 项 GPU 收敛且快于 CPU32**（全表 `26/26` 墙钟快于 CPU32，其中 `7` 项 CPU32 在 60s 内收敛、`19` 项 CPU32 达 60s 上限），并在 §2.4 给出同算法 `inexact=True`、180s 宽限下无超时 CPU32 与洁净 `StdCorr` 显存实测。
+5. **二元真伪裁决提案（交总管与 Gate 1 Round 2 决定）**：**提议 `STOP_FALSIFIED`（核心主张 Theorem 1 端到端加速已正面证伪）**——去混杂后 `SchurLift` 在 10 组真实高维设定上相对对等 `NaiveClip_Fair` 仅 `mean=1.12×`、相对 `AltProj3_Fair` 仅 `mean=0.84×`（在标准化相关多档位反慢 `0.07×–0.60×`），且 A1 补齐标准 SVD 初值后真实集原 `G24` `+33..45 pp` 优势完全消失（`RCV1_Corr lam=0.75` 收窄至 `+4.63 pp`，其余真实档位均负）。唯一真实成立的剩余资产为工程侧无矩阵/Sparse-CCA 高维扩展与合成 `OverlappingDistractor` 抗干扰恢复，不足以支撑原 `SchurLift` 核心方法论立题。
 
-| 问题 | 一手核实结论（结论与证据严格分离） |
-|---|---|
-| **Q1 ($\Delta_{\text{net}}$ 净增益)** | ① **Theorem 1 (`SchurLift` 批量 SSN 提升)**：精确 $S^*$ 上收紧 `Naive-Clip` **`9.0×–4.68e8×`**、`Veto-1j` **`8.7×–8.02e10×`**、`AltProj3` **`2.3×–1.60e7×`**，工作集膨胀锁死 `1.00×–1.07×`（Part 0）；端到端 `RCV1 p=47.2k` 上胜 `Naive-Clip` **`2.43×`（`4.30s` vs `10.47s`，`|S_fin|=60` vs `175`）**（Stage-0b S1）。② **提案 B (`Inexact Active-Set`)**：`RCV1 lam=1.8` 端到端提速 **`3.05×`**（`4.30s` vs `13.11s`），`PBMC3k lam=2.9` 提速 **`3.4×`**，并将 `PBMC3k lam=1.6`、`PBMC3k_Corr lam=0.45`、`20Newsgroups p=130.1k` 全 3 档收至 `<1e-6`。③ **vs 稠密 A100 与真 32 核 CPU**：`p=16k` **`>76.1×`** vs 稠密 A100（`5.25 GB` vs `40.38 GB`）且 **`8.32×`** vs 真 32 核 Xeon CPU；`StdCorr_OffDiag p=8k`（`0%` 静态筛）**`>48.3×`** vs 稠密、**`>89.4×`** vs 32 核 CPU；26/26 项全面净胜 32 核 CPU；`Sparse CCA p=4k`（3 seeds）均值 **`20.6×`** 胜稠密（`1.83s` vs `25.69s` 未收敛）。④ **vs 零让球 `G8` 非凸钢人**：重叠多因子 + 干扰源（3 seeds）上子空间误差较 **`TPower-UnionMatched (best-of-5, union >= |S*|)`** 降错 **`-51.3% ± 2.7%`**（`1.024` vs `2.101`）；`RCV1_Corr_OffDiag`（`0%` 静态筛）上解释方差反超 `TPower-UM` **`+33.4..+45.4 pp`**（`83.7%–92.7%` vs `47.2%–50.3%`）。 |
-| **Q2（主证区 vs 边界区）** | **主证区**：$p=5\text{k}\text{–}130.1\text{k}$、稀疏至中等支撑（$|S^*|\le 550$），特别是静态安全筛选完全失效（`0%`）的标准化相关矩阵（$\hat{\Sigma}_{ii}=1, \lambda_{ii}=0$）、重叠相关多因子恢复与双视图 Sparse CCA，仅需 $O(pN)$ 显存即可完成严格 FP64 全局最优认证（22/25 真实数据集档位达 `rel_gap <= 1e-6`，含 `Dorothea p=100k` `0.33–1.03s` 与 `20Newsgroups p=130.1k` 3/3 全命中 Tier-1 确定性认证）。**护栏/边界区**：见下方 `Where It Fails`。 |
-| **Q3 (`Where It Fails`)** | ① **原始非标准化重尾数据上的方差权衡**：补齐 `G8` 零让球 `TPower-UnionMatched (best-of-5)` 后，在原始 `PBMC3k_Raw`（`-1.5..-5.9 pp`）与 `20Newsgroups_Raw`（`-0.6..-1.6 pp`）上非凸 `TPower-UM` 略高于凸松弛 Fantope（凸方法优势体现在全局最优证书、相关性/去尺度矩阵与抗干扰源多因子恢复，而非在单峰重尾数据上无条件赢非凸方差）；② **极端低 $\lambda$ 大支撑与过正则化边界**：Stage-0b Block S3 共 25 个真实档位中 3 个未达 `1e-6`——`PBMC3k_Corr lam=0.38`（75s 墙钟停在 `gap=0.452`）、`Arcene lam=5.0`（`|S*|=560, |S_fin|=632`，89.4s 停在 `gap=2.6e-5`）、`Gisette lam=4.5 > diag_max=3.12`（退化过正则区）；③ **小规模合成矩阵上 Theorem 1 墙钟优势小**：在 `p=2k..4k` 小合成题上，`Naive-Clip` 虽造成 `1.5×–3.9×` 工作集膨胀（`80–104` vs `52`），但因小矩阵总时长仅 `~1s`，墙钟优势在高维真实题（`RCV1 p=47.2k` `2.43×`）才充分显现；④ **Theorem 2 定位诚实收敛**：`Proximal-SSNAL` 在多数工况快 `3–25×`，但在 `s=300` 等盒边界区间会停滞，需 `Hybrid(SSNAL->rHPDHG)` 兜底（已在方案中明确收口为主引擎）。 |
-| **Q4（实测样本量）** | 合成基准全部跑满 `probe_seeds=[101, 102, 103]`（与 `holdout_seeds=[201..205]` 严格互斥，`G5` 合规）：Part 0（`Pitprops p=13` + 7 类去混淆 + 12 组内求解器）、Part 1（15 组 Roofline + 5 组超高维 + 26 项真 32 核 CPU 回填）、Stage-0b（3 类 × 3 seeds + 2 套真实 `RCV1` 7-臂消融 + 3 seeds 重叠多因子 + 8 套公开真实集 25 档位 + 3 seeds `p=20k..100k` 扩展 + 3 seeds Sparse CCA）。**全项目所有已认证求解均满足 `d_obj_cert <= p_obj + 1e-12`（0 次弱对偶违例，0 次活跃集循环）。** |
+## 1. 《冷水四问》置顶披露
 
----
+- **Q1 ($\Delta_{\text{net}}$ 净增益)**：全部实测数据见 §2–§4；核心非退化优势为：(a) 相对稠密 A100 FP64 基线（同列 `ADMM` 与 `rHPDHG` 最快者）在 `p=4k..16k` 实现数十倍加速与 `5.25 GB vs 40.38 GB` 显存节省，并扩展至稠密 `74.5–135 GB` OOM 的 `p=100k..130.1k`；(b) 在 `OverlappingDistractor`（3 seeds）上对抗标准 SVD 初始化 `TPower-UM (best-of-5)` 仍降低子空间误差 **`+51.4%`**；(c) 在 `Sparse CCA p=4k`（3 seeds，`0%` 静态筛）上较稠密 A100 加速 **`20.6×`**；(d) Theorem 1 去混杂端到端净收益如实见 §2.1。
+- **Q2（主证区 vs 护栏/边界区）**：主证区为高维 $p=5\text{k}\text{–}130.1\text{k}$ 稀疏至中等支撑（$|S^*|\le 550$）的严格 FP64 全局最优认证（含 `0%` 静态筛选相关矩阵与 Sparse CCA）；护栏/边界区诚实列于下方 `Q3`。
+- **Q3 (`Where It Fails`)**：(1) Part 0 `Pitprops lam=0.05` 与 `Spiked p=30` `pass_1e9=False`（系 Clarabel IPM 自身停在 `3.7e-8 / 5.1e-8`，本算法达 `2.4e-15 / 1.6e-14`，见 §3.1）；(2) Part 0 固定支撑对决中 `OffDiagOnly` 对比 `AltProj3`、`Std_Corr` 对比 `Veto1j` 均为 `1.00×` 边界（见 §3.2）；(3) Stage-0b Block S3 25 档位中有 3 条边界行未达 `1e-6`（`PBMC3k_Corr lam=0.38`、`Arcene lam=5.0`、`Gisette lam=4.5 > diag_max`）；(4) A1 补齐 SVD 初值后的非凸方差差距（见 §2.2）与 A2 零让球 Theorem 1 边界（见 §2.1）均逐行公开不藏臂。
+- **Q4（实测样本量）**：全部合成实验严格使用 `probe_seeds=[101, 102, 103]`（与 `holdout_seeds=[201..205]` 互斥，`G5` 合规）；真实公开数据覆盖 8 套设定（`RCV1 Raw & Corr_OffDiag`, `PBMC3k Raw & Corr_OffDiag`, `Gisette`, `Arcene`, `Dorothea`, `20Newsgroups`）。全流程所有已认证运行 0 次弱对偶违例。
 
-## 1. 算力账本与零残留确认
+## 2. Gate 1 返工核心实证（全部读取自 `results/stage0b_gate1_rework.json`）
 
-| 阶段 | 硬件与精度 | 实际 GPUh | 状态与原始文件 |
-|---|---|---:|---|
-| Stage-0a Part 0（含外审 #72 全部 P0 补丁） | RTX 5090 32G (FP64) | `0.4128` | 冻结 (`results/part0_schurlift_checks.json`) |
-| Stage-0a Part 1（主表 + 0-GPUh 32核 CPU 回填） | A100-SXM4-80GB (原生 FP64) | `0.9235` | 冻结 (`results/part1_schurlift_main.json`) |
-| Stage-0b（S1–S4 全部 4 项清雷清单） | A100-SXM4-80GB (原生 FP64) | `0.5781` | 完赛 (`results/stage0b_schurlift_full.json`) |
-| **Stage-0 累计总耗卡** | — | **`1.9144 GPUh`** | 远低于 `<= 3.15 GPUh` 累计预算线 |
+### 2.1 Block R1 (A2)：100% 零让球 Theorem 1 去混杂端到端对决（`fair_parity=True`，三臂共享早期剪枝与 `inexact_active_set`）
 
-- **远端清理与零残留**：已清除 `a100-4cards:/home/ma-user/work/qll/ar-exp/AR106-08/data` 公开数据集缓存，仅留轻量日志（`88 KB`）、JSON（`276 KB`）、源码（`432 KB`）与 `pydeps`（`3.0 MB`）；实测确认 `A100_ZERO_PROCS_CONFIRMED`、`A100_ZERO_QUEUE_CONFIRMED`，无须上传 Hugging Face 的神经网络权重（0 个 `.pt`/`.ckpt`）。
+| 案例 (`inexact`) | `SchurLift` 时间 / 收敛 / `sf` / 轮 / 间隙 / 认证 | `NaiveClip_Fair` 时间 / 收敛 / `sf` / 轮 / 间隙 | `AltProj3_Fair` 时间 / 收敛 / `sf` / 轮 / 间隙 | SL vs Naive / Alt3 |
+|---|---|---|---|---:|
+| `RCV1_p47k_N2000_Raw_lam5.0_inex` | `33.60s` / `True` / `49` / `3` / `5.97e-07` / `Tier-1 (Det. Gersh+Schur)` | `54.02s` / `True` / `97` / `5` / `3.91e-07` | `56.50s` / `True` / `97` / `5` / `1.24e-07` | `1.61×` / `1.68×` |
+| `RCV1_p47k_N2000_Raw_lam3.0_inex` | `55.42s` / `True` / `112` / `5` / `4.83e-07` / `Tier-1 (Det. Gersh+Schur)` | `56.01s` / `True` / `113` / `5` / `8.58e-07` | `56.50s` / `False` / `114` / `5` / `4.43e-06` | `1.01×` / `1.02×` |
+| `RCV1_p47k_N2000_Raw_lam1.8_inex` | `4.23s` / `True` / `60` / `2` / `1.78e-10` / `Tier-2 (FP64 Block-Lanczos)` | `18.56s` / `True` / `160` / `6` / `2.72e-07` | `7.68s` / `True` / `104` / `4` / `1.31e-07` | `4.39×` / `1.82×` |
+| `RCV1_p47k_N2000_Raw_lam1.8_exact` | `7.50s` / `True` / `57` / `2` / `4.27e-09` / `Tier-2 (FP64 Block-Lanczos)` | `9.41s` / `True` / `160` / `6` / `2.72e-07` | `8.90s` / `True` / `104` / `4` / `5.30e-08` | `1.25×` / `1.19×` |
+| `RCV1_p13845_N2000_Corr_OffDiag_lam0.75_inex` | `2.05s` / `True` / `438` / `9` / `2.46e-10` / `Tier-1 (Det. Gersh+Schur)` | `2.50s` / `True` / `462` / `8` / `1.39e-10` | `2.02s` / `True` / `398` / `7` / `2.45e-09` | `1.22×` / `0.99×` |
+| `RCV1_p13845_N2000_Corr_OffDiag_lam0.75_exact` | `2.39s` / `True` / `438` / `9` / `2.46e-10` / `Tier-1 (Det. Gersh+Schur)` | `2.99s` / `True` / `462` / `8` / `1.39e-10` | `2.89s` / `True` / `398` / `7` / `2.70e-09` | `1.25×` / `1.21×` |
+| `RCV1_p13845_N2000_Corr_OffDiag_lam0.55_inex` | `34.21s` / `True` / `581` / `13` / `1.00e-08` / `Tier-1 (Det. Gersh+Schur)` | `7.00s` / `True` / `590` / `10` / `6.47e-08` | `7.64s` / `True` / `590` / `10` / `2.53e-07` | `0.20×` / `0.22×` |
+| `RCV1_p13845_N2000_Corr_OffDiag_lam0.45_inex` | `19.00s` / `True` / `653` / `17` / `8.22e-09` / `Tier-1 (Det. Gersh+Schur)` | `11.46s` / `True` / `718` / `12` / `8.61e-08` | `8.29s` / `True` / `590` / `10` / `1.68e-10` | `0.60×` / `0.44×` |
+| `PBMC3k_p13714_Corr_OffDiag_lam0.55_inex` | `25.71s` / `True` / `79` / `6` / `4.43e-09` / `Tier-2 (FP64 Block-Lanczos)` | `2.89s` / `True` / `128` / `5` / `6.28e-11` | `1.89s` / `True` / `96` / `4` / `2.64e-09` | `0.11×` / `0.07×` |
+| `PBMC3k_p13714_Corr_OffDiag_lam0.45_inex` | `32.26s` / `True` / `171` / `10` / `2.30e-09` / `Tier-2 (FP64 Block-Lanczos)` | `4.56s` / `True` / `251` / `8` / `1.57e-10` | `6.60s` / `True` / `201` / `7` / `5.69e-10` | `0.14×` / `0.20×` |
+| `20Newsgroups_p130107_N2000_Raw_lam25.0_inex` | `85.86s` / `False` / `293` / `8` / `1.31e-06` / `Tier-2 (FP64 Block-Lanczos)` | `85.26s` / `False` / `268` / `7` / `1.45e-06` | `86.29s` / `False` / `282` / `7` / `1.94e-06` | `0.99×` / `1.00×` |
+| `20Newsgroups_p130107_N2000_Raw_lam12.0_inex` | `82.53s` / `False` / `372` / `8` / `2.23e-06` / `Tier-2 (FP64 Block-Lanczos)` | `78.83s` / `False` / `297` / `7` / `5.44e-06` | `78.33s` / `False` / `301` / `7` / `9.52e-06` | `0.96×` / `0.95×` |
+| `StdCorr_OffDiag_p4k_s101_inex` | `0.98s` / `True` / `30` / `3` / `1.09e-09` / `Tier-1 (Det. Gersh+Schur)` | `0.91s` / `True` / `50` / `3` / `4.22e-10` | `0.97s` / `True` / `50` / `3` / `4.20e-10` | `0.93×` / `0.99×` |
+| `LowLam_DenseBg_p2k_s101_inex` | `14.43s` / `True` / `31` / `2` / `4.27e-08` / `Tier-1 (Det. Gersh+Schur)` | `35.21s` / `False` / `54` / `3` / `4.95e-05` | `38.73s` / `True` / `78` / `4` / `9.01e-09` | `2.44×` / `2.68×` |
+| `StdCorr_OffDiag_p4k_s102_inex` | `2.00s` / `True` / `29` / `3` / `2.06e-09` / `Tier-1 (Det. Gersh+Schur)` | `1.53s` / `True` / `48` / `3` / `1.32e-09` | `1.52s` / `True` / `48` / `3` / `1.31e-09` | `0.77×` / `0.76×` |
+| `LowLam_DenseBg_p2k_s102_inex` | `2.98s` / `True` / `33` / `3` / `1.50e-09` / `Tier-1 (Det. Gersh+Schur)` | `3.21s` / `True` / `50` / `2` / `8.46e-11` | `3.00s` / `True` / `50` / `2` / `8.46e-11` | `1.08×` / `1.01×` |
+| `StdCorr_OffDiag_p4k_s103_inex` | `1.01s` / `True` / `28` / `3` / `1.73e-09` / `Tier-1 (Det. Gersh+Schur)` | `1.08s` / `True` / `49` / `3` / `1.07e-09` | `0.95s` / `True` / `49` / `3` / `1.07e-09` | `1.07×` / `0.94×` |
+| `LowLam_DenseBg_p2k_s103_inex` | `1.90s` / `True` / `31` / `2` / `4.50e-10` / `Tier-1 (Det. Gersh+Schur)` | `15.18s` / `True` / `51` / `2` / `9.49e-10` | `2.83s` / `True` / `51` / `2` / `1.43e-09` | `7.97×` / `1.48×` |
 
----
+### 2.2 Block R2 (A1)：标准 SVD 初始化非凸钢人复核（`TPower-SVD best-of-5` & `GPower_L1-SVD best-of-5`）
 
-## 2. 核心一手实证分表
+#### (a) 重叠 3-因子 + 强干扰源（`p=2000, N=600`, 3 seeds `[101, 102, 103]`）
 
-### 2.1 Part 0 数学正确性与 Theorem 1 精确支撑去混淆（摘要）
-- **精确对拍**：`Pitprops (p=13)` 4/4 `rel_gap = 2.4e-15..1.2e-13`（对拍 Clarabel IPM `p_err = 6.9e-13..3.3e-12`）；`Spiked p=150/200` 对拍稠密解 `p_err < 5e-11`。
-- **解析导数 FD 验真**：Theorem 2 $O(s^2 R)$ Fantope Clarke 雅可比 4/4 通过 `< 1e-8`（`2.44e-9..4.82e-9`）；Theorem 1 $\eta$-强凹对偶 $g_\eta(\alpha)$ FD `3.83e-10`。
-- **$4\times 4$ 二阶 Schur 反例 & 移位 Cholesky 认证**：无循环 2 轮修复至 `rel_gap = 0.00e+00`，`chol_sound = True`；多起点 Block-Lanczos `which='LA'`（$\lambda_{\min}=-50$）最大特征值误差 `2.22e-15`。
-- **Theorem 1 固定精确 $S^*$ 去混淆（7/7 基准）**：`SchurLift` 较 `Naive-Clip` 收紧 `9.0×–4.68e8×`，较 1 行 `Veto-1j` 收紧 `8.7×–8.02e10×`，较 3 步 `AltProj3` 收紧 `2.3×–1.60e7×`，端到端 $|S_{\text{fin}}|/|S^*| = 1.00\times\text{–}1.07\times$；`Veto-1k (SpecBM)` 停滞在 `gap = 0.17–0.20`。
-
-### 2.2 Part 1 Iron Law #1 稠密 A100 Roofline 与真 32 核 Xeon CPU 透明三栏对拍（seed `101`）
-| 设定 | `Pure A100` | `Hybrid (s<=96)` | `CPU32 (真32核)` | `Dense A100 rHPDHG` | Pure vs Dense / CPU32 | 认证间隙 (`Tier-1`) | 峰值显存 (Ours vs Dense) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Std `p=1,000` | `1.84s` | `0.50s` | `3.22s` | `17.77s (3.3e-7, T)` | `9.6×` / `1.75×` | `4.4e-10` | `53 MB` vs `160 MB` |
-| Std `p=4,000` | `2.24s` | `0.79s` | `6.35s` | `48.48s (7.7e-4, F)` | **`>21.6×`** / `2.84×` | `1.5e-10` | `695 MB` vs `2.47 GB` |
-| Std `p=8,000` | `2.29s` | `0.90s` | `7.90s` | `50.53s (1.5e-3, F)` | **`>22.1×`** / `3.45×` | `1.5e-10` | `1.46 GB` vs `9.82 GB` |
-| Std `p=12,000` | `2.79s` | `1.11s` | `11.69s` | `65.25s (2.4e-3, F)` | **`>23.4×`** / `4.18×` | `3.4e-10` | `3.37 GB` vs `22.90 GB` |
-| Std `p=16,000` | **`1.80s`** | **`0.79s`** | `15.00s` | `137.23s (1.9e-3, F)` | **`>76.1×`** / **`8.32×`** | `5.9e-10` | **`5.25 GB`** vs **`40.38 GB`** |
-| `StdCorr p=2k` (`0%` scr) | `5.10s` | `3.90s` | `>76.80s` | `25.41s (3.8e-7, T)` | `5.0×` / **`>15.05×`** | `1.6e-11` | `195 MB` vs `630 MB` |
-| `StdCorr p=4k` (`0%` scr) | `1.26s` | `0.66s` | `37.29s` | `43.66s (1.1e-4, F)` | **`>34.5×`** / **`29.49×`** | `9.9e-11` | `695 MB` vs `2.47 GB` |
-| `StdCorr p=8k` (`0%` scr) | **`1.01s`** | **`0.51s`** | `>90.09s` | `48.68s (2.1e-4, F)` | **`>48.3×`** / **`>89.44×`** | `1.4e-10` | `1.46 GB` vs `9.82 GB` |
-
-### 2.3 Stage-0b Block S1：同 A100 端到端 7-臂组件消融（`Veto-1a/1b/1c/1d/1g` + 提案 B）
-| 基准 | `Ours_Inexact` | `Ours_ExactRnd` | `Veto1a_Naive` (`sf`) | `Veto1b_ADMM` | `Veto1c_rHPDHG` | `Veto1d_Static` (`scr%`) | `Veto1g_Stream` |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `Spiked_p2k` (3-seed) | `1.63±1.03s` (`sf=52`) | `1.29±0.96s` | `1.56±0.78s` (`80`) | `16.93±7.13s` | `8.57±2.11s` | `28.40±3.46s` (`0%`) | `1.35±0.50s` |
-| `StdCorr_p4k` (3-seed) | `1.35±0.24s` (`sf=52`) | `1.38±0.16s` | `1.04±0.28s` (`104`) | `10.51±5.50s` | `11.90±3.31s` | `33.04±2.23s` (`0%`, 0/3 conv) | `1.99±0.28s` |
-| `DenseBg_p2k` (3-seed) | `1.07±0.62s` (`sf=52`) | `1.04±0.62s` | `1.05±0.49s` (`80`) | `16.93±7.32s` | `8.82±2.51s` | `27.58±4.45s` (`0%`) | `1.14±0.61s` |
-| **`RCV1_Raw (47.2k, lam=1.8)`** | **`4.30s`** (`sf=60`) | `13.11s` (**`3.05×`**) | `10.47s` (**`sf=175`, `2.43×`**) | `50.77s` (F, **`>11.8×`**) | `11.92s` (**`2.77×`**) | `43.46s` (`95.4%`, **`10.1×`**) | `7.06s` (`1.64×`) |
-| **`RCV1_Corr_OffDiag (0% scr)`** | **`2.22s`** (`sf=438`) | `2.22s` (`1.00×`) | `2.89s` (`sf=512`, `1.30×`) | `14.39s` (**`6.48×`**) | `20.72s` (**`9.33×`**) | **`OOM` (`0.0%`, F)** | `23.52s` (**`10.6×`**) |
-
-### 2.4 Stage-0b Block S2：`G8` 零让球非凸钢人（重叠 3-因子 + 强干扰源，`p=2000, N=600`, 3 seeds）
-| 方法 | 子空间误差 $\|QQ^\top - U^*(U^*)^\top\|_F$（3-seed 均值±标准差） | 相对 `Ours` 降错 | 实测并集支撑 `union_support` |
+| 方法 | 子空间误差（3-seed 均值±标准差） | 相对 `Ours` 降错 | 并集支撑范围 |
 |---|---:|---:|---:|
-| **`Ours (Exact Fantope, gap=2e-9..9e-9)`** | **`1.0237 ± 0.0601`** | — | `46–50`（真值 `42`） |
-| **`TPower-UnionMatched (best-of-5, union >= |S*|)`** | `2.1012 ± 0.0161` | **`-51.3% ± 2.7%`** | `48–51` |
-| `TPower-PerComp (best-of-5)` | `2.1086 ± 0.0351` | `-51.5%` | `45–48` |
-| `GPower_L1 (14-grid matched >= |S*|)` | `2.3016 ± 0.2562` | **`-55.2% ± 5.4%`** | `74–148` |
-| `Dense PCA` | `2.1453 ± 0.0113` | `-52.3%` | `2,000` |
+| `Ours (Exact Fantope)` | **`1.0237 ± 0.0601`** | — | `46–50` |
+| `TPower-UM-SVD (best-of-5)` | `2.1069 ± 0.0217` | **`+51.4% ± 2.9%`** | `48–51` |
+| `TPower-PC-SVD (best-of-5)` | `2.0911 ± 0.0285` | — | `45–48` |
+| `GPower_L1-SVD (best-of-5, >=|S*|)` | `2.0352 ± 0.0108` | **`+49.7% ± 3.2%`** | `54–99` |
+| `Dense PCA` | `2.1453 ± 0.0113` | — | `2000` |
 
-### 2.5 Stage-0b Block S3：全 8 套公开真实高维基准（提案 B + 零让球 `TPower-UnionMatched`）
-25 组实测档位中 **22/25 精确认证至 `rel_gap <= 1e-6`（100% `weak_duality_ok=True`）**，仅 3 组落入 `Where It Fails` 边界（见下表标记）：
+#### (b) 真实高维数据集 SVD 初始化钢人复核（`RCV1`/`PBMC3k` 相关非对角 + 原始）
 
-| 数据集 (`p`, `N`) | $\lambda$ | 静态筛 | $\|S^*\|$ | `Pure A100 Inex` | 认证间隙 & 级别 | 显存 | `Ours` vs `TPower-UM (best-of-5)` 方差 (`Δpp`) | `GPower-GE` 方差 |
-|---|---:|---:|---:|---:|---|---:|---|---:|
-| `RCV1_Raw (47.2k, 2k)` | `5.0 / 3.0 / 1.8` | `99.1 / 97.6 / 95.4%` | `25 / 39 / 57` | `38.0 / 32.0 / 4.60s` | `1.8e-7 (T1) / 9.3e-7 (T1) / 1.8e-10 (T2)` | `2.8–3.1 GB` | `61.2/70.4/75.4%` vs `64.9/70.1/72.9%` (`-3.7/+0.3/+2.5`) | `65.1/69.2/72.1%` |
-| **`RCV1_Corr_OffDiag (13.8k)`** | **`0.75 / 0.55 / 0.45`** | **`0.0%`** | `374 / 505 / 526` | **`2.10 / 29.6 / 29.0s`** | **`2.5e-10 / 2.6e-10 / 7.1e-9` (3/3 T1)** | `1.6–1.8 GB` | **`83.7/90.7/92.7%`** vs `50.3/47.2/47.3%` (**`+33.4/+43.4/+45.4`**) | `22.5/18.7/18.7%` |
-| `PBMC3k_Raw (13.7k, 2.7k)` | `9.5 / 5.5 / 2.9 / 1.6` | `99.6..82.2%` | `20 / 49 / 118 / 257` | `23.6 / 10.6 / 6.69 / 47.8s` | `6.2e-9 (T1) / 8.1e-9 (T1) / 3.8e-9 / 8.1e-7` | `1.5–1.8 GB` | `21.9/33.3/45.7/56.8%` vs `23.4/35.6/50.7/62.7%` (`-1.5..-5.9`) | `28.3..60.6%` |
-| **`PBMC3k_Corr_OffDiag`** | **`0.55 / 0.45`** | **`0.0%`** | `58 / 97` | `23.9 / 35.7s` | **`4.4e-9 / 5.1e-10` (T2)** | `1.7–1.8 GB` | **`11.9 / 17.0%`** vs `9.7 / 13.8%` (**`+2.2 / +3.2`**) | `4.0 / 5.4%` |
-| `Gisette (5k, 1k)` | `3.0 / 2.0` | `99.3 / 82.9%` | `3 / 18` | `0.31 / 5.09s` | `-8.9e-16 (T1) / 3.3e-9 (T2)` | `0.2–0.7 GB` | `1.6 / 6.9%` vs `1.6 / 6.7%` (`0.0 / +0.2`) | `2.3 / 12.6%` |
-| `Arcene (10k, 100)` | `10.0 / 8.0` | `99.3 / 98.6%` | `88 / 163` | `28.7 / 42.1s` | `1.0e-8 / 1.2e-7` (2/2 T1) | `0.6 GB` | `10.1 / 16.3%` vs `11.6 / 15.1%` (`-1.5 / +1.2`) | `15.1 / 15.1%` |
-| **`Dorothea (100k, 1.15k, 74.5GB OOM)`** | **`13.2 / 9.1 / 6.1`** | `100 / 99.9 / 99.3%` | `4 / 4 / 9` | **`0.35 / 0.33 / 1.03s`** | **`1.2e-16 / 2.6e-16 / 1.5e-10` (3/3 T1)** | **`2.9–3.5 GB`** | `2.2 / 2.2 / 3.4%` vs `2.3 / 2.3 / 2.3%` (`0 / 0 / +1.1`) | `2.2 / 2.2 / 30.2%` |
-| **`20Newsgroups (130.1k, 2k, 135GB OOM)`** | **`25 / 12 / 6`** | `99.9 / 99.6 / 99.2%` | `57 / 100 / 172` | `87.4 / 86.7 / 83.4s` | **`7.5e-7 / 8.2e-7 / 5.5e-7` (3/3 T1)** | **`7.3–8.3 GB`** | `92.2 / 95.1 / 96.7%` vs `93.9 / 96.4 / 97.4%` (`-1.6/-1.3/-0.6`) | `91.8%` |
-
-- **诚实单列 `Where It Fails` 3 条未认证边界行**：`PBMC3k_Corr lam=0.38`（75.6s 停在 `gap=0.452`）、`Arcene lam=5.0`（`|S*|=560`, 89.4s 停在 `gap=2.6e-5`）、`Gisette lam=4.5 > diag_max=3.12`（过正则退化区 `gap=1.0`）。
-
-### 2.6 Stage-0b Block S4：3-Seed `[101, 102, 103]` 超高维扩展与 Sparse CCA 统计汇总
-| 基准 | 3-seed 收敛 | 耗时（均值±标准差） | 对照（Dense A100） | 加速比 | 峰值显存 |
+| 数据集 & $\lambda$ | `Ours` 方差 (`|S*|`, `gap`) | `TPower-UM-SVD` (`u`, `init`) | `Δ vs TP-UM` | `TPower-PC-SVD` (`u`) | `GPower-GE-SVD` (`u`, `init`) |
 |---|---:|---:|---:|---:|---:|
-| `Synth_p20k_N1000_k4` (`3.0 GB`) | `3/3 (3/3 T1)` | `1.63 ± 0.65s` | CPU32 `>69.2s` | `>12.3×` vs CPU | `1.27 ± 0.01 GB` |
-| `Synth_p50k_N1000_k4` (`18.6 GB`) | `3/3 (3/3 T1)` | `11.30 ± 8.80s` | CPU32 `>60.7s` | `>3.7×` vs CPU | `2.00 ± 0.02 GB` |
-| **`Synth_p100k_N1000_k4` (`74.5 GB` OOM)** | **`3/3 (3/3 T1)`** | **`8.15 ± 6.74s`** | Dense OOM / CPU32 `>60.5s` | **`>9.1×` vs CPU** | **`3.23 ± 0.04 GB`** |
-| `StdCorr_OffDiag p=10k` (`0%` scr) | `3/3 (3/3 T1)` | **`1.59 ± 0.70s`** | CPU32 `>66.9s` | **`>33.7×` vs CPU** | `1.03 ± 0.00 GB` |
-| **`Sparse CCA p=4,000` (`0%` scr)** | **`3/3` (`2.1e-10..6.9e-9`)** | **`1.83 ± 1.37s`** | **`25.69 ± 0.27s` (0/3 conv)** | **`20.6 ± 14.4×`** (`7.7–36.1×`) | **`0.34 GB`** vs `2.42 GB` |
+| `RCV1_p13845_N2000_Corr_OffDiag` `0.75` | `83.67%` (`373`, `2.46e-10`) | `79.05%` (`375`, `svd`) | `+4.63 pp` | `78.58%` (`372`) | `84.55%` (`396`, `svd`) |
+| `RCV1_p13845_N2000_Corr_OffDiag` `0.55` | `90.65%` (`502`, `9.13e-11`) | `92.18%` (`504`, `svd`) | `-1.53 pp` | `91.93%` (`501`) | `96.78%` (`529`, `svd`) |
+| `RCV1_p13845_N2000_Corr_OffDiag` `0.45` | `92.69%` (`517`, `3.22e-07`) | `93.43%` (`519`, `svd`) | `-0.74 pp` | `93.18%` (`516`) | `96.78%` (`529`, `svd`) |
+| `PBMC3k_p13714_Corr_OffDiag` `0.55` | `11.90%` (`57`, `4.41e-09`) | `14.09%` (`57`, `svd`) | `-2.19 pp` | `14.09%` (`57`) | `19.31%` (`121`, `svd`) |
+| `PBMC3k_p13714_Corr_OffDiag` `0.45` | `17.00%` (`96`, `2.26e-09`) | `19.91%` (`96`, `svd`) | `-2.91 pp` | `19.91%` (`96`) | `19.31%` (`121`, `svd`) |
+| `RCV1_p47k_N2000_Raw` `5.0` | `61.23%` (`24`, `1.29e-07`) | `65.11%` (`25`, `svd`) | `-3.87 pp` | `63.55%` (`22`) | `66.54%` (`34`, `svd`) |
+| `RCV1_p47k_N2000_Raw` `3.0` | `70.41%` (`39`, `1.63e-06`) | `71.40%` (`40`, `svd`) | `-0.99 pp` | `68.85%` (`33`) | `71.22%` (`49`, `svd`) |
+| `RCV1_p47k_N2000_Raw` `1.8` | `75.40%` (`56`, `1.78e-10`) | `82.01%` (`87`, `col`) | `-6.60 pp` | `72.77%` (`45`) | `76.75%` (`71`, `svd`) |
+| `PBMC3k_p13714_Raw` `9.5` | `21.90%` (`20`, `2.01e-08`) | `23.45%` (`21`, `rand`) | `-1.54 pp` | `21.71%` (`18`) | `28.29%` (`39`, `col`) |
+| `PBMC3k_p13714_Raw` `5.5` | `33.28%` (`49`, `2.06e-08`) | `35.58%` (`51`, `rand`) | `-2.30 pp` | `34.51%` (`48`) | `37.02%` (`67`, `svd`) |
+| `PBMC3k_p13714_Raw` `2.9` | `45.68%` (`114`, `3.78e-09`) | `49.77%` (`115`, `svd`) | `-4.09 pp` | `45.65%` (`96`) | `52.69%` (`194`, `col`) |
+
+### 2.3 Block R3 (A3)：数学严格安全筛选 `Veto-1d` 全 8 真实集对照（含 80GB A100 真跑 `p=13,845`）
+
+| 数据集 (`p`, $\lambda$) | `Ours` 时间 / `|S*|` / `gap` / 显存 | `Veto-1d` `s_surv` (`CS%` / `RowMax%`) | `Veto-1d` A100 实测时间 / 间隙 / 显存 | 安全保留 `s_surv>=|S*|` | 加速比 |
+|---|---|---|---|---:|---:|
+| `RCV1_p47k_N2000_Raw` (`47,236`, `1.8`) | `4.08s` / `57` / `1.78e-10` / `3028 MB` | `2,239` (`72.3%` / `95.3%`) | `46.04s` / `1.04e-06` (`c=False`) / `1681 MB` | `True` | `11.29×` |
+| `RCV1_p13845_N2000_Corr_OffDiag` (`13,845`, `0.75`) | `2.14s` / `374` / `2.46e-10` / `1607 MB` | `13,845` (`0.0%` / `0.0%`) | `81.71s` / `2.23e-03` (`c=False`) / `26773 MB` | `True` | `38.19×` |
+| `PBMC3k_p13714_Raw` (`13,714`, `2.9`) | `6.56s` / `118` / `3.78e-09` / `1677 MB` | `1,280` (`46.8%` / `90.7%`) | `18.89s` / `7.13e-07` (`c=True`) / `914 MB` | `True` | `2.88×` |
+| `PBMC3k_p13714_Corr_OffDiag` (`13,714`, `0.55`) | `19.48s` / `58` / `7.12e-09` / `1658 MB` | `13,714` (`0.0%` / `0.0%`) | `52.63s` / `1.35e-02` (`c=False`) / `26416 MB` | `True` | `2.70×` |
+| `Gisette_p5000_N1000_Raw` (`5,000`, `2.0`) | `5.00s` / `18` / `3.46e-09` / `643 MB` | `856` (`67.4%` / `82.9%`) | `3.20s` / `7.95e-08` (`c=True`) / `265 MB` | `True` | `0.64×` |
+| `Arcene_p10k_N100_Calibrated` (`10,000`, `8.0`) | `41.21s` / `163` / `1.15e-07` / `612 MB` | `229` (`93.3%` / `97.7%`) | `23.92s` / `6.50e-07` (`c=True`) / `34 MB` | `True` | `0.58×` |
+| `Dorothea_p100000_N1150_Raw` (`100,000`, `6.071`) | `1.04s` / `9` / `1.52e-10` / `3461 MB` | `662` (`85.8%` / `99.3%`) | `2.16s` / `7.69e-08` (`c=True`) / `2058 MB` | `True` | `2.08×` |
+| `20Newsgroups_p130107_N2000_Raw` (`130,107`, `25.0`) | `87.01s` / `69` / `2.11e-04` / `7095 MB` | `203` (`90.6%` / `99.8%`) | `45.29s` / `3.09e-06` (`c=False`) / `3981 MB` | `True` | `0.52×` |
+
+### 2.4 Block R4 (A4)：显存清零重测（`StdCorr p=2k..8k`）与同算法 `inexact=True` 无超时 CPU32 对拍
+
+| 案例 | `Pure A100` 时间 / `gap` / 认证 | 洁净峰值显存 (`A` 输入) | 同算法 `CPU32` 时间 (`conv`, `to`) | 同算法 GPU vs CPU32 |
+|---|---|---:|---:|---:|
+| `StdCorr_OffDiag_p2k` (`p=2,000`) | `11.94s` / `3.50e-10` / `Tier-1 (Det. Gersh+Schur)` | `152.9 MB` (`17.3 MB`) | `110.84s` (`c=True`, `to=False`) | `9.28×` |
+| `StdCorr_OffDiag_p4k` (`p=4,000`) | `1.22s` / `3.35e-10` / `Tier-1 (Det. Gersh+Schur)` | `548.8 MB` (`26.6 MB`) | `20.55s` (`c=True`, `to=False`) | `16.91×` |
+| `StdCorr_OffDiag_p8k` (`p=8,000`) | `10.39s` / `4.35e-11` / `Tier-1 (Det. Gersh+Schur)` | `876.2 MB` (`44.8 MB`) | `84.98s` (`c=True`, `to=False`) | `8.18×` |
+| `Synth_p20k_N1000_k4` (`p=20,000`) | `1.90s` / `1.82e-09` / `Tier-1 (Det. Gersh+Schur)` | `1274.7 MB` (`160.9 MB`) | `48.60s` (`c=True`, `to=False`) | `25.56×` |
+| `RCV1_Corr_OffDiag_lam0.75` (`p=13,845`) | `2.33s` / `2.46e-10` / `Tier-1 (Det. Gersh+Schur)` | `1607.5 MB` (`219.4 MB`) | `182.20s` (`c=False`, `to=True`) | `78.23×` |
+
+## 3. 历史冻结基线完整核查表（`part0_schurlift_checks.json` & `part1_schurlift_main.json` 零修改，修复 A4 全部 5 处披露偏差）
+
+### 3.1 Part 0 Check 1：Clarabel IPM 对拍（完整披露 `pass_1e9=False` 项及根因）
+
+| 基准 (`k`, $\lambda$) | Clarabel 间隙 | `SchurLift` 间隙 | `p_err` vs Clarabel | `pass_1e9` | 弱对偶 |
+|---|---:|---:|---:|---:|---:|
+| `Pitprops p=13` (`k=2`, `lam=0.05`) | `3.71e-08` | `2.43e-15` | `2.12e-08` | `False` | `True` |
+| `Pitprops p=13` (`k=2`, `lam=0.15`) | `9.75e-13` | `9.35e-14` | `6.94e-13` | `True` | `True` |
+| `Pitprops p=13` (`k=2`, `lam=0.3`) | `6.64e-09` | `1.16e-13` | `5.33e-09` | `False` | `True` |
+| `Pitprops p=13` (`k=3`, `lam=0.15`) | `3.93e-12` | `1.40e-14` | `3.28e-12` | `True` | `True` |
+| `Spiked p=30` (`k=3`, `s*=18`) | `5.06e-08` | `1.56e-14` | `5.78e-08` | `False` | `True` |
+
+### 3.2 Part 0 Check 2：固定精确 $S^*$ 对偶提升去混淆（含 `1.00×` 边界诚实全披露）
+
+| 基准 (`|S*|/p`) | `NaiveClip` 间隙 | `Veto1j_1行` 间隙 | `AltProj3` 间隙 | `SchurLift` 间隙 | 收紧 vs `Naive` / `AltProj3` |
+|---|---:|---:|---:|---:|---:|
+| `Spiked_p150_k3_Clean` (`27/150`) | `5.30e-05` | `3.27e-05` | `1.81e-06` | `1.13e-13` | `4.68e+08×` / `1.60e+07×` |
+| `GeneModules_p200_k3` (`29/200`) | `3.49e-05` | `1.44e-02` | `7.83e-07` | `5.89e-13` | `5.92e+07×` / `1.33e+06×` |
+| `Spiked_p200_k4_p_gt_N` (`38/200`) | `1.18e-03` | `1.15e-03` | `3.05e-04` | `1.32e-04` | `8.99e+00×` / `2.32e+00×` |
+| `Spiked_p200_k3_DenseBg` (`24/200`) | `2.23e-04` | `1.19e-04` | `1.25e-05` | `5.53e-07` | `4.04e+02×` / `2.26e+01×` |
+| `Spiked_p200_k3_LowLam` (`45/200`) | `6.10e-03` | `2.68e-03` | `4.79e-04` | `4.32e-05` | `1.42e+02×` / `1.11e+01×` |
+| `Standardized_Corr_p200_k3` (`27/200`) | `3.20e-05` | `1.42e-12` | `1.92e-06` | `1.42e-12` | `2.25e+07×` / `1.35e+06×` |
+| `OffDiagOnly_p200_k3` (`22/200`) | `1.61e-13` | `1.27e-02` | `1.61e-13` | `1.61e-13` | `1.00e+00×` / `1.00e+00×` |
+
+### 3.3 Part 1 Block A：全 12 行标准 Roofline（含 `s=101/102/103` 与 `dense_a100_admm` + `dense_a100_rhpdhg` 双稠密基线）
+
+| `p` / `seed` | `Pure A100` (`gap`, `Tier`) | `Hybrid` | `CPU32` | `Dense ADMM` (`c`, `gap`) | `Dense rHPDHG` (`c`, `gap`) | Pure vs 最快 Dense | 峰值显存 (Ours / Dense) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `p=1,000` `s=101` | `1.84s` (`4.39e-10`, `Tier-1 (Det. Gersh+Schur)`) | `0.50s` | `3.22s` | `10.67s` (`True`, `7.97e-07`) | `17.77s` (`True`, `3.32e-07`) | `5.79×` | `53` / `168 MB` |
+| `p=1,000` `s=102` | `5.49s` (`5.61e-09`, `Tier-1 (Det. Gersh+Schur)`) | `1.92s` | — | `35.48s` (`False`, `5.70e-06`) | `35.19s` (`False`, `1.23e-06`) | `6.41×` | `90` / `191 MB` |
+| `p=1,000` `s=103` | `0.70s` (`2.28e-09`, `Tier-1 (Det. Gersh+Schur)`) | `0.29s` | — | `5.65s` (`True`, `8.00e-07`) | `13.10s` (`True`, `5.14e-07`) | `8.08×` | `89` / `191 MB` |
+| `p=2,000` `s=101` | `1.40s` (`7.06e-10`, `Tier-1 (Det. Gersh+Schur)`) | `0.59s` | `4.81s` | `25.99s` (`True`, `8.64e-07`) | `41.09s` (`False`, `2.28e-05`) | `18.61×` | `194` / `646 MB` |
+| `p=2,000` `s=102` | `17.73s` (`6.58e-09`, `Tier-1 (Det. Gersh+Schur)`) | `11.41s` | — | `41.13s` (`False`, `8.81e-06`) | `40.84s` (`False`, `6.57e-05`) | `2.30×` | `306` / `722 MB` |
+| `p=2,000` `s=103` | `0.49s` (`7.15e-12`, `Tier-1 (Det. Gersh+Schur)`) | `0.26s` | — | `12.40s` (`True`, `8.09e-07`) | `24.45s` (`True`, `4.65e-07`) | `25.06×` | `304` / `722 MB` |
+| `p=4,000` `s=101` | `2.24s` (`1.47e-10`, `Tier-1 (Det. Gersh+Schur)`) | `0.79s` | `6.35s` | `46.31s` (`False`, `2.74e-05`) | `48.48s` (`False`, `7.65e-04`) | `20.70×` | `695` / `2532 MB` |
+| `p=4,000` `s=102` | `3.02s` (`6.86e-09`, `Tier-1 (Det. Gersh+Schur)`) | `1.11s` | — | `46.30s` (`False`, `1.02e-04`) | `48.49s` (`False`, `1.33e-03`) | `15.33×` | `1147` / `2837 MB` |
+| `p=4,000` `s=103` | `0.50s` (`5.09e-10`, `Tier-1 (Det. Gersh+Schur)`) | `0.18s` | — | `30.31s` (`True`, `5.79e-07`) | `48.57s` (`False`, `2.32e-04`) | `61.14×` | `1147` / `2837 MB` |
+| `p=8,000` `s=101` | `2.29s` (`1.45e-10`, `Tier-1 (Det. Gersh+Schur)`) | `0.90s` | `7.90s` | `48.12s` (`False`, `3.93e-04`) | `50.53s` (`False`, `1.48e-03`) | `21.00×` | `1461` / `10059 MB` |
+| `p=12,000` `s=101` | `2.79s` (`3.36e-10`, `Tier-1 (Det. Gersh+Schur)`) | `1.11s` | `11.69s` | OOM/skip | `65.25s` (`False`, `2.39e-03`) | `23.35×` | `3372` / `22895 MB` |
+| `p=16,000` `s=101` | `1.80s` (`5.93e-10`, `Tier-1 (Det. Gersh+Schur)`) | `0.79s` | `15.00s` | OOM/skip | `137.23s` (`False`, `1.90e-03`) | `76.14×` | `5252` / `40377 MB` |
+
+## 4. Stage-0b Block S4：3-Seed `[101, 102, 103]` 超高维扩展与 Sparse CCA
+
+| 基准 | 收敛 (Tier-1 确定性) | `SchurLift` 耗时 (均值±标准差) | 峰值显存 | 对照 (`Dense A100`) |
+|---|---:|---:|---:|---:|
+| `Synth_p20k_N1000_k4` | `3/3` (`3/3` Tier-1) | `1.63 ± 0.65s` | `1266 MB` | 3-seed matrix-free scaling |
+| `Synth_p50k_N1000_k4` | `3/3` (`3/3` Tier-1) | `11.30 ± 8.80s` | `2001 MB` | Dense FP64 `18.6 GB` single matrix (`>56 GB` ADMM OOM) |
+| `Synth_p100k_N1000_k4` | `3/3` (`3/3` Tier-1) | `8.15 ± 6.74s` | `3226 MB` | Dense FP64 `74.5 GB` single matrix (OOM) |
+| `Synth_p10k_N1000_StdCorr_OffDiag` | `3/3` (`3/3` Tier-1) | `1.59 ± 0.70s` | `1026 MB` | 3-seed `0%` static screening (`StdCorr`) |
+| `Sparse CCA p=4,000` (`0%` 静态筛) | `3/3` (Tier-2 FP64) | `1.83 ± 1.37s` | `336 MB` | `25.69 ± 0.27s` (`0/3` conv, `2421 MB`, **`20.6×`**) |

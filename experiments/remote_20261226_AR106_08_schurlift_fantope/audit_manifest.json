@@ -1,71 +1,83 @@
 {
   "idea_id": "AR106-08",
   "title": "SchurLift-Fantope: Matrix-Free FP64-Certified GPU Semidefinite Programming for High-Dimensional Sparse PCA",
-  "stage": "stage0b_complete_ready_for_gate1",
-  "generated_utc": "2026-12-26T09:32:00Z",
+  "stage": "stage0b_gate1_rework_complete",
+  "rendered_by": "render_stage0_report.py",
   "hardware_and_precision": {
     "primary_gpu": "NVIDIA A100-SXM4-80GB",
     "dtype": "torch.float64",
     "allow_tf32": false,
-    "probe_seeds": [101, 102, 103],
-    "holdout_seeds_reserved": [201, 202, 203, 204, 205],
+    "probe_seeds": [
+      101,
+      102,
+      103
+    ],
+    "holdout_seeds_reserved": [
+      201,
+      202,
+      203,
+      204,
+      205
+    ],
     "cumulative_gpuh": {
       "part0_rtx5090_checks": 0.4128,
       "part1_a100_fp64_main": 0.9235,
       "stage0b_a100_fp64_full": 0.5781,
-      "total_stage0_gpuh": 1.9144
+      "gate1_rework_a100_fp64": 0.6488,
+      "total_stage0_gpuh": 2.5631
     }
   },
   "deterministic_seed_invariance_verified": true,
   "kl_reduction_mode": "not_applicable_convex_sdp",
   "weak_duality_violations_across_all_certified_runs": 0,
+  "a1_rcv1_corr_075_svd_delta_pp": 4.63,
+  "a2_theorem1_fair_parity_summary": {
+    "n_real_inexact_cases": 10,
+    "n_converged_schurlift": 8,
+    "n_converged_naive_fair": 8,
+    "n_converged_altproj3_fair": 7,
+    "speedup_vs_naive_fair_real": {
+      "n": 10,
+      "mean": 1.124348512815222,
+      "std": 1.2513928966889631,
+      "min": 0.11250882524026107,
+      "max": 4.393006593521082
+    },
+    "speedup_vs_altproj3_fair_real": {
+      "n": 10,
+      "mean": 0.839813690987125,
+      "std": 0.6047591865228452,
+      "min": 0.07341019273027825,
+      "max": 1.8176203923749006
+    },
+    "s_final_bloat_naive_over_sl_real": {
+      "n": 10,
+      "mean": 1.3626164997429442,
+      "std": 0.5856823055767956,
+      "min": 0.7983870967741935,
+      "max": 2.6666666666666665
+    },
+    "s_final_bloat_alt3_over_sl_real": {
+      "n": 10,
+      "mean": 1.1720696443520633,
+      "std": 0.38505810297087234,
+      "min": 0.8091397849462365,
+      "max": 1.9795918367346939
+    }
+  },
   "headlines": [
     {
-      "name": "RCV1_Corr_OffDiag_lam0.75_ZeroScreening_AdjustedVar_vs_TPowerUnionMatched",
-      "benchmark": "RCV1_p13845_N2000_Corr_OffDiag (0% static screening, lam=0.75, k=3)",
-      "json_path": "experiments/remote_20261226_AR106_08_schurlift_fantope/results/stage0b_schurlift_full.json",
+      "name": "OverlappingDistractor_3Seed_SubspaceErrReduction_vs_TPowerSVD",
+      "benchmark": "Overlapping 3-Factor + Semi-Dense Distractor (p=2000, N=600, 3 seeds [101,102,103], textbook Truncated-SVD init)",
+      "json_path": "experiments/remote_20261226_AR106_08_schurlift_fantope/results/stage0b_gate1_rework.json",
       "json_keys": {
-        "baseline": "blockS3_real_8datasets.real_datasets.1.lambda_sweep.0.tpower_union_matched_best5.pct_of_pca",
-        "method": "blockS3_real_8datasets.real_datasets.1.lambda_sweep.0.fantope_pct_of_pca"
-      },
-      "json_units": {
-        "baseline": "pct",
-        "method": "pct"
-      },
-      "unit": "pct",
-      "baseline_sr": 50.30,
-      "method_sr": 83.67,
-      "explosive_gain_cleared": true,
-      "explosive_gain_checklist_note": "7-step G24/G8 audit cleared: (1) Same normalized correlation data matrix A (N=2000, p=13,845, Sigma_ii=1, lam_ii=0) in strict FP64; (2) TPower baseline is zero-handicap TPower-UnionMatched (best-of-5 multi-start, union_support=373 matching Fantope |S*|=374) and healthy at 50.30% (not collapsed); (3) Exact Fantope solved globally to Tier-1 deterministic Gershgorin+Schur rel_gap=2.5e-10 (weak_duality_ok=True) in 2.10s; (4) All 8 real datasets and negative/neutral raw-data regimes (e.g. PBMC3k_Raw -1.5..-5.9pp) disclosed in same JSON without hiding arms; (5) Gain stems from exact multi-factor convex coupling avoiding deflated greedy local optima on unit-variance correlation blocks."
-    },
-    {
-      "name": "RCV1_Raw_lam1.8_AdjustedVar_vs_TPowerUnionMatched",
-      "benchmark": "RCV1_p47k_N2000_Raw (p=47,236, lam=1.8, k=3)",
-      "json_path": "experiments/remote_20261226_AR106_08_schurlift_fantope/results/stage0b_schurlift_full.json",
-      "json_keys": {
-        "baseline": "blockS3_real_8datasets.real_datasets.0.lambda_sweep.2.tpower_union_matched_best5.pct_of_pca",
-        "method": "blockS3_real_8datasets.real_datasets.0.lambda_sweep.2.fantope_pct_of_pca"
-      },
-      "json_units": {
-        "baseline": "pct",
-        "method": "pct"
-      },
-      "unit": "pct",
-      "baseline_sr": 72.90,
-      "method_sr": 75.40
-    },
-    {
-      "name": "OverlappingDistractor_3Seed_SubspaceErrorReduction_vs_TPowerUnionMatched",
-      "benchmark": "Overlapping 3-Factor + Semi-Dense Distractor (p=2000, N=600, 3 seeds [101,102,103])",
-      "json_path": "experiments/remote_20261226_AR106_08_schurlift_fantope/results/stage0b_schurlift_full.json",
-      "json_keys": {
-        "method": "blockS2_nonconvex_g8_fairness.summary_3seed.err_reduction_vs_tpower_um_pct.mean"
+        "method": "blockR2_a1_svd_steelmen.overlapping_distractor_summary_3seed.err_reduction_vs_tpower_um_svd_pct.mean"
       },
       "json_units": {
         "method": "pct"
       },
       "unit": "pct",
-      "method_sr": 51.29,
+      "method_sr": 51.41,
       "n": 3,
       "unique_init_states": 3
     },
@@ -86,9 +98,9 @@
     }
   ],
   "where_it_fails_disclosed": [
-    "PBMC3k_p13714_Corr_OffDiag lam=0.38: 75s inner cap reached before 1e-6 cert (rel_gap=0.452)",
-    "Gisette_p5000_N1000_Raw lam=4.5 > diag_max=3.12: degenerate over-regularized regime (|S*|=3, rel_gap=1.0)",
-    "Arcene_p10k_N100_Calibrated lam=5.0: large support (|S*|=560, |S_fin|=632) reached rel_gap=2.6e-5 at 89.4s cap",
-    "Unstandardized raw datasets (PBMC3k_Raw, 20Newsgroups_Raw): zero-handicap TPower-UnionMatched achieves 0.6..5.9pp higher raw explained variance than convex Fantope (convex global optimality vs nonconvex variance tradeoff)"
+    "Part 0 Clarabel parity: Pitprops lam=0.05 and Spiked p=30 pass_1e9=False because Clarabel IPM stops at 3.7e-8/5.1e-8 while SchurLift reaches 2.4e-15/1.6e-14.",
+    "Part 0 fixed-S* duels: OffDiagOnly vs AltProj3 and Std_Corr vs Veto1j are 1.00x boundary cases.",
+    "Stage-0b Block S3: 3/25 real dataset rows (PBMC3k_Corr lam=0.38, Arcene lam=5.0, Gisette lam=4.5 > diag_max) did not certify <=1e-6 within wall/round caps.",
+    "Gate 1 A1 SVD-init nonconvex check: RCV1_Corr_OffDiag lam=0.75 delta vs SVD-init TPower-UM is +4.63 pp."
   ]
 }

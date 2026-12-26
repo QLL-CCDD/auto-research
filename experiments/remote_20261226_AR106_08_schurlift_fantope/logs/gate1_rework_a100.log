@@ -1,0 +1,71 @@
+AR106-08 Gate 1 Rework starting on cuda (NVIDIA A100-SXM4-80GB), torch=2.8.0+cu128, allow_tf32=False
+  Loaded 8 real datasets: ['RCV1_p47k_N2000_Raw', 'RCV1_p13845_N2000_Corr_OffDiag', 'PBMC3k_p13714_Raw', 'PBMC3k_p13714_Corr_OffDiag', 'Gisette_p5000_N1000_Raw', 'Arcene_p10k_N100_Calibrated', 'Dorothea_p100000_N1150_Raw', '20Newsgroups_p130107_N2000_Raw']
+
+=== BLOCK R1 (A2): 100% Zero-Handicap Theorem 1 Parity (SchurLift vs NaiveClip vs AltProj3) ===
+/home/ma-user/work/qll/ar-exp/AR106-08/src/schurlift_core.py:1206: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at /pytorch/aten/src/ATen/SparseCsrTensorImpl.cpp:53.)
+  csr_mat = coo.to_sparse_csr()
+  [R1 RCV1_p47k_N2000_Raw_lam5.0_inex] SL=33.60s(c=True,sf=49,r=3,g=6.0e-07) | NaiveFair=54.02s(c=True,sf=97,r=5,g=3.9e-07)[1.61x] | Alt3Fair=56.50s(c=True,sf=97,r=5,g=1.2e-07)[1.68x]
+  [R1 RCV1_p47k_N2000_Raw_lam3.0_inex] SL=55.42s(c=True,sf=112,r=5,g=4.8e-07) | NaiveFair=56.01s(c=True,sf=113,r=5,g=8.6e-07)[1.01x] | Alt3Fair=56.50s(c=False,sf=114,r=5,g=4.4e-06)[1.02x]
+  [R1 RCV1_p47k_N2000_Raw_lam1.8_inex] SL=4.23s(c=True,sf=60,r=2,g=1.8e-10) | NaiveFair=18.56s(c=True,sf=160,r=6,g=2.7e-07)[4.39x] | Alt3Fair=7.68s(c=True,sf=104,r=4,g=1.3e-07)[1.82x]
+  [R1 RCV1_p47k_N2000_Raw_lam1.8_exact] SL=7.50s(c=True,sf=57,r=2,g=4.3e-09) | NaiveFair=9.41s(c=True,sf=160,r=6,g=2.7e-07)[1.25x] | Alt3Fair=8.90s(c=True,sf=104,r=4,g=5.3e-08)[1.19x]
+  [R1 RCV1_p13845_N2000_Corr_OffDiag_lam0.75_inex] SL=2.05s(c=True,sf=438,r=9,g=2.5e-10) | NaiveFair=2.50s(c=True,sf=462,r=8,g=1.4e-10)[1.22x] | Alt3Fair=2.02s(c=True,sf=398,r=7,g=2.4e-09)[0.99x]
+  [R1 RCV1_p13845_N2000_Corr_OffDiag_lam0.75_exact] SL=2.39s(c=True,sf=438,r=9,g=2.5e-10) | NaiveFair=2.99s(c=True,sf=462,r=8,g=1.4e-10)[1.25x] | Alt3Fair=2.89s(c=True,sf=398,r=7,g=2.7e-09)[1.21x]
+  [R1 RCV1_p13845_N2000_Corr_OffDiag_lam0.55_inex] SL=34.21s(c=True,sf=581,r=13,g=1.0e-08) | NaiveFair=7.00s(c=True,sf=590,r=10,g=6.5e-08)[0.20x] | Alt3Fair=7.64s(c=True,sf=590,r=10,g=2.5e-07)[0.22x]
+  [R1 RCV1_p13845_N2000_Corr_OffDiag_lam0.45_inex] SL=19.00s(c=True,sf=653,r=17,g=8.2e-09) | NaiveFair=11.46s(c=True,sf=718,r=12,g=8.6e-08)[0.60x] | Alt3Fair=8.29s(c=True,sf=590,r=10,g=1.7e-10)[0.44x]
+  [R1 PBMC3k_p13714_Corr_OffDiag_lam0.55_inex] SL=25.71s(c=True,sf=79,r=6,g=4.4e-09) | NaiveFair=2.89s(c=True,sf=128,r=5,g=6.3e-11)[0.11x] | Alt3Fair=1.89s(c=True,sf=96,r=4,g=2.6e-09)[0.07x]
+  [R1 PBMC3k_p13714_Corr_OffDiag_lam0.45_inex] SL=32.26s(c=True,sf=171,r=10,g=2.3e-09) | NaiveFair=4.56s(c=True,sf=251,r=8,g=1.6e-10)[0.14x] | Alt3Fair=6.60s(c=True,sf=201,r=7,g=5.7e-10)[0.20x]
+  [R1 20Newsgroups_p130107_N2000_Raw_lam25.0_inex] SL=85.86s(c=False,sf=293,r=8,g=1.3e-06) | NaiveFair=85.26s(c=False,sf=268,r=7,g=1.4e-06)[0.99x] | Alt3Fair=86.29s(c=False,sf=282,r=7,g=1.9e-06)[1.00x]
+  [R1 20Newsgroups_p130107_N2000_Raw_lam12.0_inex] SL=82.53s(c=False,sf=372,r=8,g=2.2e-06) | NaiveFair=78.83s(c=False,sf=297,r=7,g=5.4e-06)[0.96x] | Alt3Fair=78.33s(c=False,sf=301,r=7,g=9.5e-06)[0.95x]
+  [R1 StdCorr_OffDiag_p4k_s101_inex] SL=0.98s(c=True,sf=30,r=3,g=1.1e-09) | NaiveFair=0.91s(c=True,sf=50,r=3,g=4.2e-10)[0.93x] | Alt3Fair=0.97s(c=True,sf=50,r=3,g=4.2e-10)[0.99x]
+  [R1 LowLam_DenseBg_p2k_s101_inex] SL=14.43s(c=True,sf=31,r=2,g=4.3e-08) | NaiveFair=35.21s(c=False,sf=54,r=3,g=5.0e-05)[2.44x] | Alt3Fair=38.73s(c=True,sf=78,r=4,g=9.0e-09)[2.68x]
+  [R1 StdCorr_OffDiag_p4k_s102_inex] SL=2.00s(c=True,sf=29,r=3,g=2.1e-09) | NaiveFair=1.53s(c=True,sf=48,r=3,g=1.3e-09)[0.77x] | Alt3Fair=1.52s(c=True,sf=48,r=3,g=1.3e-09)[0.76x]
+  [R1 LowLam_DenseBg_p2k_s102_inex] SL=2.98s(c=True,sf=33,r=3,g=1.5e-09) | NaiveFair=3.21s(c=True,sf=50,r=2,g=8.5e-11)[1.08x] | Alt3Fair=3.00s(c=True,sf=50,r=2,g=8.5e-11)[1.01x]
+  [R1 StdCorr_OffDiag_p4k_s103_inex] SL=1.01s(c=True,sf=28,r=3,g=1.7e-09) | NaiveFair=1.08s(c=True,sf=49,r=3,g=1.1e-09)[1.07x] | Alt3Fair=0.95s(c=True,sf=49,r=3,g=1.1e-09)[0.94x]
+  [R1 LowLam_DenseBg_p2k_s103_inex] SL=1.90s(c=True,sf=31,r=2,g=4.5e-10) | NaiveFair=15.18s(c=True,sf=51,r=2,g=9.5e-10)[7.97x] | Alt3Fair=2.83s(c=True,sf=51,r=2,g=1.4e-09)[1.48x]
+  [R1 SUMMARY] real conv: SL=8/10, NaiveFair=8/10, Alt3Fair=7/10 | mean speedup vs NaiveFair=1.12x, vs Alt3Fair=0.84x
+
+=== BLOCK R2 (A1): Textbook SVD-Init TPower & Multi-Start SVD GPower_L1 Re-Verification ===
+  [R2-Synth s=101] SubspaceErr: Ours=0.971(u=50) | TP-UM-SVD=2.125(u=51,init=svd) | TP-PC-SVD=2.081(u=48) | GP-GE-SVD=2.042(u=54,init=svd) | DensePCA=2.139 | Reduc vs TP-UM=+54.3%
+  [R2-Synth s=102] SubspaceErr: Ours=1.010(u=50) | TP-UM-SVD=2.083(u=51,init=rand) | TP-PC-SVD=2.069(u=48) | GP-GE-SVD=2.041(u=57,init=svd) | DensePCA=2.139 | Reduc vs TP-UM=+51.5%
+  [R2-Synth s=103] SubspaceErr: Ours=1.089(u=46) | TP-UM-SVD=2.112(u=48,init=svd) | TP-PC-SVD=2.123(u=45) | GP-GE-SVD=2.023(u=99,init=svd) | DensePCA=2.158 | Reduc vs TP-UM=+48.4%
+  [R2-Real RCV1_p13845_N2000_Corr_OffDiag lam=0.75] Ours=83.67%(u=373,g=2.5e-10) | TP-UM-SVD=79.05%(u=375,init=svd) [+4.63pp] | TP-PC-SVD=78.58%(u=372) | GP-GE-SVD=84.55%(u=396,init=svd)
+  [R2-Real RCV1_p13845_N2000_Corr_OffDiag lam=0.55] Ours=90.65%(u=502,g=9.1e-11) | TP-UM-SVD=92.18%(u=504,init=svd) [-1.53pp] | TP-PC-SVD=91.93%(u=501) | GP-GE-SVD=96.78%(u=529,init=svd)
+  [R2-Real RCV1_p13845_N2000_Corr_OffDiag lam=0.45] Ours=92.69%(u=517,g=3.2e-07) | TP-UM-SVD=93.43%(u=519,init=svd) [-0.74pp] | TP-PC-SVD=93.18%(u=516) | GP-GE-SVD=96.78%(u=529,init=svd)
+  [R2-Real PBMC3k_p13714_Corr_OffDiag lam=0.55] Ours=11.90%(u=57,g=4.4e-09) | TP-UM-SVD=14.09%(u=57,init=svd) [-2.19pp] | TP-PC-SVD=14.09%(u=57) | GP-GE-SVD=19.31%(u=121,init=svd)
+  [R2-Real PBMC3k_p13714_Corr_OffDiag lam=0.45] Ours=17.00%(u=96,g=2.3e-09) | TP-UM-SVD=19.91%(u=96,init=svd) [-2.91pp] | TP-PC-SVD=19.91%(u=96) | GP-GE-SVD=19.31%(u=121,init=svd)
+  [R2-Real RCV1_p47k_N2000_Raw lam=5.0] Ours=61.23%(u=24,g=1.3e-07) | TP-UM-SVD=65.11%(u=25,init=svd) [-3.87pp] | TP-PC-SVD=63.55%(u=22) | GP-GE-SVD=66.54%(u=34,init=svd)
+  [R2-Real RCV1_p47k_N2000_Raw lam=3.0] Ours=70.41%(u=39,g=1.6e-06) | TP-UM-SVD=71.40%(u=40,init=svd) [-0.99pp] | TP-PC-SVD=68.85%(u=33) | GP-GE-SVD=71.22%(u=49,init=svd)
+  [R2-Real RCV1_p47k_N2000_Raw lam=1.8] Ours=75.40%(u=56,g=1.8e-10) | TP-UM-SVD=82.01%(u=87,init=col) [-6.60pp] | TP-PC-SVD=72.77%(u=45) | GP-GE-SVD=76.75%(u=71,init=svd)
+  [R2-Real PBMC3k_p13714_Raw lam=9.5] Ours=21.90%(u=20,g=2.0e-08) | TP-UM-SVD=23.45%(u=21,init=rand) [-1.54pp] | TP-PC-SVD=21.71%(u=18) | GP-GE-SVD=28.29%(u=39,init=col)
+  [R2-Real PBMC3k_p13714_Raw lam=5.5] Ours=33.28%(u=49,g=2.1e-08) | TP-UM-SVD=35.58%(u=51,init=rand) [-2.30pp] | TP-PC-SVD=34.51%(u=48) | GP-GE-SVD=37.02%(u=67,init=svd)
+  [R2-Real PBMC3k_p13714_Raw lam=2.9] Ours=45.68%(u=114,g=3.8e-09) | TP-UM-SVD=49.77%(u=115,init=svd) [-4.09pp] | TP-PC-SVD=45.65%(u=96) | GP-GE-SVD=52.69%(u=194,init=col)
+
+=== BLOCK R3 (A3): Sound Rank-k Static Safe Screening (Veto-1d) across ALL 8 Real Datasets ===
+  [R3 RCV1_p47k_N2000_Raw lam=1.8] Ours=4.08s(|S*|=57,g=1.8e-10,MB=3028) | Veto1d_Sound: s_surv=2239(CS=72.3%,RowMax=95.3%) 46.04s(g=1.0e-06,c=False,MB=1681) | supp_ok=True
+  [R3 RCV1_p13845_N2000_Corr_OffDiag lam=0.75] Ours=2.14s(|S*|=374,g=2.5e-10,MB=1607) | Veto1d_Sound: s_surv=13845(CS=0.0%,RowMax=0.0%) 81.71s(g=2.2e-03,c=False,MB=26773) | supp_ok=True
+  [R3 PBMC3k_p13714_Raw lam=2.9] Ours=6.56s(|S*|=118,g=3.8e-09,MB=1677) | Veto1d_Sound: s_surv=1280(CS=46.8%,RowMax=90.7%) 18.89s(g=7.1e-07,c=True,MB=914) | supp_ok=True
+  [R3 PBMC3k_p13714_Corr_OffDiag lam=0.55] Ours=19.48s(|S*|=58,g=7.1e-09,MB=1658) | Veto1d_Sound: s_surv=13714(CS=0.0%,RowMax=0.0%) 52.63s(g=1.4e-02,c=False,MB=26416) | supp_ok=True
+  [R3 Gisette_p5000_N1000_Raw lam=2.0] Ours=5.00s(|S*|=18,g=3.5e-09,MB=643) | Veto1d_Sound: s_surv=856(CS=67.4%,RowMax=82.9%) 3.20s(g=8.0e-08,c=True,MB=265) | supp_ok=True
+  [R3 Arcene_p10k_N100_Calibrated lam=8.0] Ours=41.21s(|S*|=163,g=1.1e-07,MB=612) | Veto1d_Sound: s_surv=229(CS=93.3%,RowMax=97.7%) 23.92s(g=6.5e-07,c=True,MB=34) | supp_ok=True
+  [R3 Dorothea_p100000_N1150_Raw lam=6.071] Ours=1.04s(|S*|=9,g=1.5e-10,MB=3461) | Veto1d_Sound: s_surv=662(CS=85.8%,RowMax=99.3%) 2.16s(g=7.7e-08,c=True,MB=2058) | supp_ok=True
+  [R3 20Newsgroups_p130107_N2000_Raw lam=25.0] Ours=87.01s(|S*|=69,g=2.1e-04,MB=7095) | Veto1d_Sound: s_surv=203(CS=90.6%,RowMax=99.8%) 45.29s(g=3.1e-06,c=False,MB=3981) | supp_ok=True
+
+=== BLOCK R4 (A4): Clean Peak HBM (StdCorr p=2k..8k) & Same-Algorithm GPU Pass ===
+  [R4 StdCorr_OffDiag_p2k] PureA100=11.94s | clean_peak_MB=152.9 (A=17.3MB) | gap=3.5e-10 (deterministic_sound_gershgorin_schur)
+  [R4 StdCorr_OffDiag_p4k] PureA100=1.22s | clean_peak_MB=548.8 (A=26.6MB) | gap=3.3e-10 (deterministic_sound_gershgorin_schur)
+  [R4 StdCorr_OffDiag_p8k] PureA100=10.39s | clean_peak_MB=876.2 (A=44.8MB) | gap=4.4e-11 (deterministic_sound_gershgorin_schur)
+  [R4 Synth_p20k_N1000_k4] PureA100=1.90s | clean_peak_MB=1274.7 (A=160.9MB) | gap=1.8e-09 (deterministic_sound_gershgorin_schur)
+  [R4 RCV1_Corr_OffDiag_lam0.75] PureA100=2.33s | clean_peak_MB=1607.5 | gap=2.5e-10
+
+GATE 1 REWORK GPU PASS DONE! Saved to /home/ma-user/work/qll/ar-exp/AR106-08/results/stage0b_gate1_rework.json (total=2335.5s = 0.6488 GPUh)
+
+=== BLOCK R4 CPU-ONLY BACKFILL (CUDA disabled, 32 threads, inexact=True, cap=180s) ===
+/home/ma-user/work/qll/ar-exp/AR106-08/src/schurlift_core.py:1206: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at /pytorch/aten/src/ATen/SparseCsrTensorImpl.cpp:53.)
+  csr_mat = coo.to_sparse_csr()
+  [R4-CPU32 StdCorr_OffDiag_p2k] CPU32=110.84s(c=True,to=False) vs PureA100=11.94s -> 9.28x
+  [R4-CPU32 StdCorr_OffDiag_p4k] CPU32=20.55s(c=True,to=False) vs PureA100=1.22s -> 16.91x
+  [R4-CPU32 StdCorr_OffDiag_p8k] CPU32=84.98s(c=True,to=False) vs PureA100=10.39s -> 8.18x
+  [R4-CPU32 Synth_p20k_N1000_k4] CPU32=48.60s(c=True,to=False) vs PureA100=1.90s -> 25.56x
+  [R4-CPU32 RCV1_Corr_OffDiag_lam0.75] CPU32=182.20s(c=False,to=True) vs PureA100=2.33s -> 78.23x
+
+REWORK CPU-ONLY BACKFILL DONE! (513.8s, 0.0000 GPUh)
