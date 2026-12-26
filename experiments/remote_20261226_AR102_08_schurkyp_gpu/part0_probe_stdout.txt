@@ -1,0 +1,29 @@
+=== AR102-08 Part 0 Probe (with Review #77 P0-1..P0-4) on NVIDIA A100-SXM4-80GB ===
+
+=== TEST 1 (P0-1): A100 FP64 Kernel & Partial-Eigh Roofline ===
+  hippo   n= 128 (N= 260) | dgees=  67.0ms sign_set=258.7ms | WF= 3.70ms (err=4.4e-14) Sign(10)= 0.76ms ( 0.2x) CPU=  96.1ms | full_eigh= 6.83ms part_eigh=12.46ms ( 0.5x, err=1.1e-04) | iter_WF+Part=19.85ms vs Sign+Part=13.98ms (0.70x) eigh%=63%
+  hippo   n= 256 (N= 516) | dgees= 115.7ms sign_set= 17.6ms | WF= 8.45ms (err=5.4e-14) Sign(11)= 2.26ms ( 0.3x) CPU= 141.6ms | full_eigh=12.84ms part_eigh= 6.58ms ( 2.0x, err=1.8e-04) | iter_WF+Part=23.47ms vs Sign+Part=11.11ms (0.47x) eigh%=28%
+  hippo   n= 512 (N=1028) | dgees= 516.8ms sign_set= 50.3ms | WF=19.37ms (err=8.0e-14) Sign(12)= 1.51ms ( 0.1x) CPU=1571.4ms | full_eigh=25.29ms part_eigh= 5.88ms ( 4.3x, err=2.6e-04) | iter_WF+Part=44.61ms vs Sign+Part= 8.89ms (0.20x) eigh%=13%
+  hippo   n=1024 (N=2052) | dgees=1546.3ms sign_set=121.7ms | WF=49.70ms (err=1.4e-13) Sign(13)= 7.04ms ( 0.1x) CPU=13732.3ms | full_eigh=48.95ms part_eigh= 3.98ms (12.3x, err=3.8e-04) | iter_WF+Part=103.37ms vs Sign+Part=18.05ms (0.17x) eigh%=4%
+  advdiff n= 256 (N= 516) | dgees= 221.4ms sign_set= 11.5ms | WF= 2.60ms (err=4.8e-16) Sign( 7)= 0.59ms ( 0.2x) CPU=  77.1ms | full_eigh=12.81ms part_eigh= 6.73ms ( 1.9x, err=1.7e-04) | iter_WF+Part=11.93ms vs Sign+Part= 7.92ms (0.66x) eigh%=56%
+  advdiff n= 512 (N=1028) | dgees= 800.0ms sign_set= 58.9ms | WF= 6.88ms (err=1.0e-15) Sign( 7)= 0.64ms ( 0.1x) CPU=1029.4ms | full_eigh=25.07ms part_eigh= 7.36ms ( 3.4x, err=2.7e-04) | iter_WF+Part=21.12ms vs Sign+Part= 8.65ms (0.41x) eigh%=35%
+  advdiff n=1024 (N=2052) | dgees=2821.6ms sign_set= 47.9ms | WF=15.70ms (err=2.4e-15) Sign( 8)= 2.46ms ( 0.2x) CPU=13491.2ms | full_eigh=50.42ms part_eigh= 3.91ms (12.9x, err=3.8e-04) | iter_WF+Part=35.32ms vs Sign+Part= 8.84ms (0.25x) eigh%=11%
+
+=== TEST 2 & 3 (P0-1/2/4): Full-Width p=n Lur'e IQC + AdvDiff + Family 3 ===
+
+--- Lur'e-IQC: hippo n=64 p=8 (N=76) beta=None ---
+  [Clarabel          ] g2=0.043634 | set=0.94s (dgees=0.00s) sol=31.71s tot=32.65s | it=6 (1e-5@-,1e-6@-) | kkt_op=4.3e-02 kkt_str=2.7e+01 lminP=1.1e-04 rZ@1e-3=76
+  [Veto-1h QN+ARE    ] g2=0.021515 err=2.21e-02 | set=0.00s (dgees=0.00s) sol=11.58s tot=11.58s | it=10 (1e-5@-,1e-6@-) | kkt_op=nan kkt_str=nan lminP=3.6e-05
+  [SchurKYP WF+Part  ] g2=0.020615 err=2.30e-02 | set=0.83s (dgees=0.00s) sol=38.17s tot=39.00s | it=3000 (1e-5@-,1e-6@-) lyap=34% eigh=41% | kkt_op=1.1e-03 kkt_str=2.4e-03 lminP=1.1e-04 rZ@1e-3=6
+  [Veto1g-Sign+Part  ] g2=0.020448 err=2.32e-02 | set=0.09s (dgees=0.00s) sol=34.01s tot=34.10s | it=3000 (1e-5@-,1e-6@-) lyap=30% eigh=45% | kkt_op=1.3e-03 kkt_str=2.4e-03 lminP=1.1e-04 rZ@1e-3=6
+  [Veto1c-Ruiz-P     ] g2=0.498867 err=4.55e-01 | set=0.07s (dgees=0.00s) sol=9.82s tot=9.89s | it=1500 (1e-5@-,1e-6@-) | kkt_op=4.1e+00 kkt_str=4.1e+00 lminP=3.7e-01 rZ@1e-3=47
+
+--- Lur'e-IQC: hippo n=32 p=32 (N=68) beta=None ---
+  [Clarabel          ] g2=13.606142 | set=0.23s (dgees=0.00s) sol=43.07s tot=43.31s | it=2 (1e-5@-,1e-6@-) | kkt_op=7.5e-01 kkt_str=8.3e+01 lminP=2.2e-02 rZ@1e-3=68
+  [Veto-1h QN+ARE    ] g2=0.055843 err=9.96e-01 | set=0.00s (dgees=0.00s) sol=2.17s tot=2.17s | it=19 (1e-5@-,1e-6@-) | kkt_op=nan kkt_str=nan lminP=2.8e-04
+  [SchurKYP WF+Part  ] g2=0.054954 err=9.96e-01 | set=0.58s (dgees=0.00s) sol=27.65s tot=28.23s | it=3000 (1e-5@-,1e-6@-) lyap=19% eigh=51% | kkt_op=1.1e-03 kkt_str=1.1e-03 lminP=5.3e-04 rZ@1e-3=6
+  [SchurKYP WF+Full  ] g2=0.054961 err=9.96e-01 | set=0.55s (dgees=0.00s) sol=24.48s tot=25.03s | it=3000 (1e-5@-,1e-6@-) lyap=23% eigh=42% | kkt_op=1.1e-03 kkt_str=1.1e-03 lminP=5.3e-04 rZ@1e-3=6
+  [Veto1g-Sign+Part  ] g2=0.054953 err=9.96e-01 | set=0.10s (dgees=0.00s) sol=32.20s tot=32.31s | it=3000 (1e-5@-,1e-6@-) lyap=28% eigh=45% | kkt_op=1.1e-03 kkt_str=1.1e-03 lminP=5.3e-04 rZ@1e-3=6
+  [Veto1c-Ruiz-P     ] g2=0.497223 err=9.63e-01 | set=0.06s (dgees=0.00s) sol=9.29s tot=9.36s | it=1500 (1e-5@-,1e-6@-) | kkt_op=1.0e+00 kkt_str=1.0e+00 lminP=4.3e-01 rZ@1e-3=20
+
+--- Lur'e-IQC: hippo n=64 p=64 (N=132) beta=None ---
