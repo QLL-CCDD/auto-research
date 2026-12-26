@@ -1407,6 +1407,7 @@ def certify_dual_moment(
     check_kernel_residual: bool = True,
     buf_z: Optional[torch.Tensor] = None,
     buf_u: Optional[torch.Tensor] = None,
+    n_restarts: int = 1,
 ) -> Dict[str, object]:
     """Certify global lower bound via the full-rank implicit SOS Gram operator:
         Q_cert = M(W^-1 (p - gamma d_gamma - S^T lam) - w_bar) + L^T L.
@@ -1451,14 +1452,22 @@ def certify_dual_moment(
             out.add_(torch.mm(torch.mm(V, L_mat.t()), L_mat))
         return out
 
-    lanc = block_lanczos_min_eig(
-        matvec_Q,
-        N=op.N,
-        device=op.device,
-        block_size=lanczos_block,
-        max_steps=lanczos_steps,
-        tol=1e-10,
-    )
+    lanc = None
+    best_safe_eig = float("inf")
+    for r_i in range(max(1, n_restarts)):
+        cur_lanc = block_lanczos_min_eig(
+            matvec_Q,
+            N=op.N,
+            device=op.device,
+            block_size=lanczos_block,
+            max_steps=lanczos_steps,
+            tol=1e-10,
+            seed=12345 + 54321 * r_i,
+        )
+        safe_eig = cur_lanc["min_eig"] - cur_lanc["explicit_residual"]
+        if safe_eig < best_safe_eig:
+            best_safe_eig = safe_eig
+            lanc = cur_lanc
     lam_min = lanc["min_eig"]
     exp_res = lanc["explicit_residual"]
     gamma_cert = gamma + op.tau * (lam_min - exp_res) - delta_fp64
@@ -1499,6 +1508,7 @@ class TriSOSDualSolver:
         self,
         op,
         precond_mode: str = "W_inv",
+        use_zperp: bool = True,
         rank_init: int = 4,
         rank_max: int = 16,
         rho_init: Optional[float] = None,
@@ -1511,6 +1521,7 @@ class TriSOSDualSolver:
         self.op = op
         self.precond_mode = precond_mode
         self.weighted = (precond_mode == "W_inv")
+        self.use_zperp = use_zperp
         self.rank_init = rank_init
         self.rank_max = rank_max
         self.rho_init = rho_init
@@ -1692,6 +1703,7 @@ class TriSOSDualSolver:
         total_escapes = 0
         prev_viol = float("inf")
         best_cert_val = -float("inf")
+        best_cert_meta = None
 
         def eval_obj_only(U_cand: torch.Tensor) -> float:
             op.M_star(U_cand, out=buf_u)
@@ -1819,12 +1831,13 @@ class TriSOSDualSolver:
                 gamma = gamma + alpha_d * (float(info["gamma_eff"]) - gamma)
                 if is_inhom_sph:
                     lam = lam + alpha_d * (info["lam_eff"] - lam)
-                L_list.append(U.clone() * math.sqrt(alpha_d * rho_perp))
-                L_mat = torch.cat(L_list, dim=0).contiguous()
-                # Recompute y(U) in-place into buf_z for w_bar update (zero extra VRAM!)
-                op.M_star(U, out=buf_u)
-                op.mul_w_inv(buf_u, out=buf_z)
-                w_bar.add_(buf_z, alpha=alpha_d * rho_perp)
+                if self.use_zperp:
+                    L_list.append(U.clone() * math.sqrt(alpha_d * rho_perp))
+                    L_mat = torch.cat(L_list, dim=0).contiguous()
+                    # Recompute y(U) in-place into buf_z for w_bar update (zero extra VRAM!)
+                    op.M_star(U, out=buf_u)
+                    op.mul_w_inv(buf_u, out=buf_z)
+                    w_bar.add_(buf_z, alpha=alpha_d * rho_perp)
 
                 # Gentle adaptive penalty growth (only escalate 1.6x when inner subproblem converged!)
                 if viol > 0.65 * prev_viol:
@@ -1844,19 +1857,41 @@ class TriSOSDualSolver:
             elapsed = time.perf_counter() - t_start
 
             # Certificate check + 1D Frank-Wolfe negative-curvature escape (active from outer=1!)
+            # Always check_kernel_residual=True (reuses buf_u in-place, zero extra VRAM) so
+            # every candidate best_sound_lb has its OWN verified kernel_res & delta_fp64!
             cert_val = float("nan")
             lmin_Q = float("nan")
             do_check = (outer in (1, 2, 4) or outer % 3 == 0 or viol <= tol_perp * 5.0 or outer == max_outer or not sub_ok)
             if do_check:
+                if self.use_zperp:
+                    L_cert = L_mat
+                    w_cert = w_bar
+                else:
+                    # Pure-penalty dual certificate for NoZperp: Z_perp = rho_perp * (U^T U - M(y))
+                    op.M_star(U, out=buf_u)
+                    op.mul_w_inv(buf_u, out=w_bar)
+                    w_bar.mul_(rho_perp)
+                    L_cert = U * math.sqrt(rho_perp)
+                    w_cert = w_bar
                 cdict = certify_dual_moment(
-                    op, p, gamma, lam, L_mat, w_bar,
-                    lanczos_steps=40, lanczos_block=4, check_kernel_residual=False,
+                    op, p, gamma, lam, L_cert, w_cert,
+                    lanczos_steps=40, lanczos_block=4, check_kernel_residual=True,
                     buf_z=buf_z, buf_u=buf_u,
                 )
+                if not self.use_zperp:
+                    w_bar.zero_()
                 cert_val = cdict["gamma_cert_spec"]
                 lmin_Q = cdict["lam_min_Qcert"]
                 if cert_val > best_cert_val:
                     best_cert_val = cert_val
+                    best_cert_meta = {
+                        "outer": outer,
+                        "gamma_cert_spec": float(cert_val),
+                        "kernel_residual_fro": float(cdict["kernel_residual_fro"]),
+                        "delta_fp64": float(cdict["delta_fp64"]),
+                        "lam_min_Qcert": float(lmin_Q),
+                        "lanczos_explicit_res": float(cdict["lanczos_explicit_res"]),
+                    }
 
                 # 1D Frank-Wolfe line search along v_min of Q_cert (NO viol lockout!)
                 if self.rank_adaptive and lmin_Q < -tol_gap * max(1.0, c_fro) / op.tau:
@@ -1912,15 +1947,32 @@ class TriSOSDualSolver:
                     break
 
         # Final full-precision certification reusing buf_z & buf_u IN-PLACE (zero extra O(m) VRAM!)
+        if self.use_zperp:
+            L_final = L_mat
+            w_final = w_bar
+        else:
+            op.M_star(U, out=buf_u)
+            op.mul_w_inv(buf_u, out=w_bar)
+            w_bar.mul_(rho_perp)
+            L_final = U * math.sqrt(rho_perp)
+            w_final = w_bar
         final_cert = certify_dual_moment(
-            op, p, gamma, lam, L_mat, w_bar,
-            lanczos_steps=50, lanczos_block=4, check_kernel_residual=True,
-            buf_z=buf_z, buf_u=buf_u,
+            op, p, gamma, lam, L_final, w_final,
+            lanczos_steps=55, lanczos_block=4, check_kernel_residual=True,
+            buf_z=buf_z, buf_u=buf_u, n_restarts=2,
         )
         del buf_u, buf_z
-        # Keep the tighter of final vs best intermediate (both are 100% sound lower bounds!)
-        best_sound_lb = max(final_cert["gamma_cert_spec"], best_cert_val)
-        final_cert["best_sound_lb"] = float(best_sound_lb)
+        # Keep the tighter of final vs best verified intermediate, AND record its exact matched metadata!
+        if final_cert["gamma_cert_spec"] >= best_cert_val or best_cert_meta is None:
+            final_cert["best_sound_lb"] = float(final_cert["gamma_cert_spec"])
+            final_cert["best_kernel_residual_fro"] = float(final_cert["kernel_residual_fro"])
+            final_cert["best_delta_fp64"] = float(final_cert["delta_fp64"])
+            final_cert["best_cert_outer"] = len(history)
+        else:
+            final_cert["best_sound_lb"] = float(best_cert_meta["gamma_cert_spec"])
+            final_cert["best_kernel_residual_fro"] = float(best_cert_meta["kernel_residual_fro"])
+            final_cert["best_delta_fp64"] = float(best_cert_meta["delta_fp64"])
+            final_cert["best_cert_outer"] = int(best_cert_meta["outer"])
 
         return {
             "U": U,
