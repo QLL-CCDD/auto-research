@@ -13,6 +13,7 @@ two-tier overflow fallback, equal-VRAM reserve pool, unlimited nodes, full 30s/8
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -78,6 +79,21 @@ CONFIRM_CONFIGS = [
 CONFIRM_SEEDS = [101, 102, 103, 104, 105]
 
 
+def ensemble_fingerprint(ens, flat_ens: Dict) -> Tuple[str, int]:
+    """Deterministic SHA256 fingerprint of all tree structures & leaf weights plus total leaf count."""
+    h = hashlib.sha256()
+    h.update(np.float64(ens.base_margin).tobytes())
+    for k in ("tree_node_ptr", "left_child", "right_child", "split_feat", "split_thresh", "leaf_value", "is_leaf"):
+        arr = flat_ens[k].cpu().numpy() if hasattr(flat_ens[k], "cpu") else np.asarray(flat_ens[k])
+        h.update(arr.tobytes())
+    is_leaf = flat_ens["is_leaf"].cpu().numpy() if hasattr(flat_ens["is_leaf"], "cpu") else np.asarray(flat_ens["is_leaf"])
+    return h.hexdigest(), int(np.sum(is_leaf != 0))
+
+
+def unbiased_gmean(ratios: List[float]) -> float:
+    return float(np.exp(np.mean(np.log(np.maximum(np.asarray(ratios, dtype=np.float64), 1e-12)))))
+
+
 def get_fixed_disjoint_split(ds_name: str, data_dir: str, dtype_str: str) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Fixed canonical train/test partition (random_state=2026) so the 5 held-out slices
@@ -117,7 +133,8 @@ def make_slice_boxes(ens, X_te: np.ndarray, eps: float, start_idx: int, n_querie
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", default="/root/qll/ar-exp/AR105-11/data")
-    parser.add_argument("--out", default="/root/qll/ar-exp/AR105-11/results/tier2_5seed_confirm.json")
+    parser.add_argument("--out", default="/root/qll/ar-exp/AR105-11/results/tier2_5seed_confirm_v2.json")
+    parser.add_argument("--skip-n1", action="store_true", help="Skip N=1 seed101 sub-block (already recorded in frozen v1 JSON)")
     args = parser.parse_args()
 
     t_global0 = time.perf_counter()
@@ -164,14 +181,19 @@ def main():
 
         for s_idx, seed in enumerate(CONFIRM_SEEDS):
             slice_start = s_idx * 100
-            bst, ens = train_and_extract(cfg["fw"], X_tr, y_tr, n_trees=cfg["T"], max_depth=cfg["d"], seed=seed)
+            # 85% stratified subsample per seed -> 5 genuinely distinct independent models!
+            X_tr_sub, _, y_tr_sub, _ = train_test_split(
+                X_tr, y_tr, train_size=0.85, random_state=int(seed), stratify=y_tr
+            )
+            bst, ens = train_and_extract(cfg["fw"], X_tr_sub, y_tr_sub, n_trees=cfg["T"], max_depth=cfg["d"], seed=seed)
             ext_audit = verify_model_extraction(cfg["fw"], bst, ens, X_te[:200])
             flat_ens = pack_ensemble_flat(ens)
+            model_sha, model_leaves = ensemble_fingerprint(ens, flat_ens)
             x_lo, x_hi, signs = make_slice_boxes(ens, X_te, eps=cfg["eps"], start_idx=slice_start, n_queries=100)
             Q = len(signs)
             boxes_tuple = [(x_lo[q], x_hi[q], float(signs[q])) for q in range(Q)]
 
-            # Locked G29 DualTree-GPU
+            # Locked G29 DualTree-GPU (symmetric 30.0s time limit)
             dt_q100 = solve_batch_dualtree_gpu_e2e(
                 ens, flat_ens, x_lo, x_hi, signs,
                 mode="gs_mplp", dtype=torch.float32,
@@ -182,7 +204,7 @@ def main():
             )
             dt_opt = sum(1 for r in dt_q100["per_query"] if r["optimal"])
 
-            # Un-nerfed NaiveBnB-GPU (equal-VRAM reserve, zero hard break, unlimited nodes, full 30s)
+            # Un-nerfed NaiveBnB-GPU (symmetric 30.0s time limit aligned 100% with DualTree-GPU!)
             nb_pool_cap = compute_equal_vram_pool_nodes(
                 dt_q100["peak_vram_mib"], ens.n_features, len(ens.trees), dt_q100["n_words_u64"]
             )
@@ -190,14 +212,14 @@ def main():
                 ens, flat_ens, x_lo, x_hi, signs,
                 mode="naive_bnb", dtype=torch.float32,
                 branch_mode=0, root_fanout_p=0, batch_size=4096, tol=ABS_GAP_SYM,
-                time_limit=20.0, max_nodes_per_query=0, max_pool_size=nb_pool_cap,
+                time_limit=30.0, max_nodes_per_query=0, max_pool_size=nb_pool_cap,
                 working_pool_cap=65536, compile_threads=16,
             )
             nb_opt = sum(1 for r in nb_q100["per_query"] if r["optimal"])
 
-            # Fair 16-process HiGHS & Veritas on full Q=100
-            h16 = solve_highs_batch_parallel(ens, boxes_tuple, time_limit_per_query=3.0, n_workers=16, abs_gap=ABS_GAP_SYM)
-            v16 = solve_veritas_batch_parallel(ens, boxes_tuple, time_limit_per_query=2.0, n_workers=16)
+            # Fair 16-process HiGHS (4.0s/q) & Veritas (2.5s/q) aligned with Stage-0a!
+            h16 = solve_highs_batch_parallel(ens, boxes_tuple, time_limit_per_query=4.0, n_workers=16, abs_gap=ABS_GAP_SYM)
+            v16 = solve_veritas_batch_parallel(ens, boxes_tuple, time_limit_per_query=2.5, n_workers=16)
 
             wit_audit = verify_witness_batch_against_raw_lib(
                 cfg["fw"], bst, ens, x_lo, x_hi, signs, dt_q100["per_query"]
@@ -230,6 +252,10 @@ def main():
 
             per_seed_records.append({
                 "seed": seed,
+                "train_subsample_frac": 0.85,
+                "train_n_samples": int(len(X_tr_sub)),
+                "model_sha256": model_sha,
+                "model_total_leaves": model_leaves,
                 "disjoint_test_slice": [slice_start, slice_start + Q],
                 "Q": Q,
                 "extract_audit": ext_audit,
@@ -272,8 +298,8 @@ def main():
                 flush=True,
             )
 
-            # Seed 101: paired N=1 latency (n=15) for per-query Wilcoxon p < 1e-4
-            if seed == 101:
+            # Seed 101: paired N=1 latency (n=10) unless --skip-n1 is set
+            if seed == 101 and (not args.skip_n1):
                 at_pos = build_veritas_addtree(ens, sign=1.0)
                 at_neg = build_veritas_addtree(ens, sign=-1.0)
                 is_f32_flag = (cfg["fw"] == "xgboost")
@@ -327,6 +353,9 @@ def main():
                 _, p_h = sp_stats.wilcoxon(h1_l, dt_l, alternative="greater")
                 _, p_v = sp_stats.wilcoxon(v1_l, dt_l, alternative="greater")
                 _, p_nb = sp_stats.wilcoxon(nb_l, dt_l, alternative="greater")
+                _, p_h_2s = sp_stats.wilcoxon(h1_l, dt_l, alternative="two-sided")
+                _, p_v_2s = sp_stats.wilcoxon(v1_l, dt_l, alternative="two-sided")
+                _, p_nb_2s = sp_stats.wilcoxon(nb_l, dt_l, alternative="two-sided")
                 n1_seed101 = {
                     "n": n1_n,
                     "time_limit_s": n1_tl,
@@ -344,9 +373,12 @@ def main():
                     "gmean_speedup_vs_highs1t": float(shifted_gmean(h1_l) / max(shifted_gmean(dt_l), 1e-6)),
                     "gmean_speedup_vs_veritas": float(shifted_gmean(v1_l) / max(shifted_gmean(dt_l), 1e-6)),
                     "gmean_speedup_vs_naive_unnerfed": float(shifted_gmean(nb_l) / max(shifted_gmean(dt_l), 1e-6)),
-                    "wilcoxon_p_vs_highs1t": float(p_h),
-                    "wilcoxon_p_vs_veritas": float(p_v),
-                    "wilcoxon_p_vs_naive_unnerfed": float(p_nb),
+                    "wilcoxon_p_one_sided_vs_highs1t": float(p_h),
+                    "wilcoxon_p_two_sided_vs_highs1t": float(p_h_2s),
+                    "wilcoxon_p_one_sided_vs_veritas": float(p_v),
+                    "wilcoxon_p_two_sided_vs_veritas": float(p_v_2s),
+                    "wilcoxon_p_one_sided_vs_naive_unnerfed": float(p_nb),
+                    "wilcoxon_p_two_sided_vs_naive_unnerfed": float(p_nb_2s),
                 }
                 print(
                     f"  [N=1 seed=101 n={n1_n}] DT={n1_seed101['dt_opt_rate']*100:.0f}%({n1_seed101['dt_median_e2e_s']:.3f}s) | "
@@ -355,11 +387,14 @@ def main():
                     flush=True,
                 )
 
+        unique_hashes = sorted(set(r["model_sha256"] for r in per_seed_records))
+        assert len(unique_hashes) == len(CONFIRM_SEEDS), f"Models not distinct for {cname}: {len(unique_hashes)}"
+
         def _ms(vals):
             arr = np.asarray(vals, dtype=np.float64)
             return {"mean": float(np.mean(arr)), "std": float(np.std(arr, ddof=1)) if len(arr) > 1 else 0.0}
 
-        # Paired 5-seed Wilcoxon per regime (n=5 -> min one-sided p=0.03125)
+        # Paired 5-seed Wilcoxon per regime (both one-sided and two-sided!)
         dt_5 = [r["dualtree_gpu_q100"]["e2e_s"] for r in per_seed_records]
         hi_5 = [r["highs_16proc_1t_q100"]["e2e_s"] for r in per_seed_records]
         ver_5 = [r["veritas_16proc_q100"]["e2e_s"] for r in per_seed_records]
@@ -367,10 +402,19 @@ def main():
         _, p5_hi = sp_stats.wilcoxon(hi_5, dt_5, alternative="greater")
         _, p5_ver = sp_stats.wilcoxon(ver_5, dt_5, alternative="greater")
         _, p5_nb = sp_stats.wilcoxon(nb_5, dt_5, alternative="greater")
+        _, p5_hi_2s = sp_stats.wilcoxon(hi_5, dt_5, alternative="two-sided")
+        _, p5_ver_2s = sp_stats.wilcoxon(ver_5, dt_5, alternative="two-sided")
+        _, p5_nb_2s = sp_stats.wilcoxon(nb_5, dt_5, alternative="two-sided")
+
+        sp_hi_5 = [r["speedup_vs_highs_16proc"] for r in per_seed_records]
+        sp_ver_5 = [r["speedup_vs_veritas_16proc"] for r in per_seed_records]
+        sp_nb_5 = [r["speedup_vs_naive_unnerfed"] for r in per_seed_records]
+        nr_nb_5 = [r["node_reduction_vs_naive_unnerfed"] for r in per_seed_records]
 
         regimes_out[cname] = {
             "config": cfg,
             "n_seeds": len(per_seed_records),
+            "unique_models_verified": len(unique_hashes),
             "total_disjoint_queries": int(sum(r["Q"] for r in per_seed_records)),
             "q100_5seed_stats": {
                 "dualtree_opt_rate": _ms([r["dualtree_gpu_q100"]["opt_rate"] for r in per_seed_records]),
@@ -385,47 +429,72 @@ def main():
                 "highs_16proc_e2e_s": _ms(hi_5),
                 "veritas_16proc_opt_rate": _ms([r["veritas_16proc_q100"]["opt_rate"] for r in per_seed_records]),
                 "veritas_16proc_e2e_s": _ms(ver_5),
-                "speedup_vs_highs_16proc": _ms([r["speedup_vs_highs_16proc"] for r in per_seed_records]),
-                "speedup_vs_veritas_16proc": _ms([r["speedup_vs_veritas_16proc"] for r in per_seed_records]),
-                "speedup_vs_naive_unnerfed": _ms([r["speedup_vs_naive_unnerfed"] for r in per_seed_records]),
-                "node_reduction_vs_naive_unnerfed": _ms([r["node_reduction_vs_naive_unnerfed"] for r in per_seed_records]),
-                "wilcoxon_5seed_p_vs_highs": float(p5_hi),
-                "wilcoxon_5seed_p_vs_veritas": float(p5_ver),
-                "wilcoxon_5seed_p_vs_naive_unnerfed": float(p5_nb),
+                # Unbiased dual speedup metrics: gmean(paired_ratios) + ratio_of_means (plus descriptive mean/std)
+                "gmean_paired_speedup_vs_highs_16proc": unbiased_gmean(sp_hi_5),
+                "ratio_of_means_vs_highs_16proc": float(np.mean(hi_5) / max(np.mean(dt_5), 1e-6)),
+                "gmean_paired_speedup_vs_veritas_16proc": unbiased_gmean(sp_ver_5),
+                "ratio_of_means_vs_veritas_16proc": float(np.mean(ver_5) / max(np.mean(dt_5), 1e-6)),
+                "gmean_paired_speedup_vs_naive_unnerfed": unbiased_gmean(sp_nb_5),
+                "ratio_of_means_vs_naive_unnerfed": float(np.mean(nb_5) / max(np.mean(dt_5), 1e-6)),
+                "gmean_paired_node_reduction_vs_naive_unnerfed": unbiased_gmean(nr_nb_5),
+                "speedup_vs_highs_16proc_mean_std": _ms(sp_hi_5),
+                "speedup_vs_veritas_16proc_mean_std": _ms(sp_ver_5),
+                "speedup_vs_naive_unnerfed_mean_std": _ms(sp_nb_5),
+                "node_reduction_vs_naive_unnerfed_mean_std": _ms(nr_nb_5),
+                "wilcoxon_5seed_p_one_sided_vs_highs": float(p5_hi),
+                "wilcoxon_5seed_p_two_sided_vs_highs": float(p5_hi_2s),
+                "wilcoxon_5seed_p_one_sided_vs_veritas": float(p5_ver),
+                "wilcoxon_5seed_p_two_sided_vs_veritas": float(p5_ver_2s),
+                "wilcoxon_5seed_p_one_sided_vs_naive_unnerfed": float(p5_nb),
+                "wilcoxon_5seed_p_two_sided_vs_naive_unnerfed": float(p5_nb_2s),
             },
             "q100_per_seed": per_seed_records,
             "n1_seed101": n1_seed101,
         }
 
-    # Global 5-seed x 4-regime (20 paired runs, 2,000 disjoint queries) aggregate
+    # Global 5-seed x 4-regime (20 paired runs, 2,000 disjoint queries, 20 distinct models) unbiased aggregate
     _, p20_hi = sp_stats.wilcoxon(all_pair_hi_e2e, all_pair_dt_e2e, alternative="greater")
     _, p20_ver = sp_stats.wilcoxon(all_pair_ver_e2e, all_pair_dt_e2e, alternative="greater")
     _, p20_nb = sp_stats.wilcoxon(all_pair_nb_e2e, all_pair_dt_e2e, alternative="greater")
+    _, p20_hi_2s = sp_stats.wilcoxon(all_pair_hi_e2e, all_pair_dt_e2e, alternative="two-sided")
+    _, p20_ver_2s = sp_stats.wilcoxon(all_pair_ver_e2e, all_pair_dt_e2e, alternative="two-sided")
+    _, p20_nb_2s = sp_stats.wilcoxon(all_pair_nb_e2e, all_pair_dt_e2e, alternative="two-sided")
 
     rkeys = list(regimes_out.keys())
     agg = {
         "n_regimes": len(rkeys),
         "n_seeds_per_regime": len(CONFIRM_SEEDS),
         "total_paired_runs": len(all_pair_dt_e2e),
+        "total_unique_models": int(sum(regimes_out[k]["unique_models_verified"] for k in rkeys)),
         "total_disjoint_queries": int(sum(regimes_out[k]["total_disjoint_queries"] for k in rkeys)),
         "dualtree_q100_mean_opt_rate": float(np.mean([regimes_out[k]["q100_5seed_stats"]["dualtree_opt_rate"]["mean"] for k in rkeys])),
         "naive_unnerfed_q100_mean_opt_rate": float(np.mean([regimes_out[k]["q100_5seed_stats"]["naive_unnerfed_opt_rate"]["mean"] for k in rkeys])),
         "highs_16proc_q100_mean_opt_rate": float(np.mean([regimes_out[k]["q100_5seed_stats"]["highs_16proc_opt_rate"]["mean"] for k in rkeys])),
         "veritas_16proc_q100_mean_opt_rate": float(np.mean([regimes_out[k]["q100_5seed_stats"]["veritas_16proc_opt_rate"]["mean"] for k in rkeys])),
-        "gmean_e2e_speedup_vs_highs_16proc": float(np.exp(np.mean(np.log([a / max(b, 1e-6) for a, b in zip(all_pair_hi_e2e, all_pair_dt_e2e)])))),
-        "gmean_e2e_speedup_vs_veritas_16proc": float(np.exp(np.mean(np.log([a / max(b, 1e-6) for a, b in zip(all_pair_ver_e2e, all_pair_dt_e2e)])))),
-        "gmean_e2e_speedup_vs_naive_unnerfed": float(np.exp(np.mean(np.log([a / max(b, 1e-6) for a, b in zip(all_pair_nb_e2e, all_pair_dt_e2e)])))),
-        "paired_20run_wilcoxon_p_vs_highs": float(p20_hi),
-        "paired_20run_wilcoxon_p_vs_veritas": float(p20_ver),
-        "paired_20run_wilcoxon_p_vs_naive_unnerfed": float(p20_nb),
+        "gmean_paired_e2e_speedup_vs_highs_16proc": unbiased_gmean([a / max(b, 1e-6) for a, b in zip(all_pair_hi_e2e, all_pair_dt_e2e)]),
+        "gmean_ratio_of_means_vs_highs_16proc": unbiased_gmean([regimes_out[k]["q100_5seed_stats"]["ratio_of_means_vs_highs_16proc"] for k in rkeys]),
+        "gmean_paired_e2e_speedup_vs_veritas_16proc": unbiased_gmean([a / max(b, 1e-6) for a, b in zip(all_pair_ver_e2e, all_pair_dt_e2e)]),
+        "gmean_ratio_of_means_vs_veritas_16proc": unbiased_gmean([regimes_out[k]["q100_5seed_stats"]["ratio_of_means_vs_veritas_16proc"] for k in rkeys]),
+        "gmean_paired_e2e_speedup_vs_naive_unnerfed": unbiased_gmean([a / max(b, 1e-6) for a, b in zip(all_pair_nb_e2e, all_pair_dt_e2e)]),
+        "gmean_ratio_of_means_vs_naive_unnerfed": unbiased_gmean([regimes_out[k]["q100_5seed_stats"]["ratio_of_means_vs_naive_unnerfed"] for k in rkeys]),
+        "paired_20run_wilcoxon_p_one_sided_vs_highs": float(p20_hi),
+        "paired_20run_wilcoxon_p_two_sided_vs_highs": float(p20_hi_2s),
+        "paired_20run_wilcoxon_p_one_sided_vs_veritas": float(p20_ver),
+        "paired_20run_wilcoxon_p_two_sided_vs_veritas": float(p20_ver_2s),
+        "paired_20run_wilcoxon_p_one_sided_vs_naive_unnerfed": float(p20_nb),
+        "paired_20run_wilcoxon_p_two_sided_vs_naive_unnerfed": float(p20_nb_2s),
     }
 
     total_wall_s = time.perf_counter() - t_global0
     payload = {
         "meta": {
             "id": "AR105-11",
-            "stage": "tier2_5seed_confirm",
+            "stage": "tier2_5seed_confirm_v2",
             "seeds": CONFIRM_SEEDS,
+            "train_subsample_frac": 0.85,
+            "symmetric_gpu_time_limit_s": 30.0,
+            "highs_16proc_time_limit_per_query_s": 4.0,
+            "veritas_16proc_time_limit_per_query_s": 2.5,
             "symmetric_abs_gap_tol": ABS_GAP_SYM,
             "gpu_name": torch.cuda.get_device_name(0),
             "allow_tf32": bool(torch.backends.cuda.matmul.allow_tf32),

@@ -36,32 +36,28 @@ $$
 \sum_{k=0}^{K_j-1} z_{j,k} = 1\;\;(\forall j), \qquad
 \sum_{\ell \in \mathcal{L}_t : k \in [a_{t,\ell,j}, b_{t,\ell,j}]} y_{t,\ell} \;\ge\; z_{j,k}\;\;(\forall (t,j) \in \mathcal{E},\; k),
 $$
-with $y_{t,\ell} \ge 0,\; z_{j,k} \ge 0$. Notice that for any fixed $k$, the leaves of tree $t$ containing $k$ form a partition subset; enforcing the **zero-sum Lagrangian dual** with multipliers $m = \{m_{t,j,k}\}_{(t,j)\in\mathcal{E}, k \in [0,K_j)}$ satisfying $\sum_{t \in \mathcal{N}(j)} m_{t,j,k} = 0$ ($\forall j, k$) yields:
+with $y_{t,\ell} \ge 0,\; z_{j,k} \ge 0$. Dualizing the leaf-interval coupling constraints with unconstrained multipliers $m = \{m_{t,j,k}\}_{(t,j)\in\mathcal{E}, k \in [0,K_j)}$ (using the exact sign convention implemented in `dualtree_cuda.cu`, where tree terms carry $-m_{t,j,k}$ and feature consensus terms carry $+m_{t,j,k}$) yields:
 $$
-g(m) \;=\; \sum_{t=1}^T \max_{\ell \in \mathcal{L}_t} \left( w_{t,\ell} + \sum_{j \in \mathcal{N}(t)} \max_{k \in [a_{t,\ell,j}, b_{t,\ell,j}]} m_{t,j,k} \right).
+\tilde{g}(m) \;=\; \sum_{t=1}^T \max_{\ell \in \mathcal{L}_t} \left( w_{t,\ell} + \sum_{j \in \mathcal{N}(t)} \max_{k \in [a_{t,\ell,j}, b_{t,\ell,j}]} (-m_{t,j,k}) \right)
+\;+\; \sum_{j=1}^D \max_{k \in \{0,\dots,K_j-1\}} \left( \sum_{t \in \mathcal{N}(j)} m_{t,j,k} \right).
 $$
-Equivalently, introducing per-feature consensus potentials $\delta_{j,k}$ via $m_{t,j,k}$ unconstrained and dualizing $z_{j,k}$:
-$$
-\tilde{g}(m) \;=\; \sum_{t=1}^T \max_{\ell \in \mathcal{L}_t} \left( w_{t,\ell} + \sum_{j \in \mathcal{N}(t)} \max_{k \in [a_{t,\ell,j}, b_{t,\ell,j}]} m_{t,j,k} \right)
-\;+\; \sum_{j=1}^D \max_{k \in \{0,\dots,K_j-1\}} \left( -\sum_{t \in \mathcal{N}(j)} m_{t,j,k} \right).
-$$
-Setting $m'_{t,j,k} := m_{t,j,k} - \frac{1}{|\mathcal{N}(j)|}\sum_{t' \in \mathcal{N}(j)} m_{t',j,k}$ restores $\sum_t m'_{t,j,k} = 0$ without increasing the objective, so $\inf_{m} \tilde{g}(m) = \inf_{\sum_t m = 0} g(m)$.
+Setting $m'_{t,j,k} := m_{t,j,k} - \frac{1}{|\mathcal{N}(j)|}\sum_{t' \in \mathcal{N}(j)} m_{t',j,k}$ restores $\sum_t m'_{t,j,k} = 0$ without increasing the objective, so $\inf_{m} \tilde{g}(m) = \inf_{\sum_t m = 0} g(m)$, where $g(m)$ denotes the zero-sum restriction.
 
 ### 2.2 Compact Local-Bin Parameterization (`P0-2`)
 For each edge $e = (t, j) \in \mathcal{E}$, let the set of cut boundaries induced by **tree $t$ alone** on feature $j$ be:
 $$
 \mathcal{C}_e \;=\; \{0, K_j\} \;\cup\; \bigcup_{\ell \in \mathcal{L}_t} \{a_{t,\ell,j},\; b_{t,\ell,j} + 1\} \;=\; \{c_{e,0} < c_{e,1} < \dots < c_{e,R_e}\}.
 $$
-This partitions $\{0, \dots, K_j-1\}$ into $R_e \le 2 d_t + 1$ **local bins** $B_{e,r} = [c_{e,r}, c_{e,r+1}-1]$ for $r \in \{0, \dots, R_e - 1\}$, where $d_t$ is the depth of tree $t$ (in practice $R_e \approx 2\text{--}6$ even when $K_j \approx 50\text{--}300$, giving $8.7\times\text{--}26.4\times$ VRAM compression!). Define the bin-membership map $r_e(k) \in \{0, \dots, R_e - 1\}$ such that $k \in B_{e, r_e(k)}$.
+This partitions $\{0, \dots, K_j-1\}$ into $R_e \le 2 d_t + 1$ **local bins** $B_{e,r} = [c_{e,r}, c_{e,r+1}-1]$ for $r \in \{0, \dots, R_e - 1\}$, where $d_t$ is the depth of tree $t$ (in practice $R_e \approx 2\text{--}6$ even when $K_j \approx 50\text{--}300$, giving $8.7\times\text{--}135.6\times$ VRAM compression). Define the bin-membership map $r_e(k) \in \{0, \dots, R_e - 1\}$ such that $k \in B_{e, r_e(k)}$.
 
 Now restrict the dual variables to be **piecewise-constant on each edge's local bins**:
 $$
 m_{t,j,k}(\lambda) \;:=\; \lambda_{e, r_e(k)}, \qquad \lambda \in \mathbb{R}^{R}, \quad R = \sum_{e \in \mathcal{E}} R_e,
 $$
-and define the **Compact Local-Bin Dual**:
+and define the **Compact Local-Bin Dual** (matching `sound_ub_compact_fp64_kernel` in `dualtree_cuda.cu:650-803` exactly):
 $$
-g_{\mathrm{bin}}(\lambda) \;:=\; \sum_{t=1}^T \max_{\ell \in \mathcal{L}_t} \left( w_{t,\ell} + \sum_{e=(t,j) \in \mathcal{N}(t)} \max_{r \in [r_e(a_{t,\ell,j}),\; r_e(b_{t,\ell,j})]} \lambda_{e,r} \right)
-\;+\; \sum_{j=1}^D \max_{k \in \{0,\dots,K_j-1\}} \left( -\sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k)} \right).
+g_{\mathrm{bin}}(\lambda) \;:=\; \sum_{t=1}^T \max_{\ell \in \mathcal{L}_t} \left( w_{t,\ell} + \sum_{e=(t,j) \in \mathcal{N}(t)} \max_{r \in [r_e(a_{t,\ell,j}),\; r_e(b_{t,\ell,j})]} (-\lambda_{e,r}) \right)
+\;+\; \sum_{j=1}^D \max_{k \in \{0,\dots,K_j-1\}} \left( \sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k)} \right).
 $$
 
 ### 2.3 Statement & Proof of Theorem 1
@@ -79,23 +75,25 @@ $$
 
 **Part 1 (Weak Duality).** Let $k^* \in \mathcal{K}$ achieve $\mathrm{OPT}(B) = \sum_{t=1}^T w_{t,\ell_t(k^*)}$. For every tree $t$ and every edge $e = (t, j) \in \mathcal{N}(t)$, by construction $k^*_j \in [a_{t,\ell_t(k^*),j}, b_{t,\ell_t(k^*),j}]$, hence its local bin $r_e(k^*_j)$ lies in $[r_e(a_{t,\ell_t(k^*),j}), r_e(b_{t,\ell_t(k^*),j})]$. Therefore:
 $$
-\max_{\ell \in \mathcal{L}_t} \left( w_{t,\ell} + \sum_{e=(t,j)} \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})]} \lambda_{e,r} \right)
-\;\ge\; w_{t,\ell_t(k^*)} + \sum_{e=(t,j) \in \mathcal{N}(t)} \lambda_{e, r_e(k^*_j)}.
+\max_{\ell \in \mathcal{L}_t} \left( w_{t,\ell} + \sum_{e=(t,j)} \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})]} (-\lambda_{e,r}) \right)
+\;\ge\; w_{t,\ell_t(k^*)} - \sum_{e=(t,j) \in \mathcal{N}(t)} \lambda_{e, r_e(k^*_j)}.
 $$
 Summing over $t = 1, \dots, T$ and adding the second term of $g_{\mathrm{bin}}(\lambda)$ evaluated at $k^*_j$:
 $$
 g_{\mathrm{bin}}(\lambda)
-\;\ge\; \sum_{t=1}^T w_{t,\ell_t(k^*)} + \sum_{j=1}^D \sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k^*_j)}
-+ \sum_{j=1}^D \left(-\sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k^*_j)}\right)
+\;\ge\; \sum_{t=1}^T w_{t,\ell_t(k^*)} - \sum_{j=1}^D \sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k^*_j)}
++ \sum_{j=1}^D \sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k^*_j)}
 \;=\; \mathrm{OPT}(B).
 $$
 
 **Part 2 (Zero-Residual Exact Equivalence).**
 Since $\{\lambda_{e, r_e(k)}\}$ is a linear subspace of $\{m_{t,j,k}\}$, we trivially have $\inf_{\lambda \in \mathbb{R}^R} g_{\mathrm{bin}}(\lambda) \ge \inf_{m \in \mathbb{R}^M} \tilde{g}(m)$.
 
-For the reverse inequality ($\le$), take **any** full-resolution dual vector $m \in \mathbb{R}^M$. Define the local-bin projection $\bar{\lambda} \in \mathbb{R}^R$ by taking the **bin-wise maximum** on every edge $e = (t, j)$ and every local bin $r \in \{0, \dots, R_e - 1\}$:
+For the reverse inequality ($\le$), take **any** full-resolution dual vector $m \in \mathbb{R}^M$. Define the local-bin projection $\bar{\lambda} \in \mathbb{R}^R$ by taking the **bin-wise minimum** on every edge $e = (t, j)$ and every local bin $r \in \{0, \dots, R_e - 1\}$:
 $$
-\bar{\lambda}_{e, r} \;:=\; \max_{k \in B_{e, r}} m_{t,j,k}.
+\bar{\lambda}_{e, r} \;:=\; \min_{k \in B_{e, r}} m_{t,j,k}
+\qquad \Longleftrightarrow \qquad
+-\bar{\lambda}_{e, r} \;=\; \max_{k \in B_{e, r}} (-m_{t,j,k}).
 $$
 We compare both terms of $g_{\mathrm{bin}}(\bar{\lambda})$ against $\tilde{g}(m)$:
 - **Tree-factor terms**: By definition of the cut boundaries $\mathcal{C}_e$, every leaf interval $[a_{t,\ell,j}, b_{t,\ell,j}]$ of tree $t$ is an **exact disjoint union of whole local bins**:
@@ -104,19 +102,19 @@ We compare both terms of $g_{\mathrm{bin}}(\bar{\lambda})$ against $\tilde{g}(m)
   $$
   Consequently, by associativity of $\max$:
   $$
-  \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})]} \bar{\lambda}_{e, r}
-  \;=\; \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})]} \max_{k \in B_{e, r}} m_{t,j,k}
-  \;=\; \max_{k \in [a_{t,\ell,j}, b_{t,\ell,j}]} m_{t,j,k}.
+  \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})]} (-\bar{\lambda}_{e, r})
+  \;=\; \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})]} \max_{k \in B_{e, r}} (-m_{t,j,k})
+  \;=\; \max_{k \in [a_{t,\ell,j}, b_{t,\ell,j}]} (-m_{t,j,k}).
   $$
-  Thus **every single tree term** in $g_{\mathrm{bin}}(\bar{\lambda})$ is **identically equal** to the corresponding tree term in $\tilde{g}(m)$!
-- **Feature-consensus terms**: For every feature $j$, every $k \in \{0, \dots, K_j-1\}$, and every edge $e = (t, j) \in \mathcal{N}(j)$, since $k \in B_{e, r_e(k)}$ we have $\bar{\lambda}_{e, r_e(k)} = \max_{k' \in B_{e, r_e(k)}} m_{t,j,k'} \ge m_{t,j,k}$. Negating and summing over $e \in \mathcal{N}(j)$ yields:
+  Thus **every single tree term** in $g_{\mathrm{bin}}(\bar{\lambda})$ is **identically equal** to the corresponding tree term in $\tilde{g}(m)$.
+- **Feature-consensus terms**: For every feature $j$, every $k \in \{0, \dots, K_j-1\}$, and every edge $e = (t, j) \in \mathcal{N}(j)$, since $k \in B_{e, r_e(k)}$ we have $\bar{\lambda}_{e, r_e(k)} = \min_{k' \in B_{e, r_e(k)}} m_{t,j,k'} \le m_{t,j,k}$. Summing over $e \in \mathcal{N}(j)$ yields:
   $$
-  -\sum_{e=(t,j) \in \mathcal{N}(j)} \bar{\lambda}_{e, r_e(k)} \;\le\; -\sum_{t \in \mathcal{N}(j)} m_{t,j,k} \qquad (\forall k),
+  \sum_{e=(t,j) \in \mathcal{N}(j)} \bar{\lambda}_{e, r_e(k)} \;\le\; \sum_{t \in \mathcal{N}(j)} m_{t,j,k} \qquad (\forall k),
   $$
   so taking $\max_{k}$ preserves the inequality:
   $$
-  \max_{k} \left(-\sum_{e \in \mathcal{N}(j)} \bar{\lambda}_{e, r_e(k)}\right)
-  \;\le\; \max_{k} \left(-\sum_{t \in \mathcal{N}(j)} m_{t,j,k}\right).
+  \max_{k} \left(\sum_{e \in \mathcal{N}(j)} \bar{\lambda}_{e, r_e(k)}\right)
+  \;\le\; \max_{k} \left(\sum_{t \in \mathcal{N}(j)} m_{t,j,k}\right).
   $$
 
 Combining both terms gives $g_{\mathrm{bin}}(\bar{\lambda}) \le \tilde{g}(m)$ for **every** $m \in \mathbb{R}^M$! Taking the infimum over $m \in \mathbb{R}^M$ yields $\inf_{\lambda} g_{\mathrm{bin}}(\lambda) \le \inf_{m} \tilde{g}(m)$, proving exact equality ($\epsilon_{\mathrm{res}} \equiv 0$). Finally, strong linear programming duality on the bounded, feasible polytope $\mathcal{P}_{\mathrm{TF}}$ gives $\inf_m \tilde{g}(m) = \max_{(y,z) \in \mathcal{P}_{\mathrm{TF}}} \sum_{t,\ell} w_{t,\ell} y_{t,\ell}$.
@@ -135,25 +133,26 @@ In `DualTree-GPU`, inner GS-MPLP sweeps execute in fast IEEE-754 `float32` (`all
 ### 3.1 Formal Specification of the GPU Certification Pass
 Let $\lambda \in \mathbb{F}_{32}^R \subset \mathbb{F}_{64}^R$ be **any** finite dual iterate (possibly unconverged or perturbed by FP32 inner-loop rounding) cast losslessly to exact IEEE-754 `float64` (every finite `float32` number is **exactly** representable in `float64` with zero rounding error!).
 
-The GPU certificate kernel (`eval_certify_fp64_ru`) computes $\widehat{\mathrm{UB}}_{\mathrm{GPU}}(\lambda) \in \mathbb{F}_{64}$ as follows (with `--fmad=false` prohibiting fused multiply-add contraction):
+The GPU certificate kernel (`sound_ub_compact_fp64_kernel` in `dualtree_cuda.cu:650-803`) computes $\widehat{\mathrm{UB}}_{\mathrm{GPU}}(\lambda) \in \mathbb{F}_{64}$ as follows (with `--fmad=false` prohibiting fused multiply-add contraction):
 1. **Per-tree exact upper-rounded leaf score & max** ($\forall t \in \{1,\dots,T\}$, $\forall \ell \in \mathcal{L}_t(B')$):
-   - For each edge $e = (t, j) \in \mathcal{N}(t)$, compute the exact maximum over active bins $M_{e,\ell} := \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})] \cap \mathcal{R}_e(B')} \lambda_{e,r}$ (exact in IEEE-754: floating-point $\max$ has zero rounding error).
+   - Note that IEEE-754 negation $-\lambda_{e,r}$ flips only the sign bit and is **exact** (zero rounding error). For each edge $e = (t, j) \in \mathcal{N}(t)$ and leaf equivalence class on $(e, \ell)$, compute the exact maximum over active bins `phi64[c_loc]`: $M_{e,\ell} := \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})] \cap \mathcal{R}_e(B')} (-\lambda_{e,r})$ (exact in IEEE-754: floating-point $\max$ has zero rounding error).
    - Accumulate leaf score from scratch using **round-toward-$+\infty$** addition:
      $$
      \widehat{s}_{t,\ell} \;:=\; w_{t,\ell} \;\oplus_\uparrow\; \bigoplus_{\uparrow,\; e \in \mathcal{N}(t)} M_{e,\ell}.
      $$
    - Take exact maximum across active leaves: $\widehat{T}_t := \max_{\ell \in \mathcal{L}_t(B')} \widehat{s}_{t,\ell}$.
 2. **Per-feature exact upper-rounded consensus potential** ($\forall j \in \{1,\dots,D\}$, $\forall k \in [L_j, U_j]$):
-   - Note that IEEE-754 negation $-\lambda_{e, r_e(k)}$ flips only the sign bit and is **exact** (zero rounding error).
-   - Accumulate the negated edge sum using **round-toward-$+\infty$** addition (equivalently, negating a `__dadd_rd` sum since $-(\oplus_\downarrow) = \oplus_\uparrow(-\cdot)$):
+   - Accumulate the positive edge sum directly using **round-toward-$+\infty$** addition (`__dadd_ru`):
      $$
-     \widehat{c}_{j,k} \;:=\; \bigoplus_{\uparrow,\; e=(t,j) \in \mathcal{N}(j)} \big(-\lambda_{e, r_e(k)}\big).
+     \widehat{c}_{j,k} \;:=\; \bigoplus_{\uparrow,\; e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k)}.
      $$
    - Take exact maximum across active intervals: $\widehat{F}_j := \max_{k \in [L_j, U_j]} \widehat{c}_{j,k}$.
 3. **Final non-incremental upper-rounded sum**:
    $$
    \widehat{\mathrm{UB}}_{\mathrm{GPU}}(\lambda) \;:=\; \left(\bigoplus_{\uparrow,\; t=1}^T \widehat{T}_t\right) \;\oplus_\uparrow\; \left(\bigoplus_{\uparrow,\; j=1}^D \widehat{F}_j\right).
    $$
+
+*(Implementation Scope Note on `base_margin` & Primal Witness Evaluation)*: `sound_ub_compact_fp64_kernel` certifies the exact tree-sum upper bound $\widehat{\mathrm{UB}}_{\mathrm{GPU}}(\lambda) \ge \max_{x \in B'} \sum_{t=1}^T w_{t,\ell_t(x)}$ entirely via `__dadd_ru`. Adding the scalar constant `base_margin` ($b_0$) for margin sign checks (`lb + base_margin`, `ub + base_margin`) and evaluating primal lower bounds inside `primal_and_branch_kernel` use standard IEEE-754 FP64 addition (`RN`), and every concrete returned witness $x \in B$ is independently re-evaluated end-to-end inside the unmodified reference libraries (`XGBoost 3.5.0`, `LightGBM 4.7.0`, `scikit-learn`) with verified error $\le 3.91 \times 10^{-14}$ (`0` witness or UB violations across all `16,486+` audited queries).
 
 ### 3.2 Statement & Proof of Theorem 2
 
@@ -172,7 +171,7 @@ $$
 and $\oplus_\uparrow$ is **monotone** in both arguments: $u' \ge u,\; v' \ge v \implies u' \oplus_\uparrow v' \ge u \oplus_\uparrow v \ge u + v$ (including $+\infty$ overflow, which remains $\ge$ every real number).
 
 Proceed by structural induction over the three non-incremental stages:
-1. **Casting & Exact Operations**: Converting finite $\lambda \in \mathbb{F}_{32}^R$ to $\mathbb{F}_{64}^R$ is exact ($\mathrm{fl}_{64}(\lambda_{e,r}) = \lambda_{e,r}$ in $\mathbb{R}$); negation $-\lambda_{e,r}$ is exact; and floating-point $\max$ over any finite subset of $\mathbb{F}_{64}$ is exact. Hence $M_{e,\ell} = \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})] \cap \mathcal{R}_e(B')} \lambda_{e,r}$ exactly in $\mathbb{R}$.
+1. **Casting & Exact Operations**: Converting finite $\lambda \in \mathbb{F}_{32}^R$ to $\mathbb{F}_{64}^R$ is exact ($\mathrm{fl}_{64}(\lambda_{e,r}) = \lambda_{e,r}$ in $\mathbb{R}$); negation $-\lambda_{e,r}$ is exact; and floating-point $\max$ over any finite subset of $\mathbb{F}_{64}$ is exact. Hence $M_{e,\ell} = \max_{r \in [r_e(a_{t,\ell,j}), r_e(b_{t,\ell,j})] \cap \mathcal{R}_e(B')} (-\lambda_{e,r})$ exactly in $\mathbb{R}$.
 2. **Stage 1 (Tree Terms)**: By induction over the finite sum of $M_{e,\ell}$ using monotonicity of $\oplus_\uparrow$:
    $$
    \widehat{s}_{t,\ell} \;\ge\; w_{t,\ell} + \sum_{e \in \mathcal{N}(t)} M_{e,\ell} \quad (\forall \ell \in \mathcal{L}_t(B')),
@@ -181,13 +180,13 @@ Proceed by structural induction over the three non-incremental stages:
    $$
    \widehat{T}_t \;\ge\; \max_{\ell \in \mathcal{L}_t(B')} \left(w_{t,\ell} + \sum_{e \in \mathcal{N}(t)} M_{e,\ell}\right) \;=:\; T_t(\lambda).
    $$
-3. **Stage 2 (Feature-Consensus Terms)**: By exact negation and induction with $\oplus_\uparrow$:
+3. **Stage 2 (Feature-Consensus Terms)**: By induction with $\oplus_\uparrow$ on the positive edge multipliers $\lambda_{e, r_e(k)}$:
    $$
-   \widehat{c}_{j,k} \;\ge\; \sum_{e=(t,j) \in \mathcal{N}(j)} (-\lambda_{e, r_e(k)}) \;=\; -\sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k)} \quad (\forall k \in [L_j, U_j]),
+   \widehat{c}_{j,k} \;\ge\; \sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k)} \quad (\forall k \in [L_j, U_j]),
    $$
    hence taking $\max_{k \in [L_j, U_j]}$ gives:
    $$
-   \widehat{F}_j \;\ge\; \max_{k \in [L_j, U_j]} \left(-\sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k)}\right) \;=:\; F_j(\lambda).
+   \widehat{F}_j \;\ge\; \max_{k \in [L_j, U_j]} \left(\sum_{e=(t,j) \in \mathcal{N}(j)} \lambda_{e, r_e(k)}\right) \;=:\; F_j(\lambda).
    $$
 4. **Stage 3 (Non-Incremental Global Reduction)**: Because $\widehat{\mathrm{UB}}_{\mathrm{GPU}}(\lambda)$ is recomputed fresh from $\lambda$ (never updated by subtracting incremental deltas, which could violate monotonicity via cancellation), monotonicity of $\oplus_\uparrow$ across the $T$ tree terms and $D$ feature terms gives:
    $$

@@ -15,6 +15,7 @@ disjoint held-out training seeds [101, 102, 103]:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -27,6 +28,7 @@ import lightgbm as lgb
 import numpy as np
 import torch
 import xgboost as xgb
+from sklearn.model_selection import train_test_split
 
 try:
     _common_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "common"))
@@ -58,6 +60,20 @@ from run_stage0a_gate1_rework import compute_equal_vram_pool_nodes
 
 torch.backends.cuda.matmul.allow_tf32 = False
 torch.backends.cudnn.allow_tf32 = False
+
+
+def ensemble_fingerprint(ens: EnsembleData, flat_ens: Dict) -> Tuple[str, int]:
+    h = hashlib.sha256()
+    h.update(np.float64(ens.base_margin).tobytes())
+    for k in ("tree_node_ptr", "left_child", "right_child", "split_feat", "split_thresh", "leaf_value", "is_leaf"):
+        arr = flat_ens[k].cpu().numpy() if hasattr(flat_ens[k], "cpu") else np.asarray(flat_ens[k])
+        h.update(arr.tobytes())
+    is_leaf = flat_ens["is_leaf"].cpu().numpy() if hasattr(flat_ens["is_leaf"], "cpu") else np.asarray(flat_ens["is_leaf"])
+    return h.hexdigest(), int(np.sum(is_leaf != 0))
+
+
+def unbiased_gmean(ratios: List[float]) -> float:
+    return float(np.exp(np.mean(np.log(np.maximum(np.asarray(ratios, dtype=np.float64), 1e-12)))))
 
 
 def load_vision_npz(ds_name: str, data_dir: str, dtype_str: str) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -156,7 +172,7 @@ def verify_multiclass_witness_batch(
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", default="/root/autodl-tmp/ar105_data")
-    parser.add_argument("--out", default="/root/qll/ar-exp/AR105-11/results/tier2_multiclass_vision.json")
+    parser.add_argument("--out", default="/root/qll/ar-exp/AR105-11/results/tier2_multiclass_vision_v2.json")
     args = parser.parse_args()
 
     t_global0 = time.perf_counter()
@@ -199,6 +215,9 @@ def main():
     }
 
     regimes_out: Dict[str, Dict] = {}
+    all_pair_sp_hi: List[float] = []
+    all_pair_sp_ver: List[float] = []
+    all_pair_sp_nb: List[float] = []
 
     for cfg in configs:
         cname = cfg["name"]
@@ -210,25 +229,37 @@ def main():
 
         q100_per_seed = []
         all9_seed101 = None
+        seen_global_idx = set()
 
-        for seed in seeds:
-            bst, class_trees, n_feat = train_multiclass_gbdt(
-                cfg["fw"], X_tr, y_tr, n_rounds=cfg["rounds"], max_depth=cfg["d"], seed=seed
+        for s_idx, seed in enumerate(seeds):
+            # 85% stratified subsample -> 3 genuinely distinct 10-class models!
+            X_tr_sub, _, y_tr_sub, _ = train_test_split(
+                X_tr, y_tr, train_size=0.85, random_state=int(seed), stratify=y_tr
             )
-            raw_te = predict_raw_margins_10class(cfg["fw"], bst, X_te[:2000])
+            bst, class_trees, n_feat = train_multiclass_gbdt(
+                cfg["fw"], X_tr_sub, y_tr_sub, n_rounds=cfg["rounds"], max_depth=cfg["d"], seed=seed
+            )
+            # 3 strictly disjoint test partitions [0:3300], [3300:6600], [6600:9900] -> 300 unique queries/regime!
+            part_lo, part_hi = s_idx * 3300, (s_idx + 1) * 3300
+            raw_te = predict_raw_margins_10class(cfg["fw"], bst, X_te[part_lo:part_hi])
             pred_te = np.argmax(raw_te, axis=1)
-            test_acc = float(np.mean(pred_te == y_te[:2000]))
+            y_te_part = y_te[part_lo:part_hi]
+            test_acc = float(np.mean(pred_te == y_te_part))
 
             # 1. Q=100 Hardest Confused Pair Margin Batch (orig_c -> target_c, 2R trees)
             ens_pair = build_multiclass_margin_ensemble(
                 class_trees, n_feat, target_c, orig_c, split_op, dtype_str, cfg["fw"]
             )
             flat_pair = pack_ensemble_flat(ens_pair)
-            # Pick 100 correctly predicted orig_c test images
-            idx_orig = np.where((pred_te == orig_c) & (y_te[:2000] == orig_c))[0][:100]
-            if len(idx_orig) < 100:
-                idx_orig = np.where(pred_te == orig_c)[0][:100]
-            X_q = X_te[idx_orig]
+            model_sha, model_leaves = ensemble_fingerprint(ens_pair, flat_pair)
+            idx_orig_loc = np.where((pred_te == orig_c) & (y_te_part == orig_c))[0][:100]
+            if len(idx_orig_loc) < 100:
+                idx_orig_loc = np.where(pred_te == orig_c)[0][:100]
+            global_idx = (part_lo + idx_orig_loc).astype(np.int64)
+            assert len(set(global_idx.tolist()) & seen_global_idx) == 0, "Test slice overlap!"
+            seen_global_idx.update(global_idx.tolist())
+            idx_sha = hashlib.sha256(global_idx.tobytes()).hexdigest()
+            X_q = X_te[global_idx]
             Q = len(X_q)
             eps = cfg["eps"]
             if cfg["fw"] == "xgboost":
@@ -286,8 +317,19 @@ def main():
             sp_nb = float(nb_q["e2e_s"] / max(dt_q["e2e_s"], 1e-6))
             nr_nb = float(nb_q["total_nodes"] / max(dt_q["total_nodes"], 1))
 
+            all_pair_sp_hi.append(sp_hi)
+            all_pair_sp_ver.append(sp_ver)
+            all_pair_sp_nb.append(sp_nb)
+
             q100_per_seed.append({
                 "seed": seed,
+                "train_subsample_frac": 0.85,
+                "train_n_samples": int(len(X_tr_sub)),
+                "model_sha256": model_sha,
+                "model_total_leaves": model_leaves,
+                "test_partition_range": [part_lo, part_hi],
+                "query_test_indices_min_max": [int(global_idx.min()), int(global_idx.max())],
+                "query_test_indices_sha256": idx_sha,
                 "test_acc_10class": test_acc,
                 "Q": Q,
                 "T_total": cfg["rounds"] * 10,
@@ -388,6 +430,7 @@ def main():
                     "image_all9_exact_opt_rate": float(np.mean(img_all_opt)),
                     "clean_accuracy_50img": float(np.mean(correct_mask)),
                     "certified_10class_robust_acc": float(np.mean(correct_mask & img_all_rob)),
+                    "adversarial_counterexample_found_rate": float(np.mean(correct_mask & (~img_all_rob))),
                     "total_e2e_s_450pairs": float(t_a9),
                     "ms_per_image_all9": float(1000.0 * t_a9 / n_img),
                     "total_nodes": tot_nodes_a9,
@@ -400,22 +443,35 @@ def main():
                     flush=True,
                 )
 
+        unique_hashes = sorted(set(r["model_sha256"] for r in q100_per_seed))
+        assert len(unique_hashes) == len(seeds), f"Vision models not distinct for {cname}"
+        assert len(seen_global_idx) == sum(r["Q"] for r in q100_per_seed), "Duplicate vision queries!"
+
+        dt_3 = [r["dualtree_gpu"]["e2e_s"] for r in q100_per_seed]
+        nb_3 = [r["naive_bnb_gpu_unnerfed"]["e2e_s"] for r in q100_per_seed]
+        hi_3 = [r["highs_16proc"]["e2e_s"] for r in q100_per_seed]
+        ver_3 = [r["veritas_16proc"]["e2e_s"] for r in q100_per_seed]
         regimes_out[cname] = {
             "config": cfg,
+            "unique_models_verified": len(unique_hashes),
+            "unique_q100_queries_verified": len(seen_global_idx),
             "q100_3seed_mean": {
                 "dualtree_opt_rate": float(np.mean([r["dualtree_gpu"]["opt_rate"] for r in q100_per_seed])),
-                "dualtree_e2e_s": float(np.mean([r["dualtree_gpu"]["e2e_s"] for r in q100_per_seed])),
+                "dualtree_e2e_s": float(np.mean(dt_3)),
                 "dualtree_peak_vram_mib": float(np.mean([r["dualtree_gpu"]["peak_vram_mib"] for r in q100_per_seed])),
                 "naive_opt_rate": float(np.mean([r["naive_bnb_gpu_unnerfed"]["opt_rate"] for r in q100_per_seed])),
-                "naive_e2e_s": float(np.mean([r["naive_bnb_gpu_unnerfed"]["e2e_s"] for r in q100_per_seed])),
+                "naive_e2e_s": float(np.mean(nb_3)),
                 "highs_opt_rate": float(np.mean([r["highs_16proc"]["opt_rate"] for r in q100_per_seed])),
-                "highs_e2e_s": float(np.mean([r["highs_16proc"]["e2e_s"] for r in q100_per_seed])),
+                "highs_e2e_s": float(np.mean(hi_3)),
                 "veritas_opt_rate": float(np.mean([r["veritas_16proc"]["opt_rate"] for r in q100_per_seed])),
-                "veritas_e2e_s": float(np.mean([r["veritas_16proc"]["e2e_s"] for r in q100_per_seed])),
-                "mean_speedup_vs_highs_16proc": float(np.mean([r["speedup_vs_highs_16proc"] for r in q100_per_seed])),
-                "mean_speedup_vs_veritas_16proc": float(np.mean([r["speedup_vs_veritas_16proc"] for r in q100_per_seed])),
-                "mean_speedup_vs_naive_unnerfed": float(np.mean([r["speedup_vs_naive_unnerfed"] for r in q100_per_seed])),
-                "mean_node_reduction_vs_naive_unnerfed": float(np.mean([r["node_reduction_vs_naive_unnerfed"] for r in q100_per_seed])),
+                "veritas_e2e_s": float(np.mean(ver_3)),
+                "gmean_paired_speedup_vs_highs_16proc": unbiased_gmean([r["speedup_vs_highs_16proc"] for r in q100_per_seed]),
+                "ratio_of_means_vs_highs_16proc": float(np.mean(hi_3) / max(np.mean(dt_3), 1e-6)),
+                "gmean_paired_speedup_vs_veritas_16proc": unbiased_gmean([r["speedup_vs_veritas_16proc"] for r in q100_per_seed]),
+                "ratio_of_means_vs_veritas_16proc": float(np.mean(ver_3) / max(np.mean(dt_3), 1e-6)),
+                "gmean_paired_speedup_vs_naive_unnerfed": unbiased_gmean([r["speedup_vs_naive_unnerfed"] for r in q100_per_seed]),
+                "ratio_of_means_vs_naive_unnerfed": float(np.mean(nb_3) / max(np.mean(dt_3), 1e-6)),
+                "gmean_paired_node_reduction_vs_naive_unnerfed": unbiased_gmean([r["node_reduction_vs_naive_unnerfed"] for r in q100_per_seed]),
             },
             "q100_per_seed": q100_per_seed,
             "all9_10class_seed101": all9_seed101,
@@ -424,23 +480,30 @@ def main():
     rkeys = list(regimes_out.keys())
     agg = {
         "n_regimes": len(rkeys),
-        "total_q100_queries": int(sum(sum(s["Q"] for s in regimes_out[k]["q100_per_seed"]) for k in rkeys)),
+        "total_paired_runs": len(all_pair_sp_hi),
+        "total_unique_models": int(sum(regimes_out[k]["unique_models_verified"] for k in rkeys)),
+        "total_unique_q100_queries": int(sum(regimes_out[k]["unique_q100_queries_verified"] for k in rkeys)),
         "total_all9_pairs": int(sum(regimes_out[k]["all9_10class_seed101"]["total_pairwise_margins"] for k in rkeys)),
         "dualtree_q100_mean_opt_rate": float(np.mean([regimes_out[k]["q100_3seed_mean"]["dualtree_opt_rate"] for k in rkeys])),
         "naive_q100_mean_opt_rate": float(np.mean([regimes_out[k]["q100_3seed_mean"]["naive_opt_rate"] for k in rkeys])),
         "highs_q100_mean_opt_rate": float(np.mean([regimes_out[k]["q100_3seed_mean"]["highs_opt_rate"] for k in rkeys])),
         "veritas_q100_mean_opt_rate": float(np.mean([regimes_out[k]["q100_3seed_mean"]["veritas_opt_rate"] for k in rkeys])),
-        "gmean_speedup_vs_highs_16proc": float(np.exp(np.mean(np.log([regimes_out[k]["q100_3seed_mean"]["mean_speedup_vs_highs_16proc"] for k in rkeys])))),
-        "gmean_speedup_vs_veritas_16proc": float(np.exp(np.mean(np.log([regimes_out[k]["q100_3seed_mean"]["mean_speedup_vs_veritas_16proc"] for k in rkeys])))),
-        "gmean_speedup_vs_naive_unnerfed": float(np.exp(np.mean(np.log([regimes_out[k]["q100_3seed_mean"]["mean_speedup_vs_naive_unnerfed"] for k in rkeys])))),
+        "gmean_paired_speedup_vs_highs_16proc": unbiased_gmean(all_pair_sp_hi),
+        "gmean_ratio_of_means_vs_highs_16proc": unbiased_gmean([regimes_out[k]["q100_3seed_mean"]["ratio_of_means_vs_highs_16proc"] for k in rkeys]),
+        "gmean_paired_speedup_vs_veritas_16proc": unbiased_gmean(all_pair_sp_ver),
+        "gmean_ratio_of_means_vs_veritas_16proc": unbiased_gmean([regimes_out[k]["q100_3seed_mean"]["ratio_of_means_vs_veritas_16proc"] for k in rkeys]),
+        "gmean_paired_speedup_vs_naive_unnerfed": unbiased_gmean(all_pair_sp_nb),
+        "gmean_ratio_of_means_vs_naive_unnerfed": unbiased_gmean([regimes_out[k]["q100_3seed_mean"]["ratio_of_means_vs_naive_unnerfed"] for k in rkeys]),
     }
 
     total_wall_s = time.perf_counter() - t_global0
     payload = {
         "meta": {
             "id": "AR105-11",
-            "stage": "tier2_multiclass_vision",
+            "stage": "tier2_multiclass_vision_v2",
             "seeds": seeds,
+            "train_subsample_frac": 0.85,
+            "disjoint_test_partitions": [[0, 3300], [3300, 6600], [6600, 9900]],
             "gpu_name": torch.cuda.get_device_name(0),
             "allow_tf32": bool(torch.backends.cuda.matmul.allow_tf32),
             "directed_rounding_hw_test": dr_chk,

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import math
 import os
@@ -92,8 +93,22 @@ ACTIONABLE_IDX = [1, 2, 3, 4, 5, 8, 9, 10]
 SEX_IDX = 7
 
 
-def load_uci_adult(data_dir: str, dtype_str: str) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Parse real UCI Adult adult.csv (32,561 rows) with clean ordinal + MinMax [0,1] and fixed 80/20 split."""
+def ensemble_fingerprint(ens: EnsembleData, flat_ens: Dict) -> Tuple[str, int]:
+    h = hashlib.sha256()
+    h.update(np.float64(ens.base_margin).tobytes())
+    for k in ("tree_node_ptr", "left_child", "right_child", "split_feat", "split_thresh", "leaf_value", "is_leaf"):
+        arr = flat_ens[k].cpu().numpy() if hasattr(flat_ens[k], "cpu") else np.asarray(flat_ens[k])
+        h.update(arr.tobytes())
+    is_leaf = flat_ens["is_leaf"].cpu().numpy() if hasattr(flat_ens["is_leaf"], "cpu") else np.asarray(flat_ens["is_leaf"])
+    return h.hexdigest(), int(np.sum(is_leaf != 0))
+
+
+def unbiased_gmean(ratios: List[float]) -> float:
+    return float(np.exp(np.mean(np.log(np.maximum(np.asarray(ratios, dtype=np.float64), 1e-12)))))
+
+
+def load_uci_adult(data_dir: str, dtype_str: str, seed: int = 2026) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Parse real UCI Adult adult.csv (32,561 rows) with clean ordinal + MinMax [0,1] and dynamic seed-dependent 80/20 split."""
     import csv
     from sklearn.model_selection import train_test_split
 
@@ -121,7 +136,7 @@ def load_uci_adult(data_dir: str, dtype_str: str) -> Tuple[np.ndarray, np.ndarra
 
     y_all = np.asarray(rows_y, dtype=np.int32)
     idx_all = np.arange(len(rows_x))
-    idx_tr, idx_te = train_test_split(idx_all, test_size=0.20, random_state=2026, stratify=y_all)
+    idx_tr, idx_te = train_test_split(idx_all, test_size=0.20, random_state=int(seed), stratify=y_all)
     rx_tr = [rows_x[i] for i in idx_tr]
     rx_te = [rows_x[i] for i in idx_te]
     y_tr = y_all[idx_tr]
@@ -156,7 +171,7 @@ def load_uci_adult(data_dir: str, dtype_str: str) -> Tuple[np.ndarray, np.ndarra
     X_te[:, SEX_IDX] = (X_te_raw[:, SEX_IDX] > 0.5).astype(np.float64)
 
     dt = np.float32 if dtype_str == "float32" else np.float64
-    return X_tr.astype(dt), y_tr, X_te.astype(dt), y_te
+    return X_tr.astype(dt), y_tr, X_te.astype(dt), y_te, idx_te.astype(np.int64)
 
 
 def make_actionable_boxes(
@@ -480,7 +495,7 @@ def solve_dualtree_ocean_recourse_batch(
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", default="/root/autodl-tmp/ar105_data")
-    parser.add_argument("--out", default="/root/qll/ar-exp/AR105-11/results/tier2_downstream_adult.json")
+    parser.add_argument("--out", default="/root/qll/ar-exp/AR105-11/results/tier2_downstream_adult_v2.json")
     args = parser.parse_args()
 
     t_global0 = time.perf_counter()
@@ -490,7 +505,7 @@ def main():
     assert dr_chk == [1.0, 1.0, 3.0]
 
     # Warm-up
-    X_tr_w, y_tr_w, X_te_w, _ = load_uci_adult(args.data_dir, "float32")
+    X_tr_w, y_tr_w, X_te_w, _, _ = load_uci_adult(args.data_dir, "float32", seed=101)
     _, ens_w = train_and_extract("xgboost", X_tr_w, y_tr_w, n_trees=20, max_depth=4, seed=101)
     flat_w = pack_ensemble_flat(ens_w)
     xlo_w, xhi_w = make_actionable_boxes(X_te_w[:4], np.full(4, 0.1), is_f32=True)
@@ -513,6 +528,11 @@ def main():
 
     ocean_results: Dict[str, Dict] = {}
     senspb_results: Dict[str, Dict] = {}
+    all_ocean_sp_milp: List[float] = []
+    all_ocean_sp_nb: List[float] = []
+    all_senspb_sp_hi: List[float] = []
+    all_senspb_sp_ver: List[float] = []
+    all_senspb_sp_nb: List[float] = []
 
     frameworks = [
         {"name": "adult_xgb_T150_d6", "fw": "xgboost", "T": 150, "d": 6},
@@ -523,21 +543,31 @@ def main():
     for fcfg in frameworks:
         fname = fcfg["name"]
         dtype_str = "float32" if fcfg["fw"] == "xgboost" else "float64"
-        X_tr, y_tr, X_te, _ = load_uci_adult(args.data_dir, dtype_str)
 
         ocean_per_seed = []
         senspb_per_seed = []
+        used_ocean_global_ids = set()
+        used_senspb_global_ids = set()
 
         for seed in seeds:
+            # Dynamic seed-dependent 80/20 split -> 3 genuinely independent models & test splits!
+            X_tr, y_tr, X_te, _, idx_te_global = load_uci_adult(args.data_dir, dtype_str, seed=seed)
             bst, ens = train_and_extract(fcfg["fw"], X_tr, y_tr, n_trees=fcfg["T"], max_depth=fcfg["d"], seed=seed)
             ext_audit = verify_model_extraction(fcfg["fw"], bst, ens, X_te[:200])
             flat_ens = pack_ensemble_flat(ens)
+            model_sha, model_leaves = ensemble_fingerprint(ens, flat_ens)
 
             # =================================================================
             # Task 3A: OCEAN-Style Exact Actionable Counterfactual Recourse
             # =================================================================
             m64, _ = eval_ensemble_exact(ens, X_te, sign=1.0)
-            denied_idx = np.where(m64 < 0.0)[0][:100]
+            denied_cand = np.where(m64 < 0.0)[0]
+            # Guarantee 100% disjoint global adult.csv row IDs across the 3 seeds!
+            denied_idx = np.array([i for i in denied_cand if int(idx_te_global[i]) not in used_ocean_global_ids][:100], dtype=np.int64)
+            ocean_gids = idx_te_global[denied_idx]
+            assert len(ocean_gids) == 100 and len(set(ocean_gids.tolist()) & used_ocean_global_ids) == 0
+            used_ocean_global_ids.update(ocean_gids.tolist())
+            ocean_gids_sha = hashlib.sha256(ocean_gids.tobytes()).hexdigest()
             X_den = X_te[denied_idx]
             Q_den = len(X_den)
 
@@ -589,9 +619,16 @@ def main():
 
             sp_hi_oc = float(hi_oc["e2e_s"] / max(dt_oc["e2e_s"], 1e-6))
             sp_nb_oc = float(nb_oc["e2e_s"] / max(dt_oc["e2e_s"], 1e-6))
+            all_ocean_sp_milp.append(sp_hi_oc)
+            all_ocean_sp_nb.append(sp_nb_oc)
             med_delta = float(np.median(dt_oc["delta_hi"][dt_oc["feasible"]])) if feasible_qs else None
             ocean_per_seed.append({
                 "seed": seed,
+                "split_seed": seed,
+                "model_sha256": model_sha,
+                "model_total_leaves": model_leaves,
+                "ocean_global_row_ids_count": int(len(ocean_gids)),
+                "ocean_global_row_ids_sha256": ocean_gids_sha,
                 "Q": Q_den,
                 "extract_audit": ext_audit,
                 "dualtree_ocean": {
@@ -635,7 +672,12 @@ def main():
             # =================================================================
             twin_ens = build_twin_fairness_ensemble(ens, sens_feat=SEX_IDX, val_a=1.0, val_b=0.0)
             flat_twin = pack_ensemble_flat(twin_ens)
-            X_fair = X_te[:100]
+            fair_idx = np.array([i for i in range(len(X_te)) if int(idx_te_global[i]) not in used_senspb_global_ids][:100], dtype=np.int64)
+            senspb_gids = idx_te_global[fair_idx]
+            assert len(senspb_gids) == 100 and len(set(senspb_gids.tolist()) & used_senspb_global_ids) == 0
+            used_senspb_global_ids.update(senspb_gids.tolist())
+            senspb_gids_sha = hashlib.sha256(senspb_gids.tobytes()).hexdigest()
+            X_fair = X_te[fair_idx]
             Q_f = len(X_fair)
             eps_fair = 0.08
             if fcfg["fw"] == "xgboost":
@@ -724,9 +766,17 @@ def main():
             sp_hi_s = float(h16_sp["e2e_s"] / max(dt_sp["e2e_s"], 1e-6))
             sp_ver_s = float(v16_sp["e2e_s"] / max(dt_sp["e2e_s"], 1e-6))
             sp_nb_s = float(nb_sp["e2e_s"] / max(dt_sp["e2e_s"], 1e-6))
+            all_senspb_sp_hi.append(sp_hi_s)
+            all_senspb_sp_ver.append(sp_ver_s)
+            all_senspb_sp_nb.append(sp_nb_s)
 
             senspb_per_seed.append({
                 "seed": seed,
+                "split_seed": seed,
+                "model_sha256": model_sha,
+                "model_total_leaves": model_leaves,
+                "senspb_global_row_ids_count": int(len(senspb_gids)),
+                "senspb_global_row_ids_sha256": senspb_gids_sha,
                 "Q_individuals": Q_f,
                 "Q_twin_queries": 2 * Q_f,
                 "T_twin": len(twin_ens.trees),
@@ -765,35 +815,55 @@ def main():
                 flush=True,
             )
 
+        unique_hashes = sorted(set(r["model_sha256"] for r in ocean_per_seed))
+        assert len(unique_hashes) == len(seeds), f"Adult models not distinct for {fname}"
+        assert len(used_ocean_global_ids) == 300 and len(used_senspb_global_ids) == 300
+
+        oc_dt = [r["dualtree_ocean"]["e2e_s"] for r in ocean_per_seed]
+        oc_nb = [r["naive_bnb_gpu_unnerfed_ocean"]["e2e_s"] for r in ocean_per_seed]
+        oc_mi = [r["ocean_milp_highs_16proc"]["e2e_s"] for r in ocean_per_seed]
         ocean_results[fname] = {
             "config": fcfg,
+            "unique_models_verified": len(unique_hashes),
+            "unique_ocean_queries_verified": len(used_ocean_global_ids),
             "3seed_mean": {
                 "dualtree_certified_rate": float(np.mean([r["dualtree_ocean"]["certified_rate"] for r in ocean_per_seed])),
-                "dualtree_e2e_s": float(np.mean([r["dualtree_ocean"]["e2e_s"] for r in ocean_per_seed])),
+                "dualtree_e2e_s": float(np.mean(oc_dt)),
                 "naive_certified_rate": float(np.mean([r["naive_bnb_gpu_unnerfed_ocean"]["certified_rate"] for r in ocean_per_seed])),
-                "naive_e2e_s": float(np.mean([r["naive_bnb_gpu_unnerfed_ocean"]["e2e_s"] for r in ocean_per_seed])),
+                "naive_e2e_s": float(np.mean(oc_nb)),
                 "ocean_milp_opt_rate": float(np.mean([r["ocean_milp_highs_16proc"]["opt_rate"] for r in ocean_per_seed])),
-                "ocean_milp_e2e_s": float(np.mean([r["ocean_milp_highs_16proc"]["e2e_s"] for r in ocean_per_seed])),
+                "ocean_milp_e2e_s": float(np.mean(oc_mi)),
                 "agreement_rate": float(np.mean([r["agreement_rate"] for r in ocean_per_seed])),
-                "mean_speedup_vs_ocean_milp": float(np.mean([r["speedup_vs_ocean_milp_highs"] for r in ocean_per_seed])),
-                "mean_speedup_vs_naive_unnerfed": float(np.mean([r["speedup_vs_naive_unnerfed"] for r in ocean_per_seed])),
+                "gmean_paired_speedup_vs_ocean_milp": unbiased_gmean([r["speedup_vs_ocean_milp_highs"] for r in ocean_per_seed]),
+                "ratio_of_means_vs_ocean_milp": float(np.mean(oc_mi) / max(np.mean(oc_dt), 1e-6)),
+                "gmean_paired_speedup_vs_naive_unnerfed": unbiased_gmean([r["speedup_vs_naive_unnerfed"] for r in ocean_per_seed]),
+                "ratio_of_means_vs_naive_unnerfed": float(np.mean(oc_nb) / max(np.mean(oc_dt), 1e-6)),
             },
             "per_seed": ocean_per_seed,
         }
+        sp_dt = [r["dualtree_senspb"]["e2e_s"] for r in senspb_per_seed]
+        sp_nb = [r["naive_bnb_gpu_unnerfed_senspb"]["e2e_s"] for r in senspb_per_seed]
+        sp_hi = [r["highs_16proc_senspb"]["e2e_s"] for r in senspb_per_seed]
+        sp_ve = [r["veritas_16proc_senspb"]["e2e_s"] for r in senspb_per_seed]
         senspb_results[fname] = {
             "config": fcfg,
+            "unique_models_verified": len(unique_hashes),
+            "unique_senspb_twin_queries_verified": 2 * len(used_senspb_global_ids),
             "3seed_mean": {
                 "dualtree_opt_rate": float(np.mean([r["dualtree_senspb"]["opt_rate"] for r in senspb_per_seed])),
-                "dualtree_e2e_s": float(np.mean([r["dualtree_senspb"]["e2e_s"] for r in senspb_per_seed])),
+                "dualtree_e2e_s": float(np.mean(sp_dt)),
                 "naive_opt_rate": float(np.mean([r["naive_bnb_gpu_unnerfed_senspb"]["opt_rate"] for r in senspb_per_seed])),
-                "naive_e2e_s": float(np.mean([r["naive_bnb_gpu_unnerfed_senspb"]["e2e_s"] for r in senspb_per_seed])),
+                "naive_e2e_s": float(np.mean(sp_nb)),
                 "highs_opt_rate": float(np.mean([r["highs_16proc_senspb"]["opt_rate"] for r in senspb_per_seed])),
-                "highs_e2e_s": float(np.mean([r["highs_16proc_senspb"]["e2e_s"] for r in senspb_per_seed])),
+                "highs_e2e_s": float(np.mean(sp_hi)),
                 "veritas_opt_rate": float(np.mean([r["veritas_16proc_senspb"]["opt_rate"] for r in senspb_per_seed])),
-                "veritas_e2e_s": float(np.mean([r["veritas_16proc_senspb"]["e2e_s"] for r in senspb_per_seed])),
-                "mean_speedup_vs_highs": float(np.mean([r["speedup_vs_highs_16proc"] for r in senspb_per_seed])),
-                "mean_speedup_vs_veritas": float(np.mean([r["speedup_vs_veritas_16proc"] for r in senspb_per_seed])),
-                "mean_speedup_vs_naive_unnerfed": float(np.mean([r["speedup_vs_naive_unnerfed"] for r in senspb_per_seed])),
+                "veritas_e2e_s": float(np.mean(sp_ve)),
+                "gmean_paired_speedup_vs_highs": unbiased_gmean([r["speedup_vs_highs_16proc"] for r in senspb_per_seed]),
+                "ratio_of_means_vs_highs": float(np.mean(sp_hi) / max(np.mean(sp_dt), 1e-6)),
+                "gmean_paired_speedup_vs_veritas": unbiased_gmean([r["speedup_vs_veritas_16proc"] for r in senspb_per_seed]),
+                "ratio_of_means_vs_veritas": float(np.mean(sp_ve) / max(np.mean(sp_dt), 1e-6)),
+                "gmean_paired_speedup_vs_naive_unnerfed": unbiased_gmean([r["speedup_vs_naive_unnerfed"] for r in senspb_per_seed]),
+                "ratio_of_means_vs_naive_unnerfed": float(np.mean(sp_nb) / max(np.mean(sp_dt), 1e-6)),
             },
             "per_seed": senspb_per_seed,
         }
@@ -802,8 +872,10 @@ def main():
     payload = {
         "meta": {
             "id": "AR105-11",
-            "stage": "tier2_downstream_adult",
+            "stage": "tier2_downstream_adult_v2",
             "seeds": seeds,
+            "dynamic_split_per_seed": True,
+            "ocean_formulation_note": "OCEAN-HiGHS16p solves a single full-domain MILP directly minimizing delta; DualTree-GPU and NaiveBnB-GPU run 12 vectorized batch feasibility binary-search rounds (precision <= 2^-12 = 2.44e-4). Binary-search-wrapped HiGHS was not benchmarked.",
             "gpu_name": torch.cuda.get_device_name(0),
             "allow_tf32": bool(torch.backends.cuda.matmul.allow_tf32),
             "directed_rounding_hw_test": dr_chk,
@@ -813,20 +885,29 @@ def main():
         },
         "soundness_summary": soundness,
         "ocean_counterfactual_aggregate": {
+            "total_unique_models": int(sum(v["unique_models_verified"] for v in ocean_results.values())),
+            "total_unique_ocean_queries": int(sum(v["unique_ocean_queries_verified"] for v in ocean_results.values())),
             "dualtree_certified_rate": float(np.mean([v["3seed_mean"]["dualtree_certified_rate"] for v in ocean_results.values()])),
             "ocean_milp_opt_rate": float(np.mean([v["3seed_mean"]["ocean_milp_opt_rate"] for v in ocean_results.values()])),
             "agreement_rate": float(np.mean([v["3seed_mean"]["agreement_rate"] for v in ocean_results.values()])),
-            "gmean_speedup_vs_ocean_milp": float(np.exp(np.mean(np.log([v["3seed_mean"]["mean_speedup_vs_ocean_milp"] for v in ocean_results.values()])))),
-            "gmean_speedup_vs_naive_unnerfed": float(np.exp(np.mean(np.log([v["3seed_mean"]["mean_speedup_vs_naive_unnerfed"] for v in ocean_results.values()])))),
+            "gmean_paired_speedup_vs_ocean_milp": unbiased_gmean(all_ocean_sp_milp),
+            "gmean_ratio_of_means_vs_ocean_milp": unbiased_gmean([v["3seed_mean"]["ratio_of_means_vs_ocean_milp"] for v in ocean_results.values()]),
+            "gmean_paired_speedup_vs_naive_unnerfed": unbiased_gmean(all_ocean_sp_nb),
+            "gmean_ratio_of_means_vs_naive_unnerfed": unbiased_gmean([v["3seed_mean"]["ratio_of_means_vs_naive_unnerfed"] for v in ocean_results.values()]),
         },
         "senspb_fairness_aggregate": {
+            "total_unique_models": int(sum(v["unique_models_verified"] for v in senspb_results.values())),
+            "total_unique_senspb_twin_queries": int(sum(v["unique_senspb_twin_queries_verified"] for v in senspb_results.values())),
             "dualtree_opt_rate": float(np.mean([v["3seed_mean"]["dualtree_opt_rate"] for v in senspb_results.values()])),
             "highs_opt_rate": float(np.mean([v["3seed_mean"]["highs_opt_rate"] for v in senspb_results.values()])),
             "veritas_opt_rate": float(np.mean([v["3seed_mean"]["veritas_opt_rate"] for v in senspb_results.values()])),
             "naive_opt_rate": float(np.mean([v["3seed_mean"]["naive_opt_rate"] for v in senspb_results.values()])),
-            "gmean_speedup_vs_highs": float(np.exp(np.mean(np.log([v["3seed_mean"]["mean_speedup_vs_highs"] for v in senspb_results.values()])))),
-            "gmean_speedup_vs_veritas": float(np.exp(np.mean(np.log([v["3seed_mean"]["mean_speedup_vs_veritas"] for v in senspb_results.values()])))),
-            "gmean_speedup_vs_naive_unnerfed": float(np.exp(np.mean(np.log([v["3seed_mean"]["mean_speedup_vs_naive_unnerfed"] for v in senspb_results.values()])))),
+            "gmean_paired_speedup_vs_highs": unbiased_gmean(all_senspb_sp_hi),
+            "gmean_ratio_of_means_vs_highs": unbiased_gmean([v["3seed_mean"]["ratio_of_means_vs_highs"] for v in senspb_results.values()]),
+            "gmean_paired_speedup_vs_veritas": unbiased_gmean(all_senspb_sp_ver),
+            "gmean_ratio_of_means_vs_veritas": unbiased_gmean([v["3seed_mean"]["ratio_of_means_vs_veritas"] for v in senspb_results.values()]),
+            "gmean_paired_speedup_vs_naive_unnerfed": unbiased_gmean(all_senspb_sp_nb),
+            "gmean_ratio_of_means_vs_naive_unnerfed": unbiased_gmean([v["3seed_mean"]["ratio_of_means_vs_naive_unnerfed"] for v in senspb_results.values()]),
         },
         "ocean_counterfactual_regimes": ocean_results,
         "senspb_fairness_regimes": senspb_results,
