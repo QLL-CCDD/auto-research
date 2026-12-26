@@ -1,0 +1,25 @@
+[AR109-07 Phase-0.0b] Strict FP32: {'seed': 101, 'dtype': 'float32', 'tf32_matmul': False, 'tf32_cudnn': False, 'cudnn_deterministic': True, 'torch_available': True, 'cuda_available': True, 'gpu_name': 'NVIDIA GeForce RTX 5090', 'torch_version': '2.11.0+cu130', 'float32_matmul_precision': 'highest'}
+  [Unit FP64 P0-1/P0-2] passed=True vjp_err=1.39e-16 exp_pos=0.00e+00 nonexp_tight=2.22e-16
+  [Loaded WM] {'ckpt': 'mt30_48M_4900000.pt', 'obs_dim': 24, 'action_dim': 6, 'task_dim': 64, 'latent_dim': 768, 'simnorm_dim': 8, 'encoder_layers': 4, 'use_almost_two_hot_reward': True, 'total_params': 48242410}
+  [WallClock 48M B=64]  B0=53.10ms MG_Patched=71.32ms (ratio=1.343x, LocalK8=1.431x)
+  [WallClock 48M B=256] B0=55.05ms MG_Patched=70.54ms (ratio=1.281x, LocalK8=1.341x)
+
+[Phase-0.0b mt30_48M] task=cartpole-swingup regime=perturbed_stabilizing (sigma=0.12)
+  [Live mt30_48M] pre_ret250=20.4 eval_ret250=37.6 | restore_err=0.00e+00 | r_mae(almost=0.0101, twohot=0.0112)
+  [Geometry P0-2/5] r95=24/768 (0.031) | local_overlap(global=0.747, K8=0.898) | SimNorm_ent=0.590 (max>0.9: 0.065)
+  [FD Oracle] 65.3s | eps_conv_hv=0.9914 eps_conv_long=0.9953 | hv_vs_long=0.034
+  [Gate P0-1] eta_perp_vjp=0.862 | v_fb/v_ol=0.041 | alpha_mean=1.000 trigger=0.000 zero=0.000 exp_steps=0.000 | B0_amp=11654703877866266169987563520.00x
+  [cos H+V] B0=0.811 V1j(H3/5/8)=0.651 V1a=0.836 V1b=0.833 V1i=0.836 V1fz=0.836 V1ffb=0.836 V1Ur=0.844 V1g=0.841 V1h=0.804 | MG=0.844 (margin=+0.000) MG_K8=0.835 MG_B=0.844 MG+V1fz=0.839 (dNet_vs_V1fz=+0.013)
+  [cos L48] B0=-0.484 V1j(H3/5/8)=-0.684 V1a=-0.445 V1b=-0.449 V1i=-0.445 V1fz=-0.445 V1ffb=-0.445 V1Ur=-0.428 V1g=-0.437 V1h=-0.502 | MG=-0.428 (margin=+0.000) MG_K8=-0.447 MG_B=-0.428 MG+V1fz=-0.438 (dNet_vs_V1fz=+0.025)
+
+[Phase-0.0b mt30_48M] task=cartpole-swingup regime=pretrained_exact (sigma=0.0)
+  [Live mt30_48M] pre_ret250=20.4 eval_ret250=20.5 | restore_err=0.00e+00 | r_mae(almost=0.0101, twohot=0.0112)
+  [Geometry P0-2/5] r95=24/768 (0.031) | local_overlap(global=0.747, K8=0.898) | SimNorm_ent=0.590 (max>0.9: 0.065)
+  [FD Oracle] 65.4s | eps_conv_hv=0.9981 eps_conv_long=0.9942 | hv_vs_long=0.947
+  [Gate P0-1] eta_perp_vjp=0.859 | v_fb/v_ol=0.040 | alpha_mean=1.000 trigger=0.000 zero=0.000 exp_steps=0.000 | B0_amp=11733256280422208747060854784.00x
+  [cos H+V] B0=0.846 V1j(H3/5/8)=0.669 V1a=0.878 V1b=0.874 V1i=0.878 V1fz=0.878 V1ffb=0.878 V1Ur=0.884 V1g=0.878 V1h=0.842 | MG=0.884 (margin=+0.000) MG_K8=0.875 MG_B=0.884 MG+V1fz=0.874 (dNet_vs_V1fz=+0.008)
+  [cos L48] B0=0.925 V1j(H3/5/8)=0.828 V1a=0.936 V1b=0.935 V1i=0.936 V1fz=0.936 V1ffb=0.936 V1Ur=0.939 V1g=0.937 V1h=0.923 | MG=0.939 (margin=+0.000) MG_K8=0.936 MG_B=0.939 MG+V1fz=0.935 (dNet_vs_V1fz=+0.003)
+
+[Phase-0.0b mt30_48M] task=acrobot-swingup regime=perturbed_stabilizing (sigma=0.12)
+  [Live mt30_48M] pre_ret250=5.9 eval_ret250=2.7 | restore_err=0.00e+00 | r_mae(almost=0.0110, twohot=0.0021)
+  [Geometry P0-2/5] r95=142/768 (0.185) | local_overlap(global=0.885, K8=0.937) | SimNorm_ent=0.616 (max>0.9: 0.043)
